@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-xfa"
+name = "halopdf-xfa"
 description = "XFA forms: reads a dynamic form's XDP packets and lays its template out as PDF pages and AcroForm fields"
 version.workspace = true
 edition.workspace = true
@@ -12,9 +12,9 @@ workspace = true
 
 [dependencies]
 craft-xfa = { path = "../../vendor/craft-libs/crates/xfa", version = "0.1.0" }
-pdfcraft-cos = { workspace = true }
-pdfcraft-model = { workspace = true }
-pdfcraft-fonts = { workspace = true }
+halopdf-cos = { workspace = true }
+halopdf-model = { workspace = true }
+halopdf-fonts = { workspace = true }
 craft-xml = { workspace = true }
 base64 = "0.23"
 craft-image-codecs = { workspace = true }

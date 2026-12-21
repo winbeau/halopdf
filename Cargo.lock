@@ -3988,6 +3988,600 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf"
+version = "0.23.1"
+dependencies = [
+ "craft",
+ "craft-nightly",
+ "craft-update",
+ "eframe",
+ "egui",
+ "egui_kittest",
+ "fmv-macos-events",
+ "halopdf-automation",
+ "halopdf-engine",
+ "halopdf-platform",
+ "halopdf-ui-egui",
+ "log",
+ "pollster 1.0.1",
+ "raw-window-handle",
+ "rfd",
+ "serde_json",
+ "uds_windows",
+ "wayland-client",
+ "wayland-protocols",
+ "winit",
+ "winresource",
+ "winsafe",
+]
+
+[[package]]
+name = "halopdf-a11y"
+version = "0.23.1"
+dependencies = [
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-annot"
+version = "0.23.1"
+dependencies = [
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-geom",
+ "halopdf-model",
+ "hayro-syntax",
+ "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-audit"
+version = "0.23.1"
+dependencies = [
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-edit",
+ "halopdf-model",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-automation"
+version = "0.23.1"
+dependencies = [
+ "base64 0.23.1",
+ "craft",
+ "craft-cms",
+ "craft-docx",
+ "craft-image-codecs",
+ "craft-jsonrpc",
+ "craft-mcp-server",
+ "craft-prc",
+ "craft-wordmodel",
+ "flate2",
+ "halopdf-cos",
+ "halopdf-engine",
+ "halopdf-fonts",
+ "halopdf-model",
+ "halopdf-organize",
+ "halopdf-platform",
+ "halopdf-prc-render",
+ "halopdf-render",
+ "halopdf-xfa",
+ "rustix 1.1.6",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+]
+
+[[package]]
+name = "halopdf-cli"
+version = "0.23.1"
+dependencies = [
+ "base64 0.23.1",
+ "craft",
+ "craft-image-codecs",
+ "halopdf-audit",
+ "halopdf-automation",
+ "halopdf-cos",
+ "halopdf-engine",
+ "halopdf-platform",
+ "halopdf-preflight",
+ "halopdf-render",
+ "serde_json",
+ "winresource",
+]
+
+[[package]]
+name = "halopdf-compare"
+version = "0.23.1"
+
+[[package]]
+name = "halopdf-content"
+version = "0.23.1"
+dependencies = [
+ "craft-pdf",
+ "hayro-syntax",
+]
+
+[[package]]
+name = "halopdf-cos"
+version = "0.23.1"
+dependencies = [
+ "craft-pdf",
+ "halopdf-crypt",
+ "halopdf-filters",
+ "halopdf-oracle",
+ "halopdf-testkit",
+ "hayro-syntax",
+ "proptest",
+ "serde_json",
+]
+
+[[package]]
+name = "halopdf-create"
+version = "0.23.1"
+dependencies = [
+ "craft-image-codecs",
+ "craft-jpeg",
+ "craft-tiff",
+ "encoding_rs",
+ "halopdf-cos",
+ "halopdf-filters",
+ "halopdf-fonts",
+ "halopdf-model",
+ "halopdf-xfa",
+ "hayro-ccitt",
+ "hayro-syntax",
+ "image",
+ "rustix 1.1.6",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-crypt"
+version = "0.23.1"
+dependencies = [
+ "craft-pdf",
+ "proptest",
+]
+
+[[package]]
+name = "halopdf-edit"
+version = "0.23.1"
+dependencies = [
+ "halopdf-annot",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-model",
+ "halopdf-render",
+ "hayro-syntax",
+ "icu_segmenter",
+ "kurbo 0.13.1",
+ "proptest",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "unicode-bidi",
+]
+
+[[package]]
+name = "halopdf-engine"
+version = "0.23.1"
+dependencies = [
+ "chrono",
+ "craft-cms",
+ "craft-docpath",
+ "craft-font-catalog",
+ "craft-image-codecs",
+ "craft-tiff",
+ "getrandom 0.4.3",
+ "halopdf-a11y",
+ "halopdf-annot",
+ "halopdf-audit",
+ "halopdf-compare",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-create",
+ "halopdf-edit",
+ "halopdf-export",
+ "halopdf-filters",
+ "halopdf-fonts",
+ "halopdf-forms",
+ "halopdf-geom",
+ "halopdf-js",
+ "halopdf-measure",
+ "halopdf-model",
+ "halopdf-ocr",
+ "halopdf-optimize",
+ "halopdf-organize",
+ "halopdf-preflight",
+ "halopdf-print",
+ "halopdf-redact",
+ "halopdf-render",
+ "halopdf-sign",
+ "halopdf-testkit",
+ "halopdf-xfa",
+ "halopdf-xfdf",
+ "icu_properties",
+ "idna",
+ "image",
+ "rustix 1.1.6",
+ "thiserror 2.0.21",
+ "unicode-segmentation",
+ "url",
+]
+
+[[package]]
+name = "halopdf-export"
+version = "0.23.1"
+dependencies = [
+ "craft-docx",
+ "craft-html",
+ "craft-markdown",
+ "craft-mime",
+ "craft-pptx",
+ "craft-rtf",
+ "craft-wordmodel",
+ "craft-xml",
+ "craft-zip",
+ "flate2",
+ "image",
+]
+
+[[package]]
+name = "halopdf-filters"
+version = "0.23.1"
+dependencies = [
+ "craft-pdf",
+ "proptest",
+ "weezl 0.2.1",
+]
+
+[[package]]
+name = "halopdf-fonts"
+version = "0.23.1"
+dependencies = [
+ "craft-fonts-build",
+ "craft-pdf",
+ "halopdf-cos",
+ "harfrust 0.12.0",
+ "skrifa 0.44.0",
+ "unicode-bidi",
+]
+
+[[package]]
+name = "halopdf-forms"
+version = "0.23.1"
+dependencies = [
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-model",
+ "hayro-syntax",
+ "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-geom"
+version = "0.23.1"
+
+[[package]]
+name = "halopdf-js"
+version = "0.23.1"
+dependencies = [
+ "boa_engine",
+ "chrono",
+]
+
+[[package]]
+name = "halopdf-measure"
+version = "0.23.1"
+dependencies = [
+ "halopdf-annot",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-model",
+ "halopdf-testkit",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-model"
+version = "0.23.1"
+dependencies = [
+ "halopdf-cos",
+]
+
+[[package]]
+name = "halopdf-ocr"
+version = "0.23.1"
+dependencies = [
+ "craft-image-codecs",
+ "halopdf-fonts",
+ "ocrs",
+ "rten",
+ "rten-imageproc",
+ "serde_json",
+ "sha2 0.11.1",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-optimize"
+version = "0.23.1"
+dependencies = [
+ "craft-image-codecs",
+ "craft-jpeg",
+ "halopdf-annot",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-filters",
+ "halopdf-model",
+ "halopdf-render",
+ "image",
+ "proptest",
+ "thiserror 2.0.21",
+ "thread-priority",
+]
+
+[[package]]
+name = "halopdf-oracle"
+version = "0.23.1"
+
+[[package]]
+name = "halopdf-organize"
+version = "0.23.1"
+dependencies = [
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-model",
+ "halopdf-oracle",
+ "hayro-syntax",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-platform"
+version = "0.23.1"
+dependencies = [
+ "async-channel",
+ "futures-lite",
+ "log",
+ "rustix 1.1.6",
+ "zbus",
+]
+
+[[package]]
+name = "halopdf-prc-render"
+version = "0.23.1"
+dependencies = [
+ "craft-prc",
+ "flate2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-preflight"
+version = "0.23.1"
+dependencies = [
+ "craft-cms",
+ "craft-xml",
+ "flate2",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-model",
+]
+
+[[package]]
+name = "halopdf-print"
+version = "0.23.1"
+dependencies = [
+ "craft-cms",
+ "craft-print",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-model",
+ "halopdf-render",
+ "log",
+ "skrifa 0.44.0",
+ "thiserror 2.0.21",
+ "winprint 0.2.1 (git+https://github.com/storytold/winprint.rs?rev=5f80b9baf6b58937c401656634e42d33f00ddf49)",
+]
+
+[[package]]
+name = "halopdf-redact"
+version = "0.23.1"
+dependencies = [
+ "aho-corasick",
+ "craft-xml",
+ "halopdf-annot",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-edit",
+ "halopdf-filters",
+ "halopdf-fonts",
+ "halopdf-forms",
+ "halopdf-geom",
+ "halopdf-model",
+ "halopdf-render",
+ "halopdf-testkit",
+ "halopdf-xfa",
+ "regex",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+ "unicode-normalization",
+]
+
+[[package]]
+name = "halopdf-render"
+version = "0.23.1"
+dependencies = [
+ "bytemuck",
+ "craft-pdf",
+ "flate2",
+ "getrandom 0.4.3",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-geom",
+ "halopdf-testkit",
+ "hayro",
+ "hayro-syntax",
+ "kurbo 0.13.1",
+ "log",
+ "lopdf",
+ "serde",
+ "skrifa 0.44.0",
+ "thiserror 2.0.21",
+ "unicode-bidi",
+ "url",
+]
+
+[[package]]
+name = "halopdf-sign"
+version = "0.23.1"
+dependencies = [
+ "aes",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "bp256",
+ "bp384",
+ "cbc",
+ "chrono",
+ "craft-pkcs7",
+ "crypto-bigint",
+ "des",
+ "ecdsa",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "halopdf-annot",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-model",
+ "halopdf-testkit",
+ "hmac 0.13.0",
+ "p256",
+ "p384",
+ "p521",
+ "pbkdf2",
+ "rc2",
+ "ripemd",
+ "rsa",
+ "rustls-cng",
+ "security-framework",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "sha3",
+ "thiserror 2.0.21",
+ "zeroize",
+]
+
+[[package]]
+name = "halopdf-testkit"
+version = "0.23.1"
+
+[[package]]
+name = "halopdf-ui-egui"
+version = "0.23.1"
+dependencies = [
+ "arboard",
+ "base64 0.23.1",
+ "block2 0.6.2",
+ "bytemuck",
+ "chrono",
+ "craft",
+ "craft-i18n",
+ "craft-image-codecs",
+ "craft-keymap",
+ "craft-menu",
+ "craft-quit",
+ "craft-ui",
+ "craft-update",
+ "edit-session",
+ "eframe",
+ "egui",
+ "egui_extras",
+ "egui_kittest",
+ "flate2",
+ "getrandom 0.4.3",
+ "halopdf-content",
+ "halopdf-cos",
+ "halopdf-engine",
+ "halopdf-fonts",
+ "halopdf-model",
+ "halopdf-ocr",
+ "halopdf-platform",
+ "halopdf-render",
+ "halopdf-testkit",
+ "halopdf-xfa",
+ "image",
+ "js-sys",
+ "log",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "plist",
+ "proptest",
+ "rfd",
+ "rustix 1.1.6",
+ "serde",
+ "serde_json",
+ "skrifa 0.44.0",
+ "sys-locale",
+ "tempfile",
+ "toml",
+ "unicode-bidi",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "web-time",
+ "winsafe",
+ "xattr",
+ "zeroize",
+]
+
+[[package]]
+name = "halopdf-xfa"
+version = "0.23.1"
+dependencies = [
+ "base64 0.23.1",
+ "craft-image-codecs",
+ "craft-xfa",
+ "craft-xml",
+ "halopdf-cos",
+ "halopdf-fonts",
+ "halopdf-model",
+ "sha2 0.11.1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-xfdf"
+version = "0.23.1"
+dependencies = [
+ "base64 0.23.1",
+ "craft-csv",
+ "craft-xfdf",
+ "craft-xml",
+ "halopdf-annot",
+ "halopdf-cos",
+ "halopdf-forms",
+ "halopdf-model",
+ "proptest",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "harfrust"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6049,600 +6643,6 @@ checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
 dependencies = [
  "digest 0.11.3",
  "hmac 0.13.0",
-]
-
-[[package]]
-name = "pdfcraft"
-version = "0.23.1"
-dependencies = [
- "craft",
- "craft-nightly",
- "craft-update",
- "eframe",
- "egui",
- "egui_kittest",
- "fmv-macos-events",
- "log",
- "pdfcraft-automation",
- "pdfcraft-engine",
- "pdfcraft-platform",
- "pdfcraft-ui-egui",
- "pollster 1.0.1",
- "raw-window-handle",
- "rfd",
- "serde_json",
- "uds_windows",
- "wayland-client",
- "wayland-protocols",
- "winit",
- "winresource",
- "winsafe",
-]
-
-[[package]]
-name = "pdfcraft-a11y"
-version = "0.23.1"
-dependencies = [
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-annot"
-version = "0.23.1"
-dependencies = [
- "hayro-syntax",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-geom",
- "pdfcraft-model",
- "proptest",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-audit"
-version = "0.23.1"
-dependencies = [
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-edit",
- "pdfcraft-model",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-automation"
-version = "0.23.1"
-dependencies = [
- "base64 0.23.1",
- "craft",
- "craft-cms",
- "craft-docx",
- "craft-image-codecs",
- "craft-jsonrpc",
- "craft-mcp-server",
- "craft-prc",
- "craft-wordmodel",
- "flate2",
- "pdfcraft-cos",
- "pdfcraft-engine",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "pdfcraft-organize",
- "pdfcraft-platform",
- "pdfcraft-prc-render",
- "pdfcraft-render",
- "pdfcraft-xfa",
- "rustix 1.1.6",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
-]
-
-[[package]]
-name = "pdfcraft-cli"
-version = "0.23.1"
-dependencies = [
- "base64 0.23.1",
- "craft",
- "craft-image-codecs",
- "pdfcraft-audit",
- "pdfcraft-automation",
- "pdfcraft-cos",
- "pdfcraft-engine",
- "pdfcraft-platform",
- "pdfcraft-preflight",
- "pdfcraft-render",
- "serde_json",
- "winresource",
-]
-
-[[package]]
-name = "pdfcraft-compare"
-version = "0.23.1"
-
-[[package]]
-name = "pdfcraft-content"
-version = "0.23.1"
-dependencies = [
- "craft-pdf",
- "hayro-syntax",
-]
-
-[[package]]
-name = "pdfcraft-cos"
-version = "0.23.1"
-dependencies = [
- "craft-pdf",
- "hayro-syntax",
- "pdfcraft-crypt",
- "pdfcraft-filters",
- "pdfcraft-oracle",
- "pdfcraft-testkit",
- "proptest",
- "serde_json",
-]
-
-[[package]]
-name = "pdfcraft-create"
-version = "0.23.1"
-dependencies = [
- "craft-image-codecs",
- "craft-jpeg",
- "craft-tiff",
- "encoding_rs",
- "hayro-ccitt",
- "hayro-syntax",
- "image",
- "pdfcraft-cos",
- "pdfcraft-filters",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "pdfcraft-xfa",
- "rustix 1.1.6",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-crypt"
-version = "0.23.1"
-dependencies = [
- "craft-pdf",
- "proptest",
-]
-
-[[package]]
-name = "pdfcraft-edit"
-version = "0.23.1"
-dependencies = [
- "hayro-syntax",
- "icu_segmenter",
- "kurbo 0.13.1",
- "pdfcraft-annot",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "pdfcraft-render",
- "proptest",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "unicode-bidi",
-]
-
-[[package]]
-name = "pdfcraft-engine"
-version = "0.23.1"
-dependencies = [
- "chrono",
- "craft-cms",
- "craft-docpath",
- "craft-font-catalog",
- "craft-image-codecs",
- "craft-tiff",
- "getrandom 0.4.3",
- "icu_properties",
- "idna",
- "image",
- "pdfcraft-a11y",
- "pdfcraft-annot",
- "pdfcraft-audit",
- "pdfcraft-compare",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-create",
- "pdfcraft-edit",
- "pdfcraft-export",
- "pdfcraft-filters",
- "pdfcraft-fonts",
- "pdfcraft-forms",
- "pdfcraft-geom",
- "pdfcraft-js",
- "pdfcraft-measure",
- "pdfcraft-model",
- "pdfcraft-ocr",
- "pdfcraft-optimize",
- "pdfcraft-organize",
- "pdfcraft-preflight",
- "pdfcraft-print",
- "pdfcraft-redact",
- "pdfcraft-render",
- "pdfcraft-sign",
- "pdfcraft-testkit",
- "pdfcraft-xfa",
- "pdfcraft-xfdf",
- "rustix 1.1.6",
- "thiserror 2.0.21",
- "unicode-segmentation",
- "url",
-]
-
-[[package]]
-name = "pdfcraft-export"
-version = "0.23.1"
-dependencies = [
- "craft-docx",
- "craft-html",
- "craft-markdown",
- "craft-mime",
- "craft-pptx",
- "craft-rtf",
- "craft-wordmodel",
- "craft-xml",
- "craft-zip",
- "flate2",
- "image",
-]
-
-[[package]]
-name = "pdfcraft-filters"
-version = "0.23.1"
-dependencies = [
- "craft-pdf",
- "proptest",
- "weezl 0.2.1",
-]
-
-[[package]]
-name = "pdfcraft-fonts"
-version = "0.23.1"
-dependencies = [
- "craft-fonts-build",
- "craft-pdf",
- "harfrust 0.12.0",
- "pdfcraft-cos",
- "skrifa 0.44.0",
- "unicode-bidi",
-]
-
-[[package]]
-name = "pdfcraft-forms"
-version = "0.23.1"
-dependencies = [
- "hayro-syntax",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "proptest",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-geom"
-version = "0.23.1"
-
-[[package]]
-name = "pdfcraft-js"
-version = "0.23.1"
-dependencies = [
- "boa_engine",
- "chrono",
-]
-
-[[package]]
-name = "pdfcraft-measure"
-version = "0.23.1"
-dependencies = [
- "pdfcraft-annot",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-model",
- "pdfcraft-testkit",
- "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-model"
-version = "0.23.1"
-dependencies = [
- "pdfcraft-cos",
-]
-
-[[package]]
-name = "pdfcraft-ocr"
-version = "0.23.1"
-dependencies = [
- "craft-image-codecs",
- "ocrs",
- "pdfcraft-fonts",
- "rten",
- "rten-imageproc",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-optimize"
-version = "0.23.1"
-dependencies = [
- "craft-image-codecs",
- "craft-jpeg",
- "image",
- "pdfcraft-annot",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-filters",
- "pdfcraft-model",
- "pdfcraft-render",
- "proptest",
- "thiserror 2.0.21",
- "thread-priority",
-]
-
-[[package]]
-name = "pdfcraft-oracle"
-version = "0.23.1"
-
-[[package]]
-name = "pdfcraft-organize"
-version = "0.23.1"
-dependencies = [
- "hayro-syntax",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-model",
- "pdfcraft-oracle",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-platform"
-version = "0.23.1"
-dependencies = [
- "async-channel",
- "futures-lite",
- "log",
- "rustix 1.1.6",
- "zbus",
-]
-
-[[package]]
-name = "pdfcraft-prc-render"
-version = "0.23.1"
-dependencies = [
- "craft-prc",
- "flate2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-preflight"
-version = "0.23.1"
-dependencies = [
- "craft-cms",
- "craft-xml",
- "flate2",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-model",
-]
-
-[[package]]
-name = "pdfcraft-print"
-version = "0.23.1"
-dependencies = [
- "craft-cms",
- "craft-print",
- "log",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-model",
- "pdfcraft-render",
- "skrifa 0.44.0",
- "thiserror 2.0.21",
- "winprint 0.2.1 (git+https://github.com/storytold/winprint.rs?rev=5f80b9baf6b58937c401656634e42d33f00ddf49)",
-]
-
-[[package]]
-name = "pdfcraft-redact"
-version = "0.23.1"
-dependencies = [
- "aho-corasick",
- "craft-xml",
- "pdfcraft-annot",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-edit",
- "pdfcraft-filters",
- "pdfcraft-fonts",
- "pdfcraft-forms",
- "pdfcraft-geom",
- "pdfcraft-model",
- "pdfcraft-render",
- "pdfcraft-testkit",
- "pdfcraft-xfa",
- "regex",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "unicode-normalization",
-]
-
-[[package]]
-name = "pdfcraft-render"
-version = "0.23.1"
-dependencies = [
- "bytemuck",
- "craft-pdf",
- "flate2",
- "getrandom 0.4.3",
- "hayro",
- "hayro-syntax",
- "kurbo 0.13.1",
- "log",
- "lopdf",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-geom",
- "pdfcraft-testkit",
- "serde",
- "skrifa 0.44.0",
- "thiserror 2.0.21",
- "unicode-bidi",
- "url",
-]
-
-[[package]]
-name = "pdfcraft-sign"
-version = "0.23.1"
-dependencies = [
- "aes",
- "aws-lc-rs",
- "base64 0.23.1",
- "bp256",
- "bp384",
- "cbc",
- "chrono",
- "craft-pkcs7",
- "crypto-bigint",
- "des",
- "ecdsa",
- "ed25519-dalek",
- "getrandom 0.4.3",
- "hmac 0.13.0",
- "p256",
- "p384",
- "p521",
- "pbkdf2",
- "pdfcraft-annot",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "pdfcraft-testkit",
- "rc2",
- "ripemd",
- "rsa",
- "rustls-cng",
- "security-framework",
- "sha1 0.11.0",
- "sha2 0.11.1",
- "sha3",
- "thiserror 2.0.21",
- "zeroize",
-]
-
-[[package]]
-name = "pdfcraft-testkit"
-version = "0.23.1"
-
-[[package]]
-name = "pdfcraft-ui-egui"
-version = "0.23.1"
-dependencies = [
- "arboard",
- "base64 0.23.1",
- "block2 0.6.2",
- "bytemuck",
- "chrono",
- "craft",
- "craft-i18n",
- "craft-image-codecs",
- "craft-keymap",
- "craft-menu",
- "craft-quit",
- "craft-ui",
- "craft-update",
- "edit-session",
- "eframe",
- "egui",
- "egui_extras",
- "egui_kittest",
- "flate2",
- "getrandom 0.4.3",
- "image",
- "js-sys",
- "log",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "objc2-foundation 0.3.2",
- "pdfcraft-content",
- "pdfcraft-cos",
- "pdfcraft-engine",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "pdfcraft-ocr",
- "pdfcraft-platform",
- "pdfcraft-render",
- "pdfcraft-testkit",
- "pdfcraft-xfa",
- "plist",
- "proptest",
- "rfd",
- "rustix 1.1.6",
- "serde",
- "serde_json",
- "skrifa 0.44.0",
- "sys-locale",
- "tempfile",
- "toml",
- "unicode-bidi",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "web-time",
- "winsafe",
- "xattr",
- "zeroize",
-]
-
-[[package]]
-name = "pdfcraft-xfa"
-version = "0.23.1"
-dependencies = [
- "base64 0.23.1",
- "craft-image-codecs",
- "craft-xfa",
- "craft-xml",
- "pdfcraft-cos",
- "pdfcraft-fonts",
- "pdfcraft-model",
- "sha2 0.11.1",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "pdfcraft-xfdf"
-version = "0.23.1"
-dependencies = [
- "base64 0.23.1",
- "craft-csv",
- "craft-xfdf",
- "craft-xml",
- "pdfcraft-annot",
- "pdfcraft-cos",
- "pdfcraft-forms",
- "pdfcraft-model",
- "proptest",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -10635,9 +10635,9 @@ dependencies = [
  "anyhow",
  "chrono",
  "craft-image-codecs",
+ "halopdf-cos",
+ "halopdf-oracle",
  "lopdf",
- "pdfcraft-cos",
- "pdfcraft-oracle",
  "serde",
  "serde_json",
  "sha2 0.11.1",

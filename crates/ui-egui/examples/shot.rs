@@ -1,10 +1,10 @@
-//! Headless screenshot of the real PdfCraft shell (egui_kittest + wgpu, no window needed).
+//! Headless screenshot of the real HaloPDF shell (egui_kittest + wgpu, no window needed).
 //!
 //! ```text
-//! cargo run -p pdfcraft-ui-egui --example shot -- out.png [file.pdf] [--size 1440x900] [--scale 2] [--page 3 --panel pages …]
+//! cargo run -p halopdf-ui-egui --example shot -- out.png [file.pdf] [--size 1440x900] [--scale 2] [--page 3 --panel pages …]
 //! ```
 //! `--run <command>` runs a command after the options (`--run print.dialog`). `--width N` downscales the image to N pixels wide (README screenshots). Any other
-//! `--key value` pair is passed to `PdfCraftApp::set_option`
+//! `--key value` pair is passed to `HaloPdfApp::set_option`
 //! (the same verbs as the desktop app's command-line flags and the future control channel).
 //! `--ocr-verify on` ignores any file and instead builds a synthetic scanned page, recognizes
 //! it with the real engines (models required: `cargo xtask models`) and opens the OCR Verify
@@ -13,15 +13,15 @@
 use std::time::{Duration, Instant};
 
 use egui_kittest::Harness;
-use pdfcraft_engine::ocr::{MergeStrategy, OcrSettings};
-use pdfcraft_engine::{Session, export};
-use pdfcraft_ui_egui::PdfCraftApp;
+use halopdf_engine::ocr::{MergeStrategy, OcrSettings};
+use halopdf_engine::{Session, export};
+use halopdf_ui_egui::HaloPdfApp;
 
 /// Build a one-page PDF that is only a picture of a sentence (as a scanner would produce),
 /// recognize it with the engines named in `settings` and open the OCR Verify screen on the
 /// result — the same path the review tests use, with a real recognition behind it. The toolbar
 /// dropdowns are seeded to the ensemble the shot ran.
-fn load_ocr_verify(app: &mut PdfCraftApp) -> Result<(), String> {
+fn load_ocr_verify(app: &mut HaloPdfApp) -> Result<(), String> {
     let mut s = Session::new();
     let text = s
         .create_from_text(
@@ -43,7 +43,7 @@ fn load_ocr_verify(app: &mut PdfCraftApp) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let scan = s.create_from_images(&[("scan.png".into(), scan_png)]).map_err(|e| e.to_string())?.to_vec();
     let settings =
-        OcrSettings { engine: pdfcraft_engine::ocr::EngineChoice::Auto, strategy: MergeStrategy::ConfidenceWeighted, ..OcrSettings::default() };
+        OcrSettings { engine: halopdf_engine::ocr::EngineChoice::Auto, strategy: MergeStrategy::ConfidenceWeighted, ..OcrSettings::default() };
     app.ocr_draft.engine = settings.engine;
     app.ocr_draft.strategy = settings.strategy;
     app.open_bytes(&egui::Context::default(), "scan.pdf", None, scan).map_err(|e| e.to_string())?;
@@ -52,7 +52,7 @@ fn load_ocr_verify(app: &mut PdfCraftApp) -> Result<(), String> {
     }
     let Some((_, id)) = app.active_ids() else { return Err("no open document".into()) };
     let job = app.session.ocr_job(id, &[], settings.clone()).ok_or("the OCR job could not be captured")?;
-    let recognizers = pdfcraft_engine::ocr::recognizers(&settings)?;
+    let recognizers = halopdf_engine::ocr::recognizers(&settings)?;
     let guard = job.guard.clone();
     let pages = job.run(&recognizers, |_, _| true);
     app.ocr_verify.load(id, guard, pages);
@@ -90,9 +90,9 @@ fn main() -> Result<(), String> {
         // The framework runtime, as the app's window installs it: without it the theme, the root values and the
         // commands never reach the pass, and the shot shows the framework's defaults.
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
-        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &pdfcraft_ui_egui::fonts::ui_fonts(pdfcraft_ui_egui::i18n::Lang::EN))
+        craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
-        let mut app = PdfCraftApp::new(&cc.egui_ctx);
+        let mut app = HaloPdfApp::new(&cc.egui_ctx);
         if ocr_verify {
             if let Err(e) = load_ocr_verify(&mut app) {
                 eprintln!("shot: --ocr-verify: {e}");
@@ -113,7 +113,7 @@ fn main() -> Result<(), String> {
         }
         for path in &recent {
             let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            app.recent.push(pdfcraft_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0 });
+            app.recent.push(halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0 });
         }
         for command in &runs {
             if !app.execute(&cc.egui_ctx, command) {

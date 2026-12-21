@@ -8,7 +8,7 @@
 //! already installed on this machine, used for the viewer only (`RenderConfig::system_fonts`, off
 //! for exports, printing and OCR). It is read at runtime and never embedded or shipped
 //! (docs/development.md "Fonts and attribution"), Noto CJK and Source Han are left out on purpose (clean-room.md), and
-//! `PDFCRAFT_SYSTEM_FONTS=0` turns it off, as for the interface font.
+//! `HALOPDF_SYSTEM_FONTS=0` turns it off, as for the interface font.
 
 use std::collections::HashMap;
 use std::io::Read as _;
@@ -133,8 +133,27 @@ fn infer_script_from_name(name: &str) -> Option<Script> {
         return Some(Script::Korean);
     }
     if [
-        "mincho", "gothic", "hiraginokaku", "hiraginomin", "yugoth", "yumin", "meiryo", "kozmin", "kozgo", "ryumin", "heiseimin", "heiseikaku",
-        "ms-mincho", "ms-gothic", "msmincho", "msgothic", "ipag", "ipam", "shippori", "notosansjp", "sourcehanjp",
+        "mincho",
+        "gothic",
+        "hiraginokaku",
+        "hiraginomin",
+        "yugoth",
+        "yumin",
+        "meiryo",
+        "kozmin",
+        "kozgo",
+        "ryumin",
+        "heiseimin",
+        "heiseikaku",
+        "ms-mincho",
+        "ms-gothic",
+        "msmincho",
+        "msgothic",
+        "ipag",
+        "ipam",
+        "shippori",
+        "notosansjp",
+        "sourcehanjp",
     ]
     .iter()
     .any(|k| lower.contains(k))
@@ -257,27 +276,22 @@ fn match_user_font(name: &str) -> Option<(FontData, u32)> {
         return None;
     }
     let index = user_font_index();
-    let found = index
-        .iter()
-        .find(|e| e.keys.iter().any(|k| k == &key))
-        .or_else(|| {
-            // Map well-known Founder PostScript prefixes (used in Chinese official/CNKI PDFs)
-            // directly to matching user-installed Founder fonts (preferring GBK over GB2312).
-            let alias: Option<&[&str]> = if key.starts_with("fzxbs") || key.contains("xiaobiaosong") || key.contains("小标宋") {
-                Some(&["方正小标宋gbk", "fzxbsk", "fzxbsjw", "方正小标宋简体"])
-            } else if key.starts_with("fzfs") || key.contains("fangsong") || key.contains("仿宋") {
-                Some(&["方正仿宋gbk", "fzfsk", "fzfsjw", "方正仿宋简体"])
-            } else if key.starts_with("fzkt") || key.starts_with("fzkai") || key.contains("kaiti") || key.contains("楷体") {
-                Some(&["方正楷体gbk", "fzktk", "fzktjw", "方正楷体简体"])
-            } else if key.starts_with("fzht") || key.starts_with("fzhei") || key.contains("simhei") || key.contains("黑体") {
-                Some(&["方正黑体gbk", "fzhtk", "fzhtjw", "方正黑体简体"])
-            } else {
-                None
-            };
-            alias.and_then(|targets| {
-                targets.iter().find_map(|target| index.iter().find(|e| e.keys.iter().any(|k| k.contains(target))))
-            })
-        })?;
+    let found = index.iter().find(|e| e.keys.iter().any(|k| k == &key)).or_else(|| {
+        // Map well-known Founder PostScript prefixes (used in Chinese official/CNKI PDFs)
+        // directly to matching user-installed Founder fonts (preferring GBK over GB2312).
+        let alias: Option<&[&str]> = if key.starts_with("fzxbs") || key.contains("xiaobiaosong") || key.contains("小标宋") {
+            Some(&["方正小标宋gbk", "fzxbsk", "fzxbsjw", "方正小标宋简体"])
+        } else if key.starts_with("fzfs") || key.contains("fangsong") || key.contains("仿宋") {
+            Some(&["方正仿宋gbk", "fzfsk", "fzfsjw", "方正仿宋简体"])
+        } else if key.starts_with("fzkt") || key.starts_with("fzkai") || key.contains("kaiti") || key.contains("楷体") {
+            Some(&["方正楷体gbk", "fzktk", "fzktjw", "方正楷体简体"])
+        } else if key.starts_with("fzht") || key.starts_with("fzhei") || key.contains("simhei") || key.contains("黑体") {
+            Some(&["方正黑体gbk", "fzhtk", "fzhtjw", "方正黑体简体"])
+        } else {
+            None
+        };
+        alias.and_then(|targets| targets.iter().find_map(|target| index.iter().find(|e| e.keys.iter().any(|k| k.contains(target)))))
+    })?;
     let bytes = file_bytes(&found.path)?;
     log::info!("Exact user font fallback for {name:?}: {} (face {})", found.path.display(), found.face_index);
     Some((bytes as FontData, found.face_index))
@@ -291,19 +305,15 @@ fn match_user_font(_name: &str) -> Option<(FontData, u32)> {
 /// The installed face to draw a non-embedded font with, as `(data, face index)`.
 /// `None` when turned off or nothing fits.
 pub(crate) fn fallback(query: &FallbackFontQuery) -> Option<(FontData, u32)> {
-    if cfg!(target_arch = "wasm32") || std::env::var_os("PDFCRAFT_SYSTEM_FONTS").is_some_and(|v| v == "0") {
+    if cfg!(target_arch = "wasm32") || std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
         return None;
     }
     let ps_name = query.post_script_name.as_deref().or(query.font_name.as_deref()).unwrap_or_default();
     if let Some(exact) = match_user_font(ps_name) {
         return Some(exact);
     }
-    let script = query
-        .character_collection
-        .as_ref()
-        .and_then(|c| Script::of(&c.family))
-        .or_else(|| infer_script_from_name(ps_name))
-        .or_else(|| {
+    let script =
+        query.character_collection.as_ref().and_then(|c| Script::of(&c.family)).or_else(|| infer_script_from_name(ps_name)).or_else(|| {
             // Non-embedded CIDFonts with Adobe-Identity-0 or raw GBK `/BaseFont` names (`"{non-ascii key}"`)
             // still need a broad CJK system face instead of rendering completely blank.
             query.character_collection.as_ref().map(|_| Script::SimplifiedChinese)
@@ -434,7 +444,9 @@ fn candidates(script: Script, family: ChineseFamily, bold: bool) -> Vec<Candidat
         dirs.extend(macos_font_asset_dirs().iter().cloned());
 
         let names: &[&str] = match script {
-            Script::Japanese => &["ヒラギノ角ゴシック W3.ttc", "ヒラギノ明朝 ProN.ttc", "Hiragino Sans GB.ttc", "PingFang.ttc", "PingFangUI.ttc", "Arial Unicode.ttf"],
+            Script::Japanese => {
+                &["ヒラギノ角ゴシック W3.ttc", "ヒラギノ明朝 ProN.ttc", "Hiragino Sans GB.ttc", "PingFang.ttc", "PingFangUI.ttc", "Arial Unicode.ttf"]
+            }
             Script::SimplifiedChinese => match family {
                 ChineseFamily::FangSong => &[
                     "方正仿宋_GBK.TTF",
@@ -677,7 +689,11 @@ mod tests {
             assert!(!list.is_empty(), "{script:?}");
             for c in list {
                 assert!(c.path.is_absolute(), "{}", c.path.display());
-                assert!(c.path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("ttf") || e.eq_ignore_ascii_case("ttc")), "{}", c.path.display());
+                assert!(
+                    c.path.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("ttf") || e.eq_ignore_ascii_case("ttc")),
+                    "{}",
+                    c.path.display()
+                );
                 let name = c.path.to_string_lossy().to_lowercase();
                 assert!(
                     !["notosanscjk", "notoserifcjk", "sourcehan", "source-han", "adobe", "kozuka", "minion"].iter().any(|b| name.contains(b)),

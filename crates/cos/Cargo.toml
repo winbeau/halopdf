@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-cos"
+name = "halopdf-cos"
 description = "PDF object layer: lazy tolerant parsing, copy-on-write edits, incremental and full saving"
 version.workspace = true
 edition.workspace = true
@@ -12,10 +12,10 @@ workspace = true
 craft-pdf = { workspace = true }
 
 [dev-dependencies]
-pdfcraft-crypt = { workspace = true }
-pdfcraft-filters = { workspace = true }
-pdfcraft-oracle = { workspace = true }
-pdfcraft-testkit = { workspace = true }
+halopdf-crypt = { workspace = true }
+halopdf-filters = { workspace = true }
+halopdf-oracle = { workspace = true }
+halopdf-testkit = { workspace = true }
 serde_json = { workspace = true }
 proptest = { workspace = true }
 hayro-syntax = { workspace = true }

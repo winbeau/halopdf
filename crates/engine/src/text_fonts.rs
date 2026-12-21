@@ -80,7 +80,7 @@ pub fn discover_budgeted(roots: &[PathBuf], mut budget: u64) -> Vec<FontFile> {
                 sorted_children.sort();
                 pending.extend(sorted_children.into_iter().rev().map(|p| (p, depth + 1)));
             }
-        } else if meta.is_file() && meta.len() <= (pdfcraft_fonts::embedding::MAX_COLLECTION_BYTES as u64) && font_extension(&path) {
+        } else if meta.is_file() && meta.len() <= (halopdf_fonts::embedding::MAX_COLLECTION_BYTES as u64) && font_extension(&path) {
             if meta.len() > budget || meta.len() > read_allowance {
                 continue;
             }
@@ -90,15 +90,15 @@ pub fn discover_budgeted(roots: &[PathBuf], mut budget: u64) -> Vec<FontFile> {
             if read.is_err() || bytes.len() != meta.len() as usize {
                 continue;
             }
-            let face_count = pdfcraft_fonts::embedding::collection_face_count(&bytes).min(64);
+            let face_count = halopdf_fonts::embedding::collection_face_count(&bytes).min(64);
             let mut accepted_any = false;
             let content_key = font_content_key(&bytes);
             for face_index in 0..face_count {
-                if pdfcraft_fonts::embedding::validate_document_input_face(&bytes, face_index).is_err() {
+                if halopdf_fonts::embedding::validate_document_input_face(&bytes, face_index).is_err() {
                     continue;
                 }
-                if let Ok((family, face)) = pdfcraft_fonts::embedding::names_at(&bytes, face_index) {
-                    let style = pdfcraft_fonts::embedding::style_at(&bytes, face_index);
+                if let Ok((family, face)) = halopdf_fonts::embedding::names_at(&bytes, face_index) {
+                    let style = halopdf_fonts::embedding::style_at(&bytes, face_index);
                     if seen_face_content.insert((face.clone(), content_key, face_index)) {
                         accepted_any = true;
                         files.push(FontFile { path: path.clone(), family, face, style, face_index });
@@ -121,9 +121,9 @@ fn font_content_key(bytes: &[u8]) -> (usize, u64) {
     (bytes.len(), h.finish())
 }
 fn font_extension(path: &Path) -> bool {
-    path.extension()
-        .and_then(std::ffi::OsStr::to_str)
-        .is_some_and(|e| e.eq_ignore_ascii_case("ttf") || e.eq_ignore_ascii_case("otf") || e.eq_ignore_ascii_case("ttc") || e.eq_ignore_ascii_case("otc"))
+    path.extension().and_then(std::ffi::OsStr::to_str).is_some_and(|e| {
+        e.eq_ignore_ascii_case("ttf") || e.eq_ignore_ascii_case("otf") || e.eq_ignore_ascii_case("ttc") || e.eq_ignore_ascii_case("otc")
+    })
 }
 
 #[cfg(test)]
@@ -133,7 +133,7 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn a_linked_font_root_is_scanned_but_descendant_links_are_not() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-links-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("halopdf-font-links-{}", std::process::id()));
         let real = root.join("real");
         std::fs::create_dir_all(&real).unwrap();
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/Inter-Regular.ttf");
@@ -152,7 +152,7 @@ mod tests {
 
     #[test]
     fn discovery_keeps_all_valid_faces_within_its_scan_budget() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-count-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("halopdf-font-count-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/Inter-Regular.ttf");
         let bytes = std::fs::read(source).unwrap();
@@ -170,7 +170,7 @@ mod tests {
 
     #[test]
     fn test_discover_deduplicates_non_adjacent_same_content() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-dedup-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("halopdf-font-dedup-test-{}", std::process::id()));
         let dir_a = root.join("a");
         let dir_b = root.join("b");
         let dir_c = root.join("c");
@@ -200,7 +200,7 @@ mod tests {
 
     #[test]
     fn rejected_fonts_do_not_spend_the_budget_and_the_order_is_deterministic() {
-        let root = std::env::temp_dir().join(format!("pdfcraft-font-budget-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("halopdf-font-budget-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
 

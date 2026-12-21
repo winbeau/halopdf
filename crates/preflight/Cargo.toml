@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-preflight"
+name = "halopdf-preflight"
 description = "Standards: verify PDF/A (ISO 19005) conformance and convert documents to PDF/A-2b or 3b"
 version.workspace = true
 edition.workspace = true
@@ -13,9 +13,9 @@ workspace = true
 [dependencies]
 craft-cms-v2 = { path = "../../vendor/craft-libs/crates/cms", package = "craft-cms", version = "0.1.0" }
 craft-xml = { workspace = true }
-pdfcraft-content = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-model = { workspace = true }
+halopdf-content = { workspace = true }
+halopdf-cos = { workspace = true }
+halopdf-model = { workspace = true }
 
 [dev-dependencies]
 flate2 = { workspace = true }

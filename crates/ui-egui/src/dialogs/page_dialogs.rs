@@ -23,11 +23,11 @@ use craft::ui::runtime::memory::SaveKey;
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
-use pdfcraft_engine::{Edit, LabelStyle, PageOrientation, PageParity, Session, SplitBy};
+use halopdf_engine::{Edit, LabelStyle, PageOrientation, PageParity, Session, SplitBy};
 
 use crate::i18n::fmt;
 use crate::workflows::files::{ExtractOptions, PickTarget, SplitPlan, pages_to_extract, strip_pdf};
-use crate::{PdfCraftApp, dialogs};
+use crate::{HaloPdfApp, dialogs};
 
 const SPLIT: &str = "page.split";
 const EXTRACT: &str = "page.extract";
@@ -57,7 +57,7 @@ enum SplitMode {
     Selection,
 }
 
-/// Action inside [`SplitDialog`] that needs `&mut PdfCraftApp`.
+/// Action inside [`SplitDialog`] that needs `&mut HaloPdfApp`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SplitAction {
     BrowseSource,
@@ -97,8 +97,8 @@ fn parse_split_ranges(text: &str, count: usize) -> Result<Vec<Vec<usize>>, Strin
         if token.is_empty() {
             continue;
         }
-        let pages = pdfcraft_engine::print::select_pages(count, Some(token), &[], pdfcraft_engine::print::Subset::All, false)
-            .map_err(|e| e.to_string())?;
+        let pages =
+            halopdf_engine::print::select_pages(count, Some(token), &[], halopdf_engine::print::Subset::All, false).map_err(|e| e.to_string())?;
         if pages.is_empty() {
             return Err(tl!("No pages selected").to_string());
         }
@@ -148,11 +148,7 @@ pub(crate) struct SplitDialog {
 impl SplitDialog {
     fn new(current: Option<SplitFacts>, before_selected: bool) -> Self {
         let source = if current.is_some() { SplitSourceKind::Current } else { SplitSourceKind::External };
-        let mode = if before_selected && current.as_ref().is_some_and(|f| !f.cuts.is_empty()) {
-            SplitMode::Selection
-        } else {
-            SplitMode::Pages
-        };
+        let mode = if before_selected && current.as_ref().is_some_and(|f| !f.cuts.is_empty()) { SplitMode::Selection } else { SplitMode::Pages };
         Self {
             id: dialog_id(SPLIT),
             source,
@@ -182,7 +178,7 @@ impl SplitDialog {
             SplitMode::Pages => {
                 let n = (self.pages_per_file.unwrap_or(1.0).round() as i64).max(1) as usize;
                 let by = SplitBy::PageCount(n);
-                let files = pdfcraft_engine::split_ranges(count, &by).len();
+                let files = halopdf_engine::split_ranges(count, &by).len();
                 Ok((SplitJobPlan::Standard(SplitPlan::By(by)), Some(files)))
             }
             SplitMode::Ranges => {
@@ -196,12 +192,12 @@ impl SplitDialog {
             }
             SplitMode::Bookmarks => {
                 let marks = self.active_counts().map_or(&[][..], |(_, m, _)| m);
-                let files = pdfcraft_engine::split_ranges(count, &SplitBy::Before(marks.to_vec())).len();
+                let files = halopdf_engine::split_ranges(count, &SplitBy::Before(marks.to_vec())).len();
                 Ok((SplitJobPlan::Standard(SplitPlan::Bookmarks), Some(files)))
             }
             SplitMode::Selection => {
                 let by = SplitBy::Before(cuts.to_vec());
-                let files = pdfcraft_engine::split_ranges(count, &by).len();
+                let files = halopdf_engine::split_ranges(count, &by).len();
                 Ok((SplitJobPlan::Standard(SplitPlan::By(by)), Some(files)))
             }
         }
@@ -238,10 +234,7 @@ impl StackDialog for SplitDialog {
             _ => false,
         };
 
-        let buttons = [
-            FooterButton::new(tl!("Cancel"), DialogRole::Cancel),
-            FooterButton::new(tl!("Split"), DialogRole::Accept).enabled(ok_enabled),
-        ];
+        let buttons = [FooterButton::new(tl!("Cancel"), DialogRole::Cancel), FooterButton::new(tl!("Split"), DialogRole::Accept).enabled(ok_enabled)];
 
         let has_current = self.current.is_some();
         let current_summary = self.current.as_ref().map(|f| {
@@ -322,10 +315,7 @@ impl StackDialog for SplitDialog {
                             if current_mode == SplitMode::Size {
                                 Row::new().gap(Gap::Row).show(ui, |ui, _| {
                                     Text::new(tl!("At most (MB)")).shade(Shade::Muted).show(ui);
-                                    NumberField::new(tl!("At most (MB)"), Bind::bound(&mut self.size_mb))
-                                        .range(0.05..=2000.0)
-                                        .step(0.1)
-                                        .show(ui);
+                                    NumberField::new(tl!("At most (MB)"), Bind::bound(&mut self.size_mb)).range(0.05..=2000.0).step(0.1).show(ui);
                                 });
                             }
 
@@ -487,7 +477,7 @@ fn rotate_dialog<'b>(fields: &'b mut DialogFields, count: usize, current: usize)
     ParamDialog::new(ROTATE, tl!("Rotate Pages"), params)
         .caption_column(true)
         .ok_enabled(valid)
-        .remember(SaveKey::new("pdfcraft.page_rotate"))
+        .remember(SaveKey::new("halopdf.page_rotate"))
         .values(Bind::bound(fields))
 }
 
@@ -539,7 +529,7 @@ fn number_dialog<'b>(fields: &'b mut DialogFields, count: usize) -> ParamDialog<
     ParamDialog::new(NUMBER, tl!("Number pages"), params)
         .ok_enabled(from <= to)
         .footer_note(fmt(tl!("Labels: {preview}. Later pages keep their labels."), &[("preview", &preview)]))
-        .remember(SaveKey::new("pdfcraft.page_number"))
+        .remember(SaveKey::new("halopdf.page_number"))
         .values(Bind::bound(fields))
 }
 
@@ -605,7 +595,7 @@ impl ReplaceSource {
     }
 }
 
-impl PdfCraftApp {
+impl HaloPdfApp {
     /// Opens the dialog `key`; `seeds` are this open's facts, which win over the values the dialog remembers.
     fn open_page_dialog(
         &mut self,
@@ -886,12 +876,7 @@ impl PdfCraftApp {
 
 /// Splits document `id` in `session` according to `plan` and returns `(filename, bytes)` pairs
 /// with sanitized, case-insensitively deduplicated names.
-fn split_session_doc(
-    session: &Session,
-    id: pdfcraft_engine::DocId,
-    stem: &str,
-    plan: &SplitJobPlan,
-) -> Result<SplitOutputFiles, String> {
+fn split_session_doc(session: &Session, id: halopdf_engine::DocId, stem: &str, plan: &SplitJobPlan) -> Result<SplitOutputFiles, String> {
     let safe = |t: &str| t.chars().map(|c| if c.is_alphanumeric() || " -_.,()".contains(c) { c } else { '_' }).collect::<String>();
     let mut used = std::collections::HashSet::new();
     let mut dedup = |name: String| -> String {
@@ -969,8 +954,8 @@ mod split_tool_tests {
         let mut session = Session::new();
         let id = session.open("external.pdf", None, bytes, None).expect("open external pdf");
 
-        let by_two = split_session_doc(&session, id, "external", &SplitJobPlan::Standard(SplitPlan::By(SplitBy::PageCount(2))))
-            .expect("split every 2 pages");
+        let by_two =
+            split_session_doc(&session, id, "external", &SplitJobPlan::Standard(SplitPlan::By(SplitBy::PageCount(2)))).expect("split every 2 pages");
         assert_eq!(by_two.len(), 3);
         assert_eq!(by_two[0].0, "external (pages 1-2).pdf");
         assert_eq!(by_two[1].0, "external (pages 3-4).pdf");

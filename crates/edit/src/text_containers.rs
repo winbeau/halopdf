@@ -1,7 +1,7 @@
 //! Filled rectangular panel boundaries used by editable text grouping.
 
-use pdfcraft_content::{Matrix, Op};
-use pdfcraft_cos::{Dict, Document, ObjRef};
+use halopdf_content::{Matrix, Op};
+use halopdf_cos::{Dict, Document, ObjRef};
 
 struct Container {
     inverse: Matrix,
@@ -28,7 +28,7 @@ impl Containers {
             doc,
             containers: Self::default(),
             path: Vec::new(),
-            budget: super::lines::FormBudget::new(pdfcraft_cos::DecodeBudget::page()),
+            budget: super::lines::FormBudget::new(halopdf_cos::DecodeBudget::page()),
         };
         collector.walk(ops, resources, Matrix::IDENTITY, &[]);
         let mut first = std::collections::HashMap::new();
@@ -156,7 +156,7 @@ impl Collector<'_> {
                         if let Some(obj) = form.obj {
                             self.path.push(obj);
                         }
-                        self.walk(&pdfcraft_content::parse(&form.data).ops, form.resources(resources), form.ctm, &at);
+                        self.walk(&halopdf_content::parse(&form.data).ops, form.resources(resources), form.ctm, &at);
                         if form.obj.is_some() {
                             self.path.pop();
                         }

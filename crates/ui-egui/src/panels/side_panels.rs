@@ -25,7 +25,7 @@ use egui::Ui;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::{LeftPanel, Mode, PdfCraftApp, RightPanel};
+use crate::{HaloPdfApp, LeftPanel, Mode, RightPanel};
 
 /// Deepest split tree the old layout migration walks; the old renderer allowed far fewer.
 const MAX_DEPTH: usize = 32;
@@ -203,7 +203,7 @@ pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
 /// The floating quick toolbar sits in the left margin of the page area, as production's does. The page area starts where
 /// the Tools pane ends, so the toolbar moves by the pane's width when the pane closes and opens, and stays clear of the
 /// page text. A toolbar the user has dragged elsewhere (not in the strip the pane's edge defines) stays where it is.
-fn keep_toolbar_in_the_margin(app: &mut PdfCraftApp) {
+fn keep_toolbar_in_the_margin(app: &mut HaloPdfApp) {
     let open = app.dock.layout().contains(&PanelId::Tools);
     if open == app.toolbar_tools_open {
         return;
@@ -227,13 +227,13 @@ fn toolbar_rect(workspace: &Workspace<PanelId>) -> Option<egui::Rect> {
 }
 
 /// Moves the floating toolbar's window to `rect`. A refused move (a locked layout) leaves it where it is.
-fn move_toolbar(app: &mut PdfCraftApp, rect: egui::Rect) {
+fn move_toolbar(app: &mut HaloPdfApp, rect: egui::Rect) {
     drop(Arc::make_mut(&mut app.dock).apply(Action::move_floating(PanelId::Toolbar, rect), false, permissions));
 }
 
 /// Home fits the localized tool list. An open document also needs room for the editing controls
 /// that share this dock, so switching tools keeps both the controls and the page in place.
-fn fit_tools_to_window(app: &mut PdfCraftApp, ui: &Ui) {
+fn fit_tools_to_window(app: &mut HaloPdfApp, ui: &Ui) {
     let list_width = super::tools::all_tools_width(ui, app.all_tools_expanded);
     let width = if app.active.is_some() { list_width.max(TOOLS_WIDTH) } else { list_width };
     let previous = app.default_tools_width;
@@ -384,7 +384,7 @@ pub(crate) struct DockSpecs {
 
 impl DockSpecs {
     /// The specs' inputs as `app` stands.
-    fn of(app: &PdfCraftApp) -> Self {
+    fn of(app: &HaloPdfApp) -> Self {
         let info = app.active_ids().and_then(|(_, id)| app.session.get(id)).map(|doc| &doc.info);
         let replies = info.map(crate::comments_panel::reply_count).filter(|replies| *replies > 0);
         let calc_order = app.left == LeftPanel::CalculationOrder;
@@ -450,7 +450,7 @@ impl PanelSpecs<PanelId> for DockSpecs {
 }
 
 /// Reads the specs' inputs from the app, moving the specs' revision only when one changed.
-fn refresh_specs(app: &mut PdfCraftApp, ui: &Ui) {
+fn refresh_specs(app: &mut HaloPdfApp, ui: &Ui) {
     let mut specs = DockSpecs::of(app);
     let layout = app.dock.layout();
     if let Some(PanelPlace::Node(path)) = layout.place(&PanelId::Toolbar)
@@ -471,7 +471,7 @@ fn refresh_specs(app: &mut PdfCraftApp, ui: &Ui) {
 
 /// The dock's panels over the app in one pass.
 struct Panels<'a> {
-    app: &'a mut PdfCraftApp,
+    app: &'a mut HaloPdfApp,
 }
 
 impl DockPanels<PanelId> for Panels<'_> {
@@ -560,7 +560,7 @@ impl Panels<'_> {
         let Some((index, id)) = self.app.active_ids() else { return };
         let enabled: Vec<&str> = ["comment.hide_all", "comment.summarize", "comment.export", "comment.import", "comment.flatten"]
             .into_iter()
-            .filter(|id| pdfcraft_engine::commands::command(id).is_some_and(|spec| self.app.command_enabled(spec)))
+            .filter(|id| halopdf_engine::commands::command(id).is_some_and(|spec| self.app.command_enabled(spec)))
             .collect();
         let command = {
             let Some(doc) = self.app.session.get(id) else { return };
@@ -575,7 +575,7 @@ impl Panels<'_> {
 /// The document panel's view in `rect`: the active document alone on black in full screen, the OCR Verify screen
 /// (its four panes under the window's tabs, menus and toolbar, which stay, #6485), the expanded All tools view, or
 /// the page area.
-fn document_view(app: &mut PdfCraftApp, ui: &mut Ui, rect: egui::Rect) {
+fn document_view(app: &mut HaloPdfApp, ui: &mut Ui, rect: egui::Rect) {
     app.settle_document_view();
     if app.full_screen_document() {
         ui.painter().rect_filled(rect, 0.0, egui::Color32::BLACK);
@@ -598,7 +598,7 @@ fn document_view(app: &mut PdfCraftApp, ui: &mut Ui, rect: egui::Rect) {
 ///
 /// The area gets the app's workspace `Arc` and reports every change of the pass; they are applied to `app.dock` here,
 /// the area's own actions first, then the ones the bodies requested. A pass applies only what it reported.
-pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
+pub fn dock(app: &mut HaloPdfApp, ui: &mut Ui) {
     let active = app.active.is_some();
     let read = app.mode == Mode::Read;
     // The expanded All tools view covers the panels.
@@ -676,7 +676,7 @@ fn keep_rail_icons(action: Action<PanelId>) -> Option<Action<PanelId>> {
 }
 
 /// What `ui.panel` and `ui.state` report.
-pub fn state(app: &PdfCraftApp) -> Value {
+pub fn state(app: &HaloPdfApp) -> Value {
     let side = open_side(&app.dock);
     json!({
         "tools_side": edge_name(edge_of(&app.dock, PanelId::Tools)),
@@ -693,7 +693,7 @@ fn refused() -> String {
 }
 
 /// Opens or closes `panel` in the workspace, the one write path for panel visibility.
-fn show_panel(app: &mut PdfCraftApp, panel: PanelId, visible: bool) -> Result<(), String> {
+fn show_panel(app: &mut HaloPdfApp, panel: PanelId, visible: bool) -> Result<(), String> {
     set_shown(Arc::make_mut(&mut app.dock), panel, visible).map_err(|_| refused())
 }
 
@@ -721,19 +721,19 @@ pub(crate) fn right_of(workspace: &Workspace<PanelId>) -> Option<RightPanel> {
 }
 
 /// Opens or closes `panel`, telling the user when the dock refuses.
-pub(crate) fn set_panel_visible(app: &mut PdfCraftApp, panel: PanelId, visible: bool) {
+pub(crate) fn set_panel_visible(app: &mut HaloPdfApp, panel: PanelId, visible: bool) {
     if let Err(error) = show_panel(app, panel, visible) {
         app.notify(error);
     }
 }
 
 /// Whether the left panel `panel` is the one the tool panels show and the dock has them open.
-pub(crate) fn panel_visible(app: &PdfCraftApp, panel: LeftPanel) -> bool {
+pub(crate) fn panel_visible(app: &HaloPdfApp, panel: LeftPanel) -> bool {
     app.left == panel && app.dock.layout().contains(&PanelId::Tools)
 }
 
 /// Moves the column holding `panel` to the `edge` dock.
-fn move_to_edge(app: &mut PdfCraftApp, panel: PanelId, edge: DockEdge) -> Result<(), String> {
+fn move_to_edge(app: &mut HaloPdfApp, panel: PanelId, edge: DockEdge) -> Result<(), String> {
     if !app.dock.layout().contains(&panel) {
         return Err(format!("open the {} panel first", panel.name()));
     }
@@ -749,7 +749,7 @@ fn move_to_edge(app: &mut PdfCraftApp, panel: PanelId, edge: DockEdge) -> Result
 }
 
 /// Puts the rail, and the side panels that share its edge, on `side`.
-pub(crate) fn set_rail_side(app: &mut PdfCraftApp, side: DockSide) -> Result<(), String> {
+pub(crate) fn set_rail_side(app: &mut HaloPdfApp, side: DockSide) -> Result<(), String> {
     let edge = rail_edge(side);
     for panel in [PanelId::Toolbar].into_iter().chain(SIDE) {
         if app.dock.layout().contains(&panel) {
@@ -761,12 +761,12 @@ pub(crate) fn set_rail_side(app: &mut PdfCraftApp, side: DockSide) -> Result<(),
 }
 
 /// Whether the tools panel is docked at the end edge; `false` at the start edge and while it is closed.
-pub(crate) fn tools_on_right(app: &PdfCraftApp) -> bool {
+pub(crate) fn tools_on_right(app: &HaloPdfApp) -> bool {
     edge_of(&app.dock, PanelId::Tools) == Some(DockEdge::End)
 }
 
 /// Docks the tools panel at the end (`on_right`) or the start edge. A closed panel has no edge to move: it stays closed.
-pub(crate) fn set_tools_on_right(app: &mut PdfCraftApp, on_right: bool) -> Result<(), String> {
+pub(crate) fn set_tools_on_right(app: &mut HaloPdfApp, on_right: bool) -> Result<(), String> {
     if !app.dock.layout().contains(&PanelId::Tools) {
         return Ok(());
     }
@@ -785,7 +785,7 @@ fn edge_param(value: &str, key: &str) -> Result<DockEdge, String> {
 ///
 /// A request is checked whole before anything changes. Panel sizes are not parameters: they are the dock's, set by
 /// dragging a divider or by `ui.dock.apply`.
-pub fn command(app: &mut PdfCraftApp, reset: bool, params: &Value) -> Result<Value, String> {
+pub fn command(app: &mut HaloPdfApp, reset: bool, params: &Value) -> Result<Value, String> {
     if reset {
         Arc::make_mut(&mut app.dock).replace(default_workspace(app.rail_side));
         return Ok(json!({ "side_panels": state(app) }));
@@ -838,25 +838,25 @@ pub fn command(app: &mut PdfCraftApp, reset: bool, params: &Value) -> Result<Val
 
 /// `ui.dock.apply {action}`: one dock action applied to the workspace under the panels' permissions.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn dock_method(app: &mut PdfCraftApp, method: &str, params: &Value) -> Option<Result<Value, String>> {
+pub fn dock_method(app: &mut HaloPdfApp, method: &str, params: &Value) -> Option<Result<Value, String>> {
     dock_rpc::dock_method(Arc::make_mut(&mut app.dock), &*app.dock_specs, false, method, params)
 }
 
 /// The framework's dock table is the desktop's (`craft::automation::dock`): the web answers no dock method.
 #[cfg(target_arch = "wasm32")]
-pub fn dock_method(_app: &mut PdfCraftApp, _method: &str, _params: &Value) -> Option<Result<Value, String>> {
+pub fn dock_method(_app: &mut HaloPdfApp, _method: &str, _params: &Value) -> Option<Result<Value, String>> {
     None
 }
 
 /// The dock's layout for `ui.inspect`.
 #[cfg(not(target_arch = "wasm32"))]
-pub fn dock_inspect(app: &PdfCraftApp) -> Value {
+pub fn dock_inspect(app: &HaloPdfApp) -> Value {
     dock_rpc::inspect(&app.dock)
 }
 
 /// The dock's layout for `ui.inspect`: the web has no dock table to read it with.
 #[cfg(target_arch = "wasm32")]
-pub fn dock_inspect(_app: &PdfCraftApp) -> Value {
+pub fn dock_inspect(_app: &HaloPdfApp) -> Value {
     Value::Null
 }
 
@@ -1207,11 +1207,11 @@ mod tests {
         assert_eq!(take(&workspace(deep, json!([]), json!([]))), default);
     }
 
-    fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+    fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
-            crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
+            crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
             {
-                let mut app = PdfCraftApp::for_unit_tests();
+                let mut app = HaloPdfApp::for_unit_tests();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 setup(&mut app);
                 app
@@ -1221,7 +1221,7 @@ mod tests {
         h
     }
 
-    fn toolbar_x(h: &Harness<'static, PdfCraftApp>) -> f32 {
+    fn toolbar_x(h: &Harness<'static, HaloPdfApp>) -> f32 {
         h.state().dock.layout().floating.iter().find(|window| window.contains(&PanelId::Toolbar)).map_or(f32::NAN, |window| window.rect.min.x)
     }
 
@@ -1244,7 +1244,7 @@ mod tests {
         assert!(toolbar_x(&open) > open.state().default_tools_width, "opening Tools keeps the toolbar beside the Tools pane");
     }
 
-    fn tools_x(h: &Harness<'static, PdfCraftApp>) -> f32 {
+    fn tools_x(h: &Harness<'static, HaloPdfApp>) -> f32 {
         h.get_by_label("Expand all tools").rect().center().x
     }
 

@@ -1,9 +1,9 @@
 # MCP conventions
 
-Start explicitly with `pdfcraft-cli mcp [--root DIR] [--compact] [--automation-read-root DIR] [--automation-write-root DIR] [--headless] [--when-closed launch|headless|error]`. The server uses JSON lines on
+Start explicitly with `halopdf-cli mcp [--root DIR] [--compact] [--automation-read-root DIR] [--automation-write-root DIR] [--headless] [--when-closed launch|headless|error]`. The server uses JSON lines on
 stdin/stdout, opens no port, and stops on EOF. `--root` confines all reads and writes, including
 commands invoked through the common tools. Logs stay on stderr. With the ArtCraft Launcher's AI
-agents switch, the same command also reaches the open PdfCraft window
+agents switch, the same command also reaches the open HaloPDF window
 ([Agents in the open window](#agents-in-the-open-window)).
 
 Supply `--root` at most once, followed by a nonempty directory path. Missing operands,
@@ -16,11 +16,11 @@ From the repository root, with Rust 1.95+ and a native linker installed
 (see [development](development.md) for build and environment notes):
 
 ```sh
-cargo install --path apps/pdfcraft-cli --locked
+cargo install --path apps/halopdf-cli --locked
 # POSIX shells, for Cargo's default install location:
 export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-pdfcraft-cli --help
-pdfcraft-cli mcp --help
+halopdf-cli --help
+halopdf-cli mcp --help
 ```
 
 The default features include MCP; do not pass `--no-default-features` for this use.
@@ -35,23 +35,23 @@ the client after changing its environment.
 Register the installed command explicitly (replace `/work/project` with an existing folder):
 
 ```sh
-claude mcp add pdfcraft -- pdfcraft-cli mcp --root /work/project
+claude mcp add halopdf -- halopdf-cli mcp --root /work/project
 ```
 
 Other MCP clients can use this bare-name configuration:
 
 ```json
-{"mcpServers":{"pdfcraft":{"command":"pdfcraft-cli","args":["mcp","--root","/work/project"]}}}
+{"mcpServers":{"halopdf":{"command":"halopdf-cli","args":["mcp","--root","/work/project"]}}}
 ```
 
-Linux `.deb` and `.rpm` packages already install `/usr/bin/pdfcraft-cli`; those users
+Linux `.deb` and `.rpm` packages already install `/usr/bin/halopdf-cli`; those users
 can skip the source install. The [downloads list](../README.md#downloads) also includes
 standalone Linux CLI tarballs and a macOS CLI zip; unpack and copy the executable into
 a directory on the client's `PATH`. Installing does not start or register a server:
 MCP remains opt-in and uses stdio only.
 
 If a client reports `ENOENT` or "Executable not found in $PATH", verify the install with
-`command -v pdfcraft-cli` (PowerShell: `Get-Command pdfcraft-cli`) in the client's
+`command -v halopdf-cli` (PowerShell: `Get-Command halopdf-cli`) in the client's
 environment. If that environment cannot be changed, set JSON `command` to the absolute
 installed binary path, not a literal `~` or `$HOME` expression. Avoid symlinks into
 `target/release`: cleaning the build directory breaks them. A source build alone does
@@ -60,11 +60,11 @@ not put the CLI on `PATH`.
 ## Confining file access
 
 ```sh
-pdfcraft-cli mcp --automation-read-root /work/project --automation-write-root /work/project/out
+halopdf-cli mcp --automation-read-root /work/project --automation-write-root /work/project/out
 ```
 
 ```json
-{"mcpServers": {"pdfcraft": {"command": "pdfcraft-cli",
+{"mcpServers": {"halopdf": {"command": "halopdf-cli",
   "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"]}}}
 ```
 
@@ -105,7 +105,7 @@ config works across the suite) keep the agent to the folders you give it:
 - `--root DIR` still works and can be combined with these flags. Both then apply: a path must be
   inside `--root` and inside the matching automation root.
 
-The document tools always run in `pdfcraft-cli mcp`'s own session, so the roots cover every
+The document tools always run in `halopdf-cli mcp`'s own session, so the roots cover every
 document an agent opens with them. In the open window an agent's requests are held to the agent
 folders instead ([Agents in the open window](#agents-in-the-open-window)); the person's own work
 in the window is not confined.
@@ -124,11 +124,11 @@ software on the computer.
 ## Agents in the open window
 
 The ArtCraft Launcher's *Settings › AI agents* switch (*Let AI agents use Craft apps*) lets agents
-into every Craft app; the launcher writes the one `ArtCraft` entry MCP clients use, and PdfCraft
+into every Craft app; the launcher writes the one `ArtCraft` entry MCP clients use, and HaloPDF
 writes no client configuration of its own. The switch counts while the suite's `AI-MCP` flag is on
 (`ArtCraft/flags.toml` or `CRAFT_FLAGS`).
 
-- **The window.** While the switch names PdfCraft, the window serves its control channel to agents
+- **The window.** While the switch names HaloPDF, the window serves its control channel to agents
   on `127.0.0.1` and publishes where in its settings folder: `agent-connection.json` (port, process
   id, the token file's path) and the token file `agent-control.token` (made once, owner-only on
   Unix). The port is the *Control Port* setting (0: any free port); a port that is taken is tried
@@ -138,12 +138,12 @@ writes no client configuration of its own. The switch counts while the suite's `
   the agent folders and the closed-app choice. It has no switch of its own: the launcher's decides.
   Without the `AI-MCP` flag the page says so.
 - **The agent folders.** Agents open files from the *read folder* and save to the *write folder*;
-  an empty setting is `Documents/ArtCraft/Agents/PdfCraft`, made when first used. Every file an
+  an empty setting is `Documents/ArtCraft/Agents/HaloPDF`, made when first used. Every file an
   agent's request opens or saves in the window, and every file pick it answers, must lie there:
   `ui.open`, the files a click or key it sent opens, Save and Save As, exports. Outside it the
   request gets the refusal (`automation path rejected: outside the read root …`). Agents can't
   change these settings, not even by clicking through Preferences.
-- **Plain `pdfcraft-cli mcp`** reads the connection file on every call, so the client's
+- **Plain `halopdf-cli mcp`** reads the connection file on every call, so the client's
   configuration holds no port and no token, and the app may start, quit or change port while the
   client stays connected. It checks that the published process is still running and makes the
   window prove it holds the token before it sends anything derived from it (the challenge
@@ -160,8 +160,8 @@ writes no client configuration of its own. The switch counts while the suite's `
   - `agent_folders` tells the agent which folders it may use (`read_folder`, `write_folder`, and
     `confined`).
   - With the app closed, the closed-app choice decides (`--when-closed` overrides it): **launch**
-    starts PdfCraft and waits for it, **headless** works without a window in the agent folders, and
-    **error** says to open PdfCraft.
+    starts HaloPDF and waits for it, **headless** works without a window in the agent folders, and
+    **error** says to open HaloPDF.
   - The command's own `--automation-read-root` and `--automation-write-root` replace the agent
     folders as a pair, as given: a root left out grants none of its access, rather than falling
     back to Preferences. The window holds every agent request to its own agent folders (a Save
@@ -169,7 +169,7 @@ writes no client configuration of its own. The switch counts while the suite's `
     command's window tools are off and say so; the document tools still work. With the same
     folders, each window request carries them (`agents.call`), and the window runs it only if
     they are still its agent folders when it gets there.
-  - While the switch doesn't name PdfCraft, `mcp` works as before: no window, and only the folders
+  - While the switch doesn't name HaloPDF, `mcp` works as before: no window, and only the folders
     the command was given. `--headless` always works that way.
 
 ## Tools
@@ -205,8 +205,8 @@ harmlessly ignored; the server does not provide background export progress or ca
 
 ## Resources and protocol versions
 
-`pdfcraft://document` returns the session's document information (as `doc_inspect` without
-arguments), including an empty `documents` array before any PDF is opened. `pdfcraft://commands`
+`halopdf://document` returns the session's document information (as `doc_inspect` without
+arguments), including an empty `documents` array before any PDF is opened. `halopdf://commands`
 returns the command catalog (as `command_list`). Existing per-document info, text and page-image
 resources and their templates are preserved.
 

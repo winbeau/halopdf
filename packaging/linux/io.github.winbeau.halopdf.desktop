@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=HaloPDF
+GenericName=PDF Editor
+Comment=Read, organize, combine, split and secure PDFs
+Exec=halopdf %U
+TryExec=halopdf
+Icon=io.github.winbeau.halopdf
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.winbeau.halopdf
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;
+MimeType=application/pdf;

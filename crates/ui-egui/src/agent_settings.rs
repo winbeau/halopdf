@@ -1,5 +1,5 @@
 //! The agent settings of Preferences › AI Integrations, in `agents.json` in the settings folder.
-//! The desktop app writes them when the person changes them (`crate::agents::write_settings`); `pdfcraft-cli`
+//! The desktop app writes them when the person changes them (`crate::agents::write_settings`); `halopdf-cli`
 //! (which includes this file) reads them on every tool call of plain `mcp`, for the closed-app
 //! choice and the agent folders. No egui here: the CLI builds it too.
 
@@ -48,7 +48,7 @@ mod tests {
     // Settings the app saves read back in the CLI, and a damaged file or value never fails it.
     #[test]
     fn saved_settings_read_back_and_bad_values_reset_alone() {
-        let dir = std::env::temp_dir().join(format!("pdfcraft-agent-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("halopdf-agent-settings-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(read_settings(&dir), AgentSettings::default());
         let mut settings = AgentSettings::default();

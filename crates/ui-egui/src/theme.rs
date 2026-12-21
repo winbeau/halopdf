@@ -1,4 +1,4 @@
-//! PdfCraft's visual system, "Crystal": one crimson accent over cool, quiet neutrals, in light and dark.
+//! HaloPDF's visual system, "Crystal": one crimson accent over cool, quiet neutrals, in light and dark.
 //!
 //! The rules every surface follows:
 //! - **One accent.** Crimson marks the current choice, the accepting button and focus; nothing else is red.
@@ -24,8 +24,8 @@ use craft::theme::{AppSizes, ThemeDef};
 const CRYSTAL_JSON: &[u8] = br##"{
   "schema": "craft-design-theme",
   "schema_version": 1,
-  "id": "pdfcraft.crystal",
-  "name": "PdfCraft Crystal",
+  "id": "halopdf.crystal",
+  "name": "HaloPDF Crystal",
   "version": 2,
   "variants": "both",
   "contrast_intent": "standard",
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn crystal_theme_and_sizes_parse_cleanly() {
         let def = crystal_theme().expect("the Crystal theme JSON must parse");
-        assert_eq!(def.id.as_str(), "pdfcraft.crystal");
+        assert_eq!(def.id.as_str(), "halopdf.crystal");
         let sizes = AppSizes::parse(CRYSTAL_SIZES).expect("every Crystal size path must name a base value");
         assert!(!sizes.is_empty());
     }

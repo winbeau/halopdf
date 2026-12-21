@@ -38,14 +38,14 @@ pub fn text_editor_fonts(doc: &Document, page: usize) -> Result<Vec<TextEditorFo
     let mut result = Vec::new();
     for (name, font) in fonts.iter().take(128) {
         let Some(font) = doc.dict(font) else { continue };
-        let Some(bytes) = pdfcraft_fonts::pdf::embedded_sfnt_within(doc, &font, &mut decode) else { continue };
+        let Some(bytes) = halopdf_fonts::pdf::embedded_sfnt_within(doc, &font, &mut decode) else { continue };
         if bytes.len() > budget {
             continue;
         }
         budget -= bytes.len();
         result.push(TextEditorFont {
             resource: String::from_utf8_lossy(name).into_owned(),
-            face: pdfcraft_fonts::pdf::base_font_name(doc, &font).rsplit('+').next().unwrap_or_default().to_owned(),
+            face: halopdf_fonts::pdf::base_font_name(doc, &font).rsplit('+').next().unwrap_or_default().to_owned(),
             bytes,
             choice_only: false,
         });
@@ -54,7 +54,7 @@ pub fn text_editor_fonts(doc: &Document, page: usize) -> Result<Vec<TextEditorFo
     // display newly inserted glyphs before Apply without changing the source text's face.
     let source_faces: Vec<_> = result.iter().map(|p| p.face.clone()).collect();
     for face in source_faces {
-        for full in pdfcraft_fonts::embedding::matching_faces(&face) {
+        for full in halopdf_fonts::embedding::matching_faces(&face) {
             if full.bytes.len() > budget || result.iter().any(|p| p.resource == format!("PCApproved{}", full.name())) {
                 continue;
             }
@@ -69,7 +69,7 @@ pub fn text_editor_fonts(doc: &Document, page: usize) -> Result<Vec<TextEditorFo
     }
     // A missing source family must not make the bundled Thai replacement undiscoverable.
     // Offering it does not change the source; callers explicitly select this choice to replace it.
-    if let Some(thai) = pdfcraft_fonts::document_thai_font()
+    if let Some(thai) = halopdf_fonts::document_thai_font()
         && thai.bytes.len() <= budget
     {
         result.push(TextEditorFont {
@@ -86,23 +86,19 @@ pub fn text_editor_fonts(doc: &Document, page: usize) -> Result<Vec<TextEditorFo
 /// the new resource can complete matching source subsets or be chosen in a text style.
 /// Automatically extracts the best matching face if `bytes` is a `.ttc`/`.otc` collection.
 pub fn register_text_font(doc: &mut Document, page: usize, bytes: &[u8]) -> Result<String, EditError> {
-    let idx = if pdfcraft_fonts::embedding::is_collection(bytes) {
-        pdfcraft_fonts::embedding::best_collection_face(bytes)
-    } else {
-        0
-    };
+    let idx = if halopdf_fonts::embedding::is_collection(bytes) { halopdf_fonts::embedding::best_collection_face(bytes) } else { 0 };
     register_text_font_face(doc, page, bytes, idx)
 }
 
 /// Load face `face_index` of `bytes` (standalone SFNT or `.ttc`/`.otc` collection) into this page's resources.
 pub fn register_text_font_face(doc: &mut Document, page: usize, bytes: &[u8], face_index: u32) -> Result<String, EditError> {
-    let standalone = pdfcraft_fonts::embedding::standalone_face(bytes, face_index).map_err(EditError::Invalid)?;
-    pdfcraft_fonts::embedding::validate_document_input(&standalone).map_err(EditError::Invalid)?;
-    let (_, postscript) = pdfcraft_fonts::embedding::names(&standalone).map_err(EditError::Invalid)?;
+    let standalone = halopdf_fonts::embedding::standalone_face(bytes, face_index).map_err(EditError::Invalid)?;
+    halopdf_fonts::embedding::validate_document_input(&standalone).map_err(EditError::Invalid)?;
+    let (_, postscript) = halopdf_fonts::embedding::names(&standalone).map_err(EditError::Invalid)?;
     let p = page_dict(doc, page)?;
     let mut resources = p.dict.get(b"Resources").and_then(|o| doc.dict(o)).unwrap_or_default();
     let mut fonts = resources.get(b"Font").and_then(|o| doc.dict(o)).unwrap_or_default();
-    let name = pdfcraft_fonts::embedding::embed(doc, &mut fonts, &standalone, &postscript).map_err(EditError::Invalid)?;
+    let name = halopdf_fonts::embedding::embed(doc, &mut fonts, &standalone, &postscript).map_err(EditError::Invalid)?;
     resources.set(b"Font".to_vec(), Object::Dict(fonts));
     doc.update_dict(p.obj, |d| d.set(b"Resources".to_vec(), Object::Dict(resources)))?;
     Ok(name)

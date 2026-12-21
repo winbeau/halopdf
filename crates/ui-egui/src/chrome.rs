@@ -14,7 +14,7 @@ use craft::ui::runtime::env::WindowKey;
 use craft::ui::shell::{AppShell, Slot, SlotSize, TitleBar};
 
 use crate::panes::Place;
-use crate::{PdfCraftApp, side_panels};
+use crate::{HaloPdfApp, side_panels};
 
 pub(crate) mod doc_tabs;
 pub(crate) mod ribbon;
@@ -30,12 +30,11 @@ pub(crate) const HOME_ICON: &str = "home";
 ///
 /// The shell carries out every screen-mode change; the mode it ends the pass with goes back to the
 /// app, which does the presentation work in one place.
-pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub(crate) fn shell(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     // Production's dialogs end with their buttons: no close x in the title row.
     craft::ui::dialog::set_close_button(ui.ctx(), false);
     let hidden = app.hidden_interface();
-    let ribbon_visible =
-        !hidden.mode_bar(app.native_menu.is_some()) && (app.active.is_some() || app.combine_showing() || app.native_menu.is_none());
+    let ribbon_visible = !hidden.mode_bar(app.native_menu.is_some()) && (app.active.is_some() || app.combine_showing() || app.native_menu.is_none());
     let status_visible = !hidden.window_ui && !app.screen_mode.body_only() && app.active.is_some();
     let out = AppShell::new(WindowKey::main())
         .toast_alignment(egui::Align2::CENTER_BOTTOM)
@@ -45,17 +44,17 @@ pub(crate) fn shell(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
         // macOS with a right-to-left system language puts the traffic lights at the right: the title bar mirrors
         // with them, Home beside the lights and the tabs reading from the right (production 4448ee940).
         .title_follows_lights(true)
-        .title_bar(|ui, _, app: &mut PdfCraftApp| title_bar(app, ui))
-        .top(Slot::new("ribbon").size(SlotSize::Content).visible(ribbon_visible), |ui, _, app: &mut PdfCraftApp| ribbon::show(app, ui))
-        .status(status_visible, |ui, _, app: &mut PdfCraftApp| status_bar::show(app, ui))
-        .body(|ui, _, app: &mut PdfCraftApp| window_body(app, ui))
+        .title_bar(|ui, _, app: &mut HaloPdfApp| title_bar(app, ui))
+        .top(Slot::new("ribbon").size(SlotSize::Content).visible(ribbon_visible), |ui, _, app: &mut HaloPdfApp| ribbon::show(app, ui))
+        .status(status_visible, |ui, _, app: &mut HaloPdfApp| status_bar::show(app, ui))
+        .body(|ui, _, app: &mut HaloPdfApp| window_body(app, ui))
         .show(ui, app);
     app.set_screen_mode(out.screen_mode);
 }
 
 /// The dock, under the veil that shows files held over the window. Files dropped on the window open as
 /// documents; the Combine files tab takes its own through its veil.
-fn window_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+fn window_body(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let mut dropped = None;
     let organize = app.active_ids().is_some_and(|(index, id)| {
         app.session.get(id).is_some_and(|doc| doc.allows_assembly()) && app.views.get(index).is_some_and(|view| view.organize)
@@ -86,7 +85,7 @@ fn window_body(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
 /// Microsoft Office-style Title Bar: Quick Access Toolbar (Home, Open, Save, Undo, Redo, Print),
 /// document tabs, Fluent Command Search, Display Theme toggle, Preferences, and Shortcuts.
-fn title_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+fn title_bar(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
     let (theme_icon, theme_label) = match app.theme_preference {
         ModeChoice::System => ("monitor", tl!("Use system setting")),

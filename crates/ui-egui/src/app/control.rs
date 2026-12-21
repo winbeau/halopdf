@@ -1,5 +1,5 @@
 use super::{
-    DocView, Mode, PdfCraftApp, PropsTab, QuickTool, RightPanel, canvas, combine_ui, comments, dialogs, export_ui, fill_sign, i18n, measure_ui,
+    DocView, HaloPdfApp, Mode, PropsTab, QuickTool, RightPanel, canvas, combine_ui, comments, dialogs, export_ui, fill_sign, i18n, measure_ui,
     prepare, scroll_speed, ui_scale,
 };
 
@@ -10,7 +10,7 @@ pub(crate) struct AgentInput {
     idle_since: Option<u64>,
 }
 
-impl PdfCraftApp {
+impl HaloPdfApp {
     /// The agent folders in force for this pass: those of an agent whose queued input is still to
     /// be handled, otherwise none (the person's own input).
     pub(crate) fn agent_scope(&self) -> Option<crate::agent_scope::Guard> {
@@ -60,7 +60,7 @@ impl PdfCraftApp {
     }
 
     /// Enable the UI control channel (see [`control`]): `channel` receives the page's requests
-    /// (`window.pdfcraft`); the web has no loopback server.
+    /// (`window.halopdf`); the web has no loopback server.
     #[cfg(target_arch = "wasm32")]
     pub fn attach_control(&mut self, channel: craft::automation::ControlChannel) {
         self.control = Some(channel);
@@ -160,7 +160,7 @@ impl PdfCraftApp {
                 self.sync_open_date_language();
             }
             ("tool", _) => {
-                let g = pdfcraft_engine::catalog::group(value).ok_or_else(|| format!("unknown tool {value}"))?;
+                let g = halopdf_engine::catalog::group(value).ok_or_else(|| format!("unknown tool {value}"))?;
                 self.select_tool(ctx, g.id);
             }
             ("left", _) => self.set_left_open(value != "closed"),
@@ -420,7 +420,7 @@ impl PdfCraftApp {
                         QuickTool::CustomStamp(i)
                     }
                     stamp if stamp.starts_with("stamp-") => QuickTool::Stamp(
-                        pdfcraft_engine::StampKind::ALL
+                        halopdf_engine::StampKind::ALL
                             .into_iter()
                             .find(|k| k.name().trim_start_matches("PC").eq_ignore_ascii_case(&stamp[6..]))
                             .ok_or_else(|| format!("unknown stamp {stamp}"))?,
@@ -548,9 +548,9 @@ impl PdfCraftApp {
 
     /// `ui.set dialog <name>`: opens the dialog through the same opener its command uses. `none`
     /// cancels every host dialog and both inline windows; an unknown name opens About.
-    // PLAN: assumed `cancel_dialogs(&mut self)` (pdf-hub-w2) and `prepare::dialog::open(&mut PdfCraftApp, &str, usize, FieldTab)` (L-105).
+    // PLAN: assumed `cancel_dialogs(&mut self)` (pdf-hub-w2) and `prepare::dialog::open(&mut HaloPdfApp, &str, usize, FieldTab)` (L-105).
     fn open_dialog_named(&mut self, ctx: &egui::Context, value: &str) -> Result<(), String> {
-        use pdfcraft_engine::MarkKind;
+        use halopdf_engine::MarkKind;
         let (value, field) = match value.split_once(':') {
             Some((value, field)) => (value, Some(field)),
             None => (value, None),

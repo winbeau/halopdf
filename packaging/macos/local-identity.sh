@@ -12,7 +12,7 @@
 #        packaging/macos/local-identity.sh --remove   delete it from the login keychain
 set -euo pipefail
 
-NAME="PdfCraft Local Signing"
+NAME="HaloPDF Local Signing"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
 has_identity() {

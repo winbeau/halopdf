@@ -1,12 +1,12 @@
 //! Agents in the open window: while the ArtCraft Launcher's *Settings › AI agents* switch names
-//! PdfCraft, the window serves its control channel to agents on loopback.
+//! HaloPDF, the window serves its control channel to agents on loopback.
 //!
-//! The switch, the control server, its token and the connection file `pdfcraft-cli mcp` finds the
+//! The switch, the control server, its token and the connection file `halopdf-cli mcp` finds the
 //! window by are the framework's (`craft::automation::agents::AgentSwitch` and `AgentLink`).
-//! PdfCraft supplies its agent settings (`agents.json`, [`crate::agent_settings`]), answers the
+//! HaloPDF supplies its agent settings (`agents.json`, [`crate::agent_settings`]), answers the
 //! requests with its own control methods ([`crate::control`]) and holds every file they open or
 //! save to the agent folders ([`crate::agent_scope`]): those set in Preferences › AI Integrations,
-//! or `Documents/ArtCraft/Agents/PdfCraft` for an empty one. Without a folder of a kind, that kind
+//! or `Documents/ArtCraft/Agents/HaloPDF` for an empty one. Without a folder of a kind, that kind
 //! of access is refused.
 
 use std::path::{Path, PathBuf};
@@ -17,27 +17,27 @@ use craft::control::agents::AgentFolders;
 use craft::ui::runtime::windows::WindowHost;
 use serde_json::{Value, json};
 
-use crate::PdfCraftApp;
+use crate::HaloPdfApp;
 use crate::agent_scope::{self, Guard};
 
 pub use crate::agent_settings::{SETTINGS_FILE, read_settings};
 
-/// The id the ArtCraft Launcher's app list names PdfCraft by (its catalog id).
-pub const LAUNCHER_APP_ID: &str = "pdfcraft";
-/// The app's name in messages and its default agent folder (`Documents/ArtCraft/Agents/PdfCraft`).
-pub const APP_NAME: &str = "PdfCraft";
+/// The id the ArtCraft Launcher's app list names HaloPDF by (its catalog id).
+pub const LAUNCHER_APP_ID: &str = "halopdf";
+/// The app's name in messages and its default agent folder (`Documents/ArtCraft/Agents/HaloPDF`).
+pub const APP_NAME: &str = "HaloPDF";
 /// The id of the Preferences page of the agent settings, and the key they sit under in its draft.
 pub const PAGE: &str = "integrations";
 /// The page's title in Preferences, as the other Craft apps name it.
 pub const PAGE_TITLE: &str = "AI Integrations";
 
-/// Saves the agent settings where `pdfcraft-cli mcp` reads them; `Err` says why it couldn't.
+/// Saves the agent settings where `halopdf-cli mcp` reads them; `Err` says why it couldn't.
 pub type SaveFn = Box<dyn Fn(&AgentSettings) -> Result<(), String>>;
 /// What agents may open and save with these folders; `Err` says why a folder can't be used.
 pub type GuardFn = Box<dyn Fn(&AgentFolders) -> Result<Guard, String>>;
 
 /// Saves `settings` in `dir` (created when missing), replacing the file in one step, so a
-/// `pdfcraft-cli mcp` reading it at the same time sees the old or the new settings, never half.
+/// `halopdf-cli mcp` reading it at the same time sees the old or the new settings, never half.
 pub fn write_settings(dir: &Path, settings: &AgentSettings) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let text = serde_json::to_vec_pretty(settings).map_err(std::io::Error::other)?;
@@ -108,15 +108,15 @@ impl Agents {
         self.switch.mcp_flag()
     }
 
-    /// Whether the launcher's switch lets agents use PdfCraft now.
+    /// Whether the launcher's switch lets agents use HaloPDF now.
     pub fn allowed(&self) -> bool {
-        // PdfCraft had no agent consent of its own before the switch.
+        // HaloPDF had no agent consent of its own before the switch.
         self.switch.allows(false)
     }
 }
 
-impl PdfCraftApp {
-    /// Lets agents into this window while the ArtCraft Launcher's switch names PdfCraft
+impl HaloPdfApp {
+    /// Lets agents into this window while the ArtCraft Launcher's switch names HaloPDF
     /// ([`crate::agents`]): their requests, the input they queue and the files the window opens
     /// and saves for them stay inside the agent folders.
     pub fn with_agents(&mut self, agents: Agents) {
@@ -158,7 +158,7 @@ impl PdfCraftApp {
 /// Once a frame, before the control requests are answered: brings the link in line with the
 /// launcher's switch and the saved settings. The control server starts, moves or stops; while it
 /// runs, its requests are the window's control channel and run inside the agent folders.
-pub(crate) fn sync(app: &mut PdfCraftApp, ctx: &egui::Context) {
+pub(crate) fn sync(app: &mut HaloPdfApp, ctx: &egui::Context) {
     let Some(agents) = app.agents.as_mut() else { return };
     let allowed = agents.allowed();
     let Some(link) = agents.link.as_mut() else { return };
@@ -196,13 +196,13 @@ pub(crate) fn sync(app: &mut PdfCraftApp, ctx: &egui::Context) {
 }
 
 /// `agents.call {method, params, folders: {read, write}}`: runs `method` only while the agent
-/// folders the window holds requests to are `folders`. `pdfcraft-cli mcp` started with folders of
+/// folders the window holds requests to are `folders`. `halopdf-cli mcp` started with folders of
 /// its own checked that they are the window's; this binds the request to that check, so a change
 /// in Preferences while the request is on its way can't let it run under other folders.
 pub const BOUND_CALL: &str = "agents.call";
 
 /// The method and params of an `agents.call` whose folders still hold; `Err` says why not.
-pub(crate) fn bound_request(app: &PdfCraftApp, params: &Value) -> Result<(String, Value), String> {
+pub(crate) fn bound_request(app: &HaloPdfApp, params: &Value) -> Result<(String, Value), String> {
     let method = params.get("method").and_then(Value::as_str).ok_or("agents.call needs a method")?;
     if method == BOUND_CALL {
         return Err("agents.call can't call itself".into());
@@ -221,7 +221,7 @@ pub(crate) fn bound_request(app: &PdfCraftApp, params: &Value) -> Result<(String
     let held = app.agent_folders.as_ref().is_some_and(|now| same(&read, &now.read) && same(&write, &now.write));
     if !held {
         return Err(
-            "the agent folders in PdfCraft's Preferences › AI Integrations changed; nothing was done: check agent_folders and try again".into()
+            "the agent folders in HaloPDF's Preferences › AI Integrations changed; nothing was done: check agent_folders and try again".into()
         );
     }
     Ok((method.to_owned(), params.get("params").cloned().unwrap_or_else(|| json!({}))))

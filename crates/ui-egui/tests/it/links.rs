@@ -3,9 +3,9 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use pdfcraft_ui_egui::PdfCraftApp;
+use halopdf_ui_egui::HaloPdfApp;
 
-fn harness(setup: impl FnOnce(&mut PdfCraftApp) + 'static) -> Harness<'static, PdfCraftApp> {
+fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -44,7 +44,7 @@ fn home_community_card_closes_for_this_run() {
 /// fixed number of frames is a guess at how long that takes: it was too few after the 0.5.0
 /// contributors refresh (78 names instead of 5) on some machines, the click on Table landed where
 /// the button had been, and the table never opened (#671).
-fn settled<'a>(h: &'a mut Harness<'static, PdfCraftApp>, label: &'a str) -> egui_kittest::Node<'a> {
+fn settled<'a>(h: &'a mut Harness<'static, HaloPdfApp>, label: &'a str) -> egui_kittest::Node<'a> {
     let mut last = None;
     for _ in 0..60 {
         h.run_steps(1);
@@ -79,8 +79,8 @@ fn embedded_mode_hides_community_links_and_discord_button() {
     });
     assert!(h.query_by_label("Join the ArtCraft community").is_none());
     assert!(h.query_by_label("Join our Discord").is_none());
-    assert!(h.query_by_label("PdfCraft web page").is_none());
-    assert!(h.query_by_label("PdfCraft on GitHub").is_none());
+    assert!(h.query_by_label("HaloPDF web page").is_none());
+    assert!(h.query_by_label("HaloPDF on GitHub").is_none());
     assert!(h.query_by_label("ArtCraft website").is_none());
     assert!(h.query_by_label("Discord").is_none());
 }

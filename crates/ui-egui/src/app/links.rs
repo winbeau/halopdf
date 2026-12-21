@@ -1,23 +1,23 @@
-use super::{DocId, LinkOrigin, PdfCraftApp, PendingLink};
+use super::{DocId, HaloPdfApp, LinkOrigin, PendingLink};
 #[cfg(not(target_arch = "wasm32"))]
 use super::{OpenRequest, PendingDestination, PendingRemoteLink, open_worker};
 
-impl PdfCraftApp {
+impl HaloPdfApp {
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) fn open_remote_link(&mut self, source: DocId, file: String, destination: pdfcraft_render::RemoteDestination) {
+    pub(crate) fn open_remote_link(&mut self, source: DocId, file: String, destination: halopdf_render::RemoteDestination) {
         if self.pending_remote_link.is_some() || self.pending_link.is_some() {
             return;
         }
         let Some(source_doc) = self.session.get(source) else { return };
         let source_path = source_doc.path.clone();
-        let path = match pdfcraft_engine::resolve_remote_document_path(source_path.as_deref().map(std::path::Path::new), &file) {
+        let path = match halopdf_engine::resolve_remote_document_path(source_path.as_deref().map(std::path::Path::new), &file) {
             Ok(path) => path,
             Err(e) => {
                 self.notify_fmt("Couldn't follow linked PDF: {reason}", &[("reason", &e.to_string())]);
                 return;
             }
         };
-        if pdfcraft_engine::remote_document_path_is_absolute(&file) {
+        if halopdf_engine::remote_document_path_is_absolute(&file) {
             self.pending_remote_link = Some(PendingRemoteLink { source, path, destination });
             return;
         }
@@ -36,7 +36,7 @@ impl PdfCraftApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn open_resolved_remote_link(&mut self, path: std::path::PathBuf, destination: pdfcraft_render::RemoteDestination) {
+    fn open_resolved_remote_link(&mut self, path: std::path::PathBuf, destination: halopdf_render::RemoteDestination) {
         let path = path.to_string_lossy().into_owned();
         let name = std::path::Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.clone());
         // PLAN: `OpenRequest::stamp` becomes `Option<FileStamp>` (pdf-hub-w1, `state.rs`)
@@ -58,7 +58,7 @@ impl PdfCraftApp {
     }
 
     #[cfg(target_arch = "wasm32")]
-    pub(crate) fn open_remote_link(&mut self, _source: DocId, _file: String, _destination: pdfcraft_render::RemoteDestination) {
+    pub(crate) fn open_remote_link(&mut self, _source: DocId, _file: String, _destination: halopdf_render::RemoteDestination) {
         self.notify_tr("Local cross-PDF links require the desktop app");
     }
 
@@ -75,15 +75,15 @@ impl PdfCraftApp {
         &mut self,
         ctx: &egui::Context,
         doc: DocId,
-        source: pdfcraft_render::AttachmentSource,
-        destination: pdfcraft_render::RemoteDestination,
+        source: halopdf_render::AttachmentSource,
+        destination: halopdf_render::RemoteDestination,
     ) {
         let Some(d) = self.session.get(doc) else { return };
         let Some(att) = d.info.attachments.iter().find(|a| a.source == source).cloned() else {
             self.notify_fmt("This PDF uses the unsupported {s} action.", &[("s", "GoToE")]);
             return;
         };
-        let bytes = match pdfcraft_render::attachment_data(&d.bytes, d.password.as_deref(), &att) {
+        let bytes = match halopdf_render::attachment_data(&d.bytes, d.password.as_deref(), &att) {
             Ok(bytes) => bytes,
             Err(e) => {
                 self.notify_fmt("Couldn't read {name}: {e}", &[("name", &att.name), ("e", &e.to_string())]);
@@ -92,7 +92,7 @@ impl PdfCraftApp {
         };
         // "Embedded go-to actions work only for files of Type PDF" (§12.6.4.4). Checked here, as
         // the Attachments panel's Open would turn a picture or text file into a new PDF.
-        if !pdfcraft_render::looks_like_pdf(&bytes) {
+        if !halopdf_render::looks_like_pdf(&bytes) {
             self.notify_fmt("{name} isn't a PDF, so the link can't open it.", &[("name", &att.name)]);
             return;
         }
@@ -107,7 +107,7 @@ impl PdfCraftApp {
         }
     }
 
-    pub(super) fn apply_remote_destination(&mut self, destination: pdfcraft_render::RemoteDestination) {
+    pub(super) fn apply_remote_destination(&mut self, destination: halopdf_render::RemoteDestination) {
         if let Some(index) = self.views.len().checked_sub(1) {
             self.apply_destination_at(index, destination);
         }
@@ -116,7 +116,7 @@ impl PdfCraftApp {
     /// Show the named destination `name` that an open looked up with its document (`found`), in the tab it just
     /// opened.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn apply_looked_up_destination(&mut self, name: String, found: Option<(usize, pdfcraft_render::DestView)>) {
+    pub(super) fn apply_looked_up_destination(&mut self, name: String, found: Option<(usize, halopdf_render::DestView)>) {
         if let Some(index) = self.views.len().checked_sub(1) {
             self.show_destination_at(index, found_destination(found, name));
         }
@@ -125,12 +125,12 @@ impl PdfCraftApp {
     /// Show `destination` in the tab at `index`: a document just opened from a link or with open
     /// parameters (#3425), or one already open that such a link or launch names. The latest request
     /// for a document wins over a named destination still being looked up.
-    pub(super) fn apply_destination_at(&mut self, index: usize, destination: pdfcraft_render::RemoteDestination) {
+    pub(super) fn apply_destination_at(&mut self, index: usize, destination: halopdf_render::RemoteDestination) {
         let Some(id) = self.views.get(index).map(|view| view.id) else { return };
         #[cfg(not(target_arch = "wasm32"))]
         self.pending_destinations.retain(|pending| pending.doc != id);
         let destination = match destination {
-            pdfcraft_render::RemoteDestination::Named(name) => match self.look_up_named_destination(id, name) {
+            halopdf_render::RemoteDestination::Named(name) => match self.look_up_named_destination(id, name) {
                 Some(destination) => destination,
                 None => return,
             },
@@ -142,7 +142,7 @@ impl PdfCraftApp {
     /// Looks `name` up in document `id`. On the desktop the name tree is read off the UI thread:
     /// the lookup is a `named_destinations` job, shown by [`Self::poll_pending_destinations`], and
     /// this answers `None`. Elsewhere it is read here.
-    fn look_up_named_destination(&mut self, id: DocId, name: String) -> Option<pdfcraft_render::RemoteDestination> {
+    fn look_up_named_destination(&mut self, id: DocId, name: String) -> Option<halopdf_render::RemoteDestination> {
         let doc = self.session.get(id)?;
         let (bytes, password) = (doc.bytes.clone(), doc.password.clone());
         #[cfg(not(target_arch = "wasm32"))]
@@ -150,13 +150,13 @@ impl PdfCraftApp {
             let looked_up = name.clone();
             // One job per document: the latest request replaces one still waiting.
             self.named_destinations.submit(id, craft::host::queue::Priority::VISIBLE, move |_| {
-                pdfcraft_render::named_destination(bytes, password.as_deref(), &looked_up)
+                halopdf_render::named_destination(bytes, password.as_deref(), &looked_up)
             });
             self.pending_destinations.push(PendingDestination { doc: id, name });
             None
         }
         #[cfg(target_arch = "wasm32")]
-        Some(found_destination(pdfcraft_render::named_destination(bytes, password.as_deref(), &name), name))
+        Some(found_destination(halopdf_render::named_destination(bytes, password.as_deref(), &name), name))
     }
 
     /// Show each named destination whose lookup has finished, in its document's tab.
@@ -171,17 +171,17 @@ impl PdfCraftApp {
         }
     }
 
-    fn show_destination_at(&mut self, index: usize, destination: pdfcraft_render::RemoteDestination) {
+    fn show_destination_at(&mut self, index: usize, destination: halopdf_render::RemoteDestination) {
         let Some(view) = self.views.get_mut(index) else { return };
         let Some(doc) = self.session.get(view.id) else { return };
         let warning = match destination {
-            pdfcraft_render::RemoteDestination::Default => None,
-            pdfcraft_render::RemoteDestination::Named(_) => Some("The linked PDF opened, but its named destination was not applied."),
-            pdfcraft_render::RemoteDestination::Page { page, view: dest } if page < doc.info.pages.len() => {
+            halopdf_render::RemoteDestination::Default => None,
+            halopdf_render::RemoteDestination::Named(_) => Some("The linked PDF opened, but its named destination was not applied."),
+            halopdf_render::RemoteDestination::Page { page, view: dest } if page < doc.info.pages.len() => {
                 view.go_to_dest(page, dest, &doc.info);
                 None
             }
-            pdfcraft_render::RemoteDestination::Page { .. } => Some("The linked PDF opened, but its page destination was out of range."),
+            halopdf_render::RemoteDestination::Page { .. } => Some("The linked PDF opened, but its page destination was out of range."),
         };
         if let Some(warning) = warning {
             self.notify_tr(warning);
@@ -189,7 +189,7 @@ impl PdfCraftApp {
     }
 
     /// Open a web link in the system browser (a new `noopener` tab on the web). Only for
-    /// PdfCraft's own links; an address that came from a document goes through
+    /// HaloPDF's own links; an address that came from a document goes through
     /// [`Self::request_document_url`]. This runs outside a pass, so the URL waits on
     /// `pending_urls` and the frame opens it through the runtime.
     pub fn open_url(&mut self, url: &str) {
@@ -201,18 +201,18 @@ impl PdfCraftApp {
     /// (#90, #91). While one request is waiting, further ones are dropped, so a script can't
     /// queue up a stream of dialogs.
     pub fn request_document_url(&mut self, url: &str, origin: LinkOrigin) {
-        match pdfcraft_engine::links::document_url(url) {
+        match halopdf_engine::links::document_url(url) {
             Ok(url) => {
                 if self.pending_link.is_none() && self.pending_remote_link.is_none() {
                     self.pending_link = Some(PendingLink { url, origin });
                 }
             }
             Err(e) => {
-                use pdfcraft_engine::links::BlockedLink;
+                use halopdf_engine::links::BlockedLink;
                 let template = if matches!(e, BlockedLink::MailFile | BlockedLink::MailEncodedWord) {
-                    "{who} in this document tried to open an address PdfCraft won't open: {e}."
+                    "{who} in this document tried to open an address HaloPDF won't open: {e}."
                 } else {
-                    "{who} in this document tried to open an address PdfCraft won't open: {e}. Only web (http, https) and email (mailto) links open from documents."
+                    "{who} in this document tried to open an address HaloPDF won't open: {e}. Only web (http, https) and email (mailto) links open from documents."
                 };
                 self.notify_fmt(template, &[("who", tl!(origin.noun())), ("e", &e.to_string())]);
             }
@@ -231,9 +231,9 @@ impl PdfCraftApp {
 
 /// A named destination's lookup result as a destination to show: its page, or the name again when
 /// the document doesn't define it, which shows a warning.
-fn found_destination(found: Option<(usize, pdfcraft_render::DestView)>, name: String) -> pdfcraft_render::RemoteDestination {
+fn found_destination(found: Option<(usize, halopdf_render::DestView)>, name: String) -> halopdf_render::RemoteDestination {
     match found {
-        Some((page, view)) => pdfcraft_render::RemoteDestination::Page { page, view },
-        None => pdfcraft_render::RemoteDestination::Named(name),
+        Some((page, view)) => halopdf_render::RemoteDestination::Page { page, view },
+        None => halopdf_render::RemoteDestination::Named(name),
     }
 }

@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::collections::HashMap;
 
-use pdfcraft_cos::{Dict, Document, ObjRef, Object};
+use halopdf_cos::{Dict, Document, ObjRef, Object};
 use skrifa::{
     FontRef, MetadataProvider,
     instance::{LocationRef, Size},
@@ -41,11 +41,7 @@ pub fn collection_face_count(bytes: &[u8]) -> u32 {
 /// For standalone fonts with `face_index == 0`, returns the bytes unchanged.
 pub fn standalone_face(bytes: &[u8], face_index: u32) -> Result<Cow<'_, [u8]>, String> {
     if !is_collection(bytes) {
-        return if face_index == 0 {
-            Ok(Cow::Borrowed(bytes))
-        } else {
-            Err(format!("face index {face_index} out of range for standalone font"))
-        };
+        return if face_index == 0 { Ok(Cow::Borrowed(bytes)) } else { Err(format!("face index {face_index} out of range for standalone font")) };
     }
     extract_ttc_face(bytes, face_index).map(Cow::Owned)
 }
@@ -65,7 +61,8 @@ pub fn best_collection_face(bytes: &[u8]) -> u32 {
             continue;
         }
         let family: String = font.localized_strings(StringId::FAMILY_NAME).map(|s| s.to_string()).collect::<Vec<_>>().join(" ");
-        let style: String = font.localized_strings(StringId::SUBFAMILY_NAME).map(|s| s.to_string()).collect::<Vec<_>>().join(" ").to_ascii_lowercase();
+        let style: String =
+            font.localized_strings(StringId::SUBFAMILY_NAME).map(|s| s.to_string()).collect::<Vec<_>>().join(" ").to_ascii_lowercase();
         let mut score = 1u32;
         if family.contains("SC") || family.contains("GB") || family.contains("简") {
             score += 4;
@@ -241,9 +238,7 @@ pub fn names_at(bytes: &[u8], face_index: u32) -> Result<(String, String), Strin
             .map(|s| s.to_string())
             .filter(|s| !s.is_empty() && s.len() <= 128)
     };
-    let family = name(StringId::TYPOGRAPHIC_FAMILY_NAME)
-        .or_else(|| name(StringId::FAMILY_NAME))
-        .ok_or("the font has no family name")?;
+    let family = name(StringId::TYPOGRAPHIC_FAMILY_NAME).or_else(|| name(StringId::FAMILY_NAME)).ok_or("the font has no family name")?;
     let postscript = name(StringId::POSTSCRIPT_NAME).unwrap_or_else(|| family.replace(' ', ""));
     Ok((family, postscript))
 }
@@ -339,7 +334,8 @@ fn pdf_font_name(family: &str) -> Result<String, String> {
         return Err("the font family name is invalid".into());
     }
     let ascii: String = family.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')).collect();
-    if ascii.chars().any(|c| c.is_ascii_alphanumeric()) && ascii.len() <= 128 && ascii.len() == family.chars().filter(|c| !c.is_whitespace()).count() {
+    if ascii.chars().any(|c| c.is_ascii_alphanumeric()) && ascii.len() <= 128 && ascii.len() == family.chars().filter(|c| !c.is_whitespace()).count()
+    {
         return Ok(ascii);
     }
     use std::hash::{DefaultHasher, Hash, Hasher};
@@ -347,11 +343,7 @@ fn pdf_font_name(family: &str) -> Result<String, String> {
     family.hash(&mut h);
     let digest = h.finish();
     let suffix: String = ascii.chars().filter(char::is_ascii_alphanumeric).take(48).collect();
-    if suffix.is_empty() {
-        Ok(format!("PCFont-{digest:016x}"))
-    } else {
-        Ok(format!("PCFont-{suffix}-{digest:08x}"))
-    }
+    if suffix.is_empty() { Ok(format!("PCFont-{digest:016x}")) } else { Ok(format!("PCFont-{suffix}-{digest:08x}")) }
 }
 
 /// Embed the complete font once and provide separate CIDs for Unicode aliases. /ToUnicode,
@@ -548,7 +540,7 @@ fn same_resource(doc: &Document, fonts: &Dict, name: &str, programs: &mut Progra
 mod tests {
     use super::*;
     use crate::pdf::Metrics;
-    use pdfcraft_cos::Stream;
+    use halopdf_cos::Stream;
 
     /// Offset of a table in an sfnt, from its table directory.
     fn table(bytes: &[u8], tag: &[u8; 4]) -> usize {

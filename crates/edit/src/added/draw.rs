@@ -6,7 +6,7 @@ use super::{
     Content, Dict, Document, EditError, GlyphError, GlyphOutline, Object, PdfString, ShapedScript, align_code, literal, matrix_number, n,
     shaped_glyph, win_ansi,
 };
-use pdfcraft_fonts::shaped_text::{self, ShapedFonts};
+use halopdf_fonts::shaped_text::{self, ShapedFonts};
 
 fn standard_font(t: &AddedText) -> Dict {
     let mut font = Dict::new();
@@ -37,7 +37,7 @@ fn font_name(doc: &Document, t: &AddedText, taken: &Dict) -> String {
 }
 
 #[cfg(test)]
-pub(super) use pdfcraft_fonts::shaped_text::GLYPHS_PER_FONT;
+pub(super) use halopdf_fonts::shaped_text::GLYPHS_PER_FONT;
 
 /// A line of a shaped-text item after layout: its text, whether its paragraph runs right to left,
 /// its paragraph, its pieces in drawing order and its width at the item's size.
@@ -93,7 +93,7 @@ pub(super) fn draw_laid_shaped(
             ShapedScript::Arabic => arabic_error(e, &c.text),
             ShapedScript::Hebrew => hebrew_error(e, &c.text),
             ShapedScript::Thai => thai_error(e, &c.text),
-            ShapedScript::Latin => EditError::Invalid(pdfcraft_fonts::shaped_text::latin_message(e, &c.text)),
+            ShapedScript::Latin => EditError::Invalid(halopdf_fonts::shaped_text::latin_message(e, &c.text)),
             ShapedScript::Cjk => EditError::Invalid(format!("CJK glyph outline failed ({e:?}) for \"{}\"", c.text)),
         })?;
     // A run the shaped layout leaves as a `Piece::Latin` but that WinAnsi cannot encode (Greek or
@@ -101,14 +101,14 @@ pub(super) fn draw_laid_shaped(
     // WinAnsi `?`. The face is added only when a run needs it, so pure Hebrew stays as before.
     const HEX_DIGITS: &[u8; 16] = b"0123456789ABCDEF";
     let needs = laid.iter().any(|(_, _, _, pieces, _)| pieces.iter().any(|p| matches!(p, Piece::Latin(s) if piece_needs_inter_face(s))));
-    let inter: Option<(String, pdfcraft_fonts::pdf::Metrics)> = if needs {
-        match pdfcraft_fonts::document_latin_fonts(t.bold).into_iter().next() {
+    let inter: Option<(String, halopdf_fonts::pdf::Metrics)> = if needs {
+        match halopdf_fonts::document_latin_fonts(t.bold).into_iter().next() {
             Some(face) => {
                 seed_full_fonts(fonts, taken);
-                let name = pdfcraft_fonts::embedding::embed(doc, fonts, face.bytes, face.family).map_err(EditError::Invalid)?;
+                let name = halopdf_fonts::embedding::embed(doc, fonts, face.bytes, face.family).map_err(EditError::Invalid)?;
                 let font = fonts.reference(name.as_bytes()).ok_or_else(|| EditError::Invalid("the bundled face could not be added".into()))?;
                 let dict = doc.dict(&Object::Ref(font)).ok_or_else(|| EditError::Invalid("the bundled face could not be read".into()))?;
-                let metrics = pdfcraft_fonts::pdf::Metrics::from_dict(doc, &dict);
+                let metrics = halopdf_fonts::pdf::Metrics::from_dict(doc, &dict);
                 Some((name, metrics))
             }
             None => None,
@@ -195,8 +195,8 @@ fn wrap_measured(t: &AddedText, measure: impl Fn(&str) -> Result<f64, EditError>
 /// Shape complex text with the selected PDF font program. The output CIDs map to
 /// shaped glyphs. ActualText keeps each line in logical Unicode order for copying.
 fn draw_selected_shaped(doc: &mut Document, t: &AddedText, taken: &Dict, font: &Dict, mut out: Vec<u8>) -> Result<DrawnItem, EditError> {
-    use pdfcraft_fonts::source_shaping::{ShapedRun, shape};
-    let bytes = pdfcraft_fonts::pdf::embedded_sfnt(doc, font)
+    use halopdf_fonts::source_shaping::{ShapedRun, shape};
+    let bytes = halopdf_fonts::pdf::embedded_sfnt(doc, font)
         .ok_or_else(|| EditError::Invalid("the selected PDF font has no embedded font program for shaping; choose an installed font".into()))?;
     let width = |run: &ShapedRun| run.advance * t.size + t.char_spacing * run.glyphs.iter().filter(|g| !g.text.is_empty()).count() as f64;
     let lines = wrap_measured(t, |word| shape(&bytes, word).map(|run| width(&run)).map_err(EditError::Invalid))?;
@@ -204,7 +204,7 @@ fn draw_selected_shaped(doc: &mut Document, t: &AddedText, taken: &Dict, font: &
     let mappings: Vec<_> = runs.iter().flat_map(|run| run.glyphs.iter().map(|g| (g.text.clone(), g.id))).collect();
     let mut fonts = Dict::new();
     let family = font.get(b"BaseFont").and_then(Object::as_name).and_then(|name| std::str::from_utf8(name).ok()).unwrap_or("Selected");
-    let embedded = pdfcraft_fonts::embedding::embed_mapping(doc, &mut fonts, &bytes, family, &mappings).map_err(EditError::Invalid)?;
+    let embedded = halopdf_fonts::embedding::embed_mapping(doc, &mut fonts, &bytes, family, &mappings).map_err(EditError::Invalid)?;
     let program = fonts.get(embedded.as_bytes()).cloned().ok_or_else(|| EditError::Invalid("missing shaped font".into()))?;
     // Own only the mapping for this item. The selected page resource remains available
     // to other items after this one is removed. own_fonts cleans up our PCAr names.
@@ -255,14 +255,14 @@ pub(super) struct DrawnItem {
 /// face draws: the text is set in the embedded face, as `doc_create` does. Arabic, Hebrew and
 /// Thai go to their own shaped face (or are drawn as `?` when it's missing), not the Inter face.
 fn needs_inter_face(t: &AddedText) -> bool {
-    t.text.chars().any(|c| !matches!(c, '\n' | '\r') && !pdfcraft_fonts::win_ansi_encodable(c) && !is_arabic(c) && !is_hebrew(c) && !is_thai(c))
+    t.text.chars().any(|c| !matches!(c, '\n' | '\r') && !halopdf_fonts::win_ansi_encodable(c) && !is_arabic(c) && !is_hebrew(c) && !is_thai(c))
 }
 
 /// Whether a run the shaped layout leaves as a `Piece::Latin` must be drawn with the bundled Inter
 /// face instead of WinAnsi: it holds a character WinAnsi cannot encode that the shaped face does
 /// not shape (Greek or Cyrillic). WinAnsi-encodable and shaped-script runs stay on WinAnsi.
 fn piece_needs_inter_face(s: &str) -> bool {
-    s.chars().any(|c| !matches!(c, '\n' | '\r') && !pdfcraft_fonts::win_ansi_encodable(c) && !is_arabic(c) && !is_hebrew(c) && !is_thai(c))
+    s.chars().any(|c| !matches!(c, '\n' | '\r') && !halopdf_fonts::win_ansi_encodable(c) && !is_arabic(c) && !is_hebrew(c) && !is_thai(c))
 }
 
 /// Copy the page's own `PCFull*` fonts into `fonts` before the bundled face is embedded. `embed`
@@ -278,15 +278,15 @@ fn seed_full_fonts(fonts: &mut Dict, taken: &Dict) {
 /// Whether `t` needs the system CJK fallback face (characters neither WinAnsi nor bundled Inter cover,
 /// but the installed system CJK face does).
 fn needs_cjk_face(t: &AddedText) -> bool {
-    let Some(cjk) = pdfcraft_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold) else {
+    let Some(cjk) = halopdf_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold) else {
         return false;
     };
-    let inter = pdfcraft_fonts::document_latin_fonts(t.bold).into_iter().next();
+    let inter = halopdf_fonts::document_latin_fonts(t.bold).into_iter().next();
     t.text.chars().any(|c| {
         !matches!(c, '\n' | '\r')
-            && !pdfcraft_fonts::win_ansi_encodable(c)
-            && !inter.is_some_and(|f| pdfcraft_fonts::embedding::covers(f.bytes, &c.to_string()))
-            && pdfcraft_fonts::embedding::covers(cjk.bytes, &c.to_string())
+            && !halopdf_fonts::win_ansi_encodable(c)
+            && !inter.is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
+            && halopdf_fonts::embedding::covers(cjk.bytes, &c.to_string())
     })
 }
 
@@ -296,14 +296,14 @@ fn draw_embedded_fallback_face(
     t: &AddedText,
     taken: &Dict,
     mut out: Vec<u8>,
-    face: &'static pdfcraft_fonts::EmbeddedFace,
+    face: &'static halopdf_fonts::EmbeddedFace,
 ) -> Result<DrawnItem, EditError> {
     let mut fonts = Dict::new();
     seed_full_fonts(&mut fonts, taken);
-    let name = pdfcraft_fonts::embedding::embed(doc, &mut fonts, face.bytes, face.family).map_err(EditError::Invalid)?;
+    let name = halopdf_fonts::embedding::embed(doc, &mut fonts, face.bytes, face.family).map_err(EditError::Invalid)?;
     let font = fonts.reference(name.as_bytes()).ok_or_else(|| EditError::Invalid("the fallback face could not be added".into()))?;
     let dict = doc.dict(&Object::Ref(font)).ok_or_else(|| EditError::Invalid("the fallback face could not be read".into()))?;
-    let metrics = pdfcraft_fonts::pdf::Metrics::from_dict(doc, &dict);
+    let metrics = halopdf_fonts::pdf::Metrics::from_dict(doc, &dict);
     let mut res = Dict::new();
     res.set(b"Font".to_vec(), Object::Dict(fonts));
     // A soft hyphen is drawn as a hyphen: the face has no glyph for it.
@@ -320,7 +320,7 @@ fn draw_embedded_fallback_face(
     let r = [norm_r[0], norm_r[3] - h, norm_r[2], norm_r[3]];
     // Painted like standard-font text: its gray or CMYK ink when it has one, else RGB.
     out.extend_from_slice(b"BT ");
-    out.extend(pdfcraft_content::serialize_ops(&[pdfcraft_content::Op::new("Tf", vec![Object::name(name.as_str()), Object::Real(t.size)])]));
+    out.extend(halopdf_content::serialize_ops(&[halopdf_content::Op::new("Tf", vec![Object::name(name.as_str()), Object::Real(t.size)])]));
     out.extend(format!("{}\n", t.fill_op()).bytes());
     if t.char_spacing != 0.0 {
         out.extend(format!("{} Tc\n", n(t.char_spacing)).bytes());
@@ -353,7 +353,7 @@ fn draw_embedded_fallback_face(
 /// Cyrillic letters WinAnsiEncoding lacks. A soft hyphen is drawn as a hyphen, as the face has
 /// no glyph for it.
 fn draw_inter_face(doc: &mut Document, t: &AddedText, taken: &Dict, out: Vec<u8>) -> Result<DrawnItem, EditError> {
-    let face = pdfcraft_fonts::document_latin_fonts(t.bold)
+    let face = halopdf_fonts::document_latin_fonts(t.bold)
         .into_iter()
         .next()
         .ok_or_else(|| EditError::Invalid("this build has no bundled Latin, Greek and Cyrillic face".into()))?;
@@ -388,10 +388,10 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
                     .as_dict()
                     .cloned()
                     .ok_or_else(|| EditError::Invalid(format!("font resource /{resource} is not a dictionary")))?;
-                if pdfcraft_fonts::source_shaping::required(&t.text) {
+                if halopdf_fonts::source_shaping::required(&t.text) {
                     return draw_selected_shaped(doc, t, taken, &font_dict, out);
                 }
-                let metrics = pdfcraft_fonts::pdf::Metrics::from_dict(doc, &font_dict);
+                let metrics = halopdf_fonts::pdf::Metrics::from_dict(doc, &font_dict);
                 let mut fonts = Dict::new();
                 fonts.set(resource.as_bytes().to_vec(), font_obj);
                 res.set(b"Font".to_vec(), Object::Dict(fonts));
@@ -408,7 +408,7 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
                 let r = [norm_r[0], norm_r[3] - h, norm_r[2], norm_r[3]];
                 // Painted like standard-font text: its gray or CMYK ink when it has one, else RGB.
                 out.extend_from_slice(b"BT ");
-                out.extend(pdfcraft_content::serialize_ops(&[pdfcraft_content::Op::new(
+                out.extend(halopdf_content::serialize_ops(&[halopdf_content::Op::new(
                     "Tf",
                     vec![Object::name(resource.as_str()), Object::Real(t.size)],
                 )]));
@@ -452,8 +452,8 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
             }
             let face_or_new = |has: fn(char) -> bool, face: bool| t.text.chars().any(has) && (face || !existing);
             if t.text.chars().any(is_thai)
-                || face_or_new(is_arabic, pdfcraft_fonts::document_arabic_font().is_some())
-                || face_or_new(is_hebrew, pdfcraft_fonts::document_hebrew_font(false).is_some())
+                || face_or_new(is_arabic, halopdf_fonts::document_arabic_font().is_some())
+                || face_or_new(is_hebrew, halopdf_fonts::document_hebrew_font(false).is_some())
             {
                 draw_shaped(doc, t, taken, &mut fonts, &mut out)?;
                 res.set(b"Font".to_vec(), Object::Dict(fonts));
@@ -461,7 +461,7 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
                 return Ok(DrawnItem { stream: out, resources: res, custom_rect: None });
             }
             if needs_cjk_face(t)
-                && let Some(face) = pdfcraft_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold)
+                && let Some(face) = halopdf_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold)
             {
                 return draw_embedded_fallback_face(doc, t, taken, out, face);
             }
@@ -578,7 +578,7 @@ pub(super) fn params(c: &Content) -> Dict {
 pub(crate) fn thai_glyph_resources(
     doc: &mut Document,
     fonts: &mut Dict,
-    shaped: &pdfcraft_fonts::source_shaping::ShapedRun,
+    shaped: &halopdf_fonts::source_shaping::ShapedRun,
 ) -> Result<Vec<(String, Vec<u8>)>, EditError> {
     if shaped.glyphs.len() > 65_534 {
         return Err(EditError::Invalid("shaped row exceeds its geometry budget".into()));
@@ -596,7 +596,7 @@ pub(crate) fn thai_glyph_resources(
         let at = *index.entry((id, glyph.text.as_str())).or_insert_with(|| {
             let at = clusters.len();
             let width = outlines.get(&key).map_or(0.0, |g| g.width);
-            clusters.push(pdfcraft_fonts::ShapedCluster {
+            clusters.push(halopdf_fonts::ShapedCluster {
                 script: ShapedScript::Thai,
                 glyphs: vec![(id, [0.0, 0.0])],
                 advance: width,

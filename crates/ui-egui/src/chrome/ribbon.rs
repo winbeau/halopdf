@@ -18,7 +18,7 @@ use craft::ui::tabs::StripEnd;
 use egui::Ui;
 
 use crate::menus::PANEL;
-use crate::{Mode, PdfCraftApp, QuickTool};
+use crate::{HaloPdfApp, Mode, QuickTool};
 
 /// Top-level tabs of the Office Fluent Ribbon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -58,7 +58,7 @@ impl RibbonTabId {
 
 /// Show the Office Fluent Ribbon (plus in-window menu bar on platforms without a native menu bar)
 /// and the Command Palette overlay when open.
-pub(super) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
+pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let hidden = app.hidden_interface();
     let menus = app.native_menu.is_none() && !hidden.menubar;
     if menus {
@@ -75,9 +75,9 @@ pub(super) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
 }
 
 /// What the command palette searches: every menu command, ready tool group, and catalog item.
-fn palette_entries(app: &PdfCraftApp, ctx: &egui::Context) -> Vec<craft::ui::menu::HelpEntry> {
+fn palette_entries(app: &HaloPdfApp, ctx: &egui::Context) -> Vec<craft::ui::menu::HelpEntry> {
     use craft::ui::menu::HelpEntry;
-    use pdfcraft_engine::catalog::{Availability, TOOL_GROUPS};
+    use halopdf_engine::catalog::{Availability, TOOL_GROUPS};
     let mut entries = app.menu_bar(ctx).help_entries(crate::menus::shell_target(ctx), &crate::menus::layout_options());
     for group in TOOL_GROUPS {
         if group.availability == Availability::Ready {
@@ -86,7 +86,7 @@ fn palette_entries(app: &PdfCraftApp, ctx: &egui::Context) -> Vec<craft::ui::men
         }
         for section in group.sections {
             for item in section.items {
-                if item.availability == Availability::Ready && pdfcraft_engine::commands::command(item.command).is_none() {
+                if item.availability == Availability::Ready && halopdf_engine::commands::command(item.command).is_none() {
                     entries.push(HelpEntry::new(item.command, tl!(item.label)).with_path([tl!(group.label)]));
                 }
             }
@@ -95,7 +95,7 @@ fn palette_entries(app: &PdfCraftApp, ctx: &egui::Context) -> Vec<craft::ui::men
     entries
 }
 
-fn show_ribbon(app: &mut PdfCraftApp, ui: &mut Ui) {
+fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
     let text_active = matches!(app.quick_tool, QuickTool::EditText | QuickTool::AddText)
         || app.active.and_then(|i| app.views.get(i)).is_some_and(|v| v.session.line_editor.is_some() || v.session.content.draft.is_some());
     let markup_active = matches!(app.quick_tool, QuickTool::Comment(_));
@@ -202,7 +202,7 @@ impl OfficePickKind {
     }
 }
 
-/// Actions triggered by custom Ribbon buttons that need `&mut PdfCraftApp` after `Ribbon::show`.
+/// Actions triggered by custom Ribbon buttons that need `&mut HaloPdfApp` after `Ribbon::show`.
 #[derive(Default)]
 struct DeferredRibbonAction {
     open_edit_panel: bool,
@@ -214,7 +214,7 @@ struct DeferredRibbonAction {
 }
 
 impl DeferredRibbonAction {
-    fn apply(self, app: &mut PdfCraftApp, ctx: &egui::Context) {
+    fn apply(self, app: &mut HaloPdfApp, ctx: &egui::Context) {
         if self.open_edit_panel {
             app.switch_mode(ctx, Mode::Edit, true);
             app.set_left_open(true);
@@ -237,7 +237,7 @@ impl DeferredRibbonAction {
     }
 }
 
-fn pick_office_to_pdf(app: &mut PdfCraftApp, kind: OfficePickKind) {
+fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
     app.pick_file(kind.request(), None, move |app, ctx, picked| match picked {
         #[cfg(not(target_arch = "wasm32"))]
         Picked::Paths(paths) => {
@@ -311,7 +311,7 @@ fn panel_cmd(panel: &str) -> CommandRef {
 
 // ---- Tab 1: Home: the everyday essentials, one group per job --------------------------------
 
-fn home_tab(row: &mut RibbonRow<'_>, app: &PdfCraftApp, _deferred: &mut DeferredRibbonAction) {
+fn home_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, _deferred: &mut DeferredRibbonAction) {
     airy_group(row, "home.file", tl!("File"), "folder_open", |ui| {
         hero_cmd(ui, "file.open", tl!("Open"), "folder_open");
         hero_cmd(ui, "file.save", tl!("Save"), "save");
@@ -410,7 +410,7 @@ fn insert_tab(row: &mut RibbonRow<'_>) {
 
 // ---- Tab 3: Comments: mark up, annotate and review -------------------------------------------
 
-fn comment_tab(row: &mut RibbonRow<'_>, app: &PdfCraftApp, deferred: &mut DeferredRibbonAction) {
+fn comment_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
     airy_group(row, "comment.markup", tl!("Markup"), "highlighter", |ui| {
         hero_cmd(ui, "comment.highlight", tl!("Highlight"), "highlighter");
         hero_cmd(ui, "comment.underline", tl!("Underline"), "text_underline");
@@ -462,7 +462,7 @@ fn comment_tab(row: &mut RibbonRow<'_>, app: &PdfCraftApp, deferred: &mut Deferr
 
 // ---- Tab 4: Edit: change the content itself --------------------------------------------------
 
-fn edit_tab(row: &mut RibbonRow<'_>, _app: &PdfCraftApp, deferred: &mut DeferredRibbonAction) {
+fn edit_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
     airy_group(row, "edit.content", tl!("Text"), "text-cursor-input", |ui| {
         hero_cmd(ui, "edit.edit_text", tl!("Edit"), "text-cursor-input");
         hero_cmd(ui, "edit.text", tl!("Add text"), "type");
@@ -665,7 +665,7 @@ fn view_tab(row: &mut RibbonRow<'_>) {
 
 // ---- Contextual Tabs ---------------------------------------------------------------------------
 
-fn format_context_tab(row: &mut RibbonRow<'_>, _app: &PdfCraftApp, deferred: &mut DeferredRibbonAction) {
+fn format_context_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
     airy_group(row, "ctx.format.font", tl!("Format"), "a-large-small", |ui| {
         if Button::new(tl!("Format")).icon(IconId::new("a-large-small")).arrangement(Arrangement::Stacked).show(ui).clicked() {
             deferred.open_edit_panel = true;
@@ -682,7 +682,7 @@ fn format_context_tab(row: &mut RibbonRow<'_>, _app: &PdfCraftApp, deferred: &mu
     });
 }
 
-fn markup_context_tab(row: &mut RibbonRow<'_>, app: &PdfCraftApp, deferred: &mut DeferredRibbonAction) {
+fn markup_context_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
     airy_group(row, "ctx.markup.tools", tl!("Markup"), "highlighter", |ui| {
         hero_cmd(ui, "comment.highlight", tl!("Highlight"), "highlighter");
         hero_cmd(ui, "comment.note", tl!("Note"), "sticky-note");

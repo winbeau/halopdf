@@ -4,12 +4,12 @@ use craft::print::ui::{Destination, DriverControls, Duplex as UiDuplex, HostedPr
 use craft_ui::patterns::form_dialogs::PagerStep;
 use craft_ui::primitives::{ThumbnailOptions, Thumbnails};
 use craft_ui::runtime::env::Label;
-use pdfcraft_engine::print::{self, spool};
+use halopdf_engine::print::{self, spool};
 
 use super::draft::{Handling, PrintDraft, Which};
 use super::sheet::SheetInput;
 use super::{PREVIEW_MAX_SIDE, PrintStart, body, default_printer, listed_printers, offered, offered_printers, sheet, still_looking};
-use crate::PdfCraftApp;
+use crate::HaloPdfApp;
 use crate::canvas::pictures::{DocPages, PrintPage};
 
 fn duplex_to_ui(duplex: Option<spool::Duplex>) -> Option<UiDuplex> {
@@ -45,7 +45,7 @@ fn settings_of(d: &PrintDraft, looking: bool) -> Settings {
     s
 }
 
-impl PdfCraftApp {
+impl HaloPdfApp {
     /// Open the Print dialog, preselecting the default printer and reading papers in the background.
     pub fn open_print(&mut self) {
         let Some((i, id)) = self.active_ids() else { return };
@@ -145,7 +145,7 @@ impl PdfCraftApp {
         dialog.set_duplex_by_layout(true);
         // A long fleet: the printer list searches, Save as PDF stays at its end (production 0c39992c9).
         dialog.set_printer_search(true);
-        // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut PdfCraftApp, dialog: D)` (pdf-dialogs-w4).
+        // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D)` (pdf-dialogs-w4).
         crate::dialogs::host::open(self, dialog);
     }
 
@@ -157,7 +157,7 @@ impl PdfCraftApp {
     }
 
     /// The page sizes and labels of the document.
-    fn page_geometry(&self, id: pdfcraft_engine::DocId) -> Option<(Vec<PageSize>, Vec<String>)> {
+    fn page_geometry(&self, id: halopdf_engine::DocId) -> Option<(Vec<PageSize>, Vec<String>)> {
         let doc = self.session.get(id)?;
         let sizes = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
         let labels = doc.info.pages.iter().map(|p| p.label.clone()).collect();

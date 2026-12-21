@@ -1,86 +1,86 @@
 [
   {
-    "crate": "pdfcraft-cli",
+    "crate": "halopdf-cli",
     "name": "hyper",
     "reachable": true,
-    "path": "pdfcraft-cli -> craft -> craft-print -> winprint -> reqwest -> hyper"
+    "path": "halopdf-cli -> craft -> craft-print -> winprint -> reqwest -> hyper"
   },
   {
-    "crate": "pdfcraft-cli",
+    "crate": "halopdf-cli",
     "name": "reqwest",
     "reachable": true,
-    "path": "pdfcraft-cli -> craft -> craft-print -> winprint -> reqwest"
+    "path": "halopdf-cli -> craft -> craft-print -> winprint -> reqwest"
   },
   {
-    "crate": "pdfcraft-cli",
+    "crate": "halopdf-cli",
     "name": "socket2",
     "reachable": true,
-    "path": "pdfcraft-cli -> craft -> craft-platform -> wasm-bindgen-futures -> tokio -> socket2"
+    "path": "halopdf-cli -> craft -> craft-platform -> wasm-bindgen-futures -> tokio -> socket2"
   },
   {
-    "crate": "pdfcraft-cli",
+    "crate": "halopdf-cli",
     "name": "tokio",
     "reachable": true,
-    "path": "pdfcraft-cli -> craft -> craft-platform -> wasm-bindgen-futures -> tokio"
+    "path": "halopdf-cli -> craft -> craft-platform -> wasm-bindgen-futures -> tokio"
   },
   {
-    "crate": "pdfcraft-cli",
+    "crate": "halopdf-cli",
     "name": "ureq",
     "reachable": true,
-    "path": "pdfcraft-cli -> craft -> craft-update -> ureq"
+    "path": "halopdf-cli -> craft -> craft-update -> ureq"
   },
   {
-    "crate": "pdfcraft-automation",
+    "crate": "halopdf-automation",
     "name": "hyper",
     "reachable": true,
-    "path": "pdfcraft-automation -> craft -> craft-print -> winprint -> reqwest -> hyper"
+    "path": "halopdf-automation -> craft -> craft-print -> winprint -> reqwest -> hyper"
   },
   {
-    "crate": "pdfcraft-automation",
+    "crate": "halopdf-automation",
     "name": "reqwest",
     "reachable": true,
-    "path": "pdfcraft-automation -> craft -> craft-print -> winprint -> reqwest"
+    "path": "halopdf-automation -> craft -> craft-print -> winprint -> reqwest"
   },
   {
-    "crate": "pdfcraft-automation",
+    "crate": "halopdf-automation",
     "name": "socket2",
     "reachable": true,
-    "path": "pdfcraft-automation -> craft -> craft-platform -> wasm-bindgen-futures -> tokio -> socket2"
+    "path": "halopdf-automation -> craft -> craft-platform -> wasm-bindgen-futures -> tokio -> socket2"
   },
   {
-    "crate": "pdfcraft-automation",
+    "crate": "halopdf-automation",
     "name": "tokio",
     "reachable": true,
-    "path": "pdfcraft-automation -> craft -> craft-platform -> wasm-bindgen-futures -> tokio"
+    "path": "halopdf-automation -> craft -> craft-platform -> wasm-bindgen-futures -> tokio"
   },
   {
-    "crate": "pdfcraft-automation",
+    "crate": "halopdf-automation",
     "name": "ureq",
     "reachable": true,
-    "path": "pdfcraft-automation -> craft -> craft-update -> ureq"
+    "path": "halopdf-automation -> craft -> craft-update -> ureq"
   },
   {
-    "crate": "pdfcraft-engine",
+    "crate": "halopdf-engine",
     "name": "hyper",
     "reachable": true,
-    "path": "pdfcraft-engine -> pdfcraft-print -> winprint -> reqwest -> hyper"
+    "path": "halopdf-engine -> halopdf-print -> winprint -> reqwest -> hyper"
   },
   {
-    "crate": "pdfcraft-engine",
+    "crate": "halopdf-engine",
     "name": "reqwest",
     "reachable": true,
-    "path": "pdfcraft-engine -> pdfcraft-print -> winprint -> reqwest"
+    "path": "halopdf-engine -> halopdf-print -> winprint -> reqwest"
   },
   {
-    "crate": "pdfcraft-engine",
+    "crate": "halopdf-engine",
     "name": "socket2",
     "reachable": true,
-    "path": "pdfcraft-engine -> pdfcraft-print -> winprint -> reqwest -> hyper-util -> socket2"
+    "path": "halopdf-engine -> halopdf-print -> winprint -> reqwest -> hyper-util -> socket2"
   },
   {
-    "crate": "pdfcraft-engine",
+    "crate": "halopdf-engine",
     "name": "tokio",
     "reachable": true,
-    "path": "pdfcraft-engine -> pdfcraft-print -> winprint -> reqwest -> tokio"
+    "path": "halopdf-engine -> halopdf-print -> winprint -> reqwest -> tokio"
   }
 ]

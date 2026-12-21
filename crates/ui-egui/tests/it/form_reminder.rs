@@ -1,8 +1,8 @@
 //! Persistent dismissal of the ordinary AcroForm reminder (#2725).
 
 use egui_kittest::{Harness, kittest::Queryable};
-use pdfcraft_testkit::Pdf;
-use pdfcraft_ui_egui::{PdfCraftApp, settings::PdfCraftSettings};
+use halopdf_testkit::Pdf;
+use halopdf_ui_egui::{HaloPdfApp, settings::HaloPdfSettings};
 
 const REMINDER: &str = "This document contains 1 interactive form fields.";
 const PREFERENCE: &str = "Show form field reminder";
@@ -18,16 +18,16 @@ fn form() -> Vec<u8> {
 }
 
 /// Serialize and reload the current preferences in the format of config.toml.
-fn snapshot(app: &PdfCraftApp) -> PdfCraftSettings {
+fn snapshot(app: &HaloPdfApp) -> HaloPdfSettings {
     toml::from_str(&toml::to_string(&app.settings_snapshot()).unwrap()).unwrap()
 }
 
-fn legacy(json: &str) -> PdfCraftSettings {
-    pdfcraft_ui_egui::settings::import_json(json).0
+fn legacy(json: &str) -> HaloPdfSettings {
+    halopdf_ui_egui::settings::import_json(json).0
 }
 
 /// Restore optional saved preferences and open the synthetic document in a headless UI.
-fn harness(saved: Option<PdfCraftSettings>, bytes: Vec<u8>) -> Harness<'static, PdfCraftApp> {
+fn harness(saved: Option<HaloPdfSettings>, bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::control::new_app();
@@ -45,8 +45,8 @@ fn harness(saved: Option<PdfCraftSettings>, bytes: Vec<u8>) -> Harness<'static, 
 }
 
 /// Optional private visual checks use the real egui shell with only our synthetic form.
-fn shot(h: &mut Harness<'static, PdfCraftApp>, name: &str) {
-    if let Ok(dir) = std::env::var("PDFCRAFT_FORM_REMINDER_SHOT_DIR") {
+fn shot(h: &mut Harness<'static, HaloPdfApp>, name: &str) {
+    if let Ok(dir) = std::env::var("HALOPDF_FORM_REMINDER_SHOT_DIR") {
         let path = std::path::Path::new(&dir).join(format!("{name}.png"));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(std::path::Path::new(&dir).join("synthetic-form.pdf"), form()).unwrap();
@@ -172,9 +172,9 @@ fn a_dismissed_repair_warning_does_not_block_restoring_the_form_reminder() {
 /// The persistent preference is independent of the document's security restrictions.
 #[test]
 fn a_hidden_form_reminder_does_not_hide_security_notices() {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(form())).unwrap();
-    doc.set_encryption(&pdfcraft_cos::NewEncryption {
-        algorithm: pdfcraft_cos::Algorithm::Aes256,
+    let mut doc = halopdf_cos::Document::open(std::sync::Arc::new(form())).unwrap();
+    doc.set_encryption(&halopdf_cos::NewEncryption {
+        algorithm: halopdf_cos::Algorithm::Aes256,
         user_password: "",
         owner_password: "synthetic-owner",
         permissions: 0b0100,
@@ -182,7 +182,7 @@ fn a_hidden_form_reminder_does_not_hide_security_notices() {
         seed: [7; 32],
     })
     .unwrap();
-    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    let bytes = halopdf_cos::write_full(&doc, &Default::default()).unwrap();
     for show in [true, false] {
         let saved = legacy(&serde_json::json!({"show_form_field_reminder":show}).to_string());
         let mut h = harness(Some(saved), bytes.clone());
@@ -214,9 +214,9 @@ fn a_hidden_form_reminder_does_not_hide_security_notices() {
 /// The security-notice preference and ordinary form reminder remain independent after restart.
 #[test]
 fn form_and_security_notice_preferences_remain_independent() {
-    let mut doc = pdfcraft_cos::Document::open(std::sync::Arc::new(form())).unwrap();
-    doc.set_encryption(&pdfcraft_cos::NewEncryption {
-        algorithm: pdfcraft_cos::Algorithm::Aes256,
+    let mut doc = halopdf_cos::Document::open(std::sync::Arc::new(form())).unwrap();
+    doc.set_encryption(&halopdf_cos::NewEncryption {
+        algorithm: halopdf_cos::Algorithm::Aes256,
         user_password: "",
         owner_password: "synthetic-owner",
         permissions: 0b0100,
@@ -224,7 +224,7 @@ fn form_and_security_notice_preferences_remain_independent() {
         seed: [8; 32],
     })
     .unwrap();
-    let bytes = pdfcraft_cos::write_full(&doc, &Default::default()).unwrap();
+    let bytes = halopdf_cos::write_full(&doc, &Default::default()).unwrap();
     for show_form in [false, true] {
         for show_security in [false, true] {
             let settings = serde_json::json!({
@@ -247,12 +247,12 @@ fn form_and_security_notice_preferences_remain_independent() {
 /// XFA status and disabled-script warnings keep their existing dismissal behaviour.
 #[test]
 fn a_hidden_form_reminder_does_not_hide_xfa_notices() {
-    let template = pdfcraft_xfa::fixtures::scripted_template();
-    let h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), pdfcraft_xfa::fixtures::shell(&template));
+    let template = halopdf_xfa::fixtures::scripted_template();
+    let h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), halopdf_xfa::fixtures::shell(&template));
     h.get_by_label_contains("Dynamic XFA form laid out from its template:");
     let runaway = "function f() { for (var j = 0; j &lt; 99999; j++) {} } for (var k = 0; k &lt; 5000; k++) f();";
     let template = template.replace("if (qty.rawValue === null) qty.rawValue = 2;", runaway);
-    let mut h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), pdfcraft_xfa::fixtures::shell(&template));
+    let mut h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), halopdf_xfa::fixtures::shell(&template));
     let id = h.state().views[0].id;
     assert!(h.state().session.get(id).unwrap().xfa_scripts_off());
     for card in craft::ui::runtime::toast::cards(&h.ctx, &craft::ui::runtime::env::WindowKey::main()) {
@@ -270,7 +270,7 @@ fn control_form_reminder_is_persistent_and_rejects_invalid_values() {
     let mut h = harness(None, form());
     let (client, rx) = std::sync::mpsc::channel();
     h.state_mut().attach_control(craft::automation::ControlChannel::new(rx), None);
-    let call = |h: &mut Harness<'static, PdfCraftApp>, method: &str, params| crate::control::call(h, &client, method, params);
+    let call = |h: &mut Harness<'static, HaloPdfApp>, method: &str, params| crate::control::call(h, &client, method, params);
     call(&mut h, "ui.set", json!({"key":"form-reminder","value":"off"})).unwrap();
     h.run_steps(4);
     assert!(h.query_by_label(REMINDER).is_none());

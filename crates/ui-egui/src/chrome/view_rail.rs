@@ -13,14 +13,14 @@ use craft::ui::runtime::{env::Env, focus};
 use craft::ui::text::{TextField, ZoomField, ZoomScale};
 use egui::Ui;
 
-use crate::PdfCraftApp;
+use crate::HaloPdfApp;
 
 /// Shows the rail's view cluster; nothing without an active document or a current page to view.
-pub(crate) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
+pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     ui.with_layout(egui::Layout::top_down(egui::Align::Center), |ui| controls(app, ui));
 }
 
-fn controls(app: &mut PdfCraftApp, ui: &mut Ui) {
+fn controls(app: &mut HaloPdfApp, ui: &mut Ui) {
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
     let page_count = doc.info.pages.len();

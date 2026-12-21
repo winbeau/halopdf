@@ -23,7 +23,7 @@ use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::text::TextField;
 use egui::Ui;
 
-use crate::PdfCraftApp;
+use crate::HaloPdfApp;
 use crate::i18n::fmt;
 
 /// The dialog's key on the dialog host.
@@ -42,7 +42,7 @@ pub(crate) struct MergeEntry {
     pub(crate) source_key: Option<String>,
 }
 
-/// Action requested by buttons inside [`MergeDialog`] that need `&mut PdfCraftApp`.
+/// Action requested by buttons inside [`MergeDialog`] that need `&mut HaloPdfApp`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MergeAction {
     AddFiles,
@@ -172,10 +172,7 @@ impl StackDialog for MergeDialog {
         let mut clear_all = false;
         let mut remove_row: Option<usize> = None;
 
-        let buttons = [
-            FooterButton::new(tl!("Cancel"), DialogRole::Cancel),
-            FooterButton::new(tl!("Merge"), DialogRole::Accept).enabled(can_merge),
-        ];
+        let buttons = [FooterButton::new(tl!("Cancel"), DialogRole::Cancel), FooterButton::new(tl!("Merge"), DialogRole::Accept).enabled(can_merge)];
 
         let shown = Dialog::new(tl!("Combine files")).buttons(buttons).show(ui, |ui, _| {
             Stack::new().gap(Gap::Row).show(ui, |ui, _| {
@@ -223,24 +220,13 @@ impl StackDialog for MergeDialog {
                             let Some(entry) = entries_snapshot.get(*key) else {
                                 return ListRow::new("");
                             };
-                            let page_str = if entry.pages == 1 {
-                                tl!("1 page").to_string()
-                            } else {
-                                fmt(tl!("{n} pages"), &[("n", &entry.pages.to_string())])
-                            };
-                            let detail = if entry.location.is_empty() {
-                                page_str
-                            } else {
-                                format!("{page_str}  ·  {}", entry.location)
-                            };
+                            let page_str =
+                                if entry.pages == 1 { tl!("1 page").to_string() } else { fmt(tl!("{n} pages"), &[("n", &entry.pages.to_string())]) };
+                            let detail = if entry.location.is_empty() { page_str } else { format!("{page_str}  ·  {}", entry.location) };
                             ListRow::new(format!("{}. {}", key + 1, entry.name))
                                 .icon(IconSpec::svg(IconId::new("file-text")))
                                 .detail(detail)
-                                .trailing_part(
-                                    REMOVE_PART,
-                                    TrailingFace::Icon(IconSpec::svg(IconId::new("trash-2"))),
-                                    tl!("Remove").to_string(),
-                                )
+                                .trailing_part(REMOVE_PART, TrailingFace::Icon(IconSpec::svg(IconId::new("trash-2"))), tl!("Remove").to_string())
                         });
                     for event in &out.events {
                         if let CollectionEvent::Item(idx, RowEvent::Trailing { part, .. }) = event
@@ -255,10 +241,8 @@ impl StackDialog for MergeDialog {
                 if let Some(err) = &self.error {
                     Text::new(err.clone()).tone(Tone::Bad).show(ui);
                 } else if !self.entries.is_empty() {
-                    let summary = fmt(
-                        tl!("{files} files · {pages} pages"),
-                        &[("files", &self.entries.len().to_string()), ("pages", &total_pages.to_string())],
-                    );
+                    let summary =
+                        fmt(tl!("{files} files · {pages} pages"), &[("files", &self.entries.len().to_string()), ("pages", &total_pages.to_string())]);
                     Text::new(summary).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
                 }
 
@@ -288,9 +272,7 @@ impl StackDialog for MergeDialog {
             self.move_selected(1);
         } else if let Some(idx) = remove_row {
             self.remove_at(idx);
-        } else if remove_sel
-            && let Some(idx) = self.selected_index()
-        {
+        } else if remove_sel && let Some(idx) = self.selected_index() {
             self.remove_at(idx);
         } else if clear_all {
             self.entries.clear();
@@ -318,7 +300,7 @@ fn default_merge_name() -> String {
     "Merged.pdf".to_string()
 }
 
-impl PdfCraftApp {
+impl HaloPdfApp {
     /// Opens the modal Merge PDFs tool dialog (Pages Ribbon ▸ Tools ▸ Merge).
     pub fn open_merge_dialog(&mut self) {
         let has_open_docs = !self.views.is_empty();
@@ -345,11 +327,9 @@ impl PdfCraftApp {
     }
 
     fn merge_dialog_pick_files(&mut self) {
-        let all: Vec<&str> = std::iter::once("pdf").chain(pdfcraft_engine::CONVERTIBLE).collect();
-        let request = PickRequest::open_many("page.merge_tool.add")
-            .title(tl!("Add files…"))
-            .filter("PDF", &["pdf"])
-            .filter(tl!("PDF, images and text"), &all);
+        let all: Vec<&str> = std::iter::once("pdf").chain(halopdf_engine::CONVERTIBLE).collect();
+        let request =
+            PickRequest::open_many("page.merge_tool.add").title(tl!("Add files…")).filter("PDF", &["pdf"]).filter(tl!("PDF, images and text"), &all);
         self.pick_file(request, None, move |app, _, picked| {
             let items: Vec<(String, String, Option<String>, Vec<u8>)> = match picked {
                 Picked::Paths(paths) => {
@@ -394,15 +374,9 @@ impl PdfCraftApp {
         });
     }
 
-    fn prepare_merge_entry(
-        &self,
-        name: String,
-        location: String,
-        source_key: Option<String>,
-        raw: Vec<u8>,
-    ) -> Result<MergeEntry, String> {
+    fn prepare_merge_entry(&self, name: String, location: String, source_key: Option<String>, raw: Vec<u8>) -> Result<MergeEntry, String> {
         let arc = Arc::new(raw);
-        let pdf_bytes = if pdfcraft_engine::source_kind(&name, &arc).is_some_and(|k| !matches!(k, pdfcraft_engine::SourceKind::Pdf)) {
+        let pdf_bytes = if halopdf_engine::source_kind(&name, &arc).is_some_and(|k| !matches!(k, halopdf_engine::SourceKind::Pdf)) {
             self.session
                 .convert_to_pdf(&name, &arc)
                 .map(|(_, bytes)| bytes)
@@ -447,10 +421,7 @@ impl PdfCraftApp {
     }
 
     fn merge_dialog_browse_output(&mut self) {
-        let request = PickRequest::save("page.merge_tool.save")
-            .title(tl!("Save as…"))
-            .filter("PDF", &["pdf"])
-            .file_name(default_merge_name());
+        let request = PickRequest::save("page.merge_tool.save").title(tl!("Save as…")).filter("PDF", &["pdf"]).file_name(default_merge_name());
         self.pick_first(request, None, |app, _, path| {
             if let Some(dialog) = app.dialogs.get_mut::<MergeDialog>() {
                 dialog.output_path = path.to_string_lossy().into_owned();
@@ -480,10 +451,7 @@ impl PdfCraftApp {
             }
             self.write_merged_output(target, merged, count, job.open_after);
         } else {
-            let request = PickRequest::save("page.merge_tool.save")
-                .title(tl!("Save as…"))
-                .filter("PDF", &["pdf"])
-                .file_name(default_merge_name());
+            let request = PickRequest::save("page.merge_tool.save").title(tl!("Save as…")).filter("PDF", &["pdf"]).file_name(default_merge_name());
             let open_after = job.open_after;
             self.pick_first(request, None, move |app, _, path| {
                 app.write_merged_output(path, merged, count, open_after);
@@ -519,18 +487,12 @@ mod tests {
     use super::*;
 
     fn sample_pdf(pages: usize) -> Arc<Vec<u8>> {
-        let session = pdfcraft_engine::Session::new();
+        let session = halopdf_engine::Session::new();
         session.create_blank(612.0, 792.0, pages).expect("sample blank pdf")
     }
 
     fn entry(name: &str, pages: usize, key: Option<&str>) -> MergeEntry {
-        MergeEntry {
-            name: name.to_string(),
-            location: "/tmp".to_string(),
-            pages,
-            bytes: sample_pdf(pages),
-            source_key: key.map(str::to_string),
-        }
+        MergeEntry { name: name.to_string(), location: "/tmp".to_string(), pages, bytes: sample_pdf(pages), source_key: key.map(str::to_string) }
     }
 
     #[test]
@@ -556,7 +518,7 @@ mod tests {
 
     #[test]
     fn merge_combines_external_pdfs_in_order() {
-        let session = pdfcraft_engine::Session::new();
+        let session = halopdf_engine::Session::new();
         let sources = vec![("first.pdf".to_string(), sample_pdf(2)), ("second.pdf".to_string(), sample_pdf(3))];
         let combined = session.combine(&sources).expect("combine succeeds");
         assert_eq!(session.page_count_of("Merged.pdf", &combined).expect("valid pdf"), 5);

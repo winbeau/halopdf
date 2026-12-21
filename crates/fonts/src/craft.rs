@@ -1,6 +1,6 @@
 //! Fonts from the optional craft-fonts build input (<https://github.com/storytold/craft-fonts>).
 //!
-//! `build.rs` embeds every font in craft-fonts' manifest when PdfCraft is built with
+//! `build.rs` embeds every font in craft-fonts' manifest when HaloPDF is built with
 //! `CRAFT_FONTS_DIR=<checkout>`; otherwise [`CRAFT_FONTS`] is empty and everything here returns
 //! nothing. Callers must work either way.
 
@@ -170,7 +170,7 @@ static SYSTEM_CJK_SCRIPTS: &[&str] = &["Hans", "Hant", "Jpan", "Kore"];
 
 /// Lazily load an installed system CJK face (extracted to standalone SFNT bytes) for writing
 /// CJK text into PDFs when `CRAFT_FONTS` has no suitable face or for Simplified Chinese editing.
-/// Returns empty when `PDFCRAFT_SYSTEM_FONTS=0` or on WebAssembly.
+/// Returns empty when `HALOPDF_SYSTEM_FONTS=0` or on WebAssembly.
 pub fn system_cjk_fallback_faces(serif: bool, bold: bool) -> Vec<&'static EmbeddedFace> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -179,7 +179,7 @@ pub fn system_cjk_fallback_faces(serif: bool, bold: bool) -> Vec<&'static Embedd
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if std::env::var_os("PDFCRAFT_SYSTEM_FONTS").is_some_and(|v| v == "0") {
+        if std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
             return Vec::new();
         }
         use std::sync::OnceLock;
@@ -267,10 +267,7 @@ fn load_one_system_cjk(path: &std::path::Path, bold: bool) -> Option<&'static Em
     crate::embedding::validate(&extracted).ok()?;
     let font = skrifa::FontRef::new(&extracted).ok()?;
     font.charmap().map('中')?;
-    let family = font
-        .localized_strings(StringId::FAMILY_NAME)
-        .english_or_first()
-        .map_or_else(|| "SystemCJK".to_owned(), |s| s.to_string());
+    let family = font.localized_strings(StringId::FAMILY_NAME).english_or_first().map_or_else(|| "SystemCJK".to_owned(), |s| s.to_string());
     let family_static: &'static str = Box::leak(family.into_boxed_str());
     let style_static: &'static str = if bold { "Bold" } else { "Regular" };
     let bytes_static: &'static [u8] = Box::leak(extracted.into_boxed_slice());
@@ -367,7 +364,7 @@ const fn find(family: &str, style: &str) -> Option<&'static [u8]> {
 }
 
 /// Shippori Mincho Regular from craft-fonts, the preferred face for Japanese document text.
-/// `None` when PdfCraft was built without craft-fonts.
+/// `None` when HaloPDF was built without craft-fonts.
 pub static SHIPPORI_MINCHO: Option<&[u8]> = find("Shippori Mincho", "Regular");
 
 #[cfg(test)]

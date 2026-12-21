@@ -1,4 +1,4 @@
-//! The interface fonts: PdfCraft's own faces and the craft-fonts input, handed to the framework's
+//! The interface fonts: HaloPDF's own faces and the craft-fonts input, handed to the framework's
 //! font stack, which orders the scripts, installs the faces and loads installed system fonts on
 //! demand.
 
@@ -51,7 +51,7 @@ fn own_face(platform: FontPolicyPlatform, name: &str, bytes: &'static [u8]) -> F
 
 /// The interface font stack for `lang`: Inter and JetBrains Mono first, then the craft-fonts faces
 /// (none without `CRAFT_FONTS_DIR`) and installed system fonts on demand, unless
-/// `PDFCRAFT_SYSTEM_FONTS=0`. Install it with [`UiFonts::install`] when the language changes.
+/// `HALOPDF_SYSTEM_FONTS=0`. Install it with [`UiFonts::install`] when the language changes.
 pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     let platform = current_platform();
     let proportional = FontRef::proportional();
@@ -59,12 +59,12 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
     let medium = FontRef::named(MEDIUM);
     let semibold = FontRef::named(SEMIBOLD);
     let codes: Vec<&str> = LANGUAGES.iter().map(|l| l.code).collect();
-    let system_fonts_off = std::env::var_os("PDFCRAFT_SYSTEM_FONTS").is_some_and(|v| v == "0");
+    let system_fonts_off = std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0");
     let mut emoji = Emoji::default();
     emoji.monochrome = noto_emoji();
     let mut fonts = UiFonts::new(&SCRIPTS)
         .app_face("JetBrainsMono", own_face(platform, "JetBrainsMono", JETBRAINS_MONO), std::slice::from_ref(&monospace))
-        .app_face("Inter", own_face(platform, "Inter", pdfcraft_fonts::INTER_REGULAR), &[proportional.clone(), monospace.clone()])
+        .app_face("Inter", own_face(platform, "Inter", halopdf_fonts::INTER_REGULAR), &[proportional.clone(), monospace.clone()])
         .app_face("Inter-Medium", own_face(platform, "Inter-Medium", INTER_MEDIUM), std::slice::from_ref(&medium))
         .app_face("Inter-SemiBold", own_face(platform, "Inter-SemiBold", INTER_SEMIBOLD), std::slice::from_ref(&semibold))
         .family(Family::named(MEDIUM).weight(500))
@@ -74,7 +74,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         // and other text symbols.
         .egui_face("Hack", &[proportional.clone(), monospace.clone(), medium.clone(), semibold.clone()])
         .emoji(emoji)
-        .craft_faces(pdfcraft_fonts::CRAFT_FONTS)
+        .craft_faces(halopdf_fonts::CRAFT_FONTS)
         .languages(&codes)
         .ui_language(lang.code())
         .cjk_rows(CjkRows::Grow);
@@ -95,11 +95,7 @@ pub fn ui_fonts(lang: Lang) -> UiFonts<'static> {
         Some(locale) => fonts.os_locale(&locale),
         None => fonts,
     };
-    if system_fonts_off {
-        fonts.on_demand(Arc::new(NoCandidates))
-    } else {
-        fonts.on_demand(Arc::new(MacAwareSystemCandidates))
-    }
+    if system_fonts_off { fonts.on_demand(Arc::new(NoCandidates)) } else { fonts.on_demand(Arc::new(MacAwareSystemCandidates)) }
 }
 
 /// System-font candidate provider that augments `craft-ui`'s `SystemCandidates` with modern macOS
@@ -123,9 +119,7 @@ impl FontCandidates for MacAwareSystemCandidates {
                 push_if_file(PathBuf::from("/System/Library/Fonts/STHeiti Medium.ttc"));
                 push_if_file(PathBuf::from("/System/Library/Fonts/STHeiti Light.ttc"));
                 push_if_file(PathBuf::from("/System/Library/Fonts/Supplemental/Songti.ttc"));
-                push_if_file(PathBuf::from(
-                    "/System/Library/PrivateFrameworks/FontServices.framework/Versions/A/Resources/Reserved/PingFangUI.ttc",
-                ));
+                push_if_file(PathBuf::from("/System/Library/PrivateFrameworks/FontServices.framework/Versions/A/Resources/Reserved/PingFangUI.ttc"));
                 push_if_file(PathBuf::from("/System/Library/Fonts/CJKSymbolsFallback.ttc"));
                 push_if_file(PathBuf::from("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"));
                 if let Some(home) = std::env::var_os("HOME") {
@@ -270,7 +264,7 @@ mod tests {
 
     fn baselines(fallback: FontData, size: f32, text: &str) -> Vec<f32> {
         let mut defs = FontDefinitions::empty();
-        defs.font_data.insert("Inter".to_owned(), Arc::new(FontData::from_static(pdfcraft_fonts::INTER_REGULAR)));
+        defs.font_data.insert("Inter".to_owned(), Arc::new(FontData::from_static(halopdf_fonts::INTER_REGULAR)));
         defs.font_data.insert("fallback".to_owned(), Arc::new(fallback));
         defs.families.insert(FontFamily::Proportional, vec!["Inter".to_owned(), "fallback".to_owned()]);
         layout(defs, FontFamily::Proportional, size, 1.0, text).into_iter().map(|(_, _, y)| y).collect()

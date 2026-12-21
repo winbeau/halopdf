@@ -8,10 +8,10 @@ use craft::ui::buttons::IconButton;
 use craft::ui::contract::{Gap, Props as _, Show as _, ShowContainer as _};
 use craft::ui::sections::{HeaderStrength, Section};
 use craft::ui::shell::{RecentFile, StartAction, StartLink, StartPlace, StartScreen};
-use pdfcraft_engine::catalog::{self, ToolGroup};
+use halopdf_engine::catalog::{self, ToolGroup};
 
 use crate::cards::{ActionCard, CardEvent, EmptyState, card_grid, empty_state};
-use crate::{PdfCraftApp, panels::human_size};
+use crate::{HaloPdfApp, panels::human_size};
 
 pub mod folders_ui;
 
@@ -48,7 +48,7 @@ fn tool_cards(ui: &mut egui::Ui, name: &str, groups: &[&'static ToolGroup], unpi
 
 /// Draw the Home page using the Office-style Backstage desktop layout:
 /// left rail (`New`, `Open`, navigation, `Settings` / `Shortcuts`) + airy right content canvas.
-pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
+pub fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     #[cfg(not(target_arch = "wasm32"))]
     app.refresh_pinned(ui.input(|i| i.time));
 
@@ -81,7 +81,7 @@ pub fn show(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
     let (mut view, mut sort) = (app.recent_view, app.recent_sort);
     let mut screen = StartScreen::new(craft::ui::contract::Bind::bound(&mut view), craft::ui::contract::Bind::bound(&mut sort), &files)
-        .home_layout("PdfCraft", &footer_links)
+        .home_layout("HaloPDF", &footer_links)
         .links(&nav_links)
         // With no recent files the Recent section gives way to the shared empty-state card below the tools.
         .max_recent(if files.is_empty() { 0 } else { app.recent_limit })
@@ -175,12 +175,12 @@ mod tests {
         use egui_kittest::kittest::Queryable;
         let label = catalog::group("edit").map_or("", |g| g.label);
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1500.0, 1200.0)).build_eframe(|cc| {
-            crate::PdfCraftApp::install_runtime(&cc.egui_ctx);
+            crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
             {
-                let info = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: "0" };
+                let info = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
                 let jobs = std::sync::Arc::new(craft::host::ManualJobs::new());
                 let host = craft::host::Host::builder(info).jobs(jobs).build();
-                let mut app = PdfCraftApp::for_unit_tests_on(std::sync::Arc::new(host));
+                let mut app = HaloPdfApp::for_unit_tests_on(std::sync::Arc::new(host));
                 app.set_option(&egui::Context::default(), "language", "en").ok();
                 app.pinned_tools = vec!["edit".into()];
                 app

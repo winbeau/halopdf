@@ -15,7 +15,7 @@ use craft::ui::runtime::{env::Env, focus};
 use craft::ui::text::{TextField, ZoomField, ZoomScale};
 use egui::Ui;
 
-use crate::{PdfCraftApp, RightPanel};
+use crate::{HaloPdfApp, RightPanel};
 
 /// Quick side-panel toggles shown in the bottom status bar.
 const STATUS_PANELS: &[(RightPanel, &str, &str)] = &[
@@ -27,7 +27,7 @@ const STATUS_PANELS: &[(RightPanel, &str, &str)] = &[
 ];
 
 /// Render the bottom status bar inside `AppShell::status`.
-pub(super) fn show(app: &mut PdfCraftApp, ui: &mut Ui) {
+pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let Some((index, id)) = app.active_ids() else { return };
     let Some(doc) = app.session.get(id) else { return };
     let page_count = doc.info.pages.len();

@@ -1,25 +1,25 @@
-//! pdfcraft-ui-egui — the first PdfCraft shell (L7).
+//! halopdf-ui-egui — the first HaloPDF shell (L7).
 //!
 //! Layout grammar follows plan/acrobat/02-ui-ux.md §1: tab strip, mode bar, left tool panel,
 //! floating quick-action bar, document area, right panel + right rail with page navigation.
 //! Everything here is presentation: documents, rendering and the tool catalogue live in
-//! `pdfcraft-engine`.
+//! `halopdf-engine`.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
-/// PdfCraft as craft-update knows it, with its 128 px icon and accent colour: the update
+/// HaloPDF as craft-update knows it, with its 128 px icon and accent colour: the update
 /// prompt shows both, and an AppImage's menu entry gets the icon.
 #[cfg(not(target_arch = "wasm32"))]
 pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.pdfcraft.png")),
+    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/io.github.winbeau.halopdf.png")),
     accent: Some([0xb7, 0x02, 0x28]),
     ..craft::update::suite::PDFCRAFT
 };
 
-/// PdfCraft as the framework's services know it (the host, About, recovery).
-pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "pdfcraft", name: "PdfCraft", version: env!("CARGO_PKG_VERSION") };
+/// HaloPDF as the framework's services know it (the host, About, recovery).
+pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
 
 /// Translate an English UI string into the current language (see [`i18n`]).
 macro_rules! tl {
@@ -67,9 +67,8 @@ pub use redact_ui::{HiddenDraft, RedactPrefs, SearchDraft as RedactSearchDraft, 
 pub use tab_group::{TabGroup, TabGroupColor, TabGroupId};
 pub mod i18n;
 pub mod viewer_prefs;
-// PLAN: the lead adds `mod notices; mod icons; mod brand; mod colour_picker; pub mod fonts;` here, and `pub mod settings;` in app.rs, at combine (L-212).
 
-use pdfcraft_engine::{DocId, Session};
+use halopdf_engine::{DocId, Session};
 
 pub use app::AppServices;
 #[cfg(not(target_arch = "wasm32"))]
@@ -94,8 +93,6 @@ mod agent_settings;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod agents;
 mod app;
-#[allow(dead_code)]
-pub(crate) mod brand;
 pub(crate) mod cards;
 pub(crate) mod colour_picker;
 pub mod confined_files;
@@ -206,7 +203,7 @@ struct PendingOpen {
     path: Option<String>,
     stamp: Option<craft::platform::watch::FileStamp>,
     activate: bool,
-    after_open: Option<pdfcraft_render::RemoteDestination>,
+    after_open: Option<halopdf_render::RemoteDestination>,
     recovered: Option<craft::platform::autosave::RecoveryEntry>,
     then: Option<&'static str>,
     display_override: Option<(craft::pages::PageDisplay, bool)>,
@@ -233,7 +230,7 @@ struct OpeningNotice {
     label: String,
 }
 
-pub struct PdfCraftApp {
+pub struct HaloPdfApp {
     /// The app's services: jobs, files, settings sections, commands. Every queue is built from it.
     pub(crate) host: std::sync::Arc<craft::host::Host>,
     host_date_language: Option<String>,
@@ -358,12 +355,12 @@ pub struct PdfCraftApp {
     pub(crate) hotbar: hotbar::Hotbar,
     /// Preferences ▸ Appearance: light, dark, or as the system says.
     pub theme_preference: craft::theme::ModeChoice,
-    /// The suite the Appearance page reads its themes from: an in-memory one, as PdfCraft keeps
+    /// The suite the Appearance page reads its themes from: an in-memory one, as HaloPDF keeps
     /// its own appearance in its settings rather than in the suite's shared selection.
     pub(crate) suite: craft::theme_store::SuiteClient,
     /// The reading-colours preference (Preferences ▸ Reading colours): applied to every open
     /// document, and documents open with it (Acrobat's Replace Document Colors).
-    pub reading_colors: pdfcraft_render::ReadingColors,
+    pub reading_colors: halopdf_render::ReadingColors,
     /// App-wide page decoration only; never part of a PDF edit or render request.
     pub show_page_edge_shadows: bool,
     /// View ▸ Show/Hide ▸ Rulers: horizontal and vertical rulers around the page area.
@@ -398,25 +395,25 @@ pub struct PdfCraftApp {
     pub ask_to_lock_signatures: bool,
     /// Documents with a Fill & Sign signature placed since their last save, asked about on
     /// saving (#2149). Not part of the recovery data: a recovered document isn't asked.
-    pub(crate) placed_signatures: std::collections::HashSet<pdfcraft_engine::DocId>,
+    pub(crate) placed_signatures: std::collections::HashSet<halopdf_engine::DocId>,
     /// A save waiting behind the Lock signatures question.
     pub(crate) pending_lock: Option<editing::PendingLock>,
     /// The document whose lock question was just answered: the save that follows the answer
     /// doesn't ask again. The placed-signature mark itself stays until that save succeeds, so a
     /// save that fails or is cancelled asks again next time.
-    pub(crate) lock_answered: Option<pdfcraft_engine::DocId>,
+    pub(crate) lock_answered: Option<halopdf_engine::DocId>,
     /// Point size for new Fill & Sign text and dates, kept across launches.
     pub fill_text_size: f64,
     pub fill_tool: fill_sign::FillTool,
     /// Colour for new Fill & Sign text and dates, kept across launches.
     pub fill_text_color: [f64; 3],
-    /// Border around new Fill & Sign text and dates, in points (0: none), until PdfCraft quits:
+    /// Border around new Fill & Sign text and dates, in points (0: none), until HaloPDF quits:
     /// each launch starts from [`Self::fill_text_default`].
     pub fill_text_border: f64,
     /// That border's own colour (`None`: the text's).
-    pub fill_text_border_color: Option<pdfcraft_engine::Rgb>,
+    pub fill_text_border_color: Option<halopdf_engine::Rgb>,
     /// That border's shape (an oval or a circle goes around the text).
-    pub fill_text_border_shape: pdfcraft_engine::BorderShape,
+    pub fill_text_border_shape: halopdf_engine::BorderShape,
     /// The border new Fill & Sign text starts each launch with, kept across launches: what Make
     /// Current Properties Default last took from typed text (none at first).
     pub fill_text_default: fill_sign::TextBorder,
@@ -457,15 +454,15 @@ pub struct PdfCraftApp {
     pub recent_view: craft::ui::shell::RecentView,
     /// Home's recent files' order.
     pub recent_sort: craft::ui::shell::RecentSort,
-    /// Preferences: reopen the files that were open when PdfCraft last closed (#442).
+    /// Preferences: reopen the files that were open when HaloPDF last closed (#442).
     pub reopen_last_session: bool,
     /// Restore last view settings when reopening documents (Preferences ▸ Documents and view;
     /// #1767): the page, zoom and page display a file was last shown with. On by default.
     pub restore_last_view: bool,
     /// How files were last shown, most recent first (see `last_view`).
     pub last_views: Vec<last_view::LastView>,
-    /// The files open when PdfCraft last closed, read from the settings for
-    /// [`PdfCraftApp::reopen_last_files`].
+    /// The files open when HaloPDF last closed, read from the settings for
+    /// [`HaloPdfApp::reopen_last_files`].
     pub last_session: craft::platform::session::Session,
     /// What a quit that closes unsaved tabs one by one began with.
     session_keeper: craft::platform::session::SessionKeeper,
@@ -515,7 +512,7 @@ pub struct PdfCraftApp {
     /// Named destinations being looked up off the UI thread: reading a large document's name tree
     /// takes a noticeable moment.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) named_destinations: Queue<DocId, Option<(usize, pdfcraft_render::DestView)>>,
+    pub(crate) named_destinations: Queue<DocId, Option<(usize, halopdf_render::DestView)>>,
     /// The documents a lookup in `named_destinations` is for, and the name asked.
     #[cfg(not(target_arch = "wasm32"))]
     pending_destinations: Vec<PendingDestination>,
@@ -546,7 +543,7 @@ pub struct PdfCraftApp {
     pub pinned_tools: Vec<String>,
     /// Form script messages waiting for a notice, in the order the scripts showed them, so every
     /// one is seen (#4294).
-    pub script_messages: std::collections::VecDeque<pdfcraft_engine::js::Message>,
+    pub script_messages: std::collections::VecDeque<halopdf_engine::js::Message>,
     /// Form script messages the waiting queue had no room for, since a notice last said how many.
     pub script_messages_dropped: u64,
     /// The form script message a notice shows now, drawn with its title and icon (#4293).
@@ -586,7 +583,7 @@ pub struct PdfCraftApp {
     /// Original values and document revision for the editable Properties tabs.
     pub(crate) props_session: Option<properties_session::Draft>,
     /// Summarize Comments: sort order.
-    pub summary_sort: pdfcraft_engine::SummarySort,
+    pub summary_sort: halopdf_engine::SummarySort,
     /// The Summarize Comments dialog, while it is open.
     pub(crate) summarize_dialog: Option<craft::ui::dialog::DialogId>,
     /// The signing dialogs' state.
@@ -605,7 +602,7 @@ pub struct PdfCraftApp {
     pub ocr_run: Option<ocr_ui::OcrRun>,
     pub ocr_batch: Option<std::sync::Arc<JobCount>>,
     /// Pages being recognized, by document.
-    pub(crate) ocr_runs: Queue<DocId, Result<Vec<pdfcraft_engine::ocr::OcrPage>, String>>,
+    pub(crate) ocr_runs: Queue<DocId, Result<Vec<halopdf_engine::ocr::OcrPage>, String>>,
     /// Recognize Text in Multiple Files: the batch's summary.
     pub(crate) ocr_batches: Queue<(), String>,
     /// The web build's files being read in Web Workers (progress in `ocr_batch`).
@@ -630,7 +627,7 @@ pub struct PdfCraftApp {
     #[cfg(test)]
     panic_next: Option<frame_guard::FramePart>,
     /// Action Wizard: the user's actions and the running action.
-    pub custom_actions: Vec<pdfcraft_engine::actions::Action>,
+    pub custom_actions: Vec<halopdf_engine::actions::Action>,
     pub action_run: Option<std::sync::Arc<JobCount>>,
     pub(crate) action_jobs: actions_ui::ActionJobs,
     /// Standards ▸ PDF/A: the level.
@@ -649,12 +646,12 @@ pub struct PdfCraftApp {
     pub a11y: a11y_ui::A11yState,
     pub(crate) tags_state: tags_ui::State,
     /// Rules skipped by hand, for the document they were skipped in.
-    pub a11y_skipped: std::collections::HashSet<(DocId, pdfcraft_engine::a11y::Rule)>,
+    pub a11y_skipped: std::collections::HashSet<(DocId, halopdf_engine::a11y::Rule)>,
     /// List the OS key store's signing identities among the digital IDs (the desktop app).
     pub os_key_store_ids: bool,
     pub cert_viewer: Option<sign_ui::CertViewer>,
     /// The last space audit, written by its job and read by the dialog.
-    pub space_audit: std::sync::Arc<std::sync::RwLock<Vec<pdfcraft_engine::optimize::SpaceUse>>>,
+    pub space_audit: std::sync::Arc<std::sync::RwLock<Vec<halopdf_engine::optimize::SpaceUse>>>,
     /// The document and edit generation `space_audit` was measured from.
     pub(crate) space_audit_of: Option<(DocId, u64)>,
     /// A measure is running and `space_audit` holds nothing of the active document's yet: the dialog says it is measuring.
@@ -687,17 +684,17 @@ pub struct PdfCraftApp {
     /// Scan & OCR ▸ Enhance scanned file: the dialog's choices and the running clean-up.
     pub scan_clean_draft: scan_clean_ui::ScanCleanDraft,
     pub scan_clean_run: Option<scan_clean_ui::ScanCleanRun>,
-    pub(crate) scan_cleans: Queue<DocId, Result<pdfcraft_engine::scan_clean::ScanCleaned, pdfcraft_engine::EditError>>,
+    pub(crate) scan_cleans: Queue<DocId, Result<halopdf_engine::scan_clean::ScanCleaned, halopdf_engine::EditError>>,
     /// Pages copied or cut in Organize Pages, ready to paste (into any document).
     pub page_clipboard: Option<PageClip>,
     /// Copied comments (XFDF), to paste into this or another document (M14).
     pub comment_clipboard: Option<CommentClip>,
     /// Objects copied together in Edit a PDF, to paste into this or another document (#5989).
-    pub object_clipboard: Option<pdfcraft_engine::ObjectClipboard>,
+    pub object_clipboard: Option<halopdf_engine::ObjectClipboard>,
     /// What copying them put on the system clipboard (see [`app::ObjectClipMark`]).
     pub(crate) object_clip_mark: app::ObjectClipMark,
     /// The last snapshot (width, height, RGBA), also put on the clipboard.
-    pub last_snapshot: Option<(u32, u32, pdfcraft_render::Pixels)>,
+    pub last_snapshot: Option<(u32, u32, halopdf_render::Pixels)>,
     /// What `last_snapshot` was taken of: (document, page, rectangle in page view points).
     last_snapshot_of: Option<(DocId, usize, [f32; 4])>,
     /// The last image copied with Copy Image (width, height, straight RGBA), also put on the
@@ -753,7 +750,7 @@ pub struct PdfCraftApp {
     agent_input: Option<app::AgentInput>,
     /// Bookmarks copied or cut in the Bookmarks panel, with their subtrees, ready to paste into
     /// any document. Destinations are page indices.
-    pub bookmark_clipboard: Option<Vec<pdfcraft_engine::OutlineNode>>,
+    pub bookmark_clipboard: Option<Vec<halopdf_engine::OutlineNode>>,
     /// Word Count's options, kept between showings.
     pub(crate) word_count_options: word_count_ui::WordCountOptions,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,
@@ -794,7 +791,7 @@ pub struct PdfCraftApp {
     pub hidden_draft: Option<HiddenDraft>,
     pub print_draft: PrintDraft,
     /// The style new text gets (Edit a PDF ▸ Format text).
-    pub text_style: pdfcraft_engine::AddedText,
+    pub text_style: halopdf_engine::AddedText,
     /// PDF font resource names are local to a document and page.
     pub(crate) text_font_page: Option<(DocId, usize)>,
     /// Edit a PDF shows its More tools.
@@ -805,7 +802,7 @@ pub struct PdfCraftApp {
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) document_fonts: Option<files::InstalledFonts>,
     /// The installed fonts being listed off the UI thread.
-    pub(crate) font_scan: Queue<(), Vec<pdfcraft_engine::text_fonts::FontFile>>,
+    pub(crate) font_scan: Queue<(), Vec<halopdf_engine::text_fonts::FontFile>>,
     /// Web links the app asked the system to open, waiting for the pass that hands them to the
     /// runtime.
     pub(crate) pending_urls: Vec<String>,

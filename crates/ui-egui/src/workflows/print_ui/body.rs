@@ -18,7 +18,7 @@ use craft_ui::patterns::form_dialogs::{DialogFields, Param, ParamKind};
 use craft_ui::primitives::IconSpec;
 use craft_ui::runtime::env::{Env, Label, UnitKind};
 use craft_ui::sections::{HeaderStrength, Section};
-use pdfcraft_engine::print::{self, Binding, BookletSubset, Content, Orientation, PageOrder, Subset, spool};
+use halopdf_engine::print::{self, Binding, BookletSubset, Content, Orientation, PageOrder, Subset, spool};
 
 use super::draft::{CUSTOM_SCALE, Handling, IMAGE_DPI, PrintDraft, Which};
 use crate::print_paper::CustomPaper;
@@ -211,7 +211,7 @@ fn notices_section(d: &PrintDraft, no_printers: bool) -> Option<PrintSection> {
         params.push(note("note.error", crate::i18n::fmt(tl!("Couldn't open the printer's preferences: {e}"), &[("e", e)])));
     }
     // The spooler answered with no printer at all (#160): say so, rather than leaving Save as PDF looking like the only
-    // thing PdfCraft can do.
+    // thing HaloPDF can do.
     if no_printers {
         params.push(note(
             "note.no_printers",

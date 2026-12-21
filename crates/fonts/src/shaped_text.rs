@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use pdfcraft_cos::{Dict, Document, Object, PdfString, Stream};
+use halopdf_cos::{Dict, Document, Object, PdfString, Stream};
 
 use crate::{GlyphError, GlyphOutline, ShapedCluster, ShapedScript, cjk_has, latin_has, literal, shape_cjk, shape_latin, shape_thai, shaped_glyph};
 
@@ -408,13 +408,7 @@ pub fn first_undrawable(s: &str) -> Option<char> {
 /// [`first_undrawable`] for one line drawn as it is: a line break in it counts.
 pub fn first_undrawable_in_line(line: &str) -> Option<char> {
     let thai_fails = line.chars().any(is_thai) && thai_pieces(line).is_err();
-    line.chars().find(|c| {
-        if is_thai(*c) {
-            thai_fails
-        } else {
-            !(crate::win_ansi_encodable(*c) || latin_fallback(*c) || cjk_fallback(*c))
-        }
-    })
+    line.chars().find(|c| if is_thai(*c) { thai_fails } else { !(crate::win_ansi_encodable(*c) || latin_fallback(*c) || cjk_fallback(*c)) })
 }
 
 /// Why the Thai in `text` can't be drawn ([`thai_message`]): this build has no Thai face, or the
@@ -426,11 +420,7 @@ pub fn thai_refusal(text: &str) -> Option<String> {
 
 /// [`type3_font`] written into `doc`, with its glyphs, descriptor and ToUnicode as objects of their
 /// own: for content that draws `clusters` (at most [`GLYPHS_PER_FONT`]) as codes 1… directly.
-pub fn add_type3_font(
-    doc: &mut Document,
-    clusters: &[&ShapedCluster],
-    outlines: &HashMap<(ShapedScript, u32), GlyphOutline>,
-) -> pdfcraft_cos::ObjRef {
+pub fn add_type3_font(doc: &mut Document, clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32), GlyphOutline>) -> halopdf_cos::ObjRef {
     let font = type3_font(clusters, outlines, &mut |o| Object::Ref(doc.add(o)));
     doc.add(Object::Dict(font))
 }
@@ -498,7 +488,7 @@ fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32
             },
             |f| f.family,
         ),
-        None => "PdfCraft Shaped Text",
+        None => "HaloPDF Shaped Text",
     };
     let mut descriptor = Dict::new();
     descriptor.set(b"Type".to_vec(), Object::name("FontDescriptor"));
