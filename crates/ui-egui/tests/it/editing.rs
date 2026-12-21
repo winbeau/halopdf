@@ -10478,22 +10478,35 @@ fn shown_on_its_page_only(h: &mut Harness<'static, HaloPdfApp>, plain: &image::R
     }
 }
 
-/// Where a mode bar tab is, by its label.
+/// Where a ribbon tab (the strip that replaced the mode bar) is, by its label.
 fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
-    h.get_all_by_role_and_label(Role::Tab, label).map(|n| n.rect()).find(|r| r.bottom() < 120.0).expect("a mode tab")
+    support::ribbon_tab(h, label).rect()
 }
 
-/// Hover each mode bar tab that page 1's text lies under after scrolling it up under the bar.
-/// With All tools closed the text lies under Edit, Convert and E-Sign.
-fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.5 });
+/// Scrolls the page until `text` (page 1's text block, relative to the page's top edge) lies across the ribbon's tabs:
+/// its rect reaches over them, past the canvas's edge.
+fn scroll_text_under_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
+    let tabs = mode_tab(h, "Convert").center().y;
+    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
+    let page = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let fraction = f64::from((page.top() - (tabs - text.center().y)) / page.height());
+    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction });
+    h.run_steps(4);
+}
+
+/// Hover each ribbon tab that page 1's text lies under after scrolling it up over the strip (Edit, Convert and
+/// E-Sign): each shows the cursor a tab shows over a page with nothing beneath it.
+fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
+    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
+    h.run_steps(4);
+    let at_rest = cursor_over(h, mode_tab(h, "Convert").center());
+    scroll_text_under_tabs(h, text);
     let offset = h.state().views[0].page_screen_rect(0).expect("on screen").top();
     for label in ["Edit", "Convert", "E-Sign"] {
         let at = mode_tab(h, label).center();
         assert!(text.translate(egui::vec2(0.0, offset)).contains(at), "the text lies under {label}");
-        h.hover_at(at);
-        h.run_steps(2);
+        assert_eq!(cursor_over(h, at), at_rest, "{label} keeps its own cursor");
     }
 }
 
@@ -10560,7 +10573,7 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.5 });
     h.run_steps(4);
     click_at(&mut h, convert);
-    assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the paragraph's editor");
+    assert_eq!(support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the paragraph's editor");
 }
 
 #[test]

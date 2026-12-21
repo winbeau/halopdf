@@ -4,7 +4,7 @@
 use craft::pages::ui::view::GoTo;
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::gpu;
@@ -897,27 +897,35 @@ fn the_text_editor_aligns_a_narrow_box_whose_lines_share_an_alignment() {
     );
 }
 
-/// Where a mode bar tab is, by its label.
+/// Where a ribbon tab (the strip that replaced the mode bar) is, by its label.
 fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
-    h.get_all_by_role_and_label(egui::accesskit::Role::Tab, label).map(|n| n.rect()).find(|r| r.bottom() < 120.0).expect("a mode tab")
+    crate::support::ribbon_tab(h, label).rect()
 }
 
-/// Scroll `what` across the mode bar, then hover each tab it lies under.
+/// The cursor shown with the pointer at `at`.
+fn cursor_over(h: &mut Harness<'static, HaloPdfApp>, at: Pos2) -> egui::CursorIcon {
+    h.hover_at(at);
+    h.run_steps(2);
+    h.output().platform_output.cursor_icon
+}
+
+/// Scroll `what` across the ribbon's tabs (its rect reaches over them, past the canvas's edge), then hover each tab it
+/// lies under: each shows the cursor a tab shows over a page with nothing beneath it.
 fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&Harness<'static, HaloPdfApp>) -> egui::Rect) {
     let page = |h: &Harness<'static, HaloPdfApp>| h.state().views[0].page_screen_rect(0).expect("on screen");
     let y = what(h).center().y - page(h).top();
-    let tabs = mode_tab(h, "Convert").center().y;
+    let tabs = mode_tab(h, "Convert").center();
     h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
+    let at_rest = cursor_over(h, tabs);
     let top = page(h).top();
-    h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: ((top - (tabs - y)) / page(h).height()).into() });
+    h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: ((top - (tabs.y - y)) / page(h).height()).into() });
     h.run_steps(4);
     let under = what(h);
-    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
+    for label in ["Comments", "Edit", "Convert", "E-Sign"] {
         let at = mode_tab(h, label).center();
         assert!(under.contains(at), "{under:?} lies under {label} at {at:?}");
-        h.hover_at(at);
-        h.run_steps(2);
+        assert_eq!(cursor_over(h, at), at_rest, "{label} keeps its own cursor");
     }
 }
 
@@ -952,7 +960,7 @@ fn mode_tabs_keep_clicks_over_added_text_scrolled_under_them() {
     hover_mode_tabs(&mut h, draft);
     let convert = mode_tab(&h, "Convert").center();
     click(&mut h, convert);
-    assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the box");
+    assert_eq!(crate::support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the box");
 }
 
 /// Red pixels in `r`: the test picture. The app's own accent is a crimson with more green and blue than the
