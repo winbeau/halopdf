@@ -169,21 +169,27 @@ fn hiding_the_window_controls_leaves_the_document_the_whole_width() {
     assert!(width(&h) < 1400.0 - 48.0 - 200.0, "{}", width(&h));
 }
 
+/// The floating quick toolbar. Its slots share their names (Select, Hand) with the ribbon's buttons, so it is looked for
+/// as the toolbar.
+fn quick_toolbar_shown(h: &Harness<'static, HaloPdfApp>) -> bool {
+    h.query_by_role_and_label(egui::accesskit::Role::Toolbar, "Toolbar").is_some()
+}
+
 #[test]
 fn document_hiding_window_ui_keeps_the_floating_quick_tools() {
     let h = harness(|_| {}, &["/ViewerPreferences << /HideWindowUI true >>"]);
-    assert!(h.query_by_label("Select").is_some(), "the floating toolbar remains available");
+    assert!(quick_toolbar_shown(&h), "the floating toolbar remains available");
 }
 
 #[test]
 fn expanded_all_tools_does_not_cover_the_grid_with_the_quick_toolbar() {
     // The Tools panel is open, which the default workspace doesn't do.
     let mut h = harness(|app| app.set_left_open(true), &[""]);
-    assert!(h.query_by_label("Select").is_some(), "the quick toolbar starts visible");
+    assert!(quick_toolbar_shown(&h), "the quick toolbar starts visible");
     h.get_by_label("Expand all tools").click();
     h.run_steps(3);
     assert!(h.state().all_tools_full);
-    assert!(h.query_by_label("Select").is_none(), "the expanded catalogue keeps the toolbar out of its way");
+    assert!(!quick_toolbar_shown(&h), "the expanded catalogue keeps the toolbar out of its way");
 }
 
 #[test]

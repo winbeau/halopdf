@@ -81,10 +81,12 @@ fn home_shows_welcome_and_tools() {
 
 #[test]
 fn open_lines_up_with_the_document_tab_strip() {
+    // Home has no document tab strip any more (it comes with the first tab), so Open, a quick access button of the
+    // title bar, lines up with the title bar itself, which the strip fills when a file is open.
     let h = harness(|_| {});
-    let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open…").rect();
-    let strip = h.get_by_label("Documents").rect();
-    assert!((open.center().y - strip.center().y).abs() <= 1.0, "Open {open:?} is off the strip {strip:?}");
+    let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open").rect();
+    let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
+    assert!((open.center().y - strip.center().y).abs() <= 1.0, "Open {open:?} is off the title bar {strip:?}");
 }
 
 #[test]
@@ -117,16 +119,17 @@ fn side(h: &mut Harness<'static, HaloPdfApp>, key: &str) -> String {
 fn page_controls_full_screen_button_enters_full_screen() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     h.run_steps(3);
+    // The status bar's view controls: the button is the status bar's "Maximize", on the same line as and before the
+    // zoom controls (it sat below Zoom out in the rail's column).
     let zoom_out = h.get_by_label("Zoom out").rect();
-    let full_screen = h.get_by_label("Full screen mode");
-    assert!(full_screen.rect().top() >= zoom_out.bottom(), "the full-screen button sits below Zoom out");
-    // The pinned icon toggle omits the AccessKit property in its unpressed state.
-    assert_eq!(full_screen.accesskit_node().toggled(), None);
+    let full_screen = h.get_by_label("Maximize");
+    assert!(full_screen.rect().right() <= zoom_out.left(), "the full-screen button sits before Zoom out");
+    assert!((full_screen.rect().center().y - zoom_out.center().y).abs() <= 1.0, "and on its line");
     full_screen.click();
     h.run_steps(2);
     assert!(h.state().full_screen());
-    // Full-screen reading shows the document body alone, so the rail is hidden while on.
-    assert!(h.query_by_label("Full screen mode").is_none());
+    // Full-screen reading shows the document body alone, so the status bar is hidden while on.
+    assert!(h.query_by_label("Maximize").is_none());
 }
 
 /// The side panel the workspace has open, as `ui.state` reports it (`side_panel`).
@@ -357,7 +360,9 @@ fn wheel_down_tools(h: &mut Harness<'static, HaloPdfApp>, over: egui::Pos2, dist
 
 #[test]
 fn short_tools_dock_wheel_reaches_view_more_and_the_last_tool() {
-    let mut h = tools_dock(360.0);
+    // The ribbon and the status bar take 249 points of the window, so 360 leaves the dock 111, not even its header and
+    // a row to scroll; 510 leaves the 261 points a 360-point window gave it before.
+    let mut h = tools_dock(510.0);
     let dock = tools_dock_rect(&h);
     let header = h.get_by_label("Close All tools").rect();
     let row = tool_row(&h, "Export a PDF").rect();
@@ -682,7 +687,7 @@ fn navigation_rail_toggles_between_right_and_left_and_persists() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     assert_eq!(side(&mut h, "rail_side"), "right");
     // The rail's own dock button is gone with the rail (the status bar took over its page controls); its command stays.
-    assert!(h.execute("view.rail.left"));
+    support::fire_menu(&mut h, "view.rail.left");
     h.run_steps(3);
     assert_eq!(side(&mut h, "rail_side"), "left");
     let saved = h.state().settings_snapshot();
@@ -798,7 +803,9 @@ fn read_mode_hides_the_quick_toolbar() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     // The toolbar's slots are named by their commands (L-233); the ribbon's buttons carry the same names, so the slots
     // are looked up inside the toolbar.
-    let slot = |h: &Harness<'static, HaloPdfApp>, name: &str| quick_toolbar(h).expect("the quick toolbar").get_by_role_and_label(egui::accesskit::Role::Button, name).rect();
+    let slot = |h: &Harness<'static, HaloPdfApp>, name: &str| {
+        quick_toolbar(h).expect("the quick toolbar").get_by_role_and_label(egui::accesskit::Role::Button, name).rect()
+    };
     let hand = slot(&h, "Hand");
     h.hover_at(hand.center());
     h.run_steps(1);
@@ -2198,7 +2205,7 @@ fn the_edit_tab_turns_on_edit_text_and_images() {
     assert_eq!(h.state().mode, Mode::Edit);
     assert_eq!(h.state().quick_tool, QuickTool::EditText);
     // The mode bar's All tools tab is gone; its command is what the Edit panel's header and the Home screen run.
-    assert!(h.execute("tools.all"));
+    support::fire_menu(&mut h, "tools.all");
     h.run_steps(3);
     assert_eq!(h.state().mode, Mode::AllTools);
     assert_eq!(h.state().quick_tool, QuickTool::Select);
@@ -2275,7 +2282,8 @@ fn page_rail_value_is_centred_and_page_size_hint_fits() {
     };
     h.event(egui::Event::PointerMoved(area.left_bottom() + egui::vec2(80.0, -80.0)));
     h.run_steps(3);
-    let text = painted_text(&h).into_iter().find(|(s, _, _)| s == &size).expect("the page size is painted");
+    // The status bar shows the size under the document all the time; the hint is the one over the page.
+    let text = painted_text(&h).into_iter().find(|(s, _, r)| s == &size && area.intersects(*r)).expect("the page size hint is painted");
     assert!(!text.1 && area.contains_rect(text.2), "whole size {text:?} inside {area:?}");
 }
 
@@ -2553,6 +2561,10 @@ fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::polic
         set_os(&cc.egui_ctx, os);
         crate::control::new_app()
     });
+    h.run_steps(6);
+    // The tab strip comes with the first document.
+    let ctx_h = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx_h, "fixture.pdf", None, FIXTURE.to_vec()).unwrap();
     h.run_steps(6);
     let strip = h.get_by_label("Documents").rect();
     let open = h.get_by_label("Open…").rect();

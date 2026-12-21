@@ -19,6 +19,20 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     h
 }
 
+/// Presses the pinned tool's Unpin button as a user does: the pointer goes onto the tile, whose close button shows only
+/// while it is hovered or focused, and from there onto the button.
+fn unpin_tile(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
+    h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools").get_by_role_and_label(egui::accesskit::Role::ListItem, label).hover();
+    h.run_steps(2);
+    let at = h.get_by_label("Unpin").rect().center();
+    h.hover_at(at);
+    h.run_steps(2);
+    h.drag_at(at);
+    h.run_steps(1);
+    h.drop_at(at);
+    h.run_steps(3);
+}
+
 #[test]
 fn state_operations_and_validation() {
     let mut app = crate::control::new_app();
@@ -91,8 +105,7 @@ fn clicking_pinned_tool_card_selects_it() {
 
     // The tile's hover action takes the tool off Home, and the section goes with its last tile: Home shows
     // "Pinned Tools" only while a tool is pinned (it used to keep the heading over a placeholder).
-    h.get_by_label("Unpin").click();
-    h.run_steps(3);
+    unpin_tile(&mut h, "Redact a PDF");
     assert!(h.state().pinned_tools.is_empty());
     assert!(h.query_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools").is_none());
     assert_eq!(h.query_all_by_label_contains("Pinned Tools").count(), 0, "no section for an empty list");
@@ -100,7 +113,9 @@ fn clicking_pinned_tool_card_selects_it() {
     // Pinned again, a click on the tile selects the tool.
     h.state_mut().pin_tool("redact");
     h.run_steps(3);
-    h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools").get_by_label("Redact a PDF").click();
+    h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools")
+        .get_by_role_and_label(egui::accesskit::Role::ListItem, "Redact a PDF")
+        .click();
     h.run_steps(3);
 
     // Redact tool panel is now active
@@ -138,10 +153,8 @@ fn sidebar_pin_toggle_unpins_and_pins() {
     h.run_steps(2);
     assert!(h.state().is_tool_pinned("redact"));
 
-    // Since redact is pinned, its tile on Home offers "Unpin"
-    let unpin_btn = h.get_by_label("Unpin");
-    unpin_btn.click();
-    h.run_steps(3);
+    // Since redact is pinned, its tile on Home offers "Unpin" while the pointer is over it
+    unpin_tile(&mut h, "Redact a PDF");
 
     assert!(!h.state().is_tool_pinned("redact"));
     // Left panel did not navigate away (still AllTools)
