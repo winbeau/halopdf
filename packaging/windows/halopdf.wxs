@@ -109,11 +109,11 @@
              run as a file handler ("This app can't run on your PC"). -->
         <RegistryValue Root="HKMU" Key="Software\Classes\HaloPDF.Document" Value="PDF Document" Type="string" />
         <!-- A negative index selects the stable icon resource ID, rather than its position.
-             Resource 1 is the app's lion; resource 2 is the PDF document (build.rs). -->
+             Resource 1 is the app icon; resource 2 is the PDF document (build.rs). -->
         <RegistryValue Root="HKMU" Key="Software\Classes\HaloPDF.Document\DefaultIcon" Value="&quot;[#HalopdfExe]&quot;,-2" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\HaloPDF.Document\shell\open\command" Value="&quot;[#HalopdfExe]&quot; &quot;%1&quot;" Type="string" />
         <!-- No overlay on thumbnails and in the preview pane: without TypeOverlay, Windows paints
-             the default program's icon (the lion) over the lower-right corner of every PDF
+             the default program's icon (the app icon) over the lower-right corner of every PDF
              thumbnail, covering part of the page. An empty string means none ("Thumbnail
              Handlers", Microsoft Learn). -->
         <RegistryValue Root="HKMU" Key="Software\Classes\HaloPDF.Document" Name="TypeOverlay" Value="" Type="string" />

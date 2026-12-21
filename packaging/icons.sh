@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the app icons from assets/app-icon/halopdf.svg and the Windows PDF file icon
-# from assets/app-icon/halopdf-document.svg. Both are master vectors.
+# from assets/app-icon/halopdf-document.svg. Both are master vectors. halopdf-small.svg is the app icon
+# without the letters, for sizes where they would be a smudge.
 #
 # Needs: resvg (brew install resvg / cargo install resvg) and python3 (stdlib only, for the .ico).
 # On macOS, iconutil also writes the .icns. The outputs are committed, so building and packaging
@@ -12,20 +13,26 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIR="$ROOT/assets/app-icon"
 SVG="$DIR/halopdf.svg"
+SMALL="$DIR/halopdf-small.svg"
 ID="io.github.winbeau.halopdf"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 command -v resvg >/dev/null || { echo "error: resvg not found (brew install resvg)" >&2; exit 1; }
 
-# The master is a full-bleed 512 tile (rx=112): right for Windows and Linux. macOS icons follow
+# The master is a full-bleed 512 tile (rx=114): right for Windows and Linux. macOS icons follow
 # Apple's grid instead: an 824 px body centred on a transparent 1024 canvas.
-MAC="$TMP/macos.svg"
-{
+mac_grid() {
   echo '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">'
-  echo '<image x="100" y="100" width="824" height="824" xlink:href="'"$SVG"'"/>'
+  echo '<image x="100" y="100" width="824" height="824" xlink:href="'"$1"'"/>'
   echo '</svg>'
-} >"$MAC"
+}
+mac_grid "$SVG" >"$TMP/macos.svg"
+mac_grid "$SMALL" >"$TMP/macos-small.svg"
+
+# The artwork for the app icon at a size: full bleed, and on Apple's grid, where the body is smaller.
+art() { if (($1 <= 24)); then echo "$SMALL"; else echo "$SVG"; fi; }
+mac_art() { if (($1 <= 32)); then echo "$TMP/macos-small.svg"; else echo "$TMP/macos.svg"; fi; }
 
 render() {
   local src="$1" size="$2" out="$3"
@@ -33,12 +40,12 @@ render() {
 }
 
 # 1024 px PNG on Apple's grid (also the runtime Dock icon on macOS, see apps/halopdf/src/main.rs).
-render "$MAC" 1024 "$DIR/halopdf-1024.png"
+render "$(mac_art 1024)" 1024 "$DIR/halopdf-1024.png"
 
 # Linux hicolor theme (full bleed; hicolor/256x256 is also the runtime icon on Windows and Linux).
 for s in 16 24 32 48 64 128 256 512; do
   mkdir -p "$DIR/hicolor/${s}x${s}/apps"
-  render "$SVG" "$s" "$DIR/hicolor/${s}x${s}/apps/$ID.png"
+  render "$(art "$s")" "$s" "$DIR/hicolor/${s}x${s}/apps/$ID.png"
 done
 mkdir -p "$DIR/hicolor/scalable/apps"
 cp "$SVG" "$DIR/hicolor/scalable/apps/$ID.svg"
@@ -48,7 +55,9 @@ cp "$SVG" "$DIR/hicolor/scalable/apps/$ID.svg"
 for name in halopdf halopdf-document; do
   ICO_PNGS=()
   for s in 16 20 24 32 40 48 64 128 256; do
-    render "$DIR/$name.svg" "$s" "$TMP/$name-$s.png"
+    src="$DIR/$name.svg"
+    [[ "$name" == halopdf ]] && src="$(art "$s")"
+    render "$src" "$s" "$TMP/$name-$s.png"
     ICO_PNGS+=("$TMP/$name-$s.png")
   done
   python3 - "$DIR/$name.ico" "${ICO_PNGS[@]}" <<'PY'
@@ -71,8 +80,8 @@ if command -v iconutil >/dev/null; then
   SET="$TMP/halopdf.iconset"
   mkdir -p "$SET"
   for s in 16 32 128 256 512; do
-    render "$MAC" "$s" "$SET/icon_${s}x${s}.png"
-    render "$MAC" $((s * 2)) "$SET/icon_${s}x${s}@2x.png"
+    render "$(mac_art "$s")" "$s" "$SET/icon_${s}x${s}.png"
+    render "$(mac_art $((s * 2)))" $((s * 2)) "$SET/icon_${s}x${s}@2x.png"
   done
   iconutil -c icns -o "$DIR/halopdf.icns" "$SET"
 else

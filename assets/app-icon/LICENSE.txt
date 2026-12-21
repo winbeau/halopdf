@@ -1,10 +1,9 @@
 HaloPDF app icon.
 
-halopdf-1024.png, halopdf.icns, halopdf.ico and the PNG files in hicolor/ were made with an AI image
-generator for the HaloPDF project owner.
+The app icon (halopdf.svg, halopdf-small.svg and every file rendered from them) was drawn for the HaloPDF
+project owner with Claude, an AI assistant.
 
-halopdf.svg, halopdf-small.svg, the scalable icon in hicolor/ and the halopdf-nightly files are PdfCraft's
-icon: original artwork by its project owner, drawn in ArtCraft and vectorised.
+The halopdf-nightly files are PdfCraft's icon: original artwork by its project owner, drawn in ArtCraft.
 
 All are licensed like the rest of HaloPDF, under either of
 

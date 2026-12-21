@@ -1,19 +1,20 @@
 # HaloPDF app icon
 
-There are two pictures in this folder at the moment:
+A white page with "PDF" on it and a golden pencil, on a red tile. The letters are drawn shapes, so no font
+is involved. At 24 px and below the letters would be a smudge, so those sizes use a version without them.
 
-| Files | Picture | Origin |
-|---|---|---|
-| `halopdf-1024.png`, `halopdf.icns`, `halopdf.ico`, `hicolor/<n>x<n>/` | a red tile with a PDF page: the icon the app shows | AI-generated for the project owner, without a vector master |
-| `halopdf.svg`, `halopdf-small.svg`, `hicolor/scalable/`, `halopdf-nightly*` | PdfCraft's lion | PdfCraft's project owner, drawn in ArtCraft and vectorised |
-| `halopdf-document.svg`, `halopdf-document.ico` | the Windows PDF file icon | a Lucide document outline with our own badge |
+| Files | What |
+|---|---|
+| `halopdf.svg`, `halopdf-small.svg` | the two master vectors, with and without the letters |
+| `halopdf-1024.png`, `halopdf.icns`, `halopdf.ico`, `hicolor/` | rendered from the masters |
+| `halopdf-document.svg`, `halopdf-document.ico` | the Windows PDF file icon: a Lucide document outline with our own badge |
+| `halopdf-nightly*`, `nightly-provenance.json` | PdfCraft's icon; goes away with the nightly build |
 
-Do not run `packaging/icons.sh` until the red tile has a vector master: it renders every file from
-`halopdf.svg` and would bring the lion back.
+After changing a master, run `packaging/icons.sh` (needs resvg), update the `sha256` values in
+`ATTRIBUTION.toml` and run `cargo xtask assets --write`. The installer window also shows the icon: see
+[packaging/macos/dmg](../../packaging/macos/dmg/README.md).
 
-The ribbon on the page resembles Adobe Acrobat's mark. Replace it before a public release.
-
-Licence: [LICENSE.txt](LICENSE.txt).
+Drawn for the project owner with Claude. Licence: [LICENSE.txt](LICENSE.txt).
 
 Where it shows: `apps/halopdf/src/main.rs` sets the window icon (Dock, taskbar, Alt-Tab, launcher) and the
 Wayland app id `io.github.winbeau.halopdf`; `packaging/linux/io.github.winbeau.halopdf.desktop` names the
