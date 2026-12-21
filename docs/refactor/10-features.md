@@ -13,6 +13,7 @@
 **做法**
 - 逐个判断：界面有意改了，就更新测试里的名字和位置；功能真坏了，就修界面代码并在汇报里单独列出。
 - 改版的意图看旧仓库提交 `3cab43c0d`、`10e8d38c3`、`e1d34ad67`（在 `/Users/winbeau/Developer/tools/pdfcraft` 里用 `git show` 只读查看）。
+- 界面之后还会按 [35-office-ui.md](35-office-ui.md) 大改。找控件时尽量用命令名和角色，少用位置、图标和相邻关系，免得再改一遍。只检查旧布局本身的测试（按钮在哪、多宽）不必修，列出来交给 U 系列。
 - 断言的内容要保留，只换找控件的方式。不许把断言改松来换通过。
 - 每份可以改 `crates/ui-egui/src`，但只限修真问题，改动要小。`support/` 只有 F0a 能改，其他份需要新的辅助函数就写在自己的文件里。
 - F0c：10 个失败由系统中文字体引起，原因见 [02-baseline.md](02-baseline.md)。先提出字体选择规则给主会话确认，再动手改。
@@ -59,6 +60,7 @@
 - `ui-egui`：`control.rs`、`control/`、`app/control.rs`、`agents.rs`、`agent_scope.rs`、`agent_settings.rs`、`confined_files.rs`、`platform/updates.rs`，以及首选项、帮助菜单和命令表里对应的项。
 - `apps/halopdf`：`build_flavor.rs`、`main.rs`、`launch_profile.rs`、`profile_root.rs` 里相关的部分。
 - `vendor/craft-libs/crates` 中只为它们存在的：`prc xfa update control automation mcp-server jsonrpc flags`，去掉前用 `cargo tree -i` 确认没有其他使用者。
+- `assets/app-icon/` 里的 `halopdf-nightly*` 和 `nightly-provenance.json`（上游的狮子图标），连同来源登记。
 - git 依赖 `craft-nightly`；`packaging/` 里 nightly、CLI、更新相关的脚本；`docs/mcp.md`、`docs/cli-batch.md`。
 - `parity/acrobat-features.toml` 里被删功能的条目，以及"功能必须有自动化工具"的检查。
 

@@ -44,6 +44,5 @@
 - `docs/` 现有三十多份文档，多为上游的进度记录。只留 `architecture development releasing localization` 和用户功能说明，按现状重写；删除 `ROADMAP.md` 里的历史。
 - `NOTICE`、`ATTRIBUTION`、`licenses/` 与实际依赖一致，保留 PdfCraft、craft-libs 和每个被吸收项目的版权声明。
 - 新的 CI：三个平台编译，macOS 跑测试。远程仓库建好后才能启用。
-- 换上不像 Acrobat 商标的应用图标，做成矢量原稿，由它生成全部尺寸，删掉上游的狮子图。
 - `cargo xtask ci` 全部通过。
 - 统计最终行数，与起点对比；删除 `docs/refactor/`。
