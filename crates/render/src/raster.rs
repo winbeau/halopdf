@@ -377,6 +377,13 @@ pub fn device_pixels(pt: f32, scale: f32) -> u32 {
     if px.is_finite() { px.ceil().max(1.0) as u32 } else { 1 }
 }
 
+/// Whether a print preview renders with settings and a cache of its own rather than the viewer's: the
+/// page prints with layers of its own (`print_layers`), the viewer shows what a script changed (`live`), or
+/// the viewer draws fonts the PDF doesn't embed with installed faces (`system_fonts`), which output never does.
+fn print_differs_from_viewer(config: &RenderConfig, print_layers: bool, live: bool) -> bool {
+    print_layers || live || config.system_fonts
+}
+
 /// Render one page with a caller-owned parser and cache. Panics inside the renderer are caught
 /// and reported as `Err((message, panicked))`.
 type Output = (u32, u32, Pixels, Option<Arc<crate::text::PageText>>);
@@ -400,11 +407,12 @@ fn render_page<'a>(
     let print = req.tag & PRINT_TAG != 0;
     let print_layers = config.print_layers.as_ref().filter(|_| print);
     let live = !settings.annotation_overrides.is_empty() || !settings.appearance_overrides.is_empty();
-    let (settings, cache) = if print && (print_layers.is_some() || live) {
+    let (settings, cache) = if print && print_differs_from_viewer(config, print_layers.is_some(), live) {
         print_settings = InterpreterSettings {
             ocg_overrides: print_layers.cloned().unwrap_or_else(|| settings.ocg_overrides.clone()),
             annotation_overrides: Arc::default(),
             appearance_overrides: Arc::default(),
+            font_resolver: RenderConfig { system_fonts: false, ..config.clone() }.settings().font_resolver,
             ..settings.clone()
         };
         print_cache = RenderCache::new();
