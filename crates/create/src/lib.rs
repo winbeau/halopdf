@@ -4,6 +4,7 @@
 
 use halopdf_cos::{Dict, Document, ObjRef, Object, PdfString, Stream, serialize};
 
+mod bmp;
 mod extract;
 mod text_font;
 mod upright_image;
@@ -659,7 +660,7 @@ fn embed(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, Creat
     } else if is_tiff(bytes) {
         tiff_pages(name, bytes, wanted)
     } else if bytes.starts_with(b"BM") {
-        Ok(vec![decoded(name, &halopdf_xfa::image::bmp_with_pixel_offset(bytes), craft_image_codecs::Format::Bmp)?])
+        Ok(vec![decoded(name, &bmp::bmp_with_pixel_offset(bytes), craft_image_codecs::Format::Bmp)?])
     } else if is_gif(bytes) {
         Ok(vec![decoded(name, bytes, craft_image_codecs::Format::Gif)?])
     } else if is_pcx(bytes) {

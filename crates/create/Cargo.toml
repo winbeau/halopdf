@@ -13,8 +13,6 @@ halopdf-cos = { workspace = true }
 halopdf-filters = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-fonts = { workspace = true }
-# For `image::bmp_with_pixel_offset`, shared with XFA pictures.
-halopdf-xfa = { workspace = true }
 craft-image-codecs = { workspace = true }
 craft-jpeg = { workspace = true }
 craft-tiff = { workspace = true }
