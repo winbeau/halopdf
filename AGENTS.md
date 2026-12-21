@@ -17,6 +17,8 @@ source for current work; read its `README.md` and `01-rules.md` before changing 
 7. Tell the user when something is unsupported or partial; never present it as done.
 8. User-facing text goes through the translation system with English as the key. Colours, sizes and fonts
    come from theme tokens. Everything works by keyboard and has an accessible name.
+   Dialogs are as wide as their content, without large empty areas; previews stand beside the form, number
+   fields fit their content, each surface has one frame. Check UI changes with a screenshot.
 9. A bug fix comes with a test that fails without it. Never delete, weaken or `#[ignore]` a test to make a
    check pass; only the tests of a removed feature go with it.
 10. Move code and change behaviour in separate commits.
