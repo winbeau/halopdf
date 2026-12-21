@@ -419,7 +419,7 @@ fn parse_app_ron_halopdf(bytes: &[u8]) -> Parsed {
     parse_app_ron(bytes, "halopdf")
 }
 
-/// An `app.ron` written by PrintCraft, HaloPDF's former name: the JSON string under `printcraft`.
+/// An `app.ron` written by PrintCraft, PdfCraft's former name: the JSON string under `printcraft`.
 fn parse_app_ron_printcraft(bytes: &[u8]) -> Parsed {
     parse_app_ron(bytes, "printcraft")
 }

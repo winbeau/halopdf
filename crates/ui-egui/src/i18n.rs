@@ -5,7 +5,7 @@
 //! incrementally, and a missing translation never fails a build, a test or a release.
 //!
 //! The catalogs live in [storytold/craft-i18n](https://github.com/storytold/craft-i18n)
-//! (`locales/<code>/common.tsv`, shared by the Crafting Apps, and `halopdf.tsv`), not in this
+//! (`locales/<code>/common.tsv`, shared by the Crafting Apps, and `pdfcraft.tsv`), not in this
 //! repository. `build.rs` embeds them from `CRAFT_I18N_DIR` (CI and releases check out the commit
 //! in `craft-i18n.rev`); without it the build is English only. Lookup, fallback (HaloPDF's rows
 //! over shared ones), plural forms (CLDR) and language names are the `craft-i18n` crate's
@@ -13,12 +13,12 @@
 //! `{name}` placeholders stay here.
 //!
 //! # Adding or changing a translation
-//! In craft-i18n: add rows to `locales/<code>/halopdf.tsv` (its `docs/integration.md`). They show
+//! In craft-i18n: add rows to `locales/<code>/pdfcraft.tsv` (its `docs/integration.md`). They show
 //! here once `craft-i18n.rev` moves to a commit that has them. A feature PR here adds the English
 //! only.
 //!
 //! # Adding a language
-//! 1. craft-i18n gets `locales/<code>/halopdf.tsv` with its `@id language.name` row.
+//! 1. craft-i18n gets `locales/<code>/pdfcraft.tsv` with its `@id language.name` row.
 //! 2. Add one row to [`LANGUAGES`] (code, right to left), and its English name to
 //!    [`Lang::english_name`].
 //!
@@ -314,7 +314,7 @@ impl Lang {
         self.info().is_some_and(|l| l.rtl)
     }
 
-    /// Whether HaloPDF's own catalog (`halopdf.tsv`, not the shared `common.tsv`) has the row
+    /// Whether HaloPDF's own catalog (`pdfcraft.tsv`, not the shared `common.tsv`) has the row
     /// (`context`, `source`). The shared catalog's `@id` rows are keyed by the other apps' command
     /// ids, which can name another command (in Bulgarian and Indonesian its `file.close` row holds
     /// an id rather than a label), so command-id lookups ask this; every `@id` row HaloPDF had is

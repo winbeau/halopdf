@@ -10,7 +10,7 @@
 //!
 //! - `CRAFT_I18N_DIR`, a craft-i18n checkout (storytold/craft-i18n, at the SHA in
 //!   `craft-i18n.rev`): `craft_i18n.rs` holds `CRAFT_I18N`, one (locale, shared catalog, HaloPDF
-//!   catalog) entry per locale that has a `halopdf.tsv`. Unset, or not a checkout (a warning),
+//!   catalog) entry per locale that has a `pdfcraft.tsv`. Unset, or not a checkout (a warning),
 //!   it is empty and the interface is English only; with `CRAFT_I18N_REQUIRED=1` (CI and releases)
 //!   that is an error instead. Recipe: craft-i18n's `docs/integration.md`.
 
@@ -36,8 +36,9 @@ fn main() {
     }
 }
 
-/// The catalog this app reads in each locale: `locales/<locale>/halopdf.tsv`.
-const APP_CATALOG: &str = "halopdf.tsv";
+/// The catalog this app reads in each locale: `locales/<locale>/pdfcraft.tsv`. The catalogs are
+/// PdfCraft's, so [`renamed`] puts this app's name in them.
+const APP_CATALOG: &str = "pdfcraft.tsv";
 
 /// `CRAFT_I18N` from `CRAFT_I18N_DIR`: the `Embedded` list the craft-i18n crate reads.
 fn craft_i18n() -> String {
@@ -95,6 +96,7 @@ fn locales(dir: &std::path::Path) -> Result<Vec<Locale>, String> {
             continue;
         }
         println!("cargo::rerun-if-changed={}", app.display());
+        let app = renamed(&app, &code)?;
         let shared = Some(path.join("common.tsv")).filter(|p| p.is_file());
         if let Some(p) = &shared {
             println!("cargo::rerun-if-changed={}", p.display());
@@ -105,6 +107,15 @@ fn locales(dir: &std::path::Path) -> Result<Vec<Locale>, String> {
         return Err(format!("{} has no locale with a {APP_CATALOG}", dir.display()));
     }
     out.sort();
+    Ok(out)
+}
+
+/// A copy of the catalog `app` in `OUT_DIR` with HaloPDF for PdfCraft. The name is part of the
+/// English text the interface looks a row up by, so with the old one those rows stay English.
+fn renamed(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
+    let text = std::fs::read_to_string(app).map_err(|e| format!("{}: {e}", app.display()))?;
+    let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join(format!("i18n-{code}.tsv"));
+    std::fs::write(&out, text.replace("PdfCraft", "HaloPDF")).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(out)
 }
 

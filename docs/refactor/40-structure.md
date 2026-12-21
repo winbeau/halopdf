@@ -23,6 +23,7 @@
 
 - 候选：`geom`(382 行)、`compare`(537)、`model`(727)、`audit`(1,067)、`measure`(2,142)、`export`(2,876)。按职责并入相邻的 crate，目标是从 34 个降到 20 个左右。合并没有好处的就不合并，写明理由。
 - `engine` 按功能分模块，每个功能的命令、会话状态、后台任务放在一起。`ocr.rs`(2,386 行)、`document.rs`、`edit/run.rs` 优先拆。
+- `scan_text` 搬入后独立成 `crates/scan-text`，见 15-scan-editing.md。
 - `render/src/inspect` 读文档结构，与渲染无关，应离开 `render`。
 
 ## S3 拆分大文件（sonnet，按目录并行）
@@ -37,10 +38,6 @@
 ## S4 性能（opus）
 
 先量再改。固定一组文件（大文件、扫描件、中文、大量批注），量启动到可用、打开、翻页、保存的时间和内存峰值，与旧仓库提交 `e1d34ad67` 的 release 版对比。只优化量出来慢的地方，结果写进 `docs/performance.md`。
-
-## 移植 scan_text（opus，等旧仓库提交后）
-
-旧仓库有另一个会话在做扫描页文字编辑，改动在 `crates/edit/src/text/scanned.rs`、`crates/engine/src/scan_text*`、`crates/ocr/src/ppocr.rs`、`crates/ui-egui/src/tools/edit_text_ui/scan.rs` 等三十多个文件。对方提交后，导出补丁，用改名规则处理后应用到新仓库。S1 至 S3 会大幅移动这些文件，所以越早移植越好，最好在阶段 2 开始前。
 
 ## E1 收尾（sonnet）
 

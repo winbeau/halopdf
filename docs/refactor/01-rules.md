@@ -4,13 +4,13 @@
 
 1. 只在自己的工作树和分支里改，只碰任务写明的目录。需要改别处时，写进汇报，不要动手。
 2. 不推送、不建远程仓库、不改 git 历史、不用 `--no-verify`。
-3. 不碰 `/Users/winbeau/Developer/tools/pdfcraft`，那里有另一个会话的未提交代码。
+3. 不碰 `/Users/winbeau/Developer/tools/pdfcraft`，那是独立开发的另一个仓库，只在搬入扫描页编辑时读取。
 4. 测试只允许删除被移除功能的测试，并在汇报里逐个列出。其余测试不删除、不放宽、不加 `#[ignore]`。
 5. 不用 `allow` 压掉警告。`unsafe` 全仓库禁用。非测试代码不能 panic。
 6. 参照外部代码前先看许可证：MIT、Apache-2.0、BSD、ISC、Zlib 可以；GPL、LGPL、AGPL 的源码不能看。搬来的代码保留原版权声明，并写进 `NOTICE`。
 7. 新增依赖只用 crates.io 官方版，并写明许可证与用途。
 8. 用户能看到的行为有任何变化，都要在汇报里说明。不支持的情况要明确告诉用户，不能静默跳过。
-9. 以下名字不能改，它们写在已有文件里：`PdfCraftImageCrop`、颜色配置名 `sRGB (PdfCraft)`、`crates/xfdf` 里的命名空间地址。指向 `storytold/pdfcraft` 的问题链接和作者署名也保留。
+9. 以下名字不能改，它们写在已有文件里：`PdfCraftImageCrop`、颜色配置名 `sRGB (PdfCraft)`、`crates/xfdf` 里的命名空间地址。翻译文件名 `pdfcraft.tsv` 是外部仓库的，也不能改。指向 `storytold/pdfcraft` 的问题链接和作者署名也保留。
 10. 同一个检查用两种不同方法都修不好时，停下来汇报，不要继续试。
 
 ## 资源限制
@@ -22,6 +22,12 @@
 
 ```bash
 export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=4
+```
+
+- 字体、模型、翻译不在 git 里，工作树里看不到，要用绝对路径指回主目录：
+
+```bash
+export CRAFT_FONTS_DIR=/Users/winbeau/Developer/tools/halopdf/craft-fonts HALOPDF_MODELS=/Users/winbeau/Developer/tools/halopdf/assets/models CRAFT_I18N_DIR=/Users/winbeau/Developer/tools/craft-i18n
 ```
 
 - 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。

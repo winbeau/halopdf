@@ -343,6 +343,16 @@ fn signature_appearance_labels_keep_their_separator() {
     }
 }
 
+/// The catalogs come from PdfCraft, whose rows are looked up by English text with its name in it.
+#[test]
+fn text_that_names_the_app_is_translated() {
+    needs_catalogs!();
+    let zh = Lang::from_code("zh-hans").expect("zh-hans registered");
+    let said = tr(zh, "About HaloPDF");
+    assert!(said != "About HaloPDF" && said.contains("HaloPDF"), "{said:?}");
+    assert!(CRAFT_I18N.iter().all(|(.., app)| !app.contains("PdfCraft")));
+}
+
 #[test]
 fn history_labels_keep_captured_names() {
     set_current(Lang::EN);
