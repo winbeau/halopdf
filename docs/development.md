@@ -202,8 +202,10 @@ to 16 and directory entries to 32,768. Cyclic includes are skipped.
   collection that a PDF does not embed with an installed face, on screen only
   (`crates/render/src/system_font.rs`; `RenderConfig::system_fonts` is off by default and set by
   `RenderConfig::on_screen`). Neither font is embedded, shipped, committed or copied, and nothing drawn
-  with them is saved or printed. `HALOPDF_SYSTEM_FONTS=0` turns both off; `cargo xtask screenshots`
-  sets it.
+  with them is saved or printed: the print preview uses the output's font policy, not the viewer's, and
+  text written into a PDF (editing, Add text, headers and footers, annotations) takes only the craft-fonts
+  and bundled faces (see [editing existing text](editing-existing-text.md)). `HALOPDF_SYSTEM_FONTS=0` turns
+  both off; `cargo xtask screenshots` sets it.
 - `cargo xtask assets` fails when an asset file has no `ATTRIBUTION.toml` entry, an entry's hash is
   missing or wrong, a licence is not on the allowlist or its file is missing, or an image, icon or font
   names Adobe as author, except a font under OFL-1.1 alone. The Adobe non-visual data allowed is the

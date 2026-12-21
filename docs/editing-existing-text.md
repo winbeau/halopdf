@@ -49,10 +49,14 @@ completes its subsets automatically, including new Chinese characters. When the 
 the complete program of a paragraph's font (not a subset) and its licence allows editable
 embedding, a character the font's encoding can't show is drawn with that same program. A
 character no available face has is refused with an error that names it, and a CJK character
-without a craft-fonts build says so. Replacement text takes the craft-fonts Japanese faces when
-they can draw all of it, and the bundled Inter face (`assets/fonts`) for the Latin, Greek and
-Cyrillic letters they lack (Uzbek `қизил`, Kazakh `әже`): that face needs no build input, so
-these work in every build, the web one included. Choosing another face
+without a craft-fonts build says so. Replacement text takes the craft-fonts face of its own
+language when it can draw all of it: the Japanese faces (BIZ UDPGothic, BIZ UDMincho, Shippori
+Mincho), or the Korean one (NanumGothic) for text with Hangul. Then comes the bundled Inter face
+(`assets/fonts`) for the Latin, Greek and Cyrillic letters those lack (Uzbek `қизил`, Kazakh
+`әже`): that face needs no build input, so these work in every build, the web one included. After
+it come the other languages' faces, so Simplified Chinese that the Japanese faces lack (`欢`) is
+drawn by Noto Sans CJK SC or LXGW WenKai Lite. An installed font never draws text that is written:
+what it shows on screen is not in the file. Choosing another face
 is explicit. Fonts with restricted embedding, unsupported collections, excluded families or
 no open-licence declaration are refused. Interface fallback fonts are never exported.
 
