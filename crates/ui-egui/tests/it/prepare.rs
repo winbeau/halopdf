@@ -27,7 +27,7 @@ fn harness_with_files(files: std::sync::Arc<craft::host::ScriptedFiles>) -> Harn
 }
 
 fn harness_on(app: HaloPdfApp, name: &'static str, bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             cc.egui_ctx.options_mut(|options| options.warn_on_id_clash = true);
@@ -126,6 +126,20 @@ fn pick(h: &mut Harness<'static, HaloPdfApp>, label: &str, option: &str) {
 fn tab(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
     h.get_by_role_and_label(Role::Tab, label).click();
     h.run_steps(2);
+}
+
+/// The widget named `label` that is not in the title bar. Its quick access buttons (Undo, Redo, Save…) answer to the
+/// names of the panels' own buttons.
+fn outside_title_bar<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_kittest::Node<'h> {
+    let in_title_bar = |node: &egui_kittest::Node<'_>| {
+        std::iter::successors(node.accesskit_node().parent(), |parent| parent.parent()).any(|parent| parent.label().as_deref() == Some("Title Bar"))
+    };
+    h.get_all_by_label(label).find(|node| !in_title_bar(node)).unwrap_or_else(|| panic!("a {label:?} outside the title bar"))
+}
+
+/// The one open dialog.
+fn dialog<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'h> {
+    h.get_by(|n| n.role() == Role::Dialog)
 }
 
 /// The label of the document's next undo step.
@@ -1423,16 +1437,17 @@ fn actions_tab_shows_a_chain_and_keeps_it_when_the_first_action_is_replaced() {
     };
     open(&mut h);
     h.get_by_label("Mouse Up: Run a JavaScript, then 1 more action");
-    // The menu bar's Edit menu and the Edit tab come first; the rows' follow (Mouse Up, On Blur).
-    assert_eq!(h.get_all_by_label("Edit").count(), 4);
-    h.get_all_by_label("Edit").nth(2).unwrap().click();
+    // The dialog's own Edit buttons are the rows' (Mouse Up, On Blur); the menu bar's Edit menu and the ribbon's
+    // Edit tab and group are outside it.
+    assert_eq!(dialog(&h).get_all_by_label("Edit").count(), 2);
+    dialog(&h).get_all_by_label("Edit").next().unwrap().click();
     h.run_steps(2);
     h.get_by_label("Edit Action");
     // While one script is open, no other Edit can overwrite it.
-    assert!(h.get_all_by_label("Edit").skip(2).all(|n| n.accesskit_node().is_disabled()));
+    assert!(dialog(&h).get_all_by_label("Edit").all(|n| n.accesskit_node().is_disabled()));
     h.get_by_label("Discard").click();
     h.run_steps(2);
-    assert!(h.get_all_by_label("Edit").skip(2).all(|n| !n.accesskit_node().is_disabled()));
+    assert!(dialog(&h).get_all_by_label("Edit").all(|n| !n.accesskit_node().is_disabled()));
     // Replace the Mouse Up script with a link: the chained link stays after it.
     add_action(&mut h, "Mouse Up", "Open a web link", "https://example.com");
     h.get_by_label("OK").click();
@@ -1783,7 +1798,7 @@ fn the_calculation_order_is_moved_dragged_and_fixed() {
     assert!(h.query_by_label("Every field calculates after the fields it reads.").is_some());
     assert!(h.query_by_label("Fix order").is_none());
     // Its Undo takes Fix order back.
-    h.get_by_label("Undo").click();
+    outside_title_bar(&h, "Undo").click();
     h.run_steps(3);
     assert_eq!(order(&h), ["other", "total", "sub"]);
     // A row selects its field.
@@ -1936,7 +1951,7 @@ fn fields_sharing_a_name_each_show_their_own_formula() {
         bytes.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
     }
     bytes.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
@@ -2040,7 +2055,7 @@ fn a_formula_reading_a_missing_field_has_its_own_card() {
     h.state_mut().apply_edit(&ctx_h, Edit::SetCalculationOrder { names: vec!["rows".into(), "sub".into()] });
     h.run_steps(3);
     assert!(h.query_by_label("Every field calculates after the fields it reads.").is_none(), "still no all-clear");
-    h.get_by_label("Undo").click();
+    outside_title_bar(&h, "Undo").click();
     h.run_steps(3);
     let order: Vec<String> = {
         let s = h.state();

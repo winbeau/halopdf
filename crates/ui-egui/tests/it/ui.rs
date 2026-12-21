@@ -20,12 +20,47 @@ const FIXTURE: &[u8] = b"%PDF-1.7
 trailer << /Root 1 0 R >>
 %%EOF";
 
+/// A new window had the Tools pane and the quick toolbar open until the Office ribbon took over their jobs: they are
+/// tucked away now (`default_workspace`) and reopen on demand. These tests are of those panes, so they open them as
+/// `ui.panel` does.
+fn show_panels(app: &mut HaloPdfApp) {
+    for panel in ["tools", "toolbar"] {
+        halopdf_ui_egui::side_panels::command(app, false, &serde_json::json!({ "panel": panel, "open": true })).expect("the panel opens");
+    }
+}
+
+/// The Home screen is showing: its heading carries the app's name.
+fn home_shown(h: &Harness<'static, HaloPdfApp>) {
+    h.get_by_role_and_label(egui::accesskit::Role::Label, "HaloPDF");
+}
+
+/// The quick toolbar (the rail of tool slots), whose slots share their names with the ribbon's buttons.
+fn quick_toolbar<'h>(h: &'h Harness<'static, HaloPdfApp>) -> Option<egui_kittest::Node<'h>> {
+    h.query_by_role_and_label(egui::accesskit::Role::Toolbar, "Toolbar")
+}
+
+/// Enters the Edit workspace as the ribbon offers it now: the Edit tab's Format button opens the Edit panel and turns
+/// on Edit text & images. The mode bar's Edit tab, which did that on its own click, is gone.
+fn enter_edit_workspace(h: &mut Harness<'static, HaloPdfApp>) {
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Edit").click();
+    h.run_steps(2);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Format").click();
+    h.run_steps(3);
+}
+
+/// Leaves Read mode with the status bar's Read mode button, which the mode bar's All tools tab used to do.
+fn leave_read_mode(h: &mut Harness<'static, HaloPdfApp>) {
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Read mode").click();
+    h.run_steps(3);
+}
+
 fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
+            show_panels(&mut app);
             setup(&mut app);
             app
         }
@@ -38,7 +73,7 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
 #[test]
 fn home_shows_welcome_and_tools() {
     let h = harness(|_| {});
-    h.get_by_label_contains("Welcome to HaloPDF");
+    home_shown(&h);
     assert!(h.query_all_by_label("Organize pages").count() >= 2, "tool list + home card");
     // Home has no Open button of its own (the title bar's stays), as production's.
     assert!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open…").count() >= 1, "Open stays reachable");
@@ -218,7 +253,7 @@ fn home_removes_one_recent_file_or_clears_them_all() {
     // The menu delivers its action after closing; the next frame draws the empty list.
     h.run_steps(3);
     assert!(h.state().recent.is_empty(), "Clear empties the list");
-    h.get_by_label_contains("Files you open in HaloPDF appear here");
+    h.get_by_label_contains("The files you open are listed here.");
     assert!(h.query_by_label("Clear Recent Files").is_none(), "and goes away with nothing left to clear");
 }
 
@@ -532,7 +567,7 @@ fn another_tab_coming_forward_puts_the_expanded_all_tools_away() {
     h.set_option("home", "").unwrap();
     h.run_steps(3);
     assert!(!h.state().all_tools_full);
-    h.get_by_label_contains("Welcome to HaloPDF");
+    home_shown(&h);
     // Another document's tab.
     let mut h = harness(|app| {
         app.open_bytes(&egui::Context::default(), "one.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
@@ -552,7 +587,7 @@ fn going_home_with_no_document_puts_the_expanded_all_tools_away() {
     h.set_option("home", "").unwrap();
     h.run_steps(3);
     assert!(!h.state().all_tools_full);
-    h.get_by_label_contains("Welcome to HaloPDF");
+    home_shown(&h);
 }
 
 #[test]
@@ -573,8 +608,7 @@ fn expanding_all_tools_from_read_mode_restores_the_right_panel() {
 fn expanding_all_tools_from_edit_puts_edit_text_down() {
     use halopdf_ui_egui::{LeftPanel, Mode, QuickTool};
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
-    support::outside_menus(&h, "Edit").click();
-    h.run_steps(3);
+    enter_edit_workspace(&mut h);
     assert_eq!(h.state().quick_tool, QuickTool::EditText);
     h.set_option("tools", "full").unwrap();
     h.run_steps(3);
@@ -647,7 +681,8 @@ fn closed_right_panel_stays_closed_for_a_document_asking_for_its_outline() {
 fn navigation_rail_toggles_between_right_and_left_and_persists() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     assert_eq!(side(&mut h, "rail_side"), "right");
-    h.get_by_label("Dock navigation rail on Left").click();
+    // The rail's own dock button is gone with the rail (the status bar took over its page controls); its command stays.
+    assert!(h.execute("view.rail.left"));
     h.run_steps(3);
     assert_eq!(side(&mut h, "rail_side"), "left");
     let saved = h.state().settings_snapshot();
@@ -750,10 +785,9 @@ fn read_mode_closes_the_panes_and_leaving_it_brings_them_back() {
     // A pane opened in Read mode stays open on the way out.
     run_command(&mut h, "view.read_mode");
     h.run_steps(2);
-    h.get_by_label("Page thumbnails").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Pages").click();
     h.run_steps(2);
-    h.get_by_label("All tools").click();
-    h.run_steps(3);
+    leave_read_mode(&mut h);
     assert_eq!(right(h.state()), Some(RightPanel::Pages));
 }
 
@@ -762,18 +796,25 @@ fn read_mode_closes_the_panes_and_leaving_it_brings_them_back() {
 fn read_mode_hides_the_quick_toolbar() {
     use halopdf_ui_egui::{Mode, QuickTool};
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
-    // The toolbar's slots are named by their commands (L-233).
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Hand").click();
+    // The toolbar's slots are named by their commands (L-233); the ribbon's buttons carry the same names, so the slots
+    // are looked up inside the toolbar.
+    let slot = |h: &Harness<'static, HaloPdfApp>, name: &str| quick_toolbar(h).expect("the quick toolbar").get_by_role_and_label(egui::accesskit::Role::Button, name).rect();
+    let hand = slot(&h, "Hand");
+    h.hover_at(hand.center());
+    h.run_steps(1);
+    h.drag_at(hand.center());
+    h.run_steps(1);
+    h.drop_at(hand.center());
     h.run_steps(2);
     assert_eq!(h.state().quick_tool, QuickTool::Hand);
     run_command(&mut h, "view.read_mode");
     h.run_steps(3);
-    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "Select").is_none(), "no quick toolbar in Read mode");
+    assert!(quick_toolbar(&h).is_none(), "no quick toolbar in Read mode");
     assert_eq!(h.state().quick_tool, QuickTool::Select);
     run_command(&mut h, "view.read_mode");
     h.run_steps(3);
     assert_eq!(h.state().mode, Mode::AllTools);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Select");
+    slot(&h, "Select");
 }
 
 /// All tools ▸ Edit a PDF turns on Edit text & images at once, as the Edit tab does, so the page
@@ -844,8 +885,7 @@ fn a_pane_closed_in_read_mode_stays_closed_when_leaving_it() {
     assert_eq!(right(h.state()), None);
     assert!(h.state().comments_panel_closed);
     // Leave Read mode through the toolbar.
-    h.get_by_label("All tools").click();
-    h.run_steps(3);
+    leave_read_mode(&mut h);
     assert_eq!(h.state().mode, Mode::AllTools);
     assert_eq!(right(h.state()), None, "the pane closed in Read mode stays closed");
     assert!(h.state().comments_panel_closed);
@@ -928,7 +968,7 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
         }
     });
     let open = h.get_by_label("Open…").rect();
-    let discord = h.get_by_label("Discord").rect();
+    let discord = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
     assert!(open.right() <= discord.left(), "Open {open:?} must not run under Discord {discord:?}");
     let mut previous_right = f32::MIN;
     for i in 0..5 {
@@ -943,7 +983,7 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
         h.state_mut().open_bytes(&ctx_h, &name(i), None, FIXTURE.to_vec()).unwrap();
     }
     h.run_steps(6);
-    let (open, discord) = (h.get_by_label("Open…").rect(), h.get_by_label("Discord").rect());
+    let (open, discord) = (h.get_by_label("Open…").rect(), h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect());
     assert!(open.right() <= discord.left(), "Open {open:?} stays left of Discord {discord:?} with seven tabs");
     for i in 0..13 {
         let ctx_h = h.ctx.clone();
@@ -951,7 +991,7 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
     }
     h.run_steps(4);
     let open = h.get_by_label("Open…").rect();
-    let discord = h.get_by_label("Discord").rect();
+    let discord = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
     assert!(open.left() > 0.0 && open.right() <= discord.left(), "Open {open:?} stays in sight left of Discord {discord:?}");
 }
 
@@ -1845,7 +1885,7 @@ fn closing_the_last_active_tab_selects_the_previous_one_then_home() {
         assert!(app.session.get(ids[removed]).is_none());
     }
     assert_eq!(h.state().active, None);
-    h.get_by_label_contains("Welcome to HaloPDF");
+    home_shown(&h);
 }
 
 #[test]
@@ -2154,19 +2194,18 @@ fn the_edit_tab_turns_on_edit_text_and_images() {
     use halopdf_ui_egui::{Mode, QuickTool};
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     assert_eq!(h.state().quick_tool, QuickTool::Select);
-    support::outside_menus(&h, "Edit").click();
-    h.run_steps(3);
+    enter_edit_workspace(&mut h);
     assert_eq!(h.state().mode, Mode::Edit);
     assert_eq!(h.state().quick_tool, QuickTool::EditText);
-    h.get_by_label("All tools").click();
+    // The mode bar's All tools tab is gone; its command is what the Edit panel's header and the Home screen run.
+    assert!(h.execute("tools.all"));
     h.run_steps(3);
     assert_eq!(h.state().mode, Mode::AllTools);
     assert_eq!(h.state().quick_tool, QuickTool::Select);
     // Another tool picked inside Edit is not taken away by leaving it.
-    support::outside_menus(&h, "Edit").click();
-    h.run_steps(3);
+    enter_edit_workspace(&mut h);
     h.state_mut().quick_tool = QuickTool::Hand;
-    h.get_by_label("Convert").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Convert").click();
     h.run_steps(3);
     assert_eq!(h.state().quick_tool, QuickTool::Hand);
 }
@@ -2177,8 +2216,7 @@ fn the_edit_tab_turns_on_edit_text_and_images() {
 fn organize_pages_from_the_edit_panel_opens_its_panel() {
     use halopdf_ui_egui::LeftPanel;
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
-    support::outside_menus(&h, "Edit").click();
-    h.run_steps(3);
+    enter_edit_workspace(&mut h);
     assert_eq!(h.state().left, LeftPanel::Tool("edit"));
     assert!(
         h.query_by_label("Shift-click to select several objects. Drag empty space to select an area.").is_none(),
@@ -2195,8 +2233,7 @@ fn organize_pages_from_the_edit_panel_opens_its_panel() {
 #[test]
 fn the_edit_panel_keeps_the_add_update_remove_menu() {
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
-    support::outside_menus(&h, "Edit").click();
-    h.run_steps(3);
+    enter_edit_workspace(&mut h);
     h.get_by_label("Watermark").click();
     h.run_steps(3);
     assert_eq!(enabled(&h, "Add watermark…"), Some(true));
