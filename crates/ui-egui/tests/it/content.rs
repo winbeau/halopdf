@@ -744,7 +744,7 @@ fn dragged_text_leaves_what_it_covered_behind() {
         let (x0, y0, x1, y1) = (r.left().max(0.0) as u32, r.top().max(0.0) as u32, r.right() as u32, r.bottom() as u32);
         (y0..y1.min(pixels.height()))
             .flat_map(|y| (x0..x1.min(pixels.width())).map(move |x| (x, y)))
-            .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 200 && g < 80 && b < 80))
+            .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 200 && g < 40 && b < 40))
             .count()
     };
     let (old, new) = ink_at(&mut h, from, to);
@@ -955,12 +955,13 @@ fn mode_tabs_keep_clicks_over_added_text_scrolled_under_them() {
     assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the box");
 }
 
-/// Red pixels in `r`: the test picture.
+/// Red pixels in `r`: the test picture. The app's own accent is a crimson with more green and blue than the
+/// picture's red, so its selection frame and handles don't count.
 fn red(pixels: &image::RgbaImage, r: egui::Rect) -> usize {
     let (x0, y0, x1, y1) = (r.left().max(0.0) as u32, r.top().max(0.0) as u32, r.right() as u32, r.bottom() as u32);
     (y0..y1.min(pixels.height()))
         .flat_map(|y| (x0..x1.min(pixels.width())).map(move |x| (x, y)))
-        .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 150 && g < 90 && b < 90))
+        .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 150 && g < 40 && b < 40))
         .count()
 }
 
@@ -1156,7 +1157,8 @@ fn a_handle_in_the_viewport_below_a_short_page_starts_another_resize() {
     let page = h.state().views[0].page_screen_rect(0).unwrap();
     let grip = item_on_screen(&h, [40.0, 0.0, 100.0, 40.0]).expand(1.0).right_bottom();
     let below = pos2(grip.x, page.bottom() + 80.0);
-    assert!(below.y < 880.0, "the margin point stays in the window: {below:?}");
+    let viewport = h.state().views[0].viewport_rect();
+    assert!(below.y < viewport.bottom() - 8.0, "the margin point stays in the window: {below:?} in {viewport:?}");
     h.hover_at(grip);
     h.run_steps(1);
     h.drag_at(grip);
