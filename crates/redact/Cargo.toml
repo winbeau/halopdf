@@ -19,7 +19,6 @@ halopdf-model = { workspace = true }
 halopdf-forms = { workspace = true }
 halopdf-edit = { workspace = true }
 halopdf-annot = { workspace = true }
-halopdf-xfa = { workspace = true }
 # CCITT Group 4 and JBIG2 encoding for cleared one-bit images.
 halopdf-filters = { workspace = true }
 regex = { workspace = true }

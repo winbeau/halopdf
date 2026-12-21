@@ -133,6 +133,46 @@ pub fn stream_obj(dict: &str, data: impl AsRef<[u8]>) -> Vec<u8> {
     out
 }
 
+/// The XFA of [`hybrid_xfa_form`] and [`dynamic_xfa_form`]: a template with the fields `name`, `pin`
+/// (a password) and `agree`, and datasets holding `data`, the children of `form1`.
+fn xfa_packets(data: &str) -> String {
+    format!(
+        r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><subform name="form1"><field name="name"><ui><textEdit/></ui></field><field name="pin"><ui><passwordEdit/></ui></field><field name="agree"><ui><checkButton/></ui></field></subform></template><xfa:datasets xmlns:xfa="http://www.xfa.org/schema/xfa-data/1.0/"><xfa:data><form1>{data}</form1></xfa:data></xfa:datasets></xdp:xdp>"#
+    )
+}
+
+/// A form kept twice, as many public forms are: ordinary fields `form1[0].name[0]` (with the value
+/// `Ada`), `form1[0].pin[0]` (a password) and `form1[0].agree[0]`, and an XFA form whose data is
+/// `data`, the children of its root element `form1`.
+pub fn hybrid_xfa_form(data: &str) -> Vec<u8> {
+    Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R /AcroForm << /XFA 5 0 R /Fields [6 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 10 0 R >> >> >> >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Annots [7 0 R 8 0 R 9 0 R] >>")
+        .stream("", "")
+        .stream("", xfa_packets(data))
+        .obj("<< /T (form1[0]) /Kids [7 0 R 8 0 R 9 0 R] >>")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Tx /T (name[0]) /V (Ada) /Parent 6 0 R /Rect [72 700 300 720] /P 3 0 R /F 4 >>")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Tx /Ff 8192 /T (pin[0]) /Parent 6 0 R /Rect [72 670 300 690] /P 3 0 R /F 4 >>")
+        .obj("<< /Type /Annot /Subtype /Widget /FT /Btn /T (agree[0]) /V /Off /AS /Off /Parent 6 0 R /Rect [72 640 84 652] /P 3 0 R /F 4 /AP << /N << /1 11 0 R /Off 11 0 R >> >> >>")
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+        .stream("/Type /XObject /Subtype /Form /BBox [0 0 12 12]", "")
+        .build()
+}
+
+/// A dynamic XFA form: the form with `data` is in the XFA alone, and the one page is the
+/// placeholder shown by viewers that can't lay it out.
+pub fn dynamic_xfa_form(data: &str) -> Vec<u8> {
+    Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R /NeedsRendering true /AcroForm << /XFA 5 0 R /Fields [] >> >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+        .obj("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 6 0 R >> >> >>")
+        .stream("", "BT /F1 12 Tf 72 700 Td (Please wait...) Tj ET")
+        .stream("", xfa_packets(data))
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")
+        .build()
+}
+
 /// A three-page file (200, 300 and 400 points wide, in that order, the second with a link to
 /// `https://example.com/`) whose page tree sits in an object stream of its first revision, plus an update that rewrites the catalog and the first
 /// page in a cross-reference stream: with `/Prev` when `linked`, without it otherwise (the shape
