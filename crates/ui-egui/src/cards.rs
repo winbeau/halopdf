@@ -125,6 +125,7 @@ fn one_card(
     let text = Rect::from_min_max(pos2(chip.right() + pad * 0.85, rect.center().y - line / 2.0), pos2(text_end, rect.center().y + line / 2.0));
     let _ = Text::new(card.label.to_string()).role(TypeRole::BodyStrong).show_at(ui, text);
     let mut event = response.clicked().then_some(CardEvent::Open(at));
+    let card_press = response.clicked().then(|| ui.input(|i| i.pointer.interact_pos())).flatten();
     if let Some(remove_label) = removable
         && (hovered || ui.rect_contains_pointer(rect))
     {
@@ -132,7 +133,10 @@ fn one_card(
             pos2(rect.right() - pad * 0.6 - close_side / 2.0, rect.top() + pad * 0.6 + close_side / 2.0),
             vec2(close_side, close_side),
         );
-        if IconButton::new(IconId::new("close")).id_salt(("remove-card", at)).label(remove_label.to_string()).show_at(ui, close).clicked() {
+        let out = IconButton::new(IconId::new("close")).id_salt(("remove-card", at)).label(remove_label.to_string()).show_at(ui, close);
+        // The card's own press covers the button (it is hit first), so a click that lands on the button reaches the
+        // card: it is the button's click, not a click that opens the card.
+        if out.clicked() || card_press.is_some_and(|pos| close.contains(pos)) {
             event = Some(CardEvent::Remove(at));
         }
     }

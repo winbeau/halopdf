@@ -170,9 +170,10 @@ const START_SHARE: f32 = 0.2;
 /// Share of the rest the page area takes beside the end dock.
 const PAGE_SHARE: f32 = 0.8;
 
-/// The Tools pane's default width: production's 272 points at every window width (the framework's Format text row keeps the
-/// size field readable in it).
-pub(crate) const TOOLS_WIDTH: f32 = 272.0;
+/// The Tools pane's default width at every window width. A panel's sections sit 40 points in from the pane's edge and end
+/// 46 before the other (the panel's own inset, and its scroll bar), so the Format text row has 186 points at 272, where
+/// the font size field is 50 wide and its value is cut off by the unit; 288 gives that field the 64 it needs.
+pub(crate) const TOOLS_WIDTH: f32 = 288.0;
 /// How far past the Tools pane the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
 /// and was 46 points wide, so its page-side edge was 60 points into the page area (which starts 3 points past the pane,
 /// after the splitter); the rail is 52 points wide, so it starts 10 points past the pane to end just inside that edge
@@ -184,7 +185,7 @@ const TOOLBAR_INSET: f32 = 10.0;
 pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
     let single = |panel| Column::new(vec![Group::new(vec![panel], 0)]);
     // The rail is one tool column wide: its column keeps the toolbar's grid, never the theme's column width.
-    // The Tools pane opens at production's width (272 points, the old `TOOLS_WIDTH`), not the theme's column width.
+    // The Tools pane opens at `TOOLS_WIDTH`, not the theme's column width.
     let (tools, toolbar) = (single(PanelId::Tools).with_width(TOOLS_WIDTH), single(PanelId::Toolbar).with_steps(1));
     let side = Column::new(vec![Group::new(SIDE.to_vec(), 0)]).with_iconic(true);
     let (start, end) = if rail_edge(rail_side) == DockEdge::Start { (vec![side, tools], Vec::new()) } else { (vec![tools], vec![side]) };
