@@ -1,12 +1,14 @@
-HaloPDF app icon (halopdf.svg, halopdf-small.svg and every file derived from them in this
-directory: halopdf-1024.png, halopdf.icns, halopdf.ico, hicolor/).
+HaloPDF app icon.
 
-Original artwork made for this project by the project owner, drawn in ArtCraft and vectorised for
-HaloPDF (no third-party material). Licensed like the rest of HaloPDF, under either of
+halopdf-1024.png, halopdf.icns, halopdf.ico and the PNG files in hicolor/ were made with an AI image
+generator for the HaloPDF project owner.
+
+halopdf.svg, halopdf-small.svg, the scalable icon in hicolor/ and the halopdf-nightly files are PdfCraft's
+icon: original artwork by its project owner, drawn in ArtCraft and vectorised.
+
+All are licensed like the rest of HaloPDF, under either of
 
   * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
   * MIT license (https://opensource.org/licenses/MIT)
 
 at your option.
-
-Regenerate the derived files with packaging/icons.sh.

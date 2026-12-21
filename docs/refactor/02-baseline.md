@@ -45,7 +45,7 @@ python3 docs/refactor/tools/compare.py /tmp/halo-run/results.json
 
 ## 可达性数据
 
-- [data/dead-files.tsv](data/dead-files.tsv)：883 个文件、149,652 行，没有任何代码被用到（行数、路径）。
+- [data/dead-files.txt](data/dead-files.txt)：883 个文件、149,652 行，没有任何代码被用到（行数、路径）。
 - [data/reach-by-crate.json](data/reach-by-crate.json)：每个 crate 的行数：`live` 用到，`dead` 编译了但用不到，`disabled` 被功能开关关掉，`platform` 其他平台专用，`test` 测试。
 
 数据来自 macOS 上的桌面程序和命令行。Windows、Linux 专用代码不在"死代码"里，但也没有被验证。它只是线索，删除以编译和测试通过为准。

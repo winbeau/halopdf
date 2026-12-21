@@ -63,9 +63,10 @@
 
 ## 待用户确认
 
-这些事不阻塞阶段 1：
+这些事不阻塞任何任务：
 
-1. **26 个图标没有登记来源**：11 个应用图标，15 个 `assets/icons/conv-*.svg`，来自 12-06 和 12-08 的两次提交。需要知道它们是自己画的、AI 生成的，还是取自某个图标库。在此之前 `cargo xtask assets` 会报这 26 条。
-2. **OCR 模型与 craft-fonts 字体**：本机没有，相关测试因此失败。需要同意后才能下载（`cargo xtask models`；字体在 storytold/craft-fonts）。
-3. **远程仓库**：`https://github.com/winbeau/halopdf` 目前只是写在配置里的地址，仓库还没建，也没有推送。
-4. **扫描页文字编辑**：在旧仓库独立开发，不阻塞这里的任何任务。完成并提交后告诉主会话，由 P1 搬入。
+1. **应用图标**：现在的图标是 AI 生成的，页面上的三环丝带和 Adobe Acrobat 的商标很像，公开发布前应换掉。它也没有矢量原稿，仓库里的 `halopdf.svg` 还是上游的狮子，Linux 上会显示狮子。详见 `assets/app-icon/README.md`。
+2. **远程仓库**：`https://github.com/winbeau/halopdf` 目前只是写在配置里的地址，仓库还没建，也没有推送。
+3. **扫描页文字编辑**：在旧仓库独立开发，不阻塞这里的任何任务。完成并提交后告诉主会话，由 P1 搬入。
+
+已确认：图标为 AI 生成，来源已登记；OCR 模型与 craft-fonts 字体已下载到 `assets/models` 和 `craft-fonts`，都不进 git。

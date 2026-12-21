@@ -30,7 +30,7 @@
 | W1c | D 和小 crate |
 
 做法：
-1. 从依赖最高的 crate 往下做。先删没有使用者的功能开关及其代码，再删 [data/dead-files.tsv](data/dead-files.tsv) 里的文件，再把多余的 `pub` 改成 `pub(crate)`，让编译器报出没人用的代码，继续删。
+1. 从依赖最高的 crate 往下做。先删没有使用者的功能开关及其代码，再删 [data/dead-files.txt](data/dead-files.txt) 里的文件，再把多余的 `pub` 改成 `pub(crate)`，让编译器报出没人用的代码，继续删。
 2. 组件注册用了 `inventory`，命令集在运行时收集。编译器看不出这类用途，删之前搜一下注册宏和字符串名字。
 3. `cfg(windows)`、`cfg(target_os = "linux")` 的代码在本机不参与编译。没有把握就保留，并在汇报里列出。
 4. 被删代码自己的测试一起删，留下的代码的测试不能删。
