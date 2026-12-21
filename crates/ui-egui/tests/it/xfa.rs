@@ -7,12 +7,14 @@ use egui_kittest::kittest::Queryable;
 use halopdf_ui_egui::HaloPdfApp;
 
 /// A one-page PDF with a proper xref; `acroform` is the catalog's /AcroForm (or empty), `extra`
-/// more catalog entries, `objects` extra objects numbered from 5.
+/// more catalog entries, `objects` extra objects numbered from 5; the widgets among them are the
+/// page's annotations.
 fn pdf(acroform: &str, extra: &str, objects: &[&str]) -> Vec<u8> {
+    let annots: Vec<String> = (5..).zip(objects).filter(|(_, o)| o.contains("/Widget")).map(|(n, _)| format!("{n} 0 R")).collect();
     let mut objs: Vec<String> = vec![
         format!("<< /Type /Catalog /Pages 2 0 R {acroform} {extra} >>"),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R >>".into(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Annots [{}] >>", annots.join(" ")),
         "<< /Length 0 >>\nstream\n\nendstream".into(),
     ];
     objs.extend(objects.iter().map(ToString::to_string));
@@ -88,8 +90,7 @@ fn a_hybrid_xfa_form_is_filled_in_as_an_ordinary_form_and_says_what_goes() {
 #[test]
 fn a_document_with_scripts_says_they_are_not_run() {
     let form = "/AcroForm << /Fields [5 0 R] >> /OpenAction << /S /JavaScript /JS (app.alert\\('hi'\\);) >>";
-    let button =
-        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 20 200 60] /P 3 0 R /F 4 /A << /S /JavaScript /JS (var a = 1;) >> >>";
+    let button = "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 140 200 180] /P 3 0 R /F 4 /A << /S /JavaScript /JS (var a = 1;) >> >>";
     let mut h = open(pdf(form, "", &[button]));
     h.get_by_label_contains("This document has scripts. HaloPDF doesn't run them; they stay in the file unchanged.");
     click_field(&mut h, "go");

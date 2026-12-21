@@ -2093,22 +2093,27 @@ const GUIDE_INNER: &str = "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> e
 #[test]
 fn a_push_button_takes_the_focus_on_a_click_and_as_a_tab_stop() {
     let bytes = pdf_from_objects(&[
-        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] >> >>",
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R] >> >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
-        "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R] >>",
-        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (a) /V (typed) /Rect [20 330 120 356] /P 3 0 R /F 4 >>",
-        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 280 120 306] /P 3 0 R /F 4 /A << /S /ResetForm >> >>",
+        "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R 6 0 R] >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (a) /Rect [20 330 120 356] /P 3 0 R /F 4 >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 280 120 306] /P 3 0 R /F 4 /A << /S /Hide /T (b) >> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (b) /Rect [20 230 120 256] /P 3 0 R /F 4 >>",
     ]);
+    let hidden = |h: &Harness<'static, HaloPdfApp>| {
+        let s = h.state();
+        s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "b").unwrap().widgets[0].hidden
+    };
     let mut h = harness_with_bytes("button-focus.pdf", bytes);
     click_field(&mut h, "a", 0);
     assert_eq!(focused(&h), Some(("a".into(), 0)));
     h.key_press(egui::Key::Tab);
     h.run_steps(4);
     assert_eq!(focused(&h), Some(("go".into(), 0)), "Tab reaches the push button");
-    assert_eq!(value(&h, "a"), ["typed"], "and does not press it");
+    assert!(!hidden(&h), "and does not press it");
     h.key_press(egui::Key::Space);
     h.run_steps(4);
-    assert_eq!(value(&h, "a"), Vec::<String>::new(), "Space presses the focused button, which resets the form");
+    assert!(hidden(&h), "Space presses the focused button, which hides b");
     click_field(&mut h, "a", 0);
     assert_eq!(focused(&h), Some(("a".into(), 0)));
     click_field(&mut h, "go", 0);

@@ -355,10 +355,7 @@ pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
             });
             note(ui, tl!("Field names with + - * / and parentheses; put \\ before spaces in names."));
         }
-        (Mode::Custom, Calculate::Custom(js)) => {
-            custom_script(ui, js, refused);
-            note(ui, tl!("HaloPDF keeps this script in the file but doesn't run it."));
-        }
+        (Mode::Custom, Calculate::Custom(js)) => custom_script(ui, js, refused),
         _ => {}
     });
     if m != mode {
@@ -395,13 +392,15 @@ fn custom_script(ui: &mut egui::Ui, js: &mut String, refused: &mut bool) {
     // The box edits a copy: an edit that would take the script past the limit (a large paste) is refused and
     // said so, rather than hiding the box the user is typing in. The limit is on bytes (`len`),
     // so `TextField::limit`, which counts characters, is not used.
-    // The refusal is the box's help line, under it and in its description, until an edit is taken.
+    // The refusal is the box's help line, under it and in its description, until an edit is taken; otherwise the
+    // help line says the script isn't run.
     let mut draft = js.clone();
-    let mut field = Field::new(label).id_salt("calc-script");
-    if *refused {
-        field = field.help(Help::Status(Tone::Bad, tl!("A script edited here can be at most 256 KiB long; that change wasn't made.").into()));
-    }
-    field.show(ui, |ui, _| {
+    let help = if *refused {
+        Help::Status(Tone::Bad, tl!("A script edited here can be at most 256 KiB long; that change wasn't made.").into())
+    } else {
+        Help::Text(tl!("HaloPDF keeps this script in the file but doesn't run it.").into())
+    };
+    Field::new(label).id_salt("calc-script").help(help).show(ui, |ui, _| {
         TextField::new(label, Bind::bound(&mut draft))
             .lines(6)
             .max_lines(SCRIPT_LINES)
