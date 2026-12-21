@@ -1,0 +1,463 @@
+//! Set Page Boxes (Acrobat: Organize pages ▸ Set page boxes / Crop pages ▸ double-click), M4.4.
+//!
+//! Choose a box (crop, trim, bleed, art, media), margins from the media box in points, inches,
+//! millimetres or centimetres, and the pages. A preview shows the current page's media box and the new box.
+
+use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
+use craft::pages::{PageRange, PageScope};
+use craft::ui::buttons::Button;
+use craft::ui::contract::{Bind, Show as _};
+use craft::ui::dialog::dialog_id;
+use craft::ui::display::{Picture, PictureSize};
+use craft::ui::list::ThumbAspect;
+use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, NumberUnit, Param, ParamDialog, ParamKind};
+use craft::ui::primitives::StrokeWidth;
+use craft::ui::runtime::env::UnitKind;
+use egui::{CornerRadius, Rect, Stroke, pos2, vec2};
+use pdfcraft_engine::{BoxSpec, DocId, Edit, PageBox};
+
+use crate::PdfCraftApp;
+use crate::units::Unit;
+
+/// The dialog's key.
+const KEY: &str = "page.boxes";
+
+/// The margin rows' keys, in the draft's order: left, bottom, right, top.
+const MARGIN_KEYS: [&str; 4] = ["left", "bottom", "right", "top"];
+
+/// The boxes the dialog offers, with the id of each in the choice row and its name.
+const BOXES: [(PageBox, &str, &str); 5] = [
+    (PageBox::Crop, "crop", "CropBox"),
+    (PageBox::Trim, "trim", "TrimBox"),
+    (PageBox::Bleed, "bleed", "BleedBox"),
+    (PageBox::Art, "art", "ArtBox"),
+    (PageBox::Media, "media", "MediaBox"),
+];
+
+/// The framework's unit of a length unit of the app.
+pub(crate) fn unit_kind(unit: Unit) -> UnitKind {
+    match unit {
+        Unit::Inches => UnitKind::Inches,
+        Unit::Millimetres => UnitKind::Millimetres,
+        Unit::Centimetres => UnitKind::Centimetres,
+        Unit::Points => UnitKind::Points,
+    }
+}
+
+/// The unit's id in the unit choice row.
+fn unit_id(unit: Unit) -> &'static str {
+    match unit {
+        Unit::Inches => "in",
+        Unit::Millimetres => "mm",
+        Unit::Centimetres => "cm",
+        Unit::Points => "pt",
+    }
+}
+
+/// Dialog state. Margins are kept in physical points (1/72 in): left, bottom, right, top. A page with
+/// `/UserUnit` counts each user-space unit as that many points, so they are converted per page.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoxesDraft {
+    pub which: PageBox,
+    pub unit: Unit,
+    pub margins: [f64; 4],
+    pub range: PageRange,
+    /// The page and box the margins were seeded from when the dialog opened.
+    pub seeded: Option<(usize, PageBox)>,
+    /// The crop rectangle the dialog was opened from, if it was (#5695). `None` when it was opened from the menu or by a
+    /// double-click, which are for the current page.
+    pub drawn: Option<DrawnCrop>,
+}
+
+/// Where a crop rectangle was drawn: the dialog it opens is for that page of that document as it was then. Its margins
+/// are measured on that page, so another document coming forward, or any edit to this one (pages moved, deleted or
+/// inserted, the page's boxes changed), closes the dialog: OK never crops a different page to them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrawnCrop {
+    pub doc: DocId,
+    /// The page (0-based) the rectangle was drawn on.
+    pub page: usize,
+    /// The document's edit generation when it was drawn.
+    pub generation: u64,
+}
+
+impl Default for BoxesDraft {
+    fn default() -> Self {
+        Self { which: PageBox::Crop, unit: Unit::Inches, margins: [0.0; 4], range: PageRange::default(), seeded: None, drawn: None }
+    }
+}
+
+impl BoxesDraft {
+    /// Seeds the draft from a rectangle drawn on `page` with the Crop tool: the crop box of that page alone, its margins
+    /// measured in from `media` (both in user space) and kept in physical points by the page's `user_unit`, as
+    /// [`page_margins`] does, so they can be fine-tuned before anything is cropped (#5695). An edge of the rectangle past
+    /// the media box gives a zero margin, as the crop box can't reach past it, and a coordinate that is not a number
+    /// gives zero too, never a margin the engine refuses.
+    pub fn seed_crop_rect(&mut self, page: usize, media: [f64; 4], rect: [f64; 4], user_unit: f64, unit: Unit) {
+        let user_unit = if user_unit.is_finite() && user_unit > 0.0 { user_unit } else { 1.0 };
+        let m = [media[0].min(media[2]), media[1].min(media[3]), media[0].max(media[2]), media[1].max(media[3])];
+        let r = [rect[0].min(rect[2]), rect[1].min(rect[3]), rect[0].max(rect[2]), rect[1].max(rect[3])];
+        self.which = PageBox::Crop;
+        self.unit = unit;
+        self.range.scope = PageScope::Current;
+        self.margins = [r[0] - m[0], r[1] - m[1], m[2] - r[2], m[3] - r[3]]
+            .map(|v| if v.is_finite() { (v.max(0.0) * user_unit * 100.0).round() / 100.0 } else { 0.0 });
+        self.seeded = Some((page, PageBox::Crop));
+    }
+
+    /// The edit setting the box on `pages` (0-based). `user_units` is each page's `/UserUnit` (points
+    /// per user-space unit): the margins are physical, the page box is written in user space, so pages
+    /// with different units get their own margins in one undo step.
+    pub fn edit(&self, pages: Vec<usize>, user_units: &[f64]) -> Edit {
+        if self.margins.iter().all(|m| *m == 0.0) && self.which != PageBox::Media {
+            return Edit::SetPageBox { pages, which: self.which, spec: BoxSpec::Remove };
+        }
+        let unit_of = |p: usize| user_units.get(p).copied().filter(|u| *u > 0.0).unwrap_or(1.0);
+        let mut groups: Vec<(f64, Vec<usize>)> = Vec::new();
+        for p in pages {
+            let u = unit_of(p);
+            match groups.iter_mut().find(|(g, _)| *g == u) {
+                Some((_, v)) => v.push(p),
+                None => groups.push((u, vec![p])),
+            }
+        }
+        let mut edits: Vec<Edit> = groups
+            .into_iter()
+            .map(|(u, pages)| Edit::SetPageBox { pages, which: self.which, spec: BoxSpec::Margins(self.margins.map(|m| m / u)) })
+            .collect();
+        if edits.len() == 1 {
+            return edits.remove(0);
+        }
+        // Worded as the single edit is (`Edit::label`), so one undo step reads the same either way.
+        let label = if self.which == PageBox::Crop { "Crop pages" } else { "Set page boxes" };
+        Edit::Batch { label: label.into(), edits }
+    }
+}
+
+/// The margins (left, bottom, right, top) of `which` inside the media box, in physical points: the
+/// page's user-space differences times its `/UserUnit`, so the dialog shows what is written back.
+fn page_margins(b: &[[f64; 4]; 5], which: PageBox, user_unit: f64) -> [f64; 4] {
+    let (m, x) = (b[0], b[box_index(which)]);
+    if which == PageBox::Media {
+        return [0.0; 4];
+    }
+    [x[0] - m[0], x[1] - m[1], m[2] - x[2], m[3] - x[3]].map(|v| (v.max(0.0) * user_unit * 100.0).round() / 100.0)
+}
+
+fn box_index(b: PageBox) -> usize {
+    match b {
+        PageBox::Media => 0,
+        PageBox::Crop => 1,
+        PageBox::Bleed => 2,
+        PageBox::Trim => 3,
+        PageBox::Art => 4,
+    }
+}
+
+/// The margins the rows of `f` hold, in points.
+fn margins_of(f: &DialogFields) -> [f64; 4] {
+    MARGIN_KEYS.map(|k| f.number(k).unwrap_or(0.0).max(0.0))
+}
+
+/// Draws the media box and the new box inside it, to scale. The media box is in user space and the
+/// margins in physical points, so they are drawn divided by the page's `/UserUnit`, `page_unit`.
+fn paint_preview(cx: &craft::ui::primitives::ContentPainterCx<'_>, rect: Rect, media: [f64; 4], margins: [f64; 4], page_unit: f64) {
+    let style = cx.style_cx();
+    let c = &style.tokens.color;
+    let paint = |token| style.color(token).egui();
+    // The stage: the canvas colour the pages sit on in the window, so the preview reads as a page.
+    let radius = CornerRadius::same(style.tokens.shape.radius.control.round().clamp(0.0, 255.0) as u8);
+    cx.painter.rect_filled(rect, radius, paint(c.surface.canvas));
+    let inset = style.tokens.space.pad.regular;
+    let room = rect.shrink(inset);
+    let (w, h) = ((media[2] - media[0]).max(1.0), (media[3] - media[1]).max(1.0));
+    let s = (room.width() / w as f32).min(room.height() / h as f32).max(0.0);
+    let page = Rect::from_center_size(room.center(), vec2(w as f32 * s, h as f32 * s));
+    let shadow = egui::epaint::Shadow { offset: [0, 2], blur: 10, spread: 0, color: paint(c.surface.shadow) };
+    cx.painter.add(shadow.as_shape(page, CornerRadius::ZERO));
+    // The page is paper: white, whatever the theme.
+    cx.painter.rect_filled(page, CornerRadius::ZERO, egui::Color32::WHITE);
+    cx.painter.rect_stroke(
+        page,
+        CornerRadius::ZERO,
+        Stroke::new(cx.stroke_width(StrokeWidth::Thin), paint(c.line.border)),
+        egui::StrokeKind::Outside,
+    );
+    let [l, bo, ri, to] = margins.map(|v| (v / page_unit) as f32 * s);
+    let inner = Rect::from_min_max(pos2(page.left() + l, page.top() + to), pos2(page.right() - ri, page.bottom() - bo));
+    if inner.is_positive() {
+        // What the box cuts away is tinted, so the kept area stands out.
+        let cut = paint(c.accent.soft).gamma_multiply(0.85);
+        for band in [
+            Rect::from_min_max(page.min, pos2(page.right(), inner.top())),
+            Rect::from_min_max(pos2(page.left(), inner.bottom()), page.max),
+            Rect::from_min_max(pos2(page.left(), inner.top()), pos2(inner.left(), inner.bottom())),
+            Rect::from_min_max(pos2(inner.right(), inner.top()), pos2(page.right(), inner.bottom())),
+        ] {
+            if band.is_positive() {
+                cx.painter.rect_filled(band, CornerRadius::ZERO, cut);
+            }
+        }
+        cx.painter.rect_stroke(
+            inner,
+            CornerRadius::ZERO,
+            Stroke::new(cx.stroke_width(StrokeWidth::Medium), paint(c.accent.solid)),
+            egui::StrokeKind::Middle,
+        );
+    }
+}
+
+/// The page picture beside the fields: wide enough to read the margins, a letter page as tall as the fields beside it.
+const PREVIEW_SLOT: (u16, u16) = (230, 300);
+
+/// The rows of the dialog for a document of `count` pages with `current` on screen.
+fn params(count: usize, current: usize) -> Vec<Param> {
+    let boxes = BOXES.iter().map(|(_, id, name)| (id.to_string(), (*name).into())).collect();
+    let units: Vec<NumberUnit> = Unit::ALL.iter().map(|u| NumberUnit::new(unit_id(*u), unit_kind(*u), u.label(), 1.0 / u.per_point())).collect();
+    let unit_choices = Unit::ALL.iter().map(|u| (unit_id(*u).to_string(), u.label().into())).collect();
+    let mut rows = vec![
+        // Paired rows, so the form spans the dialog instead of standing in one narrow column: Box beside Units, Top
+        // beside Bottom, Left beside Right.
+        Param::new("box", tl!("Box"), ParamKind::choice(boxes, Some("crop".to_string()))).beside_next(),
+        Param::new("unit", tl!("Units"), ParamKind::choice(unit_choices, Some(unit_id(Unit::Inches).to_string()))),
+    ];
+    for (label, key, pair) in
+        [(tl!("Top"), "top", true), (tl!("Bottom"), "bottom", false), (tl!("Left"), "left", true), (tl!("Right"), "right", false)]
+    {
+        let row = Param::number_in_units(key, label, 0.0, 1.0, 3, "unit", units.clone()).bounds(Some(0.0), Some(10_000.0));
+        rows.push(if pair { row.beside_next() } else { row });
+    }
+    rows.push(
+        Param::custom("zero", "", |ui, fields, _| {
+            let out = Button::new(tl!("Set to zero")).show(ui);
+            if out.clicked() {
+                for key in MARGIN_KEYS {
+                    fields.set(key, 0.0);
+                }
+            }
+            out.response.clone()
+        })
+        .full_width()
+        .companions(MARGIN_KEYS),
+    );
+    rows.push(PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo));
+    rows
+}
+
+impl PdfCraftApp {
+    /// Opens Set Page Boxes over the active document; `current_only` starts on the current page alone.
+    pub(crate) fn open_page_boxes(&mut self, ctx: &egui::Context, current_only: bool) {
+        let Some((i, id)) = self.active_ids() else { return };
+        let current = self.views[i].current();
+        let Some(doc) = self.session.get(id) else { return };
+        let page = doc.page_boxes().get(current).copied();
+        let page_unit = doc.page_user_unit(current);
+        let d = &mut self.boxes_draft;
+        // For the current page, not a rectangle drawn before.
+        d.drawn = None;
+        // Opening the dialog starts in the unit chosen in Preferences.
+        d.unit = self.units;
+        if let Some(b) = page {
+            d.margins = page_margins(&b, d.which, page_unit);
+        }
+        d.seeded = Some((current, d.which));
+        if current_only {
+            d.range.scope = PageScope::Current;
+        }
+        self.show_page_boxes(ctx, id, current);
+    }
+
+    /// Opens Set Page Boxes on a rectangle drawn with the Crop tool on `page` of `doc` (`rect` in that page's user
+    /// space): the crop box of that page, with the margins the rectangle makes, to adjust before OK crops it (#5695).
+    /// The dialog is for that page of that document as it is now; [`page_boxes_pass`](Self::page_boxes_pass) closes it
+    /// once either changes. Nothing opens when the page is not there.
+    pub(crate) fn open_page_boxes_for_rect(&mut self, ctx: &egui::Context, doc: DocId, page: usize, rect: [f64; 4]) {
+        let Some(d) = self.session.get(doc) else { return };
+        let Some(media) = d.page_boxes().get(page).map(|b| b[0]) else { return };
+        let (user_unit, generation) = (d.page_user_unit(page), d.edit_generation());
+        let units = self.units;
+        self.boxes_draft.seed_crop_rect(page, media, rect, user_unit, units);
+        self.boxes_draft.drawn = Some(DrawnCrop { doc, page, generation });
+        self.show_page_boxes(ctx, doc, page);
+    }
+
+    /// Whether a crop rectangle's dialog still has its page: its document is the active one and unedited since.
+    fn drawn_crop_holds(&self, drawn: DrawnCrop) -> bool {
+        self.active_ids().map(|(_, id)| id) == Some(drawn.doc)
+            && self.session.get(drawn.doc).is_some_and(|d| d.edit_generation() == drawn.generation && drawn.page < d.info.pages.len())
+    }
+
+    /// Shows the dialog for `page` of `doc` from the draft as it stands.
+    fn show_page_boxes(&mut self, ctx: &egui::Context, id: DocId, current: usize) {
+        let Some(doc) = self.session.get(id) else { return };
+        let boxes = doc.page_boxes();
+        let count = boxes.len().max(1);
+        let page = boxes.get(current).copied();
+        let page_unit = doc.page_user_unit(current);
+        let d = &self.boxes_draft;
+        let mut fields = DialogFields::new();
+        fields.set("box", BOXES.iter().find(|(b, ..)| *b == d.which).map_or("crop", |(_, id, _)| *id));
+        fields.set("unit", unit_id(d.unit));
+        for (key, v) in MARGIN_KEYS.iter().zip(d.margins) {
+            fields.set(*key, v);
+        }
+        fields.set("range", PageRangeOptions::field_value(&d.range));
+        let media = page.map(|b| b[0]);
+        let dialog = HostedParamDialog::new(ctx, KEY, fields, move |fields| {
+            let label = crate::i18n::fmt(tl!("Page {label}"), &[("label", &(current + 1).to_string())]);
+            let dialog = ParamDialog::new(KEY, tl!("Set Page Boxes"), params(count, current)).values(Bind::bound(fields));
+            // The current page's media box and the new box, to the right of the fields.
+            match media {
+                Some(media) => dialog.beside(move |ui, fields| {
+                    let margins = margins_of(fields);
+                    Picture::painter(label.clone(), ThumbAspect::new(PREVIEW_SLOT.0, PREVIEW_SLOT.1), move |cx, rect| {
+                        paint_preview(cx, rect, media, margins, page_unit)
+                    })
+                    .extent(PictureSize::Width(PREVIEW_SLOT.0))
+                    .show(ui);
+                }),
+                None => dialog,
+            }
+        });
+        crate::dialogs::host::open(self, dialog);
+    }
+
+    /// Sets the boxes when the dialog was answered with OK. A dialog opened from a crop rectangle closes, setting
+    /// nothing, once its page may no longer be the one drawn on (see [`DrawnCrop`]); it is never moved to another page.
+    pub(crate) fn page_boxes_pass(&mut self, ctx: &egui::Context) {
+        let key = dialog_id(KEY);
+        if let Some(drawn) = self.boxes_draft.drawn
+            && !self.drawn_crop_holds(drawn)
+        {
+            self.boxes_draft.drawn = None;
+            self.boxes_draft.seeded = None;
+            self.dialogs.cancel_by_id(ctx, key);
+            // An OK given in this very pass is for a page that is no longer there as it was drawn.
+            let _ = self.dialogs.take_by_id::<HostedParamDialog>(key);
+            return;
+        }
+        let Some(answer) = self.dialogs.take_by_id::<HostedParamDialog>(key) else {
+            if self.dialogs.get_by_id::<HostedParamDialog>(key).is_none() {
+                // Closed without an answer: opened again by any route, it is for the current page.
+                self.boxes_draft.drawn = None;
+            }
+            return;
+        };
+        // However it closed, the rectangle is used up.
+        let drawn = self.boxes_draft.drawn.take();
+        let Some(result) = answer.ok() else { return };
+        let Some((i, id)) = self.active_ids() else { return };
+        let (count, user_units) = self.session.get(id).map_or((0, Vec::new()), |d| (d.info.pages.len(), d.page_user_units()));
+        // The page the dialog was for: the one the rectangle was drawn on (checked above), else the current one.
+        let current = drawn.map_or_else(|| self.views[i].current(), |d| d.page);
+        let f = &result.fields;
+        let d = &mut self.boxes_draft;
+        if let Some((b, ..)) = BOXES.iter().find(|(_, id, _)| Some(*id) == f.text("box")) {
+            d.which = *b;
+        }
+        if let Some(u) = Unit::ALL.iter().find(|u| Some(unit_id(**u)) == f.text("unit")) {
+            d.unit = *u;
+        }
+        d.margins = margins_of(f);
+        if let Some(range) = PageRangeOptions::value(f, "range") {
+            d.range = range;
+        }
+        let pages = d.range.pages(count, current, &[]);
+        let edit = d.edit(pages, &user_units);
+        d.seeded = None;
+        self.apply_edit(ctx, edit);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_margins_remove_the_box_except_for_the_media_box() {
+        let mut d = BoxesDraft::default();
+        assert!(matches!(d.edit(vec![0, 1], &[]), Edit::SetPageBox { spec: BoxSpec::Remove, .. }));
+        d.margins = [72.0, 0.0, 0.0, 0.0];
+        assert!(matches!(d.edit(vec![0], &[]), Edit::SetPageBox { spec: BoxSpec::Margins(_), which: PageBox::Crop, .. }));
+        d.margins = [0.0; 4];
+        d.which = PageBox::Media;
+        assert!(matches!(d.edit(vec![0], &[]), Edit::SetPageBox { spec: BoxSpec::Margins(_), which: PageBox::Media, .. }));
+    }
+
+    /// Two pages of 432 x 360 points, the first with `/UserUnit` 1 and the second with 2, opened in a session.
+    fn session_with_user_units() -> (pdfcraft_engine::Session, pdfcraft_engine::DocId) {
+        use pdfcraft_cos::{Document as Cos, Object, SaveOptions, write_full};
+        let mut session = pdfcraft_engine::Session::new();
+        let blank = session.create_blank(432.0, 360.0, 2).unwrap();
+        let mut cos = Cos::open(blank).unwrap();
+        let second = pdfcraft_model::pages(&cos)[1].obj;
+        cos.update_dict(second, |d| d.set(b"UserUnit".to_vec(), Object::Int(2))).unwrap();
+        let bytes = write_full(&cos, &SaveOptions::default()).unwrap();
+        let id = session.open_new("units.pdf", std::sync::Arc::new(bytes)).unwrap();
+        (session, id)
+    }
+
+    /// #7414: half an inch is 36 physical points, whatever the page's `/UserUnit`.
+    #[test]
+    fn physical_margins_are_converted_by_each_pages_user_unit() {
+        let (mut session, id) = session_with_user_units();
+        let units = session.get(id).unwrap().page_user_units();
+        assert_eq!(units, [1.0, 2.0]);
+        let d = BoxesDraft { which: PageBox::Crop, margins: [36.0; 4], ..Default::default() };
+        session.apply(id, d.edit(vec![1], &units)).unwrap();
+        let b = session.get(id).unwrap().page_boxes();
+        assert_eq!(b[1][1], [18.0, 18.0, 414.0, 342.0], "UserUnit 2: 36 points are 18 user units");
+        assert_eq!(b[0][1], [0.0, 0.0, 432.0, 360.0], "the page outside the range is untouched");
+        session.apply(id, d.edit(vec![0], &units)).unwrap();
+        assert_eq!(session.get(id).unwrap().page_boxes()[0][1], [36.0, 36.0, 396.0, 324.0], "UserUnit 1 keeps the margin as typed");
+    }
+
+    #[test]
+    fn pages_with_different_user_units_get_their_own_margins_in_one_step() {
+        let (mut session, id) = session_with_user_units();
+        let units = session.get(id).unwrap().page_user_units();
+        let d = BoxesDraft { which: PageBox::Crop, margins: [36.0; 4], ..Default::default() };
+        session.apply(id, d.edit(vec![0, 1], &units)).unwrap();
+        let doc = session.get(id).unwrap();
+        let b = doc.page_boxes();
+        assert_eq!(b[0][1], [36.0, 36.0, 396.0, 324.0]);
+        assert_eq!(b[1][1], [18.0, 18.0, 414.0, 342.0]);
+        assert_eq!(doc.can_undo(), Some("Crop pages"));
+        session.undo(id).unwrap();
+        let b = session.get(id).unwrap().page_boxes();
+        assert_eq!(b[0][1], [0.0, 0.0, 432.0, 360.0], "one undo restores page 1");
+        assert_eq!(b[1][1], [0.0, 0.0, 432.0, 360.0], "and page 2");
+    }
+
+    #[test]
+    fn the_dialog_shows_the_saved_margins_in_physical_points() {
+        let (session, id) = session_with_user_units();
+        let doc = session.get(id).unwrap();
+        let mut boxes = doc.page_boxes()[1];
+        boxes[1] = [18.0, 18.0, 414.0, 342.0];
+        assert_eq!(page_margins(&boxes, PageBox::Crop, 2.0), [36.0; 4], "18 user units on a UserUnit 2 page are half an inch");
+        assert_eq!(page_margins(&boxes, PageBox::Media, 2.0), [0.0; 4]);
+    }
+
+    #[test]
+    fn a_drawn_crop_rectangle_seeds_margins_for_its_page_alone() {
+        let mut d = BoxesDraft { which: PageBox::Trim, ..Default::default() };
+        d.range.scope = PageScope::All;
+        // A rectangle drawn backwards, past the media box's left edge, on an off-origin page.
+        d.seed_crop_rect(3, [10.0, 20.0, 310.0, 420.0], [250.333, 380.0, -5.0, 60.0], 1.0, Unit::Millimetres);
+        assert_eq!(d.which, PageBox::Crop);
+        assert_eq!(d.unit, Unit::Millimetres);
+        assert_eq!(d.range.scope, PageScope::Current);
+        assert_eq!(d.range.pages(5, 3, &[]), [3], "the page drawn on alone");
+        assert_eq!(d.margins, [0.0, 40.0, 59.67, 40.0]);
+        assert_eq!(d.seeded, Some((3, PageBox::Crop)));
+        assert_eq!(d.edit(vec![3], &[]), Edit::SetPageBox { pages: vec![3], which: PageBox::Crop, spec: BoxSpec::Margins([0.0, 40.0, 59.67, 40.0]) });
+        // A coordinate that is not a number never gives a margin the engine refuses.
+        d.seed_crop_rect(0, [0.0, 0.0, 300.0, 400.0], [f64::NAN, 10.0, 290.0, f64::INFINITY], f64::NAN, Unit::Points);
+        assert!(d.margins.iter().all(|m| m.is_finite() && *m >= 0.0), "{:?}", d.margins);
+        // On a `/UserUnit` 2 page the margins are physical points, and the edit writes the rectangle back.
+        d.seed_crop_rect(1, [0.0, 0.0, 432.0, 360.0], [18.0, 18.0, 414.0, 342.0], 2.0, Unit::Points);
+        assert_eq!(d.margins, [36.0; 4]);
+        assert_eq!(d.edit(vec![1], &[1.0, 2.0]), Edit::SetPageBox { pages: vec![1], which: PageBox::Crop, spec: BoxSpec::Margins([18.0; 4]) });
+    }
+}
