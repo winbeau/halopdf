@@ -86,7 +86,8 @@ fn space_audit_tab_measures_again_after_an_edit() {
 
 #[test]
 fn page_hover_cursors_stay_off_while_a_dialog_is_open() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+    // Tall enough for the drop-down to be in view, below the dialog: the ribbon and the status bar take 270 pt.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1200.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();

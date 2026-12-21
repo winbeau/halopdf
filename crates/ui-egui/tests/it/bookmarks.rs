@@ -31,6 +31,12 @@ fn harness() -> Harness<'static, HaloPdfApp> {
     h
 }
 
+/// The Bookmarks panel's search field. The title bar's command search is a button with the same name, so the
+/// role tells them apart.
+fn search_field<'a>(h: &'a Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'a> {
+    h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Search")
+}
+
 fn outline(h: &Harness<'static, HaloPdfApp>) -> Vec<(String, Option<usize>, usize)> {
     let id = h.state().views[0].id;
     fn flat(items: &[halopdf_render::OutlineItem], depth: usize, out: &mut Vec<(String, Option<usize>, usize)>) {
@@ -144,9 +150,9 @@ fn search_finds_collapsed_bookmarks_and_keeps_original_paths() {
     let session = std::mem::take(&mut h.state_mut().session);
     h.state_mut().session = session.with_clock(|| 1_700_000_000);
     let before = h.state().session.save_full_bytes(id).unwrap();
-    h.get_by_label("Search").click();
+    search_field(&h).click();
     h.run_steps(1);
-    h.get_by_label("Search").type_text("RÉSUMÉ");
+    search_field(&h).type_text("RÉSUMÉ");
     h.run_steps(3);
     h.get_by_label("Reports");
     h.get_by_label("Résumé results").click();
@@ -176,9 +182,9 @@ fn search_finds_collapsed_bookmarks_and_keeps_original_paths() {
 fn bookmark_search_is_per_document() {
     let mut h = harness();
     add(&mut h, "First document");
-    h.get_by_label("Search").click();
+    search_field(&h).click();
     h.run_steps(1);
-    h.get_by_label("Search").type_text("not found");
+    search_field(&h).type_text("not found");
     h.run_steps(3);
     h.get_by_label("No matches.");
     let ctx_h = h.ctx.clone();
@@ -428,9 +434,9 @@ trailer << /Root 1 0 R >>
     assert!(!shown(&h, "Open child A"), "an open bookmark closes");
 
     // A search still shows the matches inside a closed bookmark, and clearing it restores it.
-    h.get_by_label("Search").click();
+    search_field(&h).click();
     h.run_steps(1);
-    h.get_by_label("Search").type_text("child B");
+    search_field(&h).type_text("child B");
     h.run_steps(3);
     assert!(shown(&h, "Closed child B") && shown(&h, "Open child B"));
     h.get_by_label("Clear").click();

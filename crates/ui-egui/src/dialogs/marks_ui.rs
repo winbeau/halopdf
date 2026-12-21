@@ -1668,12 +1668,18 @@ mod tests {
     #[test]
     fn text_applying_would_refuse_is_caught_in_the_dialog() {
         let mut d = MarksDraft::default();
+        // Cyrillic and Greek are drawn from the bundled Inter face; a private-use character has a glyph in no face
+        // (CJK is drawn by craft-fonts' Japanese face or a system face).
         d.hf.text[5] = "Страница <<1>> из <<n>> / Page <<1>> of <<n>>".into();
-        assert_eq!(undrawable(MarkKind::HeaderFooter, &d), Some('С'), "#2013: refused before OK, not after");
+        assert_eq!(undrawable(MarkKind::HeaderFooter, &d), None, "Cyrillic is drawn, so the dialog offers OK");
+        d.hf.text[5] = "Страница <<1>> из <<n>> \u{e000} / Page <<1>> of <<n>>".into();
+        assert_eq!(undrawable(MarkKind::HeaderFooter, &d), Some('\u{e000}'), "#2013: refused before OK, not after");
         d.hf.text[5] = "Page <<1>> of <<n>> — café".into();
         assert_eq!(undrawable(MarkKind::HeaderFooter, &d), None);
         d.wm.text = "ΑΠΟΡΡΗΤΟ".into();
-        assert_eq!(undrawable(MarkKind::Watermark, &d), Some('Α'));
+        assert_eq!(undrawable(MarkKind::Watermark, &d), None);
+        d.wm.text = "ΑΠΟΡΡΗΤΟ \u{e001}".into();
+        assert_eq!(undrawable(MarkKind::Watermark, &d), Some('\u{e001}'));
         d.use_file = true;
         assert_eq!(undrawable(MarkKind::Watermark, &d), None, "a picture watermark draws no text");
         assert_eq!(undrawable(MarkKind::Background, &d), None);

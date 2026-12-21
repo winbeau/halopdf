@@ -27,8 +27,13 @@ fn set_field(h: &mut Harness<'_, HaloPdfApp>, field: &str, value: serde_json::Va
 
 /// Presses OK of the open Recognize Text dialog.
 fn confirm_recognize(h: &mut Harness<'_, HaloPdfApp>) {
+    use craft::ui::patterns::form_dialogs::HostedParamDialog;
     let ctx = h.ctx.clone();
-    assert!(h.state_mut().dialogs.confirm::<craft::ui::patterns::form_dialogs::HostedParamDialog>(&ctx), "OK was enabled");
+    // The dialog holds its OK: this files the answer for the app, which starts the run on its next pass and answers;
+    // a second confirm then closes the dialog with that answer.
+    h.state_mut().dialogs.confirm::<HostedParamDialog>(&ctx);
+    h.run_steps(3);
+    assert!(h.state_mut().dialogs.confirm::<HostedParamDialog>(&ctx), "OK was enabled and the run started");
     h.run_steps(3);
 }
 

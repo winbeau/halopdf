@@ -35,7 +35,7 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     harness_sized(egui::vec2(WIDTH, 900.0), setup)
 }
 
-/// The rail's Bookmarks button.
+/// The status bar's Bookmarks button, which opens and closes the panel.
 fn rail(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
     h.get_by_role_and_label(Role::Button, "Bookmarks").rect()
 }
@@ -65,14 +65,15 @@ fn read_mode_shows_the_side_panel_without_tools() {
     h.set_option("mode", "read").unwrap();
     h.run_steps(4);
     assert!(h.query_by_label("Expand all tools").is_none());
-    assert!(side(&h).right() < rail(&h).left() && side(&h).left() > WIDTH / 2.0);
+    // The panel is docked in the window's right half, above the status bar's toggle.
+    assert!(side(&h).bottom() < rail(&h).top() && side(&h).left() > WIDTH / 2.0);
     // The rail closes and opens it there too.
     h.get_by_role_and_label(Role::Button, "Bookmarks").click();
     h.run_steps(4);
     assert!(h.query_by_label(NO_BOOKMARKS).is_none());
     h.get_by_role_and_label(Role::Button, "Bookmarks").click();
     h.run_steps(4);
-    assert!(side(&h).right() < rail(&h).left());
+    assert!(side(&h).bottom() < rail(&h).top() && side(&h).left() > WIDTH / 2.0);
 }
 
 #[test]
@@ -100,7 +101,11 @@ fn a_dragged_width_is_remembered_across_restarts() {
 
 #[test]
 fn f4_toggles_the_side_panel_and_shift_f4_the_tools_panel() {
-    let mut h = harness(|app| app.set_option(&egui::Context::default(), "panel", "bookmarks").unwrap());
+    // The default workspace starts with the Tools panel closed; this test opens it.
+    let mut h = harness(|app| {
+        app.set_option(&egui::Context::default(), "panel", "bookmarks").unwrap();
+        app.set_left_open(true);
+    });
     h.get_by_label(NO_BOOKMARKS);
     h.key_press(egui::Key::F4);
     h.run_steps(3);

@@ -55,6 +55,26 @@ fn rect(h: &Harness<'static, HaloPdfApp>, page: usize) -> Option<egui::Rect> {
     h.state().views[0].page_screen_rect(page)
 }
 
+/// Chooses `item` from the View menu's `submenu` (Page display, Zoom), as a user does. A row's name may be followed
+/// by its shortcut.
+fn pick_from_view_menu(h: &mut Harness<'static, HaloPdfApp>, submenu: &str, item: &str) {
+    use egui::accesskit::Role;
+    crate::support::open_menu(h, "View");
+    crate::support::menu_row(h, submenu).hover();
+    h.run_steps(3);
+    h.query_all_by(|n| n.role() == Role::MenuItem && n.label().is_some_and(|l| l == item || l.starts_with(&format!("{item} "))))
+        .next()
+        .unwrap_or_else(|| panic!("View ▸ {submenu} has a row {item:?}"))
+        .click();
+    h.run_steps(4);
+}
+
+/// The middle of the part of page `page` that is inside the window's viewport: a tall page's own middle can lie
+/// under the status bar.
+fn visible_centre(h: &Harness<'static, HaloPdfApp>, page: usize) -> egui::Pos2 {
+    rect(h, page).expect("the page is laid out").intersect(h.state().views[0].viewport_rect()).center()
+}
+
 /// Turns on the Preferences row `label` in the Documents and view card and applies it with OK, as a user does.
 fn choose_in_documents_preferences(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
     h.get_by_label(label).scroll_to_me();
@@ -106,7 +126,7 @@ fn pages_sidebar_select_all_keeps_current_page_and_keyboard_scope() {
     h.run_steps(3);
     assert_eq!(h.state().views[0].current(), 1);
     // Moving the pointer is not a keyboard-focus change.
-    h.hover_at(rect(&h, 1).unwrap().center());
+    h.hover_at(visible_centre(&h, 1));
     h.run_steps(1);
     for _ in 0..2 {
         sidebar_key(&mut h, Key::A, Modifiers::COMMAND);
@@ -117,7 +137,7 @@ fn pages_sidebar_select_all_keeps_current_page_and_keyboard_scope() {
     assert!(h.state().views[0].selected.items.is_empty());
 
     // A click on the viewer returns Ctrl+A to text selection, even with Pages open.
-    let pos = rect(&h, 1).unwrap().center();
+    let pos = visible_centre(&h, 1);
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE });
     }
@@ -260,10 +280,7 @@ fn page_gaps_comparison_harness() -> Harness<'static, HaloPdfApp> {
 fn page_gaps_comparison_menu_preserves_the_active_panes_choice() {
     use egui_kittest::kittest::Queryable;
     let mut h = page_gaps_comparison_harness();
-    h.get_by_label_contains("Page display").click();
-    h.run_steps(2);
-    h.get_by_label("Show gaps between pages").click();
-    h.run_steps(4);
+    pick_from_view_menu(&mut h, "Page display", "Show gaps between pages");
     assert!(h.state().views.iter().all(|v| !v.view.page_gaps), "the old leader must not restore gaps after the active pane's menu action");
 }
 
@@ -308,10 +325,7 @@ fn page_gaps_menu_joins_pages_without_a_shadow_at_the_seam() {
     use egui_kittest::kittest::Queryable;
     let _gpu = gpu();
     let mut h = harness(&[("layout", "continuous"), ("zoom", "50"), ("theme", "light")]);
-    h.get_by_label_contains("Page display").click();
-    h.run_steps(3);
-    h.get_by_label("Show gaps between pages").click();
-    h.run_steps(4);
+    pick_from_view_menu(&mut h, "Page display", "Show gaps between pages");
     let (a, b) = (rect(&h, 0).unwrap(), rect(&h, 1).unwrap());
     assert!((b.top() - a.bottom()).abs() < 0.01);
     let ppp = h.ctx.pixels_per_point();
@@ -847,20 +861,16 @@ fn preferences_set_the_default_zoom() {
     assert_eq!(h.state().views[1].fit(), halopdf_ui_egui::canvas::Fit::Page);
 }
 
+/// The View menu's Page display and Zoom choices (the view rail's page display menu is gone).
 #[test]
 fn rail_page_display_menu_offers_acrobats_view_choices() {
     use egui_kittest::kittest::Queryable;
     use halopdf_ui_egui::canvas::{Fit, PageDisplay};
     let mut h = harness(&[]);
     h.run_steps(4);
-    let pick = |h: &mut Harness<'static, HaloPdfApp>, item: &str| {
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Page display").click();
-        h.run_steps(3);
-        h.get_by_label(item).click();
-        h.run_steps(4);
-    };
+    let pick = |h: &mut Harness<'static, HaloPdfApp>, submenu: &str, item: &str| pick_from_view_menu(h, submenu, item);
     let shown = |h: &Harness<'static, HaloPdfApp>| (h.state().views[0].view.display, h.state().views[0].continuous(), h.state().views[0].fit());
-    pick(&mut h, "Fit one full page");
+    pick(&mut h, "Page display", "Fit one full page");
     assert_eq!(shown(&h), (PageDisplay::Single, false, Fit::Page), "one full page at a time, not scrolling");
     // The whole page fits at once, so the wheel turns pages without zooming out first.
     let at = h.state().views[0].viewport_rect().center();
@@ -869,11 +879,11 @@ fn rail_page_display_menu_offers_acrobats_view_choices() {
     h.event(wheel(MouseWheelUnit::Line, -1.0, TouchPhase::Move));
     h.run_steps(4);
     assert_eq!(h.state().views[0].current(), 1);
-    pick(&mut h, "Actual size");
+    pick(&mut h, "Zoom", "Actual size");
     assert_eq!((h.state().views[0].fit(), h.state().views[0].zoom()), (Fit::None, 1.0));
-    pick(&mut h, "Zoom to page level");
+    pick(&mut h, "Zoom", "Zoom to page level");
     assert_eq!(h.state().views[0].fit(), Fit::Page);
-    pick(&mut h, "Fit to width scrolling");
+    pick(&mut h, "Page display", "Fit to width scrolling");
     assert_eq!(shown(&h), (PageDisplay::Single, true, Fit::Width), "single page, scrolling continuously");
 }
 
@@ -970,7 +980,14 @@ fn a_page_that_fits_without_its_margins_shows_whole() {
 /// Two pages side by side are placed as the row they make: the taller decides, not the first.
 #[test]
 fn a_row_too_tall_for_the_window_starts_at_its_top_whichever_page_is_shorter() {
-    let h = mixed_harness(&[("layout", "two-page"), ("zoom", "180")]);
+    let mut h = mixed_harness(&[("layout", "two-page"), ("zoom", "100")]);
+    let vp = h.state().views[0].viewport_rect();
+    // A zoom at which the first page is taller than the window and the second one is shorter, whatever the
+    // window's chrome takes: the mean of the two heights fills the window.
+    let (a, b) = (rect(&h, 0).expect("page 1"), rect(&h, 1).expect("page 2"));
+    let zoom = (100.0 * vp.height() / ((a.height() + b.height()) / 2.0)).floor();
+    h.set_option("zoom", &zoom.to_string()).unwrap();
+    h.run_steps(4);
     let vp = h.state().views[0].viewport_rect();
     let (first, second) = (rect(&h, 0).expect("page 1"), rect(&h, 1).expect("page 2"));
     assert!(first.height() > vp.height() && second.height() < vp.height(), "{first:?}, {second:?} in {vp:?}");
@@ -1506,6 +1523,8 @@ fn buttons_take_presses_as_the_scripts_show_them() {
             let mut app = crate::control::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "frames.pdf", None, SHOWN_BY_SCRIPT.to_vec()).expect("opens");
+            // The whole page is in the window: at the width-fitting zoom the buttons lie under the status bar.
+            app.set_option(&egui::Context::default(), "zoom", "100").unwrap();
             app
         }
     });
@@ -1805,15 +1824,8 @@ fn required_fields_get_a_red_border_when_highlighting() {
     let at = egui::pos2(r.min.x + r.width() * (50.0 / 300.0) + 0.75, r.min.y + r.height() * (1.0 - 315.0 / 400.0));
     let img = h.render().expect("renders");
     let px = *img.get_pixel((at.x * ppp) as u32, (at.y * ppp) as u32);
-    let theme = craft::theme::builtins().iter().find(|theme| theme.id.as_str() == "craft.graphite").unwrap();
-    let appearance = craft::theme::Appearance {
-        mode: craft::theme::Mode::Light,
-        contrast: craft::theme::Contrast::Standard,
-        size: Default::default(),
-        text_size: Default::default(),
-        reduced_motion: false,
-    };
-    let expected = craft::theme::resolve(theme, appearance, None).tokens.color.status.bad.solid.0;
+    // The colour of the theme the app is showing (Crystal), not of a built-in one.
+    let expected = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.color.status.bad.solid.0;
     assert_eq!(px.0, expected, "the required field uses the status-bad border");
 }
 
@@ -2384,7 +2396,7 @@ fn a_document_press_releases_pages_keyboard_focus_without_escape() {
     h.run_steps(3);
     let focused = h.ctx.memory(|m| m.focused());
     assert!(focused.is_some(), "the thumbnail owns keyboard input");
-    let pos = rect(&h, 1).unwrap().center();
+    let pos = visible_centre(&h, 1);
     h.event(egui::Event::PointerMoved(pos));
     for pressed in [true, false] {
         h.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Modifiers::NONE });

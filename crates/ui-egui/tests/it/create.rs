@@ -170,15 +170,17 @@ fn the_pdf_optimizer_dialog_saves_an_optimized_copy() {
     assert!(h.execute("optimize.advanced"));
     h.run_steps(2);
     h.get_by_role_and_label(Role::Dialog, "PDF Optimizer");
-    h.get_by_role_and_label(egui::accesskit::Role::Heading, "Color Images");
-    h.get_by_role_and_label(Role::Heading, "Monochrome Images");
+    // The settings are in tabs, one tab's rows at a time.
+    h.get_by_role_and_label(Role::Tab, "Color Images");
+    h.get_by_role_and_label(Role::Tab, "Monochrome Images").click();
+    h.run_steps(2);
     // Monochrome Images ▸ Downsample to can be turned off.
     h.get_by_label("Downsample to").click();
     h.run_steps(2);
-    h.get_by_label("Discard Objects").click();
+    h.get_by_role_and_label(Role::Tab, "Discard Objects").click();
     h.run_steps(2);
     h.get_by_label("Discard document tags").click();
-    h.get_by_label("Discard User Data").click();
+    h.get_by_role_and_label(Role::Tab, "Discard User Data").click();
     h.run_steps(2);
     h.get_by_label("Discard document information and metadata").click();
     h.run_steps(1);
@@ -293,6 +295,8 @@ fn multiple_files_open_as_one_document_in_the_page_grid() {
     let mut h = scripted(files.clone(), jobs, egui::vec2(1000.0, 720.0), |app| {
         let sources = mixed_files(app);
         app.use_files(&egui::Context::default(), halopdf_ui_egui::FilePurpose::CreateMultiple, sources);
+        // Delete pages is in the Tools panel, which a fresh workspace keeps closed.
+        app.set_left_open(true);
     });
     h.run_steps(4);
     {

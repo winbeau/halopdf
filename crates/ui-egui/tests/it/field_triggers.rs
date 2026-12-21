@@ -3,6 +3,7 @@
 //! check box runs its Mouse Up JavaScript after the click stored the new value (#247). A push
 //! button with only a mouse-down action runs it when pressed (#4751).
 
+use crate::support::AppHarness as _;
 use egui_kittest::Harness;
 use halopdf_ui_egui::HaloPdfApp;
 
@@ -113,6 +114,9 @@ fn a_check_box_mouse_up_script_sees_the_value_its_click_stored() {
 #[test]
 fn a_push_button_with_only_a_mouse_down_action_runs_it_on_press() {
     let mut h = harness();
+    // The whole page is in the window: at the width-fitting zoom the button lies under the status bar.
+    h.set_option("zoom", "100").unwrap();
+    h.run_steps(4);
     let step = centre(&h, "step");
     h.hover_at(step);
     h.run_steps(1);

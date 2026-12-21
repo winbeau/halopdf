@@ -89,14 +89,13 @@ fn clicking_pinned_tool_card_selects_it() {
     });
     h.run_steps(2);
 
-    // The tile's hover action takes the tool off Home, and the empty list shows its placeholder instead of a tile.
-    // PLAN: assumed the action is named "Unpin from Home" (catalog id `home.unpin_tool`, pdf-chrome-w9).
-    h.get_by_label("Unpin from Home").click();
+    // The tile's hover action takes the tool off Home, and the section goes with its last tile: Home shows
+    // "Pinned Tools" only while a tool is pinned (it used to keep the heading over a placeholder).
+    h.get_by_label("Unpin").click();
     h.run_steps(3);
     assert!(h.state().pinned_tools.is_empty());
     assert!(h.query_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools").is_none());
-    // The heading is a section named for the list, so more than one node carries the name.
-    assert!(h.query_all_by_label_contains("Pinned Tools").count() >= 1);
+    assert_eq!(h.query_all_by_label_contains("Pinned Tools").count(), 0, "no section for an empty list");
 
     // Pinned again, a click on the tile selects the tool.
     h.state_mut().pin_tool("redact");
@@ -139,8 +138,8 @@ fn sidebar_pin_toggle_unpins_and_pins() {
     h.run_steps(2);
     assert!(h.state().is_tool_pinned("redact"));
 
-    // Since redact is pinned, the pin toggle is rendered in the sidebar with "Unpin from Home"
-    let unpin_btn = h.get_by_label("Unpin from Home");
+    // Since redact is pinned, its tile on Home offers "Unpin"
+    let unpin_btn = h.get_by_label("Unpin");
     unpin_btn.click();
     h.run_steps(3);
 

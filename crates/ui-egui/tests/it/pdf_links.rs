@@ -16,7 +16,9 @@ fn harness() -> Harness<'static, HaloPdfApp> {
             let mut app = crate::control::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
-            app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
+            // The whole page is inside the window: the ribbon and the status bar leave 150 % too little room
+            // for the links drawn 300 pt down the page.
+            app.set_option(&egui::Context::default(), "zoom", "100").unwrap();
             app
         }
     });
