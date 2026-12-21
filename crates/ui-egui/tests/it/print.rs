@@ -449,7 +449,7 @@ fn invalid_ranges_are_explained_in_the_preview() {
 
 /// The button named `label` that is on screen: the title bar's and the ribbon's Print are in the tree behind the dialog,
 /// hidden, under the dialog button's name.
-fn shown_button<'h>(h: &'h Rig, label: &str) -> egui_kittest::Node<'h> {
+fn shown_button<'h>(h: &'h Rig, label: &'h str) -> egui_kittest::Node<'h> {
     h.get_all_by_role_and_label(Role::Button, label).find(|n| !n.accesskit_node().is_hidden()).expect("the button is on screen")
 }
 

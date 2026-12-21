@@ -130,7 +130,7 @@ fn tab(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
 
 /// The widget named `label` that is not in the title bar. Its quick access buttons (Undo, Redo, Save…) answer to the
 /// names of the panels' own buttons.
-fn outside_title_bar<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_kittest::Node<'h> {
+fn outside_title_bar<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &'h str) -> egui_kittest::Node<'h> {
     let in_title_bar = |node: &egui_kittest::Node<'_>| {
         std::iter::successors(node.accesskit_node().parent(), |parent| parent.parent()).any(|parent| parent.label().as_deref() == Some("Title Bar"))
     };
