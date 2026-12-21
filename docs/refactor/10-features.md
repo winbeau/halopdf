@@ -2,20 +2,20 @@
 
 ## F0 让界面测试对上现在的界面（sonnet，三份并行）
 
-**为什么先做**：`ui-egui` 的 283 个界面测试失败，多数因为界面改版后测试还在找旧的按钮和文字。后面要大改界面代码，没有可用的测试就看不出哪里改坏了。
+**为什么先做**：`ui-egui` 的 278 个界面测试失败，多数因为界面改版后测试还在找旧的按钮和文字。后面要大改界面代码，没有可用的测试就看不出哪里改坏了。
 
 | 份 | 范围：`crates/ui-egui/tests/it/` 下的文件 | 失败数 |
 |---|---|---|
 | F0a | `editing content text_select paste_ownership pointer edit find_replace fonts`，以及共用的 `support/` | 105 |
 | F0b | `ui fill_sign comments comment_pin stamps forms prepare signing` | 100 |
-| F0c | 其余文件，不含 `control`、`xfa`（F1、F3 会删掉）；另查清 `ui-egui` 以外和单元测试里的 40 个失败 | 67 + 40 |
+| F0c | 其余文件，不含 `control`、`xfa`（F1、F3 会删掉）；另查清 `ui-egui` 以外和单元测试里的 24 个失败 | 60 + 24 |
 
 **做法**
 - 逐个判断：界面有意改了，就更新测试里的名字和位置；功能真坏了，就修界面代码并在汇报里单独列出。
 - 改版的意图看旧仓库提交 `3cab43c0d`、`10e8d38c3`、`e1d34ad67`（在 `/Users/winbeau/Developer/tools/pdfcraft` 里用 `git show` 只读查看）。
 - 断言的内容要保留，只换找控件的方式。不许把断言改松来换通过。
 - 每份可以改 `crates/ui-egui/src`，但只限修真问题，改动要小。`support/` 只有 F0a 能改，其他份需要新的辅助函数就写在自己的文件里。
-- F0c 查 OCR、字体类失败时，只写结论。缺模型和字体要用户同意才能下载。
+- F0c：10 个失败由系统中文字体引起，原因见 [02-baseline.md](02-baseline.md)。先提出字体选择规则给主会话确认，再动手改。
 
 **完成标准**：范围内的测试全部通过，或逐个说明为什么暂时不能通过。
 

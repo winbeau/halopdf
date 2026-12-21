@@ -16,7 +16,7 @@
 |---|---|
 | Rust 代码 | 约 175 万行：自有 `crates/` 57 万，`vendor/` 116 万 |
 | 起点 | 旧仓库 269 万行；没有编译到的 90 多万行已在导入时去掉 |
-| 测试基线 | 9324 通过，323 失败，34 忽略（[data/baseline.json](data/baseline.json)） |
+| 测试基线 | 9345 通过，302 失败，34 忽略（[data/baseline.json](data/baseline.json)） |
 | 平台 | 只有 macOS 能在本机验证 |
 
 完成后预计约 100 万行，其中测试约 40 万行。这是按可达性分析估的，不是承诺。
@@ -26,7 +26,7 @@
 | 文件 | 内容 |
 |---|---|
 | [01-rules.md](01-rules.md) | subagent 必须遵守的规则、资源限制、汇报格式；主会话的派发与合并步骤 |
-| [02-baseline.md](02-baseline.md) | 怎么跑测试、怎么和基线比、323 个失败的原因 |
+| [02-baseline.md](02-baseline.md) | 怎么跑测试、怎么和基线比、302 个失败的原因 |
 | [10-features.md](10-features.md) | 阶段 1：修好界面测试，删除不要的功能 |
 | [15-scan-editing.md](15-scan-editing.md) | 扫描页文字编辑：正在旧仓库开发，对各任务的影响，怎么搬进来 |
 | [20-third-party.md](20-third-party.md) | 阶段 2：lopdf、hayro、vello 等第三方库 |

@@ -1,8 +1,10 @@
 {
  "summary": {
+  "commit": "c9b1b91",
+  "inputs": "OCR models, craft-fonts, craft-i18n",
   "binaries": 73,
-  "passed": 9324,
-  "failed": 323,
+  "passed": 9345,
+  "failed": 302,
   "ignored": 34
  },
  "bins": {
@@ -106,24 +108,14 @@
   },
   "crates/automation::test::it": {
    "sum": [
-    496,
-    13,
+    506,
+    3,
     0
    ],
    "failed": [
     "action_failures::action_run_marks_the_failing_file_as_error_without_output",
     "action_failures::failing_watermark_step_fails_the_file_and_publishes_nothing",
-    "automation::copy_restricted_text_stays_in_the_document",
-    "automation::file_processing_keeps_javascript_off_for_xfa_open_scripts",
-    "automation::ocr_recognize_editable_output_writes_visible_text",
-    "automation::ocr_recognize_files_with_distinct_names_runs_as_before",
-    "automation::ocr_recognize_files_writes_searchable_copies",
-    "automation::ocr_recognize_reads_pictures_on_pages_with_text",
-    "automation::ocr_retained_reviews_have_eight_document_cap_and_close_releases_slot",
-    "automation::ocr_review_corrections_keep_boxes_are_guarded_and_apply_once",
-    "automation::ocr_tools_make_a_scan_searchable",
-    "automation::text_the_standard_fonts_cannot_draw_is_never_silent_through_tools",
-    "batch::batch_ocr_uses_existing_models_or_reports_the_missing_models_per_file"
+    "automation::text_the_standard_fonts_cannot_draw_is_never_silent_through_tools"
    ]
   },
   "crates/automation::test::pattern_redaction": {
@@ -208,20 +200,22 @@
   },
   "crates/edit::lib::halopdf_edit": {
    "sum": [
-    717,
-    9,
+    715,
+    11,
     1
    ],
    "failed": [
+    "tests::added_thai_text_wraps_clusters_and_survives_reopen",
+    "tests::cyrillic_the_japanese_faces_carry_keeps_them",
     "tests::flattening_refuses_what_would_bake_in_question_marks",
     "tests::header_and_watermark_drawability_matches_what_applying_refuses",
-    "tests::japanese_edit_without_craft_fonts_is_a_clear_error",
-    "tests::japanese_replacement_over_240_unique_glyphs_is_split_across_fallback_fonts",
-    "tests::justified_text_in_the_type3_fallback_stretches_its_spaces",
+    "tests::japanese_fallback_reports_the_face_after_save_and_reopen",
+    "tests::japanese_line_uses_unicode_type3_fallback",
+    "tests::japanese_replacement_missing_a_glyph_after_240_changes_nothing",
     "tests::page_text_the_standard_fonts_cant_draw_is_refused",
     "tests::settings_a_file_makes_up_are_not_listed",
-    "tests::styled_fallback_budget_is_enforced_before_objects_are_written",
-    "tests::styled_paragraph_over_240_fallback_glyphs_splits_and_refuses_atomically"
+    "tests::styled_fallback_batches_keep_face_choices_and_range_styles",
+    "tests::styled_fallback_same_base_font_and_character_keep_both_weights"
    ]
   },
   "crates/edit::test::it": {
@@ -236,19 +230,11 @@
   },
   "crates/engine::lib::halopdf_engine": {
    "sum": [
-    870,
-    7,
+    877,
+    0,
     2
    ],
-   "failed": [
-    "ocr::tests::preprocessing_flags_flow_through_the_job",
-    "ocr::tests::stale_results_are_refused_end_to_end_through_the_recognition_flow",
-    "tests::detecting_fields_on_a_scanned_form",
-    "tests::native_text_only_ignores_comments_but_not_page_text",
-    "tests::recognize_text_makes_a_scanned_page_searchable",
-    "tests::recognize_text_reads_a_picture_on_a_page_that_has_text",
-    "tests::recognize_text_reads_the_euro_sign"
-   ]
+   "failed": []
   },
   "crates/engine::test::form_date_language": {
    "sum": [
@@ -558,7 +544,7 @@
   },
   "crates/ui-egui::lib::halopdf_ui_egui": {
    "sum": [
-    491,
+    492,
     7,
     1
    ],
@@ -582,8 +568,8 @@
   },
   "crates/ui-egui::test::it": {
    "sum": [
-    1416,
-    283,
+    1421,
+    278,
     9
    ],
    "failed": [
@@ -631,6 +617,7 @@
     "content::released_text_does_not_jump_back_before_the_page_is_redrawn",
     "content::text_the_standard_fonts_cant_draw_stays_in_the_editor",
     "content::text_tool_drafts_grow_for_latin_and_arabic",
+    "content::text_tool_single_click_retypes_added_text_without_another_item",
     "content::typing_in_one_tab_never_reaches_another_tabs_added_text",
     "content::typing_moving_styling_and_deleting_added_content",
     "content::undo_after_a_round_trip_through_another_tab_takes_back_added_text_typing",
@@ -640,6 +627,8 @@
     "control::control_button_focus_preserves_document_undo_redo_shortcuts",
     "control::control_quit_retains_blocked_content_typing_after_cancel",
     "control::format_text_size_field_keeps_room_for_its_value",
+    "control::german_preferences_and_search_keep_command_ids",
+    "control::japanese_controls_and_search_keep_command_ids",
     "control::navigation_history_commands_and_rail_are_per_tab_and_non_editing",
     "control::page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant",
     "control::routine_continuous_scrolling_does_not_add_navigation_history",
@@ -748,25 +737,18 @@
     "fill_sign::typing_a_fill_text_size_that_rounds_to_the_stored_one_adds_no_undo_step",
     "find_replace::replace_changes_the_highlighted_match",
     "folders::a_pinned_folder_lists_its_newest_pdfs_on_home",
-    "fonts::ui_fonts_work_without_craft_fonts",
     "forms::an_undelimited_date_field_takes_a_typed_date_and_its_calendar_opens_on_it",
     "forms::date_fields_offer_a_calendar",
+    "forms::lithuanian_calendar_localizes_months_and_days_without_changing_field_values",
     "forms::the_calendar_follows_a_complete_date_typed_while_it_is_open",
     "forms::the_calendar_picks_today_in_the_fields_format_from_any_month",
     "layer_actions::links_set_layer_visibility",
     "layer_actions::push_buttons_set_layer_visibility",
-    "links::about_dialog_has_contributors_and_models_tabs",
     "links::home_community_card_closes_for_this_run",
     "min_window::at_the_minimum_width_the_menus_the_modes_and_search_stay_reachable",
     "min_window::the_all_tools_heading_aligns_with_its_list_on_home",
-    "ocr::a_page_that_becomes_a_scan_while_edit_is_on_is_recognized",
-    "ocr::edit_recognizes_a_scan_only_outside_read_mode_and_beneath_no_dialog",
-    "ocr::editing_a_scan_with_a_comment_over_it_recognizes_the_picture",
-    "ocr::editing_a_scanned_page_recognizes_its_text_first_and_only_once",
     "ocr::recognize_text_can_read_pictures_on_pages_with_text",
     "ocr::recognize_text_dialog_adds_searchable_text",
-    "ocr::recognize_text_in_multiple_files_writes_searchable_copies",
-    "ocr::the_edit_panel_recognizes_a_scanned_page_too",
     "pageboxes::quick_toolbar_crop_is_hidden_on_home_and_in_read_mode",
     "paste_ownership::context_paste_places_and_selects_the_inserted_image",
     "paste_ownership::legacy_text_delete_survives_switching_out_of_the_image_tool",
@@ -808,7 +790,6 @@
     "stamps::a_dynamic_custom_stamp_keeps_its_line_and_fills_it_in_when_placed",
     "stamps::choosing_and_placing_stamps",
     "stamps::creating_placing_and_keeping_custom_stamps",
-    "stamps::first_custom_stamp_uses_the_current_language_then_keeps_the_saved_category",
     "text_select::a_flick_back_onto_the_page_before_selects_to_the_release",
     "text_select::a_flick_off_the_page_still_selects_from_the_press",
     "text_select::a_highlight_across_pages_selects_its_last_part_and_opens_its_note",
@@ -915,12 +896,10 @@
   "xtask::bin::xtask": {
    "sum": [
     75,
-    1,
+    0,
     0
    ],
-   "failed": [
-    "assets::tests::the_real_manifest_passes"
-   ]
+   "failed": []
   }
  }
 }
