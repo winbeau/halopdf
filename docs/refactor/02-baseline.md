@@ -12,7 +12,7 @@ docs/refactor/tools/quiet.py cargo test --workspace --offline --no-run --message
 ```
 
 ```bash
-docs/refactor/tools/quiet.py python3 docs/refactor/tools/runtests.py "$PWD" /tmp/halo-tests.json /tmp/halo-run 1
+docs/refactor/tools/quiet.py python3 docs/refactor/tools/runtests.py "$PWD" /tmp/halo-tests.json /tmp/halo-run 2
 ```
 
 ```bash
