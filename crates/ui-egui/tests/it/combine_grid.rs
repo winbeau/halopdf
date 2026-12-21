@@ -73,6 +73,11 @@ fn protected_with(algorithm: halopdf_cos::Algorithm, user: &str, owner: &str) ->
     halopdf_cos::write_full(&doc, &Default::default()).unwrap()
 }
 
+/// The window these tests run in. The ribbon and the status bar take 250 points of the 900 the tests were
+/// written for, so the rows of tiles an expanded file adds (their centres, where a pointer hovers) would lie
+/// below the grid's view.
+const WINDOW: egui::Vec2 = vec2(1400.0, 1400.0);
+
 /// The Combine tab with these files (name, bytes), in its default (grid) view.
 fn grid_of(files: Vec<(&str, Vec<u8>)>, size: egui::Vec2) -> Harness<'static, HaloPdfApp> {
     grid_after(files, size, 4)
@@ -95,7 +100,7 @@ fn grid_after(files: Vec<(&str, Vec<u8>)>, size: egui::Vec2, steps: usize) -> Ha
 }
 
 fn grid_of_pages(names: &[(&str, usize)]) -> Harness<'static, HaloPdfApp> {
-    grid_of(names.iter().map(|(n, p)| (*n, fixture(*p))).collect(), vec2(1400.0, 900.0))
+    grid_of(names.iter().map(|(n, p)| (*n, fixture(*p))).collect(), WINDOW)
 }
 
 /// A ⌘-click on the node named `label`, with ⌘ held first, as a platform reports it.
@@ -121,7 +126,7 @@ fn check_duplicate_warnings(view: &str) {
     let other = fixture_sized(1, 300.0, 200.0);
     assert_eq!(first.len(), other.len());
     assert_ne!(first, other);
-    let mut h = grid_of(vec![("report.pdf", first.clone()), ("report.pdf", other)], vec2(1400.0, 900.0));
+    let mut h = grid_of(vec![("report.pdf", first.clone()), ("report.pdf", other)], WINDOW);
     h.set_option("combine-view", view).unwrap();
     h.run_steps(2);
     let warnings = |h: &Harness<'static, HaloPdfApp>| h.query_all_by_label_contains("Added more than once").count();
@@ -236,7 +241,7 @@ fn combine_shows_a_grid_by_default_and_the_view_is_kept_in_the_settings() {
     assert!(h.query_by_label("File name").is_none(), "no table headings in the grid");
     // The totals stay on screen below the grid.
     let totals = h.get_by_label_contains("2 files · 3 pages").rect();
-    assert!(totals.bottom() <= 900.0, "the totals line is visible: {totals:?}");
+    assert!(totals.bottom() <= h.ctx.content_rect().bottom(), "the totals line is visible: {totals:?}");
     h.get_by_label("List view").click();
     h.run_steps(2);
     assert_eq!(h.state().combine_view, CombineView::List);
@@ -290,7 +295,7 @@ fn dragging_a_card_moves_it_and_undo_puts_it_back() {
 fn thumbnails_show_the_first_page_each_file_takes() {
     // Page 3 is the only landscape page, so the shape of a thumbnail says which page it shows.
     let pages = fixture_pages(&[(200.0, 300.0), (200.0, 300.0), (300.0, 200.0)]);
-    let mut h = grid_of(vec![("three.pdf", pages), ("one.pdf", fixture(1))], vec2(1400.0, 900.0));
+    let mut h = grid_of(vec![("three.pdf", pages), ("one.pdf", fixture(1))], WINDOW);
     h.state_mut().combine_draft[0].range = "3, 1".into();
     h.run_steps(2);
     let ctx = h.ctx.clone();
@@ -325,7 +330,7 @@ fn thumbnails_show_the_first_page_each_file_takes() {
 
 #[test]
 fn a_locked_file_shows_no_page_until_unlocked_and_undo_locks_it_again() {
-    let mut h = grid_of(vec![("one.pdf", fixture(1)), ("secret.pdf", protected("pw", "owner"))], vec2(1400.0, 900.0));
+    let mut h = grid_of(vec![("one.pdf", fixture(1)), ("secret.pdf", protected("pw", "owner"))], WINDOW);
     let ctx = h.ctx.clone();
     let single = request(&h, "one.pdf", false);
     let stacked = request(&h, "one.pdf", true);
@@ -440,7 +445,7 @@ fn row_page_preview_opens_that_page() {
 
 /// Unlock… is on a locked file's menu only.
 fn row_unlock_is_on_a_locked_files_menu_only() {
-    let mut h = grid_of(vec![("one.pdf", fixture(1)), ("secret.pdf", protected("pw", "owner"))], vec2(1400.0, 900.0));
+    let mut h = grid_of(vec![("one.pdf", fixture(1)), ("secret.pdf", protected("pw", "owner"))], WINDOW);
     // (The toolbar may have an Unlock… of its own: the menu's item is one more.)
     let toolbar = h.query_all_by_label("Unlock…").count();
     h.get_by_label("one.pdf").click_secondary();
@@ -465,10 +470,7 @@ fn row_unlock_is_on_a_locked_files_menu_only() {
 
 /// Expand and Collapse on a tile, and from the toolbar for every file.
 fn row_expand_and_collapse() {
-    let mut h = grid_of(
-        vec![("a.pdf", fixture(1)), ("b.pdf", fixture(3)), ("c.pdf", fixture(2)), ("secret.pdf", protected("pw", "owner"))],
-        vec2(1400.0, 900.0),
-    );
+    let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", fixture(3)), ("c.pdf", fixture(2)), ("secret.pdf", protected("pw", "owner"))], WINDOW);
     assert!(disabled(&h, "Collapse all"), "nothing to collapse yet");
     h.get_by_label("Expand all").click();
     h.run_steps(2);
@@ -614,7 +616,7 @@ fn the_toolbar_sizes_the_cards_within_limits_and_the_size_is_kept_in_the_setting
 fn expanding_a_file_shows_the_pages_it_adds_in_order_with_their_numbers() {
     // Page 3 is landscape, page 4 square, the others portrait: the shape of a thumbnail says its page.
     let pages = fixture_pages(&[(200.0, 300.0), (200.0, 300.0), (300.0, 200.0), (250.0, 250.0)]);
-    let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", pages)], vec2(1400.0, 900.0));
+    let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", pages)], WINDOW);
     h.state_mut().combine_draft[1].range = "3, 1, 4".into();
     h.run_steps(2);
     // A single page has nothing to expand.
@@ -808,7 +810,9 @@ fn a_split_file_counts_once_and_combines_with_one_bookmark() {
 fn pages_picked_out_of_sight_or_before_an_undo_are_let_go_of() {
     // Regression: a page picked, then hidden (its file collapsed, or the list shown) or undone,
     // stayed picked, and the trash or Delete took it.
-    let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", fixture(4)), ("c.pdf", fixture(1))], vec2(2000.0, 1200.0));
+    // High enough for c's tile, in the third row, to be inside the grid's view (the ribbon and the status bar take
+    // 250 points of what the window had).
+    let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", fixture(4)), ("c.pdf", fixture(1))], vec2(2000.0, 1500.0));
     let parts = |h: &Harness<'static, HaloPdfApp>| h.state().combine_parts_shown().into_iter().map(|(n, p)| format!("{n}:{p:?}")).collect::<Vec<_>>();
     expand(&mut h, "b.pdf");
     // Collapsed from a page tile's action: nothing picked, Delete takes nothing.
@@ -896,7 +900,7 @@ fn files_picked_by_automation_let_go_of_the_pages_picked() {
 fn open_documents_already_in_the_list_are_not_added_again() {
     // #1356: Add open documents left out none of the open documents, but added again the ones
     // already listed. Two documents with the same name and the same bytes are still two documents.
-    let mut h = Harness::builder().with_size(vec2(1400.0, 900.0)).build_eframe(|cc| {
+    let mut h = Harness::builder().with_size(WINDOW).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
@@ -946,7 +950,7 @@ fn passes(h: &Harness<'static, HaloPdfApp>) -> u64 {
 /// "request_discard has been called N frames in a row").
 fn a_settled_grid_asks_for_no_discard_pass() {
     for expanded in [false, true] {
-        let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", fixture(3)), ("c.pdf", fixture(2))], vec2(1400.0, 900.0));
+        let mut h = grid_of(vec![("a.pdf", fixture(1)), ("b.pdf", fixture(3)), ("c.pdf", fixture(2))], WINDOW);
         if expanded {
             h.get_by_label("Expand all").click();
         }
