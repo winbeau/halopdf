@@ -424,7 +424,7 @@ fn settings_a_file_makes_up_are_not_listed() {
         ("a million boxes", Box::new(|_, d| d.set(b"Text".to_vec(), Object::Array(vec![Object::Null; 1_000_000])))),
         ("a box too long", Box::new(move |_, d| d.set(b"Text".to_vec(), texts(vec![&b""[..], &long[..], &b""[..], &b""[..], &b""[..], &b""[..]])))),
         ("no text", Box::new(move |_, d| d.set(b"Text".to_vec(), texts(vec![&b""[..]; 6])))),
-        ("undrawable", Box::new(|_, d| d.set(b"Text".to_vec(), Object::Array(vec![Object::String(halopdf_cos::PdfString::text("\u{e000}")); 6])))),
+        ("undrawable", Box::new(|_, d| d.set(b"Text".to_vec(), Object::Array(vec![Object::String(halopdf_cos::PdfString::text("\u{fdd0}")); 6])))),
         ("size not a number", Box::new(|_, d| d.set(b"Size".to_vec(), Object::Real(f64::NAN)))),
         ("size too big", Box::new(|_, d| d.set(b"Size".to_vec(), Object::Real(300.0)))),
         ("a negative margin", Box::new(|_, d| d.set(b"Margins".to_vec(), Object::Array(vec![Object::Real(-1.0); 4])))),
@@ -2691,6 +2691,27 @@ fn japanese_line_uses_unicode_type3_fallback() {
     assert_eq!(text::text_lines(&reopened, 0).unwrap()[0].text, replacement);
 }
 
+/// Replacement text takes the craft-fonts face of its own language, whatever fonts the machine has installed: the
+/// Korean face for Hangul, and the Simplified Chinese ones for the Chinese the Japanese faces lack. An installed
+/// face would draw them too, but it is display-only and would not be in the file.
+#[test]
+fn chinese_and_korean_replacements_take_the_craft_fonts_faces_never_an_installed_one() {
+    if without_craft_fonts("chinese_and_korean_replacements_take_the_craft_fonts_faces_never_an_installed_one") {
+        return;
+    }
+    for (replacement, family) in [("欢迎", "Noto Sans CJK SC"), ("한국어 안녕하세요", "NanumGothic")] {
+        let (own, other) = halopdf_fonts::document_cjk_fonts_for_style(false, false, replacement.contains('한'));
+        if !own.iter().chain(&other).any(|face| face.family == family) {
+            eprintln!("skipping {replacement}: this craft-fonts input has no {family}");
+            continue;
+        }
+        let mut doc = text_page("BT /F2 12 Tf 72 700 Td (ab) Tj ET");
+        let result = text::replace_line(&mut doc, 0, 0, replacement).unwrap();
+        assert_eq!(result.substituted.as_deref(), Some(format!("{family} Type3").as_str()), "{replacement}");
+        assert_eq!(text::text_lines(&reopen(&doc), 0).unwrap()[0].text, replacement);
+    }
+}
+
 fn styled_text_page(base: &str) -> Document {
     let mut doc = text_page("BT /F1 12 Tf 72 700 Td (Original) Tj ET");
     let r = halopdf_cos::ObjRef::new(5, 0);
@@ -3487,9 +3508,11 @@ fn japanese_replacement_missing_a_glyph_after_240_changes_nothing() {
     if without_craft_fonts("japanese_replacement_missing_a_glyph_after_240_changes_nothing") {
         return;
     }
-    // The first CJK character that no face draws: the 242nd unique character, in a second font.
-    let faces = halopdf_fonts::document_japanese_fonts_for_style(false, false);
-    let missing = (0x4E00u32..0x9FFF)
+    // The first CJK character that no face draws, the Chinese and Korean ones the replacement may use
+    // as well as the Japanese: the 242nd unique character, in a second font.
+    let (own, other) = halopdf_fonts::document_cjk_fonts_for_style(false, false, false);
+    let faces: Vec<_> = own.into_iter().chain(other).collect();
+    let missing = (0x3400u32..0xA000)
         .filter_map(char::from_u32)
         .find(|ch| faces.iter().all(|face| halopdf_fonts::japanese_glyph_from(face, *ch).is_err()))
         .expect("some CJK character is outside every face");
@@ -8544,17 +8567,17 @@ fn header_and_watermark_drawability_matches_what_applying_refuses() {
         text: [String::new(), String::new(), String::new(), String::new(), String::new(), t.into()],
         ..HeaderFooter::default()
     };
-    // Cyrillic and Greek are drawn from the bundled Inter face, so they are accepted by both; a character in the
-    // private-use area has a glyph in no face (unlike CJK, which craft-fonts' Japanese face or a system face draws).
+    // Cyrillic and Greek are drawn from the bundled Inter face, so they are accepted by both; a noncharacter has a
+    // glyph in no face (the private-use area is not one: Inter has glyphs there).
     for (text, refused) in [
         ("Страница <<1>> из 1 / Page <<1>> of 1", None),
-        ("Page <<1>> of 1 \u{e000}", Some('\u{e000}')),
+        ("Page <<1>> of 1 \u{fdd0}", Some('\u{fdd0}')),
         ("TEST-001 <<Page 1 of n>>", None),
         ("Café — 5€ ™ <<Bates Number#6#1#ACME-#>>", None),
         ("Left\r\nRight", None),
         ("A\rB", Some('\r')),
         ("line one\nΕλληνικά", None),
-        ("line one\nΕλληνικά \u{e001}", Some('\u{e001}')),
+        ("line one\nΕλληνικά \u{fdd1}", Some('\u{fdd1}')),
     ] {
         let hf = footer(text);
         assert_eq!(hf.first_undrawable(), refused, "{text:?}");
@@ -8621,22 +8644,22 @@ fn thai_headers_footers_and_watermarks_are_drawn_from_the_thai_face() {
 }
 
 /// #125: page-content tools refuse text the standard fonts can't draw instead of writing `?`,
-/// and leave the document untouched. The samples are private-use characters: no face has a glyph for them,
-/// where CJK is drawn by craft-fonts' Japanese face (or a system face) and Greek and Cyrillic by the bundled Inter.
+/// and leave the document untouched. The samples are noncharacters: no face has a glyph for them, where Greek and
+/// Cyrillic are drawn by the bundled Inter (which has glyphs in the private-use area too).
 #[test]
 fn page_text_the_standard_fonts_cant_draw_is_refused() {
     let mut doc = fixture();
     let before: Vec<Vec<String>> = (0..3).map(|p| streams(&reopen(&doc), p)).collect();
-    let text = AddedText { rect: [72.0, 600.0, 300.0, 700.0], text: "\u{e000}\u{e001}\u{e002}".into(), ..AddedText::default() };
+    let text = AddedText { rect: [72.0, 600.0, 300.0, 700.0], text: "\u{fdd0}\u{fdd1}\u{fdd2}".into(), ..AddedText::default() };
     let err = add_content(&mut doc, 0, &Content::Text(text)).unwrap_err().to_string();
-    assert!(err.contains("(U+E000)"), "{err}");
+    assert!(err.contains("(U+FDD0)"), "{err}");
     let hf = HeaderFooter {
-        text: ["\u{e003} Ελληνικά".into(), String::new(), String::new(), String::new(), String::new(), String::new()],
+        text: ["\u{fdd3} Ελληνικά".into(), String::new(), String::new(), String::new(), String::new(), String::new()],
         ..HeaderFooter::default()
     };
-    assert!(add_header_footer(&mut doc, &[0, 1], &hf, true, &cx()).unwrap_err().to_string().contains("U+E003"));
-    let wm = Watermark { text: "\u{e004}".into(), ..Watermark::default() };
-    assert!(add_watermark(&mut doc, &[0], &wm, true).unwrap_err().to_string().contains("U+E004"));
+    assert!(add_header_footer(&mut doc, &[0, 1], &hf, true, &cx()).unwrap_err().to_string().contains("U+FDD3"));
+    let wm = Watermark { text: "\u{fdd4}".into(), ..Watermark::default() };
+    assert!(add_watermark(&mut doc, &[0], &wm, true).unwrap_err().to_string().contains("U+FDD4"));
     let after: Vec<Vec<String>> = (0..3).map(|p| streams(&reopen(&doc), p)).collect();
     assert_eq!(before, after, "a refused edit changes nothing");
     // Western European text, including what only WinAnsi (not Latin-1) has, still works.
@@ -8644,8 +8667,8 @@ fn page_text_the_standard_fonts_cant_draw_is_refused() {
     add_content(&mut doc, 0, &Content::Text(text.clone())).unwrap();
     // Retyping existing text is refused the same way, and the whole document is left as it was.
     let saved = write_incremental(&doc, &SaveOptions::default()).unwrap();
-    let retyped = AddedText { text: "Café \u{e005}".into(), ..text.clone() };
-    assert!(update_content(&mut doc, 0, 0, &Content::Text(retyped)).unwrap_err().to_string().contains("U+E005"));
+    let retyped = AddedText { text: "Café \u{fdd5}".into(), ..text.clone() };
+    assert!(update_content(&mut doc, 0, 0, &Content::Text(retyped)).unwrap_err().to_string().contains("U+FDD5"));
     assert_eq!(write_incremental(&doc, &SaveOptions::default()).unwrap(), saved, "a refused update changes nothing");
     // A carriage return is checked where it would be drawn: added text splits on LF only, so
     // CRLF would leave a `?`; headers and watermarks split CRLF into lines, but not a lone CR.
@@ -8662,13 +8685,13 @@ fn page_text_the_standard_fonts_cant_draw_is_refused() {
     let arabic = |text: &str| AddedText { rect: [72.0, 600.0, 300.0, 700.0], text: text.into(), ..AddedText::default() };
     // U+061C is in the Arabic block but is a direction mark that's dropped, not shaped: it never
     // makes text drawable, nor (with the face) undrawable.
-    assert!(add_content(&mut doc, 0, &Content::Text(arabic("\u{061C}\u{e005}"))).is_err());
+    assert!(add_content(&mut doc, 0, &Content::Text(arabic("\u{061C}\u{fdd5}"))).is_err());
     if halopdf_fonts::arabic_has('م') {
         add_content(&mut doc, 0, &Content::Text(arabic("مرحبا Hello"))).unwrap();
         add_content(&mut doc, 0, &Content::Text(arabic("\u{061C}Hello"))).unwrap();
-        for text in ["مرحبا \u{e005}", "\u{061C}\u{e005}"] {
+        for text in ["مرحبا \u{fdd5}", "\u{061C}\u{fdd5}"] {
             let err = add_content(&mut doc, 0, &Content::Text(arabic(text))).unwrap_err().to_string();
-            assert!(err.contains("U+E005"), "{text:?}: {err}");
+            assert!(err.contains("U+FDD5"), "{text:?}: {err}");
         }
     } else {
         // #403's own refusal says what's missing; the Add-text editor still keeps the draft.
@@ -8679,8 +8702,8 @@ fn page_text_the_standard_fonts_cant_draw_is_refused() {
         // the standard font would write as `?`.
         let n = list_added(&doc).iter().filter(|a| a.page == 0).count();
         add_content(&mut doc, 0, &Content::Text(arabic("x"))).unwrap();
-        let err = update_content(&mut doc, 0, n, &Content::Text(arabic("ب\u{e005}"))).unwrap_err().to_string();
-        assert!(err.contains("U+E005"), "{err}");
+        let err = update_content(&mut doc, 0, n, &Content::Text(arabic("ب\u{fdd5}"))).unwrap_err().to_string();
+        assert!(err.contains("U+FDD5"), "{err}");
         update_content(&mut doc, 0, n, &Content::Text(arabic("ب"))).unwrap();
     }
 }

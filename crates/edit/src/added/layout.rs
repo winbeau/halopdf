@@ -192,6 +192,7 @@ pub(super) fn is_hebrew(c: char) -> bool {
 /// Whether `c` is drawn by neither the standard font (WinAnsi) nor the bundled Inter face:
 /// the character the Add-text path can't show. `\n` splits lines; other control characters
 /// (a lone `\r`, `\t`'s non-tab siblings) are drawn as `?` and don't count as face coverage.
+/// An installed font never counts: what it draws is display-only and would not be in the file.
 fn undrawable_char(c: char) -> bool {
     if !halopdf_fonts::win_ansi_encodable(c) && (0..=0x1f).contains(&u32::from(c)) && c != '\n' {
         return true;
@@ -199,10 +200,7 @@ fn undrawable_char(c: char) -> bool {
     if halopdf_fonts::win_ansi_encodable(c) {
         return false;
     }
-    if halopdf_fonts::document_latin_fonts(false).into_iter().next().is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string())) {
-        return false;
-    }
-    !halopdf_fonts::system_cjk_fallback_face(false, false).is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
+    !halopdf_fonts::document_latin_fonts(false).into_iter().next().is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
 }
 
 /// The first character of `t` that would be drawn as `?`: outside WinAnsiEncoding and not drawn

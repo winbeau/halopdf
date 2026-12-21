@@ -135,6 +135,32 @@ pub fn document_japanese_fonts_for_style(serif: bool, bold: bool) -> Vec<&'stati
     document_faces(CRAFT_FONTS, serif, bold)
 }
 
+/// The craft-fonts faces that can stand in for CJK text written into a PDF, as the faces of the text's own
+/// language (the `Kore` face for Korean text, the `Jpan` faces of [`document_japanese_fonts_for_style`]
+/// otherwise) and the faces of the other languages (`Hans`: Noto Sans CJK SC and LXGW WenKai Lite, and the
+/// rest), each best match first. The faces differ in coverage, so a caller takes the first that has every
+/// glyph it needs; the bundled Latin face ([`document_latin_fonts`]) belongs between the two lists, as the
+/// Chinese faces also have Cyrillic letters (қ) that the Japanese ones lack and Inter should keep.
+/// Installed system faces are display-only (`HALOPDF_SYSTEM_FONTS`) and never listed, so what is written
+/// needs no font of the machine. Both lists are empty without craft-fonts.
+pub fn document_cjk_fonts_for_style(serif: bool, bold: bool, korean: bool) -> (Vec<&'static EmbeddedFace>, Vec<&'static EmbeddedFace>) {
+    cjk_document_faces(CRAFT_FONTS, serif, bold, korean)
+}
+
+fn cjk_document_faces(faces: &[EmbeddedFace], serif: bool, bold: bool, korean: bool) -> (Vec<&EmbeddedFace>, Vec<&EmbeddedFace>) {
+    let japanese = document_faces(faces, serif, bold);
+    let chinese: Vec<&EmbeddedFace> = faces.iter().filter(|f| f.has_script("Hans")).collect();
+    let hangul: Vec<&EmbeddedFace> = faces.iter().filter(|f| f.has_script("Kore")).collect();
+    let [own, others @ ..] = if korean { [hangul, japanese, chinese] } else { [japanese, chinese, hangul] };
+    let mut other: Vec<&EmbeddedFace> = Vec::new();
+    for face in others.into_iter().flatten() {
+        if !own.iter().chain(&other).any(|f| std::ptr::eq(*f, face)) {
+            other.push(face);
+        }
+    }
+    (own, other)
+}
+
 /// The scripts the bundled Inter faces are for.
 static LATIN_SCRIPTS: &[&str] = &["Latn", "Cyrl", "Grek"];
 
@@ -163,153 +189,6 @@ static INTER_SEMIBOLD_FACE: EmbeddedFace = EmbeddedFace {
 /// SemiBold for bold text. Present in every build, crafted ones included.
 pub fn document_latin_fonts(bold: bool) -> Vec<&'static EmbeddedFace> {
     vec![if bold { &INTER_SEMIBOLD_FACE } else { &INTER_REGULAR_FACE }]
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-static SYSTEM_CJK_SCRIPTS: &[&str] = &["Hans", "Hant", "Jpan", "Kore"];
-
-/// Lazily load an installed system CJK face (extracted to standalone SFNT bytes) for writing
-/// CJK text into PDFs when `CRAFT_FONTS` has no suitable face or for Simplified Chinese editing.
-/// Returns empty when `HALOPDF_SYSTEM_FONTS=0` or on WebAssembly.
-pub fn system_cjk_fallback_faces(serif: bool, bold: bool) -> Vec<&'static EmbeddedFace> {
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (serif, bold);
-        Vec::new()
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        if std::env::var_os("HALOPDF_SYSTEM_FONTS").is_some_and(|v| v == "0") {
-            return Vec::new();
-        }
-        use std::sync::OnceLock;
-        static SANS_REG: OnceLock<Vec<&'static EmbeddedFace>> = OnceLock::new();
-        static SANS_BOLD: OnceLock<Vec<&'static EmbeddedFace>> = OnceLock::new();
-        static SERIF_REG: OnceLock<Vec<&'static EmbeddedFace>> = OnceLock::new();
-        static SERIF_BOLD: OnceLock<Vec<&'static EmbeddedFace>> = OnceLock::new();
-        let slot = match (serif, bold) {
-            (false, false) => &SANS_REG,
-            (false, true) => &SANS_BOLD,
-            (true, false) => &SERIF_REG,
-            (true, true) => &SERIF_BOLD,
-        };
-        slot.get_or_init(|| load_system_cjk_faces(serif, bold)).clone()
-    }
-}
-
-/// First available system CJK fallback face for the requested style.
-pub fn system_cjk_fallback_face(serif: bool, bold: bool) -> Option<&'static EmbeddedFace> {
-    system_cjk_fallback_faces(serif, bold).into_iter().next()
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn load_system_cjk_faces(serif: bool, bold: bool) -> Vec<&'static EmbeddedFace> {
-    use std::path::PathBuf;
-    let mut paths: Vec<PathBuf> = Vec::new();
-    if cfg!(target_os = "macos") {
-        let user_fonts = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Fonts"));
-        if serif {
-            paths.push(PathBuf::from("/System/Library/Fonts/Supplemental/Songti.ttc"));
-            if let Some(ref dir) = user_fonts {
-                paths.push(dir.join("方正小标宋_GBK.TTF"));
-                paths.push(dir.join("方正仿宋_GBK.TTF"));
-                paths.push(dir.join("方正楷体_GBK.TTF"));
-            }
-            paths.push(PathBuf::from("/System/Library/Fonts/Hiragino Sans GB.ttc"));
-            paths.push(PathBuf::from("/System/Library/Fonts/STHeiti Medium.ttc"));
-            paths.push(PathBuf::from("/System/Library/Fonts/STHeiti Light.ttc"));
-        } else {
-            paths.push(PathBuf::from("/System/Library/Fonts/Hiragino Sans GB.ttc"));
-            if let Some(ref dir) = user_fonts {
-                paths.push(dir.join("方正黑体_GBK.TTF"));
-            }
-            paths.push(PathBuf::from("/System/Library/Fonts/STHeiti Medium.ttc"));
-            paths.push(PathBuf::from("/System/Library/Fonts/STHeiti Light.ttc"));
-            paths.push(PathBuf::from("/System/Library/Fonts/Supplemental/Songti.ttc"));
-        }
-        paths.push(PathBuf::from("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"));
-    } else if cfg!(windows) {
-        let dir = std::env::var_os("WINDIR").map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from).join("Fonts");
-        let names: &[&str] = if serif { &["simsun.ttc", "msyh.ttc"] } else { &["msyh.ttc", "simhei.ttf", "simsun.ttc"] };
-        paths.extend(names.iter().map(|n| dir.join(n)));
-    } else {
-        for p in [
-            "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-            "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
-            "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        ] {
-            paths.push(PathBuf::from(p));
-        }
-    }
-
-    let mut out = Vec::new();
-    for path in paths {
-        if out.len() >= 2 {
-            break;
-        }
-        if let Some(face) = load_one_system_cjk(&path, bold) {
-            out.push(face);
-        }
-    }
-    out
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn load_one_system_cjk(path: &std::path::Path, bold: bool) -> Option<&'static EmbeddedFace> {
-    use skrifa::{MetadataProvider as _, string::StringId};
-    let meta = std::fs::metadata(path).ok()?;
-    if !meta.is_file() || meta.len() > crate::embedding::MAX_COLLECTION_BYTES as u64 {
-        return None;
-    }
-    let raw = std::fs::read(path).ok()?;
-    let idx = if crate::embedding::is_collection(&raw) { pick_cjk_collection_face(&raw, bold)? } else { 0 };
-    let extracted = crate::embedding::standalone_face(&raw, idx).ok()?.into_owned();
-    crate::embedding::validate(&extracted).ok()?;
-    let font = skrifa::FontRef::new(&extracted).ok()?;
-    font.charmap().map('中')?;
-    let family = font.localized_strings(StringId::FAMILY_NAME).english_or_first().map_or_else(|| "SystemCJK".to_owned(), |s| s.to_string());
-    let family_static: &'static str = Box::leak(family.into_boxed_str());
-    let style_static: &'static str = if bold { "Bold" } else { "Regular" };
-    let bytes_static: &'static [u8] = Box::leak(extracted.into_boxed_slice());
-    Some(Box::leak(Box::new(EmbeddedFace {
-        family: family_static,
-        style: style_static,
-        scripts: SYSTEM_CJK_SCRIPTS,
-        index: 0,
-        bytes: bytes_static,
-        role: None,
-    })))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn pick_cjk_collection_face(bytes: &[u8], bold: bool) -> Option<u32> {
-    use skrifa::{MetadataProvider as _, raw::TableProvider as _, string::StringId};
-    let count = crate::embedding::collection_face_count(bytes).min(64);
-    let mut best: Option<(u32, u32)> = None;
-    for index in 0..count {
-        let Ok(font) = skrifa::FontRef::from_index(bytes, index) else { continue };
-        if font.fvar().is_ok() || (font.glyf().is_err() && font.cff().is_err()) {
-            continue;
-        }
-        if font.charmap().map('欢').is_none() || font.charmap().map('中').is_none() {
-            continue;
-        }
-        let family = font.localized_strings(StringId::FAMILY_NAME).map(|s| s.to_string()).collect::<Vec<_>>().join(" ");
-        let style = font.localized_strings(StringId::SUBFAMILY_NAME).map(|s| s.to_string()).collect::<Vec<_>>().join(" ").to_ascii_lowercase();
-        let mut score = 1u32;
-        if family.contains("SC") || family.contains("GB") || family.contains("简") {
-            score += 4;
-        }
-        let weighty = style.contains("bold") || style.contains("semibold") || style.contains("w6") || style.contains("medium");
-        let plain = style.is_empty() || style.contains("regular") || style.contains("normal") || style.contains("w3");
-        if (bold && weighty) || (!bold && plain) {
-            score += 2;
-        }
-        if best.is_none_or(|(_, s)| score > s) {
-            best = Some((index, score));
-        }
-    }
-    best.map(|(i, _)| i)
 }
 
 fn document_face(faces: &[EmbeddedFace], serif: bool, bold: bool) -> Option<&EmbeddedFace> {
@@ -370,6 +249,30 @@ pub static SHIPPORI_MINCHO: Option<&[u8]> = find("Shippori Mincho", "Regular");
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cjk_document_faces_lead_with_the_texts_own_language() {
+        static BYTES: &[u8] = b"fake";
+        static JPAN_LATN: &[&str] = &["Jpan", "Latn"];
+        static HANS_LATN: &[&str] = &["Hans", "Latn"];
+        static KORE: &[&str] = &["Hang", "Kore"];
+        let face = |family, scripts| EmbeddedFace { family, style: "Regular", scripts, index: 0, bytes: BYTES, role: None };
+        let faces =
+            [face("Noto Sans CJK SC", HANS_LATN), face("BIZ UDPGothic", JPAN_LATN), face("NanumGothic", KORE), face("Shippori Mincho", JPAN_LATN)];
+        let families = |serif, korean| {
+            let (own, other) = cjk_document_faces(&faces, serif, false, korean);
+            let names = |list: Vec<&EmbeddedFace>| list.iter().map(|f| f.family).collect::<Vec<_>>();
+            (names(own), names(other))
+        };
+        // Japanese and unmarked text: the Japanese faces, then Simplified Chinese, then Korean.
+        assert_eq!(families(false, false), (vec!["BIZ UDPGothic", "Shippori Mincho"], vec!["Noto Sans CJK SC", "NanumGothic"]));
+        assert_eq!(families(true, false), (vec!["Shippori Mincho", "BIZ UDPGothic"], vec!["Noto Sans CJK SC", "NanumGothic"]));
+        // Korean text: its own face first, every face once.
+        assert_eq!(families(false, true), (vec!["NanumGothic"], vec!["BIZ UDPGothic", "Shippori Mincho", "Noto Sans CJK SC"]));
+        // None without craft-fonts' faces.
+        let (own, other) = cjk_document_faces(&[], false, false, true);
+        assert!(own.is_empty() && other.is_empty());
+    }
 
     #[test]
     fn cjk_fallback_order_follows_the_ui_language() {

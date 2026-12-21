@@ -32,7 +32,8 @@ pub enum ShapedScript {
     /// ([`crate::document_latin_fonts`]), which every build has: for the ones WinAnsiEncoding
     /// lacks, beside the standard font that draws the rest.
     Latin,
-    /// CJK characters drawn from an installed system CJK face (or bundled craft-fonts Japanese face).
+    /// CJK characters drawn from the craft-fonts Japanese face. An installed system face is
+    /// display-only and never written into a PDF.
     Cjk,
 }
 
@@ -43,7 +44,7 @@ impl ShapedScript {
             Self::Hebrew => crate::document_hebrew_font(false),
             Self::Thai => crate::document_thai_font(),
             Self::Latin => crate::document_latin_fonts(false).into_iter().next(),
-            Self::Cjk => crate::system_cjk_fallback_face(false, false).or_else(crate::document_japanese_font),
+            Self::Cjk => crate::document_japanese_font(),
         }
     }
 }
@@ -115,12 +116,12 @@ pub fn shape_latin(text: &str) -> Result<Vec<ShapedCluster>, GlyphError> {
     shape_script(text, false, ShapedScript::Latin)
 }
 
-/// Whether the CJK fallback face has a glyph for `c`.
+/// Whether the CJK document face (craft-fonts' Japanese one) has a glyph for `c`.
 pub fn cjk_has(c: char) -> bool {
     face(ShapedScript::Cjk).is_some_and(|(font, _)| font.charmap().map(c).is_some_and(|g| g.to_u32() != 0))
 }
 
-/// Shape a left-to-right CJK run with the fallback CJK face.
+/// Shape a left-to-right CJK run with the CJK document face.
 pub fn shape_cjk(text: &str) -> Result<Vec<ShapedCluster>, GlyphError> {
     shape_script(text, false, ShapedScript::Cjk)
 }

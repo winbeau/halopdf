@@ -2967,49 +2967,52 @@ fn drawings_resize_by_scaling_their_strokes() {
 /// drawn). A comment another program drew with a font that has those characters keeps that
 /// appearance: a restyle is refused rather than replace it with `?`, while new text is taken.
 ///
-/// The samples are private-use characters: no face has a glyph for them, where CJK is drawn by craft-fonts' Japanese face
-/// or a system face when one has it.
+/// The samples are noncharacters: no face has a glyph for them, where CJK is drawn by craft-fonts' Japanese face and
+/// Greek and Cyrillic by the bundled Inter (which has glyphs in the private-use area too).
 #[test]
 fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
     let mut doc = fixture();
     let mark = |doc: &Document, i: usize| halopdf_fonts::undrawn_mark(&list(doc, 0)[i]);
     let mut boxed = new(0, Shape::TextBox { rect: [100.0, 600.0, 300.0, 650.0], font_size: 12.0 });
-    boxed.contents = "\u{e000}\u{e001} Ada".into();
+    boxed.contents = "\u{fdd0}\u{fdd1} Ada".into();
     let t = add_annotation(&mut doc, &boxed, &meta("t")).unwrap();
-    assert_eq!(text(&list(&doc, 0)[t], b"Contents"), "\u{e000}\u{e001} Ada");
+    assert_eq!(text(&list(&doc, 0)[t], b"Contents"), "\u{fdd0}\u{fdd1} Ada");
     assert!(ap_content(&doc, &list(&doc, 0)[t]).contains("(?? Ada)"), "{}", ap_content(&doc, &list(&doc, 0)[t]));
-    assert_eq!(mark(&doc, t), Some('\u{e000}'));
+    assert_eq!(mark(&doc, t), Some('\u{fdd0}'));
     let typed = Shape::Typewriter { rect: [100.0, 700.0, 200.0, 716.0], font_size: 11.0 };
     let f = add_annotation(
         &mut doc,
-        &NewAnnotation { page: 0, style: Style::default_for(&typed), shape: typed, contents: "\u{e002}\u{e003}".into(), author: "Ada".into() },
+        &NewAnnotation { page: 0, style: Style::default_for(&typed), shape: typed, contents: "\u{fdd2}\u{fdd3}".into(), author: "Ada".into() },
         &meta("x"),
     )
     .unwrap();
-    assert_eq!(mark(&doc, f), Some('\u{e002}'));
-    let stamp =
-        Shape::Stamp { rect: [100.0, 100.0, 260.0, 142.0], stamp: StampKind::DynApproved, by: Some("By \u{e002}\u{e003} at 2:14 pm, Oct 02, 2026".into()) };
+    assert_eq!(mark(&doc, f), Some('\u{fdd2}'));
+    let stamp = Shape::Stamp {
+        rect: [100.0, 100.0, 260.0, 142.0],
+        stamp: StampKind::DynApproved,
+        by: Some("By \u{fdd2}\u{fdd3} at 2:14 pm, Oct 02, 2026".into()),
+    };
     let s = add_annotation(
         &mut doc,
-        &NewAnnotation { page: 0, style: Style::default_for(&stamp), shape: stamp, contents: String::new(), author: "\u{e002}\u{e003}".into() },
+        &NewAnnotation { page: 0, style: Style::default_for(&stamp), shape: stamp, contents: String::new(), author: "\u{fdd2}\u{fdd3}".into() },
         &meta("s"),
     )
     .unwrap();
-    assert_eq!(mark(&doc, s), Some('\u{e002}'));
+    assert_eq!(mark(&doc, s), Some('\u{fdd2}'));
     // Our own `?` appearance is redrawn on a restyle; Western European text clears the mark.
     set_style(&mut doc, 0, t, StyleChange::new(Some([1.0, 0.0, 0.0]), None, None, None), &meta("")).unwrap();
-    assert_eq!(mark(&doc, t), Some('\u{e000}'));
+    assert_eq!(mark(&doc, t), Some('\u{fdd0}'));
     set_contents(&mut doc, 0, t, "Zürich —\nGenève", &meta("")).unwrap();
     assert_eq!(mark(&doc, t), None);
-    set_contents(&mut doc, 0, t, "\u{e000}\u{e001}", &meta("")).unwrap();
-    assert_eq!((text(&list(&doc, 0)[t], b"Contents").as_str(), mark(&doc, t)), ("\u{e000}\u{e001}", Some('\u{e000}')));
-    // A text box another program drew (with a font that has U+E004): a restyle keeps that appearance.
+    set_contents(&mut doc, 0, t, "\u{fdd0}\u{fdd1}", &meta("")).unwrap();
+    assert_eq!((text(&list(&doc, 0)[t], b"Contents").as_str(), mark(&doc, t)), ("\u{fdd0}\u{fdd1}", Some('\u{fdd0}')));
+    // A text box another program drew (with a font that has U+FDD4): a restyle keeps that appearance.
     let mut foreign = Dict::new();
     foreign.set(b"Type".to_vec(), Object::name("Annot"));
     foreign.set(b"Subtype".to_vec(), Object::name("FreeText"));
     foreign.set(b"Rect".to_vec(), Object::Array([100.0, 400.0, 300.0, 430.0].iter().map(|v| Object::Real(*v)).collect()));
     foreign.set(b"DA".to_vec(), PdfString::literal(b"0 g /Helv 12 Tf".to_vec()));
-    foreign.set(b"Contents".to_vec(), PdfString::text("\u{e004}\u{e005}"));
+    foreign.set(b"Contents".to_vec(), PdfString::text("\u{fdd4}\u{fdd5}"));
     let mut drawn = Dict::new();
     drawn.set(b"Type".to_vec(), Object::name("XObject"));
     drawn.set(b"Subtype".to_vec(), Object::name("Form"));
@@ -3026,21 +3029,21 @@ fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
     let k = list(&doc, 0).len() - 1;
     let before = list(&doc, 0)[k].clone();
     let err = set_style(&mut doc, 0, k, StyleChange::new(Some([1.0, 0.0, 0.0]), Some(0.4), Some(6.0), None), &meta("")).unwrap_err();
-    assert!(matches!(&err, AnnotError::Undrawable(m) if m.contains("can't redraw") && m.contains("\"\u{e004}\" (U+E004)")), "{err:?}");
+    assert!(matches!(&err, AnnotError::Undrawable(m) if m.contains("can't redraw") && m.contains(&format!("{:?} (U+FDD4)", "\u{fdd4}"))), "{err:?}");
     assert_eq!(list(&doc, 0)[k], before, "a refused restyle keeps the colour, opacity, width and appearance");
     let err = set_rect(&mut doc, 0, k, [40.0, 40.0, 180.0, 90.0], &meta("")).unwrap_err();
     assert!(matches!(&err, AnnotError::Undrawable(_)), "{err:?}");
     assert_eq!(list(&doc, 0)[k], before, "a refused resize keeps the rectangle");
     // New text from the user is taken (and marked), as for any comment.
-    set_contents(&mut doc, 0, k, "\u{e004}\u{e005}\u{e006}\u{e007}", &meta("")).unwrap();
-    assert_eq!(mark(&doc, k), Some('\u{e004}'));
+    set_contents(&mut doc, 0, k, "\u{fdd4}\u{fdd5}\u{fdd6}\u{fdd7}", &meta("")).unwrap();
+    assert_eq!(mark(&doc, k), Some('\u{fdd4}'));
     // One without an appearance is shown in the display copy only; drawing it marks it.
     let mut bare = Dict::new();
     bare.set(b"Type".to_vec(), Object::name("Annot"));
     bare.set(b"Subtype".to_vec(), Object::name("FreeText"));
     bare.set(b"Rect".to_vec(), Object::Array([100.0, 300.0, 300.0, 330.0].iter().map(|v| Object::Real(*v)).collect()));
     bare.set(b"DA".to_vec(), PdfString::literal(b"0 g /Helv 12 Tf".to_vec()));
-    bare.set(b"Contents".to_vec(), PdfString::text("\u{e004}\u{e005}"));
+    bare.set(b"Contents".to_vec(), PdfString::text("\u{fdd4}\u{fdd5}"));
     let b = doc.add(Object::Dict(bare));
     let mut on_page = annots(&doc, page);
     on_page.push(Object::Ref(b));
@@ -3049,10 +3052,10 @@ fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
     assert!(shown.get(b).as_dict().unwrap().contains(b"AP"), "displayed anyway");
     assert!(!doc.get(b).as_dict().unwrap().contains(b"AP"), "the document itself is unchanged");
     set_appearance(&mut doc, b).unwrap();
-    assert_eq!(doc.get(b).as_dict().and_then(halopdf_fonts::undrawn_mark), Some('\u{e004}'));
+    assert_eq!(doc.get(b).as_dict().and_then(halopdf_fonts::undrawn_mark), Some('\u{fdd4}'));
     // Kept through a save.
     let doc = reopen(&doc);
-    assert_eq!(text(&list(&doc, 0)[t], b"Contents"), "\u{e000}\u{e001}");
+    assert_eq!(text(&list(&doc, 0)[t], b"Contents"), "\u{fdd0}\u{fdd1}");
 }
 
 /// Content edits rebuild the display copy on every commit but leave annotations alone: the

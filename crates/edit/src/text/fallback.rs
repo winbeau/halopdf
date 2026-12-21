@@ -337,6 +337,9 @@ fn needs_japanese(ch: char) -> bool {
 /// what the writer can do about it. A CJK character without a Japanese face in the build is about
 /// that build input, which is the one answer that changes it.
 pub(crate) fn no_glyph_for(face: &EmbeddedFace, ch: char) -> EditError {
+    if is_hangul(ch) && !halopdf_fonts::CRAFT_FONTS.iter().any(|f| f.has_script("Kore")) {
+        return no_korean_font(ch);
+    }
     if needs_japanese(ch) && halopdf_fonts::document_japanese_font().is_none() {
         return no_japanese_font();
     }
@@ -345,6 +348,16 @@ pub(crate) fn no_glyph_for(face: &EmbeddedFace, ch: char) -> EditError {
          choose a font that has it (Load font… or Installed fonts…), or use an official release, which includes \
          HaloPDF's fallback fonts (to build them in, set CRAFT_FONTS_DIR to a craft-fonts checkout)",
         face.family,
+        u32::from(ch)
+    ))
+}
+
+/// This build has no Korean face to draw replacement text with: the character, and the fonts that would.
+fn no_korean_font(ch: char) -> EditError {
+    EditError::Invalid(format!(
+        "{ch} (U+{:04X}) needs HaloPDF's Korean fallback font (NanumGothic), which this build doesn't include \
+         (official releases do; to build it in, set CRAFT_FONTS_DIR to a craft-fonts checkout), or a font that has it: \
+         choose one with Load font…",
         u32::from(ch)
     ))
 }
@@ -376,18 +389,25 @@ fn no_hebrew_font() -> EditError {
     )
 }
 
+/// Hangul: the syllables, the jamo and the compatibility and half-width jamo.
+fn is_hangul(ch: char) -> bool {
+    matches!(u32::from(ch), 0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xFFA0..=0xFFDC)
+}
+
 /// The faces a Type 3 replacement may draw `text` with, best first. Text with Hebrew takes the
-/// Hebrew face first (its Latin and digits too, so a line keeps one look), then the Japanese faces
-/// and the bundled Latin one for anything it lacks; other text takes the Japanese faces, and the
-/// bundled Latin face behind them, which covers the Latin, Greek and Cyrillic letters they lack
-/// (#2593: the Japanese faces have no қ, ғ, ҳ, ә, ө, ү, ұ or һ).
+/// Hebrew face first (its Latin and digits too, so a line keeps one look), then the faces below
+/// for anything it lacks. Other text takes the faces of its own language (the Japanese faces, or the
+/// Korean one for text with Hangul), the bundled Latin face behind them, which covers the Latin, Greek
+/// and Cyrillic letters they lack (#2593: the Japanese faces have no қ, ғ, ҳ, ә, ө, ү, ұ or һ), and
+/// the other languages' faces last (Simplified Chinese: Noto Sans CJK SC, LXGW WenKai Lite). All are
+/// craft-fonts' or bundled: an installed font is display-only, so it never draws what is written, and a
+/// character no face here has is refused.
 pub(crate) fn type3_faces(text: &str, family: crate::added::Family, bold: bool) -> Result<(Vec<&'static EmbeddedFace>, bool), EditError> {
     let serif = family == crate::added::Family::Times;
-    let japanese = halopdf_fonts::document_japanese_fonts_for_style(serif, bold);
-    let system_cjk = halopdf_fonts::system_cjk_fallback_faces(serif, bold);
-    let latin = halopdf_fonts::document_latin_fonts(bold);
+    let (own, other) = halopdf_fonts::document_cjk_fonts_for_style(serif, bold, text.chars().any(is_hangul));
+    let cjk = own.into_iter().chain(halopdf_fonts::document_latin_fonts(bold)).chain(other);
     if !text.chars().any(crate::bidi::is_hebrew) {
-        return Ok((system_cjk.into_iter().chain(japanese).chain(latin).collect(), false));
+        return Ok((cjk.collect(), false));
     }
     // Points are drawn on their letter with the font's positioning, which a one-glyph-per-
     // character Type 3 font can't do; refuse rather than print them beside the letter.
@@ -395,7 +415,7 @@ pub(crate) fn type3_faces(text: &str, family: crate::added::Family, bold: bool) 
         return Err(EditError::Invalid("Hebrew points (niqqud) can't be written into a PDF yet; type the text without them".into()));
     }
     let hebrew = halopdf_fonts::document_hebrew_font(bold).ok_or_else(no_hebrew_font)?;
-    Ok((std::iter::once(hebrew).chain(system_cjk).chain(japanese).chain(latin).collect(), true))
+    Ok((std::iter::once(hebrew).chain(cjk).collect(), true))
 }
 
 pub(super) fn type3_font(

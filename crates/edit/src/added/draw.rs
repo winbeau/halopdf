@@ -275,22 +275,7 @@ fn seed_full_fonts(fonts: &mut Dict, taken: &Dict) {
     }
 }
 
-/// Whether `t` needs the system CJK fallback face (characters neither WinAnsi nor bundled Inter cover,
-/// but the installed system CJK face does).
-fn needs_cjk_face(t: &AddedText) -> bool {
-    let Some(cjk) = halopdf_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold) else {
-        return false;
-    };
-    let inter = halopdf_fonts::document_latin_fonts(t.bold).into_iter().next();
-    t.text.chars().any(|c| {
-        !matches!(c, '\n' | '\r')
-            && !halopdf_fonts::win_ansi_encodable(c)
-            && !inter.is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
-            && halopdf_fonts::embedding::covers(cjk.bytes, &c.to_string())
-    })
-}
-
-/// Draw `t` with the bundled Inter face, or a system CJK fallback face when `cjk` is true.
+/// Draw `t` embedded in full with `face`, one of the bundled faces.
 fn draw_embedded_fallback_face(
     doc: &mut Document,
     t: &AddedText,
@@ -459,11 +444,6 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
                 res.set(b"Font".to_vec(), Object::Dict(fonts));
                 out.extend_from_slice(b"Q\n");
                 return Ok(DrawnItem { stream: out, resources: res, custom_rect: None });
-            }
-            if needs_cjk_face(t)
-                && let Some(face) = halopdf_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold)
-            {
-                return draw_embedded_fallback_face(doc, t, taken, out, face);
             }
             if needs_inter_face(t) {
                 return draw_inter_face(doc, t, taken, out);
