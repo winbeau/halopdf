@@ -56,10 +56,11 @@
 - 来源：npm 包 `@fluentui/svg-icons`，核对时的版本是 1.1.348，MIT。只把用到的 SVG 放进 `assets/icons/`，登记来源，并在 `NOTICE` 里保留微软的版权声明。
 - 做法：`regular` 线条版画成深灰，下面垫一层同名 `filled` 版作填色，得到 Word 功能区那种双色效果。填色默认淡蓝；新增、通过类用绿色，页眉页脚、收藏、打开、高亮用橙色，删除、清除用红色。文字格式、对齐、箭头这类只用线条。填色取自主题，深色模式另配。
 - 尺寸：大按钮用 24 或 28 的原稿，小按钮用 16 或 20 的原稿，不要拿一张图硬缩放。
-- 库里没有合适的，按同样的线宽、圆角和填色自己画：涂黑、图章、水印、贝茨编号、字符间距、下拉列表字段。
-- 每个按钮对应哪个图标见 [data/icon-map.txt](data/icon-map.txt)。它是初稿，含义不贴切的可以换，换了就更新这张表。
+- 库里没有合适的已经按同样风格画好，在 [icons/](icons/)：15 个转换图标（`conv-*`），以及涂黑、图章、水印、贝茨编号、字符间距、下拉列表字段（`own-*`）。它们是 32 px 的彩色原稿，不能按现在的单色方式染色。U2 把它们移到 `assets/icons/`，替换同名旧图，并删掉 `icons/` 目录；深色模式的颜色也在 U2 里配。
+- 对应关系见 [data/icon-map.txt](data/icon-map.txt)：前半是按钮，后半是代码里现在用到的全部 158 个图标名。它是初稿，含义不贴切的可以换，换了就更新这张表。
 - 全部换完后，删掉不再使用的 Lucide 图标和登记。同一界面里不混用两套图标。
 - 最近文件列表里的 PDF 文件图标用 `assets/app-icon/halopdf-document.svg`。
+- “关于”窗口里的应用图标现在只有约 16 pt，U6 改成 64 pt。
 
 ### 选项卡内容
 只放真正可用的命令。同一个命令不在同一选项卡出现两次。
@@ -120,7 +121,7 @@ F3 之后开始，与 T1 至 T4 可以同时进行，因为它们不动界面。
 | 编号 | 任务 | 模型 | 依赖 | 范围 |
 |---|---|---|---|---|
 | U1 | 主题与基础组件 | opus | F3 | `theme.rs`，`vendor/craft-libs` 的 `menu/src/ribbon*`、`ui-widgets` 的按钮、弹出菜单、滑块、对话框外框 |
-| U2 | 换成 Fluent 双色图标，补画缺的六个 | sonnet | U1 定好格式 | `assets/icons/`、`icons.rs`、`ATTRIBUTION.toml` |
+| U2 | 换成 Fluent 双色图标，装上已画好的 21 个 | sonnet | U1 定好格式 | `assets/icons/`、`icons.rs`、`ATTRIBUTION.toml` |
 | U3 | 标题栏、功能区、菜单、快捷键 | opus | U1 | `chrome/`、`menus.rs`、`menus/`、`crates/engine/src/commands.rs` |
 | U4 | 开始窗口 | sonnet | U1 | `home.rs`、`home/`、`ui-shell/src/shell/start.rs` |
 | U5 | 改文字的体验 | opus | U3 | `tools/edit_text_ui*`、`panels/format_text_ui.rs`、`editing*`，"开始"里的字体和段落两组 |
