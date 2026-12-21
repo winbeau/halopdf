@@ -104,7 +104,6 @@ pub(crate) mod icons;
 pub(crate) mod notices;
 mod persist;
 mod platform;
-#[cfg(not(target_arch = "wasm32"))]
 mod state;
 mod theme;
 mod tools;
