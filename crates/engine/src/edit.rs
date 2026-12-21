@@ -5,9 +5,8 @@ use std::sync::Arc;
 use crate::{
     AddedContent, AddedText, Background, BorderShape, BoxSpec, EditError, FieldProps, FieldValue, FillMark, Hairlines, HeaderFooter, Hidden,
     ImageEdit, InitialView, Label, LineEnding, LinkAction, LinkStyle, MarkFile, MarkKind, Markup, NewAnnotation, NewField, NoteIcon, ObjectTarget,
-    PageBox, PrinterMarks, Protection, ReviewState, Rgb, Shape, Standard, Style, TabOrder, TransitionSpec, Watermark, a11y, copy_image,
-    decode_data_file, embed_image, field_table, fit_picture, image_content_type, is_xfa_data_file, js, mark_source, measure, model_poster, strip_xfa,
-    unrestricted, xfa, xfa_after_data_change,
+    PageBox, PrinterMarks, Protection, ReviewState, Rgb, Shape, Standard, Style, TabOrder, TransitionSpec, Watermark, a11y, copy_image, embed_image,
+    field_table, fit_picture, mark_source, measure, model_poster, unrestricted,
 };
 
 mod labels;
@@ -495,16 +494,10 @@ pub enum Edit {
     RemoveStandardId {
         standard: Standard,
     },
-    /// What a script (button or console) changed in form fields: values, appearance colours,
+    /// Several changes to form fields as one step: values, appearance colours,
     /// read-only, required and visibility.
     ApplyScriptChanges {
         changes: Vec<halopdf_forms::FieldChange>,
-    },
-    /// An XFA form's scripted event (a button's `click`, say) on the object at `som`: what the
-    /// script changes (values, rows, visibility) is applied and the form laid out again.
-    XfaEvent {
-        som: String,
-        activity: String,
     },
     /// Scan & OCR ▸ Recognize text: put recognised words on `page` as invisible text over the
     /// image (from [`ocr::OcrJob::run`](crate::ocr::OcrJob::run)).
@@ -706,11 +699,6 @@ pub enum Edit {
     },
     /// Sanitize Document: every category, then a full rewrite on save.
     Sanitize,
-    /// An XFA form made an ordinary (static) PDF form: the XFA packets, `/NeedsRendering` and
-    /// HaloPDF's private keys go, the pages as laid out and the fields with their values
-    /// stay, so every viewer shows the same form and none lays it out again. Its scripts no
-    /// longer run.
-    XfaToStatic,
     /// Flatten comments and/or form fields on every page into page content.
     Flatten {
         comments: bool,

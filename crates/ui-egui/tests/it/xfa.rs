@@ -1,12 +1,10 @@
-//! XFA forms (#60): a dynamic form is laid out from its template and says so; a static one takes
-//! its values from the XFA data; one whose template can't be read says that instead of silently
-//! showing a placeholder page.
+//! XFA forms and scripts: HaloPDF supports neither, and says so instead of silently showing a
+//! placeholder page, dropping data or leaving a button without an answer.
 
 use craft::ui::runtime::{env::WindowKey, toast};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-// PLAN: assumed `halopdf_ui_egui::JsDialog` with `Console` (pdf-forms-w17)
-use halopdf_ui_egui::{HaloPdfApp, JsDialog};
+use halopdf_ui_egui::HaloPdfApp;
 
 /// A one-page PDF with a proper xref; `acroform` is the catalog's /AcroForm (or empty), `extra`
 /// more catalog entries, `objects` extra objects numbered from 5.
@@ -55,53 +53,49 @@ fn xfa(h: &Harness<'static, HaloPdfApp>) -> Option<halopdf_render::Xfa> {
 }
 
 #[test]
-fn a_dynamic_xfa_form_is_laid_out_and_filled() {
-    let h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::template(2)));
-    assert_eq!(xfa(&h), Some(halopdf_render::Xfa::Dynamic));
-    h.get_by_label_contains("laid out from its template: 2 pages, 11 fields");
-    let s = h.state();
-    let doc = s.session.get(s.views[0].id).unwrap();
-    assert_eq!(doc.info.pages.len(), 2);
-    assert!(doc.form.iter().any(|f| f.name == "familyName"));
-    // The notice offers the highlight toggle, like any form; highlights are on by default.
-    h.get_by_label("Hide field highlights");
-}
-
-#[test]
-fn a_dynamic_xfa_form_says_when_laying_it_out_took_its_usage_rights_off() {
-    let xdp = halopdf_xfa::fixtures::template(2);
-    let h = open(halopdf_xfa::fixtures::usage_rights_shell(&xdp, "", false));
-    // The note starts its own sentence after the layout's.
-    h.get_by_label_contains("laid out from its template: 2 pages, 11 fields. The form's usage rights were removed");
-}
-
-#[test]
 fn a_dynamic_xfa_form_says_its_page_is_a_placeholder() {
     // No fields, the form lives in the XFA packets (an array of name/stream pairs here), but
     // the packets hold no template: the placeholder page stays, with a notice.
     let h = open(pdf("/AcroForm << /Fields [] /XFA [(template) 5 0 R] >>", "/NeedsRendering true", &[XFA_PACKET]));
     assert_eq!(xfa(&h), Some(halopdf_render::Xfa::Dynamic));
     h.get_by_label_contains("dynamic XFA form");
-    // Without /NeedsRendering, no fields still means nothing to fill but the placeholder.
+    // And without /NeedsRendering, no fields still means nothing to fill but the placeholder.
     let h = open(pdf("/AcroForm << /Fields [] /XFA 5 0 R >>", "", &[XFA_PACKET]));
     assert_eq!(xfa(&h), Some(halopdf_render::Xfa::Dynamic));
 }
 
 #[test]
-fn a_static_xfa_form_is_filled_from_its_data_and_says_so() {
-    let field = "<< /FT /Tx /T (name) /Rect [20 20 200 40] /Type /Annot /Subtype /Widget /P 3 0 R >>";
-    let h = open(pdf("/AcroForm << /Fields [6 0 R] /XFA 5 0 R >>", "", &[XFA_PACKET, field]));
+fn a_hybrid_xfa_form_is_filled_in_as_an_ordinary_form_and_says_what_goes() {
+    let mut h = open(halopdf_testkit::hybrid_xfa_form("<name>Ada</name><note>only here</note>"));
     assert_eq!(xfa(&h), Some(halopdf_render::Xfa::Static));
-    h.get_by_label_contains("XFA data are kept in step");
-    // Values saved in the datasets by another viewer show up in the fields.
-    let h = open(halopdf_xfa::fixtures::static_shell("<form1><page1><name>Ada</name><agree>1</agree></page1></form1>"));
-    let s = h.state();
-    let doc = s.session.get(s.views[0].id).unwrap();
-    assert_eq!(doc.form.iter().find(|f| f.name == "form1[0].page1[0].name[0]").unwrap().value, vec!["Ada".to_string()]);
-    assert_eq!(doc.form.iter().find(|f| f.name == "form1[0].page1[0].agree[0]").unwrap().value, vec!["1".to_string()]);
-    assert!(!doc.dirty);
-    // The highlight toggle (on by default, so it reads "Hide") is still in the notice.
+    h.get_by_label_contains("This form also holds XFA data, which HaloPDF doesn't support.");
+    // Opening it changes nothing, and the highlight toggle (on by default) is still offered.
+    assert!(!document(&h).dirty);
     h.get_by_label("Hide field highlights");
+
+    click_field(&mut h, "form1[0].name[0]");
+    h.event(egui::Event::Text("X".into()));
+    h.run_steps(2);
+    h.key_press(egui::Key::Tab);
+    h.run_steps(4);
+    assert_eq!(xfa(&h), None, "changing a field removes the XFA part");
+    let said = notices(&h);
+    assert!(said.iter().any(|t| t.contains("XFA data was removed") && t.contains("note")), "{said:?}");
+    assert!(!said.iter().any(|t| t.contains("only here")), "a lost value is named, not shown: {said:?}");
+    assert!(h.query_by_label_contains("This form also holds XFA data").is_none(), "the bar goes with the XFA");
+}
+
+#[test]
+fn a_document_with_scripts_says_they_are_not_run() {
+    let form = "/AcroForm << /Fields [5 0 R] >> /OpenAction << /S /JavaScript /JS (app.alert\\('hi'\\);) >>";
+    let button =
+        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 20 200 60] /P 3 0 R /F 4 /A << /S /JavaScript /JS (var a = 1;) >> >>";
+    let mut h = open(pdf(form, "", &[button]));
+    h.get_by_label_contains("This document has scripts. HaloPDF doesn't run them; they stay in the file unchanged.");
+    click_field(&mut h, "go");
+    let said = notices(&h);
+    assert!(said.iter().any(|t| t == "go has a script or action that HaloPDF doesn't run."), "{said:?}");
+    assert!(!document(&h).dirty, "pressing it changes nothing");
 }
 
 #[test]
@@ -132,371 +126,18 @@ fn click_field(h: &mut Harness<'static, HaloPdfApp>, name: &str) {
     h.run_steps(4);
 }
 
-/// Clicking an XFA check box or radio button in the app runs its click script after its change
-/// script; the script's message shows.
-#[test]
-fn xfa_check_box_and_radio_clicks_run_their_click_scripts_in_the_app() {
-    let mut h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::toggle_template()));
-    crate::support::settle(&mut h);
-    // What the scripts have written to the form's log field so far.
-    let log = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "log").and_then(|f| f.value.first().cloned()).unwrap_or_default()
-    };
-    click_field(&mut h, "agree");
-    assert_eq!(log(&h), "change 1;click 1;", "console: {:?}", h.state().js_console.log);
-    assert!(h.query_by_label_contains("Agreed").is_some(), "the click script's message shows");
-    // The second radio button of the group.
-    let p = {
-        let s = h.state();
-        let doc = s.session.get(s.views[0].id).unwrap();
-        let f = doc.form.iter().find(|f| f.name == "answer").expect("the radio group");
-        halopdf_ui_egui::forms_ui::field_screen_rect(&s.views[0], &doc.info, f, 1).expect("on screen").center()
-    };
-    h.hover_at(p);
-    h.run_steps(1);
-    h.drag_at(p);
-    h.run_steps(1);
-    h.drop_at(p);
-    h.run_steps(4);
-    assert!(log(&h).ends_with("group click;no click;no exit;group exit;"), "{}", log(&h));
+fn document<'h>(h: &'h Harness<'static, HaloPdfApp>) -> &'h halopdf_engine::Document {
+    let s = h.state();
+    s.session.get(s.views[0].id).unwrap()
 }
 
-/// Clicking an XFA button in the app runs its click script: one adds a row, another shows its
-/// message as a notice.
-#[test]
-fn xfa_buttons_run_their_scripts_in_the_app() {
-    let mut h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::scripted_template()));
-    crate::support::settle(&mut h);
-    let names = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        s.session.get(s.views[0].id).unwrap().form.iter().map(|f| f.name.clone()).collect::<Vec<_>>()
-    };
-    assert!(!names(&h).iter().any(|n| n == "amount_2"));
-    click_field(&mut h, "addRow");
-    until(&mut h, "the row is added", |h| names(h).iter().any(|n| n == "amount_2"));
-    // The message box shows in a dialog, as an AcroForm script's app.alert does, and OK closes it.
-    click_field(&mut h, "hello");
-    until(&mut h, "the message is shown", |h| h.query_by_label("Hello 2").is_some());
-    h.get_by_label("OK").click();
-    until(&mut h, "OK closes it", |h| h.query_by_label("Hello 2").is_none());
-}
-
-/// Run frames until `done`, for a script running on its worker (the app goes on drawing).
-fn until(h: &mut Harness<'static, HaloPdfApp>, what: &str, done: impl Fn(&Harness<'static, HaloPdfApp>) -> bool) {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
-    while std::time::Instant::now() < deadline {
-        h.run_steps(1);
-        if done(h) {
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-    panic!("{what}: timed out; script console: {:?}", h.state().js_console.log);
-}
-
-/// An XFA button that asks Yes or No shows the question in a dialog while its script waits, and
-/// branches on the button the user picks (#4291): nothing changes while it asks, and Escape
-/// answers No.
-#[test]
-fn an_xfa_buttons_question_is_asked_and_its_answer_used() {
-    let tpl = halopdf_xfa::fixtures::scripted_template().replace(
-        r#"xfa.host.messageBox("Hello " + qty.rawValue);"#,
-        r#"qty.rawValue = xfa.host.messageBox("Clear the order?", "Order form", 2, 2) == 4 ? 0 : 7;"#,
-    );
-    let mut h = open(halopdf_xfa::fixtures::shell(&tpl));
-    crate::support::settle(&mut h);
-    let qty = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        let doc = s.session.get(s.views[0].id).unwrap();
-        doc.form.iter().find(|f| f.name == "qty").and_then(|f| f.value.first().cloned()).unwrap_or_default()
-    };
-    assert_eq!(qty(&h), "2");
-    for (answer, before, want) in [("Yes", "2", "0"), ("No", "0", "7")] {
-        click_field(&mut h, "hello");
-        until(&mut h, "the question is shown", |h| h.query_by_label("Clear the order?").is_some());
-        assert!(h.query_by_label("Order form").is_some());
-        assert_eq!(qty(&h), before, "nothing changes while it asks");
-        h.get_by_label(answer).click();
-        until(&mut h, answer, |h| qty(h) == want);
-        assert!(h.query_by_label("Clear the order?").is_none(), "{answer} closes it");
-    }
-    let id = h.state().views[0].id;
-    h.state_mut()
-        .session
-        .apply(id, halopdf_engine::Edit::SetFieldValue { name: "qty".into(), value: halopdf_engine::FieldValue::Text("5".into()) })
-        .unwrap();
-    h.run_steps(2);
-    click_field(&mut h, "hello");
-    until(&mut h, "the question is shown again", |h| h.query_by_label("Clear the order?").is_some());
-    h.key_press(egui::Key::Escape);
-    until(&mut h, "Escape answers No", |h| qty(h) == "7");
-    assert!(h.query_by_label("Clear the order?").is_none());
-}
-
-/// An XFA click reads no view state: zooming or moving to another page while it asks doesn't
-/// drop it, as it drops an AcroForm script that read them.
-#[test]
-fn an_xfa_click_is_kept_when_the_view_changes_while_it_asks() {
-    let tpl = halopdf_xfa::fixtures::scripted_template().replace(
-        r#"xfa.host.messageBox("Hello " + qty.rawValue);"#,
-        r#"qty.rawValue = xfa.host.messageBox("Clear the order?", "Order form", 2, 2) == 4 ? 0 : 7;"#,
-    );
-    let mut h = open(halopdf_xfa::fixtures::shell(&tpl));
-    crate::support::settle(&mut h);
-    let qty = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        let doc = s.session.get(s.views[0].id).unwrap();
-        doc.form.iter().find(|f| f.name == "qty").and_then(|f| f.value.first().cloned()).unwrap_or_default()
-    };
-    click_field(&mut h, "hello");
-    until(&mut h, "the question is shown", |h| h.query_by_label("Clear the order?").is_some());
-    let zoom = h.state().views[0].zoom();
-    h.state_mut().views[0].view.zoom = zoom * 1.5;
-    h.run_steps(2);
-    h.get_by_label("Yes").click();
-    until(&mut h, "the answer is used", |h| qty(h) == "0");
-}
-
-/// Every way the focus moves (a click, Tab, Shift+Tab, Escape) runs the field it left's exit
-/// script and the field it reached's enter script, changed or not; typing a change and tabbing
-/// out runs the exit once, not twice. A script's message shows as a notice.
-#[test]
-fn xfa_enter_and_exit_scripts_run_whenever_the_focus_moves() {
-    use egui::{Key, Modifiers};
-    let mut h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::focus_template()));
-    crate::support::settle(&mut h);
-    let counts = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        let doc = s.session.get(s.views[0].id).unwrap();
-        let v = |n: &str| doc.form.iter().find(|f| f.name == n).and_then(|f| f.value.first().cloned()).unwrap_or_default();
-        (v("enters"), v("exits"))
-    };
-    let focus = |h: &Harness<'static, HaloPdfApp>| h.state().views[0].session.forms.focus.as_ref().map(|f| f.name.clone());
-    let press = |h: &mut Harness<'static, HaloPdfApp>, modifiers, key| {
-        h.key_press_modifiers(modifiers, key);
-        h.run_steps(4);
-    };
-    click_field(&mut h, "probe");
-    assert_eq!(counts(&h), ("1".into(), "0".into()), "a click in runs the enter");
-    for _ in 0..2 {
-        press(&mut h, Modifiers::NONE, Key::Tab);
-        assert_eq!(focus(&h).as_deref(), Some("quiet"));
-        press(&mut h, Modifiers::SHIFT, Key::Tab);
-        assert_eq!(focus(&h).as_deref(), Some("probe"));
-    }
-    press(&mut h, Modifiers::NONE, Key::Escape);
-    assert_eq!(focus(&h), None);
-    assert_eq!(counts(&h), ("3".into(), "3".into()), "three unchanged visits, three exits; console: {:?}", h.state().js_console.log);
-    // A change typed in: tabbing out runs the exit once.
-    click_field(&mut h, "probe");
-    h.event(egui::Event::Text("typed".into()));
-    h.run_steps(2);
-    press(&mut h, Modifiers::NONE, Key::Tab);
-    assert_eq!(counts(&h), ("4".into(), "4".into()));
-    // Leaving `quiet` shows its message.
-    assert_eq!(focus(&h).as_deref(), Some("quiet"));
-    press(&mut h, Modifiers::NONE, Key::Escape);
-    assert!(h.query_by_label_contains("left quiet").is_some(), "console: {:?}", h.state().js_console.log);
-}
-
-/// An enter script that changes the field it enters (clearing a "Type here") shows in the editor,
-/// so leaving the field keeps the script's value rather than writing the old one back; typing
-/// after it is kept as usual. When the exit of the field left changed it first (`relay` puts the
-/// "Type here" back), the editor follows both scripts and ends on the enter script's value.
-#[test]
-fn an_enter_script_that_changes_its_field_shows_in_the_editor() {
-    use egui::{Key, Modifiers};
-    let mut h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::focus_template()));
-    crate::support::settle(&mut h);
-    let value = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "hint").and_then(|f| f.value.first().cloned()).unwrap_or_default()
-    };
-    assert_eq!(value(&h), "Type here");
-    click_field(&mut h, "hint");
-    assert_eq!(value(&h), "", "the enter script cleared it");
-    assert_eq!(h.state().views[0].session.forms.focus.as_ref().map(|f| f.text.clone()).as_deref(), Some(""), "and the editor shows that");
-    h.key_press_modifiers(Modifiers::NONE, Key::Tab);
-    h.run_steps(4);
-    assert_eq!(value(&h), "", "leaving it doesn't write \"Type here\" back");
-    click_field(&mut h, "hint");
-    for c in "Ann".chars() {
-        crate::support::input::native_input(&mut h, [egui::Event::Text(c.to_string())]);
-    }
-    assert_eq!(h.state().views[0].session.forms.focus.as_ref().map(|f| f.text.as_str()), Some("Ann"), "native typing reaches the active field");
-    h.key_press_modifiers(Modifiers::NONE, Key::Tab);
-    h.run_steps(4);
-    assert_eq!(value(&h), "Ann");
-    // From `relay` back to `hint`: relay's exit puts "Type here" back over "Ann", then hint's enter
-    // clears it. The editor follows both, so it holds the last value, and Tab keeps it.
-    click_field(&mut h, "relay");
-    click_field(&mut h, "hint");
-    assert_eq!(value(&h), "", "relay's exit, then hint's enter");
-    assert_eq!(
-        h.state().views[0].session.forms.focus.as_ref().map(|f| f.text.clone()).as_deref(),
-        Some(""),
-        "the editor holds the enter script's value"
-    );
-    h.key_press_modifiers(Modifiers::NONE, Key::Tab);
-    h.run_steps(4);
-    assert_eq!(value(&h), "");
-}
-
-/// A message an initialize script shows on opening appears at once, and a print request from it
-/// is refused (only a click may print).
-#[test]
-fn messages_from_scripts_run_on_open_show_right_away() {
-    let tpl = halopdf_xfa::fixtures::scripted_template()
-        .replace("if (qty.rawValue === null) qty.rawValue = 2;", r#"xfa.host.messageBox("Welcome to the form"); xfa.host.print();"#);
-    let mut h = open(halopdf_xfa::fixtures::shell(&tpl));
-    h.run_steps(2);
-    assert!(h.query_by_label_contains("Welcome to the form").is_some(), "script console: {:?}", h.state().js_console.log);
-    assert!(!crate::support::dialog_open(&h), "an initialize script can't open the Print dialog");
-    let id = h.state().views[0].id;
-    assert!(h.state_mut().session.take_js_output(id).is_empty(), "nothing waits for the next edit");
-}
-
-/// A script the engine's own limits don't stop (its loops are in nested calls): it runs until
-/// it is abandoned, which turns the form's scripts off.
-const RUNAWAY: &str = "function f() { for (var j = 0; j &lt; 99999; j++) {} } for (var k = 0; k &lt; 5000; k++) f();";
-const SCRIPTS_OFF: &str = "This form's scripts are turned off because one ran too long";
-
-/// The text of every notice card on screen: its title and its message.
-fn shown_notices(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
+/// The texts of the notices on screen.
+fn notices(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
     toast::cards(&h.ctx, &WindowKey::main())
         .into_iter()
-        .flat_map(|card| {
-            let title = card.toast.title.as_ref().map(|t| t.as_str().to_owned());
-            title.into_iter().chain(std::iter::once(card.toast.message.as_str().to_owned()))
+        .map(|card| {
+            let title = card.toast.title.as_ref().map(|t| t.as_str().to_owned()).unwrap_or_default();
+            format!("{title}{}", card.toast.message.as_str())
         })
         .collect()
-}
-
-/// Whether a notice card says the form's scripts are off.
-fn says_scripts_are_off(h: &Harness<'static, HaloPdfApp>) -> bool {
-    shown_notices(h).iter().any(|text| text.contains(SCRIPTS_OFF))
-}
-
-/// The user's close action on every notice card, then the passes that act on it.
-fn dismiss_notices(h: &mut Harness<'static, HaloPdfApp>) {
-    for card in toast::cards(&h.ctx, &WindowKey::main()) {
-        toast::dismiss(&h.ctx, card.id);
-    }
-    h.run_steps(2);
-}
-
-#[test]
-fn a_form_whose_scripts_were_turned_off_at_open_says_so() {
-    let tpl = halopdf_xfa::fixtures::scripted_template().replace("if (qty.rawValue === null) qty.rawValue = 2;", RUNAWAY);
-    let mut h = open(halopdf_xfa::fixtures::shell(&tpl));
-    let id = h.state().views[0].id;
-    assert!(h.state().session.get(id).unwrap().xfa_scripts_off(), "script console: {:?}", h.state().js_console.log);
-    // A toast says so as it happens; the notice bar keeps saying so after the toast is gone.
-    assert!(says_scripts_are_off(&h), "{:?}", shown_notices(&h));
-    dismiss_notices(&mut h);
-    assert!(h.query_by_label_contains(SCRIPTS_OFF).is_some());
-    // The bar leads to the console, where the script's error is.
-    h.get_by_label("JavaScript Console").click();
-    h.run_steps(2);
-    assert_eq!(h.state().js_dialog, Some(JsDialog::Console));
-    assert!(h.state().js_console.log.iter().any(|l| l.contains("abandoned")), "{:?}", h.state().js_console.log);
-}
-
-#[test]
-fn scripts_turned_off_by_a_click_bring_a_closed_notice_bar_back() {
-    let tpl = halopdf_xfa::fixtures::scripted_template().replace(r#"xfa.host.messageBox("Hello " + qty.rawValue);"#, RUNAWAY);
-    let mut h = open(halopdf_xfa::fixtures::shell(&tpl));
-    crate::support::settle(&mut h);
-    // The form opens with its scripts on, and the user closes the notice bar.
-    let id = h.state().views[0].id;
-    assert!(!h.state().session.get(id).unwrap().xfa_scripts_off());
-    assert!(h.query_by_label_contains(SCRIPTS_OFF).is_none() && !says_scripts_are_off(&h));
-    h.get_by_label("Dismiss").click();
-    h.run_steps(2);
-    assert!(h.state().views[0].notice_dismissed);
-    // The button's script runs away (on its worker): a toast says the scripts are off and the
-    // bar is back.
-    click_field(&mut h, "hello");
-    until(&mut h, "the scripts are off", |h| h.state().session.get(id).unwrap().xfa_scripts_off());
-    assert!(says_scripts_are_off(&h), "{:?}", shown_notices(&h));
-    assert!(!h.state().views[0].notice_dismissed);
-    dismiss_notices(&mut h);
-    assert!(h.query_by_label_contains(SCRIPTS_OFF).is_some());
-    // It is said once: closed again, the bar stays closed through what the user does next.
-    h.get_by_label("Dismiss").click();
-    h.run_steps(2);
-    click_field(&mut h, "addRow");
-    assert!(h.state().views[0].notice_dismissed);
-    assert!(!says_scripts_are_off(&h), "{:?}", shown_notices(&h));
-}
-
-/// On an encrypted dynamic XFA form that allows filling, the notice bar shows the layout note and
-/// the security sentence together, with both the field-highlight and Security settings buttons.
-#[test]
-fn a_secured_dynamic_xfa_form_shows_its_layout_and_its_security() {
-    // Changing and assembling withheld, filling allowed.
-    let mut doc = halopdf_cos::Document::open(std::sync::Arc::new(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::template(2)))).unwrap();
-    doc.set_encryption(&halopdf_cos::NewEncryption {
-        algorithm: halopdf_cos::Algorithm::Aes256,
-        user_password: "",
-        owner_password: "owner",
-        permissions: -1036,
-        encrypt_metadata: true,
-        seed: [4; 32],
-    })
-    .unwrap();
-    let h = open(halopdf_cos::write_full(&doc, &Default::default()).unwrap());
-    h.get_by_label_contains("laid out from its template: 2 pages, 11 fields. This document is secured.");
-    h.get_by_label("Hide field highlights");
-    h.get_by_label("Security settings");
-}
-
-/// Opening another document doesn't change the field highlight the document in front's scripts
-/// read: the new one opens with the remembered Highlight fields in its own open context. Before,
-/// the open set the session's value, so an edit of the first document handled before the next
-/// frame read the new document's default as `app.runtimeHighlight`.
-#[test]
-fn opening_another_document_keeps_the_highlight_the_one_in_front_reads() {
-    let script = |js: &str| format!(r#"<event activity="click"><script contentType="application/x-javascript">{js}</script></event>"#);
-    let xdp = format!(
-        r##"<?xml version="1.0" encoding="UTF-8"?>
-<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/">
-<template xmlns="http://www.xfa.org/schema/xfa-template/3.3/">
-<subform name="form" layout="tb">
- <pageSet><pageArea name="front"><contentArea x="0.5in" y="0.5in" w="7.5in" h="10in"/><medium short="8.5in" long="11in"/></pageArea></pageSet>
- <field name="look" w="1in" h="0.3in"><ui><button/></ui>{look}</field>
- <field name="seen" w="2in" h="0.3in"><ui><textEdit/></ui></field>
-</subform>
-</template>
-</xdp:xdp>
-"##,
-        look = script("xfa.form.form.seen.rawValue = String(app.runtimeHighlight);"),
-    );
-    let mut h = open(halopdf_xfa::fixtures::shell(&xdp));
-    let app = h.state_mut();
-    // The document in front has Highlight fields on; the remembered setting is off.
-    app.apply_settings(&halopdf_ui_egui::settings::import_json(r#"{"highlight_fields": false}"#).0);
-    app.views[0].session.highlight_fields = true;
-    h.run_steps(2);
-    let app = h.state_mut();
-    let first = app.views[0].id;
-    app.open_bytes(&egui::Context::default(), "next.pdf", None, halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::template(1))).unwrap();
-    // Before the next frame, the first document's script reads its own setting.
-    app.session.apply(first, halopdf_engine::Edit::XfaEvent { som: "form[0].look[0]".into(), activity: "click".into() }).unwrap();
-    let seen = app.session.get(first).unwrap().form.iter().find(|f| f.name == "seen").map(|f| f.value.clone()).unwrap_or_default();
-    assert_eq!(seen, vec!["true".to_string()], "the first document's script reads its own Highlight fields");
-}
-
-/// A form that turns field highlighting on (`app.runtimeHighlight = true` in a `layout:ready`
-/// script) gets it, and so does the next document, as with the Highlight fields button.
-#[test]
-fn a_form_that_turns_field_highlighting_on_gets_it() {
-    let mut h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::layout_ready_template()));
-    h.run_steps(4);
-    assert!(h.state().views[0].session.highlight_fields, "the form's fields are highlighted");
-    let ctx_h = h.ctx.clone();
-    h.state_mut().open_bytes(&ctx_h, "next.pdf", None, halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::template(1))).unwrap();
-    h.run_steps(4);
-    assert!(h.state().views[1].session.highlight_fields, "the next document opens highlighted");
 }

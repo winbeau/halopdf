@@ -2,9 +2,8 @@
 use super::check_refresh_panic;
 use super::{
     Arc, DocId, Document, Edit, EditCtx, EditError, Label, MAX_UNDO, ObjectKind, OnceLock, RenderPool, SaveOptions, Scope, Session,
-    XFA_REMOVED_PREFIX, XFA_SCRIPTS_OFF, carry_verdict_marks, check_permission, comment_list, display_bytes, display_config, editor_signatures,
-    guard, info_fields, inspect, js, keys_after, note_warnings, render_threads, run_edit, scan_colours, scope_of, shown_under_redactions,
-    sync_xfa_state, undrawn_notices, uses_scripts, write_incremental, xfa, xfa_sync_datasets,
+    carry_verdict_marks, check_permission, comment_list, display_bytes, display_config, editor_signatures, guard, info_fields, inspect, keys_after,
+    render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices, write_incremental,
 };
 use crate::{EditNotice, MarkKind, print_preview_layers};
 
@@ -45,95 +44,20 @@ fn deletes_pages(edit: &Edit) -> bool {
     }
 }
 
-/// Keep edits to the working copy until both the operation and its script callbacks succeed.
+/// Run `edit` on the working copy `next`; a panic in it is an error like any other.
 pub(crate) fn run_checked_edit(next: &mut halopdf_cos::Document, edit: &Edit, cx: &mut EditCtx) -> Result<(), EditError> {
-    let result = guard(|| run_edit(next, edit, cx))
-        .unwrap_or_else(|m| Err(EditError::Invalid(format!("{} failed unexpectedly ({m}); the document was not changed", edit.label()))));
-    let refusal = cx.js.as_mut().and_then(|runner| runner.refused.take());
-    if refusal.is_some() || result.is_err() {
-        discard_edit_callbacks(cx);
-    }
-    refusal.map_or(result, |reason| Err(EditError::Invalid(reason)))
-}
-
-/// Discard callback effects if PDF commit fails after any code entered the retained realm.
-fn discard_edit_callbacks(cx: &EditCtx) {
-    if let Some(runner) = cx.js.as_ref()
-        && runner.callbacks_touched_realm
-        && let Ok(mut runtime) = runner.runtime.lock()
-    {
-        runtime.reset_after_refusal();
-    }
-}
-
-/// Compare the icon and all of its indirect resources. Conservatively retire on budget exhaustion.
-fn icon_changed(previous: &halopdf_cos::Document, restored: &halopdf_cos::Document, root: halopdf_cos::ObjRef, budget: &mut usize) -> bool {
-    use halopdf_cos::Object;
-
-    fn visit(object: &Object, refs: &mut Vec<halopdf_cos::ObjRef>, budget: &mut usize, depth: usize) -> Option<()> {
-        *budget = budget.checked_sub(1)?;
-        if depth == 128 {
-            return None;
-        }
-        match object {
-            Object::Ref(reference) => refs.push(*reference),
-            Object::Array(values) => {
-                for value in values {
-                    visit(value, refs, budget, depth + 1)?;
-                }
-            }
-            _ => {
-                if let Some(dict) = object.as_dict() {
-                    for (_, value) in dict.iter() {
-                        visit(value, refs, budget, depth + 1)?;
-                    }
-                }
-            }
-        }
-        Some(())
-    }
-
-    let mut pending = vec![root];
-    let mut seen = std::collections::HashSet::new();
-    while let Some(reference) = pending.pop() {
-        if !seen.insert(reference) {
-            continue;
-        }
-        if *budget == 0 {
-            return true;
-        }
-        let before = previous.get(reference);
-        let after = restored.get(reference);
-        if (!Arc::ptr_eq(&before, &after) && before != after) || visit(&before, &mut pending, budget, 0).is_none() {
-            return true;
-        }
-    }
-    false
-}
-
-fn sync_script_history(doc: &Document, previous: &halopdf_cos::Document, restored: &halopdf_cos::Document) {
-    if let Ok(mut runtime) = doc.js_runtime.lock() {
-        let mut budget = 250_000;
-        runtime.retire_changed_icons(|id| {
-            let object = halopdf_cos::ObjRef::new((id >> 16) as u32, id as u16);
-            icon_changed(previous, restored, object, &mut budget)
-        });
-        runtime.sync_field_ids(doc.form.iter().map(|f| crate::js::field_object_id(f.obj)));
-    }
+    guard(|| run_edit(next, edit, cx))
+        .unwrap_or_else(|m| Err(EditError::Invalid(format!("{} failed unexpectedly ({m}); the document was not changed", edit.label()))))
 }
 
 /// An edit between [`Session::begin_edit`] and [`Session::finish_edit`]: the copy of the
-/// document it runs on (`next`) and its context. Send, so an XFA button click can run on a
-/// worker while the app goes on drawing and asks the click's questions.
+/// document it runs on (`next`) and its context.
 pub(crate) struct BegunEdit {
     pub(crate) edit: Edit,
     pub(crate) next: halopdf_cos::Document,
     pub(crate) cx: EditCtx,
     scope: Scope,
-    is_xfa: bool,
     signed: bool,
-    /// The document's generation it was made from: a changed document doesn't take it.
-    generation: u64,
 }
 
 impl Session {
@@ -163,34 +87,10 @@ impl Session {
     pub(crate) fn begin_edit(&mut self, id: DocId, edit: Edit) -> Result<Option<BegunEdit>, EditError> {
         let now = self.now();
         let today = self.today();
-        let js_off = self.js_off;
-        let highlight = self.field_highlight;
-        let xfa_time_scale = self.xfa_time_scale.unwrap_or(1);
-        let xfa_answers = self.xfa_answers.take().unwrap_or_default();
         let doc = self.doc_mut(id)?;
-        // A script of an XFA click run on a worker ran away: the form's scripts go off, whether
-        // or not the click was kept.
-        if doc.xfa_ran_away.swap(false, std::sync::atomic::Ordering::Relaxed) {
-            take_xfa_output(doc, js::JsOutput::default(), true);
-        }
-        // An edit must never read globals from a completed-but-unapplied button invocation.
-        // Fork its realm before any edit-triggered calculation, even if the edit later fails.
-        #[cfg(not(target_arch = "wasm32"))]
-        if doc.js_runtime.lock().map_err(|_| EditError::Invalid("script runtime unavailable".into()))?.is_pending() {
-            js::replace_runtime(&mut doc.js_runtime);
-        }
         doc.edit_notices.clear();
-        let name = doc.name.clone();
-        let is_xfa = doc.info.xfa.is_some();
         let scope = scope_of(&edit);
         let mut cx = EditCtx::new(now, doc.generation ^ (id.0 << 48));
-        if !js_off {
-            cx.xfa = doc.xfa_template.clone();
-        }
-        cx.xfa_time_scale = xfa_time_scale;
-        cx.xfa_answers = xfa_answers;
-        cx.pages = doc.info.pages.len();
-        cx.highlight = highlight;
         cx.today = today;
         let reason = doc.read_only_reason.clone().unwrap_or_default();
         let signed = doc.is_signed();
@@ -206,45 +106,26 @@ impl Session {
             return Ok(None);
         }
         let next = editor.cos.clone();
-        if !js_off && uses_scripts(&edit) {
-            let mut runner = js::JsRunner::new(&next, &name, highlight);
-            runner.runtime = doc.js_runtime.clone();
-            runner.doc.zoom = doc.js_zoom;
-            runner.doc.page = doc.js_page;
-            runner.doc.layers = crate::live_scripts::js_layers(&doc.info);
-            cx.js = Some(runner);
-        }
         cx.renamed_fields.clear();
         cx.redaction_overlays.clear();
         cx.redaction_marks.clear();
-        Ok(Some(BegunEdit { edit, next, cx, scope, is_xfa, signed, generation: doc.generation }))
+        Ok(Some(BegunEdit { edit, next, cx, scope, signed }))
     }
 
     /// The last part of [`Session::apply`]: keep the edit [`Session::begin_edit`] prepared once
-    /// it ran (`checked`), as one undo step, unless it failed or the document changed meanwhile
-    /// (an XFA button click runs on a worker: [`Session::start_javascript_target`]).
+    /// it ran (`checked`), as one undo step, unless it failed.
     pub(crate) fn finish_edit(
         &mut self,
         id: DocId,
         begun: BegunEdit,
         checked: Result<(), EditError>,
     ) -> Result<Option<halopdf_edit::text::forms::Preparation>, EditError> {
-        let BegunEdit { edit, mut next, mut cx, mut scope, is_xfa, signed, generation } = begun;
+        let BegunEdit { edit, mut next, cx, mut scope, signed } = begun;
         let doc = self.doc_mut(id)?;
-        if doc.generation != generation {
-            discard_edit_callbacks(&cx);
-            return Err(EditError::Invalid("the document changed while the form's script ran; what it did was not kept".into()));
-        }
         let reason = doc.read_only_reason.clone().unwrap_or_default();
+        let unsupported_form = doc.xfa_form() == Some(crate::XfaForm::Unsupported);
         let editor = doc.editor.as_mut().ok_or(EditError::ReadOnly(reason))?;
         checked?;
-        // A field's enter or exit scripts that changed nothing leave no edit behind (no undo step,
-        // nothing unsaved); what they showed or asked for still goes out. Only an event on its own:
-        // a batch keeps the other edits it holds.
-        if cx.xfa_unchanged && matches!(edit, Edit::XfaEvent { .. }) {
-            take_xfa_output(doc, cx.xfa_out, cx.xfa_ran_away);
-            return Ok(None);
-        }
         // Redaction removed what its own interpreter places under the marks. The marks were drawn
         // over the page as the renderer shows it, so the renderer has the last word: on every
         // apply the edit ran, a batch's included.
@@ -254,16 +135,13 @@ impl Session {
             // Fail closed.
             let before: std::collections::HashSet<_> = halopdf_model::pages(&editor.cos).iter().map(|p| p.obj).collect();
             let after: std::collections::HashSet<_> = halopdf_model::pages(&next).iter().map(|p| p.obj).collect();
-            // Either refusal also discards what the batch's field scripts left in the realm.
             if cx.redaction_marks.iter().any(|(o, _)| !after.contains(o)) && after.iter().any(|o| !before.contains(o)) {
-                discard_edit_callbacks(&cx);
                 return Err(EditError::Invalid(
                     "a batch that deletes a page with a redaction mark and adds pages can't be verified; the document was not changed".into(),
                 ));
             }
             guard(|| shown_under_redactions(&next, &cx.redaction_marks, &cx.redaction_overlays, doc.password.as_deref()))
-                .unwrap_or_else(|m| Err(EditError::Invalid(format!("{} failed unexpectedly ({m}); the document was not changed", edit.label()))))
-                .inspect_err(|_| discard_edit_callbacks(&cx))?;
+                .unwrap_or_else(|m| Err(EditError::Invalid(format!("{} failed unexpectedly ({m}); the document was not changed", edit.label()))))?;
         }
         // Renamed fields are said, not slipped in: a repair-log note (with the caveat that
         // scripts were left alone) and a count in the undo step's label.
@@ -293,91 +171,13 @@ impl Session {
             ),
             _ => edit.label(),
         };
-        // An XFA form's scripts answer the change: exit and validate scripts of the field, then
-        // every calculation (and a reset recalculates). They read the data, so it is brought up
-        // to date first. The fields whose exit scripts ran are noted once the edit is kept.
-        let mut exited: Vec<String> = Vec::new();
-        if let Some(tpl) = cx.xfa.clone() {
-            if is_xfa && matches!(scope_of(&edit), Scope::Form | Scope::Full | Scope::Content) {
-                let datasets = &mut cx.xfa_datasets;
-                let notes = guard(|| xfa_sync_datasets(&mut next, Some(&tpl), datasets))
-                    .unwrap_or_else(|m| Err(format!("writing the XFA data failed unexpectedly ({m})")))
-                    .map_err(EditError::Write)?;
-                cx.xfa_out.errors.extend(notes);
-            }
-            /// The fields edit `e` (and the edits it batches) gives new values, and whether it
-            /// resets the form.
-            fn collect(e: &Edit, changed: &mut Vec<String>, reset: &mut bool) {
-                match e {
-                    Edit::SetFieldValue { name, .. } => changed.push(name.clone()),
-                    Edit::ResetForm { .. } => *reset = true,
-                    Edit::Batch { edits, .. } => edits.iter().for_each(|e| collect(e, changed, reset)),
-                    _ => {}
-                }
-            }
-            let mut changed: Vec<String> = Vec::new();
-            let mut reset = false;
-            collect(&edit, &mut changed, &mut reset);
-            if !changed.is_empty() || reset {
-                let highlight = cx.highlight();
-                let mut run = xfa::XfaRun {
-                    page_count: cx.pages,
-                    out: &mut cx.xfa_out,
-                    datasets: cx.xfa_datasets,
-                    ran_away: false,
-                    highlight,
-                    time_scale: cx.xfa_time_scale,
-                    answers: Default::default(),
-                    relaid: false,
-                };
-                // Every changed field's scripts, then the calculations once (after a reset,
-                // only those). The values before the edit tell a click from a value set again.
-                let before: std::collections::HashMap<String, Vec<String>> =
-                    doc.form.iter().filter(|f| changed.contains(&f.name)).map(|f| (f.name.clone(), f.value.clone())).collect();
-                let ran = guard(|| xfa::on_changes(&mut next, &tpl, &changed, &before, &mut run, &mut exited))
-                    .unwrap_or_else(|m| Err(format!("the form's scripts failed unexpectedly ({m})")));
-                cx.xfa_datasets = run.datasets;
-                cx.xfa_ran_away |= run.ran_away;
-                cx.xfa_relaid |= run.relaid;
-                // The next edit of a batch reads the highlight this one's scripts set.
-                // The next XFA run of a batch starts from the page count this one left.
-                cx.pages = run.page_count;
-                let on = run.highlight;
-                cx.set_highlight(on);
-                if let Err(e) = ran {
-                    cx.xfa_out.errors.push(e);
-                }
-            }
-        }
-        // The form's scripts (a check box showing a section) or its new data (a picture) laid
-        // it out again, even if a later script then failed: as with text growth below, its
-        // pages, widgets and fields were replaced, whether or not the page count changed. The
-        // view and undo/redo rebuild them instead of refreshing only field values.
-        if cx.xfa_relaid {
+        // A form with an XFA part holds its values twice, and only its fields are filled in here.
+        let xfa_removed = guard(|| settle_xfa(&editor.cos, &mut next, unsupported_form, signed)).unwrap_or_else(|m| {
+            Err(EditError::Invalid(format!("removing the form's XFA failed unexpectedly ({m}); the document was not changed")))
+        })?;
+        if xfa_removed.is_some() {
+            // The kind of form the document is changed with it, not only its fields' values.
             scope = Scope::Full;
-        }
-        // XFA forms keep their values in the datasets packet too, for Adobe's viewers.
-        let mut xfa_notes = Vec::new();
-        if is_xfa && matches!(scope_of(&edit), Scope::Form | Scope::Full | Scope::Content) {
-            let (tpl, datasets) = (cx.xfa.as_deref(), &mut cx.xfa_datasets);
-            xfa_notes = guard(|| xfa_sync_datasets(&mut next, tpl, datasets))
-                .unwrap_or_else(|m| Err(format!("writing the XFA data failed unexpectedly ({m})")))
-                .map_err(EditError::Write)
-                .inspect_err(|_| discard_edit_callbacks(&cx))?;
-            // Rebuilding from stale data would discard accepted widget values.
-            if xfa_notes.is_empty() {
-                let reflow = guard(|| xfa::relayout_changed_text(&mut next, tpl, &doc.form))
-                    .unwrap_or_else(|m| Err(format!("laying out the XFA text failed unexpectedly ({m})")))
-                    .map_err(EditError::Write)
-                    .inspect_err(|_| discard_edit_callbacks(&cx))?;
-                if let Some(warnings) = reflow {
-                    xfa_notes.extend(warnings);
-                    // Layout replaces pages and widgets, even if the page count is unchanged.
-                    // Undo/redo must rebuild these too instead of refreshing only field values.
-                    scope = Scope::Full;
-                    rerun_layout_ready(&mut next, &mut cx);
-                }
-            }
         }
         // Signed documents are only ever saved incrementally: an edit that needs a full rewrite
         // (applying redactions, changing security, sanitizing) would invalidate the signatures.
@@ -389,10 +189,10 @@ impl Session {
         }
         let rewrites = |c: &halopdf_cos::Document| c.full_save_required() || c.encryption_changed();
         if signed && ((rewrites(&next) && !rewrites(&editor.cos)) || (next.is_modified() && next.revisions().is_empty())) {
-            discard_edit_callbacks(&cx);
             return Err(EditError::SignedRewrite(edit.label().to_string()));
         }
         let mut notices = edit_notices(&edit, &editor.cos, &next);
+        notices.extend(xfa_removed);
         // Places applied redactions left that still hold the removed text, and what became of
         // the PDF/A or PDF/UA identification in the XMP they removed: said, not silent.
         notices.extend(cx.redaction_elsewhere.filter(|e| e.total() > 0 || e.unsearched).map(EditNotice::RedactionElsewhere));
@@ -411,7 +211,6 @@ impl Session {
         let refreshed = guard(|| if scope == Scope::Content { Self::refresh_content(doc, Some(&edit)) } else { Self::refresh_scoped(doc, scope) })
             .unwrap_or_else(|m| Err(EditError::Reopen(m)));
         if let Err(e) = refreshed {
-            discard_edit_callbacks(&cx);
             // Roll back: the edit produced something we cannot display.
             if let Some(ed) = doc.editor.as_mut()
                 && let Some((_, prev, keys, _)) = ed.undo.pop()
@@ -426,28 +225,8 @@ impl Session {
             return Err(e);
         }
         doc.dirty = true;
-        if let Ok(mut runtime) = doc.js_runtime.lock() {
-            runtime.sync_field_ids(doc.form.iter().map(|f| crate::js::field_object_id(f.obj)));
-        }
         doc.generation += 1;
         doc.edit_notices = notices;
-        // Only this edit's exits are skipped on the next focus loss: one an earlier change ran is
-        // no reason to skip a later one.
-        doc.xfa_exited.clear();
-        doc.xfa_exited.extend(exited);
-        if !cx.xfa_removed.is_empty() {
-            let removed: Vec<String> = cx.xfa_removed.iter().map(|n| format!("{XFA_REMOVED_PREFIX}{n}")).collect();
-            doc.xfa_warnings.retain(|w| w.starts_with(XFA_REMOVED_PREFIX));
-            note_warnings(&mut doc.xfa_warnings, &removed);
-            note_warnings(&mut doc.info.warnings, &removed);
-        }
-        note_warnings(&mut doc.xfa_warnings, &xfa_notes);
-        let notes = doc.xfa_warnings.clone();
-        note_warnings(&mut doc.info.warnings, &notes);
-        if let Some(js) = cx.js {
-            doc.js_output.append(js.output);
-        }
-        take_xfa_output(doc, cx.xfa_out, cx.xfa_ran_away);
         Ok(cx.prepared)
     }
 
@@ -477,13 +256,6 @@ impl Session {
         }
         doc.edit_notices.clear();
         Self::sync_dirty(doc);
-        if let Some(editor) = doc.editor.as_ref()
-            && let Some((_, previous, _, _)) = editor.redo.last()
-        {
-            sync_script_history(doc, previous, &editor.cos);
-        }
-        // The change whose exit ran is undone (or redone without its scripts): skip no exit.
-        doc.xfa_exited.clear();
         doc.generation += 1;
         Ok(label)
     }
@@ -514,13 +286,6 @@ impl Session {
         }
         doc.edit_notices.clear();
         Self::sync_dirty(doc);
-        if let Some(editor) = doc.editor.as_ref()
-            && let Some((_, previous, _, _)) = editor.undo.last()
-        {
-            sync_script_history(doc, previous, &editor.cos);
-        }
-        // The change whose exit ran is undone (or redone without its scripts): skip no exit.
-        doc.xfa_exited.clear();
         doc.generation += 1;
         Ok(label)
     }
@@ -601,9 +366,7 @@ impl Session {
             doc.bytes = bytes;
             return Ok(());
         }
-        let mut form = halopdf_forms::fields(&editor.cos);
-        xfa::mark_script_buttons(&editor.cos, &mut form);
-        let form = Arc::new(form);
+        let form = Arc::new(halopdf_forms::fields(&editor.cos));
         match scope {
             Scope::Metadata => return Ok(()),
             Scope::Comments => {
@@ -691,7 +454,6 @@ impl Session {
     /// appearances are kept: content edits leave every annotation dictionary alone.
     fn refresh_content(doc: &mut Document, edit: Option<&Edit>) -> Result<(), EditError> {
         Self::release_working(doc);
-        sync_xfa_state(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
         let bytes = if editor.cos.is_modified() {
             Arc::new(write_incremental(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
@@ -770,7 +532,6 @@ impl Session {
             editor.appearances.clear();
         }
         Self::release_working(doc);
-        sync_xfa_state(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
         let bytes = if editor.cos.is_modified() {
             Arc::new(write_incremental(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
@@ -793,7 +554,6 @@ impl Session {
                 }
             }
         }
-        note_warnings(&mut info.warnings, &doc.xfa_warnings);
         // As in `build_document`: the inspection reads only `/Info`, so fields stated only in XMP
         // are filled in again after every full refresh.
         for (field, value) in info_fields(&mut info, &editor.cos) {
@@ -804,9 +564,7 @@ impl Session {
         doc.info = info;
         doc.config.print_layers = print_preview_layers(Some(&editor.cos), &doc.info.layers);
         doc.fonts_stale = false;
-        let mut form = halopdf_forms::fields(&editor.cos);
-        xfa::mark_script_buttons(&editor.cos, &mut form);
-        doc.form = Arc::new(form);
+        doc.form = Arc::new(halopdf_forms::fields(&editor.cos));
         if invalidate_markers {
             doc.marker_scan = OnceLock::new();
         }
@@ -819,38 +577,6 @@ impl Session {
         doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), display_config(&doc.config));
         doc.bytes = bytes;
         Ok(())
-    }
-}
-
-/// After a new layout: the form's `layout:ready` scripts run again, reading its page count, as
-/// after a layout its scripts asked for. Not after a script of this edit ran away: the form's
-/// scripts turn off once it is done.
-fn rerun_layout_ready(next: &mut halopdf_cos::Document, cx: &mut EditCtx) {
-    if cx.xfa_ran_away {
-        return;
-    }
-    let Some(tpl) = cx.xfa.clone() else { return };
-    let highlight = cx.highlight();
-    let page_count = halopdf_organize::page_count(next).unwrap_or(cx.pages);
-    let mut run = xfa::XfaRun {
-        page_count,
-        out: &mut cx.xfa_out,
-        datasets: cx.xfa_datasets,
-        ran_away: false,
-        highlight,
-        time_scale: cx.xfa_time_scale,
-        answers: Default::default(),
-        relaid: false,
-    };
-    let ran = guard(|| xfa::on_layout(next, &tpl, &mut run)).unwrap_or_else(|m| Err(format!("the form's scripts failed unexpectedly ({m})")));
-    cx.xfa_datasets = run.datasets;
-    cx.xfa_ran_away |= run.ran_away;
-    cx.xfa_relaid |= run.relaid;
-    cx.pages = run.page_count;
-    let on = run.highlight;
-    cx.set_highlight(on);
-    if let Err(e) = ran {
-        cx.xfa_out.errors.push(e);
     }
 }
 
@@ -884,15 +610,30 @@ fn carry_renumbered_layer_choices(old: &[halopdf_render::Layer], new: &mut [halo
     }
 }
 
-/// Hand on what an edit's XFA scripts showed or asked for (`out`), and when one of them ran away,
-/// turn the form's scripts off and say so.
-fn take_xfa_output(doc: &mut Document, out: js::JsOutput, ran_away: bool) {
-    doc.js_output.append(out);
-    if ran_away {
-        doc.xfa_template = None;
-        doc.xfa_scripts_off = true;
-        doc.js_output.errors.push(XFA_SCRIPTS_OFF.into());
+/// Take the XFA out of `next` when the edit from `prev` changed the form's fields: XFA data that no
+/// longer agrees with the fields must not be saved beside them. An edit that leaves the fields as
+/// they are (a comment, say) leaves the XFA too. In a dynamic form that shows only a placeholder
+/// (`unsupported`) the XFA is the form itself, so an edit that would cost it is refused, unless it
+/// is one that takes the XFA out on purpose. Returns what the user is to be told.
+fn settle_xfa(
+    prev: &halopdf_cos::Document,
+    next: &mut halopdf_cos::Document,
+    unsupported: bool,
+    signed: bool,
+) -> Result<Option<EditNotice>, EditError> {
+    if !halopdf_forms::has_xfa(prev) {
+        return Ok(None);
     }
+    if halopdf_forms::has_xfa(next) {
+        if halopdf_forms::fields(prev) == halopdf_forms::fields(next) {
+            return Ok(None);
+        }
+        if unsupported {
+            return Err(EditError::UnsupportedForm);
+        }
+        halopdf_forms::remove_xfa(next, signed)?;
+    }
+    Ok(Some(EditNotice::XfaRemoved { lost: halopdf_forms::xfa_only_values(prev) }))
 }
 
 /// What `edit`, taking `prev` to `next`, wants said: never silent (app-agents.md rule 13).

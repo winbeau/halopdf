@@ -832,7 +832,7 @@ impl HaloPdfApp {
     }
 
     fn import_dialog(&mut self, pdf: bool) {
-        let mut extensions = vec!["xfdf", "fdf", "xml", "xdp", "csv", "txt"];
+        let mut extensions = vec!["xfdf", "fdf", "xml", "csv", "txt"];
         if pdf {
             extensions.insert(2, "pdf");
         }
@@ -919,21 +919,10 @@ impl HaloPdfApp {
         let Some(doc) = self.session.get(id) else { return };
         let stem = doc.name.trim_end_matches(".pdf").trim_end_matches(".PDF").to_string();
         let folder = document_folder(doc.path.as_deref());
-        let xfa = doc.info.xfa.is_some();
         let title = if comments { tl!("Export comments") } else { tl!("Export form data") };
         let mut request = PickRequest::save("export.data").title(title).file_name(format!("{stem}.xfdf"));
         request = if comments {
             request.filter("XFDF", &["xfdf"]).filter("FDF", &["fdf"])
-        } else if xfa {
-            // An XFA form's data, as Acrobat exports it, first.
-            request
-                .file_name(format!("{stem}.xml"))
-                .filter("XML", &["xml"])
-                .filter("XDP", &["xdp"])
-                .filter("XFDF", &["xfdf"])
-                .filter("FDF", &["fdf"])
-                .filter("CSV", &["csv"])
-                .filter(tl!("Text"), &["txt"])
         } else {
             request.filter("XFDF", &["xfdf"]).filter("FDF", &["fdf"]).filter("XML", &["xml"]).filter("CSV", &["csv"]).filter(tl!("Text"), &["txt"])
         };

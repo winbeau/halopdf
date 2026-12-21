@@ -13,6 +13,7 @@ use halopdf_engine::form_scripts::{CalcOp, Calculate, DATE_PRESETS, Format, TIME
 use halopdf_engine::{BorderStyle, Edit, FieldFont, FieldLook, FieldProps, FormField, FormFieldKind, NewField};
 use halopdf_render::DocInfo;
 
+use crate::HaloPdfApp;
 use crate::canvas::{DocView, PageBoxDrag, PageSession, PageXform};
 
 mod clip;
@@ -454,6 +455,27 @@ pub(crate) fn after_refresh(session: &mut PageSession, form: &[FormField]) {
         && !form.iter().any(|f| &f.name == name && *wi < f.widgets.len())
     {
         session.prepare.selected = None;
+    }
+}
+
+impl HaloPdfApp {
+    /// Prepare a form ▸ detect fields from the page's blanks, lines and boxes.
+    pub fn detect_fields(&mut self, ctx: &egui::Context) {
+        let Some((i, id)) = self.active_ids() else { return };
+        match self.session.auto_detect_fields(id, &[]) {
+            Ok(names) if names.is_empty() => self.notify_tr("No form fields were detected"),
+            Ok(names) => {
+                if let Some(info) = self.session.get(id).map(|d| d.info.clone()) {
+                    self.views[i].document_changed(ctx, &info);
+                }
+                if names.len() == 1 {
+                    self.notify_tr("Detected 1 form field");
+                } else {
+                    self.notify_fmt("Detected {n} form fields", &[("n", &names.len().to_string())]);
+                }
+            }
+            Err(e) => self.notify_error(e),
+        }
     }
 }
 

@@ -641,28 +641,26 @@ fn xml_field_names_remain_valid_and_round_trip_without_collisions() {
     let source = Arc::new(write_full(&src, &SaveOptions::default()).unwrap());
     let src = Document::open(source.clone()).unwrap();
     let want = values(&src);
-    for format in [Format::Xml, Format::Xdp] {
-        let text = export_data(&src, format);
-        let xml = common::parse_form_xml(&text).unwrap();
-        let children: Vec<_> = xml.elements().collect();
-        assert_eq!(children.len(), names.len());
-        for (child, (original, tag)) in children.iter().zip(names) {
-            assert_eq!(child.local(), tag);
-            assert_eq!(child.attr("xfdf:original"), (original != tag).then_some(original));
-        }
-        assert!(!src.is_modified(), "export must not change the source PDF");
-        assert_eq!(src.bytes().as_slice(), source.as_slice());
-
-        let mut dst = Document::open(source.clone()).unwrap();
-        for (name, _) in names {
-            set_value(&mut dst, name, &FieldValue::Text("replaced".into())).unwrap();
-        }
-        let report = import(&mut dst, text.as_bytes()).unwrap();
-        assert_eq!(report.fields, names.len());
-        assert!(report.rejected.is_empty(), "{report:?}");
-        let reopened = Document::open(Arc::new(write_full(&dst, &SaveOptions::default()).unwrap())).unwrap();
-        assert_eq!(values(&reopened), want, "{format:?}: sanitized names must preserve distinct original fields");
+    let text = export_data(&src, Format::Xml);
+    let xml = common::parse_form_xml(&text).unwrap();
+    let children: Vec<_> = xml.elements().collect();
+    assert_eq!(children.len(), names.len());
+    for (child, (original, tag)) in children.iter().zip(names) {
+        assert_eq!(child.local(), tag);
+        assert_eq!(child.attr("xfdf:original"), (original != tag).then_some(original));
     }
+    assert!(!src.is_modified(), "export must not change the source PDF");
+    assert_eq!(src.bytes().as_slice(), source.as_slice());
+
+    let mut dst = Document::open(source.clone()).unwrap();
+    for (name, _) in names {
+        set_value(&mut dst, name, &FieldValue::Text("replaced".into())).unwrap();
+    }
+    let report = import(&mut dst, text.as_bytes()).unwrap();
+    assert_eq!(report.fields, names.len());
+    assert!(report.rejected.is_empty(), "{report:?}");
+    let reopened = Document::open(Arc::new(write_full(&dst, &SaveOptions::default()).unwrap())).unwrap();
+    assert_eq!(values(&reopened), want, "sanitized names must preserve distinct original fields");
 }
 
 #[test]

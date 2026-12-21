@@ -98,7 +98,6 @@ toml = "1"
 halopdf-testkit = { workspace = true }
 # The fixture and suite runner the component trials drive the app's components with.
 craft = { workspace = true, features = ["ui-testing", "zip"] }
-halopdf-xfa = { workspace = true }
 # A content stream that inflates past the renderer's limits, for the cut-content notice test.
 flate2 = { workspace = true }
 egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }

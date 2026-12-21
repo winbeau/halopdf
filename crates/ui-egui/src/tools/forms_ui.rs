@@ -75,25 +75,14 @@ pub struct FormView {
     /// Fields modified by the user whose appearance stream has not been rasterized by the render worker yet.
     /// Tracked as (field_name, page_index) so committed edits stay immediately visible without flicker.
     pub unbaked: HashSet<(String, usize)>,
-    /// A message for the app to show (e.g. "buttons run JavaScript").
+    /// A message for the app to show (e.g. "this field is read-only").
     pub notice: Option<FormNotice>,
     /// A push button was clicked: (its field name, exact PDF identity, what it does).
     pub button: Option<(String, u64, halopdf_engine::form_scripts::ButtonAction)>,
-    /// The field and widget that had focus when it was last looked at: when the focus moves, the
-    /// one it left runs its XFA exit scripts and the one it reached its enter scripts
-    /// (`HaloPdfApp::run_focus_scripts`).
-    pub(crate) focused: Option<(String, Option<ObjRef>, usize)>,
     /// The list box row clicked last, without Shift: (its field name, the row). A Shift-click picks
     /// the rows from it to the one clicked; the field's value can't say which row came last when
     /// rows share an export value, and `/I` lists them in ascending order.
     pub(crate) list_anchor: Option<(String, usize)>,
-    /// The field and widget under the pointer when it was last looked at: when it changes, the
-    /// one left runs its Mouse Exit JavaScript and the one reached its Mouse Enter (#269).
-    pub(crate) hovered: Option<WidgetRef>,
-    /// Pointer triggers waiting to run their widget's JavaScript, in order (field name, widget,
-    /// trigger): `HaloPdfApp::run_field_triggers` runs them after the frame's edit, so a check
-    /// box's Mouse Up sees the value its click just stored (#247).
-    pub(crate) triggers: Vec<(WidgetRef, halopdf_engine::FieldTrigger)>,
 }
 
 /// A form message for the app to show, with document data kept separate so the visible
@@ -104,6 +93,8 @@ pub enum FormNotice {
     Security,
     /// A read-only field was clicked (its name).
     ReadOnly(String),
+    /// A push button whose script or mouse-down action HaloPDF doesn't run was pressed (its name).
+    NotRun(String),
     /// A push button with no action was clicked (its name).
     NoAction(String),
 }
@@ -282,17 +273,6 @@ pub(crate) fn open_focus(f: &FormField, widget: usize) -> Focus {
     }
 }
 
-/// After a script changed the field being edited from `before` to `after`, each given as its
-/// editor text ([`draft_text`]: a combo box's shown option) and its value: the editor shows
-/// `after`, as [`open_focus`] would, unless the person has typed there already (the draft no
-/// longer holds `before`), whose typing then stays theirs to commit.
-pub(crate) fn refresh_draft(focus: &mut Focus, before: (&str, &[String]), after: (String, &[String])) {
-    if focus.picked.as_slice() == before.1 && focus.text == before.0 {
-        focus.text = after.0;
-        focus.picked = after.1.to_vec();
-    }
-}
-
 /// Select radio button `wi`, if it isn't selected already. The button itself, not its on state:
 /// buttons sharing a state are exclusive unless the group has RadiosInUnison (ISO 32000-2
 /// Table 229).
@@ -334,46 +314,12 @@ fn toggle_edit(f: &FormField, wi: usize) -> Option<Edit> {
 /// empty signature field (signed by clicking it, Use a certificate). A radio button of a group can
 /// be read-only on its own.
 fn usable(f: &FormField, w: &FormWidget, allowed: bool) -> bool {
-    // A button acting only on mouse down (`/AA /D`) takes the press too, which runs it (#4751).
+    // A button acting only on mouse down (`/AA /D`) takes the press too, to say it isn't run (#4751).
     let pressable = f.kind == FormFieldKind::PushButton && !f.read_only() && (f.button.is_some() || w.mouse_down);
     allowed && !w.read_only && (fillable(f) || pressable || f.kind == FormFieldKind::Signature)
 }
 
-/// A widget a pointer trigger is for: its field's name and object (so a field sharing another's
-/// name runs its own script), and the widget's index in the field.
-pub(crate) type WidgetRef = (String, u64, usize);
-
-/// `f`'s widget `widget` as a trigger names it.
-fn widget_ref(f: &FormField, widget: usize) -> WidgetRef {
-    (f.name.clone(), halopdf_engine::js::field_object_id(f.obj), widget)
-}
-
-/// The field and widget under the pointer on a page, when a press there would take it (`hover`, the page parts'
-/// hovered owner).
-pub(crate) fn hovered(form: &[FormField], hover: Option<&Owner>) -> Option<WidgetRef> {
-    match hover {
-        Some(&Owner::Field { field, widget }) => form.get(field).map(|f| widget_ref(f, widget)),
-        _ => None,
-    }
-}
-
-/// Queue Mouse Exit for the widget the pointer left and Mouse Enter for the one it reached, when
-/// they differ from the last frame's (`now`: the widget under the pointer on any page).
-pub(crate) fn hover_moved(session: &mut PageSession, now: Option<WidgetRef>) {
-    if session.forms.hovered == now {
-        return;
-    }
-    let left = std::mem::replace(&mut session.forms.hovered, now.clone());
-    if let Some(w) = left {
-        session.forms.triggers.push((w, halopdf_engine::FieldTrigger::MouseExit));
-    }
-    if let Some(w) = now {
-        session.forms.triggers.push((w, halopdf_engine::FieldTrigger::MouseEnter));
-    }
-}
-
-/// The parts of the form widgets on `page`, one per shown widget (as the document's page actions and timers show
-/// them, [`halopdf_engine::Document::shown_by_scripts`]), hit over its turned rectangle. Each has the cursor a press
+/// The parts of the form widgets on `page`, one per shown widget, hit over its turned rectangle. Each has the cursor a press
 /// would earn, its tooltip (`/TU`, the name the user interface identifies the field by, ISO 32000-2 Table 226, as
 /// Acrobat shows it on hover, #3854) and, when it can be filled, a focus stop. The stops come first in the document's
 /// tab order (each page's `/Tabs`), so the framework's Tab and Shift+Tab follow it. Over the page's text too: a check
@@ -395,7 +341,7 @@ pub(crate) fn field_parts(
     let part = |fi: usize, wi: usize| -> Option<PagePart> {
         let f = form.get(fi)?;
         let w = f.widgets.get(wi)?;
-        if w.page != Some(page) || !doc.shown_by_scripts(&f.name).unwrap_or(!w.hidden) {
+        if w.page != Some(page) || w.hidden {
             return None;
         }
         let r = widget_rect(&xf, info, page, w.rect);
@@ -455,10 +401,6 @@ pub(crate) fn field_press(
     let usable = usable(f, w, allowed);
     match &press.phase {
         PressPhase::Down { start, .. } => {
-            // The press runs the widget's Mouse Down JavaScript, as in Acrobat (#269).
-            if usable {
-                session.forms.triggers.push((widget_ref(f, wi), halopdf_engine::FieldTrigger::MouseDown));
-            }
             if f.kind == FormFieldKind::Text && usable {
                 if session.forms.focus.as_ref().is_none_or(|x| !x.is_on(f, wi)) {
                     commit(session, form);
@@ -486,9 +428,8 @@ pub(crate) fn field_press(
 /// Presses the push button `f` (its widget `w`): queues its action, or says it has none.
 fn press_button(session: &mut PageSession, f: &FormField, w: &FormWidget) {
     match &f.button {
-        Some(a) => session.forms.button = Some((f.name.clone(), halopdf_engine::js::field_object_id(f.obj), a.clone())),
-        // Its press already ran its mouse-down action.
-        None if w.mouse_down => {}
+        Some(a) => session.forms.button = Some((f.name.clone(), halopdf_engine::field_object_id(f.obj), a.clone())),
+        None if w.mouse_down => session.forms.notice = Some(FormNotice::NotRun(f.name.clone())),
         None => session.forms.notice = Some(FormNotice::NoAction(f.name.clone())),
     }
 }
@@ -520,15 +461,6 @@ fn clicked(
             session.forms.refocus = true;
             press_button(session, f, w);
         }
-        FormFieldKind::Text if let Some(script) = &w.mouse_up_script => {
-            // Close the editor so the script can replace its value without a stale draft.
-            commit(session, form);
-            session.forms.button = Some((
-                f.name.clone(),
-                halopdf_engine::js::field_object_id(f.obj),
-                halopdf_engine::form_scripts::ButtonAction::Script(script.clone()),
-            ));
-        }
         FormFieldKind::Signature => session.sign.field = Some(f.name.clone()),
         FormFieldKind::CheckBox | FormFieldKind::Radio => {
             // The box takes the focus, as in Acrobat, so Tab goes on from it (#2223).
@@ -544,8 +476,6 @@ fn clicked(
                 (Some(first), Some(toggle)) => Some(Edit::Batch { label: "Edit field".into(), edits: vec![first, toggle] }),
                 (first, toggle) => first.or(toggle),
             };
-            // The click's Mouse Up JavaScript runs once the toggle is stored, so it reads the new value (#247).
-            session.forms.triggers.push((widget_ref(f, wi), halopdf_engine::FieldTrigger::MouseUp));
         }
         // The press already committed the previous field and opened this one.
         FormFieldKind::Text => {}
@@ -555,8 +485,6 @@ fn clicked(
                 session.forms.focus = Some(open_focus(f, wi));
                 session.forms.refocus = true;
             }
-            // A combo box's click runs its Mouse Up JavaScript (#269).
-            session.forms.triggers.push((widget_ref(f, wi), halopdf_engine::FieldTrigger::MouseUp));
         }
         FormFieldKind::List => {
             let Some(xf) = session.page_xform(page, geo) else { return };
@@ -612,8 +540,6 @@ fn clicked(
                     session.pending_edit = Some(list_pick_edit(form, f, picked));
                 }
             }
-            // A list box's click runs its Mouse Up JavaScript after the pick is stored (#269).
-            session.forms.triggers.push((widget_ref(f, wi), halopdf_engine::FieldTrigger::MouseUp));
         }
     }
 }
@@ -1000,44 +926,6 @@ mod tests {
     use super::*;
     use egui::pos2;
     use std::cell::Cell;
-
-    /// A draft as the editor opens it on a field holding `value`.
-    fn draft(value: &[&str]) -> Focus {
-        Focus {
-            name: "hint".into(),
-            obj: None,
-            widget: 0,
-            text: value.first().map(|s| s.to_string()).unwrap_or_default(),
-            picked: value.iter().map(|s| s.to_string()).collect(),
-            selection: TextSelection::caret_at(0),
-            list_open: false,
-            calendar_open: false,
-        }
-    }
-
-    /// An untouched draft takes the value a script gave the field; typing is kept.
-    #[test]
-    fn a_draft_follows_a_scripts_change_until_something_is_typed() {
-        let before = vec!["Type here".to_string()];
-        let mut untouched = draft(&["Type here"]);
-        refresh_draft(&mut untouched, ("Type here", &before), (String::new(), &[]));
-        assert_eq!((untouched.text.as_str(), untouched.picked.len()), ("", 0));
-        let mut typed = draft(&["Type here"]);
-        typed.text = "Ann".into();
-        refresh_draft(&mut typed, ("Type here", &before), (String::new(), &[]));
-        assert_eq!(typed.text, "Ann", "the person's typing stays");
-        // A list's choices count as typing too.
-        let mut picked = draft(&["a"]);
-        picked.picked.push("b".into());
-        refresh_draft(&mut picked, ("a", &["a".to_string()]), ("c".into(), &["c".to_string()]));
-        assert_eq!(picked.picked, ["a", "b"]);
-        // A combo box's editor shows the option's shown text, not its export value: that is
-        // what an untouched draft holds, and what it takes.
-        let mut combo = draft(&["a"]);
-        combo.text = "Apple".into();
-        refresh_draft(&mut combo, ("Apple", &["a".to_string()]), ("Banana".into(), &["b".to_string()]));
-        assert_eq!((combo.text.as_str(), combo.picked.as_slice()), ("Banana", ["b".to_string()].as_slice()));
-    }
 
     #[test]
     fn a_line_is_never_laid_out_above_the_screen_font_bound() {

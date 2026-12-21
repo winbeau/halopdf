@@ -299,7 +299,7 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
 /// The longest custom calculation script the Calculate tab offers to edit. A file can carry far
 /// more (forms read up to 64 MiB of script), and laying that out in a text box every frame would
 /// hang the dialog; of a longer one the start is shown, read-only, and the script is kept as it is
-/// unless another calculation is chosen. The JavaScript engine runs no script past 256 KiB either.
+/// unless another calculation is chosen.
 const MAX_EDITED_SCRIPT: usize = 256 * 1024;
 
 pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
@@ -355,7 +355,10 @@ pub(super) fn calculate_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
             });
             note(ui, tl!("Field names with + - * / and parentheses; put \\ before spaces in names."));
         }
-        (Mode::Custom, Calculate::Custom(js)) => custom_script(ui, js, refused),
+        (Mode::Custom, Calculate::Custom(js)) => {
+            custom_script(ui, js, refused);
+            note(ui, tl!("HaloPDF keeps this script in the file but doesn't run it."));
+        }
         _ => {}
     });
     if m != mode {
@@ -390,8 +393,8 @@ fn custom_script(ui: &mut egui::Ui, js: &mut String, refused: &mut bool) {
         return;
     }
     // The box edits a copy: an edit that would take the script past the limit (a large paste) is refused and
-    // said so, rather than hiding the box the user is typing in. The limit is on bytes (`len`), as the JavaScript
-    // engine's is, so `TextField::limit`, which counts characters, is not used.
+    // said so, rather than hiding the box the user is typing in. The limit is on bytes (`len`),
+    // so `TextField::limit`, which counts characters, is not used.
     // The refusal is the box's help line, under it and in its description, until an edit is taken.
     let mut draft = js.clone();
     let mut field = Field::new(label).id_salt("calc-script");

@@ -141,9 +141,7 @@ impl HaloPdfApp {
     pub(crate) fn schedule_open(&mut self, request: OpenRequest) -> u64 {
         let token = self.next_open_token.wrapping_add(1);
         self.next_open_token = token;
-        // A new document opens with the remembered Highlight fields, which its scripts read; the
-        // session keeps the document in front's.
-        let context = self.session.open_context().with_highlight(self.highlight_fields); // PLAN: `highlight_fields` on the app (pdf-canvas-w8)
+        let context = self.session.open_context();
         let job = open_worker::Job {
             context,
             name: request.name.clone(),
@@ -356,9 +354,7 @@ impl HaloPdfApp {
         activate: bool,
     ) -> Result<(), String> {
         use halopdf_render::OpenError;
-        // A new document opens with the remembered Highlight fields, which its scripts read; the
-        // session keeps the document in front's.
-        let context = self.session.open_context().with_highlight(self.highlight_fields);
+        let context = self.session.open_context();
         let prepared = match context.prepare_open(name, path.clone(), bytes.clone(), password) {
             Ok(prepared) => prepared,
             Err(e @ (OpenError::NeedsPassword | OpenError::WrongPassword)) => {
@@ -387,8 +383,7 @@ impl HaloPdfApp {
     }
 
     /// Add a prepared document as a tab: its view, the panels it opens with, a portfolio's file list
-    /// and initial document, the recent-files entry, and what its scripts said while it opened (at
-    /// once in front, or when a background tab is first selected).
+    /// and initial document, and the recent-files entry.
     fn finish_open(
         &mut self,
         ctx: &egui::Context,
@@ -500,17 +495,6 @@ impl HaloPdfApp {
             self.recent_check.opened(&p);
             self.recent.insert(0, RecentFile { name: name.to_string(), path: p, pages, size });
             self.recent.truncate(self.recent_limit);
-        }
-        // What the form's scripts said while it opened (messages, errors) shows now, not with
-        // the next edit.
-        // Background documents keep their script output until their tab is selected: a print
-        // or save request must never act on the current document instead.
-        if activate {
-            let out = self.session.take_js_output(id);
-            self.handle_js(ctx, id, out);
-        } else if let Some(on) = self.session.take_js_highlight(id) {
-            // The field highlight a form asks for isn't about the current document: now.
-            self.script_highlight(id, on);
         }
         Ok(id)
     }

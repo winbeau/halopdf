@@ -162,7 +162,6 @@ pub struct Signature {
     pub custom_stamps: Option<String>,
     /// JSON text: the custom actions.
     pub actions: Option<String>,
-    pub javascript: Option<bool>,
 }
 
 impl Signature {
@@ -717,7 +716,6 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             trusted: r.list("trusted"),
             custom_stamps: r.text("custom_stamps"),
             actions: r.text("actions"),
-            javascript: r.bool("javascript"),
         }
     };
 

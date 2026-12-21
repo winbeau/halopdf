@@ -245,7 +245,6 @@ impl HaloPdfApp {
             trusted: Some(trusted),
             custom_stamps: json_text(&stamps_ui::encode(&self.custom_stamps)),
             actions: json_text(&actions_ui::encode(&self.custom_actions)),
-            javascript: Some(self.session.javascript()),
         };
         // PLAN: assumed app fields `dock`, `rail_side`, `recent_view`, `recent_sort` (chrome-w13, chrome-w16)
         let dock = settings::Dock { dock: json_text(&*self.dock), rail_side: name_of(&self.rail_side) };
@@ -643,9 +642,6 @@ impl HaloPdfApp {
         }
         if let Some(actions) = parsed(&s.actions) {
             self.custom_actions = actions_ui::decode(&actions);
-        }
-        if let Some(on) = s.javascript {
-            self.session.set_javascript(on);
         }
         if let Some(pems) = &s.trusted {
             let certs = pems.iter().filter_map(|p| halopdf_engine::sign::x509::load_certificates(p.as_bytes()).ok()).flatten().collect();

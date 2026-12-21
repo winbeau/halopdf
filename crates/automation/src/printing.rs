@@ -476,20 +476,11 @@ impl Automation {
             }
             _ => return Err(bad("pass either path (save the print-ready PDF) or printer (a name from printers, or \"default\")")),
         };
-        // The document's Will Print actions run first: what they change is printed (#269).
-        let scripts = if self.doc(a)?.allows_printing() {
-            self.session.run_document_actions(id, halopdf_engine::js::DocumentScriptEvent::WillPrint)
-        } else {
-            Default::default()
-        };
         let bytes = self.session.print_pdf_marked(id, &settings, marks.as_ref()).map_err(failed)?;
         let mut out = json!({ "sheets": sheets, "pages": settings.pages.len(), "bytes": bytes.len() });
         if let Some(c) = settings.raster.as_ref().and_then(|r| r.colour.as_ref()) {
             out["color_management"] =
                 json!({ "profile": c.profile.name(), "rendering_intent": c.intent.id(), "black_point_compensation": c.black_point });
-        }
-        if !scripts.is_empty() {
-            out["will_print"] = crate::a11y::form_tools::js_output_json(&scripts);
         }
         match destination {
             Destination::File(path) => {

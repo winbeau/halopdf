@@ -1,13 +1,13 @@
-//! The JavaScript console and Document JavaScripts dialogs: one open at a time, held in `HaloPdfApp::js_dialog`.
+//! The Document JavaScripts dialog, held in `HaloPdfApp::js_dialog`: it shows and edits the scripts a file
+//! holds. HaloPDF runs none of them.
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection};
-use craft::ui::contract::{Bind, CollectionEvent, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use craft::ui::contract::{Bind, CollectionEvent, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
 use craft::ui::dialog::Dialog;
 use craft::ui::display::{Shade, Text};
-use craft::ui::layout_components::Stack;
 use craft::ui::list::{List, ListRow};
 use craft::ui::sections::{DialogRole, FooterButton};
-use craft::ui::text::{SelectableText, TextField};
+use craft::ui::text::TextField;
 use halopdf_engine::Edit;
 
 use crate::HaloPdfApp;
@@ -19,93 +19,27 @@ pub struct DocJsDraft {
     pub script: String,
 }
 
-/// Which JavaScript dialog is open.
-#[derive(Clone, Debug, PartialEq)]
-pub enum JsDialog {
-    /// The console, over `HaloPdfApp::js_console`.
-    Console,
-    /// Document JavaScripts with the script being edited.
-    DocumentScripts(DocJsDraft),
-}
-
-/// Opens the JavaScript console.
-pub(crate) fn open_console(app: &mut HaloPdfApp) {
-    app.js_dialog = Some(JsDialog::Console);
-}
-
 /// Opens Document JavaScripts with an empty draft.
 pub(crate) fn open_document_scripts(app: &mut HaloPdfApp) {
-    app.js_dialog = Some(JsDialog::DocumentScripts(DocJsDraft::default()));
+    app.js_dialog = Some(DocJsDraft::default());
 }
 
-/// Shows the open JavaScript dialog, if any, and carries out the button it was closed or answered with.
+/// Shows Document JavaScripts while it is open, and carries out the button it was closed or answered with.
 pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     // Taken out so the body may borrow the app; put back below unless the dialog closed.
-    let Some(dialog) = app.js_dialog.take() else { return };
+    let Some(mut draft) = app.js_dialog.take() else { return };
     let mut open = true;
-    let dialog = match dialog {
-        JsDialog::Console => {
-            console(app, ui, &mut open);
-            JsDialog::Console
-        }
-        JsDialog::DocumentScripts(mut draft) => {
-            document_scripts(app, ui, &mut open, &mut draft);
-            JsDialog::DocumentScripts(draft)
-        }
-    };
-    // A run may have opened a dialog of its own; that one wins.
-    if open && app.js_dialog.is_none() {
-        app.js_dialog = Some(dialog);
+    document_scripts(app, ui, &mut open, &mut draft);
+    if open {
+        app.js_dialog = Some(draft);
     }
 }
 
 #[derive(Clone, Copy)]
 enum Action {
-    Run,
-    Clear,
     Save,
     Delete,
     Close,
-}
-
-fn console(app: &mut HaloPdfApp, ui: &mut egui::Ui, open: &mut bool) {
-    let actions = [
-        (Action::Run, FooterButton::new(tl!("Run"), DialogRole::Accept).stays_open(true)),
-        (Action::Clear, FooterButton::new(tl!("Clear"), DialogRole::Other).stays_open(true)),
-        (Action::Close, FooterButton::new(tl!("Close"), DialogRole::Cancel)),
-    ];
-    let buttons: Vec<FooterButton> = actions.iter().map(|(_, b)| b.clone()).collect();
-    let javascript = app.session.javascript();
-    let mut submitted = false;
-    let console = &mut app.js_console;
-    let shown = Dialog::new(tl!("JavaScript Console")).opened(Bind::bound(&mut *open)).buttons(buttons).show(ui, |ui, _cx| {
-        if !javascript {
-            Text::new(tl!("JavaScript is turned off (Preferences ▸ JavaScript).")).shade(Shade::Muted).show(ui);
-        }
-        Stack::new().scroll(Scroll::vertical().anchored_end()).show(ui, |ui, _| {
-            if console.log.is_empty() {
-                Text::new(tl!("Output appears here.")).shade(Shade::Muted).show(ui);
-            } else {
-                SelectableText::new(tl!("Output"), &console.log.join("\n")).multiline().mono().show(ui);
-            }
-        });
-        let input = TextField::new(tl!("JavaScript"), Bind::bound(&mut console.input))
-            .lines(4)
-            .mono()
-            .tab_inserts(true)
-            .submits()
-            .placeholder(tl!("JavaScript, e.g. getField(\"total\").value"))
-            .show(ui);
-        submitted = input.submitted;
-    });
-    let picked = shown.output.picked.and_then(|at| actions.get(at)).map(|(a, _)| *a);
-    let ctx = ui.ctx().clone();
-    match picked {
-        Some(Action::Run) => app.run_console(&ctx),
-        Some(Action::Clear) => app.js_console.log.clear(),
-        _ if submitted => app.run_console(&ctx),
-        _ => {}
-    }
 }
 
 /// The scripts as the list's item source, keyed by position.
@@ -132,6 +66,7 @@ fn document_scripts(app: &mut HaloPdfApp, ui: &mut egui::Ui, open: &mut bool, dr
     ];
     let buttons: Vec<FooterButton> = actions.iter().map(|(_, b)| b.clone()).collect();
     let shown = Dialog::new(tl!("Document JavaScripts")).opened(Bind::bound(&mut *open)).buttons(buttons).show(ui, |ui, _cx| {
+        Text::new(tl!("HaloPDF keeps these scripts in the file but doesn't run them.")).shade(Shade::Muted).show(ui);
         TextField::new(tl!("Script Name:"), Bind::bound(&mut draft.name)).show(ui);
         if scripts.is_empty() {
             Text::new(tl!("This document has no document-level scripts.")).shade(Shade::Muted).show(ui);

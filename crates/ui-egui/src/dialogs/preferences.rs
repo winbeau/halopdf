@@ -155,7 +155,6 @@ struct PrefsDraft {
     ask_to_lock_signatures: bool,
     date_format: String,
     date_language: Option<String>,
-    javascript: bool,
 }
 
 impl PrefsDraft {
@@ -194,12 +193,11 @@ impl PrefsDraft {
             ask_to_lock_signatures: app.ask_to_lock_signatures,
             date_format: app.session.date_format().to_string(),
             date_language: app.session.date_language().map(str::to_string),
-            javascript: app.session.javascript(),
         }
     }
 
     /// The draft a fresh install starts with: the values `HaloPdfApp::with_host` starts the app with, and the
-    /// engine session's own for the date format, date language and JavaScript.
+    /// engine session's own for the date format and date language.
     // PLAN: the app's starting values are literals in `HaloPdfApp::with_host`, not a shared item; this list repeats them.
     fn defaults() -> Self {
         let engine = halopdf_engine::Session::new();
@@ -238,7 +236,6 @@ impl PrefsDraft {
             ask_to_lock_signatures: true,
             date_format: engine.date_format().to_string(),
             date_language: engine.date_language().map(str::to_string),
-            javascript: engine.javascript(),
         }
     }
 }
@@ -515,14 +512,7 @@ fn date_language_picker_name(ctx: &egui::Context, l: &halopdf_engine::dates::Dat
 impl PreferencesModel for Prefs<'_> {
     fn pages(&self) -> Vec<PageSpec<'_>> {
         #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-        let mut pages = vec![
-            self.general_page(),
-            self.appearance_page(),
-            self.documents_page(),
-            self.comment_page(),
-            self.fill_sign_page(),
-            self.javascript_page(),
-        ];
+        let mut pages = vec![self.general_page(), self.appearance_page(), self.documents_page(), self.comment_page(), self.fill_sign_page()];
         #[cfg(not(target_arch = "wasm32"))]
         if self.agents.is_some() {
             let keywords = "agents AI MCP ArtCraft Launcher control port folders";
@@ -611,7 +601,6 @@ impl PreferencesModel for Prefs<'_> {
                 }
             }
             ("fill.date_language", PrefValue::Choice(id)) => d.date_language = (id != FOLLOW_ID).then_some(id),
-            ("javascript.enable", PrefValue::Bool(v)) => d.javascript = v,
             _ => {}
         }
     }
@@ -719,7 +708,6 @@ impl PreferencesModel for Prefs<'_> {
                 d.date_format = fresh.date_format;
                 d.date_language = fresh.date_language;
             }
-            "javascript" => d.javascript = fresh.javascript,
             _ => {}
         }
     }
@@ -814,7 +802,6 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.flatten_fill_sign_on_save = d.flatten_fill_sign_on_save;
         self.app.ask_to_lock_signatures = d.ask_to_lock_signatures;
 
-        self.app.session.set_javascript(d.javascript);
         self.app.apply_selection(std::mem::take(&mut *self.selection));
 
         let defaults = self.app.view_defaults;
@@ -994,15 +981,6 @@ impl Prefs<'_> {
             RowSpec::new("fill.date_language", tl!("Language"), RowKind::choice(language, languages)).keywords(tl!("Date format")),
         ];
         PageSpec::new("fill", tl!("Fill & Sign"), rows)
-    }
-
-    fn javascript_page(&self) -> PageSpec<'_> {
-        let rows = vec![
-            RowSpec::new("javascript.enable", tl!("Enable Acrobat JavaScript"), RowKind::Bool(self.draft.javascript)).help(tl!(
-                "Scripts run in a sandbox without file or network access. A script that asks to open a web page needs your permission first. With JavaScript off, Acrobat's standard format, validate and calculate functions still work."
-            )),
-        ];
-        PageSpec::new("javascript", "JavaScript", rows)
     }
 }
 

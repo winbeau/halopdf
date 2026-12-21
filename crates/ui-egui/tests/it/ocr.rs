@@ -374,7 +374,7 @@ fn edit_recognizes_a_scan_only_outside_read_mode_and_beneath_no_dialog() {
     assert_eq!(undo(&h), None, "not in Read mode");
     // A dialog over the window.
     h.set_option("mode", "edit").unwrap();
-    assert!(h.execute("tools.js_console"));
+    assert!(h.execute("tools.document_js"));
     h.run_steps(5);
     assert_eq!(undo(&h), None, "not beneath a dialog");
     // Both gone: it is read now.

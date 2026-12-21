@@ -603,11 +603,10 @@ impl Automation {
         Ok(with_warnings(self.accessibility_tags(a)?, warnings))
     }
 
-    /// Apply `edit` to document `id` and take out the errors it added to the document's script
-    /// output, such as the values of an XFA form that could not be written to its data.
+    /// Apply `edit` to document `id`; what else it did, in words.
     fn apply_with_warnings(&mut self, id: DocId, edit: halopdf_engine::Edit) -> Result<Vec<String>> {
-        let ((), out) = self.session.with_own_js_output(id, |s| s.apply(id, edit)).map_err(failed)?;
-        Ok(out.errors)
+        self.session.apply(id, edit).map_err(failed)?;
+        Ok(self.session.get(id).map(|d| d.edit_notices.iter().map(ToString::to_string).collect()).unwrap_or_default())
     }
 }
 

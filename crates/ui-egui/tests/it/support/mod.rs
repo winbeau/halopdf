@@ -354,7 +354,6 @@ pub trait AppHarness {
     fn undo(&mut self);
     fn redo(&mut self);
     fn submit_password(&mut self, password: Option<String>);
-    fn run_button_script(&mut self, id: halopdf_engine::DocId, field: &str, script: &str);
     fn snapshot(&mut self, index: usize, page: usize, view_rect: [f32; 4]) -> Result<(u32, u32), String>;
     fn start_signing(&mut self, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>);
 }
@@ -383,11 +382,6 @@ impl AppHarness for Harness<'_, HaloPdfApp> {
     fn submit_password(&mut self, password: Option<String>) {
         let ctx = self.ctx.clone();
         self.state_mut().submit_password(&ctx, password);
-    }
-
-    fn run_button_script(&mut self, id: halopdf_engine::DocId, field: &str, script: &str) {
-        let ctx = self.ctx.clone();
-        self.state_mut().run_button_script(&ctx, id, field, script);
     }
 
     fn snapshot(&mut self, index: usize, page: usize, view_rect: [f32; 4]) -> Result<(u32, u32), String> {

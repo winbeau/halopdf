@@ -201,8 +201,6 @@ pub struct DocView {
     /// The signature state whose notice bar the reader dismissed (#8637): the bar stays
     /// hidden until that state changes. Holds the key from `sign_ui::banner`.
     pub signature_dismissed: Option<String>,
-    /// The user has been told that the form's scripts were turned off (it is said once).
-    pub scripts_off_noted: bool,
     /// The file changed on disk while this document had unsaved changes: the notice bar asks
     /// before replacing it (#431).
     pub disk_changed: bool,
@@ -625,7 +623,6 @@ impl DocView {
             page_input_reselect: false,
             notice_dismissed: false,
             signature_dismissed: None,
-            scripts_off_noted: false,
             disk_changed: false,
             close_requested: false,
             snapshot: None,
@@ -751,7 +748,6 @@ impl DocView {
         v.pinned = self.pinned;
         v.page_input = self.page_input.clone();
         v.notice_dismissed = self.notice_dismissed;
-        v.scripts_off_noted = self.scripts_off_noted;
         v.full_screen_fill = self.full_screen_fill;
         v
     }
@@ -797,7 +793,6 @@ fn apply_notice(app: &mut HaloPdfApp, ctx: &egui::Context, index: usize, notice:
         Some(Notice::Signatures) => crate::side_panels::set_panel_visible(app, RightPanel::Signatures.into(), true),
         Some(Notice::DismissFormReminder) => app.show_form_field_reminder = false,
         Some(Notice::FieldHighlights(on)) => app.highlight_fields = on,
-        Some(Notice::Console) => crate::js_dialogs::open_console(app),
         // Back on in Preferences ▸ General.
         Some(Notice::HideSecured) => app.show_secured_notice = false,
         // Handled by the app with the other view actions (`ViewAction`).
@@ -838,8 +833,7 @@ pub(crate) fn follow_link(app: &mut HaloPdfApp, index: usize, target: Option<Lin
         LinkTarget::SetLayers { changes, preserve_rb } => set_layers(app, index, &changes, preserve_rb),
         LinkTarget::RemoteGoTo { file, destination, .. } => return Some(LinkOpen::Remote(view_id, file, destination)),
         LinkTarget::EmbeddedGoTo { source, destination, .. } => return Some(LinkOpen::Embedded(view_id, source, destination)),
-        // Run by `HaloPdfApp::run_link_script`, which needs the link's page and index.
-        LinkTarget::JavaScript(_) => {}
+        LinkTarget::JavaScript(_) => app.notify_tr("This link runs a script. HaloPDF doesn't run scripts."),
         LinkTarget::Other(s) => app.notify_fmt("This PDF uses the unsupported {s} action.", &[("s", &s)]),
     }
     None
@@ -960,8 +954,8 @@ struct BodyOut {
     open_signature: Option<bool>,
     /// Where the canvas menu opens: a secondary press the tool did not take, or the Menu key.
     context: Option<ContextRequest>,
-    /// The link clicked, and the JavaScript link by page and annotation index (0-based).
-    link: Option<(LinkTarget, Option<(usize, usize)>)>,
+    /// The link clicked.
+    link: Option<LinkTarget>,
     /// The running tool finished and the app goes back to the Select tool (a stamp placed, a crop committed, Add
     /// text done, a field placed).
     back_to_select: bool,
@@ -1199,7 +1193,7 @@ fn route_press(
             let event = links_of(session, cx, body).read(press);
             if let Some(event) = event {
                 match event {
-                    LinkEvent::Follow { target, javascript } => out.link = Some((target, javascript)),
+                    LinkEvent::Follow { target } => out.link = Some(target),
                     LinkEvent::Select { .. } | LinkEvent::Context { .. } => crate::link_ui::link_edit_press(&mut session.links, &event),
                 }
             }
@@ -1324,11 +1318,6 @@ fn page_before(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallb
         _ => None,
     };
     out.over_part = parts_out.hovered.is_some_and(|(owner, _)| !matches!(owner, Owner::Badge { .. }));
-    // The pointer entering or leaving a form widget runs its Mouse Enter and Exit scripts, once per real run.
-    if body.pass.is_some() {
-        let widget = crate::forms_ui::hovered(cx.form, parts_out.hovered.as_ref().map(|(owner, _)| owner));
-        crate::forms_ui::hover_moved(session, widget);
-    }
     if let Some(press) = &parts_out.press {
         // Any press on a page ends Select All of the document, on a link too.
         if matches!(press.phase, PressPhase::Down { .. }) {
@@ -2046,7 +2035,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     }
     let prepare = body_out.prepare.take().unwrap_or_default();
     let field_props = prepare.properties.then(|| view.session.prepare.selected.clone()).flatten();
-    let (clicked_link, javascript_link) = body_out.link.take().map_or((None, None), |(target, js)| (Some(target), js));
+    let clicked_link = body_out.link.take();
     // In full screen a secondary click turns the page, so the page menu must not open on it.
     let menu_for = view.session.menu_for.as_ref().map(|(_, owner)| *owner);
     let pick = if presenting {
@@ -2110,9 +2099,6 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         app.finish_marquee(ui.ctx(), index, (page, area));
     }
     let link_open = follow_link(app, index, clicked_link);
-    if let Some((page, link)) = javascript_link {
-        app.run_link_script(ui.ctx(), doc_id, page, link);
-    }
     let tool = finish_sign_requests(app, ui.ctx(), index, tool, body_out.area_choice);
     app.quick_tool = tool;
     let requests = FrameRequests {
@@ -2403,6 +2389,9 @@ fn apply_frame_requests(app: &mut HaloPdfApp, ctx: &egui::Context, index: usize,
         match n {
             crate::forms_ui::FormNotice::Security => app.notify_tr("The document's security settings don't allow filling in form fields"),
             crate::forms_ui::FormNotice::ReadOnly(name) => app.notify_fmt("{name} is read-only", &[("name", &name)]),
+            crate::forms_ui::FormNotice::NotRun(name) => {
+                app.notify_fmt("{name} has a script or action that HaloPDF doesn't run.", &[("name", &name)])
+            }
             crate::forms_ui::FormNotice::NoAction(name) => app.notify_fmt("{name} has no action", &[("name", &name)]),
         }
     }

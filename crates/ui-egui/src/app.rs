@@ -418,9 +418,6 @@ impl HaloPdfApp {
             pending_save: None,
             pinned: Default::default(),
             pinned_tools: Vec::new(),
-            script_messages: std::collections::VecDeque::new(),
-            script_messages_dropped: 0,
-            script_shown: None,
             posted_notices: Vec::new(),
             last_edit_refusal: None,
             notices: craft::ui::notices::NoticeCenter::new(),
@@ -439,7 +436,6 @@ impl HaloPdfApp {
             summary_sort: Default::default(),
             summarize_dialog: None,
             sign_draft: None,
-            presign: None,
             digital_ids: Vec::new(),
             sig_open: Default::default(),
             a11y_options: a11y_ui::A11yOptions::default(),
@@ -462,9 +458,6 @@ impl HaloPdfApp {
             compare_old: None,
             compare_pages: String::new(),
             compare: None,
-            js_console: Default::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            script_pending: None,
             js_dialog: None,
             a11y: a11y_ui::A11yState::default(),
             tags_state: Default::default(),
@@ -826,8 +819,6 @@ impl HaloPdfApp {
         if let Some(poll) = &self.os_events {
             poll();
         }
-        #[cfg(not(target_arch = "wasm32"))]
-        self.poll_script_dialog(ctx);
         // Notices raised outside `ui` (opened files, the control channel) translate too.
         let lang = i18n::Lang::from_pref(&self.language);
         i18n::set_current(lang);
@@ -855,11 +846,6 @@ impl HaloPdfApp {
         // PLAN: assumed HaloPdfApp::open_intake(&mut self, &egui::Context), which opens what the intake holds (pdf-shell-w13).
         self.open_intake(ctx);
         self.present_portfolios(ctx);
-        if let Some((_, id)) = self.active_ids() {
-            let out = self.session.take_js_output(id);
-            self.handle_js(ctx, id, out);
-        }
-        self.script_tick(ctx);
         self.control_logic(ctx);
         self.autosave_tick(ctx, web_time::Instant::now());
         // Reload documents whose files a build rewrote (#431).
@@ -910,7 +896,6 @@ impl HaloPdfApp {
             workflows::ocr_verify::with_state(self, workflows::ocr_verify::OcrVerify::poll_models);
         }
         self.reopen_returned_rename(ctx);
-        self.settle_presign(ctx);
         self.sync_titles(ctx);
     }
 
@@ -932,9 +917,6 @@ impl HaloPdfApp {
                 view.session.pending_pick = None;
             }
         }
-        // Forms' scripts read Highlight fields as `app.runtimeHighlight`.
-        let highlight = self.active.and_then(|i| self.views.get(i)).map_or(self.highlight_fields, |v| v.session.highlight_fields);
-        self.session.set_field_highlight(highlight);
         panes::frame(self, &ctx);
         self.sync_titles(&ctx);
         // The accessible window takes the same name, so a screen reader (AT-SPI on Linux, UIA on

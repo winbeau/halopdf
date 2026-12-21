@@ -244,23 +244,11 @@ fn form_and_security_notice_preferences_remain_independent() {
     }
 }
 
-/// XFA status and disabled-script warnings keep their existing dismissal behaviour.
+/// What the bar says of XFA data and of scripts isn't the form reminder, and shows without it.
 #[test]
 fn a_hidden_form_reminder_does_not_hide_xfa_notices() {
-    let template = halopdf_xfa::fixtures::scripted_template();
-    let h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), halopdf_xfa::fixtures::shell(&template));
-    h.get_by_label_contains("Dynamic XFA form laid out from its template:");
-    let runaway = "function f() { for (var j = 0; j &lt; 99999; j++) {} } for (var k = 0; k &lt; 5000; k++) f();";
-    let template = template.replace("if (qty.rawValue === null) qty.rawValue = 2;", runaway);
-    let mut h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), halopdf_xfa::fixtures::shell(&template));
-    let id = h.state().views[0].id;
-    assert!(h.state().session.get(id).unwrap().xfa_scripts_off());
-    for card in craft::ui::runtime::toast::cards(&h.ctx, &craft::ui::runtime::env::WindowKey::main()) {
-        craft::ui::runtime::toast::dismiss(&h.ctx, card.id);
-    }
-    h.run_steps(4);
-    h.get_by_label_contains("This form's scripts are turned off because one ran too long.");
-    h.get_by_label("JavaScript Console");
+    let h = harness(Some(legacy(r#"{"show_form_field_reminder":false}"#)), halopdf_testkit::hybrid_xfa_form("<name>Ada</name>"));
+    h.get_by_label_contains("This form also holds XFA data");
 }
 
 /// The existing control channel changes and reports the same persistent preference.

@@ -277,13 +277,11 @@ impl<'a> Inspector<'a> {
             let render = self.xfa_dynamic_render(xfa);
             let static_form = render.as_deref() == Some("forbidden");
             // A form a viewer saved with its pages drawn, whose configuration says it must be
-            // rendered dynamically, is laid out from its template too: its fields live there.
-            // Not once it is signed: the signature covers the pages as saved (the xfa crate's
-            // `is_dynamic` keeps the same rule).
+            // rendered dynamically, is a dynamic form too: its fields live in the template.
+            // Not once it is signed: the signature covers the pages as saved.
             let signed = self.signed_form(catalog);
             let required = render.as_deref() == Some("required") && !signed;
-            // Whether the AcroForm lists any field, as the xfa crate's `has_fields` reads it, so
-            // both call the same forms dynamic: fields nested too deep to read through count.
+            // Whether the AcroForm lists any field; fields nested too deep to read through count.
             let listed = catalog
                 .get(b"AcroForm")
                 .ok()

@@ -32,15 +32,15 @@ mod document;
 mod edit;
 mod error;
 pub mod export;
+mod field_detection;
 pub mod field_table;
 mod fill_sign;
 pub mod find_replace;
+mod form_actions;
 mod history;
 mod image_alpha;
-pub mod js;
 mod layers;
 pub mod links;
-mod live_scripts;
 mod mark_picture;
 pub mod model3d;
 mod object_clip;
@@ -73,8 +73,6 @@ mod text_preview;
 pub mod text_script;
 pub mod text_style_bookmarks;
 pub mod word_count;
-pub mod xfa;
-mod xfa_form;
 
 use std::sync::Arc;
 
@@ -82,7 +80,6 @@ pub use halopdf_edit::strip_subset_tag;
 pub use links::{
     MAX_REMOTE_DOCUMENT_BYTES, RemoteDocumentPathError, read_remote_document, remote_document_path_is_absolute, resolve_remote_document_path,
 };
-pub use live_scripts::{MAX_TIMER_RUNS, ScriptRun};
 pub use mark_picture::{MAX_MARK_PICTURE_SIDE, MarkPicture, mark_picture};
 pub use rich_copy::RichCopy;
 pub use signature_image::{ImageSignaturePreview, SignatureImage};
@@ -123,7 +120,6 @@ pub use halopdf_forms::{
 pub use halopdf_a11y as a11y;
 pub use halopdf_edit::{Backdrop, BlockKey, BlockStyle, PageImage, RangeStyle, TextBlock, TextLine, block_overlapping, first_undrawable};
 pub use halopdf_measure as measure;
-pub use halopdf_xfa::Report as XfaLayout;
 
 pub use halopdf_edit::{EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};
 pub use object_clip::{ObjectClip, ObjectClipboard};
@@ -163,11 +159,12 @@ use comments::comment_list;
 pub use comments::{SummarySort, comment_kind, comment_summary, comment_type_name};
 #[cfg(test)]
 use document::page_runs;
-pub use document::{Document, EditNotice, TextNotice, display_bytes_for, render_password_for};
+pub use document::{Document, EditNotice, TextNotice, XfaForm, display_bytes_for, render_password_for};
 use document::{carry_verdict_marks, display_bytes, info_fields, recovered_render_password, same_pages, shown_under_redactions, undrawn_notices};
 pub use edit::{BATCH_LABELS, EDIT_LABELS, Edit};
 pub use error::{EditError, SourceProblem};
 pub use fill_sign::{displayed_offset, text_box_at, typed_signature_graphic, typed_signature_shape};
+pub use form_actions::field_object_id;
 pub use history::Label;
 use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_default_layer_state, use_layer_choices};
 pub use open::{OpenContext, PreparedDocument};
@@ -184,10 +181,6 @@ use sources::{open_source, open_source_with};
 use test_hooks::{
     check_refresh_panic, panic_on_refresh, record_full_refresh, record_link_scan, record_marker_scan, reset_secondary_scan_counts,
     secondary_scan_counts, take_full_refreshes,
-};
-use xfa_form::{
-    XFA_REMOVED_PREFIX, XFA_SCRIPTS_OFF, decode_data_file, image_content_type, is_xfa_data_file, note_warnings, strip_xfa, sync_xfa_state,
-    undrawn_field_warnings, xfa_after_data_change, xfa_layout, xfa_redraw, xfa_sync_datasets, xfa_values_from_datasets,
 };
 
 mod clock;
@@ -210,9 +203,5 @@ fn display_config(config: &halopdf_render::RenderConfig) -> halopdf_render::Rend
 /// How long a custom stamp's text line may be, in characters (#1741).
 pub const MAX_STAMP_LINE: usize = 200;
 
-#[cfg(test)]
-mod document_actions_tests;
-#[cfg(test)]
-mod link_javascript_tests;
 #[cfg(test)]
 mod tests;

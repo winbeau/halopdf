@@ -49,8 +49,6 @@ pub const TABLE: &[(&str, Class)] = &[
     ("text", Class::Layer(3)),
     ("annot", Class::Layer(3)),
     ("forms", Class::Layer(3)),
-    ("js", Class::Layer(3)),
-    ("xfa", Class::Layer(3)),
     ("ml", Class::Layer(3)),
     // L4 features
     ("edit", Class::Layer(4)),
@@ -97,7 +95,7 @@ pub const TABLE: &[(&str, Class)] = &[
 /// Workspace crates a standalone crate may use (architecture §3 rule 3: `cos → filters, crypt, geom`).
 pub const STANDALONE_DEPS: &[(&str, &[&str])] = &[("cos", &["filters", "crypt", "geom"])];
 
-/// Allowed same-layer edges (architecture §3 rule 1). `forms → js` is deliberately absent.
+/// Allowed same-layer edges (architecture §3 rule 1).
 pub const SIDEWAYS: &[(&str, &str)] = &[
     ("redact", "edit"),
     ("audit", "edit"),
@@ -299,8 +297,7 @@ mod tests {
     fn upward_and_sideways_edges_flagged() {
         let v = check(&[c("halopdf-model", &[("halopdf-engine", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 2, to: 6, .. }]));
-        // forms -> js must go through the ActionRunner trait, never directly.
-        let v = check(&[c("halopdf-forms", &[("halopdf-js", Normal, true)])]);
+        let v = check(&[c("halopdf-forms", &[("halopdf-render", Normal, true)])]);
         assert!(matches!(v[..], [Violation::Upward { from: 3, to: 3, .. }]));
     }
 

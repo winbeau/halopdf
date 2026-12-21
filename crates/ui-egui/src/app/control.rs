@@ -577,7 +577,6 @@ impl HaloPdfApp {
             "accessibility-options" => crate::a11y_ui::open_a11y_options(self, ctx),
             "recognize-text" => self.open_recognize_text(ctx),
             "enhance-scan" => self.open_enhance_scan(ctx),
-            "js-console" => crate::js_dialogs::open_console(self),
             "document-js" => crate::js_dialogs::open_document_scripts(self),
             "preferences" => self.open_preferences(),
             "compare-files" => crate::compare_ui::open_compare_dialog(self, ctx),

@@ -999,8 +999,7 @@ impl HaloPdfApp {
         match id {
             "a11y.check" => self.start_accessibility_check(ctx),
             "a11y.find_untagged" => self.find_untagged_content(),
-            // PLAN: assumed `js_dialogs::{open_console, open_document_scripts}(&mut HaloPdfApp)` at `crate::js_dialogs` (pdf-forms-w17); the latter starts a fresh draft.
-            "tools.js_console" => crate::js_dialogs::open_console(self),
+            // PLAN: assumed `js_dialogs::open_document_scripts(&mut HaloPdfApp)` at `crate::js_dialogs` (pdf-forms-w17); it starts a fresh draft.
             "tools.document_js" => crate::js_dialogs::open_document_scripts(self),
             "a11y.report" => self.show_accessibility_report(),
             "a11y.autotag" => {

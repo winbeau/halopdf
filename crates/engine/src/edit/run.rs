@@ -1,6 +1,6 @@
 use super::{
-    AddedContent, Arc, Edit, EditError, FieldValue, ImageEdit, NewAnnotation, Shape, a11y, copy_image, decode_data_file, embed_image, fit_picture,
-    image_content_type, is_xfa_data_file, js, mark_source, measure, model_poster, strip_xfa, unrestricted, xfa, xfa_after_data_change,
+    AddedContent, Edit, EditError, ImageEdit, NewAnnotation, Shape, a11y, copy_image, embed_image, fit_picture, mark_source, measure, model_poster,
+    unrestricted,
 };
 use crate::SourceProblem;
 use crate::sources::{comment_source, import_pdf_comments};
@@ -81,7 +81,7 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
                 Err(EditError::NotPermitted("comments"))
             }
         }
-        Edit::SetFieldValue { .. } | Edit::ResetForm { .. } | Edit::SetFieldImage { .. } | Edit::SetFieldImageTarget { .. } | Edit::ApplyScriptChanges { .. } | Edit::XfaEvent { .. } => {
+        Edit::SetFieldValue { .. } | Edit::ResetForm { .. } | Edit::SetFieldImage { .. } | Edit::SetFieldImageTarget { .. } | Edit::ApplyScriptChanges { .. } => {
             if p.fill_forms() {
                 Ok(())
             } else {
@@ -136,7 +136,6 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
         | Edit::RemoveLinks { .. }
         | Edit::AddLinks { .. }
         | Edit::Sanitize
-        | Edit::XfaToStatic
         | Edit::SetFieldProps { .. }
         | Edit::DeleteField { .. }
         | Edit::DeleteWidget { .. }
@@ -249,31 +248,6 @@ fn skipped_text(s: &str) -> String {
 
 /// Dates and unique ids stamped onto what an edit creates.
 pub(crate) struct EditCtx {
-    /// Field scripts run (`None`: JavaScript is off) and what they produced.
-    pub(crate) js: Option<js::JsRunner>,
-    defer_reset_callbacks: bool,
-    /// A laid-out XFA form's template (`None`: not an XFA form, or JavaScript is off) and what
-    /// its scripts produced.
-    pub(crate) xfa: Option<Arc<halopdf_xfa::model::Template>>,
-    pub(crate) xfa_out: js::JsOutput,
-    /// The datasets stream this edit wrote (later writes in the edit replace it in place).
-    pub(crate) xfa_datasets: Option<halopdf_cos::ObjRef>,
-    /// A form script ran too long and was abandoned: the document's scripts go off.
-    pub(crate) xfa_ran_away: bool,
-    /// An XFA enter or exit event whose scripts changed nothing: no edit to keep.
-    pub(crate) xfa_unchanged: bool,
-    /// What the XFA scripts' time limits are multiplied by ([`Session::with_xfa_time_scale`]).
-    pub(crate) xfa_time_scale: u32,
-    /// The answers the edit's XFA event takes ([`Session::xfa_answers`](crate::Session)).
-    pub(crate) xfa_answers: xfa::XfaAnswers,
-    /// The form's scripts or new data laid it out again: its pages and widgets were replaced.
-    pub(crate) xfa_relaid: bool,
-    /// The edit took the XFA out of the form: what went with it, for the document's warnings.
-    pub(crate) xfa_removed: Vec<String>,
-    /// Pages in the document, for `xfa.layout.pageCount()`.
-    pub(crate) pages: usize,
-    /// Whether the viewer highlights form fields, for `app.runtimeHighlight`.
-    pub(crate) highlight: bool,
     pub(crate) date: Option<String>,
     /// Today in local time, for date tokens.
     pub(crate) today: (i64, u32, u32),
@@ -303,21 +277,6 @@ pub(crate) struct EditCtx {
 }
 
 impl EditCtx {
-    /// The field highlight (`app.runtimeHighlight`) the edit's next script reads: the field
-    /// scripts' runner holds it while there is one (its scripts change it there), else the edit.
-    pub(crate) fn highlight(&self) -> bool {
-        self.js.as_ref().map_or(self.highlight, |js| js.doc.runtime_highlight)
-    }
-
-    /// A script changed the field highlight: both script runtimes of the edit read the new one,
-    /// so a later edit of a batch sees it whichever kind of script it runs.
-    pub(crate) fn set_highlight(&mut self, on: bool) {
-        self.highlight = on;
-        if let Some(js) = self.js.as_mut() {
-            js.doc.runtime_highlight = on;
-        }
-    }
-
     /// The context for one edit: `now` (the session's clock) dates it, and with `salt` seeds the
     /// ids it makes.
     pub(crate) fn new(now: Option<i64>, salt: u64) -> Self {
@@ -331,19 +290,6 @@ impl EditCtx {
             seed ^= std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as u64).unwrap_or(0) << 32;
         }
         Self {
-            js: None,
-            defer_reset_callbacks: false,
-            xfa: None,
-            xfa_out: Default::default(),
-            xfa_datasets: None,
-            xfa_ran_away: false,
-            xfa_unchanged: false,
-            xfa_time_scale: 1,
-            xfa_answers: Default::default(),
-            xfa_relaid: false,
-            xfa_removed: Vec::new(),
-            pages: 0,
-            highlight: false,
             date: now.map(halopdf_cos::pdf_date),
             today: (1970, 1, 1),
             seed,
@@ -549,14 +495,6 @@ fn run_edit_page_image(doc: &mut halopdf_cos::Document, page: usize, index: usiz
     Ok(())
 }
 
-/// Forget cached calculation order and field metadata after changing the form structure.
-fn invalidate_form_script_snapshot(cx: &mut EditCtx) {
-    if let Some(js) = cx.js.as_mut() {
-        js.invalidate_calculations();
-        js.invalidate_field_snapshots();
-    }
-}
-
 /// Perform an edit on a working copy (the caller discards it on error).
 pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut EditCtx) -> Result<(), EditError> {
     match edit {
@@ -599,7 +537,6 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             let title = std::path::Path::new(name).file_stem().map_or_else(|| name.clone(), |s| s.to_string_lossy().into_owned());
             let outcome = halopdf_organize::insert_file_pages(doc, &src, &title, &pages, *at, *field_conflicts)?;
             cx.renamed_fields = outcome.renamed_fields;
-            invalidate_form_script_snapshot(cx);
         }
         Edit::AddBookmark { parent, index, title, page, left, top } => {
             halopdf_organize::add_bookmark_at(doc, parent, *index, title, *page, *left, *top)?;
@@ -771,53 +708,9 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             halopdf_annot::set_info(doc, *page, *index, author.as_deref(), subject.as_deref(), *icon, &cx.meta())?;
         }
         Edit::SetFieldValue { name, value } => {
-            let mut set = |doc: &mut halopdf_cos::Document, value: &FieldValue| match cx.js.as_mut() {
-                Some(js) => halopdf_forms::set_value_with(doc, name, value, js),
-                None => halopdf_forms::set_value(doc, name, value),
-            };
-            // A date typed by another of an XFA date field's patterns is kept in the first, before
-            // the field's format reads it more loosely (`18OCT16` in a `YYYYMMDD|DDMMMYY` field is
-            // the 18th of October 2016, not a day of 2018).
-            let laid_out = halopdf_xfa::xfa_shape(doc).is_some_and(|s| s.laid_out);
-            let typed = if laid_out { xfa::typed_date(doc, cx.xfa.as_deref(), name, value) } else { None };
-            set(doc, typed.as_ref().unwrap_or(value))?;
+            halopdf_forms::set_value(doc, name, value)?;
         }
-        Edit::ApplyScriptChanges { changes } => match cx.js.as_mut() {
-            Some(js) => {
-                js.invalidate_field_snapshots();
-                halopdf_forms::apply_script_changes(doc, changes, js)?;
-            }
-            None => halopdf_forms::apply_script_changes(doc, changes, &mut halopdf_forms::NoScripts)?,
-        },
-        Edit::XfaEvent { som, activity } => {
-            let tpl = cx.xfa.clone().ok_or_else(|| EditError::Invalid("this is not a laid-out XFA form, or JavaScript is off".into()))?;
-            let highlight = cx.highlight();
-            let mut run = xfa::XfaRun {
-                page_count: cx.pages,
-                out: &mut cx.xfa_out,
-                datasets: cx.xfa_datasets,
-                ran_away: false,
-                highlight,
-                time_scale: cx.xfa_time_scale,
-                answers: std::mem::take(&mut cx.xfa_answers),
-                relaid: false,
-            };
-            let ran = if matches!(activity.as_str(), "enter" | "exit") {
-                xfa::on_focus(doc, &tpl, som, activity, &mut run).map(|changes| changes.is_empty())
-            } else {
-                xfa::on_event(doc, &tpl, som, activity, &mut run).map(|()| false)
-            };
-            cx.xfa_datasets = run.datasets;
-            cx.xfa_ran_away |= run.ran_away;
-            // The next XFA run of a batch starts from the page count this one left.
-            cx.pages = run.page_count;
-            cx.xfa_relaid |= run.relaid;
-            // The next edit of a batch reads the highlight this one's scripts set.
-            let on = run.highlight;
-            cx.set_highlight(on);
-            // A form laid out again changed, whatever its scripts counted.
-            cx.xfa_unchanged = ran.map_err(EditError::Invalid)? && !cx.xfa_relaid;
-        }
+        Edit::ApplyScriptChanges { changes } => halopdf_forms::apply_script_changes(doc, changes, &mut halopdf_forms::NoScripts)?,
         Edit::SetFieldImage { name, image } | Edit::SetFieldImageTarget { name, image, .. } => {
             let object = match edit {
                 Edit::SetFieldImageTarget { object, .. } => Some(*object),
@@ -831,83 +724,40 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
                 halopdf_cos::Object::Stream(s) => (s.dict.int(b"Width").unwrap_or(1) as u32, s.dict.int(b"Height").unwrap_or(1) as u32),
                 _ => (1, 1),
             };
-            // An XFA image field keeps the picture in the data too (as Designer saves it), and a
-            // laid-out form shows it from there: so only pictures the layout can show, and only
-            // for image fields (a laid-out one carries its SOM path; a static form's field name
-            // is its path).
-            let is_xfa = halopdf_xfa::read_packets(doc).ok().flatten().is_some();
-            let image_field =
-                is_xfa && halopdf_forms::fields(doc).iter().any(|f| f.name == *name && f.button == Some(halopdf_forms::af::ButtonAction::ImportIcon));
-            if image_field {
-                let Some(content_type) = image_content_type(image) else {
-                    return Err(EditError::Invalid(format!("{name}: an XFA form keeps a PNG, JPEG, GIF, BMP or TIFF picture; choose one of those")));
-                };
-                halopdf_forms::set_button_icon_target(doc, name, object, img, px)?;
-                let som = halopdf_xfa::fields_by_som(doc).into_iter().find(|(_, n)| n == name).map(|(s, _)| s).unwrap_or_else(|| name.clone());
-                let path = match cx.xfa.as_deref() {
-                    Some(tpl) => halopdf_xfa::data_path(tpl, &som),
-                    None => halopdf_xfa::som_to_path(&som),
-                };
-                let r =
-                    halopdf_xfa::write_data_image(doc, &path, content_type, image, cx.xfa_datasets).map_err(|e| EditError::Write(e.to_string()))?;
-                if !r.written && r.warnings.is_empty() {
-                    return Err(EditError::Write(format!("{name}: the picture could not be written into the form's data")));
-                }
-                cx.xfa_datasets = r.stream.or(cx.xfa_datasets);
-                cx.xfa_out.errors.extend(r.warnings);
-                xfa_after_data_change(doc, cx, false)?;
-            } else {
-                halopdf_forms::set_button_icon_target(doc, name, object, img, px)?;
-            }
+            halopdf_forms::set_button_icon_target(doc, name, object, img, px)?;
         }
         Edit::ResetForm { names } => {
-            if let Some(js) = cx.js.as_mut() {
-                halopdf_forms::reset_with_formatting(doc, names.as_deref(), js, !cx.defer_reset_callbacks)?;
-            } else {
-                halopdf_forms::reset(doc, names.as_deref())?;
-            }
+            halopdf_forms::reset(doc, names.as_deref())?;
         }
         Edit::AddField { page, rect, kind, name } => {
             halopdf_forms::add_field(doc, *page, *rect, kind, name.as_deref())?;
-            invalidate_form_script_snapshot(cx);
         }
         Edit::SetFieldProps { name, props } => {
             halopdf_forms::set_props(doc, name, props)?;
-            invalidate_form_script_snapshot(cx);
         }
         Edit::DuplicateField { name, pages } => {
             if halopdf_forms::duplicate_field(doc, name, pages)? == 0 {
                 return Err(EditError::Form(halopdf_forms::FormError::Invalid(format!("{name} is already on those pages"))));
             }
-            invalidate_form_script_snapshot(cx);
         }
         Edit::PasteField { name, widgets, page, offset } => {
             halopdf_forms::paste_field(doc, name, widgets, *page, *offset)?;
         }
         Edit::DeleteField { name } => {
             halopdf_forms::delete_field(doc, name)?;
-            invalidate_form_script_snapshot(cx);
         }
         Edit::DeleteWidget { name, widget } => {
             halopdf_forms::delete_widget(doc, name, *widget)?;
-            invalidate_form_script_snapshot(cx);
         }
         Edit::CopyField { source, widget, page, rect, name } => {
             halopdf_forms::copy_field(doc, source, *widget, *page, *rect, name)?;
-            invalidate_form_script_snapshot(cx);
         }
         Edit::SetTabOrder { pages, order } => halopdf_forms::set_tab_order(doc, pages, *order)?,
         Edit::MoveInTabOrder { name, earlier } => halopdf_forms::move_in_tab_order(doc, name, *earlier)?,
         // As after a script edit: the values the new order gives show at once.
         Edit::SetCalculationOrder { names } => {
             halopdf_forms::set_calculation_order(doc, names)?;
-            if let Some(js) = cx.js.as_mut() {
-                js.invalidate_calculations();
-            }
-            match cx.js.as_mut() {
-                Some(js) => halopdf_forms::recalculate_with(doc, js)?,
-                None => halopdf_forms::recalculate(doc)?,
-            };
+            halopdf_forms::recalculate(doc)?;
         }
         Edit::SetInitialView(v) => halopdf_organize::set_initial_view(doc, v)?,
         Edit::AutoTagText => {
@@ -931,13 +781,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         }
         Edit::SetFieldScript { name, event, script } => {
             halopdf_forms::set_field_script(doc, name, event, script.as_deref())?;
-            if let Some(js) = cx.js.as_mut() {
-                js.invalidate_calculations();
-            }
-            match cx.js.as_mut() {
-                Some(js) => halopdf_forms::recalculate_with(doc, js)?,
-                None => halopdf_forms::recalculate(doc)?,
-            };
+            halopdf_forms::recalculate(doc)?;
         }
         Edit::ConvertPdfA { level } => {
             halopdf_preflight::convert(doc, *level).map_err(|e| EditError::Invalid(e.to_string()))?;
@@ -1093,45 +937,28 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             import_pdf_comments(doc, &src)?;
         }
         Edit::ImportData { name, bytes } => {
-            // An XFA form takes XFA data files (XDP, datasets, or a data document) as its data;
-            // XFDF, FDF, Acrobat's XML and tables go the usual way.
-            let text = (halopdf_xfa::read_packets(doc).ok().flatten().is_some()).then(|| decode_data_file(bytes)).flatten();
-            match text {
-                Some(Ok(text)) if is_xfa_data_file(&text) => {
-                    let expect_root = cx.xfa.as_ref().and_then(|t| t.root.common.name.clone());
-                    let r =
-                        halopdf_xfa::import_data(doc, &text, expect_root.as_deref(), cx.xfa_datasets).map_err(|e| EditError::Write(e.to_string()))?;
-                    cx.xfa_datasets = r.stream.or(cx.xfa_datasets);
-                    cx.xfa_out.errors.extend(r.warnings);
-                    cx.xfa_out.console.push(format!("Imported XFA data: {} node(s)", r.nodes));
-                    xfa_after_data_change(doc, cx, true)?;
-                }
-                Some(Err(why)) if !bytes[..bytes.len().min(1024)].windows(5).any(|w| w == b"%PDF-") => return Err(EditError::Invalid(why)),
-                _ => {
-                    // A PDF with bytes before its header, within the 1,024 the reader allows, is read
-                    // as a PDF when it is not a data file. A file the PDF reader cannot open keeps
-                    // the data importer's error.
-                    let mut data = doc.clone();
-                    match halopdf_xfdf::import(&mut data, bytes) {
-                        Ok(report) => {
-                            // The importer hands back what the form refused. When that is all the
-                            // file gave, nothing was imported: say so, and leave the document
-                            // (and its Undo and Redo) as it was.
-                            if report.fields == 0 && report.comments == 0 && !report.rejected.is_empty() {
-                                return Err(halopdf_xfdf::DataError::Refused(listed_names(&report.rejected)).into());
-                            }
-                            note_skipped(&mut data, &report);
-                            note_rejected(&mut data, &report);
-                            *doc = data;
-                        }
-                        Err(e) if bytes[..bytes.len().min(1024)].windows(5).any(|w| w == b"%PDF-") => match comment_source(bytes) {
-                            Ok(src) => import_pdf_comments(doc, &src)?,
-                            Err(SourceProblem::Unreadable(_)) => return Err(e.into()),
-                            Err(p) => return Err(EditError::Source(format!("{name}: {p}"))),
-                        },
-                        Err(e) => return Err(e.into()),
+            // A PDF with bytes before its header, within the 1,024 the reader allows, is read
+            // as a PDF when it is not a data file. A file the PDF reader cannot open keeps
+            // the data importer's error.
+            let mut data = doc.clone();
+            match halopdf_xfdf::import(&mut data, bytes) {
+                Ok(report) => {
+                    // The importer hands back what the form refused. When that is all the
+                    // file gave, nothing was imported: say so, and leave the document
+                    // (and its Undo and Redo) as it was.
+                    if report.fields == 0 && report.comments == 0 && !report.rejected.is_empty() {
+                        return Err(halopdf_xfdf::DataError::Refused(listed_names(&report.rejected)).into());
                     }
+                    note_skipped(&mut data, &report);
+                    note_rejected(&mut data, &report);
+                    *doc = data;
                 }
+                Err(e) if bytes[..bytes.len().min(1024)].windows(5).any(|w| w == b"%PDF-") => match comment_source(bytes) {
+                    Ok(src) => import_pdf_comments(doc, &src)?,
+                    Err(SourceProblem::Unreadable(_)) => return Err(e.into()),
+                    Err(p) => return Err(EditError::Source(format!("{name}: {p}"))),
+                },
+                Err(e) => return Err(e.into()),
             }
         }
         Edit::RemoveHidden { which } => {
@@ -1141,26 +968,8 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             halopdf_redact::sanitize::sanitize(doc)?;
         }
         Edit::Flatten { comments, fields } => {
-            // An XFA form's fields baked into the pages: the XFA goes too, or Adobe's viewers
-            // would lay the form out again from its template over the baked pages. A dynamic
-            // form that was never laid out keeps its XFA: without it only placeholders remain.
-            let shape = (*fields).then(|| halopdf_xfa::xfa_shape(doc)).flatten();
             let n = halopdf_model::pages(doc).len();
             halopdf_edit::flatten(doc, &(0..n).collect::<Vec<_>>(), *comments, *fields)?;
-            match shape {
-                Some(shape) if shape.strippable() => strip_xfa(doc, cx)?,
-                Some(_) => cx.xfa_removed.push("The XFA was kept: this dynamic form was not laid out, so its fields were not baked in".into()),
-                None => {}
-            }
-        }
-        Edit::XfaToStatic => {
-            let Some(shape) = halopdf_xfa::xfa_shape(doc) else {
-                return Err(EditError::Invalid("this document is not an XFA form".into()));
-            };
-            if !shape.strippable() {
-                return Err(EditError::Invalid("this dynamic XFA form was not laid out, so there is no static form to keep".into()));
-            }
-            strip_xfa(doc, cx)?;
         }
         Edit::FlattenFillSign => {
             let n = halopdf_model::pages(doc).len();
@@ -1197,40 +1006,10 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             }
             doc.remove_encryption();
         }
-        Edit::Batch { edits, .. } => run_batch(doc, edits, cx)?,
-    }
-    Ok(())
-}
-
-/// Apply an edit batch while keeping reset deferral scoped to adjacent script writeback.
-fn run_batch(doc: &mut halopdf_cos::Document, edits: &[Edit], cx: &mut EditCtx) -> Result<(), EditError> {
-    // A form-script event runs on its own: in a batch, its scripts and those the batch's
-    // value edits run afterwards (change, exit) would interleave, an exit running twice.
-    if edits.iter().any(|e| matches!(e, Edit::XfaEvent { .. })) {
-        return Err(EditError::Invalid("a form script event can't be part of a batch of edits".into()));
-    }
-    // Only contiguous resets immediately preceding script value writeback can
-    // defer callbacks. Other edits may read calculated values during validation.
-    let mut script_writeback = vec![false; edits.len()];
-    let mut writes_values = false;
-    for (index, edit) in edits.iter().enumerate().rev() {
-        match edit {
-            Edit::ResetForm { .. } => script_writeback[index] = writes_values,
-            Edit::ApplyScriptChanges { changes } => writes_values = changes.iter().any(|change| change.value.is_some()),
-            _ => writes_values = false,
-        }
-    }
-    let deferred = cx.defer_reset_callbacks;
-    for (index, e) in edits.iter().enumerate() {
-        cx.defer_reset_callbacks = script_writeback[index];
-        let result = run_edit(doc, e, cx);
-        cx.defer_reset_callbacks = deferred;
-        result?;
-        if let Some(js) = cx.js.as_mut() {
-            if js.refused.is_some() {
-                break;
+        Edit::Batch { edits, .. } => {
+            for e in edits {
+                run_edit(doc, e, cx)?;
             }
-            js.refresh_after_batch_edit(doc, e);
         }
     }
     Ok(())

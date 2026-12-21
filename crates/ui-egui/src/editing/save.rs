@@ -542,7 +542,6 @@ impl HaloPdfApp {
             self.notify_tr("The document was closed before it could be saved.");
             return None;
         };
-        self.run_document_actions(ctx, id, halopdf_engine::js::DocumentScriptEvent::WillSave);
         let bytes = if full { self.session.save_full_bytes(id) } else { self.session.save_bytes(id) };
         match bytes.and_then(|b| self.session.check_save(id, &b).map(|()| b)) {
             Ok(b) => Some((name, b)),

@@ -535,16 +535,6 @@ impl HaloPdfApp {
             return Err(tl!("A form field has text that can't be kept yet.").to_string());
         }
         let Some((_, id)) = self.active_ids() else { return Err(tl!("There is no document to print.").to_string()) };
-        // A form's Will Print script runs first: what it changes is printed.
-        if self.session.get(id).is_some_and(|d| d.allows_printing()) {
-            let before = self.session.get(id).map(|d| d.edit_generation());
-            self.run_document_actions(ctx, id, halopdf_engine::js::DocumentScriptEvent::WillPrint);
-            // What it showed may lie outside the printed areas Label printing found: find them again.
-            if self.session.get(id).map(|d| d.edit_generation()) != before && self.print_draft.handling == Handling::Label {
-                self.print_draft.crop_pages = None;
-                self.read_label_crops(id);
-            }
-        }
         let Some(doc) = self.session.get(id) else { return Err(tl!("There is no document to print.").to_string()) };
         let labels: Vec<String> = doc.info.pages.iter().map(|p| p.label.clone()).collect();
         // `settings` words its errors for the person already.

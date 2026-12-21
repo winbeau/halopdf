@@ -307,8 +307,6 @@ pub enum LinkOrigin {
     Link,
     /// A push button's URI action.
     Button,
-    /// A script (`app.launchURL`).
-    Script,
 }
 
 impl LinkOrigin {
@@ -316,7 +314,6 @@ impl LinkOrigin {
         match self {
             Self::Link => "A link",
             Self::Button => "A button",
-            Self::Script => "A script",
         }
     }
 }

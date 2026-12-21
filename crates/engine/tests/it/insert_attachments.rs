@@ -120,7 +120,6 @@ fn inserted_catalog_attachments_follow_native_undo_redo() {
             let target = packet("Facilities Service Agreement", Some(key.clone()), indirect);
             let source = packet("Facilities Compliance Annex", Some(key.clone()), true);
             let mut session = Session::new();
-            session.set_javascript(false);
             let id = session.open("Facilities Contract.pdf", None, target, None).unwrap();
             session.apply(id, Edit::Batch { label: "Merge Annex".into(), edits: vec![insert(source.clone())] }).unwrap();
             let bytes = session.save_bytes(id).unwrap();
@@ -152,7 +151,6 @@ fn inserted_catalog_attachments_follow_native_undo_redo() {
 #[test]
 fn inserting_into_a_document_without_attachments_retains_other_names() {
     let mut session = Session::new();
-    session.set_javascript(false);
     let id = session.open("Facilities Contract.pdf", None, packet("Facilities Service Agreement", None, true), None).unwrap();
     session.apply(id, insert(packet("Facilities Compliance Annex", Some(b"vendor-compliance.txt".to_vec()), true))).unwrap();
     let result = Document::open(session.save_bytes(id).unwrap()).unwrap();
@@ -165,7 +163,6 @@ fn inserting_into_a_document_without_attachments_retains_other_names() {
 #[test]
 fn inserting_without_source_attachments_does_not_rewrite_target_names() {
     let mut session = Session::new();
-    session.set_javascript(false);
     let id = session
         .open("Facilities Contract.pdf", None, packet("Facilities Service Agreement", Some(b"contract-evidence.txt".to_vec()), true), None)
         .unwrap();
@@ -182,7 +179,6 @@ fn inserting_without_source_attachments_does_not_rewrite_target_names() {
 #[test]
 fn selecting_no_pages_does_not_import_catalog_attachments() {
     let mut session = Session::new();
-    session.set_javascript(false);
     let id = session
         .open("Facilities Contract.pdf", None, packet("Facilities Service Agreement", Some(b"contract-evidence.txt".to_vec()), true), None)
         .unwrap();
@@ -208,7 +204,6 @@ fn selecting_no_pages_does_not_import_catalog_attachments() {
 #[test]
 fn failed_insert_batch_rolls_back_pages_and_attachments() {
     let mut session = Session::new();
-    session.set_javascript(false);
     let id = session
         .open("Facilities Contract.pdf", None, packet("Facilities Service Agreement", Some(b"contract-evidence.txt".to_vec()), true), None)
         .unwrap();

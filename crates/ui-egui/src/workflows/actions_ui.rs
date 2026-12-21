@@ -284,8 +284,6 @@ impl HaloPdfApp {
 
         // The summary is written on a worker thread: draw it in the UI's language.
         let lang = crate::i18n::current();
-        // Each file runs in its own session; it keeps this one's JavaScript preference.
-        let javascript = self.session.javascript();
         let total = files.len();
         self.action_jobs.submit((), Priority::VISIBLE, move |_| {
             crate::i18n::set_current(lang);
@@ -294,7 +292,7 @@ impl HaloPdfApp {
             for (i, (name, bytes)) in files.into_iter().enumerate() {
                 job_count.set(i, total);
                 wake.wake();
-                let r = halopdf_engine::actions::run_on(&action, &name, Arc::new(bytes), javascript, |_, _| {})
+                let r = halopdf_engine::actions::run_on(&action, &name, Arc::new(bytes), |_, _| {})
                     .and_then(|r| write_result(host.files(), &dir, &name, &r.bytes));
                 match r {
                     Ok(()) => ok += 1,
@@ -386,10 +384,36 @@ pub fn decode(v: &serde_json::Value) -> Vec<Action> {
             list.iter()
                 .filter_map(|a| {
                     let name = a["name"].as_str()?.to_string();
-                    let steps = a["steps"].as_array()?.iter().filter_map(|s| Step::from_id(s[0].as_str()?, s[1].as_str().unwrap_or(""))).collect();
-                    Some(Action { name, description: a["description"].as_str().unwrap_or("").to_string(), steps, builtin: false })
+                    let saved = a["steps"].as_array()?;
+                    let steps = saved.iter().filter_map(|s| Step::from_id(s[0].as_str()?, s[1].as_str().unwrap_or(""))).collect();
+                    let mut description = a["description"].as_str().unwrap_or("").to_string();
+                    // A step earlier versions had: the action does less without it, so its description says so.
+                    if saved.iter().any(|s| s[0] == "run_javascript") {
+                        let note = tl!("The “Run a JavaScript” step was removed: HaloPDF doesn't run scripts.");
+                        description = [description.as_str(), note].join(" ").trim_start().to_string();
+                    }
+                    Some(Action { name, description, steps, builtin: false })
                 })
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_action_saved_with_a_script_step_says_the_step_is_gone() {
+        let saved = serde_json::json!([
+            { "name": "Old", "description": "Mine.", "steps": [["run_javascript", "app.alert(1)"], ["add_watermark", "DRAFT"]] },
+            { "name": "Plain", "description": "", "steps": [["add_watermark", "DRAFT"]] },
+        ]);
+        let actions = decode(&saved);
+        assert_eq!(actions[0].steps, [Step::AddWatermark("DRAFT".into())]);
+        assert!(actions[0].description.starts_with("Mine. ") && actions[0].description.contains("doesn't run scripts"), "{}", actions[0].description);
+        assert_eq!(actions[1].description, "");
+        // Saved again without the step, the note is there once.
+        assert_eq!(decode(&encode(&actions)), actions);
+    }
 }

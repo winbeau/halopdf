@@ -80,16 +80,3 @@ fn templates_are_listed_spawned_shown_and_hidden_through_tools() {
     assert!(matches!(a.call("page_template_set_hidden", &json!({ "doc": doc, "name": "More" })), Err(ToolError::InvalidArgs(_))));
     let _ = std::fs::remove_dir_all(dir);
 }
-
-/// `js_run` applies a script's spawn with its other changes, and reports nothing left over.
-#[test]
-fn a_script_run_through_the_tools_adds_the_page() {
-    let (dir, mut a) = setup("js");
-    let doc = ok(&mut a, "doc_open", json!({ "path": "form.pdf" }))["doc"].as_u64().unwrap();
-    let out = ok(&mut a, "js_run", json!({ "doc": doc, "script": "getTemplate('More').spawn(1, false, false);" }));
-    assert_eq!(out["error"], Value::Null, "{out}");
-    assert_eq!(out["requests"], json!([]), "{out}");
-    let info = ok(&mut a, "doc_info", json!({ "doc": doc }));
-    assert_eq!(info["pages"].as_array().map(Vec::len), Some(2), "{info}");
-    let _ = std::fs::remove_dir_all(dir);
-}

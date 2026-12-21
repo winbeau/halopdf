@@ -262,7 +262,7 @@ fn edit_text_boxes_stay_drawn_while_page_input_is_blocked() {
     assert_eq!(app.views[0].session.edit_lines.get(&0).map(|(g, _)| *g), Some(generation), "the boxes follow the edit while input is blocked");
 }
 
-/// A cut page (#623) is named in a bar of its own: a static XFA form's notice, which comes
+/// A cut page (#623) is named in a bar of its own: an XFA form's notice, which comes
 /// first among the form notices, still shows beside it instead of replacing it (review on #2113).
 #[test]
 fn a_cut_page_is_named_beside_an_xfa_form_notice() {
@@ -273,17 +273,17 @@ fn a_cut_page_is_named_beside_an_xfa_form_notice() {
         {
             let mut app = HaloPdfApp::for_unit_tests();
             app.set_option(&cc.egui_ctx, "language", "en").unwrap();
-            let bytes = halopdf_xfa::fixtures::static_shell("<form1><page1><name>Ada</name></page1></form1>");
+            let bytes = halopdf_testkit::hybrid_xfa_form("<name>Ada</name>");
             app.open_bytes(&egui::Context::default(), "form.pdf", None, bytes).unwrap();
             app
         }
     });
     h.run_steps(4);
-    h.get_by_label_contains("XFA data are kept in step");
+    h.get_by_label_contains("This form also holds XFA data");
     h.state_mut().views[0].reports.cut(0);
     h.run_steps(2);
     h.get_by_label_contains("holds more content");
-    h.get_by_label_contains("XFA data are kept in step");
+    h.get_by_label_contains("This form also holds XFA data");
 }
 
 /// A page with a render warning other than content truncation is named (#4340), the bar can be

@@ -97,9 +97,6 @@ impl HaloPdfApp {
                     // Revert discards this source's uncommitted typing as well as model edits.
                     // Otherwise a later Save could write a rejected draft back into the file.
                     view.session.forms.focus = None;
-                    // The focus goes with them, running no exit: a script changing the document
-                    // just reverted would only make it unsaved again.
-                    view.session.forms.focused = None;
                     view.session.forms.committed = None;
                     view.session.forms.unbaked.clear();
                     view.session.pending_edit = None;
