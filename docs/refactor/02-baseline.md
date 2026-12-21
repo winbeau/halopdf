@@ -8,11 +8,11 @@
 ## 跑全量测试并比较
 
 ```bash
-docs/refactor/tools/quiet.sh cargo test --workspace --offline --no-run --message-format=json > /tmp/halo-tests.json
+docs/refactor/tools/quiet.py cargo test --workspace --offline --no-run --message-format=json > /tmp/halo-tests.json
 ```
 
 ```bash
-docs/refactor/tools/quiet.sh python3 docs/refactor/tools/runtests.py "$PWD" /tmp/halo-tests.json /tmp/halo-run 1
+docs/refactor/tools/quiet.py python3 docs/refactor/tools/runtests.py "$PWD" /tmp/halo-tests.json /tmp/halo-run 1
 ```
 
 ```bash
