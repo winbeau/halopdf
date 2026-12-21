@@ -4,8 +4,8 @@
 All worktrees share two queues: one build at a time, and one test run at a time. While somebody is
 using the computer there is a single queue for both. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
 Builds use 4 jobs, or 2 while a cargo of another project is running; tests use 6 threads when nobody
-is at the computer. A worktree without a target
-directory starts from a copy-on-write clone of the main checkout's, so dependencies are not rebuilt.
+is at the computer. A worktree without build
+output starts from a copy-on-write clone of the main checkout's, so dependencies are not rebuilt.
 Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
 import fcntl, os, re, subprocess, sys, time
@@ -32,8 +32,9 @@ def foreign_cargo():
 
 def seed():
     top = out("git", "rev-parse", "--show-toplevel").strip()
-    if top and top != TREE and not os.path.exists(top + "/target") and os.path.isdir(TREE + "/target/debug"):
-        subprocess.run(["cp", "-cR", TREE + "/target", top + "/target"])
+    if top and top != TREE and not os.path.exists(top + "/target/debug") and os.path.isdir(TREE + "/target/debug"):
+        os.makedirs(top + "/target", exist_ok=True)
+        subprocess.run(["cp", "-cR", TREE + "/target/debug", top + "/target/debug"])
 
 
 def run(slot, cmd):
