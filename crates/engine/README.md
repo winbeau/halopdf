@@ -16,13 +16,11 @@ Two frontends exist on top of it today: `halopdf-ui-egui` (desktop and web) and
 `halopdf-automation` (headless tools, the CLI and MCP). Anything one can do, the other must be
 able to do — see app-agents.md rule 14.
 
-When dynamic XFA layout is active, `JsRunner` does not initialize Acrobat JavaScript with
-scripts from the PDF container's `/Names /JavaScript` tree. Those scripts belong to the
-fallback PDF view and can otherwise show a misleading viewer-compatibility warning.
-They remain in the document and in `Document::document_scripts`. Requested console scripts,
-field actions and XFA events can still show messages; ordinary PDFs, static XFA and shells
-without an active layout keep their document scripts. Converting XFA to a static form and
-undoing that conversion switches the context with the document state.
+HaloPDF supports neither XFA forms nor scripts, and says so (`Document::xfa_form`,
+`Document::unrun_scripts`). A form's calculations and formats made with Acrobat's AF functions
+are done natively in `halopdf-forms`; every other script is kept in the file as it is and not run.
+An edit that changes a form's fields takes the XFA out with it (`EditNotice::XfaRemoved`), so a
+file never holds two sets of values that disagree. Typed passwords are written to no file.
 
 ## The editing model
 
@@ -76,16 +74,10 @@ family (`sign`, `sign_with_timestamp`, `timestamp_document`, `embed_ltv`).
 |---|---|
 | `commands` | The command registry: id, label, menu, shortcut, and a `Needs` precondition encoding document security. Menus, the ⌘K palette, shortcuts and the control channel all read it, so every surface agrees on what exists and when it is enabled |
 | `catalog` | Acrobat's "All tools" information architecture as data — groups, sections, icons, hues, and an `Availability` of `Ready`, `Planned(milestone)` or `Provider`. The UI renders what is *not* built yet, honestly |
-| `actions` | PDF action dispatch (go-to, URI, named, set-layer-state, JavaScript) |
+| `actions` | PDF action dispatch (go-to, URI, named, set-layer-state) |
 | `links` | Link creation, properties, and finding URLs in page text |
 | `open_parameters` | A path's PDF open parameters (`manual.pdf#nameddest=Intro`, `#page=12`): the file to open and where to show it. The app and `doc_open` both read them |
-| `js` | The bridge to `halopdf-js`. `forms` never depends on `js` directly; the engine injects it, so a build without JavaScript is possible |
-| `xfa`, `ocr`, `compare`, `export` | Façades over the L3/L4 crates of the same names |
-
-AcroForm Keystroke, Validate, Calculate and Format scripts run automatically. Their Print,
-ShowPanel and SaveAs requests are ignored with a JavaScript console diagnostic; field values,
-alerts and other requests are retained. Explicit button and console scripts can still request
-printing (#4088).
+| `ocr`, `compare`, `export` | Façades over the L3/L4 crates of the same names |
 
 Command shortcuts are resolved with `CommandSpec::shortcut_for(mac)` before displaying or
 matching them. The Comments binding is Ctrl+M on Windows/Linux; macOS leaves Command+M

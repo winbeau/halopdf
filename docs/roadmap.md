@@ -330,12 +330,11 @@ Beta needs ranks 1–7 in substance (≈ 400–700 h; see [target-app-parity.md]
 M0 → M1 → M2 → M3 → M4 had to happen in order, and did, except that M2's own renderer was deferred
 behind the `hayro` bootstrap. After M4, M5–M13 run in parallel across crates. The long poles are
 M2 (renderer), M7 (content editing), M10 (OCR and Office), M11 (Preflight and standards) and M12
-(tagging and XFA).
+(tagging).
 
 ## Risks most likely to push estimates up
 
 - Fidelity of text editing: fonts, subsets, reflow, CJK and RTL.
-- XFA dynamic layout on real government and bank forms.
 - Real-world signature chains, revocation and tokens.
 - The rendering long tail: Type 3 fonts, broken fonts, shadings, blend modes.
 - Correctness of PDF/A, PDF/X and PDF/UA conversion.
