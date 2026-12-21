@@ -1,17 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- HaloPDF app icon. Rendered to every size above 24 px by packaging/icons.sh. -->
-  <rect width="512" height="512" rx="114" fill="#C4122F"/>
-  <path fill="#FFFFFF" d="M128 72H296L388 164V388A28 28 0 0 1 360 416H128A28 28 0 0 1 100 388V100A28 28 0 0 1 128 72Z"/>
-  <path fill="#F4B6C0" d="M296 72V147.2A16.8 16.8 0 0 0 312.8 164H388Z"/>
-  <path d="M157.4 280V205.0H168.4a23.1 23.1 0 0 1 0 46.2H157.4M223.8 205.0H236.2a28.4 33.0 0 0 1 0 66.0H223.8ZM331.6 205.0H296.9V280M296.9 238.6H327.2" fill="none" stroke="#C4122F" stroke-width="18" stroke-linejoin="miter"/>
-  <clipPath id="page"><rect x="99" y="71" width="290" height="346"/></clipPath>
-  <g clip-path="url(#page)"><g transform="translate(372 358) rotate(45) scale(0.92)">
-  <path d="M-30 -112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V54L0 116L-30 54ZV-112H130V200H0Z" fill="#C4122F"/>
-  <path d="M-30 -112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V54L0 116L-30 54Z" fill="#C4122F" stroke="#C4122F" stroke-width="39.1" stroke-linejoin="round"/>
-  </g></g>
-  <g transform="translate(372 358) rotate(45) scale(0.92)">
-  <path d="M-30 -112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V54L0 116L-30 54Z" fill="#FFC83D"/>
-  <path d="M-30 54H30L0 116Z" fill="#5B0A18"/>
-  <path d="M-30 -78V-112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V-78Z" fill="#FFE7A6"/>
-  </g>
+  <defs>
+    <filter id="s" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#5a0014" flood-opacity=".28"/></filter>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a8f"/><stop offset="1" stop-color="#e3243f"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd3d6"/><stop offset="1" stop-color="#ff9aa3"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d3152f"/><stop offset="1" stop-color="#8f0a24"/></linearGradient>
+  </defs>
+  <path  fill="url(#a)" d="M178 32H326Q336 32 344 40L444 140Q452 148 452 158V434A46 46 0 0 1 406 480H178A46 46 0 0 1 132 434V78A46 46 0 0 1 178 32Z"/>
+  <path fill="url(#b)" d="M336 34V122A26 26 0 0 0 362 148H450Q449 145 444 140L344 40Q339 35 336 34Z"/>
+  <rect x="60" y="232" width="312" height="172" rx="42" fill="url(#c)" filter="url(#s)"/>
+  <path d="M119.3 357.0V279.0H138.8a21.1 21.1 0 0 1 0 42.1H119.3M195.7 279.0V357.0H205.1a31.2 39.0 0 0 0 0 -78ZM312.7 279.0H272.2V357.0M272.2 318H307.0" fill="none" stroke="#fff" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

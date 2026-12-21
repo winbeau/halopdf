@@ -77,4 +77,4 @@
 1. **远程仓库**：`https://github.com/winbeau/halopdf` 目前只是写在配置里的地址，仓库还没建，也没有推送。
 2. **扫描页文字编辑**：在旧仓库独立开发，不阻塞这里的任何任务。完成并提交后告诉主会话，由 P1 搬入。
 
-已确认：应用图标已换成红底、页面加金色铅笔的新图，来源已登记；OCR 模型与 craft-fonts 字体已下载到 `assets/models` 和 `craft-fonts`，都不进 git。
+已确认：应用图标已换成红色页面加 "PDF" 标签的新图，来源已登记；OCR 模型与 craft-fonts 字体已下载到 `assets/models` 和 `craft-fonts`，都不进 git。

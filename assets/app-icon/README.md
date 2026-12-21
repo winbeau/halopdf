@@ -1,11 +1,12 @@
 # HaloPDF app icon
 
-A white page with "PDF" on it and a golden pencil, on a red tile. The letters are drawn shapes, so no font
-is involved. At 24 px and below the letters would be a smudge, so those sizes use a version without them.
+A red page with a folded corner and a darker "PDF" label across it, in soft gradients. The letters are drawn
+shapes, so no font is involved. The artwork has no background; macOS sizes put it on a white tile, as other
+apps there do. At 24 px and below (32 px on macOS) a version with a larger label and thicker letters is used.
 
 | Files | What |
 |---|---|
-| `halopdf.svg`, `halopdf-small.svg` | the two master vectors, with and without the letters |
+| `halopdf.svg`, `halopdf-small.svg` | the two master vectors, for normal and small sizes |
 | `halopdf-1024.png`, `halopdf.icns`, `halopdf.ico`, `hicolor/` | rendered from the masters |
 | `halopdf-document.svg`, `halopdf-document.ico` | the Windows PDF file icon: a Lucide document outline with our own badge |
 | `halopdf-nightly*`, `nightly-provenance.json` | PdfCraft's icon; goes away with the nightly build |

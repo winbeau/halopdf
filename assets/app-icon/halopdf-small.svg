@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- HaloPDF app icon without the letters, for 24 px and below. -->
-  <rect width="512" height="512" rx="114" fill="#C4122F"/>
-  <path fill="#FFFFFF" d="M118 60H278L388 170V402A30 30 0 0 1 358 432H118A30 30 0 0 1 88 402V90A30 30 0 0 1 118 60Z"/>
-  <path fill="#F4B6C0" d="M278 60V152.0A18.0 18.0 0 0 0 296.0 170H388Z"/>
-  <clipPath id="page"><rect x="87" y="59" width="302" height="374"/></clipPath>
-  <g clip-path="url(#page)"><g transform="translate(350 340) rotate(45) scale(1.35)">
-  <path d="M-30 -112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V54L0 116L-30 54ZV-112H130V200H0Z" fill="#C4122F"/>
-  <path d="M-30 -112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V54L0 116L-30 54Z" fill="#C4122F" stroke="#C4122F" stroke-width="32.6" stroke-linejoin="round"/>
-  </g></g>
-  <g transform="translate(350 340) rotate(45) scale(1.35)">
-  <path d="M-30 -112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V54L0 116L-30 54Z" fill="#FFC83D"/>
-  <path d="M-30 54H30L0 116Z" fill="#5B0A18"/>
-  <path d="M-30 -78V-112A14 14 0 0 1 -16 -126H16A14 14 0 0 1 30 -112V-78Z" fill="#FFE7A6"/>
-  </g>
+  <!-- HaloPDF app icon for 24 px and below: larger label, thicker letters, no shadow. -->
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8a8f"/><stop offset="1" stop-color="#e3243f"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd3d6"/><stop offset="1" stop-color="#ff9aa3"/></linearGradient>
+    <linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d3152f"/><stop offset="1" stop-color="#8f0a24"/></linearGradient>
+  </defs>
+  <path  fill="url(#a)" d="M160 16H326Q336 16 344 24L472 152Q480 160 480 170V448A48 48 0 0 1 432 496H160A48 48 0 0 1 112 448V64A48 48 0 0 1 160 16Z"/>
+  <path fill="url(#b)" d="M336 18V134A26 26 0 0 0 362 160H478Q477 157 472 152L344 24Q339 19 336 18Z"/>
+  <rect x="16" y="212" width="420" height="212" rx="48" fill="url(#c)" />
+  <path d="M87.1 374.0V262.0H115.1a30.2 30.2 0 0 1 0 60.5H87.1M196.9 262.0V374.0H210.3a44.8 56.0 0 0 0 0 -112ZM364.9 262.0H306.6V374.0M306.6 318H356.7" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

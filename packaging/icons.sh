@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate the app icons from assets/app-icon/halopdf.svg and the Windows PDF file icon
 # from assets/app-icon/halopdf-document.svg. Both are master vectors. halopdf-small.svg is the app icon
-# without the letters, for sizes where they would be a smudge.
+# with a larger label and thicker letters, for sizes where the other would be a smudge.
 #
 # Needs: resvg (brew install resvg / cargo install resvg) and python3 (stdlib only, for the .ico).
 # On macOS, iconutil also writes the .icns. The outputs are committed, so building and packaging
@@ -20,17 +20,19 @@ trap 'rm -rf "$TMP"' EXIT
 
 command -v resvg >/dev/null || { echo "error: resvg not found (brew install resvg)" >&2; exit 1; }
 
-# The master is a full-bleed 512 tile (rx=114): right for Windows and Linux. macOS icons follow
-# Apple's grid instead: an 824 px body centred on a transparent 1024 canvas.
+# The master has no background: right for Windows and Linux. macOS puts such icons on a grey tile, so they
+# get a white one on Apple's grid: an 824 px body centred on a transparent 1024 canvas.
 mac_grid() {
   echo '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">'
-  echo '<image x="100" y="100" width="824" height="824" xlink:href="'"$1"'"/>'
+  echo '<defs><linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1f1f4"/></linearGradient></defs>'
+  echo '<rect x="100" y="100" width="824" height="824" rx="184" fill="url(#tile)"/>'
+  echo '<image x="'"$2"'" y="'"$2"'" width="'"$3"'" height="'"$3"'" xlink:href="'"$1"'"/>'
   echo '</svg>'
 }
-mac_grid "$SVG" >"$TMP/macos.svg"
-mac_grid "$SMALL" >"$TMP/macos-small.svg"
+mac_grid "$SVG" 164 696 >"$TMP/macos.svg"
+mac_grid "$SMALL" 152 720 >"$TMP/macos-small.svg"
 
-# The artwork for the app icon at a size: full bleed, and on Apple's grid, where the body is smaller.
+# The artwork for the app icon at a size: plain, and on Apple's grid, where the body is smaller.
 art() { if (($1 <= 24)); then echo "$SMALL"; else echo "$SVG"; fi; }
 mac_art() { if (($1 <= 32)); then echo "$TMP/macos-small.svg"; else echo "$TMP/macos.svg"; fi; }
 
@@ -42,7 +44,7 @@ render() {
 # 1024 px PNG on Apple's grid (also the runtime Dock icon on macOS, see apps/halopdf/src/main.rs).
 render "$(mac_art 1024)" 1024 "$DIR/halopdf-1024.png"
 
-# Linux hicolor theme (full bleed; hicolor/256x256 is also the runtime icon on Windows and Linux).
+# Linux hicolor theme (no background; hicolor/256x256 is also the runtime icon on Windows and Linux).
 for s in 16 24 32 48 64 128 256 512; do
   mkdir -p "$DIR/hicolor/${s}x${s}/apps"
   render "$(art "$s")" "$s" "$DIR/hicolor/${s}x${s}/apps/$ID.png"

@@ -1669,18 +1669,18 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Master artwork of the app icon above 24 px (packaging/icons.sh); About window (crates/ui-egui/src/dialogs/about.rs)"
-sha256 = "c0e13fb55113bbd5831da5a618aa522e956073a2f457c09d96cbbe0fb3c5190d"
+sha256 = "5d5a12a677c4e40b67fca533c5502244bdbaf75c68143fcec8030483013aafb1"
 
 [[asset]]
 path = "assets/app-icon/halopdf-small.svg"
-title = "HaloPDF app icon without the letters (master vector)"
+title = "HaloPDF app icon for small sizes (master vector)"
 author = "The HaloPDF project owner, with Claude"
 source = "AI-generated for this project (see assets/app-icon/README.md)"
 licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Master artwork of the app icon at 24 px and below (packaging/icons.sh)"
-sha256 = "b3d04471dca6c80c2e0631e71c1fe4241b6fe7b60c437aafb3a1ecea51df2c65"
+sha256 = "a2fba7b6c6040c0b33adf70e49f7ce1d51bfb77a590439749258c1db9a88b35d"
 
 [[asset]]
 path = "assets/app-icon/halopdf-1024.png"
@@ -1691,7 +1691,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Runtime window/Dock icon on macOS (apps/halopdf/src/main.rs)"
-sha256 = "0e5cd9ec37491fb3576c56c300bf2d17e4a7b96ab697a6762649a10c2fadd234"
+sha256 = "64169f4c33ac79d3260f5dd80a0f64296ecc46a4b2b1cd42766ce7bbf38ce2a2"
 
 [[asset]]
 path = "assets/app-icon/halopdf.icns"
@@ -1702,7 +1702,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "macOS app bundle icon"
-sha256 = "21cd44b6b9f2c3a8f0fcaae5b6c9e9eee8a0b11d8b998187c8dbe91a711a1883"
+sha256 = "ed5e93240cd45a0e48d34ac2c13da742c331913af579d5f2396f1fe77583b708"
 
 [[asset]]
 path = "assets/app-icon/halopdf.ico"
@@ -1713,7 +1713,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Embedded in halopdf.exe by apps/halopdf/build.rs (Explorer, taskbar, Start menu, Alt-Tab)"
-sha256 = "b1eb33a0c5df3e5847a9ef5fd98a5392987412da8baed2eb8ed86f534dc5b8d9"
+sha256 = "0f763f7197b54fd3dbe1cfbd96d65a5da7c97cc2b15c463d05530f81db8d59a7"
 
 [[asset]]
 path = "assets/app-icon/halopdf-nightly-1024.png"
@@ -1790,7 +1790,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "d049d00b3f6ffade9c59c9a8054a3ba3e3a645c146e3ecc6748d57e0d16f598f"
+sha256 = "b0e546c702cc0402da02db89606bc53f308728548e42c6e3d18bb42343f7f3c1"
 
 [[asset]]
 path = "assets/app-icon/hicolor/24x24/apps/io.github.winbeau.halopdf.png"
@@ -1801,7 +1801,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "27a0c3cf358758078531c62b220878209f4d1fc6dc99f7babd5bf52229af4b1b"
+sha256 = "aeaa5095a9cd63f2441cf4bbc240792475f202f5e61bcad61eec5bacf9f769cd"
 
 [[asset]]
 path = "assets/app-icon/hicolor/32x32/apps/io.github.winbeau.halopdf.png"
@@ -1812,7 +1812,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "b4898692c7cd8923bd42bc0d1409da83c8f3513af0296d0637863ca3234114ca"
+sha256 = "9fa3cd8e7a0f7a70705d7184cf407b8384d7ee91f587d75ed73c991d7b93e2f3"
 
 [[asset]]
 path = "assets/app-icon/hicolor/48x48/apps/io.github.winbeau.halopdf.png"
@@ -1823,7 +1823,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "68f6d8bdc9b8decb613a6bd7ac43ac984c95521d900dc894266913f0b3f6c5c1"
+sha256 = "2defa764dd988910786df1e85d7ea04cee6e8f2c20bcede14e4d11bcd7feae2a"
 
 [[asset]]
 path = "assets/app-icon/hicolor/64x64/apps/io.github.winbeau.halopdf.png"
@@ -1834,7 +1834,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "e69395802271570a63095eb07003163a7c0873a3502548e75461da603cf00991"
+sha256 = "cb18799d2835e405c71556e1d18ce629654e372cfadbc847184befe76e63ece5"
 
 [[asset]]
 path = "assets/app-icon/hicolor/128x128/apps/io.github.winbeau.halopdf.png"
@@ -1845,7 +1845,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "bf535869aa01995752caf1bac1b92afb895366384630c09ffcfebbf2aa5691d5"
+sha256 = "14cc7f288589b533edff0b889650f78aa2dcb617835de526d5f6a93babed5bed"
 
 [[asset]]
 path = "assets/app-icon/hicolor/256x256/apps/io.github.winbeau.halopdf.png"
@@ -1856,7 +1856,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop); runtime window icon on Windows and Linux (apps/halopdf/src/main.rs)"
-sha256 = "201869dffec312e270aa5fdcd6883377b93d84986ba2a117b8e31101ff27103d"
+sha256 = "c62b5e64dcb4c9fc6d920be99bfeb887398fa29a1b23644eda1c7e7f2cf463a4"
 
 [[asset]]
 path = "assets/app-icon/hicolor/512x512/apps/io.github.winbeau.halopdf.png"
@@ -1867,7 +1867,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "42945e39cdce2aab6c28ccbc6fc515a275be68652c081f198bb117925a17231e"
+sha256 = "acf79eca4ff97ee1c24e45b1fb2fd99395018be89ab243826d4a29890658256d"
 
 [[asset]]
 path = "assets/app-icon/hicolor/scalable/apps/io.github.winbeau.halopdf.svg"
@@ -1878,7 +1878,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop)"
-sha256 = "c0e13fb55113bbd5831da5a618aa522e956073a2f457c09d96cbbe0fb3c5190d"
+sha256 = "5d5a12a677c4e40b67fca533c5502244bdbaf75c68143fcec8030483013aafb1"
 
 [[asset]]
 path = "assets/icons/move-right.svg"
@@ -1988,7 +1988,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "image"
 usage = "Finder window of the macOS DMG; rendered to background.tiff by packaging/macos/dmg/generate.py"
-sha256 = "9b13727586e78ca9fc79f1da122eefbbea7991a848858b999bf4bd3481572d85"
+sha256 = "3d9e1a4d496c864f34e6e627db41e25ce11e0d7d80df54c9e1222f559c8f92c9"
 
 
 [[asset]]
@@ -1999,8 +1999,8 @@ source = "Rendered from packaging/macos/dmg/background.svg by packaging/macos/dm
 licence = "MIT OR Apache-2.0"
 licence_file = "assets/app-icon/LICENSE.txt"
 kind = "image"
-usage = "1x + 2x HiDPI 16-colour palette TIFF copied into the macOS DMG by packaging/macos/package.sh; includes the app icon and the free LittleCMS built-in sRGB profile"
-sha256 = "a852d76d24d749d229fa22879cdd071c6669437dfc89c4370d37394d0872d44b"
+usage = "1x + 2x HiDPI 256-colour palette TIFF copied into the macOS DMG by packaging/macos/package.sh; includes the app icon and the free LittleCMS built-in sRGB profile"
+sha256 = "8a7baacfc557159cdfae03950acc245150d2b893acc4428fc33867ddc72e30ea"
 
 [[fetched]]
 file = "text-detection.onnx"
