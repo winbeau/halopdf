@@ -110,3 +110,4 @@ mod view;
 mod viewer;
 mod viewer_prefs;
 mod xfa;
+mod zz_scratch;

@@ -85,7 +85,8 @@ fn saved_file(path: &std::path::Path) -> Vec<u8> {
 }
 
 fn harness(pages: usize, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
-    let mut builder = Harness::builder().with_size(egui::vec2(1400.0, 900.0));
+    // Tall enough that the page area, under the ribbon and above the status bar, shows what 900 points did.
+    let mut builder = Harness::builder().with_size(egui::vec2(1400.0, 1100.0));
     if std::env::var_os("HALOPDF_ORGANIZE_SNAPSHOT").is_some() {
         builder = builder.wgpu();
     }
@@ -203,8 +204,12 @@ fn close_grid(h: &mut Harness<'static, HaloPdfApp>) {
     h.get_by_role_and_label(Role::Toolbar, "Organize pages").get_by_role_and_label(Role::Button, "Close").click();
 }
 
+/// The page grid with its panel: the panel is in the Tools pane, which a new window starts without.
 fn organize(pages: usize) -> Harness<'static, HaloPdfApp> {
-    harness(pages, |app| app.set_option(&egui::Context::default(), "organize", "on").unwrap())
+    harness(pages, |app| {
+        app.set_option(&egui::Context::default(), "organize", "on").unwrap();
+        crate::support::open_tools(app);
+    })
 }
 
 /// Organize pages ▸ Insert ▸ `item`: the panel lists the Insert rows under their heading.
@@ -217,10 +222,10 @@ fn insert_menu(h: &mut Harness<'static, HaloPdfApp>, item: &str) {
 
 fn type_selection(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
     use egui::accesskit::Role;
-    h.get_by_role_and_label(Role::TextInput, "Selected pages").click();
+    h.get_by_role_and_label(Role::TextInput, "Pages selected").click();
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    h.get_by_role_and_label(Role::TextInput, "Selected pages").type_text(text);
+    h.get_by_role_and_label(Role::TextInput, "Pages selected").type_text(text);
     h.run_steps(2);
 }
 
@@ -232,17 +237,17 @@ fn organize_page_range_tracks_thumbnails_and_applies_typed_selection() {
     // A tile's check toggles its page as ⌘-click does; the check is the pointer's only, so the test ⌘-clicks.
     h.get_by_label("Page 2").click();
     h.run_steps(2);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("2"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("2"));
     h.get_by_label("Page 3").click_modifiers(Modifiers::COMMAND);
     h.run_steps(2);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("2-3"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("2-3"));
     let old = h.state().views[0].selected.clone();
     type_selection(&mut h, "1,12,16-18,89,92,93,97,99");
     assert_eq!(h.state().views[0].selected, old, "typing is not committed until Enter or focus loss");
     h.key_press(Key::Enter);
     h.run_steps(2);
     assert_eq!(h.state().views[0].target_pages(), [0, 11, 15, 16, 17, 88, 91, 92, 96, 98]);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("1, 12, 16-18, 89, 92-93, 97, 99"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("1, 12, 16-18, 89, 92-93, 97, 99"));
     if let Some(path) = std::env::var_os("HALOPDF_ORGANIZE_SNAPSHOT") {
         h.render().unwrap().save(std::path::Path::new(&path)).unwrap();
     }
@@ -273,7 +278,7 @@ fn organize_page_range_rejects_invalid_input_and_escape_cancels_without_clearing
     h.key_press(Key::Escape);
     h.run_steps(2);
     assert_eq!(h.state().views[0].target_pages(), [1, 2]);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("2-3"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("2-3"));
     type_selection(&mut h, "5, 4, 4");
     h.key_press(Key::Enter);
     h.run_steps(2);
@@ -1548,7 +1553,7 @@ fn combine_files_opens_in_its_own_tab() {
     h.run_steps(3);
     assert!(h.state().combine_showing());
     // Home hides it too.
-    h.get_by_label("Home").click();
+    h.get_by_role_and_label(Role::Button, "Home").click();
     h.run_steps(3);
     assert!(!h.state().combine_showing() && h.state().combine_tab.open);
 }
@@ -1899,9 +1904,10 @@ fn password_field<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node
 /// The password dialog is open and asks for the permissions password (its OK is Unlock), or for the one that opens
 /// the file (Open).
 fn password_dialog_asks(h: &Harness<'static, HaloPdfApp>, permissions: bool) {
-    h.get_by_role(Role::Dialog);
+    let dialog = h.get_by_role(Role::Dialog);
     let _ = password_field(h);
-    h.get_by_role_and_label(Role::Button, if permissions { "Unlock" } else { "Open" });
+    // The dialog's own button: the ribbon has an Open too.
+    dialog.get_by_role_and_label(Role::Button, if permissions { "Unlock" } else { "Open" });
 }
 
 fn type_password(h: &mut Harness<'static, HaloPdfApp>, password: &str) {
@@ -2814,7 +2820,7 @@ fn password_prompt_opens_and_security_tab_reports_the_details() {
     assert_eq!(h.state().views.len(), 1);
     h.set_option("dialog", "properties").unwrap();
     h.run_steps(2);
-    h.get_by_label("Security").click();
+    h.get_by_role_and_label(Role::Tab, "Security").click();
     h.run_steps(3);
     h.get_by_label("AES, 256-bit");
     h.get_by_label("User password");
@@ -2900,7 +2906,7 @@ fn the_security_notice_unlocks_with_the_permissions_password() {
     assert!(h.query_by_label_contains("This document is secured").is_none(), "the restrictions are lifted");
     h.set_option("dialog", "properties").unwrap();
     h.run_steps(2);
-    h.get_by_label("Security").click();
+    h.get_by_role_and_label(Role::Tab, "Security").click();
     h.run_steps(3);
     h.get_by_label("Owner password (no restrictions apply)");
     assert!(!h.state().session.get(h.state().active_ids().unwrap().1).unwrap().dirty, "unlocking is not an edit");
@@ -2938,7 +2944,7 @@ fn the_security_notice_can_be_turned_off_for_good() {
     assert!(h.state().session.get(id).unwrap().security_summary().is_some_and(|s| !s.owner), "still restricted");
     h.set_option("dialog", "properties").unwrap();
     h.run_steps(2);
-    h.get_by_label("Security").click();
+    h.get_by_role_and_label(Role::Tab, "Security").click();
     h.run_steps(3);
     h.get_by_label("Password security");
     h.get_by_label("User password");
