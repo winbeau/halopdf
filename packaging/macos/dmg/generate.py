@@ -28,8 +28,8 @@ VOLUME = "HaloPDF"
 WIDTH, HEIGHT = 660, 400  # window content, pt; the background's 1x size
 TITLE_BAR = 32
 ICON_SIZE = 128
-PALETTE = 256  # colours in background.tiff: the icon has gradients
-ICONS = {"HaloPDF.app": (326, 205), "Applications": (574, 205)}
+PALETTE = 256  # colours in background.tiff: the artwork has gradients
+ICONS = {"HaloPDF.app": (180, 196), "Applications": (480, 196)}
 # A fixed date for the alias and the colour profile. Finder never matches it against the image
 # (each build is a new volume): it finds the background by volume name and path.
 FIXED_DATE = datetime.datetime(2026, 10, 8, tzinfo=datetime.timezone.utc)
@@ -47,7 +47,7 @@ def render(svg, width, out):
 
 
 def quantize(im):
-    # No dithering: dither noise compresses badly and the artwork has flat fills.
+    # No dithering: dither noise compresses badly and 256 colours show no bands.
     return im.quantize(PALETTE, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
 
@@ -68,7 +68,7 @@ def write_tiff(svg, out):
             quantize(render(svg, WIDTH * s, os.path.join(tmp, f"{s}x.png"))) for s in (1, 2)
         )
     two.encoderinfo = {"dpi": (144, 144)}  # the rest as the first page
-    # Opaque 256-colour palette, Deflate: flat fills plus the gradients of the icon, and a palette
+    # Opaque 256-colour palette, Deflate: soft gradients need them, and a palette
     # keeps the file small (RGB was ~230 KB; repository assets must stay small). As PhotoCraft's.
     one.save(
         out,
