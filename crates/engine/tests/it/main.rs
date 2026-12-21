@@ -2,6 +2,7 @@
 
 mod support {
     pub mod font_fixture;
+    pub mod office;
     pub mod pdf;
 }
 
@@ -32,9 +33,14 @@ mod insert_attachments;
 mod marked_content_isolation;
 mod merge_data;
 mod ocr_edit;
+mod office_export;
 mod office_export_images;
+mod office_import;
+mod optimize_merge;
 mod page_delete_destinations;
 mod page_templates;
+mod print_job;
+mod printer_marks;
 mod private_image_resize;
 mod private_text_glyphs;
 mod redact_search;
