@@ -1,0 +1,47 @@
+# 执行规则
+
+## subagent 规则
+
+1. 只在自己的工作树和分支里改，只碰任务写明的目录。需要改别处时，写进汇报，不要动手。
+2. 不推送、不建远程仓库、不改 git 历史、不用 `--no-verify`。
+3. 不碰 `/Users/winbeau/Developer/tools/pdfcraft`，那里有另一个会话的未提交代码。
+4. 测试只允许删除被移除功能的测试，并在汇报里逐个列出。其余测试不删除、不放宽、不加 `#[ignore]`。
+5. 不用 `allow` 压掉警告。`unsafe` 全仓库禁用。非测试代码不能 panic。
+6. 参照外部代码前先看许可证：MIT、Apache-2.0、BSD、ISC、Zlib 可以；GPL、LGPL、AGPL 的源码不能看。搬来的代码保留原版权声明，并写进 `NOTICE`。
+7. 新增依赖只用 crates.io 官方版，并写明许可证与用途。
+8. 用户能看到的行为有任何变化，都要在汇报里说明。不支持的情况要明确告诉用户，不能静默跳过。
+9. 以下名字不能改，它们写在已有文件里：`PdfCraftImageCrop`、`crates/xfdf` 里的命名空间地址。指向 `storytold/pdfcraft` 的问题链接和作者署名也保留。
+10. 同一个检查用两种不同方法都修不好时，停下来汇报，不要继续试。
+
+## 资源限制
+
+本机 12 核、36 GB 内存，磁盘剩余三十多 GB。一份完整的测试编译约占 8 GB。
+
+- 同时改代码的 subagent 最多 3 个。只读任务不算在内。
+- 每次调用 cargo 前设置：
+
+```bash
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=4
+```
+
+- 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。
+- 全量测试由主会话在合并时跑。
+- 完成后运行 `cargo clean`，再结束任务。
+
+## 汇报格式
+
+- 分支名与提交号。
+- 改了什么，净增减多少行。
+- 跑过哪些检查、结果如何；没跑的写明原因。
+- 删除的测试清单。
+- 用户能感觉到的变化。
+- 没做完的、不确定的，以及需要改别人目录的地方。
+
+## 主会话的步骤
+
+1. 派发：用 Agent 工具，`isolation: "worktree"`，按任务表指定 `model`。提示词只写任务编号、要读的文档（本文件和任务所在文档），以及这一次的特别说明。
+2. 全局钩子限制每 5 分钟启动 1 个 subagent，并禁止 fork。错开启动，不要关闭钩子。
+3. 收到汇报后先看 diff，重点看：删掉的测试、放宽的断言、新增的 `allow`、越界的文件。
+4. 合并到 `main`，再跑全工作区的 clippy、全量测试，用 `tools/compare.py` 和基线比。出现新失败就不算完成。
+5. 每个任务一个提交或一次合并，更新任务表状态。
+6. 一个阶段结束时，提醒用户开新会话继续。
