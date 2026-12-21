@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """quiet.py <command...>: run cargo or a test run without taking over the machine.
 
-All worktrees share two queues: one build at a time, and one test run at a time. While somebody is
-using the computer there is a single queue for both. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
-Builds use 4 jobs, or 2 while a cargo of another project is running; tests use 6 threads when nobody
-is at the computer. A worktree without build
+All worktrees share two queues: one build at a time, and one test run at a time. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
+Builds use 4 jobs, or 2 while a cargo of another project is running; tests use as many threads, or 6
+when nobody is at the computer. A worktree without build
 output starts from a copy-on-write clone of the main checkout's, so dependencies are not rebuilt.
 Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
@@ -38,9 +37,8 @@ def seed():
 
 
 def run(slot, cmd):
-    present = not away()
     began = time.time()
-    with open(f"/tmp/halopdf-{'build' if present else slot}-{os.getuid()}.lock", "w") as lock:
+    with open(f"/tmp/halopdf-{slot}-{os.getuid()}.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         waited, began = time.time() - began, time.time()
         present = not away()
