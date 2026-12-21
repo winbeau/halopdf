@@ -1,4 +1,4 @@
-use craft::ui::contract::{BodyCx, Props as _, Scroll, ShowContainer as _};
+use craft::ui::contract::{BodyCx, Scroll, ShowContainer as _};
 use craft::ui::layout_components::Stack;
 
 use super::bookmarks::BmAction;
