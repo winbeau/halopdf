@@ -17,12 +17,15 @@
 
 本机 12 核、36 GB 内存，磁盘空间紧张。一份完整的测试编译约占 8 GB。
 
-- 同时改代码的 subagent 最多 3 个。只读任务不算在内。派发前用 `df -g .` 看剩余空间：每个预留 8 GB，另留 5 GB，不够就减少并行数。
-- 每次调用 cargo 前设置：
+- 同时改代码的 subagent 最多 2 个，编译在它们之间排队。只读任务不算在内。派发前用 `df -g .` 看剩余空间：每个预留 8 GB，另留 5 GB，不够就减少并行数。
+- 所有 cargo 命令和测试程序都通过 `quiet.sh` 运行，不直接调用 cargo，也不加 `-j`：
 
 ```bash
-export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=4
+docs/refactor/tools/quiet.sh cargo test -p <crate> --offline
 ```
+
+  它保证所有工作树同一时间只有一个编译或测试在跑，其余排队；以后台优先级运行，把性能核心留给用户；用 4 个作业，发现别的 cargo 在编译时降到 2 个。排队时等着，不要绕过它。
+  2026-12-21 曾因为几个 cargo 各开 4 个作业同时编译，12 个核心全满，用户的电脑卡死，所以有这条。
 
 - 字体、模型、翻译不在 git 里，工作树里看不到，要用绝对路径指回主目录：
 
@@ -31,7 +34,7 @@ export CRAFT_FONTS_DIR=/Users/winbeau/Developer/tools/halopdf/craft-fonts HALOPD
 ```
 
 - 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。
-- 全量测试由主会话在合并时跑。
+- 全量测试由主会话在合并时跑，同样通过 `quiet.sh`。
 - 完成后运行 `cargo clean`，再结束任务。
 
 ## 汇报格式
