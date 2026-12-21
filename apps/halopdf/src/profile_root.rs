@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use craft_nightly::AppProfileSpec;
 
 /// The app id of the nightly Flatpak bundle (`packaging/linux/flatpak-bundle.sh`).
-pub const NIGHTLY_FLATPAK_ID: &str = "io.github.winbeau.halopdf.nightly";
+pub const NIGHTLY_FLATPAK_ID: &str = "ai.storyteller.halopdf.nightly";
 
 /// The app id eframe derives stable's storage folder from.
 const STABLE_APP_ID: &str = "io.github.winbeau.halopdf";

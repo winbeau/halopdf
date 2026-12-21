@@ -50,6 +50,8 @@
 
 ## F3 删除 MCP、命令行、3D、自动更新、nightly、Launcher（sonnet）
 
+`apps/halopdf/src/profile_root.rs` 的 nightly 标识仍带 `ai.storyteller`，因为它必须与 `craft-nightly` 库算出的一致，随 nightly 一起删除。
+
 **注意**：自动更新目前仍指向上游 PdfCraft 的发布页（`crates/ui-egui/src/lib.rs` 的 `update::suite::PDFCRAFT`）。在删掉之前，不要对外分发这个应用。
 
 **删除**

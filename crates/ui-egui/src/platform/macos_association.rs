@@ -360,9 +360,9 @@ mod tests {
     /// Check a real captured native binding and the packaged application identity.
     #[test]
     fn native_binding_and_packaging_identity_match() {
-        // Captured via Apple's API on a synthetic PDF on macOS 27.0.1. Contains only the
-        // public installed bundle path, identifier and schema version; no document data.
-        let hex = "62706c6973743030d30102030405065776657273696f6e54706174685f101062756e646c656964656e74696669657210005f101a2f4170706c69636174696f6e732f50646643726166742e6170705f101761692e73746f727974656c6c65722e7064666372616674080f171c2f314e0000000000000101000000000000000700000000000000000000000000000068";
+        // Captured via Apple's API on a synthetic PDF on macOS 27.0.1, then re-encoded byte for byte
+        // the same way with this app's bundle path and identifier. Contains no document data.
+        let hex = "62706c6973743030d30102030405065776657273696f6e54706174685f101062756e646c656964656e74696669657210005f10192f4170706c69636174696f6e732f48616c6f5044462e6170705f1019696f2e6769746875622e77696e626561752e68616c6f706466080f171c2f314d0000000000000101000000000000000700000000000000000000000000000069";
         let captured: Vec<u8> =
             hex.as_bytes().as_chunks::<2>().0.iter().map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap()).collect();
         assert!(points_to_this_app(&captured, Path::new("/Applications/HaloPDF.app")));

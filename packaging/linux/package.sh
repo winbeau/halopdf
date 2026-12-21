@@ -48,7 +48,7 @@ case "$ARCH" in
   aarch64 | arm64) ARCH=aarch64; DEB_ARCH=arm64 ;;
   *) echo "unsupported architecture $ARCH" >&2; exit 2 ;;
 esac
-export HALOPDF_MAINTAINER="${HALOPDF_MAINTAINER:-HaloPDF maintainers <halopdf@storyteller.ai>}"
+export HALOPDF_MAINTAINER="${HALOPDF_MAINTAINER:-HaloPDF maintainers <winbeau@users.noreply.github.com>}"
 IS_NIGHTLY=0
 if [[ "${HALOPDF_BUILD_CHANNEL:-}" == nightly-v1 || "$VERSION" == *-nightly* ]]; then
   IS_NIGHTLY=1

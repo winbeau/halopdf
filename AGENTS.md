@@ -22,7 +22,7 @@ source for current work; read its `README.md` and `01-rules.md` before changing 
 9. A bug fix comes with a test that fails without it. Never delete, weaken or `#[ignore]` a test to make a
    check pass; only the tests of a removed feature go with it.
 10. Move code and change behaviour in separate commits.
-11. `PdfCraftImageCrop` and the XFDF namespace are stored in users' files. Do not rename them. Links to
+11. `PdfCraftImageCrop`, the ICC description `sRGB (PdfCraft)` and the XFDF namespace are stored in users' files. Do not rename them. Links to
     `storytold/pdfcraft` issues and upstream authorship also stay.
 
 ## Layout
