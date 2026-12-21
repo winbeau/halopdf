@@ -29,11 +29,11 @@ fn set_field(h: &mut Harness<'_, HaloPdfApp>, field: &str, value: serde_json::Va
 fn confirm_recognize(h: &mut Harness<'_, HaloPdfApp>) {
     use craft::ui::patterns::form_dialogs::HostedParamDialog;
     let ctx = h.ctx.clone();
-    // The dialog holds its OK: this files the answer for the app, which starts the run on its next pass and answers;
-    // a second confirm then closes the dialog with that answer.
+    // The dialog holds its OK: this files the answer for the app, which starts the run on its next pass and answers,
+    // and the dialog closes with that answer. An OK that was not enabled would leave the dialog open.
     h.state_mut().dialogs.confirm::<HostedParamDialog>(&ctx);
     h.run_steps(3);
-    assert!(h.state_mut().dialogs.confirm::<HostedParamDialog>(&ctx), "OK was enabled and the run started");
+    assert!(h.state().dialogs.open_dialogs().is_empty(), "OK was enabled: the run started and the dialog closed");
     h.run_steps(3);
 }
 

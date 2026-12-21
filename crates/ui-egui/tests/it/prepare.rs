@@ -1443,8 +1443,8 @@ fn actions_tab_shows_a_chain_and_keeps_it_when_the_first_action_is_replaced() {
     dialog(&h).get_all_by_label("Edit").next().unwrap().click();
     h.run_steps(2);
     h.get_by_label("Edit Action");
-    // While one script is open, no other Edit can overwrite it.
-    assert!(dialog(&h).get_all_by_label("Edit").all(|n| n.accesskit_node().is_disabled()));
+    // While one script is open, no other Edit can overwrite it: the rows offer none (or only disabled ones).
+    assert!(dialog(&h).query_all_by_label("Edit").all(|n| n.accesskit_node().is_disabled()));
     h.get_by_label("Discard").click();
     h.run_steps(2);
     assert!(dialog(&h).get_all_by_label("Edit").all(|n| !n.accesskit_node().is_disabled()));

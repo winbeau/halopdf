@@ -2592,12 +2592,12 @@ fn cancelling_the_lock_question_saves_nothing() {
     let _ = std::fs::remove_file(&out);
 }
 
-/// Where a mode bar tab is, by its label.
+/// Where a ribbon tab (the strip that replaced the mode bar) is, by its label.
 fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
-    h.get_by_role_and_label(egui::accesskit::Role::Tab, label).rect()
+    crate::support::ribbon_tab(h, label).rect()
 }
 
-/// Scroll the page until `what` lies across every mode bar tab.
+/// Scroll the page until `what` lies across every ribbon tab.
 fn scroll_under_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&Harness<'static, HaloPdfApp>) -> egui::Rect) {
     let page = |h: &Harness<'static, HaloPdfApp>| h.state().views[0].page_screen_rect(0).expect("on screen");
     let y = what(h).center().y - page(h).top();
@@ -2609,13 +2609,13 @@ fn scroll_under_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&H
     h.state_mut().views[0].view.go_to_fraction(0, fraction);
     h.run_steps(4);
     let under = what(h);
-    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
+    for label in ["Comments", "Edit", "Convert", "E-Sign"] {
         let at = mode_tab(h, label).center();
         assert!(under.contains(at), "{under:?} lies under {label} at {at:?}");
     }
 }
 
-/// The Fill & Sign text box scrolled under the mode bar must not take its tabs' clicks (#2755).
+/// The Fill & Sign text box scrolled under the ribbon's tabs must not take their clicks (#2755).
 #[test]
 fn mode_tabs_keep_the_hand_over_a_type_box_scrolled_under_them() {
     let mut h = harness();
@@ -2636,7 +2636,7 @@ fn mode_tabs_keep_the_hand_over_a_type_box_scrolled_under_them() {
     h.run_steps(1);
     h.drop_at(convert);
     h.run_steps(3);
-    assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the text box");
+    assert_eq!(crate::support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the text box");
 }
 
 fn place_selected_text(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
