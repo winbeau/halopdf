@@ -1,7 +1,8 @@
 """runtests.py <repo> <cargo-json> <outdir> [jobs]: run every test binary, record each test's outcome."""
 import json,os,re,subprocess,sys,time,collections
 from concurrent.futures import ThreadPoolExecutor
-repo,js,out=sys.argv[1:4]; jobs=int(sys.argv[4]) if len(sys.argv)>4 else 3
+repo,js,out=sys.argv[1:4]; jobs=int(sys.argv[4]) if len(sys.argv)>4 else 2
+threads=str(max(1,int(os.environ.get('RUST_TEST_THREADS','4'))//jobs))  # quiet.py sets the total
 os.makedirs(out,exist_ok=True); bins={}
 for l in open(js):
     try: m=json.loads(l)
@@ -13,7 +14,7 @@ def run(kv):
     env=dict(os.environ,CARGO_MANIFEST_DIR=d,RUST_BACKTRACE='0',CARGO=os.path.expanduser('~/.cargo/bin/cargo'))
     env['PATH']=os.path.dirname(os.path.dirname(exe))+':'+env['PATH']
     with open(log,'w') as f:
-        try: rc=subprocess.run([exe,'--test-threads','4'],cwd=d,env=env,stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,timeout=1500).returncode
+        try: rc=subprocess.run([exe,'--test-threads',threads],cwd=d,env=env,stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,timeout=1500).returncode
         except subprocess.TimeoutExpired: rc='timeout'
     s=open(log,errors='replace').read(); r={}
     for m in re.finditer(r'^test (.+?)(?: - should panic)? \.\.\. (?:.*?)(ok|FAILED|ignored)\b',s,re.M): r[m.group(1)]=m.group(2)
