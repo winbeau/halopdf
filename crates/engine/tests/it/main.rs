@@ -5,11 +5,13 @@ mod support {
     pub mod pdf;
 }
 
+mod accessibility;
 mod actions;
 mod attachments;
 mod bookmark_position;
 mod calculation_order;
 mod check_box_exports;
+mod clipped_image;
 mod combo_values;
 mod comment_groups;
 mod comment_reshape;
@@ -20,10 +22,12 @@ mod document_fonts;
 mod document_info;
 mod fdf_comments;
 mod fill_sign;
+mod find_replace;
 mod form_edit_reads;
 mod form_properties;
 mod form_rotation;
 mod hostile_input;
+mod image_flip;
 mod insert_attachments;
 mod marked_content_isolation;
 mod merge_data;
@@ -36,5 +40,9 @@ mod private_text_glyphs;
 mod redact_search;
 mod rename_name_length;
 mod save;
+mod suggest_outline;
 mod text_box_fill;
+mod text_links;
+mod text_preview;
+mod text_reading;
 mod xfa_repeat;
