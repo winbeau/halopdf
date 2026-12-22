@@ -700,7 +700,8 @@ mod tests {
     fn sibling_and_descendant_walks_are_charged_to_the_selector_budget() {
         let paths = r#"<path d="M0 0L1 1"/>"#.repeat(4000);
         // `a ~ path` walks back over every earlier sibling: about 8 million tests for 4,000 paths.
-        let doc = parse(&format!("<svg><style>a ~ path{{fill:red}}</style>{paths}</svg>"));
+        let svg = format!("<svg><style>a ~ path{{fill:red}}</style>{paths}</svg>");
+        let doc = parse(&svg);
         let rules = sheet(&doc, &[]);
         let mut checks = 0;
         for node in doc.descendants().filter(|n| n.has_tag_name("path")) {
@@ -708,7 +709,8 @@ mod tests {
         }
         assert!(checks > MAX_CSS_SELECTOR_CHECKS, "{checks}");
         // A descendant walk climbs its 100 ancestors: 400,000 tests, inside the budget.
-        let doc = parse(&format!("<svg><style>a path{{fill:red}}</style>{}{paths}{}</svg>", "<g>".repeat(100), "</g>".repeat(100)));
+        let svg = format!("<svg><style>a path{{fill:red}}</style>{}{paths}{}</svg>", "<g>".repeat(100), "</g>".repeat(100));
+        let doc = parse(&svg);
         let rules = sheet(&doc, &[]);
         let mut checks = 0;
         for node in doc.descendants().filter(|n| n.has_tag_name("path")) {
