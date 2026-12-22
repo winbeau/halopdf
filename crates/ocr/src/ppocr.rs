@@ -864,6 +864,19 @@ mod tests {
         assert!(!words.is_empty() && words.iter().all(|w| w.source == "ppocr"), "{words:?}");
     }
 
+    /// Opening a picture for editing reads its text first, and no word may come of a picture without any.
+    #[test]
+    fn a_picture_without_text_has_no_words() {
+        let ocr = PpOcr::find().unwrap();
+        let read = |w: u32, h: u32, colour: &dyn Fn(u32, u32) -> [u8; 3]| {
+            let px = (0..h).flat_map(|y| (0..w).map(move |x| (x, y))).flat_map(|(x, y)| [&colour(x, y)[..], &[255]].concat()).collect();
+            ocr.recognize(&OcrImage::new(w, h, px).unwrap()).unwrap()
+        };
+        assert_eq!(read(333, 167, &|_, _| [200, 40, 40]), [], "one colour");
+        assert_eq!(read(600, 800, &|_, _| [255; 3]), [], "blank paper");
+        assert_eq!(read(600, 400, &|x, y| [(x / 3) as u8, (y / 2) as u8, 120]), [], "a gradient");
+    }
+
     /// An interrupted update leaves some of the files. A folder like that is no installation, and the
     /// next one that is whole is used.
     #[test]
