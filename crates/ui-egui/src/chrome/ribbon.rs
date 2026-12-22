@@ -158,6 +158,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
     // Everything the tabs read of the app: a tab runs again only when this, or the state of a command on it, changed.
     let state = RibbonState {
         language: crate::i18n::current().code(),
+        touch: ui.input(|i| i.has_touch_screen()),
         select: matches!(app.quick_tool, QuickTool::Select),
         hand: matches!(app.quick_tool, QuickTool::Hand),
         edit_text: matches!(app.quick_tool, QuickTool::EditText),
@@ -200,6 +201,8 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 struct RibbonState {
     /// The interface language: the tabs translate their labels.
     language: &'static str,
+    /// Whether a finger has touched the screen: egui's text fields, such as the font box's, then leave drags to scrolling.
+    touch: bool,
     select: bool,
     hand: bool,
     edit_text: bool,
