@@ -90,7 +90,7 @@ pub fn damaged() -> Vec<Damaged> {
     let mut torn = whole.clone();
     torn.truncate(whole.len() / 2);
     let coded = |data: &[u8]| pdf::stream("/Filter /FlateDecode", data);
-    let own: Vec<(&str, &str, Vec<Vec<u8>>, PageDamage, Written)> = vec![
+    let own = vec![
         ("an object that is none", "/Contents 10 0 R", vec![b"not a pdf object".to_vec()], PageDamage::Whole, Never),
         ("a list cut short", "/Contents 10 0 R", vec![b"[7 0 R ".to_vec()], PageDamage::Whole, Never),
         ("no stream at all", "/Contents 10 0 R", vec![b"(text)".to_vec()], PageDamage::Whole, AsItIs),
