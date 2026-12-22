@@ -2,7 +2,7 @@ use super::appearances::{declares_pdfa, need_appearances};
 use super::read::{acroform, field_flags, fields, listed_indices, listing_fields_named, page_refs, selected_options};
 use super::{
     Dict, Document, Field, FieldKind, FieldValue, FormError, ObjRef, Object, PdfString, Widget, af, appearance, author, calc_order, flags, invalid,
-    name_obj, scripting,
+    name_obj,
 };
 
 // ── writing ─────────────────────────────────────────────────────────────────────────────────
@@ -291,7 +291,7 @@ fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, resetting
                 if t.is_empty() && !shadow {
                     d.remove(b"V");
                 } else {
-                    d.set(b"V".to_vec(), PdfString::text(&t));
+                    d.set(b"V".to_vec(), PdfString::text(t));
                 }
                 d.remove(b"RV");
             })?;
