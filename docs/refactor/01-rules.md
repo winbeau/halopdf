@@ -17,7 +17,10 @@
 
 本机 12 核、36 GB 内存，磁盘空间紧张。一份完整的测试编译约占 7 GB。磁盘至少留 8 GB 空闲，`quiet.py` 在剩余不足 10 GB 时拒绝编译。
 
-- 同时改代码的 subagent 数量由磁盘决定，编译在它们之间排队。只读任务不算在内。派发前用 `df -g .` 看剩余空间：每个预留 7 GB，另留 8 GB，不够就减少并行数。
+- 最多两个写代码的 subagent：界面线、可靠性线各一个，外加一个只读的。
+- `ui-egui` 和界面组件（`vendor/craft-libs` 的 `menu ui-widgets ui-panels ui-contract ui-shell theme`）同一时间只归界面线。可靠性线要改界面代码时，写清问题交给界面线；会丢数据的问题优先插入。
+- 固定两个工作树反复用：`agent-a9415c9fc472c6102`（界面线）和 `agent-a3b09271da63f1b1c`（可靠性线）。换任务前先确认旧成果已合并或已保存，再从 main 开新分支，分支名用任务名。
+- 每个任务切到半天内能合并，超过就拆。分支每天至少合一次 main。
 - 所有 cargo 命令和测试程序都通过 `quiet.py` 运行，不直接调用 cargo，也不加 `-j`：
 
 ```bash
@@ -25,7 +28,9 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 ```
 
   所有工作树合起来，同一时间只有一个编译和一个测试在跑，其余排队。以低优先级运行，用 4 个作业；用户 5 分钟没碰电脑时用满全部核心（这时测试在编译旁边只开 4 个线程）；发现别的项目在编译时降到 2 个。`cargo test` 会自动拆成编译和运行两步。排队可能要等很久，用后台命令等着，不要绕过它。
-  主线（F3、U 系列）排在前面；`dist/queue-low.txt` 里列出的工作树（T、W、A1）只在主线不排队时编译。
+  两条线同等优先；`dist/queue-low.txt` 里列出的工作树只在别人不排队时编译。
+  发布版编译、新工作树的首次编译、测速是长任务，只在用户离开电脑 5 分钟、且没有别的命令在排队时开始。测速命令前加 `HALO_LONG=1`，它运行时独占两条队。
+  每次编译前，`quiet.py` 把工作树的改动（含新文件，遵守 `.gitignore`）存到 `refs/safety/<分支名>`，不动文件和正常的 index。取回一个文件：`git show refs/safety/<分支名>:<路径>`。
   2026-12-21 曾因为几个 cargo 各开 4 个作业同时编译，12 个核心全满，用户的电脑卡死，所以有这条。
 
 - 字体、模型、翻译不在 git 里，工作树里看不到。`quiet.py` 会设置 `CRAFT_FONTS_DIR`、`HALOPDF_MODELS`、`CRAFT_I18N_DIR` 指回主目录，不用自己设。
@@ -47,10 +52,24 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 - 改同一个 crate 的任务放在同一个工作树里依次做，不各开一个。
 - 依赖有增减时，在工作树里运行 `docs/refactor/tools/unify.py` 并提交 `crates/build-unify`，原因见 [03-build-speed.md](03-build-speed.md)。
 - 先 `cargo check`，攒一批改动再编译测试、跑测试；只跑相关的测试（按名字过滤），不要每改一处就跑整组。
-- 临时脚本、日志、样张放在工作树外的临时目录，不放进 `target/`：`cargo clean` 会删掉它们。清理前先列出要删的东西。
+- 日志、测试结果、样张和状态放在 `dist/`（不进 git），不放 `/tmp`：重启会清空。也不放进 `target/`：`cargo clean` 会删掉它们。清理前先列出要删的东西。
 - 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。
 - 全量测试由主会话在合并时跑，同样通过 `quiet.py`。
-- 完成后运行 `cargo clean`，再结束任务。
+- 不再使用的工作树运行 `cargo clean`；两个固定的工作树保留编译产物。
+
+## 不丢成果
+
+- subagent 至少每 30 分钟提交一次到自己的分支，开始长编译前也要提交。
+- 每个任务维护主目录的 `dist/state/<任务名>.md`：工作树、分支、最后完成的一步、下一步命令、更新时间、停止原因。每完成一步就更新。
+- 恢复时先读状态文件和 git，保存未提交的改动，再从下一步继续，不从头重做。
+
+## 测试范围
+
+- 改动中：攒一批改动再 `cargo check`，只跑按名字过滤的相关测试。
+- 提交合并前：改到的模块和依赖它的模块，全部测试加 clippy。
+- 进 main 前：全量测试、全工作区 clippy、fmt、xtask 的 `layers parity assets`。没过的代码不进 main。几个分支可以合成一批，失败再逐个查。
+- 改了 `Cargo.lock`、`vendor/` 或公共组件，直接按进 main 的标准跑。
+- 改了打开、保存、编辑或涂黑的代码，还要重跑验收文件。
 
 ## 汇报格式
 
@@ -63,9 +82,9 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 
 ## 主会话的步骤
 
-1. 派发：用 Agent 工具，`isolation: "worktree"`，按任务表指定 `model`。提示词只写任务编号、要读的文档（本文件和任务所在文档），以及这一次的特别说明。
-2. 全局钩子限制每 5 分钟启动 1 个 subagent，并禁止 fork。错开启动，不要关闭钩子。
+1. 派发：用 Agent 工具，在两个固定的工作树里做，不新建工作树，按任务表指定 `model`。提示词写清：目标、能改的目录、不能碰的目录、完成标准、要跑的测试。
+2. 全局钩子限制每 5 分钟最多启动 10 个 subagent，并禁止 fork。不要关闭钩子。
 3. 收到汇报后先看 diff，重点看：删掉的测试、放宽的断言、新增的 `allow`、越界的文件。
-4. 合并到 `main`，再跑全工作区的 clippy、全量测试，用 `tools/compare.py` 和基线比。出现新失败就不算完成。
+4. 在任务的工作树里先合入最新的 main，再跑上面“进 main 前”的全部检查，用 `tools/compare.py` 和基线比。全部通过后才合并到 `main`，合并结果必须和测过的内容相同（`git diff` 为空），再用 `--accept` 更新基线。
 5. 每个任务一个提交或一次合并，更新任务表状态。
 6. 一个阶段结束时，提醒用户开新会话继续。
