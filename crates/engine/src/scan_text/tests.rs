@@ -5,6 +5,7 @@ use halopdf_ocr::PlacedWord;
 use halopdf_render::{PageRenderer, RenderRequest};
 
 use super::faces::{Em, stamp, thickened};
+use crate::tests::page_texts;
 use crate::{DocId, Edit, Session, export};
 
 const PAPER: [f32; 3] = [0.95, 0.93, 0.88];
@@ -42,10 +43,26 @@ struct Press {
     above: Option<f64>,
     /// How much further down the second line is, away from the first (pixels).
     gap: f64,
+    /// How much narrower than the face's the spaces are, and how far inside a word's ends OCR's box of
+    /// it ends (ems).
+    tight: f64,
+    trim: f64,
 }
 
-const PLAIN: Press =
-    Press { spread: 0.0, faded: 0.0, boxes: 0.95, ruled: false, fringe: 0.0, misread: None, tracking: 0.0, foreign: 0.0, above: None, gap: 0.0 };
+const PLAIN: Press = Press {
+    spread: 0.0,
+    faded: 0.0,
+    boxes: 0.95,
+    ruled: false,
+    fringe: 0.0,
+    misread: None,
+    tracking: 0.0,
+    foreign: 0.0,
+    above: None,
+    gap: 0.0,
+    tight: 0.0,
+    trim: 0.0,
+};
 
 /// The page with `lines` on it, and its words as OCR finds them.
 fn printed(lines: [&str; 2]) -> (Vec<u8>, Vec<PlacedWord>) {
@@ -86,13 +103,13 @@ fn printed_by(press: Press, lines: [&str; 2]) -> (Vec<u8>, Vec<PlacedWord>) {
             }
             words.push(PlacedWord {
                 text: press.misread.filter(|(right, _)| *right == word).map_or(word, |(_, wrong)| wrong).into(),
-                origin: [start / SCALE, (height - base - 0.21 * EM) / SCALE],
-                across: [(pen - start) / SCALE, 0.0],
+                origin: [(start + press.trim * EM) / SCALE, (height - base - 0.21 * EM) / SCALE],
+                across: [(pen - start - 2.0 * press.trim * EM) / SCALE, 0.0],
                 up: [0.0, press.boxes * EM / SCALE],
                 confidence: None,
                 source: "ocrs".into(),
             });
-            pen += glyph(' ').width * EM;
+            pen += (glyph(' ').width - press.tight) * EM;
         }
     }
     (px.iter().flat_map(|c| [c[0], c[1], c[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)).collect(), words)
@@ -293,6 +310,25 @@ fn deleting_a_scanned_line_leaves_paper() {
     let after = shown(&s, id);
     let stained = after[below * SIZE.0 * 4..].chunks(4).filter(|p| p.iter().zip(paper).any(|(a, b)| a.abs_diff(b) > 6)).count();
     assert_eq!(stained, 0);
+}
+
+/// Words set so close that only OCR's narrow boxes tell them apart still have the space between them
+/// after an edit: search and copy go by it.
+#[test]
+fn a_narrow_space_stays_a_space() {
+    for (tight, trim) in [(0.0, 0.0), (0.12, 0.05), (0.24, 0.12)] {
+        let press = Press { tight, trim, ..PLAIN };
+        let (mut s, id, _) = scan_by(press, BEFORE);
+        let says = |s: &Session, line: &str| {
+            let blocks: Vec<String> = s.get(id).unwrap().text_blocks(0).into_iter().map(|b| b.text).collect();
+            assert!(blocks.iter().any(|b| b == line), "{tight} {trim}: {blocks:?}");
+            let text = page_texts(s, id).remove(0);
+            assert!(text.contains(line), "{tight} {trim}: {text:?}");
+        };
+        says(&s, "group meeting notes");
+        retype(&mut s, id, "notes", "minutes");
+        says(&s, "group meeting minutes");
+    }
 }
 
 /// The invisible text numbers its characters from 1, so with enough of them one is 32, which in

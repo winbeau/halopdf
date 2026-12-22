@@ -36,6 +36,9 @@ const MAX_PIXELS: f64 = 24_000_000.0;
 /// The most rows and characters of a phrase, and of a draft, set this way.
 const MAX_ROWS: usize = 40;
 const MAX_CHARS: usize = 4_000;
+/// The least room between two words with a space between them (ems). Text is read with a space where
+/// more than a fifth of an em is empty.
+const SPACE: f64 = 0.25;
 /// A copied letter may be this far (pixels) from where the new text wants it; a drawn one is
 /// exactly there.
 const MAX_SLIP: f64 = 0.35;
@@ -714,9 +717,42 @@ impl ScanText {
             let (a, b) = (view(*x0, top), view(*x1, bottom));
             out.chars.push(SetChar { range: start + i..start + i + c.len_utf8(), row: index, rect: [a[0], a[1], b[0], b[1]] });
         }
-        let mut word: Option<(String, f64, f64)> = None;
-        let mut finish = |word: &mut Option<(String, f64, f64)>| {
-            let Some((text, x0, x1)) = word.take() else { return };
+        // The words, where their ink starts and ends, and whether a space comes before them.
+        let mut words: Vec<(String, [f64; 2], bool)> = Vec::new();
+        let (mut open, mut spaced) = (false, false);
+        for (i, (c, [x0, x1])) in text.chars().zip(&line.chars).enumerate() {
+            if c.is_whitespace() {
+                (open, spaced) = (false, true);
+                continue;
+            }
+            // The letter's ink, no further than its advance: an "f" that leans into the space after it
+            // would leave the words too close to tell apart.
+            let ink = row.face.as_ref().and_then(|f| f.glyph(c)).filter(|g| !g.contours.is_empty());
+            let (l, r) = ink.map_or((*x0, *x1), |g| (x0.max(x0 + g.bbox[0] * row.em.across), x1.min(x0 + g.bbox[2] * row.em.across)));
+            match words.last_mut() {
+                // Two words the text runs together are still two on the page.
+                Some((text, [_, right], _)) if open && !line.apart.contains(&i) => {
+                    text.push(c);
+                    *right = right.max(r);
+                }
+                _ => {
+                    words.push((c.to_string(), [l, r], std::mem::take(&mut spaced)));
+                    open = true;
+                }
+            }
+        }
+        // A space is read back as one when the words are far enough apart, which the letters of a face
+        // that is only like the row's may not leave them.
+        for k in 1..words.len() {
+            let [before, after] = [words[k - 1].1, words[k].1];
+            let short = 0.5 * (SPACE * row.em.down - (after[0] - before[1]));
+            if words[k].2 && short > 0.0 {
+                let half = |[l, r]: [f64; 2]| 0.5 * (r - l).max(0.0);
+                words[k - 1].1[1] -= short.min(half(before));
+                words[k].1[0] += short.min(half(after));
+            }
+        }
+        for (text, [x0, x1], _) in words {
             // The box around its ink, which is what a text layer places a word by.
             let latin = text.chars().all(|c| u32::from(c) < 0x250);
             let (high, low) = if latin { halopdf_ocr::ink_extent(&text) } else { (0.8, -0.2) };
@@ -728,29 +764,7 @@ impl ScanText {
             let across = [right[0] - origin[0], right[1] - origin[1]];
             let up = [top[0] - origin[0], top[1] - origin[1]];
             out.words.push(PlacedWord { text, origin, across, up, confidence: None, source: "edit".into() });
-        };
-        for (i, (c, [x0, x1])) in text.chars().zip(&line.chars).enumerate() {
-            if c.is_whitespace() {
-                finish(&mut word);
-                continue;
-            }
-            // The letter's ink, no further than its advance: an "f" that leans into the space after it
-            // would leave the words too close to tell apart.
-            let ink = row.face.as_ref().and_then(|f| f.glyph(c)).filter(|g| !g.contours.is_empty());
-            let (l, r) = ink.map_or((*x0, *x1), |g| (x0.max(x0 + g.bbox[0] * row.em.across), x1.min(x0 + g.bbox[2] * row.em.across)));
-            // Two words the text runs together are still two on the page.
-            if line.apart.contains(&i) {
-                finish(&mut word);
-            }
-            match &mut word {
-                Some((text, _, right)) => {
-                    text.push(c);
-                    *right = right.max(r);
-                }
-                None => word = Some((c.to_string(), l, r)),
-            }
         }
-        finish(&mut word);
     }
 
     /// The changed part of the page as a picture, and its box in view space.
