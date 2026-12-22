@@ -1692,17 +1692,18 @@ fn overlay_clears_after_fresh_tiles_zoom_then_edit_and_rejected_edit() {
     crate::support::settle(&mut h);
     assert!(!h.state().views[0].session.forms.unbaked.contains(&("name".to_string(), 0)));
 
-    // 2. Rejected edit: typing rejected by validate script leaves unbaked clean.
+    // 2. Rejected edit: typing the field's range check rejects leaves unbaked clean. (A script of the file's own
+    // rejects nothing: scripts aren't run.)
     let ctx_h = h.ctx.clone();
-    assert!(h.state_mut().apply_edit(
-        &ctx_h,
-        halopdf_engine::Edit::SetFieldScript { name: "city".into(), event: "validate".into(), script: Some("event.rc = false;".into()) }
-    ));
+    let script = Some("AFRange_Validate(true, 0, true, 10);".into());
+    assert!(h.state_mut().apply_edit(&ctx_h, halopdf_engine::Edit::SetFieldScript { name: "city".into(), event: "validate".into(), script }));
+    let before = value(&h, "city");
     click_field(&mut h, "city", 0);
-    h.event(egui::Event::Text("BadVal".into()));
+    h.event(egui::Event::Text("99".into()));
     h.run_steps(2);
     h.key_press(egui::Key::Tab);
     h.run_steps(2);
+    assert_eq!(value(&h, "city"), before, "the check rejected it");
     assert!(!h.state().views[0].session.forms.unbaked.contains(&("city".to_string(), 0)));
     h.key_press(egui::Key::Escape);
     h.run_steps(2);
