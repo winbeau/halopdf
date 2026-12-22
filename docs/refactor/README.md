@@ -45,6 +45,7 @@
 | F1 | 删除 XFA 与 JavaScript | opus | F0 | F2 | 完成 |
 | F2 | 把 automation 测试移到 engine | sonnet | F0 | F1 | 完成（`bdea189`） |
 | F3 | 删除 MCP、命令行、3D、自动更新、nightly、Launcher | sonnet | F1、F2 | 无 | 待办 |
+| A1 | 字体与模型由 HaloPDF 自己管理（[16-fonts-models.md](16-fonts-models.md)） | opus | F3 | U 系列 | 待办 |
 | U1 | 界面主题与基础组件，先交样张给用户确认 | opus | F3 | T1 至 T4 | 待办 |
 | U2 | 双色图标 | sonnet | U1 | U3、U4 | 待办 |
 | U3 | 标题栏、功能区、菜单、快捷键 | opus | U1 | U2、U4 | 待办 |
