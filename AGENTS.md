@@ -39,5 +39,5 @@ For the crates you changed: `cargo fmt --all --check`, `cargo clippy -p <crate> 
 `cargo test -p <crate>`. When you touch what they cover: `cargo xtask layers`, `cargo xtask parity`,
 `cargo xtask assets`. Full test runs are compared with the baseline: `docs/refactor/02-baseline.md`.
 
-Hostile-input tests are in `crates/automation/tests/it/hostile_args.rs`. The last-resort `catch_unwind`
+Hostile-input tests are in `crates/engine/tests/it/hostile_input.rs` and `crates/engine/tests/it/hostile_edits.rs`. The last-resort `catch_unwind`
 guards are in `crates/engine/src/doc_state.rs` and `crates/ui-egui/src/frame_guard.rs`.

@@ -16,7 +16,7 @@
   pwsh packaging/windows/security-audit.ps1 -Path dist\release\halopdf-0.5.0-windows-x64-portable\halopdf.exe
 
 .EXAMPLE
-  pwsh packaging/windows/security-audit.ps1 -Path .\halopdf.exe, .\halopdf-cli.exe -YaraExe C:\tools\yara64.exe -YaraRule C:\rules\CobaltStrikeBeacon.yar
+  pwsh packaging/windows/security-audit.ps1 -Path .\halopdf.exe -YaraExe C:\tools\yara64.exe -YaraRule C:\rules\CobaltStrikeBeacon.yar
 #>
 param(
   [Parameter(Mandatory)] [string[]] $Path,

@@ -22,6 +22,8 @@ use egui_kittest::Harness;
 use halopdf_ui_egui::{AppServices, HaloPdfApp, RightPanel, i18n};
 use std::path::PathBuf;
 
+pub mod apps;
+pub mod drive;
 pub mod fixtures;
 pub mod input;
 
@@ -98,11 +100,11 @@ pub fn shown_notice(h: &Harness<'_, HaloPdfApp>) -> Option<String> {
     })
 }
 
-/// The services the tests give the app: no wake, no autosave folder, the GitHub update source, a fresh
+/// The services the tests give the app: no wake, no autosave folder, a fresh
 /// file intake and an inline file watch, over `clipboard`.
 pub fn services(clipboard: RecordingClipboard) -> AppServices {
     let (intake, _sender) = FileIntake::new(Wake::none());
-    AppServices::new(Wake::none(), Clipboard::new(clipboard), None, None, intake, FileWatch::new(Wake::none()).inline())
+    AppServices::new(Wake::none(), Clipboard::new(clipboard), None, intake, FileWatch::new(Wake::none()).inline())
 }
 
 fn app_info() -> AppInfo {
@@ -413,7 +415,6 @@ impl AppHarness for Harness<'_, HaloPdfApp> {
     }
 
     fn start_signing(&mut self, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>) {
-        let ctx = self.ctx.clone();
-        self.state_mut().start_signing(&ctx, page, rect, field, certify);
+        self.state_mut().start_signing(page, rect, field, certify);
     }
 }

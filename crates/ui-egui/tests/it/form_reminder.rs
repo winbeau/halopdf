@@ -1,5 +1,6 @@
 //! Persistent dismissal of the ordinary AcroForm reminder (#2725).
 
+use crate::support::AppHarness as _;
 use egui_kittest::{Harness, kittest::Queryable};
 use halopdf_testkit::Pdf;
 use halopdf_ui_egui::{HaloPdfApp, settings::HaloPdfSettings};
@@ -30,7 +31,7 @@ fn legacy(json: &str) -> HaloPdfSettings {
 fn harness(saved: Option<HaloPdfSettings>, bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         if let Some(settings) = saved {
             app.apply_settings(&settings);
         }
@@ -251,24 +252,20 @@ fn a_hidden_form_reminder_does_not_hide_xfa_notices() {
     h.get_by_label_contains("This form also holds XFA data");
 }
 
-/// The existing control channel changes and reports the same persistent preference.
+/// The option changes and reports the same persistent preference.
 #[test]
-fn control_form_reminder_is_persistent_and_rejects_invalid_values() {
-    use serde_json::json;
+fn the_form_reminder_option_is_persistent_and_rejects_invalid_values() {
     let mut h = harness(None, form());
-    let (client, rx) = std::sync::mpsc::channel();
-    h.state_mut().attach_control(craft::automation::ControlChannel::new(rx), None);
-    let call = |h: &mut Harness<'static, HaloPdfApp>, method: &str, params| crate::control::call(h, &client, method, params);
-    call(&mut h, "ui.set", json!({"key":"form-reminder","value":"off"})).unwrap();
+    h.set_option("form-reminder", "off").unwrap();
     h.run_steps(4);
     assert!(h.query_by_label(REMINDER).is_none());
-    assert_eq!(call(&mut h, "ui.state", json!({})).unwrap()["show_form_field_reminder"], false);
-    assert!(call(&mut h, "ui.set", json!({"key":"form-reminder","value":"maybe"})).is_err());
-    assert_eq!(call(&mut h, "ui.state", json!({})).unwrap()["show_form_field_reminder"], false);
+    assert!(!h.state().show_form_field_reminder);
+    assert!(h.set_option("form-reminder", "maybe").is_err());
+    assert!(!h.state().show_form_field_reminder);
     let saved = snapshot(h.state());
     let h = harness(Some(saved), form());
     assert!(h.query_by_label(REMINDER).is_none());
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "form-reminder", "off").unwrap();
     assert!(!app.settings_snapshot().behavior.show_form_field_reminder.unwrap());
 }

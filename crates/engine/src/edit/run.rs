@@ -1,6 +1,5 @@
 use super::{
-    AddedContent, Edit, EditError, ImageEdit, NewAnnotation, Shape, a11y, copy_image, embed_image, fit_picture, mark_source, measure, model_poster,
-    unrestricted,
+    AddedContent, Edit, EditError, ImageEdit, NewAnnotation, Shape, a11y, copy_image, embed_image, fit_picture, mark_source, measure, unrestricted,
 };
 use crate::SourceProblem;
 use crate::sources::{comment_source, import_pdf_comments};
@@ -53,7 +52,6 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
         | Edit::AddAnnotation(_)
         | Edit::PasteComments { .. }
         | Edit::AddCustomStamp { .. }
-        | Edit::AddModel3d { .. }
         | Edit::DeleteAnnotation { .. }
         | Edit::SetAnnotationContents { .. }
         | Edit::ReplyToAnnotation { .. }
@@ -158,7 +156,6 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
         | Edit::MoveTag { .. }
         | Edit::MarkDecorative { .. }
         | Edit::MarkTagArtifact { .. }
-        | Edit::LayoutTableToBlocks { .. }
         | Edit::AddOcrText { .. }
         | Edit::EnhanceScan { .. }
         | Edit::SetDocumentScript { .. }
@@ -615,16 +612,6 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             let index = halopdf_annot::add_annotation(doc, &new, &cx.meta())?;
             halopdf_annot::orient_image_stamp(doc, *page, index, rotation)?;
         }
-        Edit::AddModel3d { page, rect, model, poster, activation, name } => {
-            // A file that is not a model is refused before its poster is brought in.
-            halopdf_annot::check_model(model)?;
-            let poster = match poster {
-                Some(file) => Some(model_poster(doc, *rect, file)?),
-                None => None,
-            };
-            let new = halopdf_annot::NewModel3d { page: *page, rect: *rect, model, activation: *activation, poster, contents: name };
-            halopdf_annot::add_3d_model(doc, &new, &cx.meta())?;
-        }
         Edit::DeleteAnnotation { page, index } => halopdf_annot::delete_annotation(doc, *page, *index)?,
         Edit::SetAnnotationContents { page, index, text } => halopdf_annot::set_contents(doc, *page, *index, text, &cx.meta())?,
         Edit::ReplyToAnnotation { page, index, text, author } => {
@@ -710,7 +697,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         Edit::SetFieldValue { name, value } => {
             halopdf_forms::set_value(doc, name, value)?;
         }
-        Edit::ApplyScriptChanges { changes } => halopdf_forms::apply_script_changes(doc, changes, &mut halopdf_forms::NoScripts)?,
+        Edit::ApplyScriptChanges { changes } => halopdf_forms::apply_script_changes(doc, changes)?,
         Edit::SetFieldImage { name, image } | Edit::SetFieldImageTarget { name, image, .. } => {
             let object = match edit {
                 Edit::SetFieldImageTarget { object, .. } => Some(*object),
@@ -817,9 +804,6 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         }
         Edit::MarkTagArtifact { object } => {
             a11y::mark_tag_artifact(doc, *object).map_err(|e| EditError::Accessibility(e.to_string()))?;
-        }
-        Edit::LayoutTableToBlocks { object } => {
-            a11y::layout_table_to_blocks(doc, *object).map_err(|e| EditError::Accessibility(e.to_string()))?;
         }
         Edit::AddPrinterMarks { pages, settings, replace } => {
             halopdf_edit::add_printer_marks(doc, pages, settings, *replace)?;

@@ -41,7 +41,7 @@ fn unsupported_script_buttons_leave_hidden_text_bytes_history_and_saved_pixels_u
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "hidden.pdf", None, hidden_text()).unwrap();
                 app
@@ -79,7 +79,7 @@ fn unsupported_script_buttons_leave_hidden_text_bytes_history_and_saved_pixels_u
         let doc = h.state().session.get(id).unwrap();
         assert_eq!(doc.bytes.as_ref(), before.as_ref(), "no conversion must leave source bytes untouched");
         assert!(doc.can_undo().is_none(), "no conversion must not create an edit");
-        let mut reopened = crate::control::new_app();
+        let mut reopened = crate::support::apps::new_app();
         reopened.open_bytes(&egui::Context::default(), "reopened.pdf", None, saved.as_ref().clone()).unwrap();
         assert_eq!(reopened.session.get(reopened.views[0].id).unwrap().text_blocks(0)[0].text, "QQQ");
     }

@@ -92,7 +92,7 @@ fn app_with(jobs: Arc<craft::host::ManualJobs>) -> HaloPdfApp {
     let host = Host::builder(info).jobs(jobs).files(Arc::new(craft::host::NoPickFiles::default())).build();
     let (intake, _sender) = FileIntake::new(Wake::none());
     let watch = FileWatch::new(Wake::none()).inline();
-    let services = AppServices::new(Wake::none(), Clipboard::new(SystemClipboard::new()), None, None, intake, watch);
+    let services = AppServices::new(Wake::none(), Clipboard::new(SystemClipboard::new()), None, intake, watch);
     let mut app = HaloPdfApp::with_host(Arc::new(host), services);
     // The labels looked for are English, whatever the machine's language.
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
@@ -304,7 +304,7 @@ fn a_deleted_file_leaves_the_document_open() {
 
 #[test]
 fn nothing_reloads_with_the_preference_off() {
-    assert!(crate::control::new_app().reload_changed_files, "on by default");
+    assert!(crate::support::apps::new_app().reload_changed_files, "on by default");
     let file = TempPdf::new("off", &fixture(2));
     let mut h = harness(&file.path);
     h.state_mut().reload_changed_files = false;
@@ -312,7 +312,7 @@ fn nothing_reloads_with_the_preference_off() {
     file.rebuild(&fixture(3));
     h.run_steps(4);
     assert_eq!(pages(&h), 2);
-    let mut restarted = crate::control::new_app();
+    let mut restarted = crate::support::apps::new_app();
     restarted.apply_settings(&h.state().settings_snapshot());
     assert!(!restarted.reload_changed_files, "the choice is kept");
 }

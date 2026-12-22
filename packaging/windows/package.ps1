@@ -5,7 +5,7 @@
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
     halopdf-<version>-windows-<arch>.msi            per-machine installer (WiX v5)
-    halopdf-<version>-windows-<arch>-portable.zip   halopdf.exe + halopdf-cli.exe + models\ + portable.txt
+    halopdf-<version>-windows-<arch>-portable.zip   halopdf.exe + models\ + portable.txt
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
@@ -25,12 +25,9 @@ param(
   # -SkipBuild only: the existing binaries were built without CRAFT_FONTS_DIR, so they embed no
   # craft-fonts faces. Without CRAFT_FONTS_DIR this assertion is required: package.ps1 cannot
   # otherwise know whether the binaries need the fonts' OFL notices.
-  [switch] $BuiltWithoutCraftFonts,
-  [switch] $Nightly,
-  [switch] $BuildOnly
+  [switch] $BuiltWithoutCraftFonts
 )
 $ErrorActionPreference = 'Stop'
-if ($BuildOnly -and -not $Nightly) { throw '-BuildOnly is only for secret-free nightly compilation' }
 $Root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 
 if ($BuiltWithoutCraftFonts -and -not $SkipBuild) {
@@ -72,36 +69,28 @@ if (-not $env:HALOPDF_BUILD_DATE) { $env:HALOPDF_BUILD_DATE = (Get-Date).ToUnive
 
 Write-Output "HaloPDF $Version for Windows $Arch ($Target)"
 
-# A nightly build is a separate channel: it delegates to nightly.ps1 before any stable packaging.
-if ($Nightly) {
-  & (Join-Path $PSScriptRoot 'nightly.ps1') -Arch $Arch -Version $Version -Target $Target -TargetDir $TargetDir -Dist $Dist -SkipBuild:$SkipBuild -BuildOnly:$BuildOnly
-  return
-}
-
 if (-not $SkipBuild) {
-  $env:HALOPDF_BUILD_CHANNEL = 'stable'
   # Static CRT: no VC++ redistributable needed. Scoped to the target so host build scripts and
   # proc-macros are unaffected.
   $flagVar = 'CARGO_TARGET_' + ($Target.ToUpper() -replace '-', '_') + '_RUSTFLAGS'
   [Environment]::SetEnvironmentVariable($flagVar, '-C target-feature=+crt-static')
   # Fail the build (rather than warn) if the icon/VERSIONINFO can't be embedded.
   $env:HALOPDF_REQUIRE_WINRES = '1'
-  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p halopdf -p halopdf-cli --target $Target }
+  Invoke-Native "cargo build ($Target)" { cargo build --release --locked -p halopdf --target $Target }
 }
 
 $Bin = Join-Path $TargetDir "$Target\release"
 
-# Check both binaries' PE headers before packaging. Machine (COFF header) must match -Arch, so an
+# Check the binary's PE header before packaging. Machine (COFF header) must match -Arch, so an
 # x64 build can never ship labelled arm64 (#61). Subsystem (optional header): 2 = Windows GUI,
-# 3 = console. The app must be GUI (no console window opens with it, #57); the CLI must stay
-# console so its output reaches the terminal.
+# 3 = console. The app must be GUI: no console window opens with it (#57).
 function Get-PeHeader([string] $Path) {
   $bytes = [System.IO.File]::ReadAllBytes($Path)
   $pe = [BitConverter]::ToInt32($bytes, 0x3C)
   return @{ Machine = [BitConverter]::ToUInt16($bytes, $pe + 4); Subsystem = [BitConverter]::ToUInt16($bytes, $pe + 0x5C) }
 }
 $Machine = switch ($Arch) { 'x64' { 0x8664 } 'x86' { 0x14C } 'arm64' { 0xAA64 } }
-foreach ($check in @(@('halopdf.exe', 2), @('halopdf-cli.exe', 3))) {
+foreach ($check in @(,@('halopdf.exe', 2))) {
   $h = Get-PeHeader (Join-Path $Bin $check[0])
   if ($h.Machine -ne $Machine) { throw "$($check[0]) is for machine 0x$('{0:X}' -f $h.Machine), expected 0x$('{0:X}' -f $Machine) ($Arch)" }
   if ($h.Subsystem -ne $check[1]) { throw "$($check[0]) has PE subsystem $($h.Subsystem), expected $($check[1])" }
@@ -110,7 +99,7 @@ foreach ($check in @(@('halopdf.exe', 2), @('halopdf-cli.exe', 3))) {
 $Stage = Join-Path $TargetDir "windows-package\$Arch"
 Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-Copy-Item (Join-Path $Bin 'halopdf.exe'), (Join-Path $Bin 'halopdf-cli.exe') $Stage
+Copy-Item (Join-Path $Bin 'halopdf.exe') $Stage
 # The document icon embeds Lucide artwork: carry its ISC notice and the project licences
 # beside the binaries in both distributions.
 foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE') {
@@ -118,7 +107,7 @@ foreach ($f in 'LICENSE-MIT', 'LICENSE-APACHE', 'NOTICE') {
 }
 Copy-Item (Join-Path $Root 'assets\app-icon\LICENSE-document.txt') $Stage
 
-& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'halopdf.exe') (Join-Path $Stage 'halopdf-cli.exe')
+& (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'halopdf.exe')
 
 # OCR models (#103): the app looks in models\ beside halopdf.exe. `cargo xtask models` fetches every
 # ATTRIBUTION.toml `kind = "model"` file (verified by SHA-256) with its licence and ATTRIBUTION.txt;
@@ -196,12 +185,14 @@ $Zip = Join-Path $Dist "halopdf-$Version-windows-$Arch-portable.zip"
 Remove-Item -Force $Zip -ErrorAction SilentlyContinue
 Compress-Archive -Path $Portable -DestinationPath $Zip
 
-# Smoke-test the CLI when this machine can run it. An ARM64 build made on an x64 runner can't run
-# here; .github/workflows/windows-arm64.yml installs and runs it on ARM64 instead.
+# Smoke-test the app when this machine can run it. An ARM64 build made on an x64 runner can't run
+# here; .github/workflows/windows-arm64.yml installs and runs it on ARM64 instead. halopdf.exe is a
+# GUI program, so `&` would not wait for it: start it and wait for the exit code.
 $HostArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
 if ($Arch -ne 'arm64' -or $HostArch -eq 'arm64') {
-  Invoke-Native 'halopdf-cli --version' { & (Join-Path $Stage 'halopdf-cli.exe') --version }
+  $probe = Start-Process -FilePath (Join-Path $Stage 'halopdf.exe') -ArgumentList '--version' -Wait -PassThru
+  if ($probe.ExitCode -ne 0) { throw "halopdf.exe --version exited with $($probe.ExitCode)" }
 } else {
-  Write-Output "skipping halopdf-cli --version: an $Arch build doesn't run on this $HostArch machine"
+  Write-Output "skipping halopdf.exe --version: an $Arch build doesn't run on this $HostArch machine"
 }
 Get-Item $Msi, $Zip | Format-Table Name, Length

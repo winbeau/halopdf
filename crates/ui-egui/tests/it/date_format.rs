@@ -48,7 +48,7 @@ fn fill_and_sign_dates_follow_the_date_format_preference_and_it_is_remembered() 
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, PDF.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -126,10 +126,10 @@ fn fill_and_sign_dates_follow_the_date_format_preference_and_it_is_remembered() 
     assert!(expected.ends_with('.') && expected.matches('.').count() == 3, "{expected}");
 
     // It survives a restart; an unusable saved pattern keeps the default; the control channel checks it too.
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.apply_settings(&h.state().settings_snapshot());
     assert_eq!(restored.session.date_format(), "yyyy.mm.dd.");
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&import_json(&format!(r#"{{"date_format": "{}"}}"#, "d".repeat(10_000))).0);
     fresh.apply_settings(&import_json(r#"{"date_format": "HH:MM"}"#).0);
     assert_eq!(fresh.session.date_format(), "m/d/yyyy");
@@ -146,7 +146,7 @@ fn month_names_follow_the_date_language_or_else_the_interface_language() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.set_option(&egui::Context::default(), "date-format", "d mmmm yyyy").unwrap();
             app.set_option(&egui::Context::default(), "language", "cs").unwrap();
@@ -172,10 +172,10 @@ fn month_names_follow_the_date_language_or_else_the_interface_language() {
     h.set_option("date-format", "d mmmm yyyy").unwrap();
 
     // Remembered; an unknown saved language is ignored; auto follows the interface again.
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.apply_settings(&h.state().settings_snapshot());
     assert_eq!(restored.session.date_language(), Some("es"));
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&import_json(r#"{"date_language": "klingon"}"#).0);
     assert_eq!(fresh.session.date_language(), None);
     assert!(fresh.set_option(&egui::Context::default(), "date-language", "klingon").is_err());
@@ -195,7 +195,7 @@ fn a_date_the_pdf_cannot_hold_is_refused_with_a_warning_first() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, PDF.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();

@@ -3,8 +3,6 @@ HaloPDF app icon.
 The app icon (halopdf.svg, halopdf-small.svg and every file rendered from them) was drawn for the HaloPDF
 project owner with Claude, an AI assistant.
 
-The halopdf-nightly files are PdfCraft's icon: original artwork by its project owner, drawn in ArtCraft.
-
 All are licensed like the rest of HaloPDF, under either of
 
   * Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)

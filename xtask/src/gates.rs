@@ -18,9 +18,16 @@ pub fn target_dir() -> PathBuf {
     std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root().join("target"), |d| root().join(d))
 }
 
-/// The release `halopdf-cli` that `cargo build --release -p halopdf-cli` produced.
-pub fn release_cli() -> PathBuf {
-    target_dir().join("release").join(format!("halopdf-cli{}", std::env::consts::EXE_SUFFIX))
+/// The release build of this program, whose `worker` jobs the sweep, the fuzzer and the oracles run per file
+/// (`crate::worker`); built first, so it is current.
+pub fn release_exe() -> anyhow::Result<PathBuf> {
+    run_args(&["build", "--release", "-q", "-p", "xtask"])?;
+    let exe = target_dir().join("release").join(format!("xtask{}", std::env::consts::EXE_SUFFIX));
+    if !exe.is_file() {
+        // Every run would fail to start and count as a pass.
+        bail!("{} not found after building it", exe.display());
+    }
+    Ok(exe)
 }
 
 fn cargo() -> Command {
@@ -112,7 +119,6 @@ pub fn ci(_: &[String]) -> anyhow::Result<()> {
         ("fmt", Box::new(|| run_args(&["fmt", "--all", "--", "--check"]))),
         ("pdf-deps", Box::new(|| crate::pdf_deps::run(&root()).map_err(anyhow::Error::msg))),
         ("clippy", Box::new(|| run_args(&["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]))),
-        ("cli-no-default-features", Box::new(|| run_args(&["check", "-p", "halopdf-cli", "--no-default-features"]))),
         ("test", Box::new(|| test(&[]))),
         ("i18n-report", Box::new(|| i18n_report(&["--workspace".to_string()]))),
         ("layers", Box::new(|| layers(&[]))),
@@ -204,12 +210,9 @@ pub fn check(args: &[String]) -> anyhow::Result<()> {
         }
         crate::corpus::State::Verified { files } => println!("corpus verified: {files} files at {}", crate::corpus::PDFJS_COMMIT),
     }
-    run_args(&["build", "--release", "-p", "halopdf-cli"])?;
-    let report = target_dir().join("check-pdfjs.json");
-    let mut c = Command::new(release_cli());
-    c.args(["check"]).arg(&corpus).args(["--timeout", "20", "--dpi", "36", "--json"]).arg(&report);
-    run(c, "halopdf-cli check corpus/pdfjs")?;
-    let results: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(&report)?)?;
+    let exe = release_exe()?;
+    let results = crate::worker::sweep(&exe, &corpus, std::time::Duration::from_secs(20), 36)?;
+    std::fs::write(target_dir().join("check-pdfjs.json"), serde_json::to_string_pretty(&results)?)?;
     let name =
         |v: &serde_json::Value| Path::new(v["file"].as_str().unwrap_or("")).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let status = |v: &serde_json::Value| v["status"].as_str().unwrap_or("?").split(':').next().unwrap_or("?").to_string();
@@ -246,7 +249,7 @@ pub fn check(args: &[String]) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `cargo xtask text-oracle [--limit N]`: compare `halopdf-cli text` with poppler's `pdftotext`
+/// `cargo xtask text-oracle [--limit N]`: compare the text `worker text` extracts with poppler's `pdftotext`
 /// (external oracle process, never linked) over the corpus.
 ///
 /// Two scores per file, because one hides the other. **Word F1** ([`f1`]) is a bag of words: it
@@ -260,12 +263,11 @@ pub fn text_oracle(args: &[String]) -> anyhow::Result<()> {
         Ok(o) => o,
         Err(absent) => bail!("{absent}"),
     };
-    run_args(&["build", "--release", "-p", "halopdf-cli"])?;
+    let exe = release_exe()?;
     let corpus = root().join("corpus/pdfjs/test/pdfs");
     let mut files: Vec<PathBuf> =
         std::fs::read_dir(&corpus)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "pdf")).collect();
     files.sort();
-    let cli = release_cli();
     let mut scores = Vec::new();
     let mut orders = Vec::new();
     let mut worst: Vec<(f64, String)> = Vec::new();
@@ -273,7 +275,7 @@ pub fn text_oracle(args: &[String]) -> anyhow::Result<()> {
     let mut not_permitted = 0usize;
     let mut truncated = 0usize;
     for f in files.iter().take(limit) {
-        // A document may forbid copying its text, and we honour that: `halopdf-cli text` refuses
+        // A document may forbid copying its text, and the app honours that: it refuses
         // and says how to override it with the owner password. pdftotext ignores the flag and
         // extracts anyway, so scoring us against it there measures obedience, not quality --
         // bug1815476.pdf scored 0.000 for behaving correctly on a page we render perfectly.
@@ -281,7 +283,7 @@ pub fn text_oracle(args: &[String]) -> anyhow::Result<()> {
             not_permitted = not_permitted.saturating_add(1);
             continue;
         }
-        let ours = run_capture(Command::new(&cli).arg("text").arg(f), 20);
+        let ours = run_capture(Command::new(&exe).args(["worker", "text"]).arg(f), 20);
         let theirs = run_capture(pdftotext.command().arg("-q").arg(f).arg("-"), 20);
         let (Some(ours), Some(theirs)) = (ours, theirs) else { continue };
         let (sa, sb) = (word_sequence(&ours), word_sequence(&theirs));
@@ -395,8 +397,7 @@ pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
         Ok(tool) => tool,
         Err(absent) => bail!("{absent}"),
     };
-    run_args(&["build", "--release", "-p", "halopdf-cli"])?;
-    let cli = release_cli();
+    let exe = release_exe()?;
 
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
         .with_context(|| format!("{}: no such directory (cargo xtask corpus, or pass --dir)", dir.display()))?
@@ -414,12 +415,13 @@ pub fn render_oracle(args: &[String]) -> anyhow::Result<()> {
     let mut worst: Vec<(f64, String)> = Vec::new();
     for file in files.iter().take(limit) {
         let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let ours = Command::new(&cli)
-            .args(["render", "--page", "1", "--dpi"])
+        let ours = Command::new(&exe)
+            .args(["worker", "render"])
+            .arg(file)
+            .args(["--page", "1", "--dpi"])
             .arg(dpi.to_string())
             .arg("--out")
             .arg(&out_pam)
-            .arg(file)
             .status()
             .ok()
             .filter(std::process::ExitStatus::success)

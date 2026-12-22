@@ -23,7 +23,7 @@ fn harness() -> H {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, PDF.to_vec()).unwrap();
             app.recent.extend((0..5).map(|n| halopdf_ui_egui::RecentFile {
@@ -104,7 +104,7 @@ fn cases() -> Vec<Case> {
             },
             applied: |a| {
                 let v = &a.views[0].view;
-                v.display == craft::pages::PageDisplay::TwoUp && v.continuous != crate::control::new_app().views.first().is_none_or(|_| true)
+                v.display == craft::pages::PageDisplay::TwoUp && v.continuous != crate::support::apps::new_app().views.first().is_none_or(|_| true)
             },
         },
         Case {

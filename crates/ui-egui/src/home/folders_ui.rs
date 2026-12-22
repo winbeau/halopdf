@@ -269,9 +269,8 @@ impl HaloPdfApp {
         self.pinned.collapsed.retain(|f| f != folder);
     }
 
-    /// `ui.set folder-collapsed <folder>=on|off` (CodeRabbit on #5341): the control channel's
-    /// way to fold a pinned folder down to its heading or open it again, as its chevron does.
-    /// `ui.state` lists the pinned folders and which are collapsed. The folder is named by its
+    /// `folder-collapsed <folder>=on|off` (CodeRabbit on #5341): the option that folds a pinned
+    /// folder down to its heading or opens it again, as its chevron does. The folder is named by its
     /// path as pinned; the last `=` splits it from the state, so a path may hold `=` too.
     pub(crate) fn set_folder_collapsed(&mut self, value: &str) -> Result<(), String> {
         let (folder, state) = value.rsplit_once('=').ok_or("folder-collapsed must be <folder>=on or <folder>=off")?;

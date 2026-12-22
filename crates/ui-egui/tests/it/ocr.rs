@@ -175,7 +175,7 @@ fn an_ocr_word_opens_for_editing_and_stays_open() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "scan.pdf", None, scan()).unwrap();
             let id = app.views[0].id;
@@ -402,7 +402,7 @@ fn ocr_verify_screen_controls_keyboard_and_accept() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.open_bytes(&egui::Context::default(), "scan.pdf", None, scan()).unwrap();
             app
         }
@@ -469,7 +469,7 @@ fn ocr_verify_screen_empty_walk() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.open_bytes(&egui::Context::default(), "scan.pdf", None, scan()).unwrap();
             app
         }

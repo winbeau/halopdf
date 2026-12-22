@@ -57,7 +57,7 @@ fn harness_with(dir: std::path::PathBuf, pdf: &'static [u8]) -> Harness<'static,
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(files);
+            let mut app = crate::support::apps::app_with_files(files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "contract.pdf", None, pdf.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -317,7 +317,7 @@ fn verify_dirty_snapshot_close(h: &mut Harness<'static, HaloPdfApp>) {
 fn assert_trust_and_id_persist(h: &Harness<'static, HaloPdfApp>) {
     // Trusted certificates and the ID list persist.
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.set_option(&egui::Context::default(), "language", "en").unwrap();
     fresh.apply_settings(&saved);
     assert_eq!((fresh.digital_ids.len(), fresh.session.trusted_certificates().len()), (1, 1));
@@ -378,7 +378,7 @@ fn save_as_keeps_a_signed_document_incremental() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(app_files);
+            let mut app = crate::support::apps::app_with_files(app_files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "contract.pdf", None, bytes).expect("opens");
             app.session.set_trusted_certificates(vec![cert]);
@@ -436,7 +436,7 @@ fn save_as_appends_to_a_document_whose_field_walk_passes_a_signature_over() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(app_files);
+            let mut app = crate::support::apps::app_with_files(app_files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, bytes).expect("opens");
             app
@@ -567,8 +567,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
     let cert = halopdf_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
     let sign_as = |h: &mut Harness<'static, HaloPdfApp>, rect: [f64; 4]| {
-        let ctx_h = h.ctx.clone();
-        h.state_mut().start_signing(&ctx_h, 0, Some(rect), None, None);
+        h.state_mut().start_signing(0, Some(rect), None, None);
         let entry = h.state_mut().add_digital_id(p12, &cert);
         let d = h.state_mut().sign_draft.as_mut().unwrap();
         (d.selected, d.step, d.password) = (Some(entry), SignStep::SignAs, "test".into());
@@ -611,7 +610,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
     let signed = std::fs::read(dir.join("contract_signed.pdf")).unwrap();
     assert!(signed.windows(6).any(|w| w == b"/Image"), "the image is embedded");
     assert_eq!(s.session.get(s.views[0].id).unwrap().signatures.iter().filter(|x| x.signed).count(), 2);
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&s.settings_snapshot());
     assert_eq!(fresh.sign_graphic, SignGraphic::Image(image));
     // A saved choice that can't be read back falls back to the name.
@@ -655,8 +654,7 @@ fn the_signature_labels_follow_the_interface_language() {
         let mut h = harness(dir.clone());
         let lang = Lang::from_code(code).unwrap();
         h.set_option("language", code).unwrap();
-        let ctx_h = h.ctx.clone();
-        h.state_mut().start_signing(&ctx_h, 0, Some([20.0, 110.0, 280.0, 180.0]), None, None);
+        h.state_mut().start_signing(0, Some([20.0, 110.0, 280.0, 180.0]), None, None);
         let entry = h.state_mut().add_digital_id(p12, &cert);
         {
             let d = h.state_mut().sign_draft.as_mut().unwrap();
@@ -679,7 +677,7 @@ fn the_signature_labels_follow_the_interface_language() {
 
 #[test]
 fn os_store_identities_are_not_persisted() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     for path in ["windows:Store signer", "keychain:Store signer", "file-id.p12"] {
         app.digital_ids.push(halopdf_ui_egui::DigitalIdEntry {
@@ -697,7 +695,7 @@ fn os_store_identities_are_not_persisted() {
     let ids = &settings["signature"]["digital_ids"];
     assert_eq!(ids.as_array().unwrap().len(), 1);
     assert_eq!(ids[0]["path"], "file-id.p12");
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.set_option(&egui::Context::default(), "language", "en").unwrap();
     restored.apply_settings(&saved);
     assert_eq!(restored.digital_ids.len(), 1);
@@ -707,8 +705,7 @@ fn os_store_identities_are_not_persisted() {
 #[test]
 fn windows_store_identity_does_not_ask_for_a_file_password() {
     let mut h = harness(dir());
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     // A synthetic picker entry exercises the dialog without a real Windows identity.
     h.state_mut().digital_ids.push(halopdf_ui_egui::DigitalIdEntry {
         path: "windows:No Such Signer".into(),
@@ -747,8 +744,7 @@ fn an_unusable_id_is_shown_with_its_reason_and_cannot_be_chosen() {
         expires: String::new(),
         unusable: Some("its private key can't be opened: the key is missing from its key store (Windows error 0x80090016)".into()),
     });
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     h.run_steps(3);
     let draft = h.state().sign_draft.as_ref().unwrap();
     assert_eq!(draft.step, SignStep::Choose, "shown, with its reason, rather than skipped to Configure");
@@ -768,8 +764,7 @@ fn an_unusable_id_is_shown_with_its_reason_and_cannot_be_chosen() {
         expires: "2030.01.01".into(),
         unusable: None,
     });
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     h.run_steps(3);
     assert_eq!(h.state().sign_draft.as_ref().unwrap().selected, Some(1));
 }
@@ -832,8 +827,7 @@ fn signing_preserves_destination_opening_attributes() {
     let mut h = harness(dir.clone());
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
     let cert = halopdf_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     let entry = h.state_mut().add_digital_id(p12, &cert);
     let d = h.state_mut().sign_draft.as_mut().unwrap();
     (d.selected, d.step, d.password) = (Some(entry), SignStep::SignAs, "test".into());

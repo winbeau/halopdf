@@ -1,20 +1,19 @@
 //! Theme preferences stay in sync across both menus, OS changes and saved settings. The mode a
-//! frame resolved is read from `ui.state` (filled from the frame's resolved `RootEnv`), the saved
-//! choice from the settings the app would write.
+//! frame resolved is the one its visuals draw with, the saved choice the one in the settings the app
+//! would write.
 
 use craft::theme::ModeChoice;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::settings::import_json;
-use serde_json::json;
 
-use crate::control::{ControlClient, answer, call, new_app, ok, send};
+use crate::support::AppHarness as _;
+use crate::support::apps::new_app;
 
-/// An app whose first frame has not run, restored from `settings` when given, on a desktop that
-/// says `system`; the control channel is attached.
-fn harness_with(settings: Option<&'static str>, system: Option<egui::Theme>, run: bool) -> (Harness<'static, HaloPdfApp>, ControlClient) {
-    let (tx, rx) = std::sync::mpsc::channel();
+/// An app whose first frame has not run unless `run`, restored from `settings` when given, on a desktop that
+/// says `system`.
+fn harness_with(settings: Option<&'static str>, system: Option<egui::Theme>, run: bool) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1100.0, 800.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -23,7 +22,6 @@ fn harness_with(settings: Option<&'static str>, system: Option<egui::Theme>, run
             if let Some(json) = settings {
                 app.apply_settings(&import_json(json).0);
             }
-            app.attach_control(craft::automation::ControlChannel::new(rx), None);
             app
         }
     });
@@ -31,7 +29,7 @@ fn harness_with(settings: Option<&'static str>, system: Option<egui::Theme>, run
     if run {
         h.run_steps(4);
     }
-    (h, tx)
+    h
 }
 
 /// The desktop reports `theme` as the windowing integration does: the raw input's field, and an
@@ -44,7 +42,7 @@ fn os_theme(h: &mut Harness<'static, HaloPdfApp>, theme: Option<egui::Theme>) {
     }
 }
 
-fn harness() -> (Harness<'static, HaloPdfApp>, ControlClient) {
+fn harness() -> Harness<'static, HaloPdfApp> {
     harness_with(None, Some(egui::Theme::Dark), true)
 }
 
@@ -54,11 +52,10 @@ fn saved_choice(h: &Harness<'static, HaloPdfApp>) -> ModeChoice {
 }
 
 /// The preference the app holds (`System`, `Light` or `Dark`) and the mode its last frame resolved
-/// (`Light` or `Dark`), as `ui.state` reports them, and the choice the saved settings hold.
-fn assert_theme(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient, preference: &str, mode: &str) {
-    let state = ok(h, c, "ui.state", json!({}));
-    assert_eq!(state["theme_preference"], preference);
-    assert_eq!(state["theme"], mode);
+/// (`Light` or `Dark`), and the choice the saved settings hold.
+fn assert_theme(h: &mut Harness<'static, HaloPdfApp>, preference: &str, mode: &str) {
+    assert_eq!(format!("{:?}", h.state().theme_preference), preference);
+    assert_eq!(crate::support::drive::resolved_theme(h), mode);
     let choice = match preference {
         "Light" => ModeChoice::Light,
         "Dark" => ModeChoice::Dark,
@@ -88,41 +85,41 @@ fn open_view_menu(h: &mut Harness<'static, HaloPdfApp>) {
 /// the desktop says nothing; a saved choice still wins.
 #[test]
 fn a_fresh_install_follows_the_system_theme() {
-    let (mut h, c) = harness();
-    assert_theme(&mut h, &c, "System", "Dark");
-    let (mut quiet, qc) = harness_with(None, None, true);
-    assert_theme(&mut quiet, &qc, "System", "Light");
-    let (mut saved, sc) = harness_with(Some(r#"{"theme":"Light"}"#), Some(egui::Theme::Dark), true);
-    assert_theme(&mut saved, &sc, "Light", "Light");
+    let mut h = harness();
+    assert_theme(&mut h, "System", "Dark");
+    let mut quiet = harness_with(None, None, true);
+    assert_theme(&mut quiet, "System", "Light");
+    let mut saved = harness_with(Some(r#"{"theme":"Light"}"#), Some(egui::Theme::Dark), true);
+    assert_theme(&mut saved, "Light", "Light");
 }
 
 #[test]
 fn toolbar_and_view_menu_share_three_state_preferences() {
-    let (mut h, c) = harness();
+    let mut h = harness();
     // Fresh, on a dark desktop: System, shown dark. One click on, explicit light wins even on a
     // dark desktop.
-    assert_theme(&mut h, &c, "System", "Dark");
+    assert_theme(&mut h, "System", "Dark");
     click_toolbar(&mut h, "Use system setting");
-    assert_theme(&mut h, &c, "Light", "Light");
+    assert_theme(&mut h, "Light", "Light");
     click_toolbar(&mut h, "Light gray");
-    assert_theme(&mut h, &c, "Dark", "Dark");
+    assert_theme(&mut h, "Dark", "Dark");
     click_toolbar(&mut h, "Dark gray");
-    assert_theme(&mut h, &c, "System", "Dark");
+    assert_theme(&mut h, "System", "Dark");
 
     open_view_menu(&mut h);
     h.get_by_label("Light gray").click();
     h.run_steps(3);
-    assert_theme(&mut h, &c, "Light", "Light");
+    assert_theme(&mut h, "Light", "Light");
     click_toolbar(&mut h, "Light gray");
-    assert_theme(&mut h, &c, "Dark", "Dark");
+    assert_theme(&mut h, "Dark", "Dark");
 
     open_view_menu(&mut h);
     h.get_by_label("Use system setting").click();
     h.run_steps(3);
-    assert_theme(&mut h, &c, "System", "Dark");
+    assert_theme(&mut h, "System", "Dark");
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(3);
-    assert_theme(&mut h, &c, "System", "Light");
+    assert_theme(&mut h, "System", "Light");
     click_toolbar(&mut h, "Use system setting");
     click_toolbar(&mut h, "Light gray");
     // A manual choice exits system mode and survives subsequent OS changes.
@@ -130,7 +127,7 @@ fn toolbar_and_view_menu_share_three_state_preferences() {
     h.run_steps(2);
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(2);
-    assert_theme(&mut h, &c, "Dark", "Dark");
+    assert_theme(&mut h, "Dark", "Dark");
 }
 
 /// The last release wrote `Light`, `Dark` and `System` capitalised and this one writes them in
@@ -146,70 +143,71 @@ fn saved_preferences_restore_with_legacy_light_dark_settings() {
         (r#"{"theme":"System"}"#, "System", "Light"),
         (r#"{"theme":"Purple"}"#, "System", "Light"),
     ] {
-        let (mut h, c) = harness_with(Some(json), None, true);
-        assert_theme(&mut h, &c, preference, mode);
+        let mut h = harness_with(Some(json), None, true);
+        assert_theme(&mut h, preference, mode);
     }
     // What one app saves, another reads back.
-    let (mut h, c) = harness();
-    ok(&mut h, &c, "ui.set", json!({"key": "theme", "value": "dark"}));
+    let mut h = harness();
+    h.set_option("theme", "dark").unwrap();
     let snapshot = h.state().settings_snapshot();
-    let (mut restored, rc) = harness_with(None, None, true);
+    let mut restored = harness_with(None, None, true);
     restored.state_mut().apply_settings(&snapshot);
     restored.run_steps(2);
-    assert_theme(&mut restored, &rc, "Dark", "Dark");
+    assert_theme(&mut restored, "Dark", "Dark");
 }
 
-/// A theme command or option sent before the first frame takes effect on that frame.
+/// A theme command or option given before the first frame takes effect on that frame.
 #[test]
 fn commands_and_options_apply_before_the_first_frame() {
-    let (mut h, c) = harness_with(None, None, false);
-    let steps = [
-        ("ui.command", json!({"id": "view.theme.dark"}), "Dark", "Dark"),
-        ("ui.command", json!({"id": "view.theme.system"}), "System", "Light"),
-        // The palette/control toggle goes through the same preference.
-        ("ui.command", json!({"id": "view.theme"}), "Dark", "Dark"),
-        ("ui.command", json!({"id": "view.theme.light"}), "Light", "Light"),
-        ("ui.set", json!({"key": "theme", "value": "dark"}), "Dark", "Dark"),
+    // Each step is tried on a fresh app after all the steps before it, with the first frame still to run.
+    let steps: [(&str, &str, &str, &str); 5] = [
+        ("command", "view.theme.dark", "Dark", "Dark"),
+        ("command", "view.theme.system", "System", "Light"),
+        // The palette toggle goes through the same preference.
+        ("command", "view.theme", "Dark", "Dark"),
+        ("command", "view.theme.light", "Light", "Light"),
+        ("option", "dark", "Dark", "Dark"),
     ];
-    let mut waiting = Vec::new();
-    for (method, params, ..) in &steps {
-        waiting.push(send(&c, method, params.clone()));
-        waiting.push(send(&c, "ui.state", json!({})));
+    for upto in 0..steps.len() {
+        let mut h = harness_with(None, None, false);
+        for (kind, what, ..) in &steps[..=upto] {
+            if *kind == "command" {
+                assert!(h.execute(what), "{what}");
+            } else {
+                h.set_option("theme", what).unwrap();
+            }
+        }
+        let (.., preference, mode) = steps[upto];
+        assert_eq!(format!("{:?}", h.state().theme_preference), preference, "step {upto}");
+        // The first frame itself draws with it.
+        h.step();
+        assert_theme(&mut h, preference, mode);
     }
-    let refused = send(&c, "ui.set", json!({"key": "theme", "value": "purple"}));
-    let after = send(&c, "ui.state", json!({}));
+    let mut h = harness_with(None, None, false);
+    assert!(h.set_option("theme", "purple").unwrap_err().contains("light, dark, or system"));
     h.step();
-    for (pair, (.., preference, mode)) in waiting.chunks(2).zip(&steps) {
-        answer(&pair[0]).unwrap();
-        let state = answer(&pair[1]).unwrap();
-        assert_eq!(state["theme_preference"], *preference);
-        assert_eq!(state["theme"], *mode);
-    }
-    assert!(answer(&refused).unwrap_err().contains("light, dark, or system"));
-    assert_eq!(answer(&after).unwrap()["theme_preference"], "Dark");
-    // The first frame itself drew with it.
-    assert_theme(&mut h, &c, "Dark", "Dark");
+    assert_theme(&mut h, "System", "Light");
 }
 
 #[test]
 fn restored_system_tracks_native_input_without_rewriting_saved_preference() {
-    let (mut h, c) = harness_with(Some(r#"{"theme":"system"}"#), None, true);
+    let mut h = harness_with(Some(r#"{"theme":"system"}"#), None, true);
     for (input, expected) in
         [(Some(egui::Theme::Dark), "Dark"), (Some(egui::Theme::Light), "Light"), (None, "Light"), (Some(egui::Theme::Dark), "Dark")]
     {
         os_theme(&mut h, input);
         h.run_steps(3);
-        assert_theme(&mut h, &c, "System", expected);
+        assert_theme(&mut h, "System", expected);
     }
     for (manual, expected) in [("light", "Light"), ("dark", "Dark")] {
-        ok(&mut h, &c, "ui.set", json!({"key": "theme", "value": manual}));
+        h.set_option("theme", manual).unwrap();
         for input in [Some(egui::Theme::Dark), Some(egui::Theme::Light), None] {
             os_theme(&mut h, input);
             h.run_steps(3);
-            assert_theme(&mut h, &c, expected, expected);
+            assert_theme(&mut h, expected, expected);
         }
     }
-    assert!(call(&mut h, &c, "ui.set", json!({"key": "theme", "value": "purple"})).is_err());
+    assert!(h.set_option("theme", "purple").is_err());
 }
 
 /// Preferences ▸ Appearance: manual Light/Dark mode choices stay fixed across OS changes,
@@ -228,19 +226,19 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
         h.get_all_by_label(choice).last().expect("mode option").click();
         h.run_steps(3);
     }
-    let (mut h, c) = harness();
+    let mut h = harness();
     h.get_by_label("Theme: Use system setting").click_secondary();
     h.run_steps(4);
     h.get_by_label("Appearance settings…").click();
     h.run_steps(10);
     // A fresh install follows the OS (#1248), which is dark here.
-    assert_theme(&mut h, &c, "System", "Dark");
+    assert_theme(&mut h, "System", "Dark");
     assert_eq!(mode_shown(&h), "Sync with system");
     assert_eq!(h.query_all_by_label("Active").count(), 1);
 
     // Choosing Dark locks Dark even though the OS is already dark.
     pick_mode(&mut h, "Dark");
-    assert_theme(&mut h, &c, "Dark", "Dark");
+    assert_theme(&mut h, "Dark", "Dark");
     assert_eq!(mode_shown(&h), "Dark");
 
     // Choosing Light locks Light, and OS changes leave it alone.
@@ -249,21 +247,21 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
     h.run_steps(2);
     os_theme(&mut h, Some(egui::Theme::Dark));
     h.run_steps(2);
-    assert_theme(&mut h, &c, "Light", "Light");
+    assert_theme(&mut h, "Light", "Light");
     assert_eq!(mode_shown(&h), "Light");
 
     // Sync with system follows the OS both ways after a manual choice.
     pick_mode(&mut h, "Sync with system");
-    assert_theme(&mut h, &c, "System", "Dark");
+    assert_theme(&mut h, "System", "Dark");
     assert_eq!(mode_shown(&h), "Sync with system");
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(3);
-    assert_theme(&mut h, &c, "System", "Light");
+    assert_theme(&mut h, "System", "Light");
     // Only the Light row is marked Active while the OS is light.
     assert_eq!(h.query_all_by_label("Active").count(), 1);
 
     // Choosing Dark leaves system mode again.
     pick_mode(&mut h, "Dark");
-    assert_theme(&mut h, &c, "Dark", "Dark");
+    assert_theme(&mut h, "Dark", "Dark");
     assert_eq!(mode_shown(&h), "Dark");
 }

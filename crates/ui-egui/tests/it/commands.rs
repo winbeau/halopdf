@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
-use crate::control::{ControlClient, app_with_files, new_app, ok};
 use crate::support;
+use crate::support::apps::{app_with_files, new_app};
 
 use crate::support::AppHarness as _;
 use craft::host::{Picked, ScriptedFiles};
@@ -15,8 +15,7 @@ use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::commands::COMMANDS;
-use halopdf_ui_egui::HaloPdfApp;
-use serde_json::json;
+use halopdf_ui_egui::{HaloPdfApp, side_panels};
 
 fn fixture(n: usize) -> Vec<u8> {
     let mut objs: Vec<String> = vec!["<< /Type /Catalog /Pages 2 0 R >>".into()];
@@ -43,25 +42,19 @@ fn fixture(n: usize) -> Vec<u8> {
     out
 }
 
-/// An app with three pages open, and the control channel attached for what only `ui.state` reports.
-fn harness_controlled() -> (Harness<'static, HaloPdfApp>, ControlClient) {
-    let (tx, rx) = std::sync::mpsc::channel();
+/// An app with three pages open.
+fn harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
-            app.attach_control(craft::automation::ControlChannel::new(rx), None);
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(3)).unwrap();
             app
         }
     });
     h.run_steps(4);
-    (h, tx)
-}
-
-fn harness() -> Harness<'static, HaloPdfApp> {
-    harness_controlled().0
+    h
 }
 
 /// Whether the palette is on screen: its command rows are list-box options in the access tree.
@@ -69,11 +62,9 @@ fn palette_open(h: &Harness<'static, HaloPdfApp>) -> bool {
     h.query_all_by_role(egui::accesskit::Role::ListBoxOption).next().is_some()
 }
 
-/// Whether the comments panel is open, as the dock layout `ui.state` reports it says.
-// PLAN: assumed `ui.state["side_panels"]` (pdf-hub-w3, from `side_panels::state`) names the open
-// panel; the panel is found by its name, not by the report's shape.
-fn comments_panel_open(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient) -> bool {
-    ok(h, c, "ui.state", json!({}))["side_panels"].to_string().to_lowercase().contains("comment")
+/// Whether the comments panel is open, as the dock layout says.
+fn comments_panel_open(h: &Harness<'static, HaloPdfApp>) -> bool {
+    side_panels::state(h.state()).to_string().to_lowercase().contains("comment")
 }
 
 /// Whether the last frame asked the window to close.
@@ -337,7 +328,7 @@ fn a_tool_chosen_with_an_already_open_file_focuses_its_tab_and_still_runs() {
 
 /// One row of the chord table: what the user does and what the app must do, on a harness with
 /// three pages open.
-type ChordRow = (&'static str, fn(&mut Harness<'static, HaloPdfApp>, &ControlClient));
+type ChordRow = (&'static str, fn(&mut Harness<'static, HaloPdfApp>));
 
 /// The app's platform split of chords (the runtime fires catalog chords; these are the ones whose
 /// meaning differs by platform or that leave a state the next frame could undo).
@@ -353,33 +344,33 @@ const CHORDS: &[ChordRow] = &[
 #[test]
 fn platform_split_chords_fire_their_commands() {
     for (name, row) in CHORDS {
-        let (mut h, c) = harness_controlled();
+        let mut h = harness();
         eprintln!("chord row: {name}");
-        row(&mut h, &c);
+        row(&mut h);
     }
 }
 
-fn ctrl_m_opens_comments_on_windows(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient) {
-    ctrl_m_opens_comments(h, c, OperatingSystem::Windows);
+fn ctrl_m_opens_comments_on_windows(h: &mut Harness<'static, HaloPdfApp>) {
+    ctrl_m_opens_comments(h, OperatingSystem::Windows);
 }
 
-fn ctrl_m_opens_comments_on_linux(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient) {
-    ctrl_m_opens_comments(h, c, OperatingSystem::Nix);
+fn ctrl_m_opens_comments_on_linux(h: &mut Harness<'static, HaloPdfApp>) {
+    ctrl_m_opens_comments(h, OperatingSystem::Nix);
 }
 
-fn ctrl_m_opens_comments(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient, os: OperatingSystem) {
+fn ctrl_m_opens_comments(h: &mut Harness<'static, HaloPdfApp>, os: OperatingSystem) {
     h.ctx.set_os(os);
     h.run_steps(2);
-    assert!(!comments_panel_open(h, c), "{os:?}: starts without the comments panel");
+    assert!(!comments_panel_open(h), "{os:?}: starts without the comments panel");
     // Real Windows/Linux Ctrl events set both ctrl and command; the second press must not toggle.
     for _ in 0..2 {
         h.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND, Key::M);
         h.run_steps(2);
-        assert!(comments_panel_open(h, c), "{os:?}: opens rather than toggles");
+        assert!(comments_panel_open(h), "{os:?}: opens rather than toggles");
     }
 }
 
-fn mac_cmd_m_is_left_to_the_os(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient) {
+fn mac_cmd_m_is_left_to_the_os(h: &mut Harness<'static, HaloPdfApp>) {
     h.ctx.set_os(OperatingSystem::Mac);
     h.run_steps(2);
     let command_m = Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE };
@@ -388,10 +379,10 @@ fn mac_cmd_m_is_left_to_the_os(h: &mut Harness<'static, HaloPdfApp>, c: &Control
     let chord = craft::menu::Chord::new(craft::keymap::Mods { cmd: true, ..Default::default() }, craft::keymap::Key::M);
     assert!(craft::ui::runtime::commands::holder(&h.ctx, &chord).is_none(), "Command+M must be available for Minimize");
     h.run_steps(2);
-    assert!(!comments_panel_open(h, c), "no app command ran");
+    assert!(!comments_panel_open(h), "no app command ran");
 }
 
-fn mac_cmd_w_closes_the_tab(h: &mut Harness<'static, HaloPdfApp>, _c: &ControlClient) {
+fn mac_cmd_w_closes_the_tab(h: &mut Harness<'static, HaloPdfApp>) {
     h.ctx.set_os(OperatingSystem::Mac);
     h.run_steps(2);
     h.key_press_modifiers(Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE }, Key::W);
@@ -402,7 +393,7 @@ fn mac_cmd_w_closes_the_tab(h: &mut Harness<'static, HaloPdfApp>, _c: &ControlCl
 /// Ctrl+Tab and Ctrl+Shift+Tab step through the tabs in the strip's order, wrap around at either
 /// end and include the Combine files tab after the documents (#1542). A Windows or Linux Ctrl
 /// press is both `ctrl` and `command`.
-fn ctrl_tab_steps_and_wraps(h: &mut Harness<'static, HaloPdfApp>, _c: &ControlClient) {
+fn ctrl_tab_steps_and_wraps(h: &mut Harness<'static, HaloPdfApp>) {
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "second.pdf", None, fixture(1)).unwrap();
     let ctx_h = h.ctx.clone();
@@ -441,7 +432,7 @@ fn ctrl_tab_steps_and_wraps(h: &mut Harness<'static, HaloPdfApp>, _c: &ControlCl
     }
 }
 
-fn escape_leaves_full_screen(h: &mut Harness<'static, HaloPdfApp>, _c: &ControlClient) {
+fn escape_leaves_full_screen(h: &mut Harness<'static, HaloPdfApp>) {
     assert!(!h.state().full_screen());
     h.key_press_modifiers(Modifiers::COMMAND, Key::L);
     h.run_steps(2);

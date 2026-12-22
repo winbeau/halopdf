@@ -344,7 +344,7 @@ pub enum OpenOutcome {
     /// A tab already showed the file; it was focused and no tab was added.
     Focused,
     /// The file was accepted for opening in the background; its tab appears when the open
-    /// completes (`ui.state.pending_opens` lists the files on the way).
+    /// completes.
     Pending,
     /// The file could not be read or opened; the user was told this text, which the control
     /// reply carries too.

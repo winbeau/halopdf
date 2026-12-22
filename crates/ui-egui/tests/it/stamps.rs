@@ -10,7 +10,7 @@ fn choosing_and_placing_stamps() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
             app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
@@ -47,7 +47,7 @@ fn natural_image_stamps_keep_displayed_bounds_on_rotated_pages() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
                 let id = app.views[0].id;
@@ -93,7 +93,7 @@ fn creating_placing_and_keeping_custom_stamps() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
             app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
@@ -143,7 +143,7 @@ fn creating_placing_and_keeping_custom_stamps() {
     assert_eq!(doc.can_undo(), Some("Add stamp"));
     // The library is kept with the app's settings.
     let saved = s.settings_snapshot();
-    let mut again = crate::control::new_app();
+    let mut again = crate::support::apps::new_app();
     again.set_option(&egui::Context::default(), "language", "en").unwrap();
     again.apply_settings(&saved);
     assert_eq!(again.custom_stamps.len(), 1);
@@ -158,7 +158,7 @@ fn first_custom_stamp_uses_the_current_language_then_keeps_the_saved_category() 
     let expected = tr(romanian, "My stamps").to_owned();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "ro").unwrap();
         app
     });
@@ -197,7 +197,7 @@ fn a_dynamic_custom_stamp_keeps_its_line_and_fills_it_in_when_placed() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
             app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
@@ -253,7 +253,7 @@ fn a_dynamic_custom_stamp_keeps_its_line_and_fills_it_in_when_placed() {
     let aspect = (r[2] - r[0]) / (r[3] - r[1]);
     // A band under the 3:1 picture (so less wide than 3:1), at least as wide as the picture.
     assert!(aspect > 3.0 * (1.0 - 0.22) - 0.05 && aspect < 3.0 - 0.05, "a band under the 3:1 picture: {r:?}");
-    let mut again = crate::control::new_app();
+    let mut again = crate::support::apps::new_app();
     again.apply_settings(&s.settings_snapshot());
     assert_eq!(again.custom_stamps[0].line, s.custom_stamps[0].line, "kept with the library");
 }

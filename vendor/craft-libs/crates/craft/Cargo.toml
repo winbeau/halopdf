@@ -19,7 +19,6 @@ craft-theme = { workspace = true }
 egui = { workspace = true, optional = true }
 toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 craft-atomic = { workspace = true, optional = true }
-craft-automation = { workspace = true, optional = true }
 craft-browse = { workspace = true, optional = true }
 craft-cms = { workspace = true, optional = true }
 craft-color-ui = { workspace = true, optional = true }
@@ -42,7 +41,6 @@ craft-settings = { workspace = true, optional = true }
 craft-review = { workspace = true, optional = true }
 craft-text = { workspace = true, optional = true }
 craft-theme-store = { workspace = true, optional = true }
-craft-update = { workspace = true, optional = true }
 craft-web-api = { workspace = true, optional = true }
 craft-web-host = { workspace = true, optional = true }
 craft-window = { workspace = true, optional = true }
@@ -52,7 +50,6 @@ craft-codepage = { workspace = true, optional = true }
 craft-csv = { workspace = true, optional = true }
 craft-docx = { workspace = true, optional = true }
 craft-drawingml = { workspace = true, optional = true }
-craft-flags = { workspace = true, optional = true }
 craft-flow = { workspace = true, optional = true }
 craft-html = { workspace = true, optional = true }
 craft-markdown = { workspace = true, optional = true }
@@ -64,7 +61,6 @@ craft-offcrypto = { workspace = true, optional = true }
 craft-opc = { workspace = true, optional = true }
 craft-pkcs7 = { workspace = true, optional = true }
 craft-pptx = { workspace = true, optional = true }
-craft-prc = { workspace = true, optional = true }
 craft-rtf = { workspace = true, optional = true }
 craft-stream-codecs = { workspace = true, optional = true }
 craft-svg = { workspace = true, optional = true }
@@ -74,19 +70,14 @@ craft-wordmodel = { workspace = true, optional = true }
 craft-xml = { workspace = true, optional = true }
 craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
-craft-jsonrpc = { workspace = true, optional = true }
-craft-mcp-server = { workspace = true, optional = true }
-craft-control = { workspace = true, optional = true }
 craft-dds = { workspace = true, optional = true }
 craft-cloud-ui = { workspace = true, optional = true }
 craft-xfdf = { workspace = true, optional = true }
-craft-xfa = { workspace = true, optional = true }
 
 [features]
 ui = [
     "dep:craft-ui",
     "dep:egui",
-    "craft-automation?/ui",
     "craft-browse?/ui",
     "craft-color-ui?/ui",
     "craft-dialogs?/ui",
@@ -102,13 +93,11 @@ ui = [
     "craft-text?/ui",
     "craft-theme-store?/ui",
 
-    "craft-update?/ui",
     "craft-window?/ui",
 ]
 screen-testing = [
     "ui",
     "craft-ui/testing",
-    "craft-automation?/screen-testing",
     "craft-browse?/screen-testing",
     "craft-color-ui?/screen-testing",
     "craft-dialogs?/screen-testing",
@@ -125,12 +114,10 @@ screen-testing = [
 
     "craft-theme-store?/screen-testing",
 
-    "craft-update?/screen-testing",
 ]
 suite = [
     "screen-testing",
     "craft-ui/suite",
-    "craft-automation?/suite",
     "craft-browse?/suite",
     "craft-color-ui?/suite",
     "craft-dialogs?/suite",
@@ -147,13 +134,9 @@ suite = [
 
     "craft-theme-store?/suite",
 
-    "craft-update?/suite",
 ]
 
 atomic = ["dep:craft-atomic"]
-
-automation = ["dep:craft-automation", "keymap"]
-automation-agents = ["automation", "craft-automation/agents"]
 
 browse = ["dep:craft-browse"]
 
@@ -170,9 +153,6 @@ codepage = ["dep:craft-codepage"]
 
 color-ui = ["dep:craft-color-ui", "keymap", "settings", "window", "platform"]
 
-control = ["dep:craft-control"]
-control-agents = ["control", "craft-control/agents"]
-
 csv = ["dep:craft-csv"]
 
 dds = ["dep:craft-dds"]
@@ -187,8 +167,6 @@ docx = ["dep:craft-docx"]
 draw = ["dep:craft-draw", "keymap", "color-ui", "settings"]
 
 drawingml = ["dep:craft-drawingml"]
-
-flags = ["dep:craft-flags"]
 
 flow = ["dep:craft-flow"]
 
@@ -221,17 +199,12 @@ imaging = ["dep:craft-imaging", "color-ui", "keymap"]
 jpeg = ["dep:craft-jpeg"]
 jpeg-parallel = ["jpeg", "craft-jpeg/parallel"]
 
-jsonrpc = ["dep:craft-jsonrpc"]
-jsonrpc-async-lines = ["jsonrpc", "craft-jsonrpc/async-lines"]
-
 keymap = ["dep:craft-keymap"]
 keymap-egui = ["keymap", "craft-keymap/egui"]
 
 markdown = ["dep:craft-markdown"]
 
 math = ["dep:craft-math"]
-
-mcp-server = ["dep:craft-mcp-server"]
 
 menu = ["dep:craft-menu"]
 
@@ -281,8 +254,6 @@ platform-testing = ["platform", "craft-platform/testing"]
 platform-usage = ["platform", "craft-platform/usage"]
 
 pptx = ["dep:craft-pptx"]
-
-prc = ["dep:craft-prc"]
 
 print = ["dep:craft-print"]
 
@@ -389,9 +360,6 @@ ui-snapshot = ["ui", "craft-ui/snapshot"]
 ui-system_fonts = ["ui", "craft-ui/system_fonts"]
 ui-testing = ["ui", "craft-ui/testing"]
 
-update = ["dep:craft-update"] # native only: downloads and installs through getrandom without wasm support
-update-oci_migration = ["update", "craft-update/oci_migration"]
-
 web-api = ["dep:craft-web-api"]
 
 web-host = ["dep:craft-web-host"]
@@ -401,8 +369,6 @@ window-appkit = ["window", "craft-window/appkit"]
 
 wordmodel = ["dep:craft-wordmodel"]
 wordmodel-test-support = ["wordmodel", "craft-wordmodel/test-support"]
-
-xfa = ["dep:craft-xfa"]
 
 xfdf = ["dep:craft-xfdf"]
 

@@ -1,4 +1,4 @@
-//! Local image signatures, shared by Fill & Sign and its automation tool.
+//! Local image signatures used by Fill & Sign.
 
 use std::io::Read;
 use std::sync::Arc;

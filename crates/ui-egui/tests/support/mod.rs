@@ -10,7 +10,6 @@ pub fn new_app() -> halopdf_ui_egui::HaloPdfApp {
         Wake::none(),
         Clipboard::new(SystemClipboard::new()),
         None,
-        None,
         FileIntake::new(Wake::none()).0,
         FileWatch::new(Wake::none()).inline(),
     );

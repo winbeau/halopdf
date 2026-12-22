@@ -43,11 +43,6 @@ impl HiddenInterface {
     pub fn mode_bar(self, native_menu: bool) -> bool {
         self.toolbar && (self.menubar || native_menu)
     }
-
-    /// For the control channel's `ui.state`.
-    pub fn to_json(self) -> serde_json::Value {
-        serde_json::json!({ "toolbar": self.toolbar, "menubar": self.menubar, "window_ui": self.window_ui })
-    }
 }
 
 /// A tab's interface: what its document asked to hide, and what is hidden now.

@@ -6,12 +6,6 @@ use halopdf_ui_egui::HaloPdfApp;
 pub(super) struct Arguments {
     pub files: Vec<String>,
     pub options: Vec<(String, String)>,
-    /// `--control <PORT>`: the loopback port of the control channel; `0` picks a free one.
-    pub control_port: Option<String>,
-    /// `--control-token <64-HEX>`; never printed.
-    pub control_token: Option<String>,
-    /// `--control-token-file <PATH>`: a file that holds the token.
-    pub control_token_file: Option<String>,
     pub create_images: bool,
     /// `--combine`: the files go to the Combine files tab.
     pub combine: bool,
@@ -22,31 +16,16 @@ pub(super) struct Arguments {
 }
 
 impl Arguments {
-    /// Whether the files may go to a running HaloPDF. A launch with a control port keeps its own
-    /// window: the channel it was asked to open belongs to this process.
+    /// Whether the files may go to a running HaloPDF.
     pub fn may_hand_off(&self) -> bool {
-        !self.new_window && !self.files.is_empty() && self.options.is_empty() && self.control_port.is_none() && !self.create_images && !self.two_paged
-    }
-
-    /// Launcher-provided filenames follow a delimiter, not the ordinary option parser. Direct
-    /// Nightly launches still accept the normal application options before a delimiter.
-    pub fn parse_for_profile(args: impl IntoIterator<Item = String>, nightly: bool) -> Self {
-        if nightly { Self::parse_impl(args, true) } else { Self::parse(args) }
+        !self.new_window && !self.files.is_empty() && self.options.is_empty() && !self.create_images && !self.two_paged
     }
 
     pub fn parse(args: impl IntoIterator<Item = String>) -> Self {
-        Self::parse_impl(args, false)
-    }
-
-    fn parse_impl(args: impl IntoIterator<Item = String>, literal_separator: bool) -> Self {
         let mut parsed = Self::default();
         let mut args = args.into_iter();
         while let Some(a) = args.next() {
             match a.as_str() {
-                "--" if literal_separator => {
-                    parsed.files.extend(args.map(craft::platform::default_app::path_from_arg));
-                    break;
-                }
                 "--version" => {
                     parsed.version = true;
                     break;
@@ -55,9 +34,6 @@ impl Arguments {
                     parsed.help = true;
                     break;
                 }
-                "--control" => parsed.control_port = args.next(),
-                "--control-token" => parsed.control_token = args.next(),
-                "--control-token-file" => parsed.control_token_file = args.next(),
                 "--create-images" => parsed.create_images = true,
                 // File Explorer's "Combine files in HaloPDF" (#585): the files go to the Combine
                 // files tab, of the running HaloPDF when there is one.
@@ -99,14 +75,8 @@ pub(crate) fn test_app() -> HaloPdfApp {
     use craft::platform::watch::FileWatch;
     let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(std::sync::Arc::new(InlineJobs)).build();
     let clipboard = Clipboard::new(SystemClipboard::new());
-    let services = halopdf_ui_egui::AppServices::new(
-        Wake::none(),
-        clipboard,
-        None,
-        None,
-        FileIntake::new(Wake::none()).0,
-        FileWatch::new(Wake::none()).inline(),
-    );
+    let services =
+        halopdf_ui_egui::AppServices::new(Wake::none(), clipboard, None, FileIntake::new(Wake::none()).0, FileWatch::new(Wake::none()).inline());
     HaloPdfApp::with_host(std::sync::Arc::new(host), services)
 }
 
@@ -141,17 +111,6 @@ mod tests {
     }
 
     #[test]
-    fn nightly_delimiter_keeps_launcher_file_names_literal() {
-        let parsed = Arguments::parse_for_profile(["--", "--two-paged", "document.pdf"].map(str::to_owned), true);
-        assert_eq!(parsed.files, ["--two-paged", "document.pdf"]);
-        assert!(!parsed.two_paged);
-        assert!(parsed.options.is_empty());
-        let direct = Arguments::parse_for_profile(["--two-paged", "document.pdf"].map(str::to_owned), true);
-        assert!(direct.two_paged);
-        assert_eq!(direct.files, ["document.pdf"]);
-    }
-
-    #[test]
     fn standalone_flag_keeps_files_in_either_position() {
         for args in
             [["--two-paged", "first.pdf", "second.pdf"], ["first.pdf", "--two-paged", "second.pdf"], ["first.pdf", "second.pdf", "--two-paged"]]
@@ -167,12 +126,7 @@ mod tests {
         let normal = parse(&["first.pdf", "second.pdf"]);
         assert!(!normal.two_paged);
         assert!(normal.may_hand_off());
-        for args in [
-            &["--new-window", "first.pdf"][..],
-            &["--layout", "two-page", "first.pdf"],
-            &["--control", "0", "first.pdf"],
-            &["--create-images", "first.png"],
-        ] {
+        for args in [&["--new-window", "first.pdf"][..], &["--layout", "two-page", "first.pdf"], &["--create-images", "first.png"]] {
             assert!(!parse(args).may_hand_off());
         }
     }

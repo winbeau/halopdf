@@ -9,15 +9,6 @@
 // The settings object in `persist` is one `json!` literal past the default limit of 128.
 #![recursion_limit = "256"]
 
-/// HaloPDF as craft-update knows it, with its 128 px icon and accent colour: the update
-/// prompt shows both, and an AppImage's menu entry gets the icon.
-#[cfg(not(target_arch = "wasm32"))]
-pub const UPDATE_APP: craft::update::app::App = craft::update::app::App {
-    icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/io.github.winbeau.halopdf.png")),
-    accent: Some([0xb7, 0x02, 0x28]),
-    ..craft::update::suite::PDFCRAFT
-};
-
 /// HaloPDF as the framework's services know it (the host, About, recovery).
 pub const APP_INFO: craft::host::AppInfo = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
 
@@ -39,7 +30,6 @@ pub mod canvas;
 mod chrome;
 pub use combine_ui::{CombineView, Lock as CombineLock, SortKey};
 mod commands;
-pub mod control;
 mod menus;
 mod properties_session;
 /// Header & footer / watermark / background dialog types (tests and automation).
@@ -72,7 +62,6 @@ use halopdf_engine::{DocId, Session};
 
 pub use app::AppServices;
 #[cfg(not(target_arch = "wasm32"))]
-pub use app::UpdateSource;
 pub use canvas::DocView;
 
 /// Smallest window the shell is laid out for, in egui points (logical pixels, so the OS scale
@@ -87,15 +76,9 @@ pub use recovery::AUTOSAVE_SECS;
 pub use workflows::js_dialogs::DocJsDraft;
 pub use workflows::ocr_verify::{OcrVerify, Phase};
 
-pub mod agent_scope;
-#[cfg(not(target_arch = "wasm32"))]
-mod agent_settings;
-#[cfg(not(target_arch = "wasm32"))]
-pub mod agents;
 mod app;
 pub(crate) mod cards;
 pub(crate) mod colour_picker;
-pub mod confined_files;
 pub(crate) mod credits_data;
 pub mod fonts;
 mod frame_guard;
@@ -414,11 +397,6 @@ pub struct HaloPdfApp {
     /// The border new Fill & Sign text starts each launch with, kept across launches: what Make
     /// Current Properties Default last took from typed text (none at first).
     pub fill_text_default: fill_sign::TextBorder,
-    /// The update check, its prompt and the self-update.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) updater: craft::update::updater::Updater,
-    /// The desktop app asks for a newer release once it has started (Preferences permitting).
-    pub(crate) startup_check: bool,
     /// Lists the Print dialog's printers in the background (the desktop app sets it; see
     /// [`PrinterSource`]).
     pub printer_source: Option<PrinterSource>,
@@ -465,11 +443,6 @@ pub struct HaloPdfApp {
     session_keeper: craft::platform::session::SessionKeeper,
     /// Preferences: reload a document when its file changes on disk (#431).
     pub reload_changed_files: bool,
-    /// Preferences: ask for a newer release when the desktop app starts (#5737). Off by default:
-    /// the app asks only from Help ▸ Check for updates unless this is turned on.
-    pub update_check_at_start: bool,
-    /// Optional host cleanup invoked once in `eframe::App::on_exit` (e.g. Nightly session record).
-    pub at_exit: Option<Box<dyn FnOnce()>>,
     /// Preserve the normal Win32 placement if eframe saved a minimized window.
     #[cfg(target_os = "windows")]
     pub save_window_placement: Option<Box<WindowPlacementSaver>>,
@@ -712,25 +685,6 @@ pub struct HaloPdfApp {
     pub window_title: String,
     /// The web page's title last set: the window title, but always with the file's name.
     pub page_title: String,
-    /// The UI control channel, when enabled (`--control`; off by default).
-    control: Option<craft::automation::ControlChannel>,
-    /// The control server, while it listens (the desktop app's `--control`).
-    #[cfg(not(target_arch = "wasm32"))]
-    control_server: Option<craft::automation::server::Listening>,
-    /// Changes whenever what injected input aims at changes, so the control channel withdraws
-    /// input aimed at what was there before.
-    pub(crate) control_epoch: u64,
-    /// Agents in the open window, while the ArtCraft Launcher's switch may let them in.
-    #[cfg(not(target_arch = "wasm32"))]
-    agents: Option<Box<agents::Agents>>,
-    /// The agent folders the agents link's requests run with (`None`: the control channel is the
-    /// launch options' and runs unconfined, as before).
-    agent_guard: Option<agent_scope::Guard>,
-    /// The agent folders `agent_guard` holds requests to (`agents.call` checks them).
-    #[cfg(not(target_arch = "wasm32"))]
-    agent_folders: Option<craft::control::agents::AgentFolders>,
-    /// The agent folders an agent's request leaves in force while the input it queued is handled.
-    agent_input: Option<app::AgentInput>,
     /// Bookmarks copied or cut in the Bookmarks panel, with their subtrees, ready to paste into
     /// any document. Destinations are page indices.
     pub bookmark_clipboard: Option<Vec<halopdf_engine::OutlineNode>>,

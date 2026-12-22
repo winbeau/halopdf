@@ -39,7 +39,7 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static, files: &'static [&'sta
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             // The default workspace keeps the floating quick toolbar closed; these tests are about what hides it.
             halopdf_ui_egui::side_panels::command(&mut app, false, &serde_json::json!({ "panel": "toolbar", "open": true })).unwrap();
@@ -222,7 +222,7 @@ fn hiding_the_interface_is_never_saved() {
 
 /// The fit a document with `catalog` opens at, with the user's defaults (fit width).
 fn opening_fit(catalog: &str, own_view: bool) -> Fit {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.always_default_view = own_view;
     app.open_bytes(&egui::Context::default(), "x.pdf", None, fixture(catalog)).unwrap();
     app.views[0].fit()
@@ -243,7 +243,7 @@ fn one_page_at_a_time_opens_at_fit_page() {
     }
     // A zoom the document names wins.
     assert_eq!(opening_fit("/PageLayout /SinglePage /OpenAction [3 0 R /FitH 300]", false), Fit::Width);
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.open_bytes(&egui::Context::default(), "x.pdf", None, fixture("/PageLayout /SinglePage /OpenAction [3 0 R /XYZ 0 300 2]")).unwrap();
     assert_eq!((app.views[0].fit(), app.views[0].zoom()), (Fit::None, 2.0));
 }
@@ -253,7 +253,7 @@ fn one_page_at_a_time_opens_at_fit_page() {
 #[test]
 fn a_remembered_zoom_wins_over_the_layouts_fit_page() {
     let path = std::env::temp_dir().join(format!("halopdf-viewer-prefs-last-view-{}.pdf", std::process::id())).to_string_lossy().into_owned();
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     let json_path = serde_json::to_string(&path).unwrap();
     app.apply_settings(
         &halopdf_ui_egui::settings::import_json(&format!(
@@ -270,7 +270,7 @@ fn a_remembered_zoom_wins_over_the_layouts_fit_page() {
 #[test]
 fn always_default_view_wins_over_a_remembered_view() {
     let path = std::env::temp_dir().join(format!("halopdf-viewer-prefs-always-default-{}.pdf", std::process::id())).to_string_lossy().into_owned();
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     let json_path = serde_json::to_string(&path).unwrap();
     app.apply_settings(
         &halopdf_ui_egui::settings::import_json(&format!(
@@ -314,7 +314,7 @@ fn windowed(files: &'static [&'static str]) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -361,7 +361,7 @@ fn center_window_centres_the_window_on_the_monitor() {
 fn a_maximized_window_or_a_second_tab_is_left_alone() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        crate::control::new_app()
+        crate::support::apps::new_app()
     });
     on_monitor(&mut h);
     h.input_mut().viewports.entry(egui::ViewportId::ROOT).or_default().maximized = Some(true);

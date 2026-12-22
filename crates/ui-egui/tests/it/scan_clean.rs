@@ -34,7 +34,7 @@ fn scan() -> Vec<u8> {
 
 /// The scan open in an app whose jobs wait until `run_jobs` runs them.
 fn harness() -> (Harness<'static, HaloPdfApp>, Arc<ManualJobs>) {
-    let (app, jobs) = crate::control::app_with_manual_jobs();
+    let (app, jobs) = crate::support::apps::app_with_manual_jobs();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {

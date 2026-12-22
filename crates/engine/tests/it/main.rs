@@ -27,6 +27,7 @@ mod find_replace;
 mod form_edit_reads;
 mod form_properties;
 mod form_rotation;
+mod hostile_edits;
 mod hostile_input;
 mod image_flip;
 mod insert_attachments;
