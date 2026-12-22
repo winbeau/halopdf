@@ -138,11 +138,12 @@ pub struct FooterHost<'s, 'a> {
     pub settle: &'s mut Option<ButtonState<'a>>,
 }
 
-/// Fills the header region: the title, the muted `note` after it when there is one and, for a closable shell, the
-/// close action.
+/// Fills the header region: the title at the top left in the dialog title's bold grey (`HeaderStrength::Dialog`), the
+/// muted `note` after it when there is one and, for a closable shell, the close action. The region rules it off from
+/// the body.
 #[doc(hidden)]
 pub fn header(ui: &mut Ui, cx: &mut BodyCx<'_>, actions: &[HeaderAction], note: Option<&Label>, icon: Option<&craft_behavior::IconId>) {
-    let mut row = TitleRow::new(cx.label()).strength(HeaderStrength::Heading).level(TITLE_LEVEL);
+    let mut row = TitleRow::new(cx.label()).strength(HeaderStrength::Dialog).level(TITLE_LEVEL);
     if let Some(icon) = icon {
         row = row.icon(IconSpec::svg(icon.clone())).icon_ink(Ink::Accent);
     }
@@ -279,6 +280,14 @@ pub const SIDE_BUTTONS: EndRegion = EndRegion::new().gap(REGION_GAP);
 /// body is a collection; a frame in a parent's flow asks for the scroll itself.
 pub(crate) fn chrome_props() -> ContainerProps {
     ContainerProps::new().surface(SurfaceKind::Dialog).pad(Pad::Regular).header(HEADER).least_width(LeastWidth::Dialog).wrap_width(WrapWidth::Dialog)
+}
+
+/// Shows `add` on a dialog's content card: a light grey rounded card (`SurfaceKind::Card`) as wide as the body, with
+/// the control padding inside, as a document app's dialogs group their options. A dialog may hold several, a section
+/// gap apart. The body may run twice in a pass (measuring, then showing), as a stack's does; the result is the last
+/// run's, `None` when it did not run.
+pub fn dialog_card<R>(ui: &mut Ui, mut add: impl FnMut(&mut Ui, &mut BodyCx<'_>) -> R) -> Option<R> {
+    crate::layout_components::Stack::new().fill_width().surface(SurfaceKind::Card).pad(Pad::Control).show(ui, |ui, cx| add(ui, cx)).inner
 }
 
 /// The style of a dialog frame: the surface and padding come from the container.

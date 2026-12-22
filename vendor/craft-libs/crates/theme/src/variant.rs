@@ -17,6 +17,8 @@ pub enum Emphasis {
     Soft,
     /// An outline, filled only by state.
     Outline,
+    /// A light neutral fill (`control.fill`) and no edge: a document app's plain push button.
+    Plain,
     /// No fill or edge until a state fills it.
     Ghost,
 }
@@ -237,6 +239,12 @@ impl VariantLook {
                 VariantLook::new(state_fill, text(fg)).muted(muted).edge(States::new(edge, lit, lit, c.line.divider)).radius(button)
             }
             Emphasis::Ghost => VariantLook::new(state_fill, text(fg)).muted(muted).radius(button).edge(flat(clear)),
+            // A disabled plain button keeps a trace of its fill, as a disabled solid one does.
+            Emphasis::Plain => {
+                let control = &c.control;
+                let dimmed = crate::derive::mix(control.fill, c.state.disabled_fill, DISABLED_SOLID_DIM);
+                VariantLook::new(States::new(control.fill, control.fill_hover, control.fill_pressed, dimmed), text(fg)).muted(muted).radius(button)
+            }
         }
     }
 }
@@ -328,8 +336,8 @@ pub enum Variant {
 impl Variant {
     /// Solid accent.
     pub const PRIMARY: Variant = Variant::look(Emphasis::Solid, Tone::Accent);
-    /// Outline neutral.
-    pub const SECONDARY: Variant = Variant::look(Emphasis::Outline, Tone::Neutral);
+    /// Plain neutral: the light fill of an ordinary push button, with no edge.
+    pub const SECONDARY: Variant = Variant::look(Emphasis::Plain, Tone::Neutral);
     /// Ghost neutral.
     pub const GHOST: Variant = Variant::look(Emphasis::Ghost, Tone::Neutral);
     /// Solid bad.

@@ -36,17 +36,17 @@ impl FaceLook {
             gap: control.gap,
             stacked_icon: stacked_side(cx.tokens, control.icon, cx.env::<ControlPlace>(), cx.env::<RibbonLook>()),
             divide_gap: cx.tokens.space.gap.tight,
-            stacked_top: stacked_lines(cx.env::<ControlPlace>()) > 0,
+            stacked_top: stacked_lines(cx.env::<ControlPlace>(), cx.env::<RibbonLook>()) > 0,
             arrow: arrow_room(cx.env::<ControlPlace>(), cx.env::<RibbonLook>()),
         }
     }
 }
 
-/// The label lines a stacked face keeps room for whatever its label, laying its block out from its top: one in a
-/// ribbon, where the large buttons share one height and their icons one line (a reserved empty second line left a band
-/// of room under every one-line label); none elsewhere, where the face is as high as its content.
-fn stacked_lines(place: ControlPlace) -> usize {
-    if place == ControlPlace::Ribbon { 1 } else { 0 }
+/// The label lines a stacked face keeps room for whatever its label, laying its block out from its top: in a ribbon,
+/// the look's label lines (`RibbonLook::lines`, at least one), so the large buttons share one height and their icons
+/// one line; none elsewhere, where the face is as high as its content.
+fn stacked_lines(place: ControlPlace, look: RibbonLook) -> usize {
+    if place == ControlPlace::Ribbon { usize::from(look.lines.max(1)) } else { 0 }
 }
 
 /// The side of a stacked face's leading icon: the ribbon's large side where one is set (`RibbonLook`), else the
@@ -101,6 +101,9 @@ pub(crate) struct FaceSpec<'a> {
     pub mnemonic: Option<usize>,
     /// Where the icons and the label sit along the area when it is wider than they are.
     pub align: HAlign,
+    /// Whether a stacked face shows its trailing icon beside its leading icon, at its reading end, rather than after
+    /// its label: a large split button's arrow, separately clickable beside the icon.
+    pub beside: bool,
 }
 
 impl FaceSpec<'_> {
@@ -146,9 +149,17 @@ impl<'a> FaceSpec<'a> {
         self.arrangement == Arrangement::Inline && level == GroupLevel::Compact && self.leads() && !self.label.is_empty()
     }
 
-    /// The spec as the face shows it under `level`, with the label dropped where `drops_label` says.
-    fn at(self, level: GroupLevel) -> FaceSpec<'a> {
-        if self.drops_label(level) { FaceSpec { label: "", mnemonic: None, ..self } } else { self }
+    /// The spec as the face shows it under `level` in `place` with `look`: the label dropped where `drops_label`
+    /// says, and a stacked label in a ribbon whose look asks for it (`RibbonLook::caption`) in the caption role.
+    fn at(self, level: GroupLevel, place: ControlPlace, look: RibbonLook) -> FaceSpec<'a> {
+        let spec = if self.drops_label(level) { FaceSpec { label: "", mnemonic: None, ..self } } else { self };
+        let caption = spec.arrangement == Arrangement::Stacked && place == ControlPlace::Ribbon && look.caption && spec.role.is_none();
+        if caption { FaceSpec { role: Some(TypeRole::Caption), ..spec } } else { spec }
+    }
+
+    /// Whether the trailing icon stands beside the leading one (`beside`), which needs both.
+    fn trail_beside(&self) -> bool {
+        self.beside && self.arrangement == Arrangement::Stacked && self.leads() && self.trail.is_some()
     }
 
     /// One line of a stacked label: `text` with its character `at` marked.
@@ -199,7 +210,7 @@ fn middle_space(label: &str) -> Option<usize> {
 /// The width line `last` or not of a stacked face has in `room`: the last line leaves the trailing icon (a menu
 /// button's chevron) its gap and `side`, so the chevron follows it.
 fn line_room(spec: &FaceSpec<'_>, last: bool, room: f32, side: f32, gap: f32) -> f32 {
-    if last && spec.trail.is_some() { (room - side - gap).max(0.0) } else { room.max(0.0) }
+    if last && spec.trail.is_some() && !spec.trail_beside() { (room - side - gap).max(0.0) } else { room.max(0.0) }
 }
 
 /// Where a stacked face's parts sit.
@@ -219,7 +230,8 @@ struct Stack {
 /// (`FaceLook::stacked_top`); `size` is the block's.
 fn stack(spec: &FaceSpec<'_>, sides: (f32, f32), gap: f32, lines: &[Vec2], area: Rect, rtl: bool, top: bool) -> Stack {
     let (lead_side, side) = sides;
-    let trail = spec.trail.is_some();
+    let beside = spec.trail_beside();
+    let trail = spec.trail.is_some() && !beside;
     let last = lines.len().checked_sub(1);
     let mut rows: Vec<Vec2> = lines
         .iter()
@@ -231,14 +243,23 @@ fn stack(spec: &FaceSpec<'_>, sides: (f32, f32), gap: f32, lines: &[Vec2], area:
     }
     let icon = if spec.leads() { lead_side } else { 0.0 };
     let lead_width = spec.lead_width(lead_side);
+    // A trailing icon beside the leading one widens the icon's row by a tight gap and its side; the pair is centred.
+    let (tight, arrow) = if beside { (gap / 2.0, side) } else { (0.0, 0.0) };
+    let lead_row = lead_width + tight + arrow;
     let under_icon = if spec.leads() && !rows.is_empty() { gap } else { 0.0 };
-    let width = rows.iter().map(|row| row.x).fold(lead_width, f32::max);
+    let width = rows.iter().map(|row| row.x).fold(lead_row, f32::max);
     let size = Vec2::new(width, icon + under_icon + rows.iter().map(|row| row.y).sum::<f32>());
     let middle = area.center().x;
     let mut y = if top { area.top() } else { area.top() + (area.height() - size.y).max(0.0) / 2.0 };
-    let lead = spec.leads().then(|| Rect::from_min_size(pos2(middle - lead_width / 2.0, y), Vec2::new(lead_width, lead_side)));
+    let (lead_x, arrow_x) = if rtl {
+        (middle + lead_row / 2.0 - lead_width, middle - lead_row / 2.0)
+    } else {
+        (middle - lead_row / 2.0, middle - lead_row / 2.0 + lead_width + tight)
+    };
+    let lead = spec.leads().then(|| Rect::from_min_size(pos2(lead_x, y), Vec2::new(lead_width, lead_side)));
+    let beside_trail = beside.then(|| Rect::from_min_size(pos2(arrow_x, y + (lead_side - side) / 2.0), Vec2::splat(side)));
     y += icon + under_icon;
-    let mut placed = Stack { size, lead, lines: Vec::new(), trail: None };
+    let mut placed = Stack { size, lead, lines: Vec::new(), trail: beside_trail };
     for (i, row) in rows.iter().enumerate() {
         let band = Rect::from_min_size(pos2(middle - row.x / 2.0, y), *row);
         match lines.get(i) {
@@ -310,7 +331,7 @@ pub(super) fn surface(cx: &StyleCx<'_>, parts: &VariantParts) -> SurfaceLook {
     let mut look = SurfaceLook::new(parts.fill.clone()).radius(parts.radius);
     let variant = cx.variant.resolve(cx.tokens);
     let flat = match cx.variant {
-        Variant::Look { emphasis, .. } => emphasis == Emphasis::Ghost,
+        Variant::Look { emphasis, .. } => matches!(emphasis, Emphasis::Ghost | Emphasis::Plain),
         _ => matches!(cx.variant, Variant::Custom(_)) && variant.edge.is_none() && variant.fill.rest.a() == 0,
     };
     if !flat {
@@ -368,14 +389,15 @@ pub(crate) fn icon_face(cx: &StyleCx<'_>) -> IconFace {
     }
 }
 
-/// The look of a control that is on: the accent's soft fill with the accent's text colour,
-/// inside the soft accent edge.
+/// The look of a control that is on: the neutral selected fill (`state.selected`) with the text on it, and no edge of
+/// its own, so an on toggle reads as pressed in, as a document app's, not as a second accent.
 pub(super) fn on_parts(cx: &StyleCx<'_>) -> VariantParts {
-    let soft = cx.with_variant(Variant::look(Emphasis::Soft, Tone::Accent)).variant_look();
+    let soft = cx.with_variant(Variant::look(Emphasis::Soft, Tone::Neutral)).variant_look();
     let colors = &cx.tokens.color;
-    let fill = cx.color(colors.accent.soft);
-    let ink = cx.color(colors.accent.on_soft);
-    VariantParts { fill: Stateful::new(fill), text: Stateful::new(ink).off(States::new(ink, ink, ink, soft.text.off.disabled)), ..soft }
+    let fill = cx.color(colors.state.selected);
+    let ink = cx.color(colors.text.on_selected);
+    let text = Stateful::new(ink).off(States::new(ink, ink, ink, soft.text.off.disabled));
+    VariantParts { fill: Stateful::new(fill), text, edge: Some(Stateful::new(fill)), ..soft }
 }
 
 /// The focus ring of a button.
@@ -395,7 +417,7 @@ pub(crate) fn measured_icon<C: Component>(cx: &MeasureCx<'_, C>) -> f32 {
 /// the label is at its readable least. The group level comes from the env (`GroupLevel` is a style value, so the
 /// measurement is keyed on it): a compact group's inline face measures without its label.
 pub(crate) fn measure<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>) -> Vec2 {
-    let spec = &spec.at(cx.env.get::<GroupLevel>());
+    let spec = &spec.at(cx.env.get::<GroupLevel>(), cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
     if spec.arrangement == Arrangement::Stacked {
         let side = arrow_room(cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>()).unwrap_or_else(|| measured_icon(cx));
         let lead_side = stacked_side(cx.tokens, cx.icon(), cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
@@ -403,13 +425,14 @@ pub(crate) fn measure<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>) 
         let sizes = stacked_sizes(cx, spec, &lines, cx.room.unwrap_or(f32::INFINITY), side);
         let size = stack(spec, (lead_side, side), cx.gap(), &sizes, Rect::ZERO, false, false).size;
         // Room for the lines the place keeps (`stacked_lines`) under the icon, whatever the label's own count.
-        let keep = stacked_lines(cx.env.get::<ControlPlace>());
+        let keep = stacked_lines(cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
         if keep <= lines.len() {
             return size;
         }
         let line = cx.layout_at(&spec.line("Ag", None), f32::INFINITY).size().y;
         let icon = if spec.leads() { lead_side + cx.gap() } else { 0.0 };
-        return Vec2::new(size.x, size.y.max(icon + keep as f32 * line.max(if spec.trail.is_some() { side } else { 0.0 })));
+        let trail_line = if spec.trail.is_some() && !spec.trail_beside() { side } else { 0.0 };
+        return Vec2::new(size.x, size.y.max(icon + keep as f32 * line.max(trail_line)));
     }
     let icon = measured_icon(cx);
     let trail = arrow_room(cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>()).unwrap_or(icon);
@@ -495,7 +518,7 @@ pub(crate) fn paint<C: Component>(ui: &PaintUi<'_>, cx: &Cx<'_, C>, ink: (&TextL
     if spec.drops_label(level) {
         ui.draw().drop_label();
     }
-    let spec = &spec.at(level);
+    let spec = &spec.at(level, cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
     if spec.arrangement == Arrangement::Stacked {
         paint_stacked(ui, cx, ink, look, spec, area);
         return;
@@ -562,14 +585,34 @@ fn stacked_in<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>, look: &F
     stack(spec, (look.stacked_icon, side), look.gap, &sizes, area, rtl, look.stacked_top)
 }
 
-/// Where a stacked split button's parts meet in `area`: halfway down the gap under the face's leading icon, so the
-/// icon is the main part and the label and its chevron are the arrow part. Without an icon the parts meet at the
-/// content's top: the whole face is the arrow part.
-pub(super) fn stacked_divide<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>, look: &FaceLook, side: f32, area: Rect) -> f32 {
-    let spec = &spec.at(cx.env.get::<GroupLevel>());
-    match stacked_in(cx, spec, look, side, area, false).lead {
-        Some(lead) => lead.bottom() + look.divide_gap,
-        None => area.top(),
+/// The arrow part of a stacked split button whose face is laid out in `area` inside the button's `rect`, reading
+/// right to left when `rtl`. With the arrow
+/// beside the icon (`FaceSpec::beside`) it is the strip at the icon's reading end, from the gap before the arrow to the
+/// button's end edge and from its top to halfway down the gap under the icon: the icon and the label are the main part.
+/// Otherwise the parts meet halfway down the gap under the leading icon, so the icon is the main part and the label
+/// and its chevron are the arrow part; without an icon the whole face is the arrow part.
+pub(super) fn stacked_arrow<C: Component>(
+    cx: &MeasureCx<'_, C>,
+    spec: &FaceSpec<'_>,
+    look: &FaceLook,
+    side: f32,
+    (area, rect): (Rect, Rect),
+    rtl: bool,
+) -> Rect {
+    let spec = &spec.at(cx.env.get::<GroupLevel>(), cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
+    let placed = stacked_in(cx, spec, look, side, area, rtl);
+    match (placed.lead, placed.trail) {
+        (Some(lead), Some(trail)) if spec.trail_beside() => {
+            let bottom = (lead.bottom() + look.divide_gap).clamp(rect.top(), rect.bottom());
+            let half = look.gap / 4.0;
+            if rtl {
+                Rect::from_min_max(rect.min, pos2(trail.right() + half, bottom))
+            } else {
+                Rect::from_min_max(pos2(trail.left() - half, rect.top()), pos2(rect.right(), bottom))
+            }
+        }
+        (Some(lead), _) => Rect::from_min_max(pos2(rect.left(), (lead.bottom() + look.divide_gap).clamp(rect.top(), rect.bottom())), rect.max),
+        (None, _) => Rect::from_min_max(pos2(rect.left(), area.top().clamp(rect.top(), rect.bottom())), rect.max),
     }
 }
 
@@ -583,7 +626,7 @@ pub(super) fn spinner_rect<C: Component>(
     area: Rect,
     rtl: bool,
 ) -> Option<Rect> {
-    let spec = &spec.at(cx.env.get::<GroupLevel>());
+    let spec = &spec.at(cx.env.get::<GroupLevel>(), cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
     if spec.arrangement == Arrangement::Stacked {
         let placed = stacked_in(cx, spec, look, side, area, rtl);
         return match placed.lead {
@@ -607,7 +650,7 @@ fn inline_slots<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>, look: 
 /// The box of the face's leading part in `area`, as `paint` places it: the leading icon's square, or the picture's
 /// box, as high as the leading icon and its aspect times as wide. `None` when the face has neither.
 pub(super) fn lead_rect<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>, look: &FaceLook, side: f32, area: Rect, rtl: bool) -> Option<Rect> {
-    let spec = &spec.at(cx.env.get::<GroupLevel>());
+    let spec = &spec.at(cx.env.get::<GroupLevel>(), cx.env.get::<ControlPlace>(), cx.env.get::<RibbonLook>());
     if spec.arrangement == Arrangement::Stacked {
         return stacked_in(cx, spec, look, look.arrow.unwrap_or(side), area, rtl).lead;
     }

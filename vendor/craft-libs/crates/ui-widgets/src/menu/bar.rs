@@ -124,6 +124,7 @@ impl Component for TitleFace {
                 loading: false,
                 mnemonic: None,
                 align: crate::primitives::HAlign::Center,
+                beside: false,
             },
         )
     }
@@ -147,6 +148,7 @@ impl Component for TitleFace {
             loading: false,
             mnemonic: self.mnemonic,
             align: crate::primitives::HAlign::Center,
+            beside: false,
         };
         face::paint(ui, cx, (&cx.style.text, &cx.style.icon), &cx.style.face, &spec, cx.content_rect);
     }

@@ -34,6 +34,8 @@ pub enum ArrowForm {
     Submenu,
     /// The stroked chevron after the text of a field, a picker or a button that opens a menu.
     Dropdown,
+    /// A pair of small stroked chevrons, up over down: a pop-up button's arrows, and a stepper's.
+    UpDown,
 }
 
 /// Which arrow a field or a picker shows after its text ([`DisclosureGlyph::dropdown_of`]). An app sets it once at its
@@ -47,6 +49,8 @@ pub enum DropdownArrow {
     Chevron,
     /// The small filled triangle pointing down, the disclosure triangle opened: PdfCraft's fields and pickers.
     Triangle,
+    /// A chevron up over a chevron down, as a Mac pop-up button shows at its end: HaloPDF's fields and pickers.
+    UpDown,
 }
 
 /// The arrow every component shows for something that opens or unfolds. The disclosure is a filled triangle that
@@ -73,6 +77,8 @@ const DROPDOWN_TRIANGLE: DisclosureGlyph = DisclosureGlyph::new(1.0);
 const MENU_BUTTON: DisclosureGlyph = DisclosureGlyph { open: 1.0, form: ArrowForm::Dropdown, stroke: StrokeWidth::Medium };
 /// The submenu arrow.
 const SUBMENU: DisclosureGlyph = DisclosureGlyph { open: 0.0, form: ArrowForm::Submenu, stroke: StrokeWidth::Thin };
+/// The up and down chevrons of a pop-up button and a stepper.
+const UP_DOWN: DisclosureGlyph = DisclosureGlyph { open: 1.0, form: ArrowForm::UpDown, stroke: StrokeWidth::Medium };
 
 impl DisclosureGlyph {
     /// The disclosure triangle `open` of the way turned.
@@ -87,7 +93,18 @@ impl DisclosureGlyph {
 
     /// Whether the arrow is a filled shape rather than a stroked chevron.
     const fn filled(&self) -> bool {
-        !matches!(self.form, ArrowForm::Dropdown)
+        !matches!(self.form, ArrowForm::Dropdown | ArrowForm::UpDown)
+    }
+
+    /// The two chevrons of the up-and-down glyph in `rect`: the up one over the centre, the down one under it, each
+    /// as wide as the dropdown chevron and half as deep, a stroke's room apart.
+    fn up_down_chevrons(rect: Rect) -> [[Pos2; 3]; 2] {
+        let side = rect.width().min(rect.height());
+        let (half, depth, apart) = (side * ARM * 1.6, side * ARM * 0.9, side * ARM * 0.9);
+        let c = rect.center();
+        let up = [c + Vec2::new(-half, -apart), c + Vec2::new(0.0, -apart - depth), c + Vec2::new(half, -apart)];
+        let down = [c + Vec2::new(-half, apart), c + Vec2::new(0.0, apart + depth), c + Vec2::new(half, apart)];
+        [up, down]
     }
 
     /// The icon of the arrow after the text of a picker's face or a field with a list: the chevron. A component reads
@@ -102,7 +119,13 @@ impl DisclosureGlyph {
         match arrow {
             DropdownArrow::Chevron => crate::primitives::IconSpec::glyph(&DROPDOWN),
             DropdownArrow::Triangle => crate::primitives::IconSpec::glyph(&DROPDOWN_TRIANGLE),
+            DropdownArrow::UpDown => crate::primitives::IconSpec::glyph(&UP_DOWN),
         }
+    }
+
+    /// The icon of a stepper: a chevron up over a chevron down, each half the stepper's own part.
+    pub fn up_down() -> crate::primitives::IconSpec<'static> {
+        crate::primitives::IconSpec::glyph(&UP_DOWN)
     }
 
     /// The icon of the arrow after the text of a button that opens a menu: the dropdown arrow in the firmer line.
@@ -167,8 +190,15 @@ impl Glyph for DisclosureGlyph {
 
     fn paint(&self, painter: &Painter, tokens: &UiTokens, rect: Rect, color: Color32, mirrored: bool) {
         let rect = Rect::from_center_size(rect.center(), Vec2::splat(self.side(tokens)));
-        let mut points = self.outline(rect, mirrored);
         let color = self.tone(tokens, color);
+        if self.form == ArrowForm::UpDown {
+            let width = self.stroke.points(tokens, painter.pixels_per_point());
+            for chevron in Self::up_down_chevrons(rect) {
+                painter.add(Shape::line(chevron.to_vec(), Stroke::new(width, color)));
+            }
+            return;
+        }
+        let mut points = self.outline(rect, mirrored);
         if self.filled() {
             if self.open == 0.0 {
                 // The base is the arrow's vertical edge: on a pixel boundary it paints no half-covered column.

@@ -194,6 +194,7 @@ impl Segment {
             loading: false,
             mnemonic: None,
             align: crate::primitives::HAlign::Center,
+            beside: false,
         }
     }
 }

@@ -98,12 +98,44 @@ pub struct RibbonLook {
     pub underline: u8,
     /// Whether the ribbon's body stands on its own lighter fill, ruled at its top and bottom, as the old ribbon's did.
     pub body: bool,
+    /// Whether the ribbon's body is a card: the raised surface with the surface round and a light shadow, standing a
+    /// little in from the window's sides on the chrome, as Word for Mac's ribbon. It replaces `body`.
+    pub card: bool,
+    /// Whether the groups show no title: the title stays the group's accessible name, and the groups stand apart by
+    /// short separators alone.
+    pub untitled: bool,
+    /// The label lines a large (stacked) button keeps room for, so every large button has one height; 0 keeps one.
+    pub lines: u8,
+    /// Whether a large button's label reads in the caption role, smaller than the other controls' labels.
+    pub caption: bool,
 }
 
 impl RibbonLook {
     /// Stacked icons `large` points square and the others `small`; 0 keeps the framework's side.
     pub const fn new(large: u8, small: u8) -> Self {
-        RibbonLook { large, small, arrow: 0, row: 0, tab_ink: false, underline: 0, body: false }
+        RibbonLook {
+            large,
+            small,
+            arrow: 0,
+            row: 0,
+            tab_ink: false,
+            underline: 0,
+            body: false,
+            card: false,
+            untitled: false,
+            lines: 0,
+            caption: false,
+        }
+    }
+
+    /// The body as a card on the chrome (`card`), its groups without titles (`untitled`), and large buttons with
+    /// `lines` label lines in the caption role: Word for Mac's ribbon.
+    pub const fn card(mut self, lines: u8) -> Self {
+        self.card = true;
+        self.untitled = true;
+        self.lines = lines;
+        self.caption = true;
+        self
     }
 
     /// The strip's tabs in the normal text colour at rest, and its underline `underline` points high (0 keeps the

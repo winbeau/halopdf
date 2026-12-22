@@ -59,6 +59,10 @@ impl<'a> RibbonGroup<'a> {
     /// line; the room between them fills. A group fills the line of the ribbon's row (`unit`), so every group's title
     /// sits at the foot of the row.
     fn open(&self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui), room: &TitleRoom) {
+        if room.icons.untitled {
+            self.open_untitled(ui, add, room);
+            return;
+        }
         let line = if room.line.is_finite() { room.line.max(0.0) } else { 0.0 };
         let side = if self.launcher.is_some() { line } else { 0.0 };
         let mut title = Rect::NOTHING;
@@ -108,6 +112,25 @@ impl<'a> RibbonGroup<'a> {
         }
     }
 
+    /// The group's content with no title (`RibbonLook::untitled`): the title is the group's accessible name alone. The
+    /// dialog launcher, where the group has one, stands after the content at the foot of the group, a small icon button
+    /// named by the title.
+    fn open_untitled(&self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui), room: &TitleRoom) {
+        let columns = if room.icons.row > 0 { Gap::Tight } else { Gap::Row };
+        Row::new().gap(columns).sizing(Sizing::FillHeight).show(ui, |ui, _| {
+            add(ui);
+            if let Some(command) = &self.launcher {
+                let words = Env::of(ui).words::<GroupWords>();
+                let name = words.launcher.fill(&[("title", self.title.as_str())]);
+                let icon = room.launcher.clone();
+                Stack::new().gap(Gap::None).sizing(Sizing::FillHeight).show(ui, |ui, _| {
+                    Stack::new().sizing(Sizing::FillHeight).show(ui, |_, _| {});
+                    IconButton::command(icon.clone(), command.clone()).label(name.clone()).show(ui);
+                });
+            }
+        });
+    }
+
     /// One button with the group's icon and title; its popover holds the content at the full level. A press in a
     /// popup the content opens does not close the popover: the overlay family keeps it open.
     fn collapsed(&self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui), icons: RibbonLook) {
@@ -148,7 +171,9 @@ impl<'a> RibbonGroup<'a> {
                     } else {
                         self.open(ui, add, room);
                     }
-                    Divider::vertical().show(ui);
+                    // Untitled groups stand apart by short separators that clear the card's top and foot.
+                    let inset = if room.icons.untitled { room.separator_inset } else { 0.0 };
+                    Divider::vertical().inset(inset).show(ui);
                 });
             })
             .output
@@ -164,6 +189,8 @@ struct TitleRoom {
     icons: RibbonLook,
     /// The dialog launcher's icon (`Ribbon::launcher_icon`).
     launcher: IconId,
+    /// How far an untitled group's separator stops short of the row's top and foot.
+    separator_inset: f32,
 }
 
 impl RibbonRow<'_> {
@@ -177,7 +204,8 @@ impl RibbonRow<'_> {
     pub fn group(&mut self, group: RibbonGroup<'_>, mut add: impl FnMut(&mut Ui)) -> &mut Self {
         let id = self.base.with(("ribbon.group", group.key));
         let mut shown = None;
-        let room = TitleRoom { line: self.title_line, icons: self.icons, launcher: self.launcher.clone() };
+        let separator_inset = craft_ui::contract::Gap::Stack.points(self.ui);
+        let room = TitleRoom { line: self.title_line, icons: self.icons, launcher: self.launcher.clone(), separator_inset };
         levelled_unit(self.ui, id, LEVELS.len(), |ui, at| {
             let level = LEVELS.get(at).copied().unwrap_or(GroupLevel::Collapsed);
             // A ribbon's controls take the ribbon's look: flat buttons, fields as long as the ribbon's.
@@ -197,4 +225,31 @@ impl RibbonRow<'_> {
         }
         self
     }
+}
+
+/// How many small buttons a column of a ribbon group stacks: two on the row pitch of a document app's font and
+/// paragraph groups (a small button's height and a stack gap between them, about 28 points), or three on the small
+/// buttons' own pitch (about 20 points), icon and label each.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum SmallRows {
+    /// Two rows, a stack gap apart.
+    Two,
+    /// Three rows, touching.
+    Three,
+}
+
+/// Shows `add`'s small buttons as one column of a ribbon group, `rows` of them: the gap between them gives the
+/// row pitch (`SmallRows`). The column holds no node of its own.
+pub fn small_rows(ui: &mut Ui, rows: SmallRows, add: impl FnOnce(&mut Ui)) {
+    let gap = match rows {
+        SmallRows::Two => Gap::Stack,
+        SmallRows::Three => Gap::None,
+    };
+    let mut add = Some(add);
+    Stack::new().gap(gap).show(ui, |ui, _| {
+        if let Some(add) = add.take() {
+            add(ui);
+        }
+    });
 }

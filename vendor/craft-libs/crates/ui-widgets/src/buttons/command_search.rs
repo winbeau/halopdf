@@ -73,6 +73,7 @@ impl CommandSearch {
             loading: false,
             mnemonic: None,
             align: HAlign::Start,
+            beside: false,
         }
     }
 }

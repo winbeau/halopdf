@@ -8,7 +8,7 @@
 use craft::behavior::IconId;
 use craft::host::{PickRequest, Picked};
 use craft::keymap::CommandRef;
-use craft::menu::{Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab, ribbon::RibbonLook};
+use craft::menu::{Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab};
 use craft::ui::buttons::{Arrangement, Button, ToggleButton};
 use craft::ui::contract::{Bind, BodyCx, Gap, Pad, Props as _, Show as _, ShowContainer as _};
 use craft::ui::layout_components::{Row, Stack};
@@ -138,9 +138,8 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         MenuItem::command("app.preferences").show(ui);
     };
 
-    // Small buttons on a 20-point pitch: three of them stand about as tall as a large button (its icon and label), so
-    // the body is no taller than its content and every group's title sits right under it.
-    let look = RibbonLook::new(24, 17).arrow(10).tabs(3).body().row(20);
+    // Word for Mac's ribbon (`theme::RIBBON_LOOK`): a white card of untitled groups on the grey chrome.
+    let look = crate::theme::RIBBON_LOOK;
     let mut deferred = DeferredRibbonAction::default();
     let mut ribbon_minimised = app.ribbon_minimised;
     let ribbon_out = Ribbon::new(tl!("Tools"), &tabs, Bind::given(app.ribbon_tab))

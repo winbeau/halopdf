@@ -78,6 +78,8 @@ fn content_sized<C: Component>(cx: &MeasureCx<'_, C>) -> bool {
 const PRESETS: PartKey = PartKey::new("presets");
 /// The chevron that opens the popup slider.
 const SLIDER: PartKey = PartKey::new("slider");
+/// The stepper after the field: a click on its upper half steps the value up, on its lower half down.
+const STEPPER: PartKey = PartKey::new("stepper");
 
 /// The style of a number field: the field look, which the chevrons are laid out by, and the unit's text.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
@@ -144,6 +146,10 @@ pub struct NumberField<'a, V: NumberValue + 'static = Option<f64>> {
     /// Whether the popup slider snaps to the configured step; defaults to true.
     #[prop]
     snap_popup_slider: bool,
+    /// A stepper after the field, a chevron up over a chevron down, as a Mac dialog's number field: a click on a half
+    /// steps the value one step that way, as the Up and Down keys do.
+    #[prop]
+    steppers: bool,
     /// A typed value goes to the nearest multiple of the step when it commits.
     #[prop]
     snap_typed: bool,
@@ -230,6 +236,7 @@ impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
             presets: None,
             popup_slider: None,
             snap_popup_slider: true,
+            steppers: false,
             snap_typed: false,
             automatic: false,
             mixed_word: false,
@@ -399,6 +406,9 @@ impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
         if self.popup_slider.is_some() {
             chevrons.push((SLIDER, words.slider.clone()));
         }
+        if self.steppers {
+            chevrons.push((STEPPER, words.stepper.clone()));
+        }
         chevrons
     }
 
@@ -414,7 +424,10 @@ impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
             if shared { unit.in_column(cx.ui.ctx(), &UNITS) } else { unit }
         });
         let arrow = crate::controls::disclosure::DisclosureGlyph::dropdown_of(cx.env.get());
-        let chevrons = chevrons.iter().map(|(key, name)| Adornment::button(*key, arrow.clone(), name.clone()));
+        let chevrons = chevrons.iter().map(|(key, name)| {
+            let glyph = if *key == STEPPER { crate::controls::disclosure::DisclosureGlyph::up_down() } else { arrow.clone() };
+            Adornment::button(*key, glyph, name.clone())
+        });
         unit.into_iter().chain(chevrons).collect()
     }
 
@@ -588,6 +601,14 @@ impl<V: NumberValue + 'static> Component for NumberField<'_, V> {
             if self.presets.is_some() { "Alt+Down opens the presets list; the slider opens by pointer" } else { "Alt+Down opens the slider" };
         let chevron_rects = &placed.trailing[placed.trailing.len() - chevrons.len()..];
         for ((key, _), at) in chevrons.iter().zip(chevron_rects) {
+            if *key == STEPPER {
+                // A click on either half steps the value, as the Up and Down keys do.
+                cx.part(*key, *at)
+                    .sense(Sense::CLICK | Sense::KEEP_FOCUS)
+                    .priority(HitPriority::new(HitLevel::Handle, 0))
+                    .pointer_only("Up and Down step the value");
+                continue;
+            }
             let reason = if *key == PRESETS { "Alt+Down opens the list" } else { slider_reason };
             let popup = if *key == PRESETS { "presets" } else { "slider" };
             cx.part(*key, *at)
@@ -647,6 +668,22 @@ impl<V: NumberValue + 'static> Component for NumberField<'_, V> {
         }
         let rule = self.rule();
         let fine_shows = self.decimals() >= decimals_for_step(rule.step / LARGE_STEPS);
+        // A click on the stepper's upper half steps up, on its lower half down.
+        let stepped = cx.part_if_declared(STEPPER).and_then(|part| match part.press.phase {
+            PressPhase::Release { click: true, pos, .. } => Some(if pos.y < part.rect.center().y { 1 } else { -1 }),
+            _ => None,
+        });
+        if let Some(notches) = stepped {
+            if cx.in_wheel_run() {
+                cx.commit();
+            }
+            let from = self.shown_number(cx.value()).unwrap_or_else(|| rule.blank());
+            let next = match &self.stepper {
+                Some(stepper) => rule.settle(stepper.next(from, notches)),
+                None => rule.stepped(from, notches, 1.0),
+            };
+            cx.set(V::of_number(self.to_stored(next)));
+        }
         while let Some((mv, mods)) = cx.intents().take_move() {
             let (notches, scale) = match mv {
                 NavMove::Up => (1, key_scale(mods, fine_shows)),
@@ -737,7 +774,12 @@ impl<V: NumberValue + 'static> Component for NumberField<'_, V> {
             glyph.paint(ui, *at, cx.resolve(&cx.style.handle), self.options.role);
         }
         for (key, name) in chevrons {
-            ui.face(key, IconButton::new(crate::controls::disclosure::DisclosureGlyph::dropdown_of(cx.env.get())).label(name));
+            let glyph = if key == STEPPER {
+                crate::controls::disclosure::DisclosureGlyph::up_down()
+            } else {
+                crate::controls::disclosure::DisclosureGlyph::dropdown_of(cx.env.get())
+            };
+            ui.face(key, IconButton::new(glyph).label(name));
         }
     }
 

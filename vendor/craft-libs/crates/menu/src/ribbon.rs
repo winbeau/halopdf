@@ -31,7 +31,7 @@ use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
 
 pub use craft_ui::buttons::{GroupLevel, RibbonLook};
 pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore, GalleryOutput};
-pub use group::RibbonGroup;
+pub use group::{RibbonGroup, SmallRows, small_rows};
 pub use plan::{GroupWidths, plan};
 
 type ContextMenuBody<'a> = &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>);
@@ -295,7 +295,7 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
     body: &mut impl FnMut(&mut RibbonRow<'_>, &T),
 ) -> RegionOutput {
     let place = tabs.iter().position(|tab| tab.key == *key).unwrap_or(0) as f32;
-    Region::new()
+    Region::new(icons.card)
         .show(ui, |ui, cx| {
             // The tab's place is the tween: it starts at the previous tab's place, which the motion's memory holds, and
             // the gap to the target is how far the row still has to travel, on the side the new tab lies on. Under
@@ -310,7 +310,8 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
                 0 => cx.style::<Region>().map_or(0.0, |style| style.body),
                 row => 3.0 * f32::from(row) + 2.0 * craft_ui::contract::Gap::Tight.points(ui),
             };
-            let title_line = cx.style::<Region>().map_or(0.0, |style| style.title);
+            // Untitled groups (`RibbonLook::untitled`) keep no title line.
+            let title_line = if icons.untitled { 0.0 } else { cx.style::<Region>().map_or(0.0, |style| style.title) };
             let start = cx.style::<Region>().map_or(0.0, |style| style.start);
             // The row moves through the slide container's own offset, which places its body on a layer of its own.
             let shown = Region::slide(lead)
@@ -475,6 +476,21 @@ struct RegionStyle {
     /// The body's own fill where the look asks for one (`RibbonLook::body`): the raised surface laid thinly
     /// over the chrome (`BODY_LIFT`), a band lighter than the bars around it.
     fill: Option<craft_ui::style::StyleColor>,
+    /// The body's card where the look asks for one (`RibbonLook::card`).
+    card: Option<CardLook>,
+}
+
+/// The ribbon body's card (`RibbonLook::card`): the raised surface with the surface round and a light shadow in the
+/// theme's shadow colour, `margin` in from the region's sides and foot and `top` from its top.
+#[derive(Clone, Debug, PartialEq)]
+struct CardLook {
+    fill: craft_ui::style::StyleColor,
+    shadow: craft_ui::style::StyleColor,
+    radius: f32,
+    margin: f32,
+    top: f32,
+    /// The shadow's offset down and its blur: a hairline under the card.
+    drop: f32,
 }
 
 /// What a row region reports.
@@ -513,9 +529,12 @@ struct Region {
 }
 
 impl Region {
-    /// The outer region.
-    fn new() -> Self {
-        Region { common: Common::new(), props: ContainerProps::new().sizing(Sizing::FillWidth), senses: true }
+    /// The outer region; around a card (`RibbonLook::card`) it keeps a control's padding, so the groups stand inside
+    /// the card.
+    fn new(card: bool) -> Self {
+        let props = ContainerProps::new().sizing(Sizing::FillWidth);
+        let props = if card { props.pad(craft_ui::contract::Pad::Control) } else { props };
+        Region { common: Common::new(), props, senses: true }
     }
 
     /// The inner region, its body offset by `lead` along x.
@@ -538,14 +557,25 @@ impl Component for Region {
         let row = if look.row > 0 { f32::from(look.row) } else { cx.control().height };
         let body = 3.0 * row + 2.0 * cx.tokens.space.gap.row;
         let title = cx.tokens.typography.caption.line_height;
+        let (space, colors) = (&cx.tokens.space, &cx.tokens.color);
+        let card = look.card.then(|| CardLook {
+            fill: cx.color(colors.surface.raised),
+            shadow: cx.color(colors.surface.shadow),
+            radius: cx.tokens.shape.radius.surface,
+            margin: space.gap.inline,
+            top: space.gap.tight,
+            drop: cx.tokens.stroke.thin,
+        });
         RegionStyle {
             metrics: Metrics::new(),
             slide: cx.tokens.motion.slide as f32,
             chevron: cx.tokens.size.hit.target,
             body,
             title,
-            start: cx.tokens.space.pad.regular,
-            fill: cx.env::<RibbonLook>().body.then(|| cx.color(cx.tokens.color.surface.raised.with_alpha(BODY_LIFT))),
+            // In a card the first group starts a control's padding in from the card's edge.
+            start: if look.card { space.gap.inline } else { space.pad.regular },
+            fill: (look.body && !look.card).then(|| cx.color(colors.surface.raised.with_alpha(BODY_LIFT))),
+            card,
         }
     }
 
@@ -553,8 +583,28 @@ impl Component for Region {
         if self.senses { Sense::SURFACE | Sense::CONTEXT_CLICK } else { Sense::empty() }
     }
 
-    /// The outer region paints the body's fill and its top and bottom rules where the look asks for them.
+    /// The outer region paints the body's card, or its fill and its top and bottom rules, where the look asks for them.
     fn paint(&mut self, ui: &mut craft_ui::contract::PaintUi<'_>, cx: &Cx<'_, Self>) {
+        if let Some(card) = cx.style.card.as_ref().filter(|_| self.senses) {
+            let rect = Rect::from_min_max(
+                Pos2::new(cx.rect.left() + card.margin, cx.rect.top() + card.top),
+                Pos2::new(cx.rect.right() - card.margin, cx.rect.bottom() - card.margin),
+            );
+            let byte = |v: f32| v.round().clamp(0.0, 255.0) as u8;
+            let style = craft_ui::style::SurfaceStyle {
+                fill: card.fill.egui(),
+                radius: egui::CornerRadius::same(byte(card.radius)),
+                edge: craft_ui::style::SurfaceEdge::None,
+                shadow: Some(egui::Shadow {
+                    offset: [0, byte(card.drop).min(127) as i8],
+                    blur: byte(card.drop * 3.0),
+                    spread: 0,
+                    color: card.shadow.egui(),
+                }),
+            };
+            ui.draw().surface_styled(rect, &style);
+            return;
+        }
         let Some(fill) = cx.style.fill.filter(|_| self.senses) else { return };
         let draw = ui.draw();
         draw.fill(&craft_ui::primitives::PaintShape::Rect(cx.rect, egui::CornerRadius::ZERO), fill);

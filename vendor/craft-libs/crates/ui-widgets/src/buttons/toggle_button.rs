@@ -122,6 +122,7 @@ impl<'a> ToggleButton<'a> {
             loading: false,
             mnemonic: None,
             align: crate::primitives::HAlign::Center,
+            beside: false,
         }
     }
 }

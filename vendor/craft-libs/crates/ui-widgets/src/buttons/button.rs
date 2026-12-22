@@ -236,6 +236,7 @@ impl<'a> Button<'a> {
             loading: self.loading,
             mnemonic: None,
             align: self.align,
+            beside: false,
         }
     }
 }

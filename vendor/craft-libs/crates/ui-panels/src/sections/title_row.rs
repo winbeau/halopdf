@@ -42,6 +42,8 @@ pub enum HeaderStrength {
     /// A small overline over a group of controls: the caption role, faint, in capitals, with no rule. A document
     /// dialog's group names ("PAGES TO PRINT").
     Overline,
+    /// A document dialog's title at its top left: emphasised body text in the muted grey, on a panel header's row.
+    Dialog,
 }
 
 /// What a title row's action parts ask the container to do.
@@ -351,6 +353,7 @@ impl Component for TitleRow<'_> {
             HeaderStrength::Caption => (cx.control().height, TypeRole::Label, text.faint),
             HeaderStrength::Bar => (cx.tokens.size.row.text, TypeRole::Label, text.normal),
             HeaderStrength::Overline => (cx.control().height, TypeRole::Caption, text.faint),
+            HeaderStrength::Dialog => (cx.tokens.size.panel_header, TypeRole::BodyStrong, text.muted),
         };
         let shade = key.tone.map_or_else(|| cx.color(shade), |tone| cx.tone_on_fill(tone));
         let (ink, disabled) = (cx.ink(key.icon_ink), cx.color(text.disabled));

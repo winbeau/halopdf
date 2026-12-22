@@ -74,7 +74,7 @@ pub use app::AppServices;
 #[cfg(not(target_arch = "wasm32"))]
 pub use app::UpdateSource;
 pub use canvas::DocView;
-pub use theme::app_root_env;
+pub use theme::{RIBBON_LOOK, app_root_env};
 
 /// Smallest window the shell is laid out for, in egui points (logical pixels, so the OS scale
 /// factor is already applied: 480 points are 600 px at 125 % and 720 px at 150 %). 480 is half of a
