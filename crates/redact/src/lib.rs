@@ -269,6 +269,10 @@ pub struct Report {
     pub forms_rewritten: usize,
     pub forms_removed: usize,
     pub annotations: usize,
+    /// How many of `annotations` are comments, replies included.
+    pub comments: usize,
+    /// How many of `annotations` are links.
+    pub links: usize,
     pub fields: usize,
     pub replacement_text: usize,
     /// Structure elements that lost alternate/actual text or emptied marked content, and
@@ -724,6 +728,7 @@ fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos
                         grew = true;
                         if is_reply {
                             report.annotations += 1;
+                            report.comments += 1;
                         }
                         // Its appearance can be shared with an annotation that stays elsewhere.
                         if !appearance_scan_limit {
@@ -763,6 +768,7 @@ fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos
                         grew = true;
                         if is_reply {
                             report.annotations += 1;
+                            report.comments += 1;
                         }
                     }
                 } else {
@@ -1165,6 +1171,7 @@ fn remove_page_annotations(
                 }
             } else {
                 report.annotations += 1;
+                *(if kind == b"Link" { &mut report.links } else { &mut report.comments }) += 1;
             }
         }
     }
@@ -1185,6 +1192,7 @@ fn remove_page_annotations(
                 None => inline_gone[i] = true,
             }
             report.annotations += 1;
+            report.comments += 1;
             grew = true;
         }
         if !grew {
