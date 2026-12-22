@@ -164,6 +164,15 @@ impl Run {
             }
         });
         let Some((mut s, id)) = opened else { return };
+        if let Some(check) = s.get(id).and_then(halopdf_engine::Document::page_check) {
+            step("look for damaged pages", || match check.run() {
+                found if found.is_empty() => Fine("none".into()),
+                found => Fine(format!(
+                    "told: {}",
+                    found.iter().take(20).map(|d| format!("page {} {:?}", d.page + 1, d.damage)).collect::<Vec<_>>().join(", ")
+                )),
+            });
+        }
         let n = page_count(&s, id);
         let pages = sample(n);
         let before: BTreeMap<usize, String> = pages.iter().map(|&p| (p, text(&s, id, p))).collect();
@@ -359,12 +368,31 @@ impl Run {
             let (pictures, was) = (images(&s, id), pixels(&s, id, page));
             let shape = Shape::Redact { quads: vec![rect_quad(rect)], overlay: String::new(), look: OverlayLook::default() };
             let mark = NewAnnotation { page, shape, style: Style::default(), contents: String::new(), author: String::new() };
-            for edit in [Edit::AddAnnotation(mark), Edit::ApplyRedactions { pages: None }] {
-                if let Err(e) = s.apply(id, edit) {
-                    return Refused(e.to_string());
-                }
+            // What shows a comment, link or field, and where, to leave out what goes with a removed one.
+            let listed = |s: &Session| -> Vec<(String, [f64; 4])> {
+                let Some(d) = s.get(id) else { return Vec::new() };
+                let comments = d.info.annotations.iter().filter(|a| a.page == page && a.subtype != "Redact");
+                let fields = d.form.iter().flat_map(|f| f.widgets.iter().filter(|w| w.page == Some(page)).map(|w| (f.name.clone(), w.rect)));
+                comments.map(|a| (a.subtype.clone(), a.rect.map(f64::from))).chain(fields).collect()
+            };
+            if let Err(e) = s.apply(id, Edit::AddAnnotation(mark)) {
+                return Refused(e.to_string());
             }
-            let notices = s.get(id).map(|d| format!("{:?}", d.edit_notices)).unwrap_or_default();
+            let there = listed(&s);
+            let told = match s.redaction_losses(id) {
+                Ok(told) => told,
+                Err(e) => return Refused(e.to_string()),
+            };
+            if let Err(e) = s.apply(id, Edit::ApplyRedactions { pages: None }) {
+                return Refused(e.to_string());
+            }
+            let still = listed(&s);
+            let gone: Vec<[f64; 4]> = there.iter().filter(|a| !still.contains(a)).map(|(_, r)| *r).collect();
+            if !gone.is_empty() && told.comments + told.links + told.fields.len() == 0 {
+                return Wrong(format!("{} comments, links or fields went without a word", gone.len()));
+            }
+            let touched: Vec<[f64; 4]> = gone.into_iter().chain([rect]).collect();
+            let notices = s.get(id).map(|d| format!("{told:?} {:?}", d.edit_notices)).unwrap_or_default();
             let bytes = match self.save(&mut s, id, "redacted.pdf") {
                 Ok(b) => b,
                 Err(e) => return Wrong(e),
@@ -377,7 +405,7 @@ impl Run {
                 Ok(id) => id,
                 Err(e) => return Wrong(e.to_string()),
             };
-            let looks = was.ok().and_then(|was| changed_elsewhere(&again, id, page, &was, &[rect]));
+            let looks = was.ok().and_then(|was| changed_elsewhere(&again, id, page, &was, &touched));
             let Some((_, _, secret, _)) = target else {
                 // Whether a picture lies under the mark is not known here: the reader of the report looks at the drawing.
                 let same = if images(&again, id) == pictures { "unchanged" } else { "changed" };
