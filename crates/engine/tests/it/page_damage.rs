@@ -56,16 +56,41 @@ pub enum Written {
 }
 use Written::{AsItIs, Never};
 
-/// What is wrong, `contents` and `own` for [`document`], and how much of its second page is lost.
-type Damaged = (&'static str, &'static str, Vec<Vec<u8>>, PageDamage, Written);
+/// What is wrong, a [`document`] with it on its second page, and how much of that page is lost.
+type Damaged = (&'static str, Vec<u8>, PageDamage, Written);
+
+/// The table of `file` ([`pdf::build`]) starts here.
+fn table(file: &[u8]) -> usize {
+    file.windows(7).rposition(|w| w == b"xref\n0 ").unwrap()
+}
+
+/// `file` with object `num` called free by the only table it has.
+fn called_free(mut file: Vec<u8>, num: usize) -> Vec<u8> {
+    let table = table(&file);
+    let rows = table + 7 + file[table + 7..].iter().position(|b| *b == b'\n').unwrap() + 1;
+    file[rows + 20 * num..][..18].copy_from_slice(b"0000000000 00001 f");
+    file
+}
+
+/// `file` with an update that frees object `num`, as an editor takes one out: the old bytes stay.
+fn deleted(mut file: Vec<u8>, num: usize) -> Vec<u8> {
+    let (table, section) = (table(&file), file.len());
+    let size = num + 1;
+    file.extend_from_slice(
+        format!("xref\n{num} 1\n0000000000 00001 f \ntrailer\n<< /Size {size} /Root 1 0 R /Prev {table} >>\nstartxref\n{section}\n%%EOF\n")
+            .as_bytes(),
+    );
+    file
+}
 
 pub fn damaged() -> Vec<Damaged> {
+    let called_free = |contents: &str| called_free(document(contents, &[pdf::stream("", SHOWN)]), 10);
     let long: String = (0..400).map(|i| format!("{} {} m {} 200 l S\n", i, i * 7 % 200, i * 13 % 200)).collect();
     let whole = flate(&long);
     let mut torn = whole.clone();
     torn.truncate(whole.len() / 2);
     let coded = |data: &[u8]| pdf::stream("/Filter /FlateDecode", data);
-    vec![
+    let own: Vec<(&str, &str, Vec<Vec<u8>>, PageDamage, Written)> = vec![
         ("an object that is none", "/Contents 10 0 R", vec![b"not a pdf object".to_vec()], PageDamage::Whole, Never),
         ("a list cut short", "/Contents 10 0 R", vec![b"[7 0 R ".to_vec()], PageDamage::Whole, Never),
         ("no stream at all", "/Contents 10 0 R", vec![b"(text)".to_vec()], PageDamage::Whole, AsItIs),
@@ -90,21 +115,28 @@ pub fn damaged() -> Vec<Damaged> {
             PageDamage::Partial,
             AsItIs,
         ),
-    ]
+    ];
+    let mut cases: Vec<Damaged> =
+        own.into_iter().map(|(what, contents, own, damage, written)| (what, document(contents, &own), damage, written)).collect();
+    cases.push(("an object called free that is there", called_free("/Contents 10 0 R"), PageDamage::Whole, Never));
+    cases.push(("one of two called free that is there", called_free("/Contents [7 0 R 10 0 R]"), PageDamage::Partial, Never));
+    cases
 }
 
 #[test]
 fn a_page_with_content_that_cannot_be_read_is_found() {
-    for (what, contents, own, damage, _) in damaged() {
-        assert_eq!(found(document(contents, &own)), [DamagedPage { page: 1, damage }], "{what}");
+    for (what, file, damage, _) in damaged() {
+        assert_eq!(found(file), [DamagedPage { page: 1, damage }], "{what}");
     }
     assert_eq!(found(document("/Contents 10 0 R", &[pdf::stream("", SHOWN)])), [], "a sound page");
 }
 
 /// Pages that are empty, or written in ways a strict reader would frown at, with nothing missing:
-/// what they are, and `contents` and `own` for [`document`].
-pub fn untidy() -> Vec<(&'static str, &'static str, Vec<Vec<u8>>)> {
-    vec![
+/// what they are, and a [`document`] with such a second page.
+pub fn untidy() -> Vec<(&'static str, Vec<u8>)> {
+    let one = |contents: &str, own: Vec<u8>| document(contents, &[own]);
+    let shown = || pdf::stream("", SHOWN);
+    let own: Vec<(&str, &str, Vec<Vec<u8>>)> = vec![
         ("no contents", "", vec![]),
         ("an empty list", "/Contents []", vec![]),
         ("an empty stream", "/Contents 10 0 R", vec![pdf::stream("", "")]),
@@ -129,12 +161,20 @@ pub fn untidy() -> Vec<(&'static str, &'static str, Vec<Vec<u8>>)> {
             vec![pdf::stream("", "BT /F1 24 Tf 20 150 Td"), pdf::stream("", "(Shown) Tj ET")],
         ),
         ("a picture in the content", "/Contents 10 0 R", vec![pdf::stream("", "q 9 0 0 9 9 9 cm BI /W 2 /H 2 /CS /G /BPC 8 ID \x01(<\x02 EI Q")]),
-    ]
+    ];
+    let mut cases: Vec<(&str, Vec<u8>)> = own.into_iter().map(|(what, contents, own)| (what, document(contents, &own))).collect();
+    // What an editor that appends to the file leaves of content it took out.
+    cases.push(("content deleted by an update", deleted(one("/Contents 10 0 R", shown()), 10)));
+    cases.push(("one of two deleted by an update", deleted(one("/Contents [7 0 R 10 0 R]", shown()), 10)));
+    cases.push(("a free number with nothing there", deleted(document("/Contents 10 0 R", &[]), 10)));
+    cases.push(("an empty stream called free", called_free(one("/Contents 10 0 R", pdf::stream("", "")), 10)));
+    cases.push(("null called free", called_free(one("/Contents 10 0 R", b"null".to_vec()), 10)));
+    cases
 }
 
 #[test]
 fn pages_that_are_empty_or_untidy_but_whole_are_not_called_damaged() {
-    for (what, contents, own) in untidy() {
-        assert_eq!(found(document(contents, &own)), [], "{what}");
+    for (what, file) in untidy() {
+        assert_eq!(found(file), [], "{what}");
     }
 }

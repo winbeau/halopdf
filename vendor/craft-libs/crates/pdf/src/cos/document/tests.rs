@@ -1348,6 +1348,35 @@ fn an_object_freed_by_an_update_stays_freed_when_the_table_is_repaired() {
     assert_eq!(doc.xref_entry(5), Some(XrefEntry::Free { next_generation: 1 }));
 }
 
+/// A table that calls an object free although it is in the file, and no update took it out, is not
+/// the same as a deletion. Both read as null.
+#[test]
+fn an_object_called_free_from_the_start_is_told_from_a_deleted_one() {
+    let bodies =
+        ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>", "(held)", "null", "<< /Length 0 >>\nstream\n\nendstream"];
+    let sound = build(&bodies, "/Root 1 0 R");
+    let table = find(&sound, b"xref\n0 6\n", 0, sound.len()).unwrap();
+    let mut contradicted = sound.clone();
+    for num in 3..6 {
+        let row = table + 9 + 20 * num;
+        contradicted[row..row + 18].copy_from_slice(b"0000000000 00001 f");
+    }
+    let mut deleted = sound.clone();
+    let section = deleted.len();
+    deleted.extend_from_slice(
+        format!("xref\n3 1\n0000000000 00001 f \n9 1\n0000000000 00001 f \ntrailer\n<< /Size 10 /Root 1 0 R /Prev {table} >>\nstartxref\n{section}\n%%EOF\n")
+            .as_bytes(),
+    );
+    let held = |bytes: &[u8]| {
+        let doc = Document::open(Arc::new(bytes.to_vec())).unwrap();
+        assert!(!doc.reconstructed());
+        (1..12).filter(|num| doc.holds_freed_object(*num)).inspect(|num| assert_eq!(*doc.try_get(*num).unwrap(), Object::Null)).collect::<Vec<_>>()
+    };
+    assert_eq!(held(&sound), [0; 0], "nothing is free");
+    assert_eq!(held(&contradicted), [3], "4 is null and 5 has no data");
+    assert_eq!(held(&deleted), [0; 0], "3 was taken out by the update, and 9 never was there");
+}
+
 /// Repairing a damaged table fills only the numbers the damage leaves out: an old body of a
 /// number no section lists, under an oversized `/Size`, stays a null object.
 #[test]

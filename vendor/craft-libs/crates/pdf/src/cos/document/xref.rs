@@ -197,6 +197,14 @@ impl XrefIndex {
         }
     }
 
+    /// Whether any section lists `num` in use, the older ones included. `None` when the index was
+    /// read into one map, which keeps only the newest entry of each number.
+    pub(super) fn ever_in_use(&self, num: u32, file: &[u8]) -> Option<bool> {
+        let Self::Compact { revisions, .. } = self else { return None };
+        let in_use = |entry| matches!(entry, Some(XrefEntry::InFile { .. } | XrefEntry::InStream { .. }));
+        Some(revisions.iter().any(|revision| in_use(revision.lookup(num, file))))
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         match self {
             Self::Compact { has_entries, .. } => !has_entries,

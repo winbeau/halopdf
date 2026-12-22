@@ -6,7 +6,7 @@ use std::sync::Arc;
 use halopdf_engine::sign::{DigitalId, SignError, TimestampAuthority, dss::Evidence};
 use halopdf_engine::{CombineSource, DamagedPage, DocId, Edit, EditError, FieldConflicts, Protection, Session, SignOptions, SplitBy, optimize};
 
-use crate::page_damage::{Written, damaged, document, found_in, untidy};
+use crate::page_damage::{Written, damaged, found_in, untidy};
 use crate::support::pdf;
 
 /// `/Contents` of page 2 as the damaged member itself, and as an array with the member as a piece.
@@ -226,8 +226,8 @@ fn new_files(bytes: &Arc<Vec<u8>>) -> Vec<NewFile> {
 /// passes for an empty page.
 #[test]
 fn a_new_file_keeps_the_damage_of_its_pages_or_is_refused() {
-    for (what, contents, own, damage, written) in damaged() {
-        let bytes = Arc::new(document(contents, &own));
+    for (what, bytes, damage, written) in damaged() {
+        let bytes = Arc::new(bytes);
         for (way, page, password, file) in new_files(&bytes) {
             match (written, file) {
                 (Written::AsItIs, Ok(file)) => assert_eq!(found_in(&file, password), [DamagedPage { page, damage }], "{what}: {way}"),
@@ -253,8 +253,8 @@ fn a_new_file_keeps_the_damage_of_its_pages_or_is_refused() {
 
 #[test]
 fn pages_that_are_empty_or_untidy_but_whole_are_written() {
-    for (what, contents, own) in untidy() {
-        for (way, _, password, file) in new_files(&Arc::new(document(contents, &own))) {
+    for (what, bytes) in untidy() {
+        for (way, _, password, file) in new_files(&Arc::new(bytes)) {
             let file = file.unwrap_or_else(|e| panic!("{what}: {way}: {e}"));
             assert_eq!(found_in(&file, password), [], "{what}: {way}");
         }

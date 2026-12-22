@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use super::reader::find;
+use super::reader::{find, object_headers};
 use super::state::{
     LENGTHS, LoadGuard, Noted, ObjStm, ObjectNotes, ObjectReader, ReadFrame, ReadState, ScanLengths, Slot, SourceIdentity, held_bytes, loaded_bytes,
     loading, note_overlay_read, note_read, objstm_member, overlay_reads,
@@ -204,6 +204,31 @@ impl Document {
     /// Where object `num` is stored in the file (ignoring unsaved edits).
     pub fn xref_entry(&self, num: u32) -> Option<XrefEntry> {
         self.entries.lookup(num, &self.data)
+    }
+
+    /// Whether the file still holds something as object `num` although its cross-reference data
+    /// calls the number free, and always has: no section lists it in use. Such a table contradicts
+    /// its file. [`Self::get`] goes by the table and reads null, so whatever refers to the object
+    /// lacks it.
+    ///
+    /// An update that frees an object an older section lists is no contradiction, though the bytes
+    /// are still there: that is how an editor removes one. Neither is an object that is null or an
+    /// empty stream. `false` also when the sections of a file with several can't be told apart.
+    /// The file is searched once, on the first call that gets that far. Unsaved edits are ignored.
+    pub fn holds_freed_object(&self, num: u32) -> bool {
+        if !matches!(self.xref_entry(num), Some(XrefEntry::Free { .. })) {
+            return false;
+        }
+        if self.entries.ever_in_use(num, &self.data).unwrap_or(self.revisions.len() > 1) {
+            return false;
+        }
+        let headers = self.headers.get_or_init(|| object_headers(&self.data).into_iter().map(|(num, offset, ..)| (num, offset)).collect());
+        let Some(offset) = headers.get(&num).and_then(|offset| usize::try_from(*offset).ok()) else { return false };
+        match parse_indirect_shared(&self.data, offset, &|r| self.stream_length(r), &self.endstreams) {
+            Ok((_, Object::Null)) => false,
+            Ok((_, Object::Stream(s))) => !s.raw.is_empty(),
+            _ => true,
+        }
     }
 
     /// Cross-reference entries this reader did not take at face value, as (byte offset of the
