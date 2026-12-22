@@ -60,6 +60,15 @@ fn has_replace_field(h: &Harness<'static, HaloPdfApp>) -> bool {
     h.query_by_role_and_label(egui::accesskit::Role::TextInput, REPLACE_WITH).is_some()
 }
 
+/// The find bar's Replace button: the one on the row of its Replace with field, as the ribbon's Edit page has a
+/// Replace command of the same name.
+fn find_bar_replace<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'h> {
+    let row = h.get_by_role_and_label(egui::accesskit::Role::TextInput, REPLACE_WITH).rect();
+    h.query_all_by_label("Replace")
+        .find(|n| row.y_range().contains(n.rect().center().y))
+        .expect("the find bar has a Replace button on the row of its Replace with field")
+}
+
 #[test]
 fn replace_all_from_the_find_bar_is_one_undo_step() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
@@ -141,7 +150,7 @@ fn replace_changes_the_highlighted_match() {
     h.state_mut().views[0].find.as_mut().unwrap().replacement = "dog".into();
     h.state_mut().views[0].go_to_match(1);
     h.run_steps(8);
-    h.get_by_label("Replace").click();
+    find_bar_replace(&h).click();
     h.run_steps(4);
     assert_eq!(texts(&h), ["cat and dog", "a cat"]);
     let s = h.state();

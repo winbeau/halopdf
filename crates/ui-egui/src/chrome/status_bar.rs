@@ -26,6 +26,9 @@ const STATUS_PANELS: &[(RightPanel, &str, &str)] = &[
     (RightPanel::Attachments, "paperclip", "Attachments"),
 ];
 
+/// The narrowest the page box is, in points: the room of two digits.
+const PAGE_FIELD_MIN_WIDTH: f32 = 42.0;
+
 /// Render the bottom status bar inside `AppShell::status`.
 pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let Some((index, id)) = app.active_ids() else { return };
@@ -50,6 +53,18 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let mut panel_choice: Option<Option<RightPanel>> = None;
     let current_canvas = view.canvas_view();
     let field_height = Env::of(ui).tokens.size.control.sm.max(20.0);
+    // The page box has the room of the widest number it shows (the page's label or the page count), so that a
+    // four-digit page number is not cut off. It is never narrower than it was for a short document.
+    let page_field_width = {
+        let (body, gap) = {
+            let env = Env::of(ui);
+            (env.tokens.typography.body.size, env.tokens.space.gap.item)
+        };
+        let count = page_count.to_string();
+        let widest = if label.chars().count() > count.chars().count() { label.to_owned() } else { count };
+        let text = ui.fonts_mut(|fonts| fonts.layout_no_wrap(widest, egui::FontId::proportional(body), egui::Color32::PLACEHOLDER).size().x);
+        (text + 2.0 * gap).max(PAGE_FIELD_MIN_WIDTH)
+    };
 
     Bar::new(tl!("Status"), BarKind::Status)
         .trailing(|ui, _| {
@@ -79,7 +94,7 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             IconButton::command(IconId::new("chevron_up"), "view.previous_page").show(ui);
             let reselect = std::mem::take(&mut view.page_input_reselect);
             let input_id = view.page_input_id();
-            let (field_rect, _) = ui.allocate_exact_size(egui::vec2(42.0, field_height), egui::Sense::hover());
+            let (field_rect, _) = ui.allocate_exact_size(egui::vec2(page_field_width, field_height), egui::Sense::hover());
             let edit = TextField::new("Current page", Bind::bound(&mut view.page_input))
                 .id(input_id)
                 .centred()

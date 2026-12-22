@@ -87,6 +87,9 @@ pub struct PendingWindow {
     pub center: bool,
     /// Frames left to wait for the document to be laid out before giving up.
     pub frames_left: u8,
+    /// The document area's size, in whole points, and the frame that saw it: the window is sized once the next frame
+    /// sees the same, because bars that measure themselves on their first frames (the ribbon of a first tab) change it.
+    pub seen_area: Option<([i32; 2], u64)>,
 }
 
 /// What the window looks like now, as the windowing layer reports it (points).
@@ -202,7 +205,7 @@ impl crate::HaloPdfApp {
         }
         // A browser page can't resize or move its window.
         if !cfg!(target_arch = "wasm32") && activate && only_document && !self.full_screen() && (v.fit_window || v.center_window) {
-            self.pending_window = Some(PendingWindow { doc, fit: v.fit_window, center: v.center_window, frames_left: 30 });
+            self.pending_window = Some(PendingWindow { doc, fit: v.fit_window, center: v.center_window, frames_left: 30, seen_area: None });
         }
     }
 
@@ -239,7 +242,15 @@ impl crate::HaloPdfApp {
         let Some(view) = self.views.get(index) else { return };
         let area = view.viewport_rect();
         let page = self.session.get(id).and_then(|d| view.first_page_now(&d.info));
-        let Some(page) = page.filter(|_| area.is_positive()) else {
+        // The area counts once an earlier frame saw the same one: the first frame with a document has no ribbon yet, so
+        // its area is taller than the one the page ends up in. (A frame's passes all see the same layout.)
+        let area_now = [area.width().round() as i32, area.height().round() as i32];
+        let frame = ctx.cumulative_frame_nr();
+        let settled = matches!(pending.seen_area, Some((seen, at)) if seen == area_now && at < frame);
+        if !matches!(pending.seen_area, Some((seen, _)) if seen == area_now) {
+            pending.seen_area = Some((area_now, frame));
+        }
+        let Some(page) = page.filter(|_| area.is_positive() && settled) else {
             if let Some(left) = pending.frames_left.checked_sub(1) {
                 pending.frames_left = left;
                 self.pending_window = Some(pending);

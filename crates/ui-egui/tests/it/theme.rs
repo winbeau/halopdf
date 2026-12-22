@@ -70,7 +70,7 @@ fn assert_theme(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient, prefere
 /// A click on the title bar's theme button cycles Light, Dark, System.
 fn click_toolbar(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
     // The button, not the tip that shows while the pointer is still over it from the last click.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, &format!("Display theme: {label}")).click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &format!("Theme: {label}")).click();
     h.run_steps(3);
 }
 
@@ -229,7 +229,7 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
         h.run_steps(3);
     }
     let (mut h, c) = harness();
-    h.get_by_label("Display theme: Use system setting").click_secondary();
+    h.get_by_label("Theme: Use system setting").click_secondary();
     h.run_steps(4);
     h.get_by_label("Appearance settings…").click();
     h.run_steps(10);

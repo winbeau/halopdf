@@ -106,7 +106,11 @@ fn a_pinned_folder_lists_its_newest_pdfs_on_home() {
     let folder = dir.path();
     let picked = Picked::Paths(vec![PathBuf::from(&folder)]);
     let mut s = session(ScriptedFiles::answering([picked]), |_| {});
-    s.h.get_by_label("Pin Folder…");
+    // Home lists a folder only once one is pinned; the way to pin one is File ▸ Pin folder to Home….
+    crate::support::open_menu(&mut s.h, "File");
+    crate::support::menu_row(&s.h, "Pin folder to Home…");
+    s.h.key_press(egui::Key::Escape);
+    s.h.run_steps(2);
     assert!(s.h.execute("file.pin_folder"));
     s.settle();
     assert_eq!(s.h.state().pinned.folders, std::slice::from_ref(&folder));

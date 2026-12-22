@@ -447,6 +447,12 @@ fn invalid_ranges_are_explained_in_the_preview() {
     assert!(h.preview_says_why(1), "the preview says why");
 }
 
+/// The button named `label` that is on screen: the title bar's and the ribbon's Print are in the tree behind the dialog,
+/// hidden, under the dialog button's name.
+fn shown_button<'h>(h: &'h Rig, label: &'h str) -> egui_kittest::Node<'h> {
+    h.get_all_by_role_and_label(Role::Button, label).find(|n| !n.accesskit_node().is_hidden()).expect("the button is on screen")
+}
+
 #[test]
 fn print_is_disabled_while_the_page_range_is_invalid() {
     let mut h = harness();
@@ -459,10 +465,10 @@ fn print_is_disabled_while_the_page_range_is_invalid() {
         h.settle();
         h.set("range", json!("7"));
         h.run_steps(3);
-        assert!(h.get_by_role_and_label(Role::Button, action).accesskit_node().is_disabled(), "an out-of-range page range disables {action}");
+        assert!(shown_button(&h, action).accesskit_node().is_disabled(), "an out-of-range page range disables {action}");
         h.set("range", json!("1"));
         h.run_steps(3);
-        assert!(!h.get_by_role_and_label(Role::Button, action).accesskit_node().is_disabled(), "a valid range enables {action}");
+        assert!(!shown_button(&h, action).accesskit_node().is_disabled(), "a valid range enables {action}");
     }
 }
 

@@ -12,9 +12,20 @@ fn harness(size: egui::Vec2) -> Harness<'static, HaloPdfApp> {
         {
             let mut app = crate::control::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
+            // A new window keeps the Tools pane closed (the ribbon holds the tools); this is about the pane.
+            crate::support::open_tools(&mut app);
             app
         }
     });
+    h.run_steps(8);
+    h
+}
+
+/// The window with a document open, whose tab strip and ribbon are part of the chrome.
+fn harness_with_document(size: egui::Vec2) -> Harness<'static, HaloPdfApp> {
+    let mut h = harness(size);
+    let ctx = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx, "doc.pdf", None, fixture(2)).unwrap();
     h.run_steps(8);
     h
 }
@@ -31,19 +42,16 @@ fn the_all_tools_heading_aligns_with_its_list_on_home() {
 
 #[test]
 fn at_the_minimum_width_the_menus_the_modes_and_search_stay_reachable() {
-    let h = harness(egui::vec2(MIN_WINDOW_SIZE[0], MIN_WINDOW_SIZE[1]));
+    let h = harness_with_document(egui::vec2(MIN_WINDOW_SIZE[0], MIN_WINDOW_SIZE[1]));
     let window = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(MIN_WINDOW_SIZE[0], MIN_WINDOW_SIZE[1]));
-    let search = h.get_by_label("Find tools and commands").rect();
+    // The title bar's search button shows its words only when there is room; the button is there whatever the width.
+    let search = h.get_by_role_and_label(Role::Button, "Search").rect();
     assert!(window.contains_rect(search), "command search is inside the window: {search:?}");
-    // The strip shows the current mode whatever the room; the rest fit or fold into its overflow.
-    // The tool panel is headed by a tab of the same name ("All tools"), so take the strip's: the topmost.
-    let mode = h
-        .get_all_by_role_and_label(Role::Tab, "All tools")
-        .map(|t| t.rect())
-        .min_by(|a, b| a.top().total_cmp(&b.top()))
-        .expect("the mode strip's current tab");
-    assert!(window.contains_rect(mode), "the current mode is inside the window: {mode:?}");
-    assert!(!mode.intersects(search), "the mode strip and the search do not overlap: {mode:?} {search:?}");
+    // The modes are the ribbon's tabs now: the strip shows the current tab whatever the room, and the rest fit or
+    // fold into its overflow.
+    let mode = crate::support::ribbon_tab(&h, "Home").rect();
+    assert!(window.contains_rect(mode), "the current tab is inside the window: {mode:?}");
+    assert!(!mode.intersects(search), "the ribbon strip and the search do not overlap: {mode:?} {search:?}");
     // The menu bar folds the titles that don't fit into "⋯", or all of them into one "Menu" when not
     // even the first fits (craft-menu's `MenuBarUi`). macOS's system font is wider, and at this width
     // the bar is the "Menu" button there; a real macOS window has the native menu bar instead.

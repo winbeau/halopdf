@@ -82,15 +82,18 @@ fn at_zero_opening_a_file_records_nothing() {
 fn at_zero_home_has_no_recent_section() {
     let h = harness(0, &[]);
     assert!(h.query_by_label("Recent").is_none(), "no heading");
-    assert!(h.query_by_label_contains("Files you open in HaloPDF appear here").is_none(), "and no promise of a list");
-    h.get_by_label_contains("HaloPDF works offline");
+    assert!(h.query_by_label_contains("The files you open are listed here").is_none(), "and no promise of a list");
+    assert!(h.query_by_label("Drop a PDF here to open it").is_none(), "nor an empty-list card");
+    // The rest of Home is still there (its footer line that said so is gone).
+    h.get_by_role_and_label(egui::accesskit::Role::Heading, "Tools");
 }
 
 #[test]
 fn above_zero_an_empty_list_still_says_what_it_is_for() {
     let h = harness(1, &[]);
-    h.get_by_role_and_label(egui::accesskit::Role::Heading, "Recent");
-    h.get_by_label_contains("Files you open in HaloPDF appear here");
+    // An empty list is a card that says what it is for, in place of the "Recent" heading.
+    h.get_by_label("Drop a PDF here to open it");
+    h.get_by_label_contains("The files you open are listed here");
 }
 
 #[test]

@@ -429,6 +429,12 @@ fn tags_panel_marks_a_leaf_tag_as_an_artifact() {
     h.run_steps(2);
     h.get_by_label("Figure · 7").click();
     h.run_steps(1);
+    // The button sits below the tag's properties in the scrolling panel, and scrolling to it brings all of it into
+    // the panel: above the status bar, not under it.
+    h.get_by_label("Mark as artifact").scroll_to_me();
+    h.run_steps(2);
+    let (panel, button) = (h.get_by_role_and_label(Role::TabPanel, "Tags").rect(), h.get_by_label("Mark as artifact").rect());
+    assert!(panel.contains_rect(button), "the button is fully in view once scrolled to: {button:?} in the panel {panel:?}");
     h.get_by_label("Mark as artifact").click();
     h.run_steps(3);
     let s = h.state();

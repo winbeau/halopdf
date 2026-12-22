@@ -176,7 +176,7 @@ fn services() -> AppServices {
 /// The app with `pdf` open at `zoom` percent and its first frames run. The left panel stays
 /// open only where a test places the page relative to the window's chrome.
 fn open(pdf: Vec<u8>, zoom: &'static str, left_open: bool) -> Harness<'static, HaloPdfApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "test" }).build();
@@ -527,11 +527,10 @@ fn a_paragraph_edge_resizes_wherever_it_shows_the_resize_cursor() {
 /// A link beside the open palette shows no tip: tips draw above the palette.
 #[test]
 fn link_tip_stays_off_while_the_palette_is_open() {
-    use egui_kittest::kittest::Queryable;
     let mut h = open(link_pdf(), "300", false);
     h.state_mut().palette_open = true;
     h.run_steps(4);
-    let palette = h.query_all_by_label("Find tools and commands").map(|n| n.rect()).reduce(|a, b| a.union(b)).expect("palette shown");
+    let palette = crate::support::palette(&h).rect();
     let beside = [60.0, 100.0, 150.0, 200.0, 240.0]
         .into_iter()
         .flat_map(|x| [305.0, 325.0, 345.0].map(|y| at(&h, x, y)))

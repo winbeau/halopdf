@@ -305,6 +305,7 @@ fn unsupported_membership_keeps_popup_replies_after_save_and_reopen() {
 }
 
 /// Undrawable text in a retained reply must not block an unrelated drawable annotation.
+/// The sample is a noncharacter, which no face has a glyph for (the private-use area is not one: Inter has glyphs there).
 #[test]
 fn unsupported_membership_keeps_undrawable_reply_without_refusing_flatten() {
     for marked_appearance in [false, true] {
@@ -314,13 +315,13 @@ fn unsupported_membership_keeps_undrawable_reply_without_refusing_flatten() {
         reply.remove(b"OC");
         reply.set(b"Subtype".to_vec(), Object::Name(b"FreeText".to_vec()));
         reply.set(b"IRT".to_vec(), Object::Ref(root));
-        reply.set(b"Contents".to_vec(), Object::String(halopdf_cos::PdfString::text("漢")));
+        reply.set(b"Contents".to_vec(), Object::String(halopdf_cos::PdfString::text("\u{fdd0}")));
         if marked_appearance {
-            halopdf_fonts::set_undrawn_mark(&mut reply, Some('漢'));
+            halopdf_fonts::set_undrawn_mark(&mut reply, Some('\u{fdd0}'));
         } else {
             reply.remove(b"AP");
         }
-        assert_eq!(halopdf_annot::appearance::undrawable_text(&reply).map(|(_, c)| c), Some('漢'));
+        assert_eq!(halopdf_annot::appearance::undrawable_text(&reply).map(|(_, c)| c), Some('\u{fdd0}'));
         let reply = doc.add(Object::Dict(reply));
         let mut drawable = doc.get(root).as_dict().unwrap().clone();
         drawable.remove(b"OC");

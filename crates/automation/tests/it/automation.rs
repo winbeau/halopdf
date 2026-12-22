@@ -6074,9 +6074,20 @@ fn creating_from_text_refuses_what_the_font_cannot_draw() {
     // WinAnsi characters, line breaks and tabs are still fine.
     let d = ok(&mut a, "doc_create", json!({ "from": "text", "text": "Price: 5 € at café\r\n\tnext\u{c}page two" }))["doc"].as_u64().unwrap();
     assert_eq!(page_text(&mut a, d).len(), 2);
-    // #959: page_add_text refuses it too.
+    // #959: page_add_text refuses what no face draws too, naming it (a noncharacter has a glyph in no face),
+    // and changes nothing.
     let doc = ok(&mut a, "doc_create", json!({ "from": "blank" }))["doc"].as_u64().unwrap();
-    refused(a.call("page_add_text", &json!({ "doc": doc, "page": 1, "text": "ABC 제안서 시험", "at": [20, 20] })));
+    match a.call("page_add_text", &json!({ "doc": doc, "page": 1, "text": "ABC \u{fdd0}", "at": [20, 20] })) {
+        Err(ToolError::InvalidArgs(m) | ToolError::Failed(m)) => assert!(m.contains("U+FDD0"), "{m}"),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    // Korean is drawn from the craft-fonts Korean face; a build without it refuses it by name, as above.
+    let korean = a.call("page_add_text", &json!({ "doc": doc, "page": 1, "text": "ABC 제안서 시험", "at": [20, 20] }));
+    if halopdf_fonts::cjk_has('제') {
+        assert!(korean.is_ok(), "{korean:?}");
+    } else {
+        refused(korean);
+    }
 }
 
 #[test]
@@ -8738,11 +8749,25 @@ fn text_the_standard_fonts_cannot_draw_is_never_silent_through_tools() {
     assert_eq!(fields["fields"][0]["value"], "张三", "{fields}");
     let out = ok(&mut a, "form_add_field", json!({ "doc": doc, "page": 1, "type": "button", "rect": [20, 60, 120, 82], "caption": "提交" }));
     warned(&out, &["\"提\" (U+63D0)"]);
-    // Comments and Fill & Sign text: kept, and said.
+    // Comments and Fill & Sign text: a text box draws what a craft-fonts face has (Chinese), with nothing to say;
+    // what no face has is kept as typed, and said. A noncharacter has a glyph in no face.
+    let chinese = halopdf_fonts::cjk_has('欢') && halopdf_fonts::cjk_has('迎');
     let out = ok(&mut a, "comment_add", json!({ "doc": doc, "page": 1, "type": "textbox", "rect": [10, 200, 190, 240], "contents": "欢迎" }));
-    warned(&out, &["a comment on page 1", "\"欢\" (U+6B22)", "every viewer"]);
+    if chinese {
+        assert!(out.get("warnings").is_none(), "{out}");
+    } else {
+        warned(&out, &["a comment on page 1", "\"欢\" (U+6B22)", "every viewer"]);
+    }
+    let out = ok(&mut a, "comment_add", json!({ "doc": doc, "page": 1, "type": "textbox", "rect": [10, 250, 190, 290], "contents": "\u{fdd0}" }));
+    warned(&out, &["a comment on page 1", "(U+FDD0)", "every viewer"]);
     let out = ok(&mut a, "fill_sign_add", json!({ "doc": doc, "page": 1, "type": "text", "at": [20, 300], "text": "签名" }));
-    warned(&out, &["U+7B7E"]);
+    if chinese && halopdf_fonts::cjk_has('签') && halopdf_fonts::cjk_has('名') {
+        assert!(out.get("warnings").is_none(), "{out}");
+    } else {
+        warned(&out, &["U+7B7E"]);
+    }
+    let out = ok(&mut a, "fill_sign_add", json!({ "doc": doc, "page": 1, "type": "text", "at": [20, 330], "text": "\u{fdd1}" }));
+    warned(&out, &["U+FDD1"]);
     // A sticky note draws an icon, not its text: nothing to say.
     let out = ok(&mut a, "comment_add", json!({ "doc": doc, "page": 1, "type": "note", "at": [40, 40], "contents": "签名 OK", "author": "Ada" }));
     assert!(out.get("warnings").is_none(), "{out}");

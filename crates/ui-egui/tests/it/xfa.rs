@@ -167,6 +167,8 @@ fn xfa_check_box_and_radio_clicks_run_their_click_scripts_in_the_app() {
 #[test]
 fn xfa_buttons_run_their_scripts_in_the_app() {
     let mut h = open(halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::scripted_template()));
+    // The whole page is in the window: at the width-fitting zoom the second button lies under the status bar.
+    h.state_mut().set_option(&egui::Context::default(), "zoom", "100").unwrap();
     crate::support::settle(&mut h);
     let names = |h: &Harness<'static, HaloPdfApp>| {
         let s = h.state();

@@ -11193,6 +11193,22 @@ fn print_preview_excludes_installed_fonts_without_poisoning_viewer_cache() {
     }
 }
 
+/// hayro caches a font by its PDF dictionary, not by the resolver that found it, so a print preview that
+/// shares the viewer's settings and cache can show an installed face even with the output resolver set.
+/// Whenever the viewer may draw installed fonts a preview takes settings and a cache of its own, with or
+/// without print layers or script state to apply; and it has them without installed fonts too when
+/// the layers or the state differ. (The installed face itself is checked by the test above, on a machine
+/// that has one.)
+#[test]
+fn print_preview_leaves_the_viewer_settings_whenever_installed_fonts_are_on() {
+    let on_screen = RenderConfig::default().on_screen();
+    assert!(on_screen.system_fonts);
+    assert!(super::print_differs_from_viewer(&on_screen, false, false), "installed fonts alone are not the output's");
+    assert!(!super::print_differs_from_viewer(&RenderConfig::default(), false, false), "nothing differs: the viewer's settings serve");
+    assert!(super::print_differs_from_viewer(&RenderConfig::default(), true, false), "layers of its own");
+    assert!(super::print_differs_from_viewer(&RenderConfig::default(), false, true), "script state the viewer shows");
+}
+
 /// A malformed token in a content stream used to end the stream there, so the renderer, text
 /// extraction, Find and search-based redaction lost the rest of the page while the edit
 /// reader, MuPDF and pdftotext read it (#3565, #3568). Each token below is now stepped over.
