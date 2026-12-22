@@ -1,8 +1,8 @@
 {
 "summary": {
-"commit": "892b4ee",
+"commit": "958ec8d",
 "bins": 65,
-"passed": 8005,
+"passed": 8007,
 "failed": 0,
 "ignored": 34
 },
@@ -2440,6 +2440,8 @@
 "printer_marks::marks_that_cannot_fit_fail_before_the_print_runs",
 "printer_marks::marks_that_turn_a_page_landscape_turn_its_sheets_too",
 "redact_drawings::drawings_look_the_same_outside_an_applied_mark",
+"redact_losses::marks_that_take_nothing_else_have_nothing_to_tell",
+"redact_losses::what_redacting_takes_whole_is_told_before_it_is_done",
 "redact_search::find_and_redact_removes_text_after_a_q_q_inside_its_text_object",
 "redact_search::find_and_redact_removes_text_drawn_after_a_form_with_stray_q",
 "redact_search::redact_apply_refuses_unreadable_annotations_then_recovers",
