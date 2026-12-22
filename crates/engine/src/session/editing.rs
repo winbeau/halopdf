@@ -6,10 +6,15 @@ use super::{
     render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices,
 };
 use crate::page_damage::working_file;
-use crate::{EditNotice, MarkKind, print_preview_layers};
+use crate::{EditNotice, MarkKind, print_preview_layers, scan_text};
 
 /// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft.
-fn prepare_ocr_text_edit(editor: &mut crate::history::Editor, info: &halopdf_render::DocInfo, edit: Edit) -> Option<Edit> {
+fn prepare_ocr_text_edit(
+    editor: &mut crate::history::Editor,
+    info: &halopdf_render::DocInfo,
+    (scans, generation): (&scan_text::Cache, u64),
+    edit: Edit,
+) -> Option<Edit> {
     // Rewriting an OCR word (invisible text over a scan) also hides the scanned word: cover it
     // in the paper's colour and draw the new text in the ink's.
     Some(match edit {
@@ -19,15 +24,23 @@ fn prepare_ocr_text_edit(editor: &mut crate::history::Editor, info: &halopdf_ren
             if style.cover.is_none()
                 && let Some(info) = info.pages.get(page)
                 && let Some(b) = editor.text_blocks(page).ok().and_then(|b| b.get(block).filter(|b| b.invisible).cloned())
-                && let Some((paper, ink)) = guard(|| scan_colours::sample(&editor.cos, info, page, &b)).ok().flatten()
             {
-                style.cover = Some(paper);
-                style.color = style.color.or(Some(ink));
-                // A text edit alone leaves the words it doesn't change as the scan shows them.
-                style.changed_words_only = plain;
                 // Nothing to redraw: leave undo history and the dirty flag alone.
                 if plain && b.same_words(&text) {
                     return None;
+                }
+                // With the text alone changed, the scan's own letters say it.
+                if plain
+                    && let Some(scan) = scan_text::job(scans.clone(), generation, editor.cos.clone(), info.clone(), page, block)(&mut |_| ())
+                    && let Some(set) = scan.compose(&text)
+                {
+                    return Some(Edit::RedrawScannedText { page, block, words: set.words, patch: set.patch });
+                }
+                if let Some((paper, ink)) = guard(|| scan_colours::sample(&editor.cos, info, page, &b)).ok().flatten() {
+                    style.cover = Some(paper);
+                    style.color = style.color.or(Some(ink));
+                    // A text edit alone leaves the words it doesn't change as the scan shows them.
+                    style.changed_words_only = plain;
                 }
             }
             Edit::EditTextBlock { page, block, text, style }
@@ -101,7 +114,7 @@ impl Session {
         if let Some(p) = editor.cos.permissions() {
             check_permission(&edit, &p)?;
         }
-        let Some(edit) = prepare_ocr_text_edit(editor, &doc.info, edit) else {
+        let Some(edit) = prepare_ocr_text_edit(editor, &doc.info, (&doc.scan_texts, doc.generation), edit) else {
             return Ok(None);
         };
         // Nothing to bake: leave undo history and the dirty flag alone.

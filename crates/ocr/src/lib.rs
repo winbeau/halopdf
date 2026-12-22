@@ -1,9 +1,10 @@
 //! halopdf-ocr — Scan & OCR ▸ Recognize text (L4).
 //!
-//! The caller renders a page to pixels ([`OcrImage`]) and hands it to a [`Recognizer`]. Two
-//! engines exist: the pure-Rust `OcrsRecognizer` (ocrs, MIT/Apache-2.0, with its pre-trained
-//! models, CC-BY-SA-4.0, fetched by `cargo xtask models`; see ATTRIBUTION.toml) and — off the
-//! web — `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
+//! The caller renders a page to pixels ([`OcrImage`]) and hands it to a [`Recognizer`]. The
+//! built-in one is [`PpOcr`] (PP-OCRv6 small, Apache-2.0), or, where its models are not installed
+//! and on the web, `OcrsRecognizer` (ocrs, MIT/Apache-2.0, with its pre-trained models,
+//! CC-BY-SA-4.0); `cargo xtask models` fetches both (see ATTRIBUTION.toml). Off the web there is
+//! also `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
 //! process. `merge` combines two engines' readings (ROVER), `preprocess` cleans the raster up
 //! between rendering and recognition, and [`text_layer`] turns words placed in user space into
 //! page content: invisible text (rendering mode 3) over each word, so the page becomes a
@@ -14,8 +15,8 @@
 //! searchable layer uses empty Type3 programs and ToUnicode maps, preserving Unicode without
 //! display fonts. WinAnsi-only invisible text keeps the standard Helvetica layout here.
 //!
-//! The ocrs models read the Latin alphabet (English and other languages written without
-//! accents); Tesseract (the `tesseract` module, off the web build) reads whatever its installed
+//! PP-OCRv6 reads Chinese, Japanese and the Latin alphabet with accents, the ocrs models English
+//! only; Tesseract (the `tesseract` module, off the web build) reads whatever its installed
 //! language packs cover.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
@@ -24,6 +25,7 @@ pub mod confidence;
 pub mod merge;
 mod ocrs;
 mod pitch;
+mod ppocr;
 pub mod preprocess;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tesseract;
@@ -31,9 +33,30 @@ mod tiles;
 
 pub use confidence::{ConfidenceBand, band_for, is_suspect, low_confidence};
 pub use merge::{MergeStrategy, StrategyOutcome, mean_confidence, recognize_with_strategy, rover_merge};
-pub use ocrs::{
-    ALPHABET, DETECTION_MODEL, DETECTION_MODEL_SHA256, LANGUAGES, Models, Ocr, OcrsRecognizer, RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256,
-};
+pub use ocrs::{ALPHABET, DETECTION_MODEL, DETECTION_MODEL_SHA256, Models, Ocr, OcrsRecognizer, RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256};
+
+pub use ppocr::PpOcr;
+
+/// The languages text can be read in (ISO 639-1): those of [`PpOcr`], which tells them apart by
+/// itself. The [`OcrsRecognizer`] that stands in for it reads the first only.
+pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("zh", "Chinese"), ("ja", "Japanese")];
+
+/// Whether the built-in engine's models are installed.
+pub fn installed() -> bool {
+    PpOcr::installed() || Models::find().is_some()
+}
+
+/// The built-in engine: [`PpOcr`], or [`OcrsRecognizer`] where only its models are installed.
+pub fn builtin() -> Result<std::sync::Arc<dyn Recognizer>, OcrError> {
+    match PpOcr::find() {
+        Ok(engine) => Ok(std::sync::Arc::new(engine)),
+        Err(why) => match OcrsRecognizer::find() {
+            Ok(engine) => Ok(std::sync::Arc::new(engine)),
+            Err(OcrError::NoModels) => Err(why),
+            Err(other) => Err(other),
+        },
+    }
+}
 
 pub use halopdf_fonts::TextPlan;
 pub use halopdf_fonts::helvetica_width;
@@ -214,6 +237,12 @@ pub trait Recognizer: Send + Sync {
     fn languages(&self) -> Vec<(String, String)>;
     /// Read the words in `image`, in reading order.
     fn recognize(&self, image: &OcrImage, options: &RecognizeOptions) -> Result<Vec<Line>, OcrError>;
+
+    /// Read the one line of text inside `line` ([left, top, right, bottom] in pixels) and say where
+    /// each of its characters is, in the order they are read. `None` when the engine can't tell.
+    fn char_boxes(&self, _image: &OcrImage, _line: [f32; 4]) -> Option<Vec<(char, [f32; 4])>> {
+        None
+    }
 }
 
 /// A word placed on a page, in PDF user space: the bottom-left corner of its box, and the
@@ -259,7 +288,11 @@ const X_HEIGHT: f64 = 0.523;
 /// How far `text`'s ink reaches above and below the baseline, in em fractions: a word box is
 /// tight around the ink, so "DT" spans the cap height only, "sun" the x-height, and "gap" reaches
 /// down to the descender. Text without letters or digits keeps the full ascender-descender span.
-fn ink_extent(text: &str) -> (f64, f64) {
+/// Han characters and kana fill most of their square.
+pub fn ink_extent(text: &str) -> (f64, f64) {
+    if text.chars().any(ppocr::is_square) {
+        return (0.86, -0.08);
+    }
     if !text.chars().any(char::is_alphanumeric) {
         return (BOX_EM - DESCENT, -DESCENT);
     }
@@ -521,7 +554,7 @@ pub fn lines_from_json(json: &str, source: &str) -> Result<Vec<Line>, OcrError> 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -1016,7 +1049,9 @@ mod tests {
     #[test]
     fn model_hashes_match_attribution() {
         let manifest = include_str!("../../../ATTRIBUTION.toml");
-        for (file, sha256) in [(DETECTION_MODEL, DETECTION_MODEL_SHA256), (RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256)] {
+        for (file, sha256) in
+            [(DETECTION_MODEL, DETECTION_MODEL_SHA256), (RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256)].into_iter().chain(ppocr::FILES)
+        {
             let entry = manifest
                 .split("[[fetched]]")
                 .find(|e| e.contains(&format!("file = \"{file}\"")))
@@ -1025,7 +1060,7 @@ mod tests {
         }
     }
 
-    mod test_image {
+    pub(crate) mod test_image {
         /// "HELLO WORLD" drawn with blocky 5×7 letters, 4 pixels per dot, black on white.
         pub fn hello() -> (u32, u32, Vec<u8>) {
             let (dot, x0, y0) = (4u32, 40u32, 40u32);

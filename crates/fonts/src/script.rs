@@ -160,8 +160,15 @@ pub fn japanese_glyph_from(face: &crate::EmbeddedFace, ch: char) -> Result<Glyph
 }
 
 fn glyph_in_face(bytes: &[u8], ch: char) -> Result<GlyphOutline, GlyphError> {
-    let Ok(font) = FontRef::new(bytes) else { return Err(GlyphError::Missing) };
-    let loc = LocationRef::default();
+    glyph_at(bytes, 0, &[], ch)
+}
+
+/// Return one glyph of face `index` of `bytes` (a font or a collection) at the axis settings
+/// `variations` (tag and user units; none for the default instance), bounded like [`japanese_glyph`].
+pub fn glyph_at(bytes: &[u8], index: u32, variations: &[([u8; 4], f32)], ch: char) -> Result<GlyphOutline, GlyphError> {
+    let Ok(font) = FontRef::from_index(bytes, index) else { return Err(GlyphError::Missing) };
+    let at = font.axes().location(variations.iter().map(|(tag, value)| (skrifa::Tag::new(tag), *value)));
+    let loc = LocationRef::from(&at);
     let metrics = font.metrics(Size::unscaled(), loc);
     let scale = 1.0 / metrics.units_per_em.max(1) as f64;
     let Some(gid) = font.charmap().map(ch) else { return Err(GlyphError::Missing) };
@@ -170,12 +177,15 @@ fn glyph_in_face(bytes: &[u8], ch: char) -> Result<GlyphOutline, GlyphError> {
     if !width.is_finite() || width <= 0.0 || width > 2.0 {
         return Err(GlyphError::Missing);
     }
-    bounded_outline(&font, gid, width)
+    outline_at(&font, gid, width, loc)
 }
 
 /// Glyph `gid` of `font` in em units with advance `width`, bounded like [`japanese_glyph`].
 pub(crate) fn bounded_outline(font: &FontRef, gid: GlyphId, width: f64) -> Result<GlyphOutline, GlyphError> {
-    let loc = LocationRef::default();
+    outline_at(font, gid, width, LocationRef::default())
+}
+
+fn outline_at(font: &FontRef, gid: GlyphId, width: f64, loc: LocationRef) -> Result<GlyphOutline, GlyphError> {
     let scale = 1.0 / font.metrics(Size::unscaled(), loc).units_per_em.max(1) as f64;
     let Some(glyph) = font.outline_glyphs().get(gid) else { return Err(GlyphError::Missing) };
     let mut pen = Flatten::new(scale);

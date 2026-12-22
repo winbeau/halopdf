@@ -416,7 +416,7 @@ fn models_installed_cached() -> bool {
     {
         return found;
     }
-    let found = Models::find().is_some();
+    let found = halopdf_ocr::installed();
     *slot = Some((found, Instant::now()));
     found
 }
@@ -487,7 +487,7 @@ pub fn engines_status() -> Vec<EngineStatus> {
 /// takes a location, because an agent must not choose which program runs; the tools report the
 /// default settings.)
 pub fn engines_status_for(settings: &OcrSettings) -> Vec<EngineStatus> {
-    let ocrs = ocrs_loaded() || Models::find().is_some();
+    let ocrs = ocrs_loaded() || halopdf_ocr::installed();
     let mut out = vec![EngineStatus { id: "ocrs", available: ocrs, why_not: (!ocrs).then(models_missing), program: None, version: None }];
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -542,9 +542,17 @@ pub fn recognizers(settings: &OcrSettings) -> Result<Recognizers, String> {
     let cache = slot.get_or_insert_with(|| EngineCache { ocrs: None });
     if cache.ocrs.is_none() {
         // Cheap to re-attempt while the models are missing; expensive work is cached forever.
-        cache.ocrs = halopdf_ocr::OcrsRecognizer::find().ok().map(|r| Arc::new(r) as Arc<dyn Recognizer>);
+        cache.ocrs = halopdf_ocr::builtin().ok();
     }
     let ocrs = cache.ocrs.clone();
+    // What reads the page must know its letters: the stand-in models know only English.
+    let language = &settings.language;
+    if let Some(engine) = ocrs.as_ref().filter(|_| settings.engine == EngineChoice::Ocrs)
+        && !engine.languages().iter().any(|(code, _)| code == language)
+        && LANGUAGES.iter().any(|(code, _)| code == language)
+    {
+        return Err(models_missing());
+    }
     match settings.engine {
         EngineChoice::Ocrs => Ok(Recognizers { primary: ocrs.ok_or_else(models_missing)?, secondary: None }),
         EngineChoice::Tesseract => Ok(Recognizers { primary: tesseract.ok_or_else(tesseract_unavailable)?, secondary: None }),
@@ -580,7 +588,7 @@ fn models_missing() -> String {
 /// never waits.
 pub fn available() -> bool {
     let configured = std::env::var_os("HALOPDF_TESSERACT").map(|v| v.to_string_lossy().into_owned());
-    ocrs_loaded() || Models::find().is_some() || tesseract_engine(configured.as_deref()).is_some()
+    ocrs_loaded() || halopdf_ocr::installed() || tesseract_engine(configured.as_deref()).is_some()
 }
 
 /// Why `engine` cannot run right now, named for the UI's tooltips (the Engine dropdown

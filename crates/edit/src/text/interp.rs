@@ -775,6 +775,15 @@ struct TextRunState<'a> {
     soft_gap: usize,
 }
 
+/// Whether a character that reads as `shown` leaves no ink. What it means comes before its code: a
+/// font may well give the space's code to a letter.
+fn is_blank(shown: Option<&str>, space_code: bool) -> bool {
+    match shown {
+        Some(text) if !text.is_empty() => text.chars().all(char::is_whitespace),
+        _ => space_code,
+    }
+}
+
 fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), EditError> {
     let ts = &mut *state.ts;
     let tm = &mut *state.tm;
@@ -831,7 +840,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
                         may_draw_outline |= m.past_allowance || m.codespaces_dropped || m.has_outline(code) != Some(false);
                     }
                     let shown = m.text_of(code);
-                    let blank = m.is_space(code, len) || shown.as_deref().is_some_and(|t| !t.is_empty() && t.chars().all(char::is_whitespace));
+                    let blank = is_blank(shown.as_deref(), m.is_space(code, len));
                     // A space glyph right after a gap that read as a space is that space:
                     // LibreOffice stretches a justified line on both sides of each space glyph.
                     let after_gap = std::mem::take(&mut gap_space);

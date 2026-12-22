@@ -19,10 +19,13 @@ let layer = visible_text_layer(&placed, &plan);          // visible text: the ed
 ```
 
 - **Engines behind one trait.** A [`Recognizer`] reports its `id`, whether it is `available`,
-  the languages it reads, and reads `Vec<Line>` from an image. Two exist: the pure-Rust
-  `OcrsRecognizer` (the `ocrs` crate, MIT/Apache-2.0, with its pre-trained models,
-  CC-BY-SA-4.0, fetched by `cargo xtask models`; found via `$HALOPDF_MODELS` or `models/`
-  beside the executable — see ATTRIBUTION.toml), and — off the web build —
+  the languages it reads, and reads `Vec<Line>` from an image. The built-in one (`builtin()`) is
+  `PpOcr`: PP-OCRv6 small (PaddlePaddle, Apache-2.0) run by rten, which reads Chinese, Japanese
+  and the Latin alphabet with accents and reports a confidence and a place for every character.
+  Where only the older models are installed, and in the web build, `OcrsRecognizer` stands in
+  (the `ocrs` crate, MIT/Apache-2.0, with its pre-trained models, CC-BY-SA-4.0; English only).
+  `cargo xtask models` fetches both; they are found via `$HALOPDF_MODELS` or `models/` beside
+  the executable (see ATTRIBUTION.toml). Off the web build there is also
   `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
   process: never linked, bundled or downloaded. Implementations are shared across threads
   (`Send + Sync`); nothing spawns on wasm32.

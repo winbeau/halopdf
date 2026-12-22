@@ -163,6 +163,7 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
         | Edit::RemoveStandardId { .. }
         | Edit::EditTextLine { .. }
         | Edit::EditTextBlock { .. }
+        | Edit::RedrawScannedText { .. }
         | Edit::PrepareText { .. }
         | Edit::RegisterTextFont { .. }
         | Edit::EditPageImage { .. }
@@ -790,6 +791,11 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         Edit::PasteObjects { page, clip, offset } => crate::object_clip::paste(doc, *page, clip, *offset)?,
         Edit::EditTextBlock { page, block, text, style } => {
             halopdf_edit::rewrite_block(doc, *page, *block, Some(text), style)?;
+        }
+        Edit::RedrawScannedText { page, block, words, patch } => {
+            let content = crate::ocr::layer::content(doc, *page, words)?;
+            halopdf_edit::text::replace_ocr_block(doc, *page, *block, &content)?;
+            halopdf_edit::text::lay_scan_patch(doc, *page, (patch.width, patch.height), &patch.rgb, patch.matrix)?;
         }
         Edit::PrepareText { page } => {
             let result = halopdf_edit::text::forms::prepare(doc, *page)?;

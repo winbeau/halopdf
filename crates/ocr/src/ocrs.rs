@@ -28,8 +28,8 @@ fn checked_len(width: u32, height: u32) -> Result<usize, OcrError> {
     pixels.checked_mul(4).ok_or(OcrError::ImageTooLarge)
 }
 
-/// The languages the models read (ISO 639-1); all use the Latin alphabet without accents.
-pub const LANGUAGES: &[(&str, &str)] = &[("en", "English")];
+/// The languages these models read (ISO 639-1); all use the Latin alphabet without accents.
+pub(crate) const READS: &[(&str, &str)] = &[("en", "English")];
 
 /// The model files, as named in ATTRIBUTION.toml.
 pub const DETECTION_MODEL: &str = "text-detection.onnx";
@@ -39,7 +39,7 @@ pub const RECOGNITION_MODEL: &str = "text-recognition.onnx";
 pub const DETECTION_MODEL_SHA256: &str = "a917b23dbd9524b465df7e922641b3ff2981623df4ded5a0234004ef2fee7cfe";
 pub const RECOGNITION_MODEL_SHA256: &str = "86c145c2edb96c8caed5b1ebb8f44d706408922211451c309c625157dd6061c5";
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -209,6 +209,27 @@ impl Ocr {
             .collect())
     }
 
+    /// The characters of the one line inside `line`, each with its box: the recognition model alone,
+    /// with the line's place given instead of detected.
+    pub fn char_boxes(&self, rgba: &[u8], width: u32, height: u32, line: [f32; 4]) -> Option<Vec<(char, [f32; 4])>> {
+        if checked_len(width, height).ok()? != rgba.len() {
+            return None;
+        }
+        let rgb: Vec<u8> = rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let input = self.engine.prepare_input(ocrs::ImageSource::from_bytes(&rgb, (width, height)).ok()?).ok()?;
+        let [left, top, right, bottom] = line;
+        if !(line.iter().all(|v| v.is_finite()) && right > left && bottom > top) {
+            return None;
+        }
+        let centre = rten_imageproc::PointF::from_yx((top + bottom) / 2.0, (left + right) / 2.0);
+        let mut words = vec![RotatedRect::new(centre, rten_imageproc::Vec2::from_yx(1.0, 0.0), right - left, bottom - top)];
+        pad_line(&mut words);
+        use ocrs::TextItem;
+        let read = self.engine.recognize_text(&input, &[words]).ok()?.into_iter().next()??;
+        let boxed = |r: rten_imageproc::Rect| [r.left() as f32, r.top() as f32, r.right() as f32, r.bottom() as f32];
+        Some(read.chars().iter().map(|c| (c.char, boxed(c.rect))).collect())
+    }
+
     /// The words in a page, `rgb` (1 or 3 bytes per pixel) prepared as `page`. A page at least
     /// twice the detector's input along an axis whose text is small once shrunk to that input
     /// ([`crate::pitch`]) is detected in overlapping tiles ([`crate::tiles`]), each word kept by the
@@ -291,11 +312,15 @@ impl Recognizer for OcrsRecognizer {
     }
 
     fn languages(&self) -> Vec<(String, String)> {
-        LANGUAGES.iter().map(|(c, n)| ((*c).to_string(), (*n).to_string())).collect()
+        READS.iter().map(|(c, n)| ((*c).to_string(), (*n).to_string())).collect()
     }
 
     fn recognize(&self, image: &OcrImage, _options: &RecognizeOptions) -> Result<Vec<Line>, OcrError> {
         self.engine.recognize(image.rgba(), image.width(), image.height())
+    }
+
+    fn char_boxes(&self, image: &OcrImage, line: [f32; 4]) -> Option<Vec<(char, [f32; 4])>> {
+        self.engine.char_boxes(image.rgba(), image.width(), image.height(), line)
     }
 }
 

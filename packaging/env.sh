@@ -97,7 +97,7 @@ stage_models() {
   # build needs no network once they are there; xtask checks each one's SHA-256 and fetches only
   # what is missing or different.
   if [[ -d "$ROOT/assets/models" ]]; then
-    cp "$ROOT"/assets/models/*.onnx "$ROOT"/assets/models/*.LICENCE.txt "$dest"/ 2>/dev/null || true
+    cp "$ROOT"/assets/models/*.onnx "$ROOT"/assets/models/*.yml "$ROOT"/assets/models/*.LICENCE.txt "$dest"/ 2>/dev/null || true
   fi
   (cd "$ROOT" && cargo xtask models "$dest")
   rm -f "$dest"/*.part
