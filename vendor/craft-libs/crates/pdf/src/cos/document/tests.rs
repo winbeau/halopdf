@@ -2087,6 +2087,24 @@ fn an_object_stream_member_does_not_read_its_neighbour() {
     }
 }
 
+/// The light copy of a page comes from the same read: a damaged member takes in nothing of its
+/// neighbour there either, and a sound one lacks only its private data.
+#[test]
+fn light_copies_of_object_stream_members_do_not_read_the_neighbour() {
+    let member = ObjRef::new(3, 0);
+    let cut = [(3, "<< /Member (mine) /PieceInfo << /App "), (7, "(neighbour) >> /Annots [9 0 R] >>")];
+    let doc = Document::open(Arc::new(packed_members(&cut, 0))).unwrap();
+    assert_eq!(*doc.get_without_piece_info(member), Object::Null);
+    assert_eq!(doc.unreadable_objects().len(), 1, "{:?}", doc.unreadable_objects());
+    let sound = [(3, "<< /Member (mine) /PieceInfo << /App (private) >> >>"), (7, "(neighbour)")];
+    let doc = Document::open(Arc::new(packed_members(&sound, 0))).unwrap();
+    for from in ["the file", "the cache"] {
+        let light = doc.get_without_piece_info(member);
+        assert_eq!(*light, Lexer::new(b"<< /Member (mine) >>", 0).object().unwrap(), "from {from}");
+    }
+    assert!(doc.get(member).as_dict().unwrap().contains(b"PieceInfo"), "the object itself keeps it");
+}
+
 /// White space and comments around the members of a sound object stream change nothing, whether or
 /// not the offsets skip them, and neither does the order the members are listed in.
 #[test]
