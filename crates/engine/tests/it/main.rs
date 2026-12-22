@@ -9,6 +9,7 @@ mod support {
 mod accessibility;
 mod actions;
 mod attachments;
+mod big_file_edits;
 mod bookmark_position;
 mod calculation_order;
 mod check_box_exports;
@@ -44,6 +45,7 @@ mod page_templates;
 mod print_job;
 mod printer_marks;
 mod private_image_resize;
+mod private_page_data;
 mod private_text_glyphs;
 mod redact_drawings;
 mod redact_losses;

@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use super::reader::find;
 use super::state::{
-    LENGTHS, LoadGuard, Noted, ObjStm, ObjectNotes, ObjectReader, ReadFrame, ReadState, ScanLengths, Slot, SourceIdentity, loaded_bytes, loading,
-    note_overlay_read, note_read, objstm_member, overlay_reads,
+    LENGTHS, LoadGuard, Noted, ObjStm, ObjectNotes, ObjectReader, ReadFrame, ReadState, ScanLengths, Slot, SourceIdentity, held_bytes, loaded_bytes,
+    loading, note_overlay_read, note_read, objstm_member, overlay_reads,
 };
 use super::xref::{Revision, XrefEntry, XrefIndex};
 use super::{
@@ -13,6 +13,11 @@ use super::{
 /// The most decoded `/JBIG2Globals` a document keeps for its images to share (see
 /// `Document::jbig2_globals`): two streams at [`MAX_JBIG2_GLOBALS`].
 const JBIG2_GLOBALS_HELD: usize = 2 * MAX_JBIG2_GLOBALS;
+
+thread_local! {
+    /// See [`Document::loads_on_this_thread`].
+    static LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 impl Document {
     pub fn bytes(&self) -> &Arc<Vec<u8>> {
@@ -247,6 +252,44 @@ impl Document {
     /// disagrees; the disagreement is recorded in [`Self::repair_log`]. Free slots never do.
     pub fn get(&self, r: ObjRef) -> Arc<Object> {
         self.try_get_reference(r).unwrap_or_else(|_| Arc::new(Object::Null))
+    }
+
+    /// [`Self::get`] for looking through many pages at what they list (`/Annots`, `/Kids`, `/Tabs`):
+    /// a dictionary may come without its `/PieceInfo`, other programs' private data. InDesign puts
+    /// kilobytes of it on every page, so that the whole pages of a book don't fit the cache and
+    /// each pass over them would parse them all again. Not for an object that is written back.
+    pub fn get_without_piece_info(&self, r: ObjRef) -> Arc<Object> {
+        // An edited object is held whole anyway.
+        if self.overlay.contains_key(&r.num) || !self.reference_matches(r) {
+            return self.get(r);
+        }
+        if let Ok(cache) = self.cache.lock()
+            && let Some((object, reads)) = cache.get_light(r.num)
+            && !reads.touch(&self.overlay)
+        {
+            note_read(r.num, Some(reads));
+            return object.clone();
+        }
+        let whole = self.get(r);
+        let Some(dict) = whole.as_dict().filter(|d| d.get(b"PieceInfo").is_some_and(|p| !matches!(p, Object::Ref(_)))) else { return whole };
+        let mut light = Dict::new();
+        for (key, value) in dict.iter().filter(|(key, _)| key.as_slice() != b"PieceInfo") {
+            light.set(key.clone(), value.clone());
+        }
+        let light = Arc::new(Object::Dict(light));
+        if let Ok(mut cache) = self.cache.lock() {
+            let owned = held_bytes(&light, &self.data, 0);
+            cache.insert_light(r.num, light.clone(), owned);
+        }
+        light
+    }
+
+    /// How many times this thread has read an object from a file's bytes, not from the cache. Per
+    /// thread, so tests running in parallel don't count each other's; for tests that check how much
+    /// an edit reads.
+    #[doc(hidden)]
+    pub fn loads_on_this_thread() -> usize {
+        LOADS.try_with(std::cell::Cell::get).unwrap_or(0)
     }
 
     pub(super) fn reference_matches(&self, r: ObjRef) -> bool {
@@ -659,19 +702,36 @@ impl Document {
 
     /// Bounds for the editing cache: roomier than the scan reader's (128 objects / 8 MB)
     /// so interactive editing does not thrash, but still capped so touching a large
-    /// document cannot pin its whole object graph. Only owned (decrypted/copied) bytes
-    /// count; file-backed views re-parse for free.
+    /// document cannot pin its whole object graph. What the parsed objects hold counts
+    /// (values, decrypted and copied bytes), not the file they are views of.
     ///
-    /// Worst case per document: input bytes + `EDITOR_CACHE_BYTES` (32 MB) of owned object
-    /// data + `EDITOR_OBJSTM_BYTES` (32 MB) + unsaved `overlay` edits. Each object is measured
+    /// Worst case per document: input bytes + [`Self::editor_cache_bytes`] of parsed objects
+    /// (32 MB, more in a file of many objects, at most `MOST_EDITOR_CACHE_BYTES`) +
+    /// `EDITOR_OBJSTM_BYTES` (32 MB) + unsaved `overlay` edits. Each object is measured
     /// once, as it is cached ([`ObjectCache`](super::state::ObjectCache)), so both caps hold
     /// after every insertion.
     /// Clones share these caches, so one clone's eviction drops another's hot set;
-    /// that only costs re-parsing, never correctness. Eviction keeps just the newcomer:
-    /// file-backed views re-parse cheaply and editor working sets stay far below 1024.
-    pub(super) const EDITOR_CACHE_OBJECTS: usize = 1024;
+    /// that only costs re-parsing, never correctness.
+    ///
+    /// After an edit the comments, form fields and pages are read through several times over. With
+    /// room for 1024 objects, a file of 5000 pages and 25 000 comments and fields parsed every one
+    /// anew each time, which took most of the 8 s an edit cost.
+    pub(super) const EDITOR_CACHE_OBJECTS: usize = 65_536;
 
     pub(super) const EDITOR_CACHE_BYTES: usize = 32 * 1024 * 1024;
+
+    const MOST_EDITOR_CACHE_BYTES: usize = 128 * 1024 * 1024;
+
+    /// An object holding no more than this stays when the editing cache is full, unless such
+    /// objects alone fill it.
+    const SMALL_OBJECT: usize = 8 * 1024;
+
+    /// The bytes the editing cache may hold: `EDITOR_CACHE_BYTES`, and room for the pages, comments
+    /// and fields of a file with many of them, 2 KB each.
+    pub(super) fn editor_cache_bytes(&self) -> usize {
+        let objects = usize::try_from(self.next_num).unwrap_or(usize::MAX);
+        Self::EDITOR_CACHE_BYTES.saturating_add(objects.saturating_mul(2048)).min(Self::MOST_EDITOR_CACHE_BYTES)
+    }
 
     /// Object streams decode to megabytes each, so fewer are kept than plain objects.
     const EDITOR_OBJSTM_OBJECTS: usize = 256;
@@ -680,11 +740,15 @@ impl Document {
 
     fn evict_editor_cache_if_over_budget(&self, fresh_num: u32) -> Result<(), CosError> {
         let mut cache = self.cache.lock().map_err(|_| CosError::Poisoned)?;
-        if cache.len() <= Self::EDITOR_CACHE_OBJECTS && cache.owned() <= Self::EDITOR_CACHE_BYTES {
+        if cache.len() <= Self::EDITOR_CACHE_OBJECTS && cache.owned() <= self.editor_cache_bytes() {
             return Ok(());
         }
-        // Eviction keeps just the newcomer: file-backed views re-parse cheaply.
-        cache.retain(|n| *n == fresh_num);
+        // The largest objects make way first: the whole pages of a book, each read for itself, must
+        // not push out the thousands of small comments and fields that every edit looks through.
+        cache.retain_small(Self::SMALL_OBJECT, fresh_num);
+        if cache.len() > Self::EDITOR_CACHE_OBJECTS / 4 * 3 || cache.owned() > self.editor_cache_bytes() / 4 * 3 {
+            cache.retain(|n| *n == fresh_num);
+        }
         Ok(())
     }
 
@@ -762,6 +826,7 @@ impl Document {
         if depth > 16 {
             return Err(CosError::Syntax { offset: 0, detail: "reference cycle while loading".into() });
         }
+        let _ = LOADS.try_with(|n| n.set(n.get().saturating_add(1)));
         match self.entries.lookup(num, &self.data) {
             None | Some(XrefEntry::Free { .. }) => Ok(Object::Null),
             Some(XrefEntry::InFile { offset, .. }) => {

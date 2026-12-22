@@ -51,7 +51,7 @@ impl Iterator for PageWalk<'_> {
             if !self.seen.insert(node) {
                 continue;
             }
-            let obj = self.doc.get(node);
+            let obj = self.doc.get_without_piece_info(node);
             let Some(d) = obj.as_dict() else { continue };
             match d.get(b"Kids") {
                 // A `/Kids` array object shared by several nodes is read under the first: under
@@ -75,7 +75,7 @@ pub(crate) fn page_ref(doc: &Document, page: usize) -> Result<ObjRef, AnnotError
 
 /// The entries of a page's `/Annots` (references or inline dictionaries).
 pub(crate) fn annots(doc: &Document, page: ObjRef) -> Vec<Object> {
-    let obj = doc.get(page);
+    let obj = doc.get_without_piece_info(page);
     let Some(a) = obj.as_dict().and_then(|d| d.get(b"Annots")) else { return Vec::new() };
     let list = doc.resolve(a).as_array().cloned().unwrap_or_default();
     #[cfg(test)]
