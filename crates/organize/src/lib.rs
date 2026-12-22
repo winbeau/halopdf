@@ -18,6 +18,7 @@ mod attachments;
 mod boxes;
 mod comments;
 mod dedupe;
+mod held;
 mod import;
 mod labels;
 mod outline;
@@ -33,6 +34,7 @@ pub use attachments::{add_attachment, attachment_keys, delete_attachment, mime_f
 pub use boxes::{BoxSpec, PageBox, defined_page_boxes, page_boxes, set_page_box};
 pub use comments::import_comments;
 pub use dedupe::dedupe_resources;
+pub use held::{Held, held};
 pub use import::{
     CombineOutcome, Combiner, FieldConflicts, ImportOutcome, Run, SplitBy, combine, combine_field_conflicts, combine_grouped, combine_grouped_with,
     combine_selected, combine_selected_with, combine_with, extract_pages, field_name_conflicts, import_pages, import_pages_with, import_value,
