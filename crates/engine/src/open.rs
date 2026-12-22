@@ -2,10 +2,11 @@
 
 use std::sync::{Arc, OnceLock};
 
-use halopdf_cos::{SaveOptions, write_incremental};
+use halopdf_cos::SaveOptions;
 use halopdf_render::{DocInfo, OpenError, RenderConfig, RenderPool, inspect};
 
 use crate::history::{Editor, Keys, TextBlocksCache};
+use crate::page_damage::working_file;
 use crate::{
     AppearanceCache, DocId, Document, Session, StatusCaptions, TrustStore, display_bytes, display_config, editor_signatures, guard, info_fields,
     print_preview_layers, recovered_render_password, render_threads, same_pages,
@@ -118,7 +119,7 @@ impl Session {
         // Write `work` as one more revision and reopen it: what the document then is. The notes
         // about damage repaired while reading the file stay with it (Document Properties), once.
         let rebase = |work: &halopdf_cos::Document| -> Result<(Arc<Vec<u8>>, DocInfo, halopdf_cos::Document), String> {
-            let new_bytes = write_incremental(work, &opts).map(Arc::new).map_err(|e| e.to_string())?;
+            let new_bytes = working_file(work, &opts).map(Arc::new).map_err(|e| e.to_string())?;
             let new_info = inspect(new_bytes.clone(), render_password.as_deref()).map_err(|e| e.to_string())?;
             let mut new_cos = halopdf_cos::Document::open_with_password(new_bytes.clone(), password).map_err(|e| e.to_string())?;
             for line in work.repair_log() {

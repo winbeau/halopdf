@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use halopdf_engine::sign::{DigitalId, SignError, TimestampAuthority, dss::Evidence};
-use halopdf_engine::{CombineSource, DocId, Edit, EditError, FieldConflicts, Protection, Session, SignOptions, SplitBy, optimize};
+use halopdf_engine::{CombineSource, DamagedPage, DocId, Edit, EditError, FieldConflicts, Protection, Session, SignOptions, SplitBy, optimize};
 
+use crate::page_damage::{Written, damaged, document, found_in, untidy};
 use crate::support::pdf;
 
 /// `/Contents` of page 2 as the damaged member itself, and as an array with the member as a piece.
@@ -16,6 +17,7 @@ const SOUND: &str = "[8 0 R]";
 
 const APPENDS: &str =
     "Page 2 has content that can't be read. A newly written file would lose it. An ordinary save over the original file still works and keeps it.";
+const LEFT_OUT: &str = "has content that can't be read. This copy of the document no longer holds it, only the original file does. Delete the page to save the rest, or go back to the original file.";
 const REWRITES: &str = "has content that can't be read. A newly written file would lose it. Saving this document now always rewrites the whole file: delete the page, or undo the change that requires this.";
 
 /// Two pages, "FIRST" and "SECOND". Object 7, on the way to the second page's content stream, is
@@ -114,10 +116,7 @@ fn a_save_that_rewrites_the_file_refuses_to_lose_content_that_cannot_be_read() {
         assert_eq!(pdf::text(&saved, 0), "FIRST");
     }
     // A file with no usable cross-reference data is rewritten by every save.
-    let mut damaged = file(SHAPES[0], CUT).to_vec();
-    let end = damaged.windows(9).rposition(|w| w == b"startxref").unwrap();
-    damaged.truncate(end);
-    let (s, id) = open(&Arc::new(damaged));
+    let (s, id) = open(&without_xref(SHAPES[0], CUT));
     assert_eq!(refusal(s.save_bytes(id)), format!("Page 2 {REWRITES}"));
 }
 
@@ -191,6 +190,166 @@ fn signing_refuses_to_lose_content_that_cannot_be_read() {
     assert_eq!(refusal(s.sign_with_timestamp(id, &identity, options(), &Unreachable)), expected, "sign_with_timestamp");
     assert_eq!(refusal(s.timestamp_document(id, &Unreachable, String::new())), expected, "timestamp_document");
     assert_eq!(refusal(s.embed_ltv(id, &Evidence::default())), expected, "embed_ltv");
+}
+
+/// A way to a new file: its name, where the second page of the source is in the file, the password
+/// it opens with, and the file or the refusal.
+type NewFile = (&'static str, usize, Option<&'static str>, Result<Arc<Vec<u8>>, EditError>);
+
+/// Every way to a new file from the three pages of `bytes`.
+fn new_files(bytes: &Arc<Vec<u8>>) -> Vec<NewFile> {
+    const PASSWORD: &str = "openme";
+    let opened = |edit: Option<Edit>| {
+        let mut s = Session::new().with_clock(|| 1_800_000_000);
+        let id = s.open("a.pdf", None, bytes.clone(), None).unwrap();
+        if let Some(edit) = edit {
+            s.apply(id, edit).unwrap();
+        }
+        (s, id)
+    };
+    let (s, id) = opened(None);
+    let (protected, p) = opened(Some(Edit::Protect(Protection { open_password: Some(PASSWORD.into()), ..Protection::default() })));
+    let (shorter, d) = opened(Some(Edit::DeletePages { pages: vec![0] }));
+    vec![
+        ("save as", 1, None, s.save_full_bytes(id)),
+        ("a new password", 1, Some(PASSWORD), protected.save_bytes(p)),
+        ("another page deleted", 0, None, shorter.save_bytes(d)),
+        ("optimize", 1, None, s.reduced_bytes(id).map(|r| r.0)),
+        ("extract", 0, None, s.extract(id, &[1])),
+        ("split", 0, None, s.split(id, &SplitBy::PageCount(1)).map(|parts| parts[1].2.clone())),
+        ("combine", 1, None, s.combine(&[("a.pdf".into(), bytes.clone())])),
+    ]
+}
+
+/// The notice and the saves agree: a new file is as damaged as the one it came from, so that it is
+/// told of again, or it isn't written and the page is named. No damaged page becomes one that
+/// passes for an empty page.
+#[test]
+fn a_new_file_keeps_the_damage_of_its_pages_or_is_refused() {
+    for (what, contents, own, damage, written) in damaged() {
+        let bytes = Arc::new(document(contents, &own));
+        for (way, page, password, file) in new_files(&bytes) {
+            match (written, file) {
+                (Written::AsItIs, Ok(file)) => assert_eq!(found_in(&file, password), [DamagedPage { page, damage }], "{what}: {way}"),
+                (Written::Never, Err(e)) => {
+                    // A copy of the second page is refused for that page of the document it comes from.
+                    let named = if way == "another page deleted" { 1 } else { 2 };
+                    assert!(e.to_string().contains(&format!("Page {named} has content that can't be read.")), "{what}: {way}: {e}");
+                }
+                (_, file) => panic!("{what}: {way}: {}", refusal(file)),
+            }
+        }
+        // An ordinary save appends to the file, and the working file of one that can't is marked.
+        let mut s = Session::new().with_clock(|| 1_800_000_000);
+        let id = s.open("a.pdf", None, bytes.clone(), None).unwrap();
+        s.apply(id, title()).unwrap();
+        let saved = s.save_bytes(id).unwrap();
+        assert!(saved.starts_with(&bytes), "{what}: an ordinary save appends");
+        assert_eq!(found_in(&saved, None), [DamagedPage { page: 1, damage }], "{what}: an ordinary save");
+        s.apply(id, Edit::DeletePages { pages: vec![0] }).unwrap();
+        assert_eq!(found_in(&s.get(id).unwrap().bytes, None), [DamagedPage { page: 0, damage }], "{what}: the working file");
+    }
+}
+
+#[test]
+fn pages_that_are_empty_or_untidy_but_whole_are_written() {
+    for (what, contents, own) in untidy() {
+        for (way, _, password, file) in new_files(&Arc::new(document(contents, &own))) {
+            let file = file.unwrap_or_else(|e| panic!("{what}: {way}: {e}"));
+            assert_eq!(found_in(&file, password), [], "{what}: {way}");
+        }
+    }
+}
+
+/// [`file`] cut before its last lines, so that it has no usable cross-reference data and every
+/// write of it is a full one.
+fn without_xref(contents: &str, member: &str) -> Arc<Vec<u8>> {
+    let mut bytes = file(contents, member).to_vec();
+    let end = bytes.windows(9).rposition(|w| w == b"startxref").unwrap();
+    bytes.truncate(end);
+    Arc::new(bytes)
+}
+
+/// The document as a new session opens it from the copy the running one kept, after a crash.
+fn recovered(s: &Session, id: DocId, password: Option<&str>) -> (Session, DocId) {
+    let copy = s.recovery_snapshot(id).expect("there is unsaved work");
+    let mut next = Session::new().with_clock(|| 1_800_000_000);
+    let id = next.open(copy.name, None, copy.bytes, password).unwrap();
+    next.mark_recovered(id, Some("/docs/a.pdf".into()));
+    (next, id)
+}
+
+/// A crash must not turn "can't be saved" into "saved blank": the copy kept for recovery is a file
+/// written in full for some documents, and only the original still has what can't be read.
+#[test]
+fn a_recovered_copy_still_refuses_to_lose_content_that_cannot_be_read() {
+    let password = "openme";
+    let protect = || Edit::Protect(Protection { open_password: Some(password.into()), ..Protection::default() });
+    let cases = [
+        ("no cross-reference data", without_xref(SHAPES[0], CUT), title(), None, 2),
+        ("a new password", file(SHAPES[0], CUT), protect(), Some(password), 2),
+        ("another page deleted", file(SHAPES[1], CUT), Edit::DeletePages { pages: vec![0] }, None, 1),
+    ];
+    for (what, bytes, edit, password, page) in cases {
+        let (mut s, id) = open(&bytes);
+        s.apply(id, edit).unwrap();
+        let (mut s, id) = recovered(&s, id, password);
+        let expected = format!("Page {page} {LEFT_OUT}");
+        assert_eq!(refusal(s.save_bytes(id)), expected, "{what}: save");
+        assert_eq!(refusal(s.save_full_bytes(id)), expected, "{what}: save as");
+        let found = s.get(id).unwrap().page_check().unwrap().run();
+        assert_eq!(found.iter().map(|d| d.page + 1).collect::<Vec<_>>(), [page], "{what}: the user is told of the page");
+        // A second crash changes nothing.
+        s.apply(id, title()).unwrap();
+        let (mut s, id) = recovered(&s, id, password);
+        assert_eq!(refusal(s.save_bytes(id)), expected, "{what}: recovered twice");
+        // The way out the message names.
+        if s.get(id).unwrap().info.pages.len() > 1 {
+            s.apply(id, Edit::DeletePages { pages: vec![page - 1] }).unwrap();
+            let saved = s.save_bytes(id).unwrap();
+            assert!(saved.windows(7).all(|w| w != b"LeftOut"), "{what}: the mark stays out of the user's file");
+        }
+    }
+}
+
+/// Combine takes an open document as its working file, which is written anew after some edits.
+#[test]
+fn an_open_document_with_unsaved_edits_is_not_combined_without_its_damaged_page() {
+    let (mut s, id) = open(&file(SHAPES[0], CUT));
+    s.apply(id, Edit::DeletePages { pages: vec![0] }).unwrap();
+    let working = s.get(id).unwrap().bytes.clone();
+    assert_eq!(refusal(s.combine(&[("a.pdf".into(), working)])), format!("couldn't use a.pdf: Page 1 {LEFT_OUT}"));
+}
+
+/// A copy that is the original file with the edits appended still has the damaged bytes.
+#[test]
+fn a_recovered_copy_that_holds_the_original_can_be_saved() {
+    let original = file(SHAPES[0], CUT);
+    let (mut s, id) = open(&original);
+    s.apply(id, title()).unwrap();
+    let (s, id) = recovered(&s, id, None);
+    assert!(s.save_bytes(id).unwrap().starts_with(&original));
+    assert_eq!(refusal(s.save_full_bytes(id)), APPENDS);
+}
+
+/// A file whose page tree is gone is repaired as it opens, by writing it again when it has no
+/// cross-reference data either. Saving that repair must not lose the damaged page.
+#[test]
+fn a_file_repaired_on_opening_refuses_to_lose_content_that_cannot_be_read() {
+    let gone = |member: &str| {
+        let mut bytes = without_xref(SHAPES[0], member).to_vec();
+        let at = bytes.windows(8).position(|w| w == b"/Kids [4").unwrap();
+        bytes[at..at + 8].copy_from_slice(b"/Gone [4");
+        Arc::new(bytes)
+    };
+    let (mut s, id) = open(&gone(CUT));
+    let expected = format!("Page 2 {LEFT_OUT}");
+    assert_eq!(refusal(s.save_bytes(id)), expected, "unchanged");
+    s.apply(id, title()).unwrap();
+    assert_eq!(refusal(s.save_bytes(id)), expected, "edited");
+    assert_eq!(refusal(s.save_full_bytes(id)), expected, "save as");
+    let (s, id) = open(&gone(SOUND));
+    assert_eq!(pdf::text(&s.save_bytes(id).unwrap(), 1), "SECOND", "a sound file is repaired and saved");
 }
 
 /// The same file with the member whole: nothing is refused, and both pages are written.
