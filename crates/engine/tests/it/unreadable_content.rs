@@ -251,6 +251,64 @@ fn a_new_file_keeps_the_damage_of_its_pages_or_is_refused() {
     }
 }
 
+/// The edits that bring pages of the file `bytes`, called b.pdf, into a document: `pages` of it
+/// before the first page, and in place of the first page.
+fn brought_in(bytes: &Arc<Vec<u8>>, pages: &[usize]) -> [Edit; 2] {
+    let (name, bytes) = ("b.pdf".to_string(), bytes.clone());
+    [
+        Edit::InsertPagesFrom {
+            name: name.clone(),
+            bytes: bytes.clone(),
+            pages: Some(pages.to_vec()),
+            at: 0,
+            field_conflicts: FieldConflicts::Rename,
+        },
+        Edit::ReplacePages { pages: vec![0], name, bytes, src_pages: pages.to_vec() },
+    ]
+}
+
+/// Inserting and replacing pages goes by the same rule as writing a new file.
+#[test]
+fn pages_from_another_file_keep_their_damage_or_are_refused() {
+    let mine = Arc::new(pdf::pages(1, ""));
+    let bring = |edit: Edit| {
+        let mut s = Session::new().with_clock(|| 1_800_000_000);
+        let id = s.open("a.pdf", None, mine.clone(), None).unwrap();
+        let done = s.apply(id, edit).map(|_| ());
+        (s, id, done)
+    };
+    for (what, bytes, damage, written) in damaged() {
+        let bytes = Arc::new(bytes);
+        for edit in brought_in(&bytes, &[1]) {
+            let (s, id, done) = bring(edit);
+            match written {
+                Written::AsItIs => {
+                    done.unwrap();
+                    assert_eq!(found_in(&s.save_bytes(id).unwrap(), None), [DamagedPage { page: 0, damage }], "{what}");
+                }
+                Written::Never => {
+                    let why = refusal(done);
+                    assert!(why.starts_with("couldn't use b.pdf: Page 2 has content that can't be read."), "{what}: {why}");
+                    assert!(!s.get(id).unwrap().dirty, "{what}: the document is as it was");
+                }
+            }
+        }
+        // The pages beside it can be taken.
+        for edit in brought_in(&bytes, &[0]) {
+            let (s, id, done) = bring(edit);
+            done.unwrap();
+            assert_eq!(pdf::text(&s.save_bytes(id).unwrap(), 0), "Shown", "{what}");
+        }
+    }
+    for (what, bytes) in untidy() {
+        for edit in brought_in(&Arc::new(bytes), &[1]) {
+            let (s, id, done) = bring(edit);
+            done.unwrap_or_else(|e| panic!("{what}: {e}"));
+            assert_eq!(found_in(&s.save_bytes(id).unwrap(), None), [], "{what}");
+        }
+    }
+}
+
 /// A copy of a page inside its own document names the same content, so nothing gets lost.
 #[test]
 fn a_duplicated_damaged_page_is_as_damaged() {

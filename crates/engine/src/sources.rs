@@ -48,8 +48,8 @@ pub(crate) fn open_source_into(name: &str, bytes: &Arc<Vec<u8>>, dest: &halopdf_
     source_document_if(bytes, None, permitted).map_err(|p| EditError::Source(format!("{name}: {p}")))
 }
 
-/// [`Session::check_page_content`] for the `pages` (0-based; `None` for all) a combine takes from the
-/// file `name`.
+/// [`Session::check_page_content`] for the `pages` (0-based; `None` for all) copied from the file
+/// `name`: a copy has nothing for what can't be read, and would pass for an empty page.
 pub(crate) fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
     Session::check_page_content(doc, pages).map_err(|e| EditError::Source(format!("{name}: {e}")))
 }
