@@ -30,7 +30,9 @@ pub(crate) fn shell(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     // Production's dialogs end with their buttons: no close x in the title row.
     craft::ui::dialog::set_close_button(ui.ctx(), false);
     let hidden = app.hidden_interface();
-    let ribbon_visible = !hidden.mode_bar(app.native_menu.is_some()) && (app.active.is_some() || app.combine_showing() || app.native_menu.is_none());
+    // On Home the ribbon's place holds the menus alone, where the window shows them.
+    let ribbon_visible =
+        !hidden.mode_bar(app.native_menu.is_some()) && (app.active.is_some() || app.combine_showing() || ribbon::menus_in_window(app, ui.ctx()));
     let tabs_visible = doc_tabs::row_shown(app);
     let status_visible = !hidden.window_ui && !app.screen_mode.body_only() && app.active.is_some();
     let out = AppShell::new(WindowKey::main())
@@ -90,7 +92,7 @@ fn title_bar(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         if compact_search {
             IconButton::command(IconId::new("fluent-search"), "view.palette").label(tl!("Search")).show(ui);
         } else {
-            CommandSearch::new("view.palette", tl!("Search")).show(ui);
+            CommandSearch::new("view.palette", tl!("Search")).glyph(IconId::new("fluent-search")).show(ui);
         }
     };
     let front = title::of(app);

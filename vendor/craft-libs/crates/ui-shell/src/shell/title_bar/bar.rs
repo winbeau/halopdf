@@ -299,7 +299,13 @@ impl Component for TitleBar<'_> {
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> TitleBarOutput {
-        TitleBarOutput { response: cx.response.clone(), caption_clicked: self.clicked, close_requested: self.close, title_activated: false, title: None }
+        TitleBarOutput {
+            response: cx.response.clone(),
+            caption_clicked: self.clicked,
+            close_requested: self.close,
+            title_activated: false,
+            title: None,
+        }
     }
 }
 

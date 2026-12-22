@@ -2,11 +2,11 @@
 //! that chooses them. Undo has a list of the steps it can take back beside it.
 
 use craft::behavior::IconId;
-use craft::ui::buttons::{GroupLevel, IconButton, SplitButton, SplitMenu};
+use craft::ui::buttons::{ControlPlace, GroupLevel, IconButton, SplitButton, SplitMenu};
 use craft::ui::contract::overlay::Trigger;
-use craft::ui::contract::{BodyCx, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{BodyCx, PopupKind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::menu::{Menu, MenuItem};
-use craft::ui::runtime::env::with_env;
+use craft::ui::runtime::env::{Overrides, with_env};
 use egui::{Response, Ui};
 use halopdf_engine::commands::{self, Needs};
 
@@ -55,6 +55,16 @@ pub(crate) fn known(ids: &[String]) -> Vec<String> {
 /// Home, the chosen commands, and the button of the menu that chooses them ([`customize_menu`]), which is returned. With
 /// no document in front only what needs none shows: Combine files has buttons of its own for its list.
 pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) -> Response {
+    // Icons alone, one size on every button; the labels stay their names.
+    let look = |env: &mut Overrides| {
+        env.values.set(ControlPlace::Ribbon);
+        env.values.set(crate::theme::QUICK_ACCESS_LOOK);
+        env.values.set(GroupLevel::Compact);
+    };
+    with_env(ui, look, |ui| buttons(app, ui))
+}
+
+fn buttons(app: &mut HaloPdfApp, ui: &mut Ui) -> Response {
     let home = app.active.is_none() && !app.combine_showing();
     if IconButton::new(IconId::new(super::HOME_ICON)).label(tl!("Home")).selected(home).show(ui).clicked() {
         app.active = None;
@@ -75,7 +85,8 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) -> Response {
     }
     // An id of its own, not its place in the row: a button that comes or goes before it would close its menu.
     let id = ui.scope_id().with("customize");
-    IconButton::new(IconId::new("fluent-chevron-down")).label(tl!("Customize Quick Access Toolbar")).id(id).show(ui).response
+    let button = IconButton::new(IconId::new("fluent-chevron-down")).label(tl!("Customize Quick Access Toolbar"));
+    button.popup(PopupKind::Menu).id(id).show(ui).response
 }
 
 /// Undo, with the list of the steps it can take back: picking one takes back every step down to it.
@@ -94,22 +105,12 @@ fn undo_button(app: &mut HaloPdfApp, ui: &mut Ui, choice: &Choice) {
             }
         }
     };
-    with_env(
-        ui,
-        // The button is its icon and arrow; the label stays its name.
-        |env| {
-            env.values.set(GroupLevel::Compact);
-        },
-        |ui| {
-            SplitButton::<u8>::command(choice.id, SplitMenu::Body(Box::new(menu)))
-                .label(tl!(choice.label))
-                .arrow_label(tl!("Steps to undo"))
-                .icon(IconId::new(choice.icon))
-                .variant(craft::theme::Variant::GHOST)
-                .id(ui.scope_id().with(choice.id))
-                .show(ui);
-        },
-    );
+    SplitButton::<u8>::command(choice.id, SplitMenu::Body(Box::new(menu)))
+        .label(tl!(choice.label))
+        .arrow_label(tl!("Steps to undo"))
+        .icon(IconId::new(choice.icon))
+        .id(ui.scope_id().with(choice.id))
+        .show(ui);
     if let Some(at) = picked {
         let ctx = ui.ctx().clone();
         app.undo_down_to(&ctx, depth.saturating_sub(at + 1));

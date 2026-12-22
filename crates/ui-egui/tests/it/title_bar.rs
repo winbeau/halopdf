@@ -256,6 +256,11 @@ fn nothing_stands_between_the_title_bar_and_the_ribbon_on_a_mac() {
     h.run_steps(4);
     let (bar, tab) = (bar(&h), ribbon_tab(&h, "Home").rect());
     assert!(tab.top() - bar.bottom() <= 8.0, "the tabs {tab:?} follow the title bar {bar:?}");
+    // Nor is there an empty bar on Home, whose page starts right under the title bar.
+    h.get_by_role_and_label(Role::Button, "Home").click();
+    h.run_steps(4);
+    let tabs = h.get_by_role_and_label(Role::TabList, "Documents").rect();
+    assert!(tabs.top() - bar.bottom() <= 8.0, "the document tabs {tabs:?} follow the title bar {bar:?}");
 }
 
 #[test]

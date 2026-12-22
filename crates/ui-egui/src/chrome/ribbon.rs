@@ -63,10 +63,7 @@ impl RibbonTabId {
 /// and the Command Palette overlay when open.
 pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let hidden = app.hidden_interface();
-    // Where the menus belong at the top of the screen the bar in the window is empty, and its row only a gap.
-    let in_window = WindowHost::of(ui.ctx()).shell().menu() == MenuPlacement::InWindow;
-    let menus = in_window && app.native_menu.is_none() && !hidden.menubar;
-    if menus {
+    if menus_in_window(app, ui.ctx()) {
         Row::new().pad(Pad::Control).show(ui, |ui, _| app.menu_bar_ui(ui));
     }
     if !hidden.toolbar && (app.active.is_some() || app.combine_showing()) {
@@ -77,6 +74,13 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
         let entries = palette_entries(app, &ctx);
         CommandPalette::new(tl!("Search"), &entries, Bind::bound(&mut app.palette_open)).show(ui);
     }
+}
+
+/// Whether the window shows the menus itself. Where they belong at the top of the screen the bar in the window is empty,
+/// and its row would only be a gap.
+pub(super) fn menus_in_window(app: &HaloPdfApp, ctx: &egui::Context) -> bool {
+    let in_window = WindowHost::of(ctx).shell().menu() == MenuPlacement::InWindow;
+    in_window && app.native_menu.is_none() && !app.hidden_interface().menubar
 }
 
 /// What the command palette searches: every menu command, ready tool group, and catalog item.
