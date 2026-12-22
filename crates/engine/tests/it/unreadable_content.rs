@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use halopdf_engine::sign::{DigitalId, SignError, TimestampAuthority, dss::Evidence};
-use halopdf_engine::{CombineSource, DocId, Edit, EditError, FieldConflicts, Protection, Session, SignOptions, SplitBy, optimize};
+use halopdf_engine::{CombineSource, DamagedPage, DocId, Edit, EditError, FieldConflicts, Protection, Session, SignOptions, SplitBy, optimize};
 
+use crate::page_damage::{Written, damaged, document, found_in, untidy};
 use crate::support::pdf;
 
 /// `/Contents` of page 2 as the damaged member itself, and as an array with the member as a piece.
@@ -189,6 +190,72 @@ fn signing_refuses_to_lose_content_that_cannot_be_read() {
     assert_eq!(refusal(s.sign_with_timestamp(id, &identity, options(), &Unreachable)), expected, "sign_with_timestamp");
     assert_eq!(refusal(s.timestamp_document(id, &Unreachable, String::new())), expected, "timestamp_document");
     assert_eq!(refusal(s.embed_ltv(id, &Evidence::default())), expected, "embed_ltv");
+}
+
+/// Every way to a new file from the three pages of `bytes`: its name, where the second page is in it,
+/// the password it opens with, and the file or the refusal.
+fn new_files(bytes: &Arc<Vec<u8>>) -> Vec<(&'static str, usize, Option<&'static str>, Result<Arc<Vec<u8>>, EditError>)> {
+    const PASSWORD: &str = "openme";
+    let opened = |edit: Option<Edit>| {
+        let mut s = Session::new().with_clock(|| 1_800_000_000);
+        let id = s.open("a.pdf", None, bytes.clone(), None).unwrap();
+        if let Some(edit) = edit {
+            s.apply(id, edit).unwrap();
+        }
+        (s, id)
+    };
+    let (s, id) = opened(None);
+    let (protected, p) = opened(Some(Edit::Protect(Protection { open_password: Some(PASSWORD.into()), ..Protection::default() })));
+    let (shorter, d) = opened(Some(Edit::DeletePages { pages: vec![0] }));
+    vec![
+        ("save as", 1, None, s.save_full_bytes(id)),
+        ("a new password", 1, Some(PASSWORD), protected.save_bytes(p)),
+        ("another page deleted", 0, None, shorter.save_bytes(d)),
+        ("optimize", 1, None, s.reduced_bytes(id).map(|r| r.0)),
+        ("extract", 0, None, s.extract(id, &[1])),
+        ("split", 0, None, s.split(id, &SplitBy::PageCount(1)).map(|parts| parts[1].2.clone())),
+        ("combine", 1, None, s.combine(&[("a.pdf".into(), bytes.clone())])),
+    ]
+}
+
+/// The notice and the saves agree: a new file is as damaged as the one it came from, so that it is
+/// told of again, or it isn't written and the page is named. No damaged page becomes one that
+/// passes for an empty page.
+#[test]
+fn a_new_file_keeps_the_damage_of_its_pages_or_is_refused() {
+    for (what, contents, own, damage, written) in damaged() {
+        let bytes = Arc::new(document(contents, &own));
+        for (way, page, password, file) in new_files(&bytes) {
+            match (written, file) {
+                (Written::AsItIs, Ok(file)) => assert_eq!(found_in(&file, password), [DamagedPage { page, damage }], "{what}: {way}"),
+                (Written::Never, Err(e)) => {
+                    // A copy of the second page is refused for that page of the document it comes from.
+                    let named = if way == "another page deleted" { 1 } else { 2 };
+                    assert!(e.to_string().contains(&format!("Page {named} has content that can't be read.")), "{what}: {way}: {e}");
+                }
+                (_, file) => panic!("{what}: {way}: {}", refusal(file)),
+            }
+        }
+        // An ordinary save appends to the file, and the working file of one that can't is marked.
+        let mut s = Session::new().with_clock(|| 1_800_000_000);
+        let id = s.open("a.pdf", None, bytes.clone(), None).unwrap();
+        s.apply(id, title()).unwrap();
+        let saved = s.save_bytes(id).unwrap();
+        assert!(saved.starts_with(&bytes), "{what}: an ordinary save appends");
+        assert_eq!(found_in(&saved, None), [DamagedPage { page: 1, damage }], "{what}: an ordinary save");
+        s.apply(id, Edit::DeletePages { pages: vec![0] }).unwrap();
+        assert_eq!(found_in(&s.get(id).unwrap().bytes, None), [DamagedPage { page: 0, damage }], "{what}: the working file");
+    }
+}
+
+#[test]
+fn pages_that_are_empty_or_untidy_but_whole_are_written() {
+    for (what, contents, own) in untidy() {
+        for (way, _, password, file) in new_files(&Arc::new(document(contents, &own))) {
+            let file = file.unwrap_or_else(|e| panic!("{what}: {way}: {e}"));
+            assert_eq!(found_in(&file, password), [], "{what}: {way}");
+        }
+    }
 }
 
 /// [`file`] cut before its last lines, so that it has no usable cross-reference data and every

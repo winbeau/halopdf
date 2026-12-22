@@ -2,7 +2,9 @@
 //! viewer draws what it can read of such a page, and nothing on it says that something is missing.
 //! The same reading tells a save which pages it would lose ([`lost_pages`]).
 
-use halopdf_cos::{CosError, DecodeBudget, Dict, ObjRef, Object, SaveOptions, XrefEntry, write_incremental};
+use std::sync::Arc;
+
+use halopdf_cos::{CosError, DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_incremental};
 
 use crate::Document;
 
@@ -75,33 +77,13 @@ pub(crate) struct LostPage {
 /// The pages of `doc` whose content a file written anew would lack, in page order. None without a
 /// page tree: there is no page to lose then.
 ///
-/// So far this looks for content kept in an object stream: a `/Contents`, or a piece of it, that is
-/// a member which can't be read. The page view may still draw such a page, because it reads on into
-/// the next member.
+/// Every page found here is one [`PageCheck::run`] tells of, since both go by [`contents`]. The
+/// other way round there are more: a stream that breaks off, or that no filter here can decode, is
+/// told of, but its bytes are copied as they are, so a new file shows what the old one did.
 pub(crate) fn lost_pages(doc: &halopdf_cos::Document) -> Vec<LostPage> {
-    let unreadable = |o: &Object| {
-        let mut next = o.as_ref();
-        for _ in 0..32 {
-            let Some(r) = next else { return false };
-            match doc.try_get(r.num) {
-                Ok(held) => next = Object::as_ref(&held),
-                // Members have generation 0: any other reference names no object at all.
-                Err(_) => return r.generation == 0 && matches!(doc.xref_entry(r.num), Some(XrefEntry::InStream { .. })),
-            }
-        }
-        false
-    };
-    let loss = |page: &Dict| {
-        if left_out(page) {
-            return Some(Loss::LeftOut);
-        }
-        let contents = page.get(b"Contents")?;
-        let lost = unreadable(contents) || doc.resolve(contents).as_array().is_some_and(|pieces| pieces.iter().any(unreadable));
-        lost.then_some(Loss::Unreadable)
-    };
     let pages = halopdf_organize::pages(doc).unwrap_or_default();
     let lost = pages.iter().enumerate().filter_map(|(page, p)| {
-        let loss = doc.get_without_piece_info(p.obj).as_dict().and_then(loss)?;
+        let loss = doc.get_without_piece_info(p.obj).as_dict().and_then(|page| contents(doc, page).lost)?;
         Some(LostPage { page, obj: p.obj, loss })
     });
     lost.collect()
@@ -132,28 +114,10 @@ pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> R
 
 fn damage(doc: &halopdf_cos::Document, page: &Dict) -> Option<PageDamage> {
     let mut budget = DecodeBudget::page();
-    let (mut data, mut lost) = (Vec::new(), left_out(page));
-    let missing = lost.then_some(PageDamage::Whole);
-    let Some(contents) = page.get(b"Contents") else { return missing };
-    // The streams listed are read one by one, which tells one that can't be from one left out.
-    let listed = match held(doc, contents) {
-        Held::Nothing => return missing,
-        Held::Lost => return Some(PageDamage::Whole),
-        Held::Object(o) => match &*o {
-            Object::Array(pieces) => pieces.clone(),
-            _ => vec![Object::clone(&o)],
-        },
-    };
-    for piece in &listed {
-        let stream = match held(doc, piece) {
-            Held::Nothing => continue,
-            Held::Lost => {
-                lost = true;
-                continue;
-            }
-            Held::Object(o) => o,
-        };
-        let Object::Stream(stream) = &*stream else {
+    let Contents { pieces, lost } = contents(doc, page);
+    let (mut data, mut lost) = (Vec::new(), lost.is_some());
+    for piece in &pieces {
+        let Object::Stream(stream) = &**piece else {
             lost = true;
             continue;
         };
@@ -179,29 +143,62 @@ fn damage(doc: &halopdf_cos::Document, page: &Dict) -> Option<PageDamage> {
     }
 }
 
+/// What a page's `/Contents` comes to.
+struct Contents {
+    /// The objects at hand, in order: streams, unless the file is wrong.
+    pieces: Vec<Arc<Object>>,
+    /// Something it names can't be read, or this copy was written without it.
+    lost: Option<Loss>,
+}
+
+/// Reads `/Contents` of `page` down to the objects it names, without decoding them. The pieces of a
+/// list are read one by one, which tells one that can't be from one left out.
+fn contents(doc: &halopdf_cos::Document, page: &Dict) -> Contents {
+    let mut found = Contents { pieces: Vec::new(), lost: left_out(page).then_some(Loss::LeftOut) };
+    let mut take = |value: &Object| match held(doc, value) {
+        Held::Nothing => None,
+        Held::Lost => {
+            found.lost.get_or_insert(Loss::Unreadable);
+            None
+        }
+        Held::Object(o) => Some(o),
+    };
+    found.pieces = match page.get(b"Contents").and_then(&mut take) {
+        None => Vec::new(),
+        Some(o) => match &*o {
+            Object::Array(pieces) => pieces.iter().filter_map(take).collect(),
+            _ => vec![o],
+        },
+    };
+    found
+}
+
 /// What a value names, through any references.
 enum Held {
     /// Null, or an object the file says it doesn't have: it draws nothing, and nothing is missing.
     Nothing,
     /// An object that can't be read, or that the file doesn't account for.
     Lost,
-    Object(std::sync::Arc<Object>),
+    Object(Arc<Object>),
 }
 
 fn held(doc: &halopdf_cos::Document, value: &Object) -> Held {
-    let mut value = std::sync::Arc::new(value.clone());
+    let mut value = Arc::new(value.clone());
     // A ring of references, or a chain no writer makes, names nothing that can be read.
     for _ in 0..32 {
-        let Some(ObjRef { num, .. }) = Object::as_ref(&value) else {
+        let Some(ObjRef { num, generation }) = Object::as_ref(&value) else {
             return if matches!(&*value, Object::Null) { Held::Nothing } else { Held::Object(value) };
         };
         match doc.try_get(num) {
             Err(_) => return Held::Lost,
             Ok(o) if matches!(&*o, Object::Null) => {
                 // A number the file lists, as free or as an object that is null, is left out on
-                // purpose. One it doesn't list went missing with a part of the file.
-                return if doc.xref_entry(num).is_some() { Held::Nothing } else { Held::Lost };
+                // purpose, and so is one an edit removed. One it doesn't list went missing with a
+                // part of the file.
+                return if doc.is_edited(num) || doc.xref_entry(num).is_some() { Held::Nothing } else { Held::Lost };
             }
+            // The object the reference means has another generation: views and saves take it for none.
+            Ok(_) if !doc.accepted_generations(num).contains(&generation) => return Held::Lost,
             Ok(o) => value = o,
         }
     }
