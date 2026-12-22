@@ -344,6 +344,12 @@ impl Component for TitleRow<'_> {
     type Style = TitleRowStyle;
     type Output = TitleOutput;
 
+    /// A dialog's title row is as high as the title's line, and the letters stand on its middle, not the line, which
+    /// so reaches over the row's top by a tenth of the letters' size: an accent on a capital is not cut.
+    fn paint_outset(tokens: &crate::style::UiTokens) -> f32 {
+        tokens.typography.body_strong.line_height / 8.0
+    }
+
     fn style(cx: &StyleCx<'_>, key: TitleRowStyleKey) -> TitleRowStyle {
         let text = &cx.tokens.color.text;
         let (height, role, shade) = match key.strength {
