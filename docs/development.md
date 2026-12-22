@@ -8,7 +8,7 @@ collects what the desktop app reads from its environment and where it writes its
 When local build storage is constrained, select the opt-in `low-disk` profile explicitly:
 
 ```sh
-cargo build --profile low-disk -p halopdf-cli
+cargo build --profile low-disk -p halopdf
 cargo test --profile low-disk -p halopdf-cos --lib
 ```
 
@@ -36,15 +36,7 @@ Startup uses Select; the remembered pin applies when an annotation tool is picke
 without the key keep the default one-shot behavior. Non-boolean values are ignored, preserving
 the current choice and the other valid settings.
 
-The existing opt-in UI control channel uses the same preference:
-
-```sh
-halopdf-cli ui --control 4242 --control-token-file /path/to/token set key=comment-tool-pinned value=true
-halopdf-cli ui --control 4242 --control-token-file /path/to/token state
-```
-
-`ui.state.comment_tool_pinned` reports the boolean. `ui.set` accepts `true` or `false` and refuses
-other values before changing the preference. This changes interface settings only.
+The `--comment-tool-pinned true|false` option sets it for a run; other values are refused before the preference changes. This changes interface settings only.
 
 ## Interface appearance
 
@@ -153,9 +145,7 @@ or XFA notices, and it does not modify the PDF.
 Secured forms retain their combined form/security notice and field-highlighting controls with
 either reminder preference. Closing that security notice dismisses it only for the current view.
 
-The opt-in UI control channel uses `ui.set` with `key=form-reminder`, `value=on|off`; the same
-option is available as `halopdf --form-reminder off`. `ui.state.show_form_field_reminder`
-reports the persistent choice even with no document open.
+The same option is available as `halopdf --form-reminder off`.
 
 ## Environment variables
 

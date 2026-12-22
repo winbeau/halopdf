@@ -89,7 +89,7 @@ fn grid_after(files: Vec<(&str, Vec<u8>)>, size: egui::Vec2, steps: usize) -> Ha
     let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.use_files(&egui::Context::default(), FilePurpose::Combine, files);
             app
@@ -248,12 +248,12 @@ fn combine_shows_a_grid_by_default_and_the_view_is_kept_in_the_settings() {
     h.get_by_label("File name");
     // Kept in the settings, and read back.
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     assert_eq!(fresh.combine_view, CombineView::Grid);
     fresh.apply_settings(&saved);
     assert_eq!(fresh.combine_view, CombineView::List);
     // A damaged setting keeps the default.
-    let mut damaged = crate::control::new_app();
+    let mut damaged = crate::support::apps::new_app();
     damaged.apply_settings(&import_json(r#"{"combine_view": "tiles"}"#).0);
     assert_eq!(damaged.combine_view, CombineView::Grid);
     // Scriptable, with a clear refusal for anything else.
@@ -586,7 +586,7 @@ fn the_toolbar_sizes_the_cards_within_limits_and_the_size_is_kept_in_the_setting
     assert!(smallest_card.width() < before.width() && smallest_card.height() < before.height(), "{smallest_card:?}");
     // Kept in the settings, and read back; a damaged setting is clamped or ignored.
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&saved);
     assert_eq!(fresh.combine_zoom, smallest);
     fresh.apply_settings(&import_json(r#"{"combine_zoom": 99}"#).0);
@@ -903,7 +903,7 @@ fn open_documents_already_in_the_list_are_not_added_again() {
     let mut h = Harness::builder().with_size(WINDOW).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             for (name, pages) in [("a.pdf", 1), ("b.pdf", 2), ("report.pdf", 3)] {
                 app.open_bytes(&egui::Context::default(), name, None, fixture(pages)).unwrap();

@@ -34,19 +34,12 @@ Images alone contain no extractable words. Run Scan & OCR first when counting sc
 Copy restrictions are respected. Counting never edits, rasterizes or saves the document, and
 keeps only one page's extracted text at a time, plus the resulting page statistics.
 
-## CLI and MCP
+## Engine
 
-`text_word_count` is the shared read-only automation tool:
-
-```json
-{"tool":"text_word_count","args":{"doc":1,"pages":[1,3],"exclude_tables":true,"exclude_code":true,"exclude_images":false}}
-```
-
-Omit `pages` to count all pages. Page numbers are 1-based; duplicates count once. The result
-contains `total`, per-page `pages` entries with `page` and `counts`, `pages_without_text`, and
-`unclassified_structure`. Each count has `words`, `characters`, and `characters_without_spaces`.
+The result contains `total`, per-page `pages` entries with `page` and `counts`, `pages_without_text`,
+and `unclassified_structure`. Each count has `words`, `characters`, and `characters_without_spaces`.
 `pages_without_text` is measured after exclusions, so it can also include pages whose entire
-text was deliberately excluded.
+text was deliberately excluded. Page numbers are 1-based and duplicates count once.
 
 The engine entry point is `halopdf_engine::word_count::count`. Its page indexes are 0-based;
 its progress callback can cancel between pages. Frontends must enforce document copy

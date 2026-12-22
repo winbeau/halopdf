@@ -4,7 +4,7 @@
 
 Every asset HaloPDF includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (158)
+## In this repository (154)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -134,10 +134,6 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `assets/app-icon/halopdf-1024.png` | HaloPDF app icon, 1024 px on Apple's icon grid | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (see assets/app-icon/README.md) | Runtime window/Dock icon on macOS (apps/halopdf/src/main.rs) |
 | `assets/app-icon/halopdf.icns` | HaloPDF app icon (macOS .icns) | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (see assets/app-icon/README.md) | macOS app bundle icon |
 | `assets/app-icon/halopdf.ico` | HaloPDF app icon (Windows .ico, 16-256 px) | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (see assets/app-icon/README.md) | Embedded in halopdf.exe by apps/halopdf/build.rs (Explorer, taskbar, Start menu, Alt-Tab) |
-| `assets/app-icon/halopdf-nightly-1024.png` | HaloPDF Nightly app icon, 1024 px on Apple's icon grid | PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png) | MIT OR Apache-2.0 | Contributor-original (see assets/app-icon/nightly-provenance.json) | Runtime window/Dock icon for HaloPDF Nightly on macOS (apps/halopdf/src/main.rs) |
-| `assets/app-icon/halopdf-nightly.icns` | HaloPDF Nightly app icon (macOS .icns) | PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png) | MIT OR Apache-2.0 | Contributor-original (see assets/app-icon/nightly-provenance.json) | macOS HaloPDF Nightly app bundle icon (packaging/macos/nightly.sh) |
-| `assets/app-icon/halopdf-nightly.ico` | HaloPDF Nightly app icon (Windows .ico, 16-256 px) | PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png) | MIT OR Apache-2.0 | Contributor-original (see assets/app-icon/nightly-provenance.json) | Embedded in Nightly halopdf.exe by apps/halopdf/build.rs |
-| `assets/app-icon/halopdf-nightly.png` | HaloPDF Nightly app icon (256 px PNG) | PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png) | MIT OR Apache-2.0 | Contributor-original (see assets/app-icon/nightly-provenance.json) | Runtime window icon and Linux/AppImage/Flatpak icon for HaloPDF Nightly |
 | `assets/app-icon/halopdf-document.svg` | HaloPDF PDF document icon (master vector) | Lucide Icons and Contributors (document outline); PdfCraft contributors (PDF badge, lettering and composition) | ISC AND (MIT OR Apache-2.0) | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/file-text.svg); contributor-original composition (assets/app-icon/README.md) | Master artwork for the Windows PDF file type icon; rendered by packaging/icons.sh, without fonts or external images |
 | `assets/app-icon/halopdf-document.ico` | HaloPDF PDF document icon (Windows .ico, 16-256 px) | Lucide Icons and Contributors (document outline); PdfCraft contributors (PDF badge, lettering and composition) | ISC AND (MIT OR Apache-2.0) | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/file-text.svg); contributor-original composition (assets/app-icon/README.md) | Embedded in halopdf.exe as resource 2; the Windows installer uses it for HaloPDF.Document and Applications/halopdf.exe PDF file associations |
 | `assets/app-icon/hicolor/16x16/apps/io.github.winbeau.halopdf.png` | HaloPDF app icon, 16 px | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (see assets/app-icon/README.md) | Linux hicolor theme icon (packaging/linux/io.github.winbeau.halopdf.desktop) |
@@ -167,7 +163,7 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `assets/icons/panel-left.svg` | Lucide icon "panel-left" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-left.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 | `assets/icons/panel-right.svg` | Lucide icon "panel-right" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-right.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 
-## Compiled in through dependencies (24)
+## Compiled in through dependencies (23)
 
 | Crate | File | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|---|
@@ -186,7 +182,6 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `hayro-interpret` 0.7.0 | `assets/FoxitSerifItalic.pfb` | FoxitSerifItalic (standard-14 substitute font) | Foxit Software Inc. / PDFium Authors | BSD-3-Clause | https://pdfium.googlesource.com/pdfium (via hayro-interpret 0.7.0 assets/) | Renders non-embedded standard-14 fonts (shared hayro-interpret, pinned by Cargo.lock) |
 | `hayro-interpret` 0.7.0 | `assets/FoxitSymbol.pfb` | FoxitSymbol (standard-14 substitute font) | Foxit Software Inc. / PDFium Authors | BSD-3-Clause | https://pdfium.googlesource.com/pdfium (via hayro-interpret 0.7.0 assets/) | Renders non-embedded standard-14 fonts (shared hayro-interpret, pinned by Cargo.lock) |
 | `hayro-interpret` 0.7.0 | `assets/CGATS001Compat-v2-micro.icc` | CGATS001Compat v2 micro ICC profile | Clinton Ingram (saucecontrol/Compact-ICC-Profiles) | CC0-1.0 | https://github.com/saucecontrol/Compact-ICC-Profiles | Default CMYK colour conversion (shared hayro-interpret, pinned by Cargo.lock) |
-| `craft-prc` 0.1.0 | `src/acof/table.rs` | PRC Double prefix-code table (as a Rust table) | Kristof Ralovich (prc-rs); the code table itself is defined by the PRC format (ISO 14739-1, working draft clause 11.17.2) | MIT | Rows taken from prc-rs src/double.rs at commit 287b671bb5b31b05efb5ec1b98f7c359b9e4dd7d (https://github.com/ralovich/prc-rs), mechanically reformatted into (code length, code, entry) tuples; checked to be a complete prefix code by the tests in craft-prc src/acof.rs. Data only: the code that reads the table lives in acof.rs. The MIT notice is kept in the file header. | Decodes every PRC Double (coordinates, transforms, colours) in 3D annotations' PRC streams. Non-visual data. |
 | `epaint_default_fonts` 0.37.0 | `fonts/Ubuntu-Light.ttf` | Ubuntu Light | Canonical Ltd. / Dalton Maag | Ubuntu-font-1.0 | https://design.ubuntu.com/font | egui fallback fonts (eframe feature default_fonts) |
 | `epaint_default_fonts` 0.37.0 | `fonts/Hack-Regular.ttf` | Hack Regular | Source Foundry Authors (derived from Bitstream Vera / DejaVu) | MIT AND Bitstream-Vera | https://github.com/source-foundry/Hack | egui fallback fonts (eframe feature default_fonts) |
 | `epaint_default_fonts` 0.37.0 | `fonts/NotoEmoji-Regular.ttf` | Noto Emoji (monochrome) | Google Inc. | OFL-1.1 | https://github.com/googlefonts/noto-emoji | egui monochrome fallback font (egui feature monochrome_emoji_fonts) |

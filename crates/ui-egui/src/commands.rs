@@ -302,7 +302,7 @@ impl HaloPdfApp {
 
     /// Whether a registered command can run now. The engine judges the document (security,
     /// contents, undo history); view state it can't see is checked here.
-    pub(crate) fn command_enabled(&self, spec: &CommandSpec) -> bool {
+    pub fn command_enabled(&self, spec: &CommandSpec) -> bool {
         // Undo and Redo act on the Combine files list while its tab shows.
         if self.combine_showing() && matches!(spec.needs, commands::Needs::Undo | commands::Needs::Redo) {
             return self.combine_can_undo(spec.needs == commands::Needs::Undo);
@@ -498,7 +498,6 @@ impl HaloPdfApp {
             "optimize.reduce" => self.reduce_file_size(ctx),
             "help.shortcuts" => self.open_shortcuts(ctx),
             "help.about" => self.open_about(craft::ui::patterns::form_dialogs::AboutTab::default()),
-            "help.check_updates" => self.check_for_updates(),
             _ => return None,
         }
         Some(true)
@@ -934,7 +933,7 @@ impl HaloPdfApp {
             }
             "sign.certify_invisible" => {
                 let page = active.and_then(|i| self.views.get(i)).map_or(0, |v| v.current());
-                self.start_signing(ctx, page, None, None, Some(2));
+                self.start_signing(page, None, None, Some(2));
             }
             "sign.validate" => {
                 let certs = self.session.trusted_certificates().to_vec();

@@ -1071,7 +1071,7 @@ fn paper_choice_survives_cancel_and_settings_restore() {
     assert_eq!(snapshot.print.print_paper.as_deref(), Some("A4"), "store the canonical name, not its position");
     assert_eq!(snapshot.print.print_paper_overridden, Some(true), "explicitly chosen paper records override flag");
     let saved = saved_json(h.state());
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     restore(&mut app, &saved);
     // Grayscale is one of the preferences remembered across restarts (#2001); copies, pages and
     // orientation are this job's and are not saved.
@@ -1079,8 +1079,8 @@ fn paper_choice_survives_cancel_and_settings_restore() {
     assert_eq!(app.print_draft, expected, "only the paper and the remembered preferences persist");
 
     // Default draft without override round-trips with paper_overridden remaining false.
-    let default_saved = saved_json(&crate::control::new_app());
-    let mut restored_default = crate::control::new_app();
+    let default_saved = saved_json(&crate::support::apps::new_app());
+    let mut restored_default = crate::support::apps::new_app();
     restore(&mut restored_default, &default_saved);
     assert!(!restored_default.print_draft.paper_overridden);
 
@@ -1110,7 +1110,7 @@ fn paper_choice_survives_cancel_and_settings_restore() {
 fn paper_restore_accepts_canonical_names_and_ignores_invalid_settings() {
     use halopdf_engine::print::PAPERS;
     for (index, (name, _)) in PAPERS.iter().enumerate() {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         restore(&mut app, &json!({"print_paper": name}).to_string());
         assert_eq!(app.print_draft.paper, index);
         assert!(!app.print_draft.paper_overridden);
@@ -1131,7 +1131,7 @@ fn paper_restore_accepts_canonical_names_and_ignores_invalid_settings() {
         r#"{"print_paper":18446744073709551615}"#,
         r#"{"print_paper":1e100}"#,
     ] {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         let factory = app.print_draft.paper;
         restore(&mut app, invalid);
         assert_eq!(app.print_draft.paper, factory, "{invalid}");
@@ -1140,7 +1140,7 @@ fn paper_restore_accepts_canonical_names_and_ignores_invalid_settings() {
         restore(&mut app, invalid);
         assert_eq!(app.print_draft.paper, selected, "invalid input must not replace a valid choice: {invalid}");
     }
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.print_draft.paper = usize::MAX;
     assert_eq!(app.settings_snapshot().print.print_paper, None);
 }
@@ -1603,7 +1603,7 @@ fn too_much_creep_for_a_thick_booklet_is_explained_in_the_preview() {
 
 /// An app restored from `saved` settings (if any), with a form open and its Print dialog shown.
 fn print_opened_with(saved: Option<&str>) -> HaloPdfApp {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     if let Some(saved) = saved {
         restore(&mut app, saved);

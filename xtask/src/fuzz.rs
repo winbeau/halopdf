@@ -2,7 +2,7 @@
 //!
 //! Seeds are small PDFs (synthetic ones, plus pdf.js corpus files under 64 KB when `corpus/` is
 //! present). Each iteration mutates a seed, writes it to `fuzz-out/work/`, and runs
-//! `halopdf-cli check-one <file> --edit` in a child process with a timeout. That opens,
+//! `xtask worker check-one <file> --edit` in a child process with a timeout. That opens,
 //! inspects, renders and extracts text from every page (the bootstrap renderer), then runs our
 //! object layer end to end: decode streams, edit, save incrementally and in full, reopen.
 //!
@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 
-use crate::gates::{release_cli, root};
+use crate::gates::{release_exe, root};
 
 fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
@@ -417,8 +417,11 @@ fn child_command(exe: &Path) -> Command {
 }
 
 fn run_one(exe: &Path, file: &Path, timeout: Duration) -> (Outcome, String) {
-    let child =
-        child_command(exe).args(["check-one", &file.to_string_lossy(), "--dpi", "18", "--edit"]).stdout(Stdio::null()).stderr(Stdio::piped()).spawn();
+    let child = child_command(exe)
+        .args(["worker", "check-one", &file.to_string_lossy(), "--dpi", "18", "--edit"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn();
     let Ok(mut child) = child else { return (Outcome::Ok, String::new()) };
     let start = Instant::now();
     loop {
@@ -502,18 +505,7 @@ pub fn run(args: &[String]) -> Result<()> {
         flag(args, "--jobs").map(str::parse).transpose()?.unwrap_or_else(|| std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1)));
     let timeout = Duration::from_secs(flag(args, "--timeout").unwrap_or("10").parse()?);
 
-    let status = Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .current_dir(root())
-        .args(["build", "--release", "-q", "-p", "halopdf-cli"])
-        .status()?;
-    if !status.success() {
-        bail!("building halopdf-cli failed");
-    }
-    let exe = release_cli();
-    if !exe.is_file() {
-        // Every run would fail to start and count as a pass.
-        bail!("{} not found after building it", exe.display());
-    }
+    let exe = release_exe()?;
     let out = root().join("fuzz-out");
     let work = out.join("work");
     let findings = out.join("findings");

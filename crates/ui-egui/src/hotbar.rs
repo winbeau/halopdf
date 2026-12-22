@@ -118,7 +118,7 @@ fn current_tool(app: &HaloPdfApp) -> String {
 }
 
 /// The tool each slot shows while its tools aren't current. The comment groups and Fill & Sign show the app's own last
-/// tool of theirs, which every pick sets (a command, a menu, the control channel), with the toolbar shown or not; the
+/// tool of theirs, which every pick sets (a command, a menu), with the toolbar shown or not; the
 /// other slots show the rail's own memory.
 fn last_used(app: &HaloPdfApp) -> LastUsed<String> {
     let mut last = app.hotbar.last_used.clone();
@@ -600,7 +600,7 @@ mod tests {
         let restored: Hotbar = serde_json::from_value(old).unwrap();
         assert_eq!(restored.tools, bar.tools, "an old object with the dropped keys still deserializes");
 
-        // The floating bar's options are gone from the control channel.
+        // The floating bar's options are gone from the option keys.
         let ctx = egui::Context::default();
         let mut app = HaloPdfApp::for_unit_tests();
         for key in ["hotbar-size", "hotbar-side", "hotbar-full-side"] {

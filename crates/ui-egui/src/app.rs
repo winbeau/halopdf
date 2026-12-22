@@ -2,7 +2,7 @@ use super::state::{DocumentCopyJob, LeftPanel, LinkOrigin, Mode, PasswordPrompt,
 #[cfg(not(target_arch = "wasm32"))]
 use super::state::{OpenOutcome, OpenRequest, PendingRemoteLink};
 #[cfg(not(target_arch = "wasm32"))]
-use super::{APP_INFO, PendingDestination, PendingOpen, UPDATE_APP, open_worker, recovery};
+use super::{APP_INFO, PendingDestination, PendingOpen, open_worker, recovery};
 use super::{
     CommentClip, DocId, DocView, HaloPdfApp, PrintDraft, PropsTab, RedactPrefs, RedactSearchDraft, Session, a11y_ui, actions_ui, canvas, chrome,
     combine_ui, comments, content_ui, dialogs, edit_text_ui, export_ui, fill_sign, i18n, measure_ui, object_ui, ocr_ui, ocr_verify, panes, persist,
@@ -26,7 +26,6 @@ use craft::ui::shell::embed;
 
 mod clipboard;
 mod commands;
-mod control;
 mod files;
 mod frame;
 mod input;
@@ -34,6 +33,7 @@ mod keys;
 mod links;
 #[cfg(any(target_os = "macos", test))]
 mod metal_fullscreen;
+mod options;
 pub(crate) mod picks;
 mod prefs;
 // Reloading a document whose file changed on disk; the web watches no files.
@@ -45,13 +45,8 @@ mod window;
 pub(crate) use metal_fullscreen::MetalFullscreen;
 
 pub(crate) use clipboard::{ObjectClipMark, copy_refused, print_refused};
-pub(crate) use control::AgentInput;
 pub(crate) use files::same_file;
 pub(crate) use prefs::{MAX_AUTHOR_CHARS, date_text_for_pdf};
-
-/// Where the update check asks for the newest release, in place of GitHub (tests).
-#[cfg(not(target_arch = "wasm32"))]
-pub type UpdateSource = craft::update::updater::CheckSource;
 
 /// The services [`HaloPdfApp::with_host`] builds the app over: the real ones from
 /// [`AppServices::system`], or a test's (`Wake::none()`, an inline watch).
@@ -59,8 +54,6 @@ pub struct AppServices {
     wake: Wake,
     clipboard: Clipboard,
     recovery_dir: Option<PathBuf>,
-    #[cfg(not(target_arch = "wasm32"))]
-    updater: craft::update::updater::Updater,
     intake: FileIntake,
     #[cfg(not(target_arch = "wasm32"))]
     watch: craft::platform::watch::FileWatch<DocId>,
@@ -68,42 +61,22 @@ pub struct AppServices {
 
 impl AppServices {
     /// `wake` asks for a frame; `recovery_dir` is where autosaves go (`None`: autosave off);
-    /// `update_source` answers the update check in place of GitHub (`None`: GitHub); `intake`
-    /// holds the files to open; `watch` reports changes to open documents' files.
+    /// `intake` holds the files to open; `watch` reports changes to open documents' files.
     pub fn new(
         wake: Wake,
         clipboard: Clipboard,
         recovery_dir: Option<PathBuf>,
-        #[cfg(not(target_arch = "wasm32"))] update_source: Option<UpdateSource>,
         intake: FileIntake,
         #[cfg(not(target_arch = "wasm32"))] watch: craft::platform::watch::FileWatch<DocId>,
     ) -> Self {
-        #[cfg(not(target_arch = "wasm32"))]
-        let updater = {
-            let updater = craft::update::updater::Updater::new(&UPDATE_APP, halopdf_engine::build_info::version().to_string());
-            match update_source {
-                Some(source) => updater.with_source(source),
-                None => updater,
-            }
-        };
         Self {
             wake,
             clipboard,
             recovery_dir,
-            #[cfg(not(target_arch = "wasm32"))]
-            updater,
             intake,
             #[cfg(not(target_arch = "wasm32"))]
             watch: reload::document_watch(watch),
         }
-    }
-
-    /// These services with `updater` in place of the one over the update source: an updater
-    /// whose update has already installed (craft-update's `Updater::ready_for_tests`).
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn with_updater(mut self, updater: craft::update::updater::Updater) -> Self {
-        self.updater = updater;
-        self
     }
 
     /// The desktop's or the browser's own services, waking `ctx`, reading the files to open from
@@ -114,7 +87,7 @@ impl AppServices {
         {
             let clipboard = Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
             let watch = craft::platform::watch::FileWatch::new(wake.clone());
-            Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), None, intake, watch)
+            Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), intake, watch)
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -180,8 +153,6 @@ impl HaloPdfApp {
     pub fn with_intake(ctx: &egui::Context, intake: FileIntake) -> Self {
         let services = AppServices::system(ctx, intake);
         let (files, panels) = craft::dialogs::service::FileService::new(services.wake.clone());
-        // An agent's request in the open window reaches only the agent folders, also through the window's own saves.
-        let files = crate::confined_files::ConfinedFiles::new(Arc::new(files));
         let host = Host::builder(APP_INFO).files(Arc::new(files)).i18n(i18n::host_catalogs()).build();
         let mut app = Self::with_host(Arc::new(host), services);
         app.file_panels = Some(panels);
@@ -189,7 +160,7 @@ impl HaloPdfApp {
     }
 
     /// The app unit tests start from: the default host (threads run its jobs, pickers answer Cancelled), no
-    /// wake-ups, no autosave folder, the GitHub update source, a fresh intake and an inline watch.
+    /// wake-ups, no autosave folder, a fresh intake and an inline watch.
     #[cfg(test)]
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn for_unit_tests() -> Self {
@@ -203,7 +174,6 @@ impl HaloPdfApp {
         let services = AppServices::new(
             Wake::none(),
             Clipboard::new(craft::platform::clipboard::SystemClipboard::new()),
-            None,
             None,
             FileIntake::new(Wake::none()).0,
             craft::platform::watch::FileWatch::new(Wake::none()).inline(),
@@ -227,8 +197,6 @@ impl HaloPdfApp {
             wake,
             clipboard,
             recovery_dir,
-            #[cfg(not(target_arch = "wasm32"))]
-            updater,
             intake,
             #[cfg(not(target_arch = "wasm32"))]
             watch,
@@ -360,9 +328,6 @@ impl HaloPdfApp {
             fill_text_border_color: None,
             fill_text_border_shape: halopdf_engine::BorderShape::Rectangle,
             fill_text_default: fill_sign::TextBorder::NONE,
-            #[cfg(not(target_arch = "wasm32"))]
-            updater,
-            startup_check: false,
             printer_source: None,
             options_source: None,
             default_paper_source: None,
@@ -384,8 +349,6 @@ impl HaloPdfApp {
             last_session: Default::default(),
             session_keeper: Default::default(),
             reload_changed_files: true,
-            update_check_at_start: false,
-            at_exit: None,
             #[cfg(target_os = "windows")]
             save_window_placement: None,
             #[cfg(target_os = "windows")]
@@ -501,16 +464,6 @@ impl HaloPdfApp {
             window_menu_bar: Default::default(),
             window_title: String::new(),
             page_title: String::new(),
-            control: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            control_server: None,
-            control_epoch: 0,
-            #[cfg(not(target_arch = "wasm32"))]
-            agents: None,
-            agent_guard: None,
-            #[cfg(not(target_arch = "wasm32"))]
-            agent_folders: None,
-            agent_input: None,
             bookmark_clipboard: None,
             word_count_options: Default::default(),
             printer_marks_draft: Default::default(),
@@ -726,9 +679,7 @@ impl HaloPdfApp {
 impl eframe::App for HaloPdfApp {
     /// The runtime's fired commands and this frame's root values, before egui reads the input.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        // The commands the keys and clicks an agent queued fire here, held to its folders.
-        let scope = self.agent_scope();
-        crate::agent_scope::confine(scope.as_ref(), || self.prepare_raw_input(ctx, raw));
+        self.prepare_raw_input(ctx, raw);
     }
 
     /// The preferences go to the settings store, which writes them when they changed.
@@ -740,28 +691,14 @@ impl eframe::App for HaloPdfApp {
         self.save_settings();
     }
 
-    /// Starts an update that waits for the exit. On macOS the process ends before the app is dropped.
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if !crate::settings::is_nightly() {
-            self.updater.start_pending_update();
-        }
-        if let Some(at_exit) = self.at_exit.take() {
-            at_exit();
-        }
-    }
-
-    /// Each frame's work before drawing: the update check, opens, control-channel requests, the
+    /// Each frame's work before drawing: opens, the
     /// background jobs' results, and last the close path (the "save changes?" questions).
     ///
     /// Last-resort guard (app-agents.md rule 13, #3914): a panic in a frame is reported and the app, with
     /// every open tab, keeps running; see `frame_guard`.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.begin_logic();
-        #[cfg(not(target_arch = "wasm32"))]
-        self.update_logic(ctx);
-        let scope = self.agent_scope();
-        crate::agent_scope::confine(scope.as_ref(), || self.guarded_frame(ctx, |app| app.logic_unguarded(ctx)));
+        self.guarded_frame(ctx, |app| app.logic_unguarded(ctx));
         self.run_close_path(ctx);
     }
 
@@ -779,9 +716,7 @@ impl eframe::App for HaloPdfApp {
             panels.pump_with(&mut self.dialogs, Some(&*frame));
         }
         let ctx = ui.ctx().clone();
-        let scope = self.agent_scope();
-        crate::agent_scope::confine(scope.as_ref(), || self.guarded_frame(&ctx, |app| app.ui_unguarded(ui)));
-        self.settle_agent_input(&ctx);
+        self.guarded_frame(&ctx, |app| app.ui_unguarded(ui));
         self.end_ui();
         if !self.frame_panicked
             && let Some(start) = self.startup_time.take()
@@ -799,7 +734,7 @@ impl HaloPdfApp {
         if let Some(poll) = &self.os_events {
             poll();
         }
-        // Notices raised outside `ui` (opened files, the control channel) translate too.
+        // Notices raised outside `ui` (opened files) translate too.
         let lang = i18n::Lang::from_pref(&self.language);
         i18n::set_current(lang);
         self.apply_status_captions(lang);
@@ -826,7 +761,6 @@ impl HaloPdfApp {
         // PLAN: assumed HaloPdfApp::open_intake(&mut self, &egui::Context), which opens what the intake holds (pdf-shell-w13).
         self.open_intake(ctx);
         self.present_portfolios(ctx);
-        self.control_logic(ctx);
         self.autosave_tick(ctx, web_time::Instant::now());
         // Reload documents whose files a build rewrote (#431).
         #[cfg(not(target_arch = "wasm32"))]
@@ -930,8 +864,6 @@ impl HaloPdfApp {
         self.drain_text_copies(&ctx);
         // The native menu bar (macOS): its clicks fire as commands and it takes this pass's command states, last.
         crate::menus::frame(self, &ctx);
-        // Screenshots are issued only after a settled pass that really drew the window.
-        self.control_ui_pass(&ctx);
         // Addresses `open_url` queued: the runtime opens them in the browser.
         for url in self.pending_urls.drain(..) {
             ctx.open_url(egui::OpenUrl::new_tab(url));

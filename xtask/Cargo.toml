@@ -11,6 +11,9 @@ workspace = true
 [dependencies]
 halopdf-oracle = { workspace = true }
 halopdf-cos = { workspace = true }
+# `worker`: the jobs the sweep, the fuzzer and the oracles run per file call these directly, as the app does.
+halopdf-engine = { workspace = true }
+halopdf-render = { workspace = true }
 anyhow = "1"
 lopdf = "0.45"
 craft-image-codecs = { workspace = true }

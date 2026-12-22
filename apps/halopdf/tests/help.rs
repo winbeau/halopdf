@@ -32,7 +32,7 @@ fn help_prints_usage_and_exits() {
         assert!(out.status.success(), "{flag}: {:?} {}", out.status, String::from_utf8_lossy(&out.stderr));
         let stdout = String::from_utf8_lossy(&out.stdout);
         assert!(stdout.starts_with("Usage: halopdf [options] [files…]"), "{flag}: {stdout}");
-        assert!(stdout.contains("halopdf-cli"), "{flag}: points scripts to the CLI: {stdout}");
+        assert!(!stdout.contains("halopdf-cli"), "{flag}: the command-line tool is gone: {stdout}");
     }
     // Wherever it is on the command line, and with files named.
     let out = run(&["missing.pdf", "--help"], Stdio::piped());

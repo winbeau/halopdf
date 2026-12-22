@@ -1,3 +1,3 @@
 # halopdf-platform
 
-Layer L7 holds operating-system services that both the desktop app (`halopdf-ui-egui`) and the automation tools (`halopdf-automation`) need. Those two crates sit on the same layer and can't depend on each other, so a helper they share lives here instead of being copied into each (`xtask/src/layers.rs` allows both edges). It has no UI dependencies; macOS filesystem calls use the safe `rustix` wrapper.
+Layer L7 holds operating-system services that the desktop app (`halopdf-ui-egui`) and the app's start-up code need, and that must not depend on the UI (`xtask/src/layers.rs` allows the edge from `ui-egui`). It has no UI dependencies; macOS filesystem calls use the safe `rustix` wrapper.

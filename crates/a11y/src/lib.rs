@@ -20,7 +20,6 @@ mod autotag_running;
 mod content;
 mod heading_levels;
 mod headings;
-mod layout_table;
 mod report;
 mod structure;
 mod tags;
@@ -46,7 +45,6 @@ pub use autotag::{AutoTagError, AutoTagResult, RunningText, autotag_text, runnin
 pub use autotag_fields::tag_form_fields;
 pub use heading_levels::{TextBlock, heading_levels};
 pub use headings::{Heading, MAX_HEADINGS, headings, headings_with_truncation};
-pub use layout_table::{LayoutTableError, layout_table_to_blocks};
 pub use report::{REPORT_WORDS, report_html};
 pub use tags::{TagContentItem, TagError, TagInfo, TagPlacement, TagProperty, move_tag, set_tag_property, tag_content, tags};
 

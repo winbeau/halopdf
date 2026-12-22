@@ -31,7 +31,7 @@ fn names(app: &HaloPdfApp) -> Vec<&str> {
 }
 
 fn app_with(files: &[&str]) -> HaloPdfApp {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.recent.extend(files.iter().map(|n| recent_file(n)));
     app
@@ -164,12 +164,12 @@ fn the_limit_is_saved_and_restored_and_cuts_a_longer_list() {
         .collect();
     let entries: Vec<RecentFile> = paths.iter().map(|p| RecentFile { name: "x.pdf".into(), path: p.clone(), pages: 1, size: 0 }).collect();
     let json = serde_json::json!({ "recent": entries, "recent_limit": 2 }).to_string();
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restore(&mut restored, &json);
     assert_eq!(restored.recent_limit, 2);
     let kept: Vec<&str> = restored.recent.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(kept, [paths[0].as_str(), paths[1].as_str()]);
-    let mut again = crate::control::new_app();
+    let mut again = crate::support::apps::new_app();
     again.apply_settings(&restored.settings_snapshot());
     assert_eq!(again.recent_limit, 2);
     assert_eq!(again.recent.len(), 2);
@@ -191,7 +191,7 @@ fn restoring_settings_does_not_check_recent_files_and_a_frame_drops_the_gone_one
         [&here, &gone].iter().map(|p| RecentFile { name: "x.pdf".into(), path: (*p).clone(), pages: 1, size: 0 }).collect();
     let json = serde_json::json!({ "recent": entries }).to_string();
 
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restore(&mut restored, &json);
     let paths: Vec<&str> = restored.recent.iter().map(|r| r.path.as_str()).collect();
     assert_eq!(paths, [here.as_str(), gone.as_str()], "restoring keeps every entry without asking whether its file exists");
@@ -224,7 +224,7 @@ fn a_settings_file_can_not_ask_for_a_limit_that_is_not_one() {
         ("{\"recent_limit\": 51}", 50),
         ("{\"recent_limit\": 18446744073709551615}", 50),
     ] {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         restore(&mut app, saved);
         assert_eq!(app.recent_limit, want, "{saved}");
     }

@@ -45,6 +45,7 @@
 | F1 | 删除 XFA 与 JavaScript | opus | F0 | F2 | 完成 |
 | F2 | 把 automation 测试移到 engine | sonnet | F0 | F1 | 完成（`bdea189`） |
 | F3 | 删除 MCP、命令行、3D、自动更新、nightly、Launcher | sonnet | F1、F2 | 无 | 待办 |
+| A1 | 字体与模型由 HaloPDF 自己管理（[16-fonts-models.md](16-fonts-models.md)） | opus | F3 | U 系列 | 待办 |
 | U1 | 界面主题与基础组件，先交样张给用户确认 | opus | F3 | T1 至 T4 | 待办 |
 | U2 | 双色图标 | sonnet | U1 | U3、U4 | 待办 |
 | U3 | 标题栏、功能区、菜单、快捷键 | opus | U1 | U2、U4 | 待办 |
@@ -54,10 +55,10 @@
 | U7 | 界面整体验收 | opus | 全部 U | 无 | 待办 |
 | P1 | 搬入扫描页文字编辑，移走 ocrs | opus | 旧仓库已提交、F3 | T1、T3，不与 U5 同时 | 等待功能完成 |
 | T1 | 用自己的对象层替换 lopdf | opus | F3 | T2、T3、T4 | 待办 |
-| T2 | hayro 系列与 vello | opus | F3 | T1、T3、T4 | 待办 |
+| T2 | hayro 系列与 vello | opus | F3 | T1、T3、T4 | 评估完成（t2-evaluation.md），改写等 T1 合并后做 |
 | T3 | linesweeper、edit-session、矢量几何 | sonnet | F3 | T1、T2、T4 | 待办 |
-| T4 | egui/winit 官方版试验，只出报告 | opus | F3 | T1、T2、T3 | 待办 |
-| W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 待办 |
+| T4 | egui/winit 官方版试验，只出报告 | opus | F3 | T1、T2、T3 | 完成：继续用固定的分支（egui-official.md） |
+| W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 完成（framework-usage.md） |
 | W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | 待办 |
 | W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 待办 |
 | W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 待办 |

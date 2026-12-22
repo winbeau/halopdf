@@ -470,12 +470,7 @@ fn script_caption_updates_every_widget_and_survives_save() {
     doc.update_dict(af, |d| d.set(b"Fields".to_vec(), Object::Array(vec![Object::Ref(parent)]))).unwrap();
 
     for caption in ["Original", "", "Continue"] {
-        apply_script_changes(
-            &mut doc,
-            &[FieldChange { name: "clear_button".into(), caption: Some(caption.into()), ..Default::default() }],
-            &mut NoScripts,
-        )
-        .unwrap();
+        apply_script_changes(&mut doc, &[FieldChange { name: "clear_button".into(), caption: Some(caption.into()), ..Default::default() }]).unwrap();
         let bytes = halopdf_cos::write_full(&doc, &SaveOptions::default()).unwrap();
         doc = Document::open(Arc::new(bytes)).unwrap();
         let all = fields(&doc);
@@ -581,12 +576,8 @@ fn button_caption_preserves_other_widgets_and_shared_dictionaries() {
         assert!(f.widgets.iter().all(|w| ap(&doc, w).contains("(Continue) Tj")));
 
         let mut doc = original.clone();
-        apply_script_changes(
-            &mut doc,
-            &[FieldChange { name: "clear_button".into(), caption: Some("Proceed".into()), ..Default::default() }],
-            &mut NoScripts,
-        )
-        .unwrap();
+        apply_script_changes(&mut doc, &[FieldChange { name: "clear_button".into(), caption: Some("Proceed".into()), ..Default::default() }])
+            .unwrap();
         let doc = Document::open(Arc::new(halopdf_cos::write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
         let f = field(&fields(&doc), "clear_button").clone();
         assert_eq!(f.widgets.iter().map(|w| w.caption.as_deref()).collect::<Vec<_>>(), [Some("Proceed"), Some("Proceed")]);
@@ -1835,52 +1826,6 @@ fn reset_restores_defaults() {
     assert!(matches!(reset(&mut doc, Some(&["nope".to_string()])), Err(FormError::NoSuchField(_))));
 }
 
-/// Check saved values and appearances when the host stops callbacks during calculation or formatting.
-#[test]
-fn reset_redraws_remaining_widgets_after_callbacks_stop() {
-    struct StopOn {
-        event: FieldEvent,
-        stopped: bool,
-        calls: Vec<FieldEvent>,
-    }
-    impl Scripts for StopOn {
-        fn stopped(&self) -> bool {
-            self.stopped
-        }
-
-        fn run(&mut self, event: FieldEvent, _: &str, _: &Field, value: &str, _: &[Field], _: &Document) -> ScriptResult {
-            assert!(!self.stopped, "callbacks must stop after refusal");
-            self.calls.push(event);
-            self.stopped = event == self.event;
-            ScriptResult { rc: true, value: value.into(), value_set: false, changes: Vec::new(), message: None }
-        }
-    }
-
-    for stop_event in [FieldEvent::Calculate, FieldEvent::Format] {
-        let mut doc = one_page();
-        for (name, y) in [("a", 700.0), ("b", 650.0), ("total", 600.0)] {
-            add_field(&mut doc, 0, [40.0, y, 200.0, y + 30.0], &NewField::Text { multiline: false }, Some(name)).unwrap();
-        }
-        for name in ["a", "b"] {
-            set_props(&mut doc, name, &FieldProps { default_value: Some(Some("Default".into())), ..Default::default() }).unwrap();
-            set_value(&mut doc, name, &FieldValue::Text("Before".into())).unwrap();
-            set_field_script(&mut doc, name, "format", Some("event.value = event.value;")).unwrap();
-        }
-        set_field_script(&mut doc, "total", "calculate", Some("event.value = 1;")).unwrap();
-        let mut host = StopOn { event: stop_event, stopped: false, calls: Vec::new() };
-        assert_eq!(reset_with_formatting(&mut doc, Some(&["a".into(), "b".into()]), &mut host, true).unwrap(), (2, 0));
-        assert_eq!(host.calls.last(), Some(&stop_event));
-        let saved = reopen(&doc);
-        let all = fields(&saved);
-        for name in ["a", "b"] {
-            let f = field(&all, name);
-            assert_eq!(f.value, ["Default"]);
-            let drawn = ap(&saved, &f.widgets[0]);
-            assert!(drawn.contains("(Default) Tj") && !drawn.contains("(Before) Tj"), "{name}: {drawn}");
-        }
-    }
-}
-
 #[test]
 fn documents_without_forms_say_so() {
     let mut doc = Document::new_empty();
@@ -2248,16 +2193,9 @@ fn formats_validation_and_calculations_run_like_acrobat() {
 }
 
 /// A Calculate script that spells the notation's markers in a string, not in a comment, is kept
-/// as a script and runs: the form used to calculate the string's notation instead.
+/// as a script: the form used to calculate the string's notation instead.
 #[test]
-fn a_script_that_spells_the_markers_in_a_string_runs_as_a_script() {
-    struct Ran;
-    impl Scripts for Ran {
-        /// Synthetic script hook that returns controlled values/side effects so the calculation-chain behavior is observable.
-        fn run(&mut self, _event: FieldEvent, _script: &str, _target: &Field, _value: &str, _fields: &[Field], _doc: &Document) -> ScriptResult {
-            ScriptResult { rc: true, value: "ran".into(), value_set: true, changes: Vec::new(), message: None }
-        }
-    }
+fn a_script_that_spells_the_markers_in_a_string_is_kept_as_a_script() {
     let mut doc = one_page();
     let text = NewField::Text { multiline: false };
     add_field(&mut doc, 0, [50.0, 700.0, 250.0, 720.0], &text, Some("a")).unwrap();
@@ -2268,8 +2206,8 @@ fn a_script_that_spells_the_markers_in_a_string_runs_as_a_script() {
     let all = fields(&doc);
     let total = &field(&all, "total").actions;
     assert_eq!((&total.calculate, total.scripts.calculate.as_deref()), (&af::Calculate::None, Some(js)));
-    recalculate_with(&mut doc, &mut Ran).unwrap();
-    assert_eq!(field(&fields(&doc), "total").value, ["ran"]);
+    assert_eq!(recalculate(&mut doc).unwrap(), 0);
+    assert!(field(&fields(&doc), "total").value.is_empty(), "the script is not run, and no notation is calculated");
 }
 
 /// The `/JS` string of field `name`'s `/AA /C` action, as stored.
@@ -2336,22 +2274,10 @@ fn a_sum_and_a_notation_are_written_as_their_af_calls() {
     }
 }
 
-/// An unsupported first AF call keeps the entire script and reaches the caller's interpreter.
+/// An unsupported first AF call keeps the entire script, and no part of it is applied.
 #[test]
-fn unsupported_first_validation_call_preserves_custom_script_dispatch() {
+fn unsupported_first_validation_call_preserves_the_custom_script() {
     const JS: &str = "if (event.value < 50) AFRange_Validate(true, 10 + 5, false, 0); else AFRange_Validate(false, 0, true, 100);";
-    struct RejectingInterpreter {
-        calls: usize,
-    }
-    impl Scripts for RejectingInterpreter {
-        fn run(&mut self, event: FieldEvent, script: &str, target: &Field, value: &str, _fields: &[Field], _doc: &Document) -> ScriptResult {
-            assert_eq!(event, FieldEvent::Validate);
-            assert_eq!(script, JS);
-            assert_eq!(target.name, "amount");
-            self.calls += 1;
-            ScriptResult { rc: false, value: value.into(), value_set: false, changes: Vec::new(), message: Some("custom validation ran".into()) }
-        }
-    }
     let mut doc = one_page();
     add_field(&mut doc, 0, [50.0, 700.0, 250.0, 720.0], &NewField::Text { multiline: false }, Some("amount")).unwrap();
     set_value(&mut doc, "amount", &FieldValue::Text("20".into())).unwrap();
@@ -2363,13 +2289,8 @@ fn unsupported_first_validation_call_preserves_custom_script_dispatch() {
         assert_eq!(actions.validate, af::Validate::None);
         assert_eq!(actions.scripts.validate.as_deref(), Some(JS));
         assert!(actions.unsupported.contains(&"validate"));
-        let mut scripts = RejectingInterpreter { calls: 0 };
-        assert_eq!(
-            set_value_with(&mut doc, "amount", &FieldValue::Text("10".into()), &mut scripts),
-            Err(FormError::Rejected("custom validation ran".into()))
-        );
-        assert_eq!(scripts.calls, 1);
-        assert_eq!(field(&fields(&doc), "amount").value, ["20"]);
+        set_value(&mut doc, "amount", &FieldValue::Text("10".into())).unwrap();
+        assert_eq!(field(&fields(&doc), "amount").value, ["10"]);
     }
 }
 
@@ -4155,7 +4076,7 @@ fn a_check_box_a_script_sets_keeps_its_state_appearances() {
     let mut doc = one_page();
     add_field(&mut doc, 0, [10.0, 40.0, 30.0, 60.0], &NewField::CheckBox, Some("agree")).unwrap();
     let change = FieldChange { name: "agree".into(), value: Some(vec!["Yes".into()]), formatted: true, ..Default::default() };
-    apply_script_changes(&mut doc, &[change], &mut NoScripts).unwrap();
+    apply_script_changes(&mut doc, &[change]).unwrap();
 
     let widget = fields(&doc).into_iter().find(|f| f.name == "agree").unwrap().widgets[0].obj;
     let d = doc.get(widget).as_dict().unwrap().clone();
@@ -4165,169 +4086,49 @@ fn a_check_box_a_script_sets_keeps_its_state_appearances() {
     assert!(normal.as_dict().is_some_and(|n| n.contains(b"Yes") && n.contains(b"Off")), "{normal:?}");
 }
 
-#[test]
-/// A calculation side effect on a checkbox is visible to following calculated fields.
-fn recalc_chain_where_script_changes_checkbox() {
-    struct TestScripts;
-    impl Scripts for TestScripts {
-        /// Synthetic script hook that returns controlled values/side effects so the calculation-chain behavior is observable.
-        fn run(&mut self, _event: FieldEvent, script: &str, _target: &Field, _value: &str, fields: &[Field], _doc: &Document) -> ScriptResult {
-            if script == "set_box" {
-                ScriptResult {
-                    rc: true,
-                    value: "calc1".into(),
-                    value_set: true,
-                    changes: vec![FieldChange {
-                        name: "agree".into(),
-                        value: Some(vec!["Yes".into()]),
-                        formatted: false,
-                        read_only: None,
-                        required: None,
-                        display: None,
-                        caption: None,
-                        text_color: None,
-                        fill_color: None,
-                        ..Default::default()
-                    }],
-                    message: None,
-                }
-            } else if script == "read_box" {
-                let box_val = fields.iter().find(|f| f.name == "agree").and_then(|f| f.value.first()).cloned().unwrap_or_default();
-                ScriptResult { rc: true, value: format!("box_was_{box_val}"), value_set: true, changes: Vec::new(), message: None }
-            } else {
-                ScriptResult { rc: true, value: String::new(), value_set: false, changes: Vec::new(), message: None }
-            }
-        }
-    }
-
-    let mut doc = one_page();
-    add_field(&mut doc, 0, [10.0, 10.0, 100.0, 30.0], &NewField::Text { multiline: false }, Some("trigger")).unwrap();
-    add_field(&mut doc, 0, [10.0, 40.0, 30.0, 60.0], &NewField::CheckBox, Some("agree")).unwrap();
-    add_field(&mut doc, 0, [10.0, 70.0, 100.0, 90.0], &NewField::Text { multiline: false }, Some("result")).unwrap();
-
-    set_field_script(&mut doc, "trigger", "calculate", Some("set_box")).unwrap();
-    set_field_script(&mut doc, "result", "calculate", Some("read_box")).unwrap();
-
-    let changed = recalculate_with(&mut doc, &mut TestScripts).unwrap();
-    assert!(changed >= 2);
-
-    let all = fields(&doc);
-    assert_eq!(field(&all, "agree").value, ["Yes"], "checkbox was set by script in recalc chain");
-    assert_eq!(field(&all, "result").value, ["box_was_Yes"], "second recalc saw the normalized checkbox value");
-}
-
 /// A calculation returning a combo option's display text stores the option's export value in /V
 /// and selects it in /I, as choosing it does.
 #[test]
 fn a_calculated_combo_stores_the_export_value_of_the_option_it_names() {
-    struct Pick;
-    impl Scripts for Pick {
-        fn run(&mut self, _event: FieldEvent, script: &str, _target: &Field, _value: &str, _fields: &[Field], _doc: &Document) -> ScriptResult {
-            ScriptResult { rc: true, value: script.into(), value_set: true, changes: Vec::new(), message: None }
-        }
-    }
     let mut doc = one_page();
+    add_field(&mut doc, 0, [10.0, 40.0, 100.0, 60.0], &NewField::Text { multiline: false }, Some("n")).unwrap();
     let kind = NewField::Combo { options: vec!["ca".into(), "fr".into()], editable: false };
     add_field(&mut doc, 0, [10.0, 10.0, 100.0, 30.0], &kind, Some("country")).unwrap();
     let obj = field(&fields(&doc), "country").obj;
     let pair = |e: &str, d: &str| Object::Array(vec![Object::String(PdfString::text(e)), Object::String(PdfString::text(d))]);
-    doc.update_dict(obj, |d| d.set(b"Opt".to_vec(), Object::Array(vec![pair("ca", "Canada"), pair("fr", "France")]))).unwrap();
-    set_field_script(&mut doc, "country", "calculate", Some("France")).unwrap();
-    assert_eq!(recalculate_with(&mut doc, &mut Pick).unwrap(), 1);
+    doc.update_dict(obj, |d| d.set(b"Opt".to_vec(), Object::Array(vec![pair("ca", "5"), pair("fr", "7")]))).unwrap();
+    set_field_script(&mut doc, "country", "calculate", Some("AFSimple_Calculate(\"SUM\", new Array(\"n\"));")).unwrap();
+    set_value(&mut doc, "n", &FieldValue::Text("7".into())).unwrap();
     let dict = doc.get(obj).as_dict().cloned().unwrap();
     assert_eq!(dict.get(b"V").cloned(), Some(Object::String(PdfString::text("fr"))));
     assert_eq!(dict.get(b"I").cloned(), Some(Object::Array(vec![Object::Int(1)])));
     assert_eq!(field(&fields(&doc), "country").value, ["fr"]);
-    assert_eq!(recalculate_with(&mut doc, &mut Pick).unwrap(), 0, "the display text names the value it already has");
+    assert_eq!(recalculate(&mut doc).unwrap(), 0, "the display text names the value it already has");
 }
 
 /// An export value names its own option even when an earlier option shows that text, whether a
 /// calculation or the user sets it.
 #[test]
 fn an_export_value_wins_over_an_earlier_options_display_text() {
-    struct Pick;
-    impl Scripts for Pick {
-        fn run(&mut self, _event: FieldEvent, script: &str, _target: &Field, _value: &str, _fields: &[Field], _doc: &Document) -> ScriptResult {
-            ScriptResult { rc: true, value: script.into(), value_set: true, changes: Vec::new(), message: None }
-        }
-    }
     let mut doc = one_page();
     let pair = |e: &str, d: &str| Object::Array(vec![Object::String(PdfString::text(e)), Object::String(PdfString::text(d))]);
+    add_field(&mut doc, 0, [10.0, 70.0, 100.0, 90.0], &NewField::Text { multiline: false }, Some("n")).unwrap();
     let mut objs = Vec::new();
     for (name, y) in [("calculated", 10.0), ("chosen", 40.0)] {
         let kind = NewField::Combo { options: vec!["ca".into(), "fr".into()], editable: false };
         add_field(&mut doc, 0, [10.0, y, 100.0, y + 20.0], &kind, Some(name)).unwrap();
         let obj = field(&fields(&doc), name).obj;
-        doc.update_dict(obj, |d| d.set(b"Opt".to_vec(), Object::Array(vec![pair("ca", "fr"), pair("fr", "France")]))).unwrap();
+        doc.update_dict(obj, |d| d.set(b"Opt".to_vec(), Object::Array(vec![pair("ca", "7"), pair("7", "France")]))).unwrap();
         objs.push(obj);
     }
-    set_field_script(&mut doc, "calculated", "calculate", Some("fr")).unwrap();
-    recalculate_with(&mut doc, &mut Pick).unwrap();
-    set_value(&mut doc, "chosen", &FieldValue::Choice(vec!["fr".into()])).unwrap();
+    set_field_script(&mut doc, "calculated", "calculate", Some("AFSimple_Calculate(\"SUM\", new Array(\"n\"));")).unwrap();
+    set_value(&mut doc, "n", &FieldValue::Text("7".into())).unwrap();
+    set_value(&mut doc, "chosen", &FieldValue::Choice(vec!["7".into()])).unwrap();
     for obj in objs {
         let dict = doc.get(obj).as_dict().cloned().unwrap();
-        assert_eq!(dict.get(b"V").cloned(), Some(Object::String(PdfString::text("fr"))));
+        assert_eq!(dict.get(b"V").cloned(), Some(Object::String(PdfString::text("7"))));
         assert_eq!(dict.get(b"I").cloned(), Some(Object::Array(vec![Object::Int(1)])));
     }
-}
-
-#[test]
-fn validation_script_colour_is_used_when_the_field_redraws() {
-    struct TestScripts;
-    impl Scripts for TestScripts {
-        fn run(&mut self, _event: FieldEvent, _script: &str, _target: &Field, value: &str, _fields: &[Field], _doc: &Document) -> ScriptResult {
-            ScriptResult {
-                rc: true,
-                value: value.into(),
-                value_set: false,
-                changes: vec![FieldChange {
-                    name: "name".into(),
-                    text_color: Some(vec!["RGB".into(), "1".into(), "0".into(), "0".into()]),
-                    ..Default::default()
-                }],
-                message: None,
-            }
-        }
-    }
-
-    let mut doc = fixture();
-    set_field_script(&mut doc, "name", "validate", Some("set_red")).unwrap();
-    set_value_with(&mut doc, "name", &FieldValue::Text("Grace".into()), &mut TestScripts).unwrap();
-
-    let all = fields(&doc);
-    let f = field(&all, "name");
-    assert!(f.da.contains("1 0 0 rg"));
-    assert!(ap(&doc, &f.widgets[0]).contains("1 0 0 rg"), "redraw uses the Validate script's updated appearance");
-}
-
-#[test]
-fn calculation_script_colour_is_used_when_the_field_redraws() {
-    struct TestScripts;
-    impl Scripts for TestScripts {
-        fn run(&mut self, _event: FieldEvent, _script: &str, _target: &Field, _value: &str, _fields: &[Field], _doc: &Document) -> ScriptResult {
-            ScriptResult {
-                rc: true,
-                value: "Grace".into(),
-                value_set: true,
-                changes: vec![FieldChange {
-                    name: "name".into(),
-                    text_color: Some(vec!["RGB".into(), "1".into(), "0".into(), "0".into()]),
-                    ..Default::default()
-                }],
-                message: None,
-            }
-        }
-    }
-
-    let mut doc = fixture();
-    set_field_script(&mut doc, "name", "calculate", Some("set_red")).unwrap();
-    recalculate_with(&mut doc, &mut TestScripts).unwrap();
-
-    let all = fields(&doc);
-    let f = field(&all, "name");
-    assert_eq!(f.value, ["Grace"]);
-    assert!(f.da.contains("1 0 0 rg"));
-    assert!(ap(&doc, &f.widgets[0]).contains("1 0 0 rg"), "redraw uses the Calculate script's updated appearance");
 }
 
 #[test]
@@ -7415,34 +7216,15 @@ fn locked_button_export_edits_leave_the_document_unchanged() {
 }
 
 /// A validate action (ISO 32000-2 Table 199 `/V`) that refuses a value is a rejection the
-/// caller can tell apart: the field keeps its value and the interface drops the typing. A
-/// keystroke refusal is not one: it is about the typing, which the user may want to fix.
+/// caller can tell apart: the field keeps its value and the interface drops the typing.
 #[test]
-fn a_validate_refusal_is_a_rejection_and_a_keystroke_refusal_is_not() {
+fn a_validate_refusal_is_a_rejection() {
     use crate::af::Validate;
-    struct Checks;
-    impl Scripts for Checks {
-        fn run(&mut self, event: FieldEvent, script: &str, _: &Field, value: &str, _: &[Field], _: &Document) -> ScriptResult {
-            let (rc, message) = match (event, script) {
-                (FieldEvent::Validate, "short") => (value.chars().count() <= 3, Some("At most 3 characters".to_string())),
-                (FieldEvent::Validate, "never") => (false, None),
-                (FieldEvent::Keystroke, "digits") => (value.chars().all(|c| c.is_ascii_digit()), Some("Digits only".to_string())),
-                _ => (true, None),
-            };
-            ScriptResult { rc, value: value.to_string(), value_set: false, changes: Vec::new(), message: if rc { None } else { message } }
-        }
-    }
     let mut doc = one_page();
-    for (i, name) in ["G_range", "H_short", "code", "never"].into_iter().enumerate() {
-        let y = 10.0 + 30.0 * i as f64;
-        add_field(&mut doc, 0, [10.0, y, 100.0, y + 20.0], &NewField::Text { multiline: false }, Some(name)).unwrap();
-    }
+    add_field(&mut doc, 0, [10.0, 10.0, 100.0, 30.0], &NewField::Text { multiline: false }, Some("G_range")).unwrap();
     set_props(&mut doc, "G_range", &FieldProps { validate: Some(Validate::Range { min: Some(1.0), max: Some(100.0) }), ..FieldProps::default() })
         .unwrap();
-    set_field_script(&mut doc, "H_short", "validate", Some("short")).unwrap();
-    set_field_script(&mut doc, "code", "keystroke", Some("digits")).unwrap();
-    set_field_script(&mut doc, "never", "validate", Some("never")).unwrap();
-    let set = |doc: &mut Document, name: &str, v: &str| set_value_with(doc, name, &FieldValue::Text(v.into()), &mut Checks);
+    let set = |doc: &mut Document, name: &str, v: &str| set_value(doc, name, &FieldValue::Text(v.into()));
 
     assert_eq!(
         set(&mut doc, "G_range", "150"),
@@ -7456,14 +7238,6 @@ fn a_validate_refusal_is_a_rejection_and_a_keystroke_refusal_is_not() {
         Err(FormError::Rejected("Invalid value: must be greater than or equal to 1 and less than or equal to 100.".into()))
     );
     assert_eq!(field(&fields(&doc), "G_range").value, ["50"], "and stays when the next one is refused");
-
-    assert_eq!(set(&mut doc, "H_short", "abcd"), Err(FormError::Rejected("At most 3 characters".into())), "the script's alert is the message");
-    assert!(field(&fields(&doc), "H_short").value.is_empty());
-    assert_eq!(set(&mut doc, "H_short", "abc"), Ok(()));
-    assert_eq!(set(&mut doc, "never", "x"), Err(FormError::Rejected("The value entered is not valid for the field [ never ]".into())), "no alert");
-
-    assert_eq!(set(&mut doc, "code", "x1"), Err(FormError::Invalid("Digits only".into())), "a keystroke refusal is not a rejected value");
-    assert_eq!(set(&mut doc, "code", "12"), Ok(()));
 }
 
 /// A widget reached from `/Fields` as an unnamed kid of a plain field, whose own `/Parent` is an
@@ -7527,30 +7301,20 @@ fn clearing_the_form_goes_on_past_a_group_held_by_a_read_only_button() {
 #[test]
 /// Cosmetic field updates skip calculations, while a value write still triggers the chain.
 fn script_cosmetic_mutations_do_not_run_the_calculation_chain() {
-    struct Counter(usize);
-    impl Scripts for Counter {
-        /// Synthetic script hook that returns controlled values/side effects so the calculation-chain behavior is observable.
-        fn run(&mut self, event: FieldEvent, _: &str, _: &Field, value: &str, _: &[Field], _: &Document) -> ScriptResult {
-            if event == FieldEvent::Calculate {
-                self.0 += 1;
-            }
-            ScriptResult { rc: true, value: value.into(), value_set: false, changes: Vec::new(), message: None }
-        }
-    }
     let mut doc = one_page();
     add_field(&mut doc, 0, [40.0, 700.0, 200.0, 730.0], &NewField::Text { multiline: false }, Some("input")).unwrap();
     add_field(&mut doc, 0, [40.0, 650.0, 200.0, 680.0], &NewField::Text { multiline: false }, Some("total")).unwrap();
-    set_field_script(&mut doc, "total", "calculate", Some("event.value = 1;")).unwrap();
-    let mut count = Counter(0);
+    set_field_script(&mut doc, "total", "calculate", Some("AFSimple_Calculate(\"SUM\", new Array(\"input\"));")).unwrap();
+    let total = field(&fields(&doc), "total").obj;
+    doc.update_dict(total, |d| d.set(b"V".to_vec(), PdfString::text("stale"))).unwrap();
     apply_script_changes(
         &mut doc,
         &[FieldChange { name: "input".into(), fill_color: Some(vec!["RGB".into(), "1".into(), "0".into(), "0".into()]), ..Default::default() }],
-        &mut count,
     )
     .unwrap();
-    assert_eq!(count.0, 0, "a visual change must not evaluate the whole form");
-    apply_script_changes(&mut doc, &[FieldChange { name: "input".into(), value: Some(vec!["2".into()]), ..Default::default() }], &mut count).unwrap();
-    assert!(count.0 > 0, "value changes still calculate dependent fields");
+    assert_eq!(field(&fields(&doc), "total").value, ["stale"], "a visual change must not evaluate the whole form");
+    apply_script_changes(&mut doc, &[FieldChange { name: "input".into(), value: Some(vec!["2".into()]), ..Default::default() }]).unwrap();
+    assert_eq!(field(&fields(&doc), "total").value, ["2"], "value changes still calculate dependent fields");
 }
 
 /// Three radio groups whose buttons have the on states given (`S`, `M` … or a repeated `Yes`):
@@ -7765,7 +7529,7 @@ fn check_box_kids_with_different_on_states_tick_one_at_a_time() {
     // A script that sets the value to B ticks B.
     let to_b = FieldChange { name: "pair".into(), value: Some(vec!["B".into()]), ..FieldChange::default() };
     set_value(&mut doc, "pair", &FieldValue::Text("A".into())).unwrap();
-    apply_script_changes(&mut doc, &[to_b], &mut NoScripts).unwrap();
+    apply_script_changes(&mut doc, &[to_b]).unwrap();
     assert_eq!(on_widgets(&doc, "pair"), (vec![false, true], vec!["B".to_string()]), "a script's B");
 }
 

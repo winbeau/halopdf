@@ -182,7 +182,7 @@ fn harness(bytes: Vec<u8>, lang: &'static str) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", lang).unwrap();
             app.open_bytes(&egui::Context::default(), "signed.pdf", None, bytes).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -441,7 +441,7 @@ fn a_file_opened_before_the_first_frame_is_drawn_in_the_interface_language() {
     }
     let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap();
     let id = halopdf_engine::sign::pkcs12::open(&p12, "test").unwrap();
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "de").unwrap();
     app.open_bytes(&egui::Context::default(), "named.pdf", None, signed(&id)).expect("opens");
     let doc = app.session.get(app.views[0].id).unwrap();

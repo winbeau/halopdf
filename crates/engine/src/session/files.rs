@@ -71,12 +71,6 @@ impl Session {
         self.convert(name, bytes, Office::Convert, ImagePage::Image)
     }
 
-    /// [`Self::convert_to_pdf`], putting an image source on `page`. A PDF, text or Office source is
-    /// unaffected: only an image is laid onto a sheet of a chosen size.
-    pub fn convert_to_pdf_with(&self, name: &str, bytes: &Arc<Vec<u8>>, page: ImagePage) -> Result<(SourceKind, Arc<Vec<u8>>), EditError> {
-        self.convert(name, bytes, Office::Convert, page)
-    }
-
     /// [`Self::convert_to_pdf`] for a caller on the frame thread, which must not wait seconds for
     /// LibreOffice: an Office document is refused, pointing to File ▸ Open, which converts it in
     /// the background.

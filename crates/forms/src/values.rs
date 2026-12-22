@@ -1,26 +1,21 @@
 use super::appearances::{declares_pdfa, need_appearances};
 use super::read::{acroform, field_flags, fields, listed_indices, listing_fields_named, page_refs, selected_options};
 use super::{
-    Dict, Document, Field, FieldEvent, FieldKind, FieldValue, FormError, NoScripts, ObjRef, Object, PdfString, Scripts, Widget, af, appearance,
-    author, calc_order, flags, invalid, name_obj, scripting,
+    Dict, Document, Field, FieldKind, FieldValue, FormError, ObjRef, Object, PdfString, Widget, af, appearance, author, calc_order, flags, invalid,
+    name_obj,
 };
 
 // ── writing ─────────────────────────────────────────────────────────────────────────────────
 
 /// Fill the field `name`.
 pub fn set_value(doc: &mut Document, name: &str, value: &FieldValue) -> Result<(), FormError> {
-    set_value_with(doc, name, value, &mut NoScripts)
-}
-
-/// [`set_value`], running the fields' JavaScript through `scripts`.
-pub fn set_value_with(doc: &mut Document, name: &str, value: &FieldValue, scripts: &mut dyn Scripts) -> Result<(), FormError> {
     let all = fields(doc);
     if all.is_empty() {
         return Err(FormError::NoForm);
     }
     let named: Vec<usize> = all.iter().enumerate().filter(|(_, f)| f.name == name).map(|(i, _)| i).collect();
-    fill(doc, &all, &named, name, value, scripts)?;
-    recalculate_with(doc, scripts)?;
+    fill(doc, &all, &named, name, value)?;
+    recalculate(doc)?;
     Ok(())
 }
 
@@ -31,7 +26,6 @@ pub fn set_value_with(doc: &mut Document, name: &str, value: &FieldValue, script
 /// Returns each value's result, in order. The outer `Err` is the recalculation failing, after
 /// which, as with [`set_value`], no value counts as filled (though each was written).
 pub fn set_values(doc: &mut Document, values: &[(String, FieldValue)]) -> Result<Vec<Result<(), FormError>>, FormError> {
-    let mut scripts = NoScripts;
     let mut form = NamedFields::read(doc);
     // The field objects this batch wrote since the form was last read.
     let mut written = std::collections::HashSet::new();
@@ -49,13 +43,13 @@ pub fn set_values(doc: &mut Document, values: &[(String, FieldValue)]) -> Result
             written.clear();
         }
         let named = form.named(name);
-        let result = fill(doc, &form.all, named, name, value, &mut scripts);
+        let result = fill(doc, &form.all, named, name, value);
         written.extend(form.objs(name));
         filled |= result.is_ok();
         results.push(result);
     }
     if filled {
-        recalculate_with(doc, &mut scripts)?;
+        recalculate(doc)?;
     }
     Ok(results)
 }
@@ -88,7 +82,7 @@ impl NamedFields {
 
 /// Write `value` into the field `name`, without recalculating: `named` are the positions in
 /// `all` (the form as read before this write) of the fields with that name, in field order.
-fn fill(doc: &mut Document, all: &[Field], named: &[usize], name: &str, value: &FieldValue, scripts: &mut dyn Scripts) -> Result<(), FormError> {
+fn fill(doc: &mut Document, all: &[Field], named: &[usize], name: &str, value: &FieldValue) -> Result<(), FormError> {
     let mut same = named.iter().filter_map(|&i| all.get(i));
     let first = same.clone().next().ok_or_else(|| FormError::NoSuchField(name.into()))?;
     // Fields with the same fully qualified name are one field (ISO 32000-2 §12.7.4.2), so a radio
@@ -108,16 +102,16 @@ fn fill(doc: &mut Document, all: &[Field], named: &[usize], name: &str, value: &
     if f.read_only() || first.read_only() || radio_locked {
         return Err(FormError::ReadOnly(name.into()));
     }
-    write_value(doc, f, value, scripts)?;
+    write_value(doc, f, value)?;
     author::form_fonts_as_objects(doc, all)?;
     // Fields with the same fully qualified name are one field (§12.7.3.1). Writers that repeat a
     // name as separate field dictionaries, instead of widgets under one parent, get the value
-    // the first one took after its scripts, without running them again.
+    // the first one took.
     let twins: Vec<&Field> = named.iter().filter_map(|&i| all.get(i)).filter(|t| t.obj != f.obj && t.kind == f.kind).collect();
     if !twins.is_empty() {
         let taken = fields(doc).into_iter().find(|x| x.obj == f.obj).map(|x| x.value).unwrap_or_default();
         for t in twins {
-            share_value(doc, (f.obj, &f.options), t, &taken, scripts)?;
+            share_value(doc, (f.obj, &f.options), t, &taken)?;
         }
     }
     // A field whose `/Kids` lists radio fields that don't name it as their `/Parent` has their
@@ -135,13 +129,7 @@ fn fill(doc: &mut Document, all: &[Field], named: &[usize], name: &str, value: &
 
 /// Give `twin` the value `source` (a field and its options) holds: its `/V`, and a choice's `/I`
 /// mapped to the twin's own options, drawn in the twin's own widgets.
-fn share_value(
-    doc: &mut Document,
-    (source, source_options): (ObjRef, &[(String, String)]),
-    twin: &Field,
-    value: &[String],
-    scripts: &mut dyn Scripts,
-) -> Result<(), FormError> {
+fn share_value(doc: &mut Document, (source, source_options): (ObjRef, &[(String, String)]), twin: &Field, value: &[String]) -> Result<(), FormError> {
     match twin.kind {
         FieldKind::CheckBox => {
             let state = twin.widgets.iter().find_map(|w| w.on_state.clone()).unwrap_or_else(|| "Yes".into());
@@ -189,29 +177,20 @@ fn share_value(
             if matches!(twin.kind, FieldKind::Combo | FieldKind::List) {
                 shown.selected = selected_options(&twin.options, value, positions.as_deref());
             }
-            redraw(doc, &shown, value, scripts)
+            redraw(doc, &shown, value)
         }
         FieldKind::PushButton | FieldKind::Signature => Ok(()),
     }
 }
 
-/// Run every field's Calculate script in the form's calculation order (`/CO`, then the other
+/// Calculate every calculated field in the form's calculation order (`/CO`, then the other
 /// calculated fields), as Acrobat does after any value changes. Returns how many changed.
 pub fn recalculate(doc: &mut Document) -> Result<usize, FormError> {
-    recalculate_with(doc, &mut NoScripts)
-}
-
-/// [`recalculate`], running custom Calculate (and Format) scripts through `scripts`.
-pub fn recalculate_with(doc: &mut Document, scripts: &mut dyn Scripts) -> Result<usize, FormError> {
-    recalculate_values(doc, scripts, None)
+    recalculate_values(doc, None)
 }
 
 /// Evaluate fields in calculation order. When a redraw set is supplied, record changed fields for formatting after the pass.
-fn recalculate_values(
-    doc: &mut Document,
-    scripts: &mut dyn Scripts,
-    mut deferred: Option<&mut std::collections::HashSet<ObjRef>>,
-) -> Result<usize, FormError> {
+fn recalculate_values(doc: &mut Document, mut deferred: Option<&mut std::collections::HashSet<ObjRef>>) -> Result<usize, FormError> {
     let mut all = fields(doc);
     if !all.iter().any(calc_order::is_calculated) {
         return Ok(0);
@@ -220,42 +199,17 @@ fn recalculate_values(
     let order: Vec<ObjRef> = calc_order::run_order(doc, &all).0.into_iter().filter_map(|(i, _)| all.get(i)).map(|f| f.obj).collect();
     let mut changed = 0;
     for obj in order {
-        if scripts.stopped() {
-            break;
-        }
         let Some(f) = all.iter().find(|f| f.obj == obj).cloned() else { continue };
+        // A custom Calculate script is not run, so it leaves the value as it is.
+        if f.actions.scripts.calculate.is_some() {
+            continue;
+        }
         let lookup = |n: &str| -> Vec<String> {
             let prefix = format!("{n}.");
             all.iter().filter(|x| x.name == n || x.name.starts_with(&prefix)).flat_map(|x| x.value.first().cloned()).collect()
         };
         let current = f.value.first().cloned().unwrap_or_default();
-        let v = if let Some(js) = &f.actions.scripts.calculate {
-            let r = scripts.run(FieldEvent::Calculate, js, &f, &current, &all, doc);
-            // A script may set its own field through the field object (`getField("Total").value
-            // = …`) rather than through `event.value`. `apply_changes` leaves the event's own
-            // field to the event, so that value is the result unless the script also assigned
-            // `event.value`, even the value it already had.
-            let own = r
-                .changes
-                .iter()
-                .find(|c| c.name == f.name && c.object.is_none_or(|obj| obj == f.obj))
-                .and_then(|c| c.value.as_ref())
-                .map(|v| v.first().cloned().unwrap_or_default());
-            scripting::apply_changes(doc, &r.changes, &f.name, Some(f.obj), scripts)?;
-            if !r.changes.is_empty() {
-                all = fields(doc);
-            }
-            if !r.rc {
-                continue;
-            }
-            match own {
-                Some(v) if !r.value_set => v,
-                _ => r.value,
-            }
-        } else {
-            let Some(v) = af::calculate(&f.actions.calculate, &lookup) else { continue };
-            v
-        };
+        let Some(v) = af::calculate(&f.actions.calculate, &lookup) else { continue };
         // A combo box result naming an option, by export value or display text, is stored as that
         // option's export value (the first element of an /Opt pair, ISO 32000-2 Table 234), as
         // `write_value` stores a choice, so /V, /I and exported form data agree.
@@ -283,7 +237,7 @@ fn recalculate_values(
                 pending.insert(obj);
             } else {
                 let current = all.iter().find(|field| field.obj == obj).unwrap_or(&f);
-                redraw(doc, current, std::slice::from_ref(&v), scripts)?;
+                redraw(doc, current, std::slice::from_ref(&v))?;
             }
             if let Some(target) = all.iter_mut().find(|x| x.obj == obj) {
                 target.value = vec![v];
@@ -311,12 +265,12 @@ pub fn calculations_changed(before: &[Field], after: &[Field]) -> Vec<String> {
         .collect()
 }
 
-pub(crate) fn write_value(doc: &mut Document, f: &Field, value: &FieldValue, scripts: &mut dyn Scripts) -> Result<(), FormError> {
-    write_value_impl(doc, f, value, scripts, false)
+pub(crate) fn write_value(doc: &mut Document, f: &Field, value: &FieldValue) -> Result<(), FormError> {
+    write_value_impl(doc, f, value, false)
 }
 
-/// Persist a value according to the field kind. A reset bypasses custom input validation and defers text and choice appearances.
-fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, scripts: &mut dyn Scripts, resetting: bool) -> Result<(), FormError> {
+/// Persist a value according to the field kind. A reset defers text and choice appearances.
+fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, resetting: bool) -> Result<(), FormError> {
     match (f.kind, value) {
         (FieldKind::Text, FieldValue::Text(t)) => {
             if let Some(max) = f.max_len
@@ -324,7 +278,7 @@ fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, scripts: 
             {
                 return invalid(format!("{:?} takes at most {max} characters", f.name));
             }
-            // Thai this build can't draw is refused (before any script runs), rather than stored
+            // Thai this build can't draw is refused rather than stored
             // and drawn as `?`.
             if let Some(why) = appearance::thai_refusal(doc, f, t) {
                 return invalid(format!("{:?} can't take this text: {why}", f.name));
@@ -332,21 +286,19 @@ fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, scripts: 
             // Keystroke (on commit) and Validate, as Acrobat runs them before accepting a value.
             let t = &f.actions.keystroke(&f.name, t).map_err(FormError::Format)?;
             af::validate(&f.actions.validate, t).map_err(FormError::Rejected)?;
-            let (t, refresh_field) = if resetting { (t.clone(), false) } else { scripting::accept(doc, f, t, scripts)? };
             let shadow = t.is_empty() && crate::author::ancestor_sets(doc, f.obj, b"V");
             doc.update_dict(f.obj, |d| {
                 if t.is_empty() && !shadow {
                     d.remove(b"V");
                 } else {
-                    d.set(b"V".to_vec(), PdfString::text(&t));
+                    d.set(b"V".to_vec(), PdfString::text(t));
                 }
                 d.remove(b"RV");
             })?;
             if resetting {
                 return Ok(());
             }
-            let current = refresh_field.then(|| fields(doc).into_iter().find(|current| current.obj == f.obj)).flatten();
-            redraw(doc, current.as_ref().unwrap_or(f), std::slice::from_ref(&t), scripts)
+            redraw(doc, f, std::slice::from_ref(t))
         }
         (FieldKind::CheckBox | FieldKind::Radio, FieldValue::Widget(i)) => {
             // A button can be read-only on its own (its own `/Ff`), though the field isn't.
@@ -505,7 +457,7 @@ fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, scripts: 
             let mut shown = f.clone();
             shown.value = exports.clone();
             shown.selected = picked;
-            redraw(doc, &shown, &exports, scripts)
+            redraw(doc, &shown, &exports)
         }
         (FieldKind::PushButton, _) => invalid(format!("{:?} is a button; it has no value", f.name)),
         (FieldKind::Signature, _) => invalid(format!("{:?} is a signature field; sign it with Fill & Sign or a digital ID", f.name)),
@@ -513,14 +465,14 @@ fn write_value_impl(doc: &mut Document, f: &Field, value: &FieldValue, scripts: 
     }
 }
 
-/// Redraw a script-set value through its Format script without running input validation or
-/// calculation again. Only text and combo boxes have a Format script to show; a check box's or
-/// radio button's on and off appearances stay as the value's write left them.
-pub(crate) fn redraw_calculated_value(doc: &mut Document, f: &Field, values: &[String], scripts: &mut dyn Scripts) -> Result<(), FormError> {
+/// Redraw a value set by a field change without running input validation or calculation again.
+/// Only text and combo boxes are redrawn; a check box's or radio button's on and off
+/// appearances stay as the value's write left them.
+pub(crate) fn redraw_calculated_value(doc: &mut Document, f: &Field, values: &[String]) -> Result<(), FormError> {
     if !matches!(f.kind, FieldKind::Text | FieldKind::Combo) {
         return Ok(());
     }
-    redraw(doc, f, values, scripts)
+    redraw(doc, f, values)
 }
 
 /// A list box's first visible row (`/TI`) before and after scrolling so the `picked` positions of
@@ -660,33 +612,14 @@ pub(crate) fn merged_appearance(doc: &Document, widget: ObjRef, fresh: &Dict) ->
 }
 
 /// Regenerate the normal appearance of every widget of a text or choice field.
-fn redraw(doc: &mut Document, f: &Field, values: &[String], scripts: &mut dyn Scripts) -> Result<(), FormError> {
-    let shown = match values {
-        [one] if matches!(f.kind, FieldKind::Text | FieldKind::Combo) => scripting::formatted(doc, f, one, scripts),
-        _ => None,
-    };
+fn redraw(doc: &mut Document, f: &Field, values: &[String]) -> Result<(), FormError> {
+    // A custom Format script is not run: its field shows the value as it is stored, without the
+    // built-in number or date formats.
+    let unformatted = f.actions.scripts.format.is_some() && values.len() == 1 && matches!(f.kind, FieldKind::Text | FieldKind::Combo);
     let in_place = f.kind == FieldKind::Text && f.has(flags::PASSWORD);
     let mut undrawn = false;
-    // The Format script again with English month and weekday names, once, for widgets whose
-    // fonts can't draw the date language's (#5303).
-    let mut english: Option<Option<String>> = None;
     for w in &f.widgets {
-        let (mut stream, missing) = match &shown {
-            Some(s) => {
-                let drawn = appearance::field_appearance_drawn(doc, f, w, std::slice::from_ref(s), false);
-                // Taken when the English run happened and draws whole, even where it is the
-                // stored value ("18-Oct-26" printed again from itself).
-                let again = match (&drawn.1, values) {
-                    (Some(_), [one]) => english.get_or_insert_with(|| scripting::formatted_in_english(doc, f, one, scripts)).as_ref(),
-                    _ => None,
-                };
-                match again.map(|e| appearance::field_appearance_drawn(doc, f, w, std::slice::from_ref(e), false)) {
-                    Some(english) if english.1.is_none() => english,
-                    _ => drawn,
-                }
-            }
-            None => appearance::field_appearance_drawn(doc, f, w, values, true),
-        };
+        let (mut stream, missing) = appearance::field_appearance_drawn(doc, f, w, values, !unformatted);
         undrawn |= missing.is_some();
         // Thai glyphs are streams of their own.
         halopdf_fonts::shaped_text::store_streams(doc, &mut stream.dict);
@@ -926,7 +859,7 @@ pub fn clear_password_values(doc: &mut Document) -> Result<usize, FormError> {
             None if shared_value_kept => doc.update_dict(f.obj, |d| d.set(b"V".to_vec(), PdfString::text("")))?,
             None => {}
         }
-        redraw(doc, f, &restored, &mut NoScripts)?;
+        redraw(doc, f, &restored)?;
     }
     Ok(targets.len())
 }
@@ -961,21 +894,6 @@ pub fn reset(doc: &mut Document, names: Option<&[String]>) -> Result<usize, Form
 
 /// Restore defaults and report direct resets and dependent calculation writes separately.
 pub fn reset_with_counts(doc: &mut Document, names: Option<&[String]>) -> Result<(usize, usize), FormError> {
-    reset_with_scripts(doc, names, &mut NoScripts)
-}
-
-/// Restore defaults and then run the active calculation callbacks once.
-pub fn reset_with_scripts(doc: &mut Document, names: Option<&[String]>, scripts: &mut dyn Scripts) -> Result<(usize, usize), FormError> {
-    reset_with_formatting(doc, names, scripts, true)
-}
-
-/// Restore defaults with their script formatting, optionally deferring custom calculations.
-pub fn reset_with_formatting(
-    doc: &mut Document,
-    names: Option<&[String]>,
-    scripts: &mut dyn Scripts,
-    calculate_with_scripts: bool,
-) -> Result<(usize, usize), FormError> {
     let all = fields(doc);
     if all.is_empty() {
         return Err(FormError::NoForm);
@@ -1008,7 +926,7 @@ pub fn reset_with_formatting(
         // A reset is not blocked by NoToggleToOff: go through the writer directly.
         let mut tmp = f.clone();
         tmp.flags &= !flags::NO_TOGGLE_TO_OFF;
-        match write_value_impl(doc, &tmp, &v, scripts, true) {
+        match write_value_impl(doc, &tmp, &v, true) {
             Ok(()) => {
                 changed += 1;
                 if matches!(f.kind, FieldKind::Text | FieldKind::Combo | FieldKind::List) {
@@ -1021,17 +939,12 @@ pub fn reset_with_formatting(
             Err(e) => return Err(e),
         }
     }
-    let calculation_runner: &mut dyn Scripts = if calculate_with_scripts { scripts } else { &mut NoScripts };
-    let recalculated = recalculate_values(doc, calculation_runner, Some(&mut redraw_fields))?;
-    // Format scripts can read other fields. Draw from the final values once all
-    // selected defaults and calculated values have been written.
+    let recalculated = recalculate_values(doc, Some(&mut redraw_fields))?;
+    // Draw from the final values once all selected defaults and calculated values have been
+    // written.
     if !redraw_fields.is_empty() {
-        let mut no_scripts = NoScripts;
         for f in fields(doc).into_iter().filter(|f| redraw_fields.contains(&f.obj)) {
-            // A host may stop callbacks and still commit the reset. Its widgets must
-            // continue to reflect the saved values.
-            let formatting: &mut dyn Scripts = if scripts.stopped() { &mut no_scripts } else { scripts };
-            redraw(doc, &f, &f.value, formatting)?;
+            redraw(doc, &f, &f.value)?;
         }
     }
     Ok((changed, recalculated))

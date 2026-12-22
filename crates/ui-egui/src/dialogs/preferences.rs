@@ -39,66 +39,6 @@ pub struct PreferencesSession {
     host: DialogHost,
     /// The colours the picker answered, waiting for `Prefs::nested` to write them into the draft.
     answers: Answers,
-    /// The AI Integrations page, where the window lets agents in.
-    #[cfg(not(target_arch = "wasm32"))]
-    agents: Option<AgentsPart>,
-}
-
-/// Preferences › AI Integrations: the agent settings, saved apart from the preferences where
-/// `halopdf-cli mcp` reads them ([`crate::agents`]), and the link's state the page shows.
-#[cfg(not(target_arch = "wasm32"))]
-struct AgentsPart {
-    /// The settings as the page edits them, under [`crate::agents::PAGE`].
-    draft: craft::ui::patterns::preferences::SettingsDraft,
-    /// The settings last saved.
-    saved: craft::automation::agents::AgentSettings,
-    status: craft::automation::agents::AgentLinkStatus,
-    mcp_flag: bool,
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl AgentsPart {
-    fn new((saved, status, mcp_flag): (craft::automation::agents::AgentSettings, craft::automation::agents::AgentLinkStatus, bool)) -> Self {
-        let mut part = Self { draft: Default::default(), saved, status, mcp_flag };
-        part.reset();
-        part
-    }
-
-    /// The draft back to the settings last saved.
-    fn reset(&mut self) {
-        self.draft.set(crate::agents::PAGE, &self.saved);
-    }
-
-    /// The settings the draft holds.
-    fn edited(&self) -> craft::automation::agents::AgentSettings {
-        self.draft.get(crate::agents::PAGE).unwrap_or_else(|| self.saved.clone())
-    }
-
-    /// Follows the settings and the link as the window has them now.
-    fn refresh(&mut self, app: &HaloPdfApp) {
-        let Some((saved, status, mcp_flag)) = app.agents_page_state() else { return };
-        if saved != self.saved {
-            self.saved = saved;
-            self.reset();
-        }
-        self.status = status;
-        self.mcp_flag = mcp_flag;
-    }
-
-    /// The page: with the suite's `AI-MCP` flag, the framework's Agents page over the draft (the
-    /// ArtCraft Launcher's switch decides; the page has none of its own); without it, a line that
-    /// says so, as HaloPDF had no agent settings before the switch. Returns whether the draft changed.
-    fn show(&mut self, ui: &mut Ui) -> bool {
-        if !self.mcp_flag {
-            craft::ui::display::Text::new(tl!(
-                "Agents use HaloPDF without a window. The ArtCraft Launcher's Settings › AI agents switch lets them into the open window once the suite's AI-MCP flag is on."
-            ))
-            .shade(craft::ui::display::Shade::Muted)
-            .show(ui);
-            return false;
-        }
-        craft::automation::ui::agents::AgentsPage::new(crate::agents::PAGE, &mut self.draft, &self.status).mcp_flag(true).show(ui).changed
-    }
 }
 
 /// Colour answers by row key, filled by the picker's `then` and drained in the same window's pass.
@@ -112,8 +52,6 @@ impl PreferencesSession {
             selection: SelectionChange::default(),
             host: DialogHost::new(),
             answers: Answers::default(),
-            #[cfg(not(target_arch = "wasm32"))]
-            agents: app.agents_page_state().map(AgentsPart::new),
         }
     }
 }
@@ -129,7 +67,6 @@ struct PrefsDraft {
     reopen_last_session: bool,
     restore_last_view: bool,
     reload_changed_files: bool,
-    update_check_at_start: bool,
     show_secured_notice: bool,
     recent_limit: usize,
     system_title_bar: bool,
@@ -168,7 +105,6 @@ impl PrefsDraft {
             reopen_last_session: app.reopen_last_session,
             restore_last_view: app.restore_last_view,
             reload_changed_files: app.reload_changed_files,
-            update_check_at_start: app.update_check_at_start,
             show_secured_notice: app.show_secured_notice,
             recent_limit: app.recent_limit,
             system_title_bar: app.title_bar_choice == TitleBarPref::System,
@@ -211,7 +147,6 @@ impl PrefsDraft {
             reopen_last_session: false,
             restore_last_view: true,
             reload_changed_files: true,
-            update_check_at_start: true,
             show_secured_notice: true,
             recent_limit: crate::RECENT_FILES_DEFAULT,
             system_title_bar: false,
@@ -282,22 +217,10 @@ impl HaloPdfApp {
         let Some(mut session) = self.preferences.take() else {
             return;
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(agents) = session.agents.as_mut() {
-            agents.refresh(self);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        let PreferencesSession { state, draft, selection, host, answers, agents } = &mut session;
-        #[cfg(target_arch = "wasm32")]
         let PreferencesSession { state, draft, selection, host, answers } = &mut session;
         let ctx = ui.ctx().clone();
         let output = {
-            #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
             let mut prefs = Prefs::new(self, draft, selection, host, answers, &ctx);
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                prefs.agents = agents.as_mut();
-            }
             PreferencesWindow::new(Bind::bound(state))
                 .mode(PreferencesMode::Live)
                 .layout(PreferencesLayout::Cards)
@@ -384,9 +307,6 @@ struct Prefs<'a> {
     answers: &'a Answers,
     ctx: &'a egui::Context,
     texts: Texts,
-    /// The AI Integrations page, when the window lets agents in.
-    #[cfg(not(target_arch = "wasm32"))]
-    agents: Option<&'a mut AgentsPart>,
 }
 
 impl<'a> Prefs<'a> {
@@ -399,17 +319,7 @@ impl<'a> Prefs<'a> {
         ctx: &'a egui::Context,
     ) -> Self {
         let texts = Texts::new(app, draft, ctx);
-        Self {
-            app,
-            draft,
-            selection,
-            host,
-            answers,
-            ctx,
-            texts,
-            #[cfg(not(target_arch = "wasm32"))]
-            agents: None,
-        }
+        Self { app, draft, selection, host, answers, ctx, texts }
     }
 }
 
@@ -511,14 +421,7 @@ fn date_language_picker_name(ctx: &egui::Context, l: &halopdf_engine::dates::Dat
 
 impl PreferencesModel for Prefs<'_> {
     fn pages(&self) -> Vec<PageSpec<'_>> {
-        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-        let mut pages = vec![self.general_page(), self.appearance_page(), self.documents_page(), self.comment_page(), self.fill_sign_page()];
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.agents.is_some() {
-            let keywords = "agents AI MCP ArtCraft Launcher control port folders";
-            pages.push(PageSpec::custom(crate::agents::PAGE, tl!(crate::agents::PAGE_TITLE)).keywords(keywords));
-        }
-        pages
+        vec![self.general_page(), self.appearance_page(), self.documents_page(), self.comment_page(), self.fill_sign_page()]
     }
 
     fn set(&mut self, key: &str, value: PrefValue) {
@@ -536,7 +439,6 @@ impl PreferencesModel for Prefs<'_> {
             ("general.reopen", PrefValue::Bool(v)) => d.reopen_last_session = v,
             ("general.restore_view", PrefValue::Bool(v)) => d.restore_last_view = v,
             ("general.reload", PrefValue::Bool(v)) => d.reload_changed_files = v,
-            ("general.updates", PrefValue::Bool(v)) => d.update_check_at_start = v,
             ("general.secured_notice", PrefValue::Bool(v)) => d.show_secured_notice = v,
             ("general.recent", PrefValue::Int(v)) => d.recent_limit = usize::try_from(v).unwrap_or(0).min(crate::RECENT_FILES_MAX),
             ("general.title_bar", PrefValue::Bool(v)) => d.system_title_bar = v,
@@ -629,12 +531,6 @@ impl PreferencesModel for Prefs<'_> {
     }
 
     fn custom_page(&mut self, ui: &mut Ui, page: &str) -> bool {
-        #[cfg(not(target_arch = "wasm32"))]
-        if page == crate::agents::PAGE
-            && let Some(agents) = self.agents.as_deref_mut()
-        {
-            return agents.show(ui);
-        }
         if page != "appearance" {
             return false;
         }
@@ -653,13 +549,6 @@ impl PreferencesModel for Prefs<'_> {
     }
 
     fn reset_page(&mut self, page: &str) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if page == crate::agents::PAGE
-            && let Some(agents) = self.agents.as_deref_mut()
-        {
-            agents.draft.set(crate::agents::PAGE, &craft::automation::agents::AgentSettings::default());
-            return;
-        }
         let fresh = PrefsDraft::defaults();
         let d = &mut *self.draft;
         match page {
@@ -673,7 +562,6 @@ impl PreferencesModel for Prefs<'_> {
                 d.reopen_last_session = fresh.reopen_last_session;
                 d.restore_last_view = fresh.restore_last_view;
                 d.reload_changed_files = fresh.reload_changed_files;
-                d.update_check_at_start = fresh.update_check_at_start;
                 d.show_secured_notice = fresh.show_secured_notice;
                 d.recent_limit = fresh.recent_limit;
                 d.system_title_bar = fresh.system_title_bar;
@@ -730,10 +618,6 @@ impl PreferencesDraft for Prefs<'_> {
         let mut saved = PrefsDraft::from_app(self.app);
         // Opening the custom colour controls is a UI choice, even if no colour has changed.
         saved.custom_reading_colors = self.draft.custom_reading_colors;
-        #[cfg(not(target_arch = "wasm32"))]
-        if self.agents.as_deref().is_some_and(|agents| agents.edited() != agents.saved) {
-            return true;
-        }
         *self.draft != saved || *self.selection != SelectionChange::default()
     }
 
@@ -742,19 +626,6 @@ impl PreferencesDraft for Prefs<'_> {
     }
 
     fn apply(&mut self) -> Result<(), String> {
-        // The agent settings first: an agent's input clicking through this page is refused, and
-        // the page goes back to what is saved.
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(agents) = self.agents.as_deref_mut() {
-            let edited = agents.edited();
-            if edited != agents.saved {
-                if let Err(refused) = self.app.set_agent_settings(edited.clone()) {
-                    agents.reset();
-                    return Err(refused);
-                }
-                agents.saved = edited;
-            }
-        }
         let d = self.draft.clone();
         self.app.date_text(Some(&d.date_format))?;
         let old_defaults = self.app.view_defaults;
@@ -773,7 +644,6 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.reopen_last_session = d.reopen_last_session;
         self.app.restore_last_view = d.restore_last_view;
         self.app.reload_changed_files = d.reload_changed_files;
-        self.app.update_check_at_start = d.update_check_at_start;
         self.app.show_secured_notice = d.show_secured_notice;
         self.app.recent_limit = d.recent_limit;
         self.app.recent.truncate(d.recent_limit);
@@ -824,10 +694,6 @@ impl PreferencesDraft for Prefs<'_> {
     }
 
     fn cancel(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(agents) = self.agents.as_deref_mut() {
-            agents.reset();
-        }
         i18n::set_current(Lang::from_pref(&self.app.language));
         *self.selection = SelectionChange::default();
     }
@@ -867,7 +733,6 @@ impl Prefs<'_> {
                 RowKind::Bool(d.restore_last_view),
             ));
             rows.push(RowSpec::new("general.reload", tl!("Reload documents when their files change on disk"), RowKind::Bool(d.reload_changed_files)));
-            rows.push(RowSpec::new("general.updates", tl!("Check for updates when HaloPDF starts"), RowKind::Bool(d.update_check_at_start)));
         }
         rows.push(RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)));
         #[cfg(not(target_arch = "wasm32"))]

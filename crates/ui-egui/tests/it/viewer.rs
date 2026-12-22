@@ -91,8 +91,8 @@ fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (HaloPdfApp,
         },
     ));
     let (intake, sender) = FileIntake::new(Wake::none());
-    let services = AppServices::new(Wake::none(), clipboard, None, None, intake, FileWatch::new(Wake::none()).inline());
-    (HaloPdfApp::with_host(Arc::new(Host::builder(crate::control::info()).files(files).build()), services), sender)
+    let services = AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
+    (HaloPdfApp::with_host(Arc::new(Host::builder(crate::support::apps::info()).files(files).build()), services), sender)
 }
 
 fn harness() -> Harness<'static, HaloPdfApp> {
@@ -1084,7 +1084,7 @@ trailer << /Root 1 0 R >>
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "damaged.pdf", None, damaged.clone()).unwrap();
             app
@@ -1124,7 +1124,7 @@ fn initial_view_is_edited_and_honoured_on_open() {
     assert_eq!(s.session.get(id).unwrap().can_undo(), Some("Change document properties"));
     // Opening the saved file follows it.
     let bytes = s.session.save_bytes(id).unwrap();
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.open_bytes(&egui::Context::default(), "again.pdf", None, bytes.to_vec()).unwrap();
     let view = &app.views[0];
@@ -1159,7 +1159,7 @@ fn initial_view_magnification_offers_25_and_100_percent() {
         let s = h.state();
         let id = s.views[s.active.unwrap()].id;
         let bytes = s.session.save_bytes(id).unwrap();
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.open_bytes(&egui::Context::default(), "again.pdf", None, bytes.to_vec()).unwrap();
         let view = &app.views[0];
         (app.session.get(view.id).unwrap().initial_view().magnification, view.zoom(), view.fit())
@@ -1757,7 +1757,7 @@ fn a_new_document_opens_at_the_top_after_a_relaunch() {
         cc.egui_ctx.memory_mut(|m| *m = memory);
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "c.pdf", None, fixture(5)).unwrap();
             app.views[0].view.fit = Fit::Width;
@@ -1931,7 +1931,7 @@ fn left_and_right_follow_the_current_pages_width_in_continuous_view() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "mixed.pdf", None, sized_fixture(&[(200, 1200), (3000, 1200), (200, 1200)])).unwrap();
             app
@@ -1972,7 +1972,7 @@ fn right_scrolls_to_a_spreads_second_page_off_screen_before_turning() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "spread.pdf", None, sized_fixture(&[(600, 800); 4])).unwrap();
                 app.set_option(&egui::Context::default(), "layout", "two-page").unwrap();
@@ -2109,7 +2109,7 @@ fn page_down_steps_every_spread_when_several_fit_on_screen() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "book.pdf", None, bytes).unwrap();
                 app
@@ -2138,7 +2138,7 @@ fn pages_panel_harness(sizes: &[(u32, u32)]) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "cheques.pdf", None, bytes).unwrap();
             app.choose_right_panel(Some(halopdf_ui_egui::RightPanel::Pages));
@@ -2283,7 +2283,7 @@ fn pages_panel_thumbnail_zoom_is_bounded_independent_and_survives_reload() {
     h.state_mut().views[0].set_thumbnail_zoom(f32::MAX);
     assert_eq!(h.state().views[0].thumbnail_zoom(), 1.5);
     assert!(!h.state().session.get(h.state().views[0].id).unwrap().dirty);
-    let mut empty = crate::control::new_app();
+    let mut empty = crate::support::apps::new_app();
     assert!(empty.set_option(&egui::Context::default(), "thumbnail-zoom", "100").is_err());
 }
 
@@ -2394,25 +2394,25 @@ fn the_scroll_speed_preference_scales_mouse_wheel_notches() {
     } else {
         assert!((slow_points - fast_points).abs() < 1.0, "trackpad: slow {slow_points}, fast {fast_points}");
     }
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "scroll_speed", "fast").unwrap();
     assert!(app.set_option(&egui::Context::default(), "scroll_speed", "warp").unwrap_err().contains("slow, normal, or fast"));
-    let mut again = crate::control::new_app();
+    let mut again = crate::support::apps::new_app();
     again.apply_settings(&app.settings_snapshot());
     assert_eq!(again.scroll_speed, ScrollSpeed::Fast);
 }
 
 #[test]
 fn the_invert_middle_drag_preference_is_off_by_default_and_kept_in_the_settings() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     assert!(!app.invert_middle_drag, "the middle button keeps its direction unless asked");
     app.set_option(&egui::Context::default(), "invert_middle_drag", "true").unwrap();
     assert!(app.set_option(&egui::Context::default(), "invert_middle_drag", "yes").unwrap_err().contains("true or false"));
-    let mut again = crate::control::new_app();
+    let mut again = crate::support::apps::new_app();
     again.apply_settings(&app.settings_snapshot());
     assert!(again.invert_middle_drag, "turned on, it survives a restart");
     again.set_option(&egui::Context::default(), "invert_middle_drag", "false").unwrap();
-    let mut off = crate::control::new_app();
+    let mut off = crate::support::apps::new_app();
     off.invert_middle_drag = true;
     off.apply_settings(&again.settings_snapshot());
     assert!(!off.invert_middle_drag, "turned off, that is saved too");
@@ -2959,7 +2959,7 @@ fn go_to_page_brings_the_page_into_view_horizontally() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "wide.pdf", None, sized_fixture(&[(595, 842), (595, 842), (595, 842), (6000, 2000)])).unwrap();
             app.views[0].view.fit = Fit::None;
@@ -3002,49 +3002,40 @@ fn the_accessible_window_has_the_window_title_as_its_name() {
 }
 
 /// View ▸ Show/Hide ▸ Rulers (`view.rulers`, `Ctrl+R` / `⌘R`): toggles the top and left rulers,
-/// reports the state through the control channel, reserves `RULER_THICKNESS` so pages are not
-/// covered, and restores the full page area when turned off.
+/// reserves `RULER_THICKNESS` so pages are not covered, and restores the full page area when turned off.
 #[test]
 fn rulers_toggle_reserves_space_and_reports_state() {
     use halopdf_ui_egui::canvas::rulers::RULER_THICKNESS;
-    let (tx, rx) = std::sync::mpsc::channel();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
-        app.attach_control(craft::automation::ControlChannel::new(rx), None);
         app.open_bytes(&egui::Context::default(), "a.pdf", None, fixture(2)).unwrap();
         app
     });
     h.run_steps(4);
 
-    let initial = crate::control::ok(&mut h, &tx, "ui.state", json!({}));
-    assert_eq!(initial["rulers"], false);
-    assert_eq!(initial["active"]["rulers"], false);
+    assert!(!h.state().show_rulers);
     let before = h.state().views[0].viewport_rect();
 
-    // Toggle rulers on: state reports it and page viewport shrinks by RULER_THICKNESS on top and left.
+    // Toggle rulers on: the page viewport shrinks by RULER_THICKNESS on top and left.
     assert!(h.execute("view.rulers"));
     h.run_steps(3);
-    let shown = crate::control::ok(&mut h, &tx, "ui.state", json!({}));
-    assert_eq!(shown["rulers"], true);
-    assert_eq!(shown["active"]["rulers"], true);
+    assert!(h.state().show_rulers);
     let after = h.state().views[0].viewport_rect();
     assert!((after.min.x - before.min.x - RULER_THICKNESS).abs() < 0.5, "left edge reserved: before={before:?} after={after:?}");
     assert!((after.min.y - before.min.y - RULER_THICKNESS).abs() < 0.5, "top edge reserved: before={before:?} after={after:?}");
     assert!((before.width() - after.width() - RULER_THICKNESS).abs() < 0.5, "width shrunk by ruler thickness");
     assert!((before.height() - after.height() - RULER_THICKNESS).abs() < 0.5, "height shrunk by ruler thickness");
 
-    // Control option rejects invalid values with an error naming the allowed ones.
+    // The option rejects invalid values with an error naming the allowed ones.
     let err = h.set_option("rulers", "maybe").unwrap_err();
     assert!(err.contains("on") && err.contains("off"), "unexpected error: {err}");
 
-    // Toggle rulers off: state reports false and viewport returns to its full area.
+    // Toggle rulers off: the viewport returns to its full area.
     assert!(h.execute("view.rulers"));
     h.run_steps(3);
-    let hidden = crate::control::ok(&mut h, &tx, "ui.state", json!({}));
-    assert_eq!(hidden["rulers"], false);
-    assert_eq!(hidden["active"]["rulers"], false);
+    assert!(!h.state().show_rulers);
     let restored = h.state().views[0].viewport_rect();
     assert!((restored.min.x - before.min.x).abs() < 0.5 && (restored.min.y - before.min.y).abs() < 0.5);
     assert!((restored.width() - before.width()).abs() < 0.5 && (restored.height() - before.height()).abs() < 0.5);

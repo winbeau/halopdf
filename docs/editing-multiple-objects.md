@@ -70,56 +70,11 @@ incremental saving, and refreshing use the same transaction as other edits.
 to the user-space vector required by the edit, accounting for the crop box, `/Rotate`, and `/UserUnit`.
 A frontend with an additional view rotation converts its pointer positions to displayed page space
 first. Duplicate, missing, non-finite, oversized, or unsupported targets fail atomically. Engine callers
-re-list after changes; the automation generation guard detects stale references before the edit.
-
-## CLI and MCP
-
-Both frontends use the same tools. `object_list` returns a document `generation` and items with
-`kind` (`added`, `text`, or `image`), 1-based `index`, `type`, displayed `rect`, and optional `text`.
-Treat those references as belonging to that generation and pass it back when moving:
-
-```json
-[
-  {"tool":"doc_open","args":{"path":"input.pdf"}},
-  {"tool":"object_list","args":{"doc":1,"page":1}}
-]
-```
-
-After choosing references from the returned list, use a move call like this in the same MCP
-session. For a CLI script, include `doc_open` in that script before the move:
-
-```json
-[
-  {"tool":"object_move","args":{
-    "doc":1,"page":1,"generation":0,
-    "objects":[{"kind":"text","index":1},{"kind":"image","index":1}],
-    "offset":[24,18]
-  }},
-  {"tool":"doc_save","args":{"doc":1,"path":"moved.pdf"}}
-]
-```
-
-`{"all": true}` instead of `objects` takes every item on the page, as ⌘A does. `object_copy` takes
-the same references (with `cut: true` it deletes them afterwards, one undo step) and `object_paste
-{doc, page}` pastes them, into the same or another open document, as the app does:
-
-```json
-[
-  {"tool":"object_copy","args":{"doc":1,"page":1,"all":true}},
-  {"tool":"object_paste","args":{"doc":2,"page":3}}
-]
-```
-
-Use the actual generation and references from your document, rather than assuming these example
-values. `offset` is in displayed points: positive x moves right, positive y moves down. The optional
-generation guard rejects a changed document before interpreting references. Re-list after any edit,
-undo, redo, or save; there is no claim that an index persists across generations. Run a script with
-`halopdf-cli run --script steps.json --root DIR` or call these tools through the opt-in MCP server.
+re-list after changes; a generation guard detects stale references before the edit.
 
 Regression coverage: `crates/edit/src/tests.rs` (glyph bytes, neighbours, split streams, shared Forms,
 rotated/cropped/UserUnit pages and refusal), `crates/edit/src/objects/clip_tests.rs` (copies that
 render the same pixels, renamed resources, hostile content), `crates/engine/src/tests.rs` and
 `crates/engine/src/object_clip_tests.rs` (permissions, history, rendering, save/reopen, pastes into
-another document, cycles and the size limit), `crates/automation/tests/it/automation.rs` (generation
-guards, hostile references, copy/cut/paste tools), and `crates/ui-egui/tests/it/object_selection.rs`
+another document, cycles and the size limit), and `crates/ui-egui/tests/it/object_selection.rs`
 (real-shell selection, gestures, ⌘A and the clipboard keys).
