@@ -36,3 +36,4 @@
 - 个别注释和 parity 说明还提到 F3 删掉的工具。
 - 没有用到的依赖：`log`（platform）、`egui_extras`（ui-egui）。
 - Linux、Windows 专用代码和打包脚本没在本机验证。
+- 5000 页的文件整理页面每次约 1.7 秒：写出的文件每次都重新检查一遍全部页面（`refresh_with_indexes` 里的 `inspect`）。这是防止写坏文件的检查，要提速得先想好怎么只检查改到的部分。
