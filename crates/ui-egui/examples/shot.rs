@@ -17,6 +17,8 @@ use halopdf_engine::ocr::{MergeStrategy, OcrSettings};
 use halopdf_engine::{Session, export};
 use halopdf_ui_egui::HaloPdfApp;
 
+mod support;
+
 /// Build a one-page PDF that is only a picture of a sentence (as a scanner would produce),
 /// recognize it with the engines named in `settings` and open the OCR Verify screen on the
 /// result — the same path the review tests use, with a real recognition behind it. The toolbar
@@ -92,7 +94,7 @@ fn main() -> Result<(), String> {
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
-        let mut app = HaloPdfApp::new(&cc.egui_ctx);
+        let mut app = support::app(&cc.egui_ctx);
         if ocr_verify {
             if let Err(e) = load_ocr_verify(&mut app) {
                 eprintln!("shot: --ocr-verify: {e}");

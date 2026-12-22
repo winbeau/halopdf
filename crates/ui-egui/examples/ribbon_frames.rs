@@ -14,6 +14,8 @@ use egui_kittest::Harness;
 use halopdf_engine::Session;
 use halopdf_ui_egui::HaloPdfApp;
 
+mod support;
+
 fn document() -> Result<Vec<u8>, String> {
     let session = Session::new();
     session
@@ -62,7 +64,7 @@ fn main() -> Result<(), String> {
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
-        let mut app = HaloPdfApp::new(&cc.egui_ctx);
+        let mut app = support::app(&cc.egui_ctx);
         if let Err(e) = app.open_bytes(&cc.egui_ctx, "measure.pdf", None, bytes.clone()) {
             eprintln!("ribbon_frames: {e}");
         }
