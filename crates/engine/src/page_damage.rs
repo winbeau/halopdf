@@ -349,8 +349,9 @@ fn damage(reader: &mut Reader, page: &Dict, shown: impl Fn() -> Option<usize>) -
         (true, false) => Some(PageDamage::Partial),
         (false, _) if parsed.skipped > 0 => Some(PageDamage::Partial),
         (false, true) => None,
-        // Read in full here, so a save keeps or even mends it, but does the page show it? Content
-        // that only the page view finds doesn't count: it still reads what an update took out.
+        // Read in full here, so a save keeps or even mends it, but does the page show it? More on the
+        // page than here doesn't count: after rebuilding a broken table, the view also finds what
+        // an update had taken out.
         (false, false) => match shown() {
             Some(0) => Some(PageDamage::Whole),
             Some(shown) if shown < content_weight(&data) => Some(PageDamage::Partial),
