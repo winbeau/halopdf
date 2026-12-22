@@ -10,7 +10,7 @@ source for current work; read its `README.md` and `01-rules.md` before changing 
    money, using a secret. Keep secrets and personal details out of code, logs and fixtures.
 3. Use official crates.io releases. When one does not fit, write our own module in `crates/`. No patched
    copies of other projects.
-4. New dependencies and adapted code need a permissive licence (MIT, Apache-2.0, BSD, ISC, Zlib, OFL for
+4. New dependencies and adapted code need a permissive licence (MIT, Apache-2.0, BSD, ISC, Zlib, CC0-1.0, OFL for
    fonts). Never read GPL, LGPL or AGPL source. Keep the original copyright notice and list it in `NOTICE`.
 5. Rust only. No `unsafe`, no `allow` to silence a lint, no panics outside tests.
 6. The UI reaches the PDF code only through `engine`. Nothing below the UI depends on egui or winit.
