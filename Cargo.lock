@@ -2754,7 +2754,9 @@ dependencies = [
 
 [[package]]
 name = "edit-session"
-version = "0.1.0-alpha.2"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6687ebc3ff5d798d14e39ad9fff545c46f94004d98113ed50168676dd323e4c6"
 
 [[package]]
 name = "eframe"
@@ -8475,7 +8477,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
