@@ -251,6 +251,19 @@ fn a_new_file_keeps_the_damage_of_its_pages_or_is_refused() {
     }
 }
 
+/// A copy of a page inside its own document names the same content, so nothing gets lost.
+#[test]
+fn a_duplicated_damaged_page_is_as_damaged() {
+    for (what, bytes, damage, _) in damaged() {
+        let mut s = Session::new().with_clock(|| 1_800_000_000);
+        let id = s.open("a.pdf", None, Arc::new(bytes.clone()), None).unwrap();
+        s.apply(id, Edit::DuplicatePages { pages: vec![1], at: None }).unwrap();
+        let saved = s.save_bytes(id).unwrap();
+        assert!(saved.starts_with(&bytes), "{what}");
+        assert_eq!(found_in(&saved, None), [DamagedPage { page: 1, damage }, DamagedPage { page: 2, damage }], "{what}");
+    }
+}
+
 #[test]
 fn pages_that_are_empty_or_untidy_but_whole_are_written() {
     for (what, bytes) in untidy() {
