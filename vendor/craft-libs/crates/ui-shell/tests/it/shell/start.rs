@@ -1,6 +1,7 @@
 //! `StartScreen`: which part of the page takes a double click, what a recent file's menu offers, where host sections
 //! sit, and how a pinned folder lists its files.
 
+use craft_host::target::Os;
 use craft_ui::buttons::Button;
 use craft_ui::contract::{Bind, Role, Show as _};
 use craft_ui::display::Text;
@@ -215,13 +216,16 @@ fn the_recent_menu_offers_show_in_folder_where_the_platform_can_reveal() {
     assert!(fixture.by_label(MENU_ONLY).is_some(), "a right click on a recent file opens its menu");
     assert_eq!(fixture.by_label("Show in Folder").is_some(), craft_platform::open::CAN_REVEAL);
 
-    for (key, modifiers) in [(Key::Menu, Modifiers::NONE), (Key::F10, Modifiers::SHIFT)] {
+    // A Mac's keyboards have no menu key, so there only Shift+F10 opens a menu.
+    let (menu, f10) = ((Key::Menu, Modifiers::NONE), (Key::F10, Modifiers::SHIFT));
+    for (os, (key, modifiers)) in [(Os::Linux, menu), (Os::Linux, f10), (Os::Mac, f10)] {
         fixture.key(Key::Escape, Modifiers::NONE).idle(3);
         assert!(fixture.by_label(MENU_ONLY).is_none(), "Escape closes the menu before {key:?}");
+        fixture.os(os).idle(2);
         let card = fixture.by_label("Poster.psd").expect("the card shows");
         fixture.click(&card).idle(2);
         fixture.key(key, modifiers).idle(3);
-        assert!(fixture.by_label(MENU_ONLY).is_some(), "{key:?} with {modifiers:?} opens the focused card's menu");
+        assert!(fixture.by_label(MENU_ONLY).is_some(), "{key:?} with {modifiers:?} opens the focused card's menu on {os:?}");
     }
 }
 
