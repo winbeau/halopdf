@@ -18,6 +18,7 @@ type App = Harness<'static, HaloPdfApp>;
 
 /// The roles of what the tabs are made of; the samples of the gallery are radio buttons.
 const CONTROLS: [Role; 4] = [Role::Button, Role::RadioButton, Role::ComboBox, Role::EditableComboBox];
+const MENU_ROWS: [Role; 3] = [Role::MenuItem, Role::MenuItemCheckBox, Role::MenuItemRadio];
 const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
 
 fn harness_at(size: egui::Vec2) -> App {
@@ -297,7 +298,7 @@ fn the_three_tabs_are_all_in_chinese() {
         }
     }
     // The rows of the buttons' menus.
-    let rows = |h: &App| -> Vec<String> { h.query_all_by_role(Role::MenuItem).filter_map(|n| n.accesskit_node().label()).collect() };
+    let rows = |h: &App| -> Vec<String> { h.query_all_by(|n| MENU_ROWS.contains(&n.role())).filter_map(|n| n.accesskit_node().label()).collect() };
     for (tab, opener, row) in [("插入", "形状", "画直线"), ("插入", "更多：注释", ""), ("插入", "更多：签名", ""), ("视图", "更多：导航", "书签")]
     {
         h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();

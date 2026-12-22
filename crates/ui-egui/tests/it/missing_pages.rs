@@ -11,7 +11,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::{DocId, Edit, Session, SplitBy};
 use halopdf_ui_egui::{ExtractOptions, FilePurpose, HaloPdfApp, SaveTarget, SplitPlan};
 
-use crate::support::fixtures::{pdf_of, pdf_pages, stream};
+use crate::support::drive::page_texts;
+use crate::support::fixtures::{numbered_pages, pdf_of, pdf_pages, stream};
 use crate::support::{AppHarness as _, skip_without_catalogs, skip_without_glyphs};
 
 const TITLE: &str = "Some pages can't be read";
@@ -19,7 +20,8 @@ const KEPT: &str = "The new file will not have them. Saving over the original fi
 const LOST: &str = "The new file will not have them. Only the original file on disk still does: save under another name to keep it.";
 const COPY: &str = "/scripted/copy.pdf";
 
-/// `count` pages, as the file says; of the kids those at `cut` (0-based) have lost their end. Page 1 has `annots`.
+/// `count` pages, as the file says; of the kids those at `cut` (0-based) have lost their end, and so have the two
+/// annotations that follow the pages. Page 1 has `annots`.
 fn file(kids: usize, cut: &[usize], count: usize, annots: &str) -> Vec<u8> {
     let refs: Vec<String> = (0..kids).map(|i| format!("{} 0 R", 5 + i)).collect();
     let mut objs = vec![
@@ -33,6 +35,7 @@ fn file(kids: usize, cut: &[usize], count: usize, annots: &str) -> Vec<u8> {
         let end = if cut.contains(&i) { "" } else { " >>" };
         format!("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 3 0 R >> >> {annots}{end}").into_bytes()
     }));
+    objs.extend((0..2).map(|_| b"<< /Type /Annot /Subtype /Text".to_vec()));
     pdf_of(&objs)
 }
 
@@ -118,11 +121,11 @@ fn opening_tells_where_pages_are_missing_and_that_comments_cannot_be_read() {
         (file(5, &[1, 3], 5, ""), "Pages can't be read and aren't shown after pages 1, 2."),
         (file(4, &[0, 2], 4, ""), "Pages can't be read and aren't shown before page 1 and after page 1."),
         (file(14, &[1, 3, 5, 7, 9, 11, 13], 14, ""), "Pages can't be read and aren't shown after pages 1, 2, 3, 4, 5 and 2 more."),
-        (file(1, &[], 1, "/Annots [99 0 R 98 0 R]"), "2 comments, links or form fields can't be read and aren't shown."),
-        (file(1, &[], 1, "/Annots [99 0 R]"), "A comment, link or form field can't be read and isn't shown."),
-        (file(1, &[], 1, "/Annots 99 0 R"), "Some comments, links or form fields can't be read and aren't shown."),
+        (file(1, &[], 1, "/Annots [6 0 R 7 0 R]"), "2 comments, links or form fields can't be read and aren't shown."),
+        (file(1, &[], 1, "/Annots [6 0 R]"), "A comment, link or form field can't be read and isn't shown."),
+        (file(1, &[], 1, "/Annots 6 0 R"), "Some comments, links or form fields can't be read and aren't shown."),
         (
-            file(3, &[1], 3, "/Annots [99 0 R]"),
+            file(3, &[1], 3, "/Annots [8 0 R]"),
             "A page after page 1 can't be read and isn't shown. A comment, link or form field can't be read and isn't shown.",
         ),
     ];
@@ -224,7 +227,8 @@ fn closing_a_document_waits_for_the_answer_and_stops_at_a_no() {
         assert!(h.execute("file.close"));
         h.run_steps(4);
         // The question about unsaved changes, over a ribbon and a title bar with buttons of the same name.
-        h.get_all_by_role(Role::AlertDialog).last().or(h.get_all_by_role(Role::Dialog).last()).unwrap().get_by_label("Save").click();
+        let question = h.query_all_by(|n| matches!(n.role(), Role::Dialog | Role::AlertDialog)).last();
+        question.expect("the question about unsaved changes").get_by_label("Save").click();
         h.run_steps(6);
         assert!(asking(&h));
         answer(&mut h, button);
@@ -302,6 +306,52 @@ fn combining_asks_about_each_file_by_name() {
     assert_eq!(whole(&h.state().session.get(active(&h)).unwrap().bytes), 5);
 }
 
+/// The files keep their order, whatever the answers are, and the pages that came are selected.
+#[test]
+fn inserting_asks_about_each_file_and_goes_on_with_the_rest() {
+    let second = "The inserted pages will not include them.";
+    for (answers, pages) in [(["Insert Without Them"; 2], 7), (["Cancel", "Insert Without Them"], 5), (["Cancel"; 2], 3)] {
+        let (mut h, _files) = harness("en", numbered_pages(2), Vec::new());
+        let ctx = h.ctx.clone();
+        let list = vec![("one.pdf".to_string(), damaged()), ("sound.pdf".into(), numbered_pages(1)), ("two.pdf".into(), damaged())];
+        h.state_mut().insert_files(&ctx, list);
+        h.run_steps(4);
+        for (name, button) in ["one.pdf", "two.pdf"].into_iter().zip(answers) {
+            assert!(asks(&h, &format!("{name} has pages that can't be read."), second), "{name}, {answers:?}");
+            answer(&mut h, button);
+        }
+        assert!(!asking(&h));
+        let texts = page_texts(h.state());
+        assert_eq!(texts.len(), pages, "{answers:?}");
+        // "Shown" is on every page of the damaged files.
+        let first = if answers[0] == "Cancel" { 0 } else { 2 };
+        let damaged: Vec<usize> = texts.iter().enumerate().filter(|(_, text)| text.contains("Shown")).map(|(at, _)| at).collect();
+        let expected: Vec<usize> = (1..1 + first).chain(2 + first..pages - 1).collect();
+        assert_eq!(damaged, expected, "{answers:?}");
+        assert_eq!(h.state().views[0].target_pages(), (1..pages - 1).collect::<Vec<_>>(), "{answers:?}");
+    }
+}
+
+/// Every page of a file copied and pasted into another document is a whole file inserted; some of them are not.
+#[test]
+fn pasting_all_the_pages_of_a_damaged_document_asks() {
+    for (select, asked) in [(vec![0, 1], true), (vec![0], false)] {
+        let (mut h, _files) = harness("en", damaged(), Vec::new());
+        h.state_mut().views[0].select_pages(&select);
+        assert!(h.execute("page.copy"));
+        let ctx = h.ctx.clone();
+        h.state_mut().open_bytes(&ctx, "other.pdf", None, pdf_pages(1)).unwrap();
+        h.run_steps(4);
+        assert!(h.execute("page.paste"));
+        h.run_steps(4);
+        assert_eq!(asking(&h), asked, "{select:?}");
+        if asked {
+            answer(&mut h, "Insert Without Them");
+        }
+        assert_eq!(h.state().session.get(active(&h)).unwrap().info.pages.len(), 1 + select.len(), "{select:?}");
+    }
+}
+
 /// Two files of the same name, one of them sound: agreeing is about the other one.
 #[test]
 fn files_of_one_name_are_told_apart() {
@@ -363,11 +413,11 @@ fn the_question_and_the_notice_are_in_chinese() {
     if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
         return;
     }
-    let (mut h, _files) = harness("zh-hans", file(3, &[1], 4, "/Annots [99 0 R 98 0 R]"), vec![to(COPY)]);
+    let (mut h, _files) = harness("zh-hans", file(3, &[1], 4, "/Annots [8 0 R 9 0 R]"), vec![to(COPY)]);
     let notice = "第 1 页后面有 2 页无法读取，没有显示。有 2 处注释、链接或表单域无法读取，没有显示。";
     assert_eq!(told(&h, "无法读取"), [notice]);
     save(&mut h, SaveTarget::As);
-    h.get_by_label("有页面无法读取");
+    h.get_by_role_and_label(Role::Dialog, "有页面无法读取");
     h.get_by_label_contains("新文件里不会有这些页面。直接保存到原文件则会保留它们。");
     h.get_by_role_and_label(Role::Button, "舍弃这些页面并保存");
     h.get_by_role_and_label(Role::Button, "取消");
