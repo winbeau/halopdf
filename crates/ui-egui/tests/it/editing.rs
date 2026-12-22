@@ -96,6 +96,9 @@ fn harness(pages: usize, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harne
             let mut app = scripted_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(pages)).expect("fixture opens");
+            // The layout these tests were written for: the Tools pane open, the page beside it. A new window
+            // starts with it closed, which makes a fit-width page as wide as the window and its text lie below it.
+            crate::support::open_tools(&mut app);
             setup(&mut app);
             app
         }
@@ -214,18 +217,18 @@ fn organize(pages: usize) -> Harness<'static, HaloPdfApp> {
 
 /// Organize pages ▸ Insert ▸ `item`: the panel lists the Insert rows under their heading.
 fn insert_menu(h: &mut Harness<'static, HaloPdfApp>, item: &str) {
-    // Insert is one row that opens a menu of its ways.
-    h.get_by_label("Insert").click();
+    // Insert is one row that opens a menu of its ways (the ribbon has an Insert tab).
+    h.get_by_role_and_label(Role::ListItem, "Insert").click();
     h.run_steps(2);
     h.get_by_label(item).click();
 }
 
 fn type_selection(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
     use egui::accesskit::Role;
-    h.get_by_role_and_label(Role::TextInput, "Pages selected").click();
+    h.get_by_role_and_label(Role::TextInput, "Selected pages").click();
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
-    h.get_by_role_and_label(Role::TextInput, "Pages selected").type_text(text);
+    h.get_by_role_and_label(Role::TextInput, "Selected pages").type_text(text);
     h.run_steps(2);
 }
 
@@ -237,17 +240,17 @@ fn organize_page_range_tracks_thumbnails_and_applies_typed_selection() {
     // A tile's check toggles its page as ⌘-click does; the check is the pointer's only, so the test ⌘-clicks.
     h.get_by_label("Page 2").click();
     h.run_steps(2);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("2"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("2"));
     h.get_by_label("Page 3").click_modifiers(Modifiers::COMMAND);
     h.run_steps(2);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("2-3"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("2-3"));
     let old = h.state().views[0].selected.clone();
     type_selection(&mut h, "1,12,16-18,89,92,93,97,99");
     assert_eq!(h.state().views[0].selected, old, "typing is not committed until Enter or focus loss");
     h.key_press(Key::Enter);
     h.run_steps(2);
     assert_eq!(h.state().views[0].target_pages(), [0, 11, 15, 16, 17, 88, 91, 92, 96, 98]);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("1, 12, 16-18, 89, 92-93, 97, 99"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("1, 12, 16-18, 89, 92-93, 97, 99"));
     if let Some(path) = std::env::var_os("HALOPDF_ORGANIZE_SNAPSHOT") {
         h.render().unwrap().save(std::path::Path::new(&path)).unwrap();
     }
@@ -278,7 +281,7 @@ fn organize_page_range_rejects_invalid_input_and_escape_cancels_without_clearing
     h.key_press(Key::Escape);
     h.run_steps(2);
     assert_eq!(h.state().views[0].target_pages(), [1, 2]);
-    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Pages selected").value().as_deref(), Some("2-3"));
+    assert_eq!(h.get_by_role_and_label(Role::TextInput, "Selected pages").value().as_deref(), Some("2-3"));
     type_selection(&mut h, "5, 4, 4");
     h.key_press(Key::Enter);
     h.run_steps(2);
@@ -2067,7 +2070,7 @@ fn replace_button_replaces_selected_pages_in_organize() {
     h.get_by_label("Page 3").click_modifiers(Modifiers::COMMAND);
     h.run_steps(2);
     queue_pick(&[other.as_path()]);
-    h.get_by_label("Replace").click();
+    h.get_by_role_and_label(Role::ListItem, "Replace").click();
     h.run_steps(3);
     h.get_by_role_and_label(Role::Dialog, "Replace Pages");
     assert_eq!(row_number(&h, "Original: replace pages").as_deref(), Some("2"));
@@ -2841,9 +2844,10 @@ fn the_security_notice_wraps_beside_its_buttons_and_lines_up_with_them() {
             _ => None,
         }
     }
-    // Wide: one line. Narrower: wrapped. Narrowest: actions stack below the message.
+    // Wide: one line. Narrower: wrapped. Narrowest: actions stack below the message. The notice has the whole
+    // window's width now (no pane beside it), so the widths where it wraps lie lower than they did.
     let (mut single, mut wrapped, mut stacked) = (false, false, false);
-    for width in [1800.0, 1650.0, 1550.0, 1500.0, 1450.0, 1400.0, 1350.0, 1300.0, 1250.0, 900.0] {
+    for width in [1800.0, 1650.0, 1550.0, 1500.0, 1450.0, 1400.0, 1350.0, 1300.0, 1250.0, 1200.0, 1150.0, 1100.0, 1050.0, 1000.0, 950.0, 900.0] {
         let mut h = Harness::builder().with_size(egui::vec2(width, 800.0)).build_eframe(|cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
@@ -3032,6 +3036,7 @@ fn restricted_documents_show_a_notice_and_block_page_changes() {
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "locked.pdf", None, protected("", "owner", 0b0100)).unwrap(); // opens without a password
             app.set_option(&egui::Context::default(), "organize", "on").unwrap();
+            crate::support::open_tools(&mut app);
             app
         }
     });
@@ -3061,11 +3066,13 @@ fn copying_out_of_a_document_honours_its_security() {
     fn open(password: &'static str) -> (Harness<'static, HaloPdfApp>, Copies) {
         let copies = Copies::default();
         let sink = copies.clone();
-        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        // Tall enough for the page's text to lie in view beside the open Tools pane (a new window starts without it).
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
                 let mut app = clipboard_app(&cc.egui_ctx, &sink);
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
+                crate::support::open_tools(&mut app);
                 app.open_bytes(&egui::Context::default(), "no-copy.pdf", None, protected("pw", "owner", -1 ^ 0b1_0000)).unwrap();
                 app.submit_password(&cc.egui_ctx, Some(password.into()));
                 app
@@ -4105,15 +4112,8 @@ fn a_paragraph_editor_opens_at_full_opacity() {
     h.drag_at(top.center());
     h.run_steps(1);
     h.drop_at(top.center());
-    let theme = craft::theme::builtins().iter().find(|theme| theme.id.as_str() == "craft.graphite").unwrap();
-    let appearance = craft::theme::Appearance {
-        mode: craft::theme::Mode::Light,
-        contrast: craft::theme::Contrast::Standard,
-        size: Default::default(),
-        text_size: Default::default(),
-        reduced_motion: false,
-    };
-    let [r, g, b, a] = craft::theme::resolve(theme, appearance, None).tokens.color.overlay.line.0;
+    // The outline colour of the theme the app runs with (HaloPDF's own, not a built-in one).
+    let [r, g, b, a] = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.color.overlay.line.0;
     assert_eq!(a, 255, "the theme's outline is opaque");
     let accent = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
     for frame in 0..8 {
@@ -4381,7 +4381,10 @@ fn editing_existing_text_in_place() {
 /// paragraph editor and retypes it as "Chapter One", leaving the editor open.
 fn edit_tab_with_an_open_paragraph(h: &mut Harness<'static, HaloPdfApp>) {
     use halopdf_ui_egui::{Mode, QuickTool};
-    support::outside_menus(h, "Edit").click();
+    // The ribbon's Edit tab only shows its tools; its Format button enters the Edit workspace.
+    support::ribbon_tab(h, "Edit").click();
+    h.run_steps(2);
+    h.get_by_role_and_label(Role::Button, "Format").click();
     h.run_steps(3);
     assert_eq!((h.state().mode, h.state().quick_tool), (Mode::Edit, QuickTool::EditText));
     open_the_first_line(h);
@@ -4597,7 +4600,8 @@ fn double_drawn() -> Vec<u8> {
 
 #[test]
 fn editing_a_double_drawn_line_replaces_every_copy() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+    // Tall enough for the line to lie in view beside the Tools pane that Edit text opens.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
@@ -4953,6 +4957,13 @@ fn image_right_click_context_menu_items_and_actions() {
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
+    // With the OCR models installed, Edit first reads a picture that fills its page: one undo step of its own, which
+    // lands when the recognition is done. Wait for it, so that the steps below are the ones this test makes.
+    let id = h.state().views[0].id;
+    if halopdf_engine::ocr::available() {
+        support::wait_until(&mut h, "the scanned page is read", |app| app.session.get(id).is_some_and(|d| d.can_undo() == Some("Recognize text")));
+    }
+    let read = h.state().session.get(id).unwrap().can_undo().map(str::to_owned);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let c = r.center();
     // Select image
@@ -5000,7 +5011,6 @@ fn image_right_click_context_menu_items_and_actions() {
     // Flip horizontal via context menu item
     h.get_by_label("Flip horizontal").click();
     h.run_steps(3);
-    let id = h.state().views[0].id;
     let doc = h.state().session.get(id).unwrap();
     assert_eq!(doc.can_undo(), Some("Flip image"));
 
@@ -5008,7 +5018,7 @@ fn image_right_click_context_menu_items_and_actions() {
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
     h.run_steps(3);
     let doc = h.state().session.get(id).unwrap();
-    assert_eq!(doc.can_undo(), None);
+    assert_eq!(doc.can_undo().map(str::to_owned), read, "the flip is undone and nothing else");
 }
 
 #[test]
@@ -5017,21 +5027,25 @@ fn default_page_context_menu_when_not_in_edit_mode() {
     h.run_steps(4);
     assert_eq!(h.state().quick_tool, halopdf_ui_egui::QuickTool::Select);
 
-    let r = h.state().views[0].page_screen_rect(0).expect("on screen");
-    let c = r.center();
-    // Right click on page in Select mode
+    let view = &h.state().views[0];
+    let c = view.page_screen_rect(0).expect("on screen").intersect(view.viewport_rect()).center();
+    // Right click on the part of the page in view, in Select mode
     h.hover_at(c);
     h.run_steps(1);
     h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Secondary, pressed: true, modifiers: Default::default() });
     h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Secondary, pressed: false, modifiers: Default::default() });
     h.run_steps(2);
 
-    // Verify default page context menu items
-    h.get_by_label("Rotate view counterclockwise");
-    h.get_by_label("Print");
-    h.get_by_label("Select Tool");
-    h.get_by_label("Hand Tool");
-    h.get_by_label("Marquee Zoom");
+    // Verify default page context menu items: the ribbon has buttons of some of the same names, and the menu is
+    // drawn after it.
+    let in_menu = |h: &Harness<'static, HaloPdfApp>, label: &str| {
+        h.get_all_by_label(label).last().unwrap_or_else(|| panic!("the page menu has {label}"));
+    };
+    in_menu(&h, "Rotate view counterclockwise");
+    in_menu(&h, "Print");
+    in_menu(&h, "Select Tool");
+    in_menu(&h, "Hand Tool");
+    in_menu(&h, "Marquee Zoom");
 
     for item in ["Add bookmark", "Take a snapshot", "Edit this PDF", "Delete page", "Export this PDF", "Find text or tools", "Document properties…"]
     {
@@ -5081,10 +5095,12 @@ fn page_context_menu_items_disabled_on_protected_pdf() {
     h.run_steps(1);
     h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed: false, modifiers: Default::default() });
     h.run_steps(3);
-    h.get_by_label("Take a snapshot");
+    h.get_by_role_and_label(Role::MenuItem, "Take a snapshot");
 
-    let is_disabled =
-        |h: &mut Harness<'static, HaloPdfApp>, label: &str| h.query_by(|n| n.label().as_deref() == Some(label) && n.is_disabled()).is_some();
+    // The menu's rows: the ribbon has buttons of some of the same names.
+    let is_disabled = |h: &mut Harness<'static, HaloPdfApp>, label: &str| {
+        h.query_by(|n| n.role() == Role::MenuItem && n.label().as_deref() == Some(label) && n.is_disabled()).is_some()
+    };
 
     // Context menu is open; check restricted items are greyed out (disabled)
     assert!(is_disabled(&mut h, "Edit this PDF"), "Edit this PDF should be disabled on protected document");
@@ -6377,9 +6393,10 @@ fn a_paragraph_rewraps_from_the_outer_half_of_its_edge_handles() {
     assert!((block(&h).rect[0] - (before.rect[0] + f64::from(inward))).abs() < 1.5, "{:?} → {:?}", before.rect, block(&h).rect);
 }
 
-/// The Pages panel, in a window tall enough to show every thumbnail of a short fixture.
+/// The Pages panel, in a window tall enough to show every thumbnail of a short fixture (the ribbon above the panel
+/// and the status bar below it take 250 points of the height).
 fn pages_panel(pages: usize) -> Harness<'static, HaloPdfApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 2150.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
@@ -6638,6 +6655,7 @@ fn host_dirty_hears_when_unsaved_work_appears_and_goes() {
     let sink = reports.clone();
     let mut h = harness(2, move |app| {
         app.set_option(&egui::Context::default(), "organize", "on").unwrap();
+        crate::support::open_tools(app);
         app.host_dirty = Some(Box::new(move |dirty| sink.lock().unwrap().push(dirty)));
     });
     assert_eq!(reports.lock().unwrap().last(), Some(&false), "a freshly opened document has nothing unsaved");
@@ -8568,7 +8586,8 @@ fn preserve_current_page_when_deletion_fails() {
 /// went to crop mode's whole-page hit, which unselected every picture.
 #[test]
 fn in_crop_mode_a_right_click_on_another_picture_selects_it() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1500.0)).build_eframe(|cc| {
+    // The ribbon above the page and the status bar below it take 250 points of what the page may use.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1700.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
@@ -8863,7 +8882,7 @@ fn dragging_the_rotate_knob_past_the_page_edge_turns_the_picture() {
 #[test]
 fn organize_panel_comes_with_the_grid_and_closes_it() {
     let mut h = organize(3);
-    h.get_by_label("Insert");
+    h.get_by_role_and_label(Role::ListItem, "Insert");
     h.get_by_label("Bates numbering");
     h.get_by_label("Page properties");
     assert!(h.query_by_label("Close panel").is_none(), "the panel header has no duplicate close control");
@@ -9000,14 +9019,15 @@ fn page_properties_does_not_apply_after_the_document_changes() {
 #[test]
 fn leaving_organize_goes_back_to_the_workspace_panel() {
     use halopdf_ui_egui::{LeftPanel, Mode};
-    let mut h = harness(3, |_| {});
+    // The pane draws the panel that puts `left` back, so it is open.
+    let mut h = harness(3, crate::support::open_tools);
     h.state_mut().mode = Mode::Edit;
     h.state_mut().left = LeftPanel::Tool("edit");
     h.run_steps(2);
     h.state_mut().left = LeftPanel::Tool("organize");
     h.state_mut().views[0].organize = true;
     h.run_steps(3);
-    h.get_by_label("Insert");
+    h.get_by_role_and_label(Role::ListItem, "Insert");
     // What opening a page from the grid does.
     h.state_mut().views[0].organize = false;
     h.run_steps(3);
@@ -9417,7 +9437,7 @@ fn test_image_context_menu_precedence() {
     h.get_by_label("Flip horizontal");
     assert!(!menu_row(&h, "Rotate view clockwise"), "canvas background menu must not trigger");
     assert!(h.query_all_by_label("Add bookmark").next().is_none(), "canvas background menu must not trigger");
-    assert!(h.query_all_by_label("Take a snapshot").next().is_none(), "canvas background menu must not trigger");
+    assert!(!menu_row(&h, "Take a snapshot"), "canvas background menu must not trigger");
 }
 
 #[test]
@@ -9484,7 +9504,7 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     assert!(h.query_all_by_label("Flip horizontal").next().is_none(), "image context menu must not trigger in crop mode");
     assert!(!menu_row(&h, "Rotate view clockwise"), "canvas background menu must not trigger in crop mode");
     assert!(h.query_all_by_label("Add bookmark").next().is_none(), "canvas background menu must not trigger in crop mode");
-    assert!(h.query_all_by_label("Take a snapshot").next().is_none(), "canvas background menu must not trigger in crop mode");
+    assert!(!menu_row(&h, "Take a snapshot"), "canvas background menu must not trigger in crop mode");
     assert!(
         h.state().views[0].session.image_selection.as_ref().is_some_and(|s| s.crop.is_some()),
         "crop mode must remain active after right click on image"
@@ -10380,12 +10400,15 @@ fn a_paragraph_running_off_its_page_edits_without_covering_the_next_page() {
         bytes.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
     }
     bytes.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
-    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1400.0)).build_eframe(move |cc| {
+    // Tall enough for the top of page 2, where the pixels are read, to be above the status bar.
+    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1500.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "off-page.pdf", None, bytes).unwrap();
+            // Edit text opens the Tools pane: open, the pages stay where they are when it runs.
+            crate::support::open_tools(&mut app);
             app
         }
     });
@@ -10455,22 +10478,35 @@ fn shown_on_its_page_only(h: &mut Harness<'static, HaloPdfApp>, plain: &image::R
     }
 }
 
-/// Where a mode bar tab is, by its label.
+/// Where a ribbon tab (the strip that replaced the mode bar) is, by its label.
 fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
-    h.get_all_by_role_and_label(Role::Tab, label).map(|n| n.rect()).find(|r| r.bottom() < 120.0).expect("a mode tab")
+    support::ribbon_tab(h, label).rect()
 }
 
-/// Hover each mode bar tab that page 1's text lies under after scrolling it up under the bar.
-/// With All tools closed the text lies under Edit, Convert and E-Sign.
-fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
-    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.5 });
+/// Scrolls the page until `text` (page 1's text block, relative to the page's top edge) lies across the ribbon's tabs:
+/// its rect reaches over them, past the canvas's edge.
+fn scroll_text_under_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
+    let tabs = mode_tab(h, "Convert").center().y;
+    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
+    let page = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let fraction = f64::from((page.top() - (tabs - text.center().y)) / page.height());
+    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction });
+    h.run_steps(4);
+}
+
+/// Hover each ribbon tab that page 1's text lies under after scrolling it up over the strip (Edit, Convert and
+/// E-Sign): each shows the cursor a tab shows over a page with nothing beneath it.
+fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
+    h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
+    h.run_steps(4);
+    let at_rest = cursor_over(h, mode_tab(h, "Convert").center());
+    scroll_text_under_tabs(h, text);
     let offset = h.state().views[0].page_screen_rect(0).expect("on screen").top();
     for label in ["Edit", "Convert", "E-Sign"] {
         let at = mode_tab(h, label).center();
         assert!(text.translate(egui::vec2(0.0, offset)).contains(at), "the text lies under {label}");
-        h.hover_at(at);
-        h.run_steps(2);
+        assert_eq!(cursor_over(h, at), at_rest, "{label} keeps its own cursor");
     }
 }
 
@@ -10537,7 +10573,7 @@ fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
     h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.5 });
     h.run_steps(4);
     click_at(&mut h, convert);
-    assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the paragraph's editor");
+    assert_eq!(support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the paragraph's editor");
 }
 
 #[test]
@@ -11454,7 +11490,8 @@ fn ungroup_in_the_artwork_menu_makes_a_forms_text_editable() {
     ];
     let pdf = pdf_of_objects(&objs);
 
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    // Tall enough for the form's empty spot, low on the page, to be in view under the ribbon.
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();

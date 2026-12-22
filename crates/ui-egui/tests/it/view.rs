@@ -62,7 +62,9 @@ fn pick_from_view_menu(h: &mut Harness<'static, HaloPdfApp>, submenu: &str, item
     crate::support::open_menu(h, "View");
     crate::support::menu_row(h, submenu).hover();
     h.run_steps(3);
-    h.query_all_by(|n| n.role() == Role::MenuItem && n.label().is_some_and(|l| l == item || l.starts_with(&format!("{item} "))))
+    // A row that switches an option is a check box or a radio button of the menu.
+    let is_row = |role: Role| matches!(role, Role::MenuItem | Role::MenuItemCheckBox | Role::MenuItemRadio);
+    h.query_all_by(|n| is_row(n.role()) && n.label().is_some_and(|l| l == item || l.starts_with(&format!("{item} "))))
         .next()
         .unwrap_or_else(|| panic!("View ▸ {submenu} has a row {item:?}"))
         .click();
@@ -119,7 +121,6 @@ fn sidebar_key(h: &mut Harness<'static, HaloPdfApp>, key: Key, modifiers: Modifi
 
 #[test]
 fn pages_sidebar_select_all_keeps_current_page_and_keyboard_scope() {
-    use egui_kittest::kittest::Queryable;
     let mut h = harness(&[("panel", "pages")]);
     let _ = h.get_by_role_and_label(egui::accesskit::Role::Group, "Pages");
     h.get_by_label("Page 2").click();
@@ -278,7 +279,6 @@ fn page_gaps_comparison_harness() -> Harness<'static, HaloPdfApp> {
 /// A page-display menu choice must reach both panes before the old leader synchronizes them.
 #[test]
 fn page_gaps_comparison_menu_preserves_the_active_panes_choice() {
-    use egui_kittest::kittest::Queryable;
     let mut h = page_gaps_comparison_harness();
     pick_from_view_menu(&mut h, "Page display", "Show gaps between pages");
     assert!(h.state().views.iter().all(|v| !v.view.page_gaps), "the old leader must not restore gaps after the active pane's menu action");
@@ -322,7 +322,6 @@ fn page_gaps_default_survives_restart_and_applies_to_new_documents() {
 /// The real menu action removes gutters, shadows and outlines from the seam pixels.
 #[test]
 fn page_gaps_menu_joins_pages_without_a_shadow_at_the_seam() {
-    use egui_kittest::kittest::Queryable;
     let _gpu = gpu();
     let mut h = harness(&[("layout", "continuous"), ("zoom", "50"), ("theme", "light")]);
     pick_from_view_menu(&mut h, "Page display", "Show gaps between pages");
@@ -603,7 +602,6 @@ fn default_zoom_is_used_for_new_documents() {
 #[test]
 fn the_rail_zoom_field_sets_a_typed_zoom() {
     use egui::accesskit::Role;
-    use egui_kittest::kittest::Queryable;
     use halopdf_ui_egui::canvas::Fit;
     let mut h = harness(&[]);
     let type_zoom = |h: &mut Harness<'static, HaloPdfApp>, typed: &str, key: Key| {
@@ -662,10 +660,12 @@ fn the_rail_page_box_and_position_fit_a_long_document() {
     h.run_steps(8);
     let page_box = h.get_by_role_and_label(Role::TextInput, "Current page");
     assert_eq!(page_box.value().as_deref(), Some("1488"));
-    // The box has the room of the zoom field under it, which holds "233" and its percent sign, so four digits fit.
-    let zoom = h.get_by_role_and_label(Role::SpinButton, "Zoom").rect();
-    assert!(page_box.rect().width() >= zoom.width() - 0.5, "page box {:?} narrower than zoom {zoom:?}", page_box.rect());
-    // The position under it ("1500/1500") stays inside the window rather than running past the rail.
+    // The box has the room for four digits: its text is not cut off. (The zoom field beside the page controls holds
+    // "233" and its percent sign, so it is no measure of it now that the box sits in the status bar.)
+    let body = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.typography.body.size;
+    let digits = h.ctx.fonts_mut(|fonts| fonts.layout_no_wrap("1488".into(), egui::FontId::proportional(body), egui::Color32::PLACEHOLDER).size().x);
+    assert!(page_box.rect().width() >= digits + 16.0, "page box {:?} cuts off four digits ({digits} points wide)", page_box.rect());
+    // The position beside it ("1500/1500") stays inside the window rather than running past the bar.
     let window = h.ctx.content_rect();
     let position = h.get_by_label_contains("1500/").rect();
     assert!(window.contains_rect(position), "{position:?} outside {window:?}");
@@ -864,7 +864,6 @@ fn preferences_set_the_default_zoom() {
 /// The View menu's Page display and Zoom choices (the view rail's page display menu is gone).
 #[test]
 fn rail_page_display_menu_offers_acrobats_view_choices() {
-    use egui_kittest::kittest::Queryable;
     use halopdf_ui_egui::canvas::{Fit, PageDisplay};
     let mut h = harness(&[]);
     h.run_steps(4);
@@ -982,10 +981,11 @@ fn a_page_that_fits_without_its_margins_shows_whole() {
 fn a_row_too_tall_for_the_window_starts_at_its_top_whichever_page_is_shorter() {
     let mut h = mixed_harness(&[("layout", "two-page"), ("zoom", "100")]);
     let vp = h.state().views[0].viewport_rect();
-    // A zoom at which the first page is taller than the window and the second one is shorter, whatever the
-    // window's chrome takes: the mean of the two heights fills the window.
-    let (a, b) = (rect(&h, 0).expect("page 1"), rect(&h, 1).expect("page 2"));
-    let zoom = (100.0 * vp.height() / ((a.height() + b.height()) / 2.0)).floor();
+    // A zoom at which the first page is taller than the window by 30 points and the second one is shorter, whatever
+    // the window's chrome takes. (Zooming keeps the middle of the view where it is, so a row this much too tall
+    // starts 15 points above the window; a window's worth of chrome must not decide whether the row passes.)
+    let a = rect(&h, 0).expect("page 1");
+    let zoom = (100.0 * (vp.height() + 30.0) / a.height()).floor();
     h.set_option("zoom", &zoom.to_string()).unwrap();
     h.run_steps(4);
     let vp = h.state().views[0].viewport_rect();
@@ -1074,7 +1074,6 @@ fn side_gutter(h: &Harness<'static, HaloPdfApp>) -> f32 {
 
 #[test]
 fn bookmark_destinations_scroll_to_their_position() {
-    use egui_kittest::kittest::Queryable;
     use halopdf_ui_egui::canvas::Fit;
     let mut h = dests_harness();
     // Leave enough room to scroll the destination to the start edge at 300%.
@@ -1200,7 +1199,6 @@ fn form_harness() -> Harness<'static, HaloPdfApp> {
 
 #[test]
 fn field_list_jumps_to_a_fields_page() {
-    use egui_kittest::kittest::Queryable;
     let mut h = form_harness();
     h.set_option("panel", "fields").unwrap();
     h.run_steps(4);
@@ -1212,7 +1210,6 @@ fn field_list_jumps_to_a_fields_page() {
 
 #[test]
 fn highlight_fields_tints_the_field_area() {
-    use egui_kittest::kittest::Queryable;
     let _gpu = gpu();
     let mut h = form_harness();
     h.set_option("panel", "none").unwrap();
@@ -1694,7 +1691,6 @@ fn round_check_boxes_get_a_round_highlight() {
 /// with it on.
 #[test]
 fn field_highlighting_is_on_by_default_and_remembered() {
-    use egui_kittest::kittest::Queryable;
     let mut h = form_harness();
     h.set_option("panel", "none").unwrap();
     h.run_steps(4);
@@ -1736,7 +1732,6 @@ fn stored_field_highlight_choice_wins_over_the_default() {
 
 #[test]
 fn fonts_tab_lists_fonts_and_embedding() {
-    use egui_kittest::kittest::Queryable;
     let mut h = form_harness();
     h.set_option("dialog", "fonts").unwrap();
     h.run_steps(4);
@@ -2058,7 +2053,6 @@ fn two_up_scroll_end_with_cover_reaches_a_taller_left_page() {
 
 #[test]
 fn switching_modes_keeps_the_current_page_at_fixed_zoom() {
-    use egui_kittest::kittest::Queryable;
     let kids = (3..33).map(|i| format!("{i} 0 R")).collect::<Vec<_>>().join(" ");
     let mut pdf = format!(
         "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [{kids}] /Count 30 /MediaBox [0 0 300 400] >> endobj\n"
@@ -2115,7 +2109,6 @@ fn switching_modes_keeps_the_current_page_at_fixed_zoom() {
 
 #[test]
 fn long_view_menu_fits_a_short_window() {
-    use egui_kittest::kittest::Queryable;
     let mut h = Harness::builder().with_size(egui::vec2(1000.0, 400.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {

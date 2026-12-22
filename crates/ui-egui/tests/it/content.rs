@@ -4,7 +4,7 @@
 use craft::pages::ui::view::GoTo;
 use egui::{Pos2, pos2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::gpu;
@@ -745,7 +745,7 @@ fn dragged_text_leaves_what_it_covered_behind() {
         let (x0, y0, x1, y1) = (r.left().max(0.0) as u32, r.top().max(0.0) as u32, r.right() as u32, r.bottom() as u32);
         (y0..y1.min(pixels.height()))
             .flat_map(|y| (x0..x1.min(pixels.width())).map(move |x| (x, y)))
-            .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 200 && g < 80 && b < 80))
+            .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 200 && g < 40 && b < 40))
             .count()
     };
     let (old, new) = ink_at(&mut h, from, to);
@@ -898,27 +898,35 @@ fn the_text_editor_aligns_a_narrow_box_whose_lines_share_an_alignment() {
     );
 }
 
-/// Where a mode bar tab is, by its label.
+/// Where a ribbon tab (the strip that replaced the mode bar) is, by its label.
 fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
-    h.get_all_by_role_and_label(egui::accesskit::Role::Tab, label).map(|n| n.rect()).find(|r| r.bottom() < 120.0).expect("a mode tab")
+    crate::support::ribbon_tab(h, label).rect()
 }
 
-/// Scroll `what` across the mode bar, then hover each tab it lies under.
+/// The cursor shown with the pointer at `at`.
+fn cursor_over(h: &mut Harness<'static, HaloPdfApp>, at: Pos2) -> egui::CursorIcon {
+    h.hover_at(at);
+    h.run_steps(2);
+    h.output().platform_output.cursor_icon
+}
+
+/// Scroll `what` across the ribbon's tabs (its rect reaches over them, past the canvas's edge), then hover each tab it
+/// lies under: each shows the cursor a tab shows over a page with nothing beneath it.
 fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&Harness<'static, HaloPdfApp>) -> egui::Rect) {
     let page = |h: &Harness<'static, HaloPdfApp>| h.state().views[0].page_screen_rect(0).expect("on screen");
     let y = what(h).center().y - page(h).top();
-    let tabs = mode_tab(h, "Convert").center().y;
+    let tabs = mode_tab(h, "Convert").center();
     h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
+    let at_rest = cursor_over(h, tabs);
     let top = page(h).top();
-    h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: ((top - (tabs - y)) / page(h).height()).into() });
+    h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: ((top - (tabs.y - y)) / page(h).height()).into() });
     h.run_steps(4);
     let under = what(h);
-    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
+    for label in ["Comments", "Edit", "Convert", "E-Sign"] {
         let at = mode_tab(h, label).center();
         assert!(under.contains(at), "{under:?} lies under {label} at {at:?}");
-        h.hover_at(at);
-        h.run_steps(2);
+        assert_eq!(cursor_over(h, at), at_rest, "{label} keeps its own cursor");
     }
 }
 
@@ -953,15 +961,16 @@ fn mode_tabs_keep_clicks_over_added_text_scrolled_under_them() {
     hover_mode_tabs(&mut h, draft);
     let convert = mode_tab(&h, "Convert").center();
     click(&mut h, convert);
-    assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the box");
+    assert_eq!(crate::support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the box");
 }
 
-/// Red pixels in `r`: the test picture.
+/// Red pixels in `r`: the test picture. The app's own accent is a crimson with more green and blue than the
+/// picture's red, so its selection frame and handles don't count.
 fn red(pixels: &image::RgbaImage, r: egui::Rect) -> usize {
     let (x0, y0, x1, y1) = (r.left().max(0.0) as u32, r.top().max(0.0) as u32, r.right() as u32, r.bottom() as u32);
     (y0..y1.min(pixels.height()))
         .flat_map(|y| (x0..x1.min(pixels.width())).map(move |x| (x, y)))
-        .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 150 && g < 90 && b < 90))
+        .filter(|(x, y)| matches!(pixels.get_pixel(*x, *y).0, [r, g, b, _] if r > 150 && g < 40 && b < 40))
         .count()
 }
 
@@ -1157,7 +1166,8 @@ fn a_handle_in_the_viewport_below_a_short_page_starts_another_resize() {
     let page = h.state().views[0].page_screen_rect(0).unwrap();
     let grip = item_on_screen(&h, [40.0, 0.0, 100.0, 40.0]).expand(1.0).right_bottom();
     let below = pos2(grip.x, page.bottom() + 80.0);
-    assert!(below.y < 880.0, "the margin point stays in the window: {below:?}");
+    let viewport = h.state().views[0].viewport_rect();
+    assert!(below.y < viewport.bottom() - 8.0, "the margin point stays in the window: {below:?} in {viewport:?}");
     h.hover_at(grip);
     h.run_steps(1);
     h.drag_at(grip);

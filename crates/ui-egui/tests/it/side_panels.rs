@@ -150,9 +150,22 @@ fn the_open_button_on_the_tab_strip_is_in_the_interface_language() {
     assert!(h.query_by_label("Open…").is_none(), "the Open… button is not in English when the translation exists");
 }
 
-/// Clicks the mode bar's tab for a workspace.
+/// The ribbon's control that takes the place of the mode bar's tab for a workspace: Edit's Format button, which enters
+/// the Edit workspace (a click on the ribbon's own Edit tab only shows that tab), and the strip's All tools button.
+fn mode_control<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &'h str) -> egui_kittest::Node<'h> {
+    match label {
+        "Edit" => h.get_by_role_and_label(Role::Button, "Format"),
+        _ => h.get_by_role_and_label(Role::Button, label),
+    }
+}
+
+/// Clicks the control that enters the workspace `label`.
 fn click_mode_tab(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
-    h.get_all_by_role_and_label(Role::Tab, label).find(|n| n.rect().bottom() < 120.0).expect("a mode tab").click();
+    if label == "Edit" {
+        crate::support::ribbon_tab(h, "Edit").click();
+        h.run_steps(2);
+    }
+    mode_control(h, label).click();
     h.run_steps(4);
 }
 
@@ -160,7 +173,8 @@ fn click_mode_tab(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
 /// rather than leaving no way back but Shift+F4. With the panel open, the click leaves it open.
 #[test]
 fn the_current_mode_tab_reopens_its_closed_tool_panel() {
-    let mut h = harness(|_| {});
+    // A new window keeps the Tools pane closed (the ribbon holds the tools); this starts with it open to close it.
+    let mut h = harness(crate::support::open_tools);
     h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F4);
     h.run_steps(3);
     assert!(!h.state().left_open());
@@ -185,8 +199,9 @@ fn keyboard_and_accessibility_reopen_the_current_tool_panel() {
         h.get_by_role_and_label(Role::Button, "Close Edit a PDF").click();
         h.run_steps(4);
         assert!(!h.state().left_open());
-        let tab = h.get_all_by_role_and_label(Role::Tab, "Edit").find(|n| n.rect().bottom() < 120.0).expect("Edit mode tab");
-        assert_ne!(tab.accesskit_node().is_selected(), Some(true));
+        // The ribbon's Edit tab stays in front with the panel closed, so what shows the workspace is its mode.
+        assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Edit, "the workspace stays Edit while its panel is closed");
+        let tab = mode_control(&h, "Edit");
         if let Some(key) = key {
             tab.focus();
             h.run_steps(2);
@@ -197,7 +212,6 @@ fn keyboard_and_accessibility_reopen_the_current_tool_panel() {
         h.run_steps(4);
         h.get_by_role_and_label(Role::Button, "Close Edit a PDF");
         assert!(h.state().left_open());
-        let tab = h.get_all_by_role_and_label(Role::Tab, "Edit").find(|n| n.rect().bottom() < 120.0).expect("Edit mode tab");
-        assert_eq!(tab.accesskit_node().is_selected(), Some(true));
+        assert_eq!(crate::support::ribbon_tab(&h, "Edit").accesskit_node().is_selected(), Some(true));
     }
 }

@@ -527,7 +527,6 @@ fn a_paragraph_edge_resizes_wherever_it_shows_the_resize_cursor() {
 /// A link beside the open palette shows no tip: tips draw above the palette.
 #[test]
 fn link_tip_stays_off_while_the_palette_is_open() {
-    use egui_kittest::kittest::Queryable;
     let mut h = open(link_pdf(), "300", false);
     h.state_mut().palette_open = true;
     h.run_steps(4);
