@@ -47,6 +47,10 @@ pub mod ocr;
 mod open;
 pub mod open_parameters;
 pub mod optimizer;
+/// Lets text put into documents take Chinese glyphs from fonts installed on this machine. For the
+/// application to call as it starts; without it nothing written depends on the machine.
+pub use halopdf_fonts::installed::allow as use_installed_fonts;
+mod page_damage;
 mod page_filter;
 mod pictures;
 pub mod print_raster;
@@ -165,13 +169,14 @@ pub use form_actions::field_object_id;
 pub use history::Label;
 use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_default_layer_state, use_layer_choices};
 pub use open::{OpenContext, PreparedDocument};
+pub use page_damage::{DamagedPage, PageCheck, PageDamage};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
 use pictures::{embed_image, fit_picture, mark_source};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
-pub use session::Session;
+pub use session::{RedactionLosses, Session};
 pub use sources::{CombineSource, Combined, combine_source_check, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};
 #[cfg(test)]

@@ -20,8 +20,11 @@ use crate::{
 
 mod editing;
 mod files;
+mod losses;
 mod save;
 mod view;
+
+pub use losses::RedactionLosses;
 
 #[derive(Default)]
 pub struct Session {

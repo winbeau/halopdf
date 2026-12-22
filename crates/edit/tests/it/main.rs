@@ -12,3 +12,5 @@ mod hairlines_streams;
 mod printer_marks_accented_label;
 mod printer_marks_bleed_reach;
 mod printer_marks_boxes;
+mod stand_ins;
+mod title_edits;

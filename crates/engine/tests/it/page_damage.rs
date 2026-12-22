@@ -1,0 +1,106 @@
+//! A page whose content can't be read in full is found, so that the user hears of it: the page view
+//! draws what it can, and a blank or half-drawn page looks like any other.
+
+use std::sync::Arc;
+
+use halopdf_engine::{DamagedPage, PageDamage, Session};
+
+use crate::support::pdf;
+
+const SHOWN: &str = "BT /F1 24 Tf 20 150 Td (Shown) Tj ET";
+
+/// Three pages: a sound one, one whose `/Contents` is `contents`, a sound one. `own` are the
+/// bodies of the objects from 10 on.
+fn document(contents: &str, own: &[Vec<u8>]) -> Vec<u8> {
+    let page = |contents: &str| {
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Resources << /Font << /F1 3 0 R >> >> {contents} >>").into_bytes()
+    };
+    let mut bodies = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [4 0 R 5 0 R 6 0 R] /Count 3 >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        page("/Contents 7 0 R"),
+        page(contents),
+        page("/Contents [7 0 R 8 0 R]"),
+        pdf::stream("", SHOWN),
+        pdf::stream("", "0 0 10 10 re f"),
+        b"null".to_vec(),
+    ];
+    bodies.extend_from_slice(own);
+    pdf::build(&bodies, "")
+}
+
+fn found(file: Vec<u8>) -> Vec<DamagedPage> {
+    let mut s = Session::new().with_clock(|| 1_700_000_000);
+    let id = s.open("damaged.pdf", None, Arc::new(file), None).unwrap();
+    let check = s.get(id).unwrap().page_check().expect("the document can be edited");
+    // The interface runs it on a thread of its own.
+    std::thread::spawn(move || check.run()).join().unwrap()
+}
+
+fn flate(text: &str) -> Vec<u8> {
+    halopdf_filters::encode_flate(text.as_bytes())
+}
+
+#[test]
+fn a_page_with_content_that_cannot_be_read_is_found() {
+    let sound = pdf::stream("", SHOWN);
+    let long: String = (0..400).map(|i| format!("{} {} m {} 200 l S\n", i, i * 7 % 200, i * 13 % 200)).collect();
+    let whole = flate(&long);
+    let mut torn = whole.clone();
+    torn.truncate(whole.len() / 2);
+    let coded = |data: &[u8]| pdf::stream("/Filter /FlateDecode", data);
+    let cases: Vec<(&str, &str, Vec<Vec<u8>>, PageDamage)> = vec![
+        ("an object that is none", "/Contents 10 0 R", vec![b"not a pdf object".to_vec()], PageDamage::Whole),
+        ("a list cut short", "/Contents 10 0 R", vec![b"[7 0 R ".to_vec()], PageDamage::Whole),
+        ("no stream at all", "/Contents 10 0 R", vec![b"(text)".to_vec()], PageDamage::Whole),
+        ("an object the file doesn't list", "/Contents 99 0 R", vec![], PageDamage::Whole),
+        ("data that isn't what its filter says", "/Contents 10 0 R", vec![coded(b"\xff\xff\xff\xff not deflate")], PageDamage::Whole),
+        ("a filter there is no reader for", "/Contents 10 0 R", vec![pdf::stream("/Filter /NoSuchDecode", SHOWN)], PageDamage::Whole),
+        ("a stream torn halfway", "/Contents 10 0 R", vec![coded(&torn)], PageDamage::Partial),
+        ("one stream of two gone", "/Contents [7 0 R 99 0 R]", vec![], PageDamage::Partial),
+        (
+            "one stream of two unreadable",
+            "/Contents [7 0 R 10 0 R]",
+            vec![b"<< /Length 3 /Kind (cut >>\nstream\nq Q\nendstream".to_vec()],
+            PageDamage::Partial,
+        ),
+        ("garbled instructions", "/Contents 10 0 R", vec![pdf::stream("", format!("{SHOWN}\n<2<2B>-1<2C>- 4326>-1<2C>)) q Q"))], PageDamage::Partial),
+    ];
+    for (what, contents, own, damage) in cases {
+        assert_eq!(found(document(contents, &own)), [DamagedPage { page: 1, damage }], "{what}");
+    }
+    assert_eq!(found(document("/Contents 10 0 R", &[sound])), [], "a sound page");
+}
+
+#[test]
+fn pages_that_are_empty_or_untidy_but_whole_are_not_called_damaged() {
+    for (what, contents, own) in [
+        ("no contents", "", vec![]),
+        ("an empty list", "/Contents []", vec![]),
+        ("an empty stream", "/Contents 10 0 R", vec![pdf::stream("", "")]),
+        ("null", "/Contents null", vec![]),
+        ("an object written as null", "/Contents [7 0 R 9 0 R]", vec![]),
+        ("compressed", "/Contents 10 0 R", vec![pdf::stream("/Filter /FlateDecode", flate(SHOWN))]),
+        // Its last four bytes check the data. Some writers get them wrong, and readers don't mind.
+        (
+            "a wrong checksum",
+            "/Contents 10 0 R",
+            vec![pdf::stream("/Filter /FlateDecode", {
+                let mut data = flate(SHOWN);
+                let end = data.len();
+                data[end - 4..].fill(0);
+                data
+            })],
+        ),
+        // A text object that goes on in the next stream.
+        (
+            "a list split between instructions",
+            "/Contents [10 0 R 11 0 R]",
+            vec![pdf::stream("", "BT /F1 24 Tf 20 150 Td"), pdf::stream("", "(Shown) Tj ET")],
+        ),
+        ("a picture in the content", "/Contents 10 0 R", vec![pdf::stream("", "q 9 0 0 9 9 9 cm BI /W 2 /H 2 /CS /G /BPC 8 ID \x01(<\x02 EI Q")]),
+    ] {
+        assert_eq!(found(document(contents, &own)), [], "{what}");
+    }
+}

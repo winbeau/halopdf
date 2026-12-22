@@ -16,6 +16,8 @@
 //! of rows at a time, into the samples [`decode`] would give for those rows, so that images too
 //! large for one buffer can be decoded straight into the caller's storage.
 //!
+//! [`clear`] blanks pixels of a JPEG and leaves the coefficients of every other block as they are.
+//!
 //! An app that also uses a baseline decoder routes each file with [`frame`], which reports the
 //! first frame marker and its precision without decoding. For example, to send this crate the
 //! arithmetic-coded files and the Huffman-coded ones that aren't 8-bit:
@@ -378,6 +380,9 @@ pub use encode::{ChromaSubsampling, EncodeError, encode_baseline, encode_baselin
 
 mod app14;
 pub use app14::adobe_transform;
+
+mod clear;
+pub use clear::{Span, clear};
 
 mod rgba;
 pub use rgba::{UnsupportedComponents, to_rgba8};

@@ -62,7 +62,7 @@ fn reopen(doc: &Document) -> Document {
 }
 
 /// A word drawn as outlines names itself in /ActualText. A mark over part of it removes the
-/// outlines (a shading painting them is clipped instead), and the name, which would still read the
+/// outlines there (a shading painting them is clipped instead), and the name, which would still read the
 /// whole word, goes with them. A word the mark misses keeps its own.
 #[test]
 fn redacted_paint_loses_the_actual_text_that_names_it() {
@@ -1043,14 +1043,17 @@ fn vectors_are_removed_or_clipped_and_inline_images_go() {
     assert_eq!((r.paths_removed, r.paths_clipped, r.images_removed), (2, 0, 1), "{r:?}");
     let c = content(&doc, 0);
     assert!(!c.contains("10 10 20 20 re"), "{c}");
-    assert!(!c.contains("300 300 re"), "the intersecting rect is removed: {c}");
+    assert!(!c.contains("300 300 re"), "the background is cut at the marks: {c}");
+    assert_eq!((r.paths_cut, r.paths_lost), (1, 0), "{r:?}");
+    assert!(c.contains("0 0 m\n300 0 l\n300 300 l\n0 300 l\nh"), "the rest of the background stays: {c}");
+    assert!(c.contains("5 5 m\n5 35 l\n35 35 l\n35 5 l\nh\n45 45 m\n45 65 l\n65 65 l\n65 45 l\nh\nf"), "with a hole for each mark: {c}");
     assert!(!c.contains("BI"), "{c}");
     assert!(c.contains("150 150 m"), "the line elsewhere stays");
 }
 
 /// A horizontal stroke's construction box has no area, so it overlapped nothing and stayed under
 /// the mark. The painted stroke is as wide as the line: a 12 pt line centred 5 pt above the mark
-/// reaches into it and goes; a 1 pt line there does not and stays.
+/// reaches into it and is painted only outside the mark; a 1 pt line there does not and is as it was.
 #[test]
 fn a_stroke_is_removed_by_its_painted_width() {
     let src = b"12 w 10 60 m 100 60 l S 1 w 10 60 m 100 60 l S 4 w 10 50 m 100 50 l S";
@@ -1061,7 +1064,9 @@ fn a_stroke_is_removed_by_its_painted_width() {
     let c = content(&doc, 0);
     assert!(!c.contains("12 w\n10 60 m"), "the wide line reaches the mark: {c}");
     assert!(c.contains("1 w\n10 60 m\n100 60 l\nS"), "the thin line beside it stays: {c}");
-    assert!(!c.contains("10 50 m"), "the line through the mark goes: {c}");
+    assert_eq!(c.matches("W*\nn").count(), 2, "both strokes the mark cuts are clipped at its edge: {c}");
+    assert!(c.contains("W*\nn\n10 60 m\n100 60 l\nS\nQ"), "the wide line is painted outside the mark: {c}");
+    assert!(c.contains("W*\nn\n10 50 m\n40 50 l\n60 50 m\n100 50 l\nS\nQ"), "the line through the mark stops at its edges: {c}");
 }
 
 /// A tiling pattern's cell is a content stream of its own and can draw text. Redacting a shape
@@ -1258,30 +1263,108 @@ fn redacted_form_must_not_retain_inherited_pattern_cell_text() {
     assert_eq!(write_full(&doc, &SaveOptions::default()).unwrap(), before, "inherited pattern refusal must be atomic");
 }
 
+/// The path operators in `c` with a point inside one of `areas`, which its edge is not.
+fn path_points_inside(c: &str, areas: &[[f64; 4]]) -> Vec<String> {
+    let inside = |x: f64, y: f64| areas.iter().any(|a| x > a[0] + 0.001 && x < a[2] - 0.001 && y > a[1] + 0.001 && y < a[3] - 0.001);
+    let ops = halopdf_content::parse(c.as_bytes()).ops;
+    let paths = ops.iter().filter(|op| ["m", "l", "c", "v", "y", "re"].iter().any(|o| op.is(o)));
+    paths
+        .filter(|op| {
+            let v: Vec<f64> = op.operands.iter().map(|o| o.as_f64().unwrap()).collect();
+            v.chunks(2).any(|p| inside(p[0], p[1]))
+        })
+        .map(|op| format!("{op:?}"))
+        .collect()
+}
+
 #[test]
 fn partially_covered_vector_paths_do_not_leak_drawing_commands() {
     // A vector path with detailed drawing commands (e.g. outlined text or confidential geometry)
-    // that is only partially covered by a redaction mark must be completely removed, not retained
-    // behind a clipping path (F-008).
+    // that is only partially covered by a redaction mark must lose every point under the mark, not
+    // keep it behind a clipping path (F-008). What shows outside the mark stays.
     let src = b"0 g 100 100 m 150 150 l 200 100 l h f 10 10 m 20 20 l W b 300 300 m 350 350 l S";
     let mut doc = one_page(src, "", vec![]);
     // Redaction mark covers only part of the triangle (100..200, 100..150):
     // mark is [120, 120, 160, 160], partially intersecting the triangle.
     // Also partially intersect the clip-and-stroke path [10..20, 10..20] with [15, 15, 25, 25].
-    mark(&mut doc, 0, &[[120.0, 120.0, 160.0, 160.0], [15.0, 15.0, 25.0, 25.0]], "");
+    let marks = [[120.0, 120.0, 160.0, 160.0], [15.0, 15.0, 25.0, 25.0]];
+    mark(&mut doc, 0, &marks, "");
     let r = apply(&mut doc, None).unwrap();
-    assert_eq!(r.paths_removed, 2, "both partially intersected paths removed");
+    assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost), (2, 2, 0), "both partially intersected paths are cut");
     assert_eq!(r.paths_clipped, 0, "no paths retained via clipping");
 
     let c = content(&doc, 0);
-    // Neither the drawing operators nor the coordinates should leak in the content stream.
-    assert!(!c.contains("100 100 m"), "underlying geometry must not leak: {c}");
+    // Neither the drawing operators nor the coordinates under a mark should leak in the content stream.
+    assert_eq!(path_points_inside(&c, &marks), Vec::<String>::new(), "{c}");
     assert!(!c.contains("150 150 l"), "underlying geometry must not leak: {c}");
-    assert!(!c.contains("200 100 l"), "underlying geometry must not leak: {c}");
-    assert!(!c.contains("10 10 m"), "partial clip geometry must not leak: {c}");
     assert!(!c.contains("20 20 l"), "partial clip geometry must not leak: {c}");
+    // The triangle's side leaves the mark at (160, 140) and goes on to its corner outside.
+    assert!(c.contains("160 140 m\n200 100 l\n100 100 l\n120 120 l"), "what shows outside the mark stays: {c}");
     // Unrelated non-intersecting path remains untouched.
     assert!(c.contains("300 300 m\n350 350 l\nS"), "unaffected vector path must be kept: {c}");
+}
+
+/// Drawings that touch a mark keep what shows outside it, and one that only goes round it is not
+/// touched at all (the mark in the middle of a certificate took its border, its background and the
+/// outlined title with it).
+#[test]
+fn drawings_keep_what_shows_outside_the_mark() {
+    let gradient = "<< /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 300 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> >> >>";
+    let border = "0 0 1 rg\n5 5 290 290 re\n10 10 280 280 re\nf*";
+    let title = "/Span <</ActualText (TITLE)>> BDC\n20 20 m\n20 280 l\n280 280 l\nS\nEMC";
+    let src = format!("{border} {title} /Pattern cs /P0 scn 15 15 270 270 re f 0 g 20 150 m 100 90 200 210 280 150 c S");
+    let mut doc = one_page(src.as_bytes(), "/Pattern << /P0 7 0 R >>", vec![gradient.as_bytes().to_vec()]);
+    let area = [[100.0, 120.0, 200.0, 180.0]];
+    mark(&mut doc, 0, &area, "");
+    let r = apply(&mut doc, None).unwrap();
+    assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost, r.patterns_removed), (2, 2, 0, 0), "{r:?}");
+    let c = content(&doc, 0);
+    assert!(c.contains(border) && c.contains("20 20 m\n20 280 l\n280 280 l\nS") && c.contains("TITLE"), "what goes round the mark is as it was: {c}");
+    assert_eq!(path_points_inside(&c, &area), Vec::<String>::new(), "{c}");
+    let hole = "100 120 m\n100 180 l\n200 180 l\n200 120 l\nh\nf\n";
+    assert!(c.contains(&format!("15 15 m\n285 15 l\n285 285 l\n15 285 l\nh\n{hole}")), "the gradient has a hole: {c}");
+    assert!(c.contains("20 150 m") && c.contains("280 150 l") && !c.contains(" c\n"), "the curve became lines on both sides: {c}");
+}
+
+/// A path painted with a tiling pattern can't be cut: the cell would stay, and it may hold what is
+/// under the mark. It goes whole, and the report says that something outside the mark went with it.
+#[test]
+fn a_path_that_cannot_be_cut_is_counted_as_lost() {
+    let cell = stream("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >>", b"0 0 5 5 re f");
+    for (area, lost) in [([120.0, 120.0, 160.0, 160.0], 1), ([90.0, 90.0, 210.0, 210.0], 0)] {
+        let mut doc = one_page(b"/Pattern cs /P0 scn 100 100 100 100 re f", "/Pattern << /P0 7 0 R >>", vec![cell.clone()]);
+        mark(&mut doc, 0, &[area], "");
+        let r = apply(&mut doc, None).unwrap();
+        assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost, r.patterns_removed), (1, 0, lost, 1), "{area:?}: {r:?}");
+        assert!(!content(&doc, 0).contains("100 100"), "{area:?}");
+    }
+}
+
+/// A broad line whose middle is under a mark loses the half of it beside the mark too, which the
+/// report says; a thin one loses nothing to speak of.
+#[test]
+fn a_broad_line_under_a_mark_is_counted_as_lost_in_part() {
+    for (width, middle, lost) in [(20, 100, 1), (1, 100, 0), (20, 115, 0)] {
+        let mut doc = one_page(format!("{width} w 10 {middle} m 290 {middle} l S").as_bytes(), "", vec![]);
+        mark(&mut doc, 0, &[[100.0, 95.0, 200.0, 110.0]], "");
+        let r = apply(&mut doc, None).unwrap();
+        assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost), (1, 1, lost), "{width} {middle}: {r:?}");
+    }
+}
+
+/// What a path clipped is still clipped: the clip is cut like the path (it was dropped, and what
+/// followed showed beyond it).
+#[test]
+fn a_clip_that_reaches_under_a_mark_still_clips_the_rest() {
+    let mut doc = one_page(b"q 100 100 100 100 re W* B 50 50 200 200 re f Q", "", vec![]);
+    let area = [[150.0, 120.0, 170.0, 300.0]];
+    mark(&mut doc, 0, &area, "");
+    apply(&mut doc, None).unwrap();
+    let c = content(&doc, 0);
+    let after = c.split("S\nQ\n").nth(1).unwrap();
+    assert!(after.starts_with("150 200 m\n100 200 l\n100 100 l\n200 100 l\n200 200 l\n170 200 l"), "{c}");
+    assert!(after.contains("W*\nn\nq\n"), "the clip is set after the paint and before what follows: {c}");
+    assert_eq!(path_points_inside(&c, &area), Vec::<String>::new(), "{c}");
 }
 
 #[test]
@@ -1849,8 +1932,8 @@ fn a_jbig2_image_past_the_runs_allowance_stops_the_run() {
 }
 
 /// A Flate image past the run's allowance stops the run as a JBIG2 image does: removed whole, it
-/// would take what no mark covers with it, unreported. A JPEG, which clearing doesn't read, is
-/// removed whole as it always was, and spends nothing.
+/// would take what no mark covers with it, unreported. So does a JPEG. Data that is no JPEG can't be
+/// cleared whatever is left: it is removed whole as it always was, and spends nothing.
 #[test]
 fn a_flate_image_past_the_runs_allowance_stops_the_run() {
     let dict = "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /FlateDecode";
@@ -1868,6 +1951,17 @@ fn a_flate_image_past_the_runs_allowance_stops_the_run() {
     mark(&mut doc, 0, &[[0.0, 12.0, 75.0, 18.0]], "");
     let report = crate::apply_within(&mut doc, None, halopdf_cos::ImageBudget::with_work(0)).unwrap();
     assert_eq!(report.images_removed, 1);
+
+    let dict = "/Type /XObject /Subtype /Image /Width 32 /Height 32 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode";
+    let page = || one_page(b"q 160 0 0 20 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(dict, jpeg_of(&[90; 32 * 32], 32, 32, 1))]);
+    let mut doc = page();
+    mark(&mut doc, 0, &[[0.0, 12.0, 75.0, 18.0]], "");
+    let refused = crate::apply_within(&mut doc, None, halopdf_cos::ImageBudget::with_work(0));
+    assert!(matches!(refused, Err(crate::RedactError::ImagesPastAllowance)), "{refused:?}");
+    let mut doc = page();
+    mark(&mut doc, 0, &[[0.0, 12.0, 75.0, 18.0]], "");
+    let report = crate::apply_within(&mut doc, None, halopdf_cos::ImageBudget::with_work(u64::MAX)).unwrap();
+    assert_eq!((report.images_removed, report.images_lost), (0, 0));
 }
 
 /// A JBIG2 image (a scan the optimizer stored as JBIG2) has its covered pixels cleared in a copy,
@@ -6509,7 +6603,208 @@ fn image_alternatives_and_masks_cannot_keep_redacted_pixels() {
         mark(&mut doc, 0, &[[10.0, 15.0, 18.0, 20.0]], "");
         let report = apply(&mut doc, None).unwrap();
         assert_no_secret(&doc, b"LEAK_");
-        assert_eq!((report.images_cleared, report.images_removed), if extra.starts_with("/Alternates") { (1, 0) } else { (0, 1) });
+        // A `/Mask` that is no stencil mask can't be told how to read: the image goes with it.
+        let whole = extra.starts_with("/Mask 8");
+        let counts = (report.images_cleared, report.images_removed, report.images_lost);
+        assert_eq!(counts, if whole { (0, 1, 1) } else { (1, 0, 0) }, "{extra}");
+        if !whole {
+            let kept = only_image(&reopen(&doc)).decoded().unwrap();
+            assert_eq!(kept, b"\0\0\0\0\0\0\0\0PUBLIC__", "{extra}: the row outside the area stays");
+        }
+    }
+}
+
+/// The image the first page now draws: redaction gives a cleared copy a name of its own.
+fn only_image(doc: &Document) -> Stream {
+    let page = halopdf_model::pages(doc).swap_remove(0);
+    let resources = doc.resolve(page.dict.get(b"Resources").unwrap());
+    let xobjects = doc.resolve(resources.as_dict().unwrap().get(b"XObject").unwrap());
+    let images: Vec<Stream> = xobjects
+        .as_dict()
+        .unwrap()
+        .iter()
+        .filter_map(|(_, r)| match &*doc.resolve(r) {
+            Object::Stream(s) => Some(s.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(images.len(), 1, "one image is drawn");
+    images.into_iter().next().unwrap()
+}
+
+/// A scanned page: paper with dark strokes, and `n` samples a pixel. Pixels in `area` (columns
+/// `x0..x1` of rows `y0..y1`) are a pattern found nowhere else.
+fn scan(w: usize, h: usize, n: usize, [x0, y0, x1, y1]: [usize; 4]) -> Vec<u8> {
+    let mut px = Vec::with_capacity(w * h * n);
+    for y in 0..h {
+        for x in 0..w {
+            let hidden = (x0..x1).contains(&x) && (y0..y1).contains(&y);
+            let v = if hidden {
+                x * 7 + y * 13
+            } else if x % 9 < 2 && y % 12 < 8 {
+                30
+            } else {
+                225 + (x + y) % 20
+            };
+            px.extend((0..n).map(|c| ((v + 3 * c) % 256) as u8));
+        }
+    }
+    px
+}
+
+fn jpeg_of(px: &[u8], w: usize, h: usize, n: usize) -> Vec<u8> {
+    let exif = (0xE1, b"Exif\0\0LEAK_THUMBNAIL".to_vec());
+    craft_jpeg::encode_baseline(px, w, h, n, 85, craft_jpeg::ChromaSubsampling::S420, &[exif]).unwrap()
+}
+
+fn jpeg_samples(data: &[u8], transform: Option<u8>) -> Vec<u8> {
+    let decoded = craft_jpeg::decode(data, &craft_jpeg::Limits::default(), transform).unwrap();
+    let craft_jpeg::Samples::U8(px) = decoded.samples else { panic!("8-bit") };
+    px
+}
+
+/// A redacted scan keeps the page around the area. Scanners store pages as JPEG, and such a page
+/// went blank as a whole: only the covered pixels may go, in the image, its Exif data included.
+#[test]
+fn a_jpeg_scan_keeps_what_is_outside_the_area() {
+    let (w, h) = (200usize, 160usize);
+    let hex = |data: &[u8]| data.iter().flat_map(|b| format!("{b:02X}").into_bytes()).chain(*b">").collect::<Vec<u8>>();
+    for (space, n) in [("/DeviceRGB", 3), ("/DeviceGray", 1), ("[/ICCBased 8 0 R]", 3)] {
+        let jpeg = jpeg_of(&scan(w, h, n, [48, 32, 112, 96]), w, h, n);
+        let before = jpeg_samples(&jpeg, None);
+        for (filter, data) in [
+            ("/Filter /DCTDecode", jpeg.clone()),
+            ("/Filter [/DCTDecode] /DecodeParms [null]", jpeg.clone()),
+            ("/Filter [/ASCIIHexDecode /DCTDecode] /DecodeParms [null << /ColorTransform 1 >>]", hex(&jpeg)),
+        ] {
+            let dict = format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace {space} /BitsPerComponent 8 {filter}");
+            let icc = stream(&format!("/N {n}"), b"");
+            // A point a pixel: columns 48 to 111 of rows 32 to 95 from the top.
+            let mut doc = one_page(b"q 200 0 0 160 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, data), icc]);
+            mark(&mut doc, 0, &[[48.25, 64.25, 111.75, 127.75]], "");
+            let report = apply(&mut doc, None).unwrap();
+            assert_eq!((report.images_cleared, report.images_removed, report.images_lost), (1, 0, 0), "{dict}");
+            let saved = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+            let image = only_image(&saved);
+            assert_eq!(image.dict.name(b"Filter"), Some(b"DCTDecode".as_slice()), "{dict}");
+            assert_eq!(image.dict.contains(b"DecodeParms"), filter.contains("ColorTransform"));
+            let after = jpeg_samples(&image.raw, None);
+            let mut outside = 0;
+            for (i, (a, b)) in before.chunks(n).zip(after.chunks(n)).enumerate() {
+                let (x, y) = (i % w, i / w);
+                if (48..112).contains(&x) && (32..96).contains(&y) {
+                    // Colour from beside the area is blended into its outermost pixels.
+                    let inner = (50..110).contains(&x) && (34..94).contains(&y);
+                    assert!(!inner || b.iter().all(|&v| v == 0), "{dict}: {x},{y} is under the mark: {b:?}");
+                } else if !(46..114).contains(&x) || !(30..98).contains(&y) {
+                    assert_eq!(a, b, "{dict}: {x},{y} is outside");
+                    outside += 1;
+                }
+            }
+            assert!(outside > 20_000);
+            for (_, object) in saved.scan_objects() {
+                let Object::Stream(s) = &*object else { continue };
+                assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw[..] != jpeg[..], "the scan as it was is still in the file");
+            }
+        }
+    }
+}
+
+/// Nothing of what a mark covered decides what is stored: two scans that differ only there are the
+/// same bytes once redacted.
+#[test]
+fn a_redacted_jpeg_scan_says_nothing_of_what_was_covered() {
+    let (w, h) = (128usize, 96usize);
+    let dict = format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode");
+    let stored = |covered: &dyn Fn(usize) -> u8| {
+        let mut px = scan(w, h, 3, [0, 0, 0, 0]);
+        // Columns 32 to 95 of rows 32 to 63: whole blocks, of the thinned colours too.
+        for (i, sample) in px.iter_mut().enumerate() {
+            let (x, y) = (i / 3 % w, i / 3 / w);
+            if (32..96).contains(&x) && (32..64).contains(&y) {
+                *sample = covered(i);
+            }
+        }
+        let jpeg = jpeg_of(&px, w, h, 3);
+        let mut doc = one_page(b"q 128 0 0 96 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, jpeg.clone())]);
+        mark(&mut doc, 0, &[[32.25, 32.25, 95.75, 63.75]], "");
+        assert_eq!(apply(&mut doc, None).unwrap().images_cleared, 1);
+        (jpeg, only_image(&doc).raw.to_vec())
+    };
+    let (white, redacted) = stored(&|_| 255);
+    for covered in [&(|i: usize| (i * 37 % 251) as u8) as &dyn Fn(usize) -> u8, &|_| 0] {
+        let (jpeg, same) = stored(covered);
+        assert_ne!(jpeg, white);
+        assert!(same == redacted, "{} and {} bytes", same.len(), redacted.len());
+    }
+}
+
+/// The pixels cleared in a scan drawn turned are the ones under the mark as drawn.
+#[test]
+fn a_jpeg_scan_drawn_turned_is_cleared_where_it_shows() {
+    let (w, h) = (160usize, 80usize);
+    let jpeg = jpeg_of(&scan(w, h, 1, [0, 0, 0, 0]), w, h, 1);
+    let dict = format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode");
+    // A quarter turn: image columns run up the page, rows from the left.
+    let mut doc = one_page(b"q 0 160 -80 0 80 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, jpeg.clone())]);
+    mark(&mut doc, 0, &[[0.25, 0.25, 15.75, 39.75]], "");
+    assert_eq!(apply(&mut doc, None).unwrap().images_cleared, 1);
+    let (before, after) = (jpeg_samples(&jpeg, None), jpeg_samples(&only_image(&doc).raw, None));
+    for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+        let (x, y) = (i % w, i / w);
+        // x on the page is the row from the top, y the column.
+        assert_eq!(*b, if x < 40 && y < 16 { 0 } else { *a }, "{x},{y}");
+    }
+}
+
+/// A picture with a soft mask, as apps export one with transparency, keeps both outside the area;
+/// the mask, which has the outline of what was there, is cleared too.
+#[test]
+fn a_picture_with_a_soft_mask_keeps_both_outside_the_area() {
+    let (w, h) = (64usize, 64usize);
+    let jpeg = jpeg_of(&scan(w, h, 3, [0, 0, 32, 64]), w, h, 3);
+    let alpha: Vec<u8> = (0..32 * 32).map(|i| if i % 32 < 16 { b"LEAK_"[i % 5] } else { 200 }).collect();
+    let image =
+        format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /SMask 8 0 R");
+    let mask = "/Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceGray /BitsPerComponent 8";
+    let mut doc = one_page(b"q 64 0 0 64 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&image, jpeg.clone()), stream(mask, alpha)]);
+    // The left half.
+    mark(&mut doc, 0, &[[0.0, 0.0, 31.75, 64.0]], "");
+    let report = apply(&mut doc, None).unwrap();
+    assert_eq!((report.images_cleared, report.images_removed, report.images_lost), (1, 0, 0));
+    let saved = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    let image = only_image(&saved);
+    let Object::Stream(mask) = &*saved.resolve(image.dict.get(b"SMask").unwrap()) else { panic!("the mask stays") };
+    let kept = mask.decoded().unwrap();
+    assert!((0..32 * 32).all(|i| kept[i] == if i % 32 < 16 { 0 } else { 200 }), "transparent under the mark, as it was beside it");
+    let (before, after) = (jpeg_samples(&jpeg, None), jpeg_samples(&image.raw, None));
+    for (i, (a, b)) in before.chunks(3).zip(after.chunks(3)).enumerate() {
+        assert!(i % w < 34 || a == b, "{},{} is outside", i % w, i / w);
+        assert!(i % w >= 30 || b == [0; 3], "{},{} is under the mark", i % w, i / w);
+    }
+    for (_, object) in saved.scan_objects() {
+        let Object::Stream(s) = &*object else { continue };
+        assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw[..] != jpeg[..], "the picture or its mask as it was is still in the file");
+    }
+}
+
+/// A picture that can't be cleared in part goes whole, and is counted as lost: JPEG 2000, a JPEG
+/// cut short, one of another size than the image says. Under a mark as a whole, nothing is lost
+/// that the user didn't mark.
+#[test]
+fn a_picture_that_cannot_be_cleared_in_part_is_counted_as_lost() {
+    let jpeg = jpeg_of(&scan(64, 64, 1, [0, 0, 0, 0]), 64, 64, 1);
+    let half = jpeg[..jpeg.len() / 2].to_vec();
+    for (filter, data) in
+        [("JPXDecode", b"\0\0\0\x0CjP  ".to_vec()), ("DCTDecode", half), ("DCTDecode", jpeg_of(&scan(32, 64, 1, [0, 0, 0, 0]), 32, 64, 1))]
+    {
+        let dict = format!("/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /{filter}");
+        for (area, lost) in [([0.0, 0.0, 20.0, 20.0], 1), ([-1.0, -1.0, 65.0, 65.0], 0)] {
+            let mut doc = one_page(b"q 64 0 0 64 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, data.clone())]);
+            mark(&mut doc, 0, &[area], "");
+            let report = apply(&mut doc, None).unwrap();
+            assert_eq!((report.images_cleared, report.images_removed, report.images_lost), (0, 1, lost), "{filter} {area:?}");
+        }
     }
 }
 
@@ -7106,7 +7401,7 @@ fn a_square_cap_corner_under_a_shear_is_inside_the_pad() {
 }
 
 /// A line width set between the path and its `S` still applies to that stroke, so the stroke is
-/// tested at the width it is painted with; the width itself stays, the path goes.
+/// tested at the width it is painted with; the width itself stays, and applies to what is left.
 #[test]
 fn a_width_set_between_the_path_and_its_stroke_does_not_hide_it_from_the_test() {
     let mut doc = one_page(b"10 60 m 100 60 l 12 w S 5 5 m 9 9 l S", "", vec![]);
@@ -7114,8 +7409,8 @@ fn a_width_set_between_the_path_and_its_stroke_does_not_hide_it_from_the_test() 
     let r = apply(&mut doc, None).unwrap();
     assert_eq!(r.paths_removed, 1, "{r:?}");
     let c = content(&doc, 0);
-    assert!(!c.contains("10 60 m") && !c.contains("100 60 l"), "the wide line reaches the mark: {c}");
-    assert!(c.contains("12 w"), "the width stays: {c}");
+    assert!(c.contains("W*\nn\n10 60 m\n100 60 l\nS\nQ"), "the wide line reaches the mark and is clipped at its edge: {c}");
+    assert!(c.contains("12 w\nq"), "the width stays, before the stroke: {c}");
     assert!(c.contains("5 5 m"), "the line elsewhere stays: {c}");
 }
 
@@ -7127,7 +7422,8 @@ fn a_surplus_operand_before_the_line_width_does_not_hide_the_stroke() {
     mark(&mut doc, 0, &[[40.0, 45.0, 60.0, 55.0]], "");
     let r = apply(&mut doc, None).unwrap();
     assert_eq!(r.paths_removed, 1, "{r:?}");
-    assert!(!content(&doc, 0).contains("100 60 l"));
+    let c = content(&doc, 0);
+    assert!(c.contains("W*\nn\n10 60 m\n100 60 l\nS\nQ"), "clipped at the mark's edge: {c}");
 }
 
 /// One page drawing `SECRET` in the `/OC /L` block, with layer 7 0 R in the default

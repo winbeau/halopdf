@@ -4070,6 +4070,7 @@ name = "halopdf-redact"
 version = "0.23.1"
 dependencies = [
  "aho-corasick",
+ "craft-jpeg",
  "craft-xml",
  "halopdf-annot",
  "halopdf-content",

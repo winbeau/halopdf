@@ -228,6 +228,8 @@ pub(crate) const MAX_TYPE3_GLYPHS: usize = 240;
 pub(crate) struct Type3Fallback {
     /// The family its glyphs come from ("Shippori Mincho").
     pub(crate) family: &'static str,
+    /// The `/FontName` it is written with ([`face_name`]).
+    pub(crate) face: String,
     /// The fonts' resource names in order; the first is `PCJp` (`PCLat` for the bundled Latin
     /// face, `PCHe` for Hebrew text).
     pub(crate) names: Vec<String>,
@@ -389,18 +391,35 @@ fn no_hebrew_font() -> EditError {
     )
 }
 
+/// What the characters a Type 3 replacement draws are set beside.
+#[derive(Clone, Copy)]
+pub(crate) struct Beside<'a> {
+    /// The paragraph's font, by name.
+    pub(crate) font: &'a str,
+    pub(crate) family: crate::added::Family,
+    pub(crate) bold: bool,
+    /// The whole text has kana: it is Japanese, whatever its font is called.
+    pub(crate) kana: bool,
+}
+
 /// The faces a Type 3 replacement may draw `text` with, best first. Text with Hebrew takes the
 /// Hebrew face first (its Latin and digits too, so a line keeps one look), then the faces below
 /// for anything it lacks. Other text takes the faces of its own language (the Japanese faces, or the
 /// Korean one for text with Hangul), the bundled Latin face behind them, which covers the Latin, Greek
 /// and Cyrillic letters they lack (#2593: the Japanese faces have no қ, ғ, ҳ, ә, ө, ү, ұ or һ), and
-/// the other languages' faces last (Simplified Chinese: Noto Sans CJK SC, LXGW WenKai Lite). All are
-/// craft-fonts' or bundled: an installed font is display-only, so it never draws what is written, and a
-/// character no face here has is refused.
-pub(crate) fn type3_faces(text: &str, family: crate::added::Family, bold: bool) -> Result<(Vec<&'static EmbeddedFace>, bool), EditError> {
+/// the other languages' faces last (Simplified Chinese: Noto Sans CJK SC, LXGW WenKai Lite). Chinese
+/// characters, unless the text or its font is Japanese, first take the paragraph's own font or one that
+/// looks like it if the application lets installed fonts be used ([`halopdf_fonts::installed`]), and in
+/// text set in a Chinese font the bundled Chinese faces come before the Japanese ones, which lack the
+/// simplified characters. A character no face here has is refused.
+pub(crate) fn type3_faces(text: &str, beside: Beside<'_>) -> Result<(Vec<&'static EmbeddedFace>, bool), EditError> {
+    let Beside { font, family, bold, kana } = beside;
     let serif = family == crate::added::Family::Times;
+    let chinese = !kana && text.chars().any(needs_japanese) && !text.chars().any(halopdf_fonts::is_hangul);
+    let installed = if chinese { halopdf_fonts::installed::stand_ins(font, serif, bold) } else { Vec::new() };
+    let hans = halopdf_fonts::CRAFT_FONTS.iter().filter(|f| chinese && f.has_script("Hans") && halopdf_fonts::installed::look(font).is_some());
     let (own, other) = halopdf_fonts::document_cjk_fonts_for_style(serif, bold, text.chars().any(halopdf_fonts::is_hangul));
-    let cjk = own.into_iter().chain(halopdf_fonts::document_latin_fonts(bold)).chain(other);
+    let cjk = installed.into_iter().chain(hans).chain(own).chain(halopdf_fonts::document_latin_fonts(bold)).chain(other);
     if !text.chars().any(crate::bidi::is_hebrew) {
         return Ok((cjk.collect(), false));
     }
@@ -417,11 +436,10 @@ pub(super) fn type3_font(
     doc: &mut Document,
     fonts_res: &mut Dict,
     text: &str,
-    family: crate::added::Family,
-    bold: bool,
+    beside: Beside<'_>,
     max_glyphs: usize,
 ) -> Result<Type3Fallback, EditError> {
-    let (faces, hebrew) = type3_faces(text, family, bold)?;
+    let (faces, hebrew) = type3_faces(text, beside)?;
     // Each unique character once, in order of first appearance.
     let mut chars = Vec::new();
     let mut seen = std::collections::HashSet::new();
@@ -498,7 +516,13 @@ pub(crate) fn write_type3_glyphs(
         }
         names.push(add_type3_font(doc, fonts_res, face, hebrew, group));
     }
-    Type3Fallback { family: face.family, names, widths, codes }
+    Type3Fallback { family: face.family, face: face_name(face), names, widths, codes }
+}
+
+/// The PostScript name of `face`: an installed one's own, so that characters added in the
+/// paragraph's font are in a font of the same name.
+fn face_name(face: &EmbeddedFace) -> String {
+    if face.style.is_empty() { face.family.replace(' ', "") } else { format!("{}-{}", face.family, face.style).replace(' ', "") }
 }
 
 /// Adds one generated font whose codes 1 to `glyphs.len()` show `glyphs`, and returns its resource
@@ -537,7 +561,7 @@ pub(super) fn add_type3_font(doc: &mut Document, fonts_res: &mut Dict, face: &Em
     font.set(b"Name".to_vec(), Object::name(font_name));
     let mut descriptor = Dict::new();
     descriptor.set(b"Type".to_vec(), Object::name("FontDescriptor"));
-    descriptor.set(b"FontName".to_vec(), Object::name(&format!("{}-{}", face.family, face.style).replace(' ', "")));
+    descriptor.set(b"FontName".to_vec(), Object::name(&face_name(face)));
     descriptor.set(b"FontFamily".to_vec(), Object::String(PdfString::literal(face.family.as_bytes().to_vec())));
     descriptor.set(b"Flags".to_vec(), Object::Int(if face.family.contains("Mincho") { 6 } else { 4 }));
     descriptor.set(b"ItalicAngle".to_vec(), Object::Int(0));
@@ -706,6 +730,21 @@ pub(super) fn source_program_completes(doc: &Document, fonts: &Dict, line: &Text
     !missing.is_empty() && source_program(doc, fonts, &line.font).is_some_and(|bytes| halopdf_fonts::embedding::covers(&bytes, &missing))
 }
 
+/// Whether `text` has characters `line`'s font can't show that another font of the page with the
+/// same name can: a writer may split one font into several subsets, as Chrome does with a heading
+/// in a font it draws as Type 3, whose characters are then a few in each.
+pub(super) fn split_font_completes(doc: &Document, fonts: &Dict, line: &TextLine, text: &str) -> bool {
+    let named =
+        |f: &Object| doc.resolve(f).as_dict().filter(|f| same_base_font(&halopdf_fonts::pdf::base_font_name(doc, f), &line.base_font)).cloned();
+    let Some(own) = fonts.get(line.font.as_bytes()).and_then(named).map(|f| Metrics::from_dict(doc, &f)) else { return false };
+    let missing: HashSet<char> = text.chars().filter(|c| !c.is_whitespace() && own.encode(c.encode_utf8(&mut [0; 4])).is_none()).collect();
+    !missing.is_empty()
+        && fonts.iter().take(256).filter(|(name, _)| *name != line.font.as_bytes()).filter_map(|(_, f)| named(f)).any(|f| {
+            let other = Metrics::from_dict(doc, &f);
+            missing.iter().any(|c| other.encode(c.encode_utf8(&mut [0; 4])).is_some())
+        })
+}
+
 /// A subset may contain all the letters but no space glyph: producers use another subset
 /// or a positioning operator for spaces. Do the same instead of substituting the whole font.
 pub(crate) fn source_encodes(metrics: &Metrics, text: &str) -> bool {
@@ -838,6 +877,7 @@ mod tests {
         assert!(!is_variation_selector('\u{27A1}'));
         let fallback = Type3Fallback {
             family: "Inter",
+            face: String::new(),
             names: vec!["PCLat".into()],
             widths: vec![('1', 0.556), ('\u{FE0F}', 0.0)],
             codes: [('1', (0, 1)), ('\u{FE0F}', (0, 2))].into_iter().collect(),

@@ -1,8 +1,8 @@
 use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap};
 use super::fallback::{
-    Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, drop_unused_fallback_fonts, is_variation_selector, needs_type3, no_japanese_font,
-    source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes, source_runs, source_show, source_space,
-    source_width, type3_encode, type3_font,
+    Beside, Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, drop_unused_fallback_fonts, is_variation_selector, needs_type3, no_japanese_font,
+    same_base_font, source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes, source_runs,
+    source_show, source_space, source_width, split_font_completes, type3_encode, type3_font,
 };
 use super::interp::{Carry, Origin, TextState, interpret};
 use super::lines::{
@@ -86,7 +86,13 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
         None => {
             let fallback_shown = crate::bidi::to_visual(&text);
             if needs_type3(&text) {
-                let fallback = type3_font(doc, &mut fonts_res, &text, source_family(&target.base_font), target.bold, max_glyphs)?;
+                let beside = Beside {
+                    font: &target.base_font,
+                    family: source_family(&target.base_font),
+                    bold: target.bold,
+                    kana: halopdf_fonts::has_kana(&text),
+                };
+                let fallback = type3_font(doc, &mut fonts_res, &text, beside, max_glyphs)?;
                 let runs = type3_encode(&fallback, &fallback_shown)
                     .ok_or_else(|| EditError::Invalid(format!("\"{text}\" can't be shown by the {} fallback", fallback.family)))?;
                 let size = font_size_before(&ops, first).unwrap_or(target.size);
@@ -361,10 +367,15 @@ fn choose_rewrite_path(
             || halopdf_fonts::source_shaping::required(draft)
             || !halopdf_fonts::embedding::matching_faces(&block.base_font).is_empty()
     });
+    // Justifying is left to the single-style path, which can do it.
+    let split_font = style.align != Some(crate::added::Align::Justify) && split_font_completes(doc, fonts, first, text.unwrap_or(&block.editor_text));
     let has_multiple_runs = block.rows.iter().any(|row| row.len() > 1)
         || members.iter().any(|line| line.font != first.font || line.size != first.size || line.color != first.color);
-    let source_requires_styled_path =
-        has_special_text || registered_face || text.is_some_and(|draft| source_program_completes(doc, fonts, first, draft)) || has_multiple_runs;
+    let source_requires_styled_path = has_special_text
+        || registered_face
+        || split_font
+        || text.is_some_and(|draft| source_program_completes(doc, fonts, first, draft))
+        || has_multiple_runs;
     let explicit_styled_text = !style.ranges.is_empty() || style.resource.is_some();
     Ok(RewriteDispatch {
         upright,
@@ -466,7 +477,8 @@ struct ParaGeometry {
     dx: f64,
     single_line: bool,
     anchored_right: bool,
-    centred: bool,
+    /// For a line that keeps its centre: how far it may reach to either side of it.
+    centred: Option<f64>,
 }
 
 impl ParaGeometry {
@@ -483,12 +495,35 @@ impl ParaGeometry {
             // Turned text: the page's margins are along another axis. A single line grows (below).
             None if !self.upright => (self.frame[2] - self.frame[0]).max(self.size * self.k),
             None if self.anchored_right => own.max(right + self.dx - (self.crop[0] + 36.0)),
-            // A centred line is not stretched to the margin: its own box is the frame it is centred in.
-            None if self.single_line && !self.centred => own.max(self.crop[2] - 36.0 - (left + self.dx)),
+            None if self.single_line => match self.centred {
+                Some(reach) => own.max(2.0 * reach),
+                None => own.max(self.crop[2] - 36.0 - (left + self.dx)),
+            },
             None => own,
         };
         if width.is_finite() { Ok(width) } else { Err(EditError::Invalid("the paragraph's width must be a number".into())) }
     }
+}
+
+/// How far a centred line of one row may reach to either side of its centre before it wraps: to
+/// the page's margin, or to the text beside it, on the side where that is nearer.
+fn centred_reach(block: &TextBlock, lines: &[TextLine], crop: [f64; 4], offset: [f64; 2]) -> f64 {
+    let ([left, bottom, right, top], centre) = (block.rect, (block.rect[0] + block.rect[2]) / 2.0);
+    let mut reach = (centre + offset[0] - (crop[0] + 36.0)).min(crop[2] - 36.0 - (centre + offset[0]));
+    // Moved, it has other neighbours than where it was.
+    if offset == [0.0, 0.0] {
+        // The rows above and below can touch its box, and are not beside it.
+        let touch = (top - bottom) * 0.2;
+        let beside = lines.iter().enumerate().filter(|(i, l)| !block.lines.contains(i) && l.rect[3] > bottom + touch && l.rect[1] < top - touch);
+        for (_, line) in beside {
+            if line.rect[0] >= right {
+                reach = reach.min(line.rect[0] - block.size * 0.5 - centre);
+            } else if line.rect[2] <= left {
+                reach = reach.min(centre - (line.rect[2] + block.size * 0.5));
+            }
+        }
+    }
+    reach
 }
 
 /// How far a baseline starting at `origin` and running along `direction` goes before it is 36 pt
@@ -600,7 +635,7 @@ fn choose_font(inputs: &FontInputs<'_>, fonts_res: &mut Dict) -> Result<FontChoi
         });
     }
     if let Some(fallback) = inputs.type3.cloned() {
-        let substituted = Some(format!("{} Type3", fallback.family));
+        let substituted = (!same_base_font(inputs.source_base_font, &fallback.face)).then(|| format!("{} Type3", fallback.family));
         let first = fallback.names.first().cloned().ok_or_else(no_japanese_font)?;
         return Ok(FontChoice { show_font: first, encode: Box::new(move |s: &str| type3_encode(&fallback, s)), substituted });
     }
@@ -706,6 +741,8 @@ struct Alignment {
     anchored_right: bool,
     right_edge: f64,
     rtl: bool,
+    /// The width a line that keeps its centre had: it grows to both sides of that.
+    centred_on: Option<f64>,
 }
 
 impl Alignment {
@@ -714,7 +751,7 @@ impl Alignment {
     fn offset(&self, visible: f64, align: Option<crate::added::Align>) -> f64 {
         let free = (self.width - visible).max(0.0) / self.k;
         match align {
-            Some(crate::added::Align::Center) => free / 2.0,
+            Some(crate::added::Align::Center) => self.centred_on.map_or(free, |own| (own - visible) / self.k) / 2.0,
             // A right-to-left line anchored at its right edge may start left of the old box.
             Some(crate::added::Align::Right) if self.anchored_right => (self.right_edge - visible) / self.k,
             Some(crate::added::Align::Right) => free,
@@ -1152,7 +1189,9 @@ pub(crate) fn rewrite_block_from(
     // Turned text is left alone: its centre lives along its own baseline, not in page space.
     let crop = p.crop(doc);
     let centred = upright && !rtl && style.width.is_none() && style.align.is_none() && is_centred(&b, &lines, (crop[0] + crop[2]) / 2.0, first.size);
-    let geometry = ParaGeometry { rect: b.rect, frame, crop, upright, k, size, dx, single_line: members.len() == 1, anchored_right, centred };
+    let single_line = members.len() == 1;
+    let reach = centred.then(|| centred_reach(&b, &lines, crop, [dx, dy]));
+    let geometry = ParaGeometry { rect: b.rect, frame, crop, upright, k, size, dx, single_line, anchored_right, centred: reach };
     let width = geometry.width(style.width)?;
     let align = if centred { Some(crate::added::Align::Center) } else { style.align.or(rtl.then_some(crate::added::Align::Right)) };
     // Where a right-aligned line ends, from the paragraph's left edge (user space).
@@ -1161,7 +1200,9 @@ pub(crate) fn rewrite_block_from(
     let tm = emit_text_matrix(o, emit)?;
     let type3 = if !reuse && needs_type3(&flat) {
         let missing: String = flat.chars().filter(|ch| !source_chars.contains(ch)).collect();
-        Some(type3_font(doc, &mut fonts_res, &missing, family, bold, max_glyphs)?)
+        // A family asked for is not the paragraph's font.
+        let own = if style.family.is_none() { b.base_font.as_str() } else { "" };
+        Some(type3_font(doc, &mut fonts_res, &missing, Beside { font: own, family, bold, kana: halopdf_fonts::has_kana(&flat) }, max_glyphs)?)
     } else {
         None
     };
@@ -1218,7 +1259,7 @@ pub(crate) fn rewrite_block_from(
         source_name: &font_name,
         partial_chars: partial_reuse.then_some(&source_chars),
         advance: &advance,
-        alignment: Alignment { width, k, anchored_right, right_edge, rtl },
+        alignment: Alignment { width, k, anchored_right, right_edge, rtl, centred_on: (centred && single_line).then_some(b.rect[2] - b.rect[0]) },
         encode: &font.encode,
         source: source.metrics.as_ref().filter(|_| reuse || partial_reuse),
         align,

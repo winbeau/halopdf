@@ -21,6 +21,8 @@ halopdf-edit = { workspace = true }
 halopdf-annot = { workspace = true }
 # CCITT Group 4 and JBIG2 encoding for cleared one-bit images.
 halopdf-filters = { workspace = true }
+# Clearing pixels in a JPEG's own blocks.
+craft-jpeg = { workspace = true }
 regex = { workspace = true }
 thiserror = { workspace = true }
 # NFKC for the metadata check; already in the build through halopdf-crypt (stringprep).
