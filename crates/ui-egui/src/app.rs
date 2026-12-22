@@ -32,6 +32,7 @@ mod frame;
 mod input;
 mod keys;
 mod links;
+mod options;
 #[cfg(any(target_os = "macos", test))]
 mod metal_fullscreen;
 pub(crate) mod picks;
