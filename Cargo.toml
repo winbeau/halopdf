@@ -194,7 +194,6 @@ hayro-syntax = { path = "vendor/craft-libs/vendor/hayro-syntax" }
 hayro-jbig2 = { path = "vendor/craft-libs/vendor/hayro-jbig2" }
 hayro-cmap = { path = "vendor/craft-libs/vendor/hayro-cmap" }
 hayro-postscript = { path = "vendor/craft-libs/vendor/hayro-postscript" }
-linesweeper = { path = "vendor/craft-libs/vendor/linesweeper" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
