@@ -50,6 +50,9 @@ pub struct Document {
     /// The file, as opened, holds JavaScript HaloPDF doesn't run (its own form calculations and
     /// formats aside): the user is told. The scripts are kept as they are.
     pub unrun_scripts: bool,
+    /// The user agreed to files without the pages that are missing from this document
+    /// ([`crate::Session::accept_missing_pages`]).
+    pub(crate) missing_accepted: bool,
     /// A content-only refresh keeps `info` from before the edit; an edit may have added or
     /// embedded fonts, so the font list is read again on demand ([`Session::refresh_fonts`]).
     pub(crate) fonts_stale: bool,

@@ -3,6 +3,7 @@ use super::{
     LOW_RESOLUTION_PRINT_DPI, OptimizeReport, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, office_to_pdf, open_source,
     open_source_with, optimize, print, print_layer_states, print_raster, set_default_layer_state, source_kind, writable, write_full,
 };
+use crate::page_damage::{check_whole, remove_marks};
 use crate::sources::check_source;
 
 /// Why printer's marks were refused for a print that goes as pictures.
@@ -329,6 +330,7 @@ impl Session {
         if doc.signatures.iter().any(|s| s.verdict_shown) {
             let _ = halopdf_sign::show_status_layers(&mut cos, &mut doc.signatures.to_vec(), &doc.captions);
         }
+        remove_marks(&mut cos)?;
         let marked;
         let mut settings = settings;
         if let Some(marks) = marks {
@@ -371,8 +373,8 @@ impl Session {
     pub fn combine(&self, sources: &[(String, Arc<Vec<u8>>)]) -> Result<Arc<Vec<u8>>, EditError> {
         let docs = sources.iter().map(|(n, b)| open_source(n, b)).collect::<Result<Vec<_>, _>>()?;
         let named: Vec<(&str, &halopdf_cos::Document)> = sources.iter().map(|(n, _)| n.as_str()).zip(docs.iter()).collect();
-        for (name, doc) in &named {
-            check_source(name, doc, None)?;
+        for ((name, doc), (_, bytes)) in named.iter().zip(sources) {
+            self.check_combined(name, doc, None, bytes)?;
         }
         let out = halopdf_organize::combine(&named)?;
         self.write_new(&out)
@@ -410,7 +412,7 @@ impl Session {
                 }
                 None => None,
             };
-            check_source(&title, &doc, pages.as_deref())?;
+            self.check_combined(&title, &doc, pages.as_deref(), &bytes)?;
             combiner.add(&title, &doc, pages.as_deref()).map_err(EditError::from)?;
             added = true;
         }
@@ -466,8 +468,8 @@ impl Session {
         }
         let named: Vec<(&str, &halopdf_cos::Document, Option<&[usize]>)> =
             sources.iter().zip(docs.iter()).zip(&pages).map(|(((n, _, _), d), p)| (n.as_str(), d, p.as_deref())).collect();
-        for (name, doc, pages) in &named {
-            check_source(name, doc, *pages)?;
+        for ((name, doc, pages), (_, bytes, _)) in named.iter().zip(sources) {
+            self.check_combined(name, doc, *pages, bytes)?;
         }
         let out = halopdf_organize::combine_selected_with(&named, field_conflicts)?;
         let bytes = self.write_new(&out.doc)?;
@@ -526,18 +528,21 @@ impl Session {
             runs.push((*at, name.as_str(), d, p.as_deref()));
         }
         // Each file once, over the pages all its runs take.
-        let mut taken: Vec<(&str, Option<Vec<usize>>)> = docs.iter().map(|_| ("", Some(Vec::new()))).collect();
-        for (at, name, _, run) in &runs {
+        let mut taken: Vec<(Option<&CombineSource>, Option<Vec<usize>>)> = docs.iter().map(|_| (None, Some(Vec::new()))).collect();
+        for ((at, _, _, run), source) in runs.iter().zip(sources) {
             if let Some((file, pages)) = taken.get_mut(*at) {
-                *file = name;
+                // A group is read from its first source's bytes.
+                file.get_or_insert(source);
                 *pages = pages.take().zip(*run).map(|(mut pages, run)| {
                     pages.extend_from_slice(run);
                     pages
                 });
             }
         }
-        for (doc, (name, pages)) in docs.iter().zip(&taken) {
-            check_source(name, doc, pages.as_deref())?;
+        for (doc, (source, pages)) in docs.iter().zip(&taken) {
+            if let Some((name, bytes, _)) = source {
+                self.check_combined(name, doc, pages.as_deref(), bytes)?;
+            }
         }
         let out = halopdf_organize::combine_grouped_with(&runs, field_conflicts)?;
         let bytes = self.write_new(&out.doc)?;
@@ -551,6 +556,7 @@ impl Session {
             return Err(EditError::NotPermitted("extracting pages"));
         }
         Self::check_page_content(src, Some(pages))?;
+        self.check_whole_document(id, src, Some(pages))?;
         let out = halopdf_organize::extract_pages(src, pages)?;
         self.write_new(&out)
     }
@@ -562,6 +568,7 @@ impl Session {
             return Err(EditError::NotPermitted("splitting the document"));
         }
         Self::check_page_content(src, None)?;
+        self.check_whole_document(id, src, None)?;
         let n = halopdf_organize::page_count(src)?;
         halopdf_organize::split_ranges(n, by)
             .into_iter()
@@ -581,6 +588,7 @@ impl Session {
             return Err(EditError::NotPermitted("splitting the document"));
         }
         Self::check_page_content(src, None)?;
+        self.check_whole_document(id, src, None)?;
         let n = halopdf_organize::page_count(src)?;
         let mut cuts = Vec::new();
         let mut used = 0usize;
@@ -593,6 +601,18 @@ impl Session {
             used += size;
         }
         self.split(id, &halopdf_organize::SplitBy::Before(cuts))
+    }
+
+    /// [`check_whole`] for pages of document `id`, whose contents are `cos`.
+    fn check_whole_document(&self, id: DocId, cos: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
+        if self.get(id).is_some_and(|doc| doc.missing_accepted) { Ok(()) } else { check_whole(None, cos, pages) }
+    }
+
+    /// [`check_source`] for a file to combine, read from `bytes`, and [`check_whole`].
+    fn check_combined(&self, name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>, bytes: &Arc<Vec<u8>>) -> Result<(), EditError> {
+        check_source(name, doc, pages)?;
+        let accepted = self.accepted_sources.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes)));
+        if accepted { Ok(()) } else { check_whole(Some(name), doc, pages) }
     }
 
     fn cos(&self, id: DocId) -> Result<&halopdf_cos::Document, EditError> {

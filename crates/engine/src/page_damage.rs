@@ -41,6 +41,81 @@ pub struct MissingPages {
     pub count: Option<usize>,
 }
 
+impl MissingPages {
+    fn of(gap: &halopdf_organize::Gap) -> Self {
+        Self { after: gap.after, count: gap.pages }
+    }
+}
+
+/// Why a file wasn't written: it would be without pages that the document's file still holds, though
+/// no one can read them. Unlike a page with damaged content, these can't be deleted to save the
+/// rest, since they aren't shown. So the user is asked, and [`Session::accept_missing_pages`] says yes.
+///
+/// [`Session::accept_missing_pages`]: crate::Session::accept_missing_pages
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PagesMissing {
+    /// The file they are missing from, when it is one of several to combine.
+    pub source: Option<String>,
+    /// Where they are missing, in page order.
+    pub places: Vec<MissingPages>,
+    /// An ordinary save over the original file keeps them. Otherwise every save now leaves them
+    /// out, and only the file as it is on disk has them.
+    pub ordinary_save_keeps: bool,
+}
+
+impl std::fmt::Display for PagesMissing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        const NAMED: usize = 5;
+        if let Some(source) = &self.source {
+            write!(f, "couldn't use {source}: ")?;
+        }
+        write!(f, "Some pages can't be read and aren't shown: ")?;
+        for (i, place) in self.places.iter().take(NAMED).enumerate() {
+            let before = if i == 0 { "" } else { ", " };
+            let pages = match place.count {
+                Some(1) => "1 page".to_string(),
+                Some(n) => format!("{n} pages"),
+                None => "pages".to_string(),
+            };
+            match place.after {
+                0 => write!(f, "{before}{pages} before page 1")?,
+                n => write!(f, "{before}{pages} after page {n}")?,
+            }
+        }
+        if let Some(more @ 1..) = self.places.len().checked_sub(NAMED) {
+            write!(f, " and in {more} more places")?;
+        }
+        write!(f, ". A newly written file would not have them.")?;
+        if self.ordinary_save_keeps && self.source.is_none() {
+            write!(f, " An ordinary save over the original file still works and keeps them.")?;
+        }
+        Ok(())
+    }
+}
+
+/// Refuses to write a file that has every page of `doc` but the missing ones: `pages` (0-based;
+/// `None` for all) are all there are. Taking some of the pages is no claim to have all.
+pub(crate) fn check_whole(source: Option<&str>, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
+    let gaps = halopdf_organize::gaps(doc);
+    let all = |pages: &[usize]| {
+        let taken: std::collections::HashSet<usize> = pages.iter().copied().collect();
+        halopdf_organize::page_count(doc).is_ok_and(|n| (0..n).all(|page| taken.contains(&page)))
+    };
+    if gaps.is_empty() || !pages.is_none_or(all) {
+        return Ok(());
+    }
+    Err(missing(source, doc, &gaps))
+}
+
+/// The refusal to write `doc` without the pages of `gaps`.
+pub(crate) fn missing(source: Option<&str>, doc: &halopdf_cos::Document, gaps: &[halopdf_organize::Gap]) -> EditError {
+    EditError::MissingPages(PagesMissing {
+        source: source.map(str::to_string),
+        places: gaps.iter().map(MissingPages::of).collect(),
+        ordinary_save_keeps: !rewritten_in_full(doc) && gaps.iter().all(|gap| !gap.left_out),
+    })
+}
+
 /// Annotations of a page that can't be read, and so are neither shown nor listed. Whether they are
 /// comments, links or form fields can't be told either.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,8 +160,8 @@ impl PageCheck {
 
     /// [`Self::run`], and what is missing from the document without a trace on any page.
     pub fn report(&self) -> DamageReport {
-        let missing = halopdf_organize::gaps(&self.doc).into_iter().map(|gap| MissingPages { after: gap.after, count: gap.pages });
-        DamageReport { pages: self.run(), missing: missing.collect(), annotations: self.lost_annotations() }
+        let missing = halopdf_organize::gaps(&self.doc).iter().map(MissingPages::of).collect();
+        DamageReport { pages: self.run(), missing, annotations: self.lost_annotations() }
     }
 
     /// Only an annotation that is there and can't be read counts: entries for ones that were
@@ -145,6 +220,41 @@ fn left_out(page: &Dict) -> bool {
     page.get(LEFT_OUT) == Some(&Object::Bool(true))
 }
 
+fn holds_marks(doc: &halopdf_cos::Document) -> bool {
+    !pages_left_out(doc).is_empty() || halopdf_organize::gaps(doc).iter().any(|gap| gap.left_out)
+}
+
+/// For a document just read from a file: one with marks is a copy of ours ([`working_file`]), and
+/// marks don't go into a file of the user's. A save that appends to the copy would have them in the
+/// part it was appended to, so every save of this document writes the file anew.
+pub(crate) fn keep_marks_out(doc: &mut halopdf_cos::Document) {
+    if holds_marks(doc) {
+        doc.require_full_save();
+    }
+}
+
+/// Takes the marks out of `doc`, a copy that is to be printed as it is.
+pub(crate) fn remove_marks(doc: &mut halopdf_cos::Document) -> Result<(), EditError> {
+    if !holds_marks(doc) {
+        return Ok(());
+    }
+    let pages: Vec<usize> = pages_left_out(doc).iter().map(|lost| lost.page).collect();
+    replaced(doc, &pages)?;
+    Ok(halopdf_organize::drop_gaps(doc, |gap| gap.left_out)?)
+}
+
+/// `pages` of `doc` (0-based) have content of another page now, and nothing of their own is left out.
+pub(crate) fn replaced(doc: &mut halopdf_cos::Document, pages: &[usize]) -> Result<(), EditError> {
+    let marked = pages_left_out(doc).into_iter().filter(|lost| pages.contains(&lost.page));
+    for lost in marked {
+        doc.update_dict(lost.obj, |d| {
+            d.remove(LEFT_OUT);
+        })
+        .map_err(|e| EditError::Write(e.to_string()))?;
+    }
+    Ok(())
+}
+
 /// Why a file written from a document would lack content of a page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Loss {
@@ -198,7 +308,8 @@ pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
 /// save it is never refused, so where writing it leaves out content that can't be read, the page is
 /// marked, and so is the place of a page that can't be read at all. The mark is all that later tells
 /// such a page from an empty one, or that there was one, once the copy is opened in place of the
-/// original. The mark of a page never gets into a file of the user's: saves refuse marked pages.
+/// original. A mark never gets into a file of the user's: saves refuse marked pages, and take out
+/// the marks for missing ones once the user has agreed to go without them.
 pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, EditError> {
     let written = |doc: &halopdf_cos::Document| write_incremental(doc, opts).map_err(|e| EditError::Write(e.to_string()));
     if !rewritten_in_full(doc) {

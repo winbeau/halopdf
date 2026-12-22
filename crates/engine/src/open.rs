@@ -6,7 +6,7 @@ use halopdf_cos::SaveOptions;
 use halopdf_render::{DocInfo, OpenError, RenderConfig, RenderPool, inspect};
 
 use crate::history::{Editor, Keys, TextBlocksCache};
-use crate::page_damage::working_file;
+use crate::page_damage::{keep_marks_out, working_file};
 use crate::{
     AppearanceCache, DocId, Document, Session, StatusCaptions, TrustStore, display_bytes, display_config, editor_signatures, guard, info_fields,
     print_preview_layers, recovered_render_password, render_threads, same_pages,
@@ -160,7 +160,8 @@ impl Session {
         let DocumentOpenData { name, path, bytes, mut info, structure: cos, render_password, password } = data;
         let mut config = RenderConfig { password: render_password.as_deref().map(Arc::from), ..Default::default() };
         let (mut editor, read_only_reason) = match cos {
-            Ok(Ok(cos)) => {
+            Ok(Ok(mut cos)) => {
+                keep_marks_out(&mut cos);
                 let keys = Keys { render: render_password.clone(), reopen: password.map(str::to_owned) };
                 let saved = cos.bytes().clone();
                 (
@@ -238,6 +239,7 @@ impl Session {
             editor,
             config,
             unrun_scripts,
+            missing_accepted: false,
             fonts_stale: false,
             edit_notices: Vec::new(),
             alpha: Default::default(),

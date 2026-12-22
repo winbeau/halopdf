@@ -3,7 +3,12 @@
 
 use std::sync::Arc;
 
-use halopdf_engine::{DamageReport, DocId, Edit, FieldConflicts, LostAnnotations, MissingPages, Protection, Session};
+use halopdf_engine::{
+    DamageReport, DocId, Edit, EditError, FieldConflicts, LostAnnotations, MissingPages, PagesMissing, Protection, Session, SignOptions, SplitBy,
+    print, sign,
+};
+
+use halopdf_filters::{Filter, Params, decode_tolerant};
 
 use crate::support::pdf;
 
@@ -160,4 +165,254 @@ fn annotations_that_cannot_be_read_are_counted() {
     assert!(!report(&s, id).is_empty());
     s.apply(id, Edit::DeletePages { pages: vec![0, 1] }).unwrap();
     assert!(report(&s, id).is_empty());
+}
+
+type Written = Result<Arc<Vec<u8>>, EditError>;
+
+/// Three pages, the second of them and one more missing: "Object 4" and "Object 6" are shown.
+fn damaged() -> Arc<Vec<u8>> {
+    file("/Kids [4 0 R 5 0 R 6 0 R] /Count 4", &[page(), cut(), page()])
+}
+
+fn refusal(places: &[MissingPages], ordinary_save_keeps: bool) -> EditError {
+    EditError::MissingPages(PagesMissing { source: None, places: places.to_vec(), ordinary_save_keeps })
+}
+
+/// Every way to a file that has all the pages of an open document, with what is missing from it.
+fn whole_files() -> Vec<(&'static str, Session, DocId, Box<dyn Fn(&Session, DocId) -> Written>, EditError)> {
+    let opened = |edit: Option<Edit>| {
+        let (mut s, id) = open(&damaged(), None);
+        if let Some(edit) = edit {
+            s.apply(id, edit).unwrap();
+        }
+        (s, id)
+    };
+    let (here, moved) = (refusal(&[missing(1, 2)], true), refusal(&[missing(0, 2)], false));
+    let protect = Edit::Protect(Protection { permissions_password: Some("owner".into()), ..Protection::default() });
+    let mut ways: Vec<(&'static str, Session, DocId, Box<dyn Fn(&Session, DocId) -> Written>, EditError)> = Vec::new();
+    let mut add = |what, (s, id): (Session, DocId), write: Box<dyn Fn(&Session, DocId) -> Written>, why| ways.push((what, s, id, write, why));
+    add("save as", opened(None), Box::new(|s, id| s.save_full_bytes(id)), here);
+    add("a new password", opened(Some(protect)), Box::new(|s, id| s.save_bytes(id)), refusal(&[missing(1, 2)], false));
+    add("a page deleted", opened(Some(Edit::DeletePages { pages: vec![0] })), Box::new(|s, id| s.save_bytes(id)), refusal(&[missing(0, 2)], false));
+    add("signed after that", opened(Some(Edit::DeletePages { pages: vec![0] })), Box::new(signed), moved);
+    let here = || refusal(&[missing(1, 2)], true);
+    add("optimize", opened(None), Box::new(|s, id| s.reduced_bytes(id).map(|r| r.0)), here());
+    add("extract all", opened(None), Box::new(|s, id| s.extract(id, &[1, 0])), here());
+    add("split", opened(None), Box::new(|s, id| s.split(id, &SplitBy::PageCount(5)).map(|parts| parts[0].2.clone())), here());
+    add("split by size", opened(None), Box::new(|s, id| s.split_by_size(id, 1 << 20).map(|parts| parts[0].2.clone())), here());
+    ways
+}
+
+fn signed(s: &Session, id: DocId) -> Written {
+    let p12 = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12")).unwrap();
+    s.sign(id, &sign::pkcs12::open(&p12, "test").unwrap(), SignOptions { rect: None, ..SignOptions::default() })
+}
+
+/// `file` has the pages `pages`, says so itself, and holds no trace of others.
+fn assert_complete(what: &str, file: &Arc<Vec<u8>>, pages: &[&str]) {
+    let (s, id) = open(file, None);
+    let mut found = shown(&s, id);
+    found.sort();
+    assert_eq!(found, pages, "{what}");
+    assert!(report(&s, id).is_empty(), "{what}");
+    let doc = halopdf_cos::Document::open(file.clone()).unwrap();
+    let tree = doc.get(doc.root().unwrap()).as_dict().and_then(|c| c.get(b"Pages").map(|p| doc.resolve(p))).unwrap();
+    assert_eq!(tree.as_dict().and_then(|t| t.get(b"Count").and_then(|c| c.as_int())), Some(pages.len() as i64), "{what}");
+    assert!(file.windows(19).all(|w| w != b"HaloPDFMissingPages"), "{what}: the mark stays out of the user's file");
+}
+
+/// A file that would silently have fewer pages than the one it is written from is not written
+/// before the user has said yes. The refusal is one of its own, for the interface to ask.
+#[test]
+fn a_file_without_the_missing_pages_is_written_only_after_a_yes() {
+    for (what, mut s, id, write, why) in whole_files() {
+        assert_eq!(write(&s, id), Err(why), "{what}");
+        s.accept_missing_pages(id);
+        let file = write(&s, id).unwrap_or_else(|e| panic!("{what}: {e}"));
+        let left = if s.get(id).unwrap().info.pages.len() == 1 { &["6"][..] } else { &["4", "6"] };
+        assert_complete(what, &file, left);
+    }
+    let told = |places: Vec<MissingPages>, keeps| PagesMissing { source: None, places, ordinary_save_keeps: keeps }.to_string();
+    assert_eq!(
+        told(vec![missing(0, 1), missing(3, 2), missing(9, None)], true),
+        "Some pages can't be read and aren't shown: 1 page before page 1, 2 pages after page 3, pages after page 9. A newly written file would not have them. An ordinary save over the original file still works and keeps them."
+    );
+    assert!(
+        told((0..7).map(|n| missing(n, 1)).collect(), false)
+            .ends_with(" after page 4 and in 2 more places. A newly written file would not have them.")
+    );
+}
+
+/// What doesn't claim to be the whole document needs no yes, nor does a save that keeps the pages.
+#[test]
+fn taking_some_pages_and_an_ordinary_save_need_no_yes() {
+    let bytes = damaged();
+    let (mut s, id) = open(&bytes, None);
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    let saved = s.save_bytes(id).unwrap();
+    assert!(saved.starts_with(&bytes), "it is appended to the original");
+    let (again, copy) = open(&saved, None);
+    assert_eq!(report(&again, copy).missing, [missing(1, 2)]);
+    assert_complete("extract one", &s.extract(id, &[1]).unwrap(), &["6"]);
+    assert_complete("combine one", &s.combine_ranges(&[("a.pdf".into(), bytes.clone(), Some("2".into()))]).unwrap(), &["6"]);
+}
+
+/// A recovered copy was written without the pages: saving it over the original would lose them.
+#[test]
+fn a_recovered_copy_replaces_the_original_only_after_a_yes() {
+    let (mut s, id) = open(&damaged(), None);
+    s.apply(id, Edit::DeletePages { pages: vec![0] }).unwrap();
+    let copy = s.recovery_snapshot(id).unwrap().bytes;
+    for edited in [false, true] {
+        let (mut s, id) = open(&copy, None);
+        s.mark_recovered(id, Some("/docs/a.pdf".into()));
+        if edited {
+            s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+        }
+        let why = || Err(refusal(&[missing(0, 2)], false));
+        assert_eq!((s.save_bytes(id), s.save_full_bytes(id)), (why(), why()), "edited: {edited}");
+        s.accept_missing_pages(id);
+        assert_eq!(shown(&s, id), ["6"]);
+        let (saved, anew) = (s.save_bytes(id).unwrap(), s.save_full_bytes(id).unwrap());
+        let (again, copy) = open(&saved, None);
+        assert_eq!((report(&again, copy), shown(&again, copy)), (DamageReport::default(), vec!["6".to_string()]), "edited: {edited}: save");
+        assert_complete("save as", &anew, &["6"]);
+    }
+}
+
+/// The names of our marks, wherever `file` holds them: in its text, or packed in a stream, of its
+/// newest revision or an older one.
+fn marks_in(file: &[u8]) -> Vec<&'static str> {
+    let holds = |data: &[u8], name: &str| data.windows(name.len()).any(|w| w == name.as_bytes());
+    let starts = file.windows(7).enumerate().filter(|(at, w)| *w == b"stream\n" && !file[..*at].ends_with(b"end")).map(|(at, _)| at + 7);
+    let unpacked: Vec<(Vec<u8>, bool)> =
+        starts.filter_map(|at| decode_tolerant(&[(Filter::Flate, Params::default())], &file[at..], 1 << 24).ok()).collect();
+    let mut names = vec!["HaloPDFMissingPages", "HaloPDFContentLeftOut"];
+    names.retain(|name| holds(file, name) || unpacked.iter().any(|(data, _)| holds(data, name)));
+    names
+}
+
+/// `file` counts the pages it has, and every entry of its page tree can be read.
+fn assert_clean(what: &str, file: &Arc<Vec<u8>>) {
+    assert_eq!(marks_in(file), [""; 0], "{what}");
+    let pages = halopdf_render::inspect(file.clone(), None).unwrap().pages.len();
+    let doc = halopdf_cos::Document::open(file.clone()).unwrap();
+    let tree = doc.get(doc.root().unwrap()).as_dict().and_then(|c| c.get(b"Pages").map(|p| doc.resolve(p))).unwrap();
+    let tree = tree.as_dict().unwrap();
+    let kids = doc.resolve(tree.get(b"Kids").unwrap());
+    let readable = kids.as_array().unwrap().iter().filter(|kid| doc.resolve(kid).as_dict().is_some()).count();
+    assert_eq!((tree.get(b"Count").and_then(|c| c.as_int()), kids.as_array().unwrap().len(), readable), (Some(pages as i64), pages, pages), "{what}");
+}
+
+/// A copy written for a recovery holds our marks. None of them, nor what they stand for, gets into
+/// a file of the user's, on any way out of the copy and whatever the user did about the damage.
+#[test]
+fn marks_of_a_recovered_copy_stay_out_of_every_file() {
+    // Objects 4 and 7 are sound pages, 5 has content that can't be read, 6 can't be read itself. With
+    // no cross-reference data the file is written anew from the start.
+    let own = [page(), page().replace("CONTENTS", "8 0 R"), cut(), page(), "not an object".to_string()];
+    let mut bytes = file("/Kids [4 0 R 5 0 R 6 0 R 7 0 R] /Count 4", &own).to_vec();
+    bytes.truncate(bytes.windows(5).rposition(|w| w == b"xref\n").unwrap());
+    let (mut s, id) = open(&Arc::new(bytes), None);
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    let copy = s.recovery_snapshot(id).unwrap().bytes;
+    assert_eq!(marks_in(&copy), ["HaloPDFMissingPages", "HaloPDFContentLeftOut"], "the copy itself has both");
+
+    let other = Arc::new(pdf::pages(1, ""));
+    let replace = Edit::ReplacePages { pages: vec![1], name: "b.pdf".into(), bytes: other.clone(), src_pages: vec![0] };
+    for (done, edit) in [("the page deleted", Edit::DeletePages { pages: vec![1] }), ("the page replaced", replace)] {
+        let resolved = |then: Option<Edit>| {
+            let (mut s, id) = open(&copy, None);
+            s.mark_recovered(id, Some("/docs/a.pdf".into()));
+            assert_eq!(report(&s, id).missing, [missing(2, 1)]);
+            s.apply(id, edit.clone()).unwrap();
+            assert!(matches!(s.save_bytes(id), Err(EditError::MissingPages(_))), "{done}: asked first");
+            s.accept_missing_pages(id);
+            if let Some(then) = then {
+                s.apply(id, then).unwrap();
+            }
+            (s, id)
+        };
+        let (mut s, id) = resolved(None);
+        let all: Vec<usize> = (0..s.get(id).unwrap().info.pages.len()).collect();
+        let saved = s.save_bytes(id).unwrap();
+        let mut files = vec![
+            ("save", saved.clone()),
+            ("save as", s.save_full_bytes(id).unwrap()),
+            ("optimize", s.reduced_bytes(id).unwrap().0),
+            ("extract", s.extract(id, &all).unwrap()),
+            ("split", s.split(id, &SplitBy::PageCount(1)).unwrap()[1].2.clone()),
+            ("sign", signed(&s, id).unwrap()),
+            ("print", Arc::new(s.print_pdf(id, &print::Settings { pages: all.clone(), ..Default::default() }).unwrap())),
+        ];
+        let working = s.get(id).unwrap().bytes.clone();
+        s.accept_missing_pages_in(&working);
+        files.push(("combine", s.combine(&[("a.pdf".into(), working.clone()), ("b.pdf".into(), other.clone())]).unwrap()));
+        let (mut into, dest) = open(&other, None);
+        into.apply(dest, Edit::InsertPagesFrom { name: "a.pdf".into(), bytes: working, pages: None, at: 0, field_conflicts: FieldConflicts::Rename })
+            .unwrap();
+        files.push(("insert", into.save_bytes(dest).unwrap()));
+        // Saved, edited and saved again; and an edit taken back after the save.
+        s.mark_saved(id, saved, Some("/docs/a.pdf".into())).unwrap();
+        s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+        files.push(("save again", s.save_bytes(id).unwrap()));
+        s.undo(id).unwrap();
+        s.undo(id).unwrap();
+        s.apply(id, edit.clone()).unwrap();
+        files.push(("save after an undo", s.save_bytes(id).unwrap()));
+        let protect = Edit::Protect(Protection { permissions_password: Some("owner".into()), ..Protection::default() });
+        let (s, id) = resolved(Some(protect));
+        files.push(("a password", s.save_bytes(id).unwrap()));
+        for (way, file) in &files {
+            assert_clean(&format!("{done}: {way}"), file);
+        }
+        if let Some(dir) = std::env::var_os("KEEP_FILES") {
+            for (way, file) in files {
+                std::fs::write(std::path::Path::new(&dir).join(format!("{done}, {way}.pdf")), file.as_slice()).unwrap();
+            }
+        }
+    }
+    // Printed without having done anything about it: a print is not refused.
+    let (s, id) = open(&copy, None);
+    let settings = print::Settings { pages: vec![0, 1, 2], ..Default::default() };
+    assert_eq!(marks_in(&s.print_pdf(id, &settings).unwrap()), [""; 0]);
+}
+
+/// Files to combine are asked about one by one, and named.
+#[test]
+fn combining_whole_files_asks_about_each_with_missing_pages() {
+    let (bytes, sound) = (damaged(), Arc::new(pdf::pages(1, "")));
+    let mut s = Session::new();
+    let combine = |s: &Session| -> Vec<(&str, Written)> {
+        let sources = [("a.pdf".to_string(), sound.clone(), None), ("b.pdf".to_string(), bytes.clone(), None)];
+        let runs = [("b.pdf".to_string(), bytes.clone(), Some("2".to_string())), ("b.pdf".to_string(), bytes.clone(), Some("1".to_string()))];
+        vec![
+            ("combine", s.combine(&[("a.pdf".into(), sound.clone()), ("b.pdf".into(), bytes.clone())])),
+            ("ranges", s.combine_ranges(&sources)),
+            ("each", s.combine_each(sources.iter().cloned().map(Ok::<_, EditError>)).map(Option::unwrap)),
+            ("all pages in two runs", s.combine_grouped(&runs, &[1, 1], &[])),
+        ]
+    };
+    for (what, written) in combine(&s) {
+        let why = PagesMissing { source: Some("b.pdf".into()), places: vec![missing(1, 2)], ordinary_save_keeps: true };
+        assert!(why.to_string().starts_with("couldn't use b.pdf: Some pages can't be read"));
+        assert_eq!(written, Err(EditError::MissingPages(why)), "{what}");
+    }
+    s.accept_missing_pages_in(&Arc::new(bytes.to_vec()));
+    assert!(combine(&s).iter().all(|(_, written)| written.is_err()), "a yes for another file, even an equal one");
+    s.accept_missing_pages_in(&bytes);
+    for (what, written) in combine(&s) {
+        let pages: &[&str] = if what.starts_with("all") { &["4", "6"] } else { &["4", "6", "Page 1"] };
+        assert_complete(what, &written.unwrap(), pages);
+    }
+}
+
+/// A yes is for the version it was given for.
+#[test]
+fn a_file_read_again_from_disk_is_asked_about_again() {
+    let (mut s, id) = open(&damaged(), None);
+    s.accept_missing_pages(id);
+    assert!(s.save_full_bytes(id).is_ok());
+    s.reload(id, damaged()).unwrap();
+    assert_eq!(s.save_full_bytes(id), Err(refusal(&[missing(1, 2)], true)));
 }

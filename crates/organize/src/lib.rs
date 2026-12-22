@@ -42,7 +42,7 @@ pub use import::{
     insert_file_pages, page_as_form, reachable, split, split_ranges,
 };
 pub use labels::{LabelRange, LabelStyle, PageLabels, number_pages, page_label_ranges, page_labels, set_page_label_ranges};
-pub use missing::{Gap, gaps, mark_gaps};
+pub use missing::{Gap, drop_gaps, gaps, mark_gaps};
 pub use outline::{
     Bookmark, BookmarkPage, OutlineEntry, OutlineError, add_bookmark, add_bookmark_at, add_bookmark_tree, bookmark_page, bookmarks, delete_bookmark,
     move_bookmark, rename_bookmark, set_bookmark_color, set_bookmark_open, set_bookmark_page, set_bookmark_style, top_level_bookmarks,
@@ -186,11 +186,16 @@ fn resolved_rotation(doc: &Document, attrs: &Dict) -> i64 {
 /// copy of them all in each undo step, and in what a save appends. Entries that can't be read keep
 /// their place: without them, nothing would say any more that pages are missing.
 fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeError> {
-    let root = pages_root(doc)?;
     let (kids, count) = match missing::Survey::of(doc) {
         Some(tree) => tree.kids(order.iter().map(|(page, _)| *page)),
         None => (order.iter().map(|(page, _)| Object::Ref(*page)).collect(), order.len()),
     };
+    lay_out(doc, order, kids, count)
+}
+
+/// Makes `kids`, which are the pages `order` and what stands for others, the page tree.
+fn lay_out(doc: &mut Document, order: &[(ObjRef, Dict)], kids: Vec<Object>, count: usize) -> Result<(), OrganizeError> {
+    let root = pages_root(doc)?;
     for (page, inherited) in order {
         let settled = doc
             .get_without_piece_info(*page)

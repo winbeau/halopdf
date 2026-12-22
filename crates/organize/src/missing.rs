@@ -57,6 +57,16 @@ pub fn mark_gaps(doc: &mut Document) -> Result<(), OrganizeError> {
     Ok(())
 }
 
+/// Writes the page tree without the gaps that `which` picks, so that a file which is to be without
+/// those pages doesn't name them either, and counts only the ones it has.
+pub fn drop_gaps(doc: &mut Document, which: impl Fn(&Gap) -> bool) -> Result<(), OrganizeError> {
+    let order = crate::walk(doc)?;
+    let Some(mut tree) = Survey::of(doc) else { return Ok(()) };
+    tree.gaps.retain(|gap| !which(gap));
+    let (kids, count) = tree.kids(order.iter().map(|(page, _)| *page));
+    crate::lay_out(doc, &order, kids, count)
+}
+
 /// How deep a page tree is followed. Real ones are a few levels deep.
 const MAX_DEPTH: usize = 64;
 
