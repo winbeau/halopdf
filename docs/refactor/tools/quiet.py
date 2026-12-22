@@ -6,9 +6,15 @@ Builds use 4 jobs, one per core when nobody has touched the computer for five mi
 is running; test runs use as many threads, but only 4 beside a full-speed build. A build does not start when it could leave less than 8 GB of free disk.
 A worktree without build output starts from a copy-on-write clone of the main checkout's, so dependencies are not
 rebuilt.
+Before each build the working tree is saved under refs/safety/<task> (snapshot.py).
+Long tasks start only when nobody has touched the computer for five minutes and no other command is waiting: release
+builds, a worktree's first build, and measurements (set HALO_LONG=1 for those: they hold both queues while they run).
 Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
 import fcntl, os, re, shutil, subprocess, sys, time
+
+sys.dont_write_bytecode = True
+import snapshot
 
 TREE = "/Users/winbeau/Developer/tools/halopdf"
 OWN = ("crates/", "apps/", "xtask/")
@@ -98,11 +104,11 @@ def low_priority():
     return bool(top) and any(top == l or top.startswith(l.rstrip("/") + "/") for l in listed)
 
 
-def main_line_waiting(slot):
-    """Whether a main-line command is waiting for `slot` (its ticket names a live process)."""
+def waiting(*kinds):
+    """Whether a live command waits with a ticket of one of these kinds."""
     for name in os.listdir(QUEUE) if os.path.isdir(QUEUE) else []:
-        pid, _, waiting = name.partition(".")
-        if waiting == slot and pid.isdigit():
+        pid, _, kind = name.partition(".")
+        if kind in kinds and pid.isdigit():
             try:
                 os.kill(int(pid), 0)
                 return True
@@ -112,32 +118,77 @@ def main_line_waiting(slot):
 
 
 def take(lock, slot):
-    """Wait for the slot. Main-line commands leave a ticket while they wait; a low-priority command that gets the
-    slot while a ticket is there gives it back and tries again a few seconds later."""
-    if not low_priority():
-        os.makedirs(QUEUE, exist_ok=True)
-        ticket = f"{QUEUE}/{os.getpid()}.{slot}"
-        open(ticket, "w").close()
-        try:
+    """Wait for the slot, with a ticket that says so. A low-priority command that gets the slot while a main-line
+    command waits gives it back and tries again a few seconds later."""
+    low = low_priority()
+    os.makedirs(QUEUE, exist_ok=True)
+    ticket = f"{QUEUE}/{os.getpid()}.{slot}{'-low' if low else ''}"
+    open(ticket, "w").close()
+    try:
+        while True:
             fcntl.flock(lock, fcntl.LOCK_EX)
-        finally:
-            os.remove(ticket)
-        return
+            if not low or not waiting(slot):
+                return
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            time.sleep(3)
+    finally:
+        os.remove(ticket)
+
+
+def take_when_away(locks):
+    """Wait until nobody uses the computer, no other command is waiting and all these slots are free."""
+    print("quiet: a long task; it starts when nobody has used the computer for 5 minutes and nothing else is queued",
+          file=sys.stderr, flush=True)
     while True:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if not main_line_waiting(slot):
-            return
-        fcntl.flock(lock, fcntl.LOCK_UN)
-        time.sleep(3)
+        if away() and not waiting("build", "test", "build-low", "test-low"):
+            try:
+                for lock in locks:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except OSError:
+                for lock in locks:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+        time.sleep(15)
+
+
+MEASURE = os.environ.get("HALO_LONG") == "1"
+
+
+def long_task(slot, cmd):
+    ours = cmd[: cmd.index("--")] if "--" in cmd else cmd
+    release = any(a in ("--release", "-r", "bench") or re.fullmatch(r"--profile=(release|bench)", a) for a in ours[1:])
+    release |= any(a == "--profile" and b in ("release", "bench") for a, b in zip(ours, ours[1:]))
+    top = out("git", "rev-parse", "--show-toplevel").strip()
+    first = bool(top) and not os.path.isdir(top + "/target/debug")
+    return MEASURE or slot == "build" and (release or first)
+
+
+def save_work():
+    """A failure to save is reported and does not stop the build."""
+    try:
+        ref = snapshot.save(out("git", "rev-parse", "--show-toplevel").strip())
+        if ref:
+            print(f"quiet: uncommitted work saved in {ref}", file=sys.stderr)
+    except (RuntimeError, OSError) as e:
+        print(f"quiet: could not save the uncommitted work: {e}", file=sys.stderr)
 
 
 def run(slot, cmd):
     began = time.time()
-    with open(f"/tmp/halopdf-{slot}-{os.getuid()}.lock", "w") as lock:
-        take(lock, slot)
+    if slot == "build":
+        save_work()
+    slots = ("build", "test") if MEASURE else (slot,)
+    locks = [open(f"/tmp/halopdf-{name}-{os.getuid()}.lock", "w") for name in slots]
+    try:
+        if long_task(slot, cmd):
+            take_when_away(locks)
+        else:
+            take(locks[0], slot)
         waited, began = time.time() - began, time.time()
         present = not away()
         if slot == "build":
+            if waited > 60:
+                save_work()  # what is compiled now, after the wait
             seed()
             prune()
             free = shutil.disk_usage(TREE).free
@@ -147,13 +198,16 @@ def run(slot, cmd):
                 return 75
         busy = foreign_cargo()
         jobs = "2" if busy else "4" if present else FULL
-        threads = "4" if slot == "test" and jobs == FULL and building() else jobs
+        threads = "4" if slot == "test" and jobs == FULL and not MEASURE and building() else jobs
         env = dict(os.environ, HALO_QUIET="1", CARGO_BUILD_JOBS=jobs, RUST_TEST_THREADS=threads,
                    CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0",
                    CRAFT_FONTS_DIR=TREE + "/craft-fonts", HALOPDF_MODELS=TREE + "/assets/models",
                    CRAFT_I18N_DIR=os.path.dirname(TREE) + "/craft-i18n")
         env.pop("CARGO_INCREMENTAL", None)  # Cargo.toml decides: our crates incremental, dependencies not
         rc = subprocess.run(["nice", "-n", "10", *cmd], env=env).returncode
+    finally:
+        for lock in locks:
+            lock.close()
     print(f"quiet: {slot}, waited {waited:.0f}s, ran {time.time() - began:.0f}s, jobs {jobs}", file=sys.stderr)
     return rc
 

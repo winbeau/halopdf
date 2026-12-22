@@ -1,35 +1,117 @@
-"""runtests.py <repo> <cargo-json> <outdir> [jobs]: run every test binary, record each test's outcome."""
-import json,os,re,subprocess,sys,time,collections
+"""runtests.py <repo> <cargo-json> <outdir> [jobs]: run every test program and record each test's outcome.
+
+The interface tests (`ui-egui`'s `it`) take as long as all the others together, so they run first, alone, with every
+thread quiet.py allows; the others follow, `jobs` at a time, sharing the threads.
+Started again with the same <outdir> after a crash or a reboot, it skips what already passed in the same build: the
+same program file, run on the same working tree. A test that failed before the restart and passes after it is recorded
+as flaky, and compare.py reports it.
+"""
+import collections, hashlib, json, os, re, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
-repo,js,out=sys.argv[1:4]; jobs=int(sys.argv[4]) if len(sys.argv)>4 else 2
-threads=str(max(1,int(os.environ.get('RUST_TEST_THREADS','4'))//jobs))  # quiet.py sets the total
-os.makedirs(out,exist_ok=True); bins={}
-for l in open(js):
-    try: m=json.loads(l)
-    except: continue
-    if m.get('reason')=='compiler-artifact' and m.get('executable') and m['profile']['test']:
-        d=os.path.dirname(m['manifest_path']); k=os.path.relpath(d,repo)+'::'+m['target']['kind'][0]+'::'+m['target']['name']; bins[k]=(m['executable'],d)
-def run(kv):
-    k,(exe,d)=kv; t=time.time(); log=out+'/'+re.sub(r'[/:]+','_',k)+'.log'
-    env=dict(os.environ,CARGO_MANIFEST_DIR=d,RUST_BACKTRACE='0',CARGO=os.path.expanduser('~/.cargo/bin/cargo'))
-    env['PATH']=os.path.dirname(os.path.dirname(exe))+':'+env['PATH']
-    with open(log,'w') as f:
-        try: rc=subprocess.run([exe,'--test-threads',threads],cwd=d,env=env,stdout=f,stderr=subprocess.STDOUT,stdin=subprocess.DEVNULL,timeout=1500).returncode
-        except subprocess.TimeoutExpired: rc='timeout'
-    s=open(log,errors='replace').read(); r={}
-    for m in re.finditer(r'^test (.+?)(?: - should panic)? \.\.\. (?:.*?)(ok|FAILED|ignored)\b',s,re.M): r[m.group(1)]=m.group(2)
-    f=re.search(r'\nfailures:\n((?:    \S.*\n)+)\ntest result',s)
-    if f:
-        for x in f.group(1).split('\n'):
-            if x.strip(): r[x.strip()]='FAILED'
-    sm=re.search(r'test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored',s)
-    return k,dict(rc=rc,secs=round(time.time()-t,1),tests=r,sum=[int(x) for x in sm.groups()] if sm else None)
-res={}
-with ThreadPoolExecutor(jobs) as ex:
-    for k,v in ex.map(run,sorted(bins.items(),key=lambda kv:-os.path.getsize(kv[1][0]))): res[k]=v; json.dump(res,open(out+'/results.json','w'))
-c=[sum((v['sum'] or [0,0,0])[i] for v in res.values()) for i in range(3)]
-with open(out+'/summary.txt','w') as f:
-    print('binaries',len(res),'passed',c[0],'failed',c[1],'ignored',c[2],file=f)
-    for k,v in res.items():
-        if v['rc']!=0: print('RC',v['rc'],k,v['sum'],[t for t,o in v['tests'].items() if o=='FAILED'],file=f)
-    print('slowest',sorted(((v['secs'],k) for k,v in res.items()),reverse=True)[:8],file=f)
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True
+import snapshot
+
+repo, cargo_json, out = sys.argv[1:4]
+jobs = int(sys.argv[4]) if len(sys.argv) > 4 else 2
+THREADS = max(1, int(os.environ.get("RUST_TEST_THREADS", "4")))  # quiet.py sets the total
+ALONE = "crates/ui-egui::test::it"
+TREE = snapshot.tree(repo)
+
+
+def programs():
+    found = {}
+    for line in open(cargo_json):
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
+            folder = os.path.dirname(m["manifest_path"])
+            key = f"{os.path.relpath(folder, repo)}::{m['target']['kind'][0]}::{m['target']['name']}"
+            found[key] = (m["executable"], folder)
+    return found
+
+
+def outcomes(text):
+    """Each test's outcome in the output of a test program."""
+    r = {}
+    for m in re.finditer(r"^test (.+?)(?: - should panic)? \.\.\. (?:.*?)(ok|FAILED|ignored)\b", text, re.M):
+        r[m.group(1)] = m.group(2)
+    failures = re.search(r"\nfailures:\n((?:    \S.*\n)+)\ntest result", text)
+    for name in failures.group(1).split("\n") if failures else []:
+        if name.strip():
+            r[name.strip()] = "FAILED"
+    return r
+
+
+def run(key, exe, folder, threads):
+    name = f"{out}/{re.sub(r'[/:]+', '_', key)}"
+    build = f"{hashlib.sha256(open(exe, 'rb').read()).hexdigest()} {TREE}"
+    try:
+        state = json.load(open(name + ".state.json"))
+    except (OSError, ValueError):
+        state = {}
+    if state.get("build") != build:
+        state = {"build": build, "tests": {}, "failed": [], "crashes": []}
+    elif state.get("record"):
+        return state["record"]
+    elif os.path.exists(name + ".log"):  # a run of this build that did not finish
+        state["tests"] |= outcomes(open(name + ".log", errors="replace").read())
+        state["failed"] = sorted({*state["failed"], *(t for t, o in state["tests"].items() if o == "FAILED")})
+        os.replace(name + ".log", name + ".before-restart.log")
+    json.dump(state, open(name + ".state.json", "w"))
+    passed = [t for t, o in state["tests"].items() if o == "ok"]
+    env = dict(os.environ, CARGO_MANIFEST_DIR=folder, RUST_BACKTRACE="0", CARGO=os.path.expanduser("~/.cargo/bin/cargo"))
+    env["PATH"] = os.path.dirname(os.path.dirname(exe)) + ":" + env["PATH"]
+    skip = ["--exact", *(a for t in passed for a in ("--skip", t))] if passed else []
+    began = time.time()
+    with open(name + ".log", "w") as f:
+        try:
+            rc = subprocess.run([exe, "--test-threads", str(threads), *skip], cwd=folder, env=env, stdout=f,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=1500).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
+    text = open(name + ".log", errors="replace").read()
+    now = outcomes(text)
+    m = re.search(r"test result: \w+\. (\d+) passed; (\d+) failed; (\d+) ignored", text)
+    tests = {t: "ok" for t in passed} | now
+    count = collections.Counter(tests.values())
+    record = dict(rc=rc, secs=round(time.time() - began, 1), tests=tests, sum=None, resumed=len(passed),
+                  flaky=[t for t in state["failed"] if tests.get(t) == "ok"], crashes=state["crashes"])
+    if m:
+        record["sum"] = [int(m[1]) + len(passed), int(m[2]), int(m[3])]
+        record["unread"] = sum(record["sum"]) - sum(count.values())  # results the patterns above did not find
+    if rc == 0 and m:
+        state["record"] = record
+    elif not m:
+        state["crashes"].append(rc)
+    json.dump(state, open(name + ".state.json", "w"))
+    return record
+
+
+os.makedirs(out, exist_ok=True)
+found, results = programs(), {}
+
+
+def keep(key, record):
+    results[key] = record
+    json.dump(results, open(out + "/results.json", "w"))
+
+
+if ALONE in found:
+    keep(ALONE, run(ALONE, *found.pop(ALONE), THREADS))
+with ThreadPoolExecutor(jobs) as pool:
+    order = sorted(found, key=lambda k: -os.path.getsize(found[k][0]))
+    for key, record in zip(order, pool.map(lambda k: run(k, *found[k], max(1, THREADS // jobs)), order)):
+        keep(key, record)
+total = [sum((v["sum"] or [0, 0, 0])[i] for v in results.values()) for i in range(3)]
+with open(out + "/summary.txt", "w") as f:
+    print("binaries", len(results), "passed", total[0], "failed", total[1], "ignored", total[2], file=f)
+    for key, v in results.items():
+        if v["rc"] != 0:
+            print("RC", v["rc"], key, v["sum"], [t for t, o in v["tests"].items() if o == "FAILED"], file=f)
+        if v["resumed"]:
+            print("resumed", key, v["resumed"], "tests had passed before the restart", file=f)
+    print("slowest", sorted(((v["secs"], k) for k, v in results.items()), reverse=True)[:8], file=f)
