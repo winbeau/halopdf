@@ -50,3 +50,15 @@
 @plural	{n} form field, with its value, on every page: {names}|{n} form fields, with their values, on every page: {names}	{n} 个表单域及其内容，各页上的都会删除：{names}
 @plural	{n} whole picture, because it can't be cut|{n} whole pictures, because they can't be cut	{n} 张图片会整张删除，因为无法只裁掉一部分
 @plural	{n} drawing that loses something beside the marks|{n} drawings that lose something beside the marks	{n} 个图形，标记旁边的部分也会少掉一些
+
+# The offer to recover documents after a crash, and how long ago they were autosaved.
+	Recover Unsaved Work	恢复未保存的更改
+	“{name}” has unsaved changes from an earlier run, autosaved {age}.	“{name}”有之前运行时未保存的更改，自动保存时间：{age}。
+	Apply to All	应用到全部
+	Just now	刚刚
+	Yesterday	昨天
+@plural	{n} minute ago|{n} minutes ago	{n} 分钟前
+@plural	{n} hour ago|{n} hours ago	{n} 小时前
+@plural	{n} day ago|{n} days ago	{n} 天前
+@plural	{n} month ago|{n} months ago	{n} 个月前
+@plural	{n} year ago|{n} years ago	{n} 年前

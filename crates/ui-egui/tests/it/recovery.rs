@@ -291,6 +291,59 @@ fn encrypted(bytes: Vec<u8>, password: &str) -> Vec<u8> {
     halopdf_cos::write_full(&doc, &Default::default()).unwrap()
 }
 
+/// The offer is what a user goes by to keep or drop unsaved work, so with a Chinese interface none of it may be in
+/// English: for a copy of any age, a protected one, and while several documents wait.
+#[test]
+fn the_recovery_offer_is_all_in_chinese() {
+    if crate::support::skip_without_catalogs("the_recovery_offer_is_all_in_chinese") {
+        return;
+    }
+    const HOUR: u64 = 60 * 60;
+    const DAY: u64 = 24 * HOUR;
+    let dir = folder("chinese");
+    for _ in 0..2 {
+        crashed_session(&dir, encrypted(fixture(2), "pw"), Some("pw"), None);
+    }
+    assert_eq!(leftovers(&dir).len(), 2);
+    let ages = [
+        (5, "刚刚"),
+        (65, "1 分钟前"),
+        (5 * 60 + 5, "5 分钟前"),
+        (3 * HOUR + 5, "3 小时前"),
+        (30 * HOUR, "昨天"),
+        (3 * DAY + 5, "3 天前"),
+        (70 * DAY, "2 个月前"),
+        (800 * DAY, "2 年前"),
+    ];
+    for (seconds, age) in ages {
+        // A copy is as old as the file that describes it.
+        let saved = std::time::SystemTime::now() - std::time::Duration::from_secs(seconds);
+        for entry in leftovers(&dir) {
+            std::fs::File::options().write(true).open(dir.join(format!("{}.json", entry.key))).unwrap().set_modified(saved).unwrap();
+        }
+        let (mut app, _rig) = new_app(&dir);
+        app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap();
+        let mut h = harness_of(app);
+        if let Ok(path) = std::env::var("HALOPDF_RECOVERY_SHOT") {
+            h.render().unwrap().save(path).unwrap();
+        }
+        let dialog = h.get_by_role_and_label(Role::Dialog, "恢复未保存的更改");
+        let inside = dialog.children_recursive();
+        let texts: Vec<String> = std::iter::once(dialog)
+            .chain(inside)
+            .flat_map(|node| [node.accesskit_node().label(), node.accesskit_node().value(), node.accesskit_node().description()])
+            .flatten()
+            .collect();
+        for told in [format!("“work.pdf”有之前运行时未保存的更改，自动保存时间：{age}。").as_str(), "受密码保护", "应用到全部", "放弃", "恢复"]
+        {
+            assert!(texts.iter().any(|text| text == told), "{told} is not in {texts:?}");
+        }
+        for text in &texts {
+            assert!(!text.replace("work.pdf", "").contains(|c: char| c.is_ascii_alphabetic()), "{text:?} is not in Chinese");
+        }
+    }
+}
+
 /// Types `password` into the password prompt and submits it.
 fn type_password(h: &mut Harness<'static, HaloPdfApp>, password: &str) {
     // The prompt is laid out in the pass after the one that set it.
