@@ -139,7 +139,7 @@ impl crate::structure::Structure for Builder {
         false
     }
     fn decoded(&self, stream: &Stream, max: usize) -> Result<Vec<u8>, String> {
-        stream.decoded_within(max).map_err(|e| e.to_string())
+        crate::structure::decoded(stream, max)
     }
 }
 

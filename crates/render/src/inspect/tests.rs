@@ -1,4 +1,5 @@
 use super::*;
+use crate::structure::decoded;
 use crate::test_pdf::{Builder, dict, hex, id, ints, open, string};
 
 /// A stream of `data` compressed with Flate and decoded through `params`, as an image or content
@@ -15,19 +16,22 @@ fn png_params(columns: i64) -> Dict {
 
 #[test]
 fn png_predictor_rows_longer_than_the_data_are_refused_before_allocating() {
-    // A fuzzed `/Columns 4294967295` allocated two 4 GiB rows before reading any data. A row
-    // that cannot fit in the data is not allocated.
-    let decoded = predicted(&[2, 0, 0, 0], png_params(4_294_967_295)).decoded_within(64 << 20);
-    assert!(decoded.as_ref().is_ok_and(|d| d.len() <= 4) || decoded.is_err(), "{decoded:?}");
+    // A fuzzed `/Columns 4294967295` allocated two 4 GiB rows before reading any data. Rows are
+    // as long as the data at most, so what there is of the row decodes; `i64::MAX / 8` columns,
+    // whose row no machine could allocate, decode the same.
+    for columns in [4_294_967_295, i64::MAX / 8] {
+        let decoded = decoded(&predicted(&[2, 7, 8, 9], png_params(columns)), 64 << 20);
+        assert_eq!(decoded.unwrap(), [7, 8, 9], "{columns} columns");
+    }
     // A real frame still decodes: two 3-byte rows, the second Up-filtered.
     assert_eq!(predicted(&[0, 1, 2, 3, 2, 1, 1, 1], png_params(3)).decoded_within(64).unwrap(), [1, 2, 3, 2, 3, 4]);
 }
 
 #[test]
 fn empty_png_predictor_frames_do_not_allocate_rows() {
-    // An empty frame needs no rows regardless of the declared width.
-    let decoded = predicted(&[], png_params(i64::MAX)).decoded_within(64 << 20);
-    assert!(decoded.as_ref().is_ok_and(Vec::is_empty) || decoded.is_err(), "{decoded:?}");
+    // An empty frame needs no rows regardless of the declared width: a row this wide cannot be
+    // reserved, so allocating one would abort.
+    assert!(decoded(&predicted(&[], png_params(i64::MAX / 8)), 64 << 20).unwrap().is_empty());
 }
 
 fn tiff_predictor_stream(data: &[u8], columns: i64, colors: i64, bits: i64) -> halopdf_cos::Stream {
@@ -38,19 +42,20 @@ fn tiff_predictor_stream(data: &[u8], columns: i64, colors: i64, bits: i64) -> h
 fn tiff_subbyte_predictor_row_width_overflow_is_refused() {
     // Each multiplication overflows before any scratch allocation.
     for bits in [1, 2, 4] {
-        let decoded = tiff_predictor_stream(&[0; 64], i64::MAX, 3, bits).decoded_within(64);
-        assert!(decoded.as_ref().is_ok_and(|d| d.len() <= 64) || decoded.is_err(), "{bits}-bit row: {decoded:?}");
+        let refused = decoded(&tiff_predictor_stream(&[0; 64], i64::MAX, 3, bits), 64).unwrap_err();
+        assert!(refused.contains("Columns 9223372036854775807 too large"), "{bits}-bit row: {refused}");
     }
 }
 
 #[test]
 fn tiff_subbyte_predictor_scratch_is_bounded_by_available_samples() {
-    // 1/2-bit row widths fit usize on 32- and 64-bit hosts, with any number of colours: the
-    // scratch is bounded by the samples there are, not by what the parameters ask for.
+    // The scratch once took its size from `/Colors`. More than 255 is refused; up to
+    // that, a row of one pixel has no preceding pixel, so the data comes back as it is.
     for bits in [1, 2] {
         let data = vec![0b1010_0110; 64];
-        let decoded = tiff_predictor_stream(&data, 1, i64::try_from(isize::MAX).unwrap(), bits).decoded_within(64);
-        assert!(decoded.as_ref().is_ok_and(|d| d.len() <= 64) || decoded.is_err(), "{bits}-bit row: {decoded:?}");
+        let refused = decoded(&tiff_predictor_stream(&data, 1, i64::try_from(isize::MAX).unwrap(), bits), 64).unwrap_err();
+        assert!(refused.contains("invalid Colors"), "{bits}-bit row: {refused}");
+        assert_eq!(decoded(&tiff_predictor_stream(&data, 1, 255, bits), 64).unwrap(), data, "{bits}-bit row");
     }
 }
 
@@ -875,6 +880,41 @@ fn attachments_of_both_kinds_are_listed_and_extracted() {
             substitution: Some(halopdf_fonts::fallback::Why::NamedStandard14.note().into()),
         }]
     );
+}
+
+/// An attachment none of which can be decoded is an error saying why, not an empty file; one
+/// damaged further on gives the part before the damage, and one that is empty is empty.
+#[test]
+fn an_attachment_that_cannot_be_decoded_is_not_an_empty_file() {
+    let extract = |file: halopdf_cos::Stream| {
+        let mut doc = Builder::new("1.7");
+        doc.set(id(1), dict! { "Type" => "Catalog", "Pages" => id(2), "Names" => dict! { "EmbeddedFiles" => id(3) } });
+        doc.set(id(2), dict! { "Type" => "Pages", "Kids" => Vec::<Object>::new(), "Count" => 0 });
+        let spec = dict! { "Type" => "Filespec", "F" => string("a.txt"), "EF" => dict! { "F" => id(4) } };
+        doc.set(id(3), dict! { "Names" => vec![string("a.txt"), Object::Dict(spec)] });
+        doc.set(id(4), Object::Stream(file));
+        doc.trailer.set("Root", id(1));
+        let attachment = Attachment {
+            name: "a.txt".into(),
+            description: None,
+            has_description: false,
+            size: None,
+            declared_size: None,
+            source: AttachmentSource::Document { key: "a.txt".into() },
+        };
+        attachment_data(&doc.build(), None, &attachment)
+    };
+    let refused = extract(tiff_predictor_stream(b"the file", i64::MAX, 3, 8)).unwrap_err();
+    assert!(refused.contains("Columns 9223372036854775807 too large"), "{refused}");
+    let mut garbage = halopdf_cos::Stream::flate(Dict::new(), b"the file");
+    garbage.raw = b"not deflate data".to_vec().into();
+    assert!(extract(garbage).is_err());
+    let text: Vec<u8> = (0..20_000u32).flat_map(|n| n.wrapping_mul(2_654_435_761).to_le_bytes()).collect();
+    let mut cut = halopdf_cos::Stream::flate(Dict::new(), &text);
+    cut.raw = cut.raw[..cut.raw.len() / 2].to_vec().into();
+    let part = extract(cut).unwrap();
+    assert!(!part.is_empty() && text.starts_with(&part), "{} of {} bytes", part.len(), text.len());
+    assert_eq!(extract(halopdf_cos::Stream::flate(Dict::new(), b"")).unwrap(), b"");
 }
 
 const LAYERS: &[u8] = b"%PDF-1.7

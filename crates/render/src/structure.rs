@@ -333,8 +333,19 @@ impl Structure for LazyStructure {
         slot.1.get_or_init(|| self.load(id.num)).as_deref()
     }
     fn decoded(&self, stream: &Stream, max: usize) -> Result<Vec<u8>, String> {
-        self.source.with_direct_parms(stream).decoded_within(max).map_err(|e| e.to_string())
+        decoded(&self.source.with_direct_parms(stream), max)
     }
+}
+
+/// `stream`'s data, at most `max` bytes. Damaged data gives what decoded before the damage, as in
+/// other viewers. When that is nothing, the damage is the answer: an attachment that can't be
+/// decoded must not be saved as an empty file.
+pub(crate) fn decoded(stream: &Stream, max: usize) -> Result<Vec<u8>, String> {
+    let data = stream.decoded_within(max).map_err(|e| e.to_string())?;
+    if data.is_empty() && !stream.raw.is_empty() {
+        return stream.decoded_strict_within(max).map_err(|e| e.to_string());
+    }
+    Ok(data)
 }
 
 /// Nesting the walks below follow: past the parser's own limit, so every parsed object is
