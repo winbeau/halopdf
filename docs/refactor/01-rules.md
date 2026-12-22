@@ -24,7 +24,8 @@
 docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 ```
 
-  所有工作树合起来，同一时间只有一个编译和一个测试在跑，其余排队。以低优先级运行，用 4 个作业；用户 5 分钟没碰电脑时用 8 个（这时测试在编译旁边只开 4 个线程）；发现别的项目在编译时降到 2 个。`cargo test` 会自动拆成编译和运行两步。排队可能要等很久，用后台命令等着，不要绕过它。
+  所有工作树合起来，同一时间只有一个编译和一个测试在跑，其余排队。以低优先级运行，用 4 个作业；用户 5 分钟没碰电脑时用满全部核心（这时测试在编译旁边只开 4 个线程）；发现别的项目在编译时降到 2 个。`cargo test` 会自动拆成编译和运行两步。排队可能要等很久，用后台命令等着，不要绕过它。
+  主线（F3、U 系列）排在前面；`dist/queue-low.txt` 里列出的工作树（T、W、A1）只在主线不排队时编译。
   2026-12-21 曾因为几个 cargo 各开 4 个作业同时编译，12 个核心全满，用户的电脑卡死，所以有这条。
 
 - 字体、模型、翻译不在 git 里，工作树里看不到。`quiet.py` 会设置 `CRAFT_FONTS_DIR`、`HALOPDF_MODELS`、`CRAFT_I18N_DIR` 指回主目录，不用自己设。
@@ -43,6 +44,8 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
   `ui-egui`（最慢的那个）做增量；`quiet.py` 每次编译前删掉 3 小时没用过的增量数据，剩余空间不到 20 GB 时删掉 15 分钟没用过的。
   不要设 `CARGO_INCREMENTAL`，也不要用 `--profile low-disk`。
 - 新工作树第一次编译时，`quiet.py` 从主目录克隆 `target`，不占额外空间；没改过的依赖直接复用，自有 crate 一定重编。
+- 改同一个 crate 的任务放在同一个工作树里依次做，不各开一个。
+- 依赖有增减时，在工作树里运行 `docs/refactor/tools/unify.py` 并提交 `crates/build-unify`，原因见 [03-build-speed.md](03-build-speed.md)。
 - 先 `cargo check`，攒一批改动再编译测试、跑测试；只跑相关的测试（按名字过滤），不要每改一处就跑整组。
 - 临时脚本、日志、样张放在工作树外的临时目录，不放进 `target/`：`cargo clean` 会删掉它们。清理前先列出要删的东西。
 - 平时只跑改动涉及的 crate：`cargo clippy -p <crate> --all-targets --offline -- -D warnings`、`cargo test -p <crate> --offline`、`cargo fmt --all --check`。
