@@ -2,10 +2,15 @@
 //! whose footprint intersects a region is set to zero (no ink for image masks), and the result is
 //! written as a new image, Flate, or for a one-bit image of one component Group 4, or JBIG2 when it
 //! was JBIG2, whichever is smallest; the original object is untouched (other pages may use it).
+//! A JPEG stays one: only its blocks with covered pixels are coded again ([`craft_jpeg::clear`]).
 //! CCITT fax and JBIG2 images decode through `ImageBudget::decode`, but for Group 3 on
 //! bytes, which HaloPDF's renderer may draw as other rows, and a JBIG2 page of other rows than the
-//! image's. Images whose codec HaloPDF can't decode (DCT, JPX), and those, return `None`, and the
-//! caller removes the whole image instead; that is fail-closed.
+//! image's. Images whose codec HaloPDF can't decode (JPX), JPEGs that are damaged or of another
+//! size than the image's, and those, return `None`, and the caller removes the whole image instead;
+//! that is fail-closed. An image's masks are cleared with it ([`clear_masks`]).
+
+use std::borrow::Cow;
+use std::ops::Range;
 
 use halopdf_content::{Matrix, overlaps};
 use halopdf_cos::{Dict, Document, ImageBudget, Object, Stream};
@@ -46,25 +51,14 @@ pub(crate) fn clear(doc: &Document, s: &Stream, ctm: &Matrix, rects: &[[f64; 4]]
 }
 
 fn decode_and_clear(doc: &Document, s: &Stream, ctm: &Matrix, rects: &[[f64; 4]], budget: &mut ImageBudget) -> Option<Option<Stream>> {
-    // Separate masks can retain the original image data.
-    if s.dict.contains(b"SMask") || s.dict.contains(b"Mask") {
-        return None;
+    if let Some(at) = jpeg_filter(s) {
+        return clear_jpeg(doc, s, at, ctm, rects, budget);
     }
-    let supported = |n: &[u8]| {
-        matches!(
-            n,
-            b"FlateDecode" | b"Fl" | b"LZWDecode" | b"LZW" | b"ASCII85Decode" | b"A85" | b"ASCIIHexDecode" | b"AHx" | b"RunLengthDecode" | b"RL"
-        )
-    };
     // A CCITT fax or JBIG2 image (its last filter) decodes through `ImageBudget::decode`,
     // after the filters before it, so a scan stored as Group 4 or JBIG2 is cleared like any other
     // image.
     let fax = |f: &Object| f.as_name().is_some_and(|n| matches!(n, b"CCITTFaxDecode" | b"CCF"));
     let jbig2 = |f: &Object| f.as_name() == Some(b"JBIG2Decode".as_slice());
-    let readable = |f: &Object| f.as_name().is_some_and(supported);
-    // `/Crypt` was undone when the object was loaded (ISO 32000-2 §7.4.10), and decoding leaves it
-    // out wherever it stands.
-    let crypt = |f: &Object| f.as_name() == Some(b"Crypt".as_slice());
     let (ok, is_fax, is_jbig2) = match s.dict.get(b"Filter") {
         None => (true, false, false),
         Some(f @ Object::Name(_)) => (readable(f) || crypt(f) || fax(f) || jbig2(f), fax(f), jbig2(f)),
@@ -135,41 +129,30 @@ fn decode_and_clear(doc: &Document, s: &Stream, ctm: &Matrix, rects: &[[f64; 4]]
     } else {
         false
     };
-    let mut cleared = 0usize;
-    for j in 0..h {
-        // Image space has its origin at the bottom left; row 0 is at the top.
-        let v0 = 1.0 - (j + 1) as f64 / h as f64;
-        let v1 = 1.0 - j as f64 / h as f64;
-        let row_box = ctm.bbox([0.0, v0, 1.0, v1]);
-        if !rects.iter().any(|r| overlaps(*r, row_box, 0.0)) {
-            continue;
-        }
-        for i in 0..w {
-            let u0 = i as f64 / w as f64;
-            let u1 = (i + 1) as f64 / w as f64;
-            // The bounding box may cover extra pixels for a rotated or skewed image; that
-            // conservative over-clear prevents a touched sample surviving in the file.
-            let pixel_box = ctm.bbox([u0, v0, u1, v1]);
-            if !rects.iter().any(|r| overlaps(*r, pixel_box, 0.0)) {
-                continue;
-            }
-            cleared += 1;
-            // `bytes * 8` fits, and every bit index is below it, so this arithmetic can't overflow.
-            let start = j * row_bits + i * bits_per_pixel;
-            for bit in start..start + bits_per_pixel {
-                let (byte, shift) = (bit / 8, 7 - bit % 8);
-                let b = data.get_mut(byte)?;
-                if clear_bit {
-                    *b |= 1 << shift;
-                } else {
-                    *b &= !(1 << shift);
-                }
+    let mut cleared = false;
+    covered(ctm, rects, w, h, |j, columns| {
+        cleared = true;
+        // `bytes * 8` fits, and every bit index is below it, so this arithmetic can't overflow.
+        for bit in j * row_bits + columns.start * bits_per_pixel..j * row_bits + columns.end * bits_per_pixel {
+            let (byte, shift) = (bit / 8, 7 - bit % 8);
+            let b = data.get_mut(byte)?;
+            if clear_bit {
+                *b |= 1 << shift;
+            } else {
+                *b &= !(1 << shift);
             }
         }
-    }
-    if cleared == 0 {
+        Some(())
+    })?;
+    if !cleared {
         return Some(None);
     }
+    Some(Some(smallest(dict_without_data(doc, s), &data, w, h, ncomp == 1 && bpc == 1, is_jbig2)))
+}
+
+/// `s`'s dictionary for a cleared copy: without what described its data, and without `/Alternates`,
+/// which show the picture as it was.
+fn dict_without_data(doc: &Document, s: &Stream) -> Dict {
     let mut dict = s.dict.clone();
     for key in [b"Length".as_slice(), b"DecodeParms", b"DP", b"Alternates"] {
         dict.remove(key);
@@ -179,7 +162,184 @@ fn decode_and_clear(doc: &Document, s: &Stream, ctm: &Matrix, rects: &[[f64; 4]]
         dict.remove(b"FFilter");
         dict.remove(b"FDecodeParms");
     }
-    Some(Some(smallest(dict, &data, w, h, ncomp == 1 && bpc == 1, is_jbig2)))
+    dict
+}
+
+/// Calls `each` with every run of pixels a region touches of a `w` × `h` image drawn with `ctm`: the
+/// row, counted from the top, and the columns. Stops when `each` gives `None`.
+fn covered(ctm: &Matrix, rects: &[[f64; 4]], w: usize, h: usize, mut each: impl FnMut(usize, Range<usize>) -> Option<()>) -> Option<()> {
+    for j in 0..h {
+        // Image space has its origin at the bottom left; row 0 is at the top.
+        let v0 = 1.0 - (j + 1) as f64 / h as f64;
+        let v1 = 1.0 - j as f64 / h as f64;
+        let row_box = ctm.bbox([0.0, v0, 1.0, v1]);
+        if !rects.iter().any(|r| overlaps(*r, row_box, 0.0)) {
+            continue;
+        }
+        let mut from = None;
+        for i in 0..w {
+            let u0 = i as f64 / w as f64;
+            let u1 = (i + 1) as f64 / w as f64;
+            // The bounding box may cover extra pixels for a rotated or skewed image; that
+            // conservative over-clear prevents a touched sample surviving in the file.
+            let pixel_box = ctm.bbox([u0, v0, u1, v1]);
+            if rects.iter().any(|r| overlaps(*r, pixel_box, 0.0)) {
+                from.get_or_insert(i);
+            } else if let Some(from) = from.take() {
+                each(j, from..i)?;
+            }
+        }
+        if let Some(from) = from {
+            each(j, from..w)?;
+        }
+    }
+    Some(())
+}
+
+/// A filter whose data can be read without an image codec.
+fn readable(f: &Object) -> bool {
+    f.as_name().is_some_and(|n| {
+        matches!(
+            n,
+            b"FlateDecode" | b"Fl" | b"LZWDecode" | b"LZW" | b"ASCII85Decode" | b"A85" | b"ASCIIHexDecode" | b"AHx" | b"RunLengthDecode" | b"RL"
+        )
+    })
+}
+
+/// `/Crypt` was undone when the object was loaded (ISO 32000-2 §7.4.10), and decoding leaves it
+/// out wherever it stands.
+fn crypt(f: &Object) -> bool {
+    f.as_name() == Some(b"Crypt".as_slice())
+}
+
+/// The filters of `s` as a list, however they are given.
+fn filter_list(s: &Stream) -> &[Object] {
+    match s.dict.get(b"Filter") {
+        Some(Object::Array(a)) => a,
+        Some(f) => std::slice::from_ref(f),
+        None => &[],
+    }
+}
+
+/// Where in its filters `s` has its image codec, when that is JPEG behind filters that can be read.
+fn jpeg_filter(s: &Stream) -> Option<usize> {
+    let filters = filter_list(s);
+    let at = filters.iter().rposition(|f| !crypt(f))?;
+    let jpeg = matches!(filters.get(at)?.as_name(), Some(b"DCTDecode" | b"DCT"));
+    (jpeg && filters.get(..at)?.iter().all(|f| crypt(f) || readable(f))).then_some(at)
+}
+
+/// [`decode_and_clear`] for a JPEG, its codec the filter `at`. Whatever its colour space, the
+/// covered samples are stored as zero and the blocks around them keep their data; the thumbnails
+/// and other segments a file can carry are left out.
+fn clear_jpeg(doc: &Document, s: &Stream, at: usize, ctm: &Matrix, rects: &[[f64; 4]], budget: &mut ImageBudget) -> Option<Option<Stream>> {
+    let side = |key: &[u8]| u32::try_from(s.dict.int(key)?).ok();
+    let (w, h) = (side(b"Width")?, side(b"Height")?);
+    let pixels = u64::from(w) * u64::from(h);
+    // A stencil mask holds one bit a pixel, which JPEG doesn't.
+    if pixels == 0 || pixels > MAX_PIXELS || matches!(s.dict.get(b"ImageMask"), Some(Object::Bool(true))) {
+        return None;
+    }
+    let mut spans = Vec::new();
+    covered(ctm, rects, usize::try_from(w).ok()?, usize::try_from(h).ok()?, |row, columns| {
+        let columns = u32::try_from(columns.start).ok()?..u32::try_from(columns.end).ok()?;
+        spans.push(craft_jpeg::Span { row: u32::try_from(row).ok()?, columns });
+        Some(())
+    })?;
+    if spans.is_empty() {
+        return Some(None);
+    }
+    let (data, transform) = jpeg_data(doc, s, at, pixels, budget)?;
+    // What is no JPEG at all can't be cleared however much is left, so it doesn't pay: past the
+    // allowance it would stop a run that nothing else is wrong with.
+    if !data.starts_with(&[0xFF, 0xD8]) {
+        return None;
+    }
+    if !budget.pay_jpeg(pixels.saturating_mul(4), &data) {
+        return None;
+    }
+    let mut limits = craft_jpeg::Limits::default();
+    limits.max_pixels = pixels;
+    let cleared = craft_jpeg::clear(&data, &limits, (w, h), &spans, transform).ok()??;
+    let mut dict = dict_without_data(doc, s);
+    dict.set(b"Filter".to_vec(), Object::name("DCTDecode"));
+    if let Some(transform) = transform {
+        let mut parms = Dict::new();
+        parms.set(b"ColorTransform".to_vec(), Object::Int(i64::from(transform)));
+        dict.set(b"DecodeParms".to_vec(), Object::Dict(parms));
+    }
+    Some(Some(Stream::from_raw(dict, cleared)))
+}
+
+/// The JPEG file in `s`, which its filters before `at` leave, and the `/ColorTransform` its
+/// parameters give; `None` when either can't be told for certain.
+fn jpeg_data<'s>(doc: &Document, s: &'s Stream, at: usize, pixels: u64, budget: &mut ImageBudget) -> Option<(Cow<'s, [u8]>, Option<u8>)> {
+    let filters = filter_list(s);
+    let parms = s.dict.get(b"DecodeParms").map(|p| crate::globals::followed(doc, p));
+    let parms: Vec<Object> = match parms.as_deref() {
+        None | Some(Object::Null) => Vec::new(),
+        Some(Object::Array(a)) => a.to_vec(),
+        // One dictionary goes with one filter (ISO 32000-2 §7.3.8.2, table 5).
+        Some(d @ Object::Dict(_)) if filters.len() == 1 => vec![d.clone()],
+        Some(_) => return None,
+    };
+    let transform = match parms.get(at).map(|p| crate::globals::followed(doc, p)).as_deref() {
+        None | Some(Object::Null) => None,
+        Some(Object::Dict(d)) => match d.get(b"ColorTransform").map(|t| crate::globals::followed(doc, t)).as_deref() {
+            None | Some(Object::Null) => None,
+            Some(Object::Int(t)) => Some(u8::try_from(*t).ok()?),
+            Some(_) => return None,
+        },
+        Some(_) => return None,
+    };
+    let before = filters.get(..at)?;
+    if before.iter().all(crypt) {
+        return Some((Cow::Borrowed(&s.raw), transform));
+    }
+    let mut dict = Dict::new();
+    dict.set(b"Filter".to_vec(), Object::Array(before.to_vec()));
+    dict.set(b"DecodeParms".to_vec(), Object::Array(parms.into_iter().take(at).collect()));
+    // Four samples a pixel, three bytes for each as in `decode_and_clear`, and a megabyte for the
+    // segments before them.
+    let allowance = usize::try_from(pixels.checked_mul(12)?.checked_add(1 << 20)?).ok()?;
+    let data = budget.decode_filters(doc, &Stream { dict, raw: s.raw.clone() }, allowance).ok()?;
+    Some((Cow::Owned(data), transform))
+}
+
+/// Cleared copies of the soft mask and the stencil mask of image `s`, which cover the same square,
+/// with the keys that name them: a mask has the outline of what it lets through, and can hold the
+/// whole picture. What is cleared doesn't paint, or is drawn from the image's own cleared pixels.
+/// `Err(())` when one can't be cleared; the image then can't either.
+#[allow(clippy::result_unit_err)]
+pub(crate) fn clear_masks(
+    doc: &Document,
+    s: &Stream,
+    ctm: &Matrix,
+    rects: &[[f64; 4]],
+    budget: &mut ImageBudget,
+) -> Result<Vec<(&'static [u8], Stream)>, ()> {
+    let mut masks = Vec::new();
+    for key in [b"SMask".as_slice(), b"Mask"] {
+        let Some(entry) = s.dict.get(key) else { continue };
+        let mask = crate::globals::followed(doc, entry);
+        let mask = match &*mask {
+            Object::Null | Object::Name(_) => continue,
+            // A colour key: the samples not to paint, nothing of the picture.
+            Object::Array(_) if key == b"Mask" => continue,
+            Object::Stream(mask) => mask,
+            _ => return Err(()),
+        };
+        let stencil = matches!(mask.dict.get(b"ImageMask"), Some(Object::Bool(true)));
+        // Another kind of image than the key calls for may be read in more than one way.
+        let expected = if key == b"Mask" { stencil } else { !stencil && components(doc, mask) == Some(1) };
+        if !expected || mask.dict.contains(b"SMask") || mask.dict.contains(b"Mask") {
+            return Err(());
+        }
+        if let Some(cleared) = clear(doc, mask, ctm, rects, budget)? {
+            masks.push((key, cleared));
+        }
+    }
+    Ok(masks)
 }
 
 /// Whether `s`'s data is in another file, which a reader may draw instead of what is here: a `/F`

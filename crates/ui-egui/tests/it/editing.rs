@@ -10804,6 +10804,8 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     // The font field reads "Loading fonts…" and is shut while the installed fonts are catalogued
     // on a worker thread; a runner that reads many fonts (Windows) is still at it after the frames above.
     crate::support::wait_until(&mut h, "the installed fonts", |app| !app.installed_fonts_pending());
+    // They can arrive just after the last frame was drawn: the next one shows them.
+    h.run_steps(1);
     let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
     assert_eq!(font_node.value().as_deref(), Some("Helvetica"), "initial font is Helvetica");
 
