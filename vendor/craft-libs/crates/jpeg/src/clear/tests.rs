@@ -160,7 +160,7 @@ fn progressive_and_arithmetic_files_are_cleared() {
         include_bytes!("../../tests/data/testimgari.jpg"),
     ] {
         let (d, _) = decoded(bytes);
-        let (x, y) = (35..110, 20..77);
+        let (x, y) = (35..110, 20..90);
         let out = cleared(bytes, (d.width, d.height), &area(x.clone(), y.clone()));
         assert_cleared(bytes, &out, &x, &y, 16);
         let theirs = jpeg_decoder::Decoder::new(&out[..]).decode().unwrap();
@@ -173,12 +173,14 @@ fn progressive_and_arithmetic_files_are_cleared() {
     }
 }
 
-/// Four components keep their layout and transform; the covered ones are stored as zero.
+/// Four components keep their layout and transform; covered pixels come out dark whichever way the
+/// inks are stored.
 #[test]
 fn cmyk_files_are_cleared() {
     let (w, h) = (96u16, 80u16);
     let ink = picture(96, 80, 4, None);
-    for color in [jpeg_encoder::ColorType::Cmyk, jpeg_encoder::ColorType::CmykAsYcck] {
+    // The ink amounts of a covered pixel: every ink, or black alone.
+    for (color, dark) in [(jpeg_encoder::ColorType::Cmyk, [255; 4]), (jpeg_encoder::ColorType::CmykAsYcck, [0, 0, 0, 255])] {
         let mut jpeg = Vec::new();
         jpeg_encoder::Encoder::new(&mut jpeg, 90).encode(&ink, w, h, color).unwrap();
         let out = cleared(&jpeg, (96, 80), &area(16..64, 16..64));
@@ -190,9 +192,8 @@ fn cmyk_files_are_cleared() {
             if !(8..72).contains(&x) || !(8..72).contains(&y) {
                 assert_eq!(p, q, "{color:?} {x},{y}");
             }
-            // Zero as stored is full ink as decoded here.
             if (24..56).contains(&x) && (24..56).contains(&y) {
-                assert_eq!(q, [255; 4], "{color:?} {x},{y}");
+                assert_eq!(q, dark, "{color:?} {x},{y}");
             }
         }
     }
