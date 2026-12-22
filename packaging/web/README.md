@@ -169,18 +169,6 @@ The messages and both transports are the shared contract of [`craft-web-host`](h
 - **Files from the host are untrusted input.** An opened file goes through the same reading as one picked with File ▸ Open or dropped on the window, with the same format limits; before it is copied into the app's memory, its size is checked against the host open limit (512 MiB) and a larger file is refused, and a name is cut to 255 characters.
 - **The event and message names are the interface.** `halopdf:ready`, `halopdf:open`, `halopdf:save`, `halopdf:dirty` and `halopdf:failed`, and the fields they carry (the same as the `?host=parent` messages), stay stable; changing one is a breaking change.
 
-### Driving it from the page (`window.halopdf`)
-
-`?control` on the page's URL puts `window.halopdf` on the page, from [`craft-web-api`](https://github.com/storytold/craft-libs/tree/main/crates/web-api) (storytold/craft-libs#413), the same shape in every Craft app (`index.html?control`, which can be combined with other flags). It is opt-in because the control channel keeps the accessibility tree of every frame. The browser already exposes HaloPDF's canvas (`id="halopdf"`) as `window.halopdf`, so the functions are added to that element. `halopdf.request(method, params)` calls any method of the UI control channel the desktop app serves with `--control` (`ui.state`, `ui.inspect`, `ui.click`, `ui.key`, `ui.set`…; `ui.open` needs a file system, so on the web it answers with an error and a file is dropped on the page instead), and `execute(command, params)` (`ui.command`: a registry command id), `commands()` (`ui.commands`), `docInspect(params)` (`ui.state`), `uiInspect(params)` (`ui.inspect`) and `screenshot(params)` are shortcuts for the common ones. Each returns a Promise that resolves with the method's result and rejects with an `Error`; a call the app does not answer within 30 seconds rejects, and the app may still reach it later and run it (or reject it), as it does for a desktop client that timed out, so a timed-out call is not guaranteed to have been skipped. The API is installed after `halopdf:ready` is posted, and `window.halopdf` is the canvas element before that, so wait for a function rather than for the name: `await new Promise(r => { const t = setInterval(() => typeof halopdf.request === "function" && (clearInterval(t), r()), 50); })`.
-
-```js
-const state = await halopdf.docInspect();               // open documents, page, zoom, panels, dialog
-await halopdf.request("ui.set", { key: "show_page_edge_shadows", value: "false" });
-const { data } = await halopdf.screenshot();           // the window as PNG (base64)
-```
-
-Opening a PDF, handing a saved or exported file to the page, the file name and the unsaved flag stay with the host messages above.
-
 ## URL query flags
 
 URL query flags configure startup behavior. They work on the iframe `src` too.

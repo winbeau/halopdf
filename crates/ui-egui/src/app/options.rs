@@ -35,9 +35,6 @@ impl HaloPdfApp {
                     _ => return Err("rulers must be on or off".into()),
                 };
             }
-            ("update_check_at_start", _) => {
-                self.update_check_at_start = value.parse::<bool>().map_err(|_| "update_check_at_start must be true or false")?;
-            }
             ("scroll_speed", _) => {
                 self.scroll_speed = scroll_speed::ScrollSpeed::parse(value).ok_or("scroll_speed must be slow, normal, or fast")?;
             }

@@ -18,11 +18,7 @@ set -euo pipefail
 HERE="$ROOT/packaging/linux"
 APP_ID=io.github.winbeau.halopdf
 FLATPAK_ID="$APP_ID"
-# The remote indexes both app IDs on the stable ref branch; IDs isolate installations.
 FLATPAK_BRANCH=stable
-if [[ "${HALOPDF_BUILD_CHANNEL:-}" == nightly-v1 || "$VERSION" == *-nightly* ]]; then
-  FLATPAK_ID="$APP_ID.nightly"
-fi
 FLATHUB=https://dl.flathub.org/repo/flathub.flatpakrepo
 
 TEST=1
@@ -58,47 +54,7 @@ rm -rf "$WORK"
 mkdir -p "$WORK/stage"
 tar -xzf "$TARBALL" -C "$WORK/stage" --strip-components=1
 [[ -x "$WORK/stage/bin/halopdf" ]] || { echo "error: $TARBALL has no bin/halopdf" >&2; exit 1; }
-if [[ "$FLATPAK_ID" != "$APP_ID" ]]; then
-  mv "$WORK/stage/bin/halopdf" "$WORK/stage/bin/halopdf-bin"
-  cat >"$WORK/stage/bin/halopdf" <<'WRAPPER'
-#!/bin/sh
-# The bundled nightly starts the GUI with this channel's own launch profile. The sandbox's own
-# data folder belongs to the nightly app id, so the profile stays inside it.
-set -eu
-case "${1-}" in
-  # The Launcher already named the profile (its version query does too); never pass it twice. A
-  # plain version query answers without touching any profile.
-  --launch-profile | --version | -V) exec /app/libexec/halopdf "$@" ;;
-esac
-profile_base="${XDG_DATA_HOME:-${HOME:?HOME is required}/.var/app/io.github.winbeau.halopdf.nightly/data}"
-exec /app/libexec/halopdf \
-  --launch-profile nightly-v1 --profile-root "$profile_base/halopdf-nightly" -- "$@"
-WRAPPER
-  chmod 755 "$WORK/stage/bin/halopdf"
-  sed -e "s|^Icon=$APP_ID$|Icon=$FLATPAK_ID|" \
-      -e "s|^Name=HaloPDF$|Name=HaloPDF Nightly|" \
-      -e 's|^StartupWMClass=.*|StartupWMClass=io.github.winbeau.halopdf.nightly|' \
-      -e '/^MimeType=/d' \
-      "$WORK/stage/share/applications/$APP_ID.desktop" >"$WORK/stage/share/applications/$FLATPAK_ID.desktop"
-  rm -f "$WORK/stage/share/applications/$APP_ID.desktop"
-  sed -e "s|<id>$APP_ID</id>|<id>$FLATPAK_ID</id>|g" \
-      -e "s|<name>HaloPDF</name>|<name>HaloPDF Nightly</name>|g" \
-      -e "s|<launchable type=\"desktop-id\">$APP_ID.desktop</launchable>|<launchable type=\"desktop-id\">$FLATPAK_ID.desktop</launchable>|g" \
-      -e "s|<icon type=\"stock\">$APP_ID</icon>|<icon type=\"stock\">$FLATPAK_ID</icon>|g" \
-      "$WORK/stage/share/metainfo/$APP_ID.metainfo.xml" >"$WORK/stage/share/metainfo/$FLATPAK_ID.metainfo.xml"
-  rm -f "$WORK/stage/share/metainfo/$APP_ID.metainfo.xml"
-  mv "$WORK/stage/share/mime/packages/$APP_ID.xml" "$WORK/stage/share/mime/packages/$FLATPAK_ID.xml"
-  rm -rf "$WORK/stage/share/icons/hicolor"
-  NIGHTLY_ICON="$ROOT/assets/app-icon/halopdf-nightly.png"
-  [[ -f "$NIGHTLY_ICON" ]] || NIGHTLY_ICON="$ROOT/assets/app-icon/hicolor/256x256/apps/$APP_ID.png"
-  install -Dm644 "$NIGHTLY_ICON" \
-    "$WORK/stage/share/icons/hicolor/256x256/apps/$FLATPAK_ID.png"
-  sed -e "s|io\.github\.winbeau\.halopdf|$FLATPAK_ID|g" \
-      -e 's|- install -Dm755 bin/halopdf /app/bin/halopdf|- install -Dm755 bin/halopdf-bin /app/libexec/halopdf\n      - install -Dm755 bin/halopdf /app/bin/halopdf|' \
-      "$HERE/flatpak/$APP_ID.bundle.yml" >"$WORK/$FLATPAK_ID.yml"
-else
-  cp "$HERE/flatpak/$APP_ID.bundle.yml" "$WORK/$FLATPAK_ID.yml"
-fi
+cp "$HERE/flatpak/$APP_ID.bundle.yml" "$WORK/$FLATPAK_ID.yml"
 
 flatpak remote-add --user --if-not-exists flathub "$FLATHUB"
 # --disable-rofiles-fuse: no FUSE in containers and CI runners.

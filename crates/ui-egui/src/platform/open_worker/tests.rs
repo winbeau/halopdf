@@ -100,7 +100,7 @@ impl Rig {
                 let host =
                     Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(host_jobs.clone()).files(host_files.clone()).build();
                 let clipboard = Clipboard::new(SystemClipboard::new());
-                let services = AppServices::new(Wake::none(), clipboard, None, None, intake, FileWatch::new(Wake::none()).inline());
+                let services = AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
                 let mut app = HaloPdfApp::with_host(Arc::new(host), services);
                 app.set_option(&cc.egui_ctx, "language", "en").expect("language preference");
                 app.open_bytes(&egui::Context::default(), "existing.pdf", None, fixture(3)).expect("existing document");

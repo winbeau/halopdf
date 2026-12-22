@@ -145,9 +145,7 @@ or XFA notices, and it does not modify the PDF.
 Secured forms retain their combined form/security notice and field-highlighting controls with
 either reminder preference. Closing that security notice dismisses it only for the current view.
 
-The opt-in UI control channel uses `ui.set` with `key=form-reminder`, `value=on|off`; the same
-option is available as `halopdf --form-reminder off`. `ui.state.show_form_field_reminder`
-reports the persistent choice even with no document open.
+The same option is available as `halopdf --form-reminder off`.
 
 ## Environment variables
 

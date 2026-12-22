@@ -22,9 +22,8 @@ halopdf --layout continuous --page-gaps off document.pdf
 halopdf --default-page-gaps off
 ```
 
-The opt-in UI control channel accepts `set key=page-gaps value=off` for the active document
-and `set key=default-page-gaps value=off` for future documents. Its `command` method accepts
-`id=view.page_gaps`, and `state` reports `active.page_gaps` and `active.continuous`.
+The command `view.page_gaps` switches the gaps for the active document. `--page-gaps off` sets
+it for the active document at start, and `--default-page-gaps off` for future documents.
 
 Revision history: 2026-10-17 — added local gapless-display controls and documentation.
 

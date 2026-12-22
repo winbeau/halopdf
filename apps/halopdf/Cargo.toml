@@ -9,14 +9,10 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-# Help ▸ Check for updates (issue #28): one HTTPS request to GitHub, over rustls with the OS's
-# trusted roots. No bundled root list (webpki-roots and webpki-root-certs are CDLA-licensed).
 halopdf-ui-egui = { workspace = true }
 # The framework, through its facade (contract head): host, platform, pages and quit,
 # and the UI runtime and window policy the window is installed with.
 craft = { workspace = true, features = ["platform", "pages", "quit", "ui", "window"] }
-# Shared nightly-v1 profile isolation, launch protocol, and security fence.
-craft-nightly = { workspace = true }
 # `build_info`: the version and compile-time build label for `--version` and the log.
 halopdf-engine = { workspace = true }
 # `crypto_env`: the cryptography environment the engine opens files with.
@@ -28,8 +24,6 @@ egui = { workspace = true, features = ["default_fonts", "monochrome_emoji_fonts"
 serde_json = { workspace = true }
 # Records from every crate go to standard error and the log file (`craft_platform::logs`).
 log = { workspace = true }
-# Native error dialog when a Nightly profile cannot be prepared.
-rfd = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # Finder double-click / Open With / Dock drops arrive as Apple events (#73); this small audited
@@ -75,6 +69,3 @@ winit = { version = "0.30", default-features = false }
 [build-dependencies]
 # Icon + VERSIONINFO for halopdf.exe; build.rs only uses it when targeting Windows.
 winresource = "0.1"
-
-[target.'cfg(windows)'.dependencies]
-craft-update = { workspace = true }
