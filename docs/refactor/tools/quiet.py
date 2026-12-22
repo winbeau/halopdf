@@ -2,8 +2,8 @@
 """quiet.py <command...>: run cargo or a test run without taking over the machine.
 
 All worktrees share two queues: one build at a time, and one test run at a time. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
-Builds use 4 jobs, 8 when nobody has touched the computer for five minutes, and 2 while a cargo of another project
-is running; test runs use as many threads, but only 4 beside a build of 8 jobs. A build does not start when it could leave less than 8 GB of free disk.
+Builds use 4 jobs, one per core when nobody has touched the computer for five minutes, and 2 while a cargo of another project
+is running; test runs use as many threads, but only 4 beside a full-speed build. A build does not start when it could leave less than 8 GB of free disk.
 A worktree without build output starts from a copy-on-write clone of the main checkout's, so dependencies are not
 rebuilt.
 Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
@@ -12,6 +12,7 @@ import fcntl, os, re, shutil, subprocess, sys, time
 
 TREE = "/Users/winbeau/Developer/tools/halopdf"
 OWN = ("crates/", "apps/", "xtask/")
+FULL = str(os.cpu_count())  # jobs while nobody uses the computer
 FLOOR = 8e9  # bytes of free disk a build must leave
 
 
@@ -145,8 +146,8 @@ def run(slot, cmd):
                       "free. Remove your own build output first (look before deleting).", file=sys.stderr)
                 return 75
         busy = foreign_cargo()
-        jobs = "2" if busy else "4" if present else "8"
-        threads = "4" if slot == "test" and jobs == "8" and building() else jobs
+        jobs = "2" if busy else "4" if present else FULL
+        threads = "4" if slot == "test" and jobs == FULL and building() else jobs
         env = dict(os.environ, HALO_QUIET="1", CARGO_BUILD_JOBS=jobs, RUST_TEST_THREADS=threads,
                    CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0",
                    CRAFT_FONTS_DIR=TREE + "/craft-fonts", HALOPDF_MODELS=TREE + "/assets/models",
