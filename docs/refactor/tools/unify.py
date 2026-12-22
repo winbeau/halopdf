@@ -43,9 +43,9 @@ def write(differs, everything, where, patched):
         want = {f for fs in everything[name, version, kind] for f in fs.split(",") if f}
         pkg = where[(name, version)]
         spec = f'version = "={version}"'
-        if pkg["source"] is None:
+        if pkg["source"] is None and name not in patched:  # patched ones by version: `cargo fmt --all` formats path dependencies
             spec = f'path = "{os.path.relpath(os.path.dirname(pkg["manifest_path"]), DIR)}"'
-        elif pkg["source"].startswith("git+") and name not in patched:
+        elif (pkg["source"] or "").startswith("git+") and name not in patched:
             url, rev = pkg["source"][4:].split("#")
             spec = f'git = "{url.split("?")[0]}", rev = "{rev}"'
         key = f"{name}-{re.sub(r'[^0-9A-Za-z]', '-', version)}"
