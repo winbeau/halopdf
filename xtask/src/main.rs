@@ -12,6 +12,7 @@ mod license_check;
 mod macos_integration;
 mod parity;
 mod pdf_deps;
+mod scan_quality;
 mod screenshots;
 mod version;
 mod web;
@@ -54,6 +55,11 @@ const COMMANDS: &[(&str, &str, Command)] = &[
     ),
     ("screenshots", "Regenerate the README screenshots in docs/images/ and their ATTRIBUTION entries", screenshots::run),
     ("models", "Fetch the OCR models (ATTRIBUTION.toml kind = \"model\") into assets/models/, verified by SHA-256", assets::models),
+    (
+        "scan-quality",
+        "Edit words in made-up scans and hold them against the same pages printed so (macOS; --out keeps the pictures)",
+        scan_quality::run,
+    ),
     ("demo-pdf", "Build dist/demo/halopdf-showcase.pdf (needs Google Chrome or Chromium)", demo_pdf::run),
     (
         "web-worker-link",

@@ -10055,6 +10055,7 @@ dependencies = [
  "craft-image-codecs",
  "halopdf-cos",
  "halopdf-engine",
+ "halopdf-fonts",
  "halopdf-oracle",
  "halopdf-render",
  "serde",

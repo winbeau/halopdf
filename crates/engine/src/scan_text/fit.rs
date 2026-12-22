@@ -1,6 +1,7 @@
 //! Find the typeface, size and blur a line of scanned text was printed and scanned in, by drawing
 //! it in each candidate face and comparing the ink.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use halopdf_fonts::GlyphOutline;
@@ -403,40 +404,52 @@ pub(super) fn fit(line: &Line, like: Option<&Fit>) -> Option<Fit> {
     };
     let (top, bottom) = (line.top / n, line.bottom / n);
     let steps = [0.5, 0.5, 0.02, 0.35];
-    let close = |face: &Arc<Face>, start: Setting| -> Option<(Arc<Face>, Setting, f64)> {
+    let close = |samples: &[Sample], face: &Arc<Face>, start: Setting| -> Option<(Arc<Face>, Setting, f64)> {
         let shapes = shapes(face, line.words)?;
-        let (s, score) = climb(&few, &shapes, start, steps, 4);
+        let (s, score) = climb(samples, &shapes, start, steps, 4);
         Some((face.clone(), s, score))
     };
     let known = like.and_then(|like| {
         let shapes = shapes(&like.face, line.words)?;
-        close(&like.face, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, _, score)| *score >= GOOD)
+        close(&few, &like.face, guess(&few, &shapes, top, bottom, true)?.0).filter(|(_, _, score)| *score >= GOOD)
     });
     let (face, setting, _) = match known {
         Some(known) => known,
         None => {
             let best_first = |a: &(Arc<Face>, Setting, f64), b: &(Arc<Face>, Setting, f64)| standing(b.1, b.2).total_cmp(&standing(a.1, a.2));
-            let search = |faces: &[Arc<Face>]| {
+            // By all the words, or by those that are as wide as the face has them when some aren't.
+            let words = |face: &Face, all: bool| {
+                let shapes = shapes(face, line.words)?;
+                let samples = if all { Cow::Borrowed(&few[..]) } else { Cow::Owned(agreeing(&few, &shapes)?.0) };
+                Some((samples, shapes))
+            };
+            let search = |faces: &[Arc<Face>], all: bool| {
                 let mut ranked = spread(faces, |face| {
-                    let shapes = shapes(face, line.words)?;
-                    let (guess, score) = guess(&few, &shapes, top, bottom, false)?;
+                    let (samples, shapes) = words(face, all)?;
+                    let (guess, score) = guess(&samples, &shapes, top, bottom, false)?;
                     Some((face.clone(), guess, score))
                 });
                 ranked.sort_by(best_first);
                 ranked.truncate(ENTRANTS);
                 let mut ranked = spread(&ranked, |(face, guess, _)| {
-                    let (s, score) = climb(&few, &shapes(face, line.words)?, *guess, [0.5, 0.5, 0.02, 0.4], 1);
+                    let (samples, shapes) = words(face, all)?;
+                    let (s, score) = climb(&samples, &shapes, *guess, [0.5, 0.5, 0.02, 0.4], 1);
                     Some((face.clone(), s, score))
                 });
                 ranked.sort_by(best_first);
                 ranked.truncate(FINALISTS);
-                spread(&ranked, |(face, s, _)| close(face, *s)).into_iter().min_by(best_first)
+                spread(&ranked, |(face, s, _)| close(&words(face, all)?.0, face, *s)).into_iter().min_by(best_first)
             };
-            let usual = search(&candidates(&text));
-            if usual.as_ref().is_some_and(|(_, s, score)| standing(*s, *score) >= CLOSE) {
-                usual?
+            let own = |found: &(Arc<Face>, Setting, f64)| standing(found.1, found.2) >= CLOSE;
+            let usual = candidates(&text);
+            let found = search(&usual, true);
+            if found.as_ref().is_some_and(own) {
+                found?
             } else {
-                usual.into_iter().chain(search(others())).min_by(best_first)?
+                let found = found.into_iter().chain(search(others(), true)).min_by(best_first);
+                // One word misread makes every face look wrong, the line's own among them.
+                let without = if found.as_ref().is_some_and(own) { None } else { search(&usual, false).filter(own) };
+                without.or(found)?
             }
         }
     };
@@ -475,7 +488,7 @@ fn settle(line: &Line, face: Arc<Face>, s: Setting, shrink: usize) -> Option<Fit
     };
     let (steps, rounds) = ([0.4, 0.4, 0.004, 0.3 * n], if shrink > 1 { 3 } else { 2 });
     let (mut s, mut score) = climb(&samples, &shapes, full, steps, rounds);
-    let mut sound = std::borrow::Cow::Borrowed(&samples[..]);
+    let mut sound = Cow::Borrowed(&samples[..]);
     if score < GOOD
         && let Some((kept, em)) = agreeing(&samples, &shapes)
     {
