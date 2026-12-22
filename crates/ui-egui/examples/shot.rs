@@ -117,16 +117,18 @@ fn main() -> Result<(), String> {
             let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             app.recent.push(halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0 });
         }
-        for command in &runs {
-            if !app.execute(&cc.egui_ctx, command) {
-                eprintln!("shot: --run {command}: the command did not run");
-            }
-        }
         app
     });
     // Let fonts install, layout settle and background renders arrive.
     let start = Instant::now();
     harness.run_steps(4);
+    // Once the interface is drawn: a dialog is worded in the language of the last pass.
+    for command in &runs {
+        let ctx = harness.ctx.clone();
+        if !harness.state_mut().execute(&ctx, command) {
+            eprintln!("shot: --run {command}: the command did not run");
+        }
+    }
     while start.elapsed() < Duration::from_secs(20) {
         harness.run_steps(2);
         if !harness.state().render_pending() {

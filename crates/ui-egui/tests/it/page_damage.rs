@@ -99,7 +99,8 @@ fn many_damaged_pages_are_counted_and_the_first_five_named() {
     assert_eq!(told(&h), ["2 pages are damaged and may lack content: 1, 2."]);
     let (mut h, _jobs) = harness(&[Lost, Sound, Lost, Half, Lost, Lost, Lost, Half]);
     assert_eq!(told(&h), ["7 pages are damaged and may lack content: 1, 3, 4, 5, 6 and 2 more."]);
-    for (page, named) in [(1, true), (2, false), (3, true), (4, true), (5, true), (6, true), (7, false), (8, false)] {
+    assert!(button(&h, "Go to page 1").is_some());
+    for (page, named) in [(2, false), (3, true), (4, true), (5, true), (6, true), (7, false), (8, false)] {
         assert_eq!(button(&h, &format!("Page {page}")).is_some(), named, "page {page}");
     }
     button(&h, "Page 5").unwrap().click();

@@ -286,9 +286,10 @@ pub(super) fn notices(
 /// The bar naming the pages whose content can't be read, with a button to go to each page it names.
 fn damaged_pages_bar(view: &mut DocView, damaged: &mut DamagedPages, ui: &mut egui::Ui) {
     let named: Vec<usize> = damaged.named().collect();
-    let label = if named.len() == 1 { tl!("Go to page {p}") } else { tl!("Page {p}") };
     let mut notice = bar(Tone::Warn, IconId::new("triangle-alert"), damaged.message()).dismiss();
-    for page in &named {
+    for (at, page) in named.iter().enumerate() {
+        // The first is the bar's main button, which its wording tells from the shorter ones after it.
+        let label = if at == 0 { tl!("Go to page {p}") } else { tl!("Page {p}") };
         notice = notice.action(NoticeAction::new(crate::i18n::fmt(label, &[("p", &(page + 1).to_string())])));
     }
     let out = notice.show(ui);
