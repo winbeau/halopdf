@@ -161,6 +161,7 @@ fn main() -> eframe::Result {
     }
     // aws-lc detects the CPU's features here, where it used to before `main` (`init_crypto`).
     halopdf_engine::sign::init_crypto();
+    halopdf_engine::use_installed_fonts();
     let raw_args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     // First, so the panic hook and every start-up warning are recorded.
     let logger = craft::platform::logs::install(craft::platform::logs::LogNames::new("halopdf"));

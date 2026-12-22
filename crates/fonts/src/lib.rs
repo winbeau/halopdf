@@ -11,6 +11,7 @@ mod cjk;
 #[cfg(test)]
 mod cjk_scripts;
 mod craft;
+pub mod installed;
 pub mod embedding;
 pub mod fallback;
 pub mod pdf;

@@ -492,6 +492,8 @@ impl Run {
 }
 
 fn main() -> std::process::ExitCode {
+    // As the application does when it starts.
+    halopdf_engine::use_installed_fonts();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(input), Some(out)) = (args.first(), args.get(1)) else {
         eprintln!("usage: acceptance in.pdf out-folder [password]");

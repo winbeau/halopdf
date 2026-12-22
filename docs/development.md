@@ -164,7 +164,7 @@ The same option is available as `halopdf --form-reminder off`.
 | `HALOPDF_BUILD_LABEL` | Build time: a label for a local or patched build (letters, digits, inner dots), shown after the version in `--version`, About and the log (`0.7.1 (titlebar)`). `packaging/linux/package.sh` also puts it in the file names and the .rpm/.deb release (`1.titlebar`), which upgrades over the release of the same version |
 | `CRAFT_FONTS_DIR` | Build time: a [craft-fonts](https://github.com/storytold/craft-fonts) checkout to embed (Japanese fonts) |
 | `CRAFT_I18N_DIR` | Build time: a [craft-i18n](https://github.com/storytold/craft-i18n) checkout, at the commit in `craft-i18n.rev`, whose catalogs the build embeds. Unset, the build is English only; `CRAFT_I18N_REQUIRED=1` makes that an error (see [localization](localization.md)) |
-| `HALOPDF_SYSTEM_FONTS` | `0` disables installed-font fallback for both interface text and non-embedded CJK page text in the desktop viewer, Combine thumbnails and accessibility figure previews (`cargo xtask screenshots` sets it). Document fallback is display-only: exports, printing, OCR and automation retain the bundled-font path. |
+| `HALOPDF_SYSTEM_FONTS` | `0` disables installed-font fallback for both interface text and non-embedded CJK page text in the desktop viewer, Combine thumbnails and accessibility figure previews (`cargo xtask screenshots` sets it). The fallback for page text is display-only: exports, printing, OCR and automation retain the bundled-font path. It also keeps Chinese characters typed into a document from being drawn with an installed face. |
 | `FONTCONFIG_FILE` | On Linux/Unix, the Fontconfig configuration file used to discover installed UI fallback fonts (default: `/etc/fonts/fonts.conf`); relative filenames are resolved under `FONTCONFIG_PATH` |
 | `FONTCONFIG_PATH` | Directory for a relative `FONTCONFIG_FILE` (default: `/etc/fonts`; the first entry of a search path is used) |
 
@@ -192,10 +192,14 @@ to 16 and directory entries to 32,768. Cyclic includes are skipped.
   collection that a PDF does not embed with an installed face, on screen only
   (`crates/render/src/system_font.rs`; `RenderConfig::system_fonts` is off by default and set by
   `RenderConfig::on_screen`). Neither font is embedded, shipped, committed or copied, and nothing drawn
-  with them is saved or printed: the print preview uses the output's font policy, not the viewer's, and
-  text written into a PDF (editing, Add text, headers and footers, annotations) takes only the craft-fonts
-  and bundled faces (see [editing existing text](editing-existing-text.md)). `HALOPDF_SYSTEM_FONTS=0` turns
-  both off; `cargo xtask screenshots` sets it.
+  with them is saved or printed: the print preview uses the output's font policy, not the viewer's.
+- Text written into a PDF takes the craft-fonts and bundled faces, with one exception: Chinese characters
+  added to existing text take an installed face (`crates/fonts/src/installed.rs`), the paragraph's own font
+  or one that looks like it, if the font's `fsType` allows editable embedding and subsetting. Only the
+  glyphs used go into the file. The application asks for this as it starts
+  (`halopdf_engine::use_installed_fonts`); tests and other callers don't, so what they write does not
+  depend on the machine (see [editing existing text](editing-existing-text.md)).
+- `HALOPDF_SYSTEM_FONTS=0` turns all three off; `cargo xtask screenshots` sets it.
 - `cargo xtask assets` fails when an asset file has no `ATTRIBUTION.toml` entry, an entry's hash is
   missing or wrong, a licence is not on the allowlist or its file is missing, or an image, icon or font
   names Adobe as author, except a font under OFL-1.1 alone. The Adobe non-visual data allowed is the

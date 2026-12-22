@@ -1,10 +1,10 @@
 use super::super::interp::TextState;
 use super::grouping::{across, is_centred, row_rect};
 use super::{
-    BlockStyle, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString, Pieces,
-    RangeStyle, TextBlock, TextLine, Type3Glyph, builtin_thai_choice, coincident_ops, content_streams, fallback_face, japanese_glyph_from,
-    needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break, source_encodes, source_family, source_program,
-    source_show, source_space, source_width, splice, type3_faces, type3_glyph, write_type3_glyphs,
+    Beside, BlockStyle, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString, Pieces,
+    RangeStyle, TextBlock, TextLine, Type3Glyph, builtin_thai_choice, coincident_ops, content_streams, fallback_face, has_kana, japanese_glyph_from,
+    needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break, same_base_font, source_encodes, source_family,
+    source_program, source_show, source_space, source_width, splice, type3_faces, type3_glyph, write_type3_glyphs,
 };
 
 // The draft is capped at 4 MiB; also bound the outline data prepared across all fallback faces.
@@ -25,6 +25,8 @@ struct FallbackBuilder {
     glyphs: usize,
     per_font: usize,
     budget: usize,
+    /// The draft has kana ([`Beside::kana`]).
+    kana: bool,
 }
 
 struct FontResolver<'a> {
@@ -170,7 +172,7 @@ impl CharacterPreparation<'_> {
         let mut thai_programs = halopdf_cos::DecodeBudget::new(MAX_THAI_PROGRAMS, 0);
         let mut chars = Vec::new();
         let mut substituted = None;
-        let mut fallback = FallbackBuilder::new(max_glyphs);
+        let mut fallback = FallbackBuilder::new(max_glyphs, draft);
         let mut resolver = FontResolver { doc, fonts, metrics, full_faces: HashMap::new(), programs: HashMap::new() };
         for (range, index) in spans {
             let source = lines.get(index).unwrap_or(first);
@@ -293,18 +295,21 @@ impl CharacterPreparation<'_> {
                 metrics.insert(name.clone(), Metrics::from_dict(doc, &font));
             }
             for position in group.positions {
+                let source = chars.get(position).and_then(|item| lines.get(item.1)).unwrap_or(first);
+                if !same_base_font(&source.base_font, &written.face) {
+                    substituted = Some(written.family.to_owned());
+                }
                 let item = chars.get_mut(position).ok_or_else(|| EditError::Invalid("the fallback character is missing".into()))?;
                 let (font, _) = written.codes.get(&item.0).ok_or_else(|| EditError::Invalid("the fallback glyph is missing".into()))?;
                 item.2 = written.names.get(*font).cloned().ok_or_else(|| EditError::Invalid("the fallback font is missing".into()))?;
             }
-            substituted = Some(written.family.to_owned());
         }
         Ok(PreparedCharacters { values: chars, substituted, thai })
     }
 }
 
 impl FallbackBuilder {
-    fn new(max_glyphs: usize) -> Self {
+    fn new(max_glyphs: usize, draft: &str) -> Self {
         let per_font = max_glyphs.clamp(1, MAX_TYPE3_GLYPHS);
         Self {
             groups: Vec::new(),
@@ -312,6 +317,7 @@ impl FallbackBuilder {
             glyphs: 0,
             per_font,
             budget: per_font.saturating_mul(MAX_STYLED_FALLBACK_BATCHES),
+            kana: has_kana(draft),
         }
     }
 
@@ -320,7 +326,8 @@ impl FallbackBuilder {
         let group_index = if let Some(index) = self.names.get(&key) {
             *index
         } else {
-            let (faces, _) = type3_faces(text, source_family(&source.base_font), source.bold)?;
+            let beside = Beside { font: &source.base_font, family: source_family(&source.base_font), bold: source.bold, kana: self.kana };
+            let (faces, _) = type3_faces(text, beside)?;
             let face = fallback_face(&faces, &[ch], |face, ch| japanese_glyph_from(face, ch).is_ok()).ok_or_else(|| no_fallback_font(text))?;
             let index = self.groups.iter().position(|group| std::ptr::eq(group.face, face)).unwrap_or_else(|| {
                 let index = self.groups.len();
