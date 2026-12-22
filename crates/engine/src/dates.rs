@@ -1,5 +1,5 @@
 //! The date format Fill & Sign stamps (Preferences ▸ Date format), kept on the [`Session`] so
-//! the app and the automation tools write the same text. Acrobat's Fill & Sign has no such
+//! every stamp in a session writes the same text. Acrobat's Fill & Sign has no such
 //! setting (only Acrobat Sign's account settings do); this one is per user and takes any
 //! pattern in Acrobat's date letters, not just a fixed list, with month and weekday names in
 //! any of [`DATE_LANGUAGES`].

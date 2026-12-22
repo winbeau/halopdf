@@ -1,8 +1,7 @@
 //! The command registry: every user-facing action, by id (architecture §4, "everything is a
 //! command").
 //!
-//! Menus, keyboard shortcuts, the ⌘K palette and automation (CLI `run`, the control channel and
-//! MCP later) all go through this table. A frontend implements *what* each id does. The registry
+//! Menus, keyboard shortcuts and the ⌘K palette all go through this table. A frontend implements *what* each id does. The registry
 //! says what it is called, where it appears, which key runs it, and when it is enabled, so that
 //! every surface agrees.
 //!

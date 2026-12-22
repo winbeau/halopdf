@@ -1,6 +1,6 @@
 [package]
 name = "halopdf-platform"
-description = "Operating-system services shared by the HaloPDF desktop app and automation tools"
+description = "Operating-system services used by the HaloPDF desktop app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,7 +1,6 @@
 //! UI localisation. Strings in code stay English and are the default lookup keys; the craft-i18n
-//! catalogs map them to display text at render time. Command ids, document text, file names, the
-//! control channel, the CLI and MCP never see translated text, so agents and scripts are
-//! unaffected. A string without a translation is shown in English, so coverage can grow
+//! catalogs map them to display text at render time. Command ids, document text, and file names
+//! never see translated text. A string without a translation is shown in English, so coverage can grow
 //! incrementally, and a missing translation never fails a build, a test or a release.
 //!
 //! The catalogs live in [storytold/craft-i18n](https://github.com/storytold/craft-i18n)
