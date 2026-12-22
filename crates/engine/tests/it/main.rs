@@ -45,6 +45,7 @@ mod page_templates;
 mod print_job;
 mod printer_marks;
 mod private_image_resize;
+mod private_page_data;
 mod private_text_glyphs;
 mod redact_drawings;
 mod redact_losses;
