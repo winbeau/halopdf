@@ -416,6 +416,6 @@ impl AppHarness for Harness<'_, HaloPdfApp> {
 
     fn start_signing(&mut self, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>) {
         let ctx = self.ctx.clone();
-        self.state_mut().start_signing(&ctx, page, rect, field, certify);
+        self.state_mut().start_signing(page, rect, field, certify);
     }
 }

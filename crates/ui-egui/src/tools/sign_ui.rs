@@ -271,7 +271,7 @@ impl HaloPdfApp {
     }
 
     /// Start signing: the rectangle (or field) is known; show Sign with a Digital ID.
-    pub fn start_signing(&mut self, _ctx: &egui::Context, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>) {
+    pub fn start_signing(&mut self, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>) {
         self.refresh_os_key_store_ids();
         let mut draft = SignDraft::new(page, rect, field, certify, &self.digital_ids);
         draft.graphic = match &self.sign_graphic {

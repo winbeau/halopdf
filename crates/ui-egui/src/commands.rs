@@ -933,7 +933,7 @@ impl HaloPdfApp {
             }
             "sign.certify_invisible" => {
                 let page = active.and_then(|i| self.views.get(i)).map_or(0, |v| v.current());
-                self.start_signing(ctx, page, None, None, Some(2));
+                self.start_signing(page, None, None, Some(2));
             }
             "sign.validate" => {
                 let certs = self.session.trusted_certificates().to_vec();

@@ -868,7 +868,7 @@ fn finish_sign_requests(
     if let (Some((page, rect)), QuickTool::SignArea { certify }) = (drawn, tool) {
         tool = QuickTool::Select;
         app.quick_tool = tool;
-        app.start_signing(ctx, page, Some(rect), None, certify.then_some(2));
+        app.start_signing(page, Some(rect), None, certify.then_some(2));
     }
     if let Some(field) = app.views[index].session.sign.field.take() {
         let signed = app.session.get(app.views[index].id).is_some_and(|d| d.signatures.iter().any(|s| s.field == field && s.signed));
@@ -877,7 +877,7 @@ fn finish_sign_requests(
             crate::side_panels::set_panel_visible(app, RightPanel::Signatures.into(), true);
         } else {
             let page = app.views[index].view.current;
-            app.start_signing(ctx, page, None, Some(field), None);
+            app.start_signing(page, None, Some(field), None);
         }
     }
     tool

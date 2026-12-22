@@ -567,8 +567,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
     let cert = halopdf_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
     let sign_as = |h: &mut Harness<'static, HaloPdfApp>, rect: [f64; 4]| {
-        let ctx_h = h.ctx.clone();
-        h.state_mut().start_signing(&ctx_h, 0, Some(rect), None, None);
+        h.state_mut().start_signing(0, Some(rect), None, None);
         let entry = h.state_mut().add_digital_id(p12, &cert);
         let d = h.state_mut().sign_draft.as_mut().unwrap();
         (d.selected, d.step, d.password) = (Some(entry), SignStep::SignAs, "test".into());
@@ -655,8 +654,7 @@ fn the_signature_labels_follow_the_interface_language() {
         let mut h = harness(dir.clone());
         let lang = Lang::from_code(code).unwrap();
         h.set_option("language", code).unwrap();
-        let ctx_h = h.ctx.clone();
-        h.state_mut().start_signing(&ctx_h, 0, Some([20.0, 110.0, 280.0, 180.0]), None, None);
+        h.state_mut().start_signing(0, Some([20.0, 110.0, 280.0, 180.0]), None, None);
         let entry = h.state_mut().add_digital_id(p12, &cert);
         {
             let d = h.state_mut().sign_draft.as_mut().unwrap();
@@ -707,8 +705,7 @@ fn os_store_identities_are_not_persisted() {
 #[test]
 fn windows_store_identity_does_not_ask_for_a_file_password() {
     let mut h = harness(dir());
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     // A synthetic picker entry exercises the dialog without a real Windows identity.
     h.state_mut().digital_ids.push(halopdf_ui_egui::DigitalIdEntry {
         path: "windows:No Such Signer".into(),
@@ -747,8 +744,7 @@ fn an_unusable_id_is_shown_with_its_reason_and_cannot_be_chosen() {
         expires: String::new(),
         unusable: Some("its private key can't be opened: the key is missing from its key store (Windows error 0x80090016)".into()),
     });
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     h.run_steps(3);
     let draft = h.state().sign_draft.as_ref().unwrap();
     assert_eq!(draft.step, SignStep::Choose, "shown, with its reason, rather than skipped to Configure");
@@ -768,8 +764,7 @@ fn an_unusable_id_is_shown_with_its_reason_and_cannot_be_chosen() {
         expires: "2030.01.01".into(),
         unusable: None,
     });
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     h.run_steps(3);
     assert_eq!(h.state().sign_draft.as_ref().unwrap().selected, Some(1));
 }
@@ -832,8 +827,7 @@ fn signing_preserves_destination_opening_attributes() {
     let mut h = harness(dir.clone());
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
     let cert = halopdf_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
-    let ctx_h = h.ctx.clone();
-    h.state_mut().start_signing(&ctx_h, 0, None, None, None);
+    h.state_mut().start_signing(0, None, None, None);
     let entry = h.state_mut().add_digital_id(p12, &cert);
     let d = h.state_mut().sign_draft.as_mut().unwrap();
     (d.selected, d.step, d.password) = (Some(entry), SignStep::SignAs, "test".into());
