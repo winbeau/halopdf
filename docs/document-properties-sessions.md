@@ -11,8 +11,8 @@ retain the standard English fallback.
 Clean inspection tabs (Fonts, Advanced, Security, Space Audit) retain live refresh for
 the same document; they never rebase accepted edits or pending Custom Name/Value input.
 
-[`edit-session`](https://github.com/PerchAnton/edit-session) 0.1.0-alpha.2 is a
-dependency-free `no_std` library. The [vendor ledger](../vendor/README.md#edit-session) records the snapshot and its source revision.
+[`edit-session`](https://github.com/PerchAnton/edit-session) 1.0.0, from crates.io, is a
+dependency-free `no_std` library (MIT OR Apache-2.0; its licence texts are in `licenses/edit-session/`).
 It checks freshness and consumes a draft once. HaloPDF retains its form validation,
 permission checks, PDF serialization and undo history. The UI bridge is
 `crates/ui-egui/src/properties_session.rs`; it stores small property values, not PDF bytes.
