@@ -26,7 +26,7 @@ use halopdf_fonts::pdf::Metrics;
 use halopdf_fonts::shaped_text::{self, Piece, ShapedFonts};
 use halopdf_fonts::{UnicodeCMap, cjk_width, helvetica_width, literal, win_ansi, wrap_with};
 
-use crate::{Field, FieldKind, Widget, acroform, flags};
+use crate::{Field, FieldKind, Widget, flags};
 
 /// Format a number for content streams.
 fn n(v: f64) -> String {
@@ -362,8 +362,10 @@ impl FontText {
 
 /// The font resource for `name` from the form's `/DR`, if it is a font we can encode for.
 fn dr_font(doc: &Document, name: &str) -> Option<(Object, FontText)> {
-    let af = acroform(doc)?;
-    let dr = doc.resolve(af.get(b"DR")?);
+    // Read in place: this runs for each field drawn, and the form dictionary lists every field.
+    let catalog = doc.get(doc.root()?);
+    let form = doc.resolve(catalog.as_dict()?.get(b"AcroForm")?);
+    let dr = doc.resolve(form.as_dict()?.get(b"DR")?);
     let fonts = doc.resolve(dr.as_dict()?.get(b"Font")?);
     let entry = fonts.as_dict()?.get(name.as_bytes())?.clone();
     let font = doc.resolve(&entry);

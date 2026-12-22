@@ -28,7 +28,7 @@ impl TabOrder {
 
     /// The tab order of the page at `r`, with an indirect `/Tabs` resolved.
     fn of_page(doc: &Document, r: ObjRef) -> TabOrder {
-        let tabs = doc.get(r).as_dict().and_then(|d| d.get(b"Tabs")).map(|o| doc.resolve(o));
+        let tabs = doc.get_without_piece_info(r).as_dict().and_then(|d| d.get(b"Tabs")).map(|o| doc.resolve(o));
         TabOrder::of(tabs.as_deref().and_then(Object::as_name))
     }
 }
@@ -54,8 +54,12 @@ pub(crate) fn rank_tabs(doc: &Document, pages: &[ObjRef], annot_index: &std::col
         }
     }
     let mut ordered: Vec<(usize, usize)> = Vec::with_capacity(items.len());
+    let mut of_page: std::collections::HashMap<usize, Vec<&TabItem>> = std::collections::HashMap::new();
+    for item in &items {
+        of_page.entry(item.0).or_default().push(item);
+    }
     for (pi, p) in pages.iter().enumerate() {
-        let mut on: Vec<_> = items.iter().filter(|i| i.0 == pi).collect();
+        let mut on = of_page.remove(&pi).unwrap_or_default();
         if on.is_empty() {
             continue;
         }

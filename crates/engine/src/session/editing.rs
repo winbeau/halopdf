@@ -335,9 +335,9 @@ impl Session {
         }
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
         // Comment edits, and form edits (a script may change annotation properties), may change
-        // annotation dictionaries, invalidating cached appearances.
+        // annotation dictionaries, invalidating the appearances drawn from those.
         if matches!(scope, Scope::Comments | Scope::Form) {
-            editor.appearances.clear();
+            editor.appearances.keep_unchanged();
         }
         let bytes = if editor.cos.is_modified() {
             Arc::new(write_incremental(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
@@ -527,9 +527,10 @@ impl Session {
         #[cfg(test)]
         crate::record_full_refresh();
         // A full refresh may follow structural or annotation changes: cached appearances
-        // may be stale, so they are rebuilt below.
+        // may be stale: those of annotations that aren't the same object any more, or that other
+        // objects went into, are rebuilt below.
         if let Some(editor) = doc.editor.as_mut() {
-            editor.appearances.clear();
+            editor.appearances.keep_unchanged();
         }
         Self::release_working(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };

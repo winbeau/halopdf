@@ -3081,6 +3081,43 @@ fn cached_appearances_are_reused_while_annotations_are_unchanged() {
     assert_eq!(a, b, "the reused appearance is byte-identical");
 }
 
+/// After an edit of the comments only what may look different is drawn again: the comment that was
+/// edited, one whose colour is an object of its own, and a text box, which draws in a font of the
+/// form. What is shown is what a fresh drawing of the document gives, after undo as well.
+#[test]
+fn after_a_comment_edit_only_what_may_look_different_is_redrawn() {
+    let mut doc = document_of(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>",
+        b"<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R 6 0 R 7 0 R] >>",
+        b"<< /Type /Annot /Subtype /Square /Rect [10 10 50 50] /C [1 0 0] /P 3 0 R >>",
+        b"<< /Type /Annot /Subtype /Circle /Rect [60 10 90 50] /C [0 1 0] /BS << /W 2 >> /P 3 0 R >>",
+        b"<< /Type /Annot /Subtype /Square /Rect [100 10 150 50] /C 8 0 R /P 3 0 R >>",
+        b"<< /Type /Annot /Subtype /FreeText /Rect [10 100 200 130] /DA (0 g /Helv 12 Tf) /Contents (text) /P 3 0 R >>",
+        b"[0 0 1]",
+    ]);
+    let shown = |doc: &Document, cache: &mut AppearanceCache| -> Vec<String> {
+        let copy = with_missing_appearances_cached(doc, cache).expect("drawn");
+        list(&copy, 0).iter().map(|d| ap_content(&copy, d)).collect()
+    };
+    let fresh = |doc: &Document| shown(doc, &mut AppearanceCache::default());
+    let mut cache = AppearanceCache::default();
+    let first = shown(&doc, &mut cache);
+    assert_eq!((cache.builds(), cache.hits()), (4, 0));
+    let before = doc.clone();
+    let blue = || Object::Array([0, 0, 1].map(Object::Int).to_vec());
+    doc.update_dict(ObjRef::new(4, 0), |d| d.set(b"C".to_vec(), blue())).unwrap();
+    doc.set(ObjRef::new(8, 0), Object::Array([1, 1, 0].map(Object::Int).to_vec()));
+    cache.keep_unchanged();
+    let second = shown(&doc, &mut cache);
+    assert_eq!((cache.builds(), cache.hits()), (7, 1), "only the circle is as it was");
+    assert_eq!(second, fresh(&doc));
+    assert!(second[0] != first[0] && second[1] == first[1] && second[2] != first[2]);
+    cache.keep_unchanged();
+    assert_eq!(shown(&before, &mut cache), first, "undone");
+    assert_eq!((cache.builds(), cache.hits()), (10, 2));
+}
+
 /// A comment that `/Annots` lists many times, and that a second page lists too, is drawn once in
 /// the display copy. Every listing used to add another appearance stream, so a short array of
 /// repeated references multiplied the display bytes the engine writes on each refresh.
