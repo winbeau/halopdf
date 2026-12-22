@@ -1,6 +1,6 @@
 use super::read::{acroform, fields};
 use super::values::merged_appearance;
-use super::{Dict, Document, FieldKind, ObjRef, Object, Widget, appearance, name_bytes};
+use super::{Dict, Document, Field, FieldKind, ObjRef, Object, Widget, appearance, name_bytes};
 
 /// Whether the form asks viewers to draw its fields' appearances themselves (`/NeedAppearances`).
 pub fn need_appearances(doc: &Document) -> bool {
@@ -23,9 +23,16 @@ pub fn with_field_appearances(doc: &Document) -> Option<Document> {
 /// [`with_field_appearances`], reusing the appearances `cache` drew for widgets whose inputs are
 /// the same objects as then (see [`FieldAppearanceCache`]).
 pub fn with_field_appearances_cached(doc: &Document, cache: &mut FieldAppearanceCache) -> Option<Document> {
+    with_appearances_of(&fields(doc), doc, cache)
+}
+
+/// [`with_field_appearances_cached`] for a `doc` whose form was read already, or that differs from
+/// the document it was read from only in what isn't a field (comments drawn for display): reading
+/// the form of a long document goes through all of its pages.
+pub fn with_appearances_of(form: &[Field], doc: &Document, cache: &mut FieldAppearanceCache) -> Option<Document> {
     let all = need_appearances(doc);
     let mut copy: Option<Document> = None;
-    for f in fields(doc) {
+    for f in form {
         for w in &f.widgets {
             let widget = doc.get(w.obj);
             let normal = widget
@@ -67,9 +74,9 @@ pub fn with_field_appearances_cached(doc: &Document, cache: &mut FieldAppearance
                 Some(stream) => stream,
                 None => {
                     let stream = match f.kind {
-                        FieldKind::CheckBox | FieldKind::Radio => appearance::button_state_shown(doc, &f, w, state.as_deref() != Some("Off")),
-                        FieldKind::PushButton => appearance::push_button_shown(doc, &f, w),
-                        _ => appearance::field_appearance_drawn(doc, &f, w, &f.value, true).0,
+                        FieldKind::CheckBox | FieldKind::Radio => appearance::button_state_shown(doc, f, w, state.as_deref() != Some("Off")),
+                        FieldKind::PushButton => appearance::push_button_shown(doc, f, w),
+                        _ => appearance::field_appearance_drawn(doc, f, w, &f.value, true).0,
                     };
                     cache.insert(w.obj, inputs, &stream);
                     stream

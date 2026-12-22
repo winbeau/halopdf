@@ -491,6 +491,12 @@ impl ObjectCache {
         self.owned = self.entries.values().fold(0usize, |n, (_, owned, _)| n.saturating_add(*owned));
     }
 
+    /// Drop the objects that hold more than `most` bytes, except `fresh`.
+    pub(super) fn retain_small(&mut self, most: usize, fresh: u32) {
+        self.entries.retain(|num, (_, owned, _)| *owned <= most || *num == fresh);
+        self.owned = self.entries.values().fold(0usize, |n, (_, owned, _)| n.saturating_add(*owned));
+    }
+
     #[cfg(test)]
     pub(crate) fn values(&self) -> impl Iterator<Item = &Arc<Object>> {
         self.entries.values().filter_map(|(object, _, _)| object.as_ref().ok())

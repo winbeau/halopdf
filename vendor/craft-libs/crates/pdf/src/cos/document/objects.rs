@@ -711,7 +711,7 @@ impl Document {
     /// once, as it is cached ([`ObjectCache`](super::state::ObjectCache)), so both caps hold
     /// after every insertion.
     /// Clones share these caches, so one clone's eviction drops another's hot set;
-    /// that only costs re-parsing, never correctness. Eviction keeps just the newcomer.
+    /// that only costs re-parsing, never correctness.
     ///
     /// After an edit the comments, form fields and pages are read through several times over. With
     /// room for 1024 objects, a file of 5000 pages and 25 000 comments and fields parsed every one
@@ -721,6 +721,10 @@ impl Document {
     pub(super) const EDITOR_CACHE_BYTES: usize = 32 * 1024 * 1024;
 
     const MOST_EDITOR_CACHE_BYTES: usize = 128 * 1024 * 1024;
+
+    /// An object holding no more than this stays when the editing cache is full, unless such
+    /// objects alone fill it.
+    const SMALL_OBJECT: usize = 8 * 1024;
 
     /// The bytes the editing cache may hold: `EDITOR_CACHE_BYTES`, and room for the pages, comments
     /// and fields of a file with many of them, 2 KB each.
@@ -739,8 +743,12 @@ impl Document {
         if cache.len() <= Self::EDITOR_CACHE_OBJECTS && cache.owned() <= self.editor_cache_bytes() {
             return Ok(());
         }
-        // Eviction keeps just the newcomer.
-        cache.retain(|n| *n == fresh_num);
+        // The largest objects make way first: the whole pages of a book, each read for itself, must
+        // not push out the thousands of small comments and fields that every edit looks through.
+        cache.retain_small(Self::SMALL_OBJECT, fresh_num);
+        if cache.len() > Self::EDITOR_CACHE_OBJECTS / 4 * 3 || cache.owned() > self.editor_cache_bytes() / 4 * 3 {
+            cache.retain(|n| *n == fresh_num);
+        }
         Ok(())
     }
 

@@ -874,7 +874,9 @@ pub(crate) fn display_bytes(
     }
     let Some(e) = editor else { return bytes.clone() };
     let comments = halopdf_annot::with_missing_appearances_cached(&e.cos, &mut e.appearances);
-    let fields = halopdf_forms::with_field_appearances_cached(comments.as_ref().unwrap_or(&e.cos), &mut e.field_appearances);
+    // The comments drawn above are no fields: the form reads as it does without them.
+    let form = halopdf_forms::fields(&e.cos);
+    let fields = halopdf_forms::with_appearances_of(&form, comments.as_ref().unwrap_or(&e.cos), &mut e.field_appearances);
     if let Some(mut display) = fields.or(comments) {
         // Written whether or not a signature changed: the copy exists for the comments and fields.
         let _ = halopdf_sign::show_status_layers(&mut display, signatures, captions);
