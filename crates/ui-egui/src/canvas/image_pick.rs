@@ -191,6 +191,9 @@ mod picture_tests {
                 let mut app = HaloPdfApp::with_host(Arc::new(host), services);
                 app.set_option(&cc.egui_ctx, "language", "en").unwrap();
                 app.open_bytes(ctx, "marks.pdf", None, page_with_a_comment_and_a_link()).unwrap();
+                // At the fit-to-width zoom the small page is taller than the document area, which the ribbon and the status
+                // bar shorten, so a click on its middle would land under the status bar.
+                app.set_option(&cc.egui_ctx, "zoom", "100").unwrap();
                 app
             }
         });

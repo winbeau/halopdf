@@ -41,9 +41,9 @@
 
 | 编号 | 任务 | 模型 | 依赖 | 可并行 | 状态 |
 |---|---|---|---|---|---|
-| F0a/b/c | 让界面测试对上改版后的界面（按测试文件分三份） | sonnet | 无 | F0 三份互相并行 | 待办 |
+| F0a/b/c | 让界面测试对上改版后的界面（按测试文件分三份） | sonnet | 无 | F0 三份互相并行 | 完成（`bf4af64`） |
 | F1 | 删除 XFA 与 JavaScript | opus | F0 | F2 | 待办 |
-| F2 | 把 automation 测试移到 engine | sonnet | F0 | F1 | 待办 |
+| F2 | 把 automation 测试移到 engine | sonnet | F0 | F1 | 完成（`bdea189`） |
 | F3 | 删除 MCP、命令行、3D、自动更新、nightly、Launcher | sonnet | F1、F2 | 无 | 待办 |
 | U1 | 界面主题与基础组件，先交样张给用户确认 | opus | F3 | T1 至 T4 | 待办 |
 | U2 | 双色图标 | sonnet | U1 | U3、U4 | 待办 |

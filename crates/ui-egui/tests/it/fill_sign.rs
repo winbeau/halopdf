@@ -22,6 +22,12 @@ trailer << /Root 1 0 R >>
 use crate::gpu;
 use crate::support::AppHarness as _;
 
+/// The quick toolbar (the tool rail with the active tool's colour, size and border controls) has been tucked away
+/// since the Office ribbon (`default_workspace`). These tests drive its controls, so they open it as `ui.panel` does.
+fn show_toolbar(app: &mut HaloPdfApp) {
+    halopdf_ui_egui::side_panels::command(app, false, &serde_json::json!({ "panel": "toolbar", "open": true })).expect("the toolbar opens");
+}
+
 fn harness() -> Harness<'static, HaloPdfApp> {
     harness_bytes(FIXTURE)
 }
@@ -43,7 +49,7 @@ fn harness_saving(files: &Arc<ScriptedFiles>, out: &std::path::Path) -> Harness<
 
 fn harness_on(fixture: &[u8], files: Option<Arc<ScriptedFiles>>, path: Option<String>) -> Harness<'static, HaloPdfApp> {
     let fixture = fixture.to_vec();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = match &files {
@@ -55,6 +61,7 @@ fn harness_on(fixture: &[u8], files: Option<Arc<ScriptedFiles>>, path: Option<St
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
             app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
             app.set_option(&egui::Context::default(), "author", "Ada").unwrap();
+            show_toolbar(&mut app);
             app
         }
     });
@@ -1048,7 +1055,7 @@ fn image_signatures_and_initials_can_be_imported_placed_and_remembered() {
     for (command, y, initials) in [("sign.fill.signature", 250.0, false), ("sign.fill.initials", 150.0, true)] {
         h.execute(command);
         h.run_steps(2);
-        h.get_by_label("Image").click();
+        h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
         h.run_steps(2);
         assert!(!can_apply(&h), "Apply needs an image");
         browse_image(&mut h, &files, &path);
@@ -1246,11 +1253,13 @@ fn pixel_at(h: &Harness<'static, HaloPdfApp>, pixels: &image::RgbaImage, x: f32,
     pixels.get_pixel(p.x.round() as u32, p.y.round() as u32).0
 }
 
-fn has_blue_near(pixels: &image::RgbaImage, p: Pos2) -> bool {
+/// Whether a selection handle's ink is within five pixels of `p`. The handles take the theme's accent, which is
+/// crimson since the Crystal theme (it was blue), so any strongly red pixel there is one.
+fn has_handle_near(pixels: &image::RgbaImage, p: Pos2) -> bool {
     (-5..=5).any(|dy| {
         (-5..=5).any(|dx| {
             let v = pixels.get_pixel((p.x as i32 + dx) as u32, (p.y as i32 + dy) as u32).0;
-            i32::from(v[2]) > i32::from(v[0]) + 40 && i32::from(v[2]) > i32::from(v[1]) + 35
+            i32::from(v[0]) > i32::from(v[2]) + 60 && i32::from(v[0]) > i32::from(v[1]) + 60
         })
     })
 }
@@ -1285,7 +1294,7 @@ fn image_signature_live_resize_and_move_preserve_background_and_hide_moving_hand
         assert!(v[1] > 230 && i32::from(v[1]) > i32::from(v[0]) + 10 && i32::from(v[1]) > i32::from(v[2]) + 10, "page content is preserved: {v:?}")
     };
     assert_green(pixel_at(&h, &resized, 90.0, 250.0));
-    assert!(has_blue_near(&resized, at(&h, 220.0, 266.0)), "resizing keeps its handles visible");
+    assert!(has_handle_near(&resized, at(&h, 220.0, 266.0)), "resizing keeps its handles visible");
     let doc = h.state().session.get(h.state().views[0].id).unwrap();
     assert_eq!(doc.edit_generation(), generation, "pointer frames never edit the document");
     assert_eq!(doc.can_undo(), Some("Add signature"));
@@ -1317,7 +1326,7 @@ fn image_signature_live_resize_and_move_preserve_background_and_hide_moving_hand
             (x - 90.0, y - 30.0),
             (x - 90.0, y),
         ] {
-            assert!(!has_blue_near(&moving, at(&h, hx, hy)), "moving hides the frame and all eight handles");
+            assert!(!has_handle_near(&moving, at(&h, hx, hy)), "moving hides the frame and all eight handles");
         }
         assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_undo(), Some("Resize comment"));
         if y == 140.0
@@ -1330,7 +1339,7 @@ fn image_signature_live_resize_and_move_preserve_background_and_hide_moving_hand
     h.drop_at(end);
     h.run_steps(2);
     let released = h.render().unwrap();
-    assert!(has_blue_near(&released, at(&h, 240.0, 170.0)), "the frame returns immediately on release");
+    assert!(has_handle_near(&released, at(&h, 240.0, 170.0)), "the frame returns immediately on release");
     let doc = h.state().session.get(h.state().views[0].id).unwrap();
     assert_eq!(doc.can_undo(), Some("Move comment"));
     assert_eq!(doc.edit_generation(), generation + 2, "one edit for each completed gesture");
@@ -1429,10 +1438,10 @@ fn embedded_image_signature_live_gestures_follow_document_and_view_rotation() {
         assert!(pixel_at(&h, &pixels, x, y)[..3].iter().all(|v| *v > 240), "old ink is removed during movement");
         let [x, y] = u(204.0, 166.0);
         let corner = at(&h, x, y);
-        assert!(!has_blue_near(&pixels, corner));
+        assert!(!has_handle_near(&pixels, corner));
         h.drop_at(target);
         h.run_steps(2);
-        assert!(has_blue_near(&h.render().unwrap(), corner));
+        assert!(has_handle_near(&h.render().unwrap(), corner));
     }
     std::fs::remove_file(path).unwrap();
 }
@@ -1483,7 +1492,7 @@ fn image_signature_corners_restore_original_aspect_after_edge_resize_and_reopen(
         ];
         let ink_x = expected[0] + 198.0 * if hx < 0.0 { 0.15 } else { 0.85 };
         let pixels = rendered_ink(&mut h, ink_x, (expected[1] + expected[3]) / 2.0);
-        assert!(has_blue_near(&pixels, at(&h, if hx < 0.0 { expected[0] } else { expected[2] }, if hy < 0.0 { expected[1] } else { expected[3] })));
+        assert!(has_handle_near(&pixels, at(&h, if hx < 0.0 { expected[0] } else { expected[2] }, if hy < 0.0 { expected[1] } else { expected[3] })));
         let doc = h.state().session.get(h.state().views[0].id).unwrap();
         assert_eq!(doc.edit_generation(), generation, "corner previews remain read-only");
         assert_rect(doc.info.annotations[0].rect, [70.0, 170.0, 214.0, 226.0]);
@@ -1519,7 +1528,7 @@ fn image_import_cancel_clear_and_errors_preserve_saved_signatures() {
     h.state_mut().signature = Some(original.clone());
     h.execute("sign.fill.signature.change");
     h.run_steps(2);
-    h.get_by_label("Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
     h.run_steps(2);
     files.queue(Picked::Cancelled);
     h.get_by_label("Browse…").click();
@@ -1542,7 +1551,7 @@ fn image_import_cancel_clear_and_errors_preserve_saved_signatures() {
     // A picker answer from a closed dialog cannot populate a later draft.
     h.execute("sign.fill.signature.change");
     h.run_steps(2);
-    h.get_by_label("Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
     h.run_steps(2);
     h.get_by_label("Browse…").click();
     h.run_steps(1);
@@ -1554,7 +1563,7 @@ fn image_import_cancel_clear_and_errors_preserve_saved_signatures() {
     h.run_steps(3);
     h.execute("sign.fill.signature.change");
     h.run_steps(2);
-    h.get_by_label("Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
     settle_decode(&mut h);
     assert!(!can_apply(&h), "the stale answer did not reach the new draft");
     // Malformed settings are ignored while legacy typed/drawn values still restore.
@@ -2153,7 +2162,7 @@ fn scan_cancel_errors_and_stale_answers_preserve_saved_signatures() {
     h.get_by_label("Choose photo…").click();
     h.run_steps(1);
     assert_eq!(files.open(), 1, "the photo pick waits for its answer");
-    h.get_by_label("Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
     h.run_steps(2);
     files.answer(Picked::Contents(vec![("photo".into(), std::fs::read(&path).unwrap())]));
     h.run_steps(3);
@@ -2201,7 +2210,7 @@ fn photos_and_images_dropped_on_the_signature_pad_are_imported_not_opened() {
         h.run_steps(3);
         assert!(settle_scan(&mut h), "the photo is scanned");
     }
-    h.get_by_label("Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
     h.run_steps(2);
     h.get_by_label("Clear").click();
     h.run_steps(2);
@@ -2583,12 +2592,12 @@ fn cancelling_the_lock_question_saves_nothing() {
     let _ = std::fs::remove_file(&out);
 }
 
-/// Where a mode bar tab is, by its label.
+/// Where a ribbon tab (the strip that replaced the mode bar) is, by its label.
 fn mode_tab(h: &Harness<'static, HaloPdfApp>, label: &str) -> egui::Rect {
-    h.get_by_role_and_label(egui::accesskit::Role::Tab, label).rect()
+    crate::support::ribbon_tab(h, label).rect()
 }
 
-/// Scroll the page until `what` lies across every mode bar tab.
+/// Scroll the page until `what` lies across every ribbon tab.
 fn scroll_under_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&Harness<'static, HaloPdfApp>) -> egui::Rect) {
     let page = |h: &Harness<'static, HaloPdfApp>| h.state().views[0].page_screen_rect(0).expect("on screen");
     let y = what(h).center().y - page(h).top();
@@ -2600,13 +2609,13 @@ fn scroll_under_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&H
     h.state_mut().views[0].view.go_to_fraction(0, fraction);
     h.run_steps(4);
     let under = what(h);
-    for label in ["All tools", "Edit", "Convert", "E-Sign"] {
+    for label in ["Comments", "Edit", "Convert", "E-Sign"] {
         let at = mode_tab(h, label).center();
         assert!(under.contains(at), "{under:?} lies under {label} at {at:?}");
     }
 }
 
-/// The Fill & Sign text box scrolled under the mode bar must not take its tabs' clicks (#2755).
+/// The Fill & Sign text box scrolled under the ribbon's tabs must not take their clicks (#2755).
 #[test]
 fn mode_tabs_keep_the_hand_over_a_type_box_scrolled_under_them() {
     let mut h = harness();
@@ -2627,7 +2636,7 @@ fn mode_tabs_keep_the_hand_over_a_type_box_scrolled_under_them() {
     h.run_steps(1);
     h.drop_at(convert);
     h.run_steps(3);
-    assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Convert, "the tab takes the click, not the text box");
+    assert_eq!(crate::support::ribbon_tab(&h, "Convert").accesskit_node().is_selected(), Some(true), "the tab takes the click, not the text box");
 }
 
 fn place_selected_text(h: &mut Harness<'static, HaloPdfApp>, text: &str) {

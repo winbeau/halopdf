@@ -76,3 +76,30 @@ fn pages_from_a_template_are_renamed_or_shared() {
     assert_eq!(pages(&again, reopened), 3);
     assert_eq!(fields(&again, reopened), ["Extra", "Name", "P2.More.Extra"]);
 }
+
+/// The edits themselves, as the session applies them (not through a script): a copy of a template
+/// is spawned renamed or sharing its fields, the template is shown and hidden again, each is one
+/// undo step, and a template that does not exist is refused with the document unchanged.
+#[test]
+fn templates_are_spawned_shown_and_hidden_by_their_edits() {
+    let (mut s, id) = open();
+    // After the last page: the copy's field is renamed unless asked otherwise.
+    s.apply(id, Edit::SpawnTemplate { name: "More".into(), at: 1, rename: true }).unwrap();
+    assert_eq!((pages(&s, id), fields(&s, id)), (2, ["Extra", "Name", "P1.More.Extra"].map(String::from).to_vec()));
+    s.apply(id, Edit::SpawnTemplate { name: "More".into(), at: 1, rename: false }).unwrap();
+    assert_eq!((pages(&s, id), fields(&s, id)), (3, ["Extra", "Name", "P1.More.Extra"].map(String::from).to_vec()), "an unrenamed copy shares Extra");
+
+    s.apply(id, Edit::SetTemplateHidden { name: "More".into(), hidden: false }).unwrap();
+    assert_eq!(pages(&s, id), 4, "the template's own page is shown");
+    assert!(!s.get(id).unwrap().templates()[0].hidden);
+    s.apply(id, Edit::SetTemplateHidden { name: "More".into(), hidden: true }).unwrap();
+    assert_eq!(pages(&s, id), 3);
+    assert!(s.get(id).unwrap().templates()[0].hidden);
+    s.undo(id).unwrap();
+    assert_eq!(pages(&s, id), 4, "hiding was one undo step");
+
+    let before = s.get(id).unwrap().bytes.clone();
+    assert!(s.apply(id, Edit::SpawnTemplate { name: "Nope".into(), at: 1, rename: true }).is_err());
+    assert!(s.apply(id, Edit::SetTemplateHidden { name: "Nope".into(), hidden: false }).is_err());
+    assert!(Arc::ptr_eq(&s.get(id).unwrap().bytes, &before), "a template that does not exist changes nothing");
+}

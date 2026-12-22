@@ -42,7 +42,7 @@ fn fixture_at(rotation: u16, cropped: bool, shared: bool, collision: bool) -> Ve
 
 fn harness(bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
     let copies = crate::editing::Copies::default();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1300.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::editing::clipboard_app(&cc.egui_ctx, &copies);
@@ -225,12 +225,17 @@ fn shared_xobject_original_occurrence_owns_delete() {
     check_delete_owner(true, true);
 }
 
+/// The menu's "Take a snapshot" row: the ribbon has a button of the same name.
+fn snapshot_row<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'h> {
+    h.get_by_role_and_label(egui::accesskit::Role::MenuItem, "Take a snapshot")
+}
+
 #[test]
 fn whole_page_actions_do_not_require_a_selection() {
     let mut h = harness(fixture(0, false, false));
     right_click(&mut h, [210.0, 80.0]);
     assert!(h.get_by_label_contains("Copy").accesskit_node().is_disabled());
-    assert!(!h.get_by_label("Take a snapshot").accesskit_node().is_disabled());
+    assert!(!snapshot_row(&h).accesskit_node().is_disabled());
     assert!(!h.get_by_label("Export this PDF").accesskit_node().is_disabled());
 }
 
@@ -245,7 +250,7 @@ fn whole_page_actions_still_require_copy_permission() {
     let bytes = app.session.save_bytes(app.views[0].id).unwrap();
     let mut h = harness(bytes.as_ref().clone());
     right_click(&mut h, [210.0, 80.0]);
-    assert!(h.get_by_label("Take a snapshot").accesskit_node().is_disabled());
+    assert!(snapshot_row(&h).accesskit_node().is_disabled());
     assert!(h.get_by_label("Export this PDF").accesskit_node().is_disabled());
 }
 
@@ -253,6 +258,8 @@ fn whole_page_actions_still_require_copy_permission() {
 fn legacy_text_delete_survives_switching_out_of_the_image_tool() {
     let mut h = harness(fixture(0, false, false));
     h.execute("edit.edit_text");
+    // Edit text opens the Tools pane beside the page, which moves the page; the point is read from where it is now.
+    h.run_steps(3);
     right_click(&mut h, [35.0, 35.0]);
     h.get_by_label("Copy Image").click();
     h.run_steps(2);

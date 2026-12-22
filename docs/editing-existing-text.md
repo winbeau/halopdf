@@ -49,10 +49,28 @@ completes its subsets automatically, including new Chinese characters. When the 
 the complete program of a paragraph's font (not a subset) and its licence allows editable
 embedding, a character the font's encoding can't show is drawn with that same program. A
 character no available face has is refused with an error that names it, and a CJK character
-without a craft-fonts build says so. Replacement text takes the craft-fonts Japanese faces when
-they can draw all of it, and the bundled Inter face (`assets/fonts`) for the Latin, Greek and
-Cyrillic letters they lack (Uzbek `қизил`, Kazakh `әже`): that face needs no build input, so
-these work in every build, the web one included. Choosing another face
+without a craft-fonts build says so. Replacement text takes the craft-fonts face of its own
+language when it can draw all of it: the Japanese faces (BIZ UDPGothic, BIZ UDMincho, Shippori
+Mincho), or the Korean one (NanumGothic) for text with Hangul. Then comes the bundled Inter face
+(`assets/fonts`) for the Latin, Greek and Cyrillic letters those lack (Uzbek `қизил`, Kazakh
+`әже`): that face needs no build input, so these work in every build, the web one included. After
+it come the other languages' faces, so Simplified Chinese that the Japanese faces lack (`欢`) is
+drawn by Noto Sans CJK SC or LXGW WenKai Lite. An installed font never draws text that is written:
+what it shows on screen is not in the file.
+
+Add text, headers and footers, text watermarks and text-box comments write Chinese, Japanese and
+Korean with the same craft-fonts faces, in the same order of languages (the Japanese faces; the
+Korean one for text with Hangul; one face for the whole text when a single face has every
+character, so a text keeps one look), with a serif asking for the Mincho first. The glyphs the text
+uses are written as a Type 3 font with a ToUnicode map, so the file needs no font file and no
+installed font to reopen, print and copy the same. Add text wraps CJK between characters, never
+before a closing mark or after an opening one. The Latin that WinAnsiEncoding holds stays in the
+item's standard font, and Greek and Cyrillic come from the bundled Inter face. A character no
+bundled face has is refused with its name. Form fields, redaction overlay text, typed signatures
+and documents created from text still draw only Western European, Greek and Cyrillic letters and
+refuse CJK (or, for form fields and comments, keep the text and warn that its appearance shows `?`).
+
+Choosing another face
 is explicit. Fonts with restricted embedding, unsupported collections, excluded families or
 no open-licence declaration are refused. Interface fallback fonts are never exported.
 

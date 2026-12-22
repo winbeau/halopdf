@@ -1,5 +1,4 @@
-//! Community links: the About dialog shows the credits, and the home screen's community card
-//! closes for the run.
+//! Community links: the About dialog shows the credits.
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -17,23 +16,6 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     });
     h.run_steps(4);
     h
-}
-
-#[test]
-fn home_community_card_closes_for_this_run() {
-    let mut h = harness(|_| {});
-    let card = h.get_by_role_and_label(egui::accesskit::Role::Group, "Join the ArtCraft community");
-    let close = card.get_by_label("Close");
-    let close_rect = close.rect();
-    let end_gap = card.rect().right() - close_rect.right();
-    assert!(end_gap >= 0.0 && end_gap < close_rect.width(), "Close sits just inside the card's trailing edge");
-    close.click();
-    h.run_steps(2);
-    assert!(h.state().community_card_closed);
-    assert!(h.query_by_label("Join the ArtCraft community").is_none());
-    assert!(h.query_by_label("Join our Discord").is_none());
-    // Not remembered: a fresh app shows the card again.
-    assert!(!crate::control::new_app().community_card_closed);
 }
 
 /// Runs frames until the node labelled `label` exists and has stopped moving, then returns it. A table row is named by

@@ -607,7 +607,11 @@ pub(crate) fn undrawable(c: char) -> EditError {
     EditError::Invalid(undrawable_message(c))
 }
 
-/// The wording of the refusal for text with `c`, which the standard fonts can't draw.
+/// The wording of the refusal for text with `c`, which no font HaloPDF writes into a PDF has: not the
+/// standard fonts, the bundled Inter face, nor a craft-fonts face this build holds.
 pub fn undrawable_message(c: char) -> String {
-    format!("the standard fonts can't draw \"{c}\" (U+{:04X}); only Western European characters can be added as text for now", u32::from(c))
+    format!(
+        "no font HaloPDF can write into a PDF draws \"{c}\" (U+{:04X}); only characters of its bundled fonts can be added as text for now",
+        u32::from(c)
+    )
 }

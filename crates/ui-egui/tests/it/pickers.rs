@@ -721,14 +721,17 @@ fn a_late_startup_url_preserves_home_even_after_all_other_tabs_are_closed() {
         if close {
             h.state_mut().close_tab(0);
         } else {
-            h.get_by_label("Home").click();
+            // The title bar's Home button; the ribbon has a tab of the same name.
+            h.get_by_role_and_label(egui::accesskit::Role::Button, "Home").click();
             h.steps(2);
         }
         assert_eq!(h.state().active, None);
         h.deliver("late.pdf", fixture(1));
         h.steps(2);
         assert_eq!(h.state().active, None, "Home stays selected (closed tabs: {close})");
-        h.get_by_label_contains("Welcome to HaloPDF");
+        h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Recommended tools");
+        // The title bar's tab strip shows with an open document; from Home the Window menu lists the open files.
+        support::open_menu(&mut h, "Window");
         h.get_by_label("late.pdf").click();
         h.steps(2);
         assert!(h.state().active.is_some());

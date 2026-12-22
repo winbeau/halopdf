@@ -42,6 +42,20 @@ def building():
             return True
 
 
+def prune():
+    """Delete incremental data no build used for three hours, or for 15 minutes when less than 20 GB is free: `check`,
+    `clippy` and `test` each keep their own, about 1 GB each for ui-egui, and old copies would fill the disk. A pruned
+    crate just builds once without it."""
+    top = out("git", "rev-parse", "--show-toplevel").strip()
+    inc = f"{top}/target/debug/incremental"
+    idle = 3 * 3600 if shutil.disk_usage(TREE).free > 20e9 else 15 * 60
+    if top and os.path.isdir(inc):
+        for name in os.listdir(inc):
+            path = f"{inc}/{name}"
+            if os.path.isdir(path) and time.time() - os.path.getmtime(path) > idle:
+                shutil.rmtree(path, ignore_errors=True)
+
+
 def seed():
     """Give a worktree without build output a clone of the main checkout's. Timestamps are kept, and each file outside
     our own crates that is the same as in the main checkout gets its timestamp, so cargo reuses what the main checkout
@@ -75,6 +89,7 @@ def run(slot, cmd):
         present = not away()
         if slot == "build":
             seed()
+            prune()
             free = shutil.disk_usage(TREE).free
             if free < FLOOR + 2e9:
                 print(f"quiet: only {free / 1e9:.1f} GB free; a build needs {FLOOR / 1e9 + 2:.0f} GB, so that {FLOOR / 1e9:.0f} GB stay "

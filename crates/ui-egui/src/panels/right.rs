@@ -1,4 +1,5 @@
-use craft::ui::contract::BodyCx;
+use craft::ui::contract::{BodyCx, Scroll, ShowContainer as _};
+use craft::ui::layout_components::Stack;
 
 use super::bookmarks::BmAction;
 use super::{HaloPdfApp, Nav, RightPanel};
@@ -65,7 +66,14 @@ pub fn panel_body(app: &mut HaloPdfApp, ui: &mut egui::Ui, cx: &mut BodyCx<'_>, 
             RightPanel::Tags => {
                 let tags = tags_state.tags(doc);
                 let content = tags_state.content(doc);
-                let (page, edit) = crate::tags_ui::panel(ui, id, &tags, &content, tags_state, doc.allows_modification());
+                // The dock's group does not scroll its body: the tag rows (as tall as they are many) and the form
+                // under them scroll in a container of their own, so the buttons below stay reachable in a short window.
+                let can_edit = doc.allows_modification();
+                let shown = Stack::new()
+                    .fill()
+                    .scroll(Scroll::vertical())
+                    .show(ui, |ui, _| crate::tags_ui::panel(ui, id, &tags, &content, tags_state, can_edit));
+                let (page, edit) = shown.inner.unwrap_or((None, None));
                 if let Some(page) = page {
                     result.nav = Some(Nav::Page(page));
                 }

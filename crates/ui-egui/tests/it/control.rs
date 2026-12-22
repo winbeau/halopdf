@@ -190,6 +190,18 @@ fn click_center(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient, widget:
 }
 
 /// Clicks the mode tab labelled `label` with the pointer.
+/// Whether the ribbon's tab `label` is the one in front. The tabs no longer switch the workspace, so `ui.state`'s `mode`
+/// does not follow them.
+fn tab_selected(h: &Harness<'static, HaloPdfApp>, label: &str) -> bool {
+    use egui_kittest::kittest::NodeT as _;
+    // The strip's own name is translated too, so the tab is the one of that name below the title bar's document tabs.
+    let tab = h
+        .query_all_by(|n| n.role() == egui::accesskit::Role::Tab && n.label().as_deref() == Some(label))
+        .find(|n| n.rect().top() > 60.0)
+        .unwrap_or_else(|| panic!("the ribbon has no tab {label:?}"));
+    tab.accesskit_node().is_selected() == Some(true)
+}
+
 fn click_tab(h: &mut Harness<'static, HaloPdfApp>, c: &ControlClient, label: &str) {
     let tab = ok(h, c, "ui.inspect", json!({ "query": label, "role": "Tab" }));
     click_center(h, c, &tab["widgets"][0]);
@@ -388,8 +400,9 @@ fn control_button_focus_preserves_document_undo_redo_shortcuts() {
     let (mut h, c) = harness_pages(2);
     ok(&mut h, &c, "ui.focus", json!({"label": "Convert"}));
     ok(&mut h, &c, "ui.key", json!({"key": "Enter"}));
-    let tabs = ok(&mut h, &c, "ui.inspect", json!({"query": "All tools", "role": "Tab"}));
-    let id = tabs["widgets"][0]["id"].as_str().expect("the All tools mode tab");
+    // The ribbon's All tools button (the mode bar's tab of that name is gone) takes a click while a tab holds focus.
+    let tabs = ok(&mut h, &c, "ui.inspect", json!({"query": "All tools", "role": "Button"}));
+    let id = tabs["widgets"][0]["id"].as_str().expect("the ribbon's All tools button");
     ok(&mut h, &c, "ui.click", json!({"id": id}));
     assert!(h.ctx.egui_wants_keyboard_input());
     assert!(!h.ctx.text_edit_focused());
@@ -945,7 +958,7 @@ fn japanese_controls_and_search_keep_command_ids() {
     assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["language"], "ja");
     h.run_steps(2);
     click_tab(&mut h, &c, "変換");
-    assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["mode"], "Convert");
+    assert!(tab_selected(&h, "変換"), "the Convert tab is the one in front");
 
     ok(&mut h, &c, "ui.command", json!({ "id": "app.preferences" }));
     // The command sets the dialog; its content reaches the accessibility tree in the next pass.
@@ -966,8 +979,9 @@ fn japanese_controls_and_search_keep_command_ids() {
     assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["documents"][0]["name"], "doc.pdf");
     ok(&mut h, &c, "ui.set", json!({ "key": "language", "value": "en" }));
     h.run_steps(2);
-    click_tab(&mut h, &c, "All tools");
-    assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["mode"], "AllTools");
+    click_tab(&mut h, &c, "Pages");
+    assert!(tab_selected(&h, "Pages"), "the tabs still work in English");
+    assert!(!tab_selected(&h, "Convert"));
 }
 
 /// In a German interface, the mode tabs and Preferences show German labels, the language
@@ -982,7 +996,7 @@ fn german_preferences_and_search_keep_command_ids() {
     ok(&mut h, &c, "ui.set", json!({ "key": "language", "value": "de" }));
     h.run_steps(2);
     click_tab(&mut h, &c, "Konvertieren");
-    assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["mode"], "Convert");
+    assert!(tab_selected(&h, "Konvertieren"), "the Convert tab is the one in front");
     ok(&mut h, &c, "ui.command", json!({ "id": "app.preferences" }));
     h.run_steps(2);
     let prefs = ok(&mut h, &c, "ui.inspect", json!({ "query": "Sprache der Oberfläche" }));
@@ -1318,6 +1332,8 @@ fn ctrl_dragging_a_thumbnail_through_the_control_channel_copies_the_page() {
 fn a_docked_toolbar_opens_the_editor_from_its_gear() {
     let (mut h, c) = harness();
     ok(&mut h, &c, "ui.panel", json!({"panel":"tools","open":false}));
+    // The toolbar is tucked away in a new window (the ribbon holds the tools); it is opened to be docked.
+    ok(&mut h, &c, "ui.panel", json!({"panel":"toolbar","open":true}));
     ok(&mut h, &c, "ui.panel", json!({"panel":"toolbar","edge":"left"}));
     h.run_steps(3);
     let widgets = ok(&mut h, &c, "ui.inspect", json!({}));
@@ -1331,12 +1347,14 @@ fn the_navigation_rail_and_modes_align_with_neighboring_controls() {
     use egui::accesskit::Role;
     let (h, _) = harness();
     let midpoint = |role, name| h.get_by_role_and_label(role, name).rect().center();
-    let menu = midpoint(Role::MenuItem, "File");
-    let mode = midpoint(Role::Tab, "All tools");
-    assert!((menu.y - mode.y).abs() <= 2.0, "the modes and menus share a line: {menu:?}, {mode:?}");
-    let pages = midpoint(Role::Button, "Page thumbnails");
+    // The modes are the ribbon's tabs now, on a line of their own with the buttons that end the strip.
+    let tab = crate::support::ribbon_tab(&h, "Home").rect().center();
+    let end = midpoint(Role::Button, "All tools");
+    assert!((tab.y - end.y).abs() <= 2.0, "the tabs and the strip's buttons share a line: {tab:?}, {end:?}");
+    // The rail's view controls moved to the status bar, where the panel icons and the zoom controls share a line.
+    let pages = midpoint(Role::Button, "Pages");
     let zoom = midpoint(Role::Button, "Zoom in");
-    assert!((pages.x - zoom.x).abs() <= 1.0, "the view controls align with the panel icons: {pages:?}, {zoom:?}");
+    assert!((pages.y - zoom.y).abs() <= 1.0, "the view controls align with the panel icons: {pages:?}, {zoom:?}");
 }
 
 #[test]
@@ -1589,6 +1607,8 @@ fn a_horizontal_toolbar_fits_its_controls_above_or_below_the_page() {
     for edge in ["Top", "Bottom"] {
         let (mut h, c) = harness();
         ok(&mut h, &c, "ui.set", json!({"key":"mode","value":"edit"}));
+        // The toolbar is tucked away in a new window (the ribbon holds the tools); it is opened to be docked.
+        ok(&mut h, &c, "ui.panel", json!({"panel":"toolbar","open":true}));
         h.run_steps(3);
         let dock_bottom = h.get_by_role_and_label(Role::Canvas, "Pages").rect().bottom();
         ok(&mut h, &c, "ui.dock.apply", json!({"action":{"Move":{"panel":"toolbar","anchor":"document","placement":{"Edge":edge}}}}));
@@ -1642,7 +1662,8 @@ fn ui_panel_opens_closes_and_sizes_panes_and_survives_restore() {
     assert_eq!(dock(&mut reloaded, &client)["tools_side"], "right");
     ok(&mut reloaded, &client, "ui.command", json!({"id":"ui.dock.reset"}));
     let state = ok(&mut reloaded, &client, "ui.state", json!({}))["side_panels"].clone();
-    assert_eq!((state["tools_side"].clone(), state["tools_open"].clone()), (json!("left"), json!(true)), "reset puts the Tools pane back");
+    // A new window keeps the Tools pane closed (the ribbon holds the tools), so that is where reset puts it back.
+    assert_eq!((state["tools_side"].clone(), state["tools_open"].clone()), (json!("left"), json!(false)), "reset puts the Tools pane back");
     assert_eq!(ok(&mut reloaded, &client, "ui.state", json!({}))["documents"][0]["pages"], 5);
 }
 
@@ -1748,23 +1769,27 @@ fn control_quit_retains_inactive_fill_sign_typing_after_cancel() {
 
 #[test]
 fn control_quit_retains_blocked_content_typing_after_cancel() {
-    if crate::support::skip_without_glyphs("control_quit_retains_blocked_content_typing_after_cancel", "en", "Keep 世界") {
+    if crate::support::skip_without_glyphs("control_quit_retains_blocked_content_typing_after_cancel", "en", "Keep ♔") {
         return;
     }
     let (mut h, c) = harness();
     ok(&mut h, &c, "ui.command", json!({"id":"edit.text"}));
     h.run_steps(3);
-    let point = h.state().views[0].page_screen_rect(0).unwrap().center();
+    // The page is taller than the window, so click the middle of the part that shows.
+    let point = {
+        let view = &h.state().views[0];
+        view.page_screen_rect(0).unwrap().intersect(view.viewport_rect()).center()
+    };
     ok(&mut h, &c, "ui.click", json!({"x":point.x,"y":point.y}));
-    h.event(egui::Event::Text("Keep 世界".into()));
+    h.event(egui::Event::Text("Keep ♔".into()));
     h.run_steps(3);
-    assert_eq!(h.state().views[0].session.content.draft.as_ref().unwrap().text, "Keep 世界");
+    assert_eq!(h.state().views[0].session.content.draft.as_ref().unwrap().text, "Keep ♔");
     h.state_mut().active = None;
     assert!(!h.state().session.get(h.state().views[0].id).unwrap().dirty);
     assert_eq!(ok(&mut h, &c, "ui.quit", json!({})), json!({"quitting":false,"needs_confirmation":true}));
     h.run_steps(3);
     ok(&mut h, &c, "ui.click", json!({"label":"Cancel"}));
-    assert_eq!(h.state().views[0].session.content.draft.as_ref().unwrap().text, "Keep 世界");
+    assert_eq!(h.state().views[0].session.content.draft.as_ref().unwrap().text, "Keep ♔");
     assert_eq!(h.state().views.len(), 1);
     assert!(!close_requested(&h));
 }
@@ -1963,7 +1988,8 @@ fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant() {
             let p = &s.session.get(s.views[0].id).unwrap().info.pages[0];
             s.units.size(f64::from(p.width), f64::from(p.height))
         };
-        h.query_by_label(&size).is_some()
+        // The status bar shows the size all the time; the hint is the one over the document.
+        h.query_all_by_label(&size).any(|n| area.intersects(n.rect()))
     };
     let away = area.center() + egui::vec2(300.0, -200.0);
     h.event(egui::Event::PointerMoved(away));
@@ -2004,12 +2030,14 @@ fn navigation_history_for_os(os: egui::os::OperatingSystem) {
     let before = h.state().session.get(h.state().views[0].id).unwrap().bytes.clone();
     ok(&mut h, &c, "ui.set", json!({"key": "page", "value": "4"}));
     assert!(enabled(ok(&mut h, &c, "ui.commands", json!({})), "view.previous_view"));
-    // The real rail button is accessible and invokes the same history, not the adjacent page.
-    // The toolbar names its slots by their commands (L-233).
-    ok(&mut h, &c, "ui.click", json!({"label": "Previous view"}));
-    // `IconButton::command` queues `view.previous_view` on the command board during the click's pass;
-    // the app drains fired commands in the next frame's `prepare_raw_input`.
-    h.step();
+    // The rail's buttons are gone with the rail; the View menu's row is accessible and invokes the same history, not
+    // the adjacent page. The row queues `view.previous_view` on the command board during the click's pass; the app
+    // drains fired commands in the next frame's `prepare_raw_input`.
+    crate::support::open_menu(&mut h, "View");
+    crate::support::menu_row(&h, "Page navigation").hover();
+    h.run_steps(3);
+    crate::support::menu_row(&h, "Previous view").click();
+    h.run_steps(3);
     assert_eq!(h.state().views[0].current(), 0);
     assert!(enabled(ok(&mut h, &c, "ui.commands", json!({})), "view.next_view"));
     ok(&mut h, &c, "ui.command", json!({"id": "view.next_view"}));
@@ -2043,9 +2071,11 @@ fn routine_continuous_scrolling_does_not_add_navigation_history() {
     let (mut h, c) = harness_pages(20);
     ok(&mut h, &c, "ui.set", json!({"key": "animation_effects", "value": "off"}));
     h.hover_at(egui::pos2(700.0, 450.0));
+    // Two page heights: the pages fill the window's width, so one is taller than the window.
+    let scroll = -2.0 * h.state().views[0].page_screen_rect(0).unwrap().height();
     h.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, -1200.0),
+        delta: egui::vec2(0.0, scroll),
         modifiers: egui::Modifiers::NONE,
         phase: egui::TouchPhase::Move,
         source: egui::MouseWheelSource::Unknown,

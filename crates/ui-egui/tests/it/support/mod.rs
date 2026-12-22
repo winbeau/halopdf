@@ -341,6 +341,29 @@ pub fn right(app: &HaloPdfApp) -> Option<RightPanel> {
         .find(|panel| format!("{panel:?}") == name)
 }
 
+/// The ribbon's tab labelled `label` (Home, Insert, Comments, Edit, Pages, E-Sign, Convert, View): the strip is
+/// the tab list named Tools, and the title bar's and the dialogs' buttons of the same names are not tabs.
+pub fn ribbon_tab<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_kittest::Node<'h> {
+    use egui_kittest::kittest::Queryable;
+    let strip = h.get_by_role_and_label(egui::accesskit::Role::TabList, "Tools").rect();
+    let wanted = label.to_owned();
+    h.query_all_by(move |n| n.role() == egui::accesskit::Role::Tab && n.label().as_deref() == Some(wanted.as_str()))
+        .find(|tab| strip.contains_rect(tab.rect()))
+        .unwrap_or_else(|| panic!("the ribbon has no tab {label:?}"))
+}
+
+/// The command palette's dialog (the title bar's Search opens it): its rows, field and hints are inside it.
+pub fn palette<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'h> {
+    use egui_kittest::kittest::Queryable;
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Search")
+}
+
+/// Opens the Tools pane. A new window starts with it closed, as the ribbon holds the tools (3cab43c0d), so a test
+/// that needs the Edit or Organize pages panel opens it as `--left open` does.
+pub fn open_tools(app: &mut HaloPdfApp) {
+    app.set_option(&egui::Context::default(), "left", "open").expect("the Tools pane opens");
+}
+
 /// Whether the dialog host holds a dialog.
 pub fn dialog_open(h: &Harness<'_, HaloPdfApp>) -> bool {
     !h.state().dialogs.is_empty()

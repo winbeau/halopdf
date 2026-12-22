@@ -594,6 +594,9 @@ fn layouts_fit_height_labels_and_system_theme() {
     h.run_steps(4);
     let (a, b) = (h.state().views[0].page_screen_rect(0).unwrap(), h.state().views[0].page_screen_rect(1).unwrap());
     assert!((a.top() - b.top()).abs() < 1.0 && b.left() > a.right(), "side by side");
+    // Three pages and the cover's row are in the window at half the size.
+    h.state_mut().views[0].view.fit = Fit::None;
+    h.state_mut().views[0].view.zoom = 0.5;
     h.state_mut().views[0].view.cover = true;
     h.run_steps(4);
     let (a, b, c) = (
@@ -619,7 +622,8 @@ fn layouts_fit_height_labels_and_system_theme() {
     assert_eq!(h.state().views[0].current(), 1);
     // Under the box, the physical position, since "ii" does not say which page it is (#2834).
     h.run_steps(2);
-    h.get(By::new().label(&format!("2/{}", labels.len())));
+    // The status bar's count after the page box.
+    h.get(By::new().label(&format!("/ 2/{}", labels.len())));
     assert!(!h.state_mut().views[0].go_to_typed("xx", &labels));
     // Follow the system theme.
     h.set_option("theme", "system").unwrap();
@@ -1190,6 +1194,9 @@ fn drag(h: &mut Harness<'static, HaloPdfApp>, a: egui::Pos2, b: egui::Pos2) {
 #[test]
 fn marquee_zoom_and_snapshot() {
     let mut h = harness();
+    // The whole page is in the window: at the width-fitting zoom the text line lies under the status bar.
+    h.set_option("zoom", "100").unwrap();
+    h.run_steps(4);
     let i = h.state().active.unwrap();
     // Text "Page 2 pages PAGE" sits at y 150 (of 300) from x 20.
     let r = h.state().views[i].page_screen_rect(0).expect("on screen");
@@ -1213,6 +1220,9 @@ fn a_snapshot_area_prints_alone_or_saves_as_an_image() {
     // The first pick is Save as image…'s, the second Print's Save as PDF.
     let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![dir.join("area.png")]), Picked::Paths(vec![dir.join("area.pdf")])]));
     let mut h = harness_on(Arc::clone(&files), &Written::default());
+    // The whole page is in the window: at the width-fitting zoom the text line lies under the status bar.
+    h.set_option("zoom", "100").unwrap();
+    h.run_steps(4);
     let i = h.state().active.unwrap();
     let r = h.state().views[i].page_screen_rect(0).expect("on screen");
     let at = |x: f32, y: f32| egui::pos2(r.left() + x / 200.0 * r.width(), r.top() + (300.0 - y) / 300.0 * r.height());
@@ -2562,6 +2572,8 @@ fn a_picture_inside_form_artwork_under_text_is_selected_and_copied() {
             let mut app = app_on(Arc::new(ScriptedFiles::new()), &Written::default());
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "scan.pdf", None, pdf).unwrap();
+            // The whole page is in the window: at the width-fitting zoom the caption lies under the status bar.
+            app.set_option(&egui::Context::default(), "zoom", "100").unwrap();
             app
         }
     });
@@ -2653,6 +2665,9 @@ fn the_picture_menu_opens_link_properties_and_recognize_text_for_the_picture() {
     assert!(link.rect[2] > link.rect[0] && link.rect[3] > link.rect[1], "over the picture: {:?}", link.rect);
 
     let (_, mut h) = picture_menu();
+    // Edit text & images on a page that is only a picture reads it for its text first, and Recognize Text… is refused
+    // while that runs ("Text recognition is already running"): the row is clicked once it has finished.
+    crate::support::wait_until(&mut h, "the picture's text has been read", |app| app.ocr_run.is_none());
     h.get_by_label("Recognize Text…").click();
     h.run_steps(3);
     let dialogs = h.state().dialogs.open_dialogs();

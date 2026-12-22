@@ -32,6 +32,9 @@ fn harness() -> H {
                 pages: 1,
                 size: 0,
             }));
+            // The Tools panel side applies to an open panel: a closed one has no edge to move, and the default
+            // workspace starts it closed.
+            app.set_left_open(true);
             app
         }
     });

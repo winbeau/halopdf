@@ -10,9 +10,10 @@
 //!
 //! The note icons are HaloPDF's own drawings (clean-room.md and licences.md). Text boxes use a standard text
 //! font with WinAnsi encoding: Helvetica, or the face their `/DA` or `/DS` asks for
-//! ([`crate::text_style`]), and draw Thai from the craft-fonts Thai face as Type 3 glyphs
+//! ([`crate::text_style`]), and draw Thai, Chinese, Japanese and Korean from the craft-fonts faces,
+//! and Greek and Cyrillic from the bundled Inter face, as Type 3 glyphs
 //! (`halopdf_fonts::shaped_text`, the writer Add text uses); lines break at that face's
-//! standard-14 widths and the Thai face's shaped advances (no other font program is bundled).
+//! standard-14 widths and the other faces' advances (no font program is embedded).
 
 use halopdf_cos::{Dict, Object, PdfString, Stream};
 use halopdf_fonts::shaped_text;

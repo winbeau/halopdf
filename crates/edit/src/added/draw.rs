@@ -1,5 +1,5 @@
 use super::layout::{
-    Piece, arabic_error, hebrew_error, is_arabic, is_hebrew, is_thai, latin_width, norm, shaped_layout, text_rect, thai_error, wrapped,
+    Piece, arabic_error, cjk_error, hebrew_error, is_arabic, is_hebrew, is_thai, latin_width, norm, shaped_layout, text_rect, thai_error, wrapped,
 };
 use super::types::{AddedText, Align, Family, Ink};
 use super::{
@@ -61,9 +61,9 @@ fn placed(t: &AddedText, r: [f64; 4], paragraphs: &[usize], i: usize, w: f64, sp
     (x, tw)
 }
 
-/// Draw a text item that has Arabic, Hebrew or Thai in it. Each line is laid out in display order; their glyphs
-/// come from Type 3 fonts drawn from the craft-fonts face's outlines (no font file is embedded),
-/// with a ToUnicode map for copy and search. Other text uses the item's standard font.
+/// Draw a text item that has Arabic, Hebrew, Thai or CJK in it. Each line is laid out in display order; their glyphs
+/// come from Type 3 fonts drawn from the craft-fonts faces' outlines (no font file is embedded: only the
+/// glyphs the text uses), with a ToUnicode map for copy and search. Other text uses the item's standard font.
 fn draw_shaped(doc: &mut Document, t: &AddedText, taken: &Dict, fonts: &mut Dict, out: &mut Vec<u8>) -> Result<(), EditError> {
     let laid = wrapped(t)
         .into_iter()
@@ -94,7 +94,7 @@ pub(super) fn draw_laid_shaped(
             ShapedScript::Hebrew => hebrew_error(e, &c.text),
             ShapedScript::Thai => thai_error(e, &c.text),
             ShapedScript::Latin => EditError::Invalid(halopdf_fonts::shaped_text::latin_message(e, &c.text)),
-            ShapedScript::Cjk => EditError::Invalid(format!("CJK glyph outline failed ({e:?}) for \"{}\"", c.text)),
+            ShapedScript::Cjk(_) => cjk_error(e, &c.text),
         })?;
     // A run the shaped layout leaves as a `Piece::Latin` but that WinAnsi cannot encode (Greek or
     // Cyrillic) is drawn with the bundled Inter face, embedded, so it is not silently lost to
@@ -275,22 +275,7 @@ fn seed_full_fonts(fonts: &mut Dict, taken: &Dict) {
     }
 }
 
-/// Whether `t` needs the system CJK fallback face (characters neither WinAnsi nor bundled Inter cover,
-/// but the installed system CJK face does).
-fn needs_cjk_face(t: &AddedText) -> bool {
-    let Some(cjk) = halopdf_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold) else {
-        return false;
-    };
-    let inter = halopdf_fonts::document_latin_fonts(t.bold).into_iter().next();
-    t.text.chars().any(|c| {
-        !matches!(c, '\n' | '\r')
-            && !halopdf_fonts::win_ansi_encodable(c)
-            && !inter.is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
-            && halopdf_fonts::embedding::covers(cjk.bytes, &c.to_string())
-    })
-}
-
-/// Draw `t` with the bundled Inter face, or a system CJK fallback face when `cjk` is true.
+/// Draw `t` embedded in full with `face`, one of the bundled faces.
 fn draw_embedded_fallback_face(
     doc: &mut Document,
     t: &AddedText,
@@ -452,6 +437,7 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
             }
             let face_or_new = |has: fn(char) -> bool, face: bool| t.text.chars().any(has) && (face || !existing);
             if t.text.chars().any(is_thai)
+                || t.text.chars().any(halopdf_fonts::shaped_text::cjk_fallback)
                 || face_or_new(is_arabic, halopdf_fonts::document_arabic_font().is_some())
                 || face_or_new(is_hebrew, halopdf_fonts::document_hebrew_font(false).is_some())
             {
@@ -459,11 +445,6 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
                 res.set(b"Font".to_vec(), Object::Dict(fonts));
                 out.extend_from_slice(b"Q\n");
                 return Ok(DrawnItem { stream: out, resources: res, custom_rect: None });
-            }
-            if needs_cjk_face(t)
-                && let Some(face) = halopdf_fonts::system_cjk_fallback_face(t.family == crate::added::Family::Times, t.bold)
-            {
-                return draw_embedded_fallback_face(doc, t, taken, out, face);
             }
             if needs_inter_face(t) {
                 return draw_inter_face(doc, t, taken, out);

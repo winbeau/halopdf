@@ -24,9 +24,15 @@ startxref
 186
 %%EOF";
 
+/// The quick toolbar (the tool rail with the active tool's colour, size and border controls) has been tucked away
+/// since the Office ribbon (`default_workspace`). These tests drive its controls, so they open it as `ui.panel` does.
+fn show_toolbar(app: &mut HaloPdfApp) {
+    halopdf_ui_egui::side_panels::command(app, false, &serde_json::json!({ "panel": "toolbar", "open": true })).expect("the toolbar opens");
+}
+
 /// Start a fresh shell with the settings a previous process saved.
 fn harness(saved: Option<HaloPdfSettings>) -> Harness<'static, HaloPdfApp> {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = crate::control::new_app();
@@ -38,6 +44,7 @@ fn harness(saved: Option<HaloPdfSettings>) -> Harness<'static, HaloPdfApp> {
             app.open_bytes(&egui::Context::default(), "pin.pdf", None, PDF.to_vec()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
             app.set_option(&egui::Context::default(), "quick", "callout").unwrap();
+            show_toolbar(&mut app);
             app
         }
     });

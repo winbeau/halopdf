@@ -43,7 +43,7 @@ fn harness_with(pdf: Vec<u8>, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> 
 
 /// `harness_with` on the injected `clipboard`, whose recorded writes a test reads.
 fn harness_clip(pdf: Vec<u8>, clipboard: RecordingClipboard, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> (Harness<'static, HaloPdfApp>, Pos2) {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
             let mut app = app_on(clipboard);

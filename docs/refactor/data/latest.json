@@ -1,0 +1,227 @@
+{
+ "summary": {
+  "commit": "bf4af64",
+  "bins": 73
+ },
+ "bins": {
+  "crates/ui-egui::test::it": {
+   "failed": []
+  },
+  "apps/halopdf::bin::halopdf": {
+   "failed": []
+  },
+  "crates/ui-egui::test::page_shadows": {
+   "failed": []
+  },
+  "crates/ui-egui::test::play": {
+   "failed": []
+  },
+  "crates/ui-egui::test::perf": {
+   "failed": []
+  },
+  "crates/ui-egui::lib::halopdf_ui_egui": {
+   "failed": []
+  },
+  "crates/automation::test::it": {
+   "failed": []
+  },
+  "apps/halopdf-cli::bin::halopdf-cli": {
+   "failed": []
+  },
+  "crates/automation::lib::halopdf_automation": {
+   "failed": []
+  },
+  "crates/automation::test::pattern_redaction": {
+   "failed": []
+  },
+  "crates/engine::lib::halopdf_engine": {
+   "failed": []
+  },
+  "crates/engine::test::it": {
+   "failed": []
+  },
+  "apps/halopdf-cli::test::it": {
+   "failed": []
+  },
+  "crates/redact::lib::halopdf_redact": {
+   "failed": []
+  },
+  "crates/edit::lib::halopdf_edit": {
+   "failed": []
+  },
+  "crates/optimize::test::it": {
+   "failed": []
+  },
+  "crates/engine::test::form_date_language": {
+   "failed": []
+  },
+  "crates/render::lib::halopdf_render": {
+   "failed": []
+  },
+  "crates/ocr::lib::halopdf_ocr": {
+   "failed": []
+  },
+  "crates/redact::test::it": {
+   "failed": []
+  },
+  "crates/print::lib::halopdf_print": {
+   "failed": []
+  },
+  "crates/render::test::it": {
+   "failed": []
+  },
+  "crates/forms::lib::halopdf_forms": {
+   "failed": []
+  },
+  "crates/sign::lib::halopdf_sign": {
+   "failed": []
+  },
+  "crates/render::test::truetype_cmap": {
+   "failed": []
+  },
+  "crates/render::test::content_differential": {
+   "failed": []
+  },
+  "crates/xfdf::lib::halopdf_xfdf": {
+   "failed": []
+  },
+  "crates/annot::lib::halopdf_annot": {
+   "failed": []
+  },
+  "crates/fonts::lib::halopdf_fonts": {
+   "failed": []
+  },
+  "crates/annot::test::it": {
+   "failed": []
+  },
+  "crates/edit::test::it": {
+   "failed": []
+  },
+  "crates/measure::lib::halopdf_measure": {
+   "failed": []
+  },
+  "crates/render::test::object_load_logging": {
+   "failed": []
+  },
+  "crates/create::lib::halopdf_create": {
+   "failed": []
+  },
+  "crates/js::lib::halopdf_js": {
+   "failed": []
+  },
+  "crates/export::lib::halopdf_export": {
+   "failed": []
+  },
+  "crates/optimize::lib::halopdf_optimize": {
+   "failed": []
+  },
+  "crates/xfa::lib::halopdf_xfa": {
+   "failed": []
+  },
+  "crates/sign::test::it": {
+   "failed": []
+  },
+  "crates/cos::test::it": {
+   "failed": []
+  },
+  "crates/organize::lib::halopdf_organize": {
+   "failed": []
+  },
+  "crates/a11y::lib::halopdf_a11y": {
+   "failed": []
+  },
+  "crates/preflight::lib::halopdf_preflight": {
+   "failed": []
+  },
+  "crates/audit::lib::halopdf_audit": {
+   "failed": []
+  },
+  "crates/a11y::test::cross_stream": {
+   "failed": []
+  },
+  "crates/preflight::test::it": {
+   "failed": []
+  },
+  "crates/a11y::test::stm_refusal": {
+   "failed": []
+  },
+  "crates/measure::test::snap_property": {
+   "failed": []
+  },
+  "crates/content::test::hayro_sign_tokens": {
+   "failed": []
+  },
+  "crates/organize::test::efopen_attachments": {
+   "failed": []
+  },
+  "xtask::bin::xtask": {
+   "failed": []
+  },
+  "crates/fonts::test::stream_views": {
+   "failed": []
+  },
+  "crates/cos::test::file_identifier": {
+   "failed": []
+  },
+  "crates/organize::test::attachment_names_cleanup": {
+   "failed": []
+  },
+  "crates/filters::test::proptests": {
+   "failed": []
+  },
+  "crates/model::lib::halopdf_model": {
+   "failed": []
+  },
+  "crates/crypt::test::it": {
+   "failed": []
+  },
+  "crates/platform::lib::halopdf_platform": {
+   "failed": []
+  },
+  "crates/prc-render::test::model": {
+   "failed": []
+  },
+  "crates/prc-render::lib::halopdf_prc_render": {
+   "failed": []
+  },
+  "crates/forms::test::af_date_parse": {
+   "failed": []
+  },
+  "crates/compare::lib::halopdf_compare": {
+   "failed": []
+  },
+  "crates/oracle::lib::halopdf_oracle": {
+   "failed": []
+  },
+  "crates/fonts::test::build_input": {
+   "failed": []
+  },
+  "crates/testkit::lib::halopdf_testkit": {
+   "failed": []
+  },
+  "crates/geom::lib::halopdf_geom": {
+   "failed": []
+  },
+  "apps/halopdf::test::help": {
+   "failed": []
+  },
+  "crates/ui-egui::test::flatpak_updates": {
+   "failed": []
+  },
+  "crates/filters::lib::halopdf_filters": {
+   "failed": []
+  },
+  "crates/content::lib::halopdf_content": {
+   "failed": []
+  },
+  "crates/cos::lib::halopdf_cos": {
+   "failed": []
+  },
+  "crates/crypt::lib::halopdf_crypt": {
+   "failed": []
+  },
+  "apps/halopdf::test::startup_log": {
+   "failed": []
+  }
+ }
+}

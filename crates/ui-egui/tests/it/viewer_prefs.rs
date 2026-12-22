@@ -41,6 +41,8 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static, files: &'static [&'sta
         {
             let mut app = crate::control::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
+            // The default workspace keeps the floating quick toolbar closed; these tests are about what hides it.
+            halopdf_ui_egui::side_panels::command(&mut app, false, &serde_json::json!({ "panel": "toolbar", "open": true })).unwrap();
             setup(&mut app);
             for (i, catalog) in files.iter().enumerate() {
                 app.open_bytes(&egui::Context::default(), &format!("{i}.pdf"), None, fixture(catalog)).unwrap();
@@ -63,11 +65,11 @@ fn settle(h: &mut Harness<'static, HaloPdfApp>) {
     h.run_steps(2);
 }
 
-/// Which of the toolbar (the command search), the menu (the menu bar's File menu) and the window
-/// controls (the rail's fit button) are on screen.
+/// Which of the toolbar (the ribbon's tab strip), the menu (the menu bar's File menu) and the window
+/// controls (the status bar's fit button) are on screen.
 fn shown(h: &Harness<'static, HaloPdfApp>) -> (bool, bool, bool) {
     (
-        h.query_by_label("Find tools and commands").is_some(),
+        h.query_by_role_and_label(egui::accesskit::Role::TabList, "Tools").is_some(),
         h.query_by(|n| n.role() == egui::accesskit::Role::MenuItem && n.label().as_deref() == Some("File")).is_some(),
         h.query_by_label("Toggle fit").is_some(),
     )
@@ -167,20 +169,27 @@ fn hiding_the_window_controls_leaves_the_document_the_whole_width() {
     assert!(width(&h) < 1400.0 - 48.0 - 200.0, "{}", width(&h));
 }
 
+/// The floating quick toolbar. Its slots share their names (Select, Hand) with the ribbon's buttons, so it is looked for
+/// as the toolbar.
+fn quick_toolbar_shown(h: &Harness<'static, HaloPdfApp>) -> bool {
+    h.query_by_role_and_label(egui::accesskit::Role::Toolbar, "Toolbar").is_some()
+}
+
 #[test]
 fn document_hiding_window_ui_keeps_the_floating_quick_tools() {
     let h = harness(|_| {}, &["/ViewerPreferences << /HideWindowUI true >>"]);
-    assert!(h.query_by_label("Select").is_some(), "the floating toolbar remains available");
+    assert!(quick_toolbar_shown(&h), "the floating toolbar remains available");
 }
 
 #[test]
 fn expanded_all_tools_does_not_cover_the_grid_with_the_quick_toolbar() {
-    let mut h = harness(|_| {}, &[""]);
-    assert!(h.query_by_label("Select").is_some(), "the quick toolbar starts visible");
+    // The Tools panel is open, which the default workspace doesn't do.
+    let mut h = harness(|app| app.set_left_open(true), &[""]);
+    assert!(quick_toolbar_shown(&h), "the quick toolbar starts visible");
     h.get_by_label("Expand all tools").click();
     h.run_steps(3);
     assert!(h.state().all_tools_full);
-    assert!(h.query_by_label("Select").is_none(), "the expanded catalogue keeps the toolbar out of its way");
+    assert!(!quick_toolbar_shown(&h), "the expanded catalogue keeps the toolbar out of its way");
 }
 
 #[test]
@@ -332,7 +341,9 @@ fn fit_window_sizes_the_window_to_the_first_page() {
     // The page now fills the document area's height and nearly its width.
     let v = &h.state().views[0];
     let (page, area) = (v.page_screen_rect(0).expect("shown"), v.viewport_rect());
-    assert!(area.width() - page.width() < 160.0, "page {page:?} in {area:?}");
+    // What is left of the width is the view's own gutter at each side.
+    let side = v.spacing.expect("laid out").side as f32;
+    assert!((area.width() - page.width() - 2.0 * side).abs() < 2.0, "page {page:?} in {area:?}, gutters {side}");
 }
 
 #[test]

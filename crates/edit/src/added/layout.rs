@@ -1,7 +1,8 @@
-use super::types::{AddedImage, AddedText};
+use super::types::{AddedImage, AddedText, Family};
 use super::{
     Content, Document, EditError, GlyphError, Level, ObjRef, Object, ParagraphBidiInfo, ShapedScript, shape_arabic, shape_hebrew, shape_thai,
 };
+use halopdf_fonts::shaped_text::cjk_fallback;
 
 pub(super) fn nums(doc: &Document, o: Option<&Object>) -> Vec<f64> {
     o.map(|o| doc.resolve(o)).and_then(|a| a.as_array().map(|a| a.iter().filter_map(Object::as_f64).collect())).unwrap_or_default()
@@ -39,9 +40,12 @@ pub(super) fn wrapped(t: &AddedText) -> Vec<(String, bool, usize)> {
         // Arabic or Hebrew: laid out with the bidirectional algorithm and shaped.
         let rtl_script = para.chars().any(|c| is_arabic(c) || is_hebrew(c));
         let thai = para.chars().any(is_thai);
-        if thai
+        // Thai and CJK are written without spaces between words: they break where the dictionary and
+        // the line-breaking rules say, not only at spaces.
+        let spaceless = thai || para.chars().any(cjk_fallback);
+        if spaceless
             && !rtl_script
-            && let Ok(lines) = thai_lines(t, para, width)
+            && let Ok(lines) = spaceless_lines(t, para, width)
         {
             out.extend(lines.into_iter().map(|line| (line, false, index)));
             continue;
@@ -51,7 +55,7 @@ pub(super) fn wrapped(t: &AddedText) -> Vec<(String, bool, usize)> {
         // sum of its words' and shaping stays linear in the paragraph's length. The space is the
         // paragraph's; a space between Latin words is drawn in the item's font, a few hundredths
         // of an em apart.
-        let measure = |s: &str| if rtl_script || thai { shaped_width(t, s, rtl) } else { latin_width(t, s) };
+        let measure = |s: &str| if rtl_script || spaceless { shaped_width(t, s, rtl) } else { latin_width(t, s) };
         let space = measure(" ");
         let (mut line, mut line_w) = (String::new(), 0.0);
         // Widths add up (the standard-14 widths have no kerning), so each word is measured once
@@ -77,12 +81,12 @@ pub(super) fn wrapped(t: &AddedText) -> Vec<(String, bool, usize)> {
     out
 }
 
-/// Thai wrapping: a row ends before a word that would overflow it, the words found by the
-/// dictionary ([`crate::linebreak`]) inside runs without spaces and at the spaces between them. The
+/// Thai and CJK wrapping: a row ends before a word that would overflow it, the words found by the
+/// dictionary and the line-breaking rules ([`crate::linebreak`]) inside runs without spaces and at the spaces between them. The
 /// spaces where a row ends are dropped, as in the Latin wrapper. Only a word wider than the row is
 /// broken inside, at shaped cluster boundaries, which never detach a tone or vowel mark from its
 /// base.
-fn thai_lines(t: &AddedText, para: &str, width: f64) -> Result<Vec<String>, EditError> {
+fn spaceless_lines(t: &AddedText, para: &str, width: f64) -> Result<Vec<String>, EditError> {
     let (pieces, _) = shaped_layout(t, para, false)?;
     let mut atoms = Vec::new();
     for piece in pieces {
@@ -189,9 +193,10 @@ pub(super) fn is_hebrew(c: char) -> bool {
     matches!(u32::from(c), 0x0591..=0x05F4 | 0xFB1D..=0xFB4F)
 }
 
-/// Whether `c` is drawn by neither the standard font (WinAnsi) nor the bundled Inter face:
-/// the character the Add-text path can't show. `\n` splits lines; other control characters
-/// (a lone `\r`, `\t`'s non-tab siblings) are drawn as `?` and don't count as face coverage.
+/// Whether `c` is drawn by none of the standard font (WinAnsi), the bundled Inter face and the
+/// craft-fonts CJK faces: the character the Add-text path can't show. `\n` splits lines; other
+/// control characters (a lone `\r`, `\t`'s non-tab siblings) are drawn as `?` and don't count as face
+/// coverage. An installed font never counts: what it draws is display-only and would not be in the file.
 fn undrawable_char(c: char) -> bool {
     if !halopdf_fonts::win_ansi_encodable(c) && (0..=0x1f).contains(&u32::from(c)) && c != '\n' {
         return true;
@@ -199,14 +204,12 @@ fn undrawable_char(c: char) -> bool {
     if halopdf_fonts::win_ansi_encodable(c) {
         return false;
     }
-    if halopdf_fonts::document_latin_fonts(false).into_iter().next().is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string())) {
-        return false;
-    }
-    !halopdf_fonts::system_cjk_fallback_face(false, false).is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
+    !halopdf_fonts::document_latin_fonts(false).into_iter().next().is_some_and(|f| halopdf_fonts::embedding::covers(f.bytes, &c.to_string()))
+        && !halopdf_fonts::cjk_has(c)
 }
 
 /// The first character of `t` that would be drawn as `?`: outside WinAnsiEncoding and not drawn
-/// with the bundled Inter face (Greek, Cyrillic), or not drawn with the craft-fonts Arabic (#125)
+/// with the bundled Inter face (Greek, Cyrillic) or a craft-fonts CJK face, or not drawn with the craft-fonts Arabic (#125)
 /// or Hebrew (#128) face, or Arabic or Hebrew that the face can't draw (or that has no face to
 /// draw it). Page-content tools refuse such text; the Add-text editor keeps it open.
 pub fn first_undrawable(t: &AddedText) -> Option<char> {
@@ -243,11 +246,12 @@ pub fn first_undrawable(t: &AddedText) -> Option<char> {
     })
 }
 
-/// Whether `t` has Arabic or Hebrew that its craft-fonts face draws (so `draw` lays it out with
+/// Whether `t` has Arabic, Hebrew or CJK that its craft-fonts face draws (so `draw` lays it out with
 /// [`draw_shaped`]).
 fn shaped_by_a_face(t: &AddedText) -> bool {
     (halopdf_fonts::document_arabic_font().is_some() && t.text.chars().any(is_arabic))
         || (halopdf_fonts::document_hebrew_font(false).is_some() && t.text.chars().any(is_hebrew))
+        || t.text.chars().any(cjk_fallback)
 }
 
 /// An Arabic character the face shapes and draws (U+061C, a direction mark, is dropped).
@@ -287,6 +291,8 @@ pub(super) fn shaped_layout(t: &AddedText, line: &str, rtl: bool) -> Result<(Vec
     let info = ParagraphBidiInfo::new(line, Some(base));
     let (levels, runs) = info.visual_runs(0..line.len());
     let mut pieces = Vec::new();
+    // The CJK faces for the whole item, so every line of it keeps one look.
+    let cjk = line.chars().any(cjk_fallback).then(|| halopdf_fonts::CjkPlan::new(&t.text, t.family == Family::Times, t.bold));
     for run in runs {
         let run_rtl = levels.get(run.start).is_some_and(Level::is_rtl);
         // Runs lie on character boundaries; a missing slice is skipped, never a panic.
@@ -303,6 +309,8 @@ pub(super) fn shaped_layout(t: &AddedText, line: &str, rtl: bool) -> Result<(Vec
                 Some(ShapedScript::Hebrew)
             } else if is_arabic(c) || (run_rtl && !c.is_alphanumeric() && halopdf_fonts::arabic_has(c)) {
                 Some(ShapedScript::Arabic)
+            } else if cjk_fallback(c) {
+                cjk.as_ref().and_then(|plan| plan.face_of(c)).map(ShapedScript::Cjk)
             } else {
                 None
             };
@@ -324,8 +332,14 @@ pub(super) fn shaped_layout(t: &AddedText, line: &str, rtl: bool) -> Result<(Vec
                     ShapedScript::Latin => {
                         halopdf_fonts::shape_latin(&s).map_err(|e| EditError::Invalid(halopdf_fonts::shaped_text::latin_message(e, &s)))?
                     }
-                    ShapedScript::Cjk => {
-                        halopdf_fonts::shape_cjk(&s).map_err(|e| EditError::Invalid(format!("CJK shaping failed ({e:?}) for \"{s}\"")))?
+                    ShapedScript::Cjk(_) => {
+                        let plan = cjk.as_ref().ok_or(GlyphError::NoFont);
+                        let mut clusters = plan.and_then(|plan| plan.shape(&s)).map_err(|e| cjk_error(e, &s))?;
+                        // Neutral CJK punctuation inside a right-to-left run is drawn from its right end.
+                        if run_rtl {
+                            clusters.reverse();
+                        }
+                        clusters
                     }
                 };
                 Piece::Shaped(shaped)
@@ -368,6 +382,10 @@ pub(super) fn hebrew_error(e: GlyphError, text: &str) -> EditError {
 
 pub(super) fn thai_error(e: GlyphError, text: &str) -> EditError {
     EditError::Invalid(halopdf_fonts::shaped_text::thai_message(e, text))
+}
+
+pub(super) fn cjk_error(e: GlyphError, text: &str) -> EditError {
+    EditError::Invalid(halopdf_fonts::shaped_text::cjk_message(e, text))
 }
 
 /// The box a text item occupies (height from its lines).

@@ -75,9 +75,16 @@ fn the_crop_tool_crops_to_the_dragged_rectangle_then_returns_to_select() {
     crop_middle_half(&mut h);
 }
 
+/// The floating quick toolbar, which the default workspace keeps closed until it is asked for.
+fn show_the_quick_toolbar(h: &mut Harness<'static, HaloPdfApp>) {
+    halopdf_ui_egui::side_panels::command(h.state_mut(), false, &serde_json::json!({ "panel": "toolbar", "open": true })).unwrap();
+    h.run_steps(3);
+}
+
 #[test]
 fn quick_toolbar_crop_is_hidden_on_home_and_in_read_mode() {
     let mut h = harness();
+    show_the_quick_toolbar(&mut h);
     h.execute("view.read_mode");
     h.run_steps(3);
     assert!(h.query_by_label("Crop pages").is_none());

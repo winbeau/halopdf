@@ -1,0 +1,152 @@
+//! Search-and-redact of page text that follows a graphics-state operator the renderer and the
+//! redaction read differently if they disagree: a form with more `Q` than `q`, and a `q`/`Q` inside
+//! a text object. Find's boxes come from the renderer's text and redaction measures the content
+//! itself, so the two must agree where the text is.
+
+use std::sync::Arc;
+
+use halopdf_engine::{DocId, Edit, NewAnnotation, Session, Shape, Style};
+use halopdf_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
+
+use crate::support::pdf;
+
+/// Marks every match of `needle` as the Redact tool's search does (one mark per match, its boxes
+/// from the renderer's text), returning how many were marked.
+fn mark_found(s: &mut Session, id: DocId, needle: &str) -> usize {
+    let doc = s.get(id).unwrap();
+    let mut renderer = PageRenderer::new(doc.bytes.clone(), RenderConfig::default());
+    let mut edits = Vec::new();
+    for (page, info) in doc.info.pages.iter().enumerate() {
+        let out = renderer.render(RenderRequest { page, kind: RequestKind::Text, scale: 1.0, ..Default::default() });
+        let Some(text) = out.text else { continue };
+        for hit in text.find_opts(needle, false, false) {
+            let quads: Vec<[f64; 8]> = text.line_rects(hit).into_iter().map(|r| info.view_rect_to_quad(r)).collect();
+            if !quads.is_empty() {
+                let shape = Shape::Redact { quads, overlay: String::new(), look: Default::default() };
+                let style = Style::default_for(&shape);
+                edits.push(Edit::AddAnnotation(NewAnnotation { page, shape, style, contents: String::new(), author: "Reviewer".into() }));
+            }
+        }
+    }
+    let marked = edits.len();
+    s.apply(id, Edit::Batch { label: "Mark for redaction".into(), edits }).unwrap();
+    marked
+}
+
+/// Marks `needle`, applies the marks, saves the whole file and reads the result back: its text.
+fn redacted_text(content: &str, resources: &str, extra: Vec<Vec<u8>>, needle: &str) -> String {
+    let mut bodies = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << {resources} >> >>").into_bytes(),
+        pdf::stream("", content),
+    ];
+    bodies.extend(extra);
+    let mut s = Session::new().with_clock(|| 1_700_000_000);
+    let id = s.open("in.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
+    assert_eq!(mark_found(&mut s, id, needle), 1, "{content}");
+    s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+    let saved = s.save_full_bytes(id).unwrap();
+    pdf::text(&saved, 0)
+}
+
+/// Text drawn after a form XObject with more `Q` than `q` is found where the redaction measures
+/// it: the form's stray `Q`s do not undo the page's `cm` (vendored hayro-interpret patch 68).
+#[test]
+fn find_and_redact_removes_text_drawn_after_a_form_with_stray_q() {
+    let content = "q 1 0 0 1 20 -100 cm BT /F1 12 Tf 72 700 Td (AAAA) Tj ET /X Do BT /F1 12 Tf 72 680 Td (SECRET) Tj ET Q";
+    let form = "BT /F1 12 Tf 200 0 Td ET Q Q Q";
+    let after = redacted_text(
+        content,
+        "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> /XObject << /X 5 0 R >>",
+        vec![pdf::stream("/Type /XObject /Subtype /Form /BBox [0 0 612 792]", form)],
+        "SECRET",
+    );
+    assert!(!after.contains("SECRET"), "{after:?}");
+    assert!(after.contains("AAAA"), "the text before the mark stays: {after:?}");
+}
+
+/// The same agreement for a `q` `Q` inside a text object: `Q` restores the text matrices there
+/// (ISO 32000-2 §9.4.1 as corrected by the PDF Association's errata, issue 368), so "SECRET" is
+/// drawn from the pen position before `q`. While redaction carried the pen across `Q`, the two
+/// disagreed and applying the marks refused to change anything.
+#[test]
+fn find_and_redact_removes_text_after_a_q_q_inside_its_text_object() {
+    // The content, the text that stays after SECRET is redacted, and the text that goes with it.
+    let cases = [
+        // A larger font inside `q`/`Q`: the font and the pen are both restored, so SECRET lies over
+        // the B and the B goes with it.
+        ("BT /F1 12 Tf 72 700 Td (AAAA) Tj q /F2 24 Tf (B) Tj Q (SECRET) Tj ET", "AAAA", "B"),
+        // A move inside `q`/`Q` is undone.
+        ("BT /F1 12 Tf 72 700 Td (AA) Tj q 100 0 Td Q (SECRET) Tj ET", "AA", "SECRET"),
+        // The text line matrix is restored too: `T*` starts the next line from the line before `q`.
+        ("BT /F1 12 Tf 14 TL 72 700 Td (AA) Tj q 100 0 Td Q T* (SECRET) Tj ET", "AA", "SECRET"),
+    ];
+    let fonts = "/Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> /F2 << /Type /Font /Subtype /Type1 /BaseFont /Courier >> >>";
+    for (content, kept, gone) in cases {
+        let after = redacted_text(content, fonts, Vec::new(), "SECRET");
+        assert!(!after.contains("SECRET") && !after.contains(gone), "{content}: {after:?}");
+        assert!(after.contains(kept), "{content}: the text before the mark stays: {after:?}");
+    }
+}
+
+/// A page with a note whose rectangle can't be read, and a pending mark over "SECRET": applying the
+/// marks is refused, naming the note, before anything changes; deleting the note (which the comment
+/// list still offers, with or without a usable rectangle) lets the pending mark apply, and the
+/// removed note does not survive a full save.
+#[test]
+fn redact_apply_refuses_unreadable_annotations_then_recovers() {
+    for inline in [false, true] {
+        for rect in ["", "/Rect [10 140 /Bad 80 160]"] {
+            let note = format!("<< /Type /Annot /Subtype /Text /NM (problem-note) /Contents (PRIVATE-NOTE) {rect} >>");
+            let annots = if inline { note.clone() } else { "6 0 R".into() };
+            let content = "BT /F1 12 Tf 20 150 Td (SECRET) Tj ET BT /F1 12 Tf 20 50 Td (Public line) Tj ET";
+            let bodies = [
+                "<< /Type /Catalog /Pages 2 0 R >>".as_bytes().to_vec(),
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+                format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 300] /Contents 5 0 R /Resources << /Font << /F1 4 0 R >> >> /Annots [{annots}] >>").into_bytes(),
+                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+                pdf::stream("", content),
+                note.into_bytes(),
+            ];
+            let mut s = Session::new().with_clock(|| 1_700_000_000);
+            let id = s.open("source.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
+            assert_eq!(mark_found(&mut s, id, "SECRET"), 1);
+            let state = |s: &Session| {
+                let d = s.get(id).unwrap();
+                (d.bytes.clone(), d.dirty, d.edit_generation(), d.can_undo().map(str::to_owned), d.can_redo().map(str::to_owned))
+            };
+            let before = state(&s);
+            let listed = |s: &Session| {
+                let all = s.get(id).unwrap().info.annotations.clone();
+                all.into_iter().map(|a| (a.page, a.index, a.subtype, a.name, a.contents, a.rect)).collect::<Vec<_>>()
+            };
+            let comments = listed(&s);
+            for _ in 0..2 {
+                let failure = s.apply(id, Edit::ApplyRedactions { pages: None }).expect_err("an unreadable annotation refuses the apply").to_string();
+                assert!(
+                    failure.contains("annotation 1 on page 1") && failure.contains("nothing was changed"),
+                    "inline {inline}, {rect:?}: {failure}"
+                );
+                assert_eq!(state(&s), before, "refusal preserves working bytes, dirty state, generation and history");
+                assert_eq!(listed(&s), comments, "the note and the pending mark stay");
+                assert!(pdf::text(&s.get(id).unwrap().bytes, 0).contains("SECRET"), "refusal leaves the original page intact");
+            }
+            // The remedy is reachable through the ordinary comment edit, even without a usable
+            // rectangle. The original pending mark can then be applied and saved.
+            let note =
+                s.get(id).unwrap().info.annotations.iter().find(|a| a.name.as_deref() == Some("problem-note")).cloned().expect("the note is listed");
+            s.apply(id, Edit::DeleteAnnotation { page: note.page, index: note.index }).unwrap();
+            let marks = s.get(id).unwrap().redaction_marks();
+            s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+            assert_eq!((marks, s.get(id).unwrap().redaction_marks()), (1, 0));
+            let saved = s.save_full_bytes(id).unwrap();
+            let text = pdf::text(&saved, 0);
+            assert!(text.contains("Public line") && !text.contains("SECRET"), "{text}");
+            let mut reader = Session::new();
+            let reopened = reader.open("redacted.pdf", None, saved.clone(), None).unwrap();
+            assert!(reader.get(reopened).unwrap().info.annotations.is_empty());
+            assert!(!saved.windows(b"PRIVATE-NOTE".len()).any(|w| w == b"PRIVATE-NOTE"), "the removed note must not survive a full save");
+        }
+    }
+}

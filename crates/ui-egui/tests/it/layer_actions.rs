@@ -52,7 +52,9 @@ fn harness_with(pdf: Vec<u8>, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> 
             let mut app = crate::support::test_app(crate::support::host());
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "layers.pdf", None, pdf).unwrap();
-            app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
+            // The whole page is inside the window: the ribbon and the status bar leave 150 % too little room
+            // for the links near the bottom of the page.
+            app.set_option(&egui::Context::default(), "zoom", "100").unwrap();
             setup(&mut app);
             app
         }
