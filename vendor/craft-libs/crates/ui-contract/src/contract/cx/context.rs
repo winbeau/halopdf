@@ -198,6 +198,9 @@ pub struct CxCore<'a> {
     pub(crate) focus_shapes: Vec<((PartKey, Option<u64>), focus::FocusShape)>,
     /// The focus ring shape the component declared for its own ring (`Cx::focus_shape`); its rect when `None`.
     pub(crate) focus_shape: Option<focus::FocusShape>,
+    /// The clip around the component, before the paint step narrows it to the rect: what a container's own surface
+    /// casts its shadow in.
+    pub(crate) around: Rect,
     /// Where the text part reserved the surface in the painter, so the field's surface paints beneath its text.
     pub(crate) surface_slot: Option<egui::layers::ShapeIdx>,
     /// The editor part as step 8b set it up.

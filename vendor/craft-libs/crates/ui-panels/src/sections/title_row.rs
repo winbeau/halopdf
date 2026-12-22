@@ -516,7 +516,7 @@ impl Component for TitleRow<'_> {
         let overline = self.strength == HeaderStrength::Overline;
         let capitals = overline.then(|| cx.resolved.label.to_uppercase());
         let mut title = TextRun::new(capitals.as_deref().unwrap_or(cx.resolved.label)).role(role).elide();
-        if matches!(self.strength, HeaderStrength::Caption | HeaderStrength::Overline) {
+        if matches!(self.strength, HeaderStrength::Caption | HeaderStrength::Overline | HeaderStrength::Dialog) {
             title = title.color(cx.resolve(&cx.style.text.color));
         }
         ui.draw().text_on_centre_line(placed.title, &title);

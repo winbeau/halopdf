@@ -19,7 +19,7 @@ use craft::ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
 use craft::ui::contract::{Bind, Entry, Gap, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::{DialogFrame, dialog_card};
 use craft::ui::display::Text;
-use craft::ui::form::Field;
+use craft::ui::form::{Field, FieldGroup};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::pickers::Select;
 use craft::ui::primitives::{AppIcons, IconTone, register_app_icons};
@@ -251,22 +251,23 @@ impl Sheet {
     /// A dialog frame: the bold grey title over its rule, the content on grey cards, and the foot with Help on the
     /// left and Cancel and the default button on the right.
     fn dialog(&mut self, ui: &mut Ui) {
-        let picks = [Entry::new(Pick::One, "Letter"), Entry::new(Pick::Two, "A4"), Entry::new(Pick::Three, "Legal")];
+        let printers = [Entry::new(Pick::One, "Office printer"), Entry::new(Pick::Two, "Save as PDF")];
+        let presets = [Entry::new(Pick::One, "Default settings"), Entry::new(Pick::Two, "Two-sided")];
         DialogFrame::new("Print")
             .footer(|ui, _| {
-                FooterBar::buttons([FooterButton::new("Cancel", DialogRole::Cancel), FooterButton::new("Print", DialogRole::Accept)])
-                    .show_footer_leading(ui, |ui, _| {
-                        Button::new("?").label("Help").show(ui);
-                        Button::new("PDF").variant(Variant::SECONDARY).show(ui);
-                    });
+                Button::new("Help").variant(Variant::SECONDARY).show(ui);
+                Button::new("PDF").variant(Variant::SECONDARY).show(ui);
+                FooterBar::buttons([FooterButton::new("Cancel", DialogRole::Cancel), FooterButton::new("Print", DialogRole::Accept)]).show_footer(ui);
             })
             .show(ui, |ui, _| {
                 dialog_card(ui, |ui, _| {
-                    Field::new("Printer").show(ui, |ui, _| {
-                        Select::new("Printer", Bind::given(Pick::One), &picks).show(ui);
-                    });
-                    Field::new("Presets").show(ui, |ui, _| {
-                        Select::new("Presets", Bind::given(Pick::Two), &picks).show(ui);
+                    FieldGroup::new("Destination").show(ui, |ui, _| {
+                        Field::new("Printer").show(ui, |ui, _| {
+                            Select::new("Printer", Bind::given(Pick::One), &printers).show(ui);
+                        });
+                        Field::new("Presets").show(ui, |ui, _| {
+                            Select::new("Presets", Bind::given(Pick::One), &presets).show(ui);
+                        });
                     });
                 });
                 dialog_card(ui, |ui, _| {

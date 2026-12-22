@@ -10,9 +10,10 @@ use craft::menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
 use craft::theme::ModeChoice;
 use craft::theme::variant::Variant;
 use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
-use craft::ui::contract::{Bind, Entry, MemoProps, Outbox, Props as _, Show as _, ShowContainer as _};
-use craft::ui::dialog::Dialog;
+use craft::ui::contract::{Bind, Entry, MemoProps, Outbox, Pad, Props as _, Show as _, ShowContainer as _};
+use craft::ui::dialog::{Dialog, DialogFrame};
 use craft::ui::display::{Icon, Text};
+use craft::ui::layout_components::Stack;
 use craft::ui::primitives::{AppIcons, IconSpec, IconTone, register_app_icons};
 use craft::ui::runtime::overlay::CloseReason;
 use craft::ui::sections::{DialogRole, FooterButton};
@@ -221,14 +222,26 @@ fn untitled_ribbon_groups_keep_their_names_for_assistive_technology() {
     assert!(h.query_by_role_and_label(Role::Button, "Paste").is_some(), "its buttons stay in the tree by name");
 }
 
+/// Every rect painted this frame with the clip it is painted in.
+fn painted_rects<S>(h: &Harness<'static, Bench<S>>) -> Vec<(egui::epaint::RectShape, Rect)> {
+    fn collect(shape: &egui::Shape, clip: Rect, into: &mut Vec<(egui::epaint::RectShape, Rect)>) {
+        match shape {
+            egui::Shape::Rect(rect) => into.push((rect.clone(), clip)),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|shape| collect(shape, clip, into)),
+            _ => {}
+        }
+    }
+    let mut rects = Vec::new();
+    h.output().shapes.iter().for_each(|shape| collect(&shape.shape, shape.clip_rect, &mut rects));
+    rects
+}
+
 /// The rects painted this frame with the round of a surface (the ribbon's card, a dialog) that hold all of `inside`.
 fn surfaces_around<S>(h: &Harness<'static, Bench<S>>, inside: Rect) -> Vec<Rect> {
-    let shapes = h.output().shapes.iter();
-    let filled = shapes.filter_map(|shape| match &shape.shape {
-        egui::Shape::Rect(rect) if rect.fill.a() == 255 && rect.corner_radius.nw >= 9 && rect.rect.contains_rect(inside) => Some(rect.rect),
-        _ => None,
-    });
-    filled.collect()
+    let surface = |rect: &egui::epaint::RectShape| {
+        rect.fill.a() == 255 && rect.blur_width == 0.0 && rect.corner_radius.nw >= 9 && rect.rect.contains_rect(inside)
+    };
+    painted_rects(h).into_iter().filter(|(rect, _)| surface(rect)).map(|(rect, _)| rect.rect).collect()
 }
 
 /// A ribbon as HaloPDF looks: a large button with two label lines and one with one, three small rows and two.
@@ -273,15 +286,26 @@ fn a_ribbon_s_controls_and_their_focus_rings_stay_inside_its_card() {
         assert!((above - below).abs() <= 1.0, "the column from {first} to {last} stands in the middle: {above} above, {below} below");
     }
 
-    h.get_by_role_and_label(Role::Button, "Convert to Word").focus();
-    h.run_steps(3);
-    let image = h.render().expect("the bench renders");
+    // The shown tab's underline lies over the card in the accent too, so what counts is what the focus adds.
     let column = Rect::from_min_max(Pos2::new(large.left() - 4.0, card.top() - 12.0), Pos2::new(large.right() + 4.0, card.bottom() + 12.0));
-    let all = accent_pixels(&image, column);
-    assert!(all > 100, "the ring shows, {all} accent pixels");
-    let inside = accent_pixels(&image, column.intersect(card.shrink(0.5)));
-    // The shown tab's underline lies above the card, clear of the strip this looks at.
-    assert_eq!(all, inside, "the ring stays inside the card");
+    let (all, inside) = (column, column.intersect(card));
+    let accents = |h: &mut Harness<'static, Bench<()>>| {
+        let image = h.render().expect("the bench renders");
+        (accent_pixels(&image, all), accent_pixels(&image, inside))
+    };
+    let rested = accents(&mut h);
+    for _ in 0..8 {
+        if h.get_by_role_and_label(Role::Button, "Convert to Word").is_focused() {
+            break;
+        }
+        h.key_press(egui::Key::Tab);
+        h.run_steps(3);
+    }
+    assert!(h.get_by_role_and_label(Role::Button, "Convert to Word").is_focused(), "Tab reaches the large button");
+    let focused = accents(&mut h);
+    let ring = focused.1 - rested.1;
+    assert!(ring > 100, "the ring shows, {ring} accent pixels");
+    assert_eq!(focused.0 - rested.0, ring, "the ring stays inside the card");
 }
 
 thread_local! {
@@ -369,6 +393,68 @@ fn a_dialog_s_title_stands_as_far_from_the_top_as_from_the_side() {
     assert!((top - side).abs() <= 1.0, "{top} above the title, {side} beside it");
     // The title's row is its line of text and the room before the rule: no band of room above the text.
     assert!(title.height() <= 30.0, "the title's row is {} high", title.height());
+}
+
+/// A dialog's title shows in the muted grey, not in the text's own colour.
+#[test]
+fn a_dialog_s_title_is_muted() {
+    fn colour_of(shape: &egui::Shape, text: &str) -> Option<Color32> {
+        match shape {
+            egui::Shape::Text(shown) if shown.galley.text() == text => {
+                let section = shown.galley.job.sections.first().map(|section| section.format.color);
+                Some(shown.override_text_color.or(section).filter(|color| *color != Color32::PLACEHOLDER).unwrap_or(shown.fallback_color))
+            }
+            egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| colour_of(shape, text)),
+            _ => None,
+        }
+    }
+    for mode in [ModeChoice::Light, ModeChoice::Dark] {
+        let h = bench(mode, DialogState { open: true, ..DialogState::default() }, dialog);
+        let colour = |text: &str| h.output().shapes.iter().find_map(|shape| colour_of(&shape.shape, text)).expect("the text shows");
+        let (title, body) = (colour("Page size"), colour("Fit the pages to Letter."));
+        assert_ne!(title, body, "the title is greyer than the text ({mode:?})");
+    }
+}
+
+/// A dialog's own controls stand at the start of its foot and its answers at the end, however wide the content is.
+#[test]
+fn a_dialog_s_answers_stand_at_the_end_of_its_foot_beside_its_own_controls() {
+    let h = bench(ModeChoice::Light, (), |ui, _| {
+        Dialog::new("Print")
+            .opened(Bind::given(true))
+            .buttons([FooterButton::new("Cancel", DialogRole::Cancel), FooterButton::new("Print now", DialogRole::Accept)])
+            .footer(|ui, _| {
+                Button::new("Help").show(ui);
+            })
+            .show(ui, |ui, _| {
+                Text::new("A line of text that makes the dialog wider than its foot needs to be.").show(ui);
+            });
+    });
+    let rect = |name: &str| h.get_by_role_and_label(Role::Button, name).rect();
+    let title = h.get_by_role_and_label(Role::Heading, "Print").rect();
+    let (help, cancel, print) = (rect("Help"), rect("Cancel"), rect("Print now"));
+    assert!((help.left() - title.left()).abs() <= 1.0, "Help stands at the start: {help:?} under {title:?}");
+    assert!((print.right() - title.right()).abs() <= 1.0, "the default answer stands at the end: {print:?} under {title:?}");
+    assert!(help.right() < cancel.left() && cancel.right() < print.left(), "Cancel stands before the default answer");
+}
+
+/// The shadow of a surface in the flow of its parent shows all round it, not only in the corners outside its round.
+#[test]
+fn an_inline_surface_casts_its_shadow_past_its_edges() {
+    let h = bench(ModeChoice::Light, (), |ui, _| {
+        Stack::new().pad(Pad::Regular).show(ui, |ui, _| {
+            DialogFrame::new("Print").show(ui, |ui, _| {
+                Text::new("Some content.").show(ui);
+            });
+        });
+    });
+    let rects = painted_rects(&h);
+    let shadows: Vec<_> = rects.iter().filter(|(rect, _)| rect.blur_width > 0.0).collect();
+    assert!(!shadows.is_empty(), "the frame casts a shadow");
+    for (shadow, clip) in shadows {
+        let frame = rects.iter().map(|(rect, _)| rect).find(|rect| rect.blur_width == 0.0 && rect.corner_radius.nw >= 9).expect("the frame");
+        assert!(clip.contains_rect(frame.rect.expand(8.0)), "the shadow {:?} is cut at {clip:?} around {:?}", shadow.rect, frame.rect);
+    }
 }
 
 #[test]

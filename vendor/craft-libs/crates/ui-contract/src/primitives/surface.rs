@@ -125,13 +125,11 @@ pub(crate) struct SurfaceSlot {
 }
 
 impl SurfaceSlot {
-    /// The slot under what `ui` paints next. A layer's surface casts its shadow past the layer's own clip, so on a
-    /// `layer` the slot paints under the whole window.
-    pub(crate) fn reserve(ui: &Ui, layer: bool) -> Self {
-        let mut painter = ui.painter().clone();
-        if layer {
-            painter.set_clip_rect(ui.ctx().content_rect());
-        }
+    /// The slot under what `ui` paints next, clipped to `around`. A surface casts its shadow past its own rect, which
+    /// the content's clip would cut to the corners outside its round: a layer's paints in the whole window, an inline
+    /// container's in the clip of what it sits in.
+    pub(crate) fn reserve(ui: &Ui, around: Rect) -> Self {
+        let painter = ui.painter().with_clip_rect(around);
         let slot = painter.add(Shape::Noop);
         SurfaceSlot { painter, slot }
     }

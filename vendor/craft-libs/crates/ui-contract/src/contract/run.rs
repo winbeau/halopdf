@@ -419,6 +419,7 @@ fn blank_core<'a>(
         fade: None,
         focus_shapes: Vec::new(),
         focus_shape: None,
+        around: rect,
         surface_slot: None,
         editor: None,
         editor_inputs: Vec::new(),
@@ -1235,6 +1236,7 @@ fn paint_step(p: &mut Pass<'_, '_, '_>, ui: &mut Ui, env: &Env, h: &mut HostStep
     steps::paint_part_layers(ui, env, e.core_ref());
     // Paint and content stay inside the rect (grown by the type's declared outset), however small the room is.
     h.outer_clip = ui.clip_rect();
+    e.core().around = h.outer_clip;
     h.inside = e.core_ref().rect.expand(e.paint_outset(&env.tokens)).intersect(h.outer_clip);
     ui.set_clip_rect(h.inside);
     e.paint(ui, env);
