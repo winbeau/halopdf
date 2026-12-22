@@ -216,7 +216,6 @@ impl Automation {
         let bytes = read_input(&path)?;
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let id = self.session.open(name, Some(path.to_string_lossy().into_owned()), Arc::new(bytes), a.opt_str("password")?).map_err(failed)?;
-        let errors = self.session.take_js_errors(id);
         let doc = self.session.get(id).ok_or_else(|| failed("the document vanished"))?;
         let mut value = summary(doc);
         if let Some(destination) = destination {
@@ -224,10 +223,6 @@ impl Automation {
             value["destination_applied"] = json!(applied);
             value["destination"] = destination;
             value["warning"] = json!(warning);
-        }
-        // warnings lists the errors of the form's scripts that ran on open, including the messages that the scripts were stopped or turned off.
-        if !errors.is_empty() {
-            value["warnings"] = json!(errors);
         }
         Ok(value)
     }
@@ -273,8 +268,6 @@ impl Automation {
         if flatten_fill_sign {
             self.apply(a, Edit::FlattenFillSign)?;
         }
-        // The document's Will Save actions run first: what they change is saved (#269).
-        let scripts = self.session.run_document_actions(id, halopdf_engine::js::DocumentScriptEvent::WillSave);
         let bytes = if full { self.session.save_full_bytes(id) } else { self.session.save_bytes(id) }.map_err(failed)?;
         // A save that adds or removes encryption, or must not keep the old revision (Sanitize,
         // redaction), is rewritten in full even when an incremental save was asked for.
@@ -286,13 +279,7 @@ impl Automation {
             Err(ToolError::Failed(m)) if same_file => Err(failed(format!("{m}; save a copy with Save As (doc_save with a new path)"))),
             other => other,
         };
-        let mut out = self.publish_save(id, &target, bytes, incremental, write)?;
-        if !scripts.is_empty()
-            && let Some(o) = out.as_object_mut()
-        {
-            o.insert("will_save".into(), crate::a11y::form_tools::js_output_json(&scripts));
-        }
-        Ok(out)
+        self.publish_save(id, &target, bytes, incremental, write)
     }
 
     /// Rename the document's file in its own folder (#2102). Both the old and the new name are
@@ -689,14 +676,10 @@ impl Automation {
 
     /// The document's summary after an edit, with what it stored as typed but drew with `?`.
     fn applied(&mut self, a: &Args) -> Result<Value> {
-        let id = self.doc(a)?.id;
-        let errors = self.session.take_js_errors(id);
         let doc = self.doc(a)?;
         let mut out = summary(doc);
         // Text the edit stored as typed but drew with `?` (its font can't draw it): said, not silent.
-        let mut warnings: Vec<String> = doc.edit_notices.iter().map(ToString::to_string).collect();
-        // The errors of the scripts the edit ran follow the notices, including the messages that a form's scripts were stopped or turned off.
-        warnings.extend(errors);
+        let warnings: Vec<String> = doc.edit_notices.iter().map(ToString::to_string).collect();
         if !warnings.is_empty() {
             out["warnings"] = json!(warnings);
         }

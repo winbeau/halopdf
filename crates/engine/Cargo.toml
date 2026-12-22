@@ -19,7 +19,6 @@ halopdf-cos = { workspace = true }
 halopdf-organize = { workspace = true }
 halopdf-annot = { workspace = true }
 halopdf-forms = { workspace = true }
-halopdf-xfa = { workspace = true }
 halopdf-edit = { workspace = true }
 halopdf-content = { workspace = true }
 halopdf-audit = { workspace = true }
@@ -30,7 +29,6 @@ halopdf-sign = { workspace = true }
 halopdf-optimize = { workspace = true }
 halopdf-a11y = { workspace = true }
 halopdf-ocr = { workspace = true }
-halopdf-js = { workspace = true }
 halopdf-compare = { workspace = true }
 halopdf-preflight = { workspace = true }
 halopdf-export = { workspace = true }
@@ -39,7 +37,7 @@ halopdf-create = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-geom = { workspace = true }
 thiserror = { workspace = true }
-# Already in the graph (url and idna through webbrowser, icu_properties through boa): they show
+# Already in the graph (url and idna through webbrowser, icu_properties through idna): they show
 # the host of a document's link the way the browser reads it (links::display_host).
 url = "2.5"
 idna = "1.1"

@@ -264,7 +264,7 @@ pub struct Report {
     /// structure references to removed annotations.
     pub tags: usize,
     /// The form was an AcroForm+XFA form and its `/XFA` packets (which still held redacted field
-    /// values, and from which a relayout could rebuild them) were removed.
+    /// values) were removed.
     pub xfa_removed: bool,
     /// The content streams this apply added to draw the marks' boxes and labels. They are the
     /// only streams a check for text left under the marks may skip: an input stream labelled
@@ -811,16 +811,10 @@ fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos
     let gone: HashSet<ObjRef> = listed_before.difference(&listed_annotations(doc)).copied().collect();
     report.tags += tags::drop_object_refs(doc, &gone)?;
 
-    // 3b. An XFA form mirrors its field values in the /XFA datasets packet, and a relayout
-    // rebuilds fields and pages from that packet, so deleting the AcroForm field alone leaves the
-    // redacted value in the file and lets a later relayout put it back. Once redactions are
-    // applied the form stops being XFA: the packets, /NeedsRendering, the layout mark and the
-    // rest go (halopdf_xfa::strip), leaving a plain already-laid-out AcroForm that neither the
-    // saved file nor a relayout can restore from.
-    if halopdf_xfa::xfa_shape(doc).is_some() {
-        let r = halopdf_xfa::strip(doc).map_err(|e| halopdf_edit::EditError::Invalid(e.to_string()))?;
-        report.xfa_removed = !r.packets.is_empty();
-    }
+    // 3b. An XFA form mirrors its field values in the /XFA datasets packet, so deleting the
+    // AcroForm field alone leaves the redacted value in the file. Once redactions are applied the
+    // form stops being XFA: only its fields, as they are now, stay.
+    report.xfa_removed = halopdf_forms::remove_xfa(doc, false)?;
 
     // 4. The boxes.
     for (pi, content) in overlays {

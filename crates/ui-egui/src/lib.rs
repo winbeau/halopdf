@@ -84,7 +84,7 @@ pub use dialogs::properties::PropsTab;
 pub use editing::SaveTarget;
 pub use files::{ExtractOptions, FilePurpose, SplitPlan};
 pub use recovery::AUTOSAVE_SECS;
-pub use workflows::js_dialogs::JsDialog;
+pub use workflows::js_dialogs::DocJsDraft;
 pub use workflows::ocr_verify::{OcrVerify, Phase};
 
 pub mod agent_scope;
@@ -104,8 +104,6 @@ pub(crate) mod icons;
 pub(crate) mod notices;
 mod persist;
 mod platform;
-#[cfg(not(target_arch = "wasm32"))]
-mod script_dialog;
 mod state;
 mod theme;
 mod tools;
@@ -179,7 +177,6 @@ use workflows::export_ui;
 use workflows::files;
 pub(crate) use workflows::job_count::JobCount;
 use workflows::js_dialogs;
-use workflows::js_ui;
 #[cfg(target_arch = "wasm32")]
 use workflows::ocr_route;
 use workflows::ocr_ui;
@@ -541,13 +538,6 @@ pub struct HaloPdfApp {
     recent_check: persist::recent_check::RecentCheck,
     /// Tools pinned to Home, in user-defined order.
     pub pinned_tools: Vec<String>,
-    /// Form script messages waiting for a notice, in the order the scripts showed them, so every
-    /// one is seen (#4294).
-    pub script_messages: std::collections::VecDeque<halopdf_engine::js::Message>,
-    /// Form script messages the waiting queue had no room for, since a notice last said how many.
-    pub script_messages_dropped: u64,
-    /// The form script message a notice shows now, drawn with its title and icon (#4293).
-    pub(crate) script_shown: Option<js_ui::ScriptShown>,
     /// The notices posted since the last pass, which `notices::show` hands to the toast service.
     pub(crate) posted_notices: Vec<craft::ui::notices::PostedNotice>,
     /// The text of the last refused edit's notice, for a dialog that shows the refusal in place.
@@ -588,9 +578,6 @@ pub struct HaloPdfApp {
     pub(crate) summarize_dialog: Option<craft::ui::dialog::DialogId>,
     /// The signing dialogs' state.
     pub sign_draft: Option<SignDraft>,
-    /// A dynamic form's preSign step, run when signing a field began: the document and its undo
-    /// depth after the step. Taken back if signing ends without a signature.
-    pub(crate) presign: Option<(DocId, usize)>,
     /// Digital ID files the user has created or added.
     pub digital_ids: Vec<DigitalIdEntry>,
     /// Signatures panel: expanded entries (field names).
@@ -637,12 +624,8 @@ pub struct HaloPdfApp {
     /// The Compare Files dialog's Pages field: the new file's pages to compare, empty for all.
     pub compare_pages: String,
     pub compare: Option<compare_ui::CompareState>,
-    /// The JavaScript console.
-    pub js_console: js_ui::JsConsole,
-    #[cfg(not(target_arch = "wasm32"))]
-    pub(crate) script_pending: Option<script_dialog::Pending>,
-    /// The JavaScript dialog open (the console, the document's scripts), if any.
-    pub js_dialog: Option<js_dialogs::JsDialog>,
+    /// The Document JavaScripts dialog's draft, while it is open.
+    pub js_dialog: Option<js_dialogs::DocJsDraft>,
     pub a11y: a11y_ui::A11yState,
     pub(crate) tags_state: tags_ui::State,
     /// Rules skipped by hand, for the document they were skipped in.

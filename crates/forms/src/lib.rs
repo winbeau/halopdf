@@ -33,13 +33,14 @@ pub use author::{
 pub use calc_order::{CalculatedField, CalculationIssue, CalculationOrder, calculation_order, set_calculation_order};
 pub use scripting::{
     DocumentTrigger, FieldChange, FieldEvent, NoScripts, PageEvent, PageScript, ScriptResult, Scripts, apply_script_changes, document_action_scripts,
-    document_scripts, document_scripts_named, page_scripts, set_document_script, set_field_script,
+    document_scripts, document_scripts_named, has_unrun_scripts, page_scripts, set_document_script, set_field_script,
 };
 
 mod appearances;
 mod read;
 mod tab_order;
 mod values;
+mod xfa;
 
 pub use appearances::{FieldAppearanceCache, declares_pdfa, need_appearances, undrawn_fields, with_field_appearances, with_field_appearances_cached};
 pub(crate) use read::page_refs;
@@ -57,6 +58,8 @@ pub use values::{
     calculations_changed, clear_password_values, default_value_known, has_password_values, password_values, recalculate, recalculate_with, reset,
     reset_with_counts, reset_with_formatting, reset_with_scripts, restore_password_values, set_value, set_value_with, set_values,
 };
+
+pub use xfa::{has_xfa, remove_xfa, xfa_has_scripts, xfa_only_values, xfa_without_passwords};
 
 #[cfg(test)]
 mod tests;

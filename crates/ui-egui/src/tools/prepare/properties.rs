@@ -8,7 +8,7 @@ use craft::theme::variant::Tone;
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
 use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup};
+use craft::ui::form::{Field, FieldGroup, Help};
 use craft::ui::layout_components::Stack;
 use craft::ui::list::{List, ListRow, RowEvent, TrailingFace, TrailingPart};
 use craft::ui::notices::{Notice, NoticeLayout};
@@ -80,9 +80,12 @@ pub(super) fn text_row(ui: &mut egui::Ui, salt: &'static str, label: &str, value
 
 /// A labelled multi-line field for script text: monospaced, and Tab types a tab.
 pub(super) fn code_row(ui: &mut egui::Ui, salt: &'static str, label: &str, value: &mut String, lines: usize) {
-    Field::new(label.to_owned()).id_salt(salt).show(ui, |ui, _| {
-        TextField::new(label.to_owned(), Bind::bound(&mut *value)).lines(lines).mono().tab_inserts(true).show(ui);
-    });
+    Field::new(label.to_owned()).id_salt(salt).help(Help::Text(tl!("HaloPDF keeps this script in the file but doesn't run it.").into())).show(
+        ui,
+        |ui, _| {
+            TextField::new(label.to_owned(), Bind::bound(&mut *value)).lines(lines).mono().tab_inserts(true).show(ui);
+        },
+    );
 }
 
 /// A labelled choice among `entries`.

@@ -41,7 +41,6 @@ craft-wordmodel = { workspace = true }
 halopdf-fonts = { workspace = true }
 flate2.workspace = true
 halopdf-model = { workspace = true }
-halopdf-xfa = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 rustix = { version = "1", features = ["fs"] }

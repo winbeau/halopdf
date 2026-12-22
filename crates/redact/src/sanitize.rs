@@ -869,6 +869,7 @@ pub fn scan_only(doc: &Document, which: &[Hidden]) -> Vec<(Hidden, usize)> {
                         + annots().iter().filter(|a| !a.contains(b"AA") && a.name(b"Subtype") == Some(b"Widget") && a.contains(b"A")).count()
                         + sub(doc, names(), b"JavaScript").map_or(0, |t| name_tree_len(doc, &t))
                         + outline_action_count(doc, &cat)
+                        + usize::from(halopdf_forms::xfa_has_scripts(doc))
                 }
                 Hidden::PrivateData => owned(Hidden::PrivateData) + page_thumbnails(doc).len(),
             };
@@ -1035,6 +1036,11 @@ pub(crate) fn remove_counted(
         let still = listed_annotations(doc);
         let gone: std::collections::HashSet<ObjRef> = listed_before.difference(&still).copied().collect();
         crate::tags::drop_object_refs(doc, &gone)?;
+    }
+    // The scripts of an XFA form are in the XML that describes it, which other viewers run: they go
+    // with the XFA, and the form's fields stay.
+    if which.contains(&Hidden::LinksActionsScripts) && halopdf_forms::xfa_has_scripts(doc) {
+        halopdf_forms::remove_xfa(doc, false)?;
     }
     let off = hidden_layers(doc);
     let mut cat = doc.get(root).as_dict().cloned().unwrap_or_default();

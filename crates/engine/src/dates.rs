@@ -591,7 +591,7 @@ pub fn date_language(code: &str) -> Option<&'static DateLanguage> {
     DATE_LANGUAGES.iter().find(|l| l.code.eq_ignore_ascii_case(code.trim()))
 }
 
-/// Form date fields (`AFDate_FormatEx`, `util.printd`, `util.scand`) write month and weekday
+/// Form date fields (`AFDate_FormatEx`) write month and weekday
 /// names in date language `code` from now on, as a localized Acrobat writes its own language's:
 /// `dd-mmm-yy` is `18-ott-26` in Italian (#5303). An unknown code is English.
 pub fn use_form_date_language(code: &str) {
@@ -599,7 +599,6 @@ pub fn use_form_date_language(code: &str) {
     let names = halopdf_forms::af::DateNames { months: l.months, months_short: l.months_short, days: l.days, days_short: l.days_short };
     if halopdf_forms::af::date_names() != names {
         halopdf_forms::af::set_date_names(names);
-        halopdf_js::set_date_names(l.months, l.months_short, l.days, l.days_short);
     }
 }
 

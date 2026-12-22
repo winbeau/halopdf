@@ -303,14 +303,8 @@ pub(crate) fn info(d: &Document) -> Value {
         // destination, null without one.
         "open_destination": i.open_dest.as_ref().map(|(p, view)| json!({ "page": page1(*p), "destination": i.pages.get(*p).and_then(|pg| destination(view, pg)) })),
         // XFA forms: "static" (the PDF's own fields work; the XFA data is ignored) or "dynamic"
-        // (laid out from the template by HaloPDF, see xfa_layout; placeholder pages when that failed).
+        // (HaloPDF doesn't support it: the pages are the file's placeholder).
         "xfa": i.xfa.map(|x| match x { halopdf_render::Xfa::Static => "static", halopdf_render::Xfa::Dynamic => "dynamic" }),
-        "xfa_layout": d.xfa.as_ref().map(|x| json!({ "pages": x.pages, "fields": x.fields, "warnings": x.warnings })),
-        // A script of the form ran too long and was abandoned: its scripts no longer run in this
-        // document (calculations, buttons) until it is opened again.
-        "xfa_scripts_off": d.xfa_scripts_off(),
-        // What was rewritten from, or could not be written to, the XFA data.
-        "xfa_warnings": d.xfa_warnings,
         "security": security,
         "pages": i.pages.iter().enumerate().map(|(n, p)| json!({
             "page": n + 1, "label": p.label, "width": p.width, "height": p.height, "rotation": p.rotation,

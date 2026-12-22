@@ -355,6 +355,9 @@ const CUSTOM: &str = "Custom calculation script:";
 /// What the Calculate tab says when an edit would take the custom script past 256 KiB.
 const REFUSAL: &str = "A script edited here can be at most 256 KiB long; that change wasn't made.";
 
+/// What the script box's help line says while no edit is refused.
+const NOT_RUN: &str = "HaloPDF keeps this script in the file but doesn't run it.";
+
 /// The longest custom script the Calculate tab edits, in bytes.
 const MAX_EDITED_SCRIPT: usize = 256 * 1024;
 
@@ -460,7 +463,7 @@ fn the_calculate_tab_shows_a_custom_calculation_script() {
     assert!(chosen(&h, CUSTOM), "the script is the field's calculation");
     assert!(!chosen(&h, "Value is not calculated"));
     assert_eq!(script_boxes(&h), [js]);
-    assert_eq!(script_box_description(&h), None, "nothing to say about it");
+    assert_eq!(script_box_description(&h).as_deref(), Some(NOT_RUN), "it says the script isn't run");
     choose(&mut h, "Simplified field notation:");
     assert!(!script_boxes(&h).contains(&js.to_owned()));
     choose(&mut h, CUSTOM);
@@ -515,7 +518,7 @@ fn an_edit_past_256_kib_is_refused_and_the_next_edit_is_taken() {
     let mut h = with_calculate_script(js);
     open_calculate(&mut h, "city");
     let refused = |h: &Harness<'static, HaloPdfApp>| (h.query_by_label(REFUSAL).is_some(), script_box_description(h));
-    assert_eq!(refused(&h), (false, None));
+    assert_eq!(refused(&h), (false, Some(NOT_RUN.to_owned())));
     // 100 Ki euro signs are 300 KiB: fewer characters than the limit, more bytes.
     for paste in ["x".repeat(300 * 1024), "€".repeat(100 * 1024)] {
         paste_script(&mut h, &paste);
@@ -525,7 +528,7 @@ fn an_edit_past_256_kib_is_refused_and_the_next_edit_is_taken() {
     // Exactly at the limit is taken, and the refusal is no longer said.
     let full = format!("/*{}*/", "x".repeat(MAX_EDITED_SCRIPT - 4));
     retype_script(&mut h, &full);
-    assert_eq!(refused(&h), (false, None));
+    assert_eq!(refused(&h), (false, Some(NOT_RUN.to_owned())));
     assert!(script_boxes(&h) == [full.as_str()], "the box holds the full 256 KiB");
     // One byte more is not.
     h.key_press(egui::Key::End);
@@ -552,7 +555,7 @@ fn a_refusal_is_forgotten_on_another_choice_or_reopening() {
     assert!(h.query_by_label(REFUSAL).is_none(), "another choice forgets it");
     choose(&mut h, CUSTOM);
     assert!(h.query_by_label(REFUSAL).is_none());
-    assert_eq!(script_box_description(&h), None);
+    assert_eq!(script_box_description(&h).as_deref(), Some(NOT_RUN));
     assert_eq!(script_boxes(&h), [js], "the field's own script, not the edit left behind");
     paste_script(&mut h, &"x".repeat(300 * 1024));
     assert!(h.query_by_label(REFUSAL).is_some());

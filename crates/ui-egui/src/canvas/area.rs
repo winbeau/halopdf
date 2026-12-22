@@ -173,7 +173,7 @@ pub(crate) fn sign_tab_on_page(field: Rect, page: Rect, label_width: f32) -> Opt
     sign_tab_layout(field.intersect(page), label_width)
 }
 
-/// Run a push button's action (the ones that need no JavaScript engine).
+/// Run a push button's action (HaloPDF runs no scripts, and says so).
 pub(super) fn run_button(
     app: &mut HaloPdfApp,
     ctx: &egui::Context,
@@ -198,8 +198,7 @@ pub(super) fn run_button(
         }
         B::Named(n) => match n.as_str() {
             "Print" => app.open_print(),
-            // What HaloPDF's XFA buttons use, and what a script's `execMenuItem("Save")`
-            // does too: the Save As dialog, so a click never overwrites the file unasked.
+            // The Save As dialog, so a click never overwrites the file unasked.
             "SaveAs" => app.run_command(ctx, "file.save_as"),
             "NextPage" => app.views[index].step_page(true),
             "PrevPage" => app.views[index].step_page(false),
@@ -211,7 +210,7 @@ pub(super) fn run_button(
         B::GoTo(p) => app.views[index].go_to_page(p.min(pages.saturating_sub(1))),
         B::ShowHide { fields, hide } => {
             let listed = |n: &String| fields.iter().any(|f| n == f || n.starts_with(&format!("{f}.")));
-            // `display.hidden` 1, `display.visible` 0, as a script setting `field.display` would.
+            // Acrobat's `display` values: hidden 1, visible 0.
             let changes: Vec<halopdf_engine::FieldChange> = app
                 .session
                 .get(app.views[index].id)
@@ -258,10 +257,7 @@ pub(super) fn run_button(
             &[("name", name), ("url", &url)],
         ),
         B::ImportIcon => app.choose_field_image_target(app.views[index].id, name, Some(identity)),
-        B::Script(js) => {
-            let id = app.views[index].id;
-            app.run_button_script_target(ctx, id, name, Some(identity), &js);
-        }
+        B::Script(_) => app.notify_fmt("{name} has a script or action that HaloPDF doesn't run.", &[("name", name)]),
     }
 }
 

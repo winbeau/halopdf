@@ -4488,6 +4488,41 @@ fn redacting_an_xfa_field_drops_the_xfa_packet_so_its_value_cannot_survive() {
     assert!(cat.get(b"NeedsRendering").is_none(), "/NeedsRendering is cleared");
 }
 
+/// The scripts of an XFA form are in its XML, not in PDF actions: removing scripts takes the XFA
+/// out and leaves the form's fields, and Sanitize leaves neither.
+#[test]
+fn removing_scripts_takes_out_an_xfa_that_holds_some() {
+    use crate::sanitize::{Hidden, remove_hidden, sanitize, scan};
+    let form = |template: &[u8]| {
+        pdf(vec![
+            b"<< /Type /Catalog /Pages 2 0 R /NeedsRendering true /AcroForm << /Fields [5 0 R] /XFA [(template) 6 0 R (datasets) 7 0 R] >> >>"
+                .to_vec(),
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents 4 0 R /Annots [5 0 R] >>".to_vec(),
+            stream("", b"BT ET"),
+            b"<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Ada) /Rect [72 200 272 220] /P 3 0 R >>".to_vec(),
+            stream("", template),
+            stream("", b"<datasets><data><name>Ada</name><other>XFADATA</other></data></datasets>"),
+        ])
+    };
+    let scripted = b"<template><subform><field name=\"name\"><event><script>XFASCRIPT</script></event></field></subform></template>";
+    let left = |doc: &Document| {
+        let bytes = write_full(doc, &SaveOptions::default()).unwrap();
+        let held = |what: &[u8]| bytes.windows(what.len()).any(|w| w == what);
+        (held(b"XFASCRIPT"), held(b"XFADATA"), halopdf_forms::fields(&Document::open(Arc::new(bytes.clone())).unwrap()).len())
+    };
+
+    let mut doc = form(scripted);
+    assert!(scan(&doc).contains(&(Hidden::LinksActionsScripts, 1)));
+    remove_hidden(&mut doc, &[Hidden::LinksActionsScripts]).unwrap();
+    assert_eq!(left(&doc), (false, false, 1), "the fields stay");
+
+    let mut doc = form(b"<template><subform><field name=\"name\"/></subform></template>");
+    assert!(scan(&doc).contains(&(Hidden::LinksActionsScripts, 0)), "no scripts, nothing to remove");
+    sanitize(&mut doc).unwrap();
+    assert_eq!(left(&doc), (false, false, 0));
+}
+
 #[test]
 fn replies_to_a_redacted_comment_go_with_it() {
     // #2659: a highlight under the mark has a reply placed elsewhere, and that reply a reply of

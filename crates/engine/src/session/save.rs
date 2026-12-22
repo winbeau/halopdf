@@ -1,6 +1,6 @@
 use super::{
     Arc, DocId, Document, EditError, Keys, OpenError, RecoverySnapshot, RenderPool, SaveOptions, Session, SignOptions, StatusCaptions, TrustStore,
-    display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental, xfa_sync_datasets,
+    display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
 
 impl Session {
@@ -79,19 +79,12 @@ impl Session {
                 halopdf_cos::Document::open_with_password(bytes.clone(), keys.reopen.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
             if !preserves_objects {
                 renumbered = true;
-                crate::js::replace_runtime(&mut doc.js_runtime);
             }
             editor.cos = reopened;
             halopdf_forms::restore_password_values(&mut editor.cos, &typed).map_err(|e| EditError::Reopen(e.to_string()))?;
-            if !typed.is_empty() && doc.info.xfa.is_some() {
-                let mut datasets = None;
-                let _ = xfa_sync_datasets(&mut editor.cos, doc.xfa_template.as_deref(), &mut datasets);
-            }
             editor.saved = bytes;
             editor.saved_keys = keys;
             editor.unsaved_file = false;
-            // The saved file holds what opening appended: from now on it is the file.
-            editor.as_opened = None;
         }
         if let Some(p) = path {
             doc.name = std::path::Path::new(&p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.clone());
@@ -137,9 +130,8 @@ impl Session {
     }
 
     /// File ▸ Revert: back to the last saved version (or the file as opened). Undo history is
-    /// cleared, as in Acrobat, and the document's opening scripts run again.
+    /// cleared, as in Acrobat.
     pub fn revert(&mut self, id: DocId) -> Result<(), EditError> {
-        self.invalidate_javascript(id);
         let doc = self.doc_mut(id)?;
         let editor = doc.editor.as_mut().ok_or_else(|| EditError::ReadOnly(doc.read_only_reason.clone().unwrap_or_default()))?;
         let base = editor.saved.clone();
@@ -158,30 +150,18 @@ impl Session {
         editor.redo.clear();
         Self::adopt_keys(doc);
         Self::sync_dirty(doc);
-        // The changes whose exits ran are gone with the rest: skip no exit.
-        doc.xfa_exited.clear();
         doc.generation += 1;
-        Self::refresh(doc).inspect_err(|_| Self::show_released(doc))?;
-        // Reverting reopens the saved file, in a fresh realm: its opening scripts run again,
-        // as they do on opening it (#269).
-        self.run_open_scripts(id);
-        Ok(())
+        Self::refresh(doc).inspect_err(|_| Self::show_released(doc))
     }
 
     /// The document's file changed on disk (a LaTeX or Typst build rewrote it, #431): open
-    /// `bytes`, the file as it is now, in its place. Everything opening does runs again (XFA
-    /// layout and scripts, signatures, repairs), but the document keeps its id, name and path,
+    /// `bytes`, the file as it is now, in its place. Everything opening does runs again
+    /// (signatures, repairs), but the document keeps its id, name and path,
     /// so its tab and view stay with it. Undo history goes, as with Revert. The password it was
     /// opened with is tried; on any failure the document is left as it was.
     pub fn reload(&mut self, id: DocId, bytes: Arc<Vec<u8>>) -> Result<(), OpenError> {
         let old = self.docs.iter().position(|d| d.id == id).ok_or_else(|| OpenError::Invalid("the document is not open".into()))?;
         let doc = &self.docs[old];
-        // Opening the replacement can initialize a new worker. Wait for the old
-        // invocation to finish before allowing repeated reloads of this document.
-        #[cfg(not(target_arch = "wasm32"))]
-        if doc.js_runtime.lock().map_err(|_| OpenError::Invalid("script runtime unavailable".into()))?.is_executing() {
-            return Err(OpenError::Invalid("a script is still running in this document; retry the reload once it finishes".into()));
-        }
         let (name, path, generation) = (doc.name.clone(), doc.path.clone(), doc.generation);
         let password = doc.editor.as_ref().and_then(|e| e.keys.reopen.clone()).or_else(|| doc.password.clone());
         let new_id = self.open(name, path, bytes, password.as_deref())?;
@@ -216,14 +196,10 @@ impl Session {
         let d = self.get(id).filter(|d| d.dirty)?;
         // The working bytes hold typed Password-field values (#3926, #3944): a recovery file
         // is written from a copy without them, and none is written if that copy fails.
-        let bytes = match d.editor.as_ref().filter(|e| halopdf_forms::has_password_values(&e.cos) || halopdf_xfa::has_password_values(&e.cos)) {
-            Some(e) => {
-                match writable(&e.cos).and_then(|c| write_incremental(&c, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))) {
-                    Ok(b) => Arc::new(b),
-                    Err(_) => return None,
-                }
-            }
-            None => d.bytes.clone(),
+        let bytes = match d.editor.as_ref().map(|e| writable(&e.cos)) {
+            None | Some(Ok(std::borrow::Cow::Borrowed(_))) => d.bytes.clone(),
+            Some(Ok(std::borrow::Cow::Owned(cos))) => Arc::new(write_incremental(&cos, &SaveOptions::default()).ok()?),
+            Some(Err(_)) => return None,
         };
         Some(RecoverySnapshot {
             doc: d.id,

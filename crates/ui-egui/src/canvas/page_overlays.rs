@@ -44,13 +44,10 @@ pub(crate) enum LinkMode {
 /// What a press on a link part came to.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum LinkEvent {
-    /// A click followed the link, or the web address written as page text. `javascript` is the page and
-    /// index of the link when its action is a script, which the caller runs with the link's identity.
+    /// A click followed the link, or the web address written as page text.
     Follow {
         /// Where the link goes.
         target: LinkTarget,
-        /// The page and index of a link whose action is JavaScript.
-        javascript: Option<(usize, usize)>,
     },
     /// A primary click selected the link; `clicks` of 2 or more opens it.
     Select {
@@ -251,15 +248,14 @@ impl LinksOnPage<'_> {
         match (self.mode, press.owner) {
             (LinkMode::Follow, Owner::Link { index }) if primary && self.follows() => {
                 let link = self.info.links.iter().find(|l| l.page == self.page && l.index == index)?;
-                let javascript = matches!(link.target, LinkTarget::JavaScript(_)).then_some((link.page, link.index));
-                Some(LinkEvent::Follow { target: link.target.clone(), javascript })
+                Some(LinkEvent::Follow { target: link.target.clone() })
             }
             // A web or email address written as page text (#4207): the same click, the same check and
             // confirmation on opening.
             (LinkMode::Follow, Owner::TextLink { index }) if primary && self.follows() => {
                 let (_, found) = self.session.text_links.get(&self.page)?;
                 let uri = found.get(index)?.uri.clone();
-                Some(LinkEvent::Follow { target: LinkTarget::Uri(uri), javascript: None })
+                Some(LinkEvent::Follow { target: LinkTarget::Uri(uri) })
             }
             (LinkMode::Edit, Owner::Link { index }) if primary => Some(LinkEvent::Select { page: self.page, index, clicks: start.clicks }),
             (LinkMode::Follow | LinkMode::Edit, Owner::Link { index }) if start.button == PointerButton::Secondary => {
@@ -580,7 +576,7 @@ impl Component for PageOverlays<'_> {
 
 impl PageOverlays<'_> {
     /// Form-field highlight (Acrobat's "Highlight existing fields"); a required field gets the stronger red
-    /// outline. Radio buttons and round XFA check boxes are round, and so is theirs. Only what can be filled
+    /// outline. Radio buttons are round, and so is theirs. Only what can be filled
     /// is marked: a push button holds no value (the frames and controls of a LaTeX `animate` animation are
     /// push buttons), and a read-only widget is left as it is drawn.
     fn paint_field_highlights(&self, draw: &Draw<'_>, style: &PageOverlaysStyle) {

@@ -1172,12 +1172,11 @@ fn japanese_dialogs_errors_and_custom_action_names() {
         ("optimize", "PDF の最適化"),
         ("recognize-text", "テキストを認識"),
         ("accessibility-options", "アクセシビリティチェックのオプション"),
-        ("js-console", "JavaScript コンソール"),
         ("compare-files", "ファイルを比較"),
         ("sign", "署名用のデジタル ID を設定"),
     ] {
         // Close the previous modal before opening another; a hosted dialog must not be
-        // inspected through the JavaScript console or another modal's access boundary.
+        // inspected through another modal's access boundary.
         ok(&mut h, &c, "ui.set", json!({"key": "dialog", "value": "none"}));
         settle(&mut h);
         ok(&mut h, &c, "ui.set", json!({"key": "dialog", "value": dialog}));
@@ -1185,14 +1184,6 @@ fn japanese_dialogs_errors_and_custom_action_names() {
         settle(&mut h);
         let found = ok(&mut h, &c, "ui.inspect", json!({"query": label}));
         assert!(found["count"].as_u64().unwrap() > 0, "{dialog}: {found}");
-        if dialog == "js-console" {
-            // The console is an inline window outside the hosted dialog stack. Close it
-            // through its translated button before inspecting the next hosted dialog.
-            ok(&mut h, &c, "ui.click", json!({"label": "閉じる"}));
-            settle(&mut h);
-            let closed = ok(&mut h, &c, "ui.inspect", json!({"query": label}));
-            assert_eq!(closed["count"], 0, "the console must close before the next dialog: {closed}");
-        }
     }
     ok(&mut h, &c, "ui.set", json!({"key": "dialog", "value": "none"}));
     let ctx_h = h.ctx.clone();
@@ -1694,18 +1685,6 @@ fn invalid_panel_requests_change_nothing() {
         assert_eq!(state["documents"][0]["pages"], 5);
         assert_eq!(state["documents"][0]["dirty"], false);
     }
-}
-
-/// #3580 review: a panel a script opens (`app.execMenuItem("ShowHideBookmarks")`) is shown.
-#[test]
-fn a_script_opened_panel_shows() {
-    let (mut h, c) = harness();
-    ok(&mut h, &c, "ui.set", json!({"key":"panel", "value":"pages"}));
-    h.run_steps(3);
-    assert!(h.query_by_label("This document has no bookmarks.").is_none());
-    let id = h.state().active_ids().unwrap().1;
-    h.run_button_script(id, "", "app.execMenuItem('ShowHideBookmarks')");
-    assert!(crate::support::step_until(&mut h, |h| h.query_by_label("This document has no bookmarks.").is_some()));
 }
 
 #[test]

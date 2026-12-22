@@ -1,4 +1,4 @@
-//! Addresses a document asks to open (links, button URI actions, `app.launchURL`) wait for the
+//! Addresses a document asks to open (links, button URI actions) wait for the
 //! user's permission, and anything but a web or email address is refused (#90, #91).
 
 use crate::support;
@@ -9,12 +9,6 @@ use halopdf_ui_egui::{HaloPdfApp, LinkOrigin, PendingLink};
 
 use crate::gpu;
 use crate::support::AppHarness as _;
-
-/// Runs the button script of field `field` in document `id`, with the harness's context.
-fn run_button_script(h: &mut Harness<'static, HaloPdfApp>, id: halopdf_engine::DocId, field: &str, script: &str) {
-    let ctx = h.ctx.clone();
-    h.state_mut().run_button_script(&ctx, id, field, script);
-}
 
 /// Answers the open password prompt with `password` (`None` cancels it), with the harness's context.
 fn submit_password(h: &mut Harness<'static, HaloPdfApp>, password: Option<String>) {
@@ -521,19 +515,18 @@ fn a_button_script_cannot_open_a_local_program() {
 }
 
 #[test]
-fn a_script_asks_first_and_only_once() {
+fn a_button_asks_first_and_only_once() {
     let _gpu = gpu();
     let mut h = harness();
-    let id = h.state().views[0].id;
-    let script = "app.launchURL('https://example.org/?q=' + 'first'); app.launchURL('https://example.org/second');";
-    run_button_script(&mut h, id, "web", script);
-    support::wait_until(&mut h, "script link request", |app| app.pending_link.is_some());
-    assert_eq!(h.state().pending_link, pending("https://example.org/?q=first", LinkOrigin::Script), "one dialog, for the first request");
+    for url in ["https://example.org/?q=first", "https://example.org/second"] {
+        h.state_mut().request_document_url(url, LinkOrigin::Button);
+    }
+    assert_eq!(h.state().pending_link, pending("https://example.org/?q=first", LinkOrigin::Button), "one dialog, for the first request");
     assert!(support::step_collecting_urls(&mut h, 1).is_empty());
 }
 
 #[test]
-fn a_script_cannot_open_other_kinds_of_address() {
+fn a_button_cannot_open_other_kinds_of_address() {
     let _gpu = gpu();
     // `mailto://a^b/x` and `https://a^b/` don't parse as URLs, so the browser would be handed them
     // as local file paths.
@@ -547,10 +540,8 @@ fn a_script_cannot_open_other_kinds_of_address() {
         "https://a^b/",
     ] {
         let mut h = harness();
-        let id = h.state().views[0].id;
-        let script = format!("app.launchURL({});", serde_json::to_string(url).unwrap());
-        run_button_script(&mut h, id, "web", &script);
-        assert!(support::step_until(&mut h, |h| h.state().pending_link.is_some() || support::shown_notice(h).is_some()), "script link decision");
+        h.state_mut().request_document_url(url, LinkOrigin::Button);
+        assert!(support::step_until(&mut h, |h| h.state().pending_link.is_some() || support::shown_notice(h).is_some()), "link decision");
         assert_eq!(h.state().pending_link, None, "{url}");
         assert!(support::step_collecting_urls(&mut h, 1).is_empty(), "{url}");
         let notice = support::shown_notice(&h);
@@ -563,10 +554,8 @@ fn an_email_link_cannot_attach_a_local_file() {
     let _gpu = gpu();
     for url in ["mailto:a@example.org?attach=/home/me/.ssh/id_ed25519", "mailto:a@example.org?subject=Hi&%61ttachment=C:/Users/me/x.txt"] {
         let mut h = harness();
-        let id = h.state().views[0].id;
-        let script = format!("app.launchURL({});", serde_json::to_string(url).unwrap());
-        run_button_script(&mut h, id, "web", &script);
-        assert!(support::step_until(&mut h, |h| h.state().pending_link.is_some() || support::shown_notice(h).is_some()), "script link decision");
+        h.state_mut().request_document_url(url, LinkOrigin::Button);
+        assert!(support::step_until(&mut h, |h| h.state().pending_link.is_some() || support::shown_notice(h).is_some()), "link decision");
         assert_eq!(h.state().pending_link, None, "{url}");
         assert!(support::step_collecting_urls(&mut h, 1).is_empty(), "{url}");
         let toast = support::shown_notice(&h).expect("the user is told").to_string();
@@ -574,14 +563,12 @@ fn an_email_link_cannot_attach_a_local_file() {
     }
 }
 
-/// Ask to open `url` from a script and return the harness with the prompt showing.
+/// Ask to open `url` from a button and return the harness with the prompt showing.
 fn prompt_for(url: &str) -> Harness<'static, HaloPdfApp> {
     let mut h = harness();
-    let id = h.state().views[0].id;
-    let script = format!("app.launchURL({});", serde_json::to_string(url).unwrap());
-    run_button_script(&mut h, id, "web", &script);
-    assert!(support::step_until(&mut h, |h| h.query_by_label("Open link").is_some()), "script link prompt rendered");
-    assert_eq!(h.state().pending_link, pending(url, LinkOrigin::Script));
+    h.state_mut().request_document_url(url, LinkOrigin::Button);
+    assert!(support::step_until(&mut h, |h| h.query_by_label("Open link").is_some()), "link prompt rendered");
+    assert_eq!(h.state().pending_link, pending(url, LinkOrigin::Button));
     h
 }
 

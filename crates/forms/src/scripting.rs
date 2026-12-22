@@ -1,10 +1,9 @@
-//! Field scripts beyond the AF calls: the hook through which the engine runs JavaScript.
+//! A document's scripts: reading, editing and finding them, and the hook ([`Scripts`]) at the
+//! points Acrobat runs field events.
 //!
-//! `forms` does not depend on a JavaScript engine (architecture §3: `forms → js` is not an
-//! allowed edge). It calls a [`Scripts`] implementation at the points Acrobat runs field
-//! events — Keystroke (on commit) and Validate before a value is accepted, Calculate in the
-//! calculation order, Format when the appearance is drawn — and applies what the script asks
-//! for: the event's value, `rc`, and changes to other fields.
+//! HaloPDF runs no scripts: it does itself what the AF calls ask for (`af`), uses [`NoScripts`]
+//! for the rest, and keeps every script in the file ([`has_unrun_scripts`] is what the user is
+//! told from).
 
 use std::collections::HashSet;
 
@@ -106,7 +105,7 @@ pub trait Scripts {
     }
 }
 
-/// No script engine (or JavaScript turned off): scripts change nothing.
+/// Scripts change nothing, as HaloPDF runs none.
 pub struct NoScripts;
 
 impl Scripts for NoScripts {
@@ -690,6 +689,43 @@ pub fn page_scripts(doc: &Document, page: usize, event: PageEvent) -> Vec<PageSc
     out
 }
 
+/// Whether the document holds JavaScript HaloPDF doesn't do natively: document scripts, those of
+/// the document's, its pages' and its comments' and links' actions, and field scripts and button
+/// actions the field reader doesn't recognise ([`crate::af`]).
+pub fn has_unrun_scripts(doc: &Document) -> bool {
+    let additional = |d: &halopdf_cos::Dict| d.get(b"AA").map(|a| doc.resolve(a)).and_then(|a| a.as_dict().cloned()).unwrap_or_default();
+    let scripted = |action: Option<&Object>| action.is_some_and(|a| !chained_scripts(doc, Some(a.clone())).is_empty());
+    let catalog = doc.root().and_then(|r| doc.get(r).as_dict().cloned()).unwrap_or_default();
+    if !document_scripts(doc).is_empty() || scripted(catalog.get(b"OpenAction")) || additional(&catalog).iter().any(|(_, a)| scripted(Some(a))) {
+        return true;
+    }
+    let form = fields(doc);
+    if form.iter().any(|f| !f.actions.unsupported.is_empty() || matches!(f.button, Some(crate::af::ButtonAction::Script(_)))) {
+        return true;
+    }
+    // A button whose click the field reader recognised may have more chained after it.
+    let buttons: HashSet<ObjRef> = form.iter().filter(|f| f.button.is_some()).flat_map(|f| f.widgets.iter().map(|w| w.obj)).collect();
+    crate::page_refs(doc).into_iter().any(|page| {
+        let page = doc.get(page);
+        let Some(page) = page.as_dict() else { return false };
+        if additional(page).iter().any(|(_, a)| scripted(Some(a))) {
+            return true;
+        }
+        let annots = page.get(b"Annots").map(|a| doc.resolve(a));
+        annots.as_deref().and_then(Object::as_array).into_iter().flatten().take(MAX_PAGE_ANNOTATIONS).any(|item| {
+            let annot = doc.resolve(item);
+            let Some(annot) = annot.as_dict() else { return false };
+            let widget = annot.name(b"Subtype") == Some(b"Widget".as_slice());
+            let button = item.as_ref().is_some_and(|r| buttons.contains(&r));
+            let click = |a: &Object| chained_scripts(doc, Some(a.clone())).len() > usize::from(button);
+            // Keystroke, format, validate and calculate are the field's own, read above.
+            let own = |key: &[u8]| widget && matches!(key, b"K" | b"F" | b"V" | b"C");
+            annot.get(b"A").is_some_and(click)
+                || additional(annot).iter().any(|(key, a)| if key == b"U" { click(a) } else { !own(key) && scripted(Some(a)) })
+        })
+    })
+}
+
 /// The script of a JavaScript action (`/S /JavaScript`); `None` for any other action.
 fn javascript(doc: &Document, action: &Object, budget: &mut halopdf_cos::DecodeBudget) -> Option<String> {
     let a = doc.resolve(action);
@@ -795,3 +831,6 @@ fn set_script_of(doc: &mut Document, f: &Field, event: &str, js: Option<&str>) -
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

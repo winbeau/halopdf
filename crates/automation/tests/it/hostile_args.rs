@@ -572,11 +572,10 @@ enum CyclicXfa {
     Names,
 }
 
-/// A dynamic XFA form (#9027) in which `cyclic` refers to itself: the relayout run on open used
-/// to walk that cycle forever. The other structures are normal. The layout fails with a note and
-/// the document opens anyway; the point is that it answers at all.
+/// A dynamic XFA form (#9027) in which `cyclic` refers to itself. The other structures are normal.
+/// The document opens; the point is that it answers at all.
 fn cyclic_xfa_pdf(cyclic: CyclicXfa) -> Vec<u8> {
-    let xdp = halopdf_xfa::fixtures::template(1);
+    let xdp = r#"<xdp:xdp xmlns:xdp="http://ns.adobe.com/xdp/"><template xmlns="http://www.xfa.org/schema/xfa-template/3.3/"><subform name="form1"><field name="name"><ui><textEdit/></ui></field></subform></template></xdp:xdp>"#;
     let (page_kids, dests_key, names_key) = match cyclic {
         CyclicXfa::Pages => ("3 0 R 2 0 R", "", ""),
         CyclicXfa::Dests => ("3 0 R", " /Dests 6 0 R", ""),
@@ -619,10 +618,8 @@ fn cyclic_xfa_pdf(cyclic: CyclicXfa) -> Vec<u8> {
 
 #[test]
 fn no_tool_hangs_on_a_cyclic_xfa_form() {
-    // #9027: a dynamic form whose page tree, destination, or name tree refers to itself used to
-    // make the relayout run on open walk the cycle forever. Opening must answer (the layout
-    // fails with a note and the document opens anyway), and every tool must answer with a
-    // result or an error.
+    // #9027: the page tree, destination, or name tree of a dynamic form refers to itself.
+    // Opening must answer, and every tool must answer with a result or an error.
     for cyclic in [CyclicXfa::Pages, CyclicXfa::Dests, CyclicXfa::Names] {
         let root = tmp(&format!("cyclic-xfa-{cyclic:?}"));
         let pdf = cyclic_xfa_pdf(cyclic);

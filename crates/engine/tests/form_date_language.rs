@@ -5,10 +5,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use halopdf_cos::{Document, Object};
 use halopdf_engine::dates::use_form_date_language;
-use halopdf_engine::js::JsRunner;
 use halopdf_forms::FieldValue;
 use halopdf_forms::af::{DateTime, Format, format_date, format_value, keystroke, parse_date};
-use halopdf_js::{DocInfo, Event, Limits, run};
 
 /// Held by each test while it changes the process-wide date names, which start as English (a
 /// failed test may have left others).
@@ -17,15 +15,6 @@ fn names_lock() -> MutexGuard<'static, ()> {
     let lock = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     use_form_date_language("en");
     lock
-}
-
-/// `util.printd(fmt)` of 18 October 2026, then of what `util.scand(fmt, typed)` reads.
-fn printd(fmt: &str, typed: &str) -> String {
-    let doc = DocInfo { file_name: "form.pdf".into(), num_pages: 1, page: 0, ..Default::default() };
-    let script = format!("event.value = util.printd('{fmt}', new Date(2026, 9, 18)) + '|' + util.printd('{fmt}', util.scand('{fmt}', '{typed}'));");
-    let o = run(&script, &Event::field("Format", "date", ""), &doc, &[], &[], Limits::default());
-    assert_eq!(o.error, None);
-    o.value
 }
 
 #[test]
@@ -44,10 +33,6 @@ fn form_dates_follow_the_date_language() {
     assert_eq!(parse_date("18 ottobre 2026", "dd mmmm yyyy"), Some(oct18));
     assert_eq!(parse_date("18-Oct-26", "dd-mmm-yy"), Some(oct18));
     assert!(keystroke(&dd_mmm_yy, "date", "18-ott-26").is_ok());
-    // util.printd writes Italian names; util.scand reads them.
-    assert_eq!(printd("dd-mmm-yy", "18-ott-26"), "18-ott-26|18-ott-26");
-    assert_eq!(printd("dd-mmm-yy", "18-Oct-26"), "18-ott-26|18-ott-26", "English typing reads too");
-    assert_eq!(printd("dddd d mmmm yyyy", "domenica 18 ottobre 2026"), "domenica 18 ottobre 2026|domenica 18 ottobre 2026");
     // German short names end in a dot; they are written and read whole.
     use_form_date_language("de");
     assert_eq!(format_value(&dd_mmm_yy, "18-10-26"), "18-Okt.-26");
@@ -55,7 +40,6 @@ fn form_dates_follow_the_date_language() {
     // An unknown language is English again.
     use_form_date_language("xx");
     assert_eq!(format_value(&dd_mmm_yy, "18-10-26"), "18-Oct-26");
-    assert_eq!(printd("dd-mmm-yy", "18-Oct-26"), "18-Oct-26|18-Oct-26");
     every_date_language_reads_back_what_it_writes();
     // Hostile typing never panics and stays quick: long, odd and mixed-script text.
     use_form_date_language("th");
@@ -75,7 +59,6 @@ fn form_dates_follow_the_date_language() {
 #[test]
 fn an_english_weekday_before_a_shared_month_name_reads_as_english() {
     let _names = names_lock();
-    let doc = DocInfo { file_name: "form.pdf".into(), num_pages: 1, page: 0, ..Default::default() };
     let mar17 = DateTime { y: 2026, m: 3, d: 17, hh: 0, mm: 0, ss: 0 };
     let mut bad = Vec::new();
     for language in ["it", "es", "ro", "sq"] {
@@ -96,11 +79,6 @@ fn an_english_weekday_before_a_shared_month_name_reads_as_english() {
             if parse_date(&text, fmt) != Some(mar17) {
                 bad.push(format!("{language} forms {fmt}: {text:?} -> {:?}", parse_date(&text, fmt)));
             }
-            let script = format!("var d = util.scand('{fmt}', {text:?}); event.value = d ? util.printd('yyyy-mm-dd', d) : 'null';");
-            let o = run(&script, &Event::field("Format", "date", ""), &doc, &[], &[], Limits::default());
-            if o.value != "2026-03-17" {
-                bad.push(format!("{language} scand {fmt}: {text:?} -> {:?} {:?}", o.value, o.error));
-            }
         }
     }
     use_form_date_language("en");
@@ -108,10 +86,8 @@ fn an_english_weekday_before_a_shared_month_name_reads_as_english() {
 }
 
 /// Every date language: what a date field writes reads back as the same date, for each date
-/// letter that writes a name, through the form path and through `util.scand`. Called from the
-/// one test, which owns the process-wide names.
+/// letter that writes a name. Called from the one test, which owns the process-wide names.
 fn every_date_language_reads_back_what_it_writes() {
-    let doc = DocInfo { file_name: "form.pdf".into(), num_pages: 1, page: 0, ..Default::default() };
     let mut bad = Vec::new();
     for l in halopdf_engine::dates::DATE_LANGUAGES.iter() {
         use_form_date_language(l.code);
@@ -126,11 +102,6 @@ fn every_date_language_reads_back_what_it_writes() {
                 }
                 if parse_date(&text, fmt).map(|p| (p.y, p.m, p.d)) != Some((2026, m, 18)) {
                     bad.push(format!("{} forms {fmt}: {text:?}", l.code));
-                }
-                let script = format!("var d = util.scand('{fmt}', {text:?}); event.value = d ? util.printd('yyyy-mm-dd', d) : 'null';");
-                let o = run(&script, &Event::field("Format", "date", ""), &doc, &[], &[], Limits::default());
-                if o.value != format!("2026-{m:02}-18") {
-                    bad.push(format!("{} scand {fmt}: {text:?} -> {:?} {:?}", l.code, o.value, o.error));
                 }
             }
         }
@@ -234,15 +205,14 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
 
-/// Fills `form`'s field `name` with 18 October 2026 through the JavaScript runner.
+/// Fills `form`'s field `name` with 18 October 2026 as typing does.
 fn fill(doc: &mut Document, name: &str) {
     fill_with(doc, name, "18-10-26");
 }
 
-/// Fills `form`'s field `name` with `value` through the JavaScript runner.
+/// Fills `form`'s field `name` with `value` as typing does.
 fn fill_with(doc: &mut Document, name: &str, value: &str) {
-    let mut js = JsRunner::new(doc, "form.pdf", false);
-    halopdf_forms::set_value_with(doc, name, &FieldValue::Text(value.into()), &mut js).expect("fills");
+    halopdf_forms::set_value(doc, name, &FieldValue::Text(value.into())).expect("fills");
 }
 
 /// Month names in the date language that no font of the field can draw are drawn in English,
@@ -279,69 +249,6 @@ fn date_names_no_field_font_can_draw_are_drawn_in_english() {
     use_form_date_language("en");
 }
 
-/// A Format script's `util.printd` is run again with English names for a field whose fonts
-/// can't draw the date language's, and kept where they can (#5303).
-#[test]
-fn format_scripts_print_dates_in_english_where_the_field_cannot_draw_them() {
-    let _names = names_lock();
-    let script = "event.value = event.value ? util.printd(\"dd-mmm-yy\", util.scand(\"dd-mm-yy\", event.value)) + \" !\" : \"\";";
-    let fields = [("helv", "Helv", script), ("song", "Song", script)];
-    // Japanese: no font of a Helvetica field draws 月, the bundled Inter face included.
-    use_form_date_language("ja");
-    let mut doc = form(&fields);
-    fill(&mut doc, "helv");
-    fill(&mut doc, "song");
-    let helv = appearance(&doc, "helv");
-    assert!(contains(&helv, b"(18-Oct-26 !) Tj"), "{}", String::from_utf8_lossy(&helv));
-    assert!(!helv.contains(&b'?'), "{}", String::from_utf8_lossy(&helv));
-    assert!(halopdf_forms::undrawn_fields(&doc).is_empty());
-    assert!(contains(&appearance(&doc, "song"), &ucs2("18-10月-26 !")));
-    // A script whose text has no English either keeps it, reported as undrawn.
-    let greeting = [("hi", "Helv", "event.value = \"你好 \" + util.printd(\"mmm\", new Date(2026, 9, 18));")];
-    let mut doc = form(&greeting);
-    fill(&mut doc, "hi");
-    assert_eq!(halopdf_forms::undrawn_fields(&doc), [("hi".to_string(), '你')]);
-    // The English run is the appearance's alone: scripts go on printing the date language.
-    assert_eq!(printd("dd-mmm-yy", "18-10月-26"), "18-10月-26|18-10月-26");
-    // Russian names a Helvetica field draws from the bundled face need no English run (#6822).
-    use_form_date_language("ru");
-    let mut doc = form(&fields);
-    fill(&mut doc, "helv");
-    let helv = appearance(&doc, "helv");
-    assert!(contains(&helv, b"(18-) Tj") && contains(&helv, b"/PCLa") && !contains(&helv, b"Oct"), "{}", String::from_utf8_lossy(&helv));
-    assert!(halopdf_forms::undrawn_fields(&doc).is_empty());
-    use_form_date_language("en");
-}
-
-/// A Format script's English run is kept when it ran, even where it prints the stored value
-/// again: a Helvetica field storing "18-Oct-26", printed again as `dd-mmm-yy`, showed
-/// "18-????.-26" in Russian. A script that fails keeps what it showed, reported undrawn (#5303).
-#[test]
-fn an_english_run_that_prints_the_stored_value_is_drawn() {
-    let _names = names_lock();
-    let script = "event.value = util.printd(\"dd-mmm-yy\", util.scand(\"dd-mmm-yy\", event.value));";
-    // Japanese, whose 月 no font of a Helvetica field draws (#6822 draws Russian there).
-    use_form_date_language("ja");
-    let mut doc = form(&[("helv", "Helv", script), ("fails", "Helv", "throw new Error(\"no\");")]);
-    fill_with(&mut doc, "helv", "18-Oct-26");
-    let helv = appearance(&doc, "helv");
-    assert!(contains(&helv, b"(18-Oct-26) Tj"), "{}", String::from_utf8_lossy(&helv));
-    assert!(!helv.contains(&b'?'), "{}", String::from_utf8_lossy(&helv));
-    assert!(halopdf_forms::undrawn_fields(&doc).is_empty());
-    fill_with(&mut doc, "fails", "18-10月-26");
-    assert_eq!(halopdf_forms::undrawn_fields(&doc), [("fails".to_string(), '月')]);
-    use_form_date_language("en");
-}
-
-/// What `util.scand(fmt, text)` reads, as `yyyy-mm-dd`, or `null`.
-fn scanned(fmt: &str, text: &str) -> String {
-    let doc = DocInfo { file_name: "form.pdf".into(), num_pages: 1, page: 0, ..Default::default() };
-    let script = format!("var d = util.scand('{fmt}', {text:?}); event.value = d ? util.printd('yyyy-mm-dd', d) : 'null';");
-    let o = run(&script, &Event::field("Format", "date", ""), &doc, &[], &[], Limits::default());
-    assert_eq!(o.error, None);
-    o.value
-}
-
 /// A short weekday typed without its dot ("mar" for French "mar.", Tuesday) is the weekday where
 /// the format has one, not the English "Mar" (March) that is the only other name of its length:
 /// "mar 6 janv 2026" read as no date in French and Romanian (#5303).
@@ -359,10 +266,6 @@ fn a_short_weekday_typed_without_its_dot_is_the_weekday() {
     ];
     for (language, fmt, text, want) in cases {
         use_form_date_language(language);
-        let got = scanned(fmt, text);
-        if got != want {
-            bad.push(format!("{language} scand {fmt}: {text:?} -> {got}"));
-        }
         let read = parse_date(text, fmt).map(|d| format!("{:04}-{:02}-{:02}", d.y, d.m, d.d));
         if read.as_deref() != Some(want) {
             bad.push(format!("{language} forms {fmt}: {text:?} -> {read:?}"));
@@ -425,16 +328,11 @@ fn turkish_names_typed_in_capitals_are_read() {
         if read != Some(want) {
             bad.push(format!("forms {fmt}: {text:?} -> {read:?}"));
         }
-        let (y, m, d) = want;
-        let got = scanned(fmt, text);
-        if got != format!("{y:04}-{m:02}-{d:02}") {
-            bad.push(format!("scand {fmt}: {text:?} -> {got}"));
-        }
     }
     // English is read as before, capitals and all.
     use_form_date_language("en");
     for (fmt, text) in [("d mmmm yyyy", "1 APRIL 2026"), ("dddd d mmmm yyyy", "FRIDAY 1 MAY 2026"), ("d mmm yyyy", "1 MAY 2026")] {
-        if parse_date(text, fmt).is_none() || scanned(fmt, text) == "null" {
+        if parse_date(text, fmt).is_none() {
             bad.push(format!("en {fmt}: {text:?}"));
         }
     }
@@ -458,11 +356,6 @@ fn greek_names_typed_in_capitals_are_read() {
         let read = parse_date(text, fmt).map(|d| (d.y, d.m, d.d));
         if read != Some(want) {
             bad.push(format!("forms {fmt}: {text:?} -> {read:?}"));
-        }
-        let (y, m, d) = want;
-        let got = scanned(fmt, text);
-        if got != format!("{y:04}-{m:02}-{d:02}") {
-            bad.push(format!("scand {fmt}: {text:?} -> {got}"));
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("; "));

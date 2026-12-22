@@ -82,22 +82,19 @@ pub(crate) fn renderer_password(bytes: &[u8]) -> String {
 }
 
 /// The document as it may be written to a file (#3926, #3944): a copy without the values of text
-/// fields with the Password flag (or XFA `<passwordEdit/>` fields in the datasets), or `cos`
-/// itself when it holds none. ISO 32000-2 §12.7.5.3, Table 231 (a note to the Password flag):
-/// "it is imperative that PDF processors never store the value of the text field in the PDF file
-/// if this flag is set". The open document keeps them in memory.
+/// fields with the Password flag, wherever it holds them (the field, and the data of a form's
+/// XFA), or `cos` itself when it holds none. ISO 32000-2 §12.7.5.3, Table 231 (a note to the
+/// Password flag): "it is imperative that PDF processors never store the value of the text field
+/// in the PDF file if this flag is set". The open document keeps them in memory.
 pub(crate) fn writable(cos: &halopdf_cos::Document) -> Result<std::borrow::Cow<'_, halopdf_cos::Document>, EditError> {
-    let has_form_pw = halopdf_forms::has_password_values(cos);
-    let has_xfa_pw = halopdf_xfa::has_password_values(cos);
-    if !has_form_pw && !has_xfa_pw {
+    let packets = halopdf_forms::xfa_without_passwords(cos);
+    if packets.is_empty() && !halopdf_forms::has_password_values(cos) {
         return Ok(std::borrow::Cow::Borrowed(cos));
     }
     let mut copy = cos.clone();
-    if has_form_pw {
-        halopdf_forms::clear_password_values(&mut copy).map_err(|e| EditError::Write(e.to_string()))?;
-    }
-    if has_xfa_pw {
-        halopdf_xfa::clear_password_values(&mut copy).map_err(|e| EditError::Write(e.to_string()))?;
+    halopdf_forms::clear_password_values(&mut copy).map_err(|e| EditError::Write(e.to_string()))?;
+    for (packet, emptied) in packets {
+        copy.set(packet, emptied);
     }
     Ok(std::borrow::Cow::Owned(copy))
 }
@@ -116,19 +113,14 @@ pub(crate) fn signatures_of(cos: &halopdf_cos::Document, bytes: &[u8], trust: &T
     halopdf_sign::pdf::list_cached(cos, bytes, trust, cache)
 }
 
-/// Validate the signature fields of `editor`'s working state (written as `bytes`). While that
-/// state is still the file as opened plus only what opening appended, the file as read is
-/// validated instead: HaloPDF's own open-time revisions are not changes made since signing.
+/// Validate the signature fields of `editor`'s working state (written as `bytes`).
 pub(crate) fn editor_signatures(
     editor: &crate::history::Editor,
     bytes: &[u8],
     trust: &TrustStore,
     cache: &halopdf_sign::DigestCache,
 ) -> Vec<SignatureInfo> {
-    match &editor.as_opened {
-        Some(o) if !editor.cos.is_modified() && Arc::ptr_eq(editor.cos.bytes(), &editor.saved) => signatures_of(&o.cos, &o.bytes, trust, cache),
-        _ => signatures_of(&editor.cos, bytes, trust, cache),
-    }
+    signatures_of(&editor.cos, bytes, trust, cache)
 }
 
 /// What Optimize PDF did.

@@ -40,8 +40,8 @@ are borrowed; PDF 2.0 additions and most subset standards are missing. **150–2
 | §12.4 | Page transitions, thumbnails, articles, presentations | full | `/Trans` and `/Dur` read and listed by `doc_info`, not played; thumbnails discarded or kept | `organize.page-transitions` partial, `view.articles-panel` planned |
 | §12.5 | Annotations | 28 types | see table below | |
 | §12.6 | Actions | 19 types | see table below | |
-| §12.7 | Interactive forms (AcroForm): fields, appearances, calculation order, JavaScript actions | full | **own**: all field types, regenerated appearances, Acrobat's AF functions and event order, sandboxed JavaScript (boa) | `form.js-host` partial (object-model subset); submit planned |
-| §12.7.8 | XFA (deprecated in PDF 2.0; Acrobat still fills XFA) | static and dynamic | **own**, partial: template layout, FormCalc, XFA JavaScript model, datasets | `form.xfa-*` partial; no flattening |
+| §12.7 | Interactive forms (AcroForm): fields, appearances, calculation order, JavaScript actions | full | **own**: all field types, regenerated appearances, Acrobat's AF functions and event order; other scripts are kept and not run | `form.js-host` left out on purpose; submit planned |
+| §12.7.8 | XFA (deprecated in PDF 2.0; Acrobat still fills XFA) | static and dynamic | none, on purpose: the user is told, and the XFA goes when a field beside it changes | `form.xfa-static`, `form.xfa-dynamic` |
 | §12.8 | Digital signatures | see table below | | |
 | §12.9 | Measurement and geospatial | full | 2D measuring with viewports and calibration; no geospatial | `comment.geospatial` planned |
 | §12.10 | Document requirements | yes | none | |
@@ -94,7 +94,7 @@ are borrowed; PDF 2.0 additions and most subset standards are missing. **150–2
 | SubmitForm | yes | explained, not sent |
 | ResetForm | yes | yes |
 | ImportData | yes | via Import form data, not as an action |
-| JavaScript | yes | yes in fields and buttons (sandboxed); document actions none |
+| JavaScript | yes | not run, on purpose; kept in the file, and the user is told |
 | SetOCGState | yes | yes |
 | Trans | yes | none |
 

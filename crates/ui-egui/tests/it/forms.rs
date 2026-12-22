@@ -54,10 +54,12 @@ fn redo(h: &mut Harness<'static, HaloPdfApp>) {
     h.state_mut().redo(&ctx);
 }
 
-/// Runs the button script of field `field` in document `id`, with the harness's context.
-fn run_button_script(h: &mut Harness<'static, HaloPdfApp>, id: halopdf_engine::DocId, field: &str, script: &str) {
+/// Opens the attached file that document `id` keeps under `key`, as its row in the Attachments panel does.
+fn open_attachment(h: &mut Harness<'static, HaloPdfApp>, id: halopdf_engine::DocId, key: &str) {
+    let keyed = |a: &halopdf_render::Attachment| matches!(&a.source, halopdf_render::AttachmentSource::Document { key: k } if k == key);
+    let index = h.state().session.get(id).unwrap().info.attachments.iter().position(keyed).expect("the attachment");
     let ctx = h.ctx.clone();
-    h.state_mut().run_button_script(&ctx, id, field, script);
+    h.state_mut().attachment_action(&ctx, id, index, true);
 }
 
 /// How many notices the main window shows.
@@ -1238,13 +1240,13 @@ fn exporting_form_data_while_typing_includes_the_text() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// One text field, `qty`, whose validation script refuses values over 100.
+/// One text field, `qty`, whose validate action refuses values over 100.
 fn validated_form() -> Vec<u8> {
     pdf_from_objects(&[
         "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 5 0 R >> >> >> >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
         "<< /Type /Page /Parent 2 0 R /Annots [4 0 R] >>",
-        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (qty) /V (4) /Rect [20 350 280 372] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (if (event.value > 100) { app.alert('At most 100'); event.rc = false; }) >> >> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (qty) /V (4) /Rect [20 350 280 372] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (AFRange_Validate\\(false, 0, true, 100\\);) >> >> >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     ])
 }
@@ -1277,7 +1279,7 @@ fn pressing_another_text_field_validates_the_refused_value_once() {
     h.run_steps(1);
     h.drag_at(p);
     h.run_steps(2);
-    assert_eq!(card_count(&h), 1, "the press committed 4500 and the script refused it");
+    assert_eq!(card_count(&h), 1, "the press committed 4500 and the field refused it");
     h.drop_at(p);
     h.run_steps(3);
     assert_eq!(card_count(&h), 1, "the release did not validate it again");
@@ -1293,22 +1295,21 @@ fn validated_form_with_note() -> Vec<u8> {
         "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 6 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 5 0 R >> >> >> >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
         "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 6 0 R] >>",
-        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (qty) /V (4) /Rect [20 350 280 372] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (if (event.value > 100) { app.alert('At most 100'); event.rc = false; }) >> >> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (qty) /V (4) /Rect [20 350 280 372] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (AFRange_Validate\\(false, 0, true, 100\\);) >> >> >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
         "<< /Type /Annot /Subtype /Widget /FT /Tx /T (note) /Rect [20 300 280 322] /P 3 0 R /F 4 >>",
     ])
 }
 
 /// Three blank text fields in tab order: `G_range` validates with the range function (1 to
-/// 100), `H_short` with a script that alerts and sets `event.rc` false past 3 characters, and
-/// `note` takes anything.
-fn range_and_script_validated_form() -> Vec<u8> {
+/// 100), `H_short` with the same function (1 to 3), and `note` takes anything.
+fn range_validated_form() -> Vec<u8> {
     pdf_from_objects(&[
         "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R] /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv 7 0 R >> >> >> >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
         "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R 6 0 R] >>",
         "<< /Type /Annot /Subtype /Widget /FT /Tx /T (G_range) /Rect [20 350 280 372] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (AFRange_Validate\\(true, 1, true, 100\\);) >> >> >>",
-        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (H_short) /Rect [20 300 280 322] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (if \\(event.value.length > 3\\) { app.alert\\(\"At most 3 characters\"\\); event.rc = false; }) >> >> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (H_short) /Rect [20 300 280 322] /P 3 0 R /F 4 /AA << /V << /S /JavaScript /JS (AFRange_Validate\\(true, 1, true, 3\\);) >> >> >>",
         "<< /Type /Annot /Subtype /Widget /FT /Tx /T (note) /Rect [20 250 280 272] /P 3 0 R /F 4 >>",
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
     ])
@@ -1323,7 +1324,7 @@ fn a_value_the_validate_action_rejects_reverts_and_tab_moves_on() {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::control::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
-        app.open_bytes(&egui::Context::default(), "rows.pdf", None, range_and_script_validated_form()).unwrap();
+        app.open_bytes(&egui::Context::default(), "rows.pdf", None, range_validated_form()).unwrap();
         app.set_option(&egui::Context::default(), "left", "closed").unwrap();
         app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
         app
@@ -1349,8 +1350,8 @@ fn a_value_the_validate_action_rejects_reverts_and_tab_moves_on() {
     assert_eq!(h.state().views[0].session.forms.focus.as_ref().map(|f| f.text.as_str()), Some(""));
     assert!(unchanged(&h), "a rejected value is no change and no undo step");
 
-    type_and_tab(&mut h, "abcd");
-    assert!(toast(&h).contains("At most 3 characters"), "the script's alert shows: {:?}", toast(&h));
+    type_and_tab(&mut h, "4");
+    assert!(toast(&h).contains("Invalid value"), "the second field's message shows: {:?}", toast(&h));
     assert!(value(&h, "H_short").is_empty());
     assert_eq!(focused(&h).map(|(n, _)| n).as_deref(), Some("note"));
     assert!(unchanged(&h));
@@ -1475,7 +1476,7 @@ fn a_rejected_value_is_dropped_and_stops_the_save() {
     h.run_steps(4);
     assert!(files.file(&out).is_none(), "the save stops at the refusal, so the user sees it first");
     let shown = crate::support::shown_notice(&h);
-    assert!(shown.as_deref().is_some_and(|t| t.contains("At most 100")), "the script's message is shown: {shown:?}");
+    assert!(shown.as_deref().is_some_and(|t| t.contains("Invalid value")), "the validate action's message is shown: {shown:?}");
     assert_eq!(value(&h, "qty"), ["4"], "the field keeps its valid value");
     assert!(h.state().views[0].session.forms.focus.is_none(), "the rejected 4500 is dropped, not held in an editor");
     let doc = h.state().session.get(h.state().views[0].id).unwrap();
@@ -1639,7 +1640,7 @@ mod revert_tests {
 }
 
 #[test]
-fn calculated_field_and_script_side_effect_on_another_page_re_render() {
+fn a_calculated_field_on_another_page_re_renders() {
     let mut h = harness();
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(&ctx_h, halopdf_engine::Edit::InsertBlankPage { at: 1, width: 300.0, height: 400.0 }));
@@ -1656,23 +1657,25 @@ fn calculated_field_and_script_side_effect_on_another_page_re_render() {
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().apply_edit(
         &ctx_h,
-        halopdf_engine::Edit::SetFieldScript {
+        halopdf_engine::Edit::SetFieldProps {
             name: "page2_field".into(),
-            event: "calculate".into(),
-            script: Some("event.value = 'from_' + getField('name').value;".into()),
+            props: Box::new(halopdf_engine::FieldProps {
+                calculate: Some(halopdf_engine::form_scripts::Calculate::Notation("name * 2".into())),
+                ..Default::default()
+            }),
         }
     ));
     crate::support::settle(&mut h);
     click_field(&mut h, "name", 0);
-    h.event(egui::Event::Text("hello".into()));
+    h.event(egui::Event::Text("21".into()));
     h.run_steps(2);
     h.key_press(egui::Key::Tab);
     h.run_steps(2);
-    assert_eq!(value(&h, "page2_field"), ["from_hello"]);
+    assert_eq!(value(&h, "page2_field"), ["42"]);
     // Wait for all re-renders to complete.
     crate::support::settle(&mut h);
-    assert_eq!(value(&h, "name"), ["hello"]);
-    assert_eq!(value(&h, "page2_field"), ["from_hello"]);
+    assert_eq!(value(&h, "name"), ["21"]);
+    assert_eq!(value(&h, "page2_field"), ["42"]);
 }
 
 #[test]
@@ -2085,27 +2088,32 @@ fn the_field_editor_sizes_auto_size_text_as_the_page_does() {
 const GUIDE_INNER: &str = "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n\
                  3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
 
-/// A push button takes the focus on a click and is a Tab stop, as another viewer treats it, so its
-/// On Focus and On Blur run; Space presses the focused button.
+/// A push button takes the focus on a click and is a Tab stop, as another viewer treats it; Space
+/// presses the focused button.
 #[test]
 fn a_push_button_takes_the_focus_on_a_click_and_as_a_tab_stop() {
     let bytes = pdf_from_objects(&[
-        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] >> >>",
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R 6 0 R] >> >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 400] >>",
-        "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R 6 0 R] >>",
         "<< /Type /Annot /Subtype /Widget /FT /Tx /T (a) /Rect [20 330 120 356] /P 3 0 R /F 4 >>",
-        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 280 120 306] /P 3 0 R /F 4 /A << /S /JavaScript /JS (this.getField\\(\"a\"\\).value = \"pressed\";) >> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (go) /Rect [20 280 120 306] /P 3 0 R /F 4 /A << /S /Hide /T (b) >> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (b) /Rect [20 230 120 256] /P 3 0 R /F 4 >>",
     ]);
+    let hidden = |h: &Harness<'static, HaloPdfApp>| {
+        let s = h.state();
+        s.session.get(s.views[0].id).unwrap().form.iter().find(|f| f.name == "b").unwrap().widgets[0].hidden
+    };
     let mut h = harness_with_bytes("button-focus.pdf", bytes);
     click_field(&mut h, "a", 0);
     assert_eq!(focused(&h), Some(("a".into(), 0)));
     h.key_press(egui::Key::Tab);
     h.run_steps(4);
     assert_eq!(focused(&h), Some(("go".into(), 0)), "Tab reaches the push button");
-    assert_eq!(value(&h, "a"), Vec::<String>::new(), "and does not press it");
+    assert!(!hidden(&h), "and does not press it");
     h.key_press(egui::Key::Space);
     h.run_steps(4);
-    assert_eq!(value(&h, "a"), ["pressed"], "Space presses the focused button");
+    assert!(hidden(&h), "Space presses the focused button, which hides b");
     click_field(&mut h, "a", 0);
     assert_eq!(focused(&h), Some(("a".into(), 0)));
     click_field(&mut h, "go", 0);
@@ -2147,7 +2155,7 @@ fn guide_fixture() -> Vec<u8> {
 /// `fake.pdf` holding text is offered to save instead. A request goes back to the tab opened from
 /// that attachment, and not to another open PDF of the same name whose bytes start with it.
 #[test]
-fn a_form_button_opens_only_a_real_pdf_and_returns_to_the_tab_it_opened() {
+fn an_attachment_opens_only_as_a_real_pdf_and_returns_to_the_tab_it_opened() {
     let saved = std::env::temp_dir().join(format!("halopdf-fake-{}.pdf", std::process::id()));
     let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec![saved.clone()])]));
     let host_files = files.clone();
@@ -2168,73 +2176,22 @@ fn a_form_button_opens_only_a_real_pdf_and_returns_to_the_tab_it_opened() {
     let id = h.state().views[0].id;
     // A text file named .pdf is offered to save, not opened.
     let _ = std::fs::remove_file(&saved);
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: 'fake.pdf', nLaunch: 2});");
+    open_attachment(&mut h, id, "fake.pdf");
     wait_for_file(&mut h, &files, &saved);
     assert_eq!(tabs(&h), 2, "no tab for a file that isn't a PDF: {:?}", notice(&h));
     assert_eq!(files.file(&saved).as_deref(), Some(&b"not a PDF at"[..]), "offered to save instead");
     let _ = std::fs::remove_file(&saved);
     // The real attached PDF opens in a tab of its own, though another inner.pdf starts with it.
     h.state_mut().active = Some(0);
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: 'Guide.pdf', nLaunch: 2});");
+    open_attachment(&mut h, id, "Guide.pdf");
     crate::support::wait_until(&mut h, "the attachment to open", |app| app.active == Some(2));
     assert_eq!(tabs(&h), 3, "a tab of its own");
     assert_eq!(h.state().active, Some(2));
     // Asked again, it goes back to the tab it opened.
     h.state_mut().active = Some(0);
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: 'Guide.pdf', nLaunch: 2});");
+    open_attachment(&mut h, id, "Guide.pdf");
     crate::support::wait_until(&mut h, "the attachment tab to activate", |app| app.active == Some(2));
     assert_eq!((tabs(&h), h.state().active), (3, Some(2)), "the tab it opened, not the other inner.pdf");
-}
-
-/// A button script's `exportDataObject` opens the attached PDF in a new tab, goes back to that
-/// tab when asked again, and names a missing file in a toast, a long name shortened.
-#[test]
-fn a_form_button_opens_its_attached_instructions_in_a_new_tab() {
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
-        crate::support::install_runtime(&cc.egui_ctx);
-        {
-            let mut app = crate::control::new_app();
-            app.set_option(&egui::Context::default(), "language", "en").unwrap();
-            app.open_bytes(&egui::Context::default(), "form.pdf", None, guide_fixture()).unwrap();
-            app
-        }
-    });
-    h.run_steps(4);
-    let tabs = |h: &Harness<'static, HaloPdfApp>| {
-        let s = h.state();
-        s.views.iter().filter_map(|v| s.session.get(v.id)).map(|d| d.name.clone()).collect::<Vec<_>>()
-    };
-    let id = h.state().views[0].id;
-    // By its key in the document's attached files, as forms name it.
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: 'Guide.pdf', nLaunch: 2});");
-    crate::support::wait_until(&mut h, "the attachment to open", |app| app.active == Some(1));
-    assert_eq!(tabs(&h), ["form.pdf", "inner.pdf"], "the attached PDF opens in its own tab");
-    // Asked again from the form, it goes back to that tab rather than opening another.
-    h.state_mut().active = Some(0);
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: 'Guide.pdf', nLaunch: 2});");
-    crate::support::wait_until(&mut h, "the attachment tab to activate", |app| app.active == Some(1));
-    assert_eq!(tabs(&h), ["form.pdf", "inner.pdf"], "no second copy");
-    assert_eq!(h.state().active, Some(1), "its tab is shown");
-    // A file the document doesn't have is said so.
-    h.state_mut().active = Some(0);
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: 'nope.pdf', nLaunch: 2});");
-    assert!(
-        crate::support::step_until(&mut h, |h| notice(h).is_some_and(|t| t.contains("nope.pdf"))),
-        "the missing attachment notice: {:?}",
-        notice(&h)
-    );
-    assert_eq!(tabs(&h).len(), 2);
-    // A name of the form's own is shortened in the message, keeping its end. (Past a line's
-    // length, the script engine cuts it first, as it cuts every name a script passes.)
-    run_button_script(&mut h, id, "go", "this.exportDataObject({cName: new Array(3001).join('x') + '.pdf', nLaunch: 2});");
-    assert!(
-        crate::support::step_until(&mut h, |h| notice(h).is_some_and(|t| t.contains("x.pdf"))),
-        "the shortened attachment notice: {:?}",
-        notice(&h)
-    );
-    let toast = notice(&h).unwrap_or_default();
-    assert!(toast.contains('…') && toast.contains("x.pdf"), "{toast}");
-    assert!(toast.chars().count() < 200, "{} characters", toast.chars().count());
 }
 
 /// Two combo boxes of Apple and Banana: `fruit` editable (Combo and Edit, ISO 32000-2 Table 233),
@@ -2372,21 +2329,6 @@ fn a_combo_box_without_edit_takes_no_typing() {
     h.get_by_label("Apple").click();
     h.run_steps(4);
     assert_eq!(value(&h, "veg"), ["Apple"], "its list still picks");
-}
-
-/// A button script's `ShowHideFileAttachment` opens the attachments panel, and running it again
-/// closes it.
-#[test]
-fn a_form_button_shows_and_hides_the_attachments_panel() {
-    let mut h = harness();
-    h.set_option("panel", "none").unwrap();
-    h.run_steps(2);
-    let id = h.state().views[0].id;
-    run_button_script(&mut h, id, "size", "app.execMenuItem('ShowHideFileAttachment');");
-    crate::support::wait_until(&mut h, "attachments panel to open", |app| crate::ui::right(app) == Some(halopdf_ui_egui::RightPanel::Attachments));
-    // Show/Hide, as its name says: asked again, it closes.
-    run_button_script(&mut h, id, "size", "app.execMenuItem('ShowHideFileAttachment');");
-    crate::support::wait_until(&mut h, "attachments panel to close", |app| crate::ui::right(app).is_none());
 }
 
 /// Which widgets of field `name` are on (their `/AS` is their on state).

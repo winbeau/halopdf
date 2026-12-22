@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use halopdf_cos::{SaveOptions, write_full};
 
-use crate::{DocId, EditError, Hidden, OptimizeReport, Session, guard, optimize};
+use crate::{DocId, EditError, Hidden, OptimizeReport, Session, guard, optimize, writable};
 
 /// Where an optimization is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,10 +94,9 @@ impl OptimizeJob {
     }
 
     fn work(self, progress: &mut dyn FnMut(OptimizeStage) -> bool) -> Result<Optimized, EditError> {
-        let OptimizeJob { mut cos, settings, discard, opts } = self;
+        let OptimizeJob { cos, settings, discard, opts } = self;
         // Like every file written, without the values of Password-flag fields (#3926, #3944).
-        halopdf_forms::clear_password_values(&mut cos).map_err(|e| EditError::Write(e.to_string()))?;
-        halopdf_xfa::clear_password_values(&mut cos).map_err(|e| EditError::Write(e.to_string()))?;
+        let mut cos = writable(&cos)?.into_owned();
         let mut step = |stage| if progress(stage) { Ok(()) } else { Err(EditError::Cancelled) };
         let discarded = if discard.is_empty() {
             Vec::new()

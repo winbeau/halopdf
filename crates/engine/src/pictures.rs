@@ -87,10 +87,6 @@ pub fn image_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
             let h = u32::from_be_bytes(bytes.get(20..24)?.try_into().ok()?);
             (w > 0 && h > 0).then_some((w, h))
         }
-        craft_image_codecs::Format::Jpeg => {
-            let (w, h) = halopdf_xfa::image::size(bytes)?;
-            if (5..=8).contains(&halopdf_create::jpeg_exif_orientation(bytes)) { Some((h, w)) } else { Some((w, h)) }
-        }
         _ => craft_image_codecs::probe_size(bytes).ok(),
     }
 }

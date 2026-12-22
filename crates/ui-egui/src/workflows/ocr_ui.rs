@@ -809,8 +809,7 @@ impl HaloPdfApp {
     fn start_web_batch(&mut self, files: Vec<(String, Vec<u8>)>, settings: OcrSettings) {
         let count = Arc::new(JobCount::default());
         count.set(0, files.len());
-        // Each file opens in its own session; it keeps this one's JavaScript preference.
-        self.ocr_web_batch = Some(crate::ocr_web::Batch::new(files, settings, self.session.javascript()));
+        self.ocr_web_batch = Some(crate::ocr_web::Batch::new(files, settings));
         self.ocr_batch = Some(count);
     }
 
@@ -854,15 +853,13 @@ impl HaloPdfApp {
         let host = self.host.clone();
         // The summary is written on the worker thread: draw it in the UI's language.
         let lang = crate::i18n::current();
-        // Each file opens in its own session; it keeps this one's JavaScript preference.
-        let javascript = self.session.javascript();
         self.ocr_batches.submit((), craft::host::queue::Priority::default(), move |_| {
             crate::i18n::set_current(lang);
             let write = |name: &str, r: &halopdf_engine::ocr::FileResult| {
                 host.files().write(&dir.join(name), &r.bytes, craft::host::WriteIntent::SaveAs).map(|_| ()).map_err(|e| e.to_string())
             };
             // A panic in the recognizer still ends the batch with a summary (#3919).
-            let msg = halopdf_engine::guard(|| run_batch_files(files, settings, &recognizers, javascript, &counting, &wake, write))
+            let msg = halopdf_engine::guard(|| run_batch_files(files, settings, &recognizers, &counting, &wake, write))
                 .unwrap_or_else(|panic| failed(&panic));
             let (_, total) = counting.read();
             counting.set(total, total);
@@ -1099,14 +1096,12 @@ fn ocr_fraction(done: usize, total: usize) -> f32 {
 /// count the buckets, and compose the summary. A file the skip-files option passes over is its
 /// own bucket and `write` is never called for it. A cancel (`count`'s) is asked for between
 /// files: the file in flight finishes, the rest are counted as not run. Each file's start is
-/// recorded in `count` and wakes the app through `wake`. `javascript` is the app session's
-/// preference, for each file's own session.
+/// recorded in `count` and wakes the app through `wake`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run_batch_files(
     files: Vec<(String, Vec<u8>)>,
     settings: OcrSettings,
     recognizers: &halopdf_engine::ocr::Recognizers,
-    javascript: bool,
     count: &JobCount,
     wake: &craft::host::Wake,
     mut write: impl FnMut(&str, &halopdf_engine::ocr::FileResult) -> Result<(), String>,
@@ -1121,7 +1116,7 @@ pub(crate) fn run_batch_files(
         }
         count.set(i, total);
         wake.wake();
-        let r = halopdf_engine::ocr::recognize_file(&name, Arc::new(bytes), None, settings.clone(), recognizers, javascript, |_, _| true);
+        let r = halopdf_engine::ocr::recognize_file(&name, Arc::new(bytes), None, settings.clone(), recognizers, |_, _| true);
         match r {
             Ok(res) if res.skipped() => skipped += 1,
             Ok(res) => match write(&name, &res) {
@@ -1227,7 +1222,7 @@ mod tests {
         for id in ids {
             app.dialogs.cancel_by_id(&ctx, id);
         }
-        // The JavaScript console is a window beside the host; closing it drops it.
+        // Document JavaScripts is a window beside the host; closing it drops it.
         app.js_dialog = None;
     }
 
@@ -1299,7 +1294,7 @@ mod tests {
         app.mode = Mode::Read;
         assert_eq!(found(&mut app), None, "Read mode");
         app.mode = Mode::Edit;
-        crate::js_dialogs::open_console(&mut app);
+        crate::js_dialogs::open_document_scripts(&mut app);
         assert_eq!(found(&mut app), None, "beneath a dialog");
         close_dialogs(&mut app);
         assert_eq!(found(&mut app), Some(0), "tried again once they are gone");
@@ -1351,7 +1346,7 @@ mod tests {
         assert!(app.ocr_run.is_some() && label(&app).is_none(), "waits in Read mode");
         assert_eq!(app.ocr_runs.counts().finished, 1, "the result stays in the queue");
         app.mode = Mode::Edit;
-        crate::js_dialogs::open_console(&mut app);
+        crate::js_dialogs::open_document_scripts(&mut app);
         app.poll_ocr(&egui::Context::default());
         assert!(app.ocr_run.is_some() && label(&app).is_none(), "waits beneath a dialog");
         close_dialogs(&mut app);
@@ -1433,22 +1428,20 @@ mod tests {
         let recognizers = Recognizers { primary: Arc::new(Fake { confidence: 95.0 }), secondary: None };
         let writes = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let w = writes.clone();
-        let msg =
-            run_batch_files(files, OcrSettings { skip_text_files: true, ..Default::default() }, &recognizers, true, &count, &wake, move |_, _| {
-                w.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                Ok(())
-            });
+        let msg = run_batch_files(files, OcrSettings { skip_text_files: true, ..Default::default() }, &recognizers, &count, &wake, move |_, _| {
+            w.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
         assert_eq!(writes.load(std::sync::atomic::Ordering::SeqCst), 0, "nothing is written for skipped files, and the cancel came first");
         assert!(msg.contains("cancelled — 2 files were not run"), "{msg}");
         // Without the cancel, the skipped bucket is named and still nothing is written.
         let files = vec![("a.pdf".into(), pdf.to_vec()), ("b.pdf".into(), pdf.to_vec())];
         let count = JobCount::default();
         let w = writes.clone();
-        let msg =
-            run_batch_files(files, OcrSettings { skip_text_files: true, ..Default::default() }, &recognizers, true, &count, &wake, move |_, _| {
-                w.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                Ok(())
-            });
+        let msg = run_batch_files(files, OcrSettings { skip_text_files: true, ..Default::default() }, &recognizers, &count, &wake, move |_, _| {
+            w.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Ok(())
+        });
         assert_eq!(writes.load(std::sync::atomic::Ordering::SeqCst), 0);
         assert!(msg.contains("; 2 files already had text"), "{msg}");
         assert!(msg.contains("Recognized 0 words in 0 files"), "{msg}");
@@ -1467,13 +1460,13 @@ mod tests {
         // The fixtures are text PDFs standing in for scans; the default skip-text-pages option
         // would (correctly) leave them alone, so the batch here reads everything.
         let settings = OcrSettings { skip_text_pages: false, ..Default::default() };
-        let msg = run_batch_files(files, settings.clone(), &recognizers, true, &count, &wake, |_, _| Ok(()));
+        let msg = run_batch_files(files, settings.clone(), &recognizers, &count, &wake, |_, _| Ok(()));
         assert!(msg.contains("Recognized 2 words in 2 files"), "{msg}");
         assert!(msg.contains("scan.pdf: 1 low-confidence word(s) on pages 1"), "{msg}");
         // The write failing is a per-file failure, named in the summary.
         let files = vec![("scan.pdf".into(), pdf.to_vec())];
         let count = JobCount::default();
-        let msg = run_batch_files(files, settings, &recognizers, true, &count, &wake, |_, _| Err("disk full".into()));
+        let msg = run_batch_files(files, settings, &recognizers, &count, &wake, |_, _| Err("disk full".into()));
         assert!(msg.contains("; failed: scan.pdf: disk full"), "{msg}");
     }
 
@@ -1488,7 +1481,7 @@ mod tests {
             let files = vec![("scan.pdf".into(), pdf.to_vec())];
             let count = JobCount::default();
             let settings = OcrSettings { skip_text_pages: false, low_confidence_threshold: threshold, ..Default::default() };
-            run_batch_files(files, settings, &recognizers, true, &count, &craft::host::Wake::none(), |_, _| Ok(()))
+            run_batch_files(files, settings, &recognizers, &count, &craft::host::Wake::none(), |_, _| Ok(()))
         };
         assert!(run(OcrSettings::default().low_confidence_threshold).contains("1 low-confidence word(s)"), "the default flags a 40% word");
         assert!(run(40.0).contains("1 low-confidence word(s)"), "at the threshold counts");

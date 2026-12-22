@@ -85,14 +85,12 @@ halopdf-a11y = { path = "crates/a11y", version = "0.23.1" }
 halopdf-oracle = { path = "crates/oracle", version = "0.23.1" }
 halopdf-testkit = { path = "crates/testkit", version = "0.23.1" }
 halopdf-ocr = { path = "crates/ocr", version = "0.23.1" }
-halopdf-js = { path = "crates/js", version = "0.23.1" }
 halopdf-compare = { path = "crates/compare", version = "0.23.1" }
 halopdf-preflight = { path = "crates/preflight", version = "0.23.1" }
 halopdf-export = { path = "crates/export", version = "0.23.1" }
 halopdf-edit = { path = "crates/edit", version = "0.23.1" }
 halopdf-create = { path = "crates/create", version = "0.23.1" }
 halopdf-forms = { path = "crates/forms", version = "0.23.1" }
-halopdf-xfa = { path = "crates/xfa", version = "0.23.1" }
 halopdf-render = { path = "crates/render", version = "0.23.1" }
 halopdf-engine = { path = "crates/engine", version = "0.23.1" }
 halopdf-platform = { path = "crates/platform", version = "0.23.1" }

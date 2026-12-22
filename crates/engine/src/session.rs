@@ -8,20 +8,17 @@ use halopdf_render::{LayerOp, OpenError, ReadingColors, RenderConfig, RenderPool
 #[cfg(test)]
 use crate::check_refresh_panic;
 use crate::edit::{EditCtx, check_permission, run_edit};
-use crate::history::{Keys, MAX_UNDO, Scope, keys_after, scope_of, uses_scripts};
+use crate::history::{Keys, MAX_UNDO, Scope, keys_after, scope_of};
 use crate::{
     BookmarkPage, BookmarkRow, CombineSource, Combined, DataFormat, DocId, Document, Edit, EditError, Hairlines, HairlinesFixed, Hidden, ImagePage,
     ImageResolution, LOW_RESOLUTION_PRINT_DPI, Label, ObjectKind, OptimizeReport, RecoverySnapshot, SignOptions, SourceKind, SplitPart,
-    StatusCaptions, SummarySort, TrustStore, XFA_REMOVED_PREFIX, XFA_SCRIPTS_OFF, apply_layer_state, carry_verdict_marks, comment_list,
-    comment_summary, decode_text, display_bytes, display_config, editor_signatures, guard, info_fields, js, local_utc_offset, note_warnings,
-    office_to_pdf, open_source, open_source_with, optimize, outline_rows, parse_ymd, print, print_layer_states, print_raster, render_threads,
-    scan_colours, set_default_layer_state, shown_under_redactions, source_kind, sync_xfa_state, undrawn_notices, use_layer_choices, writable, xfa,
-    xfa_sync_datasets,
+    StatusCaptions, SummarySort, TrustStore, apply_layer_state, carry_verdict_marks, comment_list, comment_summary, decode_text, display_bytes,
+    display_config, editor_signatures, guard, info_fields, local_utc_offset, office_to_pdf, open_source, open_source_with, optimize, outline_rows,
+    parse_ymd, print, print_layer_states, print_raster, render_threads, scan_colours, set_default_layer_state, shown_under_redactions, source_kind,
+    undrawn_notices, use_layer_choices, writable,
 };
 
 mod editing;
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) use editing::{BegunEdit, run_checked_edit};
 mod files;
 mod save;
 mod view;
@@ -45,19 +42,8 @@ pub struct Session {
     /// How often every open document's signatures were validated again after a trust change.
     #[cfg(test)]
     pub(crate) revalidations: usize,
-    /// Preferences ▸ JavaScript ▸ Enable Acrobat JavaScript, inverted (on by default).
-    pub(crate) js_off: bool,
     /// Preferences ▸ Date format, when not the default (see [`dates`]).
     pub(crate) date_format: Option<String>,
     /// Preferences ▸ Date format ▸ Language, when not following the interface language.
     pub(crate) date_language: Option<String>,
-    /// Highlight fields, as the viewer shows it: what forms' scripts read as
-    /// `app.runtimeHighlight` (off by default, as in a session without a viewer).
-    pub(crate) field_highlight: bool,
-    /// What the XFA scripts' time limits are multiplied by (`None`: 1); see
-    /// [`Session::with_xfa_time_scale`].
-    pub(crate) xfa_time_scale: Option<u32>,
-    /// The answers the next XFA event takes for its message boxes, set by the caller running it
-    /// (`js_run`'s answers, an app's button click) and taken by that event's edit.
-    pub(crate) xfa_answers: Option<crate::xfa::XfaAnswers>,
 }

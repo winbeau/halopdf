@@ -514,22 +514,6 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
         sections: &[ToolSection { title: "Index", items: &[item("Manage embedded index", "file-search", "search.index", Planned("M12"))] }],
     },
     ToolGroup {
-        id: "javascript",
-        label: "Use JavaScript",
-        icon: "braces",
-        hue: BLUE,
-        badge: None,
-        availability: Planned("M6"),
-        sections: &[ToolSection {
-            title: "JavaScript",
-            items: &[
-                item("Console", "braces", "js.console", Planned("M6")),
-                item("Document JavaScripts", "file-text", "js.document", Planned("M6")),
-                item("Document actions", "list-checks", "js.actions", Planned("M6")),
-            ],
-        }],
-    },
-    ToolGroup {
         id: "ai",
         label: "AI assistant",
         icon: "sparkles",
@@ -565,7 +549,7 @@ pub static TOOL_CATEGORIES: &[ToolCategory] = &[
     ToolCategory { label: "Review & Compare", groups: &["comment", "stamp", "compare", "measure"] },
     ToolCategory { label: "Forms & Signatures", groups: &["fill_sign", "form", "certificate"] },
     ToolCategory { label: "Protect & Standardize", groups: &["protect", "redact", "accessibility", "standards", "print_production"] },
-    ToolCategory { label: "Customize & Automate", groups: &["actions", "javascript", "search_index", "ai"] },
+    ToolCategory { label: "Customize & Automate", groups: &["actions", "search_index", "ai"] },
 ];
 
 #[cfg(test)]

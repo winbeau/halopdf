@@ -138,9 +138,6 @@ impl HaloPdfApp {
                 if let (Some(view), Some(doc)) = (self.views.get_mut(i), self.session.get(id)) {
                     view.document_replaced(ctx, &doc.info);
                 }
-                // What the form's scripts said while it opened, as on opening.
-                let out = self.session.take_js_output(id);
-                self.handle_js(ctx, id, out);
             }
             Err(e) => {
                 let name = self.session.get(id).map(|d| d.name.clone()).unwrap_or_default();

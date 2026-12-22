@@ -889,39 +889,6 @@ fn a_late_startup_text_file_is_still_converted_without_stealing_focus() {
     assert_eq!(pages(h.state(), 1), 1);
 }
 
-#[test]
-fn a_background_startup_forms_script_notice_waits_until_its_tab_is_selected() {
-    let template = halopdf_xfa::fixtures::scripted_template()
-        .replace("if (qty.rawValue === null) qty.rawValue = 2;", r#"xfa.host.messageBox("Late form opened");"#);
-    let mut h = harness(&[3]);
-    h.deliver("late-form.pdf", halopdf_xfa::fixtures::shell(&template));
-    h.steps(2);
-    assert_eq!(h.state().active, Some(0));
-    assert!(support::shown_notice(&h).is_none(), "the background form must not interrupt the current document");
-    h.get_by_label("late-form.pdf").click();
-    h.steps(2);
-    let notice = support::shown_notice(&h).expect("the form's message shows once its tab is selected");
-    assert!(notice.contains("Late form opened"), "{notice}");
-}
-
-/// A form opened behind the current document that turns field highlighting on gets it at
-/// once, and so does the next document: only requests that act on the current document (a
-/// print, a save, a message) wait for its tab.
-#[test]
-fn a_background_forms_highlight_request_applies_at_once() {
-    let mut h = harness(&[3]);
-    // Highlighting is on by default: start from a user who turned it off.
-    h.state_mut().apply_settings(&halopdf_ui_egui::settings::import_json(r#"{"highlight_fields": false}"#).0);
-    h.state_mut().views[0].session.highlight_fields = false;
-    h.steps(1);
-    h.deliver("late-form.pdf", halopdf_xfa::fixtures::shell(&halopdf_xfa::fixtures::layout_ready_template()));
-    h.steps(2);
-    assert_eq!(h.state().active, Some(0), "it opened behind the current document");
-    assert!(h.state().views[1].session.highlight_fields, "the background form is highlighted");
-    assert!(!h.state().views[0].session.highlight_fields, "the current document is left as it was");
-    assert_eq!(h.state().settings_snapshot().behavior.highlight_fields, Some(true), "the next document opens highlighted");
-}
-
 /// Embedded bytes and the PDF's original /UF name stay independent of the Save suggestion.
 fn attachment_fixture() -> Vec<u8> {
     attachment_pdf("invoice\u{202e}fdp.exe", b"hello notes")

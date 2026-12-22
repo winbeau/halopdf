@@ -6,8 +6,8 @@
 //! `AFSimple_Calculate`, and simplified field notation). Acrobat itself writes exactly these
 //! calls from the Format, Validate and Calculate tabs. This module recognises them, runs them
 //! natively (format for display, keystroke check on commit, validation, calculation), and
-//! writes them back when a form is authored. Other scripts are kept untouched and reported as
-//! unsupported; they need the JavaScript engine (M6.4).
+//! writes them back when a form is authored. Other scripts are kept untouched, reported as
+//! unsupported and not run.
 
 use std::collections::VecDeque;
 use std::fmt::Write as _;
@@ -101,9 +101,8 @@ pub enum Calculate {
     Notation(String),
     /// A custom calculation script, written as given (Field Properties ▸ Calculate ▸ Custom
     /// calculation script). Reading a field never gives this: a script that isn't one of the
-    /// forms above stays in [`Actions::unsupported`] and [`Scripts::calculate`], where the
-    /// JavaScript engine runs it. Authoring writes it back byte for byte; a blank one writes no
-    /// script.
+    /// forms above stays in [`Actions::unsupported`] and [`Scripts::calculate`]. Authoring writes
+    /// it back byte for byte; a blank one writes no script.
     Custom(String),
 }
 
@@ -113,7 +112,7 @@ pub struct Actions {
     pub format: Format,
     pub validate: Validate,
     pub calculate: Calculate,
-    /// Events whose script isn't one of the AF calls (they need the JavaScript engine).
+    /// Events whose script isn't one of the AF calls (HaloPDF doesn't run them).
     pub unsupported: Vec<&'static str>,
     /// Those scripts' JavaScript, run through [`crate::Scripts`].
     pub scripts: Scripts,

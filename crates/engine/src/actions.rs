@@ -28,8 +28,6 @@ pub enum Step {
     SetTitle(String),
     /// Prepare a form: detect fields.
     DetectFormFields,
-    /// Run a JavaScript (console context).
-    RunJavaScript(String),
 }
 
 impl Step {
@@ -47,7 +45,6 @@ impl Step {
             Step::AddFooter(String::new()),
             Step::SetTitle(String::new()),
             Step::DetectFormFields,
-            Step::RunJavaScript(String::new()),
         ]
     }
 
@@ -65,7 +62,6 @@ impl Step {
             Step::AddFooter(_) => "add_footer",
             Step::SetTitle(_) => "set_title",
             Step::DetectFormFields => "detect_form_fields",
-            Step::RunJavaScript(_) => "run_javascript",
         }
     }
 
@@ -82,21 +78,20 @@ impl Step {
             Step::AddFooter(_) => "Add footer",
             Step::SetTitle(_) => "Set document title",
             Step::DetectFormFields => "Detect form fields",
-            Step::RunJavaScript(_) => "Run a JavaScript",
         }
     }
 
     /// The step's text argument, if it takes one.
     pub fn arg(&self) -> Option<&str> {
         match self {
-            Step::AddWatermark(s) | Step::AddHeader(s) | Step::AddFooter(s) | Step::SetTitle(s) | Step::RunJavaScript(s) => Some(s),
+            Step::AddWatermark(s) | Step::AddHeader(s) | Step::AddFooter(s) | Step::SetTitle(s) => Some(s),
             _ => None,
         }
     }
 
     pub fn arg_mut(&mut self) -> Option<&mut String> {
         match self {
-            Step::AddWatermark(s) | Step::AddHeader(s) | Step::AddFooter(s) | Step::SetTitle(s) | Step::RunJavaScript(s) => Some(s),
+            Step::AddWatermark(s) | Step::AddHeader(s) | Step::AddFooter(s) | Step::SetTitle(s) => Some(s),
             _ => None,
         }
     }
@@ -190,14 +185,6 @@ fn apply_step(s: &mut Session, id: DocId, step: &Step, log: &mut Vec<String>) ->
             log.push(format!("Detect form fields: {n}"));
             return Ok(None);
         }
-        Step::RunJavaScript(js) => {
-            let o = s.run_javascript(id, js, None)?;
-            log.push(match o.error {
-                Some(e) => format!("Run a JavaScript: {e}"),
-                None => "Run a JavaScript".into(),
-            });
-            return Ok(None);
-        }
     };
     // A step that finds nothing to do is not a failure. Any other error fails the file, so nothing is
     // published for it: the file would otherwise be passed on without the step it was asked to apply.
@@ -211,19 +198,9 @@ fn apply_step(s: &mut Session, id: DocId, step: &Step, log: &mut Vec<String>) ->
     Ok(None)
 }
 
-/// Run `action` on one file. `javascript` is the caller's [`Session::javascript`] preference:
-/// when off, neither open-time scripts nor "Run a JavaScript" steps run. `progress(step, steps)`
-/// is called before each step.
-pub fn run_on(
-    action: &Action,
-    name: &str,
-    bytes: Arc<Vec<u8>>,
-    javascript: bool,
-    mut progress: impl FnMut(usize, usize),
-) -> Result<FileResult, String> {
+/// Run `action` on one file. `progress(step, steps)` is called before each step.
+pub fn run_on(action: &Action, name: &str, bytes: Arc<Vec<u8>>, mut progress: impl FnMut(usize, usize)) -> Result<FileResult, String> {
     let mut s = Session::new();
-    // Before the open: open-time (XFA) scripts read it there.
-    s.set_javascript(javascript);
     let mut id = s.open(name, None, bytes, None).map_err(|e| e.to_string())?;
     if let Some(why) = s.get(id).and_then(|d| d.read_only_reason.clone()) {
         return Err(why);

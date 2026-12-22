@@ -244,7 +244,7 @@ fn field_tip(f: &Field) -> String {
         tip.push_str(&format!(" — {tt}"));
     }
     if f.has_actions {
-        tip.push_str(&format!("\n{}", tl!("Has JavaScript actions (run in M6)")));
+        tip.push_str(&format!("\n{}", tl!("Has scripts, which HaloPDF doesn't run")));
     }
     tip
 }

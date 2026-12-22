@@ -69,6 +69,8 @@ pub enum EditError {
     SignedRewrite(String),
     #[error("this document is signed: rewriting it would invalidate its signatures (save it incrementally instead)")]
     Signed,
+    #[error("this is a dynamic XFA form, which HaloPDF can't fill in or change")]
+    UnsupportedForm,
     #[error("{0}")]
     Invalid(String),
 }

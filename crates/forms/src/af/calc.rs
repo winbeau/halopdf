@@ -621,7 +621,7 @@ const MAX_EXPANDED_VALUES: usize = 1 << 20;
 pub fn calculate(c: &Calculate, values: &dyn Fn(&str) -> Vec<String>) -> Option<String> {
     let num = |s: &String| make_number(s).unwrap_or(0.0);
     match c {
-        // A custom script is the JavaScript engine's to run.
+        // A custom script is kept, not run.
         Calculate::None | Calculate::Custom(_) => None,
         // A product of no values is 0, as an empty sum, average, minimum or maximum is, not the
         // empty product 1: a blank quantity × price row reads 0, and a total over the rows

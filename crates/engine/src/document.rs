@@ -8,8 +8,8 @@ use halopdf_render::{DocInfo, RenderConfig, RenderPool};
 use crate::history::Editor;
 use crate::{
     CalculationOrder, CheckStyle, DocId, Edit, EditError, EditableObject, FormFieldKind, Hidden, InitialView, Label, MarkKind, SecuritySummary,
-    SignatureInfo, StatusCaptions, TabOrder, TrustStore, XfaLayout, a11y, form_appearance, guard, js, measure, optimize, renderer_password,
-    signatures_of, unrestricted,
+    SignatureInfo, StatusCaptions, TabOrder, TrustStore, a11y, form_appearance, guard, measure, optimize, renderer_password, signatures_of,
+    unrestricted,
 };
 #[cfg(test)]
 use crate::{record_link_scan, record_marker_scan};
@@ -47,34 +47,12 @@ pub struct Document {
     pub(crate) sig_cache: Arc<halopdf_sign::DigestCache>,
     pub(crate) editor: Option<Editor>,
     pub(crate) config: RenderConfig,
-    /// What field scripts printed or asked for (see [`Session::take_js_output`]).
-    pub(crate) js_output: js::JsOutput,
-    pub(crate) js_runtime: js::Runtime,
-    pub(crate) js_zoom: f64,
-    pub(crate) js_page: usize,
-    /// How its page actions and timers show it while it is read (see [`Session::show_page`](crate::Session::show_page)).
-    pub(crate) live: crate::live_scripts::LiveView,
-    /// Dynamic XFA forms: what laying the template out produced (pages and fields are
-    /// HaloPDF's; Adobe's viewers draw the form from the XFA packets themselves).
-    pub xfa: Option<XfaLayout>,
-    /// The parsed template of a laid-out XFA form, for its scripts.
-    pub(crate) xfa_template: Option<Arc<halopdf_xfa::model::Template>>,
-    /// A script of the XFA form ran away, so its scripts are off (see [`Document::xfa_scripts_off`]).
-    pub(crate) xfa_scripts_off: bool,
-    /// SOM paths of the XFA fields whose exit scripts ran with a value change ([`xfa::on_changes`])
-    /// since they last gained focus: their exit on losing focus has run already
-    /// ([`Session::field_focus`]).
-    pub(crate) xfa_exited: std::collections::HashSet<String>,
-    /// An XFA button click run on a worker ([`Session::start_javascript_target`]) had a script
-    /// run away: the next edit turns the form's scripts off, as it would have had the click been
-    /// kept (it may have been dropped: the document changed, or the app stopped waiting).
-    pub(crate) xfa_ran_away: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    /// The file, as opened, holds JavaScript HaloPDF doesn't run (its own form calculations and
+    /// formats aside): the user is told. The scripts are kept as they are.
+    pub unrun_scripts: bool,
     /// A content-only refresh keeps `info` from before the edit; an edit may have added or
     /// embedded fonts, so the font list is read again on demand ([`Session::refresh_fonts`]).
     pub(crate) fonts_stale: bool,
-    /// XFA forms: what was approximated, rewritten or could not be written to the XFA data
-    /// (also in `info.warnings`, kept there when the document is re-read).
-    pub xfa_warnings: Vec<String>,
     /// What the last successful [`Session::apply`](crate::Session::apply) wants said (see
     /// [`EditNotice`]): text its fonts can't draw, pages whose own backdrop stays off, places
     /// applied redactions left that still hold the removed text. The interface shows it; tools
@@ -104,6 +82,28 @@ pub enum EditNotice {
     /// said the file conforms to PDF/A or PDF/UA: each claim was written back in a packet of its
     /// own, or lost (see [`RedactionIdentification`](crate::RedactionIdentification)).
     RedactionIdentification(halopdf_redact::Identification),
+    /// The form's XFA part was removed, so that it can't disagree with the fields the edit
+    /// changed. `lost` names the values that were only in it (names, never the values).
+    XfaRemoved { lost: Vec<String> },
+}
+
+/// What HaloPDF can do with a document's XFA form ([`Document::xfa_form`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum XfaForm {
+    /// Ordinary form fields stand beside the XFA: they are filled in, and the XFA is not used.
+    Fields,
+    /// A dynamic form, all in the XFA: the pages are a placeholder, and HaloPDF can't show or
+    /// fill it in.
+    Unsupported,
+}
+
+/// Up to five of `names`, joined, and how many more there are.
+pub(crate) fn some_names(names: &[String]) -> String {
+    let shown = names.iter().take(5).map(String::as_str).collect::<Vec<_>>().join(", ");
+    match names.len().saturating_sub(5) {
+        0 => shown,
+        more => format!("{shown} and {more} more"),
+    }
 }
 
 /// The standards whose identification `id` has as `claim`: "PDF/A", "PDF/UA" or both, joined.
@@ -125,6 +125,10 @@ impl std::fmt::Display for EditNotice {
                 )
             }
             EditNotice::RedactionElsewhere(e) => elsewhere_text(e, f),
+            EditNotice::XfaRemoved { lost } => {
+                write!(f, "the form's XFA part was removed, so that only one set of values is saved")?;
+                if lost.is_empty() { Ok(()) } else { write!(f, "; these values were only in it: {}", some_names(lost)) }
+            }
             EditNotice::RedactionIdentification(id) => {
                 use halopdf_redact::Claim;
                 write!(f, "the document's XMP metadata held the redacted text and was removed")?;
@@ -296,11 +300,15 @@ impl Document {
         self.editor.as_ref().map(|e| a11y::check(&e.cos, options))
     }
 
-    /// A script of this XFA form ran past its time limit and was abandoned, so the form's
-    /// scripts no longer run in this document (reopening it runs them again). The script's
-    /// error is in the JavaScript output; this is the state, for a viewer to show.
-    pub fn xfa_scripts_off(&self) -> bool {
-        self.xfa_scripts_off
+    /// What HaloPDF can do with the document's XFA form; `None` when it has none. A dynamic form
+    /// whose fields a viewer drew onto its pages (or an earlier HaloPDF did) is filled in there.
+    pub fn xfa_form(&self) -> Option<XfaForm> {
+        let drawn = |f: &halopdf_forms::Field| f.kind != FormFieldKind::Signature && f.widgets.iter().any(|w| w.page.is_some());
+        Some(match self.info.xfa? {
+            halopdf_render::Xfa::Static => XfaForm::Fields,
+            halopdf_render::Xfa::Dynamic if self.form.iter().any(drawn) => XfaForm::Fields,
+            halopdf_render::Xfa::Dynamic => XfaForm::Unsupported,
+        })
     }
 
     /// PDF Optimizer ▸ Audit space usage.

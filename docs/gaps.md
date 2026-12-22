@@ -53,7 +53,7 @@ update the numbers.
 | 12 | No measured fidelity harness against Acrobat | quality | (in 2) | [target-app-parity.md](target-app-parity.md) |
 | 13 | Performance budgets and lazy loading of very large files | performance | 25–45 | this file |
 | 14 | Arabic RTL unqualified end to end; no Hindi, Indonesian, Korean | localization | 25–45 | [localization-parity.md](localization-parity.md) |
-| 15 | Forms: JavaScript object model, actions, submit, XFA depth | feature | 40–75 | [pdf-spec-parity.md](pdf-spec-parity.md) |
+| 15 | Forms: submit, barcode fields, rich text | feature | 40–75 | [pdf-spec-parity.md](pdf-spec-parity.md) |
 | 16 | UI precision gaps (multi-select move, rulers, accelerators, windows) | UI/UX | 30–60 | [ui-parity.md](ui-parity.md) |
 | 17 | Certificate security and other protect gaps | feature, spec | 15–30 | [pdf-spec-parity.md](pdf-spec-parity.md) |
 | 18 | Print production tools absent | feature | 25–45 | [target-app-parity.md](target-app-parity.md) |
@@ -349,15 +349,15 @@ update the numbers.
 - **Estimate:** 25–45 h (Arabic RTL 20–35, three catalogs 8–12 plus review). **Doc:**
   [localization-parity.md](localization-parity.md).
 
-### 15. Forms: JavaScript object model, actions, submit, XFA depth
+### 15. Forms: submit, barcode fields, rich text
 
-- **Missing:** the wider Acrobat JavaScript object model (annotations, layers, dialogs), document
-  actions, the Actions tab triggers that run JavaScript, form submission, the debugger, barcode
-  fields, rich-text values; XFA flattening and complete dynamic-form fidelity.
-- **Evidence:** `form.js-host` partial, `form.document-actions`, `form.submit-form`,
-  `edit.action-javascript`, `form.js-debugger`, `form.xfa-flatten` planned; XFA layout, FormCalc
-  and data partial.
-- **Estimate:** 40–75 h. **Doc:** [pdf-spec-parity.md](pdf-spec-parity.md).
+- **Missing:** form submission, barcode fields, rich-text values.
+- **Left out on purpose:** running scripts and XFA forms. Scripts stay in the file and the user is told
+  that they aren't run (`form.js-host`); a dynamic XFA form shows its placeholder page with a notice
+  (`form.xfa-dynamic`), and a form that also has ordinary fields is filled in as an ordinary form
+  (`form.xfa-static`).
+- **Evidence:** `form.submit-form`.
+- **Doc:** [pdf-spec-parity.md](pdf-spec-parity.md).
 
 ### 16. UI precision gaps
 
@@ -389,7 +389,7 @@ update the numbers.
 
 - **Missing:** most of Acrobat's twenty or so preference pages (General, Documents, Commenting, Forms, Identity,
   Signatures, Security, Measuring, Units and guides, Convert, …). Today: Interface language,
-  Documents and view, Identity, Fill & Sign, JavaScript.
+  Documents and view, Identity, Fill & Sign.
 - **Estimate:** 15–25 h. **Doc:** [ui-parity.md](ui-parity.md).
 
 ### 20. Scanners, GPU page rendering, pen pressure, Read Out Loud
