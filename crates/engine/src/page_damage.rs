@@ -233,16 +233,6 @@ pub(crate) fn keep_marks_out(doc: &mut halopdf_cos::Document) {
     }
 }
 
-/// Takes the marks out of `doc`, a copy that is to be printed as it is.
-pub(crate) fn remove_marks(doc: &mut halopdf_cos::Document) -> Result<(), EditError> {
-    if !holds_marks(doc) {
-        return Ok(());
-    }
-    let pages: Vec<usize> = pages_left_out(doc).iter().map(|lost| lost.page).collect();
-    replaced(doc, &pages)?;
-    Ok(halopdf_organize::drop_gaps(doc, |gap| gap.left_out)?)
-}
-
 /// `pages` of `doc` (0-based) have content of another page now, and nothing of their own is left out.
 pub(crate) fn replaced(doc: &mut halopdf_cos::Document, pages: &[usize]) -> Result<(), EditError> {
     let marked = pages_left_out(doc).into_iter().filter(|lost| pages.contains(&lost.page));

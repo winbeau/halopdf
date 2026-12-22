@@ -3,7 +3,7 @@ use super::{
     LOW_RESOLUTION_PRINT_DPI, OptimizeReport, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, office_to_pdf, open_source,
     open_source_with, optimize, print, print_layer_states, print_raster, set_default_layer_state, source_kind, writable, write_full,
 };
-use crate::page_damage::{check_whole, remove_marks};
+use crate::page_damage::check_whole;
 use crate::sources::check_source;
 
 /// Why printer's marks were refused for a print that goes as pictures.
@@ -330,7 +330,6 @@ impl Session {
         if doc.signatures.iter().any(|s| s.verdict_shown) {
             let _ = halopdf_sign::show_status_layers(&mut cos, &mut doc.signatures.to_vec(), &doc.captions);
         }
-        remove_marks(&mut cos)?;
         let marked;
         let mut settings = settings;
         if let Some(marks) = marks {
