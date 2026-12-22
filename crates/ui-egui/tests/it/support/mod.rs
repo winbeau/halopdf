@@ -22,6 +22,8 @@ use egui_kittest::Harness;
 use halopdf_ui_egui::{AppServices, HaloPdfApp, RightPanel, i18n};
 use std::path::PathBuf;
 
+pub mod apps;
+pub mod drive;
 pub mod fixtures;
 pub mod input;
 

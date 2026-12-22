@@ -20,7 +20,7 @@ fn harness_sized(size: egui::Vec2, setup: impl FnOnce(&mut HaloPdfApp) + 'static
     let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, FIXTURE.to_vec()).unwrap();
             setup(&mut app);

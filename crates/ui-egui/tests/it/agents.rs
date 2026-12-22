@@ -50,8 +50,8 @@ fn window(dir: &Path, folder: &Path, switch: Arc<AtomicBool>) -> Harness<'static
     Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let files = Arc::new(ConfinedFiles::new(Arc::new(ScriptedFiles::default())));
-        let host = Host::builder(crate::control::info()).files(files).build();
-        let mut app = HaloPdfApp::with_host(Arc::new(host), crate::control::services());
+        let host = Host::builder(crate::support::apps::info()).files(files).build();
+        let mut app = HaloPdfApp::with_host(Arc::new(host), crate::support::apps::services());
         let watched = switch.clone();
         let switch = AgentSwitch::watch_with(true, move || watched.load(Ordering::SeqCst), Duration::from_millis(10), || {});
         let mut settings = AgentSettings::default();

@@ -78,7 +78,7 @@ fn run_and_create_actions() {
     assert_eq!(h.state().custom_actions.len(), 1);
     h.get_by_label("1. Add watermark: DRAFT");
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.set_option(&egui::Context::default(), "language", "en").unwrap();
     fresh.apply_settings(&saved);
     assert_eq!(fresh.custom_actions, h.state().custom_actions);

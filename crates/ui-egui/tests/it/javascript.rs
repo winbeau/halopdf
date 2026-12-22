@@ -37,7 +37,7 @@ fn harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, form()).unwrap();
             app
@@ -131,7 +131,7 @@ fn prepare_a_form_detects_fields_on_a_paper_form() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "paper.pdf", None, paper.clone()).unwrap();
             app
@@ -184,7 +184,7 @@ fn clicking_duplicate_image_buttons_imports_only_into_the_clicked_field() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(files);
+            let mut app = crate::support::apps::app_with_files(files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "images.pdf", None, bytes).unwrap();
             app

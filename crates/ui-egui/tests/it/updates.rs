@@ -256,7 +256,7 @@ fn saving_at_the_restart_question_writes_the_file_and_quits() {
     let quit = crate::support::step_until(&mut h, |h| close_requested(h));
     assert!(quit, "the app quits once the document is saved");
 
-    let mut reopened = crate::control::new_app();
+    let mut reopened = crate::support::apps::new_app();
     reopened.open_bytes(&egui::Context::default(), "source.pdf", Some(path.to_string_lossy().into_owned()), std::fs::read(&path).unwrap()).unwrap();
     let doc = reopened.session.get(reopened.views[0].id).unwrap();
     let name = doc.form.iter().find(|f| f.name == "name").and_then(|f| f.value.first().cloned());

@@ -47,7 +47,7 @@ thread_local! {
 
 /// An app whose pickers and writes go to this thread's [`FILES`].
 fn scripted_app() -> HaloPdfApp {
-    crate::control::app_with_files(FILES.with(std::sync::Arc::clone))
+    crate::support::apps::app_with_files(FILES.with(std::sync::Arc::clone))
 }
 
 /// The unsaved-changes question's Save answer in the platform's words (production's wording, on every platform).
@@ -344,7 +344,7 @@ fn organize_opens_on_the_current_page() {
 
 #[test]
 fn organize_tool_chosen_before_opening_a_document_shows_its_pages() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "tool", "organize").unwrap();
     app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(3)).unwrap();
     assert!(app.views[0].organize);
@@ -811,7 +811,7 @@ fn session_harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'st
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.reopen_last_session = true;
             setup(&mut app);
@@ -828,8 +828,8 @@ fn inline_session_harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let host = craft::host::Host::builder(crate::control::info()).jobs(std::sync::Arc::new(craft::host::InlineJobs)).build();
-            let mut app = crate::control::app_on(host);
+            let host = craft::host::Host::builder(crate::support::apps::info()).jobs(std::sync::Arc::new(craft::host::InlineJobs)).build();
+            let mut app = crate::support::apps::app_on(host);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.reopen_last_session = true;
             app
@@ -911,20 +911,20 @@ fn quitting_with_unsaved_changes_still_remembers_every_file() {
 fn the_last_session_is_off_by_default_and_skips_missing_and_duplicate_files() {
     let dir = TempPdfs::new("skip");
     let (a, b) = (dir.file("a.pdf", 1), dir.file("b.pdf", 1));
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.open_path(&a);
     app.open_path(&b);
     assert!(app.settings_snapshot().session.last_session.is_none(), "nothing is kept while the preference is off");
     app.reopen_last_session = true;
     let settings = app.settings_snapshot();
-    let mut later = crate::control::new_app();
+    let mut later = crate::support::apps::new_app();
     later.apply_settings(&settings);
     later.reopen_last_session = false;
     later.reopen_last_files(&[]);
     assert!(later.views.is_empty(), "turned off again: nothing reopens");
     // b.pdf is gone, and a.pdf is about to open from the command line.
     std::fs::remove_file(&b).unwrap();
-    let mut later = crate::control::new_app();
+    let mut later = crate::support::apps::new_app();
     later.apply_settings(&settings);
     later.reopen_last_files(&[a]);
     assert!(later.views.is_empty(), "neither opens from the session");
@@ -1033,7 +1033,7 @@ fn save_prompt_stays_inside_the_screen_for_a_long_filename() {
     let mut h = Harness::builder().with_size(egui::vec2(1365.0, 719.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&cc.egui_ctx, "language", "en").unwrap();
             app.open_bytes(&cc.egui_ctx, name, None, fixture(1)).expect("fixture opens");
             app.apply_edit(&cc.egui_ctx, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
@@ -1075,7 +1075,7 @@ fn save_prompt_fits_the_smallest_window_whatever_the_name() {
         let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&cc.egui_ctx, "language", "en").unwrap();
                 app.open_bytes(&cc.egui_ctx, &name, None, fixture(1)).expect("fixture opens");
                 app.apply_edit(&cc.egui_ctx, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
@@ -1256,7 +1256,7 @@ fn a_custom_property_whose_name_the_tools_refuse_is_listed_and_left_alone() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, pdf.into_bytes()).expect("fixture opens");
             app.set_option(&egui::Context::default(), "dialog", "custom").unwrap();
@@ -1306,7 +1306,7 @@ fn a_custom_property_is_deleted_from_an_info_dictionary_in_the_trailer() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, pdf.into_bytes()).expect("fixture opens");
             app.set_option(&egui::Context::default(), "dialog", "custom").unwrap();
@@ -1334,7 +1334,7 @@ fn add_stops_at_the_256_custom_properties_the_tab_lists() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "doc.pdf", None, pdf.into_bytes()).expect("fixture opens");
                 app.set_option(&egui::Context::default(), "dialog", "custom").unwrap();
@@ -1459,7 +1459,7 @@ fn combine_list_does_not_warn_that_a_split_file_collides_with_itself() {
 /// copy keeps the field's name rather than becoming Text1-1.
 #[test]
 fn pasting_pages_into_their_own_document_keeps_field_names() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.open_bytes(&egui::Context::default(), "form.pdf", None, form_pdf("Text1")).unwrap();
     app.views[0].select_pages(&[0]);
@@ -1794,13 +1794,13 @@ fn columns_resize_and_the_layout_is_kept_in_the_settings() {
     let size_width = widths.iter().find(|(key, _)| *key == size_key).map(|(_, width)| *width).expect("a resized column keeps its width");
     assert!(size_width > 120.0, "{widths:?}");
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.set_option(&egui::Context::default(), "language", "en").unwrap();
     fresh.apply_settings(&saved);
     assert_eq!(fresh.combine_columns, h.state().combine_columns);
     // Malformed settings give the default layout.
     let (malformed, _) = halopdf_ui_egui::settings::import_json(r#"{"combine_columns":{"order":["size","size"],"widths":[1,2]}}"#);
-    let mut other = crate::control::new_app();
+    let mut other = crate::support::apps::new_app();
     other.apply_settings(&malformed);
     assert_eq!(other.combine_columns, Default::default());
 }
@@ -2376,7 +2376,7 @@ fn save_pages_writes_what_the_grid_shows() {
     h.get_by_label("Save pages").click();
     h.run_steps(4);
     assert!(!dirty(&h));
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.open_bytes(&egui::Context::default(), "saved.pdf", None, saved_file(&path)).unwrap();
     assert_eq!(texts_of(&app, 0), ["Page 1", "Page 3"]);
@@ -2557,7 +2557,7 @@ fn asynchronous_launch_display(explicit: bool) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.set_option(&egui::Context::default(), "default-layout", "continuous").unwrap();
             app.open_bytes(&egui::Context::default(), "other.pdf", None, fixture(2)).unwrap();
@@ -2610,7 +2610,7 @@ fn canceling_launch_display_override_does_not_affect_later_documents() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.set_option(&egui::Context::default(), "default-layout", "continuous").unwrap();
             app
@@ -2653,7 +2653,7 @@ fn a_startup_file_after_a_protected_one_keeps_its_password_prompt() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_path(&first);
                 app.open_path(&second);
@@ -2701,7 +2701,7 @@ fn a_protected_file_named_twice_at_startup_asks_for_its_password_once() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_path(&first);
             app.open_path(&first);
@@ -2738,7 +2738,7 @@ fn a_password_retry_finishes_before_the_next_protected_files_prompt() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_path(&first);
             app.open_path(&second);
@@ -2776,7 +2776,7 @@ fn a_long_startup_list_behind_a_password_prompt_opens_every_file() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_path(&first);
             for path in &rest {
@@ -2806,7 +2806,7 @@ fn password_prompt_opens_and_security_tab_reports_the_details() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "secret.pdf", None, protected("pw", "owner", -1)).unwrap();
             app
@@ -2851,7 +2851,7 @@ fn the_security_notice_wraps_beside_its_buttons_and_lines_up_with_them() {
         let mut h = Harness::builder().with_size(egui::vec2(width, 800.0)).build_eframe(|cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
                 app.set_option(&egui::Context::default(), "panel", "bookmarks").unwrap();
@@ -2892,7 +2892,7 @@ fn the_security_notice_unlocks_with_the_permissions_password() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
             app
@@ -2925,7 +2925,7 @@ fn the_security_notice_can_be_turned_off_for_good() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 if let Some(s) = &settings {
                     app.apply_settings(s);
                 }
@@ -2982,7 +2982,7 @@ fn remove_security_asks_for_the_permissions_password_first() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "locked.pdf", None, protected("", "owner", 0b0100)).unwrap();
             app
@@ -3014,7 +3014,7 @@ fn a_secured_form_shows_its_form_notice_and_its_security() {
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, bytes).unwrap();
             app
@@ -3032,7 +3032,7 @@ fn restricted_documents_show_a_notice_and_block_page_changes() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "locked.pdf", None, protected("", "owner", 0b0100)).unwrap(); // opens without a password
             app.set_option(&egui::Context::default(), "organize", "on").unwrap();
@@ -3142,7 +3142,7 @@ fn copying_out_of_a_document_honours_its_security() {
 
 #[test]
 fn replace_pages_dialog_swaps_page_content() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(3)).unwrap();
     app.views[0].select_pages(&[1]);
@@ -3202,7 +3202,7 @@ fn replace_split_selection_keeps_the_unchecked_page() {
         out
     }
     let open = |selected: &[usize]| {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "original.pdf", None, sized(3, 200, 300, "Original")).unwrap();
         app.views[0].select_pages(selected);
@@ -3562,7 +3562,7 @@ fn open_source_font_fixture() -> Harness<'static, HaloPdfApp> {
     Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "fonts.pdf", None, source_font_fixture()).expect("font fixture opens");
             app
@@ -3654,7 +3654,7 @@ fn switching_from_a_narrow_editor_keeps_one_frame_and_a_wide_heading_on_one_line
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "editor.pdf", None, bytes).unwrap();
             app
@@ -3736,7 +3736,7 @@ fn opening_a_paragraph_leaves_the_page_as_it_is() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "banner.pdf", None, bytes).expect("opens");
             app
@@ -3795,7 +3795,7 @@ fn a_quick_click_into_another_paragraph_keeps_both_in_place() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "boxes.pdf", None, bytes).expect("opens");
             app
@@ -3858,7 +3858,7 @@ fn switching_straight_to_another_box_applies_the_open_paragraph() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "boxes.pdf", None, bytes).expect("opens");
             app
@@ -3906,7 +3906,7 @@ fn text_typed_into_an_open_paragraph_counts_as_unsaved_work() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "box.pdf", None, bytes).expect("opens");
             app
@@ -3957,7 +3957,7 @@ fn an_applied_paragraph_keeps_its_edited_look_until_the_page_is_redrawn() {
     let _gpu = gpu();
     let bytes = source_font_fixture_with_text("BT /F1 24 Tf 20 220 Td (Topmost) Tj ET BT /F2 24 Tf 20 120 Td (Bottom) Tj ET");
     // The jobs, the page renders among them, wait until the test runs them.
-    let (app, jobs) = crate::control::app_with_manual_jobs();
+    let (app, jobs) = crate::support::apps::app_with_manual_jobs();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -4020,7 +4020,7 @@ fn a_paragraph_whose_edit_fails_stays_open_with_its_typing() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "boxes.pdf", None, bytes).expect("opens");
             app
@@ -4063,7 +4063,7 @@ fn two_boxes_animated() -> (Harness<'static, HaloPdfApp>, [egui::Rect; 2]) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.set_option(&egui::Context::default(), "theme", "light").unwrap();
             app.open_bytes(&egui::Context::default(), "boxes.pdf", None, bytes).expect("opens");
@@ -4151,7 +4151,7 @@ fn open_letter(name: &'static str, bytes: Vec<u8>) -> Harness<'static, HaloPdfAp
     let mut h = Harness::builder().with_size(egui::vec2(1100.0, 1400.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), name, None, bytes).unwrap();
             app
@@ -4524,7 +4524,7 @@ fn text_tool_mixed_style_row_grows_in_the_editor_and_saved_pdf() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "mixed-row.pdf", None, bytes).unwrap();
             app
@@ -4604,7 +4604,7 @@ fn editing_a_double_drawn_line_replaces_every_copy() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "bold.pdf", None, double_drawn()).expect("opens");
             app
@@ -4649,7 +4649,7 @@ fn add_text_places_a_box_on_a_picture_and_beside_a_paragraph() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -4742,7 +4742,7 @@ fn dragging_the_rotate_knob_turns_a_page_image() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -4802,7 +4802,7 @@ fn dragging_rotate_knob_on_already_rotated_image_applies_delta_only() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -4898,7 +4898,7 @@ fn check_existing_artwork(name: &'static str, bytes: Vec<u8>) {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), name, None, bytes.clone()).expect("opens");
             app
@@ -4948,7 +4948,7 @@ fn image_right_click_context_menu_items_and_actions() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -5070,7 +5070,7 @@ fn page_context_menu_items_disabled_on_protected_pdf() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "protected.pdf", None, bytes.clone()).expect("opens");
             app
@@ -5125,7 +5125,7 @@ fn image_edge_handle_stretch_and_crop_mode() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "square.png", None, png.clone()).expect("opens");
             app
@@ -5187,7 +5187,7 @@ fn tiny_image_crop_handle_drag_does_not_panic() {
     let mut h = Harness::builder().with_size(egui::vec2(800.0, 600.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "tiny.png", None, png.clone()).expect("opens");
             app
@@ -5617,7 +5617,7 @@ fn selected_figure() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "figure.pdf", None, bytes.clone()).expect("opens");
             app
@@ -6399,7 +6399,7 @@ fn pages_panel(pages: usize) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 2150.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(pages)).expect("fixture opens");
             app.set_option(&egui::Context::default(), "panel", "pages").unwrap();
@@ -6681,7 +6681,7 @@ fn one_editor_contains_mixed_styles_and_visual_rows() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "mixed.pdf", None, bytes).unwrap();
             app
@@ -6768,7 +6768,7 @@ fn the_caret_on_a_small_row_is_as_tall_as_that_row() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "mixed.pdf", None, bytes).unwrap();
             app
@@ -6875,7 +6875,7 @@ fn dragging_over_a_word_selects_that_word_when_the_editor_uses_a_stand_in_face()
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "ocr-like.pdf", None, bytes).unwrap();
             app
@@ -6937,7 +6937,7 @@ fn private_document_regions_open_as_one_editor() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "private.pdf", None, bytes).unwrap();
             app
@@ -7072,7 +7072,7 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
     let mut h = Harness::builder().with_size(egui::vec2(1440.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "stable.pdf", None, bytes).unwrap();
             app
@@ -7209,7 +7209,7 @@ fn cropped_images_do_not_intercept_text_and_stay_inside_each_page() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "clipped.pdf", None, clipped_artwork_with_labels()).unwrap();
             app
@@ -7263,7 +7263,7 @@ fn cropped_image_corner_resize_keeps_opposite_corner_and_scales_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "clipped.pdf", None, clipped_artwork_with_labels_drawn(true)).unwrap();
             app
@@ -7335,7 +7335,7 @@ fn image_pixels_follow_the_frame_while_a_corner_is_dragged() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "clipped.pdf", None, clipped_artwork_with_labels_drawn(true)).unwrap();
             app
@@ -7461,7 +7461,7 @@ fn a_resized_image_keeps_its_new_size_until_the_page_is_redrawn() {
     .unwrap();
     let bytes = write_incremental(&doc, &Default::default()).unwrap();
     // The jobs, the page renders among them, wait until the test runs them.
-    let (app, jobs) = crate::control::app_with_manual_jobs();
+    let (app, jobs) = crate::support::apps::app_with_manual_jobs();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -7544,7 +7544,7 @@ fn private_cropped_image_grips_resize_without_moving_the_opposite_corner() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "private.pdf", None, bytes).unwrap();
             app
@@ -7639,7 +7639,7 @@ fn private_document_cropped_artwork_does_not_block_text() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "private.pdf", None, bytes).unwrap();
             app
@@ -7707,7 +7707,7 @@ fn private_new_chinese_keyboard_input_preserves_font_layout_and_saved_pixels() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "private.pdf", None, bytes).unwrap();
             app
@@ -7872,7 +7872,7 @@ fn cropping_a_picture_with_its_handles() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -7940,7 +7940,7 @@ fn picture_pages_of(pdf: Vec<u8>, crop: bool) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "clipped.pdf", None, pdf).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -8093,7 +8093,7 @@ fn a_drag_from_the_selected_picture_under_another_moves_the_selected_one() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "two.pdf", None, two_image_fixture()).unwrap();
             app
@@ -8590,7 +8590,7 @@ fn in_crop_mode_a_right_click_on_another_picture_selects_it() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1700.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "two.pdf", None, two_image_fixture()).unwrap();
             app
@@ -8646,7 +8646,7 @@ fn a_right_click_on_a_crop_grip_past_the_page_edge_keeps_crop_mode() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -8678,7 +8678,7 @@ fn a_crop_grip_past_the_page_edge_drags() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -8846,7 +8846,7 @@ fn dragging_the_rotate_knob_past_the_page_edge_turns_the_picture() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -9342,7 +9342,7 @@ fn rotated_image_selection_and_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -9404,7 +9404,7 @@ fn test_image_context_menu_precedence() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -9447,7 +9447,7 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -9558,7 +9558,7 @@ fn test_image_context_menu_crop_overlapping_image_and_handle() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "overlap.pdf", None, two_image_fixture()).unwrap();
                 app.views[0].view.rotation = rotation;
@@ -9600,7 +9600,7 @@ fn a_right_click_on_the_part_a_crop_cuts_away_keeps_crop_mode() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "cut.pdf", None, two_image_fixture()).unwrap();
             app
@@ -9631,7 +9631,7 @@ fn test_rotated_image_crop_secondary_click_in_outer_bounding_box_clears_selectio
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -9697,7 +9697,7 @@ fn a_click_beside_a_turned_picture_in_its_bounds_applies_its_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -9766,7 +9766,7 @@ fn a_click_away_from_the_picture_applies_its_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "room.pdf", None, picture_with_room_around()).unwrap();
             app
@@ -9829,7 +9829,7 @@ fn crop_action_pills_interactive_and_apply_cancel_reset() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "square.png", None, png.clone()).expect("opens");
             app
@@ -9902,7 +9902,7 @@ fn test_cropped_image_selection_and_bounding_box() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "square.png", None, png.clone()).expect("opens");
             app
@@ -10006,7 +10006,7 @@ fn convert_colours_from_the_dialog() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "colours.pdf", None, bytes.clone()).expect("opens");
             app
@@ -10044,7 +10044,7 @@ fn fix_hairlines_from_the_dialog() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "lines.pdf", None, bytes.clone()).expect("opens");
             app
@@ -10082,7 +10082,7 @@ fn fix_hairlines_notice_uses_singular_and_plural() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "lines.pdf", None, bytes.clone()).expect("opens");
             app
@@ -10151,7 +10151,7 @@ fn arrange_duplicate_image_clears_selection_when_ambiguous() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "dup.pdf", None, bytes.clone()).expect("opens");
             app
@@ -10215,7 +10215,7 @@ fn arrange_unique_image_preserves_selection() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "unique.pdf", None, bytes.clone()).expect("opens");
             app
@@ -10277,7 +10277,7 @@ fn undo_arrange_re_resolves_image_selection_or_clears() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "undo_arrange.pdf", None, bytes.clone()).expect("opens");
             app
@@ -10404,7 +10404,7 @@ fn a_paragraph_running_off_its_page_edits_without_covering_the_next_page() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1500.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "off-page.pdf", None, bytes).unwrap();
             // Edit text opens the Tools pane: open, the pages stay where they are when it runs.
@@ -10627,7 +10627,7 @@ fn clicking_after_image_context_menu_action_resets_menu_state_and_updates_select
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "picture.png", None, png.clone()).expect("opens");
             app
@@ -10767,7 +10767,7 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "test.pdf", None, pdf).expect("fixture opens");
             app
@@ -11368,7 +11368,7 @@ fn duplicate_xobject_at_different_rects_arrange_and_delete_keeps_other_instance_
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1400.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "dup.pdf", None, two_image_fixture()).expect("opens fixture");
             app
@@ -11494,7 +11494,7 @@ fn ungroup_in_the_artwork_menu_makes_a_forms_text_editable() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "table.pdf", None, pdf.clone()).expect("opens");
             app
@@ -11573,7 +11573,7 @@ fn one_click_on_grouped_text_opens_it_for_editing() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "grouped.pdf", None, pdf.clone()).expect("opens");
             app
@@ -11625,7 +11625,7 @@ fn outward_image_grip_drags_grow_on_rotated_pages() {
                 let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
                     crate::support::install_runtime(&cc.egui_ctx);
                     {
-                        let mut app = crate::control::new_app();
+                        let mut app = crate::support::apps::new_app();
                         app.set_option(&egui::Context::default(), "language", "en").unwrap();
                         app.open_bytes(&egui::Context::default(), "grips.png", None, png.clone()).unwrap();
                         app
@@ -11696,7 +11696,7 @@ fn author_image_clip_is_not_offered_as_a_removable_editor_crop() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "author-clip.pdf", None, clipped_artwork_with_labels()).unwrap();
             app
@@ -11774,7 +11774,7 @@ fn affine_review_harness(bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 1000.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "affine-review.pdf", None, bytes.clone()).unwrap();
             app
@@ -11922,7 +11922,7 @@ fn a_click_through_a_pictures_transparent_margin_selects_the_picture_below() {
         let bytes = bytes.clone();
         let mut h = Harness::builder().with_size(egui::vec2(900.0, 800.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "overlap.pdf", None, bytes).unwrap();
             app
@@ -12091,7 +12091,7 @@ fn a_modified_click_away_from_a_cropped_picture_applies_its_crop() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(|cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "room.pdf", None, picture_with_room_around()).unwrap();
                 app

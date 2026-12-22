@@ -25,7 +25,7 @@ fn scripted_harness(
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = HaloPdfApp::with_host(host, crate::control::services());
+            let mut app = HaloPdfApp::with_host(host, crate::support::apps::services());
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), name, None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -81,7 +81,7 @@ fn harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -98,7 +98,7 @@ fn harness_with_bytes(name: &'static str, bytes: Vec<u8>) -> Harness<'static, Ha
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), name, None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "zoom", "150").unwrap();
@@ -616,7 +616,7 @@ fn check_box_harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "agree.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1031,7 +1031,7 @@ fn lithuanian_calendar_localizes_months_and_days_without_changing_field_values()
 
 /// The value of `name` in the PDF saved at `path` in `files`, read back by opening it in a fresh app.
 fn saved_value(files: &ScriptedFiles, path: &std::path::Path, name: &str) -> Vec<String> {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     let bytes = files.file(path).unwrap_or_else(|| panic!("nothing was saved at {}", path.display()));
     app.open_bytes(&egui::Context::default(), "saved.pdf", None, bytes).unwrap();
@@ -1257,7 +1257,7 @@ fn pressing_another_text_field_validates_the_refused_value_once() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "order.pdf", None, validated_form_with_note()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1322,7 +1322,7 @@ fn range_validated_form() -> Vec<u8> {
 fn a_value_the_validate_action_rejects_reverts_and_tab_moves_on() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "rows.pdf", None, range_validated_form()).unwrap();
         app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1418,7 +1418,7 @@ fn buttons_over_text_show_the_pointing_hand_not_the_i_beam() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "sheet.pdf", None, fields_over_text()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1739,7 +1739,7 @@ fn the_fields_panel_lists_a_field_on_a_missing_page_as_unplaced() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "orphan.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "panel", "fields").unwrap();
@@ -1764,7 +1764,7 @@ fn list_box_clicks_select_directly_and_ctrl_click_toggles_multi() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "lists.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1866,7 +1866,7 @@ fn a_list_box_click_picks_one_of_two_options_with_the_same_export_value() {
 
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::S);
     wait_for_file(&mut h, &files, &out);
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.open_bytes(&egui::Context::default(), "saved.pdf", None, files.file(&out).unwrap()).unwrap();
     let reopened = app.session.get(app.views[0].id).unwrap().form.iter().find(|f| f.name == "dup").unwrap().clone();
     assert_eq!(reopened.value, ["1"], "/V is the one export value");
@@ -1890,7 +1890,7 @@ fn a_click_in_a_twin_list_box_with_options_in_another_order_picks_the_row_clicke
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "twins.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1938,7 +1938,7 @@ fn a_single_select_list_box_given_two_values_shows_and_takes_one() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "pair.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1978,7 +1978,7 @@ fn auto_size_harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "auto.pdf", None, auto_size_form()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -2054,7 +2054,7 @@ fn the_field_editor_sizes_auto_size_text_as_the_page_does() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "tall.pdf", None, tall_auto_size_form()).unwrap();
             app
@@ -2162,7 +2162,7 @@ fn an_attachment_opens_only_as_a_real_pdf_and_returns_to_the_tab_it_opened() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(host_files);
+            let mut app = crate::support::apps::app_with_files(host_files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, guide_fixture()).unwrap();
             // Another document named like the attachment, its bytes the attachment's and an update.
@@ -2211,7 +2211,7 @@ fn combo_harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "combo.pdf", None, combo_form()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -2277,7 +2277,7 @@ fn a_turned_editable_combo_box_places_the_caret_along_its_turned_text() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "turned-combo.pdf", None, pdf.clone()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -2372,7 +2372,7 @@ fn shared_state_radios() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "radios.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -2437,7 +2437,7 @@ fn a_read_only_radio_button_is_focused_but_not_selected() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "radios.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -2489,7 +2489,7 @@ fn check_box_kids() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "kids.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -2547,7 +2547,7 @@ fn list_box(objects: &[&str], name: &str) -> (Harness<'static, HaloPdfApp>, egui
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "list.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();

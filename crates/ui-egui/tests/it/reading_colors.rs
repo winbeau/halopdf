@@ -25,7 +25,7 @@ fn pending_pages_use_document_reading_background() {
         (ReadingColors::GREEN_ON_BLACK, Color32::BLACK),
         (custom, Color32::from_rgb(0x18, 0x24, 0x30)),
     ] {
-        let (mut app, _jobs) = crate::control::app_with_manual_jobs();
+        let (mut app, _jobs) = crate::support::apps::app_with_manual_jobs();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "pending.pdf", None, crate::support::fixtures::pdf_pages(3)).unwrap();
         let id = app.views[0].id;
@@ -91,7 +91,7 @@ fn reading_colours_preference_round_trips() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, pdf()).expect("opens");
             app.set_option(&egui::Context::default(), "dialog", "preferences").unwrap();
@@ -123,12 +123,12 @@ fn reading_colours_preference_round_trips() {
     h.run_steps(1);
 
     // The choice survives a restart through the same path the settings file uses.
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.apply_settings(&h.state().settings_snapshot());
     assert_eq!(restored.reading_colors, ReadingColors::WHITE_ON_BLACK);
     // A settings file without the field keeps Off.
     let restore = |app: &mut HaloPdfApp, json: &str| app.apply_settings(&halopdf_ui_egui::settings::import_json(json).0);
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     restore(&mut fresh, r#"{"theme": "dark"}"#);
     assert_eq!(fresh.reading_colors, ReadingColors::default());
     // A corrupt value falls back to Off instead of panicking.
@@ -143,7 +143,7 @@ fn reading_presets_follow_appearance_and_do_not_change_the_interface_theme() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1000.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.set_option(&egui::Context::default(), "dialog", "preferences").unwrap();
             app
@@ -179,7 +179,7 @@ fn reading_colours_seed_on_open() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.reading_colors = ReadingColors::WHITE_ON_BLACK;
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, pdf()).expect("opens");

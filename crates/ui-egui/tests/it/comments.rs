@@ -56,7 +56,7 @@ fn harness_with_size(bytes: Vec<u8>, size: egui::Vec2, setup: impl FnOnce(&mut H
     let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "text.pdf", None, bytes).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -100,7 +100,7 @@ fn harness_on_files(files: std::sync::Arc<ScriptedFiles>, setup: impl FnOnce(&mu
         {
             let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
             let host = Host::builder(info).files(files).build();
-            let mut app = HaloPdfApp::with_host(std::sync::Arc::new(host), crate::control::services());
+            let mut app = HaloPdfApp::with_host(std::sync::Arc::new(host), crate::support::apps::services());
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -961,7 +961,7 @@ const PEN_WIDTH: f64 = 7.0;
 /// A harness with the Ink tool armed in the pen colour and width above, whose jobs (the page
 /// renders among them) wait until the test runs them; the pages are rendered once before it returns.
 fn pen_harness() -> (Harness<'static, HaloPdfApp>, std::sync::Arc<craft::host::ManualJobs>) {
-    let (app, jobs) = crate::control::app_with_manual_jobs();
+    let (app, jobs) = crate::support::apps::app_with_manual_jobs();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
@@ -2677,7 +2677,7 @@ fn make_current_properties_default() {
     // The default survives a restart (#340): a fresh app reads the persisted settings and its
     // next rectangle still takes the style.
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&saved);
     let st = fresh.comment_prefs.style(halopdf_ui_egui::comments::CommentTool::Rectangle);
     assert_eq!((st.color, st.opacity, st.width), ([0.0, 0.47, 0.84], 0.5, 5.0), "the tool default persisted");
@@ -2719,7 +2719,7 @@ fn properties_dialog_makes_the_strikethrough_colour_default() {
     let st = h.state().comment_prefs.style(CommentTool::StrikeOut);
     assert_eq!((st.color, st.opacity), (green, 0.1));
     let fresh = {
-        let mut fresh = crate::control::new_app();
+        let mut fresh = crate::support::apps::new_app();
         fresh.apply_settings(&h.state().settings_snapshot());
         fresh.comment_prefs.style(CommentTool::StrikeOut).color
     };
@@ -3052,7 +3052,7 @@ fn attachment_harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "annexed.pdf", None, attachment_comment_fixture()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -3152,7 +3152,7 @@ fn hovering_a_comment_shows_its_author_and_text() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "hover.pdf", None, pdf.into_bytes()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -3186,7 +3186,7 @@ fn preference_hides_author_only_highlight_hover_previews() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "highlight_hover.pdf", None, pdf.into_bytes()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -3235,7 +3235,7 @@ fn markup_hover_harness(pdf: Vec<u8>, view_rotation: u16) -> Harness<'static, Ha
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "markup.pdf", None, pdf).expect("opens synthetic markup");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -3444,7 +3444,7 @@ fn a_closed_comments_panel_stays_closed_when_picking_comment_tools() {
         h.run_steps(2);
         assert_eq!(crate::ui::right(h.state()), None, "{tool} reopened the closed Comments panel");
     }
-    let mut again = crate::control::new_app();
+    let mut again = crate::support::apps::new_app();
     again.apply_settings(&h.state().settings_snapshot());
     assert!(again.comments_panel_closed, "the choice survives a restart");
     // Opening it again from the rail lets the tools open it once more.
@@ -3531,7 +3531,7 @@ fn text_comments_can_save_a_zero_width_default() {
     h.state_mut().comment_prefs.set_width(CommentTool::Rectangle, 0.0);
     assert_eq!(h.state().comment_prefs.style(CommentTool::Callout).width, 0.0);
     assert_eq!(h.state().comment_prefs.style(CommentTool::Rectangle).width, 0.5);
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.apply_settings(&h.state().settings_snapshot());
     assert_eq!(restored.comment_prefs.style(CommentTool::TextBox).width, 0.0);
     assert_eq!(restored.comment_prefs.style(CommentTool::Callout).width, 0.0);
@@ -4075,7 +4075,7 @@ fn a_double_click_on_a_replace_text_opens_its_one_window() {
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
             {
-                let mut app = crate::control::new_app();
+                let mut app = crate::support::apps::new_app();
                 app.set_option(&egui::Context::default(), "language", "en").unwrap();
                 app.open_bytes(&egui::Context::default(), "replace.pdf", None, pdf.clone()).expect("opens");
                 app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -4114,7 +4114,7 @@ fn a_double_click_opens_a_notes_pop_up_which_drags_and_closes() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();

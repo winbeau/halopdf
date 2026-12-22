@@ -37,7 +37,7 @@ trailer << /Root 1 0 R >>
 fn harness(pdf: &'static [u8], show: Option<&'static str>) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.open_bytes(&egui::Context::default(), "boxes.pdf", None, pdf.to_vec()).expect("opens");
         app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -139,7 +139,7 @@ fn preferences_turn_the_boxes_on_and_the_choice_is_remembered() {
     h.run_steps(2);
     assert!(h.state().show_page_boxes);
     let saved = h.state().settings_snapshot();
-    let mut next = crate::control::new_app();
+    let mut next = crate::support::apps::new_app();
     next.apply_settings(&saved);
     assert!(next.show_page_boxes, "the preference survives a restart");
 }

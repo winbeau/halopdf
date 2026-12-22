@@ -75,3 +75,99 @@ pub fn drop_files<S>(h: &mut Harness<'_, S>, files: impl IntoIterator<Item = egu
     h.input_mut().dropped_files.extend(files);
     h.step();
 }
+
+/// The pointer button a test names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Button {
+    Primary,
+    Secondary,
+    Middle,
+}
+
+impl Button {
+    fn egui(self) -> PointerButton {
+        match self {
+            Self::Primary => PointerButton::Primary,
+            Self::Secondary => PointerButton::Secondary,
+            Self::Middle => PointerButton::Middle,
+        }
+    }
+}
+
+fn pointer_button(pos: Pos2, button: Button, pressed: bool, modifiers: Modifiers) -> Event {
+    Event::PointerButton { pos, button: button.egui(), pressed, modifiers }
+}
+
+/// Moves the pointer to `p` (one frame).
+pub fn move_to<S>(h: &mut Harness<'_, S>, p: Pos2) {
+    h.event(Event::PointerMoved(p));
+    h.step();
+}
+
+/// Presses `button` at `p`, with `modifiers` held (the pointer moves there first).
+pub fn press_at<S>(h: &mut Harness<'_, S>, p: Pos2, button: Button, modifiers: Modifiers) {
+    h.event(Event::PointerMoved(p));
+    h.event(pointer_button(p, button, true, modifiers));
+    h.step();
+}
+
+/// Releases `button` at `p`.
+pub fn release_at<S>(h: &mut Harness<'_, S>, p: Pos2, button: Button, modifiers: Modifiers) {
+    h.event(pointer_button(p, button, false, modifiers));
+    h.step();
+}
+
+/// A click with `button` at `p`: the pointer moves there, presses and releases, each in its own frame.
+pub fn click_at<S>(h: &mut Harness<'_, S>, p: Pos2, button: Button) {
+    press_at(h, p, button, Modifiers::NONE);
+    release_at(h, p, button, Modifiers::NONE);
+    h.run_steps(2);
+}
+
+/// Presses `button` at `from`, moves through `steps` points to `to` and releases, with `modifiers`
+/// held for the whole gesture.
+pub fn drag_between<S>(h: &mut Harness<'_, S>, from: Pos2, to: Pos2, steps: usize, modifiers: Modifiers, button: Button) {
+    if modifiers != Modifiers::NONE {
+        h.event(Event::ModifiersChanged(modifiers));
+    }
+    press_at(h, from, button, modifiers);
+    let steps = steps.max(1);
+    for step in 1..=steps {
+        let t = step as f32 / steps as f32;
+        h.event(Event::PointerMoved(from + (to - from) * t));
+        h.step();
+    }
+    release_at(h, to, button, modifiers);
+    if modifiers != Modifiers::NONE {
+        h.event(Event::ModifiersChanged(Modifiers::NONE));
+    }
+    h.run_steps(2);
+}
+
+/// Presses and releases `key` with `modifiers` held, then runs the frames that handle it.
+pub fn press_key<S>(h: &mut Harness<'_, S>, key: egui::Key, modifiers: Modifiers) {
+    h.key_press_modifiers(modifiers, key);
+    h.run_steps(3);
+}
+
+/// Types `text` into whatever has the keyboard focus.
+pub fn type_text<S>(h: &mut Harness<'_, S>, text: &str) {
+    h.event(Event::Text(text.to_owned()));
+    h.run_steps(2);
+}
+
+/// The modifiers of the platform's command key, as the windowing integration reports them: on macOS Cmd is
+/// `mac_cmd` with `command`; elsewhere it is Ctrl, so `ctrl` with `command`.
+pub fn command_key<S>(h: &Harness<'_, S>) -> Modifiers {
+    if h.ctx.os() == egui::os::OperatingSystem::Mac {
+        Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE }
+    } else {
+        Modifiers { ctrl: true, command: true, ..Modifiers::NONE }
+    }
+}
+
+/// Presses `key` with the command key held (and `extra` besides), then runs the frames that handle it.
+pub fn press_command<S>(h: &mut Harness<'_, S>, key: egui::Key, extra: Modifiers) {
+    let modifiers = command_key(h) | extra;
+    press_key(h, key, modifiers);
+}

@@ -58,7 +58,7 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             show_panels(&mut app);
             setup(&mut app);
@@ -104,7 +104,7 @@ fn open_lines_up_with_the_document_tab_when_a_file_is_open() {
 /// Starting the app makes its Home and navigation rail icons available to the renderer.
 #[test]
 fn app_start_registers_its_icons() {
-    let _app = crate::control::new_app();
+    let _app = crate::support::apps::new_app();
     for name in ["file-output", "code-xml", "message-square-text", "files", "text-cursor-input", "paperclip", "signature", "tag"] {
         assert!(craft::ui::primitives::has_icon(&craft::behavior::IconId::new(name)), "missing icon {name}");
     }
@@ -234,7 +234,7 @@ fn home_removes_one_recent_file_or_clears_them_all() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1600.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             for name in ["first.pdf", "second.pdf", "third.pdf"] {
                 app.recent.push(halopdf_ui_egui::RecentFile { name: name.into(), path: format!("/nowhere/{name}"), pages: 1, size: 0 });
@@ -526,7 +526,7 @@ fn escape_in_the_command_palette_over_the_expanded_all_tools_leaves_the_view_ope
 
 #[test]
 fn another_workspace_from_the_mode_option_puts_the_expanded_all_tools_away() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "tools", "full").unwrap();
     app.set_option(&egui::Context::default(), "mode", "all").unwrap();
     assert!(app.all_tools_full, "All tools itself keeps the view");
@@ -539,12 +539,12 @@ fn another_workspace_from_the_mode_option_puts_the_expanded_all_tools_away() {
 fn opening_a_document_puts_the_expanded_all_tools_away() {
     use halopdf_ui_egui::Mode;
     // All tools as the default workspace: no workspace change, but the document must show.
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "tools", "full").unwrap();
     app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
     assert!(!app.all_tools_full, "the document shows, not the catalogue over it");
     // Read as the default workspace: coming back to All tools later shows the sidebar.
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "default-mode", "read").unwrap();
     app.set_option(&egui::Context::default(), "tools", "full").unwrap();
     app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
@@ -1050,7 +1050,7 @@ fn the_wheel_reveals_overflowing_document_tabs_without_switching_documents() {
 
 #[test]
 fn garbage_input_is_rejected_without_panicking() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     assert!(app.open_bytes(&egui::Context::default(), "junk.pdf", None, b"this is not a pdf".to_vec()).is_err());
     assert!(app.open_bytes(&egui::Context::default(), "empty.pdf", None, Vec::new()).is_err());
@@ -1139,10 +1139,10 @@ fn drag_selects_text_and_copy_returns_it() {
 
 #[test]
 fn persistence_round_trips_and_tolerates_garbage() {
-    let mut a = crate::control::new_app();
+    let mut a = crate::support::apps::new_app();
     a.set_option(&egui::Context::default(), "language", "en").unwrap();
     a.set_option(&egui::Context::default(), "theme", "dark").unwrap();
-    let mut b = crate::control::new_app();
+    let mut b = crate::support::apps::new_app();
     b.set_option(&egui::Context::default(), "language", "en").unwrap();
     b.apply_settings(&a.settings_snapshot());
     assert_eq!(b.theme_preference, craft::theme::ModeChoice::Dark);
@@ -1162,16 +1162,16 @@ fn a_saved_no_fill_clears_a_comment_tool_default_fill() {
         s.fill = Some([0.2, 0.4, 0.6]);
         a.comment_prefs.set_style(CommentTool::Rectangle, s);
     };
-    let mut a = crate::control::new_app();
+    let mut a = crate::support::apps::new_app();
     filled(&mut a);
     restore(&mut a, r#"{"comment_styles":[{"tool":"comment.square","fill":null}]}"#);
     assert_eq!(a.comment_prefs.style(CommentTool::Rectangle).fill, None, "null clears the fill");
-    let mut b = crate::control::new_app();
+    let mut b = crate::support::apps::new_app();
     filled(&mut b);
     restore(&mut b, r#"{"comment_styles":[{"tool":"comment.square","color":[0,0,1]},{"tool":"comment.square","fill":"red"}]}"#);
     assert_eq!(b.comment_prefs.style(CommentTool::Rectangle).fill, Some([0.2, 0.4, 0.6]), "missing or malformed keeps it");
     // A round trip keeps a cleared fill cleared.
-    let mut c = crate::control::new_app();
+    let mut c = crate::support::apps::new_app();
     c.apply_settings(&a.settings_snapshot());
     assert_eq!(c.comment_prefs.style(CommentTool::Rectangle).fill, None);
 }
@@ -1182,14 +1182,14 @@ fn a_saved_no_fill_clears_a_comment_tool_default_fill() {
 fn a_saved_same_as_text_clears_a_comment_tool_border_colour() {
     use halopdf_ui_egui::comments::CommentTool;
     let red = Some([0.89, 0.13, 0.13]);
-    let mut a = crate::control::new_app();
+    let mut a = crate::support::apps::new_app();
     let restore = |app: &mut HaloPdfApp, json: &str| app.apply_settings(&halopdf_ui_egui::settings::import_json(json).0);
     a.comment_prefs.set_border_color(CommentTool::TextBox, red);
     restore(&mut a, r#"{"comment_styles":[{"tool":"comment.freetext","border_color":"red"}]}"#);
     assert_eq!(a.comment_prefs.style(CommentTool::TextBox).border_color, red, "malformed keeps it");
     restore(&mut a, r#"{"comment_styles":[{"tool":"comment.freetext","border_color":null}]}"#);
     assert_eq!(a.comment_prefs.style(CommentTool::TextBox).border_color, None, "null clears it");
-    let mut b = crate::control::new_app();
+    let mut b = crate::support::apps::new_app();
     b.comment_prefs.set_border_color(CommentTool::TextBox, red);
     b.apply_settings(&a.settings_snapshot());
     assert_eq!(b.comment_prefs.style(CommentTool::TextBox).border_color, None, "a round trip keeps it cleared");
@@ -1200,7 +1200,7 @@ fn a_saved_same_as_text_clears_a_comment_tool_border_colour() {
 #[test]
 fn comment_style_settings_clamp_and_refuse_hostile_values() {
     use halopdf_ui_egui::comments::CommentTool;
-    let mut a = crate::control::new_app();
+    let mut a = crate::support::apps::new_app();
     a.apply_settings(
         &halopdf_ui_egui::settings::import_json(
             r#"{"comment_styles":[
@@ -1225,11 +1225,11 @@ fn comment_style_settings_clamp_and_refuse_hostile_values() {
 #[test]
 fn part_opacity_defaults_persist_and_clamp() {
     use halopdf_ui_egui::comments::CommentTool;
-    let mut a = crate::control::new_app();
+    let mut a = crate::support::apps::new_app();
     a.comment_prefs.set_part_opacity(CommentTool::Rectangle, Some(0.3), None);
     a.comment_prefs.set_part_opacity(CommentTool::TextBox, Some(0.2), Some(1.0));
     a.comment_prefs.set_part_opacity(CommentTool::Line, Some(0.5), Some(0.5));
-    let mut b = crate::control::new_app();
+    let mut b = crate::support::apps::new_app();
     b.apply_settings(&a.settings_snapshot());
     let parts = |app: &HaloPdfApp, tool| {
         let s = app.comment_prefs.style(tool);
@@ -1318,7 +1318,7 @@ fn dropping_a_pdf_on_the_window_opens_it() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -1346,7 +1346,7 @@ fn dropping_an_open_pdf_again_focuses_its_tab() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -1369,13 +1369,13 @@ fn a_file_dropped_on_the_page_grid_is_read_from_disk_and_inserted() {
     let dir = std::env::temp_dir().join(format!("halopdf-grid-drop-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("dropped.pdf");
-    let setup = crate::control::new_app();
+    let setup = crate::support::apps::new_app();
     let pdf = setup.session.create_from_text("dropped", "from disk").unwrap();
     std::fs::write(&path, pdf.as_slice()).unwrap();
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             let grid = app.session.create_from_text("grid", "one page").unwrap();
             app.open_bytes(&egui::Context::default(), "grid.pdf", None, grid.to_vec()).unwrap();
@@ -1409,7 +1409,7 @@ fn pdfs_dropped_on_the_combine_tab_join_its_list() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -1442,7 +1442,7 @@ fn a_folder_dropped_on_the_combine_tab_adds_its_pdfs() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -1463,7 +1463,7 @@ fn combine_tab_with_one_file() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app
         }
@@ -1683,11 +1683,11 @@ fn an_open_finishing_after_combine_keeps_the_combine_tab() {
 fn default_workspace_mode_persists_and_tolerates_invalid_settings() {
     use halopdf_ui_egui::Mode;
     for mode in [Mode::AllTools, Mode::Read, Mode::Edit, Mode::Convert, Mode::Sign] {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.default_mode = mode;
         app.set_option(&egui::Context::default(), "mode", "sign").unwrap();
-        let mut restored = crate::control::new_app();
+        let mut restored = crate::support::apps::new_app();
         restored.set_option(&egui::Context::default(), "language", "en").unwrap();
         restored.apply_settings(&app.settings_snapshot());
         assert_eq!(restored.default_mode, mode);
@@ -1695,7 +1695,7 @@ fn default_workspace_mode_persists_and_tolerates_invalid_settings() {
         assert_eq!(restored.mode, mode, "session override must not be persisted");
     }
     for json in ["{}", "{not json", r#"{"default_mode": null}"#, r#"{"default_mode": 5}"#, r#"{"default_mode": "unknown"}"#] {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         app.apply_settings(&halopdf_ui_egui::settings::import_json(json).0);
         assert_eq!(app.default_mode, Mode::AllTools);
@@ -1717,7 +1717,7 @@ fn default_workspace_mode_persists_and_tolerates_invalid_settings() {
 #[test]
 fn newly_opened_pdfs_use_the_default_workspace() {
     use halopdf_ui_egui::{LeftPanel, Mode};
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.apply_settings(&halopdf_ui_egui::settings::import_json(r#"{"default_mode": "edit"}"#).0);
     app.open_bytes(&egui::Context::default(), "first.pdf", None, FIXTURE.to_vec()).unwrap();
@@ -1741,7 +1741,7 @@ fn explicit_mode_overrides_default_before_and_after_open() {
     use halopdf_ui_egui::Mode;
     for before in [false, true] {
         for (value, mode) in [("all", Mode::AllTools), ("read", Mode::Read), ("edit", Mode::Edit), ("convert", Mode::Convert), ("sign", Mode::Sign)] {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.default_mode = Mode::Read;
             if before {
@@ -1781,14 +1781,14 @@ fn preferences_choose_animation_effects_and_the_choice_is_saved() {
     }
     let saved = serde_json::to_string(&h.state().settings_snapshot()).unwrap();
     assert!(saved.contains(r#""animation_effects":"off""#), "{saved}");
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.apply_settings(&serde_json::from_str::<halopdf_ui_egui::settings::HaloPdfSettings>(&saved).unwrap());
     assert_eq!(restored.animation_effects, MotionChoice::Off);
     // Settings from an earlier release (the flat JSON object) are untrusted: an unknown name leaves the system choice.
-    let mut legacy = crate::control::new_app();
+    let mut legacy = crate::support::apps::new_app();
     legacy.apply_settings(&halopdf_ui_egui::settings::import_json(r#"{"animation_effects":"off"}"#).0);
     assert_eq!(legacy.animation_effects, MotionChoice::Off);
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&halopdf_ui_egui::settings::import_json(r#"{"animation_effects":"sideways"}"#).0);
     assert_eq!(fresh.animation_effects, MotionChoice::System);
     // The control channel and the command line take the same three names.
@@ -1801,7 +1801,7 @@ fn preferences_choose_animation_effects_and_the_choice_is_saved() {
 #[test]
 fn explicit_mode_preserves_independent_tool_and_panel_options() {
     use halopdf_ui_egui::LeftPanel;
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.set_option(&egui::Context::default(), "tool", "export").unwrap();
     app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1817,7 +1817,7 @@ fn explicit_mode_preserves_independent_tool_and_panel_options() {
 fn opening_a_pdf_keeps_a_closed_left_panel_and_the_chosen_tool() {
     use halopdf_ui_egui::{LeftPanel, Mode};
     // `--left closed` without `--mode`, default workspace Edit: the panel stays closed.
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.default_mode = Mode::Edit;
     app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1825,7 +1825,7 @@ fn opening_a_pdf_keeps_a_closed_left_panel_and_the_chosen_tool() {
     assert_eq!(app.mode, Mode::Edit);
     assert!(!app.left_open());
     // Default All Tools: opening another PDF leaves the tool panel the user picked.
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.set_option(&egui::Context::default(), "tool", "export").unwrap();
     app.open_bytes(&egui::Context::default(), "first.pdf", None, FIXTURE.to_vec()).unwrap();
@@ -2365,7 +2365,7 @@ fn a_file_opened_again_shows_its_last_view() {
     let v = &h.state().views[0];
     assert_eq!((v.current(), v.fit(), v.view.display, v.view.continuous, v.view.cover), (0, Fit::Width, PageDisplay::Single, true, false));
     // Garbage in the settings is ignored, a usable entry among it is kept.
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.apply_settings(&halopdf_ui_egui::settings::import_json(&format!(
         r#"{{"restore_last_view": "yes", "last_views": [5, {{"path": ""}}, {{"path": "{}", "page": -1, "zoom": "huge", "display": "single"}}, {{"path": "{}", "page": 1, "zoom": "fit-page", "display": "two-up"}}]}}"#,
         path.replace('\\', "/"),
@@ -2505,7 +2505,7 @@ fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::polic
         let spec = craft::ui::InstallSpec::new(Default::default(), std::sync::Arc::new(craft::window::system::NoWindows)).frame(frame);
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN)).unwrap();
         set_os(&cc.egui_ctx, os);
-        crate::control::new_app()
+        crate::support::apps::new_app()
     });
     h.run_steps(6);
     // The tab strip comes with the first document.

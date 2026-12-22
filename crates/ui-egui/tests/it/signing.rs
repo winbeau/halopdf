@@ -57,7 +57,7 @@ fn harness_with(dir: std::path::PathBuf, pdf: &'static [u8]) -> Harness<'static,
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(files);
+            let mut app = crate::support::apps::app_with_files(files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "contract.pdf", None, pdf.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -317,7 +317,7 @@ fn verify_dirty_snapshot_close(h: &mut Harness<'static, HaloPdfApp>) {
 fn assert_trust_and_id_persist(h: &Harness<'static, HaloPdfApp>) {
     // Trusted certificates and the ID list persist.
     let saved = h.state().settings_snapshot();
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.set_option(&egui::Context::default(), "language", "en").unwrap();
     fresh.apply_settings(&saved);
     assert_eq!((fresh.digital_ids.len(), fresh.session.trusted_certificates().len()), (1, 1));
@@ -378,7 +378,7 @@ fn save_as_keeps_a_signed_document_incremental() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(app_files);
+            let mut app = crate::support::apps::app_with_files(app_files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "contract.pdf", None, bytes).expect("opens");
             app.session.set_trusted_certificates(vec![cert]);
@@ -436,7 +436,7 @@ fn save_as_appends_to_a_document_whose_field_walk_passes_a_signature_over() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::app_with_files(app_files);
+            let mut app = crate::support::apps::app_with_files(app_files);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "form.pdf", None, bytes).expect("opens");
             app
@@ -611,7 +611,7 @@ fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {
     let signed = std::fs::read(dir.join("contract_signed.pdf")).unwrap();
     assert!(signed.windows(6).any(|w| w == b"/Image"), "the image is embedded");
     assert_eq!(s.session.get(s.views[0].id).unwrap().signatures.iter().filter(|x| x.signed).count(), 2);
-    let mut fresh = crate::control::new_app();
+    let mut fresh = crate::support::apps::new_app();
     fresh.apply_settings(&s.settings_snapshot());
     assert_eq!(fresh.sign_graphic, SignGraphic::Image(image));
     // A saved choice that can't be read back falls back to the name.
@@ -679,7 +679,7 @@ fn the_signature_labels_follow_the_interface_language() {
 
 #[test]
 fn os_store_identities_are_not_persisted() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     for path in ["windows:Store signer", "keychain:Store signer", "file-id.p12"] {
         app.digital_ids.push(halopdf_ui_egui::DigitalIdEntry {
@@ -697,7 +697,7 @@ fn os_store_identities_are_not_persisted() {
     let ids = &settings["signature"]["digital_ids"];
     assert_eq!(ids.as_array().unwrap().len(), 1);
     assert_eq!(ids[0]["path"], "file-id.p12");
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.set_option(&egui::Context::default(), "language", "en").unwrap();
     restored.apply_settings(&saved);
     assert_eq!(restored.digital_ids.len(), 1);

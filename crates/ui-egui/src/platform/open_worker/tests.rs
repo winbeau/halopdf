@@ -6,17 +6,14 @@
 //! PLAN: the password dialog's labels ("Password", "Open", "Cancel") and the link prompt's "Allow"
 //! are assumed.
 
-use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
-use craft::automation::{ControlChannel, ControlRequest};
 use craft::host::{AppInfo, Host, ManualJobs, Picked, ScriptedFiles, Wake};
 use craft::platform::clipboard::{Clipboard, SystemClipboard};
 use craft::platform::open::{FileIntake, IntakeSender};
 use craft::platform::watch::FileWatch;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
-use serde_json::{Value, json};
 
 use crate::canvas::PageDisplay;
 use crate::{AppServices, HaloPdfApp};
@@ -80,13 +77,12 @@ impl Drop for TempFile {
     }
 }
 
-/// The app in a window, with its held jobs and picks, the OS intake and the control channel.
+/// The app in a window, with its held jobs and picks and the OS intake.
 struct Rig {
     h: Harness<'static, HaloPdfApp>,
     jobs: Arc<ManualJobs>,
     files: Arc<ScriptedFiles>,
     intake: IntakeSender,
-    control: Sender<ControlRequest>,
 }
 
 impl Rig {
@@ -94,21 +90,19 @@ impl Rig {
     fn new() -> Self {
         let jobs = Arc::new(ManualJobs::new());
         let files = Arc::new(ScriptedFiles::held());
-        let (control, rx) = std::sync::mpsc::channel();
         let (intake, sender) = FileIntake::new(Wake::none());
-        let parts = Mutex::new(Some((rx, intake)));
+        let parts = Mutex::new(Some(intake));
         let (host_jobs, host_files) = (jobs.clone(), files.clone());
         let mut h = Harness::builder().with_size(egui::vec2(1000.0, 700.0)).build_eframe(move |cc| {
             crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
             {
-                let (rx, intake) = parts.lock().expect("setup slot").take().expect("built once");
+                let intake = parts.lock().expect("setup slot").take().expect("built once");
                 let host =
                     Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(host_jobs.clone()).files(host_files.clone()).build();
                 let clipboard = Clipboard::new(SystemClipboard::new());
                 let services = AppServices::new(Wake::none(), clipboard, None, None, intake, FileWatch::new(Wake::none()).inline());
                 let mut app = HaloPdfApp::with_host(Arc::new(host), services);
                 app.set_option(&cc.egui_ctx, "language", "en").expect("language preference");
-                app.attach_control(ControlChannel::new(rx), None);
                 app.open_bytes(&egui::Context::default(), "existing.pdf", None, fixture(3)).expect("existing document");
                 app
             }
@@ -120,7 +114,7 @@ impl Rig {
             jobs.run_all();
             h.run_steps(2);
         }
-        Self { h, jobs, files, intake: sender, control }
+        Self { h, jobs, files, intake: sender }
     }
 
     /// The app with no document open.
@@ -129,18 +123,6 @@ impl Rig {
         rig.h.state_mut().close_tab(0);
         rig.h.run_steps(2);
         rig
-    }
-
-    fn request(&mut self, method: &str, params: Value) -> Value {
-        let (request, reply) = ControlRequest::new(method, params);
-        self.control.send(request).expect("the control channel is open");
-        for _ in 0..5 {
-            self.h.step();
-            if let Ok(reply) = reply.try_recv() {
-                return reply.get("result").cloned().unwrap_or(reply);
-            }
-        }
-        panic!("{method} was not answered while a job was held");
     }
 
     /// Runs the next open, including any unrelated host jobs queued ahead of it, and shows its result.
@@ -219,11 +201,11 @@ impl Rig {
 }
 
 #[test]
-fn open_prepare_keeps_control_and_existing_tabs_live_until_atomic_commit() {
+fn open_prepare_keeps_existing_tabs_live_until_atomic_commit() {
     let mut rig = Rig::new();
-    let file = TempFile::new("control", "pdf", &fixture(2));
-    let reply = rig.request("ui.open", json!({ "path": file.path() }));
-    assert_eq!(reply["pending"], true);
+    let file = TempFile::new("prepare", "pdf", &fixture(2));
+    assert!(matches!(rig.h.state_mut().open_path(&file.path()), crate::OpenOutcome::Pending));
+    rig.h.step();
     assert_eq!(rig.jobs.waiting(), 1);
     let opening_label = format!("Opening {}…", file.name());
     assert_eq!(rig.h.state().opening_notice.as_ref().map(|notice| notice.label.as_str()), Some(opening_label.as_str()));
@@ -239,11 +221,12 @@ fn open_prepare_keeps_control_and_existing_tabs_live_until_atomic_commit() {
     }
     assert_eq!(rig.h.state().opening_notice.as_ref().map(|notice| notice.label.as_str()), Some(opening_label.as_str()));
 
-    let state = rig.request("ui.state", json!({}));
-    assert_eq!(state["documents"].as_array().map(Vec::len), Some(1));
-    assert_eq!(state["documents"][0]["name"], "existing.pdf");
-    assert_eq!(state["pending_opens"].as_array().map(Vec::len), Some(1));
-    rig.request("ui.command", json!({ "id": "page.insert_blank" }));
+    assert_eq!(rig.tabs(), 1);
+    assert!(rig.has_doc("existing.pdf"));
+    assert_eq!(rig.h.state().pending_opens.len(), 1);
+    let ctx = rig.h.ctx.clone();
+    assert!(rig.h.state_mut().execute(&ctx, "page.insert_blank"));
+    rig.h.run_steps(2);
     let app = rig.h.state();
     assert_eq!(app.session.get(app.views[0].id).expect("existing tab").info.pages.len(), 4);
     assert_eq!(rig.tabs(), 1, "prepared state is not visible in the session");

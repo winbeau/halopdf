@@ -40,7 +40,7 @@ fn image_import_dialog_chooses_dpi_and_cancels() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.begin_image_import(&cc.egui_ctx, vec![("scan.png".into(), png())]);
             app
@@ -84,7 +84,7 @@ fn image_import_dialog_chooses_dpi_and_cancels() {
 
 #[test]
 fn opening_images_and_text_converts_them_to_new_pdfs() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.open_bytes(&egui::Context::default(), "photo.png", Some("/tmp/photo.png".into()), png()).unwrap();
     app.open_bytes(&egui::Context::default(), "notes.txt", None, b"first line\nsecond line".to_vec()).unwrap();
@@ -145,7 +145,7 @@ fn reduce_file_size_saves_nothing_when_the_file_is_already_small() {
 #[test]
 fn clipboard_images_and_text_become_new_pdfs() {
     use halopdf_ui_egui::Clip;
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     app.create_from_clip(Clip::Image { width: 40, height: 20, rgba: [10u8, 20, 30, 255].repeat(40 * 20) }).unwrap();
     app.create_from_clip(Clip::Text("Pasted\nlines".into())).unwrap();
@@ -198,7 +198,7 @@ fn the_pdf_optimizer_dialog_picks_a_preset() {
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "notes.txt", None, b"lorem ipsum".to_vec()).unwrap();
             app
@@ -345,7 +345,7 @@ fn multiple_files_that_cannot_be_converted_open_nothing() {
 
 #[test]
 fn multiple_files_past_a_thousand_are_all_used() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.set_option(&egui::Context::default(), "language", "en").unwrap();
     let pdf = app.session.create_from_text("a", "from a pdf").unwrap();
     let files: Vec<(String, Vec<u8>)> = (0..1001).map(|i| (format!("f{i}.pdf"), pdf.to_vec())).collect();
@@ -361,9 +361,9 @@ fn multiple_files_past_a_thousand_are_all_used() {
 #[test]
 fn a_blank_page_is_on_the_system_regions_paper() {
     use halopdf_ui_egui::paper::Paper;
-    assert_eq!(crate::control::new_app().blank_paper, Paper::system());
+    assert_eq!(crate::support::apps::new_app().blank_paper, Paper::system());
     for paper in [Paper::A4, Paper::Letter] {
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.blank_paper = paper;
         assert!(app.execute(&egui::Context::default(), "create.blank"));
         let docs = app.session.docs();

@@ -8,7 +8,7 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             setup(&mut app);
             app
@@ -69,7 +69,7 @@ fn embedded_mode_hides_community_links_and_discord_button() {
 
 #[test]
 fn set_option_embedded_configures_flag() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     let ctx = egui::Context::default();
     assert!(!app.embedded);
     app.set_option(&ctx, "embedded", "true").unwrap();
