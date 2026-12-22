@@ -183,9 +183,10 @@ fn resolved_rotation(doc: &Document, attrs: &Dict) -> i64 {
 fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeError> {
     let root = pages_root(doc)?;
     for (page, inherited) in order {
-        let settled = doc.get_without_piece_info(*page).as_dict().is_some_and(|d| {
-            d.get(b"Parent") == Some(&Object::Ref(root)) && INHERITABLE.iter().all(|k| d.contains(k) || !inherited.contains(k))
-        });
+        let settled = doc
+            .get_without_piece_info(*page)
+            .as_dict()
+            .is_some_and(|d| d.get(b"Parent") == Some(&Object::Ref(root)) && INHERITABLE.iter().all(|k| d.contains(k) || !inherited.contains(k)));
         if settled {
             continue;
         }
