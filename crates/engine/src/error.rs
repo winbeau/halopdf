@@ -71,6 +71,10 @@ pub enum EditError {
     Signed,
     #[error("this is a dynamic XFA form, which HaloPDF can't fill in or change")]
     UnsupportedForm,
+    /// Pages are missing from the document and would be from the file: the user is to be asked
+    /// ([`crate::Session::accept_missing_pages`]).
+    #[error("{0}")]
+    MissingPages(crate::PagesMissing),
     #[error("{0}")]
     Invalid(String),
 }

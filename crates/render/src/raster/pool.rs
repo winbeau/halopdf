@@ -318,6 +318,32 @@ impl RenderPool {
         Self::with_mode(bytes, 0, config, true)
     }
 
+    /// What this pool reads as the content of each page. The file is opened once for both: whoever
+    /// needs it first opens it for the other.
+    pub fn contents(&self) -> crate::PageContents {
+        let (bytes, password) = (self.bytes.clone(), self.config.password.clone());
+        let open = move || parse(&bytes, password.as_deref());
+        #[cfg(not(target_arch = "wasm32"))]
+        if !self.is_inline() {
+            let shared = self.shared.clone();
+            return crate::PageContents::new(move || {
+                let counted = || {
+                    shared.stats.parser_builds.fetch_add(1, Ordering::Relaxed);
+                    open()
+                };
+                // An edit replaces the pool, and may do so before this is asked anything.
+                let gone = || lock(&shared.stop).iter().all(|stopped| stopped.load(Ordering::Acquire));
+                match shared.parser.acquire(counted, gone) {
+                    Some(Some(pdf)) => Some(pdf),
+                    Some(None) if !gone() => None,
+                    // The workers each opened their own after one of them failed on a page.
+                    _ => counted().map(Arc::new),
+                }
+            });
+        }
+        crate::PageContents::new(move || open().map(Arc::new))
+    }
+
     /// `true` when rendering happens on the caller's thread (no worker threads available).
     pub fn is_inline(&self) -> bool {
         self.inline.is_some()

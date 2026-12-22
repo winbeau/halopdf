@@ -140,6 +140,7 @@ impl Run {
     fn save(&self, s: &mut Session, id: DocId, name: &str) -> Result<Arc<Vec<u8>>, Outcome> {
         let bytes = s.save_bytes(id).map_err(|e| match e {
             EditError::Invalid(why) => Refused(why),
+            EditError::MissingPages(why) => Refused(why.to_string()),
             e => Wrong(format!("save: {e}")),
         })?;
         s.check_save(id, &bytes).map_err(|e| Wrong(format!("check before writing: {e}")))?;

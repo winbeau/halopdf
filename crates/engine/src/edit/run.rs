@@ -520,6 +520,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             let src = crate::sources::open_source_into(name, bytes, doc)?;
             check_source(name, &src, Some(src_pages))?;
             halopdf_organize::replace_pages(doc, pages, &src, src_pages)?;
+            crate::page_damage::replaced(doc, pages)?;
         }
         Edit::SetPageBox { pages, which, spec } => halopdf_organize::set_page_box(doc, pages, *which, *spec)?,
         Edit::SetTransition { pages, spec } => halopdf_organize::set_transition(doc, pages, spec)?,

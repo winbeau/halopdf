@@ -58,6 +58,8 @@ pub type Optimized = (Arc<Vec<u8>>, OptimizeReport);
 /// What an optimization needs, independent of the session.
 pub struct OptimizeJob {
     cos: halopdf_cos::Document,
+    /// See [`Session::accept_missing_pages`].
+    missing_accepted: bool,
     settings: optimize::Settings,
     discard: Vec<Hidden>,
     opts: SaveOptions,
@@ -74,6 +76,7 @@ impl Session {
         let editor = doc.editor.as_ref().ok_or_else(|| EditError::ReadOnly(doc.read_only_reason.clone().unwrap_or_default()))?;
         Ok(OptimizeJob {
             cos: editor.cos.clone(),
+            missing_accepted: doc.missing_accepted,
             settings: settings.clone(),
             discard: discard.to_vec(),
             opts: SaveOptions {
@@ -94,11 +97,11 @@ impl OptimizeJob {
     }
 
     fn work(self, progress: &mut dyn FnMut(OptimizeStage) -> bool) -> Result<Optimized, EditError> {
-        let OptimizeJob { cos, settings, discard, opts } = self;
+        let OptimizeJob { cos, missing_accepted, settings, discard, opts } = self;
         // Like every file written, without the values of Password-flag fields (#3926, #3944).
-        let mut cos = writable(&cos)?.into_owned();
+        let cos = writable(&cos)?;
         // Before the long work, which ends in a full rewrite.
-        Session::check_page_content(&cos, None)?;
+        let mut cos = Session::complete(&cos, true, missing_accepted)?.into_owned();
         let mut step = |stage| if progress(stage) { Ok(()) } else { Err(EditError::Cancelled) };
         let discarded = if discard.is_empty() {
             Vec::new()
