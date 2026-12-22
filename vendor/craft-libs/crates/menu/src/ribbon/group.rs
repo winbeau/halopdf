@@ -31,6 +31,12 @@ const COLLAPSED_ARROW: craft_ui::controls::disclosure::DisclosureGlyph = craft_u
 /// The levels a group shows at, widest first: the order the row's levelled units report their widths in.
 pub(super) const LEVELS: [GroupLevel; 3] = [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed];
 
+/// The levels the groups of a row step through together as it narrows. The groups that give way first
+/// ([`RibbonGroup::first_to_shrink`]) reach their last level before any other group leaves its first.
+const STEPS: [GroupLevel; 5] = [GroupLevel::Full, GroupLevel::Full, GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed];
+const FIRST_STEPS: [GroupLevel; 5] =
+    [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed, GroupLevel::Collapsed, GroupLevel::Collapsed];
+
 /// A group of the ribbon: a title, an icon for its collapsed form, and an optional launcher. Each
 /// group sets its `GroupLevel` for its content; groups are access nodes (role group, named by
 /// their title), and a collapsed group opens a popover.
@@ -40,17 +46,26 @@ pub struct RibbonGroup<'a> {
     title: Label,
     icon: IconSpec<'a>,
     launcher: Option<CommandRef>,
+    /// Whether the group gives way before the others.
+    first: bool,
 }
 
 impl<'a> RibbonGroup<'a> {
     /// A group identified by `key`, titled `title`, with `icon` on its collapsed button.
     pub fn new(key: impl Hash, title: impl Into<Label>, icon: IconSpec<'a>) -> Self {
-        RibbonGroup { key: key_salt(&key), title: title.into(), icon, launcher: None }
+        RibbonGroup { key: key_salt(&key), title: title.into(), icon, launcher: None, first: false }
     }
 
     /// The command of the group's dialog launcher.
     pub fn launcher(mut self, command: impl Into<CommandRef>) -> Self {
         self.launcher = Some(command.into());
+        self
+    }
+
+    /// Shrinks and collapses this group before any other group of the row gives way: a gallery, whose tiles are samples
+    /// of what its drop-down holds.
+    pub fn first_to_shrink(mut self) -> Self {
+        self.first = true;
         self
     }
 
@@ -154,26 +169,29 @@ impl<'a> RibbonGroup<'a> {
     }
 
     /// The group as the row shows it at `level`: one container `id`, a group node named by the title (a labelled
-    /// `Stack` reports `Role::GROUP`), holding the body and the separator after it. The group fills the height of the
+    /// `Stack` reports `Role::GROUP`), holding the body and, after another group, the separator before it. The group fills the height of the
     /// row's line: the tallest group's content and title, at least the row's least height (`Ribbon`'s row). The
     /// separator fills the group's height. The node is a stack around the row of body and separator, so a group never
     /// sets the line its neighbours sit on: an open group stands at the row's top, and a collapsed group's button sits
     /// in the middle of its height. Returns the rect it took.
-    fn unit(&self, ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui), level: GroupLevel, room: &TitleRoom) -> Rect {
+    fn unit(&self, ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui), (level, leads): (GroupLevel, bool), room: &TitleRoom) -> Rect {
         Stack::new()
             .id(id)
             .label(self.title.clone())
             .sizing(Sizing::FillHeight)
             .show(ui, |ui, _| {
                 Row::new().sizing(Sizing::FillHeight).show(ui, |ui, _| {
+                    // Between two groups, so none stands before the first or after the last. Untitled groups stand apart
+                    // by short separators that clear the card's top and foot.
+                    if !leads {
+                        let inset = if room.icons.untitled { room.separator_inset } else { 0.0 };
+                        Divider::vertical().inset(inset).show(ui);
+                    }
                     if level == GroupLevel::Collapsed {
                         self.collapsed(ui, add, room.icons);
                     } else {
                         self.open(ui, add, room);
                     }
-                    // Untitled groups stand apart by short separators that clear the card's top and foot.
-                    let inset = if room.icons.untitled { room.separator_inset } else { 0.0 };
-                    Divider::vertical().inset(inset).show(ui);
                 });
             })
             .output
@@ -206,8 +224,17 @@ impl RibbonRow<'_> {
         let mut shown = None;
         let separator_inset = craft_ui::contract::Gap::Stack.points(self.ui);
         let room = TitleRoom { line: self.title_line, icons: self.icons, launcher: self.launcher.clone(), separator_inset };
-        levelled_unit(self.ui, id, LEVELS.len(), |ui, at| {
-            let level = LEVELS.get(at).copied().unwrap_or(GroupLevel::Collapsed);
+        let steps = if group.first { FIRST_STEPS } else { STEPS };
+        let leads = std::mem::replace(&mut self.leads, false);
+        // The level the last run showed and what it took: a measuring sweep runs every step in order, and a step at the
+        // level of the one before takes the same room without running the group again.
+        let mut measured: Option<(GroupLevel, Vec2)> = None;
+        levelled_unit(self.ui, id, steps.len(), |ui, at| {
+            let level = steps.get(at).copied().unwrap_or(GroupLevel::Collapsed);
+            if let Some((_, took)) = measured.filter(|(last, _)| *last == level) {
+                craft_ui::layout::place_in_flow(ui, took);
+                return;
+            }
             // A ribbon's controls take the ribbon's look: flat buttons, fields as long as the ribbon's.
             let rect = with_env(
                 ui,
@@ -216,8 +243,9 @@ impl RibbonRow<'_> {
                     overrides.values.set(ControlPlace::Ribbon);
                     overrides.values.set(room.icons);
                 },
-                |ui| group.unit(ui, id, &mut add, level, &room),
+                |ui| group.unit(ui, id, &mut add, (level, leads), &room),
             );
+            measured = Some((level, rect.size()));
             shown = Some(rect);
         });
         if let Some(rect) = shown {

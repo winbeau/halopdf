@@ -973,7 +973,8 @@ fn home_selected_bar(ui: &mut Ui, row: Rect) {
 }
 
 fn home_drop_look(tokens: &Tokens) -> VariantLook {
-    let mut look = Variant::SECONDARY.resolve(tokens).radius(RadiusStep::Control);
+    // Outlined whatever a plain button looks like: on the bare surround a light fill alone is hardly seen.
+    let mut look = Variant::look(Emphasis::Outline, Tone::Neutral).resolve(tokens).radius(RadiusStep::Control);
     if let Some(edge) = &mut look.edge {
         edge.rest = home_edge(tokens);
     }

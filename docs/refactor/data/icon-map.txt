@@ -35,8 +35,7 @@
 插入	书签	bookmark
 插入	附件	attach
 插入	批注	comment_add
-插入	页眉	document_header
-插入	页脚	document_footer
+插入	页眉和页脚	document_header_footer
 插入	页码	document_page_number
 插入	贝茨编号	-
 插入	水印	-
@@ -135,7 +134,7 @@
 窗口与窗格	在访达中显示	folder_arrow_right
 窗口与窗格	自定义	options
 
-# Every icon name the code uses today -> its replacement; "own:" is a file in docs/refactor/icons
+# Every icon name the code uses today -> its replacement; "own:" is a file in assets/icons/own, or for "conv-" in docs/refactor/icons
 a-large-small	text_font_size
 accessibility	accessibility
 arrow-up-right	arrow_up_right
@@ -279,7 +278,7 @@ square	square
 square-dashed-mouse-pointer	select_object
 square-terminal	window_console
 squares-subtract	subtract_square
-stamp	own:own-stamp
+stamp	own:stamp
 sticky-note	note
 tag	tag
 template	document_landscape_split

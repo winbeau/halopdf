@@ -352,7 +352,7 @@ fn groups_row(ui: &mut Ui, room: &RowRoom, body: &mut dyn FnMut(&mut RibbonRow<'
         // The groups start a regular pad in from the row's start edge, as the old ribbon's did.
         craft_ui::layout::place_in_flow(ui, Vec2::new(room.start, 0.0));
         let (title_line, icons, launcher) = (room.title_line, room.icons, room.launcher.clone());
-        let mut row = RibbonRow { ui, base: room.base, groups: Vec::new(), title_line, icons, launcher };
+        let mut row = RibbonRow { ui, base: room.base, groups: Vec::new(), leads: true, title_line, icons, launcher };
         body(&mut row);
         row.groups
     });
@@ -482,6 +482,8 @@ pub struct RibbonRow<'a> {
     base: Id,
     /// The rect of each group this run of the row showed, in order: the units the edge chevrons step by.
     groups: Vec<Rect>,
+    /// Whether the next group is the first of the row, which no separator stands before.
+    leads: bool,
     /// The height of every group's title line, the launcher's side: one line of the caption role.
     title_line: f32,
     /// The icon sides of the groups' buttons (`Ribbon::icons`).

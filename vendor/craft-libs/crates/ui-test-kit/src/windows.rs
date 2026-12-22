@@ -255,6 +255,8 @@ pub struct Windows {
     /// The installed context.
     pub ctx: Context,
     root_info: RefCell<ViewportInfo>,
+    /// The root values every frame is given.
+    root_env: RefCell<RootEnv>,
 }
 
 impl Default for Windows {
@@ -283,7 +285,7 @@ impl Windows {
         COMMANDS.with(|kept| kept.borrow_mut().clear());
         BUILDERS.with(|kept| kept.borrow_mut().clear());
         NOW.with(|now| now.set(0.0));
-        Windows { ctx, root_info: RefCell::new(ViewportInfo::default()) }
+        Windows { ctx, root_info: RefCell::new(ViewportInfo::default()), root_env: RefCell::new(RootEnv::default()) }
     }
 
     /// The window facts child passes report from now on.
@@ -300,6 +302,11 @@ impl Windows {
     /// The window facts the root viewport reports from now on.
     pub fn root_info(&self, info: ViewportInfo) {
         *self.root_info.borrow_mut() = info;
+    }
+
+    /// The root values (the interface direction, the app's own values) every following frame is given.
+    pub fn root_env(&self, root: RootEnv) {
+        *self.root_env.borrow_mut() = root;
     }
 
     /// One frame: `root` events go to the root viewport, `child` events to the child's next pass. Returns the
@@ -325,7 +332,7 @@ impl Windows {
         let root_hovered = hovered.clone();
         CHILD_FILES.with(|files| *files.borrow_mut() = (hovered, dropped));
         TREES.with(|kept| kept.borrow_mut().clear());
-        set_input(&self.ctx, FrameInput::new(RootEnv::default()));
+        set_input(&self.ctx, FrameInput::new(self.root_env.borrow().clone()));
         let mut input = RawInput {
             screen_rect: Some(Rect::from_min_size(Pos2::ZERO, ROOT_SIZE)),
             events: root,

@@ -57,6 +57,43 @@
 	{name}: Click to expand	{name}：单击展开
 	Split view documents	拆分视图中的文档
 
+# The ribbon.
+ribbon tab	Home	开始
+	Compress	压缩
+	Organize	整理
+	One page	单页
+	Two pages	双页
+	Scrolling	连续
+	Fit width	适合宽度
+	Fit page	适合页面
+	Full screen	全屏
+	Navigation pane	导航窗格
+	From file	从文件
+	Insert pages from a file	从文件插入页面
+	Illustrations	插图
+	Add text to the page	在页面上添加文字
+	More of {name}	更多：{name}
+	Ready-made comments	常用批注
+	Yellow highlight	黄色高亮
+	Green highlight	绿色高亮
+	Blue highlight	蓝色高亮
+	Pink highlight	粉色高亮
+	Red underline	红色下划线
+	Green underline	绿色下划线
+	Red strikethrough	红色删除线
+	Green strikethrough	绿色删除线
+	Approved stamp	“已批准”图章
+	Draft stamp	“草稿”图章
+	Confidential stamp	“机密”图章
+	Final stamp	“最终”图章
+	Not approved stamp	“未批准”图章
+	Void stamp	“作废”图章
+	Increase font size	增大字号
+	Decrease font size	减小字号
+	{n} pt	{n} 磅
+	Choose Edit text and click the text to format, or select added text	先点“编辑文本”再单击要设置格式的文字，或选中添加的文字
+	This isn't available for the selected text yet	所选文字暂不支持此项
+
 # Damaged pages.
 	Page {n} is damaged: part of its content can't be read and may be missing or drawn wrongly.	第 {n} 页已损坏：部分内容无法读取，可能缺失或显示有误。
 	Page {n} is damaged: its content can't be read, so it looks blank.	第 {n} 页已损坏：内容无法读取，因此显示为空白。

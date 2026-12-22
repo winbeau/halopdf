@@ -31,6 +31,9 @@ use crate::HaloPdfApp;
 use crate::content_ui::TextDraft;
 use crate::edit_text_ui::{Extras, LineEditor, SelectionFormatting};
 
+#[path = "format_text_ui/ribbon.rs"]
+pub(crate) mod ribbon;
+
 /// A font picked in the font row. The caller applies it, since keeping the paragraph's own font
 /// also means restoring the family it started with.
 #[derive(Clone, Debug, PartialEq)]
@@ -196,6 +199,63 @@ impl Target {
             Target::Added { .. } | Target::Armed(_) => None,
         }
     }
+}
+
+/// What Format text formats now, with what its controls need to show it.
+pub(crate) struct Current {
+    /// The view it is in.
+    pub view: usize,
+    pub target: Target,
+    /// The selection's formatting, for an open paragraph.
+    pub fmt: Option<SelectionFormatting>,
+    /// The fonts of its page, by resource and face.
+    pub sources: Vec<(String, String)>,
+}
+
+/// What Format text formats now: the paragraph open in the editor, the added text being typed, the added text selected,
+/// or, while Add text is armed, the style the next text gets. `None` when there is no text to format.
+pub(crate) fn current(app: &HaloPdfApp) -> Option<Current> {
+    let armed = app.quick_tool == crate::QuickTool::AddText;
+    let page_fonts = |view: usize, page: usize, choice_only: bool| -> Vec<(String, String)> {
+        let fonts = app.views.get(view).and_then(|v| app.session.get(v.id)).map(|d| d.text_editor_fonts(page)).unwrap_or_default();
+        fonts.into_iter().filter(|f| choice_only || !f.choice_only).map(|f| (f.resource, f.face)).collect()
+    };
+    let Some((view, id)) = app.active_ids() else {
+        let target = Target::Armed(AddedText { font_resource: None, ..app.text_style.clone() });
+        return armed.then_some(Current { view: 0, target, fmt: None, sources: Vec::new() });
+    };
+    let shown = app.views.get(view)?;
+    if let Some(mut ed) = shown.session.line_editor.clone() {
+        let sources = page_fonts(view, ed.page, true);
+        let fmt = ed.selection_formatting(&sources);
+        ed.sync_selection_look(&fmt);
+        return Some(Current { view, target: Target::Paragraph(Box::new(ed)), fmt: Some(fmt), sources });
+    }
+    if let Some(draft) = shown.session.content.draft.clone() {
+        let sources = page_fonts(view, draft.page, false);
+        return Some(Current { view, target: Target::Draft(Box::new(draft)), fmt: None, sources });
+    }
+    if let Some((page, index)) = shown.session.content.selected
+        && let Some(added) = app.session.get(id).and_then(|doc| doc.added().iter().filter(|a| a.page == page).nth(index).cloned())
+    {
+        match added.content {
+            halopdf_engine::AddedContent::Text(text) => {
+                return Some(Current { view, target: Target::Added { page, index, text }, fmt: None, sources: page_fonts(view, page, false) });
+            }
+            // A picture has a panel of its own.
+            halopdf_engine::AddedContent::Image(_) => return None,
+        }
+    }
+    if !armed {
+        return None;
+    }
+    let page = shown.current();
+    let mut style = app.text_style.clone();
+    // A document font is its page's.
+    if Some((id, page)) != app.text_font_page {
+        style.font_resource = None;
+    }
+    Some(Current { view, target: Target::Armed(style), fmt: None, sources: page_fonts(view, page, false) })
 }
 
 /// Text being typed in, for the alignment buttons: with some of it selected, they show and set the
@@ -388,13 +448,9 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, Label)> {
 /// The rows the font picker lists above the installed families, as groups of rows: `Keep source
 /// fonts` (when `keep_source`, i.e. editing an existing paragraph) and the page's fonts, then the
 /// standard three, then `Load font…`, `Reload` and what the installed-font scan found. The caller
-/// borrows each group's rows into a `HostFontGroup`.
+/// borrows each group's rows into a `HostFontGroup`. `found` is whether the scan found any; `None` while it runs.
 #[cfg(not(target_arch = "wasm32"))]
-fn font_groups(
-    sources: Option<&[(String, String)]>,
-    keep_source: bool,
-    installed: Option<&[halopdf_engine::text_fonts::FontFile]>,
-) -> Vec<Vec<HostFontRow>> {
+fn font_rows(sources: Option<&[(String, String)]>, keep_source: bool, found: Option<bool>) -> Vec<Vec<HostFontRow>> {
     let mut groups = Vec::new();
     if let Some(sources) = sources {
         let mut page = Vec::new();
@@ -414,10 +470,10 @@ fn font_groups(
             HostFontRow::action(FontPick::Load.key(), tl!("Load font…").to_string()),
             HostFontRow::action(FontPick::Reload.key(), tl!("Reload").to_string()),
         ];
-        match installed {
+        match found {
             None => more.push(HostFontRow::notice(tl!("Finding document fonts…").to_string())),
-            Some([]) => more.push(HostFontRow::notice(tl!("No openly licensed document fonts found. Load a font file.").to_string())),
-            Some(_) => {}
+            Some(false) => more.push(HostFontRow::notice(tl!("No openly licensed document fonts found. Load a font file.").to_string())),
+            Some(true) => {}
         }
         groups.push(more);
     }
@@ -513,17 +569,12 @@ fn show(
     text = text.line_spacing(v.line_spacing.unwrap_or(LineSpacing::Auto));
     #[cfg(not(target_arch = "wasm32"))]
     {
-        static EMPTY_CATALOG: std::sync::OnceLock<std::sync::Arc<craft::font_catalog::Catalog>> = std::sync::OnceLock::new();
         let keep_source = matches!(target, Target::Paragraph(_));
-        let rows = font_groups(Some(sources), keep_source, installed.map(|i| i.files.as_slice()));
+        let rows = font_rows(Some(sources), keep_source, installed.map(|i| !i.files.is_empty()));
         let groups: Vec<HostFontGroup<'_>> = rows.iter().map(|rows| HostFontGroup::new(None, rows)).collect();
         let catalog = match installed {
             Some(installed) => &installed.catalog,
-            None => EMPTY_CATALOG.get_or_init(|| {
-                let catalog = std::sync::Arc::new(craft::font_catalog::Catalog::of_files(Vec::new()));
-                let _ = catalog.families();
-                catalog
-            }),
+            None => ribbon::no_fonts(),
         };
         let source = FontPickerSource::new(catalog).host(&groups).current_host(v.font.as_ref().map(FontPick::key));
         text.font_picker(source).show(ui)
