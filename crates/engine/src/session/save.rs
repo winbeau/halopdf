@@ -50,7 +50,7 @@ impl Session {
         // Without a page tree there is no page to lose.
         let all = halopdf_organize::pages(doc).unwrap_or_default();
         let lost = all.iter().enumerate().filter(|(i, _)| chosen.as_ref().is_none_or(|c| c.contains(i))).find(|(_, page)| {
-            let page = doc.get(page.obj);
+            let page = doc.get_without_piece_info(page.obj);
             let Some(contents) = page.as_dict().and_then(|d| d.get(b"Contents")) else { return false };
             unreadable(contents) || doc.resolve(contents).as_array().is_some_and(|pieces| pieces.iter().any(unreadable))
         });
