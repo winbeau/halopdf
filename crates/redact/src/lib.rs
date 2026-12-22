@@ -249,6 +249,9 @@ pub struct Report {
     pub pages: usize,
     pub glyphs: usize,
     pub images_removed: usize,
+    /// How many of `images_removed` were only partly under a mark, and went whole because they
+    /// can't be cleared in part: what they showed outside the marks is lost, so the user has to hear of it.
+    pub images_lost: usize,
     pub images_cleared: usize,
     /// JBIG2 images, anywhere in the document, stored again (as a cleared copy is) without the
     /// `/JBIG2Globals` they shared with something this removed, so those globals leave the file.

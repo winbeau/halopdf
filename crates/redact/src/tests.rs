@@ -6509,7 +6509,179 @@ fn image_alternatives_and_masks_cannot_keep_redacted_pixels() {
         mark(&mut doc, 0, &[[10.0, 15.0, 18.0, 20.0]], "");
         let report = apply(&mut doc, None).unwrap();
         assert_no_secret(&doc, b"LEAK_");
-        assert_eq!((report.images_cleared, report.images_removed), if extra.starts_with("/Alternates") { (1, 0) } else { (0, 1) });
+        // A `/Mask` that is no stencil mask can't be told how to read: the image goes with it.
+        let whole = extra.starts_with("/Mask 8");
+        let counts = (report.images_cleared, report.images_removed, report.images_lost);
+        assert_eq!(counts, if whole { (0, 1, 1) } else { (1, 0, 0) }, "{extra}");
+        if !whole {
+            let kept = only_image(&reopen(&doc)).decoded().unwrap();
+            assert_eq!(kept, b"\0\0\0\0\0\0\0\0PUBLIC__", "{extra}: the row outside the area stays");
+        }
+    }
+}
+
+/// The image the first page now draws: redaction gives a cleared copy a name of its own.
+fn only_image(doc: &Document) -> Stream {
+    let page = halopdf_model::pages(doc).swap_remove(0);
+    let resources = doc.resolve(page.dict.get(b"Resources").unwrap());
+    let xobjects = doc.resolve(resources.as_dict().unwrap().get(b"XObject").unwrap());
+    let images: Vec<Stream> = xobjects
+        .as_dict()
+        .unwrap()
+        .iter()
+        .filter_map(|(_, r)| match &*doc.resolve(r) {
+            Object::Stream(s) => Some(s.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(images.len(), 1, "one image is drawn");
+    images.into_iter().next().unwrap()
+}
+
+/// A scanned page: paper with dark strokes, and `n` samples a pixel. Pixels in `area` (columns
+/// `x0..x1` of rows `y0..y1`) are a pattern found nowhere else.
+fn scan(w: usize, h: usize, n: usize, [x0, y0, x1, y1]: [usize; 4]) -> Vec<u8> {
+    let mut px = Vec::with_capacity(w * h * n);
+    for y in 0..h {
+        for x in 0..w {
+            let hidden = (x0..x1).contains(&x) && (y0..y1).contains(&y);
+            let v = if hidden {
+                x * 7 + y * 13
+            } else if x % 9 < 2 && y % 12 < 8 {
+                30
+            } else {
+                225 + (x + y) % 20
+            };
+            px.extend((0..n).map(|c| ((v + 3 * c) % 256) as u8));
+        }
+    }
+    px
+}
+
+fn jpeg_of(px: &[u8], w: usize, h: usize, n: usize) -> Vec<u8> {
+    let exif = (0xE1, b"Exif\0\0LEAK_THUMBNAIL".to_vec());
+    craft_jpeg::encode_baseline(px, w, h, n, 85, craft_jpeg::ChromaSubsampling::S420, &[exif]).unwrap()
+}
+
+fn jpeg_samples(data: &[u8], transform: Option<u8>) -> Vec<u8> {
+    let decoded = craft_jpeg::decode(data, &craft_jpeg::Limits::default(), transform).unwrap();
+    let craft_jpeg::Samples::U8(px) = decoded.samples else { panic!("8-bit") };
+    px
+}
+
+/// A redacted scan keeps the page around the area. Scanners store pages as JPEG, and such a page
+/// went blank as a whole: only the covered pixels may go, in the image, its Exif data included.
+#[test]
+fn a_jpeg_scan_keeps_what_is_outside_the_area() {
+    let (w, h) = (200usize, 160usize);
+    let hex = |data: &[u8]| data.iter().flat_map(|b| format!("{b:02X}").into_bytes()).chain(*b">").collect::<Vec<u8>>();
+    for (space, n) in [("/DeviceRGB", 3), ("/DeviceGray", 1), ("[/ICCBased 8 0 R]", 3)] {
+        let jpeg = jpeg_of(&scan(w, h, n, [48, 32, 112, 96]), w, h, n);
+        let before = jpeg_samples(&jpeg, None);
+        for (filter, data) in [
+            ("/Filter /DCTDecode", jpeg.clone()),
+            ("/Filter [/DCTDecode] /DecodeParms [null]", jpeg.clone()),
+            ("/Filter [/ASCIIHexDecode /DCTDecode] /DecodeParms [null << /ColorTransform 1 >>]", hex(&jpeg)),
+        ] {
+            let dict = format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace {space} /BitsPerComponent 8 {filter}");
+            let icc = stream(&format!("/N {n}"), b"");
+            // A point a pixel: columns 48 to 111 of rows 32 to 95 from the top.
+            let mut doc = one_page(b"q 200 0 0 160 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, data), icc]);
+            mark(&mut doc, 0, &[[48.25, 64.25, 111.75, 127.75]], "");
+            let report = apply(&mut doc, None).unwrap();
+            assert_eq!((report.images_cleared, report.images_removed, report.images_lost), (1, 0, 0), "{dict}");
+            let saved = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+            let image = only_image(&saved);
+            assert_eq!(image.dict.name(b"Filter"), Some(b"DCTDecode".as_slice()), "{dict}");
+            assert_eq!(image.dict.contains(b"DecodeParms"), filter.contains("ColorTransform"));
+            let after = jpeg_samples(&image.raw, None);
+            let mut outside = 0;
+            for (i, (a, b)) in before.chunks(n).zip(after.chunks(n)).enumerate() {
+                let (x, y) = (i % w, i / w);
+                if (48..112).contains(&x) && (32..96).contains(&y) {
+                    // Colour from beside the area is blended into its outermost pixels.
+                    let inner = (50..110).contains(&x) && (34..94).contains(&y);
+                    assert!(!inner || b.iter().all(|&v| v == 0), "{dict}: {x},{y} is under the mark: {b:?}");
+                } else if !(46..114).contains(&x) || !(30..98).contains(&y) {
+                    assert_eq!(a, b, "{dict}: {x},{y} is outside");
+                    outside += 1;
+                }
+            }
+            assert!(outside > 20_000);
+            for (_, object) in saved.scan_objects() {
+                let Object::Stream(s) = &*object else { continue };
+                assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw != jpeg, "the scan as it was is still in the file");
+            }
+        }
+    }
+}
+
+/// The pixels cleared in a scan drawn turned are the ones under the mark as drawn.
+#[test]
+fn a_jpeg_scan_drawn_turned_is_cleared_where_it_shows() {
+    let (w, h) = (160usize, 80usize);
+    let jpeg = jpeg_of(&scan(w, h, 1, [0, 0, 0, 0]), w, h, 1);
+    let dict = format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode");
+    // A quarter turn: image columns run up the page, rows from the left.
+    let mut doc = one_page(b"q 0 160 -80 0 80 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, jpeg.clone())]);
+    mark(&mut doc, 0, &[[0.25, 0.25, 15.75, 39.75]], "");
+    assert_eq!(apply(&mut doc, None).unwrap().images_cleared, 1);
+    let (before, after) = (jpeg_samples(&jpeg, None), jpeg_samples(&only_image(&doc).raw, None));
+    for (i, (a, b)) in before.iter().zip(&after).enumerate() {
+        let (x, y) = (i % w, i / w);
+        // x on the page is the row from the top, y the column.
+        assert_eq!(*b, if x < 40 && y < 16 { 0 } else { *a }, "{x},{y}");
+    }
+}
+
+/// A picture with a soft mask, as apps export one with transparency, keeps both outside the area;
+/// the mask, which has the outline of what was there, is cleared too.
+#[test]
+fn a_picture_with_a_soft_mask_keeps_both_outside_the_area() {
+    let (w, h) = (64usize, 64usize);
+    let jpeg = jpeg_of(&scan(w, h, 3, [0, 0, 32, 64]), w, h, 3);
+    let alpha: Vec<u8> = (0..32 * 32).map(|i| if i % 32 < 16 { b"LEAK_"[i % 5] } else { 200 }).collect();
+    let image =
+        format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /SMask 8 0 R");
+    let mask = "/Type /XObject /Subtype /Image /Width 32 /Height 32 /ColorSpace /DeviceGray /BitsPerComponent 8";
+    let mut doc = one_page(b"q 64 0 0 64 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&image, jpeg.clone()), stream(mask, alpha)]);
+    // The left half.
+    mark(&mut doc, 0, &[[0.0, 0.0, 31.75, 64.0]], "");
+    let report = apply(&mut doc, None).unwrap();
+    assert_eq!((report.images_cleared, report.images_removed, report.images_lost), (1, 0, 0));
+    let saved = Document::open(Arc::new(write_full(&doc, &SaveOptions::default()).unwrap())).unwrap();
+    let image = only_image(&saved);
+    let Object::Stream(mask) = &*saved.resolve(image.dict.get(b"SMask").unwrap()) else { panic!("the mask stays") };
+    let kept = mask.decoded().unwrap();
+    assert!((0..32 * 32).all(|i| kept[i] == if i % 32 < 16 { 0 } else { 200 }), "transparent under the mark, as it was beside it");
+    let (before, after) = (jpeg_samples(&jpeg, None), jpeg_samples(&image.raw, None));
+    for (i, (a, b)) in before.chunks(3).zip(after.chunks(3)).enumerate() {
+        assert!(i % w < 34 || a == b, "{},{} is outside", i % w, i / w);
+        assert!(i % w >= 30 || b == [0; 3], "{},{} is under the mark", i % w, i / w);
+    }
+    for (_, object) in saved.scan_objects() {
+        let Object::Stream(s) = &*object else { continue };
+        assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw != jpeg, "the picture or its mask as it was is still in the file");
+    }
+}
+
+/// A picture that can't be cleared in part goes whole, and is counted as lost: JPEG 2000, a JPEG
+/// cut short, one of another size than the image says. Under a mark as a whole, nothing is lost
+/// that the user didn't mark.
+#[test]
+fn a_picture_that_cannot_be_cleared_in_part_is_counted_as_lost() {
+    let jpeg = jpeg_of(&scan(64, 64, 1, [0, 0, 0, 0]), 64, 64, 1);
+    let half = jpeg[..jpeg.len() / 2].to_vec();
+    for (filter, data) in
+        [("JPXDecode", b"\0\0\0\x0CjP  ".to_vec()), ("DCTDecode", half), ("DCTDecode", jpeg_of(&scan(32, 64, 1, [0, 0, 0, 0]), 32, 64, 1))]
+    {
+        let dict = format!("/Type /XObject /Subtype /Image /Width 64 /Height 64 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /{filter}");
+        for (area, lost) in [([0.0, 0.0, 20.0, 20.0], 1), ([-1.0, -1.0, 65.0, 65.0], 0)] {
+            let mut doc = one_page(b"q 64 0 0 64 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, data.clone())]);
+            mark(&mut doc, 0, &[area], "");
+            let report = apply(&mut doc, None).unwrap();
+            assert_eq!((report.images_cleared, report.images_removed, report.images_lost), (0, 1, lost), "{filter} {area:?}");
+        }
     }
 }
 

@@ -71,13 +71,13 @@ const AC_CHROMA_VALS: [u8; 162] = [
 ];
 
 /// Huffman code table: symbol → (code, length).
-struct Huff {
-    code: [(u16, u8); 256],
+pub(super) struct Huff {
+    pub(super) code: [(u16, u8); 256],
 }
 
 impl Huff {
     /// Canonical codes from counts (T.81 Annex C).
-    fn new(bits: &[u8; 16], vals: &[u8]) -> Huff {
+    pub(super) fn new(bits: &[u8; 16], vals: &[u8]) -> Huff {
         let mut code = [(0u16, 0u8); 256];
         let (mut c, mut k) = (0u16, 0usize);
         for (len, &n) in bits.iter().enumerate() {
@@ -95,13 +95,13 @@ impl Huff {
 }
 
 /// Symbol counts of one Huffman table: index = symbol (DC size category, or AC run/size byte).
-type Freq = [u64; 256];
+pub(super) type Freq = [u64; 256];
 
 /// The code lengths (`BITS`, counts per length 1..16) and symbols (`HUFFVAL`) of an optimal
 /// Huffman table for `freq`, limited to 16-bit codes and never assigning the all-ones code
 /// (T.81 Annex K.2, figures K.1–K.4). Symbols with a zero count get no code. At least one symbol
 /// is always present (a table nothing used gets symbol 0), so the result is a valid `DHT`.
-fn optimal_table(freq: &Freq) -> ([u8; 16], Vec<u8>) {
+pub(super) fn optimal_table(freq: &Freq) -> ([u8; 16], Vec<u8>) {
     // 256 is the reserved pseudo-symbol: counted once, it takes the longest code, which is
     // then dropped so no real code is all ones (K.2)
     let mut f = [0u64; 257];
@@ -186,7 +186,7 @@ fn scaled_quant(base: &[u16; 64], quality: u8) -> [u16; 64] {
 }
 
 /// Entropy-coded segment writer with 0xFF byte stuffing.
-struct Bits {
+pub(super) struct Bits {
     out: Vec<u8>,
     acc: u32,
     n: u32,
@@ -194,10 +194,14 @@ struct Bits {
 
 impl Bits {
     fn new() -> Bits {
-        Bits { out: Vec::new(), acc: 0, n: 0 }
+        Bits::after(Vec::new())
+    }
+    /// Entropy-coded data that follows `out`, a file as far as it is written.
+    pub(super) fn after(out: Vec<u8>) -> Bits {
+        Bits { out, acc: 0, n: 0 }
     }
     #[inline]
-    fn put(&mut self, code: u32, len: u32) {
+    pub(super) fn put(&mut self, code: u32, len: u32) {
         if len == 0 {
             return;
         }
@@ -214,7 +218,7 @@ impl Bits {
         self.acc &= (1 << self.n) - 1;
     }
     /// Pad with 1-bits to a byte boundary.
-    fn finish(mut self) -> Vec<u8> {
+    pub(super) fn finish(mut self) -> Vec<u8> {
         if self.n > 0 {
             let pad = 8 - self.n;
             self.put((1 << pad) - 1, pad);
@@ -229,7 +233,7 @@ fn aan_scale() -> [f32; 8] {
 }
 
 /// Quantization reciprocals with the AAN scaling folded in: coefficient = out / (8·s[u]·s[v]·q).
-fn recip_table(q: &[u16; 64]) -> [f32; 64] {
+pub(super) fn recip_table(q: &[u16; 64]) -> [f32; 64] {
     let s = aan_scale();
     std::array::from_fn(|i| 1.0 / (q[i] as f32 * s[i / 8] * s[i % 8] * 8.0))
 }
@@ -264,7 +268,7 @@ fn aan_1d(d: &mut [f32; 64], o: usize, stride: usize) {
 
 /// Forward DCT of a level-shifted 8×8 block and quantization.
 #[inline]
-fn fdct_quant(block: &[f32; 64], recip: &[f32; 64], out: &mut [i16; 64]) {
+pub(super) fn fdct_quant(block: &[f32; 64], recip: &[f32; 64], out: &mut [i16; 64]) {
     let mut d = *block;
     for r in 0..8 {
         aan_1d(&mut d, r * 8, 1);
@@ -300,7 +304,7 @@ fn magnitude(v: i32) -> (u32, u32) {
 /// DC size category (`ac` false) and each AC run/size, ZRL and EOB (`ac` true), each followed by
 /// its `n` extra bits `bits`.
 #[inline(always)]
-fn block_symbols(q: &[i16; 64], pred: &mut i32, mut sym: impl FnMut(bool, usize, u32, u32)) {
+pub(super) fn block_symbols(q: &[i16; 64], pred: &mut i32, mut sym: impl FnMut(bool, usize, u32, u32)) {
     let d = q[0] as i32 - *pred;
     *pred = q[0] as i32;
     let (s, b) = magnitude(d);
@@ -380,13 +384,13 @@ impl Plane {
     }
 }
 
-fn segment(out: &mut Vec<u8>, marker: u8, payload: &[u8]) {
+pub(super) fn segment(out: &mut Vec<u8>, marker: u8, payload: &[u8]) {
     out.extend_from_slice(&[0xFF, marker]);
     out.extend_from_slice(&((payload.len() + 2) as u16).to_be_bytes());
     out.extend_from_slice(payload);
 }
 
-fn dht(out: &mut Vec<u8>, class_id: u8, bits: &[u8; 16], vals: &[u8]) {
+pub(super) fn dht(out: &mut Vec<u8>, class_id: u8, bits: &[u8; 16], vals: &[u8]) {
     let mut p = vec![class_id];
     p.extend_from_slice(bits);
     p.extend_from_slice(vals);
@@ -688,7 +692,7 @@ fn encode_impl(
         for i in 0..num_bands {
             // Continue directly in the final buffer, resetting entropy bits at the same band
             // boundaries as the retained-token path. Only the output grows with image height.
-            let mut bits = Bits { out, acc: 0, n: 0 };
+            let mut bits = Bits::after(out);
             visit_band(&i, &mut |q, pred, chroma| {
                 let base = if chroma { 2 } else { 0 };
                 block_symbols(q, pred, |ac, symbol, extra, n| {

@@ -7,7 +7,8 @@
 //! - text: glyphs whose boxes overlap a region are cut out of `Tj`/`TJ`/`'`/`"`, replaced by a
 //!   `TJ` displacement of the same width so the remaining text stays exactly where it was;
 //! - images: fully covered → the `Do` is removed; partly covered → the covered pixels are
-//!   cleared in a copy of the image (or the image is removed when its codec can't be re-encoded);
+//!   cleared in a copy of the image and of its masks (or the image is removed when it can't be
+//!   cleared in part, and counted as lost);
 //!   inline images under a region are removed;
 //! - vectors: fully covered paths are removed; partly covered ones are clipped so nothing shows
 //!   inside the regions; shadings are clipped the same way;
@@ -885,7 +886,8 @@ impl Walk {
     fn inline_image(gs: &Gs, scope: &mut Scope<'_>, out: &mut Output, op: Op, piece: &mut Piece) -> Option<Op> {
         // An image mask paints with the fill colour, pattern included.
         uses_patterns(out, gs, true, false);
-        if !scope.hits(gs.ctm.bbox([0.0, 0.0, 1.0, 1.0])) {
+        let b = gs.ctm.bbox([0.0, 0.0, 1.0, 1.0]);
+        if !scope.hits(b) {
             return Some(op);
         }
         if scope.mode == Mode::Verify {
@@ -893,6 +895,7 @@ impl Walk {
             return Some(op);
         }
         scope.report.images_removed += 1;
+        scope.report.images_lost += usize::from(!scope.covered(b));
         piece.changed = true;
         None
     }
@@ -1199,9 +1202,18 @@ fn xobject(
                 out.doomed.push(r);
                 return Some(None);
             }
-            match image::clear(doc, s, &gs.ctm, scope.rects, &mut *scope.images) {
+            let cleared = image::clear(doc, s, &gs.ctm, scope.rects, &mut *scope.images).and_then(|new| {
+                let Some(new) = new else { return Ok(None) };
+                let masks = image::clear_masks(doc, s, &gs.ctm, scope.rects, &mut *scope.images)?;
+                Ok(Some((new, masks)))
+            });
+            match cleared {
                 Ok(None) => None,
-                Ok(Some(new)) => {
+                Ok(Some((mut new, masks))) => {
+                    for (key, mask) in masks {
+                        let mask = doc.add(Object::Stream(mask));
+                        new.dict.set(key.to_vec(), Object::Ref(mask));
+                    }
                     let nr = doc.add(Object::Stream(new));
                     let n = fresh_name(scope, xobjects);
                     xobjects.set(n.clone(), Object::Ref(nr));
@@ -1213,6 +1225,7 @@ fn xobject(
                 }
                 Err(()) => {
                     scope.report.images_removed += 1;
+                    scope.report.images_lost += 1;
                     out.replaced.push(name);
                     out.doomed.push(r);
                     Some(None)
