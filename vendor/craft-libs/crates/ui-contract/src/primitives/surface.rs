@@ -129,7 +129,9 @@ impl SurfaceSlot {
     /// the content's clip would cut to the corners outside its round: a layer's paints in the whole window, an inline
     /// container's in the clip of what it sits in.
     pub(crate) fn reserve(ui: &Ui, around: Rect) -> Self {
-        let painter = ui.painter().with_clip_rect(around);
+        let mut painter = ui.painter().clone();
+        // `with_clip_rect` would only narrow the content's clip.
+        painter.set_clip_rect(around);
         let slot = painter.add(Shape::Noop);
         SurfaceSlot { painter, slot }
     }
