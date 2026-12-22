@@ -69,7 +69,8 @@ fn new_app(dir: &Path) -> (HaloPdfApp, Rig) {
     let files = Arc::new(ScriptedFiles::new());
     let jobs = Arc::new(ManualJobs::new());
     let info = AppInfo { id: "halopdf", name: "HaloPDF", version: env!("CARGO_PKG_VERSION") };
-    let host = Host::builder(info).jobs(jobs.clone()).files(files.clone()).build();
+    let catalogs = halopdf_ui_egui::i18n::host_catalogs();
+    let host = Host::builder(info).i18n(catalogs).jobs(jobs.clone()).files(files.clone()).build();
     let wake = Wake::none();
     let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
     let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
@@ -295,7 +296,8 @@ fn encrypted(bytes: Vec<u8>, password: &str) -> Vec<u8> {
 /// English: for a copy of any age, a protected one, and while several documents wait.
 #[test]
 fn the_recovery_offer_is_all_in_chinese() {
-    if crate::support::skip_without_catalogs("the_recovery_offer_is_all_in_chinese") {
+    let name = "the_recovery_offer_is_all_in_chinese";
+    if crate::support::skip_without_catalogs(name) || crate::support::skip_without_glyphs(name, "zh-hans", "") {
         return;
     }
     const HOUR: u64 = 60 * 60;

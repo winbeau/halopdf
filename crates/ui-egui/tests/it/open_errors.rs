@@ -1,8 +1,10 @@
 //! A file that can't be opened is refused with its reason, in the language of the interface.
 
+use egui_kittest::Harness;
 use halopdf_ui_egui::HaloPdfApp;
 
-use crate::support::skip_without_catalogs;
+use crate::support::AppHarness as _;
+use crate::support::{skip_without_catalogs, skip_without_glyphs};
 
 /// One file for every reason a file is no readable PDF.
 const FILES: [&[u8]; 17] = [
@@ -25,19 +27,23 @@ const FILES: [&[u8]; 17] = [
     b"just some text",
 ];
 
-fn app(language: &str) -> HaloPdfApp {
-    let mut app = crate::support::apps::new_app();
-    app.set_option(&egui::Context::default(), "language", language).unwrap();
-    app
+/// The app with its interface drawn in `language`.
+fn app(language: &str) -> Harness<'static, HaloPdfApp> {
+    let mut h = crate::support::apps::harness();
+    h.set_option("language", language).unwrap();
+    h.run_steps(2);
+    h
 }
 
-fn refusal(app: &mut HaloPdfApp, bytes: &[u8]) -> String {
-    app.open_bytes(&egui::Context::default(), "file.pdf", None, bytes.to_vec()).expect_err("not a PDF")
+fn refusal(h: &mut Harness<'static, HaloPdfApp>, bytes: &[u8]) -> String {
+    let ctx = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx, "file.pdf", None, bytes.to_vec()).expect_err("not a PDF")
 }
 
 #[test]
 fn every_reason_a_file_cannot_be_opened_is_told_in_chinese() {
-    if skip_without_catalogs("every_reason_a_file_cannot_be_opened_is_told_in_chinese") {
+    let name = "every_reason_a_file_cannot_be_opened_is_told_in_chinese";
+    if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
         return;
     }
     let mut app = app("zh-hans");
