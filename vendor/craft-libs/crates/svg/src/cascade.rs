@@ -8,24 +8,24 @@
 //! Input is treated as hostile: the size of a sheet, the number of rules, the declarations in a
 //! rule and the selector tests are bounded, and a sheet past a bound is an error.
 
-/// Why an SVG could not be read; the message starts with the name the caller gave the document.
+/// Why a style sheet could not be read; the message starts with the name the caller gave the document.
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
-pub struct Error(pub String);
+pub(crate) struct Error(pub String);
 
 /// An element's computed properties, by name: the ones the caller names and a few
 /// presentation properties.
-pub type StyleMap = std::collections::HashMap<String, String>;
+pub(crate) type StyleMap = std::collections::HashMap<String, String>;
 
-/// Most warnings one import keeps; the rest are counted in one summary line.
-pub const MAX_SVG_WARNINGS: usize = 64;
+/// Most warnings one document keeps; the rest are counted in one summary line.
+const MAX_SVG_WARNINGS: usize = 64;
 
 /// Selector tests across the whole document: rules × elements styled, plus each parent, ancestor or
 /// sibling a combinator walks.
 pub(crate) const MAX_CSS_SELECTOR_CHECKS: usize = 5_000_000;
 
 /// Records a warning once, up to a fixed number; the rest are only counted in `dropped`.
-pub fn push_warning(warnings: &mut Vec<String>, dropped: &mut usize, message: String) {
+fn push_warning(warnings: &mut Vec<String>, dropped: &mut usize, message: String) {
     if warnings.contains(&message) {
         return;
     }
@@ -36,7 +36,7 @@ pub fn push_warning(warnings: &mut Vec<String>, dropped: &mut usize, message: St
     }
 }
 
-pub const MAX_CSS_BYTES: usize = 1024 * 1024;
+const MAX_CSS_BYTES: usize = 1024 * 1024;
 const MAX_CSS_RULES: usize = 10_000;
 const MAX_CSS_PROPERTIES: usize = 32;
 const SUPPORTED_STYLE_PROPERTIES: &[&str] =
@@ -580,4 +580,159 @@ fn style_properties(node: roxmltree::Node<'_, '_>, extra: &[&str]) -> StyleMap {
 
 pub(crate) fn svg_error(path_name: &str, message: &str) -> Error {
     Error(format!("{path_name}: {message}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The properties a caller of the cascade may add to the ones it tracks itself.
+    const KIND: &[&str] = &["data-kind"];
+
+    fn parse(svg: &str) -> roxmltree::Document<'_> {
+        roxmltree::Document::parse(svg).unwrap()
+    }
+
+    fn sheet(doc: &roxmltree::Document<'_>, extra: &[&str]) -> Vec<CssRule> {
+        parse_stylesheets(doc.root_element(), extra, "test.svg", &mut Vec::new()).unwrap()
+    }
+
+    /// The computed style of the element with `id`, with no inherited style.
+    fn style(doc: &roxmltree::Document<'_>, rules: &[CssRule], id: &str, extra: &[&str]) -> StyleMap {
+        let node = doc.descendants().find(|n| n.attribute("id") == Some(id)).unwrap();
+        computed_style(node, &StyleMap::new(), rules, extra, &mut 0)
+    }
+
+    fn get<'a>(style: &'a StyleMap, property: &str) -> Option<&'a str> {
+        style.get(property).map(String::as_str)
+    }
+
+    fn fails(svg: &str, extra: &[&str], with: &str) {
+        let doc = parse(svg);
+        match parse_stylesheets(doc.root_element(), extra, "test.svg", &mut Vec::new()) {
+            Err(Error(m)) => assert!(m.starts_with("test.svg: ") && m.contains(with), "{m}"),
+            Ok(rules) => panic!("{} rules were read from {svg:.80}", rules.len()),
+        }
+    }
+
+    #[test]
+    fn the_cascade_follows_specificity_importance_and_the_callers_own_property() {
+        let doc = parse(
+            r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+          <style>
+            /* supported selector subset */
+            path { data-kind: cut; }
+            .mark { data-kind: engrave; visibility: hidden; }
+            g#source > path.mark { visibility: visible; }
+            path.mark[id="first"] { display: none; }
+            path.mark[data-kind="engrave"] { stroke: red; }
+            .mark { data-kind: cut !important; }
+          </style>
+          <g id="source">
+            <path id="first" class="mark" d="M1 1L2 1"/>
+            <path id="second" class="mark" style="data-kind:engrave" d="M3 3L4 3"/>
+          </g>
+        </svg>"##,
+        );
+        let rules = sheet(&doc, KIND);
+        let first = style(&doc, &rules, "first", KIND);
+        let second = style(&doc, &rules, "second", KIND);
+        assert_eq!(get(&first, "display"), Some("none"));
+        assert_eq!(get(&second, "display"), None);
+        // The more specific `g#source > path.mark` beats `.mark`, whatever their order.
+        assert_eq!(get(&first, "visibility"), Some("visible"));
+        assert_eq!(get(&second, "visibility"), Some("visible"));
+        // `!important` beats a more specific rule and an inline style.
+        assert_eq!(get(&first, "data-kind"), Some("cut"));
+        assert_eq!(get(&second, "data-kind"), Some("cut"));
+        // The selector on `[data-kind]` tests the attribute, which neither element has.
+        assert_eq!(get(&first, "stroke"), None);
+        // A property the caller does not name is not followed: it is neither read from a rule nor an inline style.
+        let plain = style(&doc, &sheet(&doc, &[]), "second", &[]);
+        assert_eq!(get(&plain, "data-kind"), None);
+        assert_eq!(get(&plain, "visibility"), Some("visible"));
+    }
+
+    #[test]
+    fn an_inline_style_beats_a_rule_and_a_presentation_attribute_loses_to_both() {
+        let doc = parse(
+            r##"<svg><style>.a { fill: green; stroke: blue }</style>
+            <path id="p" class="a" fill="red" stroke="red" style="stroke: black" d="M0 0L1 1"/></svg>"##,
+        );
+        let rules = sheet(&doc, &[]);
+        let p = style(&doc, &rules, "p", &[]);
+        assert_eq!(get(&p, "fill"), Some("green"));
+        assert_eq!(get(&p, "stroke"), Some("black"));
+    }
+
+    #[test]
+    fn a_style_inherits_all_but_display() {
+        let doc = parse(r#"<svg><g id="g" fill="red" display="none"><path id="p" d="M0 0L1 1"/></g></svg>"#);
+        let rules = sheet(&doc, &[]);
+        let g = style(&doc, &rules, "g", &[]);
+        let node = doc.descendants().find(|n| n.attribute("id") == Some("p")).unwrap();
+        let p = computed_style(node, &g, &rules, &[], &mut 0);
+        assert_eq!(get(&p, "fill"), Some("red"));
+        assert_eq!(get(&p, "display"), None);
+    }
+
+    #[test]
+    fn unsupported_selectors_and_at_rules_warn_by_name_and_the_rest_of_the_sheet_applies() {
+        let doc = parse(
+            r#"<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(other.css); rect:hover, rect.ok { stroke: red; }</style><rect id="r" class="ok"/></svg>"#,
+        );
+        let mut warnings = Vec::new();
+        let rules = parse_stylesheets(doc.root_element(), &[], "test.svg", &mut warnings).unwrap();
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
+        assert!(warnings.iter().any(|w| w.contains("@import")), "{warnings:?}");
+        assert!(warnings.iter().any(|w| w.contains("rect:hover")), "{warnings:?}");
+        assert_eq!(get(&style(&doc, &rules, "r", &[]), "stroke"), Some("red"));
+        // The rules of a block at-rule are not applied, and `@font-face` is skipped without a word.
+        let doc = parse("<svg><style>@font-face { font-family: x } @media print { .a { fill: red } } .b { fill: blue }</style></svg>");
+        let mut warnings = Vec::new();
+        let rules = parse_stylesheets(doc.root_element(), &[], "test.svg", &mut warnings).unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings.iter().all(|w| w.contains("@media")), "{warnings:?}");
+    }
+
+    #[test]
+    fn sibling_and_descendant_walks_are_charged_to_the_selector_budget() {
+        let paths = r#"<path d="M0 0L1 1"/>"#.repeat(4000);
+        // `a ~ path` walks back over every earlier sibling: about 8 million tests for 4,000 paths.
+        let doc = parse(&format!("<svg><style>a ~ path{{fill:red}}</style>{paths}</svg>"));
+        let rules = sheet(&doc, &[]);
+        let mut checks = 0;
+        for node in doc.descendants().filter(|n| n.has_tag_name("path")) {
+            computed_style(node, &StyleMap::new(), &rules, &[], &mut checks);
+        }
+        assert!(checks > MAX_CSS_SELECTOR_CHECKS, "{checks}");
+        // A descendant walk climbs its 100 ancestors: 400,000 tests, inside the budget.
+        let doc = parse(&format!("<svg><style>a path{{fill:red}}</style>{}{paths}{}</svg>", "<g>".repeat(100), "</g>".repeat(100)));
+        let rules = sheet(&doc, &[]);
+        let mut checks = 0;
+        for node in doc.descendants().filter(|n| n.has_tag_name("path")) {
+            computed_style(node, &StyleMap::new(), &rules, &[], &mut checks);
+        }
+        assert!(checks <= MAX_CSS_SELECTOR_CHECKS, "{checks}");
+        // A short run of siblings still matches.
+        let doc = parse(r#"<svg><style>a ~ path{data-kind:engrave}</style><a/><path id="p" d="M0 0L1 1"/></svg>"#);
+        let rules = sheet(&doc, KIND);
+        assert_eq!(get(&style(&doc, &rules, "p", KIND), "data-kind"), Some("engrave"));
+    }
+
+    #[test]
+    fn a_style_sheet_past_its_limits_is_an_error() {
+        let big = " ".repeat(MAX_CSS_BYTES + 1);
+        fails(&format!("<svg><style>{big}</style></svg>"), &[], "1 MiB");
+        let many = "a{} ".repeat(10_001);
+        fails(&format!("<svg><style>{many}</style></svg>"), &[], "10,000-rule");
+        let names: Vec<String> = (0..40).map(|i| format!("p{i}")).collect();
+        let extra: Vec<&str> = names.iter().map(String::as_str).collect();
+        let declarations: String = names.iter().map(|n| format!("{n}:1;")).collect();
+        fails(&format!("<svg><style>a{{{declarations}}}</style></svg>"), &extra, "too many declarations");
+        fails("<svg><style>a { fill: red </style></svg>", &[], "malformed CSS rule");
+        fails("<svg><style>a { fill }</style></svg>", &[], "malformed CSS declaration");
+        fails("<svg><style>@media print { a { fill: red }</style></svg>", &[], "malformed CSS at-rule");
+    }
 }

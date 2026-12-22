@@ -46,7 +46,7 @@ allow-git = [
     "https://github.com/storytold/egui",
     "https://github.com/storytold/winit",
 ]
-# The framework crates reach vectorcraft (craft-svg's geometry and path ops) from the same
+# The framework crates reach craft-ai-integrations (the Launcher's agent list) from the same
 # organisation, pinned by revision in Cargo.lock; any storytold repository is a first-party source.
 allow-org = { github = ["storytold"] }
 

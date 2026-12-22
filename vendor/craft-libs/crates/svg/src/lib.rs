@@ -5,8 +5,6 @@
 //!   UTF-16 and ISO 8859-1 decoded; and SVGZ compression.
 //! - [`guard`]: checks on the text before any XML reader or SVG converter sees it: how deep the
 //!   elements nest, and what the document type's entities expand to.
-//! - `paths` (feature `paths`, on by default): the geometry of a document as Bézier paths in
-//!   millimetres, for cutters, plotters and CAD import.
 //! - [`color`]: CSS colours.
 //! - [`mod@write`]: a writer for SVG documents, their path data and numbers.
 //! - `tree` (feature `tree`): the full parser. usvg at the one version the Craft apps share,
@@ -17,15 +15,13 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 #![forbid(unsafe_code)]
 
-#[cfg(any(feature = "paths", feature = "tree-core"))]
+#[cfg(feature = "tree-core")]
 mod cascade;
 pub mod color;
 pub mod drawing_write;
 pub mod guard;
 pub mod neutral_document;
 pub mod path_data;
-#[cfg(feature = "paths")]
-pub mod paths;
 pub mod preflight;
 pub mod sniff;
 pub mod svgz;

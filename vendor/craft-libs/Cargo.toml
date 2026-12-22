@@ -46,10 +46,6 @@ craft = { path = "crates/craft" }
 craft-dialogs = { path = "crates/dialogs" }
 craft-docx = { path = "crates/docx" }
 craft-drawingml = { path = "crates/drawingml" }
-vectorcraft-doc = { git = "https://github.com/storytold/vectorcraft.git", rev = "6b3a6b8788ebcb420d69449199cbdf323888d27e" }
-vectorcraft-eps = { git = "https://github.com/storytold/vectorcraft.git", rev = "6b3a6b8788ebcb420d69449199cbdf323888d27e" }
-vectorcraft-geom = { git = "https://github.com/storytold/vectorcraft.git", rev = "6b3a6b8788ebcb420d69449199cbdf323888d27e" }
-vectorcraft-pathops = { git = "https://github.com/storytold/vectorcraft.git", rev = "6b3a6b8788ebcb420d69449199cbdf323888d27e" }
 craft-docpath = { path = "crates/docpath" }
 craft-draw = { path = "crates/draw" }
 craft-flags = { path = "crates/flags" }

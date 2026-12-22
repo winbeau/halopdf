@@ -301,7 +301,6 @@ stream-codecs = ["dep:craft-stream-codecs"]
 
 svg = ["dep:craft-svg"]
 svg-draw = ["svg", "craft-svg/draw"]
-svg-paths = ["svg", "craft-svg/paths"]
 svg-tree = ["svg", "craft-svg/tree"]
 svg-tree-core = ["svg", "craft-svg/tree-core"]
 svg-tree-render = ["svg", "craft-svg/tree-render"]
