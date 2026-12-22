@@ -337,7 +337,7 @@ fn needs_japanese(ch: char) -> bool {
 /// what the writer can do about it. A CJK character without a Japanese face in the build is about
 /// that build input, which is the one answer that changes it.
 pub(crate) fn no_glyph_for(face: &EmbeddedFace, ch: char) -> EditError {
-    if is_hangul(ch) && !halopdf_fonts::CRAFT_FONTS.iter().any(|f| f.has_script("Kore")) {
+    if halopdf_fonts::is_hangul(ch) && !halopdf_fonts::CRAFT_FONTS.iter().any(|f| f.has_script("Kore")) {
         return no_korean_font(ch);
     }
     if needs_japanese(ch) && halopdf_fonts::document_japanese_font().is_none() {
@@ -389,11 +389,6 @@ fn no_hebrew_font() -> EditError {
     )
 }
 
-/// Hangul: the syllables, the jamo and the compatibility and half-width jamo.
-fn is_hangul(ch: char) -> bool {
-    matches!(u32::from(ch), 0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xFFA0..=0xFFDC)
-}
-
 /// The faces a Type 3 replacement may draw `text` with, best first. Text with Hebrew takes the
 /// Hebrew face first (its Latin and digits too, so a line keeps one look), then the faces below
 /// for anything it lacks. Other text takes the faces of its own language (the Japanese faces, or the
@@ -404,7 +399,7 @@ fn is_hangul(ch: char) -> bool {
 /// character no face here has is refused.
 pub(crate) fn type3_faces(text: &str, family: crate::added::Family, bold: bool) -> Result<(Vec<&'static EmbeddedFace>, bool), EditError> {
     let serif = family == crate::added::Family::Times;
-    let (own, other) = halopdf_fonts::document_cjk_fonts_for_style(serif, bold, text.chars().any(is_hangul));
+    let (own, other) = halopdf_fonts::document_cjk_fonts_for_style(serif, bold, text.chars().any(halopdf_fonts::is_hangul));
     let cjk = own.into_iter().chain(halopdf_fonts::document_latin_fonts(bold)).chain(other);
     if !text.chars().any(crate::bidi::is_hebrew) {
         return Ok((cjk.collect(), false));

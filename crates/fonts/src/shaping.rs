@@ -1,4 +1,5 @@
-//! Arabic, Hebrew and Thai text shaping with the matching craft-fonts face and bounded glyph outlines.
+//! Arabic, Hebrew and Thai text shaping with the matching craft-fonts face and bounded glyph outlines
+//! (and the outlines of the craft-fonts CJK faces, whose characters [`crate::cjk`] lays out).
 
 use std::sync::OnceLock;
 
@@ -7,7 +8,7 @@ use skrifa::instance::{LocationRef, Size};
 use skrifa::raw::TableProvider;
 use skrifa::{FontRef, GlyphId, MetadataProvider};
 
-use crate::{GlyphError, GlyphOutline};
+use crate::{CjkFace, GlyphError, GlyphOutline};
 
 /// One cluster of shaped text: the glyphs that show one character (a letter's body and
 /// dots, say), or several characters for a ligature. Em units.
@@ -32,9 +33,9 @@ pub enum ShapedScript {
     /// ([`crate::document_latin_fonts`]), which every build has: for the ones WinAnsiEncoding
     /// lacks, beside the standard font that draws the rest.
     Latin,
-    /// CJK characters drawn from the craft-fonts Japanese face. An installed system face is
-    /// display-only and never written into a PDF.
-    Cjk,
+    /// CJK characters, one cluster each, drawn from a craft-fonts face of their own language
+    /// ([`crate::cjk::CjkPlan`]). An installed system face is display-only and never written into a PDF.
+    Cjk(CjkFace),
 }
 
 impl ShapedScript {
@@ -44,7 +45,7 @@ impl ShapedScript {
             Self::Hebrew => crate::document_hebrew_font(false),
             Self::Thai => crate::document_thai_font(),
             Self::Latin => crate::document_latin_fonts(false).into_iter().next(),
-            Self::Cjk => crate::document_japanese_font(),
+            Self::Cjk(face) => face.font(),
         }
     }
 }
@@ -54,13 +55,13 @@ fn face(script: ShapedScript) -> Option<&'static (FontRef<'static>, ShaperData)>
     static HEBREW: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     static THAI: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     static LATIN: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
-    static CJK: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     let cache = match script {
         ShapedScript::Arabic => &FACE,
         ShapedScript::Hebrew => &HEBREW,
         ShapedScript::Thai => &THAI,
         ShapedScript::Latin => &LATIN,
-        ShapedScript::Cjk => &CJK,
+        // Characters of a CJK face are laid out one by one, without shaping ([`crate::cjk`]).
+        ShapedScript::Cjk(_) => return None,
     };
     cache
         .get_or_init(|| {
@@ -116,16 +117,6 @@ pub fn shape_latin(text: &str) -> Result<Vec<ShapedCluster>, GlyphError> {
     shape_script(text, false, ShapedScript::Latin)
 }
 
-/// Whether the CJK document face (craft-fonts' Japanese one) has a glyph for `c`.
-pub fn cjk_has(c: char) -> bool {
-    face(ShapedScript::Cjk).is_some_and(|(font, _)| font.charmap().map(c).is_some_and(|g| g.to_u32() != 0))
-}
-
-/// Shape a left-to-right CJK run with the CJK document face.
-pub fn shape_cjk(text: &str) -> Result<Vec<ShapedCluster>, GlyphError> {
-    shape_script(text, false, ShapedScript::Cjk)
-}
-
 /// The scripts the bundled face's runs are shaped as.
 #[derive(Clone, Copy, PartialEq)]
 enum LatinRun {
@@ -157,7 +148,7 @@ fn shape_script(text: &str, rtl: bool, kind: ShapedScript) -> Result<Vec<ShapedC
         ShapedScript::Arabic => script::ARABIC,
         ShapedScript::Hebrew => script::HEBREW,
         ShapedScript::Thai => script::THAI,
-        ShapedScript::Cjk => script::HAN,
+        ShapedScript::Cjk(_) => script::HAN,
         ShapedScript::Latin => match latin_run(text) {
             LatinRun::Greek => script::GREEK,
             LatinRun::Cyrillic => script::CYRILLIC,
@@ -167,7 +158,7 @@ fn shape_script(text: &str, rtl: bool, kind: ShapedScript) -> Result<Vec<ShapedC
     // Preserve the historical Arabic per-character mapping; Hebrew, Thai, CJK and Latin marks stay with their base.
     buffer.set_cluster_level(match kind {
         ShapedScript::Arabic => BufferClusterLevel::Characters,
-        ShapedScript::Hebrew | ShapedScript::Thai | ShapedScript::Latin | ShapedScript::Cjk => BufferClusterLevel::MonotoneGraphemes,
+        ShapedScript::Hebrew | ShapedScript::Thai | ShapedScript::Latin | ShapedScript::Cjk(_) => BufferClusterLevel::MonotoneGraphemes,
     });
     let shaped = shaper.shape(buffer, ShapeOptions::new());
     // Clusters are byte offsets into `text`; a cluster shows the characters up to the next one.
@@ -207,8 +198,10 @@ pub fn arabic_glyph(id: u32) -> Result<GlyphOutline, GlyphError> {
 
 /// A bounded outline from the same face that produced the shaped glyph id.
 pub fn shaped_glyph(script: ShapedScript, id: u32) -> Result<GlyphOutline, GlyphError> {
-    let (font, _) = face(script).ok_or(GlyphError::NoFont)?;
-    glyph(font, id)
+    match script {
+        ShapedScript::Cjk(face) => glyph(face.sfnt().ok_or(GlyphError::NoFont)?, id),
+        _ => glyph(&face(script).ok_or(GlyphError::NoFont)?.0, id),
+    }
 }
 
 /// Glyph `id` of the face in `bytes`, bounded like [`shaped_glyph`]: for text shaped with

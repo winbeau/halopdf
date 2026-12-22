@@ -1453,9 +1453,11 @@ fn flattening_reads_an_unknown_or_malformed_rt_as_a_reply_and_a_widget_with_irt_
 }
 
 /// Flattening never makes a `?` permanent: it refuses, changing nothing, a text box without an
-/// appearance whose text Helvetica can't draw (another program's), and a comment or form field
+/// appearance whose text no face can draw (another program's), and a comment or form field
 /// whose appearance HaloPDF drew with `?` (marked `PCUndrawn`). A comment another program drew
-/// with a font that has those characters (an appearance, no mark) flattens as before.
+/// with a font that has those characters (an appearance, no mark) flattens as before, and so does a
+/// text box whose Chinese HaloPDF draws with a craft-fonts face. The unrefused samples are noncharacters:
+/// no face has a glyph for one.
 #[test]
 fn flattening_refuses_what_would_bake_in_question_marks() {
     let page = stream("", " ");
@@ -1470,28 +1472,54 @@ fn flattening_refuses_what_would_bake_in_question_marks() {
         ]);
         let before = write_incremental(&doc, &SaveOptions::default()).unwrap();
         let err = flatten(&mut doc, &[0], comments, fields).unwrap_err().to_string();
-        assert!(err.contains(what) && err.contains("page 1") && err.contains("\"欢\" (U+6B22)") && err.contains("nothing was flattened"), "{err}");
+        assert!(
+            err.contains(what)
+                && err.contains("page 1")
+                && err.contains(&format!("{:?} (U+FDD0)", "\u{fdd0}"))
+                && err.contains("nothing was flattened"),
+            "{err}"
+        );
         assert_eq!(write_incremental(&doc, &SaveOptions::default()).unwrap(), before, "a refused flatten changes nothing");
         assert!(halopdf_model::pages(&doc)[0].dict.contains(b"Annots"), "the annotation is still there");
     };
     refused(
-        "<< /Type /Annot /Subtype /FreeText /Rect [10 10 150 40] /DA (0 g /Helv 12 Tf) /Contents <FEFF6B228FCE> /F 4 >>",
+        "<< /Type /Annot /Subtype /FreeText /Rect [10 10 150 40] /DA (0 g /Helv 12 Tf) /Contents <FEFFFDD0FDD1> /F 4 >>",
         true,
         false,
         "a comment",
     );
     refused(
-        "<< /Type /Annot /Subtype /FreeText /Rect [10 10 150 40] /DA (0 g /Helv 12 Tf) /Contents <FEFF6B228FCE> /F 4 /AP << /N 6 0 R >> /PCUndrawn <FEFF6B22> >>",
+        "<< /Type /Annot /Subtype /FreeText /Rect [10 10 150 40] /DA (0 g /Helv 12 Tf) /Contents <FEFFFDD0FDD1> /F 4 /AP << /N 6 0 R >> /PCUndrawn <FEFFFDD0> >>",
         true,
         false,
         "a comment",
     );
     refused(
-        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V <FEFF6B228FCE> /Rect [10 10 150 40] /F 4 /AP << /N 6 0 R >> /PCUndrawn <FEFF6B22> >>",
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V <FEFFFDD0FDD1> /Rect [10 10 150 40] /F 4 /AP << /N 6 0 R >> /PCUndrawn <FEFFFDD0> >>",
         false,
         true,
         "a form field",
     );
+    // A text box without an appearance whose Chinese a craft-fonts face draws is not refused: its
+    // appearance is drawn (no `?`) and flattened. A build without craft-fonts has no face and refuses it.
+    let mut doc = build(&[
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> /Contents 4 0 R /Annots [5 0 R] >>",
+        &page,
+        "<< /Type /Annot /Subtype /FreeText /Rect [10 10 150 40] /DA (0 g /Helv 12 Tf) /Contents <FEFF6B228FCE> /F 4 >>",
+        "<< /Type /XObject /Subtype /Form /BBox [0 0 140 30] /Length 0 >>\nstream\n\nendstream",
+    ]);
+    if halopdf_fonts::cjk_has('欢') && halopdf_fonts::cjk_has('迎') {
+        assert_eq!(flatten(&mut doc, &[0], true, false).unwrap(), 1);
+        // The characters are glyphs of a Type 3 font drawn from a craft-fonts face, copyable as typed.
+        let texts: Vec<String> = text::reading_blocks(&reopen(&doc), 0).unwrap().into_iter().map(|b| b.text).collect();
+        assert_eq!(texts, ["欢迎"]);
+        assert!(String::from_utf8_lossy(&write_full(&doc, &SaveOptions::default()).unwrap()).contains("/Type3"));
+    } else {
+        let err = flatten(&mut doc, &[0], true, false).unwrap_err().to_string();
+        assert!(err.contains("\"欢\" (U+6B22)") && err.contains("nothing was flattened"), "{err}");
+    }
     // Drawn by another program, with a font that has 欢: no mark, so it flattens.
     let mut doc = build(&[
         "<< /Type /Catalog /Pages 2 0 R >>",
@@ -2348,6 +2376,32 @@ fn arabic_font_names(doc: &Document, page: usize) -> Vec<String> {
     let Some(res) = p.dict.get(b"Resources").map(|r| doc.resolve(r)) else { return vec![] };
     let Some(fonts) = res.as_dict().and_then(|r| r.get(b"Font")).map(|f| doc.resolve(f)) else { return vec![] };
     fonts.as_dict().unwrap().iter().map(|(k, _)| String::from_utf8_lossy(k).into_owned()).filter(|k| k.starts_with("PCAr")).collect()
+}
+
+/// The Type 3 fonts in `page`'s resources whose names start with `prefix`: each one's family (from its
+/// descriptor) and the ToUnicode map that copies its glyphs as the characters typed.
+fn type3_fonts(doc: &Document, page: usize, prefix: &str) -> Vec<(String, String)> {
+    let p = &halopdf_model::pages(doc)[page];
+    let Some(res) = p.dict.get(b"Resources").map(|r| doc.resolve(r)) else { return vec![] };
+    let Some(fonts) = res.as_dict().and_then(|r| r.get(b"Font")).map(|f| doc.resolve(f)) else { return vec![] };
+    fonts
+        .as_dict()
+        .unwrap()
+        .iter()
+        .filter(|(k, _)| k.starts_with(prefix.as_bytes()))
+        .map(|(_, f)| {
+            let font = doc.resolve(f).as_dict().unwrap().clone();
+            assert_eq!(font.name(b"Subtype"), Some(&b"Type3"[..]));
+            let descriptor = doc.dict(font.get(b"FontDescriptor").unwrap()).unwrap();
+            let family = descriptor.get(b"FontFamily").and_then(Object::as_string).map(|s| s.to_text()).unwrap();
+            (family, String::from_utf8_lossy(&stream_bytes(doc, font.get(b"ToUnicode").unwrap()).unwrap()).into_owned())
+        })
+        .collect()
+}
+
+/// The `<XXXX>` entries a ToUnicode map needs to copy `text` as typed.
+fn copy_entries(text: &str) -> Vec<String> {
+    text.chars().filter(|c| !c.is_whitespace()).map(|c| format!("<{:04X}>", u32::from(c))).collect()
 }
 
 /// The decoded content stream of the added item on `page` (by its `/PCMark /Added` tag), if any.
@@ -9195,13 +9249,175 @@ fn added_thai_text_wraps_clusters_and_survives_reopen() {
     assert_eq!(super::added::lines(&narrow), ["กิ่", "กิ่", "กิ่"]);
     update_content(&mut doc, 0, 0, &Content::Text(AddedText { text: "แก้ไข น้ำ".into(), ..t.clone() })).unwrap();
     assert!(!own(&doc, 0).is_empty());
-    let bad = Content::Text(AddedText { text: "ไทย 日".into(), ..t });
+    // Text no face draws is refused and nothing changes (a noncharacter has a glyph in no face).
+    let bad = Content::Text(AddedText { text: "ไทย \u{fdd0}".into(), ..t.clone() });
     let before = list_added(&doc);
-    assert!(update_content(&mut doc, 0, 0, &bad).is_err());
+    assert!(update_content(&mut doc, 0, 0, &bad).unwrap_err().to_string().contains("U+FDD0"));
     assert_eq!(list_added(&doc), before);
+    // Thai beside Chinese is drawn, each from the face of its own script.
+    if halopdf_fonts::cjk_has('日') {
+        let mixed = AddedText { text: "ไทย 日本".into(), ..t };
+        update_content(&mut doc, 0, 0, &Content::Text(mixed.clone())).unwrap();
+        assert_eq!(list_added(&reopen(&doc))[0].content, Content::Text(AddedText { rect: super::added::text_rect(&mixed), ..mixed }));
+    }
     delete_content(&mut doc, 0, 0).unwrap();
     assert!(list_added(&doc).is_empty());
     assert!(arabic_font_names(&doc, 0).is_empty());
+}
+
+/// Chinese, Japanese and Korean typed with Add text are drawn from the craft-fonts face of their language
+/// (an installed font is display-only, so none is used): the glyphs the text uses are written into the
+/// file as a Type 3 font, so the item reopens, prints and copies the same on a machine without those fonts.
+/// A build without craft-fonts refuses them, naming the character, never writing `?`.
+#[test]
+fn added_cjk_text_is_drawn_with_the_face_of_its_language_and_survives_reopen() {
+    let item =
+        |text: &str, family: Family| AddedText { rect: [20.0, 100.0, 250.0, 300.0], text: text.into(), size: 16.0, family, ..AddedText::default() };
+    let samples = [("欢迎", "Hans"), ("日本語", "Jpan"), ("한국어", "Kore")];
+    if halopdf_fonts::CRAFT_FONTS.is_empty() {
+        for (text, _) in samples {
+            let first = text.chars().next().unwrap();
+            let mut doc = fixture();
+            assert_eq!(first_undrawable(&item(text, Family::Helvetica)), Some(first));
+            let err = add_content(&mut doc, 0, &Content::Text(item(text, Family::Helvetica))).unwrap_err().to_string();
+            assert!(err.contains(&format!("U+{:04X}", u32::from(first))), "{err}");
+            assert!(list_added(&doc).is_empty());
+        }
+        return;
+    }
+    for (text, script) in samples {
+        let mut doc = fixture();
+        let t = item(text, Family::Helvetica);
+        assert_eq!(first_undrawable(&t), None, "{text}");
+        add_content(&mut doc, 0, &Content::Text(t.clone())).unwrap();
+        let reopened = reopen(&doc);
+        assert_eq!(list_added(&reopened)[0].content, Content::Text(AddedText { rect: super::added::text_rect(&t), ..t.clone() }), "{text}");
+        let fonts = type3_fonts(&reopened, 0, "PCAr");
+        assert_eq!(fonts.len(), 1, "{text}: one font for the glyphs of one text");
+        let (family, copied) = &fonts[0];
+        assert!(
+            halopdf_fonts::CRAFT_FONTS.iter().any(|f| f.family == family && f.has_script(script)),
+            "{text} is drawn with {family}, which is no {script} face"
+        );
+        assert!(copy_entries(text).iter().all(|e| copied.contains(e)), "{text} is copied as typed: {copied}");
+        let drawn = added_stream(&reopened, 0).unwrap();
+        assert!(!drawn.contains("(?") && drawn.matches(" Tj").count() == text.chars().count(), "{text}: {drawn}");
+        // The glyphs are the file's own: no font of the machine, and no font file, is referred to.
+        assert!(!drawn.contains("PCFull") && fonts.len() == own(&reopened, 0).len(), "{text}: {drawn}");
+        // Editing redraws it with the glyphs of the new text only; deleting takes them away.
+        update_content(&mut doc, 0, 0, &Content::Text(item("日本", Family::Helvetica))).unwrap();
+        let fonts = type3_fonts(&reopen(&doc), 0, "PCAr");
+        assert_eq!(fonts.len(), 1, "{text}: the old glyphs went with the old text");
+        assert!(!fonts[0].1.contains("<8A9E>"), "語 is no longer in the font: {}", fonts[0].1);
+        delete_content(&mut doc, 0, 0).unwrap();
+        assert!(type3_fonts(&reopen(&doc), 0, "PCAr").is_empty(), "{text}");
+    }
+    // The style picks the face: a serif is drawn in the Mincho, as the replacement of existing text is.
+    let mut doc = fixture();
+    add_content(&mut doc, 0, &Content::Text(item("日本語", Family::Times))).unwrap();
+    assert_eq!(type3_fonts(&reopen(&doc), 0, "PCAr")[0].0, "Shippori Mincho");
+}
+
+/// CJK text is written without spaces: rows break between characters, where the line-breaking rules let
+/// a row end (never before a closing mark or after an opening one), and a Latin word stays whole.
+#[test]
+fn added_cjk_text_wraps_between_characters() {
+    if !halopdf_fonts::cjk_has('欢') {
+        eprintln!("skipping the CJK wrapping checks: built without craft-fonts (set CRAFT_FONTS_DIR)");
+        return;
+    }
+    let text = "欢迎使用，请稍候。谢谢您的耐心等待！「请」稍候";
+    let t = AddedText { rect: [0.0, 0.0, 60.0, 400.0], text: text.into(), size: 16.0, ..AddedText::default() };
+    let rows = super::added::lines(&t);
+    assert!(rows.len() > 4, "{rows:?}");
+    assert_eq!(rows.concat(), text, "no character is added or lost between the rows");
+    for row in &rows {
+        assert!(super::added::shaped_width(&t, row, false) <= 60.5, "{row:?} overflows: {rows:?}");
+        assert!(!row.starts_with(['，', '。', '！', '」']) && !row.ends_with('「'), "{row:?} breaks a kinsoku rule: {rows:?}");
+    }
+    // A Latin word is never cut, though the Chinese around it breaks.
+    let mixed = AddedText { text: "使用PDF编辑器".into(), rect: [0.0, 0.0, 70.0, 400.0], ..t.clone() };
+    let rows = super::added::lines(&mixed);
+    assert_eq!(rows.concat(), "使用PDF编辑器");
+    assert!(rows.iter().any(|r| r.contains("PDF")), "{rows:?}");
+    // Korean is written with spaces, and breaks only at them.
+    let korean = AddedText { text: "안녕하세요 여러분".into(), rect: [0.0, 0.0, 80.0, 400.0], ..t };
+    assert_eq!(super::added::lines(&korean).concat().replace(' ', ""), "안녕하세요여러분");
+}
+
+/// CJK beside other scripts in one item: the Latin that WinAnsiEncoding holds stays in the standard font, the
+/// Greek and Cyrillic come from the bundled Inter face, the CJK from its craft-fonts face; no `?`. A character
+/// no face draws still refuses the whole item, naming it, and changes nothing.
+#[test]
+fn added_cjk_text_beside_other_scripts_and_what_no_face_draws() {
+    let item = |text: &str| AddedText { rect: [20.0, 100.0, 300.0, 300.0], text: text.into(), size: 14.0, ..AddedText::default() };
+    let mut doc = fixture();
+    let undrawable = item("欢迎 \u{fdd0}");
+    assert_eq!(first_undrawable(&undrawable), Some(if halopdf_fonts::cjk_has('欢') { '\u{fdd0}' } else { '欢' }));
+    let before = write_incremental(&doc, &SaveOptions::default()).unwrap();
+    let err = add_content(&mut doc, 0, &Content::Text(undrawable)).unwrap_err().to_string();
+    assert!(err.contains("U+FDD0") || err.contains("U+6B22"), "{err}");
+    assert_eq!(write_incremental(&doc, &SaveOptions::default()).unwrap(), before, "a refused item changes nothing");
+    if !halopdf_fonts::cjk_has('欢') {
+        return;
+    }
+    let mixed = item("Hello 欢迎 Привет Γειά 日本語 한국어");
+    assert_eq!(first_undrawable(&mixed), None);
+    add_content(&mut doc, 0, &Content::Text(mixed.clone())).unwrap();
+    let reopened = reopen(&doc);
+    assert_eq!(list_added(&reopened)[0].content, Content::Text(AddedText { rect: super::added::text_rect(&mixed), ..mixed }));
+    let drawn = added_stream(&reopened, 0).unwrap();
+    assert!(drawn.contains("(Hello ) Tj") && !drawn.contains("(?"), "{drawn}");
+    let copied: String = type3_fonts(&reopened, 0, "PCAr").into_iter().map(|f| f.1).collect();
+    for text in ["欢迎", "日本語", "한국어"] {
+        assert!(copy_entries(text).iter().all(|e| copied.contains(e)), "{text} is copied as typed: {copied}");
+    }
+}
+
+/// Headers, footers and text watermarks draw CJK, and the Greek and Cyrillic the standard fonts lack, from
+/// faces of their own, as Add text does: Type 3 glyphs with a ToUnicode map, shared by every page the mark goes
+/// on, with no `?`. A build without craft-fonts refuses the CJK, naming the character.
+#[test]
+fn cjk_headers_footers_and_watermarks_are_drawn_from_the_craft_fonts_faces() {
+    let blank = String::new;
+    let footer = HeaderFooter {
+        text: ["机密".into(), blank(), "日本語 <<Page 1 of n>>".into(), "한국어".into(), "第 <<1>> 页 Γειά Привет".into(), blank()],
+        ..HeaderFooter::default()
+    };
+    let wm = Watermark { text: "机密\nDRAFT".into(), ..Watermark::default() };
+    if !halopdf_fonts::cjk_has('机') {
+        let mut doc = fixture();
+        assert_eq!((footer.first_undrawable(), wm.first_undrawable()), (Some('机'), Some('机')));
+        assert!(add_header_footer(&mut doc, &[0], &footer, false, &cx()).unwrap_err().to_string().contains("U+673A"));
+        assert!(add_watermark(&mut doc, &[0], &wm, false).unwrap_err().to_string().contains("U+673A"));
+        assert!(!doc.is_modified(), "nothing is written when a face is missing");
+        return;
+    }
+    assert_eq!((footer.first_undrawable(), wm.first_undrawable()), (None, None));
+    let mut doc = fixture();
+    add_header_footer(&mut doc, &[0, 1], &footer, false, &cx()).unwrap();
+    add_watermark(&mut doc, &[0, 1], &wm, false).unwrap();
+    let doc = reopen(&doc);
+    let mut shared = Vec::new();
+    for page in 0..2 {
+        let drawn = streams(&doc, page).concat();
+        assert!(drawn.contains("(DRAFT) Tj") && !drawn.contains("(?"), "{drawn}");
+        let fonts = type3_fonts(&doc, page, "PCLa");
+        assert_eq!(fonts.len(), 2, "the footer's fonts and the watermark's");
+        let copied: String = fonts.iter().map(|f| f.1.as_str()).collect();
+        for text in ["机密", "日本語", "한국어", "第页", "Γειά", "Привет"] {
+            assert!(copy_entries(text).iter().all(|e| copied.contains(e)), "{text} is copied as typed: {copied}");
+        }
+        let families: Vec<&str> = fonts.iter().map(|f| f.0.as_str()).collect();
+        assert!(
+            families
+                .iter()
+                .all(|f| f.starts_with("HaloPDF Shaped Text") || halopdf_fonts::CRAFT_FONTS.iter().any(|c| c.family == *f) || *f == "Inter"),
+            "{families:?}"
+        );
+        shared.push(fonts);
+    }
+    assert_eq!(shared[0], shared[1], "every page draws with the same fonts");
 }
 
 #[test]

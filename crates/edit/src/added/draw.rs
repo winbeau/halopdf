@@ -1,5 +1,5 @@
 use super::layout::{
-    Piece, arabic_error, hebrew_error, is_arabic, is_hebrew, is_thai, latin_width, norm, shaped_layout, text_rect, thai_error, wrapped,
+    Piece, arabic_error, cjk_error, hebrew_error, is_arabic, is_hebrew, is_thai, latin_width, norm, shaped_layout, text_rect, thai_error, wrapped,
 };
 use super::types::{AddedText, Align, Family, Ink};
 use super::{
@@ -61,9 +61,9 @@ fn placed(t: &AddedText, r: [f64; 4], paragraphs: &[usize], i: usize, w: f64, sp
     (x, tw)
 }
 
-/// Draw a text item that has Arabic, Hebrew or Thai in it. Each line is laid out in display order; their glyphs
-/// come from Type 3 fonts drawn from the craft-fonts face's outlines (no font file is embedded),
-/// with a ToUnicode map for copy and search. Other text uses the item's standard font.
+/// Draw a text item that has Arabic, Hebrew, Thai or CJK in it. Each line is laid out in display order; their glyphs
+/// come from Type 3 fonts drawn from the craft-fonts faces' outlines (no font file is embedded: only the
+/// glyphs the text uses), with a ToUnicode map for copy and search. Other text uses the item's standard font.
 fn draw_shaped(doc: &mut Document, t: &AddedText, taken: &Dict, fonts: &mut Dict, out: &mut Vec<u8>) -> Result<(), EditError> {
     let laid = wrapped(t)
         .into_iter()
@@ -94,7 +94,7 @@ pub(super) fn draw_laid_shaped(
             ShapedScript::Hebrew => hebrew_error(e, &c.text),
             ShapedScript::Thai => thai_error(e, &c.text),
             ShapedScript::Latin => EditError::Invalid(halopdf_fonts::shaped_text::latin_message(e, &c.text)),
-            ShapedScript::Cjk => EditError::Invalid(format!("CJK glyph outline failed ({e:?}) for \"{}\"", c.text)),
+            ShapedScript::Cjk(_) => cjk_error(e, &c.text),
         })?;
     // A run the shaped layout leaves as a `Piece::Latin` but that WinAnsi cannot encode (Greek or
     // Cyrillic) is drawn with the bundled Inter face, embedded, so it is not silently lost to
@@ -437,6 +437,7 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
             }
             let face_or_new = |has: fn(char) -> bool, face: bool| t.text.chars().any(has) && (face || !existing);
             if t.text.chars().any(is_thai)
+                || t.text.chars().any(halopdf_fonts::shaped_text::cjk_fallback)
                 || face_or_new(is_arabic, halopdf_fonts::document_arabic_font().is_some())
                 || face_or_new(is_hebrew, halopdf_fonts::document_hebrew_font(false).is_some())
             {

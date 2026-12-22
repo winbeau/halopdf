@@ -1,15 +1,16 @@
 //! Shaped text written into a PDF: each distinct shaped cluster (a letter with its marks, and the
 //! text it stands for) becomes one glyph of a Type 3 font drawn from the craft-fonts face's
 //! outlines, with a `/ToUnicode` map so copy and search get each character once. No font file is
-//! embedded. Add text writes Arabic, Hebrew and Thai with it; text boxes, Fill & Sign text, form
-//! fields, headers, footers and watermarks write Thai with it, beside the standard font that
-//! draws the rest ([`thai_pieces`]).
+//! embedded: only the glyphs the text uses. Add text writes Arabic, Hebrew, Thai and CJK with it;
+//! text boxes, Fill & Sign text, form fields, headers, footers and watermarks write Thai, Greek and
+//! Cyrillic with it, and CJK too except in form fields, beside the standard font that draws the rest
+//! ([`fallback_pieces_with_cjk`]).
 
 use std::collections::{HashMap, HashSet};
 
 use halopdf_cos::{Dict, Document, Object, PdfString, Stream};
 
-use crate::{GlyphError, GlyphOutline, ShapedCluster, ShapedScript, cjk_has, latin_has, literal, shape_cjk, shape_latin, shape_thai, shaped_glyph};
+use crate::{CjkPlan, GlyphError, GlyphOutline, ShapedCluster, ShapedScript, cjk_has, latin_has, literal, shape_latin, shape_thai, shaped_glyph};
 
 /// Most glyphs in one Type 3 font: its codes are single bytes, 1–240. Text gets one such font per
 /// 240 distinct clusters it needs.
@@ -44,11 +45,22 @@ pub fn latin_fallback(c: char) -> bool {
     !matches!(c, '\n' | '\r') && !is_thai(c) && !crate::win_ansi_encodable(c) && latin_has(c)
 }
 
-/// Whether a generated appearance draws `c` from the CJK fallback face rather than the standard
+/// Whether a generated appearance draws `c` from a craft-fonts CJK face rather than the standard
 /// font: any non-WinAnsi character covered by [`cjk_has`] (Han ideographs, CJK punctuation,
-/// full-width forms, Kana, Hangul).
+/// full-width forms, Kana, Hangul) that the bundled Inter face does not have.
 pub fn cjk_fallback(c: char) -> bool {
     !matches!(c, '\n' | '\r') && !is_thai(c) && !crate::win_ansi_encodable(c) && !latin_has(c) && cjk_has(c)
+}
+
+/// Why the craft-fonts CJK faces can't draw `text`, for a message an agent or user can act on.
+pub fn cjk_message(e: GlyphError, text: &str) -> String {
+    match e {
+        GlyphError::NoFont => "CJK text needs HaloPDF's CJK fonts, which this build doesn't include \
+                               (to build them in, set CRAFT_FONTS_DIR to a craft-fonts checkout)"
+            .into(),
+        GlyphError::Missing => format!("HaloPDF's CJK fonts can't show \"{text}\""),
+        GlyphError::TooComplex => format!("the CJK fonts' glyphs for \"{text}\" are too complex"),
+    }
 }
 
 /// Why the bundled Inter face can't draw `text`, for a message an agent or user can act on.
@@ -87,6 +99,7 @@ pub fn fallback_pieces_with_cjk(line: &str, thai: bool, latin: bool, cjk: bool) 
             Run::Standard
         }
     };
+    let plan = (cjk && line.chars().any(cjk_fallback)).then(|| CjkPlan::new(line, false, false));
     let mut runs: Vec<(Run, String)> = Vec::new();
     for c in line.chars() {
         let k = kind(c);
@@ -116,7 +129,7 @@ pub fn fallback_pieces_with_cjk(line: &str, thai: bool, latin: bool, cjk: bool) 
         .map(|(run, s)| match run {
             Run::Thai => shape_thai(&s).map(Piece::Shaped),
             Run::Latin => shape_latin(&s).map(Piece::Shaped),
-            Run::Cjk => shape_cjk(&s).map(Piece::Shaped),
+            Run::Cjk => plan.as_ref().ok_or(GlyphError::NoFont).and_then(|plan| plan.shape(&s)).map(Piece::Shaped),
             Run::Standard => Ok(Piece::Latin(s)),
         })
         .collect()
@@ -484,7 +497,7 @@ fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32
                 ShapedScript::Hebrew => "Hebrew",
                 ShapedScript::Thai => "Thai",
                 ShapedScript::Latin => "Inter",
-                ShapedScript::Cjk => "SystemCJK",
+                ShapedScript::Cjk(_) => "CJK",
             },
             |f| f.family,
         ),
@@ -649,11 +662,44 @@ mod tests {
         assert_eq!(first_undrawable_in_line(" 北"), if cjk_has('北') { None } else { Some('北') });
     }
 
+    /// CJK is drawn from the craft-fonts faces, one glyph per character; what WinAnsi holds stays with the standard font,
+    /// and a character no face has is undrawable (never `?` in a file).
+    #[test]
+    fn cjk_runs_are_shaped_with_craft_fonts_faces_and_the_rest_left_to_the_standard_font() {
+        if !cjk_has('日') {
+            eprintln!("skipping the CJK checks: built without craft-fonts (set CRAFT_FONTS_DIR)");
+            assert_eq!(first_undrawable_in_line("日本語"), Some('日'));
+            return;
+        }
+        assert!(cjk_fallback('欢') && cjk_fallback('日') && cjk_fallback('한') && !cjk_fallback('a') && !cjk_fallback('é') && !cjk_fallback('\n'));
+        let pieces = fallback_pieces_with_cjk("欢迎 ok 日本語", false, false, true).unwrap();
+        assert!(
+            matches!(&pieces[..], [Piece::Shaped(a), Piece::Latin(mid), Piece::Shaped(b)] if mid == " ok " && a.len() == 2 && b.len() == 3),
+            "{pieces:?}"
+        );
+        let text: String = clusters([pieces.as_slice()]).map(|c| c.text.as_str()).collect();
+        assert_eq!(text, "欢迎日本語", "each character copies once");
+        assert!(clusters([pieces.as_slice()]).all(|c| matches!(c.script, ShapedScript::Cjk(_)) && c.advance > 0.5));
+        // Without `cjk`, they stay with the standard font, whose encoder writes `?`.
+        assert_eq!(fallback_pieces("日本語", false, true).unwrap(), [Piece::Latin("日本語".into())]);
+        assert!(fallback_width_with_cjk("日本語", 10.0, false, false, true, |_, _| 0.0) > 20.0);
+        // The Type 3 fonts are built under PCLa names, and a character no face has stays undrawable.
+        let mut fonts = Dict::new();
+        let (lines, shaped) = fallback_appearance_lines_with_cjk(&["欢迎 日本語".to_string()], false, false, true, &mut fonts);
+        assert!(fonts.iter().any(|(k, _)| k.starts_with(b"PCLa")));
+        assert!(
+            matches!(&lines[0][..], [Piece::Shaped(a), Piece::Latin(sp), Piece::Shaped(b)] if sp == " " && shaped.code(&a[0]).is_some() && shaped.code(&b[0]).is_some()),
+            "{lines:?}"
+        );
+        assert_eq!((first_undrawable_in_line("欢迎 日本語 한국어"), first_undrawable_in_line("日\u{fdd0}")), (None, Some('\u{fdd0}')));
+    }
+
     #[test]
     fn thai_runs_are_shaped_and_the_rest_left_to_the_standard_font() {
         assert_eq!(thai_pieces("Hello").unwrap(), [Piece::Latin("Hello".into())]);
         assert!(joins_previous('\u{0E49}') && joins_previous('\u{0E33}') && !joins_previous('ก') && !joins_previous('a'));
-        assert_eq!((first_undrawable("Café\n☃"), thai_refusal("Café"), thai_reach("Hg")), (Some('☃'), None, None));
+        // A noncharacter has a glyph in no face (a snowman has one in some CJK faces).
+        assert_eq!((first_undrawable("Café\n\u{fdd0}"), thai_refusal("Café"), thai_reach("Hg")), (Some('\u{fdd0}'), None, None));
         if crate::document_thai_font().is_none() {
             assert_eq!(thai_pieces("น้ำ 1"), Err(GlyphError::NoFont));
             assert!(thai_message(GlyphError::NoFont, "").contains("this build has none"));
@@ -663,7 +709,7 @@ mod tests {
             return;
         }
         assert_eq!((first_undrawable("ชื่อ: น้ำ\nOK"), thai_refusal("ชื่อ: น้ำ")), (None, None));
-        assert_eq!(first_undrawable("น้ำ ☃"), Some('☃'));
+        assert_eq!(first_undrawable("น้ำ \u{fdd0}"), Some('\u{fdd0}'));
         // Stacked marks reach above the em box's 0.9, a descender below its 0.3.
         let [_, top] = thai_reach("น้ำ").unwrap();
         let [bottom, _] = thai_reach("ฎู").unwrap();
