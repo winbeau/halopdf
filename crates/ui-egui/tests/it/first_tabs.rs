@@ -272,6 +272,37 @@ fn a_narrow_ribbon_gives_way_in_order_and_loses_nothing() {
 }
 
 /// Everything of the three tabs is in the interface's language, tooltips and menus with it.
+/// The shell measures the ribbon in every frame its page scrolls. That takes the height it has; its controls run only when
+/// something they show changes.
+#[test]
+fn scrolling_the_pages_does_not_run_the_ribbon() {
+    use craft::ui::testing::{MemoRun, last_frame_memo_runs};
+    let mut h = harness_at(egui::vec2(1200.0, 700.0));
+    for tab in ["Home", "Insert", "View"] {
+        ribbon_tab(&h, tab).click();
+        h.run_steps(6);
+        let at = egui::pos2(600.0, 500.0);
+        h.hover_at(at);
+        h.run_steps(4);
+        let mut moved = false;
+        for _ in 0..8 {
+            let before = h.state().views[0].page_screen_rect(0);
+            h.event(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0.0, -2.0),
+                phase: egui::TouchPhase::Move,
+                modifiers: egui::Modifiers::NONE,
+                source: egui::MouseWheelSource::Unknown,
+            });
+            h.run_steps(1);
+            moved |= h.state().views[0].page_screen_rect(0) != before;
+            let ran = last_frame_memo_runs(&h.ctx).into_iter().filter(|(name, _, run)| name.contains("KeptRow") && *run == MemoRun::Ran).count();
+            assert_eq!(ran, 0, "{tab}");
+        }
+        assert!(moved, "{tab}: the pages scroll");
+    }
+}
+
 #[test]
 fn the_three_tabs_are_all_in_chinese() {
     let name = "the_three_tabs_are_all_in_chinese";

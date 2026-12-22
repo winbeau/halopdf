@@ -118,5 +118,14 @@ fn main() -> Result<(), String> {
     }
     report("scrolling", times);
     report("scrolling back and forth", measure_scrolling(&mut harness, frames * 2, egui::pos2(size.x / 2.0, size.y * 0.7)));
+    // What the ribbon takes of it: the other tabs, and none of it.
+    for name in ["insert", "view"] {
+        harness.state_mut().set_option(&egui::Context::default(), "ribbon-tab", name)?;
+        harness.run_steps(10);
+        report(&format!("scrolling, ribbon {name}"), measure_scrolling(&mut harness, frames, egui::pos2(size.x / 2.0, size.y * 0.7)));
+    }
+    harness.state_mut().ribbon_minimised = true;
+    harness.run_steps(10);
+    report("scrolling, ribbon minimised", measure_scrolling(&mut harness, frames, egui::pos2(size.x / 2.0, size.y * 0.7)));
     Ok(())
 }

@@ -16,7 +16,7 @@ use craft_keymap::CommandRef;
 use craft_ui::buttons::IconButton;
 use craft_ui::contract::overlay::Anchor;
 use craft_ui::contract::{
-    Access, Bind, BodyCx, CollectionEvent, Common, Component, Container, ContainerProps, Cx, MemoProps, MemoView, NoValue, Outbox, Outcome,
+    Access, Bind, BodyCx, CollectionEvent, Common, Component, Container, ContainerProps, Cx, MemoKey, MemoProps, MemoView, NoValue, Outbox, Outcome,
     Props as _, Role, Scroll, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked, scroll_step,
 };
 use craft_ui::layout_components::Row;
@@ -144,6 +144,10 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// is a `fn` whose only inputs are the tab and `state`, which holds everything it reads of the app, the interface
     /// language included where it translates its texts; the states of the commands it binds are the framework's to
     /// follow. What its controls report goes to the app through the outbox, into `events`.
+    ///
+    /// Where the body around the ribbon measures it, as a window's shell does in every pass its page scrolls, the row
+    /// takes the height it last showed at with the same tab and `state`, without running `body`: the groups fill the
+    /// row's line at every width. The run that shows follows in the same pass and corrects a height that changed.
     pub fn show_kept<S: MemoProps, E: MemoProps>(
         self,
         ui: &mut Ui,
@@ -155,11 +159,24 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
         T: MemoProps,
     {
         self.show_with(ui, &mut |ui, room, tab| {
+            let ctx = ui.ctx().clone();
+            let (slot, of) = (room.base.with("row_height"), MemoKey::of(&(room, tab, state)));
+            let measuring = ui.is_sizing_pass() || craft_ui::runtime::measure::active(&ctx);
+            let last = with_session(&ctx, slot, |last: &mut RowHeight| last.clone());
+            let width = ui.available_width();
+            if measuring && width.is_finite() && last.of == Some(of) {
+                craft_ui::layout::place_in_flow(ui, Vec2::new(width, last.height));
+                return None;
+            }
             let kept = KeptRow { room, tab, state, events: Outbox::new(events), body };
-            MemoView::new("ribbon.row", kept, |kept: &mut KeptRow<'_, T, S, E>, ui: &mut Ui| {
+            let kept = MemoView::new("ribbon.row", kept, |kept: &mut KeptRow<'_, T, S, E>, ui: &mut Ui| {
                 groups_row(ui, kept.room, &mut |row| (kept.body)(row, kept.tab, kept.state, &mut kept.events))
-            })
-            .show(ui)
+            });
+            let shown = kept.show(ui);
+            if let Some((_, row, _)) = shown.as_ref().filter(|_| !measuring) {
+                with_session(&ctx, slot, |last: &mut RowHeight| *last = RowHeight { of: Some(of), height: row.height() });
+            }
+            shown
         })
     }
 
@@ -342,6 +359,13 @@ struct KeptRow<'a, T, S, E> {
     events: Outbox<'a, E>,
     #[memo_props(hash = "a fn captures nothing: its address names what it shows")]
     body: fn(&mut RibbonRow<'_>, &T, &S, &mut Outbox<'_, E>),
+}
+
+/// The height a kept row showed at, and the inputs it showed (`Ribbon::show_kept`).
+#[derive(Clone, Default)]
+struct RowHeight {
+    of: Option<u128>,
+    height: f32,
 }
 
 /// Shows the row that `body` fills with groups, scrolling where they are wider than the room. The row's line is as high
