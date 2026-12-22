@@ -3,6 +3,7 @@ use super::{
     LOW_RESOLUTION_PRINT_DPI, OptimizeReport, SaveOptions, Session, SourceKind, SplitPart, decode_text, guard, office_to_pdf, open_source,
     open_source_with, optimize, print, print_layer_states, print_raster, set_default_layer_state, source_kind, writable, write_full,
 };
+use crate::sources::check_source;
 
 /// Why printer's marks were refused for a print that goes as pictures.
 const MARKS_AS_PICTURES: &str = "printer marks print with the pages as they are, not as pictures: leave out as_image and app-managed colour (a document that allows only low-resolution printing always prints as pictures)";
@@ -13,12 +14,6 @@ const MARKS_AS_PICTURES: &str = "printer marks print with the pages as they are,
 enum Office {
     Convert,
     Refuse,
-}
-
-/// [`Session::check_page_content`] for the `pages` (0-based; `None` for all) a combine takes from the
-/// file `name`.
-fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
-    Session::check_page_content(doc, pages).map_err(|e| EditError::Source(format!("{name}: {e}")))
 }
 
 impl Session {

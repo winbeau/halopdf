@@ -972,7 +972,7 @@ fn shifted_subsection_end(data: &[u8], at: usize) -> Option<u32> {
 /// after `obj`, generation as the renderer reads it). The renderer's rebuilt table reads G as an
 /// `i32` and takes 0 when it cannot (hayro-syntax `read_object_header`), so a G past `u16`, which
 /// is 0 here, can be another generation there.
-fn object_headers(data: &[u8]) -> Vec<(u32, u64, u16, usize, i32)> {
+pub(super) fn object_headers(data: &[u8]) -> Vec<(u32, u64, u16, usize, i32)> {
     let mut headers = Vec::new();
     let mut i = 0;
     while i < data.len() {
