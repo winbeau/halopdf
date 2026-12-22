@@ -15,8 +15,6 @@ halopdf-cos = { workspace = true }
 halopdf-engine = { workspace = true }
 halopdf-render = { workspace = true }
 anyhow = "1"
-# The macOS integration report reads a PDF's pages and text as the app does.
-halopdf-render = { workspace = true }
 craft-image-codecs = { workspace = true }
 serde_json = "1"
 serde = { version = "1", features = ["derive"] }
