@@ -706,6 +706,21 @@ pub(super) fn source_program_completes(doc: &Document, fonts: &Dict, line: &Text
     !missing.is_empty() && source_program(doc, fonts, &line.font).is_some_and(|bytes| halopdf_fonts::embedding::covers(&bytes, &missing))
 }
 
+/// Whether `text` has characters `line`'s font can't show that another font of the page with the
+/// same name can: a writer may split one font into several subsets, as Chrome does with a heading
+/// in a font it draws as Type 3, whose characters are then a few in each.
+pub(super) fn split_font_completes(doc: &Document, fonts: &Dict, line: &TextLine, text: &str) -> bool {
+    let named =
+        |f: &Object| doc.resolve(f).as_dict().filter(|f| same_base_font(&halopdf_fonts::pdf::base_font_name(doc, f), &line.base_font)).cloned();
+    let Some(own) = fonts.get(line.font.as_bytes()).and_then(named).map(|f| Metrics::from_dict(doc, &f)) else { return false };
+    let missing: HashSet<char> = text.chars().filter(|c| !c.is_whitespace() && own.encode(c.encode_utf8(&mut [0; 4])).is_none()).collect();
+    !missing.is_empty()
+        && fonts.iter().take(256).filter(|(name, _)| *name != line.font.as_bytes()).filter_map(|(_, f)| named(f)).any(|f| {
+            let other = Metrics::from_dict(doc, &f);
+            missing.iter().any(|c| other.encode(c.encode_utf8(&mut [0; 4])).is_some())
+        })
+}
+
 /// A subset may contain all the letters but no space glyph: producers use another subset
 /// or a positioning operator for spaces. Do the same instead of substituting the whole font.
 pub(crate) fn source_encodes(metrics: &Metrics, text: &str) -> bool {
