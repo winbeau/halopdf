@@ -752,23 +752,9 @@ impl Document {
         matches!(f.kind, FormFieldKind::CheckBox | FormFieldKind::Radio).then(|| halopdf_forms::check_style(&e.cos, f))
     }
 
-    /// Whether text field `name`'s value is cut off by its box at the field's font size (#4018):
-    /// the page (0-based) of the first widget that cuts it, and how.
-    pub fn field_overflow(&self, name: &str) -> Option<(Option<usize>, halopdf_forms::appearance::Overflow)> {
-        let e = self.editor.as_ref()?;
-        let f = self.form.iter().find(|f| f.name == name)?;
-        f.widgets.iter().find_map(|w| halopdf_forms::appearance::value_overflow(&e.cos, f, w).map(|o| (w.page, o)))
-    }
-
     /// Remove Hidden Information: what each category would remove.
     pub fn hidden_info(&self) -> Vec<(Hidden, usize)> {
         self.editor.as_ref().map(|e| halopdf_redact::sanitize::scan(&e.cos)).unwrap_or_default()
-    }
-
-    /// [`Self::hidden_info`] for the categories in `which` alone, without the reading the others
-    /// need (see [`halopdf_redact::sanitize::scan_only`]).
-    pub fn hidden_info_of(&self, which: &[Hidden]) -> Vec<(Hidden, usize)> {
-        self.editor.as_ref().map(|e| halopdf_redact::sanitize::scan_only(&e.cos, which)).unwrap_or_default()
     }
 
     /// Verification: faux redactions (opaque covers over extractable text) and redaction

@@ -24,11 +24,6 @@ use crate::{DocId, Edit, EditError, Session};
 pub mod dictionary;
 pub(crate) mod layer;
 
-/// Bound recognition/review inputs before cloning or planning glyphs.
-pub fn validate_ocr_words<'a>(words: impl IntoIterator<Item = &'a PlacedWord>) -> Result<usize, String> {
-    layer::validate_words(words).map_err(|e| e.to_string())
-}
-
 /// Which recognition engine to use. The default is ocrs, the pure-Rust engine; "Automatic" is
 /// an ensemble — ocrs reading first, Tesseract as a second opinion, merged per the strategy —
 /// when both are available.
