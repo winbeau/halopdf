@@ -10,7 +10,7 @@
 # Needs flatpak, flatpak-builder and the SVG pixbuf loader (librsvg2-common) for the host's
 # `appstreamcli compose`; the freedesktop runtime and SDK named in the manifest are
 # installed per-user from Flathub. Unless --no-test, the bundle is then installed per-user and
-# `halopdf-cli --version` is run inside the sandbox as a smoke test.
+# `halopdf --version` is run inside the sandbox as a smoke test.
 # Manifest: packaging/linux/flatpak/io.github.winbeau.halopdf.bundle.yml.
 set -euo pipefail
 # shellcheck source=../env.sh
@@ -120,7 +120,7 @@ fi
 if [[ "$TEST" = 1 ]]; then
   flatpak install --user -y --noninteractive --reinstall "$OUT"
   flatpak info --user "$FLATPAK_ID"
-  flatpak run --command=halopdf-cli "$FLATPAK_ID" --version
+  flatpak run --command=halopdf "$FLATPAK_ID" --version
   flatpak run --command=sh "$FLATPAK_ID" -c 'ls /app/share/applications /app/share/metainfo /app/share/mime/packages /app/share/icons/hicolor/*/apps /app/share/halopdf/models'
   # Informational: printing runs lp/lpstat, which the freedesktop runtime doesn't ship (see the
   # manifest's finish-args). Says so if a runtime update ever adds them.

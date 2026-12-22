@@ -6,7 +6,6 @@
 #   $DIST/halopdf-<version>-linux-<arch>.deb       Debian, Ubuntu, Mint, Pop!_OS, ...
 #   $DIST/halopdf-<version>-linux-<arch>.rpm       Fedora, openSUSE, RHEL, ...
 #   $DIST/halopdf-<version>-linux-<arch>.tar.gz    plain FHS-style tree (bin/, share/)
-#   $DIST/halopdf-cli-<version>-linux-<arch>.tar.gz  the headless CLI alone (servers, CI, agents)
 #
 # A local or patched build: set HALOPDF_BUILD_LABEL (e.g. `titlebar`). `--version` and About then
 # show `0.7.1 (titlebar)`, file names carry `-titlebar`, and the .rpm/.deb release becomes
@@ -14,9 +13,9 @@
 #
 # Cross-compiling (CI: riscv64, tar only): set CROSS_ARCH (riscv64), CROSS_TARGET (the Rust target),
 # CROSS_COMPILE (binutils prefix, for strip) and optionally EMULATOR (e.g. qemu-riscv64) to
-# smoke-test the CLI.
+# smoke-test the app.
 #
-# Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar cli"]
+# Usage: packaging/linux/package.sh [--skip-build] [--formats "appimage deb rpm tar"]
 #
 # Needs: cargo, curl and the network (the OCR models: cargo xtask models); nfpm for deb/rpm (https://nfpm.goreleaser.com); appimagetool for the AppImage
 # (downloaded into $CARGO_TARGET_DIR if missing). Build on an old distro (CI: Ubuntu 22.04,
@@ -29,14 +28,14 @@ HERE="$ROOT/packaging/linux"
 APP_ID=io.github.winbeau.halopdf
 
 SKIP_BUILD=0
-FORMATS="appimage deb rpm tar cli"
+FORMATS="appimage deb rpm tar"
 ARCH_TAR_DIR=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --skip-build) SKIP_BUILD=1; shift ;;
     --formats) FORMATS="$2"; shift 2 ;;
     --arch-tar-dir) ARCH_TAR_DIR="$2"; shift 2 ;;
-    -h | --help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -66,9 +65,9 @@ echo "==> HaloPDF $VERSION$LABEL_SUFFIX for Linux $ARCH ($FORMATS, channel=${HAL
 
 if [[ "$SKIP_BUILD" = 0 ]]; then
   if [[ -n "${CROSS_TARGET:-}" ]]; then
-    (cd "$ROOT" && cargo build --release --locked -p halopdf -p halopdf-cli --target "$CROSS_TARGET")
+    (cd "$ROOT" && cargo build --release --locked -p halopdf --target "$CROSS_TARGET")
   else
-    (cd "$ROOT" && cargo build --release --locked -p halopdf -p halopdf-cli)
+    (cd "$ROOT" && cargo build --release --locked -p halopdf)
   fi
 fi
 BIN="$CARGO_TARGET_DIR/${CROSS_TARGET:+$CROSS_TARGET/}release"
@@ -78,8 +77,7 @@ rm -rf "$WORK"
 
 # ---- stage an FHS tree (shared by every format) -------------------------------------------------
 install -Dm755 "$BIN/halopdf" "$STAGE/usr/bin/halopdf"
-install -Dm755 "$BIN/halopdf-cli" "$STAGE/usr/bin/halopdf-cli"
-"${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/halopdf" "$STAGE/usr/bin/halopdf-cli" 2>/dev/null || true
+"${CROSS_COMPILE:-}strip" "$STAGE/usr/bin/halopdf" 2>/dev/null || true
 install -Dm644 "$HERE/$APP_ID.desktop" "$STAGE/usr/share/applications/$APP_ID.desktop"
 if [[ "$IS_NIGHTLY" = 1 ]]; then
   sed -e 's|^StartupWMClass=.*|StartupWMClass=io.github.winbeau.halopdf.nightly|' \
@@ -123,19 +121,6 @@ if has tar; then
   echo "wrote $DIST/$BASENAME.tar.gz"
 fi
 
-# ---- CLI-only .tar.gz ---------------------------------------------------------------------------
-# The stripped halopdf-cli (and its opt-in MCP server) with the licences, for machines that never
-# open a window. Like the other formats it needs glibc >= the build host's.
-if has cli; then
-  CLI_NAME="halopdf-cli-$VERSION$LABEL_SUFFIX-linux-$ARCH"
-  CLI_DIR="$WORK/cli/$CLI_NAME"
-  mkdir -p "$CLI_DIR"
-  cp "$STAGE/usr/bin/halopdf-cli" "$CLI_DIR/"
-  copy_docs "$CLI_DIR"
-  tar -C "$WORK/cli" -czf "$DIST/$CLI_NAME.tar.gz" "$CLI_NAME"
-  echo "wrote $DIST/$CLI_NAME.tar.gz"
-fi
-
 # The Arch handoff keeps the same basename as the plain tarball in a separate directory.
 # Flatpak, OCI and direct tar consumers still get the original binary, not this launcher.
 if [[ -n "$ARCH_TAR_DIR" ]]; then
@@ -156,12 +141,10 @@ if has deb || has rpm; then
   NFPM_STAGE="$STAGE"
   export NFPM_NAME="halopdf"
   export NFPM_BIN="halopdf"
-  export NFPM_CLI="halopdf-cli"
   if [[ "$IS_NIGHTLY" = 1 ]]; then
     NIGHTLY_DESK_ID="$APP_ID.nightly"
     export NFPM_NAME="halopdf-nightly"
     export NFPM_BIN="halopdf-nightly"
-    export NFPM_CLI="halopdf-nightly-cli"
     NFPM_STAGE="$WORK/nfpm-root"
     rm -rf "$NFPM_STAGE"
     cp -R "$STAGE" "$NFPM_STAGE"
@@ -182,20 +165,6 @@ exec /usr/lib/halopdf-nightly/halopdf \
 WRAPPER
     chmod 755 "$NFPM_STAGE/usr/bin/$NFPM_BIN"
     rm -f "$NFPM_STAGE/usr/bin/halopdf"
-    install -m755 "$NFPM_STAGE/usr/bin/halopdf-cli" "$NFPM_STAGE/usr/lib/halopdf-nightly/halopdf-cli"
-    cat >"$NFPM_STAGE/usr/bin/$NFPM_CLI" <<'CLI_WRAPPER'
-#!/bin/sh
-# The Nightly CLI keeps its settings in the same channel folder as the GUI.
-set -eu
-if [ "${HALOPDF_CONFIG_DIR+x}" != x ]; then
-  profile_base="${XDG_DATA_HOME:-${HOME:?HOME is required}/.local/share}"
-  HALOPDF_CONFIG_DIR="$profile_base/halopdf-nightly"
-  export HALOPDF_CONFIG_DIR
-fi
-exec /usr/lib/halopdf-nightly/halopdf-cli "$@"
-CLI_WRAPPER
-    chmod 755 "$NFPM_STAGE/usr/bin/$NFPM_CLI"
-    rm -f "$NFPM_STAGE/usr/bin/halopdf-cli"
     mv "$NFPM_STAGE/usr/share/doc/halopdf" "$NFPM_STAGE/usr/share/doc/$NFPM_NAME"
     if [[ -d "$NFPM_STAGE/usr/share/halopdf" ]]; then
       mv "$NFPM_STAGE/usr/share/halopdf" "$NFPM_STAGE/usr/share/$NFPM_NAME"
@@ -226,7 +195,7 @@ CLI_WRAPPER
   # shellcheck disable=SC2016
   [[ -d "$NFPM_STAGE/usr/lib" ]] || DROP_LIB_TREE='\|^  - src: \${STAGE}/usr/lib/|,+2d;'
   # shellcheck disable=SC2016
-  sed "${DROP_LIB_TREE}s|\${STAGE}|$NFPM_STAGE|g;s|\${NFPM_BIN}|$NFPM_BIN|g;s|\${NFPM_CLI}|$NFPM_CLI|g" "$HERE/nfpm.yaml" >"$WORK/nfpm.yaml"
+  sed "${DROP_LIB_TREE}s|\${STAGE}|$NFPM_STAGE|g;s|\${NFPM_BIN}|$NFPM_BIN|g;" "$HERE/nfpm.yaml" >"$WORK/nfpm.yaml"
   for fmt in deb rpm; do
     if has "$fmt"; then (cd "$ROOT" && nfpm package -f "$WORK/nfpm.yaml" -p "$fmt" -t "$DIST/$BASENAME.$fmt"); fi
   done
@@ -354,9 +323,9 @@ APPRUN
 fi
 
 if [[ -z "${CROSS_TARGET:-}" ]]; then
-  "$STAGE/usr/bin/halopdf-cli" --version
+  "$STAGE/usr/bin/halopdf" --version
 elif [[ -n "${EMULATOR:-}" ]]; then
-  "$EMULATOR" "$STAGE/usr/bin/halopdf-cli" --version
+  "$EMULATOR" "$STAGE/usr/bin/halopdf" --version
 fi
 echo "==> done"
 ls -lh "$DIST"

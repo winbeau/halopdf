@@ -2,9 +2,8 @@
 //!
 //! Checks:
 //! - schema: unique ids (`area.kebab-name`), known area letters, tiers, milestones and statuses;
-//! - for `shipped` and `partial` features, every listed command exists in the engine registry and
-//!   every tool exists in the automation table (so the claim is reachable from the UI and
-//!   headlessly);
+//! - for `shipped` and `partial` features, every listed command exists in the engine registry (so the
+//!   claim is reachable from the UI);
 //! - `shipped` features cite at least one test, and every cited `path::fn` exists.
 //!
 //! The report gives the shipped share per tier and per area (partial counts half in the
@@ -33,7 +32,7 @@ const AREAS: &[(&str, &str)] = &[
     ("K", "Optimize and standards"),
     ("L", "Print and print production"),
     ("M", "Accessibility"),
-    ("N", "Compare, automation, AI, misc"),
+    ("N", "Compare, misc"),
 ];
 const TIERS: &[&str] = &["P0", "P1", "P2", "P3", "N/A"];
 const STATUSES: &[&str] = &["planned", "partial", "shipped", "na"];
@@ -61,8 +60,6 @@ pub struct Feature {
     pub status: String,
     #[serde(default)]
     pub commands: Vec<String>,
-    #[serde(default)]
-    pub tools: Vec<String>,
     #[serde(default)]
     pub evidence: Vec<String>,
     #[serde(default)]
@@ -120,7 +117,7 @@ fn evidence_error(ev: &str, repo: &Path) -> Option<String> {
 }
 
 /// Validate features against the registry, tool table and source tree; returns the errors.
-pub fn validate(features: &[Feature], commands: &HashSet<String>, tools: &HashSet<String>, repo: &Path) -> Vec<String> {
+pub fn validate(features: &[Feature], commands: &HashSet<String>, repo: &Path) -> Vec<String> {
     let mut errors = Vec::new();
     let mut ids = HashSet::new();
     for f in features {
@@ -150,9 +147,6 @@ pub fn validate(features: &[Feature], commands: &HashSet<String>, tools: &HashSe
             for c in f.commands.iter().filter(|c| !commands.contains(*c)) {
                 errors.push(e(format!("command {c:?} is not in the engine registry")));
             }
-            for t in f.tools.iter().filter(|t| !tools.contains(*t)) {
-                errors.push(e(format!("tool {t:?} is not in the automation table")));
-            }
         }
         if f.status == "shipped" && f.evidence.is_empty() {
             errors.push(e("shipped features must cite at least one test in `evidence`".into()));
@@ -175,8 +169,7 @@ pub fn run(args: &[String]) -> Result<()> {
         bail!("unsupported parity schema version {}", file.schema.version);
     }
     let commands = quoted_after(&std::fs::read_to_string(repo.join("crates/engine/src/commands.rs"))?, &["c", "ct"]);
-    let tools = quoted_after(&std::fs::read_to_string(repo.join("crates/automation/src/tools.rs"))?, &["t"]);
-    let errors = validate(&file.features, &commands, &tools, &repo);
+    let errors = validate(&file.features, &commands, &repo);
 
     // Progress: per tier and per area. N/A tier and `na` status are excluded from percentages.
     let counted: Vec<&Feature> = file.features.iter().filter(|f| f.status != "na" && f.tier != "N/A").collect();
@@ -197,7 +190,6 @@ pub fn run(args: &[String]) -> Result<()> {
         by_area.push((*a, *name, score(&fs)));
     }
     let total = score(&counted);
-    let without_headless: Vec<&str> = file.features.iter().filter(|f| f.status == "shipped" && f.tools.is_empty()).map(|f| f.id.as_str()).collect();
 
     if args.iter().any(|a| a == "--json") {
         let json = serde_json::json!({
@@ -224,13 +216,6 @@ pub fn run(args: &[String]) -> Result<()> {
                 println!("  {:<40} {}", f.id, f.notes);
             }
         }
-        if !without_headless.is_empty() {
-            println!(
-                "\nnote: {} shipped feature(s) have no automation tool yet (AGENTS.md §3): {}",
-                without_headless.len(),
-                without_headless.join(", ")
-            );
-        }
     }
     if !errors.is_empty() {
         for e in &errors {
@@ -254,7 +239,6 @@ mod tests {
             milestone: "M4".into(),
             status: status.into(),
             commands: vec![],
-            tools: vec![],
             evidence: vec![],
             notes: String::new(),
         }
@@ -269,31 +253,28 @@ mod tests {
 
     #[test]
     fn registry_ids_are_extracted_from_source() {
-        let src =
-            "c(\"file.open\", \"Open…\", FILE, None), ct(\"edit.undo\", \"Undo\"), t(\"doc_open\", \"Open\"), t(\n    \"doc_save\",), format(x)";
+        let src = "c(\"file.open\", \"Open…\", FILE, None), ct(\"edit.undo\", \"Undo\"), format(x)";
         assert_eq!(quoted_after(src, &["c", "ct"]), HashSet::from(["file.open".to_string(), "edit.undo".to_string()]));
-        assert_eq!(quoted_after(src, &["t"]), HashSet::from(["doc_open".to_string(), "doc_save".to_string()]));
+        assert!(quoted_after(src, &["t"]).is_empty(), "`t(` must not match inside `ct(`");
     }
 
     #[test]
     fn validation_catches_false_claims() {
         let repo = root();
         let cmds = HashSet::from(["page.rotate".to_string()]);
-        let tools = HashSet::from(["page_rotate".to_string()]);
         let mut ok = f("organize.rotate", "shipped");
         ok.commands = vec!["page.rotate".into()];
-        ok.tools = vec!["page_rotate".into()];
         ok.evidence = vec!["xtask/src/parity.rs::validation_catches_false_claims".into()];
-        assert!(validate(&[ok], &cmds, &tools, &repo).is_empty());
+        assert!(validate(&[ok], &cmds, &repo).is_empty());
 
         let mut bad = f("organize.Rotate", "shipped");
         bad.commands = vec!["page.spin".into()];
         bad.evidence = vec!["xtask/src/parity.rs::no_such_test".into(), "nowhere.rs::x".into(), "nopath".into()];
-        let errs = validate(&[bad, f("organize.x", "planned"), f("organize.x", "bogus")], &cmds, &tools, &repo);
+        let errs = validate(&[bad, f("organize.x", "planned"), f("organize.x", "bogus")], &cmds, &repo);
         let all = errs.join("\n");
         for needle in ["kebab", "registry", "no `fn no_such_test`", "does not exist", "path.rs::test_fn", "duplicate id", "unknown status"] {
             assert!(all.contains(needle), "missing {needle:?} in:\n{all}");
         }
-        assert!(validate(&[f("organize.y", "shipped")], &cmds, &tools, &repo)[0].contains("at least one test"));
+        assert!(validate(&[f("organize.y", "shipped")], &cmds, &repo)[0].contains("at least one test"));
     }
 }

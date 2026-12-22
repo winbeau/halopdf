@@ -152,7 +152,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
 }
 
 /// What `-h` / `--help` prints (#4076): a hint, not the full option list (that is this file's
-/// doc comment and the README). Scripts want `halopdf-cli`, which never opens a window.
+/// doc comment and the README).
 const USAGE: &str = "\
 Usage: halopdf [options] [files…]
 
@@ -166,9 +166,7 @@ Options:
   --page N, --zoom 150, --layout continuous, --theme dark, …
                               view settings applied once the files are open
   -h, --help                  print this and exit
-  --version                   print the version and exit
-
-To inspect, convert or edit PDFs from a script, use halopdf-cli (halopdf-cli --help).";
+  --version                   print the version and exit";
 
 /// Print `text` for `--help` and `--version`. `println!` would panic on a full or closed
 /// standard output; this exits normally instead.

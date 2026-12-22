@@ -40,6 +40,4 @@ findings".
 A document whose permissions withhold copying (Table 22, bit 5) still gets every finding, with
 an empty `covered_text`: the audit hands out no text that copying would refuse.
 
-Surfaces: the `doc_audit_redactions` automation tool and `halopdf-cli audit`. Both report each
-rectangle in points from the top-left of the page as displayed (y down, after `/Rotate`), like
-the other tools; `AuditFinding::rect` itself stays in PDF user space.
+The engine offers it as `Document::audit_redactions`. The app has no screen for it, and the automation tool and command that once ran it are gone. `AuditFinding::rect` is in PDF user space; a caller that shows it converts to points from the top-left of the displayed page (y down, after `/Rotate`).

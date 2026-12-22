@@ -1212,7 +1212,6 @@ dependencies = [
  "craft-behavior",
  "craft-browse",
  "craft-color-ui",
- "craft-control",
  "craft-dialogs",
  "craft-docpath",
  "craft-draw",
@@ -1239,16 +1238,6 @@ dependencies = [
  "craft-zip",
  "egui",
  "toml",
-]
-
-[[package]]
-name = "craft-ai-agents"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-ai-integrations?rev=d94a3593adcff504eaaad9e5aee4c84fd2f07a72#d94a3593adcff504eaaad9e5aee4c84fd2f07a72"
-dependencies = [
- "dirs",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -1362,12 +1351,7 @@ dependencies = [
 name = "craft-control"
 version = "0.1.0"
 dependencies = [
- "craft-ai-agents",
- "craft-atomic",
- "craft-flags",
- "dirs",
  "getrandom 0.3.4",
- "log",
  "serde",
  "serde_json",
 ]
@@ -1463,15 +1447,6 @@ dependencies = [
  "kurbo 0.13.1",
  "log",
  "serde",
-]
-
-[[package]]
-name = "craft-flags"
-version = "0.1.0"
-dependencies = [
- "craft-atomic",
- "dirs",
- "toml_edit",
 ]
 
 [[package]]
@@ -1636,13 +1611,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-jsonrpc"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
 name = "craft-keymap"
 version = "0.1.0"
 dependencies = [
@@ -1672,13 +1640,6 @@ dependencies = [
  "craft-xml",
  "roxmltree 0.21.2",
  "serde",
-]
-
-[[package]]
-name = "craft-mcp-server"
-version = "0.1.0"
-dependencies = [
- "serde_json",
 ]
 
 [[package]]
@@ -1877,14 +1838,6 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "craft-prc"
-version = "0.1.0"
-dependencies = [
- "flate2",
  "thiserror 2.0.21",
 ]
 
@@ -3811,52 +3764,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "halopdf-automation"
-version = "0.23.1"
-dependencies = [
- "base64 0.23.1",
- "craft",
- "craft-cms",
- "craft-docx",
- "craft-image-codecs",
- "craft-jsonrpc",
- "craft-mcp-server",
- "craft-prc",
- "craft-wordmodel",
- "flate2",
- "halopdf-cos",
- "halopdf-engine",
- "halopdf-fonts",
- "halopdf-model",
- "halopdf-organize",
- "halopdf-platform",
- "halopdf-prc-render",
- "halopdf-render",
- "rustix 1.1.6",
- "serde_json",
- "sha2 0.11.1",
- "tempfile",
-]
-
-[[package]]
-name = "halopdf-cli"
-version = "0.23.1"
-dependencies = [
- "base64 0.23.1",
- "craft",
- "craft-image-codecs",
- "halopdf-audit",
- "halopdf-automation",
- "halopdf-cos",
- "halopdf-engine",
- "halopdf-platform",
- "halopdf-preflight",
- "halopdf-render",
- "serde_json",
- "winresource",
-]
-
-[[package]]
 name = "halopdf-compare"
 version = "0.23.1"
 
@@ -4108,15 +4015,6 @@ dependencies = [
  "log",
  "rustix 1.1.6",
  "zbus",
-]
-
-[[package]]
-name = "halopdf-prc-render"
-version = "0.23.1"
-dependencies = [
- "craft-prc",
- "flate2",
- "thiserror 2.0.21",
 ]
 
 [[package]]

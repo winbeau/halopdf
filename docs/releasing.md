@@ -44,13 +44,13 @@ published (`gh workflow run release.yml --ref <branch>`).
 
 | Platform | Artifacts | Built on |
 |---|---|---|
-| macOS 11+ (universal: Apple silicon + Intel) | `halopdf-<v>-macos-universal.dmg`, `halopdf-cli-<v>-macos-universal.zip` | `macos-15` (each architecture on its own runner, then packaged) |
+| macOS 11+ (universal: Apple silicon + Intel) | `halopdf-<v>-macos-universal.dmg` | `macos-15` (each architecture on its own runner, then packaged) |
 | Windows 10+ x64 | `halopdf-<v>-windows-x64.msi`, `halopdf-<v>-windows-x64-portable.zip` | `windows-latest` |
 | Windows 10+ x86 (32-bit) | `halopdf-<v>-windows-x86.msi`, `halopdf-<v>-windows-x86-portable.zip` | `windows-latest` |
 | Windows 11 on ARM64 | `halopdf-<v>-windows-arm64.msi`, `halopdf-<v>-windows-arm64-portable.zip` | `windows-latest` (cross-compiled) |
-| Linux x86_64 | `halopdf-<v>-linux-x86_64.{AppImage,AppImage.zsync,deb,rpm,tar.gz}`, `halopdf-cli-<v>-linux-x86_64.tar.gz` | `ubuntu-22.04` |
-| Linux aarch64 | `halopdf-<v>-linux-aarch64.{AppImage,AppImage.zsync,deb,rpm,tar.gz}`, `halopdf-cli-<v>-linux-aarch64.tar.gz` | `ubuntu-22.04-arm` |
-| Linux riscv64 | `halopdf-<v>-linux-riscv64.tar.gz`, `halopdf-cli-<v>-linux-riscv64.tar.gz` (glibc 2.39+) | `ubuntu-24.04` (cross-compiled; CLI smoke-tested under QEMU) |
+| Linux x86_64 | `halopdf-<v>-linux-x86_64.{AppImage,AppImage.zsync,deb,rpm,tar.gz}` | `ubuntu-22.04` |
+| Linux aarch64 | `halopdf-<v>-linux-aarch64.{AppImage,AppImage.zsync,deb,rpm,tar.gz}` | `ubuntu-22.04-arm` |
+| Linux riscv64 | `halopdf-<v>-linux-riscv64.tar.gz` (glibc 2.39+) | `ubuntu-24.04` (cross-compiled; `--version` smoke-tested under QEMU) |
 | Flatpak x86_64 | `halopdf-<v>-linux-x86_64.flatpak` | `ubuntu-24.04` (repackages the Linux tarball) |
 | Flatpak aarch64 | `halopdf-<v>-linux-aarch64.flatpak` | `ubuntu-24.04-arm` (repackages the Linux tarball) |
 | FreeBSD 15.1+ x86_64 | `halopdf-<v>-freebsd-x86_64.tar.gz` | FreeBSD VM on `ubuntu-latest` |
@@ -59,7 +59,7 @@ published (`gh workflow run release.yml --ref <branch>`).
 The ARM64 Windows build is cross-compiled on the x64 runner, so signing and WiX work as for the
 other Windows builds; `.github/workflows/windows-arm64.yml` installs and runs it on ARM64 hardware.
 
-Every binary reports its version (`halopdf --version`, `halopdf-cli --version`, *Help ▸ About*).
+Every binary reports its version (`halopdf --version`, *Help ▸ About*).
 The workflow sets `HALOPDF_BUILD_SHA` and `HALOPDF_BUILD_DATE` (`packaging/env.sh` fills them in
 for local builds): the commit is recorded in the macOS `Info.plist` (`HaloPDFBuildCommit`) and the
 date in the AppStream metadata. The binaries don't embed the commit yet.
@@ -87,7 +87,7 @@ The web build does not include these models, and OCR remains limited to the Lati
 ### macOS
 
 `packaging/macos/package.sh` builds both architectures (or, with `--skip-build`, uses binaries
-already in `target/<triple>/release` for `halopdf` and `halopdf-cli`), joins them with `lipo`,
+already in `target/<triple>/release` for `halopdf`), joins them with `lipo`,
 and assembles `HaloPDF.app` from `Info.plist.in` (bundle id `io.github.winbeau.halopdf`, macOS 11+,
 PDF declared as a document type with rank Alternate, so HaloPDF is offered under Open With
 without taking over from Preview). Files opened from Finder arrive as Apple events, which
@@ -105,8 +105,6 @@ The release workflow sets `macos-split-build: true`, so each architecture is com
   Its Finder window (background, icon size and positions) comes from
   [`packaging/macos/dmg/`](../packaging/macos/dmg/README.md), and its volume is named `HaloPDF`
   without the version, which the window's background needs; the DMG file name keeps the version.
-- **CLI:** `halopdf-cli` is signed and notarized as a zip. A bare executable can't hold a stapled
-  ticket, so Gatekeeper looks it up online the first time a downloaded copy runs.
 
 Without certificates (locally) the script signs ad-hoc and skips notarization:
 
@@ -120,9 +118,8 @@ packaging/macos/package.sh --arch universal --skip-build  # lipo, sign and notar
 `packaging/windows/package.ps1 -Arch x64|x86|arm64` builds with `-C target-feature=+crt-static`, so
 neither the MSI nor the portable zip needs the Visual C++ redistributable.
 
-- Before packaging, it reads both executables' PE headers: the machine type must match `-Arch`, and
-  `halopdf.exe` must be a GUI-subsystem program (no console window, #57) while `halopdf-cli.exe`
-  stays a console program.
+- Before packaging, it reads the executable's PE header: the machine type must match `-Arch`, and
+  `halopdf.exe` must be a GUI-subsystem program (no console window, #57).
 - `halopdf.wxs` (WiX v5) is a dual-scope package (per-user by default into
   `%LOCALAPPDATA%\Programs\ArtCraft\HaloPDF`, per-machine into `Program Files\ArtCraft\HaloPDF` (`Program Files (x86)` for the 32-bit build),
   see `packaging/windows/INSTALLATION.md`) with a Start Menu shortcut, a
@@ -192,12 +189,11 @@ Locally: `dotnet tool install -g wix --version 5.0.2`, then `pwsh packaging/wind
 
 ### Linux
 
-`packaging/linux/package.sh` stages one FHS tree (both binaries, the desktop entry, hicolor icons,
+`packaging/linux/package.sh` stages one FHS tree (the binary, the desktop entry, hicolor icons,
 AppStream metainfo) and makes every format from it: an **AppImage** (any distribution, nothing to
 install), a **.deb** and an **.rpm** (built with [nfpm](https://nfpm.goreleaser.com) from
-`nfpm.yaml`; they integrate with the menu, MIME and icon caches), a **.tar.gz**, and a CLI-only
-**`halopdf-cli-<v>-linux-<arch>.tar.gz`** (the stripped `halopdf-cli` plus the licences and
-README, for servers, CI and agent sandboxes). `--formats` picks a subset (`appimage deb rpm tar cli`).
+`nfpm.yaml`; they integrate with the menu, MIME and icon caches) and a **.tar.gz**. `--formats`
+picks a subset (`appimage deb rpm tar`).
 
 The binaries are built on Ubuntu 22.04, the oldest GitHub-hosted image, so they need only
 **glibc ≥ 2.35**: Ubuntu 22.04+, Debian 12+, Fedora 36+, RHEL 10. Windowing (X11, Wayland,
@@ -213,7 +209,7 @@ otherwise; the release job checks both.
 
 **Flatpak:** the `flatpak` job turns each arch's tarball into a single-file bundle with
 `packaging/linux/flatpak-bundle.sh` and `flatpak/io.github.winbeau.halopdf.bundle.yml` (no Rust build;
-the same binaries), then installs it and runs `halopdf-cli --version` in the sandbox.
+the same binaries), then installs it and runs `halopdf --version` in the sandbox.
 `flatpak/io.github.winbeau.halopdf.yml` is the from-source manifest for a later Flathub submission;
 packaging-lint keeps the runtime and sandbox permissions (`finish-args`) of the two identical.
 Printing is not available in the Flatpak yet: it runs `lp`, which the freedesktop runtime lacks
@@ -283,7 +279,7 @@ a match of the `CobaltStrikeBeacon` family rule.
    bundles neither, and the helper never runs in the app, the installer or CI:
 
    ```powershell
-   pwsh packaging/windows/security-audit.ps1 -Path .\halopdf.exe, .\halopdf-cli.exe -YaraExe C:\tools\yara64.exe -YaraRule C:\rules\CobaltStrikeBeacon.yar
+   pwsh packaging/windows/security-audit.ps1 -Path .\halopdf.exe -YaraExe C:\tools\yara64.exe -YaraRule C:\rules\CobaltStrikeBeacon.yar
    ```
 
    The output lists each matched identifier with its offset, and the SHA-256 of the rule file.
