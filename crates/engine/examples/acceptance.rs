@@ -83,7 +83,8 @@ fn sample(n: usize) -> Vec<usize> {
 
 fn pixels(s: &Session, id: DocId, page: usize) -> Result<(u32, u32, Vec<u8>), String> {
     let (doc, config) = (s.get(id).ok_or("closed")?, s.render_config(id).ok_or("no renderer")?);
-    let out = PageRenderer::new(doc.display.clone(), config).render(RenderRequest { page, kind: RequestKind::Pixels, scale: 0.75, ..Default::default() });
+    let out =
+        PageRenderer::new(doc.display.clone(), config).render(RenderRequest { page, kind: RequestKind::Pixels, scale: 0.75, ..Default::default() });
     out.error.map_or(Ok((out.width, out.height, out.rgba.to_vec())), |e| Err(format!("{e:?}")))
 }
 
@@ -133,7 +134,11 @@ impl Run {
     fn paragraph(s: &Session, id: DocId) -> Option<(usize, usize, String, [f64; 4])> {
         let doc = s.get(id)?;
         (0..doc.info.pages.len().min(5)).find_map(|p| {
-            doc.text_blocks(p).into_iter().enumerate().find(|(_, b)| b.text.chars().filter(|c| c.is_alphabetic()).count() >= 6).map(|(i, b)| (p, i, b.editor_text, b.rect))
+            doc.text_blocks(p)
+                .into_iter()
+                .enumerate()
+                .find(|(_, b)| b.text.chars().filter(|c| c.is_alphabetic()).count() >= 6)
+                .map(|(i, b)| (p, i, b.editor_text, b.rect))
         })
     }
 
@@ -145,8 +150,14 @@ impl Run {
                 let d = s.get(id).expect("just opened");
                 let detail = format!(
                     "{} pages, {} comments, {} fields, signed {}, encrypted {}, editable {}{}, warnings: {}",
-                    d.info.pages.len(), d.info.annotations.len(), d.form.len(), d.is_signed(), d.info.encrypted, d.editable(),
-                    d.read_only_reason.as_ref().map(|r| format!(" ({r})")).unwrap_or_default(), d.info.warnings.join("; "),
+                    d.info.pages.len(),
+                    d.info.annotations.len(),
+                    d.form.len(),
+                    d.is_signed(),
+                    d.info.encrypted,
+                    d.editable(),
+                    d.read_only_reason.as_ref().map(|r| format!(" ({r})")).unwrap_or_default(),
+                    d.info.warnings.join("; "),
                 );
                 opened = Some((s, id));
                 Fine(detail)
@@ -181,10 +192,20 @@ impl Run {
             expected.insert(page, now.clone());
             edited = Some(page);
             let mut touched = vec![rect];
-            touched.extend(s.get(id).into_iter().flat_map(|d| d.text_blocks(page)).filter(|b| b.text.contains("Check7") || b.text.contains("验收")).map(|b| b.rect));
+            touched.extend(
+                s.get(id)
+                    .into_iter()
+                    .flat_map(|d| d.text_blocks(page))
+                    .filter(|b| b.text.contains("Check7") || b.text.contains("验收"))
+                    .map(|b| b.rect),
+            );
             let looks = was.ok().and_then(|was| changed_elsewhere(&s, id, page, &was, &touched));
             let wrong: Vec<String> = difference(&want, &now).into_iter().chain(looks).collect();
-            if wrong.is_empty() { Fine(format!("page {}, notices {notices}", page + 1)) } else { Wrong(format!("page {}: {}; notices {notices}", page + 1, wrong.join("; "))) }
+            if wrong.is_empty() {
+                Fine(format!("page {}, notices {notices}", page + 1))
+            } else {
+                Wrong(format!("page {}: {}; notices {notices}", page + 1, wrong.join("; ")))
+            }
         });
 
         let mut added = 0;
@@ -250,7 +271,8 @@ impl Run {
             while s.undo(id).is_ok() {
                 undone += 1;
             }
-            let mut wrong: Vec<String> = pages.iter().filter_map(|&p| difference(&before[&p], &text(&s, id, p)).map(|d| format!("after undo, page {}: {d}", p + 1))).collect();
+            let mut wrong: Vec<String> =
+                pages.iter().filter_map(|&p| difference(&before[&p], &text(&s, id, p)).map(|d| format!("after undo, page {}: {d}", p + 1))).collect();
             if (page_count(&s, id), comments(&s, id)) != (n, comments_before) {
                 wrong.push(format!("after undo: {} pages, {} comments", page_count(&s, id), comments(&s, id)));
             }
@@ -270,7 +292,8 @@ impl Run {
         step("save", || match self.save(&mut s, id, "day.pdf") {
             Err(e) => Refused(e),
             Ok(b) => {
-                let detail = format!("{} KB, was {} KB, appended to the original: {}", b.len() / 1024, self.bytes.len() / 1024, b.starts_with(&self.bytes));
+                let detail =
+                    format!("{} KB, was {} KB, appended to the original: {}", b.len() / 1024, self.bytes.len() / 1024, b.starts_with(&self.bytes));
                 saved = Some(b);
                 Fine(detail)
             }
@@ -366,13 +389,18 @@ impl Run {
             if let Some(d) = looks {
                 return Wrong(format!("page {}: {d}; still readable: {}; notices {notices}", page + 1, words.join(" / ")));
             }
-            if words.is_empty() { Fine(format!("page {}, {} characters removed, notices {notices}", page + 1, secret.chars().count())) } else { Wrong(format!("still readable: {}", words.join(" / "))) }
+            if words.is_empty() {
+                Fine(format!("page {}, {} characters removed, notices {notices}", page + 1, secret.chars().count()))
+            } else {
+                Wrong(format!("still readable: {}", words.join(" / ")))
+            }
         });
     }
 
     fn fill_in(&self) {
         let Ok((mut s, id)) = self.open() else { return };
-        let fields: Vec<_> = s.get(id).map(|d| d.form.iter().map(|f| (f.name.clone(), f.kind, f.max_len, f.options.clone())).collect()).unwrap_or_default();
+        let fields: Vec<_> =
+            s.get(id).map(|d| d.form.iter().map(|f| (f.name.clone(), f.kind, f.max_len, f.options.clone())).collect()).unwrap_or_default();
         if fields.is_empty() || s.get(id).is_some_and(halopdf_engine::Document::is_signed) {
             return;
         }
@@ -400,7 +428,11 @@ impl Run {
                 Err(e) => return Wrong(e.to_string()),
             };
             let now = |name: &str| again.get(id).and_then(|d| d.form.iter().find(|f| f.name == name).map(|f| f.value.clone()));
-            let wrong: Vec<String> = want.iter().filter(|(n, v)| now(n) != *v || v.as_ref().is_none_or(Vec::is_empty)).map(|(n, v)| format!("{n}: {v:?} became {:?}", now(n))).collect();
+            let wrong: Vec<String> = want
+                .iter()
+                .filter(|(n, v)| now(n) != *v || v.as_ref().is_none_or(Vec::is_empty))
+                .map(|(n, v)| format!("{n}: {v:?} became {:?}", now(n)))
+                .collect();
             if wrong.is_empty() { Fine(format!("{} fields", want.len())) } else { Wrong(wrong.join("; ")) }
         });
     }
