@@ -576,6 +576,18 @@ pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
     lang.i18n().tc(lang.lang, context, s)
 }
 
+/// The engine's refusal to write a file that would lose content which can't be read, in the current language; `None` for
+/// any other text. The engine words it in English around the page's number (`Session::check_page_content`).
+pub(crate) fn refusal(text: &str) -> Option<String> {
+    const LOST: &str = " has content that can't be read. A newly written file would lose it. ";
+    let (page, way_out) = text.strip_prefix("Page ")?.split_once(LOST)?;
+    page.parse::<usize>().ok()?;
+    let lost = fmt(t("Page {n} has content that can't be read. A newly written file would lose it."), &[("n", page)]);
+    // Chinese and Japanese put no space between sentences.
+    let space = if lost.ends_with('。') { "" } else { " " };
+    Some(format!("{lost}{space}{}", t(way_out)))
+}
+
 /// Why a file can't be opened, in the current language. What is wrong with one that is no readable PDF is a wording of
 /// the renderer's, looked up whole.
 pub(crate) fn open_error(error: &halopdf_render::OpenError) -> String {

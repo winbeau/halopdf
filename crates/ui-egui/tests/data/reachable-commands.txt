@@ -14,6 +14,7 @@ actions.distribution	macOS menus, menus
 actions.optimize_scans	macOS menus, menus
 actions.wizard	macOS menus, menus
 app.preferences	macOS menus, menus, title bar
+app.preferences {"tab":"appearance"}	title bar, the menu of the theme button
 app.quit	macOS menus, menus
 app.theme {"mode":"next"}	title bar
 bookmark.add	macOS menus, menus, ribbon Insert

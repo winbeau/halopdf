@@ -6,6 +6,7 @@
 //! labels verified against `craft-i18n`.
 
 use craft::behavior::IconId;
+use craft::host::target::MenuPlacement;
 use craft::host::{PickRequest, Picked};
 use craft::keymap::CommandRef;
 use craft::menu::ribbon::{SmallRows, small_rows};
@@ -15,6 +16,7 @@ use craft::ui::contract::{Bind, BodyCx, Gap, MemoProps, Outbox, Pad, PadEdges, P
 use craft::ui::layout_components::Row;
 use craft::ui::menu::MenuItem;
 use craft::ui::patterns::panels::CommandPalette;
+use craft::ui::runtime::windows::WindowHost;
 use craft::ui::tabs::StripEnd;
 use egui::Ui;
 
@@ -61,7 +63,9 @@ impl RibbonTabId {
 /// and the Command Palette overlay when open.
 pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let hidden = app.hidden_interface();
-    let menus = app.native_menu.is_none() && !hidden.menubar;
+    // Where the menus belong at the top of the screen the bar in the window is empty, and its row only a gap.
+    let in_window = WindowHost::of(ui.ctx()).shell().menu() == MenuPlacement::InWindow;
+    let menus = in_window && app.native_menu.is_none() && !hidden.menubar;
     if menus {
         Row::new().pad(Pad::Control).show(ui, |ui, _| app.menu_bar_ui(ui));
     }

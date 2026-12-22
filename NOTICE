@@ -13,6 +13,7 @@ Third-party material
 This product bundles third-party material under its own licenses, listed below. The per-file
 list (author, source, license) is in ATTRIBUTION.md.
 
+- Fluent UI System Icons (assets/icons/fluent/*.svg) — MIT licence, Copyright (c) 2020 Microsoft Corporation. See assets/icons/fluent/LICENSE.txt.
 - Lucide icons (assets/icons/*.svg, except freehand-highlighter.svg) — ISC and MIT licences (Feather-derived icons). See assets/icons/LICENSE-lucide.txt.
   The Windows PDF file icon (assets/app-icon/halopdf-document.svg and .ico) adapts Lucide's
   file-text outline and combines it with contributor-original artwork. See

@@ -1,0 +1,136 @@
+//! The quick access buttons at the start of the title bar: Home, then the commands the user keeps there, then the menu
+//! that chooses them. Undo has a list of the steps it can take back beside it.
+
+use craft::behavior::IconId;
+use craft::ui::buttons::{GroupLevel, IconButton, SplitButton, SplitMenu};
+use craft::ui::contract::overlay::Trigger;
+use craft::ui::contract::{BodyCx, Outcome as _, Props as _, Show as _, ShowContainer as _};
+use craft::ui::menu::{Menu, MenuItem};
+use craft::ui::runtime::env::with_env;
+use egui::Ui;
+use halopdf_engine::commands::{self, Needs};
+
+use crate::HaloPdfApp;
+
+/// A command that can stand in the title bar.
+struct Choice {
+    id: &'static str,
+    label: &'static str,
+    icon: &'static str,
+    /// Shown until the user chooses.
+    usual: bool,
+}
+
+const fn choice(id: &'static str, label: &'static str, icon: &'static str, usual: bool) -> Choice {
+    Choice { id, label, icon, usual }
+}
+
+/// The commands offered, in the order they stand in. The labels are the short ones, as the buttons' names.
+const CHOICES: &[Choice] = &[
+    choice("file.open", "Open", "folder_open", false),
+    choice("file.save", "Save", "fluent-save", true),
+    choice("file.save_as", "Save as…", "file-down", false),
+    choice(UNDO, "Undo", "fluent-undo", true),
+    choice("edit.redo", "Redo", "fluent-redo", true),
+    choice("print.dialog", "Print…", "fluent-print", true),
+    choice("edit.find", "Find", "fluent-search", false),
+    choice("file.properties", "Properties", "info", false),
+];
+
+const UNDO: &str = "edit.undo";
+
+/// Most steps the list beside Undo shows.
+const STEPS: usize = 20;
+
+/// The commands in the title bar until the user chooses others.
+pub(crate) fn usual() -> Vec<String> {
+    CHOICES.iter().filter(|choice| choice.usual).map(|choice| choice.id.to_owned()).collect()
+}
+
+/// `ids` as the setting keeps them: the ones offered, each once, in their order.
+pub(crate) fn known(ids: &[String]) -> Vec<String> {
+    CHOICES.iter().filter(|choice| ids.iter().any(|id| id == choice.id)).map(|choice| choice.id.to_owned()).collect()
+}
+
+/// Home, the chosen commands, and the menu that chooses them. With no document in front only what needs none shows.
+pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
+    let home = app.active.is_none() && !app.combine_showing();
+    if IconButton::new(IconId::new(super::HOME_ICON)).label(tl!("Home")).selected(home).show(ui).clicked() {
+        app.active = None;
+        app.combine_tab.focused = false;
+    }
+    for choice in CHOICES {
+        if !app.quick_access.iter().any(|id| id == choice.id) {
+            continue;
+        }
+        if home && commands::command(choice.id).is_none_or(|command| command.needs != Needs::Nothing) {
+            continue;
+        }
+        if choice.id == UNDO {
+            undo_button(app, ui, choice);
+        } else {
+            IconButton::command(IconId::new(choice.icon), choice.id).label(tl!(choice.label)).show(ui);
+        }
+    }
+    customize_menu(app, ui);
+}
+
+/// Undo, with the list of the steps it can take back: picking one takes back every step down to it.
+fn undo_button(app: &mut HaloPdfApp, ui: &mut Ui, choice: &Choice) {
+    let active = if app.combine_showing() { None } else { app.active_ids().map(|(_, id)| id) };
+    let steps = commands::undo_steps(&app.session, active);
+    let depth = steps.len();
+    let rows: Vec<String> = steps.into_iter().take(STEPS).map(crate::i18n::edit_label).collect();
+    let mut picked = None;
+    let menu = |ui: &mut Ui, _: &mut BodyCx<'_>| {
+        if rows.is_empty() {
+            MenuItem::new(tl!("Nothing to undo")).enabled(false).show(ui);
+        }
+        for (at, row) in rows.iter().enumerate() {
+            if MenuItem::new(row.clone()).show(ui).ran {
+                picked = Some(at);
+            }
+        }
+    };
+    with_env(
+        ui,
+        // The button is its icon and arrow; the label stays its name.
+        |env| {
+            env.values.set(GroupLevel::Compact);
+        },
+        |ui| {
+            SplitButton::<u8>::command(choice.id, SplitMenu::Body(Box::new(menu)))
+                .label(tl!(choice.label))
+                .arrow_label(tl!("Steps to undo"))
+                .icon(IconId::new(choice.icon))
+                .variant(craft::theme::Variant::GHOST)
+                .show(ui);
+        },
+    );
+    if let Some(at) = picked {
+        let ctx = ui.ctx().clone();
+        app.undo_down_to(&ctx, depth.saturating_sub(at + 1));
+    }
+}
+
+/// The menu that chooses the commands: one check row each, which leaves the menu open.
+fn customize_menu(app: &mut HaloPdfApp, ui: &mut Ui) {
+    let name = tl!("Customize Quick Access Toolbar");
+    let button = IconButton::new(IconId::new("fluent-chevron-down")).label(name).show(ui);
+    let mut switched = None;
+    Menu::new(name).opened_by(button.response(), Trigger::Press).show(ui, |ui, _| {
+        for choice in CHOICES {
+            let on = app.quick_access.iter().any(|id| id == choice.id);
+            if MenuItem::new(tl!(choice.label)).check(on).keep_open(true).show(ui).ran {
+                switched = Some((choice.id, on));
+            }
+        }
+    });
+    if let Some((id, on)) = switched {
+        app.quick_access.retain(|kept| kept != id);
+        if !on {
+            app.quick_access.push(id.to_owned());
+        }
+        app.quick_access = known(&app.quick_access);
+    }
+}

@@ -13,17 +13,22 @@ use crate::comments::CommentTool;
 use crate::{HaloPdfApp, QuickTool};
 
 const BEFORE: &str = include_str!("../../tests/data/reachable-commands.txt");
+/// Commands no longer there themselves, with the ones that do the same and must all be there instead.
+const REPLACED: &[(&str, &[&str])] = &[
+    // The theme button stepped through the three themes; View ▸ Display theme names each.
+    ("app.theme {\"mode\":\"next\"}", &["view.theme.system", "view.theme.light", "view.theme.dark"]),
+];
 const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");
 
 /// The app, its window recorded: what each component of it is, and which command it is bound to.
 struct Watched(HaloPdfApp);
 
 fn window() -> egui::Id {
-    egui::Id::new("test.window")
+    egui::Id::unique("test.window")
 }
 
 fn ribbon(tab: RibbonTabId) -> egui::Id {
-    egui::Id::new(("test.ribbon", tab))
+    egui::Id::unique(("test.ribbon", tab))
 }
 
 /// Adds what the ribbon showed on `tab` in this pass to what it showed there before. It records itself, so the window's
@@ -121,10 +126,11 @@ fn everything_the_chrome_reached_before_is_still_reached() {
         now.iter().for_each(|(target, place)| println!("LIST {target}\t{place}"));
     }
     let targets: BTreeSet<&str> = now.iter().map(|(target, _)| target.as_str()).collect();
-    let lost: Vec<&str> = BEFORE
-        .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
-        .filter(|line| !targets.contains(line.split('\t').next().unwrap_or(line)))
-        .collect();
+    let still = |target: &str| match REPLACED.iter().find(|(gone, _)| *gone == target) {
+        Some((_, instead)) => instead.iter().all(|target| targets.contains(target)),
+        None => targets.contains(target),
+    };
+    let before = BEFORE.lines().filter(|line| !line.is_empty() && !line.starts_with('#'));
+    let lost: Vec<&str> = before.filter(|line| !still(line.split('\t').next().unwrap_or(line))).collect();
     assert!(lost.is_empty(), "no longer in the title bar, the ribbon or a menu: {lost:#?}");
 }
