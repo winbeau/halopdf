@@ -252,19 +252,19 @@ fn object_stream_member_extents_bound_owned_strings() {
     let mut members = vec![b'('; 32];
     members.extend(vec![b'x'; 1 << 20]);
     members.extend([b')'; 32]);
-    // The innermost (complete) string first in index order, then overlapping starts and
-    // duplicates. Each read owns what it reads, and what an inspection keeps is bounded.
+    // Put the innermost (complete) string first in index order, then overlapping starts
+    // and duplicates. Only this first member at offset 31 may own the large string.
     let mut pairs = vec![(100, 31)];
     pairs.extend((0..31).map(|offset| (offset as u32 + 5, offset)));
     pairs.extend([(200, 31), (201, 31)]);
-    let pdf = indexed_object_stream_pdf(&pairs, &members);
-    let doc = open(&pdf);
-    assert_eq!(doc.get_object(id(100)).unwrap().as_str().unwrap().len(), 1 << 20);
-    let budget = 4 << 20;
-    let doc = LazyStructure::within(Arc::new(pdf), None, budget).unwrap();
-    let read: usize = pairs.iter().filter_map(|(n, _)| doc.get_object(id(*n))).filter_map(Object::as_str).map(<[u8]>::len).sum();
-    assert!(read <= budget, "kept {read} string bytes");
-    assert!(doc.over_budget());
+    let doc = open(indexed_object_stream_pdf(&pairs, &members));
+    let read = |n: u32| doc.get_object(id(n)).and_then(Object::as_str).map(<[u8]>::len);
+    assert_eq!(read(100), Some(1 << 20));
+    let decoded = members.len() + pairs.iter().map(|(n, at)| format!("{n} {at} ").len()).sum::<usize>();
+    let total: usize = pairs.iter().filter_map(|(n, _)| read(*n)).sum();
+    assert!(total <= decoded, "owned {total} string bytes from {decoded} decoded bytes");
+    assert!(doc.get_object(id(200)).is_none());
+    assert!(doc.get_object(id(201)).is_none());
 }
 
 /// Members are read at their indexed offsets, in any order and with any whitespace around

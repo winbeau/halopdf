@@ -298,25 +298,38 @@ fn member_fixture(count: usize, kind: &str) -> Vec<u8> {
 }
 
 /// Members at offsets past the data, sharing one offset, or holding only whitespace are counted
-/// or read, across every object stream, without a log line each.
+/// across every object stream, without a log line each.
 #[test]
 fn object_stream_member_warnings_are_bounded_across_all_streams() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     for kind in ["outside", "duplicate", "whitespace"] {
         start_capture();
         let info = inspect_page(member_fixture(1000, kind), None);
-        match kind {
-            // Every member reads the one annotation at the start.
-            "duplicate" => {
-                assert_eq!(info.annotations.len(), 2000, "{kind}");
-                assert!(unreadable_warnings(&info).is_empty(), "{kind}: {:?}", info.warnings);
-                assert!(records().is_empty());
-            }
-            _ => {
-                assert!(info.annotations.is_empty(), "{kind}");
-                assert_counted(&info, 2000);
-            }
-        }
+        // Of the members sharing an offset, the first of each stream is read.
+        let read = if kind == "duplicate" { 2 } else { 0 };
+        assert_eq!(info.annotations.len(), read, "{kind}");
+        assert_counted(&info, 2000 - read);
+    }
+}
+
+/// A comment whose object-stream member is damaged is counted as unreadable; it does not show the
+/// text of the comment stored after it, which no page lists any more.
+#[test]
+fn a_damaged_comment_does_not_show_the_next_ones_text() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let deleted = "<< /Type /Annot /Subtype /Text /Rect [0 0 10 10] /Contents (deleted) >>";
+    let note = "<< /Type /Annot /Subtype /Text /Rect [0 0 10 10] /Contents ";
+    // Nothing left of the comment, and its text left out: the next member's bytes follow.
+    for (damaged, next) in [("  \n", deleted.to_owned()), (note, "(deleted) >>".to_owned()), (note, format!("{deleted} >>"))] {
+        start_capture();
+        let mut objects = readable_objects(&annots(6, 1));
+        let index = format!("6 0 7 {} ", damaged.len());
+        let content = format!("{index}{damaged}{next}");
+        objects.extend([Vec::new(), Vec::new()]);
+        objects.push(format!("<< /Type /ObjStm /N 2 /First {} /Length {} >>\nstream\n{content}\nendstream", index.len(), content.len()).into_bytes());
+        let info = inspect_page(pdf_with_xref_stream(objects, &[(6, 8), (7, 8)]), None);
+        assert!(info.annotations.is_empty(), "{:?}", info.annotations);
+        assert_counted(&info, 1);
     }
 }
 
@@ -402,8 +415,7 @@ fn strict_error_still_reports_the_suppressed_diagnostics() {
     assert_counted(&info, 2500);
 }
 
-/// A member listed with the same offset as others still reads, and so does a member next to
-/// members that can't.
+/// Small counts are exact, and the first of the members listed at one offset still reads.
 #[test]
 fn small_stream_diagnostics_keep_their_text_level_and_objects() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -414,7 +426,8 @@ fn small_stream_diagnostics_keep_their_text_level_and_objects() {
     }
     start_capture();
     let info = inspect_page(member_fixture(1000, "duplicate"), None);
-    assert_eq!(info.annotations.len(), 2000, "the first valid member survives duplicate offsets");
+    assert_eq!(info.annotations.len(), 2, "the first valid member survives duplicate offsets");
+    assert_counted(&info, 1998);
 }
 
 /// A valid compressed Length/Info pair in a stream whose `/N` is deliberately wrong; each of

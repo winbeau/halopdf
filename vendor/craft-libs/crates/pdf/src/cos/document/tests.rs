@@ -2047,6 +2047,86 @@ fn object_stream_negative_offsets_are_refused() {
     assert_eq!(text_of(&control, 3, b"Second").as_deref(), Some("yes"));
 }
 
+/// [`object_stream_file`] with `parts` (number and bytes) as members one after another, each at the
+/// offset where its bytes start; object 3 is looked up at position `member`.
+fn packed_members(parts: &[(u32, &str)], member: u8) -> Vec<u8> {
+    let (mut header, mut body) = (String::new(), String::new());
+    for (num, bytes) in parts {
+        header.push_str(&format!("{num} {} ", body.len()));
+        body.push_str(bytes);
+    }
+    object_stream_file(&header, &body, member)
+}
+
+/// A member of an object stream is the bytes from its offset to the next member's. A damaged one,
+/// its end or all of it lost, took in the members after it: their content was shown, edited and
+/// saved as its own.
+#[test]
+fn an_object_stream_member_does_not_read_its_neighbour() {
+    for (own, neighbour) in [
+        ("[1 2 ", "3 4]"),
+        ("<< /Member (mine ", "neighbour) >>"),
+        ("<< /Member ", "(neighbour) >>"),
+        ("<AB ", "CD>"),
+        (" \n", "(neighbour)"),
+        ("% only a comment\n", "(neighbour)"),
+    ] {
+        let doc = Document::open(Arc::new(packed_members(&[(3, own), (7, neighbour)], 0))).unwrap();
+        let read = doc.try_get(3);
+        assert!(matches!(read, Err(CosError::Syntax { .. })), "{own:?} before {neighbour:?} read as {read:?}");
+        assert_eq!(doc.unreadable_objects().len(), 1, "{own:?}: {:?}", doc.unreadable_objects());
+        // A full save writes what was read: nothing of the neighbour, which nothing refers to.
+        let opts = crate::cos::SaveOptions { object_streams: false, ..Default::default() };
+        let saved = crate::cos::write_full(&doc, &opts).unwrap();
+        assert!(find(&saved, b"neighbour", 0, saved.len()).is_none(), "{own:?}: {}", String::from_utf8_lossy(&saved));
+    }
+    // Values that end where the next begins, with no white space between: the offsets tell them apart.
+    for (own, neighbour, value) in [("7", "42", Object::Int(7)), ("5 ", "0 R", Object::Int(5)), ("/Mine", "Not", Object::name("Mine"))] {
+        let doc = Document::open(Arc::new(packed_members(&[(3, own), (7, neighbour)], 0))).unwrap();
+        assert_eq!(*doc.try_get(3).unwrap(), value, "{own:?} before {neighbour:?}");
+    }
+}
+
+/// White space and comments around the members of a sound object stream change nothing, whether or
+/// not the offsets skip them, and neither does the order the members are listed in.
+#[test]
+fn object_stream_members_read_the_same_with_white_space_and_comments_around_them() {
+    let want = "<< /Member (yes) /List [1 2] >>";
+    let spaced = [
+        "<< /Member (yes) /List [1 2] >> \r\n\t",
+        "<< /Member (yes) /List [1 2] >> % a note (with [unclosed << brackets\n",
+        "\n % a note first\n<< /Member (yes) /List [1 2] >>",
+        "<< /Member (yes) % inside )\n /List [1 2] >>\n",
+    ];
+    for own in std::iter::once(want).chain(spaced) {
+        for member in 0..3u8 {
+            let mut parts = vec![(7, "(before)\n"), (8, "[true 7]% end\n")];
+            parts.insert(usize::from(member), (3, own));
+            let doc = Document::open(Arc::new(packed_members(&parts, member))).unwrap();
+            assert_eq!(*doc.try_get(3).unwrap(), Lexer::new(want.as_bytes(), 0).object().unwrap(), "{own:?} at {member}");
+        }
+    }
+    // The members stored in one order and listed in another.
+    let doc = Document::open(Arc::new(object_stream_file("7 10 3 0 8 5 ", "(own)[1 2](last)", 1))).unwrap();
+    assert_eq!(doc.try_get(3).unwrap().as_string().map(|s| s.bytes.as_slice()), Some(&b"own"[..]));
+}
+
+/// Offsets no writer gives: one past the data bounds no member, and one listed again is the first
+/// entry's, so that a file cannot have one long member read once for every number it lists.
+#[test]
+fn object_stream_offsets_past_the_data_or_repeated_do_not_move_members() {
+    let doc = Document::open(Arc::new(object_stream_file("3 0 7 4000 8 -5 ", "<< /Member (yes) >>", 0))).unwrap();
+    assert_eq!(text_of(&doc, 3, b"Member").as_deref(), Some("yes"));
+    let first = Document::open(Arc::new(object_stream_file("3 0 7 0 8 0 ", "<< /Member (yes) >>", 0))).unwrap();
+    assert_eq!(text_of(&first, 3, b"Member").as_deref(), Some("yes"));
+    let again = Document::open(Arc::new(object_stream_file("7 0 3 0 ", "<< /Member (yes) >>", 1))).unwrap();
+    assert!(matches!(again.try_get(3), Err(CosError::Syntax { .. })), "{:?}", again.try_get(3));
+    assert_eq!(again.unreadable_objects().len(), 1, "it is listed, not lost without a word");
+    // The number itself listed twice at one place is one member.
+    let twice = Document::open(Arc::new(object_stream_file("3 0 3 0 ", "<< /Member (yes) >>", 1))).unwrap();
+    assert_eq!(text_of(&twice, 3, b"Member").as_deref(), Some("yes"));
+}
+
 #[test]
 fn revision_ends_split_incremental_updates() {
     let mut bytes = build(&["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>"], "/Root 1 0 R");

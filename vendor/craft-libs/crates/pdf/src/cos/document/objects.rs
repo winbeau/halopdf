@@ -692,11 +692,7 @@ impl Document {
         // The caller inserts `current` first, so retaining it keeps a live entry.
         let over = {
             let streams = self.objstms.lock().map_err(|_| CosError::Poisoned)?;
-            let bytes = streams.values().fold(0usize, |bytes, stream| {
-                bytes
-                    .saturating_add(stream.data.capacity())
-                    .saturating_add(stream.index.capacity().saturating_mul(std::mem::size_of::<Option<(u32, usize)>>()))
-            });
+            let bytes = streams.values().fold(0usize, |bytes, stream| bytes.saturating_add(stream.held()));
             bytes > Self::EDITOR_OBJSTM_BYTES || streams.len() > Self::EDITOR_OBJSTM_OBJECTS
         };
         if over {
@@ -786,7 +782,7 @@ impl Document {
                 // The member at the entry's position, else wherever the stream lists `num`.
                 let at = usize::try_from(index).ok().and_then(|i| stm.index.get(i)).copied().flatten().filter(|(n, _)| *n == num);
                 let (_, off) = at.or_else(|| stm.index.iter().flatten().find(|(n, _)| *n == num).copied()).ok_or(CosError::MissingObject(num))?;
-                Lexer::new(&stm.data, off).object()
+                stm.member(num, off)
             }
         }
     }
@@ -831,7 +827,7 @@ impl Document {
             let (Some(Object::Int(onum)), Some(Object::Int(off))) = (lx.object().ok(), lx.object().ok()) else { break };
             index.push(objstm_member(onum, off, first, data.len()));
         }
-        let stm = Arc::new(ObjStm { index, data: Arc::new(data), reads: frame.reads() });
+        let stm = Arc::new(ObjStm::new(index, data, frame.reads()));
         // A stream whose load or decoding read this document's edits (its `/Length`, its
         // `/DecodeParms`) is as much its own as an edited one.
         if edited || overlay_reads() != edits_read {
