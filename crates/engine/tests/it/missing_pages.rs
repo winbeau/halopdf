@@ -168,6 +168,9 @@ fn annotations_that_cannot_be_read_are_counted() {
 }
 
 type Written = Result<Arc<Vec<u8>>, EditError>;
+type Write = Box<dyn Fn(&Session, DocId) -> Written>;
+/// A way to a file: its name, the document it starts from, what writes it, and the refusal.
+type Way = (&'static str, Session, DocId, Write, EditError);
 
 /// Three pages, the second of them and one more missing: "Object 4" and "Object 6" are shown.
 fn damaged() -> Arc<Vec<u8>> {
@@ -179,7 +182,7 @@ fn refusal(places: &[MissingPages], ordinary_save_keeps: bool) -> EditError {
 }
 
 /// Every way to a file that has all the pages of an open document, with what is missing from it.
-fn whole_files() -> Vec<(&'static str, Session, DocId, Box<dyn Fn(&Session, DocId) -> Written>, EditError)> {
+fn whole_files() -> Vec<Way> {
     let opened = |edit: Option<Edit>| {
         let (mut s, id) = open(&damaged(), None);
         if let Some(edit) = edit {
@@ -189,8 +192,8 @@ fn whole_files() -> Vec<(&'static str, Session, DocId, Box<dyn Fn(&Session, DocI
     };
     let (here, moved) = (refusal(&[missing(1, 2)], true), refusal(&[missing(0, 2)], false));
     let protect = Edit::Protect(Protection { permissions_password: Some("owner".into()), ..Protection::default() });
-    let mut ways: Vec<(&'static str, Session, DocId, Box<dyn Fn(&Session, DocId) -> Written>, EditError)> = Vec::new();
-    let mut add = |what, (s, id): (Session, DocId), write: Box<dyn Fn(&Session, DocId) -> Written>, why| ways.push((what, s, id, write, why));
+    let mut ways: Vec<Way> = Vec::new();
+    let mut add = |what, (s, id): (Session, DocId), write: Write, why| ways.push((what, s, id, write, why));
     add("save as", opened(None), Box::new(|s, id| s.save_full_bytes(id)), here);
     add("a new password", opened(Some(protect)), Box::new(|s, id| s.save_bytes(id)), refusal(&[missing(1, 2)], false));
     add("a page deleted", opened(Some(Edit::DeletePages { pages: vec![0] })), Box::new(|s, id| s.save_bytes(id)), refusal(&[missing(0, 2)], false));
