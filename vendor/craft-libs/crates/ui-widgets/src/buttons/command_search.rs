@@ -57,6 +57,13 @@ impl CommandSearch {
             .label(placeholder)
     }
 
+    /// Shows `glyph` in place of the catalog's search glyph: an app whose icons are another family's.
+    #[must_use]
+    pub fn glyph(mut self, glyph: impl Into<IconSpec<'static>>) -> Self {
+        self.glyph = glyph.into();
+        self
+    }
+
     /// The room the glyph and placeholder take: the content less the chord's slot, `chord` wide, and the gap before it.
     fn face_area(content: Rect, rtl: bool, chord: f32, gap: f32) -> Rect {
         if chord > 0.0 { Flow::new(content, rtl).take_end(chord + gap).1.rect() } else { content }

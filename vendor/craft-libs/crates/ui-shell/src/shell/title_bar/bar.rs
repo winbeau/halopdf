@@ -8,7 +8,7 @@ use super::style::TitleBarStyle;
 use super::title::{Title, centre_line};
 use crate::contract::{
     Access, BodyCx, BodyLayout, Common, Component, Container, ContainerProps, Cx, DragBand, EndRegion, Gap, HeaderRegion, NoValue, Outcome, Pad,
-    PartsCx, Role, ShowContainer as _, Sizing, WordSetCx as _,
+    PartsCx, Role, ShowContainer as _, Sizing, WordSetCx as _, clicked,
 };
 use crate::layout::{Placed, arrange};
 use crate::runtime::access::Name;
@@ -38,6 +38,8 @@ pub struct TitleBarOutput {
     pub close_requested: bool,
     /// The title was activated in this pass; only a title with an action can be.
     pub title_activated: bool,
+    /// The button of a title with an action, for a menu that hangs from it.
+    pub title: Option<Response>,
 }
 
 impl Outcome for TitleBarOutput {
@@ -230,7 +232,7 @@ impl<'a> TitleBar<'a> {
         let native_hidden =
             !self.title_when_native && matches!(self.frame.clone().unwrap_or_else(|| WindowHost::of(ui.ctx()).frame()), Frame::Native);
         self.title = Some(title.clone());
-        let mut activated = false;
+        let mut button = None;
         let mut out = self
             .trailing(trailing)
             .show(ui, |ui, cx| {
@@ -238,11 +240,12 @@ impl<'a> TitleBar<'a> {
                 if !native_hidden {
                     let rtl = cx.env.direction().is_rtl();
                     let margin = cx.gap().unwrap_or_default();
-                    activated = title.show_in_gap(ui, cx, cx.rect.width(), centre_line(cx, rtl), margin);
+                    button = title.show_in_gap(ui, cx, cx.rect.width(), centre_line(cx, rtl), margin);
                 }
             })
             .output;
-        out.title_activated = activated;
+        out.title_activated = button.as_ref().is_some_and(clicked);
+        out.title = button;
         out
     }
 
@@ -296,7 +299,13 @@ impl Component for TitleBar<'_> {
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> TitleBarOutput {
-        TitleBarOutput { response: cx.response.clone(), caption_clicked: self.clicked, close_requested: self.close, title_activated: false }
+        TitleBarOutput {
+            response: cx.response.clone(),
+            caption_clicked: self.clicked,
+            close_requested: self.close,
+            title_activated: false,
+            title: None,
+        }
     }
 }
 

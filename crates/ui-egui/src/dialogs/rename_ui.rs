@@ -234,9 +234,10 @@ mod tests {
         h
     }
 
-    /// Rename… from the menu of the tab whose name starts with `tab` (an edited tab says so after its name).
+    /// Rename… from the menu of the name in the title bar, which starts with `tab` (an edited document's says so after
+    /// it): one document has no tab, and the menu is the same.
     fn open_rename(h: &mut Harness<'static, HaloPdfApp>, tab: &str) {
-        h.get_by(|n| n.role() == Role::Tab && n.label().is_some_and(|l| l.starts_with(tab))).click_secondary();
+        h.get_by(|n| n.role() == Role::Button && n.label().is_some_and(|l| l.starts_with(tab))).click_secondary();
         h.run_steps(2);
         h.get_by_label("Rename…").click();
         h.run_steps(6);
@@ -286,7 +287,7 @@ mod tests {
         assert_eq!(doc.name, "Budget 2026.pdf");
         assert!(h.state().recent.iter().any(|r| r.name == "Budget 2026.pdf" && r.path.ends_with("Budget 2026.pdf")));
         assert!(!h.state().recent.iter().any(|r| r.path.ends_with("first.pdf")), "Recent files follow the rename");
-        h.get_by_role_and_label(Role::Tab, "Budget 2026.pdf");
+        h.get_by_role_and_label(Role::Button, "Budget 2026.pdf"); // the title bar's name for it
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -337,7 +338,7 @@ mod tests {
     #[test]
     fn a_document_without_a_file_offers_no_rename() {
         let mut h = harness(None, "unsaved.pdf");
-        h.get_by_role_and_label(Role::Tab, "unsaved.pdf").click_secondary();
+        h.get_by_role_and_label(Role::Button, "unsaved.pdf").click_secondary();
         h.run_steps(2);
         assert!(h.get_by_label("Rename…").accesskit_node().is_disabled());
     }

@@ -1,4 +1,4 @@
-//! The document tab strips: the main window's and split view's second pane's. A tab is a
+//! The document tab strips: the main window's, a row under the ribbon, and split view's second pane's. A tab is a
 //! [`DocView`](crate::DocView) keyed by its view key, since split view can show one document in two
 //! tabs; group pills sit directly before their group's tabs, and the Combine files tab sits last in
 //! the main strip and is never moved.
@@ -7,19 +7,18 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 
 use craft::behavior::{EditEvent, IconId, SelectionChange, keyed};
-use craft::host::target::WindowState;
 use craft::platform::open::CAN_REVEAL;
 use craft::ui::buttons::IconButton;
-use craft::ui::contract::overlay::Dismiss;
+use craft::ui::contract::overlay::{Dismiss, Trigger};
 use craft::ui::contract::{
-    Bind, CollectionEvent, DropAt, DropKind, DropPlace, ListDrag, Props as _, ReorderRule, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
+    Bind, CollectionEvent, DropAt, DropKind, DropPlace, ListDrag, Pad, PadEdges, Props as _, ReorderRule, Show as _, ShowCollection as _,
+    ShowContainer as _, Sizing,
 };
+use craft::ui::display::Divider;
 use craft::ui::layout_components::Row;
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::popover::Popover;
-use craft::ui::runtime::windows::{self, WindowAction, WindowHost};
 use craft::ui::tabs::{Tab, TabStrip, TabStripOutput};
-use craft::window::policy::Frame;
 
 use crate::HaloPdfApp;
 use crate::panes::Place;
@@ -44,6 +43,19 @@ struct StripEntry {
     closable: bool,
     tooltip: Option<String>,
     icon: Option<IconId>,
+}
+
+/// Whether the row of tabs shows: there is a tab to go to beside what is in front. One document alone needs none, its
+/// name being in the title bar; on Home, any open document does.
+pub(crate) fn row_shown(app: &HaloPdfApp) -> bool {
+    let tabs = app.views.len() + usize::from(app.combine_tab.open);
+    let in_front = usize::from(app.active.is_some() || app.combine_showing());
+    tabs > in_front
+}
+
+/// The row of tabs under the ribbon.
+pub(super) fn row(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
+    Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillWidth).show(ui, |ui, _| strip(app, ui, Place::Main));
 }
 
 /// The strip of `place`: its tabs (with group pills) in pane order, then (main strip only) Combine files.
@@ -219,14 +231,9 @@ fn show_strip_row<'a>(
         };
         let builder = egui::UiBuilder::new().max_rect(room).layout(layout);
         let shown_open = ui.scope_builder(builder, |ui| {
-            IconButton::command(IconId::new("plus"), "file.open").label(crate::commands::control_label("file.open")).show(ui).response.rect
+            IconButton::command(IconId::new("plus"), "file.open").label(crate::commands::control_label("file.open")).show(ui);
         });
         let drawn = shown_open.response.rect.width();
-        let open = shown_open.inner;
-        if all_show {
-            let occupied = strip.tab_rects.iter().fold(open, |rect, (_, tab)| rect.union(*tab));
-            window_drag_gap(ui, strip.response.response.rect, occupied);
-        }
         if (drawn - held).abs() > 0.5 {
             ui.ctx().data_mut(|d| d.insert_temp(memory, drawn));
             ui.ctx().request_repaint();
@@ -234,35 +241,6 @@ fn show_strip_row<'a>(
         shown = Some(strip);
     });
     shown.ok_or(row.output)
-}
-
-/// The strip and Open overlap in layout. Only the unused strip after both moves the window.
-fn window_drag_gap(ui: &mut egui::Ui, strip: egui::Rect, occupied: egui::Rect) {
-    let mut gap = strip.intersect(ui.clip_rect());
-    if ui.layout().prefer_right_to_left() {
-        gap.max.x = gap.right().min(occupied.left());
-    } else {
-        gap.min.x = gap.left().max(occupied.right());
-    }
-    if !gap.is_positive() {
-        return;
-    }
-    let host = WindowHost::of(ui.ctx());
-    let frame = host.frame();
-    // An integrated (Windows, Linux) or inset (macOS) title bar is the app's own, so the strip's free space is its.
-    if matches!(frame, Frame::Integrated(_) | Frame::Inset(_)) {
-        let handle = ui.interact(gap, ui.scope_id().with("document-strip-window-drag"), egui::Sense::click_and_drag());
-        let viewport = host.current();
-        if handle.double_clicked() {
-            // The same as a double click on the title bar: on macOS it follows the system setting.
-            let shell = windows::shell_of(ui.ctx(), viewport);
-            if let Some(action) = windows::double_click_action(&frame, shell.double_click, shell.window.state == WindowState::Maximized) {
-                host.act(viewport, action);
-            }
-        } else if handle.drag_started_by(egui::PointerButton::Primary) {
-            host.act(viewport, WindowAction::StartMove);
-        }
-    }
 }
 
 fn paint_group_overlays(app: &HaloPdfApp, ui: &egui::Ui, tab_rects: &[(StripTab, egui::Rect)]) -> Vec<(TabGroupId, egui::Rect)> {
@@ -447,6 +425,33 @@ fn show_tab_context_menu(app: &mut HaloPdfApp, ui: &mut egui::Ui, place: Place, 
     let Some(tab) = app.panes.tab_menu.filter(|(menu_place, _)| *menu_place == place).map(|(_, key)| key) else {
         return;
     };
+    let mut open = true;
+    let mut chosen: Option<Action> = None;
+    let menu =
+        Menu::context(tl!("Tab").to_string(), response).open(Bind::bound(&mut open)).show(ui, |ui, _| tab_rows(app, ui, place, tab, &mut chosen));
+    if !open || menu.output.closed.is_some() {
+        app.panes.tab_menu = None;
+    }
+    if let Some(action) = chosen {
+        app.tab_action(ui.ctx(), action);
+    }
+}
+
+/// The menu of the document's name in the title bar: what the menu of its tab has, by a click or a right click.
+pub(super) fn title_menu(app: &mut HaloPdfApp, ui: &mut egui::Ui, title: &egui::Response) {
+    let Some((place, tab)) = app.active.and_then(|index| app.views.get(index)).map(|view| (view.place(), view.view_key())) else { return };
+    let mut chosen: Option<Action> = None;
+    Menu::new(tl!("Document menu"))
+        .opened_by(title, Trigger::Click)
+        .opened_by(title, Trigger::Context)
+        .show(ui, |ui, _| tab_rows(app, ui, place, tab, &mut chosen));
+    if let Some(action) = chosen {
+        app.tab_action(ui.ctx(), action);
+    }
+}
+
+/// The rows that act on the tab `tab` of `place`; `chosen` is what the picked one does.
+fn tab_rows(app: &HaloPdfApp, ui: &mut egui::Ui, place: Place, tab: u64, chosen: &mut Option<Action>) {
     let view_idx = app.tab_with_key(tab);
     let view = view_idx.and_then(|i| app.views.get(i));
     let doc = view.map(|v| v.id);
@@ -463,97 +468,87 @@ fn show_tab_context_menu(app: &mut HaloPdfApp, ui: &mut egui::Ui, place: Place, 
             .is_some_and(|pos| tabs_in_place[pos + 1..].iter().any(|&i| app.views.get(i).is_some_and(|v| !v.pinned)))
     });
     let reveal_label = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") }.to_string();
-    let mut open = true;
-    let mut chosen: Option<Action> = None;
-    let menu = Menu::context(tl!("Tab").to_string(), response).open(Bind::bound(&mut open)).show(ui, |ui, _| {
-        let group_label = |g: &crate::tab_group::TabGroup| {
-            let label = if g.title.is_empty() { tl!(g.color.name()) } else { g.title.as_str() };
-            format!("● {label}")
-        };
+    let group_label = |g: &crate::tab_group::TabGroup| {
+        let label = if g.title.is_empty() { tl!(g.color.name()) } else { g.title.as_str() };
+        format!("● {label}")
+    };
 
-        // Grouping options (Edge standard)
-        if let Some(current_gid) = current_group {
-            if MenuItem::new(tl!("Remove from group").to_string()).show(ui).ran {
-                chosen = Some(Action::RemoveFromGroup(tab));
-            }
-            if app.tab_groups.len() > 1 {
-                Menu::submenu_row_enabled(ui, tl!("Move to another group").to_string(), true, |ui, _| {
-                    for g in &app.tab_groups {
-                        if g.id != current_gid && MenuItem::new(group_label(g)).show(ui).ran {
-                            chosen = Some(Action::AddToGroup { tab, group_id: g.id });
-                        }
+    // Grouping options (Edge standard)
+    if let Some(current_gid) = current_group {
+        if MenuItem::new(tl!("Remove from group").to_string()).show(ui).ran {
+            *chosen = Some(Action::RemoveFromGroup(tab));
+        }
+        if app.tab_groups.len() > 1 {
+            Menu::submenu_row_enabled(ui, tl!("Move to another group").to_string(), true, |ui, _| {
+                for g in &app.tab_groups {
+                    if g.id != current_gid && MenuItem::new(group_label(g)).show(ui).ran {
+                        *chosen = Some(Action::AddToGroup { tab, group_id: g.id });
                     }
-                });
-            }
-        } else {
-            if MenuItem::new(tl!("Add tab to new group").to_string()).show(ui).ran {
-                chosen = Some(Action::AddToNewGroup(tab));
-            }
-            if !app.tab_groups.is_empty() {
-                Menu::submenu_row_enabled(ui, tl!("Add tab to group").to_string(), true, |ui, _| {
-                    if MenuItem::new(tl!("New group").to_string()).show(ui).ran {
-                        chosen = Some(Action::AddToNewGroup(tab));
+                }
+            });
+        }
+    } else {
+        if MenuItem::new(tl!("Add tab to new group").to_string()).show(ui).ran {
+            *chosen = Some(Action::AddToNewGroup(tab));
+        }
+        if !app.tab_groups.is_empty() {
+            Menu::submenu_row_enabled(ui, tl!("Add tab to group").to_string(), true, |ui, _| {
+                if MenuItem::new(tl!("New group").to_string()).show(ui).ran {
+                    *chosen = Some(Action::AddToNewGroup(tab));
+                }
+                Divider::horizontal().show(ui);
+                for g in &app.tab_groups {
+                    if MenuItem::new(group_label(g)).show(ui).ran {
+                        *chosen = Some(Action::AddToGroup { tab, group_id: g.id });
                     }
-                    ui.separator();
-                    for g in &app.tab_groups {
-                        if MenuItem::new(group_label(g)).show(ui).ran {
-                            chosen = Some(Action::AddToGroup { tab, group_id: g.id });
-                        }
-                    }
-                });
-            }
+                }
+            });
         }
-
-        ui.separator();
-
-        // Pinning (Edge standard)
-        let pin_label = if is_pinned { tl!("Unpin tab") } else { tl!("Pin tab") }.to_string();
-        if MenuItem::new(pin_label).show(ui).ran {
-            chosen = Some(Action::TogglePin(tab));
-        }
-
-        // Duplicate tab (Edge standard)
-        if MenuItem::new(tl!("Duplicate tab").to_string()).show(ui).ran {
-            chosen = Some(Action::Duplicate(tab));
-        }
-
-        ui.separator();
-
-        if MenuItem::new(tl!("Close Tab").to_string()).show(ui).ran {
-            chosen = Some(Action::Close(tab));
-        }
-        if MenuItem::new(tl!("Close other tabs").to_string()).enabled(has_other_closable).show(ui).ran {
-            chosen = Some(Action::CloseOthers(tab));
-        }
-        if MenuItem::new(tl!("Close tabs to the right").to_string()).enabled(has_tabs_to_right).show(ui).ran {
-            chosen = Some(Action::CloseToRight(tab));
-        }
-        if MenuItem::new(tl!("Reopen Closed Tab").to_string()).enabled(can_reopen).show(ui).ran {
-            chosen = Some(Action::Reopen);
-        }
-        ui.separator();
-        if MenuItem::new(tl!("Split right").to_string()).show(ui).ran {
-            chosen = Some(Action::Split { tab, down: false });
-        }
-        if MenuItem::new(tl!("Split down").to_string()).show(ui).ran {
-            chosen = Some(Action::Split { tab, down: true });
-        }
-        ui.separator();
-        if MenuItem::new(reveal_label.clone()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
-            && let Some(id) = doc
-        {
-            chosen = Some(Action::Reveal(id));
-        }
-        if MenuItem::new(tl!("Rename…").to_string()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
-            && let Some(id) = doc
-        {
-            chosen = Some(Action::Rename(id));
-        }
-    });
-    if !open || menu.output.closed.is_some() {
-        app.panes.tab_menu = None;
     }
-    if let Some(action) = chosen {
-        app.tab_action(ui.ctx(), action);
+
+    Divider::horizontal().show(ui);
+
+    // Pinning (Edge standard)
+    let pin_label = if is_pinned { tl!("Unpin tab") } else { tl!("Pin tab") }.to_string();
+    if MenuItem::new(pin_label).show(ui).ran {
+        *chosen = Some(Action::TogglePin(tab));
+    }
+
+    // Duplicate tab (Edge standard)
+    if MenuItem::new(tl!("Duplicate tab").to_string()).show(ui).ran {
+        *chosen = Some(Action::Duplicate(tab));
+    }
+
+    Divider::horizontal().show(ui);
+
+    if MenuItem::new(tl!("Close Tab").to_string()).show(ui).ran {
+        *chosen = Some(Action::Close(tab));
+    }
+    if MenuItem::new(tl!("Close other tabs").to_string()).enabled(has_other_closable).show(ui).ran {
+        *chosen = Some(Action::CloseOthers(tab));
+    }
+    if MenuItem::new(tl!("Close tabs to the right").to_string()).enabled(has_tabs_to_right).show(ui).ran {
+        *chosen = Some(Action::CloseToRight(tab));
+    }
+    if MenuItem::new(tl!("Reopen Closed Tab").to_string()).enabled(can_reopen).show(ui).ran {
+        *chosen = Some(Action::Reopen);
+    }
+    Divider::horizontal().show(ui);
+    if MenuItem::new(tl!("Split right").to_string()).show(ui).ran {
+        *chosen = Some(Action::Split { tab, down: false });
+    }
+    if MenuItem::new(tl!("Split down").to_string()).show(ui).ran {
+        *chosen = Some(Action::Split { tab, down: true });
+    }
+    Divider::horizontal().show(ui);
+    if MenuItem::new(reveal_label.clone()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
+        && let Some(id) = doc
+    {
+        *chosen = Some(Action::Reveal(id));
+    }
+    if MenuItem::new(tl!("Rename…").to_string()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
+        && let Some(id) = doc
+    {
+        *chosen = Some(Action::Rename(id));
     }
 }

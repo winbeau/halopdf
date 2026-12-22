@@ -366,6 +366,23 @@ fn history_labels_keep_captured_names() {
     set_current(Lang::EN);
 }
 
+/// Combining names the file whose page would be lost, whatever the name holds.
+#[test]
+fn a_refused_source_file_is_named_in_the_current_language() {
+    const WHY: &str =
+        "has content that can't be read. A newly written file would lose it. An ordinary save over the original file still works and keeps it.";
+    let refused = |name: &str| halopdf_engine::EditError::Source(format!("{name}: Page 2 {WHY}")).to_string();
+    set_current(Lang::EN);
+    assert_eq!(refusal(&refused("a: Page 1.pdf")), Some(format!("couldn't use a: Page 1.pdf: Page 2 {WHY}")));
+    assert_eq!(refusal("couldn't use a.pdf: the file could not be read"), None);
+    assert_eq!(refusal("Page 2 is out of range"), None);
+    needs_catalogs!();
+    set_current(Lang::from_code("zh-hans").expect("zh-hans registered"));
+    let told = refusal(&refused("a.pdf")).unwrap();
+    assert!(told.starts_with("无法使用 a.pdf：第 2 页有无法读取的内容。重新写出的文件会丢失它。"), "{told}");
+    set_current(Lang::EN);
+}
+
 /// An `@id` row that drops the English label's trailing `…` or changes its `{placeholders}` is not
 /// used, by the menus or by `tr_id`: the label's translation shows instead. craft-i18n checks
 /// neither for `@id` rows, whose source is the command id.

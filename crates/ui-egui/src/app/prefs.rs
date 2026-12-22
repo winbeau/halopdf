@@ -144,6 +144,7 @@ impl HaloPdfApp {
             pinned_folders: json_text(&self.pinned.folders),
             pinned_folders_collapsed: json_text(&self.pinned.collapsed),
             pinned_tools: Some(self.pinned_tools.clone()),
+            quick_access: Some(self.quick_access.clone()),
             theme: Some(self.theme_preference),
             scroll_speed: Some(self.scroll_speed),
             invert_middle_drag: Some(self.invert_middle_drag),
@@ -362,6 +363,9 @@ impl HaloPdfApp {
                 }
             }
             self.pinned_tools = tools;
+        }
+        if let Some(ids) = &s.quick_access {
+            self.quick_access = crate::chrome::quick_access::known(ids);
         }
         if let Some(preference) = s.theme {
             self.set_theme_preference(preference);

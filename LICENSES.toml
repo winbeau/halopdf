@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "39ec5d3488c5abd67803ba39447bcef25bf196470fd42a1557a61bf894165985"
+sha256 = "cdfeaafbbabe51364eb64212f49fc57f078227d1bf88348758a546f6a63045c7"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -290,3 +290,7 @@ path = "data/segmenter_dictionary_extended_v1.rs.data"
 licence = "Unicode-3.0"
 documents = ["licenses/ICU4X-LICENSE.txt"]
 
+[[document]]
+source = "assets/icons/fluent/LICENSE.txt"
+destination = "assets/icons/fluent/LICENSE.txt"
+sha256 = "69bc45dc42b9acb96a69823adbc6ae538374e3c0bde169b855b32c48eaaef52f"
