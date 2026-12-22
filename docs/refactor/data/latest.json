@@ -1,8 +1,8 @@
 {
 "summary": {
-"commit": "0a8514d",
+"commit": "f3995d9",
 "bins": 65,
-"passed": 8016,
+"passed": 8025,
 "failed": 0,
 "ignored": 34
 },
@@ -43,6 +43,7 @@
 "tests::pick_adapter_takes_a_gpus_opengl_adapter_last_and_an_opengl_only_gpu_over_software",
 "tests::pipeline_creation_error_is_returned_and_device_remains_usable",
 "tests::restored_hidpi_window_fits_the_adapters_surface_limit",
+"tests::saving_again_removes_what_a_killed_save_left_beside_the_document",
 "tests::start_up_and_the_panic_hook_never_use_eprintln",
 "tests::surface_fit_never_empties_or_overflows_a_surface",
 "tests::surface_limits_fit_downlevel_maxima_and_minimum_alignments",
@@ -1678,6 +1679,9 @@
 "printer_marks_boxes::printer_marks_rerun_keeps_trim",
 "printer_marks_boxes::printer_marks_use_the_all_separation",
 "printer_marks_boxes::printer_marks_widen_crop_inside_media",
+"stand_ins::an_installed_font_draws_what_is_added_to_text_set_in_it",
+"stand_ins::text_in_a_chinese_font_takes_the_bundled_chinese_face",
+"stand_ins::with_the_font_installed",
 "title_edits::a_centred_title_grows_to_both_sides_before_it_wraps",
 "title_edits::a_centred_title_stops_at_the_text_beside_it",
 "title_edits::a_draft_that_runs_over_other_text_is_told",
@@ -2625,6 +2629,10 @@
 "fallback::tests::hostile_input_is_total_and_never_panics",
 "fallback::tests::identity_ordering_is_not_a_script_and_falls_through_to_the_flags",
 "fallback::tests::japanese_depends_on_craft_fonts_and_says_which_it_got",
+"installed::tests::a_face_a_document_may_not_carry_is_passed_over",
+"installed::tests::a_face_is_found_by_name_and_read_out_of_its_collection",
+"installed::tests::a_name_says_how_the_font_looks",
+"installed::tests::nothing_is_looked_for_until_it_is_allowed",
 "pdf::encoding_tests::a_ligature_or_unreadable_name_in_differences_is_handled",
 "pdf::encoding_tests::a_named_base_encoding_is_always_honoured",
 "pdf::encoding_tests::glyph_names_follow_the_naming_algorithm",
@@ -4730,6 +4738,7 @@
 },
 "crates/render::lib::halopdf_render": {
 "ok": [
+"backend::tests::a_file_that_cannot_be_opened_is_said_to_be_what_it_is",
 "backend::tests::viewer_policy_does_not_inherit_the_small_importer_input_limit",
 "inspect::annotations::remediation_probes::a_shared_script_stream_is_decoded_once",
 "inspect::annotations::remediation_probes::remediation_rejected_stream_cache_has_a_fixed_bound",
