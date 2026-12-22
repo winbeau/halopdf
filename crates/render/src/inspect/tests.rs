@@ -138,11 +138,11 @@ fn length_chain_pdf(hops: u32, compressed: bool) -> Vec<u8> {
 }
 
 /// The structure of a file with stream 2, whose `/Length` is `3 0 R`: the catalog reads, and
-/// stream 2 with it.
+/// stream 2 with its data, found by its `endstream` when 3 can't be read.
 fn structure_with_stream_2(pdf: &[u8]) -> LazyStructure {
     let doc = open(pdf);
     assert_eq!(doc.catalog().unwrap().name(b"Type"), Some(&b"Catalog"[..]));
-    assert!(doc.get_object(id(2)).unwrap().as_stream().is_some());
+    assert_eq!(stream_2(&doc), b"hello");
     doc
 }
 
@@ -169,8 +169,9 @@ fn object_stream_length_cycle_does_not_recurse() {
     let pdf = compressed_length_pdf(&[(3, 4, 0)], &[(4, b"<< /Type /ObjStm /N 1 /First 4 /Length 3 0 R >>\nstream\n3 0 5\nendstream")]);
     let doc = structure_with_stream_2(&pdf);
     // The container's /Length is the object it holds: the loop is cut, and the container's data
-    // is found by its `endstream` instead.
+    // is found by its `endstream` instead, 3 in it.
     assert_eq!(&doc.get_object(id(4)).unwrap().as_stream().unwrap().raw[..], b"3 0 5");
+    assert_eq!(doc.get_object(id(3)).and_then(Value::as_i64), Some(5));
 }
 
 #[test]
@@ -203,20 +204,20 @@ fn compressed_length_in_a_container_with_an_indirect_length_still_loads() {
     assert_eq!(doc.get_object(id(3)).unwrap().as_i64(), Some(5));
     assert_eq!(doc.get_object(id(5)).unwrap().as_i64(), Some(5));
     assert_eq!(stream_2(&doc), b"hello");
+    assert_eq!(doc.unreadable(), 0);
 }
 
 #[test]
 fn compressed_length_chain_does_not_recurse() {
     // Every container is an ordinary object in the file and every hop names a new object, so neither the
     // container check nor the cycle history stops the chain; each hop recursed once more (a 512 KiB stack
-    // overflowed within 150 hops). Lookups are cut after 16 nested loads, and the last link, next to the
-    // direct /Length, loads.
+    // overflowed within 150 hops). Nested lookups are cut, and where one is, the container's data is found by
+    // its `endstream`: every link reads.
     let hops = 5_000;
     let doc = structure_with_stream_2(&length_chain_pdf(hops, true));
     assert!(doc.get_object(id(3 + 2 * (hops - 1))).unwrap().as_i64().is_some());
-    for link in 0..hops {
-        let _ = doc.get_object(id(3 + 2 * link));
-    }
+    let unread: Vec<u32> = (0..hops).filter(|link| doc.get_object(id(3 + 2 * link)).and_then(Value::as_i64).is_none()).collect();
+    assert_eq!(unread, Vec::<u32>::new());
 }
 
 #[test]
@@ -281,6 +282,27 @@ fn object_stream_member_extents_preserve_index_order_and_whitespace() {
     assert_eq!(doc.get_object(id(10)).unwrap().as_name(), Some(&b"Name"[..]));
     assert_eq!(doc.get_object(id(11)).unwrap().as_array().unwrap(), &[Object::Bool(true), Object::Int(7)]);
     assert_eq!(doc.get_object(id(12)).unwrap().as_dict().unwrap().get(b"Key").unwrap().as_str(), Some(&b"value"[..]));
+    assert_eq!(doc.unreadable(), 0);
+}
+
+/// A spent budget is reported beside the objects that can't be read, in one warning each: the
+/// objects missing from the panels are accounted for, whatever kept them out.
+#[test]
+fn a_spent_node_budget_counts_toward_the_diagnostic_summary() {
+    let mut pairs = vec![(10, 0), (11, 3)];
+    pairs.extend((20..28).map(|n| (n, 99)));
+    let pdf = indexed_object_stream_pdf(&pairs, b"42 43");
+    let one = held(&open(&pdf), id(10));
+    let doc = LazyStructure::within(Arc::new(pdf), None, one).unwrap();
+    assert!((20..28).all(|n| doc.get_object(id(n)).is_none()), "their offsets lie past the data");
+    assert_eq!(doc.get_object(id(10)).unwrap().as_i64(), Some(42), "the first member is kept");
+    assert!(!doc.over_budget());
+    assert!(doc.get_object(id(11)).is_none(), "the budget is spent");
+    assert!(doc.over_budget());
+    let warnings = read_warnings(&doc);
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(warnings[0].starts_with("8 objects of the file could not be read"), "{warnings:?}");
+    assert!(warnings[1].starts_with("The document structure is larger than inspection reads"), "{warnings:?}");
 }
 
 /// #5083: a decoded object-stream member could build any number of objects (`0 0 0 ...` inside
@@ -318,6 +340,7 @@ fn object_stream_index_entries_past_the_clamp_are_ignored() {
         })
         .collect();
     let doc = open(indexed_object_stream_pdf(&pairs, &members));
+    assert!(doc.get_object(id(5)).is_some());
     assert!(doc.get_object(id(1_000_000 + 4)).is_some());
     assert!(doc.get_object(id(count + 4)).is_none(), "the entry past the clamp is ignored");
 }
@@ -1829,6 +1852,7 @@ fn lazy_structure_reads_every_file_layout_alike() {
         let doc = open(packed(original));
         let mut filled = DocInfo { pages: inspect(Arc::new(original.to_vec()), None).unwrap().pages, ..Default::default() };
         Inspector::new(&doc).fill(&mut filled);
+        assert_eq!(format!("{filled:?}"), want);
         assert_eq!(doc.unreadable(), 0);
         assert!(!doc.over_budget());
     }

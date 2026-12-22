@@ -173,6 +173,18 @@ fn assert_counted(info: &DocInfo, total: usize) {
     assert!(records().is_empty(), "every unreadable object is counted, not logged: {} records", records().len());
 }
 
+/// Few enough unreadable objects are each named with the reason: objects 6 and up, `count` of them.
+fn assert_named(pdf: Vec<u8>, count: usize, reason: &str) {
+    let doc = Document::open(Arc::new(pdf)).unwrap();
+    let numbers: Vec<u32> = (6..6 + u32::try_from(count).unwrap()).collect();
+    assert!(numbers.iter().all(|n| doc.try_get(*n).is_err()));
+    let notes = doc.unreadable_objects();
+    assert_eq!(notes.len(), count, "{notes:?}");
+    for (note, n) in notes.iter().zip(numbers) {
+        assert!(note.contains(&format!("{n} 0")) && note.contains("could not be read: ") && note.contains(reason), "{note}");
+    }
+}
+
 /// A readable page is kept while 1,250 malformed objects are counted in one warning.
 #[test]
 fn malformed_objects_log_bounded_details_and_an_exact_summary() {
@@ -217,6 +229,7 @@ fn healthy_and_small_damaged_files_keep_their_diagnostics() {
     for count in [1, 3, 8] {
         start_capture();
         assert_counted(&inspect_page(fixture(count, 0), None), count);
+        assert_named(fixture(count, 0), count, "unexpected keyword");
     }
 }
 
@@ -241,7 +254,13 @@ fn deferred_stream_length_errors_share_the_load_budget() {
         let mut objects = readable_objects(&annots(6, 1250));
         objects
             .extend((0..1250).map(|_| format!("<< /Type /Annot /Subtype /Square /Rect [0 0 10 10]{length} >>\nstream\nx\nendstream").into_bytes()));
-        let info = inspect_page(pdf_with_objects(objects), None);
+        let pdf = pdf_with_objects(objects);
+        let doc = Document::open(Arc::new(pdf.clone())).unwrap();
+        for n in 6..6 + 1250 {
+            let Object::Stream(s) = &*doc.try_get(n).unwrap() else { panic!("object {n} is a stream") };
+            assert_eq!(&s.raw[..], b"x", "object {n}");
+        }
+        let info = inspect_page(pdf, None);
         assert_eq!(info.annotations.len(), 1250, "the streams are read");
         assert!(unreadable_warnings(&info).is_empty(), "{:?}", info.warnings);
         assert!(records().is_empty(), "{} records", records().len());
@@ -319,11 +338,65 @@ fn mixed_errors_and_warnings_share_one_budget_and_summary() {
     assert_counted(&info, 1001);
 }
 
+/// Read `numbers` strictly from four threads at once: each is refused, and what the document
+/// keeps to say about them is bounded.
+fn assert_refused(doc: &Document, numbers: &[u32]) {
+    std::thread::scope(|scope| {
+        for part in numbers.chunks(numbers.len().div_ceil(4)) {
+            scope.spawn(move || {
+                for n in part {
+                    let read = doc.try_get(*n);
+                    assert!(read.is_err(), "object {n} read as {read:?}");
+                }
+            });
+        }
+    });
+    let notes = doc.unreadable_objects();
+    assert_eq!(notes.len(), 101, "a hundred objects and one line for the rest");
+    assert!(notes[..100].iter().all(|n| n.contains("could not be read: ")), "{notes:?}");
+    assert_eq!(notes[100], "more objects could not be read; only the first 100 are listed");
+    assert!(records().is_empty(), "{} records", records().len());
+}
+
+/// The document model's strict read refuses a malformed object, and a member of an object stream
+/// that can't be read, instead of giving a null that an edit would then save.
+#[test]
+fn strict_loading_still_refuses_malformed_objects() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for (objects, members) in [(1250, 0), (0, 1250)] {
+        start_capture();
+        let doc = Document::open(Arc::new(fixture(objects, members))).unwrap();
+        assert!(doc.unreadable_objects().is_empty(), "nothing was read yet");
+        assert_refused(&doc, &(6..6 + 1250).collect::<Vec<u32>>());
+        assert_eq!(*doc.get(halopdf_cos::ObjRef::new(6, 0)), Object::Null);
+        assert!(matches!(*doc.try_get(5).unwrap(), Object::Dict(_)), "the page's font still reads");
+    }
+}
+
+/// An object stream read straight from the document model, with a wrong `/N` and every member at
+/// an offset past its data: none reads, and what is kept to say so is bounded.
+#[test]
+fn direct_object_stream_parsing_also_has_a_bounded_budget() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    start_capture();
+    let first = 6;
+    let mut objects = readable_objects("");
+    objects.extend((0..1000).map(|_| Vec::new()));
+    // Of the same width, so nothing moves: the last member is not in the index `/N` gives.
+    let stream = String::from_utf8(member_stream(1000, "outside", first)).unwrap().replace("/N 1000 ", "/N 999  ");
+    assert!(stream.contains("/N 999  "));
+    objects.push(stream.into_bytes());
+    let compressed: Vec<(usize, usize)> = (0..1000).map(|i| (first + i, first + 1000)).collect();
+    let doc = Document::open(Arc::new(pdf_with_xref_stream(objects, &compressed))).unwrap();
+    assert_refused(&doc, &(6..1006).collect::<Vec<u32>>());
+}
+
 /// Objects that can't be read are not read as something else: nothing of theirs is listed.
 #[test]
 fn strict_error_still_reports_the_suppressed_diagnostics() {
     let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     start_capture();
+    assert_refused(&Document::open(Arc::new(fixture(1250, 1250))).unwrap(), &(6..6 + 2500).collect::<Vec<u32>>());
     let info = inspect_page(fixture(1250, 1250), None);
     assert!(info.annotations.is_empty() && info.links.is_empty() && info.fields.is_empty());
     assert_counted(&info, 2500);
@@ -337,6 +410,7 @@ fn small_stream_diagnostics_keep_their_text_level_and_objects() {
     for count in [1, 8] {
         start_capture();
         assert_counted(&inspect_page(member_fixture(count, "outside"), None), 2 * count);
+        assert_named(member_fixture(count, "outside"), 2 * count, "is missing");
     }
     start_capture();
     let info = inspect_page(member_fixture(1000, "duplicate"), None);
@@ -374,10 +448,12 @@ fn compressed_lengths_share_the_eager_load_budget() {
         let pdf = compressed_lengths_fixture(count);
         let doc = Document::open(Arc::new(pdf.clone())).unwrap();
         for i in 0..count {
-            let content = doc.get(halopdf_cos::ObjRef::new(u32::try_from(7 + i).unwrap(), 0));
+            let content = doc.try_get(u32::try_from(7 + i).unwrap()).unwrap();
             let Object::Stream(content) = &*content else { panic!("content {i} is a stream") };
             assert_eq!(&content.raw[..], b"q Q");
         }
+        assert!(matches!(&*doc.try_get(5).unwrap(), Object::Dict(d) if d.contains(b"Title")));
+        assert!(doc.unreadable_objects().is_empty(), "{:?}", doc.unreadable_objects());
         let info = inspect(Arc::new(pdf), None).unwrap();
         assert_eq!(info.pages.len(), 1);
         assert_eq!(info.title.as_deref(), Some("Captured"));
@@ -487,11 +563,50 @@ fn lookup_warnings_share_the_load_budget() {
     for cycle in [false, true] {
         for count in [0, 1, 32] {
             start_capture();
-            let info = inspect(Arc::new(lookup_warning_fixture(count, cycle)), None).unwrap();
+            let pdf = Arc::new(lookup_warning_fixture(count, cycle));
+            assert_eq!(*Document::open(pdf.clone()).unwrap().try_get(5).unwrap(), Object::Int(42));
+            let info = inspect(pdf, None).unwrap();
             assert_eq!(info.pages.len(), 1);
             // The Info dictionary is a stream, so it has no title.
             assert_eq!(info.title, None);
             assert!(records().is_empty(), "cycle={cycle}, count={count}: {:?}", records());
         }
+    }
+}
+
+/// The title and page count alone, as the document model reads them from the trailer.
+fn metadata(pdf: Vec<u8>) -> (Document, Option<String>, Option<i64>) {
+    let doc = Document::open(Arc::new(pdf)).unwrap();
+    let info = doc.trailer().get(b"Info").map(|o| doc.resolve(o)).unwrap();
+    let title = info.as_dict().and_then(|d| d.get(b"Title")).and_then(|t| t.as_string().map(|t| t.to_text()));
+    let catalog = doc.get(doc.root().unwrap());
+    let pages = catalog.as_dict().and_then(|c| c.get(b"Pages")).map(|o| doc.resolve(o)).unwrap();
+    let count = pages.as_dict().and_then(|p| p.int(b"Count"));
+    (doc, title, count)
+}
+
+/// Metadata in an object stream with a wrong `/N` reads without a diagnostic of its own.
+#[test]
+fn compressed_lengths_metadata_does_not_start_diagnostic_batches() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    start_capture();
+    let (doc, title, count) = metadata(compressed_lengths_fixture(1));
+    assert_eq!(title.as_deref(), Some("Captured"));
+    assert_eq!(count, Some(1));
+    assert!(doc.unreadable_objects().is_empty(), "{:?}", doc.unreadable_objects());
+    assert!(records().is_empty(), "{:?}", records());
+}
+
+/// Metadata behind a cyclic or too deep chain of `/Length`s: the page count reads, the cut chain
+/// is no unreadable object, and nothing is logged.
+#[test]
+fn metadata_lookup_warnings_stay_silent() {
+    let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    for cycle in [false, true] {
+        start_capture();
+        let (doc, title, count) = metadata(lookup_warning_fixture(0, cycle));
+        assert_eq!((title, count), (None, Some(1)), "the Info entry is a stream");
+        assert!(doc.unreadable_objects().is_empty(), "cycle={cycle}: {:?}", doc.unreadable_objects());
+        assert!(records().is_empty(), "cycle={cycle}: {:?}", records());
     }
 }

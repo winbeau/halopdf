@@ -552,7 +552,8 @@ trailer
     #[test]
     fn a_broken_object_stream_is_tried_once() {
         let compressed = compressed_with_unused_objects();
-        let at = compressed.windows(12).position(|w| w == b"/FlateDecode").unwrap();
+        // The second object stream: the first has the catalog, without which nothing opens.
+        let at = compressed.windows(12).enumerate().filter(|(_, w)| *w == b"/FlateDecode").nth(1).unwrap().0;
         let mut broken = compressed;
         broken[at..at + 12].copy_from_slice(b"/NoSuchCoder");
         let doc = LazyStructure::new(Arc::new(broken), None).unwrap();
@@ -560,7 +561,7 @@ trailer
             doc.source.object_numbers().into_iter().filter(|n| matches!(doc.source.xref_entry(*n), Some(XrefEntry::InStream { .. }))).collect();
         let before = doc.work.load(Ordering::Relaxed);
         let lost = members.iter().filter(|n| doc.get_object(id(**n)).is_none()).count();
-        assert!(lost > 1, "{lost} of {} members", members.len());
+        assert!(lost > 1 && lost < members.len(), "{lost} of {} members", members.len());
         assert_eq!(doc.unreadable(), lost);
         assert_eq!(before - doc.work.load(Ordering::Relaxed), doc.file_len + STREAM_LIMIT as u64);
     }

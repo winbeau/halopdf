@@ -284,10 +284,15 @@ fn save_reopen_preserves_missing_resources_and_effective_named_properties() {
             assert_eq!(forms.len(), 1, "one form");
             forms[0].clone()
         };
+        // Object 6, the form the page draws; nothing uses the other one, so a save drops it.
+        let drawn = halopdf_cos::Document::open(std::sync::Arc::new(bytes.clone())).unwrap().get(halopdf_cos::ObjRef::new(6, 0));
+        let halopdf_cos::Object::Stream(drawn) = &*drawn else { panic!("the form is a stream") };
+        assert_eq!(drawn.dict.contains(b"Resources"), !own.is_empty());
         // A save numbers objects afresh, always the same way: start from a saved file.
-        assert_eq!(form(bytes.clone()).contains(b"Resources"), !own.is_empty());
         let bytes = resave(bytes);
         let before = form(bytes.clone());
+        let keys = |d: &halopdf_cos::Dict| d.iter().map(|(k, _)| k.to_vec()).collect::<std::collections::BTreeSet<_>>();
+        assert_eq!(keys(&before), keys(&drawn.dict));
         let saved = resave(bytes);
         assert_eq!(before.contains(b"Resources"), !own.is_empty());
         assert_eq!(form(saved.clone()), before);
