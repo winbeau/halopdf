@@ -157,3 +157,6 @@ mod page_position_tests {
         assert_eq!(page_position(usize::MAX, 3, "x"), "3");
     }
 }
+
+#[cfg(test)]
+mod reach_tests;

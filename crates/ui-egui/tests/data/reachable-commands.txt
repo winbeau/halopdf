@@ -1,0 +1,233 @@
+# Every command and button of the title bar, the ribbon and the menus before the Word-like title bar and ribbon
+# (main at 6a662aa, one document open), and where each was. src/chrome/reach_tests.rs checks that each is still in
+# one of them. Do not write this list anew from later code: it is what must not get lost.
+# Tab-separated: the command with its parameters, or "button" and the name of one without a command; the places.
+a11y.alt_text	macOS menus, menus
+a11y.autotag	macOS menus, menus
+a11y.autotag_fields	macOS menus, menus
+a11y.check	macOS menus, menus
+a11y.find_untagged	macOS menus, menus
+a11y.reading_options	macOS menus, menus
+a11y.report	macOS menus, menus
+a11y.tags	macOS menus, menus
+actions.distribution	macOS menus, menus
+actions.optimize_scans	macOS menus, menus
+actions.wizard	macOS menus, menus
+app.preferences	macOS menus, menus, title bar
+app.quit	macOS menus, menus
+app.theme {"mode":"next"}	title bar
+bookmark.add	macOS menus, menus, ribbon Insert
+bookmark.from_structure	macOS menus, menus
+bookmark.from_text_styles	macOS menus, menus
+button Excel	ribbon Convert
+button Format	ribbon Edit, ribbon Format
+button Home	title bar
+button Merge	ribbon Pages
+button PPT	ribbon Convert
+button Pin	ribbon Comments, ribbon Drawing
+button Split	ribbon Pages
+button Stamp	ribbon Comments
+button Word	ribbon Convert
+comment.arrow	macOS menus, menus, ribbon Comments
+comment.attach	macOS menus, menus, ribbon Comments
+comment.callout	ribbon Comments
+comment.caret	ribbon Comments
+comment.circle	macOS menus, menus, ribbon Comments
+comment.copy	macOS menus, menus
+comment.eraser	ribbon Comments
+comment.export	ribbon Comments
+comment.flatten	macOS menus, menus, ribbon Comments
+comment.freetext	macOS menus, menus, ribbon Comments, ribbon Drawing, ribbon Home
+comment.highlight	macOS menus, menus, ribbon Comments, ribbon Drawing, ribbon Home
+comment.ink	macOS menus, menus, ribbon Comments, ribbon Drawing, ribbon Home
+comment.line	macOS menus, menus, ribbon Comments
+comment.list	macOS menus, menus, ribbon Comments, ribbon Drawing
+comment.note	macOS menus, menus, ribbon Comments, ribbon Drawing, ribbon Home
+comment.paste	macOS menus, menus
+comment.square	macOS menus, menus, ribbon Comments
+comment.squiggly	macOS menus, menus, ribbon Comments
+comment.stamp	macOS menus, menus, ribbon Insert
+comment.strikeout	macOS menus, menus, ribbon Comments, ribbon Drawing
+comment.underline	macOS menus, menus, ribbon Comments, ribbon Drawing
+craft-menu.hide	macOS menus
+craft-menu.hide-others	macOS menus
+craft-menu.minimize	macOS menus
+create.blank	macOS menus, menus
+create.clipboard	macOS menus, menus, ribbon Convert
+create.file	macOS menus, menus
+create.images	macOS menus, menus, ribbon Convert
+create.multiple	macOS menus, menus, ribbon Convert
+create.multiple_separate	macOS menus, menus
+doc.compare	macOS menus, menus
+edit.advanced_search	macOS menus, menus
+edit.attach	macOS menus, menus, ribbon Insert
+edit.background	ribbon Insert
+edit.bates	ribbon Insert
+edit.column_select	macOS menus, menus
+edit.copy	macOS menus, menus
+edit.cut	macOS menus, menus
+edit.delete	macOS menus, menus
+edit.edit_text	ribbon Edit, ribbon Format, ribbon Home
+edit.find	macOS menus, menus, ribbon Format, ribbon Home
+edit.header_footer	ribbon Insert
+edit.image	ribbon Edit, ribbon Format, ribbon Home, ribbon Insert
+edit.link	ribbon Edit, ribbon Format, ribbon Insert
+edit.paste	macOS menus, menus
+edit.redo	macOS menus, menus, ribbon Format, title bar
+edit.replace	macOS menus, menus, ribbon Format, ribbon Home
+edit.select_all	macOS menus, menus
+edit.snapshot	macOS menus, menus, ribbon Home
+edit.text	ribbon Edit, ribbon Format, ribbon Home, ribbon Insert
+edit.undo	macOS menus, menus, ribbon Format, title bar
+edit.watermark	ribbon Insert
+export.all_images	macOS menus, menus
+export.docx	macOS menus, menus, ribbon Convert
+export.html	macOS menus, menus, ribbon Convert
+export.image	macOS menus, menus, ribbon Convert
+export.pptx	macOS menus, menus, ribbon Convert
+export.rtf	macOS menus, menus, ribbon Convert
+export.text	macOS menus, menus, ribbon Convert
+file.close	macOS menus, menus
+file.close_all	macOS menus, menus
+file.no_recent	macOS menus, menus
+file.open	macOS menus, menus, ribbon Home, title bar
+file.pin_folder	macOS menus, menus
+file.properties	macOS menus, menus, ribbon Home
+file.revert	macOS menus, menus
+file.save	macOS menus, menus, ribbon Home, title bar
+file.save_as	macOS menus, menus, ribbon Home
+file.word_count	macOS menus, menus, ribbon View
+form.add.button	macOS menus, menus
+form.add.checkbox	macOS menus, menus, ribbon E-Sign
+form.add.combo	macOS menus, menus
+form.add.date	macOS menus, menus
+form.add.image	macOS menus, menus
+form.add.list	macOS menus, menus
+form.add.radio	macOS menus, menus, ribbon E-Sign
+form.add.signature	macOS menus, menus, ribbon E-Sign
+form.add.text	macOS menus, menus, ribbon E-Sign
+form.add.text_table	macOS menus, menus
+form.calculation_order	macOS menus, menus
+form.clear	macOS menus, menus
+form.detect	macOS menus, menus, ribbon E-Sign
+form.export_data	macOS menus, menus
+form.field.properties	macOS menus, menus
+form.fields	macOS menus, menus
+form.flatten	macOS menus, menus
+form.import_data	macOS menus, menus
+form.prepare	ribbon E-Sign
+form.tab_order.column	macOS menus, menus
+form.tab_order.row	macOS menus, menus
+help.about	macOS menus, menus
+help.github	macOS menus, menus
+help.shortcuts	macOS menus, menus, title bar
+measure.area	macOS menus, menus
+measure.distance	macOS menus, menus
+measure.export	macOS menus, menus
+measure.info	macOS menus, menus
+measure.perimeter	macOS menus, menus
+measure.scale	macOS menus, menus
+measure.snap	macOS menus, menus
+ocr.correct	macOS menus, menus
+ocr.enhance	macOS menus, menus, ribbon Edit
+ocr.enhance_camera	macOS menus, menus
+ocr.recognize	macOS menus, menus, ribbon Edit
+ocr.recognize_batch	macOS menus, menus
+optimize.advanced	macOS menus, menus, ribbon Convert
+optimize.audit	macOS menus, menus
+optimize.reduce	macOS menus, menus, ribbon Edit
+page.boxes	macOS menus, menus, ribbon Pages
+page.combine	macOS menus, menus
+page.crop	macOS menus, menus, ribbon Pages
+page.delete	macOS menus, menus, ribbon Pages
+page.duplicate	macOS menus, menus, ribbon Pages
+page.extract	macOS menus, menus, ribbon Pages
+page.insert	macOS menus, menus, ribbon Insert, ribbon Pages
+page.insert_blank	macOS menus, menus, ribbon Insert
+page.number	macOS menus, menus, ribbon Insert, ribbon Pages
+page.organize	macOS menus, menus, ribbon Pages
+page.properties	macOS menus, menus
+page.replace	macOS menus, menus, ribbon Pages
+page.reverse	macOS menus, menus, ribbon Pages
+page.rotate	macOS menus, menus, ribbon Pages
+page.rotate_ccw	macOS menus, menus
+page.rotate_dialog	macOS menus, menus
+page.split	macOS menus, menus
+print.dialog	macOS menus, menus, ribbon Home, title bar
+protect.password	macOS menus, menus, ribbon Edit
+protect.properties	macOS menus, menus, ribbon Edit
+protect.remove	macOS menus, menus
+protect.unlock	macOS menus, menus
+redact.apply	ribbon Edit
+redact.mark	macOS menus, menus, ribbon Edit
+redact.pages	macOS menus, menus
+redact.properties	macOS menus, menus
+redact.sanitize	macOS menus, menus, ribbon Edit
+redact.search	macOS menus, menus, ribbon Edit
+sign.certify	macOS menus, menus, ribbon E-Sign
+sign.certify_invisible	macOS menus, menus
+sign.digital	macOS menus, menus, ribbon E-Sign
+sign.fill.check	macOS menus, menus, ribbon E-Sign
+sign.fill.cross	macOS menus, menus, ribbon E-Sign
+sign.fill.date	macOS menus, menus, ribbon E-Sign, ribbon Insert
+sign.fill.dot	macOS menus, menus
+sign.fill.initials	macOS menus, menus, ribbon E-Sign, ribbon Insert
+sign.fill.initials.change	macOS menus, menus
+sign.fill.initials.remove	macOS menus, menus
+sign.fill.line	macOS menus, menus
+sign.fill.signature	macOS menus, menus, ribbon E-Sign, ribbon Insert
+sign.fill.signature.change	macOS menus, menus
+sign.fill.signature.remove	macOS menus, menus
+sign.fill.text	macOS menus, menus, ribbon E-Sign
+sign.panel	macOS menus, menus
+sign.validate	macOS menus, menus, ribbon E-Sign
+standards.pdfa	macOS menus, menus, ribbon Convert
+ui.dock.reset	macOS menus, menus
+view.continuous	macOS menus, menus, ribbon View
+view.fit_one_page	macOS menus, menus, ribbon View
+view.fit_visible	macOS menus, menus
+view.fit_width_scrolling	macOS menus, menus, ribbon View
+view.focus_page_input	macOS menus, menus
+view.full_screen	macOS menus, menus, ribbon View
+view.full_screen_with_menu_bar	macOS menus, menus
+view.hand_tool	ribbon Home
+view.layout.cover	macOS menus, menus
+view.layout.single	macOS menus, menus, ribbon View
+view.layout.two_up	macOS menus, menus, ribbon View
+view.marquee_zoom	macOS menus, menus, ribbon Home
+view.next_tab	macOS menus, menus
+view.next_view	macOS menus, menus
+view.page_gaps	macOS menus, menus
+view.palette	macOS menus, menus, title bar
+view.panel {"panel":"accessibility"}	macOS menus, menus
+view.panel {"panel":"attachments"}	macOS menus, menus, ribbon View
+view.panel {"panel":"bookmarks"}	macOS menus, menus, ribbon View
+view.panel {"panel":"comments"}	macOS menus, menus
+view.panel {"panel":"compare"}	macOS menus, menus
+view.panel {"panel":"fields"}	macOS menus, menus
+view.panel {"panel":"layers"}	macOS menus, menus, ribbon View
+view.panel {"panel":"pages"}	macOS menus, menus, ribbon View
+view.panel {"panel":"search"}	macOS menus, menus
+view.panel {"panel":"signatures"}	macOS menus, menus
+view.panel {"panel":"tags"}	macOS menus, menus
+view.previous_tab	macOS menus, menus
+view.previous_view	macOS menus, menus
+view.read_mode	macOS menus, menus, ribbon View
+view.rotate.ccw	macOS menus, menus
+view.rotate.cw	macOS menus, menus, ribbon View
+view.rulers	macOS menus, menus, ribbon View
+view.select_tool	ribbon Drawing, ribbon Format, ribbon Home
+view.side_panel	macOS menus, menus
+view.split	macOS menus, menus, ribbon View
+view.theme.dark	macOS menus, menus
+view.theme.light	macOS menus, menus
+view.theme.system	macOS menus, menus
+view.toggle_interface	macOS menus, menus
+view.tools_pane	macOS menus, menus
+view.zoom.actual_size	macOS menus, menus, ribbon View
+view.zoom.fit_height	macOS menus, menus
+view.zoom.fit_width	macOS menus, menus
+view.zoom.in	macOS menus, menus, ribbon View
+view.zoom.out	macOS menus, menus, ribbon View
+view.zoom.page_level	macOS menus, menus
+window.document {"index":0}	macOS menus, menus

@@ -158,6 +158,8 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         .launcher_icon(IconId::new("chevron_down"))
         .show_kept(ui, &state, &mut actions, show_tab);
 
+    #[cfg(test)]
+    super::reach_tests::keep_ribbon(ui.ctx(), app.ribbon_tab, ribbon_out.controls.clone());
     app.ribbon_minimised = ribbon_minimised;
     if toggle_minimise {
         app.ribbon_minimised = !app.ribbon_minimised;
