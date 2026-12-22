@@ -2,6 +2,7 @@
 //! confirmation and Clear all.
 
 use crate::support::AppHarness as _;
+use crate::support::fixtures::{pdf_of, stream};
 use std::sync::Arc;
 
 use craft::host::{Picked, ScriptedFiles};

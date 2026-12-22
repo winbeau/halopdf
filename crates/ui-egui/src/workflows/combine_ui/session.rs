@@ -532,9 +532,13 @@ impl HaloPdfApp {
         let passwords: Vec<Option<&str>> = files.iter().map(|f| f.password()).collect();
         match self.session.combine_grouped(&sources, &groups, &passwords) {
             Ok(bytes) => {
+                let signed = sources.iter().zip(&passwords).any(|((_, bytes, range), password)| {
+                    left_signatures::in_file(bytes, *password, |count| craft::pages::parse_pages(range.as_deref()?, count).ok())
+                });
                 self.close_combine_tab(ctx);
                 let message = crate::i18n::fmt(tl!("Combined {n} files"), &[("n", &count.to_string())]);
-                self.open_created("Combined.pdf", bytes, &message)
+                self.open_created("Combined.pdf", bytes, &message);
+                self.tell_signatures_left(signed);
             }
             // The list stays, so the user can fix it.
             Err(e) => self.notify_fmt("Couldn't combine files: {e}", &[("e", &e.to_string())]),

@@ -25,6 +25,7 @@ use egui::Ui;
 
 use crate::HaloPdfApp;
 use crate::i18n::fmt;
+use crate::workflows::left_signatures;
 
 /// The dialog's key on the dialog host.
 const KEY: &str = "page.merge_tool";
@@ -443,28 +444,30 @@ impl HaloPdfApp {
             }
         };
 
+        let signed = sources.iter().any(|(_, bytes)| left_signatures::in_file(bytes, None, |_| None));
         let trimmed = job.output_path.trim().to_string();
         if !trimmed.is_empty() {
             let mut target = PathBuf::from(&trimmed);
             if target.extension().is_none() {
                 target.set_extension("pdf");
             }
-            self.write_merged_output(target, merged, count, job.open_after);
+            self.write_merged_output(target, merged, count, signed, job.open_after);
         } else {
             let request = PickRequest::save("page.merge_tool.save").title(tl!("Save as…")).filter("PDF", &["pdf"]).file_name(default_merge_name());
             let open_after = job.open_after;
             self.pick_first(request, None, move |app, _, path| {
-                app.write_merged_output(path, merged, count, open_after);
+                app.write_merged_output(path, merged, count, signed, open_after);
             });
         }
     }
 
-    fn write_merged_output(&mut self, path: PathBuf, bytes: Arc<Vec<u8>>, count: usize, open_after: bool) {
+    fn write_merged_output(&mut self, path: PathBuf, bytes: Arc<Vec<u8>>, count: usize, signed: bool, open_after: bool) {
         if let Err(e) = self.host.files().write(&path, &bytes, WriteIntent::SaveAs) {
             self.notify_fmt("Couldn't write {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]);
             return;
         }
         self.notify_fmt("Merged {n} files into {path}", &[("n", &count.to_string()), ("path", &path.display().to_string())]);
+        self.tell_signatures_left(signed);
         if open_after {
             let name = file_name_of(&path);
             #[cfg(not(target_arch = "wasm32"))]

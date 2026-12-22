@@ -10,6 +10,7 @@ use craft::host::{PickRequest, Picked, WriteIntent};
 use craft::ui::contract::OsFile;
 use halopdf_engine::{DocId, Edit, SplitBy};
 
+use super::left_signatures;
 use crate::HaloPdfApp;
 
 /// Why files were picked.
@@ -466,7 +467,7 @@ impl HaloPdfApp {
         let after = view.target_pages().last().map_or(0, |p| p + 1);
         let count = self.session.get(id).map_or(0, |d| d.info.pages.len());
         let start = chosen.unwrap_or(after).min(count);
-        let mut at = start;
+        let (mut at, mut signed) = (start, false);
         for file in files {
             let (name, bytes) = match file {
                 Ok(file) => file,
@@ -477,6 +478,7 @@ impl HaloPdfApp {
             };
             match self.session.insert_source_inline(id, &name, &Arc::new(bytes)) {
                 Ok((pages, bytes)) => {
+                    signed |= left_signatures::in_file(&bytes, None, |_| None);
                     if self.apply_edit(
                         ctx,
                         Edit::InsertPagesFrom { name, bytes, pages: None, at, field_conflicts: halopdf_engine::FieldConflicts::Rename },
@@ -491,6 +493,7 @@ impl HaloPdfApp {
             && let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
         {
             view.select_pages(&(start..at).collect::<Vec<_>>());
+            self.tell_signatures_left(signed);
         }
     }
 
@@ -509,6 +512,7 @@ impl HaloPdfApp {
                 return;
             }
         };
+        let signed = self.session.get(id).is_some_and(|doc| left_signatures::on_pages(doc, Some(&pages)));
         // Deleting takes the pages in document order (typed ranges may run backwards).
         let mut doomed = pages.clone();
         doomed.sort_unstable();
@@ -537,6 +541,7 @@ impl HaloPdfApp {
             // aren't in the files) and still the active one (deleting edits the active document).
             let generation = self.session.get(id).map(|d| d.edit_generation());
             let delete = move |app: &mut Self, ctx: &egui::Context| {
+                app.tell_signatures_left(signed);
                 if !opts.delete {
                     return;
                 }
@@ -565,7 +570,8 @@ impl HaloPdfApp {
                 };
                 // Save As offers the tab's name, so a name typed in the dialog is kept.
                 let name = if renamed { format!("{base}.pdf") } else { format!("{stem} (extract).pdf") };
-                self.open_created(&name, bytes, &message)
+                self.open_created(&name, bytes, &message);
+                self.tell_signatures_left(signed);
             }
             Err(e) => {
                 self.notify_fmt("Couldn't extract pages: {e}", &[("e", &e.to_string())]);
@@ -715,7 +721,18 @@ impl HaloPdfApp {
                 (unique, bytes)
             })
             .collect();
-        self.write_files(&named, "Choose a folder for the split files");
+        let signed = self.session.get(id).is_some_and(|doc| left_signatures::on_pages(doc, None));
+        self.write_split_files(named, signed);
+    }
+
+    /// Writes the files a document was split into where the user chooses. `signed`: its pages had digital signatures.
+    pub(crate) fn write_split_files(&mut self, named: Vec<(String, Arc<Vec<u8>>)>, signed: bool) {
+        #[cfg(not(target_arch = "wasm32"))]
+        self.write_files_then(named, "Choose a folder for the split files", move |app, _| app.tell_signatures_left(signed));
+        #[cfg(target_arch = "wasm32")]
+        if self.download_files(&named) {
+            self.tell_signatures_left(signed);
+        }
     }
 
     /// Summarize Comments: make the summary and open it as a new document.
