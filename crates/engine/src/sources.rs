@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::{EditError, SourceProblem};
+use crate::{EditError, Session, SourceProblem};
 
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
 pub type CombineSource = (String, Arc<Vec<u8>>, Option<String>);
@@ -46,6 +46,12 @@ pub(crate) fn open_source_into(name: &str, bytes: &Arc<Vec<u8>>, dest: &halopdf_
     };
     let permitted = |src: &halopdf_cos::Document| src.permissions().is_none_or(|p| p.extract_pages() || (p.assemble() && same_protection(src)));
     source_document_if(bytes, None, permitted).map_err(|p| EditError::Source(format!("{name}: {p}")))
+}
+
+/// [`Session::check_page_content`] for the `pages` (0-based; `None` for all) a combine takes from the
+/// file `name`.
+pub(crate) fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
+    Session::check_page_content(doc, pages).map_err(|e| EditError::Source(format!("{name}: {e}")))
 }
 
 /// Import the comments of `src` onto the pages of `doc` with the same numbers.
