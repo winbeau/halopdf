@@ -40,6 +40,11 @@ pub(crate) fn app_with_files(files: Arc<ScriptedFiles>) -> HaloPdfApp {
     app_on(Host::builder(info()).files(files).build())
 }
 
+/// [`app_with_files`], saving the digital IDs it creates in `ids`.
+pub(crate) fn app_with_files_and_ids(files: Arc<ScriptedFiles>, ids: std::path::PathBuf) -> HaloPdfApp {
+    HaloPdfApp::with_host(Arc::new(Host::builder(info()).files(files).build()), services().with_id_dir(Some(ids)))
+}
+
 /// An app whose background jobs wait until the test runs them (`jobs.run_all()`).
 pub(crate) fn app_with_manual_jobs() -> (HaloPdfApp, Arc<ManualJobs>) {
     let jobs = Arc::new(ManualJobs::new());

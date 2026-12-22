@@ -5373,3 +5373,77 @@ fn page_form_keeps_explicit_zero_area_for_caller_validation() {
         }
     }
 }
+
+/// A page with a signature that shows a seal, a signature that shows nothing, a signature field not
+/// signed yet, and a text field and a signature under one parent; a button resets the signatures only.
+fn doc_signed() -> Document {
+    let stream = |s: &str| format!("<< /Type /XObject /Subtype /Form /BBox [0 0 100 40] /Length {} >>\nstream\n{s}\nendstream", s.len());
+    let signature = "<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /ByteRange [0 10 20 30] /Contents <00> >>";
+    let b: Vec<String> = vec![
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /SigFlags 3 /Fields [5 0 R 6 0 R 7 0 R 8 0 R 11 0 R] >> >>".into(),
+        "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 400] >>".into(),
+        "<< /Type /Page /Parent 2 0 R /Annots [5 0 R 6 0 R 7 0 R 9 0 R 10 0 R 11 0 R] >>".into(),
+        "<< /Type /Page /Parent 2 0 R >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Sig /T (Seal) /V 12 0 R /Rect [60 60 160 100] /F 132 /AP << /N 13 0 R >> /P 3 0 R >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Sig /T (Unseen) /V 12 0 R /Rect [0 0 0 0] /F 132 /P 3 0 R >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Sig /T (Open) /Rect [60 160 160 200] /F 4 /P 3 0 R >>".into(),
+        "<< /T (group) /Kids [9 0 R 10 0 R] >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (x) /Parent 8 0 R /Rect [60 260 160 280] /F 4 /P 3 0 R >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Sig /T (seal) /V 12 0 R /Parent 8 0 R /Rect [200 60 260 100] /F 4 /AP << /N 13 0 R >> /P 3 0 R >>".into(),
+        "<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (clear) /Rect [60 300 160 320] /F 4 /P 3 0 R /A << /S /ResetForm /Fields [5 0 R 10 0 R] >> >>".into(),
+        signature.into(),
+        stream("1 0 0 rg 0 0 100 40 re f"),
+    ];
+    open(build(&b, "/Root 1 0 R"))
+}
+
+/// What copying pages leaves of the signatures on them: the seals, as stamps, and no signature.
+fn assert_only_the_seals(doc: &Document, page: usize) {
+    let on_page = annots(doc, page);
+    let kinds: Vec<&[u8]> = on_page.iter().map(|d| d.name(b"Subtype").unwrap()).collect();
+    assert_eq!(kinds, [b"Stamp".as_slice(), b"Widget", b"Widget", b"Stamp", b"Widget"], "the seals, the open field, the text field and the button");
+    for (stamp, left) in [(&on_page[0], 60.0), (&on_page[3], 200.0)] {
+        assert_eq!(stamp.get(b"Rect").and_then(|r| r.as_array()?.first()?.as_f64()), Some(left));
+        let looks = doc.resolve(stamp.get(b"AP").unwrap()).as_dict().unwrap().get(b"N").map(|n| doc.resolve(n)).unwrap();
+        let Object::Stream(looks) = &*looks else { panic!("the seal is drawn") };
+        assert_eq!(looks.decoded().unwrap().trim_ascii(), b"1 0 0 rg 0 0 100 40 re f");
+        assert_eq!(stamp.reference(b"P"), Some(pages(doc).unwrap()[page].obj));
+        assert!([b"FT".as_slice(), b"T", b"V", b"Parent"].iter().all(|k| !stamp.contains(k)), "a picture, not a field: {stamp:?}");
+    }
+    assert!(!on_page[4].contains(b"A"), "a reset of the signatures alone would now reset every field");
+}
+
+fn signatures_held(doc: &Document) -> usize {
+    let held = |n: &u32| doc.get(ObjRef::new(*n, 0)).as_dict().is_some_and(|d| d.contains(b"ByteRange"));
+    doc.object_numbers().iter().filter(|n| held(n)).count()
+}
+
+/// Extracting or combining pages of a signed document gives a file that isn't signed: its copy of
+/// the signature could only be found invalid, and kept redaction and passwords from being applied.
+#[test]
+fn copied_pages_show_the_seal_without_the_signature() {
+    let src = doc_signed();
+    for out in [extract_pages(&src, &[0]).unwrap(), extract_pages(&src, &[0, 1]).unwrap(), combine(&[("a", &src), ("b", &src)]).unwrap()] {
+        let out = full_roundtrip(&out);
+        assert_only_the_seals(&out, 0);
+        assert_eq!(signatures_held(&out), 0);
+    }
+    let twice = combine_with(&[("a", &src), ("b", &src)], FieldConflicts::Rename).unwrap();
+    let renamed: Vec<&str> = twice.renamed_fields.iter().map(|(old, _)| old.as_str()).collect();
+    assert_eq!(renamed, ["Open", "group", "clear"], "a signature left behind needs no other name");
+    let foretold = combine_field_conflicts(&[&src, &src]);
+    assert_eq!(foretold[1], twice.renamed_fields, "and the preview says so");
+}
+
+/// Duplicating a signed page leaves the document's own signatures as they were, and adds none.
+#[test]
+fn a_duplicated_page_adds_no_signature() {
+    let mut doc = doc_signed();
+    let before = (doc.get(ObjRef::new(5, 0)), doc.get(ObjRef::new(12, 0)));
+    duplicate_pages(&mut doc, &[0], None).unwrap();
+    assert_only_the_seals(&doc, 1);
+    assert_eq!(signatures_held(&doc), 1, "the one object the originals share");
+    assert_eq!((doc.get(ObjRef::new(5, 0)), doc.get(ObjRef::new(12, 0))), before);
+    let signed = form_field_names(&doc).iter().filter(|n| *n == "Seal" || *n == "Unseen").count();
+    assert_eq!(signed, 2, "no second field of a signature's name");
+}

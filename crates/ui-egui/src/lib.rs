@@ -662,6 +662,11 @@ pub struct HaloPdfApp {
     pub last_copied_file: Option<(String, Vec<u8>)>,
     /// The clipboard every copy and paste goes through.
     pub(crate) clipboard: craft::platform::clipboard::Clipboard,
+    /// Where new digital IDs are saved (`None`: none can be created).
+    pub(crate) id_dir: Option<std::path::PathBuf>,
+    /// Where the file of a picture copied in its original format goes (`None`: it can't be copied so).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) copied_picture_dir: Option<std::path::PathBuf>,
     /// Page Properties: which pages, and the tab order they have.
     pub page_props_draft: Option<PagePropsDraft>,
     /// Delete pages: the document and pages the confirmation dialog would delete.

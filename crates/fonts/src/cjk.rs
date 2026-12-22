@@ -1,7 +1,7 @@
-//! CJK characters written into a PDF: which craft-fonts face draws each one, and the clusters (one
-//! glyph per character) that [`crate::shaped_text`] turns into Type 3 glyphs. Only the craft-fonts
-//! faces are used. An installed font is display-only: what is written must not depend on the machine
-//! that wrote it, so a character no craft-fonts face has is not drawn (callers refuse it by name).
+//! CJK characters written into a PDF: which face draws each one, and the clusters (one glyph per
+//! character) that [`crate::shaped_text`] turns into Type 3 glyphs. The faces are craft-fonts', and for
+//! Chinese a Hei or Song face installed on the machine if the application lets those be used
+//! ([`crate::installed`]). A character none of them has is not drawn (callers refuse it by name).
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
@@ -11,15 +11,30 @@ use skrifa::{FontRef, MetadataProvider};
 
 use crate::{CRAFT_FONTS, EmbeddedFace, GlyphError, ShapedCluster, ShapedScript};
 
-/// A craft-fonts face of a CJK script (Japanese, Simplified Chinese or Korean): its place in
-/// [`CRAFT_FONTS`], so that the glyph ids of different faces never share a cache key.
+/// A face of a CJK script (Japanese, Simplified Chinese or Korean): its place in [`CRAFT_FONTS`], or
+/// past its end one of the [`INSTALLED`] ones, so that the glyph ids of different faces never share a
+/// cache key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct CjkFace(u16);
+
+/// The styles of installed Chinese faces: whether serif (Song, else Hei), whether bold.
+const INSTALLED: [(bool, bool); 4] = [(false, false), (false, true), (true, false), (true, true)];
 
 impl CjkFace {
     /// The face's names and bytes.
     pub fn font(self) -> Option<&'static EmbeddedFace> {
-        CRAFT_FONTS.get(usize::from(self.0))
+        let at = usize::from(self.0);
+        CRAFT_FONTS.get(at).or_else(|| {
+            let (serif, bold) = *INSTALLED.get(at.checked_sub(CRAFT_FONTS.len())?)?;
+            crate::installed::stand_ins("", serif, bold).first().copied()
+        })
+    }
+
+    /// The installed Chinese face of a style, if there is one and it may be used.
+    fn installed(serif: bool, bold: bool) -> Option<Self> {
+        let at = CRAFT_FONTS.len() + INSTALLED.iter().position(|style| *style == (serif, bold))?;
+        let face = Self(u16::try_from(at).ok()?);
+        face.font().map(|_| face)
     }
 
     fn of(face: &EmbeddedFace) -> Option<Self> {
@@ -30,7 +45,7 @@ impl CjkFace {
     /// The parsed face, once per face.
     pub(crate) fn sfnt(self) -> Option<&'static FontRef<'static>> {
         static PARSED: OnceLock<Vec<OnceLock<Option<FontRef<'static>>>>> = OnceLock::new();
-        let all = PARSED.get_or_init(|| CRAFT_FONTS.iter().map(|_| OnceLock::new()).collect());
+        let all = PARSED.get_or_init(|| (0..CRAFT_FONTS.len() + INSTALLED.len()).map(|_| OnceLock::new()).collect());
         all.get(usize::from(self.0))?
             .get_or_init(|| {
                 let face = self.font()?;
@@ -63,9 +78,15 @@ pub fn is_hangul(c: char) -> bool {
     matches!(u32::from(c), 0x1100..=0x11FF | 0x3130..=0x318F | 0xA960..=0xA97F | 0xAC00..=0xD7FF | 0xFFA0..=0xFFDC)
 }
 
+/// Whether `text` has Japanese kana.
+pub fn has_kana(text: &str) -> bool {
+    text.chars().any(|c| matches!(c, '\u{3041}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{FF66}'..='\u{FF9D}'))
+}
+
 /// Which face draws each CJK character of a text. The faces are those of the text's own language
 /// first (Korean for text with Hangul, Japanese otherwise) and then the others
-/// ([`crate::document_cjk_fonts_for_style`]). When one face has every character of the text, it draws them
+/// ([`crate::document_cjk_fonts_for_style`]); before them all, for text with neither kana nor Hangul,
+/// the installed Chinese one. When one face has every character of the text, it draws them
 /// all, so a text keeps one look; otherwise each character takes the first face that has it.
 pub struct CjkPlan {
     order: Vec<CjkFace>,
@@ -75,14 +96,16 @@ pub struct CjkPlan {
 impl CjkPlan {
     /// The plan for `text`, in a serif or sans face of the asked weight where there is one.
     pub fn new(text: &str, serif: bool, bold: bool) -> Self {
-        let (own, other) = crate::document_cjk_fonts_for_style(serif, bold, text.chars().any(is_hangul));
-        let order: Vec<CjkFace> = own.into_iter().chain(other).filter_map(CjkFace::of).collect();
+        let korean = text.chars().any(is_hangul);
+        let (own, other) = crate::document_cjk_fonts_for_style(serif, bold, korean);
+        let installed = if korean || has_kana(text) { None } else { CjkFace::installed(serif, bold) };
+        let order: Vec<CjkFace> = installed.into_iter().chain(own.into_iter().chain(other).filter_map(CjkFace::of)).collect();
         let wanted: HashSet<char> = text.chars().filter(|c| crate::shaped_text::cjk_fallback(*c)).collect();
         let one = if wanted.is_empty() { None } else { order.iter().copied().find(|face| wanted.iter().all(|c| face.has(*c))) };
         Self { order, one }
     }
 
-    /// The face that draws `c`; `None` when no craft-fonts face has it.
+    /// The face that draws `c`; `None` when no face has it.
     pub fn face_of(&self, c: char) -> Option<CjkFace> {
         self.one.filter(|face| face.has(c)).or_else(|| self.order.iter().copied().find(|face| face.has(c)))
     }

@@ -33,7 +33,7 @@ fn stream(data: &str) -> Vec<u8> {
 
 /// A 600 by 800 page showing `content`, with Helvetica as `/F1` and each of `fonts` (a name and
 /// its characters) as `/T0`, `/T1`, …
-fn page(content: &str, fonts: &[(&str, &str)]) -> Document {
+pub(crate) fn page(content: &str, fonts: &[(&str, &str)]) -> Document {
     let first = 6;
     let listed: String = (0..fonts.len()).map(|i| format!("/T{i} {} 0 R ", first + i * 4)).collect();
     let mut objects = vec![

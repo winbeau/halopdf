@@ -54,10 +54,11 @@ fn harness_with(dir: std::path::PathBuf, pdf: &'static [u8]) -> Harness<'static,
     // Each signing asks where to save once: the file picker answers `contract_signed.pdf` in `dir`.
     let answers = std::iter::repeat_with(|| Picked::Paths(vec![dir.join("contract_signed.pdf")])).take(8);
     let files = Arc::new(ScriptedFiles::answering(answers));
+    let ids = dir.join("Digital IDs");
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::support::apps::app_with_files(files);
+            let mut app = crate::support::apps::app_with_files_and_ids(files, ids);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "contract.pdf", None, pdf.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -124,6 +125,7 @@ fn drawing_a_signature_creating_an_id_signing_and_trusting() {
     let dir = dir();
     let mut h = harness(dir.clone());
     create_signing_id(&mut h);
+    assert!(std::path::Path::new(&h.state().digital_ids[0].path).starts_with(&dir), "saved in the test's own folder");
     sign_with_created_id(&mut h, &dir);
     trust_signer_and_inspect_certificate(&mut h);
     verify_signed_snapshot_reuse(&mut h);

@@ -87,6 +87,32 @@ fn dictionary_edits_additions_frees_and_undo_redo_reconcile_candidates() {
 }
 
 #[test]
+fn a_stream_an_edit_adds_does_not_cost_another_scan_but_a_changed_one_does() {
+    let original = fixture(&[STAMP, "<< /Length 0 >>\nstream\n\nendstream"]);
+    let cache = DigestCache::default();
+    let old = ObjRef::new(3, 0);
+    assert_eq!(cache.timestamp_candidates(&original), vec![old]);
+    // What a comment or a copied page adds: an appearance or content stream, and a dictionary.
+    let mut edited = original.clone();
+    edited.add(Object::Stream(halopdf_cos::Stream::from_raw(Dict::new(), b"q Q".to_vec())));
+    let added = edited.add(stamp());
+    assert_eq!(cache.timestamp_candidates(&edited), vec![old, added]);
+    assert_eq!(cache.timestamp_candidates(&original), vec![old]);
+    assert_eq!(scans(&cache), 1);
+    // An object stream may hold objects others refer to, and so may a stream of the file.
+    let mut holder = Dict::new();
+    holder.set(b"Type".to_vec(), Object::name("ObjStm"));
+    let mut with_objects = original.clone();
+    with_objects.add(Object::Stream(halopdf_cos::Stream::from_raw(holder, Vec::new())));
+    assert_eq!(cache.timestamp_candidates(&with_objects), vec![old]);
+    assert_eq!(scans(&cache), 2);
+    let mut changed = original.clone();
+    changed.set(ObjRef::new(4, 0), Object::Stream(halopdf_cos::Stream::from_raw(Dict::new(), b"q Q".to_vec())));
+    assert_eq!(cache.timestamp_candidates(&changed), vec![old]);
+    assert_eq!(scans(&cache), 3);
+}
+
+#[test]
 fn first_discovery_on_an_edited_snapshot_does_not_hide_original_candidates() {
     let original = fixture(&[STAMP]);
     let mut edited = original.clone();

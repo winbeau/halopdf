@@ -340,9 +340,9 @@ pub(crate) fn safe_name(s: &str) -> String {
 /// per-user cache folder: `~/Library/Caches/HaloPDF/Clipboard` (macOS),
 /// `%LOCALAPPDATA%\HaloPDF\Clipboard` (Windows), or `$XDG_CACHE_HOME/halopdf/clipboard` /
 /// `~/.cache/halopdf/clipboard` (others). Never the shared temporary folder, where another user
-/// could plant a link or a folder of their own.
+/// could plant a link or a folder of their own. The app takes it through its services.
 #[cfg(not(target_arch = "wasm32"))]
-fn clipboard_dir() -> Option<std::path::PathBuf> {
+pub(crate) fn platform_clipboard_dir() -> Option<std::path::PathBuf> {
     use std::path::PathBuf;
     if let Some(dir) = crate::settings::portable_dir() {
         return Some(dir.join("Clipboard"));
@@ -456,12 +456,12 @@ impl HaloPdfApp {
         }
     }
 
-    /// Writes `bytes` to HaloPDF's private clipboard folder ([`clipboard_dir`]), replacing the
-    /// previous copy, and puts that file on the system clipboard.
+    /// Writes `bytes` to HaloPDF's private clipboard folder ([`platform_clipboard_dir`] on the
+    /// desktop), replacing the previous copy, and puts that file on the system clipboard.
     #[cfg(not(target_arch = "wasm32"))]
     fn put_file_on_clipboard(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
-        let dir = clipboard_dir().ok_or("there is no folder for the copied file")?;
-        let path = write_clipboard_file(&dir, name, bytes)?;
+        let dir = self.copied_picture_dir.as_deref().ok_or("there is no folder for the copied file")?;
+        let path = write_clipboard_file(dir, name, bytes)?;
         // PLAN: assumed `HaloPdfApp.clipboard: craft::platform::clipboard::Clipboard` (pdf-hub-w1, the services given to `with_host`)
         self.clipboard.write(&[Flavor::files(&[path])]).map(|_| ()).map_err(|e| e.to_string())
     }
@@ -494,6 +494,29 @@ mod tests {
         assert!(!is_copied_image_name("Report p1 img2.pdf"));
         assert!(!is_copied_image_name(" p1 img2.png"));
         assert!(!is_copied_image_name("Report px img2.png"));
+    }
+
+    /// The file of a copied picture goes where the app's services say. An app whose services name no
+    /// folder, as a test's, copies none: it used to replace the user's own last copy.
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn a_picture_is_copied_as_a_file_only_where_the_services_say() {
+        use craft::host::{AppInfo, Host, Wake};
+        let app = |dir: Option<std::path::PathBuf>| {
+            let host = Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).build();
+            let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+            let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
+            let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+            let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch).with_copied_picture_dir(dir);
+            crate::HaloPdfApp::with_host(std::sync::Arc::new(host), services)
+        };
+        let dir = std::env::temp_dir().join(format!("halopdf-copied-picture-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(app(Some(dir.clone())).put_file_on_clipboard("Report p1 img1.png", b"picture"), Ok(()));
+        assert_eq!(std::fs::read(dir.join("Report p1 img1.png")).unwrap(), b"picture");
+        let refused = app(None).put_file_on_clipboard("Report p1 img1.png", b"picture");
+        assert_eq!(refused, Err("there is no folder for the copied file".into()));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

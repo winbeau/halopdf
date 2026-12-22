@@ -68,9 +68,27 @@ fn fixture(n: usize) -> Vec<u8> {
     out
 }
 
-/// What the app wrote to its clipboard: the `(mime, data)` flavours of each write.
+/// What the app wrote to its clipboard: the `(mime, data)` flavours of each write, and the folder a
+/// picture copied as a file went into.
 #[derive(Clone, Default)]
-struct Written(Arc<Mutex<Writes>>);
+struct Written(Arc<Mutex<Writes>>, Arc<CopiedPictures>);
+
+/// A folder of one test app's own, removed with the last user of it.
+struct CopiedPictures(std::path::PathBuf);
+
+impl Default for CopiedPictures {
+    fn default() -> Self {
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Self(std::env::temp_dir().join(format!("halopdf-viewer-copies-{}-{n}", std::process::id())))
+    }
+}
+
+impl Drop for CopiedPictures {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 
 /// Each clipboard write, as its `(mime, data)` flavours.
 type Writes = Vec<Vec<(String, Vec<u8>)>>;
@@ -82,16 +100,19 @@ fn app_on(files: Arc<ScriptedFiles>, written: &Written) -> HaloPdfApp {
 
 /// [`app_on`], and the sender the file intake's opens arrive through.
 fn app_with_intake(files: Arc<ScriptedFiles>, written: &Written) -> (HaloPdfApp, craft::platform::open::IntakeSender) {
-    let sink = written.0.clone();
+    // The clipboard keeps the folder for as long as the app lives.
+    let sink = written.clone();
+    let pictures = written.1.0.clone();
     let clipboard = Clipboard::new(EventClipboard::new(
         || 0,
         move |flavors| {
-            sink.lock().unwrap().push(flavors.iter().map(|f| (f.mime.to_string(), f.data.clone())).collect());
+            sink.0.lock().unwrap().push(flavors.iter().map(|f| (f.mime.to_string(), f.data.clone())).collect());
             Ok(flavors.len())
         },
     ));
     let (intake, sender) = FileIntake::new(Wake::none());
-    let services = AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline());
+    let services =
+        AppServices::new(Wake::none(), clipboard, None, intake, FileWatch::new(Wake::none()).inline()).with_copied_picture_dir(Some(pictures));
     (HaloPdfApp::with_host(Arc::new(Host::builder(crate::support::apps::info()).files(files).build()), services), sender)
 }
 

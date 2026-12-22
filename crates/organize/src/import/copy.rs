@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use super::{Dict, Document, HashMap, HashSet, ObjRef, Object, OrganizeError, named_dest};
+use super::{Dict, Document, HashMap, HashSet, ObjRef, Object, OrganizeError, named_dest, signatures};
 
 /// Keys that must not be followed when copying: they point back up or across the source
 /// document, and following them would drag in unrelated objects.
@@ -95,11 +95,24 @@ impl<'a> Copier<'a> {
         Ok(())
     }
 
+    /// Whether a field, or a widget of one, is not copied: it isn't on the copied pages (see `kept`),
+    /// or it holds a digital signature.
+    fn stays_behind(&self, r: ObjRef) -> bool {
+        self.kept.as_ref().is_some_and(|kept| !kept.contains(&r)) || signatures::is_signed_object(self.src, r)
+    }
+
     pub(crate) fn copy_value(&mut self, dst: &mut Document, o: &Object, this: Option<ObjRef>) -> Result<Object, OrganizeError> {
         if !matches!(o, Object::Ref(_) | Object::Array(_) | Object::Dict(_) | Object::Stream(_)) {
             return Ok(o.clone());
         }
         if self.acts_on_none(o) {
+            return Ok(Object::Null);
+        }
+        // Whatever else points at a signature: the copied pages leave it behind.
+        if let Object::Ref(r) = o
+            && !self.map.contains_key(r)
+            && signatures::is_signed_object(self.src, *r)
+        {
             return Ok(Object::Null);
         }
         self.descend()?;
@@ -138,17 +151,14 @@ impl<'a> Copier<'a> {
                 out.set(k.clone(), v.clone());
                 continue;
             }
-            if is_field
-                && k.as_slice() == b"Kids"
-                && let Some(kept) = &self.kept
-            {
+            if is_field && k.as_slice() == b"Kids" {
                 let kids: Vec<Object> = self
                     .src
                     .resolve(v)
                     .as_array()
                     .into_iter()
                     .flatten()
-                    .filter(|kid| kid.as_ref().is_none_or(|r| kept.contains(&r)))
+                    .filter(|kid| kid.as_ref().is_none_or(|r| !self.stays_behind(r)))
                     .cloned()
                     .collect();
                 out.set(k.clone(), self.copy_value(dst, &Object::Array(kids), None)?);
@@ -156,13 +166,10 @@ impl<'a> Copier<'a> {
             }
             // Of some of the pages, an action lists only the fields on them: one left behind would
             // come along with its value. Fields named by text stay.
-            if lists_fields
-                && matches!(k.as_slice(), b"Fields" | b"T")
-                && let Some(kept) = &self.kept
-            {
+            if lists_fields && matches!(k.as_slice(), b"Fields" | b"T") {
                 let listed = self.src.resolve(v);
                 let entries = listed.as_array().cloned().unwrap_or_else(|| vec![v.clone()]);
-                let entries: Vec<Object> = entries.into_iter().filter(|e| e.as_ref().is_none_or(|r| kept.contains(&r))).collect();
+                let entries: Vec<Object> = entries.into_iter().filter(|e| e.as_ref().is_none_or(|r| !self.stays_behind(r))).collect();
                 out.set(k.clone(), self.copy_value(dst, &Object::Array(entries), None)?);
                 continue;
             }
@@ -186,7 +193,6 @@ impl<'a> Copier<'a> {
     /// actions after it, as with a link to a page left behind. A list of fields to leave out
     /// (Include/Exclude flag set) loses nothing.
     fn acts_on_none(&self, o: &Object) -> bool {
-        let Some(kept) = &self.kept else { return false };
         let held;
         let action = match o {
             // One copied already is not such an action, and needn't be fetched again.
@@ -205,7 +211,7 @@ impl<'a> Copier<'a> {
         let listed = self.src.resolve(v);
         // As `copy_dict` reads the list: a lone entry stands for a list of one.
         let entries = listed.as_array().map_or(std::slice::from_ref(v), Vec::as_slice);
-        !entries.is_empty() && entries.iter().all(|e| e.as_ref().is_some_and(|r| !kept.contains(&r)))
+        !entries.is_empty() && entries.iter().all(|e| e.as_ref().is_some_and(|r| self.stays_behind(r)))
     }
 
     /// Map a source destination (explicit array or reference to one) to the destination

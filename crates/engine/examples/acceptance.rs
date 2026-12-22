@@ -57,6 +57,21 @@ fn comments(s: &Session, id: DocId) -> usize {
     s.get(id).map_or(0, |d| d.info.annotations.len())
 }
 
+/// What the document's signatures are said to be worth, one entry each; empty when it isn't signed.
+fn signatures(s: &Session, id: DocId) -> Vec<String> {
+    let of = |d: &halopdf_engine::Document| {
+        d.signatures.iter().filter(|s| s.signed).map(|s| format!("{} is {:?}, changes since: {:?}", s.field, s.status, s.modification)).collect()
+    };
+    s.get(id).map(of).unwrap_or_default()
+}
+
+/// A signed document whose page text was changed must say so for each signature.
+fn changes_told(s: &Session, id: DocId) -> Outcome {
+    let now = signatures(s, id);
+    let silent = now.iter().any(|s| !s.contains("is Invalid") || !s.contains("Disallowed"));
+    if silent { Wrong(format!("a change of the text isn't told: {}", now.join("; "))) } else { Fine(now.join("; ")) }
+}
+
 /// How often each visible character occurs: a rewritten paragraph may break its lines elsewhere.
 fn letters(t: &str) -> BTreeMap<char, usize> {
     let mut m = BTreeMap::new();
@@ -186,6 +201,10 @@ impl Run {
         });
 
         let first_page = pixels(&s, id, 0);
+        let signed = signatures(&s, id);
+        if !signed.is_empty() {
+            step("signatures as opened", || Fine(signed.join("; ")));
+        }
         let mut expected = before.clone();
         let mut edited = None;
         step("change text", || {
@@ -216,6 +235,10 @@ impl Run {
                 Wrong(format!("page {}: {}; notices {notices}", page + 1, wrong.join("; ")))
             }
         });
+
+        if !signed.is_empty() && edited.is_some() {
+            step("signatures after the text change", || changes_told(&s, id));
+        }
 
         let mut added = 0;
         step("comment", || {
@@ -288,6 +311,9 @@ impl Run {
             if let Some(d) = first_page.as_ref().ok().and_then(|was| changed_elsewhere(&s, id, 0, was, &[])) {
                 wrong.push(format!("after undo, page 1: {d}"));
             }
+            if signatures(&s, id) != signed {
+                wrong.push(format!("after undo, signatures: {}", signatures(&s, id).join("; ")));
+            }
             for _ in 0..undone {
                 if let Err(e) = s.redo(id) {
                     wrong.push(format!("redo: {e}"));
@@ -337,6 +363,9 @@ impl Run {
             }
         });
         let Some(id) = reopened else { return };
+        if !signed.is_empty() && edited.is_some() {
+            step("signatures after reopening", || changes_told(&again, id));
+        }
         step("save a second time", || {
             if let Err(e) = again.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }) {
                 return Refused(e.to_string());
@@ -492,6 +521,8 @@ impl Run {
 }
 
 fn main() -> std::process::ExitCode {
+    // As the application does when it starts.
+    halopdf_engine::use_installed_fonts();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (Some(input), Some(out)) = (args.first(), args.get(1)) else {
         eprintln!("usage: acceptance in.pdf out-folder [password]");

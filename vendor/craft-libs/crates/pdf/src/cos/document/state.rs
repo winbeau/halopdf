@@ -418,12 +418,37 @@ thread_local! {
 pub(crate) struct ObjectCache {
     entries: HashMap<u32, (Loaded, usize, Reads)>,
     owned: usize,
+    /// Dictionaries without their `/PieceInfo` ([`Document::get_without_piece_info`]), with what
+    /// loading each read. Evicting `entries` leaves them: they are what is left to hold on to when
+    /// the whole ones don't fit.
+    ///
+    /// [`Document::get_without_piece_info`]: super::Document::get_without_piece_info
+    light: HashMap<u32, (Arc<Object>, Reads)>,
+    light_owned: usize,
 }
 
 impl ObjectCache {
     /// What loading `num` gave, and what that load read.
     pub(super) fn get(&self, num: &u32) -> Option<(&Loaded, &Reads)> {
         self.entries.get(num).map(|(object, _, reads)| (object, reads))
+    }
+
+    pub(super) fn get_light(&self, num: u32) -> Option<&(Arc<Object>, Reads)> {
+        self.light.get(&num)
+    }
+
+    /// Keep `object`, what is left of `num` without its private data, if `num` itself is kept: what
+    /// loading it read is noted there.
+    pub(super) fn insert_light(&mut self, num: u32, object: Arc<Object>, owned: usize) {
+        const MOST: usize = 32 * 1024 * 1024;
+        let Some(reads) = self.entries.get(&num).map(|(_, _, reads)| reads.clone()) else { return };
+        if self.light_owned.saturating_add(owned) > MOST {
+            self.light.clear();
+            self.light_owned = 0;
+        }
+        if self.light.insert(num, (object, reads)).is_none() {
+            self.light_owned = self.light_owned.saturating_add(owned);
+        }
     }
 
     #[cfg(test)]
@@ -457,10 +482,18 @@ impl ObjectCache {
     pub(crate) fn clear(&mut self) {
         self.entries.clear();
         self.owned = 0;
+        self.light.clear();
+        self.light_owned = 0;
     }
 
     pub(crate) fn retain(&mut self, mut keep: impl FnMut(&u32) -> bool) {
         self.entries.retain(|num, _| keep(num));
+        self.owned = self.entries.values().fold(0usize, |n, (_, owned, _)| n.saturating_add(*owned));
+    }
+
+    /// Drop the objects that hold more than `most` bytes, except `fresh`.
+    pub(super) fn retain_small(&mut self, most: usize, fresh: u32) {
+        self.entries.retain(|num, (_, owned, _)| *owned <= most || *num == fresh);
         self.owned = self.entries.values().fold(0usize, |n, (_, owned, _)| n.saturating_add(*owned));
     }
 

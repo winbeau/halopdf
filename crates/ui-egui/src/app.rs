@@ -54,6 +54,9 @@ pub struct AppServices {
     wake: Wake,
     clipboard: Clipboard,
     recovery_dir: Option<PathBuf>,
+    id_dir: Option<PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    copied_picture_dir: Option<PathBuf>,
     intake: FileIntake,
     #[cfg(not(target_arch = "wasm32"))]
     watch: craft::platform::watch::FileWatch<DocId>,
@@ -62,6 +65,11 @@ pub struct AppServices {
 impl AppServices {
     /// `wake` asks for a frame; `recovery_dir` is where autosaves go (`None`: autosave off);
     /// `intake` holds the files to open; `watch` reports changes to open documents' files.
+    ///
+    /// The app writes files of its own only where its services say: without
+    /// [`with_id_dir`](Self::with_id_dir) no digital ID can be created, and without
+    /// [`with_copied_picture_dir`](Self::with_copied_picture_dir) no picture copied as a file. A
+    /// test that needs them names a folder of its own, never the user's.
     pub fn new(
         wake: Wake,
         clipboard: Clipboard,
@@ -73,10 +81,28 @@ impl AppServices {
             wake,
             clipboard,
             recovery_dir,
+            id_dir: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            copied_picture_dir: None,
             intake,
             #[cfg(not(target_arch = "wasm32"))]
             watch: reload::document_watch(watch),
         }
+    }
+
+    /// New digital IDs are saved in `dir`, made when the first one is.
+    #[must_use]
+    pub fn with_id_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.id_dir = dir;
+        self
+    }
+
+    /// The file of a picture copied in its original format goes into `dir`, a folder for nothing else.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[must_use]
+    pub fn with_copied_picture_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.copied_picture_dir = dir;
+        self
     }
 
     /// The desktop's or the browser's own services, waking `ctx`, reading the files to open from
@@ -88,6 +114,8 @@ impl AppServices {
             let clipboard = Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
             let watch = craft::platform::watch::FileWatch::new(wake.clone());
             Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), intake, watch)
+                .with_id_dir(sign_ui::platform_id_dir())
+                .with_copied_picture_dir(canvas::image_pick::platform_clipboard_dir())
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -197,6 +225,9 @@ impl HaloPdfApp {
             wake,
             clipboard,
             recovery_dir,
+            id_dir,
+            #[cfg(not(target_arch = "wasm32"))]
+            copied_picture_dir,
             intake,
             #[cfg(not(target_arch = "wasm32"))]
             watch,
@@ -452,6 +483,9 @@ impl HaloPdfApp {
             last_copied_image: None,
             last_copied_file: None,
             clipboard,
+            id_dir,
+            #[cfg(not(target_arch = "wasm32"))]
+            copied_picture_dir,
             page_props_draft: None,
             delete_pages_draft: None,
             form_preview: false,

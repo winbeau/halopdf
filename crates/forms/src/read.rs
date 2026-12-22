@@ -366,7 +366,7 @@ impl Iterator for PageWalk<'_> {
             if !self.seen.insert(node) {
                 continue;
             }
-            let obj = self.doc.get(node);
+            let obj = self.doc.get_without_piece_info(node);
             let Some(d) = obj.as_dict() else { continue };
             match d.get(b"Kids").map(|k| self.doc.resolve(k)) {
                 Some(kids) if d.name(b"Type") != Some(b"Page") => self.pending.push((kids, 0)),
@@ -472,7 +472,7 @@ pub(crate) fn enumerate(doc: &Document) -> (Vec<Field>, usize) {
     let mut by_parent: std::collections::HashMap<ObjRef, Vec<ObjRef>> = std::collections::HashMap::new();
     let pages = page_refs(doc);
     for (i, p) in pages.iter().enumerate() {
-        if let Some(a) = doc.get(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()) {
+        if let Some(a) = doc.get_without_piece_info(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()) {
             for (k, e) in doc.resolve(&a).as_array().into_iter().flatten().enumerate() {
                 if let Some(r) = e.as_ref()
                     && let std::collections::hash_map::Entry::Vacant(slot) = page_of.entry(r)
@@ -547,7 +547,7 @@ fn adopt_page_fields(
     out: &mut Vec<Field>,
 ) {
     for p in pages {
-        let Some(a) = doc.get(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()) else { continue };
+        let Some(a) = doc.get_without_piece_info(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()) else { continue };
         let annots = doc.resolve(&a);
         let Some(annots) = annots.as_array() else { continue };
         for e in annots {

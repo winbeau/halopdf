@@ -113,7 +113,7 @@ fn too_many_images() -> EditError {
 }
 
 fn page_of(doc: &Document, page: usize) -> Result<halopdf_model::Page, EditError> {
-    halopdf_model::pages(doc).into_iter().nth(page).ok_or(EditError::NoSuchPage(page))
+    halopdf_model::page_at(doc, page).ok_or(EditError::NoSuchPage(page))
 }
 
 fn xobjects(doc: &Document, page: &Dict) -> Dict {
