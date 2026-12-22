@@ -404,7 +404,11 @@ impl HaloPdfApp {
         view.extend(list(PANE_COMMANDS, &mut used));
         view.push(Node::Separator);
         view.extend(list(MODES, &mut used));
-        view.push(Node::submenu(tl!("Display theme"), list(THEMES, &mut used)));
+        let mut themes = list(THEMES, &mut used);
+        themes.push(Node::Separator);
+        let appearance = CommandRef::with_params("app.preferences", serde_json::json!({ "tab": "appearance" }));
+        themes.push(Item::new(appearance, tl!("Appearance settings…")).into());
+        view.push(Node::submenu(tl!("Display theme"), themes));
         view.push(Node::Separator);
         view.push(Node::submenu(tl!("Tools"), self.tools_menu(&used, mac)));
         view.extend(list(&["view.palette"], &mut used));

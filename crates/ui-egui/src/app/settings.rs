@@ -29,6 +29,8 @@ pub struct Layout {
     /// JSON text: which pinned folders are collapsed.
     pub pinned_folders_collapsed: Option<String>,
     pub pinned_tools: Option<Vec<String>>,
+    /// The commands in the title bar.
+    pub quick_access: Option<Vec<String>>,
     pub theme: Option<ModeChoice>,
     pub scroll_speed: Option<crate::scroll_speed::ScrollSpeed>,
     pub invert_middle_drag: Option<bool>,
@@ -579,6 +581,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             pinned_folders: r.text("pinned_folders"),
             pinned_folders_collapsed: r.text("pinned_folders_collapsed"),
             pinned_tools: r.list("pinned_tools"),
+            quick_access: r.list("quick_access"),
             theme,
             scroll_speed: r.typed("scroll_speed"),
             invert_middle_drag: r.bool("invert_middle_drag"),

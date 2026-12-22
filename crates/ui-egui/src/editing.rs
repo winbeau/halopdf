@@ -371,6 +371,29 @@ impl HaloPdfApp {
         }
     }
 
+    /// Undoes until `left` steps remain, as picking one of the steps in the list beside Undo does. A box open on the page
+    /// is applied first, and is then the first step taken back.
+    pub(crate) fn undo_down_to(&mut self, ctx: &egui::Context, left: usize) {
+        let Some((i, id)) = self.active_ids() else { return };
+        if !self.close_text_editors(ctx, i, id) {
+            return;
+        }
+        let depth = |app: &Self| app.session.get(id).map_or(0, |doc| doc.undo_depth());
+        let (from, notices) = (depth(self), self.posted_notices.len());
+        while depth(self) > left {
+            let before = depth(self);
+            self.undo(ctx);
+            // A refused step says why itself.
+            if depth(self) >= before {
+                return;
+            }
+        }
+        if from > left + 1 {
+            self.posted_notices.truncate(notices);
+            self.notify_fmt("Undid {n} steps", &[("n", &(from - left).to_string())]);
+        }
+    }
+
     /// Undo from the menu or toolbar while a box on the page holds typing the page doesn't have
     /// yet: the box takes the step, as it does for the key, one step of its typing at a time.
     /// Applying the typing first was a new edit, which dropped the document's Redo, and then the

@@ -32,6 +32,9 @@ use craft::theme::{AppSizes, ThemeDef};
 /// whose large buttons keep two caption lines for their names.
 pub const RIBBON_LOOK: RibbonLook = RibbonLook::new(26, 16).arrow(10).tabs(2).row(20).card(2);
 
+/// The title bar's quick access buttons: flat, with icons 16 points square, the size their drawings are made for.
+pub(crate) const QUICK_ACCESS_LOOK: RibbonLook = RibbonLook::new(0, 16);
+
 /// The root values every HaloPDF surface starts from in `mode`: the Crystal theme and sizes at the comfortable
 /// density, and HaloPDF's looks over the framework's defaults. The app adds the language's direction, the interface
 /// scale, the wheel and the day (`HaloPdfApp::root_env`); a component sample or test uses it as it is.

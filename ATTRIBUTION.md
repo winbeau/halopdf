@@ -4,7 +4,7 @@
 
 Every asset HaloPDF includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (155)
+## In this repository (165)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -163,6 +163,16 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `assets/icons/panel-left.svg` | Lucide icon "panel-left" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-left.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 | `assets/icons/panel-right.svg` | Lucide icon "panel-right" | Lucide Contributors (portions Cole Bemis, Feather) | ISC AND MIT | https://github.com/lucide-icons/lucide (npm lucide-static 1.49.0, icons/panel-right.svg) | UI icon, embedded via crates/ui-egui/src/icon_data.rs |
 | `crates/ui-egui/i18n/zh-hans.tsv` | Simplified Chinese translations of HaloPDF's own texts | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | Written for this project | Added by crates/ui-egui/build.rs to the zh-hans catalog of craft-i18n that the interface embeds |
+| `assets/icons/fluent/home_16_regular.svg` | Fluent UI System Icon "home", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/home_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/home_16_filled.svg` | Fluent UI System Icon "home", 16 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/home_16_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/save_16_regular.svg` | Fluent UI System Icon "save", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/save_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/save_16_filled.svg` | Fluent UI System Icon "save", 16 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/save_16_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/arrow_undo_16_regular.svg` | Fluent UI System Icon "arrow_undo", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/arrow_undo_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/arrow_redo_16_regular.svg` | Fluent UI System Icon "arrow_redo", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/arrow_redo_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/print_16_regular.svg` | Fluent UI System Icon "print", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/print_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/print_16_filled.svg` | Fluent UI System Icon "print", 16 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/print_16_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/search_16_regular.svg` | Fluent UI System Icon "search", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/search_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/chevron_down_16_regular.svg` | Fluent UI System Icon "chevron_down", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/chevron_down_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 
 ## Compiled in through dependencies (23)
 

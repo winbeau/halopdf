@@ -2,7 +2,7 @@
 //! built-in catalogue has no icon for. Names the catalogue serves are drawn by the catalogue, so none of them is
 //! listed here (`register_app_icons` refuses a clashing name and only logs it).
 
-use craft::ui::primitives::{AppIcons, register_app_icons};
+use craft::ui::primitives::{AppIcons, IconTone, register_app_icons};
 
 // PLAN: the writer round's file deletion removed every assets/icons/*.svg; the 83 files listed in `ICONS` and
 // circle-check, triangle-alert and circle-x (the source of crates/sign/src/status_layers.rs's path data, entries kept
@@ -130,9 +130,38 @@ const ICONS: &[(&str, &[u8])] = &[
 /// Lucide's own stroke width.
 pub(crate) static HALOPDF: AppIcons = AppIcons::new("halopdf", None, ICONS);
 
+/// One Fluent document of `assets/icons/fluent`.
+macro_rules! fluent {
+    ($file:literal) => {
+        include_bytes!(concat!("../../../assets/icons/fluent/", $file, ".svg")) as &[u8]
+    };
+}
+
+/// Microsoft's Fluent UI System Icons (MIT licence, see assets/icons/fluent/LICENSE.txt): the regular drawing in the
+/// icon's ink, over the filled one in the theme's fill colour where the icon has a surface to fill.
+pub(crate) static FLUENT: AppIcons = AppIcons::new(
+    "fluent",
+    None,
+    &[
+        ("fluent-home", fluent!("home_16_regular")),
+        ("fluent-save", fluent!("save_16_regular")),
+        ("fluent-undo", fluent!("arrow_undo_16_regular")),
+        ("fluent-redo", fluent!("arrow_redo_16_regular")),
+        ("fluent-print", fluent!("print_16_regular")),
+        ("fluent-search", fluent!("search_16_regular")),
+        ("fluent-chevron-down", fluent!("chevron_down_16_regular")),
+    ],
+)
+.with_fills(&[
+    ("fluent-home", IconTone::Fill, fluent!("home_16_filled")),
+    ("fluent-save", IconTone::Fill, fluent!("save_16_filled")),
+    ("fluent-print", IconTone::Fill, fluent!("print_16_filled")),
+]);
+
 /// Makes the app's icons known to every icon lookup; runs before the first pass.
 pub(crate) fn register() {
     register_app_icons(&HALOPDF);
+    register_app_icons(&FLUENT);
 }
 
 #[cfg(test)]
@@ -224,7 +253,7 @@ mod tests {
     #[test]
     fn the_app_set_never_shadows_a_catalogue_icon() {
         let catalogue = icon_names();
-        let shadowing: Vec<&str> = HALOPDF.icons.iter().map(|(name, _)| *name).filter(|name| catalogue.contains(name)).collect();
+        let shadowing: Vec<&str> = HALOPDF.icons.iter().chain(FLUENT.icons).map(|(name, _)| *name).filter(|name| catalogue.contains(name)).collect();
         assert!(shadowing.is_empty(), "the catalogue already has {shadowing:?}");
     }
 }

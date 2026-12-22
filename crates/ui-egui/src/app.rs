@@ -414,6 +414,7 @@ impl HaloPdfApp {
             pending_save: None,
             pinned: Default::default(),
             pinned_tools: Vec::new(),
+            quick_access: crate::chrome::quick_access::usual(),
             posted_notices: Vec::new(),
             last_edit_refusal: None,
             notices: craft::ui::notices::NoticeCenter::new(),
@@ -642,13 +643,24 @@ impl HaloPdfApp {
 
     /// Notify with an error's own text. Engine and OS messages are not translated: matching their
     /// English wording would break silently whenever it changes.
+    /// A refusal to write a file that would lose content is worded in the UI language and stays until it is closed.
     pub fn notify_error(&mut self, error: impl std::fmt::Display) {
-        self.notify(error.to_string());
+        let error = error.to_string();
+        match i18n::refusal(&error) {
+            Some(told) => self.posted_notices.push(craft::ui::notices::PostedNotice::new(told).sticky()),
+            None => self.notify(error),
+        }
     }
 
-    /// Notify with a `{name}`-style template in the UI language (placeholders filled once).
+    /// Notify with a `{name}`-style template in the UI language (placeholders filled once). A refusal among the
+    /// arguments is treated as [`notify_error`](Self::notify_error) treats it.
     pub fn notify_fmt(&mut self, template: &str, args: &[(&str, &str)]) {
-        self.notify(i18n::fmt(tl!(template), args));
+        let told: Vec<Option<String>> = args.iter().map(|(_, value)| i18n::refusal(value)).collect();
+        if told.iter().all(Option::is_none) {
+            return self.notify(i18n::fmt(tl!(template), args));
+        }
+        let args: Vec<(&str, &str)> = args.iter().zip(&told).map(|((name, value), told)| (*name, told.as_deref().unwrap_or(value))).collect();
+        self.posted_notices.push(craft::ui::notices::PostedNotice::new(i18n::fmt(tl!(template), &args)).sticky());
     }
 
     /// `true` while any open document still waits for page renders (used by headless capture).

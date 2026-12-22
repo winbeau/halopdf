@@ -1,14 +1,14 @@
 //! `Title`: the document title the bar shows in the free gap between its leading content and its trailing end.
 
 use crate::buttons::Button;
-use crate::contract::{BodyCx, Props as _, WordSetCx as _, clicked};
+use crate::contract::{BodyCx, Props as _, WordSetCx as _};
 use crate::display::{Elide, Text};
 use crate::layout::{Placed, arrange};
 use crate::runtime::env::Label;
 use crate::shell::{ShellWords, slots};
 use craft_behavior::Arrangement;
 use craft_theme::Variant;
-use egui::{Rect, Ui, Vec2, vec2};
+use egui::{Rect, Response, Ui, Vec2, vec2};
 
 /// The title of the window's document, with the mark that says it has unsaved changes.
 ///
@@ -65,9 +65,9 @@ impl Title {
     }
 
     /// Shows the title in the rest of `ui`, which is the bar body's row after the leading content. `body_width` is the
-    /// body's whole width and `centre` the window's centre line from the body's start edge. Returns whether a title with
-    /// an action was activated in this pass.
-    pub(super) fn show_in_gap(&self, ui: &mut Ui, cx: &BodyCx<'_>, body_width: f32, centre: f32, margin: f32) -> bool {
+    /// body's whole width and `centre` the window's centre line from the body's start edge. Returns the button of a title
+    /// with an action.
+    pub(super) fn show_in_gap(&self, ui: &mut Ui, cx: &BodyCx<'_>, body_width: f32, centre: f32, margin: f32) -> Option<Response> {
         let words = cx.words::<ShellWords>();
         let gap = Gap { body_width, centre, margin };
         let description = self.unsaved.then(|| words.unsaved.as_str().to_owned());
@@ -81,7 +81,7 @@ impl Title {
                 }
                 let mut placed = [Placed::new("title", button)];
                 arrange(ui, &gap, &mut placed);
-                placed.first().and_then(Placed::response).is_some_and(clicked)
+                placed.first().and_then(Placed::response).cloned()
             }
             None => {
                 let mut text = Text::new(self.shown(&words)).elide(Elide::End);
@@ -89,7 +89,7 @@ impl Title {
                     text = text.description(description);
                 }
                 arrange(ui, &gap, &mut [Placed::new("title", text)]);
-                false
+                None
             }
         }
     }

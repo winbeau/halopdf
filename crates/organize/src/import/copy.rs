@@ -74,10 +74,17 @@ impl<'a> Copier<'a> {
         if let Some(d) = self.map.get(&r) {
             return Ok(*d);
         }
+        let obj = self.src.get(r);
+        // Copied inside one document, a reference that reads as null can stay as it is. Where that
+        // is because the object can't be read, the copy is then as damaged as the original, and
+        // told of like it, instead of a page that looks empty on purpose.
+        if matches!(*obj, Object::Null) && self.src.source_identity() == dst.source_identity() {
+            self.map.insert(r, r);
+            return Ok(r);
+        }
         // Reserve the number first so cycles (field ↔ widget) terminate.
         let new = dst.add(Object::Null);
         self.map.insert(r, new);
-        let obj = self.src.get(r);
         if obj.as_dict().is_some_and(|d| d.name(b"Type") == Some(b"OCG")) {
             self.ocgs.push((r, new));
         }

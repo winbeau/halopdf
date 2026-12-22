@@ -31,11 +31,43 @@
 	The files you open are listed here.	打开过的文件会列在这里。
 	Browse files…	浏览文件…
 
+# The title bar.
+	Title Bar	标题栏
+	{name} — Edited	{name} — 已编辑
+	Document menu	文档菜单
+	Customize Quick Access Toolbar	自定义快速访问工具栏
+	Steps to undo	可撤销的步骤
+	Undid {n} steps	已撤销 {n} 步
+
+# The document tabs and their groups.
+	Pin tab	固定标签页
+	Unpin tab	取消固定标签页
+	Duplicate tab	复制标签页
+	{name} (pinned)	{name}（已固定）
+	Tab group	标签组
+	New group	新建标签组
+	Add tab to group	将标签页加入标签组
+	Add tab to new group	将标签页加入新标签组
+	Move to another group	移到其他标签组
+	Remove from group	移出标签组
+	Group name	标签组名称
+	New tab in group	在标签组中新建标签页
+	Close group	关闭标签组
+	{name}: Click to collapse, right-click to edit	{name}：单击折叠，右键单击编辑
+	{name}: Click to expand	{name}：单击展开
+	Split view documents	拆分视图中的文档
+
 # Damaged pages.
 	Page {n} is damaged: part of its content can't be read and may be missing or drawn wrongly.	第 {n} 页已损坏：部分内容无法读取，可能缺失或显示有误。
 	Page {n} is damaged: its content can't be read, so it looks blank.	第 {n} 页已损坏：内容无法读取，因此显示为空白。
 	{n} pages are damaged and may lack content: {pages}.	有 {n} 页已损坏，可能缺少内容：{pages}。
 	Damaged pages	损坏的页面
+
+	Page {n} has content that can't be read.	第 {n} 页有无法读取的内容。
+	A newly written file would lose it. An ordinary save over the original file still works and keeps it.	重新写出的文件会丢失它。直接保存到原文件仍然可以，并且会保留这些内容。
+	A newly written file would lose it. Saving this document now always rewrites the whole file: delete the page, or undo the change that requires this.	重新写出的文件会丢失它。这份文档现在每次保存都会重写整个文件：请删除这一页，或撤销造成整份重写的更改。
+	This copy of the document no longer holds it, only the original file does. Delete the page to save the rest, or go back to the original file.	这份副本里已经没有这些内容，只有原文件里还有。请删除这一页再保存其余部分，或回到原文件。
+	couldn't use {name}: {reason}	无法使用 {name}：{reason}
 
 # Editing text.
 	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。

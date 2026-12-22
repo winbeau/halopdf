@@ -513,6 +513,12 @@ pub fn current_edit<'a>(spec: &CommandSpec, session: &'a Session, active: Option
     }
 }
 
+/// What Undo would take back, the last step first, for a list to pick from.
+pub fn undo_steps(session: &Session, active: Option<DocId>) -> Vec<&crate::Label> {
+    let editor = active.and_then(|id| session.get(id)).and_then(|doc| doc.editor.as_ref());
+    editor.map_or_else(Vec::new, |editor| editor.undo.iter().rev().map(|(label, ..)| label).collect())
+}
+
 /// The label to show for `spec` now ("Undo Rotate page" rather than "Undo").
 pub fn current_label(spec: &CommandSpec, session: &Session, active: Option<DocId>) -> String {
     match current_edit(spec, session, active) {
@@ -589,5 +595,9 @@ mod tests {
         s.apply(id, crate::Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
         assert!(is_enabled(undo, &s, Some(id)));
         assert_eq!(current_label(undo, &s, Some(id)), "Undo Rotate page");
+        s.apply(id, crate::Edit::DeletePages { pages: vec![0] }).unwrap();
+        let steps: Vec<&str> = undo_steps(&s, Some(id)).into_iter().map(crate::Label::as_str).collect();
+        assert_eq!(steps, ["Delete page", "Rotate page"], "the last one first");
+        assert!(undo_steps(&s, None).is_empty());
     }
 }

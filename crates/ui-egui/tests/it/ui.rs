@@ -81,9 +81,9 @@ fn home_shows_welcome_and_tools() {
 
 #[test]
 fn open_lines_up_with_the_document_tab_strip() {
-    // Home has no document tab strip any more (it comes with the first tab), so Open, a quick access button of the
-    // title bar, lines up with the title bar itself, which the strip fills when a file is open.
-    let h = harness(|_| {});
+    // Without a document there is no tab strip, and Open is a quick access button for whoever chose it: it lines up with
+    // the title bar.
+    let h = harness(|app| app.quick_access.push("file.open".into()));
     let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open").rect();
     let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
     assert!((open.center().y - strip.center().y).abs() <= 1.0, "Open {open:?} is off the title bar {strip:?}");
@@ -92,6 +92,8 @@ fn open_lines_up_with_the_document_tab_strip() {
 #[test]
 fn open_lines_up_with_the_document_tab_when_a_file_is_open() {
     let h = harness(|app| {
+        // The strip comes with a second document.
+        app.open_bytes(&egui::Context::default(), "other.pdf", None, FIXTURE.to_vec()).unwrap();
         app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).unwrap();
     });
     let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open…").rect();
@@ -926,21 +928,23 @@ fn a_pane_closed_in_read_mode_stays_closed_when_leaving_it() {
 #[test]
 fn a_middle_click_closes_the_tab() {
     let mut h = harness(|app| {
-        app.open_bytes(&egui::Context::default(), "first.pdf", None, FIXTURE.to_vec()).unwrap();
-        app.open_bytes(&egui::Context::default(), "second.pdf", None, FIXTURE.to_vec()).unwrap();
+        // One document alone has no tab, so a third stays open beside the two that are closed.
+        for name in ["other.pdf", "first.pdf", "second.pdf"] {
+            app.open_bytes(&egui::Context::default(), name, None, FIXTURE.to_vec()).unwrap();
+        }
     });
     h.get_by_label("first.pdf").click_button(egui::PointerButton::Middle);
     h.run_steps(3);
     let app = h.state();
-    assert_eq!(app.views.len(), 1);
-    assert_eq!(app.session.get(app.views[0].id).unwrap().name, "second.pdf");
+    assert_eq!(app.views.len(), 2);
+    assert_eq!(app.session.get(app.views[1].id).unwrap().name, "second.pdf");
     assert!(h.query_by_label("Cancel").is_none(), "a clean document closes without asking");
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(&ctx_h, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
     h.run_steps(2);
     h.get_by_label("second.pdf, modified").click_button(egui::PointerButton::Middle);
     h.run_steps(3);
-    assert_eq!(h.state().views.len(), 1, "unsaved changes ask first");
+    assert_eq!(h.state().views.len(), 2, "unsaved changes ask first");
     h.get_by_label("Cancel");
 }
 
@@ -977,8 +981,8 @@ fn enabled(h: &Harness<'static, HaloPdfApp>, label: &str) -> Option<bool> {
 
 #[test]
 fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
-    // Five long names are wider than the strip: the tabs shrink instead of running under the
-    // buttons on the right, Open sits after them, and no arrows show.
+    // Five long names are wider than the strip: the tabs shrink instead of running out of the window, Open sits after
+    // them, and no arrows show.
     let name = |i: usize| format!("Statement {i} for the office records, scanned.pdf");
     let mut h = harness(move |app| {
         for i in 0..5 {
@@ -986,8 +990,8 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
         }
     });
     let open = h.get_by_label("Open…").rect();
-    let discord = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
-    assert!(open.right() <= discord.left(), "Open {open:?} must not run under Discord {discord:?}");
+    let window = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
+    assert!(open.right() <= window.right(), "Open {open:?} must not run out of the window {window:?}");
     let mut previous_right = f32::MIN;
     for i in 0..5 {
         let tab = h.get_by_role_and_label(egui::accesskit::Role::Tab, &name(i)).rect();
@@ -995,22 +999,21 @@ fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
         assert!(tab.right() <= open.left() + 0.5, "every tab fits before Open: {i} at {tab:?}, Open at {open:?}");
         previous_right = tab.right();
     }
-    // Seven and twenty tabs: Open stays in sight left of Discord.
+    // Seven and twenty tabs: Open stays in sight.
     for i in 5..7 {
         let ctx_h = h.ctx.clone();
         h.state_mut().open_bytes(&ctx_h, &name(i), None, FIXTURE.to_vec()).unwrap();
     }
     h.run_steps(6);
-    let (open, discord) = (h.get_by_label("Open…").rect(), h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect());
-    assert!(open.right() <= discord.left(), "Open {open:?} stays left of Discord {discord:?} with seven tabs");
+    let open = h.get_by_label("Open…").rect();
+    assert!(open.right() <= window.right(), "Open {open:?} stays in the window {window:?} with seven tabs");
     for i in 0..13 {
         let ctx_h = h.ctx.clone();
         h.state_mut().open_bytes(&ctx_h, &format!("more-{i:02}.pdf"), None, FIXTURE.to_vec()).unwrap();
     }
     h.run_steps(4);
     let open = h.get_by_label("Open…").rect();
-    let discord = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
-    assert!(open.left() > 0.0 && open.right() <= discord.left(), "Open {open:?} stays in sight left of Discord {discord:?}");
+    assert!(open.left() > 0.0 && open.right() <= window.right(), "Open {open:?} stays in sight in the window {window:?}");
 }
 
 #[test]
@@ -1050,7 +1053,8 @@ fn the_wheel_reveals_overflowing_document_tabs_without_switching_documents() {
     assert_eq!(h.state().active_ids().map(|(_, id)| id), Some(active));
     h.get_by_label("More tabs").click();
     h.run_steps(3);
-    h.get_by_label(&name(0)); // The active document still appears in the overflow menu.
+    // The active document still appears in the overflow menu; its name is in the title bar too, on a button.
+    assert!(h.query_all_by_label(&name(0)).any(|n| n.accesskit_node().role() != Role::Button));
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
     let expected = h.state().views[revealed].id;
@@ -1340,7 +1344,7 @@ fn dropping_a_pdf_on_the_window_opens_it() {
     support::input::drop_files(&mut h, [file]);
     support::wait_until(&mut h, "dropped document", |app| app.views.len() == 1 && app.password_prompt.is_none());
     assert_eq!(h.state().views.len(), 1, "the dropped PDF opens in a tab");
-    h.get_by_role_and_label(egui::accesskit::Role::Tab, "dropped.pdf");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "dropped.pdf"); // the title bar's name for it
     let (_, id) = h.state().active_ids().unwrap();
     let doc = h.state().session.get(id).unwrap();
     assert_eq!(doc.name, "dropped.pdf");
@@ -1599,7 +1603,7 @@ fn files_and_quit_from_the_operating_system() {
     support::wait_until(&mut h, "the file the operating system opened", |app| !app.views.is_empty());
     std::fs::remove_file(&path).ok();
     assert_eq!(h.state().views.len(), 1, "the file opens in a tab");
-    h.get_by_role_and_label(egui::accesskit::Role::Tab, &name);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, &name); // the title bar's name for it
     // A file opened while the app runs brings its window forward, even minimized or full screen
     // on another Space.
     std::fs::write(&path, FIXTURE).unwrap();
@@ -1889,7 +1893,14 @@ fn closing_the_last_active_tab_selects_the_previous_one_then_home() {
     let mut h = three_tab_harness();
     let ids: Vec<_> = h.state().views.iter().map(|view| view.id).collect();
     for (removed, name) in [(2usize, "last.pdf"), (1, "middle.pdf"), (0, "first.pdf")] {
-        close_named_tab(&mut h, name);
+        if removed > 0 {
+            close_named_tab(&mut h, name);
+        } else {
+            // The last document has no tab, so its command closes it.
+            assert!(h.query_by_role_and_label(egui::accesskit::Role::Tab, name).is_none());
+            assert!(h.execute("file.close"));
+            h.run_steps(3);
+        }
         let app = h.state();
         assert_eq!(app.active_ids().map(|(_, id)| id), removed.checked_sub(1).map(|index| ids[index]));
         assert_eq!(app.views.len(), removed);
@@ -2513,30 +2524,35 @@ fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::polic
         crate::support::apps::new_app()
     });
     h.run_steps(6);
-    // The tab strip comes with the first document.
+    // The document's name stands in the middle of the title bar; the room beside it moves the window.
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "fixture.pdf", None, FIXTURE.to_vec()).unwrap();
     h.run_steps(6);
-    let strip = h.get_by_label("Documents").rect();
-    let open = h.get_by_label("Open…").rect();
-    let empty = egui::pos2((open.right() + strip.right()) / 2.0, strip.center().y);
-    assert!(strip.contains(empty) && !open.contains(empty));
+    let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
+    let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "fixture.pdf").rect();
+    let search = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
+    let empty = egui::pos2((open.right() + search.left()) / 2.0, strip.center().y);
+    assert!(strip.contains(empty) && !open.contains(empty) && !search.contains(empty));
     let button = |pressed| egui::Event::PointerButton { pos: empty, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
     h.hover_at(empty);
     h.run_steps(1);
-    for _ in 0..2 {
-        support::input::one_frame(&mut h, [button(true)]);
-        support::input::one_frame(&mut h, [button(false)]);
+    // What the window was told in the frame of each event: the title bar acts on the second press, not on its release.
+    let told = |h: &mut Harness<'static, HaloPdfApp>, event: egui::Event| {
+        support::input::one_frame(h, [event]);
+        h.output().viewport_output[&egui::ViewportId::ROOT].commands.clone()
+    };
+    let mut commands = Vec::new();
+    for pressed in [true, false, true, false] {
+        commands.extend(told(&mut h, button(pressed)));
     }
-    let commands = &h.output().viewport_output[&egui::ViewportId::ROOT].commands;
     assert!(
         commands.contains(&egui::ViewportCommand::Maximized(true)),
-        "title gap at {empty:?}, strip {strip:?}, Open {open:?}, emitted {commands:?}"
+        "title gap at {empty:?}, title bar {strip:?}, name {open:?}, emitted {commands:?}"
     );
     h.run_steps(4);
-    support::input::one_frame(&mut h, [button(true)]);
-    support::input::one_frame(&mut h, [egui::Event::PointerMoved(empty + egui::vec2(20.0, 0.0))]);
-    assert!(h.output().viewport_output[&egui::ViewportId::ROOT].commands.contains(&egui::ViewportCommand::StartDrag));
+    let mut commands = told(&mut h, button(true));
+    commands.extend(told(&mut h, egui::Event::PointerMoved(empty + egui::vec2(20.0, 0.0))));
+    assert!(commands.contains(&egui::ViewportCommand::StartDrag), "{commands:?}");
 }
 
 /// #8999: the reader, rather than the zoom spin button, gets keys after a click beside a page.

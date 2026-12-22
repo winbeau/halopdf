@@ -4,7 +4,7 @@
 
 use craft::theme::ModeChoice;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::settings::import_json;
 
@@ -64,10 +64,16 @@ fn assert_theme(h: &mut Harness<'static, HaloPdfApp>, preference: &str, mode: &s
     assert_eq!(saved_choice(h), choice, "the saved choice follows the preference");
 }
 
-/// A click on the title bar's theme button cycles Light, Dark, System.
-fn click_toolbar(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
-    // The button, not the tip that shows while the pointer is still over it from the last click.
-    h.get_by_role_and_label(egui::accesskit::Role::Button, &format!("Theme: {label}")).click();
+/// The command that steps through Light, Dark, System, run while the menu marks `current`.
+fn next_theme(h: &mut Harness<'static, HaloPdfApp>, current: &str) {
+    open_view_menu(h);
+    let marked = h.get_by_role_and_label(egui::accesskit::Role::MenuItemRadio, current).accesskit_node().toggled();
+    assert_eq!(marked, Some(egui::accesskit::Toggled::True), "the menu marks {current}");
+    for _ in 0..2 {
+        h.key_press(egui::Key::Escape);
+        h.run_steps(2);
+    }
+    craft::ui::runtime::commands::fire(&h.ctx, craft::menu::ThemeChoice::NextMode.command(), craft::ui::runtime::commands::FireSource::Menu);
     h.run_steps(3);
 }
 
@@ -99,18 +105,18 @@ fn toolbar_and_view_menu_share_three_state_preferences() {
     // Fresh, on a dark desktop: System, shown dark. One click on, explicit light wins even on a
     // dark desktop.
     assert_theme(&mut h, "System", "Dark");
-    click_toolbar(&mut h, "Use system setting");
+    next_theme(&mut h, "Use system setting");
     assert_theme(&mut h, "Light", "Light");
-    click_toolbar(&mut h, "Light gray");
+    next_theme(&mut h, "Light gray");
     assert_theme(&mut h, "Dark", "Dark");
-    click_toolbar(&mut h, "Dark gray");
+    next_theme(&mut h, "Dark gray");
     assert_theme(&mut h, "System", "Dark");
 
     open_view_menu(&mut h);
     h.get_by_label("Light gray").click();
     h.run_steps(3);
     assert_theme(&mut h, "Light", "Light");
-    click_toolbar(&mut h, "Light gray");
+    next_theme(&mut h, "Light gray");
     assert_theme(&mut h, "Dark", "Dark");
 
     open_view_menu(&mut h);
@@ -120,8 +126,8 @@ fn toolbar_and_view_menu_share_three_state_preferences() {
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(3);
     assert_theme(&mut h, "System", "Light");
-    click_toolbar(&mut h, "Use system setting");
-    click_toolbar(&mut h, "Light gray");
+    next_theme(&mut h, "Use system setting");
+    next_theme(&mut h, "Light gray");
     // A manual choice exits system mode and survives subsequent OS changes.
     os_theme(&mut h, Some(egui::Theme::Dark));
     h.run_steps(2);
@@ -227,8 +233,7 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
         h.run_steps(3);
     }
     let mut h = harness();
-    h.get_by_label("Theme: Use system setting").click_secondary();
-    h.run_steps(4);
+    open_view_menu(&mut h);
     h.get_by_label("Appearance settings…").click();
     h.run_steps(10);
     // A fresh install follows the OS (#1248), which is dark here.

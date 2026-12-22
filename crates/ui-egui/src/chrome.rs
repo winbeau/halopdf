@@ -1,32 +1,28 @@
-//! Window composition: Microsoft Office Fluent title bar with Quick Access Toolbar, Ribbon,
-//! dock body, and bottom Status Bar.
+//! Window composition, as Word for Mac's: the title bar with its quick access buttons, the ribbon, a row of document
+//! tabs when there is more than one to go to, the dock and the status bar.
 
 use craft::behavior::IconId;
-use craft::keymap::CommandRef;
-use craft::menu::ThemeChoice;
-use craft::theme::ModeChoice;
 use craft::ui::buttons::{CommandSearch, IconButton};
-use craft::ui::contract::{Bind, Outcome as _, Props as _, Show as _, ShowContainer as _};
-use craft::ui::display::Divider;
-use craft::ui::menu::{Menu, MenuItem};
+use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _, ShowContainer as _};
 use craft::ui::popover::DropVeil;
 use craft::ui::runtime::env::WindowKey;
 use craft::ui::shell::{AppShell, Slot, SlotSize, TitleBar};
 
-use crate::panes::Place;
 use crate::{HaloPdfApp, side_panels};
 
 pub(crate) mod doc_tabs;
+pub(crate) mod quick_access;
 pub(crate) mod ribbon;
 mod status_bar;
+mod title;
 #[allow(dead_code)]
 pub(crate) mod view_rail;
 
 pub use ribbon::RibbonTabId;
 
-pub(crate) const HOME_ICON: &str = "home";
+pub(crate) const HOME_ICON: &str = "fluent-home";
 
-/// Compose the window: Office title bar + QAT, Fluent Ribbon top slot, dock body, and bottom Status Bar.
+/// Compose the window: the title bar, the ribbon and the document tabs under it, the dock and the status bar.
 ///
 /// The shell carries out every screen-mode change; the mode it ends the pass with goes back to the
 /// app, which does the presentation work in one place.
@@ -34,7 +30,10 @@ pub(crate) fn shell(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     // Production's dialogs end with their buttons: no close x in the title row.
     craft::ui::dialog::set_close_button(ui.ctx(), false);
     let hidden = app.hidden_interface();
-    let ribbon_visible = !hidden.mode_bar(app.native_menu.is_some()) && (app.active.is_some() || app.combine_showing() || app.native_menu.is_none());
+    // On Home the ribbon's place holds the menus alone, where the window shows them.
+    let ribbon_visible =
+        !hidden.mode_bar(app.native_menu.is_some()) && (app.active.is_some() || app.combine_showing() || ribbon::menus_in_window(app, ui.ctx()));
+    let tabs_visible = doc_tabs::row_shown(app);
     let status_visible = !hidden.window_ui && !app.screen_mode.body_only() && app.active.is_some();
     let out = AppShell::new(WindowKey::main())
         .toast_alignment(egui::Align2::CENTER_BOTTOM)
@@ -46,6 +45,7 @@ pub(crate) fn shell(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         .title_follows_lights(true)
         .title_bar(|ui, _, app: &mut HaloPdfApp| title_bar(app, ui))
         .top(Slot::new("ribbon").size(SlotSize::Content).visible(ribbon_visible), |ui, _, app: &mut HaloPdfApp| ribbon::show(app, ui))
+        .top(Slot::new("document-tabs").size(SlotSize::Content).visible(tabs_visible), |ui, _, app: &mut HaloPdfApp| doc_tabs::row(app, ui))
         .status(status_visible, |ui, _, app: &mut HaloPdfApp| status_bar::show(app, ui))
         .body(|ui, _, app: &mut HaloPdfApp| window_body(app, ui))
         .show(ui, app);
@@ -83,56 +83,35 @@ fn window_body(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     }
 }
 
-/// Microsoft Office-style Title Bar: Quick Access Toolbar (Home, Open, Save, Undo, Redo, Print),
-/// document tabs, Fluent Command Search, Display Theme toggle, Preferences, and Shortcuts.
+/// The title bar, as Word for Mac's: the quick access buttons, the name of what is in front in the middle, and the search
+/// at the end. The window's own buttons stand before and after them where the system puts them.
 fn title_bar(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let ctx = ui.ctx().clone();
-    let (theme_icon, theme_label) = match app.theme_preference {
-        ModeChoice::System => ("monitor", tl!("Use system setting")),
-        ModeChoice::Light => ("sun", tl!("Light gray")),
-        ModeChoice::Dark => ("moon", tl!("Dark gray")),
-    };
-    let theme_label = format!("{}: {theme_label}", tl!("Theme"));
     let compact_search = ui.available_width() < 920.0;
-    let out = TitleBar::new()
-        .trailing(|ui, _| {
-            if compact_search {
-                IconButton::command(IconId::new("search"), "view.palette").label(tl!("Search")).show(ui);
-            } else {
-                CommandSearch::new("view.palette", tl!("Search")).show(ui);
-            }
-            let theme_button = IconButton::command(IconId::new(theme_icon), ThemeChoice::NextMode.command()).label(theme_label.clone()).show(ui);
-            let opener = theme_button.response().clone();
-            Menu::context(tl!("Appearance"), &opener).show(ui, |ui, _| {
-                let appearance = CommandRef::with_params("app.preferences", serde_json::json!({ "tab": "appearance" }));
-                MenuItem::command(appearance).label(tl!("Appearance settings…")).show(ui);
-            });
-            IconButton::command(IconId::new("settings"), "app.preferences").show(ui);
-            IconButton::command(IconId::new("circle-help"), "help.shortcuts").show(ui);
-        })
-        .show(ui, |ui, _| {
-            // Contextual Quick Access Toolbar: keep Home serene, reveal document actions once open.
-            let home = app.active.is_none() && !app.combine_showing();
-            let has_doc = app.active.is_some();
-            if IconButton::new(IconId::new(HOME_ICON)).label(tl!("Home")).selected(home).show(ui).clicked() {
-                app.active = None;
-                app.combine_tab.focused = false;
-            }
-            IconButton::command(IconId::new("folder_open"), "file.open").label(tl!("Open")).show(ui);
-            if has_doc {
-                IconButton::command(IconId::new("save"), "file.save").label(tl!("Save")).show(ui);
-                IconButton::command(IconId::new("undo"), "edit.undo").label(tl!("Undo")).show(ui);
-                IconButton::command(IconId::new("redo"), "edit.redo").label(tl!("Redo")).show(ui);
-                IconButton::command(IconId::new("printer"), "print.dialog").label(tl!("Print…")).show(ui);
-            }
-            if has_doc || app.combine_showing() {
-                Divider::vertical().show(ui);
-                doc_tabs::strip(app, ui, Place::Main);
-            }
-        })
-        .output;
+    let search = move |ui: &mut egui::Ui, _: &mut BodyCx<'_>| {
+        if compact_search {
+            IconButton::command(IconId::new("fluent-search"), "view.palette").label(tl!("Search")).show(ui);
+        } else {
+            CommandSearch::new("view.palette", tl!("Search")).glyph(IconId::new("fluent-search")).show(ui);
+        }
+    };
+    let front = title::of(app);
+    let mut customize = None;
+    let mut quick_access = |ui: &mut egui::Ui, _: &mut BodyCx<'_>| customize = Some(quick_access::show(app, ui));
+    // Without a name of its own the bar would take the document's.
+    let bar = TitleBar::new().label(tl!("Title Bar")).title_when_native();
+    let out = match front {
+        Some(front) => bar.show_titled(ui, front, &mut quick_access, search),
+        None => bar.trailing(search).show(ui, &mut quick_access).output,
+    };
     if out.close_requested {
         app.request_quit(&ctx);
+    }
+    if let Some(button) = customize {
+        quick_access::customize_menu(app, ui, &button);
+    }
+    if let Some(button) = out.title {
+        doc_tabs::title_menu(app, ui, &button);
     }
 }
 
@@ -157,3 +136,6 @@ mod page_position_tests {
         assert_eq!(page_position(usize::MAX, 3, "x"), "3");
     }
 }
+
+#[cfg(test)]
+mod reach_tests;
