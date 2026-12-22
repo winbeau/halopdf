@@ -16,8 +16,8 @@ use craft_keymap::CommandRef;
 use craft_ui::buttons::IconButton;
 use craft_ui::contract::overlay::Anchor;
 use craft_ui::contract::{
-    Access, Bind, BodyCx, CollectionEvent, Common, Component, Container, ContainerProps, Cx, NoValue, Outcome, Props as _, Role, Scroll, Show as _,
-    ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked, scroll_step,
+    Access, Bind, BodyCx, CollectionEvent, Common, Component, Container, ContainerProps, Cx, MemoProps, MemoView, NoValue, Outbox, Outcome,
+    Props as _, Role, Scroll, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked, scroll_step,
 };
 use craft_ui::layout_components::Row;
 use craft_ui::menu::Menu;
@@ -135,7 +135,36 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// the pass's input made (a context request, a double click) is taken in the pass that received that input: the
     /// framework records it in that pass's real run only, so a second pass of the frame takes none. The context menu
     /// it opened stays open on later passes until it closes.
-    pub fn show(mut self, ui: &mut Ui, mut body: impl FnMut(&mut RibbonRow<'_>, &T)) -> RibbonOutput<T> {
+    pub fn show(self, ui: &mut Ui, mut body: impl FnMut(&mut RibbonRow<'_>, &T)) -> RibbonOutput<T> {
+        self.show_with(ui, &mut |ui, room, key| Some(groups_row(ui, room, &mut |row| body(row, key))))
+    }
+
+    /// [`show`](Self::show) with a row the framework keeps: `body` runs only in a pass in which something it reads
+    /// changed, and otherwise the row of its last run is added again (a [`MemoView`], whose rules hold here). So `body`
+    /// is a `fn` whose only inputs are the tab and `state`, which holds everything it reads of the app, the interface
+    /// language included where it translates its texts; the states of the commands it binds are the framework's to
+    /// follow. What its controls report goes to the app through the outbox, into `events`.
+    pub fn show_kept<S: MemoProps, E: MemoProps>(
+        self,
+        ui: &mut Ui,
+        state: &S,
+        events: &mut Vec<E>,
+        body: fn(&mut RibbonRow<'_>, &T, &S, &mut Outbox<'_, E>),
+    ) -> RibbonOutput<T>
+    where
+        T: MemoProps,
+    {
+        self.show_with(ui, &mut |ui, room, tab| {
+            let kept = KeptRow { room, tab, state, events: Outbox::new(events), body };
+            MemoView::new("ribbon.row", kept, |kept: &mut KeptRow<'_, T, S, E>, ui: &mut Ui| {
+                groups_row(ui, kept.room, &mut |row| (kept.body)(row, kept.tab, kept.state, &mut kept.events))
+            })
+            .show(ui)
+        })
+    }
+
+    /// The ribbon with the row of the shown tab that `groups` shows.
+    fn show_with(mut self, ui: &mut Ui, groups: &mut GroupsFn<'_, T>) -> RibbonOutput<T> {
         let current = self.current();
         let minimised = self.minimised.as_mut().and_then(|bind| bind.reborrow().get()).and_then(|value| value.same().copied()).unwrap_or(false);
         let id = ui.scope_id().with(self.label.as_str());
@@ -172,7 +201,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
                     |overrides| {
                         overrides.values.set(icons);
                     },
-                    |ui| show_row(ui, id, tabs, key, (icons, &launcher), &mut body),
+                    |ui| show_row(ui, id, tabs, key, (icons, &launcher), groups),
                 )),
                 _ => None,
             };
@@ -283,6 +312,53 @@ fn context_menu(
     }
 }
 
+/// What a row of groups showed: the id of its scrolling body, its rect and the rect of each group.
+type RowShown = (Id, Rect, Vec<Rect>);
+
+/// Shows the groups of a tab in the row's room; `None` when nothing showed.
+type GroupsFn<'a, T> = dyn FnMut(&mut Ui, &RowRoom, &T) -> Option<RowShown> + 'a;
+
+/// What the ribbon gives a row of groups.
+#[derive(Clone, Debug, MemoProps)]
+struct RowRoom {
+    /// The ribbon's id (`RibbonRow::base`).
+    base: Id,
+    /// The row's least height, a title line included.
+    least: f32,
+    /// The room before the first group.
+    start: f32,
+    /// The height of every group's title line.
+    title_line: f32,
+    icons: RibbonLook,
+    launcher: IconId,
+}
+
+/// The inputs of a kept row (`Ribbon::show_kept`).
+#[derive(MemoProps)]
+struct KeptRow<'a, T, S, E> {
+    room: &'a RowRoom,
+    tab: &'a T,
+    state: &'a S,
+    events: Outbox<'a, E>,
+    #[memo_props(hash = "a fn captures nothing: its address names what it shows")]
+    body: fn(&mut RibbonRow<'_>, &T, &S, &mut Outbox<'_, E>),
+}
+
+/// Shows the row that `body` fills with groups, scrolling where they are wider than the room. The row's line is as high
+/// as its tallest group, at least `room.least`: every group fills the line, so the titles at the groups' feet share one
+/// line.
+fn groups_row(ui: &mut Ui, room: &RowRoom, body: &mut dyn FnMut(&mut RibbonRow<'_>)) -> RowShown {
+    let row = Row::new().scroll(Scroll::horizontal()).fill_width().least_height(room.least).show(ui, |ui, _| {
+        // The groups start a regular pad in from the row's start edge, as the old ribbon's did.
+        craft_ui::layout::place_in_flow(ui, Vec2::new(room.start, 0.0));
+        let (title_line, icons, launcher) = (room.title_line, room.icons, room.launcher.clone());
+        let mut row = RibbonRow { ui, base: room.base, groups: Vec::new(), title_line, icons, launcher };
+        body(&mut row);
+        row.groups
+    });
+    (row.output.id, row.output.rect, row.inner.unwrap_or_default())
+}
+
 /// Shows the group row of the tab `key` in the region that senses its context requests. The row slides in from the
 /// side the tab lies on relative to the tab shown before, and a row wider than the room scrolls, with an edge chevron
 /// on each side that has groups out of view.
@@ -292,7 +368,7 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
     tabs: &[RibbonTab<T>],
     key: &T,
     (icons, launcher): (RibbonLook, &IconId),
-    body: &mut impl FnMut(&mut RibbonRow<'_>, &T),
+    groups: &mut GroupsFn<'_, T>,
 ) -> RegionOutput {
     let place = tabs.iter().position(|tab| tab.key == *key).unwrap_or(0) as f32;
     Region::new(icons.card)
@@ -314,20 +390,8 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
             let title_line = if icons.untitled { 0.0 } else { cx.style::<Region>().map_or(0.0, |style| style.title) };
             let start = cx.style::<Region>().map_or(0.0, |style| style.start);
             // The row moves through the slide container's own offset, which places its body on a layer of its own.
-            let shown = Region::slide(lead)
-                .show(ui, |ui, _| {
-                    // The row's line is as high as its tallest group, at least the body's least height over a title line:
-                    // every group fills the line, so the titles at the groups' feet share one line.
-                    let row = Row::new().scroll(Scroll::horizontal()).fill_width().least_height(least + title_line).show(ui, |ui, _| {
-                        // The groups start a regular pad in from the row's start edge, as the old ribbon's did.
-                        craft_ui::layout::place_in_flow(ui, Vec2::new(start, 0.0));
-                        let mut row = RibbonRow { ui, base, groups: Vec::new(), title_line, icons, launcher: launcher.clone() };
-                        body(&mut row, key);
-                        row.groups
-                    });
-                    (row.output.id, row.output.rect, row.inner.unwrap_or_default())
-                })
-                .inner;
+            let room = RowRoom { base, least: least + title_line, start, title_line, icons, launcher: launcher.clone() };
+            let shown = Region::slide(lead).show(ui, |ui, _| groups(ui, &room, key)).inner.flatten();
             if let Some((owner, view, groups)) = shown {
                 chevrons(ui, owner, view, &groups, chevron, lead);
             }

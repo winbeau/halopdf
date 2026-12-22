@@ -1,15 +1,15 @@
 //! The base components of the Word-for-Mac look (U1, docs/refactor/35-office-ui.md) under HaloPDF's theme: a large
 //! split button's arrow beside its icon opens the menu while the rest runs the button, the stepper of a number field
 //! steps it, two-tone icons take the theme's fill tokens (the disabled one while disabled), keyboard focus shows in
-//! the accent, untitled ribbon groups keep their names for assistive technology, and a dialog takes Enter as its
-//! default button and Escape as Cancel.
+//! the accent, untitled ribbon groups keep their names for assistive technology, a ribbon row runs again only when what
+//! it shows changed, and a dialog takes Enter as its default button and Escape as Cancel.
 
 use craft::behavior::IconId;
-use craft::menu::{Ribbon, RibbonGroup, RibbonTab};
+use craft::menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
 use craft::theme::ModeChoice;
 use craft::theme::variant::Variant;
-use craft::ui::buttons::{Arrangement, Button, SplitButton};
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
+use craft::ui::contract::{Bind, Entry, MemoProps, Outbox, Props as _, Show as _, ShowContainer as _};
 use craft::ui::dialog::Dialog;
 use craft::ui::display::{Icon, Text};
 use craft::ui::primitives::{AppIcons, IconSpec, IconTone, register_app_icons};
@@ -201,7 +201,7 @@ fn keyboard_focus_rings_a_plain_button_in_the_accent() {
     assert!(after > 20, "the focused button shows an accent ring, {after} accent pixels");
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, MemoProps)]
 struct OnlyTab;
 
 #[test]
@@ -218,6 +218,61 @@ fn untitled_ribbon_groups_keep_their_names_for_assistive_technology() {
     assert!(!named.is_empty(), "the group is named for assistive technology");
     assert!(!named.contains(&Role::Label), "the group shows no title text: {named:?}");
     assert!(h.query_by_role_and_label(Role::Button, "Paste").is_some(), "its buttons stay in the tree by name");
+}
+
+thread_local! {
+    /// How many times `kept_row` ran on this test's thread.
+    static ROW_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[derive(MemoProps)]
+struct RowState {
+    pinned: bool,
+}
+
+fn kept_row(row: &mut RibbonRow<'_>, _: &OnlyTab, state: &RowState, clicks: &mut Outbox<'_, u32>) {
+    ROW_RUNS.set(ROW_RUNS.get() + 1);
+    row.group(RibbonGroup::new("bench.review", "Review", IconId::new("office-look-blue").into()), |ui| {
+        let pin = ToggleButton::new("Pin", Bind::given(state.pinned)).icon(IconId::new("office-look-blue")).arrangement(Arrangement::Stacked);
+        if pin.show(ui).response.clicked() {
+            clicks.send(1);
+        }
+    });
+}
+
+/// A ribbon row at rest is added again without running, its nodes with it; it runs again for a change of the state it
+/// shows and for the pointer, whose click arrives once.
+#[test]
+fn a_ribbon_row_runs_again_only_for_a_change_or_a_click() {
+    let mut h = bench(ModeChoice::Light, (false, 0u32), |ui, (pinned, clicks)| {
+        let tabs = [RibbonTab::new(OnlyTab, "Home")];
+        let mut sent = Vec::new();
+        Ribbon::new("Tools", &tabs, Bind::given(OnlyTab)).look(halopdf_ui_egui::RIBBON_LOOK).show_kept(
+            ui,
+            &RowState { pinned: *pinned },
+            &mut sent,
+            kept_row,
+        );
+        *clicks += sent.iter().sum::<u32>();
+    });
+    let pin = |h: &Harness<'static, Bench<(bool, u32)>>| h.get_by_role_and_label(Role::Button, "Pin").accesskit_node().toggled();
+    let off = pin(&h);
+    // The replay audit runs what would be kept to compare the two, so the runs count only without it.
+    craft::ui::testing::audit_replays(&h.ctx, false);
+    h.run_steps(4);
+    let rested = ROW_RUNS.get();
+    h.run_steps(10);
+    assert_eq!(ROW_RUNS.get(), rested, "nothing changed, so the row did not run");
+    assert_eq!(pin(&h), off, "its button is still in the tree");
+
+    h.state_mut().state.0 = true;
+    h.run_steps(2);
+    assert!(ROW_RUNS.get() > rested, "a change of its state runs it");
+    assert_ne!(pin(&h), off, "and shows");
+
+    let at = h.get_by_role_and_label(Role::Button, "Pin").rect().center();
+    click_at(&mut h, at);
+    assert_eq!(h.state().state.1, 1, "the click arrived once");
 }
 
 #[derive(Default)]

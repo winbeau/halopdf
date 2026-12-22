@@ -10,7 +10,7 @@ use craft::host::{PickRequest, Picked};
 use craft::keymap::CommandRef;
 use craft::menu::{Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab};
 use craft::ui::buttons::{Arrangement, Button, ToggleButton};
-use craft::ui::contract::{Bind, BodyCx, Gap, Pad, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, BodyCx, Gap, MemoProps, Outbox, Pad, Props as _, Show as _, ShowContainer as _};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::menu::MenuItem;
 use craft::ui::patterns::panels::CommandPalette;
@@ -21,7 +21,7 @@ use crate::menus::PANEL;
 use crate::{HaloPdfApp, Mode, QuickTool};
 
 /// Top-level tabs of the Office Fluent Ribbon.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, MemoProps)]
 pub enum RibbonTabId {
     #[default]
     Home,
@@ -140,7 +140,14 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 
     // Word for Mac's ribbon (`theme::RIBBON_LOOK`): a white card of untitled groups on the grey chrome.
     let look = crate::theme::RIBBON_LOOK;
-    let mut deferred = DeferredRibbonAction::default();
+    // Everything the tabs read of the app: a tab runs again only when this, or the state of a command on it, changed.
+    let state = RibbonState {
+        language: crate::i18n::current().code(),
+        select: matches!(app.quick_tool, QuickTool::Select),
+        hand: matches!(app.quick_tool, QuickTool::Hand),
+        comment_pinned: app.comment_prefs.pinned,
+    };
+    let mut actions = Vec::new();
     let mut ribbon_minimised = app.ribbon_minimised;
     let ribbon_out = Ribbon::new(tl!("Tools"), &tabs, Bind::given(app.ribbon_tab))
         .trailing(&trailing)
@@ -148,18 +155,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         .context_menu(&mut ctx_menu)
         .look(look)
         .launcher_icon(IconId::new("chevron_down"))
-        .show(ui, |row, tab| match tab {
-            RibbonTabId::Home => home_tab(row, app, &mut deferred),
-            RibbonTabId::Insert => insert_tab(row),
-            RibbonTabId::Comment => comment_tab(row, app, &mut deferred),
-            RibbonTabId::Edit => edit_tab(row, app, &mut deferred),
-            RibbonTabId::Pages => pages_tab(row, &mut deferred),
-            RibbonTabId::FormsSign => forms_sign_tab(row),
-            RibbonTabId::Convert => convert_tab(row, &mut deferred),
-            RibbonTabId::View => view_tab(row),
-            RibbonTabId::FormatContext => format_context_tab(row, app, &mut deferred),
-            RibbonTabId::MarkupContext => markup_context_tab(row, app, &mut deferred),
-        });
+        .show_kept(ui, &state, &mut actions, show_tab);
 
     app.ribbon_minimised = ribbon_minimised;
     if toggle_minimise {
@@ -174,11 +170,39 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
             app.ribbon_minimised = false;
         }
     }
-    deferred.apply(app, ui.ctx());
+    for action in actions {
+        action.apply(app, ui.ctx());
+    }
+}
+
+/// What the tabs read of the app besides the commands' states, which the framework follows.
+#[derive(MemoProps)]
+struct RibbonState {
+    /// The interface language: the tabs translate their labels.
+    language: &'static str,
+    select: bool,
+    hand: bool,
+    comment_pinned: bool,
+}
+
+/// Shows the groups of `tab`.
+fn show_tab(row: &mut RibbonRow<'_>, tab: &RibbonTabId, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
+    match tab {
+        RibbonTabId::Home => home_tab(row, state),
+        RibbonTabId::Insert => insert_tab(row),
+        RibbonTabId::Comment => comment_tab(row, state, actions),
+        RibbonTabId::Edit => edit_tab(row, actions),
+        RibbonTabId::Pages => pages_tab(row, actions),
+        RibbonTabId::FormsSign => forms_sign_tab(row),
+        RibbonTabId::Convert => convert_tab(row, actions),
+        RibbonTabId::View => view_tab(row),
+        RibbonTabId::FormatContext => format_context_tab(row, actions),
+        RibbonTabId::MarkupContext => markup_context_tab(row, state, actions),
+    }
 }
 
 /// Office document families supported by the Convert ▸ Create PDF file picker.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, MemoProps)]
 enum OfficePickKind {
     Word,
     Excel,
@@ -201,37 +225,29 @@ impl OfficePickKind {
     }
 }
 
-/// Actions triggered by custom Ribbon buttons that need `&mut HaloPdfApp` after `Ribbon::show`.
-#[derive(Default)]
-struct DeferredRibbonAction {
-    open_edit_panel: bool,
-    toggle_comment_pin: bool,
-    open_stamp_group: bool,
-    open_merge_dialog: bool,
-    open_split_dialog: bool,
-    office_pick: Option<OfficePickKind>,
+/// Actions of the ribbon's own buttons that need `&mut HaloPdfApp`, which run after `Ribbon::show_kept`.
+#[derive(Clone, Copy, MemoProps)]
+enum RibbonAction {
+    OpenEditPanel,
+    ToggleCommentPin,
+    OpenStampGroup,
+    OpenMergeDialog,
+    OpenSplitDialog,
+    PickOffice(OfficePickKind),
 }
 
-impl DeferredRibbonAction {
+impl RibbonAction {
     fn apply(self, app: &mut HaloPdfApp, ctx: &egui::Context) {
-        if self.open_edit_panel {
-            app.switch_mode(ctx, Mode::Edit, true);
-            app.set_left_open(true);
-        }
-        if self.toggle_comment_pin {
-            app.comment_prefs.pinned = !app.comment_prefs.pinned;
-        }
-        if self.open_stamp_group {
-            app.run_command(ctx, "comment.stamp");
-        }
-        if self.open_merge_dialog {
-            app.open_merge_dialog();
-        }
-        if self.open_split_dialog {
-            app.open_split(ctx, false);
-        }
-        if let Some(kind) = self.office_pick {
-            pick_office_to_pdf(app, kind);
+        match self {
+            Self::OpenEditPanel => {
+                app.switch_mode(ctx, Mode::Edit, true);
+                app.set_left_open(true);
+            }
+            Self::ToggleCommentPin => app.comment_prefs.pinned = !app.comment_prefs.pinned,
+            Self::OpenStampGroup => app.run_command(ctx, "comment.stamp"),
+            Self::OpenMergeDialog => app.open_merge_dialog(),
+            Self::OpenSplitDialog => app.open_split(ctx, false),
+            Self::PickOffice(kind) => pick_office_to_pdf(app, kind),
         }
     }
 }
@@ -310,7 +326,7 @@ fn panel_cmd(panel: &str) -> CommandRef {
 
 // ---- Tab 1: Home: the everyday essentials, one group per job --------------------------------
 
-fn home_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, _deferred: &mut DeferredRibbonAction) {
+fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState) {
     airy_group(row, "home.file", tl!("File"), "folder_open", |ui| {
         hero_cmd(ui, "file.open", tl!("Open"), "folder_open");
         hero_cmd(ui, "file.save", tl!("Save"), "save");
@@ -323,19 +339,17 @@ fn home_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, _deferred: &mut DeferredR
     });
 
     airy_group(row, "home.tools", tl!("Tools"), "mouse_pointer_2", |ui| {
-        let select_active = matches!(app.quick_tool, QuickTool::Select);
-        let hand_active = matches!(app.quick_tool, QuickTool::Hand);
         Button::command("view.select_tool")
             .label(tl!("Select"))
             .icon(IconId::new("mouse_pointer_2"))
             .arrangement(Arrangement::Stacked)
-            .selected(select_active)
+            .selected(state.select)
             .show(ui);
         Button::command("view.hand_tool")
             .label(tl!("Hand"))
             .icon(IconId::new("hand"))
             .arrangement(Arrangement::Stacked)
-            .selected(hand_active)
+            .selected(state.hand)
             .show(ui);
         two_row_col(
             ui,
@@ -409,7 +423,7 @@ fn insert_tab(row: &mut RibbonRow<'_>) {
 
 // ---- Tab 3: Comments: mark up, annotate and review -------------------------------------------
 
-fn comment_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
+fn comment_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "comment.markup", tl!("Markup"), "highlighter", |ui| {
         hero_cmd(ui, "comment.highlight", tl!("Highlight"), "highlighter");
         hero_cmd(ui, "comment.underline", tl!("Underline"), "text_underline");
@@ -425,7 +439,7 @@ fn comment_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut Deferre
         hero_cmd(ui, "comment.note", tl!("Note"), "sticky-note");
         hero_cmd(ui, "comment.freetext", tl!("Text box"), "type");
         if Button::new(tl!("Stamp")).icon(IconId::new("stamp")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.open_stamp_group = true;
+            actions.send(RibbonAction::OpenStampGroup);
         }
         two_row_col(
             ui,
@@ -447,9 +461,14 @@ fn comment_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut Deferre
 
     airy_group(row, "comment.review", tl!("Review"), "message-square-text", |ui| {
         hero_cmd(ui, "comment.list", tl!("Comments"), "message-square-text");
-        let pinned = app.comment_prefs.pinned;
-        if ToggleButton::new(tl!("Pin"), Bind::given(pinned)).icon(IconId::new("pin")).arrangement(Arrangement::Stacked).show(ui).response.clicked() {
-            deferred.toggle_comment_pin = true;
+        if ToggleButton::new(tl!("Pin"), Bind::given(state.comment_pinned))
+            .icon(IconId::new("pin"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui)
+            .response
+            .clicked()
+        {
+            actions.send(RibbonAction::ToggleCommentPin);
         }
         two_row_col(
             ui,
@@ -461,7 +480,7 @@ fn comment_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut Deferre
 
 // ---- Tab 4: Edit: change the content itself --------------------------------------------------
 
-fn edit_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
+fn edit_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "edit.content", tl!("Text"), "text-cursor-input", |ui| {
         hero_cmd(ui, "edit.edit_text", tl!("Edit"), "text-cursor-input");
         hero_cmd(ui, "edit.text", tl!("Add text"), "type");
@@ -470,7 +489,7 @@ fn edit_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut DeferredR
             ui,
             |ui| {
                 if Button::new(tl!("Format")).icon(IconId::new("a-large-small")).arrangement(Arrangement::Inline).show(ui).clicked() {
-                    deferred.open_edit_panel = true;
+                    actions.send(RibbonAction::OpenEditPanel);
                 }
             },
             |ui| inline_cmd(ui, "edit.link", tl!("Links"), "link"),
@@ -501,7 +520,7 @@ fn edit_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut DeferredR
 
 // ---- Tab 5: Pages: files in, pages around, files out -----------------------------------------
 
-fn pages_tab(row: &mut RibbonRow<'_>, deferred: &mut DeferredRibbonAction) {
+fn pages_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "pages.document", tl!("Pages"), "layout_grid", |ui| {
         hero_short(ui, "page.organize", tl!("Organize"), tl!("Organize pages"), "layout_grid");
         hero_cmd(ui, "page.rotate", tl!("Rotate"), "rotate_cw");
@@ -530,10 +549,10 @@ fn pages_tab(row: &mut RibbonRow<'_>, deferred: &mut DeferredRibbonAction) {
 
     airy_group(row, "pages.tools", tl!("Tools"), "files", |ui| {
         if Button::new(tl!("Merge")).icon(IconId::new("files")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.open_merge_dialog = true;
+            actions.send(RibbonAction::OpenMergeDialog);
         }
         if Button::new(tl!("Split")).icon(IconId::new("scissors")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.open_split_dialog = true;
+            actions.send(RibbonAction::OpenSplitDialog);
         }
     });
 }
@@ -580,16 +599,16 @@ fn forms_sign_tab(row: &mut RibbonRow<'_>) {
 
 // ---- Tab 7: Convert: other formats to PDF, PDF to other formats ------------------------------
 
-fn convert_tab(row: &mut RibbonRow<'_>, deferred: &mut DeferredRibbonAction) {
+fn convert_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "convert.to_pdf", tl!("Create PDF"), "conv-file-pdf", |ui| {
         if Button::new("Word").icon(IconId::new("conv-word-pdf")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.office_pick = Some(OfficePickKind::Word);
+            actions.send(RibbonAction::PickOffice(OfficePickKind::Word));
         }
         if Button::new("Excel").icon(IconId::new("conv-excel-pdf")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.office_pick = Some(OfficePickKind::Excel);
+            actions.send(RibbonAction::PickOffice(OfficePickKind::Excel));
         }
         if Button::new("PPT").icon(IconId::new("conv-ppt-pdf")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.office_pick = Some(OfficePickKind::PowerPoint);
+            actions.send(RibbonAction::PickOffice(OfficePickKind::PowerPoint));
         }
         hero_cmd(ui, "create.images", tl!("Images"), "conv-img-pdf");
         two_row_col(
@@ -664,10 +683,10 @@ fn view_tab(row: &mut RibbonRow<'_>) {
 
 // ---- Contextual Tabs ---------------------------------------------------------------------------
 
-fn format_context_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
+fn format_context_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "ctx.format.font", tl!("Format"), "a-large-small", |ui| {
         if Button::new(tl!("Format")).icon(IconId::new("a-large-small")).arrangement(Arrangement::Stacked).show(ui).clicked() {
-            deferred.open_edit_panel = true;
+            actions.send(RibbonAction::OpenEditPanel);
         }
         hero_cmd(ui, "edit.edit_text", tl!("Edit"), "text-cursor-input");
         hero_cmd(ui, "edit.text", tl!("Add text"), "type");
@@ -681,7 +700,7 @@ fn format_context_tab(row: &mut RibbonRow<'_>, _app: &HaloPdfApp, deferred: &mut
     });
 }
 
-fn markup_context_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut DeferredRibbonAction) {
+fn markup_context_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "ctx.markup.tools", tl!("Markup"), "highlighter", |ui| {
         hero_cmd(ui, "comment.highlight", tl!("Highlight"), "highlighter");
         hero_cmd(ui, "comment.note", tl!("Note"), "sticky-note");
@@ -694,9 +713,14 @@ fn markup_context_tab(row: &mut RibbonRow<'_>, app: &HaloPdfApp, deferred: &mut 
         );
     });
     airy_group(row, "ctx.markup.opts", tl!("Settings"), "settings-2", |ui| {
-        let pinned = app.comment_prefs.pinned;
-        if ToggleButton::new(tl!("Pin"), Bind::given(pinned)).icon(IconId::new("pin")).arrangement(Arrangement::Stacked).show(ui).response.clicked() {
-            deferred.toggle_comment_pin = true;
+        if ToggleButton::new(tl!("Pin"), Bind::given(state.comment_pinned))
+            .icon(IconId::new("pin"))
+            .arrangement(Arrangement::Stacked)
+            .show(ui)
+            .response
+            .clicked()
+        {
+            actions.send(RibbonAction::ToggleCommentPin);
         }
         hero_cmd(ui, "comment.list", tl!("Comments"), "message-square-text");
         hero_cmd(ui, "view.select_tool", tl!("Select"), "mouse_pointer_2");
