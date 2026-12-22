@@ -158,10 +158,24 @@ def run(slot, cmd):
     return rc
 
 
+def unified(cmd):
+    """A development build of chosen crates also selects build-unify, so that all of them compile the dependencies with
+    the same features and share one copy (unify.py). Release builds and `cargo run` stay as they are."""
+    end = cmd.index("--") if "--" in cmd else len(cmd)
+    ours = cmd[:end]
+    if (ours[0] != "cargo" or ours[1] not in {"check", "clippy", "build", "test"}
+            or not any(a in ("-p", "--package") or a.startswith("--package=") for a in ours)
+            or any(a in ("--release", "-r", "--manifest-path") or a.startswith("--profile") for a in ours)
+            or not os.path.exists(out("git", "rev-parse", "--show-toplevel").strip() + "/crates/build-unify/Cargo.toml")):
+        return cmd
+    return [*ours, "-p", "halopdf-build-unify", *cmd[end:]]
+
+
 cmd = sys.argv[1:]
 LIGHT = {"fmt", "tree", "metadata", "fetch", "--version"}
 if os.environ.get("HALO_QUIET") or (cmd[0] == "cargo" and cmd[1] in LIGHT):
     os.execvp(cmd[0], cmd)
+cmd = unified(cmd)
 if cmd[:2] == ["cargo", "test"] and "--no-run" not in cmd:
     build = cmd[: cmd.index("--")] if "--" in cmd else cmd
     sys.exit(run("build", [*build, "--no-run"]) or run("test", cmd))
