@@ -6,14 +6,16 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use halopdf_cos::{CosError, DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_incremental};
+use halopdf_render::{PageContents, content_weight};
 
 use crate::Document;
 
 /// How much of a page's own content can't be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PageDamage {
-    /// A part of it: a content stream breaks off, is missing, or holds what is no drawing
-    /// instruction. The page may lack something, or show it wrongly.
+    /// A part of it: a content stream breaks off, is missing, holds what is no drawing
+    /// instruction, or is one the page view doesn't read. The page may lack something, or show it
+    /// wrongly.
     Partial,
     /// All of it: the page looks blank.
     Whole,
@@ -31,6 +33,8 @@ pub struct DamagedPage {
 /// through away from the interface's thread: every page's content is decoded.
 pub struct PageCheck {
     doc: halopdf_cos::Document,
+    /// The same document as the page view reads it.
+    view: PageContents,
 }
 
 impl PageCheck {
@@ -43,8 +47,14 @@ impl PageCheck {
     fn among(&self, wanted: impl Fn(usize) -> bool) -> Vec<DamagedPage> {
         let pages = halopdf_model::pages(&self.doc);
         let mut reader = Reader::new(&self.doc);
+        // Page by page the two readings are compared, so both have to find the same pages.
+        let view = Some(&self.view).filter(|view| view.pages() == pages.len());
         let wanted = pages.iter().enumerate().filter(|(page, _)| wanted(*page));
-        wanted.filter_map(|(page, p)| damage(&mut reader, &p.dict).map(|damage| DamagedPage { page, damage })).collect()
+        let found = wanted.filter_map(|(page, p)| {
+            let shown = || view.and_then(|view| view.weight(page));
+            damage(&mut reader, &p.dict, shown).map(|damage| DamagedPage { page, damage })
+        });
+        found.collect()
     }
 }
 
@@ -52,7 +62,7 @@ impl Document {
     /// A check of every page for content that can't be read, to run on another thread. `None` for
     /// a document that can't be edited, whose objects are not at hand.
     pub fn page_check(&self) -> Option<PageCheck> {
-        self.editor.as_ref().map(|e| PageCheck { doc: e.cos.clone() })
+        self.editor.as_ref().map(|e| PageCheck { doc: e.cos.clone(), view: self.renderer.contents() })
     }
 
     /// The pages `settings` prints that have content which can't be read, each once, in page order:
@@ -97,9 +107,9 @@ pub(crate) struct LostPage {
 /// The pages of `doc` whose content a file written anew would lack, in page order. None without a
 /// page tree: there is no page to lose then.
 ///
-/// Every page found here is one [`PageCheck::run`] tells of, since both go by [`Reader::contents`]. The
-/// other way round there are more: a stream that breaks off, or that no filter here can decode, is
-/// told of, but its bytes are copied as they are, so a new file shows what the old one did.
+/// Every page found here is one [`PageCheck::run`] tells of, since both go by [`Reader::contents`].
+/// The other way round there are more: a stream that breaks off, that no filter here can decode, or
+/// that only the page view can't read, is told of, but its bytes are copied as they are.
 pub(crate) fn lost_pages(doc: &halopdf_cos::Document) -> Vec<LostPage> {
     let mut reader = Reader::new(doc);
     let pages = halopdf_model::pages(doc);
@@ -137,7 +147,8 @@ pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> R
     write_incremental(&marked, opts)
 }
 
-fn damage(reader: &mut Reader, page: &Dict) -> Option<PageDamage> {
+/// The damage of `page`. `shown` gives the [`content_weight`] the page view reads for it, if known.
+fn damage(reader: &mut Reader, page: &Dict, shown: impl Fn() -> Option<usize>) -> Option<PageDamage> {
     let mut budget = DecodeBudget::page();
     let Contents { pieces, lost } = reader.contents(page);
     let doc = reader.doc;
@@ -165,7 +176,15 @@ fn damage(reader: &mut Reader, page: &Dict) -> Option<PageDamage> {
     match (lost, parsed.ops.is_empty()) {
         (true, true) => Some(PageDamage::Whole),
         (true, false) => Some(PageDamage::Partial),
-        (false, _) => (parsed.skipped > 0).then_some(PageDamage::Partial),
+        (false, _) if parsed.skipped > 0 => Some(PageDamage::Partial),
+        (false, true) => None,
+        // Read in full here, so a save keeps or even mends it, but does the page show it? Content
+        // that only the page view finds doesn't count: it still reads what an update took out.
+        (false, false) => match shown() {
+            Some(0) => Some(PageDamage::Whole),
+            Some(shown) if shown < content_weight(&data) => Some(PageDamage::Partial),
+            _ => None,
+        },
     }
 }
 
