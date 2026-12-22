@@ -1,4 +1,6 @@
 use super::*;
+use crate::test_pdf::{Builder, dict, stream, string};
+use halopdf_cos::Object;
 
 fn em_box(text: &str, x0: f32, y0: f32, x1: f32, y1: f32) -> TextGlyph {
     TextGlyph { text: text.into(), rect: [x0, y0, x1, y1], quad: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], direction: [1.0, 0.0] }
@@ -19,9 +21,8 @@ fn subscript_stays_in_its_word() {
 
 #[test]
 fn identity_v_columns_are_searchable_in_reading_order() {
-    use lopdf::{Document, Object, Stream, dictionary};
     for encoding in ["Identity-V", "UniJIS-UCS2-V"] {
-        let mut doc = Document::with_version("1.7");
+        let mut doc = Builder::new("1.7");
         let cmap = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /TestUnicode def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange 5 beginbfchar <0001> <65E5> <0002> <672C> <0003> <8A9E> <0004> <6587> <0005> <7AE0> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
         let cmap = if encoding == "Identity-V" {
             cmap.to_vec()
@@ -32,25 +33,24 @@ fn identity_v_columns_are_searchable_in_reading_order() {
             }
             mapping.into_bytes()
         };
-        let unicode = doc.add_object(Stream::new(dictionary! {}, cmap));
-        let cid = doc.add_object(dictionary! {
-        "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "TestVertical",
-        "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
-        "DW" => 1000, "DW2" => vec![Object::Integer(880), Object::Integer(-1000)], "CIDToGIDMap" => "Identity"
-    });
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVertical", "Encoding" => encoding, "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => unicode });
-        let horizontal = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVertical", "Encoding" => "Identity-H", "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => unicode });
+        let unicode = doc.add(stream(dict! {}, cmap));
+        let cid = doc.add(dict! {
+            "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "TestVertical",
+            "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 },
+            "DW" => 1000, "DW2" => vec![Object::Int(880), Object::Int(-1000)], "CIDToGIDMap" => "Identity"
+        });
+        let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVertical", "Encoding" => encoding, "DescendantFonts" => vec![Object::Ref(cid)], "ToUnicode" => unicode });
+        let horizontal = doc.add(dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVertical", "Encoding" => "Identity-H", "DescendantFonts" => vec![Object::Ref(cid)], "ToUnicode" => unicode });
         let (first, second) = if encoding == "Identity-V" { ("000100020003", "00040005") } else { ("65E5672C8A9E", "65877AE0") };
         let operators =
             format!("BT /H1 20 Tf 1 0 0 1 40 280 Tm <{first}> Tj /F1 20 Tf 1 0 0 1 200 250 Tm <{first}> Tj 1 0 0 1 170 250 Tm <{second}> Tj ET");
-        let content = doc.add_object(Stream::new(dictionary! {}, operators.into_bytes()));
-        let pages = doc.new_object_id();
-        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font, "H1" => horizontal}}, "Contents" => content });
-        doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-        let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+        let content = doc.add(stream(dict! {}, operators.into_bytes()));
+        let pages = doc.new_id();
+        let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => dict! {"Font" => dict! {"F1" => font, "H1" => horizontal}}, "Contents" => content });
+        doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+        let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
         doc.trailer.set("Root", catalog);
-        let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).unwrap();
+        let bytes = doc.build();
         let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
         let text = extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap();
         assert_eq!(text.plain_text(), "日本語\n日本語\n文章");
@@ -69,24 +69,22 @@ fn identity_v_columns_are_searchable_in_reading_order() {
 /// DEL and a C1 control at the line ends) are not text.
 #[test]
 fn identity_to_unicode_names_give_text() {
-    use lopdf::{Document, Object, Stream, dictionary};
     for name in ["Identity-H", "Identity-V"] {
-        let mut doc = Document::with_version("1.4");
-        let cid = doc.add_object(dictionary! {
+        let mut doc = Builder::new("1.4");
+        let cid = doc.add(dict! {
             "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "RobotoMono-Regular",
-            "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
+            "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 },
             "DW" => 600, "CIDToGIDMap" => "Identity"
         });
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "RobotoMono-Regular", "Encoding" => "Identity-H", "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => name });
+        let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "RobotoMono-Regular", "Encoding" => "Identity-H", "DescendantFonts" => vec![Object::Ref(cid)], "ToUnicode" => name });
         let operators = "BT /F1 12 Tf 1 0 0 1 20 250 Tm <004400650063006B0062006C006100740074007F> Tj 1 0 0 1 20 200 Tm <005A00FC0072006900630068002020AC0085> Tj ET";
-        let content = doc.add_object(Stream::new(dictionary! {}, operators.as_bytes().to_vec()));
-        let pages = doc.new_object_id();
-        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-        doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-        let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+        let content = doc.add(stream(dict! {}, operators.as_bytes().to_vec()));
+        let pages = doc.new_id();
+        let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+        doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+        let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
         doc.trailer.set("Root", catalog);
-        let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).unwrap();
+        let bytes = doc.build();
         let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
         let text = extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap();
         assert_eq!(text.plain_text(), "Deckblatt\nZürich €", "{name}");
@@ -97,26 +95,24 @@ fn identity_to_unicode_names_give_text() {
 /// One page per text matrix, each showing `codes` in Helvetica whose `/ToUnicode` maps the
 /// codes in `unicode` (a `bfchar` body) to several characters.
 fn ligature_pages(unicode: &str, codes: &str, matrices: &[&str]) -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
+    let mut doc = Builder::new("1.7");
     let cmap = format!(
         "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /TestLigatures def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange {unicode} endcmap CMapName currentdict /CMap defineresource pop end end"
     );
-    let to_unicode = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
-    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "ToUnicode" => to_unicode });
-    let pages = doc.new_object_id();
+    let to_unicode = doc.add(stream(dict! {}, cmap.into_bytes()));
+    let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "ToUnicode" => to_unicode });
+    let pages = doc.new_id();
     let mut kids = Vec::new();
     for m in matrices {
-        let content = doc.add_object(Stream::new(dictionary! {}, format!("BT /F1 20 Tf {m} Tm ({codes}) Tj ET").into_bytes()));
-        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-        kids.push(Object::Reference(page));
+        let content = doc.add(stream(dict! {}, format!("BT /F1 20 Tf {m} Tm ({codes}) Tj ET").into_bytes()));
+        let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+        kids.push(Object::Ref(page));
     }
     let count = kids.len() as i64;
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => kids, "Count" => count});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -143,26 +139,24 @@ fn a_ligature_is_one_glyph_in_every_writing_direction() {
 /// One page per content stream, in Helvetica (`/F1`), with `/P1` in the resources'
 /// `/Properties` naming the `/ActualText` "fi".
 fn marked_pages(contents: &[&str]) -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
-    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
-    let pages = doc.new_object_id();
+    let mut doc = Builder::new("1.7");
+    let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+    let pages = doc.new_id();
     let mut kids = Vec::new();
     for c in contents {
-        let content = doc.add_object(Stream::new(dictionary! {}, c.as_bytes().to_vec()));
-        let resources = dictionary! {
-            "Font" => dictionary! {"F1" => font},
-            "Properties" => dictionary! {"P1" => dictionary! {"ActualText" => Object::string_literal("fi")}},
+        let content = doc.add(stream(dict! {}, c.as_bytes().to_vec()));
+        let resources = dict! {
+            "Font" => dict! {"F1" => font},
+            "Properties" => dict! {"P1" => dict! {"ActualText" => string("fi")}},
         };
-        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => resources, "Contents" => content });
-        kids.push(Object::Reference(page));
+        let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => resources, "Contents" => content });
+        kids.push(Object::Ref(page));
     }
     let count = kids.len() as i64;
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => kids, "Count" => count});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -339,7 +333,6 @@ fn actual_text_over_paint_reads_only_where_it_shows() {
 
 #[test]
 fn actual_text_over_paint_reads_only_inside_the_crop_box() {
-    use lopdf::{Document, Object, Stream, dictionary};
     let (page, crop) = ([0, 0, 300, 300], [50, 60, 250, 240]);
     let pages = [
         // Wholly outside the crop box, as a glyph there is: it reads nowhere.
@@ -353,28 +346,27 @@ fn actual_text_over_paint_reads_only_inside_the_crop_box() {
         // On a page wide enough to hold them, paint too far apart to be the place of words.
         ("/Span <</ActualText (far)>> BDC 100 40 10 10 re f 12100 40 10 10 re f EMC", [0, 0, 14400, 300], [0, 0, 14400, 300]),
     ];
-    let boxed = |b: [i64; 4]| b.map(Object::Integer).to_vec();
-    let mut doc = Document::with_version("1.7");
-    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
-    let parent = doc.new_object_id();
+    let boxed = |b: [i64; 4]| b.map(Object::Int).to_vec();
+    let mut doc = Builder::new("1.7");
+    let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+    let parent = doc.new_id();
     let mut kids = Vec::new();
     for (ops, media, crop) in pages {
-        let content = doc.add_object(Stream::new(dictionary! {}, ops.as_bytes().to_vec()));
-        kids.push(Object::Reference(doc.add_object(dictionary! {
+        let content = doc.add(stream(dict! {}, ops.as_bytes().to_vec()));
+        kids.push(Object::Ref(doc.add(dict! {
             "Type" => "Page",
             "Parent" => parent,
             "MediaBox" => boxed(media),
             "CropBox" => boxed(crop),
-            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+            "Resources" => dict! { "Font" => dict! { "F1" => font } },
             "Contents" => content,
         })));
     }
     let count = kids.len() as i64;
-    doc.objects.insert(parent, dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => count }.into());
-    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => parent });
+    doc.set(parent, dict! { "Type" => "Pages", "Kids" => kids, "Count" => count });
+    let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => parent });
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     assert_eq!(marked_text(&pdf, 0).plain_text(), "");
     // View space starts at the crop box's top-left corner.
@@ -454,27 +446,25 @@ fn paint_split_by_an_exclusion_is_a_mixed_span_that_cant_be_counted() {
 
 #[test]
 fn annotations_never_join_a_replacement_the_page_left_open() {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
-    let pages = doc.new_object_id();
-    let content = doc.add_object(Stream::new(dictionary! {}, b"/Span <</ActualText (open)>> BDC 100 40 60 20 re f".to_vec()));
-    let ap = doc.add_object(Stream::new(
-        dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 50.into(), 50.into()] },
+    let mut doc = Builder::new("1.7");
+    let pages = doc.new_id();
+    let content = doc.add(stream(dict! {}, b"/Span <</ActualText (open)>> BDC 100 40 60 20 re f".to_vec()));
+    let ap = doc.add(stream(
+        dict! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 50.into(), 50.into()] },
         b"0 0 50 50 re f".to_vec(),
     ));
-    let annot = doc.add_object(dictionary! {
+    let annot = doc.add(dict! {
         "Type" => "Annot", "Subtype" => "Square", "F" => 4,
-        "Rect" => vec![200.into(), 200.into(), 250.into(), 250.into()], "AP" => dictionary! { "N" => ap },
+        "Rect" => vec![200.into(), 200.into(), 250.into(), 250.into()], "AP" => dict! { "N" => ap },
     });
-    let page = doc.add_object(dictionary! {
-        "Type" => "Page", "Parent" => pages, "Contents" => content, "Annots" => vec![Object::Reference(annot)],
-        "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)],
+    let page = doc.add(dict! {
+        "Type" => "Page", "Parent" => pages, "Contents" => content, "Annots" => vec![Object::Ref(annot)],
+        "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)],
     });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     let text = marked_text(&pdf, 0);
     assert_eq!(text.plain_text(), "open");
@@ -611,23 +601,21 @@ fn clipping_mode_type3_text_is_kept_by_the_ocr_filter() {
 }
 
 /// One page per `(encoding, content)`, in Helvetica (`/F1`).
-fn encoded_pages(pages: &[(lopdf::Object, &[u8])]) -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
-    let pages_id = doc.new_object_id();
+fn encoded_pages(pages: &[(Object, &[u8])]) -> Pdf {
+    let mut doc = Builder::new("1.7");
+    let pages_id = doc.new_id();
     let mut kids = Vec::new();
     for (encoding, content) in pages {
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => encoding.clone() });
-        let content = doc.add_object(Stream::new(dictionary! {}, content.to_vec()));
-        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-        kids.push(Object::Reference(page));
+        let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => encoding.clone() });
+        let content = doc.add(stream(dict! {}, content.to_vec()));
+        let page = doc.add(dict! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+        kids.push(Object::Ref(page));
     }
     let count = kids.len() as i64;
-    doc.objects.insert(pages_id, dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages_id});
+    doc.set(pages_id, dict! {"Type" => "Pages", "Kids" => kids, "Count" => count});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages_id});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -644,12 +632,11 @@ fn encoded_pages(pages: &[(lopdf::Object, &[u8])]) -> Pdf {
 /// reads the base-encoded codes as "a-b a b" and the named ones as U+00AD.
 #[test]
 fn the_annex_d2_alias_codes_read_as_an_ordinary_hyphen_and_space() {
-    use lopdf::{Object, dictionary};
     let name = |n: &str| Object::Name(n.as_bytes().to_vec());
-    let differences = Object::Dictionary(dictionary! {
+    let differences = Object::Dict(dict! {
         "Type" => "Encoding",
         "BaseEncoding" => "WinAnsiEncoding",
-        "Differences" => vec![Object::Integer(88), name("sfthyphen"), Object::Integer(89), name("nbspace")],
+        "Differences" => vec![Object::Int(88), name("sfthyphen"), Object::Int(89), name("nbspace")],
     });
     let pdf = encoded_pages(&[
         (name("WinAnsiEncoding"), &b"BT /F1 20 Tf 1 0 0 1 20 150 Tm (a\xadb\xa0c) Tj ET"[..]),
@@ -672,15 +659,14 @@ fn the_annex_d2_alias_codes_read_as_an_ordinary_hyphen_and_space() {
 /// left (`foo`) reads as nothing.
 #[test]
 fn glyph_names_outside_the_glyph_list_still_read_as_text() {
-    use lopdf::{Object, dictionary};
     let name = |n: &str| Object::Name(n.as_bytes().to_vec());
-    let differences = Object::Dictionary(dictionary! {
+    let differences = Object::Dict(dict! {
         "Type" => "Encoding",
         "Differences" => vec![
-            Object::Integer(30), name("f_i"), name("f_l"), Object::Integer(2), name("hyphen.case"),
-            Object::Integer(39), name("C39"), Object::Integer(97), name("c251"), Object::Integer(174), name("C174"),
-            Object::Integer(88), name("a12"), name("foo"), name("uni00660069"),
-            Object::Integer(61), name("C39.sc"), Object::Integer(233), name("C1"),
+            Object::Int(30), name("f_i"), name("f_l"), Object::Int(2), name("hyphen.case"),
+            Object::Int(39), name("C39"), Object::Int(97), name("c251"), Object::Int(174), name("C174"),
+            Object::Int(88), name("a12"), name("foo"), name("uni00660069"),
+            Object::Int(61), name("C39.sc"), Object::Int(233), name("C1"),
         ],
     });
     // One glyph per line: the test font has none of these glyphs, so they have no width, and
@@ -712,9 +698,8 @@ fn glyph_names_outside_the_glyph_list_still_read_as_text() {
 /// Code 32 is the first code a numbered name may name: `C32` at 32 reads as a space.
 #[test]
 fn numbered_glyph_names_read_as_their_own_code() {
-    use lopdf::{Object, dictionary};
     let name = |n: &str| Object::Name(n.as_bytes().to_vec());
-    let encoding = |differences: Vec<Object>| Object::Dictionary(dictionary! { "Type" => "Encoding", "Differences" => differences });
+    let encoding = |differences: Vec<Object>| Object::Dict(dict! { "Type" => "Encoding", "Differences" => differences });
     // One glyph per line, as in `glyph_names_outside_the_glyph_list_still_read_as_text`.
     let one_per_line = |codes: &[u8]| {
         let mut content = b"BT /F1 20 Tf 20 290 Td".to_vec();
@@ -725,24 +710,24 @@ fn numbered_glyph_names_read_as_their_own_code() {
         content
     };
     let own = encoding(vec![
-        Object::Integer(70),
+        Object::Int(70),
         name("C70"),
         name("C0071"),
         name("MT72"),
         name("G49"),
-        Object::Integer(233),
+        Object::Int(233),
         name("GE9"),
-        Object::Integer(39),
+        Object::Int(39),
         name("C39"),
-        Object::Integer(174),
+        Object::Int(174),
         name("C174"),
     ]);
-    let one_other = encoding(vec![Object::Integer(70), name("C70"), Object::Integer(233), name("C1")]);
-    let numbered_otherwise = encoding(vec![Object::Integer(1), name("C70"), name("C105"), Object::Integer(64), name("MT40")]);
-    let counter = encoding(std::iter::once(Object::Integer(1)).chain((1..=80).map(|n| name(&format!("C{n}")))).collect());
-    let own_and_a_control = encoding(vec![Object::Integer(9), name("C9"), Object::Integer(70), name("C70"), name("C0071")]);
+    let one_other = encoding(vec![Object::Int(70), name("C70"), Object::Int(233), name("C1")]);
+    let numbered_otherwise = encoding(vec![Object::Int(1), name("C70"), name("C105"), Object::Int(64), name("MT40")]);
+    let counter = encoding(std::iter::once(Object::Int(1)).chain((1..=80).map(|n| name(&format!("C{n}")))).collect());
+    let own_and_a_control = encoding(vec![Object::Int(9), name("C9"), Object::Int(70), name("C70"), name("C0071")]);
     // Code 32 is the first code a numbered name may name: `/C32` at 32 is a space, not a counter.
-    let own_from_32 = encoding(vec![Object::Integer(32), name("C32"), Object::Integer(70), name("C70"), name("C0071")]);
+    let own_from_32 = encoding(vec![Object::Int(32), name("C32"), Object::Int(70), name("C70"), name("C0071")]);
     let pages = [
         one_per_line(b"FGHI\xe9'\xae"),
         one_per_line(b"F\xe9"),
@@ -778,7 +763,6 @@ fn numbered_glyph_names_read_as_their_own_code() {
 /// (`/C1` at 233) or sits at a control code, as a first-use counter's `/C1` at 1 does.
 #[test]
 fn numbered_type3_glyph_names_read_as_their_own_code() {
-    use lopdf::{Document, Object, Stream, dictionary};
     let name = |n: &str| Object::Name(n.as_bytes().to_vec());
     // Each font's /Differences as (code, glyph name) pairs, and the codes its page shows.
     type Names<'a> = &'a [(i64, &'a str)];
@@ -787,24 +771,24 @@ fn numbered_type3_glyph_names_read_as_their_own_code() {
         (&[(174, "C174"), (176, "C176"), (233, "C1")], b"\xae\xb0\xe9"),
         (&[(1, "C1"), (2, "C2"), (174, "C174"), (176, "C176")], b"\xae\xb0"),
     ];
-    let mut doc = Document::with_version("1.7");
-    let pages_id = doc.new_object_id();
+    let mut doc = Builder::new("1.7");
+    let pages_id = doc.new_id();
     let mut kids = Vec::new();
     for (names, codes) in fonts {
-        let glyph = doc.add_object(Stream::new(dictionary! {}, b"600 0 0 0 500 700 d1 0 0 500 700 re f".to_vec()));
+        let glyph = doc.add(stream(dict! {}, b"600 0 0 0 500 700 d1 0 0 500 700 re f".to_vec()));
         let mut differences = Vec::new();
-        let mut procs = lopdf::Dictionary::new();
+        let mut procs = halopdf_cos::Dict::new();
         for &(code, glyph_name) in names {
-            differences.extend([Object::Integer(code), name(glyph_name)]);
+            differences.extend([Object::Int(code), name(glyph_name)]);
             procs.set(glyph_name, glyph);
         }
-        let font = doc.add_object(dictionary! {
+        let font = doc.add(dict! {
             "Type" => "Font", "Subtype" => "Type3",
             "FontBBox" => vec![0.into(), 0.into(), 1000.into(), 1000.into()],
             "FontMatrix" => vec![0.001.into(), 0.into(), 0.into(), 0.001.into(), 0.into(), 0.into()],
             "CharProcs" => procs,
-            "Encoding" => dictionary! { "Type" => "Encoding", "Differences" => differences },
-            "FirstChar" => 0, "LastChar" => 255, "Widths" => vec![Object::Integer(600); 256],
+            "Encoding" => dict! { "Type" => "Encoding", "Differences" => differences },
+            "FirstChar" => 0, "LastChar" => 255, "Widths" => vec![Object::Int(600); 256],
         });
         // One glyph per line, as in `glyph_names_outside_the_glyph_list_still_read_as_text`.
         let mut content = b"BT /T3 20 Tf 20 290 Td".to_vec();
@@ -812,16 +796,15 @@ fn numbered_type3_glyph_names_read_as_their_own_code() {
             content.extend_from_slice(format!(" <{code:02x}> Tj 0 -25 Td").as_bytes());
         }
         content.extend_from_slice(b" ET");
-        let content = doc.add_object(Stream::new(dictionary! {}, content));
-        let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![0.into(), 0.into(), 300.into(), 300.into()], "Resources" => dictionary! {"Font" => dictionary! {"T3" => font}}, "Contents" => content });
-        kids.push(Object::Reference(page));
+        let content = doc.add(stream(dict! {}, content));
+        let page = doc.add(dict! { "Type" => "Page", "Parent" => pages_id, "MediaBox" => vec![0.into(), 0.into(), 300.into(), 300.into()], "Resources" => dict! {"Font" => dict! {"T3" => font}}, "Contents" => content });
+        kids.push(Object::Ref(page));
     }
     let count = kids.len() as i64;
-    doc.objects.insert(pages_id, dictionary! {"Type" => "Pages", "Kids" => kids, "Count" => count}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages_id});
+    doc.set(pages_id, dict! {"Type" => "Pages", "Kids" => kids, "Count" => count});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages_id});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     let lines = |page| {
         let text = extract_page(&pdf, page, &InterpreterSettings::default()).unwrap().plain_text();
@@ -839,11 +822,10 @@ fn numbered_type3_glyph_names_read_as_their_own_code() {
 /// (`agl_unicode_from_name_rule_reads_text`).
 #[test]
 fn glyph_names_with_lowercase_hex_read_as_nothing() {
-    use lopdf::{Object, dictionary};
     let name = |n: &str| Object::Name(n.as_bytes().to_vec());
-    let differences = Object::Dictionary(dictionary! {
+    let differences = Object::Dict(dict! {
         "Type" => "Encoding",
-        "Differences" => vec![Object::Integer(65), name("uni20ac0308"), name("uni20AC0308"), name("u1040c.alt"), name("u1040C.alt"), name("f_uni20ac"), name("f_uni20AC")],
+        "Differences" => vec![Object::Int(65), name("uni20ac0308"), name("uni20AC0308"), name("u1040c.alt"), name("u1040C.alt"), name("f_uni20ac"), name("f_uni20AC")],
     });
     let pdf = encoded_pages(&[(
         differences,
@@ -862,12 +844,11 @@ fn glyph_names_with_lowercase_hex_read_as_nothing() {
 /// nothing rather than as `e`, `€` or an emoji. The well-formed names read as before.
 #[test]
 fn agl_unicode_from_name_rule_reads_text() {
-    use lopdf::{Object, dictionary};
     let name = |n: &str| Object::Name(n.as_bytes().to_vec());
     let names = ["uni65", "u65", "uni20ac", "u1f600", "uni+065", "uniD800", "u10FFFF0", "uni0065", "u0066", "u1F600", "uni20AC"];
-    let differences = Object::Dictionary(dictionary! {
+    let differences = Object::Dict(dict! {
         "Type" => "Encoding",
-        "Differences" => std::iter::once(Object::Integer(65)).chain(names.iter().map(|n| name(n))).collect::<Vec<_>>(),
+        "Differences" => std::iter::once(Object::Int(65)).chain(names.iter().map(|n| name(n))).collect::<Vec<_>>(),
     });
     // One glyph per line, so each name's text stays its own (and a name read as nothing
     // leaves no line).
@@ -909,25 +890,23 @@ fn right_to_left_ligatures_keep_their_logical_order() {
 
 #[test]
 fn vertical_ligatures_stay_in_their_column() {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
+    let mut doc = Builder::new("1.7");
     // CID 2 is one glyph for "株式".
     let cmap = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /TestUnicode def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange 3 beginbfchar <0001> <65E5> <0002> <682A5F0F> <0003> <8A9E> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
-    let unicode = doc.add_object(Stream::new(dictionary! {}, cmap.to_vec()));
-    let cid = doc.add_object(dictionary! {
+    let unicode = doc.add(stream(dict! {}, cmap.to_vec()));
+    let cid = doc.add(dict! {
         "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "TestVertical",
-        "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
-        "DW" => 1000, "DW2" => vec![Object::Integer(880), Object::Integer(-1000)], "CIDToGIDMap" => "Identity"
+        "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 },
+        "DW" => 1000, "DW2" => vec![Object::Int(880), Object::Int(-1000)], "CIDToGIDMap" => "Identity"
     });
-    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVertical", "Encoding" => "Identity-V", "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => unicode });
-    let content = doc.add_object(Stream::new(dictionary! {}, b"BT /F1 20 Tf 1 0 0 1 200 250 Tm <000100020003> Tj ET".to_vec()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVertical", "Encoding" => "Identity-V", "DescendantFonts" => vec![Object::Ref(cid)], "ToUnicode" => unicode });
+    let content = doc.add(stream(dict! {}, b"BT /F1 20 Tf 1 0 0 1 200 250 Tm <000100020003> Tj ET".to_vec()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     let text = extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap();
     assert_eq!(text.plain_text(), "日株式語");
@@ -976,37 +955,35 @@ fn tracked_vertical_latin(tc: f32, tz: f32) {
 /// embedded vertical CMap mapping codes to CIDs (`begincidchar` … `endcidchar`); `None` uses
 /// Identity-V.
 fn vertical_latin(widths: &[(i64, i64)], cmap: Option<&str>, content: &str) -> crate::text::PageText {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
+    let mut doc = Builder::new("1.7");
     let to_unicode = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /TestUnicode def /CMapType 2 def 1 begincodespacerange <0000> <FFFF> endcodespacerange 6 beginbfchar <0024> <0041> <0025> <0042> <0026> <0043> <0027> <0044> <0028> <0045> <0029> <0046> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
-    let unicode = doc.add_object(Stream::new(dictionary! {}, to_unicode.to_vec()));
-    let widths: Vec<Object> = widths.iter().flat_map(|&(cid, w)| [Object::Integer(cid), Object::Array(vec![Object::Integer(w)])]).collect();
-    let cid = doc.add_object(dictionary! {
+    let unicode = doc.add(stream(dict! {}, to_unicode.to_vec()));
+    let widths: Vec<Object> = widths.iter().flat_map(|&(cid, w)| [Object::Int(cid), Object::Array(vec![Object::Int(w)])]).collect();
+    let cid = doc.add(dict! {
         "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "TestVerticalLatin",
-        "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
-        "DW" => 1000, "W" => widths, "DW2" => vec![Object::Integer(880), Object::Integer(-1000)], "CIDToGIDMap" => "Identity"
+        "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 },
+        "DW" => 1000, "W" => widths, "DW2" => vec![Object::Int(880), Object::Int(-1000)], "CIDToGIDMap" => "Identity"
     });
     let encoding = match cmap {
         Some(body) => {
-            let stream = format!(
+            let cmap = format!(
                 "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> def /CMapName /TestCodes-V def /CMapType 1 def /WMode 1 def 1 begincodespacerange <0000> <FFFF> endcodespacerange {body} endcmap CMapName currentdict /CMap defineresource pop end end"
             );
-            Object::Reference(doc.add_object(Stream::new(
-                dictionary! { "Type" => "CMap", "CMapName" => "TestCodes-V", "WMode" => 1, "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 } },
-                stream.into_bytes(),
+            Object::Ref(doc.add(stream(
+                dict! { "Type" => "CMap", "CMapName" => "TestCodes-V", "WMode" => 1, "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 } },
+                cmap.into_bytes(),
             )))
         }
         None => Object::Name(b"Identity-V".to_vec()),
     };
-    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVerticalLatin", "Encoding" => encoding, "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => unicode });
-    let content = doc.add_object(Stream::new(dictionary! {}, content.as_bytes().to_vec()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(400), Object::Integer(500)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestVerticalLatin", "Encoding" => encoding, "DescendantFonts" => vec![Object::Ref(cid)], "ToUnicode" => unicode });
+    let content = doc.add(stream(dict! {}, content.as_bytes().to_vec()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(400), Object::Int(500)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap()
 }
@@ -1691,7 +1668,6 @@ fn runs_on_one_baseline_read_as_one_line_in_any_drawing_order() {
 /// `/ActualText` span, word gaps by `TJ` and `Td`, a hyphen at a line end, two columns, words drawn out of order,
 /// fake bold, invisible text, letter spacing and a line turned upwards.
 fn copy_test_page() -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
     let rows: [(&str, &str); 14] = [
         ("01", "BT /F2 14 Tf 90 {Y} Td (of\\200ce) Tj ET"),
         ("02", "BT /F3 14 Tf 90 {Y} Td (XEY) Tj ET"),
@@ -1719,27 +1695,27 @@ fn copy_test_page() -> Pdf {
                 _ => 0,
             };
     }
-    let mut doc = Document::with_version("1.7");
-    let helvetica = || dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => "WinAnsiEncoding" };
-    let f1 = doc.add_object(helvetica());
-    let differences = dictionary! { "Type" => "Encoding", "BaseEncoding" => "WinAnsiEncoding", "Differences" => vec![Object::Integer(128), Object::Name(b"fi".to_vec())] };
-    let f2 = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => differences });
+    let mut doc = Builder::new("1.7");
+    let helvetica = || dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => "WinAnsiEncoding" };
+    let f1 = doc.add(helvetica());
+    let differences =
+        dict! { "Type" => "Encoding", "BaseEncoding" => "WinAnsiEncoding", "Differences" => vec![Object::Int(128), Object::Name(b"fi".to_vec())] };
+    let f2 = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "Encoding" => differences });
     let cmap = "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /Test-UCS def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 3 beginbfchar <58> <004B> <45> <0045> <59> <0059> endbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
-    let to_unicode = doc.add_object(Stream::new(dictionary! {}, cmap.as_bytes().to_vec()));
+    let to_unicode = doc.add(stream(dict! {}, cmap.as_bytes().to_vec()));
     let mut f3 = helvetica();
     f3.set("ToUnicode", to_unicode);
-    let f3 = doc.add_object(f3);
-    let contents = doc.add_object(Stream::new(dictionary! {}, content.into_bytes()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! {
+    let f3 = doc.add(f3);
+    let contents = doc.add(stream(dict! {}, content.into_bytes()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! {
         "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
-        "Resources" => dictionary! { "Font" => dictionary! { "F1" => f1, "F2" => f2, "F3" => f3 } }, "Contents" => contents
+        "Resources" => dict! { "Font" => dict! { "F1" => f1, "F2" => f2, "F3" => f3 } }, "Contents" => contents
     });
-    doc.objects.insert(pages, dictionary! { "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1 }.into());
-    let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+    doc.set(pages, dict! { "Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1 });
+    let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => pages });
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -1763,26 +1739,24 @@ fn a_copied_page_reads_one_line_per_baseline_in_reading_order() {
 /// set up the edge of the page), still reads after the text instead of splitting a paragraph.
 #[test]
 fn a_turned_line_reads_in_place_inside_the_text_and_after_it_in_the_margin() {
-    use lopdf::{Document, Object, Stream, dictionary};
     let page = |before: &str, after: &str| {
-        let mut doc = Document::with_version("1.7");
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+        let mut doc = Builder::new("1.7");
+        let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
         let mut content = before.to_owned();
         for (k, word) in ["Alpha", "Beta", "Gamma", "Delta"].iter().enumerate() {
             content += &format!("BT /F1 12 Tf 72 {} Td ({word}) Tj ET\n", 700 - 30 * k);
         }
         content += after;
-        let contents = doc.add_object(Stream::new(dictionary! {}, content.into_bytes()));
-        let pages = doc.new_object_id();
-        let page = doc.add_object(dictionary! {
+        let contents = doc.add(stream(dict! {}, content.into_bytes()));
+        let pages = doc.new_id();
+        let page = doc.add(dict! {
             "Type" => "Page", "Parent" => pages, "MediaBox" => vec![0.into(), 0.into(), 612.into(), 792.into()],
-            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } }, "Contents" => contents
+            "Resources" => dict! { "Font" => dict! { "F1" => font } }, "Contents" => contents
         });
-        doc.objects.insert(pages, dictionary! { "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1 }.into());
-        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        doc.set(pages, dict! { "Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1 });
+        let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => pages });
         doc.trailer.set("Root", catalog);
-        let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).unwrap();
+        let bytes = doc.build();
         let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
         extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap().plain_text()
     };
@@ -2029,7 +2003,6 @@ fn tracked_text_keeps_letters_together() {
 
 #[test]
 fn toc_leaders_do_not_hide_word_gaps() {
-    use lopdf::{Document, Object, Stream, dictionary};
     for dots in [0, 5, 10, 20, 40, 60] {
         for (words, expected) in [
             ("(Was)-333(ist)-333(OTRS?)", "Was ist OTRS?"),
@@ -2037,21 +2010,20 @@ fn toc_leaders_do_not_hide_word_gaps() {
             ("(Neuen)-333(Zugang)-333(beantragen)", "Neuen Zugang beantragen"),
         ] {
             // The issue's LaTeX TJ spacing, without embedding the corpus PDF or a font asset.
-            let mut doc = Document::with_version("1.7");
-            let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Times-Roman" });
+            let mut doc = Builder::new("1.7");
+            let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Times-Roman" });
             let operators = format!("BT /F1 10 Tf 10 100 Td [{words}-441{}-1663(7)] TJ ET", "-500(.)".repeat(dots));
-            let content = doc.add_object(Stream::new(dictionary! {}, operators.into_bytes()));
-            let pages = doc.new_object_id();
-            let page = doc.add_object(dictionary! {
+            let content = doc.add(stream(dict! {}, operators.into_bytes()));
+            let pages = doc.new_id();
+            let page = doc.add(dict! {
                 "Type" => "Page", "Parent" => pages,
-                "MediaBox" => vec![0.into(), 0.into(), 800.into(), Object::Integer(200)],
-                "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } }, "Contents" => content
+                "MediaBox" => vec![0.into(), 0.into(), 800.into(), Object::Int(200)],
+                "Resources" => dict! { "Font" => dict! { "F1" => font } }, "Contents" => content
             });
-            doc.objects.insert(pages, dictionary! { "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1 }.into());
-            let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+            doc.set(pages, dict! { "Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1 });
+            let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => pages });
             doc.trailer.set("Root", catalog);
-            let mut bytes = Vec::new();
-            doc.save_to(&mut bytes).unwrap();
+            let bytes = doc.build();
             let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
             let text = extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap();
             assert_eq!(text.plain_text(), format!("{expected} {}7", ". ".repeat(dots)), "{dots} leader dots");
@@ -2311,7 +2283,6 @@ fn two_taken_back_spaces_on_a_line_each_stay_before_their_letter() {
 /// word, and the parentheses of "15(ב)(4)" read as before.
 #[test]
 fn issue_11656_layout_reads_whole_words() {
-    use lopdf::{Document, Object, Stream, dictionary};
     let shows: [(f32, f32, &str); 10] = [
         (
             386.83,
@@ -2353,26 +2324,23 @@ fn issue_11656_layout_reads_whole_words() {
         (683, &[621, 621, 685, 685, 362, 401, 730, 648, 662, 652]),
         (695, &[677, 569, 815, 709]),
     ];
-    let w: Vec<Object> = ranges
-        .iter()
-        .flat_map(|(first, widths)| [Object::Integer(*first), Object::Array(widths.iter().map(|&n| Object::Integer(n)).collect())])
-        .collect();
-    let mut doc = Document::with_version("1.7");
-    let unicode = doc.add_object(Stream::new(dictionary! {}, cmap.as_bytes().to_vec()));
-    let cid = doc.add_object(dictionary! {
+    let w: Vec<Object> =
+        ranges.iter().flat_map(|(first, widths)| [Object::Int(*first), Object::Array(widths.iter().map(|&n| Object::Int(n)).collect())]).collect();
+    let mut doc = Builder::new("1.7");
+    let unicode = doc.add(stream(dict! {}, cmap.as_bytes().to_vec()));
+    let cid = doc.add(dict! {
         "Type" => "Font", "Subtype" => "CIDFontType2", "BaseFont" => "TestHebrew",
-        "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
+        "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 },
         "DW" => 1000, "W" => w, "CIDToGIDMap" => "Identity"
     });
-    let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestHebrew", "Encoding" => "Identity-H", "DescendantFonts" => vec![Object::Reference(cid)], "ToUnicode" => unicode });
-    let content = doc.add_object(Stream::new(dictionary! {}, ops.into_bytes()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(612), Object::Integer(792)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestHebrew", "Encoding" => "Identity-H", "DescendantFonts" => vec![Object::Ref(cid)], "ToUnicode" => unicode });
+    let content = doc.add(stream(dict! {}, ops.into_bytes()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(612), Object::Int(792)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let text = extract_page(&Pdf::new(std::sync::Arc::new(bytes)).unwrap(), 0, &InterpreterSettings::default()).unwrap();
     let plain = text.plain_text();
     let lines: Vec<&str> = plain.lines().map(str::trim).collect();
@@ -2438,18 +2406,16 @@ fn words_and_lines_around_a_glyph() {
 
 /// A 400 × 400 page drawing `ops` with Helvetica as /F1 and Courier as /F2.
 fn text_page(ops: &str) -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
-    let helvetica = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
-    let courier = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier" });
-    let content = doc.add_object(Stream::new(dictionary! {}, ops.as_bytes().to_vec()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(400), Object::Integer(400)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => helvetica, "F2" => courier}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let mut doc = Builder::new("1.7");
+    let helvetica = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+    let courier = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Courier" });
+    let content = doc.add(stream(dict! {}, ops.as_bytes().to_vec()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(400), Object::Int(400)], "Resources" => dict! {"Font" => dict! {"F1" => helvetica, "F2" => courier}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -3343,29 +3309,26 @@ fn vertical_lines_keep_reading_order() {
 /// An embedded TrueType font with no `/Encoding`, flagged `flags`, its `/ToUnicode` (if
 /// any) mapping only printable ASCII, as OCR engines write the text layer of a scan.
 fn ocr_layer_text(flags: i64, ascii_to_unicode: bool) -> String {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
-    let program = doc.add_object(Stream::new(dictionary! {}, include_bytes!("../../../../assets/fonts/Inter-Regular.ttf").to_vec()));
-    let descriptor =
-        doc.add_object(dictionary! { "Type" => "FontDescriptor", "FontName" => "Inter-Regular", "Flags" => flags, "FontFile2" => program });
-    let mut font = dictionary! { "Type" => "Font", "Subtype" => "TrueType", "BaseFont" => "Inter-Regular", "FontDescriptor" => descriptor };
+    let mut doc = Builder::new("1.7");
+    let program = doc.add(stream(dict! {}, include_bytes!("../../../../assets/fonts/Inter-Regular.ttf").to_vec()));
+    let descriptor = doc.add(dict! { "Type" => "FontDescriptor", "FontName" => "Inter-Regular", "Flags" => flags, "FontFile2" => program });
+    let mut font = dict! { "Type" => "Font", "Subtype" => "TrueType", "BaseFont" => "Inter-Regular", "FontDescriptor" => descriptor };
     if ascii_to_unicode {
         let cmap = b"/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Ascii def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <20> <7E> <0020> endbfrange endcmap CMapName currentdict /CMap defineresource pop end end";
-        font.set("ToUnicode", doc.add_object(Stream::new(dictionary! {}, cmap.to_vec())));
+        font.set("ToUnicode", doc.add(stream(dict! {}, cmap.to_vec())));
     }
-    let font = doc.add_object(font);
+    let font = doc.add(font);
     // WinAnsi bytes: "Rückfragen für Überhitzungsschutz: können, weiß, Café".
     let mut ops = b"BT /F1 14 Tf 1 0 0 1 20 200 Tm (".to_vec();
     ops.extend_from_slice(b"R\xfcckfragen f\xfcr \xdcberhitzungsschutz: k\xf6nnen, wei\xdf, Caf\xe9");
     ops.extend_from_slice(b") Tj ET");
-    let content = doc.add_object(Stream::new(dictionary! {}, ops));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(400), Object::Integer(400)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let content = doc.add(stream(dict! {}, ops));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(400), Object::Int(400)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap().plain_text()
 }
@@ -3610,7 +3573,6 @@ fn paragraph_selection_includes_lines_with_footnote_references() {
 
 #[test]
 fn text_outside_the_crop_box_is_clipped() {
-    use lopdf::{Document, Object, Stream, dictionary};
     let ops = [
         "BT /F1 12 Tf 1 0 0 1 100 200 Tm (Inside crop) Tj ET",
         "BT /F1 12 Tf 1 0 0 1 100 150 Tm /Span <</ActualText (ActualIn)>> BDC (in) Tj EMC ET",
@@ -3626,25 +3588,24 @@ fn text_outside_the_crop_box_is_clipped() {
     .join("\n");
     for rotate in [0, 90, 180, 270] {
         for unit in [1, 2] {
-            let mut doc = Document::with_version("1.7");
-            let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
-            let content = doc.add_object(Stream::new(dictionary! {}, ops.as_bytes().to_vec()));
-            let pages = doc.new_object_id();
-            let page = doc.add_object(dictionary! {
+            let mut doc = Builder::new("1.7");
+            let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+            let content = doc.add(stream(dict! {}, ops.as_bytes().to_vec()));
+            let pages = doc.new_id();
+            let page = doc.add(dict! {
                 "Type" => "Page",
                 "Parent" => pages,
-                "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(400), Object::Integer(400)],
-                "CropBox" => vec![Object::Integer(50), Object::Integer(60), Object::Integer(350), Object::Integer(340)],
+                "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(400), Object::Int(400)],
+                "CropBox" => vec![Object::Int(50), Object::Int(60), Object::Int(350), Object::Int(340)],
                 "Rotate" => rotate,
                 "UserUnit" => unit,
-                "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+                "Resources" => dict! { "Font" => dict! { "F1" => font } },
                 "Contents" => content,
             });
-            doc.objects.insert(pages, dictionary! { "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1 }.into());
-            let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+            doc.set(pages, dict! { "Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1 });
+            let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => pages });
             doc.trailer.set("Root", catalog);
-            let mut bytes = Vec::new();
-            doc.save_to(&mut bytes).unwrap();
+            let bytes = doc.build();
             let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
             let text = extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap();
             assert_eq!(text.plain_text(), "Inside crop\nActualIn\nKeptSpan\nA", "rotate={rotate} unit={unit}");
@@ -3661,26 +3622,25 @@ fn text_outside_the_crop_box_is_clipped() {
     // (vendored hayro-syntax patch 38): the visible region is the MediaBox, as on a page without
     // a CropBox, not a region of no area.
     let text_with = |crop: Option<[i64; 4]>| {
-        let mut doc = Document::with_version("1.7");
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
-        let content = doc.add_object(Stream::new(dictionary! {}, ops.as_bytes().to_vec()));
-        let pages = doc.new_object_id();
-        let mut page = dictionary! {
+        let mut doc = Builder::new("1.7");
+        let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+        let content = doc.add(stream(dict! {}, ops.as_bytes().to_vec()));
+        let pages = doc.new_id();
+        let mut page = dict! {
             "Type" => "Page",
             "Parent" => pages,
-            "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(400), Object::Integer(400)],
-            "Resources" => dictionary! { "Font" => dictionary! { "F1" => font } },
+            "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(400), Object::Int(400)],
+            "Resources" => dict! { "Font" => dict! { "F1" => font } },
             "Contents" => content,
         };
         if let Some(crop) = crop {
-            page.set("CropBox", crop.map(Object::Integer).to_vec());
+            page.set("CropBox", crop.map(Object::Int).to_vec());
         }
-        let page = doc.add_object(page);
-        doc.objects.insert(pages, dictionary! { "Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1 }.into());
-        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        let page = doc.add(page);
+        doc.set(pages, dict! { "Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1 });
+        let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => pages });
         doc.trailer.set("Root", catalog);
-        let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).unwrap();
+        let bytes = doc.build();
         let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
         extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap().plain_text()
     };
@@ -3696,7 +3656,6 @@ fn text_outside_the_crop_box_is_clipped() {
 /// base shifted by `mark_dx` points (a mark-positioning offset), words 260 units apart, with a space glyph or
 /// without one.
 fn one_glyph_per_show(text: &str, mark_dx: f32, space_glyphs: bool) -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
     let is_mark = |c: char| unicode_bidi::bidi_class(c) == unicode_bidi::BidiClass::NSM;
     let mut chars: Vec<char> = Vec::new();
     for c in text.chars() {
@@ -3728,28 +3687,27 @@ fn one_glyph_per_show(text: &str, mark_dx: f32, space_glyphs: bool) -> Pdf {
             600
         }
     };
-    let widths: Vec<Object> = chars.iter().map(|&c| Object::Integer(width(c))).collect();
+    let widths: Vec<Object> = chars.iter().map(|&c| Object::Int(width(c))).collect();
     let pairs: String = chars.iter().map(|&c| format!("<{:02X}> <{:04X}>\n", code(c), u32::from(c))).collect();
     let cmap = format!(
         "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange {} beginbfchar\n{pairs}endbfchar endcmap CMapName currentdict /CMap defineresource pop end end",
         chars.len()
     );
-    let mut doc = Document::with_version("1.7");
-    let unicode = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
-    let mut differences = vec![Object::Integer(0x21)];
+    let mut doc = Builder::new("1.7");
+    let unicode = doc.add(stream(dict! {}, cmap.into_bytes()));
+    let mut differences = vec![Object::Int(0x21)];
     differences.extend(chars.iter().map(|_| Object::Name(b"a".to_vec())));
-    let font = doc.add_object(dictionary! {
+    let font = doc.add(dict! {
         "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "FirstChar" => 0x21, "LastChar" => 0x20 + chars.len() as i64,
-        "Widths" => widths, "Encoding" => dictionary! { "Type" => "Encoding", "Differences" => differences }, "ToUnicode" => unicode
+        "Widths" => widths, "Encoding" => dict! { "Type" => "Encoding", "Differences" => differences }, "ToUnicode" => unicode
     });
-    let content = doc.add_object(Stream::new(dictionary! {}, ops.into_bytes()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(600), Object::Integer(400)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let content = doc.add(stream(dict! {}, ops.into_bytes()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(600), Object::Int(400)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -3824,7 +3782,6 @@ fn a_mark_in_a_zero_width_run_follows_its_letter() {
 /// and spaces included, as a font whose `/Widths` give a mark an advance of its own draws it: each mark moves the pen,
 /// and the next letter starts right at the mark's box.
 fn one_show_string(text: &str, width: i64) -> Pdf {
-    use lopdf::{Document, Object, Stream, dictionary};
     let mut chars: Vec<char> = Vec::new();
     for c in text.chars() {
         if !chars.contains(&c) {
@@ -3834,28 +3791,27 @@ fn one_show_string(text: &str, width: i64) -> Pdf {
     let code = |c: char| 0x21 + chars.iter().position(|&k| k == c).unwrap();
     let codes: String = text.chars().map(|c| format!("{:02X}", code(c))).collect();
     let ops = format!("BT /F1 14 Tf 20 220 Td <{codes}> Tj ET");
-    let widths: Vec<Object> = chars.iter().map(|_| Object::Integer(width)).collect();
+    let widths: Vec<Object> = chars.iter().map(|_| Object::Int(width)).collect();
     let pairs: String = chars.iter().map(|&c| format!("<{:02X}> <{:04X}>\n", code(c), u32::from(c))).collect();
     let cmap = format!(
         "/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def /CMapName /T def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange {} beginbfchar\n{pairs}endbfchar endcmap CMapName currentdict /CMap defineresource pop end end",
         chars.len()
     );
-    let mut doc = Document::with_version("1.7");
-    let unicode = doc.add_object(Stream::new(dictionary! {}, cmap.into_bytes()));
-    let mut differences = vec![Object::Integer(0x21)];
+    let mut doc = Builder::new("1.7");
+    let unicode = doc.add(stream(dict! {}, cmap.into_bytes()));
+    let mut differences = vec![Object::Int(0x21)];
     differences.extend(chars.iter().map(|_| Object::Name(b"a".to_vec())));
-    let font = doc.add_object(dictionary! {
+    let font = doc.add(dict! {
         "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica", "FirstChar" => 0x21, "LastChar" => 0x20 + chars.len() as i64,
-        "Widths" => widths, "Encoding" => dictionary! { "Type" => "Encoding", "Differences" => differences }, "ToUnicode" => unicode
+        "Widths" => widths, "Encoding" => dict! { "Type" => "Encoding", "Differences" => differences }, "ToUnicode" => unicode
     });
-    let content = doc.add_object(Stream::new(dictionary! {}, ops.into_bytes()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(600), Object::Integer(400)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let content = doc.add(stream(dict! {}, ops.into_bytes()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(600), Object::Int(400)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     Pdf::new(std::sync::Arc::new(bytes)).unwrap()
 }
 
@@ -3884,9 +3840,8 @@ fn japan1_page(encoding: &str, descendant: &str, to_unicode: Option<&[u8]>, code
 
 /// [`japan1_page`] for the character collection `(registry, ordering)`.
 fn collection_page(collection: (&str, &str), encoding: &str, descendant: &str, to_unicode: Option<&[u8]>, codes: &str) -> String {
-    use lopdf::{Document, Object, Stream, dictionary};
     let (registry, ordering) = collection;
-    let mut doc = Document::with_version("1.7");
+    let mut doc = Builder::new("1.7");
     let (key, program): (&str, Vec<u8>) = if descendant == "CIDFontType0" {
         let (data, _) = (InterpreterSettings::default().font_resolver)(&craft_pdf::interpret::font::FontQuery::Standard(
             craft_pdf::interpret::font::StandardFont::Courier,
@@ -3896,30 +3851,29 @@ fn collection_page(collection: (&str, &str), encoding: &str, descendant: &str, t
     } else {
         ("FontFile2", include_bytes!("../../../../assets/fonts/Inter-Regular.ttf").to_vec())
     };
-    let mut file = dictionary! {};
+    let mut file = dict! {};
     if descendant == "CIDFontType0" {
-        file.set("Subtype", "CIDFontType0C");
+        file.set("Subtype", Object::name("CIDFontType0C"));
     }
-    let program = doc.add_object(Stream::new(file, program));
-    let descriptor = doc.add_object(dictionary! { "Type" => "FontDescriptor", "FontName" => "TestJapan1", "Flags" => 4, key => program });
-    let cid = doc.add_object(dictionary! {
+    let program = doc.add(stream(file, program));
+    let descriptor = doc.add(dict! { "Type" => "FontDescriptor", "FontName" => "TestJapan1", "Flags" => 4, key => program });
+    let cid = doc.add(dict! {
         "Type" => "Font", "Subtype" => descendant, "BaseFont" => "TestJapan1",
-        "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal(registry), "Ordering" => Object::string_literal(ordering), "Supplement" => 6 },
+        "CIDSystemInfo" => dict! { "Registry" => string(registry), "Ordering" => string(ordering), "Supplement" => 6 },
         "FontDescriptor" => descriptor, "DW" => 1000, "CIDToGIDMap" => "Identity"
     });
-    let mut font = dictionary! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestJapan1", "Encoding" => encoding, "DescendantFonts" => vec![Object::Reference(cid)] };
+    let mut font = dict! { "Type" => "Font", "Subtype" => "Type0", "BaseFont" => "TestJapan1", "Encoding" => encoding, "DescendantFonts" => vec![Object::Ref(cid)] };
     if let Some(cmap) = to_unicode {
-        font.set("ToUnicode", doc.add_object(Stream::new(dictionary! {}, cmap.to_vec())));
+        font.set("ToUnicode", doc.add(stream(dict! {}, cmap.to_vec())));
     }
-    let font = doc.add_object(font);
-    let content = doc.add_object(Stream::new(dictionary! {}, format!("BT /F1 20 Tf 1 0 0 1 20 250 Tm <{codes}> Tj ET").into_bytes()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(300), Object::Integer(300)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let font = doc.add(font);
+    let content = doc.add(stream(dict! {}, format!("BT /F1 20 Tf 1 0 0 1 20 250 Tm <{codes}> Tj ET").into_bytes()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(300), Object::Int(300)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap().plain_text()
 }
@@ -4001,35 +3955,33 @@ fn a_tounicode_bf_entry_wins_over_a_cid_entry_for_the_same_code() {
 /// [`a_tounicode_bf_entry_wins_over_a_cid_entry_for_the_same_code`] read: four codes in a Type 0 font
 /// (Inter, Identity-H) whose `/ToUnicode` is `cmap`.
 fn cid_range_to_unicode_text(cmap: &[u8]) -> String {
-    use lopdf::{Document, Object, Stream, dictionary};
-    let mut doc = Document::with_version("1.7");
-    let program = doc.add_object(Stream::new(dictionary! {}, include_bytes!("../../../../assets/fonts/Inter-Regular.ttf").to_vec()));
-    let descriptor = doc.add_object(dictionary! { "Type" => "FontDescriptor", "FontName" => "Inter-Regular", "Flags" => 4, "FontFile2" => program });
-    let cid_font = doc.add_object(dictionary! {
+    let mut doc = Builder::new("1.7");
+    let program = doc.add(stream(dict! {}, include_bytes!("../../../../assets/fonts/Inter-Regular.ttf").to_vec()));
+    let descriptor = doc.add(dict! { "Type" => "FontDescriptor", "FontName" => "Inter-Regular", "Flags" => 4, "FontFile2" => program });
+    let cid_font = doc.add(dict! {
         "Type" => "Font",
         "Subtype" => "CIDFontType2",
         "BaseFont" => "Inter-Regular",
-        "CIDSystemInfo" => dictionary! { "Registry" => Object::string_literal("Adobe"), "Ordering" => Object::string_literal("Identity"), "Supplement" => 0 },
+        "CIDSystemInfo" => dict! { "Registry" => string("Adobe"), "Ordering" => string("Identity"), "Supplement" => 0 },
         "FontDescriptor" => descriptor,
         "CIDToGIDMap" => "Identity",
     });
-    let to_unicode = doc.add_object(Stream::new(dictionary! {}, cmap.to_vec()));
-    let font = doc.add_object(dictionary! {
+    let to_unicode = doc.add(stream(dict! {}, cmap.to_vec()));
+    let font = doc.add(dict! {
         "Type" => "Font",
         "Subtype" => "Type0",
         "BaseFont" => "Inter-Regular",
         "Encoding" => "Identity-H",
-        "DescendantFonts" => vec![Object::Reference(cid_font)],
+        "DescendantFonts" => vec![Object::Ref(cid_font)],
         "ToUnicode" => to_unicode,
     });
-    let content = doc.add_object(Stream::new(dictionary! {}, b"BT /F1 20 Tf 20 200 Td <0001000200030004> Tj ET".to_vec()));
-    let pages = doc.new_object_id();
-    let page = doc.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Integer(0), Object::Integer(0), Object::Integer(400), Object::Integer(400)], "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content });
-    doc.objects.insert(pages, dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1}.into());
-    let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+    let content = doc.add(stream(dict! {}, b"BT /F1 20 Tf 20 200 Td <0001000200030004> Tj ET".to_vec()));
+    let pages = doc.new_id();
+    let page = doc.add(dict! { "Type" => "Page", "Parent" => pages, "MediaBox" => vec![Object::Int(0), Object::Int(0), Object::Int(400), Object::Int(400)], "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content });
+    doc.set(pages, dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1});
+    let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
     doc.trailer.set("Root", catalog);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).unwrap();
+    let bytes = doc.build();
     let pdf = Pdf::new(std::sync::Arc::new(bytes)).unwrap();
     extract_page(&pdf, 0, &InterpreterSettings::default()).unwrap().plain_text().trim().to_string()
 }
@@ -4044,34 +3996,31 @@ fn cid_range_to_unicode_text(cmap: &[u8]) -> String {
 /// through to the default as an own one does.
 #[test]
 fn text_on_a_page_whose_box_has_no_area_is_extracted() {
-    use lopdf::{Document, Object, Stream, dictionary};
     type Boxes = &'static [(&'static str, [i64; 4])];
     /// (case, inherited boxes, the page's own boxes, where the word goes, expected size).
     type Case = (&'static str, Boxes, Boxes, (i64, i64), (u32, u32));
     /// A one-page document whose `/Pages` node carries `inherited`, and whose page carries `own`
     /// and draws "Boxed" at `(x, y)` in Helvetica 30 pt.
     fn boxed(inherited: Boxes, own: Boxes, (x, y): (i64, i64)) -> Vec<u8> {
-        let rect = |r: &[i64; 4]| r.iter().map(|v| Object::Integer(*v)).collect::<Vec<_>>();
-        let mut doc = Document::with_version("1.7");
-        let font = doc.add_object(dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
-        let pages = doc.new_object_id();
+        let rect = |r: &[i64; 4]| r.iter().map(|v| Object::Int(*v)).collect::<Vec<_>>();
+        let mut doc = Builder::new("1.7");
+        let font = doc.add(dict! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => "Helvetica" });
+        let pages = doc.new_id();
         let ops = format!("BT /F1 30 Tf {x} {y} Td (Boxed) Tj ET");
-        let content = doc.add_object(Stream::new(dictionary! {}, ops.into_bytes()));
-        let mut page = dictionary! { "Type" => "Page", "Parent" => pages, "Resources" => dictionary! {"Font" => dictionary! {"F1" => font}}, "Contents" => content };
+        let content = doc.add(stream(dict! {}, ops.into_bytes()));
+        let mut page = dict! { "Type" => "Page", "Parent" => pages, "Resources" => dict! {"Font" => dict! {"F1" => font}}, "Contents" => content };
         for (key, r) in own {
             page.set(*key, rect(r));
         }
-        let page = doc.add_object(page);
-        let mut node = dictionary! {"Type" => "Pages", "Kids" => vec![Object::Reference(page)], "Count" => 1};
+        let page = doc.add(page);
+        let mut node = dict! {"Type" => "Pages", "Kids" => vec![Object::Ref(page)], "Count" => 1};
         for (key, r) in inherited {
             node.set(*key, rect(r));
         }
-        doc.objects.insert(pages, node.into());
-        let catalog = doc.add_object(dictionary! {"Type" => "Catalog", "Pages" => pages});
+        doc.set(pages, node);
+        let catalog = doc.add(dict! {"Type" => "Catalog", "Pages" => pages});
         doc.trailer.set("Root", catalog);
-        let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).unwrap();
-        bytes
+        doc.build()
     }
     // US Letter (612 × 792 pt, hayro-syntax patch 44) covers 612 × 792 device pixels at scale 1.
     const LETTER_PX: (u32, u32) = (612, 792);

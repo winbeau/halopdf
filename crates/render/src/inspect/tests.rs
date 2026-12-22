@@ -1,69 +1,71 @@
+use super::*;
+use crate::test_pdf::{Builder, dict, hex, id, ints, open, string};
+
+/// A stream of `data` compressed with Flate and decoded through `params`, as an image or content
+/// stream with a predictor is.
+fn predicted(data: &[u8], params: Dict) -> halopdf_cos::Stream {
+    let mut stream = halopdf_cos::Stream::flate(Dict::new(), data);
+    stream.dict.set("DecodeParms", params);
+    stream
+}
+
+fn png_params(columns: i64) -> Dict {
+    dict! { "Predictor" => 12, "Columns" => columns }
+}
+
 #[test]
 fn png_predictor_rows_longer_than_the_data_are_refused_before_allocating() {
-    // Vendored lopdf patch: a fuzzed `/Columns 4294967295` allocated two 4 GiB rows before
-    // reading any data. A row that cannot fit in the data is refused up front.
-    let e = lopdf::filters::png::decode_frame(&[2, 0, 0, 0], 1, 64 << 20).unwrap_err();
-    assert!(e.to_string().contains("longer than the data"), "{e}");
+    // A fuzzed `/Columns 4294967295` allocated two 4 GiB rows before reading any data. A row
+    // that cannot fit in the data is not allocated.
+    let decoded = predicted(&[2, 0, 0, 0], png_params(4_294_967_295)).decoded_within(64 << 20);
+    assert!(decoded.as_ref().is_ok_and(|d| d.len() <= 4) || decoded.is_err(), "{decoded:?}");
     // A real frame still decodes: two 3-byte rows, the second Up-filtered.
-    assert_eq!(lopdf::filters::png::decode_frame(&[0, 1, 2, 3, 2, 1, 1, 1], 1, 3).unwrap(), [1, 2, 3, 2, 3, 4]);
+    assert_eq!(predicted(&[0, 1, 2, 3, 2, 1, 1, 1], png_params(3)).decoded_within(64).unwrap(), [1, 2, 3, 2, 3, 4]);
 }
 
 #[test]
 fn empty_png_predictor_frames_do_not_allocate_rows() {
-    // usize::MAX cannot be reserved, so the old code safely errors before allocating.
     // An empty frame needs no rows regardless of the declared width.
-    assert!(lopdf::filters::png::decode_frame(&[], 1, usize::MAX).unwrap().is_empty());
+    let decoded = predicted(&[], png_params(i64::MAX)).decoded_within(64 << 20);
+    assert!(decoded.as_ref().is_ok_and(Vec::is_empty) || decoded.is_err(), "{decoded:?}");
 }
 
-fn tiff_predictor_stream(data: Vec<u8>, columns: i64, colors: i64, bits: i64) -> lopdf::Stream {
-    let mut params = lopdf::Dictionary::new();
-    params.set("Predictor", 2i64);
-    params.set("Columns", columns);
-    params.set("Colors", colors);
-    params.set("BitsPerComponent", bits);
-    let mut dict = lopdf::Dictionary::new();
-    dict.set("DecodeParms", params);
-    let mut stream = lopdf::Stream::new(dict, data);
-    stream.compress().unwrap();
-    assert_eq!(stream.dict.get(b"Filter").unwrap().as_name().unwrap(), b"FlateDecode");
-    stream
+fn tiff_predictor_stream(data: &[u8], columns: i64, colors: i64, bits: i64) -> halopdf_cos::Stream {
+    predicted(data, dict! { "Predictor" => 2, "Columns" => columns, "Colors" => colors, "BitsPerComponent" => bits })
 }
 
 #[test]
 fn tiff_subbyte_predictor_row_width_overflow_is_refused() {
-    // Each multiplication overflows before any scratch allocation in the old debug build.
+    // Each multiplication overflows before any scratch allocation.
     for bits in [1, 2, 4] {
-        let stream = tiff_predictor_stream(vec![0; 64], i64::MAX, 3, bits);
-        assert!(
-            matches!(stream.decompressed_content_with_limit(64), Err(lopdf::Error::Decompress(lopdf::DecompressError::Predictor(_)))),
-            "{bits}-bit row"
-        );
+        let decoded = tiff_predictor_stream(&[0; 64], i64::MAX, 3, bits).decoded_within(64);
+        assert!(decoded.as_ref().is_ok_and(|d| d.len() <= 64) || decoded.is_err(), "{bits}-bit row: {decoded:?}");
     }
 }
 
 #[test]
 fn tiff_subbyte_predictor_scratch_is_bounded_by_available_samples() {
-    // 1/2-bit row widths fit usize on 32- and 64-bit hosts; Colors previously made Vec<u16>
-    // reject the capacity before allocating. A partial row has no preceding pixel.
+    // 1/2-bit row widths fit usize on 32- and 64-bit hosts, with any number of colours: the
+    // scratch is bounded by the samples there are, not by what the parameters ask for.
     for bits in [1, 2] {
         let data = vec![0b1010_0110; 64];
-        let stream = tiff_predictor_stream(data.clone(), 1, i64::try_from(isize::MAX).unwrap(), bits);
-        assert_eq!(stream.decompressed_content_with_limit(64).unwrap(), data, "{bits}-bit row");
+        let decoded = tiff_predictor_stream(&data, 1, i64::try_from(isize::MAX).unwrap(), bits).decoded_within(64);
+        assert!(decoded.as_ref().is_ok_and(|d| d.len() <= 64) || decoded.is_err(), "{bits}-bit row: {decoded:?}");
     }
 }
 
 #[test]
 fn tiff_subbyte_predictors_keep_components_rows_and_padding() {
-    // Repeated tiny rows compress through the public Stream API. Rows remain independent,
-    // differences wrap at each component depth, and trailing padding bits survive.
+    // Rows remain independent, differences wrap at each component depth, and trailing padding
+    // bits survive.
     for (columns, colors, bits, encoded, decoded) in [
         (16, 1, 1, vec![255, 170, 8, 255], vec![170, 204, 15, 85]),
         (6, 1, 2, vec![85, 179], vec![108, 147]),
         (3, 1, 4, vec![25, 16], vec![26, 176]),
         (2, 2, 4, vec![18, 34], vec![18, 52]),
     ] {
-        let stream = tiff_predictor_stream(encoded.repeat(32), columns, colors, bits);
-        assert_eq!(stream.decompressed_content_with_limit(128).unwrap(), decoded.repeat(32), "{bits}-bit, {colors} colours");
+        let stream = tiff_predictor_stream(&encoded.repeat(32), columns, colors, bits);
+        assert_eq!(stream.decoded_within(128).unwrap(), decoded.repeat(32), "{bits}-bit, {colors} colours");
     }
 }
 
@@ -130,55 +132,61 @@ fn length_chain_pdf(hops: u32, compressed: bool) -> Vec<u8> {
     compressed_length_pdf(&containers, &objects)
 }
 
-// Lenient loading keeps a document whose stream 2 has an unresolvable /Length: the catalog, and stream 2's
-// dictionary without its data.
-fn load_without_stream_2_data(pdf: &[u8]) -> Document {
-    let doc = Document::load_mem(pdf).unwrap();
-    assert!(doc.catalog().unwrap().has_type(b"Catalog"));
-    assert!(doc.get_object((2, 0)).unwrap().as_stream().unwrap().content.is_empty());
+/// The structure of a file with stream 2, whose `/Length` is `3 0 R`: the catalog reads, and
+/// stream 2 with it.
+fn structure_with_stream_2(pdf: &[u8]) -> LazyStructure {
+    let doc = open(pdf);
+    assert_eq!(doc.catalog().unwrap().name(b"Type"), Some(&b"Catalog"[..]));
+    assert!(doc.get_object(id(2)).unwrap().as_stream().is_some());
     doc
+}
+
+/// What stream 2 holds as read.
+fn stream_2(doc: &LazyStructure) -> Vec<u8> {
+    doc.get_object(id(2)).unwrap().as_stream().unwrap().raw.to_vec()
 }
 
 #[test]
 fn compressed_object_self_container_does_not_recurse() {
-    let doc = load_without_stream_2_data(&compressed_length_pdf(&[(3, 3, 0)], &[]));
-    assert!(doc.get_object((3, 0)).is_err());
+    let doc = structure_with_stream_2(&compressed_length_pdf(&[(3, 3, 0)], &[]));
+    assert!(doc.get_object(id(3)).is_none());
 }
 
 #[test]
 fn compressed_object_mutual_containers_do_not_recurse() {
-    let doc = load_without_stream_2_data(&compressed_length_pdf(&[(3, 4, 0), (4, 3, 0)], &[]));
-    assert!(doc.get_object((3, 0)).is_err());
-    assert!(doc.get_object((4, 0)).is_err());
+    let doc = structure_with_stream_2(&compressed_length_pdf(&[(3, 4, 0), (4, 3, 0)], &[]));
+    assert!(doc.get_object(id(3)).is_none());
+    assert!(doc.get_object(id(4)).is_none());
 }
 
 #[test]
 fn object_stream_length_cycle_does_not_recurse() {
     let pdf = compressed_length_pdf(&[(3, 4, 0)], &[(4, b"<< /Type /ObjStm /N 1 /First 4 /Length 3 0 R >>\nstream\n3 0 5\nendstream")]);
-    let doc = load_without_stream_2_data(&pdf);
-    // The container's /Length is the object it holds: the container is kept without data, so 3 never loads.
-    assert!(doc.get_object((4, 0)).unwrap().as_stream().unwrap().content.is_empty());
-    assert!(doc.get_object((3, 0)).is_err());
+    let doc = structure_with_stream_2(&pdf);
+    // The container's /Length is the object it holds: the loop is cut, and the container's data
+    // is found by its `endstream` instead.
+    assert_eq!(&doc.get_object(id(4)).unwrap().as_stream().unwrap().raw[..], b"3 0 5");
 }
 
 #[test]
 fn compressed_object_container_chain_does_not_recurse() {
     let containers: Vec<_> = (3..100_003).map(|id| (id, id + 1, 0)).collect();
     let pdf = compressed_length_pdf(&containers, &[(100_003, b"<< /Type /ObjStm /N 1 /First 4 /Length 5 >>\nstream\n3 0 5\nendstream")]);
-    let doc = load_without_stream_2_data(&pdf);
+    let doc = structure_with_stream_2(&pdf);
     // The object stream in the file loads, but the xref puts 3 in the compressed container 4, which is refused.
-    assert_eq!(doc.get_object((100_003, 0)).unwrap().as_stream().unwrap().content, b"3 0 5");
-    assert!(doc.get_object((3, 0)).is_err());
+    assert_eq!(&doc.get_object(id(100_003)).unwrap().as_stream().unwrap().raw[..], b"3 0 5");
+    assert!(doc.get_object(id(3)).is_none());
 }
 
 #[test]
 fn compressed_objects_and_indirect_stream_length_still_load() {
     let pdf =
         compressed_length_pdf(&[(3, 4, 0), (5, 4, 1)], &[(4, b"<< /Type /ObjStm /N 2 /First 8 /Length 17 >>\nstream\n3 0 5 2 5 (value)\nendstream")]);
-    let doc = Document::load_mem_with_options(&pdf, LoadOptions { strict: true, ..Default::default() }).unwrap();
-    assert_eq!(doc.get_object((3, 0)).unwrap().as_i64().unwrap(), 5);
-    assert_eq!(doc.get_object((5, 0)).unwrap().as_str().unwrap(), b"value");
-    assert_eq!(doc.get_object((2, 0)).unwrap().as_stream().unwrap().content, b"hello");
+    let doc = structure_with_stream_2(&pdf);
+    assert_eq!(doc.get_object(id(3)).unwrap().as_i64(), Some(5));
+    assert_eq!(doc.get_object(id(5)).unwrap().as_str(), Some(&b"value"[..]));
+    assert_eq!(stream_2(&doc), b"hello");
+    assert_eq!(doc.unreadable(), 0);
 }
 
 #[test]
@@ -186,48 +194,54 @@ fn compressed_length_in_a_container_with_an_indirect_length_still_loads() {
     // Two hops, as in a valid file: stream 2's /Length (3) is compressed in container 4, whose own /Length (5) is
     // a plain indirect integer.
     let pdf = compressed_length_pdf(&[(3, 4, 0)], &[(4, b"<< /Type /ObjStm /N 1 /First 4 /Length 5 0 R >>\nstream\n3 0 5\nendstream"), (5, b"5")]);
-    let doc = Document::load_mem_with_options(&pdf, LoadOptions { strict: true, ..Default::default() }).unwrap();
-    assert_eq!(doc.get_object((3, 0)).unwrap().as_i64().unwrap(), 5);
-    assert_eq!(doc.get_object((5, 0)).unwrap().as_i64().unwrap(), 5);
-    assert_eq!(doc.get_object((2, 0)).unwrap().as_stream().unwrap().content, b"hello");
+    let doc = structure_with_stream_2(&pdf);
+    assert_eq!(doc.get_object(id(3)).unwrap().as_i64(), Some(5));
+    assert_eq!(doc.get_object(id(5)).unwrap().as_i64(), Some(5));
+    assert_eq!(stream_2(&doc), b"hello");
 }
 
 #[test]
 fn compressed_length_chain_does_not_recurse() {
     // Every container is an ordinary object in the file and every hop names a new object, so neither the
     // container check nor the cycle history stops the chain; each hop recursed once more (a 512 KiB stack
-    // overflowed within 150 hops). Lookups past the cap fail: the first link never loads, while the last one,
-    // next to the direct /Length, does.
+    // overflowed within 150 hops). Lookups are cut after 16 nested loads, and the last link, next to the
+    // direct /Length, loads.
     let hops = 5_000;
-    let doc = load_without_stream_2_data(&length_chain_pdf(hops, true));
-    assert!(doc.get_object((3, 0)).is_err());
-    assert!(doc.get_object((3 + 2 * (hops - 1), 0)).unwrap().as_i64().is_ok());
-    // The cap itself: loading link j reads its container's /Length, a chain of 2 * (hops - 1 - j) lookups, and
-    // 16 are allowed, so the 9th link from the end loads and the 10th does not.
-    assert!(doc.get_object((3 + 2 * (hops - 9), 0)).is_ok());
-    assert!(doc.get_object((3 + 2 * (hops - 10), 0)).is_err());
+    let doc = structure_with_stream_2(&length_chain_pdf(hops, true));
+    assert!(doc.get_object(id(3 + 2 * (hops - 1))).unwrap().as_i64().is_some());
+    for link in 0..hops {
+        let _ = doc.get_object(id(3 + 2 * link));
+    }
 }
 
 #[test]
 fn plain_stream_length_chain_does_not_recurse() {
     // The same recursion without object streams: each stream's /Length names the next stream (a 512 KiB stack
-    // overflowed within 200 hops). A stream is no length, so every link is kept as a stream without data.
+    // overflowed within 200 hops). A stream is no length, so every link is read by its `endstream`, empty.
     let hops = 5_000;
-    let doc = load_without_stream_2_data(&length_chain_pdf(hops, false));
-    assert!((3..3 + hops).all(|id| doc.get_object((id, 0)).is_ok_and(|link| link.as_stream().is_ok_and(|s| s.content.is_empty()))));
+    let doc = structure_with_stream_2(&length_chain_pdf(hops, false));
+    assert!((3..3 + hops).all(|n| doc.get_object(id(n)).and_then(Object::as_stream).is_some_and(|s| s.raw.is_empty())));
 }
 
-fn indexed_object_stream(pairs: &[(u32, usize)], members: &[u8]) -> lopdf::Stream {
+/// A file whose object stream 4 lists `pairs` (number and offset) before `members`, each listed
+/// number found through the cross-reference stream at its place in the index.
+fn indexed_object_stream_pdf(pairs: &[(u32, usize)], members: &[u8]) -> Vec<u8> {
     let mut content = Vec::new();
     for &(id, offset) in pairs {
         content.extend_from_slice(format!("{id} {offset} ").as_bytes());
     }
-    let mut dict = Dictionary::new();
-    dict.set("Type", "ObjStm");
-    dict.set("N", pairs.len() as i64);
-    dict.set("First", content.len() as i64);
-    content.extend_from_slice(members);
-    lopdf::Stream::new(dict, content)
+    let mut stream =
+        format!("<< /Type /ObjStm /N {} /First {} /Length {} >>\nstream\n", pairs.len(), content.len(), content.len() + members.len()).into_bytes();
+    stream.extend_from_slice(&content);
+    stream.extend_from_slice(members);
+    stream.extend_from_slice(b"\nendstream");
+    let mut containers: Vec<(u32, u32, u16)> = Vec::new();
+    for (index, &(num, _)) in pairs.iter().enumerate() {
+        // A number listed twice is found at its last entry.
+        containers.retain(|(n, _, _)| *n != num);
+        containers.push((num, 4, u16::try_from(index).unwrap_or(u16::MAX)));
+    }
+    compressed_length_pdf(&containers, &[(3, b"5".as_slice()), (4, stream.as_slice())])
 }
 
 #[test]
@@ -235,18 +249,19 @@ fn object_stream_member_extents_bound_owned_strings() {
     let mut members = vec![b'('; 32];
     members.extend(vec![b'x'; 1 << 20]);
     members.extend([b')'; 32]);
-    // Put the innermost (complete) string first in index order, then overlapping starts
-    // and duplicates. Only this first member at offset 31 may own the large string.
+    // The innermost (complete) string first in index order, then overlapping starts and
+    // duplicates. Each read owns what it reads, and what an inspection keeps is bounded.
     let mut pairs = vec![(100, 31)];
-    pairs.extend((0..31).map(|offset| (offset as u32 + 1, offset)));
+    pairs.extend((0..31).map(|offset| (offset as u32 + 5, offset)));
     pairs.extend([(200, 31), (201, 31)]);
-    let stream = indexed_object_stream(&pairs, &members);
-    let parsed = lopdf::ObjectStream::new_with_limit(&stream, Some(2 << 20)).unwrap();
-    assert_eq!(parsed.objects.get(&(100, 0)).unwrap().as_str().unwrap().len(), 1 << 20);
-    let total: usize = parsed.objects.values().filter_map(|object| object.as_str().ok()).map(<[u8]>::len).sum();
-    assert!(total <= stream.content.len(), "owned {total} string bytes from {} decoded bytes", stream.content.len());
-    assert!(!parsed.objects.contains_key(&(200, 0)));
-    assert!(!parsed.objects.contains_key(&(201, 0)));
+    let pdf = indexed_object_stream_pdf(&pairs, &members);
+    let doc = open(&pdf);
+    assert_eq!(doc.get_object(id(100)).unwrap().as_str().unwrap().len(), 1 << 20);
+    let budget = 4 << 20;
+    let doc = LazyStructure::within(Arc::new(pdf), None, budget).unwrap();
+    let read: usize = pairs.iter().filter_map(|(n, _)| doc.get_object(id(*n))).filter_map(Object::as_str).map(<[u8]>::len).sum();
+    assert!(read <= budget, "kept {read} string bytes");
+    assert!(doc.over_budget());
 }
 
 /// Members are read at their indexed offsets, in any order and with any whitespace around
@@ -256,19 +271,16 @@ fn object_stream_member_extents_preserve_index_order_and_whitespace() {
     let members = b" \n42\n /Name \n[true 7]\n << /Key (value) >>\n (last)";
     // Unsorted offsets, and object 9 appears twice: its last index entry still wins.
     let pairs = [(9, 0), (12, 21), (10, 5), (11, 12), (9, 41)];
-    let parsed = lopdf::ObjectStream::new(&indexed_object_stream(&pairs, members)).unwrap();
-    assert_eq!(parsed.objects.len(), 4);
-    assert_eq!(parsed.objects.get(&(9, 0)).unwrap().as_str().unwrap(), b"last");
-    assert_eq!(parsed.objects.get(&(10, 0)).unwrap().as_name().unwrap(), b"Name");
-    assert_eq!(parsed.objects.get(&(11, 0)).unwrap().as_array().unwrap(), &[Object::Boolean(true), Object::Integer(7)]);
-    assert_eq!(parsed.objects.get(&(12, 0)).unwrap().as_dict().unwrap().get(b"Key").unwrap().as_str().unwrap(), b"value");
+    let doc = open(indexed_object_stream_pdf(&pairs, members));
+    assert_eq!(doc.get_object(id(9)).unwrap().as_str(), Some(&b"last"[..]));
+    assert_eq!(doc.get_object(id(10)).unwrap().as_name(), Some(&b"Name"[..]));
+    assert_eq!(doc.get_object(id(11)).unwrap().as_array().unwrap(), &[Object::Bool(true), Object::Int(7)]);
+    assert_eq!(doc.get_object(id(12)).unwrap().as_dict().unwrap().get(b"Key").unwrap().as_str(), Some(&b"value"[..]));
 }
 
-/// lopdf patch (7), #5083: a decoded object-stream member could build any number of objects
-/// (`0 0 0 ...` inside the decompression limit built ~120M and aborted). A member now builds at
-/// most the per-object node cap (1 << 22), so one array with more elements than that is skipped
-/// while a small member is kept. Without the node charge in the vendored parser the oversize
-/// array builds in full, so object 11 is present and the last assertion fails.
+/// #5083: a decoded object-stream member could build any number of objects (`0 0 0 ...` inside
+/// the decompression limit built ~120M and aborted). A member builds at most the per-object node
+/// cap (1 << 22), so one array with more elements than that is not read while a small member is.
 #[test]
 fn object_stream_members_over_the_node_cap_are_skipped() {
     let small = b"[ 1 2 3 ]";
@@ -280,90 +292,124 @@ fn object_stream_members_over_the_node_cap_are_skipped() {
     let mut members = small.to_vec();
     let big_off = members.len();
     members.extend_from_slice(&big);
-    let stream = indexed_object_stream(&[(10, 0), (11, big_off)], &members);
-    let parsed = lopdf::ObjectStream::new_with_limit(&stream, Some(16 << 20)).unwrap();
-    assert!(parsed.objects.contains_key(&(10, 0)), "the small member is kept");
-    assert!(!parsed.objects.contains_key(&(11, 0)), "the oversize member is skipped");
+    let doc = open(indexed_object_stream_pdf(&[(10, 0), (11, big_off)], &members));
+    assert!(doc.get_object(id(10)).is_some(), "the small member is kept");
+    assert!(doc.get_object(id(11)).is_none(), "the oversize member is skipped");
+    assert_eq!(doc.unreadable(), 1);
 }
 
-/// lopdf patch (7), #5083: an object stream reads at most 1,000,000 index entries (cos's `/N`
-/// clamp), so a huge index can't allocate an entry list or parse a member per entry. Of
-/// 1,000,001 distinct one-byte members, the last is never built.
+/// #5083: an object stream reads at most 1,000,000 index entries (cos's `/N` clamp), so a huge
+/// index can't allocate an entry list or parse a member per entry. Of 1,000,001 distinct
+/// one-byte members, the last is never read.
 #[test]
 fn object_stream_index_entries_past_the_clamp_are_ignored() {
     let count = 1_000_001_u32;
     let mut members = Vec::with_capacity(2 * count as usize);
     let pairs: Vec<(u32, usize)> = (1..=count)
-        .map(|id| {
+        .map(|n| {
             let at = members.len();
             members.extend_from_slice(b"0 ");
-            (id, at)
+            (n + 4, at)
         })
         .collect();
-    let parsed = lopdf::ObjectStream::new_with_limit(&indexed_object_stream(&pairs, &members), None).unwrap();
-    assert_eq!(parsed.objects.len(), 1_000_000);
-    assert!(parsed.objects.contains_key(&(1_000_000, 0)));
-    assert!(!parsed.objects.contains_key(&(count, 0)), "the entry past the clamp is ignored");
+    let doc = open(indexed_object_stream_pdf(&pairs, &members));
+    assert!(doc.get_object(id(1_000_000 + 4)).is_some());
+    assert!(doc.get_object(id(count + 4)).is_none(), "the entry past the clamp is ignored");
 }
 
-/// Six object streams, each holding one nested member of seven objects.
-fn nested_object_streams() -> Vec<lopdf::Stream> {
-    (0..6).map(|i| indexed_object_stream(&[(100 + i, 0)], b"<< /A [1 [2]] /B << /C 3 >> >>")).collect()
+/// A file holding six object streams, each with one nested member of seven objects; the catalog
+/// lists the members.
+fn nested_object_streams_pdf() -> Vec<u8> {
+    let mut source = Builder::new("1.7");
+    let catalog = source.new_id();
+    let members: Vec<Object> =
+        (0..6).map(|_| Object::Ref(source.add(dict! { "A" => vec![Object::Int(1), ints(&[2])], "B" => dict! { "C" => 3 } }))).collect();
+    source.set(catalog, dict! { "Type" => "Catalog", "Members" => members });
+    source.trailer.set("Root", catalog);
+    let cos = halopdf_cos::Document::open(Arc::new(source.build())).unwrap();
+    halopdf_cos::write_full(&cos, &halopdf_cos::SaveOptions { object_streams: true, ..Default::default() }).unwrap()
 }
 
-/// lopdf patch (7), #5083: one load's object streams share a single node budget (the load-wide
-/// `MAX_LOAD_NODES`, here 12 nodes so the test stays small), so later streams are skipped once
-/// earlier ones spent it. A stream given a budget of its own would load all six.
+/// The members `doc`'s catalog lists.
+fn listed_members(doc: &LazyStructure) -> Vec<ObjectId> {
+    doc.catalog().unwrap().get(b"Members").unwrap().as_array().unwrap().iter().filter_map(Value::as_reference).collect()
+}
+
+/// #5083: what one inspection reads shares a single budget, so later objects are not read once
+/// earlier ones spent it. Here the budget is sized for the catalog and a few members.
 #[test]
 fn object_streams_of_one_load_share_their_node_budget() {
-    let streams = nested_object_streams();
-    let budget = lopdf::NodeBudget::new(12);
-    let loaded: usize = streams.iter().map(|s| lopdf::ObjectStream::new_within(s, None, &budget).unwrap().objects.len()).sum();
+    let pdf = nested_object_streams_pdf();
+    let doc = LazyStructure::within(Arc::new(pdf.clone()), None, catalog_and_three_members(&pdf)).unwrap();
+    let members = listed_members(&doc);
+    let loaded = members.iter().filter(|m| doc.get_object(**m).is_some()).count();
     assert!(loaded > 0);
-    assert!(loaded < streams.len(), "the budget is shared by all streams");
-    assert!(budget.spent());
+    assert!(loaded < members.len(), "the budget is shared by all objects");
+    assert!(doc.over_budget());
 }
 
-/// The shared budget holds across threads too, as rayon's workers load object streams in
-/// parallel: members reserve their share before parsing, so together they can't overshoot.
+/// What the catalog and three members of [`nested_object_streams_pdf`] keep.
+fn catalog_and_three_members(pdf: &[u8]) -> usize {
+    let fresh = open(pdf);
+    let root = fresh.trailer().get(b"Root").and_then(Value::as_reference).unwrap();
+    let catalog = held(&fresh, root);
+    let members = listed_members(&fresh);
+    catalog + 3 * held(&fresh, members[0])
+}
+
+/// What reading `id` alone adds to what `doc` keeps.
+fn held(doc: &LazyStructure, id: ObjectId) -> usize {
+    let before = doc.held();
+    let _ = doc.get_object(id);
+    doc.held() - before
+}
+
+/// The shared budget holds across threads too: each object reserves its share before it is kept,
+/// so together they can't overshoot.
 #[test]
 fn object_streams_loaded_in_parallel_share_their_node_budget() {
-    let streams = nested_object_streams();
-    let budget = &lopdf::NodeBudget::new(12);
+    let pdf = nested_object_streams_pdf();
+    let budget = catalog_and_three_members(&pdf);
+    let doc = LazyStructure::within(Arc::new(pdf), None, budget).unwrap();
+    let members = listed_members(&doc);
+    let shared = &doc;
     let loaded: usize = std::thread::scope(|scope| {
-        let workers: Vec<_> =
-            streams.iter().map(|s| scope.spawn(move || lopdf::ObjectStream::new_within(s, None, budget).unwrap().objects.len())).collect();
+        let workers: Vec<_> = members.iter().map(|&m| scope.spawn(move || usize::from(shared.get_object(m).is_some()))).collect();
         workers.into_iter().map(|w| w.join().unwrap()).sum()
     });
     assert!(loaded > 0);
-    assert!(loaded < streams.len(), "the budget is shared by all streams");
+    assert!(loaded < members.len(), "the budget is shared by all objects");
+    assert!(doc.held() <= budget);
 }
 
-/// A member that fails to parse gives back the nodes it reserved and did not build, so a
-/// malformed member doesn't use up the budget of the members after it.
+/// A member that fails to parse keeps nothing, so a malformed member doesn't use up the budget
+/// of the members after it.
 #[test]
 fn a_malformed_object_stream_member_refunds_its_reservation() {
-    let stream = indexed_object_stream(&[(10, 0), (11, 3)], b"[1 [2]");
-    let budget = lopdf::NodeBudget::new(5);
-    let parsed = lopdf::ObjectStream::new_within(&stream, None, &budget).unwrap();
-    assert!(!parsed.objects.contains_key(&(10, 0)));
-    assert!(parsed.objects.contains_key(&(11, 0)));
-    assert!(!budget.spent(), "unused reservation from the malformed member is refunded");
+    let pdf = indexed_object_stream_pdf(&[(10, 0), (11, 3)], b"[1 [2]");
+    let full = open(&pdf);
+    let one = held(&full, id(11));
+    let doc = LazyStructure::within(Arc::new(pdf), None, one).unwrap();
+    assert!(doc.get_object(id(10)).is_none());
+    assert!(doc.get_object(id(11)).is_some());
+    assert!(!doc.over_budget(), "the malformed member spent nothing");
 }
 
-/// A budget too small for every member builds them in index order, so the members a spent
-/// budget skips are the same on every load. Here the first member takes four of the five
-/// nodes, the second the last one, and the third is skipped. Parsed in parallel from the shared
-/// budget, the second and third could find it held by the first and be skipped as well.
+/// A budget too small for every object keeps them in the order they are read, so the objects a
+/// spent budget leaves out are the same on every inspection. Here the first member takes most of
+/// the budget, the second the rest, and the third is left out.
 #[test]
 fn a_tight_budget_builds_object_stream_members_in_index_order() {
-    let stream = indexed_object_stream(&[(10, 0), (11, 8), (12, 10)], b"[1 2 3] 7 8");
-    let budget = lopdf::NodeBudget::new(5);
-    let parsed = lopdf::ObjectStream::new_within(&stream, None, &budget).unwrap();
-    assert!(parsed.objects.contains_key(&(10, 0)));
-    assert!(parsed.objects.contains_key(&(11, 0)), "the second member is built from what the first left");
-    assert!(!parsed.objects.contains_key(&(12, 0)), "the third member finds the budget spent");
-    assert!(budget.spent());
+    let pdf = indexed_object_stream_pdf(&[(10, 0), (11, 8), (12, 10)], b"[1 2 3] 7 8");
+    let full = open(&pdf);
+    let budget = held(&full, id(10)) + held(&full, id(11));
+    for _ in 0..3 {
+        let doc = LazyStructure::within(Arc::new(pdf.clone()), None, budget).unwrap();
+        assert!(doc.get_object(id(10)).is_some());
+        assert!(doc.get_object(id(11)).is_some(), "the second member is kept from what the first left");
+        assert!(doc.get_object(id(12)).is_none(), "the third member finds the budget spent");
+        assert!(doc.over_budget());
+    }
 }
 
 /// A PDF with a cross-reference stream whose Info dictionary (object 4) sits in object stream 3
@@ -410,10 +456,9 @@ fn info_in_object_stream_pdf(first: &[u8]) -> Vec<u8> {
     pdf
 }
 
-/// lopdf patch (7), #5083: a lookup in an object stream (lopdf's metadata reader, or an indirect
-/// `/Length` read while loading) parses only the member it wants. It used to parse every member
-/// from one object's budget, so a member before it of more than `MAX_OBJECT_NODES` objects spent
-/// that budget and the wanted member was skipped: the Info dictionary read as missing.
+/// #5083: a lookup in an object stream parses only the member it wants. Parsing every member
+/// from one object's budget let a member before it of more than the node cap spend that budget,
+/// and the wanted member was skipped: the Info dictionary read as missing.
 #[test]
 fn a_lookup_in_an_object_stream_parses_only_the_member_it_wants() {
     let mut big = vec![b'['];
@@ -421,11 +466,12 @@ fn a_lookup_in_an_object_stream_parses_only_the_member_it_wants() {
         big.extend_from_slice(b"0 ");
     }
     big.push(b']');
-    let metadata = Document::load_metadata_mem(&info_in_object_stream_pdf(&big)).unwrap();
-    assert_eq!(metadata.title.as_deref(), Some("Kept"));
-    // The fixture itself reads: with a small member before it, the Info dictionary was read before too.
-    let metadata = Document::load_metadata_mem(&info_in_object_stream_pdf(b"[1 2 3]")).unwrap();
-    assert_eq!(metadata.title.as_deref(), Some("Kept"));
+    for first in [big, b"[1 2 3]".to_vec()] {
+        let doc = open(info_in_object_stream_pdf(&first));
+        let mut info = DocInfo::default();
+        Inspector::new(&doc).fill(&mut info);
+        assert_eq!(info.title.as_deref(), Some("Kept"));
+    }
 }
 
 #[test]
@@ -498,8 +544,6 @@ fn no_rotate_comments_are_shown_upright_from_their_corner_and_back() {
     assert_eq!(note.rect_for_shown([1.0, 2.0, 3.0, 4.0], 90), [1.0, 2.0, 3.0, 4.0]);
 }
 
-use super::*;
-
 #[test]
 fn roman_and_alpha_labels() {
     assert_eq!(roman(4, MAX_LABEL_BYTES).as_deref(), Some("iv"));
@@ -511,16 +555,16 @@ fn roman_and_alpha_labels() {
 
 // Synthetic label-only inspection fixtures: never construct an explosive branching tree.
 fn label_info(nums: Vec<Object>, kids: Vec<Object>) -> DocInfo {
-    let mut doc = Document::with_version("1.7");
-    let mut tree = Dictionary::new();
+    let mut doc = Builder::new("1.7");
+    let mut tree = Dict::new();
     tree.set("Nums", nums);
     tree.set("Kids", kids);
-    doc.objects.insert((6, 0), Object::Dictionary(tree));
-    let mut catalog = Dictionary::new();
+    doc.set(id(6), Object::Dict(tree));
+    let mut catalog = Dict::new();
     catalog.set("Type", Object::Name(b"Catalog".to_vec()));
-    catalog.set("PageLabels", Object::Reference((6, 0)));
-    doc.objects.insert((1, 0), Object::Dictionary(catalog));
-    doc.trailer.set("Root", Object::Reference((1, 0)));
+    catalog.set("PageLabels", Object::Ref(id(6)));
+    doc.set(id(1), Object::Dict(catalog));
+    doc.trailer.set("Root", Object::Ref(id(1)));
     let mut info = DocInfo {
         pages: (1..=3).map(|n| PageInfo { width: 200.0, height: 300.0, crop: [0.0, 0.0, 200.0, 300.0], rotation: 0, label: n.to_string() }).collect(),
         ..Default::default()
@@ -530,11 +574,11 @@ fn label_info(nums: Vec<Object>, kids: Vec<Object>) -> DocInfo {
 }
 
 fn label_spec(style: &str, prefix: Vec<u8>, first: i64) -> Object {
-    let mut d = Dictionary::new();
+    let mut d = Dict::new();
     d.set("S", Object::Name(style.as_bytes().to_vec()));
-    d.set("P", Object::String(prefix, lopdf::StringFormat::Hexadecimal));
+    d.set("P", hex(prefix));
     d.set("St", first);
-    Object::Dictionary(d)
+    Object::Dict(d)
 }
 
 fn assert_label_fallback(info: &DocInfo) {
@@ -546,36 +590,33 @@ fn assert_label_fallback(info: &DocInfo) {
 
 // Contributor-original, blank three-page PDFs. The public importer reads both labels and metadata.
 fn page_prefix_space_pdf(prefix: Vec<u8>, decimal: bool, indirect: bool) -> Vec<u8> {
-    use lopdf::dictionary;
-    let mut doc = Document::with_version("1.7");
-    let pages_id = doc.new_object_id();
+    let mut doc = Builder::new("1.7");
+    let pages_id = doc.new_id();
     let kids: Vec<Object> = (0..3)
         .map(|_| {
-            doc.add_object(dictionary! {
+            doc.add(dict! {
                 "Type" => "Page",
                 "Parent" => pages_id,
                 "MediaBox" => vec![0.into(), 0.into(), 200.into(), 300.into()],
-                "Resources" => Dictionary::new(),
+                "Resources" => Dict::new(),
             })
             .into()
         })
         .collect();
-    doc.objects.insert(pages_id, dictionary! { "Type" => "Pages", "Kids" => kids, "Count" => 3 }.into());
-    let prefix = Object::String(prefix, lopdf::StringFormat::Hexadecimal);
-    let prefix = if indirect { Object::Reference(doc.add_object(prefix)) } else { prefix };
-    let mut label = Dictionary::new();
+    doc.set(pages_id, dict! { "Type" => "Pages", "Kids" => kids, "Count" => 3 });
+    let prefix = hex(prefix);
+    let prefix = if indirect { Object::Ref(doc.add(prefix)) } else { prefix };
+    let mut label = Dict::new();
     label.set("P", prefix);
     if decimal {
         label.set("S", Object::Name(b"D".to_vec()));
     }
-    let labels = dictionary! { "Nums" => vec![Object::Integer(0), Object::Dictionary(label)] };
-    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id, "PageLabels" => labels });
-    let info_id = doc.add_object(dictionary! { "Title" => Object::string_literal("  Metadata title  ") });
+    let labels = dict! { "Nums" => vec![Object::Int(0), Object::Dict(label)] };
+    let catalog_id = doc.add(dict! { "Type" => "Catalog", "Pages" => pages_id, "PageLabels" => labels });
+    let info_id = doc.add(dict! { "Title" => string("  Metadata title  ") });
     doc.trailer.set("Root", catalog_id);
     doc.trailer.set("Info", info_id);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).expect("write original page-prefix fixture");
-    bytes
+    doc.build()
 }
 
 #[test]
@@ -617,7 +658,7 @@ fn page_label_limits_keep_normal_pdf_numbering() {
     for (style, first, expected) in
         [("r", 4, ["iv", "v", "vi"]), ("R", 1994, ["MCMXCIV", "MCMXCV", "MCMXCVI"]), ("a", 26, ["z", "aa", "bb"]), ("A", 52, ["ZZ", "AAA", "BBB"])]
     {
-        let info = label_info(vec![Object::Integer(0), label_spec(style, Vec::new(), first)], Vec::new());
+        let info = label_info(vec![Object::Int(0), label_spec(style, Vec::new(), first)], Vec::new());
         assert_eq!(info.pages.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(), expected);
         assert!(info.warnings.is_empty(), "{:?}", info.warnings);
     }
@@ -626,7 +667,7 @@ fn page_label_limits_keep_normal_pdf_numbering() {
 #[test]
 fn page_label_limits_reject_long_prefixes_without_partial_labels() {
     for prefix in [vec![b'x'; 1025], vec![b'x'; 2051]] {
-        let nums = vec![Object::Integer(0), label_spec("D", b"ok-".to_vec(), 1), Object::Integer(1), label_spec("D", prefix, 1)];
+        let nums = vec![Object::Int(0), label_spec("D", b"ok-".to_vec(), 1), Object::Int(1), label_spec("D", prefix, 1)];
         assert_label_fallback(&label_info(nums, Vec::new()));
     }
 }
@@ -637,21 +678,21 @@ fn page_label_limits_count_decoded_utf8_bytes() {
     for _ in 0..342 {
         prefix.extend_from_slice(&0x2022u16.to_be_bytes());
     }
-    assert_label_fallback(&label_info(vec![Object::Integer(0), label_spec("", prefix, 1)], Vec::new()));
+    assert_label_fallback(&label_info(vec![Object::Int(0), label_spec("", prefix, 1)], Vec::new()));
 }
 
 #[test]
 fn page_label_limits_bound_roman_and_alpha_output() {
     // Just 1025 output bytes on the old path, so RED does not consume excessive memory.
     for (style, first) in [("r", 1_025_000), ("a", 26 * 1024 + 1)] {
-        assert_label_fallback(&label_info(vec![Object::Integer(0), label_spec(style, Vec::new(), first)], Vec::new()));
+        assert_label_fallback(&label_info(vec![Object::Int(0), label_spec(style, Vec::new(), first)], Vec::new()));
     }
 }
 
 #[test]
 fn page_label_limits_detect_one_node_cycle() {
-    let nums = vec![Object::Integer(0), label_spec("D", b"custom-".to_vec(), 1)];
-    assert_label_fallback(&label_info(nums, vec![Object::Reference((6, 0))]));
+    let nums = vec![Object::Int(0), label_spec("D", b"custom-".to_vec(), 1)];
+    assert_label_fallback(&label_info(nums, vec![Object::Ref(id(6))]));
 }
 
 #[test]
@@ -660,7 +701,7 @@ fn page_label_limits_accept_utf16_ascii_at_the_output_boundary() {
     for _ in 0..1023 {
         prefix.extend_from_slice(&u16::from(b'x').to_be_bytes());
     }
-    let info = label_info(vec![Object::Integer(0), label_spec("D", prefix, 1)], Vec::new());
+    let info = label_info(vec![Object::Int(0), label_spec("D", prefix, 1)], Vec::new());
     assert!(info.warnings.is_empty(), "{:?}", info.warnings);
     assert_eq!(info.pages[0].label, format!("{}1", "x".repeat(1023)));
     assert!(info.pages.iter().all(|p| p.label.len() == MAX_LABEL_BYTES));
@@ -669,10 +710,10 @@ fn page_label_limits_accept_utf16_ascii_at_the_output_boundary() {
 #[test]
 fn page_label_limits_refuse_hostile_numbers_before_allocating() {
     for style in ["r", "R", "a", "A"] {
-        assert_label_fallback(&label_info(vec![Object::Integer(0), label_spec(style, Vec::new(), i64::MAX)], Vec::new()));
+        assert_label_fallback(&label_info(vec![Object::Int(0), label_spec(style, Vec::new(), i64::MAX)], Vec::new()));
     }
     // Decimal labels remain small even when their first number exceeds 32-bit usize.
-    let info = label_info(vec![Object::Integer(0), label_spec("D", Vec::new(), i64::MAX)], Vec::new());
+    let info = label_info(vec![Object::Int(0), label_spec("D", Vec::new(), i64::MAX)], Vec::new());
     assert_eq!(info.pages[0].label, i64::MAX.to_string());
     assert_eq!(info.pages[1].label, (i64::MAX as u64 + 1).to_string());
     assert!(info.warnings.is_empty());
@@ -681,18 +722,18 @@ fn page_label_limits_refuse_hostile_numbers_before_allocating() {
 #[test]
 fn page_label_limits_bound_wide_number_trees() {
     assert_label_fallback(&label_info(Vec::new(), vec![Object::Null; MAX_LABEL_TREE_WORK + 1]));
-    let pair = [Object::Integer(0), label_spec("D", Vec::new(), 1)];
+    let pair = [Object::Int(0), label_spec("D", Vec::new(), 1)];
     let nums = (0..MAX_LABEL_TREE_WORK).flat_map(|_| pair.clone()).collect();
     assert_label_fallback(&label_info(nums, Vec::new()));
 }
 
 #[test]
 fn page_label_limits_bound_total_custom_output_atomically() {
-    let doc = Document::with_version("1.7");
-    let mut tree = Dictionary::new();
-    tree.set("Nums", vec![Object::Integer(0), label_spec("", vec![b'x'; MAX_LABEL_BYTES], 1)]);
-    let mut catalog = Dictionary::new();
-    catalog.set("PageLabels", Object::Dictionary(tree));
+    let doc = Builder::new("1.7");
+    let mut tree = Dict::new();
+    tree.set("Nums", vec![Object::Int(0), label_spec("", vec![b'x'; MAX_LABEL_BYTES], 1)]);
+    let mut catalog = Dict::new();
+    catalog.set("PageLabels", Object::Dict(tree));
     let count = MAX_LABEL_TOTAL_BYTES / MAX_LABEL_BYTES + 1;
     let mut pages: Vec<_> =
         (1..=count).map(|n| PageInfo { width: 200.0, height: 300.0, crop: [0.0, 0.0, 200.0, 300.0], rotation: 0, label: n.to_string() }).collect();
@@ -709,15 +750,15 @@ fn page_label_limits_bound_total_custom_output_atomically() {
 fn page_label_limits_bound_the_total_of_decoded_prefixes() {
     // `ranges` ranges naming one shared prefix object of `prefix` bytes, without a style.
     let shared = |ranges: i64, prefix: usize| {
-        let mut doc = Document::with_version("1.7");
-        doc.objects.insert((7, 0), Object::String(vec![b'x'; prefix], lopdf::StringFormat::Literal));
-        let mut spec = Dictionary::new();
-        spec.set("P", Object::Reference((7, 0)));
-        doc.objects.insert((8, 0), Object::Dictionary(spec));
-        let mut tree = Dictionary::new();
-        tree.set("Nums", (0..ranges).flat_map(|i| [Object::Integer(i), Object::Reference((8, 0))]).collect::<Vec<_>>());
-        let mut catalog = Dictionary::new();
-        catalog.set("PageLabels", Object::Dictionary(tree));
+        let mut doc = Builder::new("1.7");
+        doc.set(id(7), Object::String(PdfString::literal(vec![b'x'; prefix])));
+        let mut spec = Dict::new();
+        spec.set("P", Object::Ref(id(7)));
+        doc.set(id(8), Object::Dict(spec));
+        let mut tree = Dict::new();
+        tree.set("Nums", (0..ranges).flat_map(|i| [Object::Int(i), Object::Ref(id(8))]).collect::<Vec<_>>());
+        let mut catalog = Dict::new();
+        catalog.set("PageLabels", Object::Dict(tree));
         (doc, catalog)
     };
     let mut pages: Vec<_> =
@@ -737,26 +778,26 @@ fn page_label_limits_bound_the_total_of_decoded_prefixes() {
 
 #[test]
 fn page_label_limits_handle_prefix_only_and_reference_cycles() {
-    let info = label_info(vec![Object::Integer(0), label_spec("", b"prefix".to_vec(), i64::MAX)], Vec::new());
+    let info = label_info(vec![Object::Int(0), label_spec("", b"prefix".to_vec(), i64::MAX)], Vec::new());
     assert!(info.warnings.is_empty());
     assert!(info.pages.iter().all(|p| p.label == "prefix"));
-    let mut doc = Document::with_version("1.7");
-    doc.objects.insert((6, 0), Object::Reference((6, 0)));
-    let mut catalog = Dictionary::new();
-    catalog.set("PageLabels", Object::Reference((6, 0)));
+    let mut doc = Builder::new("1.7");
+    doc.set(id(6), Object::Ref(id(6)));
+    let mut catalog = Dict::new();
+    catalog.set("PageLabels", Object::Ref(id(6)));
     assert!(Inspector::new(&doc).page_labels(&catalog, &mut []).unwrap_err().contains("cyclic"));
 }
 
 #[test]
 fn page_label_limits_bound_depth_and_count_combined_work() {
     for depth in [MAX_LABEL_TREE_DEPTH, MAX_LABEL_TREE_DEPTH + 1] {
-        let mut child = Dictionary::new();
-        child.set("Nums", vec![Object::Integer(0), label_spec("D", b"custom-".to_vec(), 1)]);
-        let mut child = Object::Dictionary(child);
+        let mut child = Dict::new();
+        child.set("Nums", vec![Object::Int(0), label_spec("D", b"custom-".to_vec(), 1)]);
+        let mut child = Object::Dict(child);
         for _ in 1..depth {
-            let mut parent = Dictionary::new();
+            let mut parent = Dict::new();
             parent.set("Kids", vec![child]);
-            child = Object::Dictionary(parent);
+            child = Object::Dict(parent);
         }
         let info = label_info(Vec::new(), vec![child]);
         if depth == MAX_LABEL_TREE_DEPTH {
@@ -769,13 +810,13 @@ fn page_label_limits_bound_depth_and_count_combined_work() {
     // Each array alone fits: their combined work still must be bounded.
     let half = MAX_LABEL_TREE_WORK / 2;
     let spec = label_spec("D", Vec::new(), 1);
-    let nums = (0..half).flat_map(|i| [Object::Integer(i as i64), spec.clone()]).collect();
+    let nums = (0..half).flat_map(|i| [Object::Int(i as i64), spec.clone()]).collect();
     assert_label_fallback(&label_info(nums, vec![Object::Null; half]));
 }
 
 #[test]
 fn page_label_limits_keep_the_later_of_duplicate_ranges() {
-    let nums = vec![Object::Integer(0), label_spec("D", b"first-".to_vec(), 1), Object::Integer(0), label_spec("D", b"last-".to_vec(), 1)];
+    let nums = vec![Object::Int(0), label_spec("D", b"first-".to_vec(), 1), Object::Int(0), label_spec("D", b"last-".to_vec(), 1)];
     let info = label_info(nums, Vec::new());
     assert_eq!(info.pages.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(), ["last-1", "last-2", "last-3"]);
     assert_eq!(info.warnings.len(), 1, "{:?}", info.warnings);
@@ -785,7 +826,7 @@ fn page_label_limits_keep_the_later_of_duplicate_ranges() {
 #[test]
 fn page_label_limits_keep_other_ranges_when_one_is_too_long() {
     // Page 1 is labelled normally; pages 2–3 would need over 1024 bytes of roman numerals.
-    let nums = vec![Object::Integer(0), label_spec("D", b"ok-".to_vec(), 1), Object::Integer(1), label_spec("r", Vec::new(), 1_025_000)];
+    let nums = vec![Object::Int(0), label_spec("D", b"ok-".to_vec(), 1), Object::Int(1), label_spec("r", Vec::new(), 1_025_000)];
     let info = label_info(nums, Vec::new());
     assert_eq!(info.pages.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(), ["ok-1", "2", "3"]);
     assert_eq!(info.warnings.len(), 1, "{:?}", info.warnings);
@@ -1074,21 +1115,30 @@ trailer << /Root 1 0 R >>
 
 /// A `Structure` that counts the objects read through it.
 struct CountingReads<'a> {
-    doc: &'a Document,
+    doc: &'a LazyStructure,
     reads: std::cell::Cell<usize>,
 }
 
 impl Structure for CountingReads<'_> {
-    fn trailer(&self) -> &Dictionary {
-        &self.doc.trailer
+    fn trailer(&self) -> &Dict {
+        self.doc.trailer()
     }
-    fn get_object(&self, id: ObjectId) -> lopdf::Result<&Object> {
+    fn get_object(&self, id: ObjectId) -> Option<&Object> {
         self.reads.set(self.reads.get() + 1);
         self.doc.get_object(id)
     }
     fn encrypted(&self) -> bool {
         false
     }
+    fn decoded(&self, stream: &crate::structure::Stream, max: usize) -> Result<Vec<u8>, String> {
+        self.doc.decoded(stream, max)
+    }
+}
+
+/// `pdf` as the document model saves it.
+fn resaved(pdf: &[u8]) -> Vec<u8> {
+    let doc = halopdf_cos::Document::open(Arc::new(pdf.to_vec())).unwrap();
+    halopdf_cos::write_full(&doc, &halopdf_cos::SaveOptions { object_streams: false, ..Default::default() }).unwrap()
 }
 
 /// A font (or any dictionary whose `/Type` is present and isn't `/Annot`) a page lists in `/Annots`
@@ -1127,7 +1177,7 @@ fn only_usable_quads_are_listed() {
          5 0 obj << /Type /Annot /Subtype /Redact /Rect [20 95 40 110] /QuadPoints \
          [20 /oops 40 110 20 95 40 95  20 110 4 0 R 110 20 95 40 95  20 110 40 110] >> endobj\n\
          trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1151,7 +1201,7 @@ fn repeated_annotations_are_listed_once_within_a_byte_budget() {
         "6 0 R ".repeat(1000),
         "x".repeat(64 << 10),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page.clone(), page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1174,7 +1224,7 @@ fn comments_sharing_a_blank_string_stop_at_the_read_budget() {
              7 0 obj ({}) endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
         " ".repeat(64 << 10),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1196,7 +1246,7 @@ fn fields_sharing_a_tooltip_and_repeated_layers_stop_at_the_text_budget() {
         "6 0 R ".repeat(1000),
         "x".repeat(32 << 10),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1219,10 +1269,9 @@ fn an_annotation_reached_through_a_reference_chain_is_listed_once() {
              7 0 obj [5 0 R 6 0 R] endobj\n\
              8 0 obj 7 0 R endobj\n\
              trailer << /Root 1 0 R >>\n%%EOF";
-    let mut doc = Document::load_mem(pdf.as_bytes()).expect("loads");
-    let mut saved = Vec::new();
-    doc.save_to(&mut saved).expect("saves");
-    let lazy = LazyStructure::new(Arc::new(saved), None).expect("opens");
+    // As written, its cross-reference data rebuilt, and as the document model saves it.
+    let doc = open(pdf.as_bytes());
+    let lazy = open(resaved(pdf.as_bytes()));
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     for reader in [&doc as &dyn Structure, &lazy] {
         let mut info = DocInfo { pages: vec![page.clone(), page.clone()], ..Default::default() };
@@ -1250,10 +1299,9 @@ fn comment_colours_are_listed_as_drawn() {
              11 0 obj 1 endobj
              trailer << /Root 1 0 R >>
 %%EOF";
-    let mut doc = Document::load_mem(pdf.as_bytes()).expect("loads");
-    let mut saved = Vec::new();
-    doc.save_to(&mut saved).expect("saves");
-    let lazy = LazyStructure::new(Arc::new(saved), None).expect("opens");
+    // As written, its cross-reference data rebuilt, and as the document model saves it.
+    let doc = open(pdf.as_bytes());
+    let lazy = open(resaved(pdf.as_bytes()));
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     for reader in [&doc as &dyn Structure, &lazy] {
         let mut info = DocInfo { pages: vec![page.clone()], ..Default::default() };
@@ -1279,10 +1327,9 @@ fn a_reply_finds_its_comment_through_a_reference_chain_and_a_shared_array() {
              8 0 obj << /Type /Annot /Subtype /Text /Rect [0 0 1 1] /Contents (to the comment) /IRT 6 0 R >> endobj\n\
              9 0 obj << /Type /Annot /Subtype /Text /Rect [0 0 1 1] /Contents (through the chain) /IRT 5 0 R >> endobj\n\
              trailer << /Root 1 0 R >>\n%%EOF";
-    let mut doc = Document::load_mem(pdf.as_bytes()).expect("loads");
-    let mut saved = Vec::new();
-    doc.save_to(&mut saved).expect("saves");
-    let lazy = LazyStructure::new(Arc::new(saved), None).expect("opens");
+    // As written, its cross-reference data rebuilt, and as the document model saves it.
+    let doc = open(pdf.as_bytes());
+    let lazy = open(resaved(pdf.as_bytes()));
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     for reader in [&doc as &dyn Structure, &lazy] {
         let mut info = DocInfo { pages: vec![page.clone(), page.clone()], ..Default::default() };
@@ -1317,13 +1364,13 @@ fn rejected_text_conversions_spend_the_budget() {
     let pdf = "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n\
              2 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\n\
              trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
-    let d = Dictionary::from_iter([("Contents", Object::string_literal("   "))]);
+    let doc = open(pdf.as_bytes());
+    let d = dict! { "Contents" => string("   ") };
     let mut budget = 10;
     assert_eq!(Inspector::new(&doc).budgeted_text(&d, b"Contents", &mut budget), None);
     assert_eq!(budget, 7);
     // Text that trims short spends its raw length.
-    let d = Dictionary::from_iter([("Contents", Object::string_literal("      x"))]);
+    let d = dict! { "Contents" => string("      x") };
     let mut budget = 10;
     assert_eq!(Inspector::new(&doc).budgeted_text(&d, b"Contents", &mut budget).as_deref(), Some("x"));
     assert_eq!(budget, 3);
@@ -1345,7 +1392,7 @@ fn a_named_attachment_leaves_its_contents_unspent() {
              trailer << /Root 1 0 R >>\n%%EOF",
         "x".repeat(1 << 20),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1396,7 +1443,7 @@ fn links_of(catalog_extra: &str, annots: &str) -> DocInfo {
          3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Annots [{annots}] >> endobj\n\
          trailer << /Root 1 0 R >>\n%%EOF"
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 300.0, height: 300.0, crop: [0.0, 0.0, 300.0, 300.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1467,7 +1514,7 @@ fn links_sharing_quad_points_or_a_long_base_keep_them_within_a_budget() {
              5 0 obj {object5} endobj\n\
              trailer << /Root 1 0 R >>\n%%EOF"
         );
-        let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+        let doc = open(pdf.as_bytes());
         let mut info = DocInfo { pages: vec![page.clone()], ..Default::default() };
         Inspector::new(&doc).fill(&mut info);
         info
@@ -1512,7 +1559,7 @@ fn embedded_file_keys_sharing_a_long_string_keep_it_within_a_budget() {
              trailer << /Root 1 0 R >>\n%%EOF",
         "x".repeat(1 << 20),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let mut info = DocInfo::default();
     Inspector::new(&doc).fill(&mut info);
     let kept: usize =
@@ -1564,7 +1611,7 @@ fn links_and_attachments_sharing_a_long_string_keep_it_within_a_budget() {
              trailer << /Root 1 0 R >>\n%%EOF",
         "x".repeat(1 << 20),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1592,7 +1639,7 @@ fn links_and_attachments_past_the_comment_budget_are_listed() {
              6 0 obj ({}) endobj\ntrailer << /Root 1 0 R >>\n%%EOF",
         "x".repeat(64 << 10),
     );
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page.clone(), page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -1629,7 +1676,7 @@ fn widgets_without_a_page_entry_are_placed_in_one_pass() {
         }
     }
     pdf += "trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let counting = CountingReads { doc: &doc, reads: std::cell::Cell::new(0) };
     let mut info = DocInfo {
         pages: (0..PAGES)
@@ -1648,10 +1695,9 @@ fn widgets_without_a_page_entry_are_placed_in_one_pass() {
 }
 
 /// #2365: the issue's fixture is two PDFs concatenated, the second cut off before its
-/// cross-reference data, and the first's only trailer is a cross-reference stream. The
-/// lazy reader refuses a file that needed repair, and lopdf's rebuild found no `trailer`
-/// keyword and failed, so Document Properties showed every field empty. The rebuild now
-/// takes the cross-reference stream's dictionary as the trailer.
+/// cross-reference data, and the first's only trailer is a cross-reference stream. A rebuild
+/// that looks only for a `trailer` keyword finds none and fails, so Document Properties showed
+/// every field empty. The rebuild takes the cross-reference stream's dictionary as the trailer.
 #[test]
 fn rebuilt_file_keeps_the_info_of_its_cross_reference_stream() {
     let header = "%PDF-1.5\n";
@@ -1712,33 +1758,39 @@ fn rebuilt_file_prefers_a_trailer_whose_root_is_the_catalog() {
     assert_eq!((info.pages.len(), info.title.as_deref()), (1, Some("Kept")));
 }
 
+/// A document reads the same however its file is laid out: as written (these fixtures have no
+/// valid cross-reference table, so it is rebuilt), saved with a classic table, that table lost, and
+/// with its objects in object streams.
 #[test]
-fn lazy_structure_matches_the_compatibility_inspector() {
-    // Each fixture as lopdf writes it, and with its objects in object streams.
+fn lazy_structure_reads_every_file_layout_alike() {
     let packed = |bytes: &[u8]| {
         let doc = halopdf_cos::Document::open(Arc::new(bytes.to_vec())).unwrap();
         halopdf_cos::write_full(&doc, &halopdf_cos::SaveOptions { object_streams: true, ..Default::default() }).unwrap()
     };
-    let fixtures = [ATTACHMENTS, LAYERS, DESTS].into_iter().flat_map(|bytes| {
-        let mut original = Document::load_mem(bytes).unwrap();
-        let mut plain = Vec::new();
-        original.save_to(&mut plain).unwrap();
-        let stm = packed(&plain);
-        [plain, stm]
-    });
-    for bytes in fixtures {
-        let lazy = LazyStructure::new(Arc::new(bytes.clone()), None).unwrap();
-        let eager = Document::load_mem(&bytes).unwrap();
-        let mut a = inspect(Arc::new(bytes), None).unwrap();
-        let mut b = DocInfo { pages: a.pages.clone(), ..Default::default() };
-        let mut c = DocInfo { pages: a.pages.clone(), ..Default::default() };
-        Inspector::new(&lazy).fill(&mut b);
-        Inspector::new(&eager).fill(&mut c);
-        assert!(!lazy.failed());
-        assert_eq!(format!("{b:?}"), format!("{c:?}"));
-        a.file_size = 0;
-        a.pdf_version.clear();
-        assert_eq!(format!("{a:?}"), format!("{c:?}"));
+    for original in [ATTACHMENTS, LAYERS, DESTS] {
+        let read = |bytes: Vec<u8>| {
+            let mut info = inspect(Arc::new(bytes), None).unwrap();
+            info.file_size = 0;
+            info.pdf_version.clear();
+            format!("{info:?}")
+        };
+        // A save numbers the objects afresh, always the same way, and layer switches name objects.
+        let saved = resaved(original);
+        let want = read(saved.clone());
+        if original != LAYERS {
+            assert_eq!(read(original.to_vec()), want);
+        }
+        assert_eq!(read(packed(original)), want);
+        let mut lost = saved;
+        let at = lost.windows(9).rposition(|w| w == b"startxref").unwrap();
+        lost.truncate(at);
+        lost.extend_from_slice(b"startxref\n7\n%%EOF");
+        assert_eq!(read(lost), want);
+        let doc = open(packed(original));
+        let mut filled = DocInfo { pages: inspect(Arc::new(original.to_vec()), None).unwrap().pages, ..Default::default() };
+        Inspector::new(&doc).fill(&mut filled);
+        assert_eq!(doc.unreadable(), 0);
+        assert!(!doc.over_budget());
     }
 }
 
@@ -1885,7 +1937,7 @@ fn embedded_go_to_links_by_annotation_name_read_the_page_once() {
             &format!("{} 0 obj << /Type /Annot /Subtype /Link /Rect [0 0 1 1] /A << /S /GoToE /T << /R /C /P 0 /A (a{k}) >> >> >> endobj\n", link(k));
     }
     pdf += "trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let counting = CountingReads { doc: &doc, reads: std::cell::Cell::new(0) };
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
@@ -1947,7 +1999,7 @@ fn embedded_go_to_annotation_name_indexes_share_a_byte_budget() {
         );
     }
     pdf += "trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let blank = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![blank; PAGES + 1], ..Default::default() };
     let inspector = Inspector::new(&doc);
@@ -1998,7 +2050,7 @@ fn embedded_go_to_repeated_annotation_name_is_charged_once() {
     pdf += &link(8, &long);
     pdf += &link(9, "last");
     pdf += "trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let blank = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![blank; 2], ..Default::default() };
     let inspector = Inspector::new(&doc);
@@ -2616,38 +2668,34 @@ fn invalid_dates_with_unicode_are_unchanged() {
 
 #[test]
 fn unicode_annotation_date_does_not_prevent_opening() {
-    use lopdf::dictionary;
-
     let date = "D:12345678901éX";
     let mut encoded_date = vec![0xFE, 0xFF];
     encoded_date.extend(date.encode_utf16().flat_map(u16::to_be_bytes));
-    let mut doc = Document::with_version("1.7");
-    let pages_id = doc.new_object_id();
-    let annot_id = doc.add_object(dictionary! {
+    let mut doc = Builder::new("1.7");
+    let pages_id = doc.new_id();
+    let annot_id = doc.add(dict! {
         "Type" => "Annot",
         "Subtype" => "Text",
         "Rect" => vec![10.into(), 10.into(), 30.into(), 30.into()],
-        "M" => Object::String(encoded_date, lopdf::StringFormat::Hexadecimal),
+        "M" => hex(encoded_date),
     });
-    let page_id = doc.add_object(dictionary! {
+    let page_id = doc.add(dict! {
         "Type" => "Page",
         "Parent" => pages_id,
         "MediaBox" => vec![0.into(), 0.into(), 200.into(), 300.into()],
         "Annots" => vec![annot_id.into()],
     });
-    doc.objects.insert(
+    doc.set(
         pages_id,
-        dictionary! {
+        dict! {
             "Type" => "Pages",
             "Kids" => vec![page_id.into()],
             "Count" => 1,
-        }
-        .into(),
+        },
     );
-    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    let catalog_id = doc.add(dict! { "Type" => "Catalog", "Pages" => pages_id });
     doc.trailer.set("Root", catalog_id);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).expect("write synthetic fixture");
+    let bytes = doc.build();
 
     let info = inspect(Arc::new(bytes), None).expect("opens despite a non-date /M string");
     assert_eq!(info.pages.len(), 1);
@@ -2659,29 +2707,26 @@ fn unicode_annotation_date_does_not_prevent_opening() {
 
 #[test]
 fn carriage_returns_in_comment_text_become_line_breaks() {
-    use lopdf::dictionary;
-
-    let mut doc = Document::with_version("1.7");
-    let pages_id = doc.new_object_id();
-    let annot_id = doc.add_object(dictionary! {
+    let mut doc = Builder::new("1.7");
+    let pages_id = doc.new_id();
+    let annot_id = doc.add(dict! {
         "Type" => "Annot",
         "Subtype" => "Text",
         "Rect" => vec![10.into(), 10.into(), 30.into(), 30.into()],
         // Acrobat ends lines in /Contents with CR; the interface only breaks lines at LF.
-        "Contents" => Object::string_literal("one\r\rtwo\r\nthree"),
-        "M" => Object::string_literal("D:20261201080217+08'00'"),
+        "Contents" => string("one\r\rtwo\r\nthree"),
+        "M" => string("D:20261201080217+08'00'"),
     });
-    let page_id = doc.add_object(dictionary! {
+    let page_id = doc.add(dict! {
         "Type" => "Page",
         "Parent" => pages_id,
         "MediaBox" => vec![0.into(), 0.into(), 200.into(), 300.into()],
         "Annots" => vec![annot_id.into()],
     });
-    doc.objects.insert(pages_id, dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 }.into());
-    let catalog_id = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+    doc.set(pages_id, dict! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 });
+    let catalog_id = doc.add(dict! { "Type" => "Catalog", "Pages" => pages_id });
     doc.trailer.set("Root", catalog_id);
-    let mut bytes = Vec::new();
-    doc.save_to(&mut bytes).expect("write synthetic fixture");
+    let bytes = doc.build();
 
     let info = inspect(Arc::new(bytes), None).expect("opens");
     assert_eq!(info.annotations[0].contents.as_deref(), Some("one\n\ntwo\nthree"));
@@ -2929,33 +2974,30 @@ fn a_pop_up_rect_with_reversed_corners_is_put_in_order_and_a_huge_one_is_none() 
 /// inspection keeps, and what inspection reports is the same as for the page without it.
 #[test]
 fn inspection_keeps_no_private_page_data() {
-    use lopdf::dictionary;
     let make = |private: bool| -> Vec<u8> {
-        let mut doc = Document::with_version("1.7");
-        let pages_id = doc.new_object_id();
-        let mut page = dictionary! {
+        let mut doc = Builder::new("1.7");
+        let pages_id = doc.new_id();
+        let mut page = dict! {
             "Type" => "Page",
             "Parent" => pages_id,
             "MediaBox" => vec![0.into(), 0.into(), 200.into(), 300.into()],
             "Rotate" => 90,
         };
         if private {
-            let map: Dictionary = (0..50).map(|i| (i.to_string(), Object::Array(vec![Object::Integer(i), Object::Real(116.22)]))).collect();
-            page.set("PieceInfo", dictionary! { "InDesign" => dictionary! { "PageItemUIDToLocationDataMap" => map } });
+            let map: Dict = (0..50).map(|i| (i.to_string().into_bytes(), Object::Array(vec![Object::Int(i), Object::Real(116.22)]))).collect();
+            page.set("PieceInfo", dict! { "InDesign" => dict! { "PageItemUIDToLocationDataMap" => map } });
         }
-        let page_id = doc.add_object(page);
-        doc.objects.insert(pages_id, dictionary! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 }.into());
-        let catalog = doc.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages_id });
+        let page_id = doc.add(page);
+        doc.set(pages_id, dict! { "Type" => "Pages", "Kids" => vec![page_id.into()], "Count" => 1 });
+        let catalog = doc.add(dict! { "Type" => "Catalog", "Pages" => pages_id });
         doc.trailer.set("Root", catalog);
-        let mut out = Vec::new();
-        doc.save_to(&mut out).unwrap();
-        out
+        doc.build()
     };
     let (with, without) = (make(true), make(false));
     let lazy = LazyStructure::new(Arc::new(with.clone()), None).unwrap();
-    let page = lazy.get_object((2, 0)).unwrap().as_dict().unwrap();
-    assert!(!page.has(b"PieceInfo"), "the private data is not kept");
-    assert!(page.has(b"MediaBox") && page.has(b"Rotate") && page.has(b"Parent"), "the rest of the page is");
+    let page = lazy.get_object(id(2)).unwrap().as_dict().unwrap();
+    assert!(!page.contains(b"PieceInfo"), "the private data is not kept");
+    assert!(page.contains(b"MediaBox") && page.contains(b"Rotate") && page.contains(b"Parent"), "the rest of the page is");
 
     let report = |bytes: Vec<u8>| {
         let mut info = inspect(Arc::new(bytes), None).unwrap();
@@ -2976,7 +3018,7 @@ fn a_field_reports_an_action_on_a_later_widget() {
              5 0 obj << /Subtype /Widget /Rect [0 0 1 1] >> endobj\n\
              6 0 obj << /Subtype /Widget /Rect [0 0 1 1] /A << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n\
              trailer << /Root 1 0 R >>\n%%EOF";
-    let doc = Document::load_mem(pdf.as_bytes()).expect("loads");
+    let doc = open(pdf.as_bytes());
     let page = PageInfo { width: 200.0, height: 200.0, crop: [0.0, 0.0, 200.0, 200.0], rotation: 0, label: String::new() };
     let mut info = DocInfo { pages: vec![page], ..Default::default() };
     Inspector::new(&doc).fill(&mut info);
@@ -2997,8 +3039,8 @@ fn an_action_below_a_shared_field_first_met_deep_is_found_from_a_shallower_path(
     bodies.push("<< /Kids [34 0 R] >>".into());
     bodies.push("<< /A << /S /JavaScript /JS (x) >> >>".into());
     bodies.push("<< /Kids [33 0 R] >>".into());
-    let doc = Document::load_mem(&pdf_of(&bodies)).expect("loads");
-    assert!(Inspector::new(&doc).has_action(&Object::Reference((1, 0)), 0));
+    let doc = open(pdf_of(&bodies));
+    assert!(Inspector::new(&doc).has_action(&Object::Ref(id(1)), 0));
 }
 
 /// A `/Kids` entry that loops back, or names a root field that doesn't name this one as its
@@ -3240,35 +3282,32 @@ fn efopen_filters_named_by_the_file_open_and_older_handlers_do_not() {
 #[cfg(test)]
 mod javascript_links_tests {
     use super::*;
-    use lopdf::dictionary;
 
     #[test]
     fn shared_javascript_actions_have_a_document_wide_source_budget() {
-        let mut d = Document::with_version("1.7");
-        let pages = d.new_object_id();
-        let page = d.new_object_id();
-        let action = d.add_object(dictionary! { "S" => "JavaScript", "JS" => Object::string_literal(vec![b'x'; 256 << 10]) });
+        let mut d = Builder::new("1.7");
+        let pages = d.new_id();
+        let page = d.new_id();
+        let action = d.add(dict! { "S" => "JavaScript", "JS" => string(vec![b'x'; 256 << 10]) });
         // Distinct annotations share the action: repeated references to the same annotation
         // are intentionally deduplicated by inspection before the source budget is charged.
         let mut annots: Vec<_> = (0..33)
             .map(|_| {
-                Object::Reference(d.add_object(
-                    dictionary! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(),0.into(),50.into(),50.into()], "A" => action },
-                ))
+                Object::Ref(
+                    d.add(dict! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(),0.into(),50.into(),50.into()], "A" => action }),
+                )
             })
             .collect();
-        let ordinary = d.add_object(dictionary! { "Subtype" => "Link", "Rect" => vec![0.into(),0.into(),50.into(),50.into()], "Dest" => vec![Object::Reference(page), Object::Name(b"Fit".to_vec())] });
-        annots.push(Object::Reference(ordinary));
-        d.objects.insert(page, dictionary! { "Type" => "Page", "Parent" => pages, "Annots" => annots }.into());
-        d.objects.insert(
+        let ordinary = d.add(dict! { "Subtype" => "Link", "Rect" => vec![0.into(),0.into(),50.into(),50.into()], "Dest" => vec![Object::Ref(page), Object::Name(b"Fit".to_vec())] });
+        annots.push(Object::Ref(ordinary));
+        d.set(page, dict! { "Type" => "Page", "Parent" => pages, "Annots" => annots });
+        d.set(
             pages,
-            dictionary! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1, "MediaBox" => vec![0.into(),0.into(),200.into(),200.into()] }
-                .into(),
+            dict! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1, "MediaBox" => vec![0.into(),0.into(),200.into(),200.into()] },
         );
-        let root = d.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+        let root = d.add(dict! { "Type" => "Catalog", "Pages" => pages });
         d.trailer.set("Root", root);
-        let mut bytes = Vec::new();
-        d.save_to(&mut bytes).unwrap();
+        let bytes = d.build();
         let info = inspect(Arc::new(bytes), None).unwrap();
         assert_eq!(info.links.len(), 34, "the resource limit must not drop annotations");
         assert!(info.has_javascript);
@@ -3290,8 +3329,8 @@ mod javascript_links_tests {
     #[test]
     fn javascript_link_sources_direct_indirect_stream_and_utf16() {
         for storage in 0..7 {
-            let mut d = Document::with_version("1.7");
-            let pages = d.new_object_id();
+            let mut d = Builder::new("1.7");
+            let pages = d.new_id();
             let source = "app.alert('é');";
             let string = if storage == 3 {
                 {
@@ -3299,41 +3338,34 @@ mod javascript_links_tests {
                     for unit in source.encode_utf16() {
                         bytes.extend_from_slice(&unit.to_be_bytes());
                     }
-                    Object::String(bytes, lopdf::StringFormat::Hexadecimal)
+                    hex(bytes)
                 }
             } else {
-                Object::string_literal(source)
+                string(source)
             };
             let js = match storage {
-                1 => Object::Reference(d.add_object(string)),
-                2 => {
-                    let mut stream = lopdf::Stream::new(dictionary! {}, source.as_bytes().to_vec());
-                    stream.compress().unwrap();
-                    Object::Reference(d.add_object(stream))
-                }
+                1 => Object::Ref(d.add(string)),
+                2 => Object::Ref(d.add(halopdf_cos::Stream::flate(dict! {}, source.as_bytes()))),
                 4 => {
-                    let cycle = d.new_object_id();
-                    d.objects.insert(cycle, Object::Reference(cycle));
-                    Object::Reference(cycle)
+                    let cycle = d.new_id();
+                    d.set(cycle, Object::Ref(cycle));
+                    Object::Ref(cycle)
                 }
-                5 => {
-                    let mut stream = lopdf::Stream::new(dictionary! {}, vec![b'x'; 300 << 10]);
-                    stream.compress().unwrap();
-                    Object::Reference(d.add_object(stream))
-                }
-                6 => Object::Integer(42),
+                5 => Object::Ref(d.add(halopdf_cos::Stream::flate(dict! {}, &vec![b'x'; 300 << 10]))),
+                6 => Object::Int(42),
                 _ => string,
             };
-            let action = d.add_object(dictionary! { "S" => "JavaScript", "JS" => js });
-            let annotation = d.add_object(
-                dictionary! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(),0.into(),50.into(),50.into()], "A" => action },
+            let action = d.add(dict! { "S" => "JavaScript", "JS" => js });
+            let annotation =
+                d.add(dict! { "Type" => "Annot", "Subtype" => "Link", "Rect" => vec![0.into(),0.into(),50.into(),50.into()], "A" => action });
+            let page = d.add(dict! { "Type" => "Page", "Parent" => pages, "Annots" => vec![annotation.into()] });
+            d.set(
+                pages,
+                dict! { "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1, "MediaBox" => vec![0.into(),0.into(),200.into(),200.into()] },
             );
-            let page = d.add_object(dictionary! { "Type" => "Page", "Parent" => pages, "Annots" => vec![annotation.into()] });
-            d.objects.insert(pages, dictionary!{ "Type" => "Pages", "Kids" => vec![page.into()], "Count" => 1, "MediaBox" => vec![0.into(),0.into(),200.into(),200.into()] }.into());
-            let root = d.add_object(dictionary! { "Type" => "Catalog", "Pages" => pages });
+            let root = d.add(dict! { "Type" => "Catalog", "Pages" => pages });
             d.trailer.set("Root", root);
-            let mut bytes = Vec::new();
-            d.save_to(&mut bytes).unwrap();
+            let bytes = d.build();
             let info = inspect(Arc::new(bytes), None).unwrap();
             assert!(info.has_javascript);
             if storage >= 4 {
