@@ -19,6 +19,7 @@ use craft::ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
 use craft::ui::contract::{Bind, Entry, Gap, Pad, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::{DialogFrame, dialog_card};
 use craft::ui::display::Text;
+use craft::ui::form::Field;
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::pickers::Select;
 use craft::ui::primitives::{AppIcons, IconTone, register_app_icons};
@@ -121,7 +122,8 @@ impl eframe::App for Sheet {
                         self.choices(ui);
                         icons(ui);
                     });
-                    self.dialog(ui);
+                    // Room around the frame, so its shadow shows whole.
+                    Stack::new().pad(Pad::Regular).show(ui, |ui, _| self.dialog(ui));
                 });
             });
         });
@@ -218,19 +220,19 @@ impl Sheet {
                 Slider::new(Bind::bound(&mut self.slider), 0.0..=100.0).label("Scale").show(ui);
                 Slider::new(Bind::given(30.0), 0.0..=100.0).label("Scale").enabled(false).show(ui);
             });
-            Row::new().gap(Gap::Row).show(ui, |ui, _| {
+            Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
                 Checkbox::new(Bind::bound(&mut self.check)).label("Collate").show(ui);
                 Checkbox::new(Bind::given(false)).label("Two-sided").show(ui);
                 Checkbox::new(Bind::given(true)).label("Grey").enabled(false).show(ui);
                 RadioGroup::new("Pages", Bind::bound(&mut self.radio)).show(ui, |ui, _| {
-                    Row::new().gap(Gap::Row).show(ui, |ui, _| {
+                    Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
                         Radio::new(Pick::One).label("All").show(ui);
                         Radio::new(Pick::Two).label("Current").show(ui);
                         Radio::new(Pick::Three).label("Range").enabled(false).show(ui);
                     });
                 });
             });
-            Row::new().gap(Gap::Row).show(ui, |ui, _| {
+            Row::new().gap(Gap::Section).show(ui, |ui, _| {
                 let parts = [Entry::new(Pick::One, "Layout"), Entry::new(Pick::Two, "Paper"), Entry::new(Pick::Three, "Colour")];
                 Segmented::new("Section", Bind::bound(&mut self.segment), &parts).show(ui);
                 Segmented::new("Section", Bind::given(Pick::One), &parts).enabled(false).show(ui);
@@ -252,14 +254,22 @@ impl Sheet {
             })
             .show(ui, |ui, _| {
                 dialog_card(ui, |ui, _| {
-                    Select::new("Printer", Bind::given(Pick::One), &picks).show(ui);
-                    Select::new("Presets", Bind::given(Pick::Two), &picks).show(ui);
+                    Field::new("Printer").show(ui, |ui, _| {
+                        Select::new("Printer", Bind::given(Pick::One), &picks).show(ui);
+                    });
+                    Field::new("Presets").show(ui, |ui, _| {
+                        Select::new("Presets", Bind::given(Pick::Two), &picks).show(ui);
+                    });
                 });
                 dialog_card(ui, |ui, _| {
-                    NumberField::new("Copies", Bind::given(Some(1.0))).range(1.0..=99.0).steppers(true).show(ui);
+                    Field::new("Copies").show(ui, |ui, _| {
+                        NumberField::new("Copies", Bind::given(Some(1.0))).range(1.0..=99.0).steppers(true).show(ui);
+                    });
                     Checkbox::new(Bind::given(true)).label("Collate").show(ui);
-                    Radio::new(true).label("All pages").show(ui);
-                    Radio::new(false).label("Current page").show(ui);
+                    RadioGroup::new("Pages", Bind::given(Pick::One)).show(ui, |ui, _| {
+                        Radio::new(Pick::One).label("All pages").show(ui);
+                        Radio::new(Pick::Two).label("Current page").show(ui);
+                    });
                 });
             });
     }
@@ -287,7 +297,7 @@ fn icons(ui: &mut Ui) {
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let out = args.next().ok_or("usage: u1_sheet <out.png> [--theme light|dark] [--size WxH] [--focus N]")?;
-    let (mut mode, mut size, mut focus) = (ModeChoice::Light, egui::vec2(1280.0, 860.0), 2usize);
+    let (mut mode, mut size, mut focus) = (ModeChoice::Light, egui::vec2(1280.0, 640.0), 2usize);
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--theme" => mode = if args.next().is_some_and(|v| v == "dark") { ModeChoice::Dark } else { ModeChoice::Light },
