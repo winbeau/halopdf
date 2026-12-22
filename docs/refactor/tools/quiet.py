@@ -9,7 +9,8 @@ rebuilt.
 Before each build the working tree is saved under refs/safety/<task> (snapshot.py).
 Long tasks start only when nobody has touched the computer for five minutes and no other command is waiting: release
 builds, a worktree's first build, and measurements (set HALO_LONG=1 for those: they hold both queues while they run).
-HALO_NOW=1 lets a build take its turn like any other; only for when the user said not to wait. Measurements still wait.
+When the user says not to wait, HALO_NOW=1, or a line with the worktree's path in dist/build-now.txt, lets a first build
+inside it take its turn like any other. Release builds need HALO_NOW=1; measurements always wait.
 A shell line (`sh -c`) that calls cargo queues as a build. Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
 import fcntl, os, re, shutil, subprocess, sys, time
@@ -110,6 +111,15 @@ def low_priority():
     return bool(top) and any(top == l or top.startswith(l.rstrip("/") + "/") for l in listed)
 
 
+def build_now(top):
+    """Whether the user said not to wait with first builds in this folder (a worktree in dist/build-now.txt, or inside one)."""
+    try:
+        listed = [l.strip().rstrip("/") for l in open(TREE + "/dist/build-now.txt") if l.strip() and not l.startswith("#")]
+    except OSError:
+        return False
+    return any(top == l or top.startswith(l + "/") for l in listed)
+
+
 def waiting(*kinds):
     """Whether a live command waits with a ticket of one of these kinds."""
     for name in os.listdir(QUEUE) if os.path.isdir(QUEUE) else []:
@@ -165,7 +175,7 @@ def long_task(slot, cmd):
     release = any(a in ("--release", "-r", "bench") or re.fullmatch(r"--profile=(release|bench)", a) for a in ours[1:])
     release |= any(a == "--profile" and b in ("release", "bench") for a, b in zip(ours, ours[1:]))
     top = out("git", "rev-parse", "--show-toplevel").strip()
-    first = bool(top) and not os.path.isdir(top + "/target/debug")
+    first = bool(top) and not os.path.isdir(top + "/target/debug") and not build_now(top)
     return MEASURE or slot == "build" and (release or first) and os.environ.get("HALO_NOW") != "1"
 
 
