@@ -12,12 +12,15 @@
 //! Encrypted documents are stored encrypted (the working file is), so recovery never writes
 //! plaintext of a protected document to disk. The web build has no recovery store.
 
-use std::path::PathBuf;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::SystemTime;
 
 #[cfg(not(target_arch = "wasm32"))]
 use craft::platform::autosave::{AutosaveDoc, RecoveryEntry, SettingsMode, adopt_legacy_recovery, recovery_dir};
+#[cfg(not(target_arch = "wasm32"))]
+use craft::settings::{Resolved, Rule};
 use craft::ui::dialog::{DialogResult, RecoveredDocument, RecoveryAnswer, RecoveryDialog};
 
 use crate::HaloPdfApp;
@@ -30,10 +33,15 @@ pub const AUTOSAVE_SECS: f64 = 60.0;
 /// `%LOCALAPPDATA%\HaloPDF\Recovery` on Windows, `$XDG_DATA_HOME/halopdf/recovery` elsewhere).
 /// What a crash left there is adopted into the current folder.
 pub fn default_dir() -> Option<PathBuf> {
-    if let Some(dir) = crate::settings::portable_dir() {
+    default_dir_in(crate::settings::portable_dir().as_deref(), |k| std::env::var_os(k))
+}
+
+/// [`default_dir`] for the portable data folder `portable` (`None`: not in portable mode) and the variables `env` reads.
+fn default_dir_in(portable: Option<&Path>, env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    if let Some(dir) = portable {
         return Some(dir.join("Recovery"));
     }
-    let env = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let env = |k: &str| env(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(target_os = "macos") {
         env("HOME").map(|h| h.join("Library/Application Support/HaloPDF/Recovery"))
     } else if cfg!(windows) {
@@ -43,17 +51,42 @@ pub fn default_dir() -> Option<PathBuf> {
     }
 }
 
+/// Where recovery copies go, and the older folder whose copies move there first.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Debug, PartialEq, Eq)]
+struct RecoveryFolders {
+    dir: PathBuf,
+    /// `None` when the older folder is `dir` itself, or belongs to another profile.
+    earlier: Option<PathBuf>,
+}
+
+/// The recovery folders for the settings folder `settings` and the variables `env` reads; `None` when no file is to be
+/// kept. macOS has no variable that names a folder for them: there they go into the settings folder.
+#[cfg(not(target_arch = "wasm32"))]
+fn recovery_folders(settings: &Resolved, env: impl Fn(&str) -> Option<OsString>) -> Option<RecoveryFolders> {
+    let portable = settings.dir.as_deref().filter(|_| settings.rule == Rule::Portable);
+    let mode = if portable.is_some() { SettingsMode::SelfContained } else { SettingsMode::Platform };
+    let dir = recovery_dir("HaloPDF", "halopdf", settings.dir.as_deref(), mode, &env)?;
+    // A settings folder named for this run (`HALOPDF_CONFIG_DIR`) is a profile of its own: what the user's other runs
+    // left isn't moved into it.
+    let named = matches!(settings.rule, Rule::EnvVar(_) | Rule::Override) && settings.dir.as_deref().is_some_and(|own| dir.starts_with(own));
+    let earlier = default_dir_in(portable, env).filter(|earlier| !named && *earlier != dir);
+    Some(RecoveryFolders { dir, earlier })
+}
+
 /// The recovery folder of this machine, after moving what the old folder ([`default_dir`]) holds
 /// into it. The app's constructor takes it through its services.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
-    let portable = crate::settings::portable_dir();
-    let mode = if portable.is_some() { SettingsMode::SelfContained } else { SettingsMode::Platform };
-    let dir = recovery_dir("HaloPDF", "halopdf", portable.as_deref(), mode, |k| std::env::var_os(k))?;
-    if let Some(legacy) = default_dir() {
-        let _ = adopt_legacy_recovery(&legacy, &dir);
+    let settings = crate::settings::resolution();
+    let Some(folders) = recovery_folders(settings, |k| std::env::var_os(k)) else {
+        log::warn!("autosave is off: there is no folder for recovery copies (settings: {})", settings.rule);
+        return None;
+    };
+    if let Some(earlier) = &folders.earlier {
+        let _ = adopt_legacy_recovery(earlier, &folders.dir);
     }
-    Some(dir)
+    Some(folders.dir)
 }
 
 /// The OCR Verify screen's per-language user dictionary folder, next to the recovery store:
@@ -295,6 +328,74 @@ impl HaloPdfApp {
                     log::warn!("couldn't remove a recovery copy: {e}");
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+
+    /// The variables of a user whose folders are all under `/home/ada`.
+    fn variables(name: &str) -> Option<OsString> {
+        let value = match name {
+            "HOME" => "/home/ada",
+            "LOCALAPPDATA" => "/home/ada/Local",
+            "XDG_STATE_HOME" => "/home/ada/state",
+            "XDG_DATA_HOME" => "/home/ada/data",
+            _ => return None,
+        };
+        Some(value.into())
+    }
+
+    fn settings(dir: Option<&str>, rule: Rule) -> Resolved {
+        Resolved { dir: dir.map(PathBuf::from), rule, warning: None }
+    }
+
+    const PLATFORM: &str = if cfg!(target_os = "macos") { "/home/ada/Library/Application Support/HaloPDF" } else { "/home/ada/config/HaloPDF" };
+
+    /// An ordinary installation keeps recovery copies on every platform. macOS had no folder, so nothing was ever
+    /// autosaved there, and a crash lost every unsaved change.
+    #[test]
+    fn an_ordinary_installation_has_a_recovery_folder() {
+        let folders = recovery_folders(&settings(Some(PLATFORM), Rule::Platform), variables).expect("a folder for recovery copies");
+        let (dir, earlier) = if cfg!(target_os = "macos") {
+            // Where an earlier HaloPDF kept them too: there is nothing to move.
+            (PathBuf::from(PLATFORM).join("Recovery"), None)
+        } else if cfg!(windows) {
+            (PathBuf::from("/home/ada/Local").join("HaloPDF").join("Recovery"), None)
+        } else {
+            ("/home/ada/state/halopdf/Recovery".into(), Some("/home/ada/data/halopdf/recovery".into()))
+        };
+        assert_eq!(folders, RecoveryFolders { dir, earlier });
+    }
+
+    /// Where the environment names no folder, the copies go beside the settings.
+    #[test]
+    fn without_variables_the_copies_go_beside_the_settings() {
+        let folders = recovery_folders(&settings(Some(PLATFORM), Rule::Platform), |_| None);
+        assert_eq!(folders, Some(RecoveryFolders { dir: PathBuf::from(PLATFORM).join("Recovery"), earlier: None }));
+    }
+
+    /// A portable copy keeps them in its own data folder, and leaves the user's folders alone.
+    #[test]
+    fn a_portable_copy_keeps_them_in_its_data_folder() {
+        let folders = recovery_folders(&settings(Some("/stick/HaloPDFData"), Rule::Portable), variables);
+        assert_eq!(folders, Some(RecoveryFolders { dir: PathBuf::from("/stick/HaloPDFData").join("Recovery"), earlier: None }));
+    }
+
+    /// A run with a settings folder of its own never takes the copies of the user's other runs into it, and one that is
+    /// to keep nothing has no folder beside its settings.
+    #[test]
+    fn a_settings_folder_named_for_the_run_is_a_profile_of_its_own() {
+        let rule = Rule::EnvVar("HALOPDF_CONFIG_DIR".into());
+        let folders = recovery_folders(&settings(Some("/tmp/profile"), rule), variables).expect("a folder for recovery copies");
+        if folders.dir.starts_with("/tmp/profile") {
+            assert_eq!(folders.earlier, None, "the user's own copies stay where they are");
+        }
+        if cfg!(target_os = "macos") {
+            assert_eq!(folders.dir, PathBuf::from("/tmp/profile/Recovery"));
+            assert_eq!(recovery_folders(&settings(None, Rule::Isolated("HALOPDF_CONFIG_DIR".into())), variables), None);
         }
     }
 }
