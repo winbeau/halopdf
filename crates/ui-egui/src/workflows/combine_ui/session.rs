@@ -6,6 +6,7 @@ use super::parts::combinable_in;
 use super::parts::{Part, items_of, moved_order, parts_of, range_of, takes, title_of};
 use super::{Arc, BTreeSet, CombineTab};
 use crate::HaloPdfApp;
+use crate::workflows::left_signatures;
 use craft::behavior::edit_history::Step;
 use craft::behavior::selection::Selection;
 use craft::behavior::value::{EditEvent, Mixed};
