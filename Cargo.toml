@@ -95,8 +95,6 @@ halopdf-render = { path = "crates/render", version = "0.23.1" }
 halopdf-engine = { path = "crates/engine", version = "0.23.1" }
 halopdf-platform = { path = "crates/platform", version = "0.23.1" }
 halopdf-ui-egui = { path = "crates/ui-egui", version = "0.23.1" }
-halopdf-prc = { path = "vendor/craft-libs/crates/prc", package = "craft-prc", version = "0.1.0" }
-craft-prc = { path = "vendor/craft-libs/crates/prc", version = "0.1.0" }
 
 # pdf
 hayro = "0.7.1"

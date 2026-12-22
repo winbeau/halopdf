@@ -42,7 +42,6 @@ mod image_alpha;
 mod layers;
 pub mod links;
 mod mark_picture;
-pub mod model3d;
 mod object_clip;
 pub mod ocr;
 mod open;
@@ -130,11 +129,10 @@ pub use halopdf_fonts::{MAX_SIGNATURE_CHARS, ScriptOutline, script_missing, scri
 pub use halopdf_annot::appearance as annot_text;
 pub use halopdf_annot::links::{Highlight as LinkHighlight, LinkAction, LinkItem, LinkStyle, LinkZoom};
 pub use halopdf_annot::{
-    Activation3d, AppearanceCache, AttachIcon, BorderShape, CALLOUT_KNEE_LINE, FillMark, LineEnding, Markup, NOTE_SIZE, NewAnnotation, NoteIcon,
-    OverlayFont, OverlayLook, Props as CommentProps, ReviewState, Rgb, Shape, Side as CalloutSide, StampGroup, StampKind, Style, callout_attach,
-    callout_knee, callout_side, rect_quad,
+    AppearanceCache, AttachIcon, BorderShape, CALLOUT_KNEE_LINE, FillMark, LineEnding, Markup, NOTE_SIZE, NewAnnotation, NoteIcon, OverlayFont,
+    OverlayLook, Props as CommentProps, ReviewState, Rgb, Shape, Side as CalloutSide, StampGroup, StampKind, Style, callout_attach, callout_knee,
+    callout_side, rect_quad,
 };
-pub use halopdf_annot::{MAX_MODEL_BYTES as MAX_3D_MODEL_BYTES, ModelFormat as Model3dFormat};
 pub use halopdf_forms::detect;
 pub use halopdf_optimize as optimize;
 pub use halopdf_preflight as pdfa;
@@ -170,7 +168,7 @@ use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_de
 pub use open::{OpenContext, PreparedDocument};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
-use pictures::{embed_image, fit_picture, mark_source, model_poster};
+use pictures::{embed_image, fit_picture, mark_source};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
