@@ -8,7 +8,6 @@ use egui_kittest::Harness;
 use halopdf_engine::Edit;
 use halopdf_ui_egui::{HaloPdfApp, SaveTarget};
 
-use crate::support::AppHarness as _;
 use crate::support::fixtures::stream;
 use crate::support::{shown_notice, skip_without_catalogs, skip_without_glyphs};
 
@@ -48,7 +47,7 @@ fn unreadable() -> Vec<u8> {
 }
 
 fn harness(language: &'static str) -> (Harness<'static, HaloPdfApp>, Arc<ScriptedFiles>) {
-    let files = Arc::new(ScriptedFiles::answering([Picked::Paths(vec!["/scripted/copy.pdf".into()])]));
+    let files = Arc::new(ScriptedFiles::answering([(); 2].map(|()| Picked::Paths(vec!["/scripted/copy.pdf".into()]))));
     let app_files = files.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);

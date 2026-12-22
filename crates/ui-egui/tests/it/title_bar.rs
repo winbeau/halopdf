@@ -38,7 +38,10 @@ fn harness(docs: &'static [&'static str]) -> App {
 }
 
 fn bar(h: &App) -> Rect {
-    h.get_by_role_and_label(Role::Group, "Title Bar").rect()
+    h.query_all_by_role(Role::Group)
+        .find(|n| n.accesskit_node().label().is_some_and(|name| ["Title Bar", "标题栏"].contains(&name.as_str())))
+        .expect("the window has a title bar")
+        .rect()
 }
 
 /// The names of the buttons in the title bar, from its start.
@@ -74,7 +77,7 @@ fn rotate(page: usize) -> Edit {
 #[test]
 fn the_title_bar_has_quick_access_the_name_and_the_search() {
     let h = harness(&["report.pdf"]);
-    assert_eq!(buttons(&h), ["Home", "Save", "Undo", "Redo", "Print…", CUSTOMIZE, "report.pdf", "Search"]);
+    assert_eq!(buttons(&h), ["Home", "Save", "Undo", "Steps to undo", "Redo", "Print…", CUSTOMIZE, "report.pdf", "Search"]);
     let (bar, name) = (bar(&h), h.get_by_label("report.pdf").rect());
     assert!((name.center().x - bar.center().x).abs() <= 1.0, "the name {name:?} is in the middle of {bar:?}");
 }
@@ -95,7 +98,7 @@ fn one_document_has_no_tab_and_more_have_a_row_under_the_ribbon() {
     h.run_steps(3);
     assert_eq!(tabs(&h), None, "one is left");
     // Home has no document in front, so the one that is open is somewhere to go.
-    h.get_by_label("Home").click();
+    h.get_by_role_and_label(Role::Button, "Home").click();
     h.run_steps(3);
     assert_eq!(tabs(&h).unwrap(), ["two.pdf"]);
     h.get_by_role_and_label(Role::Tab, "two.pdf").click();
@@ -147,7 +150,9 @@ fn the_list_beside_undo_takes_back_every_step_down_to_the_one_picked() {
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::ALT, Key::ArrowDown);
     h.run_steps(3);
-    let rows: Vec<String> = h.query_all_by_role(Role::MenuItem).filter_map(|row| row.accesskit_node().label()).collect();
+    let menus = h.get_by_role(Role::MenuBar).rect();
+    let rows = h.query_all_by_role(Role::MenuItem).filter(|row| !menus.contains_rect(row.rect()));
+    let rows: Vec<String> = rows.filter_map(|row| row.accesskit_node().label()).collect();
     assert_eq!(rows, ["Delete page", "Delete page", "Rotate page"], "the last step first");
     h.get_all_by_role_and_label(Role::MenuItem, "Delete page").nth(1).unwrap().click();
     h.run_steps(4);
@@ -160,13 +165,16 @@ fn the_list_beside_undo_takes_back_every_step_down_to_the_one_picked() {
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().undo_depth(), 0);
 }
 
+/// The check row `name` of the open menu.
+fn row<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
+    h.get_all_by_role(Role::MenuItemCheckBox).find(|row| row.accesskit_node().label().as_deref() == Some(name)).expect("the menu has the row")
+}
+
 #[test]
 fn the_user_chooses_the_quick_access_buttons_and_they_are_kept() {
     let mut h = harness(&["report.pdf"]);
     h.get_by_label(CUSTOMIZE).click();
     h.run_steps(3);
-    let row =
-        |h: &App, name: &str| h.get_all_by_role(Role::MenuItemCheckBox).find(|row| row.accesskit_node().label().as_deref() == Some(name)).unwrap();
     let checked = |h: &App, name: &str| row(h, name).accesskit_node().toggled() == Some(egui::accesskit::Toggled::True);
     assert!(checked(&h, "Save") && !checked(&h, "Open"));
     // The menu stays open while the rows are switched.
@@ -177,7 +185,7 @@ fn the_user_chooses_the_quick_access_buttons_and_they_are_kept() {
     assert!(checked(&h, "Open") && !checked(&h, "Print…"));
     h.key_press(Key::Escape);
     h.run_steps(3);
-    assert_eq!(buttons(&h), ["Home", "Open", "Save", "Undo", "Redo", CUSTOMIZE, "report.pdf", "Search"]);
+    assert_eq!(buttons(&h), ["Home", "Open", "Save", "Undo", "Steps to undo", "Redo", CUSTOMIZE, "report.pdf", "Search"]);
 
     let saved = h.state().settings_snapshot();
     let mut fresh = new_app();
@@ -186,10 +194,15 @@ fn the_user_chooses_the_quick_access_buttons_and_they_are_kept() {
 }
 
 #[test]
-fn a_command_that_cannot_run_says_why() {
-    let h = harness(&["report.pdf"]);
-    let redo = h.get_by_label("Redo");
-    assert!(redo.accesskit_node().is_disabled());
+fn a_button_that_cannot_run_says_why() {
+    let mut h = harness(&["report.pdf"]);
+    for (button, why) in [("Undo", "Nothing to undo"), ("Redo", "Nothing to redo")] {
+        assert!(h.get_by_label(button).accesskit_node().is_disabled());
+        let at = h.get_by_label(button).rect().left_center() + egui::vec2(8.0, 0.0);
+        h.hover_at(at);
+        h.run_steps(8);
+        h.get_by_label_contains(why);
+    }
 }
 
 /// Tab goes through the title bar in the order it reads.
@@ -197,17 +210,19 @@ fn a_command_that_cannot_run_says_why() {
 fn the_keyboard_reaches_everything_in_the_title_bar() {
     let mut h = harness(&["report.pdf"]);
     edit(&mut h, rotate(0));
-    h.get_by_label("Home").focus();
+    h.get_by_role_and_label(Role::Button, "Home").focus();
     h.run_steps(1);
     let mut reached = Vec::new();
-    for _ in 0..7 {
+    for _ in 0..8 {
         reached.extend(h.query_all_by(|n| n.is_focused()).filter_map(|n| n.accesskit_node().label()));
         h.key_press(Key::Tab);
         h.run_steps(2);
     }
     reached.dedup();
     let bar = buttons(&h);
-    let stops: Vec<&String> = bar.iter().filter(|name| *name != "Redo").collect();
+    // Redo has nothing to do now but is a stop, so that its name is read; the arrow beside Undo is one stop with it, and
+    // Alt and the down arrow open its list.
+    let stops: Vec<&String> = bar.iter().filter(|name| *name != "Steps to undo").collect();
     assert_eq!(reached.iter().filter(|name| bar.contains(name)).collect::<Vec<_>>(), stops);
 }
 
@@ -221,6 +236,7 @@ fn a_narrow_window_cuts_the_name_and_keeps_the_buttons() {
             .query_all_by(|n| n.role() == Role::Button)
             .filter(|n| bar.intersects(n.rect()) && n.rect().center().y < bar.bottom())
             .filter_map(|n| Some((n.accesskit_node().label()?, n.rect())))
+            .filter(|(name, _)| name != "Steps to undo") // a part of Undo
             .collect();
         rects.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
         for name in ["Home", "Save", "Undo", "Redo", "Print…", CUSTOMIZE, "Search"] {
@@ -251,6 +267,7 @@ fn the_title_bar_is_all_in_chinese() {
     let mut h = harness(&["report.pdf"]);
     h.set_option("language", "zh-hans").unwrap();
     edit(&mut h, rotate(0));
+    h.get_by_role_and_label(Role::Group, "标题栏");
     assert!(buttons(&h).contains(&"report.pdf — 已编辑".to_owned()), "{:?}", buttons(&h));
     h.get_by_label("自定义快速访问工具栏").click();
     h.run_steps(3);

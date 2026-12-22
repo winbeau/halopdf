@@ -724,9 +724,10 @@ fn a_late_startup_url_preserves_home_even_after_all_other_tabs_are_closed() {
         h.steps(2);
         assert_eq!(h.state().active, None, "Home stays selected (closed tabs: {close})");
         h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Recommended tools");
-        // The title bar's tab strip shows with an open document; from Home the Window menu lists the open files.
+        // From Home the Window menu lists the open files, as the row of tabs does.
         support::open_menu(&mut h, "Window");
-        h.get_by_label("late.pdf").click();
+        let row = |n: &egui_kittest::Node<'_>| !matches!(n.accesskit_node().role(), egui::accesskit::Role::Tab | egui::accesskit::Role::Button);
+        h.query_all_by_label("late.pdf").find(row).expect("the menu lists the file").click();
         h.steps(2);
         assert!(h.state().active.is_some());
     }

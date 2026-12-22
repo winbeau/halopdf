@@ -144,6 +144,11 @@ fn the_open_button_on_the_tab_strip_is_in_the_interface_language() {
         return;
     }
     let mut h = harness(|_| {});
+    // The strip comes with a second document.
+    let ctx = h.ctx.clone();
+    for name in ["one.pdf", "two.pdf"] {
+        h.state_mut().open_bytes(&ctx, name, None, crate::support::fixtures::numbered_pages(1)).unwrap();
+    }
     h.set_option("language", "de").unwrap();
     h.run_steps(2);
     assert!(h.query_by_label(&expected).is_some(), "the Open… button is in the interface language: {expected:?}");

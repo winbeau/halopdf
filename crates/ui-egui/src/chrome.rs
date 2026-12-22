@@ -94,13 +94,19 @@ fn title_bar(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         }
     };
     let front = title::of(app);
-    let mut quick_access = |ui: &mut egui::Ui, _: &mut BodyCx<'_>| quick_access::show(app, ui);
+    let mut customize = None;
+    let mut quick_access = |ui: &mut egui::Ui, _: &mut BodyCx<'_>| customize = Some(quick_access::show(app, ui));
+    // Without a name of its own the bar would take the document's.
+    let bar = TitleBar::new().label(tl!("Title Bar")).title_when_native();
     let out = match front {
-        Some(front) => TitleBar::new().title_when_native().show_titled(ui, front, &mut quick_access, search),
-        None => TitleBar::new().trailing(search).show(ui, &mut quick_access).output,
+        Some(front) => bar.show_titled(ui, front, &mut quick_access, search),
+        None => bar.trailing(search).show(ui, &mut quick_access).output,
     };
     if out.close_requested {
         app.request_quit(&ctx);
+    }
+    if let Some(button) = customize {
+        quick_access::customize_menu(app, ui, &button);
     }
     if let Some(button) = out.title {
         doc_tabs::title_menu(app, ui, &button);

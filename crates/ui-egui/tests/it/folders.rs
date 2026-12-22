@@ -134,8 +134,8 @@ fn clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
     s.h.get_by_label_contains("scan.pdf").click();
     // The file is read on a job, as every open is.
     s.settle();
-    // The tab strip names the open document.
-    s.h.get_by_role_and_label(egui::accesskit::Role::Tab, "scan.pdf");
+    // The title bar names the open document.
+    s.h.get_by_role_and_label(egui::accesskit::Role::Button, "scan.pdf");
     // The settings keep the recent files, newest first, as JSON text.
     let saved = serde_json::to_value(s.h.state().settings_snapshot()).unwrap();
     let recent: serde_json::Value = serde_json::from_str(saved["recent"]["recent"].as_str().expect("the recent files are saved")).unwrap();

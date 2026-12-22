@@ -4,10 +4,10 @@
 use craft::behavior::IconId;
 use craft::ui::buttons::{GroupLevel, IconButton, SplitButton, SplitMenu};
 use craft::ui::contract::overlay::Trigger;
-use craft::ui::contract::{BodyCx, Outcome as _, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{BodyCx, Props as _, Show as _, ShowContainer as _};
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::runtime::env::with_env;
-use egui::Ui;
+use egui::{Response, Ui};
 use halopdf_engine::commands::{self, Needs};
 
 use crate::HaloPdfApp;
@@ -52,8 +52,9 @@ pub(crate) fn known(ids: &[String]) -> Vec<String> {
     CHOICES.iter().filter(|choice| ids.iter().any(|id| id == choice.id)).map(|choice| choice.id.to_owned()).collect()
 }
 
-/// Home, the chosen commands, and the menu that chooses them. With no document in front only what needs none shows.
-pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
+/// Home, the chosen commands, and the button of the menu that chooses them ([`customize_menu`]), which is returned. With
+/// no document in front only what needs none shows: Combine files has buttons of its own for its list.
+pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) -> Response {
     let home = app.active.is_none() && !app.combine_showing();
     if IconButton::new(IconId::new(super::HOME_ICON)).label(tl!("Home")).selected(home).show(ui).clicked() {
         app.active = None;
@@ -63,22 +64,23 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
         if !app.quick_access.iter().any(|id| id == choice.id) {
             continue;
         }
-        if home && commands::command(choice.id).is_none_or(|command| command.needs != Needs::Nothing) {
+        if app.active.is_none() && commands::command(choice.id).is_none_or(|command| command.needs != Needs::Nothing) {
             continue;
         }
         if choice.id == UNDO {
             undo_button(app, ui, choice);
         } else {
-            IconButton::command(IconId::new(choice.icon), choice.id).label(tl!(choice.label)).show(ui);
+            IconButton::command(IconId::new(choice.icon), choice.id).label(tl!(choice.label)).id(ui.scope_id().with(choice.id)).show(ui);
         }
     }
-    customize_menu(app, ui);
+    // An id of its own, not its place in the row: a button that comes or goes before it would close its menu.
+    let id = ui.scope_id().with("customize");
+    IconButton::new(IconId::new("fluent-chevron-down")).label(tl!("Customize Quick Access Toolbar")).id(id).show(ui).response
 }
 
 /// Undo, with the list of the steps it can take back: picking one takes back every step down to it.
 fn undo_button(app: &mut HaloPdfApp, ui: &mut Ui, choice: &Choice) {
-    let active = if app.combine_showing() { None } else { app.active_ids().map(|(_, id)| id) };
-    let steps = commands::undo_steps(&app.session, active);
+    let steps = commands::undo_steps(&app.session, app.active_ids().map(|(_, id)| id));
     let depth = steps.len();
     let rows: Vec<String> = steps.into_iter().take(STEPS).map(crate::i18n::edit_label).collect();
     let mut picked = None;
@@ -104,6 +106,7 @@ fn undo_button(app: &mut HaloPdfApp, ui: &mut Ui, choice: &Choice) {
                 .arrow_label(tl!("Steps to undo"))
                 .icon(IconId::new(choice.icon))
                 .variant(craft::theme::Variant::GHOST)
+                .id(ui.scope_id().with(choice.id))
                 .show(ui);
         },
     );
@@ -113,12 +116,10 @@ fn undo_button(app: &mut HaloPdfApp, ui: &mut Ui, choice: &Choice) {
     }
 }
 
-/// The menu that chooses the commands: one check row each, which leaves the menu open.
-fn customize_menu(app: &mut HaloPdfApp, ui: &mut Ui) {
-    let name = tl!("Customize Quick Access Toolbar");
-    let button = IconButton::new(IconId::new("fluent-chevron-down")).label(name).show(ui);
+/// The menu of `button` that chooses the commands: one check row each, which leaves the menu open.
+pub(super) fn customize_menu(app: &mut HaloPdfApp, ui: &mut Ui, button: &Response) {
     let mut switched = None;
-    Menu::new(name).opened_by(button.response(), Trigger::Press).show(ui, |ui, _| {
+    Menu::new(tl!("Customize Quick Access Toolbar")).opened_by(button, Trigger::Click).show(ui, |ui, _| {
         for choice in CHOICES {
             let on = app.quick_access.iter().any(|id| id == choice.id);
             if MenuItem::new(tl!(choice.label)).check(on).keep_open(true).show(ui).ran {

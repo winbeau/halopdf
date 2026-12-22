@@ -63,8 +63,8 @@ fn load_ocr_verify(app: &mut HaloPdfApp) -> Result<(), String> {
 
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
-    let out = args.next().ok_or("usage: shot <out.png> [file.pdf] [--option value …]")?;
-    let (mut file, mut opts) = (None, Vec::new());
+    let out = args.next().ok_or("usage: shot <out.png> [file.pdf …] [--option value …]")?;
+    let (mut files, mut opts) = (Vec::new(), Vec::new());
     let (mut size, mut scale) = (egui::vec2(1440.0, 900.0), 2.0f32);
     let mut width: Option<u32> = None;
     let mut ocr_verify = false;
@@ -85,7 +85,7 @@ fn main() -> Result<(), String> {
             Some("run") => runs.push(args.next().unwrap_or_default()),
             Some("recent") => recent.push(args.next().unwrap_or_default()),
             Some(k) => opts.push((k.to_string(), args.next().unwrap_or_default())),
-            None => file = Some(a),
+            None => files.push(a),
         }
     }
     let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).build_eframe(move |cc| {
@@ -101,11 +101,13 @@ fn main() -> Result<(), String> {
                 // an empty Verify screen must not pass for the documentation's screenshot
                 std::process::exit(1);
             }
-        } else if let Some(f) = &file {
-            let bytes = std::fs::read(f).unwrap_or_default();
-            let name = std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            if let Err(e) = app.open_bytes(&cc.egui_ctx, &name, Some(f.clone()), bytes) {
-                eprintln!("shot: {f}: {e}");
+        } else {
+            for f in &files {
+                let bytes = std::fs::read(f).unwrap_or_default();
+                let name = std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                if let Err(e) = app.open_bytes(&cc.egui_ctx, &name, Some(f.clone()), bytes) {
+                    eprintln!("shot: {f}: {e}");
+                }
             }
         }
         for (k, v) in &opts {
