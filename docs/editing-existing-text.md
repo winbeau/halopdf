@@ -55,8 +55,14 @@ Mincho), or the Korean one (NanumGothic) for text with Hangul. Then comes the bu
 (`assets/fonts`) for the Latin, Greek and Cyrillic letters those lack (Uzbek `қизил`, Kazakh
 `әже`): that face needs no build input, so these work in every build, the web one included. After
 it come the other languages' faces, so Simplified Chinese that the Japanese faces lack (`欢`) is
-drawn by Noto Sans CJK SC or LXGW WenKai Lite. An installed font never draws text that is written:
-what it shows on screen is not in the file.
+drawn by Noto Sans CJK SC or LXGW WenKai Lite.
+
+New Chinese characters come first from a font installed on the Mac: the paragraph's own if it is
+there, else one that looks like it (Song, Hei, Kai or Fangsong, in the same weight). Only a font whose
+permissions let an editable document carry it is used, and only the glyphs typed go into the file. Text
+with kana, or in a Japanese or Korean font, keeps to the faces above; text in a Chinese font without an
+installed match takes the bundled Chinese face before the Japanese ones, so that one line does not mix
+the two.
 
 Add text, headers and footers, text watermarks and text-box comments write Chinese, Japanese and
 Korean with the same craft-fonts faces, in the same order of languages (the Japanese faces; the

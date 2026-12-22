@@ -47,6 +47,9 @@ pub mod ocr;
 mod open;
 pub mod open_parameters;
 pub mod optimizer;
+/// Lets text put into documents take Chinese glyphs from fonts installed on this machine. For the
+/// application to call as it starts; without it nothing written depends on the machine.
+pub use halopdf_fonts::installed::allow as use_installed_fonts;
 mod page_damage;
 mod page_filter;
 mod pictures;

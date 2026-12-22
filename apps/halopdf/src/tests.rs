@@ -594,3 +594,19 @@ fn start_up_and_the_panic_hook_never_use_eprintln() {
         offenders.join("\n")
     );
 }
+
+/// Saving goes through `craft::atomic`: a save that was killed leaves a hidden file beside the
+/// document, and the next save of the same document takes it away.
+#[test]
+fn saving_again_removes_what_a_killed_save_left_beside_the_document() {
+    let folder = std::env::temp_dir().join(format!("halopdf-killed-save-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    let (document, left) = (folder.join("报告.pdf"), folder.join(".报告.pdf.4242-0.craft_tmp"));
+    std::fs::write(&document, b"before").unwrap();
+    let yesterday = std::time::SystemTime::now() - std::time::Duration::from_secs(24 * 60 * 60);
+    std::fs::File::create(&left).unwrap().set_times(std::fs::FileTimes::new().set_modified(yesterday)).unwrap();
+    craft::atomic::atomic_write(&document, b"after").unwrap();
+    assert_eq!(std::fs::read(&document).unwrap(), b"after");
+    assert!(!left.exists());
+    std::fs::remove_dir_all(folder).unwrap();
+}

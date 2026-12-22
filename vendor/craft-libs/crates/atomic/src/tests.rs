@@ -582,3 +582,43 @@ fn wasm_atomic_write_returns_unsupported() {
     let err = atomic_write(Path::new("dummy.craft"), b"data").unwrap_err();
     assert_eq!(err.kind(), io::ErrorKind::Unsupported);
 }
+
+/// What a killed save left beside a file goes with the next save of that file, and nothing else.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_later_save_removes_what_an_interrupted_one_left() {
+    let d = TempDir::new("abandoned");
+    let old = std::time::SystemTime::now() - ABANDONED_AFTER - std::time::Duration::from_secs(60);
+    let put = |name: &str, modified: std::time::SystemTime| {
+        let file = File::create(d.0.join(name)).unwrap();
+        file.set_times(std::fs::FileTimes::new().set_modified(modified)).unwrap();
+    };
+    let kept = [
+        (".report.pdf.4242-1.craft_tmp", std::time::SystemTime::now()), // another window is saving
+        (".other.pdf.4242-0.craft_tmp", old),
+        (".report.pdf.backup.craft_tmp", old),
+        (".report.pdf.4242-0.craft_tmp.pdf", old),
+        ("report.pdf.4242-0.craft_tmp", old),
+    ];
+    for (name, modified) in kept {
+        put(name, modified);
+    }
+    let abandoned = [".report.pdf.4242-0.craft_tmp", ".report.pdf.99-17.craft_tmp"];
+    let target = d.0.join("report.pdf");
+    let still = |names: &[&str]| names.iter().filter(|n| d.0.join(n).exists()).count();
+
+    for replace in [false, true] {
+        abandoned.iter().for_each(|name| put(name, old));
+        if replace {
+            // A save that fails removes nothing: what is left may be all there is of the document.
+            atomic_write_custom(&Faulty { fail_sync: true, ..Default::default() }, RenameRetry::platform(), &target, b"no").unwrap_err();
+            assert_eq!(still(&abandoned), 2);
+            atomic_write(&target, b"second").unwrap();
+        } else {
+            write_new(&target, b"first").unwrap();
+        }
+        assert_eq!(still(&abandoned), 0, "replacing: {replace}");
+        assert_eq!(still(&kept.map(|(name, _)| name)), kept.len(), "replacing: {replace}");
+    }
+    assert_eq!(std::fs::read(&target).unwrap(), b"second");
+}
