@@ -671,6 +671,26 @@ fn the_rail_page_box_and_position_fit_a_long_document() {
     assert!(window.contains_rect(position), "{position:?} outside {window:?}");
 }
 
+/// The page box stands on the line of the buttons beside it, clear of the status bar's edges.
+#[test]
+fn the_page_box_stands_in_the_middle_of_the_status_bar() {
+    use egui::accesskit::Role;
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "long.pdf", None, long_labelled_pdf(3)).expect("opens");
+        app
+    });
+    h.run_steps(8);
+    let page_box = h.get_by_role_and_label(Role::TextInput, "Current page").rect();
+    let bar = h.get_by_role_and_label(Role::Status, "Status").rect();
+    let next = h.get_by_role_and_label(Role::Button, "Next page").rect();
+    assert!((page_box.center().y - next.center().y).abs() <= 0.5, "{page_box:?} beside {next:?}");
+    let (above, below) = (page_box.top() - bar.top(), bar.bottom() - page_box.bottom());
+    assert!((above - below).abs() <= 1.5 && above >= 1.0, "{above} above the page box, {below} below it");
+}
+
 #[test]
 fn always_use_my_default_zoom_and_page_layout_ignores_what_the_pdf_asks_for() {
     use halopdf_ui_egui::canvas::{Fit, PageDisplay};

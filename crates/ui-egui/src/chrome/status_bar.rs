@@ -94,7 +94,8 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             IconButton::command(IconId::new("chevron_up"), "view.previous_page").show(ui);
             let reselect = std::mem::take(&mut view.page_input_reselect);
             let input_id = view.page_input_id();
-            let (field_rect, _) = ui.allocate_exact_size(egui::vec2(page_field_width, field_height), egui::Sense::hover());
+            // On the row's line, as the buttons beside it: a plain allocation this early in the row sits at its top.
+            let field_rect = craft::ui::layout::place_in_flow(ui, egui::vec2(page_field_width, field_height));
             let edit = TextField::new("Current page", Bind::bound(&mut view.page_input))
                 .id(input_id)
                 .centred()

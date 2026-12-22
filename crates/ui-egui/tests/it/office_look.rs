@@ -253,7 +253,8 @@ fn card_ribbon(ui: &mut Ui, _: &mut ()) {
             Button::new("Convert to Word").icon(icon()).arrangement(Arrangement::Stacked).show(ui);
             Button::new("Save").icon(icon()).arrangement(Arrangement::Stacked).show(ui);
         });
-        for (key, rows, names) in [("bench.three", SmallRows::Three, &["One", "Two", "Three"][..]), ("bench.two", SmallRows::Two, &["Four", "Five"])] {
+        for (key, rows, names) in [("bench.three", SmallRows::Three, &["One", "Two", "Three"][..]), ("bench.two", SmallRows::Two, &["Four", "Five"])]
+        {
             row.group(RibbonGroup::new(key, key, icon().into()), |ui| {
                 small_rows(ui, rows, |ui| {
                     for name in names {

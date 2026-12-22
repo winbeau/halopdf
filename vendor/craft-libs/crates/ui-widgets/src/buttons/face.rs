@@ -592,8 +592,11 @@ fn paint_stacked<C: Component>(ui: &PaintUi<'_>, cx: &Cx<'_, C>, ink: (&TextLook
 fn stacked_in<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>, look: &FaceLook, side: f32, area: Rect, rtl: bool) -> Stack {
     let lines = spec.lines();
     let count = lines.len();
-    let sizes: Vec<Vec2> =
-        lines.iter().enumerate().map(|(i, run)| cx.layout_at(run, line_room(spec, i + 1 == count, area.width(), side, look.stacked_gap)).size()).collect();
+    let sizes: Vec<Vec2> = lines
+        .iter()
+        .enumerate()
+        .map(|(i, run)| cx.layout_at(run, line_room(spec, i + 1 == count, area.width(), side, look.stacked_gap)).size())
+        .collect();
     stack(spec, (look.stacked_icon, side), look.stacked_gap, &sizes, area, rtl, look.stacked_top)
 }
 

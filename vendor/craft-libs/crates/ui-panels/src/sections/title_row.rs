@@ -360,10 +360,7 @@ impl Component for TitleRow<'_> {
         let (ink, disabled) = (cx.ink(key.icon_ink), cx.color(text.disabled));
         let below = if key.strength == HeaderStrength::Dialog { cx.tokens.space.gap.stack } else { 0.0 };
         TitleRowStyle {
-            metrics: Metrics::new()
-                .min_size(Vec2::new(0.0, height + below))
-                .padding(Insets::new(0.0, 0.0, 0.0, below))
-                .gap(cx.control().gap),
+            metrics: Metrics::new().min_size(Vec2::new(0.0, height + below)).padding(Insets::new(0.0, 0.0, 0.0, below)).gap(cx.control().gap),
             text: TextLook::new(role, Stateful::new(shade).off(States::new(shade, shade, shade, disabled))),
             icon: IconLook::new(cx.tokens.size.icon.sm, Stateful::new(ink).off(States::new(ink, ink, ink, disabled))),
             subtitle: {

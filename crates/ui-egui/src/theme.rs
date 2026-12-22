@@ -232,7 +232,8 @@ mod tests {
         use craft::theme::{Appearance, Contrast, Mode, Size, TextSize};
         let def = crystal_theme().expect("the Crystal theme JSON must parse");
         [Mode::Light, Mode::Dark].map(|mode| {
-            let appearance = Appearance { mode, contrast: Contrast::Standard, size: Size::Comfortable, text_size: TextSize::default(), reduced_motion: false };
+            let appearance =
+                Appearance { mode, contrast: Contrast::Standard, size: Size::Comfortable, text_size: TextSize::default(), reduced_motion: false };
             (mode, craft::theme::resolve_sized(&def, appearance, None, &crystal_sizes()))
         })
     }
