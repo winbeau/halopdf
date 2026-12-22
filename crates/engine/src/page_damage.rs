@@ -2,6 +2,7 @@
 //! viewer draws what it can read of such a page, and nothing on it says that something is missing.
 //! The same reading tells a save which pages it would lose ([`lost_pages`]).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use halopdf_cos::{CosError, DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_incremental};
@@ -33,16 +34,17 @@ pub struct PageCheck {
 }
 
 impl PageCheck {
-    /// The pages with content that can't be read, in page order. What a page draws through forms,
-    /// patterns, fonts and pictures is not looked into.
+    /// The pages with content that can't be read, in page order, the pictures and forms they list
+    /// included. What those draw with in turn, patterns and fonts are not looked into.
     pub fn run(&self) -> Vec<DamagedPage> {
         self.among(|_| true)
     }
 
     fn among(&self, wanted: impl Fn(usize) -> bool) -> Vec<DamagedPage> {
         let pages = halopdf_model::pages(&self.doc);
+        let mut reader = Reader::new(&self.doc);
         let wanted = pages.iter().enumerate().filter(|(page, _)| wanted(*page));
-        wanted.filter_map(|(page, p)| damage(&self.doc, &p.dict).map(|damage| DamagedPage { page, damage })).collect()
+        wanted.filter_map(|(page, p)| damage(&mut reader, &p.dict).map(|damage| DamagedPage { page, damage })).collect()
     }
 }
 
@@ -95,16 +97,21 @@ pub(crate) struct LostPage {
 /// The pages of `doc` whose content a file written anew would lack, in page order. None without a
 /// page tree: there is no page to lose then.
 ///
-/// Every page found here is one [`PageCheck::run`] tells of, since both go by [`contents`]. The
+/// Every page found here is one [`PageCheck::run`] tells of, since both go by [`Reader::contents`]. The
 /// other way round there are more: a stream that breaks off, or that no filter here can decode, is
 /// told of, but its bytes are copied as they are, so a new file shows what the old one did.
 pub(crate) fn lost_pages(doc: &halopdf_cos::Document) -> Vec<LostPage> {
-    let pages = halopdf_organize::pages(doc).unwrap_or_default();
-    let lost = pages.iter().enumerate().filter_map(|(page, p)| {
-        let loss = doc.get_without_piece_info(p.obj).as_dict().and_then(|page| contents(doc, page).lost)?;
-        Some(LostPage { page, obj: p.obj, loss })
-    });
-    lost.collect()
+    let mut reader = Reader::new(doc);
+    let pages = halopdf_model::pages(doc);
+    pages.iter().enumerate().filter_map(|(page, p)| Some(LostPage { page, obj: p.obj, loss: reader.contents(&p.dict).lost? })).collect()
+}
+
+/// Of [`lost_pages`], those that the document's file lacks already. Quick: nothing is read but the
+/// page tree.
+pub(crate) fn pages_left_out(doc: &halopdf_cos::Document) -> Vec<LostPage> {
+    let pages = halopdf_model::pages(doc);
+    let marked = pages.iter().enumerate().filter(|(_, p)| left_out(&p.dict));
+    marked.map(|(page, p)| LostPage { page, obj: p.obj, loss: Loss::LeftOut }).collect()
 }
 
 /// Whether [`write_incremental`] would write `doc` out in full: it has no cross-reference chain to
@@ -130,9 +137,10 @@ pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> R
     write_incremental(&marked, opts)
 }
 
-fn damage(doc: &halopdf_cos::Document, page: &Dict) -> Option<PageDamage> {
+fn damage(reader: &mut Reader, page: &Dict) -> Option<PageDamage> {
     let mut budget = DecodeBudget::page();
-    let Contents { pieces, lost } = contents(doc, page);
+    let Contents { pieces, lost } = reader.contents(page);
+    let doc = reader.doc;
     let (mut data, mut lost) = (Vec::new(), lost.is_some());
     for piece in &pieces {
         let Object::Stream(stream) = &**piece else {
@@ -165,30 +173,83 @@ fn damage(doc: &halopdf_cos::Document, page: &Dict) -> Option<PageDamage> {
 struct Contents {
     /// The objects at hand, in order: streams, unless the file is wrong.
     pieces: Vec<Arc<Object>>,
-    /// Something it names can't be read, or this copy was written without it.
+    /// Something it names, or something it draws with, can't be read, or this copy was written
+    /// without it.
     lost: Option<Loss>,
 }
 
-/// Reads `/Contents` of `page` down to the objects it names, without decoding them. The pieces of a
-/// list are read one by one, which tells one that can't be from one left out.
-fn contents(doc: &halopdf_cos::Document, page: &Dict) -> Contents {
-    let mut found = Contents { pieces: Vec::new(), lost: left_out(page).then_some(Loss::LeftOut) };
-    let mut take = |value: &Object| match held(doc, value) {
-        Held::Nothing => None,
-        Held::Lost => {
-            found.lost.get_or_insert(Loss::Unreadable);
-            None
+/// Reads pages of a document for what can't be read. One for all pages: they share pictures.
+struct Reader<'a> {
+    doc: &'a halopdf_cos::Document,
+    /// Pictures and forms that pages list, and whether each can be read.
+    resources: HashMap<u32, bool>,
+}
+
+impl<'a> Reader<'a> {
+    fn new(doc: &'a halopdf_cos::Document) -> Self {
+        Self { doc, resources: HashMap::new() }
+    }
+
+    /// Reads `/Contents` of `page` down to the objects it names, without decoding them. The pieces
+    /// of a list are read one by one, which tells one that can't be from one left out.
+    fn contents(&mut self, page: &Dict) -> Contents {
+        let mut found = Contents { pieces: Vec::new(), lost: left_out(page).then_some(Loss::LeftOut) };
+        let mut take = |value: &Object| match held(self.doc, value) {
+            Held::Nothing => None,
+            Held::Lost => {
+                found.lost.get_or_insert(Loss::Unreadable);
+                None
+            }
+            Held::Object(o) => Some(o),
+        };
+        found.pieces = match page.get(b"Contents").and_then(&mut take) {
+            None => Vec::new(),
+            Some(o) => match &*o {
+                Object::Array(pieces) => pieces.iter().filter_map(take).collect(),
+                _ => vec![o],
+            },
+        };
+        // A page that draws nothing needs nothing to draw with.
+        if found.lost.is_none() && !found.pieces.is_empty() && page.get(b"Resources").is_some_and(|r| !self.resources_read(r)) {
+            found.lost = Some(Loss::Unreadable);
         }
-        Held::Object(o) => Some(o),
-    };
-    found.pieces = match page.get(b"Contents").and_then(&mut take) {
-        None => Vec::new(),
-        Some(o) => match &*o {
-            Object::Array(pieces) => pieces.iter().filter_map(take).collect(),
-            _ => vec![o],
-        },
-    };
-    found
+        found
+    }
+
+    /// Whether what a page draws with can be read: its resources, the list of pictures and forms in
+    /// them, and each of those. Without one, a part of the page goes missing, and on a scan all of
+    /// it. Only an object that is there and can't be read counts. Unlike with `/Contents`, a name
+    /// for an object the file doesn't have is common, and mostly one that no page uses.
+    ///
+    /// A font that can't be read doesn't count: the text stays, drawn with another font before a
+    /// save as after it, and since most pages share their fonts, one would stop every save of the
+    /// whole document.
+    fn resources_read(&mut self, resources: &Object) -> bool {
+        let Some(resources) = self.readable(resources) else { return false };
+        let Some(pictures) = resources.as_dict().and_then(|r| r.get(b"XObject")) else { return true };
+        let Some(pictures) = self.readable(pictures) else { return false };
+        pictures.as_dict().is_none_or(|p| p.iter().all(|(_, picture)| self.can_read(picture)))
+    }
+
+    /// The object a value names; `None` when it can't be read.
+    fn readable(&self, value: &Object) -> Option<Arc<Object>> {
+        let mut value = Arc::new(value.clone());
+        for _ in 0..32 {
+            let Some(ObjRef { num, .. }) = Object::as_ref(&value) else { break };
+            value = self.doc.try_get(num).ok()?;
+        }
+        Some(value)
+    }
+
+    fn can_read(&mut self, value: &Object) -> bool {
+        let Some(ObjRef { num, .. }) = value.as_ref() else { return true };
+        if let Some(known) = self.resources.get(&num) {
+            return *known;
+        }
+        let read = self.readable(value).is_some();
+        self.resources.insert(num, read);
+        read
+    }
 }
 
 /// What a value names, through any references.

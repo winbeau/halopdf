@@ -2,19 +2,17 @@ use super::{
     Arc, DocId, Document, EditError, Keys, OpenError, RecoverySnapshot, RenderPool, SaveOptions, Session, SignOptions, StatusCaptions, TrustStore,
     display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
-use crate::page_damage::{Loss, LostPage, lost_pages, rewritten_in_full, working_file};
+use crate::page_damage::{Loss, LostPage, lost_pages, pages_left_out, rewritten_in_full, working_file};
 
 /// [`Session::check_page_content`] for an update of `doc`. One that appends keeps what can't be
 /// read, unless the document is a copy that lacks it already.
 fn check_update(doc: &halopdf_cos::Document) -> Result<(), EditError> {
-    let anew = rewritten_in_full(doc);
-    refuse(doc, |lost| anew || lost.loss == Loss::LeftOut)
+    refuse(doc, if rewritten_in_full(doc) { lost_pages(doc) } else { pages_left_out(doc) })
 }
 
-/// The refusal to write `doc` because of the first page that would lack content, of those that
-/// `matter`.
-fn refuse(doc: &halopdf_cos::Document, matter: impl Fn(&LostPage) -> bool) -> Result<(), EditError> {
-    let Some(lost) = lost_pages(doc).into_iter().find(matter) else { return Ok(()) };
+/// The refusal to write `doc` because of the first of the pages that would lack content.
+fn refuse(doc: &halopdf_cos::Document, lost: impl IntoIterator<Item = LostPage>) -> Result<(), EditError> {
+    let Some(lost) = lost.into_iter().next() else { return Ok(()) };
     let why = match lost.loss {
         Loss::LeftOut => {
             "This copy of the document no longer holds it, only the original file does. Delete the page to save the rest, or go back to the original file."
@@ -39,7 +37,7 @@ impl Session {
     /// left out of a file written anew, so a page that shows text would be saved blank without a
     /// word. An incremental update keeps the file's own bytes and needs no check.
     pub(crate) fn check_page_content(doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
-        refuse(doc, |lost| pages.is_none_or(|p| p.contains(&lost.page)))
+        refuse(doc, lost_pages(doc).into_iter().filter(|lost| pages.is_none_or(|p| p.contains(&lost.page))))
     }
 
     /// The bytes to write for Save: an incremental update of the file as opened/last saved,
@@ -59,7 +57,7 @@ impl Session {
         let Some(editor) = doc.editor.as_ref() else { return Ok(doc.bytes.clone()) };
         let on_saved = Arc::ptr_eq(editor.cos.bytes(), &editor.saved);
         if !editor.cos.is_modified() && on_saved && (!editor.cos.reconstructed() || doc.is_signed()) {
-            refuse(&editor.cos, |lost| lost.loss == Loss::LeftOut)?;
+            refuse(&editor.cos, pages_left_out(&editor.cos))?;
             return Ok(editor.saved.clone());
         }
         // What the user removed again before saving (a cleared redaction mark) stays out of the file.

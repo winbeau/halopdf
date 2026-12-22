@@ -59,6 +59,12 @@ use Written::{AsItIs, Never};
 /// What is wrong, a [`document`] with it on its second page, and how much of that page is lost.
 type Damaged = (&'static str, Vec<u8>, PageDamage, Written);
 
+/// `text`, a file whose objects were changed in place, with a table for where they are now.
+fn rebuilt(text: &str) -> Vec<u8> {
+    let bodies: Vec<&str> = text.split(" 0 obj\n").skip(1).map(|o| &o[..o.rfind("\nendobj\n").unwrap()]).collect();
+    pdf::build(&bodies, "")
+}
+
 /// The table of `file` ([`pdf::build`]) starts here.
 fn table(file: &[u8]) -> usize {
     file.windows(7).rposition(|w| w == b"xref\n0 ").unwrap()
@@ -118,6 +124,15 @@ pub fn damaged() -> Vec<Damaged> {
     ];
     let mut cases: Vec<Damaged> =
         own.into_iter().map(|(what, contents, own, damage, written)| (what, document(contents, &own), damage, written)).collect();
+    let bad = b"<< /Length 3 /Kind (cut >>\nstream\nq Q\nendstream".to_vec();
+    let with = |resources: &str, own: &[Vec<u8>]| {
+        let page = document("/Contents 7 0 R /Rest 0", own);
+        let (from, to) = ("/Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R /Rest 0", format!("/Resources {resources} /Contents 7 0 R"));
+        rebuilt(&String::from_utf8(page).unwrap().replace(from, &to))
+    };
+    cases.push(("the list of resources", with("10 0 R", &[b"<< /Font << /F1 3 0 R >>".to_vec()]), PageDamage::Partial, Never));
+    cases.push(("the list of pictures", with("<< /XObject 10 0 R >>", &[b"<< /Im1 7 0 R".to_vec()]), PageDamage::Partial, Never));
+    cases.push(("a picture", with("<< /XObject << /Im1 10 0 R >> >>", &[bad]), PageDamage::Partial, Never));
     cases.push(("an object called free that is there", called_free("/Contents 10 0 R"), PageDamage::Whole, Never));
     cases.push(("one of two called free that is there", called_free("/Contents [7 0 R 10 0 R]"), PageDamage::Partial, Never));
     cases
@@ -163,6 +178,11 @@ pub fn untidy() -> Vec<(&'static str, Vec<u8>)> {
         ("a picture in the content", "/Contents 10 0 R", vec![pdf::stream("", "q 9 0 0 9 9 9 cm BI /W 2 /H 2 /CS /G /BPC 8 ID \x01(<\x02 EI Q")]),
     ];
     let mut cases: Vec<(&str, Vec<u8>)> = own.into_iter().map(|(what, contents, own)| (what, document(contents, &own))).collect();
+    let page = document("/Contents 7 0 R /Rest 0", &[]);
+    let unused = String::from_utf8(page)
+        .unwrap()
+        .replace("/F1 3 0 R >> >> /Contents 7 0 R /Rest 0", "/F1 3 0 R /F2 99 0 R >> /XObject 98 0 R >> /Contents 7 0 R");
+    cases.push(("resources the file doesn't have", rebuilt(&unused)));
     // What an editor that appends to the file leaves of content it took out.
     cases.push(("content deleted by an update", deleted(one("/Contents 10 0 R", shown()), 10)));
     cases.push(("one of two deleted by an update", deleted(one("/Contents [7 0 R 10 0 R]", shown()), 10)));
@@ -177,6 +197,19 @@ fn pages_that_are_empty_or_untidy_but_whole_are_not_called_damaged() {
     for (what, file) in untidy() {
         assert_eq!(found(file), [], "{what}");
     }
+}
+
+/// A font that can't be read takes no content with it: the text is drawn with another one, and a
+/// new file reads the same. Pages share fonts, so a refusal would be one for the whole document.
+#[test]
+fn a_page_whose_font_cannot_be_read_can_be_saved() {
+    let file = String::from_utf8(document("/Contents 7 0 R", &[])).unwrap().replace("/BaseFont /Helvetica >>", "/BaseFont /Helvetica");
+    let file = Arc::new(rebuilt(&file));
+    assert_eq!(found_in(&file, None), []);
+    let mut s = Session::new().with_clock(|| 1_700_000_000);
+    let id = s.open("a.pdf", None, file.clone(), None).unwrap();
+    let saved = s.save_full_bytes(id).unwrap();
+    assert_eq!((pdf::text(&saved, 1), pdf::text(&file, 1)), ("Shown".into(), "Shown".into()));
 }
 
 /// What a print would lack is known before it is sent, for the pages it prints and no others.
