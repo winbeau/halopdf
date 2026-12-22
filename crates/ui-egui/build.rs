@@ -37,13 +37,14 @@ fn main() {
 }
 
 /// The catalog this app reads in each locale: `locales/<locale>/pdfcraft.tsv`. The catalogs are
-/// PdfCraft's, so [`renamed`] puts this app's name in them.
+/// PdfCraft's, so [`catalog`] puts this app's name in them.
 const APP_CATALOG: &str = "pdfcraft.tsv";
 
 /// `CRAFT_I18N` from `CRAFT_I18N_DIR`: the `Embedded` list the craft-i18n crate reads.
 fn craft_i18n() -> String {
     println!("cargo::rerun-if-env-changed=CRAFT_I18N_DIR");
     println!("cargo::rerun-if-env-changed=CRAFT_I18N_REQUIRED");
+    println!("cargo::rerun-if-changed=i18n");
     let required = std::env::var("CRAFT_I18N_REQUIRED").is_ok_and(|v| v.trim() == "1");
     let entries = match std::env::var_os("CRAFT_I18N_DIR").filter(|d| !d.is_empty()) {
         // Not canonicalized: on Windows that gives `\\?\C:\…`, which `include_str!` can't read.
@@ -96,7 +97,7 @@ fn locales(dir: &std::path::Path) -> Result<Vec<Locale>, String> {
             continue;
         }
         println!("cargo::rerun-if-changed={}", app.display());
-        let app = renamed(&app, &code)?;
+        let app = catalog(&app, &code)?;
         let shared = Some(path.join("common.tsv")).filter(|p| p.is_file());
         if let Some(p) = &shared {
             println!("cargo::rerun-if-changed={}", p.display());
@@ -110,12 +111,21 @@ fn locales(dir: &std::path::Path) -> Result<Vec<Locale>, String> {
     Ok(out)
 }
 
-/// A copy of the catalog `app` in `OUT_DIR` with HaloPDF for PdfCraft. The name is part of the
-/// English text the interface looks a row up by, so with the old one those rows stay English.
-fn renamed(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
-    let text = std::fs::read_to_string(app).map_err(|e| format!("{}: {e}", app.display()))?;
+/// A copy of the catalog `app` in `OUT_DIR` with HaloPDF for PdfCraft, and with this crate's own rows
+/// (`i18n/<code>.tsv`) in place of those for the same text. The name is part of the English text the
+/// interface looks a row up by, so with the old one those rows stay English.
+fn catalog(app: &std::path::Path, code: &str) -> Result<std::path::PathBuf, String> {
+    let read = |path: &std::path::Path| std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()));
+    let text = read(app)?.replace("PdfCraft", "HaloPDF");
+    let own = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("i18n").join(format!("{}.tsv", code.to_ascii_lowercase()));
+    let own = if own.is_file() { read(&own)? } else { String::new() };
+    // A row's context and English text, which name it.
+    let key = |line: &str| line.rsplit_once('\t').filter(|_| !line.starts_with('#')).map(|(key, _)| key.to_owned());
+    let replaced: std::collections::HashSet<String> = own.lines().filter_map(key).collect();
+    let kept = text.lines().filter(|line| !key(line).is_some_and(|key| replaced.contains(&key)));
+    let rows: String = kept.chain(own.lines()).flat_map(|line| [line, "\n"]).collect();
     let out = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_default()).join(format!("i18n-{code}.tsv"));
-    std::fs::write(&out, text.replace("PdfCraft", "HaloPDF")).map_err(|e| format!("{}: {e}", out.display()))?;
+    std::fs::write(&out, rows).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(out)
 }
 

@@ -663,7 +663,7 @@ impl HaloPdfApp {
                 self.views.push(view);
                 self.active = Some(self.views.len() - 1);
             }
-            Err(e) => self.notify_fmt("Couldn't open the signed version: {e}", &[("e", &e.to_string())]),
+            Err(e) => self.notify_fmt("Couldn't open the signed version: {e}", &[("e", &crate::i18n::open_error(&e))]),
         }
     }
 }
