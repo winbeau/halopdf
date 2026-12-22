@@ -47,11 +47,13 @@ fn no_bundled_fonts() -> bool {
 }
 
 #[test]
-fn text_in_a_chinese_font_takes_the_bundled_chinese_face_whole() {
+fn text_in_a_chinese_font_takes_the_bundled_chinese_face() {
     if no_bundled_fonts() {
         return;
     }
-    // 年 is in the Japanese faces too, and 报 isn't: the two came in two fonts.
+    // 年 is in the Japanese faces too, so it came in one of those, and 年报 in the Chinese one.
+    let (told, fonts) = retitled("AAAAAA+STHeitiSC-Medium", "城市年");
+    assert_eq!((told.is_some(), fonts), (true, vec!["LXGWWenKaiLite-Regular".to_owned()]));
     let (told, fonts) = retitled("AAAAAA+STHeitiSC-Medium", "城市年报");
     assert_eq!((told.is_some(), fonts), (true, vec!["LXGWWenKaiLite-Regular".to_owned()]));
     // With kana the text is Japanese, whatever its font.
