@@ -116,15 +116,26 @@ fn unsaved_changes_are_said_beside_the_name() {
     assert!(buttons(&h).contains(&"report.pdf".to_owned()), "{:?}", buttons(&h));
 }
 
-/// What a tab's menu does is in the menu of the name, by pointer and by keyboard, as one document has no tab.
+/// The menu of the name, by pointer and by keyboard, has what to do with the document first; what is about tabs is there
+/// once there is a row of them.
 #[test]
 fn the_name_opens_the_menu_of_its_tab() {
     let mut h = harness(&["report.pdf"]);
     h.get_by_label("report.pdf").click();
     h.run_steps(3);
-    for row in ["Rename…", "Split right", "Pin tab", "Close Tab"] {
-        h.get_by_role_and_label(Role::MenuItem, row);
-    }
+    let rows = |h: &App| -> Vec<String> {
+        let menus = h.get_by_role(Role::MenuBar).rect();
+        let mut rows: Vec<(f32, String)> = h
+            .query_all_by_role(Role::MenuItem)
+            .filter(|row| !menus.contains_rect(row.rect()))
+            .filter_map(|row| Some((row.rect().top(), row.accesskit_node().label()?)))
+            .collect();
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        rows.into_iter().map(|(_, name)| name).collect()
+    };
+    let document = |h: &App| rows(h).iter().take(3).map(|row| row.replace("File Explorer", "Finder")).collect::<Vec<_>>();
+    assert_eq!(document(&h), ["Rename…", "Reveal in Finder", "Duplicate tab"]);
+    assert_eq!(rows(&h)[3..], ["Split right", "Split down"], "nothing about tabs for one document");
     h.key_press(Key::Escape);
     h.run_steps(3);
     assert!(h.query_by_role_and_label(Role::MenuItem, "Split right").is_none());
@@ -136,6 +147,13 @@ fn the_name_opens_the_menu_of_its_tab() {
     h.run_steps(4);
     assert_eq!(h.state().views.len(), 2);
     assert_eq!(tabs(&h).unwrap().len(), 2);
+    let names = "report.pdf";
+    h.query_all_by_role_and_label(Role::Button, names).next().expect("the name").click();
+    h.run_steps(3);
+    assert_eq!(document(&h), ["Rename…", "Reveal in Finder", "Duplicate tab"], "the document still comes first");
+    for row in ["Pin tab", "Close Tab", "Close other tabs"] {
+        assert!(rows(&h).contains(&row.to_owned()), "{row}: {:?}", rows(&h));
+    }
 }
 
 #[test]

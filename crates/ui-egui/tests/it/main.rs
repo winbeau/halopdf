@@ -49,6 +49,7 @@ mod embedded_links;
 mod export;
 mod fill_sign;
 mod find_replace;
+mod first_tabs;
 mod folders;
 mod fonts;
 mod form_reminder;

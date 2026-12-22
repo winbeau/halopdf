@@ -232,7 +232,7 @@ impl RibbonRow<'_> {
         levelled_unit(self.ui, id, steps.len(), |ui, at| {
             let level = steps.get(at).copied().unwrap_or(GroupLevel::Collapsed);
             if let Some((_, took)) = measured.filter(|(last, _)| *last == level) {
-                craft_ui::layout::place_in_flow(ui, took);
+                ui.allocate_space(took);
                 return;
             }
             // A ribbon's controls take the ribbon's look: flat buttons, fields as long as the ribbon's.

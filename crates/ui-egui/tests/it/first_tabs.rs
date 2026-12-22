@@ -1,0 +1,299 @@
+//! The Home, Insert and View tabs of the ribbon, as Word for Mac's: the text's own controls on Home, commands and not
+//! file handling, and every control within reach at any width.
+
+use egui::Rect;
+use egui::accesskit::{Role, Toggled};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_engine::{AddedContent, AddedText, Edit, StampKind, TextAlign};
+use halopdf_ui_egui::comments::CommentTool;
+use halopdf_ui_egui::{HaloPdfApp, QuickTool};
+
+use crate::support::AppHarness as _;
+use crate::support::apps::new_app;
+use crate::support::fixtures::numbered_pages;
+use crate::support::{ribbon_tab, skip_without_catalogs, skip_without_glyphs};
+
+type App = Harness<'static, HaloPdfApp>;
+
+const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
+
+fn harness_at(size: egui::Vec2) -> App {
+    let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "report.pdf", None, numbered_pages(3)).unwrap();
+        app
+    });
+    h.run_steps(4);
+    h
+}
+
+fn harness() -> App {
+    harness_at(egui::vec2(1600.0, 900.0))
+}
+
+/// The ribbon's card: from under its tabs, as high as a large button with its two lines.
+fn card(h: &App) -> Rect {
+    let strip = h.get_by_role_and_label(Role::TabList, "Tools").rect();
+    Rect::from_min_max(egui::pos2(0.0, strip.bottom()), egui::pos2(h.ctx.content_rect().right(), strip.bottom() + 76.0))
+}
+
+/// The control of the ribbon called `name`; `None` when it isn't on the shown tab.
+fn control<'h>(h: &'h App, name: &str) -> Option<egui_kittest::Node<'h>> {
+    let (card, wanted) = (card(h), name.to_owned());
+    h.query_all_by(move |n| {
+        n.label().as_deref() == Some(wanted.as_str()) && matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox)
+    })
+    .find(|n| card.contains(n.rect().center()))
+}
+
+fn get<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
+    control(h, name).unwrap_or_else(|| panic!("the ribbon has no {name:?}: {:?}", names(h)))
+}
+
+/// The names of the controls on the shown tab, from its start.
+fn names(h: &App) -> Vec<String> {
+    let card = card(h);
+    let buttons = h.query_all_by(|n| matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox));
+    let mut found: Vec<(f32, String)> =
+        buttons.filter(|n| card.contains(n.rect().center())).filter_map(|n| Some((n.rect().left(), n.accesskit_node().label()?))).collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found.into_iter().map(|(_, name)| name).collect()
+}
+
+fn is_on(h: &App, name: &str) -> bool {
+    get(h, name).accesskit_node().toggled() == Some(Toggled::True)
+}
+
+fn press(h: &mut App, name: &str) {
+    get(h, name).click();
+    h.run_steps(4);
+}
+
+/// Adds a line of text to the first page and selects it, as a click on it with Edit text does.
+fn select_added_text(h: &mut App) {
+    let ctx = h.ctx.clone();
+    let text = AddedText { rect: [20.0, 200.0, 180.0, 220.0], text: "Proof".into(), size: 12.0, ..Default::default() };
+    assert!(h.state_mut().apply_edit(&ctx, Edit::AddText { page: 0, text }));
+    h.state_mut().views[0].session.content.selected = Some((0, 0));
+    h.run_steps(4);
+}
+
+fn added_text(h: &App) -> AddedText {
+    match &h.state().session.docs()[0].added()[0].content {
+        AddedContent::Text(text) => text.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn undo_depth(h: &App) -> usize {
+    h.state().session.docs()[0].undo_depth()
+}
+
+/// Home is for the text, not the file: opening, saving and printing are in the title bar and the File menu.
+#[test]
+fn the_tabs_have_words_groups_in_words_order() {
+    let mut h = harness();
+    let groups = |h: &App, wanted: &[&str]| -> Vec<String> {
+        let card = card(h);
+        let mut found: Vec<(f32, String)> = h
+            .query_all_by_role(Role::Group)
+            .filter(|n| card.contains(n.rect().center()))
+            .filter_map(|n| Some((n.rect().left(), n.accesskit_node().label()?)))
+            .filter(|(_, name)| wanted.contains(&name.as_str()))
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.into_iter().map(|(_, name)| name).collect()
+    };
+    for (tab, wanted) in [
+        ("Home", &["Clipboard", "Font", "Paragraph", "Comments", "Tools", "Find"][..]),
+        ("Insert", &["Pages", "Illustrations", "Links", "Comments", "Header and footer", "Appearance", "Sign"][..]),
+        ("View", &["Display", "Zoom", "Show", "Window"][..]),
+    ] {
+        ribbon_tab(&h, tab).click();
+        h.run_steps(4);
+        assert_eq!(groups(&h, wanted), wanted, "{tab}");
+    }
+    ribbon_tab(&h, "Home").click();
+    h.run_steps(4);
+    for gone in ["Open", "Save", "Save as…", "Print", "Properties"] {
+        assert!(control(&h, gone).is_none(), "{gone} is not on Home");
+    }
+}
+
+#[test]
+fn without_text_to_format_the_text_controls_are_off_and_say_what_to_do() {
+    let mut h = harness();
+    let controls = [
+        "Font",
+        "Font size",
+        "Increase font size",
+        "Decrease font size",
+        "Bold",
+        "Italic",
+        "Underline",
+        "Subscript",
+        "Superscript",
+        "Text color",
+        "Align left",
+        "Center",
+        "Align right",
+        "Justify",
+        "Line spacing",
+        "Paragraph spacing",
+        "Character spacing",
+    ];
+    for name in controls {
+        assert!(get(&h, name).accesskit_node().is_disabled(), "{name} has nothing to format");
+    }
+    h.hover_at(get(&h, "Bold").rect().center());
+    h.run_steps(8);
+    h.get_by_label_contains(NO_TEXT);
+    // The rest of the tab works without text.
+    for name in ["Edit text", "Select", "Hand", "Find", "Replace", "Yellow highlight"] {
+        assert!(!get(&h, name).accesskit_node().is_disabled(), "{name}");
+    }
+}
+
+/// Each control shows what the selected text has, and changes it as one step to undo.
+#[test]
+fn the_text_controls_show_and_change_the_selected_text() {
+    let mut h = harness();
+    select_added_text(&mut h);
+    assert!(!is_on(&h, "Bold"));
+    assert!(is_on(&h, "Align left") && !is_on(&h, "Center"));
+
+    let depth = undo_depth(&h);
+    press(&mut h, "Bold");
+    assert!(added_text(&h).bold && is_on(&h, "Bold"));
+    press(&mut h, "Italic");
+    assert!(added_text(&h).italic && is_on(&h, "Italic"));
+    press(&mut h, "Center");
+    assert_eq!(added_text(&h).align, TextAlign::Center);
+    assert!(is_on(&h, "Center") && !is_on(&h, "Align left"));
+    press(&mut h, "Increase font size");
+    assert_eq!(added_text(&h).size, 14.0, "the next size of the list");
+    press(&mut h, "Decrease font size");
+    press(&mut h, "Decrease font size");
+    assert_eq!(added_text(&h).size, 11.0);
+    assert_eq!(undo_depth(&h), depth + 6, "one step each");
+    press(&mut h, "Bold");
+    assert!(!added_text(&h).bold && !is_on(&h, "Bold"));
+
+    // The title bar's Undo brings back what the control changed, and the control shows it.
+    h.execute("edit.undo");
+    h.run_steps(4);
+    assert!(added_text(&h).bold);
+}
+
+#[test]
+fn a_spacing_is_picked_from_a_menu_that_marks_the_one_in_use() {
+    let mut h = harness();
+    select_added_text(&mut h);
+    press(&mut h, "Character spacing");
+    let marked = |h: &App, name: &str| h.get_by_role_and_label(Role::MenuItemRadio, name).accesskit_node().toggled() == Some(Toggled::True);
+    assert!(marked(&h, "0 pt") && !marked(&h, "2 pt"));
+    h.get_by_role_and_label(Role::MenuItemRadio, "2 pt").click();
+    h.run_steps(4);
+    assert_eq!(added_text(&h).char_spacing, 2.0);
+    press(&mut h, "Character spacing");
+    assert!(marked(&h, "2 pt"));
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    // Added text has no line spacing yet, which its button says.
+    assert!(get(&h, "Line spacing").accesskit_node().is_disabled());
+    h.hover_at(get(&h, "Line spacing").rect().center());
+    h.run_steps(8);
+    h.get_by_label_contains("This isn't available for the selected text yet");
+}
+
+/// A sample of the gallery is a tool in its colour, or a stamp, taken in hand with one press.
+#[test]
+fn ready_made_comments_are_taken_in_hand() {
+    let mut h = harness();
+    press(&mut h, "Green highlight");
+    assert_eq!(h.state().quick_tool, QuickTool::Comment(CommentTool::Highlight));
+    let [r, g, b] = h.state().comment_prefs.style(CommentTool::Highlight).color;
+    assert!(g > r && g > b, "green: {r} {g} {b}");
+    press(&mut h, "Yellow highlight");
+    let [r, _, b] = h.state().comment_prefs.style(CommentTool::Highlight).color;
+    assert!(r > 0.9 && b < 0.5, "yellow");
+    // More holds the rest.
+    press(&mut h, "More");
+    h.get_by_label("Approved stamp").click();
+    h.run_steps(4);
+    assert_eq!(h.state().quick_tool, QuickTool::Stamp(StampKind::Approved));
+}
+
+/// As the window narrows the gallery gives way first, then the large buttons, then whole groups; what a group no longer
+/// shows is in its button's drop-down, and nothing is cut off.
+#[test]
+fn a_narrow_ribbon_gives_way_in_order_and_loses_nothing() {
+    let wide = names(&harness());
+    let mut order = Vec::new();
+    for width in (560..=1600).rev().step_by(40) {
+        let h = harness_at(egui::vec2(width as f32, 800.0));
+        let shown = names(&h);
+        let gallery = control(&h, "Yellow highlight").is_some();
+        let large = control(&h, "Edit text").is_some_and(|button| button.rect().height() > 40.0);
+        let groups = ["Clipboard", "Font", "Paragraph", "Tools", "Find"].iter().filter(|group| {
+            control(&h, group).is_some_and(|n| n.accesskit_node().label().as_deref() != Some("Font") || control(&h, "Bold").is_none())
+        });
+        let collapsed = groups.count();
+        order.push((width, gallery, large, collapsed));
+        assert!(shown.len() > 4, "{width}: {shown:?}");
+    }
+    let first = |gone: &dyn Fn(&(i32, bool, bool, usize)) -> bool| order.iter().find(|step| gone(step)).map_or(0, |step| step.0);
+    let gallery = first(&|step| !step.1);
+    let large = first(&|step| !step.2);
+    assert!(gallery >= large, "the gallery goes first: {order:?}");
+    assert!(gallery > 560, "it goes at all: {order:?}");
+    // At the narrowest every group opens, and together they hold every control of the wide ribbon.
+    let mut h = harness_at(egui::vec2(560.0, 800.0));
+    let mut found: Vec<String> = names(&h);
+    for group in ["Clipboard", "Font", "Paragraph", "Comments", "Tools", "Find"] {
+        let Some(button) = control(&h, group) else { continue };
+        if button.accesskit_node().role() != Role::Button {
+            continue;
+        }
+        button.click();
+        h.run_steps(5);
+        found.extend(
+            h.query_all_by(|n| matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox)).filter_map(|n| n.accesskit_node().label()),
+        );
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+    }
+    let lost: Vec<&String> = wide.iter().filter(|name| !found.contains(name)).collect();
+    assert!(lost.is_empty(), "no longer in the ribbon at 560: {lost:?}");
+}
+
+/// Everything of the three tabs is in the interface's language, tooltips and menus with it.
+#[test]
+fn the_three_tabs_are_all_in_chinese() {
+    let name = "the_three_tabs_are_all_in_chinese";
+    if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
+        return;
+    }
+    let mut h = harness();
+    h.set_option("language", "zh-hans").unwrap();
+    h.run_steps(4);
+    let strip = |h: &App| h.query_all_by_role(Role::TabList).map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+    for (tab, some) in [("开始", "粗体"), ("插入", "空白页"), ("视图", "适合宽度")] {
+        h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();
+        h.run_steps(4);
+        let strip = strip(&h);
+        let card = Rect::from_min_max(egui::pos2(0.0, strip.top()), egui::pos2(1600.0, strip.bottom() + 76.0));
+        let shown: Vec<String> = h
+            .query_all_by(|n| matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox | Role::Group | Role::Tab))
+            .filter(|n| card.contains(n.rect().center()))
+            .filter_map(|n| n.accesskit_node().label())
+            .collect();
+        assert!(shown.iter().any(|name| name == some), "{tab}: {shown:?}");
+        for text in shown {
+            assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{tab}: {text:?} is not in Chinese");
+        }
+    }
+}

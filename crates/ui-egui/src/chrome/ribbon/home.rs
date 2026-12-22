@@ -3,6 +3,7 @@
 use craft::behavior::IconId;
 use craft::menu::ribbon::{Gallery, GalleryFace, GalleryItem, SmallRows, small_rows};
 use craft::menu::{RibbonGroup, RibbonRow};
+use craft::ui::buttons::IconButton;
 use craft::ui::contract::{Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::layout_components::Row;
 use craft::ui::list::{ThumbAspect, ThumbSize};
@@ -11,7 +12,7 @@ use craft::ui::style::DataColor;
 use egui::{Color32, Rect, Ui, vec2};
 use halopdf_engine::StampKind;
 
-use super::items::{Item, choice, large, line, small};
+use super::items::{Item, choice, large, small};
 use super::{RibbonAction, RibbonState, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::CommentTool;
@@ -135,11 +136,12 @@ impl Markup {
         match self {
             Markup::Text(mark, [r, g, b]) => {
                 let color = Color32::from_rgb(r, g, b);
-                let text = Rect::from_center_size(rect.center(), vec2(rect.width() * 0.62, rect.height() * 0.6));
+                let (size, ink) = (rect.height() * 0.4, Color32::from_gray(40));
+                let text = Rect::from_center_size(rect.center(), layout(cx, "Abc", size, ink).galley.size() + vec2(4.0, 0.0));
                 if mark == TextMark::Highlight {
                     cx.with_draw(|draw| draw.data_fill(&PaintShape::Rect(text, egui::CornerRadius::ZERO), DataColor::new(color)));
                 }
-                word(cx, rect, "Abc", rect.height() * 0.5, Color32::from_gray(40));
+                word(cx, rect, "Abc", size, ink);
                 let y = match mark {
                     TextMark::Highlight => return,
                     TextMark::Underline => text.bottom(),
@@ -161,17 +163,18 @@ impl Markup {
 
 /// `text` in the middle of `rect`, `size` high, or smaller where it would not fit.
 fn word(cx: &ContentPainterCx<'_>, rect: Rect, text: &str, size: f32, color: Color32) {
-    let lay = |size: f32| {
-        let runs = [DocRun::new(text, craft::ui::fonts::FontRef::proportional(), size, DataColor::new(color))];
-        cx.layout(&DocText::new(&runs))
-    };
-    let mut layout = lay(size);
+    let mut laid = layout(cx, text, size, color);
     let room = rect.width() - 10.0;
-    if layout.galley.size().x > room {
-        layout = lay(size * room / layout.galley.size().x);
+    if laid.galley.size().x > room {
+        laid = layout(cx, text, size * room / laid.galley.size().x, color);
     }
-    let at = rect.center() - layout.galley.size() / 2.0;
-    cx.with_draw(|draw| draw.galley(at, &layout));
+    let at = rect.center() - laid.galley.size() / 2.0;
+    cx.with_draw(|draw| draw.galley(at, &laid));
+}
+
+fn layout(cx: &ContentPainterCx<'_>, text: &str, size: f32, color: Color32) -> craft::ui::primitives::TextLayout {
+    let runs = [DocRun::new(text, craft::ui::fonts::FontRef::proportional(), size, DataColor::new(color))];
+    cx.layout(&DocText::new(&runs))
 }
 
 pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
@@ -195,7 +198,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
             picks.extend(format::font_row(ui, shown, true));
             Row::new().gap(Gap::Tight).show(ui, |ui, _| {
                 picks.extend(format::style_buttons(ui, shown));
-                line(ui, &[Item::run("comment.highlight", "", ("fluent-highlight", "fluent-highlight")).full(tl!("Highlight text"))]);
+                IconButton::command(IconId::new("fluent-highlight"), "comment.highlight").label(tl!("Highlight")).show(ui);
                 picks.extend(format::color_button(ui, shown));
             });
         });

@@ -334,13 +334,11 @@ fn size_text(size: f64) -> String {
 fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let fonts = &shown.fonts;
     let name = tl!("Font");
-    let mut groups = font_rows(Some(&fonts.sources), fonts.keep_source, fonts.found);
-    // Off, the box lists nothing.
-    if shown.reason(FormatControl::Font).is_some() {
-        groups.clear();
-    }
+    let groups = font_rows(Some(&fonts.sources), fonts.keep_source, fonts.found);
     let groups: Vec<HostFontGroup<'_>> = groups.iter().map(|rows: &Vec<HostFontRow>| HostFontGroup::new(None, rows)).collect();
-    let family = if shown.family.is_empty() { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
+    // Off, the box is empty; it says that fonts are mixed only of a text that has several.
+    let off = shown.reason(FormatControl::Font).is_some();
+    let family = if shown.family.is_empty() && !off { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
     let mut picker = FontPicker::new(name, Bind::given(family), &fonts.catalog).host(&groups);
     if let Some(key) = &fonts.current {
         picker = picker.current_host(key.clone());

@@ -5,9 +5,8 @@ use craft::behavior::IconId;
 use craft::keymap::CommandRef;
 use craft::menu::ribbon::{GroupLevel, SmallRows, small_rows};
 use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
-use craft::ui::contract::{BodyCx, Gap, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
+use craft::ui::contract::{BodyCx, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
 use craft::ui::controls::disclosure::DisclosureGlyph;
-use craft::ui::layout_components::Row;
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
@@ -158,9 +157,4 @@ pub(super) fn small(ui: &mut Ui, items: &[Item]) {
     for column in items.chunks(2) {
         small_rows(ui, SmallRows::Two, |ui| column.iter().for_each(|item| item.show(ui, Arrangement::Inline)));
     }
-}
-
-/// `items` as small buttons side by side on one row.
-pub(super) fn line(ui: &mut Ui, items: &[Item]) {
-    Row::new().gap(Gap::Tight).show(ui, |ui, _| items.iter().for_each(|item| item.show(ui, Arrangement::Inline)));
 }

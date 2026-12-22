@@ -900,8 +900,14 @@ fn home_new_look(tokens: &Tokens) -> VariantLook {
     Variant::PRIMARY.resolve(tokens).radius(RadiusStep::Control)
 }
 
+/// The Open button beside New: a control on the bare surround, so it takes the raised fill and a control's edge.
 fn home_open_look(tokens: &Tokens) -> VariantLook {
-    home_drop_look(tokens)
+    let mut look = home_drop_look(tokens);
+    look.fill.rest = tokens.color.surface.raised;
+    if let Some(edge) = &mut look.edge {
+        edge.rest = tokens.color.line.control_edge;
+    }
+    look
 }
 
 fn home_row_look(tokens: &Tokens) -> VariantLook {
