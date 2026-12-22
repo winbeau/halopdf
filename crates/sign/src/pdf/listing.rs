@@ -395,7 +395,9 @@ fn take(left: &mut usize) -> bool {
 fn annot_pages(doc: &Document) -> HashMap<ObjRef, usize> {
     let mut map = HashMap::new();
     for (i, p) in halopdf_annot::page_refs(doc).unwrap_or_default().into_iter().enumerate() {
-        if let Some(a) = doc.get(p).as_dict().and_then(|d| d.get(b"Annots").map(|a| doc.resolve(a))).and_then(|a| a.as_array().cloned()) {
+        if let Some(a) =
+            doc.get_without_piece_info(p).as_dict().and_then(|d| d.get(b"Annots").map(|a| doc.resolve(a))).and_then(|a| a.as_array().cloned())
+        {
             for r in a.iter().filter_map(Object::as_ref) {
                 map.insert(r, i);
             }

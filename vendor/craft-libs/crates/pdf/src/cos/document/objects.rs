@@ -2,8 +2,8 @@ use std::collections::HashSet;
 
 use super::reader::find;
 use super::state::{
-    LENGTHS, LoadGuard, Noted, ObjStm, ObjectNotes, ObjectReader, ReadFrame, ReadState, ScanLengths, Slot, SourceIdentity, loaded_bytes, loading,
-    note_overlay_read, note_read, objstm_member, overlay_reads,
+    LENGTHS, LoadGuard, Noted, ObjStm, ObjectNotes, ObjectReader, ReadFrame, ReadState, ScanLengths, Slot, SourceIdentity, held_bytes, loaded_bytes,
+    loading, note_overlay_read, note_read, objstm_member, overlay_reads,
 };
 use super::xref::{Revision, XrefEntry, XrefIndex};
 use super::{
@@ -13,6 +13,11 @@ use super::{
 /// The most decoded `/JBIG2Globals` a document keeps for its images to share (see
 /// `Document::jbig2_globals`): two streams at [`MAX_JBIG2_GLOBALS`].
 const JBIG2_GLOBALS_HELD: usize = 2 * MAX_JBIG2_GLOBALS;
+
+thread_local! {
+    /// See [`Document::loads_on_this_thread`].
+    static LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 impl Document {
     pub fn bytes(&self) -> &Arc<Vec<u8>> {
@@ -247,6 +252,44 @@ impl Document {
     /// disagrees; the disagreement is recorded in [`Self::repair_log`]. Free slots never do.
     pub fn get(&self, r: ObjRef) -> Arc<Object> {
         self.try_get_reference(r).unwrap_or_else(|_| Arc::new(Object::Null))
+    }
+
+    /// [`Self::get`] for looking through many pages at what they list (`/Annots`, `/Kids`, `/Tabs`):
+    /// a dictionary may come without its `/PieceInfo`, other programs' private data. InDesign puts
+    /// kilobytes of it on every page, so that the whole pages of a book don't fit the cache and
+    /// each pass over them would parse them all again. Not for an object that is written back.
+    pub fn get_without_piece_info(&self, r: ObjRef) -> Arc<Object> {
+        // An edited object is held whole anyway.
+        if self.overlay.contains_key(&r.num) || !self.reference_matches(r) {
+            return self.get(r);
+        }
+        if let Ok(cache) = self.cache.lock()
+            && let Some((object, reads)) = cache.get_light(r.num)
+            && !reads.touch(&self.overlay)
+        {
+            note_read(r.num, Some(reads));
+            return object.clone();
+        }
+        let whole = self.get(r);
+        let Some(dict) = whole.as_dict().filter(|d| d.get(b"PieceInfo").is_some_and(|p| !matches!(p, Object::Ref(_)))) else { return whole };
+        let mut light = Dict::new();
+        for (key, value) in dict.iter().filter(|(key, _)| key.as_slice() != b"PieceInfo") {
+            light.set(key.clone(), value.clone());
+        }
+        let light = Arc::new(Object::Dict(light));
+        if let Ok(mut cache) = self.cache.lock() {
+            let owned = held_bytes(&light, &self.data, 0);
+            cache.insert_light(r.num, light.clone(), owned);
+        }
+        light
+    }
+
+    /// How many times this thread has read an object from a file's bytes, not from the cache. Per
+    /// thread, so tests running in parallel don't count each other's; for tests that check how much
+    /// an edit reads.
+    #[doc(hidden)]
+    pub fn loads_on_this_thread() -> usize {
+        LOADS.try_with(std::cell::Cell::get).unwrap_or(0)
     }
 
     pub(super) fn reference_matches(&self, r: ObjRef) -> bool {
@@ -775,6 +818,7 @@ impl Document {
         if depth > 16 {
             return Err(CosError::Syntax { offset: 0, detail: "reference cycle while loading".into() });
         }
+        let _ = LOADS.try_with(|n| n.set(n.get().saturating_add(1)));
         match self.entries.lookup(num, &self.data) {
             None | Some(XrefEntry::Free { .. }) => Ok(Object::Null),
             Some(XrefEntry::InFile { offset, .. }) => {
