@@ -1,9 +1,11 @@
 //! Pages whose content the file holds only in part. Each document is looked through once, in the background after it
 //! opens, and what is found is told above its pages: the page view draws what it can, and nothing on it says that
-//! something is missing.
+//! something is missing. The same record answers for the pages about to be printed or cut.
+
+use std::collections::HashSet;
 
 use craft::host::queue::Priority;
-use halopdf_engine::{DamagedPage, DocId, PageDamage};
+use halopdf_engine::{DamagedPage, DocId, PageDamage, print};
 
 use crate::HaloPdfApp;
 
@@ -45,12 +47,40 @@ impl DamagedPages {
             };
             return crate::i18n::fmt(template, &[("n", &(page + 1).to_string())]);
         }
-        let named = numbers(self.pages.get(..NAMED).unwrap_or(&self.pages));
-        let pages = match self.pages.len().saturating_sub(NAMED) {
-            0 => named,
-            more => format!("{named} {}", crate::i18n::fmt(tl!("and {n} more"), &[("n", &more.to_string())])),
-        };
-        crate::i18n::fmt(tl!("{n} pages are damaged and may lack content: {pages}."), &[("n", &self.pages.len().to_string()), ("pages", &pages)])
+        crate::i18n::fmt(
+            tl!("{n} pages are damaged and may lack content: {pages}."),
+            &[("n", &self.pages.len().to_string()), ("pages", &first_numbers(&self.pages))],
+        )
+    }
+
+    /// What the print dialog says of the pages `settings` prints; `None` when all of them can be read. A page that can't
+    /// be read may print blank even though the page view draws it.
+    pub(crate) fn printing(&self, settings: &print::Settings) -> Option<String> {
+        if settings.content == print::Content::FormFieldsOnly {
+            return None;
+        }
+        let printed: HashSet<usize> = settings.pages.iter().copied().collect();
+        let damaged: Vec<DamagedPage> = self.pages.iter().filter(|found| printed.contains(&found.page)).copied().collect();
+        match damaged.as_slice() {
+            [] => None,
+            [one] => {
+                let said = tl!("Page {n} can't be read in full, so it may print blank or incomplete.");
+                Some(crate::i18n::fmt(said, &[("n", &(one.page + 1).to_string())]))
+            }
+            many => {
+                let said = tl!("{n} of the pages to print can't be read in full and may print blank or incomplete: {pages}.");
+                Some(crate::i18n::fmt(said, &[("n", &many.len().to_string()), ("pages", &first_numbers(many))]))
+            }
+        }
+    }
+}
+
+/// The numbers of the first [`NAMED`] of `pages`, and how many more there are.
+fn first_numbers(pages: &[DamagedPage]) -> String {
+    let named = numbers(pages.get(..NAMED).unwrap_or(pages));
+    match pages.len().saturating_sub(NAMED) {
+        0 => named,
+        more => format!("{named} {}", crate::i18n::fmt(tl!("and {n} more"), &[("n", &more.to_string())])),
     }
 }
 
@@ -64,6 +94,19 @@ impl HaloPdfApp {
     pub(crate) fn check_pages(&mut self, id: DocId) {
         let Some((generation, check)) = self.session.get(id).and_then(|doc| Some((doc.edit_generation(), doc.page_check()?))) else { return };
         self.page_checks.submit(id, Priority::BACKGROUND, move |_| (generation, halopdf_engine::guard(|| check.run()).unwrap_or_default()));
+    }
+
+    /// The first of `pages` of document `id`, all 0-based, whose content can't be read in full. While the background
+    /// check still has to tell of the document as it is now, the pages are looked through here.
+    pub(crate) fn first_damaged(&mut self, id: DocId, pages: &[usize]) -> Option<usize> {
+        self.poll_page_checks();
+        let first = |found: &[DamagedPage]| found.iter().map(|found| found.page).find(|page| pages.contains(page));
+        if !self.page_checks.contains(&id) {
+            // No edit damages a page, so a document nothing was found in is still sound.
+            return self.damaged_pages.get(&id).and_then(|known| first(&known.pages));
+        }
+        let check = self.session.get(id)?.page_check()?;
+        first(&halopdf_engine::guard(|| check.run()).unwrap_or_default())
     }
 
     /// Takes the checks that are done. An edit of a document with damaged pages may have moved or deleted them, so

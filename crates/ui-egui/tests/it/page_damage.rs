@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use craft::host::ManualJobs;
+use craft::host::{ManualJobs, Picked, ScriptedFiles};
 use craft::ui::dialog::dialog_id;
 use craft::ui::patterns::form_dialogs::HostedParamDialog;
 use egui::accesskit::Role;
@@ -143,4 +143,68 @@ fn document_properties_list_the_damaged_pages() {
         assert_eq!(h.query_all_by_label("Damaged pages").next().is_some(), listed);
         assert_eq!(h.query_all_by_label("1, 3").next().is_some() || h.query_all_by_value("1, 3").next().is_some(), listed);
     }
+}
+
+/// A copy of such a page would lose what can't be read, so pasting one is refused. Cutting it would then leave the
+/// document without the page and the clipboard with one that can't be used.
+#[test]
+fn a_page_that_cannot_be_pasted_is_not_cut() {
+    for lost in [Lost, Half] {
+        let (mut h, jobs) = harness(&[Sound, Sound, lost]);
+        let pages = |h: &Harness<'static, HaloPdfApp>| h.state().session.docs()[0].info.pages.len();
+        h.state_mut().views[0].select_pages(&[1, 2]);
+        h.execute("page.cut");
+        run_jobs(&mut h, &jobs);
+        h.state_mut().views[0].select_pages(&[0]);
+        h.execute("page.paste");
+        run_jobs(&mut h, &jobs);
+        assert_eq!(pages(&h), 3, "no page is gone");
+        // One that can be read is cut and pasted as ever.
+        h.state_mut().views[0].select_pages(&[0]);
+        assert!(h.execute("page.cut"));
+        assert_eq!(pages(&h), 2);
+        assert!(h.execute("page.paste"));
+        assert_eq!(pages(&h), 3);
+    }
+}
+
+#[test]
+fn a_page_that_is_not_cut_is_named_with_what_to_do_instead() {
+    let (mut h, _jobs) = harness(&[Sound, Lost]);
+    h.state_mut().views[0].select_pages(&[1]);
+    h.execute("page.cut");
+    h.run_steps(3);
+    assert_eq!(
+        crate::support::shown_notice(&h).as_deref(),
+        Some("Page 2 wasn't cut: its content can't be read in full, and a pasted copy would lose it. Drag the page to move it.")
+    );
+    assert!(h.state().page_clipboard.is_none(), "nothing to paste");
+}
+
+/// Printing changes no file, so it isn't refused, but a page can print blank that looks right on the screen.
+#[test]
+fn the_print_dialog_names_the_pages_to_print_that_cannot_be_read() {
+    let files = ScriptedFiles::answering([(); 0].map(|()| Picked::Paths(Vec::new())));
+    let mut rig = crate::print::rig_on(files, |app| {
+        app.open_bytes(&egui::Context::default(), "doc.pdf", None, document(&[Sound, Lost, Half, Sound])).unwrap();
+    });
+    let said = |rig: &crate::print::Rig| -> Vec<String> {
+        rig.query_all_by_label_contains("read in full").filter_map(|node| node.accesskit_node().label()).collect()
+    };
+    rig.open();
+    rig.settle();
+    assert_eq!(said(&rig), ["2 of the pages to print can't be read in full and may print blank or incomplete: 2, 3."]);
+    rig.set("which", serde_json::json!("range"));
+    rig.set("range", serde_json::json!("1-2"));
+    rig.settle();
+    assert_eq!(said(&rig), ["Page 2 can't be read in full, so it may print blank or incomplete."]);
+    rig.set("range", serde_json::json!("1,4"));
+    rig.settle();
+    assert!(said(&rig).is_empty(), "neither page is damaged: {:?}", said(&rig));
+    rig.set("which", serde_json::json!("all"));
+    rig.settle();
+    assert_eq!(said(&rig).len(), 1);
+    rig.set("content", serde_json::json!("form_fields_only"));
+    rig.settle();
+    assert!(said(&rig).is_empty(), "no page content is printed: {:?}", said(&rig));
 }

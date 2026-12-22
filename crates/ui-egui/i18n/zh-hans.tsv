@@ -62,6 +62,9 @@
 	Page {n} is damaged: its content can't be read, so it looks blank.	第 {n} 页已损坏：内容无法读取，因此显示为空白。
 	{n} pages are damaged and may lack content: {pages}.	有 {n} 页已损坏，可能缺少内容：{pages}。
 	Damaged pages	损坏的页面
+	Page {n} can't be read in full, so it may print blank or incomplete.	第 {n} 页无法完整读取，打印出来可能是空白或不完整。
+	{n} of the pages to print can't be read in full and may print blank or incomplete: {pages}.	要打印的页面中有 {n} 页无法完整读取，打印出来可能是空白或不完整：{pages}。
+	Page {n} wasn't cut: its content can't be read in full, and a pasted copy would lose it. Drag the page to move it.	第 {n} 页没有剪切：它的内容无法完整读取，粘贴出来的副本会丢失这部分内容。要移动这一页，请直接拖动。
 
 	Page {n} has content that can't be read.	第 {n} 页有无法读取的内容。
 	A newly written file would lose it. An ordinary save over the original file still works and keeps it.	重新写出的文件会丢失它。直接保存到原文件仍然可以，并且会保留这些内容。

@@ -822,6 +822,13 @@ impl HaloPdfApp {
             self.notify_tr("A document needs at least one page: copy instead");
             return;
         }
+        // Pasting it would be refused, as a copy lacks what can't be read, and the page would be gone from here.
+        if cut && let Some(page) = self.first_damaged(id, &pages) {
+            let said = "Page {n} wasn't cut: its content can't be read in full, and a pasted copy would lose it. Drag the page to move it.";
+            self.notify_fmt(said, &[("n", &(page + 1).to_string())]);
+            return;
+        }
+        let Some(doc) = self.session.get(id) else { return };
         self.page_clipboard = Some(crate::PageClip { from: id, name: doc.name.clone(), bytes: doc.bytes.clone(), pages: pages.clone() });
         if cut {
             self.apply_edit(ctx, Edit::DeletePages { pages: pages.clone() });
