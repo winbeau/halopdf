@@ -8,7 +8,7 @@ use craft::ui::dialog::dialog_id;
 use craft::ui::patterns::form_dialogs::HostedParamDialog;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_engine::Edit;
 use halopdf_ui_egui::{HaloPdfApp, PropsTab};
 
@@ -64,7 +64,7 @@ fn told(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
     h.query_all_by_label_contains("damaged").filter_map(|node| node.accesskit_node().label()).collect()
 }
 
-fn button<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> Option<egui_kittest::Node<'h>> {
+fn button<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &'h str) -> Option<egui_kittest::Node<'h>> {
     h.query_by_role_and_label(Role::Button, label)
 }
 

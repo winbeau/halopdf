@@ -66,7 +66,7 @@ fn extracting_a_page_says_that_its_signature_stayed_behind() {
 
 #[test]
 fn inserting_and_combining_files_says_that_their_signatures_stayed_behind() {
-    let unsigned = crate::support::fixtures::fixture(1);
+    let unsigned = crate::support::fixtures::pdf_pages(1);
     let mut h = harness(unsigned.clone());
     let ctx = h.ctx.clone();
     h.state_mut().insert_files(&ctx, vec![("plain.pdf".into(), unsigned.clone())]);

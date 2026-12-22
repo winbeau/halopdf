@@ -34,7 +34,7 @@ fn editing_title() -> Harness<'static, HaloPdfApp> {
     h.run_steps(2);
     let page = h.state().views[0].page_screen_rect(0).expect("on screen");
     let at = egui::pos2(page.left() + 300.0 / 612.0 * page.width(), page.top() + (792.0 - 706.0) / 792.0 * page.height());
-    crate::support::input::click_at(&mut h, at, egui::PointerButton::Primary);
+    crate::support::input::click_at(&mut h, at, crate::support::input::Button::Primary);
     h.run_steps(3);
     assert_eq!(text(&h), "Centred title", "the title opens for typing");
     h
