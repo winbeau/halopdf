@@ -138,6 +138,9 @@ impl HaloPdfApp {
                 if let (Some(view), Some(doc)) = (self.views.get_mut(i), self.session.get(id)) {
                     view.document_replaced(ctx, &doc.info);
                 }
+                // Another version: its own pages may be damaged, whatever was told, and put away, of the old one's.
+                self.damaged_pages.remove(&id);
+                self.check_pages(id);
             }
             Err(e) => {
                 let name = self.session.get(id).map(|d| d.name.clone()).unwrap_or_default();
