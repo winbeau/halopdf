@@ -18,8 +18,8 @@ const DISC: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24
 const SQUARE: &[u8] =
     b"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\"><rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" fill=\"black\"/></svg>";
 
-const FIRST_SET: AppIcons = AppIcons { name: "t10-first", stroke_width: None, icons: &[(FIRST_NAME, DISC), (CATALOG_NAME, DISC)] };
-const SECOND_SET: AppIcons = AppIcons { name: "t10-second", stroke_width: None, icons: &[(FIRST_NAME, SQUARE), (SECOND_NAME, SQUARE)] };
+const FIRST_SET: AppIcons = AppIcons::new("t10-first", None, &[(FIRST_NAME, DISC), (CATALOG_NAME, DISC)]);
+const SECOND_SET: AppIcons = AppIcons::new("t10-second", None, &[(FIRST_NAME, SQUARE), (SECOND_NAME, SQUARE)]);
 
 fn icon(name: &'static str) -> Option<SvgIcon> {
     let tokens = style::tokens(Mode::Light, Contrast::Standard);
@@ -89,10 +89,10 @@ const LAYERED: &[u8] = b"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0
 <rect x=\"4\" y=\"8\" width=\"10\" height=\"8\" fill=\"black\"/>\
 <g class=\"accent\"><path d=\"M14 8 L22 12 L14 16 Z\" fill=\"black\"/></g>\
 <rect class=\"fixed\" x=\"2\" y=\"8\" width=\"2\" height=\"8\" fill=\"#d02020\"/></svg>";
-const LAYERED_SET: AppIcons = AppIcons { name: "t19-layers", stroke_width: None, icons: &[(LAYERED_NAME, LAYERED)] };
+const LAYERED_SET: AppIcons = AppIcons::new("t19-layers", None, &[(LAYERED_NAME, LAYERED)]);
 /// A plain icon with no classed part.
 const PLAIN_NAME: &str = concat!("zz_t19_", "plain");
-const PLAIN_SET: AppIcons = AppIcons { name: "t19-plain", stroke_width: None, icons: &[(PLAIN_NAME, DISC)] };
+const PLAIN_SET: AppIcons = AppIcons::new("t19-plain", None, &[(PLAIN_NAME, DISC)]);
 
 /// The texture and tint of every textured shape `shapes` holds, in paint order.
 fn textured(shapes: &[Shape]) -> Vec<(TextureId, Color32)> {

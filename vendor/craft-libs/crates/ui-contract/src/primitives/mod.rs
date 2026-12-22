@@ -58,7 +58,7 @@ pub use surface::{Surface, frame_surfaces};
 pub use surround::paint_surround;
 #[cfg(feature = "testing")]
 pub(crate) use svg_set::Layer;
-pub use svg_set::{AppIcons, register_app_icons};
+pub use svg_set::{AppIcons, IconTone, register_app_icons};
 pub use text::{ChordText, HAlign, LayoutRun, LeastLayout, ReadingMeasure, Span, TextLayout, TextRun, Wrap};
 pub use text_input::{
     Completer, Completion, EditorLine, EditorPurpose, EditorRun, EditorState, EditorSurrounding, ImeStamp, SubmitKey, TabKey, TextKey, TextOptions,

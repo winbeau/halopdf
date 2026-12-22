@@ -12,6 +12,7 @@ use egui::{Color32, Painter, Rect, pos2, vec2};
 use std::any::Any;
 
 pub use super::svg_set::IconSet;
+use super::svg_set::IconTone;
 
 /// Whether a directional icon flips under right-to-left.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, crate::contract::MemoProps)]
@@ -285,7 +286,8 @@ pub(crate) fn paint(painter: &Painter, tokens: &UiTokens, direction: Direction, 
         IconSource::Glyph(glyph) => glyph.paint(painter, tokens, square, color, rtl && glyph.directional() && spec.mirror == Mirror::Auto),
         IconSource::Svg(id) => {
             if let Some(icon) = SvgIcon::of(tokens, direction, side, id, spec.mirror) {
-                icon.paint_layers(painter, square, LayerInks::of(tokens, color, single_ink, on_dark || spec.ink == Ink::OnDark));
+                let inks = LayerInks::of(tokens, color, single_ink, on_dark || spec.ink == Ink::OnDark, icon.tone());
+                icon.paint_layers(painter, square, inks);
             }
         }
         IconSource::Mark(badge) => super::pointer_art::paint_badge(painter, tokens, direction, square, *badge, color),
@@ -301,13 +303,15 @@ impl IconSet {
     }
 }
 
-/// A catalog or app icon as it is drawn: its entry and set, whether it is mirrored, and its stroke width in points.
+/// A catalog or app icon as it is drawn: its entry and set, whether it is mirrored, its stroke width in points, and
+/// whether it takes its dark drawing (an app icon that has one, under a dark theme).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SvgIcon {
     entry: svg_set::Entry,
     set: IconSet,
     mirrored: bool,
     stroke: f32,
+    dark: bool,
 }
 
 impl SvgIcon {
@@ -320,7 +324,13 @@ impl SvgIcon {
             return None;
         };
         let mirrored = direction == Direction::Rtl && svg_set::directional(entry) && mirror == Mirror::Auto;
-        Some(SvgIcon { entry, set: tokens.icons(), mirrored, stroke: stroke(tokens, side) })
+        let dark = svg_set::has_dark(entry) && is_dark(tokens);
+        Some(SvgIcon { entry, set: tokens.icons(), mirrored, stroke: stroke(tokens, side), dark })
+    }
+
+    /// The tone of the icon's fill layer; `None` for an icon without one.
+    pub(crate) fn tone(&self) -> Option<IconTone> {
+        svg_set::fill_of(self.entry).map(|(tone, _)| tone)
     }
 
     /// The image's side in pixels and its stroke in 64ths of a pixel for a square of `side` points at `ppp`: the
@@ -340,7 +350,7 @@ impl SvgIcon {
     /// The icon's `layer` for a square of `side` points at `ppp`.
     pub(crate) fn layer(&self, side: f32, ppp: f32, layer: svg_set::Layer) -> egui::ColorImage {
         let (px, stroke_px) = self.pixels(side, ppp);
-        svg_set::rasterise_entry(self.entry, self.set, px, stroke_px as f32 / 64.0, self.mirrored, layer)
+        svg_set::rasterise_entry(self.entry, self.set, px, stroke_px as f32 / 64.0, self.mirrored, layer, self.dark)
     }
 
     /// Paints every layer of the icon in `color` centred in `square`, on whole pixels: a one-ink silhouette (a
@@ -350,7 +360,9 @@ impl SvgIcon {
     }
 
     /// Paints the icon centred in `square`, on whole pixels, each layer in its ink of `inks`. A catalog icon has only
-    /// the ink layer; an app icon also paints its accent and fixed parts over it. A layer with no part is not painted.
+    /// the ink layer; an app icon paints its fill layer under the ink layer and its accent and fixed parts over it, and
+    /// one drawn in its own colours paints the whole drawing as its fixed layer (as a shade of the one ink while every
+    /// layer takes it). A layer with no part is not painted.
     pub(crate) fn paint_layers(&self, painter: &Painter, square: Rect, inks: LayerInks) {
         let ctx = painter.ctx();
         let ppp = ctx.pixels_per_point();
@@ -359,17 +371,25 @@ impl SvgIcon {
         let min = (square.center() - vec2(side, side) / 2.0).round_to_pixels(ppp);
         let rect = Rect::from_min_size(min, vec2(side, side));
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
+        let colour = svg_set::in_colour(self.entry);
         let fixed = match inks.fixed {
+            Some(color) if colour => (svg_set::Layer::Shade, color),
             Some(color) => (svg_set::Layer::FixedMask, color),
             // design: allow[raw-colour/const](a fixed layer keeps the colours it is drawn in: a white tint leaves them unchanged)
             None => (svg_set::Layer::Fixed, Color32::WHITE),
         };
-        let layers = [(svg_set::Layer::Ink, inks.ink), (svg_set::Layer::Accent, inks.accent), fixed];
-        let count = if matches!(self.entry, svg_set::Entry::Catalog(_)) { 1 } else { layers.len() };
-        for (layer, color) in layers.into_iter().take(count) {
+        let fill = inks.fill.filter(|_| self.tone().is_some()).map(|color| (svg_set::Layer::Fill, color));
+        let layers = if matches!(self.entry, svg_set::Entry::Catalog(_)) {
+            vec![(svg_set::Layer::Ink, inks.ink)]
+        } else if colour {
+            vec![fixed]
+        } else {
+            fill.into_iter().chain([(svg_set::Layer::Ink, inks.ink), (svg_set::Layer::Accent, inks.accent), fixed]).collect()
+        };
+        for (layer, color) in layers {
             // Each layer is its own texture, so a disabled icon's one-ink fixed layer and the enabled one as drawn
             // are both kept.
-            let key = (self.entry, self.set, px, stroke_px, self.mirrored, layer);
+            let key = (self.entry, self.set, px, stroke_px, self.mirrored, layer, self.dark);
             let drawn = || {
                 let image = self.layer(square.width(), ppp, layer);
                 (!image.pixels.iter().all(|pixel| pixel.a() == 0)).then_some(image)
@@ -382,10 +402,11 @@ impl SvgIcon {
     }
 }
 
-/// The inks an icon's layers paint in: the ink layer, the accent layer, and the fixed layer (`None` paints it as
-/// drawn).
+/// The inks an icon's layers paint in: the fill layer (`None` paints none), the ink layer, the accent layer, and the
+/// fixed layer (`None` paints it as drawn).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct LayerInks {
+    fill: Option<Color32>,
     ink: Color32,
     accent: Color32,
     fixed: Option<Color32>,
@@ -394,22 +415,38 @@ pub(crate) struct LayerInks {
 impl LayerInks {
     /// Every layer in `color`.
     pub(crate) fn single(color: Color32) -> Self {
-        LayerInks { ink: color, accent: color, fixed: Some(color) }
+        LayerInks { fill: Some(color), ink: color, accent: color, fixed: Some(color) }
     }
 
-    /// The inks of an icon painted in `color`: the accent parts in `colors.accent.solid` and the fixed parts as drawn,
-    /// except that with `single_ink` (a disabled component) every layer paints in `color`, and with `on_dark` (a strong
-    /// fill or scrim, where the accent colour would vanish) the accent parts paint in `color` and the fixed parts stay
-    /// as drawn.
-    pub(crate) fn of(tokens: &UiTokens, color: Color32, single_ink: bool, on_dark: bool) -> Self {
-        if on_dark && !single_ink {
-            return LayerInks { ink: color, accent: color, fixed: None };
-        }
+    /// The inks of an icon painted in `color` whose fill layer has `tone`: the fill in the theme's fill of the tone,
+    /// the accent parts in `colors.accent.solid` and the fixed parts as drawn, except that with `single_ink` (a
+    /// disabled component) the fill takes `icon.fill_disabled` and every other layer `color`, and with `on_dark` (a
+    /// strong fill or scrim, where the accent colour and a pale fill would vanish) the accent parts paint in `color`,
+    /// the fill is left out and the fixed parts stay as drawn.
+    pub(crate) fn of(tokens: &UiTokens, color: Color32, single_ink: bool, on_dark: bool, tone: Option<IconTone>) -> Self {
+        let fills = &tokens.color.icon;
         if single_ink {
-            return LayerInks::single(color);
+            return LayerInks { fill: Some(crate::style::rgba_color(fills.fill_disabled)), ..LayerInks::single(color) };
         }
-        LayerInks { ink: color, accent: crate::style::rgba_color(tokens.color.accent.solid), fixed: None }
+        if on_dark {
+            return LayerInks { fill: None, ink: color, accent: color, fixed: None };
+        }
+        let fill = tone.map(|tone| {
+            crate::style::rgba_color(match tone {
+                IconTone::Good => fills.fill_good,
+                IconTone::Warm => fills.fill_warm,
+                IconTone::Bad => fills.fill_bad,
+                _ => fills.fill,
+            })
+        });
+        LayerInks { fill, ink: color, accent: crate::style::rgba_color(tokens.color.accent.solid), fixed: None }
     }
+}
+
+/// Whether `tokens` are a dark theme's: its panel darker than mid grey.
+fn is_dark(tokens: &UiTokens) -> bool {
+    let [r, g, b, _] = tokens.color.surface.panel.0;
+    0.2126 * f32::from(r) + 0.7152 * f32::from(g) + 0.0722 * f32::from(b) < 128.0
 }
 
 /// The stroke of a stroke-set icon `side` wide: `stroke.icon` of its side, so every glyph has the same weight.
