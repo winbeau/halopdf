@@ -81,10 +81,59 @@ def seed():
                 pass
 
 
+QUEUE = f"/tmp/halopdf-queue-{os.getuid()}"
+LOW = TREE + "/dist/queue-low.txt"  # worktree paths (one per line) whose builds wait for the main line
+
+
+def low_priority():
+    """Whether this worktree's builds and tests yield to the main line (listed in dist/queue-low.txt, or HALO_LOW=1)."""
+    if os.environ.get("HALO_LOW") == "1":
+        return True
+    top = out("git", "rev-parse", "--show-toplevel").strip()
+    try:
+        listed = [l.strip() for l in open(LOW) if l.strip() and not l.startswith("#")]
+    except OSError:
+        return False
+    return bool(top) and any(top == l or top.startswith(l.rstrip("/") + "/") for l in listed)
+
+
+def main_line_waiting(slot):
+    """Whether a main-line command is waiting for `slot` (its ticket names a live process)."""
+    for name in os.listdir(QUEUE) if os.path.isdir(QUEUE) else []:
+        pid, _, waiting = name.partition(".")
+        if waiting == slot and pid.isdigit():
+            try:
+                os.kill(int(pid), 0)
+                return True
+            except OSError:
+                os.remove(f"{QUEUE}/{name}")
+    return False
+
+
+def take(lock, slot):
+    """Wait for the slot. Main-line commands leave a ticket while they wait; a low-priority command that gets the
+    slot while a ticket is there gives it back and tries again a few seconds later."""
+    if not low_priority():
+        os.makedirs(QUEUE, exist_ok=True)
+        ticket = f"{QUEUE}/{os.getpid()}.{slot}"
+        open(ticket, "w").close()
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        finally:
+            os.remove(ticket)
+        return
+    while True:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not main_line_waiting(slot):
+            return
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        time.sleep(3)
+
+
 def run(slot, cmd):
     began = time.time()
     with open(f"/tmp/halopdf-{slot}-{os.getuid()}.lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        take(lock, slot)
         waited, began = time.time() - began, time.time()
         present = not away()
         if slot == "build":
