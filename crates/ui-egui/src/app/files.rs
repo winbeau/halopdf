@@ -496,6 +496,7 @@ impl HaloPdfApp {
             self.recent.insert(0, RecentFile { name: name.to_string(), path: p, pages, size });
             self.recent.truncate(self.recent_limit);
         }
+        self.check_pages(id);
         Ok(id)
     }
 

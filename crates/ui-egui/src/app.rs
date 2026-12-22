@@ -271,6 +271,8 @@ impl HaloPdfApp {
             scan_cleans: queue(&host, &wake, "halopdf-scan-clean"),
             export_jobs: queue(&host, &wake, "halopdf-export"),
             font_scan: queue(&host, &wake, "halopdf-font-scan"),
+            page_checks: queue(&host, &wake, "halopdf-page-check"),
+            damaged_pages: Default::default(),
             print_tasks: print_ui::PrintTasks::new(host.jobs_shared().clone(), wake.clone()),
             host,
             host_date_language: None,
@@ -780,6 +782,7 @@ impl HaloPdfApp {
             self.poll_pending_opens(ctx);
             self.poll_pending_destinations();
         }
+        self.poll_page_checks();
         self.check_restored_recent();
         // Showing a document hides the Combine files tab.
         if self.active.is_some() && self.combine_tab.focused {

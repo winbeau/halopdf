@@ -110,32 +110,6 @@ fn marking_applying_and_clearing() {
     assert!(doc.form.is_empty(), "the whole page was redacted, fields included");
 }
 
-/// A PDF of `objs` (object 1 the catalog), with a cross-reference table.
-fn write_pdf(objs: &[Vec<u8>]) -> Vec<u8> {
-    let mut out = b"%PDF-1.7\n".to_vec();
-    let mut offsets = Vec::new();
-    for (i, body) in objs.iter().enumerate() {
-        offsets.push(out.len());
-        out.extend_from_slice(format!("{} 0 obj\n", i + 1).as_bytes());
-        out.extend_from_slice(body);
-        out.extend_from_slice(b"\nendobj\n");
-    }
-    let xref = out.len();
-    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
-    for offset in offsets {
-        out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-    }
-    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n", objs.len() + 1).as_bytes());
-    out
-}
-
-fn stream(dict: &str, data: &[u8]) -> Vec<u8> {
-    let mut out = format!("<< {dict} /Length {} >>\nstream\n", data.len()).into_bytes();
-    out.extend_from_slice(data);
-    out.extend_from_slice(b"\nendstream");
-    out
-}
-
 /// A 300 × 200 page with a highlight, a reply to it far away, a link, a picture in a format that can't be cleared in
 /// part, a broad line and a text field for each of `fields`, the first of them beside the highlight and the others in
 /// a row at the top. `marks` are the rectangles of its redaction marks.
@@ -173,7 +147,7 @@ fn marked_page(content: Vec<u8>, picture: Vec<u8>, fields: &[&str], marks: &[[u3
         picture,
     ];
     objs.append(&mut annotations);
-    write_pdf(&objs)
+    pdf_of(&objs)
 }
 
 fn harness_on(bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {

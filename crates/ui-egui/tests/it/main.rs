@@ -69,6 +69,8 @@ mod office_look;
 mod open_action;
 mod optimize;
 mod organize_drag;
+mod over_text;
+mod page_damage;
 mod page_interactions;
 mod page_view;
 mod pageboxes;

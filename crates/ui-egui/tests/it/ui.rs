@@ -371,9 +371,7 @@ fn wheel_down_tools(h: &mut Harness<'static, HaloPdfApp>, over: egui::Pos2, dist
 
 #[test]
 fn short_tools_dock_wheel_reaches_view_more_and_the_last_tool() {
-    // The ribbon and the status bar take 249 points of the window, so 360 leaves the dock 111, not even its header and
-    // a row to scroll; 510 leaves the 261 points a 360-point window gave it before.
-    let mut h = tools_dock(510.0);
+    let mut h = tools_dock(360.0);
     let dock = tools_dock_rect(&h);
     let header = h.get_by_label("Close All tools").rect();
     let row = tool_row(&h, "Export a PDF").rect();
