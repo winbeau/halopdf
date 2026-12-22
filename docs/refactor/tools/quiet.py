@@ -9,6 +9,7 @@ rebuilt.
 Before each build the working tree is saved under refs/safety/<task> (snapshot.py).
 Long tasks start only when nobody has touched the computer for five minutes and no other command is waiting: release
 builds, a worktree's first build, and measurements (set HALO_LONG=1 for those: they hold both queues while they run).
+HALO_NOW=1 lets a build take its turn like any other; only for when the user said not to wait. Measurements still wait.
 Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
 import fcntl, os, re, shutil, subprocess, sys, time
@@ -160,7 +161,7 @@ def long_task(slot, cmd):
     release |= any(a == "--profile" and b in ("release", "bench") for a, b in zip(ours, ours[1:]))
     top = out("git", "rev-parse", "--show-toplevel").strip()
     first = bool(top) and not os.path.isdir(top + "/target/debug")
-    return MEASURE or slot == "build" and (release or first)
+    return MEASURE or slot == "build" and (release or first) and os.environ.get("HALO_NOW") != "1"
 
 
 def save_work():
