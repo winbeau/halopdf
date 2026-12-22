@@ -11,8 +11,9 @@ use halopdf_ui_egui::{HaloPdfApp, SaveTarget};
 use crate::support::fixtures::stream;
 use crate::support::{shown_notice, skip_without_catalogs, skip_without_glyphs};
 
-/// Two pages; the second one's content is a member of an object stream that has lost its end.
-fn unreadable() -> Vec<u8> {
+/// Two pages; the second one's content is a member of an object stream that has lost its end. The page tree and the
+/// cross-reference data are gone too where the file is to be `repaired` as it opens, by writing it again.
+fn unreadable(repaired: bool) -> Vec<u8> {
     let cut = "[8 0 R ";
     let index = format!("7 0 9 {} ", cut.len());
     let page = |contents: &str| {
@@ -20,7 +21,7 @@ fn unreadable() -> Vec<u8> {
     };
     let bodies: [(usize, Vec<u8>); 8] = [
         (1, b"<< /Type /Catalog /Pages 2 0 R >>".to_vec()),
-        (2, b"<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>".to_vec()),
+        (2, format!("<< /Type /Pages /{} [4 0 R 5 0 R] /Count 2 >>", if repaired { "Gone" } else { "Kids" }).into_bytes()),
         (3, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec()),
         (4, page("6 0 R")),
         (5, page("7 0 R")),
@@ -37,6 +38,9 @@ fn unreadable() -> Vec<u8> {
         out.extend_from_slice(body);
         out.extend_from_slice(b"\nendobj\n");
     }
+    if repaired {
+        return out;
+    }
     (rows[7], rows[9]) = ([2, 0, 10, 0], [2, 0, 10, 1]);
     let at = out.len();
     rows[11] = in_file(at);
@@ -46,14 +50,14 @@ fn unreadable() -> Vec<u8> {
     out
 }
 
-fn harness(language: &'static str) -> (Harness<'static, HaloPdfApp>, Arc<ScriptedFiles>) {
+fn harness(language: &'static str, file: Vec<u8>) -> (Harness<'static, HaloPdfApp>, Arc<ScriptedFiles>) {
     let files = Arc::new(ScriptedFiles::answering([(); 2].map(|()| Picked::Paths(vec!["/scripted/copy.pdf".into()]))));
     let app_files = files.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::support::apps::app_with_files(app_files);
         app.set_option(&egui::Context::default(), "language", language).unwrap();
-        app.open_bytes(&egui::Context::default(), "doc.pdf", None, unreadable()).unwrap();
+        app.open_bytes(&egui::Context::default(), "doc.pdf", None, file).unwrap();
         app
     });
     h.run_steps(4);
@@ -73,25 +77,39 @@ fn a_refusal_to_lose_a_page_is_told_in_chinese_with_the_way_out() {
     if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
         return;
     }
-    let (mut h, files) = harness("zh-hans");
+    let (mut h, files) = harness("zh-hans", unreadable(false));
     let told = save_as(&mut h);
-    assert!(told.contains("第 2 页有无法读取的内容，重新写出的文件会丢失它。直接保存到原文件仍然可以，并且会保留这些内容。"), "{told}");
+    assert!(told.contains("第 2 页有无法读取的内容。重新写出的文件会丢失它。直接保存到原文件仍然可以，并且会保留这些内容。"), "{told}");
     // A deleted page has every save write the file anew.
     let ctx = h.ctx.clone();
     assert!(h.state_mut().apply_edit(&ctx, Edit::DeletePages { pages: vec![0] }));
     let told = save_as(&mut h);
     assert!(
         told.contains(
-            "第 1 页有无法读取的内容，重新写出的文件会丢失它。这份文档现在每次保存都会重写整个文件：请删除这一页，或撤销造成整份重写的更改。"
+            "第 1 页有无法读取的内容。重新写出的文件会丢失它。这份文档现在每次保存都会重写整个文件：请删除这一页，或撤销造成整份重写的更改。"
         ),
         "{told}"
     );
     assert!(files.file(std::path::Path::new("/scripted/copy.pdf")).is_none(), "nothing was written");
 }
 
+/// Only the original file still has what a copy written without it lacks: here the copy a repair made.
+#[test]
+fn a_copy_that_lacks_a_page_names_the_original_file_in_chinese() {
+    let name = "a_copy_that_lacks_a_page_names_the_original_file_in_chinese";
+    if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
+        return;
+    }
+    let (mut h, files) = harness("zh-hans", unreadable(true));
+    let told = save_as(&mut h);
+    let expected = "第 2 页有无法读取的内容。这份副本里已经没有这些内容，只有原文件里还有。请删除这一页再保存其余部分，或回到原文件。";
+    assert!(told.contains(expected), "{told}");
+    assert!(files.file(std::path::Path::new("/scripted/copy.pdf")).is_none(), "nothing was written");
+}
+
 #[test]
 fn a_refusal_to_lose_a_page_stays_until_it_is_closed() {
-    let (mut h, _files) = harness("en");
+    let (mut h, _files) = harness("en", unreadable(false));
     let told = save_as(&mut h);
     assert!(told.ends_with("An ordinary save over the original file still works and keeps it."), "{told}");
     // Forty seconds, longer than any other notice stays.
