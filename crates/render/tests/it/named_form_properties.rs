@@ -275,7 +275,8 @@ fn save_reopen_preserves_missing_resources_and_effective_named_properties() {
         let form = |bytes: Vec<u8>| {
             let document = halopdf_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
             let mut at = document.get(document.root().unwrap());
-            for key in ["Pages", "Kids", "Resources", "XObject", "Fm"] {
+            let path: [&[u8]; 5] = [b"Pages", b"Kids", b"Resources", b"XObject", b"Fm"];
+            for key in path {
                 let next = at.as_dict().and_then(|d| d.get(key)).map(|o| document.resolve(o)).unwrap();
                 at = match &*next {
                     halopdf_cos::Object::Array(kids) => document.resolve(&kids[0]),
