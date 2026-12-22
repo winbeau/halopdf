@@ -165,7 +165,7 @@ impl TextBackground {
     }
 
     /// The draft as it was measured, when it was measured for paragraph `block` on `page`.
-    pub fn draft_for(&self, page: usize, block: usize) -> Option<MeasuredDraft> {
+    pub(super) fn draft_for(&self, page: usize, block: usize) -> Option<MeasuredDraft> {
         self.draft.filter(|_| self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))))
     }
 

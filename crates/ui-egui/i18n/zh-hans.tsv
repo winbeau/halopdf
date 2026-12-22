@@ -1,5 +1,6 @@
 # Simplified Chinese (zh-hans) rows of HaloPDF's own, added to craft-i18n's `pdfcraft.tsv` when the app is built.
 # Columns, separated by a TAB: context, English source text, translation. A row here replaces craft-i18n's for the same text.
+# After a change: its sha256 in ATTRIBUTION.toml, then `cargo xtask assets --write`.
 
 # Files that can't be opened: the reasons are those of `what_is_wrong` in crates/render/src/backend.rs.
 	the file is not a readable PDF: {reason}	无法作为 PDF 读取：{reason}
