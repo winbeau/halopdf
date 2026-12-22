@@ -6,12 +6,6 @@ use halopdf_ui_egui::HaloPdfApp;
 pub(super) struct Arguments {
     pub files: Vec<String>,
     pub options: Vec<(String, String)>,
-    /// `--control <PORT>`: the loopback port of the control channel; `0` picks a free one.
-    pub control_port: Option<String>,
-    /// `--control-token <64-HEX>`; never printed.
-    pub control_token: Option<String>,
-    /// `--control-token-file <PATH>`: a file that holds the token.
-    pub control_token_file: Option<String>,
     pub create_images: bool,
     /// `--combine`: the files go to the Combine files tab.
     pub combine: bool,
@@ -22,10 +16,9 @@ pub(super) struct Arguments {
 }
 
 impl Arguments {
-    /// Whether the files may go to a running HaloPDF. A launch with a control port keeps its own
-    /// window: the channel it was asked to open belongs to this process.
+    /// Whether the files may go to a running HaloPDF.
     pub fn may_hand_off(&self) -> bool {
-        !self.new_window && !self.files.is_empty() && self.options.is_empty() && self.control_port.is_none() && !self.create_images && !self.two_paged
+        !self.new_window && !self.files.is_empty() && self.options.is_empty() && !self.create_images && !self.two_paged
     }
 
     /// Launcher-provided filenames follow a delimiter, not the ordinary option parser. Direct
@@ -55,9 +48,6 @@ impl Arguments {
                     parsed.help = true;
                     break;
                 }
-                "--control" => parsed.control_port = args.next(),
-                "--control-token" => parsed.control_token = args.next(),
-                "--control-token-file" => parsed.control_token_file = args.next(),
                 "--create-images" => parsed.create_images = true,
                 // File Explorer's "Combine files in HaloPDF" (#585): the files go to the Combine
                 // files tab, of the running HaloPDF when there is one.
@@ -167,12 +157,7 @@ mod tests {
         let normal = parse(&["first.pdf", "second.pdf"]);
         assert!(!normal.two_paged);
         assert!(normal.may_hand_off());
-        for args in [
-            &["--new-window", "first.pdf"][..],
-            &["--layout", "two-page", "first.pdf"],
-            &["--control", "0", "first.pdf"],
-            &["--create-images", "first.png"],
-        ] {
+        for args in [&["--new-window", "first.pdf"][..], &["--layout", "two-page", "first.pdf"], &["--create-images", "first.png"]] {
             assert!(!parse(args).may_hand_off());
         }
     }

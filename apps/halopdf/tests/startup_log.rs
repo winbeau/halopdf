@@ -1,7 +1,6 @@
 #![cfg(target_os = "linux")]
 //! The logger must reach disk while the real desktop app is running, before it can be closed.
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -40,14 +39,9 @@ fn startup_breadcrumbs_reach_the_portable_log_before_quit() {
         std::fs::copy(bin, &exe).unwrap();
     }
     std::fs::write(root.join("portable.txt"), []).unwrap();
-    let port = TcpListener::bind(("127.0.0.1", 0)).unwrap().local_addr().unwrap().port();
-    let mut secret = [0_u8; 32];
-    std::fs::File::open("/dev/urandom").unwrap().read_exact(&mut secret).unwrap();
-    let token: String = secret.iter().map(|byte| format!("{byte:02x}")).collect();
     let mut app = Running(
         Command::new(exe)
-            .args(["--new-window", "--control", &port.to_string()])
-            .env("HALOPDF_CONTROL_TOKEN", &token)
+            .arg("--new-window")
             .env("HOME", &root)
             .env("XDG_RUNTIME_DIR", &root)
             .env("XDG_CONFIG_HOME", &root)
@@ -63,17 +57,14 @@ fn startup_breadcrumbs_reach_the_portable_log_before_quit() {
     );
     let deadline = Instant::now() + Duration::from_secs(60);
     let log = root.join("HaloPDFData/logs/halopdf.log");
-    let mut socket = loop {
-        if log.exists()
-            && std::fs::read_to_string(&log).unwrap_or_default().contains("first UI pass finished")
-            && let Ok(socket) = TcpStream::connect(("127.0.0.1", port))
-        {
-            break socket;
+    loop {
+        if log.exists() && std::fs::read_to_string(&log).unwrap_or_default().contains("first UI pass finished") {
+            break;
         }
         assert!(app.0.try_wait().unwrap().is_none(), "HaloPDF exited during startup");
         assert!(Instant::now() < deadline, "startup log: {:?}", std::fs::read_to_string(&log));
         std::thread::sleep(Duration::from_millis(100));
-    };
+    }
     let log = std::fs::read_to_string(log).unwrap();
     let mut rest = log.as_str();
     for stage in [
@@ -89,18 +80,9 @@ fn startup_breadcrumbs_reach_the_portable_log_before_quit() {
     ] {
         rest = rest.split_once(stage).unwrap_or_else(|| panic!("missing or misordered stage {stage}: {log}")).1;
     }
-    socket.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-    let mut read = BufReader::new(socket.try_clone().unwrap());
-    for (method, params) in [("auth", serde_json::json!({"token":token})), ("ui.quit", serde_json::json!({}))] {
-        writeln!(socket, "{}", serde_json::json!({"id":1,"method":method,"params":params})).unwrap();
-        let mut reply = String::new();
-        read.read_line(&mut reply).unwrap();
-        assert_eq!(serde_json::from_str::<serde_json::Value>(&reply).unwrap()["ok"], true);
-    }
-    while app.0.try_wait().unwrap().is_none() {
-        assert!(Instant::now() < deadline, "HaloPDF did not quit");
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    assert!(app.0.wait().unwrap().success());
+    // The log was readable while the app still ran: nothing waited for a clean quit to flush it.
+    assert!(app.0.try_wait().unwrap().is_none(), "HaloPDF exited on its own");
+    app.0.kill().unwrap();
+    app.0.wait().unwrap();
     std::fs::remove_dir_all(root).unwrap();
 }

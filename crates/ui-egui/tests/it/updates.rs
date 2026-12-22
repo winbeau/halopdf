@@ -15,8 +15,8 @@ use halopdf_engine::{Edit, FieldValue};
 use halopdf_ui_egui::HaloPdfApp;
 use halopdf_ui_egui::settings::import_json;
 
-use crate::control::{info, services_asking};
 use crate::support::AppHarness as _;
+use crate::support::apps::{info, services_asking};
 
 fn release(tag: &str) -> craft::update::Release {
     craft::update::Release {

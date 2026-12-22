@@ -5,8 +5,6 @@ use super::{
 
 impl HaloPdfApp {
     /// Apply a named view option (`--page 3`, `--panel bookmarks`, `--theme dark`, …).
-    ///
-    /// This is the seed of the UI control channel (M3.9): the same verbs become `ui.set` calls.
     pub fn set_option(&mut self, ctx: &egui::Context, key: &str, value: &str) -> Result<(), String> {
         let view = self.active.and_then(|i| self.views.get_mut(i));
         match (key, view) {
@@ -48,7 +46,7 @@ impl HaloPdfApp {
             }
             ("animation_effects", _) => {
                 // PLAN: assumed `crate::settings::motion_from_name(&str) -> Option<MotionChoice>` and `set_motion(&mut self, MotionChoice)`, which writes the field and the store (pdf-shell-w9).
-                // The control channel and the command line take the names in any case, as before the port.
+                // The command line takes the names in any case, as before the port.
                 let motion = crate::settings::motion_from_name(&value.to_ascii_lowercase()).ok_or("animation_effects must be system, on, or off")?;
                 self.set_motion(motion);
             }
@@ -484,7 +482,7 @@ impl HaloPdfApp {
         Ok(())
     }
 
-    /// `ui.set dialog <name>`: opens the dialog through the same opener its command uses. `none`
+    /// `--dialog <name>`: opens the dialog through the same opener its command uses. `none`
     /// cancels every host dialog and both inline windows; an unknown name opens About.
     // PLAN: assumed `cancel_dialogs(&mut self)` (pdf-hub-w2) and `prepare::dialog::open(&mut HaloPdfApp, &str, usize, FieldTab)` (L-105).
     fn open_dialog_named(&mut self, ctx: &egui::Context, value: &str) -> Result<(), String> {
@@ -579,7 +577,7 @@ impl HaloPdfApp {
     }
 }
 
-/// The dock side a control value names (`left` or `right`), as `side_panels::command` takes it.
+/// The dock side an option value names (`left` or `right`), as `side_panels::command` takes it.
 fn side_name<'a>(value: &'a str, key: &str) -> Result<&'a str, String> {
     match value {
         "left" | "right" => Ok(value),

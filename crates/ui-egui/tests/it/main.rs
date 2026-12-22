@@ -19,7 +19,6 @@ fn gpu() -> std::sync::MutexGuard<'static, ()> {
 
 mod accessibility;
 mod actions;
-mod agents;
 mod animate;
 mod attach_picker_target;
 mod attachment_row;
@@ -38,7 +37,6 @@ mod comment_pin;
 mod comments;
 mod compare;
 mod content;
-mod control;
 mod create;
 mod date_format;
 mod dialog_chrome;

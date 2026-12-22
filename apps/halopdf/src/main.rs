@@ -5,7 +5,7 @@
 //! An explicit `--layout` takes precedence for the active document, regardless of argument order.
 //! `--create-images [images…]` stages the images in one PDF and asks for the page DPI.
 //!
-//! View options (applied after the files open; also the seed of the UI control channel):
+//! View options (applied after the files open):
 //! `--page N  --zoom 150  --layout single|continuous|two-up|two-page  --continuous on|off  --panel comments|bookmarks|pages|fields|layers|attachments|none
 //!  --theme light|dark|system  --language auto|<code>  --mode all|read|edit|convert|sign  --tool <catalogue id>  --left open|closed
 //!  --organize on  --fields on  --dialog properties|shortcuts|about  --palette <query>  --home on
@@ -17,12 +17,6 @@
 //!
 //! `--new-window` opens a window of its own. Without it, on Windows, a launch that only names files
 //! hands them to the HaloPDF already running, where they open as tabs (`single_instance`).
-//!
-//! `--control <PORT>` enables the UI control channel (off by default): the app listens on
-//! 127.0.0.1:<PORT> (`0` picks a free one) and asks for the token `--control-token <TOKEN>` or
-//! `--control-token-file <FILE>` gives (or `HALOPDF_CONTROL_PORT`, `HALOPDF_CONTROL_TOKEN`,
-//! `HALOPDF_CONTROL_TOKEN_FILE`). The app doesn't start if it can't listen.
-//! Agents then drive it with `halopdf-cli ui …`.
 //!
 // PLAN: apps/halopdf/Cargo.toml needs `craft = { workspace = true, features = ["automation", "window", "platform", "settings", "host", "ui"] }`; the manifest is not in this set's Files table.
 // PLAN: forms-02's `reorder_keys` wiring names no signature this set can call; its owner wires it here.
@@ -169,8 +163,6 @@ Options:
   --new-window                open a window of its own instead of passing the files to a running HaloPDF
   --create-images [images…]   put the images in one PDF and ask for the page DPI
   --combine files…            add the files to the Combine files tab, of a running HaloPDF if there is one
-  --control <PORT>            enable the UI control channel on 127.0.0.1:<PORT> (0: a free port)
-  --control-token-file <FILE> the control channel's token, from FILE (or --control-token <TOKEN>)
   --page N, --zoom 150, --layout continuous, --theme dark, …
                               view settings applied once the files are open
   -h, --help                  print this and exit
@@ -191,45 +183,6 @@ fn print_and_exit(text: &str) -> eframe::Result {
 /// `HaloPDFData` beside the executable in portable mode (#157), else the platform's folder.
 fn settings_dir() -> Option<std::path::PathBuf> {
     halopdf_ui_egui::settings::resolution().dir.clone()
-}
-
-/// Agents in the open window (`halopdf_ui_egui::agents`): while the ArtCraft Launcher's switch
-/// names HaloPDF, the window serves agents on loopback and publishes the connection in its
-/// settings folder `dir`, where `halopdf-cli mcp` finds it. A connection file a crashed run left
-/// is removed first. With `--control` (`launched`: the port it listens on) that channel serves the
-/// whole run and the link stays off.
-fn agents_link(ctx: &egui::Context, dir: std::path::PathBuf, launched: Option<Option<u16>>) -> halopdf_ui_egui::agents::Agents {
-    use craft::automation::agents::{AgentSwitch, remove_stale_connection};
-    use halopdf_automation::file_access::{Access, AutomationRoots};
-    use halopdf_ui_egui::agent_scope::{self, FileUse, Guard};
-    use halopdf_ui_egui::agents::{Agents, GuardFn, LAUNCHER_APP_ID, SaveFn, read_settings, write_settings};
-    remove_stale_connection(&dir);
-    let switch = AgentSwitch::watch(LAUNCHER_APP_ID, {
-        let ctx = ctx.clone();
-        move || ctx.request_repaint()
-    });
-    let save_dir = dir.clone();
-    let save: SaveFn = Box::new(move |settings| {
-        write_settings(&save_dir, settings).map_err(|e| format!("couldn't save the agent settings in {}: {e}", save_dir.display()))
-    });
-    // The same folder rules as `halopdf-cli mcp --automation-read-root/--automation-write-root`.
-    let guard_for: GuardFn = Box::new(|folders| {
-        let Some(roots) = AutomationRoots::new(folders.read.as_deref(), folders.write.as_deref())? else { return Ok(agent_scope::deny_all()) };
-        let guard: Guard = std::sync::Arc::new(move |path: &std::path::Path, use_| {
-            let access = match use_ {
-                FileUse::Read => Access::Read,
-                FileUse::Write => Access::Write,
-            };
-            roots.check_path(&path.to_string_lossy(), path, access)
-        });
-        Ok(guard)
-    });
-    let version = format!("HaloPDF {}", env!("CARGO_PKG_VERSION"));
-    let agents = Agents::new(dir.clone(), version, switch, read_settings(&dir), save, guard_for);
-    match launched {
-        Some(port) => agents.launched_with_control(port),
-        None => agents,
-    }
 }
 
 /// Whether settings, logs and recovery live beside the executable (#157).
@@ -343,17 +296,7 @@ fn main() -> eframe::Result {
     }
     startup.files = rejoin_split_paths(startup.files, |p| std::path::Path::new(p).is_file());
     let may_hand_off = startup.may_hand_off();
-    let startup::Arguments { files, options, control_port, control_token, control_token_file, create_images, combine, two_paged, .. } = startup;
-    // A bad control configuration stops the launch before any window opens.
-    // Nightly disables the control server so inherited stable env vars cannot open one.
-    let control = if is_nightly() {
-        None
-    } else {
-        match control_options(control_port, control_token, control_token_file) {
-            Ok(control) => control,
-            Err(message) => usage_error(&message),
-        }
-    };
+    let startup::Arguments { files, options, create_images, combine, two_paged, .. } = startup;
     migrate_legacy_folders();
     // The log file stays in the data folder; opened after the arguments (so `--version` leaves
     // no file behind) and after the PrintCraft migration (which a fresh folder would block).
@@ -419,8 +362,7 @@ fn main() -> eframe::Result {
     let frame = craft::window::policy::decide_for(craft::window::Prefix::new("HALOPDF"), craft::window::policy::Backend::from_env(), title_bar);
     let lang = startup_lang(saved_lang.as_deref(), &options);
     let choice = renderer_choice(std::env::var("HALOPDF_RENDERER").ok().as_deref());
-    let launch =
-        Launch { startup_time, files, options, control, create_images, combine, frame, lang, two_paged, nightly_watch: nightly_watch.clone() };
+    let launch = Launch { startup_time, files, options, create_images, combine, frame, lang, two_paged, nightly_watch: nightly_watch.clone() };
     // Finder, Open With and the Dock deliver files as Apple events, not arguments; catch the one
     // that launched us as well as later ones. Lives until the event loop returns.
     #[cfg(target_os = "macos")]
@@ -489,47 +431,6 @@ fn renderer_choice(value: Option<&str>) -> RendererChoice {
     }
 }
 
-/// The control server's port and token from `--control <PORT>`, `--control-token`,
-/// `--control-token-file` and their `HALOPDF_CONTROL_*` variables; `None` leaves the server off.
-/// A port needs a token or a token file, so the token is never printed (AGENTS.md §3).
-fn control_options(port: Option<String>, token: Option<String>, token_file: Option<String>) -> Result<Option<(u16, String)>, String> {
-    use craft::automation::args::{ControlOptions, EnvNames, FlagNames, OptionsError, Source, Sources, control_port};
-    let names = EnvNames::for_app("HALOPDF");
-    let flags = FlagNames::default();
-    let port = match port {
-        Some(value) => Some(control_port(&value).map_err(|_| OptionsError::NotAPort { value, shown: format!("{} <PORT>", flags.port) }.to_string())?),
-        None => None,
-    };
-    let given = ControlOptions {
-        sources: Sources {
-            port: port.map(|_| Source::Flag),
-            token: token.as_ref().map(|_| Source::Flag),
-            token_file: token_file.as_ref().map(|_| Source::Flag),
-        },
-        port,
-        token,
-        token_file: token_file.map(std::path::PathBuf::from),
-    };
-    let options = ControlOptions::resolve(given, &names).map_err(|e| e.to_string())?;
-    options.check(&flags, &names).map_err(|e| e.to_string())?;
-    let Some(port) = options.port else { return Ok(None) };
-    if options.token.is_none() && options.token_file.is_none() {
-        return Err(format!(
-            "the argument '{} <PORT>' needs '{} <TOKEN>' or '{} <FILE>' (or {} or {})",
-            flags.port, flags.token, flags.token_file, names.token, names.token_file
-        ));
-    }
-    let token = options.server_token().map_err(|e| e.to_string())?;
-    let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("halopdf: {}\n", options.token_notice(&token)));
-    Ok(Some((port, token)))
-}
-
-/// A bad command line: say why as clap would, and exit with the usage status.
-fn usage_error(message: &str) -> ! {
-    let _ = std::io::Write::write_fmt(&mut std::io::stderr(), format_args!("error: {message}\n\nFor more information, try '--help'.\n"));
-    std::process::exit(craft::automation::args::USAGE_EXIT_CODE)
-}
-
 /// Whether a failed run should be retried with OpenGL: only when wgpu was tried first by choice of
 /// nobody, and it failed before the app was created (so while starting the renderer, not later).
 fn retry_with_gl(choice: RendererChoice, app_started: bool) -> bool {
@@ -585,8 +486,6 @@ struct Launch {
     startup_time: std::time::Instant,
     files: Vec<String>,
     options: Vec<(String, String)>,
-    /// The control server's port and token, when `--control` asked for one.
-    control: Option<(u16, String)>,
     create_images: bool,
     /// `--combine`: the files go to the Combine files tab.
     combine: bool,
@@ -682,7 +581,7 @@ fn app_creator<'a>(
     instance: Option<&'a single_instance::Server>,
     #[cfg(target_os = "macos")] apple_events: &'a apple_events::AppleEvents,
 ) -> eframe::AppCreator<'a> {
-    let Launch { startup_time, files, options, control, create_images, combine, frame, lang, two_paged, nightly_watch } = launch;
+    let Launch { startup_time, files, options, create_images, combine, frame, lang, two_paged, nightly_watch } = launch;
     // Whether the app's own bar is the title bar, so the window is undecorated.
     #[cfg(target_os = "windows")]
     let integrated = !matches!(frame.frame, craft::window::policy::Frame::Native);
@@ -751,22 +650,6 @@ fn app_creator<'a>(
         #[cfg(target_os = "macos")]
         if !app.install_native_menu(&cc.egui_ctx) {
             log::warn!("couldn't install the macOS menu bar; the menus stay in the window");
-        }
-        // `--control` was asked for: carrying on without the server would leave a script driving
-        // nothing, so a port that can't be listened on stops the launch before any document opens.
-        let mut launched_control = None;
-        if let Some((port, token)) = &control {
-            let host = craft::ui::runtime::windows::WindowHost::of(&cc.egui_ctx);
-            let (requests, listening) =
-                craft::automation::server::listen(*port, token.clone(), host).map_err(|e| format!("--control {port}: {e}"))?;
-            launched_control = Some(listening.addr.port());
-            app.attach_control(craft::automation::ControlChannel::new(requests), Some(listening));
-        }
-        // A nightly lets no agents into the window, nor does a run without a settings folder.
-        if !is_nightly()
-            && let Some(dir) = settings_dir()
-        {
-            app.with_agents(agents_link(&cc.egui_ctx, dir, control.is_some().then_some(launched_control)));
         }
         // The OCR Verify screen stores its per-language dictionary in the data folder.
         app.ocr_verify.dictionary_dir = halopdf_ui_egui::settings::dictionary_dir();
