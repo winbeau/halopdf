@@ -684,7 +684,11 @@ impl DocView {
         // A Snapshot area names a page by its index and a rectangle on it: after pages were
         // deleted or moved it would outline, print and save a different page.
         self.session.area_pick = None;
-        self.view.go_to = None;
+        // A jump the page view hasn't made yet named its page, which is the current one already: without it the page
+        // box would show one page and the view another. One to a page that is gone goes to the page now current.
+        if self.view.go_to.is_some_and(|go_to| go_to.page() != self.view.current) {
+            self.view.go_to(self.view.current);
+        }
         self.session.flash = None;
         // Thumbnail drags hold page indexes from before the change.
         self.cancel_page_drags(ctx);

@@ -195,6 +195,37 @@ fn routine_continuous_scrolling_does_not_add_navigation_history() {
     assert!(h.state().views[0].forward.is_empty());
 }
 
+/// A document that changes in the same frame as a jump, as when the text of a scanned page has been recognized in the
+/// background, doesn't lose the jump: the view shows the page the page box names.
+#[test]
+fn a_change_of_the_document_does_not_lose_a_jump_asked_for_just_before() {
+    use halopdf_engine::Edit;
+    let mut h = harness_pages(6);
+    let ctx = h.ctx.clone();
+    let shown = |h: &App, page: usize| {
+        let view = &h.state().views[0];
+        assert_eq!(view.current(), page, "the page box names page {}", page + 1);
+        let rect = view.page_screen_rect(page).unwrap_or_else(|| panic!("page {} is not on screen", page + 1));
+        let top = view.viewport_rect().top();
+        assert!((top..top + 40.0).contains(&rect.top()), "page {} is at the top of the view: {rect:?}", page + 1);
+    };
+    h.state_mut().views[0].go_to_page(4);
+    h.run_steps(3);
+    shown(&h, 4);
+
+    h.state_mut().views[0].go_to_page(1);
+    assert!(h.state_mut().apply_edit(&ctx, Edit::RotatePages { pages: vec![5], degrees: 180 }));
+    h.run_steps(3);
+    shown(&h, 1);
+
+    // The page it went to is deleted: the last page left is the current one, and shown.
+    h.state_mut().views[0].go_to_page(5);
+    assert!(h.state_mut().apply_edit(&ctx, Edit::DeletePages { pages: vec![3, 4, 5] }));
+    h.run_steps(3);
+    assert_eq!(h.state().views[0].current(), 2);
+    assert!(h.state().views[0].page_screen_rect(2).is_some(), "page 3 is on screen");
+}
+
 fn tmp_dir(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("halopdf-ui-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
