@@ -36,8 +36,13 @@ impl PageCheck {
     /// The pages with content that can't be read, in page order. What a page draws through forms,
     /// patterns, fonts and pictures is not looked into.
     pub fn run(&self) -> Vec<DamagedPage> {
+        self.among(|_| true)
+    }
+
+    fn among(&self, wanted: impl Fn(usize) -> bool) -> Vec<DamagedPage> {
         let pages = halopdf_model::pages(&self.doc);
-        pages.iter().enumerate().filter_map(|(page, p)| damage(&self.doc, &p.dict).map(|damage| DamagedPage { page, damage })).collect()
+        let wanted = pages.iter().enumerate().filter(|(page, _)| wanted(*page));
+        wanted.filter_map(|(page, p)| damage(&self.doc, &p.dict).map(|damage| DamagedPage { page, damage })).collect()
     }
 }
 
@@ -46,6 +51,19 @@ impl Document {
     /// a document that can't be edited, whose objects are not at hand.
     pub fn page_check(&self) -> Option<PageCheck> {
         self.editor.as_ref().map(|e| PageCheck { doc: e.cos.clone() })
+    }
+
+    /// The pages `settings` prints that have content which can't be read, each once, in page order:
+    /// they print blank or lacking something, even one that the page view still draws. For the
+    /// print dialog to say before the job goes out. A print is not refused for them, since it
+    /// changes no file. None when only form fields print, and for a document that can't be edited,
+    /// as in [`Self::page_check`].
+    pub fn print_damage(&self, settings: &halopdf_print::Settings) -> Vec<DamagedPage> {
+        if settings.content == halopdf_print::Content::FormFieldsOnly {
+            return Vec::new();
+        }
+        let printed: std::collections::HashSet<usize> = settings.pages.iter().copied().collect();
+        self.page_check().map(|check| check.among(|page| printed.contains(&page))).unwrap_or_default()
     }
 }
 

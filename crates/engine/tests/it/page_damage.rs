@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use halopdf_engine::{DamagedPage, PageDamage, Session};
+use halopdf_engine::{DamagedPage, Edit, PageDamage, Session, print};
 
 use crate::support::pdf;
 
@@ -176,5 +176,42 @@ pub fn untidy() -> Vec<(&'static str, Vec<u8>)> {
 fn pages_that_are_empty_or_untidy_but_whole_are_not_called_damaged() {
     for (what, file) in untidy() {
         assert_eq!(found(file), [], "{what}");
+    }
+}
+
+/// What a print would lack is known before it is sent, for the pages it prints and no others.
+#[test]
+fn a_print_says_which_of_its_pages_cannot_be_read() {
+    let settings = |pages: &[usize]| print::Settings { pages: pages.to_vec(), ..print::Settings::default() };
+    for (what, file, damage, _) in damaged() {
+        let mut s = Session::new().with_clock(|| 1_700_000_000);
+        let id = s.open("damaged.pdf", None, Arc::new(file), None).unwrap();
+        let doc = s.get(id).unwrap();
+        let expected = [DamagedPage { page: 1, damage }];
+        assert_eq!(doc.print_damage(&settings(&[2, 1, 0, 1])), expected, "{what}");
+        assert_eq!(doc.print_damage(&settings(&[0, 2])), [], "{what}: the page isn't printed");
+        let fields = print::Settings { content: print::Content::FormFieldsOnly, ..settings(&[0, 1, 2]) };
+        assert_eq!(doc.print_damage(&fields), [], "{what}: no page content is printed");
+        assert!(s.print_pdf(id, &settings(&[0, 1, 2])).is_ok(), "{what}: it still prints");
+    }
+}
+
+/// A file that changed on disk is read again under the same document: what is said of its pages,
+/// and what a save refuses, goes by the version read last.
+#[test]
+fn a_version_read_again_from_disk_is_judged_by_its_own_pages() {
+    let sound = Arc::new(document("/Contents 8 0 R", &[]));
+    for (what, file, damage, written) in damaged() {
+        let mut s = Session::new().with_clock(|| 1_700_000_000);
+        let id = s.open("a.pdf", None, sound.clone(), None).unwrap();
+        let check = |s: &Session| (s.get(id).unwrap().page_check().unwrap().run(), s.save_full_bytes(id).is_ok());
+        assert_eq!(check(&s), (vec![], true));
+        s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+        let before = s.get(id).unwrap().edit_generation();
+        s.reload(id, Arc::new(file)).unwrap();
+        assert_eq!(check(&s), (vec![DamagedPage { page: 1, damage }], written == AsItIs), "{what}");
+        assert_ne!(s.get(id).unwrap().edit_generation(), before, "{what}: whoever keeps the old answer sees that it is old");
+        s.reload(id, sound.clone()).unwrap();
+        assert_eq!(check(&s), (vec![], true), "{what}: sound again");
     }
 }
