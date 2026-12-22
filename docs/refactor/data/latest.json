@@ -1,8 +1,8 @@
 {
 "summary": {
-"commit": "591971f",
+"commit": "be1e52f",
 "bins": 65,
-"passed": 8031,
+"passed": 8034,
 "failed": 0,
 "ignored": 34
 },
@@ -2467,6 +2467,7 @@
 "save::a_recovered_page_tree_survives_a_full_save",
 "save::an_in_place_save_reports_a_required_rewrite_as_not_incremental",
 "save::invalid_save_bytes_are_refused_before_a_write_and_never_mark_saved",
+"signed_page_copies::a_page_taken_from_a_signed_document_shows_the_seal_and_is_not_signed",
 "suggest_outline::suggest_from_layout_then_import_and_undo",
 "suggest_outline::suggest_uses_the_tags_once_there_are_some",
 "suggest_outline::text_in_one_style_gets_no_suggestion",
@@ -3678,6 +3679,7 @@
 "tests::a_bookmark_tree_nests_entries_by_level_under_a_new_first_bookmark",
 "tests::a_chain_of_objects_too_deep_to_copy_is_refused_and_leaves_the_destination_alone",
 "tests::a_damaged_form_at_the_depth_limit_has_its_forms_read",
+"tests::a_duplicated_page_adds_no_signature",
 "tests::a_file_split_around_another_is_copied_once_with_one_bookmark",
 "tests::a_fit_r_missing_a_value_copies_with_its_page_and_no_view",
 "tests::a_form_action_brings_no_field_from_a_page_left_behind",
@@ -3727,6 +3729,7 @@
 "tests::combining_hostile_outlines_ends_their_runs_too",
 "tests::combining_some_pages_brings_only_their_bookmarks_and_no_attachments",
 "tests::contents_pieces_join_with_a_space_across_a_trailing_comment",
+"tests::copied_pages_show_the_seal_without_the_signature",
 "tests::custom_document_properties_are_kept_in_the_xmp_packet_as_pdfx",
 "tests::custom_document_properties_are_listed_set_removed_and_their_names_checked",
 "tests::custom_document_properties_drop_padding_before_the_cap",
