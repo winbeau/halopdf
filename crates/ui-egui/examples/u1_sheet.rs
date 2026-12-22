@@ -11,12 +11,12 @@
 
 use craft::behavior::IconId;
 use craft::menu::ribbon::{SmallRows, small_rows};
-use craft::menu::{Ribbon, RibbonGroup, RibbonTab};
+use craft::menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
 use craft::theme::ModeChoice;
 use craft::theme::variant::Variant;
 use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
 use craft::ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
-use craft::ui::contract::{Bind, Entry, Gap, Pad, Props as _, Show as _, ShowContainer as _, Sizing};
+use craft::ui::contract::{Bind, Entry, Gap, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::{DialogFrame, dialog_card};
 use craft::ui::display::Text;
 use craft::ui::form::Field;
@@ -115,7 +115,8 @@ impl eframe::App for Sheet {
             // The window's light grey (dark grey in dark mode) behind everything, as the app's chrome.
             let ground = Stack::new().surface(SurfaceKind::Background).sizing(Sizing::Fill).pad(Pad::Regular).gap(Gap::Section);
             ground.show(ui, |ui, _| {
-                ribbon(ui);
+                // The tabs stand directly over the card, as in the app.
+                Stack::new().gap(Gap::None).fill_width().show(ui, |ui, _| ribbon(ui));
                 Row::new().gap(Gap::Section).show(ui, |ui, _| {
                     Stack::new().gap(Gap::Section).show(ui, |ui, _| {
                         self.buttons(ui);
@@ -135,6 +136,13 @@ fn caption(ui: &mut Ui, text: &str) {
     Text::new(text.to_owned()).show(ui);
 }
 
+/// A group padded at its sides as the app's ribbon pads its groups.
+fn group(row: &mut RibbonRow<'_>, key: &'static str, title: &'static str, icon: &'static str, mut body: impl FnMut(&mut Ui)) {
+    row.group(RibbonGroup::new(key, title, IconId::new(icon).into()), |ui| {
+        Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).gap(Gap::Row).sizing(Sizing::FillHeight).show(ui, |ui, _| body(ui));
+    });
+}
+
 /// The ribbon: a white card of untitled groups with large two-tone buttons, a large split button, and small buttons
 /// in three rows and in two.
 fn ribbon(ui: &mut Ui) {
@@ -142,13 +150,13 @@ fn ribbon(ui: &mut Ui) {
     Ribbon::new("Tools", &tabs, Bind::given(Tab::Home)).look(halopdf_ui_egui::RIBBON_LOOK).launcher_icon(IconId::new("chevron_down")).show(
         ui,
         |row, _| {
-            row.group(RibbonGroup::new("sheet.large", "Large buttons", IconId::new("u1-page").into()), |ui| {
+            group(row, "sheet.large", "Large buttons", "u1-page", |ui| {
                 Button::new("New page").icon(IconId::new("u1-page")).arrangement(Arrangement::Stacked).show(ui);
                 Button::new("Add files").icon(IconId::new("u1-add")).arrangement(Arrangement::Stacked).show(ui);
                 Button::new("Favourites").icon(IconId::new("u1-star")).arrangement(Arrangement::Stacked).show(ui);
                 Button::new("Delete pages").icon(IconId::new("u1-bin")).arrangement(Arrangement::Stacked).enabled(false).show(ui);
             });
-            row.group(RibbonGroup::new("sheet.split", "Split buttons", IconId::new("u1-page").into()), |ui| {
+            group(row, "sheet.split", "Split buttons", "u1-page", |ui| {
                 let entries = [Entry::new(Pick::One, "Word"), Entry::new(Pick::Two, "Image")];
                 SplitButton::new("Convert to Word", &entries)
                     .arrow_label("More conversions")
@@ -158,14 +166,14 @@ fn ribbon(ui: &mut Ui) {
                 Button::new("Redact").icon(IconId::new("u1-redact")).arrangement(Arrangement::Stacked).show(ui);
                 Button::new("Stamp").icon(IconId::new("u1-stamp")).arrangement(Arrangement::Stacked).enabled(false).show(ui);
             });
-            row.group(RibbonGroup::new("sheet.three", "Three rows", IconId::new("u1-page").into()), |ui| {
+            group(row, "sheet.three", "Three rows", "u1-page", |ui| {
                 small_rows(ui, SmallRows::Three, |ui| {
                     Button::new("Insert page").icon(IconId::new("u1-page")).arrangement(Arrangement::Inline).show(ui);
                     Button::new("Add bookmark").icon(IconId::new("u1-add")).arrangement(Arrangement::Inline).show(ui);
                     Button::new("Clear marks").icon(IconId::new("u1-bin")).arrangement(Arrangement::Inline).show(ui);
                 });
             });
-            row.group(RibbonGroup::new("sheet.two", "Two rows", IconId::new("u1-bold").into()), |ui| {
+            group(row, "sheet.two", "Two rows", "u1-bold", |ui| {
                 small_rows(ui, SmallRows::Two, |ui| {
                     Row::new().show(ui, |ui, _| {
                         ToggleButton::new("Bold", Bind::given(true)).icon(IconId::new("u1-bold")).show(ui);

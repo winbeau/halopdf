@@ -9,7 +9,7 @@ use crate::style::{FocusLook, GlyphRole, IconLook, StyleColor, StyleCx, SurfaceK
 use craft_behavior::{Flow, Insets, Metrics, Proposal};
 use craft_theme::{
     Stateful, States, Variant,
-    variant::{Emphasis, Tone},
+    variant::{Emphasis, Tone, disabled_fill_of},
 };
 use egui::{Rect, Vec2, pos2};
 
@@ -18,6 +18,8 @@ use egui::{Rect, Vec2, pos2};
 pub(crate) struct FaceLook {
     /// The gap between icon and label.
     pub gap: f32,
+    /// The gap between a stacked face's icon and its label (`stacked_gap`).
+    pub stacked_gap: f32,
     /// The side of a stacked face's leading icon (`stacked_side`).
     pub stacked_icon: f32,
     /// How far under a stacked face's leading icon the split button's parts meet.
@@ -34,12 +36,21 @@ impl FaceLook {
         let control = cx.control();
         FaceLook {
             gap: control.gap,
+            stacked_gap: stacked_gap(cx),
             stacked_icon: stacked_side(cx.tokens, control.icon, cx.env::<ControlPlace>(), cx.env::<RibbonLook>()),
             divide_gap: cx.tokens.space.gap.tight,
             stacked_top: stacked_lines(cx.env::<ControlPlace>(), cx.env::<RibbonLook>()) > 0,
             arrow: arrow_room(cx.env::<ControlPlace>(), cx.env::<RibbonLook>()),
         }
     }
+}
+
+/// The gap between a stacked face's icon and its label, and its room above and below them: the control's gap, or a tight
+/// one on a ribbon's card (`RibbonLook::card`), whose large buttons keep two label lines and stand clear of the card's
+/// edge.
+fn stacked_gap(cx: &StyleCx<'_>) -> f32 {
+    let card = cx.env::<ControlPlace>() == ControlPlace::Ribbon && cx.env::<RibbonLook>().card;
+    if card { cx.tokens.space.gap.tight } else { cx.control().gap }
 }
 
 /// The label lines a stacked face keeps room for whatever its label, laying its block out from its top: in a ribbon,
@@ -307,11 +318,11 @@ pub(super) fn metrics(cx: &StyleCx<'_>, parts: &VariantParts) -> Metrics {
     Metrics::new().padding(Insets::horizontal(side)).min_size(Vec2::new(0.0, super::row_height(cx, control.height))).gap(control.gap)
 }
 
-/// The metrics of a stacked face: `metrics`, with the control's gap above and below the stack, so its height is the
-/// icon, the label lines and that padding, and never less than the control's height.
+/// The metrics of a stacked face: `metrics`, with the stack's gap (`stacked_gap`) between its icon and label and above
+/// and below them, so its height is the icon, the label lines and those gaps, and never less than the control's height.
 pub(super) fn stacked_metrics(cx: &StyleCx<'_>, parts: &VariantParts) -> Metrics {
-    let gap = cx.control().gap;
-    let mut metrics = metrics(cx, parts);
+    let gap = stacked_gap(cx);
+    let mut metrics = metrics(cx, parts).gap(gap);
     metrics.padding.top = gap;
     metrics.padding.bottom = gap;
     metrics
@@ -397,7 +408,8 @@ pub(super) fn on_parts(cx: &StyleCx<'_>) -> VariantParts {
     let fill = cx.color(colors.state.selected);
     let ink = cx.color(colors.text.on_selected);
     let text = Stateful::new(ink).off(States::new(ink, ink, ink, soft.text.off.disabled));
-    VariantParts { fill: Stateful::new(fill), text, edge: Some(Stateful::new(fill)), ..soft }
+    let fill = Stateful::new(fill).off(States::new(fill, fill, fill, cx.color(disabled_fill_of(colors.state.selected, cx.tokens))));
+    VariantParts { edge: Some(fill.clone()), fill, text, ..soft }
 }
 
 /// The focus ring of a button.
@@ -558,9 +570,9 @@ fn paint_stacked<C: Component>(ui: &PaintUi<'_>, cx: &Cx<'_, C>, ink: (&TextLook
     let colored: Vec<TextRun<'_>> = lines.into_iter().map(|run| run.color(text_color)).collect();
     let count = colored.len();
     let layouts: Vec<TextLayout> =
-        colored.iter().enumerate().map(|(i, run)| draw.layout(run, line_room(spec, i + 1 == count, area.width(), side, look.gap))).collect();
+        colored.iter().enumerate().map(|(i, run)| draw.layout(run, line_room(spec, i + 1 == count, area.width(), side, look.stacked_gap))).collect();
     let sizes: Vec<Vec2> = layouts.iter().map(TextLayout::size).collect();
-    let placed = stack(spec, (look.stacked_icon, side), look.gap, &sizes, area, cx.flow.is_rtl(), look.stacked_top);
+    let placed = stack(spec, (look.stacked_icon, side), look.stacked_gap, &sizes, area, cx.flow.is_rtl(), look.stacked_top);
     if let (Some(lead), Some(slot)) = (spec.lead, placed.lead)
         && !spec.loading
     {
@@ -581,8 +593,8 @@ fn stacked_in<C: Component>(cx: &MeasureCx<'_, C>, spec: &FaceSpec<'_>, look: &F
     let lines = spec.lines();
     let count = lines.len();
     let sizes: Vec<Vec2> =
-        lines.iter().enumerate().map(|(i, run)| cx.layout_at(run, line_room(spec, i + 1 == count, area.width(), side, look.gap)).size()).collect();
-    stack(spec, (look.stacked_icon, side), look.gap, &sizes, area, rtl, look.stacked_top)
+        lines.iter().enumerate().map(|(i, run)| cx.layout_at(run, line_room(spec, i + 1 == count, area.width(), side, look.stacked_gap)).size()).collect();
+    stack(spec, (look.stacked_icon, side), look.stacked_gap, &sizes, area, rtl, look.stacked_top)
 }
 
 /// The arrow part of a stacked split button whose face is laid out in `area` inside the button's `rect`, reading
@@ -604,7 +616,7 @@ pub(super) fn stacked_arrow<C: Component>(
     match (placed.lead, placed.trail) {
         (Some(lead), Some(trail)) if spec.trail_beside() => {
             let bottom = (lead.bottom() + look.divide_gap).clamp(rect.top(), rect.bottom());
-            let half = look.gap / 4.0;
+            let half = look.stacked_gap / 4.0;
             if rtl {
                 Rect::from_min_max(rect.min, pos2(trail.right() + half, bottom))
             } else {

@@ -8,10 +8,11 @@
 use craft::behavior::IconId;
 use craft::host::{PickRequest, Picked};
 use craft::keymap::CommandRef;
+use craft::menu::ribbon::{SmallRows, small_rows};
 use craft::menu::{Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab};
 use craft::ui::buttons::{Arrangement, Button, ToggleButton};
-use craft::ui::contract::{Bind, BodyCx, Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _};
-use craft::ui::layout_components::{Row, Stack};
+use craft::ui::contract::{Bind, BodyCx, Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
+use craft::ui::layout_components::Row;
 use craft::ui::menu::MenuItem;
 use craft::ui::patterns::panels::CommandPalette;
 use craft::ui::tabs::StripEnd;
@@ -274,11 +275,12 @@ fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
 // ---- Airy, Balanced Office Ribbon Primitives ---------------------------------------------------
 
 /// Add calm, uniform horizontal breathing room inside every Ribbon group so controls never hug
-/// dividers and tabs distribute evenly across standard desktop widths. The ribbon's card keeps the room above and below.
+/// dividers and tabs distribute evenly across standard desktop widths. The ribbon's card keeps the room above and below;
+/// the group is as high as the row, so a column of small buttons stands in its middle.
 fn airy_group(row: &mut RibbonRow<'_>, key: &'static str, title: &'static str, icon: &'static str, mut body: impl FnMut(&mut Ui)) {
     row.group(RibbonGroup::new(key, title, IconId::new(icon).into()), |ui| {
         ui.add_space(6.0);
-        Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).gap(Gap::Row).show(ui, |ui, _| body(ui));
+        Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).gap(Gap::Row).sizing(Sizing::FillHeight).show(ui, |ui, _| body(ui));
         ui.add_space(6.0);
     });
 }
@@ -312,9 +314,9 @@ fn inline_toggle(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, i
     ToggleButton::command(cmd).label(label).icon(IconId::new(icon)).arrangement(Arrangement::Inline).show(ui);
 }
 
-/// Relaxed 2-row column of inline controls (never cramped 3-row icon towers).
+/// Relaxed 2-row column of inline controls (never cramped 3-row icon towers), in the middle of the ribbon's height.
 fn two_row_col(ui: &mut Ui, mut top: impl FnMut(&mut Ui), mut bottom: impl FnMut(&mut Ui)) {
-    Stack::new().gap(Gap::Row).show(ui, |ui, _| {
+    small_rows(ui, SmallRows::Two, |ui| {
         top(ui);
         bottom(ui);
     });

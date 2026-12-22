@@ -5,6 +5,7 @@
 //! it shows changed, and a dialog takes Enter as its default button and Escape as Cancel.
 
 use craft::behavior::IconId;
+use craft::menu::ribbon::{SmallRows, small_rows};
 use craft::menu::{Ribbon, RibbonGroup, RibbonRow, RibbonTab};
 use craft::theme::ModeChoice;
 use craft::theme::variant::Variant;
@@ -220,6 +221,69 @@ fn untitled_ribbon_groups_keep_their_names_for_assistive_technology() {
     assert!(h.query_by_role_and_label(Role::Button, "Paste").is_some(), "its buttons stay in the tree by name");
 }
 
+/// The rects painted this frame with the round of a surface (the ribbon's card, a dialog) that hold all of `inside`.
+fn surfaces_around<S>(h: &Harness<'static, Bench<S>>, inside: Rect) -> Vec<Rect> {
+    let shapes = h.output().shapes.iter();
+    let filled = shapes.filter_map(|shape| match &shape.shape {
+        egui::Shape::Rect(rect) if rect.fill.a() == 255 && rect.corner_radius.nw >= 9 && rect.rect.contains_rect(inside) => Some(rect.rect),
+        _ => None,
+    });
+    filled.collect()
+}
+
+/// A ribbon as HaloPDF looks: a large button with two label lines and one with one, three small rows and two.
+fn card_ribbon(ui: &mut Ui, _: &mut ()) {
+    let tabs = [RibbonTab::new(OnlyTab, "Home")];
+    let icon = || IconId::new("office-look-blue");
+    Ribbon::new("Tools", &tabs, Bind::given(OnlyTab)).look(halopdf_ui_egui::RIBBON_LOOK).show(ui, |row, _| {
+        row.group(RibbonGroup::new("bench.large", "Large", icon().into()), |ui| {
+            Button::new("Convert to Word").icon(icon()).arrangement(Arrangement::Stacked).show(ui);
+            Button::new("Save").icon(icon()).arrangement(Arrangement::Stacked).show(ui);
+        });
+        for (key, rows, names) in [("bench.three", SmallRows::Three, &["One", "Two", "Three"][..]), ("bench.two", SmallRows::Two, &["Four", "Five"])] {
+            row.group(RibbonGroup::new(key, key, icon().into()), |ui| {
+                small_rows(ui, rows, |ui| {
+                    for name in names {
+                        Button::new(*name).icon(icon()).show(ui);
+                    }
+                });
+            });
+        }
+    });
+}
+
+/// Every control of the ribbon stands inside its card with room above and below, and so does a large button's focus
+/// ring; the large buttons share one height; the columns of small buttons stand in the middle of the card.
+#[test]
+fn a_ribbon_s_controls_and_their_focus_rings_stay_inside_its_card() {
+    let _gpu = crate::gpu();
+    let mut h = bench(ModeChoice::Light, (), card_ribbon);
+    let rect = |h: &Harness<'static, Bench<()>>, name: &str| h.get_by_role_and_label(Role::Button, name).rect();
+    let (large, one_line) = (rect(&h, "Convert to Word"), rect(&h, "Save"));
+    assert!((large.height() - one_line.height()).abs() < 0.5, "large buttons share one height: {large:?} against {one_line:?}");
+    let cards = surfaces_around(&h, large);
+    let [card] = cards[..] else { panic!("one card around the large button {large:?}: {cards:?}") };
+    for name in ["Convert to Word", "Save", "One", "Two", "Three", "Four", "Five"] {
+        let at = rect(&h, name);
+        let (above, below) = (at.top() - card.top(), card.bottom() - at.bottom());
+        assert!(above >= 2.5 && below >= 2.5, "{name} keeps clear of the card's edge: {above} above, {below} below");
+    }
+    for (first, last) in [("One", "Three"), ("Four", "Five")] {
+        let (above, below) = (rect(&h, first).top() - card.top(), card.bottom() - rect(&h, last).bottom());
+        assert!((above - below).abs() <= 1.0, "the column from {first} to {last} stands in the middle: {above} above, {below} below");
+    }
+
+    h.get_by_role_and_label(Role::Button, "Convert to Word").focus();
+    h.run_steps(3);
+    let image = h.render().expect("the bench renders");
+    let column = Rect::from_min_max(Pos2::new(large.left() - 4.0, card.top() - 12.0), Pos2::new(large.right() + 4.0, card.bottom() + 12.0));
+    let all = accent_pixels(&image, column);
+    assert!(all > 100, "the ring shows, {all} accent pixels");
+    let inside = accent_pixels(&image, column.intersect(card.shrink(0.5)));
+    // The shown tab's underline lies above the card, clear of the strip this looks at.
+    assert_eq!(all, inside, "the ring stays inside the card");
+}
+
 thread_local! {
     /// How many times `kept_row` ran on this test's thread.
     static ROW_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
@@ -291,6 +355,20 @@ fn dialog(ui: &mut Ui, state: &mut DialogState) {
         });
     state.closed = state.closed.or(out.output.closed);
     state.picked = state.picked.or(out.output.picked);
+}
+
+/// A dialog's title stands as far under the dialog's top edge as in from its side, as its buttons stand over its foot.
+#[test]
+fn a_dialog_s_title_stands_as_far_from_the_top_as_from_the_side() {
+    let h = bench(ModeChoice::Light, DialogState { open: true, ..DialogState::default() }, dialog);
+    let title = h.get_by_role_and_label(Role::Heading, "Page size").rect();
+    let apply = h.get_by_role_and_label(Role::Button, "Apply").rect();
+    let around = surfaces_around(&h, title.union(apply));
+    let frame = around.iter().copied().reduce(|a, b| if a.area() < b.area() { a } else { b }).expect("the dialog's surface");
+    let (top, side) = (title.top() - frame.top(), title.left() - frame.left());
+    assert!((top - side).abs() <= 1.0, "{top} above the title, {side} beside it");
+    // The title's row is its line of text and the room before the rule: no band of room above the text.
+    assert!(title.height() <= 30.0, "the title's row is {} high", title.height());
 }
 
 #[test]

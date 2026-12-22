@@ -58,6 +58,8 @@ pub struct SplitButtonStyle {
 pub struct SplitOutput<T> {
     /// The main part's response.
     pub response: Response,
+    /// Whether the arrow part was clicked this pass, which opens the menu and is no click of the main part.
+    pub arrow_clicked: bool,
     /// The entry the user picked.
     pub chosen: Option<T>,
     /// The pointer's stay over the main part: hovered, entered, left and clicked under the pointer.
@@ -69,6 +71,13 @@ impl<T: Value> Outcome for SplitOutput<T> {
 
     fn response(&self) -> &Response {
         &self.response
+    }
+
+    /// A split button is activated by a click of either part: the main part runs the action, the arrow opens the menu.
+    #[cfg(feature = "testing")]
+    fn story_facts(&self) -> crate::testing::StoryOutput {
+        let clicked = crate::contract::clicked(&self.response) != self.arrow_clicked;
+        crate::testing::StoryOutput { id: Some(self.response.id), clicked, ..crate::testing::StoryOutput::default() }
     }
 }
 
@@ -304,10 +313,14 @@ impl<T: Value + 'static> Component for SplitButton<'_, T> {
     /// it is taken out of the response the caller runs the action from.
     fn finish(self, cx: Cx<'_, Self>) -> SplitOutput<T> {
         let mut response = cx.response.clone();
-        if cx.part_if_declared(ARROW).is_some_and(|arrow| matches!(arrow.press.phase, PressPhase::Release { .. })) {
+        let release = cx.part_if_declared(ARROW).and_then(|arrow| match arrow.press.phase {
+            PressPhase::Release { click, .. } => Some(click),
+            _ => None,
+        });
+        if release.is_some() {
             response.flags.remove(egui::response::Flags::CLICKED);
         }
-        SplitOutput { response, chosen: self.chosen, hover: cx.hover() }
+        SplitOutput { response, arrow_clicked: release == Some(true), chosen: self.chosen, hover: cx.hover() }
     }
 }
 

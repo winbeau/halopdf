@@ -15,7 +15,7 @@ use crate::primitives::{IconSpec, Span, TextRun};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, IconLook, Ink, StyleCx, TextLook, TypeRole};
-use craft_behavior::{CursorIcon, Flow, IconId, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
+use craft_behavior::{CursorIcon, Flow, IconId, Insets, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
 use craft_theme::variant::Tone;
 use craft_theme::{ControlSize, Stateful, States};
 use egui::{Id, Rect, Response, Ui, Vec2};
@@ -42,7 +42,8 @@ pub enum HeaderStrength {
     /// A small overline over a group of controls: the caption role, faint, in capitals, with no rule. A document
     /// dialog's group names ("PAGES TO PRINT").
     Overline,
-    /// A document dialog's title at its top left: emphasised body text in the muted grey, on a panel header's row.
+    /// A document dialog's title at its top left: emphasised body text in the muted grey, on a row as high as its line
+    /// with a stack gap under it, so it stands as far under the dialog's top edge as in from its side.
     Dialog,
 }
 
@@ -353,12 +354,16 @@ impl Component for TitleRow<'_> {
             HeaderStrength::Caption => (cx.control().height, TypeRole::Label, text.faint),
             HeaderStrength::Bar => (cx.tokens.size.row.text, TypeRole::Label, text.normal),
             HeaderStrength::Overline => (cx.control().height, TypeRole::Caption, text.faint),
-            HeaderStrength::Dialog => (cx.tokens.size.panel_header, TypeRole::BodyStrong, text.muted),
+            HeaderStrength::Dialog => (cx.tokens.typography.body_strong.line_height, TypeRole::BodyStrong, text.muted),
         };
         let shade = key.tone.map_or_else(|| cx.color(shade), |tone| cx.tone_on_fill(tone));
         let (ink, disabled) = (cx.ink(key.icon_ink), cx.color(text.disabled));
+        let below = if key.strength == HeaderStrength::Dialog { cx.tokens.space.gap.stack } else { 0.0 };
         TitleRowStyle {
-            metrics: Metrics::new().min_size(Vec2::new(0.0, height)).gap(cx.control().gap),
+            metrics: Metrics::new()
+                .min_size(Vec2::new(0.0, height + below))
+                .padding(Insets::new(0.0, 0.0, 0.0, below))
+                .gap(cx.control().gap),
             text: TextLook::new(role, Stateful::new(shade).off(States::new(shade, shade, shade, disabled))),
             icon: IconLook::new(cx.tokens.size.icon.sm, Stateful::new(ink).off(States::new(ink, ink, ink, disabled))),
             subtitle: {
@@ -423,6 +428,8 @@ impl Component for TitleRow<'_> {
             cx.part(key, rect).sense(Sense::CLICK | Sense::FOCUS).focusable();
         }
         cx.roving(Roving::new(NavShape::Flat));
+        // The parts are square on the row; the texts keep clear of the room under a dialog's title.
+        let flow = Flow::new(flow.inset(cx.style.metrics.padding), cx.flow.is_rtl());
         let band = flow.rect();
         let placed = self.place(flow, cx);
         let title = TextRun::new(cx.resolved.label).role(cx.style.text.role).elide();

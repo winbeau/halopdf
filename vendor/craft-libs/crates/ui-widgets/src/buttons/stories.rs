@@ -408,7 +408,7 @@ fn split_button_open(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     SplitButton::new("Trace", &entries).icon(IconId::new("image")).arrow_label("Tracing presets").show(ui).into()
 }
 
-/// A stacked split button: the icon is the main part, the label and its chevron the arrow part under it.
+/// A stacked split button: the icon and the label are the main part, the arrow beside the icon the arrow part.
 #[story(SplitButton<'static, u8>, covers = [], drive = Drive::Never, title = "Stacked")]
 fn split_button_stacked(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     let entries = presets();

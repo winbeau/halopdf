@@ -322,6 +322,8 @@ pub(super) fn source(token: ColorToken, mode: Mode) -> ColorSource {
         T::CaptionPressed => Same(T::TextMuted),
         T::EdgeLight => Lighting(BEVEL_LIT),
         T::EdgeDark => Lighting(-BEVEL_SHADED),
+        // A field's well is the sunken surface, unless a theme sets it apart.
+        T::ControlWell => Same(T::SurfaceSunken),
         // A plain button rests one shade from the panel, as the hover fill of a flat one, and darkens a step further
         // under the pointer and the press.
         T::ControlFill => Anchored(pick(4, 3)),

@@ -183,7 +183,15 @@ pub(crate) fn variant_pairs() -> Vec<(ColorToken, ColorToken)> {
         let t = ToneTokens::of(tone);
         pairs.extend([(t.fg, t.soft_fill), (t.on_solid, t.solid), (t.on_solid, t.solid_hover), (t.on_solid, t.solid_pressed)]);
     }
+    let neutral = ToneTokens::of(Tone::Neutral);
+    pairs.extend([ColorToken::ControlFill, ColorToken::ControlFillHover, ColorToken::ControlFillPressed].map(|fill| (neutral.fg, fill)));
     pairs
+}
+
+/// The fill `fill` of a control while it is disabled: half way to the disabled fill, so the control keeps its shape and
+/// a chosen one still shows as chosen, each fainter than while enabled.
+pub fn disabled_fill_of(fill: Rgba, tokens: &Tokens) -> Rgba {
+    crate::derive::mix(fill, tokens.color.state.disabled_fill, DISABLED_FILL_DIM)
 }
 
 impl VariantLook {
@@ -227,7 +235,7 @@ impl VariantLook {
             // A disabled solid button keeps its shape: its solid colour dimmed towards the disabled fill, which alone
             // would match the panel and leave only the label.
             Emphasis::Solid => {
-                let dimmed = crate::derive::mix(solid, c.state.disabled_fill, DISABLED_SOLID_DIM);
+                let dimmed = disabled_fill_of(solid, tokens);
                 VariantLook::new(States::new(solid, solid_hover, solid_pressed, dimmed), text(on_solid)).radius(button)
             }
             Emphasis::Soft => VariantLook::new(States::new(soft_fill, soft_fill, soft_fill, c.state.disabled_fill), text(fg))
@@ -242,15 +250,15 @@ impl VariantLook {
             // A disabled plain button keeps a trace of its fill, as a disabled solid one does.
             Emphasis::Plain => {
                 let control = &c.control;
-                let dimmed = crate::derive::mix(control.fill, c.state.disabled_fill, DISABLED_SOLID_DIM);
+                let dimmed = disabled_fill_of(control.fill, tokens);
                 VariantLook::new(States::new(control.fill, control.fill_hover, control.fill_pressed, dimmed), text(fg)).muted(muted).radius(button)
             }
         }
     }
 }
 
-/// How far a disabled solid fill moves from its solid colour to the disabled fill.
-const DISABLED_SOLID_DIM: f64 = 0.5;
+/// How far a control's fill moves to the disabled fill while the control is disabled.
+const DISABLED_FILL_DIM: f64 = 0.5;
 
 /// A look for one component's style key, built in a `const`. It describes itself; nothing registers it.
 #[derive(Clone, Copy)]

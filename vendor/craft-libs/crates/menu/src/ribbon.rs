@@ -11,7 +11,7 @@ use std::fmt::Debug;
 use std::hash::Hash;
 use std::sync::Arc;
 
-use craft_behavior::{CanvasTransform, EditEvent, IconId, Metrics, Mixed, SelectionChange, Sense, keyed};
+use craft_behavior::{CanvasTransform, EditEvent, IconId, Insets, Metrics, Mixed, SelectionChange, Sense, keyed};
 use craft_keymap::CommandRef;
 use craft_ui::buttons::IconButton;
 use craft_ui::contract::overlay::Anchor;
@@ -371,7 +371,7 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
     groups: &mut GroupsFn<'_, T>,
 ) -> RegionOutput {
     let place = tabs.iter().position(|tab| tab.key == *key).unwrap_or(0) as f32;
-    Region::new(icons.card)
+    Region::new()
         .show(ui, |ui, cx| {
             // The tab's place is the tween: it starts at the previous tab's place, which the motion's memory holds, and
             // the gap to the target is how far the row still has to travel, on the side the new tab lies on. Under
@@ -381,10 +381,17 @@ fn show_row<T: Clone + Eq + Hash + Send + Sync + Debug + 'static>(
             let distance = cx.style::<Region>().map_or(0.0, |style| style.slide);
             let lead = gap.clamp(-1.0, 1.0) * side * distance;
             let chevron = cx.style::<Region>().map_or(0.0, |style| style.chevron);
-            // Rows a look sets stand a tight gap apart: three of them are the body's least height.
+            // Rows a look sets stand a tight gap apart: three of them are the body's least height. On a card they touch,
+            // and the least height is a large button's, so the card is as high on a tab without one.
+            let tight = craft_ui::contract::Gap::Tight.points(ui);
             let least = match icons.row {
                 0 => cx.style::<Region>().map_or(0.0, |style| style.body),
-                row => 3.0 * f32::from(row) + 2.0 * craft_ui::contract::Gap::Tight.points(ui),
+                row if icons.card => {
+                    let line = cx.style::<Region>().map_or(0.0, |style| style.title);
+                    let large = f32::from(icons.large) + f32::from(icons.lines.max(1)) * line + 3.0 * tight;
+                    large.max(3.0 * f32::from(row))
+                }
+                row => 3.0 * f32::from(row) + 2.0 * tight,
             };
             // Untitled groups (`RibbonLook::untitled`) keep no title line.
             let title_line = if icons.untitled { 0.0 } else { cx.style::<Region>().map_or(0.0, |style| style.title) };
@@ -588,17 +595,15 @@ struct Region {
     common: Common,
     #[container]
     props: ContainerProps,
-    /// Whether the region senses context presses on its surface.
+    /// Whether the region is the outer one, which senses context presses on its surface and paints the body's ground.
+    #[style_key]
     senses: bool,
 }
 
 impl Region {
-    /// The outer region; around a card (`RibbonLook::card`) it keeps a control's padding, so the groups stand inside
-    /// the card.
-    fn new(card: bool) -> Self {
-        let props = ContainerProps::new().sizing(Sizing::FillWidth);
-        let props = if card { props.pad(craft_ui::contract::Pad::Control) } else { props };
-        Region { common: Common::new(), props, senses: true }
+    /// The outer region.
+    fn new() -> Self {
+        Region { common: Common::new(), props: ContainerProps::new().sizing(Sizing::FillWidth), senses: true }
     }
 
     /// The inner region, its body offset by `lead` along x.
@@ -614,7 +619,7 @@ impl Component for Region {
     type Style = RegionStyle;
     type Output = RegionOutput;
 
-    fn style(cx: &StyleCx<'_>, _: RegionStyleKey) -> RegionStyle {
+    fn style(cx: &StyleCx<'_>, key: RegionStyleKey) -> RegionStyle {
         // Three rows of small buttons, at the look's row height where it sets one (`RibbonLook::row`): a stacked
         // button is about that tall, so the titles sit right under the controls instead of below a band of room.
         let look = cx.env::<RibbonLook>();
@@ -630,8 +635,13 @@ impl Component for Region {
             top: space.gap.tight,
             drop: cx.tokens.stroke.thin,
         });
+        // The groups stand inside the card, a tight gap clear of its top and foot, so a large button's focus ring does.
+        let padding = card.as_ref().filter(|_| key.senses).map(|card| {
+            let (side, clear) = (space.pad.control, space.gap.tight);
+            Insets::new(side, side, card.top + clear, card.margin + clear)
+        });
         RegionStyle {
-            metrics: Metrics::new(),
+            metrics: Metrics::new().padding(padding.unwrap_or_default()),
             slide: cx.tokens.motion.slide as f32,
             chevron: cx.tokens.size.hit.target,
             body,

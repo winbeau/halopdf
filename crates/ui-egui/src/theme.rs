@@ -9,7 +9,9 @@
 //!   ribbon body, panels and dialogs are white cards on it with a light shadow and a 9-point round; the canvas around
 //!   the pages is a shade darker so the page stands out. Dark mode keeps the same steps in dark greys.
 //! - **Quiet controls.** A plain button is a light grey fill without an edge (`control.fill`), the default button the
-//!   solid accent; a toggle that is on is the neutral selected grey (`state.selected`), never a pink tint.
+//!   solid accent; a toggle that is on is the neutral selected grey (`state.selected`), never a pink tint. A field is a
+//!   white well with an edge (`control.well`), so it stands out from the grey of its card. Disabled, a field takes that
+//!   grey (`state.disabled_fill`) and every other fill goes half way to it.
 //! - **Two-tone icons.** An icon's outline reads in its control's ink; its fill layer in `icon.fill` (pale blue) or the
 //!   family's tint (`icon.fill_good`, `icon.fill_warm`, `icon.fill_bad`), `icon.fill_disabled` while disabled.
 //! - **Compact metrics.** Controls are 24 points high and rows 22; dialogs keep a 20-point margin; the type ramp is
@@ -83,6 +85,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "accent.on_soft": "#9f1f2a",
     "caption.close_hover": "#c42b1c",
     "caption.close_text": "#ffffff",
+    "control.well": "#ffffff",
     "control.fill": "#e8e8eb",
     "control.fill_hover": "#dfdfe3",
     "control.fill_pressed": "#d4d4d9",
@@ -99,6 +102,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "state.pressed": "#e2e2e6",
     "state.selected": "#d4d4da",
     "state.selected_hover": "#cacad1",
+    "state.disabled_fill": "#f3f3f5",
     "surface.background": "#efeff1",
     "surface.canvas": "#e5e5e8",
     "surface.chrome": "#efeff1",
@@ -106,7 +110,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "surface.raised": "#ffffff",
     "surface.sunken": "#f3f3f5",
     "surface.shadow": "#1c1c261a",
-    "text.faint": "#6e6e78",
+    "text.faint": "#696973",
     "text.muted": "#55555f",
     "text.normal": "#1c1c21",
     "text.on_accent": "#ffffff",
@@ -122,6 +126,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "accent.on_soft": "#ffb3b9",
     "caption.close_hover": "#c42b1c",
     "caption.close_text": "#ffffff",
+    "control.well": "#38383d",
     "control.fill": "#3a3a3f",
     "control.fill_hover": "#444449",
     "control.fill_pressed": "#4f4f55",
@@ -138,6 +143,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "state.pressed": "#404046",
     "state.selected": "#56565e",
     "state.selected_hover": "#606068",
+    "state.disabled_fill": "#2f2f33",
     "surface.background": "#1e1e21",
     "surface.canvas": "#151517",
     "surface.chrome": "#1e1e21",
@@ -145,7 +151,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "surface.raised": "#2b2b2f",
     "surface.sunken": "#333337",
     "surface.shadow": "#00000070",
-    "text.faint": "#8f8f99",
+    "text.faint": "#a2a2ac",
     "text.muted": "#b4b4bd",
     "text.normal": "#ededf0",
     "text.on_accent": "#ffffff",
@@ -219,5 +225,65 @@ mod tests {
         assert_eq!(def.id.as_str(), "halopdf.crystal");
         let sizes = AppSizes::parse(CRYSTAL_SIZES).expect("every Crystal size path must name a base value");
         assert!(!sizes.is_empty());
+    }
+
+    /// Crystal's colours in light and dark at the standard contrast.
+    fn crystal() -> [(craft::theme::Mode, craft::theme::Resolved); 2] {
+        use craft::theme::{Appearance, Contrast, Mode, Size, TextSize};
+        let def = crystal_theme().expect("the Crystal theme JSON must parse");
+        [Mode::Light, Mode::Dark].map(|mode| {
+            let appearance = Appearance { mode, contrast: Contrast::Standard, size: Size::Comfortable, text_size: TextSize::default(), reduced_motion: false };
+            (mode, craft::theme::resolve_sized(&def, appearance, None, &crystal_sizes()))
+        })
+    }
+
+    #[test]
+    fn crystal_s_text_reads_on_every_ground_it_stands_on() {
+        for (mode, resolved) in crystal() {
+            let c = &resolved.tokens.color;
+            let grounds = [
+                ("background", c.surface.background),
+                ("chrome", c.surface.chrome),
+                ("panel", c.surface.panel),
+                ("raised", c.surface.raised),
+                ("sunken", c.surface.sunken),
+                ("hover", c.state.hover),
+                ("well", c.control.well),
+            ];
+            for (ink, color) in [("normal", c.text.normal), ("muted", c.text.muted), ("faint", c.text.faint)] {
+                for (ground, fill) in grounds {
+                    let ratio = craft::theme::contrast_ratio(color, fill);
+                    assert!(ratio >= 4.5, "{mode:?}: {ink} text on {ground} is {ratio:.2}");
+                }
+            }
+            for (name, ink, fill) in [
+                ("a plain button", c.text.normal, c.control.fill),
+                ("a pressed plain button", c.text.normal, c.control.fill_pressed),
+                ("the default button", c.text.on_accent, c.accent.solid),
+                ("a selected toggle", c.text.on_selected, c.state.selected),
+                ("the shown tab", c.accent.text, c.surface.chrome),
+            ] {
+                let ratio = craft::theme::contrast_ratio(ink, fill);
+                assert!(ratio >= 4.5, "{mode:?}: the text of {name} is {ratio:.2}");
+            }
+        }
+    }
+
+    /// A disabled control stands out less than an enabled one: its field from the window and from a dialog's grey card,
+    /// its chosen segment or toggle from the window.
+    #[test]
+    fn a_disabled_control_is_fainter_than_an_enabled_one() {
+        use craft::theme::contrast_ratio;
+        for (mode, resolved) in crystal() {
+            let tokens = &resolved.tokens;
+            let c = &tokens.color;
+            for (ground, under) in [("window", c.surface.background), ("card", c.surface.sunken)] {
+                let (on, off) = (contrast_ratio(c.control.well, under), contrast_ratio(c.state.disabled_fill, under));
+                assert!(off < on, "{mode:?}: on the {ground} a disabled field stands out {off:.3}, an enabled one {on:.3}");
+            }
+            let chosen = craft::theme::variant::disabled_fill_of(c.state.selected, tokens);
+            let (on, off) = (contrast_ratio(c.state.selected, c.surface.background), contrast_ratio(chosen, c.surface.background));
+            assert!(off < on && off > 1.05, "{mode:?}: a disabled chosen segment stands out {off:.3}, an enabled one {on:.3}");
+        }
     }
 }

@@ -384,7 +384,7 @@ fn in_ribbon(ui: &mut Ui, show: impl FnOnce(&mut Ui)) {
 
 /// In a ribbon a push or split button that asks for no variant is flat at rest: it draws the ghost surface, and its
 /// sides take the control's padding, so it is narrower than a ghost button elsewhere. Anywhere else a button keeps its
-/// outlined default, and in a ribbon a variant it asks for stays.
+/// plain filled default, and in a ribbon a variant it asks for stays.
 #[trial]
 fn a_ribbons_buttons_are_flat_at_rest_unless_they_ask_for_a_variant() {
     let button = std::any::type_name::<Button<'static>>();
@@ -450,14 +450,13 @@ fn a_ribbons_buttons_are_flat_at_rest_unless_they_ask_for_a_variant() {
     assert!(edge.is_none() || edge == Some(ribbon.fill.off.rest), "a ribbon toggle shows no edge at rest: {edge:?}");
     assert!(ribbon.fill.on.is_some(), "a ribbon toggle shows the on plate while on");
     // A toggle's style has one variant (`ToggleButtonStyle` lists only `SECONDARY`), so a ghost toggle outside a ribbon
-    // draws that same outlined look: the default is checked by its edge, not against the ghost toggle.
-    let outlined = standard.clone().expect("a toggle has a surface");
-    let standard_edge = outlined.border.as_ref().map(|border| border.off.rest);
-    assert!(
-        standard_edge.is_some_and(|edge| edge != outlined.fill.off.rest),
-        "outside a ribbon a toggle keeps its outlined default: {standard_edge:?}"
-    );
-    assert_ne!(Some(ribbon), standard, "a ribbon toggle is not the outlined default");
+    // draws that same plain look: the default is checked by its fill, which it has at rest and the ribbon's has not, not
+    // against the ghost toggle.
+    let plain = standard.clone().expect("a toggle has a surface");
+    let (standard_fill, ribbon_fill) = (plain.fill.off.rest, ribbon.fill.off.rest);
+    assert_eq!(standard_fill.egui().a(), 255, "outside a ribbon a toggle keeps its plain button's fill: {standard_fill:?}");
+    assert_eq!(ribbon_fill.egui().a(), 0, "a ribbon toggle has no fill at rest: {ribbon_fill:?}");
+    assert_ne!(Some(ribbon), standard, "a ribbon toggle is not the plain default");
     assert!(narrow < wide - 0.5, "a ribbon's flat toggle sits close: {narrow} against {wide}");
 }
 

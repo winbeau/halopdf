@@ -239,17 +239,21 @@ pub enum SmallRows {
     Three,
 }
 
-/// Shows `add`'s small buttons as one column of a ribbon group, `rows` of them: the gap between them gives the
-/// row pitch (`SmallRows`). The column holds no node of its own.
-pub fn small_rows(ui: &mut Ui, rows: SmallRows, add: impl FnOnce(&mut Ui)) {
+/// Shows `add`'s small buttons as one column of a ribbon group, `rows` of them, in the middle of the row's height: the
+/// gap between them gives the row pitch (`SmallRows`). The column holds no node of its own. `add` may run twice in a
+/// pass (measuring, then showing), as a stack's body does.
+pub fn small_rows(ui: &mut Ui, rows: SmallRows, mut add: impl FnMut(&mut Ui)) {
     let gap = match rows {
         SmallRows::Two => Gap::Stack,
         SmallRows::Three => Gap::None,
     };
-    let mut add = Some(add);
-    Stack::new().gap(gap).show(ui, |ui, _| {
-        if let Some(add) = add.take() {
-            add(ui);
-        }
+    // The room the column leaves in the row's height stands above and below it in equal parts.
+    let spare = |ui: &mut Ui| {
+        Stack::new().sizing(Sizing::FillHeight).show(ui, |_, _| {});
+    };
+    Stack::new().gap(Gap::None).sizing(Sizing::FillHeight).show(ui, |ui, _| {
+        spare(ui);
+        Stack::new().gap(gap).show(ui, |ui, _| add(ui));
+        spare(ui);
     });
 }

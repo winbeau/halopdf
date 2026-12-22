@@ -283,10 +283,13 @@ pub struct EdgeColors {
     pub dark: Rgba,
 }
 
-/// The fill of a plain push button: a light shade on the panel with no edge, as a document app's dialog buttons.
+/// The fills of controls: a plain push button's, a light shade on the panel with no edge, as a document app's dialog
+/// buttons, and the well of a field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ControlColors {
-    /// At rest.
+    /// The well of a text field, a number field and a pop-up button, and a check box or radio button that is off.
+    pub well: Rgba,
+    /// A plain button at rest.
     pub fill: Rgba,
     /// Under the pointer.
     pub fill_hover: Rgba,
@@ -411,7 +414,7 @@ impl ColorTokens {
             },
             caption: CaptionColors { close_hover: c, close_pressed: c, close_text: c, disc: c, inactive: c, pressed: c },
             edge: EdgeColors { light: c, dark: c },
-            control: ControlColors { fill: c, fill_hover: c, fill_pressed: c },
+            control: ControlColors { well: c, fill: c, fill_hover: c, fill_pressed: c },
             icon: IconColors { fill: c, fill_good: c, fill_warm: c, fill_bad: c, fill_disabled: c },
         }
     }
@@ -673,6 +676,8 @@ color_tokens! {
     EdgeLight = "edge.light" => edge.light;
     /// `edge.dark`
     EdgeDark = "edge.dark" => edge.dark;
+    /// `control.well`
+    ControlWell = "control.well" => control.well;
     /// `control.fill`
     ControlFill = "control.fill" => control.fill;
     /// `control.fill_hover`
