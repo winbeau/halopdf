@@ -192,9 +192,12 @@ fn signing_refuses_to_lose_content_that_cannot_be_read() {
     assert_eq!(refusal(s.embed_ltv(id, &Evidence::default())), expected, "embed_ltv");
 }
 
-/// Every way to a new file from the three pages of `bytes`: its name, where the second page is in it,
-/// the password it opens with, and the file or the refusal.
-fn new_files(bytes: &Arc<Vec<u8>>) -> Vec<(&'static str, usize, Option<&'static str>, Result<Arc<Vec<u8>>, EditError>)> {
+/// A way to a new file: its name, where the second page of the source is in the file, the password
+/// it opens with, and the file or the refusal.
+type NewFile = (&'static str, usize, Option<&'static str>, Result<Arc<Vec<u8>>, EditError>);
+
+/// Every way to a new file from the three pages of `bytes`.
+fn new_files(bytes: &Arc<Vec<u8>>) -> Vec<NewFile> {
     const PASSWORD: &str = "openme";
     let opened = |edit: Option<Edit>| {
         let mut s = Session::new().with_clock(|| 1_800_000_000);
