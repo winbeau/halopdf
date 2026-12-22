@@ -13,6 +13,8 @@
 //!   destination `/AcroForm`. When only some of a document's pages are copied, a field brings only
 //!   the kids that lead to a widget on those pages: the rest of the form stays behind with its
 //!   values;
+//! - a digital signature is not copied, as it holds for the file it was made in only: what it
+//!   shows on the page becomes a stamp (see `signatures`);
 //! - structure-tree links (`/StructParent(s)`) and article beads (`/B`) are removed, because the
 //!   source structure tree is not copied;
 //! - named destinations are resolved against the source's name tree and become explicit ones;
@@ -30,6 +32,7 @@ mod carry;
 mod combine;
 mod copy;
 mod fields;
+mod signatures;
 
 use carry::{Mark, source_outline, write_outline_level};
 pub(crate) use carry::{set_attachments, set_attachments_exact};
@@ -268,6 +271,17 @@ fn import_pages_mapped(
                     // value, shown on both pages. Copying the field again would make two fields
                     // of one name, filled in separately.
                     let resolved = src.resolve(&a);
+                    // A signature stays behind; what it shows on the page doesn't.
+                    if let Some(widget) = resolved.as_dict().filter(|d| d.name(b"Subtype") == Some(b"Widget") && signatures::is_signed(src, d)) {
+                        if let Some(stamp) = signatures::as_stamp(src, widget) {
+                            let r = dst.add(Object::Null);
+                            let c = copier.copy_value(dst, &Object::Dict(stamp), Some(r))?;
+                            dst.set(r, c);
+                            annot_pages.insert(r, new);
+                            out.push(Object::Ref(r));
+                        }
+                        continue;
+                    }
                     let field = resolved.as_dict().filter(|d| d.name(b"Subtype") == Some(b"Widget")).and_then(|d| d.reference(b"Parent"));
                     if repeat
                         && let Some(parent) = field
