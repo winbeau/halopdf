@@ -232,10 +232,10 @@ impl VariantLook {
         // A neutral button without fill shows its secondary glyphs muted; a toned one keeps its tone.
         let muted = if tone == Tone::Neutral { text(c.text.muted) } else { text(fg) };
         match emphasis {
-            // A disabled solid button keeps its shape: its solid colour dimmed towards the disabled fill, which alone
-            // would match the panel and leave only the label.
+            // A disabled solid button keeps its shape: a trace of its solid colour in the disabled fill, which alone
+            // would match the panel and leave only the label. More of it would leave the grey label unreadable.
             Emphasis::Solid => {
-                let dimmed = disabled_fill_of(solid, tokens);
+                let dimmed = crate::derive::mix(solid, c.state.disabled_fill, DISABLED_SOLID_DIM);
                 VariantLook::new(States::new(solid, solid_hover, solid_pressed, dimmed), text(on_solid)).radius(button)
             }
             Emphasis::Soft => VariantLook::new(States::new(soft_fill, soft_fill, soft_fill, c.state.disabled_fill), text(fg))
@@ -259,6 +259,9 @@ impl VariantLook {
 
 /// How far a control's fill moves to the disabled fill while the control is disabled.
 const DISABLED_FILL_DIM: f64 = 0.5;
+
+/// How far a solid fill, which is far stronger, moves to the disabled fill while the control is disabled.
+const DISABLED_SOLID_DIM: f64 = 0.85;
 
 /// A look for one component's style key, built in a `const`. It describes itself; nothing registers it.
 #[derive(Clone, Copy)]

@@ -287,4 +287,17 @@ mod tests {
             assert!(off < on && off > 1.05, "{mode:?}: a disabled chosen segment stands out {off:.3}, an enabled one {on:.3}");
         }
     }
+
+    /// A disabled button's label is faint but still legible on its own fill, on the default button's too.
+    #[test]
+    fn a_disabled_button_s_label_can_still_be_read() {
+        use craft::theme::variant::{Emphasis, Tone, VariantLook};
+        for (mode, resolved) in crystal() {
+            for (name, emphasis, tone) in [("plain", Emphasis::Plain, Tone::Neutral), ("default", Emphasis::Solid, Tone::Accent)] {
+                let look = VariantLook::of(emphasis, tone, &resolved.tokens);
+                let ratio = craft::theme::contrast_ratio(look.text.disabled, look.fill.disabled);
+                assert!(ratio >= 2.5, "{mode:?}: the label of a disabled {name} button is {ratio:.2}");
+            }
+        }
+    }
 }
