@@ -1,7 +1,8 @@
 //! Pages whose content the file holds only in part, looked for so that the user hears of them: a
 //! viewer draws what it can read of such a page, and nothing on it says that something is missing.
+//! The same reading tells a save which pages it would lose ([`lost_pages`]).
 
-use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object};
+use halopdf_cos::{CosError, DecodeBudget, Dict, ObjRef, Object, SaveOptions, XrefEntry, write_incremental};
 
 use crate::Document;
 
@@ -46,12 +47,97 @@ impl Document {
     }
 }
 
+/// Set to true in a page's dictionary by [`working_file`]: the page had content that could not be
+/// read, and this copy of the document was written without it.
+const LEFT_OUT: &[u8] = b"HaloPDFContentLeftOut";
+
+fn left_out(page: &Dict) -> bool {
+    page.get(LEFT_OUT) == Some(&Object::Bool(true))
+}
+
+/// Why a file written from a document would lack content of a page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Loss {
+    /// The document's file holds it, but it can't be read, so there is nothing to write for it.
+    Unreadable,
+    /// It is missing from the document's file already, a copy that was written without it.
+    LeftOut,
+}
+
+/// A page whose content would be missing from a file written from the document.
+pub(crate) struct LostPage {
+    /// The page, 0-based.
+    pub(crate) page: usize,
+    pub(crate) obj: ObjRef,
+    pub(crate) loss: Loss,
+}
+
+/// The pages of `doc` whose content a file written anew would lack, in page order. None without a
+/// page tree: there is no page to lose then.
+///
+/// So far this looks for content kept in an object stream: a `/Contents`, or a piece of it, that is
+/// a member which can't be read. The page view may still draw such a page, because it reads on into
+/// the next member.
+pub(crate) fn lost_pages(doc: &halopdf_cos::Document) -> Vec<LostPage> {
+    let unreadable = |o: &Object| {
+        let mut next = o.as_ref();
+        for _ in 0..32 {
+            let Some(r) = next else { return false };
+            match doc.try_get(r.num) {
+                Ok(held) => next = Object::as_ref(&held),
+                // Members have generation 0: any other reference names no object at all.
+                Err(_) => return r.generation == 0 && matches!(doc.xref_entry(r.num), Some(XrefEntry::InStream { .. })),
+            }
+        }
+        false
+    };
+    let loss = |page: &Dict| {
+        if left_out(page) {
+            return Some(Loss::LeftOut);
+        }
+        let contents = page.get(b"Contents")?;
+        let lost = unreadable(contents) || doc.resolve(contents).as_array().is_some_and(|pieces| pieces.iter().any(unreadable));
+        lost.then_some(Loss::Unreadable)
+    };
+    let pages = halopdf_organize::pages(doc).unwrap_or_default();
+    let lost = pages.iter().enumerate().filter_map(|(page, p)| {
+        let loss = doc.get_without_piece_info(p.obj).as_dict().and_then(loss)?;
+        Some(LostPage { page, obj: p.obj, loss })
+    });
+    lost.collect()
+}
+
+/// Whether [`write_incremental`] would write `doc` out in full: it has no cross-reference chain to
+/// append to, or its old bytes may not stay in the file.
+pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
+    doc.reconstructed() || doc.encryption_changed() || doc.full_save_required()
+}
+
+/// `doc` with its edits as a file for the application's own use: what the views read, what a crash
+/// is recovered from, and what copying and combining pages of an open document start from. Unlike a
+/// save it is never refused, so where writing it leaves out content that can't be read, the page is
+/// marked. The mark is all that later tells such a page from an empty one, once the copy is opened
+/// in place of the original. It never gets into a file of the user's: saves refuse marked pages.
+pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, CosError> {
+    let lost = if rewritten_in_full(doc) { lost_pages(doc) } else { Vec::new() };
+    if lost.is_empty() {
+        return write_incremental(doc, opts);
+    }
+    let mut marked = doc.clone();
+    for page in lost {
+        marked.update_dict(page.obj, |d| d.set(LEFT_OUT.to_vec(), Object::Bool(true)))?;
+    }
+    write_incremental(&marked, opts)
+}
+
 fn damage(doc: &halopdf_cos::Document, page: &Dict) -> Option<PageDamage> {
     let mut budget = DecodeBudget::page();
-    let (mut data, mut lost) = (Vec::new(), false);
+    let (mut data, mut lost) = (Vec::new(), left_out(page));
+    let missing = lost.then_some(PageDamage::Whole);
+    let Some(contents) = page.get(b"Contents") else { return missing };
     // The streams listed are read one by one, which tells one that can't be from one left out.
-    let listed = match held(doc, page.get(b"Contents")?) {
-        Held::Nothing => return None,
+    let listed = match held(doc, contents) {
+        Held::Nothing => return missing,
         Held::Lost => return Some(PageDamage::Whole),
         Held::Object(o) => match &*o {
             Object::Array(pieces) => pieces.clone(),
@@ -74,7 +160,7 @@ fn damage(doc: &halopdf_cos::Document, page: &Dict) -> Option<PageDamage> {
         let read = budget.decode_with_damage(doc, stream, usize::MAX);
         // More than is read of any page: too long to judge, which is no damage.
         if budget.exhausted() {
-            return None;
+            return lost.then_some(PageDamage::Partial);
         }
         match read {
             Ok((piece, damaged)) => {
