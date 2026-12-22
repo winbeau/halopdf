@@ -43,14 +43,16 @@ def building():
 
 
 def prune():
-    """Delete incremental data no build used for three hours: `check`, `clippy` and `test` each keep their own, and
-    old copies would fill the disk. A pruned crate just builds once without it."""
+    """Delete incremental data no build used for three hours, or for 15 minutes when less than 20 GB is free: `check`,
+    `clippy` and `test` each keep their own, about 1 GB each for ui-egui, and old copies would fill the disk. A pruned
+    crate just builds once without it."""
     top = out("git", "rev-parse", "--show-toplevel").strip()
     inc = f"{top}/target/debug/incremental"
+    idle = 3 * 3600 if shutil.disk_usage(TREE).free > 20e9 else 15 * 60
     if top and os.path.isdir(inc):
         for name in os.listdir(inc):
             path = f"{inc}/{name}"
-            if os.path.isdir(path) and time.time() - os.path.getmtime(path) > 3 * 3600:
+            if os.path.isdir(path) and time.time() - os.path.getmtime(path) > idle:
                 shutil.rmtree(path, ignore_errors=True)
 
 

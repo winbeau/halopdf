@@ -40,7 +40,7 @@ docs/refactor/tools/quiet.py cargo test -p <crate> --offline
 
   所以 `Cargo.toml` 让依赖（`profile.dev.package."*"`）不做增量，优化等级不变（降到 0 测试慢一半以上）。
   后来发现 `check`、`clippy`、`test` 各存一份增量数据，所有自有 crate 都增量时一个工作树占到 14 GB，所以现在只有
-  `ui-egui`（最慢的那个）做增量；`quiet.py` 每次编译前删掉 3 小时没用过的增量数据。
+  `ui-egui`（最慢的那个）做增量；`quiet.py` 每次编译前删掉 3 小时没用过的增量数据，剩余空间不到 20 GB 时删掉 15 分钟没用过的。
   不要设 `CARGO_INCREMENTAL`，也不要用 `--profile low-disk`。
 - 新工作树第一次编译时，`quiet.py` 从主目录克隆 `target`，不占额外空间；没改过的依赖直接复用，自有 crate 一定重编。
 - 先 `cargo check`，攒一批改动再编译测试、跑测试；只跑相关的测试（按名字过滤），不要每改一处就跑整组。
