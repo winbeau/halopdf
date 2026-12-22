@@ -21,6 +21,31 @@ use std::sync::{Arc, OnceLock};
 
 use craft::theme::{AppSizes, ThemeDef};
 
+/// The root values every HaloPDF surface starts from in `mode`: the Crystal theme and sizes at the comfortable
+/// density, and HaloPDF's looks over the framework's defaults. The app adds the language's direction, the interface
+/// scale, the wheel and the day (`HaloPdfApp::root_env`); a component sample or test uses it as it is.
+pub fn app_root_env(mode: craft::theme::ModeChoice) -> craft::ui::runtime::env::RootEnv {
+    let mut root = craft::ui::runtime::env::RootEnv::new().mode(mode).density(craft::theme::Size::Comfortable);
+    if let Some(crystal) = crystal_theme() {
+        root = root.library_theme(crystal);
+    } else if let Ok(theme) = craft::theme::ThemeId::parse("craft.graphite") {
+        root.set_theme(theme);
+    }
+    root.sizes = crystal_sizes();
+    // Every parameter dialog lays out as a document dialog: inline captions, shaded groups, buttons across the foot.
+    root.values.set(craft::ui::patterns::form_dialogs::DialogLayout(craft::ui::patterns::form_dialogs::ParamLayout::Document));
+    // HaloPDF's looks, opt-in over the framework's defaults: the filled dropdown triangle, shrinking document
+    // tabs with the modified dot, quiet (ghost) Cancel and Don't Save, the theme's page insets and the note
+    // pop-up's flat Reply button.
+    root.values
+        .set(craft::ui::controls::disclosure::DropdownArrow::Triangle)
+        .set(craft::ui::tabs::DocumentTabLook::Shrinking)
+        .set(craft::ui::sections::DialogButtonLook::Quiet)
+        .set(craft::pages::ui::PageInsets::Theme)
+        .set(craft::review::ui::thread::NoteReplyLook::Flat);
+    root
+}
+
 const CRYSTAL_JSON: &[u8] = br##"{
   "schema": "craft-design-theme",
   "schema_version": 1,

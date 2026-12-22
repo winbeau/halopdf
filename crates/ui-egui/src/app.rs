@@ -581,38 +581,18 @@ impl HaloPdfApp {
     /// The app's root values for this frame: appearance mode, motion, interface scale and the
     /// interface language's direction. The one place the app's `RootEnv` is built.
     pub(crate) fn root_env(&self, ctx: &egui::Context) -> RootEnv {
-        let sizes = crate::theme::crystal_sizes();
         let lang = i18n::Lang::from_pref(&self.language);
         let direction = if lang.rtl() { craft_i18n::Direction::Rtl } else { craft_i18n::Direction::Ltr };
         let system = craft::ui::runtime::env::system_text_scale(ctx).unwrap_or(1.0);
         let native = ctx.native_pixels_per_point().unwrap_or(1.0);
-        let mut root = RootEnv::new()
-            .mode(self.theme_preference)
-            .density(craft::theme::Size::Comfortable)
+        let mut root = crate::theme::app_root_env(self.theme_preference)
             .direction(direction)
             .scale(Scale::new(crate::ui_scale::zoom(self.ui_scale, system, native)))
             // Wheel notches scale through the canvas's wheel line; touchpad points through this gain (#1904).
             .wheel_speed(WheelSpeed::new(1.0, self.scroll_speed.touchpad_gain()));
-        if let Some(crystal) = crate::theme::crystal_theme() {
-            root = root.library_theme(crystal);
-        } else if let Ok(theme) = craft::theme::ThemeId::parse("craft.graphite") {
-            root.set_theme(theme);
-        }
-        root.sizes = sizes;
         // Windows caption buttons and the free title band keep the normal arrow while remaining draggable.
         #[cfg(windows)]
         root.values.set(craft::ui::contract::MoveBandCursor::Arrow);
-        // Every parameter dialog lays out as a document dialog: inline captions, shaded groups, buttons across the foot.
-        root.values.set(craft::ui::patterns::form_dialogs::DialogLayout(craft::ui::patterns::form_dialogs::ParamLayout::Document));
-        // HaloPDF's looks, opt-in over the framework's defaults: the filled dropdown triangle, shrinking document
-        // tabs with the modified dot, quiet (ghost) Cancel and Don't Save, the theme's page insets and the note
-        // pop-up's flat Reply button.
-        root.values
-            .set(craft::ui::controls::disclosure::DropdownArrow::Triangle)
-            .set(craft::ui::tabs::DocumentTabLook::Shrinking)
-            .set(craft::ui::sections::DialogButtonLook::Quiet)
-            .set(craft::pages::ui::PageInsets::Theme)
-            .set(craft::review::ui::thread::NoteReplyLook::Flat);
         root.motion = self.animation_effects;
         // Today is the session's day, the one its date formats and Fill & Sign's Date tool use: the calendars ring it
         // and pick it.
