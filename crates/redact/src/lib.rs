@@ -43,6 +43,7 @@ mod tests_verify;
 pub(crate) mod type3;
 pub(crate) mod type3_tables;
 pub mod user_regex;
+mod vector;
 pub mod verify;
 
 pub use elsewhere::Elsewhere;
@@ -249,11 +250,21 @@ pub struct Report {
     pub pages: usize,
     pub glyphs: usize,
     pub images_removed: usize,
+    /// How many of `images_removed` were only partly under a mark, and went whole because they
+    /// can't be cleared in part: what they showed outside the marks is lost, so the user has to hear of it.
+    pub images_lost: usize,
     pub images_cleared: usize,
     /// JBIG2 images, anywhere in the document, stored again (as a cleared copy is) without the
     /// `/JBIG2Globals` they shared with something this removed, so those globals leave the file.
     pub images_restored: usize,
+    /// Paths that painted under a mark and lost what they painted there.
     pub paths_removed: usize,
+    /// How many of `paths_removed` were only partly under a mark and keep the rest.
+    pub paths_cut: usize,
+    /// How many of `paths_removed` were only partly under a mark and yet lost their whole fill or
+    /// their whole line, because it can't be cut, or part of a broad line's width beside the mark.
+    /// As with `images_lost`, the user has to hear of it.
+    pub paths_lost: usize,
     pub paths_clipped: usize,
     pub forms_rewritten: usize,
     pub forms_removed: usize,
