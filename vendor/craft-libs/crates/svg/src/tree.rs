@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 pub use usvg;
 
-use crate::paths::{MAX_CSS_SELECTOR_CHECKS, StyleMap, computed_style, parse_stylesheets};
+use crate::cascade::{MAX_CSS_SELECTOR_CHECKS, StyleMap, computed_style, parse_stylesheets};
 use crate::{guard, svgz};
 
 pub mod document;

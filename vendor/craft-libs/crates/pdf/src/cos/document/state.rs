@@ -1,5 +1,5 @@
 use super::xref::XrefEntry;
-use super::{Arc, BTreeMap, CosError, Dict, Document, HashMap, ObjRef, Object, Weak};
+use super::{Arc, BTreeMap, CosError, Dict, Document, HashMap, Lexer, ObjRef, Object, Weak};
 
 thread_local! {
     /// The objects being loaded on this thread, innermost last (see `Document::try_get`).
@@ -212,9 +212,42 @@ pub(super) struct ObjStm {
     /// position: (object number, byte offset within `data`), or `None` for a member whose number
     /// or offset is unusable ([`objstm_member`]).
     pub(super) index: Vec<Option<(u32, usize)>>,
+    /// Where members start, ascending, each offset once with the number of the first member
+    /// listed there. The next one is where a member ends.
+    starts: Vec<(usize, u32)>,
     pub(super) data: Arc<Vec<u8>>,
     /// What parsing it read: the stream itself and its `/Length`, `/DecodeParms` and so on.
     pub(super) reads: Reads,
+}
+
+impl ObjStm {
+    pub(super) fn new(index: Vec<Option<(u32, usize)>>, data: Vec<u8>, reads: Reads) -> Self {
+        let mut starts: Vec<(usize, u32)> = index.iter().flatten().map(|&(num, start)| (start, num)).collect();
+        starts.sort_by_key(|&(start, _)| start); // stable: members listed at one offset keep their order
+        starts.dedup_by_key(|&mut (start, _)| start);
+        Self { index, starts, data: Arc::new(data), reads }
+    }
+
+    /// Member `num`, which the index has at `start`: the object in the bytes up to the next
+    /// member. A damaged member must not take in its neighbour's bytes as its own, and an offset
+    /// that several numbers share is the first one's, or a small file could have one large member
+    /// read once for every number.
+    pub(super) fn member(&self, num: u32, start: usize) -> Result<Object, CosError> {
+        let at = self.starts.partition_point(|&(other, _)| other < start);
+        if let Some(&(_, owner)) = self.starts.get(at).filter(|&&(other, owner)| other == start && owner != num) {
+            let detail = format!("the object stream lists object {num} where object {owner} is");
+            return Err(CosError::Syntax { offset: start, detail });
+        }
+        let next = self.starts.get(at.saturating_add(1)).map_or(self.data.len(), |&(next, _)| next);
+        Lexer::new(self.data.get(..next).unwrap_or(&self.data), start).object()
+    }
+
+    /// The memory it holds, for the bounds on the caches of decoded streams.
+    pub(super) fn held(&self) -> usize {
+        let index = self.index.capacity().saturating_mul(std::mem::size_of::<Option<(u32, usize)>>());
+        let starts = self.starts.capacity().saturating_mul(std::mem::size_of::<(usize, u32)>());
+        self.data.capacity().saturating_add(index).saturating_add(starts)
+    }
 }
 
 /// Where member `num` of an object stream starts: its `offset` past `/First` (`first`), when the
@@ -369,11 +402,7 @@ impl ObjectReader {
             // Only insertion changes this private cache between reads. Most neighboring
             // objects reuse a decoded stream: do not sum the whole store for every object.
             if streams.len() != self.decoded_count {
-                let bytes = streams.values().fold(0usize, |bytes, stream| {
-                    bytes
-                        .saturating_add(stream.data.capacity())
-                        .saturating_add(stream.index.capacity().saturating_mul(std::mem::size_of::<Option<(u32, usize)>>()))
-                });
+                let bytes = streams.values().fold(0usize, |bytes, stream| bytes.saturating_add(stream.held()));
                 if bytes > Self::STREAM_BYTES || streams.len() >= Self::OBJECTS {
                     // Retain one oversized active stream so its next object does not require
                     // decoding it again. That stream still obeys the document's decode cap.

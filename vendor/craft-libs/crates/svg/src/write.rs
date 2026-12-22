@@ -466,7 +466,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "paths")]
     fn writes_a_document_the_reader_reads() {
         let mut w = SvgWriter::new();
         assert!(!w.is_empty());
@@ -490,18 +489,15 @@ mod tests {
              <path d=\"M1,2 L3.5,-2 Q4,5 6,7.25 C1,1 2,2 3,0.3333333333333333 Z\"/>\n  \
              </g>\n</svg>"
         );
-        #[derive(Clone, Default)]
-        struct NoKind;
-        impl crate::paths::Kind for NoKind {
-            const PROPERTIES: &'static [&'static str] = &[];
-            fn of(_: &crate::paths::StyleMap, _: &str) -> Option<Self> {
-                None
-            }
-        }
-        let read = crate::paths::import::<NoKind>(&svg, "written.svg").unwrap();
-        assert_eq!((read.width_mm, read.height_mm), (20.0, 10.0));
-        assert_eq!(read.shapes.len(), 1);
-        assert_eq!(read.shapes.first().map(|s| &s.path), Some(&sample()));
+        let read = roxmltree::Document::parse(&svg).unwrap();
+        let root = read.root_element();
+        assert_eq!(
+            (root.attribute("width"), root.attribute("height"), root.attribute("viewBox")),
+            (Some("20.000mm"), Some("10mm"), Some("0 0 20 10"))
+        );
+        let paths: Vec<_> = read.descendants().filter(|n| n.has_tag_name("path")).collect();
+        assert_eq!(paths.len(), 1);
+        assert_eq!(paths.first().and_then(|p| p.attribute("d")).and_then(|d| BezPath::from_svg(d).ok()), Some(sample()));
     }
 
     #[test]

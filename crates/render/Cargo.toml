@@ -16,7 +16,6 @@ halopdf-geom = { workspace = true }
 craft-pdf = { workspace = true, features = ["raster"] }
 # Picks the face of an installed font collection (the version halopdf-fonts already uses).
 skrifa = "0.44"
-lopdf = { workspace = true }
 kurbo = { workspace = true }
 thiserror = { workspace = true }
 log = { workspace = true }
@@ -30,10 +29,6 @@ url = "2.5"
 # Tells combining marks (bidi class NSM: general categories Mn and Me) in extracted text; the
 # version halopdf-fonts already uses.
 unicode-bidi = "0.3"
-
-# lopdf (bootstrap) draws random bytes for encryption; on the web they come from the browser.
-[target.'cfg(target_arch = "wasm32")'.dependencies]
-getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
 # Existing backend-level regressions use the same pinned sources as the shared facade.

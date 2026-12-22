@@ -1,9 +1,8 @@
 //! Document inspection: everything panels need that is not pixels.
 //!
 //! Page geometry comes from hayro (which resolves inheritance and rotation); the rest comes from
-//! the lazy COS reader through a read-only lopdf object adapter. The original lopdf loader
-//! remains the compatibility fallback. When neither can inspect a renderable file, panels
-//! are empty and `warnings` says why.
+//! the lazy COS reader, which reads only the objects the panels need. When it can't inspect a
+//! renderable file, panels are empty and `warnings` says why.
 
 use std::cell::OnceCell;
 use std::collections::hash_map::Entry;
@@ -12,13 +11,13 @@ use std::sync::Arc;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
+use halopdf_cos::PdfString;
 use halopdf_cos::page_labels::{
     MAX_LABEL_BYTES, MAX_LABEL_TOTAL_BYTES, MAX_LABEL_TREE_DEPTH, MAX_LABEL_TREE_WORK, MAX_PREFIX_BYTES, MAX_PREFIX_TOTAL_BYTES, alpha, roman,
 };
-use lopdf::{Dictionary, Document, LoadOptions, Object, ObjectId};
 
 use crate::OpenError;
-use crate::structure::{LazyStructure, Structure};
+use crate::structure::{Dict, LazyStructure, Object, ObjectId, Structure, Value};
 
 mod annotations;
 mod core;
@@ -31,7 +30,7 @@ use annotations::{MAX_ANNOTATION_BYTES, MAX_LINK_ATTACHMENT_TEXT_BYTES, MAX_REMO
 use core::Inspector;
 pub use core::{check_pages, inspect, pretty_date};
 #[cfg(test)]
-use core::{inspect_structure, spend};
+use core::{inspect_structure, read_warnings, spend};
 pub use model::{
     Annotation, Attachment, AttachmentSource, DestView, Field, FieldKind, FontInfo, Layer, LayerItem, LayerOp, LayerRow, Link, LinkTarget,
     MAX_GROUP_DEPTH, OutlineItem, PageInfo, PageTransition, Popup, Portfolio, PortfolioView, RemoteDestination, ReviewStates, TransitionStyle, Xfa,

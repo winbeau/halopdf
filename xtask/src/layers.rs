@@ -282,7 +282,7 @@ mod tests {
     fn current_graph_shape_passes() {
         let g = [
             c("halopdf-geom", &[]),
-            c("halopdf-render", &[("craft-pdf", Normal, false), ("lopdf", Normal, false)]),
+            c("halopdf-render", &[("craft-pdf", Normal, false)]),
             c("halopdf-engine", &[("halopdf-render", Normal, true)]),
             c("halopdf-ui-egui", &[("halopdf-engine", Normal, true), ("egui", Normal, false), ("egui_kittest", Dev, false)]),
             c("halopdf", &[("halopdf-ui-egui", Normal, true)]),

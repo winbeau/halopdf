@@ -2,19 +2,10 @@ use super::annotations::{FieldWalk, MAX_ANNOTATION_NAME_INDEX_BYTES, MAX_LINK_AT
 use super::model::{Attachment, AttachmentSource, PageInfo, Portfolio, PortfolioView, Xfa};
 use super::navigation::text_string;
 use super::{
-    Arc, AssertUnwindSafe, Dictionary, DocInfo, Document, HashMap, HashSet, LazyStructure, LoadOptions, Object, ObjectId, OnceCell, OpenError,
-    Structure, catch_unwind,
+    Arc, AssertUnwindSafe, Dict, DocInfo, HashMap, HashSet, LazyStructure, Object, ObjectId, OnceCell, OpenError, PdfString, Structure, Value,
+    catch_unwind,
 };
 use std::cell::Cell;
-
-/// lopdf decodes object and cross-reference streams while it loads, with no limit unless one is
-/// set: a few hundred bytes of nested FlateDecode then inflate to gigabytes. Real object and
-/// xref streams are far below this.
-const LOAD_STREAM_LIMIT: usize = 256 << 20;
-
-pub(super) fn load_options(password: Option<&str>) -> LoadOptions {
-    LoadOptions { password: password.map(str::to_owned), max_decompressed_size: Some(LOAD_STREAM_LIMIT), ..LoadOptions::default() }
-}
 
 /// Check that `bytes` still open as the same document: the parser reads them and the page
 /// count matches. Content-only edits skip the full [`inspect`] (seconds on very large files)
@@ -60,31 +51,13 @@ pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, O
     // Never silent: the pages of a file whose last update has no `/Prev` were found by rebuilding
     // its cross-reference data (`halopdf-cos` rebuilds it under the same conditions and logs it).
     let unlinked = pdf.rebuilt_unlinked_update();
-    let options = load_options(password);
     // Geometry no longer needs the renderer parser. Do not overlap its allocations with
-    // structural inspection, including the compatibility fallback for damaged files.
+    // structural inspection.
     drop(pdf);
     inspect_structure(&mut info, |tmp| {
-        // The lazy reader first; lopdf's repair/tolerance path when it can't expose the same
-        // page tree or an object a panel needs. No partial result is published.
-        let lazy = catch_unwind(AssertUnwindSafe(|| {
-            let doc = LazyStructure::new(bytes.clone(), password).ok()?;
-            let mut t = DocInfo { pages: tmp.pages.clone(), ..Default::default() };
-            let inspector = Inspector::new(&doc);
-            if inspector.page_index.len() != t.pages.len() {
-                return None;
-            }
-            inspector.fill(&mut t);
-            (!doc.failed()).then_some(t)
-        }))
-        .ok()
-        .flatten();
-        if let Some(t) = lazy {
-            *tmp = t;
-            return Ok(());
-        }
-        let doc = Document::load_mem_with_options(&bytes, options).map_err(|e| e.to_string())?;
+        let doc = LazyStructure::new(bytes.clone(), password)?;
         Inspector::new(&doc).fill(tmp);
+        tmp.warnings.extend(read_warnings(&doc));
         Ok(())
     });
     if info.pages.is_empty() {
@@ -94,6 +67,29 @@ pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, O
         info.warnings.push(UNLINKED_UPDATE.into());
     }
     Ok(info)
+}
+
+/// What the structure reader could not read, as warnings: objects the file has that could not be
+/// read, and objects left unread once the inspection held [`crate::structure::MAX_HELD_BYTES`].
+pub(super) fn read_warnings(doc: &LazyStructure) -> Vec<String> {
+    let mut warnings = Vec::new();
+    match doc.unreadable() {
+        0 => {}
+        1 => warnings.push("One object of the file could not be read; what it holds is not listed.".into()),
+        n => warnings.push(format!("{n} objects of the file could not be read; what they hold is not listed.")),
+    }
+    if doc.out_of_work() {
+        warnings.push(
+            "The document has too many damaged objects to look for them all; some bookmarks, comments, fields or attachments are not listed.".into(),
+        );
+    }
+    if doc.over_budget() {
+        warnings.push(format!(
+            "The document structure is larger than inspection reads ({} MiB); some bookmarks, comments, fields or attachments are not listed.",
+            crate::structure::MAX_HELD_BYTES >> 20
+        ));
+    }
+    warnings
 }
 
 /// The warning for a file whose pages were found by rebuilding its cross-reference data because its
@@ -174,7 +170,7 @@ impl<'a> Inspector<'a> {
         };
         let mut named = HashMap::new();
         if let Some(tree) =
-            doc.catalog().ok().and_then(|c| c.get(b"Names").ok()).and_then(|o| me.dict(o)).and_then(|n| n.get(b"Dests").ok()).and_then(|o| me.dict(o))
+            doc.catalog().and_then(|c| c.get(b"Names")).and_then(|o| me.dict(o)).and_then(|n| n.get(b"Dests")).and_then(|o| me.dict(o))
         {
             let mut key_budget = MAX_LINK_ATTACHMENT_TEXT_BYTES;
             me.name_tree_raw(tree, &mut HashSet::new(), 0, &mut named, &mut key_budget);
@@ -188,9 +184,8 @@ impl<'a> Inspector<'a> {
     /// must be laid out from its template, else static), layers, fonts, attachments (and, for a
     /// PDF portfolio, how it presents them), JavaScript and the opening destination.
     pub(super) fn fill(&self, info: &mut DocInfo) {
-        // lopdf drops /Encrypt from the trailer once it has decrypted the file.
         info.encrypted = self.doc.encrypted();
-        if let Some(d) = self.doc.trailer().get(b"Info").ok().and_then(|o| self.dict(o)) {
+        if let Some(d) = self.doc.trailer().get(b"Info").and_then(|o| self.dict(o)) {
             info.title = self.text(d, b"Title");
             info.author = self.text(d, b"Author");
             info.subject = self.text(d, b"Subject");
@@ -206,7 +201,7 @@ impl<'a> Inspector<'a> {
                 .iter()
                 .filter(|(k, _)| !STANDARD.contains(&k.as_slice()))
                 .filter_map(|(k, v)| match self.resolve(v) {
-                    Object::String(bytes, _) => {
+                    Object::String(PdfString { bytes, .. }) => {
                         let v = text_string(bytes).trim_matches(|c: char| c == '\0' || c.is_whitespace()).to_string();
                         (!v.is_empty()).then(|| (String::from_utf8_lossy(k).into_owned(), v))
                     }
@@ -215,36 +210,37 @@ impl<'a> Inspector<'a> {
                 .take(256)
                 .collect();
         }
-        let Ok(catalog) = self.doc.catalog() else { return };
+        let Some(catalog) = self.doc.catalog() else { return };
         info.tagged = catalog
             .get(b"MarkInfo")
-            .ok()
             .and_then(|o| self.dict(o))
-            .and_then(|m| m.get(b"Marked").ok())
+            .and_then(|m| m.get(b"Marked"))
             // Any value may be written as an indirect reference, `/Marked 9 0 R` included, so the
             // flag is resolved before it is read as a boolean (#3671).
             .map(|o| self.resolve(o))
-            .and_then(|o| o.as_bool().ok())
+            .and_then(|o| o.as_bool())
             .unwrap_or(false);
         match self.page_labels(catalog, &mut info.pages) {
             Ok(notes) => info.warnings.extend(notes.into_iter().map(|note| format!("Page labels: {note}."))),
             Err(reason) => info.warnings.push(format!("Page labels were skipped: {reason}; using physical page numbers.")),
         }
-        info.uri_base = catalog.get(b"URI").ok().and_then(|o| self.dict(o)).and_then(|d| match d.get(b"Base").map(|o| self.resolve(o)) {
-            Ok(Object::String(bytes, _)) if bytes.len() <= crate::MAX_URI_BASE_BYTES => std::str::from_utf8(bytes).ok().map(str::to_owned),
+        info.uri_base = catalog.get(b"URI").and_then(|o| self.dict(o)).and_then(|d| match d.get(b"Base").map(|o| self.resolve(o)) {
+            Some(Object::String(PdfString { bytes, .. })) if bytes.len() <= crate::MAX_URI_BASE_BYTES => {
+                std::str::from_utf8(bytes).ok().map(str::to_owned)
+            }
             _ => None,
         });
         let mut text_budget = MAX_LINK_ATTACHMENT_TEXT_BYTES;
-        if let Some(first) = catalog.get(b"Outlines").ok().and_then(|o| self.dict(o)).and_then(|d| d.get(b"First").ok()) {
+        if let Some(first) = catalog.get(b"Outlines").and_then(|o| self.dict(o)).and_then(|d| d.get(b"First")) {
             (info.outline, info.outline_more) = self.outline_window(first, &mut text_budget);
         }
         self.annotations(info, &mut text_budget);
         self.transitions(info);
         let mut walk = FieldWalk::default();
-        if let Some(form) = catalog.get(b"AcroForm").ok().and_then(|o| self.dict(o))
-            && let Ok(fields) = form.get(b"Fields").and_then(|o| self.resolve(o).as_array())
+        if let Some(form) = catalog.get(b"AcroForm").and_then(|o| self.dict(o))
+            && let Some(fields) = form.get(b"Fields").and_then(|o| self.resolve(o).as_array())
         {
-            walk.roots = fields.iter().filter_map(|f| if let Object::Reference(id) = f { Some(*id) } else { None }).collect();
+            walk.roots = fields.iter().filter_map(|f| if let Object::Ref(id) = f { Some(*id) } else { None }).collect();
             for f in fields {
                 self.field(f, None, &mut info.fields, &mut walk, 0);
             }
@@ -252,25 +248,25 @@ impl<'a> Inspector<'a> {
         // Widgets no `/Fields` entry reaches are fields too (Acrobat and the browsers fill them);
         // each is adopted through its topmost unlisted `/Parent`, so a split field stays one.
         for &pid in &self.page_ids {
-            let Ok(page_dict) = self.doc.get_dictionary(pid) else { continue };
-            let Ok(Object::Array(annots)) = page_dict.get(b"Annots").map(|o| self.resolve(o)) else { continue };
+            let Some(page_dict) = self.doc.get_dictionary(pid) else { continue };
+            let Some(Object::Array(annots)) = page_dict.get(b"Annots").map(|o| self.resolve(o)) else { continue };
             for a in annots {
                 let Some(d) = self.dict(a) else { continue };
                 if self.name(d, b"Subtype").as_deref() != Some("Widget")
-                    || (d.get(b"FT").is_err() && d.get(b"T").is_err() && d.get(b"Parent").is_err())
+                    || (d.get(b"FT").is_none() && d.get(b"T").is_none() && d.get(b"Parent").is_none())
                 {
                     continue;
                 }
-                if let Object::Reference(id) = a
+                if let Object::Ref(id) = a
                     && let Some(root) = self.unlisted_field(*id, &walk.seen)
                 {
-                    self.field(&Object::Reference(root), None, &mut info.fields, &mut walk, 0);
+                    self.field(&Object::Ref(root), None, &mut info.fields, &mut walk, 0);
                 }
             }
         }
         info.has_javascript |= info.fields.iter().any(|f| f.has_actions) || self.field_actions.get();
-        let needs_rendering = catalog.get(b"NeedsRendering").ok().and_then(|o| self.resolve(o).as_bool().ok()).unwrap_or(false);
-        if let Some(xfa) = catalog.get(b"AcroForm").ok().and_then(|o| self.dict(o)).and_then(|form| form.get(b"XFA").ok()) {
+        let needs_rendering = catalog.get(b"NeedsRendering").and_then(|o| self.resolve(o).as_bool()).unwrap_or(false);
+        if let Some(xfa) = catalog.get(b"AcroForm").and_then(|o| self.dict(o)).and_then(|form| form.get(b"XFA")) {
             // A form with no fields is taken to be laid out from its template, unless its
             // configuration says it is a static form (#3180): Designer writes
             // `<dynamicRender>forbidden</dynamicRender>` for one, whose pages are the form.
@@ -284,10 +280,9 @@ impl<'a> Inspector<'a> {
             // Whether the AcroForm lists any field; fields nested too deep to read through count.
             let listed = catalog
                 .get(b"AcroForm")
-                .ok()
                 .and_then(|o| self.dict(o))
-                .and_then(|f| f.get(b"Fields").ok())
-                .and_then(|f| self.resolve(f).as_array().ok())
+                .and_then(|f| f.get(b"Fields"))
+                .and_then(|f| self.resolve(f).as_array())
                 .is_some_and(|a| !a.is_empty());
             info.xfa = Some(if needs_rendering || required || (!listed && !static_form) { Xfa::Dynamic } else { Xfa::Static });
         }
@@ -295,8 +290,8 @@ impl<'a> Inspector<'a> {
         info.layer_groups = self.layer_groups(catalog);
         info.layer_order = self.layer_order(catalog, &info.layers);
         self.fonts(&mut info.fonts);
-        if let Some(names) = catalog.get(b"Names").ok().and_then(|o| self.dict(o)) {
-            if let Some(ef) = names.get(b"EmbeddedFiles").ok().and_then(|o| self.dict(o)) {
+        if let Some(names) = catalog.get(b"Names").and_then(|o| self.dict(o)) {
+            if let Some(ef) = names.get(b"EmbeddedFiles").and_then(|o| self.dict(o)) {
                 let mut seen = HashSet::new();
                 for (name, spec) in self.name_tree(ef, &mut seen, 0, &mut text_budget) {
                     // The key is kept a second time when it is also the name.
@@ -304,16 +299,16 @@ impl<'a> Inspector<'a> {
                     info.attachments.push(self.attachment(spec, AttachmentSource::Document { key: name.clone() }, &mut text_budget, fallback));
                 }
             }
-            info.has_javascript |= names.get(b"JavaScript").is_ok();
+            info.has_javascript |= names.get(b"JavaScript").is_some();
         }
-        info.portfolio = catalog.get(b"Collection").ok().and_then(|o| self.dict(o)).map(|c| self.portfolio(c, &info.attachments));
-        if let Ok(action) = catalog.get(b"OpenAction")
+        info.portfolio = catalog.get(b"Collection").and_then(|o| self.dict(o)).map(|c| self.portfolio(c, &info.attachments));
+        if let Some(action) = catalog.get(b"OpenAction")
             && let Some(dict) = self.dict(action)
-            && dict.get(b"S").ok().and_then(|o| self.resolve(o).as_name().ok()) == Some(&b"JavaScript"[..])
+            && dict.get(b"S").and_then(|o| self.resolve(o).as_name()) == Some(&b"JavaScript"[..])
         {
             info.has_javascript = true;
         }
-        info.open_dest = catalog.get(b"OpenAction").ok().and_then(|o| self.open_dest(o));
+        info.open_dest = catalog.get(b"OpenAction").and_then(|o| self.open_dest(o));
     }
 
     /// Whether the form holds a signature field with a value, read as the xfa crate's
@@ -321,9 +316,9 @@ impl<'a> Inspector<'a> {
     /// AcroForm's `/Fields`, the field type inherited from the parent, and a tree deeper than 32
     /// fields or larger than 10,000 taken as signed. A form too big to read through is then left
     /// as saved rather than laid out again over a signature.
-    pub(super) fn signed_form(&self, catalog: &'a Dictionary) -> bool {
-        let Some(acro) = catalog.get(b"AcroForm").ok().and_then(|o| self.dict(o)) else { return false };
-        let Some(fields) = acro.get(b"Fields").ok().and_then(|f| self.resolve(f).as_array().ok()) else { return false };
+    pub(super) fn signed_form(&self, catalog: &'a Dict) -> bool {
+        let Some(acro) = catalog.get(b"AcroForm").and_then(|o| self.dict(o)) else { return false };
+        let Some(fields) = acro.get(b"Fields").and_then(|f| self.resolve(f).as_array()) else { return false };
         // (field, signature type inherited, depth)
         let mut todo: Vec<(&Object, bool, usize)> = fields.iter().map(|f| (f, false, 0)).collect();
         let mut seen = HashSet::new();
@@ -339,11 +334,11 @@ impl<'a> Inspector<'a> {
             }
             budget -= 1;
             let Some(d) = self.dict(f) else { continue };
-            let sig = d.get(b"FT").ok().and_then(|t| self.resolve(t).as_name().ok()).map_or(sig_above, |t| t == b"Sig");
-            if sig && d.get(b"V").ok().is_some_and(|v| !matches!(self.resolve(v), Object::Null)) {
+            let sig = d.get(b"FT").and_then(|t| self.resolve(t).as_name()).map_or(sig_above, |t| t == b"Sig");
+            if sig && d.get(b"V").is_some_and(|v| !matches!(self.resolve(v), Object::Null)) {
                 return true;
             }
-            if let Some(kids) = d.get(b"Kids").ok().and_then(|k| self.resolve(k).as_array().ok()) {
+            if let Some(kids) = d.get(b"Kids").and_then(|k| self.resolve(k).as_array()) {
                 todo.extend(kids.iter().map(|k| (k, sig, depth + 1)));
             }
         }
@@ -352,7 +347,7 @@ impl<'a> Inspector<'a> {
 
     /// A portfolio's collection dictionary (Table 153). `/D` names the initial document's key in
     /// the `/EmbeddedFiles` name tree, decoded as the keys are.
-    fn portfolio(&self, collection: &Dictionary, attachments: &[Attachment]) -> Portfolio {
+    fn portfolio(&self, collection: &Dict, attachments: &[Attachment]) -> Portfolio {
         let view = match self.name(collection, b"View").as_deref() {
             Some("T") => PortfolioView::Tile,
             Some("H") => PortfolioView::Hidden,
@@ -360,7 +355,7 @@ impl<'a> Inspector<'a> {
             _ => PortfolioView::Details,
         };
         let initial = match collection.get(b"D").map(|o| self.resolve(o)) {
-            Ok(Object::String(bytes, _)) => {
+            Some(Object::String(PdfString { bytes, .. })) => {
                 let name = text_string(bytes);
                 attachments.iter().position(|a| matches!(&a.source, AttachmentSource::Document { key } if *key == name))
             }
@@ -371,36 +366,32 @@ impl<'a> Inspector<'a> {
 
     /// The object a reference points at, or `o` itself for a direct object or a broken reference.
     pub(super) fn resolve(&self, o: &'a Object) -> &'a Object {
-        self.doc.dereference(o).map(|(_, o)| o).unwrap_or(o)
+        self.doc.dereference(o).map_or(o, |(_, o)| o)
     }
 
     /// The object a reference ends at after following any chain of references; `None` for a
     /// direct object or a broken reference.
     pub(super) fn resolved_id(&self, o: &Object) -> Option<ObjectId> {
-        self.doc.dereference(o).ok().and_then(|(id, _)| id)
+        self.doc.dereference(o).and_then(|(id, _)| id)
     }
 
-    pub(super) fn dict(&self, o: &'a Object) -> Option<&'a Dictionary> {
-        match self.resolve(o) {
-            Object::Dictionary(d) => Some(d),
-            Object::Stream(s) => Some(&s.dict),
-            _ => None,
-        }
+    pub(super) fn dict(&self, o: &'a Object) -> Option<&'a Dict> {
+        self.resolve(o).as_dict()
     }
 
-    pub(super) fn text(&self, d: &Dictionary, key: &[u8]) -> Option<String> {
+    pub(super) fn text(&self, d: &Dict, key: &[u8]) -> Option<String> {
         // Typewriter outer whitespace belongs to the text (keep in step with annot's summaries).
         let s = if key == b"Contents"
             && self.name(d, b"Subtype").as_deref() == Some("FreeText")
             && self.name(d, b"IT").as_deref() == Some("FreeTextTypeWriter")
         {
-            match self.resolve(d.get(key).ok()?) {
-                Object::String(bytes, _) => text_string(bytes).trim_matches('\0').to_owned(),
+            match self.resolve(d.get(key)?) {
+                Object::String(PdfString { bytes, .. }) => text_string(bytes).trim_matches('\0').to_owned(),
                 Object::Name(bytes) => String::from_utf8_lossy(bytes).trim_matches('\0').to_owned(),
                 _ => return None,
             }
         } else {
-            trimmed_text(self.resolve(d.get(key).ok()?))?
+            trimmed_text(self.resolve(d.get(key)?))?
         };
         (!s.trim().is_empty()).then_some(s)
     }
@@ -408,7 +399,7 @@ impl<'a> Inspector<'a> {
     /// Whitespace-trimmed metadata, spent from `budget` as [`spend`] does, so text that trims
     /// short or to nothing still spends its raw length.
     /// [`Self::budgeted_text`] against the shared field and layer text allowance.
-    pub(super) fn field_text(&self, d: &Dictionary, key: &[u8]) -> Option<String> {
+    pub(super) fn field_text(&self, d: &Dict, key: &[u8]) -> Option<String> {
         let mut left = self.field_text.get();
         let text = self.budgeted_text(d, key, &mut left);
         self.field_text.set(left);
@@ -430,37 +421,37 @@ impl<'a> Inspector<'a> {
         n <= left
     }
 
-    pub(super) fn budgeted_text(&self, d: &Dictionary, key: &[u8], budget: &mut usize) -> Option<String> {
+    pub(super) fn budgeted_text(&self, d: &Dict, key: &[u8], budget: &mut usize) -> Option<String> {
         self.budgeted_text_within(d, key, budget).ok().flatten()
     }
 
     /// [`Self::budgeted_text`], but `Err` when the text is there and does not fit `budget`
     /// (against `Ok(None)`: no text, or none that trims to anything).
-    pub(super) fn budgeted_text_within(&self, d: &Dictionary, key: &[u8], budget: &mut usize) -> Result<Option<String>, ()> {
-        let Ok(o) = d.get(key) else { return Ok(None) };
+    pub(super) fn budgeted_text_within(&self, d: &Dict, key: &[u8], budget: &mut usize) -> Result<Option<String>, ()> {
+        let Some(o) = d.get(key) else { return Ok(None) };
         let o = self.resolve(o);
-        let (Object::String(bytes, _) | Object::Name(bytes)) = o else { return Ok(None) };
+        let (Object::String(PdfString { bytes, .. }) | Object::Name(bytes)) = o else { return Ok(None) };
         let text = spend(bytes, budget, |_| trimmed_text(o).unwrap_or_default()).ok_or(())?;
         Ok((!text.is_empty()).then_some(text))
     }
 
     /// [`Self::field_text`], but `Err` when the text does not fit the allowance.
-    pub(super) fn field_text_within(&self, d: &Dictionary, key: &[u8]) -> Result<Option<String>, ()> {
+    pub(super) fn field_text_within(&self, d: &Dict, key: &[u8]) -> Result<Option<String>, ()> {
         let mut left = self.field_text.get();
         let text = self.budgeted_text_within(d, key, &mut left);
         self.field_text.set(left);
         text
     }
 
-    pub(super) fn name(&self, d: &Dictionary, key: &[u8]) -> Option<String> {
-        self.resolve(d.get(key).ok()?).as_name().ok().map(|n| String::from_utf8_lossy(n).into_owned())
+    pub(super) fn name(&self, d: &Dict, key: &[u8]) -> Option<String> {
+        self.resolve(d.get(key)?).as_name().map(|n| String::from_utf8_lossy(n).into_owned())
     }
 }
 
 /// A string or name value as text, without surrounding NULs and white space.
 fn trimmed_text(o: &Object) -> Option<String> {
     let s = match o {
-        Object::String(bytes, _) => text_string(bytes),
+        Object::String(PdfString { bytes, .. }) => text_string(bytes),
         Object::Name(n) => String::from_utf8_lossy(n).into_owned(),
         _ => return None,
     };

@@ -1,6 +1,6 @@
 //! Annotations with hand-built appearance streams.
 
-use lopdf::{Dictionary, Document, Object, ObjectId, Stream, dictionary};
+use super::doc::{Dictionary, Document, Object, ObjectId, Stream, dictionary, lit};
 
 use super::pdf::{Content, Font, Fonts, Rgb, Stamp, colors, floats, form_xobject, name, rect, text};
 
@@ -31,8 +31,8 @@ impl Rect {
     }
     /// Parse a PDF `/Rect` array.
     pub fn from_obj(obj: &Object) -> Option<Self> {
-        let a = obj.as_array().ok()?;
-        let v: Vec<f32> = a.iter().filter_map(|o| o.as_float().ok()).collect();
+        let a = obj.as_array()?;
+        let v: Vec<f32> = a.iter().filter_map(|o| o.as_f64().map(|v| v as f32)).collect();
         (v.len() == 4).then(|| Rect::new(v[0], v[1], v[2], v[3]))
     }
 }
@@ -117,9 +117,9 @@ impl Annotator {
             "T" => text(author),
             "Contents" => text(contents),
             "Subj" => text(subtype),
-            "M" => Object::string_literal(when.pdf.clone()),
-            "CreationDate" => Object::string_literal(when.pdf),
-            "NM" => Object::string_literal(format!("halopdf-showcase-{:03}-{}", self.seq, subtype.to_lowercase())),
+            "M" => lit(when.pdf.clone()),
+            "CreationDate" => lit(when.pdf),
+            "NM" => lit(format!("halopdf-showcase-{:03}-{}", self.seq, subtype.to_lowercase())),
         }
     }
 
@@ -206,7 +206,7 @@ impl Annotator {
         let cx = (anchor.x0 + anchor.x1) / 2.0;
         let r = Rect::new(cx - 6.0, anchor.y0 + 1.0, cx + 6.0, anchor.y0 + anchor.h() * 0.62);
         let mut dict = self.base("Caret", r, colors::BLUE, AUTHOR, "Insert: \"automatically\"", page);
-        dict.set("Sy", "None");
+        dict.set("Sy", name("None"));
         dict.set("RD", floats(&[0.0, 0.0, 0.0, 0.0]));
         let (w, h) = (r.w(), r.h());
         let mut c = Content::new();
@@ -238,7 +238,7 @@ impl Annotator {
         let r = Rect::xywh(r.x0, r.y1 - 20.0, 20.0, 20.0);
         let mut dict = self.base("Text", r, colors::GOLD, AUTHOR, "Sticky notes hold threaded discussions. This one has two replies.", page);
         dict.set("F", 28); // Print | NoZoom | NoRotate
-        dict.set("Name", "Comment");
+        dict.set("Name", name("Comment"));
         dict.set("Open", false);
         let icon = self.note_icon(doc, r, Rgb::hex(0xffd866));
         dict.set("AP", dictionary! { "N" => icon });
@@ -263,18 +263,18 @@ impl Annotator {
             page,
         );
         reply.set("F", 28);
-        reply.set("Name", "Comment");
+        reply.set("Name", name("Comment"));
         reply.set("IRT", self_id);
-        reply.set("RT", "R");
+        reply.set("RT", name("R"));
         reply.set("AP", dictionary! { "N" => icon });
         let reply_id = doc.add_object(reply);
 
         let mut state = self.base("Text", r, colors::TEAL, AUTHOR, "Accepted set by HaloPDF Reviewer", page);
         state.set("F", 30); // hidden: review-state annotations are shown only in the comments list
-        state.set("Name", "Comment");
+        state.set("Name", name("Comment"));
         state.set("IRT", self_id);
-        state.set("State", Object::string_literal("Accepted"));
-        state.set("StateModel", Object::string_literal("Review"));
+        state.set("State", lit("Accepted"));
+        state.set("StateModel", lit("Review"));
         state.set("AP", dictionary! { "N" => icon });
         let state_id = doc.add_object(state);
 
@@ -286,7 +286,7 @@ impl Annotator {
         let r = Rect::xywh(x, y_top - 20.0, 20.0, 20.0);
         let mut dict = self.base("Text", r, colors::GOLD, AUTHOR, contents, page);
         dict.set("F", 28);
-        dict.set("Name", "Note");
+        dict.set("Name", name("Note"));
         dict.set("Open", false);
         let icon = self.note_icon(doc, r, Rgb::hex(0xffd866));
         dict.set("AP", dictionary! { "N" => icon });
@@ -296,7 +296,7 @@ impl Annotator {
             "Rect" => Rect::new(x - 200.0, y_top - 100.0, x - 10.0, y_top).obj(), "Open" => false, "F" => 28,
         });
         dict.set("Popup", popup);
-        doc.objects.insert(id, Object::Dictionary(dict));
+        doc.objects.insert(id, Object::Dict(dict));
         id
     }
 
@@ -304,8 +304,8 @@ impl Annotator {
         let lines = ["FreeText: typed straight onto", "the page, with a /DA and rich text."];
         let contents = lines.join(" ");
         let mut dict = self.base("FreeText", r, colors::FIELD, AUTHOR, &contents, page);
-        dict.set("DA", Object::string_literal("/Helv 9 Tf 0.086 0.129 0.231 rg"));
-        dict.set("DS", Object::string_literal("font: Helvetica,sans-serif 9.0pt; text-align:left; color:#16213B"));
+        dict.set("DA", lit("/Helv 9 Tf 0.086 0.129 0.231 rg"));
+        dict.set("DS", lit("font: Helvetica,sans-serif 9.0pt; text-align:left; color:#16213B"));
         dict.set(
             "RC",
             text(
@@ -463,7 +463,7 @@ impl Annotator {
     fn stamp(&mut self, doc: &mut Document, page: ObjectId, r: Rect) -> Dictionary {
         let green = Rgb::hex(0x1d7f4e);
         let mut dict = self.base("Stamp", r, green, AUTHOR, "Approved for the showcase.", page);
-        dict.set("Name", "HaloPDFApproved");
+        dict.set("Name", name("HaloPDFApproved"));
         dict.set("CA", 0.92);
         let (w, h) = (r.w(), r.h());
         let mut c = Content::new();
@@ -494,7 +494,7 @@ impl Annotator {
         let fs = embedded_file(doc, "review-notes.txt", "text/plain", note.as_bytes(), "Notes attached to a comment", &self.now);
         let mut dict = self.base("FileAttachment", r, colors::BLUE, AUTHOR, "Attached: review-notes.txt", page);
         dict.set("FS", fs);
-        dict.set("Name", "Paperclip");
+        dict.set("Name", name("Paperclip"));
         dict.set("F", 28);
         let (w, h) = (r.w(), r.h());
         let mut c = Content::new();
@@ -526,8 +526,8 @@ impl Annotator {
             "H" => "I",
         };
         match target {
-            LinkTarget::Page(p) => dict.set("Dest", vec![Object::Reference(p), name("XYZ"), Object::Null, Object::Null, Object::Null]),
-            LinkTarget::Uri(uri) => dict.set("A", dictionary! { "S" => "URI", "URI" => Object::string_literal(uri) }),
+            LinkTarget::Page(p) => dict.set("Dest", vec![Object::Ref(p), name("XYZ"), Object::Null, Object::Null, Object::Null]),
+            LinkTarget::Uri(uri) => dict.set("A", dictionary! { "S" => "URI", "URI" => lit(uri) }),
         }
         doc.add_object(dict)
     }
@@ -540,14 +540,14 @@ pub enum LinkTarget<'a> {
 
 /// Create an embedded file stream and its file specification; returns the filespec id.
 pub fn embedded_file(doc: &mut Document, file_name: &str, mime: &str, data: &[u8], desc: &str, now: &Stamp) -> ObjectId {
-    let stream = Stream::new(
+    let stream = Stream::from_raw(
         dictionary! {
             "Type" => "EmbeddedFile",
             "Subtype" => name(mime),
             "Params" => dictionary! {
                 "Size" => data.len() as i64,
-                "ModDate" => Object::string_literal(now.pdf.clone()),
-                "CreationDate" => Object::string_literal(now.pdf.clone()),
+                "ModDate" => lit(now.pdf.clone()),
+                "CreationDate" => lit(now.pdf.clone()),
             },
         },
         data.to_vec(),
@@ -555,7 +555,7 @@ pub fn embedded_file(doc: &mut Document, file_name: &str, mime: &str, data: &[u8
     let ef = doc.add_object(stream);
     doc.add_object(dictionary! {
         "Type" => "Filespec",
-        "F" => Object::string_literal(file_name),
+        "F" => lit(file_name),
         "UF" => text(file_name),
         "Desc" => text(desc),
         "AFRelationship" => "Supplement",

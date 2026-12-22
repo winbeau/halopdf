@@ -306,8 +306,7 @@ fn metadata_flag_from_outside_changes_the_file_key_it_certifies() {
 fn qpdf_perms_decode_to_the_shape_both_implementations_agree_on() {
     // `/Perms` is the one value in this dictionary that no test here verified before: `cos` writes it
     // out and reads it back, but nothing decrypts it. Under qpdf's own bytes we can - `/P`
-    // little-endian, four set bytes, `T`/`F`, the `adb` sentinel (Algorithm 10 here; vendored lopdf
-    // checks the same fields as its Algorithm 13, though only three bytes of `/P`).
+    // little-endian, four set bytes, `T`/`F`, the `adb` sentinel (Algorithm 10 here).
     let mut checked = 0;
     for case in CASES.iter().filter(|c| !c.perms_hex.is_empty()) {
         let h = SecurityHandler::open(case.dict(), &case.id0(), Some(USER))

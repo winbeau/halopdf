@@ -1,10 +1,10 @@
 #[cfg(test)]
 use super::core::inspect;
-use super::core::{load_options, spend};
+use super::core::spend;
 use super::model::{DestView, LinkTarget, OutlineItem, PageInfo};
 use super::{
-    Arc, AssertUnwindSafe, BTreeMap, Dictionary, Document, HashMap, HashSet, Inspector, LazyStructure, MAX_LABEL_BYTES, MAX_LABEL_TOTAL_BYTES,
-    MAX_LABEL_TREE_DEPTH, MAX_LABEL_TREE_WORK, MAX_PREFIX_BYTES, MAX_PREFIX_TOTAL_BYTES, Object, ObjectId, Structure, alpha, catch_unwind, roman,
+    Arc, AssertUnwindSafe, BTreeMap, Dict, HashMap, HashSet, Inspector, LazyStructure, MAX_LABEL_BYTES, MAX_LABEL_TOTAL_BYTES, MAX_LABEL_TREE_DEPTH,
+    MAX_LABEL_TREE_WORK, MAX_PREFIX_BYTES, MAX_PREFIX_TOTAL_BYTES, Object, ObjectId, PdfString, Value, alpha, catch_unwind, roman,
 };
 
 /// `DocInfo::outline` holds the first this many bookmarks in outline order. Opening a document
@@ -22,11 +22,11 @@ impl<'a> Inspector<'a> {
     /// neither has a page number past the end of the document.
     pub(super) fn open_dest(&self, action: &Object) -> Option<(usize, DestView)> {
         let dest = match self.resolve(action) {
-            Object::Dictionary(d) => {
-                if d.get(b"S").ok().and_then(|o| self.resolve(o).as_name().ok()) != Some(&b"GoTo"[..]) {
+            Object::Dict(d) => {
+                if d.get(b"S").and_then(|o| self.resolve(o).as_name()) != Some(&b"GoTo"[..]) {
                     return None;
                 }
-                d.get(b"D").ok()?
+                d.get(b"D")?
             }
             other => other,
         };
@@ -35,9 +35,9 @@ impl<'a> Inspector<'a> {
 
     pub(super) fn page_of(&self, o: &Object) -> Option<usize> {
         match o {
-            Object::Reference(id) => self.page_index.get(id).copied(),
+            Object::Ref(id) => self.page_index.get(id).copied(),
             // Some producers write page *numbers* in remote-style destinations.
-            Object::Integer(n) => usize::try_from(*n).ok(),
+            Object::Int(n) => usize::try_from(*n).ok(),
             _ => None,
         }
     }
@@ -53,23 +53,23 @@ impl<'a> Inspector<'a> {
         match self.resolve(dest) {
             Object::Array(a) => {
                 let page = a.first().and_then(|p| self.page_of(p))?;
-                let kind = a.get(1).map(|k| self.resolve(k)).and_then(|k| k.as_name().ok());
-                let operands: Vec<Option<f32>> = a.iter().skip(2).take(4).map(|o| self.resolve(o).as_float().ok()).collect();
+                let kind = a.get(1).map(|k| self.resolve(k)).and_then(|k| k.as_name());
+                let operands: Vec<Option<f32>> = a.iter().skip(2).take(4).map(|o| self.resolve(o).as_float()).collect();
                 Some((page, DestView::from_operands(kind, &operands)))
             }
-            Object::Dictionary(d) => d.get(b"D").ok().and_then(|d| self.dest(d, depth + 1)),
-            Object::String(key, _) | Object::Name(key) => self.named_dest(key).and_then(|d| self.dest(d, depth + 1)),
+            Object::Dict(d) => d.get(b"D").and_then(|d| self.dest(d, depth + 1)),
+            Object::String(PdfString { bytes: key, .. }) | Object::Name(key) => self.named_dest(key).and_then(|d| self.dest(d, depth + 1)),
             _ => None,
         }
     }
 
     fn named_dest(&self, key: &[u8]) -> Option<&'a Object> {
-        let catalog = self.doc.catalog().ok()?;
+        let catalog = self.doc.catalog()?;
         if let Some(v) = self.named.get(key) {
             return Some(v);
         }
         // PDF 1.1 style /Dests dictionary.
-        catalog.get(b"Dests").ok().and_then(|o| self.dict(o)).and_then(|d| d.get(key).ok())
+        catalog.get(b"Dests").and_then(|o| self.dict(o)).and_then(|d| d.get(key))
     }
 
     /// The destination whose key, read as a text string (UTF-16 or PDFDocEncoding), is `name`:
@@ -79,15 +79,15 @@ impl<'a> Inspector<'a> {
         if let Some((_, dest)) = self.named.iter().find(|(key, _)| text_string(key) == name) {
             return Some(dest);
         }
-        let dests = self.doc.catalog().ok()?.get(b"Dests").ok().and_then(|o| self.dict(o))?;
+        let dests = self.doc.catalog()?.get(b"Dests").and_then(|o| self.dict(o))?;
         dests.iter().find(|(key, _)| text_string(key) == name).map(|(_, dest)| dest)
     }
 
     /// A name tree's leaves keyed by their raw key bytes (first occurrence wins).
     pub(super) fn name_tree_raw(
         &self,
-        node: &'a Dictionary,
-        seen: &mut HashSet<*const Dictionary>,
+        node: &'a Dict,
+        seen: &mut HashSet<*const Dict>,
         depth: u32,
         out: &mut HashMap<Vec<u8>, &'a Object>,
         key_budget: &mut usize,
@@ -95,11 +95,11 @@ impl<'a> Inspector<'a> {
         if depth > 32 || !seen.insert(node as *const _) {
             return;
         }
-        if let Ok(Object::Array(pairs)) = node.get(b"Names").map(|o| self.resolve(o)) {
+        if let Some(Object::Array(pairs)) = node.get(b"Names").map(|o| self.resolve(o)) {
             for pair in pairs.chunks(2) {
                 if let [k, v] = pair {
                     let key = match self.resolve(k) {
-                        Object::String(s, _) => s,
+                        Object::String(PdfString { bytes: s, .. }) => s,
                         Object::Name(n) => n,
                         _ => continue,
                     };
@@ -114,7 +114,7 @@ impl<'a> Inspector<'a> {
                 }
             }
         }
-        if let Ok(Object::Array(kids)) = node.get(b"Kids").map(|o| self.resolve(o)) {
+        if let Some(Object::Array(kids)) = node.get(b"Kids").map(|o| self.resolve(o)) {
             for k in kids {
                 if let Some(d) = self.dict(k) {
                     self.name_tree_raw(d, seen, depth + 1, out, key_budget);
@@ -127,8 +127,8 @@ impl<'a> Inspector<'a> {
     /// (see [`MAX_LINK_ATTACHMENT_TEXT_BYTES`]), and an entry whose key does not fit is left out.
     pub(super) fn name_tree(
         &self,
-        node: &'a Dictionary,
-        seen: &mut HashSet<*const Dictionary>,
+        node: &'a Dict,
+        seen: &mut HashSet<*const Dict>,
         depth: u32,
         text_budget: &mut usize,
     ) -> Vec<(String, &'a Object)> {
@@ -136,11 +136,11 @@ impl<'a> Inspector<'a> {
         if depth > 32 || !seen.insert(node as *const _) {
             return out;
         }
-        if let Ok(Object::Array(pairs)) = node.get(b"Names").map(|o| self.resolve(o)) {
+        if let Some(Object::Array(pairs)) = node.get(b"Names").map(|o| self.resolve(o)) {
             for pair in pairs.chunks(2) {
                 if let [k, v] = pair {
                     let key = match self.resolve(k) {
-                        Object::String(bytes, _) => match spend(bytes, text_budget, text_string) {
+                        Object::String(PdfString { bytes, .. }) => match spend(bytes, text_budget, text_string) {
                             Some(key) => key,
                             None => continue,
                         },
@@ -150,7 +150,7 @@ impl<'a> Inspector<'a> {
                 }
             }
         }
-        if let Ok(Object::Array(kids)) = node.get(b"Kids").map(|o| self.resolve(o)) {
+        if let Some(Object::Array(kids)) = node.get(b"Kids").map(|o| self.resolve(o)) {
             for k in kids {
                 if let Some(d) = self.dict(k) {
                     out.extend(self.name_tree(d, seen, depth + 1, text_budget));
@@ -164,11 +164,11 @@ impl<'a> Inspector<'a> {
     /// [`Self::name_tree`] lists them, with no key budget. It keeps no key, and converts a key
     /// object or `/Names` array that several places reference only once (a second visit cannot
     /// match, since the first would have returned).
-    pub(super) fn name_tree_find(&self, node: &'a Dictionary, key: &str, seen: &mut NameTreeSeen, depth: u32) -> Option<&'a Object> {
+    pub(super) fn name_tree_find(&self, node: &'a Dict, key: &str, seen: &mut NameTreeSeen, depth: u32) -> Option<&'a Object> {
         if depth > 32 || !seen.nodes.insert(node as *const _) {
             return None;
         }
-        let names = node.get(b"Names").ok();
+        let names = node.get(b"Names");
         if let Some(names) = names
             && self.resolved_id(names).is_none_or(|id| seen.objects.insert(id))
             && let Object::Array(pairs) = self.resolve(names)
@@ -179,7 +179,7 @@ impl<'a> Inspector<'a> {
                         continue;
                     }
                     let found = match self.resolve(k) {
-                        Object::String(bytes, _) => text_string(bytes) == key,
+                        Object::String(PdfString { bytes, .. }) => text_string(bytes) == key,
                         _ => key.is_empty(),
                     };
                     if found {
@@ -188,7 +188,7 @@ impl<'a> Inspector<'a> {
                 }
             }
         }
-        if let Ok(Object::Array(kids)) = node.get(b"Kids").map(|o| self.resolve(o)) {
+        if let Some(Object::Array(kids)) = node.get(b"Kids").map(|o| self.resolve(o)) {
             for k in kids {
                 if let Some(d) = self.dict(k)
                     && let Some(v) = self.name_tree_find(d, key, seen, depth + 1)
@@ -219,7 +219,7 @@ impl<'a> Inspector<'a> {
                 levels.pop();
                 continue;
             };
-            if let Object::Reference(id) = o
+            if let Object::Ref(id) = o
                 && !seen.insert(*id)
             {
                 continue; // cycle: this run of siblings ends here
@@ -229,33 +229,33 @@ impl<'a> Inspector<'a> {
                 more = true;
                 break;
             }
-            *slot = d.get(b"Next").ok();
+            *slot = d.get(b"Next");
             // A bookmark goes to its `/Dest`, else does what its action `/A` does, as a link would.
             // Only a go-to's `/D` is a page here: a remote go-to's names a page of the other file.
             // An action without a type is still read as the go-to its `/D` suggests.
-            let action = match d.get(b"Dest").ok().and_then(|dest| self.dest(dest, 0)) {
+            let action = match d.get(b"Dest").and_then(|dest| self.dest(dest, 0)) {
                 Some((page, view)) => Some(LinkTarget::Page(page, view)),
-                None => d.get(b"A").ok().and_then(|a| self.dict(a)).and_then(|a| match a.get(b"S") {
-                    Ok(_) => self.action_target(a, text_budget),
-                    Err(_) => a.get(b"D").ok().and_then(|dest| self.dest(dest, 0)).map(|(page, view)| LinkTarget::Page(page, view)),
+                None => d.get(b"A").and_then(|a| self.dict(a)).and_then(|a| match a.get(b"S") {
+                    Some(_) => self.action_target(a, text_budget),
+                    None => a.get(b"D").and_then(|dest| self.dest(dest, 0)).map(|(page, view)| LinkTarget::Page(page, view)),
                 }),
             };
             let ((page, view), action) = match action {
                 Some(LinkTarget::Page(page, view)) => ((Some(page), view), None),
                 other => ((None, DestView::Top), other),
             };
-            match d.get(b"First").ok() {
+            match d.get(b"First") {
                 Some(child) if depth < OUTLINE_DEPTH => levels.push(Some(child)),
                 Some(_) => more = true,
                 None => {}
             }
-            let open = d.get(b"Count").ok().and_then(|c| c.as_i64().ok()).is_some_and(|c| c > 0);
+            let open = d.get(b"Count").and_then(|c| c.as_i64()).is_some_and(|c| c > 0);
             let title = self.field_text(d, b"Title").unwrap_or_default();
             let color = match d.get(b"C").map(|o| self.resolve(o)) {
-                Ok(Object::Array(c)) => outline_color(c.iter().map(|v| self.resolve(v).as_float().ok())),
+                Some(Object::Array(c)) => outline_color(c.iter().map(|v| self.resolve(v).as_float())),
                 _ => None,
             };
-            let flags = d.get(b"F").ok().and_then(|f| self.resolve(f).as_i64().ok()).unwrap_or(0);
+            let flags = d.get(b"F").and_then(|f| self.resolve(f).as_i64()).unwrap_or(0);
             let (italic, bold) = (flags & 1 != 0, flags & 2 != 0);
             listed.push((depth, OutlineItem { title, page, view, action, children: Vec::new(), open, color, italic, bold }));
         }
@@ -265,12 +265,12 @@ impl<'a> Inspector<'a> {
     // ── page labels (ISO 32000-2 §12.4.2) ───────────────────────────────────────────────────
 
     fn label_object(&self, object: &'a Object) -> Result<&'a Object, &'static str> {
-        self.doc.dereference(object).map(|(_, o)| o).map_err(|_| "a number tree reference is missing or cyclic")
+        self.doc.dereference(object).map(|(_, o)| o).ok_or("a number tree reference is missing or cyclic")
     }
 
-    fn label_dict(&self, object: &'a Object) -> Result<Option<&'a Dictionary>, &'static str> {
+    fn label_dict(&self, object: &'a Object) -> Result<Option<&'a Dict>, &'static str> {
         Ok(match self.label_object(object)? {
-            Object::Dictionary(d) => Some(d),
+            Object::Dict(d) => Some(d),
             Object::Stream(s) => Some(&s.dict),
             _ => None,
         })
@@ -279,11 +279,11 @@ impl<'a> Inspector<'a> {
     /// Apply `/PageLabels` to `pages`. `Err`: the tree is unusable and no label is applied.
     /// `Ok(notes)`: labels applied, with what was repaired on the way (a duplicated start page,
     /// a range whose labels are too long to show).
-    pub(super) fn page_labels(&self, catalog: &Dictionary, pages: &mut [PageInfo]) -> Result<Vec<String>, &'static str> {
+    pub(super) fn page_labels(&self, catalog: &Dict, pages: &mut [PageInfo]) -> Result<Vec<String>, &'static str> {
         let mut notes = Vec::new();
-        let Ok(tree) = catalog.get(b"PageLabels") else { return Ok(notes) };
+        let Some(tree) = catalog.get(b"PageLabels") else { return Ok(notes) };
         let Some(tree) = self.label_dict(tree)? else { return Ok(notes) };
-        let mut ranges: BTreeMap<usize, &Dictionary> = BTreeMap::new();
+        let mut ranges: BTreeMap<usize, &Dict> = BTreeMap::new();
         let mut stack = vec![(tree, 0usize)];
         let mut seen = HashSet::new();
         let mut left = MAX_LABEL_TREE_WORK;
@@ -292,16 +292,16 @@ impl<'a> Inspector<'a> {
             if depth > MAX_LABEL_TREE_DEPTH {
                 return Err("the number tree is too deep");
             }
-            if !seen.insert(node as *const Dictionary) {
+            if !seen.insert(node as *const Dict) {
                 return Err("the number tree repeats a node or contains a cycle");
             }
-            if let Ok(nums) = node.get(b"Nums")
+            if let Some(nums) = node.get(b"Nums")
                 && let Object::Array(nums) = self.label_object(nums)?
             {
                 label_work(&mut left, nums.len().div_ceil(2))?;
                 for pair in nums.chunks(2) {
                     if let [k, v] = pair
-                        && let (Ok(start), Some(d)) = (self.label_object(k)?.as_i64(), self.label_dict(v)?)
+                        && let (Some(start), Some(d)) = (self.label_object(k)?.as_i64(), self.label_dict(v)?)
                         && let Ok(start) = usize::try_from(start)
                         && ranges.insert(start, d).is_some()
                     {
@@ -310,7 +310,7 @@ impl<'a> Inspector<'a> {
                     }
                 }
             }
-            if let Ok(kids) = node.get(b"Kids")
+            if let Some(kids) = node.get(b"Kids")
                 && let Object::Array(kids) = self.label_object(kids)?
             {
                 label_work(&mut left, kids.len())?;
@@ -331,9 +331,9 @@ impl<'a> Inspector<'a> {
         let mut specs = BTreeMap::new();
         let mut prefix_total = 0usize;
         for (start, d) in ranges {
-            let first = d.get(b"St").ok().and_then(|o| self.resolve(o).as_i64().ok()).unwrap_or(1).max(1) as u64;
-            let prefix = match d.get(b"P").ok().map(|o| self.resolve(o)) {
-                Some(Object::String(raw, _)) => {
+            let first = d.get(b"St").and_then(|o| self.resolve(o).as_i64()).unwrap_or(1).max(1) as u64;
+            let prefix = match d.get(b"P").map(|o| self.resolve(o)) {
+                Some(Object::String(PdfString { bytes: raw, .. })) => {
                     if raw.len() > MAX_PREFIX_BYTES {
                         return Err("a raw prefix exceeds 2050 bytes");
                     }
@@ -357,7 +357,7 @@ impl<'a> Inspector<'a> {
             if prefix_total > MAX_PREFIX_TOTAL_BYTES {
                 return Err("decoded prefixes exceed 4 MiB in total");
             }
-            let style = d.get(b"S").ok().and_then(|o| self.resolve(o).as_name().ok());
+            let style = d.get(b"S").and_then(|o| self.resolve(o).as_name());
             specs.insert(start, (first, prefix, style));
         }
         let mut staged = Vec::new();
@@ -423,7 +423,7 @@ pub(super) fn text_string(bytes: &[u8]) -> String {
 /// array objects it reached by reference.
 #[derive(Default)]
 pub(super) struct NameTreeSeen {
-    nodes: HashSet<*const Dictionary>,
+    nodes: HashSet<*const Dict>,
     objects: HashSet<ObjectId>,
 }
 
@@ -477,29 +477,21 @@ fn label_work(left: &mut usize, count: usize) -> Result<(), &'static str> {
 /// the name leads to no page of it. A key matches `name` written in UTF-8 or in PDFDocEncoding,
 /// or as a text string (UTF-16 or PDFDocEncoding) that reads as `name`, the way a link's string
 /// destination is read.
-/// Read like [`inspect`]: the lazy reader first, lopdf's tolerant one when the lazy reader fails.
+/// Read as [`inspect`] reads the document.
 pub fn named_destination(bytes: Arc<Vec<u8>>, password: Option<&str>, name: &str) -> Option<(usize, DestView)> {
     // PDFDocEncoding bytes that are also UTF-8 read as UTF-8, so only this finds "Ã©" written C3 A9.
     let pdfdoc: Option<Vec<u8>> = name.chars().map(halopdf_cos::pdfdoc_byte).collect();
-    let find = |doc: &dyn Structure| {
-        let insp = Inspector::new(doc);
+    catch_unwind(AssertUnwindSafe(|| {
+        let doc = LazyStructure::new(bytes, password).ok()?;
+        let insp = Inspector::new(&doc);
         let dest = insp
             .named_dest(name.as_bytes())
             .or_else(|| pdfdoc.as_deref().and_then(|key| insp.named_dest(key)))
             .or_else(|| insp.named_dest_by_text(name))?;
         insp.dest(dest, 1).filter(|(page, _)| *page < insp.page_ids.len())
-    };
-    let lazy = catch_unwind(AssertUnwindSafe(|| {
-        let doc = LazyStructure::new(bytes.clone(), password).ok()?;
-        let found = find(&doc);
-        (!doc.failed()).then_some(found)
     }))
     .ok()
-    .flatten();
-    if let Some(found) = lazy {
-        return found;
-    }
-    catch_unwind(AssertUnwindSafe(|| find(&Document::load_mem_with_options(&bytes, load_options(password)).ok()?))).ok().flatten()
+    .flatten()
 }
 
 #[cfg(test)]

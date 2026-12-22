@@ -2,7 +2,7 @@
 //!
 //! Supports compound tag/class/id selectors and comma lists. Unsupported selectors/at-rules
 //! are skipped; malformed trailing rules keep the accepted prefix. This deliberately is not
-//! the richer `paths` cascade or a full CSS parser. Property values are retained as text, so
+//! the richer selector cascade `tree` follows references with, or a full CSS parser. Property values are retained as text, so
 //! caller colour precision and geometry policy are unaffected. `!important` is stripped as in
 //! the source importer; it does not change precedence here.
 //!
