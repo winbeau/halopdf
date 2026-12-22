@@ -11,7 +11,6 @@ rust-version = "1.95"
 repository = "https://github.com/storytold/craft-libs"
 
 [workspace.dependencies]
-craft-xfa = { path = "crates/xfa" }
 craft-xfdf = { path = "crates/xfdf" }
 acadrust = "=0.6.6"
 log = "0.4"
@@ -32,15 +31,12 @@ kurbo = "0.13"
 thiserror = "2"
 craft-behavior = { path = "crates/behavior" }
 craft-atomic = { path = "crates/atomic" }
-# The ArtCraft Launcher's app list for AI agents (storytold/craft-ai-integrations, crates/app/ai-agents).
-craft-ai-agents = { git = "https://github.com/storytold/craft-ai-integrations", rev = "d94a3593adcff504eaaad9e5aee4c84fd2f07a72" }
 craft-cfb = { path = "crates/cfb" }
 craft-codepage = { path = "crates/codepage" }
 craft-cms = { path = "crates/cms" }
 craft-cloud-ui = { path = "crates/cloud-ui" }
 craft-color-ui = { path = "crates/color-ui" }
 craft-csv = { path = "crates/csv" }
-craft-automation = { path = "crates/automation" }
 craft-browse = { path = "crates/browse" }
 craft = { path = "crates/craft" }
 craft-dialogs = { path = "crates/dialogs" }
@@ -52,7 +48,6 @@ vectorcraft-geom = { git = "https://github.com/storytold/vectorcraft.git", rev =
 vectorcraft-pathops = { git = "https://github.com/storytold/vectorcraft.git", rev = "6b3a6b8788ebcb420d69449199cbdf323888d27e" }
 craft-docpath = { path = "crates/docpath" }
 craft-draw = { path = "crates/draw" }
-craft-flags = { path = "crates/flags" }
 craft-font-catalog = { path = "crates/font-catalog" }
 craft-font-manager = { path = "crates/font-manager" }
 craft-font-store = { path = "crates/font-store" }
@@ -65,15 +60,12 @@ craft-host = { path = "crates/host" }
 craft-i18n = { path = "crates/i18n" }
 craft-imaging = { path = "crates/imaging" }
 craft-jpeg = { path = "crates/jpeg" }
-craft-control = { path = "crates/control" }
-craft-jsonrpc = { path = "crates/jsonrpc" }
 craft-keymap = { path = "crates/keymap" }
 craft-markdown = { path = "crates/markdown" }
 craft-math = { path = "crates/math" }
 # No default features: craft-audio turns on the craft-media modules each of its features needs.
 craft-media-testkit = { path = "crates/media-testkit" }
 craft-mime = { path = "crates/mime" }
-craft-prc = { path = "crates/prc" }
 craft-menu = { path = "crates/menu" }
 craft-metafile = { path = "crates/metafile" }
 craft-offcrypto = { path = "crates/offcrypto" }
@@ -106,12 +98,10 @@ craft-ui-shell = { path = "crates/ui-shell" }
 craft-ui-test-kit = { path = "crates/ui-test-kit" }
 craft-ui-widgets = { path = "crates/ui-widgets" }
 craft-ui-macros = { path = "crates/ui-macros" }
-craft-update = { path = "crates/update" }
 craft-wordmodel = { path = "crates/wordmodel" }
 indd = { git = "https://github.com/storytold/indd-utils", rev = "7f3060e5bce78d21ea70e0d5eacb96edce15dfbe" }
 craft-xml = { path = "crates/xml" }
 craft-zip = { path = "crates/zip" }
-craft-mcp-server = { path = "crates/mcp-server" }
 craft-web-api = { path = "crates/web-api" }
 craft-window = { path = "crates/window" }
 # egui's colour types alone, for crates that convert to and from them without egui.

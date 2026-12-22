@@ -1,5 +1,9 @@
 # HaloPDF parity with Adobe Acrobat Pro
 
+> **2026-12:** the command-line tool, the MCP server, the UI control channel, the automation tools, 3D
+> annotations, automatic updates and the nightly build were removed. Rows and counts below that name
+> them describe the code of 2026-10-10.
+
 > **Last reviewed:** 2026-11-15 | **Last updated:** 2026-11-15 | **Change:** minor (craft-libs cutover for codecs, XFA XML, crypt/filters/COS/export/XFDF, PRC and ZIP; print colour management for pictures; M7 line replacement keeps source fonts; auto-tag headings by size and weight; arrow-key comment moves; stream-filter JPEG export; form, signature, optimize, redaction, measurement, PRC-normal and CMYK fixes; v0.21.1 Flatpak fix; scores and estimates unchanged)
 > **Last reviewed:** 2026-10-28 | **Last updated:** 2026-10-28 | **Change:** minor (M10, #4119 partial: Enhance scanned file cleans scanned pages in place: background removal, edge shadow removal, despeckle; estimates unchanged)
 > Integration update 2026-10-30: lossless JBIG2 generic and exact-copy symbol coding are included; no lossy substitution. Combined tests passed at bdf5620; the subsequent review fixes require fresh CI.
@@ -67,7 +71,7 @@ never been measured side by side with Acrobat, and the first public releases (0.
   Names and listings only.
 - **Feature breadth from the checklist.** `parity/acrobat-features.toml` tracks 831 Acrobat Pro
   features (808 in scope). `cargo xtask parity` (in `xtask ci`) rejects any `shipped` claim whose
-  command, automation tool or cited test does not exist. The numbers here were computed from the
+  command or cited test does not exist. The numbers here were computed from the
   file on `origin/main` at 5d590604 (2026-10-10) with the same arithmetic as the tool (partial
   counts half). The checklist itself was written from Acrobat's public documentation, not diffed
   against a menu dump, so it can miss features; that risk is one of the gaps.

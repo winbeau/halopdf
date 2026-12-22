@@ -23,7 +23,7 @@ fn the_identity_name_signs_new_comments_and_is_remembered() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, PDF.to_vec()).expect("opens");
             app.set_option(&egui::Context::default(), "author", "Tester").unwrap();
@@ -58,7 +58,7 @@ fn the_identity_name_signs_new_comments_and_is_remembered() {
     crate::support::wait_until(&mut h, "the highlight", |app| app.session.get(app.views[0].id).is_some_and(|d| !d.info.annotations.is_empty()));
     assert_eq!(author(&h).as_deref(), Some("Grace Hopper"));
     // It survives a restart; an empty or missing name keeps the default, and a huge one is cut.
-    let mut restored = crate::control::new_app();
+    let mut restored = crate::support::apps::new_app();
     restored.set_option(&egui::Context::default(), "language", "en").unwrap();
     // PLAN: assumed `HaloPdfApp::settings_snapshot(&self) -> HaloPdfSettings` and `apply_settings(&mut self, &HaloPdfSettings)` (pdf-shell-w9); neither exists in this tree until that set lands.
     restored.apply_settings(&h.state().settings_snapshot());

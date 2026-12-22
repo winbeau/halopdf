@@ -9,7 +9,6 @@ apps there do. At 24 px and below (32 px on macOS) a version with a larger label
 | `halopdf.svg`, `halopdf-small.svg` | the two master vectors, for normal and small sizes |
 | `halopdf-1024.png`, `halopdf.icns`, `halopdf.ico`, `hicolor/` | rendered from the masters |
 | `halopdf-document.svg`, `halopdf-document.ico` | the Windows PDF file icon: a Lucide document outline with our own badge |
-| `halopdf-nightly*`, `nightly-provenance.json` | PdfCraft's icon; goes away with the nightly build |
 
 After changing a master, run `packaging/icons.sh` (needs resvg), update the `sha256` values in
 `ATTRIBUTION.toml` and run `cargo xtask assets --write`. The installer window also shows the icon: see

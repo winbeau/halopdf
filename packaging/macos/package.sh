@@ -2,7 +2,6 @@
 # Build, sign and (optionally) notarize the macOS release artifacts:
 #
 #   $DIST/halopdf-<version>-macos-<arch>.dmg          HaloPDF.app on a drag-to-Applications DMG
-#   $DIST/halopdf-cli-<version>-macos-<arch>.zip      the headless CLI
 #
 # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
 #
@@ -51,7 +50,6 @@ SHORT_VERSION="${VERSION%%-*}"
 WORK="$CARGO_TARGET_DIR/macos-package"
 APP="$WORK/HaloPDF.app"
 DMG="$DIST/halopdf-$VERSION-macos-$ARCH.dmg"
-CLI_ZIP="$DIST/halopdf-cli-$VERSION-macos-$ARCH.zip"
 
 NOTARIZE=0
 if [[ "$IDENTITY" = "-" ]]; then
@@ -70,12 +68,12 @@ echo "==> HaloPDF $VERSION for macOS ($ARCH), identity: $IDENTITY, notarize: $NO
 if [[ "$SKIP_BUILD" = 0 ]]; then
   args=()
   for t in "${TARGETS[@]}"; do args+=(--target "$t"); done
-  (cd "$ROOT" && cargo build --release --locked -p halopdf -p halopdf-cli "${args[@]}")
+  (cd "$ROOT" && cargo build --release --locked -p halopdf "${args[@]}")
 fi
 
 rm -rf "$WORK"
 mkdir -p "$WORK/bin"
-for bin in halopdf halopdf-cli; do
+for bin in halopdf; do
   inputs=()
   for t in "${TARGETS[@]}"; do inputs+=("$CARGO_TARGET_DIR/$t/release/$bin"); done
   lipo -create -output "$WORK/bin/$bin" "${inputs[@]}"
@@ -129,9 +127,6 @@ echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
 cp "$WORK/bin/halopdf" "$APP/Contents/MacOS/HaloPDF"
-# The CLI too, beside the app: the ArtCraft Launcher finds `halopdf-cli` next to the app's
-# executable and registers `halopdf-cli mcp` for agents.
-cp "$WORK/bin/halopdf-cli" "$APP/Contents/MacOS/halopdf-cli"
 cp "$ROOT/assets/app-icon/halopdf.icns" "$APP/Contents/Resources/HaloPDF.icns"
 # Required embedded-font notices are independent of optional font inputs.
 cp "$ROOT/NOTICE" "$APP/Contents/Resources/NOTICE"
@@ -149,8 +144,6 @@ plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 
 # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
-# The bundled CLI is nested executable code; sign it before sealing the app bundle.
-sign --options runtime --identifier io.github.winbeau.halopdf-cli "$APP/Contents/MacOS/halopdf-cli"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/HaloPDF"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
@@ -214,19 +207,6 @@ if [[ "$NOTARIZE" = 1 ]]; then
   spctl --assess --type open --context context:primary-signature -vvv "$DMG"
 fi
 
-# ---- CLI ---------------------------------------------------------------------------------------
-echo "==> building $CLI_ZIP"
-CLI_DIR="$WORK/halopdf-cli-$VERSION-macos-$ARCH"
-mkdir -p "$CLI_DIR"
-cp "$WORK/bin/halopdf-cli" "$CLI_DIR/"
-copy_docs "$CLI_DIR"
-sign --options runtime "$CLI_DIR/halopdf-cli"
-codesign --verify --strict --verbose=2 "$CLI_DIR/halopdf-cli"
-rm -f "$CLI_ZIP"
-ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
-# A bare Mach-O can't carry a stapled ticket; Gatekeeper looks the notarization up online.
-if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
-
-"$WORK/bin/halopdf-cli" --version
+"$WORK/bin/halopdf" --version
 echo "==> done"
-ls -lh "$DMG" "$CLI_ZIP"
+ls -lh "$DMG"

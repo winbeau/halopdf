@@ -22,7 +22,6 @@ pub struct Layout {
     pub last_views: Option<String>,
     pub system_title_bar: Option<bool>,
     pub reload_changed_files: Option<bool>,
-    pub update_check_at_start: Option<bool>,
     pub show_secured_notice: Option<bool>,
     pub text_links: Option<bool>,
     /// JSON text: the pinned folders.
@@ -169,7 +168,6 @@ impl Signature {
         let slots = self.signatures.clone()?;
         #[cfg(not(target_arch = "wasm32"))]
         if self.pad_coordinates != Some(true)
-            && !is_nightly()
             && [&slots.signature, &slots.initials].into_iter().any(|s| matches!(s, Some(craft::review::SavedSignature::Drawn(_))))
             && let Some((previous, _, _)) = craft::settings::migrate::import_legacy(&craft::settings::DiskFiles, &legacy_files())
             && let Some(source) = previous.signature.signatures
@@ -267,33 +265,6 @@ impl Settings for HaloPdfSettings {
 /// The settings store the app reads its preferences from and writes them to.
 pub type Store = craft::settings::SettingsStore<HaloPdfSettings>;
 
-#[cfg(not(target_arch = "wasm32"))]
-static NIGHTLY_PROFILE_ROOT: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-
-/// Pin settings, recovery, dictionary and digital IDs to the validated Nightly profile root.
-/// Must be called once at startup before [`resolution`] or [`open`].
-#[cfg(not(target_arch = "wasm32"))]
-pub fn install_nightly_profile_root(root: PathBuf) -> Result<(), String> {
-    NIGHTLY_PROFILE_ROOT.set(root).map_err(|_| "the nightly profile root was already installed".into())
-}
-
-/// The validated Nightly profile root, when running in isolated `nightly-v1` mode.
-pub fn nightly_profile_root() -> Option<&'static std::path::Path> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        NIGHTLY_PROFILE_ROOT.get().map(PathBuf::as_path)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        None
-    }
-}
-
-/// Whether this process runs in the isolated Nightly channel.
-pub fn is_nightly() -> bool {
-    nightly_profile_root().is_some()
-}
-
 /// How the data folder was chosen (portable marker, environment, platform folder). Resolved once:
 /// it is a fact of how the app was installed, and the settings store opens at the same folder.
 /// Native only: the web has no folder rules.
@@ -303,22 +274,15 @@ pub fn resolution() -> &'static craft::settings::Resolved {
     static RESOLVED: std::sync::OnceLock<craft::settings::Resolved> = std::sync::OnceLock::new();
     RESOLVED.get_or_init(|| {
         let portable = Portable { markers: HaloPdfSettings::PORTABLE_MARKERS, dir: HaloPdfSettings::PORTABLE_DIR };
-        let location = match nightly_profile_root() {
-            Some(root) => craft::settings::Location::Dir(root.to_path_buf()),
-            None => craft::settings::Location::Auto,
-        };
-        paths::resolve_named(HaloPdfSettings::APP_ID, HaloPdfSettings::FOLDER_NAME, &portable, &location, &Probe::default())
+        paths::resolve_named(HaloPdfSettings::APP_ID, HaloPdfSettings::FOLDER_NAME, &portable, &craft::settings::Location::Auto, &Probe::default())
     })
 }
 
 /// The data folder beside the executable, when a portable marker sits there and the folder can be
-/// written; `None` otherwise, and always on the web or in isolated Nightly mode.
+/// written; `None` otherwise, and always on the web.
 pub fn portable_dir() -> Option<PathBuf> {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        if is_nightly() {
-            return None;
-        }
         let resolved = resolution();
         if resolved.rule == craft::settings::Rule::Portable { resolved.dir.clone() } else { None }
     }
@@ -329,8 +293,7 @@ pub fn portable_dir() -> Option<PathBuf> {
 }
 
 /// Opens the settings store at the folder [`resolution`] chose (in memory when it chose none),
-/// importing the last release's `app.ron` on first run (never in isolated Nightly mode); on the web,
-/// over the browser's storage.
+/// importing the last release's `app.ron` on first run; on the web, over the browser's storage.
 pub fn open() -> Store {
     #[cfg(not(target_arch = "wasm32"))]
     let options = {
@@ -338,7 +301,7 @@ pub fn open() -> Store {
             Some(dir) => craft::settings::Location::Dir(dir.clone()),
             None => craft::settings::Location::Memory,
         };
-        if is_nightly() { craft::settings::OpenOptions::new(location) } else { craft::settings::OpenOptions::new(location).legacy(legacy_files()) }
+        craft::settings::OpenOptions::new(location).legacy(legacy_files())
     };
     #[cfg(target_arch = "wasm32")]
     let options = craft::settings::OpenOptions::new(craft::settings::Location::Dir(PathBuf::from(HaloPdfSettings::APP_ID)))
@@ -611,7 +574,6 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             last_views: r.text("last_views"),
             system_title_bar: r.bool("system_title_bar"),
             reload_changed_files: r.bool("reload_changed_files"),
-            update_check_at_start: r.bool("update_check_at_start"),
             show_secured_notice: r.bool("show_secured_notice"),
             text_links: r.bool("text_links"),
             pinned_folders: r.text("pinned_folders"),

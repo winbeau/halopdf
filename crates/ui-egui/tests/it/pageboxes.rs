@@ -19,7 +19,7 @@ fn harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, FIXTURE.to_vec()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -144,7 +144,7 @@ fn open_page_boxes(window: egui::Vec2, scale: Option<&'static str>) -> Harness<'
 fn page_boxes_ready(window: egui::Vec2, scale: Option<&'static str>) -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(window).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         if let Some(scale) = scale {
             app.set_option(&egui::Context::default(), "ui-scale", scale).unwrap();
@@ -390,7 +390,7 @@ fn a_crop_rectangle_draft_closes_when_another_document_comes_forward() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let ctx = egui::Context::default();
-        let mut app = crate::control::new_app();
+        let mut app = crate::support::apps::new_app();
         app.set_option(&ctx, "language", "en").unwrap();
         app.open_bytes(&ctx, "second.pdf", Some(b), FIXTURE.to_vec()).unwrap();
         app.open_bytes(&ctx, "first.pdf", Some(a), FIXTURE.to_vec()).unwrap();

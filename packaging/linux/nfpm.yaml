@@ -21,9 +21,8 @@ license: MIT OR Apache-2.0
 description: |-
   Open-source, native PDF workbench: read, comment, fill and sign forms,
   organize, combine, split, edit, redact, protect and export PDFs.
-  Includes halopdf-cli, a headless command runner and opt-in MCP server.
 
-# The binaries link only glibc and libgcc_s directly. Windowing (X11/Wayland, xkbcommon) and the
+# The binary links only glibc and libgcc_s directly. Windowing (X11/Wayland, xkbcommon) and the
 # GPU (Vulkan, EGL/GL) are loaded at runtime, so they are dependencies/recommendations here
 # rather than ELF NEEDED entries. Printing likewise shells out to CUPS's lpstat/lp (cups-client);
 # without it the Print dialog still offers Save as PDF, so it is a recommendation, not a hard
@@ -69,9 +68,6 @@ overrides:
 contents:
   - src: ${STAGE}/usr/bin/${NFPM_BIN}
     dst: /usr/bin/${NFPM_BIN}
-    file_info: { mode: 0755 }
-  - src: ${STAGE}/usr/bin/${NFPM_CLI}
-    dst: /usr/bin/${NFPM_CLI}
     file_info: { mode: 0755 }
   - src: ${STAGE}/usr/lib/
     dst: /usr/lib/

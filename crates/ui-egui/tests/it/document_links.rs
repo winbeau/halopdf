@@ -82,7 +82,7 @@ fn remote_harness(source_path: Option<String>, file: &str, destination: &str) ->
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "source.pdf", source_path, remote_fixture(file, destination)).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -112,7 +112,7 @@ fn harness() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "links.pdf", None, fixture()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -218,7 +218,7 @@ fn bookmark_harness_with(source_path: Option<String>, pdf: Vec<u8>) -> Harness<'
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "source.pdf", source_path, pdf).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -825,7 +825,7 @@ fn overlapping_annotation_harness(bytes: Vec<u8>) -> Harness<'static, HaloPdfApp
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "highlighted-link.pdf", None, bytes).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1030,7 +1030,7 @@ fn addresses_written_in_the_page_text_open_like_links() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "text-links.pdf", None, text_links_fixture()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1073,7 +1073,7 @@ fn a_drag_from_an_address_in_the_page_text_selects_it() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "text-links.pdf", None, text_links_fixture()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();
@@ -1141,7 +1141,7 @@ fn relative_links_use_the_base_and_quad_points_limit_where_a_link_is_active() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "base.pdf", None, base_and_quads_fixture()).unwrap();
             app.set_option(&egui::Context::default(), "left", "closed").unwrap();

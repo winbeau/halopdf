@@ -109,14 +109,8 @@ fn rig_with_file_service(docs: &[usize], files: Arc<ScriptedFiles>, file_service
     let host = Arc::new(Host::builder(AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).jobs(jobs.clone()).files(file_service).build());
 
     let (intake, sender) = FileIntake::new(Wake::none());
-    let services = AppServices::new(
-        Wake::none(),
-        Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0))),
-        None,
-        None,
-        intake,
-        FileWatch::new(Wake::none()).inline(),
-    );
+    let services =
+        AppServices::new(Wake::none(), Clipboard::new(EventClipboard::new(|| 0, |_| Ok(0))), None, intake, FileWatch::new(Wake::none()).inline());
 
     let docs = docs.to_vec();
     let run = jobs.clone();

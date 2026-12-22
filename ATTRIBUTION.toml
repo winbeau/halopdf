@@ -1291,18 +1291,6 @@ usage = "Default CMYK colour conversion (shared hayro-interpret, pinned by Cargo
 sha256 = "73e1ba37d2bad5bab2a964f40a9eed96209666efc067c3322626214bbef234a0"
 
 [[bundled]]
-crate = "craft-prc"
-version = "0.1.0"
-path = "src/acof/table.rs"
-title = "PRC Double prefix-code table (as a Rust table)"
-author = "Kristof Ralovich (prc-rs); the code table itself is defined by the PRC format (ISO 14739-1, working draft clause 11.17.2)"
-source = "Rows taken from prc-rs src/double.rs at commit 287b671bb5b31b05efb5ec1b98f7c359b9e4dd7d (https://github.com/ralovich/prc-rs), mechanically reformatted into (code length, code, entry) tuples; checked to be a complete prefix code by the tests in craft-prc src/acof.rs. Data only: the code that reads the table lives in acof.rs. The MIT notice is kept in the file header."
-licence = "MIT"
-kind = "data"
-usage = "Decodes every PRC Double (coordinates, transforms, colours) in 3D annotations' PRC streams. Non-visual data."
-sha256 = "8e705c5cde6a3ef778e8aca69759e38845b228b3f7f12949e587b19855d2114c"
-
-[[bundled]]
 crate = "epaint_default_fonts"
 version = "0.37.0"
 path = "fonts/Ubuntu-Light.ttf"
@@ -1945,50 +1933,6 @@ licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Embedded in halopdf.exe by apps/halopdf/build.rs (Explorer, taskbar, Start menu, Alt-Tab)"
 sha256 = "0f763f7197b54fd3dbe1cfbd96d65a5da7c97cc2b15c463d05530f81db8d59a7"
-
-[[asset]]
-path = "assets/app-icon/halopdf-nightly-1024.png"
-title = "HaloPDF Nightly app icon, 1024 px on Apple's icon grid"
-author = "PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png)"
-source = "Contributor-original (see assets/app-icon/nightly-provenance.json)"
-licence = "MIT OR Apache-2.0"
-licence_file = "assets/app-icon/LICENSE.txt"
-kind = "icon"
-usage = "Runtime window/Dock icon for HaloPDF Nightly on macOS (apps/halopdf/src/main.rs)"
-sha256 = "7a9ef45c0a3239584f28517740587a8ab029c11bd1462ea708e5875c96e2fe53"
-
-[[asset]]
-path = "assets/app-icon/halopdf-nightly.icns"
-title = "HaloPDF Nightly app icon (macOS .icns)"
-author = "PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png)"
-source = "Contributor-original (see assets/app-icon/nightly-provenance.json)"
-licence = "MIT OR Apache-2.0"
-licence_file = "assets/app-icon/LICENSE.txt"
-kind = "icon"
-usage = "macOS HaloPDF Nightly app bundle icon (packaging/macos/nightly.sh)"
-sha256 = "51392518f539474c67aa3aa6e119eb814ea9aa221e0841baf90f8ebb1c168e8d"
-
-[[asset]]
-path = "assets/app-icon/halopdf-nightly.ico"
-title = "HaloPDF Nightly app icon (Windows .ico, 16-256 px)"
-author = "PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png)"
-source = "Contributor-original (see assets/app-icon/nightly-provenance.json)"
-licence = "MIT OR Apache-2.0"
-licence_file = "assets/app-icon/LICENSE.txt"
-kind = "icon"
-usage = "Embedded in Nightly halopdf.exe by apps/halopdf/build.rs"
-sha256 = "b984192f9417a11a5f7fbfdbaaaf1a1f2a33cb714e7fa2079aa4be01ac2f6c17"
-
-[[asset]]
-path = "assets/app-icon/halopdf-nightly.png"
-title = "HaloPDF Nightly app icon (256 px PNG)"
-author = "PdfCraft contributors (derived from assets/app-icon/halopdf-1024.png)"
-source = "Contributor-original (see assets/app-icon/nightly-provenance.json)"
-licence = "MIT OR Apache-2.0"
-licence_file = "assets/app-icon/LICENSE.txt"
-kind = "icon"
-usage = "Runtime window icon and Linux/AppImage/Flatpak icon for HaloPDF Nightly"
-sha256 = "d73ed05f534074cd0cc267fcfcac07b66919331d4331c060521721b77e00b800"
 
 [[asset]]
 path = "assets/app-icon/halopdf-document.svg"

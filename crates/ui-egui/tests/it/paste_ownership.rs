@@ -82,7 +82,7 @@ fn right_click(h: &mut Harness<'static, HaloPdfApp>, user: [f64; 2]) {
 fn reopened(app: &mut HaloPdfApp) -> HaloPdfApp {
     let id = app.views[0].id;
     let bytes = app.session.save_bytes(id).unwrap();
-    let mut saved = crate::control::new_app();
+    let mut saved = crate::support::apps::new_app();
     saved.open_bytes(&egui::Context::default(), "saved.pdf", None, bytes.as_ref().clone()).unwrap();
     saved
 }
@@ -241,7 +241,7 @@ fn whole_page_actions_do_not_require_a_selection() {
 
 #[test]
 fn whole_page_actions_still_require_copy_permission() {
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     app.open_bytes(&egui::Context::default(), "source.pdf", None, fixture(0, false, false)).unwrap();
     assert!(app.apply_edit(
         &egui::Context::default(),

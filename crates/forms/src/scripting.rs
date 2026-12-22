@@ -1,36 +1,13 @@
-//! A document's scripts: reading, editing and finding them, and the hook ([`Scripts`]) at the
-//! points Acrobat runs field events.
+//! A document's scripts: reading, editing and finding them, and applying field changes.
 //!
-//! HaloPDF runs no scripts: it does itself what the AF calls ask for (`af`), uses [`NoScripts`]
-//! for the rest, and keeps every script in the file ([`has_unrun_scripts`] is what the user is
-//! told from).
+//! HaloPDF runs no scripts: it does itself what the AF calls ask for (`af`) and keeps every
+//! script in the file ([`has_unrun_scripts`] is what the user is told from).
 
 use std::collections::HashSet;
 
 use halopdf_cos::{Document, ObjRef, Object, PdfString};
 
 use crate::{Field, FieldKind, FieldValue, FormError, fields, flags};
-
-/// The field events forms run scripts for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum FieldEvent {
-    Keystroke,
-    Validate,
-    Calculate,
-    Format,
-}
-
-impl FieldEvent {
-    /// `event.name`.
-    pub fn name(self) -> &'static str {
-        match self {
-            FieldEvent::Keystroke => "Keystroke",
-            FieldEvent::Validate => "Validate",
-            FieldEvent::Calculate => "Calculate",
-            FieldEvent::Format => "Format",
-        }
-    }
-}
 
 /// A change a script made to a field (`None`: unchanged).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -62,91 +39,6 @@ pub struct FieldChange {
     /// JavaScript actions the script installed with `setAction`, by trigger name (`MouseUp`,
     /// `OnFocus`, `Keystroke`, …), each replacing what the field ran for that trigger.
     pub actions: Vec<(String, String)>,
-}
-
-/// What a script did.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ScriptResult {
-    /// `event.rc`.
-    pub rc: bool,
-    /// `event.value` afterwards.
-    pub value: String,
-    /// Whether the script assigned `event.value`, even the value it already had.
-    pub value_set: bool,
-    pub changes: Vec<FieldChange>,
-    /// Why it rejected the value (its alert), for the error shown.
-    pub message: Option<String>,
-}
-
-/// Runs field scripts (JavaScript).
-pub trait Scripts {
-    /// Whether the host stopped this edit's callbacks.
-    fn stopped(&self) -> bool {
-        false
-    }
-
-    /// Run `script` for `event` on `target`, whose value is `value`; `fields` is the whole form.
-    fn run(&mut self, event: FieldEvent, script: &str, target: &Field, value: &str, fields: &[Field], doc: &Document) -> ScriptResult;
-
-    /// [`Self::run`] again for an appearance, with dates written in English names (`util.printd`)
-    /// because no font of the field can draw the date language's (#5303); what it logs was
-    /// already logged by the first run. `None` when it can't: no English dates here, or the
-    /// script failed. What it returns is what the script made, even when that is the value.
-    fn rerun_with_english_dates(
-        &mut self,
-        _event: FieldEvent,
-        _script: &str,
-        _target: &Field,
-        _value: &str,
-        _fields: &[Field],
-        _doc: &Document,
-    ) -> Option<ScriptResult> {
-        None
-    }
-}
-
-/// Scripts change nothing, as HaloPDF runs none.
-pub struct NoScripts;
-
-impl Scripts for NoScripts {
-    /// Provide the no-JavaScript fallback: accept the current field value without additional script mutations.
-    fn run(&mut self, _: FieldEvent, _: &str, _: &Field, value: &str, _: &[Field], _: &Document) -> ScriptResult {
-        ScriptResult { rc: true, value: value.to_string(), value_set: false, changes: Vec::new(), message: None }
-    }
-}
-
-/// Run the Keystroke (commit) and Validate scripts for a new text value. Returns the value to
-/// store, or why it is rejected.
-pub(crate) fn accept(doc: &mut Document, f: &Field, value: &str, scripts: &mut dyn Scripts) -> Result<(String, bool), FormError> {
-    let mut v = value.to_string();
-    let mut refresh_field = false;
-    for (event, script, default) in [
-        (FieldEvent::Keystroke, &f.actions.scripts.keystroke, "The value entered does not match the format of the field"),
-        (FieldEvent::Validate, &f.actions.scripts.validate, "The value entered is not valid for the field"),
-    ] {
-        let Some(js) = script else { continue };
-        let all = fields(doc);
-        let r = scripts.run(event, js, f, &v, &all, doc);
-        refresh_field |= r.changes.iter().any(|change| change.name == f.name && change.object.is_none_or(|id| id == f.obj));
-        apply_changes(doc, &r.changes, &f.name, Some(f.obj), scripts)?;
-        if !r.rc {
-            let message = r.message.unwrap_or_else(|| format!("{default} [ {} ]", f.name));
-            // A keystroke refusal is about the typing; a validate refusal is about the value.
-            return Err(match event {
-                FieldEvent::Validate => FormError::Rejected(message),
-                _ => FormError::Invalid(message),
-            });
-        }
-        v = r.value;
-    }
-    Ok((v, refresh_field))
-}
-
-/// The text a custom Format script shows for `value`, if the field has one.
-pub(crate) fn formatted(doc: &Document, f: &Field, value: &str, scripts: &mut dyn Scripts) -> Option<String> {
-    let js = f.actions.scripts.format.as_ref()?;
-    let r = scripts.run(FieldEvent::Format, js, f, value, &fields(doc), doc);
-    Some(r.value)
 }
 
 /// Immediate and aliased MK references of one widget; cycles and depth are bounded.
@@ -248,23 +140,10 @@ fn set_action(doc: &mut Document, f: &Field, trigger: &str, script: &str) -> Res
     Ok(())
 }
 
-/// [`formatted`] with dates in English names, for widgets whose fonts can't draw the date
-/// language's; `None` when the field has no Format script or the English run didn't happen.
-pub(crate) fn formatted_in_english(doc: &Document, f: &Field, value: &str, scripts: &mut dyn Scripts) -> Option<String> {
-    let js = f.actions.scripts.format.as_ref()?;
-    scripts.rerun_with_english_dates(FieldEvent::Format, js, f, value, &fields(doc), doc).map(|r| r.value)
-}
-
 /// Apply script changes to other fields (values written without re-running their scripts;
 /// read-only, required and visibility as flags; button captions). `except` is the event's own
 /// field, whose value the event sets.
-pub(crate) fn apply_changes(
-    doc: &mut Document,
-    changes: &[FieldChange],
-    except: &str,
-    except_object: Option<ObjRef>,
-    scripts: &mut dyn Scripts,
-) -> Result<(), FormError> {
+pub(crate) fn apply_changes(doc: &mut Document, changes: &[FieldChange], except: &str, except_object: Option<ObjRef>) -> Result<(), FormError> {
     if changes.is_empty() {
         return Ok(());
     }
@@ -316,9 +195,9 @@ pub(crate) fn apply_changes(
                 let mut tmp = f.clone();
                 tmp.flags &= !flags::NO_TOGGLE_TO_OFF;
                 tmp.actions = Default::default();
-                crate::write_value(doc, &tmp, &value, &mut NoScripts)?;
+                crate::write_value(doc, &tmp, &value)?;
                 if c.formatted {
-                    crate::redraw_calculated_value(doc, f, v, scripts)?;
+                    crate::redraw_calculated_value(doc, f, v)?;
                 }
             }
         }
@@ -465,12 +344,12 @@ fn js_color(values: &[String]) -> Result<Option<[f64; 3]>, FormError> {
 
 /// Apply what a button or console script changed (values, read-only, required, visibility),
 /// then recalculate.
-pub fn apply_script_changes(doc: &mut Document, changes: &[FieldChange], scripts: &mut dyn Scripts) -> Result<(), FormError> {
-    apply_changes(doc, changes, "", None, scripts)?;
+pub fn apply_script_changes(doc: &mut Document, changes: &[FieldChange]) -> Result<(), FormError> {
+    apply_changes(doc, changes, "", None)?;
     // Acrobat's automatic calculation is driven by value changes. A keypad caption,
     // position or visibility update must not execute every calculated field again.
     if changes.iter().any(|change| change.value.is_some()) {
-        crate::recalculate_with(doc, scripts)?;
+        crate::recalculate(doc)?;
     }
     Ok(())
 }

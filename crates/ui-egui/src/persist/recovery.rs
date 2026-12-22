@@ -30,9 +30,6 @@ pub const AUTOSAVE_SECS: f64 = 60.0;
 /// `%LOCALAPPDATA%\HaloPDF\Recovery` on Windows, `$XDG_DATA_HOME/halopdf/recovery` elsewhere).
 /// What a crash left there is adopted into the current folder.
 pub fn default_dir() -> Option<PathBuf> {
-    if let Some(root) = crate::settings::nightly_profile_root() {
-        return Some(root.join("autosave"));
-    }
     if let Some(dir) = crate::settings::portable_dir() {
         return Some(dir.join("Recovery"));
     }
@@ -50,9 +47,6 @@ pub fn default_dir() -> Option<PathBuf> {
 /// into it. The app's constructor takes it through its services.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
-    if let Some(root) = crate::settings::nightly_profile_root() {
-        return Some(root.join("autosave"));
-    }
     let portable = crate::settings::portable_dir();
     let mode = if portable.is_some() { SettingsMode::SelfContained } else { SettingsMode::Platform };
     let dir = recovery_dir("HaloPDF", "halopdf", portable.as_deref(), mode, |k| std::env::var_os(k))?;
@@ -67,9 +61,6 @@ pub(crate) fn prepare_platform_recovery_dir() -> Option<PathBuf> {
 /// `…/HaloPDF/Dictionary` in the platform's per-user data folder. `None` where files are not
 /// kept (the web build).
 pub fn default_dictionary_dir() -> Option<PathBuf> {
-    if let Some(root) = crate::settings::nightly_profile_root() {
-        return Some(root.join("dictionary"));
-    }
     if let Some(dir) = crate::settings::portable_dir() {
         return Some(dir.join("Dictionary"));
     }
@@ -357,7 +348,7 @@ mod idle_tests {
         let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::SystemClipboard::new());
         let (intake, _) = craft::platform::open::FileIntake::new(wake.clone());
         let watch = craft::platform::watch::FileWatch::new(wake.clone());
-        let services = crate::AppServices::new(wake, clipboard, recovery.map(Path::to_path_buf), None, intake, watch);
+        let services = crate::AppServices::new(wake, clipboard, recovery.map(Path::to_path_buf), intake, watch);
         (HaloPdfApp::with_host(Arc::new(host), services), files, jobs)
     }
 

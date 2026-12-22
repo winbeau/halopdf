@@ -32,7 +32,7 @@ fn organize() -> Harness<'static, HaloPdfApp> {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "pages.pdf", None, bytes.as_ref().clone()).unwrap();
             app.set_option(&egui::Context::default(), "organize", "on").unwrap();
@@ -122,7 +122,7 @@ fn release(h: &mut Harness<'static, HaloPdfApp>, to: Pos2, modifiers: Modifiers)
 fn assert_saved_order(h: &Harness<'static, HaloPdfApp>, expected: &[&str]) {
     let app = h.state();
     let bytes = app.session.save_bytes(app.views[0].id).unwrap();
-    let mut reopened = crate::control::new_app();
+    let mut reopened = crate::support::apps::new_app();
     reopened.open_bytes(&egui::Context::default(), "saved.pdf", None, bytes.as_ref().clone()).unwrap();
     assert_eq!(page_texts(&reopened), expected, "save/reopen preserves the post-edit order");
 }

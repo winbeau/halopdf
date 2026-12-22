@@ -14,10 +14,8 @@ The [PDF workflow research reference](research/pdf-workflows/README.md) collects
 ## Measured
 
 - **184 registered commands** (`crates/engine/src/commands.rs`), every one in the menus, the
-  command palette and the automation `command_run` tool; menus are generated from the registry
+  command palette; menus are generated from the registry
   (`view.menus-from-registry`).
-- **141 automation tools** (`crates/automation/src/tools.rs`), so every UI action can be checked
-  headlessly.
 - **View area of the checklist: 62.5% breadth** (52 shipped, 11 partial of 92).
 
 No dump of Acrobat's menu tree has been diffed against the registry yet (gap 24).

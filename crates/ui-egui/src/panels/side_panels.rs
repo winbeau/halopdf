@@ -7,8 +7,6 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-#[cfg(not(target_arch = "wasm32"))]
-use craft::automation::dock as dock_rpc;
 use craft::behavior::dock::{
     Action, Column, DockEdge, DockError, DockPlacement, Floating, Group, Layout, Node, PanelPlace, PanelState, Permissions, SplitSize, Target,
     Workspace, node_at,
@@ -80,7 +78,7 @@ const SIDE: [PanelId; 11] = [
 ];
 
 impl PanelId {
-    /// The name `ui.panel` and the panel's toggle command use.
+    /// The name the panel option and the panel's toggle command use.
     pub fn name(self) -> &'static str {
         match self {
             Self::Tools => "tools",
@@ -676,7 +674,7 @@ fn keep_rail_icons(action: Action<PanelId>) -> Option<Action<PanelId>> {
     }
 }
 
-/// What `ui.panel` and `ui.state` report.
+/// Where each panel is and how wide, as the panel option reports it.
 pub fn state(app: &HaloPdfApp) -> Value {
     let side = open_side(&app.dock);
     json!({
@@ -782,17 +780,17 @@ fn edge_param(value: &str, key: &str) -> Result<DockEdge, String> {
     }
 }
 
-/// `ui.panel {panel, open?, edge?}`, `ui.panel {rail_side}` and `ui.dock.reset` (`reset`).
+/// The `panel` option's request (`{panel, open?, edge?}` or `{rail_side}`) and the `ui.dock.reset` command (`reset`).
 ///
 /// A request is checked whole before anything changes. Panel sizes are not parameters: they are the dock's, set by
-/// dragging a divider or by `ui.dock.apply`.
+/// dragging a divider.
 pub fn command(app: &mut HaloPdfApp, reset: bool, params: &Value) -> Result<Value, String> {
     if reset {
         Arc::make_mut(&mut app.dock).replace(default_workspace(app.rail_side));
         return Ok(json!({ "side_panels": state(app) }));
     }
     if params.get("width").is_some_and(|width| !width.is_null()) {
-        return Err("panel sizes are set by dragging a divider or by ui.dock.apply".into());
+        return Err("panel sizes are set by dragging a divider".into());
     }
     let rail = match params.get("rail_side") {
         None | Some(Value::Null) => None,
@@ -835,30 +833,6 @@ pub fn command(app: &mut HaloPdfApp, reset: bool, params: &Value) -> Result<Valu
         set_rail_side(app, side)?;
     }
     Ok(json!({ "side_panels": state(app) }))
-}
-
-/// `ui.dock.apply {action}`: one dock action applied to the workspace under the panels' permissions.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn dock_method(app: &mut HaloPdfApp, method: &str, params: &Value) -> Option<Result<Value, String>> {
-    dock_rpc::dock_method(Arc::make_mut(&mut app.dock), &*app.dock_specs, false, method, params)
-}
-
-/// The framework's dock table is the desktop's (`craft::automation::dock`): the web answers no dock method.
-#[cfg(target_arch = "wasm32")]
-pub fn dock_method(_app: &mut HaloPdfApp, _method: &str, _params: &Value) -> Option<Result<Value, String>> {
-    None
-}
-
-/// The dock's layout for `ui.inspect`.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn dock_inspect(app: &HaloPdfApp) -> Value {
-    dock_rpc::inspect(&app.dock)
-}
-
-/// The dock's layout for `ui.inspect`: the web has no dock table to read it with.
-#[cfg(target_arch = "wasm32")]
-pub fn dock_inspect(_app: &HaloPdfApp) -> Value {
-    Value::Null
 }
 
 /// What [`migrate`] read from settings written before the dock.

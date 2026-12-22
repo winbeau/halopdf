@@ -18,12 +18,12 @@ fn harness() -> Harness<'static, HaloPdfApp> {
 }
 
 fn harness_with(name: &'static str, bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
-    harness_on(crate::control::new_app(), name, bytes)
+    harness_on(crate::support::apps::new_app(), name, bytes)
 }
 
 /// The form fixture in an app whose pickers answer from `files`.
 fn harness_with_files(files: std::sync::Arc<craft::host::ScriptedFiles>) -> Harness<'static, HaloPdfApp> {
-    harness_on(crate::control::app_with_files(files), "form.pdf", include_bytes!("../data/form.pdf").to_vec())
+    harness_on(crate::support::apps::app_with_files(files), "form.pdf", include_bytes!("../data/form.pdf").to_vec())
 }
 
 fn harness_on(app: HaloPdfApp, name: &'static str, bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
@@ -1957,7 +1957,7 @@ fn fields_sharing_a_name_each_show_their_own_formula() {
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1250.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         {
-            let mut app = crate::control::new_app();
+            let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "dup.pdf", None, bytes.clone()).unwrap();
             app

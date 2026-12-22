@@ -207,9 +207,6 @@
         <RegistryValue Root="HKMU" Key="Software\Classes\SystemFileAssociations\.jpx\shell\HaloPDF.CreatePdf\command" Value="&quot;[#HalopdfExe]&quot; --create-images &quot;%1&quot;" Type="string" />
       </Component>
 
-      <Component Id="HalopdfCli">
-        <File Id="HalopdfCliExe" Source="$(var.BinDir)\halopdf-cli.exe" KeyPath="yes" />
-      </Component>
       <!-- The embedded PDF icon's ISC notice and project licences travel with the binaries. -->
       <Component Id="HalopdfDocumentIconLicense">
         <File Id="HalopdfDocumentIconLicenseFile" Source="$(var.BinDir)\LICENSE-document.txt" KeyPath="yes" />

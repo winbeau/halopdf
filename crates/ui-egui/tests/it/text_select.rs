@@ -226,7 +226,7 @@ fn selected_text_copy_command_requires_selection() {
     assert!(h.execute("edit.copy"));
     h.step();
     assert!(copied(&clipboard, "quick"));
-    let mut app = crate::control::new_app();
+    let mut app = crate::support::apps::new_app();
     assert!(!app.execute(&egui::Context::default(), "edit.copy"));
 }
 
