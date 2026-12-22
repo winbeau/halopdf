@@ -86,7 +86,7 @@ fn host_save_delivers_pathless_document_and_preserves_failures() {
     assert!(app.session.get(id).unwrap().dirty);
     assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), None, "unhosted saves still use the browser picker");
     app.host_save = Some(Box::new(|_, _, _| Err("host rejected".into())));
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(Err(save::Unwritten::Told)));
+    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(Err(super::save::Unwritten::Told)));
     assert!(app.session.get(id).unwrap().dirty, "a failed delivery does not mark the document saved");
     let received = Arc::new(Mutex::new(Vec::<(String, Vec<u8>, bool)>::new()));
     let sink = received.clone();

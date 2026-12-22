@@ -597,6 +597,25 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
     })
 }
 
+/// A warning of the renderer's about a document as a whole, in the current language: a sentence looked up whole, or one of
+/// those with a number or a reason in it.
+pub(crate) fn document_warning(text: &str) -> String {
+    const TEMPLATES: [&str; 6] = [
+        "{n} objects of the file could not be read; what they hold is not listed.",
+        "The document structure is larger than inspection reads ({n} MiB); some bookmarks, comments, fields or attachments are not listed.",
+        "Some document structure (bookmarks, comments, fields) could not be read: {n}",
+        "Document structure inspection crashed and was skipped: {n}",
+        "Page labels were skipped: {n}; using physical page numbers.",
+        "Page labels: {n}.",
+    ];
+    let filled = |template: &str| {
+        let (before, after) = template.split_once("{n}")?;
+        let value = text.strip_prefix(before)?.strip_suffix(after)?;
+        Some(fmt(t(template), &[("n", value)]))
+    };
+    TEMPLATES.into_iter().find_map(filled).unwrap_or_else(|| t(text).to_owned())
+}
+
 /// Why a file can't be opened, in the current language. What is wrong with one that is no readable PDF is a wording of
 /// the renderer's, looked up whole.
 pub(crate) fn open_error(error: &halopdf_render::OpenError) -> String {

@@ -231,7 +231,7 @@ pub(super) fn notices(
             false,
         ))
     } else if !info.warnings.is_empty() {
-        Some((IconId::new("triangle-alert"), Tone::Warn, info.warnings[0].clone(), false))
+        Some((IconId::new("triangle-alert"), Tone::Warn, crate::i18n::document_warning(&info.warnings[0]), false))
     } else {
         None
     };

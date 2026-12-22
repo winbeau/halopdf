@@ -128,6 +128,16 @@ ribbon tab	Home	开始
 	{n} comments, links or form fields can't be read and aren't shown.	有 {n} 处注释、链接或表单域无法读取，没有显示。
 	Some comments, links or form fields can't be read and aren't shown.	有些注释、链接或表单域无法读取，没有显示。
 
+	One object of the file could not be read; what it holds is not listed.	文件里有 1 个对象无法读取，其中的内容没有列出。
+	{n} objects of the file could not be read; what they hold is not listed.	文件里有 {n} 个对象无法读取，其中的内容没有列出。
+	The document has too many damaged objects to look for them all; some bookmarks, comments, fields or attachments are not listed.	文档里损坏的对象太多，无法全部查找；有些书签、注释、表单域或附件没有列出。
+	The document structure is larger than inspection reads ({n} MiB); some bookmarks, comments, fields or attachments are not listed.	文档结构超过了检查的上限（{n} MiB）；有些书签、注释、表单域或附件没有列出。
+	This file's last update has no link (/Prev) to its earlier revisions; its pages were found by rebuilding the cross-reference data.	文件的最后一次更新没有指向早先版本的链接（/Prev）；页面是通过重建交叉引用数据找到的。
+	Some document structure (bookmarks, comments, fields) could not be read: {n}	文档的部分结构（书签、注释、表单域）无法读取：{n}
+	Document structure inspection crashed and was skipped: {n}	检查文档结构时出错，已跳过：{n}
+	Page labels: {n}.	页面标签：{n}。
+	Page labels were skipped: {n}; using physical page numbers.	已跳过页面标签：{n}；改用实际页码。
+
 	Some pages can't be read	有页面无法读取
 	{name} has pages that can't be read.	{name} 里有无法读取的页面。
 	The new file will not have them. Saving over the original file keeps them.	新文件里不会有这些页面。直接保存到原文件则会保留它们。

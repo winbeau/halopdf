@@ -383,6 +383,61 @@ fn a_pdf_made_from_several_files_asks_about_each_that_lacks_pages() {
     assert_eq!(whole(&h.state().session.get(active(&h)).unwrap().bytes), 4);
 }
 
+/// The open documents go into the list in the order of their tabs, whether they had to be asked about or not.
+#[test]
+fn adding_open_documents_to_the_merge_list_asks_first() {
+    for (button, files) in [("Combine Without Them", 2), ("Cancel", 1)] {
+        let (mut h, _files) = harness("en", damaged(), Vec::new());
+        let ctx = h.ctx.clone();
+        h.state_mut().open_bytes(&ctx, "sound.pdf", None, pdf_pages(1)).unwrap();
+        h.state_mut().open_merge_dialog();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::Button, "Add open files").click();
+        h.run_steps(4);
+        assert!(asks(&h, "doc.pdf has pages that can't be read.", "The combined file will not have them."), "{button}");
+        // The merge dialog under the question has a Cancel of its own.
+        let question = h.get_by_role_and_label(Role::Dialog, TITLE);
+        question.get_by_role_and_label(Role::Button, button).click();
+        h.run_steps(6);
+        assert!(!asking(&h), "{button}");
+        let list = h.get_by_role_and_label(Role::Dialog, "Combine files");
+        let row = |name: &'static str| list.query_all_by_label_contains(name).map(|node| node.rect().top()).next();
+        assert!(row("sound.pdf").is_some(), "{button}");
+        assert_eq!(row("doc.pdf").is_some(), files == 2, "{button}");
+        if let (Some(first), Some(second)) = (row("doc.pdf"), row("sound.pdf")) {
+            assert!(first < second, "the order of the tabs");
+        }
+    }
+}
+
+/// A file that isn't open is split into files of their own, and stays as it is.
+#[test]
+fn splitting_a_file_that_is_not_open_asks_by_its_name() {
+    let source = Path::new("/scripted/report.pdf");
+    let files = Arc::new(ScriptedFiles::answering([to("/scripted/report.pdf"), to("/scripted/out")]).with_file(source, damaged()));
+    let app_files = files.clone();
+    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::app_with_files(app_files);
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app
+    });
+    let ctx = h.ctx.clone();
+    h.state_mut().open_split(&ctx, false);
+    h.run_steps(4);
+    h.get_all_by_role_and_label(Role::Button, "Browse…").next().unwrap().click();
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "Split").click();
+    h.run_steps(6);
+    assert!(asks(&h, "report.pdf has pages that can't be read.", "The new file will not have them. The original file stays as it is."));
+    let part = Path::new("/scripted/out/report (pages 1-2).pdf");
+    let single = Path::new("/scripted/out/report (page 1).pdf");
+    assert!(files.file(part).is_none() && files.file(single).is_none(), "nothing is written before the answer");
+    answer(&mut h, "Save Without Them");
+    assert!(files.file(part).or_else(|| files.file(single)).is_some(), "the file is split");
+    assert_eq!(files.file(source), Some(damaged()), "the original is as it was");
+}
+
 /// The copies are files of their own, so the originals keep what can't be read.
 #[test]
 fn numbered_copies_are_asked_about_by_name() {
@@ -415,7 +470,9 @@ fn the_question_and_the_notice_are_in_chinese() {
     }
     let (mut h, _files) = harness("zh-hans", file(3, &[1], 4, "/Annots [8 0 R 9 0 R]"), vec![to(COPY)]);
     let notice = "第 1 页后面有 2 页无法读取，没有显示。有 2 处注释、链接或表单域无法读取，没有显示。";
-    assert_eq!(told(&h, "无法读取"), [notice]);
+    assert!(told(&h, "无法读取").iter().any(|text| text == notice), "{:?}", told(&h, "无法读取"));
+    // The renderer's own warning of the same objects.
+    h.get_by_label("文件里有 3 个对象无法读取，其中的内容没有列出。");
     save(&mut h, SaveTarget::As);
     h.get_by_role_and_label(Role::Dialog, "有页面无法读取");
     h.get_by_label_contains("新文件里不会有这些页面。直接保存到原文件则会保留它们。");
