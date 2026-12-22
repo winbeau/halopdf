@@ -183,9 +183,10 @@ pub struct SignView {
     pub field: Option<String>,
 }
 
-/// Where new digital IDs are saved: next to the recovery folder (`…/HaloPDF/Digital IDs`, or
-/// `HaloPDFData/Digital IDs` in portable mode).
-fn id_dir() -> Option<PathBuf> {
+/// Where the desktop app saves new digital IDs: next to the recovery folder (`…/HaloPDF/Digital IDs`,
+/// or `HaloPDFData/Digital IDs` in portable mode). The app takes it through its services.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn platform_id_dir() -> Option<PathBuf> {
     crate::recovery::default_dir().and_then(|d| d.parent().map(|p| p.join("Digital IDs")))
 }
 
@@ -356,7 +357,7 @@ impl HaloPdfApp {
     /// Configure New Digital ID ▸ Create: a self-signed ID saved as a .p12 next to the app data.
     /// Returns its list index.
     fn create_digital_id(&mut self) -> Result<usize, String> {
-        self.create_digital_id_in(id_dir())
+        self.create_digital_id_in(self.id_dir.clone())
     }
 
     /// [`Self::create_digital_id`], saving into `dir` (`None`: there is no folder to save in).
@@ -685,6 +686,40 @@ mod tests {
     /// does. Returns where it was saved.
     fn create_in(dir: &std::path::Path) -> Result<PathBuf, String> {
         let mut app = HaloPdfApp::for_unit_tests();
+        app.sign_draft = Some(new_id_draft());
+        let i = app.create_digital_id_in(Some(dir.to_path_buf()))?;
+        Ok(PathBuf::from(&app.digital_ids[i].path))
+    }
+
+    /// A new digital ID is saved where the app's services say. An app whose services name no
+    /// folder, as a test's, says so: it used to save the private key among the user's own.
+    #[test]
+    fn a_new_digital_id_is_saved_only_where_the_services_say() {
+        use craft::host::Wake;
+        let app = |ids: Option<PathBuf>| {
+            let host = craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).build();
+            let (intake, _) = craft::platform::open::FileIntake::new(Wake::none());
+            let clipboard = craft::platform::clipboard::Clipboard::new(craft::platform::clipboard::EventClipboard::new(|| 0, |_| Ok(0)));
+            let watch = craft::platform::watch::FileWatch::new(Wake::none()).inline();
+            let services = crate::AppServices::new(Wake::none(), clipboard, None, intake, watch).with_id_dir(ids);
+            let mut app = HaloPdfApp::with_host(std::sync::Arc::new(host), services);
+            app.sign_draft = Some(new_id_draft());
+            app
+        };
+        let ids = scratch().join("Digital IDs");
+        let mut named = app(Some(ids.clone()));
+        assert_eq!(named.create_digital_id(), Ok(0));
+        assert_eq!(named.digital_ids[0].path, ids.join("Grace Hopper.p12").to_string_lossy());
+        assert!(ids.join("Grace Hopper.p12").is_file());
+
+        let mut unnamed = app(None);
+        assert_eq!(unnamed.create_digital_id(), Err("There is no folder to save the digital ID in.".into()));
+        assert!(unnamed.digital_ids.is_empty());
+        let _ = std::fs::remove_dir_all(ids.parent().unwrap());
+    }
+
+    /// Configure New Digital ID, filled in for "Grace Hopper".
+    fn new_id_draft() -> SignDraft {
         let mut draft = SignDraft::new(0, None, None, None, &[]);
         // P-256 keeps the test fast.
         let key = KEY_ALGORITHMS.iter().position(|k| k.1 == "p256").unwrap();
@@ -692,9 +727,7 @@ mod tests {
         draft.new_id.key = key;
         draft.new_id.password = "secret12".into();
         draft.new_id.confirm = "secret12".into();
-        app.sign_draft = Some(draft);
-        let i = app.create_digital_id_in(Some(dir.to_path_buf()))?;
-        Ok(PathBuf::from(&app.digital_ids[i].path))
+        draft
     }
 
     #[test]
