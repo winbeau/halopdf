@@ -148,7 +148,7 @@ fn combining_names_the_file_whose_content_cannot_be_read() {
     let source = |range: Option<&str>| -> Vec<CombineSource> {
         vec![("sound.pdf".into(), sound.clone(), None), ("damaged.pdf".into(), damaged.clone(), range.map(Into::into))]
     };
-    let expected = format!("couldn't use damaged.pdf: {APPENDS}");
+    let expected = "couldn't use damaged.pdf: Page 2 has content that can't be read. Leave that page out.";
     let each = |range: Option<&str>| s.combine_each(source(range).into_iter().map(Ok::<_, EditError>)).map(Option::unwrap);
     // The damaged file's pages as two runs of one file.
     let grouped = |second: &str| {
@@ -288,7 +288,7 @@ fn pages_from_another_file_keep_their_damage_or_are_refused() {
                 }
                 Written::Never => {
                     let why = refusal(done);
-                    assert!(why.starts_with("couldn't use b.pdf: Page 2 has content that can't be read."), "{what}: {why}");
+                    assert_eq!(why, "couldn't use b.pdf: Page 2 has content that can't be read. Leave that page out.", "{what}");
                     assert!(!s.get(id).unwrap().dirty, "{what}: the document is as it was");
                 }
             }
@@ -389,7 +389,7 @@ fn an_open_document_with_unsaved_edits_is_not_combined_without_its_damaged_page(
     let (mut s, id) = open(&file(SHAPES[0], CUT));
     s.apply(id, Edit::DeletePages { pages: vec![0] }).unwrap();
     let working = s.get(id).unwrap().bytes.clone();
-    assert_eq!(refusal(s.combine(&[("a.pdf".into(), working)])), format!("couldn't use a.pdf: Page 1 {LEFT_OUT}"));
+    assert_eq!(refusal(s.combine(&[("a.pdf".into(), working)])), "couldn't use a.pdf: Page 1 has content that can't be read. Leave that page out.");
 }
 
 /// A copy that is the original file with the edits appended still has the damaged bytes.

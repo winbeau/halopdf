@@ -174,6 +174,11 @@ pub(crate) fn lost_pages(doc: &halopdf_cos::Document) -> Vec<LostPage> {
     pages.iter().enumerate().filter_map(|(page, p)| Some(LostPage { page, obj: p.obj, loss: reader.contents(&p.dict).lost? })).collect()
 }
 
+/// The first of [`lost_pages`] that is one of `pages` (0-based; `None` for all).
+pub(crate) fn lost_among(doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Option<LostPage> {
+    lost_pages(doc).into_iter().find(|lost| pages.is_none_or(|p| p.contains(&lost.page)))
+}
+
 /// Of [`lost_pages`], those that the document's file lacks already. Quick: nothing is read but the
 /// page tree.
 pub(crate) fn pages_left_out(doc: &halopdf_cos::Document) -> Vec<LostPage> {

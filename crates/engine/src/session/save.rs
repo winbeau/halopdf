@@ -2,7 +2,7 @@ use super::{
     Arc, DocId, Document, EditError, Keys, OpenError, RecoverySnapshot, RenderPool, SaveOptions, Session, SignOptions, StatusCaptions, TrustStore,
     display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
-use crate::page_damage::{Loss, LostPage, lost_pages, pages_left_out, rewritten_in_full, working_file};
+use crate::page_damage::{Loss, LostPage, lost_among, lost_pages, pages_left_out, rewritten_in_full, working_file};
 
 /// [`Session::check_page_content`] for an update of `doc`. One that appends keeps what can't be
 /// read, unless the document is a copy that lacks it already.
@@ -37,7 +37,7 @@ impl Session {
     /// left out of a file written anew, so a page that shows text would be saved blank without a
     /// word. An incremental update keeps the file's own bytes and needs no check.
     pub(crate) fn check_page_content(doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
-        refuse(doc, lost_pages(doc).into_iter().filter(|lost| pages.is_none_or(|p| p.contains(&lost.page))))
+        refuse(doc, lost_among(doc, pages))
     }
 
     /// The bytes to write for Save: an incremental update of the file as opened/last saved,
