@@ -114,7 +114,7 @@ pub struct Actions {
     pub calculate: Calculate,
     /// Events whose script isn't one of the AF calls (HaloPDF doesn't run them).
     pub unsupported: Vec<&'static str>,
-    /// Those scripts' JavaScript, run through [`crate::Scripts`].
+    /// Those scripts' JavaScript, which is kept and not run.
     pub scripts: Scripts,
     /// A date field HaloPDF laid out for an XFA form (`/PCXfaDate true`): text its format doesn't
     /// read is kept and shown as typed rather than refused, as an XFA form keeps it.

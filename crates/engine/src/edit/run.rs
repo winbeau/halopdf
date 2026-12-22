@@ -697,7 +697,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         Edit::SetFieldValue { name, value } => {
             halopdf_forms::set_value(doc, name, value)?;
         }
-        Edit::ApplyScriptChanges { changes } => halopdf_forms::apply_script_changes(doc, changes, &mut halopdf_forms::NoScripts)?,
+        Edit::ApplyScriptChanges { changes } => halopdf_forms::apply_script_changes(doc, changes)?,
         Edit::SetFieldImage { name, image } | Edit::SetFieldImageTarget { name, image, .. } => {
             let object = match edit {
                 Edit::SetFieldImageTarget { object, .. } => Some(*object),
