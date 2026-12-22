@@ -24,9 +24,15 @@
 - 带自定义计算脚本的表单字段不再重算（F3 之后的行为变化）：打开这种文件时有没有告诉用户。
 - 恢复副本在界面线程上写：32 MB 的文件每次约 0.4 秒（调试版），很大的文件编辑中会顿一下。
 - P1（扫描件改字）搬入时要补：斜页和竖排退回老办法时在界面说明；“查找和替换”也走新方法，或说明不走；同一处反复修改时补丁图层层叠加，文件会变大。
+- 打开涂黑确认框时，`redaction_losses` 在界面线程里试算一遍；几千页的文件界面会卡几秒。
+- 显示（hayro）仍会画出相邻对象的内容；对象流里完全空的对象和别的对象共用位置时，先列出的仍会得到对方的内容。
+- 打开完好大文件比 lopdf 时多用约 25 MB 内存，原因没查。
+- 验收程序把“加密码”“涂黑”这两步里的拒绝保存记成失败，应记成拒绝。
 
 ## 界面
 
+- 漏翻的中文：清单和脚本在 `dist/state/untranslated.txt`，界面 339 条、引擎 131 条、组件库 1271 条（组件库没有核对会不会显示）。
+- 组件库自己的测试有 3 个旧失败，不在全量里：`bar::a_disabled_submenu_is_greyed_and_does_not_open`、`collection::drops::a_lists_copy_keys_pick_the_key_that_copies_its_rows`、`buttons::a_ribbons_stacked_buttons_share_one_height_and_one_first_line`。
 - 右侧面板的内容被截断。
 - 快速工具栏用键盘到不了。
 - 功能区标签不切换模式。
@@ -34,6 +40,7 @@
 
 ## 清理
 
+- `deny.toml` 的注释还提到 craft-ai-integrations；`vendor/craft-libs/Cargo.lock` 还列着 vectorcraft 的包。
 - `crates/audit` 已没有入口。
 - 个别注释和 parity 说明还提到 F3 删掉的工具。
 - 没有用到的依赖：`log`（platform）、`egui_extras`（ui-egui）。
