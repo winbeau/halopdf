@@ -110,6 +110,8 @@ pub struct TextEditLayout {
     pub source_rect: [f64; 4],
     pub draft_rect: Option<[f64; 4]>,
     pub overflow: bool,
+    /// Whether the draft lies over other text of the page that the paragraph didn't lie over.
+    pub over_text: bool,
 }
 
 pub fn text_edit_layout(doc: &Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<TextEditLayout, EditError> {
@@ -128,7 +130,7 @@ pub(crate) fn layout_draft(
     style: &BlockStyle,
 ) -> Result<TextEditLayout, EditError> {
     if text == source.editor_text && *style == BlockStyle::default() {
-        return Ok(TextEditLayout { source_rect: source.rect, draft_rect: Some(source.rect), overflow: false });
+        return Ok(TextEditLayout { source_rect: source.rect, draft_rect: Some(source.rect), overflow: false, over_text: false });
     }
     // Subtract the untouched runs by value, rather than by operator offsets: a rewrite may
     // split BT/ET or add font resources. A multiset also handles coincident repeated text.
@@ -143,6 +145,7 @@ pub(crate) fn layout_draft(
     let mut draft = doc.clone();
     rewrite_block_from(&mut draft, page, lines.to_vec(), block, Some(text), style, MAX_TYPE3_GLYPHS)?;
     let mut rect: Option<[f64; 4]> = None;
+    let mut rows = Vec::new();
     for line in text_lines(&draft, page)? {
         if let Some(count) = untouched.get_mut(&key(&line))
             && *count > 0
@@ -160,9 +163,19 @@ pub(crate) fn layout_draft(
                 r[2] = r[2].min(line.ink.iter().map(|i| i[2]).fold(f64::NEG_INFINITY, f64::max));
             }
         }
+        rows.push(r);
         rect = Some(rect.map_or(r, |a| [a[0].min(r[0]), a[1].min(r[1]), a[2].max(r[2]), a[3].max(r[3])]));
     }
     let overflow = rect
         .is_some_and(|r| r[0] < source.rect[0] - 0.5 || r[1] < source.rect[1] - 0.5 || r[2] > source.rect[2] + 0.5 || r[3] > source.rect[3] + 0.5);
-    Ok(TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow })
+    let old: Vec<[f64; 4]> = source.lines.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).collect();
+    let mut others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
+    let over_text = others.any(|other| rows.iter().any(|r| lies_over(*r, other)) && !old.iter().any(|r| lies_over(*r, other)));
+    Ok(TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text })
+}
+
+/// Whether two rows of text cover each other by more than the little that rows set close do.
+fn lies_over(a: [f64; 4], b: [f64; 4]) -> bool {
+    let (width, height) = (a[2].min(b[2]) - a[0].max(b[0]), a[3].min(b[3]) - a[1].max(b[1]));
+    width > 1.0 && height > (a[3] - a[1]).min(b[3] - b[1]) * 0.35
 }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use halopdf_content::Op;
 use halopdf_cos::{Document, Object};
-use halopdf_edit::{Align, BlockStyle, rewrite_block, text_blocks, text_lines};
+use halopdf_edit::{Align, BlockStyle, rewrite_block, text::text_edit_layout, text_blocks, text_lines};
 
 /// A Type 3 font named `name` that shows `chars` with the codes from 1, every one a square.
 fn type3(name: &str, chars: &str) -> Vec<Vec<u8>> {
@@ -204,4 +204,18 @@ fn a_centred_title_stops_at_the_text_beside_it() {
         assert!(((row[0] + row[2]) / 2.0 - centre).abs() < 2.0, "{row:?} around {centre}");
     }
     assert!(rows[0][2] - rows[0][0] > 150.0, "and it uses the room there is: {rows:?}");
+}
+
+/// A title that has to wrap comes to lie over the text below it, which the editor can tell while
+/// the user types.
+#[test]
+fn a_draft_that_runs_over_other_text_is_told() {
+    let doc = page(&format!("{TITLE}{BODY}"), &[]);
+    let over = |text: &str| text_edit_layout(&doc, 0, 0, text, &BlockStyle::default()).unwrap().over_text;
+    assert!(!over("Centred title"), "as it is");
+    assert!(!over("Centred title with quite a few more words"), "on one row it touches nothing");
+    assert!(over("Centred title with quite a few more words and then so many others that no row of this page can hold them all"));
+    // Set close together, the rows of the body touch, and always did.
+    let body = text_blocks(&doc, 0).unwrap().iter().position(|b| b.text.starts_with("Body")).unwrap();
+    assert!(!text_edit_layout(&doc, 0, body, "Body text in fewer words", &BlockStyle::default()).unwrap().over_text);
 }
