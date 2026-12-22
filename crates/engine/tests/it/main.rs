@@ -38,6 +38,7 @@ mod office_export;
 mod office_export_images;
 mod office_import;
 mod optimize_merge;
+mod page_damage;
 mod page_delete_destinations;
 mod page_templates;
 mod print_job;

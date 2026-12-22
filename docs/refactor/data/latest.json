@@ -1,8 +1,8 @@
 {
 "summary": {
-"commit": "958ec8d",
+"commit": "0a8514d",
 "bins": 65,
-"passed": 8007,
+"passed": 8016,
 "failed": 0,
 "ignored": 34
 },
@@ -1677,7 +1677,14 @@
 "printer_marks_boxes::printer_marks_refuse_numbers_out_of_range",
 "printer_marks_boxes::printer_marks_rerun_keeps_trim",
 "printer_marks_boxes::printer_marks_use_the_all_separation",
-"printer_marks_boxes::printer_marks_widen_crop_inside_media"
+"printer_marks_boxes::printer_marks_widen_crop_inside_media",
+"title_edits::a_centred_title_grows_to_both_sides_before_it_wraps",
+"title_edits::a_centred_title_stops_at_the_text_beside_it",
+"title_edits::a_draft_that_runs_over_other_text_is_told",
+"title_edits::a_font_of_another_name_or_of_none_lends_no_characters",
+"title_edits::a_line_in_a_split_font_can_be_justified",
+"title_edits::a_new_size_or_colour_keeps_a_split_font",
+"title_edits::characters_that_stay_keep_the_part_of_a_split_font_they_are_in"
 ],
 "failed": [],
 "ignored": []
@@ -2431,6 +2438,8 @@
 "optimize_merge::fragment_merge_preserves_a_comment_across_content_pieces",
 "optimize_merge::fragment_merge_preserves_explicit_comment_line_endings",
 "optimize_merge::fragment_merge_preserves_split_operands_and_graphics_state",
+"page_damage::a_page_with_content_that_cannot_be_read_is_found",
+"page_damage::pages_that_are_empty_or_untidy_but_whole_are_not_called_damaged",
 "page_delete_destinations::page_delete_handles_deep_destination_trees_with_history_and_reopen",
 "page_delete_destinations::page_delete_handles_sixty_thousand_destinations_with_history_and_reopen",
 "page_templates::pages_from_a_template_are_renamed_or_shared",
