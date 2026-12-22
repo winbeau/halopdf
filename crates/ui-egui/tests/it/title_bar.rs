@@ -282,7 +282,10 @@ fn the_title_bar_is_all_in_chinese() {
     h.run_steps(3);
     h.get_by_label("report.pdf — 已编辑").click();
     h.run_steps(3);
-    let rows: Vec<String> = h.query_all_by_role(Role::MenuItem).filter_map(|row| row.accesskit_node().label()).collect();
+    // The menu bar's titles are not of this menu; they hold their access keys, as in "文件(F)".
+    let menus = h.get_by_role(Role::MenuBar).rect();
+    let rows = h.query_all_by_role(Role::MenuItem).filter(|row| !menus.contains_rect(row.rect()));
+    let rows: Vec<String> = rows.filter_map(|row| row.accesskit_node().label()).collect();
     assert!(rows.contains(&"复制标签页".to_owned()), "the menu of the name is open: {rows:?}");
     texts.extend(rows);
     for text in texts {
