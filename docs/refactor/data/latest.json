@@ -1,8 +1,8 @@
 {
 "summary": {
-"commit": "be1e52f",
-"bins": 65,
-"passed": 8034,
+"commit": "2cbc997",
+"bins": 66,
+"passed": 8043,
 "failed": 0,
 "ignored": 34
 },
@@ -63,6 +63,15 @@
 "ok": [
 "help_prints_usage_and_exits",
 "version_prints_the_version_and_exits"
+],
+"failed": [],
+"ignored": []
+},
+"apps/halopdf::test::recovery": {
+"ok": [
+"part_one_edits_and_crashes",
+"part_two_offers_the_copy",
+"unsaved_changes_survive_a_crash"
 ],
 "failed": [],
 "ignored": []
@@ -6057,6 +6066,7 @@
 "canvas::image_pick::picture_tests::a_slow_page_does_not_hold_up_the_window",
 "canvas::image_pick::picture_tests::another_tool_takes_back_a_click_on_a_page_not_drawn",
 "canvas::image_pick::picture_tests::escape_cancels_a_click_on_a_page_still_being_read",
+"canvas::image_pick::tests::a_picture_is_copied_as_a_file_only_where_the_services_say",
 "canvas::image_pick::tests::clipboard_folder_only_replaces_our_own_copies",
 "canvas::image_pick::tests::copied_image_names_are_recognised",
 "canvas::image_pick::tests::file_names_are_safe",
@@ -6250,6 +6260,10 @@
 "persist::last_view::tests::a_fixed_zoom_round_trips_without_float_noise",
 "persist::recent_check::tests::a_file_opened_while_the_check_is_pending_stays",
 "persist::recent_check::tests::only_a_path_known_to_be_missing_is_gone",
+"persist::recovery::folder_tests::a_portable_copy_keeps_them_in_its_data_folder",
+"persist::recovery::folder_tests::a_settings_folder_named_for_the_run_is_a_profile_of_its_own",
+"persist::recovery::folder_tests::an_ordinary_installation_has_a_recovery_folder",
+"persist::recovery::folder_tests::without_variables_the_copies_go_beside_the_settings",
 "persist::recovery::idle_tests::a_snapshot_that_is_not_a_regular_file_is_refused_at_once",
 "persist::recovery::idle_tests::clean_documents_and_disabled_recovery_do_not_schedule_autosave",
 "persist::recovery::idle_tests::second_edit_after_autosave_schedules_next_deadline_and_updates_snapshot",
@@ -6398,6 +6412,7 @@
 "tools::sign_ui::tests::a_language_change_leaves_documents_without_a_drawn_state_alone",
 "tools::sign_ui::tests::a_new_digital_id_is_not_written_through_a_dangling_link",
 "tools::sign_ui::tests::a_new_digital_id_is_readable_by_its_owner_only",
+"tools::sign_ui::tests::a_new_digital_id_is_saved_only_where_the_services_say",
 "tools::sign_ui::tests::a_new_digital_id_skips_names_already_taken_without_writing_through_them",
 "tools::sign_ui::tests::an_exported_certificate_is_written_inside_the_chosen_folder",
 "tools::sign_ui::tests::appearance_labels_are_translated_or_all_english",

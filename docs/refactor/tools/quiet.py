@@ -9,7 +9,9 @@ rebuilt.
 Before each build the working tree is saved under refs/safety/<task> (snapshot.py).
 Long tasks start only when nobody has touched the computer for five minutes and no other command is waiting: release
 builds, a worktree's first build, and measurements (set HALO_LONG=1 for those: they hold both queues while they run).
-Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
+When the user says not to wait, HALO_NOW=1, or a line with the worktree's path in dist/build-now.txt, lets a first build
+inside it take its turn like any other. Release builds need HALO_NOW=1; measurements always wait.
+A shell line (`sh -c`) that calls cargo queues as a build. Commands that compile nothing, such as `cargo fmt`, do not queue. Fonts, models and translations are not in git: the script points at the main checkout's.
 """
 import fcntl, os, re, shutil, subprocess, sys, time
 
@@ -66,7 +68,9 @@ def prune():
 def seed():
     """Give a worktree without build output a clone of the main checkout's. Timestamps are kept, and each file outside
     our own crates that is the same as in the main checkout gets its timestamp, so cargo reuses what the main checkout
-    built for it; our own crates always build again, since tests embed the path of the crate they were built from."""
+    built for it. A file that differs gets the current time: with an older one, cargo would take the main checkout's
+    build of the other version for this one. Our own crates always build again, since tests embed the path of the crate
+    they were built from."""
     top = out("git", "rev-parse", "--show-toplevel").strip()
     if not top or top == TREE or os.path.exists(top + "/target/debug") or not os.path.isdir(TREE + "/target/debug"):
         return
@@ -79,11 +83,14 @@ def seed():
         return {line.split("\t", 1)[1]: line.split()[1] for line in listed if "\t" in line and line.split("\t", 1)[1] not in dirty}
 
     ours, theirs = blobs(top), blobs(TREE)
-    for path, blob in ours.items():
-        if theirs.get(path) == blob and not path.startswith(OWN):
+    for path in out("git", "-C", top, "ls-files", "-z").split("\0"):
+        if path and not path.startswith(OWN):
             try:
-                st = os.stat(f"{TREE}/{path}")
-                os.utime(f"{top}/{path}", ns=(st.st_atime_ns, st.st_mtime_ns))
+                if path in ours and theirs.get(path) == ours[path]:
+                    st = os.stat(f"{TREE}/{path}")
+                    os.utime(f"{top}/{path}", ns=(st.st_atime_ns, st.st_mtime_ns))
+                else:
+                    os.utime(f"{top}/{path}")
             except OSError:
                 pass
 
@@ -102,6 +109,15 @@ def low_priority():
     except OSError:
         return False
     return bool(top) and any(top == l or top.startswith(l.rstrip("/") + "/") for l in listed)
+
+
+def build_now(top):
+    """Whether the user said not to wait with first builds in this folder (a worktree in dist/build-now.txt, or inside one)."""
+    try:
+        listed = [l.strip().rstrip("/") for l in open(TREE + "/dist/build-now.txt") if l.strip() and not l.startswith("#")]
+    except OSError:
+        return False
+    return any(top == l or top.startswith(l + "/") for l in listed)
 
 
 def waiting(*kinds):
@@ -159,8 +175,8 @@ def long_task(slot, cmd):
     release = any(a in ("--release", "-r", "bench") or re.fullmatch(r"--profile=(release|bench)", a) for a in ours[1:])
     release |= any(a == "--profile" and b in ("release", "bench") for a, b in zip(ours, ours[1:]))
     top = out("git", "rev-parse", "--show-toplevel").strip()
-    first = bool(top) and not os.path.isdir(top + "/target/debug")
-    return MEASURE or slot == "build" and (release or first)
+    first = bool(top) and not os.path.isdir(top + "/target/debug") and not build_now(top)
+    return MEASURE or slot == "build" and (release or first) and os.environ.get("HALO_NOW") != "1"
 
 
 def save_work():
@@ -212,6 +228,12 @@ def run(slot, cmd):
     return rc
 
 
+def compiles(cmd):
+    """Whether the command belongs in the build queue: cargo itself, or a shell line that calls it."""
+    shell = os.path.basename(cmd[0]) in ("sh", "bash", "zsh") and "-c" in cmd
+    return cmd[0] == "cargo" or shell and bool(re.search(r"\bcargo\s+(\+\S+\s+)?(b|build|c|check|clippy|t|test|r|run|bench|install)\b", " ".join(cmd)))
+
+
 def unified(cmd):
     """A development build of chosen crates also selects build-unify, so that all of them compile the dependencies with
     the same features and share one copy (unify.py). Release builds and `cargo run` stay as they are."""
@@ -233,4 +255,4 @@ cmd = unified(cmd)
 if cmd[:2] == ["cargo", "test"] and "--no-run" not in cmd:
     build = cmd[: cmd.index("--")] if "--" in cmd else cmd
     sys.exit(run("build", [*build, "--no-run"]) or run("test", cmd))
-sys.exit(run("build" if cmd[0] == "cargo" else "test", cmd))
+sys.exit(run("build" if compiles(cmd) else "test", cmd))
