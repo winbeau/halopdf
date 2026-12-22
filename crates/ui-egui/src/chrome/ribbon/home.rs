@@ -1,14 +1,17 @@
 //! The Home tab, as Word's: the clipboard, the font, the paragraph, ready-made markup, the tools in hand, and finding.
 
-use craft::behavior::IconId;
-use craft::menu::ribbon::{Gallery, GalleryFace, GalleryItem, SmallRows, small_rows};
+use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
+use craft::menu::ribbon::{Gallery, GalleryFace, GalleryItem, GalleryMore, SmallRows, small_rows};
 use craft::menu::{RibbonGroup, RibbonRow};
 use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
+use craft::ui::contract::{
+    Bind, CollectionEvent, Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
+};
 use craft::ui::layout_components::Row;
 use craft::ui::list::{ThumbAspect, ThumbSize};
 use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape};
 use craft::ui::style::DataColor;
+use craft::ui::tile_grid::{CaptionPlace, GridZoom, Tile, TileGrid};
 use egui::{Color32, Rect, Ui, vec2};
 use halopdf_engine::StampKind;
 
@@ -178,7 +181,7 @@ fn layout(cx: &ContentPainterCx<'_>, text: &str, size: f32, color: Color32) -> c
 }
 
 pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
-    airy_group(row, "home.clipboard", tl!("Clipboard"), "fluent-clipboard-paste", |ui| {
+    airy_group(row, "home.clipboard", tl!("Clipboard"), "fluent-clipboard-paste-24", |ui| {
         let more = ["page.paste", "comment.paste", "create.clipboard"].map(choice).into_iter().collect();
         large(ui, &[Item::split(crate::menus::PASTE, more, tl!("Paste"), ("fluent-clipboard-paste", "fluent-clipboard-paste-24"))]);
         small(
@@ -192,7 +195,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
 
     let none = state.format.is_none().then(format::Shown::off);
     let Some(shown) = state.format.as_ref().or(none.as_ref()) else { return };
-    airy_group(row, "home.font", tl!("Font"), "fluent-text-color", |ui| {
+    airy_group(row, "home.font", tl!("Font"), "fluent-text-color-24", |ui| {
         let mut picks = Vec::new();
         small_rows(ui, SmallRows::Two, |ui| {
             picks.extend(format::font_row(ui, shown, true));
@@ -205,7 +208,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         picks.into_iter().for_each(|pick| actions.send(RibbonAction::Format(pick)));
     });
 
-    airy_group(row, "home.paragraph", tl!("Paragraph"), "fluent-text-paragraph", |ui| {
+    airy_group(row, "home.paragraph", tl!("Paragraph"), "fluent-text-paragraph-24", |ui| {
         let mut picks = Vec::new();
         small_rows(ui, SmallRows::Two, |ui| {
             picks.extend(format::align_buttons(ui, shown));
@@ -214,7 +217,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         picks.into_iter().for_each(|pick| actions.send(RibbonAction::Format(pick)));
     });
 
-    let gallery = RibbonGroup::new("home.markup", tl!("Comments"), IconId::new("fluent-highlight").into()).first_to_shrink();
+    let gallery = RibbonGroup::new("home.markup", tl!("Comments"), IconId::new("fluent-highlight-24").into()).first_to_shrink();
     row.group(gallery, |ui| {
         ui.add_space(6.0);
         Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillHeight).show(ui, |ui, _| {
@@ -225,7 +228,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         ui.add_space(6.0);
     });
 
-    airy_group(row, "home.tools", tl!("Tools"), "fluent-text-edit-style", |ui| {
+    airy_group(row, "home.tools", tl!("Tools"), "fluent-text-edit-style-24", |ui| {
         let edit = ("fluent-text-edit-style", "fluent-text-edit-style-24");
         large(ui, &[Item::tool("edit.edit_text", state.edit_text, tl!("Edit text"), edit).full(tl!("Edit text & images"))]);
         small(
@@ -237,7 +240,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         );
     });
 
-    airy_group(row, "home.find", tl!("Find"), "fluent-search", |ui| {
+    airy_group(row, "home.find", tl!("Find"), "fluent-search-24", |ui| {
         small(
             ui,
             &[
@@ -248,7 +251,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
     });
 }
 
-/// The gallery of ready-made markup; the one picked.
+/// The gallery of ready-made markup, four to a row, and all of it under More; the one picked.
 fn markup_gallery(ui: &mut Ui, in_hand: Option<Markup>) -> Option<Markup> {
     let all = Markup::all();
     let paints: Vec<_> = all.iter().map(|(markup, _)| move |cx: &ContentPainterCx<'_>, rect: Rect| markup.paint(cx, rect)).collect();
@@ -257,6 +260,53 @@ fn markup_gallery(ui: &mut Ui, in_hand: Option<Markup>) -> Option<Markup> {
         .zip(&paints)
         .map(|((markup, name), paint)| GalleryItem { key: *markup, label: (*name).into(), face: GalleryFace::Paint(paint) })
         .collect();
-    let gallery = Gallery::new(tl!("Ready-made comments"), &items, in_hand.as_ref()).tiles(4, 2);
-    gallery.framed().aspect(ThumbAspect::new(3, 2)).thumb(ThumbSize::Medium).show(ui).picked
+    let shape = ThumbAspect::new(3, 2);
+    let mut from_more = None;
+    let mut more = |ui: &mut Ui| {
+        ui.set_width(MORE_WIDTH);
+        let current: Selection<usize> = all.iter().position(|(markup, _)| Some(*markup) == in_hand).map(Selection::single).unwrap_or_default();
+        let grid = TileGrid::<usize>::new(tl!("Ready-made comments")).natural_height(true).zoom(GridZoom::Fixed(MORE_ZOOM));
+        let grid = grid.caption(CaptionPlace::Below).select(SelectMode::Single).selection(Bind::given(current));
+        let out = grid.show_items(ui, &Samples(all.len()), &mut |at, _| match all.get(*at) {
+            Some(&(markup, name)) => Tile::new(name).thumb(shape, move |cx, rect| markup.paint(cx, rect)),
+            None => Tile::new(""),
+        });
+        for event in out.response.events {
+            let at = match event {
+                CollectionEvent::Activate(at) => Some(at),
+                CollectionEvent::Selection(SelectionChange::Set(at)) => at.last().copied(),
+                _ => None,
+            };
+            if let Some((markup, _)) = at.and_then(|at| all.get(at)) {
+                from_more = Some(*markup);
+                craft::ui::runtime::overlay::close_popups(ui.ctx());
+            }
+        }
+    };
+    let gallery = Gallery::new(tl!("Ready-made comments"), &items, in_hand.as_ref()).tiles(4, 2).more(GalleryMore::Body(&mut more));
+    let picked = gallery.framed().aspect(shape).thumb(ThumbSize::Medium).show(ui).picked;
+    picked.or(from_more)
 }
+
+/// The width of the drop-down that holds all of the gallery, and the size of its samples: about those of the ribbon.
+const MORE_WIDTH: f32 = 420.0;
+const MORE_ZOOM: f64 = 0.35;
+
+/// The samples by their place.
+struct Samples(usize);
+
+impl DisplayOrder<usize> for Samples {
+    fn len(&self) -> usize {
+        self.0
+    }
+
+    fn key(&self, at: usize) -> usize {
+        at
+    }
+
+    fn index_of(&self, key: &usize) -> Option<usize> {
+        (*key < self.0).then_some(*key)
+    }
+}
+
+impl ItemSource<usize> for Samples {}

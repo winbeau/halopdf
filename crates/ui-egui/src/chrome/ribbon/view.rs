@@ -6,7 +6,7 @@ use super::items::{Item, large, named, small};
 use super::{airy_group, panel_cmd};
 
 pub(super) fn view_tab(row: &mut RibbonRow<'_>) {
-    airy_group(row, "view.display", tl!("Display"), "fluent-document-one-page", |ui| {
+    airy_group(row, "view.display", tl!("Display"), "fluent-document-one-page-24", |ui| {
         let two = ("fluent-document-one-page-multiple", "fluent-document-one-page-multiple-24");
         let scrolling = ("fluent-dual-screen-vertical-scroll", "fluent-dual-screen-vertical-scroll-24");
         large(
@@ -20,7 +20,7 @@ pub(super) fn view_tab(row: &mut RibbonRow<'_>) {
         );
     });
 
-    airy_group(row, "view.zoom", tl!("Zoom"), "fluent-zoom-in", |ui| {
+    airy_group(row, "view.zoom", tl!("Zoom"), "fluent-zoom-in-24", |ui| {
         large(
             ui,
             &[
@@ -39,7 +39,7 @@ pub(super) fn view_tab(row: &mut RibbonRow<'_>) {
         );
     });
 
-    airy_group(row, "view.panes", tl!("Show"), "fluent-panel-left", |ui| {
+    airy_group(row, "view.panes", tl!("Show"), "fluent-panel-left-24", |ui| {
         let panes = [("bookmarks", tl!("Bookmarks")), ("layers", tl!("Layers")), ("attachments", tl!("Attachments")), ("search", tl!("Search"))];
         let panes = panes.map(|(pane, name)| named(panel_cmd(pane), name)).into_iter().collect();
         let icons = ("fluent-panel-left", "fluent-panel-left-24");
@@ -47,7 +47,7 @@ pub(super) fn view_tab(row: &mut RibbonRow<'_>) {
         small(ui, &[Item::toggle("view.rulers", tl!("Rulers"), ("fluent-ruler", "fluent-ruler"))]);
     });
 
-    airy_group(row, "view.window", tl!("Window"), "fluent-book-open", |ui| {
+    airy_group(row, "view.window", tl!("Window"), "fluent-book-open-24", |ui| {
         large(
             ui,
             &[

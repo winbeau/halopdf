@@ -10,7 +10,7 @@ const SHAPES: [&str; 8] =
     ["comment.line", "comment.arrow", "comment.square", "comment.circle", "comment.polygon", "comment.polyline", "comment.cloud", "comment.ink"];
 
 pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
-    airy_group(row, "insert.pages", tl!("Pages"), "fluent-document-add", |ui| {
+    airy_group(row, "insert.pages", tl!("Pages"), "fluent-document-add-24", |ui| {
         large(
             ui,
             &[
@@ -21,7 +21,7 @@ pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
         );
     });
 
-    airy_group(row, "insert.objects", tl!("Illustrations"), "fluent-image", |ui| {
+    airy_group(row, "insert.objects", tl!("Illustrations"), "fluent-image-24", |ui| {
         let shapes = SHAPES.map(choice).into_iter().collect();
         large(
             ui,
@@ -33,7 +33,7 @@ pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
         );
     });
 
-    airy_group(row, "insert.links", tl!("Links"), "fluent-link", |ui| {
+    airy_group(row, "insert.links", tl!("Links"), "fluent-link-24", |ui| {
         large(ui, &[Item::run("edit.link", tl!("Links"), ("fluent-link", "fluent-link-24"))]);
         small(
             ui,
@@ -44,12 +44,12 @@ pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
         );
     });
 
-    airy_group(row, "insert.comments", tl!("Comments"), "fluent-comment-add", |ui| {
+    airy_group(row, "insert.comments", tl!("Comments"), "fluent-comment-add-24", |ui| {
         let more = ["comment.freetext", "comment.callout", "comment.attach"].map(choice).into_iter().collect();
         large(ui, &[Item::split("comment.note", more, tl!("Comment"), ("fluent-comment-add", "fluent-comment-add-24"))]);
     });
 
-    airy_group(row, "insert.marks", tl!("Header and footer"), "fluent-document-header-footer", |ui| {
+    airy_group(row, "insert.marks", tl!("Header and footer"), "fluent-document-header-footer-24", |ui| {
         let headers = ("fluent-document-header-footer", "fluent-document-header-footer-24");
         large(ui, &[Item::run("edit.header_footer", tl!("Header and footer"), headers)]);
         small(
@@ -71,7 +71,7 @@ pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
         );
     });
 
-    airy_group(row, "insert.sign", tl!("Sign"), "fluent-signature", |ui| {
+    airy_group(row, "insert.sign", tl!("Sign"), "fluent-signature-24", |ui| {
         let initials = vec![choice("sign.fill.initials")];
         large(ui, &[Item::split("sign.fill.signature", initials, tl!("Signature"), ("fluent-signature", "fluent-signature-24"))]);
         small(
