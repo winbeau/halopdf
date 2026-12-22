@@ -352,6 +352,7 @@ fn marks_of_a_recovered_copy_stay_out_of_every_file() {
         s.accept_missing_pages_in(&working);
         files.push(("combine", s.combine(&[("a.pdf".into(), working.clone()), ("b.pdf".into(), other.clone())]).unwrap()));
         let (mut into, dest) = open(&other, None);
+        into.accept_missing_pages_in(&working);
         into.apply(dest, Edit::InsertPagesFrom { name: "a.pdf".into(), bytes: working, pages: None, at: 0, field_conflicts: FieldConflicts::Rename })
             .unwrap();
         files.push(("insert", into.save_bytes(dest).unwrap()));
@@ -407,6 +408,33 @@ fn combining_whole_files_asks_about_each_with_missing_pages() {
     for (what, written) in combine(&s) {
         let pages: &[&str] = if what.starts_with("all") { &["4", "6"] } else { &["4", "6", "Page 1"] };
         assert_complete(what, &written.unwrap(), pages);
+    }
+}
+
+/// Inserting a file whole goes by the same question as combining it. A choice of its pages doesn't.
+#[test]
+fn inserting_a_whole_file_asks_about_its_missing_pages() {
+    let bytes = damaged();
+    let insert = |pages: Option<Vec<usize>>| Edit::InsertPagesFrom {
+        name: "b.pdf".into(),
+        bytes: bytes.clone(),
+        pages,
+        at: 1,
+        field_conflicts: FieldConflicts::Rename,
+    };
+    let batch = |edit: Edit| Edit::Batch { label: "Two".into(), edits: vec![Edit::RotatePages { pages: vec![0], degrees: 90 }, edit] };
+    let why = || Err(EditError::MissingPages(PagesMissing { source: Some("b.pdf".into()), places: vec![missing(1, 2)], ordinary_save_keeps: true }));
+    for whole in [insert(None), insert(Some(vec![0, 1])), batch(insert(None))] {
+        let (mut s, id) = open(&Arc::new(pdf::pages(1, "")), None);
+        assert_eq!(s.apply(id, whole.clone()), why(), "{whole:?}");
+        assert_eq!((shown(&s, id), s.get(id).unwrap().dirty), (vec!["Page 1".to_string()], false), "the document is as it was");
+        s.apply(id, insert(Some(vec![1]))).unwrap();
+        assert_eq!(shown(&s, id), ["Page 1", "6"], "one page of it needs no yes");
+        s.undo(id).unwrap();
+        s.accept_missing_pages_in(&bytes);
+        s.apply(id, whole).unwrap();
+        assert_eq!(shown(&s, id), ["Page 1", "4", "6"]);
+        assert_clean("inserted", &s.save_full_bytes(id).unwrap());
     }
 }
 

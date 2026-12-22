@@ -68,8 +68,8 @@ impl Session {
         }
     }
 
-    /// [`Self::accept_missing_pages`] for a file to combine: `source` is the bytes it is combined
-    /// from, the same allocation.
+    /// [`Self::accept_missing_pages`] for a file to combine, or to insert whole: `source` is the
+    /// bytes it is read from, the same allocation.
     pub fn accept_missing_pages_in(&mut self, source: &Arc<Vec<u8>>) {
         self.accepted_sources.retain(|known| known.strong_count() > 0);
         self.accepted_sources.push(Arc::downgrade(source));

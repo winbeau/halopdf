@@ -2,7 +2,7 @@ use super::{
     AddedContent, Edit, EditError, ImageEdit, NewAnnotation, Shape, a11y, copy_image, embed_image, fit_picture, mark_source, measure, unrestricted,
 };
 use crate::SourceProblem;
-use crate::sources::{check_source, comment_source, import_pdf_comments};
+use crate::sources::{check_source, check_whole_source, comment_source, import_pdf_comments};
 use halopdf_content::Matrix;
 
 /// Whether the opening password allows an edit (§7.6.4.2, Table 22).
@@ -271,6 +271,8 @@ pub(crate) struct EditCtx {
     /// What [`Edit::PrepareText`] prepared, repaired and left grouped, for
     /// [`Session::prepare_text`](crate::Session::prepare_text).
     pub(crate) prepared: Option<halopdf_edit::text::forms::Preparation>,
+    /// The session's files whose missing pages the user agreed to go without.
+    pub(crate) accepted_sources: Vec<std::sync::Weak<Vec<u8>>>,
 }
 
 impl EditCtx {
@@ -298,6 +300,7 @@ impl EditCtx {
             redaction_elsewhere: None,
             redaction_identification: halopdf_redact::Identification::default(),
             prepared: None,
+            accepted_sources: Vec::new(),
         }
     }
 
@@ -531,6 +534,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
                 None => (0..halopdf_organize::page_count(&src)?).collect(),
             };
             check_source(name, &src, Some(&pages))?;
+            check_whole_source(name, &src, Some(&pages), bytes, &cx.accepted_sources)?;
             // The file's bookmarks come along under one named after it, as in Combine Files.
             let title = std::path::Path::new(name).file_stem().map_or_else(|| name.clone(), |s| s.to_string_lossy().into_owned());
             let outcome = halopdf_organize::insert_file_pages(doc, &src, &title, &pages, *at, *field_conflicts)?;

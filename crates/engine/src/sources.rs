@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::page_damage::lost_among;
+use crate::page_damage::{check_whole, lost_among};
 use crate::{EditError, SourceProblem};
 
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
@@ -56,6 +56,19 @@ pub(crate) fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Optio
         Some(lost) => Err(EditError::Source(format!("{name}: Page {} has content that can't be read. Leave that page out.", lost.page + 1))),
         None => Ok(()),
     }
+}
+
+/// Refuses the file `name`, read from `bytes`, when `pages` are all it has and more of it are missing,
+/// unless `accepted` has it ([`crate::Session::accept_missing_pages_in`]).
+pub(crate) fn check_whole_source(
+    name: &str,
+    doc: &halopdf_cos::Document,
+    pages: Option<&[usize]>,
+    bytes: &Arc<Vec<u8>>,
+    accepted: &[std::sync::Weak<Vec<u8>>],
+) -> Result<(), EditError> {
+    let accepted = accepted.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes)));
+    if accepted { Ok(()) } else { check_whole(Some(name), doc, pages) }
 }
 
 /// Import the comments of `src` onto the pages of `doc` with the same numbers.

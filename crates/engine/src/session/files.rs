@@ -4,7 +4,7 @@ use super::{
     open_source_with, optimize, print, print_layer_states, print_raster, set_default_layer_state, source_kind, writable, write_full,
 };
 use crate::page_damage::check_whole;
-use crate::sources::check_source;
+use crate::sources::{check_source, check_whole_source};
 
 /// Why printer's marks were refused for a print that goes as pictures.
 const MARKS_AS_PICTURES: &str = "printer marks print with the pages as they are, not as pictures: leave out as_image and app-managed colour (a document that allows only low-resolution printing always prints as pictures)";
@@ -610,8 +610,7 @@ impl Session {
     /// [`check_source`] for a file to combine, read from `bytes`, and [`check_whole`].
     fn check_combined(&self, name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>, bytes: &Arc<Vec<u8>>) -> Result<(), EditError> {
         check_source(name, doc, pages)?;
-        let accepted = self.accepted_sources.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes)));
-        if accepted { Ok(()) } else { check_whole(Some(name), doc, pages) }
+        check_whole_source(name, doc, pages, bytes, &self.accepted_sources)
     }
 
     fn cos(&self, id: DocId) -> Result<&halopdf_cos::Document, EditError> {
