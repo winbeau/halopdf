@@ -1,0 +1,257 @@
+//! The base components of the Word-for-Mac look (U1, docs/refactor/35-office-ui.md) under HaloPDF's theme: a large
+//! split button's arrow beside its icon opens the menu while the rest runs the button, the stepper of a number field
+//! steps it, two-tone icons take the theme's fill tokens (the disabled one while disabled), keyboard focus shows in
+//! the accent, untitled ribbon groups keep their names for assistive technology, and a dialog takes Enter as its
+//! default button and Escape as Cancel.
+
+use craft::behavior::IconId;
+use craft::menu::{Ribbon, RibbonGroup, RibbonTab};
+use craft::theme::ModeChoice;
+use craft::theme::variant::Variant;
+use craft::ui::buttons::{Arrangement, Button, SplitButton};
+use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use craft::ui::dialog::Dialog;
+use craft::ui::display::{Icon, Text};
+use craft::ui::primitives::{AppIcons, IconSpec, IconTone, register_app_icons};
+use craft::ui::runtime::overlay::CloseReason;
+use craft::ui::sections::{DialogRole, FooterButton};
+use craft::ui::text::NumberField;
+use egui::accesskit::Role;
+use egui::{Color32, Pos2, Rect, Ui};
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable};
+
+/// A thin ring: the outline layer, which leaves the middle empty.
+const RING: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1"><circle cx="12" cy="12" r="11"/></svg>"##;
+/// A full square: the fill layer, which alone covers the middle.
+const SQUARE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#000"/></svg>"##;
+
+/// A two-tone icon whose middle shows only its fill layer, in the plain and the warm tone.
+static TWO_TONE: AppIcons = AppIcons::new("office-look-test", None, &[("office-look-blue", RING), ("office-look-warm", RING)])
+    .with_fills(&[("office-look-blue", IconTone::Fill, SQUARE), ("office-look-warm", IconTone::Warm, SQUARE)]);
+
+/// A component bench under HaloPDF's root values in `mode`: `body` draws into the central panel each pass.
+struct Bench<S> {
+    mode: ModeChoice,
+    state: S,
+    body: fn(&mut Ui, &mut S),
+}
+
+impl<S> eframe::App for Bench<S> {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, _raw: &mut egui::RawInput) {
+        let mode = self.mode;
+        craft::ui::shell::embed::before_input(ctx, |_| craft::ui::runtime::frame::FrameInput::new(halopdf_ui_egui::app_root_env(mode)));
+    }
+
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        craft::ui::shell::embed::logic(ctx, || craft::ui::shell::embed::CloseDecision::Close);
+    }
+
+    fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        craft::ui::shell::embed::before_ui(ui.ctx(), frame);
+        egui::CentralPanel::default().show(ui, |ui| (self.body)(ui, &mut self.state));
+    }
+}
+
+fn bench<S: 'static>(mode: ModeChoice, state: S, body: fn(&mut Ui, &mut S)) -> Harness<'static, Bench<S>> {
+    register_app_icons(&TWO_TONE);
+    let mut h = Harness::builder().with_size(egui::vec2(640.0, 420.0)).with_pixels_per_point(2.0).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        Bench { mode, state, body }
+    });
+    h.run_steps(4);
+    h
+}
+
+/// A press and release at `at`.
+fn click_at<S>(h: &mut Harness<'static, Bench<S>>, at: Pos2) {
+    h.hover_at(at);
+    h.run_steps(1);
+    h.drag_at(at);
+    h.run_steps(1);
+    h.drop_at(at);
+    h.run_steps(3);
+}
+
+/// The colour of the rendered pixel at `at` (points), at the bench's two pixels per point.
+fn pixel(image: &image::RgbaImage, at: Pos2) -> Color32 {
+    let [r, g, b, a] = image.get_pixel((at.x * 2.0).round() as u32, (at.y * 2.0).round() as u32).0;
+    Color32::from_rgba_unmultiplied(r, g, b, a)
+}
+
+/// Whether two colours match within a rounding step per channel.
+fn near(a: Color32, b: Color32) -> bool {
+    a.to_array().iter().zip(b.to_array()).all(|(x, y)| x.abs_diff(y) <= 3)
+}
+
+#[derive(Default)]
+struct SplitState {
+    arrangement: Option<Arrangement>,
+    clicked: usize,
+}
+
+fn split(ui: &mut Ui, state: &mut SplitState) {
+    let entries = [Entry::new(1u8, "As Word"), Entry::new(2u8, "As image")];
+    let out = SplitButton::new("Convert", &entries)
+        .arrow_label("More conversions")
+        .icon(IconId::new("office-look-blue"))
+        .arrangement(state.arrangement.unwrap_or(Arrangement::Stacked))
+        .show(ui);
+    if out.response.clicked() {
+        state.clicked += 1;
+    }
+}
+
+#[test]
+fn a_large_split_button_opens_its_menu_from_the_arrow_beside_its_icon_and_runs_from_the_rest() {
+    let mut h = bench(ModeChoice::Light, SplitState::default(), split);
+    let rect = h.get_by_label("Convert").rect();
+    // The label under the icon belongs to the body: it runs the button and opens nothing.
+    click_at(&mut h, Pos2::new(rect.center().x, rect.bottom() - 4.0));
+    assert_eq!(h.state().state.clicked, 1, "the body runs the button");
+    assert!(h.query_by_label("As Word").is_none(), "the body opens no menu");
+    // The arrow stands right of the icon, in the icon's band at the top: it opens the menu and is no click of the
+    // body.
+    click_at(&mut h, Pos2::new(rect.right() - 3.0, rect.top() + 8.0));
+    assert!(h.query_by_label("As Word").is_some(), "the arrow opens the menu");
+    assert_eq!(h.state().state.clicked, 1, "the arrow does not run the button");
+}
+
+#[test]
+fn an_inline_split_button_s_arrow_opens_its_menu_without_running_the_button() {
+    let mut h = bench(ModeChoice::Light, SplitState { arrangement: Some(Arrangement::Inline), clicked: 0 }, split);
+    let rect = h.get_by_label("Convert").rect();
+    click_at(&mut h, Pos2::new(rect.right() - 3.0, rect.center().y));
+    assert!(h.query_by_label("As Word").is_some(), "the arrow at the end opens the menu");
+    assert_eq!(h.state().state.clicked, 0, "the arrow does not run the button");
+}
+
+#[test]
+fn the_stepper_of_a_number_field_steps_it_up_and_down() {
+    let mut h = bench(ModeChoice::Light, Some(5.0), |ui, value| {
+        NumberField::new("Copies", Bind::bound(value)).range(1.0..=99.0).steppers(true).show(ui);
+    });
+    let field = h.get_by_role_and_label(Role::SpinButton, "Copies").rect();
+    // The stepper is the field's last adornment: its upper half steps up, its lower half down.
+    let x = field.right() - 12.0;
+    click_at(&mut h, Pos2::new(x, field.center().y - 3.0));
+    assert_eq!(h.state().state, Some(6.0), "the upper half steps up");
+    click_at(&mut h, Pos2::new(x, field.center().y + 3.0));
+    click_at(&mut h, Pos2::new(x, field.center().y + 3.0));
+    assert_eq!(h.state().state, Some(4.0), "the lower half steps down");
+}
+
+/// Two-tone icons, labelled so they are in the tree: blue enabled, blue disabled, warm enabled.
+fn icons(ui: &mut Ui, _: &mut ()) {
+    ui.horizontal(|ui| {
+        Icon::new(IconSpec::svg(IconId::new("office-look-blue"))).label("Blue").show(ui);
+        Icon::new(IconSpec::svg(IconId::new("office-look-blue"))).label("Blue off").enabled(false).show(ui);
+        Icon::new(IconSpec::svg(IconId::new("office-look-warm"))).label("Warm").show(ui);
+    });
+}
+
+/// The middle of the icon labelled `label`, rendered.
+fn middle(h: &mut Harness<'static, Bench<()>>, image: &image::RgbaImage, label: &str) -> Color32 {
+    pixel(image, h.get_by_label(label).rect().center())
+}
+
+#[test]
+fn two_tone_icons_fill_in_the_theme_s_tone_and_in_the_disabled_fill_while_disabled() {
+    let _gpu = crate::gpu();
+    for (mode, blue, warm, off) in [
+        (ModeChoice::Light, Color32::from_rgb(0xa9, 0xcb, 0xf2), Color32::from_rgb(0xf7, 0xc8, 0x79), Color32::from_rgb(0xe4, 0xe4, 0xe8)),
+        (ModeChoice::Dark, Color32::from_rgb(0x2f, 0x5f, 0x97), Color32::from_rgb(0x9a, 0x6a, 0x1e), Color32::from_rgb(0x38, 0x38, 0x3d)),
+    ] {
+        let mut h = bench(mode, (), icons);
+        let image = h.render().expect("the bench renders");
+        let (shown_blue, shown_off, shown_warm) =
+            (middle(&mut h, &image, "Blue"), middle(&mut h, &image, "Blue off"), middle(&mut h, &image, "Warm"));
+        assert!(near(shown_blue, blue), "{mode:?}: the fill reads icon.fill, got {shown_blue:?}");
+        assert!(near(shown_warm, warm), "{mode:?}: the warm fill reads icon.fill_warm, got {shown_warm:?}");
+        assert!(near(shown_off, off), "{mode:?}: a disabled icon's fill reads icon.fill_disabled, got {shown_off:?}");
+    }
+}
+
+/// The pixels of `area` that read as the accent: red well above green and blue.
+fn accent_pixels(image: &image::RgbaImage, area: Rect) -> usize {
+    let (x0, y0) = ((area.min.x * 2.0).max(0.0) as u32, (area.min.y * 2.0).max(0.0) as u32);
+    let (x1, y1) = (((area.max.x * 2.0) as u32).min(image.width()), ((area.max.y * 2.0) as u32).min(image.height()));
+    (y0..y1)
+        .flat_map(|y| (x0..x1).map(move |x| (x, y)))
+        .filter(|(x, y)| {
+            let [r, g, b, _] = image.get_pixel(*x, *y).0;
+            r > 150 && u16::from(g) + 60 < u16::from(r) && u16::from(b) + 60 < u16::from(r)
+        })
+        .count()
+}
+
+#[test]
+fn keyboard_focus_rings_a_plain_button_in_the_accent() {
+    let _gpu = crate::gpu();
+    let mut h = bench(ModeChoice::Light, (), |ui, _| {
+        Button::new("Plain").variant(Variant::SECONDARY).show(ui);
+    });
+    let area = h.get_by_role_and_label(Role::Button, "Plain").rect().expand(4.0);
+    let before = accent_pixels(&h.render().expect("the bench renders"), area);
+    assert_eq!(before, 0, "a plain button without focus shows no accent");
+    h.key_press(egui::Key::Tab);
+    h.run_steps(3);
+    assert!(h.get_by_role_and_label(Role::Button, "Plain").is_focused(), "Tab focuses the button");
+    let after = accent_pixels(&h.render().expect("the bench renders"), area);
+    assert!(after > 20, "the focused button shows an accent ring, {after} accent pixels");
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+struct OnlyTab;
+
+#[test]
+fn untitled_ribbon_groups_keep_their_names_for_assistive_technology() {
+    let h = bench(ModeChoice::Light, (), |ui, _| {
+        let tabs = [RibbonTab::new(OnlyTab, "Home")];
+        Ribbon::new("Tools", &tabs, Bind::given(OnlyTab)).look(halopdf_ui_egui::RIBBON_LOOK).show(ui, |row, _| {
+            row.group(RibbonGroup::new("bench.clipboard", "Clipboard tools", IconId::new("office-look-blue").into()), |ui| {
+                Button::new("Paste").icon(IconId::new("office-look-blue")).arrangement(Arrangement::Stacked).show(ui);
+            });
+        });
+    });
+    let named: Vec<Role> = h.query_all_by_label("Clipboard tools").map(|node| node.accesskit_node().role()).collect();
+    assert!(!named.is_empty(), "the group is named for assistive technology");
+    assert!(!named.contains(&Role::Label), "the group shows no title text: {named:?}");
+    assert!(h.query_by_role_and_label(Role::Button, "Paste").is_some(), "its buttons stay in the tree by name");
+}
+
+#[derive(Default)]
+struct DialogState {
+    open: bool,
+    closed: Option<CloseReason>,
+    picked: Option<usize>,
+}
+
+fn dialog(ui: &mut Ui, state: &mut DialogState) {
+    let out = Dialog::new("Page size")
+        .opened(Bind::bound(&mut state.open))
+        .buttons([FooterButton::new("Cancel", DialogRole::Cancel), FooterButton::new("Apply", DialogRole::Accept)])
+        .show(ui, |ui, _| {
+            Text::new("Fit the pages to Letter.").show(ui);
+        });
+    state.closed = state.closed.or(out.output.closed);
+    state.picked = state.picked.or(out.output.picked);
+}
+
+#[test]
+fn a_dialog_takes_enter_as_its_default_button_and_escape_as_cancel() {
+    let mut h = bench(ModeChoice::Light, DialogState { open: true, ..DialogState::default() }, dialog);
+    assert!(h.query_by_role_and_label(Role::Button, "Apply").is_some(), "the default button is named");
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert_eq!(h.state().state.closed, Some(CloseReason::Activated), "Enter runs the default button");
+    assert_eq!(h.state().state.picked, Some(1), "Enter picks Apply");
+    assert!(!h.state().state.open);
+
+    let mut h = bench(ModeChoice::Light, DialogState { open: true, ..DialogState::default() }, dialog);
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    assert_eq!(h.state().state.closed, Some(CloseReason::Escape), "Escape cancels");
+    assert_eq!(h.state().state.picked, None, "Escape picks no button");
+    assert!(!h.state().state.open);
+}

@@ -10,7 +10,7 @@ use crate::primitives::{IconSpec, PaintShape, RuleKind};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Corners, FocusLook, IconLook, RuleLook, RuleWidth, Stateful, StyleColor, StyleCx, SurfaceLook, TextLook};
-use craft_behavior::{Flow, HitLevel, HitPriority, Metrics, NavMove, PartKey, Sense, Value};
+use craft_behavior::{Flow, HitLevel, HitPriority, Metrics, NavMove, PartKey, PressPhase, Sense, Value};
 use craft_theme::{
     States, Variant,
     variant::{Emphasis, Tone},
@@ -300,8 +300,14 @@ impl<T: Value + 'static> Component for SplitButton<'_, T> {
         draw.rule_with(&divider, Pos2::new(x, cx.rect.top() + inset), Pos2::new(x, cx.rect.bottom() - inset));
     }
 
+    /// The main part's response: a click released on the arrow opens the menu and is no click of the main part, so
+    /// it is taken out of the response the caller runs the action from.
     fn finish(self, cx: Cx<'_, Self>) -> SplitOutput<T> {
-        SplitOutput { response: cx.response.clone(), chosen: self.chosen, hover: cx.hover() }
+        let mut response = cx.response.clone();
+        if cx.part_if_declared(ARROW).is_some_and(|arrow| matches!(arrow.press.phase, PressPhase::Release { .. })) {
+            response.flags.remove(egui::response::Flags::CLICKED);
+        }
+        SplitOutput { response, chosen: self.chosen, hover: cx.hover() }
     }
 }
 
