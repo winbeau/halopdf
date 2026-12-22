@@ -17,7 +17,11 @@ const SCALE: f64 = 150.0 / 72.0;
 const BASES: [f64; 2] = [80.0, 118.0];
 
 fn glyph(c: char) -> halopdf_fonts::GlyphOutline {
-    halopdf_fonts::glyph_at(halopdf_fonts::INTER_REGULAR, 0, &[], c).unwrap()
+    if let Ok(glyph) = halopdf_fonts::glyph_at(halopdf_fonts::INTER_REGULAR, 0, &[], c) {
+        return glyph;
+    }
+    let chinese = halopdf_fonts::CRAFT_FONTS.iter().find(|f| f.family == "LXGW WenKai Lite").expect("the build embeds craft-fonts (CRAFT_FONTS_DIR)");
+    halopdf_fonts::glyph_at(chinese.bytes, 0, &[], c).unwrap()
 }
 
 /// How a page is printed and read.
@@ -296,6 +300,37 @@ fn an_edited_scan_stays_text_over_a_scan() {
     s.undo(id).unwrap();
     s.undo(id).unwrap();
     assert_eq!(shown(&s, id), before);
+}
+
+/// What a user does with a scanned certificate: change a word, save, open the file again, change it
+/// once more and take that back.
+#[test]
+fn a_chinese_scan_is_edited_saved_and_edited_again() {
+    let (heading, line) = ("全国程序设计大赛获奖名单", "程序设计竞赛参赛证书");
+    let (mut s, id, before) = scan([heading, line]);
+    let says = |s: &Session, id: DocId, line: &str| {
+        let blocks: Vec<String> = s.get(id).unwrap().text_blocks(0).into_iter().map(|b| b.text).collect();
+        assert_eq!(blocks.concat(), format!("{heading}{line}"));
+        assert_eq!(page_texts(s, id)[0].split_whitespace().collect::<String>(), format!("{heading}{line}"));
+    };
+    says(&s, id, line);
+    retype(&mut s, id, "参赛", "获奖");
+    let (after, wanted) = (shown(&s, id), printed([heading, "程序设计竞赛获奖证书"]).0);
+    let off = apart(&after, &wanted, 0..SIZE.1) / apart(&before, &wanted, 0..SIZE.1);
+    assert!(off < 0.15, "{off} off");
+    says(&s, id, "程序设计竞赛获奖证书");
+
+    let mut again = Session::new();
+    let id = again.open("again.pdf", None, s.save_bytes(id).unwrap(), None).unwrap();
+    assert_eq!(shown(&again, id), after);
+    says(&again, id, "程序设计竞赛获奖证书");
+    retype(&mut again, id, "获奖证书", "参赛证书");
+    says(&again, id, line);
+    let (left, change) = (apart(&shown(&again, id), &before, 0..SIZE.1), apart(&after, &before, 0..SIZE.1));
+    assert!(left * 5.0 < change, "{left} from the first page, where the edit changed {change}");
+    again.undo(id).unwrap();
+    assert_eq!(shown(&again, id), after);
+    says(&again, id, "程序设计竞赛获奖证书");
 }
 
 #[test]

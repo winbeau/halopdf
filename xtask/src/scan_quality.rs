@@ -208,7 +208,8 @@ fn shown(bytes: &Arc<Vec<u8>>, ppi: f64) -> Result<Page> {
 struct Recognized {
     bytes: Arc<Vec<u8>>,
     block: usize,
-    /// The paragraph with the word changed.
+    /// The paragraph, and the same with the word changed.
+    text: String,
     draft: String,
 }
 
@@ -219,19 +220,18 @@ fn recognize(bytes: &Arc<Vec<u8>>, (_, old, new): Words) -> Result<Recognized> {
     let blocks = session.get(id).context("the sample")?.text_blocks(0);
     let found = blocks.iter().enumerate().find(|(_, b)| b.editor_text.contains(old));
     let (block, text) = found.with_context(|| format!("no {old} was read, but {:?}", blocks.iter().map(|b| &b.text).collect::<Vec<_>>()))?;
-    Ok(Recognized { bytes, block, draft: text.editor_text.replace(old, new) })
+    Ok(Recognized { bytes, block, text: text.editor_text.clone(), draft: text.editor_text.replace(old, new) })
 }
 
-/// Checks that the saved page now says `draft`, word for word.
-fn says(session: &Session, id: DocId, draft: &str) -> Result<()> {
+/// The paragraph that says `line`, word for word. An error when none does.
+fn says(session: &Session, id: DocId, line: &str) -> Result<usize> {
     let blocks = session.get(id).context("the sample")?.text_blocks(0);
-    if blocks.iter().any(|b| b.invisible && b.text == draft) {
-        return Ok(());
-    }
-    bail!("the page should say {draft:?}, but says {:?}", blocks.iter().map(|b| &b.text).collect::<Vec<_>>())
+    let found = blocks.iter().position(|b| b.invisible && b.text == line);
+    found.with_context(|| format!("the page should say {line:?}, but says {:?}", blocks.iter().map(|b| &b.text).collect::<Vec<_>>()))
 }
 
 /// Change the word as a user does, and give the page and how long it took from opening to saving.
+/// Then open the saved file, change the word back and undo that, which has to work as well.
 fn edited(read: &Recognized, ppi: f64) -> Result<(Page, f64)> {
     let start = Instant::now();
     let (mut session, id) = open(&read.bytes)?;
@@ -241,9 +241,17 @@ fn edited(read: &Recognized, ppi: f64) -> Result<(Page, f64)> {
     if session.get(id).context("the sample")?.text_blocks(0).iter().any(|b| !b.invisible) {
         bail!("the change was written as plain text over the scan");
     }
-    let (session, id) = open(&bytes)?;
+    let page = shown(&bytes, ppi)?;
+    let (mut session, id) = open(&bytes)?;
+    let block = says(&session, id, &read.draft)?;
+    session.apply(id, Edit::EditTextBlock { page: 0, block, text: read.text.clone(), style: Default::default() })?;
+    says(&session, id, &read.text)?;
+    session.undo(id)?;
     says(&session, id, &read.draft)?;
-    Ok((shown(&bytes, ppi)?, took))
+    if shown(&session.save_bytes(id)?, ppi)? != page {
+        bail!("undoing a second change doesn't give the first one's page");
+    }
+    Ok((page, took))
 }
 
 /// The page with the letters of the line alone, and with those of the rest of the page.
