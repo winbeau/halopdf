@@ -1,4 +1,5 @@
-//! Keep the shared reader pinned while preserving the app-owned inspector boundary.
+//! Keep the shared reader pinned, and lopdf out of the dependency graph (inspection reads through
+//! the document model).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -26,12 +27,12 @@ pub fn run(root: &Path) -> Result<(), String> {
         return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr)));
     }
     let metadata: Value = serde_json::from_slice(&output.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
-    validate(root, &metadata)?;
-    println!("PDF reader: craft-pdf and Hayro packages pinned to {SHARED_REV}; local lopdf inspector retained");
+    validate(&metadata)?;
+    println!("PDF reader: craft-pdf and Hayro packages pinned to {SHARED_REV}; no lopdf");
     Ok(())
 }
 
-fn validate(root: &Path, metadata: &Value) -> Result<(), String> {
+fn validate(metadata: &Value) -> Result<(), String> {
     let packages = metadata.get("packages").and_then(Value::as_array).ok_or("cargo metadata has no packages")?;
     let one_package = |name: &str| -> Result<&Value, String> {
         let matches: Vec<_> = packages.iter().filter(|p| p.get("name").and_then(Value::as_str) == Some(name)).collect();
@@ -47,13 +48,8 @@ fn validate(root: &Path, metadata: &Value) -> Result<(), String> {
             return Err(format!("{name}: expected {version} from {source}; got {package}"));
         }
     }
-    let inspector = one_package("lopdf")?;
-    let manifest = root.join("vendor/lopdf/Cargo.toml");
-    if inspector.get("version").and_then(Value::as_str) != Some("0.45.0")
-        || inspector.get("source") != Some(&Value::Null)
-        || inspector.get("manifest_path").and_then(Value::as_str).map(Path::new) != Some(manifest.as_path())
-    {
-        return Err("lopdf: expected the existing local vendor/lopdf inspector at version 0.45.0".into());
+    if packages.iter().any(|p| p.get("name").and_then(Value::as_str) == Some("lopdf")) {
+        return Err("lopdf: removed (T1); inspection reads through halopdf-cos".into());
     }
     let nodes = metadata.get("resolve").and_then(|r| r.get("nodes")).and_then(Value::as_array).ok_or("cargo metadata has no resolved nodes")?;
     let shared_id = one_package("craft-pdf")?.get("id").and_then(Value::as_str).ok_or("craft-pdf has no package id")?;
