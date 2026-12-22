@@ -829,6 +829,7 @@ impl HaloPdfApp {
             Edit::InsertPagesFrom { name: clip.name.clone(), bytes: clip.bytes.clone(), pages: Some(clip.pages.clone()), at, field_conflicts },
         ) {
             self.views[i].select_pages(&(at..at + count).collect::<Vec<_>>());
+            self.tell_signatures_left(crate::workflows::left_signatures::in_file(&clip.bytes, None, |_| Some(clip.pages)));
         }
     }
 

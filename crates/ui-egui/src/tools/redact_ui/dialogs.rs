@@ -17,7 +17,7 @@ use craft::ui::runtime::env::UnitKind;
 use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
-use halopdf_engine::{Edit, OverlayFont, REDACT_PATTERNS, REDACTION_CODE_SETS, RedactPattern, Rgb};
+use halopdf_engine::{Edit, OverlayFont, REDACT_PATTERNS, REDACTION_CODE_SETS, RedactPattern, RedactionLosses, Rgb};
 
 use super::{HiddenDraft, RedactPrefs, SearchDraft, SearchMode};
 use crate::comments::colours::{self, RecentColours};
@@ -277,9 +277,73 @@ pub(crate) fn show_search(app: &mut HaloPdfApp, ui: &mut Ui) {
     }
 }
 
-/// Opens the Apply redactions prompt; `prompts_pass` routes a Proceed to `finish_apply`.
+/// Most form field names the Apply redactions prompt lists; the rest are counted.
+const LOST_FIELD_NAMES: usize = 5;
+
+/// Most characters of one form field's name the prompt shows.
+const LOST_FIELD_NAME_CHARS: usize = 40;
+
+/// The first names of the form fields that go, on one line whatever the file put into them.
+fn lost_field_names(fields: &[String]) -> String {
+    let shown = fields.iter().take(LOST_FIELD_NAMES).map(|name| {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        if name.is_empty() { tl!("(no name)").to_string() } else { crate::dialogs::shorten_middle(&name, LOST_FIELD_NAME_CHARS) }
+    });
+    let shown = shown.collect::<Vec<_>>().join(", ");
+    match fields.len().saturating_sub(LOST_FIELD_NAMES) {
+        0 => shown,
+        more => format!("{shown} {}", crate::i18n::fmt(tl!("and {n} more"), &[("n", &more.to_string())])),
+    }
+}
+
+/// What applying the marks removes beyond what they cover: one line for each kind there is any of.
+fn loss_lines(losses: &RedactionLosses) -> Vec<String> {
+    use crate::i18n::trn;
+    let lang = crate::i18n::current();
+    let mut lines = Vec::new();
+    if losses.comments > 0 {
+        lines.push(trn(lang, losses.comments as u64, "{n} comment", "{n} comments, counting the replies to them"));
+    }
+    if losses.links > 0 {
+        lines.push(trn(lang, losses.links as u64, "{n} link", "{n} links"));
+    }
+    if !losses.fields.is_empty() {
+        let line = trn(
+            lang,
+            losses.fields.len() as u64,
+            "{n} form field, with its value, on every page: {names}",
+            "{n} form fields, with their values, on every page: {names}",
+        );
+        lines.push(crate::i18n::fmt(&line, &[("names", &lost_field_names(&losses.fields))]));
+    }
+    if losses.pictures > 0 {
+        lines.push(trn(lang, losses.pictures as u64, "{n} whole picture, because it can't be cut", "{n} whole pictures, because they can't be cut"));
+    }
+    if losses.drawings > 0 {
+        lines.push(trn(
+            lang,
+            losses.drawings as u64,
+            "{n} drawing that loses something beside the marks",
+            "{n} drawings that lose something beside the marks",
+        ));
+    }
+    lines
+}
+
+/// Opens the Apply redactions prompt; `prompts_pass` routes a Proceed to `finish_apply`. What goes beyond what the
+/// marks cover is worked out once, here, by trying them on a copy; when that fails, applying them would too, so the
+/// reason is told instead of asking.
 pub(crate) fn open_apply(app: &mut HaloPdfApp) {
-    let marks = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(0, |d| d.redaction_marks());
+    let Some((_, id)) = app.active_ids() else { return };
+    let marks = app.session.get(id).map_or(0, |d| d.redaction_marks());
+    let losses = match app.session.redaction_losses(id) {
+        Ok(losses) => losses,
+        Err(e) => {
+            let label = crate::i18n::edit_label(&Edit::ApplyRedactions { pages: None }.label());
+            app.notify_fmt("{label} failed: {e}", &[("label", &label), ("e", &e.to_string())]);
+            return;
+        }
+    };
     let message = if marks == 1 {
         tl!("You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.").to_string()
     } else {
@@ -290,8 +354,14 @@ pub(crate) fn open_apply(app: &mut HaloPdfApp) {
             &[("n", &marks.to_string())],
         )
     };
-    let prompt = StandardPrompt::custom(message)
-        .title(tl!("Apply redactions"))
+    let mut prompt = StandardPrompt::custom(message).title(tl!("Apply redactions"));
+    if !losses.is_empty() {
+        prompt = prompt.paragraph(tl!("More than the marks cover is removed:"));
+        for line in loss_lines(&losses) {
+            prompt = prompt.paragraph(format!("• {line}"));
+        }
+    }
+    let prompt = prompt
         .paragraph(tl!("Save the document afterwards: saving rewrites the whole file so no trace of the removed content stays in it."))
         .button(PromptChoice::Proceed, tl!("Apply"))
         .button(PromptChoice::Cancel, tl!("Cancel"))

@@ -283,6 +283,36 @@ pub struct EdgeColors {
     pub dark: Rgba,
 }
 
+/// The fills of controls: a plain push button's, a light shade on the panel with no edge, as a document app's dialog
+/// buttons, and the well of a field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ControlColors {
+    /// The well of a text field, a number field and a pop-up button, and a check box or radio button that is off.
+    pub well: Rgba,
+    /// A plain button at rest.
+    pub fill: Rgba,
+    /// Under the pointer.
+    pub fill_hover: Rgba,
+    /// While pressed.
+    pub fill_pressed: Rgba,
+}
+
+/// The fill layer of a two-tone icon, under its outline: the shade a family of commands is marked with. The outline
+/// reads in the icon's ink.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct IconColors {
+    /// The usual fill: a pale blue.
+    pub fill: Rgba,
+    /// Commands that add or pass: green.
+    pub fill_good: Rgba,
+    /// Headers and footers, favourites, opening and highlighting: orange.
+    pub fill_warm: Rgba,
+    /// Commands that delete or clear: red.
+    pub fill_bad: Rgba,
+    /// Every fill of a disabled icon.
+    pub fill_disabled: Rgba,
+}
+
 /// Every semantic colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ColorTokens {
@@ -306,6 +336,10 @@ pub struct ColorTokens {
     pub caption: CaptionColors,
     /// Bevel colours.
     pub edge: EdgeColors,
+    /// Plain push buttons.
+    pub control: ControlColors,
+    /// The fill layers of two-tone icons.
+    pub icon: IconColors,
 }
 
 impl ColorTokens {
@@ -380,6 +414,8 @@ impl ColorTokens {
             },
             caption: CaptionColors { close_hover: c, close_pressed: c, close_text: c, disc: c, inactive: c, pressed: c },
             edge: EdgeColors { light: c, dark: c },
+            control: ControlColors { well: c, fill: c, fill_hover: c, fill_pressed: c },
+            icon: IconColors { fill: c, fill_good: c, fill_warm: c, fill_bad: c, fill_disabled: c },
         }
     }
 }
@@ -640,6 +676,24 @@ color_tokens! {
     EdgeLight = "edge.light" => edge.light;
     /// `edge.dark`
     EdgeDark = "edge.dark" => edge.dark;
+    /// `control.well`
+    ControlWell = "control.well" => control.well;
+    /// `control.fill`
+    ControlFill = "control.fill" => control.fill;
+    /// `control.fill_hover`
+    ControlFillHover = "control.fill_hover" => control.fill_hover;
+    /// `control.fill_pressed`
+    ControlFillPressed = "control.fill_pressed" => control.fill_pressed;
+    /// `icon.fill`
+    IconFill = "icon.fill" => icon.fill;
+    /// `icon.fill_good`
+    IconFillGood = "icon.fill_good" => icon.fill_good;
+    /// `icon.fill_warm`
+    IconFillWarm = "icon.fill_warm" => icon.fill_warm;
+    /// `icon.fill_bad`
+    IconFillBad = "icon.fill_bad" => icon.fill_bad;
+    /// `icon.fill_disabled`
+    IconFillDisabled = "icon.fill_disabled" => icon.fill_disabled;
 }
 
 impl ColorToken {

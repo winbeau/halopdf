@@ -17,6 +17,8 @@ use halopdf_engine::ocr::{MergeStrategy, OcrSettings};
 use halopdf_engine::{Session, export};
 use halopdf_ui_egui::HaloPdfApp;
 
+mod support;
+
 /// Build a one-page PDF that is only a picture of a sentence (as a scanner would produce),
 /// recognize it with the engines named in `settings` and open the OCR Verify screen on the
 /// result — the same path the review tests use, with a real recognition behind it. The toolbar
@@ -92,7 +94,7 @@ fn main() -> Result<(), String> {
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
-        let mut app = HaloPdfApp::new(&cc.egui_ctx);
+        let mut app = support::app(&cc.egui_ctx);
         if ocr_verify {
             if let Err(e) = load_ocr_verify(&mut app) {
                 eprintln!("shot: --ocr-verify: {e}");
@@ -115,16 +117,18 @@ fn main() -> Result<(), String> {
             let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             app.recent.push(halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0 });
         }
-        for command in &runs {
-            if !app.execute(&cc.egui_ctx, command) {
-                eprintln!("shot: --run {command}: the command did not run");
-            }
-        }
         app
     });
     // Let fonts install, layout settle and background renders arrive.
     let start = Instant::now();
     harness.run_steps(4);
+    // Once the interface is drawn: a dialog is worded in the language of the last pass.
+    for command in &runs {
+        let ctx = harness.ctx.clone();
+        if !harness.state_mut().execute(&ctx, command) {
+            eprintln!("shot: --run {command}: the command did not run");
+        }
+    }
     while start.elapsed() < Duration::from_secs(20) {
         harness.run_steps(2);
         if !harness.state().render_pending() {

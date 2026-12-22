@@ -1260,7 +1260,8 @@ fn editor_session(
     let background_ready = session.text_background.ready(page, block) && !invisible;
     // The measured extent of this paragraph's draft: a click straight from another paragraph
     // opens this one after the frame's measuring, which was the other one's.
-    let draft_rect = session.text_background.draft_rect_for(page, block).map(|r| xf.user_rect(info, page, r.map(|v| v as f32)));
+    let draft = session.text_background.draft_for(page, block);
+    let draft_rect = draft.and_then(|draft| draft.rect).map(|r| xf.user_rect(info, page, r.map(|v| v as f32)));
     // The editor draws on its page only, as the page itself does: a paragraph running past the
     // page's edge (a converter relying on the page clip) must not cover the next page or the
     // tool bars (#3061).
@@ -1308,6 +1309,9 @@ fn editor_session(
     if ed.has_changes() {
         ParagraphText::new(origin, Arc::clone(&galley), text_color).show_at(ui, page_clip);
     }
+    if draft.is_some_and(|draft| draft.over_text) {
+        over_text_note(ui, live, geo.viewport);
+    }
     let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
     session.text_background.remember(&xf, page, block, galley, origin, text_color);
     match ended {
@@ -1321,6 +1325,27 @@ fn editor_session(
         }
         Some(_) => take_paragraph_edit(session),
     }
+}
+
+/// Says beside the edit box `live` that its text runs over other text: under the box, or over it where the view
+/// ends. It takes no press and no key from the editor.
+fn over_text_note(ui: &mut egui::Ui, live: Rect, viewport: Rect) {
+    use craft::theme::variant::Tone;
+    use craft::ui::notices::{Notice, NoticeLayout};
+    /// Between the box and the note, and the least height it needs under the box, in points.
+    const GAP: f32 = 6.0;
+    const ROOM: f32 = 48.0;
+    let left = live.left().clamp(viewport.left(), viewport.right());
+    let (rect, layout) = if live.bottom() + ROOM <= viewport.bottom() {
+        let top = pos2(left, live.bottom() + GAP);
+        (Rect::from_min_max(top, viewport.max), egui::Layout::top_down(egui::Align::Min))
+    } else {
+        let bottom = pos2(viewport.right(), (live.top() - GAP).clamp(viewport.top(), viewport.bottom()));
+        (Rect::from_min_max(pos2(left, viewport.top()), bottom), egui::Layout::bottom_up(egui::Align::Min))
+    };
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout).sense(egui::Sense::hover()), |ui| {
+        Notice::new(Tone::Warn, tl!("This text runs over the text below or beside it.")).layout(NoticeLayout::Card).show(ui);
+    });
 }
 
 /// Close the paragraph and keep its draft available for restoration if applying the edit fails.

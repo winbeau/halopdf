@@ -316,7 +316,18 @@ fn tools_dock_rect(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
             _ => None,
         })
         .min_by(|a, b| a.width().total_cmp(&b.width()))
-        .expect("the Tools dock surface around its header and first row")
+        .unwrap_or_else(|| {
+            let around: Vec<egui::Rect> = h
+                .output()
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    egui::Shape::Rect(shape) if shape.rect.contains_rect(header) => Some(shape.rect),
+                    _ => None,
+                })
+                .collect();
+            panic!("the Tools dock surface around its header {header:?} and first row {first:?}; around the header: {around:?}")
+        })
 }
 
 /// The framework paints scrollbar parts, so find the narrow, rounded vertical bar on the end of the dock.
@@ -360,9 +371,9 @@ fn wheel_down_tools(h: &mut Harness<'static, HaloPdfApp>, over: egui::Pos2, dist
 
 #[test]
 fn short_tools_dock_wheel_reaches_view_more_and_the_last_tool() {
-    // The ribbon and the status bar take 249 points of the window, so 360 leaves the dock 111, not even its header and
-    // a row to scroll; 510 leaves the 261 points a 360-point window gave it before.
-    let mut h = tools_dock(510.0);
+    // The ribbon and the status bar take 231 points of the window, so 360 leaves the dock 129, too short for a turn of
+    // twice its height to reach the end of the list; 492 leaves the 261 points a 360-point window gave it before.
+    let mut h = tools_dock(492.0);
     let dock = tools_dock_rect(&h);
     let header = h.get_by_label("Close All tools").rect();
     let row = tool_row(&h, "Export a PDF").rect();

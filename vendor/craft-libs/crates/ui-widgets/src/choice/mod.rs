@@ -50,12 +50,12 @@ fn quiet_mark(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::st
     craft_theme::Stateful::new(cx.color(cx.tokens.color.text.on_strong))
 }
 
-/// The fill of a check box, radio button or switch track while off: the sunken well, the state layer's press fill while
+/// The fill of a check box, radio button or switch track while off: a field's well, the state layer's press fill while
 /// pressed, and the panel while disabled, so a disabled off control is an empty frame.
 fn well(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
     use craft_theme::{Stateful, States};
     let colors = &cx.tokens.color;
-    let (well, pressed, disabled) = (cx.color(colors.surface.sunken), cx.color(colors.state.pressed), cx.color(colors.state.disabled_fill));
+    let (well, pressed, disabled) = (cx.color(colors.control.well), cx.color(colors.state.pressed), cx.color(colors.state.disabled_fill));
     Stateful::new(well).off(States::new(well, well, pressed, disabled))
 }
 
@@ -78,13 +78,13 @@ fn mark(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::S
 }
 
 /// The outline of a check box, radio button or switch track: `text.faint`, moved only as far as it needs to be
-/// identifiable on the sunken fill and on the panel and raised surfaces; `text.muted` under the pointer.
+/// identifiable on the well and on the panel and raised surfaces; `text.muted` under the pointer.
 fn outline(cx: &crate::style::StyleCx<'_>) -> craft_theme::Stateful<crate::style::StyleColor> {
     use craft_theme::{Contrast, Stateful, States};
     let colors = &cx.tokens.color;
     let high = cx.contrast() == Contrast::High;
     let rest =
-        cx.color(craft_theme::identifiable_outline(colors.text.faint, colors.surface.sunken, &[colors.surface.panel, colors.surface.raised], high));
+        cx.color(craft_theme::identifiable_outline(colors.text.faint, colors.control.well, &[colors.surface.panel, colors.surface.raised], high));
     let (muted, disabled) = (cx.color(colors.text.muted), cx.color(colors.text.disabled));
     Stateful::new(rest).off(States::new(rest, muted, muted, disabled))
 }

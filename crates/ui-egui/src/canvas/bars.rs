@@ -5,6 +5,7 @@ use craft::ui::contract::Show as _;
 use craft::ui::notices::{Notice as Bar, NoticeAction, NoticeIcon, NoticeLayout};
 
 use super::{DocView, Pos2, Rect, SnapshotKind};
+use crate::workflows::page_damage::DamagedPages;
 
 /// Whether `p` lies in the bottom-left quadrant of `area`, where the page size shows (#1855).
 pub(super) fn in_size_hint_zone(area: Rect, p: Pos2) -> bool {
@@ -73,13 +74,14 @@ pub(super) struct NoticeFlags {
 }
 
 /// The notices above the pages, one after another: a file changed on disk first, then what a historical
-/// snapshot is, then pages cut at the renderer's limits, then the offer to lock a signature just
+/// snapshot is, then damaged pages, then pages cut at the renderer's limits, then the offer to lock a signature just
 /// placed, then the signature status bar, security, forms, warnings and the scripts HaloPDF doesn't run. None in full screen.
 #[allow(clippy::cognitive_complexity)]
 pub(super) fn notices(
     view: &mut DocView,
     doc: &halopdf_engine::Document,
     flags: NoticeFlags,
+    damaged: Option<&mut DamagedPages>,
     signed: Option<(&'static str, Tone, &str, String, String)>,
     ui: &mut egui::Ui,
 ) -> Option<Notice> {
@@ -126,6 +128,10 @@ pub(super) fn notices(
         if out.action == Some(0) {
             return Some(Notice::Close);
         }
+    }
+    // Content the file has lost is told whatever else there is to say: the bars below can't replace it.
+    if let Some(damaged) = damaged.filter(|damaged| damaged.untold()) {
+        damaged_pages_bar(view, damaged, ui);
     }
     // Content cut at the renderer's limits (#623): what is missing is not visible, so the page
     // is named in a bar of its own, which the signature, form and security bars below can't
@@ -275,6 +281,24 @@ pub(super) fn notices(
         view.session.highlight_fields = !view.session.highlight_fields;
         Notice::FieldHighlights(view.session.highlight_fields)
     }))
+}
+
+/// The bar naming the pages whose content can't be read, with a button to go to each page it names.
+fn damaged_pages_bar(view: &mut DocView, damaged: &mut DamagedPages, ui: &mut egui::Ui) {
+    let named: Vec<usize> = damaged.named().collect();
+    let mut notice = bar(Tone::Warn, IconId::new("triangle-alert"), damaged.message()).dismiss();
+    for (at, page) in named.iter().enumerate() {
+        // The first is the bar's main button, which its wording tells from the shorter ones after it.
+        let label = if at == 0 { tl!("Go to page {p}") } else { tl!("Page {p}") };
+        notice = notice.action(NoticeAction::new(crate::i18n::fmt(label, &[("p", &(page + 1).to_string())])));
+    }
+    let out = notice.show(ui);
+    if out.dismissed {
+        damaged.closed = true;
+    }
+    if let Some(page) = out.action.and_then(|action| named.get(action)) {
+        view.go_to_page(*page);
+    }
 }
 
 /// The notice naming the pages whose content was cut at the renderer's limits (#623).

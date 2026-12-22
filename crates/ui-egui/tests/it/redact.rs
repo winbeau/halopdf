@@ -2,6 +2,7 @@
 //! confirmation and Clear all.
 
 use crate::support::AppHarness as _;
+use crate::support::fixtures::{pdf_of, stream};
 use std::sync::Arc;
 
 use craft::host::{Picked, ScriptedFiles};
@@ -108,6 +109,155 @@ fn marking_applying_and_clearing() {
     let doc = s.session.get(s.views[0].id).unwrap();
     assert_eq!((doc.redaction_marks(), doc.can_undo()), (0, Some("Apply redactions")));
     assert!(doc.form.is_empty(), "the whole page was redacted, fields included");
+}
+
+/// A 300 × 200 page with a highlight, a reply to it far away, a link, a picture in a format that can't be cleared in
+/// part, a broad line and a text field for each of `fields`, the first of them beside the highlight and the others in
+/// a row at the top. `marks` are the rectangles of its redaction marks.
+fn busy_page(fields: &[&str], marks: &[[u32; 4]]) -> Vec<u8> {
+    let page_content = stream("", b"q 100 0 0 60 100 120 cm /Im Do Q 12 w 20 60 m 280 60 l S");
+    let picture =
+        stream("/Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /JPXDecode", b"\0\0\0\x0CjP  ");
+    marked_page(page_content, picture, fields, marks)
+}
+
+fn marked_page(content: Vec<u8>, picture: Vec<u8>, fields: &[&str], marks: &[[u32; 4]]) -> Vec<u8> {
+    let mut annotations: Vec<Vec<u8>> = vec![
+        b"<< /Type /Annot /Subtype /Highlight /Rect [20 20 80 30] /QuadPoints [20 30 80 30 20 20 80 20] /Contents (too high) >>".to_vec(),
+        b"<< /Type /Annot /Subtype /Text /Rect [270 180 290 200] /IRT 6 0 R /Contents (agreed) >>".to_vec(),
+        b"<< /Type /Annot /Subtype /Link /Rect [30 20 60 30] /A << /S /URI /URI (https://example.org) >> >>".to_vec(),
+    ];
+    let first_field = 6 + annotations.len();
+    for (i, name) in fields.iter().enumerate() {
+        let rect = if i == 0 { "60 20 120 32".to_string() } else { format!("{} 185 {} 195", 10 * i, 10 * i + 8) };
+        annotations.push(format!("<< /Type /Annot /Subtype /Widget /FT /Tx /T ({name}) /V (Lee) /Rect [{rect}] >>").into_bytes());
+    }
+    for [x0, y0, x1, y1] in marks {
+        annotations.push(
+            format!("<< /Type /Annot /Subtype /Redact /Rect [{x0} {y0} {x1} {y1}] /QuadPoints [{x0} {y1} {x1} {y1} {x0} {y0} {x1} {y0}] >>")
+                .into_bytes(),
+        );
+    }
+    let refs = |range: std::ops::Range<usize>| range.map(|n| format!("{n} 0 R")).collect::<Vec<_>>().join(" ");
+    let (all, fields) = (refs(6..6 + annotations.len()), refs(first_field..first_field + fields.len()));
+    let mut objs = vec![
+        format!("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [{fields}] >> >>").into_bytes(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 200] >>".to_vec(),
+        format!("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Im 5 0 R >> >> /Annots [{all}] >>").into_bytes(),
+        content,
+        picture,
+    ];
+    objs.append(&mut annotations);
+    pdf_of(&objs)
+}
+
+fn harness_on(bytes: Vec<u8>) -> Harness<'static, HaloPdfApp> {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "busy.pdf", None, bytes).unwrap();
+        app
+    });
+    crate::support::settle(&mut h);
+    h
+}
+
+const LEAD: &str = "More than the marks cover is removed:";
+const SAVE_AFTERWARDS: &str = "Save the document afterwards: saving rewrites the whole file so no trace of the removed content stays in it.";
+
+/// The texts of the open prompt that name something the marks take beyond what they cover, in order.
+fn told_losses(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
+    let mut lines: Vec<(f32, String)> = h
+        .query_all_by(|n| n.role() == Role::Label && n.value().is_some_and(|v| v == LEAD || v.starts_with("• ")))
+        .map(|n| (n.rect().min.y, n.value().unwrap_or_default()))
+        .collect();
+    lines.sort_by(|a, b| a.0.total_cmp(&b.0));
+    lines.into_iter().map(|(_, text)| text).collect()
+}
+
+/// Applying a mark takes a comment, a link, a form field and some pictures and drawings with it although it only
+/// touches them: the prompt says which and how many before anything goes, and Cancel leaves everything as it was.
+#[test]
+fn the_apply_prompt_tells_what_goes_beyond_the_marks() {
+    // Over a corner of the highlight, the link and the first field; the middle of the line; a corner of the picture.
+    let marked = busy_page(&["applicant", "date"], &[[50, 22, 70, 28], [140, 50, 160, 62], [90, 110, 120, 140]]);
+    let mut h = harness_on(marked);
+    let id = h.state().views[0].id;
+    let before = h.state().session.get(id).unwrap().bytes.clone();
+    assert_eq!(marks(&h), 3);
+    assert!(h.execute("redact.apply"));
+    h.run_steps(3);
+    let expected = [
+        LEAD,
+        "• 2 comments, counting the replies to them",
+        "• 1 link",
+        "• 1 form field, with its value, on every page: applicant",
+        "• 1 whole picture, because it can't be cut",
+        "• 1 drawing that loses something beside the marks",
+    ];
+    assert_eq!(told_losses(&h), expected);
+    // Between the question and what to do afterwards.
+    let question = "You are about to apply 3 redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.";
+    let (question, lead) = (h.get_by_label(question).rect(), h.get_by_label(LEAD).rect());
+    let (last, afterwards) = (h.get_by_label(expected[5]).rect(), h.get_by_label(SAVE_AFTERWARDS).rect());
+    assert!(question.max.y <= lead.min.y && last.max.y <= afterwards.min.y, "{question:?} {lead:?} {last:?} {afterwards:?}");
+
+    h.get_by_label("Cancel").click();
+    h.run_steps(4);
+    assert!(h.query_by_label("Apply").is_none(), "Cancel closes the prompt");
+    let s = h.state();
+    let doc = s.session.get(id).unwrap();
+    assert_eq!((doc.redaction_marks(), doc.form.len(), doc.can_undo(), doc.dirty), (3, 2, None, false));
+    assert!(Arc::ptr_eq(&doc.bytes, &before), "the document is the one that was opened");
+}
+
+/// A form can lose any number of fields: the prompt names five and counts the rest, and a name keeps to its line
+/// whatever the file put into it.
+#[test]
+fn the_apply_prompt_names_five_fields_and_counts_the_rest() {
+    let long = "a".repeat(200);
+    let names = ["applicant", "first\\nsecond", &long, "date", "city", "phone", "country"];
+    let mut h = harness_on(busy_page(&names, &[[0, 15, 290, 199]]));
+    assert!(h.execute("redact.apply"));
+    h.run_steps(3);
+    let told = told_losses(&h);
+    let fields = told.iter().find(|line| line.contains("form field")).expect("the fields are told");
+    let start = "• 7 form fields, with their values, on every page: applicant, first second, aaa";
+    assert!(fields.starts_with(start) && fields.ends_with("aaa, date, city and 2 more"), "{fields}");
+    assert!(fields.contains('…') && fields.chars().count() < 200, "a long name is shortened: {fields}");
+}
+
+/// Marks that take nothing but what they cover are asked about as before.
+#[test]
+fn the_apply_prompt_without_losses_reads_as_before() {
+    let mut h = harness_on(busy_page(&["applicant"], &[[10, 100, 40, 140]]));
+    assert!(h.execute("redact.apply"));
+    h.run_steps(3);
+    h.get_by_label("You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.");
+    h.get_by_label(SAVE_AFTERWARDS);
+    assert_eq!(told_losses(&h), Vec::<String>::new());
+    h.get_by_label("Apply").click();
+    h.run_steps(4);
+    assert_eq!(marks(&h), 0);
+}
+
+/// Where the marks can't be applied, the reason is told at once, as applying them tells it, and nothing is asked.
+#[test]
+fn marks_that_cannot_be_applied_are_refused_before_the_prompt() {
+    let broken = stream("/Filter /FlateDecode", b"this is not deflated data");
+    let mut h = harness_on(marked_page(broken, stream("", b""), &["applicant"], &[[10, 100, 40, 140]]));
+    let id = h.state().views[0].id;
+    let reason = h.state().session.redaction_losses(id).expect_err("the page can't be read").to_string();
+    assert!(h.execute("redact.apply"));
+    h.run_steps(3);
+    assert!(h.query_by_label("Apply").is_none(), "there is nothing to ask");
+    let told = latest_notice(&h);
+    assert_eq!(told, format!("Apply redactions failed: {reason}"));
+    let ctx_h = h.ctx.clone();
+    assert!(!h.state_mut().apply_edit(&ctx_h, halopdf_engine::Edit::ApplyRedactions { pages: None }));
+    h.run_steps(3);
+    assert_eq!(latest_notice(&h), told, "applying them says the same");
 }
 
 /// After Apply redactions, Save asks where instead of writing over the opened file, as Acrobat

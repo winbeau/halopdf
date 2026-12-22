@@ -141,7 +141,7 @@ impl HaloPdfApp {
             }
             Err(e) => {
                 let name = self.session.get(id).map(|d| d.name.clone()).unwrap_or_default();
-                self.notify_fmt("Couldn't reload {name}: {e}", &[("name", &name), ("e", &e.to_string())]);
+                self.notify_fmt("Couldn't reload {name}: {e}", &[("name", &name), ("e", &crate::i18n::open_error(&e))]);
             }
         }
     }

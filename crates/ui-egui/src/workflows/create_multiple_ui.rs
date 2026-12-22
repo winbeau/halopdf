@@ -89,7 +89,7 @@ impl HaloPdfApp {
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
     {
-        let (mut refused, mut converted) = (Vec::new(), 0usize);
+        let (mut refused, mut converted, mut signed) = (Vec::new(), 0usize, false);
         let mut files = files.into_iter();
         let session = &self.session;
         let sources = std::iter::from_fn(|| {
@@ -98,6 +98,7 @@ impl HaloPdfApp {
                     Ok((name, bytes)) => match session.convert_to_pdf_inline(&name, &Arc::new(bytes)) {
                         Ok((_, pdf)) => {
                             converted += 1;
+                            signed |= crate::workflows::left_signatures::in_file(&pdf, None, |_| None);
                             return Some(Ok((stem(&name).to_string(), pdf, None)));
                         }
                         Err(_) => refused.push(name),
@@ -129,6 +130,7 @@ impl HaloPdfApp {
         };
         let before = self.views.len();
         self.open_created("Combined.pdf", bytes, &message);
+        self.tell_signatures_left(signed);
         if self.views.len() > before
             && let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
         {

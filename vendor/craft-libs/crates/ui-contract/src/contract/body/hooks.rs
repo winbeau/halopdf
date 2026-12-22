@@ -1095,7 +1095,7 @@ impl BodyHooks<'_> {
         // and claims no room in a parent flow.
         let real = !ui.is_sizing_pass();
         let regions = self.regions(props, inner, pad, room, rtl, self.measured_sizes(), real).below(core.content_rect.min.y + band);
-        let surface_slot = SurfaceSlot::reserve(ui, matches!(props.mount, Mount::Layer(_)));
+        let surface_slot = SurfaceSlot::reserve(ui, if matches!(props.mount, Mount::Layer(_)) { ctx.content_rect() } else { core.around });
         let band_slot = ui.painter().add(Shape::Noop);
         let window = window_instance(props, id).filter(|window| *window != id);
         if real {

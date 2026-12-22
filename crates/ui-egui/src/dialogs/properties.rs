@@ -411,6 +411,9 @@ impl HaloPdfApp {
         if !repairs.is_empty() {
             rows.push(PropertyRow::value(tl!("Repair log").to_string(), repairs.join("\n")));
         }
+        if let Some(pages) = self.damaged_pages.get(&doc.id).and_then(crate::workflows::page_damage::DamagedPages::listed) {
+            rows.push(value("Damaged pages", pages));
+        }
         rows
     }
 }

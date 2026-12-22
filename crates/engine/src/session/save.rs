@@ -1,9 +1,68 @@
+use std::collections::HashSet;
+
+use halopdf_cos::{Object, XrefEntry};
+
 use super::{
     Arc, DocId, Document, EditError, Keys, OpenError, RecoverySnapshot, RenderPool, SaveOptions, Session, SignOptions, StatusCaptions, TrustStore,
     display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
 
+/// Whether [`write_incremental`] would write `doc` out in full: it has no cross-reference chain to
+/// append to, or its old bytes may not stay in the file.
+fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
+    doc.reconstructed() || doc.encryption_changed() || doc.full_save_required()
+}
+
+/// [`Session::check_page_content`] for an update of `doc`, when it would be a full rewrite.
+fn check_update(doc: &halopdf_cos::Document) -> Result<(), EditError> {
+    if rewritten_in_full(doc) { Session::check_page_content(doc, None) } else { Ok(()) }
+}
+
+/// [`write_incremental`] after [`check_update`].
+fn update(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, EditError> {
+    check_update(doc)?;
+    write_incremental(doc, opts).map_err(|e| EditError::Write(e.to_string()))
+}
+
 impl Session {
+    /// Refuses to write `doc` out in full, or to copy `pages` of it (0-based; `None` for all) into
+    /// a new file, when one of those pages has content that can't be read. What can't be read is
+    /// left out of a file written anew, so a page that shows text would be saved blank without a
+    /// word. An incremental update keeps the file's own bytes and needs no check.
+    ///
+    /// Pages are checked for content kept in an object stream: a `/Contents`, or a piece of it,
+    /// that is a member which can't be read. The page view may still draw such a page, because it
+    /// reads on into the next member. Other damaged content is not refused yet.
+    pub(crate) fn check_page_content(doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
+        let unreadable = |o: &Object| {
+            let mut next = o.as_ref();
+            for _ in 0..32 {
+                let Some(r) = next else { return false };
+                match doc.try_get(r.num) {
+                    Ok(held) => next = Object::as_ref(&held),
+                    // Members have generation 0: any other reference names no object at all.
+                    Err(_) => return r.generation == 0 && matches!(doc.xref_entry(r.num), Some(XrefEntry::InStream { .. })),
+                }
+            }
+            false
+        };
+        let chosen: Option<HashSet<usize>> = pages.map(|p| p.iter().copied().collect());
+        // Without a page tree there is no page to lose.
+        let all = halopdf_organize::pages(doc).unwrap_or_default();
+        let lost = all.iter().enumerate().filter(|(i, _)| chosen.as_ref().is_none_or(|c| c.contains(i))).find(|(_, page)| {
+            let page = doc.get_without_piece_info(page.obj);
+            let Some(contents) = page.as_dict().and_then(|d| d.get(b"Contents")) else { return false };
+            unreadable(contents) || doc.resolve(contents).as_array().is_some_and(|pieces| pieces.iter().any(unreadable))
+        });
+        let Some((index, _)) = lost else { return Ok(()) };
+        let way_out = if rewritten_in_full(doc) {
+            "Saving this document now always rewrites the whole file: delete the page, or undo the change that requires this."
+        } else {
+            "An ordinary save over the original file still works and keeps it."
+        };
+        Err(EditError::Invalid(format!("Page {} has content that can't be read. A newly written file would lose it. {way_out}", index + 1)))
+    }
+
     /// The bytes to write for Save: an incremental update of the file as opened/last saved,
     /// with `/ModDate` stamped. Call `mark_saved` after writing them successfully.
     ///
@@ -11,6 +70,9 @@ impl Session {
     /// was edited: its bytes as opened are the damaged file, and this save is how the repair the
     /// user was told about reaches the disk (#1937). Not a signed one: a full rewrite would
     /// break its signatures, so with no edits it keeps its bytes, damage and all.
+    ///
+    /// A save that has to write the file in full is refused when a page would lose content that
+    /// can't be read ([`Self::check_page_content`]).
     pub fn save_bytes(&self, id: DocId) -> Result<Arc<Vec<u8>>, EditError> {
         let doc = self.get(id).ok_or(EditError::NoDocument)?;
         let Some(editor) = doc.editor.as_ref() else { return Ok(doc.bytes.clone()) };
@@ -27,19 +89,20 @@ impl Session {
         let cos = writable(&editor.cos)?;
         guard(|| {
             if on_saved || rewrite {
-                write_incremental(&cos, &opts)
+                update(&cos, &opts)
             } else {
-                let mut base = halopdf_cos::Document::open_with_password(editor.saved.clone(), editor.saved_keys.reopen.as_deref())?;
-                base.overlay_changes_from(&cos)?;
-                write_incremental(&base, &opts)
+                let base = halopdf_cos::Document::open_with_password(editor.saved.clone(), editor.saved_keys.reopen.as_deref())
+                    .and_then(|mut base| base.overlay_changes_from(&cos).map(|()| base))
+                    .map_err(|e| EditError::Write(e.to_string()))?;
+                update(&base, &opts)
             }
         })
         .map_err(EditError::Write)?
         .map(Arc::new)
-        .map_err(|e| EditError::Write(e.to_string()))
     }
 
     /// A compact, garbage-collected rewrite (Save As ▸ "Optimized" / Reduce File Size groundwork).
+    /// Refused when a page would lose content that can't be read ([`Self::check_page_content`]).
     pub fn save_full_bytes(&self, id: DocId) -> Result<Arc<Vec<u8>>, EditError> {
         let doc = self.get(id).ok_or(EditError::NoDocument)?;
         if doc.is_signed() {
@@ -48,6 +111,7 @@ impl Session {
         let editor = doc.editor.as_ref().ok_or_else(|| EditError::ReadOnly(doc.read_only_reason.clone().unwrap_or_default()))?;
         let opts = SaveOptions { mod_date: self.now().map(halopdf_cos::pdf_date), ..SaveOptions::default() };
         let cos = writable(&editor.cos)?;
+        Self::check_page_content(&cos, None)?;
         guard(|| write_full(&cos, &opts)).map_err(EditError::Write)?.map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
     }
 
@@ -340,6 +404,7 @@ impl Session {
         }
         // A typed Password-field value is not signed into the file (#3926), as it isn't saved.
         let cos = drawn_for_first_signature(writable(&editor.cos)?);
+        check_update(&cos)?;
         Ok(Arc::new(halopdf_sign::sign(&cos, id, &opts)?))
     }
 
@@ -358,6 +423,7 @@ impl Session {
             opts.date = self.signing_date();
         }
         let cos = drawn_for_first_signature(writable(&editor.cos)?);
+        check_update(&cos)?;
         let signed = Arc::new(halopdf_sign::sign_with_timestamp(&cos, id, &opts, tsa)?);
         // Checked like a save before anyone writes it (#2166).
         self.check_save(doc, &signed)?;
@@ -371,6 +437,7 @@ impl Session {
         let editor = d.editor.as_ref().ok_or_else(|| EditError::ReadOnly(d.read_only_reason.clone().unwrap_or_default()))?;
         let date = if date.is_empty() { self.signing_date() } else { date };
         let cos = writable(&editor.cos)?;
+        check_update(&cos)?;
         let stamped = Arc::new(halopdf_sign::timestamp_document(&cos, tsa, &date)?);
         self.check_save(doc, &stamped)?;
         Ok(stamped)
@@ -382,6 +449,7 @@ impl Session {
         let d = self.get(doc).ok_or(EditError::NoDocument)?;
         let editor = d.editor.as_ref().ok_or_else(|| EditError::ReadOnly(d.read_only_reason.clone().unwrap_or_default()))?;
         let cos = writable(&editor.cos)?;
+        check_update(&cos)?;
         let embedded = Arc::new(halopdf_sign::dss::embed(&cos, evidence)?);
         self.check_save(doc, &embedded)?;
         Ok(embedded)

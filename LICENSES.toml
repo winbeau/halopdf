@@ -16,19 +16,21 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "c0cd7347f4c596dc01ac7fdc4aca323b6ba97385eb399bc5dd40e460bacf247d"
+sha256 = "39ec5d3488c5abd67803ba39447bcef25bf196470fd42a1557a61bf894165985"
 
 [[document]]
-source = "vendor/edit-session/LICENSE-MIT"
+source = "licenses/edit-session/LICENSE-MIT"
 licences = ["MIT"]
-destination = "vendor/edit-session/LICENSE-MIT"
+destination = "licenses/edit-session/LICENSE-MIT"
 sha256 = "665a942f9317a358930b470ad522a22a58ff6c346db0395463ec84dd3e19d775"
+origin = "https://static.crates.io/crates/edit-session/edit-session-1.0.0.crate#LICENSE-MIT"
 
 [[document]]
-source = "vendor/edit-session/LICENSE-APACHE"
+source = "licenses/edit-session/LICENSE-APACHE"
 licences = ["Apache-2.0"]
-destination = "vendor/edit-session/LICENSE-APACHE"
+destination = "licenses/edit-session/LICENSE-APACHE"
 sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+origin = "https://static.crates.io/crates/edit-session/edit-session-1.0.0.crate#LICENSE-APACHE"
 
 [[document]]
 source = "assets/app-icon/LICENSE-document.txt"

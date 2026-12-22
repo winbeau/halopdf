@@ -85,7 +85,7 @@ available for the system Minimize action.
 
 ## Not done here
 
-- **Rendering is still borrowed.** `halopdf-render` wraps `hayro` and inspects through `lopdf`
+- **Rendering is still borrowed.** `halopdf-render` wraps `hayro` and inspects through `cos`
   (ADR-0004). The engine only sees `inspect() -> DocInfo`, `RenderPool` and `text::PageText`, and
   that API stays frozen while M2 replaces what is behind it.
 - Performance budgets (`misc.performance-budgets`) are not set or enforced.

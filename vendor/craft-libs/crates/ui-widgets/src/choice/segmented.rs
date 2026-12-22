@@ -10,7 +10,7 @@ use crate::primitives::IconSpec;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, Flags, FocusLook, IconLook, StyleCx, SurfaceKind, SurfaceLook, TextLook, TypeRole, UiTokens};
 use craft_behavior::{Flow, Metrics, NavShape, PartKey, PartRef, Roving, Sense, Value};
-use craft_theme::{Rgba, Stateful, States};
+use craft_theme::{Rgba, Stateful, States, variant::disabled_fill_of};
 use egui::{Rect, Vec2};
 
 const SEGMENT: PartKey = PartKey::new("segment");
@@ -194,6 +194,7 @@ impl Segment {
             loading: false,
             mnemonic: None,
             align: crate::primitives::HAlign::Center,
+            beside: false,
         }
     }
 }
@@ -213,7 +214,7 @@ impl Component for Segment {
         let colors = &cx.tokens.color;
         let c = |rgba| cx.color(rgba);
         let (clear, selected, selected_hover) = (c(Rgba::TRANSPARENT), c(colors.state.selected), c(colors.state.selected_hover));
-        let disabled = c(colors.state.disabled_fill);
+        let disabled = c(disabled_fill_of(colors.state.selected, cx.tokens));
         let fill = cx.state_layer().on(States::new(selected, selected_hover, selected_hover, disabled));
         let edge = Stateful::new(c(colors.line.control_edge)).off(States::new(clear, clear, clear, clear)).on(States::new(
             c(colors.line.control_edge),

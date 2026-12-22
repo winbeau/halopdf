@@ -110,7 +110,8 @@ pub(crate) fn surface_style(tokens: &UiTokens, kind: SurfaceKind) -> SurfaceStyl
         K::Chrome => c.surface.chrome,
         K::Panel | K::Popup | K::Dialog | K::Floating => c.surface.panel,
         K::Raised => c.surface.raised,
-        K::Sunken | K::Well => c.surface.sunken,
+        K::Well => c.control.well,
+        K::Sunken | K::Card => c.surface.sunken,
         K::Pressed => c.state.pressed,
         K::Knob => c.surface.knob,
         K::Scrim => c.surface.scrim,
@@ -121,7 +122,7 @@ pub(crate) fn surface_style(tokens: &UiTokens, kind: SurfaceKind) -> SurfaceStyl
         K::Background | K::Canvas | K::Chrome | K::Scrim | K::Brand => 0.0,
         K::Panel | K::Frame => r.panel,
         K::Raised | K::Pressed | K::Sunken | K::Well | K::Knob => r.control,
-        K::Popup | K::Dialog => r.surface,
+        K::Popup | K::Dialog | K::Card => r.surface,
         K::Floating => r.window,
     };
     let shadow = match kind {
@@ -133,7 +134,7 @@ pub(crate) fn surface_style(tokens: &UiTokens, kind: SurfaceKind) -> SurfaceStyl
     let width = StrokeStep::W1.width(1.0);
     let stroke = |c: Rgba| SurfaceEdge::Border(Stroke::new(width, color(c)));
     let edge = match (tokens.shape.edge, kind) {
-        (_, K::Background | K::Canvas | K::Chrome | K::Panel | K::Scrim | K::Brand) => SurfaceEdge::None,
+        (_, K::Background | K::Canvas | K::Chrome | K::Panel | K::Scrim | K::Brand | K::Card) => SurfaceEdge::None,
         (_, K::Popup | K::Dialog | K::Floating | K::Frame) => stroke(c.line.border),
         (Edge::Flat, K::Raised) => stroke(c.line.border),
         (Edge::Flat, K::Sunken | K::Pressed | K::Well) => stroke(c.line.control_edge),

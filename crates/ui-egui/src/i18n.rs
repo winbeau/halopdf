@@ -5,16 +5,17 @@
 //!
 //! The catalogs live in [storytold/craft-i18n](https://github.com/storytold/craft-i18n)
 //! (`locales/<code>/common.tsv`, shared by the Crafting Apps, and `pdfcraft.tsv`), not in this
-//! repository. `build.rs` embeds them from `CRAFT_I18N_DIR` (CI and releases check out the commit
+//! repository, which only adds the rows of `i18n/<code>.tsv`. `build.rs` embeds them from `CRAFT_I18N_DIR` (CI and releases check out the commit
 //! in `craft-i18n.rev`); without it the build is English only. Lookup, fallback (HaloPDF's rows
 //! over shared ones), plural forms (CLDR) and language names are the `craft-i18n` crate's
 //! (craft-libs). Which languages are offered, how the system locale picks one, right to left and
 //! `{name}` placeholders stay here.
 //!
 //! # Adding or changing a translation
-//! In craft-i18n: add rows to `locales/<code>/pdfcraft.tsv` (its `docs/integration.md`). They show
-//! here once `craft-i18n.rev` moves to a commit that has them. A feature PR here adds the English
-//! only.
+//! In `i18n/<code>.tsv` of this crate, for text that is HaloPDF's own: the same format, and a row
+//! there replaces craft-i18n's for the same text. Rows of craft-i18n itself are changed in that
+//! repository (its `docs/integration.md`) and show here once `craft-i18n.rev` moves to a commit
+//! that has them.
 //!
 //! # Adding a language
 //! 1. craft-i18n gets `locales/<code>/pdfcraft.tsv` with its `@id language.name` row.
@@ -573,6 +574,18 @@ pub fn words(wording: &str) -> String {
 /// Like [`tr`], for an English string that needs a disambiguating `context`.
 pub fn tr_ctx<'a>(lang: Lang, context: &str, s: &'a str) -> &'a str {
     lang.i18n().tc(lang.lang, context, s)
+}
+
+/// Why a file can't be opened, in the current language. What is wrong with one that is no readable PDF is a wording of
+/// the renderer's, looked up whole.
+pub(crate) fn open_error(error: &halopdf_render::OpenError) -> String {
+    use halopdf_render::OpenError;
+    match error {
+        OpenError::Invalid(reason) => fmt(t("the file is not a readable PDF: {reason}"), &[("reason", t(reason))]),
+        OpenError::NeedsPassword => t("the document is protected by a password").to_owned(),
+        OpenError::WrongPassword => t("the password is incorrect").to_owned(),
+        OpenError::Unsupported(what) => t(what).to_owned(),
+    }
 }
 
 /// A string keyed by its command id, falling back to the translation of the English `label`. Only

@@ -29,12 +29,20 @@ pub(crate) struct TextBackground {
     /// valid while the key is in the store; every `prepare` marks the entry seen so it is not evicted.
     shown: Option<CachedTexture>,
     draft_key: Option<(String, halopdf_engine::BlockStyle)>,
-    draft_rect: Option<[f64; 4]>,
+    draft: Option<MeasuredDraft>,
     /// How the open paragraph looked in its editor last frame.
     look: Option<EditorLook>,
     /// An applied paragraph's last look. The page raster still has the old text until the page
     /// is rendered again, so the textless page and this look stay up until then.
     settling: Option<EditorLook>,
+}
+
+/// A paragraph's draft, laid out as applying it will.
+#[derive(Clone, Copy)]
+pub(super) struct MeasuredDraft {
+    pub(super) rect: Option<[f64; 4]>,
+    /// It lies over other text of the page, which the paragraph itself didn't.
+    pub(super) over_text: bool,
 }
 
 /// A paragraph editor's text as last drawn: its laid-out rows, where they were on the page (in
@@ -114,7 +122,8 @@ impl TextBackground {
         if let Some(ed) = editor {
             let draft_key = (ed.text.clone(), ed.style());
             if self.draft_key.as_ref() != Some(&draft_key) {
-                self.draft_rect = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok().and_then(|layout| layout.draft_rect);
+                let layout = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok();
+                self.draft = layout.map(|layout| MeasuredDraft { rect: layout.draft_rect, over_text: layout.over_text });
                 self.draft_key = Some(draft_key);
             }
         }
@@ -155,9 +164,9 @@ impl TextBackground {
         }
     }
 
-    /// The draft's measured extent, when it was measured for paragraph `block` on `page`.
-    pub fn draft_rect_for(&self, page: usize, block: usize) -> Option<[f64; 4]> {
-        self.draft_rect.filter(|_| self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))))
+    /// The draft as it was measured, when it was measured for paragraph `block` on `page`.
+    pub(super) fn draft_for(&self, page: usize, block: usize) -> Option<MeasuredDraft> {
+        self.draft.filter(|_| self.key.is_some_and(|(_, p, target)| (p, target) == (page, TextTarget::Block(block))))
     }
 
     pub fn ready(&self, page: usize, block: usize) -> bool {

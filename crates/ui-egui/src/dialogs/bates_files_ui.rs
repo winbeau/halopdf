@@ -291,7 +291,7 @@ impl HaloPdfApp {
         *read = u64::try_from(bytes.len()).ok().and_then(|len| within(*read, len, max_bytes)).ok_or_else(too_big)?;
         let id = session.open(name.clone(), None, Arc::new(bytes), None).map_err(|e| match e {
             OpenError::NeedsPassword | OpenError::WrongPassword => crate::i18n::fmt(tl!("{name} is password-protected"), &[("name", &name)]),
-            other => crate::i18n::fmt(tl!("couldn't open {name}: {e}"), &[("name", &name), ("e", &other.to_string())]),
+            other => crate::i18n::fmt(tl!("couldn't open {name}: {e}"), &[("name", &name), ("e", &crate::i18n::open_error(&other))]),
         })?;
         if session.get(id).is_some_and(halopdf_engine::Document::is_signed) {
             return Err(crate::i18n::fmt(tl!("{name} is signed, and numbering it would break the signature"), &[("name", &name)]));

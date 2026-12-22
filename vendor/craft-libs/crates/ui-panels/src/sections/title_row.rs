@@ -15,7 +15,7 @@ use crate::primitives::{IconSpec, Span, TextRun};
 use crate::runtime::commands::CommandRef;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, IconLook, Ink, StyleCx, TextLook, TypeRole};
-use craft_behavior::{CursorIcon, Flow, IconId, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
+use craft_behavior::{CursorIcon, Flow, IconId, Insets, Metrics, Mixed, NavShape, PartKey, Roving, Sense};
 use craft_theme::variant::Tone;
 use craft_theme::{ControlSize, Stateful, States};
 use egui::{Id, Rect, Response, Ui, Vec2};
@@ -42,6 +42,9 @@ pub enum HeaderStrength {
     /// A small overline over a group of controls: the caption role, faint, in capitals, with no rule. A document
     /// dialog's group names ("PAGES TO PRINT").
     Overline,
+    /// A document dialog's title at its top left: emphasised body text in the muted grey, on a row as high as its line
+    /// with a stack gap under it, so it stands as far under the dialog's top edge as in from its side.
+    Dialog,
 }
 
 /// What a title row's action parts ask the container to do.
@@ -341,6 +344,12 @@ impl Component for TitleRow<'_> {
     type Style = TitleRowStyle;
     type Output = TitleOutput;
 
+    /// A dialog's title row is as high as the title's line, and the letters stand on its middle, not the line, which
+    /// so reaches over the row's top by a tenth of the letters' size: an accent on a capital is not cut.
+    fn paint_outset(tokens: &crate::style::UiTokens) -> f32 {
+        tokens.typography.body_strong.line_height / 8.0
+    }
+
     fn style(cx: &StyleCx<'_>, key: TitleRowStyleKey) -> TitleRowStyle {
         let text = &cx.tokens.color.text;
         let (height, role, shade) = match key.strength {
@@ -351,11 +360,13 @@ impl Component for TitleRow<'_> {
             HeaderStrength::Caption => (cx.control().height, TypeRole::Label, text.faint),
             HeaderStrength::Bar => (cx.tokens.size.row.text, TypeRole::Label, text.normal),
             HeaderStrength::Overline => (cx.control().height, TypeRole::Caption, text.faint),
+            HeaderStrength::Dialog => (cx.tokens.typography.body_strong.line_height, TypeRole::BodyStrong, text.muted),
         };
         let shade = key.tone.map_or_else(|| cx.color(shade), |tone| cx.tone_on_fill(tone));
         let (ink, disabled) = (cx.ink(key.icon_ink), cx.color(text.disabled));
+        let below = if key.strength == HeaderStrength::Dialog { cx.tokens.space.gap.stack } else { 0.0 };
         TitleRowStyle {
-            metrics: Metrics::new().min_size(Vec2::new(0.0, height)).gap(cx.control().gap),
+            metrics: Metrics::new().min_size(Vec2::new(0.0, height + below)).padding(Insets::new(0.0, 0.0, 0.0, below)).gap(cx.control().gap),
             text: TextLook::new(role, Stateful::new(shade).off(States::new(shade, shade, shade, disabled))),
             icon: IconLook::new(cx.tokens.size.icon.sm, Stateful::new(ink).off(States::new(ink, ink, ink, disabled))),
             subtitle: {
@@ -420,6 +431,8 @@ impl Component for TitleRow<'_> {
             cx.part(key, rect).sense(Sense::CLICK | Sense::FOCUS).focusable();
         }
         cx.roving(Roving::new(NavShape::Flat));
+        // The parts are square on the row; the texts keep clear of the room under a dialog's title.
+        let flow = Flow::new(flow.inset(cx.style.metrics.padding), cx.flow.is_rtl());
         let band = flow.rect();
         let placed = self.place(flow, cx);
         let title = TextRun::new(cx.resolved.label).role(cx.style.text.role).elide();
@@ -506,7 +519,7 @@ impl Component for TitleRow<'_> {
         let overline = self.strength == HeaderStrength::Overline;
         let capitals = overline.then(|| cx.resolved.label.to_uppercase());
         let mut title = TextRun::new(capitals.as_deref().unwrap_or(cx.resolved.label)).role(role).elide();
-        if matches!(self.strength, HeaderStrength::Caption | HeaderStrength::Overline) {
+        if matches!(self.strength, HeaderStrength::Caption | HeaderStrength::Overline | HeaderStrength::Dialog) {
             title = title.color(cx.resolve(&cx.style.text.color));
         }
         ui.draw().text_on_centre_line(placed.title, &title);

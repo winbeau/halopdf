@@ -704,3 +704,25 @@ fn date_languages_are_the_interface_languages() {
 fn properties_stale_notice_is_in_translation_scan() {
     assert!(ui_literals().contains("The document changed. Reopen Document Properties to edit the current version."));
 }
+
+/// What the renderer finds wrong with a file is translated, pictures included: a file the app reads as a PDF only, a
+/// linked one say, can be one.
+#[test]
+fn what_is_wrong_with_a_file_is_told_in_chinese() {
+    if !needs_catalogs() {
+        return;
+    }
+    set_current(Lang::from_code("zh-hans").expect("a language of the interface"));
+    let files: [&[u8]; 5] = [b"", b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff\xe0 JFIF", b"GIF89a", b"II*\0 picture"];
+    for file in files {
+        let error = halopdf_engine::Session::new().open("file.pdf", None, std::sync::Arc::new(file.to_vec()), None).expect_err("not a PDF");
+        let told = open_error(&error);
+        let reason = told.strip_prefix("无法作为 PDF 读取：").unwrap_or_else(|| panic!("{told}"));
+        assert!(!reason.contains("it is"), "{told}");
+    }
+    for (error, told) in [(halopdf_render::OpenError::NeedsPassword, "文档有密码保护"), (halopdf_render::OpenError::WrongPassword, "密码不正确")]
+    {
+        assert_eq!(open_error(&error), told);
+    }
+    set_current(Lang::EN);
+}

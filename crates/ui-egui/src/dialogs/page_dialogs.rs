@@ -671,7 +671,7 @@ impl HaloPdfApp {
                     if let Some(d) = app.dialogs.get_mut::<SplitDialog>() {
                         d.external_path = path_display;
                         d.external = None;
-                        d.external_error = Some(fmt(tl!("Couldn't open {name}: {e}"), &[("name", &name), ("e", &e.to_string())]));
+                        d.external_error = Some(fmt(tl!("Couldn't open {name}: {e}"), &[("name", &name), ("e", &crate::i18n::open_error(&e))]));
                     }
                 }
             }
@@ -702,8 +702,9 @@ impl HaloPdfApp {
                 }
                 let Some((_, id)) = self.active_ids() else { return };
                 let stem = self.session.get(id).map(|d| strip_pdf(&d.name).to_string()).unwrap_or_else(|| "document".into());
+                let signed = splits_signatures(&self.session, id, &plan);
                 match split_session_doc(&self.session, id, &stem, &plan) {
-                    Ok(named) => self.write_split_outputs(&named, output_dir.as_deref()),
+                    Ok(named) => self.write_split_outputs(&named, signed, output_dir.as_deref()),
                     Err(e) => self.notify_fmt("Couldn't split: {e}", &[("e", &e)]),
                 }
             }
@@ -712,20 +713,21 @@ impl HaloPdfApp {
                 let id = match temp.open(ext.name.clone(), None, ext.bytes, None) {
                     Ok(id) => id,
                     Err(e) => {
-                        self.notify_fmt("Couldn't open {name}: {e}", &[("name", &ext.name), ("e", &e.to_string())]);
+                        self.notify_fmt("Couldn't open {name}: {e}", &[("name", &ext.name), ("e", &crate::i18n::open_error(&e))]);
                         return;
                     }
                 };
                 let stem = strip_pdf(&ext.name).to_string();
+                let signed = splits_signatures(&temp, id, &plan);
                 match split_session_doc(&temp, id, &stem, &plan) {
-                    Ok(named) => self.write_split_outputs(&named, output_dir.as_deref()),
+                    Ok(named) => self.write_split_outputs(&named, signed, output_dir.as_deref()),
                     Err(e) => self.notify_fmt("Couldn't split: {e}", &[("e", &e)]),
                 }
             }
         }
     }
 
-    fn write_split_outputs(&mut self, named: &[(String, Arc<Vec<u8>>)], output_dir: Option<&Path>) {
+    fn write_split_outputs(&mut self, named: &[(String, Arc<Vec<u8>>)], signed: bool, output_dir: Option<&Path>) {
         if let Some(dir) = output_dir {
             for (name, bytes) in named {
                 if let Err(e) = self.host.files().write(&dir.join(name), bytes, WriteIntent::SaveAs) {
@@ -738,8 +740,9 @@ impl HaloPdfApp {
             } else {
                 self.notify_fmt("Wrote {n} files to {dir}", &[("n", &named.len().to_string()), ("dir", &dir.display().to_string())]);
             }
+            self.tell_signatures_left(signed);
         } else {
-            self.write_files(named, "Choose a folder for the split files");
+            self.write_split_files(named.to_vec(), signed);
         }
     }
 
@@ -860,18 +863,25 @@ impl HaloPdfApp {
                 let pages = source.pages(&result.fields);
                 let src_from = result.fields.int("src_from").map_or(1, |s| s.max(1) as usize);
                 let n = pages.len();
-                self.apply_edit(
+                let src_pages: Vec<usize> = (src_from - 1..src_from - 1 + n).collect();
+                if self.apply_edit(
                     ctx,
-                    Edit::ReplacePages {
-                        pages,
-                        name: source.name.clone(),
-                        bytes: source.bytes.clone(),
-                        src_pages: (src_from - 1..src_from - 1 + n).collect(),
-                    },
-                );
+                    Edit::ReplacePages { pages, name: source.name.clone(), bytes: source.bytes.clone(), src_pages: src_pages.clone() },
+                ) {
+                    self.tell_signatures_left(crate::workflows::left_signatures::in_file(&source.bytes, None, |_| Some(src_pages)));
+                }
             }
         }
     }
+}
+
+/// Whether `plan` puts pages with digital signatures into the files it makes.
+fn splits_signatures(session: &Session, id: halopdf_engine::DocId, plan: &SplitJobPlan) -> bool {
+    let pages = match plan {
+        SplitJobPlan::Ranges(groups) => Some(groups.concat()),
+        SplitJobPlan::Standard(_) => None,
+    };
+    session.get(id).is_some_and(|doc| crate::workflows::left_signatures::on_pages(doc, pages.as_deref()))
 }
 
 /// Splits document `id` in `session` according to `plan` and returns `(filename, bytes)` pairs

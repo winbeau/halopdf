@@ -179,40 +179,51 @@ fn write_pdf_report(report: &mut String, pdf: &Path) -> anyhow::Result<()> {
         bail!("PDF {} exceeds the {MAX_PDF_BYTES}-byte diagnostic limit", pdf.display());
     }
     let bytes = fs::read(pdf).with_context(|| format!("read PDF {}", pdf.display()))?;
-    let doc = lopdf::Document::load_mem(&bytes).with_context(|| format!("parse PDF {}", pdf.display()))?;
-    let pages = doc.get_pages();
+    let bytes = std::sync::Arc::new(bytes);
+    let doc = halopdf_cos::Document::open(bytes.clone()).map_err(|e| anyhow!("parse PDF {}: {e}", pdf.display()))?;
+    let mut renderer = halopdf_render::PageRenderer::new(bytes.clone(), halopdf_render::RenderConfig::default());
+    let pages = renderer.page_count();
     writeln!(report, "pdf: {} ({} bytes)", pdf.display(), bytes.len())?;
-    writeln!(report, "  pages: {}", pages.len())?;
+    writeln!(report, "  pages: {pages}")?;
     writeln!(report, "  metadata:")?;
     for key in INFO_KEYS {
         let value = info_value(&doc, key).unwrap_or_else(|| "<absent>".into());
         writeln!(report, "    {key}: {value}")?;
     }
-    let page_numbers: Vec<u32> = pages.keys().copied().take(MAX_PDF_PAGES).collect();
-    if page_numbers.is_empty() {
+    if pages == 0 {
         writeln!(report, "  text: no pages")?;
     } else {
-        match doc.extract_text_with_limit(&page_numbers, MAX_PDF_TEXT_BYTES) {
-            Ok(text) => {
-                let sample: String = text.chars().take(240).collect();
-                writeln!(report, "  text: {} bytes from first {} page(s); sample: {:?}", text.len(), page_numbers.len(), sample)?;
+        let read = pages.min(MAX_PDF_PAGES);
+        let mut text = String::new();
+        let mut failed = None;
+        for page in 0..read {
+            match renderer.filtered_text(page, halopdf_render::text::TextFilter::default()) {
+                Ok(page_text) => text.push_str(&page_text.plain_text()),
+                Err(err) => failed = failed.or(Some(err)),
             }
-            Err(err) => writeln!(report, "  text: unavailable ({err})")?,
+            if text.len() > MAX_PDF_TEXT_BYTES {
+                failed = failed.or(Some(format!("more than {MAX_PDF_TEXT_BYTES} bytes of text")));
+                break;
+            }
         }
-        if pages.len() > MAX_PDF_PAGES {
+        match failed {
+            None => {
+                let sample: String = text.chars().take(240).collect();
+                writeln!(report, "  text: {} bytes from first {read} page(s); sample: {:?}", text.len(), sample)?;
+            }
+            Some(err) => writeln!(report, "  text: unavailable ({err})")?,
+        }
+        if pages > MAX_PDF_PAGES {
             writeln!(report, "  text limit: first {MAX_PDF_PAGES} pages inspected")?;
         }
     }
     Ok(())
 }
 
-fn info_value(doc: &lopdf::Document, key: &str) -> Option<String> {
-    let info = doc.trailer.get(b"Info").ok()?;
-    let (_, info) = doc.dereference(info).ok()?;
-    let dict = info.as_dict().ok()?;
-    let value = dict.get(key.as_bytes()).ok()?;
-    let (_, value) = doc.dereference(value).ok()?;
-    let bytes = value.as_str().ok()?;
+fn info_value(doc: &halopdf_cos::Document, key: &str) -> Option<String> {
+    let info = doc.dict(doc.trailer().get(b"Info")?)?;
+    let value = doc.resolve(info.get(key.as_bytes())?);
+    let bytes = &value.as_string()?.bytes;
     Some(bounded_text(&pdf_string(bytes), MAX_METADATA_CHARS))
 }
 

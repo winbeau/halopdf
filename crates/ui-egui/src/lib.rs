@@ -63,6 +63,7 @@ use halopdf_engine::{DocId, Session};
 pub use app::AppServices;
 #[cfg(not(target_arch = "wasm32"))]
 pub use canvas::DocView;
+pub use theme::{RIBBON_LOOK, app_root_env};
 
 /// Smallest window the shell is laid out for, in egui points (logical pixels, so the OS scale
 /// factor is already applied: 480 points are 600 px at 125 % and 720 px at 150 %). 480 is half of a
@@ -745,6 +746,10 @@ pub struct HaloPdfApp {
     pub(crate) document_fonts: Option<files::InstalledFonts>,
     /// The installed fonts being listed off the UI thread.
     pub(crate) font_scan: Queue<(), Vec<halopdf_engine::text_fonts::FontFile>>,
+    /// The checks of open documents for damaged pages: the edit generation each looked at, and what it found.
+    pub(crate) page_checks: Queue<DocId, (u64, Vec<halopdf_engine::DamagedPage>)>,
+    /// The open documents that had damaged pages when they were opened.
+    pub(crate) damaged_pages: std::collections::HashMap<DocId, workflows::page_damage::DamagedPages>,
     /// Web links the app asked the system to open, waiting for the pass that hands them to the
     /// runtime.
     pub(crate) pending_urls: Vec<String>,

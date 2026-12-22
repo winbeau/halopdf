@@ -4,7 +4,8 @@ use super::model::{
     state_or_default,
 };
 use super::navigation::text_string;
-use super::{Dictionary, DocInfo, Entry, HashMap, HashSet, Inspector, Object, ObjectId, OnceCell};
+use super::{Dict, DocInfo, Entry, HashMap, HashSet, Inspector, Object, ObjectId, OnceCell, PdfString, Value};
+use crate::structure::Stream;
 
 /// Negative cache of failed script-stream decompressions during one structure inspection.
 /// Callers must supply stream addresses that stay stable for that inspection; these are
@@ -15,18 +16,18 @@ use super::{Dictionary, DocInfo, Entry, HashMap, HashSet, Inspector, Object, Obj
 /// decode are remembered in [`LinkScripts`] instead.
 #[derive(Default)]
 pub(super) struct RejectedJavaScript {
-    identities: HashSet<*const lopdf::Stream>,
-    order: std::collections::VecDeque<*const lopdf::Stream>,
+    identities: HashSet<*const Stream>,
+    order: std::collections::VecDeque<*const Stream>,
 }
 
 impl RejectedJavaScript {
     pub(super) const CAPACITY: usize = 4096;
 
-    pub(super) fn contains(&self, identity: *const lopdf::Stream) -> bool {
+    pub(super) fn contains(&self, identity: *const Stream) -> bool {
         self.identities.contains(&identity)
     }
 
-    pub(super) fn insert(&mut self, identity: *const lopdf::Stream) {
+    pub(super) fn insert(&mut self, identity: *const Stream) {
         if self.identities.contains(&identity) {
             return;
         }
@@ -49,7 +50,7 @@ pub(super) struct LinkScripts {
     /// can share one stream, whose decoding costs its encoded length however short the source
     /// (review on #7144). Every link keeping a source still spends its length from `remaining`,
     /// so what is kept here stays within the budget, plus at most one source.
-    decoded: HashMap<*const lopdf::Stream, String>,
+    decoded: HashMap<*const Stream, String>,
     /// Whether the warning that the budget ran out has been given.
     limit_reported: bool,
 }
@@ -100,12 +101,12 @@ fn drawn_color(c: &[Object]) -> Option<[f32; 3]> {
     let v: Vec<f32> = if c.len() == 4 {
         c.iter()
             .map(|o| match o {
-                Object::Reference(_) => None,
+                Object::Ref(_) => None,
                 o => Some(o.as_float().unwrap_or(0.0)),
             })
             .collect::<Option<_>>()?
     } else {
-        c.iter().map(|o| o.as_float().ok()).collect::<Option<_>>()?
+        c.iter().map(|o| o.as_float()).collect::<Option<_>>()?
     };
     let rgb = match v.as_slice() {
         [g] => [*g; 3],
@@ -134,8 +135,8 @@ pub(super) fn retained(a: &Annotation) -> usize {
 impl<'a> Inspector<'a> {
     /// Whether an annotation is a Fill & Sign mark. Keep in step with
     /// `halopdf_annot::is_fill_sign`, which the engine's comment list uses.
-    fn is_fill_sign(&self, d: &Dictionary, subtype: &str) -> bool {
-        let yes = |key: &[u8]| matches!(d.get(key).map(|o| self.resolve(o)), Ok(Object::Boolean(true)));
+    fn is_fill_sign(&self, d: &Dict, subtype: &str) -> bool {
+        let yes = |key: &[u8]| matches!(d.get(key).map(|o| self.resolve(o)), Some(Object::Bool(true)));
         if yes(b"PCFillSign") {
             return true;
         }
@@ -169,14 +170,14 @@ impl<'a> Inspector<'a> {
         let mut slots: HashMap<ObjectId, (usize, usize)> = HashMap::new();
         let mut entries = Vec::new();
         for (id, page) in pages {
-            let Ok(page_dict) = self.doc.get_dictionary(id) else { continue };
-            if let Ok(annots) = page_dict.get(b"Annots")
+            let Some(page_dict) = self.doc.get_dictionary(id) else { continue };
+            if let Some(annots) = page_dict.get(b"Annots")
                 && let Some(r) = self.resolved_id(annots)
                 && !seen_arrays.insert(r)
             {
                 continue;
             }
-            let Ok(Object::Array(annots)) = page_dict.get(b"Annots").map(|o| self.resolve(o)) else { continue };
+            let Some(Object::Array(annots)) = page_dict.get(b"Annots").map(|o| self.resolve(o)) else { continue };
             for (index, a) in annots.iter().enumerate() {
                 if let Some(r) = self.resolved_id(a) {
                     let Entry::Vacant(slot) = slots.entry(r) else { continue };
@@ -197,15 +198,15 @@ impl<'a> Inspector<'a> {
             // a font or other dictionary a page lists among its annotations isn't one, and neither is
             // one whose `/Type` isn't a name at all. A null or dangling `/Type` counts as absent
             // (§7.3.9: a null value is the same as leaving the entry out).
-            if let Ok(t) = d.get(b"Type").map(|t| self.resolve(t))
-                && !matches!(t, Object::Null | Object::Reference(_))
-                && t.as_name().ok() != Some(b"Annot".as_slice())
+            if let Some(t) = d.get(b"Type").map(|t| self.resolve(t))
+                && !matches!(t, Object::Null | Object::Ref(_))
+                && t.as_name() != Some(b"Annot".as_slice())
             {
                 continue;
             }
             let Some(subtype) = self.name(d, b"Subtype") else { continue };
             if subtype == "FileAttachment"
-                && let Ok(fs) = d.get(b"FS")
+                && let Some(fs) = d.get(b"FS")
             {
                 let fallback = |budget: &mut usize| self.budgeted_text(d, b"Contents", budget);
                 info.attachments.push(self.attachment(fs, AttachmentSource::Annotation { page, index }, text_budget, fallback));
@@ -228,7 +229,7 @@ impl<'a> Inspector<'a> {
             let raw: usize = [&b"T"[..], b"Contents", b"M", b"NM", b"State", b"DA"]
                 .iter()
                 .filter_map(|k| match d.get(k).map(|o| self.resolve(o)) {
-                    Ok(Object::String(b, _) | Object::Name(b)) => Some(b.len()),
+                    Some(Object::String(PdfString { bytes: b, .. }) | Object::Name(b)) => Some(b.len()),
                     _ => None,
                 })
                 .fold(0, usize::saturating_add);
@@ -239,7 +240,7 @@ impl<'a> Inspector<'a> {
             }
             let rect = rect4(self.resolve(d.get(b"Rect").unwrap_or(&Object::Null)));
             let c = match d.get(b"C").map(|o| self.resolve(o)) {
-                Ok(Object::Array(c)) => Some(c),
+                Some(Object::Array(c)) => Some(c),
                 _ => None,
             };
             // Three numbers, some given by reference, with a non-number read as 0.
@@ -265,19 +266,19 @@ impl<'a> Inspector<'a> {
             // Only usable quads, by the rule redaction apply reads them with (keep in step with
             // `halopdf_annot::summaries`): a malformed one is not drawn as zeros.
             let quads = match d.get(b"QuadPoints").map(|o| self.resolve(o)) {
-                Ok(Object::Array(q)) => {
-                    let entries = q.iter().map(|o| self.resolve(o).as_float().ok().map(f64::from));
+                Some(Object::Array(q)) => {
+                    let entries = q.iter().map(|o| self.resolve(o).as_float().map(f64::from));
                     halopdf_geom::quad_points::usable_quads(entries).into_iter().map(|quad| quad.map(|v| v as f32)).collect()
                 }
                 _ => Vec::new(),
             };
-            let in_reply_to = d.get(b"IRT").ok().and_then(|o| self.dict(o)).and_then(|p| self.text(p, b"NM"));
-            let parent = d.get(b"IRT").ok().and_then(|o| self.resolved_id(o)).and_then(|r| slots.get(&r).copied());
+            let in_reply_to = d.get(b"IRT").and_then(|o| self.dict(o)).and_then(|p| self.text(p, b"NM"));
+            let parent = d.get(b"IRT").and_then(|o| self.resolved_id(o)).and_then(|r| slots.get(&r).copied());
             let fill_sign = self.is_fill_sign(d, &subtype);
             // Keep in step with `halopdf_annot::summaries`.
             let key: &[u8] = if subtype == "Line" { b"L" } else { b"Vertices" };
             let points = match d.get(key).map(|o| self.resolve(o)) {
-                Ok(Object::Array(v)) if matches!(subtype.as_str(), "Line" | "PolyLine" | "Polygon") => {
+                Some(Object::Array(v)) if matches!(subtype.as_str(), "Line" | "PolyLine" | "Polygon") => {
                     let v: Vec<f32> = v.iter().map(|o| o.as_float().unwrap_or(0.0)).collect();
                     let pts: Vec<[f32; 2]> = v.as_chunks::<2>().0.to_vec();
                     if subtype == "Line" && pts.len() != 2 { Vec::new() } else { pts }
@@ -293,24 +294,24 @@ impl<'a> Inspector<'a> {
             // Only the comment's own pop-up: a pop-up annotation whose /Parent, if any, is a
             // reference to this comment (keep in step with `halopdf_annot::summaries`).
             let own = self.resolved_id(a);
-            let is_own = |p: &&Dictionary| {
+            let is_own = |p: &&Dict| {
                 self.name(p, b"Subtype").as_deref() == Some("Popup")
                     && p.get(b"Parent")
-                        .map_or(true, |parent| parent.as_reference().is_ok() && self.resolved_id(parent).is_some_and(|id| Some(id) == own))
+                        .is_none_or(|parent| parent.as_reference().is_some() && self.resolved_id(parent).is_some_and(|id| Some(id) == own))
             };
             // A pop-up without a `/Rect` of four numbers finite as `f32` is none, as
             // `halopdf_annot::summaries` reads it: both lists of the comments agree. Its corners
             // may come in any order.
-            let popup = d.get(b"Popup").ok().and_then(|o| self.dict(o)).filter(is_own).and_then(|p| {
-                let rect = self.resolve(p.get(b"Rect").ok()?).as_array().ok()?;
-                let nums: Vec<f32> = rect.iter().filter_map(|v| self.resolve(v).as_float().ok()).collect();
+            let popup = d.get(b"Popup").and_then(|o| self.dict(o)).filter(is_own).and_then(|p| {
+                let rect = self.resolve(p.get(b"Rect")?).as_array()?;
+                let nums: Vec<f32> = rect.iter().filter_map(|v| self.resolve(v).as_float()).collect();
                 let [x0, y0, x1, y1] = nums[..] else { return None };
                 if !nums.iter().all(|v| v.is_finite()) {
                     return None;
                 }
                 Some(Popup {
                     rect: [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)],
-                    open: p.get(b"Open").ok().and_then(|o| self.resolve(o).as_bool().ok()).unwrap_or(false),
+                    open: p.get(b"Open").and_then(|o| self.resolve(o).as_bool()).unwrap_or(false),
                 })
             });
             let modified_pdf = self.text(d, b"M");
@@ -332,10 +333,10 @@ impl<'a> Inspector<'a> {
                 index,
                 state: state_or_default(self.text(d, b"State"), self.text(d, b"StateModel").as_deref()),
                 quads,
-                locked: d.get(b"F").ok().and_then(|f| self.resolve(f).as_i64().ok()).unwrap_or(0) & 128 != 0,
+                locked: d.get(b"F").and_then(|f| self.resolve(f).as_i64()).unwrap_or(0) & 128 != 0,
                 intent: self.name(d, b"IT"),
                 fill_sign,
-                no_rotate: d.get(b"F").is_ok_and(|f| draw_flags(self.resolve(f)) & 16 != 0),
+                no_rotate: d.get(b"F").is_some_and(|f| draw_flags(self.resolve(f)) & 16 != 0),
                 points,
                 text_box,
                 popup,
@@ -355,10 +356,10 @@ impl<'a> Inspector<'a> {
     /// A callout's arrow point and knee (`/CL`, four or six numbers, without the end that meets
     /// the text box) and its text box (`/Rect`, here `rect`, inset by `/RD`); ISO 32000-2
     /// Table 177. `None` when either is missing or unusable.
-    fn callout(&self, d: &Dictionary, rect: [f32; 4]) -> Option<(Vec<[f32; 2]>, [f32; 4])> {
+    fn callout(&self, d: &Dict, rect: [f32; 4]) -> Option<(Vec<[f32; 2]>, [f32; 4])> {
         let nums = |key: &[u8]| -> Option<Vec<f32>> {
-            match self.resolve(d.get(key).ok()?) {
-                Object::Array(v) => v.iter().map(|o| self.resolve(o).as_float().ok()).collect(),
+            match self.resolve(d.get(key)?) {
+                Object::Array(v) => v.iter().map(|o| self.resolve(o).as_float()).collect(),
                 _ => None,
             }
         };
@@ -383,15 +384,15 @@ impl<'a> Inspector<'a> {
         &self,
         page: usize,
         index: usize,
-        d: &Dictionary,
+        d: &Dict,
         base: Option<&str>,
         text_budget: &mut usize,
         unfit_quads: &mut HashSet<ObjectId>,
         scripts: &mut LinkScripts,
     ) -> Option<Link> {
-        let rect = rect4(self.resolve(d.get(b"Rect").ok()?));
-        let action = d.get(b"A").ok().and_then(|a| self.dict(a));
-        let target = if let Ok(dest) = d.get(b"Dest") {
+        let rect = rect4(self.resolve(d.get(b"Rect")?));
+        let action = d.get(b"A").and_then(|a| self.dict(a));
+        let target = if let Some(dest) = d.get(b"Dest") {
             let (page, view) = self.dest(dest, 0)?;
             LinkTarget::Page(page, view)
         } else if let Some(a) = action.filter(|a| self.name(a, b"S").as_deref() == Some("JavaScript")) {
@@ -413,14 +414,14 @@ impl<'a> Inspector<'a> {
         // Not read at all once no quadrilateral would fit what is left of the budget, or when this
         // shared array already did not fit: many links can share one long array, and reading it
         // again for each would cost its length every time (review on #4474).
-        let shared = d.get(b"QuadPoints").ok().and_then(|o| o.as_reference().ok());
+        let shared = d.get(b"QuadPoints").and_then(|o| o.as_reference());
         let readable = *text_budget >= std::mem::size_of::<[f32; 8]>() && shared.is_none_or(|id| !unfit_quads.contains(&id));
         let quads = match d.get(b"QuadPoints").map(|o| self.resolve(o)) {
             // Read no further than one value past the cap: a longer array isn't used.
-            Ok(Object::Array(q)) if readable && q.len() <= crate::MAX_LINK_QUADS.saturating_mul(8) => {
+            Some(Object::Array(q)) if readable && q.len() <= crate::MAX_LINK_QUADS.saturating_mul(8) => {
                 #[cfg(test)]
                 QUAD_ARRAYS_READ.with(|n| n.set(n.get() + 1));
-                let values: Vec<Option<f32>> = q.iter().map(|o| self.resolve(o).as_float().ok()).collect();
+                let values: Vec<Option<f32>> = q.iter().map(|o| self.resolve(o).as_float()).collect();
                 let quads = crate::link_quads(&values, rect);
                 // Many links can share one long array, which each would otherwise copy. Past the
                 // budget a link is active over its whole `/Rect`.
@@ -447,7 +448,7 @@ impl<'a> Inspector<'a> {
         &self,
         info: &mut DocInfo,
         at: (usize, usize),
-        d: &Dictionary,
+        d: &Dict,
         text_budget: &mut usize,
         unfit_quads: &mut HashSet<ObjectId>,
         scripts: &mut LinkScripts,
@@ -464,8 +465,8 @@ impl<'a> Inspector<'a> {
     }
 
     /// Whether the link's own action is a JavaScript action.
-    fn runs_javascript(&self, d: &Dictionary) -> bool {
-        d.get(b"A").ok().and_then(|a| self.dict(a)).is_some_and(|a| self.name(a, b"S").as_deref() == Some("JavaScript"))
+    fn runs_javascript(&self, d: &Dict) -> bool {
+        d.get(b"A").and_then(|a| self.dict(a)).is_some_and(|a| self.name(a, b"S").as_deref() == Some("JavaScript"))
     }
 
     /// The source of a link's JavaScript action (`/JS`, a string or a stream), as data. A
@@ -473,12 +474,12 @@ impl<'a> Inspector<'a> {
     /// past what is left of the document's 4 MiB is `None` (the link stays
     /// `Other("JavaScript")`); a stream is decoded once, its source or failure remembered for
     /// links sharing it. An action's `/Next` chain is not followed.
-    fn link_script(&self, a: &Dictionary, scripts: &mut LinkScripts) -> Option<String> {
+    fn link_script(&self, a: &Dict, scripts: &mut LinkScripts) -> Option<String> {
         if scripts.remaining == 0 {
             return None;
         }
-        let source = match self.resolve(a.get(b"JS").ok()?) {
-            Object::String(bytes, _) if bytes.len() <= MAX_LINK_SCRIPT => halopdf_cos::PdfString::literal(bytes.clone()).to_text(),
+        let source = match self.resolve(a.get(b"JS")?) {
+            Object::String(PdfString { bytes, .. }) if bytes.len() <= MAX_LINK_SCRIPT => halopdf_cos::PdfString::literal(bytes.clone()).to_text(),
             Object::Stream(stream) => {
                 // The structure's objects stay put for the whole inspection, so the resolved
                 // stream's address identifies it, aliases included.
@@ -492,7 +493,7 @@ impl<'a> Inspector<'a> {
                     #[cfg(test)]
                     JS_DECODE_COUNT.with(|n| n.set(n.get() + 1));
                     // An empty `/Filter []` is no filter: the stream is the source.
-                    match stream.get_plain_content_with_limit(MAX_LINK_SCRIPT) {
+                    match self.doc.decoded(stream, MAX_LINK_SCRIPT) {
                         Ok(bytes) => {
                             let source = halopdf_cos::PdfString::literal(bytes).to_text();
                             scripts.decoded.insert(identity, source.clone());
@@ -519,14 +520,14 @@ impl<'a> Inspector<'a> {
     /// this document; a remote go-to's names a page or destination of another file (ISO 32000-2
     /// §12.6.4.3). `None` for an action without a type, or a go-to whose destination is not here.
     /// A web address is spent from `text_budget` (see [`MAX_LINK_ATTACHMENT_TEXT_BYTES`]).
-    pub(super) fn action_target(&self, a: &Dictionary, text_budget: &mut usize) -> Option<LinkTarget> {
+    pub(super) fn action_target(&self, a: &Dict, text_budget: &mut usize) -> Option<LinkTarget> {
         Some(match self.name(a, b"S").as_deref()? {
             "GoTo" => {
-                let (page, view) = self.dest(a.get(b"D").ok()?, 0)?;
+                let (page, view) = self.dest(a.get(b"D")?, 0)?;
                 LinkTarget::Page(page, view)
             }
             "URI" => {
-                let uri = a.get(b"URI").ok().and_then(|u| self.resolve(u).as_str().ok())?;
+                let uri = a.get(b"URI").and_then(|u| self.resolve(u).as_str())?;
                 match spend(uri, text_budget, |b| String::from_utf8_lossy(b).into_owned()) {
                     Some(uri) => LinkTarget::Uri(uri),
                     None => LinkTarget::Other("URI".into()),
@@ -540,7 +541,7 @@ impl<'a> Inspector<'a> {
         })
     }
 
-    fn remote_go_to(&self, action: &Dictionary) -> Option<LinkTarget> {
+    fn remote_go_to(&self, action: &Dict) -> Option<LinkTarget> {
         let file = self.action_file(action)?;
         let destination = self.remote_destination(action)?;
         Some(LinkTarget::RemoteGoTo { launch: false, file, destination, new_window: self.new_window(action) })
@@ -549,14 +550,14 @@ impl<'a> Inspector<'a> {
     /// The `/D` of a remote or embedded Go-To: a destination in another document, so an
     /// explicit one names its page by number (§12.3.2.2). No `/D` is that document's default
     /// view; an unusable one is `None`.
-    fn remote_destination(&self, action: &Dictionary) -> Option<RemoteDestination> {
+    fn remote_destination(&self, action: &Dict) -> Option<RemoteDestination> {
         Some(match action.get(b"D") {
-            Err(_) => RemoteDestination::Default,
-            Ok(o) => match self.resolve(o) {
+            None => RemoteDestination::Default,
+            Some(o) => match self.resolve(o) {
                 Object::Array(items) => {
-                    let page = items.first().and_then(|o| self.resolve(o).as_i64().ok()).and_then(|n| usize::try_from(n).ok())?;
-                    let kind = items.get(1).map(|o| self.resolve(o)).and_then(|o| o.as_name().ok());
-                    let operands: [Option<f32>; 4] = std::array::from_fn(|i| items.get(i + 2).and_then(|o| self.resolve(o).as_float().ok()));
+                    let page = items.first().and_then(|o| self.resolve(o).as_i64()).and_then(|n| usize::try_from(n).ok())?;
+                    let kind = items.get(1).map(|o| self.resolve(o)).and_then(|o| o.as_name());
+                    let operands: [Option<f32>; 4] = std::array::from_fn(|i| items.get(i + 2).and_then(|o| self.resolve(o).as_float()));
                     RemoteDestination::Page { page, view: DestView::from_operands(kind, &operands) }
                 }
                 Object::Name(name) if name.len() <= MAX_REMOTE_DESTINATION_NAME_BYTES => {
@@ -566,7 +567,7 @@ impl<'a> Inspector<'a> {
                     }
                     RemoteDestination::Named(name)
                 }
-                Object::String(bytes, _) if bytes.len() <= MAX_REMOTE_DESTINATION_NAME_BYTES => {
+                Object::String(PdfString { bytes, .. }) if bytes.len() <= MAX_REMOTE_DESTINATION_NAME_BYTES => {
                     let name = text_string(bytes);
                     if name.is_empty() || name.len() > MAX_REMOTE_DESTINATION_NAME_BYTES {
                         return None;
@@ -584,29 +585,29 @@ impl<'a> Inspector<'a> {
     /// a named destination giving it) and `/A` (the annotation's index in `/Annots`, or its
     /// `/NM`) (Table 205). The parent (`/R /P`), a nested path, or a target under another root
     /// document (`/F`) is `None`: not followed.
-    fn embedded_go_to(&self, action: &Dictionary, text_budget: &mut usize) -> Option<LinkTarget> {
-        if action.has(b"F") {
+    fn embedded_go_to(&self, action: &Dict, text_budget: &mut usize) -> Option<LinkTarget> {
+        if action.contains(b"F") {
             return None;
         }
-        let t = self.dict(action.get(b"T").ok()?)?;
-        if self.name(t, b"R").as_deref() != Some("C") || t.has(b"T") {
+        let t = self.dict(action.get(b"T")?)?;
+        if self.name(t, b"R").as_deref() != Some("C") || t.contains(b"T") {
             return None;
         }
         let source = match t.get(b"N") {
-            Ok(n) => {
-                let Object::String(bytes, _) = self.resolve(n) else { return None };
+            Some(n) => {
+                let Object::String(PdfString { bytes, .. }) = self.resolve(n) else { return None };
                 // Converted as the EmbeddedFiles keys `DocInfo::attachments` lists are.
                 AttachmentSource::Document { key: spend(bytes, text_budget, text_string)? }
             }
-            Err(_) => {
-                let page = match self.resolve(t.get(b"P").ok()?) {
-                    Object::Integer(p) => usize::try_from(*p).ok()?,
+            None => {
+                let page = match self.resolve(t.get(b"P")?) {
+                    Object::Int(p) => usize::try_from(*p).ok()?,
                     named @ Object::String(..) => self.dest(named, 0)?.0,
                     _ => return None,
                 };
-                let index = match self.resolve(t.get(b"A").ok()?) {
-                    Object::Integer(i) => usize::try_from(*i).ok()?,
-                    Object::String(nm, _) => self.annotation_named(page, nm)?,
+                let index = match self.resolve(t.get(b"A")?) {
+                    Object::Int(i) => usize::try_from(*i).ok()?,
+                    Object::String(PdfString { bytes: nm, .. }) => self.annotation_named(page, nm)?,
                     _ => return None,
                 };
                 AttachmentSource::Annotation { page, index }
@@ -654,8 +655,8 @@ impl<'a> Inspector<'a> {
 
     /// Page `page`'s `/Annots`.
     fn annotations_on(&self, page: usize) -> Option<&'a [Object]> {
-        let page = self.doc.get_dictionary(*self.page_ids.get(page)?).ok()?;
-        match self.resolve(page.get(b"Annots").ok()?) {
+        let page = self.doc.get_dictionary(*self.page_ids.get(page)?)?;
+        match self.resolve(page.get(b"Annots")?) {
             Object::Array(annots) => Some(annots),
             _ => None,
         }
@@ -663,37 +664,36 @@ impl<'a> Inspector<'a> {
 
     /// An annotation's `/NM` string bytes.
     fn annotation_name(&self, a: &'a Object) -> Option<&'a [u8]> {
-        match self.resolve(self.dict(a)?.get(b"NM").ok()?) {
-            Object::String(nm, _) => Some(nm),
+        match self.resolve(self.dict(a)?.get(b"NM")?) {
+            Object::String(PdfString { bytes: nm, .. }) => Some(nm),
             _ => None,
         }
     }
 
     /// The non-empty local file an action's `/F` names (a string or a file specification), shared
     /// by GoToR and Launch. A URL file system (`/FS /URL`) names no local file.
-    fn action_file(&self, action: &Dictionary) -> Option<String> {
+    fn action_file(&self, action: &Dict) -> Option<String> {
         if self.name(action, b"FS").as_deref() == Some("URL") {
             return None;
         }
-        let file = match self.resolve(action.get(b"F").ok()?) {
-            Object::String(bytes, _) => limited_pdf_string(bytes, MAX_REMOTE_FILE_SPEC_BYTES)?,
-            Object::Dictionary(spec) => {
+        let file = match self.resolve(action.get(b"F")?) {
+            Object::String(PdfString { bytes, .. }) => limited_pdf_string(bytes, MAX_REMOTE_FILE_SPEC_BYTES)?,
+            Object::Dict(spec) => {
                 if self.name(spec, b"FS").as_deref() == Some("URL") {
                     return None;
                 }
                 spec.get(b"UF")
-                    .ok()
                     .and_then(|o| self.pdf_text(o, MAX_REMOTE_FILE_SPEC_BYTES))
-                    .or_else(|| spec.get(b"F").ok().and_then(|o| self.pdf_text(o, MAX_REMOTE_FILE_SPEC_BYTES)))?
+                    .or_else(|| spec.get(b"F").and_then(|o| self.pdf_text(o, MAX_REMOTE_FILE_SPEC_BYTES)))?
             }
             _ => return None,
         };
         (!file.is_empty()).then_some(file)
     }
 
-    fn new_window(&self, action: &Dictionary) -> Option<bool> {
+    fn new_window(&self, action: &Dict) -> Option<bool> {
         match action.get(b"NewWindow").map(|o| self.resolve(o)) {
-            Ok(Object::Boolean(value)) => Some(*value),
+            Some(Object::Bool(value)) => Some(*value),
             _ => None,
         }
     }
@@ -705,8 +705,8 @@ impl<'a> Inspector<'a> {
     /// Windows writers put in such paths, are read as `/` (§7.11.2.1 separates components with
     /// `/`) when the path has no `/` of its own. Launch has no `/D`, so one present (written
     /// for GoToR, or junk) is ignored rather than checked as a destination.
-    fn launch_pdf(&self, action: &Dictionary) -> Option<LinkTarget> {
-        if action.has(b"Win") {
+    fn launch_pdf(&self, action: &Dict) -> Option<LinkTarget> {
+        if action.contains(b"Win") {
             return None;
         }
         let file = self.action_file(action)?;
@@ -718,16 +718,16 @@ impl<'a> Inspector<'a> {
 
     fn pdf_text(&self, o: &Object, max_bytes: usize) -> Option<String> {
         match self.resolve(o) {
-            Object::String(bytes, _) => limited_pdf_string(bytes, max_bytes),
+            Object::String(PdfString { bytes, .. }) => limited_pdf_string(bytes, max_bytes),
             _ => None,
         }
     }
 
     /// A set-OCG-state action: `/State` is `ON`, `OFF` or `Toggle`, each followed by the groups
     /// it applies to; `/PreserveRB` is true unless it is `false`.
-    fn layer_state(&self, a: &Dictionary) -> LinkTarget {
+    fn layer_state(&self, a: &Dict) -> LinkTarget {
         let mut changes = Vec::new();
-        if let Ok(Object::Array(items)) = a.get(b"State").map(|o| self.resolve(o)) {
+        if let Some(Object::Array(items)) = a.get(b"State").map(|o| self.resolve(o)) {
             let mut op = None;
             for item in items.iter().take(MAX_LAYER_STATE) {
                 match item {
@@ -739,12 +739,12 @@ impl<'a> Inspector<'a> {
                             _ => None,
                         }
                     }
-                    Object::Reference(id) => changes.extend(op.map(|op| (op, *id))),
+                    Object::Ref(id) => changes.extend(op.map(|op| (op, (id.num, id.generation)))),
                     _ => {}
                 }
             }
         }
-        let preserve_rb = !matches!(a.get(b"PreserveRB").map(|o| self.resolve(o)), Ok(Object::Boolean(false)));
+        let preserve_rb = !matches!(a.get(b"PreserveRB").map(|o| self.resolve(o)), Some(Object::Bool(false)));
         LinkTarget::SetLayers { changes, preserve_rb }
     }
 
@@ -765,7 +765,7 @@ impl<'a> Inspector<'a> {
         if depth > 32 {
             return false;
         }
-        if let Object::Reference(id) = o {
+        if let Object::Ref(id) = o {
             if seen.get(id).is_some_and(|&first| first <= depth) {
                 return false;
             }
@@ -776,7 +776,7 @@ impl<'a> Inspector<'a> {
             return true;
         }
         let kids = match d.get(b"Kids").map(|k| self.resolve(k)) {
-            Ok(Object::Array(k)) => k,
+            Some(Object::Array(k)) => k,
             _ => return false,
         };
         kids.iter().any(|k| self.has_action_seen(k, depth + 1, seen))
@@ -785,15 +785,15 @@ impl<'a> Inspector<'a> {
     /// Whether `/A` or `/AA` here holds an action. An editor can leave an empty dictionary (or
     /// array) behind, and that is no action: a document with none must not report JavaScript. An
     /// `/A` is an action when it carries `/S`; an `/AA` is one when an event maps to such an action.
-    fn carries_action(&self, d: &Dictionary) -> bool {
-        let action = |o: &Object| matches!(self.resolve(o), Object::Dictionary(a) if a.get(b"S").is_ok());
+    fn carries_action(&self, d: &Dict) -> bool {
+        let action = |o: &Object| matches!(self.resolve(o), Object::Dict(a) if a.get(b"S").is_some());
         [&b"A"[..], &b"AA"[..]].iter().any(|k| match d.get(k) {
-            Ok(o) => match self.resolve(o) {
-                Object::Dictionary(x) => x.get(b"S").is_ok() || x.iter().any(|(_, v)| action(v)),
+            Some(o) => match self.resolve(o) {
+                Object::Dict(x) => x.get(b"S").is_some() || x.iter().any(|(_, v)| action(v)),
                 Object::Array(a) => a.iter().any(action),
                 _ => false,
             },
-            Err(_) => false,
+            None => false,
         })
     }
 
@@ -808,7 +808,7 @@ impl<'a> Inspector<'a> {
         if depth > 32 {
             return;
         }
-        if let Object::Reference(id) = o
+        if let Object::Ref(id) = o
             && !walk.seen.insert(*id)
         {
             return;
@@ -817,7 +817,7 @@ impl<'a> Inspector<'a> {
         let (parent_name, parent_ft, parent_ff) = parent.unwrap_or(("", None, None));
         // Non-terminal: has kids that are fields (they carry /T). Widgets-only kids are terminal.
         let mut kids: Vec<Object> = match d.get(b"Kids").map(|k| self.resolve(k)) {
-            Ok(Object::Array(k)) => k.clone(),
+            Some(Object::Array(k)) => k.clone(),
             _ => Vec::new(),
         };
         // A field left unlisted for want of text allowance still has its actions counted, through
@@ -843,13 +843,13 @@ impl<'a> Inspector<'a> {
             return;
         }
         let ft = self.name(d, b"FT").or(parent_ft);
-        let ff = d.get(b"Ff").ok().and_then(|x| x.as_i64().ok()).or(parent_ff);
+        let ff = d.get(b"Ff").and_then(|x| x.as_i64()).or(parent_ff);
         let (field_kids, widget_kids): (Vec<Object>, Vec<Object>) =
-            kids.iter().cloned().partition(|k| self.dict(k).is_some_and(|kd| kd.get(b"T").is_ok()));
+            kids.iter().cloned().partition(|k| self.dict(k).is_some_and(|kd| kd.get(b"T").is_some()));
         let field_kids: Vec<_> = field_kids.iter().filter(|k| !self.not_a_child(walk, o, k)).collect();
         if !field_kids.is_empty() {
             let here = match o {
-                Object::Reference(id) => Some(*id),
+                Object::Ref(id) => Some(*id),
                 _ => None,
             };
             walk.path.extend(here);
@@ -858,7 +858,7 @@ impl<'a> Inspector<'a> {
                 // §12.7.4.2): a kid that doesn't name this field as its `/Parent` is named from its
                 // own chain, as the form reader names it.
                 let parent = match self.dict(k).map(|kd| kd.get(b"Parent")) {
-                    Some(Ok(Object::Reference(p))) => Some(*p),
+                    Some(Some(Object::Ref(p))) => Some(*p),
                     _ => None,
                 };
                 if parent == here {
@@ -874,7 +874,7 @@ impl<'a> Inspector<'a> {
             // "A field's children in the hierarchy may also include widget annotations" (ISO
             // 32000-2 §12.7.4): widget annotations listed beside named kids are still this
             // field's widgets, listed as a field of this name, as the form reader reads them.
-            kids.retain(|k| self.dict(k).is_some_and(|kd| kd.get(b"T").is_err() && self.name(kd, b"Subtype").as_deref() == Some("Widget")));
+            kids.retain(|k| self.dict(k).is_some_and(|kd| kd.get(b"T").is_none() && self.name(kd, b"Subtype").as_deref() == Some("Widget")));
             if kids.is_empty() {
                 return;
             }
@@ -891,14 +891,14 @@ impl<'a> Inspector<'a> {
             _ => FieldKind::Unknown,
         };
         let value = match d.get(b"V").map(|v| self.resolve(v)) {
-            Ok(Object::Name(n)) => self.field_spend(n, |n| String::from_utf8_lossy(n).into_owned()),
-            Ok(Object::String(bytes, _)) => self.field_spend(bytes, text_string),
-            Ok(Object::Array(a)) => {
+            Some(Object::Name(n)) => self.field_spend(n, |n| String::from_utf8_lossy(n).into_owned()),
+            Some(Object::String(PdfString { bytes, .. })) => self.field_spend(bytes, text_string),
+            Some(Object::Array(a)) => {
                 let mut shown = Vec::new();
                 let mut dropped = false;
                 for x in a {
                     let text = match self.resolve(x) {
-                        Object::String(bytes, _) => self.field_spend(bytes, text_string),
+                        Object::String(PdfString { bytes, .. }) => self.field_spend(bytes, text_string),
                         // A name entry (`/V [/Opt1 (b)]`) is a selection too, as the forms reader
                         // takes it; leaving it out reported a partial selection as complete.
                         Object::Name(n) => self.field_spend(n, |n| String::from_utf8_lossy(n).into_owned()),
@@ -922,7 +922,7 @@ impl<'a> Inspector<'a> {
                 }
                 Some(value)
             }
-            Ok(Object::Dictionary(_)) if kind == FieldKind::Signature => Some("signed".into()),
+            Some(Object::Dict(_)) if kind == FieldKind::Signature => Some("signed".into()),
             _ => None,
         };
         // The widget is this dict (merged field/widget) or its first kid. A merged dict that also
@@ -930,23 +930,23 @@ impl<'a> Inspector<'a> {
         // it. With no widget among its kids, it is the first page widget naming this field as its
         // `/Parent`: a child names its parent (ISO 32000-2 §12.7.4.1, Table 226), as MuPDF and
         // PDFium read it.
-        let merged = d.get(b"Rect").is_ok();
+        let merged = d.get(b"Rect").is_some();
         let named = if merged || !widget_kids.is_empty() { None } else { self.widget_naming(o) };
         let widget_kid = widget_kids.iter().filter_map(|k| self.dict(k)).find(|kd| self.name(kd, b"Subtype").as_deref() == Some("Widget"));
         let widget = match widget_kid {
             Some(w) => Some(w),
             None if merged => Some(d),
-            None => widget_kids.first().and_then(|k| self.dict(k)).or_else(|| named.and_then(|id| self.doc.get_dictionary(id).ok())),
+            None => widget_kids.first().and_then(|k| self.dict(k)).or_else(|| named.and_then(|id| self.doc.get_dictionary(id))),
         };
         let page = widget
-            .and_then(|w| w.get(b"P").ok())
+            .and_then(|w| w.get(b"P"))
             .and_then(|p| self.page_of(p))
             .or_else(|| self.find_widget_page(o, &kids))
             .or_else(|| named.and_then(|id| self.annotation_pages.get_or_init(|| self.annotation_pages()).get(&id).copied()));
         let has_actions = self.carries_action(d)
             || widget.is_some_and(|w| self.carries_action(w))
             || kids.iter().any(|k| self.dict(k).is_some_and(|w| self.carries_action(w)));
-        let rect = widget.and_then(|w| w.get(b"Rect").ok()).map(|r| rect4(self.resolve(r)));
+        let rect = widget.and_then(|w| w.get(b"Rect")).map(|r| rect4(self.resolve(r)));
         out.push(Field { name: full, kind, value, page, tooltip: self.field_text(d, b"TU"), has_actions, rect });
     }
 
@@ -955,19 +955,19 @@ impl<'a> Inspector<'a> {
     /// name `o` as its `/Parent`. Root fields have no ancestors (ISO 32000-2 §12.7.3, Table 224),
     /// and a child names its parent (§12.7.4.1, Table 226).
     fn not_a_child(&self, walk: &FieldWalk, o: &Object, k: &Object) -> bool {
-        let Object::Reference(k) = k else { return false };
-        let parent = self.dict(&Object::Reference(*k)).and_then(|d| match d.get(b"Parent") {
-            Ok(Object::Reference(p)) => Some(*p),
+        let Object::Ref(k) = k else { return false };
+        let parent = self.dict(&Object::Ref(*k)).and_then(|d| match d.get(b"Parent") {
+            Some(Object::Ref(p)) => Some(*p),
             _ => None,
         });
-        let o = if let Object::Reference(o) = o { Some(*o) } else { None };
+        let o = if let Object::Ref(o) = o { Some(*o) } else { None };
         o == Some(*k) || walk.path.contains(k) || (walk.roots.contains(k) && (o.is_none() || parent != o))
     }
 
     /// The first page widget that names field `o` as its `/Parent` and is not a field of its own
     /// (no `/T`), in page-annotation order.
     fn widget_naming(&self, o: &Object) -> Option<ObjectId> {
-        let Object::Reference(id) = o else { return None };
+        let Object::Ref(id) = o else { return None };
         self.parent_widgets.get_or_init(|| self.parent_widgets()).get(id).copied()
     }
 
@@ -975,15 +975,15 @@ impl<'a> Inspector<'a> {
     fn parent_widgets(&self) -> HashMap<ObjectId, ObjectId> {
         let mut first = HashMap::new();
         for &pid in &self.page_ids {
-            let Some(annots) = self.doc.get_dictionary(pid).ok().and_then(|d| d.get(b"Annots").ok()) else { continue };
-            let Ok(annots) = self.resolve(annots).as_array() else { continue };
+            let Some(annots) = self.doc.get_dictionary(pid).and_then(|d| d.get(b"Annots")) else { continue };
+            let Some(annots) = self.resolve(annots).as_array() else { continue };
             for a in annots {
-                let Object::Reference(id) = a else { continue };
-                let Ok(w) = self.doc.get_dictionary(*id) else { continue };
-                if self.name(w, b"Subtype").as_deref() != Some("Widget") || w.get(b"T").is_ok() {
+                let Object::Ref(id) = a else { continue };
+                let Some(w) = self.doc.get_dictionary(*id) else { continue };
+                if self.name(w, b"Subtype").as_deref() != Some("Widget") || w.get(b"T").is_some() {
                     continue;
                 }
-                if let Ok(Object::Reference(parent)) = w.get(b"Parent") {
+                if let Some(Object::Ref(parent)) = w.get(b"Parent") {
                     first.entry(*parent).or_insert(*id);
                 }
             }
@@ -994,17 +994,17 @@ impl<'a> Inspector<'a> {
     /// The first page whose `/Annots` lists the field or one of its kids.
     fn find_widget_page(&self, field: &Object, kids: &[Object]) -> Option<usize> {
         let pages = self.annotation_pages.get_or_init(|| self.annotation_pages());
-        std::iter::once(field).chain(kids).filter_map(|o| if let Object::Reference(id) = o { pages.get(id).copied() } else { None }).min()
+        std::iter::once(field).chain(kids).filter_map(|o| if let Object::Ref(id) = o { pages.get(id).copied() } else { None }).min()
     }
 
     /// Each annotation listed in a page's `/Annots`, with the first page that lists it.
     fn annotation_pages(&self) -> HashMap<ObjectId, usize> {
         let mut pages = HashMap::new();
         for (idx, &pid) in self.page_ids.iter().enumerate() {
-            let Some(annots) = self.doc.get_dictionary(pid).ok().and_then(|d| d.get(b"Annots").ok()) else { continue };
-            let Ok(annots) = self.resolve(annots).as_array() else { continue };
+            let Some(annots) = self.doc.get_dictionary(pid).and_then(|d| d.get(b"Annots")) else { continue };
+            let Some(annots) = self.resolve(annots).as_array() else { continue };
             for a in annots {
-                if let Object::Reference(id) = a {
+                if let Object::Ref(id) = a {
                     pages.entry(*id).or_insert(idx);
                 }
             }
@@ -1023,11 +1023,11 @@ impl<'a> Inspector<'a> {
             if visited.len() > 64 || !visited.insert(c) {
                 break;
             }
-            let o = Object::Reference(c);
+            let o = Object::Ref(c);
             let Some(d) = self.dict(&o) else { return String::new() };
             parts.extend(self.text(d, b"T"));
             cur = match d.get(b"Parent") {
-                Ok(Object::Reference(p)) => Some(*p),
+                Some(Object::Ref(p)) => Some(*p),
                 _ => None,
             };
         }
@@ -1041,12 +1041,12 @@ impl<'a> Inspector<'a> {
         let mut top = id;
         let mut visited = HashSet::from([id]);
         loop {
-            let o = Object::Reference(top);
+            let o = Object::Ref(top);
             let d = self.dict(&o)?;
             // A `/Parent` naming an object the file doesn't hold, or no dictionary, reads as
             // `null`, the same as no parent (ISO 32000-2 §7.3.9).
             let parent = match d.get(b"Parent") {
-                Ok(Object::Reference(p)) if self.dict(&Object::Reference(*p)).is_some() => Some(*p),
+                Some(Object::Ref(p)) if self.dict(&Object::Ref(*p)).is_some() => Some(*p),
                 _ => None,
             };
             let Some(p) = parent else {
@@ -1076,7 +1076,7 @@ pub(super) struct FieldWalk {
 /// `u32` counts as no flags.
 fn draw_flags(o: &Object) -> u32 {
     let f = match o {
-        Object::Integer(i) => *i,
+        Object::Int(i) => *i,
         Object::Real(r) => *r as i64,
         _ => 0,
     };
@@ -1106,10 +1106,10 @@ thread_local! { static JS_DECODE_COUNT: std::cell::Cell<usize> = const { std::ce
 mod remediation_probes {
     use super::*;
     use crate::inspect::{Arc, inspect};
-    use lopdf::{Document, dictionary};
+    use crate::test_pdf::{Builder, dict, ints, stream, string};
     #[test]
     fn remediation_rejected_stream_cache_has_a_fixed_bound() {
-        let streams: Vec<_> = (0..8192).map(|_| lopdf::Stream::new(dictionary! {}, vec![])).collect();
+        let streams: Vec<_> = (0..8192).map(|_| stream(dict! {}, vec![])).collect();
         let mut cache = RejectedJavaScript::default();
         for stream in &streams {
             cache.insert(std::ptr::from_ref(stream));
@@ -1120,44 +1120,36 @@ mod remediation_probes {
         assert!(cache.contains(std::ptr::from_ref(streams.last().unwrap())));
     }
     fn shared_bad_stream(n: usize, repeated_annotation: bool) -> Vec<u8> {
-        let mut d = Document::with_version("1.7");
-        let pages = d.new_object_id();
-        let mut stream = lopdf::Stream::new(dictionary! {}, vec![b'x'; 300 << 10]);
-        stream.compress().unwrap();
-        let stream_id = d.add_object(stream);
-        let action = d.add_object(dictionary! {"S"=>"JavaScript","JS"=>stream_id});
+        let mut d = Builder::new("1.7");
+        let pages = d.new_id();
+        let stream_id = d.add(Stream::flate(dict! {}, &vec![b'x'; 300 << 10]));
+        let action = d.add(dict! {"S"=>"JavaScript","JS"=>stream_id});
         let mut annots = Vec::new();
         let mut first = None;
         for _ in 0..n {
             let annotation_action = if n == 33 {
-                let alias = d.add_object(Object::Reference(stream_id));
-                d.add_object(dictionary! {"S"=>"JavaScript","JS"=>alias})
+                let alias = d.add(Object::Ref(stream_id));
+                d.add(dict! {"S"=>"JavaScript","JS"=>alias})
             } else {
                 action
             };
             let id = if let Some(id) = first.filter(|_| repeated_annotation) {
                 id
             } else {
-                let id = d.add_object(
-                    dictionary! {"Type"=>"Annot","Subtype"=>"Link","Rect"=>vec![0.into(),0.into(),50.into(),50.into()],"A"=>annotation_action},
-                );
+                let id = d.add(dict! {"Type"=>"Annot","Subtype"=>"Link","Rect"=>ints(&[0, 0, 50, 50]),"A"=>annotation_action});
                 first = Some(id);
                 id
             };
-            annots.push(Object::Reference(id));
+            annots.push(Object::Ref(id));
         }
-        let good=d.add_object(dictionary!{"Subtype"=>"Link","Rect"=>vec![0.into(),0.into(),50.into(),50.into()],"A"=>dictionary!{"S"=>"JavaScript","JS"=>Object::string_literal("console.println('valid');")}});
+        let good =
+            d.add(dict! {"Subtype"=>"Link","Rect"=>ints(&[0, 0, 50, 50]),"A"=>dict!{"S"=>"JavaScript","JS"=>string("console.println('valid');")}});
         annots.push(good.into());
-        let page = d.add_object(dictionary! {"Type"=>"Page","Parent"=>pages,"Annots"=>annots});
-        d.objects.insert(
-            pages,
-            dictionary! {"Type"=>"Pages","Kids"=>vec![page.into()],"Count"=>1,"MediaBox"=>vec![0.into(),0.into(),200.into(),200.into()]}.into(),
-        );
-        let root = d.add_object(dictionary! {"Type"=>"Catalog","Pages"=>pages});
+        let page = d.add(dict! {"Type"=>"Page","Parent"=>pages,"Annots"=>annots});
+        d.set(pages, dict! {"Type"=>"Pages","Kids"=>vec![page.into()],"Count"=>1,"MediaBox"=>ints(&[0, 0, 200, 200])});
+        let root = d.add(dict! {"Type"=>"Catalog","Pages"=>pages});
         d.trailer.set("Root", root);
-        let mut bytes = Vec::new();
-        d.save_to(&mut bytes).unwrap();
-        bytes
+        d.build()
     }
     #[test]
     fn remediation_rejected_stream_decode_is_cached_and_preserves_budget() {
@@ -1187,24 +1179,21 @@ mod remediation_probes {
     /// (review on #7144).
     #[test]
     fn a_shared_script_stream_is_decoded_once() {
-        let mut d = Document::with_version("1.7");
-        let pages = d.new_object_id();
+        let mut d = Builder::new("1.7");
+        let pages = d.new_id();
         // Whitespace decodes to nothing, at the cost of reading all of it.
-        let blank = d.add_object(lopdf::Stream::new(dictionary! {"Filter"=>"ASCIIHexDecode"}, [vec![b' '; 64 << 10], b">".to_vec()].concat()));
-        let raw = d.add_object(lopdf::Stream::new(dictionary! {"Filter"=>Vec::<Object>::new()}, b"app.alert(1);".to_vec()));
-        let rect = || vec![0.into(), 0.into(), 50.into(), 50.into()];
+        let blank = d.add(stream(dict! {"Filter"=>"ASCIIHexDecode"}, [vec![b' '; 64 << 10], b">".to_vec()].concat()));
+        let raw = d.add(stream(dict! {"Filter"=>Vec::<Object>::new()}, b"app.alert(1);".to_vec()));
+        let rect = || ints(&[0, 0, 50, 50]);
         let annots: Vec<Object> = std::iter::repeat_n(blank, 100)
             .chain([raw])
-            .map(|js| {
-                d.add_object(dictionary! {"Type"=>"Annot","Subtype"=>"Link","Rect"=>rect(),"A"=>dictionary! {"S"=>"JavaScript","JS"=>js}}).into()
-            })
+            .map(|js| d.add(dict! {"Type"=>"Annot","Subtype"=>"Link","Rect"=>rect(),"A"=>dict! {"S"=>"JavaScript","JS"=>js}}).into())
             .collect();
-        let page = d.add_object(dictionary! {"Type"=>"Page","Parent"=>pages,"Annots"=>annots});
-        d.objects.insert(pages, dictionary! {"Type"=>"Pages","Kids"=>vec![page.into()],"Count"=>1,"MediaBox"=>rect()}.into());
-        let root = d.add_object(dictionary! {"Type"=>"Catalog","Pages"=>pages});
+        let page = d.add(dict! {"Type"=>"Page","Parent"=>pages,"Annots"=>annots});
+        d.set(pages, dict! {"Type"=>"Pages","Kids"=>vec![page.into()],"Count"=>1,"MediaBox"=>rect()});
+        let root = d.add(dict! {"Type"=>"Catalog","Pages"=>pages});
         d.trailer.set("Root", root);
-        let mut bytes = Vec::new();
-        d.save_to(&mut bytes).unwrap();
+        let bytes = d.build();
         JS_DECODE_COUNT.with(|n| n.set(0));
         let info = inspect(Arc::new(bytes), None).unwrap();
         assert_eq!(JS_DECODE_COUNT.with(std::cell::Cell::get), 2, "one decode per stream");

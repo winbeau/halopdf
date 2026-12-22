@@ -1,10 +1,10 @@
 //! halopdf-render — page rasterization and document inspection.
 //!
 //! **Bootstrap status (see ADR-0004):** rasterization uses the shared `craft-pdf` facade over `hayro`
-//! (hayro-interpret + vello_cpu). Inspection uses the lazy `cos` reader with a read-only lopdf
-//! object adapter and retains `lopdf` loading for compatibility repairs. The renderer and that
-//! adapter are replaced by `model` and the DisplayList design in M1–M2. The public API is what the engine and UI rely on, so
-//! the swap stays internal to this crate.
+//! (hayro-interpret + vello_cpu). Inspection reads objects lazily through the `cos` reader, which
+//! also repairs damaged files. The renderer is replaced by `model` and the DisplayList design in
+//! M1–M2. The public API is what the engine and UI rely on, so the swap stays internal to this
+//! crate.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
@@ -16,6 +16,8 @@ mod raster;
 mod reading;
 mod structure;
 mod system_font;
+#[cfg(test)]
+mod test_pdf;
 pub mod text;
 pub mod transition;
 

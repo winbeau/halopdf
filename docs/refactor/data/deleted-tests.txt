@@ -1,1 +1,5 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/render::lib::halopdf_render	inspect::tests::lazy_structure_matches_the_compatibility_inspector	T1: renamed lazy_structure_reads_every_file_layout_alike
+crates/render::lib::halopdf_render	structure::tests::lazy_and_compatibility_walks_keep_nested_sparse_order	T1: renamed lazy_walk_keeps_nested_sparse_order
+crates/render::test::object_load_logging	compatibility_inspection_gets_a_fresh_budget_on_every_open	T1: renamed repaired_inspection_counts_afresh_on_every_open
+crates/render::test::object_load_logging	a_spent_node_budget_counts_toward_the_diagnostic_summary	T1: moved to inspect::tests

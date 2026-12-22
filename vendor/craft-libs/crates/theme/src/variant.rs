@@ -17,6 +17,8 @@ pub enum Emphasis {
     Soft,
     /// An outline, filled only by state.
     Outline,
+    /// A light neutral fill (`control.fill`) and no edge: a document app's plain push button.
+    Plain,
     /// No fill or edge until a state fills it.
     Ghost,
 }
@@ -181,7 +183,15 @@ pub(crate) fn variant_pairs() -> Vec<(ColorToken, ColorToken)> {
         let t = ToneTokens::of(tone);
         pairs.extend([(t.fg, t.soft_fill), (t.on_solid, t.solid), (t.on_solid, t.solid_hover), (t.on_solid, t.solid_pressed)]);
     }
+    let neutral = ToneTokens::of(Tone::Neutral);
+    pairs.extend([ColorToken::ControlFill, ColorToken::ControlFillHover, ColorToken::ControlFillPressed].map(|fill| (neutral.fg, fill)));
     pairs
+}
+
+/// The fill `fill` of a control while it is disabled: half way to the disabled fill, so the control keeps its shape and
+/// a chosen one still shows as chosen, each fainter than while enabled.
+pub fn disabled_fill_of(fill: Rgba, tokens: &Tokens) -> Rgba {
+    crate::derive::mix(fill, tokens.color.state.disabled_fill, DISABLED_FILL_DIM)
 }
 
 impl VariantLook {
@@ -222,8 +232,8 @@ impl VariantLook {
         // A neutral button without fill shows its secondary glyphs muted; a toned one keeps its tone.
         let muted = if tone == Tone::Neutral { text(c.text.muted) } else { text(fg) };
         match emphasis {
-            // A disabled solid button keeps its shape: its solid colour dimmed towards the disabled fill, which alone
-            // would match the panel and leave only the label.
+            // A disabled solid button keeps its shape: a trace of its solid colour in the disabled fill, which alone
+            // would match the panel and leave only the label. More of it would leave the grey label unreadable.
             Emphasis::Solid => {
                 let dimmed = crate::derive::mix(solid, c.state.disabled_fill, DISABLED_SOLID_DIM);
                 VariantLook::new(States::new(solid, solid_hover, solid_pressed, dimmed), text(on_solid)).radius(button)
@@ -237,12 +247,21 @@ impl VariantLook {
                 VariantLook::new(state_fill, text(fg)).muted(muted).edge(States::new(edge, lit, lit, c.line.divider)).radius(button)
             }
             Emphasis::Ghost => VariantLook::new(state_fill, text(fg)).muted(muted).radius(button).edge(flat(clear)),
+            // A disabled plain button keeps a trace of its fill, as a disabled solid one does.
+            Emphasis::Plain => {
+                let control = &c.control;
+                let dimmed = disabled_fill_of(control.fill, tokens);
+                VariantLook::new(States::new(control.fill, control.fill_hover, control.fill_pressed, dimmed), text(fg)).muted(muted).radius(button)
+            }
         }
     }
 }
 
-/// How far a disabled solid fill moves from its solid colour to the disabled fill.
-const DISABLED_SOLID_DIM: f64 = 0.5;
+/// How far a control's fill moves to the disabled fill while the control is disabled.
+const DISABLED_FILL_DIM: f64 = 0.5;
+
+/// How far a solid fill, which is far stronger, moves to the disabled fill while the control is disabled.
+const DISABLED_SOLID_DIM: f64 = 0.85;
 
 /// A look for one component's style key, built in a `const`. It describes itself; nothing registers it.
 #[derive(Clone, Copy)]
@@ -328,8 +347,8 @@ pub enum Variant {
 impl Variant {
     /// Solid accent.
     pub const PRIMARY: Variant = Variant::look(Emphasis::Solid, Tone::Accent);
-    /// Outline neutral.
-    pub const SECONDARY: Variant = Variant::look(Emphasis::Outline, Tone::Neutral);
+    /// Plain neutral: the light fill of an ordinary push button, with no edge.
+    pub const SECONDARY: Variant = Variant::look(Emphasis::Plain, Tone::Neutral);
     /// Ghost neutral.
     pub const GHOST: Variant = Variant::look(Emphasis::Ghost, Tone::Neutral);
     /// Solid bad.

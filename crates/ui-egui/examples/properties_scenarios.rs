@@ -19,6 +19,8 @@ use halopdf_ui_egui::{HaloPdfApp, PropsTab};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+mod support;
+
 const LIMIT: u64 = 1024 * 1024;
 
 #[derive(Deserialize)]
@@ -92,7 +94,7 @@ impl Adapter {
     /// Open two independent fixtures and create a deterministic 60 Hz headless UI harness.
     fn new(artifacts: Option<PathBuf>) -> Result<Self, String> {
         let ctx = egui::Context::default();
-        let mut app = HaloPdfApp::new(&ctx);
+        let mut app = support::app(&ctx);
         app.set_option(&ctx, "language", "en")?;
         let mut originals = Vec::new();
         for (name, title) in [("A.pdf", "Original"), ("B.pdf", "Second document")] {

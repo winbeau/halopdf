@@ -2620,7 +2620,12 @@ fn a_picture_inside_form_artwork_under_text_is_selected_and_copied() {
 /// A picture in Edit text & images, right-clicked so its menu is open (in a tall window, so the
 /// whole menu is on screen).
 fn picture_menu() -> (image::RgbaImage, Harness<'static, HaloPdfApp>) {
-    let (px, mut h) = picture_harness_sized(egui::vec2(1400.0, 1500.0));
+    picture_menu_sized(egui::vec2(1400.0, 1500.0))
+}
+
+/// [`picture_menu`] in a window of `size`.
+fn picture_menu_sized(size: egui::Vec2) -> (image::RgbaImage, Harness<'static, HaloPdfApp>) {
+    let (px, mut h) = picture_harness_sized(size);
     h.set_option("quick", "edit-text").unwrap();
     h.run_steps(3);
     let i = h.state().active.unwrap();
@@ -2703,7 +2708,9 @@ fn the_picture_menu_opens_link_properties_and_recognize_text_for_the_picture() {
 /// picture, so Delete and the items below the page could not be clicked).
 #[test]
 fn every_item_of_the_picture_menu_can_be_clicked_outside_the_picture() {
-    let (_, mut h) = picture_menu();
+    // A narrower window shows the page, which the picture fills, shorter than the menu opened at its middle, so the
+    // menu's lower rows lie below it whatever the height of the menu's rows.
+    let (_, mut h) = picture_menu_sized(egui::vec2(1000.0, 1500.0));
     let s = h.state();
     let page = s.views[s.active.unwrap()].page_screen_rect(0).expect("on screen");
     let delete = h.get_by_label("Delete").rect();

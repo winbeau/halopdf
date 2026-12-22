@@ -267,18 +267,37 @@ fn save_reopen_preserves_missing_resources_and_effective_named_properties() {
     let page = format!("/Resources {}", resources("/Properties << /P << /ActualText (PAGE) >> /O 8 0 R >>"));
     for own in ["", "/Resources << /Properties << /P << /ActualText (PAGE) >> /O 8 0 R >> >>"] {
         let bytes = pdf(&objects(&page, own, GLYPHS));
-        let mut document = lopdf::Document::load_mem(&bytes).unwrap();
-        let before = document.get_object((6, 0)).unwrap().as_stream().unwrap().dict.clone();
-        let mut saved = Vec::new();
-        document.save_to(&mut saved).unwrap();
-        let reopened = lopdf::Document::load_mem(&saved).unwrap();
-        assert_eq!(reopened.get_object((6, 0)).unwrap().as_stream().unwrap().dict, before);
+        let resave = |bytes: Vec<u8>| {
+            let document = halopdf_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
+            halopdf_cos::write_full(&document, &halopdf_cos::SaveOptions { object_streams: false, ..Default::default() }).unwrap()
+        };
+        // The dictionary of the form the page draws, `/Fm` in its resources.
+        let form = |bytes: Vec<u8>| {
+            let document = halopdf_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
+            let mut at = document.get(document.root().unwrap());
+            let path: [&[u8]; 5] = [b"Pages", b"Kids", b"Resources", b"XObject", b"Fm"];
+            for key in path {
+                let next = at.as_dict().and_then(|d| d.get(key)).map(|o| document.resolve(o)).unwrap();
+                at = match &*next {
+                    halopdf_cos::Object::Array(kids) => document.resolve(&kids[0]),
+                    _ => next,
+                };
+            }
+            let halopdf_cos::Object::Stream(form) = &*at else { panic!("the form is a stream") };
+            form.dict.clone()
+        };
+        let keys = |d: &halopdf_cos::Dict| d.iter().map(|(k, _)| k.to_vec()).collect::<std::collections::BTreeSet<_>>();
+        let original = form(bytes.clone());
+        // A save numbers objects afresh, always the same way: start from a saved file.
+        let bytes = resave(bytes);
+        let before = form(bytes.clone());
+        assert_eq!(keys(&before), keys(&original));
+        let saved = resave(bytes);
+        assert_eq!(before.contains(b"Resources"), !own.is_empty());
+        assert_eq!(form(saved.clone()), before);
         assert_text(saved, 0, "PAGE");
         let painted = objects(&page, own, OFF_PAINT);
-        let mut document = lopdf::Document::load_mem(&pdf(&painted)).unwrap();
-        let mut saved = Vec::new();
-        document.save_to(&mut saved).unwrap();
-        assert_paint(saved, 0, vec![], false);
+        assert_paint(resave(pdf(&painted)), 0, vec![], false);
     }
 }
 

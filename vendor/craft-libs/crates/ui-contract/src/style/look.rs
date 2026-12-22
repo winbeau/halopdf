@@ -69,11 +69,14 @@ pub enum SurfaceKind {
     Frame,
     /// The app's colour as a surface: the strong accent, square corners, no edge.
     Brand,
+    /// A card that groups content inside a dialog or panel: the sunken fill, the surface round, no edge and no shadow,
+    /// as a document app's dialogs group their options on light grey rounded cards.
+    Card,
 }
 
 impl SurfaceKind {
     /// Every kind, in the order the gallery shows them.
-    pub const ALL: [SurfaceKind; 15] = [
+    pub const ALL: [SurfaceKind; 16] = [
         SurfaceKind::Background,
         SurfaceKind::Canvas,
         SurfaceKind::Chrome,
@@ -89,6 +92,7 @@ impl SurfaceKind {
         SurfaceKind::Scrim,
         SurfaceKind::Frame,
         SurfaceKind::Brand,
+        SurfaceKind::Card,
     ];
 
     /// The ink text and icons read on this surface.

@@ -58,17 +58,26 @@ pub struct Divider {
     #[common]
     common: Common,
     axis: Axis,
+    /// How far the line stops short of each end, in points: a short separator in a row of groups.
+    inset: f32,
 }
 
 impl Divider {
     /// A line across the width offered.
     pub fn horizontal() -> Self {
-        Divider { common: Common::new(), axis: Axis::Horizontal }
+        Divider { common: Common::new(), axis: Axis::Horizontal, inset: 0.0 }
     }
 
     /// A line down the full height of its row.
     pub fn vertical() -> Self {
-        Divider { common: Common::new(), axis: Axis::Vertical }
+        Divider { common: Common::new(), axis: Axis::Vertical, inset: 0.0 }
+    }
+
+    /// Stops the line `inset` points short of each end (at most a third of its length each), as the short separators
+    /// between a ribbon's groups. The box it takes is the same.
+    pub fn inset(mut self, inset: f32) -> Self {
+        self.inset = if inset.is_finite() { inset.max(0.0) } else { 0.0 };
+        self
     }
 }
 
@@ -121,6 +130,9 @@ impl Component for Divider {
             Axis::Horizontal => (rect.left_center(), rect.right_center()),
             Axis::Vertical => (rect.center_top(), rect.center_bottom()),
         };
+        let inset = self.inset.min((to - from).length() / 3.0);
+        let along = (to - from).normalized();
+        let (from, to) = if inset > 0.0 { (from + along * inset, to - along * inset) } else { (from, to) };
         ui.draw().rule(RuleKind::Divider, from, to);
     }
 

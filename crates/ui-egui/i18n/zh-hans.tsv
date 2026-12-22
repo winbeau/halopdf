@@ -1,0 +1,65 @@
+# Simplified Chinese (zh-hans) rows of HaloPDF's own, added to craft-i18n's `pdfcraft.tsv` when the app is built.
+# Columns, separated by a TAB: context, English source text, translation. A row here replaces craft-i18n's for the same text.
+# After a change: its sha256 in ATTRIBUTION.toml, then `cargo xtask assets --write`.
+
+# Files that can't be opened: the reasons are those of `what_is_wrong` in crates/render/src/backend.rs.
+	the file is not a readable PDF: {reason}	无法作为 PDF 读取：{reason}
+	the document is protected by a password	文档有密码保护
+	the password is incorrect	密码不正确
+	it is empty (0 bytes)	文件是空的（0 字节）
+	it holds only zeros, so copying or downloading it went wrong	文件内容全是零，说明复制或下载时出了错
+	it is damaged: no list of its pages was found	文件已损坏，找不到页面列表
+	it ends partway, so it may not have been downloaded or copied in full	文件不完整，可能没有下载完或复制完
+	it is a PNG picture	这是一张 PNG 图片
+	it is a JPEG picture	这是一张 JPEG 图片
+	it is a GIF picture	这是一张 GIF 图片
+	it is a TIFF picture	这是一张 TIFF 图片
+	it is an Office document or a ZIP archive	这是 Office 文档或 ZIP 压缩包
+	it is an Office document in the older format	这是旧格式的 Office 文档
+	it is an RTF document	这是 RTF 文档
+	it is a PostScript file	这是 PostScript 文件
+	it is a RAR archive	这是 RAR 压缩包
+	it is a 7z archive	这是 7z 压缩包
+	it is a database	这是数据库文件
+	it is a web page, which is what some links give instead of the file	这是一个网页，有些链接给出的是网页而不是文件本身
+	it does not start like a PDF	文件开头不是 PDF 的格式
+	the parser crashed	读取程序出错
+	the document has no pages	文档没有页面
+
+# The start page.
+	Drop a PDF here to open it	把 PDF 拖到这里打开
+	The files you open are listed here.	打开过的文件会列在这里。
+	Browse files…	浏览文件…
+
+# Damaged pages.
+	Page {n} is damaged: part of its content can't be read and may be missing or drawn wrongly.	第 {n} 页已损坏：部分内容无法读取，可能缺失或显示有误。
+	Page {n} is damaged: its content can't be read, so it looks blank.	第 {n} 页已损坏：内容无法读取，因此显示为空白。
+	{n} pages are damaged and may lack content: {pages}.	有 {n} 页已损坏，可能缺少内容：{pages}。
+	Damaged pages	损坏的页面
+
+# Editing text.
+	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。
+
+# Copied pages.
+	The digital signatures on the copied pages stayed behind. Only what they show was kept, as stamps.	所复制页面上的数字签名没有带过来，只保留了签名显示的图样，作为图章。
+
+# Apply redactions.
+	More than the marks cover is removed:	除了标记盖住的内容，还会删除：
+	(no name)	（无名称）
+@plural	{n} comment|{n} comments, counting the replies to them	{n} 条注释（含回复）
+@plural	{n} link|{n} links	{n} 个链接
+@plural	{n} form field, with its value, on every page: {names}|{n} form fields, with their values, on every page: {names}	{n} 个表单域及其内容，各页上的都会删除：{names}
+@plural	{n} whole picture, because it can't be cut|{n} whole pictures, because they can't be cut	{n} 张图片会整张删除，因为无法只裁掉一部分
+@plural	{n} drawing that loses something beside the marks|{n} drawings that lose something beside the marks	{n} 个图形，标记旁边的部分也会少掉一些
+
+# The offer to recover documents after a crash, and how long ago they were autosaved.
+	Recover Unsaved Work	恢复未保存的更改
+	“{name}” has unsaved changes from an earlier run, autosaved {age}.	“{name}”有之前运行时未保存的更改，自动保存时间：{age}。
+	Apply to All	应用到全部
+	Just now	刚刚
+	Yesterday	昨天
+@plural	{n} minute ago|{n} minutes ago	{n} 分钟前
+@plural	{n} hour ago|{n} hours ago	{n} 小时前
+@plural	{n} day ago|{n} days ago	{n} 天前
+@plural	{n} month ago|{n} months ago	{n} 个月前
+@plural	{n} year ago|{n} years ago	{n} 年前
