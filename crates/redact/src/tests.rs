@@ -6693,7 +6693,7 @@ fn a_jpeg_scan_keeps_what_is_outside_the_area() {
             assert!(outside > 20_000);
             for (_, object) in saved.scan_objects() {
                 let Object::Stream(s) = &*object else { continue };
-                assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw != jpeg, "the scan as it was is still in the file");
+                assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw[..] != jpeg[..], "the scan as it was is still in the file");
             }
         }
     }
@@ -6744,7 +6744,7 @@ fn a_picture_with_a_soft_mask_keeps_both_outside_the_area() {
     }
     for (_, object) in saved.scan_objects() {
         let Object::Stream(s) = &*object else { continue };
-        assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw != jpeg, "the picture or its mask as it was is still in the file");
+        assert!(!s.raw.windows(5).any(|w| w == b"LEAK_") && s.raw[..] != jpeg[..], "the picture or its mask as it was is still in the file");
     }
 }
 
