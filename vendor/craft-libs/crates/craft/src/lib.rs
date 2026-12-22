@@ -8,8 +8,6 @@ pub mod egui_fork;
 compile_error!("`ui-system_fonts` is desktop-only: the system font index needs fontique, which has no web build");
 #[cfg(feature = "atomic")]
 pub use craft_atomic as atomic;
-#[cfg(feature = "automation")]
-pub use craft_automation as automation;
 pub use craft_behavior as behavior;
 #[cfg(feature = "browse")]
 pub use craft_browse as browse;
@@ -23,8 +21,6 @@ pub use craft_cms as cms;
 pub use craft_codepage as codepage;
 #[cfg(feature = "color-ui")]
 pub use craft_color_ui as color_ui;
-#[cfg(feature = "control")]
-pub use craft_control as control;
 #[cfg(feature = "csv")]
 pub use craft_csv as csv;
 #[cfg(feature = "dds")]
@@ -39,8 +35,6 @@ pub use craft_docx as docx;
 pub use craft_draw as draw;
 #[cfg(feature = "drawingml")]
 pub use craft_drawingml as drawingml;
-#[cfg(feature = "flags")]
-pub use craft_flags as flags;
 #[cfg(feature = "flow")]
 pub use craft_flow as flow;
 #[cfg(feature = "font-catalog")]
@@ -59,16 +53,12 @@ pub use craft_image_codecs as image_codecs;
 pub use craft_imaging as imaging;
 #[cfg(feature = "jpeg")]
 pub use craft_jpeg as jpeg;
-#[cfg(feature = "jsonrpc")]
-pub use craft_jsonrpc as jsonrpc;
 #[cfg(feature = "keymap")]
 pub use craft_keymap as keymap;
 #[cfg(feature = "markdown")]
 pub use craft_markdown as markdown;
 #[cfg(feature = "math")]
 pub use craft_math as math;
-#[cfg(feature = "mcp-server")]
-pub use craft_mcp_server as mcp_server;
 #[cfg(feature = "menu")]
 pub use craft_menu as menu;
 #[cfg(feature = "metadata")]
@@ -91,8 +81,6 @@ pub use craft_pkcs7 as pkcs7;
 pub use craft_platform as platform;
 #[cfg(feature = "pptx")]
 pub use craft_pptx as pptx;
-#[cfg(feature = "prc")]
-pub use craft_prc as prc;
 #[cfg(feature = "print")]
 pub use craft_print as print;
 #[cfg(feature = "quit")]
@@ -118,8 +106,6 @@ pub use craft_tiff as tiff;
 pub use craft_tracked as tracked;
 #[cfg(feature = "ui")]
 pub use craft_ui as ui;
-#[cfg(feature = "update")]
-pub use craft_update as update;
 #[cfg(feature = "web-api")]
 pub use craft_web_api as web_api;
 #[cfg(feature = "web-host")]
@@ -128,8 +114,6 @@ pub use craft_web_host as web_host;
 pub use craft_window as window;
 #[cfg(feature = "wordmodel")]
 pub use craft_wordmodel as wordmodel;
-#[cfg(feature = "xfa")]
-pub use craft_xfa as xfa;
 #[cfg(feature = "xfdf")]
 pub use craft_xfdf as xfdf;
 #[cfg(feature = "xml")]

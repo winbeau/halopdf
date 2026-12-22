@@ -1208,7 +1208,6 @@ name = "craft"
 version = "0.1.0"
 dependencies = [
  "craft-atomic",
- "craft-automation",
  "craft-behavior",
  "craft-browse",
  "craft-color-ui",
@@ -1232,7 +1231,6 @@ dependencies = [
  "craft-theme",
  "craft-theme-store",
  "craft-ui",
- "craft-update",
  "craft-web-host",
  "craft-window",
  "craft-zip",
@@ -1245,30 +1243,6 @@ name = "craft-atomic"
 version = "0.1.0"
 dependencies = [
  "rustix 1.1.6",
-]
-
-[[package]]
-name = "craft-automation"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "craft-behavior",
- "craft-control",
- "craft-host",
- "craft-keymap",
- "craft-platform",
- "craft-theme",
- "craft-ui",
- "egui",
- "getrandom 0.3.4",
- "hmac 0.12.1",
- "log",
- "png 0.17.16",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "web-time",
 ]
 
 [[package]]
@@ -1343,15 +1317,6 @@ dependencies = [
  "craft-ui",
  "craft-window",
  "egui",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "craft-control"
-version = "0.1.0"
-dependencies = [
- "getrandom 0.3.4",
  "serde",
  "serde_json",
 ]
@@ -1691,15 +1656,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-nightly"
-version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=8945bdb09b36245a1d442438ce8876377ef430d0#8945bdb09b36245a1d442438ce8876377ef430d0"
-dependencies = [
- "uds_windows",
- "winsafe",
-]
-
-[[package]]
 name = "craft-offcrypto"
 version = "0.1.0"
 dependencies = [
@@ -1708,7 +1664,7 @@ dependencies = [
  "craft-cfb",
  "craft-xml",
  "getrandom 0.3.4",
- "hmac 0.13.0",
+ "hmac",
  "sha1 0.11.0",
  "sha2 0.11.1",
  "thiserror 2.0.21",
@@ -1778,7 +1734,7 @@ dependencies = [
  "ecdsa",
  "ed25519-dalek",
  "getrandom 0.4.3",
- "hmac 0.13.0",
+ "hmac",
  "p256",
  "p384",
  "p521",
@@ -2164,34 +2120,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-update"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "craft-host",
- "craft-theme",
- "craft-ui",
- "dunce",
- "egui",
- "flate2",
- "image",
- "log",
- "plist",
- "rustix 1.1.6",
- "semver",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tar",
- "tempfile",
- "ureq",
- "verifysign",
- "winreg",
- "winsafe",
- "zip",
-]
-
-[[package]]
 name = "craft-web-host"
 version = "0.1.0"
 dependencies = [
@@ -2493,7 +2421,6 @@ checksum = "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
 dependencies = [
  "block-buffer 0.10.4",
  "crypto-common 0.1.7",
- "subtle",
 ]
 
 [[package]]
@@ -3706,8 +3633,6 @@ name = "halopdf"
 version = "0.23.1"
 dependencies = [
  "craft",
- "craft-nightly",
- "craft-update",
  "eframe",
  "egui",
  "egui_kittest",
@@ -3718,7 +3643,6 @@ dependencies = [
  "log",
  "pollster 1.0.1",
  "raw-window-handle",
- "rfd",
  "serde_json",
  "uds_windows",
  "wayland-client",
@@ -4116,7 +4040,7 @@ dependencies = [
  "halopdf-fonts",
  "halopdf-model",
  "halopdf-testkit",
- "hmac 0.13.0",
+ "hmac",
  "p256",
  "p384",
  "p521",
@@ -4153,7 +4077,6 @@ dependencies = [
  "craft-menu",
  "craft-quit",
  "craft-ui",
- "craft-update",
  "edit-session",
  "eframe",
  "egui",
@@ -4362,15 +4285,6 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
-
-[[package]]
-name = "hmac"
-version = "0.12.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
-dependencies = [
- "digest 0.10.7",
-]
 
 [[package]]
 name = "hmac"
@@ -6217,7 +6131,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
 dependencies = [
  "digest 0.11.3",
- "hmac 0.13.0",
+ "hmac",
 ]
 
 [[package]]
@@ -7109,7 +7023,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b"
 dependencies = [
  "crypto-bigint",
- "hmac 0.13.0",
+ "hmac",
 ]
 
 [[package]]
@@ -7593,10 +7507,6 @@ name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
-dependencies = [
- "serde",
- "serde_core",
-]
 
 [[package]]
 name = "send_wrapper"
@@ -8885,7 +8795,6 @@ dependencies = [
  "percent-encoding",
  "rustls",
  "rustls-pki-types",
- "rustls-platform-verifier",
  "ureq-proto",
  "utf8-zero",
  "webpki-roots",
@@ -9074,16 +8983,6 @@ dependencies = [
  "glifo 0.3.0",
  "hashbrown 0.17.1",
  "vello_common 0.2.0",
-]
-
-[[package]]
-name = "verifysign"
-version = "1.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6acfcc42a8d44f340d001193d97ef56bf33210b51ad760ae8308c97d5241ca51"
-dependencies = [
- "core-foundation 0.10.1",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9923,16 +9822,6 @@ dependencies = [
  "windows-implement",
  "windows-numerics",
  "xml",
-]
-
-[[package]]
-name = "winreg"
-version = "0.55.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb5a765337c50e9ec252c2069be9bf91c7df47afb103b642ba3a53bf8101be97"
-dependencies = [
- "cfg-if",
- "windows-sys 0.59.0",
 ]
 
 [[package]]
