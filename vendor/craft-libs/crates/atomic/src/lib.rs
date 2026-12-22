@@ -14,9 +14,8 @@
 //!   file retains its previous bytes, or it is replaced completely with the new contents. If an error occurs
 //!   during staging or rename, the target remains unmodified and the staging file is removed in user space.
 //!   An abnormal process termination (e.g. `SIGKILL`, crash, power loss) bypasses user-space cleanup and
-//!   leaves the temporary staging file on disk. Sweeping orphaned staging files is the responsibility of the
-//!   consuming application; the library does not perform background sweeping. The destination file itself is
-//!   never corrupted.
+//!   leaves the temporary staging file on disk. The next successful write of the same file removes it, once
+//!   it is an hour old. The destination file itself is never corrupted.
 //! - **Durability & Ordering Boundaries**:
 //!   Data persistence across power failures involves two sync points:
 //!   1. **Content Flush (`sync_file`)**: The staging file's payload is forced to non-volatile storage
@@ -360,6 +359,7 @@ fn replace_with_options(
     // The new bytes are in place; a failed directory fsync can't be undone and must not report
     // the save as failed, so it is best effort.
     let _ = fs.sync_dir(&dir);
+    remove_abandoned(fs, &dir, &name);
     Ok(())
 }
 
@@ -670,6 +670,7 @@ fn create_with_options(
 
     // The new file is in place; a failed directory fsync can't be undone and is best effort.
     let _ = fs.sync_dir(&dir);
+    remove_abandoned(fs, &dir, &name);
     Ok(())
 }
 
@@ -784,13 +785,51 @@ const TEMP_STEM_BYTES: usize = 128;
 pub fn temp_name(file: &str) -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let n = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let end = file.char_indices().map(|(i, c)| i + c.len_utf8()).take_while(|&end| end <= TEMP_STEM_BYTES).last().unwrap_or(0);
-    let stem = file.get(..end).unwrap_or_default();
+    let stem = temp_stem(file);
     #[cfg(not(target_arch = "wasm32"))]
     let pid = std::process::id();
     #[cfg(target_arch = "wasm32")]
     let pid = 0;
     format!(".{stem}.{pid}-{n}.craft_tmp")
+}
+
+/// The part of the name `file` that its temporary names keep.
+fn temp_stem(file: &str) -> &str {
+    let end = file.char_indices().map(|(i, c)| i + c.len_utf8()).take_while(|&end| end <= TEMP_STEM_BYTES).last().unwrap_or(0);
+    file.get(..end).unwrap_or_default()
+}
+
+/// How long nothing was written to a stage before it is taken for abandoned: a save still under
+/// way, in another window or on another computer sharing the folder, writes to its own all along.
+const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// Removes what writes of `name` that were cut short (the process was killed, the power failed)
+/// left in `dir`. Best effort: the file is saved, whether this works or not.
+fn remove_abandoned(fs: &dyn AtomicFs, dir: &Path, name: &str) {
+    /// A folder with more than this many files is not looked through to the end.
+    const MAX_ENTRIES: usize = 10_000;
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let stem = temp_stem(name);
+    for entry in entries.take(MAX_ENTRIES).flatten() {
+        if !entry.file_name().to_str().is_some_and(|n| is_temp_name(n, stem)) {
+            continue;
+        }
+        let unused = entry.metadata().ok().filter(std::fs::Metadata::is_file).and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok());
+        if unused.is_some_and(|time| time >= ABANDONED_AFTER) {
+            let _ = fs.remove(&entry.path());
+        }
+    }
+}
+
+/// Whether [`temp_name`] can have made `name` for a file with this `stem`.
+fn is_temp_name(name: &str, stem: &str) -> bool {
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    name.strip_prefix('.')
+        .and_then(|n| n.strip_prefix(stem))
+        .and_then(|n| n.strip_prefix('.'))
+        .and_then(|n| n.strip_suffix(".craft_tmp"))
+        .and_then(|n| n.split_once('-'))
+        .is_some_and(|(pid, n)| number(pid) && number(n))
 }
 
 /// The end of an error message: whether an original file was left as it was.
