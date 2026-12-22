@@ -659,19 +659,32 @@ impl Document {
 
     /// Bounds for the editing cache: roomier than the scan reader's (128 objects / 8 MB)
     /// so interactive editing does not thrash, but still capped so touching a large
-    /// document cannot pin its whole object graph. Only owned (decrypted/copied) bytes
-    /// count; file-backed views re-parse for free.
+    /// document cannot pin its whole object graph. What the parsed objects hold counts
+    /// (values, decrypted and copied bytes), not the file they are views of.
     ///
-    /// Worst case per document: input bytes + `EDITOR_CACHE_BYTES` (32 MB) of owned object
-    /// data + `EDITOR_OBJSTM_BYTES` (32 MB) + unsaved `overlay` edits. Each object is measured
+    /// Worst case per document: input bytes + [`Self::editor_cache_bytes`] of parsed objects
+    /// (32 MB, more in a file of many objects, at most `MOST_EDITOR_CACHE_BYTES`) +
+    /// `EDITOR_OBJSTM_BYTES` (32 MB) + unsaved `overlay` edits. Each object is measured
     /// once, as it is cached ([`ObjectCache`](super::state::ObjectCache)), so both caps hold
     /// after every insertion.
     /// Clones share these caches, so one clone's eviction drops another's hot set;
-    /// that only costs re-parsing, never correctness. Eviction keeps just the newcomer:
-    /// file-backed views re-parse cheaply and editor working sets stay far below 1024.
-    pub(super) const EDITOR_CACHE_OBJECTS: usize = 1024;
+    /// that only costs re-parsing, never correctness. Eviction keeps just the newcomer.
+    ///
+    /// After an edit the comments, form fields and pages are read through several times over. With
+    /// room for 1024 objects, a file of 5000 pages and 25 000 comments and fields parsed every one
+    /// anew each time, which took most of the 8 s an edit cost.
+    pub(super) const EDITOR_CACHE_OBJECTS: usize = 65_536;
 
     pub(super) const EDITOR_CACHE_BYTES: usize = 32 * 1024 * 1024;
+
+    const MOST_EDITOR_CACHE_BYTES: usize = 128 * 1024 * 1024;
+
+    /// The bytes the editing cache may hold: `EDITOR_CACHE_BYTES`, and room for the pages, comments
+    /// and fields of a file with many of them, 2 KB each.
+    pub(super) fn editor_cache_bytes(&self) -> usize {
+        let objects = usize::try_from(self.next_num).unwrap_or(usize::MAX);
+        Self::EDITOR_CACHE_BYTES.saturating_add(objects.saturating_mul(2048)).min(Self::MOST_EDITOR_CACHE_BYTES)
+    }
 
     /// Object streams decode to megabytes each, so fewer are kept than plain objects.
     const EDITOR_OBJSTM_OBJECTS: usize = 256;
@@ -680,10 +693,10 @@ impl Document {
 
     fn evict_editor_cache_if_over_budget(&self, fresh_num: u32) -> Result<(), CosError> {
         let mut cache = self.cache.lock().map_err(|_| CosError::Poisoned)?;
-        if cache.len() <= Self::EDITOR_CACHE_OBJECTS && cache.owned() <= Self::EDITOR_CACHE_BYTES {
+        if cache.len() <= Self::EDITOR_CACHE_OBJECTS && cache.owned() <= self.editor_cache_bytes() {
             return Ok(());
         }
-        // Eviction keeps just the newcomer: file-backed views re-parse cheaply.
+        // Eviction keeps just the newcomer.
         cache.retain(|n| *n == fresh_num);
         Ok(())
     }
