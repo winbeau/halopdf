@@ -88,11 +88,13 @@ impl Session {
     pub(crate) fn begin_edit(&mut self, id: DocId, edit: Edit) -> Result<Option<BegunEdit>, EditError> {
         let now = self.now();
         let today = self.today();
+        let accepted_sources = self.accepted_sources.clone();
         let doc = self.doc_mut(id)?;
         doc.edit_notices.clear();
         let scope = scope_of(&edit);
         let mut cx = EditCtx::new(now, doc.generation ^ (id.0 << 48));
         cx.today = today;
+        cx.accepted_sources = accepted_sources;
         let reason = doc.read_only_reason.clone().unwrap_or_default();
         let signed = doc.is_signed();
         let editor = doc.editor.as_mut().ok_or(EditError::ReadOnly(reason))?;
