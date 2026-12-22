@@ -3,7 +3,8 @@
 //! ```text
 //! cargo run -p halopdf-ui-egui --example shot -- out.png [file.pdf] [--size 1440x900] [--scale 2] [--page 3 --panel pages …]
 //! ```
-//! `--run <command>` runs a command after the options (`--run print.dialog`). `--width N` downscales the image to N pixels wide (README screenshots). Any other
+//! `--run <command>` runs a command after the options (`--run print.dialog`), and `--open <name>` then presses the button of
+//! that accessible name, to show the menu it opens. `--width N` downscales the image to N pixels wide (README screenshots). Any other
 //! `--key value` pair is passed to `HaloPdfApp::set_option`
 //! (the same verbs as the desktop app's command-line flags and the future control channel).
 //! `--ocr-verify on` ignores any file and instead builds a synthetic scanned page, recognizes
@@ -12,7 +13,9 @@
 
 use std::time::{Duration, Instant};
 
+use egui::accesskit::Role;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use halopdf_engine::ocr::{MergeStrategy, OcrSettings};
 use halopdf_engine::{Session, export};
 use halopdf_ui_egui::HaloPdfApp;
@@ -70,6 +73,8 @@ fn main() -> Result<(), String> {
     let mut ocr_verify = false;
     // `--run <command>`: commands run after the options, as a menu click would (`--run print.dialog`).
     let mut runs: Vec<String> = Vec::new();
+    // `--open <name>`: the button pressed before the picture is taken.
+    let mut open: Option<String> = None;
     // `--recent <path>`: a file on Home's Recent list (repeatable; it need not exist).
     let mut recent: Vec<String> = Vec::new();
     while let Some(a) = args.next() {
@@ -83,6 +88,7 @@ fn main() -> Result<(), String> {
             Some("width") => width = Some(args.next().and_then(|v| v.parse().ok()).ok_or("bad --width")?),
             Some("ocr-verify") => ocr_verify = args.next().is_some_and(|v| v == "on"),
             Some("run") => runs.push(args.next().unwrap_or_default()),
+            Some("open") => open = args.next(),
             Some("recent") => recent.push(args.next().unwrap_or_default()),
             Some(k) => opts.push((k.to_string(), args.next().unwrap_or_default())),
             None => files.push(a),
@@ -140,6 +146,10 @@ fn main() -> Result<(), String> {
             }
         }
         std::thread::sleep(Duration::from_millis(30));
+    }
+    if let Some(name) = &open {
+        harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--open {name}: no such button"))?.click();
+        harness.run_steps(6);
     }
     let mut image = harness.render()?;
     if let Some(w) = width.filter(|w| *w < image.width()) {
