@@ -16,6 +16,8 @@ use crate::support::{ribbon_tab, skip_without_catalogs, skip_without_glyphs};
 
 type App = Harness<'static, HaloPdfApp>;
 
+/// The roles of what the tabs are made of; the samples of the gallery are radio buttons.
+const CONTROLS: [Role; 4] = [Role::Button, Role::RadioButton, Role::ComboBox, Role::EditableComboBox];
 const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
 
 fn harness_at(size: egui::Vec2) -> App {
@@ -43,10 +45,7 @@ fn card(h: &App) -> Rect {
 /// The control of the ribbon called `name`; `None` when it isn't on the shown tab.
 fn control<'h>(h: &'h App, name: &str) -> Option<egui_kittest::Node<'h>> {
     let (card, wanted) = (card(h), name.to_owned());
-    h.query_all_by(move |n| {
-        n.label().as_deref() == Some(wanted.as_str()) && matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox)
-    })
-    .find(|n| card.contains(n.rect().center()))
+    h.query_all_by(move |n| n.label().as_deref() == Some(wanted.as_str()) && CONTROLS.contains(&n.role())).find(|n| card.contains(n.rect().center()))
 }
 
 fn get<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
@@ -56,7 +55,7 @@ fn get<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
 /// The names of the controls on the shown tab, from its start.
 fn names(h: &App) -> Vec<String> {
     let card = card(h);
-    let buttons = h.query_all_by(|n| matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox));
+    let buttons = h.query_all_by(|n| CONTROLS.contains(&n.role()));
     let mut found: Vec<(f32, String)> =
         buttons.filter(|n| card.contains(n.rect().center())).filter_map(|n| Some((n.rect().left(), n.accesskit_node().label()?))).collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -72,11 +71,12 @@ fn press(h: &mut App, name: &str) {
     h.run_steps(4);
 }
 
-/// Adds a line of text to the first page and selects it, as a click on it with Edit text does.
+/// Adds a line of text to the first page and selects it, as a click on it with Add text does.
 fn select_added_text(h: &mut App) {
     let ctx = h.ctx.clone();
     let text = AddedText { rect: [20.0, 200.0, 180.0, 220.0], text: "Proof".into(), size: 12.0, ..Default::default() };
     assert!(h.state_mut().apply_edit(&ctx, Edit::AddText { page: 0, text }));
+    h.state_mut().quick_tool = QuickTool::AddText;
     h.state_mut().views[0].session.content.selected = Some((0, 0));
     h.run_steps(4);
 }
@@ -232,24 +232,26 @@ fn ready_made_comments_are_taken_in_hand() {
 #[test]
 fn a_narrow_ribbon_gives_way_in_order_and_loses_nothing() {
     let wide = names(&harness());
-    let mut order = Vec::new();
+    // A control of each group, which shows while the group is open.
+    let groups = [("Clipboard", "Cut"), ("Font", "Bold"), ("Paragraph", "Justify"), ("Tools", "Select"), ("Find", "Replace")];
+    // The first widths at which the gallery, a large button and a whole group have given way.
+    let (mut gallery, mut large, mut group) = (0, 0, 0);
     for width in (560..=1600).rev().step_by(40) {
         let h = harness_at(egui::vec2(width as f32, 800.0));
-        let shown = names(&h);
-        let gallery = control(&h, "Yellow highlight").is_some();
-        let large = control(&h, "Edit text").is_some_and(|button| button.rect().height() > 40.0);
-        let groups = ["Clipboard", "Font", "Paragraph", "Tools", "Find"].iter().filter(|group| {
-            control(&h, group).is_some_and(|n| n.accesskit_node().label().as_deref() != Some("Font") || control(&h, "Bold").is_none())
-        });
-        let collapsed = groups.count();
-        order.push((width, gallery, large, collapsed));
-        assert!(shown.len() > 4, "{width}: {shown:?}");
+        let ends = |name: &String| control(&h, name).map_or(0.0, |n| n.rect().right());
+        let cut: Vec<String> = names(&h).into_iter().filter(|name| ends(name) > width as f32).collect();
+        assert!(cut.is_empty(), "{width}: {cut:?} reach past the window");
+        if gallery == 0 && control(&h, "Yellow highlight").is_none() {
+            gallery = width;
+        }
+        if large == 0 && control(&h, "Edit text").is_none_or(|button| button.rect().height() < 40.0) {
+            large = width;
+        }
+        if group == 0 && groups.iter().any(|(_, control_of)| control(&h, control_of).is_none()) {
+            group = width;
+        }
     }
-    let first = |gone: &dyn Fn(&(i32, bool, bool, usize)) -> bool| order.iter().find(|step| gone(step)).map_or(0, |step| step.0);
-    let gallery = first(&|step| !step.1);
-    let large = first(&|step| !step.2);
-    assert!(gallery >= large, "the gallery goes first: {order:?}");
-    assert!(gallery > 560, "it goes at all: {order:?}");
+    assert!(gallery >= large && large >= group && group > 0, "in order: gallery {gallery}, large buttons {large}, groups {group}");
     // At the narrowest every group opens, and together they hold every control of the wide ribbon.
     let mut h = harness_at(egui::vec2(560.0, 800.0));
     let mut found: Vec<String> = names(&h);
@@ -260,9 +262,7 @@ fn a_narrow_ribbon_gives_way_in_order_and_loses_nothing() {
         }
         button.click();
         h.run_steps(5);
-        found.extend(
-            h.query_all_by(|n| matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox)).filter_map(|n| n.accesskit_node().label()),
-        );
+        found.extend(h.query_all_by(|n| CONTROLS.contains(&n.role())).filter_map(|n| n.accesskit_node().label()));
         h.key_press(egui::Key::Escape);
         h.run_steps(4);
     }
@@ -287,7 +287,7 @@ fn the_three_tabs_are_all_in_chinese() {
         let strip = strip(&h);
         let card = Rect::from_min_max(egui::pos2(0.0, strip.top()), egui::pos2(1600.0, strip.bottom() + 76.0));
         let shown: Vec<String> = h
-            .query_all_by(|n| matches!(n.role(), Role::Button | Role::ComboBox | Role::EditableComboBox | Role::Group | Role::Tab))
+            .query_all_by(|n| CONTROLS.contains(&n.role()) || matches!(n.role(), Role::Group | Role::Tab))
             .filter(|n| card.contains(n.rect().center()))
             .filter_map(|n| n.accesskit_node().label())
             .collect();

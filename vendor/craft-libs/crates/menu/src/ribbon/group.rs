@@ -245,7 +245,8 @@ impl RibbonRow<'_> {
                 },
                 |ui| group.unit(ui, id, &mut add, (level, leads), &room),
             );
-            measured = Some((level, rect.size()));
+            // What the sweep measures: all the step's region took.
+            measured = Some((level, ui.min_rect().size()));
             shown = Some(rect);
         });
         if let Some(rect) = shown {
