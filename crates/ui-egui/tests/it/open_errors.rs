@@ -6,16 +6,12 @@ use halopdf_ui_egui::HaloPdfApp;
 use crate::support::AppHarness as _;
 use crate::support::{skip_without_catalogs, skip_without_glyphs};
 
-/// One file for every reason a file is no readable PDF.
-const FILES: [&[u8]; 17] = [
+/// One file for every reason a file is no readable PDF, but the pictures, which open as pages of their own.
+const FILES: [&[u8]; 13] = [
     b"",
     &[0; 4096],
     b"%PDF-1.7\n1 0 obj\n<< /Type /Font >>\nendobj\n%%EOF\n",
     b"%PDF-1.7\n1 0 obj\n<< /Type /Font >>\nendobj\n",
-    b"\x89PNG\r\n\x1a\n",
-    b"\xff\xd8\xff\xe0 JFIF",
-    b"GIF89a",
-    b"II*\0 picture",
     b"PK\x03\x04 [Content_Types].xml",
     b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1",
     b"{\\rtf1 text}",
