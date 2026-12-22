@@ -1,7 +1,7 @@
 {
  "summary": {
-  "commit": "bf4af64",
-  "bins": 73
+  "commit": "F1 merge",
+  "bins": 71
  },
  "bins": {
   "crates/ui-egui::test::it": {
@@ -40,25 +40,22 @@
   "crates/engine::test::it": {
    "failed": []
   },
-  "apps/halopdf-cli::test::it": {
+  "crates/edit::lib::halopdf_edit": {
    "failed": []
   },
   "crates/redact::lib::halopdf_redact": {
    "failed": []
   },
-  "crates/edit::lib::halopdf_edit": {
-   "failed": []
-  },
   "crates/optimize::test::it": {
-   "failed": []
-  },
-  "crates/engine::test::form_date_language": {
    "failed": []
   },
   "crates/render::lib::halopdf_render": {
    "failed": []
   },
   "crates/ocr::lib::halopdf_ocr": {
+   "failed": []
+  },
+  "apps/halopdf-cli::test::it": {
    "failed": []
   },
   "crates/redact::test::it": {
@@ -94,6 +91,9 @@
   "crates/annot::test::it": {
    "failed": []
   },
+  "crates/engine::test::form_date_language": {
+   "failed": []
+  },
   "crates/edit::test::it": {
    "failed": []
   },
@@ -106,16 +106,10 @@
   "crates/create::lib::halopdf_create": {
    "failed": []
   },
-  "crates/js::lib::halopdf_js": {
-   "failed": []
-  },
   "crates/export::lib::halopdf_export": {
    "failed": []
   },
   "crates/optimize::lib::halopdf_optimize": {
-   "failed": []
-  },
-  "crates/xfa::lib::halopdf_xfa": {
    "failed": []
   },
   "crates/sign::test::it": {
