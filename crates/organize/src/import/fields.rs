@@ -1,5 +1,5 @@
 use super::copy::WIDGET_KEYS;
-use super::{Dict, Document, HashMap, HashSet, ObjRef, Object, OrganizeError, walk};
+use super::{Dict, Document, HashMap, HashSet, ObjRef, Object, OrganizeError, signatures, walk};
 
 /// Rename the top-level fields about to be registered in `dst` whose fully-qualified names
 /// (`parent.T.child`) are already taken, so each imported field stays its own field instead of
@@ -87,6 +87,10 @@ fn plan_renames_under(
         return;
     }
     let Some(d) = doc.get(node).as_dict().cloned() else { return };
+    // Not copied, so it takes no name.
+    if signatures::is_signed(doc, &d) {
+        return;
+    }
     let mut name = d.get(b"T").and_then(|t| doc.resolve(t).as_string().map(|s| s.to_text())).unwrap_or_default();
     if !name.is_empty() {
         let fqn = qualified(prefix, &name);
