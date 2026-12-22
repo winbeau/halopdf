@@ -136,7 +136,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
     /// framework records it in that pass's real run only, so a second pass of the frame takes none. The context menu
     /// it opened stays open on later passes until it closes.
     pub fn show(self, ui: &mut Ui, mut body: impl FnMut(&mut RibbonRow<'_>, &T)) -> RibbonOutput<T> {
-        self.show_with(ui, &mut |ui, room, key| Some(groups_row(ui, room, &mut |row| body(row, key))))
+        self.show_with(ui, &mut |ui, room, key| Some(groups_row(ui, room, None, &mut |row| body(row, key))))
     }
 
     /// [`show`](Self::show) with a row the framework keeps: `body` runs only in a pass in which something it reads
@@ -168,9 +168,9 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
                 craft_ui::layout::place_in_flow(ui, Vec2::new(width, last.height));
                 return None;
             }
-            let kept = KeptRow { room, tab, state, events: Outbox::new(events), body };
+            let kept = KeptRow { room, tab, state, of, events: Outbox::new(events), body };
             let kept = MemoView::new("ribbon.row", kept, |kept: &mut KeptRow<'_, T, S, E>, ui: &mut Ui| {
-                groups_row(ui, kept.room, &mut |row| (kept.body)(row, kept.tab, kept.state, &mut kept.events))
+                groups_row(ui, kept.room, Some(kept.of), &mut |row| (kept.body)(row, kept.tab, kept.state, &mut kept.events))
             });
             let shown = kept.show(ui);
             if let Some((_, row, _)) = shown.as_ref().filter(|_| !measuring) {
@@ -356,6 +356,8 @@ struct KeptRow<'a, T, S, E> {
     room: &'a RowRoom,
     tab: &'a T,
     state: &'a S,
+    /// The key of the three above.
+    of: u128,
     events: Outbox<'a, E>,
     #[memo_props(hash = "a fn captures nothing: its address names what it shows")]
     body: fn(&mut RibbonRow<'_>, &T, &S, &mut Outbox<'_, E>),
@@ -370,13 +372,13 @@ struct RowHeight {
 
 /// Shows the row that `body` fills with groups, scrolling where they are wider than the room. The row's line is as high
 /// as its tallest group, at least `room.least`: every group fills the line, so the titles at the groups' feet share one
-/// line.
-fn groups_row(ui: &mut Ui, room: &RowRoom, body: &mut dyn FnMut(&mut RibbonRow<'_>)) -> RowShown {
+/// line. `of` is the key of what the groups show, where the caller knows it (`RibbonRow::of`).
+fn groups_row(ui: &mut Ui, room: &RowRoom, of: Option<u128>, body: &mut dyn FnMut(&mut RibbonRow<'_>)) -> RowShown {
     let row = Row::new().scroll(Scroll::horizontal()).fill_width().least_height(room.least).show(ui, |ui, _| {
         // The groups start a regular pad in from the row's start edge, as the old ribbon's did.
         craft_ui::layout::place_in_flow(ui, Vec2::new(room.start, 0.0));
         let (title_line, icons, launcher) = (room.title_line, room.icons, room.launcher.clone());
-        let mut row = RibbonRow { ui, base: room.base, groups: Vec::new(), leads: true, title_line, icons, launcher };
+        let mut row = RibbonRow { ui, base: room.base, groups: Vec::new(), leads: true, title_line, icons, launcher, of };
         body(&mut row);
         row.groups
     });
@@ -514,6 +516,8 @@ pub struct RibbonRow<'a> {
     icons: RibbonLook,
     /// The icon of every group's dialog launcher (`Ribbon::launcher_icon`).
     launcher: IconId,
+    /// The key of what the row shows, in a kept row: while it is the same, so is what its groups take.
+    of: Option<u128>,
 }
 
 /// What the ribbon reports for a pass.

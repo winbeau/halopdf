@@ -272,6 +272,24 @@ fn a_narrow_ribbon_gives_way_in_order_and_loses_nothing() {
 }
 
 /// Everything of the three tabs is in the interface's language, tooltips and menus with it.
+/// The groups take the level a width gives them, whatever widths came before: what they took is kept while a window
+/// changes its width.
+#[test]
+fn a_width_shows_the_same_controls_however_the_window_got_there() {
+    let mut h = harness();
+    for tab in ["home", "insert", "view"] {
+        h.set_option("ribbon-tab", tab).unwrap();
+        for width in [1600.0, 1000.0, 1010.0, 560.0, 1300.0, 700.0, 1440.0] {
+            h.set_size(egui::vec2(width, 900.0));
+            h.run_steps(4);
+            let mut fresh = harness_at(egui::vec2(width, 900.0));
+            fresh.set_option("ribbon-tab", tab).unwrap();
+            fresh.run_steps(4);
+            assert_eq!(names(&h), names(&fresh), "{tab}, {width} wide");
+        }
+    }
+}
+
 /// The shell measures the ribbon in every frame its page scrolls. That takes the height it has; its controls run only when
 /// something they show changes.
 #[test]

@@ -12,7 +12,8 @@ use craft_ui::layout_components::{Row, Stack};
 use craft_ui::popover::Popover;
 use craft_ui::primitives::IconSpec;
 use craft_ui::runtime::env::{Env, Label, with_env};
-use craft_ui::runtime::memory::key_salt;
+use craft_ui::runtime::measure;
+use craft_ui::runtime::memory::{key_salt, with_session};
 use craft_ui::style::TypeRole;
 use egui::{Id, Pos2, Rect, Ui, Vec2};
 
@@ -198,6 +199,27 @@ impl<'a> RibbonGroup<'a> {
     }
 }
 
+/// What a group took at each level it was measured at. A group's content does not know the row's room, so a window whose
+/// width changes measures nothing again while the row shows the same.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Extents {
+    /// What they are of: the row's content (`RibbonRow::of`), at this scale.
+    of: Option<(u128, u32)>,
+    full: Option<Vec2>,
+    compact: Option<Vec2>,
+    collapsed: Option<Vec2>,
+}
+
+impl Extents {
+    fn at(&mut self, level: GroupLevel) -> &mut Option<Vec2> {
+        match level {
+            GroupLevel::Compact => &mut self.compact,
+            GroupLevel::Collapsed => &mut self.collapsed,
+            _ => &mut self.full,
+        }
+    }
+}
+
 /// Where a group's title goes: at its foot, on a line `line` high.
 #[derive(Clone, Debug)]
 struct TitleRoom {
@@ -216,7 +238,8 @@ impl RibbonRow<'_> {
     /// The group is a levelled unit of the row (`layout::levelled_unit`): when the row measures (its room or its
     /// content changed), it runs `add` once at each level to measure the group, and gives each group its level by
     /// production's rule ([`plan`](super::plan)); a pass in which nothing the row measures changed shows each group
-    /// once, at its kept level. So `add` must be free of side effects in a measuring run, as every row body is: it
+    /// once, at its kept level. In a kept row ([`Ribbon::show_kept`](super::Ribbon::show_kept)) a level is measured once
+    /// for the row's tab and state, whatever its room. So `add` must be free of side effects in a measuring run, as every row body is: it
     /// reads the outputs of the controls it shows, and the framework reports those in the real run only.
     pub fn group(&mut self, group: RibbonGroup<'_>, mut add: impl FnMut(&mut Ui)) -> &mut Self {
         let id = self.base.with(("ribbon.group", group.key));
@@ -225,12 +248,17 @@ impl RibbonRow<'_> {
         let room = TitleRoom { line: self.title_line, icons: self.icons, launcher: self.launcher.clone(), separator_inset };
         let steps = if group.first { FIRST_STEPS } else { STEPS };
         let leads = std::mem::replace(&mut self.leads, false);
-        // The level the last run showed and what it took: a measuring sweep runs every step in order, and a step at the
-        // level of the one before takes the same room without running the group again.
-        let mut measured: Option<(GroupLevel, Vec2)> = None;
+        let ctx = self.ui.ctx().clone();
+        // What the levels took: a measuring sweep runs every step in order, and a step at a level that was measured takes
+        // the same room without running the group again. A row that does not say what it shows forgets them.
+        let of = self.of.map(|of| (of, ctx.pixels_per_point().to_bits()));
+        let slot = id.with("extents");
+        let kept = with_session(&ctx, slot, |kept: &mut Extents| kept.clone());
+        let mut extents = if of.is_some() && kept.of == of { kept.clone() } else { Extents { of, ..Extents::default() } };
         levelled_unit(self.ui, id, steps.len(), |ui, at| {
             let level = steps.get(at).copied().unwrap_or(GroupLevel::Collapsed);
-            if let Some((_, took)) = measured.filter(|(last, _)| *last == level) {
+            let measuring = ui.is_sizing_pass() || measure::active(&ctx);
+            if measuring && let Some(took) = *extents.at(level) {
                 ui.allocate_space(took);
                 return;
             }
@@ -245,9 +273,18 @@ impl RibbonRow<'_> {
                 |ui| group.unit(ui, id, &mut add, (level, leads), &room),
             );
             // What the sweep measures: all the step's region took.
-            measured = Some((level, ui.min_rect().size()));
+            let took = ui.min_rect().size();
+            if measuring {
+                *extents.at(level) = Some(took);
+            } else if extents.at(level).is_some_and(|measured| (measured.x - took.x).abs() > 1.0) {
+                // The content changed in a way the row's state does not tell: the next sweep measures it anew.
+                extents = Extents::default();
+            }
             shown = Some(rect);
         });
+        if of.is_some() && extents != kept {
+            with_session(&ctx, slot, |kept: &mut Extents| *kept = extents);
+        }
         if let Some(rect) = shown {
             self.groups.push(rect);
         }
