@@ -1,5 +1,5 @@
-//! Keep the shared reader pinned, and lopdf out of the dependency graph (inspection reads through
-//! the document model).
+//! Keep one PDF reader in the dependency graph, the repository's own copy under `vendor/craft-libs`,
+//! and lopdf out of it (inspection reads through the document model).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -7,14 +7,14 @@ use std::process::Command;
 
 use serde_json::Value;
 
-const SHARED_REV: &str = "9888a585552d872ec94734daf064f96a0a25c41e";
-const PACKAGES: &[(&str, &str)] = &[
-    ("craft-pdf", "0.1.0"),
-    ("hayro", "0.7.1"),
-    ("hayro-interpret", "0.7.0"),
-    ("hayro-syntax", "0.7.2"),
-    ("hayro-jbig2", "0.3.0"),
-    ("hayro-cmap", "0.1.0"),
+/// The reader's packages: name, version, and folder in the repository.
+const PACKAGES: &[(&str, &str, &str)] = &[
+    ("craft-pdf", "0.1.0", "vendor/craft-libs/crates/pdf"),
+    ("hayro", "0.7.1", "vendor/craft-libs/vendor/hayro"),
+    ("hayro-interpret", "0.7.0", "vendor/craft-libs/vendor/hayro-interpret"),
+    ("hayro-syntax", "0.7.2", "vendor/craft-libs/vendor/hayro-syntax"),
+    ("hayro-jbig2", "0.3.0", "vendor/craft-libs/vendor/hayro-jbig2"),
+    ("hayro-cmap", "0.1.0", "vendor/craft-libs/vendor/hayro-cmap"),
 ];
 
 pub fn run(root: &Path) -> Result<(), String> {
@@ -27,12 +27,12 @@ pub fn run(root: &Path) -> Result<(), String> {
         return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&output.stderr)));
     }
     let metadata: Value = serde_json::from_slice(&output.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
-    validate(&metadata)?;
-    println!("PDF reader: craft-pdf and Hayro packages pinned to {SHARED_REV}; no lopdf");
+    validate(root, &metadata)?;
+    println!("PDF reader: craft-pdf and Hayro packages from vendor/craft-libs; no lopdf");
     Ok(())
 }
 
-fn validate(metadata: &Value) -> Result<(), String> {
+fn validate(root: &Path, metadata: &Value) -> Result<(), String> {
     let packages = metadata.get("packages").and_then(Value::as_array).ok_or("cargo metadata has no packages")?;
     let one_package = |name: &str| -> Result<&Value, String> {
         let matches: Vec<_> = packages.iter().filter(|p| p.get("name").and_then(Value::as_str) == Some(name)).collect();
@@ -41,11 +41,15 @@ fn validate(metadata: &Value) -> Result<(), String> {
         }
         matches.first().copied().ok_or_else(|| format!("missing {name}"))
     };
-    let source = format!("git+https://github.com/storytold/craft-libs?rev={SHARED_REV}#{SHARED_REV}");
-    for &(name, version) in PACKAGES {
+    for &(name, version, folder) in PACKAGES {
         let package = one_package(name)?;
-        if package.get("version").and_then(Value::as_str) != Some(version) || package.get("source").and_then(Value::as_str) != Some(source.as_str()) {
-            return Err(format!("{name}: expected {version} from {source}; got {package}"));
+        let field = |key: &str| package.get(key).and_then(Value::as_str);
+        // Only a package from outside the repository names a source.
+        let ours = package.get("source") == Some(&Value::Null)
+            && field("manifest_path").map(Path::new) == Some(root.join(folder).join("Cargo.toml").as_path());
+        if field("version") != Some(version) || !ours {
+            let (got, manifest, source) = (field("version"), field("manifest_path"), field("source"));
+            return Err(format!("{name}: expected {version} from {folder}; got {got:?} from {manifest:?}, source {source:?}"));
         }
     }
     if packages.iter().any(|p| p.get("name").and_then(Value::as_str) == Some("lopdf")) {
@@ -61,4 +65,36 @@ fn validate(metadata: &Value) -> Result<(), String> {
         return Err(format!("craft-pdf: expected reader features {expected:?}; got {features:?}"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// What `cargo metadata` says of a workspace that meets the rule, with `change` made to its packages.
+    fn check(change: impl FnOnce(&mut Vec<Value>)) -> Result<(), String> {
+        let root = Path::new("/repo");
+        let mut packages: Vec<Value> = PACKAGES
+            .iter()
+            .map(|(name, version, folder)| json!({ "name": name, "version": version, "id": name, "source": null, "manifest_path": root.join(folder).join("Cargo.toml") }))
+            .collect();
+        change(&mut packages);
+        let nodes = json!([{ "id": "craft-pdf", "features": ["cos", "read", "interpret", "raster"] }]);
+        validate(root, &json!({ "packages": packages, "resolve": { "nodes": nodes } }))
+    }
+
+    #[test]
+    fn the_reader_comes_from_the_repository_only_and_lopdf_stays_out() {
+        assert_eq!(check(|_| {}), Ok(()));
+        for (name, source) in [("craft-pdf", "git+https://example.org/craft-libs"), ("hayro-syntax", "registry+https://example.org/index")] {
+            let elsewhere = check(|all| all.iter_mut().filter(|p| p["name"] == name).for_each(|p| p["source"] = source.into()));
+            assert!(elsewhere.is_err_and(|e| e.contains(name) && e.contains(source)), "{name}");
+        }
+        let moved = check(|all| all[0]["manifest_path"] = "/elsewhere/pdf/Cargo.toml".into());
+        assert!(moved.is_err_and(|e| e.contains("/elsewhere")));
+        assert!(check(|all| all[1]["version"] = "0.7.0".into()).is_err_and(|e| e.starts_with("hayro:")));
+        assert!(check(|all| all.push(all[0].clone())).is_err_and(|e| e.contains("found 2")));
+        assert!(check(|all| all.push(json!({ "name": "lopdf" }))).is_err_and(|e| e.starts_with("lopdf:")));
+    }
 }
