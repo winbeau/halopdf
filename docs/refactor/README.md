@@ -77,7 +77,7 @@
 | U5 | 改文字的体验 | opus | U3 | U6a | 待办 |
 | U6a/b/c | 对话框、首选项、状态栏、窗格、右键菜单 | sonnet | U1、U3 | U5 | 待办 |
 | U7 | 界面整体验收 | opus | 全部 U | 无 | 待办 |
-| P1 | 搬入扫描页文字编辑，移走 ocrs | opus | 旧仓库已提交、F3 | T1、T3，不与 U5 同时 | 等待功能完成 |
+| P1 | 搬入扫描页文字编辑，移走 ocrs | opus | 旧仓库已提交、F3 | T1、T3，不与 U5 同时 | 功能已完成并交接（2026-12-22），等用户定什么时候搬 |
 | T1 | 用自己的对象层替换 lopdf | opus | F3 | T2、T3、T4 | 进行中：和 T3 合成一批验证 |
 | T2 | hayro 系列与 vello | opus | F3 | T1、T3、T4 | 评估完成（t2-evaluation.md），改写等 T1 合并后做 |
 | T3 | linesweeper、edit-session、矢量几何 | sonnet | F3 | T1、T2、T4 | 进行中：和 T1 合成一批验证 |
