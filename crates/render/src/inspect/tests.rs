@@ -241,12 +241,9 @@ fn indexed_object_stream_pdf(pairs: &[(u32, usize)], members: &[u8]) -> Vec<u8> 
     stream.extend_from_slice(&content);
     stream.extend_from_slice(members);
     stream.extend_from_slice(b"\nendstream");
-    let mut containers: Vec<(u32, u32, u16)> = Vec::new();
-    for (index, &(num, _)) in pairs.iter().enumerate() {
-        // A number listed twice is found at its last entry.
-        containers.retain(|(n, _, _)| *n != num);
-        containers.push((num, 4, u16::try_from(index).unwrap_or(u16::MAX)));
-    }
+    // A number listed twice is found at its last entry.
+    let last: BTreeMap<u32, usize> = pairs.iter().enumerate().map(|(index, &(num, _))| (num, index)).collect();
+    let containers: Vec<_> = last.into_iter().map(|(num, index)| (num, 4, u16::try_from(index).unwrap_or(u16::MAX))).collect();
     compressed_length_pdf(&containers, &[(3, b"5".as_slice()), (4, stream.as_slice())])
 }
 

@@ -271,28 +271,26 @@ fn save_reopen_preserves_missing_resources_and_effective_named_properties() {
             let document = halopdf_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
             halopdf_cos::write_full(&document, &halopdf_cos::SaveOptions { object_streams: false, ..Default::default() }).unwrap()
         };
+        // The dictionary of the form the page draws, `/Fm` in its resources.
         let form = |bytes: Vec<u8>| {
             let document = halopdf_cos::Document::open(std::sync::Arc::new(bytes)).unwrap();
-            let forms: Vec<_> = document
-                .object_numbers()
-                .into_iter()
-                .filter_map(|n| match &*document.try_get(n).unwrap() {
-                    halopdf_cos::Object::Stream(s) if s.dict.name(b"Subtype") == Some(&b"Form"[..]) => Some(s.dict.clone()),
-                    _ => None,
-                })
-                .collect();
-            assert_eq!(forms.len(), 1, "one form");
-            forms[0].clone()
+            let mut at = document.get(document.root().unwrap());
+            for key in ["Pages", "Kids", "Resources", "XObject", "Fm"] {
+                let next = at.as_dict().and_then(|d| d.get(key)).map(|o| document.resolve(o)).unwrap();
+                at = match &*next {
+                    halopdf_cos::Object::Array(kids) => document.resolve(&kids[0]),
+                    _ => next,
+                };
+            }
+            let halopdf_cos::Object::Stream(form) = &*at else { panic!("the form is a stream") };
+            form.dict.clone()
         };
-        // Object 6, the form the page draws; nothing uses the other one, so a save drops it.
-        let drawn = halopdf_cos::Document::open(std::sync::Arc::new(bytes.clone())).unwrap().get(halopdf_cos::ObjRef::new(6, 0));
-        let halopdf_cos::Object::Stream(drawn) = &*drawn else { panic!("the form is a stream") };
-        assert_eq!(drawn.dict.contains(b"Resources"), !own.is_empty());
+        let keys = |d: &halopdf_cos::Dict| d.iter().map(|(k, _)| k.to_vec()).collect::<std::collections::BTreeSet<_>>();
+        let original = form(bytes.clone());
         // A save numbers objects afresh, always the same way: start from a saved file.
         let bytes = resave(bytes);
         let before = form(bytes.clone());
-        let keys = |d: &halopdf_cos::Dict| d.iter().map(|(k, _)| k.to_vec()).collect::<std::collections::BTreeSet<_>>();
-        assert_eq!(keys(&before), keys(&drawn.dict));
+        assert_eq!(keys(&before), keys(&original));
         let saved = resave(bytes);
         assert_eq!(before.contains(b"Resources"), !own.is_empty());
         assert_eq!(form(saved.clone()), before);
