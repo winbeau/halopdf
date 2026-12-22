@@ -354,10 +354,15 @@ pub fn ribbon_tab<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_
         .unwrap_or_else(|| panic!("the ribbon has no tab {label:?}"))
 }
 
-/// Whether `node` is on the ribbon: its tabs, or their card, which is as high as a large button with its two lines.
+/// Whether `node` is on the ribbon: its tabs, or their card, which is as high as a large button with its two lines. A
+/// menu may open over the card.
 pub fn on_ribbon(h: &Harness<'_, HaloPdfApp>, node: &egui_kittest::Node<'_>) -> bool {
-    use egui_kittest::kittest::Queryable;
-    let strip = h.query_by_role_and_label(egui::accesskit::Role::TabList, "Tools").map(|strip| strip.rect());
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::{NodeT, Queryable};
+    if matches!(node.accesskit_node().role(), Role::MenuItem | Role::MenuItemCheckBox | Role::MenuItemRadio) {
+        return false;
+    }
+    let strip = h.query_by_role_and_label(Role::TabList, "Tools").map(|strip| strip.rect());
     strip.is_some_and(|strip| (strip.top()..strip.bottom() + 76.0).contains(&node.rect().center().y))
 }
 

@@ -34,8 +34,7 @@ pub(super) const LEVELS: [GroupLevel; 3] = [GroupLevel::Full, GroupLevel::Compac
 /// The levels the groups of a row step through together as it narrows. The groups that give way first
 /// ([`RibbonGroup::first_to_shrink`]) reach their last level before any other group leaves its first.
 const STEPS: [GroupLevel; 5] = [GroupLevel::Full, GroupLevel::Full, GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed];
-const FIRST_STEPS: [GroupLevel; 5] =
-    [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed, GroupLevel::Collapsed, GroupLevel::Collapsed];
+const FIRST_STEPS: [GroupLevel; 5] = [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed, GroupLevel::Collapsed, GroupLevel::Collapsed];
 
 /// A group of the ribbon: a title, an icon for its collapsed form, and an optional launcher. Each
 /// group sets its `GroupLevel` for its content; groups are access nodes (role group, named by

@@ -5280,7 +5280,7 @@ fn the_format_panel_restyles_the_paragraph_being_edited() {
     assert_eq!(doc.text_blocks(0)[0].base_font, "Helvetica-Bold");
     assert!(s.views[0].session.line_editor.is_some(), "still editing");
     // Underline: another step, the text keeps its bold.
-    h.get_by_label("Underline").click();
+    off_ribbon(&h, h.query_all_by_label("Underline")).click();
     h.run_steps(4);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -5361,7 +5361,7 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
     h.run_steps(1);
 
     // Click Superscript again: "¹" toggles back to "1"
-    h.get_by_role_and_label(Role::Button, "Superscript").click();
+    off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Superscript")).click();
     h.run_steps(4);
     let s2 = h.state();
     let doc2 = s2.session.get(s2.views[0].id).unwrap();
@@ -5375,11 +5375,11 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
     h.state_mut().views[0].session.content.draft = Some(draft);
     h.run_steps(2);
 
-    h.get_by_role_and_label(Role::Button, "Subscript").click();
+    off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Subscript")).click();
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("H₂O"));
 
-    h.get_by_role_and_label(Role::Button, "Subscript").click();
+    off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Subscript")).click();
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("H2O"));
 }

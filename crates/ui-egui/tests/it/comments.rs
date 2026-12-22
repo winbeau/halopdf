@@ -3096,7 +3096,7 @@ fn attachment_card_menu_row() {
     let mut h = attachment_harness(|app| app.set_option(&egui::Context::default(), "panel", "comments").unwrap());
     h.state_mut().views[0].session.comments.select_only((0, 0));
     h.run_steps(2);
-    h.get_by_label("More").click();
+    off_ribbon(&h, h.query_all_by_label("More")).click();
     h.run_steps(2);
     h.get_by_label("Copy text");
     h.get_by_label("Save attachment…");

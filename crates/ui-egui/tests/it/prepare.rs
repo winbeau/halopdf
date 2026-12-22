@@ -869,7 +869,7 @@ fn choice_alignment(kind: halopdf_engine::NewField, label: &str, quadding: i64) 
     tab(&mut h, "Options");
     h.get_by_value("Right").click();
     h.run_steps(2);
-    h.get_by_label(label).click();
+    off_ribbon(&h, h.query_all_by_label(label)).click();
     h.run_steps(2);
     h.get_by_label("OK").click();
     h.run_steps(3);
