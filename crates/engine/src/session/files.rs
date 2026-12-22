@@ -15,6 +15,12 @@ enum Office {
     Refuse,
 }
 
+/// [`Session::check_page_content`] for the `pages` (0-based; `None` for all) a combine takes from the
+/// file `name`.
+fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
+    Session::check_page_content(doc, pages).map_err(|e| EditError::Source(format!("{name}: {e}")))
+}
+
 impl Session {
     /// The page count of another PDF (Replace Pages, Insert Pages dialogs).
     pub fn page_count_of(&self, name: &str, bytes: &Arc<Vec<u8>>) -> Result<usize, EditError> {
@@ -370,6 +376,9 @@ impl Session {
     pub fn combine(&self, sources: &[(String, Arc<Vec<u8>>)]) -> Result<Arc<Vec<u8>>, EditError> {
         let docs = sources.iter().map(|(n, b)| open_source(n, b)).collect::<Result<Vec<_>, _>>()?;
         let named: Vec<(&str, &halopdf_cos::Document)> = sources.iter().map(|(n, _)| n.as_str()).zip(docs.iter()).collect();
+        for (name, doc) in &named {
+            check_source(name, doc, None)?;
+        }
         let out = halopdf_organize::combine(&named)?;
         self.write_new(&out)
     }
@@ -406,6 +415,7 @@ impl Session {
                 }
                 None => None,
             };
+            check_source(&title, &doc, pages.as_deref())?;
             combiner.add(&title, &doc, pages.as_deref()).map_err(EditError::from)?;
             added = true;
         }
@@ -461,6 +471,9 @@ impl Session {
         }
         let named: Vec<(&str, &halopdf_cos::Document, Option<&[usize]>)> =
             sources.iter().zip(docs.iter()).zip(&pages).map(|(((n, _, _), d), p)| (n.as_str(), d, p.as_deref())).collect();
+        for (name, doc, pages) in &named {
+            check_source(name, doc, *pages)?;
+        }
         let out = halopdf_organize::combine_selected_with(&named, field_conflicts)?;
         let bytes = self.write_new(&out.doc)?;
         Ok(Combined { bytes, renamed_fields: out.renamed_fields })
@@ -517,6 +530,20 @@ impl Session {
             let Some(d) = docs.get(*at) else { return Err(EditError::Write(format!("{name}: not opened"))) };
             runs.push((*at, name.as_str(), d, p.as_deref()));
         }
+        // Each file once, over the pages all its runs take.
+        let mut taken: Vec<(&str, Option<Vec<usize>>)> = docs.iter().map(|_| ("", Some(Vec::new()))).collect();
+        for (at, name, _, run) in &runs {
+            if let Some((file, pages)) = taken.get_mut(*at) {
+                *file = name;
+                *pages = pages.take().zip(*run).map(|(mut pages, run)| {
+                    pages.extend_from_slice(run);
+                    pages
+                });
+            }
+        }
+        for (doc, (name, pages)) in docs.iter().zip(&taken) {
+            check_source(name, doc, pages.as_deref())?;
+        }
         let out = halopdf_organize::combine_grouped_with(&runs, field_conflicts)?;
         let bytes = self.write_new(&out.doc)?;
         Ok(Combined { bytes, renamed_fields: out.renamed_fields })
@@ -528,6 +555,7 @@ impl Session {
         if src.permissions().is_some_and(|p| !p.extract_pages()) {
             return Err(EditError::NotPermitted("extracting pages"));
         }
+        Self::check_page_content(src, Some(pages))?;
         let out = halopdf_organize::extract_pages(src, pages)?;
         self.write_new(&out)
     }
@@ -538,6 +566,7 @@ impl Session {
         if src.permissions().is_some_and(|p| !p.extract_pages()) {
             return Err(EditError::NotPermitted("splitting the document"));
         }
+        Self::check_page_content(src, None)?;
         let n = halopdf_organize::page_count(src)?;
         halopdf_organize::split_ranges(n, by)
             .into_iter()
@@ -556,6 +585,7 @@ impl Session {
         if src.permissions().is_some_and(|p| !p.extract_pages()) {
             return Err(EditError::NotPermitted("splitting the document"));
         }
+        Self::check_page_content(src, None)?;
         let n = halopdf_organize::page_count(src)?;
         let mut cuts = Vec::new();
         let mut used = 0usize;

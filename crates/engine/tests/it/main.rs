@@ -52,3 +52,4 @@ mod text_box_fill;
 mod text_links;
 mod text_preview;
 mod text_reading;
+mod unreadable_content;

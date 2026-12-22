@@ -97,6 +97,8 @@ impl OptimizeJob {
         let OptimizeJob { cos, settings, discard, opts } = self;
         // Like every file written, without the values of Password-flag fields (#3926, #3944).
         let mut cos = writable(&cos)?.into_owned();
+        // Before the long work, which ends in a full rewrite.
+        Session::check_page_content(&cos, None)?;
         let mut step = |stage| if progress(stage) { Ok(()) } else { Err(EditError::Cancelled) };
         let discarded = if discard.is_empty() {
             Vec::new()
