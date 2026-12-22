@@ -113,6 +113,31 @@ ribbon tab	Home	开始
 	A newly written file would lose it. Saving this document now always rewrites the whole file: delete the page, or undo the change that requires this.	重新写出的文件会丢失它。这份文档现在每次保存都会重写整个文件：请删除这一页，或撤销造成整份重写的更改。
 	This copy of the document no longer holds it, only the original file does. Delete the page to save the rest, or go back to the original file.	这份副本里已经没有这些内容，只有原文件里还有。请删除这一页再保存其余部分，或回到原文件。
 	couldn't use {name}: {reason}	无法使用 {name}：{reason}
+	Leave that page out.	请不要包含这一页。
+
+	A page before page 1 can't be read and isn't shown.	第 1 页前面有 1 页无法读取，没有显示。
+	{count} pages before page 1 can't be read and aren't shown.	第 1 页前面有 {count} 页无法读取，没有显示。
+	Pages before page 1 can't be read and aren't shown.	第 1 页前面有页面无法读取，没有显示。
+	A page after page {n} can't be read and isn't shown.	第 {n} 页后面有 1 页无法读取，没有显示。
+	{count} pages after page {n} can't be read and aren't shown.	第 {n} 页后面有 {count} 页无法读取，没有显示。
+	Pages after page {n} can't be read and aren't shown.	第 {n} 页后面有页面无法读取，没有显示。
+	Pages can't be read and aren't shown before page 1 and after page {pages}.	第 1 页前面和第 {pages} 页后面都有页面无法读取，没有显示。
+	Pages can't be read and aren't shown before page 1 and after pages {pages}.	第 1 页前面和以下各页后面都有页面无法读取，没有显示：{pages}。
+	Pages can't be read and aren't shown after pages {pages}.	以下各页后面都有页面无法读取，没有显示：{pages}。
+	A comment, link or form field can't be read and isn't shown.	有 1 处注释、链接或表单域无法读取，没有显示。
+	{n} comments, links or form fields can't be read and aren't shown.	有 {n} 处注释、链接或表单域无法读取，没有显示。
+	Some comments, links or form fields can't be read and aren't shown.	有些注释、链接或表单域无法读取，没有显示。
+
+	Some pages can't be read	有页面无法读取
+	{name} has pages that can't be read.	{name} 里有无法读取的页面。
+	The new file will not have them. Saving over the original file keeps them.	新文件里不会有这些页面。直接保存到原文件则会保留它们。
+	The new file will not have them. Only the original file on disk still does: save under another name to keep it.	新文件里不会有这些页面，只有磁盘上的原文件里还有。要保留原文件，请另存为其他名称。
+	The new file will not have them. The original file stays as it is.	新文件里不会有这些页面。原文件保持不变。
+	The combined file will not have them.	合并后的文件里不会有这些页面。
+	The inserted pages will not include them.	插入的页面里不会有这些页面。
+	Save Without Them	舍弃这些页面并保存
+	Combine Without Them	舍弃这些页面并合并
+	Insert Without Them	舍弃这些页面并插入
 
 # Editing text.
 	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。

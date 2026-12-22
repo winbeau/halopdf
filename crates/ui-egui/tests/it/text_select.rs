@@ -7,6 +7,7 @@ use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support::AppHarness as _;
 use crate::support::RecordingClipboard;
+use crate::support::off_ribbon;
 
 /// One 300×200 page with two lines of Helvetica text.
 fn two_lines() -> Vec<u8> {
@@ -208,7 +209,7 @@ fn selected_text_copy_edit_and_context_menus() {
         h.run_steps(1);
     }
     h.run_steps(2);
-    h.get_by_label_contains("Copy").click();
+    off_ribbon(&h, h.query_all_by_label_contains("Copy")).click();
     for _ in 0..4 {
         h.step();
     }
@@ -269,7 +270,7 @@ fn selected_text_copy_floating_button_honours_permissions() {
         }
         assert!(loaded);
         h.run_steps(2);
-        h.get_by_label("Copy").click();
+        off_ribbon(&h, h.query_all_by_label("Copy")).click();
         for _ in 0..4 {
             h.step();
         }
@@ -533,7 +534,7 @@ fn a_selection_across_pages_is_marked_on_every_page_in_one_step() {
     let (from, to) = (glyph_on(&h, 0, 7), glyph_on(&h, 1, 10));
     drag(&mut h, from, to);
     h.run_steps(3);
-    h.get_by_label("Underline").click();
+    off_ribbon(&h, h.query_all_by_label("Underline")).click();
     h.run_steps(3);
     let marks = |h: &Harness<'static, HaloPdfApp>| {
         let app = h.state();

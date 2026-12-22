@@ -13,6 +13,7 @@ use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::support;
 use crate::support::AppHarness as _;
+use crate::support::{off_ribbon, on_ribbon};
 
 /// Two 300×200 pages of Helvetica text.
 const TEXT_FIXTURE: &[u8] = b"%PDF-1.7
@@ -563,7 +564,7 @@ fn selected_text_shows_actions_and_underlines_without_changing_tools() {
     h.run_steps(3);
     h.get_by_label("Add comment");
     h.get_by_label("Replace text");
-    h.get_by_label("Underline").click();
+    off_ribbon(&h, h.query_all_by_label("Underline")).click();
     h.run_steps(3);
     let c = comments(&h);
     assert_eq!(c.len(), 1);
@@ -714,7 +715,7 @@ fn selected_text_copy_action_closes_the_bar_and_keeps_the_selection() {
     let mut h = harness(|_| {});
     h.state_mut().views[0].select_text(0, 4, 8);
     h.run_steps(3);
-    h.get_by_label("Copy").click();
+    off_ribbon(&h, h.query_all_by_label("Copy")).click();
     h.run_steps(3);
     assert!(h.query_by_label("Add comment").is_none(), "the action bar closes after Copy");
     assert!(h.state().views[0].selected_text().is_some_and(|t| !t.is_empty()), "the words stay selected");
@@ -785,7 +786,7 @@ fn dragging_over_copied_text_again_brings_the_action_bar_back() {
     drag(&mut h, a, b);
     let copied = h.state().views[0].selected_text();
     assert!(copied.is_some(), "the drag selects text");
-    h.get_by_label("Copy").click();
+    off_ribbon(&h, h.query_all_by_label("Copy")).click();
     h.run_steps(3);
     assert!(h.query_by_label("Add comment").is_none(), "the action bar closes after Copy");
     // The same drag again selects the same words, which is a new selection: the bar is back.
@@ -1991,7 +1992,7 @@ fn reply_options<'a>(h: &'a Harness<'static, HaloPdfApp>, text: &str) -> egui_ki
 /// The "…" (More) of a card itself, outside every reply row.
 fn card_options<'a>(h: &'a Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'a> {
     let replies: Vec<egui::Rect> = reply_rows(h).iter().map(|r| r.rect()).collect();
-    h.query_all_by_label("More").find(|b| !replies.iter().any(|r| r.contains(b.rect().center()))).expect("a card menu")
+    h.query_all_by_label("More").find(|b| !on_ribbon(h, b) && !replies.iter().any(|r| r.contains(b.rect().center()))).expect("a card menu")
 }
 
 /// How many reply rows have their own "…".
@@ -2408,7 +2409,7 @@ fn comments_take_checkmarks_lock_hide_and_summarize() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(&ctx_h, halopdf_engine::Edit::SetAnnotationContents { page: 0, index: 0, text: "Copy me".into() });
     h.run_steps(2);
-    h.get_by_label("More").click();
+    off_ribbon(&h, h.query_all_by_label("More")).click();
     h.run_steps(2);
     h.get_by_label("Copy text").click();
     h.run_steps(4);
@@ -2668,7 +2669,7 @@ fn make_current_properties_default() {
         },
     );
     h.run_steps(2);
-    h.get_by_label("More").click();
+    off_ribbon(&h, h.query_all_by_label("More")).click();
     h.run_steps(2);
     h.get_by_label("Make Current Properties Default").click();
     h.run_steps(3);
@@ -2854,7 +2855,7 @@ fn an_arrows_default_does_not_restyle_lines() {
         },
     );
     h.run_steps(2);
-    h.get_by_label("More").click();
+    off_ribbon(&h, h.query_all_by_label("More")).click();
     h.run_steps(2);
     h.get_by_label("Make Current Properties Default").click();
     h.run_steps(3);
@@ -5371,7 +5372,7 @@ fn set_status_row() {
     h.set_option("quick", "select").unwrap();
     h.state_mut().views[0].session.comments.select_only((0, 0));
     h.run_steps(2);
-    h.get_by_label("More").click();
+    off_ribbon(&h, h.query_all_by_label("More")).click();
     h.run_steps(2);
     h.get_by_label("Set status").click();
     h.run_steps(2);

@@ -531,11 +531,15 @@ impl HaloPdfApp {
         let sources: Vec<(String, Arc<Vec<u8>>, Option<String>)> =
             files.iter().map(|f| (title_of(&f.name).to_string(), f.bytes.clone(), Some(f.range.clone()).filter(|r| !r.trim().is_empty()))).collect();
         let passwords: Vec<Option<&str>> = files.iter().map(|f| f.password()).collect();
-        match self.session.combine_grouped(&sources, &groups, &passwords) {
+        let combined = self.session.combine_grouped(&sources, &groups, &passwords);
+        let signed = combined.is_ok()
+            && sources.iter().zip(&passwords).any(|((_, bytes, range), password)| {
+                left_signatures::in_file(bytes, *password, |count| craft::pages::parse_pages(range.as_deref()?, count).ok())
+            });
+        let named: Vec<_> = sources.into_iter().map(|(name, bytes, _)| (name, bytes)).collect();
+        let Some(combined) = self.unless_missing_in(&named, combined, |app, ctx| app.combine_staged(ctx)) else { return };
+        match combined {
             Ok(bytes) => {
-                let signed = sources.iter().zip(&passwords).any(|((_, bytes, range), password)| {
-                    left_signatures::in_file(bytes, *password, |count| craft::pages::parse_pages(range.as_deref()?, count).ok())
-                });
                 self.close_combine_tab(ctx);
                 let message = crate::i18n::fmt(tl!("Combined {n} files"), &[("n", &count.to_string())]);
                 self.open_created("Combined.pdf", bytes, &message);

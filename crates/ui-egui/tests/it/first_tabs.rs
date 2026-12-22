@@ -296,4 +296,21 @@ fn the_three_tabs_are_all_in_chinese() {
             assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{tab}: {text:?} is not in Chinese");
         }
     }
+    // The rows of the buttons' menus.
+    let rows = |h: &App| -> Vec<String> { h.query_all_by_role(Role::MenuItem).filter_map(|n| n.accesskit_node().label()).collect() };
+    for (tab, opener, row) in [("插入", "形状", "画直线"), ("插入", "更多：注释", ""), ("插入", "更多：签名", ""), ("视图", "更多：导航", "书签")]
+    {
+        h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();
+        h.run_steps(4);
+        let closed = rows(&h);
+        h.get_by_role_and_label(Role::Button, opener).click();
+        h.run_steps(4);
+        let opened: Vec<String> = rows(&h).into_iter().filter(|name| !closed.contains(name)).collect();
+        assert!(!opened.is_empty() && (row.is_empty() || opened.iter().any(|name| name == row)), "{opener}: {opened:?}");
+        for text in opened {
+            assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{opener}: {text:?} is not in Chinese");
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+    }
 }

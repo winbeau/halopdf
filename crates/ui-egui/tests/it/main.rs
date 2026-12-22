@@ -64,6 +64,7 @@ mod links;
 mod marks;
 mod measuring;
 mod min_window;
+mod missing_pages;
 mod navigation;
 mod object_selection;
 mod ocr;

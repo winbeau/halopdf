@@ -957,3 +957,32 @@ fn dismissing_the_signature_banner_of_a_signed_form_reveals_the_form_notice() {
     h.get_by_label("Signed and all signatures are valid.");
     assert!(h.query_by_label_contains("interactive form fields").is_none(), "the signature banner is in front again");
 }
+
+/// A document whose every save writes it anew would be signed without the pages that can't be read: the user is asked
+/// first, and nothing is signed after a no.
+#[test]
+fn signing_asks_before_pages_that_cannot_be_read_are_left_out() {
+    let dir = dir().join("missing-pages");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut h = harness_with(dir.clone(), Box::leak(crate::missing_pages::damaged().into_boxed_slice()));
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::DeletePages { pages: vec![0] }));
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
+    let id = halopdf_engine::sign::pkcs12::open(&std::fs::read(file).unwrap(), "test").unwrap();
+    let entry = h.state_mut().add_digital_id(file, &id.certificate);
+    for (button, signed) in [("Cancel", false), ("Save Without Them", true)] {
+        h.start_signing(0, Some([20.0, 20.0, 120.0, 60.0]), None, None);
+        let draft = h.state_mut().sign_draft.as_mut().unwrap();
+        (draft.selected, draft.step, draft.password) = (Some(entry), SignStep::SignAs, "test".into());
+        h.run_steps(3);
+        support::outside_menus(&h, "Sign").click();
+        h.run_steps(6);
+        h.get_by_label("Some pages can't be read");
+        h.get_by_label_contains("2 pages before page 1 can't be read and aren't shown.");
+        h.get_by_role_and_label(egui::accesskit::Role::Button, button).click();
+        h.run_steps(6);
+        assert_eq!(dir.join("contract_signed.pdf").exists(), signed, "after {button}");
+        let doc = h.state().session.get(h.state().views[0].id).unwrap();
+        assert_eq!(doc.signatures.iter().any(|signature| signature.signed), signed, "after {button}");
+    }
+}

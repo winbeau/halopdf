@@ -100,13 +100,13 @@ impl Markup {
             (Text(Underline, RED), tl!("Red underline")),
             (Text(Underline, DARK_GREEN), tl!("Green underline")),
             (Text(StrikeOut, RED), tl!("Red strikethrough")),
+            (Text(StrikeOut, DARK_GREEN), tl!("Green strikethrough")),
             (Markup::Stamp(Stamp::Approved), tl!("Approved stamp")),
             (Markup::Stamp(Stamp::Draft), tl!("Draft stamp")),
             (Markup::Stamp(Stamp::Confidential), tl!("Confidential stamp")),
             (Markup::Stamp(Stamp::Final), tl!("Final stamp")),
             (Markup::Stamp(Stamp::NotApproved), tl!("Not approved stamp")),
             (Markup::Stamp(Stamp::Void), tl!("Void stamp")),
-            (Text(StrikeOut, DARK_GREEN), tl!("Green strikethrough")),
         ]
     }
 
@@ -263,9 +263,12 @@ fn markup_gallery(ui: &mut Ui, in_hand: Option<Markup>) -> Option<Markup> {
     let shape = ThumbAspect::new(3, 2);
     let mut from_more = None;
     let mut more = |ui: &mut Ui| {
-        ui.set_width(MORE_WIDTH);
         let current: Selection<usize> = all.iter().position(|(markup, _)| Some(*markup) == in_hand).map(Selection::single).unwrap_or_default();
-        let grid = TileGrid::<usize>::new(tl!("Ready-made comments")).natural_height(true).zoom(GridZoom::Fixed(MORE_ZOOM));
+        let grid = TileGrid::<usize>::new(tl!("Ready-made comments"))
+            .natural_height(true)
+            .zoom(GridZoom::Fixed(MORE_ZOOM))
+            .card_columns(4)
+            .sizing(Sizing::Content);
         let grid = grid.caption(CaptionPlace::Below).select(SelectMode::Single).selection(Bind::given(current));
         let out = grid.show_items(ui, &Samples(all.len()), &mut |at, _| match all.get(*at) {
             Some(&(markup, name)) => Tile::new(name).thumb(shape, move |cx, rect| markup.paint(cx, rect)),
@@ -288,9 +291,9 @@ fn markup_gallery(ui: &mut Ui, in_hand: Option<Markup>) -> Option<Markup> {
     picked.or(from_more)
 }
 
-/// The width of the drop-down that holds all of the gallery, and the size of its samples: about those of the ribbon.
-const MORE_WIDTH: f32 = 420.0;
-const MORE_ZOOM: f64 = 0.35;
+/// The size of the samples in the drop-down that holds all of the gallery: about those of the ribbon, with room for
+/// their names.
+const MORE_ZOOM: f64 = 0.42;
 
 /// The samples by their place.
 struct Samples(usize);

@@ -10,11 +10,12 @@ use craft::host::{FileFilter, WriteIntent};
 use craft::host::{PickId, PickRequest, Picked};
 #[cfg(not(target_arch = "wasm32"))]
 use craft::ui::dialog::{DialogId, PromptChoice, StandardPrompt};
-use halopdf_engine::DocId;
+use halopdf_engine::{DocId, EditError, PagesMissing};
 
 use super::HaloPdfApp;
 #[cfg(not(target_arch = "wasm32"))]
 use super::SaveTarget;
+use crate::dialogs::missing_pages::Purpose;
 
 /// Where a save writes, on the web. The desktop's is the framework save flow's
 /// (`craft::dialogs::save::SaveTarget`); craft-dialogs builds only natively (rfd's blocking panels,
@@ -36,6 +37,15 @@ pub enum SaveTarget {
 struct BrowserSave {
     ticket: PickId,
     bytes: Arc<Vec<u8>>,
+}
+
+/// Why nothing was written.
+#[derive(Debug, PartialEq)]
+pub(super) enum Unwritten {
+    /// The user has been told, or knows.
+    Told,
+    /// The file would be without pages that can't be read: the user is to be asked.
+    Missing(PagesMissing),
 }
 
 /// What runs once a save has ended one way or the other, given the context of the pass it ends on.
@@ -218,7 +228,7 @@ impl HaloPdfApp {
         mut pending: PendingSave,
         name: String,
         path: Option<String>,
-        _saved: Arc<Vec<u8>>,
+        saved: Arc<Vec<u8>>,
         target: SaveTarget,
     ) -> bool {
         let id = pending.key;
@@ -229,29 +239,37 @@ impl HaloPdfApp {
             }
             return false;
         }
-        if let Some(saved) = self.save_to_host(ctx, id, &name, target) {
-            let then = if saved { pending.after.take() } else { pending.failed.take() };
-            if let Some(then) = then {
-                then(self, ctx);
+        let done = if let Some(done) = self.save_to_host(ctx, id, &name, target) {
+            done
+        } else if let Some(path) = path.as_deref().filter(|_| target == SaveTarget::InPlace) {
+            self.save_doc_to(ctx, id, Path::new(path), target)
+        } else {
+            match self.document_bytes(ctx, id, target, None) {
+                Ok((_, bytes)) => return self.pick_in_browser(pending, name, bytes),
+                Err(unwritten) => Err(unwritten),
             }
-            return saved;
-        }
-        if target == SaveTarget::InPlace
-            && let Some(path) = path
-        {
-            let saved = self.save_doc_to(ctx, id, Path::new(&path), target);
-            let then = if saved { pending.after.take() } else { pending.failed.take() };
-            if let Some(then) = then {
-                then(self, ctx);
-            }
-            return saved;
-        }
-        let Some((_, bytes)) = self.document_bytes(ctx, id, target, None) else {
-            if let Some(failed) = pending.failed.take() {
-                failed(self, ctx);
-            }
-            return false;
         };
+        if let Err(Unwritten::Missing(missing)) = &done {
+            self.ask_missing_pages(missing, Purpose::Save, move |app, ctx, yes| {
+                if yes {
+                    app.session.accept_missing_pages(id);
+                    app.start_save(ctx, pending, name, path, saved, target);
+                } else if let Some(failed) = pending.failed {
+                    failed(app, ctx);
+                }
+            });
+            return false;
+        }
+        let then = if done.is_ok() { pending.after.take() } else { pending.failed.take() };
+        if let Some(then) = then {
+            then(self, ctx);
+        }
+        done.is_ok()
+    }
+
+    /// Hands `bytes` to the browser's save picker, for the save `pending`.
+    #[cfg(target_arch = "wasm32")]
+    fn pick_in_browser(&mut self, mut pending: PendingSave, name: String, bytes: Arc<Vec<u8>>) -> bool {
         let file_name = if name.to_ascii_lowercase().ends_with(".pdf") { name } else { format!("{name}.pdf") };
         let mut request = PickRequest::save("document").file_name(file_name).suggested_extension("pdf");
         request.filters = vec![FileFilter::new("PDF", &["pdf"])];
@@ -263,16 +281,19 @@ impl HaloPdfApp {
 
     /// Deliver through a connected embedding page; `None` leaves an unhosted save to the picker.
     #[cfg(any(target_arch = "wasm32", test))]
-    pub(super) fn save_to_host(&mut self, ctx: &egui::Context, id: DocId, name: &str, target: SaveTarget) -> Option<bool> {
+    pub(super) fn save_to_host(&mut self, ctx: &egui::Context, id: DocId, name: &str, target: SaveTarget) -> Option<Result<(), Unwritten>> {
         self.host_save.as_ref()?;
-        let Some((_, bytes)) = self.document_bytes(ctx, id, target, None) else { return Some(false) };
+        let bytes = match self.document_bytes(ctx, id, target, None) {
+            Ok((_, bytes)) => bytes,
+            Err(unwritten) => return Some(Err(unwritten)),
+        };
         let result = self.host_save.as_ref()?(name, &bytes, target != SaveTarget::InPlace);
         match result {
-            Ok(()) if target == SaveTarget::Copy => Some(true),
-            Ok(()) => Some(self.finish_save(ctx, id, bytes, None)),
+            Ok(()) if target == SaveTarget::Copy => Some(Ok(())),
+            Ok(()) => Some(if self.finish_save(ctx, id, bytes, None) { Ok(()) } else { Err(Unwritten::Told) }),
             Err(e) => {
                 self.notify_fmt("Couldn't save {name}: {e}", &[("name", name), ("e", &e)]);
-                Some(false)
+                Some(Err(Unwritten::Told))
             }
         }
     }
@@ -407,7 +428,30 @@ impl HaloPdfApp {
                 },
             );
         }
-        let saved = self.save_doc_to(ctx, id, path, target);
+        let saved = match self.save_doc_to(ctx, id, path, target) {
+            Ok(()) => true,
+            Err(Unwritten::Missing(missing)) => {
+                // The flow keeps this write, and what waits on it, until the answer.
+                let path = path.to_path_buf();
+                self.ask_missing_pages(&missing, Purpose::Save, move |app, ctx, yes| {
+                    if yes {
+                        app.session.accept_missing_pages(id);
+                        app.write_step(ctx, id, &path, target);
+                    } else {
+                        app.write_ended(ctx, id, false);
+                    }
+                });
+                return false;
+            }
+            Err(Unwritten::Told) => false,
+        };
+        self.write_ended(ctx, id, saved);
+        saved
+    }
+
+    /// The write the flow asked for document `id` has ended: frees the flow and runs what waited on it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn write_ended(&mut self, ctx: &egui::Context, id: DocId, saved: bool) {
         if !saved {
             self.save_flow.failed(&id);
         }
@@ -419,7 +463,6 @@ impl HaloPdfApp {
         } else if let Some(failed) = pending.and_then(|p| p.failed) {
             failed(self, ctx);
         }
-        saved
     }
 
     /// The Lock signatures dialog answered (#2149): lock the document's Fill & Sign marks into
@@ -484,25 +527,24 @@ impl HaloPdfApp {
     }
 
     /// Write document `id` to `dest` through the host's file service and, unless the target is
-    /// the document's own file kept as it is, make `dest` the document's file. Returns `true` if
-    /// written. The service writes atomically on the desktop and hands the bytes to the page or
+    /// the document's own file kept as it is, make `dest` the document's file. The service writes atomically on the desktop and hands the bytes to the page or
     /// the browser's downloads on the web.
-    fn save_doc_to(&mut self, ctx: &egui::Context, id: DocId, dest: &Path, target: SaveTarget) -> bool {
+    fn save_doc_to(&mut self, ctx: &egui::Context, id: DocId, dest: &Path, target: SaveTarget) -> Result<(), Unwritten> {
         let dest_text = dest.to_string_lossy().into_owned();
-        let Some((_, bytes)) = self.document_bytes(ctx, id, target, Some(&dest_text)) else { return false };
+        let (_, bytes) = self.document_bytes(ctx, id, target, Some(&dest_text))?;
         let intent = if target == SaveTarget::InPlace { WriteIntent::Save } else { WriteIntent::SaveAs };
         let to_page = match self.host.files().write(dest, &bytes, intent) {
             Ok(to_page) => to_page,
             Err(e) => {
                 self.notify_fmt("Couldn't save {name}: {e}", &[("name", &dest_text), ("e", &e.to_string())]);
-                return false;
+                return Err(Unwritten::Told);
             }
         };
         // Our own write is not a change on disk to reload (#431), and the flow is free again.
         #[cfg(not(target_arch = "wasm32"))]
         self.save_flow.written(&mut self.watch, id, dest);
         if !self.finish_save(ctx, id, bytes, Some(dest_text)) {
-            return false;
+            return Err(Unwritten::Told);
         }
         // A page that took the bytes reports where they went itself; the browser's downloads say
         // nothing, so the notice does.
@@ -516,17 +558,23 @@ impl HaloPdfApp {
         }
         #[cfg(target_os = "macos")]
         crate::macos_association::repair(dest);
-        true
+        Ok(())
     }
 
-    /// The bytes a save of document `id` writes, with the document's name; `None` (with a notice
-    /// when something failed) when nothing should be written. Commits what is typed and runs the
+    /// The bytes a save of document `id` writes, with the document's name; [`Unwritten`] when nothing should be written
+    /// (with a notice when something failed). Commits what is typed and runs the
     /// document's Will Save actions first. `dest` is the file being written, when known.
-    fn document_bytes(&mut self, ctx: &egui::Context, id: DocId, target: SaveTarget, dest: Option<&str>) -> Option<(String, Arc<Vec<u8>>)> {
+    fn document_bytes(
+        &mut self,
+        ctx: &egui::Context,
+        id: DocId,
+        target: SaveTarget,
+        dest: Option<&str>,
+    ) -> Result<(String, Arc<Vec<u8>>), Unwritten> {
         // Save As answers on a later pass: commit what was typed meanwhile, too (#166), even if
         // another tab is active by then.
         if !self.commit_typing_in(ctx, id) || !self.flatten_fill_sign_for_save(ctx, id) {
-            return None;
+            return Err(Unwritten::Told);
         }
         let recovered = self.recovered_paths.contains(&id);
         let Some((name, full)) = self.session.get(id).map(|d| {
@@ -540,14 +588,15 @@ impl HaloPdfApp {
             (d.name.clone(), full)
         }) else {
             self.notify_tr("The document was closed before it could be saved.");
-            return None;
+            return Err(Unwritten::Told);
         };
         let bytes = if full { self.session.save_full_bytes(id) } else { self.session.save_bytes(id) };
         match bytes.and_then(|b| self.session.check_save(id, &b).map(|()| b)) {
-            Ok(b) => Some((name, b)),
+            Ok(b) => Ok((name, b)),
+            Err(EditError::MissingPages(missing)) => Err(Unwritten::Missing(missing)),
             Err(e) => {
                 self.notify_fmt("Couldn't save {name}: {e}", &[("name", &name), ("e", &e.to_string())]);
-                None
+                Err(Unwritten::Told)
             }
         }
     }

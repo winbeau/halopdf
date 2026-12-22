@@ -22,8 +22,10 @@ use craft::ui::primitives::IconSpec;
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::text::TextField;
 use egui::Ui;
+use halopdf_engine::{DocId, EditError, PagesMissing};
 
 use crate::HaloPdfApp;
+use crate::dialogs::missing_pages::Purpose;
 use crate::i18n::fmt;
 use crate::workflows::left_signatures;
 
@@ -52,6 +54,7 @@ enum MergeAction {
 }
 
 /// Output returned when the user clicks Merge.
+#[derive(Clone)]
 pub(crate) struct MergeJob {
     pub(crate) entries: Vec<MergeEntry>,
     pub(crate) output_path: String,
@@ -393,16 +396,34 @@ impl HaloPdfApp {
     }
 
     fn merge_dialog_add_open_files(&mut self) {
+        self.merge_dialog_add_open(Vec::new());
+    }
+
+    /// Adds the open documents but `left_out`: those the user would not combine without the pages that can't be read.
+    fn merge_dialog_add_open(&mut self, mut left_out: Vec<DocId>) {
         let mut to_add = Vec::new();
         let mut last_error = None;
         for view in &self.views {
             let id = view.id;
-            let Some(doc) = self.session.get(id) else { continue };
+            let Some(doc) = self.session.get(id).filter(|_| !left_out.contains(&id)) else { continue };
             let name = doc.name.clone();
             let location = doc.path.as_deref().map(|p| parent_display(Path::new(p))).unwrap_or_else(|| tl!("Current document").to_string());
             let pages = doc.info.pages.len();
             let bytes = match self.session.save_full_bytes(id) {
                 Ok(b) => b,
+                // Asked before anything is added, so that the files keep the order of the tabs.
+                Err(EditError::MissingPages(missing)) => {
+                    let missing = PagesMissing { source: Some(name), ..missing };
+                    self.ask_missing_pages(&missing, Purpose::Combine, move |app, _, yes| {
+                        if yes {
+                            app.session.accept_missing_pages(id);
+                        } else {
+                            left_out.push(id);
+                        }
+                        app.merge_dialog_add_open(left_out);
+                    });
+                    return;
+                }
                 Err(e) => {
                     last_error = Some(fmt(tl!("Couldn't read {name}: {e}"), &[("name", &name), ("e", &e.to_string())]));
                     continue;
@@ -434,9 +455,11 @@ impl HaloPdfApp {
         if job.entries.len() < 2 {
             return;
         }
-        let count = job.entries.len();
+        let (count, again) = (job.entries.len(), job.clone());
         let sources: Vec<(String, Arc<Vec<u8>>)> = job.entries.into_iter().map(|e| (e.name, e.bytes)).collect();
-        let merged = match self.session.combine(&sources) {
+        let merged = self.session.combine(&sources);
+        let Some(merged) = self.unless_missing_in(&sources, merged, move |app, _| app.run_merge_job(again)) else { return };
+        let merged = match merged {
             Ok(bytes) => bytes,
             Err(e) => {
                 self.notify_fmt("Couldn't combine files: {e}", &[("e", &e.to_string())]);

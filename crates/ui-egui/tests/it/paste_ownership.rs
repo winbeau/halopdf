@@ -1,5 +1,6 @@
 //! Context paste coordinates, insertion identity and visible image ownership.
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 use egui::{Key, Modifiers, PointerButton, Pos2};
 use egui_kittest::{
     Harness,
@@ -234,7 +235,7 @@ fn snapshot_row<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'
 fn whole_page_actions_do_not_require_a_selection() {
     let mut h = harness(fixture(0, false, false));
     right_click(&mut h, [210.0, 80.0]);
-    assert!(h.get_by_label_contains("Copy").accesskit_node().is_disabled());
+    assert!(off_ribbon(&h, h.query_all_by_label_contains("Copy")).accesskit_node().is_disabled());
     assert!(!snapshot_row(&h).accesskit_node().is_disabled());
     assert!(!h.get_by_label("Export this PDF").accesskit_node().is_disabled());
 }

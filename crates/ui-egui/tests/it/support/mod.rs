@@ -354,6 +354,21 @@ pub fn ribbon_tab<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_
         .unwrap_or_else(|| panic!("the ribbon has no tab {label:?}"))
 }
 
+/// Whether `node` is on the ribbon: its tabs, or their card, which is as high as a large button with its two lines.
+pub fn on_ribbon(h: &Harness<'_, HaloPdfApp>, node: &egui_kittest::Node<'_>) -> bool {
+    use egui_kittest::kittest::Queryable;
+    let strip = h.query_by_role_and_label(egui::accesskit::Role::TabList, "Tools").map(|strip| strip.rect());
+    strip.is_some_and(|strip| (strip.top()..strip.bottom() + 76.0).contains(&node.rect().center().y))
+}
+
+/// The one of `found` that is not on the ribbon, whose controls share their names with those of panels, bars, menus and
+/// dialogs.
+pub fn off_ribbon<'h>(h: &'h Harness<'_, HaloPdfApp>, found: impl Iterator<Item = egui_kittest::Node<'h>>) -> egui_kittest::Node<'h> {
+    let mut off: Vec<_> = found.filter(|node| !on_ribbon(h, node)).collect();
+    assert_eq!(off.len(), 1, "one control off the ribbon: {off:?}");
+    off.remove(0)
+}
+
 /// The command palette's dialog (the title bar's Search opens it): its rows, field and hints are inside it.
 pub fn palette<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'h> {
     use egui_kittest::kittest::Queryable;

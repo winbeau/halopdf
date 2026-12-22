@@ -125,11 +125,8 @@ impl Item {
 
 fn rows(ui: &mut Ui, choices: &[Choice]) {
     for choice in choices {
-        let row = MenuItem::command(choice.command.clone());
-        match choice.label {
-            Some(label) => row.label(label).show(ui),
-            None => row.show(ui),
-        };
+        let label = choice.label.map_or_else(|| crate::commands::control_label(&choice.command.id), str::to_owned);
+        MenuItem::command(choice.command.clone()).label(label).show(ui);
     }
 }
 

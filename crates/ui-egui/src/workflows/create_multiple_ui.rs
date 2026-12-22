@@ -10,6 +10,7 @@ use craft::host::WriteIntent;
 use halopdf_engine::{EditError, SourceKind};
 
 use crate::HaloPdfApp;
+use crate::dialogs::missing_pages::Purpose;
 
 fn stem(name: &str) -> &str {
     name.rsplit_once('.').map_or(name, |(s, _)| s)
@@ -85,18 +86,32 @@ impl HaloPdfApp {
     /// Convert the picked files, join them in the order picked, and open the result in the page
     /// grid. A file that can't be converted is left out (and named in a notice); a file that can't be
     /// read stops the run. Files are read as their turn comes, so one file's bytes are held at a time.
-    pub(crate) fn stage_create_multiple<I>(&mut self, files: I)
+    pub(crate) fn stage_create_multiple<I>(&mut self, files: impl Fn() -> I + 'static)
+    where
+        I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
+    {
+        self.create_multiple_with(files, Vec::new());
+    }
+
+    /// [`Self::stage_create_multiple`], where `agreed` holds the converted files, by their place, that the user has agreed
+    /// to combine without the pages that can't be read: the agreement is about those very bytes.
+    fn create_multiple_with<I>(&mut self, files: impl Fn() -> I + 'static, mut agreed: Vec<(usize, Arc<Vec<u8>>)>)
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
     {
         let (mut refused, mut converted, mut signed) = (Vec::new(), 0usize, false);
-        let mut files = files.into_iter();
+        let mut listed = files().into_iter().enumerate();
+        // The file combined last: the one a refusal is about.
+        let mut last = None;
         let session = &self.session;
         let sources = std::iter::from_fn(|| {
             loop {
-                match files.next()? {
+                let (at, file) = listed.next()?;
+                match file {
                     Ok((name, bytes)) => match session.convert_to_pdf_inline(&name, &Arc::new(bytes)) {
                         Ok((_, pdf)) => {
+                            let pdf = agreed.iter().find(|(place, _)| *place == at).map_or(pdf, |(_, agreed)| agreed.clone());
+                            last = Some((at, pdf.clone()));
                             converted += 1;
                             signed |= crate::workflows::left_signatures::in_file(&pdf, None, |_| None);
                             return Some(Ok((stem(&name).to_string(), pdf, None)));
@@ -115,6 +130,16 @@ impl HaloPdfApp {
             }
             Err(Stop::Read { name, error }) => {
                 self.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &error)]);
+                return;
+            }
+            Err(Stop::Build(EditError::MissingPages(missing))) if last.is_some() => {
+                agreed.extend(last);
+                self.ask_missing_pages(&missing, Purpose::Combine, move |app, _, yes| {
+                    if let Some((_, pdf)) = agreed.last().filter(|_| yes) {
+                        app.session.accept_missing_pages_in(pdf);
+                        app.create_multiple_with(files, agreed);
+                    }
+                });
                 return;
             }
             Err(Stop::Build(e)) => {

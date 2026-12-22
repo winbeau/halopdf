@@ -6,6 +6,7 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_ui_egui::HaloPdfApp;
 
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 
 /// A one-page document showing "Page 1".
 fn fixture() -> Vec<u8> {
@@ -65,7 +66,7 @@ fn paragraph_spacing(h: &Harness<'static, HaloPdfApp>) -> Option<f64> {
 #[test]
 fn the_paragraph_spacing_field_edits_the_paragraph() {
     let mut h = editing();
-    let field = h.get_by_label("Paragraph spacing");
+    let field = off_ribbon(&h, h.query_all_by_label("Paragraph spacing"));
     assert!(!field.accesskit_node().is_disabled());
     assert_eq!(paragraph_spacing(&h), Some(0.0));
     field.click();

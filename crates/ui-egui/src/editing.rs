@@ -2,9 +2,10 @@
 //! "save changes?" prompt when closing a tab or quitting with unsaved edits.
 
 use craft::behavior::edit_history::Step;
-use halopdf_engine::Edit;
+use halopdf_engine::{Edit, EditError};
 
 use crate::HaloPdfApp;
+use crate::dialogs::missing_pages::Purpose;
 
 mod close;
 pub(crate) mod save;
@@ -191,15 +192,37 @@ fn form_edit_pages(
     (changed_pages, unbaked)
 }
 
+/// The file `edit` takes pages from.
+fn source_of(edit: &Edit) -> Option<&std::sync::Arc<Vec<u8>>> {
+    match edit {
+        Edit::InsertPagesFrom { bytes, .. } | Edit::ReplacePages { bytes, .. } => Some(bytes),
+        _ => None,
+    }
+}
+
 impl HaloPdfApp {
-    /// Apply an edit to the active document. Returns `true` on success; failures are shown.
+    /// Apply an edit to the active document. Returns `true` on success; failures are shown. An edit that takes pages from a
+    /// file which has more that can't be read asks first, and is applied after a yes.
     pub fn apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> bool {
-        self.try_apply_edit(ctx, edit).is_ok()
+        let source = source_of(&edit).map(|bytes| (bytes.clone(), edit.clone()));
+        match (self.try_apply_edit(ctx, edit), source) {
+            (Err(EditError::MissingPages(missing)), Some((bytes, edit))) => {
+                self.ask_missing_pages(&missing, Purpose::Insert, move |app, ctx, yes| {
+                    if yes {
+                        app.session.accept_missing_pages_in(&bytes);
+                        app.apply_edit(ctx, edit);
+                    }
+                });
+                false
+            }
+            (applied, _) => applied.is_ok(),
+        }
     }
 
-    /// [`Self::apply_edit`], returning why it failed (already shown to the user).
-    fn try_apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> Result<(), halopdf_engine::EditError> {
-        let Some((i, id)) = self.active_ids() else { return Err(halopdf_engine::EditError::NoDocument) };
+    /// [`Self::apply_edit`], returning why it failed (already shown to the user, unless it is
+    /// [`EditError::MissingPages`] for an edit that takes pages from a file: then the caller asks).
+    pub(crate) fn try_apply_edit(&mut self, ctx: &egui::Context, edit: Edit) -> Result<(), EditError> {
+        let Some((i, id)) = self.active_ids() else { return Err(EditError::NoDocument) };
         // Taken whatever happens to this edit, so it never carries over to another.
         let across_pages = std::mem::take(&mut self.views[i].session.marks_across_pages).filter(|_| annotated_pages(&edit).is_some());
         let label = edit.label();
@@ -340,6 +363,9 @@ impl HaloPdfApp {
                         view.session.line_editor = Some(ed);
                         view.session.pending_text_open = None;
                     }
+                }
+                if matches!(e, EditError::MissingPages(_)) && source_of(&edit).is_some() {
+                    return Err(e);
                 }
                 let message = if matches!(edit, Edit::MoveObjects { .. }) { crate::object_ui::move_error(&e) } else { e.to_string() };
                 let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(&label)), ("e", &message)]);

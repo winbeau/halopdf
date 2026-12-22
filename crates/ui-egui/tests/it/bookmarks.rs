@@ -1,6 +1,7 @@
 //! Editing bookmarks in the Bookmarks panel (M4.6), driven like a user would.
 
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -71,7 +72,7 @@ fn add(h: &mut Harness<'static, HaloPdfApp>, title: &str) {
 fn menu(h: &mut Harness<'static, HaloPdfApp>, bookmark: &str, item: &str) {
     h.get_by_label(bookmark).click_secondary();
     h.run_steps(2);
-    h.get_by_label(item).click();
+    off_ribbon(h, h.query_all_by_label(item)).click();
     h.run_steps(3);
 }
 
@@ -370,7 +371,7 @@ fn style_and_colour_from_the_bookmark_menu() {
         // The submenu arrow is painted as an atom; the accessible name is the menu title.
         h.get_by_label(menu).click();
         h.run_steps(2);
-        h.get_by_label(item).click();
+        off_ribbon(h, h.query_all_by_label(item)).click();
         h.run_steps(3);
     };
     submenu(&mut h, "Style", "Bold");

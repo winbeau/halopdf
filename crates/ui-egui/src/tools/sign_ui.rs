@@ -2,16 +2,18 @@
 //! click an empty signature field), the Sign with a Digital ID / Configure New Digital ID /
 //! Sign as dialogs, the Signatures panel, and the signature message bar.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use craft::host::PickRequest;
 use craft::review::{SavedSignature, SignatureImage};
 use halopdf_engine::sign::{self, Appearance, AppearanceLabels, Certificate, DigitalId, Name, PrivateKey};
-use halopdf_engine::{SignOptions, SignatureInfo, SignatureStatus, StatusCaptions};
+use halopdf_engine::{DocId, EditError, SignOptions, SignatureInfo, SignatureStatus, StatusCaptions};
 
 use crate::FilePurpose;
 use crate::HaloPdfApp;
 use crate::canvas::{DocView, Snapshot, SnapshotKind};
+use crate::dialogs::missing_pages::Purpose;
 
 pub(crate) mod cert_viewer;
 pub(crate) mod dialog;
@@ -24,6 +26,15 @@ use dialog::graphic_of;
 pub(crate) use dialog::{appearance_labels, status_captions};
 pub use panel::{CertViewer, PanelAction, certificate_pem};
 pub(crate) use panel::{banner, panel, status_tone};
+
+/// A signature about to be made, once the user has chosen where the signed file goes.
+struct Signing {
+    doc: DocId,
+    id: DigitalId,
+    opts: SignOptions,
+    /// The graphic to offer next time.
+    choice: SignGraphic,
+}
 
 /// A digital ID the app knows about (Acrobat: Digital ID files). The file stays where it is;
 /// its password is asked for at each signing.
@@ -459,28 +470,7 @@ impl HaloPdfApp {
         let name = self.session.get(doc_id).map(|d| d.name.clone()).unwrap_or_default();
         let folder = self.session.get(doc_id).and_then(|d| d.path.clone());
         let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF").to_string();
-        let sign_and_save = move |app: &mut Self, ctx: &egui::Context, path: PathBuf| -> Result<(), String> {
-            // Sign what was typed while the save panel was open, too (#166); a refused value
-            // has said why already.
-            if !app.commit_typing_in(ctx, doc_id) {
-                return Err(String::new());
-            }
-            let signed = app.session.sign(doc_id, &id, opts).map_err(|e| e.to_string())?;
-            craft::atomic::atomic_write(&path, signed.as_slice()).map_err(|e| format!("Could not save: {e}"))?;
-            // Our own write is not a change on disk to reload (#431).
-            #[cfg(not(target_arch = "wasm32"))]
-            app.watch.known_now(doc_id, &path);
-            app.session.mark_signed(doc_id, signed, Some(path.to_string_lossy().into_owned())).map_err(|e| e.to_string())?;
-            #[cfg(target_os = "macos")]
-            crate::macos_association::repair(&path);
-            app.sign_graphic = choice;
-            if let Some(view) = app.views.iter_mut().find(|v| v.id == doc_id) {
-                view.invalidate_content();
-            }
-            app.set_right(Some(crate::RightPanel::Signatures));
-            app.notify_fmt("Signed and saved to {path}", &[("path", &path.display().to_string())]);
-            Ok(())
-        };
+        let signing = Signing { doc: doc_id, id, opts, choice };
         // The signature's page, rectangle and field refer to the document as it is now:
         // the pick is dropped (with a notice) if it is edited or switched away from
         // meanwhile. An error after the pick arrives as a notice.
@@ -490,12 +480,51 @@ impl HaloPdfApp {
         }
         let target = self.pick_target(Some(doc_id));
         self.pick_first(request, target, move |app: &mut Self, ctx: &egui::Context, path: PathBuf| {
-            if let Err(e) = sign_and_save(app, ctx, path)
-                && !e.is_empty()
-            {
-                app.notify(e);
-            }
+            app.sign_to(ctx, signing, path);
         });
+        Ok(())
+    }
+
+    /// Signs and saves the signed document to `path`, or says why not. When it would be without pages that can't be read, the
+    /// user is asked first.
+    fn sign_to(&mut self, ctx: &egui::Context, signing: Signing, path: PathBuf) {
+        // Sign what was typed while the save panel was open, too (#166); a refused value has said why already.
+        if !self.commit_typing_in(ctx, signing.doc) {
+            return;
+        }
+        let doc = signing.doc;
+        let signed = match self.session.sign(doc, &signing.id, signing.opts.clone()) {
+            Err(EditError::MissingPages(missing)) => {
+                self.ask_missing_pages(&missing, Purpose::Save, move |app, ctx, yes| {
+                    if yes {
+                        app.session.accept_missing_pages(doc);
+                        app.sign_to(ctx, signing, path);
+                    }
+                });
+                return;
+            }
+            signed => signed.map_err(|e| e.to_string()),
+        };
+        if let Err(e) = signed.and_then(|signed| self.save_signed(signed, signing, &path)) {
+            self.notify(e);
+        }
+    }
+
+    /// Writes the `signed` document to `path`, and shows it.
+    fn save_signed(&mut self, signed: Arc<Vec<u8>>, signing: Signing, path: &Path) -> Result<(), String> {
+        craft::atomic::atomic_write(path, signed.as_slice()).map_err(|e| format!("Could not save: {e}"))?;
+        // Our own write is not a change on disk to reload (#431).
+        #[cfg(not(target_arch = "wasm32"))]
+        self.watch.known_now(signing.doc, path);
+        self.session.mark_signed(signing.doc, signed, Some(path.to_string_lossy().into_owned())).map_err(|e| e.to_string())?;
+        #[cfg(target_os = "macos")]
+        crate::macos_association::repair(path);
+        self.sign_graphic = signing.choice;
+        if let Some(view) = self.views.iter_mut().find(|v| v.id == signing.doc) {
+            view.invalidate_content();
+        }
+        self.set_right(Some(crate::RightPanel::Signatures));
+        self.notify_fmt("Signed and saved to {path}", &[("path", &path.display().to_string())]);
         Ok(())
     }
 

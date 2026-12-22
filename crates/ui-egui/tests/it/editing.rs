@@ -12,6 +12,7 @@ use halopdf_ui_egui::{HaloPdfApp, OpenOutcome};
 
 use crate::gpu;
 use crate::support::AppHarness as _;
+use crate::support::{off_ribbon, on_ribbon};
 
 /// An `n`-page document with a proper xref table; page `i` shows "Page i+1".
 fn fixture(n: usize) -> Vec<u8> {
@@ -1723,10 +1724,9 @@ fn undo_and_redo_restore_the_combine_list() {
     assert_eq!(combine_names(&h), ["a.pdf", "b.pdf", "c.pdf"]);
     // A page range typed in is one step.
     h.state_mut().combine_draft[0].range.clear();
-    let field = h.get_all_by_role(Role::TextInput).next().unwrap();
-    field.focus();
+    h.get_all_by_role(Role::TextInput).find(|field| !on_ribbon(&h, field)).unwrap().focus();
     h.run_steps(1);
-    h.get_all_by_role(Role::TextInput).next().unwrap().type_text("1");
+    h.get_all_by_role(Role::TextInput).find(|field| !on_ribbon(&h, field)).unwrap().type_text("1");
     h.run_steps(2);
     assert_eq!(h.state().combine_draft[0].range, "1");
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -4998,7 +4998,7 @@ fn image_right_click_context_menu_items_and_actions() {
         if item == "Paste" || item == "Draw freehand" {
             h.get_by_role_and_label(Role::MenuItem, item);
         } else {
-            h.get_by_label_contains(item);
+            off_ribbon(&h, h.query_all_by_label_contains(item));
         }
     }
 
@@ -5272,7 +5272,7 @@ fn the_format_panel_restyles_the_paragraph_being_edited() {
     assert!(h.state().views[0].session.line_editor.is_some());
     // The Format text panel shows the paragraph's look; making it bold applies at once.
     assert!(h.query_all_by_label("Format text").next().is_some(), "the Format text section shows");
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -5310,7 +5310,7 @@ fn bold_keeps_the_selection_it_was_applied_to() {
     ed.focus = true;
     h.run_steps(1);
 
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     let s = h.state();
     assert_eq!(s.session.get(s.views[0].id).unwrap().text_blocks(0)[0].base_font, "Helvetica-Bold");
@@ -5345,7 +5345,7 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
 
     // Click Superscript: "1" becomes "¹"
     assert!(h.query_all_by_label("Format text").next().is_some(), "the Format text section shows");
-    let btn = h.get_by_role_and_label(Role::Button, "Superscript");
+    let btn = off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Superscript"));
     btn.click();
     h.run_steps(4);
 
@@ -5464,7 +5464,7 @@ fn typed_small_coloured_text_size_survives_save_and_reopen() {
     h.run_steps(1);
     h.key_press(Key::Enter);
     h.run_steps(4);
-    h.get_by_label("Text color").click();
+    off_ribbon(&h, h.query_all_by_label("Text color")).click();
     h.run_steps(2);
     h.get_by_role_and_label(Role::SpinButton, "Blue").click();
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -5503,7 +5503,7 @@ fn selected_text_formatting_keeps_the_rest_of_the_paragraph_and_reopens() {
     h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().selection, Some(craft::text::ui::editor::TextSelection::new(6, 5)));
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(5);
     let id = h.state().views[0].id;
     let doc = h.state().session.get(id).unwrap();
@@ -10855,7 +10855,7 @@ fn undo_with_the_paragraph_open_undoes_the_formatting() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     {
         let s = h.state();
@@ -10965,7 +10965,7 @@ fn redo_after_undoing_typing_puts_the_typing_back() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     // Undo the bold (closing the editor), so the document has it to redo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -10999,7 +10999,7 @@ fn redo_from_the_menu_with_typing_in_the_box_keeps_the_documents_redo() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     // Undo the bold (closing the editor), so the document has it to redo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -11039,7 +11039,7 @@ fn undo_from_the_menu_takes_back_typing_in_the_box() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     // Undo the bold (closing the editor), so the document has it to redo and nothing to undo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -11124,7 +11124,7 @@ fn undo_after_a_round_trip_through_another_tab_takes_back_the_typing() {
         assert!(h.state().views[tab].session.line_editor.is_some(), "the paragraph opens for typing");
     };
     open_in(&mut h, 0);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(4);
@@ -11163,7 +11163,7 @@ fn redo_after_formatting_never_brings_back_typing_undone_before_it() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(3);
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().text, original, "the typing is taken back");
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_undo(), Some("Edit text"), "the bold is applied");
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
@@ -11209,7 +11209,7 @@ fn undo_in_the_frame_of_the_switch_back_takes_back_the_typing() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.event(egui::Event::Text(" B".into()));
     h.run_steps(2);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(4);
     assert_eq!(h.state().views[1].session.line_editor.as_ref().map(|ed| ed.text.as_str()), Some("Page 1 B"), "B's paragraph is open on its own text");
     // Back to A and Undo at once: no frame draws A's box in between.
