@@ -62,7 +62,7 @@ fn reopen(doc: &Document) -> Document {
 }
 
 /// A word drawn as outlines names itself in /ActualText. A mark over part of it removes the
-/// outlines (a shading painting them is clipped instead), and the name, which would still read the
+/// outlines there (a shading painting them is clipped instead), and the name, which would still read the
 /// whole word, goes with them. A word the mark misses keeps its own.
 #[test]
 fn redacted_paint_loses_the_actual_text_that_names_it() {
@@ -1043,14 +1043,17 @@ fn vectors_are_removed_or_clipped_and_inline_images_go() {
     assert_eq!((r.paths_removed, r.paths_clipped, r.images_removed), (2, 0, 1), "{r:?}");
     let c = content(&doc, 0);
     assert!(!c.contains("10 10 20 20 re"), "{c}");
-    assert!(!c.contains("300 300 re"), "the intersecting rect is removed: {c}");
+    assert!(!c.contains("300 300 re"), "the background is cut at the marks: {c}");
+    assert_eq!((r.paths_cut, r.paths_lost), (1, 0), "{r:?}");
+    assert!(c.contains("0 0 m\n300 0 l\n300 300 l\n0 300 l\nh"), "the rest of the background stays: {c}");
+    assert!(c.contains("5 5 m\n5 35 l\n35 35 l\n35 5 l\nh\n45 45 m\n45 65 l\n65 65 l\n65 45 l\nh\nf"), "with a hole for each mark: {c}");
     assert!(!c.contains("BI"), "{c}");
     assert!(c.contains("150 150 m"), "the line elsewhere stays");
 }
 
 /// A horizontal stroke's construction box has no area, so it overlapped nothing and stayed under
 /// the mark. The painted stroke is as wide as the line: a 12 pt line centred 5 pt above the mark
-/// reaches into it and goes; a 1 pt line there does not and stays.
+/// reaches into it and is painted only outside the mark; a 1 pt line there does not and is as it was.
 #[test]
 fn a_stroke_is_removed_by_its_painted_width() {
     let src = b"12 w 10 60 m 100 60 l S 1 w 10 60 m 100 60 l S 4 w 10 50 m 100 50 l S";
@@ -1061,7 +1064,9 @@ fn a_stroke_is_removed_by_its_painted_width() {
     let c = content(&doc, 0);
     assert!(!c.contains("12 w\n10 60 m"), "the wide line reaches the mark: {c}");
     assert!(c.contains("1 w\n10 60 m\n100 60 l\nS"), "the thin line beside it stays: {c}");
-    assert!(!c.contains("10 50 m"), "the line through the mark goes: {c}");
+    assert_eq!(c.matches("W*\nn").count(), 2, "both strokes the mark cuts are clipped at its edge: {c}");
+    assert!(c.contains("W*\nn\n10 60 m\n100 60 l\nS\nQ"), "the wide line is painted outside the mark: {c}");
+    assert!(c.contains("W*\nn\n10 50 m\n40 50 l\n60 50 m\n100 50 l\nS\nQ"), "the line through the mark stops at its edges: {c}");
 }
 
 /// A tiling pattern's cell is a content stream of its own and can draw text. Redacting a shape
@@ -1258,30 +1263,96 @@ fn redacted_form_must_not_retain_inherited_pattern_cell_text() {
     assert_eq!(write_full(&doc, &SaveOptions::default()).unwrap(), before, "inherited pattern refusal must be atomic");
 }
 
+/// The path operators in `c` with a point inside one of `areas`, which its edge is not.
+fn path_points_inside(c: &str, areas: &[[f64; 4]]) -> Vec<String> {
+    let inside = |x: f64, y: f64| areas.iter().any(|a| x > a[0] + 0.001 && x < a[2] - 0.001 && y > a[1] + 0.001 && y < a[3] - 0.001);
+    let ops = halopdf_content::parse(c.as_bytes()).ops;
+    let paths = ops.iter().filter(|op| ["m", "l", "c", "v", "y", "re"].iter().any(|o| op.is(o)));
+    paths
+        .filter(|op| {
+            let v: Vec<f64> = op.operands.iter().map(|o| o.as_f64().unwrap()).collect();
+            v.chunks(2).any(|p| inside(p[0], p[1]))
+        })
+        .map(|op| format!("{op:?}"))
+        .collect()
+}
+
 #[test]
 fn partially_covered_vector_paths_do_not_leak_drawing_commands() {
     // A vector path with detailed drawing commands (e.g. outlined text or confidential geometry)
-    // that is only partially covered by a redaction mark must be completely removed, not retained
-    // behind a clipping path (F-008).
+    // that is only partially covered by a redaction mark must lose every point under the mark, not
+    // keep it behind a clipping path (F-008). What shows outside the mark stays.
     let src = b"0 g 100 100 m 150 150 l 200 100 l h f 10 10 m 20 20 l W b 300 300 m 350 350 l S";
     let mut doc = one_page(src, "", vec![]);
     // Redaction mark covers only part of the triangle (100..200, 100..150):
     // mark is [120, 120, 160, 160], partially intersecting the triangle.
     // Also partially intersect the clip-and-stroke path [10..20, 10..20] with [15, 15, 25, 25].
-    mark(&mut doc, 0, &[[120.0, 120.0, 160.0, 160.0], [15.0, 15.0, 25.0, 25.0]], "");
+    let marks = [[120.0, 120.0, 160.0, 160.0], [15.0, 15.0, 25.0, 25.0]];
+    mark(&mut doc, 0, &marks, "");
     let r = apply(&mut doc, None).unwrap();
-    assert_eq!(r.paths_removed, 2, "both partially intersected paths removed");
+    assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost), (2, 2, 0), "both partially intersected paths are cut");
     assert_eq!(r.paths_clipped, 0, "no paths retained via clipping");
 
     let c = content(&doc, 0);
-    // Neither the drawing operators nor the coordinates should leak in the content stream.
-    assert!(!c.contains("100 100 m"), "underlying geometry must not leak: {c}");
+    // Neither the drawing operators nor the coordinates under a mark should leak in the content stream.
+    assert_eq!(path_points_inside(&c, &marks), Vec::<String>::new(), "{c}");
     assert!(!c.contains("150 150 l"), "underlying geometry must not leak: {c}");
-    assert!(!c.contains("200 100 l"), "underlying geometry must not leak: {c}");
-    assert!(!c.contains("10 10 m"), "partial clip geometry must not leak: {c}");
     assert!(!c.contains("20 20 l"), "partial clip geometry must not leak: {c}");
+    // The triangle's side leaves the mark at (160, 140) and goes on to its corner outside.
+    assert!(c.contains("160 140 m\n200 100 l\n100 100 l\n120 120 l"), "what shows outside the mark stays: {c}");
     // Unrelated non-intersecting path remains untouched.
     assert!(c.contains("300 300 m\n350 350 l\nS"), "unaffected vector path must be kept: {c}");
+}
+
+/// Drawings that touch a mark keep what shows outside it, and one that only goes round it is not
+/// touched at all (the mark in the middle of a certificate took its border, its background and the
+/// outlined title with it).
+#[test]
+fn drawings_keep_what_shows_outside_the_mark() {
+    let gradient = "<< /PatternType 2 /Shading << /ShadingType 2 /ColorSpace /DeviceGray /Coords [0 0 300 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [0] /C1 [1] /N 1 >> >> >>";
+    let border = "0 0 1 rg\n5 5 290 290 re\n10 10 280 280 re\nf*";
+    let title = "/Span <</ActualText (TITLE)>> BDC\n20 20 m\n20 280 l\n280 280 l\nS\nEMC";
+    let src = format!("{border} {title} /Pattern cs /P0 scn 15 15 270 270 re f 0 g 20 150 m 100 90 200 210 280 150 c S");
+    let mut doc = one_page(src.as_bytes(), "/Pattern << /P0 7 0 R >>", vec![gradient.as_bytes().to_vec()]);
+    let area = [[100.0, 120.0, 200.0, 180.0]];
+    mark(&mut doc, 0, &area, "");
+    let r = apply(&mut doc, None).unwrap();
+    assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost, r.patterns_removed), (2, 2, 0, 0), "{r:?}");
+    let c = content(&doc, 0);
+    assert!(c.contains(border) && c.contains("20 20 m\n20 280 l\n280 280 l\nS") && c.contains("TITLE"), "what goes round the mark is as it was: {c}");
+    assert_eq!(path_points_inside(&c, &area), Vec::<String>::new(), "{c}");
+    let hole = "100 120 m\n100 180 l\n200 180 l\n200 120 l\nh\nf\n";
+    assert!(c.contains(&format!("15 15 m\n285 15 l\n285 285 l\n15 285 l\nh\n{hole}")), "the gradient has a hole: {c}");
+    assert!(c.contains("20 150 m") && c.contains("280 150 l") && !c.contains(" c\n"), "the curve became lines on both sides: {c}");
+}
+
+/// A path painted with a tiling pattern can't be cut: the cell would stay, and it may hold what is
+/// under the mark. It goes whole, and the report says that something outside the mark went with it.
+#[test]
+fn a_path_that_cannot_be_cut_is_counted_as_lost() {
+    let cell = stream("/PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >>", b"0 0 5 5 re f");
+    for (area, lost) in [([120.0, 120.0, 160.0, 160.0], 1), ([90.0, 90.0, 210.0, 210.0], 0)] {
+        let mut doc = one_page(b"/Pattern cs /P0 scn 100 100 100 100 re f", "/Pattern << /P0 7 0 R >>", vec![cell.clone()]);
+        mark(&mut doc, 0, &[area], "");
+        let r = apply(&mut doc, None).unwrap();
+        assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost, r.patterns_removed), (1, 0, lost, 1), "{area:?}: {r:?}");
+        assert!(!content(&doc, 0).contains("100 100"), "{area:?}");
+    }
+}
+
+/// What a path clipped is still clipped: the clip is cut like the path (it was dropped, and what
+/// followed showed beyond it).
+#[test]
+fn a_clip_that_reaches_under_a_mark_still_clips_the_rest() {
+    let mut doc = one_page(b"q 100 100 100 100 re W* B 50 50 200 200 re f Q", "", vec![]);
+    let area = [[150.0, 120.0, 170.0, 300.0]];
+    mark(&mut doc, 0, &area, "");
+    apply(&mut doc, None).unwrap();
+    let c = content(&doc, 0);
+    let after = c.split("S\nQ\n").nth(1).unwrap();
+    assert!(after.starts_with("150 200 m\n100 200 l\n100 100 l\n200 100 l\n200 200 l\n170 200 l"), "{c}");
+    assert!(after.contains("W*\nn\nq\n"), "the clip is set after the paint and before what follows: {c}");
+    assert_eq!(path_points_inside(&c, &area), Vec::<String>::new(), "{c}");
 }
 
 #[test]
@@ -7278,7 +7349,7 @@ fn a_square_cap_corner_under_a_shear_is_inside_the_pad() {
 }
 
 /// A line width set between the path and its `S` still applies to that stroke, so the stroke is
-/// tested at the width it is painted with; the width itself stays, the path goes.
+/// tested at the width it is painted with; the width itself stays, and applies to what is left.
 #[test]
 fn a_width_set_between_the_path_and_its_stroke_does_not_hide_it_from_the_test() {
     let mut doc = one_page(b"10 60 m 100 60 l 12 w S 5 5 m 9 9 l S", "", vec![]);
@@ -7286,8 +7357,8 @@ fn a_width_set_between_the_path_and_its_stroke_does_not_hide_it_from_the_test() 
     let r = apply(&mut doc, None).unwrap();
     assert_eq!(r.paths_removed, 1, "{r:?}");
     let c = content(&doc, 0);
-    assert!(!c.contains("10 60 m") && !c.contains("100 60 l"), "the wide line reaches the mark: {c}");
-    assert!(c.contains("12 w"), "the width stays: {c}");
+    assert!(c.contains("W*\nn\n10 60 m\n100 60 l\nS\nQ"), "the wide line reaches the mark and is clipped at its edge: {c}");
+    assert!(c.contains("12 w\nq"), "the width stays, before the stroke: {c}");
     assert!(c.contains("5 5 m"), "the line elsewhere stays: {c}");
 }
 
@@ -7299,7 +7370,8 @@ fn a_surplus_operand_before_the_line_width_does_not_hide_the_stroke() {
     mark(&mut doc, 0, &[[40.0, 45.0, 60.0, 55.0]], "");
     let r = apply(&mut doc, None).unwrap();
     assert_eq!(r.paths_removed, 1, "{r:?}");
-    assert!(!content(&doc, 0).contains("100 60 l"));
+    let c = content(&doc, 0);
+    assert!(c.contains("W*\nn\n10 60 m\n100 60 l\nS\nQ"), "clipped at the mark's edge: {c}");
 }
 
 /// One page drawing `SECRET` in the `/OC /L` block, with layer 7 0 R in the default

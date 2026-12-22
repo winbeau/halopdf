@@ -10,8 +10,9 @@
 //!   cleared in a copy of the image and of its masks (or the image is removed when it can't be
 //!   cleared in part, and counted as lost);
 //!   inline images under a region are removed;
-//! - vectors: fully covered paths are removed; partly covered ones are clipped so nothing shows
-//!   inside the regions; shadings are clipped the same way;
+//! - vectors: fully covered paths are removed; partly covered ones are cut at the regions' edges
+//!   (`vector`), so no coordinate of the covered part stays; those that can't be cut are removed and
+//!   counted as lost; shadings are clipped so nothing shows inside the regions;
 //! - form XObjects under a region are rewritten recursively into new objects (copy-on-write, so
 //!   other pages using the original are untouched).
 //!
@@ -24,7 +25,7 @@ use std::rc::Rc;
 use halopdf_content::{Matrix, Op, Pieces, contains, num, overlaps, serialize_ops, string};
 use halopdf_cos::{CosError, DecodeBudget, Dict, Document, ImageBudget, MAX_PAGE_FORMS, ObjRef, Object, Stream};
 
-use crate::{RedactError, Report, image, page_streams, tags};
+use crate::{RedactError, Report, image, page_streams, tags, vector};
 use halopdf_fonts::pdf::Metrics;
 
 mod layers;
@@ -207,6 +208,8 @@ pub(crate) struct Scope<'a> {
     fonts: HashMap<Vec<u8>, Rc<Metrics>>,
     used_names: Vec<Vec<u8>>,
     depth: usize,
+    /// What is left of [`vector::ROOM`] for this page's paths.
+    path_room: usize,
     /// Form entries and decoded bytes left for this page, its content streams already charged:
     /// shared forms drawn from other shared forms would otherwise multiply the work with every
     /// level.
@@ -239,6 +242,7 @@ impl<'a> Scope<'a> {
             fonts: HashMap::new(),
             used_names: Vec::new(),
             depth: 0,
+            path_room: vector::ROOM,
             budget,
         }
     }
@@ -391,6 +395,39 @@ fn uses_patterns(out: &mut Output, gs: &Gs, fills: bool, strokes: bool) {
     if strokes && let Some(n) = &gs.stroke_pattern {
         out.patterns_painted.push(n.clone());
     }
+}
+
+/// What a path-painting operator does.
+#[derive(Clone, Copy)]
+struct Paint {
+    fills: bool,
+    strokes: bool,
+    even_odd: bool,
+    /// It closes the last outline before it strokes.
+    closes: bool,
+}
+
+impl Paint {
+    fn of(op: &Op) -> Self {
+        let o = op.op.as_slice();
+        Paint {
+            fills: matches!(o, b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*"),
+            strokes: matches!(o, b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*"),
+            even_odd: matches!(o, b"f*" | b"B*" | b"b*"),
+            closes: matches!(o, b"s" | b"b" | b"b*"),
+        }
+    }
+}
+
+/// Is the pattern `name` an axial or radial gradient? Then it shows no more than colours. A tiling
+/// pattern's cell draws anything, a mesh or a function of the place can hold a picture, and
+/// the part of those under a region would stay in the file.
+fn is_gradient(doc: &Document, resources: &Dict, name: &[u8]) -> bool {
+    let patterns = res_dict(doc, resources, b"Pattern");
+    let Some(pattern) = patterns.get(name).and_then(|p| doc.resolve(p).as_dict().cloned()) else { return false };
+    let is = |dict: &Dict, key: &[u8], kinds: &[i64]| dict.get(key).and_then(|v| doc.resolve(v).as_int()).is_some_and(|v| kinds.contains(&v));
+    let shading = pattern.get(b"Shading").and_then(|s| doc.resolve(s).as_dict().cloned());
+    is(&pattern, b"PatternType", &[2]) && shading.is_some_and(|s| is(&s, b"ShadingType", &[2, 3]))
 }
 
 /// Process a scope's content streams (state flows from one stream to the next).
@@ -561,7 +598,7 @@ impl Walk {
             return;
         }
         if matches!(o, b"S" | b"s" | b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*" | b"n") {
-            self.paint_path(scope, op, piece);
+            self.paint_path(doc, scope, resources, op, piece);
             return;
         }
         if !self.path.is_empty() && matches!(o, b"w" | b"M" | b"j" | b"J" | b"d" | b"gs") {
@@ -664,34 +701,44 @@ impl Walk {
     /// a hit test on it is conservative, and a horizontal or vertical line no longer has a
     /// zero-area box.
     fn stroke_box(&self, b: [f64; 4]) -> [f64; 4] {
+        let pad = self.pen_reach();
+        [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
+    }
+
+    /// How far from its line a stroke of the current path can paint, as [`Self::stroke_box`] says.
+    fn pen_reach(&self) -> f64 {
         let m = self.gs.ctm.0;
         let scale = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2] + m[3] * m[3]).sqrt();
         let joins = self.path.iter().filter(|op| matches!(op.op.as_slice(), b"l" | b"c" | b"v" | b"y" | b"h" | b"re")).count() >= 2
             || self.path.iter().any(|op| op.op.as_slice() == b"re");
         let miter = if joins && self.gs.line_join == 0 { self.gs.miter_limit.max(1.0) } else { 1.0 };
         let reach = if self.gs.line_cap == 2 { miter.max(std::f64::consts::SQRT_2) } else { miter };
-        let pad = (self.gs.line_width.max(1.0) / 2.0 * scale).max(0.5) * reach;
-        [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad]
+        (self.gs.line_width.max(1.0) / 2.0 * scale).max(0.5) * reach
     }
 
-    /// A painting operator ends the path; one under a region is removed (or kept as a clip).
-    fn paint_path(&mut self, scope: &mut Scope<'_>, op: Op, piece: &mut Piece) {
-        let strokes = matches!(op.op.as_slice(), b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*");
+    /// A painting operator ends the path. One that paints under a region keeps what it paints
+    /// outside, cut at the region's edge: no point of the covered part stays in the stream, not
+    /// even behind a clip (F-008).
+    fn paint_path(&mut self, doc: &Document, scope: &mut Scope<'_>, resources: &Dict, op: Op, piece: &mut Piece) {
+        let paint = Paint::of(&op);
         // A `W`/`W*` makes the path as constructed the clip; the stroke expansion only describes
         // what the painting itself covers.
         let path_box = self.path_box.take();
-        let bbox = path_box.map(|b| if strokes { self.stroke_box(b) } else { b });
+        let bbox = path_box.map(|b| if paint.strokes { self.stroke_box(b) } else { b });
+        let pen = paint.strokes.then(|| (self.pen_reach(), paint.closes));
         let body = std::mem::take(&mut self.path);
         let clips = std::mem::replace(&mut self.clip, false);
         let pending = std::mem::take(&mut self.pending);
-        let hit = scope.mode == Mode::Apply && op.op.as_slice() != b"n" && bbox.is_some_and(|b| scope.hits(b));
-        if !hit {
+        let near = scope.mode == Mode::Apply && op.op.as_slice() != b"n" && bbox.is_some_and(|b| scope.hits(b));
+        let outline = near.then(|| vector::Outline::read(&body, &self.gs.ctm)).flatten();
+        let outline = outline.as_ref();
+        // A frame round a region has the region in its box and paints nothing there.
+        let fills = paint.fills.then_some(paint.even_odd);
+        let misses = |o: &vector::Outline| o.misses(scope.rects, fills, pen, &mut scope.path_room) == Some(true);
+        if !near || outline.is_some_and(misses) {
             // The paint survives, so the pattern it draws with is still in use. `n` paints
-            // nothing, so it uses none. A hit path is removed whole (F-008), pattern and all.
-            let o = op.op.as_slice();
-            let strokes = matches!(o, b"S" | b"s" | b"B" | b"B*" | b"b" | b"b*");
-            let fills = matches!(o, b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*");
-            uses_patterns(&mut self.out, &self.gs, fills, strokes);
+            // nothing, so it uses none.
+            uses_patterns(&mut self.out, &self.gs, paint.fills, paint.strokes);
             piece.ops.extend(body);
             piece.ops.extend(pending);
             piece.ops.push(op);
@@ -700,19 +747,72 @@ impl Walk {
         let b = bbox.unwrap_or_default();
         piece.changed = true;
         scope.report.paths_removed += 1;
-        if scope.covered(path_box.unwrap_or(b)) && clips {
-            // Everything this clip lets through is under a mark, so an empty clip hides the same
-            // content. The original outline is confidential and must not stay in the stream.
-            piece.ops.extend(pending);
-            for o in ["re", "W", "n"] {
-                let operands = if o == "re" { vec![num(0.0); 4] } else { vec![] };
-                piece.ops.push(Op::new(o, operands));
-            }
-        } else {
-            piece.ops.extend(pending);
+        piece.ops.extend(pending);
+        self.paint_cut(doc, scope, resources, outline, (paint, b), piece);
+        if !clips {
+            return;
         }
-        // Partial vector redaction must not retain underlying drawing commands
-        // behind clipping (F-008). Refuse partial clip retention and remove the path.
+        let even_odd = body.iter().rfind(|op| op.is("W") || op.is("W*")).is_some_and(|op| op.is("W*"));
+        let clip = match outline.and_then(|o| o.filled(scope.rects, even_odd, &mut scope.path_room)) {
+            Some(clip) => clip,
+            None if scope.covered(path_box.unwrap_or(b)) => Vec::new(),
+            // It can't be cut and its outline must not stay, so what follows is not clipped.
+            None => return,
+        };
+        if clip.is_empty() {
+            // Everything this clip lets through is under a mark, so an empty clip hides the same.
+            piece.ops.push(Op::new("re", vec![num(0.0); 4]));
+        }
+        piece.ops.extend(clip);
+        piece.ops.push(Op::new(if even_odd { "W*" } else { "W" }, Vec::new()));
+        piece.ops.push(Op::new("n", Vec::new()));
+    }
+
+    /// Paints what `outline` (`None` for a path that can't be followed) paints outside the regions.
+    /// `around` is the box of all it paints.
+    fn paint_cut(
+        &mut self,
+        doc: &Document,
+        scope: &mut Scope<'_>,
+        resources: &Dict,
+        outline: Option<&vector::Outline>,
+        (paint, around): (Paint, [f64; 4]),
+        piece: &mut Piece,
+    ) {
+        let (rects, room) = (scope.rects, &mut scope.path_room);
+        let cuttable = |pattern: Option<&[u8]>| outline.filter(|_| pattern.is_none_or(|name| is_gradient(doc, resources, name)));
+        let mut fill = Some(Vec::new());
+        if paint.fills {
+            fill = cuttable(self.gs.fill_pattern.as_deref()).and_then(|o| o.filled(rects, paint.even_odd, room));
+        }
+        let mut stroke = Some(Vec::new());
+        if paint.strokes {
+            stroke = cuttable(self.gs.stroke_pattern.as_deref()).and_then(|o| o.stroked(rects, paint.closes, room));
+        }
+        let lost = fill.is_none() || stroke.is_none();
+        let (fill, stroke) = (fill.unwrap_or_default(), stroke.unwrap_or_default());
+        // The box takes in the regions it meets, so that each is whole inside the clip's outline.
+        let around =
+            rects.iter().filter(|r| overlaps(**r, around, 0.0)).fold(around, |b, r| [b[0].min(r[0]), b[1].min(r[1]), b[2].max(r[2]), b[3].max(r[3])]);
+        if lost && !scope.covered(around) {
+            scope.report.paths_lost += 1;
+        }
+        // The pen of a line beside a region reaches into it: the clip stops it at the edge.
+        let Some(clip) = clip_out(rects, &self.gs.ctm, around) else { return };
+        if fill.is_empty() && stroke.is_empty() {
+            return;
+        }
+        scope.report.paths_cut += 1;
+        uses_patterns(&mut self.out, &self.gs, !fill.is_empty(), !stroke.is_empty());
+        piece.ops.push(Op::new("q", Vec::new()));
+        piece.ops.extend(clip);
+        for (path, operator) in [(fill, if paint.even_odd { "f*" } else { "f" }), (stroke, "S")] {
+            if !path.is_empty() {
+                piece.ops.extend(path);
+                piece.ops.push(Op::new(operator, Vec::new()));
+            }
+        }
+        piece.ops.push(Op::new("Q", Vec::new()));
     }
 
     fn graphics_state(&mut self, doc: &Document, scope: &mut Scope<'_>, op: &Op) {
