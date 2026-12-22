@@ -316,7 +316,18 @@ fn tools_dock_rect(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
             _ => None,
         })
         .min_by(|a, b| a.width().total_cmp(&b.width()))
-        .expect("the Tools dock surface around its header and first row")
+        .unwrap_or_else(|| {
+            let around: Vec<egui::Rect> = h
+                .output()
+                .shapes
+                .iter()
+                .filter_map(|shape| match &shape.shape {
+                    egui::Shape::Rect(shape) if shape.rect.contains_rect(header) => Some(shape.rect),
+                    _ => None,
+                })
+                .collect();
+            panic!("the Tools dock surface around its header {header:?} and first row {first:?}; around the header: {around:?}")
+        })
 }
 
 /// The framework paints scrollbar parts, so find the narrow, rounded vertical bar on the end of the dock.
