@@ -52,6 +52,7 @@ mod redact_losses;
 mod redact_search;
 mod rename_name_length;
 mod save;
+mod signed_page_copies;
 mod suggest_outline;
 mod text_box_fill;
 mod text_links;
