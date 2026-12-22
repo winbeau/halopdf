@@ -5,11 +5,11 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use halopdf_cos::{CosError, DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_incremental};
+use halopdf_cos::{DecodeBudget, Dict, ObjRef, Object, SaveOptions, write_incremental};
 use halopdf_organize::{Held, held};
 use halopdf_render::{PageContents, content_weight};
 
-use crate::Document;
+use crate::{Document, EditError};
 
 /// How much of a page's own content can't be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,6 +30,44 @@ pub struct DamagedPage {
     pub damage: PageDamage,
 }
 
+/// A place where pages are missing: the file has them, but their objects can't be read, so they are
+/// not among the document's pages. A file written anew has nothing of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MissingPages {
+    /// How many of the document's pages come before them: they are missing after page `after`, as
+    /// a user counts, and before the first page for 0.
+    pub after: usize,
+    /// How many there are, when the file says.
+    pub count: Option<usize>,
+}
+
+/// Annotations of a page that can't be read, and so are neither shown nor listed. Whether they are
+/// comments, links or form fields can't be told either.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LostAnnotations {
+    /// The page, 0-based.
+    pub page: usize,
+    /// How many there are; `None` when the page's list of them can't be read.
+    pub count: Option<usize>,
+}
+
+/// Everything a check finds ([`PageCheck::report`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DamageReport {
+    /// Pages with content that can't be read ([`PageCheck::run`]).
+    pub pages: Vec<DamagedPage>,
+    /// Places where pages are missing, in page order.
+    pub missing: Vec<MissingPages>,
+    /// Pages with annotations that can't be read, in page order.
+    pub annotations: Vec<LostAnnotations>,
+}
+
+impl DamageReport {
+    pub fn is_empty(&self) -> bool {
+        self.pages.is_empty() && self.missing.is_empty() && self.annotations.is_empty()
+    }
+}
+
 /// The pages of a document as they were when [`Document::page_check`] was called, to be looked
 /// through away from the interface's thread: every page's content is decoded.
 pub struct PageCheck {
@@ -43,6 +81,25 @@ impl PageCheck {
     /// included. What those draw with in turn, patterns and fonts are not looked into.
     pub fn run(&self) -> Vec<DamagedPage> {
         self.among(|_| true)
+    }
+
+    /// [`Self::run`], and what is missing from the document without a trace on any page.
+    pub fn report(&self) -> DamageReport {
+        let missing = halopdf_organize::gaps(&self.doc).into_iter().map(|gap| MissingPages { after: gap.after, count: gap.pages });
+        DamageReport { pages: self.run(), missing: missing.collect(), annotations: self.lost_annotations() }
+    }
+
+    /// Only an annotation that is there and can't be read counts: entries for ones that were
+    /// deleted are common.
+    fn lost_annotations(&self) -> Vec<LostAnnotations> {
+        let reader = Reader::new(&self.doc);
+        let pages = halopdf_model::pages(&self.doc);
+        let lost = pages.iter().enumerate().filter_map(|(page, p)| {
+            let Some(listed) = reader.readable(p.dict.get(b"Annots")?) else { return Some(LostAnnotations { page, count: None }) };
+            let count = listed.as_array()?.iter().filter(|entry| reader.readable(entry).is_none()).count();
+            (count > 0).then_some(LostAnnotations { page, count: Some(count) })
+        });
+        lost.collect()
     }
 
     fn among(&self, wanted: impl Fn(usize) -> bool) -> Vec<DamagedPage> {
@@ -134,18 +191,25 @@ pub(crate) fn rewritten_in_full(doc: &halopdf_cos::Document) -> bool {
 /// `doc` with its edits as a file for the application's own use: what the views read, what a crash
 /// is recovered from, and what copying and combining pages of an open document start from. Unlike a
 /// save it is never refused, so where writing it leaves out content that can't be read, the page is
-/// marked. The mark is all that later tells such a page from an empty one, once the copy is opened
-/// in place of the original. It never gets into a file of the user's: saves refuse marked pages.
-pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, CosError> {
-    let lost = if rewritten_in_full(doc) { lost_pages(doc) } else { Vec::new() };
-    if lost.is_empty() {
-        return write_incremental(doc, opts);
+/// marked, and so is the place of a page that can't be read at all. The mark is all that later tells
+/// such a page from an empty one, or that there was one, once the copy is opened in place of the
+/// original. The mark of a page never gets into a file of the user's: saves refuse marked pages.
+pub(crate) fn working_file(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, EditError> {
+    let written = |doc: &halopdf_cos::Document| write_incremental(doc, opts).map_err(|e| EditError::Write(e.to_string()));
+    if !rewritten_in_full(doc) {
+        return written(doc);
+    }
+    let lost = lost_pages(doc);
+    let missing = halopdf_organize::gaps(doc).iter().any(|gap| !gap.left_out);
+    if lost.is_empty() && !missing {
+        return written(doc);
     }
     let mut marked = doc.clone();
     for page in lost {
-        marked.update_dict(page.obj, |d| d.set(LEFT_OUT.to_vec(), Object::Bool(true)))?;
+        marked.update_dict(page.obj, |d| d.set(LEFT_OUT.to_vec(), Object::Bool(true))).map_err(|e| EditError::Write(e.to_string()))?;
     }
-    write_incremental(&marked, opts)
+    halopdf_organize::mark_gaps(&mut marked)?;
+    written(&marked)
 }
 
 /// The damage of `page`. `shown` gives the [`content_weight`] the page view reads for it, if known.

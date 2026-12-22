@@ -21,6 +21,7 @@ mod dedupe;
 mod held;
 mod import;
 mod labels;
+mod missing;
 mod outline;
 mod outline_io;
 mod pdfx;
@@ -41,6 +42,7 @@ pub use import::{
     insert_file_pages, page_as_form, reachable, split, split_ranges,
 };
 pub use labels::{LabelRange, LabelStyle, PageLabels, number_pages, page_label_ranges, page_labels, set_page_label_ranges};
+pub use missing::{Gap, gaps, mark_gaps};
 pub use outline::{
     Bookmark, BookmarkPage, OutlineEntry, OutlineError, add_bookmark, add_bookmark_at, add_bookmark_tree, bookmark_page, bookmarks, delete_bookmark,
     move_bookmark, rename_bookmark, set_bookmark_color, set_bookmark_open, set_bookmark_page, set_bookmark_style, top_level_bookmarks,
@@ -181,9 +183,14 @@ fn resolved_rotation(doc: &Document, attrs: &Dict) -> i64 {
 
 /// Rebuild the page tree as one flat node with `order` as its kids (attributes pushed down). A page
 /// that already says all of it is left alone: rewriting every page of a book to move one kept a
-/// copy of them all in each undo step, and in what a save appends.
+/// copy of them all in each undo step, and in what a save appends. Entries that can't be read keep
+/// their place: without them, nothing would say any more that pages are missing.
 fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeError> {
     let root = pages_root(doc)?;
+    let (kids, count) = match missing::Survey::of(doc) {
+        Some(tree) => tree.kids(order.iter().map(|(page, _)| *page)),
+        None => (order.iter().map(|(page, _)| Object::Ref(*page)).collect(), order.len()),
+    };
     for (page, inherited) in order {
         let settled = doc
             .get_without_piece_info(*page)
@@ -205,8 +212,8 @@ fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeE
     }
     doc.update_dict(root, |d| {
         d.set(b"Type".to_vec(), Object::name("Pages"));
-        d.set(b"Kids".to_vec(), Object::Array(order.iter().map(|(r, _)| Object::Ref(*r)).collect()));
-        d.set(b"Count".to_vec(), Object::Int(order.len() as i64));
+        d.set(b"Kids".to_vec(), Object::Array(kids));
+        d.set(b"Count".to_vec(), Object::Int(count as i64));
         // Attributes now live on the pages; leaving them here would be harmless but misleading.
         for k in INHERITABLE {
             d.remove(k);

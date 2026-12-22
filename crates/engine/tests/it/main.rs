@@ -34,6 +34,7 @@ mod image_flip;
 mod insert_attachments;
 mod marked_content_isolation;
 mod merge_data;
+mod missing_pages;
 mod ocr_edit;
 mod office_export;
 mod office_export_images;
