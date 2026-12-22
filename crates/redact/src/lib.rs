@@ -262,7 +262,8 @@ pub struct Report {
     /// How many of `paths_removed` were only partly under a mark and keep the rest.
     pub paths_cut: usize,
     /// How many of `paths_removed` were only partly under a mark and yet lost their whole fill or
-    /// their whole line, because it can't be cut. As with `images_lost`, the user has to hear of it.
+    /// their whole line, because it can't be cut, or part of a broad line's width beside the mark.
+    /// As with `images_lost`, the user has to hear of it.
     pub paths_lost: usize,
     pub paths_clipped: usize,
     pub forms_rewritten: usize,

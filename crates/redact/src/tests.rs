@@ -1340,6 +1340,18 @@ fn a_path_that_cannot_be_cut_is_counted_as_lost() {
     }
 }
 
+/// A broad line whose middle is under a mark loses the half of it beside the mark too, which the
+/// report says; a thin one loses nothing to speak of.
+#[test]
+fn a_broad_line_under_a_mark_is_counted_as_lost_in_part() {
+    for (width, middle, lost) in [(20, 100, 1), (1, 100, 0), (20, 115, 0)] {
+        let mut doc = one_page(format!("{width} w 10 {middle} m 290 {middle} l S").as_bytes(), "", vec![]);
+        mark(&mut doc, 0, &[[100.0, 95.0, 200.0, 110.0]], "");
+        let r = apply(&mut doc, None).unwrap();
+        assert_eq!((r.paths_removed, r.paths_cut, r.paths_lost), (1, 1, lost), "{width} {middle}: {r:?}");
+    }
+}
+
 /// What a path clipped is still clipped: the clip is cut like the path (it was dropped, and what
 /// followed showed beyond it).
 #[test]

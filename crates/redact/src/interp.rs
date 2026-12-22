@@ -397,6 +397,9 @@ fn uses_patterns(out: &mut Output, gs: &Gs, fills: bool, strokes: bool) {
     }
 }
 
+/// The width in points from which a line under a region counts as lost in part.
+const BROAD: f64 = 4.0;
+
 /// What a path-painting operator does.
 #[derive(Clone, Copy)]
 struct Paint {
@@ -789,7 +792,12 @@ impl Walk {
         if paint.strokes {
             stroke = cuttable(self.gs.stroke_pattern.as_deref()).and_then(|o| o.stroked(rects, paint.closes, room));
         }
-        let lost = fill.is_none() || stroke.is_none();
+        // A line is cut along its middle, so where that is under a region the half of the pen that
+        // showed beside it goes too: nothing to see in a thin line, a loss in a broad one.
+        let [a, b, c, d, ..] = self.gs.ctm.0;
+        let broad = paint.strokes && (a * d - b * c).abs().sqrt() * self.gs.line_width > BROAD;
+        let cut = |o: &vector::Outline| o.misses(rects, None, Some((0.0, paint.closes)), room) == Some(false);
+        let lost = fill.is_none() || stroke.is_none() || (broad && outline.is_some_and(cut));
         let (fill, stroke) = (fill.unwrap_or_default(), stroke.unwrap_or_default());
         // The box takes in the regions it meets, so that each is whole inside the clip's outline.
         let around =
