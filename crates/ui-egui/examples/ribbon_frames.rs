@@ -15,7 +15,7 @@ use halopdf_engine::Session;
 use halopdf_ui_egui::HaloPdfApp;
 
 fn document() -> Result<Vec<u8>, String> {
-    let mut session = Session::new();
+    let session = Session::new();
     session
         .create_from_text("t", "A page to measure the ribbon over.\nIt has a few lines of text.")
         .map(|bytes| bytes.to_vec())
