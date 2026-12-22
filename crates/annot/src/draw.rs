@@ -325,17 +325,39 @@ fn apply_appearance(doc: &mut Document, r: ObjRef, d: &Dict, built: Built) -> Re
 /// alone, but the display copy is rebuilt from the edited document on every refresh: without
 /// this cache each refresh redrew every appearance (27k on one CAD file, ~0.7 s per edit
 /// commit). Entries are keyed by annotation reference; object numbers are never reused within
-/// a document lineage, so an entry stays valid until an annotation edit runs. Callers clear
-/// the cache on any refresh that may change annotations (comments, structural and full
-/// refreshes) and keep it for content-only ones.
+/// a document lineage, so an entry stays valid until an annotation edit runs. On any refresh that
+/// may change annotations (comments, structural and full refreshes) callers keep only
+/// [what is unchanged by itself](Self::keep_unchanged): redrawing the 15 000 comments of a long
+/// document for each one added took a third of the time the edit did.
 #[derive(Clone, Debug, Default)]
 pub struct AppearanceCache {
     /// Each appearance with the page region it was drawn for (see [`appearance::build_on_page`]):
     /// a changed crop box draws it again.
-    entries: std::collections::HashMap<ObjRef, (Option<[f64; 4]>, Built)>,
+    entries: std::collections::HashMap<ObjRef, (Option<[f64; 4]>, Drawn, Built)>,
     bytes: usize,
     hits: u64,
     builds: u64,
+}
+
+/// The annotation an appearance was drawn from, when nothing else went into the drawing.
+type Drawn = Option<std::sync::Arc<Object>>;
+
+/// `annotation` when its drawing depends on nothing but its own dictionary: no entry that says how
+/// it looks is a reference, and it isn't a text box, whose `/DA` names a font of the form.
+fn drawn_from_itself(annotation: &std::sync::Arc<Object>) -> Drawn {
+    fn refers(o: &Object, depth: usize) -> bool {
+        match o {
+            Object::Ref(_) => true,
+            Object::Array(items) => depth == 0 || items.iter().any(|o| refers(o, depth - 1)),
+            Object::Dict(entries) => depth == 0 || entries.iter().any(|(_, o)| refers(o, depth - 1)),
+            _ => false,
+        }
+    }
+    let d = annotation.as_dict()?;
+    let own = !matches!(d.name(b"Subtype"), Some(b"FreeText"))
+        && !d.contains(b"PCPicture")
+        && d.iter().all(|(key, value)| LINK_KEYS.contains(&key.as_slice()) || !refers(value, 8));
+    own.then(|| annotation.clone())
 }
 
 impl AppearanceCache {
@@ -347,21 +369,36 @@ impl AppearanceCache {
         *self = Self::default();
     }
 
-    fn get(&mut self, r: ObjRef, crop: Option<[f64; 4]>) -> Option<Built> {
-        let built = self.entries.get(&r).filter(|(drawn_for, _)| *drawn_for == crop)?.1.clone();
+    /// Forget what an annotation edit may have changed the look of. An appearance drawn from
+    /// nothing but its annotation's own dictionary stays, and is used while the annotation is
+    /// still the same object: the document replaces an object it edits.
+    pub fn keep_unchanged(&mut self) {
+        self.entries.retain(|_, (_, drawn, _)| drawn.is_some());
+        self.bytes = self.entries.values().fold(0, |n, (_, _, built)| n.saturating_add(built.stream.raw.len()));
+    }
+
+    fn get(&mut self, r: ObjRef, annotation: &std::sync::Arc<Object>, crop: Option<[f64; 4]>) -> Option<Built> {
+        let (drawn_for, drawn, built) = self.entries.get(&r)?;
+        if *drawn_for != crop || drawn.as_ref().is_some_and(|drawn| !std::sync::Arc::ptr_eq(drawn, annotation)) {
+            return None;
+        }
+        let built = built.clone();
         self.hits += 1;
         Some(built)
     }
 
-    fn insert(&mut self, r: ObjRef, crop: Option<[f64; 4]>, built: &Built) {
+    fn insert(&mut self, r: ObjRef, annotation: &std::sync::Arc<Object>, crop: Option<[f64; 4]>, built: &Built) {
         let stream = &built.stream;
         self.builds += 1;
         if self.entries.len() >= 1_000_000 {
             self.clear();
         }
+        if let Some((_, _, old)) = self.entries.remove(&r) {
+            self.bytes = self.bytes.saturating_sub(old.stream.raw.len());
+        }
         if self.bytes.saturating_add(stream.raw.len()) <= Self::MAX_BYTES {
             self.bytes += stream.raw.len();
-            self.entries.insert(r, (crop, built.clone()));
+            self.entries.insert(r, (crop, drawn_from_itself(annotation), built.clone()));
         }
         // Else over budget: keep serving the entries already cached instead of growing.
     }
@@ -403,7 +440,8 @@ pub fn with_missing_appearances_cached(doc: &Document, cache: &mut AppearanceCac
             if !seen.insert(r) {
                 continue;
             }
-            let d = annot_dict(doc, r);
+            let annotation = doc.get(r);
+            let Some(d) = annotation.as_dict() else { continue };
             if matches!(d.name(b"Subtype"), None | Some(b"Link" | b"Widget" | b"Popup")) {
                 continue;
             }
@@ -411,12 +449,12 @@ pub fn with_missing_appearances_cached(doc: &Document, cache: &mut AppearanceCac
             if has_normal {
                 continue;
             }
-            let crop = appearance::is_drawn_from_points(&d)
+            let crop = appearance::is_drawn_from_points(d)
                 .then(|| crops.get_or_insert_with(|| halopdf_model::pages(doc).iter().map(|p| (p.obj, p.crop(doc))).collect()).get(&page).copied())
                 .flatten();
-            if let Some(built) = cache.get(r, crop) {
+            if let Some(built) = cache.get(r, &annotation, crop) {
                 // Fails only when `r` isn't a dictionary, which the cached build ruled out.
-                apply_appearance(copy.get_or_insert_with(|| doc.clone()), r, &d, built).ok();
+                apply_appearance(copy.get_or_insert_with(|| doc.clone()), r, d, built).ok();
                 continue;
             }
             // Another program's stamp gets a drawing for display only (ISO 32000-2 Table 184). Its
@@ -426,12 +464,12 @@ pub fn with_missing_appearances_cached(doc: &Document, cache: &mut AppearanceCac
                 bare.remove(b"AP");
                 appearance::display_stamp(&bare)
             };
-            let direct = with_direct_values_within(doc, &d, &mut budget);
-            let Some(stream) = build_appearance(doc, &d, &direct, crop).or_else(other_stamp) else { continue };
+            let direct = with_direct_values_within(doc, d, &mut budget);
+            let Some(stream) = build_appearance(doc, d, &direct, crop).or_else(other_stamp) else { continue };
             let built = Built::new(stream, &direct);
-            cache.insert(r, crop, &built);
+            cache.insert(r, &annotation, crop, &built);
             // Fails only when `r` isn't a dictionary, which the build just ruled out.
-            apply_appearance(copy.get_or_insert_with(|| doc.clone()), r, &d, built).ok();
+            apply_appearance(copy.get_or_insert_with(|| doc.clone()), r, d, built).ok();
         }
     }
     copy

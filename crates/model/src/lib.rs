@@ -17,7 +17,9 @@ pub const MAX_USER_UNIT: f64 = 75_000.0;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
     pub obj: ObjRef,
-    /// The page dictionary with inherited attributes filled in.
+    /// The page dictionary with inherited attributes filled in, for reading: it may come without
+    /// `/PieceInfo`, other programs' private data ([`Document::get_without_piece_info`]). To change
+    /// the page, update the object `obj`.
     pub dict: Dict,
 }
 
@@ -207,7 +209,7 @@ impl Iterator for PageTree<'_> {
             if !self.seen.insert(node) {
                 continue;
             }
-            let obj = self.doc.get(node);
+            let obj = self.doc.get_without_piece_info(node);
             let Some(d) = obj.as_dict() else { continue };
             let mut inherited = parent.inherited.clone();
             for (key, owner) in INHERITABLE.iter().zip(&mut inherited) {
