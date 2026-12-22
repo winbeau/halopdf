@@ -39,6 +39,8 @@ pub(crate) fn is_document_timestamp(object: &Object) -> bool {
 /// Only dictionary/null edits have a local effect on candidate membership. Changes to an
 /// object stream or a scalar used as an indirect /Length can affect unedited objects too.
 /// Checking both the original and current objects also covers freeing those dependencies.
+/// A stream the edits added (a comment's appearance, a copied page's content) is no such
+/// dependency: nothing in the file was read from it, and it is not an object stream.
 /// Unsupported or unreadable edits deliberately fall back to the complete bounded scan.
 fn changed_timestamp_candidates(doc: &Document, numbers: &[u32]) -> Option<Vec<ObjRef>> {
     for (reference, object) in doc.scan_original_objects_subset(numbers.to_vec()) {
@@ -51,7 +53,14 @@ fn changed_timestamp_candidates(doc: &Document, numbers: &[u32]) -> Option<Vec<O
     let mut candidates = Vec::new();
     for (reference, object) in doc.scan_objects_subset(numbers.to_vec()) {
         let object = object.ok()?;
-        if !matches!(object.as_ref(), Object::Dict(_) | Object::Null) {
+        let local = match object.as_ref() {
+            Object::Dict(_) | Object::Null => true,
+            Object::Stream(s) => {
+                s.dict.name(b"Type") != Some(b"ObjStm") && matches!(doc.xref_entry(reference.num), None | Some(halopdf_cos::XrefEntry::Free { .. }))
+            }
+            _ => false,
+        };
+        if !local {
             return None;
         }
         if is_document_timestamp(&object) {

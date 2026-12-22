@@ -124,7 +124,7 @@ impl Iterator for PageWalk<'_> {
             if !self.seen.insert(node) {
                 continue;
             }
-            let obj = self.doc.get(node);
+            let obj = self.doc.get_without_piece_info(node);
             let Some(d) = obj.as_dict() else { continue };
             let mut owners = inherited.clone();
             for (k, owner) in INHERITABLE.iter().zip(&mut owners) {
@@ -177,10 +177,18 @@ fn resolved_rotation(doc: &Document, attrs: &Dict) -> i64 {
     attrs.get(b"Rotate").and_then(|value| doc.resolve(value).as_int()).unwrap_or(0)
 }
 
-/// Rebuild the page tree as one flat node with `order` as its kids (attributes pushed down).
+/// Rebuild the page tree as one flat node with `order` as its kids (attributes pushed down). A page
+/// that already says all of it is left alone: rewriting every page of a book to move one kept a
+/// copy of them all in each undo step, and in what a save appends.
 fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeError> {
     let root = pages_root(doc)?;
     for (page, inherited) in order {
+        let settled = doc.get_without_piece_info(*page).as_dict().is_some_and(|d| {
+            d.get(b"Parent") == Some(&Object::Ref(root)) && INHERITABLE.iter().all(|k| d.contains(k) || !inherited.contains(k))
+        });
+        if settled {
+            continue;
+        }
         doc.update_dict(*page, |d| {
             for k in INHERITABLE {
                 if !d.contains(k)

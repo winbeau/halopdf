@@ -9,6 +9,7 @@ mod support {
 mod accessibility;
 mod actions;
 mod attachments;
+mod big_file_edits;
 mod bookmark_position;
 mod calculation_order;
 mod check_box_exports;

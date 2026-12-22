@@ -381,9 +381,7 @@ fn run_edit_page_image(doc: &mut halopdf_cos::Document, page: usize, index: usiz
         ImageEdit::RemoveCrop => halopdf_edit::ImageChange::RemoveCrop,
         ImageEdit::Ungroup => halopdf_edit::ImageChange::Ungroup,
     };
-    let page_model = halopdf_model::pages(doc)
-        .into_iter()
-        .nth(page)
+    let page_model = halopdf_model::page_at(doc, page)
         .ok_or_else(|| EditError::Edit(halopdf_edit::EditError::Invalid(format!("page {} not found", page + 1))))?;
     let target_stream_obj = match page_model.dict.get(b"Contents") {
         None => None,

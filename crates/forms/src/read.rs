@@ -547,7 +547,7 @@ fn adopt_page_fields(
     out: &mut Vec<Field>,
 ) {
     for p in pages {
-        let Some(a) = doc.get(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()) else { continue };
+        let Some(a) = doc.get_without_piece_info(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()) else { continue };
         let annots = doc.resolve(&a);
         let Some(annots) = annots.as_array() else { continue };
         for e in annots {
