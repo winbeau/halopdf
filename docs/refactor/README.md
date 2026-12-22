@@ -58,7 +58,7 @@
 | T2 | hayro 系列与 vello | opus | F3 | T1、T3、T4 | 待办 |
 | T3 | linesweeper、edit-session、矢量几何 | sonnet | F3 | T1、T2、T4 | 待办 |
 | T4 | egui/winit 官方版试验，只出报告 | opus | F3 | T1、T2、T3 | 待办 |
-| W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 待办 |
+| W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 完成（framework-usage.md） |
 | W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | 待办 |
 | W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 待办 |
 | W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 待办 |
