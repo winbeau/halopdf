@@ -45,6 +45,7 @@ mod printer_marks;
 mod private_image_resize;
 mod private_text_glyphs;
 mod redact_drawings;
+mod redact_losses;
 mod redact_search;
 mod rename_name_length;
 mod save;
