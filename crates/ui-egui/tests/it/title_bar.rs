@@ -276,8 +276,18 @@ fn the_title_bar_is_all_in_chinese() {
     assert!(buttons(&h).contains(&"report.pdf — 已编辑".to_owned()), "{:?}", buttons(&h));
     h.get_by_label("自定义快速访问工具栏").click();
     h.run_steps(3);
-    let rows: Vec<String> = h.query_all_by_role(Role::MenuItemCheckBox).filter_map(|row| row.accesskit_node().label()).collect();
-    for text in buttons(&h).into_iter().chain(rows) {
-        assert!(!text.replace("report.pdf", "").contains(|c: char| c.is_ascii_alphabetic()), "{text:?} is not in Chinese");
+    let mut texts: Vec<String> = h.query_all_by_role(Role::MenuItemCheckBox).filter_map(|row| row.accesskit_node().label()).collect();
+    texts.extend(buttons(&h));
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    h.get_by_label("report.pdf — 已编辑").click();
+    h.run_steps(3);
+    let rows: Vec<String> = h.query_all_by_role(Role::MenuItem).filter_map(|row| row.accesskit_node().label()).collect();
+    assert!(rows.contains(&"复制标签页".to_owned()), "the menu of the name is open: {rows:?}");
+    texts.extend(rows);
+    for text in texts {
+        // Finder is the name of an app.
+        let own = text.replace("report.pdf", "").replace("Finder", "");
+        assert!(!own.contains(|c: char| c.is_ascii_alphabetic()), "{text:?} is not in Chinese");
     }
 }
