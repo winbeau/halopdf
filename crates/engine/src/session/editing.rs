@@ -3,8 +3,9 @@ use super::check_refresh_panic;
 use super::{
     Arc, DocId, Document, Edit, EditCtx, EditError, Label, MAX_UNDO, ObjectKind, OnceLock, RenderPool, SaveOptions, Scope, Session,
     carry_verdict_marks, check_permission, comment_list, display_bytes, display_config, editor_signatures, guard, info_fields, inspect, keys_after,
-    render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices, write_incremental,
+    render_threads, run_edit, scan_colours, scope_of, shown_under_redactions, undrawn_notices,
 };
+use crate::page_damage::working_file;
 use crate::{EditNotice, MarkKind, print_preview_layers};
 
 /// Add scan cover and ink to edits of invisible OCR text, returning no edit for an unchanged draft.
@@ -340,7 +341,7 @@ impl Session {
             editor.appearances.keep_unchanged();
         }
         let bytes = if editor.cos.is_modified() {
-            Arc::new(write_incremental(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
+            Arc::new(working_file(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
         } else {
             editor.cos.bytes().clone()
         };
@@ -456,7 +457,7 @@ impl Session {
         Self::release_working(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
         let bytes = if editor.cos.is_modified() {
-            Arc::new(write_incremental(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
+            Arc::new(working_file(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
         } else {
             editor.cos.bytes().clone()
         };
@@ -535,7 +536,7 @@ impl Session {
         Self::release_working(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
         let bytes = if editor.cos.is_modified() {
-            Arc::new(write_incremental(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
+            Arc::new(working_file(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
         } else {
             editor.cos.bytes().clone()
         };

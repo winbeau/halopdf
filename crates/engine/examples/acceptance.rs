@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use halopdf_annot::{Markup, NewAnnotation, NoteIcon, OverlayLook, Shape, Style, rect_quad};
-use halopdf_engine::{BlockStyle, DocId, Edit, FieldValue, FormFieldKind, Protection, Session};
+use halopdf_engine::{BlockStyle, DamagedPage, DocId, Edit, EditError, FieldValue, FormFieldKind, PageDamage, Protection, Session};
 use halopdf_render::{PageRenderer, RenderRequest, RequestKind};
 
 /// Added to a paragraph: Chinese, Latin letters and digits, so a font without them shows up.
@@ -135,14 +135,18 @@ impl Run {
         Ok((s, id))
     }
 
-    /// Save as the application does: check, write, note it as saved. Returns the file's bytes as read back.
-    fn save(&self, s: &mut Session, id: DocId, name: &str) -> Result<Arc<Vec<u8>>, String> {
-        let bytes = s.save_bytes(id).map_err(|e| format!("save: {e}"))?;
-        s.check_save(id, &bytes).map_err(|e| format!("check before writing: {e}"))?;
+    /// Save as the application does: check, write, note it as saved. Returns the file's bytes as read back, or
+    /// whether the save was refused, with the reason the user would read, or went wrong.
+    fn save(&self, s: &mut Session, id: DocId, name: &str) -> Result<Arc<Vec<u8>>, Outcome> {
+        let bytes = s.save_bytes(id).map_err(|e| match e {
+            EditError::Invalid(why) => Refused(why),
+            e => Wrong(format!("save: {e}")),
+        })?;
+        s.check_save(id, &bytes).map_err(|e| Wrong(format!("check before writing: {e}")))?;
         let path = self.out.join(name);
-        std::fs::write(&path, bytes.as_slice()).map_err(|e| e.to_string())?;
-        s.mark_saved(id, bytes, Some(path.to_string_lossy().into_owned())).map_err(|e| format!("after writing: {e}"))?;
-        std::fs::read(&path).map(Arc::new).map_err(|e| e.to_string())
+        std::fs::write(&path, bytes.as_slice()).map_err(|e| Wrong(e.to_string()))?;
+        s.mark_saved(id, bytes, Some(path.to_string_lossy().into_owned())).map_err(|e| Wrong(format!("after writing: {e}")))?;
+        std::fs::read(&path).map(Arc::new).map_err(|e| Wrong(e.to_string()))
     }
 
     /// The first paragraph with a few letters in it, on the first pages, with its text as the editor shows and submits it.
@@ -179,13 +183,14 @@ impl Run {
             }
         });
         let Some((mut s, id)) = opened else { return };
+        let mut told = Vec::new();
         if let Some(check) = s.get(id).and_then(halopdf_engine::Document::page_check) {
-            step("look for damaged pages", || match check.run() {
-                found if found.is_empty() => Fine("none".into()),
-                found => Fine(format!(
-                    "told: {}",
-                    found.iter().take(20).map(|d| format!("page {} {:?}", d.page + 1, d.damage)).collect::<Vec<_>>().join(", ")
-                )),
+            step("look for damaged pages", || {
+                told = check.run();
+                if told.is_empty() {
+                    return Fine("none".into());
+                }
+                Fine(format!("told: {}", told.iter().take(20).map(|d| format!("page {} {:?}", d.page + 1, d.damage)).collect::<Vec<_>>().join(", ")))
             });
         }
         let n = page_count(&s, id);
@@ -196,7 +201,13 @@ impl Run {
         let picture = drawn.map(|p| pixels(&s, id, p));
         step("draw", || match pixels(&s, id, 0) {
             Err(e) => Wrong(e),
-            Ok((w, h, px)) if px.as_chunks::<4>().0.iter().all(|p| p == &px[..4]) => Wrong(format!("page 1 is one flat colour at {w} × {h}")),
+            Ok((w, h, px)) if px.as_chunks::<4>().0.iter().all(|p| p == &px[..4]) => {
+                // A page that can't be read is blank. What matters is that the user hears why.
+                if told.contains(&DamagedPage { page: 0, damage: PageDamage::Whole }) {
+                    return Refused("page 1 looks blank, and the user is told that its content can't be read".into());
+                }
+                Wrong(format!("page 1 is one flat colour at {w} × {h}"))
+            }
             Ok((w, h, _)) => Fine(format!("{w} × {h}")),
         });
 
@@ -325,7 +336,7 @@ impl Run {
 
         let mut saved = None;
         step("save", || match self.save(&mut s, id, "day.pdf") {
-            Err(e) => Refused(e),
+            Err(e) => e,
             Ok(b) => {
                 let detail =
                     format!("{} KB, was {} KB, appended to the original: {}", b.len() / 1024, self.bytes.len() / 1024, b.starts_with(&self.bytes));
@@ -372,7 +383,7 @@ impl Run {
             }
             let bytes = match self.save(&mut again, id, "day-2.pdf") {
                 Ok(b) => b,
-                Err(e) => return Wrong(e),
+                Err(e) => return e,
             };
             let mut third = Session::new();
             match third.open("day-2.pdf", None, bytes, self.password.as_deref()) {
@@ -424,7 +435,7 @@ impl Run {
             let notices = s.get(id).map(|d| format!("{told:?} {:?}", d.edit_notices)).unwrap_or_default();
             let bytes = match self.save(&mut s, id, "redacted.pdf") {
                 Ok(b) => b,
-                Err(e) => return Wrong(e),
+                Err(e) => return e,
             };
             if bytes.starts_with(&self.bytes) {
                 return Wrong("the saved file still contains the original file, with what was removed".into());
@@ -477,7 +488,7 @@ impl Run {
             }
             let bytes = match self.save(&mut s, id, "filled.pdf") {
                 Ok(b) => b,
-                Err(e) => return Wrong(e),
+                Err(e) => return e,
             };
             let mut again = Session::new();
             let id = match again.open("filled.pdf", None, bytes, self.password.as_deref()) {
@@ -504,7 +515,7 @@ impl Run {
             }
             let bytes = match self.save(&mut s, id, "protected.pdf") {
                 Ok(b) => b,
-                Err(e) => return Wrong(e),
+                Err(e) => return e,
             };
             for wrong in [None, Some("nope")] {
                 if Session::new().open("protected.pdf", None, bytes.clone(), wrong).is_ok() {
