@@ -7,7 +7,8 @@ use halopdf_engine::{Edit, NewAnnotation, Session, Shape, Style};
 
 use crate::support::pdf;
 
-const SCALE: f32 = 2.0;
+/// Four pixels a point.
+const SCALE: f32 = 4.0;
 
 /// A certificate in small, 300 × 200: a gradient behind everything, a double border, a seal of
 /// curves, crossing lines, a title drawn as outlines through a turned matrix, and a form whose
@@ -33,12 +34,28 @@ fn certificate() -> Vec<u8> {
     pdf::build(&bodies, "")
 }
 
+/// Whether pixel `i` of `after` has, in each channel, a value between those of the pixels of
+/// `before` around it: an edge there moved by no more than a pixel.
+fn edge_moved_a_pixel_at_most(before: &[u8], after: &[u8], i: usize, w: usize) -> bool {
+    let (x, y) = (i % w, i / w);
+    (0..4).all(|channel| {
+        let around = (y.saturating_sub(1)..=y + 1).flat_map(|y| (x.saturating_sub(1)..=(x + 1).min(w - 1)).map(move |x| (y * w + x) * 4 + channel));
+        let (low, high) = around.filter_map(|at| before.get(at)).fold((u8::MAX, 0), |(low, high), v| (low.min(*v), high.max(*v)));
+        (low.saturating_sub(16)..=high.saturating_add(16)).contains(&after[i * 4 + channel])
+    })
+}
+
 #[test]
 fn drawings_look_the_same_outside_an_applied_mark() {
-    // Over the middle, over a corner of the border and out of the page, and two that overlap.
-    let cases: [&[[f64; 4]]; 3] =
-        [&[[110.0, 80.0, 180.0, 120.0]], &[[250.0, 150.0, 320.0, 220.0]], &[[60.0, 90.0, 160.0, 104.0], [100.0, 78.0, 200.0, 92.0]]];
-    for areas in cases {
+    // Over the middle, over a corner of the border and out of the page, and two that overlap. With
+    // each, whether it cuts the curves of the seal: they become short lines, which the renderer
+    // smooths a little differently (by a part of a pixel at any scale).
+    let cases: [(&[[f64; 4]], bool); 3] = [
+        (&[[110.0, 80.0, 180.0, 120.0]], true),
+        (&[[250.0, 150.0, 320.0, 220.0]], false),
+        (&[[60.0, 90.0, 160.0, 104.0], [100.0, 78.0, 200.0, 92.0]], true),
+    ];
+    for (areas, cuts_curves) in cases {
         let mut s = Session::new().with_clock(|| 1_700_000_000);
         let id = s.open("certificate.pdf", None, Arc::new(certificate()), None).unwrap();
         let (w, h, before) = pdf::render(&s.get(id).unwrap().bytes, 0, SCALE);
@@ -60,11 +77,12 @@ fn drawings_look_the_same_outside_an_applied_mark() {
             let changed = a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
             if depth < -0.75 {
                 outside += 1;
-                assert!(changed <= 16, "({x}, {y}) changed by {changed}, from {a:?} to {b:?}, outside {areas:?}");
+                let same = changed <= 16 || (cuts_curves && edge_moved_a_pixel_at_most(&before, &after, i, w as usize));
+                assert!(same, "({x}, {y}) changed by {changed}, from {a:?} to {b:?}, outside {areas:?}");
             } else if depth > 0.75 {
                 under += usize::from(changed > 16);
             }
         }
-        assert!(outside > 150_000 && under > 1_000, "{outside} {under}");
+        assert!(outside > 600_000 && under > 4_000, "{outside} {under}");
     }
 }

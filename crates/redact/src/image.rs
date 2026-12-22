@@ -250,6 +250,11 @@ fn clear_jpeg(doc: &Document, s: &Stream, at: usize, ctm: &Matrix, rects: &[[f64
         return Some(None);
     }
     let (data, transform) = jpeg_data(doc, s, at, pixels, budget)?;
+    // What is no JPEG at all can't be cleared however much is left, so it doesn't pay: past the
+    // allowance it would stop a run that nothing else is wrong with.
+    if !data.starts_with(&[0xFF, 0xD8]) {
+        return None;
+    }
     if !budget.pay_jpeg(pixels.saturating_mul(4), &data) {
         return None;
     }

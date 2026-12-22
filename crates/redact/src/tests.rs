@@ -1932,8 +1932,8 @@ fn a_jbig2_image_past_the_runs_allowance_stops_the_run() {
 }
 
 /// A Flate image past the run's allowance stops the run as a JBIG2 image does: removed whole, it
-/// would take what no mark covers with it, unreported. A JPEG, which clearing doesn't read, is
-/// removed whole as it always was, and spends nothing.
+/// would take what no mark covers with it, unreported. So does a JPEG. Data that is no JPEG can't be
+/// cleared whatever is left: it is removed whole as it always was, and spends nothing.
 #[test]
 fn a_flate_image_past_the_runs_allowance_stops_the_run() {
     let dict = "/Type /XObject /Subtype /Image /Width 2 /Height 2 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /FlateDecode";
@@ -1951,6 +1951,17 @@ fn a_flate_image_past_the_runs_allowance_stops_the_run() {
     mark(&mut doc, 0, &[[0.0, 12.0, 75.0, 18.0]], "");
     let report = crate::apply_within(&mut doc, None, halopdf_cos::ImageBudget::with_work(0)).unwrap();
     assert_eq!(report.images_removed, 1);
+
+    let dict = "/Type /XObject /Subtype /Image /Width 32 /Height 32 /BitsPerComponent 8 /ColorSpace /DeviceGray /Filter /DCTDecode";
+    let page = || one_page(b"q 160 0 0 20 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(dict, jpeg_of(&[90; 32 * 32], 32, 32, 1))]);
+    let mut doc = page();
+    mark(&mut doc, 0, &[[0.0, 12.0, 75.0, 18.0]], "");
+    let refused = crate::apply_within(&mut doc, None, halopdf_cos::ImageBudget::with_work(0));
+    assert!(matches!(refused, Err(crate::RedactError::ImagesPastAllowance)), "{refused:?}");
+    let mut doc = page();
+    mark(&mut doc, 0, &[[0.0, 12.0, 75.0, 18.0]], "");
+    let report = crate::apply_within(&mut doc, None, halopdf_cos::ImageBudget::with_work(u64::MAX)).unwrap();
+    assert_eq!((report.images_removed, report.images_lost), (0, 0));
 }
 
 /// A JBIG2 image (a scan the optimizer stored as JBIG2) has its covered pixels cleared in a copy,
