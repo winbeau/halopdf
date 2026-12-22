@@ -372,7 +372,7 @@ impl Run {
 
     fn fill_in(&self) {
         let Ok((mut s, id)) = self.open() else { return };
-        let fields: Vec<_> = s.get(id).map(|d| d.form.iter().map(|f| (f.name.clone(), f.kind.clone(), f.max_len, f.options.clone())).collect()).unwrap_or_default();
+        let fields: Vec<_> = s.get(id).map(|d| d.form.iter().map(|f| (f.name.clone(), f.kind, f.max_len, f.options.clone())).collect()).unwrap_or_default();
         if fields.is_empty() || s.get(id).is_some_and(halopdf_engine::Document::is_signed) {
             return;
         }
@@ -380,9 +380,9 @@ impl Run {
             let mut want = Vec::new();
             for (name, kind, max, options) in fields.iter().take(200) {
                 let value = match kind {
-                    FormFieldKind::Text { .. } => FieldValue::Text("张三 Lee 7".chars().take(max.unwrap_or(9)).collect()),
+                    FormFieldKind::Text => FieldValue::Text("张三 Lee 7".chars().take(max.unwrap_or(9)).collect()),
                     FormFieldKind::CheckBox => FieldValue::Check(true),
-                    FormFieldKind::Combo { .. } if !options.is_empty() => FieldValue::Choice(vec![options[options.len() - 1].0.clone()]),
+                    FormFieldKind::Combo if !options.is_empty() => FieldValue::Choice(vec![options[options.len() - 1].0.clone()]),
                     _ => continue,
                 };
                 if let Err(e) = s.apply(id, Edit::SetFieldValue { name: name.clone(), value }) {

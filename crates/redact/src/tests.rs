@@ -6710,6 +6710,35 @@ fn a_jpeg_scan_keeps_what_is_outside_the_area() {
     }
 }
 
+/// Nothing of what a mark covered decides what is stored: two scans that differ only there are the
+/// same bytes once redacted.
+#[test]
+fn a_redacted_jpeg_scan_says_nothing_of_what_was_covered() {
+    let (w, h) = (128usize, 96usize);
+    let dict = format!("/Type /XObject /Subtype /Image /Width {w} /Height {h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode");
+    let stored = |covered: &dyn Fn(usize) -> u8| {
+        let mut px = scan(w, h, 3, [0, 0, 0, 0]);
+        // Columns 32 to 95 of rows 32 to 63: whole blocks, of the thinned colours too.
+        for (i, sample) in px.iter_mut().enumerate() {
+            let (x, y) = (i / 3 % w, i / 3 / w);
+            if (32..96).contains(&x) && (32..64).contains(&y) {
+                *sample = covered(i);
+            }
+        }
+        let jpeg = jpeg_of(&px, w, h, 3);
+        let mut doc = one_page(b"q 128 0 0 96 0 0 cm /Im Do Q", "/XObject << /Im 7 0 R >>", vec![stream(&dict, jpeg.clone())]);
+        mark(&mut doc, 0, &[[32.25, 32.25, 95.75, 63.75]], "");
+        assert_eq!(apply(&mut doc, None).unwrap().images_cleared, 1);
+        (jpeg, only_image(&doc).raw.to_vec())
+    };
+    let (white, redacted) = stored(&|_| 255);
+    for covered in [&(|i: usize| (i * 37 % 251) as u8) as &dyn Fn(usize) -> u8, &|_| 0] {
+        let (jpeg, same) = stored(covered);
+        assert_ne!(jpeg, white);
+        assert!(same == redacted, "{} and {} bytes", same.len(), redacted.len());
+    }
+}
+
 /// The pixels cleared in a scan drawn turned are the ones under the mark as drawn.
 #[test]
 fn a_jpeg_scan_drawn_turned_is_cleared_where_it_shows() {
