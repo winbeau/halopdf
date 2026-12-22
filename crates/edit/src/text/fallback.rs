@@ -402,11 +402,6 @@ pub(crate) struct Beside<'a> {
     pub(crate) kana: bool,
 }
 
-/// Whether `text` has Japanese kana.
-pub(crate) fn has_kana(text: &str) -> bool {
-    text.chars().any(|c| matches!(c, '\u{3041}'..='\u{30FF}' | '\u{31F0}'..='\u{31FF}' | '\u{FF66}'..='\u{FF9D}'))
-}
-
 /// The faces a Type 3 replacement may draw `text` with, best first. Text with Hebrew takes the
 /// Hebrew face first (its Latin and digits too, so a line keeps one look), then the faces below
 /// for anything it lacks. Other text takes the faces of its own language (the Japanese faces, or the

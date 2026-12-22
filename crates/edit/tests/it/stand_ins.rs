@@ -118,4 +118,17 @@ fn with_the_font_installed() {
     } else {
         assert!(told.is_some() && fonts != [own], "HALOPDF_SYSTEM_FONTS=0: {told:?} {fonts:?}");
     }
+
+    // Text of its own (an added text, a comment) has no font to match: an installed Hei face, which
+    // every Mac has, or the bundled one.
+    let hei = halopdf_fonts::installed::stand_ins("", false, false).first().map(|f| f.name());
+    assert_eq!(hei.is_some(), allowed == "1", "{hei:?}");
+    let drawn_by = |text: &str, c: char| {
+        let plan = halopdf_fonts::CjkPlan::new(text, false, false);
+        let cluster = plan.shape(&c.to_string()).unwrap().swap_remove(0);
+        assert!(!halopdf_fonts::shaped_glyph(cluster.script, cluster.glyphs[0].0).unwrap().contours.is_empty(), "{c}");
+        plan.face_of(c).and_then(halopdf_fonts::CjkFace::font).unwrap().name()
+    };
+    assert_eq!(drawn_by("欢迎", '欢'), hei.unwrap_or_else(|| "LXGW WenKai Lite Regular".into()));
+    assert_eq!(drawn_by("日本の", '日'), "BIZ UDPGothic Regular", "with kana the text is Japanese");
 }

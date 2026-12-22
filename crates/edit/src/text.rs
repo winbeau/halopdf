@@ -17,7 +17,7 @@ use std::rc::Rc;
 use halopdf_content::{Matrix, Op, Pieces, parse, serialize_ops};
 use halopdf_cos::{DecodeBudget, Dict, Document, Object, PdfString, Stream};
 use halopdf_fonts::pdf::Metrics;
-use halopdf_fonts::{EmbeddedFace, GlyphError, japanese_glyph_from};
+use halopdf_fonts::{EmbeddedFace, GlyphError, has_kana, japanese_glyph_from};
 
 use crate::EditError;
 
@@ -52,8 +52,8 @@ use blocks::{kept_words, paragraph_separator, row_break};
 pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
-    Beside, MAX_TYPE3_GLYPHS, Type3Glyph, fallback_face, has_kana, needs_type3, no_fallback_font, no_glyph_for, same_base_font, same_font,
-    source_encodes, source_family, source_program, source_show, source_space, source_width, type3_faces, type3_glyph, write_type3_glyphs,
+    Beside, MAX_TYPE3_GLYPHS, Type3Glyph, fallback_face, needs_type3, no_fallback_font, no_glyph_for, same_base_font, same_font, source_encodes,
+    source_family, source_program, source_show, source_space, source_width, type3_faces, type3_glyph, write_type3_glyphs,
 };
 #[cfg(test)]
 pub(crate) use fallback::{SOURCE_SPACE_CALLS, take_source_character_measurements};

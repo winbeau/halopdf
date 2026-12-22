@@ -11,16 +11,16 @@ mod cjk;
 #[cfg(test)]
 mod cjk_scripts;
 mod craft;
-pub mod installed;
 pub mod embedding;
 pub mod fallback;
+pub mod installed;
 pub mod pdf;
 pub mod plan;
 mod script;
 pub mod shaped_text;
 mod shaping;
 pub mod source_shaping;
-pub use cjk::{CjkFace, CjkPlan, cjk_has, is_hangul};
+pub use cjk::{CjkFace, CjkPlan, cjk_has, has_kana, is_hangul};
 pub use craft::{
     CRAFT_FONTS, EmbeddedFace, SHIPPORI_MINCHO, document_arabic_font, document_cjk_fonts_for_style, document_devanagari_font, document_hebrew_font,
     document_japanese_font, document_japanese_font_for_style, document_japanese_fonts_for_style, document_latin_fonts, document_thai_font,
