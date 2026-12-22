@@ -5,7 +5,7 @@
 ## 现状
 
 - 字体来自外部仓库 craft-fonts，编译时用 `CRAFT_FONTS_DIR` 把字体嵌进程序（`crates/fonts/build.rs`）。实际嵌入约 43.4 MB：日文 24.2、韩文 2.1、其他文字 3.2、霞鹜文楷 Lite 13.9。清单里的 Noto Sans CJK SC（16.4 MB）超过构建脚本的大小上限，被跳过，没有嵌入。
-- OCR 模型 12.2 MB（`text-detection.onnx` 2.5、`text-recognition.onnx` 9.7），放在程序旁边的 `models/`，`HALOPDF_MODELS` 可覆盖。
+- OCR 模型 31.2 MB（PP-OCRv6 small：`ppocrv6-small-det.onnx` 9.9、`ppocrv6-small-rec.onnx` 21.2、`ppocrv6-small-rec.yml` 0.15，三个缺一不可；P1 之前是 ocrs 的 12.2 MB），放在程序旁边的 `models/`，`HALOPDF_MODELS` 可覆盖。
 - 留在 git 里、继续编进程序的只有界面用的小字体：Inter 三个字重、JetBrains Mono、Dancing Script，合计约 1.7 MB。
 
 ## 字体清单与授权
@@ -41,13 +41,13 @@
 | `ja` | 日文四款 | 24.2 MB | 第一次写日文时 |
 | `ko` | NanumGothic | 2.1 MB | 第一次写韩文时 |
 | `scripts` | 阿拉伯、泰、格鲁吉亚、希伯来、天城文、符号 | 3.2 MB | 第一次写这些文字时 |
-| `ocr` | 文字检测和识别模型 | 12.2 MB | 第一次用"识别文字"或扫描件编辑时（P1 换成 PP-OCRv6 后按新模型重算） |
+| `ocr` | 文字检测和识别模型 | 31.2 MB | 第一次用"识别文字"或扫描件编辑时 |
 
-全部下载合计约 154.6 MB。只用中文黑体的用户只下 16.8 MB。
+全部下载合计约 173.6 MB。只用中文黑体的用户只下 16.8 MB。
 
 ## 安装包变小多少
 
-去掉嵌入的字体 43.4 MB 和随包的模型 12.2 MB，安装包少约 55.6 MB（未压缩）。目前没有发布过安装包，没有实测的前后体积；实施时打一次包，量出前后两个数。
+去掉嵌入的字体 43.4 MB 和随包的模型 31.2 MB，安装包少约 74.6 MB（未压缩）。目前没有发布过安装包，没有实测的前后体积；实施时打一次包，量出前后两个数。
 
 ## 分发
 

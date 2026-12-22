@@ -12,7 +12,6 @@ use rten_imageproc::{PointF, RetrievalMode, RotatedRect, Vec2, convex_hull, find
 use rten_tensor::prelude::*;
 use rten_tensor::{NdTensor, NdTensorView, Tensor};
 
-use super::ocrs::{Models, sha256_hex};
 use super::{LANGUAGES, Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Word};
 
 /// The files, as ATTRIBUTION.toml names them, each with its SHA-256: nothing else is loaded.
@@ -25,6 +24,36 @@ const CHARACTERS: (&str, &str) = ("ppocrv6-small-rec.yml", "ab078671bb49f06228ea
 const ID: &str = "ppocr";
 
 pub(crate) const FILES: [(&str, &str); 3] = [DETECTION, RECOGNITION, CHARACTERS];
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Where the release packages have the models, for a program in `exe_dir`.
+pub(crate) fn dirs_beside_exe(exe_dir: &Path) -> [PathBuf; 3] {
+    [exe_dir.join("models"), exe_dir.join("../Resources/models"), exe_dir.join("../share/halopdf/models")]
+}
+
+/// The directories looked in, in order: `$HALOPDF_MODELS`, those of a release package, and the
+/// source tree's `assets/models/`.
+fn search_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(d) = std::env::var_os("HALOPDF_MODELS") {
+        dirs.push(PathBuf::from(d));
+    }
+    if let Some(exe) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        dirs.extend(dirs_beside_exe(&exe));
+    }
+    dirs.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/models"));
+    dirs
+}
+
+/// The first of `dirs` that has all the files. One that lacks some, as after a download that was cut
+/// off, is passed over.
+pub(crate) fn complete(dirs: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> {
+    dirs.into_iter().find(|d| FILES.iter().all(|(f, _)| d.join(f).is_file()))
+}
 
 /// A pixel this likely to be text is part of a line's core, and a core this likely on average is a
 /// line; a core is grown on every side by its area over its perimeter times [`GROW`]. The model's
@@ -68,20 +97,15 @@ pub struct PpOcr {
     classes: Vec<Option<char>>,
 }
 
-/// Where the files are, when all of them are in one of [`Models::search_dirs`].
-fn find_files() -> Option<PathBuf> {
-    Models::search_dirs().into_iter().find(|d| FILES.iter().all(|(f, _)| d.join(f).is_file()))
-}
-
 impl PpOcr {
     /// Whether the models are installed.
     pub fn installed() -> bool {
-        find_files().is_some()
+        complete(search_dirs()).is_some()
     }
 
     /// Load the installed models.
     pub fn find() -> Result<PpOcr, OcrError> {
-        Self::load(&find_files().ok_or(OcrError::NoModels)?)
+        Self::load(&complete(search_dirs()).ok_or(OcrError::NoModels)?)
     }
 
     /// Load the models in `dir`.
@@ -98,6 +122,11 @@ impl PpOcr {
         let model = |file: (&str, &str)| rten::Model::load(read(file)?).map_err(|e| OcrError::Load(file.0.into(), e.to_string()));
         let classes = classes(&String::from_utf8_lossy(&read(CHARACTERS)?));
         Ok(PpOcr { detection: model(DETECTION)?, recognition: model(RECOGNITION)?, classes })
+    }
+
+    /// Every character it can read.
+    pub fn characters(&self) -> impl Iterator<Item = char> + '_ {
+        self.classes.iter().flatten().copied()
     }
 
     /// The lines of text on `image`, unordered: their upright boxes.
@@ -792,10 +821,7 @@ mod tests {
     /// Every line of a page is found and read, each word boxed by its ink.
     #[test]
     fn reads_rendered_text() {
-        let Ok(ocr) = PpOcr::find() else {
-            eprintln!("skipped: OCR models not installed");
-            return;
-        };
+        let ocr = PpOcr::find().unwrap();
         let at = [(40, 40), (40, 160), (40, 280)];
         let (w, h, dot) = (400, 360, 4);
         let image = OcrImage::new(w, h, crate::tests::test_image::hello_on(w, h, dot, &at)).unwrap();
@@ -806,6 +832,67 @@ mod tests {
             let near = |a: f32, b: u32| (a - b as f32).abs() < dot as f32;
             assert!(near(l, x) && near(t, y) && near(b, y + 7 * dot), "{:?}", line.words[0]);
             assert!(line.words.iter().all(|w| w.confidence.is_some_and(|c| c > 50.0)), "{line:?}");
+        }
+    }
+
+    /// A large page with small print: "HELLO WORLD" 14 pixels tall on an A4 page at 300 dpi. Each is
+    /// found where it is, once.
+    #[test]
+    fn finds_small_print_on_a_large_page() {
+        let ocr = PpOcr::find().unwrap();
+        let (w, h, dot) = (2480u32, 3508u32, 2u32);
+        let at = [(300, 400), (1170, 1000), (300, 1748), (1100, 2500)];
+        let image = OcrImage::new(w, h, crate::tests::test_image::hello_on(w, h, dot, &at)).unwrap();
+        let lines = ocr.recognize(&image).unwrap();
+        assert_eq!(lines.iter().map(Line::text).collect::<Vec<_>>(), ["HELLO WORLD"; 4]);
+        for (line, (x, y)) in lines.iter().zip(at) {
+            let [l, t, ..] = line.words[0].rect;
+            assert!((l - x as f32).abs() < 4.0 * dot as f32 && (t - y as f32).abs() < 4.0 * dot as f32, "{line:?}");
+        }
+    }
+
+    #[test]
+    fn the_recognizer_names_its_words() {
+        let rec: &dyn Recognizer = &PpOcr::find().unwrap();
+        assert_eq!(rec.id(), "ppocr");
+        for language in ["en", "zh", "ja"] {
+            assert!(rec.languages().iter().any(|(code, _)| code == language), "{language}");
+        }
+        let (w, h, px) = crate::tests::test_image::hello();
+        let lines = rec.recognize(&OcrImage::new(w, h, px).unwrap(), &RecognizeOptions::default()).unwrap();
+        let words: Vec<&Word> = lines.iter().flat_map(|l| &l.words).collect();
+        assert!(!words.is_empty() && words.iter().all(|w| w.source == "ppocr"), "{words:?}");
+    }
+
+    /// An interrupted update leaves some of the files. A folder like that is no installation, and the
+    /// next one that is whole is used.
+    #[test]
+    fn an_incomplete_folder_of_models_is_passed_over() {
+        let (part, whole) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for (file, _) in FILES {
+            std::fs::write(whole.path().join(file), b"model").unwrap();
+        }
+        for (missing, _) in FILES {
+            let _ = std::fs::remove_file(part.path().join(missing));
+            for (file, _) in FILES.iter().filter(|(f, _)| *f != missing) {
+                std::fs::write(part.path().join(file), b"model").unwrap();
+            }
+            assert_eq!(complete([part.path().to_path_buf()]), None, "without {missing}");
+            assert_eq!(complete([part.path().to_path_buf(), whole.path().to_path_buf()]).as_deref(), Some(whole.path()), "without {missing}");
+        }
+    }
+
+    /// Files that aren't the models (an error page saved in their place, a cut-off download) are an
+    /// error that names the file. rten's parser can spin forever on such bytes, so it never sees them.
+    #[test]
+    fn models_from_bad_bytes_are_an_error() {
+        for bytes in [&b""[..], b"<!doctype html>", b"RTEN", &[0xff; 64]] {
+            let dir = tempfile::tempdir().unwrap();
+            for (file, _) in FILES {
+                std::fs::write(dir.path().join(file), bytes).unwrap();
+            }
+            let Err(OcrError::Load(file, why)) = PpOcr::load(dir.path()) else { panic!("{bytes:?} loaded") };
+            assert!(file.contains("ppocrv6-small") && why.contains("SHA-256"), "{file}: {why}");
         }
     }
 }

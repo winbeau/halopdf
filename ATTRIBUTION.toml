@@ -2216,32 +2216,6 @@ kind = "model"
 usage = "Scan & OCR and scanned-text editing: the characters the model knows (cargo xtask models)"
 sha256 = "ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1"
 
-[[fetched]]
-file = "text-detection.onnx"
-url = "https://ocrs-models.s3-accelerate.amazonaws.com/text-detection.onnx"
-title = "Ocrs text detection model"
-author = "Robert Knight (ocrs-models; trained on HierText, CC-BY-SA-4.0)"
-source = "https://github.com/robertknight/ocrs/blob/0c826441362a701c55560fefc17bf356b6d1037e/ocrs/examples/download-models.sh (author-published ONNX models; model card: https://huggingface.co/robertknight/ocrs/blob/df0edd170279ab971b53e094c627255a87e1a503/README.md, cc-by-sa-4.0)"
-licence = "CC-BY-SA-4.0"
-licence_url = "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt"
-licence_sha256 = "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5"
-kind = "model"
-usage = "Scan & OCR: finds words on page images (cargo xtask models)"
-sha256 = "a917b23dbd9524b465df7e922641b3ff2981623df4ded5a0234004ef2fee7cfe"
-
-[[fetched]]
-file = "text-recognition.onnx"
-url = "https://ocrs-models.s3-accelerate.amazonaws.com/text-recognition.onnx"
-title = "Ocrs text recognition model"
-author = "Robert Knight (ocrs-models; trained on HierText, CC-BY-SA-4.0)"
-source = "https://github.com/robertknight/ocrs/blob/0c826441362a701c55560fefc17bf356b6d1037e/ocrs/examples/download-models.sh (author-published ONNX models; model card: https://huggingface.co/robertknight/ocrs/blob/df0edd170279ab971b53e094c627255a87e1a503/README.md, cc-by-sa-4.0)"
-licence = "CC-BY-SA-4.0"
-licence_url = "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt"
-licence_sha256 = "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5"
-kind = "model"
-usage = "Scan & OCR: reads the words it finds (cargo xtask models)"
-sha256 = "86c145c2edb96c8caed5b1ebb8f44d706408922211451c309c625157dd6061c5"
-
 [[build_input]]
 name = "craft-i18n"
 option = "CRAFT_I18N_DIR"
