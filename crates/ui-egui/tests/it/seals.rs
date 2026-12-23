@@ -142,7 +142,7 @@ fn a_photo_becomes_a_seal_that_is_stamped_until_escape() {
     assert_eq!((seal.name.as_str(), seal.width_mm, seal.first), ("company", Some(42.0), true));
     let kept = image::load_from_memory(&seal.data).unwrap().into_rgba8();
     assert!(kept.width().abs_diff(380) < 4 && kept.height().abs_diff(380) < 4, "trimmed to the ring: {:?}", kept.dimensions());
-    assert_eq!(kept.get_pixel(60, 60).0[3], 0, "the paper is gone");
+    assert_eq!(kept.get_pixel(90, 90).0[3], 0, "the paper is gone");
     let [r, g, b, a] = kept.get_pixel(kept.width() / 2, kept.height() / 2).0;
     assert!(a == 255 && r > 190 && g < 60 && b < 70, "the ink is red and solid: {r} {g} {b} {a}");
 
@@ -189,10 +189,12 @@ fn the_seal_follows_the_pointer() {
         let [r, g, ..] = shown.get_pixel((p.x * k) as u32, (p.y * k) as u32).0;
         i32::from(r) - i32::from(g)
     };
-    let ring = spot + vec2(0.0, 56.0 * 1.5);
+    // The middle of the ring, 180 of the seal's 190 pixels from its centre.
+    let point = h.state().views[0].page_screen_rect(0).unwrap().width() / 300.0;
+    let ring = spot + vec2(0.0, 21.0 / 25.4 * 72.0 * 180.0 / 190.0 * point);
     let ghost = red(&shown, ring);
     assert!((40..140).contains(&ghost), "half clear under the pointer: {ghost}");
-    assert!(red(&shown, spot + vec2(60.0, 60.0)) < 10, "the paper shows through");
+    assert!(red(&shown, spot + vec2(25.0, 25.0) * point) < 10, "the paper shows through");
     click(&mut h, spot);
     h.hover_at(at(&h, 0, 60.0, 60.0));
     settle(&mut h);
@@ -212,7 +214,9 @@ fn a_seal_goes_on_every_page_in_one_step() {
     h.run_steps(4);
     let first = stamps(&h, 0);
     assert_eq!(first.len(), 1);
-    assert!(first[0][0] > 150.0 && first[0][1] > 200.0, "in the lower right part: {first:?}");
+    let [x0, y0, x1, y1] = first[0];
+    assert!(x0 + x1 > 300.0 && y0 + y1 > 400.0, "in the lower right part: {first:?}");
+    assert!(mm(300.0 - x1) > 20.0 && mm(400.0 - y1) > 20.0, "clear of the edges: {first:?}");
     for page in 1..4 {
         near(stamps(&h, page)[0], first[0]);
     }
@@ -244,6 +248,15 @@ fn a_seal_goes_over_the_edges_of_the_pages() {
     assert!(one.query_by_label("Stamp over Page Edges").is_none());
 }
 
+/// Presses the button `name` of the tile `tile`, whose buttons show while the pointer is on it.
+fn act(h: &mut App, tile: &str, name: &str) {
+    let place = h.get_by_label(tile).rect().center();
+    h.hover_at(place);
+    h.run_steps(3);
+    h.get_by_label(name).click();
+    h.run_steps(3);
+}
+
 /// Signatures and Seals: another name and size, another one first, and gone.
 #[test]
 fn kept_signatures_and_seals_can_be_named_sized_and_thrown_away() {
@@ -257,11 +270,9 @@ fn kept_signatures_and_seals_can_be_named_sized_and_thrown_away() {
     assert!(h.execute("sign.kept"));
     h.run_steps(3);
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Signatures and Seals");
-    h.get_by_label("Use company 2 first").click();
-    h.run_steps(3);
+    act(&mut h, "company 2, 42 × 42 mm", "Use company 2 first");
     assert!(h.state().custom_stamps[1].first && !h.state().custom_stamps[0].first);
-    h.get_by_label("Change company…").click();
-    h.run_steps(3);
+    act(&mut h, "company, 42 × 42 mm", "Change company…");
     h.get_by_label("Name").click();
     h.run_steps(1);
     crate::support::input::press_command(&mut h, egui::Key::A, Default::default());
@@ -270,21 +281,18 @@ fn kept_signatures_and_seals_can_be_named_sized_and_thrown_away() {
     h.get_by_label("OK").click();
     h.run_steps(3);
     assert_eq!(h.state().custom_stamps[0].name, "Contract seal");
-    h.get_by_label("Delete company 2").click();
-    h.run_steps(3);
+    act(&mut h, "company 2, 42 × 42 mm · Used first", "Delete company 2");
     assert_eq!(h.state().custom_stamps.len(), 1);
     assert!(h.state().custom_stamps[0].first, "the one left is used first");
-    h.get_by_label("Use Ada first").click();
-    h.run_steps(3);
+    act(&mut h, "Ada", "Use Ada first");
     assert_eq!(h.state().signature, Some(SavedSignature::Typed("Ada".into())));
-    h.get_by_label("Delete Ada").click();
-    h.run_steps(3);
+    act(&mut h, "Ada, Used first", "Delete Ada");
     assert_eq!(h.state().signature, Some(SavedSignature::Typed("A. Lovelace".into())));
     let mut again = crate::support::apps::new_app();
     again.apply_settings(&h.state().settings_snapshot());
     assert_eq!((again.kept_signatures.len(), &again.signature), (1, &h.state().signature));
     // One click takes it in hand.
-    h.get_by_label("A. Lovelace").click();
+    h.get_by_label("A. Lovelace, Used first").click();
     h.run_steps(3);
     assert_eq!(h.state().quick_tool, QuickTool::Fill(FillTool::Signature));
     assert!(h.query_by_label("Signatures and Seals").is_none(), "the window makes way");
@@ -369,14 +377,14 @@ fn a_dragged_picture_lines_up() {
     h.run_steps(4);
     let rect = |h: &App, i: usize| h.state().session.get(h.state().views[0].id).unwrap().page_images(0)[i].rect;
     // Dragged away from the middle, and back to 2 points beside it.
-    let from = at(&h, 0, 150.0, 200.0);
-    drag_between(&mut h, from, from + vec2(-90.0, -120.0), 6, Default::default(), crate::support::input::Button::Primary);
+    let (from, to) = (at(&h, 0, 150.0, 200.0), at(&h, 0, 90.0, 120.0));
+    drag_between(&mut h, from, to, 6, Default::default(), crate::support::input::Button::Primary);
     h.run_steps(6);
     settle(&mut h);
     let away = rect(&h, 0);
     assert!((away[0] - 40.0).abs() < 4.0, "{away:?}");
-    let from = at(&h, 0, 90.0, 120.0);
-    drag_between(&mut h, from, from + vec2(93.0, 60.0), 8, Default::default(), crate::support::input::Button::Primary);
+    let (from, to) = (at(&h, 0, 90.0, 120.0), at(&h, 0, 152.0, 160.0));
+    drag_between(&mut h, from, to, 8, Default::default(), crate::support::input::Button::Primary);
     h.run_steps(6);
     settle(&mut h);
     let back = rect(&h, 0);

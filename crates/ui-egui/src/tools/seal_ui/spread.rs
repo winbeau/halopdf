@@ -394,7 +394,7 @@ impl Spread {
                 notes
             }
             Way::Edges => {
-                let widest = strips.iter().map(|s| (s.place[2] - s.place[0]) / MM).fold(0.0, f64::max);
+                let widest = strips.iter().map(|s| size.0 / s.parts as f64 / MM).fold(0.0, f64::max);
                 let width = format!("{widest:.1}");
                 let mut notes = vec![say("Laid like a fan, the pages show the whole seal. Each page holds only its strip.", &[])];
                 notes.push(if count > 1 {
