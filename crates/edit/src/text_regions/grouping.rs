@@ -456,28 +456,32 @@ fn decor_of(block: &TextBlock, lines: &[TextLine]) -> Vec<(std::ops::Range<usize
     decor::ranges(&block.editor_text, &each)
 }
 
-/// Where the paragraph's text wraps ([`TextBlock::wraps`]): after a row with no room left for the first word of the next.
+/// Where the paragraph's text wraps ([`TextBlock::wraps`]): after every row but one that ends early, with room left for the
+/// first word of the next, or before one that is indented. A row an edit made a little shorter still goes on.
 /// [`break_gap`] is stricter, since a break it takes for a wrap is lost when the paragraph is laid out again.
 fn wraps_of(block: &TextBlock, lines: &[TextLine]) -> Vec<usize> {
+    /// How much of the column a row leaves free that ends early.
+    const EARLY: f64 = 0.25;
     let rows: Vec<&str> = block.editor_text.split('\n').collect();
-    if rows.len() != block.rows.len() {
+    let boxes: Vec<[f64; 4]> = block.rows.iter().filter_map(|row| frame_row_rect(row, lines)).collect();
+    if rows.len() != block.rows.len() || rows.len() != boxes.len() {
         return Vec::new();
     }
-    let boxes: Vec<[f64; 4]> = block.rows.iter().filter_map(|row| frame_row_rect(row, lines)).collect();
     let width = |r: &[f64; 4]| r[2] - r[0];
     let column = boxes.iter().map(width).fold(0.0, f64::max);
     let mut at = 0usize;
     let mut out = Vec::new();
-    for (r, (text, next)) in rows.iter().zip(rows.iter().skip(1)).enumerate() {
+    for (r, ((text, next), pair)) in rows.iter().zip(rows.iter().skip(1)).zip(boxes.windows(2)).enumerate() {
         at = at.saturating_add(text.len());
         let first = block.rows.get(r + 1).and_then(|row| row.first()).and_then(|i| lines.get(*i));
-        if let (Some(own), Some(below), Some(line)) = (boxes.get(r), boxes.get(r + 1), first) {
-            let word = next.split_whitespace().next().unwrap_or_default();
-            let piece = crate::linebreak::pieces(word).first().map_or(0, |piece| piece.chars().count());
-            let need = width(below) * piece as f64 / next.trim().chars().count().max(1) as f64;
-            // Two rows can end apart by a mark that may not start the next one.
-            let space = if word.chars().count() == piece { 0.25 } else { 1.0 } * line.size;
-            if line.soft_break || need + space > column - width(own) {
+        if let ([own, below], Some(line)) = (pair, first) {
+            // As much of the next row's first word as may stand at the end of a row alone.
+            let piece = next.split_whitespace().next().and_then(|word| crate::linebreak::pieces(word).first().map(|piece| piece.chars().count()));
+            let need = width(below) * piece.unwrap_or(0) as f64 / next.trim().chars().count().max(1) as f64;
+            let free = column - width(own);
+            let centred = (own[0] + own[2] - below[0] - below[2]).abs() < line.size && (own[0] - below[0]).abs() > line.size;
+            let early = free > need + 0.25 * line.size && (free > EARLY * column || below[0] - own[0] > line.size);
+            if line.soft_break || centred || !early {
                 out.push(at);
             }
         }

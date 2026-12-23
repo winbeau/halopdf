@@ -794,6 +794,18 @@ fn is_blank(shown: Option<&str>, space_code: bool) -> bool {
     }
 }
 
+/// Where the characters of a run are, when they are asked for ([`Carry::cells`]).
+struct Cells(Option<Vec<(f64, f64)>>);
+
+impl Cells {
+    /// The characters of `text`, all drawn from `at` on over `wide`.
+    fn put(&mut self, text: &str, at: f64, wide: f64) {
+        if let Some(cells) = &mut self.0 {
+            cells.extend(text.chars().map(|_| (at, at + wide)));
+        }
+    }
+}
+
 fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), EditError> {
     let ts = &mut *state.ts;
     let tm = &mut *state.tm;
@@ -836,7 +848,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
     // the next glyph continues the last word.
     let mut words: Vec<(f64, f64)> = Vec::new();
     let mut in_word = false;
-    let mut cells: Vec<(f64, f64)> = Vec::new();
+    let mut cells = Cells(carry.cells.then(Vec::new));
     // Whether the text ends in a space read from a gap rather than from a glyph. The run just
     // before may have ended in one: a justified line can be split over `TJ` and `Tj`.
     let mut gap_space = std::mem::take(&mut carry.gap_space);
@@ -863,10 +875,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
                                 .checked_sub(t.len())
                                 .ok_or_else(|| EditError::Invalid("the page's text is too large to read".into()))?;
                             text.push_str(t);
-                            if carry.cells {
-                                let end = x_text + m.width(code) * ts.size * ts.scale;
-                                cells.extend(t.chars().map(|_| (x_text, end)));
-                            }
+                            cells.put(t, x_text, m.width(code) * ts.size * ts.scale);
                         }
                         None => decodable = false,
                     }
@@ -920,9 +929,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
                     if dx - tracking > (ts.size * ts.scale).abs() * 0.2 && !text.ends_with(' ') {
                         text.push(' ');
                         gap_space = true;
-                        if carry.cells {
-                            cells.push((x_text, x_text + dx));
-                        }
+                        cells.put(" ", x_text, dx);
                     }
                     // Tracking and kerning keep a word together; a larger jump
                     // ends it (whatever the sign of the size or `Tz`).
@@ -1018,7 +1025,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         hard_break: state.hard_break,
         soft_gap: state.soft_gap,
         edited: marked.edited.last().copied().flatten(),
-        cells,
+        cells: cells.0.unwrap_or_default(),
         decor: Vec::new(),
         marks: Vec::new(),
     });

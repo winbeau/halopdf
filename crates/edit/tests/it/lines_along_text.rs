@@ -168,6 +168,9 @@ fn a_change_of_the_text_takes_its_line_along() {
     }
 }
 
+/// A change of the format, for the document as it is.
+type Restyle<'a> = dyn Fn(&Document) -> BlockStyle + 'a;
+
 /// Every other change of the format keeps the lines: those that lay the row out again, and those that lay out the whole
 /// paragraph.
 #[test]
@@ -176,7 +179,7 @@ fn a_change_of_the_format_keeps_the_lines() {
         |doc: &Document, range: RangeStyle| BlockStyle { ranges: vec![RangeStyle { range: find(doc, "Monday and"), ..range }], ..Default::default() };
     for kind in [UNDERLINE, STRIKE, BOTH] {
         let lines = if kind == BOTH { 2 } else { 1 };
-        let styles: [(&str, &dyn Fn(&Document) -> BlockStyle); 7] = [
+        let styles: [(&str, &Restyle); 7] = [
             ("bold", &|doc| word(doc, RangeStyle { bold: Some(true), ..Default::default() })),
             ("size", &|doc| word(doc, RangeStyle { size: Some(14.0), ..Default::default() })),
             ("colour", &|doc| word(doc, RangeStyle { color: Some([1.0, 0.0, 0.0]), ..Default::default() })),
