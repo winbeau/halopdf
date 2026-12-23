@@ -373,3 +373,54 @@ fn home_with_two_hundred_recent_files_draws_and_reports_its_frame_time() {
     println!("home, 200 recent files: median {:?}, slowest {:?}", times[30], times[59]);
     assert_eq!(rows(&h).len(), 200);
 }
+
+#[test]
+fn the_menu_key_opens_a_rows_menu_and_delete_takes_the_row_off() {
+    let mut h = harness(three);
+    press(&mut h, egui::Key::ArrowDown);
+    h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F10);
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::MenuItem, "Copy path");
+    press(&mut h, egui::Key::Escape);
+    press(&mut h, egui::Key::Delete);
+    assert_eq!(names(h.state()), ["beta.pdf", "gamma.pdf"]);
+}
+
+#[test]
+fn a_double_click_on_the_pages_empty_room_asks_for_a_file() {
+    let (dir, files) = on_disk("room", &["picked.pdf"]);
+    let picked = craft::host::Picked::Paths(vec![std::path::PathBuf::from(&files[0].path)]);
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 1100.0)).build_eframe(move |cc| {
+        support::install_runtime(&cc.egui_ctx);
+        let scripted = std::sync::Arc::new(craft::host::ScriptedFiles::answering([picked]));
+        let mut app = support::test_app(support::host_with(std::sync::Arc::new(craft::host::InlineJobs), scripted));
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.recent = vec![file("other.pdf", 1)];
+        app
+    });
+    h.run_steps(4);
+    double_click(&mut h, egui::pos2(700.0, 900.0));
+    support::wait_until(&mut h, "the picked file", |app| app.views.len() == 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_folder_heading_folds_and_unpins_by_key() {
+    let (dir, _) = on_disk("folder-keys", &["scan.pdf"]);
+    let folder = dir.to_string_lossy().into_owned();
+    let pin = folder.clone();
+    let mut h = harness(move |app| {
+        app.pin_folder(&pin);
+    });
+    h.run_steps(5);
+    let name = halopdf_ui_egui::folders_ui::folder_name(&folder);
+    h.get_by_role_and_label(Role::Button, &format!("Collapse {name}")).focus();
+    h.run_steps(2);
+    press(&mut h, egui::Key::ArrowLeft);
+    assert_eq!(h.state().pinned.collapsed, std::slice::from_ref(&folder));
+    press(&mut h, egui::Key::ArrowRight);
+    assert!(h.state().pinned.collapsed.is_empty());
+    press(&mut h, egui::Key::Delete);
+    assert!(h.state().pinned.folders.is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}

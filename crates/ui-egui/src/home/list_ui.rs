@@ -2,8 +2,8 @@
 
 use craft::i18n::TimeZone;
 use craft::ui::buttons::Button;
-use craft::ui::contract::overlay::Trigger;
-use craft::ui::contract::{Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::overlay::{Anchor, Trigger};
+use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::menu::{Menu, MenuItem};
 use egui::{CornerRadius, Id, Rect, Sense, Stroke, Ui, WidgetInfo, pos2, vec2};
 
@@ -214,6 +214,11 @@ impl Page<'_> {
                 m.set_focus_lock_filter(id, egui::EventFilter { vertical_arrows: true, escape: filtering, ..Default::default() });
             });
         }
+        // The menu key's chord opens the focused row's menu, as a right click does.
+        if response.has_focus() && ui.input_mut(|i| i.consume_key(egui::Modifiers::SHIFT, egui::Key::F10)) {
+            self.state.menu_for = Some(file.path.clone());
+            self.state.selected = Some(Pick::File(file.path.clone()));
+        }
         if response.clicked() || response.secondary_clicked() {
             self.state.selected = Some(Pick::File(file.path.clone()));
             response.request_focus();
@@ -307,9 +312,14 @@ impl Page<'_> {
         if let Some(more) = more {
             menu = menu.opened_by(more, Trigger::Click);
         }
+        let by_key = self.state.menu_for.as_deref() == Some(file.path.as_str());
+        let mut open = true;
+        if by_key {
+            menu = menu.anchor(Anchor::Rect(row.rect)).open(Bind::bound(&mut open));
+        }
         let recent_tab = self.state.tab == HomeTab::Recent;
         let asked = &mut self.asked;
-        ui.push_id(("home-menu", &file.path), |ui| {
+        let shown = ui.push_id(("home-menu", &file.path), |ui| {
             menu.show(ui, |ui, _| {
                 let mut item = |ui: &mut Ui, label: &'static str, ask: Asked| {
                     if MenuItem::new(label.to_owned()).show(ui).ran {
@@ -329,8 +339,14 @@ impl Page<'_> {
                 if recent_tab {
                     item(ui, tl!("Clear recent files"), Asked::ClearRecent);
                 }
-            });
+            })
         });
+        let closed = shown.inner.output.closed.is_some();
+        if by_key && (!open || closed) {
+            self.state.menu_for = None;
+            // Back to the row it was opened from.
+            self.state.focus_selected = true;
+        }
     }
 
     /// The pinned folders: each a heading that folds, then its newest PDFs.
@@ -409,8 +425,15 @@ impl Page<'_> {
         if response.clicked() {
             self.asked.push(Asked::Fold(folder.to_owned()));
         }
-        if response.has_focus() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
-            self.asked.push(Asked::Unpin(folder.to_owned()));
+        // Delete unpins; Left folds the folder and Right opens it, as in any list of folding headings.
+        if response.has_focus() {
+            ui.memory_mut(|m| m.set_focus_lock_filter(id, egui::EventFilter { horizontal_arrows: true, ..Default::default() }));
+            let pressed = |key| ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key));
+            if pressed(egui::Key::Delete) {
+                self.asked.push(Asked::Unpin(folder.to_owned()));
+            } else if (!collapsed && pressed(egui::Key::ArrowLeft)) || (collapsed && pressed(egui::Key::ArrowRight)) {
+                self.asked.push(Asked::Fold(folder.to_owned()));
+            }
         }
         let response = response.on_hover_text(folder);
         let asked = &mut self.asked;

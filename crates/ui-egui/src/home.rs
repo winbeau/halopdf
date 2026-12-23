@@ -72,6 +72,8 @@ pub struct HomeState {
     pub(crate) back: Option<u64>,
     /// The notices with a button that are showing.
     pub(crate) notices: Vec<(ToastId, NoticeAction)>,
+    /// The file whose menu the keyboard opened.
+    menu_for: Option<String>,
     /// The selected thing is to take the focus.
     pub(crate) focus_selected: bool,
     /// The widgets of the page that keys act on, as the last pass drew them.
