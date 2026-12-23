@@ -54,7 +54,6 @@ published (`gh workflow run release.yml --ref <branch>`).
 | Flatpak x86_64 | `halopdf-<v>-linux-x86_64.flatpak` | `ubuntu-24.04` (repackages the Linux tarball) |
 | Flatpak aarch64 | `halopdf-<v>-linux-aarch64.flatpak` | `ubuntu-24.04-arm` (repackages the Linux tarball) |
 | FreeBSD 15.1+ x86_64 | `halopdf-<v>-freebsd-x86_64.tar.gz` | FreeBSD VM on `ubuntu-latest` |
-| Web | `halopdf-web-<v>.zip` (a static site; see [`packaging/web/README.md`](../packaging/web/README.md)) | `ubuntu-latest` |
 
 The ARM64 Windows build is cross-compiled on the x64 runner, so signing and WiX work as for the
 other Windows builds; `.github/workflows/windows-arm64.yml` installs and runs it on ARM64 hardware.
@@ -218,12 +217,6 @@ GitHub has no FreeBSD runners, so the `freebsd` job runs `packaging/freebsd/pack
 15.1 VM (shared 15.1-STABLE target) with the packages from `.github/workflows/freebsd.yml`. The tarball is a `/usr/local`-style tree
 with the same desktop entry, metainfo and icons as Linux. FreeBSD has no code signing for loose
 binaries; check the tarball against `SHA256SUMS.txt`.
-
-### Web
-
-`packaging/web/package.sh` runs `trunk build --release` in `apps/halopdf-web` and zips the site
-with sample `_headers` and `.htaccess` files. Hosting (MIME types, compression, caching, iframes) is
-covered in [`packaging/web/README.md`](../packaging/web/README.md).
 
 ## Secrets
 

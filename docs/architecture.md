@@ -16,7 +16,6 @@ handwritten JS/TS, in the product or the build.
 | Binary | What it is |
 |---|---|
 | `apps/halopdf` | The desktop app (macOS, Windows, Linux, FreeBSD): eframe/egui on wgpu, single instance, Apple events |
-| `apps/halopdf-web` | The same egui shell compiled to WebAssembly |
 
 ## Layers
 
