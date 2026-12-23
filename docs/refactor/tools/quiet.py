@@ -17,13 +17,17 @@ A shell line (`sh -c`) that calls cargo queues as a build. Commands that compile
 import fcntl, os, re, shutil, subprocess, sys, time
 
 sys.dont_write_bytecode = True
+TREE = "/Users/winbeau/Developer/tools/halopdf"
+MAIN = TREE + "/docs/refactor/tools/quiet.py"
+if os.path.realpath(__file__) != MAIN and os.path.isfile(MAIN):
+    os.execv(sys.executable, [sys.executable, MAIN, *sys.argv[1:]])  # one queue, so one version of its rules
 import snapshot
 
-TREE = "/Users/winbeau/Developer/tools/halopdf"
 OWN = ("crates/", "apps/", "xtask/")
 FULL = os.cpu_count()  # jobs while nobody uses the computer
 BUILDS = 2  # builds at a time
 FLOOR = 8e9  # bytes of free disk a build must leave
+ROOMY = 20e9  # with less free, no incremental data is kept: about 1 GB for each way ui-egui is built, in each worktree
 
 
 def out(*a):
@@ -74,12 +78,12 @@ def workers(slot, present):
 
 
 def prune():
-    """Delete incremental data no build used for three hours, or for 15 minutes when less than 20 GB is free: `check`,
+    """Delete incremental data no build used for three hours, or for two minutes when the disk isn't roomy: `check`,
     `clippy` and `test` each keep their own, about 1 GB each for ui-egui, and old copies would fill the disk. A pruned
     crate just builds once without it."""
     top = out("git", "rev-parse", "--show-toplevel").strip()
     inc = f"{top}/target/debug/incremental"
-    idle = 3 * 3600 if shutil.disk_usage(TREE).free > 20e9 else 15 * 60
+    idle = 3 * 3600 if shutil.disk_usage(TREE).free > ROOMY else 2 * 60
     if top and os.path.isdir(inc):
         for name in os.listdir(inc):
             path = f"{inc}/{name}"
@@ -252,6 +256,8 @@ def run(slot, cmd):
                    CRAFT_FONTS_DIR=TREE + "/craft-fonts", HALOPDF_MODELS=TREE + "/assets/models",
                    CRAFT_I18N_DIR=os.path.dirname(TREE) + "/craft-i18n")
         env.pop("CARGO_INCREMENTAL", None)  # Cargo.toml decides: our crates incremental, dependencies not
+        if shutil.disk_usage(TREE).free < ROOMY:
+            env["CARGO_INCREMENTAL"] = "0"
         rc = subprocess.run(["nice", "-n", "10", *cmd], env=env).returncode
     finally:
         for lock in locks:
@@ -279,11 +285,23 @@ def unified(cmd):
     return [*ours, "-p", "halopdf-build-unify", *cmd[end:]]
 
 
+def tests_only(cmd):
+    """While the disk isn't roomy, `cargo test -p` of whole packages leaves out the examples it would also build: ui-egui
+    has six of 300 MB each. `--tests` still runs the unit tests and all of tests/; the documentation's run in full runs."""
+    end = cmd.index("--") if "--" in cmd else len(cmd)
+    ours = cmd[:end]
+    chosen = ("--lib", "--bin", "--test", "--example", "--bench", "--doc", "--all-targets", "--workspace", "--all")
+    if ours[:2] != ["cargo", "test"] or any(a.split("=")[0].startswith(chosen) for a in ours) or shutil.disk_usage(TREE).free >= ROOMY:
+        return cmd
+    print("quiet: little disk space, so --tests: no examples, no documentation tests", file=sys.stderr)
+    return [*ours, "--tests", *cmd[end:]]
+
+
 cmd = sys.argv[1:]
 LIGHT = {"fmt", "tree", "metadata", "fetch", "--version"}
 if os.environ.get("HALO_QUIET") or (cmd[0] == "cargo" and cmd[1] in LIGHT):
     os.execvp(cmd[0], cmd)
-cmd = unified(cmd)
+cmd = tests_only(unified(cmd))
 if cmd[:2] == ["cargo", "test"] and "--no-run" not in cmd:
     build = cmd[: cmd.index("--")] if "--" in cmd else cmd
     sys.exit(run("build", [*build, "--no-run"]) or run("test", cmd))
