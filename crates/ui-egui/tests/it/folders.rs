@@ -121,6 +121,19 @@ fn a_pinned_folder_lists_its_newest_pdfs_on_home() {
     assert!(s.h.query_by_label_contains(".hidden.pdf").is_none());
 }
 
+/// A folder's row says when its file was changed, counted from now, not from 1970.
+#[test]
+fn a_folder_row_says_when_its_file_was_changed() {
+    let dir = TempFolder::new("changed");
+    dir.file("today.pdf", FIXTURE, Duration::from_secs(5));
+    let folder = dir.path();
+    let mut s = plain(move |app| {
+        app.pin_folder(&folder);
+    });
+    s.settle();
+    s.h.get_by_label_contains(", Just now · ");
+}
+
 #[test]
 fn double_clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
     let dir = TempFolder::new("open");

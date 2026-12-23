@@ -47,6 +47,7 @@ pub(super) fn files(app: &HaloPdfApp, page: &Page<'_>) -> Vec<Row> {
     let home = user_home();
     let filter = page.state.filter.as_str();
     let listed = |path: &str| app.recent.iter().find(|file| file.path == path);
+    let now = unix_now();
     if page.state.tab == HomeTab::Folders {
         let mut rows = Vec::new();
         for folder in &app.pinned.folders {
@@ -57,8 +58,9 @@ pub(super) fn files(app: &HaloPdfApp, page: &Page<'_>) -> Vec<Row> {
             let found = listing.files.iter().filter(|file| matches(filter, &file.name, &under));
             for file in found.take(if all { usize::MAX } else { PINNED_FILES_SHOWN }) {
                 let size = human_size(usize::try_from(file.size).unwrap_or(usize::MAX));
-                let end = match file.modified.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()) {
-                    Some(at) => format!("{} · {size}", page.env.relative_age(at.as_secs(), craft::i18n::AgeStyle::Short)),
+                let changed = file.modified.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).and_then(|d| i64::try_from(d.as_secs()).ok());
+                let end = match changed {
+                    Some(at) => format!("{} · {size}", when_text(at, now, TimeZone::Local)),
                     None => size,
                 };
                 rows.push(Row {
@@ -79,7 +81,6 @@ pub(super) fn files(app: &HaloPdfApp, page: &Page<'_>) -> Vec<Row> {
     let favourites = page.state.tab == HomeTab::Favourites;
     let mut shown: Vec<&RecentFile> = app.recent.iter().filter(|file| if favourites { file.favorite } else { !never_opened(file) }).collect();
     shown.sort_by(|a, b| compare(a, b, page.state.sort, &collator));
-    let now = unix_now();
     shown
         .into_iter()
         .filter_map(|file| {

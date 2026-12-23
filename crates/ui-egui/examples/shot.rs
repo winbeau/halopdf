@@ -6,6 +6,9 @@
 //! `--run <command>` runs a command after the options (`--run print.dialog`), and `--open <name>` then presses the button of
 //! that accessible name, to show the menu it opens; `--hover <name>` rests the pointer on it, to show its tooltip. Before that `--click <x>,<y>` clicks the first page there (points from
 //! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. `--width N` downscales the image to N pixels wide (README screenshots). Any other
+//! Home: `--recent <path>` puts a file on the Recent list (repeatable, newest first; it need not exist),
+//! `--favourite <path>` one marked as a favourite, `--pin-folder <folder>` pins a folder and `--pin-tool <id>` a tool,
+//! `--home-tab favourites|folders` shows that list, and `--over <name>` rests the pointer on the row whose name starts so.
 //! `--key value` pair is passed to `HaloPdfApp::set_option`
 //! (the same verbs as the desktop app's command-line flags and the future control channel).
 //! `--ocr-verify on` ignores any file and instead builds a synthetic scanned page, recognizes
@@ -16,7 +19,7 @@ use std::time::{Duration, Instant};
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use halopdf_engine::ocr::{MergeStrategy, OcrSettings};
 use halopdf_engine::{Session, export};
 use halopdf_ui_egui::HaloPdfApp;
@@ -80,8 +83,10 @@ fn main() -> Result<(), String> {
     // `--click <x>,<y>`: a place of the first page that is clicked, and `--tab <name>`: the tab then brought to the front.
     let mut click: Option<egui::Vec2> = None;
     let mut tab: Option<String> = None;
-    // `--recent <path>`: a file on Home's Recent list (repeatable; it need not exist).
-    let mut recent: Vec<String> = Vec::new();
+    // Home: the files of the Recent list with whether each is a favourite, what is pinned, the list in front and the
+    // row under the pointer.
+    let mut recent: Vec<(String, bool)> = Vec::new();
+    let (mut folders, mut tools, mut home_tab, mut over) = (Vec::new(), Vec::new(), None, None);
     while let Some(a) = args.next() {
         match a.strip_prefix("--") {
             Some("size") => {
@@ -101,7 +106,12 @@ fn main() -> Result<(), String> {
                 let (x, y) = v.split_once(',').ok_or("--click x,y")?;
                 click = Some(egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?));
             }
-            Some("recent") => recent.push(args.next().unwrap_or_default()),
+            Some("recent") => recent.push((args.next().unwrap_or_default(), false)),
+            Some("favourite") => recent.push((args.next().unwrap_or_default(), true)),
+            Some("pin-folder") => folders.push(args.next().unwrap_or_default()),
+            Some("pin-tool") => tools.push(args.next().unwrap_or_default()),
+            Some("home-tab") => home_tab = args.next(),
+            Some("over") => over = args.next(),
             Some(k) => opts.push((k.to_string(), args.next().unwrap_or_default())),
             None => files.push(a),
         }
@@ -133,9 +143,25 @@ fn main() -> Result<(), String> {
                 eprintln!("shot: --{k} {v}: {e}");
             }
         }
-        for path in &recent {
+        for folder in &folders {
+            app.pin_folder(folder);
+        }
+        for tool in &tools {
+            app.pin_tool(tool);
+        }
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+        // Just now, hours, days, weeks and years ago, so that every way of writing a time shows.
+        let ago = [20, 3 * 3600, 86_400, 3 * 86_400, 20 * 86_400, 40 * 86_400, 400 * 86_400];
+        for (at, (path, favourite)) in recent.iter().enumerate() {
             let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            app.recent.push(halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0, ..Default::default() });
+            let opened = Some(now - ago[at.min(ago.len() - 1)] - at as i64);
+            let file = halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 3, size: 120_000, opened, favorite: *favourite };
+            app.recent.push(file);
+        }
+        match home_tab.as_deref() {
+            Some("favourites") => app.home.tab = halopdf_ui_egui::HomeTab::Favourites,
+            Some("folders") => app.home.tab = halopdf_ui_egui::HomeTab::Folders,
+            _ => app.home.tab = halopdf_ui_egui::HomeTab::Recent,
         }
         app
     });
@@ -187,6 +213,12 @@ fn main() -> Result<(), String> {
         let at = harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--hover {name}: no such button"))?.rect().center();
         harness.hover_at(at);
         harness.run_steps(30);
+    }
+    if let Some(name) = &over {
+        let row = harness.query_all_by_role(Role::ListItem).find(|row| row.accesskit_node().label().is_some_and(|l| l.starts_with(name)));
+        let at = row.ok_or_else(|| format!("--over {name}: no such row"))?.rect().left_center() + egui::vec2(60.0, 0.0);
+        harness.hover_at(at);
+        harness.run_steps(3);
     }
     let mut image = harness.render()?;
     if let Some(w) = width.filter(|w| *w < image.width()) {
