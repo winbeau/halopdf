@@ -143,7 +143,7 @@ impl Page<'_> {
         let height = self.tokens.size.control.md;
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let size = self.tokens.typography.caption.size;
-        let c = self.tokens.color.clone();
+        let c = self.tokens.color;
         let heads = [(RecentSort::Name, tl!("Name"), row.left() + 8.0), (RecentSort::Opened, tl!("Last opened"), row.right() - WHEN_WIDE)];
         for (sort, label, x) in heads {
             let selected = self.state.sort == sort;
@@ -221,10 +221,9 @@ impl Page<'_> {
         if response.double_clicked() {
             self.asked.push(Asked::Open(file.path.clone()));
         }
-        let hovered = ui.rect_contains_pointer(rect);
-        let actions = hovered || selected;
+        let actions = selected || ui.rect_contains_pointer(rect);
         if ui.is_rect_visible(rect) {
-            self.paint_row(ui, rect, at, file, selected, hovered, actions);
+            self.paint_row(ui, rect, at, file, selected);
             focus_ring(ui, &response, rect, radius(self.tokens.shape.radius.control), &self.tokens);
         }
 
@@ -257,7 +256,9 @@ impl Page<'_> {
         self.row_menu(ui, file, &response, more.as_ref());
     }
 
-    fn paint_row(&self, ui: &mut Ui, rect: Rect, at: usize, file: &Row, selected: bool, hovered: bool, actions: bool) {
+    fn paint_row(&self, ui: &mut Ui, rect: Rect, at: usize, file: &Row, selected: bool) {
+        let hovered = ui.rect_contains_pointer(rect);
+        let actions = selected || hovered;
         let c = &self.tokens.color;
         let corners = radius(self.tokens.shape.radius.control);
         let fill = if selected {
@@ -377,7 +378,7 @@ impl Page<'_> {
     fn folder_head(&mut self, app: &HaloPdfApp, ui: &mut Ui, folder: &str, name: &str) {
         let height = self.tokens.size.control.md + 8.0;
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
-        let c = self.tokens.color.clone();
+        let c = self.tokens.color;
         let collapsed = app.pinned.collapsed.iter().any(|f| f == folder);
         let id = Id::unique(("home-folder", folder));
         self.ids.push(id);

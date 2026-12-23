@@ -479,7 +479,7 @@ impl Page<'_> {
 
     fn tab(&mut self, ui: &mut Ui, at: egui::Pos2, height: f32, tab: HomeTab, label: &'static str) -> f32 {
         let selected = self.state.tab == tab;
-        let c = self.tokens.color.clone();
+        let c = self.tokens.color;
         let ink = color(if selected { c.text.normal } else { c.text.muted });
         let size = self.tokens.typography.title.size;
         let galley = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), ink));

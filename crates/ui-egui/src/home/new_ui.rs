@@ -102,7 +102,7 @@ impl Page<'_> {
     fn new_head(&mut self, ui: &mut Ui) {
         let height = self.tokens.size.control.md;
         let size = self.tokens.typography.title.size;
-        let c = self.tokens.color.clone();
+        let c = self.tokens.color;
         let words = ui.fonts_mut(|fonts| fonts.layout_no_wrap(tl!("New").to_owned(), font(size), color(c.text.normal)));
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let rect = Rect::from_min_size(row.min, vec2(words.size().x + 32.0, height));
@@ -161,7 +161,7 @@ impl Page<'_> {
             self.asked.push(Asked::Run(card));
         }
 
-        let c = self.tokens.color.clone();
+        let c = self.tokens.color;
         let page = Rect::from_min_size(pos2(rect.center().x - PAGE.x / 2.0, rect.top() + 2.0), PAGE);
         self.paint_page(ui, page);
         let side = if card == NewCard::More { 28.0 } else { 40.0 };
@@ -224,7 +224,7 @@ impl Page<'_> {
         }
         let height = self.tokens.size.control.md + 4.0;
         let size = self.tokens.typography.body.size;
-        let c = self.tokens.color.clone();
+        let c = self.tokens.color;
         let builder = egui::UiBuilder::new().accessibility_label(tl!("Pinned Tools").to_owned());
         ui.scope_builder(builder, |ui| {
             let list = ui.unique_id();

@@ -86,7 +86,8 @@ fn open_lines_up_with_the_document_tab_strip() {
     // the title bar.
     let h = harness(|app| app.quick_access.push("file.open".into()));
     // Home's own Open stands at its foot; the title bar's is the higher one.
-    let open = h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open").map(|b| b.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+    let open =
+        h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open").map(|b| b.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
     let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
     assert!((open.center().y - strip.center().y).abs() <= 1.0, "Open {open:?} is off the title bar {strip:?}");
 }
