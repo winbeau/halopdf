@@ -29,7 +29,7 @@ impl Line {
 }
 
 /// The tables `rules` draw around `blocks`, each with the blocks in it.
-pub(crate) fn drawn_tables(blocks: &[Block], rules: &[[f64; 4]]) -> Vec<(Table, Vec<usize>)> {
+pub(super) fn drawn_tables(blocks: &[Block], rules: &[[f64; 4]]) -> Vec<(Table, Vec<usize>)> {
     let usable = |r: &&[f64; 4]| r.iter().all(|v| v.is_finite()) && (r[2] - r[0] <= THICK) != (r[3] - r[1] <= THICK);
     let rules: Vec<[f64; 4]> = rules.iter().filter(usable).copied().collect();
     if rules.len() < 4 || rules.len() > MAX_RULES {

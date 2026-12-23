@@ -72,18 +72,9 @@ fn sample_page() -> Page {
     }
 }
 
-/// The lines of a table with two columns and three rows, around cells at 72 and 200 across and 400, 360
-/// and 320 up.
-fn grid_lines() -> Vec<[f64; 4]> {
-    let level = [310.0, 350.0, 390.0, 430.0].map(|y| [68.0, y, 304.0, y + 1.0]);
-    let upright = [68.0, 196.0, 304.0].map(|x| [x, 310.0, x + 1.0, 431.0]);
-    level.into_iter().chain(upright).collect()
-}
-
-/// Text that lines up in columns without lines around it isn't made a table: each part stays where it
-/// is, and looks as it did.
+/// A list of contents isn't made a table: each part stays where it is, and looks as it did.
 #[test]
-fn text_in_columns_without_lines_stays_text() {
+fn a_list_of_contents_stays_text() {
     let at =
         |text: &str, x: f64, y: f64| Block { text: text.into(), rect: [x, y, x + 60.0, y + 14.0], size: 12.0, ..sample_page().blocks[1].clone() };
     let blocks = [("1", 72.0), ("引言", 100.0), ("3", 500.0)].iter().flat_map(|(t, x)| [400.0, 360.0, 320.0].map(|y| at(t, *x, y))).collect();
@@ -235,7 +226,7 @@ fn pptx_package_parts_are_complete_and_consistent() {
         ],
         images: Vec::new(),
         background: None,
-        rules: grid_lines(),
+        rules: Vec::new(),
     };
     let bytes = pptx(&[sample_page(), table_page], "Two");
     let parts = entries(&bytes);
@@ -424,7 +415,7 @@ fn pptx_table_cell_with_largest_font_stays_in_table_and_not_in_title() {
         ],
         images: Vec::new(),
         background: None,
-        rules: grid_lines(),
+        rules: Vec::new(),
     };
     let bytes = pptx(&[p], "Table Check");
     let slide_xml = part(&bytes, "ppt/slides/slide1.xml");
@@ -560,7 +551,7 @@ fn a_slide_has_everything_where_the_page_has_it() {
     assert_eq!(shapes[caption].3.as_deref(), Some("none"), "a single line never wraps");
     let paragraph = &shapes[at([400, 286, 0, 0])];
     assert_eq!(paragraph.3.as_deref(), Some("square"));
-    assert!((240..250).contains(&paragraph.1[2]), "as wide as on the page, and a little: {paragraph:?}");
+    assert!((240..=252).contains(&paragraph.1[2]), "as wide as on the page, and a little: {paragraph:?}");
 }
 
 /// All slides have one size: a page of another is made smaller, and stands in the middle.

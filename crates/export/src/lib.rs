@@ -44,8 +44,8 @@ use flow::list_item;
 pub use flow::without_line_ends;
 pub use layout::{Block, Cell, Drawing, Drawn, Face, Image, Page, Step, Table};
 #[cfg(test)]
-use layout::{LOOKUP_STEPS, MAX_COLS, body_size, tables};
-pub(crate) use layout::{Run, flowing_paragraphs, line_layout, reading_order};
+use layout::{LOOKUP_STEPS, MAX_COLS, body_size};
+pub(crate) use layout::{Run, flowing_paragraphs, line_layout, reading_order, tables};
 
 #[cfg(test)]
 mod tests;

@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::as_docx::{image_mime, room_for};
-use crate::{Drawing, Drawn, Face, Image, Page, Run, Step, Table, hex};
+use crate::{Block, Drawing, Drawn, Face, Image, Page, Run, Step, Table, hex};
 use craft_pptx::table::{Cell, Table as DmlTable};
 use craft_pptx::text::{BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use craft_pptx::{
@@ -208,6 +208,13 @@ fn drawing_shape(id: u32, drawing: &Drawing, placing: &Placing) -> Option<Shape>
     })
 }
 
+/// Whether a table the page doesn't draw is a list of contents: each row ends with a page number, and
+/// they never go down. On a slide its text stays where it is, which looks the same without a grid.
+fn is_contents(t: &Table) -> bool {
+    let numbers: Option<Vec<u32>> = t.rows.iter().map(|row| row.last().and_then(|c| c.text.trim().parse().ok())).collect();
+    t.ruled.is_none() && numbers.is_some_and(|n| n.len() > 1 && n.is_sorted())
+}
+
 /// A DrawingML table shape with explicit cell borders, where the page has the table.
 fn pptx_table(shape_id: u32, t: &Table, placing: &Placing) -> Shape {
     let mut edges = t.cols.clone();
@@ -285,16 +292,14 @@ pub fn pptx_with_drawings(pages: &[Page], drawn: &[Drawn], title: &str) -> Vec<u
     let body = crate::layout::body_size(pages);
 
     for (slide_idx, p) in pages.iter().enumerate() {
-        // Text that merely lines up stays where it is, which looks the same without being a table.
-        let mut consumed = vec![false; p.blocks.len()];
-        let mut tables = Vec::new();
-        for (table, members) in crate::grid::drawn_tables(&p.blocks, &p.rules) {
-            for i in members {
-                if let Some(taken) = consumed.get_mut(i) {
-                    *taken = true;
-                }
-            }
-            tables.push(table);
+        let (tables, mut consumed) = crate::tables(&p.blocks, &p.rules);
+        let (contents, tables): (Vec<Table>, Vec<Table>) = tables.into_iter().partition(is_contents);
+        let within = |tables: &[Table], b: &Block| {
+            let (x, y) = ((b.rect[0] + b.rect[2]) / 2.0, (b.rect[1] + b.rect[3]) / 2.0);
+            tables.iter().any(|t| t.rect[0] <= x && x <= t.rect[2] && t.rect[1] <= y && y <= t.rect[3])
+        };
+        for (taken, b) in consumed.iter_mut().zip(&p.blocks) {
+            *taken &= !within(&contents, b) || within(&tables, b);
         }
         let title_idx = p
             .blocks
