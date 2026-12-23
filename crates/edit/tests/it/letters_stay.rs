@@ -41,7 +41,7 @@ fn table(tag: &[u8]) -> usize {
 }
 
 /// The number of `c`'s glyph.
-fn glyph_number(c: char) -> usize {
+pub(super) fn glyph_number(c: char) -> usize {
     let cmap = table(b"cmap");
     let sub = (0..u16_at(INTER, cmap + 2)).map(|i| cmap + u32_at(INTER, cmap + 4 + i * 8 + 4)).find(|at| u16_at(INTER, *at) == 4).unwrap();
     let (code, segments) = (u32::from(c) as usize, u16_at(INTER, sub + 6) / 2);
@@ -54,7 +54,7 @@ fn glyph_number(c: char) -> usize {
 }
 
 /// The font with nothing in the glyphs `chars` doesn't use.
-fn subset(chars: &str) -> Vec<u8> {
+pub(super) fn subset(chars: &str) -> Vec<u8> {
     let (glyf, loca, long) = (table(b"glyf"), table(b"loca"), u16_at(INTER, table(b"head") + 50) == 1);
     let count = u16_at(INTER, table(b"maxp") + 4);
     let start = |i: usize| if long { u32_at(INTER, loca + i * 4) } else { u16_at(INTER, loca + i * 2) * 2 };
@@ -394,11 +394,11 @@ fn letters_no_font_here_has_come_in_a_standard_one_and_the_rest_stays() {
     }
 }
 
-const CHILD: &str = "HALOPDF_TEST_LETTERS";
+pub(super) const CHILD: &str = "HALOPDF_TEST_LETTERS";
 
 /// What is installed is looked up once for the whole process, so each of these runs in one of its own,
 /// with a home folder that has the font under `name`.
-fn with_installed(name: &str) {
+pub(super) fn with_installed(name: &str, test: &str) {
     if !cfg!(target_os = "macos") {
         return;
     }
@@ -414,7 +414,7 @@ fn with_installed(name: &str) {
     }
     std::fs::write(home.join("Library/Fonts/test.ttf"), bytes).unwrap();
     let child = Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "letters_stay::in_a_process_with_the_font", "--nocapture"])
+        .args(["--exact", test, "--nocapture"])
         .env(CHILD, name)
         .env("HALOPDF_SYSTEM_FONTS", "1")
         .env("HOME", &home)
@@ -428,13 +428,13 @@ fn with_installed(name: &str) {
 
 #[test]
 fn letters_the_page_lacks_come_from_the_installed_font() {
-    with_installed("HalopdfTst-Rg");
+    with_installed("HalopdfTst-Rg", "letters_stay::in_a_process_with_the_font");
 }
 
 /// Not the page's font by its name, but the most like it of those installed.
 #[test]
 fn letters_the_page_lacks_come_from_the_installed_font_most_like_it() {
-    with_installed("Arial-Regular");
+    with_installed("Arial-Regular", "letters_stay::in_a_process_with_the_font");
 }
 
 /// The work of the two tests above; started by itself it has nothing to do.

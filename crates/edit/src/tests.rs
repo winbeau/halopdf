@@ -13684,16 +13684,18 @@ fn a_lone_row_aligns_across_the_column_it_sits_in() {
 #[test]
 fn a_justified_paragraph_from_the_editor_fills_its_rows() {
     let mut doc =
-        text_page("BT /F1 10 Tf 12 TL 100 700 Td (One two three four five six seven) Tj T* (eight nine ten eleven twelve) Tj T* (end) Tj ET");
+        text_page("BT /F1 10 Tf 12 TL 100 700 Td (One two three four five six seven) Tj T* (eight nine ten eleven twelve) Tj T* (thirteen) Tj ET");
     let block = text::text_blocks(&doc, 0).unwrap()[0].clone();
     assert_eq!(block.editor_text.matches('\n').count(), 2);
     let style = text::BlockStyle { align: Some(added::Align::Justify), family: Some((Family::Helvetica, true, false)), ..Default::default() };
     text::rewrite_block(&mut doc, 0, 0, Some(&block.editor_text), &style).unwrap();
     let lines = text::text_lines(&doc, 0).unwrap();
-    let row = |t: &str| lines.iter().find(|l| l.text.starts_with(t)).unwrap().rect;
-    let right = row("One")[2];
-    assert!((row("eight")[2] - right).abs() < 1.0, "the second row is stretched: {:?} vs {right}", row("eight"));
-    assert!(row("end")[2] < right - 20.0, "the last row isn't");
+    // The bold letters are wider, so the words are shared out among the rows anew.
+    assert_eq!(lines.iter().map(|l| l.text.trim()).collect::<Vec<_>>().join(" "), block.text);
+    let (last, full) = lines.split_last().unwrap();
+    let right = full[0].rect[2];
+    assert!(full.len() > 1 && full.iter().all(|l| (l.rect[2] - right).abs() < 1.0), "every other row is stretched: {full:?}");
+    assert!(last.rect[2] < right - 20.0, "the last row isn't");
 }
 
 /// An alignment for a row the draft doesn't have names no row: a one-row title given one for a

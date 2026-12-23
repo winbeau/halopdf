@@ -211,6 +211,108 @@ fn the_ribbon_shows_what_the_selected_letters_have() {
     assert_eq!(selected(&h), "Plain words");
 }
 
+/// Chinese letters in a font with no bold or italic become so in that font, at a press of the button for the selected letters
+/// and, with a caret only, for the paragraph. The button shows it, also in the saved file, and another press takes it off.
+#[test]
+fn chinese_letters_become_bold_and_italic_in_their_font() {
+    let fonts = |h: &App| {
+        let doc = &h.state().session.docs()[0];
+        let lines = doc.text_blocks(0).pop().unwrap().lines;
+        lines.iter().map(|i| doc.text_lines(0)[*i].base_font.clone()).collect::<std::collections::BTreeSet<_>>()
+    };
+    let text = |h: &App| h.state().session.docs()[0].text_blocks(0).pop().unwrap().editor_text;
+    for (name, bold) in [("Bold", true), ("Italic", false)] {
+        for word in ["编辑文档", ""] {
+            let mut h = harness();
+            let p = at(&h, MIXED_AT, 0.4, 0.0);
+            clicks(&mut h, p, 1);
+            if !word.is_empty() {
+                select(&mut h, word);
+            }
+            let before = depth(&h);
+            press(&mut h, name);
+            let case = format!("{name} {word:?}");
+            assert_eq!((on(&h, name), depth(&h)), (Toggled::True, before + 1), "{case}");
+            assert_eq!((fonts(&h).into_iter().collect::<Vec<_>>(), text(&h)), (vec!["Song".to_owned()], MIXED.to_owned()), "{case}");
+
+            let bytes = h.state().session.save_bytes(h.state().views[0].id).unwrap();
+            let ctx = h.ctx.clone();
+            h.state_mut().open_bytes(&ctx, "again.pdf", None, bytes.as_ref().clone()).unwrap();
+            h.run_steps(4);
+            let doc = &h.state().session.docs()[1];
+            let (block, lines) = (doc.text_blocks(0).pop().unwrap(), doc.text_lines(0));
+            let at = block.editor_text.find("编辑文档").unwrap();
+            let format = |range| {
+                let format = block.format_of(&lines, &block.editor_text, range);
+                if bold { format.bold } else { format.italic }
+            };
+            assert_eq!((format(at..at + "编辑文档".len()), format(0.."用".len())), (Some(true), Some(word.is_empty())), "{case}: in the saved file");
+
+            let mut h = harness();
+            clicks(&mut h, p, 1);
+            if !word.is_empty() {
+                select(&mut h, word);
+            }
+            press(&mut h, name);
+            press(&mut h, name);
+            assert_eq!((on(&h, name), text(&h)), (Toggled::False, MIXED.to_owned()), "{case}: taken off");
+        }
+    }
+}
+
+/// As many presses of "Decrease font size" as of "Increase font size" bring the rows of a paragraph back.
+#[test]
+fn as_many_presses_smaller_as_larger_bring_the_rows_back() {
+    let mut h = harness();
+    let rows = |h: &App| {
+        let doc = &h.state().session.docs()[0];
+        let block = doc.text_blocks(0).into_iter().find(|b| b.text.contains("paragraph")).unwrap();
+        (block.editor_text.split('\n').map(|row| row.trim().to_owned()).collect::<Vec<_>>(), block.rect.map(|v| (v * 10.0).round() as i64))
+    };
+    let was = rows(&h);
+    assert_eq!(was.0, ROWS);
+    let p = at(&h, ROWS_AT, 1.0, 1.0);
+    clicks(&mut h, p, 1);
+    select(&mut h, "second row");
+    for _ in 0..3 {
+        press(&mut h, "Increase font size");
+        assert!(rows(&h).0.iter().all(|row| row.split(' ').count() > 2), "no word is left on a row of its own: {:?}", rows(&h).0);
+    }
+    assert_ne!(rows(&h).0, ROWS);
+    for _ in 0..3 {
+        press(&mut h, "Decrease font size");
+    }
+    assert_eq!(rows(&h), was);
+    assert_eq!(selected(&h), "second row");
+}
+
+/// A paragraph that larger letters make run into the text below it says so, although each press changes the page at once and
+/// the paragraph on the page is over that text then. It doesn't once the letters are small enough again.
+#[test]
+fn a_paragraph_made_to_run_over_the_text_below_says_so() {
+    const NOTE: &str = "This text runs over the text below or beside it.";
+    let mut h = harness();
+    let p = at(&h, ROWS_AT, 1.0, 0.0);
+    clicks(&mut h, p, 1);
+    let lowest = |h: &App| {
+        let blocks = h.state().session.docs()[0].text_blocks(0);
+        blocks.into_iter().find(|b| b.text.contains("paragraph")).unwrap().rect[1]
+    };
+    // The top of the row of Chinese and Latin letters below.
+    let below = MIXED_AT.1 + MIXED_AT.2;
+    assert!(h.query_by_label(NOTE).is_none() && lowest(&h) > below);
+    for _ in 0..4 {
+        press(&mut h, "Increase font size");
+    }
+    assert!(lowest(&h) < MIXED_AT.1, "{} is over the row at {}", lowest(&h), MIXED_AT.1);
+    assert!(h.query_by_label(NOTE).is_some(), "the change is on the page, and the text is over other text");
+    for _ in 0..4 {
+        press(&mut h, "Decrease font size");
+    }
+    assert!(lowest(&h) > below);
+    assert!(h.query_by_label(NOTE).is_none(), "it fits again");
+}
+
 /// Strikethrough and underline are on and off with a press each, one step each, and are known again in the saved file.
 #[test]
 fn lines_along_the_text_come_and_go_and_are_known_again() {

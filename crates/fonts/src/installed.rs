@@ -36,6 +36,29 @@ pub fn stand_ins(source: &str, serif: bool, bold: bool) -> Vec<&'static Embedded
     faces_of(own_catalogue(), source, serif, bold)
 }
 
+/// Whether the fonts of these names are one family, in its weights and slants: `SimSun` and `SimSun,Bold`.
+pub fn same_family(a: &str, b: &str) -> bool {
+    let (a, b) = (Name::of(a), Name::of(b));
+    !a.family.is_empty() && a.family == b.family && a.rest == b.rest
+}
+
+/// The installed face of the family of the font `source` (a PostScript name, with or without a subset tag) that is bold or
+/// not, and italic or not. `None` before [`allow`], and when it isn't installed or a document may not carry it.
+pub fn in_style(source: &str, bold: bool, italic: bool) -> Option<&'static EmbeddedFace> {
+    if !ALLOWED.load(Ordering::Relaxed) {
+        return None;
+    }
+    style_of(own_catalogue(), source, bold, italic)
+}
+
+fn style_of(catalogue: &[Installed], source: &str, bold: bool, italic: bool) -> Option<&'static EmbeddedFace> {
+    let of_family = |f: &&Installed| {
+        let name = Name::of(&f.name);
+        name.bold == bold && name.italic == italic && same_family(&f.name, source)
+    };
+    catalogue.iter().filter(of_family).find_map(Installed::face)
+}
+
 fn own_catalogue() -> &'static [Installed] {
     static CATALOGUE: OnceLock<Vec<Installed>> = OnceLock::new();
     CATALOGUE.get_or_init(|| catalogue(&folders()))
@@ -616,6 +639,34 @@ mod tests {
         let folder = folder("rights", &[("a.ttf", font(2, "FZSSK--GBK1-0"))]);
         assert!(catalogue(std::slice::from_ref(&folder)).is_empty());
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_family_has_its_bold_and_its_italic() {
+        let folder = folder(
+            "family",
+            &[
+                ("a.ttf", font(8, "Mysng-SC-Ital")),
+                ("b.ttf", font(8, "Mysng-SC-Bold")),
+                ("c.ttf", font(2, "Other-SC-Bold")),
+                ("d.ttf", font(8, "Mysng-TC-Bold")),
+            ],
+        );
+        let found = catalogue(std::slice::from_ref(&folder));
+        let name = |source: &str, bold, italic| style_of(&found, source, bold, italic).map(|f| format!("{}-{}", f.family, f.style));
+        assert_eq!(name("ABCDEF+Mysng-SC-Regular", true, false).as_deref(), Some("Mysng-SC-Bold"));
+        assert_eq!(name("Mysng-SC", false, true).as_deref(), Some("Mysng-SC-Ital"));
+        assert_eq!(name("Mysng-SC-Regular", true, true), None, "neither is both");
+        assert_eq!(name("Mysng-SC-Regular", false, false), None);
+        assert_eq!(name("Other-SC-Regular", true, false), None, "a document may not carry it");
+        assert_eq!(name("", true, false), None);
+        std::fs::remove_dir_all(folder).unwrap();
+        for (a, b, same) in
+            [("SimSun", "ABCDEF+SimSun,Bold", true), ("STSongti-SC-Light", "STSongti-SC-Bold", false), ("Arial", "Tahoma-Bold", false)]
+        {
+            assert_eq!(same_family(a, b), same, "{a} {b}");
+        }
+        assert_eq!(in_style("STSongti-SC-Regular", true, false).map(|f| f.family), None, "nothing is looked for until it is allowed");
     }
 
     /// The font of some letters: the one of its name if it draws them the same, else the usual one that

@@ -1,6 +1,6 @@
 use super::layout::{Flow, along_baseline, arrange_flow, compatible, continues, from_upright, to_upright, union, unrolled};
 use super::{
-    Affine, BezPath, BlendMode, ClipPath, Context, Device, Glyph, GlyphDrawMode, HashMap, Image, InterpreterCache, InterpreterSettings,
+    Affine, BezPath, BlendMode, ClipPath, Context, Device, Glyph, GlyphDrawMode, HashMap, HashSet, Image, InterpreterCache, InterpreterSettings,
     InterpreterWarning, PageText, Paint, PathDrawMode, Pdf, Rect, Shape, SoftMask, TextFilter, TextGlyph, TransformExt, interpret_page,
 };
 
@@ -48,6 +48,8 @@ pub(super) struct TextDevice {
     actual_filtered: bool,
     actual_cropped: bool,
     partial_replacement: bool,
+    /// The text and the place of the first glyphs drawn, as many as `outlined.1` says: looked up for glyphs that are stroked.
+    outlined: (HashSet<(String, [u32; 4])>, usize),
 }
 
 /// An `/ActualText` replacement: the glyph standing for it in `TextDevice::glyphs` (none for an
@@ -229,6 +231,7 @@ impl TextDevice {
             actual_filtered: false,
             actual_cropped: false,
             partial_replacement: false,
+            outlined: (HashSet::new(), 0),
         }
     }
 
@@ -306,6 +309,15 @@ impl TextDevice {
         } else {
             self.painted.get_or_insert_with(|| Painted::new(transform)).add(seen);
         }
+    }
+
+    /// Whether the same text was drawn at exactly the same place.
+    fn is_drawn(&mut self, glyph: &TextGlyph) -> bool {
+        let place = |glyph: &TextGlyph| (glyph.text.clone(), glyph.rect.map(f32::to_bits));
+        let (drawn, seen) = &mut self.outlined;
+        drawn.extend(self.glyphs.iter().skip(*seen).map(|(_, _, glyph)| place(glyph)));
+        *seen = self.glyphs.len();
+        drawn.contains(&place(glyph))
     }
 
     /// Ends the page. Some producers draw text twice, the copy for an outline, shadow or
@@ -544,6 +556,11 @@ impl<'a> Device<'a> for TextDevice {
             quad: corners.map(|p| [p.x as f32, p.y as f32]),
             direction: direction.map(|d| d as f32),
         };
+        // Text that is filled and stroked (`2 Tr`, as Word makes bold letters) comes a whole run at a time, first filled and
+        // then stroked: the outline is around letters that are there already.
+        if matches!(mode, GlyphDrawMode::Stroke(_)) && self.actual.is_none() && self.is_drawn(&glyph) {
+            return;
+        }
         match &mut self.actual {
             Some((_, _, drawn)) => drawn.push((dir, direction, glyph)),
             None => self.glyphs.push((dir, direction, glyph)),

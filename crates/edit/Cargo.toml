@@ -28,4 +28,5 @@ icu_segmenter = { version = "2.3", default-features = false, features = ["compil
 [dev-dependencies]
 hayro-syntax = { workspace = true }
 halopdf-render = { workspace = true }
+halopdf-testkit = { workspace = true }
 proptest = { workspace = true }

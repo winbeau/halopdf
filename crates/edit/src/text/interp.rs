@@ -22,9 +22,63 @@ pub(super) struct TextState {
     /// The dash pattern and line cap in force (see [`Ts`]): compared, not restated.
     pub(super) dash: Dash,
     pub(super) line_cap: i64,
+    /// Whether its outline turns corners round, as one does that only makes letters bold: a sharp one would grow spikes.
+    pub(super) round: bool,
+}
+
+/// How far letters lean when a font has no italic of its own for them, by their height: 12 degrees.
+const LEAN: f64 = 0.2126;
+
+/// How far the letters drawn with `m` lean to the right, as a part of `m` alone: what its y axis takes along the x axis for
+/// each unit. `None` when they stand upright, or lean another way than italics do.
+pub(super) fn lean(m: &Matrix) -> Option<f64> {
+    let [a, b, c, d, _, _] = m.0;
+    let (along, across) = (a * a + b * b, (a * d - b * c).abs());
+    let by = c * a + d * b;
+    (0.1..=0.6).contains(&(by / across)).then(|| by / along)
+}
+
+/// How far letters drawn with `m`, which stand upright, are to lean to look italic, as [`lean`] tells it.
+pub(super) fn leaning(m: &Matrix) -> f64 {
+    let [a, b, c, d, _, _] = m.0;
+    LEAN * (a * d - b * c).abs() / (a * a + b * b)
+}
+
+/// `m` with its letters leaning `by` more, or less.
+pub(super) fn leant(m: &Matrix, by: f64) -> Matrix {
+    Matrix([1.0, 0.0, by, 1.0, 0.0, 0.0]).then(m)
+}
+
+/// `m` with letters that lean as italics do set upright.
+pub(super) fn straight(m: &Matrix) -> Matrix {
+    lean(m).map_or(*m, |by| leant(m, -by))
+}
+
+/// How thick the outline is that makes letters bold when a font has no bold of its own for them, in ems.
+pub(super) const OUTLINE: f64 = 0.035;
+
+/// How thick an outline of `width` is around letters set `size` large with `tm`, in ems, when it is there to make them bolder:
+/// a thin one in their own colour. Word writes its bold this way too, for the many Chinese fonts that have none.
+pub(super) fn thickness((stroke, fill): (&[Op], &[Op]), width: Option<f64>, tm: &Matrix, size: f64) -> Option<f64> {
+    let m = straight(tm);
+    let ems = width.unwrap_or(1.0) / (size.abs() * m.0[2].hypot(m.0[3]));
+    let own = super::decor::stroke_of(fill);
+    let black = [Op::new("G", vec![halopdf_content::num(0.0)])];
+    let stroke = if stroke.is_empty() { &black[..] } else { stroke };
+    let same = stroke.len() == own.len() && stroke.iter().zip(&own).all(|(a, b)| a.op == b.op && a.operands == b.operands);
+    (same && (0.008..=0.1).contains(&ems)).then_some(ems)
 }
 
 impl TextState {
+    /// Makes its letters bold by an outline as thick as `width`, in the colour they are filled with.
+    pub(super) fn thicken(&mut self, width: f64) {
+        self.render_mode = 2;
+        self.stroke = super::decor::stroke_of(&self.fill);
+        self.line_width = Some(width);
+        (self.dash, self.line_cap) = ((Vec::new(), 0.0), 0);
+        self.round = true;
+    }
+
     /// The state a page's content starts in (ISO 32000-2 §8.4.1, §9.3.1): what is in force on
     /// top of the page, after its content wrapped in `q`/`Q`.
     pub(crate) fn initial() -> Self {
@@ -42,6 +96,7 @@ impl TextState {
             ext_gstate: Vec::new(),
             dash: (Vec::new(), 0.0),
             line_cap: 0,
+            round: false,
         }
     }
 
@@ -60,6 +115,7 @@ impl TextState {
             ext_gstate: ts.ext_gstate.clone(),
             dash: ts.dash.clone(),
             line_cap: ts.line_cap,
+            round: false,
         }
     }
 
@@ -100,10 +156,44 @@ impl TextState {
         if reselected || width != current.line_width.unwrap_or(1.0) {
             v.push(Op::new("w", vec![n(width)]));
         }
+        if self.round {
+            if self.dash != current.dash {
+                v.push(Op::new("d", vec![Object::Array(Vec::new()), n(0.0)]));
+            }
+            v.push(Op::new("j", vec![Object::Int(1)]));
+        }
         if (0..=2).contains(&self.render_mode) && self.render_mode != current.render_mode {
             v.push(Op::new("Tr", vec![Object::Int(self.render_mode)]));
         }
         v
+    }
+
+    /// Operators that set this state after text shown in the state `before`, in the same text object. `None` when that takes a text object of its own: an ExtGState has no inverse, what
+    /// is painted with isn't set inside one, and letters set wider or further apart would read as one run with those before.
+    pub(super) fn after(&self, before: &TextState) -> Option<Vec<Op>> {
+        if self.ext_gstate != before.ext_gstate || !self.set_like(before) {
+            return None;
+        }
+        if self.round != before.round || !self.paint_ops(before, Matrix::IDENTITY.0).iter().all(|op| op.is("j")) {
+            return None;
+        }
+        let mut v = Vec::new();
+        if self.fill.is_empty() && !before.fill.is_empty() {
+            // The initial colour.
+            v.push(Op::new("g", vec![halopdf_content::num(0.0)]));
+        }
+        v.extend(self.ops());
+        Some(v)
+    }
+
+    /// Whether letters are set as close and as wide in both, but for what fitting them to a width makes of it.
+    fn set_like(&self, other: &TextState) -> bool {
+        let em = self.font.as_ref().map_or(1.0, |(_, size)| size.abs()) / 1000.0;
+        let near = |a: f64, b: f64| (a - b).abs() <= em.max(1e-6);
+        near(self.char_spacing, other.char_spacing)
+            && near(self.word_spacing, other.word_spacing)
+            && near(self.rise, other.rise)
+            && (self.scale - other.scale).abs() < 0.08
     }
 
     /// Operators that set this state (inside a text object).
@@ -492,6 +582,10 @@ pub(super) struct Shown {
     /// `/PCSoft` with no `/N` (a file saved before this was tracked, or by another writer),
     /// matching the single space a rejoin always used before #2529.
     pub(super) soft_gap: usize,
+    /// The `/W` either carried: how wide the row could have been, in ems of its first letters.
+    pub(super) row_width: Option<f64>,
+    /// The operator that opens the marker.
+    pub(super) break_op: Option<usize>,
     pub(super) edited: Option<usize>,
     /// Where each character of `text` starts and ends along the run (text space), when they were asked for
     /// ([`Carry::cells`]) and the glyphs say what the text is.
@@ -783,6 +877,8 @@ struct TextRunState<'a> {
     soft_break: bool,
     hard_break: bool,
     soft_gap: usize,
+    row_width: Option<f64>,
+    break_op: Option<usize>,
 }
 
 /// Whether a character that reads as `shown` leaves no ink. What it means comes before its code: a
@@ -835,6 +931,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
     };
     // Tc is already included in the pen advance; TJ may encode tracking instead.
     let tracking = if op.is("TJ") { tj_tracking(&pieces, &m, ts.size, ts.scale) } else { 0.0 };
+    let starts = *tm;
     let trm0 = tm.then(&ts.ctm);
     let start = trm0.apply(0.0, ts.rise);
     let mut text = String::new();
@@ -945,14 +1042,17 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
     let end = tm.then(&ts.ctm).apply(0.0, ts.rise);
     // The box from `a` to `b` along the run: from descent to ascent across it, or for
     // vertical text, the widest glyph's width centred on the pen.
+    // Letters that lean stick out of it as those of an italic font do.
+    let upright = straight(&trm0);
     let span = |a: f64, b: f64| match vertical {
         Some(_) => [trm0.apply(-half, ts.rise + a), trm0.apply(half, ts.rise + a), trm0.apply(-half, ts.rise + b), trm0.apply(half, ts.rise + b)],
-        None => [
-            trm0.apply(a, ts.rise + m.descent * ts.size),
-            trm0.apply(b, ts.rise + m.descent * ts.size),
-            trm0.apply(a, ts.rise + m.ascent * ts.size),
-            trm0.apply(b, ts.rise + m.ascent * ts.size),
-        ],
+        None => {
+            let at = |along: f64, up: f64| {
+                let (x, y) = trm0.apply(along, ts.rise);
+                (x + upright.0[2] * up * ts.size, y + upright.0[3] * up * ts.size)
+            };
+            [at(a, m.descent), at(b, m.descent), at(a, m.ascent), at(b, m.ascent)]
+        }
     };
     let corners = span(0.0, if vertical.is_some() { y_text } else { x_text });
     let rect = corners.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
@@ -969,7 +1069,9 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
             span(a, b).iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |r, p| [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)])
         })
         .collect();
-    let size_user = (trm0.0[2].powi(2) + trm0.0[3].powi(2)).sqrt() * ts.size;
+    let size_user = upright.0[2].hypot(upright.0[3]) * ts.size;
+    let size = if size_user > 0.0 { size_user } else { ts.size };
+    let thick = ts.render_mode == 2 && thickness((&ts.stroke, &ts.fill), ts.line_width, &starts, ts.size).is_some();
     // A numeric-only TJ adjusts the current text matrix but paints no glyphs.
     // Outside an `/ActualText` replacement it must not create a phantom editable
     // line or enlarge its neighbours' boxes; inside one (such as a space gap in a
@@ -1011,9 +1113,9 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         font: name,
         base_font: m.base_font.clone(),
         face: ts.face.clone(),
-        size: if size_user > 0.0 { size_user } else { ts.size },
-        bold: m.bold,
-        italic: m.italic,
+        size,
+        bold: m.bold || thick,
+        italic: m.italic || lean(&trm0).is_some(),
         visual_order: m.visual_order,
         decodable,
         scope: marked.regions.last().copied().flatten(),
@@ -1024,6 +1126,8 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         soft_break: state.soft_break,
         hard_break: state.hard_break,
         soft_gap: state.soft_gap,
+        row_width: state.row_width,
+        break_op: state.break_op,
         edited: marked.edited.last().copied().flatten(),
         cells: cells.0.unwrap_or_default(),
         decor: Vec::new(),
@@ -1063,6 +1167,8 @@ pub(super) fn interpret(
     // with no properties dict (a file saved before this was tracked, or by another writer) reads
     // as 1, the single space a rejoin always used before #2529.
     let mut soft_gap = 1usize;
+    let mut row_width = None;
+    let mut break_op = None;
     // A pending path of `x y w h re`s, and whether a `W`/`W*` has marked it as the path that `n`
     // turns into the new clip (ISO 32000-2 §8.5.4) -- the common "set a rectangular clip" idiom.
     // The path is `Some(None)` once one of its rectangles can't be read, and then clips nothing.
@@ -1118,17 +1224,14 @@ pub(super) fn interpret(
             // No depth cap: every `EMC` pops, so a capped push would pair it with the enclosing
             // sequence (#3573). Both stacks stay bounded by the number of operators.
             b"BMC" | b"BDC" => {
+                let told = |key: &[u8]| op.operands.get(1).and_then(Object::as_dict).and_then(|d| d.get(key));
+                let width = || told(b"W").and_then(Object::as_f64).filter(|w| w.is_finite() && *w > 0.0);
                 if op.name(0) == Some(b"PCSoft") {
                     soft_break = true;
                     hard_break = false;
-                    soft_gap = op
-                        .operands
-                        .get(1)
-                        .and_then(Object::as_dict)
-                        .and_then(|d| d.get(b"N"))
-                        .and_then(Object::as_int)
-                        .and_then(|n| usize::try_from(n).ok())
-                        .unwrap_or(1);
+                    soft_gap = told(b"N").and_then(Object::as_int).and_then(|n| usize::try_from(n).ok()).unwrap_or(1);
+                    row_width = width();
+                    break_op = Some(i);
                     // The marker is untrusted and later expands into spaces during reflow.
                     // Charge it to the same page-wide budget as glyph text, so many individually
                     // small markers cannot multiply the allocation past the limit either.
@@ -1137,6 +1240,8 @@ pub(super) fn interpret(
                 } else if op.name(0) == Some(b"PCHard") {
                     hard_break = true;
                     soft_break = false;
+                    row_width = width();
+                    break_op = Some(i);
                 }
                 marked.begin(doc, op, i, logical_text, out.len());
             }
@@ -1272,6 +1377,8 @@ pub(super) fn interpret(
                     soft_break,
                     hard_break,
                     soft_gap,
+                    row_width,
+                    break_op,
                 };
                 show_text(op, i, &mut state)?;
                 // A numeric-only TJ adjustment shows no glyphs and pushes nothing: the break
@@ -1280,6 +1387,8 @@ pub(super) fn interpret(
                     soft_break = false;
                     hard_break = false;
                     soft_gap = 1;
+                    row_width = None;
+                    break_op = None;
                 }
             }
             _ => {}

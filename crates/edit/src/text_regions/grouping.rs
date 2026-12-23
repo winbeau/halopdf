@@ -1,18 +1,20 @@
+use super::super::interp::straight;
 use super::{
     BlockStyle, Decor, HashMap, Matrix, TextBlock, TextLine, decor, paragraph_separator, same_base_font, same_font, strip_subset_tag, union,
 };
 
 fn same_plane(a: &TextLine, b: &TextLine) -> bool {
-    let at = Matrix(a.origin.tm).then(&Matrix(a.origin.ctm));
-    let bt = Matrix(b.origin.tm).then(&Matrix(b.origin.ctm));
+    // Letters that lean are in the plane of the upright ones beside them.
+    let plane = |line: &TextLine| straight(&Matrix(line.origin.tm).then(&Matrix(line.origin.ctm))).0;
+    let (at, bt) = (plane(a), plane(b));
     a.scope == b.scope
         && a.paint == b.paint
         && a.containers == b.containers
         && [0, 2].iter().all(|axis| {
-            let ax = at.0.get(*axis).copied().unwrap_or(0.0);
-            let ay = at.0.get(axis + 1).copied().unwrap_or(0.0);
-            let bx = bt.0.get(*axis).copied().unwrap_or(0.0);
-            let by = bt.0.get(axis + 1).copied().unwrap_or(0.0);
+            let ax = at.get(*axis).copied().unwrap_or(0.0);
+            let ay = at.get(axis + 1).copied().unwrap_or(0.0);
+            let bx = bt.get(*axis).copied().unwrap_or(0.0);
+            let by = bt.get(axis + 1).copied().unwrap_or(0.0);
             let al = ax.hypot(ay);
             let bl = bx.hypot(by);
             al > 0.0 && bl > 0.0 && (ax / al - bx / bl).abs() < 0.001 && (ay / al - by / bl).abs() < 0.001
@@ -230,6 +232,21 @@ fn opens_with_marker(text: &str) -> bool {
     matches!(after.next(), Some('.' | ')')) && after.next().is_none_or(char::is_whitespace)
 }
 
+/// Whether `first` is the first row of a Chinese or Japanese paragraph, set in by two letters, and `row` goes on with it at the
+/// paragraph's edge: a full row, that is, which reaches as far as the one below. Their right ends can be apart by a mark or
+/// two that may not start or end a row.
+fn indented_first(first: &[usize], row: &[usize], lines: &[TextLine], size: f64) -> bool {
+    /// The least a row that is full holds, in letters: a line such as a closing is shorter.
+    const FULL: f64 = 12.0;
+    let (Some(a), Some(b)) = (frame_row_rect(first, lines), frame_row_rect(row, lines)) else { return false };
+    let wide = |row: &[usize]| {
+        let text = row.first().and_then(|i| lines.get(*i)).map_or("", |line| line.text.trim_start());
+        text.chars().next().is_some_and(|c| !crate::linebreak::breaks(&String::from_iter([c, '\u{4e00}'])).is_empty())
+    };
+    let set_in = (a[0] - b[0]) / size;
+    (1.5..=2.6).contains(&set_in) && a[2] >= b[2] - size * 0.5 && a[2] - a[0] >= FULL * size && wide(first) && wide(row)
+}
+
 /// A row that opens with a list marker opens its own item: joining it to the row above is what
 /// let an edit of one paragraph delete every item after it (#2564). The other error, splitting
 /// an ordinary paragraph, costs one more paragraph to click and never any text — so err this way.
@@ -304,7 +321,8 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
             let aligned = (pr[0] - frame[0]).abs() < tol
                 || ((pr[0] + pr[2] - frame[0] - frame[2]) / 2.0).abs() < tol
                 || (pr[2] - frame[2]).abs() < tol
-                || hanging;
+                || hanging
+                || (mixed && block.rows.len() == 1 && indented_first(prev_row, row, lines, tol));
             // Once a paragraph has two rows, its own leading is the measured baseline gap. A
             // blank line is about twice that, so a wider gap is the next paragraph (#2517). A
             // single row uses the text object's TL when it has one: a gap equal to that TL
@@ -349,21 +367,26 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 .map_or_else(|| following.map_or(tol * 2.05, |lead| (lead * 1.35).min(tol * 2.05)), |lead| lead * 1.5);
             // The marks of one edit say that the rows follow each other. A mark that is left of rows since taken out can stand
             // before a neighbour, so both have to be in the edit's text object or its paragraph.
-            let together = prev.origin.bt_op == first.origin.bt_op || prev.scope.is_some();
+            // One that says how wide the row was is taken out with its row.
+            let together = prev.origin.bt_op == first.origin.bt_op || prev.scope.is_some() || first.row_width.is_some();
             let marked = (first.soft_break || first.hard_break) && prev.scope == first.scope && together;
+            // Rows of larger letters are further apart.
+            let largest = |row: &[usize]| row.iter().filter_map(|i| lines.get(*i)).map(|l| l.size).fold(0.0, f64::max);
+            let asked = super::reflow::height(largest(prev_row), largest(row)) / prev.size.min(first.size).max(1e-6);
+            let even_gap = if marked && asked.is_finite() { gap / asked.max(1.0) } else { gap };
             // OCR lines stay apart: the scan fixes where each one is, so they never rewrap together.
             (!mixed || !(invisible(prev) || invisible(first)))
                 && (mixed || same_style(prev, first))
                 && same_plane(prev, first)
-                // The rewrite sets every row in the first one's horizontal scale. One it wrote is a hair off the others,
-                // as it fits the letters to the width they had.
-                && (prev.origin.state.scale - first.origin.state.scale).abs() < 0.002
-                && aligned
+                // The rewrite sets every row in the first one's horizontal scale. One it wrote can be off the others,
+                // as it fits the letters to the width they had: a hair, or more where the page had them spaced.
+                && (prev.origin.state.scale - first.origin.state.scale).abs() < if marked { 0.3 } else { 0.002 }
+                && (aligned || (marked && first.soft_break))
                 // An edit sets rows as far apart as they were, also under letters it made larger.
                 && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
                 // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.
                 && ((marked && first.soft_break)
-                    || (gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
+                    || (even_gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
         });
         if !joins {
             blocks.push(TextBlock {
@@ -547,8 +570,8 @@ fn reflow_text(block: &TextBlock, lines: &[TextLine]) -> String {
 
 /// `None`: a hard break, kept as a newline. `Some(gap)`: a soft wrap, rejoined with exactly `gap`
 /// spaces — the count a `/PCSoft` marker recorded ([`TextLine::soft_gap`]), or, for a line this
-/// app did not mark (a file written elsewhere, or an older save), a single space when the
-/// geometry looks like an ordinary wrapped body line (`#2529`).
+/// app did not mark (a file written elsewhere, or an older save), a single space, or none in writing without them, when
+/// the geometry looks like an ordinary wrapped body line (`#2529`).
 fn break_gap(block: &TextBlock, lines: &[TextLine], row_index: usize) -> Option<usize> {
     let line = block.rows.get(row_index).and_then(|row| row.first()).and_then(|i| lines.get(*i))?;
     if line.hard_break {
@@ -564,7 +587,9 @@ fn break_gap(block: &TextBlock, lines: &[TextLine], row_index: usize) -> Option<
     let width = prev[2] - prev[0];
     // Short rows define the right edge by their own letters. A body line that fills the
     // measure leaves almost no room for the next word.
-    (slack <= size * 0.75 && width >= size * 8.0 && (next[2] - next[0]) + size * 0.25 > slack).then_some(1)
+    let mut texts = block.editor_text.split('\n').skip(row_index.wrapping_sub(1));
+    let (above, below) = (texts.next()?, texts.next()?);
+    (slack <= size * 0.75 && width >= size * 8.0 && (next[2] - next[0]) + size * 0.25 > slack).then(|| super::reflow::spaces_between(above, below))
 }
 
 /// The size an OCR phrase is set in. Recognize text sizes each word from its own box and a guess

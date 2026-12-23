@@ -1,5 +1,7 @@
 //! The crate's integration tests, linked into one test binary.
 
+mod bold_and_italic;
+mod clipped_rows;
 mod convert_colours_cmyk_initial;
 mod convert_colours_shared;
 mod convert_colours_streams;
@@ -14,6 +16,7 @@ mod lines_along_text;
 mod printer_marks_accented_label;
 mod printer_marks_bleed_reach;
 mod printer_marks_boxes;
+mod refilled_rows;
 mod scan_patches;
 mod stand_ins;
 mod tagged_rows;

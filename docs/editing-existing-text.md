@@ -39,6 +39,27 @@ paragraph is laid out again: rows an edit doesn't reach keep their original oper
 are set from their characters, without the original kerning. So they are, too, when formatting a
 selection or the whole paragraph, or changing its width or position.
 
+Letters that change width, by their size, font or weight, change where the rows end. From the first
+row that changes, the words are shared out over the rows again (`crates/edit/src/text_regions/reflow.rs`):
+rows above it stay, a row is as high as its largest letter needs, and a paragraph's own ends stay ends.
+Each row end is written as `/PCSoft` or `/PCHard`, with the width of the column in ems, so that as many
+steps smaller as larger give the same rows again. Rows that end where a program broke them without a
+mark are told by the space left on them; a column narrower than eight letters is taken for a list and
+keeps its rows. Refilled rows of a justified paragraph aren't stretched to the edge.
+
+Many programs draw each row in a clip of its own, some a little higher than the row. Rewritten text is
+drawn outside the clips it doesn't fit in (`crates/edit/src/text/clips.rs`): the open levels are closed
+with `Q`, the text is drawn with the state they had, and they are opened again after it, so its place
+among the page's other content and its marks stay. A clip that cuts the text already, and one the page
+begins with, is there to hide something and isn't left; a change that would hide more of the text there
+is refused, and nothing changes.
+
+Bold and italic keep the font: the bold of the same family that is on the page, else an installed one a
+document may carry, else the font's own letters with an outline of 0.035 em (`2 Tr`) or leaning by 12
+degrees. An outline as thin as that in the letters' own colour is read as bold, also when another program
+wrote it, and can be taken off again. Only the standard fonts, which every viewer has in all styles, are
+changed for their bold.
+
 Add Text also opens existing text when it is clicked; a blank-space click starts a new item.
 Both text tools retype an added text item with one click. Draft boxes grow to the page edge
 before wrapping, and the saved item uses that width. A single visual source row grows across font/style boundaries;

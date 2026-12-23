@@ -164,6 +164,20 @@ fn marked_text(pdf: &Pdf, page: usize) -> PageText {
     extract_page(pdf, page, &InterpreterSettings::default()).unwrap()
 }
 
+/// Letters filled and stroked are drawn twice, one run after the other, and read once: a few words of a row made bold that
+/// way, upright or leaning, and the row goes on after them.
+#[test]
+fn letters_that_are_filled_and_stroked_are_read_once() {
+    for (mode, lean) in [("2 Tr", "0"), ("2 Tr", "0.2126"), ("1 Tr", "0")] {
+        let content = format!(
+            "BT /F1 12 Tf 1 0 0 1 20 150 Tm (These are ) Tj ET q 0.4 w {mode} BT /F1 12 Tf 1 0 {lean} 1 80 150 Tm (quite heavy) Tj ET Q \
+             BT /F1 12 Tf 1 0 0 1 150 150 Tm (words here) Tj ET"
+        );
+        let pdf = marked_pages(&[&content]);
+        assert_eq!(marked_text(&pdf, 0).plain_text().trim(), "These are quite heavy words here", "{mode} {lean}");
+    }
+}
+
 #[test]
 fn redraws_of_a_long_replacement_share_a_text_budget() {
     let long = "0041".repeat(32 * 1024);

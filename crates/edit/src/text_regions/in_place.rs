@@ -10,6 +10,7 @@ use halopdf_content::{Matrix, Op};
 use halopdf_cos::{Document, Object, PdfString};
 use halopdf_fonts::pdf::Metrics;
 
+use super::super::clips::{self, Edits};
 use super::super::decor::{self, Span};
 use super::super::fallback::stands_in;
 use super::super::interp::{Carry, Shown, direction, interpret, to_frame};
@@ -383,10 +384,12 @@ pub(in crate::text) fn rewrite_in_place(
     if edits.is_empty() || (added > 0 && painted_between(&ops, &edits, block, lines)) {
         return None;
     }
-    let data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
-    let contents = rewritten_contents(&mut trial, &streams, data).ok()?;
     let new_fonts = fonts != own_fonts;
     res.set(b"Font".to_vec(), Object::Dict(fonts));
+    // A row that got longer, or that went down, may need more room than the clip it is in.
+    clips::for_edits(&trial, (&ops, &res), &shown, Vec::new(), &mut edits).ok()?;
+    let data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
+    let contents = rewritten_contents(&mut trial, &streams, data).ok()?;
     let update = trial.update_dict(p.obj, |d| {
         d.set(b"Contents".to_vec(), contents);
         if new_fonts {
@@ -774,9 +777,6 @@ fn wrap(items: &mut Vec<Item>, breaks: &[(usize, usize)], em: f64, room: &Room, 
     }
     Some(())
 }
-
-/// What a splice puts before an operator, and whether the operator stays.
-type Edits = HashMap<usize, (Vec<Op>, bool)>;
 
 /// The operators that show the row as `items` have it, `above` rows further down, in place of its own,
 /// and what puts the text after it in the same text object back where it was.

@@ -132,6 +132,13 @@ pub(super) struct Mark {
     ctm: Matrix,
 }
 
+impl Mark {
+    /// The boxes its strokes are in (user space).
+    pub(super) fn boxes(&self) -> impl Iterator<Item = [f64; 4]> {
+        self.parts.iter().map(|[a, b]| [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)])
+    }
+}
+
 /// The most marks and pieces of text compared with each other; past it, a page's lines are taken for artwork.
 const MAX_PAIRS: usize = 8_000_000;
 
@@ -310,6 +317,26 @@ pub(super) fn append(decor: &mut Vec<Decor>, had: usize, more: &[Decor], added: 
 /// The lines a space read between two pieces of text has: those of both sides.
 pub(super) fn between(before: &[Decor], after: &[Decor]) -> Option<Decor> {
     Some(before.last()?.both(*after.first()?)).filter(|d| d.any())
+}
+
+/// `decor`, where the characters `from` says are none of the text's are spaces put between two of them: those have the lines
+/// of both.
+pub(super) fn bridged(mut decor: Vec<Decor>, from: &[Option<usize>]) -> Vec<Decor> {
+    // What the next character of the text has, seen from each.
+    let mut next = Decor::default();
+    let mut after = Vec::with_capacity(decor.len());
+    for (own, from) in decor.iter().zip(from).rev() {
+        after.push(next);
+        next = if from.is_some() { *own } else { next };
+    }
+    let mut before = Decor::default();
+    for ((own, from), after) in decor.iter_mut().zip(from).zip(after.into_iter().rev()) {
+        if from.is_none() {
+            *own = before.both(after);
+        }
+        before = *own;
+    }
+    decor
 }
 
 /// The lines of a text put into another order: those all of it had.

@@ -1,19 +1,20 @@
-use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap};
+use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap_indented};
+use super::clips::{self, Edits};
 use super::decor::{self, Decor, Mark, Rule};
 use super::fallback::{
     Beside, Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, draws, drop_unused_fallback_fonts, glyphs_of, is_variation_selector, needs_type3,
     no_japanese_font, same_base_font, source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes,
     source_runs, source_show, source_space, source_width, split_font_completes, stands_in, type3_encode, type3_font,
 };
-use super::interp::{Carry, Origin, TextState, interpret};
+use super::interp::{Carry, Origin, TextState, interpret, straight};
 use super::lines::{
     content_streams, dropped_advances, dropped_side_effects, joined, page_dict, reopen_text_object, rewritten_contents, show_side_effects, splice,
     text_lines,
 };
 use super::{
-    Dict, Document, EditError, HashMap, HashSet, Matrix, Metrics, NewLetters, Object, Op, PdfString, TextLine, TextSession, alignment_frame,
-    existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words, rewrite_in_place, rewrite_styled_block, row_sources,
-    source_row_step,
+    Dict, Document, EditError, HashMap, HashSet, Layout, Matrix, Metrics, NewLetters, Object, Op, PdfString, RangeStyle, TextLine, TextSession,
+    alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words,
+    rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
 };
 
 /// What replacing a line did.
@@ -34,7 +35,10 @@ pub fn replace_line(doc: &mut Document, page: usize, line: usize, text: &str) ->
             return rewrite_block(doc, page, block, Some(&draft), &BlockStyle { sources, ..BlockStyle::default() });
         }
     }
-    let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
+    // Refused for want of room, it leaves nothing behind of the fonts it added.
+    let mut trial = doc.clone();
+    let edit = replace_line_with_limit(&mut trial, page, line, text, MAX_TYPE3_GLYPHS)?;
+    *doc = trial;
     drop_unused_fallback_fonts(doc, page);
     Ok(edit)
 }
@@ -146,7 +150,8 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
                 // The size in text space: the current Tf's size.
                 let size = font_size_before(&ops, first).unwrap_or(target.size);
                 let family = source_family(&target.base_font);
-                let base = family.base_font(target.bold, target.italic);
+                // What the page does beside its font to make it bold or italic is still done.
+                let base = family.base_font(target.bold && !target.thickened(), target.italic && target.leaning().is_none());
                 let substitute_name = format!("PCEd{}", base.replace('-', ""));
                 match mixed {
                     Some(runs) => {
@@ -234,20 +239,22 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
     for i in &target.ops {
         advances.remove(i);
     }
-    let new_data = splice(&pieces, &ops, |i| {
-        if i == first {
-            return (std::mem::take(&mut replacement), false);
-        }
-        let keep = !drops.contains(&i);
-        let mut insert = dropped_side_effects(&ops, i, keep, None);
-        insert.extend(advances.remove(&i));
-        (insert, keep)
-    });
-    let contents = rewritten_contents(doc, &streams, new_data)?;
-    let page_ref = p.obj;
+    let left = |i: usize| {
+        let mut left = dropped_side_effects(&ops, i, false, None);
+        left.extend(advances.remove(&i));
+        (i, (left, false))
+    };
+    let mut edits: Edits = drops.iter().copied().map(left).collect();
+    edits.insert(first, (replacement, false));
     if substituted.is_some() {
         res.set(b"Font".to_vec(), Object::Dict(fonts_res));
     }
+    // A longer line may need more room than the clip it is in.
+    let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None)?;
+    clips::for_edits(doc, (&ops, &res), &shown, Vec::new(), &mut edits)?;
+    let new_data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
+    let contents = rewritten_contents(doc, &streams, new_data)?;
+    let page_ref = p.obj;
     doc.update_dict(page_ref, |d| {
         d.set(b"Contents".to_vec(), contents);
         if substituted.is_some() {
@@ -353,8 +360,8 @@ fn joined_rows(block: &TextBlock, draft: &str) -> Option<String> {
     for row in rows {
         if out.ends_with('-') {
             out.pop();
-        } else if !out.is_empty() {
-            out.push(' ');
+        } else {
+            out.extend(std::iter::repeat_n(' ', spaces_between(&out, row.trim_matches(paragraph_separator))));
         }
         out.push_str(row.trim_matches(paragraph_separator));
     }
@@ -444,12 +451,22 @@ fn paragraph_text(text: &str) -> String {
 /// The wrapped lines, and for each the paragraph it starts (see [`wrap_paragraphs`]).
 type Wrapped = (Vec<(String, bool, usize)>, Vec<Option<usize>>);
 
-/// Every paragraph (text between line breaks) wrapped on its own, with, per line, the number of
+/// `style` with a range over all of `draft` when it makes the letters of a paragraph bold or italic, or not, and the
+/// paragraph can have ranges. `None` when there is nothing to change about it.
+fn all_letters(members: &[&TextLine], draft: &str, style: &BlockStyle) -> Option<BlockStyle> {
+    let asked = (style.bold.is_some() || style.italic.is_some()) && style.family.is_none() && style.ranges.is_empty();
+    let ranged =
+        members.iter().all(|line| line.upright()) && !draft.chars().any(crate::bidi::is_hebrew) && style.align != Some(crate::added::Align::Justify);
+    let all = RangeStyle { range: 0..draft.len(), ..RangeStyle::default() };
+    (asked && ranged && !draft.is_empty()).then(|| BlockStyle { ranges: vec![all], ..style.clone() })
+}
+
+/// Every paragraph (text between line breaks) wrapped on its own, to `widths` of its first row and of the others, with, per line, the number of
 /// the paragraph it starts when it is a paragraph's first line after the first paragraph.
-fn wrap_paragraphs(text: &str, width: f64, advance: impl Fn(&str) -> f64) -> Wrapped {
+fn wrap_paragraphs(text: &str, widths: (f64, f64), advance: impl Fn(&str) -> f64) -> Wrapped {
     let (mut wrapped, mut starts) = (Vec::new(), Vec::new());
     for (paragraph, text) in text.split('\n').enumerate() {
-        for (line, wrapped_line) in wrap(text, width, &advance).into_iter().enumerate() {
+        for (line, wrapped_line) in wrap_indented(text, widths, &advance).into_iter().enumerate() {
             wrapped.push(wrapped_line);
             starts.push((paragraph > 0 && line == 0).then_some(paragraph));
         }
@@ -837,6 +854,11 @@ struct LineWriter<'a> {
     /// The lines drawn along each character of the text, and the character each wrapped line starts at.
     decor: &'a [Decor],
     starts: &'a [usize],
+    /// How much further right than a paragraph's first row the others start (user space): less than nothing below an indent.
+    hang: f64,
+    /// The breaks of the text that only go on to the next row, by the character they are, and how many spaces each takes
+    /// the place of.
+    breaks: &'a HashMap<usize, usize>,
 }
 
 /// Where a wrapped line stands in its paragraph.
@@ -868,10 +890,13 @@ impl LineWriter<'_> {
     /// before #4199: word spacing would reach the spaces before its first word and after its
     /// last, so they are left out. Nothing to stretch over, or a paragraph drawn at `0 Tz`, isn't
     /// justified.
-    fn stretch(&self, body: &str, last: bool, justify: bool) -> f64 {
+    /// `more` is how much wider than the paragraph the row may be.
+    fn stretch(&self, body: &str, last: bool, (justify, more): (bool, f64)) -> f64 {
         let interior = body.matches(' ').count();
         if justify && !last && interior > 0 && self.scale.abs() > 1e-6 {
-            Some((self.width - self.advance.of(body)).max(0.0) / self.k / self.scale / interior as f64).filter(|tw| tw.is_finite()).unwrap_or(0.0)
+            Some((self.width + more - self.advance.of(body)).max(0.0) / self.k / self.scale / interior as f64)
+                .filter(|tw| tw.is_finite())
+                .unwrap_or(0.0)
         } else {
             0.0
         }
@@ -936,11 +961,13 @@ impl LineWriter<'_> {
         let n = halopdf_content::num;
         let (row, soft, gap) = wrap;
         let line_align = self.align_of(row);
+        // What the row has more room than the paragraph's others, and how far it starts from its first.
+        let (more, from) = if soft { (0.0, self.hang) } else { (self.hang, 0.0) };
         let body = line.trim_matches(' ');
         let interior = body.matches(' ').count();
-        let tw = self.stretch(body, pos.last, line_align == Some(crate::added::Align::Justify));
+        let tw = self.stretch(body, pos.last, (line_align == Some(crate::added::Align::Justify), more));
         let (shown, visible) = self.shown(line, body, tw);
-        let dx = if tw > 0.0 { 0.0 } else { self.alignment.offset(visible, line_align) };
+        let dx = from / self.k + if tw > 0.0 { 0.0 } else { self.alignment.offset(visible - more, line_align) };
         // The line step, plus the gap before a paragraph's first line.
         let step = if index > 0 { self.lead + pos.gap } else { 0.0 };
         if index > 0 {
@@ -948,15 +975,10 @@ impl LineWriter<'_> {
             // that was already in the text. `/PCSoft` rejoins when the box widens, with `/N` the
             // exact number of separator characters the wrap consumed (0 for a Chinese/Japanese
             // word split), so a rejoin restores what was actually there instead of guessing a
-            // single space and silently dropping the rest of a typed run (#2529).
-            if soft {
-                let mut properties = Dict::new();
-                properties.set(b"N".to_vec(), Object::Int(i64::try_from(gap).unwrap_or(i64::MAX)));
-                ops.push(Op::new("BDC", vec![Object::name("PCSoft"), Object::Dict(properties)]));
-            } else {
-                ops.push(Op::new("BMC", vec![Object::name("PCHard")]));
-            }
-            ops.push(Op::new("EMC", vec![]));
+            // single space and silently dropping the rest of a typed run (#2529), and `/W` the
+            // width the row could have had, in ems.
+            let goes_on = self.starts.get(index).and_then(|start| self.breaks.get(&start.checked_sub(1)?)).copied();
+            ops.extend(row_break_marker(soft.then_some(gap).or(goes_on), (self.width + more) / (self.size * self.k).max(1e-6)));
         }
         if index > 0 || dx != 0.0 {
             ops.push(Op::new("Td", vec![n(dx - cursor.x), n(-step)]));
@@ -1078,6 +1100,8 @@ struct BlockPlan<'a> {
     state: TextState,
     tm: [f64; 6],
     size: f64,
+    /// How thick the outline is that makes its letters bold, in ems.
+    outline: Option<f64>,
 }
 
 fn block_ops(
@@ -1096,17 +1120,21 @@ fn block_ops(
         ops.push(Op::new("cm", vec![n(1.0), n(0.0), n(0.0), n(1.0), n(ax), n(ay)]));
         ctm = Matrix([1.0, 0.0, 0.0, 1.0, ax, ay]).then(&ctm);
     }
-    // Painted as the paragraph was, including what its text object set before the first show.
-    ops.extend(plan.state.paint_ops(plan.after, ctm.0));
-    ops.push(Op::new("BT", vec![]));
     let mut state = plan.state.clone();
+    if let Some([r, g, bl]) = plan.style.color {
+        state.fill = vec![Op::new("rg", vec![n(r), n(g), n(bl)])];
+    }
+    if let Some(ems) = plan.outline {
+        let m = straight(&Matrix(plan.tm));
+        state.thicken(ems * plan.size * m.0[2].hypot(m.0[3]));
+    }
+    // Painted as the paragraph was, including what its text object set before the first show.
+    ops.extend(state.paint_ops(plan.after, ctm.0));
+    ops.push(Op::new("BT", vec![]));
     state.word_spacing = 0.0;
     // The font the next run is shown in: the one the BT sets, until a run of another fallback subset.
     let mut cursor = LineCursor { x: 0.0, y: 0.0, tw_set: 0.0, shown_font: show_font.clone() };
     state.font = Some((show_font, plan.size));
-    if let Some([r, g, bl]) = plan.style.color {
-        state.fill = vec![Op::new("rg", vec![n(r), n(g), n(bl)])];
-    }
     ops.extend(state.ops());
     ops.push(Op::new("Tm", plan.tm.iter().map(|v| n(*v)).collect()));
     let ruled = writer.write_all(wrapped, gaps, &mut cursor, &mut ops)?;
@@ -1321,6 +1349,15 @@ pub(crate) fn rewrite_block_from(
         None => style,
     };
     let members: Vec<&TextLine> = b.lines.iter().map(|i| &lines[*i]).collect();
+    // Bold and italic are each letter's: a paragraph all of them change in is one range.
+    let whole;
+    let style = match all_letters(&members, text.unwrap_or(&b.editor_text), style) {
+        Some(all) => {
+            whole = all;
+            &whole
+        }
+        None => style,
+    };
     // One clipping run is enough: rewriting the paragraph would drop its mask with the rest.
     let mut dropped = coincident_ops(&lines, &members);
     dropped.extend(members.iter().flat_map(|l| l.ops.iter().copied().chain(l.marks.iter().cloned().flatten())));
@@ -1359,13 +1396,36 @@ pub(crate) fn rewrite_block_from(
     let streams = content_streams(doc, &p.dict)?;
     let pieces = joined(&streams);
     let ops = pieces.parse().ops;
+    dropped.extend(members.iter().flat_map(|line| line.break_ops(&ops)));
     let own_font = style.family.is_none() && style.bold.is_none();
     let joined_rows = text.filter(|_| own_font && style.align == Some(crate::added::Align::Justify)).and_then(|draft| joined_rows(&b, draft));
     let drafted = text.unwrap_or(&b.editor_text);
     let ruled = decor::wanted(&b, drafted, style);
-    let mut text = paragraph_text(text.unwrap_or(&b.text));
+    let crop = p.crop(doc);
+    let layout = Layout::of(&b, &lines, crop);
+    // Wider or narrower letters fill the rows again: a break that only goes on to the next one isn't part of the text.
+    let refills = text.is_some() && style.width.is_none() && changes_widths(style);
+    let running = layout.as_ref().filter(|_| refills).map(|layout| layout.running(&b, drafted));
+    let mut text = paragraph_text(running.as_deref().or(text).unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
     let flat = text.replace('\n', " ");
+    let mut dressed = first.clone();
+    let mut added_font = false;
+    let plain_style;
+    let mut style = style;
+    if style.family.is_some() {
+        dressed.upright_and_plain();
+    } else if style.bold.is_some() || style.italic.is_some() {
+        // Turned and right-to-left text, which has no ranges.
+        let wanted = (style.bold.unwrap_or(first.bold), style.italic.unwrap_or(first.italic));
+        if wanted != (first.bold, first.italic) {
+            dressed = emphasised((doc, &mut fonts_res), (&b, &lines, first), wanted, &flat);
+            added_font = dressed.font != first.font;
+        }
+        plain_style = BlockStyle { bold: None, italic: None, ..style.clone() };
+        style = &plain_style;
+    }
+    let first = &dressed;
     let o = &first.origin;
     let last = members.last().copied().unwrap_or(first);
     let emit = &last.origin;
@@ -1376,8 +1436,8 @@ pub(crate) fn rewrite_block_from(
     let visual_indic = source.metrics.as_ref().is_some_and(|m| m.visual_order) || first.visual_order;
     let hebrew = flat.chars().any(crate::bidi::is_hebrew);
     // The chosen style also determines the real Japanese fallback outlines and advances.
-    let (family, bold, italic) = style.family.unwrap_or((source_family(&b.base_font), b.bold, b.italic));
-    let bold = style.bold.unwrap_or(bold);
+    let own = (source_family(&first.base_font), first.bold && !first.thickened(), first.italic && first.leaning().is_none());
+    let (family, bold, italic) = style.family.unwrap_or(own);
     let [dx, dy] = style.offset.unwrap_or([0.0, 0.0]);
     if !(dx.is_finite() && dy.is_finite()) {
         return Err(EditError::Invalid("the paragraph can't be moved that far".into()));
@@ -1395,12 +1455,14 @@ pub(crate) fn rewrite_block_from(
     // A centred title is laid out in the box it already sits in, so it keeps its centre as it
     // grows or wraps, rather than being grown to the right up to the page's margin (#2581).
     // Turned text is left alone: its centre lives along its own baseline, not in page space.
-    let crop = p.crop(doc);
     let centred = upright && !rtl && style.width.is_none() && style.align.is_none() && is_centred(&b, &lines, (crop[0] + crop[2]) / 2.0, first.size);
     let single_line = members.len() == 1;
     let reach = centred.then(|| centred_reach(&b, &lines, crop, [dx, dy]));
     let geometry = ParaGeometry { rect: b.rect, frame, crop, upright, k, size, dx, single_line, anchored_right, centred: reach };
     let width = geometry.width(style.width)?;
+    // The rows of a paragraph below its first start further left than an indented one, and end where the others do.
+    let column = layout.as_ref().filter(|_| refills && upright && !rtl && !centred && !single_line && style.align.is_none());
+    let (hang, width) = column.map_or((0.0, width), |layout| (layout.body(0) - layout.left(0), layout.width().max(size * k)));
     let align = if centred { Some(crate::added::Align::Center) } else { style.align.or(rtl.then_some(crate::added::Align::Right)) };
     // Where a right-aligned line ends, from the paragraph's left edge (user space).
     let right_edge = if anchored_right { (b.rect[2] - b.rect[0]).max(0.0) } else { width };
@@ -1435,7 +1497,7 @@ pub(crate) fn rewrite_block_from(
     let type3 = if !reuse && letters.is_none() && needs_type3(&flat) {
         let missing: String = flat.chars().filter(|ch| !source_chars.contains(ch)).collect();
         // A family asked for is not the paragraph's font.
-        let own = if style.family.is_none() { b.base_font.as_str() } else { "" };
+        let own = if style.family.is_none() { first.base_font.as_str() } else { "" };
         Some(type3_font(doc, &mut fonts_res, &missing, Beside { font: own, family, bold, kana: halopdf_fonts::has_kana(&flat) }, max_glyphs)?)
     } else {
         None
@@ -1463,23 +1525,24 @@ pub(crate) fn rewrite_block_from(
     };
     let right_edge = if anchored_right { right_edge } else { width };
     // Every paragraph wrapped on its own; `starts` marks a paragraph's first line (but the first's).
-    let (mut wrapped, mut starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
+    let (mut wrapped, mut starts) = wrap_paragraphs(&text, (width + hang + 0.5, width + 0.5), |s| advance.of(s));
     // A justified row with no room for its words would leave a row of one or two behind it.
     if let Some(joined) = joined_rows.filter(|_| wrapped.iter().any(|(_, soft, _)| *soft)) {
         text = paragraph_text(&joined);
-        (wrapped, starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
+        (wrapped, starts) = wrap_paragraphs(&text, (width + hang + 0.5, width + 0.5), |s| advance.of(s));
     }
     let ruled = decor::follow(drafted, &text, &ruled);
     if rtl && ruled.iter().any(|d| Some(d) != ruled.first()) {
         return Err(EditError::Invalid(PART_OF_RIGHT_TO_LEFT.into()));
     }
     let line_starts = line_starts(&wrapped);
+    let breaks = layout.as_ref().map(|layout| layout.wraps_in(&b, &text)).unwrap_or_default();
     let inputs = FontInputs {
         source: source_metrics,
         type3: type3.as_ref(),
         font_name: &font_name,
         flat: &flat,
-        source_base_font: &b.base_font,
+        source_base_font: &first.base_font,
         family,
         bold,
         italic,
@@ -1521,6 +1584,8 @@ pub(crate) fn rewrite_block_from(
         rise: o_state.rise,
         decor: &ruled,
         starts: &line_starts,
+        hang,
+        breaks: &breaks,
     };
     let at = if split { start } else { emit.bt_op };
     // Revealed OCR text that something is painted over goes on top of the page, where it starts
@@ -1530,9 +1595,13 @@ pub(crate) fn rewrite_block_from(
     let over = crate::revealed_under_paint(doc, page, b.invisible, reach.bounds(), &ops, at);
     let initial = TextState::initial();
     let drawn_from = if over { &initial } else { after };
-    let plan = BlockPlan { block: &b, lines: &lines, style, emit, after: drawn_from, movement, state: o_state, tm, size };
+    let plan = BlockPlan { block: &b, lines: &lines, style, emit, after: drawn_from, movement, state: o_state, tm, size, outline: first.outline() };
     let mut block_ops = block_ops(&plan, &writer, &wrapped, &gaps, font.show_font.clone())?;
     let on_top = crate::lift_on_top(over, &mut block_ops);
+    if let Some(way) = clips::for_paragraph(doc, (&ops, &res), (at, emit.ctm), &dropped, (&block_ops, &fonts_res))? {
+        block_ops.splice(0..0, way.before);
+        block_ops.extend(way.after);
+    }
     block_ops.extend(after.ops().into_iter().filter(|op| !op.is("Tf") || after.font.is_some()));
     if split {
         block_ops.insert(0, Op::new("ET", vec![]));
@@ -1547,7 +1616,7 @@ pub(crate) fn rewrite_block_from(
         (insert, keep)
     });
     let contents = rewritten_contents(doc, &streams, new_data)?;
-    let new_font = !reuse;
+    let new_font = !reuse || added_font;
     if new_font {
         res.set(b"Font".to_vec(), Object::Dict(fonts_res));
     }
@@ -1762,11 +1831,11 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
     let pieces = joined(&streams);
     let ops = pieces.parse().ops;
     let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None)?;
-    let mut patches = HashMap::new();
+    let mut edits = Edits::new();
     // Keep full precision: a tiny rounded text-space change can be magnified by a CTM,
     // and restoring rise/spacing must not alter following unselected text.
     let n = Object::Real;
-    for s in shown.into_iter().filter(|s| selected.contains(&s.op)) {
+    for s in shown.iter().filter(|s| selected.contains(&s.op)) {
         if !(0..=3).contains(&s.state.render_mode) {
             return Err(EditError::Invalid("text used as a clipping path cannot be moved in a group".into()));
         }
@@ -1824,16 +1893,19 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
         if dy != 0.0 {
             replacement.push(Op::new("Ts", vec![n(s.state.rise)]));
         }
-        patches.insert(s.op, replacement);
+        edits.insert(s.op, (replacement, false));
     }
-    if patches.len() != selected.len() {
+    if edits.len() != selected.len() {
         return Err(EditError::Invalid("a selected text operation cannot be moved".into()));
     }
-    for mark in marks_along(doc, page, indexes, &ops)? {
-        let moved = decor::moved(&mark, &ops, offset).ok_or_else(|| EditError::Invalid("a line along the text cannot be moved".into()))?;
-        patches.extend(moved.into_iter().map(|(i, op)| (i, vec![op])));
+    let marks = marks_along(doc, page, indexes, &ops)?;
+    for mark in &marks {
+        let moved = decor::moved(mark, &ops, offset).ok_or_else(|| EditError::Invalid("a line along the text cannot be moved".into()))?;
+        edits.extend(moved.into_iter().map(|(i, op)| (i, (vec![op], false))));
     }
-    let data = splice(&pieces, &ops, |i| patches.remove(&i).map_or((Vec::new(), true), |v| (v, false)));
+    // Where they go the clips they are in may not reach.
+    clips::for_edits(doc, (&ops, &res), &shown, marks.into_iter().map(|mark| mark.ops).collect(), &mut edits)?;
+    let data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
     let contents = rewritten_contents(doc, &streams, data)?;
     doc.update_dict(p.obj, |d| d.set(b"Contents".to_vec(), contents))?;
     Ok(())

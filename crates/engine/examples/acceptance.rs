@@ -12,8 +12,9 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use halopdf_annot::{Markup, NewAnnotation, NoteIcon, OverlayLook, Shape, Style, rect_quad};
-use halopdf_engine::{BlockStyle, DamagedPage, DocId, Edit, EditError, FieldValue, FormFieldKind, PageDamage, Protection, Session};
+use halopdf_engine::{BlockStyle, DamagedPage, DocId, Edit, EditError, FieldValue, FormFieldKind, PageDamage, Protection, RangeStyle, Session};
 use halopdf_render::{PageRenderer, RenderRequest, RequestKind};
+use halopdf_testkit::{Ink, letters_ink, letters_lost};
 
 /// Added to a paragraph: Chinese, Latin letters and digits, so a font without them shows up.
 const MARK: &str = "验收Check7";
@@ -112,6 +113,22 @@ fn pixels(s: &Session, id: DocId, page: usize) -> Result<(u32, u32, Vec<u8>), St
     let out =
         PageRenderer::new(doc.display.clone(), config).render(RenderRequest { page, kind: RequestKind::Pixels, scale: 0.75, ..Default::default() });
     out.error.map_or(Ok((out.width, out.height, out.rgba.to_vec())), |e| Err(format!("{e:?}")))
+}
+
+/// How much ink there is where page `page` says its letters are.
+fn ink(s: &Session, id: DocId, page: usize) -> Result<Ink, String> {
+    /// Pixels to a point: small print has enough of them to tell a letter from none.
+    const SCALE: f64 = 2.0;
+    let (doc, config) = (s.get(id).ok_or("closed")?, s.render_config(id).ok_or("no renderer")?);
+    let mut renderer = PageRenderer::new(doc.display.clone(), config);
+    let drawn = renderer.render(RenderRequest { page, scale: SCALE as f32, ..Default::default() });
+    let said = renderer.render(RenderRequest { page, scale: 1.0, kind: RequestKind::Text, ..Default::default() });
+    if let Some(e) = drawn.error.or(said.error) {
+        return Err(e);
+    }
+    let text = said.text.ok_or("no text")?;
+    let letters = text.glyphs.iter().map(|g| (g.text.as_str(), g.rect.map(|v| f64::from(v) * SCALE)));
+    Ok(letters_ink(&drawn.rgba, drawn.width as usize, letters))
 }
 
 /// Where page `page` is drawn differently from `was`, outside the rectangles `touched` (user space, grown by 4 points).
@@ -408,6 +425,46 @@ impl Run {
         });
     }
 
+    /// Makes a few letters of a paragraph of several rows larger, and looks whether every letter of the page still shows.
+    fn restyle(&self) {
+        let Ok((mut s, id)) = self.open() else { return };
+        step("change format", || {
+            let several =
+                |b: &halopdf_engine::TextBlock| b.rows.len() > 1 && !b.invisible && b.text.chars().filter(|c| c.is_alphabetic()).count() >= 12;
+            let found = (0..page_count(&s, id).min(5)).find_map(|page| {
+                let (block, b) = s.get(id)?.text_blocks(page).into_iter().enumerate().find(|(_, b)| several(b))?;
+                Some((page, block, b))
+            });
+            let Some((page, block, b)) = found else { return Fine("no paragraph of several rows (a scan, a drawing or a form)".into()) };
+            // Three letters in the middle of its first row.
+            let row = b.editor_text.split('\n').next().unwrap_or_default();
+            let letters: Vec<(usize, char)> = row.char_indices().filter(|(_, c)| c.is_alphanumeric()).collect();
+            let middle = letters.get(letters.len() / 2..).unwrap_or_default();
+            let Some(((from, _), (to, last))) = middle.first().zip(middle.iter().take(3).next_back()) else {
+                return Fine("the paragraph starts with a row without letters".into());
+            };
+            let range = *from..to + last.len_utf8();
+            let (was, looked) = (ink(&s, id, page), pixels(&s, id, page));
+            let style = BlockStyle { ranges: vec![RangeStyle { range, size: Some(b.size * 1.5), ..Default::default() }], ..Default::default() };
+            let before = text(&s, id, page);
+            if let Err(e) = s.apply(id, Edit::EditTextBlock { page, block, text: b.editor_text.clone(), style }) {
+                return Refused(e.to_string());
+            }
+            let after = s.get(id).map(|d| d.text_blocks(page)).unwrap_or_default();
+            // Where the paragraph is now: it may have a row more, or higher ones.
+            let over = |r: &[f64; 4]| r[0] < b.rect[2] && r[2] > b.rect[0] && r[1] < b.rect[3] && r[3] > b.rect[1];
+            let touched: Vec<[f64; 4]> = after.iter().map(|now| now.rect).filter(over).chain([b.rect]).collect();
+            let looks = looked.ok().and_then(|was| changed_elsewhere(&s, id, page, &was, &touched));
+            let hidden = match (was, ink(&s, id, page)) {
+                (Ok(was), Ok(now)) => Some(letters_lost(&was, &now)).filter(|lost| !lost.is_empty()).map(|lost| format!("no longer show: {lost}")),
+                (was, now) => was.err().or(now.err()),
+            };
+            let wrong: Vec<String> = difference(&before, &text(&s, id, page)).into_iter().chain(hidden).chain(looks).collect();
+            let what = format!("page {}, {} rows, {} letters", page + 1, b.rows.len(), b.text.chars().count());
+            if wrong.is_empty() { Fine(what) } else { Wrong(format!("{what}: {}", wrong.join("; "))) }
+        });
+    }
+
     /// The removed words go to `redacted.txt` (out folder), so other programs can look for them.
     fn redact(&self) {
         let Ok((mut s, id)) = self.open() else { return };
@@ -567,6 +624,7 @@ fn main() -> std::process::ExitCode {
     run.redact();
     run.fill_in();
     run.protect();
+    run.restyle();
     println!("end\tok\t0\t");
     std::process::ExitCode::SUCCESS
 }
