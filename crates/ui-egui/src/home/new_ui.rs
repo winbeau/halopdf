@@ -110,11 +110,9 @@ impl Page<'_> {
         self.ids.push(id);
         let response = ui.interact(rect, id, Sense::click());
         let open = !self.state.new_collapsed;
-        response.widget_info(|| {
-            let mut info = WidgetInfo::labeled(egui::Role::Button, true, tl!("New"));
-            info.selected = Some(open);
-            info
-        });
+        let fold = if open { tl!("Collapse {name}") } else { tl!("Expand {name}") };
+        let said = crate::i18n::fmt(fold, &[("name", tl!("New"))]);
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, said.clone()));
         let chevron = if open { "fluent-chevron-down" } else { "fluent-chevron-right" };
         icon(ui, chevron, Rect::from_center_size(pos2(rect.left() + 8.0, rect.center().y), vec2(16.0, 16.0)), None);
         ui.painter().galley(pos2(rect.left() + 22.0, rect.center().y - words.size().y / 2.0), words, color(c.text.normal));
@@ -146,7 +144,8 @@ impl Page<'_> {
         self.ids.push(id);
         let response = ui.interact(rect, id, Sense::click());
         let selected = self.state.selected == Some(Pick::New(card));
-        response.widget_info(|| WidgetInfo::selected(egui::Role::ListItem, true, selected, card.label()));
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::ListItem, true, card.label()));
+        super::say_selected(ui, id, selected);
         if selected && self.focus {
             response.request_focus();
             response.scroll_to_me(None);

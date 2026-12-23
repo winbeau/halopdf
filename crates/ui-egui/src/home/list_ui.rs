@@ -38,10 +38,6 @@ pub(super) struct Row {
     folder: Option<String>,
 }
 
-pub(super) fn filter_id() -> Id {
-    Id::unique("home-filter")
-}
-
 pub(super) fn row_id(path: &str) -> Id {
     Id::unique(("home-row", path))
 }
@@ -81,8 +77,7 @@ pub(super) fn files(app: &HaloPdfApp, page: &Page<'_>) -> Vec<Row> {
     }
     let collator = craft::i18n::Collator::new(crate::i18n::current().code());
     let favourites = page.state.tab == HomeTab::Favourites;
-    let mut shown: Vec<&RecentFile> =
-        app.recent.iter().filter(|file| if favourites { file.favorite } else { !never_opened(file) }).collect();
+    let mut shown: Vec<&RecentFile> = app.recent.iter().filter(|file| if favourites { file.favorite } else { !never_opened(file) }).collect();
     shown.sort_by(|a, b| compare(a, b, page.state.sort, &collator));
     let now = unix_now();
     shown
@@ -148,10 +143,7 @@ impl Page<'_> {
         let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
         let size = self.tokens.typography.caption.size;
         let c = self.tokens.color.clone();
-        let heads = [
-            (RecentSort::Name, tl!("Name"), row.left() + 8.0),
-            (RecentSort::Opened, tl!("Last opened"), row.right() - WHEN_WIDE),
-        ];
+        let heads = [(RecentSort::Name, tl!("Name"), row.left() + 8.0), (RecentSort::Opened, tl!("Last opened"), row.right() - WHEN_WIDE)];
         for (sort, label, x) in heads {
             let selected = self.state.sort == sort;
             let ink = color(if selected { c.text.normal } else { c.text.muted });
@@ -161,7 +153,8 @@ impl Page<'_> {
             let id = Id::unique(("home-head", label));
             self.ids.push(id);
             let response = ui.interact(rect, id, Sense::click());
-            response.widget_info(|| WidgetInfo::selected(egui::Role::Button, true, selected, label));
+            response.widget_info(|| WidgetInfo::labeled(egui::Role::Button, true, label));
+            super::say_selected(ui, id, selected);
             ui.painter().galley(pos2(x, rect.center().y - galley.size().y / 2.0), galley, ink);
             focus_ring(ui, &response, rect, radius(self.tokens.shape.radius.control), &self.tokens);
             if response.clicked() {
@@ -207,7 +200,8 @@ impl Page<'_> {
         self.ids.push(id);
         let response = ui.interact(rect, id, if stop { Sense::click() } else { Sense::CLICK });
         let said = [file.name.as_str(), file.under.as_str(), file.end.as_str()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        response.widget_info(|| WidgetInfo::selected(egui::Role::ListItem, true, selected, said.clone()));
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::ListItem, true, said.clone()));
+        super::say_selected(ui, id, selected);
         if selected && self.focus {
             response.request_focus();
             response.scroll_to_me(None);
@@ -247,11 +241,8 @@ impl Page<'_> {
             if craft::platform::open::CAN_REVEAL && self.action(ui, side(2.0).translate(shift), &file.path, "fluent-folder-open", reveal) {
                 self.asked.push(Asked::Reveal(file.path.clone()));
             }
-            let (star, words) = if file.favourite {
-                ("fluent-star-filled", tl!("Remove from Favourites"))
-            } else {
-                ("fluent-star", tl!("Add to Favourites"))
-            };
+            let (star, words) =
+                if file.favourite { ("fluent-star-filled", tl!("Remove from Favourites")) } else { ("fluent-star", tl!("Add to Favourites")) };
             if self.action(ui, side(1.0).translate(shift), &file.path, star, words) {
                 self.asked.push(Asked::Favourite(file.path.clone(), file.name.clone()));
             }
@@ -404,7 +395,14 @@ impl Page<'_> {
         let left = rect.left() + 30.0;
         let taken = line(ui, pos2(left, rect.center().y - title * 0.65), head.width() * 0.6, name, title, color(c.text.normal));
         let place = location(folder);
-        line(ui, pos2(left + taken + 10.0, rect.center().y - caption * 0.6), head.right() - left - taken - 18.0, &place, caption, color(c.text.muted));
+        line(
+            ui,
+            pos2(left + taken + 10.0, rect.center().y - caption * 0.6),
+            head.right() - left - taken - 18.0,
+            &place,
+            caption,
+            color(c.text.muted),
+        );
         ui.painter().hline(rect.x_range(), rect.bottom(), Stroke::new(self.tokens.stroke.thin, color(c.line.divider)));
         if response.clicked() {
             self.asked.push(Asked::Fold(folder.to_owned()));

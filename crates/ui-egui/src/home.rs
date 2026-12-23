@@ -7,6 +7,7 @@ use craft::ui::contract::{Props as _, Show as _};
 use craft::ui::display::Text;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
+use craft::ui::runtime::focus::{self, FocusTarget};
 use craft::ui::runtime::toast::ToastId;
 use craft::ui::style::{DataColor, UiTokens};
 use craft::ui::text::TextField;
@@ -69,10 +70,14 @@ pub struct HomeState {
     pub(crate) back: Option<u64>,
     /// The notices with a button that are showing.
     pub(crate) notices: Vec<(ToastId, NoticeAction)>,
-    /// Move the focus to the selected thing on the next pass.
+    /// The selected thing is to take the focus.
     pub(crate) focus_selected: bool,
     /// The widgets of the page that keys act on, as the last pass drew them.
     ids: Vec<Id>,
+    /// The filter field as the last pass showed it.
+    filter_field: Option<Id>,
+    /// Give the filter field the keyboard once it has been shown.
+    focus_filter: bool,
 }
 
 /// What the page asked for while it was drawn; it runs once everything has been shown.
@@ -126,6 +131,11 @@ fn line(ui: &Ui, at: egui::Pos2, width: f32, text: &str, size: f32, ink: Color32
     taken
 }
 
+/// Tells assistive technology which of a list's rows, or of the tabs, is selected.
+fn say_selected(ui: &Ui, id: Id, selected: bool) {
+    ui.ctx().accesskit_node_builder(id, |node| node.set_selected(selected));
+}
+
 /// The ring a widget shows while it has the keyboard.
 fn focus_ring(ui: &Ui, response: &Response, rect: Rect, radius: CornerRadius, tokens: &UiTokens) {
     if response.has_focus() {
@@ -149,10 +159,18 @@ fn icon(ui: &mut Ui, name: &'static str, rect: Rect, ink: Option<Color32>) {
 pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     #[cfg(not(target_arch = "wasm32"))]
     app.refresh_pinned(ui.input(|i| i.time));
+    // The page is also drawn disabled, to be measured, and a disabled widget gives up the focus: it is given back.
+    let held = ui.is_sizing_pass().then(|| ui.memory(|m| m.focused())).flatten();
     let env = Env::of(ui);
     let tokens = env.tokens.clone();
-    let focus = std::mem::take(&mut app.home.focus_selected);
+    // A widget gives up its focus on a press elsewhere, so a move asked for by the rail waits until the press is over.
+    let waiting = std::mem::take(&mut app.home.focus_selected);
+    let focus = waiting && !ui.input(|i| i.pointer.any_down() || i.pointer.any_click());
     let mut state = std::mem::take(&mut app.home);
+    state.focus_selected = waiting && !focus;
+    if waiting {
+        ui.ctx().request_repaint();
+    }
     // With nothing kept there is no Recent list.
     if app.recent_limit == 0 && state.tab == HomeTab::Recent {
         state.tab = if app.pinned.folders.is_empty() { HomeTab::Favourites } else { HomeTab::Folders };
@@ -166,10 +184,6 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
 
     let room = ui.available_rect_before_wrap();
     ui.painter().rect_filled(room, CornerRadius::ZERO, color(tokens.color.surface.panel));
-    // A double click on the page's own room asks for a file, as Open does. What is drawn over it takes its own.
-    if ui.interact(room, ui.scope_id().with("home-room"), Sense::CLICK).double_clicked() {
-        page.asked.push(Asked::OpenDialog);
-    }
     let rail = Rect::from_min_max(room.min, pos2(room.left() + RAIL_WIDE, room.bottom()));
     page.rail(app, ui, rail);
     let pad = tokens.space.pad.regular;
@@ -187,6 +201,11 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             Text::new("HaloPDF").role(craft::theme::TypeRole::Heading).show(ui);
             page.new_section(app, ui);
             page.lists(app, ui, &files);
+            // A double click on the room the page leaves empty asks for a file, as Open does.
+            let rest = ui.available_rect_before_wrap();
+            if rest.is_positive() && ui.interact(rest, ui.scope_id().with("home-room"), Sense::CLICK).double_clicked() {
+                page.asked.push(Asked::OpenDialog);
+            }
         });
     });
     ui.painter().hline(foot.x_range(), foot.top(), Stroke::new(tokens.stroke.thin, color(tokens.color.line.divider)));
@@ -196,7 +215,10 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let ids = std::mem::take(&mut page.ids);
     state.ids = ids;
     app.home = state;
-    ui.allocate_rect(room, Sense::hover());
+    ui.advance_cursor_after_rect(room);
+    if let Some(id) = held {
+        ui.memory_mut(|m| m.request_focus(id));
+    }
     for ask in asked {
         run(app, ui.ctx(), ask);
     }
@@ -235,20 +257,32 @@ impl Page<'_> {
     /// panel's field), which `ids`, the page's widgets of the last pass, tell.
     fn keys(&mut self, ui: &mut Ui, ids: &[Id], files: &[list_ui::Row]) {
         let focused = ui.memory(|m| m.focused());
-        if focused.is_some_and(|id| !ids.contains(&id)) || egui::Popup::is_any_open(ui.ctx()) {
+        // The filter's focus is on its text part, which counts as the field.
+        let filtering = self.state.filter_field.is_some_and(|id| focus::is_focused(ui.ctx(), id));
+        if focused.is_some_and(|id| !filtering && !ids.contains(&id)) || egui::Popup::is_any_open(ui.ctx()) {
             return;
         }
-        let filter_id = list_ui::filter_id();
         let on_card = focused.is_some_and(|id| NewCard::ALL.iter().any(|card| card.id() == id));
         let row_focused = focused.and_then(|id| files.iter().find(|row| list_ui::row_id(&row.path) == id));
-        let in_list = focused.is_none() || focused == Some(filter_id) || row_focused.is_some();
+        let in_list = focused.is_none() || filtering || row_focused.is_some();
 
-        // Typing starts the filter: the field takes the keyboard and, in the same pass, what was typed.
-        let typed = ui.input(|i| {
-            !i.modifiers.command && i.events.iter().any(|event| matches!(event, egui::Event::Text(text) if !text.trim().is_empty()))
-        });
-        if typed && focused != Some(filter_id) {
-            ui.memory_mut(|m| m.request_focus(filter_id));
+        // Typing starts the filter: what was typed goes into the field, which takes the keyboard for what follows.
+        if !filtering && !ui.input(|i| i.modifiers.command) {
+            let typed = ui.input_mut(|i| {
+                let mut typed = String::new();
+                i.events.retain(|event| match event {
+                    egui::Event::Text(text) if !text.trim().is_empty() => {
+                        typed.push_str(text);
+                        false
+                    }
+                    _ => true,
+                });
+                typed
+            });
+            if !typed.is_empty() {
+                self.state.filter.push_str(&typed);
+                self.state.focus_filter = true;
+            }
         }
         if !self.state.filter.is_empty() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
             self.state.filter.clear();
@@ -269,16 +303,16 @@ impl Page<'_> {
                 };
                 self.state.selected = files.get(next).map(|row| Pick::File(row.path.clone()));
                 // While typing, the keyboard stays in the field.
-                self.focus = focused != Some(filter_id);
+                self.focus = !filtering;
             }
             let listed = |path: &str| files.iter().any(|row| row.path == path);
-            if (focused != Some(filter_id) || !files.is_empty()) && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+            if (!filtering || !files.is_empty()) && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
                 match &self.state.selected {
                     _ if row_focused.is_some() => self.asked.extend(row_focused.map(|row| Asked::Open(row.path.clone()))),
                     Some(Pick::File(path)) if listed(path) => self.asked.push(Asked::Open(path.clone())),
                     Some(Pick::New(card)) => self.asked.push(Asked::Run(*card)),
                     // Enter right after typing opens the first file found.
-                    _ if focused == Some(filter_id) => self.asked.extend(files.first().map(|row| Asked::Open(row.path.clone()))),
+                    _ if filtering => self.asked.extend(files.first().map(|row| Asked::Open(row.path.clone()))),
                     _ => {}
                 }
             }
@@ -302,10 +336,7 @@ impl Page<'_> {
         let c = &self.tokens.color;
         ui.painter().rect_filled(rail, CornerRadius::ZERO, color(c.surface.background));
         let top = |at: usize| {
-            Rect::from_min_size(
-                pos2(rail.left() + 4.0, rail.top() + 8.0 + at as f32 * (RAIL_ITEM + 4.0)),
-                vec2(rail.width() - 8.0, RAIL_ITEM),
-            )
+            Rect::from_min_size(pos2(rail.left() + 4.0, rail.top() + 8.0 + at as f32 * (RAIL_ITEM + 4.0)), vec2(rail.width() - 8.0, RAIL_ITEM))
         };
         if self.rail_item(ui, top(0), "home", tl!("Home"), "fluent-home-24", true) {
             self.state.filter.clear();
@@ -350,7 +381,8 @@ impl Page<'_> {
         let id = Id::unique(("home-rail", salt));
         self.ids.push(id);
         let response = ui.interact(rect, id, Sense::click());
-        response.widget_info(|| WidgetInfo::selected(egui::Role::Link, true, selected, label));
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Link, true, label));
+        say_selected(ui, id, selected);
         let c = &self.tokens.color;
         let corners = radius(self.tokens.shape.radius.surface);
         if selected {
@@ -376,26 +408,24 @@ impl Page<'_> {
             Some(Pick::File(path)) if files.iter().any(|row| row.path == *path) => Some(path.clone()),
             _ => None,
         };
-        let height = self.tokens.size.control.md;
-        let wide = self.tokens.size.dialog.button;
-        let go = Rect::from_min_size(pos2(foot.right() - wide, foot.center().y - height / 2.0), vec2(wide, height));
         let label = if new { tl!("New") } else { tl!("Open") };
         let enabled = new || file.is_some();
-        let button = Button::new(label.to_owned()).id_salt("home-go").variant(craft::theme::variant::Variant::PRIMARY).enabled(enabled);
-        if button.show_at(ui, go).clicked() {
-            match (&self.state.selected, file) {
-                (Some(Pick::New(card)), _) => self.asked.push(Asked::Run(*card)),
-                (_, Some(path)) => self.asked.push(Asked::Open(path)),
-                _ => {}
+        let back = !app.views.is_empty();
+        // From the end of the row: the default button, then Cancel before it.
+        let builder = UiBuilder::new().max_rect(foot).layout(egui::Layout::right_to_left(egui::Align::Center));
+        ui.scope_builder(builder, |ui| {
+            let button = Button::new(label.to_owned()).id_salt("home-go").variant(craft::theme::variant::Variant::PRIMARY).enabled(enabled);
+            if button.show(ui).clicked() {
+                match (&self.state.selected, file) {
+                    (Some(Pick::New(card)), _) => self.asked.push(Asked::Run(*card)),
+                    (_, Some(path)) => self.asked.push(Asked::Open(path)),
+                    _ => {}
+                }
             }
-        }
-        if app.views.is_empty() {
-            return;
-        }
-        let back = go.translate(vec2(-(wide + self.tokens.space.gap.item), 0.0));
-        if Button::new(tl!("Cancel").to_owned()).id_salt("home-cancel").show_at(ui, back).clicked() {
-            self.asked.push(Asked::Cancel);
-        }
+            if back && Button::new(tl!("Cancel").to_owned()).id_salt("home-cancel").show(ui).clicked() {
+                self.asked.push(Asked::Cancel);
+            }
+        });
     }
 
     /// The tabs of the lists with what goes with each, then the list itself.
@@ -414,32 +444,28 @@ impl Page<'_> {
         ui.painter().hline(row.x_range(), row.bottom(), Stroke::new(self.tokens.stroke.thin, color(self.tokens.color.line.divider)));
 
         let filter_wide = 200.0_f32.min(row.width() / 3.0);
-        let at = Rect::from_min_size(
-            pos2(row.right() - filter_wide, row.top()),
-            vec2(filter_wide, self.tokens.size.control.md),
-        );
-        let id = list_ui::filter_id();
-        self.ids.push(id);
-        let _ = TextField::search(tl!("Filter files").to_owned(), craft::ui::contract::Bind::bound(&mut self.state.filter))
-            .id(id)
+        let at = Rect::from_min_size(pos2(row.right() - filter_wide, row.top()), vec2(filter_wide, self.tokens.size.control.md));
+        let field = TextField::search(tl!("Filter files").to_owned(), craft::ui::contract::Bind::bound(&mut self.state.filter))
             .placeholder(tl!("Type to filter"))
             .show_at(ui, at);
+        let id = field.response.id;
+        self.state.filter_field = Some(id);
+        if std::mem::take(&mut self.state.focus_filter) {
+            focus::request(ui.ctx(), FocusTarget::Id(id));
+        }
         let action = match self.state.tab {
             HomeTab::Recent if app.recent.iter().any(|file| !file.favorite) => Some((tl!("Clear recent files"), Asked::ClearRecent)),
             HomeTab::Folders => Some((tl!("Pin Folder…"), Asked::PinFolder)),
             _ => None,
         };
         if let Some((label, ask)) = action {
-            let size = self.tokens.typography.body.size;
-            let words = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), Color32::PLACEHOLDER)).size().x;
-            let wide = words + 2.0 * self.tokens.space.pad.regular;
-            let button = Rect::from_min_size(
-                pos2(at.left() - self.tokens.space.gap.item - wide, row.top()),
-                vec2(wide, self.tokens.size.control.md),
-            );
-            if Button::new(label.to_owned()).id_salt("home-list-action").show_at(ui, button).clicked() {
-                self.asked.push(ask);
-            }
+            let room = Rect::from_min_max(pos2(x, row.top()), pos2(at.left() - self.tokens.space.gap.item, row.top() + self.tokens.size.control.md));
+            let builder = UiBuilder::new().max_rect(room).layout(egui::Layout::right_to_left(egui::Align::Center));
+            ui.scope_builder(builder, |ui| {
+                if Button::new(label.to_owned()).id_salt("home-list-action").show(ui).clicked() {
+                    self.asked.push(ask);
+                }
+            });
         }
         match self.state.tab {
             HomeTab::Folders => self.folders(app, ui, files),
@@ -457,7 +483,8 @@ impl Page<'_> {
         let id = Id::unique(("home-tab", tab as u8));
         self.ids.push(id);
         let response = ui.interact(rect, id, Sense::click());
-        response.widget_info(|| WidgetInfo::selected(egui::Role::Tab, true, selected, label));
+        response.widget_info(|| WidgetInfo::labeled(egui::Role::Tab, true, label));
+        say_selected(ui, id, selected);
         ui.painter().galley(pos2(rect.left() + 2.0, rect.center().y - galley.size().y / 2.0), galley, ink);
         if selected {
             let under = Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max);

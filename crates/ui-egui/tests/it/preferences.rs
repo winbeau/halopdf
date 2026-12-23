@@ -31,6 +31,7 @@ fn harness() -> H {
                 path: format!("/nowhere/{n}.pdf"),
                 pages: 1,
                 size: 0,
+                ..Default::default()
             }));
             // The Tools panel side applies to an open panel: a closed one has no edge to move, and the default
             // workspace starts it closed.

@@ -55,8 +55,7 @@ pub(crate) fn remember(files: &mut Vec<RecentFile>, mut file: RecentFile, limit:
 /// the entries of `before` follow in their order, each file once.
 pub(crate) fn restore(files: &mut Vec<RecentFile>, before: Vec<RecentFile>, limit: usize) {
     let newer: Vec<RecentFile> = files.iter().filter(|f| !before.iter().any(|b| b.path == f.path)).cloned().collect();
-    let kept: Vec<RecentFile> =
-        before.into_iter().map(|b| files.iter().find(|f| f.path == b.path).cloned().unwrap_or(b)).collect();
+    let kept: Vec<RecentFile> = before.into_iter().map(|b| files.iter().find(|f| f.path == b.path).cloned().unwrap_or(b)).collect();
     *files = newer.into_iter().chain(kept).collect();
     trim(files, limit);
 }
@@ -115,9 +114,8 @@ pub fn when_text(opened: i64, now: i64, zone: TimeZone) -> String {
         1 => tl!("Yesterday").to_owned(),
         2..=6 => weekday(then.date.weekday()).to_owned(),
         _ => {
-            let (month, number, day, year) =
-                (month(then.date.month), then.date.month.to_string(), then.date.day.to_string(), then.date.year.to_string());
-            let values = [("mon", month), ("m", number.as_str()), ("day", day.as_str()), ("year", year.as_str())];
+            let (day, year) = (then.date.day.to_string(), then.date.year.to_string());
+            let values = [("mon", month(then.date.month)), ("day", day.as_str()), ("year", year.as_str())];
             if then.date.year == now.date.year {
                 crate::i18n::fmt(tl!("{mon} {day}"), &values)
             } else {

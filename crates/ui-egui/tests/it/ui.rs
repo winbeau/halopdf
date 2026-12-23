@@ -74,7 +74,8 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
 fn home_shows_welcome_and_tools() {
     let h = harness(|_| {});
     home_shown(&h);
-    assert!(h.query_all_by_label("Organize pages").count() >= 2, "tool list + home card");
+    assert!(h.query_all_by_label("Organize pages").count() >= 1, "the All tools list beside Home");
+    h.get_by_role_and_label(egui::accesskit::Role::ListBox, "New");
     // Home has no Open button of its own (the title bar's stays), as production's.
     assert!(h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open…").count() >= 1, "Open stays reachable");
 }
@@ -239,27 +240,40 @@ fn home_removes_one_recent_file_or_clears_them_all() {
             let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             for name in ["first.pdf", "second.pdf", "third.pdf"] {
-                app.recent.push(halopdf_ui_egui::RecentFile { name: name.into(), path: format!("/nowhere/{name}"), pages: 1, size: 0 });
+                app.recent.push(halopdf_ui_egui::RecentFile {
+                    name: name.into(),
+                    path: format!("/nowhere/{name}"),
+                    pages: 1,
+                    size: 0,
+                    ..Default::default()
+                });
             }
             app
         }
     });
     h.run_steps(4);
-    assert!(h.query_by_label("Remove second.pdf from Recent").is_none(), "the remove button shows only over its row");
-    h.get_by(|n| n.role() == egui::accesskit::Role::ListItem && n.label().is_some_and(|s| s.starts_with("second.pdf,"))).hover();
+    fn row<'h>(h: &'h Harness<'static, HaloPdfApp>, name: &str) -> egui_kittest::Node<'h> {
+        let start = format!("{name},");
+        h.get_by(move |n| n.role() == egui::accesskit::Role::ListItem && n.label().is_some_and(|s| s.starts_with(&start)))
+    }
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::Button, "More").is_none(), "a row's buttons show only over it");
+    row(&h, "second.pdf").hover();
     h.run_steps(2);
-    h.get_by_label("Remove second.pdf from Recent").click();
-    h.run_steps(2);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "More").click();
+    h.run_steps(3);
+    h.get_by_label("Remove from list").click();
+    h.run_steps(3);
     let names: Vec<String> = h.state().recent.iter().map(|r| r.name.clone()).collect();
     assert_eq!(names, ["first.pdf", "third.pdf"], "only that file left the list");
-    h.get_by(|n| n.role() == egui::accesskit::Role::ListItem && n.label().is_some_and(|s| s.starts_with("first.pdf,"))).click_secondary();
+    row(&h, "first.pdf").click_secondary();
     h.run_steps(2);
-    h.get_by_label("Clear Recent Files").click();
+    // The menu's row, not the button beside the tabs.
+    h.get_by_role_and_label(egui::accesskit::Role::MenuItem, "Clear recent files").click();
     // The menu delivers its action after closing; the next frame draws the empty list.
     h.run_steps(3);
     assert!(h.state().recent.is_empty(), "Clear empties the list");
     h.get_by_label_contains("The files you open are listed here.");
-    assert!(h.query_by_label("Clear Recent Files").is_none(), "and goes away with nothing left to clear");
+    assert!(h.query_by_label("Clear recent files").is_none(), "and goes away with nothing left to clear");
 }
 
 fn tools_dock(height: f32) -> Harness<'static, HaloPdfApp> {
@@ -2479,7 +2493,7 @@ fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() 
             let mut app = host_app(jobs, intake);
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             for (name, path) in [("first.pdf", ".".to_owned()), ("target.pdf", target)] {
-                app.recent.push(halopdf_ui_egui::RecentFile { name: name.into(), path, pages: 1, size: 0 });
+                app.recent.push(halopdf_ui_egui::RecentFile { name: name.into(), path, pages: 1, size: 0, ..Default::default() });
             }
             app
         }
@@ -2487,17 +2501,17 @@ fn home_recent_context_menu_reveals_the_target_without_opening_or_removing_it() 
     h.run_steps(4);
     queue.run_all();
     h.run_steps(2);
-    let label = "Show in Folder";
+    let label = if cfg!(target_os = "macos") { "Show in Finder" } else { "Show in Folder" };
     h.get_by(|n| n.role() == egui::accesskit::Role::ListItem && n.label().is_some_and(|s| s.starts_with("target.pdf,"))).click_secondary();
     h.run_steps(3);
-    assert!(!h.get_by_label(label).accesskit_node().is_disabled());
+    assert!(!h.get_by_role_and_label(egui::accesskit::Role::MenuItem, label).accesskit_node().is_disabled());
     assert!(h.state().views.is_empty(), "right-click must not open the PDF");
     assert_eq!(h.state().recent.len(), 2);
-    h.get_by_label(label).click();
+    h.get_by_role_and_label(egui::accesskit::Role::MenuItem, label).click();
     h.run_steps(2);
     queue.run_all();
     h.run_steps(3);
-    assert!(h.query_by_label(label).is_none(), "choosing the action closes its menu");
+    assert!(h.query_by_role_and_label(egui::accesskit::Role::MenuItem, label).is_none(), "choosing the action closes its menu");
     assert!(h.state().views.is_empty(), "reveal must not open the PDF");
     assert_eq!(h.state().active, None);
     assert_eq!(h.state().recent.len(), 2, "reveal must not remove missing recent files");

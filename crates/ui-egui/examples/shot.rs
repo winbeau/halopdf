@@ -135,7 +135,7 @@ fn main() -> Result<(), String> {
         }
         for path in &recent {
             let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            app.recent.push(halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0 });
+            app.recent.push(halopdf_ui_egui::RecentFile { name, path: path.clone(), pages: 1, size: 0, ..Default::default() });
         }
         app
     });

@@ -1236,8 +1236,8 @@ ribbon tab	Review	审阅
 	From clipboard	从剪贴板
 	Recognize scans	扫描识别
 	Today {time}	今天 {time}
-	{mon} {day}	{m} 月 {day} 日
-	{mon} {day}, {year}	{year} 年 {m} 月 {day} 日
+	{mon} {day}	{mon} {day} 日
+	{mon} {day}, {year}	{year} 年 {mon} {day} 日
 	Monday	周一
 	Tuesday	周二
 	Wednesday	周三

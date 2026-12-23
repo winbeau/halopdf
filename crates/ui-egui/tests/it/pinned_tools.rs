@@ -124,8 +124,8 @@ fn clicking_pinned_tool_card_selects_it() {
 
 #[test]
 fn pin_tool_dialog_workflow() {
-    let mut h = harness(|_| {});
-    // Home's Pin a tool… opens it.
+    let mut h = harness(|app| app.set_left_open(true));
+    // All tools' Pin a tool… opens it.
     h.get_by_label("Pin a tool…").click();
     h.run_steps(3);
 
