@@ -93,7 +93,7 @@ fn main() -> Result<(), String> {
         app
     });
     harness.run_steps(30);
-    for name in ["home", "insert", "comments", "pages"] {
+    for name in ["home", "insert", "draw", "layout", "forms", "review", "convert"] {
         harness.state_mut().set_option(&egui::Context::default(), "ribbon-tab", name)?;
         harness.run_steps(10);
         report(&format!("ribbon {name}"), measure(&mut harness, frames, None));

@@ -33,7 +33,7 @@ const YELLOW: [u8; 3] = [255, 235, 59];
 const LIME: [u8; 3] = [118, 214, 122];
 
 impl Pen {
-    const fn pen(color: [u8; 3], width: u16) -> Self {
+    const fn line(color: [u8; 3], width: u16) -> Self {
         Pen { marker: false, color, width }
     }
 
@@ -44,13 +44,13 @@ impl Pen {
     /// The gallery, most used first.
     fn all() -> [(Pen, &'static str); 8] {
         [
-            (Pen::pen(BLACK, 10), tl!("Black pen")),
-            (Pen::pen(BLUE, 10), tl!("Blue pen")),
-            (Pen::pen(RED, 10), tl!("Red pen")),
+            (Pen::line(BLACK, 10), tl!("Black pen")),
+            (Pen::line(BLUE, 10), tl!("Blue pen")),
+            (Pen::line(RED, 10), tl!("Red pen")),
             (Pen::marker(YELLOW), tl!("Yellow highlighter")),
-            (Pen::pen(GREEN, 10), tl!("Green pen")),
-            (Pen::pen(BLACK, 30), tl!("Thick black pen")),
-            (Pen::pen(RED, 30), tl!("Thick red pen")),
+            (Pen::line(GREEN, 10), tl!("Green pen")),
+            (Pen::line(BLACK, 30), tl!("Thick black pen")),
+            (Pen::line(RED, 30), tl!("Thick red pen")),
             (Pen::marker(LIME), tl!("Green highlighter")),
         ]
     }
