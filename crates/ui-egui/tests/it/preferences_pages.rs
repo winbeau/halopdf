@@ -106,7 +106,7 @@ fn a_search_leads_to_the_setting() {
     assert!(has(&h, "1 match"));
     h.get_all_by_label_contains("Scroll speed").next().unwrap().click();
     h.run_steps(6);
-    assert!(h.query_by_role_and_label(Role::RadioGroup, "Scroll speed (mouse wheel and arrow keys)").is_some(), "its page is open");
+    assert!(h.query_by_role_and_label(Role::RadioGroup, "Scroll speed").is_some(), "its page is open");
     assert!(has(&h, "Continuous scrolling") && !has(&h, "1 match"));
 
     h.get_by_role_and_label(Role::TextInput, "Search settings").click();

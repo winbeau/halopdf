@@ -510,6 +510,8 @@ printed in	Colour	彩色
 	Forms & signatures	填表与签名
 preferences	View	查看
 preferences	Scrolling	滚动
+	Scroll speed	滚动速度
+	Of the mouse wheel and the arrow keys.	鼠标滚轮和方向键的滚动速度。
 preferences	Saving	保存
 	Same as the system ({unit})	跟随系统（{unit}）
 	Collate copies	逐份打印

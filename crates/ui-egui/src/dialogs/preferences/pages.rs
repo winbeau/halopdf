@@ -238,7 +238,7 @@ impl Prefs<'_> {
                 .help(tl!("Turn off so that only Ctrl+L (⌃⌘F on macOS) leaves full screen, as for a kiosk display.")),
         ];
         let scrolling = vec![
-            choice_row("view.scroll_speed", tl!("Scroll speed (mouse wheel and arrow keys)"), d.scroll_speed, &speed_table()),
+            choice_row("view.scroll_speed", tl!("Scroll speed"), d.scroll_speed, &speed_table()).help(tl!("Of the mouse wheel and the arrow keys.")),
             RowSpec::new("view.invert_middle", tl!("Invert middle-button drag"), RowKind::Bool(d.invert_middle_drag))
                 .help(tl!("Panning or auto-scrolling with the middle (wheel) button moves the page the other way.")),
         ];
