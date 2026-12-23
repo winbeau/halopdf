@@ -271,7 +271,7 @@ impl<'a> MenuItems<'a> {
 }
 
 /// The button before the title of a titled group: the arrow back to where its panel was opened from. It runs its
-/// command, whose name it shows as its tooltip unless it has one of its own.
+/// command, and its name is its tooltip.
 #[derive(Clone, Debug)]
 pub struct HeaderLead {
     icon: IconSpec<'static>,
@@ -436,15 +436,18 @@ struct TitleText {
     #[common]
     common: Common,
     note: bool,
+    /// The text is cut, so that it shows whole in its tooltip.
+    cut: bool,
 }
 
 impl TitleText {
-    fn title(text: Label) -> Self {
-        TitleText { common: Common::new(), note: false }.label(text)
+    fn new(text: Label, note: bool) -> Self {
+        TitleText { common: Common::new(), note, cut: false }.label(text)
     }
 
-    fn note(text: Label) -> Self {
-        TitleText { common: Common::new(), note: true }.label(text)
+    fn cut(mut self, text: Label) -> Self {
+        self.cut = true;
+        self.tooltip(text)
     }
 
     fn run<'t>(&self, text: &'t str) -> TextRun<'t> {
@@ -469,7 +472,7 @@ impl Component for TitleText {
     }
 
     fn sense(&self) -> Sense {
-        Sense::empty()
+        if self.cut { Sense::HOVER } else { Sense::empty() }
     }
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
@@ -773,19 +776,22 @@ impl<'a, P: Clone + Hash + Send + Sync + PartialEq + Debug + 'static> DockGroup<
         }
         // Each text stands on the row's middle at its own size; the title gives way to the count, and the caption to both.
         let mut flow = Flow::new(ui.max_rect(), env.direction.is_rtl());
-        let after = count.as_ref().map_or(0.0, |count| gap + TitleText::note(count.clone()).measure_in(ui, Proposal::Ideal).x);
-        let mut place = |ui: &mut Ui, mut text: TitleText, keep: f32| {
-            let size = text.measure_in(ui, Proposal::Ideal);
-            let width = size.x.ceil().min((flow.rect().width() - keep).max(0.0));
+        let after = count.as_ref().map_or(0.0, |count| gap + TitleText::new(count.clone(), true).measure_in(ui, Proposal::Ideal).x.ceil());
+        let mut place = |ui: &mut Ui, text: Label, note: bool, keep: f32| {
+            let mut shown = TitleText::new(text.clone(), note);
+            let size = shown.measure_in(ui, Proposal::Ideal);
+            let (whole, room) = (size.x.ceil(), (flow.rect().width() - keep).max(0.0));
+            let width = whole.min(room);
             let (across, rest) = flow.take_start(width);
             if width > 0.0 {
-                text.show_at(ui, Rect::from_center_size(across.center(), Vec2::new(width, size.y)));
+                let shown = if room < whole { shown.cut(text) } else { shown };
+                shown.show_at(ui, Rect::from_center_size(across.center(), Vec2::new(width, size.y)));
             }
             flow = rest.take_start(gap).1;
         };
-        place(ui, TitleText::title(panel.title.clone()), after);
+        place(ui, panel.title.clone(), false, after);
         for text in count.into_iter().chain(panel.caption.clone()) {
-            place(ui, TitleText::note(text), 0.0);
+            place(ui, text, true, 0.0);
         }
     }
 }

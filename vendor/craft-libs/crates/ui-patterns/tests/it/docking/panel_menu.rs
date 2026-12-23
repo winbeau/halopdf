@@ -8,7 +8,7 @@ use craft_ui::contract::{Bind, BodyCx, PlainData, Role, ShowContainer as _, Trac
 use craft_ui::docking::{DockConfig, DockPanels, PanelSpec, PanelSpecs, WindowMenuRows};
 use craft_ui::menu::{Menu, PanelRow};
 use craft_ui::patterns::dock::DockArea;
-use craft_ui::testing::{Fixture, trial};
+use craft_ui::testing::{Fixture, Target, trial};
 use egui::{Key, Modifiers, Ui, Vec2};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -165,6 +165,14 @@ fn plain(config: DockConfig) -> (Fixture, Rc<RefCell<Arc<Workspace<usize>>>>) {
     (fixture, workspace)
 }
 
+/// The panel menu buttons, from the start of the area.
+fn menus(fixture: &Fixture) -> Vec<Target> {
+    let buttons = fixture.by_role(Role::BUTTON).into_iter();
+    let mut buttons: Vec<_> = buttons.filter(|button| fixture.tree().name_of(button.node) == Some("Panel Menu")).collect();
+    buttons.sort_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
+    buttons
+}
+
 /// The panels of the docks at the start and the end edge.
 fn sides(workspace: &Rc<RefCell<Arc<Workspace<usize>>>>) -> [Vec<usize>; 2] {
     let held = workspace.borrow();
@@ -189,12 +197,6 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
 
     let (mut fixture, workspace) = plain(config().column_bars(false));
     assert!(!named(&fixture, "Collapse column to icons"), "no bar, no arrow");
-    let menus = |fixture: &Fixture| -> Vec<_> {
-        let buttons = fixture.by_role(Role::BUTTON).into_iter();
-        let mut buttons: Vec<_> = buttons.filter(|button| fixture.tree().name_of(button.node) == Some("Panel Menu")).collect();
-        buttons.sort_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
-        buttons
-    };
     let first = menus(&fixture)[0].clone();
     assert!(first.rect.top() < 20.0, "the title row is at the column's top: {first:?}");
     fixture.click(&first).idle(2);
@@ -205,7 +207,13 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
     }
     fixture.key(Key::Escape, Modifiers::NONE).settle();
     assert_eq!(sides(&workspace), [vec![2, 4], vec![3]]);
-    // Down opens the menu of the focused button on its first row, which Enter runs.
+    // Tab reaches the button, and Enter opens its menu.
+    for _ in 0..12 {
+        fixture.key(Key::Tab, Modifiers::NONE).idle(1);
+        if fixture.focused_stop().and_then(|(_, part)| part).is_some_and(|part| part.key == PartKey::new("panel_menu")) {
+            break;
+        }
+    }
     fixture.key(Key::Enter, Modifiers::NONE).idle(2);
     let row = fixture.by_label("Move to Other Side").expect("the button opens the menu by keyboard");
     fixture.click(&row).settle();
@@ -221,8 +229,8 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
 #[trial]
 fn a_host_without_icons_offers_no_collapse() {
     let (mut fixture, _) = plain(DockConfig::default().titled_headers(true).column_bars(false).collapse_items(false));
-    let button = fixture.by_role(Role::BUTTON).into_iter().find(|button| fixture.tree().name_of(button.node) == Some("Panel Menu"));
-    fixture.click(&button.expect("the panel menu button")).idle(2);
+    let button = menus(&fixture)[0].clone();
+    fixture.click(&button).idle(2);
     assert!(fixture.by_label("Move to Other Side").is_some(), "the menu is open");
     for row in ["Collapse column to icons", "Auto-Collapse Iconic Panels"] {
         assert!(fixture.by_label(row).is_none(), "{row} would only hide the panel");
