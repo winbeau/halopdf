@@ -156,3 +156,51 @@ fn replace_changes_the_highlighted_match() {
     let s = h.state();
     assert_eq!(s.session.get(s.views[0].id).unwrap().can_undo(), Some("Edit text"));
 }
+
+/// Recognized text over a scan is left as it is, and the user is told so, in their language.
+#[test]
+fn scanned_text_is_left_and_the_user_told() {
+    use halopdf_engine::ocr::PlacedWord;
+    let name = "scanned_text_is_left_and_the_user_told";
+    for (language, told) in
+        [("en", "Replaced 3 on 2 pages. 1 skipped: scanned text (1)"), ("zh-hans", "已替换 3 处（2 页）。已跳过 1 处：扫描件里的文字，没有改（1）")]
+    {
+        if language != "en" && (support::skip_without_catalogs(name) || support::skip_without_glyphs(name, language, "")) {
+            return;
+        }
+        let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+            crate::support::install_runtime(&cc.egui_ctx);
+            let mut app = crate::support::apps::new_app();
+            app.set_option(&egui::Context::default(), "language", language).unwrap();
+            app.open_bytes(&egui::Context::default(), "cats.pdf", None, fixture()).expect("opens");
+            let word = PlacedWord {
+                text: "cat".into(),
+                origin: [200.0, 60.0],
+                across: [30.0, 0.0],
+                up: [0.0, 12.0],
+                confidence: None,
+                source: "ocrs".into(),
+            };
+            let id = app.views[0].id;
+            app.session.apply(id, halopdf_engine::Edit::AddOcrText { page: 0, words: vec![word] }).unwrap();
+            app
+        });
+        h.run_steps(4);
+        assert!(h.execute("edit.replace"));
+        h.run_steps(3);
+        h.query_by(|n| matches!(n.placeholder(), Some("Find text" | "查找文本"))).expect("the find field").type_text("cat");
+        for _ in 0..400 {
+            h.run_steps(1);
+            if h.state().views[0].find.as_ref().is_some_and(|f| f.matches.len() == 4) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        h.state_mut().views[0].find.as_mut().unwrap().replacement = "dog".into();
+        let all = if language == "en" { replace_all() } else { halopdf_ui_egui::i18n::t("Replace All").to_string() };
+        h.get_by_label(&all).click();
+        h.run_steps(4);
+        assert_eq!(support::shown_notice(&h).as_deref(), Some(told));
+        assert!(texts(&h).iter().any(|text| text == "cat"), "the scanned word is as it was: {:?}", texts(&h));
+    }
+}

@@ -466,3 +466,23 @@ fn ocr_verify_screen_empty_walk() {
     h.run_steps(2);
     assert_eq!(h.state().ocr_verify.selected, None);
 }
+
+/// The languages the built-in engine reads are offered by their names in the interface's language.
+#[test]
+fn the_document_languages_are_named_in_chinese() {
+    let name = "the_document_languages_are_named_in_chinese";
+    if crate::support::skip_without_catalogs(name) || crate::support::skip_without_glyphs(name, "zh-hans", "") {
+        return;
+    }
+    let mut h = edit_harness(scan());
+    h.set_option("language", "zh-hans").unwrap();
+    h.run_steps(2);
+    assert!(h.execute("ocr.recognize"));
+    h.run_steps(3);
+    let chosen = h.query_all_by(|n| n.role() == egui::accesskit::Role::ComboBox && n.value().as_deref() == Some("英语")).next();
+    chosen.expect("English is the language to begin with").click();
+    h.run_steps(3);
+    for language in ["英语", "中文", "日语"] {
+        assert!(h.query_all_by_label(language).next().is_some(), "{language}");
+    }
+}

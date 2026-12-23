@@ -660,10 +660,17 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         return None;
     }
     let page = press.page;
-    let grouped = doc.page_images(page).get(index).is_some_and(|im| im.is_form)
-        && session.pending_edit.is_none()
-        && session.line_editor.is_none()
-        && doc.grouped_text_at(page, index);
+    // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
+    // It does no more than that when there is text to apply.
+    if session.line_editor.is_some() {
+        let changed = session.line_editor.as_ref().is_some_and(|ed| ed.has_changes());
+        let edit = super::take_paragraph_edit(session);
+        if changed {
+            session.image_selection = None;
+            return edit;
+        }
+    }
+    let grouped = doc.page_images(page).get(index).is_some_and(|im| im.is_form) && session.pending_edit.is_none() && doc.grouped_text_at(page, index);
     if grouped && let Some(xf) = session.page_xform(page, geo) {
         let (x, y) = screen_to_user(&xf, &doc.info, page, start.origin);
         session.image_selection = None;

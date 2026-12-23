@@ -1336,6 +1336,22 @@ mod tests {
         assert_eq!((explicit.engine, explicit.strategy), (EngineChoice::Auto, MergeStrategy::PrimaryOnly));
     }
 
+    /// Settings of a version whose built-in engine was another one and read only English still say the same, and every
+    /// language the engine of now reads is kept.
+    #[test]
+    fn settings_saved_with_the_engine_before_are_read() {
+        let mut d = OcrDraft { engine: EngineChoice::Auto, ..OcrDraft::default() };
+        d.apply_pref(&serde_json::json!({ "engine": "ocrs", "language": "en", "strategy": "primary", "deskew": true }));
+        assert_eq!((d.engine, d.language.as_str(), d.deskew), (EngineChoice::Ocrs, "en", true));
+        for (code, _) in LANGUAGES {
+            let saved = OcrDraft { language: (*code).to_string(), ..OcrDraft::default() }.to_pref();
+            let mut read = OcrDraft::default();
+            read.apply_pref(&saved);
+            assert_eq!((read.language.as_str(), read.engine), (*code, EngineChoice::Ocrs));
+        }
+        assert_eq!(LANGUAGES.iter().map(|(code, _)| *code).collect::<Vec<_>>(), ["en", "zh", "ja"]);
+    }
+
     /// Two inputs of one file name (from different folders, or differing only in case) would
     /// write the same output: the batch stops before anything is read or written.
     #[test]

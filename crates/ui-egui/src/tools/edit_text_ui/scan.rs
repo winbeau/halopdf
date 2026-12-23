@@ -554,6 +554,7 @@ mod tests {
         h.run_steps(2);
         for pressed in [true, false] {
             h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+            h.run_steps(1);
         }
         h.run_steps(2);
     }
@@ -701,6 +702,23 @@ mod tests {
             let doc = h.state().session.get(h.state().views[0].id).unwrap();
             assert!(doc.text_blocks(0)[0].invisible, "{how}: redrawn in the scan, not typed over it");
         }
+    }
+
+    /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; the
+    /// next one selects the picture.
+    #[test]
+    fn a_click_on_the_scan_leaves_the_phrase() {
+        let mut h = scanned(files(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        typed(&mut h, "gad");
+        let at = screen(&h, 450.0, 280.0);
+        click(&mut h, at);
+        assert!(on_page(&h).contains("gad"), "{}", on_page(&h));
+        let session = &h.state().views[0].session;
+        assert!(session.line_editor.is_none() && session.image_selection.is_none());
+        click(&mut h, at);
+        assert!(h.state().views[0].session.image_selection.is_some());
     }
 
     /// Save asked for while the scan is still being read is done once it is: the file has the new text. Meanwhile
