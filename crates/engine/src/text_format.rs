@@ -148,6 +148,9 @@ impl FormatPreview {
                 run_checked_edit(&mut self.cos, covered.as_ref().unwrap_or(edit), &mut cx).map_err(|e| e.to_string())?;
             }
             let (area, scale) = self.area(of, size, pane.map(f64::from)).ok_or("nothing to show")?;
+            if let PictureOf::Paragraph(place) = of {
+                self.leave_alone(place.block);
+            }
             let bytes = halopdf_cos::write_incremental(&self.cos, &halopdf_cos::SaveOptions::default()).map_err(|e| e.to_string())?;
             let pixels = scale * f64::from(density);
             let side = |from: f64, long: f64, most: f32| {
@@ -160,6 +163,20 @@ impl FormatPreview {
             let out = PageRenderer::new(Arc::new(bytes), self.config.clone()).render(request);
             out.error.clone().map_or(Ok(out), Err)
         })?
+    }
+
+    /// Takes the text that paragraph `block` runs over off the page: only parts of its letters would show between the rows.
+    fn leave_alone(&mut self, block: usize) {
+        let Ok(blocks) = halopdf_edit::text_blocks(&self.cos, self.page) else { return };
+        let Some(own) = blocks.get(block).map(|block| block.rect) else { return };
+        let over = |r: [f64; 4]| r[0] < own[2] && r[2] > own[0] && r[1] < own[3] && r[3] > own[1];
+        // The last first, so that those before keep their numbers. Text that can't be taken away stays.
+        for (at, _) in blocks.iter().enumerate().rev().filter(|(at, other)| *at != block && over(other.rect)) {
+            let mut without = self.cos.clone();
+            if halopdf_edit::rewrite_block(&mut without, self.page, at, Some(""), &BlockStyle::default()).is_ok() {
+                self.cos = without;
+            }
+        }
     }
 
     /// What covers the scan under paragraph `block` when its letters are typed over it; `None` for text that isn't on one.

@@ -270,8 +270,19 @@ fn a_picture_shows_the_text_as_it_will_be() {
     let paint = Box::new(TextPaint { size: Some(24.0), picked: true, ..Default::default() });
     let is = picture(&[Edit::PaintText { place: place.clone(), paint }], PictureOf::Letters(place.clone()));
     assert!(ink(&was) > 200 && high(&is) > high(&was) * 5 / 4, "{} and {}", high(&was), high(&is));
-    let all = picture(&[], PictureOf::Paragraph(place));
+    let all = picture(&[], PictureOf::Paragraph(place.clone()));
     assert!(ink(&all) > 200 && all.width <= 400 && all.height <= 120);
+    // Text the paragraph runs over isn't in its picture, only the paragraph is.
+    let whole = TextPlace { range: 0..place.text.len(), ..place.clone() };
+    let far = ParagraphPaint { line_spacing: Some(2.4), ..Default::default() };
+    let far = [Edit::PaintText { place: whole.clone(), paint: Box::new(TextPaint { paragraph: Some(far), picked: true, ..Default::default() }) }];
+    let mut without = Session::new();
+    let bare = without.open("bare.pdf", None, s.get(id).unwrap().bytes.clone(), None).unwrap();
+    let alone = TextPlace { range: 0..5, ..self::place(&without, bare, 0, "Alone") };
+    without.apply(bare, Edit::EditTextBlock { page: 0, block: alone.block, text: String::new(), style: BlockStyle::default() }).unwrap();
+    let bare = without.get(bare).unwrap().format_preview(0).unwrap().picture(&far, &PictureOf::Paragraph(whole.clone()), [200.0, 60.0], 2.0);
+    let over = picture(&far, PictureOf::Paragraph(whole));
+    assert!(over.rgba == bare.unwrap().rgba && ink(&over) > 200);
     // Text that isn't on a page yet, on a sheet with nothing else on it.
     let text = AddedText { rect: [40.0, 100.0, 240.0, 124.0], text: "New".into(), ..Default::default() };
     let sheet = |edits: &[Edit]| doc.format_preview(0).unwrap().blank().picture(edits, &PictureOf::Area([40.0, 100.0, 240.0, 124.0]), [200.0, 60.0], 2.0);

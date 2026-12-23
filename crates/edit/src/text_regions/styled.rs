@@ -2876,7 +2876,9 @@ pub(crate) fn rewrite_styled_block(
             pos = end;
         }
         object.close(&mut block_ops);
-        baseline -= row_step(style, anchor.size, source_leading);
+        // As far as its largest letters need, whichever it starts with.
+        let size = row.iter().filter(|c| !c.0.is_whitespace()).map(&points).fold(0.0, f64::max);
+        baseline -= row_step(style, if size > 0.0 { size } else { anchor.size }, source_leading);
     }
     push_whole_paragraph_marker(&mut block_ops, marked, "EMC");
     block_ops.push(Op::new("Q", vec![]));
