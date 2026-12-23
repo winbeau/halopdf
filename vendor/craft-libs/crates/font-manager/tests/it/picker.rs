@@ -431,7 +431,7 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
     let picker = seen.borrow().id.expect("the picker");
     let value = |fx: &Fixture| {
         let field = fx.by_label("Font family").expect("the family field");
-        fx.tree().value_of(field.node)
+        fx.tree().value_of(field.node).map(|value| value.to_string())
     };
     let arrow = |fx: &mut Fixture| {
         let at = fx.part_rect(picker, PartKey::new("chevron")).expect("the arrow").center();
