@@ -157,6 +157,9 @@ fn all_tools_body(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     if clicked(craft::ui::buttons::Link::new(tl!(more).to_owned()).show(ui).response()) {
         app.all_tools_expanded = !app.all_tools_expanded;
     }
+    if clicked(craft::ui::buttons::Link::new(tl!("Pin a tool…").to_owned()).show(ui).response()) {
+        app.open_pin_tools();
+    }
 }
 
 /// A line of a tool's detail list.

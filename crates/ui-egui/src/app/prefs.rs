@@ -247,13 +247,18 @@ impl HaloPdfApp {
             custom_stamps: json_text(&stamps_ui::encode(&self.custom_stamps)),
             actions: json_text(&actions_ui::encode(&self.custom_actions)),
         };
-        // PLAN: assumed app fields `dock`, `rail_side`, `recent_view`, `recent_sort` (chrome-w13, chrome-w16)
+        // PLAN: assumed app fields `dock`, `rail_side`, `recent_sort` (chrome-w13, chrome-w16)
         let dock = settings::Dock { dock: json_text(&*self.dock), rail_side: name_of(&self.rail_side) };
         let recent = settings::Recent {
-            recent: json_text(&self.recent.iter().take(self.recent_limit).collect::<Vec<_>>()),
+            recent: json_text(&{
+                let mut kept = self.recent.clone();
+                crate::home::recent::trim(&mut kept, self.recent_limit);
+                kept
+            }),
             recent_limit: u32::try_from(self.recent_limit).ok(),
-            recent_view: name_of(&self.recent_view),
-            recent_sort: name_of(&self.recent_sort),
+            recent_view: Some("list".to_owned()),
+            recent_sort: name_of(&self.home.sort),
+            new_collapsed: Some(self.home.new_collapsed),
         };
         let hotbar = settings::Hotbar { tools: Some(self.hotbar.tools.clone()) };
         // Kept only while the preference is on.
@@ -309,12 +314,12 @@ impl HaloPdfApp {
         if let Some(limit) = s.recent_limit {
             self.recent_limit = usize::try_from(limit).map_or(crate::RECENT_FILES_MAX, |n| n.min(crate::RECENT_FILES_MAX));
         }
-        self.recent.truncate(self.recent_limit);
-        if let Some(view) = s.recent_view.as_deref().and_then(from_name) {
-            self.recent_view = view;
-        }
+        crate::home::recent::trim(&mut self.recent, self.recent_limit);
         if let Some(sort) = s.recent_sort.as_deref().and_then(from_name) {
-            self.recent_sort = sort;
+            self.home.sort = sort;
+        }
+        if let Some(collapsed) = s.new_collapsed {
+            self.home.new_collapsed = collapsed;
         }
     }
 

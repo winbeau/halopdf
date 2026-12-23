@@ -270,7 +270,7 @@ fn show_tab(row: &mut RibbonRow<'_>, tab: &RibbonTabId, state: &RibbonState, act
 
 /// Office document families supported by the Convert ▸ Create PDF file picker.
 #[derive(Clone, Copy, MemoProps)]
-enum OfficePickKind {
+pub(crate) enum OfficePickKind {
     Word,
     Excel,
     PowerPoint,
@@ -322,7 +322,7 @@ impl RibbonAction {
     }
 }
 
-fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
+pub(crate) fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
     app.pick_file(kind.request(), None, move |app, ctx, picked| match picked {
         #[cfg(not(target_arch = "wasm32"))]
         Picked::Paths(paths) => {

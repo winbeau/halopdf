@@ -7,11 +7,10 @@ use std::time::{Duration, SystemTime};
 
 use crate::support::AppHarness as _;
 use craft::host::{ManualJobs, Picked, ScriptedFiles};
-use craft::ui::shell::PINNED_FILES_SHOWN;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_ui_egui::HaloPdfApp;
-use halopdf_ui_egui::folders_ui::{MAX_PINNED, folder_name, location};
+use halopdf_ui_egui::folders_ui::{MAX_PINNED, PINNED_FILES_SHOWN, folder_name, location};
 
 /// A one-page PDF.
 const FIXTURE: &[u8] = b"%PDF-1.7
@@ -122,8 +121,21 @@ fn a_pinned_folder_lists_its_newest_pdfs_on_home() {
     assert!(s.h.query_by_label_contains(".hidden.pdf").is_none());
 }
 
+/// A folder's row says when its file was changed, counted from now, not from 1970.
 #[test]
-fn clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
+fn a_folder_row_says_when_its_file_was_changed() {
+    let dir = TempFolder::new("changed");
+    dir.file("today.pdf", FIXTURE, Duration::from_secs(5));
+    let folder = dir.path();
+    let mut s = plain(move |app| {
+        app.pin_folder(&folder);
+    });
+    s.settle();
+    s.h.get_by_label_contains(", Just now · ");
+}
+
+#[test]
+fn double_clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
     let dir = TempFolder::new("open");
     let path = dir.file("scan.pdf", FIXTURE, Duration::from_secs(10));
     let folder = dir.path();
@@ -131,7 +143,13 @@ fn clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent() {
         app.pin_folder(&folder);
     });
     s.settle();
+    // One click selects, as in every list of the page; two open.
     s.h.get_by_label_contains("scan.pdf").click();
+    s.h.run_steps(2);
+    assert!(s.h.state().views.is_empty(), "one click only selects");
+    s.h.run_steps(30);
+    let at = s.h.get_by_label_contains("scan.pdf").rect().center();
+    crate::support::input::double_click(&mut s.h, at);
     // The file is read on a job, as every open is.
     s.settle();
     // The title bar names the open document.

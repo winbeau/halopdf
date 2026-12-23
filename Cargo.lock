@@ -2083,7 +2083,6 @@ dependencies = [
  "craft-behavior",
  "craft-host",
  "craft-i18n",
- "craft-platform",
  "craft-svg",
  "craft-theme",
  "craft-ui-macros",

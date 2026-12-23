@@ -154,7 +154,6 @@ pub(super) const SURFACES: &[(&str, &str, Surface)] = &[
     ("craft_ui", "Splitter", Own),
     ("craft_ui", "StackSections", Own),
     ("craft_ui", "StandardPrompt", Own),
-    ("craft_ui", "StartScreen", Own),
     ("craft_ui", "StatusReadout", Chrome),
     ("craft_ui", "StraightLinePreview", Canvas),
     ("craft_ui", "StrokeTrail", Canvas),

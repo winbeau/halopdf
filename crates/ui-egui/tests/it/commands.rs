@@ -610,7 +610,7 @@ fn the_open_recent_menu_lists_files_and_opens_one() {
             let mut app = new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture(3)).unwrap();
-            app.recent.push(halopdf_ui_egui::RecentFile { name: "recent.pdf".into(), path, pages: 2, size: 0 });
+            app.recent.push(halopdf_ui_egui::RecentFile { name: "recent.pdf".into(), path, pages: 2, size: 0, ..Default::default() });
             app
         }
     });
@@ -630,7 +630,7 @@ fn the_open_recent_menu_lists_files_and_opens_one() {
 }
 
 fn recent_file(name: &str) -> halopdf_ui_egui::RecentFile {
-    halopdf_ui_egui::RecentFile { name: name.into(), path: format!("/nowhere/{name}"), pages: 1, size: 0 }
+    halopdf_ui_egui::RecentFile { name: name.into(), path: format!("/nowhere/{name}"), pages: 1, size: 0, ..Default::default() }
 }
 
 /// Firing Clear Recent Files empties the list, saves the empty list, and says so when there was

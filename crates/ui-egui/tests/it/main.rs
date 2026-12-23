@@ -56,6 +56,7 @@ mod folders;
 mod fonts;
 mod form_reminder;
 mod forms;
+mod home;
 mod identity;
 mod javascript;
 mod languages;

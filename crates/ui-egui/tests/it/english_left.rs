@@ -200,6 +200,25 @@ fn a_chinese_window_shows_no_english() {
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
     }
+    // Home, with files of Chinese names, a pinned tool and each of its lists.
+    h.state_mut().recent = vec![halopdf_ui_egui::RecentFile {
+        name: "报告".into(),
+        path: "/文档/报告".into(),
+        pages: 3,
+        size: 100,
+        opened: Some(1_700_000_000),
+        favorite: true,
+    }];
+    h.state_mut().pinned_tools = vec!["edit".into()];
+    h.state_mut().active = None;
+    for tab in [halopdf_ui_egui::HomeTab::Recent, halopdf_ui_egui::HomeTab::Favourites, halopdf_ui_egui::HomeTab::Folders] {
+        h.state_mut().home.tab = tab;
+        look(&mut h, "home page");
+    }
+    h.state_mut().home.tab = halopdf_ui_egui::HomeTab::Recent;
+    h.state_mut().home.filter = "无".into();
+    look(&mut h, "home filtered");
+
     let mut seen = BTreeSet::new();
     let left: Vec<String> = found.iter().filter(|(text, _)| seen.insert(text.clone())).map(|(text, place)| format!("{place}\t{text:?}")).collect();
     assert!(left.is_empty(), "{} texts in English:\n{}", left.len(), left.join("\n"));

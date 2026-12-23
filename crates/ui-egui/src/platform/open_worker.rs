@@ -29,6 +29,8 @@ pub(crate) enum ResultKind {
         named: Option<(String, Option<(usize, halopdf_render::DestView)>)>,
     },
     ReadFailed(String),
+    /// There is no file at the path.
+    Missing(String),
     RemoteFailed(String),
     RecoveryFailed(String),
     Failed(String),
@@ -70,6 +72,7 @@ fn prepare(job: Job, cancel: &Cancel) -> ResultKind {
     let bytes = match &job.input {
         Input::Path(path) => match std::fs::read(path) {
             Ok(bytes) => Arc::new(bytes),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return ResultKind::Missing(error.to_string()),
             Err(error) => return ResultKind::ReadFailed(error.to_string()),
         },
         Input::RemotePath(path) => match halopdf_engine::read_remote_document(path) {

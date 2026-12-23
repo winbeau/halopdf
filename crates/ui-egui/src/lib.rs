@@ -110,7 +110,8 @@ use dialogs::printer_marks_ui;
 use dialogs::rename_ui;
 use dialogs::standards_ui;
 use dialogs::word_count_ui;
-pub use home::folders_ui;
+pub use home::recent::{RecentSort, when_text};
+pub use home::{HomeState, HomeTab, NewCard, Pick, folders_ui};
 pub use hooks::{HostDirtyFn, HostSaveFn};
 use menus::tab_context;
 use panels::all_tools_ui;
@@ -432,10 +433,8 @@ pub struct HaloPdfApp {
     pub recent: Vec<RecentFile>,
     /// How many recent files to keep, 0 for no list (Preferences ▸ Documents and view, #5572).
     pub recent_limit: usize,
-    /// Home's recent files as cards or as a list.
-    pub recent_view: craft::ui::shell::RecentView,
-    /// Home's recent files' order.
-    pub recent_sort: craft::ui::shell::RecentSort,
+    /// What Home keeps: the list in front, the filter, the selection and the sort.
+    pub home: home::HomeState,
     /// Preferences: reopen the files that were open when HaloPDF last closed (#442).
     pub reopen_last_session: bool,
     /// Restore last view settings when reopening documents (Preferences ▸ Documents and view;

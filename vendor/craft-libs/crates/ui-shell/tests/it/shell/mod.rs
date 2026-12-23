@@ -9,6 +9,5 @@ pub(crate) mod f6;
 pub(crate) mod opening;
 pub(crate) mod reveal;
 pub(crate) mod screen_mode;
-pub(crate) mod start;
 pub(crate) mod title_bar;
 pub(crate) mod window_parts;

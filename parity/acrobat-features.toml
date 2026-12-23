@@ -637,8 +637,8 @@ tier = "P1"
 milestone = "M3"
 status = "shipped"
 commands = ["file.open_recent", "file.clear_recent"]
-evidence = ["crates/ui-egui/tests/it/ui.rs::persistence_round_trips_and_tolerates_garbage", "crates/ui-egui/tests/it/commands.rs::the_open_recent_menu_lists_files_and_opens_one", "crates/ui-egui/tests/it/commands.rs::clear_recent_files_runs_from_the_palette_and_is_saved", "crates/ui-egui/tests/it/ui.rs::home_removes_one_recent_file_or_clears_them_all", "crates/ui-egui/tests/it/ui.rs::home_recent_context_menu_reveals_the_target_without_opening_or_removing_it"]
-notes = "never reads other apps' lists; File ▸ Open Recent lists them (#290), an already-open file focuses its tab instead of reopening it, from any open path (#1620); Clear Recent Files at the foot of Open Recent, on Home and in the palette, and a remove button on each Home row (#430); native Home rows offer Reveal in Finder / File Explorer through their context menu (#5452), reusing tab reveal without opening or removing the file (browser has no local file manager); missing: the row's remove button shows on pointer hover only (keyboard users clear the whole list)"
+evidence = ["crates/ui-egui/tests/it/ui.rs::persistence_round_trips_and_tolerates_garbage", "crates/ui-egui/tests/it/commands.rs::the_open_recent_menu_lists_files_and_opens_one", "crates/ui-egui/tests/it/commands.rs::clear_recent_files_runs_from_the_palette_and_is_saved", "crates/ui-egui/tests/it/ui.rs::home_removes_one_recent_file_or_clears_them_all", "crates/ui-egui/tests/it/ui.rs::home_recent_context_menu_reveals_the_target_without_opening_or_removing_it", "crates/ui-egui/tests/it/home.rs::clearing_keeps_favourites_and_undo_brings_the_rest_back", "crates/ui-egui/tests/it/home.rs::a_recent_file_that_is_gone_says_so_and_offers_to_remove_it"]
+notes = "never reads other apps' lists; File ▸ Open Recent lists them (#290), an already-open file focuses its tab instead of reopening it, from any open path (#1620); Clear Recent Files at the foot of Open Recent, on Home and in the palette, keeps favourites and offers Undo; a Home row is removed from its menu or with Delete (#430); native Home rows offer Reveal in Finder / File Explorer through their context menu (#5452), reusing tab reveal without opening or removing the file (browser has no local file manager); a file that is gone says so when opened and offers to leave the list"
 
 [[feature]]
 id = "core.reopen-last-session"
@@ -1559,14 +1559,14 @@ notes = "Toolbar, Display theme and --theme system share a persisted System pref
 
 [[feature]]
 id = "view.home-view"
-title = "Home view with recommended tools and recent files"
+title = "Home view with New, recent files, favourites and pinned folders"
 area = "B"
 tier = "P1"
 milestone = "M3"
 status = "shipped"
 commands = ["file.pin_folder"]
-evidence = ["crates/ui-egui/tests/it/ui.rs::home_shows_welcome_and_tools", "crates/ui-egui/tests/it/folders.rs::a_pinned_folder_lists_its_newest_pdfs_on_home", "crates/ui-egui/tests/it/folders.rs::clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent", "crates/ui-egui/tests/it/folders.rs::pinned_folders_survive_a_restart", "crates/ui-egui/tests/it/folders.rs::a_pinned_folder_collapses_to_its_heading_and_stays_collapsed_after_a_restart", "crates/ui-egui/tests/it/navigation.rs::a_pinned_folder_folds_down_to_its_heading_and_opens_again"]
-notes = "Desktop: folders pinned to Home (File ▸ Pin folder to Home…, up to 8) list their newest PDFs, read on a worker thread and refreshed every few seconds while Home shows; a folder that can't be read (moved, offline synced drive) stays pinned and says so. Each folder collapses to its heading, and stays collapsed across restarts. Pinned folders are Home-view settings, not a document's; the `--folder-collapsed <folder>=on|off` option folds them. Pinned folders are local paths, so a cloud drive works through its synced folder (iCloud Drive, OneDrive, Dropbox). Not yet: subfolders, search within a pinned folder, the web build."
+evidence = ["crates/ui-egui/tests/it/home.rs::a_new_card_is_selected_by_a_click_and_started_by_two_or_the_button_or_enter", "crates/ui-egui/tests/it/home.rs::the_arrows_move_the_selection_and_enter_opens_it", "crates/ui-egui/tests/it/ui.rs::home_shows_welcome_and_tools", "crates/ui-egui/tests/it/folders.rs::a_pinned_folder_lists_its_newest_pdfs_on_home", "crates/ui-egui/tests/it/folders.rs::double_clicking_a_pinned_pdf_opens_it_and_adds_it_to_recent", "crates/ui-egui/tests/it/folders.rs::pinned_folders_survive_a_restart", "crates/ui-egui/tests/it/folders.rs::a_pinned_folder_collapses_to_its_heading_and_stays_collapsed_after_a_restart", "crates/ui-egui/tests/it/navigation.rs::a_pinned_folder_folds_down_to_its_heading_and_opens_again"]
+notes = "Home is a Word-like start page: New thumbnails (blank, images, Word, clipboard, combine, recognize scans, more), pinned tools, and Recent, Favourites and Folders lists with type-to-filter and keyboard selection. Desktop: folders pinned to Home (File ▸ Pin folder to Home…, up to 8) list their newest PDFs, read on a worker thread and refreshed every few seconds while Home shows; a folder that can't be read (moved, offline synced drive) stays pinned and says so. Each folder collapses to its heading, and stays collapsed across restarts. Pinned folders are Home-view settings, not a document's; the `--folder-collapsed <folder>=on|off` option folds them. Pinned folders are local paths, so a cloud drive works through its synced folder (iCloud Drive, OneDrive, Dropbox). Not yet: subfolders, search within a pinned folder, the web build."
 
 [[feature]]
 id = "view.all-tools"
@@ -1654,7 +1654,7 @@ milestone = "M14"
 status = "partial"
 commands = []
 evidence = ["crates/ui-egui/tests/it/pinned_tools.rs::state_operations_and_validation", "crates/ui-egui/tests/it/pinned_tools.rs::persistence_round_trip_and_sanitization", "crates/ui-egui/tests/it/pinned_tools.rs::pin_tool_dialog_workflow", "crates/ui-egui/tests/it/pinned_tools.rs::sidebar_pin_toggle_unpins_and_pins", "crates/ui-egui/tests/it/comments.rs::hotbar_picker_adds_and_runs_freehand_highlight", "crates/ui-egui/tests/it/docking.rs::panes_open_close_and_survive_a_restore"]
-notes = "Pin and unpin tools on the Home page via tool card hover button, All Tools row toggle, or 'Pin a tool' search dialog. Pinned tool order persists across sessions. Customizable document hotbar searches the command registry, adds/removes tools, and persists preferences (UI control: hotbar-tools). Missing: hotbar shortcut reordering and full Acrobat customization-dialog parity. UI tests lost in the craft framework port (#8160), still to replace: `home_shows_pinned_tools_section_and_placeholder`."
+notes = "Pin and unpin tools with the button on each tool under New on Home, the All Tools row toggle, or the 'Pin a tool' dialog opened from the All tools panel. Pinned tool order persists across sessions. Customizable document hotbar searches the command registry, adds/removes tools, and persists preferences (UI control: hotbar-tools). Missing: hotbar shortcut reordering and full Acrobat customization-dialog parity. UI tests lost in the craft framework port (#8160), still to replace: `home_shows_pinned_tools_section_and_placeholder`."
 
 [[feature]]
 id = "view.restriction-notice"
