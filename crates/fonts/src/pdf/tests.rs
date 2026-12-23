@@ -976,6 +976,39 @@ fn font_descriptor_flags_stay_within_the_u32_domain() {
     }
 }
 
+/// A text layer over a scan may use a Type 3 font whose glyphs are one empty description. It reads and measures the layer,
+/// but new text in it would not show, so none can be written; one glyph drawn for several letters, or a font of a space,
+/// is another matter.
+#[test]
+fn a_type3_font_of_one_empty_glyph_writes_no_text() {
+    use halopdf_cos::Stream;
+    let mut doc = Document::new_empty();
+    let mut make = |proc: &str, text: [u16; 2]| {
+        let glyph = doc.add(Object::Stream(Stream::flate(Dict::new(), proc.as_bytes())));
+        let cmap = format!("1 begincodespacerange <01> <FF> endcodespacerange 2 beginbfchar <01> <{:04X}> <02> <{:04X}> endbfchar", text[0], text[1]);
+        let map = doc.add(Object::Stream(Stream::flate(Dict::new(), cmap.as_bytes())));
+        let names = vec![Object::Int(1), Object::name("g1"), Object::name("g2")];
+        let dict = Dict::from_iter([
+            (b"Subtype".to_vec(), Object::name("Type3")),
+            (b"FontMatrix".to_vec(), Object::Array([0.001, 0.0, 0.0, 0.001, 0.0, 0.0].map(Object::Real).to_vec())),
+            (b"FirstChar".to_vec(), Object::Int(1)),
+            (b"Widths".to_vec(), Object::Array(vec![Object::Int(1000); 2])),
+            (b"Encoding".to_vec(), Object::Dict(Dict::from_iter([(b"Differences".to_vec(), Object::Array(names))]))),
+            (b"CharProcs".to_vec(), Object::Dict(Dict::from_iter([(b"g1".to_vec(), Object::Ref(glyph)), (b"g2".to_vec(), Object::Ref(glyph))]))),
+            (b"ToUnicode".to_vec(), Object::Ref(map)),
+        ]);
+        Metrics::from_dict(&doc, &dict)
+    };
+    let letters = [0x4E00, 0x7B49];
+    for empty in ["1000 0 0 -200 1000 800 d1\n", "1000 0 d0", " 1000 0 0 0 1000 1000 d1 % nothing\n"] {
+        let font = make(empty, letters);
+        assert_eq!((font.decode(&[1, 2]).as_str(), font.width(1)), ("一等", 1.0), "{empty:?}: the layer is read");
+        assert_eq!(font.encode("一等"), None, "{empty:?}: nothing new is written in it");
+    }
+    assert_eq!(make("1000 0 0 0 1000 1000 d1 0 0 900 900 re f", letters).encode("一等"), Some(vec![1, 2]), "a box for every letter shows");
+    assert_eq!(make("1000 0 d0", [0x20, 0xA0]).encode(" "), Some(vec![1]), "spaces have nothing to show");
+}
+
 #[test]
 fn type3_descriptor_names_the_font_without_changing_its_metrics() {
     let mut doc = Document::new_empty();
