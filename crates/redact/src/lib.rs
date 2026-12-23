@@ -58,6 +58,9 @@ pub type Rgb = [f64; 3];
 pub enum RedactError {
     #[error("there are no redaction marks to apply")]
     NothingToApply,
+    /// The caller of [`apply_watched`] stopped it.
+    #[error("cancelled")]
+    Stopped,
     #[error("page {0} has content that can't be read, so it can't be redacted safely")]
     Unreadable(usize),
     /// The page tree and the renderer count a different number of pages (a page repeated in
@@ -567,6 +570,10 @@ fn localize_resources(doc: &mut Document, selected: &[usize]) -> Result<(), halo
     Ok(())
 }
 
+/// Asked with how many steps are done and how many there are, each page with marks being two of them;
+/// `false` stops there.
+pub type Watch<'a> = &'a mut dyn FnMut(usize, usize) -> bool;
+
 /// Apply every redaction mark (or only those on `pages`, 0-based). Irreversible for the saved
 /// file; callers keep the previous document for undo.
 ///
@@ -575,8 +582,18 @@ fn localize_resources(doc: &mut Document, selected: &[usize]) -> Result<(), halo
 /// On any error `doc` is left as it was: the redaction runs on a copy (cheap: unchanged objects
 /// are shared) that replaces `doc` only on success.
 pub fn apply(doc: &mut Document, pages: Option<&[usize]>) -> Result<Report, RedactError> {
+    apply_watched(doc, pages, &mut |_, _| true)
+}
+
+/// [`apply`] that can be stopped between pages, with [`RedactError::Stopped`]; `doc` is then as it was.
+///
+/// # Errors
+///
+/// As [`apply`].
+pub fn apply_watched(doc: &mut Document, pages: Option<&[usize]>, watch: Watch<'_>) -> Result<Report, RedactError> {
     let mut work = doc.clone();
-    let report = apply_to(&mut work, pages)?;
+    let images = halopdf_cos::ImageBudget::new(&work);
+    let report = apply_steps(&mut work, pages, images, watch)?;
     *doc = work;
     Ok(report)
 }
@@ -613,14 +630,14 @@ fn appearance_refs(doc: &Document, annotation: &Dict) -> Option<HashSet<ObjRef>>
     Some(references)
 }
 
-/// [`apply`] without the copy: an error can leave `doc` part redacted.
-fn apply_to(doc: &mut Document, pages: Option<&[usize]>) -> Result<Report, RedactError> {
-    let images = halopdf_cos::ImageBudget::new(doc);
-    apply_within(doc, pages, images)
+#[cfg(test)]
+fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos::ImageBudget) -> Result<Report, RedactError> {
+    apply_steps(doc, pages, images, &mut |_, _| true)
 }
 
-/// [`apply_to`], its images decoded within `images`.
-fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos::ImageBudget) -> Result<Report, RedactError> {
+/// [`apply_watched`] without the copy, its images decoded within `images`: an error can leave `doc`
+/// part redacted.
+fn apply_steps(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos::ImageBudget, watch: Watch<'_>) -> Result<Report, RedactError> {
     let (all_marks, unreadable) = marks_checked(doc);
     // A mark with no readable area is not applied, and applying the others would look complete:
     // refuse before anything changes. Only the pages being applied count.
@@ -640,6 +657,14 @@ fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos
             halopdf_fonts::undrawable_message(&format!("the overlay text of a redaction mark on page {}", m.page + 1), c)
         )));
     }
+    // Each page is rewritten and, at the end, read again.
+    let steps = 2 * chosen.chunk_by(|a, b| a.page == b.page).count();
+    let mut done = 0;
+    let mut step = |finished: usize| {
+        done += finished;
+        if watch(done, steps) { Ok(()) } else { Err(RedactError::Stopped) }
+    };
+    step(0)?;
     let kept_before = globals::kept(doc)?;
     let mut report = Report { marks: chosen.len(), ..Report::default() };
     // `marks` visits pages in order. Keep slices of that order for appearance generation,
@@ -687,6 +712,7 @@ fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos
         let rects: Vec<[f64; 4]> = page_marks.iter().flat_map(|m| m.rects.iter().copied()).collect();
         redact_page_content(doc, &mut applying, pi, &page, &rects).map_err(|e| e.on_page(pi + 1))?;
         remove_page_annotations(doc, &mut applying, pi, &page, &rects, page_marks)?;
+        step(1)?;
     }
     if applying.images.refused() > 0 {
         return Err(RedactError::ImagesPastAllowance);
@@ -862,6 +888,7 @@ fn apply_within(doc: &mut Document, pages: Option<&[usize]>, images: halopdf_cos
         let mut images = halopdf_cos::ImageBudget::with_work(0);
         let mut scope = Scope::new(&rects, Mode::Verify, &mut scratch, budget, &mut images);
         residue += process(doc, &mut scope, &original, &resources, halopdf_content::Matrix::IDENTITY).residue;
+        step(1)?;
     }
     if residue > 0 {
         return Err(RedactError::Residue(residue));
