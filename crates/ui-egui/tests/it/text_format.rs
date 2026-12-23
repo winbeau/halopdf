@@ -9,7 +9,7 @@ use halopdf_engine::Decor;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::support::apps::new_app;
-use crate::support::{AppHarness as _, shown_notice};
+use crate::support::{AppHarness as _, drive, shown_notice};
 
 type App = Harness<'static, HaloPdfApp>;
 
@@ -336,6 +336,23 @@ fn a_key_the_text_has_no_use_for_says_why() {
     key(&mut h, CMD, Key::B);
     assert!(h.state().views[0].session.content.draft.as_ref().unwrap().style.bold, "⌘B is bold here too");
     assert!(h.state().session.docs()[0].info.outline.is_empty());
+}
+
+/// Help ▸ Keyboard shortcuts lists the text's own keys among the fixed ones, apart from the commands on the same keys.
+#[test]
+fn the_shortcuts_window_lists_the_keys_of_the_text() {
+    let mut h = harness();
+    assert!(h.execute("help.shortcuts"));
+    h.run_steps(6);
+    let show = drive::combo_showing(&h, "All Commands");
+    drive::click_rect(&mut h, show);
+    h.run_steps(4);
+    drive::click_option(&mut h, "Fixed Keys");
+    drive::scroll_table_to(&mut h, "Double line spacing");
+    let dialog = h.get_by_role(Role::Dialog).rect();
+    for name in ["Single line spacing", "1.5 line spacing", "Double line spacing"] {
+        assert!(h.query_all_by_label_contains(name).any(|node| dialog.contains(node.rect().center())), "{name} isn't listed");
+    }
 }
 
 /// Two clicks take a word, also in Chinese, where the script says where it ends; three take the paragraph with all its

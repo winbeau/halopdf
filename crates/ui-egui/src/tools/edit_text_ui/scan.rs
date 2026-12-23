@@ -806,6 +806,25 @@ mod tests {
         }
     }
 
+    /// A line can't be drawn into a scan yet: the buttons are off and say why, also to their keys.
+    #[test]
+    fn a_phrase_of_a_scan_takes_no_lines_and_says_why() {
+        use egui_kittest::kittest::{NodeT as _, Queryable as _};
+        let mut h = scanned(files(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        for name in ["Underline", "Strikethrough"] {
+            let buttons: Vec<_> = h.query_all_by_role_and_label(egui::accesskit::Role::Button, name).collect();
+            assert!(!buttons.is_empty() && buttons.iter().all(|button| button.accesskit_node().is_disabled()), "{name}");
+        }
+        let depth = |h: &App| h.state().session.docs()[0].undo_depth();
+        let before = depth(&h);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::U);
+        h.run_steps(4);
+        assert!(says(&h, "Text on a scan can't be underlined or struck through yet"), "the key says why");
+        assert_eq!(depth(&h), before);
+    }
+
     /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; the
     /// next one selects the picture.
     #[test]
