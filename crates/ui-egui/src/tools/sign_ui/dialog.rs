@@ -12,7 +12,7 @@ use craft::ui::choice::{Checkbox, Radio, RadioGroup};
 use craft::ui::contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _};
 use craft::ui::display::{Picture, PictureSize, Text};
 use craft::ui::form::Field;
-use craft::ui::layout_components::{Row, Stack};
+use craft::ui::layout_components::Row;
 use craft::ui::list::{List, ListRow, ThumbAspect, ThumbSize};
 use craft::ui::notices::{Notice, NoticeAction};
 use craft::ui::patterns::form_dialogs::FormDialog;

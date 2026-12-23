@@ -23,7 +23,7 @@ pub(crate) mod tool;
 pub use dialog::SignShot;
 #[cfg(test)]
 use dialog::detail_lines;
-pub(crate) use dialog::{appearance_labels, status_captions};
+pub(crate) use dialog::status_captions;
 pub use panel::{CertViewer, PanelAction, certificate_pem};
 pub(crate) use panel::{banner, panel, status_tone};
 
@@ -681,6 +681,7 @@ impl HaloPdfApp {
 
 #[cfg(test)]
 mod tests {
+    use super::dialog::appearance_labels;
     use super::*;
 
     /// A fresh folder per call: tests run in parallel.
