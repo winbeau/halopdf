@@ -214,17 +214,20 @@ fn clear_formatting_leaves_the_letters_as_the_rest() {
     assert!(all_text(&h).contains("words"), "{}", all_text(&h));
 }
 
-/// Opens the list of the font box once the installed fonts are known. `false` on a machine without any.
+/// Opens the list of the font box once the installed fonts are known. `false` on a machine without any; a Mac has some.
 fn open_fonts(h: &mut App) -> bool {
     wait_until(h, "the installed fonts", |app| !app.installed_fonts_pending());
     h.run_steps(4);
     let field = control(h, "Font").rect();
     clicks(h, field.right_center() - egui::vec2(8.0, 0.0), 1);
-    options(h).len() > 8
+    let listed = options(h);
+    assert!(listed.len() > 4, "the list is open: {listed:?}");
+    assert!(listed.len() > 8 || !cfg!(target_os = "macos"), "{listed:?}");
+    listed.len() > 8
 }
 
 fn options(h: &App) -> Vec<(String, egui::Rect)> {
-    h.query_all_by_role(Role::ListBoxOption).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect()
+    h.query_all_by_role(Role::TreeItem).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect()
 }
 
 /// What of the document a preview has to leave alone.
@@ -271,7 +274,7 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     assert_eq!(state(&h), before);
 
     // By the keys, and picked with Enter.
-    if h.query_all_by_role(Role::ListBoxOption).next().is_none() {
+    if h.query_all_by_role(Role::TreeItem).next().is_none() {
         assert!(open_fonts(&mut h));
     }
     for letter in family.chars() {
@@ -316,6 +319,8 @@ fn the_pane_has_what_the_ribbon_has_not() {
     let mut h = harness();
     let p = at(&h, ROWS_AT, 1.0, 0.0);
     clicks(&mut h, p, 1);
+    h.state_mut().set_option(&egui::Context::default(), "left", "closed").unwrap();
+    h.run_steps(4);
     assert!(h.query_all_by_label("Spacing and scale").next().is_none());
     for group in ["Font settings", "Paragraph settings"] {
         press(&mut h, group);
@@ -402,11 +407,12 @@ fn lists_that_do_not_work_yet_are_not_offered() {
     for name in ["Bulleted list", "Numbered list", "Planned"] {
         assert!(h.query_by_label(name).is_none(), "{name}");
     }
+    key(&mut h, Modifiers::NONE, Key::Escape);
     assert!(h.execute("edit.text"));
     h.run_steps(4);
     assert_eq!(h.state().quick_tool, QuickTool::AddText);
-    let numbers = h.query_all_by_role(Role::SpinButton).filter_map(|n| n.accesskit_node().label()).filter(|name| name.contains("spacing")).count();
-    assert_eq!(numbers, 1, "added text has the space between its letters alone");
+    let numbers = h.query_all_by_role(Role::SpinButton).filter_map(|n| n.accesskit_node().label()).filter(|name| name.contains("spacing"));
+    assert_eq!(numbers.collect::<Vec<_>>(), ["Character spacing"], "added text has the space between its letters alone");
 }
 
 /// What the tooltip of `name` in the ribbon says.

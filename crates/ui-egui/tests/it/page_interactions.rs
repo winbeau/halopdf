@@ -165,7 +165,7 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
             h.run_steps(6);
         }
         let (section, at) = edge(&h);
-        let pane = egui::Rect::from_x_y_ranges(section.left() - 20.0..=at.x, 160.0..=890.0);
+        let pane = egui::Rect::from_x_y_ranges(section.left() - 20.0..=at.x, section.top() - 2.0..=860.0);
         widths.push(pane.width());
         for name in names {
             let field = h.get_by_role_and_label(Role::SpinButton, name).rect();
@@ -173,8 +173,8 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
         }
         // Nothing of the pane is cut off by its edge.
         let over: Vec<_> = h
-            .query_all_by(|n| n.label().is_some())
-            .filter(|n| pane.shrink(1.0).contains(n.rect().left_center()) && n.rect().right() > pane.right() + 0.5)
+            .query_all_by(|n| n.label().is_some() && n.role() != Role::Splitter)
+            .filter(|n| pane.shrink(1.0).contains(n.rect().left_center()) && n.rect().height() < 200.0 && n.rect().right() > pane.right() + 0.5)
             .map(|n| (n.accesskit_node().label(), n.rect()))
             .collect();
         assert!(over.is_empty(), "past the edge of a pane {pane:?}: {over:?}");

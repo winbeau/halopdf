@@ -49,8 +49,9 @@ pub(super) fn keep_ribbon(ctx: &egui::Context, tab: RibbonTabId, controls: Optio
     let targets: Vec<String> = controls.iter().flat_map(|controls| controls.elements.iter().filter_map(target)).collect();
     ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(ribbon(tab)).extend(targets));
     let bound = |element: &Element| Some((element.command.clone()?, element.rect.center()));
-    if let Some(controls) = controls {
-        let places: Vec<(CommandRef, egui::Pos2)> = controls.elements.iter().filter_map(bound).collect();
+    // A pass that shows the row again as it was records none of it.
+    let places: Vec<(CommandRef, egui::Pos2)> = controls.iter().flat_map(|controls| controls.elements.iter().filter_map(bound)).collect();
+    if !places.is_empty() {
         ctx.data_mut(|data| data.insert_temp(places_id(), places));
     }
 }
