@@ -639,3 +639,4 @@ ribbon tab	Review	审阅
 	Shows the page alone on the whole screen.	整个屏幕只显示页面。
 	Shows two places of the document at once.	同时显示文档的两个位置。
 	Vertical text can't be redrawn to match the scan. The new text will cover it.	竖排的字没法按扫描件的样子重画，新字会盖在上面。
+	Rendering: hayro (bootstrap) · UI: egui · Icons: Fluent UI System Icons (MIT), Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)	渲染：hayro（初期实现） · 界面：egui · 图标：Fluent UI System Icons（MIT）、Lucide（ISC） · 字体：Inter、JetBrains Mono、Dancing Script（OFL）
