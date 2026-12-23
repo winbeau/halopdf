@@ -268,3 +268,205 @@ ribbon tab	Review	审阅
 	You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 1 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
 	You are about to apply {n} redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 {n} 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
 	{n} match(es) marked for redaction.	已标记 {n} 处匹配，等待涂黑。
+
+# The dialogs, panels and menus the tabs open.
+	Only text fields and check boxes with one export value can be copied into a grid	只有文本字段和只有一个导出值的复选框可以复制成网格
+	Select one field to copy it into a grid	请选择一个字段，再复制成网格
+	A run numbers at most {n} files.	一次最多给 {n} 个文件编号。
+	Add Bates Numbering to Files	给多个文件添加贝茨编号
+	Add the files to number.	请添加要编号的文件。
+	Beside each original	放在各自的原文件旁边
+	Choose a folder for the numbered copies	选择存放编号副本的文件夹
+	Choose where the number goes.	请选择编号放在哪里。
+	Copies beside the originals need a name ending, so they don't replace them.	副本放在原文件旁边时，需要在文件名后加上后缀，以免覆盖原文件。
+	Copy name ending	副本文件名后缀
+	Files, numbered in this order	文件（按此顺序编号）
+	In a folder I choose	放在我选择的文件夹里
+	Nothing was numbered: {reason}	没有编号：{reason}
+	Numbered copies are written; the original files are not changed.	编号写在副本里，原文件不会改动。
+	Numbered {n} files from {first} to {last}. The next start number is {next}.	已给 {n} 个文件编号，从 {first} 到 {last}。下次的起始编号是 {next}。
+	Save copies	保存副本
+	Start number	起始编号
+	Suffix	后缀
+	The first page is numbered {label}.	第一页的编号是 {label}。
+	The name ending can't contain / \ : * ? " < > |	文件名后缀不能包含 / \ : * ? " < > |
+	The number of digits must be from 1 to 12.	编号位数必须在 1 到 12 之间。
+	The prefix and suffix can have at most 128 characters, and no # or >>.	前缀和后缀最多 128 个字符，且不能包含 # 或 >>。
+	The start number must be at least 1.	起始编号不能小于 1。
+	Wrote {n} of {total} numbered copies; couldn't write {name}: {e}	已写好 {n} 个编号副本（共 {total} 个），无法写入 {name}：{e}
+	couldn't number {name}: {e}	无法给 {name} 编号：{e}
+	couldn't open {name}: {e}	无法打开 {name}：{e}
+	couldn't read {name}: {e}	无法读取 {name}：{e}
+	the copy {name} would replace an original	副本 {name} 会覆盖原文件
+	the files come to more than {n} MB at {name}	加到 {name} 时，文件总大小超过 {n} MB
+	the numbers run out at {name}	编到 {name} 时，编号已用完
+	two copies would be named {name}	有两个副本都会叫 {name}
+	{name} already exists	{name} 已存在
+	{name} has no pages	{name} 没有页面
+	{name} is password-protected	{name} 受密码保护
+	{name} is signed, and numbering it would break the signature	{name} 已签名，编号会使签名失效
+	Line ending {n}	线端 {n}
+	Fixed 1 hairline on 1 page	已在 1 页上修复 1 条细线
+	Fixed {n} hairlines on 1 page	已在 1 页上修复 {n} 条细线
+	Another document came forward: open Update Header and Footer again on this one	已切换到另一个文档：请在这个文档里重新打开“更新页眉和页脚”
+	Bottom margin	下边距
+	Header and footer text	页眉和页脚文字
+	Horizontal offset from centre	距中心的水平偏移
+	Left margin	左边距
+	Page number format	页码格式
+	Page {pages}	第 {pages} 页
+	Pages {pages}	第 {pages} 页
+	Replace it	替换
+	Replaces this header and footer, and no other.	只替换这一个页眉和页脚。
+	Right margin	右边距
+	Supported files	支持的文件
+	The page can't be previewed	无法预览此页
+	Top margin	上边距
+	Vertical offset from centre	距中心的垂直偏移
+	Which header and footer:	选择页眉和页脚：
+	an older header and footer (replaced with all others on those pages)	较旧的页眉和页脚（会和这些页上的其他页眉页脚一起替换）
+	Add at least two PDF files to merge.	请至少添加两个要合并的 PDF 文件。
+	Add open files	添加已打开的文件
+	Choose when merging…	合并时再选…
+	Combine PDFs from disk or open documents in the order shown below.	按下面的顺序合并磁盘上的 PDF 或已打开的文档。
+	Couldn't convert {name}: {e}	无法转换 {name}：{e}
+	Open after saving	保存后打开
+	{files} files · {pages} pages	{files} 个文件 · {pages} 页
+	At most (MB)	最大（MB）
+	Choose a PDF file…	选择 PDF 文件…
+	Choose any PDF file on disk to split.	选择磁盘上要拆分的 PDF 文件。
+	Choose when splitting…	拆分时再选…
+	Enter page ranges, e.g. 1-3, 4-6.	输入页面范围，例如 1-3, 4-6。
+	Original: {n} pages. Replacement: pages {a} to {b} of {m}.	原有 {n} 页。替换为：第 {a} 到 {b} 页（共 {m} 页）。
+	Page ranges	页面范围
+	Split by	拆分方式
+	to (of {n})	到（共 {n} 页）
+	Page Properties	页面属性
+	Tab Order	Tab 顺序
+	The document changed while the dialog was open, so nothing was changed. Open Page properties again to set the tab order.	对话框打开期间文档有改动，所以没有做任何更改。请重新打开“页面属性”来设置 Tab 顺序。
+	Unspecified	未指定
+	Use Column Order	按列顺序
+	Use Document Structure	按文档结构
+	Use Row Order	按行顺序
+	HaloPDF's checks found no problems for {level}. This is not a validator result.	HaloPDF 的检查没有发现不符合 {level} 的问题。这不是专门验证工具的结果。
+	HaloPDF's checks now find no problems for {level}. This is not a validator result. Save to keep the changes.	HaloPDF 的检查现在没有发现不符合 {level} 的问题。这不是专门验证工具的结果。保存后更改才会保留。
+	PDF/A problems	PDF/A 问题
+	Edit toolbar	编辑工具栏
+	Toolbar	工具栏
+	Comments of this kind have no tool to set defaults for	这类注释没有对应的工具，无法设置默认值
+	By name at time, date	按名称、时间、日期
+	Has scripts, which HaloPDF doesn't run	含有脚本，HaloPDF 不会运行
+	Bold is determined by the selected document font	是否加粗由所选的文档字体决定
+	Italic is determined by the selected document font	是否倾斜由所选的文档字体决定
+	Page actions	页面操作
+	The dock does not allow that change to this panel	这个面板不能这样改动
+	Form mode	表单模式
+	Show tab numbers	显示 Tab 编号
+	Calculation order links	计算顺序连线
+	Camera image	相机照片
+	Look	外观
+	Add Bates numbering to files…	给多个文件添加贝茨编号…
+	Freehand-Highlight	手绘高亮
+	Full screen mode with menu bar	全屏模式（保留菜单栏）
+	New bookmarks from text styles…	按文字样式新建书签…
+	Page properties…	页面属性…
+	Reset side panels	重置侧面板
+	Show or hide the Tools panel	显示或隐藏工具面板
+	Show or hide the side panel	显示或隐藏侧面板
+	Change Author	更改作者
+	Change Keywords	更改关键词
+	Change Subject	更改主题
+	Change Title	更改标题
+	Change form fields	更改表单域
+	Change marked text	更改标记的文本
+	Create links	创建链接
+	Crop image	裁剪图像
+	Flatten Fill & Sign	拼合填写与签名
+	Import bookmarks	导入书签
+	Mark differences	标记差异
+	Prepare grouped text	准备成组文本
+	Remove {standard} identification	移除 {standard} 标识
+	Run form script	运行表单脚本
+	Save as {level}	另存为 {level}
+	Part of the selected text is on a page whose text could not be read, so nothing was marked for redaction. Mark that page with a box instead.	所选文本有一部分所在的页面无法读取文字，所以没有标记涂黑。请改用框选来标记那一页。
+	Table cells	表格单元格
+	This link runs a script. HaloPDF doesn't run scripts.	此链接会运行脚本。HaloPDF 不运行脚本。
+	{name} has a script or action that HaloPDF doesn't run.	{name} 含有 HaloPDF 不会运行的脚本或动作。
+	Edit description	编辑说明
+	the file says {size}	文件里写的是 {size}
+	Search results	搜索结果
+	Mark the selected text instead	改为标记所选文本
+	Select the text it should mark first	请先选择要标记的文本
+	Comment under the pointer	指针下的注释
+	Added text frame	添加的文本框
+	Text box actions	文本框操作
+	The image is marked for redaction. Apply it with Redact a PDF	图像已标记涂黑。请用“涂黑 PDF”应用
+	Pictures	图片
+	The field table could not be added.	无法添加字段表格。
+	There is not enough space beside this field for the copies.	这个字段旁边放不下这些副本。
+	Saved signatures	已保存的签名
+	Choose a photo	选择照片
+	Signature photo	签名照片
+	The photo could not be read.	无法读取这张照片。
+	Action	动作
+	Highlight Style	高亮样式
+	Inherit Zoom	保持当前缩放
+	Line Style	线条样式
+	Line Thickness	线条粗细
+	Link Type	链接类型
+	Selected link	所选链接
+	Downloaded measurements.	已下载测量结果。
+	Page length	页面上的长度
+	Page {page}: {reading} {label}	第 {page} 页：{reading} {label}
+	Page {page}: {reason}	第 {page} 页：{reason}
+	Reading the drawing for snapping…	正在读取图形以便对齐…
+	Real distance	实际距离
+	Saved measurements: {n}	已保存的测量：{n}
+	Unsupported measurements: {n}	不支持的测量：{n}
+	Selected object	所选对象
+	Selected objects	所选对象
+	Comb characters:	等分格字符数：
+	HaloPDF keeps this script in the file but doesn't run it.	HaloPDF 会把这个脚本保留在文件里，但不会运行它。
+	Limit characters:	字符数上限：
+	A script edited here can be at most 256 KiB long; that change wasn't made.	在这里编辑的脚本最长 256 KiB，这次更改没有生效。
+	Calculation	计算
+	Custom calculation script:	自定义计算脚本：
+	Operation:	运算：
+	Special:	特殊：
+	This script is too long to edit here ({kib} KiB); its start is shown. It is kept as it is.	这个脚本太长，不能在这里编辑（{kib} KiB）；下面显示开头部分，脚本会原样保留。
+	Validation	验证
+@plural	then {n} more action|then {n} more actions	然后还有 {n} 个动作
+	Its {standard} identification couldn't be kept, so the file no longer says it conforms to {standard}.	无法保留 {standard} 标识，文件不再声明符合 {standard}。
+	Its {standard} identification was written back on its own.	已单独写回 {standard} 标识。
+	PDF/A and PDF/UA	PDF/A 和 PDF/UA
+	The document's XMP metadata held the redacted text and was removed.	文档的 XMP 元数据里有已涂黑的文字，已将元数据删除。
+	{list} and {last}	{list}和{last}
+	Code set	代码集
+	Custom text	自定义文字
+	Overlay text source	覆盖文字来源
+	Redacted area	涂黑区域
+	Search for	搜索内容
+	The Windows store's digital IDs couldn't be listed: {e}	无法列出 Windows 存储中的数字 ID：{e}
+	Certificate chain	证书链
+	Certificate details	证书详细信息
+	Digital IDs	数字 ID
+	Signature preview	签名预览
+	Signature actions	签名操作
+	Category	类别
+	Custom stamp	自定义图章
+	Custom stamps	自定义图章
+	My stamps	我的图章
+	Accessibility results	无障碍检查结果
+	Checking Options ({on} of {all} in all categories)	检查选项（全部类别中已选 {on} 项，共 {all} 项）
+	Figure	图
+	Rules	规则
+	Switch to List view to change the pages it takes	切换到列表视图可更改要取用的页面
+	Not added: {names}. Combine takes PDFs, images and text files.	未添加：{names}。合并支持 PDF、图像和文本文件。
+	Card size	卡片大小
+	Drop to add the files	松开即可添加文件
+	Differences	差异
+	Enter valid page numbers	请输入有效的页码
+	Create PDF from Images	从图像创建 PDF
+	Image resolution	图像分辨率
+	the new document could not be opened	无法打开新文档
+@plural	{n} pixel|{n} pixels	{n} 像素
