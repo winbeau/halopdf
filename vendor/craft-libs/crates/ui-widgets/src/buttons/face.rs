@@ -64,7 +64,11 @@ fn stacked_lines(place: ControlPlace, look: RibbonLook) -> usize {
 /// large icon, or the control's own icon when that is larger. The style and the measure both take it from here, so
 /// the painted icon is the measured one.
 pub(super) fn stacked_side(tokens: &UiTokens, control_icon: f32, place: ControlPlace, icons: RibbonLook) -> f32 {
-    if place == ControlPlace::Ribbon && icons.large > 0 { f32::from(icons.large) } else { tokens.size.icon.lg.max(control_icon) }
+    match place {
+        ControlPlace::Ribbon if icons.large > 0 => f32::from(icons.large),
+        ControlPlace::Category => super::CATEGORY_ICON,
+        _ => tokens.size.icon.lg.max(control_icon),
+    }
 }
 
 /// The room a trailing menu arrow takes in a ribbon that sets one (`RibbonLook::arrow`).

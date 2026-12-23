@@ -61,7 +61,12 @@ pub enum ControlPlace {
     Ribbon,
     /// In a page's side menu.
     SideMenu,
+    /// Among the categories of a settings window: a stacked button's icon is as large as a desktop's (`CATEGORY_ICON`).
+    Category,
 }
+
+/// The icon side of a settings category ([`ControlPlace::Category`]), in points.
+pub const CATEGORY_ICON: f32 = 32.0;
 
 /// The style context a push or split button draws in: in a ribbon (`ControlPlace::Ribbon`) the default variant
 /// becomes the ghost one, so the button is flat at rest; any other variant, and any other place, stays as it is.

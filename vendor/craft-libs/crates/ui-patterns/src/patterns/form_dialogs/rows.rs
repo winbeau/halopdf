@@ -143,6 +143,7 @@ pub struct ParamRows<'a> {
     sliders: SliderFieldLayout,
     labels: Option<LabelScheme>,
     heading: Option<Label>,
+    joined: bool,
 }
 
 impl<'a> ParamRows<'a> {
@@ -160,7 +161,14 @@ impl<'a> ParamRows<'a> {
             sliders: SliderFieldLayout::Inline,
             labels: None,
             heading: None,
+            joined: false,
         }
+    }
+
+    /// The rows keep to the label column of the group around them ([`FieldGroup::joined`]).
+    pub fn joined(mut self) -> Self {
+        self.joined = true;
+        self
     }
 
     /// The heading the rows stand under, when the host shows one. In a `LabelScheme::Inline` form a radio row of the
@@ -220,7 +228,7 @@ impl<'a> ParamRows<'a> {
 
     /// Shows the rows across the width offered.
     pub fn show(self, ui: &mut Ui) -> ParamRowsOutput {
-        let ParamRows { label, params, mut fields, mut seed, read_only, canvas, patterns, preview_colors, sliders, labels, heading } = self;
+        let ParamRows { label, params, mut fields, mut seed, read_only, canvas, patterns, preview_colors, sliders, labels, heading, joined } = self;
         let env = Env::of(ui);
         let words = env.words::<ParamWords>();
         let units = env.units();
@@ -239,6 +247,7 @@ impl<'a> ParamRows<'a> {
                 Some(scheme) => group.labels(scheme),
                 None => group,
             };
+            let group = if joined { group.joined() } else { group };
             group.show(ui, |ui, cx| {
                 let before = match fields.reborrow().read(cx) {
                     Some(Mixed::Same(held)) => held,
@@ -881,6 +890,11 @@ impl<'p> Pass<'p> {
     /// [`options_in_row`](Param::options_in_row) has no title and stands its options side by side.
     fn radio_options(&mut self, ui: &mut Ui, line: &Line<'_>, options: &[(String, Label)]) {
         let inline = Env::of(ui).view().get::<LabelScheme>() == LabelScheme::Inline;
+        if line.param.option().captioned_options() {
+            let in_row = line.param.option().options_in_row();
+            line.show(ui, |ui| self.radio_group(ui, line, options, in_row));
+            return;
+        }
         if line.param.option().options_in_row() {
             self.radio_group(ui, line, options, true);
             return;
@@ -917,22 +931,36 @@ impl<'p> Pass<'p> {
             group = group.tooltip(tip.clone());
         }
         let nested = line.nested;
+        let option = |ui: &mut Ui, cx: &mut BodyCx<'_>, id: &str, label: &Label| {
+            let mut radio = Radio::new(id.to_owned()).enabled(line.param.option_enabled(id) && line.enabled);
+            if let Some(reason) = line.param.disabled_reason(id) {
+                radio = radio.tooltip(TooltipSpec::new(reason.clone()).disabled_text(reason.clone()));
+            }
+            match line.param.option_description_text(id) {
+                Some(text) => {
+                    let side = SideLabel::new().layout(FieldLayout::After).detail(text.clone());
+                    cx.labelled(ui, id, label.clone(), side, radio);
+                }
+                None => {
+                    radio.label(label.clone()).show(ui);
+                }
+            }
+        };
         let mut radios = |ui: &mut Ui, cx: &mut BodyCx<'_>| {
             for (id, label) in options {
-                let mut radio = Radio::new(id.clone()).enabled(line.param.option_enabled(id) && line.enabled);
-                if let Some(reason) = line.param.disabled_reason(id) {
-                    radio = radio.tooltip(TooltipSpec::new(reason.clone()).disabled_text(reason.clone()));
+                // In a column the rows marked for the option's own line share it; the others stand under it.
+                let (on_line, under): (Vec<&Param>, Vec<&Param>) =
+                    nested.iter().filter(|param| param.nested_under() == Some(id)).partition(|param| in_row || param.option().beside());
+                if in_row || !on_line.iter().any(|param| param.visible(&self.work)) {
+                    option(ui, cx, id, label);
+                    on_line.iter().for_each(|param| self.line(ui, param, true, &[], true));
+                } else {
+                    Row::new().id_salt(("line", id.as_str())).show(ui, |ui, cx| {
+                        option(ui, cx, id, label);
+                        on_line.iter().for_each(|param| self.line(ui, param, true, &[], true));
+                    });
                 }
-                match line.param.option_description_text(id) {
-                    Some(text) => {
-                        let side = SideLabel::new().layout(FieldLayout::After).detail(text.clone());
-                        cx.labelled(ui, id.as_str(), label.clone(), side, radio);
-                    }
-                    None => {
-                        radio.label(label.clone()).show(ui);
-                    }
-                }
-                self.under(ui, nested, id, in_row);
+                self.under(ui, &under, id);
             }
         };
         let group = group.show(ui, |ui, _| {
@@ -947,21 +975,13 @@ impl<'p> Pass<'p> {
         }
     }
 
-    /// The rows of `nested` that stand under the option `id`: right after it in a row of options (`in_row`), each its
-    /// control alone; otherwise one indent step in under it, each at its content's width.
-    fn under(&mut self, ui: &mut Ui, nested: &[Param], id: &str, in_row: bool) {
-        let own: Vec<&Param> = nested.iter().filter(|param| param.nested_under() == Some(id)).collect();
+    /// The rows `own` under the option `id`, one indent step in, each at its content's width.
+    fn under(&mut self, ui: &mut Ui, own: &[&Param], id: &str) {
         if own.is_empty() {
             return;
         }
-        if in_row {
-            for param in own {
-                self.line(ui, param, true, &[], true);
-            }
-            return;
-        }
         Stack::new().id_salt(("under", id)).indent(1).show(ui, |ui, _| {
-            for param in &own {
+            for param in own {
                 self.line(ui, param, true, &[], false);
             }
         });

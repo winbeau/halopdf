@@ -27,6 +27,7 @@ pub use search::{Listed, list_pages, matches, row_matches, row_shown, shown_posi
 pub use words::{PreferencesWords, SettingsDocumentWords};
 
 // The page, the window around it and their rows.
+mod categories;
 pub(crate) mod page;
 pub(crate) mod path_setting;
 mod rows;

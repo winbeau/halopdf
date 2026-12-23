@@ -6,7 +6,8 @@ use std::sync::mpsc::channel;
 
 use craft_behavior::EditEvent;
 use craft_print::ui::{
-    Destination, DriverControls, HostedPrint, PrintDialog, PrintFinish, PrintLayout, PrintSection, PrintSheet, Printer, Settings, SheetPage, State,
+    Destination, DriverControls, HostedPrint, PdfAction, PrintDialog, PrintFinish, PrintLayout, PrintSection, PrintSheet, Printer, SectionPlace,
+    Settings, SheetPage, State,
 };
 use craft_ui::contract::Bind;
 use craft_ui::dialog::{DialogHost, DialogResult, HeldOk, StackDialog as _, dialog_id};
@@ -374,7 +375,8 @@ fn the_paper_of_a_sheet_is_white_in_a_dark_theme() {
     assert_eq!(fill_at_gap, Some(Color32::WHITE), "the gap between two pages is white paper");
 }
 
-/// Long options and a compact parent window must not push the paper outside the print dialog.
+/// Long options and a compact parent window must not push the paper outside the print dialog: the options stand on
+/// their card under it, and the pages to print beside it, whichever way the text runs.
 #[trial]
 fn a_document_print_preview_stays_visible_beside_tall_controls() {
     let mut settings = Settings::default();
@@ -389,6 +391,7 @@ fn a_document_print_preview_stays_visible_beside_tall_controls() {
             use craft_ui::buttons::Button;
             use craft_ui::contract::{Show as _, ShowContainer as _};
             craft_ui::layout_components::Row::new()
+                .wrap(true)
                 .show(ui, |ui, _| {
                     for word in ["Eigenes Papierformat", "Seiteneinrichtung", "Papier passend zur Seite (100 %)"] {
                         Button::new(word).show(ui);
@@ -408,12 +411,14 @@ fn a_document_print_preview_stays_visible_beside_tall_controls() {
     });
     use craft_ui::runtime::env::Direction;
     for direction in [Direction::Ltr, Direction::Rtl] {
-        for width in [700.0, 1000.0, 1400.0] {
+        for width in [800.0, 1000.0, 1400.0] {
             fixture.direction(direction).room(Vec2::new(width, 600.0)).settle();
             let parent = fixture.by_role(craft_ui::contract::Role::DIALOG)[0].rect;
             let preview = fixture.by_label("Print preview image").expect("paper preview").rect;
+            let copies = fixture.by_label("Copies").expect("the copies").rect;
             let options = fixture.by_label("Eigenes Papierformat").expect("the German paper control").rect;
-            assert_eq!(preview.center().x < options.center().x, direction.is_rtl());
+            assert_eq!(preview.center().x > copies.center().x, direction.is_rtl(), "the preview comes before the copies");
+            assert!(options.top() >= preview.bottom(), "the options {options:?} stand under the preview {preview:?}");
             assert!(preview.width() >= 200.0, "preview too narrow at {width}: {preview:?}");
             assert!(preview.top() >= parent.top() && preview.bottom() <= parent.bottom() + 1.0, "{width}: {preview:?} in {parent:?}");
             assert!(preview.left() >= parent.left() && preview.right() <= parent.right() + 1.0, "{width}: {preview:?} in {parent:?}");
@@ -528,45 +533,109 @@ fn the_preview_tints_the_pages_of_a_grayscale_job() {
     assert!(tint.r() == tint.g() && tint.g() == tint.b() && tint.r() < 250 && tint.r() > 150, "a grayscale job tints the pictures grey: {tint:?}");
 }
 
-/// A document print dialog over a Pages to Print section holding a radio of the same name.
-fn document_dialog() -> Fixture {
+/// A document print dialog whose app keeps which groups are open: Pages beside the preview, and two groups under it.
+/// The requests the dialog filed are kept in the log.
+fn document_dialog(open: [bool; 3]) -> (Fixture, Rc<RefCell<Vec<String>>>) {
+    let filed: Rc<RefCell<Vec<String>>> = Rc::default();
+    let seen = Rc::clone(&filed);
     let mut settings = Settings::default();
     let mut fields = DialogFields::default();
     let printers = vec![Printer::new("Office")];
     let options = |names: [&'static str; 2]| names.into_iter().map(|name| (name.to_owned(), Label::from(name))).collect::<Vec<_>>();
-    let sections = vec![PrintSection::new(
-        "Pages to Print",
-        vec![Param::new("which", "Pages to Print", ParamKind::radio(options(["All pages", "Current page"]), Some("All pages".into())))],
-    )];
+    let which = Param::new("which", "Pages", ParamKind::radio(options(["All pages", "Current page"]), Some("All pages".into()))).captioned_options();
+    let check = |key: &str, label: &'static str| vec![Param::new(key, label, ParamKind::bool(false))];
+    let sections = vec![
+        PrintSection::new("Copies and pages", vec![which]).place(SectionPlace::Pages).fold("fold.pages", open[0]),
+        PrintSection::new("Paper", check("borderless", "Borderless")).fold("fold.paper", open[1]).summary("A4, Portrait"),
+        PrintSection::new("More", check("reverse", "Reverse")).fold("fold.more", open[2]).summary("Nothing special"),
+    ];
+    let menu = [PdfAction::new("pdf.save", "Save as PDF…"), PdfAction::new("pdf.mail", "Send in Mail").enabled(false)];
     let mut fixture = Fixture::new(move |ui| {
         let page = SheetPage::new([pos2(72.0, 72.0), pos2(300.0, 72.0), pos2(300.0, 400.0), pos2(72.0, 400.0)], "1");
         let sheet = PrintSheet::pages(LETTER, vec![page], "Letter".into());
-        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet)
+        let mut out = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet)
             .layout(PrintLayout::Document)
             .sections(&sections)
+            .pdf_menu(&menu)
+            .preview_pager(PanePager { shown: 1, count: 12, next: true, ..PanePager::default() })
             .ready(true)
             .show(ui);
+        seen.borrow_mut().extend(out.requests.take_action());
     });
     fixture.room(Vec2::new(1400.0, 900.0));
     fixture.settle();
-    fixture
+    (fixture, filed)
 }
 
-/// A document print dialog is compact, as production's: the printer rows head it with no "Printer Setup" heading and no
-/// Refresh button, a section's radio group does not repeat the section's heading, and its options stand on one line.
+/// The dialog's rect, and where `text` is painted.
+fn painted(fixture: &Fixture, text: &str) -> Rect {
+    fixture.texts().iter().find(|run| run.text == text).unwrap_or_else(|| panic!("{text} is painted")).rect
+}
+
+/// The printer heads a document print dialog with no "Printer Setup" heading and no Refresh button; the pages stand one
+/// under another beside the preview, with their caption beside the first, and the pager counts "1 / 12".
 #[trial]
-fn a_document_print_dialog_has_compact_inline_rows() {
-    let fixture = document_dialog();
-    let texts = fixture.texts();
-    let count = |text: &str| texts.iter().filter(|run| run.text == text).count();
-    assert_eq!(count("Printer Setup"), 0, "the printer rows carry no heading");
+fn a_document_print_dialog_puts_the_pages_beside_the_preview() {
+    let (fixture, _) = document_dialog([true, false, false]);
+    assert!(!fixture.texts().iter().any(|run| run.text == "Printer Setup"), "the printer rows carry no heading");
     assert!(fixture.by_label("Refresh").is_none(), "the printers are found as the dialog opens: no Refresh");
-    // The heading is an overline, in capitals (production's "PAGES TO PRINT"); the radio's caption is not repeated.
-    assert_eq!(count("PAGES TO PRINT") + count("Pages to Print"), 1, "the heading is shown once, not again as the radio's caption");
-    assert_eq!(count("PAGES TO PRINT"), 1, "the heading is an overline in capitals");
-    let all = texts.iter().find(|run| run.text == "All pages").expect("the first option is painted");
-    let current = texts.iter().find(|run| run.text == "Current page").expect("the second option is painted");
-    assert!((all.rect.center().y - current.rect.center().y).abs() < 2.0, "the options stand on one line: {:?} {:?}", all.rect, current.rect);
+    let preview = fixture.by_label("Print preview image").expect("the preview").rect;
+    let (caption, all, current) = (painted(&fixture, "Pages:"), painted(&fixture, "All pages"), painted(&fixture, "Current page"));
+    assert!((all.left() - current.left()).abs() < 1.0 && current.top() >= all.bottom(), "one under another: {all:?} {current:?}");
+    assert!((caption.center().y - all.center().y).abs() < 2.0 && caption.right() < all.left(), "the caption stands beside the first");
+    assert!(all.left() > preview.right() && painted(&fixture, "Printer:").bottom() < preview.top());
+    assert!(painted(&fixture, "1 / 12").top() >= preview.bottom(), "the pager stands under the preview");
+}
+
+/// A group's heading files its fold for the app, which keeps the state; closed, it says in a few words what is in it. The
+/// dialog is as wide with every group closed as with every group open.
+#[trial]
+fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
+    let width = |open| document_dialog(open).0.by_role(craft_ui::contract::Role::DIALOG)[0].rect.width();
+    let closed = width([false; 3]);
+    for open in [[true, false, false], [true, true, false], [true; 3]] {
+        assert_eq!(width(open), closed, "open: {open:?}");
+    }
+    let (mut fixture, filed) = document_dialog([true, false, true]);
+    assert!(fixture.by_label("Borderless").is_none() && fixture.by_label("Reverse").is_some());
+    let shows = |fixture: &Fixture, text: &str| fixture.texts().iter().any(|run| run.text == text);
+    assert!(shows(&fixture, "A4, Portrait") && !shows(&fixture, "Nothing special"), "only a closed group is summed up");
+    fixture.click_at(painted(&fixture, "Paper").center());
+    fixture.idle(3);
+    assert_eq!(*filed.borrow(), ["fold.paper"], "one press, one request");
+    assert!(fixture.by_label("Borderless").is_none(), "the group stays as the app keeps it");
+}
+
+/// The PDF menu stands at the start of the footer and files the entry picked; an entry that is off files nothing.
+#[trial]
+fn the_pdf_menu_files_the_entry_picked() {
+    let (mut fixture, filed) = document_dialog([true, false, false]);
+    let button = fixture.by_label("PDF").expect("the PDF button");
+    assert!(button.rect.right() < fixture.by_label("Cancel").expect("Cancel").rect.left(), "it stands before Cancel");
+    for (entry, expected) in [("Send in Mail", vec![]), ("Save as PDF…", vec!["pdf.save".to_owned()])] {
+        if fixture.by_label(entry).is_none() {
+            fixture.click(&fixture.by_label("PDF").expect("the PDF button")).idle(3);
+        }
+        let row = fixture.by_label(entry).unwrap_or_else(|| panic!("the menu offers {entry}"));
+        fixture.click(&row).idle(3);
+        assert_eq!(*filed.borrow(), expected, "{entry}");
+    }
+}
+
+/// Why nothing can be printed is the disabled Print's tooltip, and a job the app starts from the PDF menu holds the
+/// dialog as a press of Print does.
+#[trial]
+fn a_job_from_the_pdf_menu_holds_the_dialog_as_print_does() {
+    let twice = Rc::new(Cell::new(false));
+    let (mut fixture, host) = held_print(&twice);
+    assert_eq!(on_print(&host, HostedPrint::hold_for_app), Some(true));
+    assert_eq!(on_print(&host, HostedPrint::hold_for_app), Some(false), "one job at a time");
+    fixture.idle(4);
+    assert!(print_disabled(&fixture), "Print waits for the app's answer");
+    assert!(on_print(&host, HostedPrint::take_ok).flatten().is_none(), "the app has the answer already");
+    on_print(&host, |dialog| dialog.answer_ok(Ok(())));
+    fixture.idle(4);
+    assert!(!host.borrow().is_open::<HostedPrint>(), "the accepted job closes the dialog");
 }
 
 /// The paper of the preview stands inset in its well, as production's does: the well shows round the sheet on every side.

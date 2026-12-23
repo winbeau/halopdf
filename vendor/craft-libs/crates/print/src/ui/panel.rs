@@ -3,9 +3,7 @@
 use super::{Destination, Duplex, Printer, Settings, shown_names};
 use craft_ui::buttons::Button;
 use craft_ui::choice::Checkbox;
-use craft_ui::contract::{
-    Bind, Entry, FieldLayout, Held, LabelScheme, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, SideLabel, clicked,
-};
+use craft_ui::contract::{Bind, Entry, FieldLayout, Held, NoValue, Outcome, Props as _, Show as _, ShowContainer as _, SideLabel, clicked};
 use craft_ui::display::{Shade, Text};
 use craft_ui::form::{Field, FieldGroup};
 use craft_ui::layout_components::Row;
@@ -31,7 +29,6 @@ craft_ui::words! {
         long_edge: "printPanel.longEdge" = "Long edge";
         short_edge: "printPanel.shortEdge" = "Short edge";
         grayscale: "printPanel.grayscale" = "Grayscale";
-        print_in_grayscale: "printPanel.printInGrayscale" = "Print in grayscale";
         print_settings: "printPanel.printSettings" = "Print Settings…";
         orientation: "printPanel.orientation" = "Orientation";
         portrait: "printPanel.portrait" = "Portrait";
@@ -71,6 +68,21 @@ pub enum Destinations {
     PrintersAndFile,
 }
 
+/// Which rows the panel shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PanelPart {
+    /// Every row, the printer with Refresh and Grayscale beside Collate.
+    #[default]
+    All,
+    /// The printer with Properties…, without Refresh (the printers are found as the dialog opens): the head of a
+    /// document's print dialog, on the label column of the group around it.
+    Destination,
+    /// Copies with Collate, on the label column of the group around them. The app's sections offer colour and
+    /// two-sided printing.
+    Copies,
+}
+
 /// What the print panel reports.
 #[derive(Debug)]
 #[non_exhaustive]
@@ -102,6 +114,7 @@ impl Outcome for PrintPanelOutput {
 /// - The list shows each printer's label, or its name, the default marked, and edits [`Settings::destination`]; with
 ///   `Destinations::PrintersAndFile`, Save as PDF follows the printers.
 /// - Refresh is disabled while printers are being found, and the whole panel while a job runs.
+/// - [`PrintPanel::part`] shows the printer alone or the copies alone, for a dialog that puts them on cards of their own.
 /// - Copies, Collate and Grayscale share one row. Copies step with the arrow keys, by ten with Shift.
 /// - While the chosen printer has its own dialog ([`Printer::own_dialog`]), Copies, Collate, Grayscale and Two-sided
 ///   are disabled and its note shows under them.
@@ -129,11 +142,9 @@ pub struct PrintPanel<'a> {
     /// The layout sets two-sided printing: the Two-sided row is left out.
     #[prop]
     duplex_by_layout: bool,
-    /// A document dialog's compact rows, as production's: each caption stands at the row start with its control right
-    /// after it, Refresh is left out (the printers are found as the dialog opens) and Grayscale reads "Print in
-    /// grayscale".
+    /// Which rows are shown.
     #[prop]
-    inline: bool,
+    part: PanelPart,
     /// The driver's paper in points, as the caller last took it.
     #[prop(quantity = "paper size the printer driver reports, in points")]
     page: Option<egui::Vec2>,
@@ -161,7 +172,7 @@ impl<'a> PrintPanel<'a> {
             driver: DriverControls::None,
             destinations: Destinations::Printers,
             duplex_by_layout: false,
-            inline: false,
+            part: PanelPart::All,
             page: None,
             page_error: None,
             printer_search: false,
@@ -170,7 +181,7 @@ impl<'a> PrintPanel<'a> {
 
     /// Shows the panel.
     pub fn show(self, ui: &mut Ui) -> PrintPanelOutput {
-        let PrintPanel { settings, printers, discovering, busy, driver, destinations, duplex_by_layout, inline, page, page_error, printer_search } =
+        let PrintPanel { settings, printers, discovering, busy, driver, destinations, duplex_by_layout, part, page, page_error, printer_search } =
             self;
         let env = Env::of(ui);
         let words = env.words::<PrintWords>();
@@ -199,43 +210,48 @@ impl<'a> PrintPanel<'a> {
         let mut settings_clicked = false;
         let mut turned = None;
         let group = FieldGroup::new(words.title.clone()).enabled(!busy);
-        let group = if inline { group.labels(LabelScheme::Inline) } else { group };
+        let group = if part == PanelPart::All { group } else { group.joined() };
         let mut shown = group.show(ui, |ui, cx| {
             let before = held.read(cx)?;
             let mut now = before.clone();
-            Field::new(words.printer.clone()).id_salt("printer").show(ui, |ui, _| {
-                Row::new().show(ui, |ui, _| {
-                    let select = Select::new(words.printer.clone(), Bind::given(now.destination.clone()), &queues)
-                        .placeholder(placeholder.clone())
-                        .id_salt("queue");
-                    let select = if printer_search {
-                        select
-                            .searchable()
-                            .search_label(words.search_printers.clone())
-                            .no_matches(words.no_printers_match.clone())
-                            .search_kept(|destination: &Destination| *destination == Destination::File)
-                            .list_width(PRINTER_LIST_WIDTH)
-                    } else {
-                        select
-                    };
-                    let picked = select.show(ui);
-                    if let Some(destination) = picked.value() {
-                        if *destination != now.destination {
-                            printer_chosen = Some(destination.clone());
+            if part != PanelPart::Copies {
+                Field::new(words.printer.clone()).id_salt("printer").show(ui, |ui, _| {
+                    Row::new().show(ui, |ui, _| {
+                        let select = Select::new(words.printer.clone(), Bind::given(now.destination.clone()), &queues)
+                            .placeholder(placeholder.clone())
+                            .id_salt("queue");
+                        let select = if printer_search {
+                            select
+                                .searchable()
+                                .search_label(words.search_printers.clone())
+                                .no_matches(words.no_printers_match.clone())
+                                .search_kept(|destination: &Destination| *destination == Destination::File)
+                                .list_width(PRINTER_LIST_WIDTH)
+                        } else {
+                            select
+                        };
+                        let picked = select.show(ui);
+                        if let Some(destination) = picked.value() {
+                            if *destination != now.destination {
+                                printer_chosen = Some(destination.clone());
+                            }
+                            now.destination.clone_from(destination);
                         }
-                        now.destination.clone_from(destination);
-                    }
-                    if !inline {
-                        let button = Button::new(words.refresh.clone()).enabled(!discovering).id_salt("refresh").show(ui);
-                        refresh |= clicked(&button);
-                    }
-                    if driver == DriverControls::Properties {
-                        let queue = matches!(&now.destination, Destination::Printer(name) if !name.is_empty());
-                        let button = Button::new(words.properties.clone()).enabled(queue).id_salt("properties").show(ui);
-                        settings_clicked |= clicked(&button);
-                    }
+                        if part == PanelPart::All {
+                            let button = Button::new(words.refresh.clone()).enabled(!discovering).id_salt("refresh").show(ui);
+                            refresh |= clicked(&button);
+                        }
+                        if driver == DriverControls::Properties {
+                            let queue = matches!(&now.destination, Destination::Printer(name) if !name.is_empty());
+                            let button = Button::new(words.properties.clone()).enabled(queue).id_salt("properties").show(ui);
+                            settings_clicked |= clicked(&button);
+                        }
+                    });
                 });
-            });
+            }
+            if part == PanelPart::Destination {
+                return (now != before).then_some((before, now));
+            }
             // The chosen printer's own dialog decides the job controls: they show the settings, disabled, with its note.
             let own_dialog = match &now.destination {
                 Destination::Printer(name) => printers.iter().find(|printer| printer.name == *name).and_then(|printer| printer.own_dialog.clone()),
@@ -244,7 +260,8 @@ impl<'a> PrintPanel<'a> {
             let free = own_dialog.is_none();
             Field::new(words.copies.clone()).id_salt("copies").show(ui, |ui, _| {
                 Row::new().show(ui, |ui, cx| {
-                    if let Some(copies) = copies_field(&words.copies, now.copies).enabled(free).show(ui).value().copied().flatten() {
+                    let field = copies_field(&words.copies, now.copies).steppers(part == PanelPart::Copies).enabled(free);
+                    if let Some(copies) = field.show(ui).value().copied().flatten() {
                         now.copies = (copies.round() as u32).clamp(1, MOST_COPIES);
                     }
                     // The Field's label names the copies field, so each check box shows its own text through the label step.
@@ -254,19 +271,15 @@ impl<'a> PrintPanel<'a> {
                     if let Some(on) = collate.value().copied() {
                         now.collate = on;
                     }
-                    let grayscale = cx.labelled(
-                        ui,
-                        "grayscale",
-                        if inline { words.print_in_grayscale.clone() } else { words.grayscale.clone() },
-                        after,
-                        Checkbox::new(Bind::given(now.grayscale)).enabled(free),
-                    );
-                    if let Some(on) = grayscale.value().copied() {
-                        now.grayscale = on;
+                    if part == PanelPart::All {
+                        let check = Checkbox::new(Bind::given(now.grayscale)).enabled(free);
+                        if let Some(on) = cx.labelled(ui, "grayscale", words.grayscale.clone(), after, check).value().copied() {
+                            now.grayscale = on;
+                        }
                     }
                 });
             });
-            if !duplex_by_layout {
+            if !duplex_by_layout && part == PanelPart::All {
                 Field::new(words.duplex.clone()).id_salt("duplex").show(ui, |ui, _| {
                     let picked = Select::new(words.duplex.clone(), Bind::given(now.duplex), &duplexes).enabled(free).id_salt("duplex").show(ui);
                     if let Some(duplex) = picked.value().copied() {
