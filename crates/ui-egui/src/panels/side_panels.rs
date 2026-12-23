@@ -173,6 +173,9 @@ const PAGE_SHARE: f32 = 0.8;
 /// The Tools pane's default width at every window width. Its content has 248 points of it between the pane's margins:
 /// room for two number fields with their units side by side in Format text.
 pub(crate) const TOOLS_WIDTH: f32 = 288.0;
+/// The least width of a pane: the back button, a few letters of the title, its count and three buttons fit its title row,
+/// and a tool's name its lists.
+const PANE_LEAST: f32 = 200.0;
 /// How far past the Tools pane the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
 /// and was 46 points wide, so its page-side edge was 60 points into the page area (which starts 3 points past the pane,
 /// after the splitter); the rail is 52 points wide, so it starts 10 points past the pane to end just inside that edge
@@ -424,13 +427,14 @@ impl PanelSpecs<PanelId> for DockSpecs {
             }
             PanelId::Document => PanelSpec::new(self.document_title.clone()).canvas(),
             PanelId::Tools => {
-                let spec = PanelSpec::new(self.tools_title.clone()).command(command);
+                let spec = PanelSpec::new(self.tools_title.clone()).command(command).limits(SizeLimits::at_least(egui::vec2(PANE_LEAST, 0.0)));
                 if self.tools_footer { spec.footer() } else { spec }
             }
             side => {
                 let label = SIDE.iter().position(|p| p == side).and_then(|i| self.side_labels.get(i)).cloned().unwrap_or_default();
                 let icon = side.side().map_or("", side_icon);
                 let mut spec = PanelSpec::new(label).icon(IconSpec::svg(IconId::new(icon))).command(command);
+                spec = spec.limits(SizeLimits::at_least(egui::vec2(PANE_LEAST, 0.0)));
                 if *side == PanelId::Comments {
                     if let Some(count) = self.comments {
                         spec = spec.count(count);
@@ -1361,6 +1365,22 @@ mod tests {
         h
     }
 
+    /// The rect of `node`; `None` for one that has none (a row scrolled out of view).
+    fn rect_of(node: &egui_kittest::Node<'_>) -> Option<egui::Rect> {
+        use egui_kittest::kittest::NodeT as _;
+        let bounds = node.accesskit_node().bounding_box()?;
+        Some(egui::Rect::from_min_max(egui::pos2(bounds.x0 as f32, bounds.y0 as f32), egui::pos2(bounds.x1 as f32, bounds.y1 as f32)))
+    }
+
+    /// Presses the "…" of the pane `title`.
+    fn open_menu(h: &mut Harness<'static, HaloPdfApp>, title: &str) {
+        use egui::accesskit::Role;
+        let pane = h.get_by_role_and_label(Role::TabPanel, title).rect();
+        let inside = |button: &egui_kittest::Node<'_>| rect_of(button).is_some_and(|rect| pane.contains_rect(rect));
+        h.query_all_by_role_and_label(Role::Button, "Panel Menu").find(inside).expect("the pane's menu button").click();
+        h.run_steps(4);
+    }
+
     /// What stands in the title row of the pane `title`, from the start: each name with its rect; the pane's own first.
     fn title_row(h: &Harness<'static, HaloPdfApp>, title: &str) -> (egui::Rect, Vec<(String, egui::Rect)>) {
         use egui::accesskit::Role;
@@ -1368,10 +1388,11 @@ mod tests {
         let pane = h.get_by_role_and_label(Role::TabPanel, title).rect();
         let row = egui::Rect::from_min_size(pane.min, egui::vec2(pane.width(), 40.0));
         let shown = h.query_all_by(|node| matches!(node.role(), Role::Label | Role::Button));
-        let mut parts: Vec<_> = shown
-            .filter(|node| row.contains(node.rect().center()))
-            .map(|node| (node.accesskit_node().label().or_else(|| node.accesskit_node().value()).unwrap_or_default(), node.rect()))
-            .collect();
+        let named = |node: egui_kittest::Node<'_>| {
+            let rect = rect_of(&node).filter(|rect| row.contains(rect.center()))?;
+            Some((node.accesskit_node().label().or_else(|| node.accesskit_node().value()).unwrap_or_default(), rect))
+        };
+        let mut parts: Vec<_> = shown.filter_map(named).collect();
         parts.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
         (pane, parts)
     }
@@ -1410,8 +1431,7 @@ mod tests {
                 use egui::accesskit::Role;
                 matches!(node.role(), Role::Label | Role::Button | Role::TextInput | Role::CheckBox | Role::SearchInput | Role::Heading | Role::Link)
             });
-            for node in inside.filter(|node| body.contains(node.rect().center())) {
-                let rect = node.rect();
+            for rect in inside.filter_map(|node| rect_of(&node)).filter(|rect| body.contains(rect.center())) {
                 assert!(
                     rect.left() >= pane.left() + MARGIN - 0.6 && rect.right() <= pane.right() - MARGIN + 0.6,
                     "{title}: {rect:?} is outside the margins of {pane:?}"
@@ -1432,7 +1452,7 @@ mod tests {
             Arc::make_mut(&mut app.dock).apply(Action::resize_column(panel, 1.0), false, permissions).unwrap();
             h.run_steps(6);
             let (pane, parts) = title_row(&h, title);
-            assert!(pane.width() < 288.0, "{title}: narrowed to {pane:?}");
+            assert!((pane.width() - PANE_LEAST).abs() < 1.1, "{title}: narrowed to {pane:?}");
             assert_eq!(parts.len(), wide, "{title}: every part is still there: {parts:?}");
             for pair in parts.windows(2) {
                 assert!(pair[0].1.right() <= pair[1].1.left() + 0.6, "{title}: {} runs into {} in {pane:?}: {parts:?}", pair[0].0, pair[1].0);
@@ -1447,8 +1467,7 @@ mod tests {
         use egui::accesskit::Role;
         for (by, name, title) in PANES {
             let mut h = pane(by, name);
-            h.get_by_role_and_label(Role::Button, "Panel Menu").click();
-            h.run_steps(4);
+            open_menu(&mut h, title);
             let own: &[&str] = match name {
                 "comments" => {
                     &["Page", "Author", "Date", "Type", "Color", "Collapse all pages", "Expand all pages", "Hide all comments", "Flatten comments"]

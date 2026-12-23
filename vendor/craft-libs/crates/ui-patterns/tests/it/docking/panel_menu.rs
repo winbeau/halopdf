@@ -210,7 +210,8 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
     // Tab reaches the button, and Enter opens its menu.
     for _ in 0..12 {
         fixture.key(Key::Tab, Modifiers::NONE).idle(1);
-        if fixture.focused_stop().and_then(|(_, part)| part).is_some_and(|part| part.key == PartKey::new("panel_menu")) {
+        let at = fixture.focused_stop().and_then(|(owner, part)| fixture.part_rect(owner, part?));
+        if at.is_some_and(|at| at.contains(first.rect.center()) && at.width() < 40.0) {
             break;
         }
     }
@@ -218,7 +219,8 @@ fn without_column_bars_the_panel_menu_takes_the_bars_work() {
     let row = fixture.by_label("Move to Other Side").expect("the button opens the menu by keyboard");
     fixture.click(&row).settle();
     assert_eq!(sides(&workspace), [vec![], vec![3, 2, 4]], "the column is in the end dock now");
-    let back = menus(&fixture).into_iter().next().expect("the moved panel has its menu");
+    // After the canvas's own button: the moved column stands inward of the one that was there.
+    let back = menus(&fixture)[1].clone();
     fixture.click(&back).idle(2);
     let row = fixture.by_label("Move to Other Side").expect("the row shows again");
     fixture.click(&row).settle();
