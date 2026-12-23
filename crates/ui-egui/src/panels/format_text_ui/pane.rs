@@ -94,9 +94,9 @@ pub(crate) fn section(app: &mut HaloPdfApp, ui: &mut Ui, target: &Target, format
         let number = rows.iter().map(|row| ideal(field_of(row).measure_in(ui, Proposal::Ideal))).fold(0.0, f32::max);
         let beside = name + number + BESIDE_ROOM <= ui.available_width();
         FieldGroup::new(tl!("Spacing and scale")).show(ui, |ui, _| {
-            for row in rows {
+            for row in &rows {
                 let field = Field::new(row.name).layout(if beside { FieldLayout::Beside } else { FieldLayout::Above });
-                let field = field.show(ui, |ui, _| field_of(&row).show(ui).edit.events.committed().copied());
+                let field = field.show(ui, |ui, _| field_of(row).show(ui).edit.events.committed().copied());
                 if let Some(typed) = field.inner.flatten() {
                     let value = typed.or(row.automatic.then_some(0.0));
                     picked = value.filter(|value| row.value.unwrap_or(0.0) != *value).map(row.pick).or(picked.take());
