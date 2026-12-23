@@ -640,6 +640,8 @@ struct StyledLines<'a> {
     emphasised: Vec<Emphasised>,
     /// The runs in another font than the page has them in.
     refitted: Vec<usize>,
+    /// The character spacing and the scale the page draws the runs with that get others.
+    drawn: HashMap<usize, (f64, f64)>,
 }
 
 /// A run that becomes bold and italic, or not.
@@ -859,9 +861,10 @@ fn validate_contextual_rows(rows: &[Vec<StyledChar>], kept: &[bool]) -> Result<(
     Ok(())
 }
 
+/// The width `source` has with the spaces between characters `char_spacing`, those it is drawn with.
 fn line_nominal_width(
     index: usize,
-    source: &TextLine,
+    (source, char_spacing): (&TextLine, f64),
     chars: &[(char, usize, String)],
     metrics: &std::collections::BTreeMap<String, Metrics>,
     space_of: &impl Fn(&str, &Metrics) -> f64,
@@ -877,7 +880,7 @@ fn line_nominal_width(
             text,
             source.origin.state.font.as_ref().map_or(1.0, |(_, s)| *s),
             space_of(name, m),
-            source.origin.state.char_spacing,
+            char_spacing,
             source.origin.state.word_spacing,
         )
     };
@@ -906,13 +909,15 @@ fn calibration_factors(
     chars: &[(char, usize, String)],
     metrics: &std::collections::BTreeMap<String, Metrics>,
     style: &BlockStyle,
-    (overrides, emphasis): (&HashMap<usize, &RangeStyle>, &Emphasis),
+    (overrides, emphasis, drawn): (&HashMap<usize, &RangeStyle>, &Emphasis, &HashMap<usize, (f64, f64)>),
     space_of: impl Fn(&str, &Metrics) -> f64,
 ) -> HashMap<usize, f64> {
     let mut calibration = HashMap::new();
     for (index, source) in lines.iter().enumerate() {
-        if let Some(nominal) = line_nominal_width(index, source, chars, metrics, &space_of) {
-            let nominal = nominal * source.origin.state.scale * across(source);
+        // As the page draws the run, whatever it is to have.
+        let (char_spacing, scale) = drawn.get(&index).copied().unwrap_or((source.origin.state.char_spacing, source.origin.state.scale));
+        if let Some(nominal) = line_nominal_width(index, (source, char_spacing), chars, metrics, &space_of) {
+            let nominal = nominal * scale * across(source);
             let changed_face = style.resource.is_some()
                 || emphasis.refitted.contains(&index)
                 || overrides
@@ -1163,6 +1168,7 @@ fn apply_range_styles<'a>(
     let mut overrides = HashMap::new();
     let mut emphasised = Vec::new();
     let mut refitted = Vec::new();
+    let mut drawn = HashMap::new();
     // Where another of the fonts that were given begins.
     let given: Vec<(usize, Option<&Given>)> = ranges.iter().flat_map(|range| lent.pieces(draft, &range.range, &range.fonts)).collect();
     for (span, source) in sources {
@@ -1229,6 +1235,7 @@ fn apply_range_styles<'a>(
                         line.origin.state.stroke = decor::stroke_of(&line.origin.state.fill);
                     }
                 }
+                drawn.insert(styled_lines.len(), (line.origin.state.char_spacing, line.origin.state.scale));
                 if let Some(spacing) = range.char_spacing {
                     line.origin.state.char_spacing = spacing / line.origin.k.max(1e-6);
                 }
@@ -1244,7 +1251,7 @@ fn apply_range_styles<'a>(
             styled_spans.push((start..end, index));
         }
     }
-    StyledLines { lines: styled_lines, spans: styled_spans, overrides, emphasised, refitted }
+    StyledLines { lines: styled_lines, spans: styled_spans, overrides, emphasised, refitted, drawn }
 }
 
 /// Select one existing subset of the exact source face for a Thai span. Never replace its
@@ -2462,7 +2469,7 @@ pub(crate) fn rewrite_styled_block(
         spaces.borrow_mut().insert(name.to_owned(), w);
         w
     };
-    let mut calibration = calibration_factors(lines, &chars, &metrics, style, (&overrides, &emphasis), space_of);
+    let mut calibration = calibration_factors(lines, &chars, &metrics, style, (&overrides, &emphasis, &styled.drawn), space_of);
     fit_to_phrase(&mut calibration, lines, phrase_size);
     let advance = |item: &(char, usize, String)| -> f64 {
         let source = lines.get(item.1).unwrap_or(first);

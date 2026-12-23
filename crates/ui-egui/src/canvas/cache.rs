@@ -196,7 +196,7 @@ impl DocView {
 
     /// Device scale of a page raster: exactly the device scale, as a raster at any other scale is
     /// resampled on screen, which blurs every line and glyph (#260).
-    pub(super) fn render_scale(&self, ppp: f32) -> f32 {
+    pub(crate) fn render_scale(&self, ppp: f32) -> f32 {
         self.view.zoom as f32 * PT * ppp
     }
 }

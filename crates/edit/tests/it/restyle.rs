@@ -276,6 +276,32 @@ fn a_font_file_takes_the_letters_it_has() {
     assert!("年度报告Word".chars().all(|c| now.ink.contains_key(&c)), "{:?} {:?}", was.ink, now.ink);
 }
 
+/// A scale or a spacing for some letters of a row is the one they get, and it goes again.
+#[test]
+fn some_letters_take_the_scale_and_the_spacing_asked_for() {
+    for maker in MAKERS {
+        let doc = open(made(maker));
+        let (block, text, range) = find(&doc, 0, "两位委员");
+        let set = |doc: &Document, scale: Option<f64>, char_spacing: Option<f64>| {
+            let mut is = doc.clone();
+            let ranges = vec![RangeStyle { range: range.clone(), scale, char_spacing, ..Default::default() }];
+            rewrite_block(&mut is, 0, block, Some(&text), &BlockStyle { ranges, ..Default::default() }).unwrap();
+            let is = open(saved(&is));
+            let now = format(&is, 0, "两位委员");
+            (is, now.scale, now.char_spacing)
+        };
+        for scale in [80.0, 120.0, 180.0] {
+            let (wide, is, _) = set(&doc, Some(scale), None);
+            assert_eq!(is, Some(scale), "{maker:?}");
+            assert_eq!(set(&wide, Some(100.0), None).1, Some(100.0), "{maker:?}, back from {scale}");
+        }
+        let (apart, scale, spacing) = set(&doc, None, Some(2.0));
+        assert_eq!((scale, spacing), (Some(100.0), Some(2.0)), "{maker:?}");
+        let (_, scale, spacing) = set(&apart, None, Some(0.0));
+        assert_eq!((scale, spacing), (Some(100.0), Some(0.0)), "{maker:?}");
+    }
+}
+
 /// Everything at once on a few letters, and off again: the page is as it was.
 #[test]
 fn letters_lose_all_of_their_format_and_the_page_is_as_it_was() {

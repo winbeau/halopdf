@@ -12,7 +12,7 @@ use super::{Current, Format, FormatControl, current, painter, ribbon};
 use crate::HaloPdfApp;
 
 /// What a key asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, CommandSet)]
 #[command(prefix = "textFormat", scope = "textFormat", typing)]
 pub(crate) enum FormatKey {
     /// Bold, or not.

@@ -447,7 +447,7 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
         (None, Some(family), _) => Some(Pick::Family(family, out.picked_style)),
         (None, None, Preview::Shows(family)) => Some(Pick::Preview(Some(family))),
         (None, None, Preview::Ended) => Some(Pick::Preview(None)),
-        (None, None, Preview::Unchanged) => None,
+        (None, None, _) => None,
     }
 }
 

@@ -749,12 +749,16 @@ impl Plain {
         let scripts = scripts(draft);
         // How many letters of a script are in each run.
         let counted = |script: Option<Script>| {
-            let count = |(span, line): &(Range<usize>, &'_ TextLine)| {
+            let mut out = Vec::new();
+            for (span, line) in &runs {
                 let text = draft.get(span.clone()).unwrap_or_default();
                 let own = |(at, c): &(usize, char)| !c.is_whitespace() && script.is_none_or(|s| script_at(&scripts, span.start + at) == s);
-                (text.char_indices().filter(own).count(), *line)
-            };
-            runs.iter().map(count).filter(|(count, _)| *count > 0).collect::<Vec<_>>()
+                let count = text.char_indices().filter(own).count();
+                if count > 0 {
+                    out.push((count, *line));
+                }
+            }
+            out
         };
         let all = counted(None);
         let size = most(all.iter().map(|(count, line)| (((size_of(block, line) * 10.0).round() as i64), *count)));
@@ -891,7 +895,9 @@ mod tests {
 
     #[test]
     fn marks_go_with_the_letters_before_them() {
-        let of = |text: &str| scripts(text).into_iter().map(|(at, script)| (&text[at..], script == Script::Cjk)).collect::<Vec<_>>();
+        fn of(text: &str) -> Vec<(&str, bool)> {
+            scripts(text).into_iter().map(|(at, script)| (&text[at..], script == Script::Cjk)).collect()
+        }
         assert_eq!(
             of("用 Word 编辑—文档，2026"),
             [("用 Word 编辑—文档，2026", true), ("Word 编辑—文档，2026", false), ("编辑—文档，2026", true), ("2026", false)]
