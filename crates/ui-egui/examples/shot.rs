@@ -112,9 +112,9 @@ fn main() -> Result<(), String> {
             Some("open") => open = args.next(),
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
-            Some(
-                step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check"),
-            ) => steps.push((step.to_owned(), args.next().unwrap_or_default())),
+            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check")) => {
+                steps.push((step.to_owned(), args.next().unwrap_or_default()))
+            }
             Some("font") => fonts.push(args.next().unwrap_or_default()),
             Some("click") => {
                 let v = args.next().unwrap_or_default();
@@ -294,7 +294,10 @@ fn main() -> Result<(), String> {
                     harness.run_steps(3);
                 }
             };
-            press(&mut harness, if step == "check" { field.left_center() + egui::vec2(8.0, 0.0) } else { field.left_center() + egui::vec2(24.0, 0.0) });
+            press(
+                &mut harness,
+                if step == "check" { field.left_center() + egui::vec2(8.0, 0.0) } else { field.left_center() + egui::vec2(24.0, 0.0) },
+            );
             if step == "fill" {
                 harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
                 harness.event(egui::Event::Text(value.to_owned()));

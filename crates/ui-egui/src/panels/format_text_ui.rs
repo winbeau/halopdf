@@ -207,9 +207,7 @@ impl Target {
     /// The text being typed in, for the alignment and script buttons; none for text that is not open.
     fn paragraphs(&self) -> Option<Paragraphs<'_>> {
         match self {
-            Target::Paragraph(ed) => {
-                Some(Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false, one: ed.is_one_paragraph() })
-            }
+            Target::Paragraph(ed) => Some(Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false, one: ed.is_one_paragraph() }),
             Target::Draft(draft) => {
                 let selection = draft.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&draft.text, s));
                 Some(Paragraphs { text: &draft.text, selection, tidy: true, one: false })

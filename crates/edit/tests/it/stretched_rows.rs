@@ -9,10 +9,18 @@ use super::clipped_rows::{Cjk, all_text, open, page, saved};
 use super::lines_along_text::content;
 
 /// Rows of the letters the fonts here have; the first one is set in by two of them.
-const CHINESE: [&str; 4] =
-    ["委员会在星期一开会，读完了年度报告的", "全部内容。两位委员希望再有一些时间，把数", "字看清楚，然后才决定。全部时间再有一些数", "字，读完了年度报告。"];
-const LATIN: [&str; 4] =
-    ["The committee met on Monday and read all", "of the yearly report. Two of its members", "had asked for more time before it was", "decided on Tuesday."];
+const CHINESE: [&str; 4] = [
+    "委员会在星期一开会，读完了年度报告的",
+    "全部内容。两位委员希望再有一些时间，把数",
+    "字看清楚，然后才决定。全部时间再有一些数",
+    "字，读完了年度报告。",
+];
+const LATIN: [&str; 4] = [
+    "The committee met on Monday and read all",
+    "of the yearly report. Two of its members",
+    "had asked for more time before it was",
+    "decided on Tuesday.",
+];
 const LEFT: f64 = 100.0;
 /// Where the rows end, in Chinese and in Latin letters.
 const EDGES: [f64; 2] = [384.0, 370.0];
@@ -200,7 +208,8 @@ fn as_many_steps_back_bring_stretched_rows_back() {
 /// Letters set further apart, or wider, stay in their row and paragraph on any page: here one whose rows are tagged one by one.
 #[test]
 fn letters_set_apart_stay_in_their_paragraph() {
-    let rows: String = chinese(By::Nothing, &CHINESE, 640.0).lines().enumerate().map(|(i, row)| format!("/Span <</MCID {i}>> BDC\n{row}\nEMC\n")).collect();
+    let rows: String =
+        chinese(By::Nothing, &CHINESE, 640.0).lines().enumerate().map(|(i, row)| format!("/Span <</MCID {i}>> BDC\n{row}\nEMC\n")).collect();
     for style in [RangeStyle { char_spacing: Some(3.0), ..Default::default() }, RangeStyle { scale: Some(120.0), ..Default::default() }] {
         let mut doc = open(page(&rows));
         let (draft, style) = of_word(&doc, 0, "两位委员", style);
@@ -316,7 +325,10 @@ fn any_paragraph_can_be_justified() {
             let is = rows(&doc, 0);
             let edge = was.iter().map(|row| row.right).fold(0.0, f64::max);
             assert!(is[..is.len() - 1].iter().all(|row| (row.right - edge).abs() < 0.3), "{case}, {word}: {is:#?}, to {edge}");
-            assert!(is.iter().zip(&was).all(|(a, b)| (a.left - b.left).abs() < 0.1 && a.text.trim() == b.text.trim()), "{case}, {word}: {is:#?}, {was:#?}");
+            assert!(
+                is.iter().zip(&was).all(|(a, b)| (a.left - b.left).abs() < 0.1 && a.text.trim() == b.text.trim()),
+                "{case}, {word}: {is:#?}, {was:#?}"
+            );
             assert_eq!(letters(&is.iter().map(|row| row.text.as_str()).collect::<String>()), text, "{case}");
         }
     }

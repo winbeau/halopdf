@@ -378,7 +378,11 @@ impl HaloPdfApp {
 
     /// Opens the Font or the Paragraph dialog on the text being formatted. Whether there is any.
     fn open_text_dialog(&mut self, id: &str) -> bool {
-        if id == catalog::TEXT_FONT { crate::dialogs::font::open(self) } else { crate::dialogs::paragraph::open(self) }
+        if id == catalog::TEXT_FONT {
+            crate::dialogs::font::open(self)
+        } else {
+            crate::dialogs::paragraph::open(self)
+        }
         self.modal_open()
     }
 

@@ -17,9 +17,7 @@ use crate::HaloPdfApp;
 use crate::format_text_ui::change::{Paragraph, give_paragraph};
 use crate::format_text_ui::ribbon::off_for;
 use crate::format_text_ui::sample::{Pane, Picked, Sample};
-use crate::format_text_ui::{
-    CHAR_SPACING_RANGE, Current, LINE_SPACING_RANGE, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target, current, unsupported,
-};
+use crate::format_text_ui::{CHAR_SPACING_RANGE, Current, LINE_SPACING_RANGE, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target, current, unsupported};
 
 const KEY: &str = "text.paragraph";
 const PANE: Pane = Pane { width: 400, height: 128 };

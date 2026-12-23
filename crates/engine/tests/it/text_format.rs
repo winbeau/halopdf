@@ -285,7 +285,8 @@ fn a_picture_shows_the_text_as_it_will_be() {
     assert!(over.rgba == bare.unwrap().rgba && ink(&over) > 200);
     // Text that isn't on a page yet, on a sheet with nothing else on it.
     let text = AddedText { rect: [40.0, 100.0, 240.0, 124.0], text: "New".into(), ..Default::default() };
-    let sheet = |edits: &[Edit]| doc.format_preview(0).unwrap().blank().picture(edits, &PictureOf::Area([40.0, 100.0, 240.0, 124.0]), [200.0, 60.0], 2.0);
+    let sheet =
+        |edits: &[Edit]| doc.format_preview(0).unwrap().blank().picture(edits, &PictureOf::Area([40.0, 100.0, 240.0, 124.0]), [200.0, 60.0], 2.0);
     assert_eq!(ink(&sheet(&[]).unwrap()), 0);
     assert!(ink(&sheet(&[Edit::AddText { page: 0, text }]).unwrap()) > 100);
     assert_eq!((doc.undo_depth(), doc.dirty), (0, false));

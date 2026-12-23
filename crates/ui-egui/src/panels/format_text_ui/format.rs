@@ -39,7 +39,9 @@ impl Format {
             Target::Paragraph(ed) => ed.typing().and_then(|typing| typing.script),
             _ => None,
         };
-        let is = |script| typed == Some(script) || paragraphs.as_ref().is_some_and(|p| halopdf_engine::text_script::is_in(p.text, p.selection.as_ref(), script));
+        let is = |script| {
+            typed == Some(script) || paragraphs.as_ref().is_some_and(|p| halopdf_engine::text_script::is_in(p.text, p.selection.as_ref(), script))
+        };
         let script = if is(Script::Super) {
             BaselinePosition::Superscript
         } else if is(Script::Sub) {

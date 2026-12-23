@@ -5,8 +5,8 @@ use halopdf_engine::text_script::Script;
 use halopdf_engine::{AddedContent, AddedText, Edit, FontSource, LetterFonts, ParagraphPaint, TextAlign, TextPaint, TextPlace};
 
 use super::{
-    BaselinePosition, CharacterChange, Current, EditEvent, FontPick, FormatTextChange, LineSpacing, ParagraphChange, Target, apply, current, page_face,
-    painter, panel_align,
+    BaselinePosition, CharacterChange, Current, EditEvent, FontPick, FormatTextChange, LineSpacing, ParagraphChange, Target, apply, current,
+    page_face, painter, panel_align,
 };
 use crate::HaloPdfApp;
 use crate::edit_text_ui::{LineEditor, Look, selected_bytes};

@@ -2663,7 +2663,8 @@ pub(crate) fn rewrite_styled_block(
         points: &points,
     };
     let arranged = draft_rows.arrange(chars, &decor)?;
-    let Arranged { rows, ranges: row_ranges, lines: row_lines, explicit, decor, space_styles, placed, centre, kept: kept_rows, edges, .. } = &arranged;
+    let Arranged { rows, ranges: row_ranges, lines: row_lines, explicit, decor, space_styles, placed, centre, kept: kept_rows, edges, .. } =
+        &arranged;
     let streams = content_streams(doc, &p.dict)?;
     let pieces = crate::text::joined(&streams);
     let ops = pieces.parse().ops;
@@ -2794,7 +2795,8 @@ pub(crate) fn rewrite_styled_block(
             }
             // How far apart its letters are set to reach the edge, in text space.
             let along = state.scale * across(source);
-            let apart: Vec<f64> = apart.get(pos..end).unwrap_or_default().iter().map(|by| if along.abs() > 1e-6 { by / along } else { 0.0 }).collect();
+            let apart: Vec<f64> =
+                apart.get(pos..end).unwrap_or_default().iter().map(|by| if along.abs() > 1e-6 { by / along } else { 0.0 }).collect();
             let wider = apart.iter().sum::<f64>() * along;
             if let Some([r, g, b]) = overrides.get(&item.1).and_then(|r| r.color).or(style.color) {
                 state.fill = vec![Op::new("rg", vec![n(r), n(g), n(b)])];

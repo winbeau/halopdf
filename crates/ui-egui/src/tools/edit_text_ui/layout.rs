@@ -421,7 +421,8 @@ fn bold_shapes(ed: &LineEditor, galley: &Arc<egui::Galley>) -> Vec<egui::Shape> 
     let bold = |at: usize| ed.typed.iter().any(|own| own.look.paint.bold == Some(true) && own.range.contains(&at));
     let section = |at: usize| galley.job.sections.iter().find(|own| own.byte_range.start.0 <= at && at < own.byte_range.end.0);
     // The size of each letter that is to be heavier.
-    let heavier = |at: usize| section(at).map(|own| &own.format.font_id).filter(|font| bold(at) && font.family != FontFamily::Name("semibold".into()));
+    let heavier =
+        |at: usize| section(at).map(|own| &own.format.font_id).filter(|font| bold(at) && font.family != FontFamily::Name("semibold".into()));
     let sizes: Vec<Option<f32>> = ed.text.char_indices().map(|(at, _)| heavier(at).map(|font| font.size)).collect();
     let Some(size) = sizes.iter().copied().flatten().reduce(f32::max) else { return Vec::new() };
     let mut own = Arc::clone(galley);

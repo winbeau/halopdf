@@ -2378,7 +2378,12 @@ mod tests {
     /// the paragraphs stays between them.
     #[test]
     fn a_draft_keeps_the_space_between_its_paragraphs() {
-        let rows = [(180, "The committee met on Monday to read the"), (166, "report of the year."), (147, "Then it was decided to read it again"), (133, "on Tuesday.")];
+        let rows = [
+            (180, "The committee met on Monday to read the"),
+            (166, "report of the year."),
+            (147, "Then it was decided to read it again"),
+            (133, "on Tuesday."),
+        ];
         let streams = rows.map(|(y, row)| format!("BT /F1 14 Tf 20 {y} Td ({row}) Tj ET"));
         let mut session = halopdf_engine::Session::new();
         let bytes = std::sync::Arc::new(page_of(&streams.each_ref().map(String::as_str)));

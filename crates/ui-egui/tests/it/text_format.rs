@@ -228,7 +228,11 @@ fn chinese_letters_become_bold_and_italic_in_their_font() {
             let p = at(&h, MIXED_AT, 0.4, 0.0);
             clicks(&mut h, p, 1);
             // Three clicks select all of it.
-            if word.is_empty() { clicks(&mut h, p, 3) } else { select(&mut h, word) }
+            if word.is_empty() {
+                clicks(&mut h, p, 3)
+            } else {
+                select(&mut h, word)
+            }
             let before = depth(&h);
             press(&mut h, name);
             let case = format!("{name} {word:?}");
@@ -251,7 +255,11 @@ fn chinese_letters_become_bold_and_italic_in_their_font() {
             let mut h = harness();
             clicks(&mut h, p, 1);
             // Three clicks select all of it.
-            if word.is_empty() { clicks(&mut h, p, 3) } else { select(&mut h, word) }
+            if word.is_empty() {
+                clicks(&mut h, p, 3)
+            } else {
+                select(&mut h, word)
+            }
             press(&mut h, name);
             press(&mut h, name);
             assert_eq!((on(&h, name), text(&h)), (Toggled::False, MIXED.to_owned()), "{case}: taken off");

@@ -46,7 +46,11 @@ fn bold_at_a_caret_is_for_what_is_typed_next() {
         let mut h = harness();
         caret_before(&mut h, PLAIN_AT, "and");
         let (steps, was) = (depth(&h), runs(&h, 0));
-        if by_key { key(&mut h, CMD, Key::B) } else { press(&mut h, "Bold") }
+        if by_key {
+            key(&mut h, CMD, Key::B)
+        } else {
+            press(&mut h, "Bold")
+        }
         assert_eq!((on(&h, "Bold"), depth(&h)), (Toggled::True, steps));
         assert_eq!(runs(&h, 0), was, "the paragraph is as it was");
         type_text(&mut h, "n");
@@ -267,7 +271,11 @@ fn the_dialogs_change_nothing_when_nothing_is_picked() {
             if how != "OK" {
                 fill(&mut h, name, "Character spacing", "4");
             }
-            if how == "Escape" { key(&mut h, Modifiers::NONE, Key::Escape) } else { answer(&mut h, name, how) }
+            if how == "Escape" {
+                key(&mut h, Modifiers::NONE, Key::Escape)
+            } else {
+                answer(&mut h, name, how)
+            }
             assert!(!open(&h), "{name}, {how}");
             assert_eq!((depth(&h), runs(&h, 1), selected(&h).as_str()), (steps, was, "second row"), "{name}, {how}");
         }
@@ -324,7 +332,7 @@ fn the_paragraph_dialog_is_for_the_whole_paragraph() {
     assert_eq!(value(&h, "Paragraph", "Line spacing"), "1.13", "18 points for letters of 16");
     let off = field(&h, "Paragraph", "Paragraph spacing").accesskit_node().is_disabled();
     assert!(off, "{:?} {:?}", h.state().session.docs()[0].paragraph_form(0, 1), h.state().session.docs()[0].text_blocks(0)[1]);
-    assert!( dialog(&h, "Paragraph").query_by_label("Paragraph spacing is for text boxes with several paragraphs.").is_some());
+    assert!(dialog(&h, "Paragraph").query_by_label("Paragraph spacing is for text boxes with several paragraphs.").is_some());
     let steps = depth(&h);
     choose(&mut h, "Paragraph", "Alignment", "Justify");
     fill(&mut h, "Paragraph", "Line spacing", "1.5");

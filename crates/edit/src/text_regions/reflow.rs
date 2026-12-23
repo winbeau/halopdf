@@ -226,9 +226,10 @@ impl Layout {
 
     /// Whether all rows but the first of a paragraph start at one edge.
     pub(super) fn starts_even(&self) -> bool {
-        let body: Vec<f64> = (0..self.left.len()).filter(|r| self.wraps.get(*r).is_some_and(Option::is_some)).filter_map(|r| self.left.get(r)).copied().collect();
+        let body: Vec<f64> =
+            (0..self.left.len()).filter(|r| self.wraps.get(*r).is_some_and(Option::is_some)).filter_map(|r| self.left.get(r)).copied().collect();
         let size = self.sizes.first().copied().unwrap_or(1.0);
-        self.centre.is_none() && body.iter().all(|left| (left - body[0]).abs() < 0.5 * size)
+        self.centre.is_none() && body.first().is_none_or(|first| body.iter().all(|left| (left - first).abs() < 0.5 * size))
     }
 
     /// Where the rows may end.

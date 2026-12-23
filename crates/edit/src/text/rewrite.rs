@@ -13,8 +13,8 @@ use super::lines::{
 };
 use super::{
     Dict, Document, EditError, HashMap, HashSet, Layout, Matrix, Metrics, NewLetters, Object, Op, PdfString, RangeStyle, TextLine, TextSession,
-    alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, is_wide, parse, prepare_letters,
-    rewrite_changed_words, rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
+    alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, is_wide, parse, prepare_letters, rewrite_changed_words,
+    rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
 };
 
 /// What replacing a line did.

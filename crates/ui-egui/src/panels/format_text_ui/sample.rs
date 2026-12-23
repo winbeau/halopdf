@@ -130,9 +130,7 @@ fn work(app: &mut HaloPdfApp, picked: &Picked) -> Option<Work> {
             (TextPlace { page, block: ed.block, text, range }, own.with(&picked).paint)
         }
         Picked::Letters(letters) => (place_of(&ed, letters.position), letters.paint.clone()),
-        Picked::Paragraph(paragraph) => {
-            (TextPlace { page, block: ed.block, text: ed.text.clone(), range: 0..ed.text.len() }, paragraph.paint())
-        }
+        Picked::Paragraph(paragraph) => (TextPlace { page, block: ed.block, text: ed.text.clone(), range: 0..ed.text.len() }, paragraph.paint()),
     };
     let of = match picked {
         Picked::Letters(_) => PictureOf::Letters(place.clone()),
