@@ -258,7 +258,7 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Drops<'_, P> {
         target.space = Some(&space);
         target.float_on_empty = self.config.float_on_empty_drop;
         target.title_bar_docks = self.config.title_bar_docks;
-        target.placing = Some(Placing::new(sizes, &spec, &protected).shown(hide, self.maximized));
+        target.placing = Some(Placing::new(sizes, &spec, &protected).shown(hide, self.maximized).column_bars(self.config.column_bars));
         cx.drop_target::<GroupDrag<P>, _>(&target).or_else(|| cx.drop_target::<PanelDrag, _>(&target))
     }
 }
@@ -854,13 +854,22 @@ fn float_space<P: Clone + PartialEq>(
 fn panel_menu_rows<P: Clone + Eq + Hash>(
     scene: &Scene<'_, P>,
     panels: &mut dyn DockPanels<P>,
-    words: &MenuWords,
+    (words, dock_words): (&MenuWords, &DockWords),
     panel: &P,
 ) -> (Vec<PanelRow>, bool) {
     let config = scene.config;
     let command = |command: DockCommands| PanelRow::Command(CommandRef::from(command));
-    let floating = matches!(scene.layout.place(panel), Some(PanelPlace::Floating { .. }));
-    let mut group = vec![command(DockCommands::FloatPanel)];
+    let place = scene.layout.place(panel);
+    let floating = matches!(place, Some(PanelPlace::Floating { .. }));
+    // Without column bars this menu is the only one, so it groups its rows and carries the column menu's.
+    let whole = !config.column_bars;
+    // What a group's commands do to a panel alone in its group, the panel's own do.
+    let alone = whole && place.as_ref().and_then(|place| scene.layout.group(place)).is_some_and(|group| group.panels.len() == 1);
+    let mut group = Vec::new();
+    if whole && matches!(place, Some(PanelPlace::Dock { .. })) {
+        group.push(command(DockCommands::MoveToOtherSide));
+    }
+    group.push(command(DockCommands::FloatPanel));
     if floating {
         group.push(command(DockCommands::DockPanel));
     }
@@ -870,18 +879,39 @@ fn panel_menu_rows<P: Clone + Eq + Hash>(
         let name = Label::from(words.panel_move_to.as_str().to_owned());
         group.push(PanelRow::Submenu(name, rows.collect()));
     }
-    if config.close_menu_items {
-        group.extend([command(DockCommands::ClosePanel), command(DockCommands::CloseGroup)]);
+    let close = [DockCommands::ClosePanel, DockCommands::CloseGroup].into_iter().take(if alone { 1 } else { 2 });
+    let close: Vec<_> = close.filter(|_| config.close_menu_items).map(command).collect();
+    if !whole {
+        group.extend(close.clone());
     }
     if config.group_order_items && matches!(scene.layout.place(panel), Some(PanelPlace::Dock { .. })) {
         group.extend([command(DockCommands::ToggleMinimized), command(DockCommands::StepGroupUp), command(DockCommands::StepGroupDown)]);
     }
-    group.push(command(DockCommands::FloatGroup));
+    if !alone {
+        group.push(command(DockCommands::FloatGroup));
+    }
     if config.close_others_item {
         group.push(command(DockCommands::CloseOthers));
     }
     if config.maximize_item {
         group.push(command(DockCommands::ToggleMaximize));
+    }
+    if whole {
+        if config.collapse_items
+            && let Some(column) = place.as_ref().and_then(|place| scene.layout.column(place)).filter(|_| !floating)
+        {
+            group.push(PanelRow::Separator);
+            if column.panels().all(|panel| scene.permissions(panel).collapses) {
+                let name = Label::from(dock_words.collapse_column.as_str().to_owned());
+                group.push(PanelRow::Item(Entry::new(GroupItem::CollapseToIcons, name)));
+            }
+            let name = Label::from(words.panel_auto_collapse.as_str().to_owned());
+            group.push(PanelRow::Item(Entry::new(GroupItem::AutoCollapse, name).checked(scene.auto_collapse)));
+        }
+        if !close.is_empty() {
+            group.push(PanelRow::Separator);
+            group.extend(close);
+        }
     }
     let mut rows = panels.panel_rows(panel);
     let hosted = !rows.is_empty();
@@ -937,7 +967,7 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
 
     /// The rows of the menu of `panel`'s group, and whether the host gave any ([`panel_menu_rows`]).
     fn menu_rows(&mut self, body: &BodyCx<'_>, panel: &P) -> (Vec<PanelRow>, bool) {
-        panel_menu_rows(self.scene, &mut *self.panels, &body.words::<MenuWords>(), panel)
+        panel_menu_rows(self.scene, &mut *self.panels, (&body.words::<MenuWords>(), &body.words::<DockWords>()), panel)
     }
 
     /// Runs a panel command on `panel`: the event of a command the host carries out, else its actions. `source` is
@@ -1023,7 +1053,7 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
             return Some(height + grip);
         }
         let shown = &members[active];
-        let words = body.words::<MenuWords>();
+        let words = (body.words::<MenuWords>(), body.words::<DockWords>());
         let ctx = ui.ctx().clone();
         let panels = RefCell::new(&mut *self.panels);
         // The tab titles, the menu rows and the panel commands' states, built when the group runs.
@@ -1056,6 +1086,10 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
                 GroupParts { titles, hosted, states }
             })
         };
+        // Without column bars the header of a column's only group moves the column, as the bar would.
+        let alone = !scene.config.column_bars
+            && matches!(scene.layout.place(anchor), Some(place @ PanelPlace::Dock { .. })
+                if scene.layout.column(&place).is_some_and(|column| column.groups.len() == 1));
         // The group with `members[at]` shown: as it shows, or as it is measured.
         let make = |at: usize, minimized: bool| {
             let panels = &panels;
@@ -1066,8 +1100,9 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
                 .dock(self.dock)
                 .zones(scene.config.zone_rule())
                 .movable(scene.permissions(shown).movable)
-                .menu(move || panel_menu_rows(scene, &mut **panels.borrow_mut(), words, shown).0)
-                .panel_menu_shown(*hosted)
+                .menu(move || panel_menu_rows(scene, &mut **panels.borrow_mut(), (&words.0, &words.1), shown).0)
+                .panel_menu_shown(*hosted || !scene.config.column_bars)
+                .menu_items(move |ui| panels.borrow_mut().menu_items(shown, ui))
                 .command_states(states.clone());
             if look.in_window {
                 group = group.in_window();
@@ -1086,6 +1121,12 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
             }
             if scene.config.titled_headers {
                 group = group.titled();
+                if let Some(lead) = panels.borrow_mut().group_lead(members, at) {
+                    group = group.lead(lead);
+                }
+            }
+            if alone {
+                group = group.unit(DragUnit::Column(anchor.clone()));
             }
             if scene.config.wheel_selects_tabs {
                 group = group.wheel_selects_tabs();
@@ -1200,7 +1241,8 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
             // (photocraft#16461). Content taller than the dock scrolls inside. Only a floating stepped window is as
             // tall as its content.
             self.report.placed.push((first.clone(), cell));
-            let at = ColumnAt { cell, edge: plan.edge, bar: ColumnBar::Own, within: body.rect, open: plan.open.clone() };
+            let bar = ColumnBar::of_docked(column, &scene.sizes, &|panel| scene.spec(panel), scene.config.column_bars);
+            let at = ColumnAt { cell, edge: plan.edge, bar, within: body.rect, open: plan.open.clone() };
             self.column(ui, body, column, at);
         }
     }

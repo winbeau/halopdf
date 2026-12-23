@@ -35,7 +35,10 @@ pub use config::{DockConfig, DockSides};
 pub use drop::{Arrangement, end_replaced_drags};
 pub use drop::{DockDrag, DockDropTarget, DockDropped, DragUnit, float_drop, resolve_drop, start_group_drag, start_icon_drag};
 pub use event::{DockEvent, FloatSpace, HidePanels};
-pub use group::{DockGroup, DockGroupOutput, DockGroupStyle, GroupGrip, GroupGripOutput, GroupGripStyle, HeaderHook, MenuRows};
+pub use group::{
+    DockGroup, DockGroupOutput, DockGroupStyle, DockHeaderLook, GroupGrip, GroupGripOutput, GroupGripStyle, HeaderHook, HeaderLead, MenuItems,
+    MenuRows,
+};
 
 pub use floating::{FloatingGroup, FloatingGroupOutput, FloatingGroupStyle, WindowColumn};
 pub use panels::{DockPanels, PanelSpecs, SpecSource, request_actions};

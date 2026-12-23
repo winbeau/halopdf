@@ -5,7 +5,7 @@ use craft::behavior::{DisplayOrder, GesturePhase, ItemSource, Mixed, Selection};
 use craft::keymap::CommandRef;
 use craft::ui::buttons::IconButton;
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props, SelectMode, Show, ShowCollection, ShowContainer, request_rename};
+use craft::ui::contract::{ActivateOn, Bind, CollectionEvent, Props, SelectMode, Show, ShowCollection, ShowContainer, Sizing, request_rename};
 use craft::ui::list::{HueTarget, List, ListRow, OpenSet};
 use craft::ui::menu::{Menu, MenuItem, PanelRow};
 use craft::ui::notices::Notice;
@@ -240,7 +240,7 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
     let query = ui
         .push_id(view.id.0, |ui| {
             // A kept binding raises no event: the shown value after the pass is the query.
-            match TextField::search(tl!("Search"), Bind::<String>::kept()).show(ui).shown {
+            match TextField::search(tl!("Search"), Bind::<String>::kept()).sizing(Sizing::FillWidth).show(ui).shown {
                 Some(Mixed::Same(text)) => text.as_str().to_owned(),
                 _ => String::new(),
             }

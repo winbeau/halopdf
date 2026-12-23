@@ -1,7 +1,7 @@
 use craft::behavior::{IconId, Selection};
 use craft::ui::buttons::IconButton;
 use craft::ui::contract::{
-    Bind, Entry, Outcome as _, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Trigger, clicked,
+    Bind, Entry, Outcome as _, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Trigger, clicked,
 };
 use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::{Row, Stack};
@@ -33,7 +33,8 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
     let item = |command: &str| items().find(|i| i.command == command);
     let mut run = None;
     let mut tool = None;
-    Panel::new(tl!(g.label).to_string()).show(ui, |ui, _| {
+    // The pane pads its body: a panel in it that padded again would set its sections in from the pane's title.
+    Panel::new(tl!(g.label).to_string()).pad(Pad::None).show(ui, |ui, _| {
         // Several objects selected: how many, and how to move them. Acrobat's panel has no idle hint.
         let count =
             app.active_ids().filter(|_| app.quick_tool == crate::QuickTool::EditText).map_or(0, |(i, _)| app.views[i].session.objects.count());
@@ -175,7 +176,7 @@ impl craft::behavior::ItemSource<usize> for Stamps {
 pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     use halopdf_engine::{StampGroup, StampKind};
     // The dock's group header already names the tool and closes it; a second title here showed "Add a stamp" twice.
-    let shown = Panel::new(tl!("Add a stamp").to_string()).show(ui, |ui, _| {
+    let shown = Panel::new(tl!("Add a stamp").to_string()).pad(Pad::None).show(ui, |ui, _| {
         Stack::new().scroll(Scroll::vertical()).show(ui, |ui, _| {
             Text::new(tl!("Choose a stamp, then click on the page to place it.").to_string()).shade(Shade::Faint).show(ui);
             let titles = [

@@ -1,6 +1,7 @@
 //! `DockPanels`: what a dock asks of the host for each panel, and the requests its bodies send the running pass.
 
 use super::flyout::GroupAt;
+use super::group::HeaderLead;
 use super::spec::PanelSpec;
 use crate::contract::{BodyCx, PlainData, Revision, Tracked};
 use crate::menu::PanelRow;
@@ -99,8 +100,20 @@ pub trait DockPanels<P> {
     }
 
     /// Shows the host's controls in the header of the group holding `panels`, whose tab `active` is selected,
-    /// before its tab strip (the default shows none). It does not run for a group whose `group_view` took it.
+    /// before its tab strip, or at the end of its title row, before the panel menu button
+    /// ([`DockConfig::titled_headers`](super::DockConfig::titled_headers)); the default shows none. It does not run for a
+    /// group whose `group_view` took it.
     fn group_header(&mut self, _panels: &[P], _active: usize, _ui: &mut Ui, _cx: &mut BodyCx<'_>) {}
+
+    /// The button before the title of the group holding `panels`, whose panel `active` is shown, in a title row: the
+    /// arrow back to where the panel was opened from (the default has none).
+    fn group_lead(&mut self, _panels: &[P], _active: usize) -> Option<HeaderLead> {
+        None
+    }
+
+    /// Draws the host's own items at the top of `panel`'s menu, over `panel_rows`: the ones no [`PanelRow`] can say, such
+    /// as a sort order with its mark (the default draws none). It runs while the menu is open.
+    fn menu_items(&mut self, _panel: &P, _ui: &mut Ui) {}
 
     /// The host's rows of `panel`'s menu, shown before the dock's own rows (the default has none): command rows,
     /// which run by themselves. Read while the menu of `panel`'s group is open, and once per pass for whether the

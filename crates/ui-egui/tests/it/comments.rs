@@ -2379,7 +2379,7 @@ fn right_click_pt(h: &mut Harness<'static, HaloPdfApp>, p: (f32, f32)) {
 /// comments into the page, and one undo step brings them back.
 fn flatten_from_the_panel_menu_row() {
     let mut h = flatten_harness();
-    h.get_by_label("More options").click();
+    h.get_by_label("Panel Menu").click();
     h.run_steps(2);
     h.get_by_label("Flatten comments").click();
     h.run_steps(4);
@@ -2426,13 +2426,13 @@ fn comments_take_checkmarks_lock_hide_and_summarize() {
     assert!(comments(&h).iter().any(|a| a.in_reply_to.is_none()), "a locked comment isn't deleted");
 
     // "…" ▸ Hide all comments, then Show all comments.
-    h.get_by_label("More options").click();
+    h.get_by_label("Panel Menu").click();
     h.run_steps(2);
     h.get_by_label("Hide all comments").click();
     h.run_steps(2);
     let s = h.state();
     assert!(s.session.get(s.views[0].id).unwrap().comments_hidden());
-    h.get_by_label("More options").click();
+    h.get_by_label("Panel Menu").click();
     h.run_steps(2);
     h.get_by_label("Show all comments").click();
     h.run_steps(2);
@@ -2440,7 +2440,7 @@ fn comments_take_checkmarks_lock_hide_and_summarize() {
     assert!(!s.session.get(s.views[0].id).unwrap().comments_hidden());
 
     // "…" ▸ Create PDF comment summary.
-    h.get_by_label("More options").click();
+    h.get_by_label("Panel Menu").click();
     h.run_steps(2);
     h.get_by_label("Create PDF comment summary…").click();
     h.run_steps(2);

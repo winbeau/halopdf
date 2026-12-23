@@ -934,6 +934,7 @@ ribbon tab	Review	审阅
 	Close panel window	关闭面板窗口
 	Close {name}	关闭{name}
 	Close {tab}	关闭 {tab}
+	Close Tab Group	关闭整组面板
 	Collapse (Alt-click: all groups)	收起（按住 Alt 点击：全部收起）
 	Expand (Alt-click: all groups)	展开（按住 Alt 点击：全部展开）
 	Collapse column to icons	把这一列收成图标
@@ -993,6 +994,7 @@ ribbon tab	Review	审阅
 	Fixed Ratio	固定比例
 	Fixed Size	固定大小
 	Float	浮动
+	Float Tab Group	浮动整组面板
 	Folder unavailable	文件夹不可用
 	Fuchsia	紫红
 	Grey	灰
@@ -1033,6 +1035,7 @@ ribbon tab	Review	审阅
 	More tabs	更多标签页
 	Move Annotations	移动注释
 	Move Panel To	把面板移到
+	Move to Other Side	移到另一侧
 	Move bar	移动工具栏
 	Move panel column	移动面板列
 	Move panel window	移动面板窗口

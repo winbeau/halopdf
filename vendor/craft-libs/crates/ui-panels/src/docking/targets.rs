@@ -115,7 +115,7 @@ impl DockSizes {
             gap: cx.tokens.space.gap.tight,
             strip_reach: size.hit.target,
             least_pane: size.pane.least,
-            strip: size.panel_header,
+            strip: cx.env::<super::DockHeaderLook>().height(cx.tokens),
             bar: size.control.sm,
             title_row: super::floating::title_row(cx.tokens),
             title_rule: cx.rule(RuleKind::Divider).width,

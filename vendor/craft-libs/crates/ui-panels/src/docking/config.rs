@@ -84,9 +84,9 @@ pub struct DockConfig {
     /// closes them, for tabs that act as documents. Off: panels close from their menu. Accordion headers and iconic
     /// columns never show it.
     pub tab_close_buttons: bool,
-    /// A group's header shows the shown panel's title, its count and a close button in place of a tab strip, as a
-    /// single titled panel does; the panels are shown from a rail or a menu instead. Closing follows
-    /// `tab_close_buttons`.
+    /// A group's header is a title row in place of a tab strip ([`DockGroup::titled`](super::DockGroup::titled)): the
+    /// shown panel's title and count, and the buttons; the panels are shown from a rail or a menu instead. Closing
+    /// follows `tab_close_buttons`.
     pub titled_headers: bool,
     /// The wheel over a tab strip shows the next or previous panel, one per wheel notch.
     pub wheel_selects_tabs: bool,
@@ -96,6 +96,15 @@ pub struct DockConfig {
     pub native_windows: bool,
     /// Docked groups' menus get Minimize and Move Group Up and Down.
     pub group_order_items: bool,
+    /// Each expanded docked column has its bar on top: the double arrow and the band that moves the column and opens its
+    /// menu. Off: the column starts with its first group's header, whose drag moves the column when the group is alone
+    /// in it, and every group shows its panel menu button, whose menu carries the bar's commands and Move to Other Side.
+    /// A stepped column (a tool rail), whose groups have no header, keeps its bar.
+    pub column_bars: bool,
+    /// Without column bars, the group menus offer Collapse column to icons and Auto-Collapse Iconic Panels, as the bars'
+    /// menus do. Off for a host that shows no collapsed columns, where a collapse would only hide the panel, as Close
+    /// does.
+    pub collapse_items: bool,
     /// What the icons of a docked column collapsed to icons open: flyouts, or with [`IconicMode::Rail`] the column
     /// itself, whose icons then stay beside it while it is expanded. Floating windows' icons open flyouts.
     pub iconic_mode: IconicMode,
@@ -120,6 +129,8 @@ impl Default for DockConfig {
             wheel_selects_tabs: false,
             native_windows: true,
             group_order_items: false,
+            column_bars: true,
+            collapse_items: true,
             iconic_mode: IconicMode::Flyouts,
         }
     }
@@ -137,6 +148,20 @@ impl DockConfig {
     #[must_use]
     pub fn group_order_items(mut self, on: bool) -> Self {
         self.group_order_items = on;
+        self
+    }
+
+    /// The bars of docked columns on or off ([`column_bars`](Self::column_bars)).
+    #[must_use]
+    pub fn column_bars(mut self, on: bool) -> Self {
+        self.column_bars = on;
+        self
+    }
+
+    /// The collapse rows of the group menus on or off ([`collapse_items`](Self::collapse_items)).
+    #[must_use]
+    pub fn collapse_items(mut self, on: bool) -> Self {
+        self.collapse_items = on;
         self
     }
 

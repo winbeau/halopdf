@@ -147,3 +147,84 @@ fn a_window_floated_after_an_undo_takes_a_new_id() {
     assert_eq!(ids.len(), 1, "Float made a window again");
     assert_ne!(ids, undone, "the window after the undo does not take the undone window's id");
 }
+
+/// A dock with a column at each side of its canvas (panel 1): a group of panels 2 and 4 at the start and panel 3 at the
+/// end.
+fn plain(config: DockConfig) -> (Fixture, Rc<RefCell<Arc<Workspace<usize>>>>) {
+    let side = |edge, panels| Node::dock(edge, vec![Column::new(vec![Group::new(panels, 0)]).with_width(240.0)]);
+    let page = Node::split(Axis::X, SplitSize::FixedSecond(240.0), Node::tabs(vec![1], 0), side(DockEdge::End, vec![3]));
+    let root = Node::split(Axis::X, SplitSize::FixedFirst(240.0), side(DockEdge::Start, vec![2, 4]), page);
+    let workspace = Rc::new(RefCell::new(Arc::new(Workspace::new(Layout::new(Some(root), Vec::new())))));
+    let (held, specs) = (Rc::clone(&workspace), Tracked::new(Specs));
+    let mut fixture = Fixture::new(move |ui| {
+        let mut shown = held.borrow().clone();
+        DockArea::new("Dock", Bind::bound(&mut shown), &specs, &mut Panels, config.clone()).show(ui);
+        *held.borrow_mut() = shown;
+    });
+    fixture.room(Vec2::new(1200.0, 600.0)).settle();
+    (fixture, workspace)
+}
+
+/// The panels of the docks at the start and the end edge.
+fn sides(workspace: &Rc<RefCell<Arc<Workspace<usize>>>>) -> [Vec<usize>; 2] {
+    let held = workspace.borrow();
+    let layout = held.layout();
+    [DockEdge::Start, DockEdge::End].map(|edge| {
+        let node = layout.dock_path(edge).and_then(|path| craft_behavior::dock::node_at(layout.root.as_ref()?, &path));
+        match node {
+            Some(Node::Dock { columns, .. }) => columns.iter().flat_map(|column| column.panels().copied()).collect(),
+            _ => Vec::new(),
+        }
+    })
+}
+
+/// Without column bars a column starts with its group's title row, at its top edge, and nothing of the bar shows; the
+/// panel menu of the group has what the bar's menu had and moves the column to the other side, by keyboard too.
+#[trial]
+fn without_column_bars_the_panel_menu_takes_the_bars_work() {
+    let config = || DockConfig::default().titled_headers(true).tab_close_buttons(true);
+    let named = |fixture: &Fixture, name: &str| fixture.by_label(name).is_some();
+    let (fixture, _) = plain(config());
+    assert!(named(&fixture, "Collapse column to icons"), "a column's bar has its arrow");
+
+    let (mut fixture, workspace) = plain(config().column_bars(false));
+    assert!(!named(&fixture, "Collapse column to icons"), "no bar, no arrow");
+    let menus = |fixture: &Fixture| -> Vec<_> {
+        let buttons = fixture.by_role(Role::BUTTON).into_iter();
+        let mut buttons: Vec<_> = buttons.filter(|button| fixture.tree().name_of(button.node) == Some("Panel Menu")).collect();
+        buttons.sort_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
+        buttons
+    };
+    let first = menus(&fixture)[0].clone();
+    assert!(first.rect.top() < 20.0, "the title row is at the column's top: {first:?}");
+    fixture.click(&first).idle(2);
+    for row in
+        ["Move to Other Side", "Float", "Float Tab Group", "Collapse column to icons", "Auto-Collapse Iconic Panels", "Close", "Close Tab Group"]
+    {
+        assert!(named(&fixture, row), "{row} is in the panel menu");
+    }
+    fixture.key(Key::Escape, Modifiers::NONE).settle();
+    assert_eq!(sides(&workspace), [vec![2, 4], vec![3]]);
+    // Down opens the menu of the focused button on its first row, which Enter runs.
+    fixture.key(Key::Enter, Modifiers::NONE).idle(2);
+    let row = fixture.by_label("Move to Other Side").expect("the button opens the menu by keyboard");
+    fixture.click(&row).settle();
+    assert_eq!(sides(&workspace), [vec![], vec![3, 2, 4]], "the column is in the end dock now");
+    let back = menus(&fixture).into_iter().next().expect("the moved panel has its menu");
+    fixture.click(&back).idle(2);
+    let row = fixture.by_label("Move to Other Side").expect("the row shows again");
+    fixture.click(&row).settle();
+    assert_eq!(sides(&workspace), [vec![2, 4], vec![3]], "and back at the start");
+}
+
+/// A host that shows no collapsed columns turns the collapse rows off.
+#[trial]
+fn a_host_without_icons_offers_no_collapse() {
+    let (mut fixture, _) = plain(DockConfig::default().titled_headers(true).column_bars(false).collapse_items(false));
+    let button = fixture.by_role(Role::BUTTON).into_iter().find(|button| fixture.tree().name_of(button.node) == Some("Panel Menu"));
+    fixture.click(&button.expect("the panel menu button")).idle(2);
+    assert!(fixture.by_label("Move to Other Side").is_some(), "the menu is open");
+    for row in ["Collapse column to icons", "Auto-Collapse Iconic Panels"] {
+        assert!(fixture.by_label(row).is_none(), "{row} would only hide the panel");
+    }
+}
