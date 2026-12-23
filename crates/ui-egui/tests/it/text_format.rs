@@ -137,7 +137,8 @@ pub(super) fn key(h: &mut App, modifiers: Modifiers, key: Key) {
 pub(super) fn control<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
     let bottom = h.get_by_role_and_label(Role::TabList, "Tools").rect().bottom();
     let wanted = name.to_owned();
-    h.query_all_by(move |n| n.label().as_deref() == Some(wanted.as_str()))
+    // A group can be called as a control in it.
+    h.query_all_by(move |n| n.label().as_deref() == Some(wanted.as_str()) && n.role() != Role::Group)
         .find(|n| n.rect().top() > bottom - 1.0 && n.rect().bottom() < bottom + 80.0)
         .unwrap_or_else(|| panic!("the ribbon has no {name:?}"))
 }

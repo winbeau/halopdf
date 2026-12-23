@@ -113,8 +113,7 @@ fn font_list(h: &mut Harness<'_, HaloPdfApp>) -> Result<(), String> {
     h.step();
     report("font list", measure(h, 30, |frame| if frame == 0 { vec![button(arrow, false)] } else { Vec::new() }));
     let over = arrow + egui::vec2(-60.0, 200.0);
-    let wheel = |frame: usize| {
-        let lines = if frame / 120 % 2 == 0 { -3.0 } else { 3.0 };
+    let wheel = |lines: f32| {
         let turn = egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Line,
             delta: egui::vec2(0.0, lines),
@@ -127,10 +126,11 @@ fn font_list(h: &mut Harness<'_, HaloPdfApp>) -> Result<(), String> {
     let options =
         |h: &Harness<'_, HaloPdfApp>| h.query_all_by(|n| n.role() == Role::Row).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>();
     let before = options(h);
-    report("in the list", measure(h, 240, wheel));
-    h.input_mut().events.push(wheel(0).remove(1));
-    h.run_steps(4);
-    if before.is_empty() || options(h) == before {
+    let mut times = measure(h, 120, |_| wheel(-3.0));
+    let below = options(h);
+    times.extend(measure(h, 120, |_| wheel(3.0)));
+    report("in the list", times);
+    if before.is_empty() || below == before {
         return Err(format!("the list did not scroll: {before:?}"));
     }
     Ok(())
