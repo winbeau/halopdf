@@ -926,6 +926,7 @@ impl<'p> Pass<'p> {
         let use_folder = folder_mode && self.work.bool(&use_key).unwrap_or(false);
         let listed = paths_at(&self.work, &listed_key);
         let before_work = self.work.clone();
+        let under = self.document;
         let mut list = FileList {
             mode: if use_folder { FileListMode::Folder } else { FileListMode::Files },
             files: files.clone(),
@@ -938,6 +939,7 @@ impl<'p> Pass<'p> {
                 .open_files(open_files)
                 .folder_files(&listed)
                 .request(request.clone())
+                .buttons_under(under)
                 .show(ui);
             if !shown.changed {
                 return;

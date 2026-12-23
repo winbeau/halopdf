@@ -10,7 +10,7 @@ use craft_ui::contract::{
 };
 use craft_ui::display::{Shade, Text};
 use craft_ui::form::Field;
-use craft_ui::layout_components::Stack;
+use craft_ui::layout_components::{Row, Stack};
 use craft_ui::list::{List, ListRow};
 use craft_ui::pickers::Select;
 use craft_ui::runtime::env::{Env, Label};
@@ -158,6 +158,9 @@ pub struct FileListPicker<'a> {
     /// A second line per file ("1200 × 800 px, 300 ppi, RGB"); none for no line.
     #[prop]
     info: Option<InfoLine<'a>>,
+    /// The buttons stand in a line under the list, as a document dialog has them, and not in a column beside it.
+    #[prop]
+    buttons_under: bool,
 }
 
 impl<'a> FileListPicker<'a> {
@@ -172,12 +175,13 @@ impl<'a> FileListPicker<'a> {
             open_files: &[],
             folder_files: &[],
             info: None,
+            buttons_under: false,
         }
     }
 
     /// Shows the picker. Takes the answer of its own Browse ticket from the host's file service.
     pub fn show(self, ui: &mut Ui) -> FileListPickerOutput {
-        let FileListPicker { label, list, request, folder_mode, open_files, folder_files, info } = self;
+        let FileListPicker { label, list, request, folder_mode, open_files, folder_files, info, buttons_under } = self;
         let words = Env::of(ui).words::<FileListWords>();
         let pass = RefCell::new(Pass { held: Held::new(list), seen: None, browsing: None });
         let mut stack = Stack::new().fill();
@@ -195,90 +199,97 @@ impl<'a> FileListPicker<'a> {
                 });
             });
         }
-        let shown = stack
-            .footer(|ui, cx| {
-                let mut pass = pass.borrow_mut();
-                let host = cx.env.host().cloned();
-                // The footer is measured in a sizing pass before it is shown: that pass only reads the list, so the
-                // answer is taken and the binding written once, in the shown pass.
-                let sizing = ui.is_sizing_pass();
-                let mut measured;
-                let now = if sizing {
-                    measured = pass.peek(cx);
-                    &mut measured
-                } else {
-                    pass.load(cx)
+        let mut stack = stack.footer(|ui, cx| {
+            let mut pass = pass.borrow_mut();
+            let host = cx.env.host().cloned();
+            // The footer is measured in a sizing pass before it is shown: that pass only reads the list, so the
+            // answer is taken and the binding written once, in the shown pass.
+            let sizing = ui.is_sizing_pass();
+            let mut measured;
+            let now = if sizing {
+                measured = pass.peek(cx);
+                &mut measured
+            } else {
+                pass.load(cx)
+            };
+            let folder = now.mode == FileListMode::Folder;
+            let (mut browse, mut remove, mut add_open, mut sort) = (false, false, false, false);
+            let sizing_of = if buttons_under { Sizing::Content } else { Sizing::FillWidth };
+            let mut buttons = |ui: &mut Ui| {
+                let button = |ui: &mut Ui, label: &Label, key: &'static str, enabled: bool| {
+                    clicked(&Button::new(label.clone()).enabled(enabled).sizing(sizing_of).id_salt(key).show(ui))
                 };
-                let folder = now.mode == FileListMode::Folder;
-                let (mut browse, mut remove, mut add_open, mut sort) = (false, false, false, false);
-                Stack::new().show(ui, |ui, _| {
-                    let button = |ui: &mut Ui, label: &Label, key: &'static str, enabled: bool| {
-                        clicked(&Button::new(label.clone()).enabled(enabled).sizing(Sizing::FillWidth).id_salt(key).show(ui))
-                    };
-                    browse = button(ui, &words.browse, "browse", true);
-                    remove = button(ui, &words.remove, "remove", !folder && now.selected.is_some());
-                    add_open = button(ui, &words.add_open_files, "add-open", !folder && !open_files.is_empty());
-                    sort = button(ui, &words.sort_by_name, "sort", !folder && now.files.len() > 1);
-                });
-                if sizing {
-                    return;
-                }
-                if remove && let Some(path) = now.selected.take() {
-                    now.files.retain(|file| *file != path);
-                }
-                if add_open {
-                    now.add(open_files.iter().cloned());
-                }
-                if sort {
-                    now.files.sort_by_key(|path| file_name(path).to_lowercase());
-                    now.selected = None;
-                }
-                if browse && let Some(host) = &host {
-                    let asked = if folder { PickRequest::folder(request.purpose.clone()) } else { request.clone() };
-                    let kind = asked.kind;
-                    let id = host.files().pick(asked);
-                    cx.memory::<Ticket>().0 = Some((id, kind));
-                    pass.browsing = Some(id);
-                }
-                pass.finish(cx, label.as_str());
-            })
-            .footer_beside()
-            .show(ui, |ui, cx| {
-                let mut pass = pass.borrow_mut();
-                let now = pass.load(cx);
-                let folder = now.mode == FileListMode::Folder;
-                if folder && let Some(path) = &now.folder {
-                    Text::new(path.to_string_lossy().into_owned()).shade(Shade::Muted).show(ui);
-                }
-                let paths: &[PathBuf] = if folder { folder_files } else { &now.files };
-                let source = Rows::new(paths);
-                let mut selection =
-                    now.selected.as_ref().filter(|path| paths.contains(path)).map_or_else(Selection::default, |path| Selection::single(path.clone()));
-                let list = List::new(words.files.clone()).id_salt("files").surface(SurfaceKind::Sunken).pad(Pad::Control).max_rows(LIST_ROWS);
-                let list = if folder {
-                    list.select(SelectMode::None)
-                } else {
-                    list.select(SelectMode::Single).deletable(true).reorder(ReorderRule::new()).selection(Bind::bound(&mut selection))
-                };
-                let events = list.show_items(ui, &source, &mut |path, _| file_row(path, info)).events;
-                if folder {
-                    return;
-                }
-                now.selected = selection.items.first().cloned();
-                for event in events {
-                    match event {
-                        CollectionEvent::Delete(keys) => {
-                            now.files.retain(|path| !keys.contains(path));
-                            now.selected = None;
-                        }
-                        CollectionEvent::Reorder(EditEvent::Set { after, .. } | EditEvent::Commit { after, .. }) => {
-                            move_files(&mut now.files, &after.keys, after.to);
-                            now.selected = Some(after.key.clone());
-                        }
-                        _ => {}
+                browse = button(ui, &words.browse, "browse", true);
+                remove = button(ui, &words.remove, "remove", !folder && now.selected.is_some());
+                add_open = button(ui, &words.add_open_files, "add-open", !folder && !open_files.is_empty());
+                sort = button(ui, &words.sort_by_name, "sort", !folder && now.files.len() > 1);
+            };
+            if buttons_under {
+                Row::new().wrap(true).show(ui, |ui, _| buttons(ui));
+            } else {
+                Stack::new().show(ui, |ui, _| buttons(ui));
+            }
+            if sizing {
+                return;
+            }
+            if remove && let Some(path) = now.selected.take() {
+                now.files.retain(|file| *file != path);
+            }
+            if add_open {
+                now.add(open_files.iter().cloned());
+            }
+            if sort {
+                now.files.sort_by_key(|path| file_name(path).to_lowercase());
+                now.selected = None;
+            }
+            if browse && let Some(host) = &host {
+                let asked = if folder { PickRequest::folder(request.purpose.clone()) } else { request.clone() };
+                let kind = asked.kind;
+                let id = host.files().pick(asked);
+                cx.memory::<Ticket>().0 = Some((id, kind));
+                pass.browsing = Some(id);
+            }
+            pass.finish(cx, label.as_str());
+        });
+        if !buttons_under {
+            stack = stack.footer_beside();
+        }
+        let shown = stack.show(ui, |ui, cx| {
+            let mut pass = pass.borrow_mut();
+            let now = pass.load(cx);
+            let folder = now.mode == FileListMode::Folder;
+            if folder && let Some(path) = &now.folder {
+                Text::new(path.to_string_lossy().into_owned()).shade(Shade::Muted).show(ui);
+            }
+            let paths: &[PathBuf] = if folder { folder_files } else { &now.files };
+            let source = Rows::new(paths);
+            let mut selection =
+                now.selected.as_ref().filter(|path| paths.contains(path)).map_or_else(Selection::default, |path| Selection::single(path.clone()));
+            let list = List::new(words.files.clone()).id_salt("files").surface(SurfaceKind::Sunken).pad(Pad::Control).max_rows(LIST_ROWS);
+            let list = if folder {
+                list.select(SelectMode::None)
+            } else {
+                list.select(SelectMode::Single).deletable(true).reorder(ReorderRule::new()).selection(Bind::bound(&mut selection))
+            };
+            let events = list.show_items(ui, &source, &mut |path, _| file_row(path, info)).events;
+            if folder {
+                return;
+            }
+            now.selected = selection.items.first().cloned();
+            for event in events {
+                match event {
+                    CollectionEvent::Delete(keys) => {
+                        now.files.retain(|path| !keys.contains(path));
+                        now.selected = None;
                     }
+                    CollectionEvent::Reorder(EditEvent::Set { after, .. } | EditEvent::Commit { after, .. }) => {
+                        move_files(&mut now.files, &after.keys, after.to);
+                        now.selected = Some(after.key.clone());
+                    }
+                    _ => {}
                 }
-            });
+            }
+        });
         let pass = pass.into_inner();
         let changed = pass.seen.as_ref().is_some_and(|(before, now)| before != now);
         FileListPickerOutput { response: shown.output, changed, browsing: pass.browsing }
