@@ -143,7 +143,8 @@ pub(super) fn draw_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
                     tl!("Options"),
                     ("fluent-options", "fluent-options"),
                 )
-                .full(tl!("Measuring options")),
+                .full(tl!("Measuring options"))
+                .about(tl!("Snaps to the drawing, shows the results or exports them.")),
             ],
         );
     });

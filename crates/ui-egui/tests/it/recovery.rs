@@ -228,6 +228,8 @@ fn applying_redactions_replaces_the_recovery_snapshot_at_once() {
     h.run_steps(3);
     h.execute("redact.apply");
     h.run_steps(2);
+    settle(&mut h, &rig, "finding out what the marks remove", |app| app.knows_redaction_losses());
+    h.step();
     h.get_by_label("Apply").click();
     h.run_steps(4);
     assert!(!snapshot_holds(&dir, b"Confidential"), "a recovery snapshot still holds the redacted text");

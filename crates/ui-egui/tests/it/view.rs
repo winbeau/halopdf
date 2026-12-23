@@ -1975,7 +1975,7 @@ fn full_screen_shows_one_fitted_page_and_clicks_turn_it() {
     let mut h = harness(&[("layout", "continuous"), ("zoom", "50")]);
     h.run_steps(4);
     assert!(h.state().views[0].continuous(), "continuous before");
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     let v = &h.state().views[0];
@@ -2021,7 +2021,7 @@ fn full_screen_survives_a_reload_and_keeps_a_new_documents_own_view() {
     use halopdf_ui_egui::canvas::{Fit, PageDisplay};
     let mut h = harness(&[("layout", "continuous"), ("zoom", "50")]);
     h.run_steps(4);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     let ctx_h = h.ctx.clone();
     {
@@ -2036,7 +2036,7 @@ fn full_screen_survives_a_reload_and_keeps_a_new_documents_own_view() {
     let v = &h.state().views[0];
     assert!(v.continuous() && v.fit() == Fit::None && (v.zoom() - 0.5).abs() < 1e-3, "the display from before comes back");
 
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     let two_columns = String::from_utf8_lossy(PAGES).replace("/Type /Catalog /Pages 2 0 R", "/Type /Catalog /Pages 2 0 R /PageLayout /TwoColumnLeft");
     let ctx_h = h.ctx.clone();
@@ -2058,7 +2058,7 @@ fn full_screen_clicks_turn_pages_whatever_tool_was_on() {
     let mut h = harness(&[]);
     h.run_steps(4);
     h.state_mut().quick_tool = QuickTool::Hand;
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     assert_eq!(h.state().quick_tool, QuickTool::Select, "Select in full screen");
@@ -2223,7 +2223,7 @@ fn a_document_press_releases_pages_keyboard_focus_without_escape() {
 fn full_screen_keeps_continuous_scrolling_when_fill_is_off() {
     let mut h = harness(&[("layout", "continuous"), ("zoom", "50"), ("full-screen-fill", "off")]);
     h.run_steps(4);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     let v = &h.state().views[0];
     assert!(h.state().full_screen() && v.presenting() && !v.fills_screen());
@@ -2242,7 +2242,7 @@ fn full_screen_keeps_continuous_scrolling_when_fill_is_off() {
 #[test]
 fn full_screen_esc_closes_the_find_bar_before_leaving() {
     let mut h = harness(&[]);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     h.state_mut().views[0].open_find();
@@ -2265,7 +2265,7 @@ fn search_in_the_panel(options: &'static [(&'static str, &'static str)]) -> Harn
     h.state_mut().views[0].open_find();
     h.state_mut().views[0].find.as_mut().expect("find opened").in_panel = true;
     h.run_steps(2);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     h
@@ -2307,7 +2307,7 @@ fn full_screen_keeps_the_reading_position_when_fill_is_off() {
     };
     let before = scrolled_past(&h);
     assert!(before > 0.25 && before < 0.75, "page 2 is scrolled about half past the top: {before}");
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     let full = scrolled_past(&h);
@@ -2326,13 +2326,13 @@ fn full_screen_keeps_the_reading_position_when_fill_is_off() {
 #[test]
 fn full_screen_stays_on_esc_when_esc_does_not_leave_it() {
     let mut h = harness(&[("full-screen-escape", "off")]);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     h.key_press(Key::Escape);
     h.run_steps(2);
     assert!(h.state().full_screen(), "Esc doesn't leave full screen");
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(4);
     assert!(!h.state().full_screen(), "Ctrl+L / ⌘L leaves it");
 }
@@ -2346,7 +2346,7 @@ fn full_screen_esc_from_a_field_closes_the_field_first() {
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "field.pdf", None, FIELD_PAGES.to_vec()).expect("opens");
     h.run_steps(8);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     let n = h.state().views.len() - 1;
     // Until page 1's raster is in, full screen veils it and the click reaches no field; on a slow
@@ -2390,7 +2390,7 @@ fn full_screen_hides_the_notice_bar_and_the_page_fits_whole() {
     h.run_steps(8);
     let notice = |h: &Harness<'static, HaloPdfApp>| h.query_by_label_contains("interactive form fields").is_some();
     assert!(notice(&h), "the form notice shows in the window");
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen() && !notice(&h), "no notice bar in full screen");
     let vp = h.state().views[0].viewport_rect();
@@ -2452,7 +2452,7 @@ fn escape_leaves_full_screen_entered_over_the_ocr_verify_screen() {
     let mut h = harness(&[]);
     h.state_mut().ocr_verify.open = true;
     h.run_steps(3);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(4);
     assert!(h.state().full_screen(), "⌘L entered full screen");
     h.key_press(Key::Escape);
@@ -2495,7 +2495,7 @@ fn presenting_pdf(pdf: &'static [u8], options: &'static [(&'static str, &'static
         }
     });
     h.run_steps(4);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(4);
     assert!(h.state().full_screen());
     settle(&mut h);
@@ -2616,7 +2616,7 @@ fn full_screen_starts_afresh_when_the_document_is_replaced() {
 #[test]
 fn full_screen_hides_a_still_pointer_over_a_link() {
     let mut h = harness(&[]);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     // Page 1's link covers x 50–250, y 300–350 of the 300×400 pt page (from its bottom).
@@ -2649,7 +2649,7 @@ fn full_screen_click_on_a_field_fills_it_and_turns_no_page() {
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "field.pdf", None, FIELD_PAGES.to_vec()).expect("opens");
     h.run_steps(8);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     let n = h.state().views.len() - 1;
     // Until page 1's raster is in, full screen veils it and a click turns the page; on a slow
@@ -2680,7 +2680,7 @@ fn shift_ctrl_page_keys_and_arrows_go_to_the_first_and_last_page() {
     for full_screen in [false, true] {
         let mut h = harness(&[("layout", "single")]);
         if full_screen {
-            h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+            h.press_full_screen();
             h.run_steps(6);
         }
         let both = Modifiers::COMMAND | Modifiers::SHIFT;
@@ -2776,7 +2776,7 @@ trailer << /Root 1 0 R >>
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "note.pdf", None, NOTE.to_vec()).expect("opens");
     h.run_steps(8);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     // Until the page's raster is in: before it, full screen takes no press on the page.
     settle(&mut h);
@@ -2856,7 +2856,7 @@ fn full_screen_every_key_and_click_goes_where_it_says() {
     ];
     // A document with no display times, so no page turns by itself meanwhile.
     let mut h = harness(&[]);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(6);
     assert!(h.state().full_screen());
     for (input, from, to) in moves {
@@ -2891,7 +2891,7 @@ fn full_screen_every_key_and_click_goes_where_it_says() {
     }
     for (key, modifiers) in [(Key::Escape, Modifiers::NONE), (Key::L, Modifiers::COMMAND)] {
         if !h.state().full_screen() {
-            h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+            h.press_full_screen();
             h.run_steps(6);
         }
         assert!(h.state().full_screen());

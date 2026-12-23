@@ -18,7 +18,6 @@ pub(crate) struct OpenPrompts {
     /// The question about opening `pending_remote_link`.
     pub(crate) remote_link: Option<DialogId>,
     /// The Apply redactions question.
-    pub(crate) apply_redactions: Option<DialogId>,
     /// The Sanitize question.
     pub(crate) sanitize: Option<DialogId>,
     /// The question about locking placed signatures into the page before a save (`pending_lock`).
@@ -192,14 +191,6 @@ impl HaloPdfApp {
             } else if self.pending_remote_link.is_none() {
                 self.dialogs.cancel_by_id(ctx, dialog);
                 self.prompts.remote_link = None;
-            }
-        }
-        if let Some(dialog) = self.prompts.apply_redactions
-            && let Some(go) = proceeded(self.dialogs.take_by_id::<StandardPrompt>(dialog))
-        {
-            self.prompts.apply_redactions = None;
-            if go {
-                crate::redact_ui::finish_apply(ctx, self);
             }
         }
         if let Some(dialog) = self.prompts.sanitize

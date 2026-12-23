@@ -63,6 +63,8 @@ pub struct Shortcut {
     pub shift: bool,
     /// ⌃ on macOS (in addition to ⌘); unused elsewhere.
     pub mac_ctrl: bool,
+    /// ⌥ on macOS, Alt elsewhere.
+    pub alt: bool,
     /// Key name: a letter, a digit, punctuation such as `,`, or `Delete`.
     pub key: &'static str,
 }
@@ -70,12 +72,17 @@ pub struct Shortcut {
 impl Shortcut {
     /// ⌘ (Ctrl elsewhere) and `key`.
     pub const fn cmd(key: &'static str) -> Self {
-        Self { command: true, shift: false, mac_ctrl: false, key }
+        Self { command: true, shift: false, mac_ctrl: false, alt: false, key }
     }
 
     /// ⇧⌘ (Ctrl+Shift elsewhere) and `key`.
     pub const fn cmd_shift(key: &'static str) -> Self {
-        Self { command: true, shift: true, mac_ctrl: false, key }
+        Self { command: true, shift: true, mac_ctrl: false, alt: false, key }
+    }
+
+    /// ⌥⌘ (Ctrl+Alt elsewhere) and `key`.
+    pub const fn cmd_alt(key: &'static str) -> Self {
+        Self { command: true, shift: false, mac_ctrl: false, alt: true, key }
     }
 
     /// The command modifier on its own, for text such as "⌘-scroll" / "Ctrl-scroll".
@@ -90,6 +97,9 @@ impl Shortcut {
             if self.mac_ctrl {
                 s.push('⌃');
             }
+            if self.alt {
+                s.push('⌥');
+            }
             if self.shift {
                 s.push('⇧');
             }
@@ -103,6 +113,9 @@ impl Shortcut {
             if self.command || self.mac_ctrl {
                 parts.push("Ctrl");
             }
+            if self.alt {
+                parts.push("Alt");
+            }
             if self.shift {
                 parts.push("Shift");
             }
@@ -113,7 +126,7 @@ impl Shortcut {
 
     /// Number of modifiers (more specific shortcuts are matched first).
     pub fn modifier_count(&self) -> usize {
-        usize::from(self.command) + usize::from(self.shift) + usize::from(self.mac_ctrl)
+        usize::from(self.command) + usize::from(self.shift) + usize::from(self.mac_ctrl) + usize::from(self.alt)
     }
 }
 
@@ -125,6 +138,8 @@ pub struct CommandSpec {
     pub menu: Option<&'static str>,
     shortcut: Option<Shortcut>,
     shortcut_on_mac: bool,
+    /// The binding on macOS, where it isn't the same key with ⌘ for Ctrl.
+    mac_shortcut: Option<Shortcut>,
     pub needs: Needs,
     /// The shortcut also works while a text field has focus.
     pub in_text: bool,
@@ -135,7 +150,11 @@ pub struct CommandSpec {
 impl CommandSpec {
     /// The binding for this platform. A command can leave a macOS system shortcut unbound.
     pub const fn shortcut_for(&self, mac: bool) -> Option<Shortcut> {
-        if mac && !self.shortcut_on_mac { None } else { self.shortcut }
+        match self.mac_shortcut {
+            Some(shortcut) if mac => Some(shortcut),
+            _ if mac && !self.shortcut_on_mac => None,
+            _ => self.shortcut,
+        }
     }
 }
 
@@ -147,7 +166,7 @@ const fn c(
     needs: Needs,
     icon: &'static str,
 ) -> CommandSpec {
-    CommandSpec { id, label, menu, shortcut, shortcut_on_mac: true, needs, in_text: true, icon }
+    CommandSpec { id, label, menu, shortcut, shortcut_on_mac: true, mac_shortcut: None, needs, in_text: true, icon }
 }
 
 /// Like `c`, but the shortcut is left to text fields while one has focus (⌘Z, ⌘A…).
@@ -159,7 +178,7 @@ const fn ct(
     needs: Needs,
     icon: &'static str,
 ) -> CommandSpec {
-    CommandSpec { id, label, menu, shortcut, shortcut_on_mac: true, needs, in_text: false, icon }
+    CommandSpec { id, label, menu, shortcut, shortcut_on_mac: true, mac_shortcut: None, needs, in_text: false, icon }
 }
 
 use Needs::*;
@@ -173,8 +192,15 @@ const HELP: Option<&str> = Some("Help");
 /// Every command, in menu order.
 pub const COMMANDS: &[CommandSpec] = &[
     // The tools' bare-key chords: V selects, H pans.
-    c("view.select_tool", "Select", None, Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "V" }), Document, "mouse_pointer_2"),
-    c("view.hand_tool", "Hand", None, Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "H" }), Document, "hand"),
+    c(
+        "view.select_tool",
+        "Select",
+        None,
+        Some(Shortcut { command: false, shift: false, mac_ctrl: false, alt: false, key: "V" }),
+        Document,
+        "mouse_pointer_2",
+    ),
+    c("view.hand_tool", "Hand", None, Some(Shortcut { command: false, shift: false, mac_ctrl: false, alt: false, key: "H" }), Document, "hand"),
     c("file.open", "Open…", FILE, Some(Shortcut::cmd("O")), Nothing, "folder_open"),
     c("file.open_recent", "Open Recent", FILE, None, Nothing, "clock"),
     // Shown at the foot of File ▸ Open Recent and on Home, not as its own File menu item.
@@ -212,7 +238,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     // takes ⌘H to hide the app, and Ctrl+H is Read mode on Windows and Linux (as in Acrobat).
     c("edit.replace", "Replace…", EDIT, Some(Shortcut::cmd_shift("H")), Modification, "replace"),
     c("edit.advanced_search", "Advanced search…", EDIT, Some(Shortcut::cmd_shift("F")), Document, "search"),
-    c("view.palette", "Find tools and commands…", VIEW, Some(Shortcut::cmd("K")), Nothing, "search"),
+    c("view.palette", "Find tools and commands…", VIEW, Some(Shortcut::cmd_shift("K")), Nothing, "search"),
     // Page display: View ▸ Page display and the rail's button list the base layouts as radios and
     // continuous scrolling as a checkbox, so `menu = None` keeps them out of the generated menus.
     // The palette still runs them.
@@ -252,7 +278,11 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("comment.paste", "Paste comments", EDIT, None, Annotate, "clipboard-paste"),
     c("edit.column_select", "Column select", EDIT, None, Document, "text-select"),
     c("edit.snapshot", "Take a snapshot", EDIT, None, Copying, "camera"),
-    c("view.full_screen", "Full screen mode", VIEW, Some(Shortcut::cmd("L")), Document, "maximize"),
+    // ⌘L is Word's Align Left; macOS's own key for full screen is ⌃⌘F.
+    CommandSpec {
+        mac_shortcut: Some(Shortcut { command: true, shift: false, mac_ctrl: true, alt: false, key: "F" }),
+        ..c("view.full_screen", "Full screen mode", VIEW, Some(Shortcut::cmd("L")), Document, "maximize")
+    },
     // The window fills the screen and keeps its menu bar and panels (#7954): F11, as in browsers
     // and most desktop apps. macOS keeps its own ⌃⌘F and green button, so F11 stays unbound there.
     CommandSpec {
@@ -261,12 +291,19 @@ pub const COMMANDS: &[CommandSpec] = &[
             "view.full_screen_with_menu_bar",
             "Full screen mode with menu bar",
             VIEW,
-            Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "F11" }),
+            Some(Shortcut { command: false, shift: false, mac_ctrl: false, alt: false, key: "F11" }),
             Nothing,
             "monitor",
         )
     },
-    c("view.read_mode", "Read mode", VIEW, Some(Shortcut { command: true, shift: false, mac_ctrl: true, key: "H" }), Document, "book-open"),
+    c(
+        "view.read_mode",
+        "Read mode",
+        VIEW,
+        Some(Shortcut { command: true, shift: false, mac_ctrl: true, alt: false, key: "H" }),
+        Document,
+        "book-open",
+    ),
     // Split view (Acrobat's Window ▸ Split): the current document in two panes, or back to one;
     // a tab's right-click menu also splits right or down with any tab.
     c("view.split", "Split", VIEW, Some(Shortcut::cmd("\\")), Document, "columns-2"),
@@ -276,24 +313,38 @@ pub const COMMANDS: &[CommandSpec] = &[
         "view.toggle_interface",
         "Show or hide toolbars and panels",
         VIEW,
-        Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "F8" }),
+        Some(Shortcut { command: false, shift: false, mac_ctrl: false, alt: false, key: "F8" }),
         Document,
         "panel-left",
     ),
     // Browsers' tab keys (#1542): Ctrl+Tab on every platform, ⌃Tab rather than ⌘Tab on macOS,
     // where the system takes ⌘Tab. They follow the tabs' order on screen and wrap around, and
     // also run from Combine files, which has no document open.
-    c("view.next_tab", "Next tab", VIEW, Some(Shortcut { command: false, shift: false, mac_ctrl: true, key: "Tab" }), Nothing, "chevron_right"),
-    c("view.previous_tab", "Previous tab", VIEW, Some(Shortcut { command: false, shift: true, mac_ctrl: true, key: "Tab" }), Nothing, "chevron_left"),
+    c(
+        "view.next_tab",
+        "Next tab",
+        VIEW,
+        Some(Shortcut { command: false, shift: false, mac_ctrl: true, alt: false, key: "Tab" }),
+        Nothing,
+        "chevron_right",
+    ),
+    c(
+        "view.previous_tab",
+        "Previous tab",
+        VIEW,
+        Some(Shortcut { command: false, shift: true, mac_ctrl: true, alt: false, key: "Tab" }),
+        Nothing,
+        "chevron_left",
+    ),
     // View-local history also appears in the Page navigation section; don't duplicate its menu.
     c("view.previous_view", "Previous view", None, Some(Shortcut::cmd("[")), Document, "chevron_left"),
     c("view.next_view", "Next view", None, Some(Shortcut::cmd("]")), Document, "chevron_right"),
-    c("view.focus_page_input", "Go to page…", VIEW, Some(Shortcut::cmd_shift("N")), Document, "text-cursor-input"),
+    c("view.focus_page_input", "Go to page…", VIEW, Some(Shortcut::cmd_alt("G")), Document, "text-cursor-input"),
     c(
         "view.side_panel",
         "Show or hide the side panel",
         VIEW,
-        Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "F4" }),
+        Some(Shortcut { command: false, shift: false, mac_ctrl: false, alt: false, key: "F4" }),
         Nothing,
         "panel-right",
     ),
@@ -301,11 +352,23 @@ pub const COMMANDS: &[CommandSpec] = &[
         "view.tools_pane",
         "Show or hide the Tools panel",
         VIEW,
-        Some(Shortcut { command: false, shift: true, mac_ctrl: false, key: "F4" }),
+        Some(Shortcut { command: false, shift: true, mac_ctrl: false, alt: false, key: "F4" }),
         Nothing,
         "panel-left",
     ),
-    c("view.rulers", "Rulers", VIEW, Some(Shortcut::cmd("R")), Document, "ruler"),
+    c("view.rulers", "Rulers", VIEW, None, Document, "ruler"),
+    // Word's keys for it on each platform.
+    CommandSpec {
+        mac_shortcut: Some(Shortcut::cmd_alt("R")),
+        ..c(
+            "view.collapse_ribbon",
+            "Collapse the ribbon",
+            VIEW,
+            Some(Shortcut { command: true, shift: false, mac_ctrl: false, alt: false, key: "F1" }),
+            Nothing,
+            "chevron_up",
+        )
+    },
     c("ui.dock.reset", "Reset side panels", VIEW, None, Nothing, "settings"),
     c("view.theme", "Switch light / dark theme", None, None, Nothing, "moon"),
     c("view.theme.system", "Use system setting", None, None, Nothing, "settings"),
@@ -358,7 +421,7 @@ pub const COMMANDS: &[CommandSpec] = &[
     c("form.calculation_order", "Calculation order", None, None, Document, "list_numbered"),
     c("edit.text", "Add text", None, None, Modification, "type"),
     c("edit.edit_text", "Edit text & images", None, None, Modification, "text-cursor-input"),
-    c("edit.link", "Add or edit links", None, None, Modification, "link"),
+    c("edit.link", "Add or edit links", None, Some(Shortcut::cmd("K")), Modification, "link"),
     c("edit.attach", "Attach a file…", EDIT, None, Modification, "paperclip"),
     c("edit.links_from_urls", "Create links from URLs", None, None, Modification, "link"),
     c("edit.remove_links", "Remove all links", None, None, Modification, "trash-2"),
@@ -567,6 +630,8 @@ mod tests {
         assert_eq!(s.label(false), "Ctrl+Shift+S");
         assert_eq!(command("view.read_mode").unwrap().shortcut.unwrap().label(true), "⌃⌘H");
         assert_eq!(command("comment.list").unwrap().shortcut_for(false).unwrap().label(false), "Ctrl+M");
+        assert_eq!(command("view.focus_page_input").unwrap().shortcut.unwrap().label(true), "⌥⌘G");
+        assert_eq!(command("view.focus_page_input").unwrap().shortcut.unwrap().label(false), "Ctrl+Alt+G");
         assert_eq!(Shortcut::cmd("+").label(false), "Ctrl++");
         assert_eq!(Shortcut::cmd_shift("−").label(true), "⇧⌘−");
         assert_eq!(Shortcut::cmd_shift("−").label(false), "Ctrl+Shift+−");
@@ -580,6 +645,24 @@ mod tests {
         assert_eq!(comments.shortcut_for(false), Some(Shortcut::cmd("M")));
         assert_eq!(comments.shortcut_for(true), None, "macOS Command+M is reserved for Minimize");
         assert_eq!(command("file.save_as").unwrap().shortcut_for(true), Some(Shortcut::cmd_shift("S")));
+    }
+
+    /// The keys Word has for something else are its own: ⌘K inserts a link, ⌘L and ⌘R are left for alignment.
+    #[test]
+    fn words_keys_are_left_to_what_word_does_with_them() {
+        let key = |id: &str, mac: bool| command(id).unwrap().shortcut_for(mac).map(|s| s.label(mac));
+        assert_eq!(key("edit.link", true).as_deref(), Some("⌘K"));
+        assert_eq!(key("view.palette", true).as_deref(), Some("⇧⌘K"));
+        assert_eq!(key("view.palette", false).as_deref(), Some("Ctrl+Shift+K"));
+        assert_eq!(key("view.full_screen", true).as_deref(), Some("⌃⌘F"));
+        assert_eq!(key("view.full_screen", false).as_deref(), Some("Ctrl+L"));
+        assert_eq!(key("view.collapse_ribbon", true).as_deref(), Some("⌥⌘R"));
+        assert_eq!(key("view.collapse_ribbon", false).as_deref(), Some("Ctrl+F1"));
+        assert_eq!(key("view.rulers", true), None);
+        for taken in ["⌘L", "⌘R", "⇧⌘N"] {
+            let by = COMMANDS.iter().find(|c| c.shortcut_for(true).is_some_and(|s| s.label(true) == taken));
+            assert!(by.is_none(), "{taken} belongs to {:?}", by.map(|c| c.id));
+        }
     }
 
     #[test]

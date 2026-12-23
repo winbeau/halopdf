@@ -283,6 +283,8 @@ pub struct LineEditor {
     /// The original PDF rectangle, in user space. It is converted again each frame so the editor
     /// stays attached while the page is zoomed, scrolled, or rotated.
     source_rect: [f32; 4],
+    /// Its page has its text in columns of upright characters, which can't be redrawn as the scan shows them.
+    pub(crate) vertical: bool,
     multiline: bool,
     source: Option<(halopdf_engine::TextBlock, Vec<halopdf_engine::TextLine>)>,
     /// The draft extends outside the source container; its frame follows the live draft bounds.
@@ -838,7 +840,7 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         return;
     }
     let source_lines = doc.text_lines(page);
-    if let Some(lying) = Lying::of(&doc.info, page, &blocks, &source_lines, l) {
+    if let Some(lying) = Lying::of(&doc.info, page, &blocks, &source_lines, l, session.stacked.get(&page).copied()) {
         session.image_selection = None;
         session.line_editor = None;
         session.lying = Some(lying);
@@ -864,6 +866,7 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         original: text,
         rect: b,
         source_rect: l.rect.map(|v| v as f32),
+        vertical: session.stacked.get(&page) == Some(&true),
         multiline: l.rows.len() > 1,
         source: Some((l.clone(), source_lines)),
         overflow: false,
@@ -927,7 +930,7 @@ pub(crate) fn paragraph_controls(
             .or(hovered)
             .filter(|(p, _)| *p == page)
             .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)))
-            .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l).is_none());
+            .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
         if adding_text && let Some(block) = clicked {
@@ -1252,8 +1255,9 @@ impl TextEditorHost for ParagraphHost<'_> {
     fn caret(&mut self, offset: usize, line: Option<usize>) -> Option<CaretLine> {
         if let Some(placed) = self.placed() {
             let row = placed.rows.get(placed.row_at(offset, line))?;
-            let x = row.x(offset.saturating_sub(row.chars.start));
-            return Some(CaretLine::new(self.page_to_doc(x, row.top), self.page_to_doc(x, row.bottom)));
+            let column = offset.saturating_sub(row.chars.start);
+            let (x, [top, bottom]) = (row.x(column), row.caret(column));
+            return Some(CaretLine::new(self.page_to_doc(x, top), self.page_to_doc(x, bottom)));
         }
         let cursor = self.cursor(offset, line);
         let rect = self.galley().pos_from_cursor(cursor);
@@ -1442,7 +1446,11 @@ fn editor_session(
     }
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
-        covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
+        covers.then(|| {
+            let vertical = tl!("Vertical text can't be redrawn to match the scan. The new text will cover it.");
+            let line = tl!("This line can't be redrawn to match the scan. The new text will be typed over it.");
+            (Tone::Warn, if ed.vertical { vertical } else { line })
+        }),
         over_text
             .or(draft.map(|draft| draft.over_text))
             .unwrap_or_default()
@@ -1736,6 +1744,7 @@ mod tests {
             original: block.text.clone(),
             rect: Rect::NOTHING,
             source_rect: block.rect.map(|v| v as f32),
+            vertical: false,
             multiline: block.rows.len() > 1,
             source: None,
             overflow: false,
@@ -1999,6 +2008,7 @@ mod tests {
             selection: None,
             font_resource: None,
             source: None,
+            vertical: false,
             multiline: false,
             size: 12.0,
             family_chosen: false,

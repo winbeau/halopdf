@@ -203,47 +203,70 @@ pub(super) fn object_tab(row: &mut RibbonRow<'_>, object: &Object, actions: &mut
 fn picture_tab(row: &mut RibbonRow<'_>, picture: &Picture, actions: &mut Outbox<'_, RibbonAction>) {
     use PictureChange as P;
     let does = |change, label, icons| Item::act(RibbonAction::Change(Change::Picture(change)), label, icons);
-    let raster = !picture.grouped;
+    let artwork = picture.grouped.then(|| tl!("This is a drawing of several parts, not one picture. Ungroup it first."));
+    let uncropped = artwork.or((!picture.cropped).then(|| tl!("The picture isn't cropped.")));
     airy_group(row, "picture.content", tl!("Picture"), "fluent-image-24", |ui| {
         let content = [
             does(P::Replace, tl!("Replace"), ("fluent-image-arrow-forward", "fluent-image-arrow-forward-24"))
                 .full(tl!("Replace image"))
-                .enabled(raster),
-            does(P::Save, tl!("Save as"), ("fluent-save", "fluent-save-24")).full(tl!("Save Image As…")).enabled(raster),
+                .about(tl!("Puts another picture in the same place."))
+                .unless(artwork),
+            does(P::Save, tl!("Save as"), ("fluent-save", "fluent-save-24"))
+                .full(tl!("Save Image As…"))
+                .about(tl!("Writes the picture to a file."))
+                .unless(artwork),
         ];
         send(actions, large(ui, &content));
         if picture.grouped {
-            send(actions, small(ui, &[does(P::Ungroup, tl!("Ungroup"), ("fluent-group-dismiss", "fluent-group-dismiss"))]));
+            send(
+                actions,
+                small(
+                    ui,
+                    &[does(P::Ungroup, tl!("Ungroup"), ("fluent-group-dismiss", "fluent-group-dismiss"))
+                        .about(tl!("Makes each part a picture of its own."))],
+                ),
+            );
         }
     });
     airy_group(row, "picture.crop", tl!("Crop"), "fluent-crop-24", |ui| {
-        let crop = does(P::Crop, tl!("Crop"), ("fluent-crop", "fluent-crop-24")).enabled(raster && !picture.cropping);
+        let crop = does(P::Crop, tl!("Crop"), ("fluent-crop", "fluent-crop-24"))
+            .about(tl!("Drag the handles to the part to keep; Enter finishes."))
+            .unless(artwork.or(picture.cropping.then(|| tl!("The picture is being cropped."))));
         send(actions, large(ui, &[crop]));
-        let whole = does(P::RemoveCrop, tl!("Remove crop"), ("fluent-dismiss", "fluent-dismiss")).enabled(raster && picture.cropped);
+        let whole = does(P::RemoveCrop, tl!("Remove crop"), ("fluent-dismiss", "fluent-dismiss"))
+            .about(tl!("Shows the whole picture again."))
+            .unless(uncropped);
         send(actions, small(ui, &[whole]));
     });
     airy_group(row, "picture.turn", tl!("Rotate"), "fluent-arrow-rotate-clockwise-24", |ui| {
         let turns = [
-            does(P::TurnLeft, tl!("Rotate left"), ("fluent-arrow-rotate-counterclockwise", "fluent-arrow-rotate-counterclockwise")),
-            does(P::TurnRight, tl!("Rotate right"), ("fluent-arrow-rotate-clockwise", "fluent-arrow-rotate-clockwise-24")),
-            does(P::FlipAcross, tl!("Flip horizontal"), ("fluent-flip-horizontal", "fluent-flip-horizontal")),
-            does(P::FlipDown, tl!("Flip vertical"), ("fluent-flip-vertical", "fluent-flip-vertical")),
+            does(P::TurnLeft, tl!("Rotate left"), ("fluent-arrow-rotate-counterclockwise", "fluent-arrow-rotate-counterclockwise"))
+                .about(tl!("Turns the picture a quarter turn to the left.")),
+            does(P::TurnRight, tl!("Rotate right"), ("fluent-arrow-rotate-clockwise", "fluent-arrow-rotate-clockwise-24"))
+                .about(tl!("Turns the picture a quarter turn to the right.")),
+            does(P::FlipAcross, tl!("Flip horizontal"), ("fluent-flip-horizontal", "fluent-flip-horizontal")).about(tl!("Swaps left and right.")),
+            does(P::FlipDown, tl!("Flip vertical"), ("fluent-flip-vertical", "fluent-flip-vertical")).about(tl!("Swaps top and bottom.")),
         ];
         send(actions, small(ui, &turns));
     });
     airy_group(row, "picture.arrange", tl!("Arrange"), "fluent-position-to-front-24", |ui| {
         let layers = [
-            does(P::ToFront, tl!("Bring to front"), ("fluent-position-to-front", "fluent-position-to-front-24")),
-            does(P::ToBack, tl!("Send to back"), ("fluent-position-to-back", "fluent-position-to-back")),
-            does(P::Forward, tl!("Bring forward"), ("fluent-position-forward", "fluent-position-forward")),
-            does(P::Backward, tl!("Send backward"), ("fluent-position-backward", "fluent-position-backward")),
+            does(P::ToFront, tl!("Bring to front"), ("fluent-position-to-front", "fluent-position-to-front-24"))
+                .about(tl!("Puts it over everything else.")),
+            does(P::ToBack, tl!("Send to back"), ("fluent-position-to-back", "fluent-position-to-back")).about(tl!("Puts it under everything else.")),
+            does(P::Forward, tl!("Bring forward"), ("fluent-position-forward", "fluent-position-forward"))
+                .about(tl!("Puts it over the next thing above it.")),
+            does(P::Backward, tl!("Send backward"), ("fluent-position-backward", "fluent-position-backward"))
+                .about(tl!("Puts it under the next thing below it.")),
         ];
         send(actions, small(ui, &layers));
     });
     airy_group(row, "picture.more", tl!("More"), "fluent-link-24", |ui| {
         let more = [
-            does(P::Link, tl!("Link"), ("fluent-link", "fluent-link-24")).full(tl!("Add Link")),
-            does(P::Redact, tl!("Redact"), ("own-redact", "own-redact")).full(tl!("Redact Image")),
+            does(P::Link, tl!("Link"), ("fluent-link", "fluent-link-24"))
+                .full(tl!("Add Link"))
+                .about(tl!("Makes the picture a link to a page or a website.")),
+            does(P::Redact, tl!("Redact"), ("own-redact", "own-redact")).full(tl!("Redact Image")).about(tl!("Marks the picture to be blacked out.")),
         ];
         send(actions, small(ui, &more));
     });
@@ -252,6 +275,8 @@ fn picture_tab(row: &mut RibbonRow<'_>, picture: &Picture, actions: &mut Outbox<
 fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<'_, RibbonAction>) {
     use CommentChange as C;
     let does = |change, label, icons| Item::act(RibbonAction::Change(Change::Comment(change)), label, icons);
+    let fixed = (!comment.look).then(|| tl!("A comment of this kind can't change its look, or the document doesn't allow it."));
+    let locked = (!comment.allowed).then(|| tl!("The document doesn't allow changes to its comments."));
     let row_of = |change, label: String| act(RibbonAction::Change(Change::Comment(change)), label);
     if comment.look {
         let colors = craft::menu::RibbonGroup::new("comment.color", tl!("Colour"), craft::behavior::IconId::new("fluent-color-24").into());
@@ -274,20 +299,34 @@ fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<
         });
         let opacities = OPACITIES.map(|opacity| row_of(C::Opacity(opacity), format!("{opacity}%")).chosen(comment.opacity == opacity));
         let look = [
-            does(C::OtherColor, tl!("Other colour…"), ("fluent-color", "fluent-color")).enabled(comment.look),
+            does(C::OtherColor, tl!("Other colour…"), ("fluent-color", "fluent-color")).about(tl!("Chooses any colour.")).unless(fixed),
             Item::menu(widths.into(), tl!("Line thickness"), ("fluent-line-thickness", "fluent-line-thickness"))
-                .enabled(comment.look && comment.width.is_some()),
-            Item::menu(opacities.into(), tl!("Opacity"), ("fluent-transparency-square", "fluent-transparency-square")).enabled(comment.look),
-            does(C::Default, tl!("Use as default"), ("fluent-pin", "fluent-pin")).full(tl!("Make Current Properties Default")).enabled(comment.look),
+                .about(tl!("How thick its lines are."))
+                .unless(fixed.or(comment.width.is_none().then(|| tl!("A comment of this kind has no lines.")))),
+            Item::menu(opacities.into(), tl!("Opacity"), ("fluent-transparency-square", "fluent-transparency-square"))
+                .about(tl!("How much of the page shows through."))
+                .unless(fixed),
+            does(C::Default, tl!("Use as default"), ("fluent-pin", "fluent-pin"))
+                .full(tl!("Make Current Properties Default"))
+                .about(tl!("New comments of this kind look like this one."))
+                .unless(fixed),
         ];
         send(actions, small(ui, &look));
     });
     airy_group(row, "comment.text", tl!("Comment"), "fluent-comment-text-24", |ui| {
         let text = [
-            does(C::Text, tl!("Edit text"), ("fluent-comment-text", "fluent-comment-text-24")).full(tl!("Edit text…")).enabled(comment.allowed),
-            does(C::Reply, tl!("Reply"), ("fluent-arrow-reply", "fluent-arrow-reply-24")).enabled(comment.allowed),
-            does(C::Properties, tl!("Properties"), ("fluent-options", "fluent-options-24")).full(tl!("Properties…")).enabled(comment.allowed),
-            does(C::Delete, tl!("Delete"), ("fluent-delete", "fluent-delete-24")).enabled(comment.deletable),
+            does(C::Text, tl!("Edit text"), ("fluent-comment-text", "fluent-comment-text-24"))
+                .full(tl!("Edit text…"))
+                .about(tl!("Changes what the comment says."))
+                .unless(locked),
+            does(C::Reply, tl!("Reply"), ("fluent-arrow-reply", "fluent-arrow-reply-24")).about(tl!("Answers the comment.")).unless(locked),
+            does(C::Properties, tl!("Properties"), ("fluent-options", "fluent-options-24"))
+                .full(tl!("Properties…"))
+                .about(tl!("Shows its author, date and look."))
+                .unless(locked),
+            does(C::Delete, tl!("Delete"), ("fluent-delete", "fluent-delete-24"))
+                .about(tl!("Takes the comment and the replies to it away."))
+                .unless((!comment.deletable).then(|| tl!("This comment can't be deleted."))),
         ];
         send(actions, large(ui, &text));
     });
@@ -300,26 +339,38 @@ fn field_tab(row: &mut RibbonRow<'_>, field: &Field, actions: &mut Outbox<'_, Ri
         let rows = ARRANGEMENTS.iter().enumerate().take(to).skip(from);
         rows.map(|(at, (_, label))| act(RibbonAction::Change(Change::Field(F::Arrange(at))), tl!(label))).collect::<Vec<_>>()
     };
-    let several = field.allowed && field.others > 0;
+    let locked = (!field.allowed).then(|| tl!("The document doesn't allow changes to its form."));
+    let alone = |least: usize| locked.or((field.others < least).then(|| tl!("Select several fields first: hold Shift and click them.")));
+    let single = (field.others > 0 || !field.copyable).then(|| tl!("Only one text field or check box can be copied into a grid."));
     airy_group(row, "field.properties", tl!("Field"), "fluent-options-24", |ui| {
         let field = [
-            does(F::Properties, tl!("Properties"), ("fluent-options", "fluent-options-24")).full(tl!("Properties…")),
-            does(F::Duplicate, tl!("Duplicate"), ("fluent-copy", "fluent-copy-24")).full(tl!("Duplicate…")).enabled(field.allowed),
+            does(F::Properties, tl!("Properties"), ("fluent-options", "fluent-options-24"))
+                .full(tl!("Properties…"))
+                .about(tl!("Sets its name, look and what it accepts.")),
+            does(F::Duplicate, tl!("Duplicate"), ("fluent-copy", "fluent-copy-24"))
+                .full(tl!("Duplicate…"))
+                .about(tl!("Puts the field on other pages too."))
+                .unless(locked),
             does(F::Copies, tl!("Copy into Grid"), ("fluent-table-simple", "fluent-table-simple-24"))
                 .full(tl!("Copy into Grid…"))
-                .enabled(field.allowed && field.others == 0 && field.copyable),
-            does(F::Delete, tl!("Delete"), ("fluent-delete", "fluent-delete-24")).enabled(field.allowed),
+                .about(tl!("Makes rows and columns of the field."))
+                .unless(locked.or(single)),
+            does(F::Delete, tl!("Delete"), ("fluent-delete", "fluent-delete-24")).about(tl!("Takes the field away.")).unless(locked),
         ];
         send(actions, large(ui, &field));
     });
     airy_group(row, "field.arrange", tl!("Arrange"), "fluent-align-left-24", |ui| {
         let several = [
-            Item::menu(arrange(0, 6), tl!("Align"), ("fluent-align-left", "fluent-align-left-24")).enabled(several),
+            Item::menu(arrange(0, 6), tl!("Align"), ("fluent-align-left", "fluent-align-left-24"))
+                .about(tl!("Lines the fields up with the one selected first."))
+                .unless(alone(1)),
             Item::menu(arrange(6, 8), tl!("Distribute"), ("fluent-align-space-evenly-horizontal", "fluent-align-space-evenly-horizontal"))
-                .enabled(field.allowed && field.others > 1),
+                .about(tl!("Puts the same space between the fields."))
+                .unless(alone(2)),
             Item::menu(arrange(8, 11), tl!("Same size"), ("fluent-square-multiple", "fluent-square-multiple"))
                 .full(tl!("Set Fields to Same Size"))
-                .enabled(several),
+                .about(tl!("Makes the fields as large as the one selected first."))
+                .unless(alone(1)),
         ];
         send(actions, small(ui, &several));
     });

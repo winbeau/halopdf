@@ -259,6 +259,7 @@ impl HaloPdfApp {
             #[cfg(not(target_arch = "wasm32"))]
             pending_destinations: Vec::new(),
             pinned_jobs: queue(&host, &wake, "halopdf-pinned-folders"),
+            losses_jobs: queue(&host, &wake, "halopdf-redaction-losses"),
             recent_check: persist::recent_check::RecentCheck::new(queue(&host, &wake, "halopdf-recent-check")),
             text_copies: queue(&host, &wake, "halopdf-copy-text"),
             reveal_jobs: queue(&host, &wake, "halopdf-reveal"),
@@ -310,6 +311,7 @@ impl HaloPdfApp {
             ribbon_tab_before: chrome::RibbonTabId::Home,
             object_inserted: false,
             ribbon_minimised: false,
+            ribbon_open: false,
             default_mode: Mode::AllTools,
             view_defaults: Default::default(),
             show_form_field_reminder: true,
@@ -523,6 +525,8 @@ impl HaloPdfApp {
             redact_search: RedactSearchDraft::default(),
             redact_search_open: false,
             hidden_draft: None,
+            apply_draft: None,
+            apply_ticket: 0,
             print_draft: PrintDraft::default(),
             text_style: content_ui::default_style(),
             text_font_page: None,
@@ -624,6 +628,7 @@ impl HaloPdfApp {
             || self.redact_props.is_some()
             || self.redact_search_open
             || self.hidden_draft.is_some()
+            || self.apply_draft.is_some()
             || self.sign_draft.is_some()
             || self.cert_viewer.is_some()
             || self.js_dialog.is_some()
@@ -914,7 +919,7 @@ impl HaloPdfApp {
         }
     }
 
-    /// Whether the window shows the active document alone on black, as Acrobat's Full Screen Mode (Esc or ⌘L to
+    /// Whether the window shows the active document alone on black, as Acrobat's Full Screen Mode (Esc or ⌃⌘F to
     /// leave).
     pub(crate) fn full_screen_document(&self) -> bool {
         self.screen_mode.body_only() && self.active.is_some()

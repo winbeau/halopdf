@@ -1,6 +1,7 @@
 //! Text of a scan that lies on its side. Rewritten as it lies, its lines would run into each other, so a click on it doesn't
 //! open it for typing: it asks to turn the page first, with the buttons that do. The words of a page are read again once it
-//! is turned, since they were recognized on their side; then the text that was clicked opens.
+//! is turned, since they were recognized on their side; then the text that was clicked opens. Text in columns of upright
+//! characters, as Chinese and Japanese are also written, lies no way: it opens as it stands.
 
 use craft::theme::variant::Tone;
 use craft::ui::contract::{Politeness, Show as _};
@@ -25,6 +26,9 @@ pub(crate) struct Lying {
     page: usize,
     key: BlockKey,
     needs: Needs,
+    /// The page was read earlier, and its characters could stand upright in columns, as vertical writing does: the question
+    /// offers to type at once.
+    unsure: bool,
 }
 
 /// A page whose recognized words were taken away to be read again, and the box of the text that was clicked (user space).
@@ -35,9 +39,17 @@ pub(crate) struct Reread {
 }
 
 impl Lying {
-    /// What keeps paragraph `block` of `page` from being typed in, if anything does.
-    pub(super) fn of(info: &DocInfo, page: usize, blocks: &[TextBlock], lines: &[TextLine], block: &TextBlock) -> Option<Self> {
-        let shown = info.pages.get(page).filter(|_| block.invisible)?;
+    /// What keeps paragraph `block` of `page` from being typed in, if anything does. `stacked` says whether the page is known
+    /// to have its text in columns of upright characters, which are typed in as they stand.
+    pub(super) fn of(
+        info: &DocInfo,
+        page: usize,
+        blocks: &[TextBlock],
+        lines: &[TextLine],
+        block: &TextBlock,
+        stacked: Option<bool>,
+    ) -> Option<Self> {
+        let shown = info.pages.get(page).filter(|_| block.invisible && stacked != Some(true))?;
         let needs = if runs_down(shown, blocks, lines) {
             Needs::Turn
         } else if !reads_across(shown, block) {
@@ -45,7 +57,7 @@ impl Lying {
         } else {
             return None;
         };
-        Some(Lying { page, key: BlockKey::of(block), needs })
+        Some(Lying { page, key: BlockKey::of(block), needs, unsure: stacked.is_none() && squares(blocks) })
     }
 }
 
@@ -62,6 +74,16 @@ fn runs_down(page: &PageInfo, blocks: &[TextBlock], lines: &[TextLine]) -> bool 
         }
     }
     down > across
+}
+
+/// Whether most of the recognized text is Chinese characters and kana, which are also written in columns.
+fn squares(blocks: &[TextBlock]) -> bool {
+    let (mut squares, mut all) = (0, 0);
+    for c in blocks.iter().filter(|block| block.invisible).flat_map(|block| block.text.chars()).filter(|c| !c.is_whitespace()) {
+        all += 1;
+        squares += usize::from(matches!(c, '\u{3040}'..='\u{30ff}' | '\u{3400}'..='\u{9fff}' | '\u{f900}'..='\u{faff}'));
+    }
+    squares * 2 > all
 }
 
 /// Whether the letters of `block` stand along the page as it is shown, or nearly.
@@ -83,7 +105,7 @@ pub(super) fn ask(
     doc: &halopdf_engine::Document,
     geo: PageGeometry<'_>,
 ) -> Option<Edit> {
-    let Lying { page, key, needs } = session.lying.clone()?;
+    let Lying { page, key, needs, unsure } = session.lying.clone()?;
     let placed = body.pages.iter().find(|placed| placed.page == page)?;
     let blocks = blocks_of(session, doc, page);
     let Some(rect) = blocks.iter().find(|block| BlockKey::of(block) == key).map(|block| block.rect) else {
@@ -94,18 +116,27 @@ pub(super) fn ask(
     let turn = if needs == Needs::Turn {
         let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, rect);
         let out = beside(ui, near, geo.viewport, QUESTION, |ui| {
-            Notice::new(Tone::Info, tl!("Turn the page upright first, then edit its text."))
+            let notice = Notice::new(Tone::Info, tl!("Turn the page upright first, then edit its text."))
                 .layout(NoticeLayout::Card)
                 .action(NoticeAction::new(tl!("Rotate page left")))
-                .action(NoticeAction::new(tl!("Rotate page right")))
-                .announce(Politeness::Polite)
-                .dismiss()
-                .show(ui)
+                .action(NoticeAction::new(tl!("Rotate page right")));
+            let notice = if unsure { notice.action(NoticeAction::new(tl!("Edit as it is"))) } else { notice };
+            notice.announce(Politeness::Polite).dismiss().show(ui)
         });
         if out.dismissed {
             session.lying = None;
         }
-        Some(Edit::RotatePages { pages: vec![page], degrees: if out.action? == 0 { -90 } else { 90 } })
+        let degrees = match out.action? {
+            0 => -90,
+            1 => 90,
+            _ => {
+                session.lying = None;
+                session.stacked.insert(page, true);
+                session.pending_text_open = Some((page, key));
+                return None;
+            }
+        };
+        Some(Edit::RotatePages { pages: vec![page], degrees })
     } else {
         None
     };

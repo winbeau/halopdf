@@ -17,6 +17,7 @@ use egui::Ui;
 use crate::menus::PANEL;
 use crate::{HaloPdfApp, QuickTool};
 
+mod about;
 mod convert;
 mod draw;
 mod forms;
@@ -136,13 +137,8 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         StripEnd::command(tl!("Properties"), IconId::new("fluent-info").into(), CommandRef::new("file.properties")),
     ];
 
-    let mut toggle_minimise = false;
-    let minimised = app.ribbon_minimised;
     let mut ctx_menu = |ui: &mut Ui, _req: &RibbonMenuRequest, _: &mut BodyCx<'_>| {
-        let label = if minimised { tl!("Expand") } else { tl!("Collapse") };
-        if MenuItem::new(label).show(ui).response.clicked() {
-            toggle_minimise = true;
-        }
+        MenuItem::command("view.collapse_ribbon").show(ui);
         MenuItem::command("view.tools_pane").show(ui);
         MenuItem::command("view.side_panel").show(ui);
         MenuItem::command("app.preferences").show(ui);
@@ -150,7 +146,9 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 
     // Word for Mac's ribbon (`theme::RIBBON_LOOK`): a white card of untitled groups on the grey chrome.
     let look = crate::theme::RIBBON_LOOK;
-    let home = app.ribbon_tab == RibbonTabId::Home && !app.ribbon_minimised;
+    // Collapsed, the ribbon is its tabs; a click on one opens it for one command.
+    let hidden = app.ribbon_minimised && !app.ribbon_open;
+    let home = app.ribbon_tab == RibbonTabId::Home && !hidden;
     // Everything the tabs read of the app: a tab runs again only when this, or the state of a command on it, changed.
     let state = RibbonState {
         language: crate::i18n::current().code(),
@@ -166,10 +164,10 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         format: home.then(|| crate::format_text_ui::ribbon::Shown::of(app)),
     };
     let mut actions = Vec::new();
-    let mut ribbon_minimised = app.ribbon_minimised;
+    let mut now_hidden = hidden;
     let ribbon_out = Ribbon::new(tl!("Tools"), &tabs, Bind::given(app.ribbon_tab))
         .trailing(&trailing)
-        .minimised(Bind::bound(&mut ribbon_minimised))
+        .minimised(Bind::bound(&mut now_hidden))
         .context_menu(&mut ctx_menu)
         .look(look)
         .launcher_icon(IconId::new("chevron_down"))
@@ -177,22 +175,30 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 
     #[cfg(test)]
     super::reach_tests::keep_ribbon(ui.ctx(), app.ribbon_tab, ribbon_out.controls.clone());
-    app.ribbon_minimised = ribbon_minimised;
-    if toggle_minimise {
-        app.ribbon_minimised = !app.ribbon_minimised;
-    }
-    if let Some(next) = ribbon_out.shown
-        && next != app.ribbon_tab
-    {
+    let before = app.ribbon_tab;
+    if let Some(next) = ribbon_out.shown {
         app.ribbon_tab = next;
-        // Clicking a tab while minimised expands the Ribbon like Word/PowerPoint.
-        if app.ribbon_minimised && ribbon_out.picked.is_some() {
-            app.ribbon_minimised = false;
-        }
+    }
+    if now_hidden != hidden {
+        // A double click on a tab.
+        app.collapse_ribbon(!app.ribbon_minimised);
+    } else if let Some(pressed) = ribbon_out.pressed.filter(|_| app.ribbon_minimised) {
+        // The open tab closes the ribbon again; another one stays open.
+        app.ribbon_open = !(app.ribbon_open && pressed == before);
+    } else if app.ribbon_open && (!actions.is_empty() || pressed_elsewhere(ui)) {
+        app.ribbon_open = false;
     }
     for action in actions {
         action.apply(app, ui.ctx());
     }
+}
+
+/// Whether the pointer was pressed beside what `ui` shows and beside any menu, or Escape was.
+fn pressed_elsewhere(ui: &Ui) -> bool {
+    let (press, escape) =
+        ui.input(|input| (input.pointer.any_pressed().then(|| input.pointer.interact_pos()).flatten(), input.key_pressed(egui::Key::Escape)));
+    let on_menu = |at| ui.ctx().layer_id_at(at).is_some_and(|layer| layer != ui.layer_id());
+    escape || press.is_some_and(|at| !ui.min_rect().contains(at) && !on_menu(at))
 }
 
 /// Brings the tab of the selected object: it comes to the front by itself only when the object was just inserted, and

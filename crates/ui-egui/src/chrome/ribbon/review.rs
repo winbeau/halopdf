@@ -34,7 +34,12 @@ pub(super) fn review_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: 
         let files = vec![choice("comment.import"), named("comment.export", tl!("Export")), choice("comment.summarize"), choice("comment.flatten")];
         let pressed = small(
             ui,
-            &[pin.full(tl!("Keep tool selected")), Item::menu(files, tl!("More"), ("fluent-document-arrow-up", "fluent-document-arrow-up"))],
+            &[
+                pin.full(tl!("Keep tool selected")).about(tl!("The tool in hand stays in hand after each comment.")),
+                Item::menu(files, tl!("More"), ("fluent-document-arrow-up", "fluent-document-arrow-up"))
+                    .full(tl!("More for comments"))
+                    .about(tl!("Imports, exports, summarizes or flattens the comments.")),
+            ],
         );
         pressed.into_iter().for_each(|action| actions.send(action));
     });

@@ -82,7 +82,7 @@ pub struct Behavior {
     pub default_page_gaps: Option<bool>,
     /// Full screen fills the screen with one page at a time (off keeps the page display).
     pub full_screen_fill: Option<bool>,
-    /// Esc leaves full screen (off leaves it to âŒ˜L / Ctrl+L only).
+    /// Esc leaves full screen (off leaves it to ⌃⌘F / Ctrl+L only).
     pub full_screen_escape_exits: Option<bool>,
     pub units: Option<crate::units::Unit>,
     pub show_page_boxes: Option<bool>,
@@ -101,6 +101,7 @@ pub struct Behavior {
     pub fill_text_color: Option<[f64; 3]>,
     pub show_page_edge_shadows: Option<bool>,
     pub show_rulers: Option<bool>,
+    pub ribbon_collapsed: Option<bool>,
     pub fill_text_border: Option<f64>,
     pub fill_text_border_shape: Option<String>,
     /// Absent is "the text's colour": TOML has no null.
@@ -642,6 +643,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             fill_text_color: r.typed("fill_text_color"),
             show_page_edge_shadows: r.bool("show_page_edge_shadows"),
             show_rulers: r.bool("show_rulers"),
+            ribbon_collapsed: r.bool("ribbon_collapsed"),
             fill_text_border: r.f64("fill_text_border"),
             fill_text_border_shape: r.string("fill_text_border_shape"),
             fill_text_border_color: r.typed("fill_text_border_color"),

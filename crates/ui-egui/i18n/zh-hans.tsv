@@ -470,3 +470,172 @@ ribbon tab	Review	审阅
 	Image resolution	图像分辨率
 	the new document could not be opened	无法打开新文档
 @plural	{n} pixel|{n} pixels	{n} 像素
+
+# What the buttons of the ribbon do, for their tooltips, and what else the collapsed ribbon and its menus say.
+	Word\nto PDF	Word\n转 PDF
+	Excel\nto PDF	Excel\n转 PDF
+	PPT\nto PDF	PPT\n转 PDF
+	Images\nto PDF	图片\n转 PDF
+	Makes a PDF of a Word file.	把 Word 文件做成 PDF。
+	Makes a PDF of an Excel file.	把 Excel 文件做成 PDF。
+	Makes a PDF of a PowerPoint file.	把 PowerPoint 文件做成 PDF。
+	Clipboard to PDF	剪贴板转 PDF
+	Several files to PDF	多个文件转 PDF
+	Export\nto Word	导出\n为 Word
+	Export\nto PPT	导出\n为 PPT
+	Export\nto images	导出\n为图片
+	Export to HTML	导出为 HTML
+	Export to text	导出为文本
+	Export to RTF	导出为 RTF
+	Save as PDF/A	另存为 PDF/A
+	Snaps to the drawing, shows the results or exports them.	对齐图形、查看或导出测量结果。
+	Adds a list, a button, a picture, a date or a table of fields.	添加列表框、按钮、图像、日期或字段表格。
+	Draws lines, arrows, boxes and other shapes.	画直线、箭头、方框等形状。
+	Puts several files together as one PDF.	把几个文件合成一个 PDF。
+	This is a drawing of several parts, not one picture. Ungroup it first.	这是由几部分组成的图形，不是一张图片。请先取消组合。
+	The picture isn't cropped.	这张图片没有裁剪过。
+	Puts another picture in the same place.	在同一位置换上另一张图片。
+	Writes the picture to a file.	把图片存成文件。
+	Makes each part a picture of its own.	把各部分拆成单独的图片。
+	Drag the handles to the part to keep; Enter finishes.	拖动控点选出要保留的部分，按回车完成。
+	The picture is being cropped.	正在裁剪这张图片。
+	Shows the whole picture again.	重新显示整张图片。
+	Turns the picture a quarter turn to the left.	把图片向左转 90°。
+	Turns the picture a quarter turn to the right.	把图片向右转 90°。
+	Swaps left and right.	左右对调。
+	Swaps top and bottom.	上下对调。
+	Puts it over everything else.	放到所有内容的上面。
+	Puts it under everything else.	放到所有内容的下面。
+	Puts it over the next thing above it.	往上移一层。
+	Puts it under the next thing below it.	往下移一层。
+	Makes the picture a link to a page or a website.	把图片做成跳到某页或网站的链接。
+	Marks the picture to be blacked out.	标记这张图片，准备涂黑。
+	A comment of this kind can't change its look, or the document doesn't allow it.	这类注释不能改外观，或者文档不允许修改。
+	The document doesn't allow changes to its comments.	文档不允许修改注释。
+	Chooses any colour.	选择任意颜色。
+	How thick its lines are.	线条有多粗。
+	A comment of this kind has no lines.	这类注释没有线条。
+	How much of the page shows through.	能透出多少页面内容。
+	New comments of this kind look like this one.	以后新建的同类注释都用这个外观。
+	Changes what the comment says.	修改注释里的文字。
+	Answers the comment.	回复这条注释。
+	Shows its author, date and look.	查看作者、日期和外观。
+	Takes the comment and the replies to it away.	删除这条注释和它的回复。
+	This comment can't be deleted.	这条注释不能删除。
+	The document doesn't allow changes to its form.	文档不允许修改表单。
+	Select several fields first: hold Shift and click them.	请先选择几个字段：按住 Shift 依次点击。
+	Only one text field or check box can be copied into a grid.	一次只能把一个文本字段或复选框复制成网格。
+	Sets its name, look and what it accepts.	设置名称、外观和可以填写的内容。
+	Puts the field on other pages too.	把这个字段也放到其他页。
+	Makes rows and columns of the field.	把字段复制成几行几列。
+	Takes the field away.	删除这个字段。
+	Lines the fields up with the one selected first.	和最先选中的字段对齐。
+	Puts the same space between the fields.	让字段之间的间隔相等。
+	Makes the fields as large as the one selected first.	让字段和最先选中的一样大。
+	The tool in hand stays in hand after each comment.	每加一条注释后，工具仍留在手里。
+	More for comments	更多注释操作
+	Imports, exports, summarizes or flattens the comments.	导入、导出、汇总或拼合注释。
+	The document has no comments	文档里没有注释
+	Turn off so that only Ctrl+L (⌃⌘F on macOS) leaves full screen, as for a kiosk display.	关闭后，只有 Ctrl+L（macOS 上为 ⌃⌘F）能退出全屏，适合展示用的屏幕。
+	Edit as it is	仍然直接改
+	Checking what the marks remove… {percent}%	正在检查会删除哪些内容… {percent}%
+	Collapse the ribbon	收起功能区
+	Puts what was copied or cut on the page.	把复制或剪切的内容放到页面上。
+	Takes the selection away and keeps it for pasting.	移走所选内容，留着粘贴。
+	Keeps a copy of the selection for pasting.	复制所选内容，留着粘贴。
+	Click text or a picture on the page to change it. Scanned pages work too.	点页面上的文字或图片就能修改，扫描的页面也可以。
+	Selects text, comments and pictures.	选择文字、注释和图片。
+	Moves the page by dragging it.	拖动来移动页面。
+	Finds words in the document.	在文档里查找文字。
+	Finds words and puts others in their place.	查找文字并换成别的。
+	Adds an empty page after the current one.	在当前页后面加一张空白页。
+	Adds pages of another PDF.	加入另一个 PDF 的页面。
+	Puts a picture from a file on the page.	把文件里的图片放到页面上。
+	Click the page and type new text.	点一下页面，输入新的文字。
+	Drag over an area to make it a link to a page or a website.	拖出一块区域，做成跳到某页或网站的链接。
+	Marks this place so that you can come back to it.	给这个位置做标记，方便以后回来。
+	Puts a file inside the document.	把一个文件放进文档里。
+	Click the page to leave a note there.	点一下页面，在那里留一条批注。
+	Repeats text at the top or the bottom of the pages.	在每页的顶部或底部重复显示文字。
+	Changes the numbers the pages are called by, such as i, ii, iii.	更改页面的编号方式，例如 i、ii、iii。
+	Stamps a running number on every page, for legal and business files.	在每页印上连续编号，用于法律和商务文件。
+	Lays faint text or a picture over or under the pages.	在页面上方或下方衬一层淡淡的文字或图片。
+	Puts a colour or a picture behind the pages.	在页面后面加颜色或图片。
+	Draw, type or choose a picture of your signature, then click where it goes.	手写、输入或选一张签名图片，再点要放的位置。
+	Places a stamp such as Approved or Draft.	盖一个图章，例如“已批准”或“草稿”。
+	Places today's date where you click.	在点的位置写上今天的日期。
+	Rubs out parts of pen drawings.	擦掉画笔画的内容。
+	Drag to draw a straight line.	拖动画一条直线。
+	Drag to draw an arrow.	拖动画一个箭头。
+	Drag to draw a rectangle.	拖动画一个矩形。
+	Drag to draw an oval.	拖动画一个椭圆。
+	Click each corner; a double click closes the shape.	依次点每个角，双击完成。
+	Click each point; a double click ends the line.	依次点每个点，双击结束。
+	Click each corner to draw a shape with a cloud's edge.	依次点每个角，画出云形边框。
+	Measures the distance between two points of a drawing.	测量图上两点之间的距离。
+	Says how long the drawing's lengths are in reality.	设置图上长度对应的实际长度。
+	Shows all pages side by side to move, turn or delete them.	并排显示所有页面，可以移动、旋转或删除。
+	Turns the page a quarter turn to the right.	把页面向右转 90°。
+	Drag over the part of the page to keep.	拖出要保留的部分。
+	Sets the page size and its margins in numbers.	用数字设置页面大小和边界。
+	Shows how the Tab key goes through the page.	设置在页面里按 Tab 键的顺序。
+	Takes pages out into a new file.	把页面取出来，存成新文件。
+	Puts pages of another PDF in the place of these.	用另一个 PDF 的页面替换这些页面。
+	Deletes the selected pages.	删除所选页面。
+	Puts a copy of the page behind it.	在这一页后面加一份副本。
+	Puts the pages in the opposite order.	把页面顺序倒过来。
+	Splits the document into several files.	把文档拆成几个文件。
+	Adds fields to the document and changes them.	在文档里添加和修改表单字段。
+	Finds lines and boxes to fill in, and makes them fields.	找出要填写的横线和方框，做成字段。
+	Drag to add a field to type in.	拖动添加一个可以输入文字的字段。
+	Click to add a box to tick.	点一下添加一个可以打勾的方框。
+	Click to add a button of which only one in a group can be on.	点一下添加单选按钮，一组里只能选一个。
+	Drag to add a list that opens to choose from.	拖动添加一个展开后选择的列表。
+	Drag to add a field for a digital signature.	拖动添加一个数字签名的位置。
+	Click where the form asks for something, and type.	点表单要填的地方，输入文字。
+	Places a tick where you click.	在点的位置打勾。
+	Places a cross where you click.	在点的位置打叉。
+	Places a dot where you click.	在点的位置放一个圆点。
+	Signs with a certificate, which shows later changes.	用证书签名，以后的改动都能查出来。
+	Signs as the author and says which changes are allowed.	以作者身份签名，并说明允许哪些改动。
+	Checks who signed and whether the document changed since.	检查是谁签的，签名后有没有改动。
+	Lists the signatures of the document.	列出文档里的签名。
+	Goes to the comment before this one.	转到前一条注释。
+	Goes to the comment after this one.	转到后一条注释。
+	Shows all comments of the document in a list.	用列表显示文档里的所有注释。
+	Shows what differs between two versions of a document.	显示两个版本之间的不同。
+	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
+	Removes what is marked for good.	把标出的内容永久删除。
+	Finds words, numbers or addresses and marks them.	查找词语、号码或地址，并标出来。
+	Removes hidden information such as metadata and comments.	删除隐藏的信息，例如元数据和注释。
+	Asks for a password to open or to change the document.	打开或修改文档时需要密码。
+	Shows what the document allows, and changes it.	查看和更改文档允许的操作。
+	Checks whether people who use a screen reader can read the document.	检查使用读屏软件的人能不能读这个文档。
+	Counts pages, words and characters.	统计页数、字数和字符数。
+	Makes one PDF of several pictures.	把几张图片做成一个 PDF。
+	Makes a PDF of what was copied.	把复制的内容做成 PDF。
+	Makes one PDF of several files.	把几个文件做成一个 PDF。
+	Writes the document as a Word file that can be edited.	把文档存成可以编辑的 Word 文件。
+	Writes each page as a slide.	把每一页存成一张幻灯片。
+	Writes each page as a picture.	把每一页存成一张图片。
+	Writes the document as a web page.	把文档存成网页。
+	Writes only the text.	只保存文字。
+	Writes a text file with formatting for other word processors.	存成带格式的文本，供其他文字处理软件使用。
+	Makes the document fit to be kept for years.	转成适合长期保存的格式。
+	Finds the text of scanned pages, to search, copy and change it.	识别扫描页面上的文字，之后可以搜索、复制和修改。
+	Makes the file smaller to send it.	把文件变小，方便发送。
+	Straightens and cleans scanned pages.	把扫描的页面摆正并清理干净。
+	Chooses what is made smaller, and how much.	选择压缩哪些内容、压缩多少。
+	Shows one page at a time.	每次显示一页。
+	Shows two pages side by side.	并排显示两页。
+	Shows the pages under each other, without a stop between them.	页面上下相连，连续滚动。
+	Makes the page as wide as the window.	让页面和窗口一样宽。
+	Shows the whole page.	显示整个页面。
+	Makes the page larger.	放大页面。
+	Makes the page smaller.	缩小页面。
+	Shows the page at its real size.	按实际大小显示页面。
+	Shows rulers at the top and the left.	在顶部和左侧显示标尺。
+	Hides the tools and leaves the page.	隐藏工具，只留页面。
+	Shows the page alone on the whole screen.	整个屏幕只显示页面。
+	Shows two places of the document at once.	同时显示文档的两个位置。
+	Vertical text can't be redrawn to match the scan. The new text will cover it.	竖排的字没法按扫描件的样子重画，新字会盖在上面。

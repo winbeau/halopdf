@@ -12,18 +12,25 @@ pub(super) fn convert_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, Ribb
         let pressed = large(
             ui,
             &[
-                office(OfficePickKind::Word, "Word", "conv-word-pdf").full(tl!("Create PDF from Word")),
-                office(OfficePickKind::Excel, "Excel", "conv-excel-pdf").full(tl!("Create PDF from Excel")),
-                office(OfficePickKind::PowerPoint, "PPT", "conv-ppt-pdf").full(tl!("Create PDF from PowerPoint")),
-                Item::run("create.images", tl!("Images"), ("conv-img-pdf", "conv-img-pdf")).full(tl!("Create PDF from images…")),
+                office(OfficePickKind::Word, tl!("Word\nto PDF"), "conv-word-pdf")
+                    .full(tl!("Create PDF from Word"))
+                    .about(tl!("Makes a PDF of a Word file.")),
+                office(OfficePickKind::Excel, tl!("Excel\nto PDF"), "conv-excel-pdf")
+                    .full(tl!("Create PDF from Excel"))
+                    .about(tl!("Makes a PDF of an Excel file.")),
+                office(OfficePickKind::PowerPoint, tl!("PPT\nto PDF"), "conv-ppt-pdf")
+                    .full(tl!("Create PDF from PowerPoint"))
+                    .about(tl!("Makes a PDF of a PowerPoint file.")),
+                Item::run("create.images", tl!("Images\nto PDF"), ("conv-img-pdf", "conv-img-pdf")).full(tl!("Create PDF from images…")),
             ],
         );
         pressed.into_iter().for_each(|action| actions.send(action));
         small(
             ui,
             &[
-                Item::run("create.clipboard", tl!("Clipboard"), ("conv-clip-pdf", "conv-clip-pdf")).full(tl!("Create PDF from clipboard")),
-                Item::run("create.multiple", tl!("Multiple files"), ("conv-file-pdf", "conv-file-pdf")).full(tl!("Create PDF from multiple files…")),
+                Item::run("create.clipboard", tl!("Clipboard to PDF"), ("conv-clip-pdf", "conv-clip-pdf")).full(tl!("Create PDF from clipboard")),
+                Item::run("create.multiple", tl!("Several files to PDF"), ("conv-file-pdf", "conv-file-pdf"))
+                    .full(tl!("Create PDF from multiple files…")),
             ],
         );
     });
@@ -32,18 +39,18 @@ pub(super) fn convert_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, Ribb
         large(
             ui,
             &[
-                Item::run("export.docx", "Word", ("conv-pdf-word", "conv-pdf-word")).full(tl!("Export to Word…")),
-                Item::run("export.pptx", "PPT", ("conv-pdf-ppt", "conv-pdf-ppt")).full(tl!("Export to PowerPoint…")),
-                Item::run("export.image", tl!("Image"), ("conv-pdf-img", "conv-pdf-img")).full(tl!("Export to image…")),
+                Item::run("export.docx", tl!("Export\nto Word"), ("conv-pdf-word", "conv-pdf-word")).full(tl!("Export to Word…")),
+                Item::run("export.pptx", tl!("Export\nto PPT"), ("conv-pdf-ppt", "conv-pdf-ppt")).full(tl!("Export to PowerPoint…")),
+                Item::run("export.image", tl!("Export\nto images"), ("conv-pdf-img", "conv-pdf-img")).full(tl!("Export to image…")),
             ],
         );
         small(
             ui,
             &[
-                Item::run("export.html", "HTML", ("conv-pdf-html", "conv-pdf-html")).full(tl!("Export to HTML…")),
-                Item::run("export.text", tl!("Text"), ("conv-pdf-text", "conv-pdf-text")).full(tl!("Export to text…")),
-                Item::run("export.rtf", "RTF", ("conv-pdf-rtf", "conv-pdf-rtf")).full(tl!("Export to RTF…")),
-                Item::run("standards.pdfa", "PDF/A", ("conv-pdfa", "conv-pdfa")),
+                Item::run("export.html", tl!("Export to HTML"), ("conv-pdf-html", "conv-pdf-html")).full(tl!("Export to HTML…")),
+                Item::run("export.text", tl!("Export to text"), ("conv-pdf-text", "conv-pdf-text")).full(tl!("Export to text…")),
+                Item::run("export.rtf", tl!("Export to RTF"), ("conv-pdf-rtf", "conv-pdf-rtf")).full(tl!("Export to RTF…")),
+                Item::run("standards.pdfa", tl!("Save as PDF/A"), ("conv-pdfa", "conv-pdfa")),
             ],
         );
     });

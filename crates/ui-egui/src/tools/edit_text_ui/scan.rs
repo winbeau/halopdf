@@ -42,14 +42,20 @@ pub(super) struct ScanRow {
     pub(super) bottom: f32,
     /// Where its text starts.
     left: f32,
-    /// The left and right of each of its chars.
-    pub(super) cells: Vec<[f32; 2]>,
+    /// The left, right, top and bottom of each of its chars: on a page scanned askew each stands a little higher or lower
+    /// than the one before it, and the row's own top and bottom hold them all.
+    pub(super) cells: Vec<[f32; 4]>,
 }
 
 impl ScanRow {
     /// Where column `column` starts; the end of the text past the last one.
     pub(super) fn x(&self, column: usize) -> f32 {
         self.cells.get(column).map(|c| c[0]).or_else(|| self.cells.last().map(|c| c[1])).unwrap_or(self.left)
+    }
+
+    /// The top and bottom of the caret at column `column`: those of the char before it, or of the first.
+    pub(super) fn caret(&self, column: usize) -> [f32; 2] {
+        self.cells.get(column.saturating_sub(1)).or_else(|| self.cells.last()).map_or([self.top, self.bottom], |c| [c[2], c[3]])
     }
 
     /// The column nearest `x`.
@@ -118,13 +124,22 @@ impl Placed {
             .any(|other| rows.iter().any(|row| lies_over(*row, other)) && !own.iter().any(|row| lies_over(*row, other)))
     }
 
-    /// The parts of the rows that `range` covers: left, right, top, bottom.
+    /// The parts of the rows that `range` covers: left, right, top, bottom. Letters at one height are one part.
     pub(super) fn pieces(&self, range: &Range<usize>) -> Vec<[f32; 4]> {
-        let covered = self.rows.iter().filter_map(|row| {
+        let mut pieces: Vec<[f32; 4]> = Vec::new();
+        for row in &self.rows {
             let (start, end) = (range.start.max(row.chars.start), range.end.min(row.chars.end));
-            (start < end).then(|| [row.x(start - row.chars.start), row.x(end - row.chars.start), row.top, row.bottom])
-        });
-        covered.collect()
+            let of_row = pieces.len();
+            for column in start.saturating_sub(row.chars.start)..end.saturating_sub(row.chars.start) {
+                let Some([left, _, top, bottom]) = row.cells.get(column).copied() else { continue };
+                let right = row.x(column + 1);
+                match pieces.get_mut(of_row..).and_then(<[_]>::last_mut) {
+                    Some(last) if (last[2] - top).abs() < 0.05 * (bottom - top) => last[1] = right,
+                    _ => pieces.push([left, right, top, bottom]),
+                }
+            }
+        }
+        pieces
     }
 }
 
@@ -147,7 +162,7 @@ fn rows_of(set: &SetText, draft: &str) -> Vec<ScanRow> {
             top: *top as f32,
             bottom: *bottom as f32,
             left: *left as f32,
-            cells: chars.iter().map(|c| [c.rect[0] as f32, c.rect[2] as f32]).collect(),
+            cells: chars.iter().map(|c| [c.rect[0], c.rect[2], c.rect[1], c.rect[3]].map(|v| v as f32)).collect(),
         });
     }
     rows
@@ -315,7 +330,8 @@ impl ScanDraft {
             {
                 self.size = [info.width, info.height];
                 self.asked = ctx.input(|i| i.time);
-                self.reading = doc.scan_text_job(page, block).map_or(Reading::None, read);
+                let vertical = editor.is_some_and(|ed| ed.vertical);
+                self.reading = doc.scan_text_job(page, block).filter(|_| !vertical).map_or(Reading::None, read);
             }
         }
         let (Some(ed), Some(key)) = (editor, key) else { return };
@@ -985,6 +1001,65 @@ mod tests {
                 assert!(step > 0.7 * wide, "boxes {high} times as high: {:?} is {wide} wide and the next starts after {step}", pair[0].chr);
             }
         }
+    }
+
+    /// Vertical writing has boxes higher than wide as well, but lies no way: it opens as it stands, with the note that what is
+    /// typed covers the scan. A page read earlier, of which that isn't known, asks and offers to type at once.
+    #[test]
+    fn vertical_writing_is_typed_in_as_it_stands() {
+        use egui_kittest::kittest::Queryable;
+        const TURN: &str = "Turn the page upright first, then edit its text.";
+        const COVERS: &str = "Vertical text can't be redrawn to match the scan. The new text will cover it.";
+        let column = |words: Vec<PlacedWord>| {
+            let place =
+                |w: PlacedWord| PlacedWord {
+                    text: "竖排的文字".into(), across: [w.up[1], 0.0], up: [0.0, w.across[0]], origin: [100.0, 50.0], ..w
+                };
+            words.into_iter().take(1).map(place).collect::<Vec<_>>()
+        };
+        let opened = |h: &App| h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone());
+        for known in [Some(true), Some(false), None] {
+            let mut h = scanned(files(), column);
+            if let Some(stacked) = known {
+                h.state_mut().views[0].session.stacked.insert(0, stacked);
+            } else {
+                h.state_mut().views[0].session.stacked.clear();
+            }
+            let at = screen(&h, 115.0, 120.0);
+            click(&mut h, at);
+            if known != Some(true) {
+                assert!(opened(&h).is_none() && says(&h, TURN), "{known:?}: it asks");
+                assert_eq!(h.query_by_label("Edit as it is").is_some(), known.is_none(), "{known:?}");
+                if known.is_some() {
+                    continue;
+                }
+                h.get_by_label("Edit as it is").click();
+                h.run_steps(4);
+            }
+            assert_eq!(opened(&h).as_deref(), Some("竖排的文字"), "{known:?}");
+            h.run_steps(6);
+            assert!(says(&h, COVERS) && !says(&h, TURN), "{known:?}: the note of a line that can't be redrawn");
+        }
+    }
+
+    /// On a page scanned askew the caret is as high as the letter it stands at, and the selection climbs with the letters.
+    #[test]
+    fn the_caret_and_the_selection_of_a_slanted_row_follow_its_letters() {
+        let placed = |step: f64| {
+            let chars = (0..4).map(|at| {
+                let (x, y) = (10.0 * at as f64, step * at as f64);
+                halopdf_engine::scan_text::SetChar { range: at..at + 1, row: 0, rect: [x, y, x + 10.0, y + 12.0] }
+            });
+            let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
+            let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars: chars.collect(), rows: vec![[0.0, 12.0 + 3.0 * step, 0.0]] };
+            let rows = rows_of(&set, "abcd");
+            Placed { draft: "abcd".into(), set, rows }
+        };
+        let (level, slanted) = (placed(0.0), placed(3.0));
+        assert_eq!(slanted.rows[0].caret(0), [0.0, 12.0]);
+        assert_eq!(slanted.rows[0].caret(4), [9.0, 21.0], "at the end, as high as the last letter");
+        assert_eq!(slanted.pieces(&(1..3)), [[10.0, 20.0, 3.0, 15.0], [20.0, 30.0, 6.0, 18.0]]);
+        assert_eq!(level.pieces(&(1..3)), [[10.0, 30.0, 0.0, 12.0]], "level letters are one part");
     }
 
     /// Rows with nothing in them, and a space that no row has, keep the offsets of the rows round them.

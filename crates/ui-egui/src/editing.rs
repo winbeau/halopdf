@@ -54,6 +54,7 @@ fn edit_notice_text(n: &halopdf_engine::EditNotice) -> String {
 
 /// Clear an unfinished page-anchored drawing or composer when a page edit shifts or removes `page`.
 fn clear_shifted_page_comment_state(view: &mut crate::DocView, shifted_from: usize) {
+    view.session.stacked.retain(|page, _| *page < shifted_from);
     // The shape being clicked out is on the tool's page.
     if !view.session.comments.tool.drawing().is_empty() && view.session.comments.tool.page >= shifted_from {
         view.session.comments.tool.cancel_drawing();

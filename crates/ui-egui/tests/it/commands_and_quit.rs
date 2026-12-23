@@ -66,8 +66,8 @@ fn commands_follow_the_document_and_the_palette_finds_them() {
     assert!(!h.execute("nope"), "a command that does not exist is refused");
     run_command(&mut h, "page.rotate");
     assert!(command_enabled(&h, "edit.undo"));
-    // ⌘K opens the palette; typing filters it; Escape closes it.
-    press_command(&mut h, Key::K, Modifiers::NONE);
+    // ⇧⌘K opens the palette; typing filters it; Escape closes it.
+    press_command(&mut h, Key::K, Modifiers::SHIFT);
     assert!(palette_on_screen(&h), "the palette is on screen");
     type_text(&mut h, "split");
     assert!(count_labelled(&h, "split document") >= 1, "the palette lists Split document");

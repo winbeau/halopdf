@@ -448,7 +448,12 @@ fn scrolling_the_pages_does_not_run_the_ribbon() {
 /// Everything of the tabs is in the interface's language, menus with it. File formats keep their names.
 #[test]
 fn the_tabs_are_all_in_chinese() {
-    const FORMATS: [&str; 6] = ["Word", "Excel", "PPT", "HTML", "RTF", "PDF/A"];
+    // The names of file formats stay as they are.
+    let chinese = |text: &str| {
+        let left =
+            ["Word", "Excel", "PPT", "HTML", "RTF", "PDF/A", "PDF", "CSV"].iter().fold(text.to_owned(), |text, format| text.replace(format, ""));
+        !left.contains(|c: char| c.is_ascii_alphabetic())
+    };
     let name = "the_tabs_are_all_in_chinese";
     if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
         return;
@@ -477,9 +482,8 @@ fn the_tabs_are_all_in_chinese() {
             .filter_map(|n| n.accesskit_node().label())
             .collect();
         assert!(shown.iter().any(|name| name == some), "{tab}: {shown:?}");
-        for text in shown.into_iter().filter(|text| !FORMATS.contains(&text.as_str())) {
-            let text = text.replace("PDF", "").replace("CSV", "");
-            assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{tab}: {text:?} is not in Chinese");
+        for text in shown {
+            assert!(chinese(&text), "{tab}: {text:?} is not in Chinese");
         }
     }
     // The rows of the buttons' menus.
@@ -505,8 +509,7 @@ fn the_tabs_are_all_in_chinese() {
         let opened: Vec<String> = rows(&h).into_iter().filter(|name| !closed.contains(name)).collect();
         assert!(!opened.is_empty() && (row.is_empty() || opened.iter().any(|name| name == row)), "{opener}: {opened:?}");
         for text in opened {
-            let text = text.replace("PDF", "").replace("CSV", "");
-            assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{opener}: {text:?} is not in Chinese");
+            assert!(chinese(&text), "{opener}: {text:?} is not in Chinese");
         }
         h.key_press(egui::Key::Escape);
         h.run_steps(4);
@@ -531,4 +534,93 @@ fn tab_goes_round_the_window_and_hides_nothing() {
     for name in ["Paste", "Previous page", "Zoom", "Save"] {
         assert!(names.contains(name), "{name}: {names:?}");
     }
+}
+
+/// A double click on a tab, or the shortcut, leaves only the tabs; a click on one then opens it for one command.
+#[test]
+fn a_collapsed_ribbon_opens_for_one_command() {
+    let mut h = harness();
+    let shows = |h: &App| control(h, "Fit page").is_some() || control(h, "Blank page").is_some();
+    let click = |h: &mut App, tab: &str, times: usize| {
+        let at = ribbon_tab(h, tab).rect().center();
+        h.hover_at(at);
+        h.run_steps(1);
+        // Both presses of a double click come in one frame, as frames are far apart here.
+        for pressed in [true, false].repeat(times) {
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+        }
+        h.run_steps(3);
+    };
+    // Apart from each other, as presses that are no double click.
+    let apart = |h: &mut App| h.run_steps(60);
+    click(&mut h, "View", 1);
+    apart(&mut h);
+    assert!(shows(&h) && !h.state().ribbon_minimised);
+    let page = h.state().views[0].page_screen_rect(0).unwrap();
+    click(&mut h, "View", 2);
+    assert!(!shows(&h) && h.state().ribbon_minimised, "only the tabs are left");
+    assert!(h.state().views[0].page_screen_rect(0).unwrap().top() < page.top(), "the pages have its room");
+    apart(&mut h);
+
+    click(&mut h, "View", 1);
+    assert!(shows(&h) && h.state().ribbon_minimised, "open for one command");
+    apart(&mut h);
+    press(&mut h, "Fit page");
+    assert!(!shows(&h), "the command has run");
+    apart(&mut h);
+    // The open tab closes it again, another one stays, and so does a press on the page.
+    click(&mut h, "View", 1);
+    apart(&mut h);
+    click(&mut h, "Insert", 1);
+    assert!(shows(&h) && ribbon_tab(&h, "Insert").accesskit_node().is_selected() == Some(true));
+    apart(&mut h);
+    click(&mut h, "Insert", 1);
+    assert!(!shows(&h));
+    apart(&mut h);
+    click(&mut h, "Insert", 1);
+    assert!(shows(&h));
+    let at = h.state().views[0].page_screen_rect(0).unwrap().center();
+    h.hover_at(at);
+    h.drag_at(at);
+    h.run_steps(1);
+    h.drop_at(at);
+    h.run_steps(3);
+    assert!(!shows(&h), "a press on the page");
+
+    // Kept with the settings, and shown again for good.
+    let mut again = new_app();
+    again.apply_settings(&h.state().settings_snapshot());
+    assert!(again.ribbon_minimised);
+    apart(&mut h);
+    click(&mut h, "View", 2);
+    assert!(shows(&h) && !h.state().ribbon_minimised);
+    h.execute("view.collapse_ribbon");
+    h.run_steps(3);
+    assert!(!shows(&h));
+}
+
+/// A tooltip says the name with its shortcut and what the button does; one that is off says why as well.
+#[test]
+fn the_tooltips_say_what_a_button_does_and_why_it_is_off() {
+    let mut h = harness();
+    let tip = |h: &mut App, name: &str| {
+        let at = get(h, name).rect().center();
+        h.hover_at(at);
+        h.run_steps(80);
+        let mut said: Vec<String> =
+            h.query_all_by(|n| n.role() == Role::Tooltip || n.role() == Role::Label).filter_map(|n| n.accesskit_node().label()).collect();
+        said.extend(get(h, name).accesskit_node().description());
+        h.hover_at(egui::pos2(800.0, 700.0));
+        h.run_steps(20);
+        said.join("|")
+    };
+    let find = tip(&mut h, "Find");
+    assert!(find.contains("Find (") && find.contains("F)\nFinds words in the document."), "the shortcut follows the name: {find}");
+    ribbon_tab(&h, "Review").click();
+    h.run_steps(4);
+    let next = tip(&mut h, "Next comment");
+    assert!(next.contains("Goes to the comment after this one.") && next.contains("The document has no comments"), "{next}");
+    let apply = tip(&mut h, "Apply");
+    let (_, why) = apply.split_once("Removes what is marked for good.\n").unwrap_or_else(|| panic!("why it is off: {apply}"));
+    assert!(why.starts_with("There are no redaction marks"), "{why}");
 }

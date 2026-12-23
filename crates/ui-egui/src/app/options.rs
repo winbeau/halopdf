@@ -101,6 +101,11 @@ impl HaloPdfApp {
                 self.ribbon_tab = crate::chrome::RibbonTabId::parse(value)
                     .ok_or("ribbon-tab must be home, insert, draw, layout, forms, review, convert or view")?;
             }
+            ("ribbon", _) => match value {
+                "collapsed" => self.collapse_ribbon(true),
+                "shown" => self.collapse_ribbon(false),
+                _ => return Err("ribbon must be collapsed or shown".to_string()),
+            },
             ("home", _) => {
                 self.active = None;
                 // With no document open the expanded All tools view covers Home itself, so no
@@ -563,6 +568,7 @@ impl HaloPdfApp {
                 self.redact_props = None;
                 self.redact_search_open = false;
                 self.hidden_draft = None;
+                self.apply_draft = None;
                 self.sign_draft = None;
                 self.cert_viewer = None;
             }

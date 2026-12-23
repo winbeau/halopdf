@@ -84,11 +84,15 @@ pub(super) struct Item {
     large_icon: &'static str,
     /// Whether what it does is on, for one that turns something of the ribbon's own on and off.
     on: Option<bool>,
+    /// What it does, in a sentence, for one whose command doesn't say (`about`).
+    about: Option<&'static str>,
+    /// Why it is off, for one that runs no command: a command says it itself.
+    off_because: Option<&'static str>,
 }
 
 impl Item {
     fn new(does: Does, label: &'static str, (icon, large_icon): (&'static str, &'static str)) -> Self {
-        Item { does, label, full: None, icon, large_icon, on: None }
+        Item { does, label, full: None, icon, large_icon, on: None, about: None, off_because: None }
     }
 
     /// A button that runs `command`.
@@ -135,6 +139,33 @@ impl Item {
         Self::new(Does::Menu(choices, true), label, icons)
     }
 
+    /// Says in the tooltip what it does.
+    pub(super) fn about(mut self, about: &'static str) -> Self {
+        self.about = Some(about);
+        self
+    }
+
+    /// Off when `reason` says why; for a button that runs no command.
+    pub(super) fn unless(self, reason: Option<&'static str>) -> Self {
+        let mut item = self.enabled(reason.is_none());
+        item.off_because = reason;
+        item
+    }
+
+    /// The tooltip: the full name, to which the framework adds the shortcut, and what the button does; for one that is
+    /// off, why. A command that is off says so below that.
+    fn tip(&self) -> TooltipSpec {
+        let name = self.full.unwrap_or(self.label).replace('\n', " ");
+        let command = match &self.does {
+            Does::Run(command) | Does::Toggle(command) | Does::Tool(command, _) | Does::Split(command, _) => Some(command),
+            Does::Act(..) | Does::Menu(..) => None,
+        };
+        let about = self.about.or_else(|| command.and_then(|command| super::about::about(&command.id)));
+        let said = |more: Option<&str>| more.map_or_else(|| name.clone(), |more| format!("{name}\n{more}"));
+        let tip = TooltipSpec::new(said(about));
+        if self.off_because.is_some() { tip.disabled_text(said(self.off_because)) } else { tip }
+    }
+
     /// Says `full` in the tooltip, for a label cut to one line.
     pub(super) fn full(mut self, full: &'static str) -> Self {
         self.full = Some(full);
@@ -144,7 +175,6 @@ impl Item {
     /// Shows the button; what it, or a row of its menu, does of the ribbon's own.
     fn show(&self, ui: &mut Ui, arrangement: Arrangement) -> Option<RibbonAction> {
         let icon = IconId::new(if arrangement == Arrangement::Stacked { self.large_icon } else { self.icon });
-        let tip = || TooltipSpec::new(self.full.unwrap_or(self.label));
         #[cfg(test)]
         if let Does::Split(_, choices) | Does::Menu(choices, _) = &self.does {
             let commands = choices.iter().filter_map(|choice| if let Row::Run(command) = &choice.row { Some(command.key()) } else { None });
@@ -154,28 +184,28 @@ impl Item {
         match &self.does {
             Does::Act(action, enabled) => {
                 let clicked = if let Some(on) = self.on {
-                    let toggle = ToggleButton::new(self.label, Bind::given(on)).tooltip(tip()).icon(icon).arrangement(arrangement);
+                    let toggle = ToggleButton::new(self.label, Bind::given(on)).tooltip(self.tip()).icon(icon).arrangement(arrangement);
                     toggle.enabled(*enabled).show(ui).response.clicked()
                 } else {
-                    Button::new(self.label).tooltip(tip()).icon(icon).arrangement(arrangement).enabled(*enabled).show(ui).clicked()
+                    Button::new(self.label).tooltip(self.tip()).icon(icon).arrangement(arrangement).enabled(*enabled).show(ui).clicked()
                 };
                 done = clicked.then(|| action.clone());
             }
             Does::Run(command) => {
-                Button::command(command.clone()).label(self.label).tooltip(tip()).icon(icon).arrangement(arrangement).show(ui);
+                Button::command(command.clone()).label(self.label).tooltip(self.tip()).icon(icon).arrangement(arrangement).show(ui);
             }
             Does::Toggle(command) => {
-                ToggleButton::command(command.clone()).label(self.label).tooltip(tip()).icon(icon).arrangement(arrangement).show(ui);
+                ToggleButton::command(command.clone()).label(self.label).tooltip(self.tip()).icon(icon).arrangement(arrangement).show(ui);
             }
             Does::Tool(command, in_hand) => {
-                let button = Button::command(command.clone()).label(self.label).tooltip(tip()).icon(icon).arrangement(arrangement);
+                let button = Button::command(command.clone()).label(self.label).tooltip(self.tip()).icon(icon).arrangement(arrangement);
                 button.selected(*in_hand).show(ui);
             }
             Does::Split(command, more) => {
                 let menu = |ui: &mut Ui, _: &mut BodyCx<'_>| done = rows(ui, more).or(done.take());
                 SplitButton::<u8>::command(command.clone(), craft::ui::buttons::SplitMenu::Body(Box::new(menu)))
                     .label(self.label)
-                    .tooltip(tip())
+                    .tooltip(self.tip())
                     .arrow_label(crate::i18n::fmt(tl!("More of {name}"), &[("name", self.label)]))
                     .icon(icon)
                     .arrangement(arrangement)
@@ -183,7 +213,7 @@ impl Item {
             }
             Does::Menu(choices, enabled) => {
                 const ARROW: DisclosureGlyph = DisclosureGlyph::new(1.0);
-                let button = Button::new(self.label).tooltip(tip()).icon(icon).trailing_icon(IconSpec::glyph(&ARROW)).arrangement(arrangement);
+                let button = Button::new(self.label).tooltip(self.tip()).icon(icon).trailing_icon(IconSpec::glyph(&ARROW)).arrangement(arrangement);
                 let button = button.enabled(*enabled).show(ui);
                 Menu::new(self.label).opened_by(&button.response, Trigger::Press).show(ui, |ui, _| done = rows(ui, choices).or(done.take()));
             }
@@ -199,7 +229,11 @@ fn rows(ui: &mut Ui, choices: &[Choice]) -> Option<RibbonAction> {
         match &choice.row {
             Row::Run(command) => {
                 let label = choice.label.as_ref().map_or_else(|| crate::commands::control_label(&command.id), |label| label.clone().into_owned());
-                MenuItem::command(command.clone()).label(label).show(ui);
+                let mut item = MenuItem::command(command.clone()).label(label);
+                if let Some(icon) = super::about::icon(command) {
+                    item = item.icon(IconId::new(icon));
+                }
+                item.show(ui);
             }
             Row::Act(action) => {
                 let mut item = MenuItem::new(choice.label.clone().unwrap_or_default().into_owned());

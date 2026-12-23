@@ -27,7 +27,7 @@ pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
             ui,
             &[
                 Item::run("edit.image", tl!("Image"), ("fluent-image", "fluent-image-24")),
-                Item::menu(shapes, tl!("Shapes"), ("fluent-shapes", "fluent-shapes-24")),
+                Item::menu(shapes, tl!("Shapes"), ("fluent-shapes", "fluent-shapes-24")).about(tl!("Draws lines, arrows, boxes and other shapes.")),
                 Item::run("edit.text", tl!("Text box"), ("fluent-textbox", "fluent-textbox-24")).full(tl!("Add text to the page")),
             ],
         );

@@ -129,9 +129,11 @@ fn text_of(core: &super::CxCore<'_>, shows_label: bool, canvas_control: bool, me
     }
 }
 
-/// A tooltip's text followed by the chord that does the same, as every tooltip shows a key: "Hide Layers (⌘,)".
+/// A tooltip's text with the chord that does the same, as every tooltip shows a key: "Hide Layers (⌘,)". In a text of
+/// several lines the first is the name, and the chord follows it.
 pub fn with_chord(base: &str, chord: &craft_keymap::Chord, os: craft_keymap::Platform) -> String {
-    format!("{base} ({})", chord.display(os))
+    let (name, more) = base.split_at(base.find('\n').unwrap_or(base.len()));
+    format!("{name} ({}){more}", chord.display(os))
 }
 
 /// The tooltip of a member of a collection's run (`Collection::MEMBERS`) the pointer rests on: shown by the
