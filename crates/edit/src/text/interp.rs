@@ -106,6 +106,33 @@ impl TextState {
         v
     }
 
+    /// Operators that set this state after text shown in the state `before`, in the same text object: [`TextState::ops`]
+    /// and what differs of the rest. `None` when that takes a text object of its own: an ExtGState has no inverse, and
+    /// letters set wider or further apart would read as one run with those before.
+    pub(super) fn after(&self, before: &TextState) -> Option<Vec<Op>> {
+        if self.ext_gstate != before.ext_gstate || !self.set_like(before) {
+            return None;
+        }
+        // The same selections in force, so nothing here moves the CTM.
+        let mut v = self.paint_ops(before, Matrix::IDENTITY.0);
+        if self.fill.is_empty() && !before.fill.is_empty() {
+            // The initial colour.
+            v.push(Op::new("g", vec![halopdf_content::num(0.0)]));
+        }
+        v.extend(self.ops());
+        Some(v)
+    }
+
+    /// Whether letters are set as close and as wide in both, but for what fitting them to a width makes of it.
+    pub(super) fn set_like(&self, other: &TextState) -> bool {
+        let em = self.font.as_ref().map_or(1.0, |(_, size)| size.abs()) / 1000.0;
+        let near = |a: f64, b: f64| (a - b).abs() <= em.max(1e-6);
+        near(self.char_spacing, other.char_spacing)
+            && near(self.word_spacing, other.word_spacing)
+            && near(self.rise, other.rise)
+            && (self.scale - other.scale).abs() < 0.03
+    }
+
     /// Operators that set this state (inside a text object).
     pub(crate) fn ops(&self) -> Vec<Op> {
         let n = halopdf_content::num;
@@ -492,6 +519,10 @@ pub(super) struct Shown {
     /// `/PCSoft` with no `/N` (a file saved before this was tracked, or by another writer),
     /// matching the single space a rejoin always used before #2529.
     pub(super) soft_gap: usize,
+    /// The `/W` either carried: how wide the row could have been, in ems of its first letters.
+    pub(super) row_width: Option<f64>,
+    /// The operator that opens the marker.
+    pub(super) break_op: Option<usize>,
     pub(super) edited: Option<usize>,
     /// Where each character of `text` starts and ends along the run (text space), when they were asked for
     /// ([`Carry::cells`]) and the glyphs say what the text is.
@@ -783,6 +814,8 @@ struct TextRunState<'a> {
     soft_break: bool,
     hard_break: bool,
     soft_gap: usize,
+    row_width: Option<f64>,
+    break_op: Option<usize>,
 }
 
 /// Whether a character that reads as `shown` leaves no ink. What it means comes before its code: a
@@ -1024,6 +1057,8 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         soft_break: state.soft_break,
         hard_break: state.hard_break,
         soft_gap: state.soft_gap,
+        row_width: state.row_width,
+        break_op: state.break_op,
         edited: marked.edited.last().copied().flatten(),
         cells: cells.0.unwrap_or_default(),
         decor: Vec::new(),
@@ -1063,6 +1098,8 @@ pub(super) fn interpret(
     // with no properties dict (a file saved before this was tracked, or by another writer) reads
     // as 1, the single space a rejoin always used before #2529.
     let mut soft_gap = 1usize;
+    let mut row_width = None;
+    let mut break_op = None;
     // A pending path of `x y w h re`s, and whether a `W`/`W*` has marked it as the path that `n`
     // turns into the new clip (ISO 32000-2 §8.5.4) -- the common "set a rectangular clip" idiom.
     // The path is `Some(None)` once one of its rectangles can't be read, and then clips nothing.
@@ -1118,17 +1155,14 @@ pub(super) fn interpret(
             // No depth cap: every `EMC` pops, so a capped push would pair it with the enclosing
             // sequence (#3573). Both stacks stay bounded by the number of operators.
             b"BMC" | b"BDC" => {
+                let told = |key: &[u8]| op.operands.get(1).and_then(Object::as_dict).and_then(|d| d.get(key));
+                let width = || told(b"W").and_then(Object::as_f64).filter(|w| w.is_finite() && *w > 0.0);
                 if op.name(0) == Some(b"PCSoft") {
                     soft_break = true;
                     hard_break = false;
-                    soft_gap = op
-                        .operands
-                        .get(1)
-                        .and_then(Object::as_dict)
-                        .and_then(|d| d.get(b"N"))
-                        .and_then(Object::as_int)
-                        .and_then(|n| usize::try_from(n).ok())
-                        .unwrap_or(1);
+                    soft_gap = told(b"N").and_then(Object::as_int).and_then(|n| usize::try_from(n).ok()).unwrap_or(1);
+                    row_width = width();
+                    break_op = Some(i);
                     // The marker is untrusted and later expands into spaces during reflow.
                     // Charge it to the same page-wide budget as glyph text, so many individually
                     // small markers cannot multiply the allocation past the limit either.
@@ -1137,6 +1171,8 @@ pub(super) fn interpret(
                 } else if op.name(0) == Some(b"PCHard") {
                     hard_break = true;
                     soft_break = false;
+                    row_width = width();
+                    break_op = Some(i);
                 }
                 marked.begin(doc, op, i, logical_text, out.len());
             }
@@ -1272,6 +1308,8 @@ pub(super) fn interpret(
                     soft_break,
                     hard_break,
                     soft_gap,
+                    row_width,
+                    break_op,
                 };
                 show_text(op, i, &mut state)?;
                 // A numeric-only TJ adjustment shows no glyphs and pushes nothing: the break
@@ -1280,6 +1318,8 @@ pub(super) fn interpret(
                     soft_break = false;
                     hard_break = false;
                     soft_gap = 1;
+                    row_width = None;
+                    break_op = None;
                 }
             }
             _ => {}

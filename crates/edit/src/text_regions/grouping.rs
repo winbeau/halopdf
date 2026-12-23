@@ -268,6 +268,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 && (prev.origin.bt_op == line.origin.bt_op
                     || gap > prev.size.min(line.size) * 0.01
                     || !same_style(prev, line)
+                    || !prev.origin.state.set_like(&line.origin.state)
                     || prev.text.ends_with(char::is_whitespace)
                     || line.text.starts_with(char::is_whitespace))
         });
@@ -349,21 +350,26 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 .map_or_else(|| following.map_or(tol * 2.05, |lead| (lead * 1.35).min(tol * 2.05)), |lead| lead * 1.5);
             // The marks of one edit say that the rows follow each other. A mark that is left of rows since taken out can stand
             // before a neighbour, so both have to be in the edit's text object or its paragraph.
-            let together = prev.origin.bt_op == first.origin.bt_op || prev.scope.is_some();
+            // One that says how wide the row was is taken out with its row.
+            let together = prev.origin.bt_op == first.origin.bt_op || prev.scope.is_some() || first.row_width.is_some();
             let marked = (first.soft_break || first.hard_break) && prev.scope == first.scope && together;
+            // Rows of larger letters are further apart.
+            let largest = |row: &[usize]| row.iter().filter_map(|i| lines.get(*i)).map(|l| l.size).fold(0.0, f64::max);
+            let asked = super::reflow::height(largest(prev_row), largest(row)) / prev.size.min(first.size).max(1e-6);
+            let even_gap = if marked && asked.is_finite() { gap / asked.max(1.0) } else { gap };
             // OCR lines stay apart: the scan fixes where each one is, so they never rewrap together.
             (!mixed || !(invisible(prev) || invisible(first)))
                 && (mixed || same_style(prev, first))
                 && same_plane(prev, first)
-                // The rewrite sets every row in the first one's horizontal scale. One it wrote is a hair off the others,
-                // as it fits the letters to the width they had.
-                && (prev.origin.state.scale - first.origin.state.scale).abs() < 0.002
-                && aligned
+                // The rewrite sets every row in the first one's horizontal scale. One it wrote can be off the others,
+                // as it fits the letters to the width they had: a hair, or more where the page had them spaced.
+                && (prev.origin.state.scale - first.origin.state.scale).abs() < if marked { 0.3 } else { 0.002 }
+                && (aligned || (marked && first.soft_break))
                 // An edit sets rows as far apart as they were, also under letters it made larger.
                 && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
                 // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.
                 && ((marked && first.soft_break)
-                    || (gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
+                    || (even_gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
         });
         if !joins {
             blocks.push(TextBlock {
@@ -547,8 +553,8 @@ fn reflow_text(block: &TextBlock, lines: &[TextLine]) -> String {
 
 /// `None`: a hard break, kept as a newline. `Some(gap)`: a soft wrap, rejoined with exactly `gap`
 /// spaces — the count a `/PCSoft` marker recorded ([`TextLine::soft_gap`]), or, for a line this
-/// app did not mark (a file written elsewhere, or an older save), a single space when the
-/// geometry looks like an ordinary wrapped body line (`#2529`).
+/// app did not mark (a file written elsewhere, or an older save), a single space, or none in writing without them, when
+/// the geometry looks like an ordinary wrapped body line (`#2529`).
 fn break_gap(block: &TextBlock, lines: &[TextLine], row_index: usize) -> Option<usize> {
     let line = block.rows.get(row_index).and_then(|row| row.first()).and_then(|i| lines.get(*i))?;
     if line.hard_break {
@@ -564,7 +570,9 @@ fn break_gap(block: &TextBlock, lines: &[TextLine], row_index: usize) -> Option<
     let width = prev[2] - prev[0];
     // Short rows define the right edge by their own letters. A body line that fills the
     // measure leaves almost no room for the next word.
-    (slack <= size * 0.75 && width >= size * 8.0 && (next[2] - next[0]) + size * 0.25 > slack).then_some(1)
+    let mut texts = block.editor_text.split('\n').skip(row_index.wrapping_sub(1));
+    let (above, below) = (texts.next()?, texts.next()?);
+    (slack <= size * 0.75 && width >= size * 8.0 && (next[2] - next[0]) + size * 0.25 > slack).then(|| super::reflow::spaces_between(above, below))
 }
 
 /// The size an OCR phrase is set in. Recognize text sizes each word from its own box and a guess

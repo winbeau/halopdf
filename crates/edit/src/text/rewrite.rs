@@ -1,4 +1,4 @@
-use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap};
+use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap_indented};
 use super::clips::{self, Edits};
 use super::decor::{self, Decor, Mark, Rule};
 use super::fallback::{
@@ -12,9 +12,9 @@ use super::lines::{
     text_lines,
 };
 use super::{
-    Dict, Document, EditError, HashMap, HashSet, Matrix, Metrics, NewLetters, Object, Op, PdfString, TextLine, TextSession, alignment_frame,
-    existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words, rewrite_in_place, rewrite_styled_block, row_sources,
-    source_row_step,
+    Dict, Document, EditError, HashMap, HashSet, Layout, Matrix, Metrics, NewLetters, Object, Op, PdfString, TextLine, TextSession, alignment_frame,
+    changes_widths, existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words, rewrite_in_place, rewrite_styled_block,
+    row_break_marker, row_sources, source_row_step, spaces_between,
 };
 
 /// What replacing a line did.
@@ -359,8 +359,8 @@ fn joined_rows(block: &TextBlock, draft: &str) -> Option<String> {
     for row in rows {
         if out.ends_with('-') {
             out.pop();
-        } else if !out.is_empty() {
-            out.push(' ');
+        } else {
+            out.extend(std::iter::repeat_n(' ', spaces_between(&out, row.trim_matches(paragraph_separator))));
         }
         out.push_str(row.trim_matches(paragraph_separator));
     }
@@ -450,12 +450,12 @@ fn paragraph_text(text: &str) -> String {
 /// The wrapped lines, and for each the paragraph it starts (see [`wrap_paragraphs`]).
 type Wrapped = (Vec<(String, bool, usize)>, Vec<Option<usize>>);
 
-/// Every paragraph (text between line breaks) wrapped on its own, with, per line, the number of
+/// Every paragraph (text between line breaks) wrapped on its own, to `widths` of its first row and of the others, with, per line, the number of
 /// the paragraph it starts when it is a paragraph's first line after the first paragraph.
-fn wrap_paragraphs(text: &str, width: f64, advance: impl Fn(&str) -> f64) -> Wrapped {
+fn wrap_paragraphs(text: &str, widths: (f64, f64), advance: impl Fn(&str) -> f64) -> Wrapped {
     let (mut wrapped, mut starts) = (Vec::new(), Vec::new());
     for (paragraph, text) in text.split('\n').enumerate() {
-        for (line, wrapped_line) in wrap(text, width, &advance).into_iter().enumerate() {
+        for (line, wrapped_line) in wrap_indented(text, widths, &advance).into_iter().enumerate() {
             wrapped.push(wrapped_line);
             starts.push((paragraph > 0 && line == 0).then_some(paragraph));
         }
@@ -843,6 +843,11 @@ struct LineWriter<'a> {
     /// The lines drawn along each character of the text, and the character each wrapped line starts at.
     decor: &'a [Decor],
     starts: &'a [usize],
+    /// How much further right than a paragraph's first row the others start (user space): less than nothing below an indent.
+    hang: f64,
+    /// The breaks of the text that only go on to the next row, by the character they are, and how many spaces each takes
+    /// the place of.
+    breaks: &'a HashMap<usize, usize>,
 }
 
 /// Where a wrapped line stands in its paragraph.
@@ -874,10 +879,13 @@ impl LineWriter<'_> {
     /// before #4199: word spacing would reach the spaces before its first word and after its
     /// last, so they are left out. Nothing to stretch over, or a paragraph drawn at `0 Tz`, isn't
     /// justified.
-    fn stretch(&self, body: &str, last: bool, justify: bool) -> f64 {
+    /// `more` is how much wider than the paragraph the row may be.
+    fn stretch(&self, body: &str, last: bool, (justify, more): (bool, f64)) -> f64 {
         let interior = body.matches(' ').count();
         if justify && !last && interior > 0 && self.scale.abs() > 1e-6 {
-            Some((self.width - self.advance.of(body)).max(0.0) / self.k / self.scale / interior as f64).filter(|tw| tw.is_finite()).unwrap_or(0.0)
+            Some((self.width + more - self.advance.of(body)).max(0.0) / self.k / self.scale / interior as f64)
+                .filter(|tw| tw.is_finite())
+                .unwrap_or(0.0)
         } else {
             0.0
         }
@@ -942,11 +950,13 @@ impl LineWriter<'_> {
         let n = halopdf_content::num;
         let (row, soft, gap) = wrap;
         let line_align = self.align_of(row);
+        // What the row has more room than the paragraph's others, and how far it starts from its first.
+        let (more, from) = if soft { (0.0, self.hang) } else { (self.hang, 0.0) };
         let body = line.trim_matches(' ');
         let interior = body.matches(' ').count();
-        let tw = self.stretch(body, pos.last, line_align == Some(crate::added::Align::Justify));
+        let tw = self.stretch(body, pos.last, (line_align == Some(crate::added::Align::Justify), more));
         let (shown, visible) = self.shown(line, body, tw);
-        let dx = if tw > 0.0 { 0.0 } else { self.alignment.offset(visible, line_align) };
+        let dx = from / self.k + if tw > 0.0 { 0.0 } else { self.alignment.offset(visible - more, line_align) };
         // The line step, plus the gap before a paragraph's first line.
         let step = if index > 0 { self.lead + pos.gap } else { 0.0 };
         if index > 0 {
@@ -954,15 +964,10 @@ impl LineWriter<'_> {
             // that was already in the text. `/PCSoft` rejoins when the box widens, with `/N` the
             // exact number of separator characters the wrap consumed (0 for a Chinese/Japanese
             // word split), so a rejoin restores what was actually there instead of guessing a
-            // single space and silently dropping the rest of a typed run (#2529).
-            if soft {
-                let mut properties = Dict::new();
-                properties.set(b"N".to_vec(), Object::Int(i64::try_from(gap).unwrap_or(i64::MAX)));
-                ops.push(Op::new("BDC", vec![Object::name("PCSoft"), Object::Dict(properties)]));
-            } else {
-                ops.push(Op::new("BMC", vec![Object::name("PCHard")]));
-            }
-            ops.push(Op::new("EMC", vec![]));
+            // single space and silently dropping the rest of a typed run (#2529), and `/W` the
+            // width the row could have had, in ems.
+            let goes_on = self.starts.get(index).and_then(|start| self.breaks.get(&start.checked_sub(1)?)).copied();
+            ops.extend(row_break_marker(soft.then_some(gap).or(goes_on), (self.width + more) / (self.size * self.k).max(1e-6)));
         }
         if index > 0 || dx != 0.0 {
             ops.push(Op::new("Td", vec![n(dx - cursor.x), n(-step)]));
@@ -1365,11 +1370,17 @@ pub(crate) fn rewrite_block_from(
     let streams = content_streams(doc, &p.dict)?;
     let pieces = joined(&streams);
     let ops = pieces.parse().ops;
+    dropped.extend(members.iter().flat_map(|line| line.break_ops(&ops)));
     let own_font = style.family.is_none() && style.bold.is_none();
     let joined_rows = text.filter(|_| own_font && style.align == Some(crate::added::Align::Justify)).and_then(|draft| joined_rows(&b, draft));
     let drafted = text.unwrap_or(&b.editor_text);
     let ruled = decor::wanted(&b, drafted, style);
-    let mut text = paragraph_text(text.unwrap_or(&b.text));
+    let crop = p.crop(doc);
+    let layout = Layout::of(&b, &lines, crop);
+    // Wider or narrower letters fill the rows again: a break that only goes on to the next one isn't part of the text.
+    let refills = text.is_some() && style.width.is_none() && changes_widths(style);
+    let running = layout.as_ref().filter(|_| refills).map(|layout| layout.running(&b, drafted));
+    let mut text = paragraph_text(running.as_deref().or(text).unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
     let flat = text.replace('\n', " ");
     let o = &first.origin;
@@ -1401,12 +1412,14 @@ pub(crate) fn rewrite_block_from(
     // A centred title is laid out in the box it already sits in, so it keeps its centre as it
     // grows or wraps, rather than being grown to the right up to the page's margin (#2581).
     // Turned text is left alone: its centre lives along its own baseline, not in page space.
-    let crop = p.crop(doc);
     let centred = upright && !rtl && style.width.is_none() && style.align.is_none() && is_centred(&b, &lines, (crop[0] + crop[2]) / 2.0, first.size);
     let single_line = members.len() == 1;
     let reach = centred.then(|| centred_reach(&b, &lines, crop, [dx, dy]));
     let geometry = ParaGeometry { rect: b.rect, frame, crop, upright, k, size, dx, single_line, anchored_right, centred: reach };
     let width = geometry.width(style.width)?;
+    // The rows of a paragraph below its first start further left than an indented one, and end where the others do.
+    let column = layout.as_ref().filter(|_| refills && upright && !rtl && !centred && !single_line && style.align.is_none());
+    let (hang, width) = column.map_or((0.0, width), |layout| (layout.body(0) - layout.left(0), layout.width().max(size * k)));
     let align = if centred { Some(crate::added::Align::Center) } else { style.align.or(rtl.then_some(crate::added::Align::Right)) };
     // Where a right-aligned line ends, from the paragraph's left edge (user space).
     let right_edge = if anchored_right { (b.rect[2] - b.rect[0]).max(0.0) } else { width };
@@ -1469,17 +1482,18 @@ pub(crate) fn rewrite_block_from(
     };
     let right_edge = if anchored_right { right_edge } else { width };
     // Every paragraph wrapped on its own; `starts` marks a paragraph's first line (but the first's).
-    let (mut wrapped, mut starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
+    let (mut wrapped, mut starts) = wrap_paragraphs(&text, (width + hang + 0.5, width + 0.5), |s| advance.of(s));
     // A justified row with no room for its words would leave a row of one or two behind it.
     if let Some(joined) = joined_rows.filter(|_| wrapped.iter().any(|(_, soft, _)| *soft)) {
         text = paragraph_text(&joined);
-        (wrapped, starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
+        (wrapped, starts) = wrap_paragraphs(&text, (width + hang + 0.5, width + 0.5), |s| advance.of(s));
     }
     let ruled = decor::follow(drafted, &text, &ruled);
     if rtl && ruled.iter().any(|d| Some(d) != ruled.first()) {
         return Err(EditError::Invalid(PART_OF_RIGHT_TO_LEFT.into()));
     }
     let line_starts = line_starts(&wrapped);
+    let breaks = layout.as_ref().map(|layout| layout.wraps_in(&b, &text)).unwrap_or_default();
     let inputs = FontInputs {
         source: source_metrics,
         type3: type3.as_ref(),
@@ -1527,6 +1541,8 @@ pub(crate) fn rewrite_block_from(
         rise: o_state.rise,
         decor: &ruled,
         starts: &line_starts,
+        hang,
+        breaks: &breaks,
     };
     let at = if split { start } else { emit.bt_op };
     // Revealed OCR text that something is painted over goes on top of the page, where it starts

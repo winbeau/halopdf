@@ -319,6 +319,26 @@ pub(super) fn between(before: &[Decor], after: &[Decor]) -> Option<Decor> {
     Some(before.last()?.both(*after.first()?)).filter(|d| d.any())
 }
 
+/// `decor`, where the characters `from` says are none of the text's are spaces put between two of them: those have the lines
+/// of both.
+pub(super) fn bridged(mut decor: Vec<Decor>, from: &[Option<usize>]) -> Vec<Decor> {
+    // What the next character of the text has, seen from each.
+    let mut next = Decor::default();
+    let mut after = Vec::with_capacity(decor.len());
+    for (own, from) in decor.iter().zip(from).rev() {
+        after.push(next);
+        next = if from.is_some() { *own } else { next };
+    }
+    let mut before = Decor::default();
+    for ((own, from), after) in decor.iter_mut().zip(from).zip(after.into_iter().rev()) {
+        if from.is_none() {
+            *own = before.both(after);
+        }
+        before = *own;
+    }
+    decor
+}
+
 /// The lines of a text put into another order: those all of it had.
 pub(super) fn reordered(decor: &mut [Decor]) {
     if let Some(all) = decor.iter().copied().reduce(Decor::both) {

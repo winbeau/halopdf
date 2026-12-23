@@ -15,6 +15,7 @@ mod lines_along_text;
 mod printer_marks_accented_label;
 mod printer_marks_bleed_reach;
 mod printer_marks_boxes;
+mod refilled_rows;
 mod scan_patches;
 mod stand_ins;
 mod tagged_rows;

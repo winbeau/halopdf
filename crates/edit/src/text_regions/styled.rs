@@ -6,6 +6,7 @@ use super::super::clips;
 use super::super::fallback::{draws, glyph_path, glyphs_of, shows_nothing};
 use super::super::interp::TextState;
 use super::grouping::{across, is_centred, row_rect};
+use super::reflow::{self, Filled, Layout, Reflow, changes_widths, row_break_marker};
 use super::{
     Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString,
     Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor, fallback_face,
@@ -581,7 +582,7 @@ struct StyledLines<'a> {
     overrides: HashMap<usize, &'a RangeStyle>,
 }
 
-type StyledChar = (char, usize, String);
+pub(super) type StyledChar = (char, usize, String);
 
 /// End of a contiguous run sharing both its style and font resource.
 fn styled_run_end(items: &[StyledChar], start: usize) -> usize {
@@ -966,7 +967,31 @@ fn row_step(style: &BlockStyle, size: f64, source_leading: f64) -> f64 {
     }
 }
 
-type WrappedStyledRows = (StyledRows, RowRanges, Vec<usize>, Vec<bool>, Vec<usize>, ExplicitRows);
+/// The rows a text is written in.
+#[derive(Default)]
+pub(super) struct Wrapped {
+    pub(super) rows: StyledRows,
+    /// The characters of the text each has.
+    pub(super) ranges: RowRanges,
+    /// The line of the text each is in, which sets its alignment whether it starts the line or was wrapped.
+    pub(super) lines: Vec<usize>,
+    /// For each row that starts because the word before did not fit, not because of a newline, how many separator characters
+    /// the wrap trimmed off the row before (0 for a Chinese, Japanese or Thai word split, which trims none).
+    pub(super) soft: Vec<Option<usize>>,
+    pub(super) explicit: ExplicitRows,
+    /// The character a row would have started with where wrapping was to stop.
+    pub(super) stopped: Option<usize>,
+}
+
+impl Wrapped {
+    /// Takes `row`, which starts with character `start`.
+    fn push(&mut self, row: Vec<StyledChar>, start: usize, line: usize, soft: Option<usize>) {
+        self.ranges.push(start..start + row.len());
+        self.lines.push(line);
+        self.soft.push(soft);
+        self.rows.push(row);
+    }
+}
 
 /// For each of `chars`, whether a row may end just before it inside a run of non-space characters
 /// (Chinese, Japanese and Thai), worked out once per run: Thai words need the whole run, not just
@@ -990,30 +1015,21 @@ fn styled_break_before(chars: &[StyledChar]) -> Vec<bool> {
     break_before
 }
 
-fn wrap_styled_rows(
+/// Wraps `chars`: a row that starts line `n` of the text is at most `width(n, true)` wide, and one that goes on with it
+/// `width(n, false)`. It ends early where a wrapped row would start with a character that `stop` names.
+pub(super) fn wrap_styled_rows(
     chars: &[StyledChar],
-    width: f64,
-    measure: impl Fn(&[StyledChar]) -> Result<f64, EditError>,
-) -> Result<WrappedStyledRows, EditError> {
+    width: &dyn Fn(usize, bool) -> f64,
+    stop: &dyn Fn(usize) -> bool,
+    measure: &dyn Fn(&[StyledChar]) -> Result<f64, EditError>,
+) -> Result<Wrapped, EditError> {
     let break_before = styled_break_before(chars);
-    let mut rows: Vec<Vec<StyledChar>> = Vec::new();
-    let mut row_ranges = Vec::new();
-    // True when this row starts because the previous word did not fit, not because of a newline.
-    let mut row_soft = Vec::new();
-    let mut next_soft = false;
-    // How many separator characters a wrap trimmed off the row that just ended, for the row
-    // about to start (0 for a Chinese, Japanese or Thai word split, which trims none; meaningless unless
-    // the row it belongs to is soft). Mirrors `next_soft`.
-    let mut row_gap = Vec::new();
-    let mut next_gap = 0usize;
-    // Logical draft rows drive per-paragraph alignment independently of soft wraps.
-    let mut row_lines: Vec<usize> = Vec::new();
-    let mut draft_line = 0usize;
+    let mut out = Wrapped { explicit: vec![false], ..Wrapped::default() };
+    // How many separator characters the wrap before the row being filled trimmed, if one did.
+    let mut soft: Option<usize> = None;
+    let mut line = 0usize;
     let mut row_start = 0;
-    // Which rows a line break in the draft started, as against wrapping: the paragraph spacing,
-    // when one is set, goes before those.
-    let mut explicit: ExplicitRows = vec![false];
-    let mut row = Vec::new();
+    let mut row: Vec<StyledChar> = Vec::new();
     let mut row_width = 0.0;
     let mut at = 0;
     while at < chars.len() {
@@ -1023,15 +1039,9 @@ fn wrap_styled_rows(
             continue;
         }
         if item.0 == '\n' {
-            row_soft.push(next_soft);
-            next_soft = false;
-            row_gap.push(next_gap);
-            next_gap = 0;
-            row_ranges.push(row_start..row_start + row.len());
-            row_lines.push(draft_line);
-            draft_line = draft_line.saturating_add(1);
-            rows.push(std::mem::take(&mut row));
-            explicit.push(true);
+            out.push(std::mem::take(&mut row), row_start, line, soft.take());
+            line = line.saturating_add(1);
+            out.explicit.push(true);
             row_width = 0.0;
             at += 1;
             row_start = at;
@@ -1046,20 +1056,18 @@ fn wrap_styled_rows(
         }
         let word = chars.get(at..end).unwrap_or_default();
         let word_width = measure(word)?;
-        if !row.is_empty() && !item.0.is_whitespace() && row_width + word_width > width + 0.5 {
+        if !row.is_empty() && !item.0.is_whitespace() && row_width + word_width > width(line, soft.is_none()) + 0.5 {
             let mut trimmed = 0usize;
             while row.last().is_some_and(|c: &StyledChar| c.0.is_whitespace()) {
                 row.pop();
                 trimmed += 1;
             }
-            row_soft.push(next_soft);
-            next_soft = true;
-            row_gap.push(next_gap);
-            next_gap = trimmed;
-            row_ranges.push(row_start..row_start + row.len());
-            row_lines.push(draft_line);
-            rows.push(std::mem::take(&mut row));
-            explicit.push(false);
+            out.push(std::mem::take(&mut row), row_start, line, soft.replace(trimmed));
+            if stop(at) {
+                out.stopped = Some(at);
+                return Ok(out);
+            }
+            out.explicit.push(false);
             row_width = 0.0;
             row_start = at;
         }
@@ -1068,13 +1076,9 @@ fn wrap_styled_rows(
         at = end;
     }
     if !row.is_empty() {
-        row_soft.push(next_soft);
-        row_gap.push(next_gap);
-        row_ranges.push(row_start..row_start + row.len());
-        row_lines.push(draft_line);
-        rows.push(row);
+        out.push(row, row_start, line, soft);
     }
-    Ok((rows, row_ranges, row_lines, row_soft, row_gap, explicit))
+    Ok(out)
 }
 
 fn apply_range_styles<'a>(
@@ -1636,9 +1640,44 @@ impl<'a> RowSpacing<'a> {
     }
 }
 
+/// The text object the runs of a row are written in one after another, and the lines along them, which follow it. Runs that
+/// touch read as one row only when they share it.
+#[derive(Default)]
+struct RowObject {
+    /// The state of the run before, while the object is open.
+    state: Option<TextState>,
+    lines: Vec<Op>,
+}
+
+impl RowObject {
+    /// Goes on with a run in `state`, in an object of its own if need be: one that starts from the state `from` and with the
+    /// CTM `ctm`.
+    fn go_on(&mut self, ops: &mut Vec<Op>, state: &TextState, (from, ctm): (&TextState, [f64; 6])) {
+        match self.state.as_ref().and_then(|before| state.after(before)) {
+            Some(change) => ops.extend(change),
+            None => {
+                self.close(ops);
+                ops.push(Op::new("q", vec![]));
+                ops.extend(state.paint_ops(from, ctm));
+                ops.push(Op::new("BT", vec![]));
+                ops.extend(state.ops());
+            }
+        }
+        self.state = Some(state.clone());
+    }
+
+    fn close(&mut self, ops: &mut Vec<Op>) {
+        if self.state.take().is_some() {
+            ops.push(Op::new("ET", vec![]));
+            ops.append(&mut self.lines);
+            ops.push(Op::new("Q", vec![]));
+        }
+    }
+}
+
 /// For each output row (a range of the draft's characters), whether it is exactly the source row
 /// at the same position: the same characters, none of them inserted or changed by the edit.
-fn untouched_rows(block: &TextBlock, draft: &str, rows: &[std::ops::Range<usize>]) -> Vec<bool> {
+pub(super) fn untouched_rows(block: &TextBlock, draft: &str, rows: &[std::ops::Range<usize>]) -> Vec<bool> {
     let old: Vec<char> = block.editor_text.chars().collect();
     let new: Vec<char> = draft.chars().collect();
     let origins = Origins::new(&old, &new);
@@ -1868,6 +1907,7 @@ fn rewrite_anchor<'a>(
     let origin = &lead.origin;
     let mut drop = coincident_ops(lines, &members);
     drop.extend(members.iter().flat_map(|line| line.ops.iter().copied().chain(line.marks.iter().cloned().flatten())));
+    drop.extend(members.iter().flat_map(|line| line.break_ops(ops)));
     let start = lead.ops.first().copied().unwrap_or(origin.bt_op);
     let split = ops
         .get(origin.bt_op..start)
@@ -1981,7 +2021,7 @@ impl Origins {
 }
 
 /// The unraised baseline of source row `row`'s first run.
-fn source_baseline(block: &TextBlock, lines: &[TextLine], row: usize) -> Option<f64> {
+pub(super) fn source_baseline(block: &TextBlock, lines: &[TextLine], row: usize) -> Option<f64> {
     block.rows.get(row).and_then(|r| r.first()).and_then(|i| lines.get(*i)).map(|l| l.origin.baseline - l.rise())
 }
 
@@ -2040,23 +2080,6 @@ fn push_whole_paragraph_marker(block_ops: &mut Vec<Op>, marked: bool, op: &str) 
     }
     let operands = if op == "BMC" { vec![Object::name("P")] } else { Vec::new() };
     block_ops.push(Op::new(op, operands));
-}
-
-/// An empty marker between two rows of one rewrite. `/PCHard` is a newline that was already in
-/// the text. `/PCSoft` is a wrap and rejoins when the box widens, with `/N` the exact number of
-/// separator characters it consumed (0 for a Chinese, Japanese or Thai word split), so a rejoin restores
-/// what was actually there instead of guessing a single space (#2529). Neither is a paragraph
-/// region, so the lines stay in one scope.
-fn push_row_break_marker(block_ops: &mut Vec<Op>, row_soft: &[bool], row_gap: &[usize], row_index: usize) {
-    if row_soft.get(row_index).copied().unwrap_or(false) {
-        let mut properties = Dict::new();
-        let gap = row_gap.get(row_index).copied().unwrap_or(1);
-        properties.set(b"N".to_vec(), Object::Int(i64::try_from(gap).unwrap_or(i64::MAX)));
-        block_ops.push(Op::new("BDC", vec![Object::name("PCSoft"), Object::Dict(properties)]));
-    } else {
-        block_ops.push(Op::new("BMC", vec![Object::name("PCHard")]));
-    }
-    block_ops.push(Op::new("EMC", vec![]));
 }
 
 /// [`splice`] with the rewritten rows spliced in at `at`, and (when `marker` names one) a `/P`
@@ -2239,8 +2262,41 @@ pub(crate) fn rewrite_styled_block(
         }
         Ok(width)
     };
-    let (mut rows, row_ranges, row_lines, row_soft, row_gap, explicit) = wrap_styled_rows(&chars, width, measure)?;
-    let space_styles: Vec<_> = rows.iter_mut().map(|row| assign_subset_space_fonts(row, &metrics)).collect();
+    let crop = p.crop(doc);
+    // Rows that only go on from one another are filled again when letters of them get wider or narrower.
+    let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
+    let wraps = layout.as_ref().map(|layout| layout.wraps_in(block, draft)).unwrap_or_default();
+    let draft_lines = reflow::split(&chars);
+    let same = untouched_rows(block, draft, &draft_lines);
+    let all_change = changes_widths(&BlockStyle { ranges: Vec::new(), sources: Vec::new(), ..style.clone() });
+    let letters_change = |c: &StyledChar| overrides.get(&c.1).is_some_and(|range| reflow::changes_letters(range));
+    let line_changes = |line: &std::ops::Range<usize>| chars.get(line.clone()).unwrap_or_default().iter().any(letters_change);
+    let changed: Vec<bool> = draft_lines.iter().zip(&same).map(|(line, same)| !same || all_change || line_changes(line)).collect();
+    let refills = style.width.is_none() && style.line_spacing.is_none() && style.paragraph_spacing.is_none() && changes_widths(style);
+    let flow = layout.as_ref().filter(|_| refills).map(|layout| {
+        let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
+        Reflow::new(layout, &row_sources(block, draft, &draft_lines, &starts))
+    });
+    let Filled { chars, from, lines: line_of, wraps } = match &flow {
+        Some(flow) => flow.fill(&chars, &wraps, &changed, &measure)?,
+        None => Filled::draft(chars, wraps),
+    };
+    let room = |line: usize, first: bool| flow.as_ref().map_or(width, |flow| flow.room(line_of.get(line).copied().unwrap_or(0), first));
+    let mut wrapped = wrap_styled_rows(&chars, &room, &|_| false, &measure)?;
+    // A break of the page that only goes on to the next row still does.
+    for (soft, range) in wrapped.soft.iter_mut().zip(&wrapped.ranges) {
+        *soft = soft.or_else(|| wraps.get(&range.start.checked_sub(1)?).copied());
+    }
+    let decor: Vec<Decor> = from.iter().map(|at| at.and_then(|at| decor.get(at)).copied().unwrap_or_default()).collect();
+    let decor = decor::bridged(decor, &from);
+    let space_styles: Vec<_> = wrapped.rows.iter_mut().map(|row| assign_subset_space_fonts(row, &metrics)).collect();
+    let points = |c: &StyledChar| lines.get(c.1).map_or(first.size, |source| size_of(source, c.1) * source.origin.k);
+    let largest = |row: &Vec<StyledChar>| {
+        let inked = row.iter().filter(|c| !c.0.is_whitespace()).map(points).fold(0.0, f64::max);
+        if inked > 0.0 { inked } else { row.first().map_or(first.size, points) }
+    };
+    let placed = flow.as_ref().map(|flow| flow.place(&wrapped, &line_of, &wrapped.rows.iter().map(largest).collect::<Vec<_>>()));
+    let Wrapped { rows, ranges: row_ranges, lines: row_lines, soft: row_soft, explicit, .. } = wrapped;
     let streams = content_streams(doc, &p.dict)?;
     let pieces = crate::text::joined(&streams);
     let ops = pieces.parse().ops;
@@ -2248,18 +2304,50 @@ pub(crate) fn rewrite_styled_block(
     // glyph widths stay exactly as they were instead of being rebuilt from the text state. A row
     // aligned on its own is reached; the rows around it are not.
     let plain = BlockStyle { ranges: Vec::new(), sources: Vec::new(), aligns: Vec::new(), ..style.clone() } == BlockStyle::default();
-    let mut kept = if plain {
-        untouched_rows(block, draft, &row_ranges)
-            .into_iter()
-            .zip(&rows)
-            .zip(&row_lines)
-            .map(|((same, row), line)| same && row.iter().all(|c| c.1 < source_count) && style.aligns.get(*line).copied().flatten().is_none())
-            .collect()
-    } else {
-        vec![false; rows.len()]
+    let own_row = |r: usize| -> Option<usize> {
+        let (line, row) = (*row_lines.get(r)?, rows.get(r)?);
+        // Where the page has it, and nothing else in its line.
+        let source = *line_of.get(line)?;
+        let other = |at: Option<usize>| at.and_then(|at| row_lines.get(at)).is_none_or(|other| *other != line);
+        let alone = other(r.checked_sub(1)) && other(r.checked_add(1)) && line_of.get(line + 1).is_none_or(|next| *next == source + 1);
+        let stays = match &placed {
+            Some(placed) => (placed.get(r)?.baseline - source_baseline(block, lines, source)?).abs() < 1e-6,
+            None => r == source,
+        };
+        let own = *same.get(source)? && row.iter().all(|c| c.1 < source_count) && style.aligns.get(source).copied().flatten().is_none();
+        (alone && stays && own).then_some(source)
     };
-    let kept_lines: std::collections::HashSet<usize> =
-        kept.iter().enumerate().filter(|(_, k)| **k).filter_map(|(r, _)| block.rows.get(r)).flatten().copied().collect();
+    let kept_rows: Vec<Option<usize>> = if !plain {
+        vec![None; rows.len()]
+    } else if placed.is_some() {
+        reflow::around((0..rows.len()).map(own_row).collect())
+    } else {
+        (0..rows.len()).map(own_row).collect()
+    };
+    // How a row says that it follows the one above, and how wide it could have been.
+    let marker_of = |r: usize| {
+        let left =
+            match (&placed, kept_rows.get(r).copied().flatten().or(Some(r)).and_then(|r| block.rows.get(r)).and_then(|row| row_rect(row, lines))) {
+                (Some(placed), _) => placed.get(r).map_or(block.rect[0], |p| p.left),
+                (None, Some(rect)) if style.width.is_none() => rect[0],
+                _ => block.rect[0],
+            };
+        let room = match layout.as_ref().filter(|_| flow.is_some()) {
+            Some(layout) => layout.room(left),
+            None => block.rect[0] + width - left,
+        };
+        let size = rows.get(r).and_then(|row| row.first()).map_or(first.size, points);
+        row_break_marker(row_soft.get(r).copied().flatten(), room / size.max(1e-6))
+    };
+    // A row that stays below those written again says so too: nothing else tells that it is still in their paragraph.
+    let below = kept_rows.iter().rposition(Option::is_none).map(|r| r + 1);
+    let follows = below.and_then(|r| {
+        let row = block.rows.get(kept_rows.get(r).copied().flatten()?)?;
+        let line = row.first().and_then(|i| lines.get(*i)).filter(|line| line.break_op.is_none())?;
+        Some((line.ops.first().copied()?, marker_of(r)))
+    });
+    let kept_lines: std::collections::HashSet<usize> = kept_rows.iter().flatten().filter_map(|r| block.rows.get(*r)).flatten().copied().collect();
+    let mut kept: Vec<bool> = kept_rows.iter().map(Option::is_some).collect();
     // The rewrite is placed after the last rewritten row unless a text-show operator there
     // would make a kept following row depend on that position.
     let anchor = rewrite_anchor(block, lines, first, &ops, &kept_lines, &mut kept);
@@ -2288,7 +2376,6 @@ pub(crate) fn rewrite_styled_block(
     // that marker, so it is omitted and geometry groups those rows as before.
     let marked = kept.iter().all(|row| !*row);
     push_whole_paragraph_marker(&mut block_ops, marked, "BMC");
-    let crop = p.crop(doc);
     let centered = is_centred(block, lines, (crop[0] + crop[2]) / 2.0, first.size);
     let source_leading = block
         .rows
@@ -2318,13 +2405,15 @@ pub(crate) fn rewrite_styled_block(
     for (row_index, row) in rows.iter().enumerate() {
         let anchor;
         (baseline, anchor) = spacing.place(row_index, baseline);
+        let placed = placed.as_ref().and_then(|placed| placed.get(row_index)).copied();
+        baseline = placed.map_or(baseline, |placed| placed.baseline);
         if kept.get(row_index).copied().unwrap_or(false) {
             // Kept rows only occur without spacing or size changes, so this is the step below.
             baseline -= source_leading;
             continue;
         }
         if !row.is_empty() && row_index > 0 {
-            push_row_break_marker(&mut block_ops, &row_soft, &row_gap, row_index);
+            block_ops.extend(marker_of(row_index));
         }
         let w = measured.get(row_index).copied().unwrap_or(0.0);
         // The row's own alignment, or the paragraph's.
@@ -2333,13 +2422,18 @@ pub(crate) fn rewrite_styled_block(
         let original_rect = block.rows.get(row_index).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
         let left = if style.width.is_none() && asked.is_none() { original_rect[0] } else { block.rect[0] };
         let available = if style.width.is_none() && asked.is_none() { original_rect[2] - original_rect[0] } else { width };
-        let mut x = left
-            + match align {
-                crate::added::Align::Center => (available - w) / 2.0,
-                crate::added::Align::Right => available - w,
-                _ => 0.0,
-            };
+        let middle = flow.as_ref().and_then(Reflow::centre).filter(|_| asked.is_none());
+        let left = placed.filter(|_| asked.is_none()).map_or(left, |placed| placed.left);
+        let mut x = match middle {
+            Some(middle) => middle - available / 2.0,
+            None => left,
+        } + match align {
+            crate::added::Align::Center => (available - w) / 2.0,
+            crate::added::Align::Right => available - w,
+            _ => 0.0,
+        };
         let raised = decor::row_rise(row.iter().filter_map(|c| lines.get(c.1)).map(|l| (l.size, l.rise())));
+        let mut object = RowObject::default();
         let mut pos = 0;
         while pos < row.len() {
             let Some(item) = row.get(pos) else { break };
@@ -2368,12 +2462,11 @@ pub(crate) fn rewrite_styled_block(
             tm[4] += ax;
             tm[5] += ay;
             let mut segment_width = segment_advances.get(&(row_index, pos)).copied().unwrap_or(0.0);
-            // Each run in its own graphics state, restating what its source set inside its text
-            // object (`gs`, stroke, line width, `Tr`; #3508/#3509) from the state the rewrite is
-            // drawn in: a `gs` has no inverse, so one run's ExtGState would stay for the next.
-            block_ops.push(Op::new("q", vec![]));
-            block_ops.extend(state.paint_ops(drawn_from, run_ctm));
-            if let Some(shaped) = shaped_runs.get(&(row_index, pos)) {
+            // Each run restates what its source set inside its text object (`gs`, stroke, line width,
+            // `Tr`; #3508/#3509) from the state the rewrite is drawn in, or from that of the run before.
+            // A `gs` has no inverse: a run with another ExtGState is in a graphics state of its own.
+            let shaped = shaped_runs.get(&(row_index, pos));
+            if let Some(shaped) = shaped {
                 let resources = glyph_resources.get(&(row_index, pos)).ok_or_else(|| EditError::Invalid("shaped font is missing".into()))?;
                 let drawing = ShapedRunDrawing {
                     doc,
@@ -2385,10 +2478,16 @@ pub(crate) fn rewrite_styled_block(
                     size: size_of(source, item.1),
                     thai: string.chars().any(|c| matches!(u32::from(c), 0x0e00..=0x0e7f)),
                 };
+                object.close(&mut block_ops);
+                block_ops.push(Op::new("q", vec![]));
+                block_ops.extend(state.paint_ops(drawn_from, run_ctm));
                 segment_width = drawing.draw(&mut block_ops, &mut state)? * state.scale * source.origin.k;
             } else {
-                block_ops.push(Op::new("BT", vec![]));
-                block_ops.extend(state.ops());
+                // Each word of a scan is fitted to its own box.
+                if block.invisible {
+                    object.close(&mut block_ops);
+                }
+                object.go_on(&mut block_ops, &state, (drawn_from, run_ctm));
                 block_ops.push(Op::new("Tm", tm.iter().map(|v| n(*v)).collect()));
                 block_ops.extend(source_show(
                     m,
@@ -2398,7 +2497,6 @@ pub(crate) fn rewrite_styled_block(
                     state.char_spacing,
                     state.word_spacing,
                 )?);
-                block_ops.push(Op::new("ET", vec![]));
             }
             // A space reassigned onto a neighbour keeps that neighbour's grouping key, and its
             // own style for the lines along it.
@@ -2418,13 +2516,17 @@ pub(crate) fn rewrite_styled_block(
                 let at = |x: f64| back.apply(x - o.ctm[4], baseline + raised - o.ctm[5]);
                 let stretch = decor::Stretch { from: at(from), to: at(to), up: back.apply(0.0, size), em: size / o.ctm[2].hypot(o.ctm[3]).max(1e-6) };
                 for rule in decor::Rule::ALL.into_iter().filter(|rule| decor.has(*rule)) {
-                    block_ops.extend(decor::rule_ops(rule, &stretch, &paint));
+                    object.lines.extend(decor::rule_ops(rule, &stretch, &paint));
                 }
             }
-            block_ops.push(Op::new("Q", vec![]));
+            if shaped.is_some() {
+                block_ops.append(&mut object.lines);
+                block_ops.push(Op::new("Q", vec![]));
+            }
             x += segment_width;
             pos = end;
         }
+        object.close(&mut block_ops);
         baseline -= row_step(style, anchor.size, source_leading);
     }
     push_whole_paragraph_marker(&mut block_ops, marked, "EMC");
@@ -2449,6 +2551,7 @@ pub(crate) fn rewrite_styled_block(
     let left_behind = |i: usize, keep: bool| {
         let mut out = crate::text::dropped_side_effects(&ops, i, keep, split_at);
         out.extend(advances.remove(&i));
+        out.extend(follows.iter().filter(|(op, _)| keep && *op == i).flat_map(|(_, marker)| marker.iter().cloned()));
         out
     };
     let data = splice_with_marker(&pieces, &ops, marker, at, block_ops, &drop, left_behind);

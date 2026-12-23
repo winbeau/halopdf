@@ -68,6 +68,12 @@ impl TextLine {
         direction(&Matrix(self.origin.tm).then(&Matrix(self.origin.ctm)))
     }
 
+    /// The operators of the marker that says how it follows the row above ([`TextLine::soft_break`]), which goes with it.
+    pub(crate) fn break_ops(&self, ops: &[Op]) -> Vec<usize> {
+        let marker = self.break_op.filter(|i| ops.get(i + 1).is_some_and(|op| op.is("EMC")));
+        marker.map(|i| vec![i, i + 1]).unwrap_or_default()
+    }
+
     /// Whether it reads left to right along the page's x axis (most text; a page drawn
     /// turned a quarter, as landscape pages often are, isn't).
     pub(crate) fn upright(&self) -> bool {
@@ -598,6 +604,8 @@ fn text_lines_in(
                 soft_break: s.soft_break,
                 hard_break: s.hard_break,
                 soft_gap: s.soft_gap,
+                row_width: s.row_width,
+                break_op: s.break_op,
                 edited: s.edited,
                 decor: s.decor.clone(),
                 marks: s.marks.clone(),
@@ -721,6 +729,8 @@ fn add_shown(lines: &mut Vec<TextLine>, last: &mut Option<Pen>, s: Shown, stream
             soft_break: s.soft_break,
             hard_break: s.hard_break,
             soft_gap: s.soft_gap,
+            row_width: s.row_width,
+            break_op: s.break_op,
             edited: s.edited,
             decor: Vec::new(),
             marks: Vec::new(),

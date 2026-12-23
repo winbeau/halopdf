@@ -468,7 +468,13 @@ pub(crate) fn row_break(c: char) -> bool {
 /// one because the next word did not fit, rather than because of a newline; the number is how
 /// many separator characters stood where that wrap fell (0 for a Chinese/Japanese word split,
 /// which has no space of its own; meaningless when the bool is false).
+#[cfg(test)]
 pub(super) fn wrap(text: &str, width: f64, advance: impl Fn(&str) -> f64) -> Vec<(String, bool, usize)> {
+    wrap_indented(text, (width, width), advance)
+}
+
+/// [`wrap`] where the first row after a `\n` has a width of its own, `first`.
+pub(super) fn wrap_indented(text: &str, (first, width): (f64, f64), advance: impl Fn(&str) -> f64) -> Vec<(String, bool, usize)> {
     let mut out = Vec::new();
     for row in text.split('\n') {
         let mut line = String::new();
@@ -490,7 +496,7 @@ pub(super) fn wrap(text: &str, width: f64, advance: impl Fn(&str) -> f64) -> Vec
             for (i, piece) in crate::linebreak::pieces(word).into_iter().enumerate() {
                 let candidate = if i == 0 { format!("{line}{spaces}{piece}") } else { format!("{line}{piece}") };
                 // A row holding only the spaces that indent it doesn't wrap before its first word.
-                if line.chars().any(|c| c != ' ') && advance(&candidate) > width {
+                if line.chars().any(|c| c != ' ') && advance(&candidate) > if soft { width } else { first } {
                     out.push((std::mem::take(&mut line), soft, wrap_gap));
                     soft = true;
                     // A mid-word piece (i > 0) had no separator of its own; the first piece of a
