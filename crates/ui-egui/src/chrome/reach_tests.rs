@@ -48,7 +48,7 @@ fn ribbon(tab: RibbonTabId) -> egui::Id {
 pub(super) fn keep_ribbon(ctx: &egui::Context, tab: RibbonTabId, controls: Option<Arc<Recorded>>) {
     let targets: Vec<String> = controls.iter().flat_map(|controls| controls.elements.iter().filter_map(target)).collect();
     ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(ribbon(tab)).extend(targets));
-    let bound = |element: &Element| Some((element.command.clone().filter(|_| element.part.is_none())?, element.rect.center()));
+    let bound = |element: &Element| Some((element.command.clone()?, element.rect.center()));
     if let Some(controls) = controls {
         let places: Vec<(CommandRef, egui::Pos2)> = controls.elements.iter().filter_map(bound).collect();
         ctx.data_mut(|data| data.insert_temp(places_id(), places));
@@ -140,13 +140,16 @@ fn reachable() -> BTreeSet<(String, String)> {
 #[test]
 fn every_button_of_the_ribbon_says_its_key() {
     let mut h = harness();
-    let mut checked = BTreeSet::new();
+    let (mut checked, mut keyless) = (BTreeSet::new(), BTreeSet::new());
     for (tab, name) in RibbonTabId::ALWAYS {
         h.state_mut().0.ribbon_tab = tab;
         h.run_steps(4);
         let places = h.ctx.data(|data| data.get_temp::<Vec<(CommandRef, egui::Pos2)>>(places_id())).unwrap_or_default();
         for (command, at) in places {
-            let Some(chord) = craft::ui::runtime::commands::chord(&h.ctx, &command) else { continue };
+            let Some(chord) = craft::ui::runtime::commands::chord(&h.ctx, &command) else {
+                keyless.insert(command.key());
+                continue;
+            };
             let keys = with_chord("", &chord, Platform::of_egui(h.ctx.os())).trim().to_owned();
             h.hover_at(at);
             h.run_steps(40);
@@ -158,7 +161,7 @@ fn every_button_of_the_ribbon_says_its_key() {
             h.run_steps(20);
         }
     }
-    assert!(checked.len() >= 8, "buttons with a key: {checked:?}");
+    assert!(checked.len() >= 8, "buttons with a key: {checked:?}, without: {keyless:?}");
 }
 
 #[test]

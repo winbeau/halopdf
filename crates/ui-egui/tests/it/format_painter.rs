@@ -172,7 +172,9 @@ fn added_text_is_painted_too() {
     press(&mut h, PAINTER);
     let p = at(&h, (200.0, 45.0, 12.0), 0.8, 0.0);
     clicks(&mut h, p, 1);
-    assert_eq!((added(&h).size, added(&h).bold, depth(&h), painting(&h)), (16.0, true, steps + 1, false));
+    // In the very font of the page the format is from, which is bold by itself.
+    let bold = h.state().session.docs()[0].text_lines(0).iter().find(|line| line.text.contains("heavy")).unwrap().font.clone();
+    assert_eq!((added(&h).size, added(&h).font_resource, depth(&h), painting(&h)), (16.0, Some(bold), steps + 1, false));
     assert!(h.state().views[0].session.content.draft.is_none(), "it doesn't open for typing");
 }
 
@@ -314,13 +316,13 @@ fn the_pane_has_what_the_ribbon_has_not() {
     let mut h = harness();
     let p = at(&h, ROWS_AT, 1.0, 0.0);
     clicks(&mut h, p, 1);
-    assert!(h.query_by_label("Spacing and scale").is_none());
+    assert!(h.query_all_by_label("Spacing and scale").next().is_none());
     for group in ["Font settings", "Paragraph settings"] {
         press(&mut h, group);
-        assert!(h.query_by_label("Spacing and scale").is_some(), "{group}");
+        assert!(h.query_all_by_label("Spacing and scale").next().is_some(), "{group}");
         assert!(h.state().views[0].session.line_editor.is_some(), "{group}: the text stays open");
     }
-    let pane = h.get_by_label("Spacing and scale").rect().left() - 4.0;
+    let pane = h.query_all_by_label("Spacing and scale").next().unwrap().rect().left() - 4.0;
     let numbers: Vec<(String, egui::Rect)> =
         h.query_all_by_role(Role::SpinButton).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect();
     let own: Vec<&str> =
@@ -384,7 +386,8 @@ fn what_left_the_pane_works_from_the_ribbon() {
     wait_until(&mut h, "the installed fonts", |app| !app.installed_fonts_pending());
     h.run_steps(4);
     clicks(&mut h, field.right_center() - egui::vec2(8.0, 0.0), 1);
-    let times = options(&h).into_iter().find(|(name, _)| name == "Times").expect("a standard font");
+    let listed = options(&h);
+    let times = listed.iter().find(|(name, _)| name == "Times").unwrap_or_else(|| panic!("a standard font: {listed:?}")).clone();
     clicks(&mut h, times.1.center(), 1);
     assert_eq!(font(&h).as_deref(), Some("Times"));
 }
@@ -399,8 +402,9 @@ fn lists_that_do_not_work_yet_are_not_offered() {
     for name in ["Bulleted list", "Numbered list", "Planned"] {
         assert!(h.query_by_label(name).is_none(), "{name}");
     }
-    h.state_mut().quick_tool = QuickTool::AddText;
+    assert!(h.execute("edit.text"));
     h.run_steps(4);
+    assert_eq!(h.state().quick_tool, QuickTool::AddText);
     let numbers = h.query_all_by_role(Role::SpinButton).filter_map(|n| n.accesskit_node().label()).filter(|name| name.contains("spacing")).count();
     assert_eq!(numbers, 1, "added text has the space between its letters alone");
 }

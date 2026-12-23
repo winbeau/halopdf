@@ -360,12 +360,12 @@ pub(super) fn why_off(target: &Target, control: FormatControl) -> Option<String>
     reasons(target).into_iter().rev().find(|(off, _)| *off == control).map(|(_, why)| why)
 }
 
-/// `component`, whose tooltip is `tip`, off for `reason` when there is one.
+/// `component`, whose tooltip is `tip`, off for `reason` when there is one, which the tooltip says below that.
 fn gated<P: Props>(component: P, tip: &str, reason: Option<&str>) -> P {
-    let tip = TooltipSpec::new(tip.to_owned());
+    let spec = TooltipSpec::new(tip.to_owned());
     match reason {
-        Some(why) => component.enabled(false).tooltip(tip.disabled_text(why.to_owned())),
-        None => component.tooltip(tip),
+        Some(why) => component.enabled(false).tooltip(spec.disabled_text(format!("{tip}\n{why}"))),
+        None => component.tooltip(spec),
     }
 }
 

@@ -151,15 +151,21 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
     click_at(&mut h, text, Button::Primary);
     h.run_steps(4);
     let names = ["Line spacing", "Paragraph spacing", "Horizontal scale", "Character spacing"];
+    // The pane is what reaches to the splitter beside it.
+    let edge = |h: &App| {
+        let section = h.query_all_by_label("Spacing and scale").next().expect("the section shows").rect();
+        let beside = h.query_all_by_role(Role::Splitter).map(|n| n.rect()).filter(|r| r.left() > section.left() && r.height() > 300.0);
+        (section, beside.min_by(|a, b| a.left().total_cmp(&b.left())).expect("a splitter beside the pane").center())
+    };
     let mut widths = Vec::new();
     for narrow in [false, true] {
-        let pane = h.get_by_role_and_label(Role::Pane, "Edit a PDF").rect();
+        let (section, at) = edge(&h);
         if narrow {
-            let edge = egui::pos2(pane.right() + 1.5, pane.center().y);
-            drag_between(&mut h, edge, egui::pos2(pane.left() + 10.0, edge.y), 8, Modifiers::NONE, Button::Primary);
+            drag_between(&mut h, at, egui::pos2(section.left(), at.y), 8, Modifiers::NONE, Button::Primary);
             h.run_steps(6);
         }
-        let pane = h.get_by_role_and_label(Role::Pane, "Edit a PDF").rect();
+        let (section, at) = edge(&h);
+        let pane = egui::Rect::from_x_y_ranges(section.left() - 20.0..=at.x, 160.0..=890.0);
         widths.push(pane.width());
         for name in names {
             let field = h.get_by_role_and_label(Role::SpinButton, name).rect();
@@ -167,7 +173,7 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
         }
         // Nothing of the pane is cut off by its edge.
         let over: Vec<_> = h
-            .query_all_by(|n| n.label().is_some() && n.role() != Role::Pane)
+            .query_all_by(|n| n.label().is_some())
             .filter(|n| pane.shrink(1.0).contains(n.rect().left_center()) && n.rect().right() > pane.right() + 0.5)
             .map(|n| (n.accesskit_node().label(), n.rect()))
             .collect();
