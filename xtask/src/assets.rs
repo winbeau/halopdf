@@ -342,6 +342,18 @@ pub fn fetch_files(m: &Manifest, dir: &Path, files: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// Those of `files` that `dir` hasn't got as ATTRIBUTION.toml has them: not there, or with another content.
+pub fn missing_files<'a>(m: &'a Manifest, dir: &Path, files: &[&str]) -> Result<Vec<&'a Fetched>> {
+    let mut missing = Vec::new();
+    for file in files {
+        let entry = m.fetched.iter().find(|f| f.file == *file).with_context(|| format!("{file} is not in ATTRIBUTION.toml"))?;
+        if !std::fs::read(dir.join(file)).is_ok_and(|bytes| sha256_hex(&bytes) == entry.sha256) {
+            missing.push(entry);
+        }
+    }
+    Ok(missing)
+}
+
 fn fetch_verified(url: &str, path: &Path, sha256: &str) -> Result<()> {
     if std::fs::read(path).is_ok_and(|b| sha256_hex(&b) == sha256) {
         return Ok(());
@@ -427,7 +439,7 @@ pub fn render_markdown(m: &Manifest) -> String {
         );
     }
     s.push_str(&format!(
-        "\n## Downloaded at build time ({})\n\nFonts are fetched by `cargo xtask demo-pdf` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality` into `target/scan-fonts/`, OCR models by `cargo xtask models` into `assets/models/`; each is verified by SHA-256 and never committed.\n\n| File | Title | Author | Licence | Source | Used for |\n|---|---|---|---|---|---|\n",
+        "\n## Downloaded at build time ({})\n\nFonts are fetched by `cargo xtask demo-pdf` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality --fetch` into `target/scan-fonts/`, OCR models by `cargo xtask models` into `assets/models/`; each is verified by SHA-256 and never committed.\n\n| File | Title | Author | Licence | Source | Used for |\n|---|---|---|---|---|---|\n",
         m.fetched.len()
     ));
     for f in &m.fetched {

@@ -47,12 +47,12 @@
 
 ## 画质评测
 
-`cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [borrowed] [--out 文件夹]`
+`cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [borrowed] [--out 文件夹] [--fonts 文件夹] [--fetch]`
 
 它自己画样张：用真字体印一行字，加上模糊、JPEG 压缩，或者屏幕的彩边。然后识别、改一个词、保存，再和“直接用新词印出来的同一页”比较。误差是改完的页面和标准答案之差，除以改之前和标准答案之差：0 是完全一样，1 是等于没改。每个样张还会重开保存的文件、改回去、再撤销，并核对文字（包括空格）。
 
 - 任何一项比记录差 0.02 以上，或者诱饵行变了一个像素，命令就失败。
-- 只能在 macOS 上跑，因为前五组用系统自带的字体。`borrowed` 组用的 7 个 OFL 字体登记在 `ATTRIBUTION.toml`，第一次运行时取到 `target/scan-fonts/`，只在本机用，不分发。
+- 只能在 macOS 上跑，因为前五组用系统自带的字体。`borrowed` 组用的 7 个 OFL 字体登记在 `ATTRIBUTION.toml`，只在本机用，不分发。命令只用本机已有的：默认在 `target/scan-fonts/`，或用 `--fonts` 指定文件夹。缺了会列出缺哪几个并失败；只有加 `--fetch` 才下载，下载后核对 SHA-256。
 - **T2 换渲染库、W3 换图像库、改动 `scan_text` 之前和之后各跑一次。** 换库后数值整体变了，先看图判断好坏，再决定改记录还是改代码。
 
 **电脑上有同款字体**（2026-12-22，dev 构建；时间是打开、改字、保存合计）
