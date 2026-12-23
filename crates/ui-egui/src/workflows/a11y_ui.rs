@@ -14,7 +14,7 @@ use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{Bind, CollectionEvent, Entry, Outcome as _, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
 use craft::ui::dialog::{Alert, DialogId, DialogResult, DialogStack, HostedAlert, StackDialog, dialog_id};
 use craft::ui::display::{Picture, PictureSize, Shade, Text};
-use craft::ui::layout_components::Stack;
+use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow, RowInk, ThumbAspect, ThumbSize};
 use craft::ui::menu::Menu;
 use craft::ui::notices::{Notice, NoticeAction, NoticeIcon};
@@ -152,8 +152,11 @@ fn options_dialog(fields: &mut DialogFields, pages: usize, current: usize) -> Pa
     params.push(
         Param::custom("rules.all", tl!("Rules"), |ui, fields, _| {
             let keys = shown_rule_keys(fields);
-            let all = Button::new(tl!("Select All")).show(ui);
-            let none = Button::new(tl!("Clear All")).show(ui);
+            let mut buttons = None;
+            Row::new().show(ui, |ui, _| {
+                buttons = Some((Button::new(tl!("Select All")).show(ui), Button::new(tl!("Clear All")).show(ui)));
+            });
+            let Some((all, none)) = buttons else { return ui.response() };
             if all.response().clicked() {
                 for key in &keys {
                     fields.set(key.clone(), true);

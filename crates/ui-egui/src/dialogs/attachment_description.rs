@@ -37,6 +37,7 @@ impl HaloPdfApp {
                     Param::new("description", tl!("Description"), ParamKind::text(description.clone())),
                 ],
             )
+            .ok_label(tl!("Save").into())
             .values(Bind::bound(fields))
         });
         let id: DialogId = self.dialogs.open(dialog);

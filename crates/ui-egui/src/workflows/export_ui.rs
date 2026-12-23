@@ -112,7 +112,7 @@ fn params(kind: ExportKind, count: usize, current: usize) -> Vec<Param> {
                     (id.to_string(), Label::from(label))
                 })
                 .collect();
-            rows.push(Param::new("format", tl!("Format"), ParamKind::choice(formats, Some("png".into()))));
+            rows.push(Param::new("format", tl!("Format"), ParamKind::radio(formats, Some("png".into()))).options_in_row());
             rows.push(
                 Param::new("quality", tl!("Quality"), ParamKind::range(10.0, 100.0, f64::from(DEFAULT_QUALITY), SliderScale::Linear))
                     .decimals(0)
@@ -170,6 +170,7 @@ pub(crate) fn open(app: &mut HaloPdfApp, ctx: &egui::Context, kind: ExportKind) 
             .values(Bind::bound(fields))
             .ok_label(tl!("Export").into())
             .ok_enabled(usable)
+            .ok_reason(tl!("No pages selected").into())
             .footer_note(note)
     });
     crate::dialogs::host::open(app, dialog);

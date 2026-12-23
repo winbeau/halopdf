@@ -133,8 +133,7 @@ fn note(key: &str, text: impl AsRef<str>) -> Param {
 
 /// A small muted line under the control above it.
 fn aside(key: &str, text: impl AsRef<str>) -> Param {
-    let text = lbl(text);
-    Param::custom(key, Label::default(), move |ui, _, _| Text::new(text.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui))
+    Param::note(key, lbl(text))
 }
 
 /// What is wrong with the controls above it.
@@ -144,10 +143,7 @@ fn fault(key: &str, text: impl AsRef<str>) -> Param {
 
 /// What to know about the control above it, under that control.
 fn alert(key: &str, tone: Tone, text: impl AsRef<str>) -> Param {
-    let text = lbl(text);
-    Param::custom(key, Label::default(), move |ui, _, _| {
-        Notice::new(tone, text.clone()).layout(NoticeLayout::Inline).announce(Politeness::Polite).show(ui).response
-    })
+    Param::alert(key, tone, lbl(text))
 }
 
 fn unit_kind(unit: Unit) -> UnitKind {

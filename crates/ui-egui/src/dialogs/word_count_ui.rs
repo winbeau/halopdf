@@ -26,6 +26,7 @@ use halopdf_engine::{
     word_count::{self, Options, Report},
 };
 
+use super::cards::{card, cards};
 use crate::HaloPdfApp;
 
 /// What the dialog counted for: a change in any part starts a new count.
@@ -124,50 +125,61 @@ impl StackDialog for WordCountDialog {
                 Text::new(error.clone()).show(ui);
                 return true;
             }
-            Checkbox::new(Bind::bound(&mut o.current_page)).label(tl!("Current page only").to_string()).show(ui);
-            Checkbox::new(Bind::bound(&mut o.options.exclude_tables)).label(tl!("Exclude tagged tables").to_string()).show(ui);
-            Checkbox::new(Bind::bound(&mut o.options.exclude_code)).label(tl!("Exclude tagged code blocks").to_string()).show(ui);
-            Checkbox::new(Bind::bound(&mut o.options.exclude_images)).label(tl!("Exclude image/OCR text").to_string()).show(ui);
-            Text::new(
-                tl!("Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text.").to_string(),
-            )
-            .role(TypeRole::Caption)
-            .shade(Shade::Muted)
-            .show(ui);
-            match shown {
-                Some(Ok(report)) => {
-                    for (label, value) in [
-                        (tl!("Words"), report.total.words),
-                        (tl!("Characters"), report.total.characters),
-                        (tl!("Characters without spaces"), report.total.characters_without_spaces),
-                        (tl!("Pages counted"), report.pages.len()),
-                    ] {
-                        let value = value.to_string();
-                        Field::new(label.to_string()).value(value.clone()).show(ui, |ui, _| {
-                            Text::new(value.clone()).show(ui);
-                        });
-                    }
-                    if report.pages_without_text > 0 {
-                        Text::new(tl!("Some pages contain no countable text. Scanned images need OCR first.").to_string()).show(ui);
-                    }
-                    if report.unclassified_structure {
-                        Text::new(tl!("Some content could not be classified safely and was kept in the count.").to_string()).show(ui);
-                    }
-                }
-                Some(Err(error)) => {
-                    Notice::new(Tone::Bad, error.clone()).layout(NoticeLayout::Inline).show(ui);
-                }
-                None => {
-                    Row::new().show(ui, |ui, _| {
-                        Spinner::new().show(ui);
-                        let n = done.load(Ordering::Relaxed);
-                        Text::new(crate::i18n::fmt(tl!("Counting words… {n} pages read"), &[("n", &n.to_string())])).show(ui);
-                    });
-                }
-            }
+            cards(ui, tl!("Word count"), |ui| {
+                // The figures first, as Word shows them; then what counts.
+                card(ui, tl!("Word count"), |ui| figures(ui, shown.as_ref(), done));
+                card(ui, tl!("Options"), |ui| {
+                    Checkbox::new(Bind::bound(&mut o.current_page)).label(tl!("Current page only")).show(ui);
+                    Checkbox::new(Bind::bound(&mut o.options.exclude_tables)).label(tl!("Exclude tagged tables")).show(ui);
+                    Checkbox::new(Bind::bound(&mut o.options.exclude_code)).label(tl!("Exclude tagged code blocks")).show(ui);
+                    Checkbox::new(Bind::bound(&mut o.options.exclude_images)).label(tl!("Exclude image/OCR text")).show(ui);
+                });
+            });
+            Text::new(tl!("Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text."))
+                .role(TypeRole::Caption)
+                .shade(Shade::Muted)
+                .show(ui);
             true
         });
         out.closed.map(|_| DialogResult::Cancel)
+    }
+}
+
+/// What the count found, why it can't count, or how far it is.
+fn figures(ui: &mut Ui, shown: Option<&Result<Report, String>>, done: &AtomicUsize) {
+    let row = |ui: &mut Ui, label: &'static str, value: usize| {
+        let value = value.to_string();
+        Field::new(label).value(value.clone()).show(ui, |ui, _| {
+            Text::new(value.clone()).show(ui);
+        });
+    };
+    match shown {
+        Some(Ok(report)) => {
+            row(ui, tl!("Pages counted"), report.pages.len());
+            row(ui, tl!("Words"), report.total.words);
+            row(ui, tl!("Characters"), report.total.characters);
+            row(ui, tl!("Characters without spaces"), report.total.characters_without_spaces);
+            if report.pages_without_text > 0 {
+                Notice::new(Tone::Warn, tl!("Some pages contain no countable text. Scanned images need OCR first."))
+                    .layout(NoticeLayout::Inline)
+                    .show(ui);
+            }
+            if report.unclassified_structure {
+                Notice::new(Tone::Info, tl!("Some content could not be classified safely and was kept in the count."))
+                    .layout(NoticeLayout::Inline)
+                    .show(ui);
+            }
+        }
+        Some(Err(error)) => {
+            Notice::new(Tone::Bad, error.clone()).layout(NoticeLayout::Inline).show(ui);
+        }
+        None => {
+            Row::new().show(ui, |ui, _| {
+                Spinner::new().show(ui);
+                let n = done.load(Ordering::Relaxed);
+                Text::new(crate::i18n::fmt(tl!("Counting words… {n} pages read"), &[("n", &n.to_string())])).show(ui);
+            });
+        }
     }
 }
 

@@ -17,6 +17,8 @@ use crate::side_panels::{PanelId, set_panel_visible};
 const LEVELS: usize = 4;
 /// The dialog's key: its result is found by it.
 const KEY: &str = "bookmarks-from-text-styles";
+/// How much of a style's text its entry quotes, in characters: enough to know it by, on a line that fits the dialog.
+const SAMPLE: usize = 16;
 /// The id of the "no style" entry of a level's select.
 const NONE: &str = "none";
 
@@ -133,7 +135,7 @@ fn style_label(u: &TextStyleUse) -> String {
         s.push_str(tl!("italic"));
     }
     let lines = if u.lines == 1 { tl!("1 line").to_string() } else { crate::i18n::fmt(tl!("{n} lines"), &[("n", &u.lines.to_string())]) };
-    let sample: String = u.sample.chars().take(40).collect();
+    let sample: String = u.sample.chars().take(SAMPLE).collect();
     let more = if sample.chars().count() < u.sample.chars().count() { "…" } else { "" };
     format!("{s} · “{sample}{more}” ({lines})")
 }

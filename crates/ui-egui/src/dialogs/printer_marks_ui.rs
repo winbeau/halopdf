@@ -111,7 +111,8 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
         ("page_info", tl!("Page information")),
     ];
     let mut rows = vec![
-        Param::custom("all", "", move |ui, fields, _| {
+        Param::card("card.marks"),
+        Param::custom("all", tl!("Marks"), move |ui, fields, _| {
             let mut d = PrinterMarksDraft::default();
             d.read(fields, k);
             let out = Checkbox::new(Bind::given(d.all())).label(tl!("All marks")).show(ui);
@@ -121,25 +122,19 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
             }
             out.response
         })
-        .companions(MARKS)
-        .full_width(),
+        .companions(MARKS),
     ];
-    // Production sets the marks three to a line, then two: Trim, Bleed and Registration, then Colour bars and Page
-    // information.
-    rows.extend(marks.iter().enumerate().map(|(at, (key, label))| {
-        let row = Param::new(*key, *label, ParamKind::bool(true));
-        if matches!(at, 1 | 2 | 4) { row.beside_previous() } else { row }
-    }));
+    rows.extend(marks.iter().map(|(key, label)| Param::new(*key, *label, ParamKind::bool(true))));
     rows.push(Param::number("line_weight", tl!("Line weight"), 0.25, 0.25, 2).bounds(Some(0.1), Some(4.0)).unit(unit_kind(Unit::Points)));
     rows.push(Param::new("make_room", tl!("Widen the page to make room"), ParamKind::bool(true)));
     rows.push(
         Param::number("room", tl!("Room on each side"), 36.0 * k, 1.0 * k, 2)
             .bounds(Some(0.0), Some(PrinterMarks::MAX_ROOM * k))
             .unit(unit_kind(unit))
-            .enabled_when("make_room", true)
-            .beside_previous(),
+            .enabled_when("make_room", true),
     );
-    rows.push(Param::read_only_text("trim_note", "", tl!("The trim box is kept where it is, so the printed page cuts the same.")).full_width());
+    rows.push(Param::note("trim_note", tl!("The trim box is kept where it is, so the printed page cuts the same.")));
+    rows.push(Param::card("card.pages"));
     rows.push(PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo));
     rows
 }
@@ -161,6 +156,7 @@ impl HaloPdfApp {
                 .values(Bind::bound(fields))
                 .ok_label(Label::from(tl!("Add")))
                 .ok_enabled(ready)
+                .ok_reason(tl!("Choose the marks to add.").into())
         });
         crate::dialogs::host::open(self, dialog);
     }

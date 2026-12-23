@@ -13,9 +13,10 @@ use super::words::ParamWords;
 use crate::buttons::{Button, ToggleButton};
 use crate::choice::{Checkbox, Radio, RadioGroup, Swatch};
 use crate::contract::{
-    Bind, BodyCx, CanvasGesture, CaptionColumn, Entry, FieldLayout, Gap, LabelScheme, NoValue, Outcome, Pad, Props as _, Remember as _, Sampler as _,
-    Show as _, ShowContainer as _, SideLabel, Sizing, TooltipSpec, clicked,
+    Bind, BodyCx, CanvasGesture, Entry, FieldLayout, Gap, NoValue, Outcome, Props as _, Remember as _, Sampler as _, Show as _, ShowContainer as _,
+    SideLabel, Sizing, TooltipSpec, clicked,
 };
+use crate::dialog::dialog_card;
 use crate::display::Text;
 use crate::form::{Field, FieldGroup, SliderField, SliderFieldLayout};
 
@@ -33,7 +34,6 @@ use crate::value_drag::{AngleDial, PointPicker, SliderScale};
 use craft_behavior::{EditEvent, IconId, Mixed, NumberCodec, decimals_for_step};
 use craft_host::PickRequest;
 
-use crate::style::SurfaceKind;
 use craft_theme::Srgba;
 use egui::{Id, Response, Ui};
 use std::collections::BTreeMap;
@@ -141,7 +141,7 @@ pub struct ParamRows<'a> {
     patterns: Option<&'a PresetSource<'a, String>>,
     preview_colors: &'a [(String, Srgba)],
     sliders: SliderFieldLayout,
-    labels: Option<LabelScheme>,
+    document: bool,
     heading: Option<Label>,
     joined: bool,
 }
@@ -159,7 +159,7 @@ impl<'a> ParamRows<'a> {
             patterns: None,
             preview_colors: &[],
             sliders: SliderFieldLayout::Inline,
-            labels: None,
+            document: false,
             heading: None,
             joined: false,
         }
@@ -171,8 +171,8 @@ impl<'a> ParamRows<'a> {
         self
     }
 
-    /// The heading the rows stand under, when the host shows one. In a `LabelScheme::Inline` form a radio row of the
-    /// same name leaves its caption out, as production's Pages to Print options follow their heading.
+    /// The heading the rows stand under, when the host shows one. In a [`document`](ParamRows::document) dialog a radio
+    /// row of the same name leaves its caption out.
     pub fn heading(mut self, heading: impl Into<Label>) -> Self {
         self.heading = Some(heading.into());
         self
@@ -219,16 +219,16 @@ impl<'a> ParamRows<'a> {
         self
     }
 
-    /// How the rows' captions sit: a document dialog's `LabelScheme::Inline`, in which the option groups (sections)
-    /// are also shaded. Without it the group's scheme comes from its surroundings.
-    pub fn labels(mut self, scheme: LabelScheme) -> Self {
-        self.labels = Some(scheme);
+    /// The rows of a document dialog: the sections stand on grey cards under bold headings, all captions in one column;
+    /// a radio row's caption stands beside its options; a range row is as long as a text field; and decimals show whole.
+    pub fn document(mut self, on: bool) -> Self {
+        self.document = on;
         self
     }
 
     /// Shows the rows across the width offered.
     pub fn show(self, ui: &mut Ui) -> ParamRowsOutput {
-        let ParamRows { label, params, mut fields, mut seed, read_only, canvas, patterns, preview_colors, sliders, labels, heading, joined } = self;
+        let ParamRows { label, params, mut fields, mut seed, read_only, canvas, patterns, preview_colors, sliders, document, heading, joined } = self;
         let env = Env::of(ui);
         let words = env.words::<ParamWords>();
         let units = env.units();
@@ -236,17 +236,15 @@ impl<'a> ParamRows<'a> {
         let mut pass = Pass::new(&words, &units, patterns, canvas);
         pass.previews = preview_colors;
         pass.sliders = sliders;
-        pass.shaded = labels == Some(LabelScheme::Inline);
+        pass.document = document;
         pass.heading = heading.map(|heading| plain(&heading).as_str().to_owned());
         let mut changed = false;
         let mut values = None;
         let mut edited = Vec::new();
         let mut group = |ui: &mut Ui| {
             let group = FieldGroup::new(label.clone());
-            let group = match labels {
-                Some(scheme) => group.labels(scheme),
-                None => group,
-            };
+            // Between cards the gap is the cards', between plain rows the rows'.
+            let group = if document && params.iter().any(|param| matches!(param.kind, ParamKind::Section)) { group.gap(Gap::Stack) } else { group };
             let group = if joined { group.joined() } else { group };
             group.show(ui, |ui, cx| {
                 let before = match fields.reborrow().read(cx) {
@@ -332,8 +330,8 @@ struct Pass<'p> {
     previews: &'p [(String, Srgba)],
     /// How range rows arrange their slider and number field (`ParamRows::sliders`).
     sliders: SliderFieldLayout,
-    /// The option groups are shaded: a card under each section's rows (`ParamRows::labels`).
-    shaded: bool,
+    /// The rows are a document dialog's (`ParamRows::document`).
+    document: bool,
     /// The heading the rows stand under (`ParamRows::heading`).
     heading: Option<String>,
 }
@@ -361,16 +359,6 @@ impl Line<'_> {
             return;
         }
         let mut field = Field::new(self.name.clone()).id_salt(self.key).enabled(self.enabled);
-        // In a document dialog a custom row is a group of controls (page range options, say): its name heads it, unless
-        // the captions share a column ([`CaptionColumn`]), where it stands beside the group as every caption does.
-        let env = Env::of(ui);
-        let view = env.view();
-        if matches!(self.param.kind, ParamKind::Custom(_))
-            && view.get::<LabelScheme>() == LabelScheme::Inline
-            && !view.get::<CaptionColumn>().shared()
-        {
-            field = field.layout(FieldLayout::Above);
-        }
         if self.compact {
             field = field.sizing(Sizing::Content);
         }
@@ -418,7 +406,7 @@ impl<'p> Pass<'p> {
             canvas,
             previews: &[],
             sliders: SliderFieldLayout::Inline,
-            shaded: false,
+            document: false,
             heading: None,
         }
     }
@@ -477,18 +465,28 @@ impl<'p> Pass<'p> {
     fn rows(&mut self, ui: &mut Ui, params: &[Param]) {
         let is_section = |param: &Param| matches!(param.kind, ParamKind::Section);
         let first = params.iter().position(is_section).unwrap_or(params.len());
-        self.section_rows(ui, &params[..first]);
+        if self.document && first < params.len() {
+            // Cards all the way down: the rows before the first heading have one of their own.
+            if params[..first].iter().any(|param| param.visible(&self.work)) {
+                dialog_card(ui, |ui, _| self.card_rows(ui, &params[..first]));
+            }
+        } else {
+            self.section_rows(ui, &params[..first]);
+        }
         let mut rest = &params[first..];
         while let Some((head, tail)) = rest.split_first() {
             let end = tail.iter().position(is_section).unwrap_or(tail.len());
             let (body, after) = tail.split_at(end);
             if head.visible(&self.work) {
-                let outer = self.heading.replace(plain(&head.label).as_str().to_owned());
-                if self.shaded {
-                    // A document dialog's option group: a caption over its rows on a card.
-                    Section::fixed(plain(&head.label)).id_salt(head.key.as_str()).strength(HeaderStrength::Caption).show(ui, |ui, _| {
-                        Stack::new().fill_width().surface(SurfaceKind::Raised).pad(Pad::Control).show(ui, |ui, _| {
-                            self.section_rows(ui, body);
+                let named = plain(&head.label);
+                let outer = std::mem::replace(&mut self.heading, Some(named.as_str().to_owned()).filter(|name| !name.is_empty()));
+                if self.document && named.as_str().is_empty() {
+                    // A card with no heading: its rows' captions say enough.
+                    dialog_card(ui, |ui, _| self.card_rows(ui, body));
+                } else if self.document {
+                    dialog_card(ui, |ui, _| {
+                        Section::fixed(plain(&head.label)).id_salt(head.key.as_str()).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| {
+                            self.card_rows(ui, body);
                         });
                     });
                 } else {
@@ -500,6 +498,11 @@ impl<'p> Pass<'p> {
             }
             rest = after;
         }
+    }
+
+    /// The rows of one card, at the distance the rows of a plain form have.
+    fn card_rows(&mut self, ui: &mut Ui, params: &[Param]) {
+        Stack::new().fill_width().gap(Gap::Row).show(ui, |ui, _| self.section_rows(ui, params));
     }
 
     /// Shows `params` in order. A row marked [`Param::beside_next`] pairs with the row after it; the rows marked
@@ -614,7 +617,9 @@ impl<'p> Pass<'p> {
         let short = options.short_slider();
         let mut show = |ui: &mut Ui| {
             let mut slider = SliderField::new(line.name.clone(), Bind::given(value), range.clone()).scale(scale).layout(layout);
-            if short {
+            if self.document {
+                slider = slider.field_length(true).field_sizing(Sizing::Content);
+            } else if short {
                 slider = slider.short(true).field_sizing(Sizing::Content);
             }
             if let Some(places) = places {
@@ -639,7 +644,7 @@ impl<'p> Pass<'p> {
         match layout {
             SliderFieldLayout::Stacked => show(ui),
             // A short row is as wide as its content, as a row in a shared line is.
-            _ if short => Line { compact: true, name: line.name.clone(), ..*line }.show(ui, show),
+            _ if short || self.document => Line { compact: true, name: line.name.clone(), ..*line }.show(ui, show),
             _ => line.show(ui, show),
         }
     }
@@ -678,7 +683,7 @@ impl<'p> Pass<'p> {
     fn number(&mut self, ui: &mut Ui, line: &Line<'_>, range: Option<RangeInclusive<f64>>, step: f64, decimals: u32) {
         let value = self.work.number(line.key).unwrap_or(0.0);
         line.show(ui, |ui| {
-            let mut field = line.scalar_field(self.units, value, decimals, self.shaded).step(step);
+            let mut field = line.scalar_field(self.units, value, decimals, self.document).step(step);
             if let Some(range) = range.clone() {
                 field = field.range(range);
             }
@@ -704,7 +709,7 @@ impl<'p> Pass<'p> {
         let unit_name = self.words.unit.clone();
         if choices.is_shared() {
             line.show(ui, |ui| {
-                let mut field = number_field(self.units, line.name.clone(), Some(base / factor), *decimals, Some(chosen.kind), self.shaded)
+                let mut field = number_field(self.units, line.name.clone(), Some(base / factor), *decimals, Some(chosen.kind), self.document)
                     .step(*step / factor)
                     .id_salt("field");
                 if let Some(range) = range.clone() {
@@ -887,33 +892,19 @@ impl<'p> Pass<'p> {
     }
 
     /// A radio row is its own section: the title shows the row's name once, and the group it names follows. A row with
-    /// [`options_in_row`](Param::options_in_row) has no title and stands its options side by side.
+    /// [`options_in_row`](Param::options_in_row) has no title and stands its options side by side. In a document dialog
+    /// the caption stands beside the options, as every caption beside its control, and is left out under a heading of the
+    /// same name.
     fn radio_options(&mut self, ui: &mut Ui, line: &Line<'_>, options: &[(String, Label)]) {
-        let inline = Env::of(ui).view().get::<LabelScheme>() == LabelScheme::Inline;
-        if line.param.option().captioned_options() {
-            let in_row = line.param.option().options_in_row();
+        let in_row = line.param.option().options_in_row();
+        let headed = self.document && self.heading.as_deref() == Some(plain(&line.name).as_str());
+        let stacked = line.param.option().stacked_options();
+        if line.param.option().captioned_options() || (self.document && !headed && !stacked) {
             line.show(ui, |ui| self.radio_group(ui, line, options, in_row));
             return;
         }
-        if line.param.option().options_in_row() {
-            self.radio_group(ui, line, options, true);
-            return;
-        }
-        if line.param.option().stacked_options() {
-            self.radio_group(ui, line, options, false);
-            return;
-        }
-        // A document dialog sets the caption and its options on one line, as production's do; the caption is left out
-        // under a heading of the same name.
-        if inline {
-            // The caption is a field's, so it sits on the options' line, centred on them, with the colon every other
-            // caption has.
-            let caption = self.heading.as_deref() != Some(plain(&line.name).as_str());
-            if caption {
-                Field::new(line.name.clone()).id_salt(line.key).sizing(Sizing::Content).show(ui, |ui, _| self.radio_group(ui, line, options, true));
-            } else {
-                Row::new().wrap(true).show(ui, |ui, _| self.radio_group(ui, line, options, true));
-            }
+        if in_row || stacked || headed {
+            self.radio_group(ui, line, options, in_row);
             return;
         }
         Section::fixed(line.name.clone()).strength(HeaderStrength::Caption).id_salt(line.key).show(ui, |ui, _| {
@@ -1187,7 +1178,7 @@ impl<'p> Pass<'p> {
                     }
                     None => {}
                 }
-                let field = line.scalar_field(self.units, last, decimals, self.shaded).range(range.clone());
+                let field = line.scalar_field(self.units, last, decimals, self.document).range(range.clone());
                 let field = field.id_salt("field").enabled(self.work.number(line.key).is_some());
                 let shown = field.show(ui);
                 self.alert(shown.out_of_range);
@@ -1202,8 +1193,7 @@ impl<'p> Pass<'p> {
         let ParamKind::Custom(row) = &line.param.kind else { return };
         let mut context = CustomContext::new(line.name.clone(), self.canvas);
         // In a document dialog a group under a heading of the same name shows no caption of its own, as a radio row's.
-        let inline = Env::of(ui).view().get::<LabelScheme>() == LabelScheme::Inline;
-        let headed = inline && self.heading.as_deref() == Some(plain(&line.name).as_str());
+        let headed = self.document && self.heading.as_deref() == Some(plain(&line.name).as_str());
         let line = &Line { bare: line.bare || headed, name: line.name.clone(), ..*line };
         line.show_body(ui, |ui| {
             let _ = row.draw(ui, &mut self.work, &mut context);

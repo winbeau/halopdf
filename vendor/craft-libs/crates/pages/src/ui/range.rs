@@ -9,8 +9,8 @@ use craft_behavior::{Codec, NotAValue, NumberCodec};
 use craft_ui::buttons::IconButton;
 use craft_ui::choice::{Radio, RadioGroup};
 use craft_ui::contract::{
-    Bind, EditResponse, Entry, FieldLayout, LabelKind, LabelScheme, NoValue, Outcome, Pattern, Props as _, Show as _, ShowContainer as _, SideLabel,
-    Sizing, Trigger, Validity,
+    Bind, EditResponse, Entry, FieldLayout, LabelKind, NoValue, Outcome, Pattern, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing,
+    Trigger, Validity,
 };
 use craft_ui::display::Text;
 use craft_ui::form::Field;
@@ -252,9 +252,6 @@ pub enum PageRangeChoices {
     /// All pages, Selected pages and From and To, with no Subset (its own row, [`PageRangeOptions::subset_select`],
     /// stands elsewhere in the dialog).
     SelectedFromTo,
-    /// Acrobat's rows on one line, as production's Background and Watermark dialogs show them: All pages, Pages from
-    /// and to, then the Subset, with no page count after the range.
-    Line,
 }
 
 impl PageRangeChoices {
@@ -270,12 +267,7 @@ impl PageRangeChoices {
 
     /// Whether the rows end with the Subset list.
     fn subset(self) -> bool {
-        matches!(self, PageRangeChoices::Acrobat | PageRangeChoices::Current | PageRangeChoices::Selection | PageRangeChoices::Line)
-    }
-
-    /// Whether every option stands on one line.
-    fn line(self) -> bool {
-        self == PageRangeChoices::Line
+        matches!(self, PageRangeChoices::Acrobat | PageRangeChoices::Current | PageRangeChoices::Selection)
     }
 }
 
@@ -367,73 +359,54 @@ impl PageRangeOptions {
         let current_page = Label::from(words.current_page.fill(&[("page", page.as_str())]));
         let mut from = None;
         let mut to = None;
-        // A document dialog (`LabelScheme::Inline`) shows the options as production does: one wrapping line, the subset
-        // at its end. Elsewhere the radio buttons stack and the subset is a row of its own.
-        let inline = env.view().get::<LabelScheme>() == LabelScheme::Inline;
         let entries = [
             Entry::new(Subset::All, words.all_in_range.clone()),
             Entry::new(Subset::Even, words.even_only.clone()),
             Entry::new(Subset::Odd, words.odd_only.clone()),
         ];
         let mut subset = None;
-        // One line ([`PageRangeChoices::Line`]): the subset ends the line in a document dialog and elsewhere, and the
-        // range shows no page count.
-        let line = choices.line();
-        let subset_inline = inline || line;
-        let mut pick_subset = |ui: &mut Ui| {
-            let picked = Select::new(words.subset.clone(), Bind::given(range.subset), &entries).sizing(Sizing::Content).show(ui);
-            if let Some(chosen) = picked.value().copied() {
-                subset = Some(chosen);
-            }
-        };
-        let group = RadioGroup::new(label, Bind::given(range.scope)).show(ui, |ui, cx| {
-            let mut body = |ui: &mut Ui| {
-                cx.labelled(ui, "all", words.all_pages.clone(), after.clone(), Radio::new(PageScope::All));
-                if choices.current() {
-                    cx.labelled(ui, "current", current_page.clone(), after.clone(), Radio::new(PageScope::Current));
-                }
-                if choices.selection() {
-                    cx.labelled(ui, "selection", words.selection.clone(), after.clone(), Radio::new(PageScope::Selection));
-                }
-                // Two themed fields don't fit beside the radio in a narrow panel: "to" and its field wrap together. One
-                // line keeps them on it, as production's does: the dialog takes the line's width.
-                Row::new().wrap(!line).show(ui, |ui, _| {
-                    cx.labelled(ui, "range", words.pages_from.clone(), after.clone(), Radio::new(PageScope::Range));
-                    let field = |label: &Label, shown: usize| {
-                        // As wide as the document's last page number, three digits at least: a page field holds a
-                        // few digits, and a cell-wide one stretches the line, and with it the dialog, for nothing.
-                        // `whole` still takes a number past the document to its last page.
-                        NumberField::new(label.clone(), Bind::given(Some(shown as f64)))
-                            .codec(numbers.clone())
-                            .range(1.0..=last.max(100) as f64)
-                            .sizing(Sizing::Content)
-                            .enabled(range.scope == PageScope::Range)
-                    };
-                    from = whole(&field(&words.pages_from, shown_from).show(ui).edit, shown_from);
-                    Row::new().show(ui, |ui, _| {
-                        Text::new(words.to.clone()).show(ui);
-                        to = whole(&field(&words.to, shown_to).show(ui).edit, shown_to);
-                        if inline && !line {
+        let mut scope = None;
+        let shown = Stack::new().show(ui, |ui, _| {
+            let group = RadioGroup::new(label.clone(), Bind::given(range.scope)).show(ui, |ui, cx| {
+                Stack::new().show(ui, |ui, _| {
+                    cx.labelled(ui, "all", words.all_pages.clone(), after.clone(), Radio::new(PageScope::All));
+                    if choices.current() {
+                        cx.labelled(ui, "current", current_page.clone(), after.clone(), Radio::new(PageScope::Current));
+                    }
+                    if choices.selection() {
+                        cx.labelled(ui, "selection", words.selection.clone(), after.clone(), Radio::new(PageScope::Selection));
+                    }
+                    // Two themed fields don't fit beside the radio in a narrow panel: "to" and its field wrap together.
+                    Row::new().wrap(true).show(ui, |ui, _| {
+                        cx.labelled(ui, "range", words.pages_from.clone(), after.clone(), Radio::new(PageScope::Range));
+                        let field = |label: &Label, shown: usize| {
+                            // As wide as the document's last page number, three digits at least: a page field holds a
+                            // few digits, and a cell-wide one stretches the line, and with it the dialog, for nothing.
+                            // `whole` still takes a number past the document to its last page.
+                            NumberField::new(label.clone(), Bind::given(Some(shown as f64)))
+                                .codec(numbers.clone())
+                                .range(1.0..=last.max(100) as f64)
+                                .sizing(Sizing::Content)
+                                .enabled(range.scope == PageScope::Range)
+                        };
+                        from = whole(&field(&words.pages_from, shown_from).show(ui).edit, shown_from);
+                        Row::new().show(ui, |ui, _| {
+                            Text::new(words.to.clone()).show(ui);
+                            to = whole(&field(&words.to, shown_to).show(ui).edit, shown_to);
                             let count = env.format().integer(last as u64);
                             Text::new(words.of_count.fill(&[("count", count.as_str())])).show(ui);
-                        }
-                    });
-                    if subset_inline && choices.subset() {
-                        Row::new().show(ui, |ui, _| {
-                            Text::new(words.subset.clone()).show(ui);
-                            pick_subset(ui);
                         });
-                    }
+                    });
                 });
-            };
-            // The radio buttons stack, in a document dialog as elsewhere: production's Pages group is a column.
-            if line {
-                Row::new().show(ui, |ui, _| body(ui));
-            } else {
-                Stack::new().show(ui, |ui, _| body(ui));
+            });
+            scope = group.output.value().copied();
+            // The list says by itself what it does, so it stands under the options with no caption of its own.
+            if choices.subset() {
+                let picked = Select::new(words.subset.clone(), Bind::given(range.subset), &entries).show(ui);
+                subset = picked.value().copied();
             }
         });
-        if let Some(scope) = group.output.value().copied() {
+        if let Some(scope) = scope {
             next.scope = scope;
         }
         if let Some(value) = from {
@@ -443,12 +416,9 @@ impl PageRangeOptions {
         if let Some(value) = to {
             next.to = Some(value);
         }
-        if choices.subset() && !subset_inline {
-            Field::new(words.subset.clone()).show(ui, |ui, _| pick_subset(ui));
-        }
         if let Some(chosen) = subset {
             next.subset = chosen;
         }
-        PageRangeOptionsOutput { response: group.output.response.clone(), changed: (next != range).then_some(next) }
+        PageRangeOptionsOutput { response: shown.output, changed: (next != range).then_some(next) }
     }
 }

@@ -16,6 +16,7 @@ use craft::ui::display::Text;
 use craft::ui::layout_components::Stack;
 use craft::ui::list::ListRow;
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamTab, SharedRows};
+use craft::ui::runtime::env::Label;
 use craft::ui::table::Table;
 use halopdf_engine::optimize::{
     Compatibility, Compression, ImageSettings, MonoCompression, MonoSettings, Preset, QUALITIES, Settings, SpaceCategory, SpaceUse,
@@ -350,7 +351,7 @@ fn image_rows(block: &str, defaults: &ImageSettings) -> Vec<Param> {
         Param::new(
             key(block, COMPRESSION),
             tl!("Compression"),
-            choice(options.iter().map(|(id, l)| (id.to_string(), l.to_string())).collect(), "jpeg"),
+            ParamKind::radio(options.iter().map(|(id, l)| (id.to_string(), Label::from(l.to_string()))).collect(), Some("jpeg".into())),
         ),
         Param::new(
             key(block, QUALITY),
@@ -371,7 +372,7 @@ fn mono_rows(defaults: &MonoSettings) -> Vec<Param> {
         Param::new(
             key(MONO, COMPRESSION),
             tl!("Compression"),
-            choice(options.iter().map(|(id, l)| (id.to_string(), l.to_string())).collect(), "ccitt"),
+            ParamKind::radio(options.iter().map(|(id, l)| (id.to_string(), Label::from(l.to_string()))).collect(), Some("ccitt".into())),
         ),
     ]
 }
@@ -409,7 +410,11 @@ fn build_optimizer(fields: &mut DialogFields) -> ParamDialog<'_> {
         .map(|c| (c.name().to_string(), if c == Compatibility::Retain { tl!("Retain existing").to_string() } else { format!("PDF {}", c.name()) }))
         .collect();
     let shared = vec![
-        Param::new(PRESET, tl!("Settings"), choice(preset.iter().map(|(id, l)| (id.to_string(), l.to_string())).collect(), "standard")),
+        Param::new(
+            PRESET,
+            tl!("Settings"),
+            ParamKind::radio(preset.iter().map(|(id, l)| (id.to_string(), Label::from(l.to_string()))).collect(), Some("standard".into())),
+        ),
         Param::new(COMPATIBILITY, tl!("Compatibility"), choice(compatibility, Compatibility::Retain.name())),
     ];
     // One tab per kind of image, so no tab runs taller than the dialog; fragments merge across all of them.
@@ -428,6 +433,7 @@ fn build_optimizer(fields: &mut DialogFields) -> ParamDialog<'_> {
         .shared_rows(SharedRows::Above)
         .extra_buttons(vec![(AUDIT_ACTION.to_string(), tl!("Audit space usage…").into())])
         .footer_note(tl!("Each image is measured where pages draw it; an image is replaced only if the result is smaller."))
+        .ok_label(tl!("Optimize").into())
         .values(Bind::bound(fields))
 }
 
@@ -539,7 +545,10 @@ pub(crate) fn open_space_audit(app: &mut HaloPdfApp, ctx: &egui::Context, from_o
     let key = if from_optimizer { OPTIMIZER_AUDIT_KEY } else { SPACE_AUDIT_KEY };
     let (rows, pending) = (app.space_audit.clone(), app.space_audit_pending.clone());
     let dialog = HostedParamDialog::new(ctx, key, DialogFields::new(), move |fields| {
-        ParamDialog::new(key, tl!("Space Audit"), vec![audit_row(rows.clone(), pending.clone())]).read_only(true).values(Bind::bound(fields))
+        ParamDialog::new(key, tl!("Space Audit"), vec![audit_row(rows.clone(), pending.clone())])
+            .read_only(true)
+            .ok_label(tl!("Close").into())
+            .values(Bind::bound(fields))
     });
     if from_optimizer {
         crate::dialogs::host::open_over(app, dialog.instance(AUDIT_INSTANCE));

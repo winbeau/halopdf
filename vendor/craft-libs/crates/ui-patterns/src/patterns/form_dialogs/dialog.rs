@@ -13,16 +13,18 @@ use super::preview::{PagerStep, PaneOverlay, PanePager, PreviewPane, PreviewStat
 use super::rows::{ParamRows, ParamRowsOutput};
 
 use crate::contract::{
-    Bind, BodyCx, CanvasGesture, CollectionEvent, Gap, NoValue, Outcome, Remember as _, Sampler as _, SaveKey, Show as _, ShowCollection as _,
-    ShowContainer as _,
+    Bind, BodyCx, CanvasGesture, CollectionEvent, Entry, Gap, NoValue, Outcome, Pages, Remember as _, Sampler as _, SaveKey, Show as _,
+    ShowCollection as _, ShowContainer as _,
 };
 
 use crate::dialog::{
-    Alert, ButtonPlace, Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, FooterHooks, HeldAnswer, HeldOk, StackDialog, dialog_id,
+    Alert, ButtonPlace, Dialog, DialogId, DialogResult, DialogStack, FieldRefusal, FooterHooks, HeldAnswer, HeldOk, StackDialog, dialog_card,
+    dialog_id,
 };
 
+use crate::choice::Segmented;
 use crate::display::{Shade, Text};
-use crate::form::SliderFieldLayout;
+use crate::form::{FieldGroup, SliderFieldLayout};
 use crate::layout::RowAlign;
 use crate::layout_components::{Row, Stack};
 use crate::notices::{Notice, NoticeLayout};
@@ -40,7 +42,6 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 
-use crate::contract::{CaptionColumn, LabelScheme};
 use craft_theme::Srgba;
 use craft_theme::variant::Tone;
 use egui::{Context, Pos2, Rect, Response, Ui};
@@ -75,8 +76,10 @@ pub enum ParamLayout {
     /// Preview check box at their start: PhotoCraft's filter dialogs. The other rows keep the form's label and control
     /// columns.
     Stacked,
-    /// A document dialog, as production's: the captions at the row start with their control right after them, the
-    /// option groups shaded, the preview pane under the rows and the buttons across the foot.
+    /// A document dialog, as Word for Mac's: the captions end in one column with the controls lined up after it, the
+    /// option groups on grey cards, tabs as a row of segments over a card that keeps the size of the largest tab, the
+    /// preview beside the rows, and the buttons across the foot under a small line that says what OK does or why it is
+    /// disabled.
     Document,
 }
 
@@ -92,11 +95,6 @@ impl ParamLayout {
             ParamLayout::Stacked => SliderFieldLayout::Stacked,
             ParamLayout::Beside | ParamLayout::Below | ParamLayout::Document => SliderFieldLayout::Inline,
         }
-    }
-
-    /// The label scheme the rows take, when the layout sets one.
-    fn labels(self) -> Option<LabelScheme> {
-        (self == ParamLayout::Document).then_some(LabelScheme::Inline)
     }
 }
 
@@ -319,7 +317,8 @@ pub struct ParamDialog<'a> {
     /// Whether OK can be pressed; Enter does nothing while it cannot.
     #[prop]
     ok_enabled: bool,
-    /// Why OK is disabled: the tooltip of the disabled button.
+    /// Why OK is disabled: the tooltip of the disabled button and, in a document dialog, the line under the rows in place
+    /// of the footer note.
     #[prop]
     ok_reason: Option<Label>,
     /// The accepting button's label when it is not OK.
@@ -351,12 +350,6 @@ pub struct ParamDialog<'a> {
     /// How the rows, the preview pane and the buttons are arranged.
     #[prop]
     layout: Option<ParamLayout>,
-    /// In a document dialog ([`ParamLayout::Document`]), the captions share one column at the row start and the
-    /// controls line up after it, a group of controls (a custom row) with its caption beside it rather than over it:
-    /// production's Rotate Pages (Direction:, Pages: and Rotate: in a column). Off by default: each caption is as
-    /// wide as its text, and a group row's caption heads it ([`CaptionColumn`]).
-    #[prop]
-    caption_column: bool,
     /// Whether the title row has a close action.
     #[prop]
     closable: bool,
@@ -404,7 +397,8 @@ pub struct ParamDialog<'a> {
     /// owned inputs.
     #[prop]
     patterns: Option<PresetSource<'a, String>>,
-    /// A muted line at the footer's start edge, left of the buttons (a file size estimate, say).
+    /// A muted line at the footer's start edge, left of the buttons (a file size estimate, say); in a document dialog it
+    /// stands under the rows, over the buttons, so it does not widen the dialog.
     #[prop(into)]
     footer_note: Option<Label>,
     /// A section under the rows that only reads the values (a monitor note).
@@ -489,7 +483,6 @@ impl<'a> ParamDialog<'a> {
             collection_body: false,
             reset_to: None,
             layout: None,
-            caption_column: false,
             closable: true,
             close_unchanged: false,
             previews: false,
@@ -605,7 +598,6 @@ impl<'a> ParamDialog<'a> {
             collection_body,
             reset_to,
             layout,
-            caption_column,
             closable,
             close_unchanged,
             previews,
@@ -692,7 +684,12 @@ impl<'a> ParamDialog<'a> {
         if !extra_buttons.is_empty() {
             form = form.extra_buttons(extra_buttons.iter().map(|(_, label)| FooterButton::new(label.clone(), DialogRole::Other)));
         }
-        if let Some(note) = footer_note {
+        let document = layout == ParamLayout::Document;
+        form = form.document(document);
+        if let Some(note) = footer_note.clone().filter(|_| document) {
+            form = form.note(note);
+        }
+        if let Some(note) = footer_note.filter(|_| !document) {
             form = form.footer_extra(move |ui| {
                 Text::new(note.clone()).shade(Shade::Muted).show(ui);
             });
@@ -725,10 +722,7 @@ impl<'a> ParamDialog<'a> {
             patterns: patterns.as_ref(),
             preview_colors: &preview_colors,
             sliders: layout.sliders(),
-            // A tabbed document dialog (Document Properties) is an aligned form: no colons, one caption column, the
-            // controls filling the rest of the row.
-            labels: if layout == ParamLayout::Document && !tabs.is_empty() { Some(LabelScheme::Inspector) } else { layout.labels() },
-            caption_column: caption_column && layout == ParamLayout::Document,
+            document,
             canvas,
             read_only,
         };
@@ -1029,10 +1023,8 @@ struct DialogRows<'p> {
     patterns: Option<&'p PresetSource<'p, String>>,
     preview_colors: &'p [(String, Srgba)],
     sliders: SliderFieldLayout,
-    /// The label scheme the layout sets for the rows.
-    labels: Option<LabelScheme>,
-    /// The rows' captions share one column ([`ParamDialog::caption_column`]).
-    caption_column: bool,
+    /// The dialog is a document dialog ([`ParamLayout::Document`]).
+    document: bool,
     canvas: Option<egui::Id>,
     /// The dialog shows values only.
     read_only: bool,
@@ -1044,24 +1036,13 @@ impl DialogRows<'_> {
         let mut rows = ParamRows::new(label.clone(), params, Bind::bound(values))
             .preview_colors(self.preview_colors)
             .sliders(self.sliders)
+            .document(self.document)
             .read_only(self.read_only || read_only);
         if let Some(source) = self.patterns {
             rows = rows.patterns(source);
         }
-        if let Some(scheme) = self.labels {
-            rows = rows.labels(scheme);
-        }
         if let Some(canvas) = self.canvas {
             rows = rows.canvas(canvas);
-        }
-        if self.caption_column {
-            return crate::runtime::env::with_env(
-                ui,
-                |scope| {
-                    scope.values.set(CaptionColumn::SHARED);
-                },
-                |ui| rows.show(ui),
-            );
         }
         rows.show(ui)
     }
@@ -1072,6 +1053,9 @@ impl DialogRows<'_> {
         let (title, shared, tabs) = (self.title, self.shared, self.tabs);
         if tabs.is_empty() {
             return Some(self.group(ui, title, shared, false, values));
+        }
+        if self.document {
+            return self.document_tabs(ui, shown, values);
         }
         let mut out = None;
         if self.place == SharedRows::Above && !shared.is_empty() {
@@ -1101,6 +1085,61 @@ impl DialogRows<'_> {
             merge_rows(&mut out, self.group(ui, title, shared, false, values));
         }
         out
+    }
+}
+
+/// The rows of a tabbed document dialog: the shared rows on a card, a centred row of segments that names the tabs, and
+/// the shown tab's rows, as wide and as tall as the largest tab, so the dialog keeps its size from one to another.
+impl DialogRows<'_> {
+    fn document_tabs(&self, ui: &mut Ui, shown: &mut usize, values: &mut DialogFields) -> Option<ParamRowsOutput> {
+        let mut out = None;
+        let entries: Vec<Entry<usize>> = self.tabs.iter().enumerate().map(|(at, tab)| Entry::new(at, tab.title.clone())).collect();
+        let places: Vec<usize> = (0..self.tabs.len()).collect();
+        FieldGroup::new(self.title.clone()).gap(Gap::Stack).show(ui, |ui, _| {
+            out = None;
+            let shared = |ui: &mut Ui, values: &mut DialogFields, out: &mut Option<ParamRowsOutput>| {
+                if let Some(rows) = self.card(ui, self.title, self.shared, false, values) {
+                    merge_rows(out, rows);
+                }
+            };
+            if self.place == SharedRows::Above {
+                shared(ui, values, &mut out);
+            }
+            if entries.len() > 1 {
+                Row::new().id_salt("tabs").fill_width().align(RowAlign::Center).show(ui, |ui, _| {
+                    Segmented::new(self.title.clone(), Bind::bound(&mut *shown), &entries).show(ui);
+                });
+            }
+            let current = (*shown).min(places.len().saturating_sub(1));
+            Pages::new("tab", &places, &current).show(ui, |ui, at| {
+                let Some(tab) = self.tabs.get(*at) else { return };
+                Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| {
+                    if let Some(note) = tab.note.as_ref().filter(|_| tab.read_only) {
+                        Notice::new(Tone::Info, note.clone()).layout(NoticeLayout::Inline).show(ui);
+                    }
+                    // The tabs that do not show are measured only: what they report is nobody's.
+                    let rows = self.card(ui, &tab.title, &tab.params, tab.read_only, values);
+                    if let Some(rows) = rows.filter(|_| *at == current) {
+                        merge_rows(&mut out, rows);
+                    }
+                });
+            });
+            if self.place == SharedRows::Below {
+                shared(ui, values, &mut out);
+            }
+        });
+        out
+    }
+
+    /// The rows `params` on a card, or on the cards their sections make; `None` without any.
+    fn card(&self, ui: &mut Ui, label: &Label, params: &[Param], read_only: bool, values: &mut DialogFields) -> Option<ParamRowsOutput> {
+        if params.is_empty() {
+            return None;
+        }
+        if params.iter().any(|param| matches!(param.kind, ParamKind::Section)) {
+            return Some(self.group(ui, label, params, read_only, values));
+        }
+        dialog_card(ui, |ui, _| self.group(ui, label, params, read_only, values))
     }
 }
 

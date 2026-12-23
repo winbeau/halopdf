@@ -6,12 +6,10 @@
 
 use std::path::PathBuf;
 
-use craft::theme::variant::Tone;
 use craft::ui::contract::{Bind, Show as _};
 use craft::ui::dialog::dialog_id;
-use craft::ui::display::{Shade, Text};
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
-use halopdf_engine::DocId;
+use halopdf_engine::{DocId, RenameError};
 
 use crate::HaloPdfApp;
 use crate::editing::SaveTarget;
@@ -52,6 +50,35 @@ impl Drop for Pending {
     }
 }
 
+/// Why a name can't be used, in the user's language.
+fn refused_name(error: &RenameError) -> String {
+    let fmt = crate::i18n::fmt;
+    match error {
+        RenameError::Empty => tl!("Type a name.").to_owned(),
+        RenameError::Exists(name) => fmt(tl!("a file named {name} already exists in that folder"), &[("name", name)]),
+        RenameError::Invalid(why) => {
+            // The engine's sentence, whole or round what it names.
+            const AROUND: [&str; 4] = [
+                "a file name can't contain {n}",
+                "{n} is a name Windows reserves for a device",
+                "a file name can be at most {n} bytes",
+                "the full path would be over this system's limit of {n} characters: use a shorter name",
+            ];
+            let whole = crate::i18n::t(why);
+            if whole != why {
+                return whole.to_owned();
+            }
+            let said = AROUND.into_iter().find_map(|sentence| {
+                let (before, after) = sentence.split_once("{n}")?;
+                let named = why.strip_prefix(before)?.strip_suffix(after)?;
+                Some(fmt(crate::i18n::t(sentence), &[("n", named)]))
+            });
+            said.unwrap_or_else(|| why.clone())
+        }
+        other => other.to_string(),
+    }
+}
+
 /// What the dialog shows about the document it renames, fixed when it opens.
 struct RenameFacts {
     /// The file's path now.
@@ -70,33 +97,25 @@ impl RenameFacts {
         let check = halopdf_engine::rename_target(&self.path, &typed);
         let ready = matches!(check, Ok(Some(_)));
         let (line, refused) = match &check {
-            Err(e) => (Some(e.to_string()), true),
+            Err(e) => (Some(refused_name(e)), true),
             Ok(Some(target)) => (target.file_name().map(|n| n.to_string_lossy().into_owned()), false),
             Ok(None) => (None, false),
         };
         let unsaved = self.unsaved;
         let title = crate::i18n::fmt(tl!("Rename “{name}”"), &[("name", &self.current)]);
         let ok = if unsaved { tl!("Save and Rename") } else { tl!("Rename") };
-        let params = vec![Param::new("name", tl!("File name"), ParamKind::text("")).hint(tl!("File name")).full_width().select_on_focus()];
-        let reason = line.clone().filter(|_| refused);
-        let mut dialog =
-            ParamDialog::new(KEY, title, params).values(Bind::bound(fields)).ok_label(ok.into()).ok_enabled(ready).below(move |ui, _| {
-                match &line {
-                    Some(line) if refused => {
-                        Text::new(line.clone()).tone(Tone::Bad).show(ui);
-                    }
-                    Some(line) => {
-                        Text::new(line.clone()).shade(Shade::Muted).show(ui);
-                    }
-                    None => {}
-                }
-                if unsaved {
-                    Text::new(tl!("This document has unsaved changes. They are saved first, then the file is renamed.")).show(ui);
-                }
-            });
-        if let Some(reason) = reason {
-            dialog = dialog.ok_reason(reason.into());
+        let mut params = vec![Param::new("name", tl!("File name"), ParamKind::text("")).hint(tl!("File name")).select_on_focus()];
+        if unsaved {
+            params.push(Param::note("unsaved", tl!("This document has unsaved changes. They are saved first, then the file is renamed.")));
         }
+        let reason = line.clone().filter(|_| refused);
+        let mut dialog = ParamDialog::new(KEY, title, params).values(Bind::bound(fields)).ok_label(ok.into()).ok_enabled(ready);
+        // The new file name, or why the typed one can't be used.
+        dialog = match (reason, line) {
+            (Some(reason), _) => dialog.ok_reason(reason.into()),
+            (None, Some(name)) => dialog.footer_note(name),
+            (None, None) => dialog,
+        };
         dialog
     }
 }

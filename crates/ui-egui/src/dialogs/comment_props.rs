@@ -319,7 +319,8 @@ fn comment_props_dialog<'b>(
     let dialog = PropertiesDialog::new(KEY, title, vec![appearance, general, review], Bind::bound(fields))
         .shared(shared)
         .shared_rows(SharedRows::Below)
-        .into_param_dialog();
+        .into_param_dialog()
+        .ok_label(tl!("Apply").into());
     if selected > 1 {
         let n = selected.to_string();
         dialog.title_note(crate::i18n::fmt(tl!("Changes here apply to all {n} selected comments"), &[("n", &n)]))

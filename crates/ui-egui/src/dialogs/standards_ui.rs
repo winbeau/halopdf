@@ -2,17 +2,20 @@
 //! fixing what can be fixed (Save as PDF/A).
 
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Entry, Show as _, ShowCollection as _, ShowContainer as _, WordSetCx as _};
+use craft::ui::choice::{Radio, RadioGroup};
+use craft::ui::contract::{Bind, Gap, Show as _, ShowCollection as _, ShowContainer as _, WordSetCx as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::display::{Shade, Text};
 use craft::ui::form::Field;
+use craft::ui::layout_components::Row;
 use craft::ui::list::{Finding, Findings, FindingsList, FindingsSummary, FindingsWords, Severity};
 use craft::ui::patterns::form_dialogs::FormDialog;
-use craft::ui::pickers::Select;
 use craft::ui::sections::{DialogRole, FooterButton};
+use craft::ui::style::TypeRole;
 use egui::Ui;
 use halopdf_engine::pdfa::{Issue, Level};
 
+use super::cards::{card, cards};
 use crate::HaloPdfApp;
 
 /// The dialog's remembered choice: the level.
@@ -154,26 +157,38 @@ impl StackDialog for PdfaDialog {
             .alt_resets(false)
             .extra_buttons([FooterButton::new(tl!("Verify").to_string(), DialogRole::Other)])
             .show(ui, |ui, _, f| {
-                Text::new(crate::i18n::fmt(tl!("Declared conformance: {shown}"), &[("shown", &shown.declared)])).show(ui);
-                if let Some(label) = &shown.remove
-                    && Button::new(label.clone()).show(ui).clicks > 0
-                {
-                    *action = Some(Action::Remove);
-                }
-                if !shown.intents.is_empty() {
-                    let list = shown.intents.join(", ");
-                    Text::new(crate::i18n::fmt(tl!("Output intent: {list}"), &[("list", &list)])).shade(Shade::Muted).show(ui);
-                }
-                let levels = [Level::A2b, Level::A3b].map(|l| Entry::new(l, l.label().to_string()));
-                let caption = tl!("Conformance level:").to_string();
-                Field::new(caption.clone()).show(ui, |ui, _| {
-                    if let Some(l) = Select::new(caption.clone(), Bind::given(f.level), &levels).show(ui).value().copied() {
-                        f.level = l;
-                    }
+                cards(ui, "PDF/A", |ui| {
+                    card(ui, "PDF/A", |ui| {
+                        Field::new(tl!("Declared conformance")).show(ui, |ui, _| {
+                            Row::new().show(ui, |ui, _| {
+                                Text::new(shown.declared.clone()).show(ui);
+                                if let Some(label) = &shown.remove
+                                    && Button::new(label.clone()).show(ui).clicks > 0
+                                {
+                                    *action = Some(Action::Remove);
+                                }
+                            });
+                        });
+                        if !shown.intents.is_empty() {
+                            Field::new(tl!("Output intent")).show(ui, |ui, _| {
+                                Text::new(shown.intents.join(", ")).show(ui);
+                            });
+                        }
+                        let caption = tl!("Conformance level:").to_string();
+                        Field::new(caption.clone()).show(ui, |ui, _| {
+                            RadioGroup::new(caption.clone(), Bind::bound(&mut f.level)).show(ui, |ui, _| {
+                                Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
+                                    for level in [Level::A2b, Level::A3b] {
+                                        Radio::new(level).label(level.label()).show(ui);
+                                    }
+                                });
+                            });
+                        });
+                    });
                 });
                 match &shown.issues {
                     None => {
-                        Text::new(tl!("Verify to see what the document needs.").to_string()).shade(Shade::Muted).show(ui);
+                        Text::new(tl!("Verify to see what the document needs.")).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
                     }
                     Some(v) if v.is_empty() => {
                         Text::new(crate::i18n::fmt(

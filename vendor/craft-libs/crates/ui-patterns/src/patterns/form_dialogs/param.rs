@@ -5,12 +5,17 @@
 mod parse;
 
 use super::fields::{DialogFields, FieldValue};
+use crate::contract::{Politeness, Props as _, Show as _};
+use crate::display::{Shade, Text};
+use crate::notices::{Notice, NoticeLayout};
 use crate::patterns::blend_keys::BlendKeyEntry;
 use crate::runtime::env::{Label, UnitKind};
 use crate::runtime::requests::{ColorRequest, EyedropperRequest, ListingRequest, PathKind};
+use crate::style::TypeRole;
 use crate::value_drag::SliderScale;
 use craft_host::PickRequest;
 use craft_theme::Srgba;
+use craft_theme::variant::Tone;
 use egui::{Response, Ui};
 use std::fmt;
 use std::path::PathBuf;
@@ -785,11 +790,33 @@ impl Param {
         Self::new(key, label, ParamKind::ReadOnlyText { text: text.into() })
     }
 
+    /// A small muted line in the column of the controls, about the control above it. It has no value and no control.
+    pub fn note(key: impl Into<String>, text: impl Into<Label>) -> Self {
+        let text = text.into();
+        Self::custom(key, Label::Empty, move |ui, _, _| Text::new(text.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui))
+    }
+
+    /// What is wrong with the control above it (`Tone::Bad`), or what to know about it, in the column of the controls and
+    /// read out as it appears. It has no value and no control.
+    pub fn alert(key: impl Into<String>, tone: Tone, text: impl Into<Label>) -> Self {
+        let text = text.into();
+        Self::custom(key, Label::Empty, move |ui, _, _| {
+            Notice::new(tone, text.clone()).layout(NoticeLayout::Inline).announce(Politeness::Polite).show(ui).response
+        })
+    }
+
     /// A section heading: the label as the title of a section whose body is the rows that follow, up to the next
-    /// section. It has no value and no control.
+    /// section. It has no value and no control. In a document dialog a section is a card, and one with an empty label a
+    /// card with no heading ([`Param::card`]).
     pub fn section(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self::new(format!("section:{}", label.as_str()), label, ParamKind::Section)
+    }
+
+    /// In a document dialog, the rows that follow stand on a card of their own, up to the next section, with no heading
+    /// over them. `key` tells the cards of a dialog apart.
+    pub fn card(key: impl Into<String>) -> Self {
+        Self::new(key, Label::Empty, ParamKind::Section)
     }
 
     /// A number row with a unit menu after the field. `base` is the value in base units; the field shows

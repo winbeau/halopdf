@@ -445,7 +445,6 @@ fn recognize_dialog(fields: &mut DialogFields, count: usize, current: usize) -> 
         .ok_enabled(reason.is_none())
         .values(Bind::bound(fields));
     if let Some(why) = reason {
-        dialog = dialog.footer_note(Label::from(why.clone()));
         dialog = dialog.ok_reason(Label::from(why));
     }
     dialog

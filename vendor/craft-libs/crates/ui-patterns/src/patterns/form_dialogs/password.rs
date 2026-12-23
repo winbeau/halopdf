@@ -265,12 +265,13 @@ pub struct PasswordFields<'a> {
     error: Option<Label>,
     bare: bool,
     clearable: bool,
+    joined: bool,
 }
 
 impl<'a> PasswordFields<'a> {
     /// The masked field named `label` over `input`.
     pub fn new(label: impl Into<Label>, input: Bind<'a, String>) -> Self {
-        PasswordFields { label: label.into(), input, confirm: None, error: None, bare: false, clearable: false }
+        PasswordFields { label: label.into(), input, confirm: None, error: None, bare: false, clearable: false, joined: false }
     }
 
     /// Adds the Re-type field over `confirm`, with the mismatch help and the strength help and meter.
@@ -298,10 +299,16 @@ impl<'a> PasswordFields<'a> {
         self
     }
 
+    /// The fields keep to the label column of the group around them ([`FieldGroup::joined`]), among a dialog's other rows.
+    pub fn joined(mut self) -> Self {
+        self.joined = true;
+        self
+    }
+
     /// Shows the fields. With a confirmation field the first one takes the strength help once something is typed,
     /// else the error line; without one, the error line.
     pub fn show(self, ui: &mut Ui) -> PasswordFieldsOutput {
-        let PasswordFields { label, mut input, mut confirm, error, bare, clearable } = self;
+        let PasswordFields { label, mut input, mut confirm, error, bare, clearable, joined } = self;
         let env = Env::of(ui);
         let words = env.words::<PasswordWords>();
         let mut valid = false;
@@ -310,7 +317,8 @@ impl<'a> PasswordFields<'a> {
             let typed = bound_text(&mut input, cx);
             let retyped = confirm.as_mut().map(|confirm| bound_text(confirm, cx));
             let strength = (retyped.is_some() && !typed.is_empty()).then(|| PasswordStrength::of(&typed));
-            FieldGroup::new(words.fields.clone()).show(ui, |ui, _| {
+            let group = FieldGroup::new(words.fields.clone());
+            if joined { group.joined() } else { group }.show(ui, |ui, _| {
                 let mut field = Field::new(label.clone());
                 if bare {
                     field = field.layout(FieldLayout::Inside);

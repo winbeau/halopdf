@@ -3,14 +3,15 @@
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection};
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked};
+use craft::ui::contract::{Bind, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked};
 use craft::ui::dialog::{DialogId, dialog_id};
-use craft::ui::display::Text;
-use craft::ui::form::Field;
+use craft::ui::display::{Shade, Text};
+use craft::ui::form::{Field, FieldGroup};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::list::{List, ListRow};
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamKind, PropertiesDialog, PropertiesTab, PropertyRow};
 use craft::ui::runtime::env::Label;
+use craft::ui::style::SurfaceKind;
 use craft::ui::text::TextField;
 use edit_session::EditSession;
 use halopdf_engine::Document;
@@ -77,13 +78,16 @@ fn yes(on: bool) -> String {
     tl!(if on { "Yes" } else { "No" }).to_string()
 }
 
+/// How long the text fields are, in characters: a title or a list of keywords is longer than most values.
+const FIELD_CHARS: u16 = 42;
+
 /// A read-only row; document values and chrome labels both show "—" when empty.
 fn value(label: &str, text: String) -> PropertyRow {
     PropertyRow::value(tl!(label).to_string(), if text.is_empty() { "—".to_owned() } else { text })
 }
 
 fn text_row(key: &str, label: &str, lines: Option<usize>) -> PropertyRow {
-    let param = Param::new(key, tl!(label).to_string(), ParamKind::text(""));
+    let param = Param::new(key, tl!(label).to_string(), ParamKind::text("")).field_chars(FIELD_CHARS);
     PropertyRow::field(match lines {
         Some(lines) => param.multiline(lines),
         None => param,
@@ -149,12 +153,12 @@ fn custom_row(file_listed: usize, editable: bool, listed: Vec<(String, String)>)
         let mut text = fields.text("custom.value").unwrap_or_default().to_owned();
         let mut props = custom_pairs(fields).unwrap_or_default();
         let unlisted = fields.bool("custom.unlisted").unwrap_or(false);
-        let shown = Stack::new().show(ui, |ui, _| {
+        let shown = FieldGroup::new(tl!("Custom properties")).joined().show(ui, |ui, _| {
             Field::new(tl!("Name:").to_string()).show(ui, |ui, _| {
-                TextField::new(tl!("Name:").to_string(), Bind::bound(&mut name)).enabled(editable).show(ui);
+                TextField::new(tl!("Name:").to_string(), Bind::bound(&mut name)).width_chars(FIELD_CHARS).enabled(editable).show(ui);
             });
             Field::new(tl!("Value:").to_string()).show(ui, |ui, _| {
-                TextField::new(tl!("Value:").to_string(), Bind::bound(&mut text)).enabled(editable).show(ui);
+                TextField::new(tl!("Value:").to_string(), Bind::bound(&mut text)).width_chars(FIELD_CHARS).enabled(editable).show(ui);
             });
             // Untrimmed: a file's `/Project#20` is not `/Project`, and a typed space is refused.
             let value = text.trim().to_owned();
@@ -167,38 +171,46 @@ fn custom_row(file_listed: usize, editable: bool, listed: Vec<(String, String)>)
             let add = open && room && at.is_none() && !unlisted && !name.is_empty() && !value.is_empty();
             let update = open && !value.is_empty() && at.and_then(|n| props.get(n)).is_some_and(|(_, v)| *v != value);
             let delete = open && at.is_some();
-            Row::new().show(ui, |ui, _| {
-                if clicked(&Button::new(tl!("Add").to_string()).enabled(add).show(ui)) {
-                    props.push((name.clone(), value.clone()));
-                    name.clear();
-                    text.clear();
-                } else if clicked(&Button::new(tl!("Update").to_string()).enabled(update).show(ui)) {
-                    if let Some(entry) = at.and_then(|n| props.get_mut(n)) {
-                        entry.1 = value.clone();
+            Field::new(Label::Empty).id_salt("custom.buttons").show(ui, |ui, _| {
+                Row::new().show(ui, |ui, _| {
+                    if clicked(&Button::new(tl!("Add").to_string()).enabled(add).show(ui)) {
+                        props.push((name.clone(), value.clone()));
+                        name.clear();
+                        text.clear();
+                    } else if clicked(&Button::new(tl!("Update").to_string()).enabled(update).show(ui)) {
+                        if let Some(entry) = at.and_then(|n| props.get_mut(n)) {
+                            entry.1 = value.clone();
+                        }
+                    } else if clicked(&Button::new(tl!("Delete").to_string()).enabled(delete).show(ui)) {
+                        if let Some(n) = at.filter(|n| *n < props.len()) {
+                            props.remove(n);
+                        }
+                        name.clear();
+                        text.clear();
                     }
-                } else if clicked(&Button::new(tl!("Delete").to_string()).enabled(delete).show(ui)) {
-                    if let Some(n) = at.filter(|n| *n < props.len()) {
-                        props.remove(n);
-                    }
-                    name.clear();
-                    text.clear();
-                }
+                });
             });
-            if props.is_empty() {
-                Text::new(tl!("None").to_string()).show(ui);
-            }
             // A pick on a property fills the fields with it; values are document data. The selection is derived
             // from the typed name each pass, so it differs from it only in the pass of the pick.
             let before = props.iter().position(|(key, _)| *key == name);
             let mut selection = before.map_or_else(Selection::default, Selection::single);
-            List::new(tl!("Custom properties").to_string()).select(SelectMode::Single).selection(Bind::bound(&mut selection)).show_items(
-                ui,
-                &PropRows(props.len()),
-                &mut |&at, icx| {
-                    let (key, entry) = props.get(at).cloned().unwrap_or_default();
-                    ListRow::new(key).detail(entry).striped(icx.at % 2 == 1)
-                },
-            );
+            // The list on a well of its own, which says so while it holds nothing.
+            Stack::new().id_salt("custom.list").fill_width().surface(SurfaceKind::Well).pad(Pad::Tight).show(ui, |ui, _| {
+                if props.is_empty() {
+                    Row::new().fill_width().align(RowAlign::Center).show(ui, |ui, _| {
+                        Text::new(tl!("This document has no custom properties.")).shade(Shade::Muted).show(ui);
+                    });
+                    return;
+                }
+                List::new(tl!("Custom properties").to_string()).select(SelectMode::Single).selection(Bind::bound(&mut selection)).show_items(
+                    ui,
+                    &PropRows(props.len()),
+                    &mut |&at, icx| {
+                        let (key, entry) = props.get(at).cloned().unwrap_or_default();
+                        ListRow::new(key).detail(entry).striped(icx.at % 2 == 1)
+                    },
+                );
+            });
             if selection.lead != before
                 && let Some((key, entry)) = selection.lead.and_then(|at| props.get(at))
             {
@@ -217,6 +229,7 @@ fn custom_row(file_listed: usize, editable: bool, listed: Vec<(String, String)>)
         }
         shown.output
     })
+    .full_width()
     .companions(["custom.name", "custom.value", "custom.unlisted"])
     .opens_with(custom_json(&listed));
     PropertyRow::field(row)
@@ -250,7 +263,9 @@ impl HaloPdfApp {
         let fields = values.to_fields();
         self.props_session = Some(EditSession::new(values, context));
         let dialog = HostedParamDialog::new(ctx, PROPERTIES_KEY, fields, move |fields| {
-            PropertiesDialog::new(PROPERTIES_KEY, tl!("Document Properties").to_string(), tabs.clone(), Bind::bound(fields)).into_param_dialog()
+            PropertiesDialog::new(PROPERTIES_KEY, tl!("Document Properties").to_string(), tabs.clone(), Bind::bound(fields))
+                .into_param_dialog()
+                .ok_label(tl!("Apply").into())
         })
         .tab(tab.index())
         .held_ok();
@@ -520,12 +535,13 @@ fn font_rows(doc: &Document) -> Vec<PropertyRow> {
             if let Some(e) = &f.encoding {
                 detail.push_str(&format!(" · {e}"));
             }
+            detail.push_str(" · ");
             detail.push_str(if f.subset {
-                " · Embedded subset"
+                tl!("Embedded subset")
             } else if f.embedded {
-                " · Embedded"
+                tl_ctx!("font", "Embedded")
             } else {
-                " · Not embedded (substituted)"
+                tl!("Not embedded (substituted)")
             });
             PropertyRow::value(f.name.clone(), detail)
         })
