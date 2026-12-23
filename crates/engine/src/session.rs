@@ -24,6 +24,7 @@ mod losses;
 mod save;
 mod view;
 
+pub(crate) use editing::run_checked_edit;
 pub use losses::{RedactionLosses, RedactionLossesJob};
 
 #[derive(Default)]

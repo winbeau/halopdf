@@ -49,6 +49,29 @@ fn prepare_ocr_text_edit(
     })
 }
 
+/// Whether a change of format changes the page, and what it leaves out. `true` for any other edit.
+fn format_changes(editor: &crate::history::Editor, edit: &Edit) -> Result<(bool, Vec<halopdf_edit::FormatNote>), EditError> {
+    Ok(match edit {
+        Edit::PaintText { place, paint } => halopdf_edit::paints(&editor.cos, place.as_edit(), paint)?,
+        Edit::ClearTextFormat { place } => (halopdf_edit::clears(&editor.cos, place.as_edit())?, Vec::new()),
+        _ => (true, Vec::new()),
+    })
+}
+
+/// What covers the scan under the paragraph that `edit` gives a format, when it has one.
+fn cover_of(editor: &mut crate::history::Editor, info: &halopdf_render::DocInfo, edit: &Edit) -> halopdf_edit::BlockStyle {
+    let sampled = match edit {
+        Edit::PaintText { place, .. } => info.pages.get(place.page).and_then(|size| {
+            let blocks = editor.text_blocks(place.page).ok()?;
+            let block = blocks.get(place.block).filter(|b| b.invisible).cloned()?;
+            guard(|| scan_colours::sample(&editor.cos, size, place.page, &block)).ok().flatten()
+        }),
+        _ => None,
+    };
+    let cover = |(paper, ink)| halopdf_edit::BlockStyle { cover: Some(paper), color: Some(ink), ..Default::default() };
+    sampled.map(cover).unwrap_or_default()
+}
+
 /// Whether the edit, or any edit inside a batch, deletes pages.
 fn deletes_pages(edit: &Edit) -> bool {
     match edit {
@@ -117,6 +140,13 @@ impl Session {
         let Some(edit) = prepare_ocr_text_edit(editor, &doc.info, (&doc.scan_texts, doc.generation), edit) else {
             return Ok(None);
         };
+        // A format the text has already is no change.
+        let (changes, notes) = guard(|| format_changes(editor, &edit)).unwrap_or_else(|m| Err(EditError::Invalid(m)))?;
+        if !changes {
+            doc.edit_notices = crate::text_format::notices(notes).collect();
+            return Ok(None);
+        }
+        cx.over_scan = cover_of(editor, &doc.info, &edit);
         // Nothing to bake: leave undo history and the dirty flag alone.
         if matches!(&edit, Edit::FlattenFillSign) && !halopdf_annot::has_visible_fill_sign(&editor.cos) {
             return Ok(None);
@@ -142,6 +172,10 @@ impl Session {
         let unsupported_form = doc.xfa_form() == Some(crate::XfaForm::Unsupported);
         let editor = doc.editor.as_mut().ok_or(EditError::ReadOnly(reason))?;
         checked?;
+        if cx.nothing_changed {
+            doc.edit_notices = crate::text_format::notices(cx.format_notes).collect();
+            return Ok(None);
+        }
         // Redaction removed what its own interpreter places under the marks. The marks were drawn
         // over the page as the renderer shows it, so the renderer has the last word: on every
         // apply the edit ran, a batch's included.
@@ -209,6 +243,7 @@ impl Session {
         }
         let mut notices = edit_notices(&edit, &editor.cos, &next);
         notices.extend(xfa_removed);
+        notices.extend(crate::text_format::notices(cx.format_notes));
         // Places applied redactions left that still hold the removed text, and what became of
         // the PDF/A or PDF/UA identification in the XMP they removed: said, not silent.
         notices.extend(cx.redaction_elsewhere.filter(|e| e.total() > 0 || e.unsearched).map(EditNotice::RedactionElsewhere));

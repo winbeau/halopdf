@@ -540,6 +540,16 @@ pub enum Edit {
         /// Formatting changes (font, size, colour, alignment); default keeps the paragraph's.
         style: halopdf_edit::BlockStyle,
     },
+    /// Format painter: give letters of a paragraph the format of others.
+    PaintText {
+        place: crate::TextPlace,
+        paint: Box<halopdf_edit::TextPaint>,
+    },
+    /// Clear formatting: letters of a paragraph look as most of it does, in no colour, weight or slant of their own. Made by
+    /// [`Edit::clear_text_format`].
+    ClearTextFormat {
+        place: crate::TextPlace,
+    },
     /// Expose supported grouped source text on one page for direct editing.
     PrepareText {
         page: usize,
