@@ -150,6 +150,12 @@ fn measure(cut: &Picture, cover: &[f64], ink: [f64; 3]) -> Measured {
     Measured { ink, edge, rim, full, bare, area: found / drawn }
 }
 
+/// The colour `ink` has where the paper is white. A picture does not tell the colour of the paper from that of the light, so
+/// the paper is what is white, and the ink is as much of it as it was.
+fn on_white(ink: [f64; 3], paper: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|k| ink[k] / paper[k])
+}
+
 fn lifted(picture: &Picture, kind: Kind) -> Picture {
     Prepared::new(picture, kind).unwrap().cut(Settings::default()).unwrap()
 }
@@ -172,7 +178,7 @@ fn a_seal_comes_off_white_paper() {
     let cover = coverage(seal);
     let paper = Paper { colour: [0.985; 3], light: even, noise: 1.5, jpeg: None };
     let cut = lifted(&photograph(&cover, RED, &paper, |_, _| false), Kind::Seal);
-    check("white", &cut, &cover, RED, [4.0, 20.0, 12.0]);
+    check("white", &cut, &cover, on_white(RED, paper.colour), [2.0, 16.0, 8.0]);
     assert_eq!(outline(&cut), Outline::Round);
     // Trimmed to the ring, which is 556 pixels across.
     assert!(cut.width().abs_diff(558) <= 3 && cut.height().abs_diff(558) <= 3, "{} by {}", cut.width(), cut.height());
@@ -188,7 +194,7 @@ fn a_seal_comes_off_yellowed_paper_in_warm_light() {
         jpeg: Some(85),
     };
     let cut = lifted(&photograph(&cover, RED, &paper, |_, _| false), Kind::Seal);
-    check("yellow", &cut, &cover, RED, [8.0, 22.0, 14.0]);
+    check("yellow", &cut, &cover, on_white(RED, paper.colour), [5.0, 16.0, 10.0]);
 }
 
 /// The shadow of a hand across the seal, darker towards one corner.
@@ -202,7 +208,7 @@ fn a_shadow_across_the_seal_goes_with_the_paper() {
     let cover = coverage(seal);
     let paper = Paper { colour: [0.93, 0.92, 0.88], light: shadow, noise: 4.0, jpeg: Some(75) };
     let cut = lifted(&photograph(&cover, RED, &paper, |_, _| false), Kind::Seal);
-    check("shadow", &cut, &cover, RED, [11.0, 24.0, 16.0]);
+    check("shadow", &cut, &cover, on_white(RED, paper.colour), [6.0, 16.0, 10.0]);
 }
 
 #[test]
@@ -210,7 +216,7 @@ fn the_noise_of_a_small_jpeg_leaves_nothing_behind() {
     let cover = coverage(seal);
     let paper = Paper { colour: [0.97; 3], light: even, noise: 2.0, jpeg: Some(35) };
     let cut = lifted(&photograph(&cover, RED, &paper, |_, _| false), Kind::Seal);
-    check("jpeg", &cut, &cover, RED, [11.0, 24.0, 14.0]);
+    check("jpeg", &cut, &cover, on_white(RED, paper.colour), [7.0, 16.0, 10.0]);
 }
 
 #[test]
@@ -237,7 +243,7 @@ fn a_pen_signature_keeps_its_ink_in_a_shadow() {
     let paper = Paper { colour: [0.93, 0.91, 0.84], light: shadow, noise: 3.0, jpeg: Some(80) };
     for ink in [BLACK, [0.10, 0.18, 0.62]] {
         let cut = lifted(&photograph(&cover, ink, &paper, |_, _| false), Kind::Signature);
-        check("pen", &cut, &cover, ink, [14.0, 30.0, 18.0]);
+        check("pen", &cut, &cover, on_white(ink, paper.colour), [7.0, 22.0, 14.0]);
         assert_eq!(outline(&cut), Outline::Other);
     }
 }
@@ -293,7 +299,7 @@ fn a_seal_is_found_on_a_page_on_a_table() {
         }
     }
     let cut = lifted(&Picture::new(w as u32, h as u32, rgba).unwrap(), Kind::Seal);
-    check("page", &cut, &cover, RED, [8.0, 22.0, 14.0]);
+    check("page", &cut, &cover, on_white(RED, [0.93, 0.92, 0.88]), [3.0, 18.0, 10.0]);
 }
 
 #[test]

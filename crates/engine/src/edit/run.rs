@@ -492,7 +492,13 @@ fn run_edit_page_image(doc: &mut halopdf_cos::Document, page: usize, index: usiz
                 ai.image = new_image;
                 halopdf_edit::update_content(doc, page, added_idx, &AddedContent::Image(ai))?;
             }
-            ImageEdit::Crop(_) | ImageEdit::RemoveCrop | ImageEdit::RotateBy(_) | ImageEdit::Arrange(_) | ImageEdit::Delete | ImageEdit::Ungroup => {
+            ImageEdit::Crop(_)
+            | ImageEdit::RemoveCrop
+            | ImageEdit::RotateBy(_)
+            | ImageEdit::Arrange(_)
+            | ImageEdit::Fade(_)
+            | ImageEdit::Delete
+            | ImageEdit::Ungroup => {
                 halopdf_edit::change_image(doc, page, index, &c)?;
             }
         }
