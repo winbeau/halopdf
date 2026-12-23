@@ -2970,7 +2970,9 @@ fn replacing_text_strikes_it_and_adds_a_caret() {
     h.run_steps(3);
     assert!(h.query_by_label("Replace text, 1").is_some(), "the panel names the comment Replace text");
     assert!(h.query_by_label_contains("Insert text").is_none(), "not Insert text");
-    assert!(h.query_by_label_contains("Strikethrough").is_none(), "not Strikethrough");
+    // The ribbon has a button of that name, for the text of the page.
+    let named: Vec<_> = h.query_all_by_label_contains("Strikethrough").filter(|node| !on_ribbon(&h, node)).collect();
+    assert!(named.is_empty(), "not Strikethrough: {named:?}");
 }
 
 #[test]
