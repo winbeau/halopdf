@@ -323,6 +323,63 @@ fn every_narrow_tab_keeps_all_its_controls() {
     }
 }
 
+/// Every control that is on is reached from its tab with the Tab key and the arrows, and Enter presses it.
+#[test]
+fn the_keyboard_reaches_every_control_of_the_tabs() {
+    let mut h = harness_at(egui::vec2(1900.0, 900.0));
+    for (tab, _) in TABS {
+        ribbon_tab(&h, tab).click();
+        h.run_steps(4);
+        let on = |h: &App| -> Vec<String> { names(h).into_iter().filter(|name| !get(h, name).accesskit_node().is_disabled()).collect() };
+        let wanted = on(&h);
+        assert!(wanted.len() > 4, "{tab}: {wanted:?}");
+        ribbon_tab(&h, tab).focus();
+        h.run_steps(2);
+        let mut reached = std::collections::BTreeSet::new();
+        let focused = |h: &App| {
+            let card = card(h);
+            let node = h.query_all_by(|n| n.is_focused()).find(|n| card.contains(n.rect().center()))?;
+            Some((node.accesskit_node().role(), node.accesskit_node().label()?))
+        };
+        // Tab goes from one control to the next; in a gallery, which is one stop, the arrows go from sample to sample.
+        ribbon_tab(&h, tab).focus();
+        h.run_steps(2);
+        for _ in 0..60 {
+            h.key_press(egui::Key::Tab);
+            h.run_steps(2);
+            let Some((role, name)) = focused(&h) else {
+                // Past the last control; before the first are the buttons beside the tabs.
+                if reached.is_empty() { continue } else { break }
+            };
+            reached.insert(name);
+            if role == Role::RadioButton {
+                let mut moved = true;
+                while moved {
+                    h.key_press(egui::Key::ArrowRight);
+                    h.run_steps(2);
+                    moved = focused(&h).is_some_and(|(_, name)| reached.insert(name));
+                }
+            }
+        }
+        // The arrow of a button with a menu is no stop of its own: Down on the button opens the menu.
+        let missed: Vec<&String> = wanted.iter().filter(|name| !reached.contains(*name) && !name.starts_with("More of ")).collect();
+        assert!(missed.is_empty(), "{tab}: the keyboard does not reach {missed:?}; it reached {reached:?}");
+    }
+    ribbon_tab(&h, "Draw").click();
+    h.run_steps(4);
+    get(&h, "Rectangle").focus();
+    h.run_steps(2);
+    h.key_press(egui::Key::Enter);
+    h.run_steps(3);
+    assert_eq!(h.state().quick_tool, QuickTool::Comment(CommentTool::Rectangle));
+    get(&h, "Distance").focus();
+    h.run_steps(2);
+    h.key_press(egui::Key::ArrowDown);
+    h.run_steps(4);
+    let rows = h.query_all_by(|n| MENU_ROWS.contains(&n.role())).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>();
+    assert!(rows.iter().any(|row| row == "Perimeter"), "{rows:?}");
+}
+
 /// A pen is a drawing tool in its colour and thickness, taken in hand with one press.
 #[test]
 fn a_pen_is_taken_in_hand() {
