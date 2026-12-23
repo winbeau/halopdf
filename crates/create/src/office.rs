@@ -332,12 +332,7 @@ type Export<'a> = &'a dyn Fn(&[u8], &str) -> Result<Vec<u8>, OfficeProblem>;
 /// Convert with one of Microsoft's programs. `export` makes the PDF of a document with an extension;
 /// tests put in one that was made before.
 #[cfg(not(target_arch = "wasm32"))]
-fn with_microsoft(
-    program: Program,
-    request: &Request<'_>,
-    follow: Follow<'_>,
-    export: Export<'_>,
-) -> Result<Converted, OfficeProblem> {
+fn with_microsoft(program: Program, request: &Request<'_>, follow: Follow<'_>, export: Export<'_>) -> Result<Converted, OfficeProblem> {
     let packaged = package::is_package(request.bytes);
     let (old, new) = match program {
         Program::Word => ("doc", "docx"),
