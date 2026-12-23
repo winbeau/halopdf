@@ -1112,7 +1112,7 @@ impl DialogRows<'_> {
             }
             if entries.len() > 1 {
                 Row::new().id_salt("tabs").fill_width().align(RowAlign::Center).show(ui, |ui, _| {
-                    Segmented::new(self.title.clone(), Bind::bound(&mut *shown), &entries).show(ui);
+                    Segmented::new(self.title.clone(), Bind::bound(&mut *shown), &entries).tabs().show(ui);
                 });
             }
             let current = (*shown).min(places.len().saturating_sub(1));

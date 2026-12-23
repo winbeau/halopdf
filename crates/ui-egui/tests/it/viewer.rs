@@ -1137,7 +1137,9 @@ fn initial_view_is_edited_and_honoured_on_open() {
     h.run_steps(2);
     // The dialog's height settles a frame after it opens; egui centers from the previous size.
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Document Properties")
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Apply")
+        .click();
     h.run_steps(3);
     let s = h.state();
     let id = s.views[s.active.unwrap()].id;
@@ -1173,10 +1175,12 @@ fn initial_view_magnification_offers_25_and_100_percent() {
         h.get_by_role_and_label(Role::ListBoxOption, label).click();
         h.run_steps(2);
     }
-    /// Clicks OK, then reopens the saved file: its initial magnification, and the zoom and fit
+    /// Clicks Apply, then reopens the saved file: its initial magnification, and the zoom and fit
     /// its view opens at.
     fn save(h: &mut Harness<'static, HaloPdfApp>) -> (Magnification, f64, Fit) {
-        h.get_by_label("OK").click();
+        h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Document Properties")
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Apply")
+            .click();
         h.run_steps(3);
         let s = h.state();
         let id = s.views[s.active.unwrap()].id;
@@ -1648,7 +1652,7 @@ fn optimizer_audits_space_usage() {
     );
     h.get_by_role_and_label(egui::accesskit::Role::ListItem, "Total");
     assert_eq!(h.state().dialogs.open_dialogs().len(), 2, "the audit is open over the optimizer");
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Space Audit").get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Space Audit").get_by_role_and_label(egui::accesskit::Role::Button, "Close").click();
     h.run_steps(2);
     assert_eq!(h.state().dialogs.open_dialogs().len(), 1, "back to the optimizer");
 }
@@ -1666,9 +1670,9 @@ fn audit_space_usage_opens_the_space_audit_on_its_own() {
         "the measure finished"
     );
     h.get_by_role_and_label(egui::accesskit::Role::ListItem, "Total");
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Space Audit").get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Space Audit").get_by_role_and_label(egui::accesskit::Role::Button, "Close").click();
     h.run_steps(2);
-    assert!(h.state().dialogs.open_dialogs().is_empty(), "OK closes it");
+    assert!(h.state().dialogs.open_dialogs().is_empty(), "Close closes it");
 }
 
 #[test]
@@ -1695,7 +1699,7 @@ fn the_space_audit_never_shows_another_documents_figures() {
     assert!(h.execute("optimize.audit"));
     assert!(crate::support::step_until(&mut h, |h| !rows(h).is_empty()), "the first document's audit");
     let first = rows(&h);
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Space Audit").get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Space Audit").get_by_role_and_label(egui::accesskit::Role::Button, "Close").click();
     h.run_steps(2);
     // The other document, which has fewer pages.
     let other = 1 - h.state().active.unwrap();

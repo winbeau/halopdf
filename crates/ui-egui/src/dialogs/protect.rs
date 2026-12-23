@@ -392,14 +392,14 @@ mod tests {
         h.run_steps(2);
         type_into(h, "Type Password", password);
         type_into(h, "Re-type Password", password);
-        assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && !n.is_disabled()).is_some(), "matching passwords enable Apply");
+        assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && !n.is_disabled()).is_some(), "matching passwords enable Protect");
     }
 
     fn assert_fresh(h: &mut Harness<'static, HaloPdfApp>) {
         h.state_mut().open_protect();
         h.run_steps(2);
         assert!(
-            h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some(),
+            h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some(),
             "a reopened dialog starts with empty passwords, so Apply is disabled"
         );
     }
@@ -418,17 +418,17 @@ mod tests {
         open_and_fill(&mut h, "TopSecret123!");
         h.get_by_label("Cancel").click();
         h.run_steps(2);
-        assert!(h.query_by_label("Apply").is_none(), "Cancel closes the dialog");
+        assert!(h.query_by_label("Protect").is_none(), "Cancel closes the dialog");
         assert_fresh(&mut h);
 
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
-        assert!(h.query_by_label("Apply").is_none(), "Escape closes the dialog");
+        assert!(h.query_by_label("Protect").is_none(), "Escape closes the dialog");
 
         open_and_fill(&mut h, "AnotherSecret!");
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
-        assert!(h.query_by_label("Apply").is_none());
+        assert!(h.query_by_label("Protect").is_none());
         assert_fresh(&mut h);
     }
 }

@@ -184,7 +184,7 @@ fn the_pdf_optimizer_dialog_saves_an_optimized_copy() {
     h.run_steps(2);
     h.get_by_label("Discard document information and metadata").click();
     h.run_steps(1);
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(Role::Dialog, "PDF Optimizer").get_by_role_and_label(egui::accesskit::Role::Button, "Optimize").click();
     h.run_steps(3);
     jobs.run_all();
     h.run_steps(4);

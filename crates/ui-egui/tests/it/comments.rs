@@ -1547,7 +1547,7 @@ fn clear_prop(h: &mut Harness<'static, HaloPdfApp>, key: &str) {
 
 /// Accept the open Comment Properties dialog with its OK button.
 fn accept_props(h: &mut Harness<'static, HaloPdfApp>) {
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
 }
 

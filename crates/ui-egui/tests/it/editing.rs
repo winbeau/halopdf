@@ -1117,14 +1117,14 @@ fn document_properties_edit_is_one_undoable_step() {
     author.focus();
     author.type_text("Finance team");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let app = h.state();
     let doc = app.session.get(app.views[0].id).unwrap();
     assert_eq!(doc.info.title.as_deref(), Some("Annual report"), "inspection sees the new title");
     assert_eq!(doc.info_value("Author").as_deref(), Some("Finance team"));
     assert_eq!(doc.can_undo(), Some("Change document properties"));
-    assert!(h.query_by_label("OK").is_none(), "the dialog is closed");
+    assert!(h.query_by_label("Apply").is_none(), "the dialog is closed");
 
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(3);
@@ -1144,7 +1144,7 @@ fn cancelling_properties_discards_the_draft() {
     h.get_by_label("Cancel").click();
     h.run_steps(3);
     assert!(!dirty(&h));
-    assert!(h.query_by_label("OK").is_none(), "the dialog and its draft are gone");
+    assert!(h.query_by_label("Apply").is_none(), "the dialog and its draft are gone");
 }
 
 fn custom_properties(h: &Harness<'static, HaloPdfApp>) -> Vec<(String, String)> {
@@ -1181,12 +1181,12 @@ fn custom_properties_are_added_in_the_custom_tab_as_one_undoable_step() {
     type_into(&mut h, "Value:", "4");
     h.get_by_role_and_label(Role::Button, "Add").click();
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(custom_properties(&h), [("Project".to_string(), "Apollo".to_string()), ("Revision".to_string(), "4".to_string())]);
     let app = h.state();
     assert_eq!(app.session.get(app.views[0].id).unwrap().can_undo(), Some("Change document properties"));
-    assert!(h.query_by_label("OK").is_none(), "the dialog and its draft are gone");
+    assert!(h.query_by_label("Apply").is_none(), "the dialog and its draft are gone");
 
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(3);
@@ -1212,7 +1212,7 @@ fn custom_properties_are_changed_and_deleted_in_the_custom_tab() {
     type_into(&mut h, "Value:", "Apollo 2");
     h.get_by_role_and_label(Role::Button, "Update").click();
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(custom_properties(&h), [("Project".to_string(), "Apollo 2".to_string())]);
     let app = h.state();
@@ -1281,7 +1281,7 @@ fn a_custom_property_whose_name_the_tools_refuse_is_listed_and_left_alone() {
     type_into(&mut h, "Value:", "Gemini");
     h.get_by_role_and_label(Role::Button, "Update").click();
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(
         custom_properties(&h),
@@ -1295,7 +1295,7 @@ fn a_custom_property_whose_name_the_tools_refuse_is_listed_and_left_alone() {
     let app = h.state();
     let doc = app.session.get(app.views[0].id).unwrap();
     assert!(doc.has_info("Revision") && doc.info_value("Revision").is_none(), "the number is kept");
-    assert!(h.query_by_label("OK").is_none());
+    assert!(h.query_by_label("Apply").is_none());
 }
 
 #[test]
@@ -1318,7 +1318,7 @@ fn a_custom_property_is_deleted_from_an_info_dictionary_in_the_trailer() {
     h.run_steps(3);
     h.get_by_role_and_label(Role::Button, "Delete").click();
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(custom_properties(&h), [("Revision".to_string(), "4".to_string())]);
     let app = h.state();
@@ -1356,7 +1356,7 @@ fn add_stops_at_the_256_custom_properties_the_tab_lists() {
     type_into(&mut h, "Name:", "Other");
     type_into(&mut h, "Value:", "x");
     assert!(add_disabled(&h), "the draft holds 256");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(custom_properties(&h).contains(&("Client".to_string(), "Acme".to_string())));
 
@@ -2072,9 +2072,9 @@ fn replace_button_replaces_selected_pages_in_organize() {
     h.get_by_role_and_label(Role::ListItem, "Replace").click();
     h.run_steps(3);
     h.get_by_role_and_label(Role::Dialog, "Replace Pages");
-    assert_eq!(row_number(&h, "Original: replace pages").as_deref(), Some("2"));
+    assert_eq!(row_number(&h, "Replace pages").as_deref(), Some("2"));
     assert_eq!(row_number(&h, "to").as_deref(), Some("3"));
-    egui_kittest::kittest::Queryable::get_by_label(&h, "OK").click();
+    h.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     h.run_steps(3);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -2097,9 +2097,9 @@ fn replace_pages_from_thumbnail_context_menu() {
     h.get_all_by_label("Replace pages…").last().unwrap().click();
     h.run_steps(3);
     h.get_by_role_and_label(Role::Dialog, "Replace Pages");
-    assert_eq!(row_number(&h, "Original: replace pages").as_deref(), Some("2"));
+    assert_eq!(row_number(&h, "Replace pages").as_deref(), Some("2"));
     assert_eq!(row_number(&h, "to").as_deref(), Some("2"));
-    egui_kittest::kittest::Queryable::get_by_label(&h, "OK").click();
+    h.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     h.run_steps(3);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -3157,7 +3157,7 @@ fn replace_pages_dialog_swaps_page_content() {
     h.run_steps(3);
     h.get_by_role_and_label(Role::Dialog, "Replace Pages");
     type_spin(&mut h, "Replacement: pages of other.pdf", "5");
-    egui_kittest::kittest::Queryable::get_by_label(&h, "OK").click();
+    h.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     h.run_steps(3);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -3222,9 +3222,9 @@ fn replace_split_selection_keeps_the_unchecked_page() {
         doc.info.pages.iter().map(|p| (p.width.round() as i32, p.height.round() as i32)).collect::<Vec<_>>()
     };
     let mut split = open(&[0, 2]);
-    assert_eq!(row_number(&split, "Original: replace pages").as_deref(), Some("1"));
+    assert_eq!(row_number(&split, "Replace pages").as_deref(), Some("1"));
     assert_eq!(row_number(&split, "to").as_deref(), Some("3"));
-    egui_kittest::kittest::Queryable::get_by_label(&split, "OK").click();
+    split.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     split.run_steps(3);
     assert_eq!(texts_of(split.state(), 0), ["Replacement 1", "Original 2", "Replacement 2"]);
     assert_eq!(sizes(split.state()), [(400, 500), (200, 300), (400, 500)]);
@@ -3237,12 +3237,12 @@ fn replace_split_selection_keeps_the_unchecked_page() {
     // A span typed over the selection replaces that span, whatever was selected.
     let mut span = open(&[0, 2]);
     type_spin(&mut span, "to", "2");
-    egui_kittest::kittest::Queryable::get_by_label(&span, "OK").click();
+    span.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     span.run_steps(3);
     assert_eq!(texts_of(span.state(), 0), ["Replacement 1", "Replacement 2", "Original 3"]);
 
     let mut adjacent = open(&[1, 2]);
-    egui_kittest::kittest::Queryable::get_by_label(&adjacent, "OK").click();
+    adjacent.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     adjacent.run_steps(3);
     assert_eq!(texts_of(adjacent.state(), 0), ["Original 1", "Replacement 1", "Replacement 2"]);
     assert_eq!(sizes(adjacent.state()), [(200, 300), (400, 500), (400, 500)]);
@@ -3276,7 +3276,7 @@ fn extract_options_and_rotate_pages_dialog() {
     let rotate = craft::ui::dialog::dialog_id("page.rotate_dialog");
     h.state_mut().dialogs.set_json_field(&ctx, rotate, "pages", serde_json::to_value(odd).unwrap()).unwrap();
     h.run_steps(1);
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(Role::Dialog, "Rotate Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Rotate").click();
     h.run_steps(3);
     let s = h.state();
     let d = s.session.get(s.views[0].id).unwrap();
@@ -3308,7 +3308,7 @@ fn rotate_pages_keeps_a_typed_last_page() {
             h.run_steps(2);
         }
         // OK at once, the end still being typed.
-        h.get_by_label("OK").click();
+        h.get_by_role_and_label(Role::Dialog, "Rotate Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Rotate").click();
         h.run_steps(3);
         let s = h.state();
         let d = s.session.get(s.views[0].id).unwrap();
@@ -8917,10 +8917,10 @@ fn page_properties_sets_the_tab_order_of_the_selected_pages() {
     h.get_by_label("Page properties").click();
     h.run_steps(3);
     assert!(!h.state().dialogs.is_empty(), "Page Properties is open");
-    assert!(!h.get_by_label("OK").accesskit_node().is_disabled(), "opens on the order the pages have");
+    assert!(!h.get_by_label("Apply").accesskit_node().is_disabled(), "opens on the order the pages have");
     h.get_by_label("Use Column Order").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(h.state().dialogs.is_empty());
     assert_eq!(tabs(&h), [Column, Annotations, Column]);
@@ -8936,10 +8936,10 @@ fn page_properties_sets_the_tab_order_of_the_selected_pages() {
     h.state_mut().views[0].select_pages(&[0, 1]);
     assert!(h.execute("page.properties"));
     h.run_steps(3);
-    assert!(h.get_by_label("OK").accesskit_node().is_disabled(), "no choice is made for pages with different orders");
+    assert!(h.get_by_label("Apply").accesskit_node().is_disabled(), "no choice is made for pages with different orders");
     h.get_by_label("Use Row Order").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(tabs(&h), [Row, Row, Annotations]);
 
@@ -8951,7 +8951,7 @@ fn page_properties_sets_the_tab_order_of_the_selected_pages() {
     h.state_mut().views[0].select_pages(&[2]);
     assert!(h.execute("page.properties"));
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!((tabs(&h), undo(&h)), before);
     assert!(h.execute("page.properties"));
@@ -8981,7 +8981,7 @@ fn page_properties_does_not_apply_to_another_active_document() {
     h.run_steps(4);
     let other = h.state().views[1].id;
     assert_eq!(h.state().active_ids().map(|(_, id)| id), Some(other));
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(h.state().dialogs.is_empty());
     for id in [first, other] {
@@ -9006,7 +9006,7 @@ fn page_properties_does_not_apply_after_the_document_changes() {
     // Page 1 becomes page 3, so index 0 is another page now.
     assert!(h.execute("page.reverse"));
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(h.state().dialogs.is_empty());
     assert_eq!(

@@ -3,7 +3,7 @@
 
 use crate::support::AppHarness as _;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT as _, Queryable};
 use halopdf_engine::Session;
 use halopdf_ui_egui::{HaloPdfApp, RightPanel};
 
@@ -186,7 +186,7 @@ fn pdfa_dialog_verifies_and_converts() {
     h.run_steps(4);
     assert!(h.execute("standards.pdfa"));
     h.run_steps(2);
-    h.get_by_label("Declared conformance: none");
+    assert_eq!(declared(&h).as_deref(), Some("none"));
     assert!(h.query_by_label("Remove PDF/A identification").is_none(), "nothing to remove yet");
     h.get_by_label("Verify").click();
     h.run_steps(3);
@@ -194,15 +194,20 @@ fn pdfa_dialog_verifies_and_converts() {
     assert!(h.query_all_by_label_contains("The document has no XMP metadata").next().is_some(), "the missing XMP is a finding");
     h.get_by_label("Save as PDF/A").click();
     h.run_steps(3);
-    h.get_by_label("Declared conformance: PDF/A-2b");
+    assert_eq!(declared(&h).as_deref(), Some("PDF/A-2b"));
     // The issues are the dialog's findings: the one left over is shown as not fixable here.
     assert!(!h.query_all_by_label_contains("not fixable here").collect::<Vec<_>>().is_empty(), "the remaining finding says it is not fixable");
     let id = h.state().active_ids().unwrap().1;
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Save as PDF/A-2b"));
     h.get_by_label("Remove PDF/A identification").click();
     h.run_steps(3);
-    h.get_by_label("Declared conformance: none");
+    assert_eq!(declared(&h).as_deref(), Some("none"));
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), Some("Remove PDF/A identification"));
+}
+
+/// What the PDF/A dialog says the document declares.
+fn declared(h: &Harness<'static, HaloPdfApp>) -> Option<String> {
+    h.get_by_role_and_label(egui::accesskit::Role::Group, "Declared conformance").accesskit_node().value()
 }
 
 /// A one-page PDF whose XMP declares the given `pdfaid`/`pdfuaid` attributes.
@@ -235,10 +240,8 @@ fn declaring(ids: &str) -> Vec<u8> {
 #[test]
 fn pdfa_dialog_shows_a_declared_pdfua() {
     // The dialog read only the PDF/A identification, so a PDF/UA-1 document showed "none" (#1309).
-    for (ids, shown) in [
-        ("pdfuaid:part=\"1\"", "Declared conformance: PDF/UA-1"),
-        ("pdfaid:part=\"2\" pdfaid:conformance=\"B\" pdfuaid:part=\"1\"", "Declared conformance: PDF/A-2b, PDF/UA-1"),
-    ] {
+    for (ids, shown) in [("pdfuaid:part=\"1\"", "PDF/UA-1"), ("pdfaid:part=\"2\" pdfaid:conformance=\"B\" pdfuaid:part=\"1\"", "PDF/A-2b, PDF/UA-1")]
+    {
         let doc = declaring(ids);
         let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
             crate::support::install_runtime(&cc.egui_ctx);
@@ -252,7 +255,7 @@ fn pdfa_dialog_shows_a_declared_pdfua() {
         h.run_steps(4);
         assert!(h.execute("standards.pdfa"));
         h.run_steps(2);
-        h.get_by_label(shown);
+        assert_eq!(declared(&h).as_deref(), Some(shown));
     }
 }
 

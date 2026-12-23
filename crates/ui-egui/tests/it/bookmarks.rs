@@ -122,7 +122,7 @@ fn number_pages_dialog_labels_the_selected_pages() {
     h.get_by_label("i, ii, iii").click();
     h.run_steps(2);
     h.get_by_label_contains("Labels: i, ii");
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Number pages").get_by_role_and_label(egui::accesskit::Role::Button, "Number").click();
     h.run_steps(3);
     let id = h.state().views[0].id;
     let labels: Vec<String> = h.state().session.get(id).unwrap().info.pages.iter().map(|p| p.label.clone()).collect();

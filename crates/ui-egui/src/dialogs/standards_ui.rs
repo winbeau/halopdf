@@ -159,7 +159,7 @@ impl StackDialog for PdfaDialog {
             .show(ui, |ui, _, f| {
                 cards(ui, "PDF/A", |ui| {
                     card(ui, "PDF/A", |ui| {
-                        Field::new(tl!("Declared conformance")).show(ui, |ui, _| {
+                        Field::new(tl!("Declared conformance")).value(shown.declared.clone()).show(ui, |ui, _| {
                             Row::new().show(ui, |ui, _| {
                                 Text::new(shown.declared.clone()).show(ui);
                                 if let Some(label) = &shown.remove

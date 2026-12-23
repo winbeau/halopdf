@@ -49,12 +49,12 @@ fn protecting_for_viewing_requires_matching_passwords_and_saves_encrypted() {
     h.get_by_label("Viewing");
     type_into(&mut h, "Type Password", "Open-Sesame-42");
     type_into(&mut h, "Re-type Password", "Open-Sesame-4");
-    assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some(), "Apply is disabled while the passwords differ");
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some(), "Protect is disabled while the passwords differ");
     type_into(&mut h, "Re-type Password", "2");
-    assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && !n.is_disabled()).is_some(), "Apply is enabled once they match");
-    h.get_by_label("Apply").click();
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && !n.is_disabled()).is_some(), "Protect is enabled once they match");
+    h.get_by_label("Protect").click();
     h.run_steps(3);
-    assert!(h.query_by_label("Apply").is_none(), "Apply closes the dialog");
+    assert!(h.query_by_label("Protect").is_none(), "Protect closes the dialog");
     let id = h.state().views[0].id;
     let doc = h.state().session.get(id).unwrap();
     assert!(doc.info.encrypted && doc.dirty);
@@ -84,7 +84,7 @@ fn editing_restrictions_via_advanced_options() {
     h.run_steps(1);
     type_into(&mut h, "Type Password", "boss");
     type_into(&mut h, "Re-type Password", "boss");
-    h.get_by_label("Apply").click();
+    h.get_by_label("Protect").click();
     h.run_steps(3);
     let id = h.state().views[0].id;
     let sec = h.state().session.get(id).unwrap().security_summary().unwrap();
@@ -110,15 +110,15 @@ fn an_open_password_and_a_permissions_password_together() {
     h.get_by_label("Restrict editing and printing of the document").click();
     h.run_steps(4);
     h.get_by_label("Printing allowed");
-    assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some());
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some());
     type_into(&mut h, "Change Permissions Password", "Boss-Key-7");
     type_into(&mut h, "Re-type Permissions Password", "Boss-Key-");
-    assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some());
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some());
     type_into(&mut h, "Re-type Permissions Password", "7");
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    h.get_by_label("Protect").click();
     h.run_steps(3);
-    assert!(h.query_by_label("Apply").is_none());
+    assert!(h.query_by_label("Protect").is_none());
     let id = h.state().views[0].id;
     let bytes = h.state().session.save_bytes(id).unwrap();
     let auth = |pw: Option<&str>| halopdf_cos::Document::open_with_password(bytes.clone(), pw).ok().and_then(|d| d.security().map(|s| s.auth()));
@@ -151,9 +151,9 @@ fn editing_protection_can_require_an_open_password_too() {
     type_into(&mut h, "Document Open Password", "Open-Sesame-42");
     type_into(&mut h, "Re-type Document Open Password", "Open-Sesame-42");
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    h.get_by_label("Protect").click();
     h.run_steps(3);
-    assert!(h.query_by_label("Apply").is_none());
+    assert!(h.query_by_label("Protect").is_none());
     let id = h.state().views[0].id;
     let bytes = h.state().session.save_bytes(id).unwrap();
     let auth = |pw: Option<&str>| halopdf_cos::Document::open_with_password(bytes.clone(), pw).ok().and_then(|d| d.security().map(|s| s.auth()));
@@ -173,10 +173,10 @@ fn effective_empty_password_is_rejected_for_both_viewing_and_editing() {
     h.get_by_label("Viewing");
     type_into(&mut h, "Type Password", "\u{00AD}");
     type_into(&mut h, "Re-type Password", "\u{00AD}");
-    assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some(), "Apply is disabled for Viewing role");
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some(), "Protect is disabled for Viewing role");
 
     // 2. Editing role
     h.get_by_label("Editing").click();
     h.run_steps(2);
-    assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some(), "Apply is disabled for Editing role");
+    assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some(), "Protect is disabled for Editing role");
 }

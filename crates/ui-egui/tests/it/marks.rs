@@ -154,7 +154,14 @@ fn type_into(h: &mut Rig, label: &str, text: &str) {
 }
 
 fn ok_disabled(h: &Rig) -> bool {
-    h.query_by(|n| n.label().as_deref() == Some("OK") && n.is_disabled()).is_some()
+    let ok = ["Add", "Update"].into_iter().find_map(|name| h.get_by_role(egui::accesskit::Role::Dialog).query_by_label(name));
+    ok.expect("the dialog's default button shows").accesskit_node().is_disabled()
+}
+
+/// Presses the dialog's default button: Add, or Update in a dialog that replaces what is there.
+fn press_ok(h: &Rig) {
+    let ok = ["Add", "Update"].into_iter().find_map(|name| h.get_by_role(egui::accesskit::Role::Dialog).query_by_label(name));
+    ok.expect("the dialog's default button shows").click();
 }
 
 #[test]
@@ -171,7 +178,7 @@ fn header_and_footer_dialog_inserts_tokens_and_applies_to_a_subset() {
     h.steps(2);
     assert_eq!(fields(&h, MarkKind::HeaderFooter).text("hf.text.5"), Some("<<1>>"));
     set_range(&mut h, MarkKind::HeaderFooter, PageRange { subset: Subset::Odd, ..PageRange::default() });
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(4);
     assert!(!is_open(&h));
     assert_eq!(marks(&h), [MarkKind::HeaderFooter]);
@@ -228,7 +235,7 @@ fn update_can_change_an_earlier_header_and_footer() {
     assert_eq!(h.state().marks_draft.pages(3, 0, &[]), [0, 1], "on its own pages");
     set_field(&mut h, MarkKind::HeaderFooter, "hf.text.1", json!("Changed"));
     h.steps(2);
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(4);
     assert_eq!(
         header_texts(&h),
@@ -247,7 +254,7 @@ fn update_keeps_a_size_and_start_number_the_controls_do_not_reach() {
     h.steps(3);
     set_field(&mut h, MarkKind::HeaderFooter, "hf.text.1", json!("Bigger"));
     h.steps(2);
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(4);
     let s = h.state();
     let found = s.session.get(s.views[0].id).unwrap().header_footers();
@@ -315,7 +322,7 @@ fn header_and_footer_dialog_draws_in_the_chosen_face() {
     h.get_by_label("Times").click();
     h.steps(2);
     type_into(&mut h, BOX_LABELS[0], "Serif");
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(4);
     assert_eq!(marks(&h), [MarkKind::HeaderFooter]);
     let s = h.state();
@@ -336,7 +343,7 @@ fn header_and_footer_dialog_can_shrink_the_page_content() {
     h.get_by_label("Shrink the page content to make room for the header and footer").click();
     h.steps(2);
     assert_eq!(fields(&h, MarkKind::HeaderFooter).bool("shrink"), Some(true));
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(4);
     assert!(!is_open(&h));
     assert_eq!(marks(&h), [MarkKind::HeaderFooter]);
@@ -350,11 +357,11 @@ fn watermark_and_background_dialogs() {
     assert!(ok_disabled(&h), "OK waits for text");
     h.get_by_label("Horizontal offset from centre");
     type_into(&mut h, WATERMARK_TEXT, "DRAFT");
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Add Watermark").get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Add Watermark").get_by_label("Add").click();
     h.steps(3);
     h.execute("edit.background");
     h.steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Add Background").get_by_label("OK").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Add Background").get_by_label("Add").click();
     h.steps(3);
     assert_eq!(marks(&h).len(), 2);
 }
@@ -373,7 +380,7 @@ fn backgrounds_and_watermarks_from_a_file() {
     h.steps(3);
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Add Background").get_by_role_and_label(egui::accesskit::Role::SpinButton, "Page number");
     h.get_by_role_and_label(egui::accesskit::Role::Slider, "Scale relative to target page");
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(3);
     assert_eq!(marks(&h), vec![MarkKind::Background]);
     let s = h.state();
@@ -420,7 +427,7 @@ fn the_background_dialog_offers_to_replace_a_white_backdrop_and_warns_about_scan
     h.get_by_label(REPLACE).click();
     h.steps(2);
     assert_eq!(fields(&h, MarkKind::Background).bool("replace_backdrop"), Some(false));
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(3);
     assert_eq!(backdrop(&h, 0), Some(halopdf_engine::Backdrop::Fill));
     assert!(h.execute("edit.undo"));
@@ -431,7 +438,7 @@ fn the_background_dialog_offers_to_replace_a_white_backdrop_and_warns_about_scan
     h.steps(3);
     h.get_by_label(REPLACE);
     assert_eq!(fields(&h, MarkKind::Background).bool("replace_backdrop"), Some(true), "on again when the dialog opens");
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(3);
     assert_eq!(backdrop(&h, 0), None);
     assert_eq!(backdrop(&h, 1), Some(halopdf_engine::Backdrop::Image));
@@ -439,7 +446,7 @@ fn the_background_dialog_offers_to_replace_a_white_backdrop_and_warns_about_scan
     h.execute("edit.background.update");
     h.steps(3);
     assert!(h.query_by_label(REPLACE).is_none());
-    h.get_by_label("OK").click();
+    press_ok(&h);
     h.steps(3);
     assert_eq!(backdrop(&h, 0), None, "Update keeps the backdrop replaced");
 }
@@ -788,7 +795,7 @@ fn update_previews_the_page_without_the_marks_it_replaces() {
             set_field(h, kind, field, value.clone());
         }
         h.steps(2);
-        h.get_by_label("OK").click();
+        press_ok(&h);
         h.steps(3);
     };
     // A pale yellow background, a red watermark and a blue header.
