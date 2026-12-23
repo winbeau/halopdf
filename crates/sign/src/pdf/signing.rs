@@ -58,11 +58,11 @@ impl AppearanceLabels {
         ]
     }
 
-    /// The first label, with its field name, that has a character the visible signature's font
-    /// can't draw, and that character. Signing refuses such a label when it is shown, so an
+    /// The first label, with its field name, that has a character no font of the visible signature
+    /// can draw, and that character. Signing refuses such a label when it is shown, so an
     /// interface checks its translated labels here and falls back to [`Default`] if one fails.
     pub fn first_undrawable(&self) -> Option<(&'static str, char)> {
-        self.fields().into_iter().find_map(|(field, text)| halopdf_fonts::first_undrawable(text).map(|c| (field, c)))
+        self.fields().into_iter().find_map(|(field, text)| halopdf_fonts::shaped_text::first_undrawable(text).map(|c| (field, c)))
     }
 }
 
@@ -488,19 +488,21 @@ pub fn display_date(pdf: &str) -> String {
 /// name, the certificate's subject, the reason or the location) has a character neither font can
 /// draw: signing invisibly, or leaving that part out, still works. A graphic doesn't change this:
 /// the name it replaces on the left is still among the details. A label that is drawn
-/// ([`AppearanceLabels`], the caller's words) must be drawable in Helvetica, and is refused otherwise.
+/// ([`AppearanceLabels`], the caller's words) with a character no font here has is refused.
 ///
 /// `turn` is the widget's `/MK /R` (0, 90, 180 or 270; anything else counts as 0): the layout is
 /// drawn upright in the box as turned by it, and a `/Matrix` maps that box onto `rect`.
 fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &Certificate, opts: &SignOptions) -> Result<Stream, SignError> {
-    use halopdf_fonts::{first_undrawable, helvetica_width, inter_width, literal, undrawable_message, win_ansi, wrap, wrap_with};
+    use halopdf_fonts::{first_undrawable, helvetica_width, inter_width, literal, shaped_text, undrawable_message, win_ansi, wrap_with};
     let turn = if matches!(turn, 90 | 180 | 270) { turn } else { 0 };
     let (rw, rh) = ((rect[2] - rect[0]).max(0.0), (rect[3] - rect[1]).max(0.0));
     // The upright layout box: a quarter turn swaps its sides.
     let (w, h) = if turn % 180 == 0 { (rw, rh) } else { (rh, rw) };
     let a = &opts.appearance;
     let dn = cert.subject.display();
-    let mut needs_unicode = false;
+    // Text with Latin letters Helvetica lacks is set in Inter, embedded. Text in several scripts, such as a Chinese name, is
+    // Helvetica with the other characters drawn from the fonts that have them.
+    let (mut needs_unicode, mut mixed) = (false, false);
     if w > 1.0 && h > 1.0 {
         let shown = [
             (a.name, "the signer's name", Some(name)),
@@ -513,31 +515,33 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
                 && let Some(s) = text
                 && first_undrawable(s).is_some()
             {
-                for c in s.chars() {
-                    if matches!(c, '\n' | '\r') {
-                        continue;
-                    }
-                    if !halopdf_fonts::embedding::covers(halopdf_fonts::INTER_REGULAR, &c.to_string()) {
-                        return Err(SignError::Unsupported(format!(
-                            "{}; sign without a visible appearance, or leave {what} out of it",
-                            undrawable_message(&format!("{what} of the visible signature"), c)
-                        )));
-                    }
+                let in_inter = |c: char| matches!(c, '\n' | '\r') || halopdf_fonts::embedding::covers(halopdf_fonts::INTER_REGULAR, &c.to_string());
+                if s.chars().all(in_inter) {
+                    needs_unicode = true;
+                } else if let Some(c) = shaped_text::first_undrawable(s) {
+                    return Err(SignError::Unsupported(format!(
+                        "{}; sign without a visible appearance, or leave {what} out of it",
+                        undrawable_message(&format!("{what} of the visible signature"), c)
+                    )));
+                } else {
+                    mixed = true;
                 }
-                needs_unicode = true;
             }
         }
         // The labels are the caller's words (a translation), checked as the details are: only
         // those that are drawn, as each is drawn only beside its detail.
         let has = |v: Option<&str>| v.is_some_and(|v| !v.is_empty());
         let drawn = [a.name, a.distinguished_name, a.reason && has(opts.reason.as_deref()), a.location && has(opts.location.as_deref()), a.date];
-        let mut labels = opts.appearance_labels.fields().into_iter().zip(drawn).filter(|&(_, on)| a.labels && on);
-        if let Some((field, c)) = labels.find_map(|((field, text), _)| first_undrawable(text).map(|c| (field, c))) {
+        let shown_labels = |&(_, on): &((&str, &str), bool)| a.labels && on;
+        let mut labels = opts.appearance_labels.fields().into_iter().zip(drawn).filter(shown_labels);
+        if let Some((field, c)) = labels.clone().find_map(|((field, text), _)| shaped_text::first_undrawable(text).map(|c| (field, c))) {
             return Err(SignError::Unsupported(format!(
                 "{}; pass that label in Western European characters, or leave the labels out of the visible signature",
                 undrawable_message(&format!("the {field} label of the visible signature"), c)
             )));
         }
+        mixed |= labels.any(|((_, text), _)| first_undrawable(text).is_some());
+        needs_unicode &= !mixed;
     }
     let mut lines: Vec<String> = Vec::new();
     let label = |l: &str, v: &str| if a.labels { format!("{l}{v}") } else { v.to_string() };
@@ -586,11 +590,20 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
         fonts.set(b"Helv".to_vec(), Object::Dict(font));
         ("Helv".to_string(), None)
     };
-    let measure = |s: &str, sz: f64| -> f64 { if needs_unicode { inter_width(s, sz) } else { helvetica_width(s, sz) } };
-    let wrap_text =
-        |s: &str, sz: f64, max_w: f64| -> Vec<String> { if needs_unicode { wrap_with(s, sz, max_w, inter_width) } else { wrap(s, sz, max_w) } };
+    let measure = |s: &str, sz: f64| -> f64 {
+        if needs_unicode {
+            inter_width(s, sz)
+        } else if mixed {
+            shaped_text::fallback_width_with_cjk(s, sz, true, true, true, helvetica_width)
+        } else {
+            helvetica_width(s, sz)
+        }
+    };
+    let wrap_text = |s: &str, sz: f64, max_w: f64| -> Vec<String> { wrap_with(s, sz, max_w, measure) };
     let encode_line =
         |l: &str| -> Vec<u8> { if let Some(m) = &metrics { literal(&m.encode(l).unwrap_or_else(|| win_ansi(l))) } else { literal(&win_ansi(l)) } };
+    // The lines with their size and place, written once their fonts are known.
+    let mut set: Vec<(String, f64, f64, f64)> = Vec::new();
     if w > 1.0 && h > 1.0 {
         let pad = (h * 0.06).clamp(1.0, 6.0);
         let (left_w, right_x) = match (&opts.graphic, a.name) {
@@ -614,10 +627,8 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
             let words = wrap_text(name, size, fit);
             let total = words.len() as f64 * size * 1.1;
             let mut y = (h + total) / 2.0 - size * 0.85;
-            for l in &words {
-                out.extend(format!("/{font_tag} {} Tf 1 0 0 1 {} {} Tm ", fmt(size), fmt(pad), fmt(y)).bytes());
-                out.extend(encode_line(l));
-                out.extend_from_slice(b" Tj\n");
+            for l in words {
+                set.push((l, size, pad, y));
                 y -= size * 1.1;
             }
         }
@@ -631,11 +642,24 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
             size *= 0.9;
         };
         let mut y = h - pad - size * 0.9;
-        for l in &wrapped {
-            out.extend(format!("/{font_tag} {} Tf 1 0 0 1 {} {} Tm ", fmt(size), fmt(right_x), fmt(y)).bytes());
-            out.extend(encode_line(l));
-            out.extend_from_slice(b" Tj\n");
+        for l in wrapped {
+            set.push((l, size, right_x, y));
             y -= size * 1.15;
+        }
+        if mixed {
+            let lines: Vec<String> = set.iter().map(|(l, ..)| l.clone()).collect();
+            let (pieces, shaped) = shaped_text::fallback_appearance_lines_with_cjk(&lines, true, true, true, &mut fonts);
+            for ((_, size, x, y), pieces) in set.iter().zip(&pieces) {
+                out.extend(format!("/{font_tag} {} Tf ", fmt(*size)).bytes());
+                shaped.show_line(&mut out, pieces, *x, *y, *size, &font_tag, win_ansi, |s| helvetica_width(s, *size), &mut None);
+            }
+            shaped_text::store_streams(doc, &mut fonts);
+        } else {
+            for (l, size, x, y) in &set {
+                out.extend(format!("/{font_tag} {} Tf 1 0 0 1 {} {} Tm ", fmt(*size), fmt(*x), fmt(*y)).bytes());
+                out.extend(encode_line(l));
+                out.extend_from_slice(b" Tj\n");
+            }
         }
         out.extend_from_slice(b"ET\n");
     }
