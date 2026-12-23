@@ -264,7 +264,7 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     type_in(&mut h, typed);
     assert_eq!(state(&h), before, "what is typed filters the list, and is not typed in the text");
     let Some((_, rect)) = options(&h).into_iter().find(|(name, _)| name == family) else {
-        assert!(!cfg!(target_os = "macos"), "{:?}", names(&h));
+        assert_ne!(std::env::consts::OS, "macos", "{:?}", names(&h));
         eprintln!("skipping: {family} is not installed here");
         return;
     };

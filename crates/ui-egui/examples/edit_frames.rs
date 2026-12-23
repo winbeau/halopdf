@@ -89,8 +89,7 @@ fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
 /// The font box of the ribbon.
 fn font_box(h: &Harness<'_, HaloPdfApp>) -> Option<egui::Rect> {
     let boxes = [Role::ComboBox, Role::EditableComboBox];
-    let found = h.query_all_by(|n| n.label().as_deref() == Some("Font") && boxes.contains(&n.role())).map(|n| n.rect()).next();
-    found
+    h.query_all_by(|n| n.label().as_deref() == Some("Font") && boxes.contains(&n.role())).map(|n| n.rect()).next()
 }
 
 /// Opens the list of the font box and scrolls to its end and back.
