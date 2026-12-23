@@ -415,8 +415,8 @@ fn choose_rewrite_path(
             || halopdf_fonts::source_shaping::required(draft)
             || !halopdf_fonts::embedding::matching_faces(&block.base_font).is_empty()
     });
-    // Justifying is left to the single-style path, which can do it.
-    let justify = style.align == Some(crate::added::Align::Justify);
+    // Rows of one style that aren't given are justified by the single-style path.
+    let justify = style.align == Some(crate::added::Align::Justify) && !text.is_some_and(|draft| draft.contains(row_break));
     let split_font = !justify && split_font_completes(doc, fonts, first, text.unwrap_or(&block.editor_text));
     let has_multiple_runs = block.rows.iter().any(|row| row.len() > 1)
         || members.iter().any(|line| line.font != first.font || line.size != first.size || line.color != first.color);
@@ -981,7 +981,8 @@ impl LineWriter<'_> {
             // single space and silently dropping the rest of a typed run (#2529), and `/W` the
             // width the row could have had, in ems.
             let goes_on = self.starts.get(index).and_then(|start| self.breaks.get(&start.checked_sub(1)?)).copied();
-            ops.extend(row_break_marker(soft.then_some(gap).or(goes_on), (self.width + more) / (self.size * self.k).max(1e-6)));
+            let justified = line_align == Some(crate::added::Align::Justify);
+            ops.extend(row_break_marker(soft.then_some(gap).or(goes_on), (self.width + more) / (self.size * self.k).max(1e-6), justified));
         }
         if index > 0 || dx != 0.0 {
             ops.push(Op::new("Td", vec![n(dx - cursor.x), n(-step)]));
@@ -1389,8 +1390,9 @@ pub(crate) fn rewrite_block_from(
     let mut res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let mut fonts_res = res.get(b"Font").map(|f| doc.resolve(f)).and_then(|f| f.as_dict().cloned()).unwrap_or_default();
     let dispatch = choose_rewrite_path(doc, &fonts_res, &b, &members, first, text, style)?;
-    if dispatch.use_styled_path && style.align == Some(crate::added::Align::Justify) {
-        return Err(EditError::Invalid("justification of mixed-style existing paragraphs is not supported".into()));
+    let shaped = halopdf_fonts::source_shaping::required(text.unwrap_or(&b.editor_text));
+    if dispatch.use_styled_path && shaped && style.align == Some(crate::added::Align::Justify) {
+        return Err(EditError::Invalid("justification of text whose letters join or stand over one another is not supported".into()));
     }
     if dispatch.use_styled_path {
         return rewrite_styled_block(doc, page, &b, &lines, text, style, max_glyphs);

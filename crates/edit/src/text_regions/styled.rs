@@ -7,7 +7,7 @@ use super::super::fallback::{draws, face_name, glyph_path, glyphs_of, made_bold,
 use super::super::interp::{TextState, straight};
 use super::emphasis::Emphasis;
 use super::grouping::{across, is_centred, row_rect};
-use super::reflow::{self, Filled, Layout, Placed, Reflow, changes_widths, row_break_marker};
+use super::reflow::{self, Filled, Layout, Placed, Reflow, changes_widths, row_break_marker, spread};
 use super::{
     Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, Given, HashMap, Lent, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object,
     Op, PdfString, Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor,
@@ -1674,6 +1674,8 @@ struct RowSpacing<'a> {
     /// The source row each output row starts, if any.
     sources: Vec<Option<usize>>,
     explicit: ExplicitRows,
+    /// The source rows that start a paragraph after another one, where the page tells.
+    starts: Vec<bool>,
     /// Rows keep their source baselines unless the size or the line spacing is changed.
     follow_source: bool,
     /// The baseline the row above was drawn on.
@@ -1688,7 +1690,7 @@ impl<'a> RowSpacing<'a> {
         style: &BlockStyle,
         row_ranges: &[std::ops::Range<usize>],
         draft: &str,
-        explicit: ExplicitRows,
+        (explicit, layout): (ExplicitRows, Option<&Layout>),
     ) -> Result<Self, EditError> {
         let (gap, set) = match style.paragraph_spacing {
             Some(p) if p.is_finite() => (p.clamp(0.0, 14_400.0), true),
@@ -1707,6 +1709,7 @@ impl<'a> RowSpacing<'a> {
             row_step,
             sources,
             explicit,
+            starts: (0..block.rows.len()).map(|row| layout.is_some_and(|layout| layout.starts_paragraph(row))).collect(),
             follow_source: style.line_spacing.is_none() && style.size.is_none(),
             previous: None,
         })
@@ -1726,8 +1729,9 @@ impl<'a> RowSpacing<'a> {
         let above = source_row.and_then(|j| self.run_of(j.checked_sub(1)?)).map(|l| l.origin.baseline - l.rise());
         // The space this row already had above it, beyond the ordinary row step.
         let existing = source_row.map_or(0.0, |j| existing_gap(self.block, self.lines, self.row_step, j));
+        let told = source_row.and_then(|j| self.starts.get(j)).copied().unwrap_or(false);
         let starts_paragraph =
-            row_index > 0 && self.explicit.get(row_index).copied().unwrap_or(false) && (anchor.is_none() || (self.set && existing > 0.5));
+            row_index > 0 && self.explicit.get(row_index).copied().unwrap_or(false) && (anchor.is_none() || (self.set && (existing > 0.5 || told)));
         let paragraph = starts_paragraph.then_some(self.gap);
         if self.follow_source {
             match (anchor, above, self.previous) {
@@ -1757,7 +1761,10 @@ struct DraftRows<'a> {
     overrides: &'a HashMap<usize, &'a RangeStyle>,
     draft: &'a str,
     width: f64,
-    crop: [f64; 4],
+    /// Where the paragraph's rows are, when they can be filled again.
+    layout: Option<&'a Layout>,
+    /// The rows that the text goes on after are to reach the edge.
+    stretched: bool,
     /// How many of `lines` are the page's.
     source_count: usize,
     metrics: &'a std::collections::BTreeMap<String, Metrics>,
@@ -1785,18 +1792,23 @@ struct Arranged {
     centre: Option<f64>,
     /// The row of the page each is, where nothing of it changes.
     kept: Vec<Option<usize>>,
+    /// Where each ends that is to reach the edge, and is written again.
+    edges: Vec<Option<f64>>,
+    /// The paragraph's rows reach its edge.
+    stretched: bool,
 }
 
 impl DraftRows<'_> {
     fn arrange(&self, chars: Vec<StyledChar>, decor: &[Decor]) -> Result<Arranged, EditError> {
-        let Self { block, style, width, .. } = *self;
-        // Rows that only go on from one another are filled again when letters of them get wider or narrower.
-        let layout = Layout::of(block, self.lines, self.crop).filter(|_| !block.invisible);
-        let wraps = layout.as_ref().map(|layout| layout.wraps_in(block, self.draft)).unwrap_or_default();
+        let Self { block, style, width, layout, stretched, .. } = *self;
+        // Rows that only go on from one another are filled again when letters of them get wider or narrower, and those that
+        // reach the edge when others come.
+        let wraps = layout.map(|layout| layout.wraps_in(block, self.draft)).unwrap_or_default();
         let draft_lines = reflow::split(&chars);
         let same = untouched_rows(block, self.draft, &draft_lines);
-        let refills = style.width.is_none() && style.line_spacing.is_none() && style.paragraph_spacing.is_none() && changes_widths(style);
-        let flow = layout.as_ref().filter(|_| refills).map(|layout| {
+        let refills = changes_widths(style) || stretched && self.draft != block.editor_text;
+        let refills = refills && style.width.is_none() && style.line_spacing.is_none() && style.paragraph_spacing.is_none();
+        let flow = layout.filter(|_| refills).map(|layout| {
             let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
             Reflow::new(layout, &row_sources(block, self.draft, &draft_lines, &starts))
         });
@@ -1821,14 +1833,20 @@ impl DraftRows<'_> {
                     (None, Some(rect)) if style.width.is_none() => rect[0],
                     _ => block.rect[0],
                 };
-                let room = layout.as_ref().filter(|_| flow.is_some()).map_or(block.rect[0] + width - left, |layout| layout.room(left));
+                let room = layout.filter(|_| flow.is_some()).map_or(block.rect[0] + width - left, |layout| layout.room(left));
                 room / wrapped.rows.get(r).and_then(|row| row.first()).map_or(self.first.size, self.points).max(1e-6)
             })
             .collect();
         let space_styles = wrapped.rows.iter_mut().map(|row| assign_subset_space_fonts(row, self.metrics)).collect();
         let centre = flow.as_ref().and_then(Reflow::centre);
         let Wrapped { rows, ranges, lines, soft, explicit, .. } = wrapped;
-        Ok(Arranged { rows, ranges, lines, soft, explicit, room, decor: decor::bridged(decor, &from), space_styles, placed, centre, kept })
+        // Where nothing tells which breaks end a paragraph, only the last row does.
+        let told = soft.iter().any(Option::is_some);
+        let edge = layout.filter(|_| style.width.is_none()).map_or(block.rect[0] + width, Layout::right);
+        let goes_on = |r: usize| soft.get(r + 1).is_some_and(|soft| soft.is_some() || !told);
+        let edges = (0..rows.len()).map(|r| (stretched && goes_on(r) && kept.get(r).copied().flatten().is_none()).then_some(edge)).collect();
+        let decor = decor::bridged(decor, &from);
+        Ok(Arranged { rows, ranges, lines, soft, explicit, room, decor, space_styles, placed, centre, kept, edges, stretched })
     }
 
     /// Which lines of the draft have letters of other widths than the page's rows, by what is in them or how it is set.
@@ -1874,7 +1892,7 @@ impl DraftRows<'_> {
 impl Arranged {
     /// What says how row `r` follows the one above, and how wide it could have been.
     fn marker(&self, r: usize) -> [Op; 2] {
-        row_break_marker(self.soft.get(r).copied().flatten(), self.room.get(r).copied().unwrap_or(0.0))
+        row_break_marker(self.soft.get(r).copied().flatten(), self.room.get(r).copied().unwrap_or(0.0), self.stretched)
     }
 
     /// A row that stays below those written again says so too, before its first operator: nothing else tells that it is still
@@ -1922,6 +1940,53 @@ impl RowObject {
             ops.push(Op::new("Q", vec![]));
         }
     }
+}
+
+/// The operators that show `text`, each character of which has some more room after it (in text space).
+fn set_apart(
+    metrics: &Metrics,
+    (text, apart): (&str, &[f64]),
+    size: f64,
+    space: f64,
+    (char_spacing, word_spacing): (f64, f64),
+) -> Result<Vec<Op>, EditError> {
+    let first = apart.iter().copied().find(|by| *by != 0.0);
+    let Some(first) = first else { return source_show(metrics, text, size, space, char_spacing, word_spacing) };
+    let at_spaces = text.chars().zip(apart).all(|(c, by)| if c == ' ' { (by - first).abs() < 1e-9 } else { *by == 0.0 });
+    if at_spaces && metrics.encode(text).is_none() {
+        // Its spaces are moves already.
+        return source_show(metrics, text, size, space, char_spacing, word_spacing + first);
+    }
+    let mut out: Vec<Op> = Vec::new();
+    let mut show = |ops: Vec<Op>| {
+        for op in ops {
+            // Shows that follow one another are one.
+            match (out.last_mut().filter(|last| last.is("TJ")), op.is("Tj") || op.is("TJ")) {
+                (Some(last), true) => {
+                    let pieces = op.operands.into_iter().flat_map(|operand| match operand {
+                        Object::Array(pieces) => pieces,
+                        piece => vec![piece],
+                    });
+                    if let Some(Object::Array(all)) = last.operands.last_mut() {
+                        all.extend(pieces);
+                    }
+                }
+                (None, true) if op.is("Tj") => out.push(Op::new("TJ", vec![Object::Array(op.operands)])),
+                _ => out.push(op),
+            }
+        }
+    };
+    let mut from = 0;
+    for ((at, c), by) in text.char_indices().zip(apart).filter(|(_, by)| **by != 0.0) {
+        let end = at + c.len_utf8();
+        show(source_show(metrics, text.get(from..end).unwrap_or_default(), size, space, char_spacing, word_spacing)?);
+        show(vec![Op::new("TJ", vec![Object::Array(vec![halopdf_content::num(-1000.0 * by / size)])])]);
+        from = end;
+    }
+    if from < text.len() {
+        show(source_show(metrics, text.get(from..).unwrap_or_default(), size, space, char_spacing, word_spacing)?);
+    }
+    Ok(out)
 }
 
 /// For each output row (a range of the draft's characters), whether it is exactly the source row
@@ -2419,6 +2484,13 @@ pub(crate) fn rewrite_styled_block(
     let sources = draft_sources(block, draft, style)?;
     let decor = decor::wanted(block, draft, style);
     let p = page_dict(doc, page)?;
+    let crop = p.crop(doc);
+    let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
+    // Rows that reach the edge do so again when they are written with other letters, or in another width.
+    let fills = draft != block.editor_text || style.width.is_some() || changes_widths(style);
+    let own = style.align.is_none() && fills && !draft.chars().any(crate::bidi::is_rtl);
+    let stretched = style.align == Some(crate::added::Align::Justify)
+        || own && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
     let mut res = p.dict.get(b"Resources").and_then(|resource| doc.resolve(resource).as_dict().cloned()).unwrap_or_default();
     let lent = Lent::to(doc, &mut res, &ranges, draft)?;
     let mut styled = apply_range_styles(first, lines, sources, &ranges, (draft, &lent), style);
@@ -2474,7 +2546,16 @@ pub(crate) fn rewrite_styled_block(
     };
     let mut calibration = calibration_factors(lines, &chars, &metrics, style, (&overrides, &emphasis, &styled.drawn), space_of);
     fit_to_phrase(&mut calibration, lines, phrase_size);
-    let advance = |item: &(char, usize, String)| -> f64 {
+    // Rows that reach the edge are filled with letters as wide as they are, and what is left over goes between them. Letters
+    // that stood closer together still fit where they did.
+    let mut natural = calibration.clone();
+    if stretched && !block.invisible {
+        natural.clear();
+        calibration.values_mut().for_each(|factor| *factor = factor.min(1.0));
+    }
+    // What set the words of its rows apart to reach the edge goes with those rows.
+    let word_spacing = |source: &TextLine| if stretched { 0.0 } else { source.origin.state.word_spacing };
+    let advance_by = |calibration: &HashMap<usize, f64>, item: &StyledChar| -> f64 {
         let source = lines.get(item.1).unwrap_or(first);
         let Some(m) = metrics.get(&item.2) else { return 0.0 };
         source_width(
@@ -2487,12 +2568,12 @@ pub(crate) fn rewrite_styled_block(
                 .and_then(|r| r.char_spacing)
                 .or(style.char_spacing)
                 .map_or(source.origin.state.char_spacing, |c| c / source.origin.k.max(1e-6)),
-            source.origin.state.word_spacing,
+            word_spacing(source),
         ) * overrides.get(&item.1).and_then(|r| r.scale).or(style.scale).map_or(source.origin.state.scale, |s| (s / 100.0).clamp(0.1, 10.0))
             * across(source)
             * calibration.get(&item.1).copied().unwrap_or(1.0)
     };
-    let measure = |items: &[(char, usize, String)]| -> Result<f64, EditError> {
+    let measure_by = |calibration: &HashMap<usize, f64>, items: &[StyledChar]| -> Result<f64, EditError> {
         let mut width = 0.0;
         let mut at = 0;
         while let Some(item) = items.get(at) {
@@ -2511,17 +2592,17 @@ pub(crate) fn rewrite_styled_block(
                     .map_or(source.origin.state.char_spacing, |s| s / source.origin.k.max(1e-6));
                 width += (shaped.advance * size_of(source, item.1)
                     + spacing * string.chars().count() as f64
-                    + source.origin.state.word_spacing * string.matches(' ').count() as f64)
+                    + word_spacing(source) * string.matches(' ').count() as f64)
                     * scale
                     * source.origin.k;
             } else {
-                width += segment.iter().map(&advance).sum::<f64>();
+                width += segment.iter().map(|item| advance_by(calibration, item)).sum::<f64>();
             }
             at = end;
         }
         Ok(width)
     };
-    let crop = p.crop(doc);
+    let measure = |items: &[StyledChar]| measure_by(&calibration, items);
     let points = |c: &StyledChar| lines.get(c.1).map_or(first.size, |source| size_of(source, c.1) * source.origin.k);
     let draft_rows = DraftRows {
         block,
@@ -2531,14 +2612,15 @@ pub(crate) fn rewrite_styled_block(
         overrides: &overrides,
         draft,
         width,
-        crop,
+        layout: layout.as_ref(),
+        stretched,
         source_count,
         metrics: &metrics,
         measure: &measure,
         points: &points,
     };
     let arranged = draft_rows.arrange(chars, &decor)?;
-    let Arranged { rows, ranges: row_ranges, lines: row_lines, explicit, decor, space_styles, placed, centre, kept: kept_rows, .. } = &arranged;
+    let Arranged { rows, ranges: row_ranges, lines: row_lines, explicit, decor, space_styles, placed, centre, kept: kept_rows, edges, .. } = &arranged;
     let streams = content_streams(doc, &p.dict)?;
     let pieces = crate::text::joined(&streams);
     let ops = pieces.parse().ops;
@@ -2554,8 +2636,8 @@ pub(crate) fn rewrite_styled_block(
     let after = if split { &o.state } else { &o.bt_state };
     let at = if split { start } else { o.bt_op };
     validate_contextual_rows(rows, &kept)?;
-    let measured: Vec<_> = rows.iter().map(|row| measure(row)).collect::<Result<_, _>>()?;
-    let shaped = prepare_shaped_rows(doc, &fonts, &thai, rows, &kept, advance)?;
+    let measured: Vec<_> = rows.iter().map(|row| measure_by(&natural, row)).collect::<Result<_, _>>()?;
+    let shaped = prepare_shaped_rows(doc, &fonts, &thai, rows, &kept, |item| advance_by(&natural, item))?;
     let ShapedRows { runs: shaped_runs, advances: segment_advances, char_advances } = shaped;
     let glyph_resources = embed_shaped_resources(doc, &mut fonts, &shaped_runs)?;
     let n = halopdf_content::num;
@@ -2584,7 +2666,7 @@ pub(crate) fn rewrite_styled_block(
         })
         .rfind(|v| *v > 0.0)
         .unwrap_or(first.size * 1.5);
-    let mut spacing = RowSpacing::new(block, lines, first, style, row_ranges, draft, explicit.clone())?;
+    let mut spacing = RowSpacing::new(block, lines, first, style, row_ranges, draft, (explicit.clone(), layout.as_ref()))?;
     // Revealed OCR text that something is painted over goes on top of the page, where it starts
     // from the initial state.
     let largest =
@@ -2613,8 +2695,10 @@ pub(crate) fn rewrite_styled_block(
             block_ops.extend(arranged.marker(row_index));
         }
         let w = measured.get(row_index).copied().unwrap_or(0.0);
-        // The row's own alignment, or the paragraph's.
+        // The row's own alignment, or the paragraph's. To reach the edge, a row stays where it starts if the others start at
+        // one edge too.
         let asked = row_lines.get(row_index).and_then(|l| style.aligns.get(*l)).copied().flatten().or(style.align);
+        let asked = asked.filter(|align| *align != crate::added::Align::Justify || !layout.as_ref().is_some_and(Layout::starts_even));
         let align = asked.unwrap_or(if centered { crate::added::Align::Center } else { crate::added::Align::Left });
         let original_rect = block.rows.get(row_index).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
         let left = if style.width.is_none() && asked.is_none() { original_rect[0] } else { block.rect[0] };
@@ -2629,6 +2713,14 @@ pub(crate) fn rewrite_styled_block(
             crate::added::Align::Right => available - w,
             _ => 0.0,
         };
+        let apart = match edges.get(row_index).copied().flatten() {
+            Some(edge) => {
+                let inked = row.iter().rposition(|c| !c.0.is_whitespace()).map_or(0, |last| last + 1);
+                let free = edge - x - measure_by(&natural, row.get(..inked).unwrap_or_default())?;
+                spread(&row.iter().map(|c| c.0).collect::<Vec<_>>(), free, |i| row.get(i).map_or(first.size, points))
+            }
+            None => vec![0.0; row.len()],
+        };
         let raised = decor::row_rise(row.iter().filter_map(|c| lines.get(c.1)).map(|l| (l.size, l.rise())));
         let mut object = RowObject::default();
         let mut pos = 0;
@@ -2641,6 +2733,7 @@ pub(crate) fn rewrite_styled_block(
             let m = metrics.get(&item.2).ok_or_else(|| EditError::Invalid("the paragraph font is missing".into()))?;
             let mut state = source.origin.state.clone();
             state.font = Some((item.2.clone(), size_of(source, item.1)));
+            state.word_spacing = word_spacing(source);
             if let Some(c) = overrides.get(&item.1).and_then(|r| r.char_spacing).or(style.char_spacing) {
                 state.char_spacing = c / source.origin.k.max(1e-6);
             }
@@ -2648,8 +2741,12 @@ pub(crate) fn rewrite_styled_block(
                 state.scale = (s / 100.0).clamp(0.1, 10.0);
             }
             if !shaped_runs.contains_key(&(row_index, pos)) {
-                state.scale *= calibration.get(&item.1).copied().unwrap_or(1.0);
+                state.scale *= natural.get(&item.1).copied().unwrap_or(1.0);
             }
+            // How far apart its letters are set to reach the edge, in text space.
+            let along = state.scale * across(source);
+            let apart: Vec<f64> = apart.get(pos..end).unwrap_or_default().iter().map(|by| if along.abs() > 1e-6 { by / along } else { 0.0 }).collect();
+            let wider = apart.iter().sum::<f64>() * along;
             if let Some([r, g, b]) = overrides.get(&item.1).and_then(|r| r.color).or(style.color) {
                 state.fill = vec![Op::new("rg", vec![n(r), n(g), n(b)])];
             }
@@ -2683,6 +2780,8 @@ pub(crate) fn rewrite_styled_block(
                 object.close(&mut block_ops);
                 block_ops.push(Op::new("q", vec![]));
                 block_ops.extend(state.paint_ops(drawn_from, run_ctm));
+                // Letters that join are only set apart at the spaces between their words.
+                state.word_spacing += apart.iter().copied().find(|by| *by != 0.0).unwrap_or(0.0);
                 segment_width = drawing.draw(&mut block_ops, &mut state)? * state.scale * source.origin.k;
             } else {
                 // Each word of a scan is fitted to its own box, and a space between two runs is neither's.
@@ -2693,21 +2792,17 @@ pub(crate) fn rewrite_styled_block(
                 object.go_on(&mut block_ops, &state, (drawn_from, run_ctm));
                 object.blank = apart;
                 block_ops.push(Op::new("Tm", tm.iter().map(|v| n(*v)).collect()));
-                block_ops.extend(source_show(
-                    m,
-                    &string,
-                    size_of(source, item.1),
-                    spaces.borrow().get(&item.2).copied().unwrap_or_else(|| source_space(doc, &fonts, m)),
-                    state.char_spacing,
-                    state.word_spacing,
-                )?);
+                let space = spaces.borrow().get(&item.2).copied().unwrap_or_else(|| source_space(doc, &fonts, m));
+                block_ops.extend(set_apart(m, (&string, &apart), size_of(source, item.1), space, (state.char_spacing, state.word_spacing))?);
+                segment_width += wider;
             }
             // A space reassigned onto a neighbour keeps that neighbour's grouping key, and its
             // own style for the lines along it.
             let widths = char_advances.get(&(row_index, pos)).map(Vec::as_slice).unwrap_or(&[]);
+            let widths: Vec<f64> = widths.iter().zip(&apart).map(|(width, by)| width + by * along).collect();
             let along = row_ranges.get(row_index).and_then(|range| decor.get(range.start + pos..range.end)).unwrap_or_default();
             let row_styles = space_styles.get(row_index).map(Vec::as_slice);
-            for (style_index, decor, from, to) in segment_runs((widths, segment_width), x, item.1, row_styles, pos, along) {
+            for (style_index, decor, from, to) in segment_runs((&widths, segment_width), x, item.1, row_styles, pos, along) {
                 if !decor.any() || to <= from {
                     continue;
                 }
