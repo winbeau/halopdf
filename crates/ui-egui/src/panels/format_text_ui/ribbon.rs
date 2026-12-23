@@ -53,12 +53,16 @@ pub(crate) enum Pick {
     HostFont(String),
     /// A size in points.
     Size(f64),
+    /// The next size up, or down; letters of several sizes each go to the next of their own.
+    Step(bool),
     /// Bold on or off.
     Bold(bool),
     /// Italic on or off.
     Italic(bool),
     /// Underline on or off.
     Underline(bool),
+    /// Strikethrough on or off.
+    Strike(bool),
     /// Superscript on or off.
     Superscript(bool),
     /// Subscript on or off.
@@ -76,7 +80,8 @@ pub(crate) enum Pick {
 }
 
 impl Pick {
-    /// The panel's changes that do it; none for a colour, which its picker answers later.
+    /// The panel's changes that do it; none for a colour, which its picker answers later, nor for a step in size, which depends
+    /// on the size there is.
     fn changes(self) -> Vec<FormatTextChange> {
         use CharacterChange as C;
         let position = |on: bool, script| C::Position(if on { script } else { BaselinePosition::Normal });
@@ -91,11 +96,12 @@ impl Pick {
                 return vec![FormatTextChange::LineSpacing(if times == 0.0 { LineSpacing::Auto } else { LineSpacing::Multiple(times as f32) })];
             }
             Pick::ParagraphSpacing(points) => return vec![FormatTextChange::Paragraph(ParagraphChange::SpaceAfter(points as f32))],
-            Pick::Color => return Vec::new(),
+            Pick::Color | Pick::Step(_) => return Vec::new(),
             Pick::Size(points) => C::Size(points as f32),
             Pick::Bold(on) => C::FauxBold(on),
             Pick::Italic(on) => C::FauxItalic(on),
             Pick::Underline(on) => C::Underline(on),
+            Pick::Strike(on) => C::Strikethrough(on),
             Pick::Superscript(on) => position(on, BaselinePosition::Superscript),
             Pick::Subscript(on) => position(on, BaselinePosition::Subscript),
             Pick::CharSpacing(points) => C::CharSpacing(points as f32),
@@ -106,7 +112,22 @@ impl Pick {
 
 /// Applies `pick` to what Format text formats now, as one change.
 pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
-    let Some(Current { view, target, .. }) = current(app) else { return };
+    let Some(Current { view, target, format, .. }) = current(app) else { return };
+    let pick = match (pick, format.text.size) {
+        (Pick::Step(up), Some(size)) => match next_size(size, up) {
+            Some(size) => Pick::Size(size),
+            None => return,
+        },
+        (Pick::Step(up), None) => {
+            if let Target::Paragraph(mut ed) = target
+                && ed.step_sizes(up)
+            {
+                app.apply_line_format(ctx, view, *ed);
+            }
+            return;
+        }
+        (pick, _) => pick,
+    };
     if pick == Pick::Color {
         let [r, g, b] = target.look().color.map(|v| v as f32);
         let request = ColorRequest::new(COLOR_KEY, Srgba::rgb(r, g, b)).title(tl!("Text color"));
@@ -129,6 +150,7 @@ pub(crate) struct Shown {
     bold: Option<bool>,
     italic: Option<bool>,
     underline: Option<bool>,
+    strike: Option<bool>,
     superscript: Option<bool>,
     subscript: Option<bool>,
     align: Option<Alignment>,
@@ -192,8 +214,8 @@ const CONTROLS: [FormatControl; 13] = [
 impl Shown {
     /// What the controls show now: the values of what Format text formats, or every control off.
     pub(crate) fn of(app: &mut HaloPdfApp) -> Self {
-        let Some(Current { target, fmt, sources, .. }) = current(app) else { return Self::off() };
-        let Values { character, paragraph, line_spacing, font } = values(&target, fmt.as_ref(), &sources);
+        let Some(Current { target, format, sources, .. }) = current(app) else { return Self::off() };
+        let Values { character, paragraph, line_spacing, font } = values(&target, &format, &sources);
         let position = character.position;
         let is = |wanted: BaselinePosition| position.map(|position| position == wanted);
         #[cfg(not(target_arch = "wasm32"))]
@@ -217,6 +239,7 @@ impl Shown {
             bold: character.faux_bold,
             italic: character.faux_italic,
             underline: character.underline,
+            strike: character.strikethrough,
             superscript: is(BaselinePosition::Superscript),
             subscript: is(BaselinePosition::Subscript),
             align: paragraph.align.map(|align| match align {
@@ -228,11 +251,7 @@ impl Shown {
             line_spacing: line_spacing.map(|spacing| if let LineSpacing::Multiple(times) = spacing { f64::from(times) } else { 0.0 }),
             paragraph_spacing: paragraph.space_after.map(f64::from),
             char_spacing: character.char_spacing.map(f64::from),
-            off: unsupported(&target)
-                .into_iter()
-                .map(|(control, _)| (control, tl!("This isn't available for the selected text yet").to_owned()))
-                .chain(style_reasons(&target))
-                .collect(),
+            off: reasons(&target),
             #[cfg(not(target_arch = "wasm32"))]
             fonts,
         }
@@ -248,6 +267,7 @@ impl Shown {
             bold: Some(false),
             italic: Some(false),
             underline: Some(false),
+            strike: Some(false),
             superscript: Some(false),
             subscript: Some(false),
             align: None,
@@ -266,9 +286,21 @@ impl Shown {
     }
 }
 
-/// The reasons of the panel that say more than that a control isn't there yet: a document font has its own style.
+/// The controls `target` can't have used on it, each with why.
+fn reasons(target: &Target) -> Vec<(FormatControl, String)> {
+    let general = |(control, _)| (control, tl!("This isn't available for the selected text yet").to_owned());
+    unsupported(target).into_iter().map(general).chain(style_reasons(target)).collect()
+}
+
+/// Why `control` can't be used on `target`.
+pub(super) fn why_off(target: &Target, control: FormatControl) -> Option<String> {
+    reasons(target).into_iter().rev().find(|(off, _)| *off == control).map(|(_, why)| why)
+}
+
+/// The reasons of the panel that say more than that a control isn't there yet: a document font has its own style, and lines
+/// can't be drawn along every text.
 fn style_reasons(target: &Target) -> Vec<(FormatControl, String)> {
-    let own = |control: &FormatControl| matches!(control, FormatControl::Bold | FormatControl::Italic);
+    let own = |control: &FormatControl| matches!(control, FormatControl::Bold | FormatControl::Italic | FormatControl::Underline);
     unsupported(target).into_iter().filter(|(control, _)| own(control)).map(|(control, why)| (control, why.as_str().to_owned())).collect()
 }
 
@@ -302,21 +334,13 @@ pub(crate) fn font_row(ui: &mut Ui, shown: &Shown, larger_smaller: bool) -> Opti
             picked = Some(Pick::Size(size));
         }
         if larger_smaller {
-            let steps = [
-                (tl!("Increase font size"), "fluent-font-increase", shown.size.and_then(|now| SIZES.iter().copied().find(|size| *size > now + 0.01))),
-                (
-                    tl!("Decrease font size"),
-                    "fluent-font-decrease",
-                    shown.size.and_then(|now| SIZES.iter().rev().copied().find(|size| *size < now - 0.01)),
-                ),
-            ];
-            for (name, icon, next) in steps {
+            let steps = [(tl!("Increase font size"), "fluent-font-increase", true), (tl!("Decrease font size"), "fluent-font-decrease", false)];
+            for (name, icon, up) in steps {
                 let button = gated(IconButton::new(IconId::new(icon)).label(name), name, shown.reason(FormatControl::Size));
-                let button = if next.is_none() { button.enabled(false) } else { button };
-                if clicked(&button.show(ui).response)
-                    && let Some(size) = next
-                {
-                    picked = Some(Pick::Size(size));
+                let last = shown.size.is_some_and(|now| next_size(now, up).is_none());
+                let button = if last { button.enabled(false) } else { button };
+                if clicked(&button.show(ui).response) {
+                    picked = Some(Pick::Step(up));
                 }
             }
         }
@@ -336,10 +360,10 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let name = tl!("Font");
     let groups = font_rows(Some(&fonts.sources), fonts.keep_source, fonts.found);
     let groups: Vec<HostFontGroup<'_>> = groups.iter().map(|rows: &Vec<HostFontRow>| HostFontGroup::new(None, rows)).collect();
-    // Off, the box is empty; it says that fonts are mixed only of a text that has several.
+    // Off, the box is empty and says nothing; of a text with several fonts it says so to a screen reader.
     let off = shown.reason(FormatControl::Font).is_some();
     let family = if shown.family.is_empty() && !off { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
-    let mut picker = FontPicker::new(name, Bind::given(family), &fonts.catalog).host(&groups);
+    let mut picker = FontPicker::new(name, Bind::given(family), &fonts.catalog).host(&groups).blank_mixed();
     if let Some(key) = &fonts.current {
         picker = picker.current_host(key.clone());
     }
@@ -362,14 +386,16 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     picked.map(|family| Pick::Family(family, None))
 }
 
-/// Bold, italic, underline, subscript and superscript.
+/// Bold, italic, underline, strikethrough, subscript and superscript.
 pub(crate) fn style_buttons(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let bold = toggle(ui, shown, FormatControl::Bold, shown.bold, tl!("Bold"), "fluent-text-bold").map(Pick::Bold);
     let italic = toggle(ui, shown, FormatControl::Italic, shown.italic, tl!("Italic"), "fluent-text-italic").map(Pick::Italic);
     let underline = toggle(ui, shown, FormatControl::Underline, shown.underline, tl!("Underline"), "fluent-text-underline").map(Pick::Underline);
+    // What takes an underline takes a strikethrough.
+    let strike = toggle(ui, shown, FormatControl::Underline, shown.strike, tl!("Strikethrough"), "fluent-text-strikethrough").map(Pick::Strike);
     let sub = toggle(ui, shown, FormatControl::Subscript, shown.subscript, tl!("Subscript"), "fluent-text-subscript").map(Pick::Subscript);
     let sup = toggle(ui, shown, FormatControl::Superscript, shown.superscript, tl!("Superscript"), "fluent-text-superscript").map(Pick::Superscript);
-    bold.or(italic).or(underline).or(sub).or(sup)
+    bold.or(italic).or(underline).or(strike).or(sub).or(sup)
 }
 
 /// The text's colour, on the button's bar; a press opens the colour picker.

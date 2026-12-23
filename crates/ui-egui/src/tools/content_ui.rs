@@ -1040,7 +1040,8 @@ fn draft_session(
     let mut host = AddedTextHost { draft, ctx: ctx.clone(), view: body.view, layout, laid_out: None };
     let paper = Rect::from_min_size(at, egui::vec2(width, host.galley().rect.height() + INSET.y * 2.0));
     let editor = TextEditor::new(tl!("Added text"), &mut host, Bind::bound(&mut selection)).esc_commits(false).id(editor_id);
-    let output = if fresh { editor.request_focus(FocusRequest::Take) } else { editor }.show_at(ui, paper);
+    let editor = if fresh { editor.request_focus(FocusRequest::Take) } else { editor };
+    let output = crate::format_text_ui::keys::show_at(editor, ui, paper, &mut session.format_keys);
     let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
     let galley = host.galley();
     let paper = Rect::from_min_size(at, egui::vec2(width, galley.rect.height() + INSET.y * 2.0));

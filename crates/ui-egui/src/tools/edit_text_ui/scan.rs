@@ -29,8 +29,11 @@ fn plain(ed: &LineEditor) -> bool {
     ed.style() == BlockStyle::default()
 }
 
-fn over_scan(ed: &LineEditor) -> bool {
-    ed.source.as_ref().is_some_and(|(block, _)| block.invisible)
+impl LineEditor {
+    /// Whether the paragraph is text recognized on a scan, which the page shows as a picture.
+    pub(crate) fn over_scan(&self) -> bool {
+        self.source.as_ref().is_some_and(|(block, _)| block.invisible)
+    }
 }
 
 /// A row of a set draft, in view space.
@@ -300,7 +303,7 @@ impl ScanDraft {
 
     /// Whether applying `ed` has to wait for its scan: the engine would read it then, and hold up the interface.
     pub(super) fn holds(&self, ed: &LineEditor) -> bool {
-        over_scan(ed) && plain(ed) && ed.text != ed.original && self.pending() && self.reads(ed)
+        ed.over_scan() && plain(ed) && ed.text != ed.original && self.pending() && self.reads(ed)
     }
 
     /// Whether the phrase of `ed` is the one read.
@@ -318,7 +321,7 @@ impl ScanDraft {
             let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
             patch.upload(ctx, doc, page);
         }
-        let editor = editor.filter(|ed| over_scan(ed));
+        let editor = editor.filter(|ed| ed.over_scan());
         let key = editor.map(|ed| (doc.edit_generation(), ed.page, ed.block));
         if self.key != key {
             if let Some(old) = self.close() {
@@ -399,7 +402,7 @@ impl ScanDraft {
 
     /// The scan for the editor `ed` in this pass.
     pub(super) fn open(&mut self, ed: &LineEditor) -> OpenScan {
-        if !over_scan(ed) || !plain(ed) {
+        if !ed.over_scan() || !plain(ed) {
             return OpenScan::default();
         }
         // An editor opened after the pass's [`Self::prepare`] has its scan read from the next one on.

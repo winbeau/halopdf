@@ -118,6 +118,7 @@ mod split_view_render;
 mod stamps;
 mod startup_options;
 mod status_layers;
+mod text_format;
 mod text_select;
 mod theme;
 mod title_bar;

@@ -280,7 +280,7 @@ fn centred_text(cx: &craft::ui::primitives::ContentPainterCx<'_>, at: egui::Pos2
 /// Whether it showed anything.
 fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
     use crate::format_text_ui::{Current, Target, current, panel};
-    if let Some(Current { view, target, fmt, sources }) = current(app) {
+    if let Some(Current { view, target, format, sources }) = current(app) {
         let adding = app.quick_tool == crate::QuickTool::AddText;
         let new_text = match &target {
             Target::Draft(draft) => adding && draft.index.is_none(),
@@ -289,7 +289,7 @@ fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
         if new_text {
             crate::content_ui::hint(ui);
         }
-        panel(app, ui, view, target, fmt.as_ref(), &sources);
+        panel(app, ui, view, target, &format, &sources);
         return true;
     }
     let image = app.active_ids().and_then(|(i, id)| {

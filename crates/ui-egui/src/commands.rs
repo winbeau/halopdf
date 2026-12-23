@@ -114,6 +114,13 @@ impl HaloPdfApp {
         {
             return;
         }
+        // In a text the arrows with ⌘ move the caret, and select with ⇧: the text took the press, and the page stays.
+        if matches!(id, "view.previous_page" | "view.next_page" | "view.first_page" | "view.last_page")
+            && fired.source == craft::ui::runtime::commands::FireSource::Key
+            && crate::menus::text_editing(ctx)
+        {
+            return;
+        }
         // The OCR Verify screen keeps the window's toolbars and owns F8 and Shift+F8 (the next
         // and previous word to review), so they don't show or hide the interface there.
         if id == crate::viewer_prefs::TOGGLE && self.ocr_verify.open {

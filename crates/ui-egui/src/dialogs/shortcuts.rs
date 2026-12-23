@@ -9,6 +9,7 @@ use crate::commands::{
     ACTUAL_SIZE, COPY, FIND_NEXT, FIND_PREV, FIRST_PAGE, FIT_WIDTH, LAST_PAGE, PAGE_LEVEL, PAGE_NEXT, PAGE_PREV, ROTATE_CCW, ROTATE_CW, SELECT_ALL,
     ZOOM_IN, ZOOM_OUT,
 };
+use crate::format_text_ui::keys::FormatKey;
 
 /// The open shortcuts window: its state, the keymap it lists and how it behaves.
 pub(crate) struct ShortcutsSession {
@@ -76,7 +77,20 @@ fn fixed_rows(ctx: &egui::Context) -> Vec<FixedRow> {
     ]
     .into_iter()
     .map(|(keys, label)| FixedRow::new(group, label, keys))
+    .chain(format_rows(ctx))
     .collect()
+}
+
+/// The keys that format the text being edited, as the keymap has them.
+fn format_rows(ctx: &egui::Context) -> Vec<FixedRow> {
+    use craft::ui::runtime::commands::{CommandRef, bindings};
+    let platform = Platform::of_egui(ctx.os());
+    let group = tl!("While editing text");
+    let row = |key: FormatKey| {
+        let binding = bindings(ctx, &CommandRef::from(key)).into_iter().next()?;
+        Some(FixedRow::new(group, key.name().to_string(), binding.trigger.chord.display(platform)))
+    };
+    FormatKey::ALL.into_iter().filter_map(row).collect()
 }
 
 impl HaloPdfApp {
