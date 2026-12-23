@@ -22,8 +22,9 @@ mod support;
 
 type App = Harness<'static, HaloPdfApp>;
 
+/// The search comes last: its field has the keyboard, which then goes on to another control.
 const PANELS: [&str; 11] =
-    ["pages", "bookmarks", "comments", "search", "layers", "attachments", "signatures", "fields", "accessibility", "tags", "compare"];
+    ["pages", "bookmarks", "comments", "layers", "attachments", "signatures", "fields", "accessibility", "tags", "compare", "search"];
 const TOOLS: [&str; 9] = ["edit", "organize", "form", "fill_sign", "redact", "measure", "stamp", "comments", "export"];
 
 struct Shots {
@@ -110,17 +111,15 @@ impl Shots {
         self.take(h, "右键-文字")?;
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
-        let label = tr(self.lang, "Zoom…");
-        let _ = label;
-        if let Some(percent) = h.query_all_by_role(Role::Button).filter(|node| node.rect().bottom() > 0.0).find(|node| {
+        let percent = |node: &egui_kittest::Node<'_>| {
             use egui_kittest::kittest::NodeT as _;
             node.accesskit_node().label().is_some_and(|label| label.ends_with('%'))
-        }) {
-            percent.click();
-            self.take(h, "缩放对话框")?;
-            h.key_press(egui::Key::Escape);
-            h.run_steps(3);
-        }
+        };
+        let percent = h.query_all_by_role(Role::Button).filter(percent).last().map(|node| node.rect().center());
+        button(h, percent.ok_or("no percentage")?, egui::PointerButton::Primary);
+        self.take(h, "缩放对话框")?;
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
         for panel in PANELS {
             self.option(h, "panel", panel)?;
             if panel == "search" {
@@ -132,16 +131,9 @@ impl Shots {
                 self.at_its_least(h, id);
             }
             self.take(h, &format!("窗格-{panel}"))?;
-            if matches!(panel, "pages" | "bookmarks") {
-                let name = if panel == "pages" { "Page thumbnails" } else { "Bookmarks" };
-                let pane = h.query_all_by_role_and_label(Role::TabPanel, tr(self.lang, name)).next().ok_or(format!("no pane {panel}"))?.rect();
-                button(h, pane.left_top() + vec2(pane.width() * 0.4, if panel == "pages" { 260.0 } else { 150.0 }), egui::PointerButton::Secondary);
-                self.take(h, &format!("右键-{panel}"))?;
-                h.key_press(egui::Key::Escape);
-                h.run_steps(3);
-            }
         }
         self.option(h, "panel", "none")?;
+        h.hover_at(Pos2::new(700.0, 20.0));
         for tool in TOOLS {
             if self.option(h, "tool", tool).is_err() {
                 continue;
@@ -156,7 +148,34 @@ impl Shots {
         h.state_mut().quick_tool = halopdf_ui_egui::QuickTool::Select;
         self.option(h, "panel", "bookmarks")?;
         self.run(h, "edit.edit_text");
-        self.take(h, "左右两个窗格")
+        self.take(h, "左右两个窗格")?;
+        self.option(h, "left", "closed")?;
+        h.state_mut().quick_tool = halopdf_ui_egui::QuickTool::Select;
+        if self.narrow {
+            return Ok(());
+        }
+        // The right-click menus of what is on the page and in the pane.
+        for (name, x, y) in [("页面", 0.75, 0.45), ("批注", 0.3, 0.165)] {
+            let place = at(h, x, y)?;
+            button(h, place, egui::PointerButton::Primary);
+            button(h, place, egui::PointerButton::Secondary);
+            self.take(h, &format!("右键-{name}"))?;
+            h.key_press(egui::Key::Escape);
+            h.run_steps(3);
+        }
+        for (panel, title, y) in [("pages", "Page thumbnails", 260.0), ("bookmarks", "Bookmarks", 150.0)] {
+            self.option(h, "panel", panel)?;
+            settle(h);
+            let pane = h.query_all_by_role_and_label(Role::TabPanel, tr(self.lang, title)).next().ok_or(format!("no pane {panel}"))?.rect();
+            button(h, pane.left_top() + vec2(pane.width() * 0.4, y), egui::PointerButton::Secondary);
+            self.take(h, &format!("右键-{panel}"))?;
+            h.key_press(egui::Key::Escape);
+            h.run_steps(3);
+        }
+        // The other panels of the navigation pane.
+        let more = h.query_all_by_role_and_label(Role::Button, tr(self.lang, "More panes")).next().map(|node| node.rect().center());
+        button(h, more.ok_or("no other panes")?, egui::PointerButton::Primary);
+        self.take(h, "导航窗格-更多")
     }
 }
 

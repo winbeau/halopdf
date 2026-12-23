@@ -402,20 +402,20 @@ fn side_label(panel: RightPanel) -> String {
     crate::i18n::t(title).to_owned()
 }
 
-/// The icon of a side panel's cell in its collapsed column, production's rail icon.
+/// The icon of a side panel in the switch of the navigation pane.
 fn side_icon(panel: RightPanel) -> &'static str {
     match panel {
-        RightPanel::Comments => "message-square-text",
-        RightPanel::Bookmarks => "bookmark",
-        RightPanel::Pages => "files",
-        RightPanel::Fields => "text-cursor-input",
-        RightPanel::Layers => "layers",
-        RightPanel::Attachments => "paperclip",
-        RightPanel::Signatures => "signature",
-        RightPanel::Accessibility => "accessibility",
-        RightPanel::Tags => "tag",
-        RightPanel::Search => "search",
-        RightPanel::Compare => "git-compare",
+        RightPanel::Comments => "fluent-comment-multiple",
+        RightPanel::Bookmarks => "fluent-bookmark",
+        RightPanel::Pages => "fluent-document-copy",
+        RightPanel::Fields => "fluent-form",
+        RightPanel::Layers => "fluent-layer-diagonal",
+        RightPanel::Attachments => "fluent-attach",
+        RightPanel::Signatures => "fluent-signature",
+        RightPanel::Accessibility => "fluent-accessibility-checkmark",
+        RightPanel::Tags => "fluent-text-bullet-list",
+        RightPanel::Search => "fluent-search",
+        RightPanel::Compare => "fluent-split-vertical",
     }
 }
 
@@ -1608,6 +1608,54 @@ mod tests {
             }
             assert!(parts.iter().all(|(_, rect)| pane.expand(0.6).contains_rect(*rect)), "{title}: inside {pane:?}: {parts:?}");
         }
+    }
+
+    /// In Chinese, whose text has no spaces, every pane wraps its text and keeps it within its margins, also at its narrowest.
+    #[test]
+    fn chinese_text_stays_inside_the_narrowest_panes() {
+        use egui::accesskit::Role;
+        if crate::i18n::Lang::from_code("zh-hans").is_none() {
+            eprintln!("skipping: no Chinese catalog");
+            return;
+        }
+        let tools = [
+            ("tool", "measure", "Measure objects"),
+            ("tool", "fill_sign", "Fill & Sign"),
+            ("tool", "redact", "Redact a PDF"),
+            ("tool", "export", "Export a PDF"),
+        ];
+        for (by, name, title) in PANES.into_iter().chain(tools) {
+            let mut h = pane(by, name);
+            let ctx = h.ctx.clone();
+            h.state_mut().set_option(&ctx, "language", "zh-hans").unwrap();
+            h.run_steps(4);
+            let panel = if by == "panel" { PanelId::parse(name).unwrap() } else { PanelId::Tools };
+            Arc::make_mut(&mut h.state_mut().dock).apply(Action::resize_column(panel, 1.0), false, permissions).unwrap();
+            h.run_steps(6);
+            let titled = crate::i18n::tr(crate::i18n::Lang::from_code("zh-hans").unwrap(), title);
+            let pane = h.get_by_role_and_label(Role::TabPanel, titled).rect();
+            let body = egui::Rect::from_min_max(pane.min + egui::vec2(0.0, 40.0), pane.max);
+            let texts = h.query_all_by(|node| matches!(node.role(), Role::Label | Role::Button | Role::CheckBox | Role::TextInput | Role::Link));
+            for rect in texts.filter_map(|node| rect_of(&node)).filter(|rect| body.contains(rect.left_center() + egui::vec2(1.0, 0.0))) {
+                assert!(rect.right() <= pane.right() - 19.0, "{title}: {rect:?} is cut off by {pane:?}");
+            }
+        }
+    }
+
+    /// A line of Chinese ends anywhere but before a closing mark and after an opening one.
+    #[test]
+    fn chinese_lines_break_by_the_rules_of_its_marks() {
+        let h = harness(|_| {});
+        let text = "请先（在“字段属性”里）给字段设置计算，再回到这里；计算顺序会显示出来。";
+        for width in 40..160 {
+            let galley = h.ctx.fonts_mut(|fonts| fonts.layout(text.into(), egui::FontId::proportional(13.0), egui::Color32::BLACK, width as f32));
+            let rows: Vec<String> = galley.rows.iter().map(|row| row.text()).collect();
+            assert!(rows.len() > 1 && rows.concat() == text, "{rows:?}");
+            assert!(!rows.iter().any(|row| row.starts_with(['，', '；', '。', '）', '”'])), "{width}: {rows:?}");
+            assert!(!rows.iter().any(|row| row.ends_with(['（', '“'])), "{width}: {rows:?}");
+        }
+        assert_eq!(craft::ui::primitives::whole_parts("打开 example.pdf 文件"), ["example.pdf", "打"]);
+        assert_eq!(craft::ui::primitives::whole_parts("此表单（空）里没有字段"), ["（空）"]);
     }
 
     /// The "…" menu of every pane has what the bar over it and its drag did, and what the pane had in its menus before.

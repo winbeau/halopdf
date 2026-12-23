@@ -10,6 +10,9 @@ use egui::Ui;
 use super::{IN_VIEW, PanelId, SIDE, side_icon, side_label};
 use crate::{HaloPdfApp, RightPanel};
 
+/// The room under the switch, besides the gap between the parts of a pane.
+const SWITCH_ROOM: f32 = 4.0;
+
 /// Shows the switch over the panel in `front`. A panel in a window of its own has none.
 pub(super) fn switch(app: &mut HaloPdfApp, ui: &mut Ui, front: RightPanel) {
     if app.dock.layout().floating.iter().any(|window| window.contains(&PanelId::from(front))) {
@@ -30,6 +33,8 @@ pub(super) fn switch(app: &mut HaloPdfApp, ui: &mut Ui, front: RightPanel) {
             rest.iter().map(|panel| Entry::new(*panel, side_label(*panel)).icon(IconId::new(side_icon(*panel)))).collect();
         chosen = chosen.or(Menu::new(tl!("More panes")).opened_by(&more.response, Trigger::Click).pick(ui, &entries).picked);
     });
+    // The switch belongs to the pane, not to what is under it.
+    ui.add_space(SWITCH_ROOM);
     let Some(panel) = chosen.filter(|panel| *panel != front) else { return };
     let ctx = ui.ctx().clone();
     if panel == RightPanel::Search {

@@ -198,7 +198,7 @@ fn page_part(ui: &mut Ui, view: &mut DocView, before: &str, after: &str, info: &
         let digits = |text: &str| {
             ui.fonts_mut(|fonts| fonts.layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), egui::Color32::PLACEHOLDER).size().x)
         };
-        let rect = craft::ui::layout::place_in_flow(ui, egui::vec2(digits(&view.page_input).max(gap) + 2.0 * gap, height));
+        let rect = craft::ui::layout::place_in_flow(ui, egui::vec2(digits(&view.page_input).max(gap) + gap, height));
         let edit = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
             .id(id)
             .centred()

@@ -45,10 +45,11 @@ pub(super) fn open(app: &mut HaloPdfApp, ctx: &egui::Context) {
     let dialog = HostedParamDialog::new(ctx, KEY, fields, |fields| {
         let options = choices().iter().map(|(key, name, _)| ((*key).to_owned(), (*name).into())).collect();
         let rows = vec![
-            Param::new(TO, tl!("Zoom to"), ParamKind::radio(options, Some("100".into()))),
+            Param::new(TO, tl!("Zoom to"), ParamKind::radio(options, Some("100".into()))).stacked_options(),
             Param::new(PERCENT, tl!("Percent"), ParamKind::int(Some(ENDS.0), Some(ENDS.1), 100))
                 .unit(UnitKind::Percent)
                 .field_chars(5)
+                .under_option(CUSTOM)
                 .visible_when(TO, CUSTOM),
         ];
         ParamDialog::new(KEY, tl!("Zoom"), rows).values(Bind::bound(fields))

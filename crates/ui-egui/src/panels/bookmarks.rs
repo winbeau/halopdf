@@ -357,9 +357,8 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
             Divider::horizontal().show(ui);
             if let Some(item) = item_at(outline, &path) {
                 // The title's style and colour (ISO 32000-2 §12.3.3, Tables 151 and 152).
-                let style = MenuItem::new(tl!("Style")).show(ui);
                 let mut styled = None;
-                Menu::submenu(tl!("Style"), &style.response).show(ui, |ui, _| {
+                Menu::submenu_row_enabled(ui, tl!("Style"), true, |ui, _| {
                     let (mut bold, mut italic) = (item.bold, item.italic);
                     if Checkbox::new(Bind::bound(&mut bold)).label(tl!("Bold")).show(ui).value().is_some() {
                         styled = Some(BmAction::SetStyle(path.clone(), Some(bold), None));
@@ -368,8 +367,7 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
                         styled = Some(BmAction::SetStyle(path.clone(), None, Some(italic)));
                     }
                 });
-                let colour = MenuItem::new(tl!("Colour")).show(ui);
-                Menu::submenu(tl!("Colour"), &colour.response).show(ui, |ui, _| {
+                Menu::submenu_row_enabled(ui, tl!("Colour"), true, |ui, _| {
                     let current = item.color.map(|c| c.map(f64::from));
                     if let Some(c) = crate::comments::colours::palette(ui, tl!("Colour"), current, "bookmark.colour", &app.recent_colours).picked {
                         styled = Some(BmAction::SetColor(path.clone(), c));

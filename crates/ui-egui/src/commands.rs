@@ -67,7 +67,7 @@ pub(crate) fn chord_label(ctx: &egui::Context, id: &str) -> Option<String> {
     let shortcut = commands::command(id)
         .and_then(|c| c.shortcut_for(mac))
         .or((id == "edit.copy").then_some(COPY))
-        .or((id == "edit.paste").then_some(Shortcut::cmd("V")))?;
+        .or_else(|| crate::menus::EXTRA.iter().find(|(extra, ..)| *extra == id).and_then(|(_, _, shortcut)| *shortcut))?;
     Some(shortcut_text(shortcut, mac))
 }
 

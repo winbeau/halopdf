@@ -10,7 +10,7 @@ use craft::ui::{
     buttons::Button,
     canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer},
     choice::{Checkbox, Segmented},
-    contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _},
+    contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing},
     form::{Field, SliderField},
     list::{List, ListRow},
     notices::Notice,
@@ -682,7 +682,11 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let mut drawing = Some(state.drawing_points);
     let mut picked_unit = unit_kind(page_unit);
     Field::new(tl!("Page length")).id_salt("measure-page-length").show(ui, |ui, _| {
-        UnitSelect::new(tl!("Page length"), Bind::bound(&mut drawing), Bind::bound(&mut picked_unit), &unit_entries).range(0.000001..=1e9).show(ui);
+        // A number cell and its unit: at a field's width they are wider than the pane.
+        UnitSelect::new(tl!("Page length"), Bind::bound(&mut drawing), Bind::bound(&mut picked_unit), &unit_entries)
+            .range(0.000001..=1e9)
+            .sizing(Sizing::Content)
+            .show(ui);
     });
     state.drawing_points = drawing.unwrap_or(state.drawing_points);
     if picked_unit != unit_kind(page_unit) {

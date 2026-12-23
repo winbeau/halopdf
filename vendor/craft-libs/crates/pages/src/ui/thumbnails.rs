@@ -31,6 +31,7 @@ use craft_ui::contract::{
 };
 use craft_ui::list::{ThumbAspect, ToggleState};
 use craft_ui::primitives::textures::{Priority, ThumbPaint, ThumbRequest, ThumbnailOptions, Thumbnails, texture_side};
+use craft_ui::primitives::{PaintShape, StrokeWidth};
 use craft_ui::runtime::commands::CommandRef;
 use craft_ui::runtime::drag::OsFile;
 use craft_ui::runtime::env::{Env, Label};
@@ -516,6 +517,10 @@ impl<'a> PageThumbnails<'a> {
                 let request = ThumbRequest::for_cell(rect.width().max(rect.height()), cx.painter.pixels_per_point());
                 let state = thumbs.state(&ctx, source, &page, &request, Priority::VISIBLE);
                 thumbs.paint(cx, rect, &state, &ThumbPaint::default().paper(paper));
+                // White paper on a white pane needs its edge.
+                let style = cx.style_cx();
+                let edge = style.color(style.tokens.color.line.frame);
+                cx.with_draw(|draw| draw.stroke(&PaintShape::Rect(rect, egui::CornerRadius::ZERO), StrokeWidth::Thin, edge));
             })
         });
 

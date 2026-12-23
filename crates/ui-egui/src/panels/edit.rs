@@ -2,7 +2,7 @@ use craft::behavior::{IconId, Selection};
 use craft::ui::buttons::IconButton;
 use craft::ui::choice::Segmented;
 use craft::ui::contract::{
-    Bind, Entry, Outcome as _, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked,
+    Bind, Entry, Gap, Outcome as _, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked,
 };
 use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::{Row, Stack};
@@ -79,17 +79,19 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
                 .filter(|i| i.command != "edit.edit_text")
                 .collect();
             let shown = if app.edit_more { content.len() } else { EDIT_CONTENT_SHOWN.min(content.len()) };
-            for i in content.iter().take(shown) {
-                let resp = item_row(app, i, !i.actions.is_empty()).show(ui).response;
-                // Header and footer, Watermark and Background open their Add / Update / Remove menu.
-                if i.actions.is_empty() {
-                    if clicked(&resp) {
-                        run = Some(i.command);
+            Stack::new().gap(Gap::None).show(ui, |ui, _| {
+                for i in content.iter().take(shown) {
+                    let resp = item_row(app, i, !i.actions.is_empty()).show(ui).response;
+                    // Header and footer, Watermark and Background open their Add / Update / Remove menu.
+                    if i.actions.is_empty() {
+                        if clicked(&resp) {
+                            run = Some(i.command);
+                        }
+                    } else if let Some(cmd) = actions_menu(app, ui, &resp, i) {
+                        run = Some(cmd);
                     }
-                } else if let Some(cmd) = actions_menu(app, ui, &resp, i) {
-                    run = Some(cmd);
                 }
-            }
+            });
             if content.len() > EDIT_CONTENT_SHOWN {
                 let label = if app.edit_more { tl!("Less") } else { tl!("More") };
                 if clicked(craft::ui::buttons::Link::new(label.to_string()).show(ui).response()) {
@@ -99,11 +101,13 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
         });
 
         Section::fixed(tl!("Other options").to_string()).show(ui, |ui, _| {
-            for other in EDIT_OTHER_TOOLS.iter().filter_map(|id| catalog::group(id)) {
-                if clicked(&link_row(other).show(ui).response) {
-                    tool = Some(other.id);
+            Stack::new().gap(Gap::None).show(ui, |ui, _| {
+                for other in EDIT_OTHER_TOOLS.iter().filter_map(|id| catalog::group(id)) {
+                    if clicked(&link_row(other).show(ui).response) {
+                        tool = Some(other.id);
+                    }
                 }
-            }
+            });
         });
     });
     if let Some(id) = tool {

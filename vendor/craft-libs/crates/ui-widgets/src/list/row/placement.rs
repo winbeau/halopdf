@@ -61,7 +61,8 @@ impl Sizes {
             mark: if sub_row { small.icon } else { control.icon },
             pad: control.pad_x,
             gap: control.gap,
-            trailing_pad: tokens.space.pad.regular,
+            // As far from the end as the row's icon is from the start, whatever a pane pads its body with.
+            trailing_pad: control.pad_x,
             min_label: MIN_LABEL_HEIGHTS * control.height,
             thumbs: [thumbs.sm, thumbs.md, thumbs.lg],
             thumb_pad: tokens.space.gap.stack,
