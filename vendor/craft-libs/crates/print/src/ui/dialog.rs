@@ -1129,7 +1129,8 @@ fn sheet_column(
         if let Some(pager) = pager {
             step = None;
             centred().id_salt("pager").show(ui, |ui, _| {
-                let format = Env::of(ui).format();
+                let env = Env::of(ui);
+                let format = env.format();
                 let (shown, count) = (format.integer(pager.shown as u64), format.integer(pager.count as u64));
                 if clicked(&IconButton::new(IconId::new("chevron_left")).label(words.previous_sheet.clone()).enabled(pager.back).show(ui)) {
                     step = Some(PagerStep::Back);

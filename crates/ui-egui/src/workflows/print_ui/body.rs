@@ -10,7 +10,7 @@
 use craft::print::ui::{PrintSection, SectionPlace};
 use craft::theme::variant::Tone;
 use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Edit as _, Politeness, Props as _, Show as _, ShowContainer as _, clicked};
+use craft_ui::contract::{Bind, Politeness, Props as _, Show as _, ShowContainer as _, clicked};
 use craft_ui::display::{Shade, Text};
 use craft_ui::layout_components::Row;
 use craft_ui::notices::{Notice, NoticeLayout};

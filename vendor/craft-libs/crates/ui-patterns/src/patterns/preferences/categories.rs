@@ -168,7 +168,9 @@ fn show_categories(ui: &mut Ui, categories: &[Category], state: &mut Preferences
                 Stack::new().fill_width().surface(SurfaceKind::Card).pad(Pad::Control).label(name.clone()).show(ui, |ui, _| {
                     with_env(
                         ui,
-                        |scope| scope.values.set(ControlPlace::Category),
+                        |scope| {
+                            scope.values.set(ControlPlace::Category);
+                        },
                         |ui| {
                             Grid::new(CATEGORIES).show(ui, |ui, _| {
                                 for category in group {
