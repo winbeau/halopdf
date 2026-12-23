@@ -4,7 +4,7 @@
 
 Every asset HaloPDF includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (524)
+## In this repository (527)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -185,6 +185,9 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `assets/icons/fluent/clipboard_paste_16_filled.svg` | Fluent UI System Icon "clipboard_paste", 16 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/clipboard_paste_16_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/fluent/clipboard_paste_24_regular.svg` | Fluent UI System Icon "clipboard_paste", 24 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/clipboard_paste_24_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/fluent/clipboard_paste_24_filled.svg` | Fluent UI System Icon "clipboard_paste", 24 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/clipboard_paste_24_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/paint_brush_16_regular.svg` | Fluent UI System Icon "paint_brush", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/paint_brush_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/paint_brush_16_filled.svg` | Fluent UI System Icon "paint_brush", 16 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/paint_brush_16_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/fluent/text_clear_formatting_16_regular.svg` | Fluent UI System Icon "text_clear_formatting", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/text_clear_formatting_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/fluent/cut_16_regular.svg` | Fluent UI System Icon "cut", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/cut_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/fluent/copy_16_regular.svg` | Fluent UI System Icon "copy", 16 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/copy_16_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/fluent/copy_16_filled.svg` | Fluent UI System Icon "copy", 16 px, filled | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/copy_16_filled.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |

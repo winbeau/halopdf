@@ -641,7 +641,7 @@ struct StyledLines<'a> {
     /// The runs in another font than the page has them in.
     refitted: Vec<usize>,
     /// The character spacing and the scale the page draws the runs with that get others.
-    drawn: HashMap<usize, (f64, f64)>,
+    drawn: Drawn,
 }
 
 /// A run that becomes bold and italic, or not.
@@ -904,12 +904,15 @@ fn line_nominal_width(
     })
 }
 
+/// The character spacing and the scale runs are drawn with, by run.
+type Drawn = HashMap<usize, (f64, f64)>;
+
 fn calibration_factors(
     lines: &[TextLine],
     chars: &[(char, usize, String)],
     metrics: &std::collections::BTreeMap<String, Metrics>,
     style: &BlockStyle,
-    (overrides, emphasis, drawn): (&HashMap<usize, &RangeStyle>, &Emphasis, &HashMap<usize, (f64, f64)>),
+    (overrides, emphasis, drawn): (&HashMap<usize, &RangeStyle>, &Emphasis, &Drawn),
     space_of: impl Fn(&str, &Metrics) -> f64,
 ) -> HashMap<usize, f64> {
     let mut calibration = HashMap::new();

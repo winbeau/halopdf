@@ -875,8 +875,11 @@ pub fn clear_format(doc: &mut Document, place: Place<'_>) -> Result<Reformatted,
     Ok(out)
 }
 
-/// How each letter of a page looks: the letter, its font and size, its colour, its weight and slant, and the lines along it.
-fn looks(lines: &[TextLine]) -> Vec<(char, String, [i64; 6], [bool; 2], super::Decor)> {
+/// How a letter looks: the letter, its font, its size, colour, spacing and scale, its weight and slant, and the lines along it.
+type Look = (char, String, [i64; 6], [bool; 2], super::Decor);
+
+/// How each letter of a page looks.
+fn looks(lines: &[TextLine]) -> Vec<Look> {
     let look = |line: &TextLine| {
         let round = |v: f64| (v * 100.0).round() as i64;
         let [r, g, b] = line.color.map(round);
