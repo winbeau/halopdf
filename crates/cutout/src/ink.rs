@@ -136,8 +136,9 @@ fn own_colour(even: &Colours, raw: &Plane, depth: [f32; 3], mixed: bool) -> Plan
     // Print under a stroke hides its colour: a gap no wider than a letter's line is the stroke's.
     let r = (even.longest() / 190).max(2);
     let closed = mine.widened(r).thinned(r);
-    let mine = Plane::new(w, h, mine.v.iter().zip(&closed.v).map(|(a, b)| [a[0].max(b[0])]).collect());
     let other = pick(&|c, d| d > 0.25 && c < 0.5 * d);
+    let under = under_print(&mine, &other, &dark);
+    let mine = Plane::new(w, h, mine.v.iter().zip(&closed.v).zip(&under).map(|((a, b), u)| [a[0].max(b[0]).max(f32::from(u8::from(*u)))]).collect());
     let other = Plane::new(w, h, other.v.iter().zip(&mine.v).map(|(o, m)| [o[0] * (1.0 - m[0])]).collect());
     let (near, soft) = (other.widened(1), mine.blurred(1));
     let v = (0..wide.v.len()).map(|i| {
@@ -152,12 +153,49 @@ fn own_colour(even: &Colours, raw: &Plane, depth: [f32; 3], mixed: bool) -> Plan
     Plane::new(w, h, v.collect())
 }
 
+/// Where print lies on the mark and hides its ink: going from the pixel, over nothing but print, the ink is reached on opposite
+/// sides close by, as across a thin stroke, or on most sides, as inside a star or a ring.
+fn under_print(mine: &Plane, other: &Plane, dark: &Plane) -> Vec<bool> {
+    const WAYS: usize = 16;
+    let (w, h) = (mine.w as i64, mine.h as i64);
+    let longest = mine.longest();
+    let (far, close) = ((longest / 24).max(6), (longest / 60).max(3));
+    let ways: Vec<(f32, f32)> = (0..WAYS).map(|i| (i as f32 / WAYS as f32 * std::f32::consts::TAU).sin_cos()).collect();
+    // How far the ink is on one way, before any bare paper.
+    let reached = |x: i64, y: i64, (sin, cos): (f32, f32)| -> Option<usize> {
+        for step in 1..=far {
+            let (px, py) = (x + (cos * step as f32).round() as i64, y + (sin * step as f32).round() as i64);
+            if px < 0 || py < 0 || px >= w || py >= h {
+                return None;
+            }
+            let i = (py * w + px) as usize;
+            if mine.v[i][0] > 0.0 {
+                return Some(step);
+            }
+            if other.v[i][0] == 0.0 && dark.v[i][0] < 0.25 {
+                return None;
+            }
+        }
+        None
+    };
+    let covered = |i: usize| {
+        let (x, y) = (i as i64 % w, i as i64 / w);
+        let found: [Option<usize>; WAYS] = std::array::from_fn(|k| reached(x, y, ways[k]));
+        let across = (0..WAYS / 2).any(|k| matches!((found[k], found[k + WAYS / 2]), (Some(a), Some(b)) if a + b <= close));
+        across || found.iter().flatten().count() * 2 > WAYS
+    };
+    (0..mine.v.len()).map(|i| other.v[i][0] > 0.0 && covered(i)).collect()
+}
+
 /// The colour of the full strokes near each pixel, `usual` where there are none.
 fn nearby_colours(even: &Colours, inks: &Inks, gate: Option<&Plane>, full: f32, usual: [f32; 3]) -> Colours {
     let r = (even.longest() / 110).max(3);
     let weights: Vec<f32> = match gate {
         Some(gate) => {
-            let share = |i: usize| if gate.v[i][0] > 0.5 { colourfulness(inks.soft.v[i]) / full.max(1e-3) } else { 0.0 };
+            // Darker than the ink is, print lies under it.
+            let light = usual.iter().sum::<f32>() - 0.12;
+            let clean = |i: usize| !inks.mixed() || even.v[i].iter().sum::<f32>() > light;
+            let share = |i: usize| if gate.v[i][0] > 0.5 && clean(i) { colourfulness(inks.soft.v[i]) / full.max(1e-3) } else { 0.0 };
             (0..even.v.len()).map(|i| ramp(share(i), 0.7, 1.0)).collect()
         }
         None => {

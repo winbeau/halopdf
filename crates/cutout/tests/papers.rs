@@ -231,7 +231,8 @@ fn print_around_and_under_a_seal_is_left_out_unless_asked_for() {
     let cut = ready.cut(Settings::default()).unwrap();
     let m = measure(&cut, &cover, RED);
     println!("print: {m:?}");
-    assert!(m.ink < 14.0 && m.full > 0.95 && m.bare < 0.004, "the seal alone: {m:?}");
+    assert!(m.ink < 5.0 && m.edge < 24.0 && m.bare < 0.001, "the seal alone: {m:?}");
+    assert!(m.full > 0.997, "whole where print hides its ink: {m:?}");
     let dark = |p: &Picture| p.rgba().as_chunks::<4>().0.iter().filter(|p| p[3] > 128 && p[0] < 90).count();
     let all = ready.cut(Settings { one_ink: false, ..Settings::default() }).unwrap();
     assert!(dark(&cut) == 0 && dark(&all) > 2000, "{} dark pixels alone, {} with the print", dark(&cut), dark(&all));
