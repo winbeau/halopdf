@@ -1,2 +1,1 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
-crates/ui-egui::test::it	page_interactions::format_text_size_field_keeps_room_for_its_value	the size field of the Edit a PDF pane is gone, as it repeated the one on the ribbon; the fields left there are tested at both widths of the pane
