@@ -377,6 +377,8 @@ pub struct PageSession {
     /// The open paragraph's edit waits for the scan under it to be read: it stays open until then
     /// (`HaloPdfApp::finish_read_paragraph`).
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
+    /// The keys pressed in the text being edited that ask for a format, until they are done.
+    pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
     pub(crate) text_background: crate::edit_text_ui::TextBackground,
     pub(crate) move_background: crate::content_ui::MoveBackground,
     pub(crate) objects: crate::object_ui::ObjectSelection,
@@ -474,6 +476,7 @@ impl PageSession {
             reread: None,
             open_reread: None,
             finish_when_read: Default::default(),
+            format_keys: Vec::new(),
             text_background: Default::default(),
             move_background: Default::default(),
             objects: Default::default(),

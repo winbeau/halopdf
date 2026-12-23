@@ -672,6 +672,7 @@ impl HaloPdfApp {
             Some(crate::canvas::ViewAction::Replace { all }) => self.replace_found(ctx, i, all),
             None => {}
         }
+        crate::format_text_ui::keys::run(self, ctx, i);
         // That tab comes forward when its value was refused (its editor is open again with the
         // text) or its edit opened a dialog for its document, unless this tab's action opened one.
         if let Some(key) = stay

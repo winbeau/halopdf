@@ -10820,12 +10820,16 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
     assert_eq!(font_node.value().as_deref(), Some("Times"), "the selected word is Times");
 
-    // With the selection collapsed to a caret the panel shows the whole block: Mixed, because
-    // Heading is Helvetica and Paragraph is Times.
-    h.key_press_modifiers(Modifiers::COMMAND, Key::ArrowRight);
+    // With everything selected the panel shows Mixed, because Heading is Helvetica and Paragraph is Times.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.run_steps(2);
     let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
     assert_eq!(font_node.value().as_deref(), Some("Mixed"), "whole block has mixed fonts");
+    // At a caret it shows what is typed there: after Paragraph, Times.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::ArrowRight);
+    h.run_steps(2);
+    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    assert_eq!(font_node.value().as_deref(), Some("Times"), "the caret is after the word in Times");
 
     // Apply Times to the whole block
     font_node.click();

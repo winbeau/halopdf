@@ -161,11 +161,13 @@ pub(super) struct ParagraphText {
     origin: Pos2,
     galley: Arc<egui::Galley>,
     color: Color32,
+    /// The lines drawn along its letters, from `origin`.
+    lines: Vec<Shape>,
 }
 
 impl ParagraphText {
-    pub(super) fn new(origin: Pos2, galley: Arc<egui::Galley>, color: Color32) -> Self {
-        ParagraphText { common: Common::new(), origin, galley, color }
+    pub(super) fn new(origin: Pos2, galley: Arc<egui::Galley>, color: Color32, lines: Vec<Shape>) -> Self {
+        ParagraphText { common: Common::new(), origin, galley, color, lines }
     }
 }
 
@@ -194,7 +196,11 @@ impl Component for ParagraphText {
     }
 
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
-        ui.content_painter(cx).data_shapes([Shape::galley(self.origin, Arc::clone(&self.galley), self.color)]);
+        let lines = std::mem::take(&mut self.lines).into_iter().map(|mut line| {
+            line.translate(self.origin.to_vec2());
+            line
+        });
+        ui.content_painter(cx).data_shapes(std::iter::once(Shape::galley(self.origin, Arc::clone(&self.galley), self.color)).chain(lines));
     }
 
     fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {

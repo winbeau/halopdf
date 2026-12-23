@@ -413,7 +413,7 @@ fn escape_ends_an_untouched_session_and_a_typed_one() {
 }
 
 /// In vertical text Alt+Down follows the flow and loosens the tracking; a host that applies no formatting leaves
-/// Alt+Up to move the caret a line up.
+/// Alt+Up to move the caret to the start of its paragraph.
 #[trial]
 fn formatting_keys_follow_the_flow_and_fall_back_to_caret_moves() {
     let mut vertical =
@@ -423,13 +423,36 @@ fn formatting_keys_follow_the_flow_and_fall_back_to_caret_moves() {
     let asked = vertical.host.borrow().styles.last().copied();
     assert!(matches!(asked, Some(StyleKey::Kern(by) | StyleKey::Tracking(by)) if by > 0.0), "Alt+Down tracks in vertical text: {asked:?}");
 
-    let mut plain = session_on(Host { text: "abcdefgh".to_owned(), ..Host::default() }, None, false, EditorMode::Canvas, false);
+    let mut plain = session_on(Host { text: "ab\ncdefgh".to_owned(), ..Host::default() }, None, false, EditorMode::Canvas, false);
     plain.focus();
     let before = plain.selection.borrow().caret;
-    assert!(before >= LINE, "the click left the caret past the first line");
+    assert!(before > 3, "the click left the caret inside the second paragraph");
     plain.fixture.key(Key::ArrowUp, Modifiers::ALT).settle();
     assert!(!plain.host.borrow().styles.is_empty(), "the host was asked for the leading step");
-    assert_eq!(plain.selection.borrow().caret, before.saturating_sub(LINE), "the step the host did not take moved the caret a line up");
+    assert_eq!(plain.selection.borrow().caret, 3, "the step the host did not take moved the caret to the start of its paragraph");
+    plain.fixture.key(Key::ArrowUp, Modifiers::ALT).settle();
+    assert_eq!(plain.selection.borrow().caret, 0, "from there to the start of the one before");
+    plain.fixture.key(Key::ArrowDown, Modifiers::ALT | Modifiers::SHIFT).settle();
+    assert_eq!(plain.selection.borrow().range(), 0..3, "with Shift down to the next one, extending");
+    plain.fixture.key(Key::ArrowDown, Modifiers::ALT).settle();
+    assert_eq!(plain.selection.borrow().caret, 9, "and from the last one to its end");
+}
+
+/// A double click takes a word of one script: between ideographs, kana and Latin letters nothing else says where a word
+/// ends. A triple click takes the paragraph, and one more the whole text.
+#[trial]
+fn a_word_ends_where_the_script_does_and_three_clicks_take_the_paragraph() {
+    let mut editor = session("用Word编辑，很快。\n第二段", None);
+    for (x, expected) in [(0.3, 0..1), (2.0, 1..5), (4.8, 1..5), (5.2, 5..7), (8.5, 8..10)] {
+        let at = at_char(&editor, x);
+        editor.fixture.advance(1.0).click_at(at).click_at(at).settle();
+        assert_eq!(editor.selection.borrow().range(), expected, "a double click at {x}");
+    }
+    let at = at_char(&editor, 2.0);
+    editor.fixture.advance(1.0).click_at(at).click_at(at).click_at(at).settle();
+    assert_eq!(editor.selection.borrow().range(), 0..11, "three clicks take the paragraph");
+    editor.fixture.click_at(at).settle();
+    assert_eq!(editor.selection.borrow().range(), 0..15, "four the whole text");
 }
 
 /// A focused editor in `mode` over "abc", `masked` or not, with the caret after the text.

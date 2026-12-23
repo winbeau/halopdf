@@ -55,6 +55,8 @@ struct EditorLook {
     page: usize,
     block: usize,
     galley: Arc<egui::Galley>,
+    /// The lines drawn along its letters, from where the galley is.
+    lines: Vec<egui::Shape>,
     at: (f32, f32),
     color: Color32,
     page_width: f32,
@@ -86,9 +88,17 @@ impl TextBackground {
         self.look = None;
     }
 
-    /// The open paragraph's editor drew `galley` at `pos` this frame.
-    pub fn remember(&mut self, xf: &PageXform, page: usize, block: usize, galley: Arc<egui::Galley>, pos: Pos2, color: Color32) {
-        self.look = Some(EditorLook { page, block, galley, at: xf.screen_to_norm(pos), color, page_width: xf.rect.width(), rot: xf.rot });
+    /// The open paragraph's editor drew `galley` at `pos` this frame, with `lines` along its letters.
+    pub fn remember(
+        &mut self,
+        xf: &PageXform,
+        page: usize,
+        block: usize,
+        (galley, lines): (Arc<egui::Galley>, Vec<egui::Shape>),
+        pos: Pos2,
+        color: Color32,
+    ) {
+        self.look = Some(EditorLook { page, block, galley, lines, at: xf.screen_to_norm(pos), color, page_width: xf.rect.width(), rot: xf.rot });
     }
 
     /// An edit was applied. When it is the open paragraph's, its last look stays up over the
@@ -250,7 +260,12 @@ impl TextBackground {
             xf.paint_image(&content.painter, tex.id, 0.0, 0.0, 1.0, 1.0);
         }
         if let Some(look) = settled {
-            content.painter.galley(xf.norm_to_screen(look.at.0, look.at.1), Arc::clone(&look.galley), look.color);
+            let at = xf.norm_to_screen(look.at.0, look.at.1);
+            content.painter.galley(at, Arc::clone(&look.galley), look.color);
+            content.painter.extend(look.lines.iter().cloned().map(|mut line| {
+                line.translate(at.to_vec2());
+                line
+            }));
         }
     }
 }

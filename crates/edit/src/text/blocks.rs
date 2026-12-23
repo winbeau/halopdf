@@ -1,7 +1,7 @@
 use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, reading_lines, rewritten_contents, show_side_effects, splice, text_lines};
 use super::rewrite::{LineEdit, coincident_ops, rewrite_block};
-use super::{Document, EditError, HashMap, Object, Op, TextLine, group_blocks, regions};
+use super::{Decor, Document, EditError, HashMap, Object, Op, TextLine, decor, group_blocks, regions};
 
 /// An editable text region: adjacent runs on visual rows, followed by aligned rows.
 /// A region may contain several source fonts, sizes, colours and weights.
@@ -30,6 +30,12 @@ pub struct TextBlock {
     pub reflow_text: String,
     /// Byte ranges in `editor_text` and their source line indexes.
     pub spans: Vec<(std::ops::Range<usize>, usize)>,
+    /// Byte ranges of `editor_text` that are underlined or struck through, in order: only lines this app drew are
+    /// known ([`Decor`]).
+    pub decor: Vec<(std::ops::Range<usize>, Decor)>,
+    /// Where in `editor_text` the line breaks are that only go on to the next row, as wrapped text does (byte offsets): the
+    /// paragraph a reader sees doesn't end there.
+    pub wraps: Vec<usize>,
     /// Every line is invisible text (rendering mode 3): an OCR layer over a scanned image, whose
     /// pixels show the words. A rewrite draws the new text visibly, on top of the page when
     /// the scan is drawn after it (see [`BlockStyle::cover`]).
@@ -37,6 +43,12 @@ pub struct TextBlock {
 }
 
 impl TextBlock {
+    /// The byte ranges of `draft`, which the paragraph's text became, that are underlined or struck through: what was
+    /// left alone as it was, and what was typed like the character before it.
+    pub fn decor_in(&self, draft: &str) -> Vec<(std::ops::Range<usize>, Decor)> {
+        decor::ranges(draft, &decor::kept(self, draft))
+    }
+
     /// The one size a rewrite and the editor set an OCR phrase in, in place of each word's own
     /// (#3313): the block's size, which for invisible text is its words' median. `None` for
     /// visible text, whose runs keep their sizes.
@@ -62,33 +74,8 @@ impl TextBlock {
         let new: Vec<_> = draft.char_indices().collect();
         let chars: Vec<_> = new.iter().map(|(_, c)| *c).collect();
         let original = self.char_sources();
-        let mut sources = Vec::with_capacity(new.len());
-        let slices = |text: &[char]| words(text).into_iter().map(|w| text.get(w).unwrap_or_default().to_vec()).collect::<Vec<_>>();
-        let (old_words, new_words) = (slices(&old), slices(&chars));
-        match edit_script(&old_words, &new_words, MAX_CHANGED_WORDS) {
-            Some(script) => {
-                // `(o, n)`: where the current change starts in the old and new text; `(x, y)`: where it ends.
-                let ((mut o, mut n), (mut x, mut y)) = ((0, 0), (0, 0));
-                let (mut a, mut b) = (old_words.iter(), new_words.iter());
-                for step in script {
-                    match step {
-                        Step::Keep => {
-                            replaced(&original, o, old.get(o..x).unwrap_or_default(), chars.get(n..y).unwrap_or_default(), &mut sources);
-                            let len = a.next().map_or(0, Vec::len);
-                            b.next();
-                            sources.extend(original.get(x..x.saturating_add(len)).unwrap_or_default());
-                            (x, y) = (x.saturating_add(len), y.saturating_add(len));
-                            (o, n) = (x, y);
-                        }
-                        Step::Delete => x = x.saturating_add(a.next().map_or(0, Vec::len)),
-                        Step::Insert => y = y.saturating_add(b.next().map_or(0, Vec::len)),
-                    }
-                }
-                replaced(&original, o, old.get(o..x).unwrap_or_default(), chars.get(n..y).unwrap_or_default(), &mut sources);
-            }
-            None => replaced(&original, 0, &old, &chars, &mut sources),
-        }
         let fallback = original.first().copied().unwrap_or(0);
+        let sources = aligned(&old, &chars, (&original, fallback), false);
         let mut result: Vec<(std::ops::Range<usize>, usize)> = Vec::new();
         for (i, (byte, ch)) in new.iter().enumerate() {
             let source = sources.get(i).copied().unwrap_or(fallback);
@@ -101,6 +88,38 @@ impl TextBlock {
         }
         result
     }
+}
+
+/// What each character of `new` takes from `old`, whose characters have `original.0`: one that was left alone its own,
+/// and one put in what the character before the change has, or with `over` the first one it takes the place of.
+/// `original.1` is for a text that had none.
+pub(super) fn aligned<T: Copy>(old: &[char], new: &[char], original: (&[T], T), over: bool) -> Vec<T> {
+    let mut out = Vec::with_capacity(new.len());
+    let slices = |text: &[char]| words(text).into_iter().map(|w| text.get(w).unwrap_or_default().to_vec()).collect::<Vec<_>>();
+    let (old_words, new_words) = (slices(old), slices(new));
+    let Some(script) = edit_script(&old_words, &new_words, MAX_CHANGED_WORDS) else {
+        replaced(original, over, 0, (old, new), &mut out);
+        return out;
+    };
+    // `(o, n)`: where the current change starts in the old and new text; `(x, y)`: where it ends.
+    let ((mut o, mut n), (mut x, mut y)) = ((0, 0), (0, 0));
+    let (mut a, mut b) = (old_words.iter(), new_words.iter());
+    for step in script {
+        match step {
+            Step::Keep => {
+                replaced(original, over, o, (old.get(o..x).unwrap_or_default(), new.get(n..y).unwrap_or_default()), &mut out);
+                let len = a.next().map_or(0, Vec::len);
+                b.next();
+                out.extend(original.0.get(x..x.saturating_add(len)).unwrap_or_default());
+                (x, y) = (x.saturating_add(len), y.saturating_add(len));
+                (o, n) = (x, y);
+            }
+            Step::Delete => x = x.saturating_add(a.next().map_or(0, Vec::len)),
+            Step::Insert => y = y.saturating_add(b.next().map_or(0, Vec::len)),
+        }
+    }
+    replaced(original, over, o, (old.get(o..x).unwrap_or_default(), new.get(n..y).unwrap_or_default()), &mut out);
+    out
 }
 
 /// Changed words [`TextBlock::edited_spans`] aligns before it treats the draft as one change.
@@ -204,12 +223,14 @@ fn backtrack(trace: &[Vec<isize>], n: isize, m: isize, max: isize) -> Vec<Step> 
 }
 
 /// `old`, at char `at` of the source, became `new`: characters kept at either end keep their
-/// runs, and the rest inherit the run just before the change (or the first one it replaces).
-fn replaced(original: &[usize], at: usize, old: &[char], new: &[char], out: &mut Vec<usize>) {
+/// runs, and the rest inherit the run just before the change (or the first one it replaces, which `over` prefers).
+fn replaced<T: Copy>((original, fallback): (&[T], T), over: bool, at: usize, (old, new): (&[char], &[char]), out: &mut Vec<T>) {
     let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
     let suffix = old.iter().rev().zip(new.iter().rev()).take(old.len().min(new.len()).saturating_sub(prefix)).take_while(|(a, b)| a == b).count();
     let start = at.saturating_add(prefix);
-    let inherited = start.checked_sub(1).and_then(|i| original.get(i)).or_else(|| original.get(start)).copied().unwrap_or(0);
+    let first = original.get(start).filter(|_| over && prefix + suffix < old.len());
+    let before = start.checked_sub(1).and_then(|i| original.get(i));
+    let inherited = first.or(before).or_else(|| original.get(start)).copied().unwrap_or(fallback);
     for i in 0..new.len() {
         let source = if i < prefix {
             original.get(at.saturating_add(i)).copied()
@@ -363,13 +384,15 @@ pub fn clear_block(doc: &mut Document, page: usize, block: usize) -> Result<(), 
     targets.iter().try_for_each(|line| line.ensure_editable())?;
     let mut drops = coincident_ops(&lines, &targets);
     drops.extend(target.lines.iter().filter_map(|i| lines.get(*i)).flat_map(|l| l.ops.iter().copied()));
+    let ruled: std::collections::HashSet<usize> = targets.iter().flat_map(|line| line.marks.iter().cloned().flatten()).collect();
     let p = page_dict(doc, page)?;
     let res = p.dict.get(b"Resources").and_then(|r| doc.resolve(r).as_dict().cloned()).unwrap_or_default();
     let streams = content_streams(doc, &p.dict)?;
     let pieces = joined(&streams);
     let ops = pieces.parse().ops;
     let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None)?;
-    let mut patches = HashMap::new();
+    // The lines drawn along it go with it.
+    let mut patches: HashMap<usize, Vec<Op>> = ruled.into_iter().map(|op| (op, Vec::new())).collect();
     for s in shown.into_iter().filter(|s| drops.contains(&s.op)) {
         if s.state.render_mode >= 4 {
             return Err(EditError::Invalid("text used as a clipping path cannot be previewed for editing".into()));
@@ -513,8 +536,10 @@ pub struct BlockStyle {
     /// Rows (the text's lines between `\n`s) aligned other than the paragraph, by index; `None`
     /// and rows past the end follow `align` ([`crate::paragraph_align`]).
     pub aligns: Vec<Option<crate::added::Align>>,
-    /// Draw a line under each line of text.
+    /// Underlined, or not. `None` keeps what each character has ([`TextBlock::decor`]).
     pub underline: Option<bool>,
+    /// Struck through, or not, as `underline` is.
+    pub strike: Option<bool>,
     /// Line spacing as a multiple of the font size (1.2 is ordinary).
     pub line_spacing: Option<f64>,
     /// Space between paragraphs, in points, beyond the line spacing; `Some(0.0)` is none. Unset, a
@@ -550,14 +575,25 @@ pub struct BlockStyle {
     pub cover_between: Option<[f64; 2]>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct RangeStyle {
     pub range: std::ops::Range<usize>,
     pub family: Option<(crate::added::Family, bool, bool)>,
+    /// Bold and italic, or not, each without choosing a different family or changing the other.
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
     pub resource: Option<String>,
     pub size: Option<f64>,
     pub color: Option<[f64; 3]>,
     pub underline: Option<bool>,
+    pub strike: Option<bool>,
     pub char_spacing: Option<f64>,
     pub scale: Option<f64>,
+}
+
+impl RangeStyle {
+    /// Whether it asks for nothing.
+    pub fn is_plain(&self) -> bool {
+        *self == RangeStyle { range: self.range.clone(), ..RangeStyle::default() }
+    }
 }

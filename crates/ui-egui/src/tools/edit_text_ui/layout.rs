@@ -316,6 +316,43 @@ pub(super) fn editor_galley(
     galley
 }
 
+/// The underlines and strikethroughs of a draft, along the letters of its `galley`: where the page will have them.
+pub(super) fn line_shapes(ed: &LineEditor, galley: &egui::Galley) -> Vec<egui::Shape> {
+    let Some((block, _)) = &ed.source else { return Vec::new() };
+    let decor = block.decor_in(&ed.text);
+    if decor.is_empty() {
+        return Vec::new();
+    }
+    let chars: Vec<usize> = ed.text.char_indices().map(|(at, _)| at).collect();
+    let has = |i: usize, strike: bool| {
+        let on = chars.get(i).and_then(|at| decor.iter().find(|(range, _)| range.contains(at)));
+        on.is_some_and(|(_, decor)| if strike { decor.strike } else { decor.underline })
+    };
+    // The run a character is laid out in: its size and colour are the line's.
+    let run =
+        |i: usize| chars.get(i).and_then(|at| galley.job.sections.iter().position(|run| run.byte_range.start.0 <= *at && *at < run.byte_range.end.0));
+    let mut out = Vec::new();
+    let mut first = 0usize;
+    for placed in &galley.rows {
+        let glyphs = &placed.row.glyphs;
+        // An em above the baseline each line is, as the page has it.
+        for (strike, height) in [(false, -0.12), (true, 0.28)] {
+            let mut at = 0;
+            while let Some(from) = (at..glyphs.len()).find(|i| has(first + i, strike)) {
+                let Some(start) = glyphs.get(from) else { break };
+                let own = run(first + from);
+                at = (from + 1..glyphs.len()).find(|i| !has(first + i, strike) || run(first + i) != own).unwrap_or(glyphs.len());
+                let (Some(end), Some(section)) = (glyphs.get(at.saturating_sub(1)), own.and_then(|i| galley.job.sections.get(i))) else { break };
+                let (em, y) = (section.format.font_id.size, placed.pos.y + start.pos.y);
+                let line = [start.pos.x, end.pos.x + end.advance_width].map(|x| egui::pos2(placed.pos.x + x, y - height * em));
+                out.push(egui::Shape::line_segment(line, egui::Stroke::new((em * 0.06).max(1.0), section.format.color)));
+            }
+        }
+        first = first.saturating_add(glyphs.len()).saturating_add(usize::from(placed.ends_with_newline));
+    }
+    out
+}
+
 /// While a paragraph is unchanged the page shows its own text, and the editor's galley is drawn
 /// unseen: it only places the caret and the selection. Put each source word's glyphs across that
 /// word's box on the page, so a click or a drag lands on the word under the pointer. The editor's

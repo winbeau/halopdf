@@ -280,7 +280,7 @@ fn centred_text(cx: &craft::ui::primitives::ContentPainterCx<'_>, at: egui::Pos2
 /// Whether it showed anything.
 fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
     use crate::format_text_ui::{Current, Target, current, panel};
-    if let Some(Current { view, target, fmt, sources }) = current(app) {
+    if let Some(Current { view, target, format, sources }) = current(app) {
         let adding = app.quick_tool == crate::QuickTool::AddText;
         let new_text = match &target {
             Target::Draft(draft) => adding && draft.index.is_none(),
@@ -289,7 +289,7 @@ fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
         if new_text {
             crate::content_ui::hint(ui);
         }
-        panel(app, ui, view, target, fmt.as_ref(), &sources);
+        panel(app, ui, view, target, &format, &sources);
         return true;
     }
     let image = app.active_ids().and_then(|(i, id)| {
@@ -355,12 +355,13 @@ impl HaloPdfApp {
     /// Apply the open paragraph's formatting as one change; the paragraph stays open.
     pub(crate) fn apply_line_format(&mut self, ctx: &egui::Context, index: usize, mut ed: crate::edit_text_ui::LineEditor) {
         let edit = halopdf_engine::Edit::EditTextBlock { page: ed.page, block: ed.block, text: ed.text.clone(), style: ed.style() };
+        let id = self.views[index].id;
+        let ahead = self.session.get(id).map_or(0, |doc| ed.letters_ahead(&doc.text_blocks(ed.page)));
         if self.apply_edit(ctx, edit) {
             ed.applied();
-            if let Some(doc) = self.session.get(self.views[index].id)
-                && let Some(block) = doc.text_blocks(ed.page).get(ed.block)
+            if let Some(doc) = self.session.get(id)
+                && ed.take_up(&doc.text_blocks(ed.page), ahead, doc.text_lines(ed.page))
             {
-                ed.refresh_source(block, doc.text_lines(ed.page));
                 // The page has the paragraph's text: its typing history restarts from it.
                 let now = crate::edit_text_ui::Typed::of(ed.text.clone(), ed.selection, ed.look.aligns.clone());
                 ed.history.restart(now);

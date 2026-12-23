@@ -1598,8 +1598,8 @@ tier = "P0"
 milestone = "M4"
 status = "shipped"
 commands = []
-evidence = ["crates/ui-egui/tests/it/commands.rs::platform_split_chords_fire_their_commands", "crates/engine/src/commands.rs::shortcut_labels_follow_platform_conventions", "crates/ui-egui/tests/it/commands.rs::quit_shortcut_requires_exact_modifiers_and_preserves_unsaved_work", "crates/ui-egui/tests/it/signing.rs::ctrl_alt_q_types_an_email_without_quitting"]
-notes = "Quit requires exact Ctrl+Q/Cmd+Q modifiers and preserves unsaved-document confirmation. Ctrl+Alt+Q email input is covered with synthetic key/text events; native German keyboard-layout translation is not covered by that test (#1980)."
+evidence = ["crates/ui-egui/tests/it/commands.rs::platform_split_chords_fire_their_commands", "crates/engine/src/commands.rs::shortcut_labels_follow_platform_conventions", "crates/ui-egui/tests/it/commands.rs::quit_shortcut_requires_exact_modifiers_and_preserves_unsaved_work", "crates/ui-egui/tests/it/signing.rs::ctrl_alt_q_types_an_email_without_quitting", "crates/ui-egui/tests/it/text_format.rs::keys_format_the_text_while_it_is_edited_and_only_then", "crates/ui-egui/tests/it/text_format.rs::a_key_the_text_has_no_use_for_says_why", "crates/ui-egui/tests/it/text_format.rs::arrows_and_deletes_go_by_words_rows_and_paragraphs", "crates/ui-egui/tests/it/text_format.rs::clicks_take_words_and_paragraphs"]
+notes = "Quit requires exact Ctrl+Q/Cmd+Q modifiers and preserves unsaved-document confirmation. Ctrl+Alt+Q email input is covered with synthetic key/text events; native German keyboard-layout translation is not covered by that test (#1980). While text of the page is edited, Word's keys format it (⌘B, ⌘I, ⌘U, ⇧⌘X, ⇧⌘> and ⇧⌘<, ⌘L, ⌘E, ⌘R, ⌘J, ⌘1, ⌘2, ⌘5) and come before the commands on the same keys; ⌥⌘B makes a bookmark there too."
 
 [[feature]]
 id = "view.shortcuts-dialog"
@@ -1783,14 +1783,14 @@ notes = "existing paragraphs and added text: font family (Helvetica, Times, Cour
 
 [[feature]]
 id = "edit.text-format-style"
-title = "Bold, italic, underline"
+title = "Bold, italic, underline, strikethrough"
 area = "C"
 tier = "P1"
 milestone = "M7"
 status = "shipped"
 commands = ["edit.edit_text"]
-evidence = ["crates/edit/src/tests.rs::justify_underline_and_spacing", "crates/edit/src/tests.rs::paragraphs_take_new_formatting", "crates/ui-egui/tests/it/editing.rs::the_format_panel_restyles_the_paragraph_being_edited"]
-notes = "bold and italic through the standard families; underline drawn under each line in the text colour"
+evidence = ["crates/edit/src/tests.rs::justify_underline_and_spacing", "crates/edit/src/tests.rs::paragraphs_take_new_formatting", "crates/ui-egui/tests/it/editing.rs::the_format_panel_restyles_the_paragraph_being_edited", "crates/edit/tests/it/lines_along_text.rs::a_line_is_drawn_and_taken_off_without_touching_a_letter", "crates/edit/tests/it/lines_along_text.rs::a_change_of_the_text_takes_its_line_along", "crates/ui-egui/tests/it/text_format.rs::lines_along_the_text_come_and_go_and_are_known_again", "crates/ui-egui/tests/it/text_format.rs::the_ribbon_shows_what_the_selected_letters_have", "crates/engine/tests/it/accessibility.rs::autotag_takes_the_lines_along_text_for_artifacts", "crates/engine/tests/it/redact_search.rs::redacting_a_word_takes_the_lines_along_it"]
+notes = "Bold and italic through the standard families. Underline and strikethrough are lines in the text's colour, each in a marked-content sequence of its own (/PCUnderline, /PCStrike), so that they are known again in a saved file, go along with changes, moves and deletions of the text, and can be taken off. The controls show what the selected letters have, or at a caret what a letter typed there gets; values that differ show as neither on nor off. Missing: lines drawn by other programs, or by HaloPDF before they were marked, are not known as such; text on a scan and added text take no lines; a font without a bold face in the document or among the built-in ones (Chinese, Japanese) does not become bold."
 
 [[feature]]
 id = "edit.text-super-subscript"

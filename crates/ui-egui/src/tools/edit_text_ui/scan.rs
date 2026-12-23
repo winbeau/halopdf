@@ -29,8 +29,11 @@ fn plain(ed: &LineEditor) -> bool {
     ed.style() == BlockStyle::default()
 }
 
-fn over_scan(ed: &LineEditor) -> bool {
-    ed.source.as_ref().is_some_and(|(block, _)| block.invisible)
+impl LineEditor {
+    /// Whether the paragraph is text recognized on a scan, which the page shows as a picture.
+    pub(crate) fn over_scan(&self) -> bool {
+        self.source.as_ref().is_some_and(|(block, _)| block.invisible)
+    }
 }
 
 /// A row of a set draft, in view space.
@@ -300,7 +303,7 @@ impl ScanDraft {
 
     /// Whether applying `ed` has to wait for its scan: the engine would read it then, and hold up the interface.
     pub(super) fn holds(&self, ed: &LineEditor) -> bool {
-        over_scan(ed) && plain(ed) && ed.text != ed.original && self.pending() && self.reads(ed)
+        ed.over_scan() && plain(ed) && ed.text != ed.original && self.pending() && self.reads(ed)
     }
 
     /// Whether the phrase of `ed` is the one read.
@@ -318,7 +321,7 @@ impl ScanDraft {
             let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
             patch.upload(ctx, doc, page);
         }
-        let editor = editor.filter(|ed| over_scan(ed));
+        let editor = editor.filter(|ed| ed.over_scan());
         let key = editor.map(|ed| (doc.edit_generation(), ed.page, ed.block));
         if self.key != key {
             if let Some(old) = self.close() {
@@ -399,7 +402,7 @@ impl ScanDraft {
 
     /// The scan for the editor `ed` in this pass.
     pub(super) fn open(&mut self, ed: &LineEditor) -> OpenScan {
-        if !over_scan(ed) || !plain(ed) {
+        if !ed.over_scan() || !plain(ed) {
             return OpenScan::default();
         }
         // An editor opened after the pass's [`Self::prepare`] has its scan read from the next one on.
@@ -801,6 +804,25 @@ mod tests {
             let doc = h.state().session.get(h.state().views[0].id).unwrap();
             assert!(doc.text_blocks(0)[0].invisible, "{how}: redrawn in the scan, not typed over it");
         }
+    }
+
+    /// A line can't be drawn into a scan yet: the buttons are off and say why, also to their keys.
+    #[test]
+    fn a_phrase_of_a_scan_takes_no_lines_and_says_why() {
+        use egui_kittest::kittest::{NodeT as _, Queryable as _};
+        let mut h = scanned(files(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        for name in ["Underline", "Strikethrough"] {
+            let buttons: Vec<_> = h.query_all_by_role_and_label(egui::accesskit::Role::Button, name).collect();
+            assert!(!buttons.is_empty() && buttons.iter().all(|button| button.accesskit_node().is_disabled()), "{name}");
+        }
+        let depth = |h: &App| h.state().session.docs()[0].undo_depth();
+        let before = depth(&h);
+        h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::U);
+        h.run_steps(4);
+        assert!(says(&h, "Text on a scan can't be underlined or struck through yet"), "the key says why");
+        assert_eq!(depth(&h), before);
     }
 
     /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; the

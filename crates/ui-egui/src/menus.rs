@@ -558,13 +558,22 @@ impl HaloPdfApp {
     }
 }
 
+/// What may run from the native menu now, with the keyboard in a text or not (`typing`). While text of the page is being edited its key equivalents are key presses: they
+/// go through the keymap, where that text's own keys (⌘B, ⌘1) come before the menu's commands on them. In any other field
+/// a key equivalent runs its item.
+fn gate(app: &HaloPdfApp, typing: bool) -> Gate {
+    let view = app.active.and_then(|i| app.views.get(i));
+    let formats = view.is_some_and(|v| v.session.line_editor.is_some() || v.session.content.draft.is_some());
+    Gate::default().modal(gated(app)).text_editing(typing && !formats)
+}
+
 /// The native menu's per-frame turn: its gate, its clicks fired as commands, then its bar brought in
 /// step with the app, last, after this frame's changes.
 pub(crate) fn frame(app: &mut HaloPdfApp, ctx: &egui::Context) {
     if app.native_menu.is_none() {
         return;
     }
-    let gate = Gate::default().modal(gated(app)).text_editing(text_editing(ctx));
+    let gate = gate(app, text_editing(ctx));
     let clicks = app.native_menu.as_mut().map(|native| {
         // The menu events since the last frame, before the gate as craft-menu asks: clicks wait
         // for `take_clicks`, key equivalents become the key presses they were.
@@ -620,6 +629,17 @@ mod tests {
 
     fn item<'b>(bar: &'b MenuBar, command: &CommandRef) -> &'b Item {
         bar.find(command).unwrap_or_else(|| panic!("{} is in the menus", command.key()))
+    }
+
+    /// The Mac's menu bar takes ⌘B and ⌘1 before the window: while text of the page is edited they have to come back as key
+    /// presses, for that text's own Bold and line spacing. In another field they run their items, as before.
+    #[test]
+    fn the_menus_keys_go_through_the_keymap_while_text_of_the_page_is_edited() {
+        let (mut app, _) = app(&["a.pdf"]);
+        assert!(gate(&app, true).text_editing, "a search field");
+        app.views[0].session.content.draft = Some(crate::content_ui::TextDraft::new(0, None, [0.0; 4], String::new(), Default::default()));
+        assert!(!gate(&app, true).text_editing, "text of the page");
+        assert!(!gate(&app, false).text_editing);
     }
 
     #[test]

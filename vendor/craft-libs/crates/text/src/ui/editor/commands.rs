@@ -137,18 +137,18 @@ impl TextEditorCommand {
     }
 
     /// The caret move along the text that the command's arrow key makes when the host takes no formatting step:
-    /// leading a line up or down (with the command modifier to the text's start or end), baseline the same while
+    /// leading a paragraph up or down (with the command modifier to the text's start or end), baseline the same while
     /// extending the selection, tracking a word back or forward. `None` for the commands without an arrow.
     pub(super) fn fallback(self) -> Option<(NavMove, MoveMods)> {
         use TextEditorCommand as C;
         let line = |extend: bool, by: Granularity| MoveMods::new(extend, false, by);
         Some(match self {
-            C::LeadingLess => (NavMove::Up, line(false, Granularity::Unit)),
-            C::LeadingMore => (NavMove::Down, line(false, Granularity::Unit)),
+            C::LeadingLess => (NavMove::Up, line(false, Granularity::Paragraph)),
+            C::LeadingMore => (NavMove::Down, line(false, Granularity::Paragraph)),
             C::LeadingLessFar => (NavMove::Up, line(false, Granularity::Document)),
             C::LeadingMoreFar => (NavMove::Down, line(false, Granularity::Document)),
-            C::BaselineUp => (NavMove::Up, line(true, Granularity::Unit)),
-            C::BaselineDown => (NavMove::Down, line(true, Granularity::Unit)),
+            C::BaselineUp => (NavMove::Up, line(true, Granularity::Paragraph)),
+            C::BaselineDown => (NavMove::Down, line(true, Granularity::Paragraph)),
             C::BaselineUpFar => (NavMove::Up, line(true, Granularity::Document)),
             C::BaselineDownFar => (NavMove::Down, line(true, Granularity::Document)),
             C::TrackingLess | C::TrackingLessFar => (NavMove::Back, line(false, Granularity::Word)),

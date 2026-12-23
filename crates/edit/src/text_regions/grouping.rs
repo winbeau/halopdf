@@ -1,4 +1,6 @@
-use super::{BlockStyle, HashMap, Matrix, TextBlock, TextLine, paragraph_separator, same_base_font, same_font, strip_subset_tag, union};
+use super::{
+    BlockStyle, Decor, HashMap, Matrix, TextBlock, TextLine, decor, paragraph_separator, same_base_font, same_font, strip_subset_tag, union,
+};
 
 fn same_plane(a: &TextLine, b: &TextLine) -> bool {
     let at = Matrix(a.origin.tm).then(&Matrix(a.origin.ctm));
@@ -345,16 +347,23 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 .or(stated)
                 .or(repeated)
                 .map_or_else(|| following.map_or(tol * 2.05, |lead| (lead * 1.35).min(tol * 2.05)), |lead| lead * 1.5);
+            // The marks of one edit say that the rows follow each other. A mark that is left of rows since taken out can stand
+            // before a neighbour, so both have to be in the edit's text object or its paragraph.
+            let together = prev.origin.bt_op == first.origin.bt_op || prev.scope.is_some();
+            let marked = (first.soft_break || first.hard_break) && prev.scope == first.scope && together;
             // OCR lines stay apart: the scan fixes where each one is, so they never rewrap together.
             (!mixed || !(invisible(prev) || invisible(first)))
                 && (mixed || same_style(prev, first))
                 && same_plane(prev, first)
-                // The rewrite sets every row in the first one's horizontal scale.
-                && (prev.origin.state.scale - first.origin.state.scale).abs() < 1e-6
+                // The rewrite sets every row in the first one's horizontal scale. One it wrote is a hair off the others,
+                // as it fits the letters to the width they had.
+                && (prev.origin.state.scale - first.origin.state.scale).abs() < 0.002
                 && aligned
-                && super::super::row_style::compatible(prev_row, row, lines)
-                && gap > first.size.min(prev.size) * 0.8
-                && gap < max_gap
+                // An edit sets rows as far apart as they were, also under letters it made larger.
+                && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
+                // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.
+                && ((marked && first.soft_break)
+                    || (gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
         });
         if !joins {
             blocks.push(TextBlock {
@@ -362,6 +371,8 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 editor_text: String::new(),
                 reflow_text: String::new(),
                 spans: Vec::new(),
+                decor: Vec::new(),
+                wraps: Vec::new(),
                 rect,
                 base_font: first.base_font.clone(),
                 size: first.size,
@@ -414,6 +425,8 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
     }
     for block in &mut blocks {
         block.reflow_text = reflow_text(block, lines);
+        block.decor = decor_of(block, lines);
+        block.wraps = wraps_of(block, lines);
     }
     for block in blocks.iter_mut().filter(|block| block.invisible && block.lines.len() > 1) {
         // Each word counts once: neighbouring words OCR sized alike share a run.
@@ -427,6 +440,79 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
         }
     }
     blocks
+}
+
+/// Which byte ranges of the paragraph's text have lines drawn along them. A space no run has belongs to both sides.
+fn decor_of(block: &TextBlock, lines: &[TextLine]) -> Vec<(std::ops::Range<usize>, Decor)> {
+    let runs = || block.spans.iter().filter_map(|(range, i)| Some((range, lines.get(*i)?)));
+    if runs().all(|(_, line)| line.decor.is_empty()) {
+        return Vec::new();
+    }
+    let mut each: Vec<Decor> = Vec::new();
+    let mut end = 0;
+    for (range, line) in runs() {
+        if let Some(apart) = block.editor_text.get(end..range.start).filter(|apart| !apart.is_empty()) {
+            let both = decor::between(&each, &line.decor).filter(|_| !apart.contains('\n')).unwrap_or_default();
+            each.extend(apart.chars().map(|_| both));
+        }
+        let (had, added) = (each.len(), block.editor_text.get(range.clone()).map_or(0, |text| text.chars().count()));
+        decor::append(&mut each, had, &line.decor, added);
+        each.resize(had + added, Decor::default());
+        end = range.end;
+    }
+    decor::ranges(&block.editor_text, &each)
+}
+
+/// Where the paragraph's text wraps ([`TextBlock::wraps`]): after every row but one that ends early, with room left for the
+/// first word of the next, or before one that is indented. A row an edit made a little shorter still goes on.
+/// [`break_gap`] is stricter, since a break it takes for a wrap is lost when the paragraph is laid out again.
+fn wraps_of(block: &TextBlock, lines: &[TextLine]) -> Vec<usize> {
+    /// How much of the column a row leaves free that ends early.
+    const EARLY: f64 = 0.25;
+    let rows: Vec<&str> = block.editor_text.split('\n').collect();
+    let boxes: Vec<[f64; 4]> = block.rows.iter().filter_map(|row| frame_row_rect(row, lines)).collect();
+    if rows.len() != block.rows.len() || rows.len() != boxes.len() {
+        return Vec::new();
+    }
+    let width = |r: &[f64; 4]| r[2] - r[0];
+    let column = boxes.iter().map(width).fold(0.0, f64::max);
+    let mut at = 0usize;
+    let mut out = Vec::new();
+    for (r, ((text, next), pair)) in rows.iter().zip(rows.iter().skip(1)).zip(boxes.windows(2)).enumerate() {
+        at = at.saturating_add(text.len());
+        let first = block.rows.get(r + 1).and_then(|row| row.first()).and_then(|i| lines.get(*i));
+        if let ([own, below], Some(line)) = (pair, first) {
+            // As much of the next row's first word as may stand at the end of a row alone.
+            let piece = next.split_whitespace().next().and_then(|word| crate::linebreak::pieces(word).first().map(|piece| piece.chars().count()));
+            let need = width(below) * piece.unwrap_or(0) as f64 / next.trim().chars().count().max(1) as f64;
+            let free = column - width(own);
+            let centred = (own[0] + own[2] - below[0] - below[2]).abs() < line.size && (own[0] - below[0]).abs() > line.size;
+            let early = free > need + 0.25 * line.size && (free > EARLY * column || below[0] - own[0] > line.size);
+            if line.soft_break || centred || !early {
+                out.push(at);
+            }
+        }
+        at = at.saturating_add(1);
+    }
+    out
+}
+
+impl TextBlock {
+    /// The paragraph of `draft`, which the text became, that holds byte `at`: from a line break that was typed, or that the
+    /// page has after a row with room to spare, to the next one. The breaks that only wrap it ([`TextBlock::wraps`]) are
+    /// inside it.
+    pub fn paragraph_in(&self, draft: &str, at: usize) -> std::ops::Range<usize> {
+        let old: Vec<char> = self.editor_text.chars().collect();
+        let new: Vec<char> = draft.chars().collect();
+        let origins = super::styled::Origins::new(&old, &new);
+        let wraps: std::collections::HashSet<usize> =
+            self.editor_text.char_indices().enumerate().filter(|(_, (byte, _))| self.wraps.contains(byte)).map(|(i, _)| i).collect();
+        let ends = draft.char_indices().enumerate().filter(|(i, (_, c))| *c == '\n' && !origins.of(*i).is_some_and(|source| wraps.contains(&source)));
+        let ends: Vec<usize> = ends.map(|(_, (byte, _))| byte).collect();
+        let next = ends.partition_point(|end| *end < at);
+        let start = next.checked_sub(1).and_then(|i| ends.get(i)).map_or(0, |end| end + 1);
+        start..ends.get(next).copied().unwrap_or(draft.len())
+    }
 }
 
 /// The text a width change should reflow. A `/PCSoft` line is a wrap and rejoins. A `/PCHard`

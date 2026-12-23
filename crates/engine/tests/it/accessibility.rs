@@ -138,6 +138,7 @@ fn autotag_apply_accepts_a_newline_and_mixed_style_edit() {
         underline: None,
         char_spacing: None,
         scale: None,
+        ..Default::default()
     };
     let cases = [
         ("newline", "a\nb", BlockStyle::default()),
@@ -154,6 +155,32 @@ fn autotag_apply_accepts_a_newline_and_mixed_style_edit() {
         let (begins, ends) = (content.matches("BDC").count() + content.matches("BMC").count(), content.matches("EMC").count());
         assert_eq!(begins, ends, "{name}: marks stay balanced: {content}");
     }
+}
+
+/// The underlines and strikethroughs the editor draws along text are decoration: the paragraph is tagged as one, its lines
+/// as artifacts, and they are still known as lines along the text afterwards.
+#[test]
+fn autotag_takes_the_lines_along_text_for_artifacts() {
+    let page = |text: &str| format!("BT /FR 12 Tf 1 0 0 1 40 180 Tm ({text}) Tj ET");
+    let (mut s, id) = open(bold_and_regular(&page("Moss stays green."), &page("Quiet control page.")));
+    let range = |range, underline, strike| RangeStyle { range, underline, strike, ..Default::default() };
+    let ranges = vec![range(0..4, Some(true), None), range(5..10, None, Some(true))];
+    edit_first_paragraph(&mut s, id, "Moss stays green.", BlockStyle { ranges, ..BlockStyle::default() });
+    let lines = |s: &Session| s.get(id).unwrap().text_blocks(0)[0].decor.clone();
+    let drawn = lines(&s);
+    assert_eq!(drawn.len(), 2, "{drawn:?}");
+    let preview = s.get(id).unwrap().autotag_preview(0).unwrap();
+    assert_eq!(preview.candidates.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), ["Moss stays green."]);
+
+    s.apply(id, Edit::AutoTagText).unwrap();
+    assert_eq!(tag_types(&s, id), ["Document", "P", "P"], "Document plus one paragraph per page");
+    assert_eq!(check(&s, id, &[Rule::TaggedContent]).count(Status::Passed), 1, "nothing is left untagged");
+    let content = pdf::content(&s.save_bytes(id).unwrap(), 0);
+    for tag in ["/PCUnderline", "/PCStrike"] {
+        let line = content.split(tag).nth(1).unwrap_or_else(|| panic!("no {tag}: {content}"));
+        assert!(line.find("/Artifact").is_some_and(|at| at < line.find(" l").unwrap()), "{tag} is an artifact: {content}");
+    }
+    assert_eq!(lines(&s), drawn);
 }
 
 /// #7065: the running header and numbered footer of three pages are listed before Auto-tag is

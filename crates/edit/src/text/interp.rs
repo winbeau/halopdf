@@ -493,6 +493,12 @@ pub(super) struct Shown {
     /// matching the single space a rejoin always used before #2529.
     pub(super) soft_gap: usize,
     pub(super) edited: Option<usize>,
+    /// Where each character of `text` starts and ends along the run (text space), when they were asked for
+    /// ([`Carry::cells`]) and the glyphs say what the text is.
+    pub(super) cells: Vec<(f64, f64)>,
+    /// The lines drawn along each character, empty when none is ([`super::decor`]), and the operators that draw them.
+    pub(super) decor: Vec<super::Decor>,
+    pub(super) marks: Vec<std::ops::Range<usize>>,
 }
 
 impl Shown {
@@ -632,6 +638,8 @@ pub(super) struct Carry {
     /// Whether the last run ended in a space read from a gap, with the next operator a `Tj` or
     /// `TJ` that may start with the space glyph that gap widened.
     pub(super) gap_space: bool,
+    /// Whether to note where each character is ([`Shown::cells`]).
+    pub(super) cells: bool,
 }
 
 /// The most glyph text one page's extraction produces, in bytes. A ToUnicode destination is
@@ -672,6 +680,7 @@ impl Carry {
             containers: Rc::default(),
             at: Vec::new(),
             gap_space: false,
+            cells: false,
         }
     }
 }
@@ -750,6 +759,7 @@ impl MarkedContent {
                     first.logical_order = logical.chars().any(crate::bidi::is_rtl);
                     first.actual_text = true;
                     first.text = logical;
+                    first.cells.clear();
                     first.start_x = first.rect[0];
                     first.end_x = first.rect[2];
                     first.end_y = first.baseline;
@@ -781,6 +791,18 @@ fn is_blank(shown: Option<&str>, space_code: bool) -> bool {
     match shown {
         Some(text) if !text.is_empty() => text.chars().all(char::is_whitespace),
         _ => space_code,
+    }
+}
+
+/// Where the characters of a run are, when they are asked for ([`Carry::cells`]).
+struct Cells(Option<Vec<(f64, f64)>>);
+
+impl Cells {
+    /// The characters of `text`, all drawn from `at` on over `wide`.
+    fn put(&mut self, text: &str, at: f64, wide: f64) {
+        if let Some(cells) = &mut self.0 {
+            cells.extend(text.chars().map(|_| (at, at + wide)));
+        }
     }
 }
 
@@ -826,6 +848,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
     // the next glyph continues the last word.
     let mut words: Vec<(f64, f64)> = Vec::new();
     let mut in_word = false;
+    let mut cells = Cells(carry.cells.then(Vec::new));
     // Whether the text ends in a space read from a gap rather than from a glyph. The run just
     // before may have ended in one: a justified line can be split over `TJ` and `Tj`.
     let mut gap_space = std::mem::take(&mut carry.gap_space);
@@ -852,6 +875,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
                                 .checked_sub(t.len())
                                 .ok_or_else(|| EditError::Invalid("the page's text is too large to read".into()))?;
                             text.push_str(t);
+                            cells.put(t, x_text, m.width(code) * ts.size * ts.scale);
                         }
                         None => decodable = false,
                     }
@@ -905,6 +929,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
                     if dx - tracking > (ts.size * ts.scale).abs() * 0.2 && !text.ends_with(' ') {
                         text.push(' ');
                         gap_space = true;
+                        cells.put(" ", x_text, dx);
                     }
                     // Tracking and kerning keep a word together; a larger jump
                     // ends it (whatever the sign of the size or `Tz`).
@@ -1000,6 +1025,9 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         hard_break: state.hard_break,
         soft_gap: state.soft_gap,
         edited: marked.edited.last().copied().flatten(),
+        cells: cells.0.unwrap_or_default(),
+        decor: Vec::new(),
+        marks: Vec::new(),
     });
     carry.gap_space = gap_space;
     Ok(())

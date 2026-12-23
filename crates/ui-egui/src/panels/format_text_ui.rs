@@ -29,8 +29,13 @@ use halopdf_engine::{AddedText, FontFamily, TextAlign};
 
 use crate::HaloPdfApp;
 use crate::content_ui::TextDraft;
-use crate::edit_text_ui::{Extras, LineEditor, SelectionFormatting};
+use crate::edit_text_ui::{Extras, LineEditor};
+use format::Format;
 
+#[path = "format_text_ui/format.rs"]
+pub(crate) mod format;
+#[path = "format_text_ui/keys.rs"]
+pub(crate) mod keys;
 #[path = "format_text_ui/ribbon.rs"]
 pub(crate) mod ribbon;
 
@@ -101,9 +106,9 @@ fn recolour(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, which: Recol
     let rgb = [color.r, color.g, color.b].map(f64::from);
     match which {
         Recolour::Paragraph => {
-            if let Some(mut ed) = app.views.get(view).and_then(|v| v.session.line_editor.clone()) {
-                ed.look.set_color(rgb);
-                app.apply_line_format(ctx, view, ed);
+            if let Some(Current { target: Target::Paragraph(mut ed), .. }) = current(app).filter(|now| now.view == view) {
+                ed.choose_color(rgb);
+                app.apply_line_format(ctx, view, *ed);
             }
         }
         Recolour::Draft => {
@@ -188,10 +193,7 @@ impl Target {
     /// The text being typed in, for the alignment and script buttons; none for text that is not open.
     fn paragraphs(&self) -> Option<Paragraphs<'_>> {
         match self {
-            Target::Paragraph(ed) => {
-                let selection = ed.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&ed.text, s));
-                Some(Paragraphs { text: &ed.text, selection, tidy: false })
-            }
+            Target::Paragraph(ed) => Some(Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false }),
             Target::Draft(draft) => {
                 let selection = draft.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&draft.text, s));
                 Some(Paragraphs { text: &draft.text, selection, tidy: true })
@@ -206,10 +208,17 @@ pub(crate) struct Current {
     /// The view it is in.
     pub view: usize,
     pub target: Target,
-    /// The selection's formatting, for an open paragraph.
-    pub fmt: Option<SelectionFormatting>,
+    /// How the text is set.
+    pub format: Format,
     /// The fonts of its page, by resource and face.
     pub sources: Vec<(String, String)>,
+}
+
+impl Current {
+    fn of(view: usize, target: Target, sources: Vec<(String, String)>) -> Self {
+        let format = Format::of(&target, &sources);
+        Current { view, target, format, sources }
+    }
 }
 
 /// What Format text formats now: the paragraph open in the editor, the added text being typed, the added text selected,
@@ -222,25 +231,27 @@ pub(crate) fn current(app: &HaloPdfApp) -> Option<Current> {
     };
     let Some((view, id)) = app.active_ids() else {
         let target = Target::Armed(AddedText { font_resource: None, ..app.text_style.clone() });
-        return armed.then_some(Current { view: 0, target, fmt: None, sources: Vec::new() });
+        return armed.then(|| Current::of(0, target, Vec::new()));
     };
     let shown = app.views.get(view)?;
-    if let Some(mut ed) = shown.session.line_editor.clone() {
+    if let Some(ed) = shown.session.line_editor.clone() {
         let sources = page_fonts(view, ed.page, true);
-        let fmt = ed.selection_formatting(&sources);
-        ed.sync_selection_look(&fmt);
-        return Some(Current { view, target: Target::Paragraph(Box::new(ed)), fmt: Some(fmt), sources });
+        let mut now = Current::of(view, Target::Paragraph(Box::new(ed)), sources);
+        if let Target::Paragraph(ed) = &mut now.target {
+            ed.sync(&now.format);
+        }
+        return Some(now);
     }
     if let Some(draft) = shown.session.content.draft.clone() {
         let sources = page_fonts(view, draft.page, false);
-        return Some(Current { view, target: Target::Draft(Box::new(draft)), fmt: None, sources });
+        return Some(Current::of(view, Target::Draft(Box::new(draft)), sources));
     }
     if let Some((page, index)) = shown.session.content.selected
         && let Some(added) = app.session.get(id).and_then(|doc| doc.added().iter().filter(|a| a.page == page).nth(index).cloned())
     {
         match added.content {
             halopdf_engine::AddedContent::Text(text) => {
-                return Some(Current { view, target: Target::Added { page, index, text }, fmt: None, sources: page_fonts(view, page, false) });
+                return Some(Current::of(view, Target::Added { page, index, text }, page_fonts(view, page, false)));
             }
             // A picture has a panel of its own.
             halopdf_engine::AddedContent::Image(_) => return None,
@@ -255,7 +266,7 @@ pub(crate) fn current(app: &HaloPdfApp) -> Option<Current> {
     if Some((id, page)) != app.text_font_page {
         style.font_resource = None;
     }
-    Some(Current { view, target: Target::Armed(style), fmt: None, sources: page_fonts(view, page, false) })
+    Some(Current::of(view, Target::Armed(style), page_fonts(view, page, false)))
 }
 
 /// Text being typed in, for the alignment buttons: with some of it selected, they show and set the
@@ -300,6 +311,12 @@ impl Paragraphs<'_> {
 }
 
 const SIZES: [f64; 16] = [4.0, 6.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0];
+
+/// The size one step up or down from `now`: the next one listed.
+pub(crate) fn next_size(now: f64, up: bool) -> Option<f64> {
+    if up { SIZES.into_iter().find(|size| *size > now + 0.01) } else { SIZES.into_iter().rev().find(|size| *size < now - 0.01) }
+}
+
 const LINE_SPACINGS: [f64; 7] = [1.0, 1.15, 1.2, 1.5, 2.0, 2.5, 3.0];
 const SCALES: [f64; 8] = [50.0, 75.0, 90.0, 100.0, 110.0, 125.0, 150.0, 200.0];
 const CHAR_SPACINGS: [f64; 8] = [-1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0, 5.0];
@@ -349,52 +366,30 @@ fn engine_align(align: PanelAlign) -> TextAlign {
     }
 }
 
-/// The values the panel shows for `target`: the selection's formatting (mixed size, font, bold,
-/// italic and colour show empty), the look and its spacing, and the alignment the selection has.
-/// `fmt` is the open paragraph's [`LineEditor::selection_formatting`]; `sources` its page's fonts.
-pub(crate) fn values(target: &Target, fmt: Option<&SelectionFormatting>, sources: &[(String, String)]) -> Values {
+/// The values the panel shows for `target`, set as `format` says: what differs in the selection is empty. The spacing and
+/// the scale are what was picked. `sources` are the page's fonts.
+pub(crate) fn values(target: &Target, format: &Format, sources: &[(String, String)]) -> Values {
     let look = target.look();
     let extras = target.extras();
-    let paragraphs = target.paragraphs();
     let mut character = CharacterValues::default();
-    let shown_font = match fmt {
-        Some(fmt) if fmt.font_shown != tl!("Mixed") => Some(fmt.font_shown.clone()),
-        Some(_) => None,
-        None => Some(
-            look.font_resource
-                .as_ref()
-                .and_then(|r| sources.iter().find(|(res, _)| res == r).map(|(_, face)| face.clone()))
-                .unwrap_or_else(|| look.family.label().to_string()),
-        ),
-    };
+    let shown_font = format.font.clone();
     character.family = shown_font.clone();
-    character.size = match fmt {
-        Some(fmt) => fmt.size.map(|s| s as f32),
-        None => Some(look.size as f32),
-    };
-    character.color = match fmt {
-        Some(fmt) => fmt.color.map(rgba),
-        None => Some(rgba(look.color)),
-    };
-    let styleable = look.font_resource.is_none();
-    character.faux_bold = fmt.map_or(Some(look.bold && styleable), |f| f.bold);
-    character.faux_italic = fmt.map_or(Some(look.italic && styleable), |f| f.italic);
-    character.underline = Some(extras.is_some_and(|e| e.underline));
-    character.position = Some(match &paragraphs {
-        Some(p) if halopdf_engine::text_script::is_in(p.text, p.selection.as_ref(), Script::Super) => BaselinePosition::Superscript,
-        Some(p) if halopdf_engine::text_script::is_in(p.text, p.selection.as_ref(), Script::Sub) => BaselinePosition::Subscript,
-        _ => BaselinePosition::Normal,
-    });
+    character.size = format.text.size.map(|s| s as f32);
+    character.color = format.text.color.map(rgba);
+    character.faux_bold = format.text.bold;
+    character.faux_italic = format.text.italic;
+    character.underline = format.text.underline;
+    character.strikethrough = format.text.strike;
+    character.position = Some(format.script);
     character.horizontal_scale = Some(extras.map_or(100.0, |e| e.scale as f32));
     character.char_spacing = Some(extras.map_or(look.char_spacing, |e| e.char_spacing) as f32);
 
     let mut paragraph = ParagraphValues::default();
-    let align = paragraphs.as_ref().map_or(look.align, |p| p.shown(look));
-    paragraph.align = Some(panel_align(align));
-    paragraph.space_after = Some(extras.map_or(0.0, |e| e.paragraph_spacing as f32));
+    paragraph.align = Some(panel_align(format.align));
+    paragraph.space_after = Some(format.paragraph_spacing as f32);
 
     // A spacing of 0 is the paragraph's own.
-    let line_spacing = extras.map(|e| if e.line_spacing == 0.0 { LineSpacing::Auto } else { LineSpacing::Multiple(e.line_spacing as f32) });
+    let line_spacing = format.line_spacing.map(|times| if times == 0.0 { LineSpacing::Auto } else { LineSpacing::Multiple(times as f32) });
     let font = match (target, shown_font) {
         (Target::Paragraph(_), Some(shown)) => {
             if shown == tl!("Keep source fonts") {
@@ -422,9 +417,10 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, Label)> {
     let planned = || Label::from(tl!("Planned").to_string());
     let mut out = vec![(FormatControl::BulletedList, planned()), (FormatControl::NumberedList, planned())];
     let paragraphs = target.paragraphs();
+    // Strikethrough goes with it ([`ribbon`]): the two are drawn and told alike.
+    out.extend(no_lines(target).map(|why| (FormatControl::Underline, why.to_owned().into())));
     if target.extras().is_none() {
         out.extend([
-            (FormatControl::Underline, planned()),
             (FormatControl::LineSpacing, planned()),
             (FormatControl::ParagraphSpacing, planned()),
             (FormatControl::HorizontalScale, planned()),
@@ -443,6 +439,19 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, Label)> {
         out.push((FormatControl::Align, planned()));
     }
     out
+}
+
+/// Why `target` can't be underlined or struck through.
+fn no_lines(target: &Target) -> Option<&'static str> {
+    match target {
+        Target::Paragraph(ed) => ed.over_scan().then(|| tl!("Text on a scan can't be underlined or struck through yet")),
+        _ => Some(tl!("Added text can't be underlined or struck through yet")),
+    }
+}
+
+/// The part of the open paragraph that is selected, as bytes of its text; all of it is the paragraph itself.
+fn part_of(ed: &LineEditor) -> Option<std::ops::Range<usize>> {
+    ed.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&ed.text, s)).filter(|range| *range != (0..ed.text.len()))
 }
 
 /// The rows the font picker lists above the installed families, as groups of rows: `Keep source
@@ -505,23 +514,16 @@ fn pick_installed<'a>(
 }
 
 /// Format text for `target`, and its edits applied. The colour swatch's request opens the app's
-/// colour picker, whose answer is applied to the same target when it comes. `fmt` is the open
-/// paragraph's ([`values`]); `sources` are the page's document fonts.
-pub(crate) fn panel(
-    app: &mut HaloPdfApp,
-    ui: &mut egui::Ui,
-    view: usize,
-    target: Target,
-    fmt: Option<&SelectionFormatting>,
-    sources: &[(String, String)],
-) {
+/// colour picker, whose answer is applied to the same target when it comes. `format` is how it is set, and
+/// `sources` are the page's document fonts.
+pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, view: usize, target: Target, format: &Format, sources: &[(String, String)]) {
     let shown = Section::fixed(tl!("Format text").to_string()).show(ui, |ui, _| {
         #[cfg(not(target_arch = "wasm32"))]
         let installed = app.installed_document_fonts(false);
         show(
             ui,
             &target,
-            fmt,
+            format,
             sources,
             #[cfg(not(target_arch = "wasm32"))]
             installed,
@@ -540,11 +542,11 @@ pub(crate) fn panel(
 fn show(
     ui: &mut egui::Ui,
     target: &Target,
-    fmt: Option<&SelectionFormatting>,
+    format: &Format,
     sources: &[(String, String)],
     #[cfg(not(target_arch = "wasm32"))] installed: Option<&crate::files::InstalledFonts>,
 ) -> FormatTextOutput {
-    let v = values(target, fmt, sources);
+    let v = values(target, format, sources);
     let unsupported = unsupported(target);
     let families: Vec<String> = STANDARD.iter().map(|f| f.label().to_string()).collect();
     let sizes: Vec<f32> = SIZES.iter().map(|v| *v as f32).collect();
@@ -625,6 +627,12 @@ fn step(look: &mut AddedText, extras: Option<&mut Extras>, paragraphs: Option<&P
             CharacterChange::Underline(on) => {
                 if let Some(extras) = extras {
                     extras.underline = *on;
+                }
+                None
+            }
+            CharacterChange::Strikethrough(on) => {
+                if let Some(extras) = extras {
+                    extras.strike = *on;
                 }
                 None
             }
@@ -859,8 +867,7 @@ fn apply_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, ed: &mut LineEdito
     let mut style = None;
     for change in changes {
         let special = {
-            let selection = ed.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&ed.text, s));
-            let paragraphs = Paragraphs { text: &ed.text, selection, tidy: false };
+            let paragraphs = Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false };
             step(&mut ed.look, Some(&mut ed.extras), Some(&paragraphs), change)
         };
         match special {
@@ -1082,7 +1089,7 @@ mod tests {
 
         // Values and unsupported reflect the custom document font.
         let target = Target::Added { page: 0, index: 0, text: updated.clone() };
-        let v = values(&target, None, &sources);
+        let v = values(&target, &Format::of(&target, &sources), &sources);
         assert_eq!(v.character.family.as_deref(), Some(font.face.as_str()));
         assert_eq!(v.font, Some(FontPick::Resource(font.resource.clone())));
         let disabled = unsupported(&target);

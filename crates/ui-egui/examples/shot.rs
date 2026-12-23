@@ -5,7 +5,9 @@
 //! ```
 //! `--run <command>` runs a command after the options (`--run print.dialog`), and `--open <name>` then presses the button of
 //! that accessible name, to show the menu it opens; `--hover <name>` rests the pointer on it, to show its tooltip. Before that `--click <x>,<y>` clicks the first page there (points from
-//! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. `--width N` downscales the image to N pixels wide (README screenshots). Any other
+//! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. In the text that is then open,
+//! `--select <words>` selects them and `--press <name>` presses a button (`--select "a word" --press Bold`), as often and in
+//! the order they are given. `--width N` downscales the image to N pixels wide (README screenshots). Any other
 //! Home: `--recent <path>` puts a file on the Recent list (repeatable, newest first; it need not exist),
 //! `--favourite <path>` one marked as a favourite, `--pin-folder <folder>` pins a folder and `--pin-tool <id>` a tool,
 //! `--home-tab favourites|folders` shows that list, and `--over <name>` rests the pointer on the row whose name starts so.
@@ -83,6 +85,8 @@ fn main() -> Result<(), String> {
     // `--click <x>,<y>`: a place of the first page that is clicked, and `--tab <name>`: the tab then brought to the front.
     let mut click: Option<egui::Vec2> = None;
     let mut tab: Option<String> = None;
+    // `--select <words>` (true) and `--press <name>`: what is done in the open text, in order.
+    let mut steps: Vec<(bool, String)> = Vec::new();
     // Home: the files of the Recent list with whether each is a favourite, what is pinned, the list in front and the
     // row under the pointer.
     let mut recent: Vec<(String, bool)> = Vec::new();
@@ -101,6 +105,7 @@ fn main() -> Result<(), String> {
             Some("open") => open = args.next(),
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
+            Some(step @ ("select" | "press")) => steps.push((step == "select", args.next().unwrap_or_default())),
             Some("click") => {
                 let v = args.next().unwrap_or_default();
                 let (x, y) = v.split_once(',').ok_or("--click x,y")?;
@@ -176,7 +181,7 @@ fn main() -> Result<(), String> {
         }
     }
     let settle = |harness: &mut Harness<'static, HaloPdfApp>| {
-        while start.elapsed() < Duration::from_secs(20) {
+        while start.elapsed() < Duration::from_secs(40) {
             harness.run_steps(2);
             if !harness.state().render_pending() {
                 harness.run_steps(3);
@@ -203,6 +208,20 @@ fn main() -> Result<(), String> {
     }
     if let Some(name) = &tab {
         harness.query_all_by_role_and_label(Role::Tab, name).next().ok_or_else(|| format!("--tab {name}: no such tab"))?.click();
+        settle(&mut harness);
+    }
+    for (select, what) in &steps {
+        if *select {
+            let editor =
+                harness.state_mut().views.first_mut().and_then(|view| view.session.line_editor.as_mut()).ok_or("--select: no text is open")?;
+            let at = editor.text.find(what.as_str()).ok_or_else(|| format!("--select {what}: not in {:?}", editor.text))?;
+            let start = editor.text.get(..at).map_or(0, |before| before.chars().count());
+            editor.selection = Some(craft::text::ui::editor::TextSelection::new(start, start + what.chars().count()));
+            editor.focus = true;
+        } else {
+            harness.query_all_by_role_and_label(Role::Button, what).next().ok_or_else(|| format!("--press {what}: no such button"))?.click();
+        }
+        harness.run_steps(6);
         settle(&mut harness);
     }
     if let Some(name) = &open {
