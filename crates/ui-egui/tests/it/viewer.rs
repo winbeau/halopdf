@@ -2243,7 +2243,8 @@ fn thumbnail_in_view(h: &Harness<'static, HaloPdfApp>, n: usize) -> bool {
 
 #[test]
 fn pages_panel_thumbnail_size_controls_show_more_pages_and_keep_the_selection() {
-    let mut h = pages_panel_harness(&[(200, 300); 30]);
+    // Pages so high that the panel holds one of them whole, and two when they are smaller.
+    let mut h = pages_panel_harness(&[(200, 340); 30]);
     h.state_mut().views[0].select_pages(&[0, 1]);
     h.run_steps(2);
     let usual = thumbnail_rect(&h, 1).width();
