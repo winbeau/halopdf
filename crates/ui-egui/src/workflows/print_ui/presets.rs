@@ -269,7 +269,7 @@ mod tests {
         draft.apply_preset("P");
         assert_eq!((draft.custom_scale, draft.poster_scale, draft.overlap), (1000.0, 10.0, 144.0));
         assert_eq!((draft.size, draft.handling), (SizeMode::Fit, Handling::Size));
-        assert_eq!((draft.per_sheet, draft.cols, draft.printer), (2, print::MAX_GRID, None));
+        assert_eq!((draft.per_sheet, draft.cols, draft.printer.as_deref()), (2, print::MAX_GRID, None));
         assert!(draft.settings(3, &[]).is_ok());
     }
 }

@@ -1,7 +1,6 @@
 //! The Print dialog as a person uses it: its cards and groups, the pages to print, presets, the PDF menu and the keys.
 
 use crate::print::{Rig, list_printers, record_spooler, restore, rig_on, saves, shown_button};
-use crate::support::AppHarness as _;
 use craft_ui::dialog::HeldOk;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT, Queryable};

@@ -1,1 +1,2 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/ui-egui::test::it	theme::preferences_theme_cards_and_use_system_setting_stay_in_sync	renamed preferences_theme_choice_and_the_system_setting_stay_in_sync: the appearance is a row of radio buttons, no longer cards
