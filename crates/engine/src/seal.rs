@@ -161,11 +161,17 @@ pub struct Strip {
     pub place: [f64; 4],
 }
 
-/// How many pages each seal goes over.
+/// How many pages each seal goes over: as many as asked for, then those that are left; a single one that is left goes with
+/// the seal before it.
 fn seals(pages: usize, per_seal: usize) -> Vec<usize> {
-    let most = per_seal.max(2);
-    let count = pages.div_ceil(most).min(pages / 2).max(1);
-    (0..count).map(|i| (i + 1) * pages / count - i * pages / count).collect()
+    let per = per_seal.max(2);
+    let mut out = vec![per; pages / per];
+    match (pages % per, out.last_mut()) {
+        (0, Some(_)) => {}
+        (1, Some(last)) => *last += 1,
+        (left, _) => out.push(left),
+    }
+    out
 }
 
 /// Why a seal can't go over the edges of these pages.
@@ -248,13 +254,14 @@ mod tests {
         assert_eq!(seals(3, 20), [3]);
         assert_eq!(seals(2, 2), [1 + 1]);
         assert_eq!(seals(3, 2), [3]);
-        assert_eq!(seals(11, 5), [3, 4, 4]);
-        assert_eq!(seals(21, 20), [10, 11]);
+        assert_eq!(seals(25, 10), [10, 10, 5]);
+        assert_eq!(seals(11, 5), [5, 6]);
+        assert_eq!(seals(21, 20), [21]);
         for pages in 2..60 {
             for per in 2..12 {
                 let all = seals(pages, per);
                 assert_eq!(all.iter().sum::<usize>(), pages);
-                assert!(all.iter().all(|n| *n >= 2 && *n <= per.max(3)), "{pages} pages, {per} a seal: {all:?}");
+                assert!(all.iter().all(|n| *n >= 2 && *n <= per + 1), "{pages} pages, {per} a seal: {all:?}");
             }
         }
     }
