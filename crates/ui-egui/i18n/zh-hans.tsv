@@ -183,3 +183,50 @@ ribbon tab	Home	开始
 	Turn the page upright first, then edit its text.	先把页面转正，再改字。
 	Rotate page left	向左旋转页面
 	Rotate page right	向右旋转页面
+
+# The ribbon.
+ribbon tab	Draw	绘图
+ribbon tab	Layout	布局
+ribbon tab	Forms & Sign	表单与签名
+ribbon tab	Review	审阅
+	Pens	画笔
+	Black pen	黑色画笔
+	Blue pen	蓝色画笔
+	Red pen	红色画笔
+	Green pen	绿色画笔
+	Thick black pen	黑色粗画笔
+	Thick red pen	红色粗画笔
+	Yellow highlighter	黄色荧光笔
+	Green highlighter	绿色荧光笔
+	Measuring options	测量选项
+	Page setup	页面设置
+	Size and margins	大小与边界
+	Merge files	合并文件
+	Prepare form	准备表单
+	Signature field	签名字段
+	More fields	更多字段
+	New comment	新建注释
+	Mark up text	标记文字
+	Previous comment	上一条注释
+	Next comment	下一条注释
+	Check document	检查文档
+	Create PDF from Word	由 Word 创建 PDF
+	Create PDF from Excel	由 Excel 创建 PDF
+	Create PDF from PowerPoint	由 PowerPoint 创建 PDF
+	Recognize and compress	识别与压缩
+	Enhance scan	增强扫描件
+	Enhance scanned file…	增强扫描文件…
+	Picture Format	图片格式
+	Shape Format	形状格式
+	Comment Format	注释格式
+	Field Format	字段格式
+	Picture	图片
+	Save as	另存为
+	Rotate left	向左旋转
+	Rotate right	向右旋转
+	Add Link	添加链接
+	Colours	颜色
+	Use as default	设为默认
+	Copy into Grid	复制成网格
+	Copy into Grid…	复制成网格…
+	Same size	相同大小

@@ -99,7 +99,7 @@ impl HaloPdfApp {
             ("left", _) => self.set_left_open(value != "closed"),
             ("ribbon-tab", _) => {
                 self.ribbon_tab = crate::chrome::RibbonTabId::parse(value)
-                    .ok_or("ribbon-tab must be home, insert, comments, edit, pages, sign, convert or view")?;
+                    .ok_or("ribbon-tab must be home, insert, draw, layout, forms, review, convert or view")?;
             }
             ("home", _) => {
                 self.active = None;

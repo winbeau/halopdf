@@ -266,8 +266,12 @@ pub struct HaloPdfApp {
     /// (⌘S right after Enter), which fire at the start of the next, don't run behind the refusal.
     pub(crate) typing_refused: bool,
     pub mode: Mode,
-    /// Active tab of the Microsoft Office Fluent Ribbon.
+    /// The tab of the ribbon in front.
     pub ribbon_tab: chrome::RibbonTabId,
+    /// The one in front before the tab of a selected object, which goes back to it.
+    pub(crate) ribbon_tab_before: chrome::RibbonTabId,
+    /// An edit has just put an object on the page: its tab comes to the front once it is selected.
+    pub(crate) object_inserted: bool,
     /// Whether the Ribbon command row is collapsed (double-click a tab to toggle).
     pub ribbon_minimised: bool,
     /// Workspace used for newly opened PDFs; independent of PDF Initial View metadata.

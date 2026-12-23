@@ -101,9 +101,9 @@ impl HaloPdfApp {
     pub(crate) fn enter_mode(&mut self, ctx: &egui::Context, mode: Mode) {
         self.mode = mode;
         match mode {
-            Mode::Edit => self.ribbon_tab = crate::chrome::RibbonTabId::Edit,
+            Mode::Edit => self.ribbon_tab = crate::chrome::RibbonTabId::Home,
             Mode::Convert => self.ribbon_tab = crate::chrome::RibbonTabId::Convert,
-            Mode::Sign => self.ribbon_tab = crate::chrome::RibbonTabId::FormsSign,
+            Mode::Sign => self.ribbon_tab = crate::chrome::RibbonTabId::Forms,
             Mode::AllTools | Mode::Read => {}
         }
         // Another workspace puts the expanded All tools view away.

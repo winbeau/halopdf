@@ -1,5 +1,5 @@
-//! The Home, Insert and View tabs of the ribbon, as Word for Mac's: the text's own controls on Home, commands and not
-//! file handling, and every control within reach at any width.
+//! The ribbon's tabs, as Word for Mac's: the text's own controls on Home, commands and not file handling, and every control
+//! within reach at any width.
 
 use egui::Rect;
 use egui::accesskit::{Role, Toggled};
@@ -19,6 +19,17 @@ type App = Harness<'static, HaloPdfApp>;
 /// The roles of what the tabs are made of; the samples of the gallery are radio buttons.
 const CONTROLS: [Role; 4] = [Role::Button, Role::RadioButton, Role::ComboBox, Role::EditableComboBox];
 const MENU_ROWS: [Role; 3] = [Role::MenuItem, Role::MenuItemCheckBox, Role::MenuItemRadio];
+/// The tabs that are always there, with their names in the options.
+const TABS: [(&str, &str); 8] = [
+    ("Home", "home"),
+    ("Insert", "insert"),
+    ("Draw", "draw"),
+    ("Layout", "layout"),
+    ("Forms & Sign", "forms"),
+    ("Review", "review"),
+    ("Convert", "convert"),
+    ("View", "view"),
+];
 const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
 
 fn harness_at(size: egui::Vec2) -> App {
@@ -111,6 +122,11 @@ fn the_tabs_have_words_groups_in_words_order() {
     for (tab, wanted) in [
         ("Home", &["Clipboard", "Font", "Paragraph", "Comments", "Tools", "Find"][..]),
         ("Insert", &["Pages", "Illustrations", "Links", "Comments", "Header and footer", "Appearance", "Sign"][..]),
+        ("Draw", &["Pens", "Eraser", "Shapes", "Measure"][..]),
+        ("Layout", &["Organize", "Page setup", "Pages", "Files"][..]),
+        ("Forms & Sign", &["Forms", "Fill & Sign", "Certificates"][..]),
+        ("Review", &["Comments", "Compare", "Redact", "Security", "Check document"][..]),
+        ("Convert", &["Create PDF", "Export a PDF", "Recognize and compress"][..]),
         ("View", &["Display", "Zoom", "Show", "Window"][..]),
     ] {
         ribbon_tab(&h, tab).click();
@@ -271,13 +287,62 @@ fn a_narrow_ribbon_gives_way_in_order_and_loses_nothing() {
     assert!(lost.is_empty(), "no longer in the ribbon at 560: {lost:?}");
 }
 
-/// Everything of the three tabs is in the interface's language, tooltips and menus with it.
+/// The other tabs give way as Home does and lose nothing either: at the narrowest every control of the wide ribbon is on it
+/// or in the drop-down of its group.
+#[test]
+fn every_narrow_tab_keeps_all_its_controls() {
+    for (tab, option) in TABS.into_iter().skip(1) {
+        let at = |width: f32| {
+            let mut h = harness_at(egui::vec2(width, 800.0));
+            h.set_option("ribbon-tab", option).unwrap();
+            h.run_steps(4);
+            h
+        };
+        let wide = names(&at(1900.0));
+        assert!(wide.len() > 6, "{tab}: {wide:?}");
+        let mut h = at(560.0);
+        let cut: Vec<String> = names(&h).into_iter().filter(|name| get(&h, name).rect().right() > 560.0).collect();
+        assert!(cut.is_empty(), "{tab}: {cut:?} reach past the window");
+        let mut found = names(&h);
+        // A group that has given way altogether is one button that opens it.
+        for button in found.clone() {
+            let node = get(&h, &button);
+            if node.accesskit_node().role() != Role::Button || wide.contains(&button) && button != "Eraser" && button != "Compare" {
+                continue;
+            }
+            node.click();
+            h.run_steps(5);
+            found.extend(h.query_all_by(|n| CONTROLS.contains(&n.role())).filter_map(|n| n.accesskit_node().label()));
+            h.key_press(egui::Key::Escape);
+            h.run_steps(4);
+        }
+        // The gallery's tiles are under More then.
+        let lost: Vec<&String> = wide.iter().filter(|name| !found.contains(name)).collect();
+        assert!(lost.is_empty(), "{tab}: no longer in the ribbon at 560: {lost:?}");
+    }
+}
+
+/// A pen is a drawing tool in its colour and thickness, taken in hand with one press.
+#[test]
+fn a_pen_is_taken_in_hand() {
+    let mut h = harness();
+    ribbon_tab(&h, "Draw").click();
+    h.run_steps(4);
+    press(&mut h, "Red pen");
+    assert_eq!(h.state().quick_tool, QuickTool::Comment(CommentTool::Ink));
+    let style = h.state().comment_prefs.style(CommentTool::Ink);
+    assert!(style.color[0] > 0.8 && style.color[1] < 0.3 && style.width == 1.0, "{style:?}");
+    assert!(is_on(&h, "Red pen") && !is_on(&h, "Black pen"));
+    press(&mut h, "Yellow highlighter");
+    assert_eq!(h.state().quick_tool, QuickTool::Comment(CommentTool::FreehandHighlight));
+}
+
 /// The groups take the level a width gives them, whatever widths came before: what they took is kept while a window
 /// changes its width.
 #[test]
 fn a_width_shows_the_same_controls_however_the_window_got_there() {
     let mut h = harness();
-    for tab in ["home", "insert", "view"] {
+    for (_, tab) in TABS {
         h.set_option("ribbon-tab", tab).unwrap();
         for width in [1600.0, 1000.0, 1010.0, 560.0, 1300.0, 700.0, 1440.0] {
             h.set_size(egui::vec2(width, 900.0));
@@ -296,7 +361,7 @@ fn a_width_shows_the_same_controls_however_the_window_got_there() {
 fn scrolling_the_pages_does_not_run_the_ribbon() {
     use craft::ui::testing::{MemoRun, last_frame_memo_runs};
     let mut h = harness_at(egui::vec2(1200.0, 700.0));
-    for tab in ["Home", "Insert", "View"] {
+    for (tab, _) in TABS {
         ribbon_tab(&h, tab).click();
         h.run_steps(6);
         let at = egui::pos2(600.0, 500.0);
@@ -321,9 +386,11 @@ fn scrolling_the_pages_does_not_run_the_ribbon() {
     }
 }
 
+/// Everything of the tabs is in the interface's language, menus with it. File formats keep their names.
 #[test]
-fn the_three_tabs_are_all_in_chinese() {
-    let name = "the_three_tabs_are_all_in_chinese";
+fn the_tabs_are_all_in_chinese() {
+    const FORMATS: [&str; 6] = ["Word", "Excel", "PPT", "HTML", "RTF", "PDF/A"];
+    let name = "the_tabs_are_all_in_chinese";
     if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
         return;
     }
@@ -331,7 +398,16 @@ fn the_three_tabs_are_all_in_chinese() {
     h.set_option("language", "zh-hans").unwrap();
     h.run_steps(4);
     let strip = |h: &App| h.query_all_by_role(Role::TabList).map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
-    for (tab, some) in [("开始", "粗体"), ("插入", "空白页"), ("视图", "适合宽度")] {
+    for (tab, some) in [
+        ("开始", "粗体"),
+        ("插入", "空白页"),
+        ("绘图", "橡皮擦"),
+        ("布局", "旋转"),
+        ("表单与签名", "自动识别"),
+        ("审阅", "比较"),
+        ("转换", "识别文字"),
+        ("视图", "适合宽度"),
+    ] {
         h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();
         h.run_steps(4);
         let strip = strip(&h);
@@ -342,14 +418,26 @@ fn the_three_tabs_are_all_in_chinese() {
             .filter_map(|n| n.accesskit_node().label())
             .collect();
         assert!(shown.iter().any(|name| name == some), "{tab}: {shown:?}");
-        for text in shown {
+        for text in shown.into_iter().filter(|text| !FORMATS.contains(&text.as_str())) {
+            let text = text.replace("PDF", "");
             assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{tab}: {text:?} is not in Chinese");
         }
     }
     // The rows of the buttons' menus.
     let rows = |h: &App| -> Vec<String> { h.query_all_by(|n| MENU_ROWS.contains(&n.role())).filter_map(|n| n.accesskit_node().label()).collect() };
-    for (tab, opener, row) in [("插入", "形状", "画直线"), ("插入", "更多：注释", ""), ("插入", "更多：签名", ""), ("视图", "更多：导航", "书签")]
-    {
+    for (tab, opener, row) in [
+        ("插入", "形状", "画直线"),
+        ("插入", "更多：注释", ""),
+        ("插入", "更多：签名", ""),
+        ("绘图", "更多：距离", "周长"),
+        ("绘图", "选项", ""),
+        ("布局", "更多：旋转", ""),
+        ("表单与签名", "更多字段", "列表框"),
+        ("表单与签名", "更多：认证", ""),
+        ("审阅", "标记", ""),
+        ("审阅", "更多", ""),
+        ("视图", "更多：导航", "书签"),
+    ] {
         h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();
         h.run_steps(4);
         let closed = rows(&h);
@@ -358,6 +446,7 @@ fn the_three_tabs_are_all_in_chinese() {
         let opened: Vec<String> = rows(&h).into_iter().filter(|name| !closed.contains(name)).collect();
         assert!(!opened.is_empty() && (row.is_empty() || opened.iter().any(|name| name == row)), "{opener}: {opened:?}");
         for text in opened {
+            let text = text.replace("PDF", "");
             assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{opener}: {text:?} is not in Chinese");
         }
         h.key_press(egui::Key::Escape);

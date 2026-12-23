@@ -307,6 +307,8 @@ impl HaloPdfApp {
             typing_refused: false,
             mode: Mode::AllTools,
             ribbon_tab: chrome::RibbonTabId::Home,
+            ribbon_tab_before: chrome::RibbonTabId::Home,
+            object_inserted: false,
             ribbon_minimised: false,
             default_mode: Mode::AllTools,
             view_defaults: Default::default(),

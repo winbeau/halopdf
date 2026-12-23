@@ -9,14 +9,18 @@ use craft::ui::runtime::inspect::{self, Element, Recorded};
 use egui_kittest::Harness;
 
 use super::RibbonTabId;
-use crate::comments::CommentTool;
-use crate::{HaloPdfApp, QuickTool};
+use crate::HaloPdfApp;
 
 const BEFORE: &str = include_str!("../../tests/data/reachable-commands.txt");
 /// Commands no longer there themselves, with the ones that do the same and must all be there instead.
 const REPLACED: &[(&str, &[&str])] = &[
     // The theme button stepped through the three themes; View ▸ Display theme names each.
     ("app.theme {\"mode\":\"next\"}", &["view.theme.system", "view.theme.light", "view.theme.dark"]),
+    // The buttons that ran something of the ribbon's own, which is a command as well: the Format button opened the Edit
+    // pane with its formatting, as Edit text does.
+    ("button Format", &["edit.edit_text"]),
+    ("button Split", &["page.split"]),
+    ("button Stamp", &["comment.stamp"]),
 ];
 const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");
 
@@ -95,20 +99,7 @@ fn reachable() -> BTreeSet<(String, String)> {
         add(place, bar.items().into_iter().map(|item| item.command.key()).collect());
     }
 
-    let highlight = QuickTool::Comment(CommentTool::Highlight);
-    for (name, tab, tool) in [
-        ("Home", RibbonTabId::Home, QuickTool::Select),
-        ("Insert", RibbonTabId::Insert, QuickTool::Select),
-        ("Comments", RibbonTabId::Comment, QuickTool::Select),
-        ("Edit", RibbonTabId::Edit, QuickTool::Select),
-        ("Pages", RibbonTabId::Pages, QuickTool::Select),
-        ("E-Sign", RibbonTabId::FormsSign, QuickTool::Select),
-        ("Convert", RibbonTabId::Convert, QuickTool::Select),
-        ("View", RibbonTabId::View, QuickTool::Select),
-        ("Format", RibbonTabId::FormatContext, QuickTool::EditText),
-        ("Drawing", RibbonTabId::MarkupContext, highlight),
-    ] {
-        h.state_mut().0.quick_tool = tool;
+    for (tab, name) in RibbonTabId::ALWAYS {
         h.state_mut().0.ribbon_tab = tab;
         h.run_steps(4);
         assert_eq!(h.state().0.ribbon_tab, tab, "the {name} tab shows");
