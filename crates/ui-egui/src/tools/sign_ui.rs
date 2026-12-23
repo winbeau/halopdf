@@ -921,7 +921,12 @@ mod tests {
                 assert_eq!(ours, tr(lang, source), "{code}: {field}");
             }
         }
-        for code in ["zh-hans", "zh-hant", "ja", "ru", "uk", "bg", "kk", "el", "te", "cs", "lt", "ar"] {
+        // Chinese, which Helvetica can't draw, is drawn as shapes.
+        let chinese = Lang::from_code("zh-hans").unwrap();
+        let (labels, in_english) = appearance_labels(chinese);
+        assert!(!in_english && labels.reason == tr(chinese, "Reason: "), "{labels:?}");
+        // Right to left, and with letters no face here has.
+        for code in ["ar", "te"] {
             assert_eq!(appearance_labels(Lang::from_code(code).unwrap()), (english.clone(), true), "{code}");
         }
         for lang in Lang::all() {

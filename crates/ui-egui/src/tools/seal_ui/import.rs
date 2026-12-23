@@ -89,7 +89,7 @@ pub(crate) fn signature(host: Arc<Host>, wake: Wake) -> ImageImport {
             }
             if without {
                 let mut value = f64::from(strength);
-                let out = SliderField::new(tl!("Strength"), Bind::bound(&mut value), 0.0..=100.0).step(1.0).show(ui);
+                let out = SliderField::new(tl!("Paper removal strength"), Bind::bound(&mut value), 0.0..=100.0).step(1.0).show(ui);
                 for event in out.edit.events.iter() {
                     if let EditEvent::Update { value, .. } | EditEvent::Commit { after: value, .. } | EditEvent::Set { after: value, .. } = event {
                         strength = value.round().clamp(0.0, 100.0) as u8;

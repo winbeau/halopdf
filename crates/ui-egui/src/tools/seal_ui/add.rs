@@ -68,7 +68,7 @@ fn rows() -> Vec<Param> {
     vec![
         Param::new(NAME, tl!("Name"), ParamKind::text("")).max_chars(60),
         Param::new(PAPER, tl!("Remove the paper"), ParamKind::bool(true)),
-        Param::new(STRENGTH, tl!("Strength"), ParamKind::range(0.0, 100.0, f64::from(DEFAULT_STRENGTH), SliderScale::Linear))
+        Param::new(STRENGTH, tl!("Paper removal strength"), ParamKind::range(0.0, 100.0, f64::from(DEFAULT_STRENGTH), SliderScale::Linear))
             .visible_when(PAPER, true),
         Param::new(ONE_INK, tl!("Leave out print of another colour"), ParamKind::bool(true)).visible_when(PAPER, true).shown(false),
         Param::number(WIDTH, tl!("Width"), 42.0, 1.0, 1)

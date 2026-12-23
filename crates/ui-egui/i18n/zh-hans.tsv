@@ -476,7 +476,7 @@ ribbon tab	Review	审阅
 	Choose a picture of the seal	选择印章图片
 	Remove the paper	去掉白底
 	Choose a photo or a scan of your signature: its paper is taken away. A picture that is see-through stays as it is.	选择签名的照片或扫描件，会自动去掉白底。本来就透明的图片保持不变。
-	Strength	去底强度
+	Paper removal strength	去底强度
 	Leave out print of another colour	去掉其他颜色的文字
 	Looking for the seal…	正在识别印章…
 	Printed size: {size}	打印大小：{size}
@@ -494,7 +494,6 @@ ribbon tab	Review	审阅
 	Change {name}	更改“{name}”
 	Change {name}…	更改“{name}”…
 	Delete {name}	删除“{name}”
-	Signature {n}	签名 {n}
 	Stamping changes the document after it was signed: the signature may then be shown as invalid. To keep it valid, stamp first and sign after that.	这份文件已经用证书签过名。现在盖章属于签名之后的修改，签名可能会显示为无效。要保持签名有效，请先盖章再签名。
 	Stamp a signed document?	在已签名的文件上盖章？
 	Stamp anyway	仍然盖章
@@ -523,7 +522,6 @@ ribbon tab	Review	审阅
 	Stamped {n} pages	已在 {n} 页上盖章
 	The seal is over the edges of {n} pages	已在 {n} 页上盖骑缝章
 	Keep proportions	锁定比例
-	Angle	角度
 	Change opacity of image	更改图片透明度
 	the file has no contents	文件没有内容
 	Accessibility results	无障碍检查结果
