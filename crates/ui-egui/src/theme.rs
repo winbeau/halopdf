@@ -25,6 +25,7 @@ use std::sync::{Arc, OnceLock};
 
 use craft::menu::ribbon::RibbonLook;
 use craft::theme::{AppSizes, ThemeDef};
+use craft::ui::docking::DockHeaderLook;
 
 /// The ribbon's own metrics, which no theme token holds: large icons 26 points and small ones 16, menu arrows as small
 /// triangles in 10 points, the shown tab's underline 2 points high, small buttons 20 points high (three rows on a
@@ -34,6 +35,9 @@ pub const RIBBON_LOOK: RibbonLook = RibbonLook::new(26, 16).arrow(10).tabs(2).ro
 
 /// The title bar's quick access buttons: flat, with icons 16 points square, the size their drawings are made for.
 pub(crate) const QUICK_ACCESS_LOOK: RibbonLook = RibbonLook::new(0, 16);
+
+/// The panes' title rows: 40 points high, as the title bar, their buttons 28 points square with icons of 16.
+const PANE_LOOK: DockHeaderLook = DockHeaderLook::new(40, 28, 16);
 
 /// The root values every HaloPDF surface starts from in `mode`: the Crystal theme and sizes at the comfortable
 /// density, and HaloPDF's looks over the framework's defaults. The app adds the language's direction, the interface
@@ -55,7 +59,8 @@ pub fn app_root_env(mode: craft::theme::ModeChoice) -> craft::ui::runtime::env::
         .set(craft::ui::controls::disclosure::DropdownArrow::UpDown)
         .set(craft::ui::tabs::DocumentTabLook::Shrinking)
         .set(craft::pages::ui::PageInsets::Theme)
-        .set(craft::review::ui::thread::NoteReplyLook::Flat);
+        .set(craft::review::ui::thread::NoteReplyLook::Flat)
+        .set(PANE_LOOK);
     root
 }
 

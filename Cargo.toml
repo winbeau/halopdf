@@ -57,6 +57,7 @@ craft-wordmodel = { path = "vendor/craft-libs/crates/wordmodel", version = "0.1.
 craft-pptx = { path = "vendor/craft-libs/crates/pptx", version = "0.1.0" }
 # internal
 halopdf-geom = { path = "crates/geom", version = "0.23.1" }
+halopdf-cutout = { path = "crates/cutout", version = "0.23.1" }
 halopdf-filters = { path = "crates/filters", version = "0.23.1" }
 halopdf-cos = { path = "crates/cos", version = "0.23.1" }
 halopdf-crypt = { path = "crates/crypt", version = "0.23.1" }

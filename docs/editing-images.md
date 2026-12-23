@@ -11,6 +11,28 @@ earlier edit added), moving or resizing it again changes that `cm`, so repeated 
 nest one more graphics state each time. Moving a privately cropped figure again likewise
 changes the `cm` before its clip instead of adding another.
 
+## Putting a picture on a page
+
+**Insert → Picture**, pasting, and dropping files on a page do the same. PNG, JPEG, WebP, TIFF, BMP, GIF (its first
+frame) and JPEG 2000 are read, HEIC on a Mac (by the system), and with the button the first page of a PDF, which stays
+vector. A JPEG is stored as it is, also one that a phone turned: the page turns it. The picture is as large as its
+resolution says, at most half the page, never distorted, and selected. While it is dragged it lines up with the middle, the
+edges and the text margins of the page and with the paragraphs and pictures beside it. **Picture Format** has its size, angle
+and opacity as fields.
+
+A picture dropped beside the pages, or with other files, opens as a document.
+
+## Seals
+
+A seal is a custom stamp with a width in millimetres. **Add a seal** takes the paper away from a photo or a scan
+(`crates/cutout`): the light is evened to white, and what is left is the ink with its own colour and a clear edge. It is
+stamped at its size, one click after another, until Escape; **Stamp several pages** puts it at the same distance from the
+nearest corner of each page, and **Stamp over page edges** cuts it into strips, one to a page, that make the whole seal when
+the pages are laid like a fan. A seal photographed at a slant is not straightened. A seal is a picture and proves nothing: a
+certificate signature does.
+
+## Figures
+
 PDF figures are not always bitmap images. Imported diagrams often use a **Form XObject**,
 which packages text, vector paths, and nested images into one object. HaloPDF selects
 this object using its `BBox` and optional `Matrix` and edits it as a whole. Its original

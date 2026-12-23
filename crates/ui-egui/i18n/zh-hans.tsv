@@ -59,6 +59,7 @@
 
 # The ribbon.
 ribbon tab	Home	开始
+comment sort	Color	颜色
 	Compress	压缩
 	Organize	整理
 	One page	单页
@@ -127,6 +128,20 @@ ribbon tab	Home	开始
 	A comment, link or form field can't be read and isn't shown.	有 1 处注释、链接或表单域无法读取，没有显示。
 	{n} comments, links or form fields can't be read and aren't shown.	有 {n} 处注释、链接或表单域无法读取，没有显示。
 	Some comments, links or form fields can't be read and aren't shown.	有些注释、链接或表单域无法读取，没有显示。
+	page {pages}	第 {pages} 页
+	pages {pages}	以下各页（{pages}）
+	A picture on {pages} can't be read and isn't shown.	{pages}有 1 张图片无法读取，没有显示。
+	{n} pictures on {pages} can't be read and aren't shown.	{pages}有 {n} 张图片无法读取，没有显示。
+	A transparency mask on {pages} can't be read, so what it covers is drawn wrongly.	{pages}有 1 个透明蒙版无法读取，它遮住的地方显示有误。
+	{n} transparency masks on {pages} can't be read, so what they cover is drawn wrongly.	{pages}有 {n} 个透明蒙版无法读取，它们遮住的地方显示有误。
+	A pattern or gradient on {pages} can't be read and isn't shown.	{pages}有 1 处底纹或渐变无法读取，没有显示。
+	{n} patterns or gradients on {pages} can't be read and aren't shown.	{pages}有 {n} 处底纹或渐变无法读取，没有显示。
+	A comment or form field on {pages} isn't shown as it should be: its look can't be read.	{pages}有 1 处注释或表单域的外观无法读取，显示不完整。
+	{n} comments or form fields on {pages} aren't shown as they should be: their look can't be read.	{pages}有 {n} 处注释或表单域的外观无法读取，显示不完整。
+	The list of pictures and fonts for {pages} can't be read, so pictures may be missing and fonts replaced.	{pages}的图片和字体列表无法读取，可能缺少图片，字体也可能换了样子。
+	This file is damaged and was reconstructed. The last changes made to it may be missing, and something deleted from it may show again.	这个文件已损坏，内容是重建出来的：最近的更改可能不全，以前删掉的内容可能又会显示出来。
+	A form field is calculated by a script. HaloPDF runs no scripts, so it keeps its value when you change others.	有 1 个表单域靠脚本计算。HaloPDF 不运行脚本，你改了别的内容，它也不会跟着更新。
+	{n} form fields are calculated by scripts. HaloPDF runs no scripts, so they keep their values when you change others.	有 {n} 个表单域靠脚本计算。HaloPDF 不运行脚本，你改了别的内容，它们也不会跟着更新。
 
 	One object of the file could not be read; what it holds is not listed.	文件里有 1 个对象无法读取，其中的内容没有列出。
 	{n} objects of the file could not be read; what they hold is not listed.	文件里有 {n} 个对象无法读取，其中的内容没有列出。
@@ -138,16 +153,16 @@ ribbon tab	Home	开始
 	Page labels: {n}.	页面标签：{n}。
 	Page labels were skipped: {n}; using physical page numbers.	已跳过页面标签：{n}；改用实际页码。
 
-	Some pages can't be read	有页面无法读取
-	{name} has pages that can't be read.	{name} 里有无法读取的页面。
-	The new file will not have them. Saving over the original file keeps them.	新文件里不会有这些页面。直接保存到原文件则会保留它们。
-	The new file will not have them. Only the original file on disk still does: save under another name to keep it.	新文件里不会有这些页面，只有磁盘上的原文件里还有。要保留原文件，请另存为其他名称。
-	The new file will not have them. The original file stays as it is.	新文件里不会有这些页面。原文件保持不变。
-	The combined file will not have them.	合并后的文件里不会有这些页面。
-	The inserted pages will not include them.	插入的页面里不会有这些页面。
-	Save Without Them	舍弃这些页面并保存
-	Combine Without Them	舍弃这些页面并合并
-	Insert Without Them	舍弃这些页面并插入
+	Some pages can't be read	有内容无法读取
+	{name} has pages that can't be read.	{name} 里有无法读取的内容。
+	The new file will not have them. Saving over the original file keeps them.	新文件里不会有这些内容。直接保存到原文件则会保留它们。
+	The new file will not have them. Only the original file on disk still does: save under another name to keep it.	新文件里不会有这些内容，只有磁盘上的原文件里还有。要保留原文件，请另存为其他名称。
+	The new file will not have them. The original file stays as it is.	新文件里不会有这些内容。原文件保持不变。
+	The combined file will not have them.	合并后的文件里不会有这些内容。
+	The inserted pages will not include them.	插入的页面里不会有这些内容。
+	Save Without Them	舍弃这些内容并保存
+	Combine Without Them	舍弃这些内容并合并
+	Insert Without Them	舍弃这些内容并插入
 
 # Editing text.
 	Reading the scan…	正在读取扫描件…
@@ -451,11 +466,79 @@ ribbon tab	Review	审阅
 	Certificate details	证书详细信息
 	Digital IDs	数字 ID
 	Signature preview	签名预览
+	No picture	不要图片
+	Use my seal	使用我的印章
 	Signature actions	签名操作
 	Category	类别
 	Custom stamp	自定义图章
 	Custom stamps	自定义图章
 	My stamps	我的图章
+	Seal	印章
+	Seals	印章
+	Stamp with a seal	盖印章
+	Add a seal…	添加印章…
+	Add a Seal	添加印章
+	Add a signature…	添加签名…
+	Stamp several pages…	多页盖章…
+	Stamp over page edges…	盖骑缝章…
+	Stamp several pages	多页盖章
+	Stamp over page edges	骑缝章
+	Stamp Several Pages	多页盖章
+	Stamp over Page Edges	骑缝章
+	Signatures and seals…	签名和印章…
+	Signatures and Seals	签名和印章
+	Change stamp	更改图章
+	Choose a picture of the seal	选择印章图片
+	Remove the paper	去掉白底
+	Choose a photo or a scan of your signature: its paper is taken away. A picture that is see-through stays as it is.	选择签名的照片或扫描件，会自动去掉白底。本来就透明的图片保持不变。
+	Paper removal strength	去底强度
+	Leave out print of another colour	去掉其他颜色的文字
+	Looking for the seal…	正在识别印章…
+	Printed size: {size}	打印大小：{size}
+	{w} × {h} mm	{w} × {h} 毫米
+	The picture has no paper: it is used as it is.	图片本来就没有底色，按原样使用。
+	Kept on this computer only, in a file no other user can read.	只保存在这台电脑上，其他用户读不到。
+	The picture is empty or too large.	图片是空的，或者太大。
+	No seal was found in the picture. Choose a clearer one, or keep the paper.	图片里没有找到印章。请换一张清楚的，或者保留底色。
+	The seal's picture is too large to keep. Choose a smaller one.	印章图片太大，无法保存。请选小一些的。
+	No seals yet. Add one from a photo or a scan: its paper is taken away.	还没有印章。用照片或扫描件添加一枚，会自动去掉白底。
+	No signatures yet. Draw, type or choose a picture of yours.	还没有签名。可以手写、打字或选择签名图片。
+	Click one to use it. They are kept on this computer only, in a file no other user can read.	点一下就能使用。只保存在这台电脑上，其他用户读不到。
+	Used first	默认
+	Use {name} first	把“{name}”设为默认
+	Change {name}	更改“{name}”
+	Change {name}…	更改“{name}”…
+	Delete {name}	删除“{name}”
+	Stamping changes the document after it was signed: the signature may then be shown as invalid. To keep it valid, stamp first and sign after that.	这份文件已经用证书签过名。现在盖章属于签名之后的修改，签名可能会显示为无效。要保持签名有效，请先盖章再签名。
+	Stamp a signed document?	在已签名的文件上盖章？
+	Stamp anyway	仍然盖章
+	A seal is a picture on the page, not a digital signature. To prove who signed, use Digitally sign.	盖的是印章图片，不是有法律效力的电子签名。需要证明签署人身份时，请用“数字签名”。
+	From the left	距左边
+	From the top	距上边
+	To the middle of the seal, on the page shown first.	到印章中心的距离，以最先显示的那一页为准。
+	Side	位置
+	Right edge	右侧边
+	Left edge	左侧边
+	Height on the page	上下位置
+	Pages under one seal	每枚印章盖几页
+	With more pages than this another seal is used for the next ones.	超过这个页数时，后面的页再盖一枚。
+	Stamp the pages	盖章
+	Click the page to move the seal.	点击页面可以移动印章。
+	Pages of another size have it as far from the same corner.	大小不同的页，按离同一个角的距离放置。
+	Laid like a fan, the pages show the whole seal.	各页错开叠放，拼成整枚印章。
+	{n} pages under {k} seals, strips up to {w} mm wide	{n} 页，共 {k} 枚印章，每条最宽 {w} 毫米
+	{n} pages under one seal, strips {w} mm wide	{n} 页合盖一枚印章，每条宽 {w} 毫米
+	The seal is higher than the page.	印章比页面还高。
+	The seal can't be read any more. Add it again.	这枚印章已经无法读取，请重新添加。
+	Choose the pages to stamp.	请选择要盖章的页。
+	Choose at least two pages.	请至少选择两页。
+	The seal would be cut into too many strips. Put fewer pages under one seal.	印章分得太细了。请减少每枚印章盖的页数。
+	A seal goes over the edges of at least two pages.	骑缝章至少需要两页。
+	Stamped {n} pages	已在 {n} 页上盖章
+	The seal is over the edges of {n} pages	已在 {n} 页上盖骑缝章
+	Keep proportions	锁定比例
+	Change opacity of image	更改图片透明度
+	the file has no contents	文件没有内容
 	Accessibility results	无障碍检查结果
 	Checking Options ({on} of {all} in all categories)	检查选项（全部类别中已选 {on} 项，共 {all} 项）
 	Figure	图
@@ -609,6 +692,11 @@ preferences	Saving	保存
 	Puts a colour or a picture behind the pages.	在页面后面加颜色或图片。
 	Draw, type or choose a picture of your signature, then click where it goes.	手写、输入或选一张签名图片，再点要放的位置。
 	Places a stamp such as Approved or Draft.	盖一个图章，例如“已批准”或“草稿”。
+	Stamps your seal where you click, as large as it is, until you press Escape. It is a picture, not a digital signature.	在点击的位置按真实大小盖章，可以连续盖，按 Esc 结束。盖的是图片，不是数字签名。
+	Makes a seal of a photo or a scan: its paper is taken away.	用照片或扫描件做一枚印章，自动去掉白底。
+	Puts the seal at the same place of several pages.	在多个页面的同一位置盖章。
+	Cuts the seal into strips over the edges of the pages, so that a missing page shows.	把印章分成条，盖在各页的侧边（骑缝章），少了一页就能看出来。
+	Shows the signatures and seals kept on this computer, to use, rename, size or delete.	查看保存在这台电脑上的签名和印章：使用、改名、改大小或删除。
 	Places today's date where you click.	在点的位置写上今天的日期。
 	Rubs out parts of pen drawings.	擦掉画笔画的内容。
 	Drag to draw a straight line.	拖动画一条直线。
@@ -981,6 +1069,7 @@ preferences	Saving	保存
 	Close panel window	关闭面板窗口
 	Close {name}	关闭{name}
 	Close {tab}	关闭 {tab}
+	Close Tab Group	关闭整组面板
 	Collapse (Alt-click: all groups)	收起（按住 Alt 点击：全部收起）
 	Expand (Alt-click: all groups)	展开（按住 Alt 点击：全部展开）
 	Collapse column to icons	把这一列收成图标
@@ -1040,6 +1129,7 @@ preferences	Saving	保存
 	Fixed Ratio	固定比例
 	Fixed Size	固定大小
 	Float	浮动
+	Float Tab Group	浮动整组面板
 	Folder unavailable	文件夹不可用
 	Fuchsia	紫红
 	Grey	灰
@@ -1080,6 +1170,7 @@ preferences	Saving	保存
 	More tabs	更多标签页
 	Move Annotations	移动注释
 	Move Panel To	把面板移到
+	Move to Other Side	移到另一侧
 	Move bar	移动工具栏
 	Move panel column	移动面板列
 	Move panel window	移动面板窗口
@@ -1111,6 +1202,7 @@ preferences	Saving	保存
 	Page {page} of {count}	第 {page} 页，共 {count} 页
 	Pane options	窗格选项
 	Panel Menu	面板菜单
+	Paste bookmarks	粘贴书签
 	Password strength	密码强度
 	Strength: {strength}	强度：{strength}
 	Pasteboard	页面周围

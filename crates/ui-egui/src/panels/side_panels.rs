@@ -15,10 +15,12 @@ use craft::behavior::{Axis, DockSide, IconId};
 use craft::keymap::CommandRef;
 use craft::ui::buttons::IconButton;
 use craft::ui::contract::{Bind, BodyCx, PlainData, Props as _, Show as _, SizeLimits};
-use craft::ui::docking::{DockConfig, DockPanels, DockSizes, GroupAt, HidePanels, IconicMode, PanelKey, PanelSpec, PanelSpecs};
+use craft::ui::docking::{DockConfig, DockPanels, DockSizes, GroupAt, HeaderLead, HidePanels, IconicMode, PanelKey, PanelSpec, PanelSpecs};
 use craft::ui::menu::PanelRow;
 use craft::ui::patterns::dock::DockArea;
 use craft::ui::primitives::IconSpec;
+use craft::ui::runtime::env::Env;
+use craft::ui::style::GlyphRole;
 use egui::Ui;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -168,10 +170,12 @@ const START_SHARE: f32 = 0.2;
 /// Share of the rest the page area takes beside the end dock.
 const PAGE_SHARE: f32 = 0.8;
 
-/// The Tools pane's default width at every window width. A panel's sections sit 40 points in from the pane's edge and end
-/// 46 before the other (the panel's own inset, and its scroll bar), so the Format text row has 186 points at 272, where
-/// the font size field is 50 wide and its value is cut off by the unit; 288 gives that field the 64 it needs.
+/// The Tools pane's default width at every window width. Its content has 248 points of it between the pane's margins:
+/// room for two number fields with their units side by side in Format text.
 pub(crate) const TOOLS_WIDTH: f32 = 288.0;
+/// The least width of a pane: the back button, a few letters of the title, its count and three buttons fit its title row,
+/// and a tool's name its lists.
+const PANE_LEAST: f32 = 200.0;
 /// How far past the Tools pane the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
 /// and was 46 points wide, so its page-side edge was 60 points into the page area (which starts 3 points past the pane,
 /// after the splitter); the rail is 52 points wide, so it starts 10 points past the pane to end just inside that edge
@@ -423,13 +427,14 @@ impl PanelSpecs<PanelId> for DockSpecs {
             }
             PanelId::Document => PanelSpec::new(self.document_title.clone()).canvas(),
             PanelId::Tools => {
-                let spec = PanelSpec::new(self.tools_title.clone()).command(command);
+                let spec = PanelSpec::new(self.tools_title.clone()).command(command).limits(SizeLimits::at_least(egui::vec2(PANE_LEAST, 0.0)));
                 if self.tools_footer { spec.footer() } else { spec }
             }
             side => {
                 let label = SIDE.iter().position(|p| p == side).and_then(|i| self.side_labels.get(i)).cloned().unwrap_or_default();
                 let icon = side.side().map_or("", side_icon);
                 let mut spec = PanelSpec::new(label).icon(IconSpec::svg(IconId::new(icon))).command(command);
+                spec = spec.limits(SizeLimits::at_least(egui::vec2(PANE_LEAST, 0.0)));
                 if *side == PanelId::Comments {
                     if let Some(count) = self.comments {
                         spec = spec.count(count);
@@ -516,35 +521,47 @@ impl DockPanels<PanelId> for Panels<'_> {
         }
     }
 
+    /// The way back before the Tools pane's title: from Calculation order to Prepare a form, and from a tool to the list
+    /// of tools it was opened from.
+    fn group_lead(&mut self, panels: &[PanelId], active: usize) -> Option<HeaderLead> {
+        if panels.get(active) != Some(&PanelId::Tools) {
+            return None;
+        }
+        let app = &*self.app;
+        // A tool opened from All tools returns to its list; workspace tabs keep their own panels.
+        let from_list =
+            (app.left == LeftPanel::Tool("edit") && app.mode != Mode::Edit) || (app.mode == Mode::AllTools && matches!(app.left, LeftPanel::Tool(_)));
+        let back = if app.left == LeftPanel::CalculationOrder {
+            crate::calc_order_ui::BACK
+        } else if crate::organize_panel::showing(app) || from_list {
+            "tools.all"
+        } else {
+            return None;
+        };
+        Some(HeaderLead::new(IconId::new("chevron_left"), back, crate::commands::control_label(back)))
+    }
+
     fn group_header(&mut self, panels: &[PanelId], active: usize, ui: &mut Ui, _cx: &mut BodyCx<'_>) {
-        let Some(panel) = panels.get(active) else { return };
-        match panel {
-            // PLAN: assumed `calc_order_ui::header(ui)` (pdf-forms-w12).
-            PanelId::Tools => {
-                if self.app.left == LeftPanel::CalculationOrder {
-                    crate::calc_order_ui::header(ui);
-                } else if crate::organize_panel::showing(self.app) {
-                    IconButton::command(IconSpec::svg(IconId::new("chevron_left")), CommandRef::new("tools.all"))
-                        .label(crate::commands::control_label("tools.all"))
-                        .label(crate::commands::control_label("tools.all"))
-                        .show(ui);
-                } else if (self.app.left == LeftPanel::Tool("edit") && self.app.mode != Mode::Edit)
-                    || (self.app.mode == Mode::AllTools && matches!(self.app.left, LeftPanel::Tool(_)))
-                {
-                    // A tool opened from All tools returns to its list; workspace tabs keep their own panels.
-                    IconButton::command(IconSpec::svg(IconId::new("chevron_left")), CommandRef::new("tools.all"))
-                        .label(crate::commands::control_label("tools.all"))
-                        .show(ui);
-                } else if self.app.left == LeftPanel::AllTools {
-                    IconButton::command(IconSpec::svg(IconId::new("maximize_2")), CommandRef::new("tools.expand"))
-                        .label(crate::commands::control_label("tools.expand"))
-                        .label(crate::commands::control_label("tools.expand"))
-                        .show(ui);
-                }
+        match panels.get(active) {
+            Some(PanelId::Tools) if self.app.left == LeftPanel::AllTools && !crate::organize_panel::showing(self.app) => {
+                IconButton::command(IconSpec::svg(IconId::new("maximize_2")), CommandRef::new("tools.expand"))
+                    .glyphs(GlyphRole::ToolRail)
+                    .label(crate::commands::control_label("tools.expand"))
+                    .show(ui);
             }
-            PanelId::Bookmarks => super::bookmarks::header(self.app, ui),
-            PanelId::Comments => self.comments_header(ui),
+            Some(PanelId::Bookmarks) => super::bookmarks::header(self.app, ui),
+            Some(PanelId::Comments) => {
+                let Some((index, id)) = self.app.active_ids() else { return };
+                let Some(doc) = self.app.session.get(id) else { return };
+                crate::comments_panel::header(ui, doc, &mut self.app.views[index], &self.app.comment_prefs);
+            }
             _ => {}
+        }
+    }
+
+    fn menu_items(&mut self, panel: &PanelId, ui: &mut Ui) {
+        if *panel == PanelId::Comments {
+            self.comments_rows(ui);
         }
     }
 
@@ -559,7 +576,7 @@ impl DockPanels<PanelId> for Panels<'_> {
 }
 
 impl Panels<'_> {
-    fn comments_header(&mut self, ui: &mut Ui) {
+    fn comments_rows(&mut self, ui: &mut Ui) {
         let Some((index, id)) = self.app.active_ids() else { return };
         let enabled: Vec<&str> = ["comment.hide_all", "comment.summarize", "comment.export", "comment.import", "comment.flatten"]
             .into_iter()
@@ -567,7 +584,7 @@ impl Panels<'_> {
             .collect();
         let command = {
             let Some(doc) = self.app.session.get(id) else { return };
-            crate::comments_panel::header(ui, doc, &mut self.app.views[index], &self.app.comment_prefs, |id| enabled.contains(&id))
+            crate::comments_panel::menu_items(ui, doc, &mut self.app.views[index], &self.app.comment_prefs, |id| enabled.contains(&id))
         };
         if let Some(command) = command {
             self.app.run_command(&ui.ctx().clone(), command);
@@ -637,15 +654,22 @@ pub fn dock(app: &mut HaloPdfApp, ui: &mut Ui) {
     let shown = std::mem::take(&mut app.dock_shown);
     let specs = std::mem::take(&mut app.dock_specs);
     let mut panels = Panels { app: &mut *app };
-    // Keep open side panels clean with titled headers and close buttons, without a redundant
-    // vertical icon rail beside the panel.
+    // Each open pane is one title row over its content, as a task pane of Word: no bar over its column and no icon rail
+    // beside it. A collapsed column shows nothing here (`shown`), so the menus offer no collapse: Close does the same.
     let config = DockConfig::default()
         .native_windows(false)
         .iconic_mode(IconicMode::Flyouts)
+        .column_bars(false)
+        .collapse_items(false)
         .titled_headers(true)
         .tab_close_buttons(true)
         .floating_grip(true)
         .floating_rounded_body(true);
+    // The gaps the panes keep beside the page area belong to the canvas around the pages, so one edge parts a pane from it.
+    if active {
+        let [r, g, b, _] = Env::of(ui).tokens.color.surface.canvas.0;
+        ui.painter().rect_filled(ui.max_rect(), 0.0, egui::Color32::from_rgb(r, g, b));
+    }
     let area = DockArea::new(tl!("Dock"), Bind::given(workspace), &specs, &mut panels, config).hide(HidePanels::Except(&shown)).top_inset(inset);
     let output = area.show(ui);
     app.dock_specs = specs;
@@ -1298,5 +1322,204 @@ mod tests {
             SIDE.iter().all(|panel| !h.state().dock_shown.contains(&PanelKey::of(panel))),
             "closing the open side panel must leave zero collapsed icon rail"
         );
+    }
+
+    /// A page with a bookmark, a comment, a layer, an attachment and a field, so every pane has content.
+    const FULL: &[u8] = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R /Outlines 4 0 R /OCProperties << /OCGs [6 0 R] /D << /ON [6 0 R] /Order [6 0 R] >> >> /Names << /EmbeddedFiles << /Names [(a) 7 0 R] >> >> /AcroForm << /Fields [9 0 R] >> >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots [9 0 R 10 0 R] >> endobj\n4 0 obj << /Type /Outlines /First 5 0 R /Last 5 0 R /Count 1 >> endobj\n5 0 obj << /Title (Introduction) /Parent 4 0 R /Dest [3 0 R /Fit] >> endobj\n6 0 obj << /Type /OCG /Name (Draft) >> endobj\n7 0 obj << /Type /Filespec /F (notes.txt) /UF (notes.txt) /EF << /F 8 0 R >> >> endobj\n8 0 obj << /Type /EmbeddedFile /Length 5 >>\nstream\nhello\nendstream endobj\n9 0 obj << /Type /Annot /Subtype /Widget /FT /Tx /T (Name) /Rect [72 300 200 320] /P 3 0 R /F 4 >> endobj\n10 0 obj << /Type /Annot /Subtype /Text /Rect [200 350 220 370] /P 3 0 R /T (Reviewer) /Contents (Check this) >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
+
+    /// The panes, by what opens each, with its title.
+    const PANES: [(&str, &str, &str); 17] = [
+        ("panel", "comments", "Comments"),
+        ("panel", "bookmarks", "Bookmarks"),
+        ("panel", "pages", "Page thumbnails"),
+        ("panel", "fields", "Form fields"),
+        ("panel", "layers", "Layers"),
+        ("panel", "attachments", "Attachments"),
+        ("panel", "signatures", "Signatures"),
+        ("panel", "accessibility", "Accessibility Checker"),
+        ("panel", "tags", "Tags"),
+        ("panel", "search", "Search"),
+        ("panel", "compare", "Compare"),
+        ("left", "open", "All tools"),
+        ("tool", "edit", "Edit a PDF"),
+        ("tool", "organize", "Organize pages"),
+        ("tool", "form", "Prepare a form"),
+        ("tool", "stamp", "Add a stamp"),
+        ("command", "form.calculation_order", "Calculation order"),
+    ];
+
+    /// The app with one pane open: `by` and `name` as in [`PANES`].
+    fn pane(by: &'static str, name: &'static str) -> Harness<'static, HaloPdfApp> {
+        let mut h = harness(move |app| {
+            let ctx = egui::Context::default();
+            app.open_bytes(&ctx, "doc.pdf", None, FULL.to_vec()).unwrap();
+            if by != "command" {
+                app.set_option(&ctx, by, name).unwrap();
+            }
+        });
+        if by == "command" {
+            let ctx = h.ctx.clone();
+            assert!(h.state_mut().execute(&ctx, name), "{name} runs");
+            h.run_steps(6);
+        }
+        h
+    }
+
+    /// The rect of `node`; `None` for one that has none (a row scrolled out of view).
+    fn rect_of(node: &egui_kittest::Node<'_>) -> Option<egui::Rect> {
+        use egui_kittest::kittest::NodeT as _;
+        let bounds = node.accesskit_node().bounding_box()?;
+        Some(egui::Rect::from_min_max(egui::pos2(bounds.x0 as f32, bounds.y0 as f32), egui::pos2(bounds.x1 as f32, bounds.y1 as f32)))
+    }
+
+    /// Presses the "…" of the pane `title`.
+    fn open_menu(h: &mut Harness<'static, HaloPdfApp>, title: &str) {
+        use egui::accesskit::Role;
+        let pane = h.get_by_role_and_label(Role::TabPanel, title).rect();
+        let inside = |button: &egui_kittest::Node<'_>| rect_of(button).is_some_and(|rect| pane.contains_rect(rect));
+        h.query_all_by_role_and_label(Role::Button, "Panel Menu").find(inside).expect("the pane's menu button").click();
+        h.run_steps(4);
+    }
+
+    /// What stands in the title row of the pane `title`, from the start: each name with its rect; the pane's own first.
+    fn title_row(h: &Harness<'static, HaloPdfApp>, title: &str) -> (egui::Rect, Vec<(String, egui::Rect)>) {
+        use egui::accesskit::Role;
+        use egui_kittest::kittest::NodeT as _;
+        let pane = h.get_by_role_and_label(Role::TabPanel, title).rect();
+        let row = egui::Rect::from_min_size(pane.min, egui::vec2(pane.width(), 40.0));
+        let shown = h.query_all_by(|node| matches!(node.role(), Role::Label | Role::Button));
+        let named = |node: egui_kittest::Node<'_>| {
+            let rect = rect_of(&node).filter(|rect| row.contains(rect.center()))?;
+            Some((node.accesskit_node().label().or_else(|| node.accesskit_node().value()).unwrap_or_default(), rect))
+        };
+        let mut parts: Vec<_> = shown.filter_map(named).collect();
+        parts.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
+        (pane, parts)
+    }
+
+    /// Every pane is one title row over its content: no bar over it, the title (or the arrow back before it) in line with
+    /// the content at the start, the close button last and in line with it at the end, every button of one size.
+    #[test]
+    fn every_pane_has_one_title_row_in_line_with_its_content() {
+        const MARGIN: f32 = 20.0;
+        for (by, name, title) in PANES {
+            let h = pane(by, name);
+            for gone in ["Collapse column to icons", "Move panel column", "Move tab group"] {
+                assert!(h.query_by_label(gone).is_none(), "{title}: {gone} still shows");
+            }
+            let (pane, parts) = title_row(&h, title);
+            let at = |wanted: &str| {
+                parts.iter().position(|(part, _)| part.starts_with(wanted)).unwrap_or_else(|| panic!("{title}: no {wanted}: {parts:?}"))
+            };
+            let (label, menu, close) = (at(title), at("Panel Menu"), at("Close"));
+            assert_eq!((menu + 2, close + 1), (parts.len(), parts.len()), "{title}: the menu and the close button come last: {parts:?}");
+            // A button reaches six points past its icon, into the margin.
+            let start = if label == 0 { parts[0].1.left() } else { parts[0].1.left() + 6.0 };
+            assert!((start - pane.left() - MARGIN).abs() < 1.1, "{title}: starts at {start} in {pane:?}");
+            let end = parts[close].1.right() - 6.0;
+            assert!((pane.right() - end - MARGIN).abs() < 1.1, "{title}: ends at {end} in {pane:?}");
+            for (part, rect) in &parts {
+                assert!((rect.center().y - pane.top() - 20.0).abs() < 1.6, "{title}: {part} is off the row's middle: {rect:?}");
+            }
+            for (part, rect) in parts.iter().enumerate().filter(|(at, _)| *at > label && parts[*at].0.parse::<usize>().is_err()).map(|(_, part)| part)
+            {
+                assert!((rect.size() - egui::Vec2::splat(28.0)).length() < 0.6, "{title}: {part} is {:?}", rect.size());
+            }
+            // The body keeps the same margins: nothing of it stands outside them.
+            let body = egui::Rect::from_min_max(pane.min + egui::vec2(0.0, 40.0), pane.max);
+            let inside = h.query_all_by(|node| {
+                use egui::accesskit::Role;
+                matches!(node.role(), Role::Label | Role::Button | Role::TextInput | Role::CheckBox | Role::SearchInput | Role::Heading | Role::Link)
+            });
+            for rect in inside.filter_map(|node| rect_of(&node)).filter(|rect| body.contains(rect.center())) {
+                assert!(
+                    rect.left() >= pane.left() + MARGIN - 0.6 && rect.right() <= pane.right() - MARGIN + 0.6,
+                    "{title}: {rect:?} is outside the margins of {pane:?}"
+                );
+            }
+        }
+    }
+
+    /// At its narrowest every pane keeps all its buttons whole, inside it and apart; the title is what gives way.
+    #[test]
+    fn the_narrowest_panes_keep_their_buttons_apart() {
+        for (by, name, title) in PANES {
+            let mut h = pane(by, name);
+            let wide = title_row(&h, title).1.len();
+            let panel = if by == "panel" { PanelId::parse(name).unwrap() } else { PanelId::Tools };
+            // The dock keeps the pane within its least width.
+            let app = h.state_mut();
+            Arc::make_mut(&mut app.dock).apply(Action::resize_column(panel, 1.0), false, permissions).unwrap();
+            h.run_steps(6);
+            let (pane, parts) = title_row(&h, title);
+            assert!((pane.width() - PANE_LEAST).abs() < 1.1, "{title}: narrowed to {pane:?}");
+            assert_eq!(parts.len(), wide, "{title}: every part is still there: {parts:?}");
+            for pair in parts.windows(2) {
+                assert!(pair[0].1.right() <= pair[1].1.left() + 0.6, "{title}: {} runs into {} in {pane:?}: {parts:?}", pair[0].0, pair[1].0);
+            }
+            assert!(parts.iter().all(|(_, rect)| pane.expand(0.6).contains_rect(*rect)), "{title}: inside {pane:?}: {parts:?}");
+        }
+    }
+
+    /// The "…" menu of every pane has what the bar over it and its drag did, and what the pane had in its menus before.
+    #[test]
+    fn every_pane_s_menu_has_its_commands() {
+        use egui::accesskit::Role;
+        for (by, name, title) in PANES {
+            let mut h = pane(by, name);
+            open_menu(&mut h, title);
+            let own: &[&str] = match name {
+                "comments" => {
+                    &["Page", "Author", "Date", "Type", "Color", "Collapse all pages", "Expand all pages", "Hide all comments", "Flatten comments"]
+                }
+                _ => &[],
+            };
+            for row in own.iter().chain(&["Move to Other Side", "Float", "Close"]) {
+                assert!(menu_row(&h, row), "{title}: {row} is not in the menu");
+            }
+            let hosted = match PanelId::parse(name) {
+                Some(PanelId::Bookmarks) => super::super::bookmarks::options_menu(h.state()).len(),
+                Some(PanelId::Pages) => super::super::pages::tools_menu(h.state()).len(),
+                Some(PanelId::Layers) => super::super::layers::menu_rows(h.state()).len(),
+                _ => 0,
+            };
+            let rows = h.query_all_by(|node| matches!(node.role(), Role::MenuItem | Role::MenuItemCheckBox | Role::MenuItemRadio)).count();
+            assert!(rows >= hosted + 3, "{title}: {rows} rows for {hosted} of the pane's own");
+        }
+    }
+
+    fn menu_row(h: &Harness<'static, HaloPdfApp>, name: &str) -> bool {
+        use egui::accesskit::Role;
+        use egui_kittest::kittest::NodeT as _;
+        let mut rows = h.query_all_by(|node| matches!(node.role(), Role::MenuItem | Role::MenuItemCheckBox | Role::MenuItemRadio));
+        rows.any(|node| node.accesskit_node().label().is_some_and(|label| label == name))
+    }
+
+    /// With the keyboard alone a pane goes to the other side and back: Enter on "…" opens its menu.
+    #[test]
+    fn a_pane_moves_to_the_other_side_from_the_keyboard() {
+        use egui::accesskit::Role;
+        let mut h = pane("panel", "bookmarks");
+        for side in [DockEdge::Start, DockEdge::End] {
+            h.get_by_role_and_label(Role::Button, "Panel Menu").focus();
+            h.run_steps(2);
+            h.key_press(egui::Key::Enter);
+            h.run_steps(4);
+            for _ in 0..30 {
+                let there = h.query_all_by(|node| node.is_focused()).any(|node| {
+                    use egui_kittest::kittest::NodeT as _;
+                    node.accesskit_node().label().is_some_and(|label| label == "Move to Other Side")
+                });
+                if there {
+                    break;
+                }
+                h.key_press(egui::Key::ArrowDown);
+                h.run_steps(2);
+            }
+            h.key_press(egui::Key::Enter);
+            h.run_steps(6);
+            assert_eq!(edge_of(&h.state().dock, PanelId::Bookmarks), Some(side));
+            assert_eq!(open_side(&h.state().dock), Some(PanelId::Bookmarks), "it stays open");
+        }
     }
 }

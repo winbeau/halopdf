@@ -209,6 +209,12 @@ const FILL: &[(&str, &str)] = &[
 ];
 const SIGN: &[&str] = &[
     SEP,
+    "sign.seal",
+    "sign.seal.add",
+    "sign.seal.pages",
+    "sign.seal.edges",
+    "sign.kept",
+    SEP,
     "sign.fill.signature.change",
     "sign.fill.initials.change",
     "sign.fill.signature.remove",

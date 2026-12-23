@@ -61,6 +61,7 @@ pub mod scan_clean;
 mod scan_colours;
 mod scan_fields;
 pub mod scan_text;
+pub mod seal;
 mod session;
 pub mod signature_image;
 pub mod signature_scan;
@@ -75,6 +76,7 @@ pub mod text_links;
 mod text_preview;
 pub mod text_script;
 pub mod text_style_bookmarks;
+mod unread_parts;
 pub mod word_count;
 
 use std::sync::Arc;
@@ -102,7 +104,8 @@ pub use halopdf_organize::view::{InitialView, Layout as InitialLayout, Magnifica
 
 pub use halopdf_cos::{Algorithm, civil_from_days};
 pub use halopdf_create::{
-    CONVERTIBLE, CreateError, IMAGE_EXTENSIONS, ImagePage, ImageResolution, OFFICE_EXTENSIONS, SourceKind, TEXT_EXTENSIONS, decode_text, source_kind,
+    CONVERTIBLE, CreateError, IMAGE_EXTENSIONS, ImagePage, ImageResolution, OFFICE_EXTENSIONS, PICTURE_EXTENSIONS, SourceKind, TEXT_EXTENSIONS,
+    decode_text, source_kind,
 };
 pub use halopdf_edit::added::{
     CHAR_SPACING_LIMIT as ADDED_CHAR_SPACING_LIMIT, paste_place as added_paste_place, paste_rect as added_paste_rect, text_rect as added_text_rect,
@@ -136,8 +139,8 @@ pub use halopdf_annot::appearance as annot_text;
 pub use halopdf_annot::links::{Highlight as LinkHighlight, LinkAction, LinkItem, LinkStyle, LinkZoom};
 pub use halopdf_annot::{
     AppearanceCache, AttachIcon, BorderShape, CALLOUT_KNEE_LINE, FillMark, LineEnding, Markup, NOTE_SIZE, NewAnnotation, NoteIcon, OverlayFont,
-    OverlayLook, Props as CommentProps, ReviewState, Rgb, Shape, Side as CalloutSide, StampGroup, StampKind, Style, callout_attach, callout_knee,
-    callout_side, rect_quad,
+    OverlayLook, Props as CommentProps, ReviewState, Rgb, Shape, Side as CalloutSide, StampGroup, StampKind, StampShape, Style, callout_attach,
+    callout_knee, callout_side, rect_quad,
 };
 pub use halopdf_forms::detect;
 pub use halopdf_optimize as optimize;
@@ -169,17 +172,18 @@ pub use edit::{BATCH_LABELS, EDIT_LABELS, Edit};
 pub use error::{EditError, SourceProblem};
 pub use fill_sign::{displayed_offset, text_box_at, typed_signature_graphic, typed_signature_shape};
 pub use form_actions::field_object_id;
+pub use halopdf_cutout as cutout;
 pub use history::Label;
 use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_default_layer_state, use_layer_choices};
 pub use open::{OpenContext, PreparedDocument};
-pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing};
+pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing, Unread};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
-pub use pictures::{MarkFile, image_dimensions};
-use pictures::{embed_image, fit_picture, mark_source};
+pub use pictures::{MarkFile, image_dimensions, ready_picture};
+use pictures::{embed_image, fit_picture, mark_source, placed_picture};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
-pub use session::{RedactionLosses, RedactionLossesJob, Session};
+pub use session::{RecoveryJob, RedactionLosses, RedactionLossesJob, Session};
 pub use sources::{CombineSource, Combined, combine_source_check, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};
 #[cfg(test)]
@@ -187,6 +191,7 @@ use test_hooks::{
     check_refresh_panic, panic_on_refresh, record_full_refresh, record_link_scan, record_marker_scan, reset_secondary_scan_counts,
     secondary_scan_counts, take_full_refreshes,
 };
+pub use unread_parts::{PartKind, UnreadPart};
 
 mod clock;
 mod doc_state;

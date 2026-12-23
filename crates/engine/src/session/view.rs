@@ -223,14 +223,18 @@ impl Session {
         Some(halopdf_organize::outline_tree(&editor.cos, path))
     }
 
-    /// Top-level bookmarks as split points: (first page of each part, its bookmark's title).
+    /// Top-level bookmarks as split points: (first page of each part, its bookmark's title). The parts
+    /// are named after the document and the title, so a title too long for a file name that has both
+    /// is cut.
     pub fn bookmark_splits(&self, id: DocId) -> Vec<(usize, String)> {
         let Some(doc) = self.get(id) else { return Vec::new() };
         let top: Vec<(Option<usize>, String)> = match doc.editor.as_ref() {
             Some(editor) => halopdf_organize::top_level_bookmarks(&editor.cos).into_iter().map(|b| (b.page, b.title)).collect(),
             None => doc.info.outline.iter().map(|o| (o.page, o.title.clone())).collect(),
         };
-        let mut out: Vec<(usize, String)> = top.into_iter().filter_map(|(page, title)| Some((page?, title))).collect();
+        let name = std::path::Path::new(&doc.name).file_stem().map_or(0, |stem| stem.len());
+        let fitted = |title: String| crate::rename::cut_to_fit(&title, name).to_owned();
+        let mut out: Vec<(usize, String)> = top.into_iter().filter_map(|(page, title)| Some((page?, fitted(title)))).collect();
         out.sort_by_key(|x| x.0);
         out.dedup_by_key(|x| x.0);
         out

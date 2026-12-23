@@ -4,7 +4,10 @@ use super::{
     Arc, DocId, Document, EditError, Keys, OpenError, RecoverySnapshot, RenderPool, SaveOptions, Session, SignOptions, StatusCaptions, TrustStore,
     display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
-use crate::page_damage::{Loss, LostPage, keep_marks_out, lost_among, lost_pages, missing, pages_left_out, rewritten_in_full, working_file};
+use crate::page_damage::{
+    Loss, LostPage, check_whole, keep_marks_out, lost_among, lost_pages, pages_left_out, rewritten_in_full, without_part_marks, working_file,
+};
+use crate::unread_parts::marked;
 
 /// The refusal to write `doc` because of the first of the pages that would lack content.
 fn refuse(doc: &halopdf_cos::Document, lost: impl IntoIterator<Item = LostPage>) -> Result<(), EditError> {
@@ -31,6 +34,27 @@ fn update(doc: &halopdf_cos::Document, opts: &SaveOptions, missing_accepted: boo
     write_incremental(&*update_of(doc, missing_accepted)?, opts).map_err(|e| EditError::Write(e.to_string()))
 }
 
+/// The work of [`Session::recovery_snapshot`] ([`Session::recovery_job`]).
+pub struct RecoveryJob {
+    /// With the working file as it is.
+    working: RecoverySnapshot,
+    cos: Option<halopdf_cos::Document>,
+}
+
+impl RecoveryJob {
+    /// The snapshot; `None` when it can't be made without the typed passwords.
+    pub fn run(self) -> Option<RecoverySnapshot> {
+        // The working bytes hold typed Password-field values (#3926, #3944): a recovery file
+        // is written from a copy without them, and none is written if that copy fails.
+        let bytes = match self.cos.as_ref().map(writable) {
+            None | Some(Ok(Cow::Borrowed(_))) => return Some(self.working),
+            Some(Ok(Cow::Owned(cos))) => Arc::new(working_file(&cos, &SaveOptions::default()).ok()?),
+            Some(Err(_)) => return None,
+        };
+        Some(RecoverySnapshot { bytes, ..self.working })
+    }
+}
+
 impl Session {
     /// Refuses to write `doc` out in full, or to copy `pages` of it (0-based; `None` for all) into
     /// a new file, when one of those pages has content that can't be read. What can't be read is
@@ -41,22 +65,22 @@ impl Session {
     }
 
     /// `doc` as it goes into a file of the user's, written `anew` or appended to what it was read
-    /// from. Refused like [`Self::check_page_content`], and when pages are missing from it that the
-    /// file would lose, unless the user has agreed to that; then it no longer names them. What is
-    /// appended loses only what the document, a recovered or repaired copy, lacks already.
+    /// from. Refused like [`Self::check_page_content`], and when pages are missing from it, or
+    /// pictures and the like from its pages, that the file would lose, unless the user has agreed to
+    /// that; then it no longer names them. What is appended loses only what the document, a
+    /// recovered or repaired copy, lacks already; such a copy is never appended to
+    /// ([`keep_marks_out`]).
     pub(crate) fn complete(doc: &halopdf_cos::Document, anew: bool, missing_accepted: bool) -> Result<Cow<'_, halopdf_cos::Document>, EditError> {
         refuse(doc, if anew { lost_pages(doc) } else { pages_left_out(doc) })?;
-        let mut gaps = halopdf_organize::gaps(doc);
-        gaps.retain(|gap| anew || gap.left_out);
-        if gaps.is_empty() {
-            return Ok(Cow::Borrowed(doc));
+        let gap = halopdf_organize::gaps(doc).iter().any(|gap| anew || gap.left_out);
+        if !missing_accepted && (anew || gap || marked(doc)) {
+            check_whole(None, doc, None)?;
         }
-        if !missing_accepted {
-            return Err(missing(None, doc, &gaps));
+        let mut written = without_part_marks(doc)?;
+        if gap {
+            halopdf_organize::drop_gaps(written.to_mut(), |gap| anew || gap.left_out)?;
         }
-        let mut written = doc.clone();
-        halopdf_organize::drop_gaps(&mut written, |gap| anew || gap.left_out)?;
-        Ok(Cow::Owned(written))
+        Ok(written)
     }
 
     /// The user was asked about the pages missing from document `id` ([`EditError::MissingPages`])
@@ -275,21 +299,16 @@ impl Session {
     /// The recovery snapshot of document `id`: its current working file, encrypted documents
     /// staying encrypted. `None` for a clean or unknown document. Nothing is marked as written.
     pub fn recovery_snapshot(&self, id: DocId) -> Option<RecoverySnapshot> {
+        self.recovery_job(id)?.run()
+    }
+
+    /// [`Self::recovery_snapshot`] as a job for a worker thread: it holds the document as it is
+    /// now, whatever is edited before it runs.
+    pub fn recovery_job(&self, id: DocId) -> Option<RecoveryJob> {
         let d = self.get(id).filter(|d| d.dirty)?;
-        // The working bytes hold typed Password-field values (#3926, #3944): a recovery file
-        // is written from a copy without them, and none is written if that copy fails.
-        let bytes = match d.editor.as_ref().map(|e| writable(&e.cos)) {
-            None | Some(Ok(Cow::Borrowed(_))) => d.bytes.clone(),
-            Some(Ok(Cow::Owned(cos))) => Arc::new(working_file(&cos, &SaveOptions::default()).ok()?),
-            Some(Err(_)) => return None,
-        };
-        Some(RecoverySnapshot {
-            doc: d.id,
-            name: d.name.clone(),
-            path: d.path.clone(),
-            bytes,
-            encrypted: d.info.encrypted || d.editor.as_ref().is_some_and(|e| e.cos.security().is_some()),
-        })
+        let encrypted = d.info.encrypted || d.editor.as_ref().is_some_and(|e| e.cos.security().is_some());
+        let working = RecoverySnapshot { doc: d.id, name: d.name.clone(), path: d.path.clone(), bytes: d.bytes.clone(), encrypted };
+        Some(RecoveryJob { working, cos: d.editor.as_ref().map(|e| e.cos.clone()) })
     }
 
     /// Mark a document opened from a recovery file: it has unsaved changes and belongs at

@@ -25,6 +25,14 @@ craft_ui::words! {
         /// The name of the close button in a titled group's header.
         close_panel: template "dockGroup.closePanel" = "Close {name}";
 
+        // The panel commands, as the menus name them.
+        move_to_other_side: "dock.moveToOtherSide" = "Move to Other Side";
+        float_panel: "dock.floatPanel" = "Float";
+        float_group: "dock.floatGroup" = "Float Tab Group";
+        dock_panel: "dock.dockPanel" = "Dock Panel";
+        close: "dock.closePanel" = "Close";
+        close_group: "dock.closeGroup" = "Close Tab Group";
+
         /// The name of the workspace switcher's select.
         choose_workspace: "workspaceSwitcher.choose" = "Choose a workspace";
         /// The name of the switcher's command menu.

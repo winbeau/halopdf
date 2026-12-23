@@ -1,8 +1,9 @@
 //! The panel commands of a docked or floating panel and the dock actions they turn into.
 
 use crate::docking::drop::{beside, members, moving_panels, takes, to_target};
-use crate::docking::{DockEvent, DragUnit, FloatSpace};
+use crate::docking::{DockEvent, DockWords, DragUnit, FloatSpace};
 use crate::runtime::commands::CommandState;
+use crate::runtime::env::Label;
 use craft_behavior::DockSide;
 use craft_behavior::dock::{Action, Column, DockEdge, DockError, DockPlacement, Layout, Location, Node, PanelPlace, Permissions, Target, node_at};
 use egui::{Rect, Vec2};
@@ -23,6 +24,9 @@ pub enum DockCommands {
     /// Dock the floating panel: back where it was docked, else as a tab of the first docked group that takes it.
     #[command(label = "Dock Panel")]
     DockPanel,
+    /// Move the panel's column to the dock at the window's other side.
+    #[command(label = "Move to Other Side")]
+    MoveToOtherSide,
     /// Ask for a group to move the panel to; the host lists [`Layout::move_targets`] and calls [`move_actions`].
     #[command(label = "Move Panel To…")]
     MovePanelTo,
@@ -69,6 +73,19 @@ impl DockCommands {
             DockCommands::MoveGroupTo => Some(DragUnit::Group(panel.clone())),
             _ => None,
         }
+    }
+
+    /// The command's name among `words`; `None` for a command that keeps its label.
+    fn named(self, words: &DockWords) -> Option<&Label> {
+        Some(match self {
+            DockCommands::MoveToOtherSide => &words.move_to_other_side,
+            DockCommands::FloatPanel => &words.float_panel,
+            DockCommands::FloatGroup => &words.float_group,
+            DockCommands::DockPanel => &words.dock_panel,
+            DockCommands::ClosePanel => &words.close,
+            DockCommands::CloseGroup => &words.close_group,
+            _ => return None,
+        })
     }
 
     /// The event a command that only the host can carry out reports: Maximize Frame and Auto-Collapse.
@@ -195,6 +212,10 @@ pub fn actions<P: Clone + Eq + Hash>(scene: &DockScene<'_, P>, command: DockComm
                 None => move_actions(scene, &DragUnit::Panel(panel.clone()), DockTo::Docked),
             }
         }
+        DockCommands::MoveToOtherSide => {
+            let other = other_side(layout, panel).ok_or(DockError::InvalidPlacement)?;
+            move_actions(scene, &DragUnit::Column(panel.clone()), DockTo::Dock(other))
+        }
         DockCommands::ClosePanel => one(Action::close(panel.clone())),
         DockCommands::CloseOthers => one(Action::close_others(panel.clone())),
         DockCommands::CloseGroup => one(Action::close_group(panel.clone())),
@@ -287,6 +308,13 @@ fn minimized<P: Clone + Eq + Hash>(layout: &Layout<P>, panel: &P) -> bool {
     }
 }
 
+/// The window side across from the dock that holds `panel`; `None` for a panel in no side dock.
+fn other_side<P: Clone + Eq + Hash>(layout: &Layout<P>, panel: &P) -> Option<DockEdge> {
+    let PanelPlace::Dock { path, .. } = layout.place(panel)? else { return None };
+    let on = |edge| layout.dock_path(edge).as_ref() == Some(&path);
+    [(DockEdge::Start, DockEdge::End), (DockEdge::End, DockEdge::Start)].into_iter().find(|(edge, _)| on(*edge)).map(|(_, other)| other)
+}
+
 /// Whether `column` may collapse to icons: every panel in it collapses ([`Permissions::collapses`]).
 fn collapses<P: Clone + Eq + Hash>(scene: &DockScene<'_, P>, column: &Column<P>) -> bool {
     column.panels().all(|panel| scene.policy(panel).collapses)
@@ -305,6 +333,7 @@ pub fn dock_states<P: Clone + Eq + Hash>(scene: &DockScene<'_, P>, panel: &P) ->
     let column = place.as_ref().and_then(|place| layout.column(place));
     let iconic = column.map(|column| column.iconic);
     let collapsible = column.is_some_and(|column| column.iconic || collapses(scene, column));
+    let moves_across = other_side(layout, panel).is_some() && column.is_some_and(|column| column.panels().all(|panel| policy(panel).movable));
     let enabled = |on: bool| CommandState::new().enabled(on);
     let shown = place.is_some();
     let floating = matches!(place, Some(PanelPlace::Floating { .. }));
@@ -318,6 +347,7 @@ pub fn dock_states<P: Clone + Eq + Hash>(scene: &DockScene<'_, P>, panel: &P) ->
                 floating && allowed.movable && layout.panels().into_iter().any(|p| !matches!(layout.place(p), Some(PanelPlace::Floating { .. }))),
             ),
         ),
+        (DockCommands::MoveToOtherSide, enabled(moves_across)),
         (DockCommands::MovePanelTo, enabled(movable)),
         (DockCommands::MoveGroupTo, enabled(movable)),
         (DockCommands::ClosePanel, enabled(shown && allowed.closable)),
@@ -330,6 +360,15 @@ pub fn dock_states<P: Clone + Eq + Hash>(scene: &DockScene<'_, P>, panel: &P) ->
         (DockCommands::ToggleMaximize, enabled(shown && !floating)),
         (DockCommands::AutoCollapse, enabled(true)),
     ]
+}
+
+/// `states` with the commands named by `words`, so a menu shows them in the language of the interface.
+pub fn named_states(states: Vec<(DockCommands, CommandState)>, words: &DockWords) -> Vec<(DockCommands, CommandState)> {
+    let named = |(command, state): (DockCommands, CommandState)| match command.named(words) {
+        Some(name) => (command, state.title(name.as_str())),
+        None => (command, state),
+    };
+    states.into_iter().map(named).collect()
 }
 
 /// The actions that float `unit` at the rect a drag would float it at, or keep its window where it is: a window's

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use craft::behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, SelectionChange};
 use craft::host::{PickRequest, Picked};
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolPath, ToolPointer};
+use craft::ui::canvas::{CanvasTool, ToolAction, ToolContext, ToolKey, ToolPath, ToolPointer};
 use craft::ui::contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
 use craft::ui::dialog::DialogId;
 use craft::ui::list::{List, ListRow};
@@ -43,7 +43,16 @@ pub struct CustomStamp {
     /// `{date}` and `{time}` become the author and now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub line: Option<String>,
+    /// How wide a seal is, in millimetres; `None` for a stamp that is no seal and has no size of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width_mm: Option<f64>,
+    /// The seal the Seal button takes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub first: bool,
 }
+
+/// How much of the page a seal under the pointer hides.
+const GHOST: f32 = 0.55;
 
 /// The line a new dynamic custom stamp offers: what the built-in dynamic stamps write.
 pub const DEFAULT_LINE: &str = "By {name} at {time}, {date}";
@@ -99,6 +108,10 @@ pub struct StampTool<'a> {
     map: &'a PageMap<'a>,
     press: &'a mut Option<StampPress>,
     placed: Option<Edit>,
+    /// A seal's size in points. A seal follows the pointer and stays in hand after a click.
+    seal: Option<(f64, f64)>,
+    /// Escape put the stamp down.
+    left: bool,
 }
 
 impl<'a> StampTool<'a> {
@@ -114,7 +127,28 @@ impl<'a> StampTool<'a> {
         map: &'a PageMap<'a>,
         press: &'a mut Option<StampPress>,
     ) -> Self {
-        Self { choice, by_line, line, author, map, press, placed: None }
+        let seal = match &choice {
+            StampChoice::Builtin(_) => None,
+            StampChoice::Custom(stamp) => stamp.seal_size(),
+        };
+        Self { choice, by_line, line, author, map, press, placed: None, seal, left: false }
+    }
+
+    /// Whether the tool is done: a stamp was placed, or Escape was pressed. A seal is stamped again and again until then.
+    pub fn done(&self) -> bool {
+        self.left || self.placed.is_some() && self.seal.is_none()
+    }
+
+    /// The seal under the pointer: where its corners are on screen, from the top left clockwise, and its picture.
+    fn ghost(&self, pointer: Pos2) -> Option<([Pos2; 4], &Arc<Vec<u8>>)> {
+        let (StampChoice::Custom(stamp), Some((w, h))) = (&self.choice, self.seal) else { return None };
+        let page = self.map.pages.iter().find(|p| p.rect.contains(pointer))?.page;
+        let info = self.map.info.pages.get(page)?;
+        let user = self.map.to_user(page, self.map.view.to_doc(pointer));
+        let [x, y] = info.user_to_view_f64(user[0], user[1]);
+        let corners = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
+            .map(|(u, v)| self.map.view.to_screen(self.map.to_doc(page, info.view_to_user_f64(x + u * w, y + v * h))));
+        Some((corners, &stamp.data))
     }
 
     /// The edit a click placed, once; the canvas applies it.
@@ -142,6 +176,11 @@ impl<'a> StampTool<'a> {
                     contents: String::new(),
                     author: self.author.clone(),
                 }))
+            }
+            StampChoice::Custom(stamp) if self.seal.is_some() => {
+                let info = self.map.info.pages.get(page)?;
+                let place = halopdf_engine::seal::upright_box(info, info.user_to_view_f64(user[0], user[1]), self.seal?);
+                Some(Edit::StampPages { places: vec![(page, place)], name: stamp.name.clone(), file: stamp.mark_file(), author: self.author.clone() })
             }
             StampChoice::Custom(stamp) => Some(Edit::AddCustomStamp {
                 page,
@@ -178,10 +217,27 @@ impl CanvasTool for StampTool<'_> {
         *self.press = None;
     }
 
-    fn paint(&self, _draw: &Draw<'_>, _cx: &ToolContext<'_>) {}
+    /// Escape puts the stamp down.
+    fn key(&mut self, key: &ToolKey, _cx: &mut ToolContext<'_>) -> bool {
+        self.left |= matches!(key, ToolKey::Cancel);
+        self.left
+    }
 
-    fn cursor(&self, _cx: &ToolContext<'_>) -> Cursor {
-        Cursor::System(CursorIcon::Crosshair)
+    /// A seal follows the pointer half clear, as large as a click stamps it.
+    fn paint(&self, draw: &Draw<'_>, cx: &ToolContext<'_>) {
+        let Some((corners, data)) = cx.pointer.and_then(|pointer| self.ghost(pointer.pos)) else { return };
+        let texture = draw.cached_texture(("seal-ghost", crate::seal_ui::picture_key(data)), || match &self.choice {
+            StampChoice::Custom(stamp) => stamp.picture().map(|p| crate::seal_ui::color_image(&p)).unwrap_or_default(),
+            StampChoice::Builtin(_) => egui::ColorImage::default(),
+        });
+        let whole = egui::Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0));
+        draw.faded(GHOST, |draw| draw.texture_quad(corners, texture, whole));
+    }
+
+    /// The seal takes the pointer's place where it is shown.
+    fn cursor(&self, cx: &ToolContext<'_>) -> Cursor {
+        let shown = cx.pointer.is_some_and(|pointer| self.ghost(pointer.pos).is_some());
+        Cursor::System(if shown { CursorIcon::None } else { CursorIcon::Crosshair })
     }
 
     fn command_form(&self) -> ToolPath {
@@ -327,11 +383,15 @@ pub(crate) fn palette_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         }
     });
     if let Some(i) = choose {
-        app.quick_tool = QuickTool::CustomStamp(i);
+        if app.custom_stamps.get(i).is_some_and(|stamp| stamp.width_mm.is_some()) {
+            let ctx = ui.ctx().clone();
+            app.start_seal_task(&ctx, crate::seal_ui::Task::Take(i));
+        } else {
+            app.quick_tool = QuickTool::CustomStamp(i);
+        }
     }
-    if let Some(i) = remove.filter(|i| *i < app.custom_stamps.len()) {
-        app.custom_stamps.remove(i);
-        app.quick_tool = QuickTool::Select;
+    if let Some(i) = remove {
+        app.remove_custom_stamp(i);
     }
     if craft::ui::buttons::Button::new(tl!("Create custom stamp…")).tooltip(tl!("From a PDF page or an image")).show(ui).clicked() {
         app.pick_stamp_file();
@@ -386,7 +446,8 @@ impl HaloPdfApp {
     }
 
     /// Takes the Create Custom Stamp dialog's answer: OK saves the stamp in the library and chooses it.
-    pub(crate) fn create_stamp_pass(&mut self, _ctx: &egui::Context) {
+    pub(crate) fn create_stamp_pass(&mut self, ctx: &egui::Context) {
+        self.seal_pass(ctx);
         let Some(id) = self.stamp_dialog.as_ref().map(|d| d.id) else { return };
         // `DialogResult` is `#[non_exhaustive]`: whatever is not an OK closes the dialog without a stamp.
         let Some(answer) = self.dialogs.take_by_id::<HostedParamDialog>(id) else { return };
@@ -404,7 +465,16 @@ impl HaloPdfApp {
     fn save_custom_stamp(&mut self, d: CreateStampDialog, fields: &DialogFields) {
         let text = |key: &str| fields.text(key).unwrap_or_default().trim().to_string();
         let line = fields.bool(DYNAMIC).unwrap_or(false).then(|| text(LINE)).filter(|l| !l.is_empty());
-        self.custom_stamps.push(CustomStamp { category: text(CATEGORY), name: text(NAME), file: d.file, page: 0, data: d.data, line });
+        self.custom_stamps.push(CustomStamp {
+            category: text(CATEGORY),
+            name: text(NAME),
+            file: d.file,
+            page: 0,
+            data: d.data,
+            line,
+            width_mm: None,
+            first: false,
+        });
         self.quick_tool = QuickTool::CustomStamp(self.custom_stamps.len() - 1);
     }
 }

@@ -21,6 +21,7 @@ mod about;
 mod convert;
 mod draw;
 mod forms;
+mod frame;
 mod home;
 mod insert;
 mod items;
@@ -160,6 +161,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         comment_pinned: app.comment_prefs.pinned,
         markup: home::Markup::in_hand(app),
         pen: draw::Pen::in_hand(app),
+        seals: app.seals().into_iter().filter_map(|i| Some((i, app.custom_stamps.get(i)?.name.clone()))).collect(),
         object,
         format: home.then(|| crate::format_text_ui::ribbon::Shown::of(app)),
     };
@@ -243,6 +245,8 @@ struct RibbonState {
     markup: Option<home::Markup>,
     /// The pen in hand.
     pen: Option<draw::Pen>,
+    /// The seals to choose from: their places among the custom stamps, and their names.
+    seals: Vec<(usize, String)>,
     /// The selected object, which has a tab.
     object: Option<object::Object>,
     /// What the font and paragraph controls show; only the Home tab has them.
@@ -253,10 +257,10 @@ struct RibbonState {
 fn show_tab(row: &mut RibbonRow<'_>, tab: &RibbonTabId, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     match tab {
         RibbonTabId::Home => home::home_tab(row, state, actions),
-        RibbonTabId::Insert => insert::insert_tab(row),
+        RibbonTabId::Insert => insert::insert_tab(row, &state.seals, actions),
         RibbonTabId::Draw => draw::draw_tab(row, state, actions),
         RibbonTabId::Layout => layout::layout_tab(row, actions),
-        RibbonTabId::Forms => forms::forms_tab(row),
+        RibbonTabId::Forms => forms::forms_tab(row, &state.seals, actions),
         RibbonTabId::Review => review::review_tab(row, state, actions),
         RibbonTabId::Convert => convert::convert_tab(row, actions),
         RibbonTabId::View => view::view_tab(row),
@@ -301,6 +305,8 @@ enum RibbonAction {
     TakeMarkup(home::Markup),
     /// A pen taken in hand.
     TakePen(draw::Pen),
+    /// The custom stamp at this place, a seal, taken in hand.
+    TakeSeal(usize),
     ToggleCommentPin,
     OpenMergeDialog,
     PickOffice(OfficePickKind),
@@ -314,6 +320,7 @@ impl RibbonAction {
             Self::Format(pick) => crate::format_text_ui::ribbon::run(app, ctx, pick),
             Self::TakeMarkup(markup) => markup.run(app, ctx),
             Self::TakePen(pen) => pen.run(app, ctx),
+            Self::TakeSeal(at) => app.start_seal_task(ctx, crate::seal_ui::Task::Take(at)),
             Self::ToggleCommentPin => app.comment_prefs.pinned = !app.comment_prefs.pinned,
             Self::OpenMergeDialog => app.open_merge_dialog(),
             Self::Change(change) => change.run(app, ctx),

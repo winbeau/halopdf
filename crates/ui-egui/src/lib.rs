@@ -149,6 +149,7 @@ use tools::measure_ui;
 use tools::object_ui;
 pub use tools::prepare;
 use tools::redact_ui;
+use tools::seal_ui;
 use tools::sign_ui;
 use tools::stamps_ui;
 use tools::tags_ui;
@@ -636,6 +637,12 @@ pub struct HaloPdfApp {
     pub custom_stamps: Vec<stamps_ui::CustomStamp>,
     /// Create custom stamp, while it is open.
     pub(crate) stamp_dialog: Option<stamps_ui::CreateStampDialog>,
+    /// The size fields of a picture or stamp change one side without the other.
+    pub(crate) free_proportions: bool,
+    /// The seal dialogs, and what the user was told about seals.
+    pub seal_state: seal_ui::SealState,
+    /// The signatures kept to choose from; the one in use is [`Self::signature`] too.
+    pub kept_signatures: Vec<seal_ui::library::KeptSignature>,
     /// The running optimization (Optimize PDF ▸ Advanced optimization).
     pub optimize_run: Option<optimize_ui::OptimizeRun>,
     pub(crate) optimize_jobs: optimize_ui::OptimizeJobs,
@@ -720,6 +727,8 @@ pub struct HaloPdfApp {
     pub initials: Option<craft::review::SavedSignature>,
     /// What visible digital signatures show on their left.
     pub sign_graphic: sign_ui::SignGraphic,
+    /// The signature being made, as it will be stamped.
+    pub(crate) sign_shot: Option<sign_ui::SignShot>,
     /// The Comment Properties dialog, while it is open.
     pub comment_props: Option<comment_props::CommentPropsDialog>,
     pub redact_prefs: RedactPrefs,

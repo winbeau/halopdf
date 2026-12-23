@@ -489,8 +489,8 @@ impl<'a> PageTool<'a> {
             Arm::Camera(tool) => finish.camera_page = tool.moved_to(),
             Arm::Measure(mut tool) => finish.edit = tool.take_edit(),
             Arm::Stamp(mut tool) => {
+                finish.back_to_select = tool.done();
                 finish.edit = tool.placed();
-                finish.back_to_select = finish.edit.is_some();
             }
             Arm::SignArea(mut tool) => finish.sign_drawn = tool.finished(),
             Arm::Snapshot(mut tool) => finish.snapshot = tool.take_result(),

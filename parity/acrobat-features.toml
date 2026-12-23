@@ -3901,6 +3901,28 @@ evidence = ["crates/ui-egui/tests/it/stamps.rs::creating_placing_and_keeping_cus
 notes = "Create custom stamp from a PDF page or an image (category and name), kept in the app's settings; placed at natural size (at most 200 pt) keeping its shape; stamp_custom also takes rect, fitting the picture inside the box keeping its shape and centred, so a PDF page (a form XObject, still vector) can be placed at any size such as a full text column (#4077; the UI places by click only, at natural size, then resizes); resizable (appearance redrawn from /PCPicture); delete from the palette. Natural-size and explicit-rectangle images, and PDF-page stamps, read upright on a rotated page (#1398)"
 
 [[feature]]
+id = "comment.seals"
+title = "Seals: a photo of a seal lifted off its paper and stamped at its real size"
+area = "E"
+tier = "P1"
+milestone = "M6"
+status = "shipped"
+commands = ["sign.seal", "sign.seal.add", "sign.seal.pages", "sign.kept"]
+evidence = ["crates/cutout/tests/papers.rs::a_seal_comes_off_white_paper", "crates/cutout/tests/papers.rs::a_seal_comes_off_yellowed_paper_in_warm_light", "crates/cutout/tests/papers.rs::a_shadow_across_the_seal_goes_with_the_paper", "crates/cutout/tests/papers.rs::the_noise_of_a_small_jpeg_leaves_nothing_behind", "crates/cutout/tests/papers.rs::print_around_and_under_a_seal_is_left_out_unless_asked_for", "crates/engine/tests/it/seals.rs::a_seal_is_as_large_as_it_is_on_pages_of_any_turn", "crates/engine/tests/it/seals.rs::a_seal_that_is_blacked_out_is_gone", "crates/ui-egui/tests/it/seals.rs::a_photo_becomes_a_seal_that_is_stamped_until_escape", "crates/ui-egui/tests/it/seals.rs::a_seal_goes_on_every_page_in_one_step", "crates/ui-egui/tests/it/seals.rs::a_signed_document_asks_before_it_is_stamped"]
+notes = "Not in Acrobat. A picture (PNG, JPEG, WebP, TIFF, BMP, GIF, JPEG 2000, a PDF's first page; HEIC on a Mac) is evened to white paper and the seal's ink lifted off, print of another colour left out, with a strength slider and a switch; a see-through picture is only trimmed. Its width is kept in millimetres (42 mm for a round seal) and it is stamped at that size: following the pointer until Escape, or at the same spot of several pages, measured from the nearest corner, as one step. Stamps can be moved, resized, turned and deleted. Signatures and seals are kept in the settings file, which only the user can read. A signed document asks first. A seal is a picture, not a digital signature. Missing: straightening a seal photographed at a slant."
+
+[[feature]]
+id = "comment.seals-edges"
+title = "A seal over the edges of several pages"
+area = "E"
+tier = "P1"
+milestone = "M6"
+status = "shipped"
+commands = ["sign.seal.edges"]
+evidence = ["crates/cutout/tests/papers.rs::strips_side_by_side_are_the_seal", "crates/engine/src/seal.rs::strips_lie_on_the_edge_and_add_up", "crates/engine/src/seal.rs::no_page_is_left_under_a_seal_of_its_own", "crates/engine/tests/it/seals.rs::a_seal_over_page_edges_is_whole_when_the_pages_meet", "crates/ui-egui/tests/it/seals.rs::a_seal_goes_over_the_edges_of_the_pages"]
+notes = "Not in Acrobat. The seal is cut into strips on the right or left edge of the pages, which laid like a fan show it whole; the height is set with a slider and a preview, and long documents take a seal for every so many pages. Each page holds only its own strip. One step to undo."
+
+[[feature]]
 id = "comment.stamps-manage"
 title = "Manage stamp categories and imports"
 area = "E"
@@ -5590,8 +5612,8 @@ tier = "P1"
 milestone = "M9"
 status = "partial"
 commands = ["sign.digital"]
-evidence = ["crates/ui-egui/tests/it/signing.rs::drawing_a_signature_creating_an_id_signing_and_trusting", "crates/ui-egui/tests/it/signing.rs::the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature", "crates/sign/tests/it/pdf.rs::visible_signatures_show_a_drawn_typed_or_image_graphic", "crates/sign/tests/it/pdf.rs::malformed_signature_graphics_are_refused_not_drawn", "crates/sign/tests/it/pdf.rs::an_encrypted_documents_signature_graphic_is_encrypted_with_it", "crates/sign/tests/it/pdf.rs::appearance_labels_helvetica_cannot_draw_are_refused", "crates/ui-egui/tests/it/signing.rs::the_signature_labels_follow_the_interface_language", "crates/sign/tests/it/pdf.rs::visible_appearance_text_helvetica_cannot_draw_is_refused"]
-notes = "text items (name, date, reason, location, DN, labels), and a graphic where the large name would be: the saved Fill & Sign signature (drawn, typed or image) or an imported PNG/JPEG (white paper made transparent, as in Fill & Sign), remembered for the next signing; alone it fills the box. The labels are stamped in the interface language when Helvetica (WinAnsi) can draw all of them (German, Spanish, French, Italian, Portuguese, Polish, Turkish, Slovene, Hungarian), otherwise all in English with a note under the preview, which shows the same labels and the signing time; sign_document takes labels and the shown items (appearance), and a drawn label the font can't draw is refused, never written as ?. Missing: labels in non-Latin scripts (needs an embedded font), the DN line in the preview, named saved appearances (one remembered choice only), a PDF page as the graphic, the logo/watermark background, drawing a new signature inside the dialog"
+evidence = ["crates/ui-egui/tests/it/signing.rs::drawing_a_signature_creating_an_id_signing_and_trusting", "crates/ui-egui/tests/it/signing.rs::the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature", "crates/sign/tests/it/pdf.rs::visible_signatures_show_a_drawn_typed_or_image_graphic", "crates/sign/tests/it/pdf.rs::malformed_signature_graphics_are_refused_not_drawn", "crates/sign/tests/it/pdf.rs::an_encrypted_documents_signature_graphic_is_encrypted_with_it", "crates/sign/tests/it/pdf.rs::appearance_labels_no_font_can_draw_are_refused", "crates/ui-egui/tests/it/signing.rs::the_signature_labels_follow_the_interface_language", "crates/sign/tests/it/pdf.rs::visible_appearance_text_no_font_can_draw_is_refused", "crates/sign/tests/it/pdf.rs::a_chinese_signature_is_drawn_whole", "crates/sign/tests/it/pdf.rs::the_preview_of_a_signature_is_what_is_stamped", "crates/sign/tests/it/pdf.rs::the_details_of_a_signature_can_have_the_whole_box"]
+notes = "text items (name, date, reason, location, DN, labels), and a graphic where the large name would be: the saved Fill & Sign signature (drawn, typed or image) an imported picture (its paper taken away) or the user's seal, remembered for the next signing; alone it fills the box, and without it and the large name the details do. The preview is drawn by the code that stamps. The labels are stamped in the interface language when a font here can draw all of them (Latin scripts in Helvetica, Chinese as shapes), otherwise all in English with a note under the preview; sign_document takes labels and the shown items (appearance), and a drawn label the font can't draw is refused, never written as ?. Missing: labels in scripts no font here has, the whole DN in the preview before the ID is opened, named saved appearances (one remembered choice only), a PDF page as the graphic, the logo/watermark background, drawing a new signature inside the dialog"
 
 [[feature]]
 id = "sign.reason-location"

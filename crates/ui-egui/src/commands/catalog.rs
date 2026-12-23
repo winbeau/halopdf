@@ -156,6 +156,12 @@ pub(crate) fn command_input(app: &mut HaloPdfApp, ctx: &egui::Context) -> Comman
         let state = state_of(app, ctx, &command, gated);
         states.set(command, state);
     }
+    // The rows of the panes' menus that only the catalog knows, in the language of the interface; always on.
+    if crate::i18n::current() != crate::i18n::Lang::EN {
+        for (id, ..) in CATALOG_ONLY.iter().filter(|(id, ..)| id.starts_with("bookmark.") || id.starts_with("layers.")) {
+            states.set(CommandRef::new(*id), CommandState::new().title(crate::commands::control_label(id)));
+        }
+    }
     if *app.command_states != states {
         *app.command_states = states;
     }

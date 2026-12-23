@@ -46,18 +46,29 @@ pub enum ColumnBar {
     /// divider of its inner edge, its frame and the drop bands of its two edges: a column of a side dock.
     #[default]
     Own,
+    /// A column of a side dock without a bar: its divider and its drop bands are as with `Own`, it has no frame, and its
+    /// groups' headers take the bar's work ([`DockConfig::column_bars`](super::DockConfig::column_bars)).
+    Plain,
     /// The column fills a floating window, whose frame, edges and title row carry what `Own` shows: the column shows
     /// no bar, no edge divider and no frame, and registers no edge bands, since nothing goes beside a floating column.
     Window,
 }
 
 impl ColumnBar {
-    /// The height of the column's bar: the dock's bar height for `Own`, none for `Window`.
+    /// The height of the column's bar: the dock's bar height for `Own`, none for the others.
     pub(super) fn height(self, sizes: &DockSizes) -> f32 {
-        match self {
-            ColumnBar::Own => sizes.bar,
-            ColumnBar::Window => 0.0,
-        }
+        if self == ColumnBar::Own { sizes.bar } else { 0.0 }
+    }
+
+    /// Whether the column stands in a side dock, not in a floating window.
+    fn docked(self) -> bool {
+        self != ColumnBar::Window
+    }
+
+    /// The bar of an expanded docked `column` in a dock whose columns have bars or not (`shown`): a stepped column keeps
+    /// its bar, since its groups have no header to take the bar's work.
+    pub fn of_docked<P>(column: &Column<P>, sizes: &DockSizes, spec: &dyn Fn(&P) -> PanelSpec, shown: bool) -> Self {
+        if shown || column.iconic || sizes.stepped(column, spec).is_some() { ColumnBar::Own } else { ColumnBar::Plain }
     }
 }
 
@@ -411,7 +422,7 @@ impl<P: Value + Debug + Hash + 'static> Component for DockColumn<'_, P> {
         for (key, _, divider) in dividers {
             divider::declare(cx, rect, DIVIDER, key, &divider);
         }
-        if self.bar == ColumnBar::Own {
+        if self.bar.docked() {
             divider::declare(cx, rect, EDGE, 0, &self.edge_divider(rect, &sizes));
         }
         self.laid = Some(plan);
@@ -420,8 +431,7 @@ impl<P: Value + Debug + Hash + 'static> Component for DockColumn<'_, P> {
     fn update(&mut self, cx: &mut Cx<'_, Self>) {
         let sizes = cx.style.sizes;
         let (rect, rtl, ctx) = (cx.rect, cx.flow.is_rtl(), cx.core.ctx.clone());
-        let own = self.bar == ColumnBar::Own;
-        self.collapse = own && self.arrow.shown() && cx.part_activated(CHEVRON).is_some();
+        self.collapse = self.bar == ColumnBar::Own && self.arrow.shown() && cx.part_activated(CHEVRON).is_some();
         let Some(base) = self.laid.take() else { return };
         let mut plan = column_plan(self.column, self.spec, rect, self.bar, &sizes, |key, divider| divider::pointer(cx, DIVIDER, key, divider));
         let dividers = base.dividers(rect, sizes.reach);
@@ -439,7 +449,7 @@ impl<P: Value + Debug + Hash + 'static> Component for DockColumn<'_, P> {
                 self.resized.push((anchor.clone(), plan.heights[group]));
             }
         }
-        if own {
+        if self.bar.docked() {
             let edge = self.edge_divider(rect, &sizes);
             if let Some(Drag::To(coord)) = divider::pointer(cx, EDGE, 0, &edge) {
                 self.move_edge(rect, &edge, coord);
@@ -473,7 +483,9 @@ impl<P: Value + Debug + Hash + 'static> Component for DockColumn<'_, P> {
             }
             return;
         }
-        ui.draw().surface(cx.rect, SurfaceKind::Frame, Corners::None);
+        if self.bar == ColumnBar::Own {
+            ui.draw().surface(cx.rect, SurfaceKind::Frame, Corners::None);
+        }
         for pair in plan.open.windows(2) {
             ui.face(DIVIDER.at(pair[0] as u64), Splitter::new(Axis::Y));
         }
@@ -490,12 +502,12 @@ impl<P: Value + Debug + Hash + 'static> Component for DockColumn<'_, P> {
         for (key, _, divider) in plan.dividers(cx.rect, sizes.reach) {
             divider::describe(access, DIVIDER, key, &divider, words.resize.as_str(), sizes.step);
         }
-        if self.bar == ColumnBar::Own {
+        if self.bar.docked() {
             let edge = self.edge_divider(cx.rect, &sizes);
             divider::describe(access, EDGE, 0, &edge, words.resize.as_str(), sizes.step);
-            if self.arrow.shown() {
-                describe_chevron(access, &self.arrow.name(&words, true));
-            }
+        }
+        if self.bar == ColumnBar::Own && self.arrow.shown() {
+            describe_chevron(access, &self.arrow.name(&words, true));
         }
     }
 
@@ -553,7 +565,7 @@ impl<P: Value + Debug + Hash + 'static> DockColumn<'_, P> {
     /// Registers the drop bands of the column's two edges, for a dock column, and of the seams between its groups.
     fn register(&self, ctx: &Context, rect: Rect, rtl: bool, plan: &Plan, sizes: &DockSizes) {
         let Some(first) = self.anchor(0) else { return };
-        if self.bar == ColumnBar::Own {
+        if self.bar.docked() {
             register_edges(ctx, self.dock, first, rect, rtl, sizes);
         }
         let (mut before, half) = (first, sizes.seam_band * 0.5);
