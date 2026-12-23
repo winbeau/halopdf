@@ -1170,7 +1170,7 @@ fn clear(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
 #[test]
 fn custom_properties_are_added_in_the_custom_tab_as_one_undoable_step() {
     let mut h = harness(1, |app| app.set_option(&egui::Context::default(), "dialog", "custom").unwrap());
-    h.get_by_label("None");
+    h.get_by_label("This document has no custom properties.");
     type_into(&mut h, "Name:", "Project");
     type_into(&mut h, "Value:", "Apollo");
     h.get_by_role_and_label(Role::Button, "Add").click();
@@ -3156,7 +3156,7 @@ fn replace_pages_dialog_swaps_page_content() {
     });
     h.run_steps(3);
     h.get_by_role_and_label(Role::Dialog, "Replace Pages");
-    type_spin(&mut h, "Replacement: pages of other.pdf", "5");
+    type_spin(&mut h, "From page", "5");
     h.get_by_role_and_label(Role::Dialog, "Replace Pages").get_by_role_and_label(egui::accesskit::Role::Button, "Replace").click();
     h.run_steps(3);
     let s = h.state();

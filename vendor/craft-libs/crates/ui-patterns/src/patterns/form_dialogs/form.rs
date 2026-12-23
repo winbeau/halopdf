@@ -212,6 +212,7 @@ pub struct FormDialog<'a, V: Value + Default> {
     ok_enabled: bool,
     ok_reason: Option<Label>,
     note: Option<Label>,
+    reason_shown: bool,
     document: Option<bool>,
     alt_resets: bool,
     outer_gesture: bool,
@@ -250,6 +251,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
             ok_enabled: true,
             ok_reason: None,
             note: None,
+            reason_shown: false,
             document: None,
             alt_resets: true,
             outer_gesture: false,
@@ -326,6 +328,12 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
     /// as the values become right.
     pub fn note(mut self, note: impl Into<Label>) -> Self {
         self.note = Some(note.into());
+        self
+    }
+
+    /// The body shows why OK is disabled itself, beside the control at fault: the reason is only the button's tooltip.
+    pub fn reason_shown(mut self) -> Self {
+        self.reason_shown = true;
         self
     }
 
@@ -463,6 +471,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
             ok_enabled,
             ok_reason,
             note,
+            reason_shown,
             document,
             alt_resets,
             outer_gesture,
@@ -498,7 +507,7 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
         let env = Env::of(ui);
         let common = env.words::<CommonWords>();
         let document = document.unwrap_or_else(|| env.view().get::<DialogLayout>().0 == ParamLayout::Document);
-        let told = ok_reason.as_ref().filter(|_| !ok_enabled).cloned().or(note).filter(|_| document);
+        let told = ok_reason.as_ref().filter(|_| !ok_enabled && !reason_shown).cloned().or(note).filter(|_| document);
         let name: Arc<str> = title.as_str().into();
         let bind = Rc::new(RefCell::new(bind));
 

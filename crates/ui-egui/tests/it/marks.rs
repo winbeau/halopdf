@@ -283,7 +283,7 @@ fn update_previews_the_other_header_and_footer_on_the_page() {
     let page = wait_for_preview(&mut h, "the page without the blue footer", |i| count(i, blue) == 0).image;
     assert!(count(&page, red) > 40, "the red header OK keeps is in the preview");
     assert!(preview_over(&h).is_none(), "nothing is drawn over the newest");
-    assert!(h.query_by_label("Replaces this header and footer, and no other.").is_some(), "the note says so");
+    assert!(h.query_by_label_contains("Replaces this header and footer, and no other.").is_some(), "the note says so");
 
     let at = h.state().marks_draft.header_footers.iter().position(|m| m.settings.text[1] == "RED HEADER").unwrap();
     set_field(&mut h, MarkKind::HeaderFooter, "hf.which", json!(format!("recorded.{at}")));

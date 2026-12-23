@@ -978,7 +978,8 @@ impl<'a> PrintDialog<'a> {
         let pdf_pick = Cell::new(None::<String>);
         let mut form = FormDialog::new(title, fields).ok_label(ok).ok_enabled(ready && !busy).accept_stays_open(hold_ok).answers(answers);
         if let Some(reason) = not_ready {
-            form = form.ok_reason(reason);
+            // The rows say it where it can be put right.
+            form = form.ok_reason(reason).reason_shown();
         }
         if document {
             form = form.shaped(|dialog| dialog.least_width(LeastWidth::MediumDialog).keeps_width(true));

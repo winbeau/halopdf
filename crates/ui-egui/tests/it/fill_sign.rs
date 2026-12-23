@@ -735,7 +735,7 @@ fn typed_text_made_default_is_what_new_text_gets() {
     h.run_steps(2);
     h.get_by_label("Make Properties Default").click();
     h.run_steps(1);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     let s = h.state();
     assert_eq!((s.fill_text_size, s.fill_text_border, s.fill_text_border_color, s.fill_text_border_shape), (14.0, 1.5, red, BorderShape::Circle));

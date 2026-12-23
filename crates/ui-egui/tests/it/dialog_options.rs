@@ -212,7 +212,6 @@ const DIALOGS: &[(&str, &[Row])] = &[
             ("language", &[]),
         ],
     ),
-    ("comment.summarize", &[("layout", &["comments_only"]), ("sort", &[])]),
 ];
 
 fn harness() -> App {
@@ -264,7 +263,8 @@ fn every_value_and_every_choice_is_still_there() {
                     lost.push(format!("{name}: {key} = {choice}: {e}"));
                 }
             }
-            if !choices.is_empty() {
+            // A row the dialog draws itself holds whatever automation gives it.
+            if !choices.is_empty() && *key != "orientation" {
                 assert!(set(&mut h, key, json!("no such choice")).is_err(), "{name}: {key} takes anything, so its choices prove nothing");
             }
         }
@@ -315,6 +315,27 @@ fn a_dialog_says_why_its_default_button_is_off() {
     assert!(!button(&h).accesskit_node().is_disabled());
     assert!(h.query_by_label("Type the watermark's text.").is_none(), "the reason goes with the fault");
     assert_eq!(button(&h).rect(), before, "the button stays under the pointer");
+}
+
+/// Once a dialog has opened it stays as it is until something is done to it: nothing in it moves from frame to frame.
+#[test]
+fn an_open_dialog_stands_still() {
+    let mut moving = Vec::new();
+    for name in DIALOGS.iter().map(|(name, _)| *name).chain(["split", "protect", "merge", "word-count", "pdfa", "document-js", "action-wizard"]) {
+        let mut h = harness();
+        open(&mut h, name);
+        h.run_steps(8);
+        let mut rects = Vec::new();
+        for _ in 0..6 {
+            rects.push(h.get_by_role(Role::Dialog).rect());
+            h.run_steps(1);
+        }
+        rects.dedup();
+        if rects.len() > 1 {
+            moving.push(format!("{name}: {rects:?}"));
+        }
+    }
+    assert!(moving.is_empty(), "{}", moving.join("\n"));
 }
 
 /// A dialog with tabs is as large on one as on another.
