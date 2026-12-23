@@ -410,31 +410,33 @@ fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
 #[test]
 fn a_line_scanned_askew_is_not_redrawn() {
     for (slant, redrawn) in [(0.0, true), (0.012, true), (-0.012, true), (0.052, false), (-0.052, false), (0.1, false)] {
-        let (rgba, words) = printed(BEFORE);
-        let (w, h) = SIZE;
-        let mut askew = rgba.clone();
-        for x in 0..w {
-            let fall = (slant * (x as f64 - 350.0)).round() as i64;
-            for y in 0..h {
-                let from = usize::try_from(y as i64 - fall).unwrap_or(0).min(h - 1);
-                askew[(y * w + x) * 4..][..4].copy_from_slice(&rgba[(from * w + x) * 4..][..4]);
+        // Boxed as high as a letter, and halfway to all the line reaches.
+        for reach in [0.0, 0.5 * f64::abs(slant) * 330.0] {
+            let (rgba, words) = printed(BEFORE);
+            let (w, h) = SIZE;
+            let mut askew = rgba.clone();
+            for x in 0..w {
+                let fall = (slant * (x as f64 - 350.0)).round() as i64;
+                for y in 0..h {
+                    let from = usize::try_from(y as i64 - fall).unwrap_or(0).min(h - 1);
+                    askew[(y * w + x) * 4..][..4].copy_from_slice(&rgba[(from * w + x) * 4..][..4]);
+                }
             }
+            let words = words
+                .into_iter()
+                .map(|word| {
+                    let reach = reach / SCALE;
+                    PlacedWord { origin: [word.origin[0], word.origin[1] - reach], up: [0.0, word.up[1] + 2.0 * reach], ..word }
+                })
+                .collect();
+            let (s, id) = opened(&askew, words);
+            let doc = s.get(id).unwrap();
+            let blocks = doc.text_blocks(0);
+            let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
+            let draft = blocks[block].editor_text.replace("notes", "minutes");
+            let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).and_then(|scan| scan.compose(&draft));
+            assert_eq!(set.is_some(), redrawn, "slanted by {slant}, boxed {reach} higher");
         }
-        // Each line's words share a box as high as the line reaches.
-        let words = words
-            .into_iter()
-            .map(|word| {
-                let reach = (slant * 330.0).abs() / SCALE;
-                PlacedWord { origin: [word.origin[0], word.origin[1] - reach], up: [0.0, word.up[1] + 2.0 * reach], ..word }
-            })
-            .collect();
-        let (s, id) = opened(&askew, words);
-        let doc = s.get(id).unwrap();
-        let blocks = doc.text_blocks(0);
-        let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
-        let draft = blocks[block].editor_text.replace("notes", "minutes");
-        let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).and_then(|scan| scan.compose(&draft));
-        assert_eq!(set.is_some(), redrawn, "slanted by {slant}");
     }
 }
 

@@ -399,16 +399,14 @@ const MAX_SLOPE: f64 = 0.03;
 fn slope(ink: &Field, line: [f64; 4]) -> f64 {
     let pixels = |from: f64, to: f64, max: usize| from.floor().clamp(0.0, max as f64) as usize..to.ceil().clamp(0.0, max as f64) as usize;
     let (x, y) = (pixels(line[0], line[2], ink.w), pixels(line[1], line[3], ink.h));
-    if x.len() < 3 * y.len() || y.is_empty() {
-        return 0.0;
-    }
+    let (wide, high) = (x.len() as f64, y.len() as f64);
     let inked: Vec<(f64, f64, f64)> = y
         .clone()
         .flat_map(|y| x.clone().map(move |x| (x, y)))
         .map(|(column, row)| ((column - x.start) as f64, (row - y.start) as f64, f64::from(ink.at(column as i64, row as i64))))
         .filter(|(_, _, v)| *v > 0.1)
         .collect();
-    let room = (STEEPEST * SLOPE_STEP * x.len() as f64).ceil();
+    let room = (STEEPEST * SLOPE_STEP * wide).ceil();
     let gathered = |steps: f64| {
         let mut rows = vec![0.0f64; y.len() + 2 * room as usize + 2];
         for (across, down, v) in &inked {
@@ -425,7 +423,9 @@ fn slope(ink: &Field, line: [f64; 4]) -> f64 {
     let level = gathered(0.0);
     let steps = (-STEEPEST as i32..=STEEPEST as i32).map(f64::from);
     let best = steps.map(|steps| (steps, gathered(steps))).max_by(|a, b| a.1.total_cmp(&b.1));
-    best.filter(|(_, sharp)| *sharp > CLEARLY * level).map_or(0.0, |(steps, _)| steps * SLOPE_STEP)
+    let slope = best.filter(|(_, sharp)| *sharp > CLEARLY * level).map_or(0.0, |(steps, _)| steps * SLOPE_STEP);
+    // The box is as much higher than the line as this climbs. In a few letters their shapes alone may seem to climb.
+    if wide < 3.0 * (high - slope.abs() * wide) { 0.0 } else { slope }
 }
 
 /// The slopes tried: this many steps either way.
