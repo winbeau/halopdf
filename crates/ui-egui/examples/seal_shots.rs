@@ -12,7 +12,7 @@ use egui::accesskit::Role;
 use egui::{Pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use halopdf_ui_egui::i18n::{Lang, tr};
+use halopdf_ui_egui::i18n::{Lang, tr, tr_ctx};
 use halopdf_ui_egui::{HaloPdfApp, SignStep};
 
 mod support;
@@ -51,7 +51,7 @@ impl Shots {
     }
 
     fn press(&self, h: &mut App, role: Role, english: &str) -> Result<(), String> {
-        let name = tr(self.lang, english);
+        let name = if role == Role::Tab { tr_ctx(self.lang, "ribbon tab", english) } else { tr(self.lang, english) };
         h.query_all_by_role_and_label(role, name).next().ok_or_else(|| format!("no {name}"))?.click();
         h.run_steps(4);
         Ok(())
@@ -101,7 +101,7 @@ fn main() -> Result<(), String> {
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(Lang::EN)).expect("the runtime installs");
         let mut app = support::app(&cc.egui_ctx);
         app.open_bytes(&cc.egui_ctx, "contract.pdf", None, bytes).expect("the document opens");
-        for (key, value) in [("language", language.as_str()), ("theme", theme), ("left", "closed")] {
+        for (key, value) in [("language", language.as_str()), ("theme", theme), ("left", "closed"), ("author", "Ada")] {
             if let Err(e) = app.set_option(&cc.egui_ctx, key, value) {
                 eprintln!("{key}: {e}");
             }
@@ -135,6 +135,7 @@ fn main() -> Result<(), String> {
     h.state_mut().quick_tool = halopdf_ui_egui::QuickTool::Select;
     h.run_steps(3);
     click(&mut h, spot);
+    h.query_all_by_role_and_label(Role::Tab, tr(lang, "Comment Format")).next().ok_or("no tab for the seal")?.click();
     shots.take(&mut h, "2-seal-selected")?;
     run(&mut h, "edit.undo")?;
     h.run_steps(3);
