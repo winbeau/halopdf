@@ -20,12 +20,15 @@ mod fit;
 mod lent;
 #[path = "scan_text/pixels.rs"]
 mod pixels;
+#[path = "scan_text/slant.rs"]
+mod slant;
 #[path = "scan_text/widths.rs"]
 mod widths;
 
 use faces::{Em, Face, Lens, is_cjk, stamp};
 use fit::{CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
 use pixels::{Field, Picture, lift};
+use slant::Turn;
 use widths::Widths;
 
 /// The resolution (pixels per point) a page is read at when no scan sets one, and the highest.
@@ -191,12 +194,23 @@ pub struct ScanText {
     scale: f64,
     /// Where the pictures are on the page's pixel grid.
     corner: [i64; 2],
+    /// How the scan lies, when it lies askew: the pictures below, and all places, are of the page made
+    /// level.
+    turn: Option<Askew>,
     page: Picture,
     /// The page without the phrase.
     clean: Picture,
     /// Which pixels the phrase's ink covered.
     own: Vec<bool>,
     rows: Vec<Row>,
+}
+
+/// A page scanned askew.
+#[derive(Clone, Debug)]
+struct Askew {
+    turn: Turn,
+    /// The page as it was scanned.
+    scan: Picture,
 }
 
 /// What reading a phrase gives: `None` when it isn't text over a scan, or can't be made out.
@@ -391,12 +405,13 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
     out
 }
 
-/// The steepest line that is redrawn, across to down: it still looks level where one letter is put beside another.
-const MAX_SLOPE: f64 = 0.03;
+/// The steepest line that is set as it is, down to across: it still looks level where one letter is put beside
+/// another. A steeper one is made level first.
+const MAX_SLOPE: f64 = 0.015;
 
 /// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
 /// along any other. 0 for a line too short to tell.
-fn slope(ink: &Field, line: [f64; 4]) -> f64 {
+fn slope(ink: &Field, line: [f64; 4], step: f64) -> f64 {
     let pixels = |from: f64, to: f64, max: usize| from.floor().clamp(0.0, max as f64) as usize..to.ceil().clamp(0.0, max as f64) as usize;
     let (x, y) = (pixels(line[0], line[2], ink.w), pixels(line[1], line[3], ink.h));
     let (wide, high) = (x.len() as f64, y.len() as f64);
@@ -406,11 +421,11 @@ fn slope(ink: &Field, line: [f64; 4]) -> f64 {
         .map(|(column, row)| ((column - x.start) as f64, (row - y.start) as f64, f64::from(ink.at(column as i64, row as i64))))
         .filter(|(_, _, v)| *v > 0.1)
         .collect();
-    let room = (STEEPEST * SLOPE_STEP * wide).ceil();
+    let room = (STEEPEST * step * wide).ceil();
     let gathered = |steps: f64| {
         let mut rows = vec![0.0f64; y.len() + 2 * room as usize + 2];
         for (across, down, v) in &inked {
-            let at = down + room - steps * SLOPE_STEP * across;
+            let at = down + room - steps * step * across;
             let (row, part) = (at.max(0.0) as usize, at.max(0.0).fract());
             for (row, share) in [(row, 1.0 - part), (row + 1, part)] {
                 if let Some(sum) = rows.get_mut(row) {
@@ -423,16 +438,30 @@ fn slope(ink: &Field, line: [f64; 4]) -> f64 {
     let level = gathered(0.0);
     let steps = (-STEEPEST as i32..=STEEPEST as i32).map(f64::from);
     let best = steps.map(|steps| (steps, gathered(steps))).max_by(|a, b| a.1.total_cmp(&b.1));
-    let slope = best.filter(|(_, sharp)| *sharp > CLEARLY * level).map_or(0.0, |(steps, _)| steps * SLOPE_STEP);
+    let Some((steps, sharp)) = best else { return 0.0 };
+    let slope = steps * step;
     // The box is as much higher than the line as this climbs. In a few letters their shapes alone may seem to climb.
-    if wide < 3.0 * (high - slope.abs() * wide) { 0.0 } else { slope }
+    let own = high - slope.abs() * wide;
+    let clearly = match () {
+        () if wide < 3.0 * own => return 0.0,
+        // Of a page made level every step tells.
+        () if step < SLOPE_STEP => 1.0,
+        () if wide < 7.0 * own => CLEARLY,
+        () => CLEARLY_LONG,
+    };
+    if sharp > clearly * level { slope } else { 0.0 }
 }
 
 /// The slopes tried: this many steps either way.
 const STEEPEST: f64 = 20.0;
 const SLOPE_STEP: f64 = 0.01;
+/// The step once the page is nearly level.
+const FINE_STEP: f64 = 0.0005;
 /// How much better than level a slope has to gather the ink.
 const CLEARLY: f64 = 1.1;
+/// The same for a line of some length. The samples of `cargo xtask scan-quality` that lie level gather most
+/// along level itself, every one; of those 2 degrees askew the least clear is one in Chinese, with 1.099.
+const CLEARLY_LONG: f64 = 1.02;
 
 /// A phrase's words by row, with their boxes in pixels.
 type BoxedRow = Vec<(String, [f64; 4], bool)>;
@@ -493,7 +522,7 @@ impl ScanText {
             let at = |p: [f64; 2]| info.user_to_view_f64(p[0], p[1]);
             let (a, b) = (at([0.0, 0.0]), at(w.direction));
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            dx > 0.0 && dy.abs() < MAX_SLOPE * dx
+            dx > 0.0 && dy.abs() < STEEPEST * SLOPE_STEP * dx
         });
         if !upright || !view.iter().all(|v| v.is_finite()) {
             return None;
@@ -538,21 +567,60 @@ impl ScanText {
                 row.iter().map(place).collect()
             })
             .collect::<Vec<BoxedRow>>();
-        Self::of_picture(info.clone(), scale, corner, picture, &boxed)
+        let level = Self::of_picture(info.clone(), scale, corner, None, picture, &boxed);
+        level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed))
     }
 
-    fn of_picture(info: PageInfo, scale: f64, corner: [i64; 2], page: Picture, boxed: &[BoxedRow]) -> Option<ScanText> {
+    /// The phrase on a page scanned askew, read with the page made level.
+    fn of_askew(info: &PageInfo, scale: f64, corner: [i64; 2], (slope, scan): (f64, Picture), boxed: &[BoxedRow]) -> Option<ScanText> {
+        // The longest line says best how the page lies.
+        let longest = |rows: &[BoxedRow]| rows.iter().map(slant::around).max_by(|a, b| (a[2] - a[0]).total_cmp(&(b[2] - b[0])));
+        let long = longest(boxed)?;
+        let level = |slope: f64| {
+            let turn = Turn::new(slope, [0.5 * (long[0] + long[2]), 0.5 * (long[1] + long[3])]);
+            (turn, boxed.iter().map(|row| turn.boxes(row)).collect::<Vec<BoxedRow>>(), turn.levelled(&scan))
+        };
+        // Nearly level, it shows more exactly how far from level it was.
+        let (_, rows, page) = level(slope);
+        let long = longest(&rows)?;
+        let slope = slope + self::slope(&lift(&page, long.map(|v| v as f32))?.ink, long, FINE_STEP);
+        let (turn, rows, page) = level(slope);
+        Self::of_picture(info.clone(), scale, corner, Some(Askew { turn, scan }), page, &rows).ok().flatten()
+    }
+
+    /// The phrase on `page`, or how much its lines fall when it has to be made level first.
+    fn of_picture(
+        info: PageInfo,
+        scale: f64,
+        corner: [i64; 2],
+        turn: Option<Askew>,
+        page: Picture,
+        boxed: &[BoxedRow],
+    ) -> Result<Option<ScanText>, (f64, Picture)> {
+        let mut slopes = Vec::with_capacity(boxed.len());
+        let read = Self::rows_of(&page, boxed, &mut slopes);
+        // The longest line that is askew says how much.
+        if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
+            return if turn.is_some() { Ok(None) } else { Err((slope, page)) };
+        }
+        Ok(read.map(|(rows, own, clean)| ScanText { info, scale, corner, turn, page, clean, own, rows }))
+    }
+
+    /// The rows of a phrase, which pixels their ink covers, and the page without it. `slopes`: how wide each
+    /// row looked at is and how much it falls; one that is askew is the last that is.
+    fn rows_of(page: &Picture, boxed: &[BoxedRow], slopes: &mut Vec<(f64, f64)>) -> Option<(Vec<Row>, Vec<bool>, Picture)> {
         let mut own = vec![false; page.px.len()];
         let mut clean = page.clone();
         let mut rows = Vec::with_capacity(boxed.len());
         let mut like: Option<Fit> = None;
         for row in boxed {
-            let bound = |k: usize, f: fn(f64, f64) -> f64, from: f64| row.iter().map(|w| w.1[k]).fold(from, f);
-            let line = [bound(0, f64::min, f64::MAX), bound(1, f64::min, f64::MAX), bound(2, f64::max, f64::MIN), bound(3, f64::max, f64::MIN)];
+            let line = slant::around(row);
             // Each row comes off what the rows before it left.
             let lifted = lift(&clean, line.map(|v| v as f32))?;
             // The boxes of recognized words are level even where the page was scanned askew.
-            if slope(&lifted.ink, line).abs() > MAX_SLOPE {
+            let falls = slope(&lifted.ink, line, SLOPE_STEP);
+            slopes.push((line[2] - line[0], falls));
+            if falls.abs() > MAX_SLOPE {
                 return None;
             }
             let (words, top, bottom) = measure(&lifted.ink, row)?;
@@ -570,7 +638,7 @@ impl ScanText {
             clean.px = lifted.clean;
             rows.push(set);
         }
-        Some(ScanText { info, scale, corner, page, clean, own, rows })
+        Some((rows, own, clean))
     }
 
     /// Set `draft` over the scan. `None` when a letter in it is neither in the scan nor in any
@@ -793,13 +861,18 @@ impl ScanText {
     /// Note where a set row's characters and words are.
     fn report(&self, row: &Row, text: &str, line: &Placed, out: &mut SetText) {
         let (base, start, index) = (line.base, line.start, out.rows.len());
-        let view = |x: f64, y: f64| [(x + self.corner[0] as f64) / self.scale, (y + self.corner[1] as f64) / self.scale];
+        let view = |x: f64, y: f64| self.place(x, y);
         let (top, bottom) = (base - 0.93 * row.em.down, base + 0.24 * row.em.down);
-        let edge = view(line.first, top);
-        out.rows.push([edge[1], view(0.0, bottom)[1], edge[0]]);
+        // On a page scanned askew the row climbs or falls between its top and its bottom.
+        let last = line.chars.last().map_or(line.first, |[_, end]| *end);
+        let [high, low] = [top, bottom].map(|y| [line.first, last].map(|x| view(x, y)[1]));
+        out.rows.push([high[0].min(high[1]), low[0].max(low[1]), view(line.first, top)[0]]);
         for ((i, c), [x0, x1]) in text.char_indices().zip(&line.chars) {
-            let (a, b) = (view(*x0, top), view(*x1, bottom));
-            out.chars.push(SetChar { range: start + i..start + i + c.len_utf8(), row: index, rect: [a[0], a[1], b[0], b[1]] });
+            // As large as on a level page, about the middle of where it is.
+            let middle = view(0.5 * (x0 + x1), 0.5 * (top + bottom));
+            let half = [0.5 * (x1 - x0) / self.scale, 0.5 * (bottom - top) / self.scale];
+            let rect = [middle[0] - half[0], middle[1] - half[1], middle[0] + half[0], middle[1] + half[1]];
+            out.chars.push(SetChar { range: start + i..start + i + c.len_utf8(), row: index, rect });
         }
         // The words, where their ink starts and ends, and whether a space comes before them.
         let mut words: Vec<(String, [f64; 2], bool)> = Vec::new();
@@ -851,8 +924,41 @@ impl ScanText {
         }
     }
 
+    /// Where a point of the pictures is in view space.
+    fn place(&self, x: f64, y: f64) -> [f64; 2] {
+        let [x, y] = self.turn.as_ref().map_or([x, y], |askew| askew.turn.askew([x, y]));
+        [(x + self.corner[0] as f64) / self.scale, (y + self.corner[1] as f64) / self.scale]
+    }
+
+    /// The page with the ink `taken` off the paper where it is `changed`, as it was scanned; and which of its
+    /// pixels aren't the scan's any more.
+    fn changed(&self, taken: &[[f32; 3]], changed: &[bool]) -> (Vec<[f32; 3]>, Vec<bool>) {
+        let set = |((page, clean), (ink, changed)): ((&[f32; 3], &[f32; 3]), (&[f32; 3], &bool))| {
+            if *changed { [0, 1, 2].map(|c| (clean[c] - ink[c]).clamp(0.0, 1.0)) } else { *page }
+        };
+        let px: Vec<[f32; 3]> = self.page.px.iter().zip(&self.clean.px).zip(taken.iter().zip(changed)).map(set).collect();
+        match &self.turn {
+            None => (px, changed.to_vec()),
+            Some(askew) => {
+                let (px, mut touched) = askew.turn.turned_back(&askew.scan, &self.page, &Picture { px, ..self.page }, changed);
+                if !touched.contains(&true) {
+                    // The words are as they were: the picture shows the scan where they are.
+                    for i in changed.iter().enumerate().filter(|(_, changed)| **changed).map(|(i, _)| i) {
+                        let [x, y] = askew.turn.askew([(i % self.page.w) as f64 + 0.5, (i / self.page.w) as f64 + 0.5]);
+                        let within = 0.0 <= x && x < self.page.w as f64 && 0.0 <= y && y < self.page.h as f64;
+                        if let Some(at) = touched.get_mut(y.max(0.0) as usize * self.page.w + x.max(0.0) as usize).filter(|_| within) {
+                            *at = true;
+                        }
+                    }
+                }
+                (px, touched)
+            }
+        }
+    }
+
     /// The changed part of the page as a picture, and its box in view space.
     fn patch(&self, taken: &[[f32; 3]], changed: &[bool]) -> Option<(ScanPatch, [f64; 4])> {
+        let (page, changed) = self.changed(taken, changed);
         let (w, h) = (self.clean.w, self.clean.h);
         let mut b = [w, h, 0, 0];
         for i in changed.iter().enumerate().filter(|(_, c)| **c).map(|(i, _)| i) {
@@ -867,9 +973,7 @@ impl ScanText {
         let mut rgb = Vec::with_capacity((b[2] - b[0]) * (b[3] - b[1]) * 3);
         for y in b[1]..b[3] {
             for i in (b[0]..b[2]).map(|x| y * w + x) {
-                let from = if changed[i] { &self.clean } else { &self.page };
-                let (paper, ink) = (from.px[i], if changed[i] { taken[i] } else { [0.0; 3] });
-                rgb.extend([0, 1, 2].map(|c: usize| ((paper[c] - ink[c]).clamp(0.0, 1.0) * 255.0).round() as u8));
+                rgb.extend(page[i].map(|v| (v * 255.0).round() as u8));
             }
         }
         let view = |x: usize, y: usize| [(x as i64 + self.corner[0]) as f64 / self.scale, (y as i64 + self.corner[1]) as f64 / self.scale];

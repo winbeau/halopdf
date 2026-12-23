@@ -30,7 +30,7 @@ use halopdf_render::{PageRenderer, RenderRequest};
 
 use print::{Edges, Line, Page, Scan, Screen, Type};
 
-const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [borrowed] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
+const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
 
 /// How much worse than recorded a sample may come out.
 const SLACK: f64 = 0.02;
@@ -50,6 +50,8 @@ enum Look {
     Scan([u8; 3], f64),
     /// The same, its ink fainter towards the right.
     Fading(f64),
+    /// Scanned lying askew, by so many degrees clockwise; its blur.
+    Askew(f64, f64),
     /// A picture of a screen.
     Screen(Screen),
 }
@@ -86,6 +88,10 @@ const fn chinese(name: &'static str, face: Face, words: Words, ppi: f64, blur: f
     Sample { group: "chinese", name, face, words, ppi, look: Look::Scan(BLACK, blur), known }
 }
 
+const fn askew(name: &'static str, face: Face, words: Words, degrees: f64, known: f64) -> Sample {
+    Sample { group: "askew", name, face, words, ppi: 130.0, look: Look::Askew(degrees, 0.8), known }
+}
+
 /// Lines whose typeface is installed.
 const SAMPLES: &[Sample] = &[
     scan("common", "STIX 560", Face(STIX, 0, Some(560.0), 30.0, 0), 93.0, 0.6, 0.171),
@@ -114,6 +120,10 @@ const SAMPLES: &[Sample] = &[
     chinese("name", Face(SONGTI, 1, None, 34.0, 0), ("兹证明张三同学成绩优秀", "张三", "李明"), 150.0, 0.8, 0.041),
     chinese("small", Face(SONGTI, 6, None, 22.0, 1), ("地址：北京市海淀区中关村", "海淀", "朝阳"), 96.0, 0.6, 0.076),
     chinese("bold", Face(SONGTI, 1, None, 36.0, 0), ("全国大学生竞赛一等奖", "一等", "二等"), 150.0, 0.9, 0.042),
+    askew("English, 2 degrees", Face(TIMES, 0, None, 34.0, 1), CONTEST, 2.0, 0.071),
+    askew("English, 4 degrees", Face(TIMES, 0, None, 34.0, 1), CONTEST, -4.0, 0.083),
+    askew("Chinese, 2 degrees", Face(SONGTI, 6, None, 34.0, 1), CERTIFICATE, -2.0, 0.149),
+    askew("Chinese, 4 degrees", Face(SONGTI, 6, None, 34.0, 1), CERTIFICATE, 4.0, 0.070),
 ];
 
 /// Typefaces that aren't installed.
@@ -337,8 +347,9 @@ impl Bench {
         let page = |text: &str| {
             let lines = [Line { text, set: &set, base: 90.0 }];
             match s.look {
-                Look::Scan(ink, blur) => print::scanned(SIZE, &lines, Scan { ink, blur, fades: false, grid: 8.0 }),
-                Look::Fading(blur) => print::scanned(SIZE, &lines, Scan { ink: BLACK, blur, fades: true, grid: 8.0 }),
+                Look::Scan(ink, blur) => print::scanned(SIZE, &lines, Scan { ink, blur, fades: false, grid: 8.0, askew: 0.0 }),
+                Look::Fading(blur) => print::scanned(SIZE, &lines, Scan { ink: BLACK, blur, fades: true, grid: 8.0, askew: 0.0 }),
+                Look::Askew(askew, blur) => print::scanned(SIZE, &lines, Scan { ink: BLACK, blur, fades: false, grid: 8.0, askew }),
                 Look::Screen(screen) => print::on_screen(SIZE, &lines, screen),
             }
         };
@@ -361,7 +372,7 @@ impl Bench {
         let (words, lending) = if has(&own) { (CERTIFICATE, LENDING[1]) } else { (CONTEST, LENDING[0]) };
         let page = |text: &str| {
             let lines = [Line { text: lending, set: &above, base: 90.0 }, Line { text, set: &own, base: 240.0 }];
-            print::scanned(SIZE, &lines, Scan { ink: BLACK, blur: 0.7, fades: false, grid: 6.0 })
+            print::scanned(SIZE, &lines, Scan { ink: BLACK, blur: 0.7, fades: false, grid: 6.0, askew: 0.0 })
         };
         let (was, want) = (pdf(&page(words.0)?, PPI)?, pdf(&page(&words.0.replace(words.1, words.2))?, PPI)?);
         let read = recognize(&was, words)?;
@@ -408,7 +419,7 @@ fn sample_fonts(manifest: &crate::assets::Manifest, dir: &Path, files: &[&str], 
 }
 
 pub fn run(args: &[String]) -> Result<()> {
-    const GROUPS: [&str; 6] = ["common", "rare", "colour", "screen", "chinese", "borrowed"];
+    const GROUPS: [&str; 7] = ["common", "rare", "colour", "screen", "chinese", "askew", "borrowed"];
     let (mut groups, mut out, mut fonts, mut fetch) = (Vec::new(), None, None, false);
     let mut it = args.iter();
     while let Some(arg) = it.next() {

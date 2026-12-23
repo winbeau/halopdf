@@ -405,37 +405,54 @@ fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
     }
 }
 
-/// A page scanned askew: its words are boxed level, as the recognizer does, but a letter put on the line would stand
-/// above or below those beside it, so the line isn't redrawn. A slant nobody sees is no obstacle.
+/// A page scanned askew: its words are boxed level, as the recognizer does. A line is changed along its slant, and
+/// everything but the changed word keeps the pixels it had.
 #[test]
-fn a_line_scanned_askew_is_not_redrawn() {
-    for (slant, redrawn) in [(0.0, true), (0.012, true), (-0.012, true), (0.052, false), (-0.052, false), (0.1, false)] {
-        // Boxed as high as a letter, and halfway to all the line reaches.
+fn a_line_scanned_askew_is_changed_along_its_slant() {
+    let (w, h) = SIZE;
+    let turned = |rgba: &[u8], slant: f64| {
+        let scan =
+            super::pixels::Picture { w, h, px: rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]].map(|v| f32::from(v) / 255.0)).collect() };
+        let turned = super::slant::Turn::new(-slant, [0.5 * w as f64, 0.5 * h as f64]).levelled(&scan);
+        turned.px.iter().flat_map(|p| [p[0], p[1], p[2], 1.0].map(|v| (v * 255.0).round() as u8)).collect::<Vec<u8>>()
+    };
+    let lines = ["Regional programming", "group meeting minutes"];
+    for slant in [0.0, 0.012, 0.02, 0.035, -0.052, 0.07, -0.1] {
+        let (rgba, words) = printed(BEFORE);
+        let (scanned, wanted) = (turned(&rgba, slant), turned(&printed(lines).0, slant));
+        // Boxed as high as a letter, and as high as all the line reaches.
         for reach in [0.0, 0.5 * f64::abs(slant) * 330.0] {
-            let (rgba, words) = printed(BEFORE);
-            let (w, h) = SIZE;
-            let mut askew = rgba.clone();
-            for x in 0..w {
-                let fall = (slant * (x as f64 - 350.0)).round() as i64;
-                for y in 0..h {
-                    let from = usize::try_from(y as i64 - fall).unwrap_or(0).min(h - 1);
-                    askew[(y * w + x) * 4..][..4].copy_from_slice(&rgba[(from * w + x) * 4..][..4]);
-                }
-            }
-            let words = words
-                .into_iter()
-                .map(|word| {
-                    let reach = reach / SCALE;
-                    PlacedWord { origin: [word.origin[0], word.origin[1] - reach], up: [0.0, word.up[1] + 2.0 * reach], ..word }
-                })
-                .collect();
-            let (s, id) = opened(&askew, words);
+            let words = words.iter().cloned().map(|word| {
+                // The lines reach from 40 to about 370: where their middle went, the page's corner being at the bottom.
+                let down = slant * (205.0 - 0.5 * w as f64) / SCALE;
+                PlacedWord { origin: [word.origin[0], word.origin[1] - down - reach / SCALE], up: [0.0, word.up[1] + 2.0 * reach / SCALE], ..word }
+            });
+            let (mut s, id) = opened(&scanned, words.collect());
+            let before = shown(&s, id);
+            let case = format!("slanted by {slant}, boxed {reach} higher");
+            let says = |s: &Session| s.get(id).unwrap().text_blocks(0).iter().map(|b| (b.invisible, b.text.clone())).collect::<Vec<_>>();
+            let text: Vec<_> = says(&s).into_iter().map(|(hidden, text)| (hidden, text.replace("notes", "minutes"))).collect();
             let doc = s.get(id).unwrap();
-            let blocks = doc.text_blocks(0);
-            let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
-            let draft = blocks[block].editor_text.replace("notes", "minutes");
-            let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).and_then(|scan| scan.compose(&draft));
-            assert_eq!(set.is_some(), redrawn, "slanted by {slant}, boxed {reach} higher");
+            let block = doc.text_blocks(0).iter().position(|b| b.text.contains("notes")).unwrap();
+            let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).unwrap().compose(&doc.text_blocks(0)[block].editor_text).unwrap();
+            for c in &set.chars {
+                let [top, bottom, _] = set.rows[c.row];
+                assert!(top <= c.rect[1] + 0.01 && c.rect[3] <= bottom + 0.01, "{case}: {c:?} is in its row {:?}", set.rows[c.row]);
+            }
+            assert!(most_apart(&foretold(&s, id, "notes", "notes"), &before) <= 1, "{case}: a draft that changes nothing shows the page as it is");
+            // The last letter is as much lower than the first as the line falls.
+            let row = set.chars.last().unwrap().row;
+            let mut ends = set.chars.iter().filter(|c| c.row == row);
+            let (first, last) = (ends.next().unwrap().rect, ends.next_back().unwrap().rect);
+            let falls = if slant.abs() > 0.015 { slant } else { 0.0 };
+            assert!((last[1] - first[1] - falls * (last[0] - first[0])).abs() < 1.0, "{case}: from {first:?} to {last:?}");
+            let expected = foretold(&s, id, "notes", "minutes");
+            retype(&mut s, id, "notes", "minutes");
+            let after = shown(&s, id);
+            assert!(most_apart(&after, &expected) <= 1, "{case}: the page shows what was foretold");
+            let left = apart(&after, &wanted, 0..h) / apart(&before, &wanted, 0..h);
+            assert!(left < 0.2, "{case}: {left} left");
+            assert_eq!(says(&s), text, "{case}");
         }
     }
 }
