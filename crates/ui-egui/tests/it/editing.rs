@@ -10797,7 +10797,6 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
         h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
         h.run_steps(1);
     }
-    use egui::accesskit::Role;
     let size_node = in_ribbon(&h, "Font size");
     assert_eq!(size_node.value().as_deref(), Some("12"), "size text input value is 12");
 

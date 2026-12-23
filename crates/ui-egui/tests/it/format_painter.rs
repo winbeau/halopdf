@@ -416,9 +416,10 @@ fn tooltip(h: &mut App, name: &str) -> String {
     said.join("|")
 }
 
-/// A button of the ribbon that a key does the same as says so after its name, as in Word: "Strikethrough (⇧⌘X)".
+/// A button for the text that a key does the same as says so after its name, as in Word: "Strikethrough (⇧⌘X)". What the
+/// buttons that run a command say is walked through where their commands are known (`chrome/reach_tests.rs`).
 #[test]
-fn every_tooltip_of_the_ribbon_has_its_key() {
+fn the_buttons_for_the_text_say_their_keys() {
     let mut h = harness();
     open_and_select(&mut h, PLAIN_AT, "words");
     for (name, keys) in [
@@ -436,21 +437,4 @@ fn every_tooltip_of_the_ribbon_has_its_key() {
         let said = tooltip(&mut h, name);
         assert!(said.contains(&format!("{name} ({keys})")), "{name}: {said}");
     }
-    let mut checked = 0;
-    for tab in ["Home", "Insert", "Draw", "Layout", "Forms & Sign", "Review", "Convert", "View"] {
-        crate::support::drive::click_tab(&mut h, tab);
-        h.run_steps(4);
-        let bottom = h.get_by_role_and_label(Role::TabList, "Tools").rect().bottom();
-        let with_keys: Vec<(String, String)> = h
-            .query_all_by(|_| true)
-            .filter(|n| n.rect().top() > bottom - 1.0 && n.rect().bottom() < bottom + 80.0)
-            .filter_map(|n| Some((n.accesskit_node().label()?, n.accesskit_node().keyboard_shortcut()?.to_owned())))
-            .collect();
-        for (name, keys) in with_keys {
-            let said = tooltip(&mut h, &name);
-            assert!(said.contains(&format!("({keys})")), "{tab}, {name}: {keys} isn't in {said:?}");
-            checked += 1;
-        }
-    }
-    assert!(checked >= 8, "only {checked} buttons that run a command have a key");
 }
