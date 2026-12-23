@@ -83,7 +83,7 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             Divider::vertical().show(ui);
             IconButton::command(IconId::new("zoom_out"), "view.zoom.out").label(tl!("Zoom out")).show(ui);
             let (zoom_rect, _) = ui.allocate_exact_size(egui::vec2(78.0, field_height), egui::Sense::hover());
-            let field = ZoomField::new("Zoom", current_canvas, page_size).scale(ZoomScale::Points).stepper(true).show_at(ui, zoom_rect);
+            let field = ZoomField::new("Zoom", current_canvas, page_size).scale(ZoomScale::Points).tab_moves().stepper(true).show_at(ui, zoom_rect);
             if let Some(edited) = field.view.committed() {
                 canvas_view_edit = Some(*edited);
             }

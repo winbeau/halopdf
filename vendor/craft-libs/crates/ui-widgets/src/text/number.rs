@@ -274,6 +274,13 @@ impl<'a, V: NumberValue + 'static> NumberField<'a, V> {
         self
     }
 
+    /// Tab applies what was typed and moves on, as in the fields around this one.
+    #[must_use]
+    pub(super) fn tab_moves(mut self) -> Self {
+        self.options.tab = crate::primitives::TabKey::Moves;
+        self
+    }
+
     /// Keeps the entire zoom percentage together in an unframed well in the status bar.
     #[must_use]
     pub(super) fn status_zoom(mut self) -> Self {

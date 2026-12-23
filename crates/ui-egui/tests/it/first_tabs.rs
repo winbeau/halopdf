@@ -512,3 +512,23 @@ fn the_tabs_are_all_in_chinese() {
         h.run_steps(4);
     }
 }
+
+/// Tab goes from control to control round the whole window and back to the first; it hides nothing.
+#[test]
+fn tab_goes_round_the_window_and_hides_nothing() {
+    let mut h = harness_at(egui::vec2(1400.0, 900.0));
+    h.get_by_role_and_label(Role::SpinButton, "Zoom").focus();
+    h.run_steps(2);
+    // Past the last control the first one is next: 90 presses are more than once round.
+    let mut names = std::collections::BTreeSet::new();
+    for _ in 0..90 {
+        h.key_press(egui::Key::Tab);
+        h.run_steps(2);
+        assert!(h.query_by_role_and_label(Role::TabList, "Tools").is_some(), "the ribbon is still there after {names:?}");
+        let focused: Vec<_> = h.query_all_by(|n| n.is_focused()).filter_map(|n| n.accesskit_node().label()).collect();
+        names.extend(focused);
+    }
+    for name in ["Paste", "Previous page", "Zoom", "Save"] {
+        assert!(names.contains(name), "{name}: {names:?}");
+    }
+}
