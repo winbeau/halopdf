@@ -227,7 +227,7 @@ fn open_fonts(h: &mut App) -> bool {
 }
 
 fn options(h: &App) -> Vec<(String, egui::Rect)> {
-    h.query_all_by_role(Role::Row).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect()
+    h.query_all_by_role(Role::TreeItem).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect()
 }
 
 /// What of the document a preview has to leave alone.
@@ -274,7 +274,7 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     assert_eq!(state(&h), before);
 
     // By the keys, and picked with Enter.
-    if h.query_all_by_role(Role::Row).next().is_none() {
+    if h.query_all_by_role(Role::TreeItem).next().is_none() {
         assert!(open_fonts(&mut h));
     }
     for letter in family.chars() {

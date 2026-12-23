@@ -1,7 +1,7 @@
 //! A script button with no convertible characters must not rewrite hidden source text.
 use crate::support::AppHarness as _;
 use crate::support::in_ribbon;
-use egui_kittest::{Harness, kittest::Queryable};
+use egui_kittest::Harness;
 use halopdf_render::{PageRenderer, RenderRequest};
 use std::sync::Arc;
 

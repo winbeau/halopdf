@@ -124,7 +124,7 @@ fn font_list(h: &mut Harness<'_, HaloPdfApp>) -> Result<(), String> {
         vec![egui::Event::PointerMoved(over), turn]
     };
     let options =
-        |h: &Harness<'_, HaloPdfApp>| h.query_all_by(|n| n.role() == Role::Row).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>();
+        |h: &Harness<'_, HaloPdfApp>| h.query_all_by(|n| n.role() == Role::TreeItem).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>();
     let before = options(h);
     let mut times = measure(h, 120, |_| wheel(-3.0));
     let below = options(h);
