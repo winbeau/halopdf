@@ -1,198 +1,553 @@
-//! Home tab: the start screen. A navigation rail at the start; the tools as a grid of action cards that fills the
-//! row; pinned folders when there are any; and the recent files.
-
-use std::cell::RefCell;
+//! Home: the start page, as Word for Mac's. A rail of icons at the start; New with its thumbnails above; the recent
+//! files, the favourites and the pinned folders below; Cancel and Open (or New) at the foot.
 
 use craft::behavior::IconId;
-use craft::ui::buttons::IconButton;
-use craft::ui::contract::{Gap, Props as _, Show as _, ShowContainer as _};
-use craft::ui::sections::{HeaderStrength, Section};
-use craft::ui::shell::{RecentFile, StartAction, StartLink, StartPlace, StartScreen};
-use halopdf_engine::catalog::{self, ToolGroup};
+use craft::ui::buttons::Button;
+use craft::ui::contract::{Props as _, Show as _};
+use craft::ui::display::Text;
+use craft::ui::primitives::IconSpec;
+use craft::ui::runtime::env::Env;
+use craft::ui::runtime::toast::ToastId;
+use craft::ui::style::{DataColor, UiTokens};
+use craft::ui::text::TextField;
+use egui::{Color32, CornerRadius, FontId, Id, Key, Modifiers, Rect, Response, Sense, Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2};
 
-use crate::cards::{ActionCard, CardEvent, EmptyState, card_grid, empty_state};
-use crate::{HaloPdfApp, panels::human_size};
+use crate::{HaloPdfApp, RecentFile};
 
 pub mod folders_ui;
+mod list_ui;
+mod new_ui;
+pub mod recent;
 
-const RECOMMENDED: [&str; 6] = ["edit", "comment", "organize", "form", "convert", "protect"];
+pub use new_ui::NewCard;
+use recent::RecentSort;
 
-/// What a section of the page asked for; the page runs it once the screen has been shown.
-enum Asked {
-    Select(&'static str),
-    Unpin(&'static str),
-    PinTools,
-    Open,
+/// The widest the page's content grows.
+const CONTENT_WIDE: f32 = 1180.0;
+/// The rail's width.
+const RAIL_WIDE: f32 = 80.0;
+/// A rail item's height.
+const RAIL_ITEM: f32 = 56.0;
+/// The height of the row of buttons at the foot.
+const FOOT_HIGH: f32 = 52.0;
+
+/// The list under New.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HomeTab {
+    #[default]
+    Recent,
+    Favourites,
+    Folders,
 }
 
-/// Shows `groups` as a grid of action cards named `name`; `unpinnable` gives each card the hover action that takes it
-/// off Home.
-fn tool_cards(ui: &mut egui::Ui, name: &str, groups: &[&'static ToolGroup], unpinnable: bool, asked: &RefCell<Vec<Asked>>) {
-    let cards: Vec<ActionCard<'_>> = groups.iter().map(|g| ActionCard { label: tl!(g.label), icon: g.icon, hue: g.hue }).collect();
-    let remove = unpinnable.then(|| tl!("Unpin"));
-    for event in card_grid(ui, name, &cards, remove) {
-        match event {
-            CardEvent::Open(at) => {
-                if let Some(g) = groups.get(at) {
-                    asked.borrow_mut().push(Asked::Select(g.id));
-                }
-            }
-            CardEvent::Remove(at) => {
-                if let Some(g) = groups.get(at) {
-                    asked.borrow_mut().push(Asked::Unpin(g.id));
-                }
-            }
-        }
+/// What is selected on the page: a New thumbnail or a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pick {
+    New(NewCard),
+    File(String),
+}
+
+/// What a notice of Home's does when its button is pressed.
+#[derive(Debug)]
+pub(crate) enum NoticeAction {
+    /// Bring back the recent files as they were before they were cleared.
+    UndoClear(Vec<RecentFile>),
+    /// Take a file that wasn't found off the list.
+    Remove(String),
+}
+
+/// What Home keeps between frames. Only the sort order and whether New is collapsed are saved.
+#[derive(Debug, Default)]
+pub struct HomeState {
+    pub tab: HomeTab,
+    /// What has been typed to narrow the lists.
+    pub filter: String,
+    pub selected: Option<Pick>,
+    pub sort: RecentSort,
+    pub new_collapsed: bool,
+    /// The tab (view key) that was in front last, which Cancel goes back to.
+    pub(crate) back: Option<u64>,
+    /// The notices with a button that are showing.
+    pub(crate) notices: Vec<(ToastId, NoticeAction)>,
+    /// Move the focus to the selected thing on the next pass.
+    pub(crate) focus_selected: bool,
+    /// The widgets of the page that keys act on, as the last pass drew them.
+    ids: Vec<Id>,
+}
+
+/// What the page asked for while it was drawn; it runs once everything has been shown.
+enum Asked {
+    Open(String),
+    OpenDialog,
+    Run(NewCard),
+    More(&'static str),
+    Command(&'static str),
+    Cancel,
+    Remove(String),
+    Favourite(String, String),
+    Reveal(String),
+    Copy(String),
+    ClearRecent,
+    PinFolder,
+    Unpin(String),
+    Fold(String),
+    Expand(String),
+    SelectTool(&'static str),
+    UnpinTool(&'static str),
+}
+
+/// What the parts of the page share while they are drawn.
+struct Page<'a> {
+    tokens: std::sync::Arc<UiTokens>,
+    env: Env,
+    asked: Vec<Asked>,
+    ids: Vec<Id>,
+    state: &'a mut HomeState,
+    /// Move the focus to the selected thing in this pass.
+    focus: bool,
+}
+
+fn color(c: craft::theme::color::Rgba) -> Color32 {
+    let [r, g, b, a] = c.0;
+    Color32::from_rgba_unmultiplied(r, g, b, a)
+}
+
+fn font(size: f32) -> FontId {
+    FontId::proportional(size)
+}
+
+/// Paints `text` on one line from `at`, cut with an ellipsis at `width`; returns the width it took.
+fn line(ui: &Ui, at: egui::Pos2, width: f32, text: &str, size: f32, ink: Color32) -> f32 {
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font(size), ink);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(width.max(0.0));
+    let galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
+    let taken = galley.size().x;
+    ui.painter().galley(at, galley, ink);
+    taken
+}
+
+/// The ring a widget shows while it has the keyboard.
+fn focus_ring(ui: &Ui, response: &Response, rect: Rect, radius: CornerRadius, tokens: &UiTokens) {
+    if response.has_focus() {
+        ui.painter().rect_stroke(rect, radius, Stroke::new(tokens.stroke.focus, color(tokens.color.line.focus)), StrokeKind::Inside);
     }
 }
 
-/// Draw the Home page using the Office-style Backstage desktop layout:
-/// left rail (`New`, `Open`, navigation, `Settings` / `Shortcuts`) + airy right content canvas.
-pub fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
+fn radius(value: f32) -> CornerRadius {
+    CornerRadius::same(value.round().clamp(0.0, 255.0) as u8)
+}
+
+fn icon(ui: &mut Ui, name: &'static str, rect: Rect, ink: Option<Color32>) {
+    let mut spec = IconSpec::svg(IconId::new(name));
+    if let Some(ink) = ink {
+        spec = spec.data_color(DataColor::new(ink));
+    }
+    let _ = craft::ui::display::Icon::new(spec).show_at(ui, rect);
+}
+
+/// Draws Home.
+pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     #[cfg(not(target_arch = "wasm32"))]
     app.refresh_pinned(ui.input(|i| i.time));
+    let env = Env::of(ui);
+    let tokens = env.tokens.clone();
+    let focus = std::mem::take(&mut app.home.focus_selected);
+    let mut state = std::mem::take(&mut app.home);
+    // With nothing kept there is no Recent list.
+    if app.recent_limit == 0 && state.tab == HomeTab::Recent {
+        state.tab = if app.pinned.folders.is_empty() { HomeTab::Favourites } else { HomeTab::Folders };
+    }
+    let ids = std::mem::take(&mut state.ids);
+    let mut page = Page { tokens: tokens.clone(), env, asked: Vec::new(), ids: Vec::new(), state: &mut state, focus };
+    let files = list_ui::files(app, &page);
+    if !app.modal_open() {
+        page.keys(ui, &ids, &files);
+    }
 
-    let files: Vec<RecentFile> = app
-        .recent
-        .iter()
-        .map(|r| {
-            let pages = crate::i18n::trn(crate::i18n::current(), r.pages as u64, "{n} page", "{n} pages");
-            RecentFile::new(r.path.as_str(), r.name.as_str()).note(format!("{pages} · {}", human_size(r.size)))
-        })
-        .collect();
-    #[cfg(not(target_arch = "wasm32"))]
-    let pinned_folders = app.pinned_folders(&craft::ui::runtime::env::Env::of(ui));
-
-    let pinned_tools: Vec<&'static ToolGroup> = app.pinned_tools.iter().filter_map(|id| catalog::group(id)).collect();
-    let recommended: Vec<&'static ToolGroup> = RECOMMENDED.iter().filter(|id| !app.is_tool_pinned(id)).filter_map(|id| catalog::group(id)).collect();
-    let asked = RefCell::new(Vec::new());
-    let no_recent = files.is_empty() && app.recent_limit > 0;
-
-    let nav_links = [
-        StartLink::command(tl!("Home"), Some(IconId::new("home")), "tools.all").selected(true),
-        StartLink::command(tl!("Combine"), Some(IconId::new("files")), "page.combine"),
-        StartLink::command(tl!("All tools"), Some(IconId::new("layout_grid")), "view.tools_pane"),
-        StartLink::command(tl!("Search"), Some(IconId::new("search")), "view.palette"),
-    ];
-    let footer_links = [
-        StartLink::command(tl!("Preferences"), Some(IconId::new("settings")), "app.preferences"),
-        StartLink::command(tl!("Shortcuts"), Some(IconId::new("circle-help")), "help.shortcuts"),
-    ];
-
-    let (mut view, mut sort) = (app.recent_view, app.recent_sort);
-    let mut screen = StartScreen::new(craft::ui::contract::Bind::bound(&mut view), craft::ui::contract::Bind::bound(&mut sort), &files)
-        .home_layout("HaloPDF", &footer_links)
-        .links(&nav_links)
-        // With no recent files the Recent section gives way to the shared empty-state card below the tools.
-        .max_recent(if files.is_empty() { 0 } else { app.recent_limit })
-        .heading_sections()
-        .offers_new(true)
-        .offers_open(true)
-        .pinned_title(tl!("Folders").to_string())
-        .section(StartPlace::BeforeRecent, |ui, _| {
-            if !recommended.is_empty() {
-                let _ = Section::fixed(tl!("Tools").to_string())
-                    .strength(HeaderStrength::Heading)
-                    .quiet_header()
-                    .header_gap(Gap::Row)
-                    .controls(|ui, _| {
-                        if IconButton::new(IconId::new("pin")).id_salt("pin-a-tool").label(tl!("Pin a tool…")).show(ui).clicked() {
-                            asked.borrow_mut().push(Asked::PinTools);
-                        }
-                    })
-                    .show(ui, |ui, _| {
-                        tool_cards(ui, tl!("Recommended tools"), &recommended, false, &asked);
-                    });
-            }
-            if !pinned_tools.is_empty() {
-                let _ = Section::fixed(tl!("Pinned Tools").to_string()).strength(HeaderStrength::Heading).quiet_header().header_gap(Gap::Row).show(
-                    ui,
-                    |ui, _| {
-                        tool_cards(ui, tl!("Pinned Tools"), &pinned_tools, true, &asked);
-                    },
-                );
-            }
-            if no_recent {
-                let empty = EmptyState {
-                    icon: "file-input",
-                    title: tl!("Drop a PDF here to open it"),
-                    hint: tl!("The files you open are listed here."),
-                    actions: &[tl!("Browse files…")],
-                };
-                if empty_state(ui, "home-recent", &empty).is_some() {
-                    asked.borrow_mut().push(Asked::Open);
-                }
-            }
+    let room = ui.available_rect_before_wrap();
+    ui.painter().rect_filled(room, CornerRadius::ZERO, color(tokens.color.surface.panel));
+    // A double click on the page's own room asks for a file, as Open does. What is drawn over it takes its own.
+    if ui.interact(room, ui.scope_id().with("home-room"), Sense::CLICK).double_clicked() {
+        page.asked.push(Asked::OpenDialog);
+    }
+    let rail = Rect::from_min_max(room.min, pos2(room.left() + RAIL_WIDE, room.bottom()));
+    page.rail(app, ui, rail);
+    let pad = tokens.space.pad.regular;
+    let rest = Rect::from_min_max(pos2(rail.right(), room.top()), room.max);
+    let wide = (rest.width() - 2.0 * pad).clamp(0.0, CONTENT_WIDE);
+    let left = rest.left() + (rest.width() - wide) / 2.0;
+    let foot = Rect::from_min_max(pos2(left, rest.bottom() - FOOT_HIGH), pos2(left + wide, rest.bottom()));
+    let body = Rect::from_min_max(pos2(left, rest.top()), pos2(left + wide, foot.top()));
+    ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
+        ui.set_clip_rect(body.expand2(vec2(pad, 0.0)).intersect(ui.clip_rect()));
+        egui::ScrollArea::vertical().id_salt("home-body").auto_shrink([false, false]).show(ui, |ui| {
+            ui.set_width(wide);
+            ui.spacing_mut().item_spacing = vec2(tokens.space.gap.item, tokens.space.gap.item);
+            ui.add_space(tokens.space.gap.section);
+            Text::new("HaloPDF").role(craft::theme::TypeRole::Heading).show(ui);
+            page.new_section(app, ui);
+            page.lists(app, ui, &files);
         });
-    // Keep the start screen serene: only display Pinned Folders when the user actually pinned one.
-    #[cfg(not(target_arch = "wasm32"))]
-    if !pinned_folders.is_empty() {
-        screen = screen.pinned(&pinned_folders);
-    }
-    let actions = screen.show(ui).actions;
-    app.recent_view = view;
-    app.recent_sort = sort;
+    });
+    ui.painter().hline(foot.x_range(), foot.top(), Stroke::new(tokens.stroke.thin, color(tokens.color.line.divider)));
+    page.foot(app, ui, foot, &files);
 
-    for action in actions {
-        match action {
-            StartAction::New => {
-                app.execute(ui.ctx(), "create.blank");
-            }
-            StartAction::Open => app.open_dialog(),
-            StartAction::OpenRecent(path) | StartAction::OpenPinnedFile(path) => app.open_recent(&path.to_string_lossy()),
-            StartAction::RemoveRecent(path) => {
-                let path = path.to_string_lossy();
-                app.recent.retain(|r| r.path != path);
-            }
-            StartAction::ClearRecent => {
-                app.execute(ui.ctx(), "file.clear_recent");
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            StartAction::RevealRecent(path) | StartAction::OpenPinned(path) => crate::menus::tab_context::reveal_on_jobs(app, path),
-            StartAction::PinFolder => app.pin_folder_dialog(),
-            StartAction::UnpinFolder(path) => app.unpin_folder(&path.to_string_lossy()),
-            StartAction::FoldPinned(path) => app.pinned.toggle_collapsed(&path.to_string_lossy()),
-            StartAction::ExpandPinned(path) => app.pinned.toggle_expanded(&path.to_string_lossy()),
-            _ => {}
-        }
-    }
-    for ask in asked.into_inner() {
-        match ask {
-            Asked::Select(id) => app.select_tool(ui.ctx(), id),
-            Asked::Unpin(id) => app.unpin_tool(id),
-            Asked::PinTools => app.open_pin_tools(),
-            Asked::Open => app.open_dialog(),
-        }
+    let asked = std::mem::take(&mut page.asked);
+    let ids = std::mem::take(&mut page.ids);
+    state.ids = ids;
+    app.home = state;
+    ui.allocate_rect(room, Sense::hover());
+    for ask in asked {
+        run(app, ui.ctx(), ask);
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
+fn run(app: &mut HaloPdfApp, ctx: &egui::Context, ask: Asked) {
+    match ask {
+        Asked::Open(path) => app.open_recent(&path),
+        Asked::OpenDialog => app.open_dialog(),
+        Asked::Run(card) => card.run(app, ctx),
+        Asked::More(command) => new_ui::run_more(app, ctx, command),
+        Asked::Command(command) => {
+            app.execute(ctx, command);
+        }
+        Asked::Cancel => app.leave_home(),
+        Asked::Remove(path) => app.remove_recent(&path),
+        Asked::Favourite(path, name) => app.toggle_favourite(&path, &name),
+        #[cfg(not(target_arch = "wasm32"))]
+        Asked::Reveal(path) => crate::menus::tab_context::reveal_on_jobs(app, path.into()),
+        #[cfg(target_arch = "wasm32")]
+        Asked::Reveal(_) => {}
+        Asked::Copy(path) => ctx.copy_text(path),
+        Asked::ClearRecent => app.clear_recent(ctx),
+        Asked::PinFolder => app.pin_folder_dialog(),
+        Asked::Unpin(folder) => app.unpin_folder(&folder),
+        Asked::Fold(folder) => app.pinned.toggle_collapsed(&folder),
+        Asked::Expand(folder) => app.pinned.toggle_expanded(&folder),
+        Asked::SelectTool(id) => app.select_tool(ctx, id),
+        Asked::UnpinTool(id) => app.unpin_tool(id),
+    }
+}
 
-    #[test]
-    fn review_pinned_recommended_tools_appear_once() {
-        use egui_kittest::kittest::Queryable;
-        let label = catalog::group("edit").map_or("", |g| g.label);
-        let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1500.0, 1200.0)).build_eframe(|cc| {
-            crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
-            {
-                let info = craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" };
-                let jobs = std::sync::Arc::new(craft::host::ManualJobs::new());
-                let host = craft::host::Host::builder(info).jobs(jobs).build();
-                let mut app = HaloPdfApp::for_unit_tests_on(std::sync::Arc::new(host));
-                app.set_option(&egui::Context::default(), "language", "en").ok();
-                app.pinned_tools = vec!["edit".into()];
-                app
-            }
+impl Page<'_> {
+    /// The keys that act on the page as a whole: typing narrows the lists, Escape clears that, the arrows move the
+    /// selection through the files and Enter opens it. They are left alone while the keyboard is elsewhere (a menu, a
+    /// panel's field), which `ids`, the page's widgets of the last pass, tell.
+    fn keys(&mut self, ui: &mut Ui, ids: &[Id], files: &[list_ui::Row]) {
+        let focused = ui.memory(|m| m.focused());
+        if focused.is_some_and(|id| !ids.contains(&id)) || egui::Popup::is_any_open(ui.ctx()) {
+            return;
+        }
+        let filter_id = list_ui::filter_id();
+        let on_card = focused.is_some_and(|id| NewCard::ALL.iter().any(|card| card.id() == id));
+        let row_focused = focused.and_then(|id| files.iter().find(|row| list_ui::row_id(&row.path) == id));
+        let in_list = focused.is_none() || focused == Some(filter_id) || row_focused.is_some();
+
+        // Typing starts the filter: the field takes the keyboard and, in the same pass, what was typed.
+        let typed = ui.input(|i| {
+            !i.modifiers.command && i.events.iter().any(|event| matches!(event, egui::Event::Text(text) if !text.trim().is_empty()))
         });
-        h.run_steps(4);
-        // The tiles of Home's two tool grids; the All tools panel beside Home lists the tool too.
-        let tiles: usize = [tl!("Recommended tools"), tl!("Pinned Tools")]
-            .into_iter()
-            .filter_map(|grid| h.query_by_role_and_label(egui::accesskit::Role::ListBox, grid))
-            .map(|grid| grid.query_all_by_role_and_label(egui::accesskit::Role::ListItem, tl!(label)).count())
-            .sum();
-        assert_eq!(tiles, 1, "one tile for the tool");
+        if typed && focused != Some(filter_id) {
+            ui.memory_mut(|m| m.request_focus(filter_id));
+        }
+        if !self.state.filter.is_empty() && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            self.state.filter.clear();
+        }
+
+        if in_list {
+            let down = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowDown));
+            let up = ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::ArrowUp));
+            if (down || up) && !files.is_empty() {
+                let at = match &self.state.selected {
+                    Some(Pick::File(path)) => files.iter().position(|row| row.path == *path),
+                    _ => None,
+                };
+                let next = match at {
+                    Some(at) if down => (at + 1).min(files.len() - 1),
+                    Some(at) => at.saturating_sub(1),
+                    None => 0,
+                };
+                self.state.selected = files.get(next).map(|row| Pick::File(row.path.clone()));
+                // While typing, the keyboard stays in the field.
+                self.focus = focused != Some(filter_id);
+            }
+            let listed = |path: &str| files.iter().any(|row| row.path == path);
+            if (focused != Some(filter_id) || !files.is_empty()) && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter)) {
+                match &self.state.selected {
+                    _ if row_focused.is_some() => self.asked.extend(row_focused.map(|row| Asked::Open(row.path.clone()))),
+                    Some(Pick::File(path)) if listed(path) => self.asked.push(Asked::Open(path.clone())),
+                    Some(Pick::New(card)) => self.asked.push(Asked::Run(*card)),
+                    // Enter right after typing opens the first file found.
+                    _ if focused == Some(filter_id) => self.asked.extend(files.first().map(|row| Asked::Open(row.path.clone()))),
+                    _ => {}
+                }
+            }
+        }
+        if let Some(row) = row_focused
+            && row.recent
+            && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Delete) || i.consume_key(Modifiers::NONE, Key::Backspace))
+        {
+            self.asked.push(Asked::Remove(row.path.clone()));
+        }
+        // Enter on More opens its menu, as a press does.
+        if let Some(card) = NewCard::ALL.iter().find(|card| on_card && **card != NewCard::More && Some(card.id()) == focused)
+            && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter))
+        {
+            self.asked.push(Asked::Run(*card));
+        }
+    }
+
+    /// The icons at the start: Home, New, Recent and Open above, Preferences and Shortcuts below.
+    fn rail(&mut self, app: &HaloPdfApp, ui: &mut Ui, rail: Rect) {
+        let c = &self.tokens.color;
+        ui.painter().rect_filled(rail, CornerRadius::ZERO, color(c.surface.background));
+        let top = |at: usize| {
+            Rect::from_min_size(
+                pos2(rail.left() + 4.0, rail.top() + 8.0 + at as f32 * (RAIL_ITEM + 4.0)),
+                vec2(rail.width() - 8.0, RAIL_ITEM),
+            )
+        };
+        if self.rail_item(ui, top(0), "home", tl!("Home"), "fluent-home-24", true) {
+            self.state.filter.clear();
+        }
+        if self.rail_item(ui, top(1), "new", tl!("New"), "fluent-document-add-24", false) {
+            self.state.new_collapsed = false;
+            let card = match self.state.selected {
+                Some(Pick::New(card)) => card,
+                _ => NewCard::Blank,
+            };
+            self.state.selected = Some(Pick::New(card));
+            self.state.focus_selected = true;
+        }
+        let mut at = 2;
+        if app.recent_limit > 0 {
+            if self.rail_item(ui, top(at), "recent", tl!("Recent"), "fluent-clock-24", false) {
+                self.state.tab = HomeTab::Recent;
+                self.state.filter.clear();
+                if !matches!(self.state.selected, Some(Pick::File(_))) {
+                    self.state.selected = app.recent.first().map(|file| Pick::File(file.path.clone()));
+                }
+                self.state.focus_selected = true;
+            }
+            at += 1;
+        }
+        if self.rail_item(ui, top(at), "open", tl!("Open"), "fluent-folder-open-24", false) {
+            self.asked.push(Asked::OpenDialog);
+        }
+        let below = |from_end: usize| {
+            let bottom = rail.bottom() - 8.0 - from_end as f32 * (RAIL_ITEM + 4.0);
+            Rect::from_min_max(pos2(rail.left() + 4.0, bottom - RAIL_ITEM), pos2(rail.right() - 4.0, bottom))
+        };
+        if self.rail_item(ui, below(1), "preferences", tl!("Preferences"), "fluent-settings-24", false) {
+            self.asked.push(Asked::Command("app.preferences"));
+        }
+        if self.rail_item(ui, below(0), "shortcuts", tl!("Shortcuts"), "fluent-keyboard-24", false) {
+            self.asked.push(Asked::Command("help.shortcuts"));
+        }
+    }
+
+    fn rail_item(&mut self, ui: &mut Ui, rect: Rect, salt: &str, label: &'static str, name: &'static str, selected: bool) -> bool {
+        let id = Id::unique(("home-rail", salt));
+        self.ids.push(id);
+        let response = ui.interact(rect, id, Sense::click());
+        response.widget_info(|| WidgetInfo::selected(egui::Role::Link, true, selected, label));
+        let c = &self.tokens.color;
+        let corners = radius(self.tokens.shape.radius.surface);
+        if selected {
+            ui.painter().rect_filled(rect, corners, color(c.state.pressed));
+        } else if response.hovered() {
+            ui.painter().rect_filled(rect, corners, color(c.state.hover));
+        }
+        focus_ring(ui, &response, rect, corners, &self.tokens);
+        let picture = Rect::from_center_size(pos2(rect.center().x, rect.top() + 20.0), vec2(24.0, 24.0));
+        icon(ui, name, picture, selected.then(|| color(c.accent.solid)));
+        let size = self.tokens.typography.caption.size;
+        let ink = color(if selected { c.text.normal } else { c.text.muted });
+        let galley = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), ink));
+        let wide = galley.size().x.min(rect.width());
+        ui.painter().galley(pos2(rect.center().x - wide / 2.0, rect.top() + 36.0), galley, ink);
+        response.clicked()
+    }
+
+    /// Cancel, back to the file that was in front, and Open or New for what is selected.
+    fn foot(&mut self, app: &HaloPdfApp, ui: &mut Ui, foot: Rect, files: &[list_ui::Row]) {
+        let new = matches!(self.state.selected, Some(Pick::New(_)));
+        let file = match &self.state.selected {
+            Some(Pick::File(path)) if files.iter().any(|row| row.path == *path) => Some(path.clone()),
+            _ => None,
+        };
+        let height = self.tokens.size.control.md;
+        let wide = self.tokens.size.dialog.button;
+        let go = Rect::from_min_size(pos2(foot.right() - wide, foot.center().y - height / 2.0), vec2(wide, height));
+        let label = if new { tl!("New") } else { tl!("Open") };
+        let enabled = new || file.is_some();
+        let button = Button::new(label.to_owned()).id_salt("home-go").variant(craft::theme::variant::Variant::PRIMARY).enabled(enabled);
+        if button.show_at(ui, go).clicked() {
+            match (&self.state.selected, file) {
+                (Some(Pick::New(card)), _) => self.asked.push(Asked::Run(*card)),
+                (_, Some(path)) => self.asked.push(Asked::Open(path)),
+                _ => {}
+            }
+        }
+        if app.views.is_empty() {
+            return;
+        }
+        let back = go.translate(vec2(-(wide + self.tokens.space.gap.item), 0.0));
+        if Button::new(tl!("Cancel").to_owned()).id_salt("home-cancel").show_at(ui, back).clicked() {
+            self.asked.push(Asked::Cancel);
+        }
+    }
+
+    /// The tabs of the lists with what goes with each, then the list itself.
+    fn lists(&mut self, app: &mut HaloPdfApp, ui: &mut Ui, files: &[list_ui::Row]) {
+        ui.add_space(self.tokens.space.gap.item);
+        let height = self.tokens.size.control.md + 6.0;
+        let (row, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+        let mut x = row.left();
+        let tabs = [(HomeTab::Recent, tl!("Recent")), (HomeTab::Favourites, tl!("Favourites")), (HomeTab::Folders, tl!("Folders"))];
+        for (tab, label) in tabs {
+            if tab == HomeTab::Recent && app.recent_limit == 0 {
+                continue;
+            }
+            x += self.tab(ui, pos2(x, row.top()), height, tab, label) + self.tokens.space.gap.section;
+        }
+        ui.painter().hline(row.x_range(), row.bottom(), Stroke::new(self.tokens.stroke.thin, color(self.tokens.color.line.divider)));
+
+        let filter_wide = 200.0_f32.min(row.width() / 3.0);
+        let at = Rect::from_min_size(
+            pos2(row.right() - filter_wide, row.top()),
+            vec2(filter_wide, self.tokens.size.control.md),
+        );
+        let id = list_ui::filter_id();
+        self.ids.push(id);
+        let _ = TextField::search(tl!("Filter files").to_owned(), craft::ui::contract::Bind::bound(&mut self.state.filter))
+            .id(id)
+            .placeholder(tl!("Type to filter"))
+            .show_at(ui, at);
+        let action = match self.state.tab {
+            HomeTab::Recent if app.recent.iter().any(|file| !file.favorite) => Some((tl!("Clear recent files"), Asked::ClearRecent)),
+            HomeTab::Folders => Some((tl!("Pin Folder…"), Asked::PinFolder)),
+            _ => None,
+        };
+        if let Some((label, ask)) = action {
+            let size = self.tokens.typography.body.size;
+            let words = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), Color32::PLACEHOLDER)).size().x;
+            let wide = words + 2.0 * self.tokens.space.pad.regular;
+            let button = Rect::from_min_size(
+                pos2(at.left() - self.tokens.space.gap.item - wide, row.top()),
+                vec2(wide, self.tokens.size.control.md),
+            );
+            if Button::new(label.to_owned()).id_salt("home-list-action").show_at(ui, button).clicked() {
+                self.asked.push(ask);
+            }
+        }
+        match self.state.tab {
+            HomeTab::Folders => self.folders(app, ui, files),
+            _ => self.file_list(app, ui, files),
+        }
+    }
+
+    fn tab(&mut self, ui: &mut Ui, at: egui::Pos2, height: f32, tab: HomeTab, label: &'static str) -> f32 {
+        let selected = self.state.tab == tab;
+        let c = self.tokens.color.clone();
+        let ink = color(if selected { c.text.normal } else { c.text.muted });
+        let size = self.tokens.typography.title.size;
+        let galley = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), ink));
+        let rect = Rect::from_min_size(at, vec2(galley.size().x + 4.0, height));
+        let id = Id::unique(("home-tab", tab as u8));
+        self.ids.push(id);
+        let response = ui.interact(rect, id, Sense::click());
+        response.widget_info(|| WidgetInfo::selected(egui::Role::Tab, true, selected, label));
+        ui.painter().galley(pos2(rect.left() + 2.0, rect.center().y - galley.size().y / 2.0), galley, ink);
+        if selected {
+            let under = Rect::from_min_max(pos2(rect.left(), rect.bottom() - 2.0), rect.max);
+            ui.painter().rect_filled(under, CornerRadius::same(1), color(c.accent.solid));
+        }
+        focus_ring(ui, &response, rect, radius(self.tokens.shape.radius.control), &self.tokens);
+        if response.clicked() && !selected {
+            self.state.tab = tab;
+        }
+        rect.width()
+    }
+}
+
+impl HaloPdfApp {
+    /// Back from Home to the tab that was in front.
+    pub(crate) fn leave_home(&mut self) {
+        let back = self.home.back.and_then(|key| self.tab_with_key(key));
+        self.active = back.or_else(|| self.views.len().checked_sub(1));
+    }
+
+    /// Notes the tab that shows, which Home's Cancel goes back to, and forgets what was typed on Home.
+    pub(crate) fn left_home(&mut self, index: usize) {
+        self.home.back = self.views.get(index).map(|view| view.view_key());
+        self.home.filter.clear();
+        self.home.selected = None;
+    }
+
+    /// Takes the file at `path` off the recent files.
+    pub(crate) fn remove_recent(&mut self, path: &str) {
+        self.recent.retain(|file| file.path != path);
+        if self.home.selected == Some(Pick::File(path.to_owned())) {
+            self.home.selected = None;
+        }
+    }
+
+    /// Marks the file at `path` as a favourite, or takes the mark off. A file that isn't listed yet (one in a pinned
+    /// folder) is listed for it, and leaves again with the mark.
+    pub(crate) fn toggle_favourite(&mut self, path: &str, name: &str) {
+        if let Some(at) = self.recent.iter().position(|file| file.path == path) {
+            if let Some(file) = self.recent.get_mut(at) {
+                file.favorite = !file.favorite;
+                if !file.favorite && recent::never_opened(file) {
+                    self.recent.remove(at);
+                }
+            }
+            recent::trim(&mut self.recent, self.recent_limit);
+        } else {
+            self.recent.push(RecentFile { name: name.to_owned(), path: path.to_owned(), favorite: true, ..RecentFile::default() });
+        }
+    }
+
+    /// Clear Recent Files: takes every file but the favourites off the list, and offers to undo that.
+    pub(crate) fn clear_recent(&mut self, ctx: &egui::Context) {
+        if !self.recent.iter().any(|file| !file.favorite) {
+            self.notify_tr("No recent files");
+            return;
+        }
+        let before = self.recent.clone();
+        self.recent.retain(|file| file.favorite);
+        self.home.selected = None;
+        let notice = craft::ui::notices::PostedNotice::new(tl!("Recent files cleared").to_owned()).action(tl!("Undo").to_owned());
+        self.post_home_notice(ctx, &notice, NoticeAction::UndoClear(before));
+    }
+
+    /// A recent file that was asked for isn't there: says so and offers to take it off the list.
+    pub(crate) fn notify_missing_recent(&mut self, ctx: &egui::Context, name: &str, path: String) {
+        let message = crate::i18n::fmt(tl!("{name} may have been moved or deleted."), &[("name", name)]);
+        let notice = craft::ui::notices::PostedNotice::new(tl!("Can't find this file").to_owned())
+            .message(message)
+            .action(tl!("Remove from list").to_owned())
+            .sticky();
+        self.post_home_notice(ctx, &notice, NoticeAction::Remove(path));
+    }
+
+    fn post_home_notice(&mut self, ctx: &egui::Context, notice: &craft::ui::notices::PostedNotice, action: NoticeAction) {
+        if let Some(id) = self.notices.post(ctx, notice, &[]) {
+            self.home.notices.push((id, action));
+        }
+    }
+
+    /// A notice ended; `pressed` when by its button. Runs what a notice of Home's offered.
+    pub(crate) fn home_notice_ended(&mut self, id: ToastId, pressed: bool) {
+        let Some(at) = self.home.notices.iter().position(|(posted, _)| *posted == id) else { return };
+        let (_, action) = self.home.notices.remove(at);
+        if !pressed {
+            return;
+        }
+        match action {
+            NoticeAction::UndoClear(before) => recent::restore(&mut self.recent, before, self.recent_limit),
+            NoticeAction::Remove(path) => self.remove_recent(&path),
+        }
     }
 }

@@ -1,146 +1,21 @@
-//! Action cards: the white, softly rounded cards Home lays its tools out as. Each card is a tinted icon chip and a
-//! name, in a grid that fills the row it is given, so a short list spreads across the width instead of leaving one
-//! side empty.
-//!
-//! Every colour, radius and size comes from the theme tokens (app-agents.md rule 14). The grid is a list box in the
-//! accessibility tree and each card a list item named by its visible label; a card takes keyboard focus, shows the
-//! focus ring and activates on Enter or Space like a button (rule 21).
-//!
-//! [`empty_state`] is the one empty-state look every page shares: a white card centred in the room left, with a tinted
-//! icon badge, a short title, one line of hint and the page's actions as buttons, so an empty page reads as one calm
-//! invitation instead of a line of text in a corner.
+//! [`empty_state`] is the one empty-state look pages share: a white card centred in the room left, with a tinted icon
+//! badge, a short title, one line of hint and the page's actions as buttons, so an empty page reads as one calm
+//! invitation instead of a line of text in a corner. Every colour, radius and size comes from the theme tokens.
 
 use craft::behavior::IconId;
 use craft::theme::TypeRole;
 use craft::theme::variant::Variant;
-use craft::ui::buttons::{Button, IconButton};
+use craft::ui::buttons::Button;
 use craft::ui::contract::{Props as _, Show as _};
 use craft::ui::display::{Shade, Text};
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
 use craft::ui::style::{DataColor, StyleCx};
-use egui::{Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder, pos2, vec2};
-
-/// One card: its name, icon and the hue its icon chip is tinted with.
-pub(crate) struct ActionCard<'a> {
-    pub(crate) label: &'a str,
-    pub(crate) icon: &'static str,
-    pub(crate) hue: [u8; 3],
-}
-
-/// What the user did to a grid of cards.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CardEvent {
-    /// The card at this index was activated (click, Enter or Space).
-    Open(usize),
-    /// The hover action of the card at this index (its small close button) was clicked.
-    Remove(usize),
-}
-
-/// The least width of a card; the grid fits as many columns as this allows and stretches them to fill the row.
-const CARD_LEAST: f32 = 188.0;
-/// The most columns a grid shows, so cards on a very wide window stay card-shaped instead of turning into bars.
-const MOST_COLUMNS: usize = 6;
-/// The card's height: the chip plus the card padding above and below.
-const CARD_HEIGHT: f32 = 64.0;
-/// The side of the tinted icon chip.
-const CHIP: f32 = 36.0;
+use egui::{Color32, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 fn color(c: craft::theme::color::Rgba) -> Color32 {
     let [r, g, b, a] = c.0;
     Color32::from_rgba_unmultiplied(r, g, b, a)
-}
-
-/// Shows `cards` as a grid named `name` (its accessible name). `removable` gives each card a small close button
-/// while it is hovered or focused, named `remove_label`.
-pub(crate) fn card_grid(ui: &mut Ui, name: &str, cards: &[ActionCard<'_>], removable: Option<&str>) -> Vec<CardEvent> {
-    let mut events = Vec::new();
-    if cards.is_empty() {
-        return events;
-    }
-    let tokens = Env::of(ui).tokens.clone();
-    let gap = tokens.space.gap.card_column;
-    let width = ui.available_width().max(CARD_LEAST);
-    let columns = (((width + gap) / (CARD_LEAST + gap)).floor() as usize).clamp(1, MOST_COLUMNS);
-    let card_w = ((width - gap * (columns as f32 - 1.0)) / columns as f32).floor();
-    let rows = cards.len().div_ceil(columns);
-    let height = rows as f32 * CARD_HEIGHT + (rows as f32 - 1.0) * tokens.space.gap.card_row;
-    let (grid_rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
-    let builder = UiBuilder::new().max_rect(grid_rect).accessibility_label(name.to_string());
-    ui.scope_builder(builder, |ui| {
-        let list_id = ui.unique_id();
-        ui.ctx().accesskit_node_builder(list_id, |node| node.set_role(egui::accesskit::Role::ListBox));
-        for (at, card) in cards.iter().enumerate() {
-            let (row, column) = (at / columns, at % columns);
-            let min =
-                pos2(grid_rect.left() + column as f32 * (card_w + gap), grid_rect.top() + row as f32 * (CARD_HEIGHT + tokens.space.gap.card_row));
-            let rect = Rect::from_min_size(min, vec2(card_w, CARD_HEIGHT));
-            if let Some(event) = one_card(ui, &tokens, at, rect, card, removable) {
-                events.push(event);
-            }
-        }
-    });
-    events
-}
-
-fn one_card(
-    ui: &mut Ui,
-    tokens: &craft::ui::style::UiTokens,
-    at: usize,
-    rect: Rect,
-    card: &ActionCard<'_>,
-    removable: Option<&str>,
-) -> Option<CardEvent> {
-    let id = ui.scope_id().with(("action-card", at));
-    let response = ui.interact(rect, id, Sense::click());
-    let label = card.label.to_string();
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::ListItem, true, label.clone()));
-    let c = &tokens.color;
-    let radius = CornerRadius::same(tokens.shape.radius.surface.round().clamp(0.0, 255.0) as u8);
-    let hovered = response.hovered() || response.has_focus();
-    let pressed = response.is_pointer_button_down_on();
-    let painter = ui.painter_at(rect.expand(8.0));
-    // A soft lift on hover: the shadow token, offset down.
-    if hovered && !pressed {
-        let shadow = egui::epaint::Shadow { offset: [0, 3], blur: 12, spread: 0, color: color(c.surface.shadow).gamma_multiply(0.55) };
-        painter.add(shadow.as_shape(rect, radius));
-    }
-    let fill = if pressed { color(c.state.pressed) } else { color(c.surface.panel) };
-    painter.rect_filled(rect, radius, fill);
-    let edge = if hovered { color(c.accent.border) } else { color(c.line.border) };
-    painter.rect_stroke(rect, radius, Stroke::new(tokens.stroke.thin, edge), StrokeKind::Inside);
-    if response.has_focus() {
-        painter.rect_stroke(rect, radius, Stroke::new(tokens.stroke.focus, color(c.line.focus)), StrokeKind::Outside);
-    }
-    let pad = tokens.space.pad.regular;
-    let chip = Rect::from_min_size(pos2(rect.left() + pad, rect.center().y - CHIP / 2.0), vec2(CHIP, CHIP));
-    let hue = Color32::from_rgb(card.hue[0], card.hue[1], card.hue[2]);
-    let chip_radius = CornerRadius::same((tokens.shape.radius.control + 2.0).round().clamp(0.0, 255.0) as u8);
-    painter.rect_filled(chip, chip_radius, hue.gamma_multiply(0.14));
-    let icon = Rect::from_center_size(chip.center(), vec2(tokens.size.icon.lg, tokens.size.icon.lg));
-    let _ = craft::ui::display::Icon::new(IconSpec::svg(IconId::new(card.icon)).data_color(DataColor::new(hue))).show_at(ui, icon);
-    let close_side = tokens.size.control.sm;
-    let text_end = if removable.is_some() { rect.right() - pad - close_side } else { rect.right() - pad };
-    let line = tokens.typography.body_strong.line_height;
-    let text = Rect::from_min_max(pos2(chip.right() + pad * 0.85, rect.center().y - line / 2.0), pos2(text_end, rect.center().y + line / 2.0));
-    let _ = Text::new(card.label.to_string()).role(TypeRole::BodyStrong).show_at(ui, text);
-    let mut event = response.clicked().then_some(CardEvent::Open(at));
-    let card_press = response.clicked().then(|| ui.input(|i| i.pointer.interact_pos())).flatten();
-    if let Some(remove_label) = removable
-        && (hovered || ui.rect_contains_pointer(rect))
-    {
-        let close = Rect::from_center_size(
-            pos2(rect.right() - pad * 0.6 - close_side / 2.0, rect.top() + pad * 0.6 + close_side / 2.0),
-            vec2(close_side, close_side),
-        );
-        let out = IconButton::new(IconId::new("close")).id_salt(("remove-card", at)).label(remove_label.to_string()).show_at(ui, close);
-        // The card's own press covers the button (it is hit first), so a click that lands on the button reaches the
-        // card: it is the button's click, not a click that opens the card.
-        if out.clicked() || card_press.is_some_and(|pos| close.contains(pos)) {
-            event = Some(CardEvent::Remove(at));
-        }
-    }
-    event
 }
 
 /// An empty page's invitation: what to do first and the buttons that do it.

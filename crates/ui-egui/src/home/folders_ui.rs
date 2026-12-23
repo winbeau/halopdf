@@ -10,12 +10,11 @@ use std::time::SystemTime;
 
 use craft::host::PickRequest;
 use craft::host::queue::Priority;
-use craft::i18n::AgeStyle;
-use craft::ui::runtime::env::Env;
-use craft::ui::shell::{FolderListing as ShellListing, PinnedFile, PinnedFolder};
 
 use crate::HaloPdfApp;
 
+/// The most files a pinned folder shows before "Show more".
+pub const PINNED_FILES_SHOWN: usize = 8;
 /// At most this many folders can be pinned.
 pub const MAX_PINNED: usize = 8;
 /// A folder's listing keeps at most this many PDFs (its newest).
@@ -257,6 +256,8 @@ impl HaloPdfApp {
         }
         self.pinned.folders.push(folder);
         self.pinned.stale = true;
+        // What was just pinned is what Home shows next.
+        self.home.tab = crate::home::HomeTab::Folders;
         self.notify_fmt("Pinned {folder} to Home", &[("folder", &name)]);
         true
     }
@@ -284,29 +285,6 @@ impl HaloPdfApp {
         } else {
             Err(format!("folder-collapsed: {folder} is not a pinned folder (ui.state lists them)"))
         }
-    }
-
-    /// The pinned folders as the start screen lists them: named apart where two share a name,
-    /// with what the last listing found. `env` words the age of each file.
-    pub(crate) fn pinned_folders(&self, env: &Env) -> Vec<PinnedFolder> {
-        self.pinned
-            .folders
-            .iter()
-            .map(|folder| {
-                let base = folder_name(folder);
-                let shared = self.pinned.folders.iter().any(|f| f != folder && folder_name(f) == base);
-                let name = if shared { format!("{base} ({})", location(folder)) } else { base };
-                let listing = match self.pinned.listing(folder) {
-                    None => ShellListing::Pending,
-                    Some(l) if l.unavailable => ShellListing::Unavailable,
-                    Some(l) => ShellListing::Listed { files: l.files.iter().take(MAX_LISTED).map(|f| pinned_file(f, env)).collect(), total: l.total },
-                };
-                PinnedFolder::new(folder.as_str(), name)
-                    .listing(listing)
-                    .folded(self.pinned.collapsed.contains(folder))
-                    .expanded(self.pinned.expanded.contains(folder))
-            })
-            .collect()
     }
 
     /// List the pinned folders again if the last listing is older than a few seconds or the
@@ -345,17 +323,6 @@ impl HaloPdfApp {
             self.pinned.listings = listings.into_iter().filter(|l| folders.contains(&l.folder)).collect();
         }
     }
-}
-
-/// `file` as a row of a pinned folder: its name, with its age and size under it.
-fn pinned_file(file: &FolderFile, env: &Env) -> PinnedFile {
-    let size = crate::panels::human_size(usize::try_from(file.size).unwrap_or(usize::MAX));
-    let modified = file.modified.and_then(|m| m.duration_since(SystemTime::UNIX_EPOCH).ok()).map(|d| d.as_secs());
-    let note = match modified {
-        Some(seconds) => format!("{} · {size}", env.relative_age(seconds, AgeStyle::Short)),
-        None => size,
-    };
-    PinnedFile::new(file.path.as_str(), file.name.as_str()).note(note)
 }
 
 #[cfg(test)]

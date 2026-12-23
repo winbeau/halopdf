@@ -292,12 +292,18 @@ pub const RECENT_FILES_DEFAULT: usize = 12;
 /// The most Preferences can ask to keep.
 pub const RECENT_FILES_MAX: usize = 50;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+/// A file on Home's Recent list. Favourites stay whatever the number of files to keep.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RecentFile {
     pub name: String,
     pub path: String,
     pub pages: usize,
     pub size: usize,
+    /// When it was last opened, in seconds since 1970; unknown for entries saved before this was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened: Option<i64>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub favorite: bool,
 }
 
 /// Where in a document a request to open an address came from.

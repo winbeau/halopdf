@@ -207,8 +207,11 @@ pub struct Recent {
     /// JSON text: the recent files, newest first.
     pub recent: Option<String>,
     pub recent_limit: Option<u32>,
+    /// Always `"list"` now; an earlier release could keep `"grid"`, which reads as the list.
     pub recent_view: Option<String>,
     pub recent_sort: Option<String>,
+    /// Whether Home's New section is folded away.
+    pub new_collapsed: Option<bool>,
 }
 
 impl Recent {
@@ -718,6 +721,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             recent_limit: r.f64("recent_limit").filter(|n| *n >= 0.0 && n.is_finite() && n.fract() == 0.0).map(|n| n as u32),
             recent_view: r.string("recent_view"),
             recent_sort: r.string("recent_sort"),
+            new_collapsed: r.bool("new_collapsed"),
         }
     };
 

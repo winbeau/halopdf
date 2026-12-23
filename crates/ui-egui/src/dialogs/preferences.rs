@@ -646,7 +646,7 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.reload_changed_files = d.reload_changed_files;
         self.app.show_secured_notice = d.show_secured_notice;
         self.app.recent_limit = d.recent_limit;
-        self.app.recent.truncate(d.recent_limit);
+        crate::home::recent::trim(&mut self.app.recent, d.recent_limit);
         let title_bar = if d.system_title_bar { TitleBarPref::System } else { TitleBarPref::Integrated };
         if title_bar != self.app.title_bar_choice {
             self.app.title_bar_choice = title_bar;

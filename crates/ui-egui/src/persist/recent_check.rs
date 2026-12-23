@@ -67,7 +67,8 @@ impl HaloPdfApp {
         while let Some(answer) = self.recent_check.checks.try_recv() {
             // A file opened since the check began is there, whatever the job found.
             if answer.result && !self.recent_check.opened.contains(&answer.key) {
-                self.recent.retain(|r| r.path != answer.key);
+                // A favourite stays listed: the user put it there, and its drive may only be away.
+                self.recent.retain(|r| r.favorite || r.path != answer.key);
             }
         }
         if !self.recent_check.pending() {
@@ -93,7 +94,7 @@ mod tests {
         // No lanes: a job runs only when the test runs it.
         let queue = JobQueue::new(Arc::new(ManualJobs::new()), Wake::none(), QueueOptions { lanes: 0, ..QueueOptions::default() });
         app.recent_check = RecentCheck::new(queue);
-        app.recent = vec![crate::state::RecentFile { name: "a.pdf".into(), path: "/gone/a.pdf".into(), pages: 1, size: 0 }];
+        app.recent = vec![crate::state::RecentFile { name: "a.pdf".into(), path: "/gone/a.pdf".into(), pages: 1, ..Default::default() }];
         app.recent_check.restored(vec!["/gone/a.pdf".into()]);
         app.check_restored_recent();
         app.recent_check.opened("/gone/a.pdf");

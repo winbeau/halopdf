@@ -249,6 +249,10 @@ impl HaloPdfApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn finish_pending_open(&mut self, ctx: &egui::Context, pending: PendingOpen, kind: open_worker::ResultKind) {
         match kind {
+            open_worker::ResultKind::Missing(reason) => match pending.path.clone().filter(|p| self.recent.iter().any(|r| r.path == *p)) {
+                Some(path) => self.notify_missing_recent(ctx, &pending.name, path),
+                None => self.notify_fmt("Couldn't read {name}: {e}", &[("name", &pending.name), ("e", &reason)]),
+            },
             open_worker::ResultKind::ReadFailed(reason) => {
                 self.notify_fmt("Couldn't read {name}: {e}", &[("name", &pending.name), ("e", &reason)]);
             }
@@ -491,10 +495,10 @@ impl HaloPdfApp {
         if let Some(p) = path {
             #[cfg(target_os = "macos")]
             crate::macos_association::repair(std::path::Path::new(&p));
-            self.recent.retain(|r| r.path != p);
             self.recent_check.opened(&p);
-            self.recent.insert(0, RecentFile { name: name.to_string(), path: p, pages, size });
-            self.recent.truncate(self.recent_limit);
+            let opened = Some(crate::home::recent::unix_now());
+            let file = RecentFile { name: name.to_string(), path: p, pages, size, opened, favorite: false };
+            crate::home::recent::remember(&mut self.recent, file, self.recent_limit);
         }
         self.check_pages(id);
         Ok(id)

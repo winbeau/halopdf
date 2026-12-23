@@ -1210,3 +1210,53 @@ ribbon tab	Review	审阅
 @plural	{n} result|{n} results	{n} 个结果
 @plural	{n} warning|{n} warnings	{n} 个警告
 	Add {what}	添加{what}
+
+# Home, the start page.
+	Favourites	收藏
+	Filter files	筛选文件
+	Type to filter	键入即可筛选
+	Clear recent files	清除最近记录
+	Recent files cleared	已清除最近记录
+	{name} may have been moved or deleted.	{name} 可能已被移走或删除。
+	Can't find this file	找不到这个文件
+	Remove from list	从列表中移除
+	Files you add to Favourites stay here.	收藏的文件会列在这里。
+	No matching files	没有匹配的文件
+	Recent files	最近的文件
+	Last opened	上次打开
+	Remove from Favourites	取消收藏
+	Add to Favourites	收藏
+	Listing…	正在读取…
+	No PDF files	没有 PDF 文件
+	Expand {name}	展开 {name}
+	Collapse {name}	收起 {name}
+	Blank document	空白文档
+	From images	从图片
+	From Word	从 Word
+	From clipboard	从剪贴板
+	Recognize scans	扫描识别
+	Today {time}	今天 {time}
+	{mon} {day}	{m} 月 {day} 日
+	{mon} {day}, {year}	{year} 年 {m} 月 {day} 日
+	Monday	周一
+	Tuesday	周二
+	Wednesday	周三
+	Thursday	周四
+	Friday	周五
+	Saturday	周六
+	Sunday	周日
+	Jan	1 月
+	Feb	2 月
+	Mar	3 月
+	Apr	4 月
+	May	5 月
+	Jun	6 月
+	Jul	7 月
+	Aug	8 月
+	Sep	9 月
+	Oct	10 月
+	Nov	11 月
+	Dec	12 月
+	From Excel…	从 Excel…
+	From PowerPoint…	从 PowerPoint…
+	From several files…	从多个文件…

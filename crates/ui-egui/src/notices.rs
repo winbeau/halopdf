@@ -202,6 +202,7 @@ fn ended_id(end: &NoticeEnd) -> Option<ToastId> {
 /// Forgets the card that ended; its action is the job's Cancel.
 fn route(app: &mut HaloPdfApp, end: &NoticeEnd) {
     let Some(id) = ended_id(end) else { return };
+    app.home_notice_ended(id, matches!(end, NoticeEnd::Action(_)));
     let Some(key) = app.progress_cards.iter().find(|(_, card)| **card == id).map(|(key, _)| *key) else { return };
     app.progress_cards.remove(&key);
     if !matches!(end, NoticeEnd::Action(_)) {
