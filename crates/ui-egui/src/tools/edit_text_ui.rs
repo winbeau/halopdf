@@ -338,6 +338,8 @@ pub struct LineEditor {
     /// (Calibri reads as Helvetica) can be the one picked, so comparing `look` with `look0` alone
     /// would miss the choice.
     family_chosen: bool,
+    /// Where the page has text that changes of the format, which are on the page at once, made the paragraph run over.
+    ran_over: Vec<[f64; 4]>,
     size_chosen: bool,
     color_chosen: bool,
     /// Letters of several sizes each take the next one up, or down.
@@ -583,6 +585,11 @@ impl LineEditor {
         let found = found_again(blocks, ahead, &before, self.selection);
         let at = found.map_or(self.block, |(at, _)| at);
         let Some(block) = blocks.get(at) else { return false };
+        // What it lay over when it was opened is as the page was made.
+        let given = self.source.as_ref().map_or_else(Vec::new, |(block, lines)| block.lies_over(lines));
+        let ran_over = std::mem::take(&mut self.ran_over);
+        self.ran_over = block.lies_over(&lines);
+        self.ran_over.retain(|now| ran_over.iter().any(|r| same_place(r, now)) || !given.iter().any(|r| same_place(r, now)));
         self.block = at;
         self.source_rect = block.rect.map(|v| v as f32);
         self.multiline = block.rows.len() > 1;
@@ -644,6 +651,15 @@ impl LineEditor {
         }
     }
 
+    /// Whether the paragraph, which reaches as far as `draft`, still lies over text that changes of its format made it run over.
+    fn is_over_text(&self, draft: Option<[f64; 4]>) -> bool {
+        let Some([left, bottom, right, top]) = draft else { return false };
+        self.ran_over.iter().any(|r| {
+            let height = top.min(r[3]) - bottom.max(r[1]);
+            right.min(r[2]) - left.max(r[0]) > 1.0 && height > (r[3] - r[1]) * 0.35
+        })
+    }
+
     /// The bytes a change of the letters is for: the selected ones, or all of them at a caret. `None` leaves it to the
     /// paragraph as a whole, which is set in one style, or can only be changed as a whole.
     fn changed_letters(&self) -> Option<Range<usize>> {
@@ -682,6 +698,11 @@ impl LineEditor {
         }
         if out.is_empty() || out.len() > MOST { vec![whole(&range)] } else { out }
     }
+}
+
+/// Whether two boxes on the page are that of one piece of text, before and after a change elsewhere.
+fn same_place(a: &[f64; 4], b: &[f64; 4]) -> bool {
+    a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.5)
 }
 
 fn look_of_line(l: &halopdf_engine::TextLine) -> halopdf_engine::AddedText {
@@ -936,6 +957,7 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         look: look.clone(),
         look0: look,
         family_chosen: false,
+        ran_over: Vec::new(),
         size_chosen: false,
         color_chosen: false,
         size_step: None,
@@ -1521,7 +1543,7 @@ fn editor_session(
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
         over_text
-            .or(draft.map(|draft| draft.over_text))
+            .or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect)))
             .unwrap_or_default()
             .then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
     ];
@@ -1853,6 +1875,7 @@ mod tests {
             look: look_of(&block),
             look0: look_of(&block),
             family_chosen: false,
+            ran_over: Vec::new(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,
@@ -2112,6 +2135,7 @@ mod tests {
             multiline: false,
             size: 12.0,
             family_chosen: false,
+            ran_over: Vec::new(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,

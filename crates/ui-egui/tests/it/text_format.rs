@@ -286,6 +286,33 @@ fn as_many_presses_smaller_as_larger_bring_the_rows_back() {
     assert_eq!(selected(&h), "second row");
 }
 
+/// A paragraph that larger letters make run into the text below it says so, although each press changes the page at once and
+/// the paragraph on the page is over that text then. It doesn't once the letters are small enough again.
+#[test]
+fn a_paragraph_made_to_run_over_the_text_below_says_so() {
+    const NOTE: &str = "This text runs over the text below or beside it.";
+    let mut h = harness();
+    let p = at(&h, ROWS_AT, 1.0, 0.0);
+    clicks(&mut h, p, 1);
+    let lowest = |h: &App| {
+        let blocks = h.state().session.docs()[0].text_blocks(0);
+        blocks.into_iter().find(|b| b.text.contains("paragraph")).unwrap().rect[1]
+    };
+    // The top of the row of Chinese and Latin letters below.
+    let below = MIXED_AT.1 + MIXED_AT.2;
+    assert!(h.query_by_label(NOTE).is_none() && lowest(&h) > below);
+    for _ in 0..4 {
+        press(&mut h, "Increase font size");
+    }
+    assert!(lowest(&h) < MIXED_AT.1, "{} is over the row at {}", lowest(&h), MIXED_AT.1);
+    assert!(h.query_by_label(NOTE).is_some(), "the change is on the page, and the text is over other text");
+    for _ in 0..4 {
+        press(&mut h, "Decrease font size");
+    }
+    assert!(lowest(&h) > below);
+    assert!(h.query_by_label(NOTE).is_none(), "it fits again");
+}
+
 /// Strikethrough and underline are on and off with a press each, one step each, and are known again in the saved file.
 #[test]
 fn lines_along_the_text_come_and_go_and_are_known_again() {

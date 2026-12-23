@@ -153,16 +153,7 @@ pub(crate) fn layout_draft(
             *count -= 1;
             continue;
         }
-        // Spaces typed after a row's last word are drawn but show nothing, so an upright row is
-        // measured to the end of its last word: they don't make a draft overflow (#4199).
-        let mut r = line.rect;
-        if line.upright() && !line.ink.is_empty() {
-            if crate::bidi::rtl_base(&line.text) {
-                r[0] = r[0].max(line.ink.iter().map(|i| i[0]).fold(f64::INFINITY, f64::min));
-            } else {
-                r[2] = r[2].min(line.ink.iter().map(|i| i[2]).fold(f64::NEG_INFINITY, f64::max));
-            }
-        }
+        let r = shown_rect(&line);
         rows.push(r);
         rect = Some(rect.map_or(r, |a| [a[0].min(r[0]), a[1].min(r[1]), a[2].max(r[2]), a[3].max(r[3])]));
     }
@@ -172,6 +163,29 @@ pub(crate) fn layout_draft(
     let mut others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
     let over_text = others.any(|other| rows.iter().any(|r| lies_over(*r, other)) && !old.iter().any(|r| lies_over(*r, other)));
     Ok(TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text })
+}
+
+/// Where `line` shows letters. Spaces typed after a row's last word are drawn but show nothing, so an upright row is
+/// measured to the end of its last word: they don't make a draft overflow (#4199).
+fn shown_rect(line: &TextLine) -> [f64; 4] {
+    let mut r = line.rect;
+    if line.upright() && !line.ink.is_empty() {
+        if crate::bidi::rtl_base(&line.text) {
+            r[0] = r[0].max(line.ink.iter().map(|i| i[0]).fold(f64::INFINITY, f64::min));
+        } else {
+            r[2] = r[2].min(line.ink.iter().map(|i| i[2]).fold(f64::NEG_INFINITY, f64::max));
+        }
+    }
+    r
+}
+
+impl TextBlock {
+    /// Where the page has other text that this paragraph lies over. `lines` are all of the page's.
+    pub fn lies_over(&self, lines: &[TextLine]) -> Vec<[f64; 4]> {
+        let rows: Vec<[f64; 4]> = self.lines.iter().filter_map(|i| lines.get(*i)).map(shown_rect).collect();
+        let others = lines.iter().enumerate().filter(|(i, l)| !self.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
+        others.filter(|other| rows.iter().any(|row| lies_over(*row, *other))).collect()
+    }
 }
 
 /// Whether two rows of text cover each other by more than the little that rows set close do.
