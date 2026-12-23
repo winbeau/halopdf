@@ -182,7 +182,7 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             // The stamps are in the language of the interface where they have it; the others stay a click away.
             let words = app.stamp_words();
             if words == StampWords::Chinese || app.english_stamps == Some(true) {
-                let entries = [Entry::new(StampWords::Chinese, "中文"), Entry::new(StampWords::English, "English")];
+                let entries = [Entry::new(StampWords::Chinese, tl!("Chinese")), Entry::new(StampWords::English, tl!("English"))];
                 let picked = Segmented::new(tl!("Language of the stamps"), Bind::given(words), &entries).show(ui).events.landed().copied();
                 if let Some(picked) = picked {
                     app.english_stamps = Some(picked == StampWords::English);

@@ -294,7 +294,7 @@ fn the_stamps_speak_the_language_of_the_interface() {
     assert_eq!(texts, ["作废"]);
     assert!(h.execute("comment.stamp"));
     h.run_steps(4);
-    h.get_by_label("English").click();
+    h.get_by_label("英语").click();
     h.run_steps(4);
     let texts = place(&mut h, "VOID");
     assert_eq!(texts, ["作废"], "an English stamp needs no words of its own");

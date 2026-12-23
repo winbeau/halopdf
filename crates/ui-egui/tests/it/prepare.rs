@@ -1972,7 +1972,11 @@ fn fields_sharing_a_name_each_show_their_own_formula() {
     // The two dup rows, first and third in the order: rows say their field's name and value, the
     // number is the row's lead.
     for (row, formula) in [(0, "= sum(src)"), (1, "= sum(x)")] {
-        h.query_all_by(|node| node.label().is_some_and(|label| label == "dup" || label.starts_with("dup: "))).nth(row).expect("a dup row").hover();
+        // In the pane, at the window's right edge; the fields on the page have the same names.
+        let dup = |node: &egui_kittest::Node<'_>| node.rect().left() > 1100.0;
+        let mut rows = h.query_all_by(|node| node.label().is_some_and(|label| label == "dup" || label.starts_with("dup: "))).filter(dup);
+        rows.nth(row).expect("a dup row").hover();
+        drop(rows);
         h.run_steps(30);
         assert!(
             h.query_by(|node| node.role() == Role::Tooltip && node.label().is_some_and(|label| label.contains(formula))).is_some(),
