@@ -11,7 +11,8 @@
 //! A list item's bullet is often a block of its own: drawn in a symbol font, a tab stop before
 //! the item's text. Table detection read such a list as a two-column table, bullets in one
 //! column and the items in the other. [`bullet_items`] pairs each bullet with its text, so the
-//! text runs on from its bullet and the bullets stay out of table detection.
+//! text runs on from its bullet and the bullets stay out of table detection. [`numbered_lines`] does
+//! the same for the number of a heading, but only for text outside tables, where a number is a cell.
 
 use super::layout::{Block, Run};
 
@@ -42,6 +43,9 @@ const SAME_LEFT: f64 = 2.0;
 /// How far after its bullet (as a multiple of the bullet's size) a list item's text may start: a
 /// tab stop away.
 const BULLET_GAP: f64 = 3.0;
+
+/// How far after its number (as a multiple of its size) a heading's text may start.
+const NUMBER_GAP: f64 = 2.0;
 
 /// How many blocks [`bullet_items`] may look at on one page, so that a page of many bullets stays
 /// quick; past it, the bullets left are not taken for bullets.
@@ -87,27 +91,47 @@ fn opens_line(i: usize, blocks: &[Block], budget: &mut usize) -> bool {
 /// punctuation, or a table cell's "none". The items' texts of a list all start at one tab stop,
 /// so the search looks through every block that starts there, within [`BULLET_BUDGET`].
 pub(crate) fn bullet_items(blocks: &[Block]) -> Vec<(usize, usize)> {
+    let dash = |b: &Block| b.text.trim().chars().next().is_some_and(|c| DASHES.contains(&c));
+    markers(blocks, BULLET_GAP, is_bullet, |b| !dash(b))
+}
+
+/// The lines whose number is a block of its own ("2   Method", as LaTeX sets its headings), as
+/// (number, text): the text is as large as the number and starts within [`NUMBER_GAP`] of it.
+pub(crate) fn numbered_lines(blocks: &[Block]) -> Vec<(usize, usize)> {
+    let mut found = markers(blocks, NUMBER_GAP, is_section_number, |_| false);
+    found.retain(|(a, b)| blocks.get(*a).zip(blocks.get(*b)).is_some_and(|(a, b)| (a.size - b.size).abs() <= 0.1 * b.size));
+    found
+}
+
+/// Whether a block is the number of a section: "3", "3.1", "3.1.2.".
+fn is_section_number(b: &Block) -> bool {
+    let text = b.text.trim();
+    let parts: Vec<&str> = text.strip_suffix('.').unwrap_or(text).split('.').collect();
+    parts.len() <= 4 && parts.iter().all(|p| (1..=3).contains(&p.len()) && p.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// The blocks that are a `marker`, each with the block that starts nearest after it on its line, within
+/// `reach` times its size. One that isn't `anywhere` a marker is one only when it opens its line.
+fn markers(blocks: &[Block], reach: f64, marker: impl Fn(&Block) -> bool, anywhere: impl Fn(&Block) -> bool) -> Vec<(usize, usize)> {
     let mut by_start: Vec<(f64, usize)> = blocks.iter().enumerate().map(|(i, b)| (b.rect[0], i)).collect();
     by_start.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut budget = BULLET_BUDGET;
     let mut out = Vec::new();
-    for (ai, a) in blocks.iter().enumerate().filter(|(_, b)| is_bullet(b)) {
-        // The text may start a point inside the bullet's box, as a run that continues another can.
+    for (ai, a) in blocks.iter().enumerate().filter(|(_, b)| marker(b)) {
+        // The text may start a point inside the marker's box, as a run that continues another can.
         let k = by_start.partition_point(|(x, _)| *x < a.rect[2] - 1.0);
         let text = by_start
             .get(k..)
             .unwrap_or_default()
             .iter()
-            .take_while(|(x, _)| *x <= a.rect[2] + BULLET_GAP * a.size)
+            .take_while(|(x, _)| *x <= a.rect[2] + reach * a.size)
             .take_while(|_| step(&mut budget))
             .filter(|(_, bi)| *bi != ai)
             .filter_map(|(_, bi)| blocks.get(*bi).map(|b| (*bi, b)))
-            .find(|(_, b)| on_one_line(a.rect, b.rect) && (a.rotation - b.rotation).abs() <= 0.1 && !is_bullet(b))
-            .map(|(bi, _)| bi);
-        let Some(text) = text else { continue };
-        let dash = a.text.trim().chars().next().is_some_and(|c| DASHES.contains(&c));
-        if !dash || opens_line(ai, blocks, &mut budget) {
-            out.push((ai, text));
+            .find(|(_, b)| on_one_line(a.rect, b.rect) && (a.rotation - b.rotation).abs() <= 0.1 && !is_bullet(b));
+        let Some((bi, _)) = text else { continue };
+        if anywhere(a) || opens_line(ai, blocks, &mut budget) {
+            out.push((ai, bi));
         }
     }
     out

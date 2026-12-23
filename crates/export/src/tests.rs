@@ -1522,6 +1522,24 @@ fn a_bulleted_list_is_paragraphs_not_a_table() {
     }
 }
 
+/// The number of a heading stands on the heading's line, not on one of its own, though the page sets it
+/// a wide space before. A number further off, or of another size, is something else.
+#[test]
+fn a_heading_keeps_its_number_on_its_line() {
+    let big = |text: &str, x0: f64, x1: f64, y: f64| Block { size: 14.0, ..line(text, x0, x1, y) };
+    let blocks = vec![
+        big("2.1", 72.0, 90.0, 700.0),
+        big("方法", 104.0, 132.0, 700.0),
+        line("Text of the section, long enough to be the body.", 72.0, 400.0, 670.0),
+        line("7", 72.0, 78.0, 640.0),
+        line("far away", 200.0, 260.0, 640.0),
+        line("8", 72.0, 78.0, 610.0),
+        big("large", 90.0, 130.0, 610.0),
+    ];
+    let expected = ["2.1 方法", "Text of the section, long enough to be the body.", "7", "far away", "8", "large"];
+    assert_eq!(word_texts(blocks), expected);
+}
+
 /// A dash in a table row stands for "none": it is a cell like the others, not a bullet, so the
 /// table keeps all its rows.
 #[test]

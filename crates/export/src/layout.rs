@@ -353,7 +353,12 @@ pub(crate) struct Run<'a> {
 /// nothing. Paragraphs come in the order of their first runs in `blocks`.
 pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<'a>>> {
     let skipped = |i: usize| skip.get(i).copied().unwrap_or(false);
-    let from = continued_from(blocks);
+    let mut from = continued_from(blocks);
+    for (number, text) in super::flow::numbered_lines(blocks) {
+        if let Some(slot @ None) = from.get_mut(text) {
+            *slot = Some(number);
+        }
+    }
     // Left to right. A block joins only one that starts strictly further left (in `total_cmp`'s
     // order, NaN included), so that one is visited first and has its paragraph already, and the
     // links cannot form a cycle.
