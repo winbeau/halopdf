@@ -259,7 +259,8 @@ fn problem(program: Program, errors: &str, timeout: Duration) -> OfficeProblem {
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(test)]
+#[cfg(unix)]
 mod tests {
     use std::cell::RefCell;
     use std::os::unix::fs::PermissionsExt;

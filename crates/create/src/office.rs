@@ -31,7 +31,8 @@ mod pictures;
 mod process;
 #[cfg(not(target_arch = "wasm32"))]
 mod restore;
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
 mod restore_tests;
 
 /// File extensions of the Office documents converted to PDF.
@@ -324,6 +325,10 @@ pub fn convert_office(request: &Request<'_>, follow: Follow<'_>) -> Result<Conve
     }
 }
 
+/// Makes the PDF of a document's bytes, of the kind an extension names.
+#[cfg(not(target_arch = "wasm32"))]
+type Export<'a> = &'a dyn Fn(&[u8], &str) -> Result<Vec<u8>, OfficeProblem>;
+
 /// Convert with one of Microsoft's programs. `export` makes the PDF of a document with an extension;
 /// tests put in one that was made before.
 #[cfg(not(target_arch = "wasm32"))]
@@ -331,7 +336,7 @@ fn with_microsoft(
     program: Program,
     request: &Request<'_>,
     follow: Follow<'_>,
-    export: &dyn Fn(&[u8], &str) -> Result<Vec<u8>, OfficeProblem>,
+    export: Export<'_>,
 ) -> Result<Converted, OfficeProblem> {
     let packaged = package::is_package(request.bytes);
     let (old, new) = match program {
