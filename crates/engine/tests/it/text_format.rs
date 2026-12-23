@@ -220,6 +220,7 @@ fn a_paragraph_is_set_as_picked_in_one_step() {
     let is = form(&s, 0);
     assert_eq!((is.align, is.line_spacing, is.rows, is.paragraphs), (Some(halopdf_engine::TextAlign::Left), Some(1.0), 5, 2));
     assert_eq!((form(&s, 1).rows, form(&s, 1).paragraphs, form(&s, 1).line_spacing), (1, 1, None));
+    assert_eq!((form(&s, 0).spacing, form(&s, 1).spacing), (Some(0.0), None));
 
     let whole = |s: &Session| TextPlace { range: 0..s.get(id).unwrap().text_blocks(0)[0].editor_text.len(), ..place(s, id, 0, "committee") };
     let picked = |paragraph: ParagraphPaint| Box::new(TextPaint { paragraph: Some(paragraph), picked: true, ..Default::default() });
@@ -228,6 +229,16 @@ fn a_paragraph_is_set_as_picked_in_one_step() {
     let is = baselines(&s, id);
     let steps: Vec<f64> = is.windows(2).take(4).map(|pair| (pair[0] - pair[1]).round()).collect();
     assert_eq!((steps, s.get(id).unwrap().undo_depth()), (vec![14.0, 14.0, 23.0, 14.0], 1), "{was:?}, {is:?}");
+    assert_eq!(form(&s, 0).spacing.map(f64::round), Some(9.0));
+    // The rows closer or further apart, also with letters of several looks: the space between the paragraphs stays.
+    let word = Box::new(TextPaint { size: Some(13.0), picked: true, ..Default::default() });
+    s.apply(id, Edit::PaintText { place: place(&s, id, 0, "yearly"), paint: word }).unwrap();
+    s.apply(id, Edit::PaintText { place: whole(&s), paint: picked(ParagraphPaint { line_spacing: Some(1.5), ..Default::default() }) }).unwrap();
+    let is = baselines(&s, id);
+    let steps: Vec<f64> = is.windows(2).take(4).map(|pair| (pair[0] - pair[1]).round()).collect();
+    assert_eq!(steps, [21.0, 21.0, 30.0, 21.0], "{is:?}");
+    s.undo(id).unwrap();
+    s.undo(id).unwrap();
     assert_eq!(s.undo(id).unwrap().to_string(), "Format text");
 
     let both = ParagraphPaint { align: Some(halopdf_engine::TextAlign::Justify), line_spacing: Some(1.5), spacing: None };

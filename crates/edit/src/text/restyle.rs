@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use super::blocks::{BlockStyle, RangeStyle, TextBlock, text_blocks};
 use super::fallback::{same_base_font, strip_subset_tag, unique_font_name};
-use super::regions::{Layout, group_blocks, is_centred, source_row_step};
+use super::regions::{Layout, existing_gap, group_blocks, is_centred, source_row_step};
 use super::rewrite::{LineEdit, rewrite_block};
 use super::row_style::family_key;
 use super::{Dict, Document, EditError, Metrics, Object, TextLine, page_dict, text_lines};
@@ -267,6 +267,8 @@ pub struct ParagraphForm {
     pub rows: usize,
     /// How many paragraphs a reader sees in it, one after another.
     pub paragraphs: usize,
+    /// The space between those beside the line spacing, in points; `None` when it isn't the same between all, or there is one.
+    pub spacing: Option<f64>,
 }
 
 /// How paragraph `block` of `page` is set.
@@ -275,8 +277,19 @@ pub fn paragraph_form(doc: &Document, page: usize, block: usize) -> Result<Parag
     let set = set_out(doc, page, &paragraph).unwrap_or_default();
     let Some(block) = paragraph.block() else { return Ok(ParagraphForm::default()) };
     let layout = Layout::of(block, &paragraph.lines, page_dict(doc, page)?.crop(doc));
-    let paragraphs = 1 + layout.map_or(0, |layout| (1..block.rows.len()).filter(|row| layout.starts_paragraph(block, *row)).count());
-    Ok(ParagraphForm { align: set.align, line_spacing: set.line_spacing, rows: block.rows.len(), paragraphs })
+    let starts: Vec<usize> =
+        layout.map_or_else(Vec::new, |layout| (1..block.rows.len()).filter(|row| layout.starts_paragraph(block, *row)).collect());
+    let step = source_row_step(block, &paragraph.lines, 0.0);
+    let gaps = starts.iter().map(|row| existing_gap(block, &paragraph.lines, step, *row));
+    let (low, high) = gaps.fold((f64::INFINITY, 0.0_f64), |(low, high), gap| (low.min(gap), high.max(gap)));
+    let spacing = (high - low).abs() < 0.5;
+    Ok(ParagraphForm {
+        align: set.align,
+        line_spacing: set.line_spacing,
+        rows: block.rows.len(),
+        paragraphs: 1 + starts.len(),
+        spacing: spacing.then_some(low),
+    })
 }
 
 /// What a change of format left out, and why.

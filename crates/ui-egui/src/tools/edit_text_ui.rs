@@ -1908,10 +1908,14 @@ mod tests {
 
     /// Two paragraphs, one above the other, close enough that the reach of their edges overlaps.
     fn two_paragraphs() -> Vec<u8> {
-        let streams = [
+        page_of(&[
             "/P BMC BT /F1 12 Tf 20 160 Td (Alpha beta gamma delta epsilon zeta eta theta) Tj ET EMC",
             "/P BMC BT /F2 9 Tf 20 143 Td (Iota kappa lambda mu nu xi omicron pi rho) Tj ET EMC",
-        ];
+        ])
+    }
+
+    /// A page of 400 × 300 points showing `streams`, with Helvetica as `F1` and Times as `F2`.
+    fn page_of(streams: &[&str]) -> Vec<u8> {
         let body = streams.join("\n");
         let objs = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
@@ -2335,13 +2339,13 @@ mod tests {
         assert_eq!(text, "H2O");
     }
 
-    #[test]
-    fn value_based_line_spacing_in_style() {
-        let ed = LineEditor {
+    /// An editor open on `text`, with nothing changed.
+    fn editor_of(text: &str) -> LineEditor {
+        LineEditor {
             page: 0,
             block: 0,
-            text: "Paragraph text".to_string(),
-            original: "Paragraph text".to_string(),
+            text: text.to_owned(),
+            original: text.to_owned(),
             rect: egui::Rect::ZERO,
             source_rect: [0.0; 4],
             max_width: 100.0,
@@ -2364,10 +2368,44 @@ mod tests {
             focus: true,
             look: halopdf_engine::AddedText::default(),
             look0: halopdf_engine::AddedText::default(),
-            extras: Extras { line_spacing: 1.33, underline: true, ..Default::default() },
+            extras: Extras::default(),
             extras0: Extras::default(),
-            history: TypingHistory::new(Typed::of("Paragraph text".into(), None, Vec::new())),
+            history: TypingHistory::new(Typed::of(text.into(), None, Vec::new())),
+        }
+    }
+
+    /// Words typed into the first of two paragraphs wrap it once more. All rows below go down by one, and the space between
+    /// the paragraphs stays between them.
+    #[test]
+    fn a_draft_keeps_the_space_between_its_paragraphs() {
+        let rows = [(180, "The committee met on Monday to read the"), (166, "report of the year."), (144, "Then it was decided to read it again"), (130, "on Tuesday.")];
+        let streams = rows.map(|(y, row)| format!("BT /F1 14 Tf 20 {y} Td ({row}) Tj ET"));
+        let mut session = halopdf_engine::Session::new();
+        let bytes = std::sync::Arc::new(page_of(&streams.each_ref().map(String::as_str)));
+        let id = session.open("rows.pdf", None, bytes, None).unwrap();
+        let (block, lines) = (session.get(id).unwrap().text_blocks(0).remove(0), session.get(id).unwrap().text_lines(0));
+        assert_eq!(block.rows.len(), 4, "{block:?}");
+        let mut h = egui_kittest::Harness::new_ui(|_| {});
+        crate::fonts::ui_fonts(crate::i18n::Lang::EN).install(&h.ctx);
+        h.run_steps(2);
+        let mut ed = editor_of(&block.editor_text);
+        ed.look = look_of(&block);
+        ed.look0 = ed.look.clone();
+        let width = (block.rect[2] - block.rect[0]) as f32 + 2.0;
+        ed.source = Some((block, lines));
+        let steps = |ed: &LineEditor| -> Vec<f32> {
+            let galley = editor_galley(&h.ctx, ed, &Default::default(), &ed.text, 1.0, width);
+            galley.rows.windows(2).map(|pair| (pair[1].pos.y - pair[0].pos.y).round()).collect()
         };
+        assert_eq!(steps(&ed), [14.0, 22.0, 14.0]);
+        ed.text = ed.text.replace("Monday", "Monday and on Friday");
+        assert_eq!(steps(&ed), [14.0, 14.0, 22.0, 14.0]);
+    }
+
+    #[test]
+    fn value_based_line_spacing_in_style() {
+        let mut ed = editor_of("Paragraph text");
+        ed.extras = Extras { line_spacing: 1.33, underline: true, ..Default::default() };
         let style = ed.style();
         assert_eq!(style.line_spacing, Some(1.33));
         assert_eq!(style.underline, Some(true));

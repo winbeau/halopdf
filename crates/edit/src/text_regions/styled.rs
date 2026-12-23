@@ -1761,7 +1761,8 @@ impl<'a> RowSpacing<'a> {
                 _ => baseline -= paragraph.unwrap_or(0.0),
             }
         } else {
-            baseline -= paragraph.unwrap_or(0.0);
+            // A paragraph the page tells of keeps the space it had above it, unless another was asked for.
+            baseline -= paragraph.unwrap_or(if told && !self.set { existing } else { 0.0 });
         }
         self.previous = Some(baseline);
         (baseline, anchor.or_else(|| self.run_of(row_index)).unwrap_or(self.first))

@@ -229,9 +229,10 @@ pub(super) fn editor_job(
                 italics: look.italic && !embedded,
                 ..Default::default()
             };
+            let regular = halopdf_engine::AddedText { bold: false, ..look.clone() };
             for (part, own) in ed.parts(&range) {
                 let format = own.map_or_else(|| format.clone(), |own| typed_format(&format, own, (&look, line.italic), faces, scale * narrow));
-                job.append(text.get(part).unwrap_or_default(), 0.0, format);
+                append_drawn(ctx, &mut job, text.get(part).unwrap_or_default(), &format, &editor_font(&regular, format.font_id.size));
             }
         }
     } else {
@@ -247,6 +248,24 @@ pub(super) fn editor_job(
         );
     }
     job
+}
+
+/// Adds `text` to `job` as `format` says, but the letters its face has no glyph of in `stand_in`: the font program of a page
+/// often has only the letters the page uses, and one it lacks would be typed and not be seen.
+fn append_drawn(ctx: &egui::Context, job: &mut egui::text::LayoutJob, text: &str, format: &egui::TextFormat, stand_in: &FontId) {
+    let drawn = |c: char| c.is_whitespace() || c.is_control() || ctx.fonts_mut(|fonts| fonts.has_glyph(&format.font_id, c));
+    let mut rest = text;
+    while let Some(own) = rest.chars().next().map(drawn) {
+        let end = rest.char_indices().find(|(_, c)| drawn(*c) != own).map_or(rest.len(), |(at, _)| at);
+        let (piece, after) = rest.split_at_checked(end).unwrap_or((rest, ""));
+        let font_id = if own { format.font_id.clone() } else { stand_in.clone() };
+        job.append(piece, 0.0, egui::TextFormat { font_id, ..format.clone() });
+        rest = after;
+    }
+    // Nothing at all still has a row, of this height.
+    if text.is_empty() {
+        job.append(text, 0.0, format.clone());
+    }
 }
 
 /// How letters typed in the look `own` are drawn among others that are drawn as `format` says, in `beside`: the look of those,
@@ -326,20 +345,35 @@ pub(super) fn editor_galley(
     // Which line of the text (between `\n`s) each row is on: rows aligned on their own go where
     // the rewrite will put them, in the paragraph's width.
     let mut line = 0usize;
+    // While the text has the lines it had, each stays with its row of the page, and what the wrapping adds to one moves those
+    // below down: the space between two paragraphs stays between them.
+    let kept = text.split('\n').count() == sources.len();
+    let (mut wrapped, mut begins) = (0usize, true);
     for (index, placed) in g.rows.iter_mut().enumerate() {
         let own = ed.look.aligns.get(line).copied().flatten();
+        let source = sources.get(if kept { line } else { index }).copied();
+        let below = sources.get(line.saturating_add(1)).map(|(_, rect)| rect[0]);
+        wrapped = wrapped.saturating_add(usize::from(!begins));
+        let goes_on = !std::mem::replace(&mut begins, placed.ends_with_newline);
         if placed.ends_with_newline {
             line = line.saturating_add(1);
         }
         let (last_baseline, last_rect) = sources.last().copied().unwrap_or((first_baseline, first_rect));
-        let (baseline, source_rect) = sources
-            .get(index)
-            .copied()
-            .unwrap_or((last_baseline - index.saturating_add(1).saturating_sub(sources.len()) as f64 * leading, last_rect));
+        let beyond = index.saturating_add(1).saturating_sub(sources.len());
+        let (own_baseline, mut source_rect) = source.unwrap_or((last_baseline, last_rect));
+        let baseline = match source {
+            Some(_) if kept => own_baseline - wrapped as f64 * leading,
+            Some(_) => own_baseline,
+            None => last_baseline - beyond as f64 * leading,
+        };
+        // The rest of a first line that is set in goes where the rows below it start.
+        if kept && goes_on {
+            source_rect[0] = below.map_or(source_rect[0], |below| below.min(source_rect[0]));
+        }
         let changed_size = ed.look.size != ed.look0.size;
         let ratio = if changed_size { ed.look.size / ed.look0.size.max(0.01) } else { 1.0 };
-        let ascent = (source_rect[3] - sources.get(index).map_or(last_baseline, |s| s.0)) as f32 * scale * ratio as f32;
-        let descent = (sources.get(index).map_or(last_baseline, |s| s.0) - source_rect[1]) as f32 * scale * ratio as f32;
+        let ascent = (source_rect[3] - own_baseline) as f32 * scale * ratio as f32;
+        let descent = (own_baseline - source_rect[1]) as f32 * scale * ratio as f32;
         let base_y = (block.rect[3] - baseline) as f32 * scale;
         let row = Arc::make_mut(&mut placed.row);
         placed.pos.y = base_y - ascent;

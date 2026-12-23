@@ -10,7 +10,7 @@
 //! `--select <words>` selects them and `--press <name>` presses a button, a sample or a row of an open menu
 //! (`--select "a word" --press Bold`), as often and in
 //! the order they are given. In the same order, `--drag <x>,<y>,<x>,<y>` drags from one place of the first page to another,
-//! `--type <text>` types, `--key left` presses an arrow key or `enter`, `escape` or `tab`, `--then <command>` runs a command,
+//! `--type <text>` types, `--key left` presses an arrow key or `enter`, `escape` or `tab` (`done` leaves the text with ⌘Enter), `--then <command>` runs a command,
 //! `--fill <name>=<text>` types over what a box of the dialog in front has, `--choose <name>=<option>` picks from a list of
 //! it, `--check <name>` presses a check box of it, `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
 //! puts a family among the recent ones. `--pull <x>,<y>,<x>,<y>` drags from one place of the window to another first. `--width N` downscales the image to N pixels wide (README screenshots). Any other
@@ -255,6 +255,12 @@ fn main() -> Result<(), String> {
             harness.event(egui::Event::Text(what.clone()));
         } else if step == "key" {
             let (name, times) = what.split_once('*').map_or((what.as_str(), 1), |(name, times)| (name, times.parse().unwrap_or(1)));
+            if name == "done" {
+                harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+                harness.run_steps(6);
+                settle(&mut harness);
+                continue;
+            }
             let key = match name {
                 "left" => egui::Key::ArrowLeft,
                 "right" => egui::Key::ArrowRight,

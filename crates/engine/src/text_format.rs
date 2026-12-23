@@ -208,7 +208,8 @@ impl FormatPreview {
                 // All of it where its letters stay large enough to look at.
                 let (across, down) = (0.94 * wide / (own[2] - own[0]).max(1.0), 0.9 * high / (own[3] - own[1]).max(1.0));
                 let scale = across.min(down.max(0.6)).clamp(0.3, 1.4);
-                let (w, h) = (wide / scale, high / scale);
+                // Not what is below it, which would only be cut off.
+                let (w, h) = (wide / scale, (high / scale).min(own[3] - own[1]));
                 Some(([around((own[0], own[2]), w), around((own[1], own[3]), h), w, h], scale))
             }
             PictureOf::Area(area) => {

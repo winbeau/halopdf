@@ -51,7 +51,7 @@ pub(crate) fn open(app: &mut HaloPdfApp) {
             let draft = Paragraph {
                 align: Some(ed.look.align),
                 line_spacing: set(ed.extras.line_spacing).or(ed.form.line_spacing.map(hundredths)),
-                spacing: set(ed.extras.paragraph_spacing),
+                spacing: set(ed.extras.paragraph_spacing).or(ed.form.spacing.map(|points| (points * 10.0).round() / 10.0)),
                 char_spacing: letters.char_spacing,
                 scale: letters.scale,
             };

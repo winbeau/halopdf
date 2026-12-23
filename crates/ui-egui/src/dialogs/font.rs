@@ -12,7 +12,7 @@ use craft::ui::form::{Field, FieldGroup};
 use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::pickers::{ComboBox, Select};
-use craft::ui::runtime::env::UnitKind;
+use craft::ui::runtime::env::{Label, UnitKind};
 use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::text::NumberField;
 use halopdf_engine::TextPaint;
@@ -226,7 +226,7 @@ fn effects(ui: &mut egui::Ui, draft: &mut Draft, off: &[(FormatControl, &'static
         for (key, name, value, reason) in all {
             let check = off_for(Checkbox::new(Bind::given(mixed(value))), name, reason);
             let after = SideLabel::new().layout(FieldLayout::After);
-            let Some(on) = cx.labelled(ui, key, name, after, check).events.committed().copied() else { continue };
+            let Some(on) = cx.labelled(ui, key, Label::from(name), after, check).events.committed().copied() else { continue };
             match key {
                 "underline" => draft.underline = Some(on),
                 "strike" => draft.strike = Some(on),

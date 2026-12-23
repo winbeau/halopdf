@@ -1,10 +1,12 @@
 //! What is picked with nothing selected is for the letters typed next, as in Word, and the Font and Paragraph dialogs change
 //! what is touched in them and nothing else, as one step.
 
+use std::sync::Arc;
+
 use egui::accesskit::{Role, Toggled};
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT, Queryable};
-use halopdf_engine::Decor;
+use halopdf_engine::{BlockStyle, Decor, Edit, FontSource, LetterFonts, RangeStyle};
 
 use crate::support::{AppHarness as _, shown_notice, wait_until};
 use crate::text_format::{
@@ -56,6 +58,29 @@ fn bold_at_a_caret_is_for_what_is_typed_next() {
         assert!(h.execute("edit.undo"));
         h.run_steps(4);
         assert_eq!(runs(&h, 0), was, "and taken back in one");
+    }
+}
+
+/// The font program of a page often has only the letters the page uses. One it lacks is seen while it is typed as well, and is
+/// on the page afterwards. (The harness stops at a letter that nothing can draw.)
+#[test]
+fn letters_the_font_of_the_page_lacks_are_seen_while_typed() {
+    for bold in [false, true] {
+        let mut h = harness();
+        let id = h.state().views[0].id;
+        let inter = FontSource::File(Arc::new(halopdf_fonts::INTER_REGULAR.to_vec()));
+        let range = RangeStyle { range: 0..PLAIN.len(), fonts: LetterFonts::all(inter), ..Default::default() };
+        let style = BlockStyle { ranges: vec![range], size: None, ..Default::default() };
+        h.state_mut().session.apply(id, Edit::EditTextBlock { page: 0, block: 0, text: PLAIN.into(), style }).unwrap();
+        h.run_steps(4);
+        caret_before(&mut h, PLAIN_AT, "words");
+        if bold {
+            press(&mut h, "Bold");
+        }
+        type_text(&mut h, "Zq快");
+        h.run_steps(6);
+        key(&mut h, CMD, Key::Enter);
+        assert_eq!(page_text(&h, 0), PLAIN.replace("words", "Zq快words"), "bold: {bold}");
     }
 }
 
