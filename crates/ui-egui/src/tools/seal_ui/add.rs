@@ -23,8 +23,8 @@ const PAPER: &str = "paper";
 const STRENGTH: &str = "strength";
 const ONE_INK: &str = "one_ink";
 const WIDTH: &str = "width";
-/// The side of the preview picture in pixels.
-const PREVIEW: usize = 720;
+/// The preview picture in pixels, of the shape of the dialog's preview pane.
+const PREVIEW: (usize, usize) = (720, 960);
 
 /// What a job brings back.
 enum Answer {
@@ -235,11 +235,12 @@ impl Adding {
         dialog.set_notes(notes);
         if self.shown != at {
             self.shown = at;
-            let mut sheet = Sheet::new(PREVIEW, PREVIEW);
+            let mut sheet = Sheet::new(PREVIEW.0, PREVIEW.1);
             sheet.squares(24);
-            let k = (PREVIEW as f64 - 40.0) / f64::from(picture.width().max(picture.height()));
+            let (across, down) = (PREVIEW.0 as f64, PREVIEW.1 as f64);
+            let k = ((across - 40.0) / f64::from(picture.width())).min((down - 40.0) / f64::from(picture.height()));
             let (w, h) = (f64::from(picture.width()) * k, f64::from(picture.height()) * k);
-            let (x, y) = ((PREVIEW as f64 - w) / 2.0, (PREVIEW as f64 - h) / 2.0);
+            let (x, y) = ((across - w) / 2.0, (down - h) / 2.0);
             sheet.mark([x, y, x + w, y + h], picture, (0, picture.width()));
             self.texture = Some(ctx.load_texture("seal-preview", sheet.into_image(), egui::TextureOptions::LINEAR));
         }

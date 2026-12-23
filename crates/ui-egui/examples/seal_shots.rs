@@ -109,6 +109,8 @@ fn main() -> Result<(), String> {
         app
     });
     h.run_steps(5);
+    // The whole page, so that every place of it is on screen.
+    run(&mut h, "view.zoom.page_level")?;
     settle(&mut h);
     let ctx = h.ctx.clone();
     let name = Path::new(photo).file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
