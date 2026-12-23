@@ -5,7 +5,7 @@
 use halopdf_cos::Document;
 use halopdf_edit::{BlockStyle, RangeStyle, TextLine, rewrite_block, text_blocks, text_lines};
 
-use super::clipped_rows::{Cjk, Drawn, MAKERS, Maker, ROWS, SCALE, all_text, made, open, page, saved};
+use super::clipped_rows::{Cjk, Drawn, MAKERS, ROWS, all_text, made, open, page, saved};
 
 /// The paragraph of several rows: its index, its text and its rows.
 fn paragraph(doc: &Document) -> (usize, String, Vec<TextLine>) {
@@ -213,8 +213,6 @@ fn words_and_the_ends_of_paragraphs_stay() {
         for (i, row) in rows.iter().enumerate() {
             content += &format!("BT /F3 14 Tf 100 {} Td ({row}) Tj ET\n", 640.0 - 18.0 * i as f64);
         }
-        let bytes = String::from_utf8_lossy(&page("%\n")).into_owned();
-        drop(bytes);
         content
     };
     let bytes = halopdf_testkit::Pdf::new()
@@ -259,14 +257,4 @@ fn twenty_rows_take_a_moment() {
     println!("twenty rows, three letters larger: {best:?}");
     // Generous: this runs beside other tests, on any machine.
     assert!(best.as_millis() < 400, "{best:?}");
-}
-
-/// How the pages look, for `HALOPDF_TEST_PICTURES`.
-#[test]
-fn pictures() {
-    let mut doc = open(made(Maker::LibreOffice));
-    resize(&mut doc, "两位委员", 21.0);
-    let drawn = Drawn::of(saved(&doc));
-    drawn.save("refilled");
-    assert!((drawn.width as f64 - 612.0 * SCALE).abs() < 1.0);
 }

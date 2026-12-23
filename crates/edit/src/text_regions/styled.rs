@@ -390,10 +390,8 @@ impl CharacterPreparation<'_> {
                     name.clone()
                 } else if let Some(name) = &existing_thai {
                     name.clone()
-                } else if let Some(face) = emphasis.faces.get(&index).filter(|_| !ch.is_whitespace()) {
-                    fallback.of_family(source, ch, face, chars.len())?
-                } else if let Some(glyph) = Some(index).filter(|i| emphasis.outlined.contains(i)).and_then(|_| resolver.own_glyph(source, ch)) {
-                    fallback.outlined(source, ch, &glyph, chars.len())?
+                } else if let Some(name) = fallback.emphasised(&resolver, emphasis, (source, index), ch, chars.len())? {
+                    name
                 } else if let Some(name) = resolver.encodable_font(source, &text, requested)? {
                     name
                 } else if let Some((letters, glyph)) = resolver.installed(source, ch) {
@@ -551,6 +549,26 @@ impl FallbackBuilder {
             group.installed = true;
         }
         self.add(index, ch, position, |_| Ok((glyph_path(glyph), glyph.width)))
+    }
+
+    /// Takes the glyph for `ch`, at `position` of the text, of run `index`, which is set as `source`, where bold or italic letters
+    /// are drawn for it. `None` where they aren't.
+    fn emphasised(
+        &mut self,
+        resolver: &FontResolver<'_>,
+        emphasis: &Emphasis,
+        (source, index): (&TextLine, usize),
+        ch: char,
+        position: usize,
+    ) -> Result<Option<String>, EditError> {
+        if ch.is_whitespace() {
+            return Ok(None);
+        }
+        if let Some(face) = emphasis.faces.get(&index) {
+            return self.of_family(source, ch, face, position).map(Some);
+        }
+        let glyph = if emphasis.outlined.contains(&index) { resolver.own_glyph(source, ch) } else { None };
+        glyph.map(|glyph| self.outlined(source, ch, &glyph, position)).transpose()
     }
 
     /// Takes the glyph of `face`, an installed face of the family of `source`, for the character `ch` at `position`.
