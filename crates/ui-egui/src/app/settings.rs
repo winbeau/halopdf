@@ -68,6 +68,10 @@ pub struct Print {
     pub binding: Option<String>,
     pub as_image: Option<bool>,
     pub dpi: Option<f64>,
+    /// JSON text: the settings kept under a name.
+    pub presets: Option<String>,
+    /// The groups of the Print dialog that are open.
+    pub open_groups: Option<Vec<String>>,
 }
 
 impl Print {
@@ -85,6 +89,8 @@ pub struct Behavior {
     /// Esc leaves full screen (off leaves it to ⌃⌘F / Ctrl+L only).
     pub full_screen_escape_exits: Option<bool>,
     pub units: Option<crate::units::Unit>,
+    /// Absent in settings from before the choice existed.
+    pub units_follow_system: Option<bool>,
     pub show_page_boxes: Option<bool>,
     pub always_default_view: Option<bool>,
     pub show_form_field_reminder: Option<bool>,
@@ -621,6 +627,8 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             binding: r.string("binding"),
             as_image: r.bool("as_image"),
             dpi: r.f64("dpi"),
+            presets: r.text("presets"),
+            open_groups: r.list("open_groups"),
         }
     };
 
@@ -631,6 +639,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             full_screen_fill: r.bool("full_screen_fill"),
             full_screen_escape_exits: r.bool("full_screen_escape_exits"),
             units: r.typed("units"),
+            units_follow_system: r.bool("units_follow_system"),
             show_page_boxes: r.bool("show_page_boxes"),
             always_default_view: r.bool("always_default_view"),
             show_form_field_reminder: r.bool("show_form_field_reminder"),

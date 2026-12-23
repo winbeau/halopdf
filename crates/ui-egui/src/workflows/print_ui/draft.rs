@@ -1,3 +1,5 @@
+use super::groups::Group;
+use super::presets::Preset;
 use super::setups::{self, PrinterSetup};
 use super::{Binding, BookletSubset, Content, Layout, Orientation, PageOrder, SizeMode, Subset, print, spool};
 use halopdf_engine::print::PAPERS;
@@ -6,6 +8,9 @@ use halopdf_engine::print::PAPERS;
 pub enum Which {
     All,
     Current,
+    /// From one page to another, counted as the pager counts them (`PrintDraft::first_page`, `last_page`).
+    Span,
+    /// Typed: page labels or numbers, with ranges.
     Range,
     /// The pages picked in the Pages panel or the organize grid when the dialog opened.
     Selected,
@@ -43,6 +48,9 @@ pub struct PrintDraft {
     /// `None` = the printer's own default (its Properties), as Acrobat does.
     pub duplex: Option<spool::Duplex>,
     pub which: Which,
+    /// The first and the last page of [`Which::Span`], counted from 1.
+    pub first_page: usize,
+    pub last_page: usize,
     pub range: String,
     /// The pages `Which::Selected` prints (0-based, in page order); empty when none were picked.
     pub selected: Vec<usize>,
@@ -110,6 +118,12 @@ pub struct PrintDraft {
     /// Whether each printer's driver takes two-sided settings, as read in the background for
     /// the printer picked (see [`TwoSidedSource`](super::TwoSidedSource)); `None` when it couldn't be read.
     pub two_sided: std::collections::BTreeMap<String, Option<bool>>,
+    /// The settings kept under a name of their own, in the order of their names.
+    pub presets: Vec<Preset>,
+    /// The name being typed for a new preset of these settings.
+    pub preset_name: Option<String>,
+    /// The groups of the dialog that are open; kept across restarts.
+    pub open_groups: Vec<Group>,
     /// The paper, sizing and two-sided choice each printer was last printed with, the printer
     /// printed to last first; kept across restarts (#2001).
     pub setups: Vec<(String, PrinterSetup)>,
@@ -126,6 +140,8 @@ impl Default for PrintDraft {
             grayscale: false,
             duplex: None,
             which: Which::All,
+            first_page: 1,
+            last_page: 1,
             range: String::new(),
             selected: Vec::new(),
             area: None,
@@ -169,6 +185,9 @@ impl Default for PrintDraft {
             driver_options_loading: None,
             papers_loading: None,
             two_sided: Default::default(),
+            presets: Vec::new(),
+            preset_name: None,
+            open_groups: vec![Group::Pages],
             setups: Vec::new(),
         }
     }
@@ -473,7 +492,7 @@ impl PrintDraft {
             return Err("Cut and stack needs Two-sided: Off. Print single-sided sheets.".into());
         }
         let range = match self.which {
-            Which::All | Which::Selected | Which::Current | Which::Area => None,
+            Which::All | Which::Selected | Which::Current | Which::Span | Which::Area => None,
             Which::Range => Some(self.range.clone()),
         };
         // Selected and Current are positions, not a typed range: a range would read numbers as
@@ -481,6 +500,7 @@ impl PrintDraft {
         let pages = match self.which {
             Which::Selected => print::select_listed(count, &self.selected, self.subset, self.reverse),
             Which::Current => print::select_listed(count, &[self.current_page], self.subset, self.reverse),
+            Which::Span => print::select_listed(count, &self.span(count)?, self.subset, self.reverse),
             Which::All | Which::Range | Which::Area => print::select_pages(count, range.as_deref(), labels, self.subset, self.reverse),
         }
         // What the person got wrong about what to print is said in their language: the engine hands
@@ -515,6 +535,24 @@ impl PrintDraft {
             crops: self.crops.clone(),
             area: None,
         })
+    }
+
+    /// The pages of [`Which::Span`] (0-based), of a document of `count` pages.
+    fn span(&self, count: usize) -> Result<Vec<usize>, String> {
+        if self.first_page > self.last_page {
+            return Err(tl!("The first page comes after the last one.").to_string());
+        }
+        // A page past the end on its own: the engine refuses the choice and names that page.
+        if self.last_page > count {
+            return Ok(vec![self.last_page - 1]);
+        }
+        Ok((self.first_page.max(1) - 1..self.last_page).collect())
+    }
+
+    /// Whether what stops this draft from printing is the choice of pages, not the layout.
+    pub(super) fn pages_at_fault(&self, count: usize, labels: &[String]) -> bool {
+        let pages_only = PrintDraft { handling: Handling::Size, ..self.clone() };
+        pages_only.settings(count, labels).is_err()
     }
 
     /// Print as image: pictures at the chosen resolution, grey when grayscale is asked for.

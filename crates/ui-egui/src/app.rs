@@ -317,6 +317,7 @@ impl HaloPdfApp {
             show_form_field_reminder: true,
             highlight_fields: true,
             units: Default::default(),
+            units_follow_system: true,
             show_page_boxes: false,
             blank_paper: crate::paper::Paper::system(),
             mode_override: None,
@@ -342,7 +343,6 @@ impl HaloPdfApp {
             hotbar: Default::default(),
             // A fresh install follows the desktop's appearance (#1248); saved settings override.
             theme_preference: craft::theme::ModeChoice::System,
-            suite: craft::theme_store::SuiteClient::memory(),
             reading_colors: Default::default(),
             show_page_edge_shadows: true,
             show_rulers: false,
@@ -372,6 +372,7 @@ impl HaloPdfApp {
             default_paper_source: None,
             printer_papers_source: None,
             spooler: None,
+            preview_opener: None,
             two_sided_source: None,
             palette_open: false,
             all_tools_expanded: false,

@@ -1,5 +1,6 @@
 use super::settings::{self, HaloPdfSettings};
 use super::{HaloPdfApp, RedactPrefs, Session, actions_ui, canvas, combine_ui, fill_sign, i18n, print_paper, print_ui, stamps_ui, ui_scale};
+use crate::units::Unit;
 use craft::theme::ModeChoice;
 use craft::window::policy::TitleBarPref;
 use halopdf_engine::print::names as print_names;
@@ -72,29 +73,16 @@ impl HaloPdfApp {
         self.theme_preference = preference;
     }
 
+    /// Sets Preferences ▸ Units: the unit picked, or with `None` the one the system's region measures in.
+    pub fn set_units(&mut self, picked: Option<Unit>) {
+        self.units_follow_system = picked.is_none();
+        self.units = picked.unwrap_or_else(Unit::system);
+    }
+
     /// Sets Preferences ▸ Animation effects; the next frame's [`Self::root_env`] carries it and
     /// the next [`Self::save_settings`] keeps it.
     pub fn set_motion(&mut self, motion: craft::theme::MotionChoice) {
         self.animation_effects = motion;
-    }
-
-    /// The suite as Preferences ▸ Appearance shows it: the app's own mode and motion over the
-    /// in-memory suite's themes.
-    pub(crate) fn suite_view(&self) -> craft::theme_store::SuiteView {
-        let mut view = self.suite.view();
-        view.shown.mode = Some(self.theme_preference);
-        view.shown.motion = Some(self.animation_effects);
-        view
-    }
-
-    /// Applies what the Appearance page changed to the app's own settings.
-    pub(crate) fn apply_selection(&mut self, change: craft::theme_store::SelectionChange) {
-        if let Some(mode) = change.mode {
-            self.set_theme_preference(mode);
-        }
-        if let Some(motion) = change.motion {
-            self.set_motion(motion);
-        }
     }
 
     /// Hands the preferences to the settings store and writes them if they changed. A write that
@@ -173,12 +161,15 @@ impl HaloPdfApp {
             binding: Some(print_names::binding(d.binding).to_string()),
             as_image: Some(d.as_image),
             dpi: Some(d.dpi),
+            presets: json_text(&print_ui::presets_to_json(&d.presets)),
+            open_groups: Some(d.open_groups.iter().map(|group| group.id().to_owned()).collect()),
         };
         let behavior = settings::Behavior {
             default_page_gaps: Some(self.view_defaults.page_gaps),
             full_screen_fill: Some(self.full_screen_fill),
             full_screen_escape_exits: Some(self.full_screen_escape_exits),
             units: Some(self.units),
+            units_follow_system: Some(self.units_follow_system),
             show_page_boxes: Some(self.show_page_boxes),
             always_default_view: Some(self.always_default_view),
             show_form_field_reminder: Some(self.show_form_field_reminder),
@@ -468,6 +459,12 @@ impl HaloPdfApp {
         if let Some(dpi) = p.dpi.filter(|d| print_ui::IMAGE_DPI.contains(d)) {
             draft.dpi = dpi;
         }
+        if let Some(presets) = parsed(&p.presets).and_then(|v| print_ui::presets_from_json(&v)) {
+            draft.presets = presets;
+        }
+        if let Some(groups) = &p.open_groups {
+            draft.open_groups = print_ui::Group::ALL.into_iter().filter(|group| groups.iter().any(|id| id == group.id())).collect();
+        }
     }
 
     /// Switches for reopening, window chrome and file watching.
@@ -482,7 +479,9 @@ impl HaloPdfApp {
             self.full_screen_escape_exits = exits;
         }
         if let Some(units) = b.units {
-            self.units = units;
+            // Before the choice existed, the region's unit was saved as a picked one is: a saved unit that is the region's
+            // is taken for it, and any other stays.
+            self.set_units((!b.units_follow_system.unwrap_or(units == Unit::system())).then_some(units));
         }
         if let Some(on) = b.show_page_boxes {
             self.show_page_boxes = on;

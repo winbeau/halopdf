@@ -27,39 +27,33 @@ pub(super) struct SheetInput<'a> {
     pub sizes: &'a [(f64, f64)],
     /// The document's page labels.
     pub labels: &'a [String],
-    /// What the draft says to print, or why it can't.
-    pub settings: &'a Result<print::Settings, String>,
     /// The laid-out sheets.
     pub sheets: &'a [Sheet],
-    /// Creep within its field's range was still too much for the booklet.
-    pub too_much_creep: bool,
     /// The page box the preview drew last pass, in physical pixels; `None` before it is drawn.
     pub paper_px: Option<[u32; 2]>,
 }
 
 /// The preview for the sheet `d.sheet` of `sheets`, and the pager under it.
 ///
-/// `settings` is what the draft says to print; its error, or the creep being too much, replaces the sheet with a
-/// message. Pages on the shown sheet are asked for first, the neighbours' after.
+/// `why_not` is what stops the job when the dialog says it nowhere else: it stands in the sheet's place, as an empty
+/// sheet does when the dialog says it beside the settings to blame. Pages on the shown sheet are asked for first, the
+/// neighbours' after.
 pub(super) fn build(
     input: SheetInput<'_>,
+    why_not: Option<&str>,
     thumbs: &Thumbnails<PrintPage>,
     source: &dyn ThumbSource<PrintPage>,
     ctx: &egui::Context,
 ) -> (PrintSheet, Option<PanePager>) {
-    let SheetInput { d, sizes: _, labels: _, settings, sheets, too_much_creep, paper_px: _ } = input;
+    let SheetInput { d, sizes: _, labels: _, sheets, paper_px: _ } = input;
     let count = sheets.len();
-    let pager = PanePager { shown: d.sheet + 1, count, shown_label: None, back: d.sheet > 0, next: d.sheet + 1 < count, unit: PagerUnit::Sheet };
+    let shown = if count == 0 { 0 } else { d.sheet + 1 };
+    let pager = PanePager { shown, count, shown_label: None, back: d.sheet > 0, next: d.sheet + 1 < count, unit: PagerUnit::Sheet };
     let paper = vec2(d.paper_size().0 as f32, d.paper_size().1 as f32);
-    let sheet = match (settings, sheets.get(d.sheet)) {
-        (Err(e), _) => PrintSheet::message(paper, lbl(tl!(e.as_str())), Label::default()),
-        (Ok(_), None) if too_much_creep => PrintSheet::message(
-            paper,
-            lbl(tl!("The creep moves the innermost sheet's pages too far for this many pages. Reduce Creep.")),
-            Label::default(),
-        ),
-        (Ok(_), None) => PrintSheet::message(paper, lbl(tl!("No sheets")), Label::default()),
-        (Ok(_), Some(shown)) => shown_sheet(input, shown, thumbs, source, ctx),
+    let sheet = match (why_not, sheets.get(d.sheet)) {
+        (Some(why), _) => PrintSheet::message(paper, lbl(why), Label::default()),
+        (None, None) => PrintSheet::pages(paper, Vec::new(), Label::default()),
+        (None, Some(shown)) => shown_sheet(input, shown, thumbs, source, ctx),
     };
     (sheet, Some(pager))
 }

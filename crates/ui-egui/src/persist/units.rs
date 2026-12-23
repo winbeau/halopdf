@@ -52,8 +52,8 @@ impl Unit {
     }
 
     /// The unit the system's region measures in: inches in the United States, Liberia and
-    /// Myanmar, millimetres everywhere else; inches when the region can't be told. Used on first
-    /// start, before the user picks one in Preferences.
+    /// Myanmar, millimetres everywhere else; inches when the region can't be told. What Preferences ▸ Units
+    /// follows until the user picks one.
     pub fn system() -> Unit {
         match craft::i18n::Region::system().measurement {
             craft::i18n::Measurement::Us => Unit::Inches,
