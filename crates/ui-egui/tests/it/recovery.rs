@@ -228,8 +228,12 @@ fn applying_redactions_replaces_the_recovery_snapshot_at_once() {
     h.run_steps(3);
     h.execute("redact.apply");
     h.run_steps(2);
+    // The question is there at once; it can be answered when what the marks remove is known.
+    let apply = |h: &Harness<'static, HaloPdfApp>| h.get_by_label("Apply").accesskit_node().is_disabled();
+    assert!(apply(&h) && h.query_by_label_contains("Checking what the marks remove").is_some());
     settle(&mut h, &rig, "finding out what the marks remove", |app| app.knows_redaction_losses());
     h.step();
+    assert!(!apply(&h) && h.query_by_label_contains("Checking what the marks remove").is_none());
     h.get_by_label("Apply").click();
     h.run_steps(4);
     assert!(!snapshot_holds(&dir, b"Confidential"), "a recovery snapshot still holds the redacted text");

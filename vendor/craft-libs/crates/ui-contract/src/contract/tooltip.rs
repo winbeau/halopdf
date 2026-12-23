@@ -420,8 +420,8 @@ impl Component for TipText<'_> {
     fn style(cx: &StyleCx<'_>, _: TipTextStyleKey) -> TipStyle {
         let fill = StyleColor(cx.surface(SurfaceKind::Popup).fill);
         let mut metrics = cx.control().metrics();
-        // A control's least height keeps its one line clear of its edges; several lines need the room themselves.
-        let clear = cx.tokens.space.pad.segment;
+        // A control's least height keeps its one line clear of its edges; several lines need as much as at the sides.
+        let clear = metrics.padding.start;
         metrics.padding.top = metrics.padding.top.max(clear);
         metrics.padding.bottom = metrics.padding.bottom.max(clear);
         TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics }
