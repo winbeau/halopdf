@@ -285,8 +285,10 @@ fn folding_keeps_the_width_and_the_buttons_in_sight() {
         h.run_steps(6);
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1100.0, 700.0));
         assert!(screen.contains_rect(dialog_rect(&h)), "{language}: {:?}", dialog_rect(&h));
-        let cancel = if language == "en" { "Cancel" } else { "取消" };
-        assert!(screen.contains_rect(shown_button(&h, cancel).rect()), "{language}");
+        // This host has no catalog for the component library, whose words stay English.
+        for button in ["PDF", "Cancel", "Print"] {
+            assert!(screen.contains_rect(shown_button(&h, button).rect()), "{language}: {button}");
+        }
     }
 }
 
