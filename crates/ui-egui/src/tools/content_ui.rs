@@ -1219,17 +1219,21 @@ pub(crate) fn hint(ui: &mut egui::Ui) {
 
 impl crate::HaloPdfApp {
     /// Pick an image file for the active document, read it, and call `then` with its name and
-    /// bytes on the frame the answer arrives, and only if that document is still the active one.
+    /// bytes on the frame the answer arrives, and only if that document is still the active one. With `pdf` it may be a PDF,
+    /// of which the first page is placed.
     #[cfg(not(target_arch = "wasm32"))]
-    fn pick_image(&mut self, title: &str, then: impl FnOnce(&mut Self, &egui::Context, String, Vec<u8>) + 'static) {
-        let request = craft::host::PickRequest::open("image")
-            .title(title)
-            .filter(tl!("Images"), &["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx"]);
+    fn pick_image(&mut self, title: &str, pdf: bool, then: impl FnOnce(&mut Self, &egui::Context, String, Vec<u8>) + 'static) {
+        let mut kinds = halopdf_engine::PICTURE_EXTENSIONS.to_vec();
+        kinds.extend(pdf.then_some("pdf"));
+        let request = craft::host::PickRequest::open("image").title(title).filter(tl!("Images"), &kinds);
         let target = self.pick_target(self.active_ids().map(|(_, id)| id));
         self.pick_first(request, target, move |app: &mut Self, ctx: &egui::Context, path: std::path::PathBuf| match std::fs::read(&path) {
             Ok(bytes) => {
                 let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                then(app, ctx, name, bytes);
+                match halopdf_engine::ready_picture(&name, bytes) {
+                    Ok(bytes) => then(app, ctx, name, bytes),
+                    Err(e) => app.notify_error(e),
+                }
             }
             Err(e) => app.notify_fmt("Couldn't read {name}: {e}", &[("name", &path.display().to_string()), ("e", &e.to_string())]),
         });
@@ -1238,7 +1242,7 @@ impl crate::HaloPdfApp {
     /// Edit a PDF ▸ Add content ▸ Image: pick a file and place it in the middle of the current page.
     pub fn add_image_dialog(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
-        self.pick_image(tl!("Choose an image"), |app, ctx, name, bytes| app.add_image(ctx, name, bytes));
+        self.pick_image(tl!("Choose an image"), true, |app, ctx, name, bytes| app.add_image(ctx, name, bytes));
         #[cfg(target_arch = "wasm32")]
         self.notify_tr("Adding images arrives on the web with file pickers for images");
     }
@@ -1246,7 +1250,7 @@ impl crate::HaloPdfApp {
     /// Edit text & images ▸ Replace Image: pick a file to draw in a page image's place.
     pub(crate) fn replace_page_image_dialog(&mut self, page: usize, index: usize) {
         #[cfg(not(target_arch = "wasm32"))]
-        self.pick_image(tl!("Replace image"), move |app, ctx, name, bytes| {
+        self.pick_image(tl!("Replace image"), false, move |app, ctx, name, bytes| {
             app.apply_edit(
                 ctx,
                 Edit::EditPageImage { page, index, change: halopdf_engine::ImageEdit::Replace { name, bytes: std::sync::Arc::new(bytes) } },
@@ -1369,7 +1373,7 @@ impl crate::HaloPdfApp {
         {
             let name = name.to_string();
             let Some(generation) = self.session.get(id).map(|d| d.edit_generation()) else { return };
-            self.pick_image(tl!("Select Icon"), move |app, ctx, _, bytes| {
+            self.pick_image(tl!("Select Icon"), false, move |app, ctx, _, bytes| {
                 if app.session.get(id).is_none_or(|d| d.edit_generation() != generation) {
                     app.notify("The document changed while choosing the image; the picture was not applied");
                     return;
@@ -1402,7 +1406,7 @@ impl crate::HaloPdfApp {
     /// Edit image ▸ Replace: pick a file for the selected image.
     pub fn replace_image_dialog(&mut self, page: usize, index: usize) {
         #[cfg(not(target_arch = "wasm32"))]
-        self.pick_image(tl!("Replace image"), move |app, ctx, name, bytes| {
+        self.pick_image(tl!("Replace image"), false, move |app, ctx, name, bytes| {
             app.apply_edit(ctx, Edit::ReplaceImage { page, index, name, bytes: std::sync::Arc::new(bytes) });
         });
         #[cfg(target_arch = "wasm32")]
@@ -1414,18 +1418,91 @@ impl crate::HaloPdfApp {
 
     /// Place image `bytes` in the middle of the current page and select it.
     pub fn add_image(&mut self, ctx: &egui::Context, name: String, bytes: Vec<u8>) {
-        let Some((i, id)) = self.active_ids() else { return };
+        let Some((i, _)) = self.active_ids() else { return };
         let page = self.views[i].current();
-        let before_img = self.session.get(id).map_or(0, |d| d.page_images(page).len());
-        let before_added = self.session.get(id).map_or(0, |d| d.added().iter().filter(|a| a.page == page).count());
-        if self.apply_edit(ctx, Edit::AddImage { page, rect: None, name, bytes: std::sync::Arc::new(bytes) }) {
-            self.views[i].session.content.selected = Some((page, before_added));
-            self.views[i].session.content.select_added = Some((page, before_added));
-            self.views[i].session.image_selection = Some(crate::edit_text_ui::ImageSelection::at(page, before_img));
-            self.quick_tool = crate::QuickTool::EditText;
-            self.left = crate::LeftPanel::Tool("edit");
-            self.set_left_open(true);
+        self.place_picture(ctx, page, None, name, bytes);
+    }
+
+    /// Whether `files`, dropped on the window, are pictures that go on the page under them: `true` when they went there.
+    pub(crate) fn drop_pictures(&mut self, ctx: &egui::Context, files: &[craft::ui::runtime::drag::OsFile]) -> bool {
+        // While files are dragged the system tells no movement, so it is asked where the pointer is.
+        let windows = craft::ui::runtime::windows::WindowHost::of(ctx);
+        let Some(at) = windows.pointer_in(ctx.viewport_id()).or_else(|| ctx.pointer_latest_pos()) else { return false };
+        let Some((i, id)) = self.active_ids() else { return false };
+        if files.is_empty() || !files.iter().all(is_picture) || self.views.get(i).is_some_and(|v| v.organize) || self.modal_open() {
+            return false;
         }
+        let Some((view, doc)) = self.views.get(i).zip(self.session.get(id)) else { return false };
+        if !doc.allows_modification() || !view.viewport_rect().contains(at) {
+            return false;
+        }
+        let Some((page, user)) = view.session.user_point_at(view.geometry(), &doc.info, at) else { return false };
+        for (n, file) in files.iter().enumerate() {
+            let read = match (&file.bytes, &file.path) {
+                (Some(bytes), _) => Ok(bytes.to_vec()),
+                (None, Some(path)) => self.host.files().read(path).map_err(|e| e.to_string()),
+                (None, None) => Err(tl!("the file has no contents").to_string()),
+            };
+            let step = 14.0 * n as f64;
+            match (read, self.display_point(page, user)) {
+                // Several lie a little apart, so that each can be picked up.
+                (Ok(bytes), Some([x, y])) => {
+                    self.place_picture(ctx, page, Some([x + step, y - step]), file.name.clone(), bytes);
+                }
+                (Err(e), _) => self.notify_fmt("Couldn't read {name}: {e}", &[("name", &file.name), ("e", &e)]),
+                _ => {}
+            }
+        }
+        true
+    }
+
+    /// The user space point `at` of `page` as added content takes it: the page as displayed, from its bottom left corner.
+    fn display_point(&self, page: usize, at: [f64; 2]) -> Option<[f64; 2]> {
+        let (_, id) = self.active_ids()?;
+        let info = self.session.get(id)?.info.pages.get(page)?;
+        let [x, y] = info.user_to_view_f64(at[0], at[1]);
+        Some([x, f64::from(info.height) - y])
+    }
+
+    /// Puts the picture `bytes` of the file `name` on `page` and selects it, with its middle at `at` (as
+    /// [`Self::display_point`] gives it) or the middle of the page: however it came, as large as its resolution says and at
+    /// most half the page.
+    fn place_picture(&mut self, ctx: &egui::Context, page: usize, at: Option<[f64; 2]>, name: String, bytes: Vec<u8>) -> bool {
+        match halopdf_engine::ready_picture(&name, bytes) {
+            Ok(bytes) => self.place_ready_picture(ctx, page, at.map(|[x, y]| [x, y, x, y]), name, bytes),
+            Err(e) => {
+                self.notify_error(e);
+                false
+            }
+        }
+    }
+
+    fn place_ready_picture(&mut self, ctx: &egui::Context, page: usize, rect: Option<[f64; 4]>, name: String, bytes: Vec<u8>) -> bool {
+        let Some((i, id)) = self.active_ids() else { return false };
+        let before: std::collections::HashSet<_> =
+            self.session.get(id).into_iter().flat_map(|doc| doc.added()).filter(|item| item.page == page).map(|item| item.obj).collect();
+        if !self.apply_edit(ctx, Edit::AddImage { page, rect, name, bytes: std::sync::Arc::new(bytes) }) {
+            return false;
+        }
+        let selection = self.session.get(id).and_then(|doc| {
+            let mut inserted = doc.added().iter().filter(|item| item.page == page).enumerate().filter(|(_, item)| !before.contains(&item.obj));
+            let (added, item) = inserted.next()?;
+            if inserted.next().is_some() {
+                return None;
+            }
+            let AddedContent::Image(image) = &item.content else { return None };
+            let placed = doc.page_images(page).iter().rposition(|placed| placed.object == Some(image.image))?;
+            Some((added, placed))
+        });
+        if let Some(v) = self.views.get_mut(i) {
+            v.go_to_page(page);
+            v.session.content.selected = selection.map(|(added, _)| (page, added));
+            v.session.content.select_added = v.session.content.selected;
+            v.session.image_selection = selection.map(|(_, image)| crate::edit_text_ui::ImageSelection::at(page, image));
+        }
+        self.quick_tool = crate::QuickTool::EditText;
+        self.left = crate::LeftPanel::Tool("edit");
+        true
     }
 
     /// Whether there is an image on the clipboard (or, on the web, in the in-app copy) ready to
@@ -1571,57 +1648,27 @@ impl crate::HaloPdfApp {
             return false;
         };
 
-        let target_rect = if let Some(r) = rect {
-            Some(r)
-        } else if let Some(at) = at {
-            let (raw_w, raw_h) = self
-                .last_copied_image
-                .as_ref()
-                .map(|(w, h, _)| (*w as f64, *h as f64))
-                .or_else(|| {
-                    (bytes.len() <= 64_000_000 * 4).then(|| halopdf_engine::image_dimensions(&bytes)).flatten().map(|(w, h)| (w as f64, h as f64))
-                })
-                .unwrap_or((100.0, 100.0));
-            let (pw, ph) =
-                self.session.get(id).and_then(|d| d.info.pages.get(page)).map(|p| (p.width as f64, p.height as f64)).unwrap_or((612.0, 792.0));
-            let k = ((pw * 0.8) / raw_w.max(1.0)).min((ph * 0.8) / raw_h.max(1.0)).min(1.0);
-            let (w, h) = (raw_w * k, raw_h * k);
-            let Some(info) = self.session.get(id).and_then(|doc| doc.info.pages.get(page)) else { return false };
-            let view = info.user_to_view(at[0] as f32, at[1] as f32).map(f64::from);
-            // Added content uses the page's bottom-left display origin; rendered view space is y-down.
-            let center = [view[0], f64::from(info.height) - view[1]];
-            Some([center[0] - w * 0.5, center[1] - h * 0.5, center[0] + w * 0.5, center[1] + h * 0.5])
-        } else {
-            None
+        let target = match (rect, at) {
+            (Some(rect), _) => Some(rect),
+            (None, Some(at)) => match self.display_point(page, at) {
+                Some([x, y]) => Some([x, y, x, y]),
+                None => return false,
+            },
+            (None, None) => None,
         };
-
-        let added_before: std::collections::HashSet<_> =
-            self.session.get(id).into_iter().flat_map(|doc| doc.added()).filter(|item| item.page == page).map(|item| item.obj).collect();
-        if self.apply_edit(ctx, halopdf_engine::Edit::AddImage { page, rect: target_rect, name, bytes: std::sync::Arc::new(bytes) }) {
-            let selection = self.session.get(id).and_then(|doc| {
-                let mut inserted =
-                    doc.added().iter().filter(|item| item.page == page).enumerate().filter(|(_, item)| !added_before.contains(&item.obj));
-                let (added_idx, item) = inserted.next()?;
-                if inserted.next().is_some() {
-                    return None;
-                }
-                let AddedContent::Image(image) = &item.content else { return None };
-                let pasted_idx = doc.page_images(page).iter().rposition(|placed| placed.object == Some(image.image))?;
-                Some((added_idx, pasted_idx))
-            });
-            if let Some(v) = self.views.get_mut(i) {
-                v.go_to_page(page);
-                v.session.content.selected = selection.map(|(added, _)| (page, added));
-                v.session.content.select_added = v.session.content.selected;
-                v.session.image_selection = selection.map(|(_, image)| crate::edit_text_ui::ImageSelection::at(page, image));
-            }
-            self.quick_tool = crate::QuickTool::EditText;
+        if self.place_ready_picture(ctx, page, target, name, bytes) {
             self.notify_tr("Image pasted");
             true
         } else {
             false
         }
     }
+}
+
+/// Whether a dropped file is a picture by its name; a PDF is a document to open.
+fn is_picture(file: &craft::ui::runtime::drag::OsFile) -> bool {
+    let name = file.path.as_ref().map_or_else(|| file.name.clone(), |p| p.to_string_lossy().into_owned()).to_ascii_lowercase();
+    name.rsplit_once('.').is_some_and(|(_, kind)| halopdf_engine::PICTURE_EXTENSIONS.contains(&kind))
 }
 
 /// What the image tools ask for.

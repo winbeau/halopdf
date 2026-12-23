@@ -160,8 +160,12 @@ pub struct Signature {
     pub digital_ids: Option<Vec<crate::DigitalIdEntry>>,
     /// PEM text of each trusted certificate.
     pub trusted: Option<Vec<String>>,
-    /// JSON text: the custom stamps.
+    /// JSON text: the signatures kept to choose from.
+    pub kept_signatures: Option<String>,
+    /// JSON text: the custom stamps, seals among them.
     pub custom_stamps: Option<String>,
+    /// The user was told what a seal is not.
+    pub seal_told: Option<bool>,
     /// JSON text: the custom actions.
     pub actions: Option<String>,
 }

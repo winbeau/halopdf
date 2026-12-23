@@ -244,7 +244,9 @@ impl HaloPdfApp {
                 self.digital_ids.iter().filter(|e| !e.path.starts_with("keychain:") && !e.path.starts_with("windows:")).cloned().collect(),
             ),
             trusted: Some(trusted),
+            kept_signatures: json_text(&crate::seal_ui::library::encode(&self.kept_signatures)),
             custom_stamps: json_text(&stamps_ui::encode(&self.custom_stamps)),
+            seal_told: Some(self.seal_state.told),
             actions: json_text(&actions_ui::encode(&self.custom_actions)),
         };
         // PLAN: assumed app fields `dock`, `rail_side`, `recent_sort` (chrome-w13, chrome-w16)
@@ -641,6 +643,12 @@ impl HaloPdfApp {
             self.signature = slots.signature;
             self.initials = slots.initials;
         }
+        self.kept_signatures = parsed(&s.kept_signatures).map(|kept| crate::seal_ui::library::decode(&kept)).unwrap_or_default();
+        // The one in use is among those kept, also when it was made before there was a choice.
+        if let Some(signature) = self.signature.clone() {
+            self.keep_signature(signature, false);
+        }
+        self.seal_state.told = s.seal_told.unwrap_or_default();
         // An unreadable choice (a damaged image) falls back to the name.
         self.sign_graphic = s.sign_graphic.clone().unwrap_or_default();
         if let Some(ids) = &s.digital_ids {

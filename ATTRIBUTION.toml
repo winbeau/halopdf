@@ -1528,6 +1528,17 @@ usage = "Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs"
 sha256 = "b54496d2f541d32b6e34b28b36a2d92e37aaad36c2d67d1677700df42b051836"
 
 [[asset]]
+path = "assets/icons/own/seal.svg"
+title = "Toolbar icon \"own-seal\""
+author = "The HaloPDF project owner, with Claude"
+source = "AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied)"
+licence = "MIT OR Apache-2.0"
+licence_file = "assets/app-icon/LICENSE.txt"
+kind = "icon"
+usage = "Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "caa16acb74657b446447bfc34fa262d6e35256154fc74a2fc840fb90f8526f52"
+
+[[asset]]
 path = "assets/icons/own/stamp.svg"
 title = "Toolbar icon \"own-stamp\""
 author = "The HaloPDF project owner, with Claude"
@@ -3681,6 +3692,17 @@ licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs"
 sha256 = "a3fb8e823f03416e533d8366a45b65acde7a2f9115e3cb6315b857928544dafb"
+
+[[asset]]
+path = "assets/icons/own/dark/seal.svg"
+title = "Toolbar icon \"stamp\", dark theme"
+author = "The HaloPDF project owner, with Claude"
+source = "assets/icons/own/seal.svg in the colours of the dark theme"
+licence = "MIT OR Apache-2.0"
+licence_file = "assets/app-icon/LICENSE.txt"
+kind = "icon"
+usage = "Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "c242cb3bcdd18666d346d7893712b04493665491c78bd47afbf00454d45b0fc9"
 
 [[asset]]
 path = "assets/icons/own/dark/stamp.svg"

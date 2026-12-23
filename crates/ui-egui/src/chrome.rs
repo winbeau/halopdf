@@ -77,7 +77,10 @@ fn window_body(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             Some(view) => view.dropped_files = Some((usize::MAX, files)),
             None => {
                 let ctx = ui.ctx().clone();
-                app.open_dropped(&ctx, files);
+                // Pictures let go over a page go on it.
+                if !app.drop_pictures(&ctx, &files) {
+                    app.open_dropped(&ctx, files);
+                }
             }
         }
     }

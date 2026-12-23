@@ -44,7 +44,7 @@ pub(crate) use background::TextBackground;
 use draft::{ParagraphCover, ParagraphText};
 use halopdf_engine::scan_text::ScanText;
 pub use image::{CropMode, ImageAction, ImageSelection};
-pub(crate) use image::{PictureMenu, delete_picture, picture_context, picture_controls, picture_menu, picture_parts, picture_press, user_to_screen};
+pub(crate) use image::{PictureGuides, PictureMenu, delete_picture, picture_context, picture_controls, picture_menu, picture_parts, picture_press, user_to_screen};
 pub(crate) use layout::editor_font;
 #[cfg(test)]
 use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};

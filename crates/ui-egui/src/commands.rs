@@ -992,7 +992,9 @@ impl HaloPdfApp {
                     &[("tool", &crate::i18n::in_sentence(tl!(tool.label())))],
                 );
             }
-            "sign.fill.signature.remove" => self.signature = None,
+            "sign.seal" | "sign.seal.add" | "sign.seal.pages" | "sign.seal.edges" => self.run_seal_command(ctx, id),
+            "sign.kept" => self.open_library(),
+            "sign.fill.signature.remove" => self.remove_used_signature(),
             "sign.fill.initials.remove" => self.initials = None,
             "sign.fill.signature.change" | "sign.fill.initials.change" => {
                 let initials = id == "sign.fill.initials.change";

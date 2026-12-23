@@ -15,7 +15,7 @@ use crate::fill_sign::scan;
 pub(crate) fn open(app: &mut HaloPdfApp, initials: bool, editing: bool) {
     let mut draft = SignatureDraft::new(initials, &app.comment_prefs.author);
     let saved = if initials { app.initials.as_ref() } else { app.signature.as_ref() };
-    match saved {
+    match saved.filter(|_| editing || initials) {
         Some(SavedSignature::Typed(text)) => {
             draft.tab = SignatureTab::Type;
             draft.text = text.clone();
@@ -31,6 +31,7 @@ pub(crate) fn open(app: &mut HaloPdfApp, initials: bool, editing: bool) {
         None => {}
     }
     draft.editing = editing;
+    app.seal_state.changes_signature = editing;
     let tab = scan::tab(app.host.clone(), app.wake.clone());
     // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D) -> DialogId` (pdf-hub-w2).
     crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab));
@@ -43,7 +44,8 @@ pub(crate) fn finish(app: &mut HaloPdfApp, result: DialogResult<SignaturePadResu
         app.initials = Some(done.signature);
         FillTool::Initials
     } else {
-        app.signature = Some(done.signature);
+        let changes = app.seal_state.changes_signature;
+        app.keep_signature(done.signature, changes);
         FillTool::Signature
     };
     app.fill_tool = tool;
