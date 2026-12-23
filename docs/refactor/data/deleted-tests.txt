@@ -1,5 +1,2 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
 crates/ui-egui::test::it	theme::preferences_theme_cards_and_use_system_setting_stay_in_sync	renamed preferences_theme_choice_and_the_system_setting_stay_in_sync: the appearance is a row of radio buttons, no longer cards
-crates/sign::test::it	pdf::appearance_label_outside_helvetica_is_refused_beside_an_embedded_font_name	renamed: Chinese can be drawn in an appearance now, so the letters it refuses are others; see crates/sign/tests/it/pdf.rs
-crates/sign::test::it	pdf::appearance_labels_helvetica_cannot_draw_are_refused	renamed: Chinese can be drawn in an appearance now, so the letters it refuses are others; see crates/sign/tests/it/pdf.rs
-crates/sign::test::it	pdf::visible_appearance_text_helvetica_cannot_draw_is_refused	renamed: Chinese can be drawn in an appearance now, so the letters it refuses are others; see crates/sign/tests/it/pdf.rs
