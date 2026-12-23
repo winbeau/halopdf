@@ -609,6 +609,13 @@ pub(super) struct LabelsFound {
     pub(super) unsettled: Option<Columns>,
 }
 
+impl LabelsFound {
+    /// The width the labelled rows take at the widest label found so far, in the body's own group or the one around.
+    pub(super) fn width(&self) -> Option<f32> {
+        self.extent.or_else(|| self.reached.as_ref().and_then(Reached::extent))
+    }
+}
+
 /// Runs `body`, offered `room`, under the label columns `columns`: in a column group named `labels` under the container
 /// `id`, so the labelled rows directly inside share the widest label; through to the group around; as a field's
 /// control, which shares the group's columns other than its labels; or behind a barrier.

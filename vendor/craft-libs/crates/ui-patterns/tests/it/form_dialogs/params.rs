@@ -1,7 +1,7 @@
 //! The parameter model: the spec-string parser, kinds, defaults and fit rules, and the rows' predicates, read-only
 //! text and tooltips.
 
-use craft_ui::contract::{Bind, Role};
+use craft_ui::contract::{Bind, Pages, Role};
 use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
 use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, NumberUnit, Param, ParamDialog, ParamKind, ParamRows, set_param_field};
 use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
@@ -10,7 +10,7 @@ use craft_ui::testing::{Fixture, trial};
 use craft_ui::value_drag::SliderScale;
 use egui::{Key, Modifiers, Vec2};
 use serde_json::json;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const SPEC: &str = r#"{"radius":0.1..1000=1,"method":"spin|zoom"="zoom","monochromatic":bool,"seed":u32=0,"cellSize":px=4,"tint":color=#ff8000,"kernel":int[25],"layer":layer id,"curve":json,"note":text} -> {"x":1}"#;
@@ -779,4 +779,39 @@ fn a_document_form_lines_its_controls_up_after_one_column_of_captions() {
     assert!(ends.iter().all(|end| (end - ends[0]).abs() < 1.0), "the captions end together: {ends:?}");
     let help = text_at(&texts, "What the second box does").expect("the help shows");
     assert!((help.left() - column).abs() < 1.0, "the help {help:?} stands in the column of the controls");
+}
+
+/// A tab of a dialog that does not show is as tall as when it shows, so the dialog keeps its size: a check box with a
+/// caption or a line of help beside it takes one line in a wide room as in a narrow one.
+#[trial]
+fn a_captioned_check_box_is_as_tall_on_a_hidden_tab_as_on_the_shown_one() {
+    let shown = Rc::new(Cell::new(0_usize));
+    let took = Rc::new(Cell::new(0.0_f32));
+    let mut fixture = {
+        let (shown, took) = (shown.clone(), took.clone());
+        Fixture::new(move |ui| {
+            let params = vec![
+                Param::new("name", "Name", ParamKind::text("")),
+                Param::new("one", "First box", ParamKind::bool(false)).captioned("A caption"),
+                Param::new("two", "Second box", ParamKind::bool(false)).captioned("Another, longer caption").help("What it does"),
+                Param::new("three", "Third box", ParamKind::bool(false)).help("What the third does"),
+            ];
+            let mut values = DialogFields::new();
+            let before = ui.cursor().top();
+            let current = shown.get();
+            Pages::new("tab", &[0, 1], &current).show(ui, |ui, at| {
+                if *at == 1 {
+                    let _ = ParamRows::new("Form", &params, Bind::bound(&mut values)).document(true).show(ui);
+                } else {
+                    ui.label("Short");
+                }
+            });
+            took.set(ui.cursor().top() - before);
+        })
+    };
+    fixture.room(Vec2::new(1064.0, 600.0)).settle();
+    let hidden = took.get();
+    shown.set(1);
+    fixture.settle();
+    assert!((took.get() - hidden).abs() < 1.0, "{hidden} points while hidden, {} while shown", took.get());
 }

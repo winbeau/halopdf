@@ -1427,7 +1427,11 @@ impl BodyHooks<'_> {
             None => {
                 let (body, settle) = (&mut *self.body, &self.settle);
                 let (_, natural) = layout::run_body_measured(&mut body_ui, run.env, run.layout_id, run.layout, run.gap, run.line, |ui| {
-                    shared_labels(ui, run.id, run.columns, run.room_x, settle.clone(), &mut labels, |ui| body(ui, bcx))
+                    let shown = shared_labels(ui, run.id, run.columns, run.room_x, settle.clone(), &mut labels, |ui| body(ui, bcx));
+                    if let Some(width) = labels.width() {
+                        layout::report_labelled(run.ctx, run.layout_id, width);
+                    }
+                    shown
                 });
                 natural.map(|width| Vec2::new(width, body_ui.min_rect().height()))
             }
