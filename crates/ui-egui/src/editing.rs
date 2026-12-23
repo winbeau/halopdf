@@ -588,6 +588,14 @@ impl HaloPdfApp {
         let (other_applied, stay) = self.apply_other_pane_edit(ctx, i);
         let modal = self.modal_open();
         let applied = self.apply_queued_edit(ctx, i) && other_applied;
+        if let Some(view) = self.views.get_mut(i)
+            && let Some(reread) = view.session.reread.take().filter(|_| applied)
+            && let Some(doc) = self.session.get(view.id)
+        {
+            view.auto_ocr_tried.remove(&reread.page);
+            view.session.open_reread = Some(reread);
+            view.reveal_rect(reread.page, reread.rect.map(|v| v as f32), &doc.info);
+        }
         if let Some((at, files)) = self.views.get_mut(i).and_then(|v| v.dropped_files.take()) {
             self.insert_dropped(ctx, files, at);
         }

@@ -870,22 +870,64 @@ mod tests {
             let turn = |[x, y]: [f64; 2]| [x * 0.996 - y * 0.087, x * 0.087 + y * 0.996];
             words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), ..w }).collect::<Vec<_>>()
         };
-        let upright = |words: Vec<PlacedWord>| {
+        let mut h = scanned(files(), slanted);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
+        assert!(says(&h, TYPED_OVER), "{text:?}");
+        // The new text shows over its cover, as it will be applied.
+        typed(&mut h, "gad");
+        assert!(says(&h, TYPED_OVER) && scan(&h).texture().is_none());
+    }
+
+    /// Text of a scan that lies on its side doesn't open for typing, which would run its lines into each other: the page
+    /// is turned first, with the buttons beside the text, which takes away the words recognized on their side.
+    #[test]
+    fn a_scan_on_its_side_is_turned_before_its_text_is_typed() {
+        use egui_kittest::kittest::Queryable;
+        const TURN: &str = "Turn the page upright first, then edit its text.";
+        let down = |words: Vec<PlacedWord>| {
             let turn = |[x, y]: [f64; 2]| [y, -x];
             words.into_iter().take(1).map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), origin: [100.0, 250.0], ..w }).collect::<Vec<_>>()
         };
+        // As the recognizer places it: the box of the word on its side, as if its letters ran across it.
+        let boxed = |words: Vec<PlacedWord>| {
+            let place = |w: PlacedWord| PlacedWord { across: [w.up[1], 0.0], up: [0.0, w.across[0]], origin: [100.0, 50.0], ..w };
+            words.into_iter().take(1).map(place).collect::<Vec<_>>()
+        };
+        let opened = |h: &App| h.state().views[0].session.line_editor.is_some();
+        let page = |h: &App| h.state().session.get(h.state().views[0].id).unwrap().info.pages[0].rotation;
         type Place = fn(Vec<PlacedWord>) -> Vec<PlacedWord>;
-        let cases: [(&str, Place, [f32; 2]); 2] = [("slanted", slanted, [100.0, 135.0]), ("down the page", upright, [115.0, 120.0])];
-        for (what, place, [x, y]) in cases {
+        let cases: [(&str, Place, &str, u16); 3] =
+            [("down", down, "Rotate page left", 270), ("down", down, "Rotate page right", 90), ("boxed", boxed, "Rotate page left", 270)];
+        for (how, place, button, turned) in cases {
             let mut h = scanned(files(), place);
-            open_phrase(&mut h, x, y);
-            until_read(&mut h);
-            let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
-            assert!(says(&h, TYPED_OVER), "{what}: {text:?}");
-            // The new text shows over its cover, as it will be applied.
-            typed(&mut h, "gad");
-            assert!(says(&h, TYPED_OVER) && scan(&h).texture().is_none(), "{what}");
+            let at = screen(&h, 115.0, 120.0);
+            click(&mut h, at);
+            assert!(!opened(&h) && says(&h, TURN), "{how}: it asks instead of opening");
+            h.get_by_label(button).click();
+            h.run_steps(3);
+            assert_eq!(page(&h), turned, "{how}");
+            assert!(!says(&h, TURN) && !on_page(&h).contains(PRINTED[0]), "{how}: the words are to be read again: {:?}", on_page(&h));
+            // One step takes both back.
+            let ctx = h.ctx.clone();
+            h.state_mut().undo(&ctx);
+            while page(&h) != 0 {
+                h.state_mut().undo(&ctx);
+            }
+            assert!(on_page(&h).contains(PRINTED[0]), "{how}: {:?}", on_page(&h));
         }
+
+        // Another tool takes the question away.
+        let mut h = scanned(files(), down);
+        let at = screen(&h, 115.0, 120.0);
+        click(&mut h, at);
+        let ctx = h.ctx.clone();
+        assert!(h.state_mut().execute(&ctx, "view.select_tool"));
+        h.run_steps(2);
+        assert!(h.state_mut().execute(&ctx, "edit.edit_text"));
+        h.run_steps(2);
+        assert!(!opened(&h) && !says(&h, TURN));
     }
 
     /// A phrase that is redrawn says so when it runs over the words after it, as any paragraph does.

@@ -180,3 +180,6 @@ ribbon tab	Home	开始
 @plural	{n} day ago|{n} days ago	{n} 天前
 @plural	{n} month ago|{n} months ago	{n} 个月前
 @plural	{n} year ago|{n} years ago	{n} 年前
+	Turn the page upright first, then edit its text.	先把页面转正，再改字。
+	Rotate page left	向左旋转页面
+	Rotate page right	向右旋转页面

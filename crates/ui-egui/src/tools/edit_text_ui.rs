@@ -37,6 +37,7 @@ mod draft;
 mod image;
 mod layout;
 mod scan;
+mod sideways;
 
 pub(crate) use background::TextBackground;
 use draft::{ParagraphCover, ParagraphText};
@@ -48,6 +49,7 @@ pub(crate) use layout::editor_font;
 use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, look_of, source_look};
 use scan::Placed;
+pub(crate) use sideways::{Lying, Reread};
 
 /// What an edit box shows text for: a page paragraph, or text added in this session.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -829,14 +831,21 @@ fn open_by_click(session: &mut PageSession, doc: &halopdf_engine::Document, page
 /// document's current inventory.
 fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: usize, block: usize, geo: PageGeometry<'_>) {
     session.pending_text_open = None;
+    (session.lying, session.open_reread) = (None, None);
     let blocks = page_blocks(session, doc, page);
     let (Some(l), Some(xf)) = (blocks.get(block), session.page_xform(page, geo)) else { return };
     if doc.info.pages.get(page).is_none() {
         return;
     }
+    let source_lines = doc.text_lines(page);
+    if let Some(lying) = Lying::of(&doc.info, page, &blocks, &source_lines, l) {
+        session.image_selection = None;
+        session.line_editor = None;
+        session.lying = Some(lying);
+        return;
+    }
     let b = paragraph_box(&xf, &doc.info, page, l.rect);
     session.image_selection = None;
-    let source_lines = doc.text_lines(page);
     let text = l.editor_text.clone();
     // Screen pixels per point, from the box's width.
     let scale = (b.width() - 4.0) / ((l.rect[2] - l.rect[0]).max(1.0) as f32);
@@ -917,14 +926,15 @@ pub(crate) fn paragraph_controls(
         let framed = held
             .or(hovered)
             .filter(|(p, _)| *p == page)
-            .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)));
+            .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)))
+            .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l).is_none());
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
         if adding_text && let Some(block) = clicked {
             edit = edit.or_else(|| open_by_click(session, doc, page, block, geo));
         }
     }
-    edit.or_else(|| editor_session(ui, body, session, doc, geo))
+    edit.or_else(|| editor_session(ui, body, session, doc, geo)).or_else(|| sideways::ask(ui, body, session, doc, geo))
 }
 
 fn width_frame_id(ui: &egui::Ui, page: usize, block: usize) -> egui::Id {
@@ -957,6 +967,12 @@ fn open_waiting(
             Some(block) => open_editor(session, doc, page, block, geo),
             None => session.pending_text_open = None,
         }
+    }
+    if gate
+        && session.line_editor.is_none()
+        && let Some(block) = sideways::read_again(session, page, blocks)
+    {
+        open_editor(session, doc, page, block, geo);
     }
     // A click on grouped text prepared the page: the paragraph now at the point clicked opens, and
     // none if the point is on the group's artwork. A preparation that failed left the page as it
@@ -1456,25 +1472,31 @@ fn editor_session(
 /// take no press and no key from the editor.
 fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)]) {
     use craft::ui::notices::{Notice, NoticeLayout};
-    /// Between the box and the notes, and the least height each needs under the box, in points.
-    const GAP: f32 = 6.0;
-    const ROOM: f32 = 48.0;
     if notes.is_empty() {
         return;
     }
+    /// The height of a note of one line, in points.
+    const NOTE: f32 = 48.0;
+    beside(ui, live, viewport, NOTE * notes.len() as f32, |ui| {
+        for (tone, note) in notes {
+            Notice::new(*tone, *note).layout(NoticeLayout::Card).show(ui);
+        }
+    });
+}
+
+/// Shows `cards`, about `high` points together, beside the box `live`: under it, or over it where the view ends.
+fn beside<R>(ui: &mut egui::Ui, live: Rect, viewport: Rect, high: f32, cards: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    /// Between the box and the cards, in points.
+    const GAP: f32 = 6.0;
     let left = live.left().clamp(viewport.left(), viewport.right());
-    let (rect, layout) = if live.bottom() + ROOM * notes.len() as f32 <= viewport.bottom() {
-        let top = pos2(left, live.bottom() + GAP);
+    let (rect, layout) = if live.bottom() + high <= viewport.bottom() {
+        let top = pos2(left, (live.bottom() + GAP).max(viewport.top()));
         (Rect::from_min_max(top, viewport.max), egui::Layout::top_down(egui::Align::Min))
     } else {
         let bottom = pos2(viewport.right(), (live.top() - GAP).clamp(viewport.top(), viewport.bottom()));
         (Rect::from_min_max(pos2(left, viewport.top()), bottom), egui::Layout::bottom_up(egui::Align::Min))
     };
-    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout).sense(egui::Sense::hover()), |ui| {
-        for (tone, note) in notes {
-            Notice::new(*tone, *note).layout(NoticeLayout::Card).show(ui);
-        }
-    });
+    ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout).sense(egui::Sense::hover()), cards).inner
 }
 
 /// Whether the open paragraph's edit is applied as soon as the scan under it is read, and why.

@@ -660,6 +660,7 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         return None;
     }
     let page = press.page;
+    (session.lying, session.open_reread) = (None, None);
     // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
     // It does no more than that when there is text to apply.
     if session.line_editor.is_some() {
