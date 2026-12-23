@@ -120,7 +120,7 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
                     .label(tl!("Zoom"))
                     .value_text(percent_text(percent))
                     .show(ui);
-                let at = slider.events.iter().filter_map(EditEvent::value).last();
+                let at = slider.events.iter().filter_map(EditEvent::value).next_back();
                 zoomed = at.map(|at| zoom::with_device(&shown, near_whole(*at) / 100.0, paper, 1.0));
             }
             IconButton::command(IconId::new("plus"), "view.zoom.in").label(tl!("Zoom in")).show(ui);
