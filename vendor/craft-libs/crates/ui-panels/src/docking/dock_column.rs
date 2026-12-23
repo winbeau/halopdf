@@ -46,8 +46,8 @@ pub enum ColumnBar {
     /// divider of its inner edge, its frame and the drop bands of its two edges: a column of a side dock.
     #[default]
     Own,
-    /// A column of a side dock without a bar: its divider, its frame and its drop bands are as with `Own`, and its groups'
-    /// headers take the bar's work ([`DockConfig::column_bars`](super::DockConfig::column_bars)).
+    /// A column of a side dock without a bar: its divider and its drop bands are as with `Own`, it has no frame, and its
+    /// groups' headers take the bar's work ([`DockConfig::column_bars`](super::DockConfig::column_bars)).
     Plain,
     /// The column fills a floating window, whose frame, edges and title row carry what `Own` shows: the column shows
     /// no bar, no edge divider and no frame, and registers no edge bands, since nothing goes beside a floating column.
@@ -483,7 +483,9 @@ impl<P: Value + Debug + Hash + 'static> Component for DockColumn<'_, P> {
             }
             return;
         }
-        ui.draw().surface(cx.rect, SurfaceKind::Frame, Corners::None);
+        if self.bar == ColumnBar::Own {
+            ui.draw().surface(cx.rect, SurfaceKind::Frame, Corners::None);
+        }
         for pair in plan.open.windows(2) {
             ui.face(DIVIDER.at(pair[0] as u64), Splitter::new(Axis::Y));
         }

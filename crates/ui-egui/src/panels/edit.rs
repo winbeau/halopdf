@@ -147,6 +147,9 @@ fn tool_row(ui: &mut egui::Ui, icon: &'static str, label: &str, availability: Av
     row.show(ui).response
 }
 
+/// Every stamp is a wide strip, as production draws them: six parts wide to one high.
+const STRIP_ASPECT: f32 = 6.0;
+
 /// The stamps a [`TileGrid`] lists: one tile per kind, in the order of their groups.
 struct Stamps(usize);
 
@@ -165,9 +168,8 @@ impl craft::behavior::DisplayOrder<usize> for Stamps {
 }
 
 impl craft::behavior::ItemSource<usize> for Stamps {
-    /// Every stamp is a wide strip, as production draws them: six parts wide to one high.
     fn size_hint(&self, _at: usize) -> craft::behavior::SizeHint {
-        craft::behavior::SizeHint::Aspect(6.0)
+        craft::behavior::SizeHint::Aspect(STRIP_ASPECT)
     }
 }
 
@@ -175,6 +177,10 @@ impl craft::behavior::ItemSource<usize> for Stamps {
 /// page to place it.
 pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     use halopdf_engine::{StampGroup, StampKind};
+    // A strip's height that makes it as wide as the panel: every strip then has one size, the last of a group included.
+    // A tile keeps 20 points of its width around its picture, and the panel's scroll bar 5.
+    let card = craft::ui::runtime::env::Env::of(ui).tokens.size.thumb.card;
+    let zoom = f64::from((ui.available_width() - 25.0).max(60.0) / STRIP_ASPECT / card);
     // The dock's group header already names the tool and closes it; a second title here showed "Add a stamp" twice.
     let shown = Panel::new(tl!("Add a stamp").to_string()).pad(Pad::None).show(ui, |ui, _| {
         Stack::new().scroll(Scroll::vertical()).show(ui, |ui, _| {
@@ -200,8 +206,7 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             let _ = TileGrid::<usize>::new(tl!("Stamps").to_string())
                 .natural_height(true)
                 .justified()
-                // Pictures this high keep every strip, the last of a group included, at one size across the panel.
-                .zoom(craft::ui::tile_grid::GridZoom::Fixed(0.22))
+                .zoom(craft::ui::tile_grid::GridZoom::Fixed(zoom))
                 .caption(CaptionPlace::None)
                 .select(SelectMode::Single)
                 .selection(Bind::bound(&mut selection))

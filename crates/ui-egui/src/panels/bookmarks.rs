@@ -10,7 +10,7 @@ use craft::ui::list::{HueTarget, List, ListRow, OpenSet};
 use craft::ui::menu::{Menu, MenuItem, PanelRow};
 use craft::ui::notices::Notice;
 use craft::ui::primitives::IconSpec;
-use craft::ui::style::DataColor;
+use craft::ui::style::{DataColor, GlyphRole};
 use craft::ui::text::TextField;
 use halopdf_render::OutlineItem;
 
@@ -81,6 +81,7 @@ pub(super) fn header(app: &HaloPdfApp, ui: &mut egui::Ui) {
     let editable = app.active_ids().and_then(|(_, id)| app.session.get(id)).is_some_and(|d| d.allows_assembly() && d.read_only_reason.is_none());
     if editable {
         IconButton::command(IconSpec::svg(IconId::new("bookmark-plus")), CommandRef::new("bookmark.add"))
+            .glyphs(GlyphRole::ToolRail)
             .label(crate::commands::control_label("bookmark.add"))
             .show(ui);
     }

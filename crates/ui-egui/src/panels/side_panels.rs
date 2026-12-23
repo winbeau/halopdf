@@ -19,6 +19,8 @@ use craft::ui::docking::{DockConfig, DockPanels, DockSizes, GroupAt, HeaderLead,
 use craft::ui::menu::PanelRow;
 use craft::ui::patterns::dock::DockArea;
 use craft::ui::primitives::IconSpec;
+use craft::ui::runtime::env::Env;
+use craft::ui::style::GlyphRole;
 use egui::Ui;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -168,9 +170,8 @@ const START_SHARE: f32 = 0.2;
 /// Share of the rest the page area takes beside the end dock.
 const PAGE_SHARE: f32 = 0.8;
 
-/// The Tools pane's default width at every window width. A panel's sections sit 40 points in from the pane's edge and end
-/// 46 before the other (the panel's own inset, and its scroll bar), so the Format text row has 186 points at 272, where
-/// the font size field is 50 wide and its value is cut off by the unit; 288 gives that field the 64 it needs.
+/// The Tools pane's default width at every window width. Its content has 248 points of it between the pane's margins:
+/// room for two number fields with their units side by side in Format text.
 pub(crate) const TOOLS_WIDTH: f32 = 288.0;
 /// How far past the Tools pane the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
 /// and was 46 points wide, so its page-side edge was 60 points into the page area (which starts 3 points past the pane,
@@ -540,6 +541,7 @@ impl DockPanels<PanelId> for Panels<'_> {
         match panels.get(active) {
             Some(PanelId::Tools) if self.app.left == LeftPanel::AllTools && !crate::organize_panel::showing(self.app) => {
                 IconButton::command(IconSpec::svg(IconId::new("maximize_2")), CommandRef::new("tools.expand"))
+                    .glyphs(GlyphRole::ToolRail)
                     .label(crate::commands::control_label("tools.expand"))
                     .show(ui);
             }
@@ -659,6 +661,11 @@ pub fn dock(app: &mut HaloPdfApp, ui: &mut Ui) {
         .tab_close_buttons(true)
         .floating_grip(true)
         .floating_rounded_body(true);
+    // The gaps the panes keep beside the page area belong to the canvas around the pages, so one edge parts a pane from it.
+    if active {
+        let [r, g, b, _] = Env::of(ui).tokens.color.surface.canvas.0;
+        ui.painter().rect_filled(ui.max_rect(), 0.0, egui::Color32::from_rgb(r, g, b));
+    }
     let area = DockArea::new(tl!("Dock"), Bind::given(workspace), &specs, &mut panels, config).hide(HidePanels::Except(&shown)).top_inset(inset);
     let output = area.show(ui);
     app.dock_specs = specs;

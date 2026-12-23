@@ -16,7 +16,7 @@ use crate::docking::{
     ColumnArrow, ColumnBar, DockColumn, DockCommands, DockConfig, DockDropTarget, DockDropped, DockEvent, DockGroup, DockPanels, DockRoot, DockScene,
     DockSizes, DockSpot, DockTargets, DockTo, DockWords, DragUnit, FloatSpace, FloatingGroup, FlyoutResize, GroupAt, GroupDrag, GroupGrip,
     HidePanels, IconicColumn, IconicMode, IconicSizes, PanelDrag, PanelKey, PanelSpec, PanelSpecs, PanelTitle, Placing, SpecSource, SplitArea,
-    Titles, WindowColumn, actions, dock_states, fit_widths, frame, move_actions,
+    Titles, WindowColumn, actions, dock_states, fit_widths, frame, move_actions, named_states,
 };
 use crate::layout_components::Stack;
 use crate::menu::{GroupItem, MenuWords, PanelMenu, PanelRow};
@@ -1083,6 +1083,7 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
                 let hosted = !panels.borrow_mut().panel_rows(shown).is_empty();
                 let permissions = |panel: &P| scene.permissions(panel);
                 let states = dock_states(&DockScene::new(scene.layout, scene.space, false, &permissions).floated(scene.floated), shown);
+                let states = named_states(states, &words.1);
                 GroupParts { titles, hosted, states }
             })
         };
@@ -1539,6 +1540,7 @@ impl<P: Clone + Eq + Hash + Debug + Send + Sync + 'static> Pass<'_, P> {
             // The window is an instance of the group scope: its menu's command rows reach it, and run on its active
             // panel through the same path as a docked group's.
             let states = dock_states(&DockScene::new(scene.layout, scene.space, false, &policy).floated(scene.floated), &active);
+            let states = named_states(states, &body.words::<DockWords>());
             let mut commands = Vec::new();
             let spec = scene.spec(&active);
             let began = started.and_then(|layout| layout.floating.iter().find(|began| began.id == window.id));

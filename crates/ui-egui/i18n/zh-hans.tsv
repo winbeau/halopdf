@@ -59,6 +59,7 @@
 
 # The ribbon.
 ribbon tab	Home	开始
+comment sort	Color	颜色
 	Compress	压缩
 	Organize	整理
 	One page	单页
@@ -1067,6 +1068,7 @@ ribbon tab	Review	审阅
 	Page {page} of {count}	第 {page} 页，共 {count} 页
 	Pane options	窗格选项
 	Panel Menu	面板菜单
+	Paste bookmarks	粘贴书签
 	Password strength	密码强度
 	Strength: {strength}	强度：{strength}
 	Pasteboard	页面周围

@@ -53,7 +53,7 @@ pub use words::DockWords;
 
 pub use commands::{
     ArrangeCommands, ArrangeSpace, Arranged, DockCommands, DockScene, DockTo, WorkspaceAsk, WorkspaceCommands, actions, arrange, arrange_states,
-    dock_states, move_actions, run_workspace, workspace_states,
+    dock_states, move_actions, named_states, run_workspace, workspace_states,
 };
 
 pub(crate) mod dock_column;

@@ -12,8 +12,8 @@ use craft_theme::{Stateful, States};
 use craft_ui::buttons::IconButton;
 use craft_ui::contract::{
     Access, Bind, CollectionEvent, Common, Component, ContextMenuRequest, Cx, DisabledLook, Focus as _, MeasureCx, Name, NoValue, Outcome, Overlay,
-    OverlayUi, Overlays as _, PaintUi, PartsCx, Props as _, Remember as _, Role, SelectMode, SetPosition, ShowCollection as _, Styled as _,
-    WordSetCx as _,
+    OverlayUi, Overlays as _, PaintUi, PartsCx, Props as _, Remember as _, Role, SelectMode, SetPosition, Show as _, ShowCollection as _,
+    Styled as _, WordSetCx as _,
 };
 use craft_ui::display::{Picture, PictureSize};
 use craft_ui::list::{ThumbAspect, ThumbSize};
@@ -278,6 +278,9 @@ impl<'a> GalleryFace<'a> {
 pub enum GalleryMore<'a> {
     /// A grid of every tile.
     Grid,
+    /// Every tile with its item's name under it, this many to a row, as the strip shows its tiles: the current one is
+    /// marked, the others light up under the pointer.
+    Named(u8),
     /// The command that opens the app's own surface.
     Command(CommandRef),
     /// The app's menu body.
@@ -331,6 +334,20 @@ impl ItemSource<usize> for Indexes {}
 struct GridResult {
     picked: Option<usize>,
     menu: Option<(usize, egui::Pos2)>,
+}
+
+/// What the sheet of names reports: as the grid does, with its response.
+struct SheetOutput {
+    result: GridResult,
+    response: Response,
+}
+
+impl Outcome for SheetOutput {
+    type Value = NoValue;
+
+    fn response(&self) -> &Response {
+        &self.response
+    }
 }
 
 /// The whole list as a grid of the same faces; a click or Enter picks, and a context request is forwarded. The
@@ -500,6 +517,126 @@ impl Component for GalleryTile<'_> {
 
     fn finish(self, cx: Cx<'_, Self>) -> Response {
         cx.response.clone()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The sheet of every tile with its name.
+
+/// The style of the sheet of [`GalleryMore::Named`]: the gap between its tiles.
+#[derive(Clone, Debug, PartialEq, ComponentStyle)]
+#[non_exhaustive]
+struct SheetStyle {
+    #[style(metrics)]
+    metrics: Metrics,
+    #[style(focus)]
+    focus: FocusLook,
+}
+
+/// Every tile of a gallery with its name under it, in columns as wide as the longest name.
+#[derive(craft_ui::contract::Component)]
+#[component(unregistered)]
+struct Sheet<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
+    #[common]
+    common: Common,
+    items: &'a [GalleryItem<'a, K>],
+    current: Option<usize>,
+    columns: usize,
+    aspect: ThumbAspect,
+    thumb_size: ThumbSize,
+    /// Each tile's rect.
+    laid: Vec<Rect>,
+    picked: Option<usize>,
+}
+
+impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Sheet<'a, K> {
+    fn new(
+        label: Label,
+        items: &'a [GalleryItem<'a, K>],
+        current: Option<usize>,
+        columns: usize,
+        (aspect, thumb_size): (ThumbAspect, ThumbSize),
+    ) -> Self {
+        Sheet { common: Common::new(), items, current, columns, aspect, thumb_size, laid: Vec::new(), picked: None }.label(label)
+    }
+
+    /// The size of every tile: the widest name's and the picture's.
+    fn tile(&self, cx: &MeasureCx<'_, Self>) -> Vec2 {
+        let least = cx.face(GalleryTile::blank(self.aspect, self.thumb_size, true));
+        let bare = cx.face(blank_picture(self.aspect, self.thumb_size));
+        let name = |item: &GalleryItem<'_, K>| cx.layout(&TextRun::new(item.label.as_str()).role(CAPTION)).size().x.ceil();
+        let widest = self.items.iter().map(name).fold(bare.x, f32::max);
+        Vec2::new(least.x - bare.x + widest, least.y)
+    }
+}
+
+impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Sheet<'_, K> {
+    const ROLE: Role = Role::RADIO_GROUP;
+    const OVERLAYS: bool = false;
+    const SHOWS_LABEL: bool = false;
+    type Style = SheetStyle;
+    type Output = SheetOutput;
+
+    fn style(cx: &StyleCx<'_>, _: SheetStyleKey<K>) -> SheetStyle {
+        SheetStyle { metrics: Metrics::new().gap(cx.tokens.space.gap.tight), focus: cx.focus_look() }
+    }
+
+    fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
+        let (tile, gap) = (self.tile(cx), cx.gap());
+        let columns = self.columns.min(self.items.len()).max(1);
+        let along = |count: usize, side: f32| count as f32 * side + count.saturating_sub(1) as f32 * gap;
+        Vec2::new(along(columns, tile.x), along(self.items.len().div_ceil(self.columns), tile.y))
+    }
+
+    fn sense(&self) -> Sense {
+        Sense::HOVER
+    }
+
+    fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
+        let step = self.tile(cx) + Vec2::splat(cx.gap());
+        let flow = Flow::new(rect, cx.flow.is_rtl());
+        self.laid.clear();
+        for at in 0..self.items.len() {
+            let (row, column) = (at / self.columns, at % self.columns);
+            let across = flow.span(column as f32 * step.x, step.x - cx.gap());
+            let top = rect.top() + row as f32 * step.y;
+            let cell = Rect::from_x_y_ranges(across.x_range(), top..=top + step.y - cx.gap());
+            self.laid.push(cell);
+            let part = cx.part(TILE.at(at as u64), cell).sense(Sense::CLICK | Sense::FOCUS).focusable();
+            if self.current == Some(at) {
+                part.default_stop();
+            }
+        }
+        cx.roving(Roving::new(NavShape::wrapped_grid(self.columns)));
+    }
+
+    fn update(&mut self, cx: &mut Cx<'_, Self>) {
+        self.picked = (0..self.items.len()).find(|at| cx.part_activated(TILE.at(*at as u64)).is_some());
+    }
+
+    fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {
+        for (at, item) in self.items.iter().enumerate() {
+            let node = access.node(TILE.at(at as u64), Role::RADIO_BUTTON);
+            node.name = Name::Text(item.label.as_str().to_owned());
+            node.position = Some(SetPosition::new(at).of(self.items.len()));
+            if self.current == Some(at) {
+                node.flags |= Flags::CHECKED;
+            }
+        }
+    }
+
+    fn paint(&mut self, ui: &mut PaintUi<'_>, _: &Cx<'_, Self>) {
+        for (at, item) in self.items.iter().enumerate() {
+            let picture = item.face.picture(self.aspect, self.thumb_size);
+            let tile = GalleryTile::of(picture, self.current == Some(at), self.aspect, self.thumb_size, Some(item.label.clone()));
+            ui.face(TILE.at(at as u64), tile);
+        }
+    }
+
+    fn finish(self, cx: Cx<'_, Self>) -> SheetOutput {
+        let asked = cx.context_part().filter(|part| part.key == TILE).and_then(|part| usize::try_from(part.index?).ok());
+        let menu = asked.and_then(|at| Some((at, self.laid.get(at)?.left_bottom())));
+        SheetOutput { result: GridResult { picked: self.picked, menu }, response: cx.response.clone() }
     }
 }
 
@@ -746,6 +883,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
                 (**body)(ui);
                 GridResult::default()
             }
+            GalleryMore::Named(columns) => Sheet::new(name.clone(), items, current, usize::from((*columns).max(1)), (aspect, size)).show(ui).result,
             _ => grid(ui, &name, items, current, aspect, size),
         });
         let Some(result) = shown else { return };

@@ -12,5 +12,5 @@ mod dock;
 mod workspace;
 
 pub use arrange::{ArrangeCommands, ArrangeSpace, Arranged, arrange, arrange_states};
-pub use dock::{DockCommands, DockScene, DockTo, actions, dock_states, move_actions};
+pub use dock::{DockCommands, DockScene, DockTo, actions, dock_states, move_actions, named_states};
 pub use workspace::{WorkspaceAsk, WorkspaceCommands, run_workspace, workspace_states};

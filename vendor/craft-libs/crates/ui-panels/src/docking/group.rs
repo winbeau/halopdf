@@ -9,13 +9,13 @@ use super::{PanelDrag, PanelKey, PanelTitle, Titles};
 use crate::buttons::{ControlPlace, IconButton, RibbonLook};
 use crate::contract::overlay::Anchor;
 use crate::contract::{
-    Access, Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, ContextMenuRequest, Cx, FooterRegion, HeaderEdge, HeaderParts,
-    HeaderRegion, ListDrag, MeasureCx, MemoProps, MemoView, Name, Outbox, Outcome, OverlayUi, Overlays as _, PaintUi, PartsCx, Pointer as _,
-    PopupKind, Props as _, Role, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Styled as _, WordSetCx as _,
+    Access, Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, ContextMenuRequest, Cx, FooterRegion, Gap, HeaderEdge, HeaderParts,
+    HeaderRegion, ListDrag, MeasureCx, MemoProps, MemoView, Name, Outbox, Outcome, OverlayUi, Overlays as _, PadEdges, PaintUi, PartsCx,
+    Pointer as _, PopupKind, Props as _, Role, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Styled as _, WordSetCx as _,
 };
-use crate::display::{Elide, Shade, Text};
+use crate::display::{Shade, Text};
 use crate::menu::{GroupItem, Menu, PanelMenu, PanelRow};
-use crate::primitives::{IconSpec, PaintShape};
+use crate::primitives::{IconSpec, PaintShape, TextRun};
 use crate::runtime::commands::{self, CommandRef, CommandSet as _, CommandState, Commands as _};
 use crate::runtime::env::{Env, EnvValue, Label, Overrides, with_env};
 use crate::runtime::focus::{self, FocusTarget};
@@ -26,7 +26,7 @@ use crate::tabs::{Tab, TabKind, TabStrip, TornOff};
 use craft_behavior::{
     CursorIcon, CursorPriority, DockSide, Flow, HitLevel, HitPriority, IconId, Metrics, PartKey, PressPhase, Proposal, Sense, keyed,
 };
-use craft_theme::{ControlSize, GripMark, GripShape, Stateful, Tokens};
+use craft_theme::{ControlSize, GripMark, GripShape, Stateful, States, Tokens};
 use egui::{CornerRadius, Id, Pos2, Rect, Response, Ui, Vec2};
 use std::borrow::Cow;
 use std::fmt::Debug;
@@ -350,7 +350,8 @@ struct TitleButtonStyle {
     focus: FocusLook,
     /// The side of its icon.
     glyph: f32,
-    ink: StyleColor,
+    /// Its icon's ink, quieter at rest than under the pointer.
+    ink: Stateful<StyleColor>,
     /// Its fill while the pointer is over it or presses it; clear at rest.
     fill: Stateful<StyleColor>,
     radius: CornerRadius,
@@ -382,11 +383,13 @@ impl Component for TitleButton<'_> {
 
     fn style(cx: &StyleCx<'_>, _: TitleButtonStyleKey) -> TitleButtonStyle {
         let (side, glyph) = cx.env::<DockHeaderLook>().sides(cx.tokens);
+        let text = &cx.tokens.color.text;
+        let (muted, normal) = (cx.color(text.muted), cx.color(text.normal));
         TitleButtonStyle {
             metrics: Metrics::new().min_size(Vec2::splat(side)),
             focus: cx.focus_look(),
             glyph,
-            ink: cx.color(cx.tokens.color.text.muted),
+            ink: Stateful::new(muted).off(States::new(muted, normal, normal, cx.color(text.disabled))),
             fill: cx.state_layer(),
             radius: crate::style::UiTokens::corner(cx.tokens.shape.radius.control),
         }
@@ -400,7 +403,7 @@ impl Component for TitleButton<'_> {
         let draw = ui.draw();
         draw.fill(&PaintShape::Rect(cx.rect, cx.style.radius), cx.resolve(&cx.style.fill));
         let icon = self.icon.clone();
-        let icon = if icon.color.is_some() { icon } else { icon.color(cx.style.ink) };
+        let icon = if icon.color.is_some() { icon } else { icon.color(cx.resolve(&cx.style.ink)) };
         draw.icon(Rect::from_center_size(cx.rect.center(), Vec2::splat(cx.style.glyph)), &icon);
     }
 
@@ -408,6 +411,70 @@ impl Component for TitleButton<'_> {
         if let Some(kind) = self.popup {
             access.has_popup(kind);
         }
+    }
+
+    fn finish(self, cx: Cx<'_, Self>) -> Response {
+        cx.response.clone()
+    }
+}
+
+/// The style of a text of a title row.
+#[derive(Clone, Debug, PartialEq, ComponentStyle)]
+#[non_exhaustive]
+struct TitleTextStyle {
+    #[style(metrics)]
+    metrics: Metrics,
+    ink: StyleColor,
+    faint: StyleColor,
+}
+
+/// A text of a title row, cut with an ellipsis where it does not fit: the panel's title, or a fainter note after it. Its
+/// letters stand on the middle of its rect, level with the icons of the row's buttons.
+#[derive(crate::contract::Component)]
+#[component(unregistered)]
+struct TitleText {
+    #[common]
+    common: Common,
+    note: bool,
+}
+
+impl TitleText {
+    fn title(text: Label) -> Self {
+        TitleText { common: Common::new(), note: false }.label(text)
+    }
+
+    fn note(text: Label) -> Self {
+        TitleText { common: Common::new(), note: true }.label(text)
+    }
+
+    fn run<'t>(&self, text: &'t str) -> TextRun<'t> {
+        TextRun::new(text).role(if self.note { TypeRole::Caption } else { TypeRole::BodyStrong }).elide()
+    }
+}
+
+impl Component for TitleText {
+    const ROLE: Role = Role::LABEL;
+    const PARTS: bool = false;
+    const OVERLAYS: bool = false;
+    type Style = TitleTextStyle;
+    type Output = Response;
+
+    fn style(cx: &StyleCx<'_>, _: TitleTextStyleKey) -> TitleTextStyle {
+        let text = &cx.tokens.color.text;
+        TitleTextStyle { metrics: Metrics::new(), ink: cx.color(text.normal), faint: cx.color(text.faint) }
+    }
+
+    fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
+        cx.layout(&self.run(cx.resolved.label)).size()
+    }
+
+    fn sense(&self) -> Sense {
+        Sense::empty()
+    }
+
+    fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
+        let ink = if self.note { cx.style.faint } else { cx.style.ink };
+        ui.draw().text_on_centre_line(cx.rect, &self.run(cx.resolved.label).color(ink));
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> Response {
@@ -615,7 +682,9 @@ impl<'a, P: Clone + Hash + Send + Sync + PartialEq + Debug + 'static> DockGroup<
     #[must_use]
     pub fn titled(mut self) -> Self {
         self.titled = true;
-        self.props.header = Some(HeaderRegion::new().fill(SurfaceKind::Panel).trailing(true));
+        // The body starts a little under the row's rule and runs down to the pane's end, as its lists scroll.
+        self.props.header = Some(HeaderRegion::new().fill(SurfaceKind::Panel).trailing(true).gap(Gap::Item));
+        self.props.pad_edges = PadEdges::Inline;
         self
     }
 
@@ -697,27 +766,27 @@ impl<'a, P: Clone + Hash + Send + Sync + PartialEq + Debug + 'static> DockGroup<
         let env = Env::of(ui);
         ui.set_min_height(DockHeaderLook::height(env.get::<DockHeaderLook>(), &env.tokens));
         let Some(panel) = self.shown() else { return };
-        let note = |text: Label| Text::new(text).role(TypeRole::Caption).shade(Shade::Faint);
         let count = panel.count.map(|count| Label::from(env.format().integer(u64::try_from(count).unwrap_or(u64::MAX))));
         let gap = env.tokens.space.gap.inline;
-        // A raw egui layout: the title and its count sit side by side on the row's middle.
-        let cross = egui::Align::Center;
-        let layout = if env.direction.is_rtl() { egui::Layout::right_to_left(cross) } else { egui::Layout::left_to_right(cross) };
-        ui.with_layout(layout, |ui| {
-            ui.spacing_mut().item_spacing.x = gap; // design: allow[style-mutation](the header lays its title cells with an egui layout and sets that layout's gap)
-            let after = count.as_ref().map_or(0.0, |count| note(count.clone()).measure_in(ui, Proposal::Ideal).x + gap);
-            let room = (ui.available_width() - after).max(0.0);
-            ui.scope(|ui| {
-                ui.set_max_width(room);
-                Text::new(panel.title.clone()).role(TypeRole::BodyStrong).elide(Elide::End).show(ui);
-            });
-            if let Some(count) = count {
-                note(count).show(ui);
+        if !ui.max_rect().is_finite() {
+            return;
+        }
+        // Each text stands on the row's middle at its own size; the title gives way to the count, and the caption to both.
+        let mut flow = Flow::new(ui.max_rect(), env.direction.is_rtl());
+        let after = count.as_ref().map_or(0.0, |count| gap + TitleText::note(count.clone()).measure_in(ui, Proposal::Ideal).x);
+        let mut place = |ui: &mut Ui, mut text: TitleText, keep: f32| {
+            let size = text.measure_in(ui, Proposal::Ideal);
+            let width = size.x.ceil().min((flow.rect().width() - keep).max(0.0));
+            let (across, rest) = flow.take_start(width);
+            if width > 0.0 {
+                text.show_at(ui, Rect::from_center_size(across.center(), Vec2::new(width, size.y)));
             }
-            if let Some(caption) = panel.caption.clone() {
-                note(caption).elide(Elide::End).show(ui);
-            }
-        });
+            flow = rest.take_start(gap).1;
+        };
+        place(ui, TitleText::title(panel.title.clone()), after);
+        for text in count.into_iter().chain(panel.caption.clone()) {
+            place(ui, TitleText::note(text), 0.0);
+        }
     }
 }
 
@@ -830,8 +899,8 @@ impl<P: Clone + PartialEq + Debug + Hash + Send + Sync + 'static> Component for 
                 let name = Label::from(words.close_panel.fill(&[("name", panel.title.as_str())]));
                 ui.face(CLOSE, TitleButton::new(IconSpec::svg(IconId::new("close")), name));
             }
+            // No frame: the pane's own surface parts it from what is beside it.
             let draw = ui.draw();
-            draw.surface(cx.rect, SurfaceKind::Frame, Corners::None);
             let y = cx.rect.top() + cx.style.header - draw.rule_width(RuleKind::Divider) / 2.0;
             draw.rule(RuleKind::Divider, Pos2::new(cx.rect.left(), y), Pos2::new(cx.rect.right(), y));
             return;

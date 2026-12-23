@@ -16,6 +16,7 @@ use craft::ui::display::Divider;
 use craft::ui::menu::{MenuItem, entry_rows};
 use craft::ui::primitives::{IconSpec, SubmitKey};
 use craft::ui::runtime::env::Env;
+use craft::ui::style::GlyphRole;
 use halopdf_engine::{Edit, NoteIcon, ReviewState, Shape};
 use halopdf_render::{Annotation, AttachmentSource, DocInfo, ReviewStates};
 
@@ -454,6 +455,7 @@ pub(crate) fn header(ui: &mut egui::Ui, doc: &halopdf_engine::Document, view: &m
     let (list, _) = threads(doc, prefs);
     let filter = IconButton::new(IconSpec::svg(IconId::new("funnel")))
         .label(tl!("Filter comments").to_string())
+        .glyphs(GlyphRole::ToolRail)
         .selected(view.session.comments.panel.filter.is_active())
         .show(ui);
     comments_filter_menu(ui, &filter, &list, &mut view.session.comments.panel);
@@ -462,26 +464,27 @@ pub(crate) fn header(ui: &mut egui::Ui, doc: &halopdf_engine::Document, view: &m
 /// What the list is sorted by and, by page, the folding of its pages.
 fn sort_rows(ui: &mut egui::Ui, list: &[CommentThread], state: &mut CommentsPanelState) {
     let words = Env::of(ui).words::<CommentsWords>();
-    let row = |label: &craft::ui::runtime::env::Label| MenuItem::new(label.as_str().to_owned());
+    let row = |label: &str| MenuItem::new(label.to_owned());
     MenuItem::heading(words.sort_heading.clone()).show(ui);
     let by_page = state.sort == CommentSort::Page;
     for (sort, label) in [
-        (CommentSort::Page, &words.sort_page),
-        (CommentSort::Author, &words.sort_author),
-        (CommentSort::Date, &words.sort_date),
-        (CommentSort::Type, &words.sort_type),
-        (CommentSort::Color, &words.sort_color),
+        (CommentSort::Page, words.sort_page.as_str()),
+        (CommentSort::Author, words.sort_author.as_str()),
+        (CommentSort::Date, words.sort_date.as_str()),
+        (CommentSort::Type, words.sort_type.as_str()),
+        // Not the "Color" of a printer.
+        (CommentSort::Color, tl_ctx!("comment sort", "Color")),
     ] {
         if row(label).radio_mark(state.sort == sort).show(ui).ran {
             state.sort = sort;
         }
     }
     if by_page {
-        if row(&words.collapse_all).show(ui).ran {
+        if row(words.collapse_all.as_str()).show(ui).ran {
             let pages: std::collections::BTreeSet<usize> = list.iter().filter_map(|thread| thread.anchor.page()).collect();
             state.collapsed_pages = pages.into_iter().collect();
         }
-        if row(&words.expand_all).show(ui).ran {
+        if row(words.expand_all.as_str()).show(ui).ran {
             state.collapsed_pages.clear();
         }
     }
