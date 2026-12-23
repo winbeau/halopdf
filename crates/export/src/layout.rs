@@ -1,5 +1,73 @@
 use std::collections::HashMap;
 
+/// What kind of letters text is set in. The writers name a font of that kind that Word and PowerPoint
+/// have, as the PDF's own is rarely installed where the file is opened.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Face {
+    #[default]
+    Sans,
+    Serif,
+    Mono,
+    /// 楷体, brush-like Chinese letters.
+    Kai,
+    /// 仿宋, the letters of Chinese official documents.
+    FangSong,
+}
+
+impl Face {
+    /// The kind a PDF font's name says it is of (`ABCDEF+STSongti-SC-Regular`).
+    pub fn of(base_font: &str) -> Self {
+        let name = base_font.split_once('+').map_or(base_font, |(_, n)| n).to_lowercase();
+        let has = |words: &[&str]| words.iter().any(|w| name.contains(w));
+        if has(&["fangsong", "仿宋"]) {
+            Self::FangSong
+        } else if has(&["kaiti", "stkai", "simkai", "fandolkai", "楷"]) {
+            Self::Kai
+        } else if has(&["courier", "mono", "consol", "menlo", "lmmono", "cmtt"]) {
+            Self::Mono
+        } else if has(&["sans", "hei", "gothic", "pingfang", "黑"]) {
+            Self::Sans
+        } else if has(&[
+            "song", "simsun", "ming", "mincho", "serif", "times", "roman", "georgia", "garamond", "cambria", "palatino", "book", "宋", "明",
+        ]) || ["cmr", "cmb", "cmti", "sfrm", "nimbusrom", "tex-gyre-termes", "stix"].iter().any(|w| name.starts_with(w))
+        {
+            Self::Serif
+        } else {
+            Self::Sans
+        }
+    }
+
+    pub(crate) fn latin(self) -> &'static str {
+        match self {
+            Self::Sans => "Arial",
+            Self::Serif | Self::Kai | Self::FangSong => "Times New Roman",
+            Self::Mono => "Courier New",
+        }
+    }
+
+    /// The font for the Chinese, Japanese or Korean letters of `text`; `None` when it has none.
+    pub(crate) fn east_asian(self, text: &str) -> Option<&'static str> {
+        let sans = matches!(self, Self::Sans | Self::Mono);
+        let mut found = None;
+        for c in text.chars() {
+            match c {
+                '\u{3040}'..='\u{30FF}' => return Some(if sans { "MS Gothic" } else { "MS Mincho" }),
+                '\u{1100}'..='\u{11FF}' | '\u{AC00}'..='\u{D7AF}' => return Some(if sans { "Malgun Gothic" } else { "Batang" }),
+                '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}' | '\u{20000}'..='\u{3FFFF}' => {
+                    found = Some(match self {
+                        Self::Sans | Self::Mono => "Microsoft YaHei",
+                        Self::Serif => "SimSun",
+                        Self::Kai => "KaiTi",
+                        Self::FangSong => "FangSong",
+                    });
+                }
+                _ => {}
+            }
+        }
+        found
+    }
+}
+
 /// A paragraph of a page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Block {
@@ -18,6 +86,7 @@ pub struct Block {
     /// which `text` leaves out. A block that continues this one on its line is a run of the same
     /// paragraph, and these say whether a space separates them (#4158).
     pub space_around: [bool; 2],
+    pub face: Face,
 }
 
 /// An image of a page.
@@ -32,6 +101,48 @@ pub struct Image {
     pub size: [f64; 2],
     /// Counterclockwise rotation in user space (degrees).
     pub rotation: f64,
+}
+
+/// A step of a [`Drawing`]'s outline, on the displayed page in points (y up).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Step {
+    Move([f64; 2]),
+    Line([f64; 2]),
+    /// A cubic curve: its two control points, then its end.
+    Curve([f64; 2], [f64; 2], [f64; 2]),
+    Close,
+}
+
+/// A shape a page draws: a box, an arrow, a line.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Drawing {
+    pub outline: Vec<Step>,
+    /// The colour inside, as sRGB components in 0..=1.
+    pub fill: Option<[f64; 3]>,
+    /// The colour and width (points) of the line.
+    pub stroke: Option<([f64; 3], f64)>,
+}
+
+impl Drawing {
+    /// The box around the outline (control points included): [x0, y0, x1, y1].
+    pub fn bounds(&self) -> Option<[f64; 4]> {
+        let points = self.outline.iter().flat_map(|step| match step {
+            Step::Move(p) | Step::Line(p) => vec![*p],
+            Step::Curve(a, b, c) => vec![*a, *b, *c],
+            Step::Close => Vec::new(),
+        });
+        let boxes = points.map(|[x, y]| [x, y, x, y]);
+        boxes.reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).filter(|r| r.iter().all(|v| v.is_finite()))
+    }
+}
+
+/// What a page draws besides its text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Drawn {
+    /// In the order they are drawn.
+    pub shapes: Vec<Drawing>,
+    /// The pictures of which only a part shows: the box of the whole and that of the part.
+    pub cropped: Vec<[[f64; 4]; 2]>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -59,6 +170,7 @@ pub struct Cell {
     /// Text fill colour as sRGB components in 0..=1.
     pub color: [f64; 3],
     pub span: usize,
+    pub face: Face,
 }
 
 /// A table detected from the page's text layout: rows of cells, and the left edge of each
@@ -126,6 +238,28 @@ fn level(b: &Block, body: f64) -> u8 {
     } else {
         0
     }
+}
+
+/// How many lines a paragraph has on the page and how far apart they are, in points: told from its
+/// height, and from how many lines its letters need at its width. `None` for one line.
+pub(crate) fn line_layout(runs: &[Run]) -> Option<(usize, f64)> {
+    let first = runs.first()?.block;
+    let size = first.size;
+    let rect = runs.iter().map(|r| r.block.rect).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    let (width, height) = (rect[2] - rect[0], rect[3] - rect[1]);
+    if !(1.0..=1000.0).contains(&size) || !height.is_finite() || !(width.is_finite() && width > 0.0) || height <= 1.6 * size {
+        return None;
+    }
+    // Chinese letters are as wide as they are high, others about half that.
+    let letter = |c: char| if c >= '\u{2E80}' { 1.0 } else { 0.5 };
+    let needs = runs.iter().map(|r| r.text.chars().map(letter).sum::<f64>() * r.block.size).sum::<f64>() / width;
+    // All but the last line take the distance; that one takes the height of its letters.
+    let most = (height / size).ceil().min(10_000.0) as usize + 1;
+    let fits = |n: usize| {
+        let distance = (height - 1.15 * size) / (n - 1) as f64;
+        (0.95..=2.3).contains(&(distance / size)).then_some((n, distance))
+    };
+    (2..=most).filter_map(fits).min_by(|a, b| (a.0 as f64 - needs).abs().total_cmp(&(b.0 as f64 - needs).abs()))
 }
 
 /// How far two cell left edges may drift (points) and still be the same grid column.
@@ -219,7 +353,12 @@ pub(crate) struct Run<'a> {
 /// nothing. Paragraphs come in the order of their first runs in `blocks`.
 pub(crate) fn paragraphs<'a>(blocks: &'a [Block], skip: &[bool]) -> Vec<Vec<Run<'a>>> {
     let skipped = |i: usize| skip.get(i).copied().unwrap_or(false);
-    let from = continued_from(blocks);
+    let mut from = continued_from(blocks);
+    for (number, text) in super::flow::numbered_lines(blocks) {
+        if let Some(slot @ None) = from.get_mut(text) {
+            *slot = Some(number);
+        }
+    }
     // Left to right. A block joins only one that starts strictly further left (in `total_cmp`'s
     // order, NaN included), so that one is visited first and has its paragraph already, and the
     // links cannot form a cycle.
@@ -385,6 +524,17 @@ fn ruled(blocks: &[Block], rules: &[[f64; 4]], rows: &[Vec<usize>], edges: &[f64
 pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<bool>) {
     let mut budget = RULE_BUDGET;
     let mut consumed = vec![false; blocks.len()];
+    // Those the page draws, first: what is in them is no part of another.
+    let mut drawn = Vec::new();
+    for (table, members) in super::grid::drawn_tables(blocks, rules) {
+        for i in members {
+            if let Some(taken) = consumed.get_mut(i) {
+                *taken = true;
+            }
+        }
+        drawn.push(table);
+    }
+    let in_drawn = consumed.clone();
     // A list's bullets are not cells: beside their items' text they read as a two-column table.
     let mut bullet = vec![false; blocks.len()];
     for (i, _) in super::flow::bullet_items(blocks) {
@@ -392,7 +542,7 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
             *b = true;
         }
     }
-    let cell_like = |i: usize, b: &Block| is_cell_like(b) && !bullet.get(i).copied().unwrap_or(false);
+    let cell_like = |i: usize, b: &Block| is_cell_like(b) && !bullet.get(i).copied().unwrap_or(false) && !in_drawn.get(i).copied().unwrap_or(false);
     // Candidate columns: cluster the left edges of cell-like blocks.
     let mut xs: Vec<(f64, usize)> = blocks.iter().enumerate().filter(|(i, b)| cell_like(*i, b)).map(|(i, b)| (b.rect[0], i)).collect();
     xs.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -408,7 +558,7 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
     }
     let cols: Vec<(f64, Vec<usize>)> = cols.into_iter().filter(|(_, m)| m.len() >= 2).collect();
     if cols.len() < 2 {
-        return (Vec::new(), consumed);
+        return (drawn, consumed);
     }
     // Each block's column (an index into `cols`), so lookups stay linear on pages with many blocks.
     let mut col_of: Vec<Option<usize>> = vec![None; blocks.len()];
@@ -452,7 +602,7 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
         }
     }
     // Runs of consecutive rows that have two or more distinct columns are tables.
-    let mut out = Vec::new();
+    let mut out = drawn;
     let flush = |run: &mut Vec<Vec<(usize, usize)>>, out: &mut Vec<Table>, consumed: &mut Vec<bool>, budget: &mut usize| {
         if run.len() < 2 {
             run.clear();
@@ -487,7 +637,7 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
                 let b = &blocks[bi];
                 let Some(slot) = edges.iter().position(|e| (*e - b.rect[0]).abs() <= COL_TOL) else { continue };
                 let span = edges[slot + 1..].iter().filter(|e| **e > b.rect[0] + COL_TOL && **e < b.rect[2] - COL_TOL).count() + 1;
-                let cell = Cell { text: b.text.trim().to_string(), size: b.size, bold: b.bold, italic: b.italic, color: b.color, span };
+                let cell = Cell { text: b.text.trim().to_string(), size: b.size, bold: b.bold, italic: b.italic, color: b.color, span, face: b.face };
                 match slots.get_mut(slot) {
                     Some(Some((c, sources))) => {
                         c.text.push(' ');
@@ -516,7 +666,15 @@ pub(crate) fn tables(blocks: &[Block], rules: &[[f64; 4]]) -> (Vec<Table>, Vec<b
                     }
                     None => {
                         column += 1;
-                        materialized.push(Cell { text: String::new(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span: 1 });
+                        materialized.push(Cell {
+                            text: String::new(),
+                            size: 11.0,
+                            bold: false,
+                            italic: false,
+                            color: [0.0; 3],
+                            span: 1,
+                            face: Face::default(),
+                        });
                     }
                 }
             }

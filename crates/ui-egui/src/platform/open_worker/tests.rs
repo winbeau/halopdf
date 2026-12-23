@@ -681,6 +681,10 @@ fn file_open_converts_an_office_document_on_the_worker() {
     rig.choose("file.open", &file);
     assert_eq!(rig.tabs(), 0, "nothing opens before the conversion finishes");
     rig.release();
+    // The file is read; its conversion waits on a queue of its own, so that other files open meanwhile.
+    assert_eq!(rig.tabs(), 0, "nothing opens before the conversion finishes");
+    rig.jobs.run_all();
+    rig.h.run_steps(3);
     let app = rig.h.state();
     if let Some(view) = app.views.first() {
         let doc = app.session.get(view.id).expect("the converted document");
@@ -688,7 +692,10 @@ fn file_open_converts_an_office_document_on_the_worker() {
         assert_eq!(doc.name, format!("halopdf-open-tool-{}-office.pdf", std::process::id()));
         assert!(doc.path.is_none(), "the converted PDF is new and unsaved, not the .docx on disk");
     } else {
-        assert!(rig.notice_says("LibreOffice, which isn't installed"), "the failure names the missing dependency");
+        assert!(
+            rig.h.query_all_by_label_contains("LibreOffice is free, from libreoffice.org.").next().is_some(),
+            "the failure names the missing dependency"
+        );
     }
 }
 

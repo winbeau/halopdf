@@ -470,6 +470,6 @@ fn id_of_action(path: &str, name: &str) -> Id {
 }
 
 /// What showing a file in its folder is called here.
-fn reveal_words() -> &'static str {
+pub(super) fn reveal_words() -> &'static str {
     if cfg!(target_os = "macos") { tl!("Show in Finder") } else { tl!("Show in Folder") }
 }

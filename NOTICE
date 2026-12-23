@@ -9,6 +9,7 @@ Licensed under the MIT License or the Apache License, Version 2.0, at your optio
 Third-party material
 
 - edit-session 1.0.0 (via crates.io), Copyright (c) 2026 PerchAnton, MIT OR Apache-2.0. See licenses/edit-session/LICENSE-MIT and licenses/edit-session/LICENSE-APACHE.
+- PPTX Precise for Mac 1.2.0 (https://github.com/winbeau/pptx-precise-mac, commit 70a476d), Copyright (c) 2026 Wenbiao Zhao, MIT. Rewritten in Rust in crates/create/src/office: PowerPoint's export, putting the original pictures back, and the checks. See licenses/pptx-precise-mac/LICENSE.
 
 This product bundles third-party material under its own licenses, listed below. The per-file
 list (author, source, license) is in ATTRIBUTION.md.

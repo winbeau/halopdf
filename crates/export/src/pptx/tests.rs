@@ -35,6 +35,7 @@ fn sample_page() -> Page {
                 color: [0.1, 0.2, 0.3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             },
             Block {
                 text: "Revenue grew 25% year over year across all regions.".into(),
@@ -45,6 +46,7 @@ fn sample_page() -> Page {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             },
             Block {
                 text: "Operational expenses remained flat.".into(),
@@ -55,6 +57,7 @@ fn sample_page() -> Page {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             },
         ],
         images: vec![Image {
@@ -67,6 +70,37 @@ fn sample_page() -> Page {
         background: None,
         rules: Vec::new(),
     }
+}
+
+/// A list of contents isn't made a table, whether or not the headings after it line up with it: each
+/// part stays where it is, and looks as it did.
+#[test]
+fn a_list_of_contents_stays_text() {
+    let at =
+        |text: &str, x: f64, y: f64| Block { text: text.into(), rect: [x, y, x + 60.0, y + 14.0], size: 12.0, ..sample_page().blocks[1].clone() };
+    let mut blocks: Vec<Block> =
+        [("1", 72.0), ("引言", 100.0), ("3", 500.0)].iter().flat_map(|(t, x)| [400.0, 360.0, 320.0].map(|y| at(t, *x, y))).collect();
+    for more in [Vec::new(), [280.0, 240.0].iter().flat_map(|y| [at("4", 200.0, *y), at("标题", 230.0, *y)]).collect()] {
+        blocks.extend(more);
+        let page = Page { width: 720.0, height: 540.0, blocks: blocks.clone(), ..Page::default() };
+        let slide = part(&pptx(&[page], "Contents"), "ppt/slides/slide1.xml");
+        assert!(!slide.contains("<a:tbl>") && slide.matches("引言").count() == 3, "{slide}");
+    }
+}
+
+/// Of a picture that is partly hidden, the slide shows the same part.
+#[test]
+fn a_cropped_picture_shows_the_same_part() {
+    let page = Page { blocks: Vec::new(), ..sample_page() };
+    let [x0, y0, x1, y1] = page.images[0].rect;
+    let (w, h) = (x1 - x0, y1 - y0);
+    // A quarter off at the left, a half at the bottom.
+    let drawn = Drawn { cropped: vec![[[x0, y0, x1, y1], [x0 + w / 4.0, y0 + h / 2.0, x1, y1]]], ..Drawn::default() };
+    let slide = xml(&part(&pptx_with_drawings(&[page], &[drawn], "Crop"), "ppt/slides/slide1.xml"));
+    let crop = slide.find("a:srcRect").expect("a crop");
+    assert_eq!(["l", "t", "r", "b"].map(|side| crop.attr_u32(side).unwrap_or(0)), [25_000, 0, 0, 50_000]);
+    let size = slide.find("p:pic").and_then(|p| p.find("a:ext")).unwrap();
+    assert_eq!(size.attr_f64("cx").map(|v| (v / 12_700.0).round()), Some((w * 0.75).round()));
 }
 
 #[test]
@@ -183,6 +217,7 @@ fn pptx_package_parts_are_complete_and_consistent() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let table_page = Page {
         width: 612.0,
@@ -286,6 +321,7 @@ fn hostile_sizes_do_not_overflow_the_slide_position() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let mut blocks = vec![huge("Title", f64::MAX, 500.0)];
     for k in 0..40 {
@@ -357,6 +393,7 @@ fn pptx_table_cell_with_largest_font_stays_in_table_and_not_in_title() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let p = Page {
         width: 720.0,
@@ -372,6 +409,7 @@ fn pptx_table_cell_with_largest_font_stays_in_table_and_not_in_title() {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             },
             // Table where one cell has a very large number (e.g. 36 pt callout in the table)
             cell("Metric", 72.0, 400.0, 100.0, 12.0),
@@ -479,4 +517,83 @@ fn pptx_bounds_distinct_pictures_and_reuses_media_across_slides() {
     assert_eq!(rels.matches("relationships/image\"").count(), 1);
     assert!(rels.contains("Target=\"../media/image1.png\""));
     assert!(part(&bytes, "ppt/slides/_rels/slide1.xml.rels").contains("../media/image1000.png"));
+}
+
+/// Each shape of the first slide: its name, its place and size in points, its turn in degrees, and
+/// whether its text wraps.
+fn shapes_of(bytes: &[u8]) -> Vec<(String, [i64; 4], i64, Option<String>)> {
+    let slide = xml(&part(bytes, "ppt/slides/slide1.xml"));
+    let tree = slide.find("p:spTree").expect("shapes");
+    let points = |e: &craft_xml::El, a: &str| (e.attr_f64(a).unwrap_or_default() / 12_700.0).round() as i64;
+    tree.elements()
+        .filter(|e| ["p:sp", "p:pic", "p:graphicFrame"].iter().any(|n| e.is(*n)))
+        .map(|e| {
+            let name = e.find("p:cNvPr").and_then(|n| n.attr("name")).unwrap_or_default().to_owned();
+            let frame = e.descendants().find(|n| n.is("a:xfrm") || n.is("p:xfrm")).expect("a place");
+            let (off, ext) = (frame.child("a:off").unwrap(), frame.child("a:ext").unwrap());
+            let turn = frame.attr_f64("rot").unwrap_or_default() / 60_000.0;
+            let wrap = e.find("a:bodyPr").and_then(|b| b.attr("wrap")).map(str::to_owned);
+            (name, [points(off, "x"), points(off, "y"), points(ext, "cx"), points(ext, "cy")], turn.round() as i64, wrap)
+        })
+        .collect()
+}
+
+/// A slide looks like its page: text, pictures and tables are where the page has them, not one under
+/// the other, and text stands over a picture.
+#[test]
+fn a_slide_has_everything_where_the_page_has_it() {
+    let mut page = sample_page();
+    // A caption on the picture, and a paragraph of three lines beside it.
+    let line = page.blocks[1].clone();
+    page.blocks.push(Block { text: "Caption".into(), rect: [80.0, 160.0, 130.0, 176.0], ..line.clone() });
+    page.blocks.push(Block { text: "Three lines of text ".repeat(6), rect: [400.0, 200.0, 640.0, 254.0], ..line });
+    let shapes = shapes_of(&pptx(&[page], "Deck"));
+    let at = |place: [i64; 4]| shapes.iter().position(|s| s.1[..2] == place[..2]).unwrap_or_else(|| panic!("nothing at {place:?}: {shapes:?}"));
+    assert_eq!(shapes[at([72, 40, 0, 0])].0, "Title 2", "{shapes:?}");
+    let picture = at([72, 240, 0, 0]);
+    assert_eq!(shapes[picture].1, [72, 240, 228, 150]);
+    let caption = at([80, 364, 0, 0]);
+    assert!(caption > picture, "drawn over it");
+    assert_eq!(shapes[caption].3.as_deref(), Some("none"), "a single line never wraps");
+    let paragraph = &shapes[at([400, 286, 0, 0])];
+    assert_eq!(paragraph.3.as_deref(), Some("square"));
+    assert!((240..=252).contains(&paragraph.1[2]), "as wide as on the page, and a little: {paragraph:?}");
+}
+
+/// All slides have one size: a page of another is made smaller, and stands in the middle.
+#[test]
+fn a_page_of_another_size_fits_the_slide() {
+    let tall = Page { width: 540.0, height: 1080.0, ..sample_page() };
+    let bytes = pptx(&[Page { width: 720.0, height: 540.0, ..Page::default() }, tall], "Deck");
+    let slide = part(&bytes, "ppt/slides/slide2.xml");
+    // Half the size, 225 points from the left: the title at (72, 1080 - 500) lies at (261, 290).
+    assert!(slide.contains(&format!("<a:off x=\"{}\" y=\"{}\"/>", 261 * 12_700, 290 * 12_700)), "{slide}");
+    assert!(slide.contains("sz=\"1400\""), "its text is half as large, too: {slide}");
+}
+
+/// Text and pictures that are turned on the page are turned on the slide, about their middle.
+#[test]
+fn turned_parts_stay_turned() {
+    let mut page = sample_page();
+    page.images[0] = Image { rect: [100.0, 100.0, 250.0, 328.0], size: [228.0, 150.0], rotation: 90.0, ..page.images[0].clone() };
+    let line = page.blocks[1].clone();
+    page.blocks = vec![Block { text: "Sideways".into(), rect: [40.0, 200.0, 57.0, 300.0], rotation: 90.0, size: 14.0, ..line }];
+    let shapes = shapes_of(&pptx(&[page], "Deck"));
+    let picture = shapes.iter().find(|s| s.0.starts_with("Picture")).unwrap();
+    // The box [100, 250] × [100, 328] has its middle at (175, 540 - 214).
+    assert_eq!((picture.1, picture.2), ([61, 251, 228, 150], 270));
+    let text = shapes.iter().find(|s| s.0.starts_with("Title")).unwrap();
+    assert_eq!(text.2, 270);
+    assert_eq!([text.1[2], text.1[3]], [100, 17], "along the line, and one line high");
+    let middle = [text.1[0] + text.1[2] / 2, text.1[1] + text.1[3] / 2];
+    assert!((middle[0] - 48).abs() <= 1 && (middle[1] - 290).abs() <= 1, "{middle:?}");
+}
+
+/// The page's own colour is the slide's, so light text on it can be read.
+#[test]
+fn a_slide_keeps_the_pages_colour() {
+    let page = Page { background: Some([0.1, 0.2, 0.3]), ..sample_page() };
+    let slide = xml(&part(&pptx(&[page], "Deck"), "ppt/slides/slide1.xml"));
+    let background = slide.find("p:bg").expect("a background");
+    assert_eq!(background.find("a:srgbClr").and_then(|c| c.attr("val")), Some("1A334D"));
 }

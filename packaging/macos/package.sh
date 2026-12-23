@@ -142,6 +142,9 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
+# The texts of Info.plist that macOS shows, by language.
+cp -R "$HERE/lproj/"*.lproj "$APP/Contents/Resources/"
+plutil -lint "$APP/Contents/Resources/"*.lproj/InfoPlist.strings
 
 # Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/HaloPDF"
