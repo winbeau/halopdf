@@ -619,6 +619,10 @@ pub struct FontPicker<'a> {
     /// The key of the host row shown as the field's value.
     #[prop]
     current_host: Option<String>,
+    /// Leaves the field empty while the selection has several families, as Word does; assistive technology still hears
+    /// that it is mixed.
+    #[prop(flag)]
+    blank_mixed: bool,
     host_picked: Option<String>,
 }
 
@@ -644,6 +648,7 @@ impl<'a> FontPicker<'a> {
             action: None,
             host: &[],
             current_host: None,
+            blank_mixed: false,
             host_picked: None,
         }
         .label(label)
@@ -820,7 +825,7 @@ impl Component for FontPicker<'_> {
         let mut options = TextOptions::new();
         options.select_on_focus = true;
         options.mixed = cx.value().is_none();
-        if options.mixed {
+        if options.mixed && !self.blank_mixed {
             options.placeholder = Some(cx.words::<FontPickerWords>().mixed.clone());
         }
         if !self.catalog.is_ready() {
