@@ -450,8 +450,8 @@ fn fan(sheet: &mut Sheet, info: &DocInfo, strips: &[halopdf_engine::seal::Strip]
     let (wide, high) = (first.0 + far, sizes.iter().map(|s| s.1).fold(1.0, f64::max));
     let (area, k) = fitted(wide, high);
     let edge = if side == Side::Right { area[0] + first.0 * k } else { area[2] - first.0 * k };
-    for (i, strip) in strips.iter().enumerate().rev() {
-        let ((w, h), out) = (sizes[i], out[i] * k);
+    let outs = || out.iter().map(|out| out * k);
+    for (i, ((w, h), out)) in sizes.iter().copied().zip(outs()).enumerate().rev() {
         let page = match side {
             Side::Right => [edge + out - w * k, area[1], edge + out, area[1] + h * k],
             Side::Left => [edge - out, area[1], edge - out + w * k, area[1] + h * k],
@@ -459,6 +459,9 @@ fn fan(sheet: &mut Sheet, info: &DocInfo, strips: &[halopdf_engine::seal::Strip]
         // The part of a page that would stick out on the other side lies under the first one.
         let page = [page[0].max(area[0]), page[1], page[2].min(area[2]), page[3]];
         sheet.page(page, top.filter(|_| i == 0));
+    }
+    // Over all the pages, so that the edge of one takes nothing from the strip on the next.
+    for (strip, out) in strips.iter().zip(outs()) {
         let [x0, y0, x1, y1] = strip.place.map(|v| v * k);
         let left = if side == Side::Right { edge + out - (x1 - x0) } else { edge - out };
         sheet.mark([left, area[1] + y0, left + x1 - x0, area[1] + y1], seal, strip.columns);
