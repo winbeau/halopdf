@@ -82,6 +82,18 @@ impl TextLine {
         lean(&Matrix(self.origin.tm).then(&Matrix(self.origin.ctm)))
     }
 
+    /// Takes the font of `other`, and what makes its letters bold or italic beside that.
+    pub(super) fn lettered_like(&mut self, other: &TextLine) {
+        (self.font, self.base_font, self.face) = (other.font.clone(), other.base_font.clone(), other.face.clone());
+        (self.bold, self.italic) = (other.bold, other.italic);
+        if let Some(ems) = other.outline().filter(|_| !self.thickened()) {
+            let size = self.origin.state.font.as_ref().map_or(self.size, |(_, size)| *size);
+            let m = straight(&Matrix(self.origin.tm));
+            self.origin.state.thicken(ems * size.abs() * m.0[2].hypot(m.0[3]));
+        }
+        self.origin.tm = other.origin.tm;
+    }
+
     /// Takes off what makes its letters bold or italic beside their font.
     pub(super) fn upright_and_plain(&mut self) {
         if self.thickened() {

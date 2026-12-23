@@ -146,9 +146,10 @@ impl<'a> RibbonGroup<'a> {
         });
     }
 
-    /// One button with the group's icon and title; its popover holds the content at the full level. A press in a
-    /// popup the content opens does not close the popover: the overlay family keeps it open.
-    fn collapsed(&self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui), icons: RibbonLook) {
+    /// One button with the group's icon and title; its popover holds the content at the full level, and the dialog launcher
+    /// after it, where the group has one. A press in a popup the content opens does not close the popover: the overlay
+    /// family keeps it open.
+    fn collapsed(&self, ui: &mut Ui, add: &mut dyn FnMut(&mut Ui), (icons, launcher): (RibbonLook, &IconId)) {
         let face = Button::new(self.title.clone()).icon(self.icon.clone()).arrangement(Arrangement::Stacked);
         // A look that sets menu arrows (`RibbonLook::arrow`) marks the collapsed group's button as the menu it opens.
         let face = if icons.arrow > 0 { face.trailing_icon(IconSpec::glyph(&COLLAPSED_ARROW)) } else { face };
@@ -162,7 +163,13 @@ impl<'a> RibbonGroup<'a> {
                     overrides.values.set(icons);
                 },
                 |ui| {
-                    Row::new().show(ui, |ui, _| add(ui));
+                    Row::new().show(ui, |ui, _| {
+                        add(ui);
+                        if let Some(command) = &self.launcher {
+                            let name = Env::of(ui).words::<GroupWords>().launcher.fill(&[("title", self.title.as_str())]);
+                            IconButton::command(launcher.clone(), command.clone()).label(name).show(ui);
+                        }
+                    });
                 },
             );
         });
@@ -188,7 +195,7 @@ impl<'a> RibbonGroup<'a> {
                         Divider::vertical().inset(inset).show(ui);
                     }
                     if level == GroupLevel::Collapsed {
-                        self.collapsed(ui, add, room.icons);
+                        self.collapsed(ui, add, (room.icons, &room.launcher));
                     } else {
                         self.open(ui, add, room);
                     }

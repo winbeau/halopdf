@@ -519,6 +519,12 @@ struct Typing {
     lead_by_pointer: bool,
     /// The pointer was over the open list's rows in the last pass.
     over_rows: bool,
+    /// The list was open in the last pass.
+    was_open: bool,
+    /// How often the list was opened: each time it starts anew, at the current family, not on the row it was left on.
+    openings: u64,
+    /// The query whose first match was last proposed as the preview.
+    shown_for: String,
     hide_classes: bool,
     expanded: Vec<String>,
     rested: Vec<String>,
@@ -623,6 +629,11 @@ pub struct FontPicker<'a> {
     /// that it is mixed.
     #[prop(flag)]
     blank_mixed: bool,
+    /// Draws the name of each family in its own face, in place of a sample beside it, lists the recent families above
+    /// everything else, and takes the keyboard with a press on the arrow, so that typing filters the list whatever had it
+    /// before, as Word's font box does.
+    #[prop(flag)]
+    names_in_face: bool,
     host_picked: Option<String>,
 }
 
@@ -649,6 +660,7 @@ impl<'a> FontPicker<'a> {
             host: &[],
             current_host: None,
             blank_mixed: false,
+            names_in_face: false,
             host_picked: None,
         }
         .label(label)
@@ -816,8 +828,9 @@ impl Component for FontPicker<'_> {
             cx.part(WARNING, *at).tooltip(note);
         }
         if let Some(at) = placed.trailing.last() {
+            let focus = if self.names_in_face { Sense::TAKE_FOCUS } else { Sense::KEEP_FOCUS };
             cx.part(CHEVRON, *at)
-                .sense(Sense::CLICK | Sense::KEEP_FOCUS)
+                .sense(Sense::CLICK | focus)
                 .priority(HitPriority::new(HitLevel::Handle, 0))
                 .pointer_only("Alt+Down opens the list")
                 .toggles(POPUP);
@@ -877,8 +890,21 @@ impl Component for FontPicker<'_> {
             cx.select_all_text();
             list.open(cx);
         }
-        if list.is_open(cx) {
+        let open = list.is_open(cx);
+        let was_open = std::mem::replace(&mut cx.memory::<Typing>().was_open, open);
+        if open {
+            cx.memory::<Typing>().openings += u64::from(!was_open);
+            if !was_open && self.names_in_face && draft.is_none() {
+                // Opened by its arrow: typing replaces the name here too.
+                cx.select_all_text();
+            }
             return;
+        }
+        if was_open && draft.is_some() {
+            // Closed by Escape or its arrow while a query stands in the field: the query was for the list, which is to
+            // list every family the next time. A press elsewhere or Enter has ended the draft before.
+            cx.memory::<Typing>().draft = None;
+            cx.set_draft(None);
         }
         // The one place the picker forgets what belongs to an open list.
         rows::end_preview(self, cx);

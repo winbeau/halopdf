@@ -1,5 +1,6 @@
 use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, reading_lines, rewritten_contents, show_side_effects, splice, text_lines};
+use super::restyle::LetterFonts;
 use super::rewrite::{LineEdit, coincident_ops, rewrite_block};
 use super::{Decor, Document, EditError, HashMap, Object, Op, TextLine, decor, group_blocks, regions};
 
@@ -596,6 +597,20 @@ pub struct RangeStyle {
     pub strike: Option<bool>,
     pub char_spacing: Option<f64>,
     pub scale: Option<f64>,
+    /// Fonts the page may not have yet. A letter they have no glyph for is drawn as one typed into text of that font is.
+    pub fonts: LetterFonts,
+    /// Bold and italic, or not, only as far as the family of the font goes: letters it has no such font for stay as they are
+    /// ([`super::LineEdit::style_kept`]), where otherwise a standard font takes their place.
+    pub own_family: bool,
+    /// Put back on the row's baseline, for letters that were raised or lowered from it.
+    pub on_row: bool,
+}
+
+impl BlockStyle {
+    /// Whether it asks for nothing.
+    pub fn is_default(&self) -> bool {
+        *self == BlockStyle::default()
+    }
 }
 
 impl RangeStyle {

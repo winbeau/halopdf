@@ -996,6 +996,12 @@ pub(crate) fn class_open_away_from(ctx: &Context, class: OwnerClass, at: Pos2) -
     })
 }
 
+/// Whether a popup that is not fading out was opened from what lies at the screen point `at`, and does not cover it.
+pub(crate) fn popup_opened_from(ctx: &Context, at: Pos2) -> bool {
+    let from = |entry: &OpenEntry| entry.anchor.is_some_and(|anchor| anchor.contains(at)) && !entry.rect.contains(at);
+    with_pass(ctx, |pass| pass.last.iter().any(|entry| !entry.exiting && entry.rank == Rank::Popup && from(entry)))
+}
+
 // The facts the canvas reach under a modal reads (`runtime::sampler`).
 
 /// The top live modal layer shown in `viewport` as of its last finished pass.

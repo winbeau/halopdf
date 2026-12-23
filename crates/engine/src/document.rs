@@ -92,6 +92,8 @@ pub enum EditNotice {
     /// The form's XFA part was removed, so that it can't disagree with the fields the edit
     /// changed. `lost` names the values that were only in it (names, never the values).
     XfaRemoved { lost: Vec<String> },
+    /// What a change of format left as it was, and why.
+    Format(halopdf_edit::FormatNote),
 }
 
 /// What HaloPDF can do with a document's XFA form ([`Document::xfa_form`]).
@@ -132,6 +134,7 @@ impl std::fmt::Display for EditNotice {
                 )
             }
             EditNotice::RedactionElsewhere(e) => elsewhere_text(e, f),
+            EditNotice::Format(note) => f.write_str(crate::text_format::note_text(*note)),
             EditNotice::XfaRemoved { lost } => {
                 write!(f, "the form's XFA part was removed, so that only one set of values is saved")?;
                 if lost.is_empty() { Ok(()) } else { write!(f, "; these values were only in it: {}", some_names(lost)) }

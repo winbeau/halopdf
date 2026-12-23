@@ -55,6 +55,7 @@ mod first_tabs;
 mod folders;
 mod fonts;
 mod form_reminder;
+mod format_painter;
 mod forms;
 mod home;
 mod identity;

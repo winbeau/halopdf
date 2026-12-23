@@ -58,6 +58,7 @@ mod seals;
 mod signed_page_copies;
 mod suggest_outline;
 mod text_box_fill;
+mod text_format;
 mod text_links;
 mod text_preview;
 mod text_reading;

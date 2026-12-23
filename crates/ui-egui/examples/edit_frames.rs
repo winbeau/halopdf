@@ -7,10 +7,18 @@
 //! A paragraph of twenty rows is open in a window of 1440 × 900. Each case runs the frames headless (no rendering, as the UI
 //! tests run) after a warm-up, and prints the mean, the median and the slowest twentieth of one frame in milliseconds.
 //! "open" changes nothing, "typing" puts a letter in every frame, "selecting" moves the end of the selection every frame.
+//! "font list" is the frames from the press that opens the list of the ribbon's font box until it is still, and "in the
+//! list" turns the wheel over it every frame, over the fonts of this machine: here the slowest frame counts, since what a
+//! row shows is made when it first comes into view.
+//!
+//! "new font" is not a frame but the change itself: all twenty rows put in the font of a file, on the document, and
+//! "drawn" that with the page drawn after it, at two pixels a point, as the preview of the font list does it.
 
 use std::time::{Duration, Instant};
 
+use egui::accesskit::Role;
 use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use halopdf_engine::Session;
 use halopdf_ui_egui::HaloPdfApp;
 
@@ -42,11 +50,89 @@ fn report(name: &str, mut times: Vec<Duration>) {
     let ms = |at: usize| times.get(at).map_or(0.0, |d| d.as_secs_f64() * 1000.0);
     let mean = times.iter().sum::<Duration>().as_secs_f64() * 1000.0 / times.len().max(1) as f64;
     let (median, slow) = (ms(times.len() / 2), ms(times.len() * 19 / 20));
-    println!("{name:<12} mean {mean:6.2} ms   median {median:6.2} ms   95 % {slow:6.2} ms   ({} frames)", times.len());
+    let slowest = ms(times.len().saturating_sub(1));
+    println!("{name:<12} mean {mean:6.2} ms   median {median:6.2} ms   95 % {slow:6.2} ms   slowest {slowest:6.2} ms   ({} frames)", times.len());
+}
+
+/// Gives the twenty rows another font, each time from the start.
+fn font_change(bytes: &[u8]) -> Result<(), String> {
+    use halopdf_engine::{BlockStyle, Edit, FontSource, LetterFonts, RangeStyle};
+    let mut session = Session::new();
+    let id = session.open("font.pdf", None, std::sync::Arc::new(bytes.to_vec()), None).map_err(|e| e.to_string())?;
+    let file = std::sync::Arc::new(halopdf_fonts::INTER_REGULAR.to_vec());
+    let doc = session.get(id).ok_or("the document didn't open")?;
+    let text = doc.text_blocks(0).first().ok_or("the page has no text")?.editor_text.clone();
+    let range = RangeStyle { range: 0..text.len(), fonts: LetterFonts::all(FontSource::File(file)), ..Default::default() };
+    let edit = Edit::EditTextBlock { page: 0, block: 0, text, style: BlockStyle { ranges: vec![range], ..Default::default() } };
+    let mut drawn = Vec::new();
+    for _ in 0..20 {
+        let start = Instant::now();
+        doc.format_preview(0).ok_or("no preview")?.render(std::slice::from_ref(&edit), 2.0)?;
+        drawn.push(start.elapsed());
+    }
+    let mut changed = Vec::new();
+    for _ in 0..20 {
+        let start = Instant::now();
+        session.apply(id, edit.clone()).map_err(|e| e.to_string())?;
+        changed.push(start.elapsed());
+        session.undo(id).map_err(|e| e.to_string())?;
+    }
+    report("new font", changed);
+    report("drawn", drawn);
+    Ok(())
 }
 
 fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
     egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+}
+
+/// The font box of the ribbon.
+fn font_box(h: &Harness<'_, HaloPdfApp>) -> Option<egui::Rect> {
+    let boxes = [Role::ComboBox, Role::EditableComboBox];
+    h.query_all_by(|n| n.label().as_deref() == Some("Font") && boxes.contains(&n.role())).map(|n| n.rect()).next()
+}
+
+/// Opens the list of the font box and scrolls to its end and back.
+fn font_list(h: &mut Harness<'_, HaloPdfApp>) -> Result<(), String> {
+    // The installed fonts are looked for in the background.
+    let start = Instant::now();
+    while h.state().installed_fonts_pending() {
+        if start.elapsed() > Duration::from_secs(60) {
+            return Err("the installed fonts were not found".into());
+        }
+        h.step();
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    h.run_steps(30);
+    let field = font_box(h).ok_or("the ribbon has no font box")?;
+    let arrow = field.right_center() - egui::vec2(8.0, 0.0);
+    h.input_mut().events.push(egui::Event::PointerMoved(arrow));
+    h.step();
+    h.input_mut().events.push(button(arrow, true));
+    h.step();
+    report("font list", measure(h, 30, |frame| if frame == 0 { vec![button(arrow, false)] } else { Vec::new() }));
+    let over = arrow + egui::vec2(-60.0, 200.0);
+    let wheel = |lines: f32| {
+        let turn = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Line,
+            delta: egui::vec2(0.0, lines),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
+        };
+        vec![egui::Event::PointerMoved(over), turn]
+    };
+    let options =
+        |h: &Harness<'_, HaloPdfApp>| h.query_all_by(|n| n.role() == Role::TreeItem).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>();
+    let before = options(h);
+    let mut times = measure(h, 120, |_| wheel(-3.0));
+    let below = options(h);
+    times.extend(measure(h, 120, |_| wheel(3.0)));
+    report("in the list", times);
+    if before.is_empty() || below == before {
+        return Err(format!("the list did not scroll: {before:?}"));
+    }
+    Ok(())
 }
 
 fn main() -> Result<(), String> {
@@ -59,6 +145,7 @@ fn main() -> Result<(), String> {
         }
     }
     let bytes = document()?;
+    font_change(&bytes)?;
     let mut h = Harness::builder().with_size(SIZE).build_eframe(move |cc| {
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
@@ -115,5 +202,5 @@ fn main() -> Result<(), String> {
     if typed == 0 {
         return Err("nothing was typed".into());
     }
-    Ok(())
+    font_list(&mut h)
 }

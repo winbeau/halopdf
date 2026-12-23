@@ -9,7 +9,7 @@ use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::gpu;
 use crate::support::AppHarness as _;
-use crate::support::off_ribbon;
+use crate::support::{in_ribbon, off_ribbon};
 
 fn harness() -> Harness<'static, HaloPdfApp> {
     harness_with_step_dt(0.25)
@@ -326,7 +326,7 @@ fn typing_moving_styling_and_deleting_added_content() {
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.content.selected, Some((0, 0)), "the new text is selected");
     // Bold from the Format panel: one undoable change.
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(3);
 
     let halopdf_engine::AddedContent::Text(t) = &added(&h)[0].content else { panic!() };
@@ -788,19 +788,17 @@ fn released_text_does_not_jump_back_before_the_page_is_redrawn() {
     assert!(new > 20 && old == 0, "the redrawn page has the text in its new place ({old} old, {new} new)");
 }
 
-/// Format text sets the armed Add text style through its labelled controls: an alignment chosen
-/// from the flyout and a style button each land in `text_style`.
+/// The ribbon sets the armed Add text style through its labelled controls: an alignment and a style button each land in
+/// `text_style`.
 #[test]
 fn format_text_panel_sets_alignment_and_bold_for_the_armed_style() {
     let mut h = harness();
     assert!(h.execute("edit.text"));
     h.run_steps(3);
-    h.get_by_label("Alignment").click();
-    h.run_steps(2);
-    h.get_by_label("Center text").click();
+    in_ribbon(&h, "Center").click();
     h.run_steps(2);
     assert_eq!(h.state().text_style.align, halopdf_engine::TextAlign::Center);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(2);
     assert!(h.state().text_style.bold);
 }
@@ -1215,10 +1213,8 @@ fn aligning_a_selected_line_of_added_text_aligns_only_that_line() {
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::End);
     h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Home);
     h.run_steps(2);
-    let button = h.get_by_label("Alignment").rect().center();
+    let button = in_ribbon(&h, "Align right").rect().center();
     click(&mut h, button);
-    let item = h.get_by_label("Right align text").rect().center();
-    click(&mut h, item);
     let aligns = |h: &Harness<'static, HaloPdfApp>| match &added(h)[0].content {
         halopdf_engine::AddedContent::Text(t) => (t.align, t.aligns.clone()),
         _ => panic!(),
@@ -1226,10 +1222,8 @@ fn aligning_a_selected_line_of_added_text_aligns_only_that_line() {
     assert_eq!(aligns(&h), (halopdf_engine::TextAlign::Left, vec![None, Some(halopdf_engine::TextAlign::Right)]));
     assert!(h.state().views[0].session.content.draft.is_some(), "the box stays open");
     // A second choice, the line still selected, is for that line again.
-    let button = h.get_by_label("Alignment").rect().center();
+    let button = in_ribbon(&h, "Center").rect().center();
     click(&mut h, button);
-    let item = h.get_by_label("Center text").rect().center();
-    click(&mut h, item);
     assert_eq!(aligns(&h), (halopdf_engine::TextAlign::Left, vec![None, Some(halopdf_engine::TextAlign::Center)]));
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
     h.run_steps(4);
@@ -1269,8 +1263,7 @@ fn deleting_the_first_of_two_same_lines_keeps_the_second_lines_alignment() {
 }
 
 /// The same with the alignment controls reached by keyboard or a screen reader (focused, then
-/// pressed, with no pointer): the box stays open when the focus leaves it for the Format text
-/// panel, and both choices are for the selected line.
+/// pressed, with no pointer): the box stays open when the focus leaves it for the ribbon, and both choices are for the selected line.
 #[test]
 fn aligning_a_selected_line_of_added_text_by_keyboard_keeps_the_box_open() {
     let mut h = harness();
@@ -1293,21 +1286,19 @@ Line two"
     h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::Home);
     h.run_steps(2);
     let align_by_focus = |h: &mut Harness<'static, HaloPdfApp>, choice: &str| {
-        for label in ["Alignment", choice] {
-            h.get_by_label(label).focus();
-            h.run_steps(2);
-            h.get_by_label(label).click();
-            h.run_steps(3);
-        }
+        in_ribbon(h, choice).focus();
+        h.run_steps(2);
+        in_ribbon(h, choice).click();
+        h.run_steps(3);
     };
     let aligns = |h: &Harness<'static, HaloPdfApp>| match &added(h)[0].content {
         halopdf_engine::AddedContent::Text(t) => (t.align, t.aligns.clone()),
         _ => panic!(),
     };
-    align_by_focus(&mut h, "Right align text");
+    align_by_focus(&mut h, "Align right");
     assert!(h.state().views[0].session.content.draft.is_some(), "the box stays open");
     assert_eq!(aligns(&h), (halopdf_engine::TextAlign::Left, vec![None, Some(halopdf_engine::TextAlign::Right)]));
-    align_by_focus(&mut h, "Center text");
+    align_by_focus(&mut h, "Center");
     assert!(h.state().views[0].session.content.draft.is_some(), "the box is still open");
     assert_eq!(aligns(&h), (halopdf_engine::TextAlign::Left, vec![None, Some(halopdf_engine::TextAlign::Center)]));
 }
@@ -1601,7 +1592,7 @@ fn redo_after_restyling_open_added_text_never_brings_back_typing_undone_before_i
         h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
         h.run_steps(3);
         assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("Reviewed"), "{route}: taken back");
-        off_ribbon(&h, h.query_all_by_label("Bold")).click();
+        in_ribbon(&h, "Bold").click();
         h.run_steps(4);
         let halopdf_engine::AddedContent::Text(now) = &added(&h)[0].content else { panic!() };
         assert!(now.bold, "{route}: the bold is applied to the item");

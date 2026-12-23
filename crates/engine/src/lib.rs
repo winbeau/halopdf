@@ -73,6 +73,7 @@ pub mod suggest_outline;
 #[cfg(test)]
 mod test_hooks;
 pub mod text_fonts;
+mod text_format;
 pub mod text_links;
 mod text_preview;
 pub mod text_script;
@@ -127,7 +128,8 @@ pub use halopdf_forms::{
 
 pub use halopdf_a11y as a11y;
 pub use halopdf_edit::{
-    Backdrop, BlockKey, BlockStyle, Decor, PageImage, RangeStyle, TextBlock, TextFormat, TextLine, block_overlapping, first_undrawable,
+    Backdrop, BlockKey, BlockStyle, Decor, FontSource, FormatNote, LetterFonts, PageImage, ParagraphPaint, RangeStyle, TextBlock, TextFormat,
+    TextLine, TextPaint, block_overlapping, first_undrawable,
 };
 pub use halopdf_measure as measure;
 
@@ -193,6 +195,7 @@ use test_hooks::{
     check_refresh_panic, panic_on_refresh, record_full_refresh, record_link_scan, record_marker_scan, reset_secondary_scan_counts,
     secondary_scan_counts, take_full_refreshes,
 };
+pub use text_format::{FormatPreview, TextPlace};
 pub use unread_parts::{PartKind, UnreadPart};
 
 mod clock;

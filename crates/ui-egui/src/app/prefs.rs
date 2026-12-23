@@ -261,6 +261,7 @@ impl HaloPdfApp {
             recent_view: Some("list".to_owned()),
             recent_sort: name_of(&self.home.sort),
             new_collapsed: Some(self.home.new_collapsed),
+            recent_fonts: Some(self.recent_fonts.clone()),
         };
         let hotbar = settings::Hotbar { tools: Some(self.hotbar.tools.clone()) };
         // Kept only while the preference is on.
@@ -322,6 +323,10 @@ impl HaloPdfApp {
         }
         if let Some(collapsed) = s.new_collapsed {
             self.home.new_collapsed = collapsed;
+        }
+        if let Some(fonts) = &s.recent_fonts {
+            self.recent_fonts.clone_from(fonts);
+            self.recent_fonts.truncate(crate::format_text_ui::ribbon::RECENT_FONTS);
         }
     }
 

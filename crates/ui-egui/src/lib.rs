@@ -765,6 +765,15 @@ pub struct HaloPdfApp {
     pub(crate) document_fonts: Option<files::InstalledFonts>,
     /// The installed fonts being listed off the UI thread.
     pub(crate) font_scan: Queue<(), Vec<halopdf_engine::text_fonts::FontFile>>,
+    /// The page in the font the font list is on, being drawn, and the number of the one asked for last.
+    pub(crate) font_previews: format_text_ui::preview::Jobs,
+    pub(crate) font_preview_ticket: u64,
+    /// The families picked from the font list, the last one first.
+    pub(crate) recent_fonts: Vec<String>,
+    /// Format painter, while its brush is in hand.
+    pub(crate) painter: Option<format_text_ui::painter::Painter>,
+    /// The format ⇧⌘C copied.
+    pub(crate) copied_format: Option<format_text_ui::painter::Copied>,
     /// The checks of open documents for damaged pages: the edit generation each looked at, and what it found.
     pub(crate) page_checks: Queue<DocId, (u64, halopdf_engine::DamageReport)>,
     /// The open documents that had damaged pages when they were opened.

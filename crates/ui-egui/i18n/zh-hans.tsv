@@ -371,6 +371,33 @@ ribbon tab	Review	审阅
 	Comments of this kind have no tool to set defaults for	这类注释没有对应的工具，无法设置默认值
 	By name at time, date	按名称、时间、日期
 	Has scripts, which HaloPDF doesn't run	含有脚本，HaloPDF 不会运行
+	Format painter	格式刷
+	Copies the format of the text to the text you drag over or the word you click. Double-click to use it more than once.	把文字的格式复制到拖过的文字或单击的词上。双击可以连续使用。
+	Select the text whose format you want to copy, or click in it, first	请先选中要复制格式的文字，或在其中单击
+	Format painter is on. Drag over text or click a word to give it the format. Escape stops.	格式刷已打开。拖过文字或单击一个词就会套用格式，按 Esc 停止。
+	Copy formatting	复制格式
+	Paste formatting	粘贴格式
+	Clear formatting	清除格式
+	Copy the format of some text first.	请先复制一段文字的格式。
+	This text has no formatting to clear.	这段文字没有可以清除的格式。
+	Text on a scan has no formatting of its own to clear	扫描件上的文字没有可以清除的格式
+	Some letters stay bold or italic: their font has no plain version in this document or on this computer, and another font wasn't used instead.	有些字仍是粗体或斜体：文档里和这台电脑上都没有同族的常规字体，所以没有换成别的字体。
+	The copied font is no longer in the document, so the text kept its own.	文档里已经没有复制的那种字体，文字保留了原来的字体。
+	This text kept its font: text that is turned or runs from right to left can't take another one yet.	文字保留了原来的字体：旋转的文字和从右到左的文字暂时不能换字体。
+	The letters have the format, but the paragraph couldn't take the alignment and line spacing.	字的格式已经套用，但这一段的对齐和行距没有改。
+	Added text can't use this font, so it has the standard font that is most like it.	添加的文字不能用这种字体，已换成最接近的标准字体。
+	{font} has none of these letters, so nothing was changed.	字体“{font}”里没有这些字，所以没有更改。
+	Spacing and scale	间距和缩放
+	Fonts on this page	本页的字体
+	Standard fonts	标准字体
+	Loading fonts…	正在读取字体…
+	Recently Used Fonts	最近使用的字体
+	All Fonts	所有字体
+	No fonts match	没有匹配的字体
+	Search fonts	搜索字体
+	Not installed	未安装
+	Show styles	显示样式
+	Hide styles	隐藏样式
 	Bold is determined by the selected document font	是否加粗由所选的文档字体决定
 	Italic is determined by the selected document font	是否倾斜由所选的文档字体决定
 	Page actions	页面操作

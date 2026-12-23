@@ -63,6 +63,26 @@ impl FilePurpose {
     }
 }
 
+/// Why a font file gives no font.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) enum Unusable {
+    /// It can't be read.
+    Unread(String),
+    /// It holds none that can be used.
+    NoFont(String),
+}
+
+/// Face `face_index` of the font file at `path` (`.ttf`, `.otf`, `.ttc`, `.otc`), as a font file of its own.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn read_face(path: &std::path::Path, face_index: u32) -> Result<Vec<u8>, Unusable> {
+    use std::io::Read as _;
+    let mut raw = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|file| file.take((halopdf_fonts::embedding::MAX_COLLECTION_BYTES as u64) + 1).read_to_end(&mut raw))
+        .map_err(|e| Unusable::Unread(e.to_string()))?;
+    halopdf_fonts::embedding::standalone_face(&raw, face_index).map(std::borrow::Cow::into_owned).map_err(Unusable::NoFont)
+}
+
 /// The fonts installed on this machine that documents may use, and the catalogue over them.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) struct InstalledFonts {
@@ -369,7 +389,7 @@ impl HaloPdfApp {
     pub fn use_files(&mut self, ctx: &egui::Context, purpose: FilePurpose, files: Vec<(String, Vec<u8>)>) {
         match purpose {
             FilePurpose::TextFont { page } => {
-                let Some((_, raw)) = files.into_iter().next() else { return };
+                let Some((name, raw)) = files.into_iter().next() else { return };
                 let standalone = if halopdf_fonts::embedding::is_collection(&raw) {
                     let idx = halopdf_fonts::embedding::best_collection_face(&raw);
                     match halopdf_fonts::embedding::standalone_face(&raw, idx) {
@@ -383,6 +403,19 @@ impl HaloPdfApp {
                     raw
                 };
                 let bytes = Arc::new(standalone);
+                // The font just loaded is the one the user wants for the paragraph that is open (#2591): the page takes it in
+                // with the letters that are set in it, as one change.
+                if let Some((index, _)) = self.active_ids()
+                    && let Some(mut ed) = self.views.get(index).and_then(|v| v.session.line_editor.clone()).filter(|ed| ed.page == page)
+                {
+                    if self.give_font(&mut ed, bytes, &name) {
+                        self.apply_line_format(ctx, index, ed);
+                    }
+                    return;
+                }
+                if self.load_font_for_added_text(ctx, page, &bytes) {
+                    return;
+                }
                 if !self.apply_edit(ctx, Edit::RegisterTextFont { page, bytes: bytes.clone() }) {
                     return;
                 }
@@ -393,14 +426,7 @@ impl HaloPdfApp {
                         .find(|f| f.bytes == *bytes && !f.resource.starts_with("PCApproved") && !f.choice_only)
                         .map(|f| f.resource)
                 });
-                if let Some(mut ed) = self.views.get(index).and_then(|v| v.session.line_editor.clone()).filter(|ed| ed.page == page) {
-                    // The font just loaded is the one the user wants: apply it to the paragraph, as
-                    // choosing it from the document-font menu does, instead of only registering it (#2591).
-                    if resource.is_some() {
-                        ed.font_resource = resource;
-                        self.apply_line_format(ctx, index, ed);
-                    }
-                } else if let Some(resource) = resource {
+                if let Some(resource) = resource {
                     if let Some(mut style) =
                         self.views.get(index).and_then(|v| v.session.content.draft.as_ref()).filter(|d| d.page == page).map(|d| d.style.clone())
                     {
@@ -408,27 +434,6 @@ impl HaloPdfApp {
                         style.bold = false;
                         style.italic = false;
                         self.restyle_draft(ctx, index, style);
-                    } else if let Some((sel_page, sel_idx)) = self.views.get(index).and_then(|v| v.session.content.selected)
-                        && sel_page == page
-                        && let Some(doc) = self.session.get(id)
-                        && let Some(a) = doc.added().iter().filter(|a| a.page == sel_page).nth(sel_idx)
-                        && let halopdf_engine::AddedContent::Text(text) = &a.content
-                    {
-                        let mut style = text.clone();
-                        style.font_resource = Some(resource);
-                        style.bold = false;
-                        style.italic = false;
-                        if self.apply_edit(
-                            ctx,
-                            halopdf_engine::Edit::UpdateContent {
-                                page: sel_page,
-                                index: sel_idx,
-                                content: halopdf_engine::AddedContent::Text(style.clone()),
-                            },
-                        ) {
-                            self.text_font_page = Some((id, page));
-                            self.text_style = halopdf_engine::AddedText { text: String::new(), rect: [0.0; 4], aligns: Vec::new(), ..style };
-                        }
                     } else {
                         self.text_font_page = Some((id, page));
                         self.text_style.font_resource = Some(resource);
@@ -817,30 +822,58 @@ impl HaloPdfApp {
         }
     }
 
+    /// Sets the added text selected on `page` in the font file `bytes`, which the page takes in with it as one change. Whether
+    /// there is any that isn't open for typing.
+    fn load_font_for_added_text(&mut self, ctx: &egui::Context, page: usize, bytes: &Arc<Vec<u8>>) -> bool {
+        use halopdf_engine::{AddedContent, AddedText};
+        let Some((view, id)) = self.active_ids() else { return false };
+        let content = &self.views[view].session.content;
+        let Some((_, index)) = content.selected.filter(|(selected, _)| *selected == page && content.draft.is_none()) else { return false };
+        let Some(doc) = self.session.get(id) else { return false };
+        let Some(AddedContent::Text(text)) = doc.added().iter().filter(|a| a.page == page).nth(index).map(|a| &a.content) else { return false };
+        // What the page will call the font.
+        let Some(resource) = doc.format_preview(page).and_then(|mut copy| copy.font_name(bytes)) else { return false };
+        let style = AddedText { font_resource: Some(resource), bold: false, italic: false, ..text.clone() };
+        let edits = vec![
+            Edit::RegisterTextFont { page, bytes: bytes.clone() },
+            Edit::UpdateContent { page, index, content: AddedContent::Text(style.clone()) },
+        ];
+        if self.apply_edit(ctx, Edit::Batch { label: tl!("Edit content").to_owned(), edits }) {
+            self.text_font_page = Some((id, page));
+            self.text_style = AddedText { text: String::new(), rect: [0.0; 4], aligns: Vec::new(), ..style };
+        }
+        true
+    }
+
     /// Load face `face_index` from an installed font file (`.ttf`, `.otf`, `.ttc`, `.otc`) into `page`.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn load_installed_text_font(&mut self, ctx: &egui::Context, page: usize, path: &std::path::Path, face_index: u32) {
-        use std::io::Read;
-        let name = name_of(path);
-        let raw = match std::fs::File::open(path).and_then(|f| {
-            let mut bytes = Vec::new();
-            f.take((halopdf_fonts::embedding::MAX_COLLECTION_BYTES as u64) + 1).read_to_end(&mut bytes)?;
-            Ok(bytes)
-        }) {
-            Ok(b) => b,
-            Err(e) => {
-                self.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &e.to_string())]);
-                return;
-            }
+        if let Some(bytes) = self.read_installed_face(path, face_index) {
+            self.use_files(ctx, FilePurpose::TextFont { page }, vec![(name_of(path), bytes.to_vec())]);
+        }
+    }
+
+    /// Face `face_index` of an installed font file. One that can't be read says why.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn read_installed_face(&mut self, path: &std::path::Path, face_index: u32) -> Option<Arc<Vec<u8>>> {
+        let (says, e) = match read_face(path, face_index) {
+            Ok(bytes) => return Some(Arc::new(bytes)),
+            Err(Unusable::Unread(e)) => ("Couldn't read {name}: {e}", e),
+            Err(Unusable::NoFont(e)) => ("Couldn't load {name}: {e}", e),
         };
-        let standalone = match halopdf_fonts::embedding::standalone_face(&raw, face_index) {
-            Ok(cow) => cow.into_owned(),
-            Err(e) => {
-                self.notify_fmt("Couldn't load {name}: {e}", &[("name", &name), ("e", &e)]);
-                return;
-            }
-        };
-        self.use_files(ctx, FilePurpose::TextFont { page }, vec![(name, standalone)]);
+        self.notify_fmt(says, &[("name", &name_of(path)), ("e", &e)]);
+        None
+    }
+
+    /// Gives the letters of the open paragraph `ed` that are to change the font file `bytes`, called `name`, as far as it has
+    /// them. One that has none of them says so, and `false`.
+    pub(crate) fn give_font(&mut self, ed: &mut crate::edit_text_ui::LineEditor, bytes: Arc<Vec<u8>>, name: &str) -> bool {
+        if !ed.takes_any_of(&bytes) {
+            self.notify_fmt("{font} has none of these letters, so nothing was changed.", &[("font", name)]);
+            return false;
+        }
+        ed.choose_font_file(bytes);
+        true
     }
 
     /// The fonts installed on this machine, scanned off the UI thread: `None` while the scan

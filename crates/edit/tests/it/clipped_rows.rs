@@ -174,9 +174,13 @@ pub(super) const SCALE: f64 = 2.0;
 
 impl Drawn {
     pub(super) fn of(bytes: Vec<u8>) -> Drawn {
+        Self::of_page(bytes, 0)
+    }
+
+    pub(super) fn of_page(bytes: Vec<u8>, page: usize) -> Drawn {
         let mut renderer = PageRenderer::new(Arc::new(bytes), Default::default());
-        let page = renderer.render(RenderRequest { page: 0, scale: SCALE as f32, ..Default::default() });
-        let text = renderer.render(RenderRequest { page: 0, scale: 1.0, kind: RequestKind::Text, ..Default::default() }).text.unwrap();
+        let text = renderer.render(RenderRequest { page, scale: 1.0, kind: RequestKind::Text, ..Default::default() }).text.unwrap();
+        let page = renderer.render(RenderRequest { page, scale: SCALE as f32, ..Default::default() });
         let letters: Vec<(String, [f64; 4])> = text.glyphs.iter().map(|g| (g.text.clone(), g.rect.map(f64::from))).collect();
         let ink = letters_ink(&page.rgba, page.width as usize, letters.iter().map(|(text, r)| (text.as_str(), r.map(|v| v * SCALE))));
         Drawn { width: page.width as usize, pixels: page.rgba.as_chunks::<4>().0.to_vec(), ink, letters }

@@ -167,6 +167,8 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
         | Edit::EditTextLine { .. }
         | Edit::EditTextBlock { .. }
         | Edit::RedrawScannedText { .. }
+        | Edit::PaintText { .. }
+        | Edit::ClearTextFormat { .. }
         | Edit::PrepareText { .. }
         | Edit::RegisterTextFont { .. }
         | Edit::EditPageImage { .. }
@@ -277,6 +279,12 @@ pub(crate) struct EditCtx {
     pub(crate) prepared: Option<halopdf_edit::text::forms::Preparation>,
     /// The session's files whose missing pages the user agreed to go without.
     pub(crate) accepted_sources: Vec<std::sync::Weak<Vec<u8>>>,
+    /// What else a paragraph is written with that a change of format is for: what covers the scan under it.
+    pub(crate) over_scan: halopdf_edit::BlockStyle,
+    /// What a change of format left out.
+    pub(crate) format_notes: Vec<halopdf_edit::FormatNote>,
+    /// Whether that is all of it, so that the document is as it was.
+    pub(crate) nothing_changed: bool,
 }
 
 impl EditCtx {
@@ -305,6 +313,9 @@ impl EditCtx {
             redaction_identification: halopdf_redact::Identification::default(),
             prepared: None,
             accepted_sources: Vec::new(),
+            over_scan: halopdf_edit::BlockStyle::default(),
+            format_notes: Vec::new(),
+            nothing_changed: false,
         }
     }
 
@@ -828,6 +839,14 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             let content = crate::ocr::layer::content(doc, *page, words)?;
             halopdf_edit::text::replace_ocr_block(doc, *page, *block, &content)?;
             halopdf_edit::text::lay_scan_patch(doc, *page, (patch.width, patch.height), &patch.rgb, patch.matrix)?;
+        }
+        Edit::PaintText { place, paint } => {
+            let done = halopdf_edit::paint_text(doc, place.as_edit(), paint, &cx.over_scan)?;
+            (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
+        }
+        Edit::ClearTextFormat { place } => {
+            let done = halopdf_edit::clear_format(doc, place.as_edit())?;
+            (cx.format_notes, cx.nothing_changed) = (done.notes, !done.changed);
         }
         Edit::PrepareText { page } => {
             let result = halopdf_edit::text::forms::prepare(doc, *page)?;

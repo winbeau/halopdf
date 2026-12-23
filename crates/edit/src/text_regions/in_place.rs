@@ -379,7 +379,7 @@ pub(in crate::text) fn rewrite_in_place(
     }
     // Asked for the lines it has.
     if edits.is_empty() && old == new && (style.underline.is_some() || style.strike.is_some() || !style.ranges.is_empty()) {
-        return Some(LineEdit { substituted: None });
+        return Some(LineEdit::default());
     }
     if edits.is_empty() || (added > 0 && painted_between(&ops, &edits, block, lines)) {
         return None;
@@ -398,7 +398,7 @@ pub(in crate::text) fn rewrite_in_place(
     });
     update.ok()?;
     *doc = trial;
-    Some(LineEdit { substituted })
+    Some(LineEdit { substituted, ..LineEdit::default() })
 }
 
 /// Whether something is painted between the rows of a paragraph from its first changed one on, as a

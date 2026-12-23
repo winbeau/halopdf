@@ -8,11 +8,11 @@ use craft::ui::contract::{CommandSet, Props as _, Show as _};
 use craft::ui::runtime::commands::{CommandChain, declare_child, take_around};
 
 use super::ribbon::{Alignment, Pick};
-use super::{Current, Format, FormatControl, current, ribbon};
+use super::{Current, Format, FormatControl, current, painter, ribbon};
 use crate::HaloPdfApp;
 
 /// What a key asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, CommandSet)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, CommandSet)]
 #[command(prefix = "textFormat", scope = "textFormat", typing)]
 pub(crate) enum FormatKey {
     /// Bold, or not.
@@ -54,11 +54,17 @@ pub(crate) enum FormatKey {
     /// Lines set apart by one and a half times their size.
     #[command(label = "1.5 line spacing", default = "Cmd+5")]
     OneAndAHalf,
+    /// Keeps the format of the text to give to other text.
+    #[command(label = "Copy formatting", default = "Cmd+Shift+C")]
+    CopyFormat,
+    /// Gives the text the format that was copied.
+    #[command(label = "Paste formatting", default = "Cmd+Shift+V")]
+    PasteFormat,
 }
 
 impl FormatKey {
     /// Every key, in the order the list of shortcuts has them.
-    pub(crate) const ALL: [FormatKey; 13] = [
+    pub(crate) const ALL: [FormatKey; 15] = [
         FormatKey::Bold,
         FormatKey::Italic,
         FormatKey::Underline,
@@ -72,7 +78,14 @@ impl FormatKey {
         FormatKey::Single,
         FormatKey::OneAndAHalf,
         FormatKey::Double,
+        FormatKey::CopyFormat,
+        FormatKey::PasteFormat,
     ];
+
+    /// The key as the keymap has it now, which the user can have changed; `None` when it has none.
+    pub(crate) fn chord(self, ctx: &egui::Context) -> Option<craft::keymap::Chord> {
+        craft::ui::runtime::commands::bindings(ctx, &craft::keymap::CommandRef::from(self)).into_iter().next().map(|binding| binding.trigger.chord)
+    }
 
     /// What it does, in the interface language.
     pub(crate) fn name(self) -> &'static str {
@@ -90,25 +103,29 @@ impl FormatKey {
             FormatKey::Single => tl!("Single line spacing"),
             FormatKey::Double => tl!("Double line spacing"),
             FormatKey::OneAndAHalf => tl!("1.5 line spacing"),
+            FormatKey::CopyFormat => tl!("Copy formatting"),
+            FormatKey::PasteFormat => tl!("Paste formatting"),
         }
     }
 
     /// The control that does the same.
-    pub(crate) fn control(self) -> FormatControl {
-        match self {
+    fn control(self) -> Option<FormatControl> {
+        Some(match self {
+            FormatKey::CopyFormat | FormatKey::PasteFormat => return None,
             FormatKey::Bold => FormatControl::Bold,
             FormatKey::Italic => FormatControl::Italic,
             FormatKey::Underline | FormatKey::Strike => FormatControl::Underline,
             FormatKey::Larger | FormatKey::Smaller => FormatControl::Size,
             FormatKey::Left | FormatKey::Center | FormatKey::Right | FormatKey::Justify => FormatControl::Align,
             FormatKey::Single | FormatKey::Double | FormatKey::OneAndAHalf => FormatControl::LineSpacing,
-        }
+        })
     }
 
     /// What it asks for of a text set as `format` says: letters that are only partly bold become bold.
-    fn pick(self, format: &Format) -> Pick {
+    fn pick(self, format: &Format) -> Option<Pick> {
         let turned = |on: Option<bool>| on != Some(true);
-        match self {
+        Some(match self {
+            FormatKey::CopyFormat | FormatKey::PasteFormat => return None,
             FormatKey::Bold => Pick::Bold(turned(format.text.bold)),
             FormatKey::Italic => Pick::Italic(turned(format.text.italic)),
             FormatKey::Underline => Pick::Underline(turned(format.text.underline)),
@@ -122,7 +139,7 @@ impl FormatKey {
             FormatKey::Single => Pick::LineSpacing(1.0),
             FormatKey::Double => Pick::LineSpacing(2.0),
             FormatKey::OneAndAHalf => Pick::LineSpacing(1.5),
-        }
+        })
     }
 }
 
@@ -138,16 +155,23 @@ pub(crate) fn show_at(editor: TextEditor<'_>, ui: &mut egui::Ui, rect: egui::Rec
     output
 }
 
-/// Does what the keys pressed in the text of view `view` ask for, each one change. A key for something the text can't have
-/// says why.
+/// Does what the keys pressed in the text of view `view` ask for, each one change, and what Format painter was put on. A key
+/// for something the text can't have says why.
 pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, view: usize) {
+    painter::run(app, ctx, view);
+    #[cfg(not(target_arch = "wasm32"))]
+    super::preview::poll(app, ctx, view);
     let pressed = app.views.get_mut(view).map(|v| std::mem::take(&mut v.session.format_keys)).unwrap_or_default();
     for key in pressed {
         let Some(Current { target, format, .. }) = current(app).filter(|now| now.view == view) else { return };
-        if let Some(why) = ribbon::why_off(&target, key.control()) {
+        if let Some(why) = key.control().and_then(|control| ribbon::why_off(&target, control)) {
             app.notify(why);
             continue;
         }
-        ribbon::run(app, ctx, key.pick(&format));
+        match (key, key.pick(&format)) {
+            (_, Some(pick)) => ribbon::run(app, ctx, pick),
+            (FormatKey::CopyFormat, None) => painter::copy_key(app),
+            (_, None) => painter::paste_key(app, ctx),
+        }
     }
 }

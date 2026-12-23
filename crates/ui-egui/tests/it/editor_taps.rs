@@ -314,7 +314,7 @@ fn touch_tap_on_a_radio_button_keeps_the_group_focused() {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Edit text: a click on the Format text panel keeps the paragraph open. These open the Line
+// Edit text: a click on the ribbon keeps the paragraph open. These open the Line
 // spacing list: a control that changes the paragraph on the click gives it the keyboard back in
 // that same frame, which hides a click away.
 
@@ -361,7 +361,7 @@ fn mouse_click_on_format_text_keeps_the_paragraph_open() {
     // Control for the tap below.
     let mut h = open(text_pdf());
     edit_paragraph(&mut h);
-    let spacing = h.get_by_value("Auto").rect().center();
+    let spacing = crate::support::in_ribbon(&h, "Line spacing").rect().center();
     mouse_click(&mut h, spacing);
     assert_eq!(line_spacing(&h), Some(0.0), "a click opens the Line spacing list and leaves the paragraph open");
     let double = h.get_by_label("2").rect().center();
@@ -373,7 +373,7 @@ fn mouse_click_on_format_text_keeps_the_paragraph_open() {
 fn touch_tap_on_format_text_keeps_the_paragraph_open() {
     let mut h = open(text_pdf());
     edit_paragraph(&mut h);
-    let spacing = h.get_by_value("Auto").rect().center();
+    let spacing = crate::support::in_ribbon(&h, "Line spacing").rect().center();
     touch_tap(&mut h, spacing);
     assert_eq!(line_spacing(&h), Some(0.0), "a tap opens the Line spacing list and leaves the paragraph open, as a click does");
     let double = h.get_by_label("2").rect().center();

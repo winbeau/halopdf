@@ -35,10 +35,16 @@ impl DocView {
         self.reports.errors()
     }
 
+    /// Whether the page shows text in a font the font list is only on.
+    pub fn font_previewed(&self) -> bool {
+        self.session.font_preview.is_shown()
+    }
+
     /// Whether a text layer, a background or a page picture is still on its way.
     pub fn render_pending(&self) -> bool {
         self.session.text_queue.as_ref().is_some_and(|queue| queue.counts() != QueueCounts::default())
             || self.session.text_background.pending()
+            || self.session.font_preview.pending()
             || self.session.move_background.pending()
             || self.session.placed.iter().any(|p| matches!(p.picture, TextureState::Loading { .. } | TextureState::Missing))
     }
@@ -190,7 +196,7 @@ impl DocView {
 
     /// Device scale of a page raster: exactly the device scale, as a raster at any other scale is
     /// resampled on screen, which blurs every line and glyph (#260).
-    pub(super) fn render_scale(&self, ppp: f32) -> f32 {
+    pub(crate) fn render_scale(&self, ppp: f32) -> f32 {
         self.view.zoom as f32 * PT * ppp
     }
 }

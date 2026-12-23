@@ -573,6 +573,17 @@ pub(crate) fn edit_text_press(
     geo: PageGeometry<'_>,
     tool: QuickTool,
 ) -> Option<Edit> {
+    if session.brush.on {
+        // Format painter's brush paints text and leaves everything else alone.
+        match press.owner {
+            Owner::Paragraph { .. } => return crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo),
+            Owner::Added { index } if press.phase.is_click() => {
+                session.brush.done = Some(crate::format_text_ui::painter::Painted::Added(press.page, index));
+            }
+            _ => {}
+        }
+        return None;
+    }
     let Mods { cmd, ctrl, shift, .. } = press.mods;
     if (shift || cmd || ctrl) && crate::tools::object_ui::modified_press(session, doc, info, press, geo) {
         return None;
