@@ -47,7 +47,7 @@ use craft_ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{Pos2, Rect, Response, Vec2};
 
 pub use commands::TextEditorCommand;
-pub use edits::{click_count, click_selection, word_boundary};
+pub use edits::{click_count, click_selection, paragraph_of, word_boundary};
 
 use crate::quotes::QuoteStyle;
 use craft_keymap::{Chord, Key, Mods};
@@ -296,6 +296,12 @@ pub trait TextEditorHost {
     /// The chars of laid-out line `line`, without its line break.
     fn line_range(&mut self, line: usize) -> Range<usize>;
 
+    /// The chars of the paragraph holding char `offset`, without the break after it: what a triple click selects and a
+    /// move by paragraph goes to the ends of. A host whose text has line breaks inside a paragraph says how far one goes.
+    fn paragraph(&mut self, offset: usize) -> Range<usize> {
+        paragraph_of(self.text(), offset)
+    }
+
     /// The offset `lines` lines above (negative) or below `offset`, nearest the caret's position along the line
     /// (columns in vertical text).
     fn line_step(&mut self, offset: usize, lines: i32) -> usize;
@@ -422,17 +428,17 @@ impl Outcome for TextEditorOutput {
 ///   each edit or move. Marked text is underlined, the converted segment
 ///   thicker.
 /// - Clicks: one places the caret, Shift-click extends; quick clicks in one spot select more: two a word, three the
-///   laid-out line, four the paragraph, five all text, the sixth starts over (Photoshop). Dragging extends by char,
-///   and by word or line after a double or triple click. A primary press on the canvas outside the text commits.
-/// - Keys: Left and Right by char (a selection collapses to its edge), with Cmd or Alt by word, Up and Down by
-///   line, Cmd+Up and Cmd+Down to the text's start or end, Home and End to the line's edges, Shift extends any of
-///   them. Backspace and Delete by char, Alt by word, Cmd+Backspace to the line start. Cmd+A all, Cmd+C, Cmd+X and
+///   paragraph, four all text, the fifth starts over. Dragging extends by char, and by word or paragraph after a double
+///   or triple click. A primary press on the canvas outside the text commits.
+/// - Keys: Left and Right by char (a selection collapses to its edge), with Alt by word (Cmd off macOS, where Cmd goes
+///   to the line's edges), Up and Down by line, with Alt by paragraph, Cmd+Up and Cmd+Down to the text's start or end,
+///   Home and End to the line's edges, Shift extends any of them. Backspace and Delete by char, Alt by word, Cmd+Backspace to the line start. Cmd+A all, Cmd+C, Cmd+X and
 ///   Cmd+V the clipboard. Enter a line break; Cmd+Enter commits; Esc commits or cancels; Cmd+. cancels;
 ///   Cmd+T asks the host for its Character panel. In a form field ([`mode`](Self::mode)) Tab and Shift+Tab end the
 ///   session toward the next or previous field, a press that moves focus away commits, and in a one-line field Enter commits. The
 ///   [`TextEditorCommand`]s format. In vertical text the arrows turn with the flow, the formatting keys too: Alt+Up
 ///   and Alt+Down track, Alt+Left and Alt+Right set the leading. A formatting key the host does not take moves the
-///   caret as its arrow does: a line, a word, or with Cmd to the text's start or end; Shift extends.
+///   caret as its arrow does: a paragraph, a word, or with Cmd to the text's start or end; Shift extends.
 /// - Typed straight quotes become the language's marks while [`smart_quotes`](Self::smart_quotes) is set; pasted
 ///   text is kept as it is. Pasted line endings become `\n`, in a one-line field a space.
 /// - A [`masked`](Self::masked) editor is a password field: the host draws its text as bullets, and Copy and Cut

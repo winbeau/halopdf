@@ -10,8 +10,8 @@ use craft_behavior::{Granularity, MoveMods, NavMove, SurroundingUnit};
 use super::{EditKind, TextEditorHost, TextSelection};
 use crate::quotes::{QuoteStyle, smart_quotes};
 
-/// Most clicks in a run that select more: 2 a word, 3 a line, 4 a paragraph, 5 all text.
-const MAX_CLICKS: u32 = 5;
+/// Most clicks in a run that select more: 2 a word, 3 a paragraph, 4 all text.
+const MAX_CLICKS: u32 = 4;
 
 /// What the editor keeps between passes of one editing session.
 #[derive(Clone, Debug, Default)]
@@ -59,63 +59,96 @@ pub(super) fn char_slice(text: &str, range: &Range<usize>) -> String {
     text.chars().skip(range.start).take(range.len()).collect()
 }
 
-/// The chars of the paragraph holding char `c`, without its line break.
-fn paragraph_of(chars: &[char], c: usize) -> Range<usize> {
+/// The chars of the paragraph of `text` holding char `at`, up to the line breaks beside it.
+pub fn paragraph_of(text: &str, at: usize) -> Range<usize> {
+    let chars: Vec<char> = text.chars().collect();
+    let c = at.min(chars.len());
     let is_break = |ch: &char| matches!(ch, '\n' | '\r');
     let start = chars[..c].iter().rposition(is_break).map_or(0, |i| i + 1);
     let end = chars[c..].iter().position(is_break).map_or(chars.len(), |i| c + i);
     start..end
 }
 
-/// The selection a run of `count` quick clicks makes at char `at`: 1 a caret, 2 the word (letters and digits)
-/// around it, 3 the laid-out line `line`, 4 the paragraph up to its line break, 5 all of `text`. Offsets past the
-/// text are clamped.
-pub fn click_selection(text: &str, at: usize, line: Option<Range<usize>>, count: u32) -> Range<usize> {
+/// What a letter's script makes of the letters beside it: a word is letters of one kind. Chinese and Japanese put no
+/// spaces between words, so a word there ends where the script changes; everything written with spaces is one kind.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Letters {
+    Ideographs,
+    Hiragana,
+    Katakana,
+    Spaced,
+}
+
+impl Letters {
+    /// The kind of `ch`; `None` for what is no letter or digit.
+    fn of(ch: char) -> Option<Letters> {
+        match u32::from(ch) {
+            // The iteration marks 々 and 〻, 〆 and 〇 stand among ideographs.
+            0x3005..=0x3007 | 0x303B | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x3FFFD => Some(Letters::Ideographs),
+            0x3041..=0x309F => Some(Letters::Hiragana),
+            // With the mark that lengthens a vowel, and the narrow forms.
+            0x30A1..=0x30FA | 0x30FC..=0x30FF | 0x31F0..=0x31FF | 0xFF66..=0xFF9F => Some(Letters::Katakana),
+            _ => ch.is_alphanumeric().then_some(Letters::Spaced),
+        }
+    }
+}
+
+/// The selection a run of `count` quick clicks makes at char `at`: 1 a caret, 2 the word (letters and digits of one
+/// script) around it, 3 the paragraph `paragraph`, 4 all of `text`. Where two words meet with nothing between them it is
+/// the one the click is on: the one before `at` with `before`. Offsets past the text are clamped.
+pub fn click_selection(text: &str, at: usize, before: bool, paragraph: Range<usize>, count: u32) -> Range<usize> {
     let chars: Vec<char> = text.chars().collect();
     let n = chars.len();
     let c = at.min(n);
     match count {
         2 => {
-            let word = |i: usize| chars.get(i).is_some_and(|ch| ch.is_alphanumeric());
+            let kind = |i: usize| chars.get(i).copied().and_then(Letters::of);
+            let word = match (c.checked_sub(1).and_then(kind), kind(c)) {
+                (Some(left), Some(_)) if before => left,
+                (_, Some(word)) | (Some(word), None) => word,
+                (None, None) => return c..c,
+            };
             let (mut a, mut b) = (c, c);
-            while a > 0 && word(a - 1) {
+            while a > 0 && kind(a - 1) == Some(word) {
                 a -= 1;
             }
-            while word(b) {
+            while kind(b) == Some(word) {
                 b += 1;
             }
             a..b
         }
-        3 => line.map_or_else(|| paragraph_of(&chars, c), |l| l.start.min(n)..l.end.min(n)),
-        4 => paragraph_of(&chars, c),
-        5 => 0..n,
+        3 => paragraph.start.min(n)..paragraph.end.min(n),
+        4 => 0..n,
         _ => c..c,
     }
 }
 
-/// The selection unit of a click that is the `clicks`-th press of its run: 1 a caret, then 2 a word up to 5 all
-/// text; the sixth press starts over at 1.
+/// The selection unit of a click that is the `clicks`-th press of its run: 1 a caret, then 2 a word up to 4 all
+/// text; the fifth press starts over at 1.
 pub fn click_count(clicks: u32) -> u32 {
     (clicks.max(1) - 1) % MAX_CLICKS + 1
 }
 
-/// The next word edge from char `from`: forward skips non-word chars then word chars (letters and digits), backward
+/// The next word edge from char `from`: forward skips non-word chars then the letters and digits of one script, backward
 /// the same leftward in logical order.
 pub fn word_boundary(text: &str, from: usize, forward: bool) -> usize {
     let chars: Vec<char> = text.chars().collect();
     let mut i = from.min(chars.len());
+    let kind = |i: usize| chars.get(i).copied().and_then(Letters::of);
     if forward {
-        while i < chars.len() && !chars[i].is_alphanumeric() {
+        while i < chars.len() && kind(i).is_none() {
             i += 1;
         }
-        while i < chars.len() && chars[i].is_alphanumeric() {
+        let word = kind(i);
+        while word.is_some() && kind(i) == word {
             i += 1;
         }
     } else {
-        while i > 0 && !chars[i - 1].is_alphanumeric() {
+        while i > 0 && kind(i - 1).is_none() {
             i -= 1;
         }
-        while i > 0 && chars[i - 1].is_alphanumeric() {
+        let word = i.checked_sub(1).and_then(kind);
+        while i > 0 && word.is_some() && kind(i - 1) == word {
             i -= 1;
         }
     }
@@ -336,7 +369,9 @@ impl Edits<'_> {
             }
             NavMove::Up | NavMove::Down => {
                 let up = step == NavMove::Up;
-                if matches!(mods.by, Granularity::Paragraph | Granularity::Document) {
+                if mods.by == Granularity::Paragraph {
+                    self.paragraph_step(caret, up)
+                } else if mods.by == Granularity::Document {
                     if up { 0 } else { chars }
                 } else {
                     self.host.line_step(caret, if up { -1 } else { 1 })
@@ -352,6 +387,17 @@ impl Edits<'_> {
         };
         self.session.word = None;
         self.move_caret(to, mods.extend);
+    }
+
+    /// Where a move by paragraph goes from char `at`: up to the start of its paragraph, or of the one before when it is
+    /// there; down to the start of the next one, or the end of the last.
+    fn paragraph_step(&mut self, at: usize, up: bool) -> usize {
+        let chars = self.chars();
+        let own = self.host.paragraph(at);
+        if !up {
+            return if own.end < chars { own.end + 1 } else { chars };
+        }
+        if at > own.start { own.start } else { own.start.checked_sub(1).map_or(0, |before| self.host.paragraph(before).start) }
     }
 
     /// Backspace or Delete.
@@ -414,14 +460,24 @@ impl Edits<'_> {
             }
         }
         if count >= 2 {
-            let line = (count == 3).then(|| self.host.line_range(line));
-            let range = click_selection(self.host.text(), offset, line, count);
+            let range = self.unit(at, (offset, line), count);
             self.selection = TextSelection { anchor: range.start, caret: range.end };
             self.session.word = (count == 2 && !range.is_empty()).then(|| range.clone());
             self.session.drag_origin = range;
         }
         self.session.dragging = Some(count);
         self.session.blink_start = time;
+    }
+
+    /// What the `count`-th press of a run selects at `at`, which is nearest char `offset` of line `line`.
+    fn unit(&mut self, at: Point, (offset, line): (usize, usize), count: u32) -> Range<usize> {
+        let paragraph = if count == 3 { self.host.paragraph(offset) } else { offset..offset };
+        let vertical = self.host.vertical();
+        let before = self.host.caret(offset, Some(line)).is_some_and(|caret| {
+            let (top, bottom) = (caret.top, caret.bottom);
+            if vertical { at.y < top.y.min(bottom.y) } else { at.x < top.x.min(bottom.x) }
+        });
+        click_selection(self.host.text(), offset, before, paragraph, count)
     }
 
     /// The pointer moved with the button held after a press: extend the selection by the press's unit.
@@ -433,8 +489,7 @@ impl Edits<'_> {
             self.selection.caret = offset;
             return;
         }
-        let line = (count == 3).then(|| self.host.line_range(line));
-        let range = click_selection(self.host.text(), offset, line, count);
+        let range = self.unit(at, (offset, line), count);
         let origin = self.session.drag_origin.clone();
         self.selection = if range.start < origin.start {
             TextSelection { anchor: origin.end, caret: range.start }
