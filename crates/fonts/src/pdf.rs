@@ -661,21 +661,7 @@ fn type3_draws_nothing(doc: &Document, font: &Dict, reads: &mut Reads<'_>) -> bo
         return false;
     }
     let Object::Stream(glyph) = &*doc.resolve(&Object::Ref(shared)) else { return false };
-    reads.decode(glyph, MAX_TYPE3_GLYPH_BYTES).is_some_and(|data| only_sets_widths(&data))
-}
-
-/// Whether a glyph description ends with its `d0` or `d1`, which paints nothing.
-fn only_sets_widths(data: &[u8]) -> bool {
-    let mut lexer = halopdf_cos::Lexer::new(data, 0);
-    // The operator comes after two or six numbers.
-    for _ in 0..7 {
-        lexer.skip_ws();
-        if matches!(lexer.token(), b"d0" | b"d1") {
-            lexer.skip_ws();
-            return lexer.token().is_empty();
-        }
-    }
-    false
+    reads.decode(glyph, MAX_TYPE3_GLYPH_BYTES).is_some_and(|data| crate::drawn::draws_nothing(&data))
 }
 
 /// The glyph box `llx lly urx ury` of a glyph description that begins with `wx wy llx lly urx ury
@@ -1419,7 +1405,7 @@ impl Metrics {
         }
         // The lowest code showing each wanted character. Explicit entries and the encoding are
         // checked one by one; each range is asked for the wanted characters it can show.
-        let wanted: HashSet<char> = text.chars().collect();
+        let wanted: HashSet<char> = text.chars().flat_map(|c| std::iter::once(c).chain(ligature(c).chars())).collect();
         let mut reverse: HashMap<char, u32> = HashMap::new();
         for &ch in &wanted {
             if let Some(&code) = self.explicit_reverse.get(&ch) {
@@ -1434,10 +1420,18 @@ impl Metrics {
             }
         }
         let mut out = Vec::with_capacity(text.len() * self.code_len);
-        for ch in text.chars() {
-            let code = *reverse.get(&ch)?;
-            let bytes = code.to_be_bytes();
+        let mut show = |ch: char| {
+            let bytes = reverse.get(&ch)?.to_be_bytes();
             out.extend_from_slice(&bytes[4 - self.code_len.clamp(1, 4)..]);
+            Some(())
+        };
+        for ch in text.chars() {
+            // XeTeX says of its `ffi` glyph that it is U+FB00 and `i`: no glyph is U+FB00 alone.
+            if !reverse.contains_key(&ch) && !ligature(ch).is_empty() {
+                ligature(ch).chars().try_for_each(&mut show)?;
+            } else {
+                show(ch)?;
+            }
         }
         Some(out)
     }
@@ -1455,6 +1449,19 @@ fn code_units(b: &[u8]) -> Vec<u16> {
 /// UTF-16BE (with surrogates) from CMap hex bytes.
 fn utf16(b: &[u8]) -> String {
     String::from_utf16_lossy(&code_units(b))
+}
+
+/// The letters of a character that is a Latin ligature, or nothing.
+fn ligature(c: char) -> &'static str {
+    match c {
+        '\u{FB00}' => "ff",
+        '\u{FB01}' => "fi",
+        '\u{FB02}' => "fl",
+        '\u{FB03}' => "ffi",
+        '\u{FB04}' => "ffl",
+        '\u{FB05}' | '\u{FB06}' => "st",
+        _ => "",
+    }
 }
 
 /// The character `s` is made of, if it is exactly one.
@@ -2046,6 +2053,28 @@ mod encoding_tests {
     use halopdf_cos::{Dict, Document, Object};
 
     use super::*;
+
+    /// XeTeX's `ffi` glyph reads as U+FB00 and `i`. No glyph of the font is U+FB00 alone, which its
+    /// letters show all the same; a font that has the ligature shows that.
+    #[test]
+    fn a_ligature_without_a_glyph_is_shown_as_its_letters() {
+        let encoded = |unicode: &str, text: &str| {
+            let mut doc = Document::new_empty();
+            let cmap = format!("begincmap\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n3 beginbfchar\n{unicode}\nendbfchar\nendcmap");
+            let stream = doc.add(Object::Stream(halopdf_cos::Stream::flate(Dict::new(), cmap.as_bytes())));
+            let mut font = Dict::new();
+            font.set(b"Type".to_vec(), Object::name("Font"));
+            font.set(b"Subtype".to_vec(), Object::name("Type3"));
+            font.set(b"FirstChar".to_vec(), Object::Int(1));
+            font.set(b"LastChar".to_vec(), Object::Int(3));
+            font.set(b"Widths".to_vec(), Object::Array(vec![Object::Int(500); 3]));
+            font.set(b"ToUnicode".to_vec(), Object::Ref(stream));
+            Metrics::from_dict(&doc, &font).encode(text)
+        };
+        assert_eq!(encoded("<01> <0066>\n<02> <0069>\n<03> <FB000069>", "\u{FB00}i"), Some(vec![1, 1, 2]));
+        assert_eq!(encoded("<01> <0066>\n<02> <0069>\n<03> <FB00>", "\u{FB00}i"), Some(vec![3, 2]));
+        assert_eq!(encoded("<01> <0067>\n<02> <0069>\n<03> <FB000069>", "\u{FB00}i"), None, "without an f there is nothing to show it with");
+    }
 
     /// A simple Type 1 font, optionally symbolic-flagged and optionally with an `/Encoding`.
     fn simple(base: &str, flags: Option<i64>, enc: Option<Object>) -> (Document, Dict) {

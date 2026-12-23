@@ -1,19 +1,22 @@
-//! Chinese faces installed on this machine that can stand in for a paragraph's font when it has
-//! no glyph for a character typed into it: the same font if it is installed, else one that looks
-//! like it (a Song, Hei, Kai or Fangsong face of the same weight).
+//! Faces installed on this machine that can stand in for a paragraph's font when it has no glyph for a
+//! character typed into it: the same font if it is installed, else one that looks like it. For Chinese
+//! that is a Song, Hei, Kai or Fangsong face of the same weight ([`stand_ins`]); for other text the
+//! glyphs the document has of the font are compared with those of the usual typefaces ([`letters`]).
 //!
 //! What is written then depends on the machine, so nothing is looked for until the application
 //! asks for it with [`allow`]. Only a face whose own embedding permissions let a document carry it
 //! is used. The folders are looked through once, reading each font's names, and one face is read
 //! at a time, when it is first needed.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
-use crate::EmbeddedFace;
+use crate::likeness::{self, Name};
+use crate::{EmbeddedFace, GlyphOutline};
 
 static ALLOWED: AtomicBool = AtomicBool::new(false);
 
@@ -30,8 +33,176 @@ pub fn stand_ins(source: &str, serif: bool, bold: bool) -> Vec<&'static Embedded
     if !ALLOWED.load(Ordering::Relaxed) {
         return Vec::new();
     }
+    faces_of(own_catalogue(), source, serif, bold)
+}
+
+fn own_catalogue() -> &'static [Installed] {
     static CATALOGUE: OnceLock<Vec<Installed>> = OnceLock::new();
-    faces_of(CATALOGUE.get_or_init(|| catalogue(&folders())), source, serif, bold)
+    CATALOGUE.get_or_init(|| catalogue(&folders()))
+}
+
+/// A font a document uses, by its name and the glyphs of it the document has.
+pub struct Sought<'a> {
+    pub name: &'a str,
+    pub bold: bool,
+    pub italic: bool,
+    pub glyphs: &'a [(char, GlyphOutline)],
+}
+
+/// An installed face to take letters from.
+#[derive(Clone, Copy, Debug)]
+pub struct Letters {
+    pub face: &'static EmbeddedFace,
+    /// How much larger than their own size its letters are as tall as the document's.
+    pub scale: f64,
+    /// It is the document's own font.
+    pub same: bool,
+}
+
+/// The typefaces most text is set in, by [`Name::family`]: where one is looked for that looks like a
+/// font that isn't installed.
+const USUAL: &[&str] = &[
+    "arial",
+    "arialnarrow",
+    "avenir",
+    "avenirnext",
+    "baskerville",
+    "bodoni72",
+    "bookantiqua",
+    "calibri",
+    "cambria",
+    "candara",
+    "carlito",
+    "caladea",
+    "centuryschoolbook",
+    "charter",
+    "cochin",
+    "consolas",
+    "constantia",
+    "corbel",
+    "courier",
+    "couriernew",
+    "didot",
+    "ebgaramond",
+    "futura",
+    "garamond",
+    "georgia",
+    "gillsans",
+    "helvetica",
+    "helveticaneue",
+    "hoeflertext",
+    "inter",
+    "iowanoldstyle",
+    "lato",
+    "librebaskerville",
+    "liberationmono",
+    "liberationsans",
+    "liberationserif",
+    "lmroman10",
+    "lucidagrande",
+    "menlo",
+    "merriweather",
+    "montserrat",
+    "notosans",
+    "notoserif",
+    "opensans",
+    "optima",
+    "palatino",
+    "palatinolinotype",
+    "ptsans",
+    "ptserif",
+    "roboto",
+    "rockwell",
+    "segoeui",
+    "sourcesanspro",
+    "sourceserifpro",
+    "tahoma",
+    "times",
+    "timesnewroman",
+    "trebuc",
+    "trebuchet",
+    "verdana",
+];
+
+/// How many of a font's glyphs are compared, and how few say nothing.
+const COMPARED: usize = 14;
+const LEAST: usize = 3;
+/// A face less like the document's than this is no better than a standard font.
+const ALIKE: f64 = 0.45;
+
+/// The installed face to draw `c` in, in text set in `sought`: the font itself, or one that looks like
+/// it. A font of the same name whose glyphs are others is not the font itself. `None` before
+/// [`allow`], and when no fitting face has the character.
+pub fn letters(sought: &Sought<'_>, c: char) -> Option<Letters> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    if !ALLOWED.load(Ordering::Relaxed) {
+        return None;
+    }
+    // Comparing takes a moment, and every keystroke of an edit asks again.
+    type Known = Mutex<HashMap<u64, (Option<Letters>, Option<Letters>)>>;
+    static KNOWN: OnceLock<Known> = OnceLock::new();
+    let mut key = DefaultHasher::new();
+    (sought.name, sought.bold, sought.italic).hash(&mut key);
+    for (c, glyph) in sought.glyphs {
+        (c, glyph.width.to_bits(), glyph.bbox.map(f64::to_bits)).hash(&mut key);
+    }
+    let known = KNOWN.get_or_init(Mutex::default);
+    let key = key.finish();
+    let found = known.lock().unwrap_or_else(PoisonError::into_inner).get(&key).copied();
+    let (own, like) = found.unwrap_or_else(|| {
+        let found = (own_letters(own_catalogue(), sought), like_letters(own_catalogue(), sought));
+        known.lock().unwrap_or_else(PoisonError::into_inner).insert(key, found);
+        found
+    });
+    own.into_iter().chain(like).find(|l| crate::face_has(l.face.bytes, c))
+}
+
+/// The glyphs of `sought` that tell most about it, with the same characters' glyphs in a font program.
+fn pairs<'a>(sought: &Sought<'a>, bytes: &[u8]) -> Vec<(&'a GlyphOutline, GlyphOutline)> {
+    let telling = |c: char| if c.is_alphabetic() { 0 } else { 1 + usize::from(!c.is_alphanumeric()) };
+    let mut glyphs: Vec<&(char, GlyphOutline)> = sought.glyphs.iter().filter(|(_, g)| !g.contours.is_empty()).collect();
+    glyphs.sort_by_key(|(c, _)| (telling(*c), *c));
+    // Spread over the alphabet rather than its first letters.
+    let step = glyphs.len().div_ceil(COMPARED).max(1);
+    glyphs.iter().step_by(step).filter_map(|(c, own)| Some((own, crate::glyph_at(bytes, 0, &[], *c).ok()?))).collect()
+}
+
+fn own_letters(catalogue: &[Installed], sought: &Sought<'_>) -> Option<Letters> {
+    let name = Name::of(sought.name);
+    let mut named = catalogue.iter().filter(|f| Name::of(&f.name) == name);
+    let found = named.find(|f| {
+        let Some(bytes) = f.bytes() else { return false };
+        let pairs = pairs(sought, &bytes);
+        let alike = pairs.iter().filter(|(own, theirs)| likeness::same(own, theirs)).count();
+        // Every glyph but one in ten: a version of the font may have redrawn a few.
+        !pairs.is_empty() && alike * 10 >= pairs.len() * 9
+    })?;
+    Some(Letters { face: found.face()?, scale: 1.0, same: true })
+}
+
+fn like_letters(catalogue: &[Installed], sought: &Sought<'_>) -> Option<Letters> {
+    let name = Name::of(sought.name);
+    let (bold, italic) = (sought.bold || name.bold, sought.italic || name.italic);
+    let mut best: Option<(f64, f64, &Installed)> = None;
+    for face in catalogue {
+        let own = Name::of(&face.name);
+        if !USUAL.contains(&own.family.as_str()) || own.italic != italic || own.bold != bold {
+            continue;
+        }
+        let Some(bytes) = face.bytes() else { continue };
+        let pairs = pairs(sought, &bytes);
+        let pairs: Vec<(&GlyphOutline, &GlyphOutline)> = pairs.iter().map(|(own, theirs)| (*own, theirs)).collect();
+        if pairs.len() < LEAST {
+            continue;
+        }
+        let scale = likeness::size_of(&pairs);
+        let score = likeness::likeness(&pairs, scale);
+        if best.is_none_or(|(least, ..)| score > least) {
+            best = Some((score, scale, face));
+        }
+    }
+    let (_, scale, face) = best.filter(|(score, ..)| *score > ALIKE)?;
+    Some(Letters { face: face.face()?, scale, same: false })
 }
 
 /// How a Chinese typeface looks, which is what a reader notices when one stands in for another.
@@ -182,12 +353,16 @@ struct Installed {
 }
 
 impl Installed {
-    /// The face, read when first asked for and then kept for as long as the program runs. `None`
-    /// if it can't be read or its permissions keep it out of documents.
+    /// The face as a font file of its own. `None` if it can't be read or its permissions keep it out of
+    /// documents.
+    fn bytes(&self) -> Option<Vec<u8>> {
+        read_face(&self.path, self.offset).ok()?.filter(|bytes| crate::embedding::validate(bytes).is_ok())
+    }
+
+    /// The face, read when first asked for and then kept for as long as the program runs.
     fn face(&self) -> Option<&'static EmbeddedFace> {
         *self.face.get_or_init(|| {
-            let bytes = read_face(&self.path, self.offset).ok()??;
-            crate::embedding::validate(&bytes).ok()?;
+            let bytes = self.bytes()?;
             let (family, style) = self.name.rsplit_once('-').unwrap_or((&self.name, ""));
             Some(Box::leak(Box::new(EmbeddedFace {
                 family: family.to_owned().leak(),
@@ -441,6 +616,35 @@ mod tests {
         let folder = folder("rights", &[("a.ttf", font(2, "FZSSK--GBK1-0"))]);
         assert!(catalogue(std::slice::from_ref(&folder)).is_empty());
         std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// The font of some letters: the one of its name if it draws them the same, else the usual one that
+    /// draws them most alike, at the size that makes them as large.
+    #[test]
+    fn letters_come_from_the_font_itself_or_from_one_that_draws_them_alike() {
+        let drawn = |by: f64| {
+            "Hamburgefonstiv".chars().map(|c| (c, crate::glyph_at(INTER, 0, &[], c).unwrap())).map(move |(c, g)| {
+                let contours = g.contours.into_iter().map(|c| c.into_iter().map(|p| p.map(|v| v * by)).collect()).collect();
+                (c, GlyphOutline { contours, width: g.width * by, bbox: g.bbox.map(|v| v * by) })
+            })
+        };
+        let named = folder("letters", &[("a.ttf", font(8, "Arial-Regular"))]);
+        let found = catalogue(std::slice::from_ref(&named));
+        let (own, smaller): (Vec<_>, Vec<_>) = (drawn(1.0).collect(), drawn(0.9).collect());
+        let sought = |name, bold, glyphs| Sought { name, bold, italic: false, glyphs };
+        assert!(own_letters(&found, &sought("ABCDEF+Arial-Regular", false, &own)).is_some_and(|l| l.same && l.scale == 1.0));
+        assert!(own_letters(&found, &sought("ABCDEF+Arial-Regular", false, &smaller)).is_none(), "another font under its name");
+        assert!(own_letters(&found, &sought("ABCDEF+Arial-Regular", false, &[])).is_none(), "nothing to compare");
+        assert!(own_letters(&found, &sought("ABCDEF+Mystery", false, &own)).is_none());
+        let like = like_letters(&found, &sought("ABCDEF+Mystery", false, &smaller)).unwrap();
+        assert!(!like.same && (like.scale - 0.9).abs() < 0.01, "{}", like.scale);
+        assert!(like_letters(&found, &sought("ABCDEF+Mystery", true, &smaller)).is_none(), "a bold font has no use for a regular one");
+        assert!(like_letters(&found, &sought("ABCDEF+Mystery", false, &smaller[..2])).is_none(), "two letters don't say what a font is like");
+        std::fs::remove_dir_all(named).unwrap();
+        // One that a document may not carry isn't there at all.
+        let kept = folder("letters-kept", &[("a.ttf", font(2, "Arial-Regular"))]);
+        assert!(own_letters(&catalogue(std::slice::from_ref(&kept)), &sought("ABCDEF+Arial-Regular", false, &own)).is_none());
+        std::fs::remove_dir_all(kept).unwrap();
     }
 
     #[test]
