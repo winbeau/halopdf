@@ -130,6 +130,7 @@ fn custom_scripts_are_reported_not_run_and_kept_as_they_are() {
     let (mut s, id) = open(scripted_form());
     let doc = s.get(id).unwrap();
     assert!(doc.unrun_scripts, "the user is told");
+    assert_eq!(doc.page_check().unwrap().report().uncalculated, 1, "and that the total stays as it is");
     let scripts = |doc: &Document| -> Vec<_> {
         let fields: Vec<_> = doc.form.iter().map(|f| (f.name.clone(), f.actions.clone())).collect();
         vec![format!("{fields:?}"), format!("{:?}", doc.document_scripts())]
@@ -172,6 +173,7 @@ fn standard_calculations_and_formats_work_without_a_script_engine() {
         .build();
     let (mut s, id) = open(bytes);
     assert!(!s.get(id).unwrap().unrun_scripts, "nothing in it needs a script engine");
+    assert!(s.get(id).unwrap().page_check().unwrap().report().is_empty());
     fill(&mut s, id, "a", "1200").unwrap();
     fill(&mut s, id, "b", "34.5").unwrap();
     fill(&mut s, id, "day", "3/2/2025").unwrap();

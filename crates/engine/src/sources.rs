@@ -1,8 +1,9 @@
 //! Other files to combine with or copy pages from: opening them, and why one can't be used.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
-use crate::page_damage::{check_whole, lost_among};
+use crate::page_damage::{check_whole, lost_among, without_part_marks};
 use crate::{EditError, SourceProblem};
 
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
@@ -51,24 +52,28 @@ pub(crate) fn open_source_into(name: &str, bytes: &Arc<Vec<u8>>, dest: &halopdf_
 
 /// Refuses the file `name` as a source of `pages` (0-based; `None` for all) when one of them has
 /// content that can't be read: the copy has nothing for that, and would pass for an empty page.
-pub(crate) fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
+fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
     match lost_among(doc, pages) {
         Some(lost) => Err(EditError::Source(format!("{name}: Page {} has content that can't be read. Leave that page out.", lost.page + 1))),
         None => Ok(()),
     }
 }
 
-/// Refuses the file `name`, read from `bytes`, when `pages` are all it has and more of it are missing,
-/// unless `accepted` has it ([`crate::Session::accept_missing_pages_in`]).
-pub(crate) fn check_whole_source(
+/// `doc`, the file `name` read from `bytes`, as `pages` of it (0-based; `None` for all) are copied from
+/// it. Refused when a picture or the like of those pages can't be read, or when they are all it has and
+/// more of it are missing, unless `accepted` has it ([`crate::Session::accept_missing_pages_in`]).
+pub(crate) fn whole_source<'a>(
     name: &str,
-    doc: &halopdf_cos::Document,
+    doc: &'a halopdf_cos::Document,
     pages: Option<&[usize]>,
     bytes: &Arc<Vec<u8>>,
     accepted: &[std::sync::Weak<Vec<u8>>],
-) -> Result<(), EditError> {
-    let accepted = accepted.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes)));
-    if accepted { Ok(()) } else { check_whole(Some(name), doc, pages) }
+) -> Result<Cow<'a, halopdf_cos::Document>, EditError> {
+    check_source(name, doc, pages)?;
+    if !accepted.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes))) {
+        check_whole(Some(name), doc, pages)?;
+    }
+    without_part_marks(doc)
 }
 
 /// Import the comments of `src` onto the pages of `doc` with the same numbers.
@@ -81,12 +86,19 @@ pub(crate) fn import_pdf_comments(doc: &mut halopdf_cos::Document, src: &halopdf
 
 /// Parse another PDF to import comments from, whatever its permissions allow.
 pub(crate) fn comment_source(bytes: &Arc<Vec<u8>>) -> Result<halopdf_cos::Document, SourceProblem> {
-    match std::panic::catch_unwind(|| halopdf_cos::Document::open(bytes.clone())) {
+    match std::panic::catch_unwind(|| read(bytes, None)) {
         Ok(Ok(d)) => Ok(d),
         Ok(Err(halopdf_cos::CosError::NeedsPassword)) => Err(SourceProblem::Password),
         Ok(Err(e)) => Err(SourceProblem::Unreadable(e.to_string())),
         Err(_) => Err(SourceProblem::Unreadable("the file could not be read".into())),
     }
+}
+
+/// The document in `bytes`, without what its updates deleted: rebuilding a broken table finds that too.
+fn read(bytes: &Arc<Vec<u8>>, password: Option<&str>) -> Result<halopdf_cos::Document, halopdf_cos::CosError> {
+    let mut doc = halopdf_cos::Document::open_with_password(bytes.clone(), password)?;
+    halopdf_cos::settle(&mut doc);
+    Ok(doc)
 }
 
 fn source_document(bytes: &Arc<Vec<u8>>, password: Option<&str>) -> Result<halopdf_cos::Document, SourceProblem> {
@@ -99,7 +111,7 @@ fn source_document_if(
     password: Option<&str>,
     permitted: impl Fn(&halopdf_cos::Document) -> bool,
 ) -> Result<halopdf_cos::Document, SourceProblem> {
-    match std::panic::catch_unwind(|| halopdf_cos::Document::open_with_password(bytes.clone(), password)) {
+    match std::panic::catch_unwind(|| read(bytes, password)) {
         Ok(Ok(d)) if !permitted(&d) => Err(SourceProblem::NotPermitted),
         Ok(Ok(d)) => Ok(d),
         Ok(Err(halopdf_cos::CosError::NeedsPassword)) => Err(SourceProblem::Password),

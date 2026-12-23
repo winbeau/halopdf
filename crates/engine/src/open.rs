@@ -33,6 +33,7 @@ struct DocumentOpenData<'a> {
     structure: Result<Result<halopdf_cos::Document, halopdf_cos::CosError>, Box<dyn std::any::Any + Send>>,
     render_password: Option<String>,
     password: Option<&'a str>,
+    deleted_may_show: bool,
 }
 
 impl OpenContext {
@@ -129,6 +130,33 @@ impl Session {
             }
             Ok((new_bytes, new_info, new_cos))
         };
+        let signed = |cos: &halopdf_cos::Document| halopdf_sign::pdf::list(cos, &bytes, &context.trust).iter().any(|s| s.signed);
+        // The objects of a file whose table is broken were found by looking through it, those that
+        // an update had deleted or replaced among them. What the updates still say is done again as
+        // one more revision, so that every reader of the document goes by it. Never on a signed one:
+        // see below.
+        let mut deleted_may_show = false;
+        let (bytes, info, cos) = match cos {
+            Ok(Ok(cos)) if cos.reconstructed() => {
+                let mut work = cos.clone();
+                let settled = halopdf_cos::settle(&mut work);
+                let changed = settled.deleted + settled.replaced > 0;
+                let pages = |cos: &halopdf_cos::Document| halopdf_organize::page_count(cos).unwrap_or(0);
+                let rebuilt = (changed && pages(&work) > 0 && !signed(&cos)).then(|| rebase(&work).ok()).flatten();
+                deleted_may_show = settled.uncertain || changed && rebuilt.is_none();
+                match rebuilt {
+                    Some((bytes, info, mut cos)) => {
+                        cos.note_repair(format!(
+                            "rebuilding found {} objects that an update of the file had deleted and {} that one had replaced; the updates were followed",
+                            settled.deleted, settled.replaced
+                        ));
+                        (bytes, info, Ok(Ok(cos)))
+                    }
+                    None => (bytes.clone(), info, Ok(Ok(cos))),
+                }
+            }
+            cos => (bytes.clone(), info, cos),
+        };
         // The catalog leads to no page, but the reader found pages by scanning: gather the page
         // objects into a page tree as one more revision, or page edits address none of them
         // (#1656). Kept only when the reader then shows the same pages, and never on a signed
@@ -136,9 +164,8 @@ impl Session {
         let (bytes, info, cos) = match cos {
             Ok(Ok(cos)) if !info.pages.is_empty() && halopdf_organize::page_count(&cos).unwrap_or(0) == 0 => {
                 let mut work = cos.clone();
-                let signed = || halopdf_sign::pdf::list(&cos, &bytes, &context.trust).iter().any(|s| s.signed);
                 let rebuilt = match halopdf_organize::recover_page_tree(&mut work) {
-                    Ok(n) if n > 0 && !signed() => rebase(&work).ok().filter(|(_, i, _)| same_pages(&i.pages, &info.pages)),
+                    Ok(n) if n > 0 && !signed(&cos) => rebase(&work).ok().filter(|(_, i, _)| same_pages(&i.pages, &info.pages)),
                     _ => None,
                 };
                 match rebuilt {
@@ -151,13 +178,14 @@ impl Session {
             }
             cos => (bytes, info, cos),
         };
-        let document = Self::build_document(context, DocumentOpenData { name, path, bytes, info, structure: cos, render_password, password });
+        let document =
+            Self::build_document(context, DocumentOpenData { name, path, bytes, info, structure: cos, render_password, password, deleted_may_show });
         Ok(PreparedDocument { document })
     }
 
     /// The last step of opening: build the document record and register it.
     fn build_document(context: &OpenContext, data: DocumentOpenData<'_>) -> Document {
-        let DocumentOpenData { name, path, bytes, mut info, structure: cos, render_password, password } = data;
+        let DocumentOpenData { name, path, bytes, mut info, structure: cos, render_password, password, deleted_may_show } = data;
         let mut config = RenderConfig { password: render_password.as_deref().map(Arc::from), ..Default::default() };
         let (mut editor, read_only_reason) = match cos {
             Ok(Ok(mut cos)) => {
@@ -240,6 +268,7 @@ impl Session {
             scan_texts: Default::default(),
             config,
             unrun_scripts,
+            deleted_may_show,
             missing_accepted: false,
             fonts_stale: false,
             edit_notices: Vec::new(),
