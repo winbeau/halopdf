@@ -83,7 +83,8 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             Divider::vertical().show(ui);
             IconButton::command(IconId::new("zoom_out"), "view.zoom.out").label(tl!("Zoom out")).show(ui);
             let (zoom_rect, _) = ui.allocate_exact_size(egui::vec2(78.0, field_height), egui::Sense::hover());
-            let field = ZoomField::new("Zoom", current_canvas, page_size).scale(ZoomScale::Points).tab_moves().stepper(true).show_at(ui, zoom_rect);
+            let field =
+                ZoomField::new(tl!("Zoom"), current_canvas, page_size).scale(ZoomScale::Points).tab_moves().stepper(true).show_at(ui, zoom_rect);
             if let Some(edited) = field.view.committed() {
                 canvas_view_edit = Some(*edited);
             }
@@ -91,12 +92,12 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").label(crate::commands::control_label("view.fit_toggle")).show(ui);
         })
         .show(ui, |ui, _| {
-            IconButton::command(IconId::new("chevron_up"), "view.previous_page").show(ui);
+            IconButton::command(IconId::new("chevron_up"), "view.previous_page").label(crate::commands::control_label("view.previous_page")).show(ui);
             let reselect = std::mem::take(&mut view.page_input_reselect);
             let input_id = view.page_input_id();
             // On the row's line, as the buttons beside it: a plain allocation this early in the row sits at its top.
             let field_rect = craft::ui::layout::place_in_flow(ui, egui::vec2(page_field_width, field_height));
-            let edit = TextField::new("Current page", Bind::bound(&mut view.page_input))
+            let edit = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
                 .id(input_id)
                 .centred()
                 .select_on_focus()
@@ -119,7 +120,7 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
                 view.page_input = view.current_page_label(labels.get(view.current()).map(String::as_str));
             }
             Text::new(total_text.clone()).role(TypeRole::Caption).shade(Shade::Muted).tooltip(of_tooltip.clone()).show(ui);
-            IconButton::command(IconId::new("chevron_down"), "view.next_page").show(ui);
+            IconButton::command(IconId::new("chevron_down"), "view.next_page").label(crate::commands::control_label("view.next_page")).show(ui);
             Divider::vertical().show(ui);
             Text::new(dims.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
             if dirty {

@@ -51,7 +51,7 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
             Row::new().show(ui, |ui, _| {
                 for i in EDIT_PAGE_BUTTONS.iter().filter_map(|c| item(c)) {
                     // Enabled as the command itself is: a document that forbids page assembly refuses these.
-                    IconButton::command(IconSpec::svg(IconId::new(i.icon)), i.command).show(ui);
+                    IconButton::command(IconSpec::svg(IconId::new(i.icon)), i.command).label(crate::commands::control_label(i.command)).show(ui);
                 }
             });
             // Organize pages is a workspace of its own: its panel replaces this one, with the grid.

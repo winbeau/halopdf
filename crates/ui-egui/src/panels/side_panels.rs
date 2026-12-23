@@ -526,14 +526,18 @@ impl DockPanels<PanelId> for Panels<'_> {
                 } else if crate::organize_panel::showing(self.app) {
                     IconButton::command(IconSpec::svg(IconId::new("chevron_left")), CommandRef::new("tools.all"))
                         .label(crate::commands::control_label("tools.all"))
+                        .label(crate::commands::control_label("tools.all"))
                         .show(ui);
                 } else if (self.app.left == LeftPanel::Tool("edit") && self.app.mode != Mode::Edit)
                     || (self.app.mode == Mode::AllTools && matches!(self.app.left, LeftPanel::Tool(_)))
                 {
                     // A tool opened from All tools returns to its list; workspace tabs keep their own panels.
-                    IconButton::command(IconSpec::svg(IconId::new("chevron_left")), CommandRef::new("tools.all")).show(ui);
+                    IconButton::command(IconSpec::svg(IconId::new("chevron_left")), CommandRef::new("tools.all"))
+                        .label(crate::commands::control_label("tools.all"))
+                        .show(ui);
                 } else if self.app.left == LeftPanel::AllTools {
                     IconButton::command(IconSpec::svg(IconId::new("maximize_2")), CommandRef::new("tools.expand"))
+                        .label(crate::commands::control_label("tools.expand"))
                         .label(crate::commands::control_label("tools.expand"))
                         .show(ui);
                 }
@@ -642,7 +646,7 @@ pub fn dock(app: &mut HaloPdfApp, ui: &mut Ui) {
         .tab_close_buttons(true)
         .floating_grip(true)
         .floating_rounded_body(true);
-    let area = DockArea::new("Dock", Bind::given(workspace), &specs, &mut panels, config).hide(HidePanels::Except(&shown)).top_inset(inset);
+    let area = DockArea::new(tl!("Dock"), Bind::given(workspace), &specs, &mut panels, config).hide(HidePanels::Except(&shown)).top_inset(inset);
     let output = area.show(ui);
     app.dock_specs = specs;
     app.dock_shown = shown;

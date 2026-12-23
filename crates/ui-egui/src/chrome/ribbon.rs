@@ -172,6 +172,10 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         .look(look)
         .launcher_icon(IconId::new("chevron_down"))
         .show_kept(ui, &state, &mut actions, show_tab);
+    if hidden {
+        // The card's margin, which keeps the line under the tab in front clear of the edge.
+        ui.add_space(6.0);
+    }
 
     #[cfg(test)]
     super::reach_tests::keep_ribbon(ui.ctx(), app.ribbon_tab, ribbon_out.controls.clone());

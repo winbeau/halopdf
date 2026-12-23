@@ -12,11 +12,11 @@ const MARK: &[u8] = include_bytes!("../../../../assets/app-icon/halopdf.svg");
 fn info() -> AboutInfo {
     let info = AboutInfo::new(
         "HaloPDF",
-        tl!("An open-source PDF editor written in Rust, based on PdfCraft. MIT OR Apache-2.0."),
+        crate::i18n::fmt(tl!("An open-source PDF editor written in Rust, based on {origin}. MIT OR Apache-2.0."), &[("origin", "PdfCraft")]),
         halopdf_engine::build_info::version(),
     )
     .mark(AboutImage::svg("HaloPDF", MARK))
-    .built_with("Rendering: hayro (bootstrap) · UI: egui · Icons: Fluent UI System Icons (MIT), Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)");
+    .built_with(tl!("Rendering: hayro (bootstrap) · UI: egui · Icons: Fluent UI System Icons (MIT), Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)"));
     info.links(halopdf_engine::links::LINKS.iter().map(|l| AboutLink::new(tl!(l.label).to_string(), l.url).icon(IconId::new(l.icon))))
 }
 

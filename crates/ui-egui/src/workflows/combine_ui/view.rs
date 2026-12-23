@@ -118,8 +118,14 @@ pub(crate) fn page(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             if Button::new(tl!("Unlock…")).icon(IconId::new("lock_open")).enabled(locked).show(ui).clicked() {
                 action = Some(RowAction::Unlock(None));
             }
-            IconButton::command(IconId::new("undo"), "edit.undo").enabled(app.combine_can_undo(true)).show(ui);
-            IconButton::command(IconId::new("redo"), "edit.redo").enabled(app.combine_can_undo(false)).show(ui);
+            IconButton::command(IconId::new("undo"), "edit.undo")
+                .label(crate::commands::control_label("edit.undo"))
+                .enabled(app.combine_can_undo(true))
+                .show(ui);
+            IconButton::command(IconId::new("redo"), "edit.redo")
+                .label(crate::commands::control_label("edit.redo"))
+                .enabled(app.combine_can_undo(false))
+                .show(ui);
             let views = [
                 Entry::new(CombineView::Grid, tl!("Grid view")).icon(IconId::new("layout_grid")),
                 Entry::new(CombineView::List, tl!("List view")).icon(IconId::new("list")),

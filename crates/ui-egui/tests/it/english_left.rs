@@ -1,0 +1,206 @@
+//! Nothing on screen is left in English in a Chinese window: the tabs, the panels, the tools and the dialogs.
+
+use std::collections::BTreeSet;
+
+use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_ui_egui::HaloPdfApp;
+
+use crate::support::AppHarness as _;
+use crate::support::{skip_without_catalogs, skip_without_glyphs};
+
+type App = Harness<'static, HaloPdfApp>;
+
+/// Names that are the same in every language: products, formats, engines, fonts, keys, units, standards and themes; and
+/// what the document itself says.
+const NAMES: &[&str] = &[
+    "HaloPDF",
+    "PdfCraft",
+    "PDF",
+    "Microsoft Word",
+    "Word",
+    "Excel",
+    "PowerPoint",
+    "PPT",
+    "HTML",
+    "RTF",
+    "CSV",
+    "XML",
+    "FDF",
+    "JPEG",
+    "PNG",
+    "TIFF",
+    "PostScript",
+    "EPS",
+    "JavaScript",
+    "GitHub",
+    "Tesseract",
+    "OCR",
+    "Unicode",
+    "XMP",
+    "ICC",
+    "RGB",
+    "CMYK",
+    "http",
+    "https",
+    ".docx",
+    ".xlsx",
+    ".rtf",
+    "Shift",
+    "Ctrl",
+    "Alt",
+    "Tab",
+    "Enter",
+    "Escape",
+    "Esc",
+    ".pptx",
+    "i、ii、iii",
+    "Backspace",
+    "Delete",
+    "macOS",
+    "Bates",
+    "DPI",
+    "dpi",
+    "ppi",
+    "Type 3",
+    "en-US",
+    "Inter",
+    "JetBrains Mono",
+    "Dancing Script",
+    "Helvetica",
+    "Rust",
+    "MIT",
+    "Apache",
+    "OFL",
+    "ISC",
+    "Lucide",
+    "Fluent UI System Icons",
+    "egui",
+    "hayro",
+    "Adwaita",
+    "ArtCraft",
+    "Breeze",
+    "Classic",
+    "Graphite",
+    "Pro Light Gray",
+    "Pro",
+    "Soft",
+    "Solarized Dark",
+    "Studio",
+    "report.pdf",
+    "agree",
+    "city",
+    "country",
+    "size",
+    "Your name",
+    "name",
+];
+
+fn harness() -> App {
+    let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "zh-hans").unwrap();
+        app.open_bytes(&egui::Context::default(), "report.pdf", None, include_bytes!("../data/form.pdf").to_vec()).unwrap();
+        app
+    });
+    h.run_steps(6);
+    h
+}
+
+/// The texts on screen, and the names and hints of what is, that hold an English word.
+fn english(h: &App) -> BTreeSet<String> {
+    let said = h.query_all_by(|_| true).flat_map(|n| {
+        let node = n.accesskit_node();
+        [node.label(), node.description(), node.placeholder().map(str::to_owned)]
+    });
+    said.flatten()
+        .filter(|text| {
+            // The tools' hints end with the id their command has in scripts, date patterns are letters to type, and a stamp
+            // is written on the page as it is.
+            let text = text.rsplit_once(" — ").filter(|(_, id)| id.contains('.') && !id.contains(' ')).map_or(text.as_str(), |(text, _)| text);
+            if text.contains("yyyy") || text.chars().all(|c| c.is_ascii_uppercase() || c == ' ') {
+                return false;
+            }
+            let left = NAMES.iter().fold(text.to_owned(), |left, name| left.replace(name, " "));
+            left.split(|c: char| !c.is_ascii_alphabetic()).any(|word| word.len() > 2)
+        })
+        .collect()
+}
+
+#[test]
+fn a_chinese_window_shows_no_english() {
+    let name = "a_chinese_window_shows_no_english";
+    if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
+        return;
+    }
+    let mut h = harness();
+    let mut found: BTreeSet<(String, String)> = BTreeSet::new();
+    let mut look = |h: &mut App, place: &str| {
+        h.run_steps(6);
+        found.extend(english(h).into_iter().map(|text| (text, place.to_owned())));
+    };
+    for tab in ["home", "insert", "draw", "layout", "forms", "review", "convert", "view"] {
+        h.set_option("ribbon-tab", tab).unwrap();
+        look(&mut h, tab);
+    }
+    for panel in ["comments", "bookmarks", "pages", "fields", "layers", "attachments", "signatures", "accessibility", "tags", "search", "compare"] {
+        h.set_option("panel", panel).unwrap();
+        look(&mut h, panel);
+    }
+    h.set_option("panel", "none").unwrap();
+    for group in halopdf_engine::catalog::TOOL_GROUPS {
+        h.set_option("tool", group.id).unwrap();
+        look(&mut h, group.id);
+    }
+    h.set_option("left", "closed").unwrap();
+    for dialog in [
+        "properties",
+        "security",
+        "fonts",
+        "custom",
+        "advanced",
+        "space-audit",
+        "shortcuts",
+        "split",
+        "protect",
+        "page-boxes",
+        "header-footer",
+        "watermark",
+        "background",
+        "printer-marks",
+        "export-image",
+        "word-count",
+        "export-text",
+        "accessibility-options",
+        "recognize-text",
+        "enhance-scan",
+        "document-js",
+        "preferences",
+        "compare-files",
+        "action-wizard",
+        "pdfa",
+        "optimize",
+        "number-pages",
+        "convert-colours",
+        "fix-hairlines",
+        "page-properties",
+        "merge",
+        "about",
+    ] {
+        h.set_option("dialog", dialog).unwrap_or_else(|e| panic!("{dialog}: {e}"));
+        look(&mut h, dialog);
+        h.set_option("dialog", "none").unwrap();
+        h.run_steps(3);
+    }
+    for command in ["print.dialog", "redact.search", "redact.properties", "edit.bates_files", "page.rotate_dialog", "page.insert", "view.palette"] {
+        h.execute(command);
+        look(&mut h, command);
+        h.set_option("dialog", "none").unwrap();
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+    }
+    let mut seen = BTreeSet::new();
+    let left: Vec<String> = found.iter().filter(|(text, _)| seen.insert(text.clone())).map(|(text, place)| format!("{place}\t{text:?}")).collect();
+    assert!(left.is_empty(), "{} texts in English:\n{}", left.len(), left.join("\n"));
+}

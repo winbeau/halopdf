@@ -80,7 +80,9 @@ pub(super) fn options_menu(_app: &HaloPdfApp) -> Vec<PanelRow> {
 pub(super) fn header(app: &HaloPdfApp, ui: &mut egui::Ui) {
     let editable = app.active_ids().and_then(|(_, id)| app.session.get(id)).is_some_and(|d| d.allows_assembly() && d.read_only_reason.is_none());
     if editable {
-        IconButton::command(IconSpec::svg(IconId::new("bookmark-plus")), CommandRef::new("bookmark.add")).show(ui);
+        IconButton::command(IconSpec::svg(IconId::new("bookmark-plus")), CommandRef::new("bookmark.add"))
+            .label(crate::commands::control_label("bookmark.add"))
+            .show(ui);
     }
 }
 

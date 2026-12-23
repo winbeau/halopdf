@@ -254,6 +254,8 @@ fn every_way_to_a_whole_file_asks_and_then_does_what_was_asked() {
             let ctx = h.ctx.clone();
             start(&mut h, &ctx);
             h.run_steps(8);
+            // Reducing runs away from the interface.
+            assert!(crate::support::step_until(&mut h, |h| asking(h)), "{what}: it asks");
             assert!(asks(&h, "2 pages after page 1 can't be read and aren't shown.", KEPT), "{what}");
             answer(&mut h, if yes { "Save Without Them" } else { "Cancel" });
             h.run_steps(8);

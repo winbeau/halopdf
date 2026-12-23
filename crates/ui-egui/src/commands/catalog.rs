@@ -167,6 +167,10 @@ fn state_of(app: &HaloPdfApp, ctx: &egui::Context, command: &CommandRef, gated: 
     if let Some(checked) = checked(app, command) {
         state = state.checked(checked);
     }
+    // The catalog is built once, with the English names; a control that has no name of its own shows this one.
+    if crate::i18n::current() != crate::i18n::Lang::EN && crate::commands::english_label(&command.id).is_some() {
+        state = state.title(crate::commands::control_label(&command.id));
+    }
     if !enabled
         && !gated
         && let Some(spec) = engine::command(&command.id)
