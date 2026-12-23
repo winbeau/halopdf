@@ -264,7 +264,8 @@ fn paint_chip(
     } else {
         let shape = PaintShape::Rect(chip, egui::CornerRadius::same((height * 0.12).round().clamp(0.0, 255.0) as u8));
         cx.with_draw(|draw| {
-            draw.data_fill(&shape, DataColor::new(col.gamma_multiply(0.1)));
+            // The light tint the stamp has in the file, in a dark window too.
+            draw.data_fill(&shape, DataColor::new(egui::Color32::WHITE.lerp_to_gamma(col, 0.12)));
             draw.stroke(&shape, StrokeWidth::Thin, DataColor::new(col));
         });
         let y = if group == StampGroup::Dynamic { chip.center().y - height * 0.15 } else { chip.center().y };
