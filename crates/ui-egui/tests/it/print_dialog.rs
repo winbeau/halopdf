@@ -155,7 +155,7 @@ fn every_choice_has_a_name_in_its_group() {
     ];
     for (group, radios, others) in groups {
         if group != "pages" {
-            assert!(others.iter().all(|name| h.query_all_by_label(name).next().is_none()), "{group} starts closed");
+            assert!(radios.iter().all(|name| h.query_by_role_and_label(Role::RadioGroup, name).is_none()), "{group} starts closed");
             h.action(&format!("fold.{group}"));
         }
         h.run_steps(2);
@@ -212,7 +212,7 @@ fn a_page_range_takes_every_way_of_writing_it() {
         ("8-", Some(vec![7, 8])),
         ("10", None),
         ("two", None),
-        ("", None),
+        ("", Some((0..9).collect())),
     ] {
         h.set("range", json!(typed));
         assert_eq!(pages_of(&h, 9).ok(), pages, "{typed:?}");

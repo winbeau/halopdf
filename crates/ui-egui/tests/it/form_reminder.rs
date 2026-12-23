@@ -92,14 +92,15 @@ fn preferences_can_restore_the_form_reminder() {
     let ctx = h.ctx.clone();
     h.state_mut().set_option(&ctx, "dialog", "preferences").unwrap();
     h.run_steps(4);
+    crate::support::preferences_page(&mut h, "Forms & signatures");
     h.get_by_role_and_label(Role::CheckBox, PREFERENCE).scroll_to_me();
     h.run_steps(4);
     shot(&mut h, "preferences-reminder-off");
     h.get_by_role_and_label(Role::CheckBox, PREFERENCE).click();
     h.run_steps(4);
-    h.get_by_label("OK").scroll_to_me();
+    h.get_by_label("Close").scroll_to_me();
     h.run_steps(4);
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(4);
     assert!(h.state().dialogs.is_empty(), "Preferences must actually close before checking the restored reminder");
     h.get_by_label(REMINDER);

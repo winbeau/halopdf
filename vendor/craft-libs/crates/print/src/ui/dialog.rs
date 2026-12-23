@@ -975,7 +975,7 @@ impl<'a> PrintDialog<'a> {
             form = form.ok_reason(reason);
         }
         if document {
-            form = form.shaped(|dialog| dialog.least_width(LeastWidth::MediumDialog));
+            form = form.shaped(|dialog| dialog.least_width(LeastWidth::MediumDialog).keeps_width(true));
             if !pdf_menu.is_empty() {
                 form = form.footer_extra(|ui| {
                     if let Some(action) = pdf_button(ui, words.pdf_menu.clone(), pdf_menu) {

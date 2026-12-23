@@ -6502,7 +6502,7 @@ fn print_shortcut_offers_the_pages_picked_in_the_pages_panel() {
     assert_eq!(h.state().print_draft.which, halopdf_ui_egui::PrintWhich::Selected);
     assert_eq!(h.state().print_draft.selected, [1, 3]);
     h.get_by_label("Selected pages (2)");
-    h.get_by_label("Sheet 1 of 2");
+    h.get_by_label("1 / 2");
 }
 
 #[test]

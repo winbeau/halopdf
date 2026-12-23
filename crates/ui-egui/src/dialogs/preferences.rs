@@ -829,10 +829,11 @@ mod tests {
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
         let mut session = PreferencesSession::new(&app);
         let ctx = egui::Context::default();
-        let _ = ctx.run_ui(egui::RawInput::default(), |_| {
+        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {
             let PreferencesSession { draft, before_reset, host, answers, .. } = &mut session;
             run(&mut Prefs::new(&mut app, draft, before_reset, host, answers, &ctx));
         });
+        output.textures_delta.clear();
     }
 
     #[test]
@@ -857,10 +858,11 @@ mod tests {
     #[test]
     fn a_reset_reaches_every_setting_of_its_page() {
         with_prefs(|prefs| {
-            let rows: Vec<(String, Vec<(String, PrefValue)>)> = prefs.pages().iter().map(|page| (page.id.to_owned(), changed_values(page))).collect();
-            for (page, changes) in rows {
+            let pages: Vec<String> = prefs.pages().iter().map(|page| page.id.to_owned()).collect();
+            for page in pages {
                 prefs.reset_page(&page);
                 let fresh = prefs.draft.clone();
+                let changes = prefs.pages().iter().find(|shown| shown.id == page).map(changed_values).unwrap_or_default();
                 for (key, value) in changes {
                     prefs.set(&key, value.clone());
                     assert!(*prefs.draft != fresh, "{key} changes with {value:?}");
