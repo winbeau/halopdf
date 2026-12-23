@@ -9,8 +9,8 @@ use craft_theme::variant::Tone;
 use craft_ui::buttons::{Button, IconButton};
 use craft_ui::contract::overlay::Trigger;
 use craft_ui::contract::{
-    Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Entry, Gap, Input, LeastWidth, MeasureCx, Name, NoValue, Outcome, PaintUi,
-    PartsCx, Pointer as _, Props as _, Role, Show as _, ShowContainer as _, WordSetCx as _, clicked, reserve_caption,
+    Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Entry, Gap, Input, LeastWidth, MeasureCx, Name, NoValue, Outcome, Pad,
+    PadEdges, PaintUi, PartsCx, Pointer as _, Props as _, Role, Show as _, ShowContainer as _, WordSetCx as _, clicked, reserve_caption,
 };
 use craft_ui::dialog::{DialogId, DialogResult, DialogStack, FieldRefusal, HeldAnswer, HeldOk, StackDialog, dialog_card, dialog_id};
 use craft_ui::display::{Divider, Elide, Shade, Text};
@@ -407,7 +407,7 @@ const PAPER_INSET: f32 = 0.04;
 
 /// The preview of a document dialog, in points: room for a portrait or a landscape sheet, the same for both, so nothing
 /// beside or under it moves when the sheet turns.
-const SHEET_BOX: Vec2 = Vec2::new(180.0, 240.0);
+const SHEET_BOX: Vec2 = Vec2::new(200.0, 240.0);
 
 /// A document dialog's preview column, and the copies and pages beside it.
 const SHEET_AND_PAGES: &[ColumnWidth] = &[ColumnWidth::Fixed(SHEET_BOX.x), ColumnWidth::fill(1.0)];
@@ -1229,7 +1229,14 @@ fn document_cards(
                     if nth > 0 {
                         Divider::horizontal().id_salt(("rule", at)).show(ui);
                     }
-                    section.group(ui, at + 1, requests, |ui, requests| section.rows(ui, true, values, requests));
+                    section.group(ui, at + 1, requests, |ui, requests| {
+                        // An open group's rows stand a little off its heading and the rule under them.
+                        Stack::new()
+                            .fill_width()
+                            .pad(Pad::Tight)
+                            .pad_edges(PadEdges::Block)
+                            .show(ui, |ui, _| section.rows(ui, true, values, requests));
+                    });
                 }
             });
         });

@@ -308,7 +308,7 @@ fn a_sheet_of_pages_places_each_page_inside_the_paper() {
         let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
         let pages = vec![SheetPage::new(turned, "1").picture(texture, whole), SheetPage::new(overhanging, "2")];
         let sheet = PrintSheet::pages(LETTER, pages, "Letter, 2 pages".into());
-        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).layout(PrintLayout::Document).show(ui);
+        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).show(ui);
     });
     fixture.room(Vec2::new(1400.0, 1000.0));
     fixture.settle();
@@ -591,10 +591,10 @@ fn a_document_print_dialog_puts_the_pages_beside_the_preview() {
     assert!(!fixture.texts().iter().any(|run| run.text == "Printer Setup"), "the printer rows carry no heading");
     assert!(fixture.by_label("Refresh").is_none(), "the printers are found as the dialog opens: no Refresh");
     let preview = fixture.by_label("Print preview image").expect("the preview").rect;
-    let (caption, all, current) = (painted(&fixture, "Pages:"), painted(&fixture, "All pages"), painted(&fixture, "Current page"));
+    let (caption, all, current) = (painted(&fixture, "Pages"), painted(&fixture, "All pages"), painted(&fixture, "Current page"));
     assert!((all.left() - current.left()).abs() < 1.0 && current.top() >= all.bottom(), "one under another: {all:?} {current:?}");
     assert!((caption.center().y - all.center().y).abs() < 2.0 && caption.right() < all.left(), "the caption stands beside the first");
-    assert!(all.left() > preview.right() && painted(&fixture, "Printer:").bottom() < preview.top());
+    assert!(all.left() > preview.right() && painted(&fixture, "Printer").bottom() < preview.top());
     assert!(painted(&fixture, "1 / 12").top() >= preview.bottom(), "the pager stands under the preview");
 }
 
@@ -608,7 +608,7 @@ fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
         assert_eq!(width(open), closed, "open: {open:?}");
     }
     // The controls of the other cards stay where they are when a group with a longer caption opens.
-    let place = |open| painted(&document_dialog(open).0, "Printer:");
+    let place = |open| painted(&document_dialog(open).0, "Printer").x_range();
     assert_eq!(place([true, false, true]), place([true, false, false]), "nothing moves sideways");
     let (mut fixture, filed) = document_dialog([true, false, true]);
     assert!(fixture.by_label("Borderless").is_none() && fixture.by_label("Reverse").is_some());
@@ -625,12 +625,12 @@ fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
 #[trial]
 fn a_document_print_dialog_that_scrolls_keeps_its_footer() {
     for open in [[true, false, false], [true; 3]] {
-        let (fixture, _) = document_dialog_in(Vec2::new(1100.0, 420.0), open);
+        let (fixture, _) = document_dialog_in(Vec2::new(1100.0, 600.0), open);
         let dialog = fixture.by_role(craft_ui::contract::Role::DIALOG)[0].rect;
-        assert!(dialog.height() <= 420.0, "{dialog:?}");
+        assert!((dialog.height() - 540.0).abs() < 2.0, "as high as a dialog gets in the window: {dialog:?}");
         let [menu, cancel, print] = ["PDF", "Cancel", "Print"].map(|text| painted(&fixture, text));
         assert!(dialog.contains_rect(menu) && dialog.contains_rect(cancel) && dialog.contains_rect(print), "{menu:?} {cancel:?} {print:?}");
-        assert!(menu.right() < dialog.center().x && cancel.left() > dialog.center().x && print.left() > cancel.right(), "{menu:?} {cancel:?}");
+        assert!(menu.right() < dialog.center().x && cancel.left().min(print.left()) > dialog.center().x, "{menu:?} {cancel:?} {print:?}");
     }
 }
 

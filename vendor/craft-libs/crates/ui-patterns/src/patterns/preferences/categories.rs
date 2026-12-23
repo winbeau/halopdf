@@ -155,7 +155,7 @@ fn bar(ui: &mut Ui, title: Option<&Label>, results: egui::Id, state: &mut Prefer
             if let Some(title) = title {
                 let button = Button::new(words.show_all.clone()).icon(IconSpec::svg(IconId::new("chevron_left"))).id_salt("show_all").show(ui);
                 back = clicked(&button);
-                Text::new(title.clone()).role(TypeRole::Title).show(ui);
+                Text::new(title.clone()).role(TypeRole::Heading).show(ui);
             }
         });
         Row::new().id_salt("search").show(ui, |ui, _| {

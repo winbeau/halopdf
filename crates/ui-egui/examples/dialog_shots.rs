@@ -107,7 +107,7 @@ fn open(h: &mut Shell, scene: &str) -> Result<(), String> {
             let field = dialog.query_all_by_role(Role::TextInput).find(|field| !field.accesskit_node().is_hidden()).ok_or("no search field")?;
             field.click();
             h.run_steps(2);
-            h.event(egui::Event::Text("page".to_owned()));
+            h.event(egui::Event::Text(if h.state().language == "en" { "page" } else { "页面" }.to_owned()));
         }
     }
     settle(h);
