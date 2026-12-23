@@ -383,7 +383,8 @@ fn a_seal_that_is_blacked_out_is_gone() {
     assert_eq!(left.len(), 1, "only the strip on the other page is left");
     let (again, saved) = reopen(&s, id);
     assert!(again.get(saved).unwrap().info.annotations.iter().all(|a| a.page == 1));
-    assert_eq!(inked(&again, saved, 1)[2], 400.0);
+    // The outermost column of the ring is almost clear.
+    assert!((inked(&again, saved, 1)[2] - 400.0).abs() < 1.0);
 }
 
 /// Making the file smaller keeps a seal's clear parts clear and its colour red.

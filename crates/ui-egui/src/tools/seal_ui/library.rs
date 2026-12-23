@@ -109,23 +109,25 @@ impl Library {
             .show_items(ui, &source, &mut |key, _| {
                 let Some(s) = shown.iter().find(|s| s.key == *key) else { return Tile::new("") };
                 let aspect = if matches!(s.key, Kept::Seal(_)) { ThumbAspect::new(1, 1) } else { ThumbAspect::new(3, 2) };
-                Tile::new(s.name.clone())
-                    .detail(s.detail.clone())
-                    .thumb(aspect, move |cx, rect| {
-                        cx.with_draw(|draw| {
-                            // On the page's paper, as it will print.
-                            let paper = craft::ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::same(4));
-                            draw.data_fill(&paper, DataColor::new(Color32::WHITE));
-                            paint_signature(cx.painter.ctx(), draw, rect.shrink(rect.width() * 0.06), &s.picture, DataColor::new(Color32::BLACK));
-                        });
-                    })
-                    .action_named(
-                        IconId::new(if s.first { "fluent-star-filled" } else { "fluent-star" }),
-                        CommandRef::new("sign.kept"),
-                        say("Use {name} first", &s.name),
-                    )
-                    .action_named(IconId::new("pencil"), CommandRef::new("sign.kept"), say("Change {name}…", &s.name))
-                    .action_named(IconId::new("close"), CommandRef::new("sign.kept"), say("Delete {name}", &s.name))
+                let mut tile = Tile::new(s.name.clone());
+                if !s.detail.is_empty() {
+                    tile = tile.detail(s.detail.clone());
+                }
+                tile.thumb(aspect, move |cx, rect| {
+                    cx.with_draw(|draw| {
+                        // On the page's paper, as it will print.
+                        let paper = craft::ui::primitives::PaintShape::Rect(rect, egui::CornerRadius::same(4));
+                        draw.data_fill(&paper, DataColor::new(Color32::WHITE));
+                        paint_signature(cx.painter.ctx(), draw, rect.shrink(rect.width() * 0.06), &s.picture, DataColor::new(Color32::BLACK));
+                    });
+                })
+                .action_named(
+                    IconId::new(if s.first { "fluent-star-filled" } else { "fluent-star" }),
+                    CommandRef::new("sign.kept"),
+                    say("Use {name} first", &s.name),
+                )
+                .action_named(IconId::new("pencil"), CommandRef::new("sign.kept"), say("Change {name}…", &s.name))
+                .action_named(IconId::new("close"), CommandRef::new("sign.kept"), say("Delete {name}", &s.name))
             });
         let mut asked = None;
         for event in out.response.events {
