@@ -161,7 +161,7 @@ fn exporting_to_powerpoint_crops_pictures_as_the_page_does() {
     let mut s = Session::new();
     let id = s.open("crop.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
     let slide = craft_zip_read(&s.get(id).unwrap().export_office(OfficeFormat::Pptx))("ppt/slides/slide1.xml");
-    assert!(slide.contains("<a:srcRect l=\"25000\"/>"), "{slide}");
+    assert!(slide.contains("<a:srcRect l=\"25000\" t=\"0\" r=\"0\" b=\"0\"/>"), "{slide}");
     let points = |v: i64| v * 12_700;
     assert!(
         slide.contains(&format!("<a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/>", points(45), points(120), points(75), points(80))),

@@ -2,7 +2,7 @@
 //! on what it may write.
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
@@ -121,6 +121,7 @@ fn kill_tree(child: &mut Child) {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        use std::process::Stdio;
         // `/T` walks the tree from the child's id, so it runs while the child is still alive.
         // Windows' own copy, not whatever `taskkill` the PATH finds first.
         let taskkill = std::env::var_os("SystemRoot")
