@@ -11,7 +11,7 @@ use std::time::Duration;
 use egui::accesskit::Role;
 use egui::{Pos2, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use halopdf_ui_egui::i18n::{Lang, tr};
 use halopdf_ui_egui::{HaloPdfApp, SignStep};
 
@@ -131,7 +131,13 @@ fn main() -> Result<(), String> {
     h.hover_at(at(&h, 0.3, 0.3)?);
     shots.take(&mut h, "2-seal-stamped")?;
     shots.save(&h, "stamped.pdf")?;
+    // Put down, and picked up as an object: its tab has its size and angle.
+    h.state_mut().quick_tool = halopdf_ui_egui::QuickTool::Select;
+    h.run_steps(3);
+    click(&mut h, spot);
+    shots.take(&mut h, "2-seal-selected")?;
     run(&mut h, "edit.undo")?;
+    h.run_steps(3);
 
     run(&mut h, "sign.seal.pages")?;
     shots.take(&mut h, "3-several-pages")?;
@@ -157,12 +163,42 @@ fn main() -> Result<(), String> {
     shots.take(&mut h, "5-library")?;
     shots.press(&mut h, Role::Button, "Done")?;
 
+    // The seals under the ribbon's button.
+    for (tab, name) in [("Insert", "9-insert-tab"), ("Forms & Sign", "9-forms-tab")] {
+        shots.press(&mut h, Role::Tab, tab)?;
+        shots.take(&mut h, name)?;
+    }
+    let arrow = h.query_all_by_role(Role::Button).filter(|b| b.accesskit_node().label().is_some_and(|l| l.contains(tr(lang, "Stamp with a seal"))));
+    let arrow = arrow.last().ok_or("no seal button")?.rect();
+    click(&mut h, arrow.center_bottom() - vec2(0.0, 6.0));
+    shots.take(&mut h, "9-seal-menu")?;
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+
     // A picture on the page, with its tab.
     h.state_mut().add_image(&ctx, name, seal);
     settle(&mut h);
     shots.take(&mut h, "6-picture-format")?;
     shots.save(&h, "picture.pdf")?;
+    // Held at the middle of the page after a drag that came near it.
+    let (from, to) = (at(&h, 0.5, 0.5)?, at(&h, 0.505, 0.36)?);
+    h.hover_at(from);
+    h.run_steps(2);
+    h.event(egui::Event::PointerButton { pos: from, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
+    for step in 1..=8 {
+        h.event(egui::Event::PointerMoved(from.lerp(to, step as f32 / 8.0)));
+        h.run_steps(1);
+    }
+    let image = h.render()?;
+    let path = shots.folder.join(format!("6-picture-lines-up{}.png", shots.suffix));
+    image.save(&path).map_err(|e| e.to_string())?;
+    h.event(egui::Event::PointerButton { pos: to, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
+    h.run_steps(6);
     run(&mut h, "edit.undo")?;
+    h.run_steps(3);
+    run(&mut h, "edit.undo")?;
+    h.state_mut().quick_tool = halopdf_ui_egui::QuickTool::Select;
+    h.run_steps(3);
 
     run(&mut h, "sign.fill.signature.change")?;
     shots.take(&mut h, "7-signature-pad")?;
