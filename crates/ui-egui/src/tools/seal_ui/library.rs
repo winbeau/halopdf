@@ -101,7 +101,7 @@ impl Library {
             .sizing(Sizing::Content)
             .natural_height(true)
             .card_columns(shown.len().clamp(3, 5))
-            .detail_line(true)
+            .detail_line()
             .select(SelectMode::Single)
             .activate(ActivateOn::Click)
             .action_place(TileActionPlace::Band)

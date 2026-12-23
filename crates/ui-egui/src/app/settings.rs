@@ -688,7 +688,10 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             sign_graphic,
             digital_ids: r.list("digital_ids"),
             trusted: r.list("trusted"),
+            // Kept from this release on.
+            kept_signatures: None,
             custom_stamps: r.text("custom_stamps"),
+            seal_told: None,
             actions: r.text("actions"),
         }
     };

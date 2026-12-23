@@ -104,11 +104,14 @@ impl HaloPdfApp {
         let fields = DialogFields::from_pairs([(NAME, free)]);
         let mut dialog = HostedParamDialog::new(ctx, KEY, fields, |fields| {
             let named = fields.text(NAME).is_some_and(|n| !n.trim().is_empty());
-            ParamDialog::new(KEY, tl!("Add a Seal"), rows()).previews(true).ok_label(tl!("Add")).ok_enabled(named).values(Bind::bound(fields)).below(
-                |ui, _| {
+            ParamDialog::new(KEY, tl!("Add a Seal"), rows())
+                .previews(true)
+                .ok_label(tl!("Add").into())
+                .ok_enabled(named)
+                .values(Bind::bound(fields))
+                .below(|ui, _| {
                     Text::new(tl!("Kept on this computer only, in a file no other user can read.")).shade(Shade::Muted).show(ui);
-                },
-            )
+                })
         });
         dialog.set_preview(Some(PreviewState::Pending(None)));
         dialog.set_ready(Err(tl!("Looking for the seal…").into()));

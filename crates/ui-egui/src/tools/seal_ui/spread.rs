@@ -178,7 +178,7 @@ impl HaloPdfApp {
             let enough = plan.pages.len() > usize::from(way == Way::Edges);
             ParamDialog::new(way.key(), title, rows(way, &names, count, current))
                 .previews(true)
-                .ok_label(tl!("Stamp the pages"))
+                .ok_label(tl!("Stamp the pages").into())
                 .ok_enabled(enough)
                 .values(Bind::bound(fields))
         });

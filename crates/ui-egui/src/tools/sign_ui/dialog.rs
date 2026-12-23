@@ -579,10 +579,10 @@ fn sign_as(
             [(tl!("Name"), &mut a.name), (tl!("Date"), &mut a.date), (tl!("Labels"), &mut a.labels)],
             [(tl!("Reason"), &mut a.reason), (tl!("Location"), &mut a.location), (tl!("Distinguished name"), &mut a.distinguished_name)],
         ];
-        for row in shown {
+        for mut row in shown {
             Row::new().show(ui, |ui, _| {
-                for (label, value) in row {
-                    Checkbox::new(Bind::bound(value)).label(label).show(ui);
+                for (label, value) in &mut row {
+                    Checkbox::new(Bind::bound(&mut **value)).label(*label).show(ui);
                 }
             });
         }

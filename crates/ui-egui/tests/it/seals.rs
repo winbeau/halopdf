@@ -294,6 +294,7 @@ fn kept_signatures_and_seals_can_be_named_sized_and_thrown_away() {
 #[test]
 fn a_picture_comes_in_the_same_way_however_it_is_brought() {
     use crate::support::input::drop_files;
+    #[derive(Debug)]
     struct Dropped(&'static str, Vec<u8>);
     impl egui::DroppedFile for Dropped {
         fn path(&self) -> &std::path::Path {

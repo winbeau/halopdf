@@ -6,7 +6,7 @@ use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Gap, MemoProps, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Text;
 use craft::ui::layout_components::Row;
-use craft::ui::runtime::env::UnitKind;
+use craft::ui::runtime::env::{LengthUnits, UnitKind};
 use craft::ui::text::NumberField;
 use halopdf_content::Matrix;
 use halopdf_engine::{Edit, ImageEdit, PageImage, StampShape};
@@ -29,7 +29,7 @@ pub(super) struct Frame {
     height: i64,
     /// Clockwise as displayed, from 0 to 360 degrees.
     turn: i64,
-    inches: bool,
+    unit: Unit,
     /// A change of one side changes the other.
     linked: bool,
 }
@@ -50,7 +50,7 @@ fn hundredths(v: f64) -> i64 {
 impl Frame {
     fn new(width: f64, height: f64, turn: f64, units: Unit, linked: bool) -> Self {
         let turn = hundredths(turn.rem_euclid(360.0)) % 36_000;
-        Self { width: hundredths(width), height: hundredths(height), turn, inches: units == Unit::Inches, linked }
+        Self { width: hundredths(width), height: hundredths(height), turn, unit: units, linked }
     }
 
     /// The frame of a picture on `page`.
@@ -118,15 +118,6 @@ impl Frame {
         let shape = StampShape { width: w / k, height: h / k, turn: f64::from(page.rotation) - turn };
         Some(Edit::ShapeStamp { page: at, index, shape })
     }
-
-    fn shown(&self, points: i64) -> f64 {
-        let points = points as f64 / 100.0;
-        if self.inches { points / INCH } else { points / INCH * 25.4 }
-    }
-
-    fn points(&self, shown: f64) -> i64 {
-        hundredths(if self.inches { shown * INCH } else { shown / 25.4 * INCH })
-    }
 }
 
 /// Points in a unit of the page's user space.
@@ -154,15 +145,14 @@ fn picture(image: &PageImage) -> (f64, f64, f64) {
 /// The fields of `frame`; what the user changed.
 pub(super) fn frame_group(row: &mut RibbonRow<'_>, key: &'static str, frame: &Frame, off: Option<&'static str>) -> Option<FrameChange> {
     let mut change = None;
-    let (unit, step, places) = if frame.inches { (UnitKind::Inches, 0.1, 2) } else { (UnitKind::Millimetres, 1.0, 1) };
+    let lengths = LengthUnits::new(UnitKind::Points, frame.unit.kind(), INCH);
     airy_group(row, key, tl!("Size"), "fluent-square-multiple", |ui| {
         let mut side = |ui: &mut egui::Ui, label: &'static str, points: i64, of: fn(i64) -> FrameChange| {
             Text::new(label).show(ui);
-            let most = frame.shown(hundredths(*SIDES.end()));
-            let field = NumberField::new(label, Bind::given(Some(frame.shown(points)))).unit_kind(unit).range(0.0..=most).step(step).decimals(places);
+            let field = NumberField::length(label, Bind::given(Some(points as f64 / 100.0)), lengths).range(SIDES);
             let edit = field.enabled(off.is_none()).show(ui).edit;
             if let Some(Some(v)) = edit.events.committed() {
-                change = Some(of(frame.points(*v)));
+                change = Some(of(hundredths(*v)));
             }
         };
         small_rows(ui, SmallRows::Two, |ui| {
@@ -176,7 +166,7 @@ pub(super) fn frame_group(row: &mut RibbonRow<'_>, key: &'static str, frame: &Fr
                     .unit_kind(UnitKind::Degrees)
                     .range(-360.0..=360.0)
                     .step(1.0)
-                    .decimals(1);
+                    .max_decimals(1);
                 let edit = field.enabled(off.is_none()).show(ui).edit;
                 if let Some(Some(v)) = edit.events.committed() {
                     change = Some(FrameChange::Turn(hundredths(*v)));
@@ -205,6 +195,5 @@ mod tests {
         let free = Frame { linked: false, ..frame };
         assert_eq!(free.after(FrameChange::Width(20_000)), Some((200.0, 50.0, 330.0)));
         assert_eq!((frame.after(FrameChange::Width(10_000)), frame.after(FrameChange::Width(0))), (None, None));
-        assert_eq!(frame.points(frame.shown(10_000)), 10_000, "millimetres and back");
     }
 }
