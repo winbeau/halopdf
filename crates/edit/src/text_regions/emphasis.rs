@@ -21,7 +21,7 @@ type Style = (bool, bool);
 pub(super) struct Emphasis {
     /// Drawn from an installed face, by run.
     pub(super) faces: HashMap<usize, &'static EmbeddedFace>,
-    /// Drawn as their own font draws them, with an outline: a Type 3 font's letters take none from the page.
+    /// Drawn with an outline: the letters of a Type 3 font, which those of an installed face become, take none from the page.
     pub(super) outlined: HashSet<usize>,
     /// In another font than the page has them in, so their widths are that font's.
     pub(super) refitted: HashSet<usize>,
@@ -155,7 +155,7 @@ impl FontResolver<'_> {
             }
         }
         if wanted.0 && !style.0 {
-            if !out.faces.contains_key(&index) && self.is_type3(&line.font) {
+            if out.faces.contains_key(&index) || self.is_type3(&line.font) {
                 out.outlined.insert(index);
             } else {
                 let size = line.origin.state.font.as_ref().map_or(line.size, |(_, size)| *size);

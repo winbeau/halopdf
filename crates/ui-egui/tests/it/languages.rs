@@ -337,3 +337,57 @@ fn simplified_chinese_signature_prompts_and_errors_keep_document_state() {
     assert_eq!(refused_delete_notice(&mut h), "删除页面失败：a document must keep at least one page");
     assert_eq!(doc_facts(&h), document, "a language change and failed edit must preserve the document");
 }
+
+/// Text a page shows in a fixed area only, which has no room for larger letters: the change is refused in Chinese, whether
+/// the letters are changed or the paragraph is moved, and nothing changes.
+#[test]
+fn simplified_chinese_says_that_a_change_would_hide_text() {
+    let name = "simplified_chinese_says_that_a_change_would_hide_text";
+    if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
+        return;
+    }
+    let content = "0 690 612 30 re W n BT /F1 12 Tf 72 700 Td (Words in a fixed area) Tj ET";
+    let objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>".to_owned(),
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_owned(),
+        format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+    ];
+    let mut bytes = b"%PDF-1.7\n".to_vec();
+    let offsets: Vec<usize> = objects
+        .iter()
+        .enumerate()
+        .map(|(i, object)| {
+            let at = bytes.len();
+            bytes.extend(format!("{} 0 obj\n{object}\nendobj\n", i + 1).bytes());
+            at
+        })
+        .collect();
+    let xref = bytes.len();
+    bytes.extend(b"xref\n0 6\n0000000000 65535 f \n");
+    offsets.iter().for_each(|at| bytes.extend(format!("{at:010} 00000 n \n").bytes()));
+    bytes.extend(format!("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n").bytes());
+
+    let mut h = harness();
+    h.set_option("language", "zh-hans").unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx, "fixed.pdf", None, bytes).unwrap();
+    h.run_steps(4);
+    let larger = halopdf_engine::BlockStyle { size: Some(60.0), ..Default::default() };
+    let changes = [
+        halopdf_engine::Edit::EditTextBlock { page: 0, block: 0, text: "Words in a fixed area".into(), style: larger },
+        halopdf_engine::Edit::MoveObjects {
+            page: 0,
+            objects: vec![halopdf_engine::ObjectTarget { kind: halopdf_engine::ObjectKind::Text, index: 0 }],
+            offset: [0.0, -200.0],
+        },
+    ];
+    for change in changes {
+        let label = format!("{change:?}");
+        assert!(!h.state_mut().apply_edit(&ctx, change), "{label}");
+        h.run_steps(3);
+        let said = shown_notice(&h).expect("the refused edit is reported");
+        assert!(said.ends_with("：这一页只在固定的范围里显示这段文字，这样改以后会有一部分看不见"), "{label}: {said}");
+    }
+}

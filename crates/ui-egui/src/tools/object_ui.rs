@@ -567,12 +567,24 @@ pub(crate) fn delete(session: &PageSession) -> Option<Edit> {
 
 /// Keep the UI refusal actionable and translated; headless callers retain the detailed error.
 pub(crate) fn move_error(error: &halopdf_engine::EditError) -> String {
+    if let Some(why) = hidden_text(error) {
+        return why.to_owned();
+    }
     let detail = error.to_string();
     match detail.as_str() {
         "vertical text cannot be moved in a group" => tl!("Vertical text cannot be moved with this selection.").into(),
         "text used as a clipping path cannot be moved in a group" => tl!("Text used as a clipping path cannot be moved with this selection.").into(),
-        "this page shows this text only inside a fixed area, and after this change part of it would be hidden" => crate::i18n::t(&detail).into(),
         _ => tl!("These objects could not be moved. Select them again and try a smaller move.").into(),
+    }
+}
+
+/// What to say where a page's clip would hide part of the text a change makes. `None` for any other refusal.
+pub(crate) fn hidden_text(error: &halopdf_engine::EditError) -> Option<&'static str> {
+    match error.to_string().as_str() {
+        "this page shows this text only inside a fixed area, and after this change part of it would be hidden" => {
+            Some(tl!("this page shows this text only inside a fixed area, and after this change part of it would be hidden"))
+        }
+        _ => None,
     }
 }
 

@@ -77,10 +77,10 @@ impl<'a> FontResolver<'a> {
         FontResolver { doc, fonts, metrics, full_faces, programs, drawn, letters }
     }
 
-    /// What the font of `source` draws for `ch`.
-    fn own_glyph(&self, source: &TextLine, ch: char) -> Option<GlyphOutline> {
-        let metrics = self.metrics.get(&source.font)?;
-        let drawn = Drawn::read(self.doc, &self.fonts.get(source.font.as_bytes()).and_then(|f| self.doc.dict(f))?, metrics)?;
+    /// What the font of `source`, a Type 3 font, draws for `ch`.
+    fn own_glyph(&mut self, source: &TextLine, ch: char) -> Option<GlyphOutline> {
+        self.shows(&source.font, ch.encode_utf8(&mut [0; 4])).then_some(())?;
+        let (metrics, drawn) = (self.metrics.get(&source.font)?, self.drawn.get(&source.font)?.as_ref()?);
         let code = metrics.encode(ch.encode_utf8(&mut [0; 4])).and_then(|bytes| metrics.codes(&bytes).first().map(|(code, _)| *code))?;
         drawn.outline(code, metrics.width(code)).filter(|glyph| !glyph.contours.is_empty())
     }
@@ -390,7 +390,7 @@ impl CharacterPreparation<'_> {
                     name.clone()
                 } else if let Some(name) = &existing_thai {
                     name.clone()
-                } else if let Some(name) = fallback.emphasised(&resolver, emphasis, (source, index), ch, chars.len())? {
+                } else if let Some(name) = fallback.emphasised(&mut resolver, emphasis, (source, index), ch, chars.len())? {
                     name
                 } else if let Some(name) = resolver.encodable_font(source, &text, requested)? {
                     name
@@ -555,7 +555,7 @@ impl FallbackBuilder {
     /// are drawn for it. `None` where they aren't.
     fn emphasised(
         &mut self,
-        resolver: &FontResolver<'_>,
+        resolver: &mut FontResolver<'_>,
         emphasis: &Emphasis,
         (source, index): (&TextLine, usize),
         ch: char,
@@ -564,27 +564,25 @@ impl FallbackBuilder {
         if ch.is_whitespace() {
             return Ok(None);
         }
+        let outlined = emphasis.outlined.contains(&index);
         if let Some(face) = emphasis.faces.get(&index) {
-            return self.of_family(source, ch, face, position).map(Some);
+            let glyph = japanese_glyph_from(face, ch).map_err(|_| no_glyph_for(face, ch))?;
+            return if outlined { self.outlined(face_name(face).as_str(), ch, &glyph, position) } else { self.of_family(face, ch, &glyph, position) }
+                .map(Some);
         }
-        let glyph = if emphasis.outlined.contains(&index) { resolver.own_glyph(source, ch) } else { None };
-        glyph.map(|glyph| self.outlined(source, ch, &glyph, position)).transpose()
+        let glyph = if outlined { resolver.own_glyph(source, ch) } else { None };
+        glyph.map(|glyph| self.outlined(&source.base_font, ch, &glyph, position)).transpose()
     }
 
-    /// Takes the glyph of `face`, an installed face of the family of `source`, for the character `ch` at `position`.
-    fn of_family(&mut self, source: &TextLine, ch: char, face: &'static EmbeddedFace, position: usize) -> Result<String, EditError> {
-        let glyph = japanese_glyph_from(face, ch).map_err(|_| no_glyph_for(face, ch))?;
+    /// Takes `glyph`, what `face`, an installed face of the text's family, draws for the character `ch` at `position`.
+    fn of_family(&mut self, face: &'static EmbeddedFace, ch: char, glyph: &GlyphOutline, position: usize) -> Result<String, EditError> {
         let index = self.group(Some(face), Typeface::of_family(face), 1.0, true);
-        if let Some(group) = self.groups.get_mut(index) {
-            group.installed = true;
-        }
-        debug_assert!(halopdf_fonts::installed::same_family(&source.base_font, &face_name(face)));
-        self.add(index, ch, position, |_| Ok((glyph_path(&glyph), glyph.width)))
+        self.add(index, ch, position, |_| Ok((glyph_path(glyph), glyph.width)))
     }
 
-    /// Takes `glyph`, what the font of `source` draws for the character `ch` at `position`, with an outline that makes it bold.
-    fn outlined(&mut self, source: &TextLine, ch: char, glyph: &GlyphOutline, position: usize) -> Result<String, EditError> {
-        let index = self.group(None, Typeface::made_bold(&source.base_font), 1.0, true);
+    /// Takes `glyph`, what the font `name` draws for the character `ch` at `position`, with an outline that makes it bold.
+    fn outlined(&mut self, name: &str, ch: char, glyph: &GlyphOutline, position: usize) -> Result<String, EditError> {
+        let index = self.group(None, Typeface::made_bold(name), 1.0, true);
         self.add(index, ch, position, |_| Ok((made_bold(glyph_path(glyph)), glyph.width)))
     }
 

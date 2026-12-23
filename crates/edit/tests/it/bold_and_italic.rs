@@ -293,7 +293,34 @@ fn an_installed_bold_of_the_family_comes_before_an_outline() {
     with_installed("HalopTst-Bold", "bold_and_italic::in_a_process_with_the_bold");
 }
 
+/// Bold and italic at once, of a family that is installed in italic only: that face, with an outline.
+#[test]
+fn an_installed_italic_of_the_family_is_made_bold() {
+    with_installed("HaloTs-Italic", "bold_and_italic::in_a_process_with_the_italic");
+}
+
 /// The work of the test above; started by itself it has nothing to do.
+#[test]
+fn in_a_process_with_the_italic() {
+    if std::env::var(CHILD).is_err() {
+        return;
+    }
+    halopdf_fonts::installed::allow();
+    for writer in WRITERS {
+        let doc = open(Page { font: "ABCDEF+HaloTs-Regular", ..Page::new(writer) }.show(&ROWS));
+        let was = Drawn::of(saved(&doc));
+        let (italic, _) = set(&doc, "Monday and", None, Some(true));
+        let (both, told) = set(&doc, "Monday and", Some(true), Some(true));
+        assert_eq!((styled(&italic, "Monday and"), styled(&both, "Monday and")), ((Some(false), Some(true)), (Some(true), Some(true))), "{writer:?}");
+        assert_eq!(told, None, "{writer:?}");
+        let (plain, heavy) = (ink(&Drawn::of(saved(&italic))), ink(&Drawn::of(saved(&both))));
+        assert!(heavy > 1.01 * plain, "{writer:?}: the letters are heavier: {plain} {heavy}");
+        let (back, _) = set(&both, "Monday and", Some(false), Some(false));
+        assert_eq!(far(&Drawn::of(saved(&back)), &was), 0, "{writer:?}: the page is as it was");
+    }
+}
+
+/// The work of the test of the installed bold; started by itself it has nothing to do.
 #[test]
 fn in_a_process_with_the_bold() {
     if std::env::var(CHILD).is_err() {
