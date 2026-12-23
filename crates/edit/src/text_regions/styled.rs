@@ -1817,6 +1817,24 @@ fn paragraph_marker(block: &TextBlock, lines: &[TextLine], ops: &[Op]) -> Option
     Some((start, None, after_text))
 }
 
+/// Whether every marked-content sequence that opens or closes in `range` does both there. A tagged page can have each row
+/// in a sequence of its own: a marker opened inside one and closed inside another would end the wrong ones, and put the
+/// first row in another region than the rest.
+fn holds_whole_marks(ops: &[Op], range: std::ops::Range<usize>) -> bool {
+    let mut depth = 0usize;
+    for op in ops.get(range).unwrap_or_default() {
+        match op.op.as_slice() {
+            b"BMC" | b"BDC" => depth = depth.saturating_add(1),
+            b"EMC" => match depth.checked_sub(1) {
+                Some(outer) => depth = outer,
+                None => return false,
+            },
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
 struct RewriteAnchor<'a> {
     lead: &'a TextLine,
     drop: std::collections::HashSet<usize>,
@@ -2419,7 +2437,7 @@ pub(crate) fn rewrite_styled_block(
     // A kept source row sits outside `block_ops`. Bound the whole paragraph when a marker is
     // safe. The close is not part of `block_ops`: that vector can end inside a text object
     // when the rewrite splits one, and a kept row's operators come later in the stream.
-    let marker = if marked { None } else { paragraph_marker(block, lines, &ops) };
+    let marker = if marked { None } else { paragraph_marker(block, lines, &ops).filter(|(from, _, to)| holds_whole_marks(&ops, *from..*to)) };
     // A dropped `'` or `"` leaves its line move and spacing, and a dropped show its advance.
     let mut advances = crate::text::dropped_advances(doc, &ops, &res, &drop);
     let split_at = split.then_some(start);

@@ -347,16 +347,23 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 .or(stated)
                 .or(repeated)
                 .map_or_else(|| following.map_or(tol * 2.05, |lead| (lead * 1.35).min(tol * 2.05)), |lead| lead * 1.5);
+            // The marks of one edit say that the rows follow each other. A mark that is left of rows since taken out can stand
+            // before a neighbour, so both have to be in the edit's text object or its paragraph.
+            let together = prev.origin.bt_op == first.origin.bt_op || prev.scope.is_some();
+            let marked = (first.soft_break || first.hard_break) && prev.scope == first.scope && together;
             // OCR lines stay apart: the scan fixes where each one is, so they never rewrap together.
             (!mixed || !(invisible(prev) || invisible(first)))
                 && (mixed || same_style(prev, first))
                 && same_plane(prev, first)
-                // The rewrite sets every row in the first one's horizontal scale.
-                && (prev.origin.state.scale - first.origin.state.scale).abs() < 1e-6
+                // The rewrite sets every row in the first one's horizontal scale. One it wrote is a hair off the others,
+                // as it fits the letters to the width they had.
+                && (prev.origin.state.scale - first.origin.state.scale).abs() < 0.002
                 && aligned
-                && super::super::row_style::compatible(prev_row, row, lines)
-                && gap > first.size.min(prev.size) * 0.8
-                && gap < max_gap
+                // An edit sets rows as far apart as they were, also under letters it made larger.
+                && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
+                // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.
+                && ((marked && first.soft_break)
+                    || (gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
         });
         if !joins {
             blocks.push(TextBlock {

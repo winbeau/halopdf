@@ -16,4 +16,5 @@ mod printer_marks_bleed_reach;
 mod printer_marks_boxes;
 mod scan_patches;
 mod stand_ins;
+mod tagged_rows;
 mod title_edits;

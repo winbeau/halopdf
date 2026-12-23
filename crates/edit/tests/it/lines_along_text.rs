@@ -50,7 +50,7 @@ fn told(doc: &Document) -> Vec<(String, Decor)> {
 }
 
 /// The page's operators as text.
-fn content(doc: &Document) -> Vec<String> {
+pub(super) fn content(doc: &Document) -> Vec<String> {
     let page = halopdf_model::pages(doc).remove(0);
     let entry = page.dict.get(b"Contents").unwrap().clone();
     let entries = match &*doc.resolve(&entry) {
