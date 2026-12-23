@@ -1013,6 +1013,22 @@ pub(super) fn page_font_metrics(
     (fonts, metrics)
 }
 
+/// The character spacings that set the letters of whole rows apart to reach the edge, each row its own, and the one the last
+/// row has, which ends where its text does. In points.
+fn rows_apart(block: &TextBlock, lines: &[TextLine]) -> (Vec<f64>, f64) {
+    let spacing = |line: &TextLine| line.origin.state.char_spacing * line.origin.k;
+    let of_row = |row: &Vec<usize>| {
+        let mut all = row.iter().filter_map(|i| lines.get(*i)).filter(|line| !line.text.trim().is_empty()).map(spacing);
+        let first = all.next()?;
+        all.all(|other| (other - first).abs() < 1e-6).then_some(first)
+    };
+    let rows: Vec<Option<f64>> = block.rows.iter().map(of_row).collect();
+    let Some(Some(last)) = rows.last().copied() else { return Default::default() };
+    let full: Vec<f64> = rows.iter().rev().skip(1).flatten().copied().collect();
+    let several = full.iter().any(|by| full.first().is_some_and(|first| (by - first).abs() > 1e-6));
+    if several { (full, last) } else { Default::default() }
+}
+
 fn paragraph_geometry(doc: &Document, page: &halopdf_model::Page, block: &TextBlock, style: &BlockStyle) -> Result<(f64, f64, f64), EditError> {
     if [style.size, style.line_spacing, style.paragraph_spacing, style.char_spacing, style.scale, style.width]
         .iter()
@@ -1854,7 +1870,8 @@ impl DraftRows<'_> {
 
     /// Which lines of the draft have letters of other widths than the page's rows, by what is in them or how it is set.
     fn changed(&self, chars: &[StyledChar], lines: &[std::ops::Range<usize>], same: &[bool]) -> Vec<bool> {
-        let all = changes_widths(&BlockStyle { ranges: Vec::new(), sources: Vec::new(), ..self.style.clone() });
+        let whole = BlockStyle { ranges: Vec::new(), sources: Vec::new(), ..self.style.clone() };
+        let all = changes_widths(&whole) || whole.width.is_some();
         let letter = |c: &StyledChar| self.overrides.get(&c.1).is_some_and(|range| reflow::changes_letters(range));
         let line = |line: &std::ops::Range<usize>| chars.get(line.clone()).unwrap_or_default().iter().any(letter);
         lines.iter().zip(same).map(|(range, same)| !same || all || line(range)).collect()
@@ -2562,6 +2579,11 @@ pub(crate) fn rewrite_styled_block(
     }
     // What set the words of its rows apart to reach the edge goes with those rows.
     let word_spacing = |source: &TextLine| if stretched { 0.0 } else { source.origin.state.word_spacing };
+    let (apart, own_spacing) = if stretched { rows_apart(block, lines) } else { Default::default() };
+    let char_spacing = |source: &TextLine| {
+        let (own, k) = (source.origin.state.char_spacing, source.origin.k.max(1e-6));
+        if apart.iter().any(|by| (by - own * k).abs() < 1e-6) { own_spacing / k } else { own }
+    };
     let advance_by = |calibration: &HashMap<usize, f64>, item: &StyledChar| -> f64 {
         let source = lines.get(item.1).unwrap_or(first);
         let Some(m) = metrics.get(&item.2) else { return 0.0 };
@@ -2574,7 +2596,7 @@ pub(crate) fn rewrite_styled_block(
                 .get(&item.1)
                 .and_then(|r| r.char_spacing)
                 .or(style.char_spacing)
-                .map_or(source.origin.state.char_spacing, |c| c / source.origin.k.max(1e-6)),
+                .map_or_else(|| char_spacing(source), |c| c / source.origin.k.max(1e-6)),
             word_spacing(source),
         ) * overrides.get(&item.1).and_then(|r| r.scale).or(style.scale).map_or(source.origin.state.scale, |s| (s / 100.0).clamp(0.1, 10.0))
             * across(source)
@@ -2596,7 +2618,7 @@ pub(crate) fn rewrite_styled_block(
                     .get(&item.1)
                     .and_then(|r| r.char_spacing)
                     .or(style.char_spacing)
-                    .map_or(source.origin.state.char_spacing, |s| s / source.origin.k.max(1e-6));
+                    .map_or_else(|| char_spacing(source), |s| s / source.origin.k.max(1e-6));
                 width += (shaped.advance * size_of(source, item.1)
                     + spacing * string.chars().count() as f64
                     + word_spacing(source) * string.matches(' ').count() as f64)
@@ -2747,7 +2769,7 @@ pub(crate) fn rewrite_styled_block(
             let m = metrics.get(&item.2).ok_or_else(|| EditError::Invalid("the paragraph font is missing".into()))?;
             let mut state = source.origin.state.clone();
             state.font = Some((item.2.clone(), size_of(source, item.1)));
-            state.word_spacing = word_spacing(source);
+            (state.char_spacing, state.word_spacing) = (char_spacing(source), word_spacing(source));
             if let Some(c) = overrides.get(&item.1).and_then(|r| r.char_spacing).or(style.char_spacing) {
                 state.char_spacing = c / source.origin.k.max(1e-6);
             }

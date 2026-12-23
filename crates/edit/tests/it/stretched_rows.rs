@@ -156,7 +156,8 @@ fn rows_reach_the_edge_again_after_a_change_of_their_letters() {
                 let (draft, style) = of_word(&doc, 0, word, style);
                 rewrite_block(&mut doc, 0, 0, Some(&draft), &style).unwrap();
                 let doc = open(saved(&doc));
-                assert_eq!(text_blocks(&doc, 0).unwrap().len(), 1, "{case}");
+                let blocks = text_blocks(&doc, 0).unwrap();
+                assert_eq!(blocks.len(), 1, "{case}: {:#?} {:#?}", blocks.iter().map(|b| &b.editor_text).collect::<Vec<_>>(), content(&doc));
                 let is = if name == "wider" { rows(&doc, 0) } else { stretched(&doc, 0, &case) };
                 assert!(is[..is.len() - 1].iter().all(|row| (row.right - edge(&is)).abs() < 0.3), "{case}: {is:#?}");
                 assert_eq!(letters(&is.iter().map(|row| row.text.as_str()).collect::<String>()), text, "{case}");
