@@ -138,7 +138,7 @@ ribbon tab	Home	开始
 	A comment or form field on {pages} isn't shown as it should be: its look can't be read.	{pages}有 1 处注释或表单域的外观无法读取，显示不完整。
 	{n} comments or form fields on {pages} aren't shown as they should be: their look can't be read.	{pages}有 {n} 处注释或表单域的外观无法读取，显示不完整。
 	The list of pictures and fonts for {pages} can't be read, so pictures may be missing and fonts replaced.	{pages}的图片和字体列表无法读取，可能缺少图片，字体也可能换了样子。
-	This file's index is broken and was rebuilt, so something deleted from it earlier may show again.	这个文件的索引已损坏，是重新建立的，以前删掉的内容可能又会显示出来。
+	This file is damaged and was reconstructed. The last changes made to it may be missing, and something deleted from it may show again.	这个文件已损坏，内容是重建出来的：最近的更改可能不全，以前删掉的内容可能又会显示出来。
 	A form field is calculated by a script. HaloPDF runs no scripts, so it keeps its value when you change others.	有 1 个表单域靠脚本计算。HaloPDF 不运行脚本，你改了别的内容，它也不会跟着更新。
 	{n} form fields are calculated by scripts. HaloPDF runs no scripts, so they keep their values when you change others.	有 {n} 个表单域靠脚本计算。HaloPDF 不运行脚本，你改了别的内容，它们也不会跟着更新。
 

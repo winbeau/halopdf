@@ -19,12 +19,13 @@ pub struct Settled {
 }
 
 /// Deletes and replaces in `doc`, rebuilt from the objects of its file, what the updates of the file
-/// had deleted and replaced, as far as they can be read. Nothing for a document that wasn't rebuilt.
+/// had deleted and replaced, as far as they can be read, and takes no object from a file attached to
+/// it. A document that wasn't rebuilt stays as it is; its last update may still be cut off.
 pub fn settle(doc: &mut Document) -> Settled {
-    if !doc.reconstructed() || doc.bytes().is_empty() {
-        return Settled::default();
-    }
     let data = doc.bytes().clone();
+    if !doc.reconstructed() {
+        return Settled { uncertain: ends_in_an_update(&data), ..Settled::default() };
+    }
     let scan = Scan::of(&data, doc);
     let mut settled = Settled { uncertain: scan.uncertain(), ..Settled::default() };
     // Where each object was written last.
@@ -46,27 +47,33 @@ pub fn settle(doc: &mut Document) -> Settled {
     let root = doc.root().map(|root| root.num);
     settled.uncertain |= root.is_some_and(|root| deleted.contains(&root));
     deleted.retain(|num| Some(*num) != root);
-    let mut replaced: Vec<(u32, Object)> = Vec::new();
+    let mut replaced: Vec<(ObjRef, Object)> = Vec::new();
     let mut opened: HashMap<u32, Vec<(u32, Option<Object>)>> = HashMap::new();
     for (num, place) in &newest {
-        let Some((stream, index)) = place.member else { continue };
-        let older = match doc.xref_entry(*num) {
-            Some(XrefEntry::InFile { offset, .. }) => usize::try_from(offset).is_ok_and(|offset| offset < place.at),
-            Some(XrefEntry::InStream { stream: held, .. }) => scan.headers.get(&held).is_some_and(|held| *held < place.at),
-            _ => false,
+        // Where the object that was found is; `None` for one inside the data of a stream.
+        let held = match doc.xref_entry(*num) {
+            Some(XrefEntry::InFile { offset, .. }) => usize::try_from(offset).ok().filter(|at| scan.starts.binary_search(at).is_ok()),
+            Some(XrefEntry::InStream { stream, .. }) => scan.headers.get(&stream).copied(),
+            _ => continue,
         };
-        if !older || deleted.contains(num) {
+        if deleted.contains(num) {
             continue;
         }
-        let held = opened.entry(stream).or_insert_with(|| members(doc, stream));
-        if let Some((_, Some(object))) = held.get(index) {
-            replaced.push((*num, object.clone()));
-        }
+        let newer = match place.member {
+            Some((stream, index)) if held.is_none_or(|held| held < place.at) => {
+                let held = opened.entry(stream).or_insert_with(|| members(doc, stream));
+                held.get(index).and_then(|(_, object)| Some((ObjRef::new(*num, 0), object.clone()?)))
+            }
+            // What is read here is not decrypted.
+            None if held.is_none() && doc.security().is_none() => parse_indirect(&data, place.at, &|r| doc.get(r).as_int()).ok(),
+            _ => None,
+        };
+        replaced.extend(newer);
     }
     settled.deleted = deleted.len();
     settled.replaced = replaced.len();
-    for (num, object) in replaced {
-        doc.set(ObjRef::new(num, 0), object);
+    for (at, object) in replaced {
+        doc.set(at, object);
     }
     for num in deleted {
         doc.free(ObjRef::new(num, doc.generation(num)));
@@ -98,6 +105,8 @@ struct Update {
 
 struct Scan {
     updates: Vec<Update>,
+    /// Where every header is, in order.
+    starts: Vec<usize>,
     /// Where the last header of each number is.
     headers: HashMap<u32, usize>,
     object_streams: Vec<(u32, usize)>,
@@ -112,7 +121,7 @@ enum Word {
 
 impl Scan {
     fn of(data: &[u8], doc: &Document) -> Self {
-        let mut scan = Self { updates: vec![Update::default()], headers: HashMap::new(), object_streams: Vec::new() };
+        let mut scan = Self { updates: vec![Update::default()], starts: Vec::new(), headers: HashMap::new(), object_streams: Vec::new() };
         // The section of the first page of a linearized file is no update of what follows it.
         let mut first_page = data.get(..2048).unwrap_or(data).windows(11).any(|w| w == b"/Linearized");
         let mut object: Option<(u32, usize, usize)> = None;
@@ -124,6 +133,7 @@ impl Scan {
                     let Some((num, header)) = header_before(data, at) else { continue };
                     object = Some((num, header, pos));
                     scan.headers.insert(num, header);
+                    scan.starts.push(header);
                     if let Some(update) = scan.updates.last_mut() {
                         update.repeated |= !update.objects.insert(num);
                     }
@@ -188,6 +198,20 @@ impl Scan {
         let whole = |update: &Update| update.read && !update.broken;
         updates.next().is_some_and(|first| !whole(first) && first.repeated) || updates.any(|update| !whole(update))
     }
+}
+
+/// Whether objects were written after the last `startxref`: an update that was cut off, so that the
+/// file is read as it was before.
+fn ends_in_an_update(data: &[u8]) -> bool {
+    let Some(last) = data.windows(9).rposition(|w| w == b"startxref") else { return false };
+    let mut pos = last + 9;
+    while let Some((at, word)) = next_word(data, pos) {
+        match word {
+            Word::Obj if header_before(data, at).is_some_and(|(_, start)| start > last) => return true,
+            _ => pos = at + 3,
+        }
+    }
+    false
 }
 
 /// The next word from `pos` on that the structure of a file shows in.
@@ -296,7 +320,9 @@ fn table_section(data: &[u8], pos: usize) -> (Option<Vec<(u32, bool)>>, usize) {
 
 /// The entries of the cross-reference stream whose header is at `header`.
 fn stream_section(data: &[u8], header: usize, length: &dyn Fn(ObjRef) -> Option<i64>) -> Option<Vec<(u32, bool)>> {
-    const MAX: usize = 1 << 28;
+    const MAX: usize = 1 << 26;
+    /// More objects than any file has (ISO 32000-1 Annex C gives 8 388 607).
+    const MAX_ENTRIES: usize = 1 << 23;
     let (_, Object::Stream(stream)) = parse_indirect(data, header, length).ok()? else { return None };
     let rows = stream.decoded_strict_within(MAX).ok()?;
     let ints = |key: &[u8]| -> Option<Vec<usize>> {
@@ -317,6 +343,9 @@ fn stream_section(data: &[u8], header: usize, length: &dyn Fn(ObjRef) -> Option<
             let row = rows.next()?;
             // Without a field for it, an entry is of an object in use.
             let used = row.get(..kind).is_none_or(|kind| kind.is_empty() || kind.iter().any(|b| *b != 0));
+            if entries.len() >= MAX_ENTRIES {
+                return None;
+            }
             entries.push((u32::try_from(num).ok()?, used));
         }
     }

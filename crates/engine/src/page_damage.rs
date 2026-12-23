@@ -247,8 +247,8 @@ pub struct DamageReport {
     /// Pictures and other parts of pages and annotations that can't be read, each once however many
     /// pages share it.
     pub parts: Vec<UnreadPart>,
-    /// The file's index of its objects is broken and was rebuilt, and an update that may have deleted
-    /// or replaced some of them can't be read: that may show again.
+    /// An update of the file, which may have deleted or replaced something, can't be read: its end is
+    /// missing, or the index of the file's objects was rebuilt without it. That may show again.
     pub deleted_may_show: bool,
     /// Form fields whose value a script of the document works out ([`halopdf_forms::uncalculated_fields`]):
     /// no script is run, so they keep the value they have.

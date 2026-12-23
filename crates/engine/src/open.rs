@@ -137,7 +137,7 @@ impl Session {
         // see below.
         let mut deleted_may_show = false;
         let (bytes, info, cos) = match cos {
-            Ok(Ok(cos)) if cos.reconstructed() => {
+            Ok(Ok(cos)) => {
                 let mut work = cos.clone();
                 let settled = halopdf_cos::settle(&mut work);
                 let changed = settled.deleted + settled.replaced > 0;

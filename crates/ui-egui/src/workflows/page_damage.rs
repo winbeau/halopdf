@@ -49,7 +49,9 @@ impl DamagedPages {
         told.extend((!missing.is_empty()).then(|| gaps_told(missing)));
         told.extend(parts_told(parts));
         told.extend((!annotations.is_empty()).then(|| annotations_told(annotations)));
-        let rebuilt = tl!("This file's index is broken and was rebuilt, so something deleted from it earlier may show again.");
+        let rebuilt = tl!(
+            "This file is damaged and was reconstructed. The last changes made to it may be missing, and something deleted from it may show again."
+        );
         told.extend(deleted_may_show.then(|| rebuilt.to_owned()));
         told.extend(uncalculated_told(*uncalculated));
         in_a_row(&told)

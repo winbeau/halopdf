@@ -102,7 +102,8 @@ impl File {
         while let Some(at) = rest.windows(10).position(|w| w == b"startxref\n") {
             let number = rest[at + 10..].iter().take_while(|b| b.is_ascii_digit()).count();
             out.extend_from_slice(&rest[..at + 10]);
-            out.extend_from_slice(b"99999999");
+            // As long as it was, so that an attached file keeps its length.
+            out.extend(std::iter::repeat_n(b'9', number));
             rest = &rest[at + 10 + number..];
         }
         out.extend_from_slice(rest);
@@ -135,9 +136,12 @@ fn shown(bytes: &Arc<Vec<u8>>) -> String {
 
 fn told(bytes: &Arc<Vec<u8>>) -> bool {
     let (s, id) = open(bytes);
-    let doc = s.get(id).unwrap();
-    assert!(doc.repair_log().iter().any(|line| line.contains("rebuilt")), "the file is one that has to be rebuilt");
-    doc.page_check().unwrap().report().deleted_may_show
+    s.get(id).unwrap().page_check().unwrap().report().deleted_may_show
+}
+
+/// Whether the table has to be rebuilt to read the file.
+fn rebuilt(bytes: &Arc<Vec<u8>>) -> bool {
+    halopdf_cos::Document::open(bytes.clone()).unwrap().reconstructed()
 }
 
 #[test]
@@ -152,7 +156,7 @@ fn what_an_update_deleted_stays_deleted_when_the_table_is_rebuilt() {
     for (what, file) in [("a table", by_table), ("a stream", by_stream), ("an update before the last", then_another)] {
         assert_eq!(pdf::text(&Arc::new(file.bytes.clone()), 0), "Kept", "{what}: the file as it was");
         assert_eq!(shown(&file.broken()), "Kept", "{what}");
-        assert!(!told(&file.broken()), "{what}: nothing is uncertain");
+        assert!(rebuilt(&file.broken()) && !told(&file.broken()), "{what}: nothing is uncertain");
     }
 }
 
@@ -173,7 +177,7 @@ fn what_an_update_replaced_stays_replaced_when_the_table_is_rebuilt() {
     for (what, file) in [("packed once", once), ("packed twice", twice), ("packed, then not", taken_out)] {
         assert_eq!(pdf::text(&Arc::new(file.bytes.clone()), 0), "Kept", "{what}: the file as it was");
         assert_eq!(shown(&file.broken()), "Kept", "{what}");
-        assert!(!told(&file.broken()), "{what}");
+        assert!(rebuilt(&file.broken()) && !told(&file.broken()), "{what}");
     }
 }
 
@@ -197,29 +201,36 @@ fn what_no_update_deleted_is_shown() {
         [("a wrong table", contradictory, "KeptSecret"), ("a number used again", again, "KeptAgain"), ("an attached file", attached, "KeptSecret")]
     {
         assert_eq!(shown(&file.broken()).replace(['\n', ' '], ""), expected, "{what}");
-        assert!(!told(&file.broken()), "{what}");
+        assert!(rebuilt(&file.broken()) && !told(&file.broken()), "{what}");
     }
 }
 
 /// An update whose section is gone may have deleted anything before it.
 #[test]
 fn the_user_hears_that_something_deleted_may_show() {
-    let cut_at = |file: &File, mark: &[u8]| {
-        let end = file.bytes.windows(mark.len()).rposition(|w| w == mark).unwrap();
-        Arc::new(file.bytes[..end].to_vec())
+    let cut_at = |bytes: &[u8], mark: &[u8]| {
+        let end = bytes.windows(mark.len()).rposition(|w| w == mark).unwrap();
+        Arc::new(bytes[..end].to_vec())
     };
     let mut updated = File::new("[6 0 R 7 0 R]");
     updated.update(&[(13, "(more)".into())], &[(7, 1)]);
-    // The end of the file is missing, with the section of the last update.
-    let cut = cut_at(&updated, b"xref\n7 1");
-    assert_eq!(shown(&cut).replace('\n', " "), "Kept Secret");
-    assert!(told(&cut));
-    // One revision, cut the same way, never had anything deleted from it.
-    let first = File::new("[6 0 R 7 0 R]");
-    assert!(!told(&cut_at(&first, b"xref\n0 1")));
-    // It is told until the document closes, whatever is edited.
-    let (mut s, id) = open(&cut);
-    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
-    let report = s.get(id).unwrap().page_check().unwrap().report();
-    assert!(report.deleted_may_show && !report.is_empty());
+    // The end of the file is missing, with the section of the last update: it is read as it was
+    // before that, or, when the way to the first section is broken too, rebuilt.
+    let cut = cut_at(&updated.bytes, b"xref\n7 1");
+    let broken = cut_at(&updated.broken(), b"xref\n7 1");
+    assert_eq!((rebuilt(&cut), rebuilt(&broken)), (false, true));
+    for file in [&cut, &broken] {
+        assert_eq!(shown(file).replace('\n', " "), "Kept Secret");
+        assert!(told(file));
+        // It is told until the document closes, whatever is edited.
+        let (mut s, id) = open(file);
+        s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+        let report = s.get(id).unwrap().page_check().unwrap().report();
+        assert!(report.deleted_may_show && !report.is_empty());
+    }
+    // One revision, cut the same way, never had anything deleted from it, and a whole file is sound.
+    let first = File::new("[6 0 R 7 0 R]").bytes;
+    let cut = cut_at(&first, b"xref\n0 1");
+    assert!(rebuilt(&cut) && !told(&cut));
+    assert!(!told(&Arc::new(first)) && !told(&Arc::new(updated.bytes)));
 }

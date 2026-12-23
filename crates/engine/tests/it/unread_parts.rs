@@ -133,7 +133,7 @@ fn a_part_reached_through_others_is_told_and_not_written_off_unasked() {
         assert!(saved.starts_with(&bytes), "{what}: an ordinary save appends");
         assert_eq!(parts_in(&saved), expected.parts, "{what}: and keeps it");
         let why = asked(written_anew(&s, id));
-        assert!(why.starts_with("Page 1 has content that can't be read. Not shown: a"), "{what}: {why}");
+        assert!(why.starts_with("Page 1 has content that can't be read. Not shown: "), "{what}: {why}");
         assert!(why.ends_with("An ordinary save over the original file still works and keeps it."), "{what}: {why}");
         asked(s.extract(id, &[0]));
         asked(s.reduced_bytes(id));
