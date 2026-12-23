@@ -233,7 +233,7 @@ impl Page<'_> {
                 for group in tools {
                     let label = tl!(group.label);
                     let words = ui.fonts_mut(|fonts| fonts.layout_no_wrap(label.to_owned(), font(size), Color32::PLACEHOLDER)).size().x;
-                    let (rect, _) = ui.allocate_exact_size(vec2(words + 62.0, height), Sense::hover());
+                    let (rect, _) = ui.allocate_exact_size(vec2(words + 58.0, height), Sense::hover());
                     let id = Id::unique(("home-pinned", group.id));
                     self.ids.push(id);
                     let response = ui.interact(rect, id, Sense::click());
@@ -246,7 +246,7 @@ impl Page<'_> {
                     let picture = Rect::from_center_size(pos2(rect.left() + 17.0, rect.center().y), vec2(16.0, 16.0));
                     icon(ui, group.icon, picture, Some(Color32::from_rgb(r, g, b)));
                     line(ui, pos2(rect.left() + 30.0, rect.center().y - size * 0.7), words + 1.0, label, size, color(c.text.normal));
-                    let close = Rect::from_center_size(pos2(rect.right() - 15.0, rect.center().y), vec2(20.0, 20.0));
+                    let close = Rect::from_center_size(pos2(rect.right() - 13.0, rect.center().y), vec2(20.0, 20.0));
                     let pressed = response.clicked().then(|| ui.input(|i| i.pointer.interact_pos())).flatten();
                     let close_id = Id::unique(("home-unpin-tool", group.id));
                     let mut unpin = false;

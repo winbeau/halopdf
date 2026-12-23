@@ -25,6 +25,8 @@ use recent::RecentSort;
 
 /// The widest the page's content grows.
 const CONTENT_WIDE: f32 = 1180.0;
+/// The room kept for the scroll bar.
+const SCROLL_BAR: f32 = 14.0;
 /// The rail's width.
 const RAIL_WIDE: f32 = 80.0;
 /// A rail item's height.
@@ -104,7 +106,6 @@ enum Asked {
 /// What the parts of the page share while they are drawn.
 struct Page<'a> {
     tokens: std::sync::Arc<UiTokens>,
-    env: Env,
     asked: Vec<Asked>,
     ids: Vec<Id>,
     state: &'a mut HomeState,
@@ -161,8 +162,7 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     app.refresh_pinned(ui.input(|i| i.time));
     // The page is also drawn disabled, to be measured, and a disabled widget gives up the focus: it is given back.
     let held = ui.is_sizing_pass().then(|| ui.memory(|m| m.focused())).flatten();
-    let env = Env::of(ui);
-    let tokens = env.tokens.clone();
+    let tokens = Env::of(ui).tokens.clone();
     // A widget gives up its focus on a press elsewhere, so a move asked for by the rail waits until the press is over.
     let waiting = std::mem::take(&mut app.home.focus_selected);
     let focus = waiting && !ui.input(|i| i.pointer.any_down() || i.pointer.any_click());
@@ -176,7 +176,7 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
         state.tab = if app.pinned.folders.is_empty() { HomeTab::Favourites } else { HomeTab::Folders };
     }
     let ids = std::mem::take(&mut state.ids);
-    let mut page = Page { tokens: tokens.clone(), env, asked: Vec::new(), ids: Vec::new(), state: &mut state, focus };
+    let mut page = Page { tokens: tokens.clone(), asked: Vec::new(), ids: Vec::new(), state: &mut state, focus };
     let files = list_ui::files(app, &page);
     if !app.modal_open() {
         page.keys(ui, &ids, &files);
@@ -188,10 +188,12 @@ pub fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     page.rail(app, ui, rail);
     let pad = tokens.space.pad.regular;
     let rest = Rect::from_min_max(pos2(rail.right(), room.top()), room.max);
-    let wide = (rest.width() - 2.0 * pad).clamp(0.0, CONTENT_WIDE);
-    let left = rest.left() + (rest.width() - wide) / 2.0;
+    let outer = (rest.width() - 2.0 * pad).clamp(0.0, CONTENT_WIDE);
+    let left = rest.left() + (rest.width() - outer) / 2.0;
+    // The room at the end is the scroll bar's, which lies over what is under it.
+    let wide = (outer - SCROLL_BAR).max(0.0);
     let foot = Rect::from_min_max(pos2(left, rest.bottom() - FOOT_HIGH), pos2(left + wide, rest.bottom()));
-    let body = Rect::from_min_max(pos2(left, rest.top()), pos2(left + wide, foot.top()));
+    let body = Rect::from_min_max(pos2(left, rest.top()), pos2(left + outer, foot.top()));
     ui.scope_builder(UiBuilder::new().max_rect(body), |ui| {
         ui.set_clip_rect(body.expand2(vec2(pad, 0.0)).intersect(ui.clip_rect()));
         egui::ScrollArea::vertical().id_salt("home-body").auto_shrink([false, false]).show(ui, |ui| {
