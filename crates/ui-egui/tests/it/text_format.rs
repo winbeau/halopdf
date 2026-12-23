@@ -142,6 +142,12 @@ fn control<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
         .unwrap_or_else(|| panic!("the ribbon has no {name:?}"))
 }
 
+/// What the ribbon's font box shows.
+fn font(h: &App) -> Option<String> {
+    let boxes = [Role::ComboBox, Role::EditableComboBox];
+    h.query_all_by(|n| n.label().as_deref() == Some("Font") && boxes.contains(&n.role())).next().expect("a font box").value()
+}
+
 /// What a screen reader hears of the button `name`; one that is off may not say so.
 fn on(h: &App, name: &str) -> Toggled {
     control(h, name).accesskit_node().toggled().unwrap_or(Toggled::False)
@@ -183,6 +189,7 @@ fn the_ribbon_shows_what_the_selected_letters_have() {
     assert_eq!(on(&h, "Bold"), Toggled::True);
     select(&mut h, "and heavy");
     assert_eq!(on(&h, "Bold"), Toggled::Mixed, "neither: a screen reader says so");
+    assert_eq!(font(&h).as_deref(), Some("Helvetica"), "the bold letters are in the same font");
     assert_eq!(on(&h, "Italic"), Toggled::False, "what they share still shows");
     // Bold for all of them, and then for none.
     press(&mut h, "Bold");

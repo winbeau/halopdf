@@ -72,10 +72,11 @@ impl Format {
 }
 
 /// The name of a run's font as the font box lists it: its face among the page's fonts (`sources`), the standard family
-/// for a font named after one, or else its own.
-pub(crate) fn font_name(line: &TextLine, sources: &[(String, String)], family: FontFamily) -> String {
-    let name = halopdf_engine::strip_subset_tag(&line.base_font);
-    if let Some((_, face)) = sources.iter().find(|(resource, face)| *resource == line.font || face == name) {
+/// for a font named after one, or else its own. `name` is that of the letters' font: letters in several weights of one
+/// share less of a name than the run's.
+pub(crate) fn font_name(line: &TextLine, name: &str, sources: &[(String, String)], family: FontFamily) -> String {
+    let whole = name == halopdf_engine::strip_subset_tag(&line.base_font);
+    if let Some((_, face)) = sources.iter().find(|(resource, face)| whole && (*resource == line.font || face == name)) {
         return face.clone();
     }
     let lower = name.to_ascii_lowercase();

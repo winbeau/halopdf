@@ -3,12 +3,14 @@
 
 use std::ops::Range;
 
+use super::row_style::family_key;
 use super::{Decor, TextBlock, TextLine, decor, strip_subset_tag};
 
 /// How letters are set. A value that differs among them is `None`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TextFormat {
-    /// The page's font resource, and the name of the font: subsets of one font are the same font.
+    /// The page's font resource, of the first letter, and the name of the font: subsets of one font are the same font, and
+    /// so are its weights and slants, which then go by the name they share.
     pub font: Option<(String, String)>,
     /// In points.
     pub size: Option<f64>,
@@ -30,6 +32,23 @@ fn common<T: Clone>(all: impl Iterator<Item = T>, same: impl Fn(&T, &T) -> bool)
     let mut all = all.peekable();
     let first = all.peek()?.clone();
     all.all(|value| same(&first, &value)).then_some(first)
+}
+
+/// The font the runs of `all` are set in, when it is one: its weights and slants are told by [`TextFormat::bold`] and
+/// [`TextFormat::italic`].
+fn common_font(all: &[&TextLine]) -> Option<(String, String)> {
+    let name = |line: &TextLine| strip_subset_tag(&line.base_font).to_owned();
+    let (first, rest) = all.split_first()?;
+    let mut shared = name(first);
+    for line in rest.iter().map(|line| name(line)).filter(|other| *other != name(first)) {
+        if family_key(&line) != family_key(&shared) {
+            return None;
+        }
+        let same = shared.char_indices().zip(line.chars()).find(|((_, a), b)| a != b).map_or(shared.len().min(line.len()), |((at, _), _)| at);
+        shared.truncate(same);
+        shared.truncate(shared.trim_end_matches(['-', ',', ' ']).len());
+    }
+    Some((first.font.clone(), shared))
 }
 
 impl TextBlock {
@@ -66,7 +85,7 @@ impl TextBlock {
         let flags = || chosen.iter().map(|(.., decor)| *decor);
         let round = |v: f64, by: f64| (v * by).round() / by;
         TextFormat {
-            font: common(runs.iter().map(|l| (l.font.clone(), strip_subset_tag(&l.base_font).to_owned())), |a, b| a.1 == b.1),
+            font: common_font(&runs),
             size: common(runs.iter().map(|l| round(phrase.unwrap_or(l.size), 10.0)), near),
             color: common(runs.iter().map(|l| l.color), PartialEq::eq),
             bold: common(runs.iter().map(|l| l.bold), PartialEq::eq),

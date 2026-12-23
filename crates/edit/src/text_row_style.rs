@@ -2,7 +2,8 @@
 
 use super::TextLine;
 
-fn family(line: &TextLine) -> String {
+/// What names the family of a font called `base_font`, without its weight and slant.
+pub(super) fn family_key(base_font: &str) -> String {
     const SUFFIXES: [&str; 16] = [
         "bolditalic",
         "boldoblique",
@@ -21,7 +22,7 @@ fn family(line: &TextLine) -> String {
         "ps",
         "it",
     ];
-    let mut key = halopdf_fonts::embedding::face_key(&line.base_font);
+    let mut key = halopdf_fonts::embedding::face_key(base_font);
     // Weight and style suffixes stack (TimesNewRomanPS-BoldMT), so strip until none is left.
     while let Some(base) = SUFFIXES.iter().find_map(|suffix| key.strip_suffix(suffix)).filter(|base| !base.is_empty()) {
         key = base.to_owned();
@@ -37,7 +38,7 @@ pub(super) fn compatible(previous: &[usize], next: &[usize], lines: &[TextLine])
             // A row in one of the generated fallback faces holds characters the paragraph's own
             // font lacks; the edit chose that face, so it is no change of family.
             previous.size.min(next.size) >= previous.size.max(next.size) * 0.65
-                && (previous.face.is_some() || next.face.is_some() || family(previous) == family(next))
+                && (previous.face.is_some() || next.face.is_some() || family_key(&previous.base_font) == family_key(&next.base_font))
         }
         _ => false,
     }

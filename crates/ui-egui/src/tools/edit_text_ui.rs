@@ -616,9 +616,9 @@ impl LineEditor {
         let line = text.font.as_ref().and_then(|(font, _)| block.lines.iter().filter_map(|i| lines.get(*i)).find(|line| line.font == *font));
         let family = line.map(|line| look_of_line(line).family);
         let picked = self.font_resource.is_some() || look.family != self.look0.family || self.family_chosen;
-        let font = line
-            .zip(family)
-            .map(|(line, family)| if picked { self.font_shown(sources) } else { crate::format_text_ui::format::font_name(line, sources, family) });
+        let font = line.zip(family).zip(text.font.as_ref()).map(|((line, family), (_, name))| {
+            if picked { self.font_shown(sources) } else { crate::format_text_ui::format::font_name(line, name, sources, family) }
+        });
         (text, font, family)
     }
 
