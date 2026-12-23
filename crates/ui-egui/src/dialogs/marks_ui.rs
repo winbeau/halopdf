@@ -13,7 +13,7 @@ use craft::pages::{PageRange, PageScope, Subset};
 use craft::ui::buttons::Button;
 use craft::ui::contract::{Props as _, Show as _, ShowContainer as _, clicked};
 use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::layout_components::Row;
+use craft::ui::layout_components::{Row, Stack};
 use craft::ui::patterns::form_dialogs::{
     DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, ParamResult, PreviewState,
     SharedOverlay,
@@ -757,28 +757,24 @@ fn boxes_row() -> Param {
     let companions: Vec<String> = (0..6).map(|k| format!("hf.text.{k}")).chain(["hf.focused".to_string()]).collect();
     Param::custom("hf.boxes", tl!("Header and footer text"), |ui, fields, cx| {
         let mut out: Option<egui::Response> = None;
-        // Two rows of three, the header's boxes over the footer's, as production lays them out: one row of six runs
-        // past the dialog's edge.
-        ui.vertical(|ui| {
+        // Two rows of three, the header's boxes over the footer's, then the buttons that type into the box that had the
+        // focus last.
+        Stack::new().show(ui, |ui, _| {
             for (row, names) in BOX_NAMES.chunks(3).enumerate() {
-                ui.horizontal(|ui| {
+                Row::new().id_salt(("hf-row", row)).show(ui, |ui, _| {
                     for (col, name) in names.iter().enumerate() {
                         let k = row * 3 + col;
                         let key = format!("hf.text.{k}");
                         let before = fields.text(&key).unwrap_or_default().to_owned();
                         let mut text = before.clone();
-                        let r = ui
-                            .push_id(("hf-box", k), |ui| {
-                                TextField::new(tl!(name), craft::ui::contract::Bind::bound(&mut text))
-                                    .lines(2)
-                                    // The box's name in it while it is empty, so the six read as header and
-                                    // footer slots without a caption over each.
-                                    .placeholder(tl!(name))
-                                    .width_chars(18)
-                                    .show(ui)
-                                    .response
-                            })
-                            .inner;
+                        let field = TextField::new(tl!(name), craft::ui::contract::Bind::bound(&mut text))
+                            .id_salt(("hf-box", k))
+                            .lines(2)
+                            // The box's name in it while it is empty, so the six read as header and footer slots without a
+                            // caption over each.
+                            .placeholder(tl!(name))
+                            .width_chars(16);
+                        let r = field.show(ui).response;
                         // The field's focus stop is the component: egui's focus sits on its text part.
                         if craft::ui::runtime::focus::is_focused(ui.ctx(), r.id) {
                             fields.set("hf.focused", FieldValue::Int(k as i64));
@@ -793,14 +789,13 @@ fn boxes_row() -> Param {
                     }
                 });
             }
-        });
-        // They type into the box that had the focus last, so they stand right under the boxes.
-        Row::new().id_salt("insert").show(ui, |ui, _| {
-            for (action, label) in [("insert.page", tl!("Insert Page Number")), ("insert.date", tl!("Insert Date"))] {
-                if clicked(&Button::new(label).id_salt(action).show(ui)) {
-                    cx.request_action(action);
+            Row::new().id_salt("insert").show(ui, |ui, _| {
+                for (action, label) in [("insert.page", tl!("Insert Page Number")), ("insert.date", tl!("Insert Date"))] {
+                    if clicked(&Button::new(label).id_salt(action).show(ui)) {
+                        cx.request_action(action);
+                    }
                 }
-            }
+            });
         });
         out.unwrap_or_else(|| ui.response())
     })

@@ -206,7 +206,7 @@ impl StackDialog for MergeDialog {
                         let out = List::<usize>::new(tl!("Files"))
                             .select(SelectMode::Single)
                             .selection(Bind::bound(&mut self.selection))
-                            .sizing(Sizing::Content)
+                            .sizing(Sizing::FillWidth)
                             .max_rows(7)
                             .show_items(ui, &EntrySource(entries_snapshot), &mut |key, _| {
                                 let Some(entry) = entries_snapshot.get(*key) else {

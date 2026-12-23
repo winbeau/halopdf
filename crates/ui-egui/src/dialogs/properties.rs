@@ -98,13 +98,18 @@ fn bool_row(key: &str, label: &str) -> PropertyRow {
     PropertyRow::field(Param::new(key, tl!(label).to_string(), ParamKind::bool(false)))
 }
 
+/// The first check box of a group, with the group's name in the column of the captions.
+fn first_bool_row(group: &str, key: &str, label: &str) -> PropertyRow {
+    PropertyRow::field(Param::new(key, tl!(label).to_string(), ParamKind::bool(false)).captioned(tl!(group).to_string()))
+}
+
 fn choice_row(key: &str, label: &str, options: Vec<(String, Label)>) -> PropertyRow {
     PropertyRow::field(Param::new(key, tl!(label).to_string(), ParamKind::choice(options, None)))
 }
 
 fn radio_row(key: &str, label: &str, options: [(&str, &str); 2]) -> PropertyRow {
     let options = options.map(|(id, name)| (id.to_owned(), Label::from(tl!(name).to_string()))).to_vec();
-    PropertyRow::field(Param::new(key, tl!(label).to_string(), ParamKind::radio(options, None)))
+    PropertyRow::field(Param::new(key, tl!(label).to_string(), ParamKind::radio(options, None)).options_in_row())
 }
 
 /// A row of buttons that ask the host for `actions` (an id and its label); `lead` is text before them.
@@ -449,7 +454,6 @@ fn initial_view_rows(doc: &Document) -> Vec<PropertyRow> {
     }
     magnification.extend(percents.into_iter().map(|p| (percent_id(p), Label::from(format!("{p:.0}%")))));
     vec![
-        PropertyRow::heading(tl!("Layout and Magnification").to_string()),
         choice_row("navigation", "Navigation tab", navigation),
         choice_row("layout", "Page layout", layout),
         choice_row("magnification", "Magnification", magnification),
@@ -458,13 +462,11 @@ fn initial_view_rows(doc: &Document) -> Vec<PropertyRow> {
             Param::new("page", tl!("Open to page").to_string(), ParamKind::int(Some(1), None, 1))
                 .hint(crate::i18n::fmt(tl!("of {pages}"), &[("pages", &pages.to_string())]).to_string()),
         ),
-        PropertyRow::heading(tl!("Window Options").to_string()),
-        bool_row("fit_window", "Resize window to initial page"),
+        first_bool_row("Window Options", "fit_window", "Resize window to initial page"),
         bool_row("center_window", "Center window on screen"),
         bool_row("full_screen", "Open in Full Screen mode"),
         radio_row("display_title", "Show:", [("file", "File Name"), ("title", "Document Title")]),
-        PropertyRow::heading(tl!("User Interface Options").to_string()),
-        bool_row("hide_menubar", "Hide menu bar"),
+        first_bool_row("User Interface Options", "hide_menubar", "Hide menu bar"),
         bool_row("hide_toolbar", "Hide toolbars"),
         bool_row("hide_window_ui", "Hide window controls"),
     ]

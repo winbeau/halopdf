@@ -128,7 +128,7 @@ impl StackDialog for ActionEditorDialog {
         } else if taken {
             Some(tl!("An action with this name already exists."))
         } else if no_steps {
-            Some(tl!("Add the steps this action runs, in order."))
+            Some(tl!("Add at least one step."))
         } else {
             None
         };

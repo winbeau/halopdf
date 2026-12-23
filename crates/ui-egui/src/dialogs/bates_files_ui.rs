@@ -123,8 +123,8 @@ fn dialog(fields: &mut DialogFields, open: Vec<PathBuf>) -> ParamDialog<'_> {
         Param::new("position", tl!("Position"), ParamKind::choice(positions, Some("5".into()))),
         Param::card("card.copies"),
         Param::new("ending", tl!("Copy name ending"), ParamKind::text("_Bates")),
-        Param::new("place", tl!("Save copies"), ParamKind::radio(places, Some("beside".into()))),
-        Param::note("copies_note", tl!("Numbered copies are written; the original files are not changed.")),
+        Param::new("place", tl!("Save copies"), ParamKind::radio(places, Some("beside".into())))
+            .help(tl!("Numbered copies are written; the original files are not changed.")),
     ];
     let mut dialog = ParamDialog::new(KEY, tl!("Add Bates Numbering to Files"), params)
         .values(Bind::bound(fields))

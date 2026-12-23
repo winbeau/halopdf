@@ -18,7 +18,7 @@ use crate::contract::{
 };
 use crate::dialog::dialog_card;
 use crate::display::Text;
-use crate::form::{Field, FieldGroup, SliderField, SliderFieldLayout};
+use crate::form::{Field, FieldGroup, Help, SliderField, SliderFieldLayout};
 
 use crate::layout_components::{Row, Stack};
 
@@ -144,6 +144,7 @@ pub struct ParamRows<'a> {
     document: bool,
     heading: Option<Label>,
     joined: bool,
+    on_card: bool,
 }
 
 impl<'a> ParamRows<'a> {
@@ -162,12 +163,20 @@ impl<'a> ParamRows<'a> {
             document: false,
             heading: None,
             joined: false,
+            on_card: false,
         }
     }
 
     /// The rows keep to the label column of the group around them ([`FieldGroup::joined`]).
     pub fn joined(mut self) -> Self {
         self.joined = true;
+        self
+    }
+
+    /// The rows of a [`document`](ParamRows::document) dialog stand on a card of the host's already: their sections are
+    /// headings on it, with no cards of their own.
+    pub fn on_card(mut self, on: bool) -> Self {
+        self.on_card = on;
         self
     }
 
@@ -228,7 +237,21 @@ impl<'a> ParamRows<'a> {
 
     /// Shows the rows across the width offered.
     pub fn show(self, ui: &mut Ui) -> ParamRowsOutput {
-        let ParamRows { label, params, mut fields, mut seed, read_only, canvas, patterns, preview_colors, sliders, document, heading, joined } = self;
+        let ParamRows {
+            label,
+            params,
+            mut fields,
+            mut seed,
+            read_only,
+            canvas,
+            patterns,
+            preview_colors,
+            sliders,
+            document,
+            heading,
+            joined,
+            on_card,
+        } = self;
         let env = Env::of(ui);
         let words = env.words::<ParamWords>();
         let units = env.units();
@@ -237,6 +260,7 @@ impl<'a> ParamRows<'a> {
         pass.previews = preview_colors;
         pass.sliders = sliders;
         pass.document = document;
+        pass.on_card = on_card;
         pass.heading = heading.map(|heading| plain(&heading).as_str().to_owned());
         let mut changed = false;
         let mut values = None;
@@ -332,6 +356,8 @@ struct Pass<'p> {
     sliders: SliderFieldLayout,
     /// The rows are a document dialog's (`ParamRows::document`).
     document: bool,
+    /// The rows stand on a card already (`ParamRows::on_card`).
+    on_card: bool,
     /// The heading the rows stand under (`ParamRows::heading`).
     heading: Option<String>,
 }
@@ -365,7 +391,18 @@ impl Line<'_> {
         if let Some(tip) = self.param.tooltip_text() {
             field = field.tooltip(tip.clone());
         }
+        if let Some(help) = self.help() {
+            field = field.help(help);
+        }
         field.show(ui, |ui, _| body(ui));
+    }
+
+    /// The line under the row's control ([`Param::help`], [`Param::fault`]).
+    fn help(&self) -> Option<Help> {
+        self.param.option().help().map(|(tone, text)| match tone {
+            Some(tone) => Help::Status(*tone, text.clone()),
+            None => Help::Text(text.clone()),
+        })
     }
 
     /// A scalar field with the parameter's declared unit drawn beside the existing editable text. A `fixed` field
@@ -407,6 +444,7 @@ impl<'p> Pass<'p> {
             previews: &[],
             sliders: SliderFieldLayout::Inline,
             document: false,
+            on_card: false,
             heading: None,
         }
     }
@@ -465,7 +503,8 @@ impl<'p> Pass<'p> {
     fn rows(&mut self, ui: &mut Ui, params: &[Param]) {
         let is_section = |param: &Param| matches!(param.kind, ParamKind::Section);
         let first = params.iter().position(is_section).unwrap_or(params.len());
-        if self.document && first < params.len() {
+        let cards = self.document && !self.on_card;
+        if cards && first < params.len() {
             // Cards all the way down: the rows before the first heading have one of their own.
             if params[..first].iter().any(|param| param.visible(&self.work)) {
                 dialog_card(ui, |ui, _| self.card_rows(ui, &params[..first]));
@@ -480,15 +519,22 @@ impl<'p> Pass<'p> {
             if head.visible(&self.work) {
                 let named = plain(&head.label);
                 let outer = std::mem::replace(&mut self.heading, Some(named.as_str().to_owned()).filter(|name| !name.is_empty()));
-                if self.document && named.as_str().is_empty() {
-                    // A card with no heading: its rows' captions say enough.
-                    dialog_card(ui, |ui, _| self.card_rows(ui, body));
-                } else if self.document {
-                    dialog_card(ui, |ui, _| {
-                        Section::fixed(plain(&head.label)).id_salt(head.key.as_str()).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| {
+                if self.document {
+                    let mut group = |ui: &mut Ui| {
+                        if named.as_str().is_empty() {
+                            // A card with no heading: its rows' captions say enough.
                             self.card_rows(ui, body);
-                        });
-                    });
+                        } else {
+                            Section::fixed(named.clone()).id_salt(head.key.as_str()).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| {
+                                self.card_rows(ui, body);
+                            });
+                        }
+                    };
+                    if cards {
+                        dialog_card(ui, |ui, _| group(ui));
+                    } else {
+                        group(ui);
+                    }
                 } else {
                     Section::fixed(plain(&head.label)).id_salt(head.key.as_str()).show(ui, |ui, _| {
                         self.section_rows(ui, body);
@@ -770,11 +816,28 @@ impl<'p> Pass<'p> {
 
     fn check(&mut self, ui: &mut Ui, line: &Line<'_>, default: bool) {
         let value = self.work.bool(line.key).unwrap_or(default);
-        let mut check = Checkbox::new(Bind::given(value)).label(line.name.clone()).id_salt(line.key).enabled(line.enabled);
-        if let Some(tip) = line.param.tooltip_text() {
-            check = check.tooltip(tip.clone());
+        let check = || {
+            let check = Checkbox::new(Bind::given(value)).label(line.name.clone()).id_salt(line.key).enabled(line.enabled);
+            match line.param.tooltip_text() {
+                Some(tip) => check.tooltip(tip.clone()),
+                None => check,
+            }
+        };
+        let mut picked = None;
+        match (line.param.option().check_caption(), line.help()) {
+            (None, None) => picked = check().show(ui).value().cloned(),
+            // A caption in the label column, or none there, and the line under the box, in the column of the controls.
+            (caption, help) => {
+                let field = Field::new(caption.map_or(Label::Empty, plain)).id_salt((line.key, "row"));
+                let field = match help {
+                    Some(help) => field.help(help),
+                    None => field,
+                };
+                // In a row of its own the box shows its label, which a field's one control leaves to the field.
+                field.show(ui, |ui, _| beside(ui, |ui| picked = check().show(ui).value().cloned()));
+            }
         }
-        if let Some(v) = check.show(ui).value().cloned() {
+        if let Some(v) = picked {
             self.work.set(line.key, FieldValue::Bool(v));
         }
     }

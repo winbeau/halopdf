@@ -306,6 +306,10 @@ ribbon tab	Review	审阅
 	Embedded subset	已嵌入子集
 font	Embedded	已嵌入
 	Not embedded (substituted)	未嵌入（用其他字体代替）
+	Add at least one step.	请至少添加一个步骤。
+	Type a new name.	请输入新的名称。
+	Digits	位数
+	{kind} Properties	{kind}属性
 	Declared conformance	声明的一致性
 	Output intent	输出意图
 	Type a name.	请输入名称。
@@ -403,6 +407,8 @@ font	Embedded	已嵌入
 	Page ranges	页面范围
 	Split by	拆分方式
 	All the pages would go into one file.	所有页面都会在同一个文件里，不用拆分。
+split	MB at most	MB 以内
+split	per file	页一个文件
 	to (of {n})	到（共 {n} 页）
 button	Number	编号
 	The last page comes before the first.	末页在首页之前。
@@ -956,7 +962,7 @@ preferences	Saving	保存
 	The document changed. Reopen Document Properties to edit the current version.	文档已改动。请重新打开“文档属性”来编辑当前版本。
 	Marked content	标记的内容
 	Tag properties	标签属性
-	Action name	动作名称
+	Action name	操作名称
 	No free file name for {name}	{name} 没有可用的文件名
 	Step to add	要添加的步骤
 	The “Run a JavaScript” step was removed: HaloPDF doesn't run scripts.	已删除“运行 JavaScript”步骤：HaloPDF 不运行脚本。

@@ -1033,6 +1033,11 @@ struct DialogRows<'p> {
 impl DialogRows<'_> {
     /// The rows `params` over `values`, their group named `label`; `read_only` for the rows of a read-only tab.
     fn group(&self, ui: &mut Ui, label: &Label, params: &[Param], read_only: bool, values: &mut DialogFields) -> ParamRowsOutput {
+        self.rows(label, params, read_only, values).show(ui)
+    }
+
+    /// [`group`](Self::group), not shown yet.
+    fn rows<'r>(&'r self, label: &Label, params: &'r [Param], read_only: bool, values: &'r mut DialogFields) -> ParamRows<'r> {
         let mut rows = ParamRows::new(label.clone(), params, Bind::bound(values))
             .preview_colors(self.preview_colors)
             .sliders(self.sliders)
@@ -1044,7 +1049,7 @@ impl DialogRows<'_> {
         if let Some(canvas) = self.canvas {
             rows = rows.canvas(canvas);
         }
-        rows.show(ui)
+        rows
     }
 
     /// The body's rows. A tabbed dialog shows its shared rows where `place` puts them, the tab strip (with more than one
@@ -1111,17 +1116,20 @@ impl DialogRows<'_> {
                 });
             }
             let current = (*shown).min(places.len().saturating_sub(1));
-            Pages::new("tab", &places, &current).show(ui, |ui, at| {
-                let Some(tab) = self.tabs.get(*at) else { return };
-                Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| {
-                    if let Some(note) = tab.note.as_ref().filter(|_| tab.read_only) {
-                        Notice::new(Tone::Info, note.clone()).layout(NoticeLayout::Inline).show(ui);
-                    }
-                    // The tabs that do not show are measured only: what they report is nobody's.
-                    let rows = self.card(ui, &tab.title, &tab.params, tab.read_only, values);
-                    if let Some(rows) = rows.filter(|_| *at == current) {
-                        merge_rows(&mut out, rows);
-                    }
+            // One card for all tabs, as large as the largest needs.
+            dialog_card(ui, |ui, _| {
+                Pages::new("tab", &places, &current).show(ui, |ui, at| {
+                    let Some(tab) = self.tabs.get(*at) else { return };
+                    Stack::new().fill_width().gap(Gap::Stack).show(ui, |ui, _| {
+                        if let Some(note) = tab.note.as_ref().filter(|_| tab.read_only) {
+                            Notice::new(Tone::Info, note.clone()).layout(NoticeLayout::Inline).show(ui);
+                        }
+                        let rows = self.rows(&tab.title, &tab.params, tab.read_only, values).on_card(true).show(ui);
+                        // The tabs that do not show are measured only: what they report is nobody's.
+                        if *at == current {
+                            merge_rows(&mut out, rows);
+                        }
+                    });
                 });
             });
             if self.place == SharedRows::Below {

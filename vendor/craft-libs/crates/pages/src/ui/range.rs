@@ -150,13 +150,14 @@ pub struct PageRangeField<'a> {
     count: usize,
     current: usize,
     menu: &'a [Entry<Vec<usize>>],
+    in_field: bool,
 }
 
 impl<'a> PageRangeField<'a> {
     /// The field named `label` over `pages` (0-based) in a document of `count` pages, `current` (0-based) the page
     /// the placeholder names.
     pub fn new(label: impl Into<Label>, pages: &'a [usize], count: usize, current: usize) -> Self {
-        PageRangeField { label: label.into(), pages, count, current, menu: &[] }
+        PageRangeField { label: label.into(), pages, count, current, menu: &[], in_field: false }
     }
 
     /// The entries of the menu button, each with the pages (0-based) it picks (All pages, Odd pages only).
@@ -165,16 +166,23 @@ impl<'a> PageRangeField<'a> {
         self
     }
 
+    /// The field stands in a `Field` of the caller's (a row of a parameter dialog), which names it, lines its caption up
+    /// with it and shows its errors.
+    pub fn in_field(mut self) -> Self {
+        self.in_field = true;
+        self
+    }
+
     /// Shows the field.
     pub fn show(self, ui: &mut Ui) -> PageRangeFieldOutput {
-        let PageRangeField { label, pages, count, current, menu } = self;
+        let PageRangeField { label, pages, count, current, menu, in_field } = self;
         let env = Env::of(ui);
         let words = env.words::<PageRangeFieldWords>();
         let units = env.units();
         let placeholder = units.number((current.min(count.saturating_sub(1)) + 1) as f64, 0..=0);
         let mut picked = None;
         let mut response = None;
-        Field::new(label).side(SideLabel::new().kind(LabelKind::Hidden)).show(ui, |ui, _| {
+        let mut line = |ui: &mut Ui| {
             Row::new().show(ui, |ui, _| {
                 let value =
                     Bind::given(PageSelection::of(pages)).check_with((words.clone(), units.clone()), |(words, units), value| match &value.error {
@@ -198,7 +206,12 @@ impl<'a> PageRangeField<'a> {
                     picked = Some(pages);
                 }
             });
-        });
+        };
+        if in_field {
+            line(ui);
+        } else {
+            Field::new(label).side(SideLabel::new().kind(LabelKind::Hidden)).show(ui, |ui, _| line(ui));
+        }
         PageRangeFieldOutput { response: response.unwrap_or_else(|| ui.response()), picked }
     }
 }

@@ -7,9 +7,10 @@
 
 use craft::theme::variant::Tone;
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::form::{Field, Help};
+use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{FormDialog, PasswordFields};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Label;
@@ -151,8 +152,10 @@ fn body(ui: &mut Ui, d: &mut ProtectDraft) -> bool {
         card(ui, &requires, |ui| {
             Field::new(requires.clone()).show(ui, |ui, _| {
                 RadioGroup::new(requires.clone(), Bind::bound(&mut d.viewing)).show(ui, |ui, _| {
-                    Radio::new(true).label(text("Viewing")).show(ui);
-                    Radio::new(false).label(text("Editing")).show(ui);
+                    Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
+                        Radio::new(true).label(text("Viewing")).show(ui);
+                        Radio::new(false).label(text("Editing")).show(ui);
+                    });
                 });
             });
             PasswordFields::new(text("Type Password"), Bind::bound(&mut d.password))

@@ -352,7 +352,8 @@ fn image_rows(block: &str, defaults: &ImageSettings) -> Vec<Param> {
             key(block, COMPRESSION),
             tl!("Compression"),
             ParamKind::radio(options.iter().map(|(id, l)| (id.to_string(), Label::from(l.to_string()))).collect(), Some("jpeg".into())),
-        ),
+        )
+        .options_in_row(),
         Param::new(
             key(block, QUALITY),
             tl!("Quality"),
@@ -373,7 +374,8 @@ fn mono_rows(defaults: &MonoSettings) -> Vec<Param> {
             key(MONO, COMPRESSION),
             tl!("Compression"),
             ParamKind::radio(options.iter().map(|(id, l)| (id.to_string(), Label::from(l.to_string()))).collect(), Some("ccitt".into())),
-        ),
+        )
+        .options_in_row(),
     ]
 }
 
@@ -414,7 +416,8 @@ fn build_optimizer(fields: &mut DialogFields) -> ParamDialog<'_> {
             PRESET,
             tl!("Settings"),
             ParamKind::radio(preset.iter().map(|(id, l)| (id.to_string(), Label::from(l.to_string()))).collect(), Some("standard".into())),
-        ),
+        )
+        .options_in_row(),
         Param::new(COMPATIBILITY, tl!("Compatibility"), choice(compatibility, Compatibility::Retain.name())),
     ];
     // One tab per kind of image, so no tab runs taller than the dialog; fragments merge across all of them.
@@ -508,9 +511,9 @@ fn audit_row(rows: Arc<RwLock<Vec<SpaceUse>>>, pending: Arc<AtomicBool>) -> Para
                 Text::new(tl!("Measuring…")).show(ui);
             }
             let columns = vec![
-                ColumnSpec::new(DESCRIPTION, tl!("Description"), ColumnWidth::Content),
-                ColumnSpec::new(BYTES, tl!("Bytes"), ColumnWidth::Content).numeric(),
-                ColumnSpec::new(PERCENTAGE, tl!("Percentage"), ColumnWidth::Content).numeric(),
+                ColumnSpec::new(DESCRIPTION, tl!("Description"), ColumnWidth::Fixed(200.0)),
+                ColumnSpec::new(BYTES, tl!("Bytes"), ColumnWidth::Fixed(110.0)).numeric(),
+                ColumnSpec::new(PERCENTAGE, tl!("Percentage"), ColumnWidth::Fixed(90.0)).numeric(),
             ];
             Table::<usize>::new(tl!("Space Audit"), columns)
                 .select(SelectMode::None)

@@ -5,8 +5,9 @@
 use craft::pages::PageRange;
 use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _};
+use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::dialog::dialog_id;
+use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::runtime::env::Label;
 use halopdf_engine::{Edit, PrinterMarks};
@@ -115,12 +116,16 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
         Param::custom("all", tl!("Marks"), move |ui, fields, _| {
             let mut d = PrinterMarksDraft::default();
             d.read(fields, k);
-            let out = Checkbox::new(Bind::given(d.all())).label(tl!("All marks")).show(ui);
-            if let Some(&on) = out.events.landed() {
+            // In a row of its own the box shows its label, which a field's one control leaves to the field.
+            let mut picked = None;
+            let row = Row::new().show(ui, |ui, _| {
+                picked = Checkbox::new(Bind::given(d.all())).label(tl!("All marks")).show(ui).events.landed().copied();
+            });
+            if let Some(on) = picked {
                 d.set_all(on);
                 d.write(fields, k);
             }
-            out.response
+            row.output
         })
         .companions(MARKS),
     ];
@@ -131,9 +136,9 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
         Param::number("room", tl!("Room on each side"), 36.0 * k, 1.0 * k, 2)
             .bounds(Some(0.0), Some(PrinterMarks::MAX_ROOM * k))
             .unit(unit_kind(unit))
-            .enabled_when("make_room", true),
+            .enabled_when("make_room", true)
+            .help(tl!("The trim box is kept where it is, so the printed page cuts the same.")),
     );
-    rows.push(Param::note("trim_note", tl!("The trim box is kept where it is, so the printed page cuts the same.")));
     rows.push(Param::card("card.pages"));
     rows.push(PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo));
     rows

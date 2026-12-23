@@ -62,12 +62,11 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
     };
     vec![
         Param::card("card.lines"),
-        width("narrower", tl!("Narrower than")),
-        Param::note("narrower_note", tl!("Zero-width lines always count as narrower.")),
+        width("narrower", tl!("Narrower than")).help(tl!("Zero-width lines always count as narrower.")),
         width("width", tl!("New width")),
         Param::new("type3", tl!("Type 3 font glyphs"), ParamKind::bool(false)),
-        Param::new("patterns", tl!("Pattern strokes"), ParamKind::bool(false)),
-        Param::note("also_note", tl!("Lines drawn inside Type 3 glyphs and tiling patterns; off by default.")),
+        Param::new("patterns", tl!("Pattern strokes"), ParamKind::bool(false))
+            .help(tl!("Lines drawn inside Type 3 glyphs and tiling patterns; off by default.")),
         Param::card("card.pages"),
         PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo),
     ]

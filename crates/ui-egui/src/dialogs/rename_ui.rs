@@ -104,19 +104,16 @@ impl RenameFacts {
         let unsaved = self.unsaved;
         let title = crate::i18n::fmt(tl!("Rename “{name}”"), &[("name", &self.current)]);
         let ok = if unsaved { tl!("Save and Rename") } else { tl!("Rename") };
-        let mut params = vec![Param::new("name", tl!("File name"), ParamKind::text("")).hint(tl!("File name")).select_on_focus()];
-        if unsaved {
-            params.push(Param::note("unsaved", tl!("This document has unsaved changes. They are saved first, then the file is renamed.")));
-        }
         let reason = line.clone().filter(|_| refused);
-        let mut dialog = ParamDialog::new(KEY, title, params).values(Bind::bound(fields)).ok_label(ok.into()).ok_enabled(ready);
-        // The new file name, or why the typed one can't be used.
-        dialog = match (reason, line) {
-            (Some(reason), _) => dialog.ok_reason(reason.into()),
-            (None, Some(name)) => dialog.footer_note(name),
-            (None, None) => dialog,
+        let name = Param::new("name", tl!("File name"), ParamKind::text("")).hint(tl!("File name")).select_on_focus();
+        // Under it the new file name, or why the typed one can't be used.
+        let name = match (&reason, &line) {
+            (Some(reason), _) => name.fault(reason.clone()),
+            (None, Some(line)) => name.help(line.clone()),
+            (None, None) => name.help(tl!("Type a new name.")),
         };
-        dialog
+        let dialog = ParamDialog::new(KEY, title, vec![name]).values(Bind::bound(fields)).ok_label(ok.into()).ok_enabled(ready);
+        if unsaved { dialog.footer_note(tl!("This document has unsaved changes. They are saved first, then the file is renamed.")) } else { dialog }
     }
 }
 

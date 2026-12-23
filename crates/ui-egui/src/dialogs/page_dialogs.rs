@@ -14,7 +14,7 @@ use craft::ui::choice::{Radio, RadioGroup};
 use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::display::{Shade, Text};
-use craft::ui::form::Field;
+use craft::ui::form::{Field, Help};
 use craft::ui::layout_components::{Row, Stack};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind, ParamResult};
 use craft::ui::pickers::Select;
@@ -25,7 +25,7 @@ use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
 use halopdf_engine::{Edit, EditError, LabelStyle, PageOrientation, PageParity, PagesMissing, Session, SplitBy};
 
-use super::cards::{card, cards, note};
+use super::cards::{card, cards};
 use super::missing_pages::Purpose;
 use crate::i18n::fmt;
 use crate::workflows::files::{ExtractOptions, PickTarget, SplitPlan, pages_to_extract, strip_pdf};
@@ -282,7 +282,13 @@ impl StackDialog for SplitDialog {
         let shown = Dialog::new(tl!("Split document")).buttons(buttons).show(ui, |ui, _| {
             cards(ui, tl!("Split document"), |ui| {
                 card(ui, tl!("Source"), |ui| {
-                    Field::new(tl!("Source")).show(ui, |ui, _| {
+                    let current = self.source == SplitSourceKind::Current;
+                    let field = Field::new(tl!("Source"));
+                    let field = match current_summary.as_ref().filter(|_| current) {
+                        Some(summary) => field.help(Help::Text(summary.clone().into())),
+                        None => field,
+                    };
+                    field.show(ui, |ui, _| {
                         RadioGroup::new(tl!("Source"), Bind::bound(&mut self.source)).show(ui, |ui, _| {
                             Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
                                 Radio::new(SplitSourceKind::Current).label(tl!("Current document")).enabled(has_current).show(ui);
@@ -290,13 +296,15 @@ impl StackDialog for SplitDialog {
                             });
                         });
                     });
-                    if self.source == SplitSourceKind::Current {
-                        if let Some(summary) = &current_summary {
-                            note(ui, summary.clone());
-                        }
+                    if current {
                         return;
                     }
-                    Field::new(tl!("File")).show(ui, |ui, _| {
+                    let about = match (&self.external_error, &ext_summary) {
+                        (Some(err), _) => Help::Status(Tone::Bad, err.clone().into()),
+                        (None, Some(summary)) => Help::Text(summary.clone().into()),
+                        (None, None) => Help::Text(tl!("Choose any PDF file on disk to split.").into()),
+                    };
+                    Field::new(tl!("File")).help(about).show(ui, |ui, _| {
                         Row::new().show(ui, |ui, _| {
                             TextField::new(tl!("File"), Bind::bound(&mut self.external_path))
                                 .placeholder(tl!("Choose a PDF file…"))
@@ -308,13 +316,6 @@ impl StackDialog for SplitDialog {
                             }
                         });
                     });
-                    if let Some(err) = &self.external_error {
-                        Field::new(Label::Empty).id_salt("source-error").show(ui, |ui, _| {
-                            Text::new(err.clone()).role(TypeRole::Caption).tone(Tone::Bad).show(ui);
-                        });
-                    } else {
-                        note(ui, ext_summary.clone().unwrap_or_else(|| tl!("Choose any PDF file on disk to split.").to_owned()));
-                    }
                 });
 
                 card(ui, tl!("Split by"), |ui| {
@@ -332,7 +333,7 @@ impl StackDialog for SplitDialog {
                                         .sizing(Sizing::Content)
                                         .enabled(mode == SplitMode::Pages)
                                         .show(ui);
-                                    Text::new(tl!("Pages per file")).shade(Shade::Muted).show(ui);
+                                    Text::new(tl_ctx!("split", "per file")).show(ui);
                                 });
                                 Row::new().id_salt("ranges").show(ui, |ui, _| {
                                     Radio::new(SplitMode::Ranges).label(tl!("Page ranges")).show(ui);
@@ -344,13 +345,13 @@ impl StackDialog for SplitDialog {
                                 });
                                 Row::new().id_salt("size").show(ui, |ui, _| {
                                     Radio::new(SplitMode::Size).label(tl!("File size")).show(ui);
-                                    Text::new(tl!("At most (MB)")).shade(Shade::Muted).show(ui);
                                     NumberField::new(tl!("At most (MB)"), Bind::bound(&mut *size_mb))
                                         .range(0.05..=2000.0)
                                         .step(0.1)
                                         .sizing(Sizing::Content)
                                         .enabled(mode == SplitMode::Size)
                                         .show(ui);
+                                    Text::new(tl_ctx!("split", "MB at most")).show(ui);
                                 });
                                 Radio::new(SplitMode::Bookmarks).label(bookmarks_label.clone()).enabled(marks_len > 0).show(ui);
                                 Radio::new(SplitMode::Selection)
@@ -417,9 +418,9 @@ impl ExtractFacts {
             Err(e) => e.clone(),
         };
         let bad = chosen.is_err();
+        let pages = Param::new("pages", tl!("Pages"), ParamKind::text("")).hint(hint);
         let params = vec![
-            Param::new("pages", tl!("Pages"), ParamKind::text("")).hint(hint),
-            if bad { Param::alert("pages-message", Tone::Bad, message) } else { Param::note("pages-message", message) },
+            if bad { pages.fault(message) } else { pages.help(message) },
             Param::new("name", tl!("File name"), ParamKind::text("")),
             Param::new("delete", tl!("Delete pages after extracting"), ParamKind::bool(false)),
             Param::new("separate", tl!("Extract pages as separate files"), ParamKind::bool(false)),
@@ -536,7 +537,7 @@ fn number_dialog<'b>(fields: &'b mut DialogFields, count: usize) -> ParamDialog<
             ParamKind::choice(STYLES.iter().map(|(id, _, label)| (id.to_string(), Label::from(label.to_string()))).collect(), Some("decimal".into())),
         ),
         Param::new("prefix", tl!("Prefix"), ParamKind::text("")),
-        Param::new("start", tl!("Start"), ParamKind::int(Some(1), Some(99_999), 1)),
+        Param::new("start", tl!("Start number"), ParamKind::int(Some(1), Some(99_999), 1)),
     ];
     ParamDialog::new(NUMBER, tl!("Number pages"), params)
         .ok_label(tl_ctx!("button", "Number").into())
@@ -581,19 +582,15 @@ impl ReplaceSource {
             Param::new("from", tl!("Replace pages"), ParamKind::int(Some(1), Some(count), 1)),
             Param::new("to", tl!("to"), ParamKind::int(Some(1), Some(count), count)).beside_previous(),
             Param::read_only_text("replacement", tl!("Replacement"), self.name.clone()),
-            Param::new("src_from", tl!("From page"), ParamKind::int(Some(1), Some(max_start as i64), 1)),
-            Param::note(
-                "totals",
-                fmt(
-                    tl!("Original: {n} pages. Replacement: pages {a} to {b} of {m}."),
-                    &[
-                        ("n", &count.to_string()),
-                        ("a", &src_from.to_string()),
-                        ("b", &(src_from + n.saturating_sub(1)).to_string()),
-                        ("m", &self.src_pages.to_string()),
-                    ],
-                ),
-            ),
+            Param::new("src_from", tl!("From page"), ParamKind::int(Some(1), Some(max_start as i64), 1)).help(fmt(
+                tl!("Original: {n} pages. Replacement: pages {a} to {b} of {m}."),
+                &[
+                    ("n", &count.to_string()),
+                    ("a", &src_from.to_string()),
+                    ("b", &(src_from + n.saturating_sub(1)).to_string()),
+                    ("m", &self.src_pages.to_string()),
+                ],
+            )),
         ];
         ParamDialog::new(REPLACE, tl!("Replace Pages"), params)
             .ok_label(tl!("Replace").into())

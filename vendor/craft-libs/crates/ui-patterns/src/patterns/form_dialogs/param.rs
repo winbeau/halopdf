@@ -494,6 +494,10 @@ pub(crate) struct RowOptions {
     stacked_options: bool,
     /// A radio row's caption stands beside its options, as any row's beside its control ([`Param::captioned_options`]).
     captioned_options: bool,
+    /// The caption in the label column beside a check box ([`Param::captioned`]).
+    check_caption: Option<Label>,
+    /// The line under the row's control, in the colour of a tone or muted ([`Param::help`], [`Param::fault`]).
+    help: Option<(Option<Tone>, Label)>,
     /// The option of the radio row before this one that the row stands under ([`Param::under_option`]).
     under_option: Option<String>,
     beside: bool,
@@ -1036,6 +1040,29 @@ impl Param {
         self
     }
 
+    /// For a [`ParamKind::Bool`] row: `caption` stands before the check box in the form's label column, as over a group a
+    /// Mac dialog names at its first box (Show: with the boxes under one another); the box keeps its own label. Other
+    /// kinds are unchanged.
+    #[must_use]
+    pub fn captioned(mut self, caption: impl Into<Label>) -> Self {
+        self.options.get_or_insert_default().check_caption = Some(caption.into());
+        self
+    }
+
+    /// A small muted line right under the row's control that says what to know about it.
+    #[must_use]
+    pub fn help(mut self, text: impl Into<Label>) -> Self {
+        self.options.get_or_insert_default().help = Some((None, text.into()));
+        self
+    }
+
+    /// A small line right under the row's control that says what is wrong with its value.
+    #[must_use]
+    pub fn fault(mut self, text: impl Into<Label>) -> Self {
+        self.options.get_or_insert_default().help = Some((Some(Tone::Bad), text.into()));
+        self
+    }
+
     /// The row belongs to the option `id` of the radio row it follows: it stands under that option, one indent step in
     /// (production's Pages per file under Number of pages), or right after the option, with no caption of its own,
     /// when the radio row's options stand in a row ([`options_in_row`](Param::options_in_row); production's colour
@@ -1050,8 +1077,10 @@ impl Param {
     /// The label the row shows beside its control, in the label column of the form: `None` for a row without one, whose
     /// control names itself (a check box), stands under an option or takes the form's width.
     pub fn caption(&self) -> Option<&Label> {
-        let beside =
-            !matches!(self.kind, ParamKind::Bool { .. } | ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
+        if matches!(self.kind, ParamKind::Bool { .. }) {
+            return self.option().check_caption();
+        }
+        let beside = !matches!(self.kind, ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
         Some(&self.label).filter(|label| beside && !label.as_str().is_empty())
     }
 
@@ -1264,6 +1293,16 @@ impl RowOptions {
     /// Whether a radio row's caption stands beside its options.
     pub(crate) fn captioned_options(&self) -> bool {
         self.captioned_options
+    }
+
+    /// The caption beside a check box.
+    pub(crate) fn check_caption(&self) -> Option<&Label> {
+        self.check_caption.as_ref()
+    }
+
+    /// The line under the row's control.
+    pub(crate) fn help(&self) -> Option<&(Option<Tone>, Label)> {
+        self.help.as_ref()
     }
 
     /// The lines of a multi-line text row; `None` for a single line.
