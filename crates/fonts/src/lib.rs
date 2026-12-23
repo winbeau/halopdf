@@ -11,9 +11,11 @@ mod cjk;
 #[cfg(test)]
 mod cjk_scripts;
 mod craft;
+pub mod drawn;
 pub mod embedding;
 pub mod fallback;
 pub mod installed;
+mod likeness;
 pub mod pdf;
 pub mod plan;
 mod script;

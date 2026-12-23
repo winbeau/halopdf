@@ -67,16 +67,23 @@ struct Ink {
 }
 
 impl Ink {
-    /// `n` points to the pixel each way. `grid`: letters start on whole parts of a pixel this fine.
-    fn new((w, h): (usize, usize), n: usize, grid: f64, left: f64, lines: &[Line]) -> Result<Ink> {
+    /// `n` points to the pixel each way. `grid`: letters start on whole parts of a pixel this fine. The
+    /// page is turned about its middle by `askew` degrees, clockwise.
+    fn new((w, h): (usize, usize), n: usize, grid: f64, left: f64, lines: &[Line], askew: f64) -> Result<Ink> {
         let mut ink = Ink { w: w * n, h: h * n, on: vec![false; w * h * n * n] };
+        let (sin, cos) = askew.to_radians().sin_cos();
+        let middle = [0.5 * w as f64, 0.5 * h as f64];
+        let turned = |[x, y]: [f64; 2]| {
+            let (x, y) = (x - middle[0], y - middle[1]);
+            [middle[0] + x * cos - y * sin, middle[1] + x * sin + y * cos]
+        };
         for line in lines {
             let mut pen = left;
             let weight = line.set.weight.map(|v| (*b"wght", v));
             for c in line.text.chars() {
                 let glyph = halopdf_fonts::glyph_at(&line.set.font, line.set.index, weight.as_slice(), c)
                     .map_err(|e| anyhow!("{c:?} in the sample font: {e:?}"))?;
-                let place = |[x, y]: [f64; 2]| [(pen + x * line.set.size) * n as f64, (line.base - y * line.set.size) * n as f64];
+                let place = |[x, y]: [f64; 2]| turned([pen + x * line.set.size, line.base - y * line.set.size]).map(|v| v * n as f64);
                 let contours: Vec<Vec<[f64; 2]>> = glyph.contours.iter().map(|c| c.iter().map(|p| place(*p)).collect()).collect();
                 ink.fill(&contours, line.set.spread * n as f64);
                 pen += (glyph.width * line.set.size * grid).round() / grid;
@@ -200,6 +207,8 @@ pub struct Scan {
     pub fades: bool,
     /// Letters start on whole parts of a pixel this fine.
     pub grid: f64,
+    /// How far the page lay turned on the scanner: degrees, clockwise.
+    pub askew: f64,
 }
 
 const PAPER: [f64; 3] = [252.0, 252.0, 250.0];
@@ -207,7 +216,7 @@ const PAPER: [f64; 3] = [252.0, 252.0, 250.0];
 /// `lines` printed and scanned.
 pub fn scanned(size: (usize, usize), lines: &[Line], scan: Scan) -> Result<Page> {
     const N: usize = 16;
-    let shares = Ink::new(size, N, scan.grid, LEFT, lines)?.shares(N, N, (0, N));
+    let shares = Ink::new(size, N, scan.grid, LEFT, lines, scan.askew)?.shares(N, N, (0, N));
     let faded = |x: usize| if scan.fades { 0.45 * (x as f64 + 0.5) / size.0 as f64 } else { 0.0 };
     let px = shares.iter().enumerate().map(|(i, share)| {
         let printed = [0, 1, 2].map(|c| PAPER[c] + share * (f64::from(scan.ink[c]) - PAPER[c]));
@@ -241,7 +250,7 @@ pub struct Screen {
 pub fn on_screen(size: (usize, usize), lines: &[Line], screen: Screen) -> Result<Page> {
     const N: usize = 12;
     let (w, h) = size;
-    let ink = Ink::new(size, N, 6.0, LEFT + 1.0 / 3.0, lines)?;
+    let ink = Ink::new(size, N, 6.0, LEFT + 1.0 / 3.0, lines, 0.0)?;
     let covered: Vec<[f64; 3]> = if screen.edges == Edges::Shifted {
         let whole = Page::of(w, h, ink.shares(N, N, (0, N)).into_iter().map(|v| [255.0 * v; 3]));
         let soft: Vec<f64> = blurred(&whole, 0.6).px.iter().map(|p| f64::from(p[0]) / 255.0).collect();

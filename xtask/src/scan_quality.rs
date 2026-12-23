@@ -11,7 +11,8 @@
 //!
 //! The samples of [`SAMPLES`] are set in fonts macOS comes with, because they are about text whose
 //! typeface is installed. Those of [`PAIRS`] use fonts a Mac doesn't have; ATTRIBUTION.toml
-//! names them, and they are only used here.
+//! names them, and they are only used here. They have to be on the machine already (`target/scan-fonts`,
+//! or the folder `--fonts` names): nothing is downloaded unless `--fetch` asks for it.
 
 mod print;
 
@@ -29,7 +30,7 @@ use halopdf_render::{PageRenderer, RenderRequest};
 
 use print::{Edges, Line, Page, Scan, Screen, Type};
 
-const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [borrowed] [--out <folder for the pictures>]";
+const USAGE: &str = "Usage: cargo xtask scan-quality [common] [rare] [colour] [screen] [chinese] [askew] [borrowed] [--out <folder for the pictures>] [--fonts <folder with the sample fonts>] [--fetch]";
 
 /// How much worse than recorded a sample may come out.
 const SLACK: f64 = 0.02;
@@ -49,6 +50,8 @@ enum Look {
     Scan([u8; 3], f64),
     /// The same, its ink fainter towards the right.
     Fading(f64),
+    /// Scanned lying askew, by so many degrees clockwise; its blur.
+    Askew(f64, f64),
     /// A picture of a screen.
     Screen(Screen),
 }
@@ -85,6 +88,10 @@ const fn chinese(name: &'static str, face: Face, words: Words, ppi: f64, blur: f
     Sample { group: "chinese", name, face, words, ppi, look: Look::Scan(BLACK, blur), known }
 }
 
+const fn askew(name: &'static str, face: Face, words: Words, degrees: f64, known: f64) -> Sample {
+    Sample { group: "askew", name, face, words, ppi: 130.0, look: Look::Askew(degrees, 0.8), known }
+}
+
 /// Lines whose typeface is installed.
 const SAMPLES: &[Sample] = &[
     scan("common", "STIX 560", Face(STIX, 0, Some(560.0), 30.0, 0), 93.0, 0.6, 0.171),
@@ -113,6 +120,10 @@ const SAMPLES: &[Sample] = &[
     chinese("name", Face(SONGTI, 1, None, 34.0, 0), ("兹证明张三同学成绩优秀", "张三", "李明"), 150.0, 0.8, 0.041),
     chinese("small", Face(SONGTI, 6, None, 22.0, 1), ("地址：北京市海淀区中关村", "海淀", "朝阳"), 96.0, 0.6, 0.076),
     chinese("bold", Face(SONGTI, 1, None, 36.0, 0), ("全国大学生竞赛一等奖", "一等", "二等"), 150.0, 0.9, 0.042),
+    askew("English, 2 degrees", Face(TIMES, 0, None, 34.0, 1), CONTEST, 2.0, 0.071),
+    askew("English, 4 degrees", Face(TIMES, 0, None, 34.0, 1), CONTEST, -4.0, 0.083),
+    askew("Chinese, 2 degrees", Face(SONGTI, 6, None, 34.0, 1), CERTIFICATE, -2.0, 0.149),
+    askew("Chinese, 4 degrees", Face(SONGTI, 6, None, 34.0, 1), CERTIFICATE, 4.0, 0.070),
 ];
 
 /// Typefaces that aren't installed.
@@ -336,8 +347,9 @@ impl Bench {
         let page = |text: &str| {
             let lines = [Line { text, set: &set, base: 90.0 }];
             match s.look {
-                Look::Scan(ink, blur) => print::scanned(SIZE, &lines, Scan { ink, blur, fades: false, grid: 8.0 }),
-                Look::Fading(blur) => print::scanned(SIZE, &lines, Scan { ink: BLACK, blur, fades: true, grid: 8.0 }),
+                Look::Scan(ink, blur) => print::scanned(SIZE, &lines, Scan { ink, blur, fades: false, grid: 8.0, askew: 0.0 }),
+                Look::Fading(blur) => print::scanned(SIZE, &lines, Scan { ink: BLACK, blur, fades: true, grid: 8.0, askew: 0.0 }),
+                Look::Askew(askew, blur) => print::scanned(SIZE, &lines, Scan { ink: BLACK, blur, fades: false, grid: 8.0, askew }),
                 Look::Screen(screen) => print::on_screen(SIZE, &lines, screen),
             }
         };
@@ -360,7 +372,7 @@ impl Bench {
         let (words, lending) = if has(&own) { (CERTIFICATE, LENDING[1]) } else { (CONTEST, LENDING[0]) };
         let page = |text: &str| {
             let lines = [Line { text: lending, set: &above, base: 90.0 }, Line { text, set: &own, base: 240.0 }];
-            print::scanned(SIZE, &lines, Scan { ink: BLACK, blur: 0.7, fades: false, grid: 6.0 })
+            print::scanned(SIZE, &lines, Scan { ink: BLACK, blur: 0.7, fades: false, grid: 6.0, askew: 0.0 })
         };
         let (was, want) = (pdf(&page(words.0)?, PPI)?, pdf(&page(&words.0.replace(words.1, words.2))?, PPI)?);
         let read = recognize(&was, words)?;
@@ -389,13 +401,32 @@ impl Bench {
     }
 }
 
+/// Checks that the fonts `files` are in `dir`, downloading those that aren't only if `fetch` says so.
+fn sample_fonts(manifest: &crate::assets::Manifest, dir: &Path, files: &[&str], fetch: bool) -> Result<()> {
+    if fetch {
+        return crate::assets::fetch_files(manifest, dir, files);
+    }
+    let missing = crate::assets::missing_files(manifest, dir, files)?;
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let list: String = missing.iter().map(|f| format!("  {}  {}\n", f.file, f.url)).collect();
+    bail!(
+        "{} sample fonts are not in {}, or not as ATTRIBUTION.toml has them:\n{list}Copy them there, name their folder with --fonts, or let --fetch download them from these addresses. The other groups run without them.",
+        missing.len(),
+        dir.display()
+    )
+}
+
 pub fn run(args: &[String]) -> Result<()> {
-    const GROUPS: [&str; 6] = ["common", "rare", "colour", "screen", "chinese", "borrowed"];
-    let (mut groups, mut out) = (Vec::new(), None);
+    const GROUPS: [&str; 7] = ["common", "rare", "colour", "screen", "chinese", "askew", "borrowed"];
+    let (mut groups, mut out, mut fonts, mut fetch) = (Vec::new(), None, None, false);
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--out" => out = Some(PathBuf::from(it.next().context(USAGE)?)),
+            "--fonts" => fonts = Some(PathBuf::from(it.next().context(USAGE)?)),
+            "--fetch" => fetch = true,
             group if GROUPS.contains(&group) => groups.push(group),
             other => bail!("unexpected argument `{other}`\n{USAGE}"),
         }
@@ -407,11 +438,11 @@ pub fn run(args: &[String]) -> Result<()> {
         std::fs::create_dir_all(dir)?;
     }
     let root = crate::assets::root();
-    let samples = root.join("target/scan-fonts");
+    let samples = fonts.unwrap_or_else(|| root.join("target/scan-fonts"));
     if groups.contains(&"borrowed") {
         let faces = PAIRS.iter().flat_map(|p| [p.1.0, p.2.0]).filter(|file| !is_system(file));
         let files: Vec<&str> = faces.collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-        crate::assets::fetch_files(&crate::assets::load(&root)?, &samples, &files)?;
+        sample_fonts(&crate::assets::load(&root)?, &samples, &files, fetch)?;
     }
     let mut bench = Bench { fonts: Fonts { samples, read: HashMap::new() }, out };
     println!("{:<9} {:<26} {:>6}  {:>6}", "group", "sample", "error", "known");
@@ -426,4 +457,31 @@ pub fn run(args: &[String]) -> Result<()> {
         bail!("{bad} samples came out worse than recorded (by more than {SLACK})");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A font that isn't on the machine is asked for by name, never downloaded unasked.
+    #[test]
+    fn sample_fonts_that_are_missing_are_named() {
+        let mut manifest = crate::assets::load(&crate::assets::root()).unwrap();
+        let files = ["Lato-Regular.ttf", "CrimsonText-Regular.ttf"];
+        let dir = std::env::temp_dir().join(format!("halopdf-scan-fonts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let refused = |manifest: &crate::assets::Manifest| sample_fonts(manifest, &dir, &files, false).map_err(|e| e.to_string());
+        let told = refused(&manifest).unwrap_err();
+        assert!(told.contains("2 sample fonts") && files.iter().all(|f| told.contains(f)) && told.contains("--fetch"), "{told}");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0, "nothing was put there");
+        for file in files {
+            std::fs::write(dir.join(file), file).unwrap();
+        }
+        assert!(refused(&manifest).is_err(), "other files under their names");
+        for entry in &mut manifest.fetched {
+            entry.sha256 = crate::assets::sha256_hex(entry.file.as_bytes());
+        }
+        assert_eq!(refused(&manifest), Ok(()));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

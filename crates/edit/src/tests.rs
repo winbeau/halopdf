@@ -3723,7 +3723,12 @@ fn cyrillic_replacement_in_a_serif_line_uses_a_face_with_the_letters() {
             text::replace_line(&mut doc, 0, 0, replacement).unwrap();
         }
         let lines = text::text_lines(&reopen(&doc), 0).unwrap();
-        assert_eq!(lines[0].text, replacement);
+        if paragraph {
+            assert_eq!(text::text_blocks(&reopen(&doc), 0).unwrap()[0].text, replacement);
+            assert!(lines.iter().any(|l| l.text.trim() == "2027" && l.base_font == "Times-Roman"), "digits need no other face: {lines:?}");
+        } else {
+            assert_eq!(lines[0].text, replacement);
+        }
         // Letters are spaced by their shape, not one em each (the faces' full-width Cyrillic).
         let widths = fallback_widths(&doc);
         assert!(widths.iter().all(|w| *w > 300.0 && *w < 900.0), "{widths:?}");
@@ -4502,8 +4507,24 @@ fn a_bold_stand_in_font_leaves_an_earlier_regular_one_alone() {
     let doc = reopen(&doc);
     let lines = text::text_lines(&doc, 0).unwrap();
     let font_of = |text: &str| lines.iter().find(|l| l.text == text).map(|l| l.base_font.clone());
-    assert_eq!(font_of("AÇÃO").as_deref(), Some("Times-Roman"), "{lines:?}");
-    assert_eq!(font_of("TENSÃO").as_deref(), Some("Times-Bold"), "{lines:?}");
+    // The letters the subsets have stay in them; the others are each in a stand-in of its weight.
+    assert_eq!(font_of("AÇÃO").as_deref(), Some("ABCDEF+Garamond"), "{lines:?}");
+    assert_eq!(font_of("TENSÃO").as_deref(), Some("ABCDEF+Garamond-Bold"), "{lines:?}");
+    let shown = |font: &str| {
+        let content = String::from_utf8_lossy(&page_content_bytes(&doc, 0)).into_owned();
+        let at = content.find(&format!("/{font} 12 Tf")).unwrap_or_else(|| panic!("{font}: {content}"));
+        halopdf_content::parse(&content.as_bytes()[at..]).ops.into_iter().find(|op| op.is("Tj")).unwrap().operands
+    };
+    let bytes = |operands: Vec<Object>| match operands.as_slice() {
+        [Object::String(s)] => s.bytes.clone(),
+        other => panic!("one string: {other:?}"),
+    };
+    let win = |text: &str| halopdf_fonts::win_ansi(text);
+    assert_eq!((bytes(shown("PCEdTimesRoman")), bytes(shown("PCEdTimesBold"))), (win("ÇÃ"), win("Ã")));
+    let fonts = halopdf_model::pages(&doc)[0].dict.get(b"Resources").and_then(|r| doc.dict(r)).and_then(|r| doc.dict(r.get(b"Font")?)).unwrap();
+    for (name, face) in [("PCEdTimesRoman", "Times-Roman"), ("PCEdTimesBold", "Times-Bold")] {
+        assert_eq!(fonts.get(name.as_bytes()).and_then(|f| doc.dict(f)).unwrap().name(b"BaseFont"), Some(face.as_bytes()));
+    }
 }
 
 /// #2517: one blank line at ordinary leading (2 × 1.2 × the font size) is a paragraph break.
@@ -4708,7 +4729,7 @@ fn a_partial_rewrite_of_the_last_paragraph_in_one_text_object_keeps_the_one_befo
     let mut doc = text_page(src);
     let texts = |doc: &Document| text::text_blocks(doc, 0).unwrap().into_iter().map(|b| b.text).collect::<Vec<_>>();
     assert_eq!(texts(&doc), ["Alpha first row. Alpha next row.", "Neighbor stays. Neighbor next."], "the blank line is a paragraph break");
-    text::replace_block(&mut doc, 0, 1, "Neighbor stays.\nChanged.").unwrap();
+    text::laid_out(|| text::replace_block(&mut doc, 0, 1, "Neighbor stays.\nChanged.")).unwrap();
     let content = page_content(&doc);
     assert_eq!(texts(&doc), ["Alpha first row. Alpha next row.", "Neighbor stays. Changed."], "{content}");
     let alpha = content.find("(Alpha first row.)").expect("the preceding paragraph");
@@ -4737,7 +4758,7 @@ fn a_partial_rewrite_of_the_middle_paragraph_in_one_text_object_keeps_both_neigh
         ["Alpha first row. Alpha next row.", "Mid stays. Mid next.", "End stays. End next."],
         "each blank line is a paragraph break"
     );
-    text::replace_block(&mut doc, 0, 1, "Mid stays.\nChanged.").unwrap();
+    text::laid_out(|| text::replace_block(&mut doc, 0, 1, "Mid stays.\nChanged.")).unwrap();
     let content = page_content(&doc);
     assert_eq!(texts(&doc), ["Alpha first row. Alpha next row.", "Mid stays. Changed.", "End stays. End next."], "{content}");
     let alpha = content.find("(Alpha first row.)").expect("the preceding paragraph");
@@ -4782,7 +4803,7 @@ fn adding_a_row_does_not_make_the_next_paragraph_number_mean_charlie() {
 fn a_partial_rewrite_of_the_only_paragraph_stays_one_block() {
     let src = "BT /F1 12 Tf 14.4 TL 1 0 0 1 72 700 Tm (Alpha first row.) Tj T* (Alpha next row.) Tj ET";
     let mut doc = text_page(src);
-    text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.").unwrap();
+    text::laid_out(|| text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.")).unwrap();
     let texts: Vec<_> = text::text_blocks(&doc, 0).unwrap().into_iter().map(|b| b.text).collect();
     assert_eq!(texts, ["One. Alpha next row."], "{texts:?}");
     assert_marker_wraps(&page_content(&doc), "/P BMC", "(One.)", "(Alpha next row.)");
@@ -4803,7 +4824,7 @@ fn a_partial_rewrite_of_the_only_paragraph_stays_one_block() {
 fn a_partial_rewrite_closes_before_the_operator_that_follows_the_paragraph() {
     let src = "BT /F1 12 Tf 14.4 TL 1 0 0 1 72 700 Tm (Alpha first row.) Tj T* (Alpha next row.) Tj ET 0 0 0 RG";
     let mut doc = text_page(src);
-    text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.").unwrap();
+    text::laid_out(|| text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.")).unwrap();
     let doc = reopen(&doc);
     let texts: Vec<_> = text::text_blocks(&doc, 0).unwrap().into_iter().map(|b| b.text).collect();
     assert_eq!(texts, ["One. Alpha next row."], "{texts:?}");
@@ -8131,12 +8152,17 @@ fn a_content_stream_that_does_not_decode_is_never_written_over() {
     doc.set(halopdf_cos::ObjRef::new(5, 0), halopdf_cos::Stream::from_raw(dict, b"0 0 1 rg 0 0 10 10 re f".to_vec()));
     let contents = |doc: &Document| halopdf_model::pages(doc)[0].dict.get(b"Contents").cloned();
     let listed = contents(&doc);
-    let refused = text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.").unwrap_err();
+    let refused = text::laid_out(|| text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.")).unwrap_err();
     assert!(refused.to_string().contains("can't be decoded"), "{refused}");
     assert_eq!(contents(&doc), listed);
+    // Changed where it is, the row needs no close: that stream stays as it is stored.
+    let kept = doc.get(halopdf_cos::ObjRef::new(5, 0)).as_ref().clone();
+    text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.").unwrap();
+    assert_eq!(doc.get(halopdf_cos::ObjRef::new(5, 0)).as_ref(), &kept);
+    assert!(matches!((contents(&doc), &listed), (Some(Object::Array(now)), Some(Object::Array(was))) if now.last() == was.last()));
 
     let mut doc = split_page(src, "");
-    text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.").unwrap();
+    text::laid_out(|| text::replace_block(&mut doc, 0, 0, "One.\nAlpha next row.")).unwrap();
     let texts: Vec<_> = text::text_blocks(&reopen(&doc), 0).unwrap().into_iter().map(|b| b.text).collect();
     assert_eq!(texts, ["One. Alpha next row."]);
 }
@@ -11427,7 +11453,7 @@ fn rewritten_paragraph_is_drawn_after_backgrounds_between_its_rows() {
         assert!(source_fills[row] < shown && source_fills.get(row + 1).is_none_or(|next| shown < *next), "backgrounds must stay interleaved");
     }
     let edited = "SEMINARIO ONLINE\nDalla teoria alla pratica:\ngestire con criterio\nun progetto nuovo";
-    text::rewrite_block(&mut doc, 0, 0, Some(edited), &text::BlockStyle::default()).unwrap();
+    text::laid_out(|| text::rewrite_block(&mut doc, 0, 0, Some(edited), &text::BlockStyle::default())).unwrap();
     let doc = reopen(&doc);
     assert_eq!(text::text_blocks(&doc, 0).unwrap()[0].editor_text, edited);
     let ops = halopdf_content::parse(&page_content_bytes(&doc, 0)).ops;
@@ -11442,7 +11468,7 @@ fn rewritten_paragraph_is_drawn_after_backgrounds_between_its_rows() {
     // and still before kept row 3, preserving reading order.
     let mut doc = text_page(card);
     let partial = "WORKSHOP ONLINE\nDalla teoria alla pratica:\ngestire con criterio\nun progetto complesso";
-    text::rewrite_block(&mut doc, 0, 0, Some(partial), &text::BlockStyle::default()).unwrap();
+    text::laid_out(|| text::rewrite_block(&mut doc, 0, 0, Some(partial), &text::BlockStyle::default())).unwrap();
     let doc = reopen(&doc);
     assert_eq!(text::text_blocks(&doc, 0).unwrap()[0].editor_text, partial);
     let ops = halopdf_content::parse(&page_content_bytes(&doc, 0)).ops;

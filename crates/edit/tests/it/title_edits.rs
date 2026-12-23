@@ -161,6 +161,46 @@ fn a_line_in_a_split_font_can_be_justified() {
     let style = BlockStyle { align: Some(Align::Justify), ..Default::default() };
     rewrite_block(&mut doc, 0, 0, None, &style).unwrap();
     assert_eq!(text_blocks(&doc, 0).unwrap()[0].text, "城市公共图书馆");
+    assert_eq!(shown(&doc), [t("T0", &[1, 2, 3, 4]), t("T1", &[1, 2, 3])], "each in the part of the font it was in");
+}
+
+/// Two rows of a split font, the page turned by `turned`.
+fn two_rows(turned: &str) -> String {
+    format!(
+        "q {turned} cm BT /T0 24 Tf 1 0 0 1 72 700 Tm <01020304> Tj /T1 24 Tf <010203> Tj ET\n\
+         BT /T1 24 Tf 1 0 0 1 72 670 Tm <030201> Tj /T0 24 Tf <04030201> Tj ET Q"
+    )
+}
+
+/// The rewrites that set a paragraph in one style know a split font as one, too: justified, turned,
+/// wrapped or all of it, every character stays in the font, and only one it hasn't got is in another.
+#[test]
+fn a_split_font_is_kept_however_the_paragraph_is_written() {
+    let turned = "0 1 -1 0 760 0";
+    let justified = BlockStyle { align: Some(Align::Justify), ..Default::default() };
+    let narrow = BlockStyle { width: Some(100.0), ..Default::default() };
+    for (cm, style, text) in [
+        ("1 0 0 1 0 0", &justified, "图城市公共图书馆\n馆书图共公市城"),
+        (turned, &justified, "城市公共图书馆\n馆书图共公市城"),
+        (turned, &narrow, "城市公共图书馆\n馆书图共公市城"),
+        (turned, &BlockStyle::default(), "城市图公共图书馆\n馆书图共公市城"),
+    ] {
+        let mut doc = page(&two_rows(cm), &SPLIT);
+        let edit = rewrite_block(&mut doc, 0, 0, Some(text), style).unwrap();
+        assert_eq!(edit.substituted, None, "{cm} {text}");
+        let shown = shown(&doc);
+        assert!(shown.iter().all(|(font, _)| font == "T0" || font == "T1"), "{cm} {text}: {shown:?}");
+        let count = |of: &str| shown.iter().filter(|(font, _)| font == of).map(|(_, bytes)| bytes.len()).sum::<usize>();
+        let of = |chars: &str| text.chars().filter(|c| chars.contains(*c)).count();
+        assert_eq!((count("T0"), count("T1")), (of("城市公共"), of("图书馆")), "{cm} {text}: {shown:?}");
+
+        // A character the font hasn't got takes no other with it.
+        let mut doc = page(&two_rows(cm), &SPLIT);
+        let edit = rewrite_block(&mut doc, 0, 0, Some(&text.replacen('书', "B", 1)), style).unwrap();
+        assert!(edit.substituted.is_some());
+        let shown = self::shown(&doc);
+        assert_eq!(shown.iter().filter(|(font, _)| font != "T0" && font != "T1").map(|(_, b)| b.len()).sum::<usize>(), 1, "{cm} {text}: {shown:?}");
+    }
 }
 
 const TITLE: &str = "BT /F1 18 Tf 1 0 0 1 251.5 700 Tm (Centred title) Tj ET\n";
