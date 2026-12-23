@@ -139,8 +139,8 @@ pub use halopdf_annot::appearance as annot_text;
 pub use halopdf_annot::links::{Highlight as LinkHighlight, LinkAction, LinkItem, LinkStyle, LinkZoom};
 pub use halopdf_annot::{
     AppearanceCache, AttachIcon, BorderShape, CALLOUT_KNEE_LINE, FillMark, LineEnding, Markup, NOTE_SIZE, NewAnnotation, NoteIcon, OverlayFont,
-    OverlayLook, Props as CommentProps, ReviewState, Rgb, Shape, Side as CalloutSide, StampGroup, StampKind, StampShape, Style, callout_attach,
-    callout_knee, callout_side, rect_quad,
+    OverlayLook, Props as CommentProps, ReviewState, Rgb, Shape, Side as CalloutSide, StampGroup, StampKind, StampShape, StampWords, Style,
+    callout_attach, callout_knee, callout_side, rect_quad,
 };
 pub use halopdf_forms::detect;
 pub use halopdf_optimize as optimize;

@@ -18,7 +18,7 @@ use craft::ui::primitives::Draw;
 use craft::ui::sections::Section;
 use craft::ui::text::TextField;
 use egui::Pos2;
-use halopdf_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, Style};
+use halopdf_engine::{Edit, MarkFile, NewAnnotation, Shape, StampGroup, StampKind, StampWords, Style};
 use serde::{Deserialize, Serialize};
 
 use crate::comments::PageMap;
@@ -87,8 +87,8 @@ mod b64 {
 /// Which stamp the Stamp tool places.
 #[derive(Clone, Debug)]
 pub enum StampChoice {
-    /// One of the built-in stamps.
-    Builtin(StampKind),
+    /// One of the built-in stamps, in the language of its words.
+    Builtin(StampKind, StampWords),
     /// A stamp from the user's library.
     Custom(CustomStamp),
 }
@@ -131,7 +131,7 @@ impl<'a> StampTool<'a> {
         press: &'a mut Option<StampPress>,
     ) -> Self {
         let seal = match &choice {
-            StampChoice::Builtin(_) => None,
+            StampChoice::Builtin(..) => None,
             StampChoice::Custom(stamp) => stamp.seal_size(),
         };
         Self { choice, by_line, line, author, map, press, placed: None, seal, left: false }
@@ -162,16 +162,16 @@ impl<'a> StampTool<'a> {
     /// The edit that places the stamp at `user` on `page`.
     fn edit_at(&self, page: usize, user: [f64; 2]) -> Option<Edit> {
         match &self.choice {
-            StampChoice::Builtin(kind) => {
+            StampChoice::Builtin(kind, words) => {
                 let info = self.map.info.pages.get(page)?;
                 // Laid out in view space, so the stamp is upright as the page is shown.
                 let [vx, vy] = info.user_to_view(user[0] as f32, user[1] as f32);
-                let (w, h) = kind.size();
+                let (w, h) = kind.size_in(*words);
                 let a = info.view_to_user((f64::from(vx) - w / 2.0) as f32, (f64::from(vy) - h / 2.0) as f32);
                 let b = info.view_to_user((f64::from(vx) + w / 2.0) as f32, (f64::from(vy) + h / 2.0) as f32);
                 let rect = [f64::from(a[0].min(b[0])), f64::from(a[1].min(b[1])), f64::from(a[0].max(b[0])), f64::from(a[1].max(b[1]))];
                 let by = (kind.group() == StampGroup::Dynamic).then(|| self.by_line.clone());
-                let shape = Shape::Stamp { rect, stamp: *kind, by };
+                let shape = Shape::Stamp { rect, stamp: *kind, by, words: *words };
                 Some(Edit::AddAnnotation(NewAnnotation {
                     page,
                     style: Style::default_for(&shape),
@@ -237,7 +237,7 @@ impl CanvasTool for StampTool<'_> {
         let Some((corners, data)) = cx.pointer.and_then(|pointer| self.ghost(pointer.pos)) else { return };
         let texture = draw.cached_texture(("seal-ghost", crate::seal_ui::picture_key(data)), || match &self.choice {
             StampChoice::Custom(stamp) => stamp.picture().map(|p| crate::seal_ui::color_image(&p)).unwrap_or_default(),
-            StampChoice::Builtin(_) => egui::ColorImage::default(),
+            StampChoice::Builtin(..) => egui::ColorImage::default(),
         });
         let whole = egui::Rect::from_min_max(Pos2::ZERO, egui::pos2(1.0, 1.0));
         draw.faded(GHOST, |draw| draw.texture_quad(corners, texture, whole));
@@ -408,6 +408,12 @@ pub(crate) fn palette_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
 }
 
 impl HaloPdfApp {
+    /// The language of the built-in stamps' words: the one the user chose, else Chinese with the interface in it.
+    pub(crate) fn stamp_words(&self) -> StampWords {
+        let chinese = crate::i18n::Lang::from_pref(&self.language).code() == "zh-hans";
+        if self.english_stamps.map_or(chinese, |english| !english) { StampWords::Chinese } else { StampWords::English }
+    }
+
     /// Create ▸ choose a PDF or an image for a new custom stamp.
     pub(crate) fn pick_stamp_file(&mut self) {
         let request = PickRequest::open("stamp")

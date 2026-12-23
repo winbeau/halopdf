@@ -6,9 +6,8 @@ use std::collections::HashMap;
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
+use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, Sizing};
 use craft::ui::display::Text;
-use craft::ui::layout_components::Row;
 use craft::ui::list::{List, ListRow};
 use craft::ui::runtime::env::Label;
 use craft::ui::runtime::focus::{self, FocusTarget};
@@ -72,10 +71,8 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
         focus::request(ui.ctx(), FocusTarget::Id(field.response.id));
     }
     let before = (find.options.whole_word, find.options.match_case);
-    Row::new().show(ui, |ui, _| {
-        Checkbox::new(Bind::bound(&mut find.options.whole_word)).label(tl!("Whole words only").to_string()).show(ui);
-        Checkbox::new(Bind::bound(&mut find.options.match_case)).label(tl!("Case-sensitive").to_string()).show(ui);
-    });
+    Checkbox::new(Bind::bound(&mut find.options.whole_word)).label(tl!("Whole words only").to_string()).show(ui);
+    Checkbox::new(Bind::bound(&mut find.options.match_case)).label(tl!("Case-sensitive").to_string()).show(ui);
     if before != (find.options.whole_word, find.options.match_case) {
         find.case_query.clear();
     }

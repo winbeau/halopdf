@@ -142,6 +142,8 @@ pub struct Comment {
     pub comment_styles: Option<String>,
     /// JSON text: one entry per tool.
     pub comment_font_sizes: Option<String>,
+    /// Whether the built-in stamps are in English, once the user chose.
+    pub english_stamps: Option<bool>,
 }
 
 impl Comment {
@@ -197,11 +199,16 @@ pub struct Dock {
     /// JSON text: the dock workspace.
     pub dock: Option<String>,
     pub rail_side: Option<String>,
+    /// Which default arrangement the workspace started from: [`Dock::NAVIGATION`]; none in settings of before it.
+    pub arrangement: Option<u32>,
 }
 
 impl Dock {
     /// The table's name in `config.toml`.
     pub const KEY: &'static str = "dock";
+
+    /// The arrangement with the navigation pane at the start of the window and the Tools pane at its end.
+    pub const NAVIGATION: u32 = 2;
 }
 
 /// The recent files, how Home lists them and how many are kept.
@@ -673,7 +680,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
 
     let comment = {
         let r = Reader::new(&root, Comment::KEY, &mut errors);
-        Comment { comment_styles: r.text("comment_styles"), comment_font_sizes: r.text("comment_font_sizes") }
+        Comment { comment_styles: r.text("comment_styles"), comment_font_sizes: r.text("comment_font_sizes"), english_stamps: None }
     };
 
     let signature = {
@@ -709,14 +716,15 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
         let r = Reader::new(&root, Dock::KEY, &mut errors);
         let saved_side = r.text("rail_side").and_then(|t| serde_json::from_str::<String>(&t).ok());
         match r.text("dock") {
-            Some(workspace) => Dock { dock: Some(workspace), rail_side: saved_side },
+            Some(workspace) => Dock { dock: Some(workspace), rail_side: saved_side, arrangement: None },
             // Settings from before the dock keep their panels in `side_panels` or `docking`.
             None => match crate::side_panels::migrate(&Value::Object(root.clone())) {
                 Some(m) => Dock {
                     dock: serde_json::to_string(&m.workspace).ok(),
                     rail_side: serde_json::to_value(m.rail_side).ok().and_then(|v| v.as_str().map(str::to_string)),
+                    arrangement: None,
                 },
-                None => Dock { dock: None, rail_side: saved_side },
+                None => Dock { dock: None, rail_side: saved_side, arrangement: None },
             },
         }
     };

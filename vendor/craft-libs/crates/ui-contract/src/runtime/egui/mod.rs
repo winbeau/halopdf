@@ -37,4 +37,5 @@ pub mod widgets;
 
 pub mod injected;
 pub mod input_filter;
+pub mod line_breaks;
 pub mod screenshot;

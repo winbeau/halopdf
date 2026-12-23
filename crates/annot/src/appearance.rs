@@ -566,7 +566,7 @@ pub fn undrawable_text(d: &Dict) -> Option<(&'static str, char)> {
         b"Line" if !d.contains(b"PCMeasureValue") => ("the line's caption", line_caption(d)?),
         b"Line" | b"PolyLine" | b"Polygon" => ("the measurement label", text(b"PCMeasureValue")?),
         b"Stamp" if matches!(d.get(b"PCStamp"), Some(Object::Bool(true))) || d.contains(b"PCPicture") => {
-            ("the stamp's \"By\" line", text(b"PCByLine")?)
+            return Some(("the stamp's \"By\" line", shaped_text::first_undrawable(&text(b"PCByLine")?)?));
         }
         // Drawn in Helvetica when the redaction is applied: refused when it is marked.
         b"Redact" => ("the redaction's overlay text", text(b"OverlayText")?),
@@ -1338,17 +1338,19 @@ fn draw_stamp(context: &AppearanceContext<'_>, mut drawing: AppearanceDrawing) -
             if tw > w - 4.0 && tw > 0.0 {
                 size *= ((w - 4.0) / tw).max(0.0);
             }
+            let line = symbols::pieces(l, false);
             let tw = text_width(l, size);
             let ty = y0 + (band - size * 0.72) / 2.0;
-            content.extend(format!("BT\n0.2 0.2 0.2 rg\n/Helv {} Tf\n1 0 0 1 {} {} Tm ", n(size), n(x0 + (w - tw) / 2.0), n(ty)).bytes());
-            content.extend(literal(&win_ansi(l)));
-            content.extend_from_slice(b" Tj\nET\n");
             let mut f = Dict::new();
             f.set(b"Type".to_vec(), Object::name("Font"));
             f.set(b"Subtype".to_vec(), Object::name("Type1"));
             f.set(b"BaseFont".to_vec(), Object::name("Helvetica"));
             f.set(b"Encoding".to_vec(), Object::name("WinAnsiEncoding"));
             let mut fonts = Dict::new();
+            let shaped = symbols::shaped_fonts([&line].into_iter(), &mut fonts);
+            content.extend(format!("BT\n0.2 0.2 0.2 rg\n/Helv {} Tf\n", n(size)).bytes());
+            shaped.show_line(&mut content, &line, x0 + (w - tw) / 2.0, ty, size, "Helv", win_ansi, |s| text_width(s, size), &mut None);
+            content.extend_from_slice(b"ET\n");
             fonts.set(b"Helv".to_vec(), Object::Dict(f));
             res.set(b"Font".to_vec(), Object::Dict(fonts));
         }
@@ -1418,7 +1420,11 @@ fn draw_stamp(context: &AppearanceContext<'_>, mut drawing: AppearanceDrawing) -
             let kind = crate::StampKind::from_name(other)?;
             let by = d.get(b"PCByLine").and_then(|o| o.as_string()).map(PdfString::to_text);
             let sign_here = kind.group() == crate::StampGroup::SignHere;
-            return Some(turned(stamp(kind.label(), sign_here, draw, stroke.unwrap_or(kind.color()), by.as_deref(), opacity, res)));
+            // Its label in another language, unless this build lacks a face for it.
+            let text = d.get(b"PCStampText").and_then(Object::as_string).map(PdfString::to_text);
+            let text = text.filter(|text| !text.is_empty() && text.chars().count() <= 40 && shaped_text::first_undrawable(text).is_none());
+            let label = text.as_deref().unwrap_or(kind.label());
+            return Some(turned(stamp(label, sign_here, draw, stroke.unwrap_or(kind.color()), by.as_deref(), opacity, res)));
         }
     }
     if turn != 0 {

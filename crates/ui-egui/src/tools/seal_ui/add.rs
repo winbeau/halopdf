@@ -53,6 +53,11 @@ pub(crate) struct Adding {
     sized: bool,
 }
 
+/// Whether a lifted seal of this many pixels is too coarse to print well: under 180 dots an inch at 42 mm.
+fn coarse(width: u32, height: u32) -> bool {
+    width.max(height) < 300
+}
+
 fn said(error: CutoutError) -> String {
     match error {
         CutoutError::Size => tl!("The picture is empty or too large.").to_string(),
@@ -240,6 +245,9 @@ impl Adding {
         let mut notes: Vec<Label> = vec![crate::i18n::fmt(tl!("Printed size: {size}"), &[("size", &super::size_text(width, height))]).into()];
         if self.ready.as_ref().is_some_and(|r| r.was_clear()) {
             notes.push(tl!("The picture has no paper: it is used as it is.").into());
+        }
+        if wanted.is_some() && !self.ready.as_ref().is_some_and(|r| r.was_clear()) && coarse(picture.width(), picture.height()) {
+            notes.push(tl!("The seal is small in this picture and its lines may have gaps. A clear photo taken closer gives a better one.").into());
         }
         dialog.set_notes(notes);
         if self.shown != at {

@@ -1431,8 +1431,12 @@ fn author_subject_and_note_icon_change() {
 #[test]
 fn stamps_draw_their_label_and_by_line() {
     let mut doc = fixture();
-    let shape =
-        Shape::Stamp { rect: [100.0, 100.0, 260.0, 142.0], stamp: StampKind::DynApproved, by: Some("By Ada at 2:14 pm, Oct 02, 2026".into()) };
+    let shape = Shape::Stamp {
+        rect: [100.0, 100.0, 260.0, 142.0],
+        stamp: StampKind::DynApproved,
+        by: Some("By Ada at 2:14 pm, Oct 02, 2026".into()),
+        words: Default::default(),
+    };
     let i = add_annotation(
         &mut doc,
         &NewAnnotation { page: 0, style: Style::default_for(&shape), shape, contents: String::new(), author: "Ada".into() },
@@ -1443,7 +1447,7 @@ fn stamps_draw_their_label_and_by_line() {
     assert_eq!((s.subtype.as_str(), s.index), ("Stamp", i));
     let ap = ap_content(&doc, &list(&doc, 0)[i]);
     assert!(ap.contains("(APPROVED) Tj") && ap.contains("(By Ada at 2:14 pm, Oct 02, 2026) Tj") && ap.contains("/HelvB"), "{ap}");
-    let sign = Shape::Stamp { rect: [100.0, 300.0, 220.0, 330.0], stamp: StampKind::SignHere, by: None };
+    let sign = Shape::Stamp { rect: [100.0, 300.0, 220.0, 330.0], stamp: StampKind::SignHere, by: None, words: Default::default() };
     let j = add_annotation(
         &mut doc,
         &NewAnnotation { page: 0, style: Style::default_for(&sign), shape: sign, contents: String::new(), author: "Ada".into() },
@@ -2991,6 +2995,7 @@ fn comment_text_the_standard_fonts_cannot_draw_is_kept_and_marked() {
         rect: [100.0, 100.0, 260.0, 142.0],
         stamp: StampKind::DynApproved,
         by: Some("By \u{fdd2}\u{fdd3} at 2:14 pm, Oct 02, 2026".into()),
+        words: Default::default(),
     };
     let s = add_annotation(
         &mut doc,
@@ -6054,6 +6059,45 @@ fn a_stamp_turns_and_grows_about_its_centre() {
     assert_shape(&doc, 100.0, 50.0, 0.0);
     let back = rect_of_first(&doc);
     assert!(back.iter().zip([100.0, 100.0, 200.0, 150.0]).all(|(a, b)| (a - b).abs() < 0.01), "turned back it is where it was: {back:?}");
+}
+
+/// A stamp in Chinese carries its glyphs, in its label and in the line under it, and keeps its words when it is drawn again.
+/// Its name stays the standard one, which other programs know.
+#[test]
+fn a_chinese_stamp_carries_its_glyphs() {
+    if halopdf_fonts::shaped_text::first_undrawable("已批准张三").is_some() {
+        return; // A build without a Chinese face.
+    }
+    let mut doc = page_with_picture_stamp(0, [10.0, 10.0, 20.0, 20.0]);
+    let shape = Shape::Stamp {
+        rect: [100.0, 100.0, 260.0, 142.0],
+        stamp: StampKind::DynApproved,
+        by: Some("张三 2026年12月23日".into()),
+        words: StampWords::Chinese,
+    };
+    let new = NewAnnotation { page: 0, style: Style::default_for(&shape), shape, contents: String::new(), author: "张三".into() };
+    let index = add_annotation(&mut doc, &new, &meta("zh")).unwrap();
+    let look = |doc: &Document| {
+        let page = page_refs(doc).unwrap()[0];
+        let d = doc.resolve(&annots(doc, page)[index]).as_dict().unwrap().clone();
+        assert_eq!(halopdf_fonts::undrawn_mark(&d), None, "nothing shows as ?");
+        let ap = doc.resolve(d.get(b"AP").unwrap()).as_dict().unwrap().reference(b"N").unwrap();
+        let Object::Stream(form) = doc.get(ap).as_ref().clone() else { panic!("a form") };
+        let fonts = doc.dict(form.dict.get(b"Resources").unwrap()).unwrap();
+        let fonts = doc.dict(fonts.get(b"Font").unwrap()).unwrap();
+        let type3 = fonts.iter().filter(|(_, font)| doc.dict(font).unwrap().name(b"Subtype") == Some(b"Type3")).count();
+        assert!(type3 > 0, "its glyphs are in the file");
+        let text = String::from_utf8_lossy(&form.decoded().unwrap()).into_owned();
+        assert!(text.contains("/PCSt") && !text.contains("(?"), "{text}");
+        text
+    };
+    assert!(StampKind::Approved.size_in(StampWords::Chinese).0 < StampKind::Approved.size().0);
+    let first = look(&doc);
+    // Restyled it is drawn again, in the same words.
+    set_style(&mut doc, 0, index, &StyleChange { color: Some([0.0, 0.0, 1.0]), ..StyleChange::default() }, &meta("again")).unwrap();
+    let again = look(&doc);
+    assert_eq!(first.matches(" Tj").count(), again.matches(" Tj").count());
+    assert_ne!(first, again, "in another colour");
 }
 
 /// Changing a turned stamp's opacity draws it again: it stays turned, and as large as its box was made since.

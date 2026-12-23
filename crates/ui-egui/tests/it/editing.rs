@@ -5040,17 +5040,30 @@ fn default_page_context_menu_when_not_in_edit_mode() {
     let in_menu = |h: &Harness<'static, HaloPdfApp>, label: &str| {
         h.get_all_by_label(label).last().unwrap_or_else(|| panic!("the page menu has {label}"));
     };
-    in_menu(&h, "Rotate view counterclockwise");
     in_menu(&h, "Print");
-    in_menu(&h, "Select Tool");
-    in_menu(&h, "Hand Tool");
-    in_menu(&h, "Marquee Zoom");
 
     for item in ["Add bookmark", "Take a snapshot", "Edit this PDF", "Delete page", "Export this PDF", "Find text or tools", "Document properties…"]
     {
         assert!(menu_row(&h, item), "the page menu offers {item}");
     }
-    assert!(menu_row(&h, "Rotate view clockwise"));
+    // The clipboard comes first and the properties last, as in Word; Cut has nothing to cut, and keeps its place.
+    let rows: Vec<String> = {
+        use egui_kittest::kittest::NodeT as _;
+        let mut rows: Vec<_> = h.query_all_by_role(Role::MenuItem).filter_map(|n| Some((n.rect(), n.accesskit_node().label()?))).collect();
+        let last = rows.iter().find(|(_, label)| label == "Document properties…").expect("the properties").0;
+        rows.retain(|(rect, _)| (rect.left() - last.left()).abs() < 1.0);
+        rows.sort_by(|a, b| a.0.top().total_cmp(&b.0.top()));
+        rows.into_iter().map(|(_, label)| label).collect()
+    };
+    assert_eq!(rows[..3], ["Cut", "Copy", "Paste"]);
+    assert_eq!(rows.last().map(String::as_str), Some("Document properties…"));
+    assert!(h.query_by(|n| n.role() == Role::MenuItem && n.label().as_deref() == Some("Cut") && n.is_disabled()).is_some());
+    // The ways to look at the page are in a menu of their own.
+    h.get_by_role_and_label(Role::MenuItem, "View").click();
+    h.run_steps(4);
+    for item in ["Rotate view counterclockwise", "Rotate view clockwise", "Select Tool", "Hand Tool", "Marquee Zoom"] {
+        assert!(menu_row(&h, item), "View offers {item}");
+    }
     assert!(h.query_all_by_label("Add comment").next().is_some());
     assert!(h.query_all_by_label("Add text").next().is_some());
     assert!(h.query_all_by_label("Add image").next().is_some());
@@ -5110,8 +5123,7 @@ fn page_context_menu_items_disabled_on_protected_pdf() {
     assert!(is_disabled(&mut h, "Add bookmark"), "Add bookmark should be disabled");
 
     // View-only items should still be enabled
-    assert!(!is_disabled(&mut h, "Select Tool"));
-    assert!(!is_disabled(&mut h, "Hand Tool"));
+    assert!(!is_disabled(&mut h, "View"));
     assert!(!is_disabled(&mut h, "Find text or tools"));
 }
 
@@ -8236,7 +8248,7 @@ fn a_right_click_on_the_next_page_leaves_crop_mode() {
     let on_two = page_at(&h, 1, 100.0, 40.0);
     right_click_at(&mut h, on_two);
     assert!(h.state().views[0].session.image_selection.is_none(), "crop mode ends");
-    assert!(h.query_by_label("Marquee Zoom").is_some(), "the page's menu opens");
+    assert!(h.query_by_label("Take a snapshot").is_some(), "the page's menu opens");
 }
 
 /// With Add text, a click on another paragraph keeps both what was typed in the open paragraph and

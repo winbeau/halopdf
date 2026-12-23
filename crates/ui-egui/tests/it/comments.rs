@@ -3434,8 +3434,8 @@ fn a_closed_comments_panel_stays_closed_when_picking_comment_tools() {
     assert!(h.execute("comment.highlight"));
     h.run_steps(2);
     assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments), "Acrobat opens Comments with the tools");
-    // In IconicMode::Rail clicking the active Comments rail button toggles the panel closed.
-    h.get_by_role_and_label(Role::Button, "Comments").click();
+    // The status bar's button closes the navigation pane.
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(2);
     assert_eq!(crate::ui::right(h.state()), None);
     for tool in ["select", "comment.underline", "comment.note", "comment.highlight"] {
@@ -3450,8 +3450,8 @@ fn a_closed_comments_panel_stays_closed_when_picking_comment_tools() {
     let mut again = crate::support::apps::new_app();
     again.apply_settings(&h.state().settings_snapshot());
     assert!(again.comments_panel_closed, "the choice survives a restart");
-    // Opening it again from the rail lets the tools open it once more.
-    h.get_by_role_and_label(Role::Button, "Comments").click();
+    // Opening it again lets the tools open it once more.
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(2);
     assert_eq!(crate::ui::right(h.state()), Some(RightPanel::Comments));
     assert!(!h.state().comments_panel_closed);

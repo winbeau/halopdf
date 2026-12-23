@@ -1,22 +1,19 @@
 use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection};
-use craft::theme::{
-    Variant,
-    variant::{Emphasis, Tone},
-};
 use craft::ui::buttons::Button;
 use craft::ui::choice::{Checkbox, Segmented};
 use craft::ui::contract::{
     ActivateOn, Bind, CollectionEvent, Entry, Outcome as _, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _,
     Sizing, clicked,
 };
-use craft::ui::display::Badge;
+use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::Stack;
 use craft::ui::list::{HueTarget, List, ListRow, RowEvent, RowInk, TrailingFace, TrailingPart};
 use craft::ui::primitives::IconSpec;
+use craft::ui::sections::Section;
 use craft::ui::style::DataColor;
 use egui::Color32;
 
-use super::edit::{actions_menu, edit_panel, stamp_palette};
+use super::edit::{edit_panel, stamp_palette};
 use super::{Availability, HaloPdfApp, LeftPanel, TOOL_GROUPS, ToolGroup, ToolItem, catalog};
 
 const COLLAPSED_TOOLS: usize = 14;
@@ -53,15 +50,9 @@ pub(super) fn data_hue(g: &ToolGroup) -> DataColor {
     DataColor::new(Color32::from_rgb(g.hue[0], g.hue[1], g.hue[2]))
 }
 
-/// One line of text in the body: a section heading, or a quiet note. It takes its line's height, so the controls
-/// and the list after it keep the panel's room.
-pub(super) fn caption_row(ui: &mut egui::Ui, text: &str, heading: bool) {
-    let label = text.to_owned();
-    let list = List::<usize>::new(label.clone()).sizing(Sizing::Content).natural_height(true);
-    list.selection(Bind::given(Selection::default())).show_items(ui, &Rows(1), &mut |_, _| {
-        let row = ListRow::new(label.clone());
-        if heading { row.heading().ink(RowInk::Dimmed) } else { row.ink(RowInk::Muted) }
-    });
+/// A quiet note in the body.
+pub(super) fn note(ui: &mut egui::Ui, text: impl Into<craft::ui::runtime::env::Label>) {
+    Text::new(text).shade(Shade::Muted).show(ui);
 }
 
 pub fn left_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
@@ -92,12 +83,11 @@ fn tool_row(g: &'static ToolGroup, pinned: bool) -> ListRow<'static> {
     let pin_name = if pinned { tl!("Unpin from Home") } else { tl!("Pin to Home") }.to_owned();
     let face = TrailingFace::Icon(IconSpec::svg(IconId::new("pin")));
     row = if pinned { row.trailing_part(PIN, face, pin_name) } else { row.trailing_part_revealed(PIN, face, pin_name) };
-    let tip = match g.availability {
-        Availability::Ready => tl!("Available").to_string(),
-        Availability::Planned(m) => format!("{} {m} — {}", tl!("Planned for milestone"), tl!("open to see what it will include")),
-        Availability::Provider => tl!("Optional: needs an AI provider you configure").into(),
-    };
-    row.tooltip(tip)
+    match g.availability {
+        // A group holds what works beside what is still to come; its rows tell which is which.
+        Availability::Ready | Availability::Planned(_) => row,
+        Availability::Provider => row.tooltip(tl!("Optional: needs an AI provider you configure")),
+    }
 }
 
 fn visible_tools(expanded: bool) -> &'static [ToolGroup] {
@@ -162,27 +152,31 @@ fn all_tools_body(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     }
 }
 
-/// A line of a tool's detail list.
-#[derive(Clone, Copy)]
-enum Line {
-    Heading(&'static str),
-    Item(&'static ToolItem),
+/// One row of a tool's pane: its icon and name, over the whole width of the pane. What can't be used now is grey, and says why
+/// under the pointer; `menu` shows the arrow of a row that opens a menu.
+pub(super) fn item_row(app: &HaloPdfApp, item: &ToolItem, menu: bool) -> ListRow<'static> {
+    let mut row = ListRow::new(tl!(item.label).to_owned()).icon(IconSpec::svg(IconId::new(item.icon))).sizing(Sizing::FillWidth);
+    if menu {
+        row = row.trailing_icon(IconSpec::svg(IconId::new("fluent-chevron-down")), tl!("Options"));
+    }
+    match app.why_not(item) {
+        Some(why) => row.ink(RowInk::Dimmed).tooltip(why),
+        None => match crate::chrome::ribbon::sentence(item.command) {
+            Some(about) => row.tooltip(about),
+            None => row,
+        },
+    }
 }
 
-/// One item row: its icon, label and the availability chip.
-fn item_row(g: &'static ToolGroup, item: &'static ToolItem) -> ListRow<'static> {
-    let ready = item.availability == Availability::Ready;
-    let chip = match item.availability {
-        Availability::Ready => tl!("Ready"),
-        Availability::Planned(m) => m,
-        Availability::Provider => "AI",
-    };
-    let badge = Badge::new(tl!(chip).to_owned()).variant(Variant::look(Emphasis::Soft, if ready { Tone::Good } else { Tone::Neutral }));
-    let row = ListRow::new(tl!(item.label).to_owned()).icon(IconSpec::svg(IconId::new(item.icon))).trailing_field(badge, |_| {});
-    if ready {
-        row.hue(data_hue(g), HueTarget::Icon).tooltip(format!("{} — {}", tl!(item.label), item.command))
-    } else {
-        row.ink(RowInk::Dimmed).tooltip(tl!("Planned").to_owned())
+impl HaloPdfApp {
+    /// Why the tool `item` can't be used now; `None` when it can. With no document open a tool asks for one first.
+    fn why_not(&self, item: &ToolItem) -> Option<String> {
+        match (halopdf_engine::commands::command(item.command), item.availability) {
+            (Some(spec), _) if self.active.is_some() && item.actions.is_empty() && !self.command_enabled(spec) => Some(self.disabled_reason(spec)),
+            (Some(_), _) | (None, Availability::Ready) => None,
+            (None, Availability::Planned(_)) => Some(tl!("Not available yet").into()),
+            (None, Availability::Provider) => Some(tl!("Optional: needs an AI provider you configure").into()),
+        }
     }
 }
 
@@ -192,9 +186,6 @@ fn tool_detail(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static ToolGroup) {
     if g.id == "edit" {
         edit_panel(app, ui, g);
         return;
-    }
-    if let Availability::Planned(m) = g.availability {
-        caption_row(ui, &format!("{} {m}. {}", tl!("Coming in milestone"), tl!("Items marked Ready work today.")), false);
     }
     if g.id == "measure" {
         crate::measure_ui::panel(app, ui);
@@ -225,58 +216,43 @@ fn tool_detail(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static ToolGroup) {
         }
     }
     let mut run = None;
-    let mut lines = Vec::new();
-    for s in g.sections {
-        lines.push(Line::Heading(s.title));
-        for item in s.items {
-            if g.id == "fill_sign" && (item.command.starts_with("sign.fill.signature") || item.command.starts_with("sign.fill.initials")) {
+    Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| {
+        for (at, s) in g.sections.iter().enumerate() {
+            let own = |item: &ToolItem| {
+                g.id != "fill_sign" || !(item.command.starts_with("sign.fill.signature") || item.command.starts_with("sign.fill.initials"))
+            };
+            let items: Vec<&'static ToolItem> = s.items.iter().filter(|item| own(item)).collect();
+            if items.is_empty() {
                 continue;
             }
-            lines.push(Line::Item(item));
+            let section = Section::fixed(tl!(s.title));
+            let section = if at == 0 { section.quiet_header() } else { section };
+            section.show(ui, |ui, _| {
+                let out = List::<usize>::new(tl!(s.title))
+                    .id(ui.scope_id().with(s.title))
+                    .natural_height(true)
+                    .select(SelectMode::Single)
+                    .activate(ActivateOn::Click)
+                    .selection(Bind::given(Selection::default()))
+                    .show_items(ui, &Rows(items.len()), &mut |at, _| items.get(*at).map_or_else(ListRow::spacer, |item| item_row(app, item, false)));
+                for event in out.events {
+                    if let CollectionEvent::Activate(at) = event {
+                        run = items.get(at).map(|item| item.command).or(run);
+                    }
+                }
+            });
         }
-    }
-    let mut list = List::<usize>::new(tl!(g.label).to_owned());
-    if g.id == "fill_sign" {
-        list = list.sizing(Sizing::Content).natural_height(true);
-    }
-    let out = list.select(SelectMode::Single).activate(ActivateOn::Click).selection(Bind::given(Selection::default())).show_items(
-        ui,
-        &Rows(lines.len()),
-        &mut |at, _| match lines.get(*at) {
-            Some(Line::Heading(title)) => ListRow::new(tl!(title).to_owned()).heading().ink(RowInk::Dimmed),
-            Some(Line::Item(item)) => item_row(g, item),
-            None => ListRow::spacer(),
-        },
-    );
-    let opener = out.response.clone();
-    let mut menu = None;
-    for event in out.events {
-        if let CollectionEvent::Activate(at) = event
-            && let Some(Line::Item(item)) = lines.get(at)
-        {
-            if item.actions.is_empty() {
-                run = Some(item.command);
-            } else {
-                menu = Some(*item);
-            }
+        if g.id == "fill_sign" {
+            Section::fixed(tl!("Sign yourself")).show(ui, |ui, _| {
+                if let Some(cmd) = crate::fill_sign::signature_entries(ui, app) {
+                    run = Some(cmd);
+                }
+            });
+            // Where the signing happens, not only in Preferences, and once: not also in the Sign
+            // menu over the page, where it was easy to miss (#2149).
+            Checkbox::new(Bind::bound(&mut app.flatten_fill_sign_on_save)).label(tl!("Lock into the page when saving").to_owned()).show(ui);
         }
-    }
-    // An entry with further commands opens a menu from its row.
-    // PLAN: assumed actions_menu(app, ui, opener: &Response, item: &'static ToolItem) -> Option<&'static str> (pdf-edit-w6); it keeps its own open state.
-    if let Some(item) = menu
-        && let Some(cmd) = actions_menu(app, ui, &opener, item)
-    {
-        run = Some(cmd);
-    }
-    if g.id == "fill_sign" {
-        caption_row(ui, tl!("Sign yourself"), true);
-        if let Some(cmd) = crate::fill_sign::signature_entries(ui, app) {
-            run = Some(cmd);
-        }
-        // Where the signing happens, not only in Preferences, and once: not also in the Sign
-        // menu over the page, where it was easy to miss (#2149).
-        Checkbox::new(Bind::bound(&mut app.flatten_fill_sign_on_save)).label(tl!("Lock into the page when saving").to_owned()).show(ui);
-    }
+    });
     if let Some(cmd) = run {
         app.run_command(ui.ctx(), cmd);
     }
@@ -295,11 +271,7 @@ pub(crate) fn footer(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     }
     let marks = app.active_ids().and_then(|(_, id)| app.session.get(id)).map_or(0, |d| d.redaction_marks());
     if marks > 0 {
-        caption_row(
-            ui,
-            &if marks == 1 { crate::i18n::fmt(tl!("1 mark"), &[]) } else { crate::i18n::fmt(tl!("{n} marks"), &[("n", &marks.to_string())]) },
-            false,
-        );
+        note(ui, if marks == 1 { crate::i18n::fmt(tl!("1 mark"), &[]) } else { crate::i18n::fmt(tl!("{n} marks"), &[("n", &marks.to_string())]) });
     }
     let mut run = None;
     if Button::new(tl!("Clear all").to_owned()).enabled(marks > 0).show(ui).clicked() {

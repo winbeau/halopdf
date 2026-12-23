@@ -27,6 +27,8 @@ use serde_json::{Value, json};
 
 use crate::{HaloPdfApp, LeftPanel, Mode, RightPanel};
 
+mod navigation;
+
 /// Deepest split tree the old layout migration walks; the old renderer allowed far fewer.
 const MAX_DEPTH: usize = 32;
 
@@ -64,20 +66,22 @@ pub enum PanelId {
     Compare,
 }
 
-/// The side panels, in the order the rail lists them.
+/// The panels of the navigation pane, in the order it lists them: the first [`IN_VIEW`] stand at its top, the others in the
+/// menu after them.
 const SIDE: [PanelId; 11] = [
-    PanelId::Comments,
-    PanelId::Bookmarks,
     PanelId::Pages,
-    PanelId::Fields,
+    PanelId::Bookmarks,
+    PanelId::Comments,
+    PanelId::Search,
     PanelId::Layers,
     PanelId::Attachments,
     PanelId::Signatures,
+    PanelId::Fields,
     PanelId::Accessibility,
     PanelId::Tags,
-    PanelId::Search,
     PanelId::Compare,
 ];
+const IN_VIEW: usize = 4;
 
 impl PanelId {
     /// The name the panel option and the panel's toggle command use.
@@ -176,24 +180,29 @@ pub(crate) const TOOLS_WIDTH: f32 = 288.0;
 /// The least width of a pane: the back button, a few letters of the title, its count and three buttons fit its title row,
 /// and a tool's name its lists.
 const PANE_LEAST: f32 = 200.0;
-/// How far past the Tools pane the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
+/// The navigation pane's width until the user drags its edge.
+const NAVIGATION_WIDTH: f32 = 288.0;
+/// How far into the page area the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
 /// and was 46 points wide, so its page-side edge was 60 points into the page area (which starts 3 points past the pane,
 /// after the splitter); the rail is 52 points wide, so it starts 10 points past the pane to end just inside that edge
 /// and leave the page's margin beyond it to the page.
 const TOOLBAR_INSET: f32 = 10.0;
+/// A toolbar that starts this far into the page area or less stands in its margin, and moves with the area's edge.
+const TOOLBAR_MARGIN: f32 = 40.0;
 
-/// The arrangement of a new install: Tools at the start edge, the side-panel rail at the window edge,
-/// and the toolbar floating at the start of the page area. The side panels form one collapsed group.
+/// The arrangement of a new install, as Word for Mac's: the navigation pane at the window's start edge, whose panels are one
+/// collapsed group, the Tools pane at the end edge, and the toolbar floating at the start of the page area. With the
+/// navigation pane on the other side the Tools pane changes sides too.
 pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
     let single = |panel| Column::new(vec![Group::new(vec![panel], 0)]);
     // The rail is one tool column wide: its column keeps the toolbar's grid, never the theme's column width.
     // The Tools pane opens at `TOOLS_WIDTH`, not the theme's column width.
     let (tools, toolbar) = (single(PanelId::Tools).with_width(TOOLS_WIDTH), single(PanelId::Toolbar).with_steps(1));
-    let side = Column::new(vec![Group::new(SIDE.to_vec(), 0)]).with_iconic(true);
-    let (start, end) = if rail_edge(rail_side) == DockEdge::Start { (vec![side, tools], Vec::new()) } else { (vec![tools], vec![side]) };
+    let side = Column::new(vec![Group::new(SIDE.to_vec(), 0)]).with_iconic(true).with_width(NAVIGATION_WIDTH);
+    let (start, end) = if rail_edge(rail_side) == DockEdge::Start { (vec![side], vec![tools]) } else { (vec![tools], vec![side]) };
     let page = Node::split(Axis::X, SplitSize::Ratio(PAGE_SHARE), Node::tabs(vec![PanelId::Document], 0), Node::dock(DockEdge::End, end));
     let root = Node::split(Axis::X, SplitSize::Ratio(START_SHARE), Node::dock(DockEdge::Start, start), page);
-    let rect = egui::Rect::from_min_size(egui::pos2(TOOLS_WIDTH + TOOLBAR_INSET, 14.0), egui::vec2(48.0, 400.0));
+    let rect = egui::Rect::from_min_size(egui::pos2(TOOLBAR_INSET, 14.0), egui::vec2(48.0, 400.0));
     let floating = Floating::new(1, toolbar, rect);
     let mut workspace = Workspace::new(Layout::new(Some(root), vec![floating]));
     // Office Fluent Ribbon puts primary tools in the top Ribbon, so keep the Acrobat left Tools
@@ -203,24 +212,31 @@ pub fn default_workspace(rail_side: DockSide) -> Workspace<PanelId> {
     workspace
 }
 
-/// The floating quick toolbar sits in the left margin of the page area, as production's does. The page area starts where
-/// the Tools pane ends, so the toolbar moves by the pane's width when the pane closes and opens, and stays clear of the
-/// page text. A toolbar the user has dragged elsewhere (not in the strip the pane's edge defines) stays where it is.
+/// How wide the panes open at the window's start edge are together: where the page area starts.
+fn start_room(app: &HaloPdfApp) -> f32 {
+    let shown = |column: &&Column<PanelId>| column.panels().any(|panel| app.dock.layout().panel_state(panel) == PanelState::Front);
+    let width = |column: &Column<PanelId>| column.width.unwrap_or(app.default_tools_width);
+    dock_columns(&app.dock, DockEdge::Start).iter().filter(shown).map(width).sum()
+}
+
+/// The floating quick toolbar sits in the left margin of the page area, as production's does. The page area starts where the
+/// panes at the window's start end, so the toolbar moves with their edge when one opens, closes or grows, and stays clear of
+/// the page text. A toolbar the user has dragged elsewhere stays where it is, unless a pane opens over it.
 fn keep_toolbar_in_the_margin(app: &mut HaloPdfApp) {
-    let open = app.dock.layout().contains(&PanelId::Tools);
-    if open == app.toolbar_tools_open {
+    let Some(rect) = toolbar_rect(&app.dock) else {
+        app.toolbar_room = 0.0;
+        return;
+    };
+    let room = start_room(app);
+    let before = std::mem::replace(&mut app.toolbar_room, room);
+    let x = rect.min.x;
+    let covered = room > before && x < room;
+    if (room - before).abs() < 0.5 || !(covered || (0.0..=TOOLBAR_MARGIN).contains(&(x - before))) {
         return;
     }
-    app.toolbar_tools_open = open;
-    let Some(rect) = toolbar_rect(&app.dock) else { return };
-    let x = rect.min.x;
-    let target = if open {
-        (x < app.default_tools_width).then_some(x + app.default_tools_width)
-    } else {
-        (x >= app.default_tools_width).then_some((x - app.default_tools_width).max(0.0))
-    };
-    if let Some(x) = target.filter(|x| x.is_finite()) {
-        move_toolbar(app, rect.translate(egui::vec2(x - rect.min.x, 0.0)));
+    let to = x + room - before;
+    if to.is_finite() {
+        move_toolbar(app, rect.translate(egui::vec2(to - x, 0.0)));
     }
 }
 
@@ -254,12 +270,6 @@ fn fit_tools_to_window(app: &mut HaloPdfApp, ui: &Ui) {
     }
     if Arc::make_mut(&mut app.dock).apply(Action::resize_column(PanelId::Tools, width), false, permissions).is_ok() {
         app.default_tools_width = width;
-        if app.toolbar_tools_open
-            && let Some(rect) = toolbar_rect(&app.dock)
-            && (rect.left() - previous - TOOLBAR_INSET).abs() <= 1.0
-        {
-            move_toolbar(app, rect.translate(egui::vec2(width - previous, 0.0)));
-        }
     }
 }
 
@@ -301,6 +311,54 @@ fn dock_columns(workspace: &Workspace<PanelId>, edge: DockEdge) -> &[Column<Pane
         }
     }
     &[]
+}
+
+/// `saved`, an arrangement of before the navigation pane, as it is now: the side panels, which were at the end edge, are the
+/// navigation pane at the start edge, and the Tools pane, which was there, is at the end edge. What was open stays open, and
+/// as wide. `None` for one the user arranged otherwise, which stays as it is.
+pub(crate) fn with_navigation(saved: &Workspace<PanelId>) -> Option<Workspace<PanelId>> {
+    let column = |edge, panel: PanelId| dock_columns(saved, edge).iter().find(|column| column.panels().any(|p| *p == panel));
+    let side = column(DockEdge::End, PanelId::Pages)?;
+    if side.panels().count() != SIDE.len() || !SIDE.iter().all(|panel| side.panels().any(|p| p == panel)) {
+        return None;
+    }
+    let open = |panel| saved.layout().contains(&panel);
+    let (tools, toolbar) = (column(DockEdge::Start, PanelId::Tools), toolbar_rect(saved));
+    if open(PanelId::Tools) != tools.is_some() || open(PanelId::Toolbar) != toolbar.is_some() {
+        return None;
+    }
+    let mut next = default_workspace(DockSide::Start);
+    let front = side.groups.first().and_then(|group| group.panels.get(group.active)).copied();
+    if let Some(front) = front {
+        set_shown(&mut next, front, true).ok()?;
+        if let Some(width) = side.width {
+            next.apply(Action::resize_column(front, width), false, permissions).ok()?;
+        }
+        if open_side(saved).is_none() {
+            set_shown(&mut next, front, false).ok()?;
+        }
+    }
+    if let Some(tools) = tools {
+        next.set_visible(PanelId::Tools, true, None, false, permissions).ok()?;
+        if let Some(width) = tools.width {
+            next.apply(Action::resize_column(PanelId::Tools, width), false, permissions).ok()?;
+        }
+    }
+    if let Some(rect) = toolbar {
+        next.set_visible(PanelId::Toolbar, true, None, false, permissions).ok()?;
+        let room = tools.map_or(0.0, |tools| tools.width.unwrap_or(TOOLS_WIDTH));
+        let at = rect.translate(egui::vec2(-room.min(rect.min.x), 0.0));
+        next.apply(Action::move_floating(PanelId::Toolbar, at), false, permissions).ok()?;
+    }
+    Some(next)
+}
+
+/// The panel in front of the navigation pane, also while it is closed: the one it opens with.
+pub(crate) fn front_of(workspace: &Workspace<PanelId>) -> Option<RightPanel> {
+    let columns = [DockEdge::Start, DockEdge::End].into_iter().flat_map(|edge| dock_columns(workspace, edge));
+    let mut groups = columns.flat_map(|column| &column.groups);
+    let group = groups.find(|group| group.panels.contains(&PanelId::Pages))?;
+    group.panels.get(group.active).and_then(|panel| panel.side())
 }
 
 /// Where a column moved to the `edge` dock goes: a dock holding columns takes it as a new column of its own (a new
@@ -496,6 +554,7 @@ impl DockPanels<PanelId> for Panels<'_> {
             PanelId::Toolbar | PanelId::Document => {}
             side => {
                 if let Some(side) = side.side() {
+                    navigation::switch(self.app, ui, side);
                     super::right::panel_body(self.app, ui, cx, side);
                 }
             }
@@ -787,17 +846,25 @@ pub(crate) fn set_rail_side(app: &mut HaloPdfApp, side: DockSide) -> Result<(), 
     Ok(())
 }
 
-/// Whether the tools panel is docked at the end edge; `false` at the start edge and while it is closed.
+/// Whether the tools panel is docked at the end edge, or would open there.
 pub(crate) fn tools_on_right(app: &HaloPdfApp) -> bool {
-    edge_of(&app.dock, PanelId::Tools) == Some(DockEdge::End)
+    if app.dock.layout().contains(&PanelId::Tools) {
+        return edge_of(&app.dock, PanelId::Tools) == Some(DockEdge::End);
+    }
+    let mut opened = Workspace::clone(&app.dock);
+    opened.set_visible(PanelId::Tools, true, None, false, permissions).is_ok() && edge_of(&opened, PanelId::Tools) == Some(DockEdge::End)
 }
 
-/// Docks the tools panel at the end (`on_right`) or the start edge. A closed panel has no edge to move: it stays closed.
+/// Docks the tools panel at the end (`on_right`) or the start edge. A closed one stays closed, and opens there.
 pub(crate) fn set_tools_on_right(app: &mut HaloPdfApp, on_right: bool) -> Result<(), String> {
-    if !app.dock.layout().contains(&PanelId::Tools) {
+    if tools_on_right(app) == on_right {
         return Ok(());
     }
-    move_to_edge(app, PanelId::Tools, if on_right { DockEdge::End } else { DockEdge::Start })
+    let open = app.dock.layout().contains(&PanelId::Tools);
+    show_panel(app, PanelId::Tools, true)?;
+    let moved = move_to_edge(app, PanelId::Tools, if on_right { DockEdge::End } else { DockEdge::Start });
+    show_panel(app, PanelId::Tools, open)?;
+    moved
 }
 
 fn edge_param(value: &str, key: &str) -> Result<DockEdge, String> {
@@ -1019,8 +1086,9 @@ fn build(old: &Old, right: Option<RightPanel>, widths: bool) -> Option<Workspace
     let mut workspace = default_workspace(old.rail);
     let apply = |workspace: &mut Workspace<PanelId>, action| workspace.apply(action, false, permissions).ok();
     workspace.set_visible(PanelId::Tools, true, None, false, permissions).ok()?;
-    if old.tools_right {
-        let to = edge_target(&workspace, DockEdge::End);
+    let edge = if old.tools_right { DockEdge::End } else { DockEdge::Start };
+    if edge_of(&workspace, PanelId::Tools) != Some(edge) {
+        let to = edge_target(&workspace, edge);
         let moved = workspace.apply(Action::move_column(PanelId::Tools, to), false, permissions);
         moved.ok()?;
     }
@@ -1232,19 +1300,36 @@ mod tests {
     /// window's start with the page area, and opening the pane puts it back beside the pane, never over the page text.
     #[test]
     fn the_toolbar_follows_the_page_areas_left_edge() {
-        let mut closed = harness(|app| {
+        // With the Tools pane on the left, where it used to be.
+        let on_the_left = |app: &mut HaloPdfApp| {
             set_panel_visible(app, PanelId::Toolbar, true);
+            app.set_left_open(true);
+            command(app, false, &json!({"panel": "tools", "edge": "left"})).unwrap();
+        };
+        let mut closed = harness(move |app| {
+            on_the_left(app);
             app.set_left_open(false);
         });
         assert!(toolbar_x(&closed) < TOOLS_WIDTH * 0.5, "left closed: the toolbar at {}", toolbar_x(&closed));
         closed.state_mut().set_left_open(true);
         closed.run_steps(4);
         assert!(toolbar_x(&closed) > closed.state().default_tools_width, "left open again: the toolbar at {}", toolbar_x(&closed));
-        let open = harness(|app| {
-            set_panel_visible(app, PanelId::Toolbar, true);
-            app.set_left_open(true);
-        });
+        let open = harness(on_the_left);
         assert!(toolbar_x(&open) > open.state().default_tools_width, "opening Tools keeps the toolbar beside the Tools pane");
+        // It keeps clear of the navigation pane too, and stays where the user put it in the middle of the page.
+        let mut h = harness(|app| {
+            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FULL.to_vec()).unwrap();
+            set_panel_visible(app, PanelId::Toolbar, true);
+        });
+        assert!(toolbar_x(&h) <= TOOLBAR_MARGIN);
+        h.state_mut().choose_right_panel(Some(RightPanel::Pages));
+        h.run_steps(4);
+        assert!((toolbar_x(&h) - NAVIGATION_WIDTH - TOOLBAR_INSET).abs() < 1.0, "beside the navigation pane: {}", toolbar_x(&h));
+        let rect = toolbar_rect(&h.state().dock).unwrap();
+        move_toolbar(h.state_mut(), rect.translate(egui::vec2(300.0, 0.0)));
+        h.state_mut().choose_right_panel(None);
+        h.run_steps(4);
+        assert!((toolbar_x(&h) - NAVIGATION_WIDTH - TOOLBAR_INSET - 300.0).abs() < 1.0, "where it was put: {}", toolbar_x(&h));
     }
 
     fn tools_x(h: &Harness<'static, HaloPdfApp>) -> f32 {
@@ -1255,16 +1340,80 @@ mod tests {
     #[test]
     fn saved_value_round_trips() {
         let default = harness(|app| app.set_left_open(true));
-        assert!(tools_x(&default) < 700.0, "Tools start at the left");
+        assert!(tools_x(&default) > 700.0, "Tools start at the right");
         let mut moved = harness(|app| {
             app.set_left_open(true);
-            command(app, false, &json!({"panel": "tools", "edge": "right"})).unwrap();
+            command(app, false, &json!({"panel": "tools", "edge": "left"})).unwrap();
         });
         moved.run_steps(3);
-        assert!(tools_x(&moved) > 700.0);
+        assert!(tools_x(&moved) < 700.0);
         let snapshot = moved.state().settings_snapshot();
         let restored = harness(move |app| app.apply_settings(&snapshot));
-        assert!(tools_x(&restored) > 700.0);
+        assert!(tools_x(&restored) < 700.0);
+    }
+
+    /// The arrangement as it was saved before the navigation pane: Tools at the start, the side panels at the end.
+    fn before_navigation(tools: bool, side: Option<RightPanel>) -> Workspace<PanelId> {
+        let old = Old {
+            tools_right: false,
+            rail: DockSide::End,
+            tools_open: tools,
+            tools_width: Some(310.0),
+            side_open: side.is_some(),
+            side_width: Some(402.0),
+        };
+        build(&old, side, true).unwrap()
+    }
+
+    /// Settings of before the navigation pane open with it on the left, what was open open, and as wide.
+    #[test]
+    fn saved_side_panels_become_the_navigation_pane() {
+        let width = |workspace: &Workspace<PanelId>, edge| dock_columns(workspace, edge).first().and_then(|column| column.width);
+        for tools in [false, true] {
+            let next = with_navigation(&before_navigation(tools, Some(RightPanel::Bookmarks))).unwrap();
+            assert_eq!((edge_of(&next, PanelId::Bookmarks), open_side(&next)), (Some(DockEdge::Start), Some(PanelId::Bookmarks)));
+            assert_eq!(edge_of(&next, PanelId::Tools), tools.then_some(DockEdge::End));
+            assert_eq!(width(&next, DockEdge::Start), Some(402.0));
+            assert_eq!(width(&next, DockEdge::End), tools.then_some(310.0));
+        }
+        let closed = with_navigation(&before_navigation(false, None)).unwrap();
+        assert_eq!((open_side(&closed), edge_of(&closed, PanelId::Pages)), (None, Some(DockEdge::Start)));
+        // One the user arranged stays: the Tools pane on the right, a panel in a window of its own.
+        let mut own = before_navigation(true, None);
+        let to = edge_target(&own, DockEdge::End);
+        own.apply(Action::move_column(PanelId::Tools, to), false, permissions).unwrap();
+        assert!(with_navigation(&own).is_none());
+        assert!(with_navigation(&default_workspace(DockSide::Start)).is_none(), "it is as it is now");
+
+        // Through the settings: read once, then kept as it is.
+        let mut app = HaloPdfApp::for_unit_tests();
+        let mut saved = app.settings_snapshot();
+        saved.dock.dock = serde_json::to_string(&before_navigation(false, Some(RightPanel::Layers))).ok();
+        (saved.dock.rail_side, saved.dock.arrangement) = (Some("End".into()), None);
+        app.apply_settings(&saved);
+        assert_eq!((app.rail_side, app.right(), app.last_right), (DockSide::Start, Some(RightPanel::Layers), RightPanel::Layers));
+        command(&mut app, false, &json!({"rail_side": "right"})).unwrap();
+        let mut again = HaloPdfApp::for_unit_tests();
+        again.apply_settings(&app.settings_snapshot());
+        assert_eq!((again.rail_side, edge_of(&again.dock, PanelId::Layers)), (DockSide::End, Some(DockEdge::End)), "the user's choice");
+    }
+
+    /// The pane opens with the panel it had, at its width, also after a restart.
+    #[test]
+    fn the_navigation_pane_opens_as_it_was_left() {
+        let mut h = harness(|app| {
+            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FULL.to_vec()).unwrap();
+        });
+        h.state_mut().choose_right_panel(Some(RightPanel::Bookmarks));
+        Arc::make_mut(&mut h.state_mut().dock).apply(Action::resize_column(PanelId::Bookmarks, 350.0), false, permissions).unwrap();
+        h.state_mut().choose_right_panel(None);
+        h.run_steps(2);
+        let mut again = HaloPdfApp::for_unit_tests();
+        again.apply_settings(&h.state().settings_snapshot());
+        assert_eq!(again.right(), None);
+        again.toggle_side_panel();
+        assert_eq!(again.right(), Some(RightPanel::Bookmarks));
+        assert_eq!(dock_columns(&again.dock, DockEdge::Start).first().and_then(|column| column.width), Some(350.0));
     }
 
     /// A side panel closed from its tab, its group's menu or Close Others keeps every rail icon to reopen it by.
@@ -1280,48 +1429,48 @@ mod tests {
         }
     }
 
-    /// Collapsed side panels stay completely hidden (no right-edge icon rail), open cleanly on demand
-    /// from the status bar or `set_panel_visible`, and disappear completely when toggled closed.
+    /// The navigation pane is hidden while it is closed, with no icons left of it. The status bar opens it, its switch goes from
+    /// panel to panel, the rest of them in a menu, and only one shows.
     #[test]
-    fn side_panels_hide_collapsed_rail_and_toggle_from_status_bar() {
-        const FIXTURE: &[u8] = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
+    fn the_navigation_pane_switches_between_its_panels() {
+        use egui::accesskit::Role;
         let mut h = harness(|app| {
-            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FIXTURE.to_vec()).unwrap();
+            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FULL.to_vec()).unwrap();
         });
-        assert_eq!(open_side(&h.state().dock), None);
-        assert!(
-            SIDE.iter().all(|panel| !h.state().dock_shown.contains(&PanelKey::of(panel))),
-            "collapsed side panels must not render a permanent icon rail"
-        );
-        // Zoom input in status bar is wide enough that decimal zoom values never clip.
-        let zoom_rect = h.get_by_label("Zoom").rect();
-        assert!(zoom_rect.width() >= 76.0, "zoom field width {} should be >= 76.0", zoom_rect.width());
-
-        // Clicking a status bar panel toggle opens only that side panel, and clicking again closes it completely.
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Bookmarks").click();
+        let shown = |h: &Harness<'static, HaloPdfApp>| -> Vec<PanelId> {
+            SIDE.into_iter().filter(|panel| h.state().dock_shown.contains(&PanelKey::of(panel))).collect()
+        };
+        assert_eq!((open_side(&h.state().dock), shown(&h)), (None, Vec::new()));
+        h.get_by_role_and_label(Role::Button, "Navigation pane").click();
         h.run_steps(4);
-        assert_eq!(open_side(&h.state().dock), Some(PanelId::Bookmarks));
-        assert!(h.state().dock_shown.contains(&PanelKey::of(&PanelId::Bookmarks)));
-        assert!(
-            SIDE.iter().filter(|p| **p != PanelId::Bookmarks).all(|panel| !h.state().dock_shown.contains(&PanelKey::of(panel))),
-            "only the open side panel should be shown"
-        );
-
-        // Switching to another side panel replaces the open one cleanly.
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Layers").click();
+        assert_eq!(shown(&h), [PanelId::Pages], "it starts with the thumbnails");
+        for (name, panel) in [("Bookmarks", PanelId::Bookmarks), ("Comments", PanelId::Comments), ("Page thumbnails", PanelId::Pages)] {
+            h.get_by_role_and_label(Role::Button, name).click();
+            h.run_steps(4);
+            assert_eq!(shown(&h), [panel]);
+            // The one in front stays when it is pressed again.
+            h.get_by_role_and_label(Role::Button, name).click();
+            h.run_steps(4);
+            assert_eq!(shown(&h), [panel]);
+        }
+        h.get_by_role_and_label(Role::Button, "More panes").click();
         h.run_steps(4);
-        assert_eq!(open_side(&h.state().dock), Some(PanelId::Layers));
-        assert!(h.state().dock_shown.contains(&PanelKey::of(&PanelId::Layers)));
-        assert!(!h.state().dock_shown.contains(&PanelKey::of(&PanelId::Bookmarks)));
-
-        // Clicking the active toggle closes it and hides all side panels again with zero leftover rail.
-        h.get_by_role_and_label(egui::accesskit::Role::Button, "Layers").click();
+        for (_, _, title) in PANES.iter().filter(|(by, name, _)| *by == "panel" && !["pages", "bookmarks", "comments", "search"].contains(name)) {
+            assert!(menu_row(&h, title), "{title} is in the menu");
+        }
+        h.get_by_role_and_label(Role::MenuItem, "Layers").click();
         h.run_steps(4);
-        assert_eq!(open_side(&h.state().dock), None);
-        assert!(
-            SIDE.iter().all(|panel| !h.state().dock_shown.contains(&PanelKey::of(panel))),
-            "closing the open side panel must leave zero collapsed icon rail"
-        );
+        assert_eq!(shown(&h), [PanelId::Layers]);
+        assert_eq!(edge_of(&h.state().dock, PanelId::Layers), Some(DockEdge::Start), "on the left");
+        // The search starts with its field in hand.
+        let searches = h.query_all_by_role_and_label(Role::Button, "Search").last().unwrap();
+        searches.click();
+        h.run_steps(4);
+        assert_eq!(shown(&h), [PanelId::Search]);
+        assert!(h.get_by_role_and_label(Role::SearchInput, "Search").is_focused());
+        h.get_by_role_and_label(Role::Button, "Navigation pane").click();
+        h.run_steps(4);
+        assert_eq!((open_side(&h.state().dock), shown(&h)), (None, Vec::new()), "closed it leaves nothing");
     }
 
     /// A page with a bookmark, a comment, a layer, an attachment and a field, so every pane has content.
@@ -1500,7 +1649,7 @@ mod tests {
     fn a_pane_moves_to_the_other_side_from_the_keyboard() {
         use egui::accesskit::Role;
         let mut h = pane("panel", "bookmarks");
-        for side in [DockEdge::Start, DockEdge::End] {
+        for side in [DockEdge::End, DockEdge::Start] {
             h.get_by_role_and_label(Role::Button, "Panel Menu").focus();
             h.run_steps(2);
             h.key_press(egui::Key::Enter);

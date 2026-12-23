@@ -197,7 +197,7 @@ fn rubber_stamps_point_left_as_displayed_on_rotated_pages() {
         let (mut session, id) = rotated_blank(degrees);
         let info = session.get(id).unwrap().info.pages[0].clone();
         let rect = displayed_rect(&info, 100.0, 40.0, w, h);
-        let shape = Shape::Stamp { rect, stamp: StampKind::SignHere, by: None };
+        let shape = Shape::Stamp { rect, stamp: StampKind::SignHere, by: None, words: Default::default() };
         session
             .apply(
                 id,
@@ -10722,6 +10722,11 @@ fn stamp_lines_fill_in_the_name_date_and_time() {
     assert_eq!(s.stamp_line("{name}{name}", "{name}"), "{name}{name}");
     assert_eq!(s.stamp_by_line("Ada"), "By Ada at 10:13 pm, Nov 14, 2023");
     assert_eq!(s.stamp_by_line(""), "at 10:13 pm, Nov 14, 2023");
+    let words = halopdf_annot::StampWords::Chinese;
+    assert_eq!(
+        (s.stamp_by_line_in(words, "张三"), s.stamp_by_line_in(words, " ")),
+        ("张三 2023年11月14日 22:13".into(), "2023年11月14日 22:13".into())
+    );
     assert_eq!(s.stamp_line(&"{date}".repeat(100), "Ada").chars().count(), MAX_STAMP_LINE);
 }
 

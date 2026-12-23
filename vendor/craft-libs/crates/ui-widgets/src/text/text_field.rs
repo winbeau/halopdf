@@ -11,7 +11,7 @@ use crate::contract::{
 };
 use crate::primitives::{Completer, IconSpec, SubmitKey, TabKey, TextOptions, TextRun, Wrap};
 use crate::runtime::env::{Label, Message};
-use craft_behavior::{Codec, EditEvent, IconId, Mixed, PartKey, PlainText, Proposal, Sense};
+use craft_behavior::{Codec, EditEvent, IconId, Insets, Mixed, PartKey, PlainText, Proposal, Sense};
 use egui::{Id, Rect, Vec2};
 use smallvec::SmallVec;
 use std::borrow::Cow;
@@ -87,6 +87,11 @@ pub struct TextField<'a, C: Codec + Clone + 'static = PlainText> {
     /// length (`size.length.field`).
     #[style_key]
     width_chars: Option<u16>,
+    /// No frame and no fill until the pointer or the keyboard is on the field: a value in a line of text, as the page in a
+    /// status bar's "Page 3 of 12".
+    #[style_key]
+    #[prop(flag)]
+    bare: bool,
 }
 
 impl<'a> TextField<'a, PlainText> {
@@ -125,6 +130,7 @@ impl<'a, C: Codec + Clone + 'static> TextField<'a, C> {
             caret: None,
             max_lines: None,
             width_chars: None,
+            bare: false,
         }
         .label(label)
     }
@@ -349,6 +355,15 @@ impl<C: Codec + Clone + 'static> Component for TextField<'_, C> {
             style = style.held_at(FieldStyle::chars_width(cx, chars));
         }
         style.metrics = style.metrics.min_size(Vec2::new(0.0, style.metrics.min_size.y));
+        if key.bare {
+            let clear = cx.color(craft_theme::Rgba::TRANSPARENT);
+            style.surface.kind = None;
+            style.surface.fill.off.rest = clear;
+            if let Some(border) = &mut style.surface.border {
+                border.off.rest = clear;
+            }
+            style.metrics = style.metrics.padding(Insets::horizontal(0.0));
+        }
         style
     }
 

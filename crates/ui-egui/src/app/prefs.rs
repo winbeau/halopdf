@@ -229,7 +229,8 @@ impl HaloPdfApp {
             .collect();
         let font_sizes: Vec<serde_json::Value> =
             self.comment_prefs.font_sizes().map(|(t, size)| serde_json::json!({ "tool": t.command(), "font_size": size })).collect();
-        let comment = settings::Comment { comment_styles: json_text(&styles), comment_font_sizes: json_text(&font_sizes) };
+        let comment =
+            settings::Comment { comment_styles: json_text(&styles), comment_font_sizes: json_text(&font_sizes), english_stamps: self.english_stamps };
         let signature = settings::Signature {
             pad_coordinates: Some(true),
             signatures: Some({
@@ -250,7 +251,8 @@ impl HaloPdfApp {
             actions: json_text(&actions_ui::encode(&self.custom_actions)),
         };
         // PLAN: assumed app fields `dock`, `rail_side`, `recent_sort` (chrome-w13, chrome-w16)
-        let dock = settings::Dock { dock: json_text(&*self.dock), rail_side: name_of(&self.rail_side) };
+        let dock =
+            settings::Dock { dock: json_text(&*self.dock), rail_side: name_of(&self.rail_side), arrangement: Some(settings::Dock::NAVIGATION) };
         let recent = settings::Recent {
             recent: json_text(&{
                 let mut kept = self.recent.clone();
@@ -295,11 +297,19 @@ impl HaloPdfApp {
     }
 
     fn apply_dock(&mut self, s: &settings::Dock) {
-        if let Some(workspace) = parsed(&s.dock).and_then(|v| serde_json::from_value(v).ok()) {
-            std::sync::Arc::make_mut(&mut self.dock).replace(workspace);
-        }
         if let Some(side) = s.rail_side.as_deref().and_then(from_name) {
             self.rail_side = side;
+        }
+        if let Some(mut workspace) = parsed(&s.dock).and_then(|v| serde_json::from_value(v).ok()) {
+            if s.arrangement.is_none()
+                && let Some(next) = crate::side_panels::with_navigation(&workspace)
+            {
+                (workspace, self.rail_side) = (next, craft::behavior::DockSide::Start);
+            }
+            std::sync::Arc::make_mut(&mut self.dock).replace(workspace);
+            if let Some(front) = crate::side_panels::front_of(&self.dock) {
+                self.last_right = front;
+            }
         }
     }
 
@@ -627,6 +637,9 @@ impl HaloPdfApp {
         }
         // Default font sizes (#5767), clamped by the setter; a missing or malformed size keeps
         // the tool's own.
+        if c.english_stamps.is_some() {
+            self.english_stamps = c.english_stamps;
+        }
         if let Some(sizes) = parsed(&c.comment_font_sizes).as_ref().and_then(serde_json::Value::as_array) {
             for e in sizes {
                 let Some(tool) = e["tool"].as_str().and_then(crate::comments::CommentTool::from_command) else { continue };

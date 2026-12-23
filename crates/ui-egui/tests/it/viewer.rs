@@ -644,8 +644,8 @@ fn layouts_fit_height_labels_and_system_theme() {
     assert_eq!(h.state().views[0].current(), 1);
     // Under the box, the physical position, since "ii" does not say which page it is (#2834).
     h.run_steps(2);
-    // The status bar's count after the page box.
-    h.get(By::new().label(&format!("/ 2/{}", labels.len())));
+    // The status bar's words after the page box.
+    h.get(By::new().label(&format!("(2 of {})", labels.len())));
     assert!(!h.state_mut().views[0].go_to_typed("xx", &labels));
     // Follow the system theme.
     h.set_option("theme", "system").unwrap();

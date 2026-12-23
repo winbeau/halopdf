@@ -202,6 +202,64 @@ fn the_seal_follows_the_pointer() {
     assert!(placed > 140, "stamped in full where it was shown: {placed}");
 }
 
+/// The print under a seal shows through, unless the seal was told to cover it, which it keeps.
+#[test]
+fn a_seal_covers_only_when_it_is_told_to() {
+    let mut h = harness(1);
+    add_seal(&mut h);
+    assert!(!h.state().custom_stamps[0].covers, "as ink, from the start");
+    h.state_mut().quick_tool = QuickTool::Select;
+    assert!(h.execute("sign.kept"));
+    h.run_steps(3);
+    act(&mut h, "company, 42 × 42 mm · Used first", "Change company…");
+    h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Print under the seal shows through").click();
+    h.run_steps(2);
+    h.get_by_label("OK").click();
+    h.run_steps(3);
+    assert!(h.state().custom_stamps[0].covers);
+    let mut again = crate::support::apps::new_app();
+    again.apply_settings(&h.state().settings_snapshot());
+    assert!(again.custom_stamps[0].covers, "kept with the settings");
+}
+
+/// The selected seal has a handle over its top edge that turns it about its centre: freely, stopping upright, one step to undo.
+#[test]
+fn a_seal_turns_by_its_handle() {
+    let mut h = harness(1);
+    add_seal(&mut h);
+    let spot = at(&h, 0, 150.0, 200.0);
+    click(&mut h, spot);
+    press_key(&mut h, egui::Key::Escape, Default::default());
+    h.run_steps(3);
+    // The handle comes with the seal selected.
+    let label = "Turn the stamp";
+    click(&mut h, spot);
+    settle(&mut h);
+    let knob = h.get_by_label(label).rect().center();
+    let up = spot.y - knob.y;
+    assert!((knob.x - spot.x).abs() < 1.5 && up > 0.0, "over the middle of the seal: {knob:?} above {spot:?}");
+    let turn = |h: &App| {
+        let app = h.state();
+        app.session.get(app.views[0].id).unwrap().stamp_shape(0, 0).unwrap().turn
+    };
+    let place = |degrees: f32| spot + egui::emath::Rot2::from_angle(degrees.to_radians()) * vec2(0.0, -up);
+    drag_between(&mut h, knob, place(30.0), 8, Default::default(), crate::support::input::Button::Primary);
+    h.run_steps(4);
+    settle(&mut h);
+    assert!((turn(&h) + 30.0).abs() < 1.5, "30 degrees clockwise on screen: {}", turn(&h));
+    assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().info.annotations.len(), 1);
+    // The handle goes with it, and nearly upright it stops there.
+    let knob = h.get_by_label(label).rect().center();
+    assert!((knob - place(30.0)).length() < 4.0, "{knob:?}, not {:?}", place(30.0));
+    drag_between(&mut h, knob, place(1.5), 8, Default::default(), crate::support::input::Button::Primary);
+    h.run_steps(4);
+    settle(&mut h);
+    assert!(turn(&h).abs() < 0.01, "upright again: {}", turn(&h));
+    h.execute("edit.undo");
+    h.run_steps(3);
+    assert!((turn(&h) + 30.0).abs() < 1.5, "one step");
+}
+
 #[test]
 fn a_seal_goes_on_every_page_in_one_step() {
     let mut h = harness(4);

@@ -69,6 +69,21 @@ comment sort	Color	颜色
 	Fit page	适合页面
 	Full screen	全屏
 	Navigation pane	导航窗格
+	Not available yet	暂时还不能用
+	More panes	更多窗格
+	Page {p} ({i} of {n})	第 {p} 页（第 {i} 页，共 {n} 页）
+	Type the page to go to	输入页码可跳转
+	Counting words…	正在计字数…
+	1 word	1 个字
+	{n} words	{n} 个字
+	{n} words selected	选中 {n} 个字
+	{n} of {total} words	选中 {n} 个字，共 {total}
+	Protected	受保护
+	Shows what the document's security allows.	查看这份文件的安全设置允许做什么。
+	Signed	已签名
+	Shows the signatures and whether they are valid.	查看签名以及是否有效。
+	Repaired	已修复
+	The file was damaged and was repaired while it opened. Shows what was repaired.	文件有损坏，打开时已修复。点开可以看修复了什么。
 	From file	从文件
 	Insert pages from a file	从文件插入页面
 	Illustrations	插图
@@ -473,6 +488,9 @@ ribbon tab	Review	审阅
 	Custom stamp	自定义图章
 	Custom stamps	自定义图章
 	My stamps	我的图章
+	Turn the stamp	旋转印章
+	Language of the stamps	图章的文字
+	Name, date and time	姓名、日期和时间
 	Seal	印章
 	Seals	印章
 	Stamp with a seal	盖印章
@@ -498,7 +516,11 @@ ribbon tab	Review	审阅
 	Looking for the seal…	正在识别印章…
 	Printed size: {size}	打印大小：{size}
 	{w} × {h} mm	{w} × {h} 毫米
+	{w} × {h} cm	{w} × {h} 厘米
+	{w} × {h} in	{w} × {h} 英寸
+	{w} × {h} pt	{w} × {h} 磅
 	The picture has no paper: it is used as it is.	图片本来就没有底色，按原样使用。
+	The seal is small in this picture and its lines may have gaps. A clear photo taken closer gives a better one.	图片里的印章太小，笔画可能有缺口。凑近拍一张清楚的照片，效果会更好。
 	Kept on this computer only, in a file no other user can read.	只保存在这台电脑上，其他用户读不到。
 	The picture is empty or too large.	图片是空的，或者太大。
 	No seal was found in the picture. Choose a clearer one, or keep the paper.	图片里没有找到印章。请换一张清楚的，或者保留底色。
@@ -977,12 +999,18 @@ ribbon tab	Review	审阅
 	This signature uses SHA-1, a weak hash algorithm: collisions in it have been demonstrated. It still validates because many documents signed years ago use it, but it should not be relied on.	这个签名用的是 SHA-1，一种较弱的哈希算法，已有人造出碰撞。许多年前签名的文档都用它，所以仍能通过验证，但不应依赖它。
 	This signature uses an RSA key shorter than 2048 bits, which is no longer considered strong enough for signatures. It still validates, but it should not be relied on.	这个签名用的 RSA 密钥短于 2048 位，如今已不够安全。签名仍能通过验证，但不应依赖它。
 	Unsigned signature field	未签名的签名字段
+	Unsigned signature field: {name}	未签名的签名域：{name}
 
 # What the components of the window say.
 	Previous page	上一页
 	Next page	下一页
 	Current page	当前页
 	Zoom	缩放
+	Zoom…	缩放…
+	Zoom to	缩放到
+	Page width	页面宽度
+	Whole page	整页
+	100% (actual size)	100%（实际大小）
 	Dock	停靠区
 	Toggle fit	切换适合方式
 	Page templates	页面模板

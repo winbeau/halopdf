@@ -147,6 +147,33 @@ pub(crate) fn context_rows(ui: &mut egui::Ui, cx: CommentMenuCx<'_>) -> Option<C
     match selected {
         Some(a) => {
             let (page, index) = (a.page, a.index);
+            // The comments themselves, to paste into this or another document; the rows take their chords
+            // from the command board.
+            // The command board owns both gates: the Paste handler (pdf-canvas-w16) reads `allowed`, the
+            // clipboard and the paste place (`view.comments.context_at`).
+            // Worded and gated as the comment clipboard works: Paste comments waits for copied comments.
+            let chord = |ui: &egui::Ui, id: &str| crate::commands::chord_label(ui.ctx(), id);
+            // Comments have no Cut: Word's place for it stays, grey.
+            let mut cut = MenuItem::new(tl!("Cut")).enabled(false);
+            if let Some(text) = chord(ui, "edit.cut") {
+                cut = cut.shortcut(text);
+            }
+            cut.show(ui);
+            let mut copy = MenuItem::new(tl!(if several { "Copy comments" } else { "Copy comment" }));
+            if let Some(text) = chord(ui, "edit.copy") {
+                copy = copy.shortcut(text);
+            }
+            if copy.show(ui).ran {
+                action = Some(CanvasAction::Command("edit.copy"));
+            }
+            let mut paste = MenuItem::new(tl!("Paste comments")).enabled(allowed && can_paste);
+            if let Some(text) = chord(ui, "edit.paste") {
+                paste = paste.shortcut(text);
+            }
+            if paste.show(ui).ran {
+                action = Some(CanvasAction::Command("edit.paste"));
+            }
+            Divider::horizontal().show(ui);
             attachment_items(ui, view, info, a);
             if row(ui, tl!("Edit text…"), allowed) {
                 view.session.comments.composer = Some(Composer {
@@ -196,39 +223,12 @@ pub(crate) fn context_rows(ui: &mut egui::Ui, cx: CommentMenuCx<'_>) -> Option<C
                 action = Some(CanvasAction::Edit(Box::new(edit)));
             }
             Divider::horizontal().show(ui);
-            // The comments themselves, to paste into this or another document; the rows take their chords
-            // from the command board.
-            // The command board owns both gates: the Paste handler (pdf-canvas-w16) reads `allowed`, the
-            // clipboard and the paste place (`view.comments.context_at`).
-            // Worded and gated as the comment clipboard works: Paste comments waits for copied comments.
-            let chord = |ui: &egui::Ui, id: &str| crate::commands::chord_label(ui.ctx(), id);
-            let mut copy = MenuItem::new(tl!(if several { "Copy comments" } else { "Copy comment" }));
-            if let Some(text) = chord(ui, "edit.copy") {
-                copy = copy.shortcut(text);
-            }
-            if copy.show(ui).ran {
-                action = Some(CanvasAction::Command("edit.copy"));
-            }
-            let mut paste = MenuItem::new(tl!("Paste comments")).enabled(allowed && can_paste);
-            if let Some(text) = chord(ui, "edit.paste") {
-                paste = paste.shortcut(text);
-            }
-            if paste.show(ui).ran {
-                action = Some(CanvasAction::Command("edit.paste"));
-            }
-            Divider::horizontal().show(ui);
             // The engine's own check, for each selected comment: a locked comment, or one with a locked
             // reply, stays. On a group subordinate, Delete takes just it, as Acrobat's does.
             let (dpage, dindex) = view.session.comments.target().unwrap_or((page, index));
             let deletes = deletable(dpage, dindex) && view.session.comments.selection().iter().all(|&(p, i)| deletable(p, i));
             if row(ui, tl!(if several { "Delete comments" } else { "Delete" }), allowed && deletes) {
                 action = super::bridge::delete_selected(&mut view.session.comments, info).map(|e| CanvasAction::Edit(Box::new(e)));
-            }
-            if row(ui, tl!("Properties…"), allowed) {
-                action = Some(CanvasAction::Properties(page, index));
-            }
-            if row(ui, tl!("Make Current Properties Default"), defaultable(a)) {
-                view.session.comments.default_request = Some((page, index));
             }
         }
         None => {
@@ -244,11 +244,23 @@ pub(crate) fn context_rows(ui: &mut egui::Ui, cx: CommentMenuCx<'_>) -> Option<C
     }
     // Every comment of the document into its pages, as Comment ▸ Flatten comments does: signed or reviewed
     // pages whose comments should no longer move.
+    let shown = selected.map(|a| (a.page, a.index, defaultable(a)));
     if !info.annotations.is_empty() {
-        Divider::horizontal().show(ui);
+        if shown.is_none() {
+            Divider::horizontal().show(ui);
+        }
         if row(ui, tl!("Flatten comments"), can_modify) {
             view.session.comments.select(None);
             action = Some(CanvasAction::Edit(Box::new(Edit::Flatten { comments: true, fields: false })));
+        }
+    }
+    if let Some((page, index, defaultable)) = shown {
+        Divider::horizontal().show(ui);
+        if row(ui, tl!("Make Current Properties Default"), defaultable) {
+            view.session.comments.default_request = Some((page, index));
+        }
+        if row(ui, tl!("Properties…"), allowed) {
+            action = Some(CanvasAction::Properties(page, index));
         }
     }
     action

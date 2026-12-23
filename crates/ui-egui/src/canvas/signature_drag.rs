@@ -52,8 +52,28 @@ pub(crate) struct SignatureDrag {
     /// can't be read): only its frame follows the pointer, and the layer isn't made again on
     /// every frame of the drag.
     no_layer: Option<(u64, usize, usize)>,
+    /// The stamp being turned by its handle.
+    pub(super) turning: Option<Turning>,
     /// Textures of layers that were dropped where no context was at hand, freed by the next call that has one.
     retired: Vec<DragKey>,
+}
+
+/// A stamp turned about its centre, until the page shows it so.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Turning {
+    pub page: usize,
+    pub index: usize,
+    /// The angle the drag began at, seen from the stamp's centre, in degrees clockwise on screen.
+    pub from: f32,
+    /// How far it is turned, in degrees clockwise on screen.
+    pub by: f32,
+    /// Let go and applied: it stays drawn so until the page is.
+    pub settling: bool,
+}
+
+/// `at` turned about `centre` by `degrees` clockwise on screen.
+pub(super) fn turned(at: Pos2, centre: Pos2, degrees: f32) -> Pos2 {
+    centre + egui::emath::Rot2::from_angle(degrees.to_radians()) * (at - centre)
 }
 
 struct Moving {
@@ -205,6 +225,14 @@ impl SignatureDrag {
 
     /// Movement/resizing only change this stamp's geometry, so its layers are reusable.
     pub fn committed(&mut self, edit: &Edit, generation: u64) {
+        if let (Edit::ShapeStamp { page, index, .. }, Some(turning), Some(layers)) = (edit, &mut self.turning, &mut self.layers)
+            && (turning.page, turning.index) == (*page, *index)
+        {
+            self.key = Some((generation, *page, *index));
+            (turning.settling, layers.settling) = (true, true);
+            return;
+        }
+        self.turning = None;
         if let Some((key, m)) = self.moving.as_mut()
             && matches!(edit, Edit::MoveAnnotation { page, index, .. } if (*page, *index) == (key.1, key.2))
         {
@@ -233,6 +261,11 @@ impl SignatureDrag {
             && let Some(layers) = &mut self.layers
         {
             layers.settling = false;
+            // Its layers are of the stamp before it was turned.
+            if self.turning.take_if(|turning| turning.settling).is_some() {
+                self.retire_layers();
+                self.key = None;
+            }
         }
     }
 
@@ -282,7 +315,8 @@ impl SignatureDrag {
         let in_flight = cv.tool.in_flight();
         let dragging = Self::dragging(in_flight.as_ref(), page, index);
         let released = matches!(pending, Some(Edit::MoveAnnotation { page: p, index: i, .. } | Edit::ResizeAnnotation { page: p, index: i, .. }) if (*p, *i) == (page, index));
-        if !(dragging || released || layers.settling) {
+        let turning = self.turning.filter(|turning| (turning.page, turning.index) == (page, index));
+        if !(dragging || released || layers.settling || turning.is_some()) {
             return;
         }
         let (Some(background), Some(a), Some(p)) = (&layers.background, cx.get(index), cx.info.pages.get(page)) else { return };
@@ -292,13 +326,14 @@ impl SignatureDrag {
             return;
         }
         let rect = cx.adjusted_rect(map, a, in_flight, pending);
+        let place = |at: Pos2| turning.map_or(at, |turning| turned(at, rect.center(), turning.by));
         draw.clipped(cx.xf.rect, |draw| {
             paint_quad(draw, page_corners(cx.xf), background.id);
             match &layers.front {
                 Front::Image { texture, opacity, turn } => {
-                    draw.faded(*opacity, |draw| paint_quad(draw, user_image_corners(cx.xf, p, cx.rect_to_user(rect), *turn), texture.id));
+                    draw.faded(*opacity, |draw| paint_quad(draw, user_image_corners(cx.xf, p, cx.rect_to_user(rect), *turn).map(place), texture.id));
                 }
-                Front::Stamp(stamp) => stamp.paint(draw, cx, page, rect),
+                Front::Stamp(stamp) => stamp.paint(draw, cx, page, rect, place),
             }
         });
     }
@@ -376,7 +411,7 @@ impl SignatureDrag {
         // already where it went).
         let rect = cx.adjusted_rect(map, a, cv.tool.in_flight(), pending);
         let from = cx.xf.user_rect(cx.info, *page, m.layer.from);
-        draw.clipped(cx.xf.rect, |draw| m.layer.paint(draw, cx, *page, from.translate(rect.min - from.min)));
+        draw.clipped(cx.xf.rect, |draw| m.layer.paint(draw, cx, *page, from.translate(rect.min - from.min), |at| at));
     }
 }
 
@@ -502,8 +537,8 @@ impl StampLayer {
     }
 
     /// The layer's pixels where its box goes on screen, `rect`: moved, and stretched as its box
-    /// is from `from` to `rect`.
-    fn paint(&self, draw: &Draw<'_>, cx: &PageCx<'_>, page: usize, rect: Rect) {
+    /// is from `from` to `rect`; `place` says where a corner goes from there.
+    fn paint(&self, draw: &Draw<'_>, cx: &PageCx<'_>, page: usize, rect: Rect, place: impl Fn(Pos2) -> Pos2) {
         let Some((_, texture, area)) = &self.pixels else { return };
         let from = cx.xf.user_rect(cx.info, page, self.from);
         if from.width() < 0.01 || from.height() < 0.01 {
@@ -515,7 +550,7 @@ impl StampLayer {
             let at = cx.xf.norm_to_screen(x / cx.xf.pw, y / cx.xf.ph);
             rect.min + (at - from.min) * stretch
         });
-        paint_quad(draw, corners, texture.id);
+        paint_quad(draw, corners.map(place), texture.id);
     }
 }
 
