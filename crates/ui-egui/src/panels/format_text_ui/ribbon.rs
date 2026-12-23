@@ -19,7 +19,11 @@ use craft::ui::style::DataColor;
 use egui::Ui;
 
 pub(crate) use super::keys::FormatKey;
-use super::*;
+use super::{
+    BaselinePosition, C, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, FormatControl, FormatTextChange, HaloPdfApp, LINE_SPACINGS,
+    LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, current, font_rows, next_size, painter,
+    preview, recolour, unsupported, values,
+};
 
 /// The alignments of a paragraph.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, MemoProps)]
