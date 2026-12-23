@@ -39,5 +39,6 @@ fn main() -> Result<(), String> {
         }
     }
     let image = Image::from_u8((bw + 3 * w) as u32, h as u32, ChannelLayout::Rgb, out).map_err(|e| e.to_string())?;
-    std::fs::write(to, craft_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+    std::fs::write(to, craft_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())
 }

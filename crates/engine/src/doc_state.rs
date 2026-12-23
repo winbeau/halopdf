@@ -26,6 +26,8 @@ pub enum ImageEdit {
     Arrange(ArrangeOrder),
     /// Remove any private crop on the image.
     RemoveCrop,
+    /// Let the page show through: 1 hides what is under it, 0 shows only that.
+    Fade(f64),
     /// Grouped Form artwork: draw its content in place, so its text and pictures can be edited
     /// one by one (#2964).
     Ungroup,

@@ -6025,7 +6025,10 @@ fn page_with_picture_stamp(rotate: i64, rect: [f64; 4]) -> Document {
 fn assert_shape(doc: &Document, width: f64, height: f64, turn: f64) {
     let shape = stamp_shape(doc, 0, 0).expect("a stamp");
     let off = (shape.turn - turn + 180.0).rem_euclid(360.0) - 180.0;
-    assert!((shape.width - width).abs() < 0.01 && (shape.height - height).abs() < 0.01 && off.abs() < 0.01, "{shape:?} for {width} by {height} at {turn}");
+    assert!(
+        (shape.width - width).abs() < 0.01 && (shape.height - height).abs() < 0.01 && off.abs() < 0.01,
+        "{shape:?} for {width} by {height} at {turn}"
+    );
 }
 
 fn rect_of_first(doc: &Document) -> [f64; 4] {

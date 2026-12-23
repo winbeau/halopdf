@@ -1,5 +1,6 @@
 use super::{
-    AddedContent, Edit, EditError, ImageEdit, NewAnnotation, Shape, a11y, copy_image, embed_image, fit_picture, mark_source, measure, unrestricted,
+    AddedContent, Edit, EditError, ImageEdit, NewAnnotation, Shape, a11y, copy_image, embed_image, fit_picture, mark_source, measure, placed_picture,
+    unrestricted,
 };
 use crate::SourceProblem;
 use crate::sources::{check_source, check_whole_source, comment_source, import_pdf_comments};
@@ -52,6 +53,8 @@ pub(crate) fn check_permission(edit: &Edit, p: &halopdf_cos::Permissions) -> Res
         | Edit::AddAnnotation(_)
         | Edit::PasteComments { .. }
         | Edit::AddCustomStamp { .. }
+        | Edit::StampPages { .. }
+        | Edit::ShapeStamp { .. }
         | Edit::DeleteAnnotation { .. }
         | Edit::SetAnnotationContents { .. }
         | Edit::ReplyToAnnotation { .. }
@@ -383,6 +386,7 @@ fn run_edit_page_image(doc: &mut halopdf_cos::Document, page: usize, index: usiz
         ImageEdit::Delete => halopdf_edit::ImageChange::Delete,
         ImageEdit::Arrange(order) => halopdf_edit::ImageChange::Arrange(*order),
         ImageEdit::RemoveCrop => halopdf_edit::ImageChange::RemoveCrop,
+        ImageEdit::Fade(opacity) => halopdf_edit::ImageChange::Fade(*opacity),
         ImageEdit::Ungroup => halopdf_edit::ImageChange::Ungroup,
     };
     let page_model =
@@ -414,7 +418,11 @@ fn run_edit_page_image(doc: &mut halopdf_cos::Document, page: usize, index: usiz
             if !((b.abs() < 1e-5 && c.abs() < 1e-5) || (a.abs() < 1e-5 && d.abs() < 1e-5)));
         let should_promote = has_active_crop
             || non_axis_transform
-            || matches!(change, ImageEdit::Crop(_) | ImageEdit::RemoveCrop | ImageEdit::RotateBy(_) | ImageEdit::Arrange(_) | ImageEdit::Delete);
+            || matches!(
+                change,
+                ImageEdit::Crop(_) | ImageEdit::RemoveCrop | ImageEdit::RotateBy(_) | ImageEdit::Arrange(_) | ImageEdit::Fade(_) | ImageEdit::Delete
+            )
+            || img.opacity < 1.0;
 
         if should_promote {
             doc.update_dict(added_item.obj, |d| {
@@ -597,6 +605,7 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
         }
         Edit::AddCustomStamp { page, rect, name, file, author, line } => {
             let src = mark_source(doc, file)?;
+            let xobject = if src.image { crate::pictures::shared(doc, src.xobject) } else { src.xobject };
             let line = line.as_deref().map(str::trim).filter(|l| !l.is_empty()).map(|l| l.chars().take(crate::MAX_STAMP_LINE).collect::<String>());
             let picture = (src.size.0.max(1.0), src.size.1.max(1.0));
             // A text line adds its band under the picture, and widens the stamp to fit (#1741).
@@ -612,12 +621,30 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             } else {
                 fit_picture(*rect, dw, dh)
             };
-            let shape = Shape::CustomStamp { rect, name: name.clone(), picture: src.xobject, image: src.image, size: picture, line };
+            let shape = Shape::CustomStamp { rect, name: name.clone(), picture: xobject, image: src.image, size: picture, line };
             let style = halopdf_annot::Style::default_for(&shape);
             let new = NewAnnotation { page: *page, shape, style, contents: name.clone(), author: author.clone() };
             let index = halopdf_annot::add_annotation(doc, &new, &cx.meta())?;
             halopdf_annot::orient_image_stamp(doc, *page, index, rotation)?;
         }
+        Edit::StampPages { places, name, file, author } => {
+            if places.is_empty() {
+                return Err(EditError::Invalid("choose the pages to stamp".into()));
+            }
+            let src = mark_source(doc, file)?;
+            let picture = (src.size.0.max(1.0), src.size.1.max(1.0));
+            let xobject = if src.image { crate::pictures::shared(doc, src.xobject) } else { src.xobject };
+            for (page, rect) in places {
+                let rotation = halopdf_organize::page_rotation(doc, *page)?;
+                let (w, h) = if matches!(rotation, 90 | 270) { (picture.1, picture.0) } else { picture };
+                let rect = fit_picture(*rect, w, h);
+                let shape = Shape::CustomStamp { rect, name: name.clone(), picture: xobject, image: src.image, size: picture, line: None };
+                let style = halopdf_annot::Style::default_for(&shape);
+                let new = NewAnnotation { page: *page, shape, style, contents: String::new(), author: author.clone() };
+                halopdf_annot::add_annotation(doc, &new, &cx.meta())?;
+            }
+        }
+        Edit::ShapeStamp { page, index, shape } => halopdf_annot::set_stamp_shape(doc, *page, *index, *shape, &cx.meta())?,
         Edit::DeleteAnnotation { page, index } => halopdf_annot::delete_annotation(doc, *page, *index)?,
         Edit::SetAnnotationContents { page, index, text } => halopdf_annot::set_contents(doc, *page, *index, text, &cx.meta())?,
         Edit::ReplyToAnnotation { page, index, text, author } => {
@@ -851,18 +878,17 @@ pub(crate) fn run_edit(doc: &mut halopdf_cos::Document, edit: &Edit, cx: &mut Ed
             halopdf_edit::add_content(doc, *page, &AddedContent::Text(text.clone()))?;
         }
         Edit::AddImage { page, rect, name, bytes } => {
-            let (image, natural) = embed_image(doc, name, bytes)?;
-            let rect = match rect {
-                Some(r) => *r,
-                None => {
+            let (mut image, natural) = placed_picture(doc, name, bytes)?;
+            let point = rect.is_none_or(|r| r[0] == r[2] && r[1] == r[3]);
+            image.rect = match rect {
+                Some(r) if !point => *r,
+                _ => {
                     let p = halopdf_model::pages(doc).swap_remove(*page);
-                    let (pw, ph) = p.display_size(doc);
-                    let k = ((pw * 0.8) / natural.0).min((ph * 0.8) / natural.1).min(1.0);
-                    let (w, h) = (natural.0 * k, natural.1 * k);
-                    [(pw - w) / 2.0, (ph - h) / 2.0, (pw + w) / 2.0, (ph + h) / 2.0]
+                    let size = p.display_size(doc);
+                    crate::pictures::placed_box(natural, size, rect.map_or([size.0 / 2.0, size.1 / 2.0], |r| [r[0], r[1]]))
                 }
             };
-            halopdf_edit::add_content(doc, *page, &AddedContent::Image(halopdf_edit::AddedImage::new(rect, image)))?;
+            halopdf_edit::add_content(doc, *page, &AddedContent::Image(image))?;
         }
         Edit::UpdateContent { page, index, content } => halopdf_edit::update_content(doc, *page, *index, content)?,
         Edit::DeleteContent { page, index } => halopdf_edit::delete_content(doc, *page, *index)?,

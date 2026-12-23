@@ -601,8 +601,7 @@ pub const IMAGE_EXTENSIONS: [&str; 12] = ["png", "jpg", "jpeg", "webp", "tif", "
 
 /// File extensions of the pictures that can be put on a page: [`IMAGE_EXTENSIONS`], and HEIC, which the Mac converts
 /// ([`heic_to_jpeg`]).
-pub const PICTURE_EXTENSIONS: [&str; 14] =
-    ["png", "jpg", "jpeg", "heic", "heif", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
+pub const PICTURE_EXTENSIONS: [&str; 14] = ["png", "jpg", "jpeg", "heic", "heif", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
 
 /// File extensions of the plain-text files Create converts to PDF.
 pub const TEXT_EXTENSIONS: [&str; 2] = ["txt", "text"];

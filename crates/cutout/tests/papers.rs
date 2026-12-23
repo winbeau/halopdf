@@ -276,7 +276,13 @@ fn a_seal_is_found_on_a_page_on_a_table() {
         for x in 0..w {
             let table = x > 1400 || y > 1880;
             let print = y > 200 && y < 1000 && y % 50 < 22 && x % 17 < 4 && x > 120 && x < 1280;
-            let mut c = if table { [0.36, 0.24, 0.15] } else if print { [0.1; 3] } else { [0.93, 0.92, 0.88] };
+            let mut c = if table {
+                [0.36, 0.24, 0.15]
+            } else if print {
+                [0.1; 3]
+            } else {
+                [0.93, 0.92, 0.88]
+            };
             if (700..1340).contains(&x) && (1100..1740).contains(&y) {
                 let a = cover[(y - 1100) * SIDE + x - 700];
                 c = [0, 1, 2].map(|k| c[k] * (1.0 - a) + RED[k] * a);

@@ -22,6 +22,84 @@ pub(crate) fn embed_image(
     halopdf_create::image_xobject(doc, name, bytes)
 }
 
+/// A picture stored in `doc` ready to be placed on a page, upright, with the size in points its resolution gives it. A photo
+/// keeps the bytes it came with; of a PDF it is the first page.
+pub(crate) fn placed_picture(doc: &mut halopdf_cos::Document, name: &str, bytes: &[u8]) -> Result<(halopdf_edit::AddedImage, (f64, f64)), EditError> {
+    if is_pdf(bytes) {
+        let src = mark_source(doc, &MarkFile { name: name.into(), bytes: Arc::new(bytes.to_vec()), page: 0 })?;
+        let (w, h) = src.size;
+        if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) {
+            return Err(EditError::Source(format!("{name}: its first page has no size")));
+        }
+        return Ok((halopdf_edit::AddedImage::new([0.0; 4], unit_form(doc, src.xobject, (w, h))), (w, h)));
+    }
+    let stored = halopdf_create::stored_picture(doc, name, bytes)?;
+    let image =
+        halopdf_edit::AddedImage { rotation: stored.quarters, flip_h: stored.flipped, ..halopdf_edit::AddedImage::new([0.0; 4], stored.object) };
+    Ok((image, stored.size))
+}
+
+fn is_pdf(bytes: &[u8]) -> bool {
+    bytes.get(..bytes.len().min(1024)).unwrap_or_default().windows(5).any(|w| w == b"%PDF-")
+}
+
+/// `form`, `size` points large, drawn into the square from 0 to 1 as an image is.
+fn unit_form(doc: &mut halopdf_cos::Document, form: halopdf_cos::ObjRef, size: (f64, f64)) -> halopdf_cos::ObjRef {
+    use halopdf_cos::{Dict, Object, Stream};
+    let mut pages = Dict::new();
+    pages.set(b"Page".to_vec(), Object::Ref(form));
+    let mut resources = Dict::new();
+    resources.set(b"XObject".to_vec(), Object::Dict(pages));
+    let mut d = Dict::new();
+    d.set(b"Type".to_vec(), Object::name("XObject"));
+    d.set(b"Subtype".to_vec(), Object::name("Form"));
+    d.set(b"BBox".to_vec(), Object::Array(vec![0.into(), 0.into(), 1.into(), 1.into()]));
+    d.set(b"Resources".to_vec(), Object::Dict(resources));
+    let content = format!("q {:.12} 0 0 {:.12} 0 0 cm /Page Do Q", 1.0 / size.0, 1.0 / size.1);
+    doc.add(Object::Stream(Stream::flate(d, content.as_bytes())))
+}
+
+/// Where a picture of `natural` size goes on a page of `page` points when `centre` is where it was put: at most half the page
+/// wide and high, and on the page whole.
+pub(crate) fn placed_box(natural: (f64, f64), page: (f64, f64), centre: [f64; 2]) -> [f64; 4] {
+    let k = (page.0 / 2.0 / natural.0).min(page.1 / 2.0 / natural.1).min(1.0);
+    let (w, h) = (natural.0 * k, natural.1 * k);
+    let (x, y) = (centre[0].clamp(w / 2.0, page.0 - w / 2.0), centre[1].clamp(h / 2.0, page.1 - h / 2.0));
+    [x - w / 2.0, y - h / 2.0, x + w / 2.0, y + h / 2.0]
+}
+
+/// The bytes of the picture file `name` as they can be put on a page: a HEIC photo as a JPEG, any other as it is. Says why
+/// for a file that is no picture.
+pub fn ready_picture(name: &str, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+    if halopdf_create::is_heic(&bytes) {
+        return halopdf_create::heic_to_jpeg(name, &bytes).map_err(|e| e.to_string());
+    }
+    match halopdf_create::source_kind(name, &bytes) {
+        Some(halopdf_create::SourceKind::Image | halopdf_create::SourceKind::Pdf) => Ok(bytes),
+        _ => Err(format!("{name}: use a PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF or JPEG 2000 picture, or a PDF")),
+    }
+}
+
+/// The image a stamp in `doc` draws already that is the same as `picture`, else `picture`: stamping a seal again does not
+/// store it again.
+pub(crate) fn shared(doc: &halopdf_cos::Document, picture: halopdf_cos::ObjRef) -> halopdf_cos::ObjRef {
+    use halopdf_cos::{ObjRef, Object};
+    fn same(doc: &halopdf_cos::Document, a: ObjRef, b: ObjRef, masks: bool) -> bool {
+        let (a, b) = (doc.get(a), doc.get(b));
+        let (Object::Stream(a), Object::Stream(b)) = (&*a, &*b) else { return false };
+        let mask = b"SMask";
+        a.raw == b.raw
+            && a.dict.iter().count() == b.dict.iter().count()
+            && a.dict.iter().all(|(k, v)| k.as_slice() == mask || b.dict.get(k) == Some(v))
+            && match (a.dict.reference(mask), b.dict.reference(mask)) {
+                (None, None) => true,
+                (Some(a), Some(b)) => masks && same(doc, a, b, false),
+                _ => false,
+            }
+    }
+    halopdf_annot::stamp_pictures(doc).into_iter().find(|other| *other != picture && same(doc, *other, picture, true)).unwrap_or(picture)
+}
+
 /// The largest box of `w`:`h` shape inside `rect`, centred in it: a stamp's picture keeps its
 /// shape in a box of any other shape. A box that is already that shape (to within rounding) is
 /// kept exactly, so callers that size it themselves get their box back. An empty or non-finite
@@ -47,8 +125,7 @@ pub(crate) fn fit_picture(rect: [f64; 4], w: f64, h: f64) -> [f64; 4] {
 
 /// Bring a mark's picture into `doc`: a PDF page as a form XObject, or an image.
 pub(crate) fn mark_source(doc: &mut halopdf_cos::Document, f: &MarkFile) -> Result<halopdf_edit::MarkSource, EditError> {
-    let head = &f.bytes[..f.bytes.len().min(1024)];
-    if head.windows(5).any(|w| w == b"%PDF-") {
+    if is_pdf(&f.bytes) {
         let src = halopdf_cos::Document::open(f.bytes.clone()).map_err(|e| EditError::Source(format!("{}: {e}", f.name)))?;
         let (xobject, size) = halopdf_organize::page_as_form(doc, &src, f.page)?;
         Ok(halopdf_edit::MarkSource { xobject, size, image: false })

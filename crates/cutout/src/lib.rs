@@ -221,8 +221,7 @@ fn find(picture: &Colours, kind: Kind) -> Option<(usize, usize, usize, usize)> {
     found.iter().zip(&mark.v).filter(|(a, _)| **a != 0).for_each(|(a, p)| mass[*a as usize] += f64::from(p[3]));
     let main = (1..=count).max_by(|a, b| mass[*a].total_cmp(&mass[*b]))?;
     let inside = (0..mark.v.len()).filter(|i| found[*i] as usize == main && inked(*i)).map(|i| (i % sw, i / sw));
-    let (x0, y0, x1, y1) =
-        inside.fold((usize::MAX, usize::MAX, 0, 0), |(x0, y0, x1, y1), (x, y)| (x0.min(x), y0.min(y), x1.max(x), y1.max(y)));
+    let (x0, y0, x1, y1) = inside.fold((usize::MAX, usize::MAX, 0, 0), |(x0, y0, x1, y1), (x, y)| (x0.min(x), y0.min(y), x1.max(x), y1.max(y)));
     if x0 > x1 {
         return None;
     }

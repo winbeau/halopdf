@@ -130,9 +130,8 @@ fn own_colour(even: &Colours, raw: &Plane, depth: [f32; 3], mixed: bool) -> Plan
     }
     let dark = raw.blurred(1);
     let (w, h) = (even.w, even.h);
-    let pick = |f: &dyn Fn(f32, f32) -> bool| {
-        Plane::new(w, h, tinted.v.iter().zip(&dark.v).map(|(c, d)| [f32::from(u8::from(f(c[0], d[0])))]).collect())
-    };
+    let pick =
+        |f: &dyn Fn(f32, f32) -> bool| Plane::new(w, h, tinted.v.iter().zip(&dark.v).map(|(c, d)| [f32::from(u8::from(f(c[0], d[0])))]).collect());
     let mine = pick(&|c, d| c > 0.2 && c > 0.55 * d);
     // Print under a stroke hides its colour: a gap no wider than a letter's line is the stroke's.
     let r = (even.longest() / 190).max(2);
