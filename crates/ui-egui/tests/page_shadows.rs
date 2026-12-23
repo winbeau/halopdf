@@ -68,7 +68,10 @@ fn checkbox_and_multiple_documents_do_not_edit_pdf_state() {
     h.set_option("dialog", "preferences").unwrap();
     h.run_steps(3);
     assert_eq!(h.state().settings_snapshot().behavior.show_page_edge_shadows, Some(true));
-    // Preferences is one scrolling page; the shadows are in the Appearance card.
+    // The shadows are on the page Appearance, behind its icon among the categories.
+    let category = h.get_by_role(egui::accesskit::Role::Dialog).query_all_by_role_and_label(egui::accesskit::Role::Button, "Appearance").next();
+    category.expect("the category Appearance").click();
+    h.run_steps(4);
     h.get_by_label("Show Page Edge Shadows").scroll_to_me();
     h.run_steps(3);
     let checkbox = h.get_by_label("Show Page Edge Shadows");
