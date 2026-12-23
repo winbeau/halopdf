@@ -330,8 +330,7 @@ impl ScanDraft {
             {
                 self.size = [info.width, info.height];
                 self.asked = ctx.input(|i| i.time);
-                let vertical = editor.is_some_and(|ed| ed.vertical);
-                self.reading = doc.scan_text_job(page, block).filter(|_| !vertical).map_or(Reading::None, read);
+                self.reading = doc.scan_text_job(page, block).map_or(Reading::None, read);
             }
         }
         let (Some(ed), Some(key)) = (editor, key) else { return };
@@ -1003,13 +1002,14 @@ mod tests {
         }
     }
 
-    /// Vertical writing has boxes higher than wide as well, but lies no way: it opens as it stands, with the note that what is
-    /// typed covers the scan. A page read earlier, of which that isn't known, asks and offers to type at once.
+    /// Vertical writing has boxes higher than wide as well, but lies no way: a turn wouldn't help, and typed in as it stands
+    /// it could not be read, so a click says that it can't be edited. A page read earlier may be either, which the question
+    /// about turning it says.
     #[test]
-    fn vertical_writing_is_typed_in_as_it_stands() {
-        use egui_kittest::kittest::Queryable;
+    fn vertical_writing_says_that_it_cannot_be_edited() {
         const TURN: &str = "Turn the page upright first, then edit its text.";
-        const COVERS: &str = "Vertical text can't be redrawn to match the scan. The new text will cover it.";
+        const UNLESS: &str = "Turn the page upright first, then edit its text. If the text is written from top to bottom, it can't be edited yet.";
+        const VERTICAL: &str = "Vertical text on a scan can't be edited yet. A text box can put new text over it.";
         let column = |words: Vec<PlacedWord>| {
             let place =
                 |w: PlacedWord| PlacedWord {
@@ -1017,28 +1017,16 @@ mod tests {
                 };
             words.into_iter().take(1).map(place).collect::<Vec<_>>()
         };
-        let opened = |h: &App| h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone());
-        for known in [Some(true), Some(false), None] {
+        for (known, says_so) in [(Some(true), VERTICAL), (Some(false), TURN), (None, UNLESS)] {
             let mut h = scanned(files(), column);
-            if let Some(stacked) = known {
-                h.state_mut().views[0].session.stacked.insert(0, stacked);
-            } else {
-                h.state_mut().views[0].session.stacked.clear();
-            }
+            h.state_mut().views[0].session.stacked = known.map(|stacked| (0, stacked)).into_iter().collect();
             let at = screen(&h, 115.0, 120.0);
             click(&mut h, at);
-            if known != Some(true) {
-                assert!(opened(&h).is_none() && says(&h, TURN), "{known:?}: it asks");
-                assert_eq!(h.query_by_label("Edit as it is").is_some(), known.is_none(), "{known:?}");
-                if known.is_some() {
-                    continue;
-                }
-                h.get_by_label("Edit as it is").click();
-                h.run_steps(4);
+            assert!(h.state().views[0].session.line_editor.is_none(), "{known:?}: nothing opens");
+            for text in [TURN, UNLESS, VERTICAL] {
+                assert_eq!(says(&h, text), text == says_so, "{known:?}: {text}");
             }
-            assert_eq!(opened(&h).as_deref(), Some("竖排的文字"), "{known:?}");
-            h.run_steps(6);
-            assert!(says(&h, COVERS) && !says(&h, TURN), "{known:?}: the note of a line that can't be redrawn");
+            assert_eq!(on_page(&h), "竖排的文字", "{known:?}: the page is as it was");
         }
     }
 

@@ -1,7 +1,8 @@
 //! Text of a scan that lies on its side. Rewritten as it lies, its lines would run into each other, so a click on it doesn't
 //! open it for typing: it asks to turn the page first, with the buttons that do. The words of a page are read again once it
 //! is turned, since they were recognized on their side; then the text that was clicked opens. Text in columns of upright
-//! characters, as Chinese and Japanese are also written, lies no way: it opens as it stands.
+//! characters, as Chinese and Japanese are also written, lies no way, so turning it wouldn't help: what was typed would be
+//! set across the narrow column and could not be read. It says that this can't be edited yet.
 
 use craft::theme::variant::Tone;
 use craft::ui::contract::{Politeness, Show as _};
@@ -18,6 +19,8 @@ enum Needs {
     Turn,
     /// It was turned since its words were recognized: they are read again.
     Reading,
+    /// Its characters stand upright in columns, which can't be edited.
+    Vertical,
 }
 
 /// The clicked paragraph of a page that needs something first.
@@ -27,7 +30,7 @@ pub(crate) struct Lying {
     key: BlockKey,
     needs: Needs,
     /// The page was read earlier, and its characters could stand upright in columns, as vertical writing does: the question
-    /// offers to type at once.
+    /// says that such text can't be edited.
     unsure: bool,
 }
 
@@ -40,7 +43,7 @@ pub(crate) struct Reread {
 
 impl Lying {
     /// What keeps paragraph `block` of `page` from being typed in, if anything does. `stacked` says whether the page is known
-    /// to have its text in columns of upright characters, which are typed in as they stand.
+    /// to have its text in columns of upright characters.
     pub(super) fn of(
         info: &DocInfo,
         page: usize,
@@ -49,8 +52,14 @@ impl Lying {
         block: &TextBlock,
         stacked: Option<bool>,
     ) -> Option<Self> {
-        let shown = info.pages.get(page).filter(|_| block.invisible && stacked != Some(true))?;
-        let needs = if runs_down(shown, blocks, lines) {
+        let shown = info.pages.get(page).filter(|_| block.invisible)?;
+        let needs = if stacked == Some(true) {
+            // A title across the page, over the columns, is edited as any other.
+            if !in_column(block, lines) {
+                return None;
+            }
+            Needs::Vertical
+        } else if runs_down(shown, blocks, lines) {
             Needs::Turn
         } else if !reads_across(shown, block) {
             Needs::Reading
@@ -74,6 +83,13 @@ fn runs_down(page: &PageInfo, blocks: &[TextBlock], lines: &[TextLine]) -> bool 
         }
     }
     down > across
+}
+
+/// Whether the lines of `block` are higher than wide, or single characters.
+fn in_column(block: &TextBlock, lines: &[TextLine]) -> bool {
+    let of_block = block.lines.iter().filter_map(|line| lines.get(*line));
+    let (high, wide): (Vec<_>, Vec<_>) = of_block.partition(|line| line.rect[2] - line.rect[0] <= 1.2 * (line.rect[3] - line.rect[1]));
+    high.len() >= wide.len()
 }
 
 /// Whether most of the recognized text is Chinese characters and kana, which are also written in columns.
@@ -113,30 +129,37 @@ pub(super) fn ask(
         session.lying = None;
         return None;
     };
-    let turn = if needs == Needs::Turn {
+    if needs == Needs::Vertical {
         let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, rect);
         let out = beside(ui, near, geo.viewport, QUESTION, |ui| {
-            let notice = Notice::new(Tone::Info, tl!("Turn the page upright first, then edit its text."))
+            Notice::new(Tone::Info, tl!("Vertical text on a scan can't be edited yet. A text box can put new text over it."))
                 .layout(NoticeLayout::Card)
-                .action(NoticeAction::new(tl!("Rotate page left")))
-                .action(NoticeAction::new(tl!("Rotate page right")));
-            let notice = if unsure { notice.action(NoticeAction::new(tl!("Edit as it is"))) } else { notice };
-            notice.announce(Politeness::Polite).dismiss().show(ui)
+                .announce(Politeness::Polite)
+                .dismiss()
+                .show(ui)
         });
         if out.dismissed {
             session.lying = None;
         }
-        let degrees = match out.action? {
-            0 => -90,
-            1 => 90,
-            _ => {
-                session.lying = None;
-                session.stacked.insert(page, true);
-                session.pending_text_open = Some((page, key));
-                return None;
-            }
-        };
-        Some(Edit::RotatePages { pages: vec![page], degrees })
+        return None;
+    }
+    let turn = if needs == Needs::Turn {
+        let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, rect);
+        let out = beside(ui, near, geo.viewport, QUESTION, |ui| {
+            let turn = tl!("Turn the page upright first, then edit its text.");
+            let unless = tl!("Turn the page upright first, then edit its text. If the text is written from top to bottom, it can't be edited yet.");
+            Notice::new(Tone::Info, if unsure { unless } else { turn })
+                .layout(NoticeLayout::Card)
+                .action(NoticeAction::new(tl!("Rotate page left")))
+                .action(NoticeAction::new(tl!("Rotate page right")))
+                .announce(Politeness::Polite)
+                .dismiss()
+                .show(ui)
+        });
+        if out.dismissed {
+            session.lying = None;
+        }
+        Some(Edit::RotatePages { pages: vec![page], degrees: if out.action? == 0 { -90 } else { 90 } })
     } else {
         None
     };

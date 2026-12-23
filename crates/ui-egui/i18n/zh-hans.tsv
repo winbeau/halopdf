@@ -537,7 +537,6 @@ ribbon tab	Review	审阅
 	Imports, exports, summarizes or flattens the comments.	导入、导出、汇总或拼合注释。
 	The document has no comments	文档里没有注释
 	Turn off so that only Ctrl+L (⌃⌘F on macOS) leaves full screen, as for a kiosk display.	关闭后，只有 Ctrl+L（macOS 上为 ⌃⌘F）能退出全屏，适合展示用的屏幕。
-	Edit as it is	仍然直接改
 	Checking what the marks remove… {percent}%	正在检查会删除哪些内容… {percent}%
 	Collapse the ribbon	收起功能区
 	Puts what was copied or cut on the page.	把复制或剪切的内容放到页面上。
@@ -638,7 +637,8 @@ ribbon tab	Review	审阅
 	Hides the tools and leaves the page.	隐藏工具，只留页面。
 	Shows the page alone on the whole screen.	整个屏幕只显示页面。
 	Shows two places of the document at once.	同时显示文档的两个位置。
-	Vertical text can't be redrawn to match the scan. The new text will cover it.	竖排的字没法按扫描件的样子重画，新字会盖在上面。
+	Vertical text on a scan can't be edited yet. A text box can put new text over it.	扫描件里竖排的字还不能直接改。可以用文本框在上面加新的字。
+	Turn the page upright first, then edit its text. If the text is written from top to bottom, it can't be edited yet.	先把页面转正，再改字。如果文字本来就是竖排的，还不能直接改。
 	Rendering: hayro (bootstrap) · UI: egui · Icons: Fluent UI System Icons (MIT), Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)	渲染：hayro（初期实现） · 界面：egui · 图标：Fluent UI System Icons（MIT）、Lucide（ISC） · 字体：Inter、JetBrains Mono、Dancing Script（OFL）
 
 # The rest of the window, the accessibility report and what is said of signatures.

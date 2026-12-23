@@ -283,8 +283,6 @@ pub struct LineEditor {
     /// The original PDF rectangle, in user space. It is converted again each frame so the editor
     /// stays attached while the page is zoomed, scrolled, or rotated.
     source_rect: [f32; 4],
-    /// Its page has its text in columns of upright characters, which can't be redrawn as the scan shows them.
-    pub(crate) vertical: bool,
     multiline: bool,
     source: Option<(halopdf_engine::TextBlock, Vec<halopdf_engine::TextLine>)>,
     /// The draft extends outside the source container; its frame follows the live draft bounds.
@@ -866,7 +864,6 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         original: text,
         rect: b,
         source_rect: l.rect.map(|v| v as f32),
-        vertical: session.stacked.get(&page) == Some(&true),
         multiline: l.rows.len() > 1,
         source: Some((l.clone(), source_lines)),
         overflow: false,
@@ -1446,11 +1443,7 @@ fn editor_session(
     }
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
-        covers.then(|| {
-            let vertical = tl!("Vertical text can't be redrawn to match the scan. The new text will cover it.");
-            let line = tl!("This line can't be redrawn to match the scan. The new text will be typed over it.");
-            (Tone::Warn, if ed.vertical { vertical } else { line })
-        }),
+        covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
         over_text
             .or(draft.map(|draft| draft.over_text))
             .unwrap_or_default()
@@ -1744,7 +1737,6 @@ mod tests {
             original: block.text.clone(),
             rect: Rect::NOTHING,
             source_rect: block.rect.map(|v| v as f32),
-            vertical: false,
             multiline: block.rows.len() > 1,
             source: None,
             overflow: false,
@@ -2008,7 +2000,6 @@ mod tests {
             selection: None,
             font_resource: None,
             source: None,
-            vertical: false,
             multiline: false,
             size: 12.0,
             family_chosen: false,
