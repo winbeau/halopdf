@@ -122,7 +122,7 @@ impl Frame {
 
 /// Points in a unit of the page's user space.
 fn scale(page: &PageInfo) -> f64 {
-    let across = if page.rotation % 180 == 0 { page.crop[2] - page.crop[0] } else { page.crop[3] - page.crop[1] };
+    let across = if page.rotation.is_multiple_of(180) { page.crop[2] - page.crop[0] } else { page.crop[3] - page.crop[1] };
     if across > 0.0 { f64::from(page.width) / f64::from(across) } else { 1.0 }
 }
 

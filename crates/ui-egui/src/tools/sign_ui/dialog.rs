@@ -108,7 +108,6 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         let ids: &[DigitalIdEntry] = digital_ids;
         let extras = extra_buttons(draft, ids);
         let ok_enabled = step != SignStep::Choose || draft.selected.is_some();
-        let english_note = tl!("The labels are in English: the signature's font can't draw them in this language.");
         FormDialog::new(title, Bind::bound(draft))
             .opened(Bind::bound(&mut open))
             .ok_label(ok_label)
@@ -119,7 +118,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
                 match d.step {
                     SignStep::Choose => choose(ui, d, ids, &mut asked),
                     SignStep::Configure => configure(ui, d, &mut asked),
-                    SignStep::SignAs => sign_as(ui, d, ids, (signature.as_ref(), seal), sign_shot.as_ref(), &date, english_note, &mut asked),
+                    SignStep::SignAs => sign_as(ui, d, ids, (signature.as_ref(), seal), sign_shot.as_ref(), &date, &mut asked),
                 }
                 true
             })
@@ -561,7 +560,6 @@ fn sign_as(
     (saved, seal): (Option<&SavedSignature>, bool),
     shot: Option<&SignShot>,
     date: &str,
-    english_note: &str,
     asked: &mut Asked,
 ) {
     let Some(entry) = d.selected.and_then(|i| ids.get(i)) else {
@@ -574,7 +572,7 @@ fn sign_as(
         let lines = detail_lines(&d.appearance, &labels, &entry.name, &d.reason, &d.location, date);
         preview(ui, shot, &lines);
         if in_english && d.appearance.labels {
-            caption(english_note).show(ui);
+            caption(tl!("The labels are in English: the signature's font can't draw them in this language.")).show(ui);
         }
         let a = &mut d.appearance;
         let shown = [

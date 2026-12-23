@@ -223,7 +223,7 @@ fn guides(doc: &halopdf_engine::Document, page: usize, picture: usize, rotation:
     let blocks: Vec<DocRect> = doc.text_blocks(page).iter().map(|b| shown(b.rect)).collect();
     let pictures = doc.page_images(page);
     let beside = pictures.iter().enumerate().filter(|(i, _)| *i != picture).filter_map(|(_, p)| p.visible_rect).map(shown);
-    let (pw, ph) = if rotation % 180 == 0 { (w, h) } else { (h, w) };
+    let (pw, ph) = if rotation.is_multiple_of(180) { (w, h) } else { (h, w) };
     let mut out = Vec::new();
     let mut add = |r: DocRect, edge: SnapKind, middle: Option<SnapKind>, whole: bool| {
         for (along, ends, centre, span) in [

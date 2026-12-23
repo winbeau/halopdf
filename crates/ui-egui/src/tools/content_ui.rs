@@ -1583,7 +1583,7 @@ impl crate::HaloPdfApp {
         system_authoritative: bool,
         clipboard: Option<crate::create_ui::Clip>,
     ) -> bool {
-        let Some((i, id)) = self.active_ids() else {
+        let Some((_, id)) = self.active_ids() else {
             return false;
         };
         if let Some(doc) = self.session.get(id)
