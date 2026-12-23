@@ -138,8 +138,8 @@ fn page_fonts(doc: &Document, page: &Dict) -> Dict {
         .unwrap_or_default()
 }
 
-/// Marked-content tags the text editor writes inside a text object.
-const EDITOR_MARKS: [&[u8]; 4] = [b"Span", b"PCSoft", b"PCHard", b"P"];
+/// Marked-content tags the text editor writes inside a text object, or around the lines it draws along the text.
+const EDITOR_MARKS: [&[u8]; 6] = [b"Span", b"PCSoft", b"PCHard", b"P", b"PCUnderline", b"PCStrike"];
 
 /// Whether `op` opens one of the text editor's marked-content sequences. One that carries an
 /// `/MCID` is another writer's structure content and would collide with the new MCIDs; `/OC`
@@ -279,7 +279,8 @@ fn plan_page(
     let xobjects = page_xobjects(doc, &page.dict);
     let (mut start, mut has_text, mut spans, mut artifacts) = (None, false, Vec::new(), HashMap::new());
     // The text editor's own marked content (`/Span` keeps an /ActualText, `/PCSoft` and `/PCHard`
-    // mark wrapped lines, `/P` a paragraph), in or between text objects. It stays in the stream,
+    // mark wrapped lines, `/P` a paragraph, `/PCUnderline` and `/PCStrike` a line along the text, whose
+    // path is an artifact like any other), in or between text objects. It stays in the stream,
     // around or inside the paragraph's own marked content, and must be balanced: `open` counts the
     // sequences now open, `base` those open at the current BT, which an EMC inside it may not close.
     let (mut open, mut base) = (0usize, 0usize);
