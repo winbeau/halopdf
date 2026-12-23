@@ -39,6 +39,7 @@ mod containers;
 mod row_style;
 
 mod blocks;
+mod clips;
 mod decor;
 mod editor;
 mod fallback;

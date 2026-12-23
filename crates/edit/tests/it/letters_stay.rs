@@ -41,7 +41,7 @@ fn table(tag: &[u8]) -> usize {
 }
 
 /// The number of `c`'s glyph.
-fn glyph_number(c: char) -> usize {
+pub(super) fn glyph_number(c: char) -> usize {
     let cmap = table(b"cmap");
     let sub = (0..u16_at(INTER, cmap + 2)).map(|i| cmap + u32_at(INTER, cmap + 4 + i * 8 + 4)).find(|at| u16_at(INTER, *at) == 4).unwrap();
     let (code, segments) = (u32::from(c) as usize, u16_at(INTER, sub + 6) / 2);
@@ -54,7 +54,7 @@ fn glyph_number(c: char) -> usize {
 }
 
 /// The font with nothing in the glyphs `chars` doesn't use.
-fn subset(chars: &str) -> Vec<u8> {
+pub(super) fn subset(chars: &str) -> Vec<u8> {
     let (glyf, loca, long) = (table(b"glyf"), table(b"loca"), u16_at(INTER, table(b"head") + 50) == 1);
     let count = u16_at(INTER, table(b"maxp") + 4);
     let start = |i: usize| if long { u32_at(INTER, loca + i * 4) } else { u16_at(INTER, loca + i * 2) * 2 };

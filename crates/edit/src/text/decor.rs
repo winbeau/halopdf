@@ -132,6 +132,13 @@ pub(super) struct Mark {
     ctm: Matrix,
 }
 
+impl Mark {
+    /// The boxes its strokes are in (user space).
+    pub(super) fn boxes(&self) -> impl Iterator<Item = [f64; 4]> {
+        self.parts.iter().map(|[a, b]| [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)])
+    }
+}
+
 /// The most marks and pieces of text compared with each other; past it, a page's lines are taken for artwork.
 const MAX_PAIRS: usize = 8_000_000;
 

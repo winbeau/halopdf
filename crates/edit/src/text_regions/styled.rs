@@ -2,6 +2,7 @@ use halopdf_fonts::GlyphOutline;
 use halopdf_fonts::drawn::Drawn;
 use halopdf_fonts::installed::{Letters, Sought};
 
+use super::super::clips;
 use super::super::fallback::{draws, glyph_path, glyphs_of, shows_nothing};
 use super::super::interp::TextState;
 use super::grouping::{across, is_centred, row_rect};
@@ -2429,6 +2430,10 @@ pub(crate) fn rewrite_styled_block(
     push_whole_paragraph_marker(&mut block_ops, marked, "EMC");
     block_ops.push(Op::new("Q", vec![]));
     let on_top = crate::lift_on_top(over, &mut block_ops);
+    if let Some(way) = clips::for_paragraph(doc, (&ops, &res), (at, o.ctm), &drop, (&block_ops, &fonts))? {
+        block_ops.splice(0..0, way.before);
+        block_ops.extend(way.after);
+    }
     block_ops.extend(after.ops());
     if split {
         block_ops.insert(0, Op::new("ET", vec![]));

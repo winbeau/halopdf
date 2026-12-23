@@ -1,4 +1,5 @@
 use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap};
+use super::clips::{self, Edits};
 use super::decor::{self, Decor, Mark, Rule};
 use super::fallback::{
     Beside, Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, draws, drop_unused_fallback_fonts, glyphs_of, is_variation_selector, needs_type3,
@@ -234,20 +235,22 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
     for i in &target.ops {
         advances.remove(i);
     }
-    let new_data = splice(&pieces, &ops, |i| {
-        if i == first {
-            return (std::mem::take(&mut replacement), false);
-        }
-        let keep = !drops.contains(&i);
-        let mut insert = dropped_side_effects(&ops, i, keep, None);
-        insert.extend(advances.remove(&i));
-        (insert, keep)
-    });
-    let contents = rewritten_contents(doc, &streams, new_data)?;
-    let page_ref = p.obj;
+    let left = |i: usize| {
+        let mut left = dropped_side_effects(&ops, i, false, None);
+        left.extend(advances.remove(&i));
+        (i, (left, false))
+    };
+    let mut edits: Edits = drops.iter().copied().map(left).collect();
+    edits.insert(first, (replacement, false));
     if substituted.is_some() {
         res.set(b"Font".to_vec(), Object::Dict(fonts_res));
     }
+    // A longer line may need more room than the clip it is in.
+    let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None)?;
+    clips::for_edits(doc, (&ops, &res), &shown, Vec::new(), &mut edits)?;
+    let new_data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
+    let contents = rewritten_contents(doc, &streams, new_data)?;
+    let page_ref = p.obj;
     doc.update_dict(page_ref, |d| {
         d.set(b"Contents".to_vec(), contents);
         if substituted.is_some() {
@@ -1533,6 +1536,10 @@ pub(crate) fn rewrite_block_from(
     let plan = BlockPlan { block: &b, lines: &lines, style, emit, after: drawn_from, movement, state: o_state, tm, size };
     let mut block_ops = block_ops(&plan, &writer, &wrapped, &gaps, font.show_font.clone())?;
     let on_top = crate::lift_on_top(over, &mut block_ops);
+    if let Some(way) = clips::for_paragraph(doc, (&ops, &res), (at, emit.ctm), &dropped, (&block_ops, &fonts_res))? {
+        block_ops.splice(0..0, way.before);
+        block_ops.extend(way.after);
+    }
     block_ops.extend(after.ops().into_iter().filter(|op| !op.is("Tf") || after.font.is_some()));
     if split {
         block_ops.insert(0, Op::new("ET", vec![]));
@@ -1762,11 +1769,11 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
     let pieces = joined(&streams);
     let ops = pieces.parse().ops;
     let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None)?;
-    let mut patches = HashMap::new();
+    let mut edits = Edits::new();
     // Keep full precision: a tiny rounded text-space change can be magnified by a CTM,
     // and restoring rise/spacing must not alter following unselected text.
     let n = Object::Real;
-    for s in shown.into_iter().filter(|s| selected.contains(&s.op)) {
+    for s in shown.iter().filter(|s| selected.contains(&s.op)) {
         if !(0..=3).contains(&s.state.render_mode) {
             return Err(EditError::Invalid("text used as a clipping path cannot be moved in a group".into()));
         }
@@ -1824,16 +1831,19 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
         if dy != 0.0 {
             replacement.push(Op::new("Ts", vec![n(s.state.rise)]));
         }
-        patches.insert(s.op, replacement);
+        edits.insert(s.op, (replacement, false));
     }
-    if patches.len() != selected.len() {
+    if edits.len() != selected.len() {
         return Err(EditError::Invalid("a selected text operation cannot be moved".into()));
     }
-    for mark in marks_along(doc, page, indexes, &ops)? {
-        let moved = decor::moved(&mark, &ops, offset).ok_or_else(|| EditError::Invalid("a line along the text cannot be moved".into()))?;
-        patches.extend(moved.into_iter().map(|(i, op)| (i, vec![op])));
+    let marks = marks_along(doc, page, indexes, &ops)?;
+    for mark in &marks {
+        let moved = decor::moved(mark, &ops, offset).ok_or_else(|| EditError::Invalid("a line along the text cannot be moved".into()))?;
+        edits.extend(moved.into_iter().map(|(i, op)| (i, (vec![op], false))));
     }
-    let data = splice(&pieces, &ops, |i| patches.remove(&i).map_or((Vec::new(), true), |v| (v, false)));
+    // Where they go the clips they are in may not reach.
+    clips::for_edits(doc, (&ops, &res), &shown, marks.into_iter().map(|mark| mark.ops).collect(), &mut edits)?;
+    let data = splice(&pieces, &ops, |i| edits.remove(&i).unwrap_or((Vec::new(), true)));
     let contents = rewritten_contents(doc, &streams, data)?;
     doc.update_dict(p.obj, |d| d.set(b"Contents".to_vec(), contents))?;
     Ok(())
