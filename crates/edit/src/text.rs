@@ -26,7 +26,10 @@ mod regions;
 #[path = "text_session.rs"]
 mod session;
 pub use fallback::strip_subset_tag;
-use regions::{alignment_frame, existing_gap, group_blocks, is_centred, rewrite_changed_words, rewrite_styled_block, row_sources, source_row_step};
+use regions::{
+    NewLetters, alignment_frame, existing_gap, group_blocks, is_centred, prepare_letters, rewrite_changed_words, rewrite_in_place,
+    rewrite_styled_block, row_sources, source_row_step,
+};
 pub use session::TextSession;
 
 #[path = "text_containers.rs"]
@@ -53,8 +56,8 @@ use blocks::{kept_words, paragraph_separator, row_break};
 pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
-    Beside, MAX_TYPE3_GLYPHS, Type3Glyph, fallback_face, needs_type3, no_fallback_font, no_glyph_for, same_base_font, same_font, source_encodes,
-    source_family, source_program, source_show, source_space, source_width, type3_faces, type3_glyph, write_type3_glyphs,
+    Beside, MAX_TYPE3_GLYPHS, Type3Glyph, Typeface, fallback_face, needs_type3, no_fallback_font, no_glyph_for, same_base_font, same_font,
+    source_encodes, source_family, source_program, source_show, source_space, source_width, type3_faces, type3_glyph, write_type3_glyphs,
 };
 #[cfg(test)]
 pub(crate) use fallback::{SOURCE_SPACE_CALLS, take_source_character_measurements};
@@ -74,9 +77,9 @@ pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_li
 use lines::{page_dict, word_lines};
 pub use rewrite::{LineEdit, replace_line, rewrite_block};
 use rewrite::{coincident_ops, rewrite_block_from};
-pub(crate) use rewrite::{paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 #[cfg(test)]
-pub(crate) use rewrite::{replace_line_with_limit, rewrite_block_with_limit};
+pub(crate) use rewrite::{laid_out, replace_line_with_limit, rewrite_block_with_limit};
+pub(crate) use rewrite::{paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 pub(crate) use scanned::PATCH_TAG;
 pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block};
 

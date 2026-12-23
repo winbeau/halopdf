@@ -1,8 +1,8 @@
 use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap};
 use super::fallback::{
-    Beside, Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, drop_unused_fallback_fonts, is_variation_selector, needs_type3, no_japanese_font,
-    same_base_font, source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes, source_runs,
-    source_show, source_space, source_width, split_font_completes, type3_encode, type3_font,
+    Beside, Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, draws, drop_unused_fallback_fonts, glyphs_of, is_variation_selector, needs_type3,
+    no_japanese_font, same_base_font, source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes,
+    source_runs, source_show, source_space, source_width, split_font_completes, stands_in, type3_encode, type3_font,
 };
 use super::interp::{Carry, Origin, TextState, interpret};
 use super::lines::{
@@ -10,8 +10,9 @@ use super::lines::{
     text_lines,
 };
 use super::{
-    Dict, Document, EditError, HashMap, HashSet, Matrix, Metrics, Object, Op, PdfString, TextLine, TextSession, alignment_frame, existing_gap,
-    group_blocks, is_centred, parse, rewrite_changed_words, rewrite_styled_block, row_sources, source_row_step,
+    Dict, Document, EditError, HashMap, HashSet, Matrix, Metrics, NewLetters, Object, Op, PdfString, TextLine, TextSession, alignment_frame,
+    existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words, rewrite_in_place, rewrite_styled_block, row_sources,
+    source_row_step,
 };
 
 /// What replacing a line did.
@@ -332,6 +333,32 @@ pub(crate) fn rewrite_block_with_limit(
     TextSession::open(doc, page, block)?.commit_with_limit(doc, text, style, max_glyphs)
 }
 
+/// A draft with the rows the paragraph has, as one running text ([`TextBlock::text`]).
+fn joined_rows(block: &TextBlock, draft: &str) -> Option<String> {
+    let rows: Vec<&str> = draft.split(row_break).collect();
+    if rows.len() < 2 || rows.len() != block.rows.len() {
+        return None;
+    }
+    let mut out = String::with_capacity(draft.len());
+    for row in rows {
+        if out.ends_with('-') {
+            out.pop();
+        } else if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(row.trim_matches(paragraph_separator));
+    }
+    Some(out)
+}
+
+/// Whether the paragraph is one font, size and colour throughout, though its font may be split into
+/// several resources and lack letters an earlier edit put in from another.
+fn one_style(members: &[&TextLine]) -> bool {
+    let Some(own) = members.iter().find(|l| !stands_in(l)).or(members.first()) else { return false };
+    let same = |l: &&TextLine| stands_in(l) || l.font == own.font || same_base_font(&l.base_font, &own.base_font);
+    members.iter().all(|l| same(l) && (l.size - own.size).abs() < 0.01 && l.color == own.color)
+}
+
 struct RewriteDispatch {
     upright: bool,
     use_styled_path: bool,
@@ -368,7 +395,8 @@ fn choose_rewrite_path(
             || !halopdf_fonts::embedding::matching_faces(&block.base_font).is_empty()
     });
     // Justifying is left to the single-style path, which can do it.
-    let split_font = style.align != Some(crate::added::Align::Justify) && split_font_completes(doc, fonts, first, text.unwrap_or(&block.editor_text));
+    let justify = style.align == Some(crate::added::Align::Justify);
+    let split_font = !justify && split_font_completes(doc, fonts, first, text.unwrap_or(&block.editor_text));
     let has_multiple_runs = block.rows.iter().any(|row| row.len() > 1)
         || members.iter().any(|line| line.font != first.font || line.size != first.size || line.color != first.color);
     let source_requires_styled_path = has_special_text
@@ -382,6 +410,7 @@ fn choose_rewrite_path(
         use_styled_path: upright
             && !hebrew
             && !visual_indic
+            && !(justify && !explicit_styled_text && one_style(members) && !halopdf_fonts::source_shaping::required(text.unwrap_or(&block.text)))
             && (explicit_styled_text || (source_requires_styled_path && style.family.is_none() && style.bold.is_none())),
     })
 }
@@ -507,7 +536,7 @@ impl ParaGeometry {
 
 /// How far a centred line of one row may reach to either side of its centre before it wraps: to
 /// the page's margin, or to the text beside it, on the side where that is nearer.
-fn centred_reach(block: &TextBlock, lines: &[TextLine], crop: [f64; 4], offset: [f64; 2]) -> f64 {
+pub(super) fn centred_reach(block: &TextBlock, lines: &[TextLine], crop: [f64; 4], offset: [f64; 2]) -> f64 {
     let ([left, bottom, right, top], centre) = (block.rect, (block.rect[0] + block.rect[2]) / 2.0);
     let mut reach = (centre + offset[0] - (crop[0] + 36.0)).min(crop[2] - 36.0 - (centre + offset[0]));
     // Moved, it has other neighbours than where it was.
@@ -528,7 +557,7 @@ fn centred_reach(block: &TextBlock, lines: &[TextLine], crop: [f64; 4], offset: 
 
 /// How far a baseline starting at `origin` and running along `direction` goes before it is 36 pt
 /// from the page edge `low` or `high`.
-fn margin_reach(origin: f64, direction: f64, low: f64, high: f64) -> f64 {
+pub(super) fn margin_reach(origin: f64, direction: f64, low: f64, high: f64) -> f64 {
     if direction > 1e-6 {
         (high - 36.0 - origin) / direction
     } else if direction < -1e-6 {
@@ -550,6 +579,7 @@ fn turned_line_width(first: &TextLine, crop: [f64; 4], offset: [f64; 2], width: 
 
 /// The widths of the paragraph's text in the font it will be written in, in user space.
 struct Advance<'a> {
+    letters: Option<&'a Letters>,
     partial_advances: &'a HashMap<char, Option<f64>>,
     /// The source font, when its glyphs are reused.
     source: Option<&'a Metrics>,
@@ -570,6 +600,10 @@ impl Advance<'_> {
     fn of(&self, s: &str) -> f64 {
         // A variation selector draws nothing and adds no spacing: it takes no room.
         let extra = s.chars().filter(|ch| !is_variation_selector(*ch)).count() as f64 * self.char_spacing;
+        if let Some(letters) = self.letters {
+            let widths: f64 = s.chars().filter_map(|c| letters.by_char.get(&c)).map(|(_, _, width)| width).sum();
+            return (widths * self.size + extra) * self.scale * self.k;
+        }
         let t = match (self.source, self.type3) {
             (Some(m), _) => {
                 let visual_s = if m.visual_order { crate::indic::to_visual(s) } else { s.to_owned() };
@@ -896,11 +930,18 @@ impl LineWriter<'_> {
         } else {
             // Stretched without word spacing: shown up to and including each space, then moved on.
             let pieces: Vec<&str> = if stretch > 0.0 { visual.split_inclusive(' ').collect() } else { vec![visual.as_str()] };
+            let mixed = self.advance.letters.is_some_and(|letters| letters.mixed(&visual));
+            if mixed {
+                ops.push(Op::new("BMC", vec![Object::name("PCEdLine")]));
+            }
             for piece in pieces {
                 self.show_piece(piece, line, tw, cursor, ops)?;
                 if stretch > 0.0 && piece.ends_with(' ') {
                     ops.push(Op::new("TJ", vec![Object::Array(vec![n(-1000.0 * stretch / self.size)])]));
                 }
+            }
+            if mixed {
+                ops.push(Op::new("EMC", vec![]));
             }
         }
         let tw = tw + stretch;
@@ -911,6 +952,11 @@ impl LineWriter<'_> {
 
     /// Emits text-showing operators for each source or fallback run and tracks the selected font across pieces.
     fn show_piece(&self, piece: &str, line: &str, tw: f64, cursor: &mut LineCursor, ops: &mut Vec<Op>) -> Result<(), EditError> {
+        if let Some(letters) = self.advance.letters {
+            let shown = letters.show(piece, self.size, self.char_spacing, &mut cursor.shown_font);
+            ops.extend(shown.ok_or_else(|| EditError::Invalid(format!("\"{line}\" can't be shown")))?);
+            return Ok(());
+        }
         let n = halopdf_content::num;
         for (source, run) in source_fallback_runs(piece, self.partial_chars) {
             if let Some(metrics) = self.source.filter(|_| self.partial_chars.is_none() || source) {
@@ -1062,6 +1108,71 @@ fn paragraph_style(o: &Origin, style: &BlockStyle, phrase: Option<f64>) -> Resul
     Ok((font_name, ParaStyle { state, size, old_size, k }))
 }
 
+/// How each letter of a paragraph is shown when its own font hasn't all of them: in that font, or
+/// another part of it, as long as it has the letter.
+struct Letters {
+    /// By character: the font resource, its code there (none for a space the font has no glyph for),
+    /// and its advance at size 1.
+    by_char: HashMap<char, (String, Option<Vec<u8>>, f64)>,
+    substituted: Option<String>,
+}
+
+impl Letters {
+    /// `new` for the characters `typed`; `space` is the advance of a space without a glyph.
+    fn of(typed: &[char], new: NewLetters, space: f64) -> Option<Letters> {
+        let names = new.fonts.first()?;
+        let letter = |(c, name): (&char, &String)| {
+            let metrics = new.metrics.get(name)?;
+            let bytes = metrics.encode(c.encode_utf8(&mut [0; 4]));
+            let width = match &bytes {
+                Some(bytes) => metrics.codes(bytes).iter().map(|(code, _)| metrics.width(*code)).sum(),
+                None if *c == ' ' => space,
+                None => return None,
+            };
+            Some((*c, (name.clone(), bytes, width)))
+        };
+        let by_char = typed.iter().zip(names).map(letter).collect::<Option<HashMap<_, _>>>()?;
+        (by_char.len() == typed.len()).then_some(Letters { by_char, substituted: new.substituted })
+    }
+
+    /// Whether `text` is in the paragraph's font and in a standard one, and still reads as one line.
+    fn mixed(&self, text: &str) -> bool {
+        let fonts: HashSet<&str> = text.chars().filter_map(|c| self.by_char.get(&c)).map(|(name, ..)| name.as_str()).collect();
+        let standard = |name: &&str| name.starts_with("PCEd");
+        fonts.len() > 1 && fonts.iter().any(standard) && fonts.iter().all(|name| standard(name) || !name.starts_with("PC"))
+    }
+
+    /// `text` as runs in one font each, and the advances between them.
+    fn show(&self, text: &str, size: f64, char_spacing: f64, shown_font: &mut String) -> Option<Vec<Op>> {
+        let n = halopdf_content::num;
+        let mut ops: Vec<Op> = Vec::new();
+        let mut run: Vec<Object> = Vec::new();
+        let flush = |run: &mut Vec<Object>, ops: &mut Vec<Op>| match std::mem::take(run).as_slice() {
+            [] => {}
+            [only @ Object::String(_)] => ops.push(Op::new("Tj", vec![only.clone()])),
+            all => ops.push(Op::new("TJ", vec![Object::Array(all.to_vec())])),
+        };
+        for c in text.chars() {
+            let (name, bytes, width) = self.by_char.get(&c)?;
+            let Some(bytes) = bytes else {
+                run.push(n(-1000.0 * (width + char_spacing / size)));
+                continue;
+            };
+            if name != shown_font {
+                flush(&mut run, &mut ops);
+                ops.push(Op::new("Tf", vec![Object::name(name), n(size)]));
+                shown_font.clone_from(name);
+            }
+            match run.last_mut() {
+                Some(Object::String(last)) => last.bytes.extend_from_slice(bytes),
+                _ => run.push(Object::String(PdfString::literal(bytes.clone()))),
+            }
+        }
+        flush(&mut run, &mut ops);
+        Some(ops)
+    }
+}
+
 /// The font the paragraph's existing runs use, for reusing its glyphs.
 struct SourceFont {
     metrics: Option<Metrics>,
@@ -1073,9 +1184,61 @@ fn source_font(doc: &Document, fonts_res: &Dict, font_name: &str, first: &TextLi
     let metrics = fonts_res.get(font_name.as_bytes()).and_then(|f| doc.resolve(f).as_dict().cloned()).map(|d| Metrics::from_dict(doc, &d));
     let visual_indic = metrics.as_ref().is_some_and(|m| m.visual_order) || first.visual_order;
     let indic_text = if visual_indic { crate::indic::to_visual(flat) } else { flat.to_owned() };
-    let reuse = style.family.is_none() && style.bold.is_none() && metrics.as_ref().is_some_and(|m| source_encodes(m, &indic_text));
+    let drawn = |m: &Metrics| {
+        let font = fonts_res.get(font_name.as_bytes()).and_then(|f| doc.dict(f));
+        draws(font.and_then(|f| glyphs_of(doc, &f, m)).as_ref(), m, &indic_text)
+    };
+    let reuse = style.family.is_none() && style.bold.is_none() && metrics.as_ref().is_some_and(|m| source_encodes(m, &indic_text) && drawn(m));
     let space = metrics.as_ref().map_or(0.33, |m| source_space(doc, fonts_res, m));
     SourceFont { metrics, reuse, space }
+}
+
+/// The fonts for the letters of `text`, a paragraph written in one style whose own font hasn't all of
+/// them, and what the page lacks of them added to `doc` and `fonts`. `None`, with nothing added, when
+/// letters can't be chosen one by one.
+fn paragraph_letters(
+    doc: &mut Document,
+    fonts: &mut Dict,
+    (block, lines): (&TextBlock, &[TextLine]),
+    text: &str,
+    space: f64,
+    max_glyphs: usize,
+    upright: bool,
+) -> Option<Letters> {
+    let own = block.lines.iter().copied().find(|i| lines.get(*i).is_some_and(|l| !stands_in(l))).or(block.lines.first().copied())?;
+    let mut typed: Vec<char> = text.chars().collect();
+    typed.sort_unstable();
+    typed.dedup();
+    if halopdf_fonts::source_shaping::required(text) || typed.iter().any(|c| is_variation_selector(*c)) {
+        return None;
+    }
+    let mut new_fonts = fonts.clone();
+    let mut trial = doc.clone();
+    let new = prepare_letters(&mut trial, &mut new_fonts, block, lines, &[(typed.as_slice(), own)], max_glyphs).ok()?;
+    // Text that mixes scripts keeps the letters its own font has without this.
+    let own_font = lines.get(own).map(|l| l.font.as_str());
+    let elsewhere = new.installed || new.fonts.iter().flatten().any(|name| Some(name.as_str()) != own_font && !name.starts_with("PC"));
+    if upright && needs_type3(text) && !elsewhere {
+        return None;
+    }
+    let letters = Letters::of(&typed, new, space)?;
+    (*doc, *fonts) = (trial, new_fonts);
+    Some(letters)
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Lays every paragraph out again, for the tests of what that writes ([`laid_out`]).
+    static LAY_OUT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `edit` as if no change could be made in place.
+#[cfg(test)]
+pub(crate) fn laid_out<T>(edit: impl FnOnce() -> T) -> T {
+    LAY_OUT.set(true);
+    let out = edit();
+    LAY_OUT.set(false);
+    out
 }
 
 /// [`rewrite_block_with_limit`] with the page's [`text_lines`], read from `doc` as it is now.
@@ -1123,6 +1286,13 @@ pub(crate) fn rewrite_block_from(
     if let Some(edit) = text.and_then(|draft| rewrite_changed_words(doc, page, &b, &lines, draft, style, max_glyphs)) {
         return Ok(edit);
     }
+    #[cfg(test)]
+    let in_place = !LAY_OUT.get();
+    #[cfg(not(test))]
+    let in_place = true;
+    if let Some(edit) = text.filter(|_| in_place).and_then(|draft| rewrite_in_place(doc, page, &b, &lines, draft, style, max_glyphs)) {
+        return Ok(edit);
+    }
     let mut res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let mut fonts_res = res.get(b"Font").map(|f| doc.resolve(f)).and_then(|f| f.as_dict().cloned()).unwrap_or_default();
     let dispatch = choose_rewrite_path(doc, &fonts_res, &b, &members, first, text, style)?;
@@ -1136,7 +1306,9 @@ pub(crate) fn rewrite_block_from(
     let streams = content_streams(doc, &p.dict)?;
     let pieces = joined(&streams);
     let ops = pieces.parse().ops;
-    let text = paragraph_text(text.unwrap_or(&b.text));
+    let own_font = style.family.is_none() && style.bold.is_none();
+    let joined_rows = text.filter(|_| own_font && style.align == Some(crate::added::Align::Justify)).and_then(|draft| joined_rows(&b, draft));
+    let mut text = paragraph_text(text.unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
     let flat = text.replace('\n', " ");
     let o = &first.origin;
@@ -1148,25 +1320,6 @@ pub(crate) fn rewrite_block_from(
     // Preserve every drawable source glyph; cache missing-glyph lookups as well.
     let visual_indic = source.metrics.as_ref().is_some_and(|m| m.visual_order) || first.visual_order;
     let hebrew = flat.chars().any(crate::bidi::is_hebrew);
-    let mut source_advances: HashMap<char, Option<f64>> = source
-        .metrics
-        .as_ref()
-        .filter(|_| !reuse && upright && !hebrew && !visual_indic && style.family.is_none() && style.bold.is_none() && needs_type3(&flat))
-        .map(|m| {
-            let mut advances = HashMap::new();
-            for ch in flat.chars() {
-                advances.entry(ch).or_insert_with(|| source_character_advance(m, ch, size, o_state.char_spacing));
-            }
-            advances
-        })
-        .unwrap_or_default();
-    // A fallback face needs a visible glyph. If only selectors are missing, use the whole
-    // paragraph as before; clear the advances too so measuring and drawing use the same font.
-    if !source_advances.is_empty() && flat.chars().filter(|ch| source_advances.get(ch).copied().flatten().is_none()).all(is_variation_selector) {
-        source_advances.clear();
-    }
-    let source_chars: HashSet<char> = source_advances.iter().filter_map(|(&ch, width)| width.map(|_| ch)).collect();
-    let partial_reuse = !source_chars.is_empty();
     // The chosen style also determines the real Japanese fallback outlines and advances.
     let (family, bold, italic) = style.family.unwrap_or((source_family(&b.base_font), b.bold, b.italic));
     let bold = style.bold.unwrap_or(bold);
@@ -1198,7 +1351,33 @@ pub(crate) fn rewrite_block_from(
     let right_edge = if anchored_right { (b.rect[2] - b.rect[0]).max(0.0) } else { width };
     let movement = drawn_movement(emit.ctm, dx, dy)?;
     let tm = emit_text_matrix(o, emit)?;
-    let type3 = if !reuse && needs_type3(&flat) {
+    let letters = if reuse || hebrew || visual_indic || b.invisible || style.family.is_some() || style.bold.is_some() {
+        None
+    } else {
+        paragraph_letters(doc, &mut fonts_res, (&b, &lines), &flat, source.space, max_glyphs, upright)
+    };
+    let mut source_advances: HashMap<char, Option<f64>> = source
+        .metrics
+        .as_ref()
+        .filter(|_| {
+            letters.is_none() && !reuse && upright && !hebrew && !visual_indic && style.family.is_none() && style.bold.is_none() && needs_type3(&flat)
+        })
+        .map(|m| {
+            let mut advances = HashMap::new();
+            for ch in flat.chars() {
+                advances.entry(ch).or_insert_with(|| source_character_advance(m, ch, size, o_state.char_spacing));
+            }
+            advances
+        })
+        .unwrap_or_default();
+    // A fallback face needs a visible glyph. If only selectors are missing, use the whole
+    // paragraph as before; clear the advances too so measuring and drawing use the same font.
+    if !source_advances.is_empty() && flat.chars().filter(|ch| source_advances.get(ch).copied().flatten().is_none()).all(is_variation_selector) {
+        source_advances.clear();
+    }
+    let source_chars: HashSet<char> = source_advances.iter().filter_map(|(&ch, width)| width.map(|_| ch)).collect();
+    let partial_reuse = !source_chars.is_empty();
+    let type3 = if !reuse && letters.is_none() && needs_type3(&flat) {
         let missing: String = flat.chars().filter(|ch| !source_chars.contains(ch)).collect();
         // A family asked for is not the paragraph's font.
         let own = if style.family.is_none() { b.base_font.as_str() } else { "" };
@@ -1208,6 +1387,7 @@ pub(crate) fn rewrite_block_from(
     };
     let source_metrics = source.metrics.as_ref().filter(|_| reuse);
     let advance = Advance {
+        letters: letters.as_ref(),
         partial_advances: &source_advances,
         source: source_metrics,
         type3: type3.as_ref(),
@@ -1228,21 +1408,27 @@ pub(crate) fn rewrite_block_from(
     };
     let right_edge = if anchored_right { right_edge } else { width };
     // Every paragraph wrapped on its own; `starts` marks a paragraph's first line (but the first's).
-    let (wrapped, starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
-    let font = choose_font(
-        &FontInputs {
-            source: source_metrics,
-            type3: type3.as_ref(),
-            font_name: &font_name,
-            flat: &flat,
-            source_base_font: &b.base_font,
-            family,
-            bold,
-            italic,
-            family_requested: style.family.is_some(),
-        },
-        &mut fonts_res,
-    )?;
+    let (mut wrapped, mut starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
+    // A justified row with no room for its words would leave a row of one or two behind it.
+    if let Some(joined) = joined_rows.filter(|_| wrapped.iter().any(|(_, soft, _)| *soft)) {
+        text = paragraph_text(&joined);
+        (wrapped, starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
+    }
+    let inputs = FontInputs {
+        source: source_metrics,
+        type3: type3.as_ref(),
+        font_name: &font_name,
+        flat: &flat,
+        source_base_font: &b.base_font,
+        family,
+        bold,
+        italic,
+        family_requested: style.family.is_some(),
+    };
+    let font = match &letters {
+        Some(letters) => FontChoice { show_font: font_name.clone(), encode: Box::new(|_| None), substituted: letters.substituted.clone() },
+        None => choose_font(&inputs, &mut fonts_res)?,
+    };
     let lead = line_lead(&b, &lines, style, &LeadScale { k, size, old_size, leading: o_state.leading });
     let gaps = paragraph_gaps((&b, &lines), &text, &starts, style, (k, size))?;
     let start = last.ops.first().copied().unwrap_or(emit.bt_op);
@@ -1253,7 +1439,7 @@ pub(crate) fn rewrite_block_from(
     // Word spacing reaches only single-byte code 32 (ISO 32000-1 §9.3.3); see `write_line`.
     let word_spacing_reaches_spaces = match source_metrics {
         Some(m) => m.encode(" ").is_some_and(|b| m.codes(&b).iter().all(|(c, len)| m.is_space(*c, *len))),
-        None => type3.is_none(),
+        None => type3.is_none() && letters.is_none(),
     };
     let writer = LineWriter {
         source_name: &font_name,
