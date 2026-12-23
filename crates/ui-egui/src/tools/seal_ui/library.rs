@@ -1,8 +1,8 @@
 //! Signatures and Seals: everything kept for signing and stamping, to use, name, size, put first or throw away.
 
 use craft::behavior::IconId;
-use craft::behavior::selection::Selection;
 use craft::behavior::keyed;
+use craft::behavior::selection::Selection;
 use craft::keymap::CommandRef;
 use craft::review::SavedSignature;
 use craft::review::ui::signature::paint_signature;
@@ -117,7 +117,11 @@ impl Library {
                             paint_signature(cx.painter.ctx(), draw, rect.shrink(rect.width() * 0.06), &s.picture, DataColor::new(Color32::BLACK));
                         });
                     })
-                    .action_named(IconId::new(if s.first { "fluent-star-filled" } else { "fluent-star" }), CommandRef::new("sign.kept"), say("Use {name} first", &s.name))
+                    .action_named(
+                        IconId::new(if s.first { "fluent-star-filled" } else { "fluent-star" }),
+                        CommandRef::new("sign.kept"),
+                        say("Use {name} first", &s.name),
+                    )
                     .action_named(IconId::new("pencil"), CommandRef::new("sign.kept"), say("Change {name}…", &s.name))
                     .action_named(IconId::new("close"), CommandRef::new("sign.kept"), say("Delete {name}", &s.name))
             });
@@ -172,7 +176,9 @@ impl StackDialog for Library {
                         }
                     });
                 }
-                Text::new(tl!("Click one to use it. They are kept on this computer only, in a file no other user can read.")).shade(Shade::Muted).show(ui);
+                Text::new(tl!("Click one to use it. They are kept on this computer only, in a file no other user can read."))
+                    .shade(Shade::Muted)
+                    .show(ui);
             });
         });
         match shown.output.picked {

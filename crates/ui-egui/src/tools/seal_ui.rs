@@ -180,7 +180,8 @@ impl HaloPdfApp {
             && let Some(answer) = self.dialogs.take_by_id::<StandardPrompt>(dialog)
         {
             self.seal_state.asking = None;
-            if matches!(answer.ok(), Some(PromptAnswer { choice: PromptChoice::Proceed, .. })) && self.active_ids().is_some_and(|(_, now)| now == id) {
+            if matches!(answer.ok(), Some(PromptAnswer { choice: PromptChoice::Proceed, .. })) && self.active_ids().is_some_and(|(_, now)| now == id)
+            {
                 self.seal_state.accepted.push(id);
                 self.do_seal_task(ctx, task);
             }

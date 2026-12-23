@@ -150,7 +150,8 @@ impl HaloPdfApp {
             _ => None,
         };
         let names: Vec<String> = order.iter().filter_map(|i| self.custom_stamps.get(*i)).map(|s| s.name.clone()).collect();
-        let size = order.get(held.unwrap_or(0)).and_then(|i| self.custom_stamps.get(*i)).and_then(|s| s.seal_size()).unwrap_or((42.0 * MM, 42.0 * MM));
+        let size =
+            order.get(held.unwrap_or(0)).and_then(|i| self.custom_stamps.get(*i)).and_then(|s| s.seal_size()).unwrap_or((42.0 * MM, 42.0 * MM));
         // Where a stamp is selected, or else in the lower right part of the page, clear of its edges.
         let selected = self.views.get(index).and_then(|v| v.session.comments.primary()).filter(|(p, _)| *p == current);
         let selected = selected.and_then(|key| info.annotations.iter().find(|a| (a.page, a.index) == key && a.subtype == "Stamp"));
@@ -177,7 +178,7 @@ impl HaloPdfApp {
             let enough = plan.pages.len() > usize::from(way == Way::Edges);
             ParamDialog::new(way.key(), title, rows(way, &names, count, current))
                 .previews(true)
-                .ok_label(tl!("Stamp"))
+                .ok_label(tl!("Stamp the pages"))
                 .ok_enabled(enough)
                 .values(Bind::bound(fields))
         });

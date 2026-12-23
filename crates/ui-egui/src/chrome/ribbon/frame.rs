@@ -6,6 +6,7 @@ use craft::ui::choice::Checkbox;
 use craft::ui::contract::{Bind, Gap, MemoProps, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Text;
 use craft::ui::layout_components::Row;
+use craft::ui::runtime::env::UnitKind;
 use craft::ui::text::NumberField;
 use halopdf_content::Matrix;
 use halopdf_engine::{Edit, ImageEdit, PageImage, StampShape};
@@ -153,12 +154,12 @@ fn picture(image: &PageImage) -> (f64, f64, f64) {
 /// The fields of `frame`; what the user changed.
 pub(super) fn frame_group(row: &mut RibbonRow<'_>, key: &'static str, frame: &Frame, off: Option<&'static str>) -> Option<FrameChange> {
     let mut change = None;
-    let (unit, step, places) = if frame.inches { (tl!("in"), 0.1, 2) } else { (tl!("mm"), 1.0, 1) };
+    let (unit, step, places) = if frame.inches { (UnitKind::Inches, 0.1, 2) } else { (UnitKind::Millimetres, 1.0, 1) };
     airy_group(row, key, tl!("Size"), "fluent-square-multiple", |ui| {
         let mut side = |ui: &mut egui::Ui, label: &'static str, points: i64, of: fn(i64) -> FrameChange| {
             Text::new(label).show(ui);
             let most = frame.shown(hundredths(*SIDES.end()));
-            let field = NumberField::new(label, Bind::given(Some(frame.shown(points)))).unit(unit).range(0.0..=most).step(step).decimals(places);
+            let field = NumberField::new(label, Bind::given(Some(frame.shown(points)))).unit_kind(unit).range(0.0..=most).step(step).decimals(places);
             let edit = field.enabled(off.is_none()).show(ui).edit;
             if let Some(Some(v)) = edit.events.committed() {
                 change = Some(of(frame.points(*v)));
@@ -171,7 +172,11 @@ pub(super) fn frame_group(row: &mut RibbonRow<'_>, key: &'static str, frame: &Fr
         small_rows(ui, SmallRows::Two, |ui| {
             Row::new().gap(Gap::Tight).show(ui, |ui, _| {
                 Text::new(tl!("Angle")).show(ui);
-                let field = NumberField::new(tl!("Angle"), Bind::given(Some(frame.turn as f64 / 100.0))).unit("°").range(-360.0..=360.0).step(1.0).decimals(1);
+                let field = NumberField::new(tl!("Angle"), Bind::given(Some(frame.turn as f64 / 100.0)))
+                    .unit_kind(UnitKind::Degrees)
+                    .range(-360.0..=360.0)
+                    .step(1.0)
+                    .decimals(1);
                 let edit = field.enabled(off.is_none()).show(ui).edit;
                 if let Some(Some(v)) = edit.events.committed() {
                     change = Some(FrameChange::Turn(hundredths(*v)));

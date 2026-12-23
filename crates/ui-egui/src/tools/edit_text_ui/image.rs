@@ -196,7 +196,8 @@ impl PictureGuides {
         let key = Some((doc.edit_generation(), s.page, s.index, rotation));
         if self.key != key {
             self.key = key;
-            self.snap = doc.info.pages.get(s.page).map(|_| PageSnap::new(SnapOptions::default()).page(s.page, guides(doc, s.page, s.index, rotation)));
+            self.snap =
+                doc.info.pages.get(s.page).map(|_| PageSnap::new(SnapOptions::default()).page(s.page, guides(doc, s.page, s.index, rotation)));
         }
         self.snap.clone()
     }

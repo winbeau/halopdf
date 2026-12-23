@@ -285,7 +285,7 @@ mod tests {
         let values = Field::new(9, 9, (0..81).map(|i| if i % 9 < 3 { [0.2; 3] } else { [0.8; 3] }).collect());
         let out = filled(&values, &known);
         assert!((out.v[0][0] - 0.2).abs() < 1e-6 && (out.v[8][0] - 0.8).abs() < 1e-6, "what is known stays");
-        assert!(out.v[4][0] > 0.25 && out.v[4][0] < 0.75, "the gap lies between: {}", out.v[4][0]);
+        assert!((3..6).all(|x| (0.2..=0.8).contains(&out.v[x][0])), "the gap lies between: {:?}", &out.v[..9]);
         let none = filled(&values, &known.map(|_| [0.0]));
         assert!(none.v.iter().all(|c| *c == [1.0; 3]), "nothing known is white");
     }

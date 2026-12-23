@@ -10,8 +10,8 @@ use craft::ui::style::DataColor;
 use egui::{Rect, vec2};
 use halopdf_engine::{ArrangeOrder, Edit, ImageEdit};
 
-use super::items::{Item, act, large, small};
 use super::frame::{Frame, FrameChange, frame_group};
+use super::items::{Item, act, large, small};
 use super::samples::gallery;
 use super::{RibbonAction, airy_group};
 use crate::HaloPdfApp;
@@ -327,9 +327,7 @@ fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<
             Item::menu(widths.into(), tl!("Line thickness"), ("fluent-line-thickness", "fluent-line-thickness"))
                 .about(tl!("How thick its lines are."))
                 .unless(fixed.or(comment.width.is_none().then(|| tl!("A comment of this kind has no lines.")))),
-            Item::menu(opacities, tl!("Opacity"), OPACITY)
-                .about(tl!("How much of the page shows through."))
-                .unless(fixed),
+            Item::menu(opacities, tl!("Opacity"), OPACITY).about(tl!("How much of the page shows through.")).unless(fixed),
             does(C::Default, tl!("Use as default"), ("fluent-pin", "fluent-pin"))
                 .full(tl!("Make Current Properties Default"))
                 .about(tl!("New comments of this kind look like this one."))

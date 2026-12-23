@@ -68,9 +68,13 @@ fn rows() -> Vec<Param> {
     vec![
         Param::new(NAME, tl!("Name"), ParamKind::text("")).max_chars(60),
         Param::new(PAPER, tl!("Remove the paper"), ParamKind::bool(true)),
-        Param::new(STRENGTH, tl!("Strength"), ParamKind::range(0.0, 100.0, f64::from(DEFAULT_STRENGTH), SliderScale::Linear)).visible_when(PAPER, true),
+        Param::new(STRENGTH, tl!("Strength"), ParamKind::range(0.0, 100.0, f64::from(DEFAULT_STRENGTH), SliderScale::Linear))
+            .visible_when(PAPER, true),
         Param::new(ONE_INK, tl!("Leave out print of another colour"), ParamKind::bool(true)).visible_when(PAPER, true).shown(false),
-        Param::number(WIDTH, tl!("Width"), 42.0, 1.0, 1).bounds(Some(*SIDES_MM.start()), Some(*SIDES_MM.end())).unit(UnitKind::Millimetres).field_chars(6),
+        Param::number(WIDTH, tl!("Width"), 42.0, 1.0, 1)
+            .bounds(Some(*SIDES_MM.start()), Some(*SIDES_MM.end()))
+            .unit(UnitKind::Millimetres)
+            .field_chars(6),
     ]
 }
 
@@ -100,9 +104,11 @@ impl HaloPdfApp {
         let fields = DialogFields::from_pairs([(NAME, free)]);
         let mut dialog = HostedParamDialog::new(ctx, KEY, fields, |fields| {
             let named = fields.text(NAME).is_some_and(|n| !n.trim().is_empty());
-            ParamDialog::new(KEY, tl!("Add a Seal"), rows()).previews(true).ok_label(tl!("Add")).ok_enabled(named).values(Bind::bound(fields)).below(|ui, _| {
-                Text::new(tl!("Kept on this computer only, in a file no other user can read.")).shade(Shade::Muted).show(ui);
-            })
+            ParamDialog::new(KEY, tl!("Add a Seal"), rows()).previews(true).ok_label(tl!("Add")).ok_enabled(named).values(Bind::bound(fields)).below(
+                |ui, _| {
+                    Text::new(tl!("Kept on this computer only, in a file no other user can read.")).shade(Shade::Muted).show(ui);
+                },
+            )
         });
         dialog.set_preview(Some(PreviewState::Pending(None)));
         dialog.set_ready(Err(tl!("Looking for the seal…").into()));
@@ -113,18 +119,8 @@ impl HaloPdfApp {
             Answer::Ready(found.unwrap_or_else(Err))
         });
         let dialog = crate::dialogs::host::open(self, dialog);
-        self.seal_state.adding = Some(Adding {
-            dialog,
-            source,
-            queue,
-            ready: None,
-            cut: None,
-            asked: None,
-            problem: None,
-            shown: None,
-            texture: None,
-            sized: false,
-        });
+        self.seal_state.adding =
+            Some(Adding { dialog, source, queue, ready: None, cut: None, asked: None, problem: None, shown: None, texture: None, sized: false });
     }
 
     /// Feeds the dialog's preview and takes its answer.
@@ -164,9 +160,9 @@ impl HaloPdfApp {
         {
             adding.asked = Some(at);
             let ready = ready.clone();
-            adding.queue.submit(0, Priority::VISIBLE, move |_| {
-                Answer::Cut(at, halopdf_engine::guard(|| ready.cut(at).map_err(said)).unwrap_or_else(Err))
-            });
+            adding
+                .queue
+                .submit(0, Priority::VISIBLE, move |_| Answer::Cut(at, halopdf_engine::guard(|| ready.cut(at).map_err(said)).unwrap_or_else(Err)));
         }
         adding.show(ctx, dialog, wanted);
         self.seal_state.adding = Some(adding);

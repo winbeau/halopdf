@@ -44,7 +44,12 @@ pub(super) fn forms_tab(row: &mut RibbonRow<'_>, seals: &[(usize, String)], acti
     });
 
     airy_group(row, "forms.fill", tl!("Fill & Sign"), "fluent-edit-24", |ui| {
-        let initials = vec![named("sign.fill.initials", tl!("Initials")), choice("sign.fill.signature.change"), choice("sign.fill.initials.change"), choice("sign.kept")];
+        let initials = vec![
+            named("sign.fill.initials", tl!("Initials")),
+            choice("sign.fill.signature.change"),
+            choice("sign.fill.initials.change"),
+            choice("sign.kept"),
+        ];
         let done = large(
             ui,
             &[

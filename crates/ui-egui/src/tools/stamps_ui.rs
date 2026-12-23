@@ -465,7 +465,16 @@ impl HaloPdfApp {
     fn save_custom_stamp(&mut self, d: CreateStampDialog, fields: &DialogFields) {
         let text = |key: &str| fields.text(key).unwrap_or_default().trim().to_string();
         let line = fields.bool(DYNAMIC).unwrap_or(false).then(|| text(LINE)).filter(|l| !l.is_empty());
-        self.custom_stamps.push(CustomStamp { category: text(CATEGORY), name: text(NAME), file: d.file, page: 0, data: d.data, line, width_mm: None, first: false });
+        self.custom_stamps.push(CustomStamp {
+            category: text(CATEGORY),
+            name: text(NAME),
+            file: d.file,
+            page: 0,
+            data: d.data,
+            line,
+            width_mm: None,
+            first: false,
+        });
         self.quick_tool = QuickTool::CustomStamp(self.custom_stamps.len() - 1);
     }
 }

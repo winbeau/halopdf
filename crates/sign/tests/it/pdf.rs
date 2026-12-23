@@ -2929,18 +2929,21 @@ fn visible_appearance_text_no_font_can_draw_is_refused() {
     let shown = halopdf_sign::Appearance { reason: true, location: true, ..halopdf_sign::Appearance::default() };
     let pictured = SignOptions { reason: Some("同意 🖋".into()), appearance: shown.clone(), ..opts() };
     let err = halopdf_sign::sign(&open(&fixture()), &id, &pictured).unwrap_err().to_string();
-    assert!((err.contains("(U+1F58B)") || err.contains("(U+540C)")) && err.contains("the reason") && err.contains("sign without a visible appearance"), "{err}");
+    assert!(
+        (err.contains("(U+1F58B)") || err.contains("(U+540C)")) && err.contains("the reason") && err.contains("sign without a visible appearance"),
+        "{err}"
+    );
     let located = SignOptions { location: Some("🖋".into()), appearance: shown, ..opts() };
     assert!(halopdf_sign::sign(&open(&fixture()), &id, &located).unwrap_err().to_string().contains("the location"));
     // Left out of the appearance, or signed invisibly: it signs, and the reason is kept as text.
     let hidden = SignOptions { reason: Some("同意此文件".into()), ..opts() };
     assert!(!hidden.appearance.reason, "the default appearance doesn't show the reason");
     halopdf_sign::sign(&open(&fixture()), &id, &hidden).unwrap();
-    let invisible = SignOptions { rect: None, ..chinese };
+    let invisible = SignOptions { rect: None, ..pictured };
     let signed = halopdf_sign::sign(&open(&fixture()), &id, &invisible).unwrap();
     let doc = open(&signed);
     let s = signatures(&doc, &signed, &TrustStore::default()).into_iter().find(|s| s.signed).unwrap();
-    assert_eq!(s.reason.as_deref(), Some("同意此文件"));
+    assert_eq!(s.reason.as_deref(), Some("同意 🖋"));
 }
 
 /// The labels are the caller's words (a translation), so they are checked as the details are: a
@@ -3089,7 +3092,8 @@ fn a_chinese_signature_is_drawn_whole() {
             let map = String::from_utf8_lossy(&map.decoded().unwrap()).to_uppercase();
             said.push_str(&map);
         }
-        for c in "数字签名者识别理由地点日期张三丰法务部示例科技有限公司同意此文件的全部条款并确认附件内容无误北京".chars() {
+        for c in "数字签名者识别理由地点日期张三丰法务部示例科技有限公司同意此文件的全部条款并确认附件内容无误北京".chars()
+        {
             assert!(said.contains(&format!("{:04X}", u32::from(c))), "{c} is missing");
         }
         let trust = TrustStore { certs: vec![id.certificate.clone()], ..TrustStore::default() };
