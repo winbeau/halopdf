@@ -381,20 +381,32 @@ fn components(doc: &Document, space: &Object) -> Option<usize> {
 /// The samples of a picture in a PDF: a plain one of 8 bits, grey or RGB, that hides nothing: without
 /// a mask, or with one that lets every pixel show.
 pub(super) fn native_pixels(doc: &Document, s: &Stream, budget: &mut ImageBudget) -> Option<Pixels> {
-    if let Some(mask) = s.dict.get(b"SMask") {
-        let mask = doc.resolve(mask);
-        let shows_all = match &*mask {
-            Object::Null => true,
-            Object::Stream(m) => {
-                !m.dict.contains(b"SMask") && samples_of(doc, m, budget).is_some_and(|m| m.components == 1 && m.data.iter().all(|v| *v == 255))
-            }
-            _ => false,
-        };
-        if !shows_all {
-            return None;
-        }
+    let hides = s.dict.get(b"SMask").map(|m| doc.resolve(m)).is_some_and(|mask| match &*mask {
+        Object::Null => false,
+        Object::Stream(mask) => !lets_all_through(doc, mask, budget),
+        _ => true,
+    });
+    if hides {
+        return None;
     }
     samples_of(doc, s, budget)
+}
+
+/// Whether a soft mask is opaque everywhere.
+fn lets_all_through(doc: &Document, mask: &Stream, budget: &mut ImageBudget) -> bool {
+    let ends: Option<Vec<f64>> = mask
+        .dict
+        .get(b"Decode")
+        .map(|d| doc.resolve(d).as_array().map(|a| a.iter().filter_map(|v| doc.resolve(v).as_f64()).collect()).unwrap_or_default());
+    // Which sample stands for opaque: some writers store their masks upside down.
+    let opaque = match ends.as_deref() {
+        None | Some([0.0, 1.0]) => 255,
+        Some([1.0, 0.0]) => 0,
+        _ => return false,
+    };
+    let mut plain = mask.clone();
+    plain.dict.remove(b"Decode");
+    samples_of(doc, &plain, budget).is_some_and(|m| m.components == 1 && m.data.iter().all(|v| *v == opaque))
 }
 
 /// The samples of a picture, whatever its soft mask.

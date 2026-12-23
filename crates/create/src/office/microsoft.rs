@@ -27,8 +27,9 @@ const CLOSE: &str = include_str!("close.applescript");
 const TIMEOUT: Duration = Duration::from_secs(300);
 /// The script gives up a little earlier than it is stopped, to close its document itself.
 const HEAD_START: Duration = Duration::from_secs(5);
-/// How long a stopped conversion's document is looked for: the program may still be opening it.
-const CLOSING: Duration = Duration::from_secs(60);
+/// How long a stopped conversion's document is looked for: the program may still be opening it, and
+/// takes no other orders meanwhile. Without the lock file of an open document, only the first.
+const CLOSING: [Duration; 2] = [Duration::from_secs(10), Duration::from_secs(60)];
 
 /// Our files in the work folder. The program puts a lock file beside each, which begins with `~$`,
 /// sometimes in place of the first two letters: the mark is what is left of both.
@@ -80,33 +81,38 @@ impl Office {
         let mut command = Command::new(&self.script);
         // What the script works on are its arguments, never part of its text.
         command.arg("-e").arg(POWERPOINT).arg(&copy).arg(&pdf).arg(&original).arg(wait).arg(extension);
-        let result = self.run(program, command, follow.cancelled).and_then(|()| read_pdf(&pdf, program));
-        match result {
-            // The script was stopped: its document may still be open.
-            Err(OfficeProblem::Cancelled | OfficeProblem::TimedOut(..)) => self.close_later(copy, turn),
-            _ => self.clear(),
+        let (ran, killed) = self.run(program, command, follow.cancelled);
+        let result = ran.and_then(|()| read_pdf(&pdf, program));
+        if killed {
+            // The script could not close its document.
+            self.close_later(copy, turn);
+        } else {
+            self.clear();
         }
         result
     }
 
-    /// Runs a script to its end, and says what went wrong.
-    fn run(&self, program: Program, mut command: Command, stop: &dyn Fn() -> bool) -> Result<(), OfficeProblem> {
+    /// Runs a script to its end and says what went wrong, and whether it had to be stopped.
+    fn run(&self, program: Program, mut command: Command, stop: &dyn Fn() -> bool) -> (Result<(), OfficeProblem>, bool) {
         let errors = self.work.join(format!("{PREFIX}errors.txt"));
-        let log = File::create(&errors).map_err(|e| local(&e))?;
+        let log = match File::create(&errors) {
+            Ok(log) => log,
+            Err(e) => return (Err(local(&e)), false),
+        };
         command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(log);
         // The folder holds the document already: what the PDF adds is limited.
         let limit = folder_size(&self.work).saturating_add(MAX_PDF);
         match run_limited(command, self.timeout, Some((&self.work, limit)), stop) {
-            Ok(Run::Exited(status)) if status.success() => Ok(()),
+            Ok(Run::Exited(status)) if status.success() => (Ok(()), false),
             Ok(Run::Exited(_)) => {
                 let mut text = Vec::new();
                 let _ = File::open(&errors).and_then(|f| f.take(64 * 1024).read_to_end(&mut text));
-                Err(problem(program, &String::from_utf8_lossy(&text), self.timeout))
+                (Err(problem(program, &String::from_utf8_lossy(&text), self.timeout)), false)
             }
-            Ok(Run::TimedOut) => Err(OfficeProblem::TimedOut(program, self.timeout.as_secs())),
-            Ok(Run::TooLarge) => Err(OfficeProblem::TooLarge(MAX_PDF >> 20)),
-            Ok(Run::Stopped) => Err(OfficeProblem::Cancelled),
-            Err(e) => Err(OfficeProblem::NotStarted(program, e.to_string())),
+            Ok(Run::TimedOut) => (Err(OfficeProblem::TimedOut(program, self.timeout.as_secs())), true),
+            Ok(Run::TooLarge) => (Err(OfficeProblem::TooLarge(MAX_PDF >> 20)), true),
+            Ok(Run::Stopped) => (Err(OfficeProblem::Cancelled), true),
+            Err(e) => (Err(OfficeProblem::NotStarted(program, e.to_string())), false),
         }
     }
 
@@ -166,10 +172,8 @@ impl Office {
     /// still open is closed first.
     fn clear(&self) {
         let left = self.ours();
-        let lock_file = |p: &PathBuf| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("~$"));
-        // The program keeps a lock file beside a document as long as it is open.
-        if left.iter().any(lock_file) {
-            for document in left.iter().filter(|p| !lock_file(p) && p.extension().is_some_and(|e| e != "pdf" && e != "txt")) {
+        if left.iter().any(|p| is_lock_file(p)) {
+            for document in left.iter().filter(|p| !is_lock_file(p) && p.extension().is_some_and(|e| e != "pdf" && e != "txt")) {
                 self.close(document);
             }
         }
@@ -195,7 +199,8 @@ impl Office {
         let office = self.clone();
         let work = move || {
             let start = Instant::now();
-            while !office.close(&document) && start.elapsed() < CLOSING {
+            let patience = || CLOSING[usize::from(office.ours().iter().any(|p| is_lock_file(p)))];
+            while !office.close(&document) && start.elapsed() < patience() {
                 std::thread::sleep(Duration::from_secs(1));
             }
             office.clear();
@@ -204,6 +209,11 @@ impl Office {
         // Without a thread, the next conversion clears up.
         let _ = std::thread::Builder::new().name("halopdf-office-close".into()).spawn(work);
     }
+}
+
+/// The program keeps a file of this kind beside a document as long as it is open.
+fn is_lock_file(path: &Path) -> bool {
+    path.file_name().is_some_and(|n| n.to_string_lossy().starts_with("~$"))
 }
 
 fn local(e: &std::io::Error) -> OfficeProblem {
@@ -322,6 +332,15 @@ mod tests {
         let office = office(&home, r#"echo "x: execution error: unsaved changes (9001)" >&2; exit 1"#);
         assert_eq!(export(&office), Err(OfficeProblem::Unsaved(Program::PowerPoint)));
         assert_eq!(std::fs::read_dir(&office.work).unwrap().count(), 0);
+        // PowerPoint gave the script no answer, and the script has cleared up: the next one needn't wait.
+        let office = self::office(&home, r#"echo "x: execution error: AppleEvent timed out. (-1712)" >&2; exit 1"#);
+        for _ in 0..2 {
+            let steps = RefCell::new(Vec::new());
+            let step = |s| steps.borrow_mut().push(s);
+            let result = office.export(Program::PowerPoint, b"PK slides", "pptx", None, Follow { step: &step, cancelled: &|| false });
+            assert_eq!(result, Err(OfficeProblem::TimedOut(Program::PowerPoint, 20)));
+            assert_eq!(steps.into_inner(), [Step::Converting(Program::PowerPoint)]);
+        }
         let office = self::office(&home, r#"printf 'not a PDF' > "$2""#);
         assert_eq!(export(&office), Err(OfficeProblem::NoPdf(Program::PowerPoint)));
         let office = self::office(&home, "exit 0");

@@ -392,19 +392,20 @@ fn pictures_that_cant_be_put_back_beyond_doubt_are_left_and_named() {
 fn a_picture_with_a_mask_is_put_back_only_when_all_of_it_shows() {
     let source = photo(300, 225, 15);
     let deck = pptx(SIZE, &[slide(vec![("rId1", as_png(&source))], pic("rId1", PLACE, "", ""))]);
-    for (hidden, restored) in [(255, 1), (254, 0)] {
+    for (shown, odd, upside_down, restored) in [(255, 255, false, 1), (255, 254, false, 0), (0, 0, true, 1), (0, 255, true, 0), (0, 0, false, 0)] {
         let mut doc = native_doc(&[PageOf { size: PAGE, pictures: vec![(resized(&source, 100, 75), PLACE)] }]);
-        let mut mask = Pixels { width: 100, height: 75, components: 1, data: vec![255; 7500] };
-        mask.data[40] = hidden;
-        let mask = doc.add(Object::Stream(image_stream(&mask)));
-        let (image, _) = doc
-            .scan_objects()
-            .find(|(_, o)| {
-                o.as_dict().and_then(|d| d.int(b"Width")) == Some(100) && o.as_dict().is_some_and(|d| d.name(b"ColorSpace") == Some(b"DeviceRGB"))
-            })
-            .unwrap();
+        let mut mask = Pixels { width: 100, height: 75, components: 1, data: vec![shown; 7500] };
+        mask.data[40] = odd;
+        let mut mask = image_stream(&mask);
+        if upside_down {
+            mask.dict.set(b"Decode".to_vec(), Object::Array(vec![Object::Int(1), Object::Int(0)]));
+        }
+        let mask = doc.add(Object::Stream(mask));
+        let is_picture = |o: &Object| o.as_dict().is_some_and(|d| d.int(b"Width") == Some(100) && d.name(b"ColorSpace") == Some(b"DeviceRGB"));
+        let (image, _) = doc.scan_objects().find(|(_, o)| is_picture(o)).unwrap();
         doc.update_dict(image, |d| d.set(b"SMask".to_vec(), Object::Ref(mask))).unwrap();
-        assert_eq!(run(&deck, &bytes_of(&doc), PictureMode::Lossless).pictures.restored, restored);
+        let made = run(&deck, &bytes_of(&doc), PictureMode::Lossless);
+        assert_eq!(made.pictures.restored, restored, "{shown} {odd} {upside_down}");
     }
 }
 

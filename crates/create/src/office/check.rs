@@ -98,8 +98,10 @@ impl Walk<'_> {
                 let (a, b) = (old.as_f64().unwrap_or(f64::NAN), new.as_f64().unwrap_or(f64::NAN));
                 if (a - b).abs() <= 1e-6 * a.abs().max(1.0) { Ok(()) } else { Err(format!("a number changed from {a} to {b}")) }
             }
+            // The same text may be written in either of two ways.
+            (Object::String(a), Object::String(b)) if a.bytes == b.bytes => Ok(()),
             _ if old == new => Ok(()),
-            _ => Err("a value changed".into()),
+            _ => Err(format!("{} became {}", kind(old), kind(new))),
         }
     }
 
@@ -126,6 +128,20 @@ impl Walk<'_> {
             return Err("a picture isn't its source".into());
         }
         Ok(())
+    }
+}
+
+fn kind(value: &Object) -> &'static str {
+    match value {
+        Object::Null => "nothing",
+        Object::Bool(_) => "a yes or no",
+        Object::Int(_) | Object::Real(_) => "a number",
+        Object::String(_) => "a text",
+        Object::Name(_) => "a name",
+        Object::Array(_) => "a list",
+        Object::Dict(_) => "a dictionary",
+        Object::Stream(_) => "a stream",
+        Object::Ref(_) => "a reference",
     }
 }
 

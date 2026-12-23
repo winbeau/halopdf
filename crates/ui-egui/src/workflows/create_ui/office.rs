@@ -17,10 +17,13 @@ use craft::theme::variant::Tone;
 use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::Dialog;
-use craft::ui::display::{Divider, Shade, Spinner, Text};
-use craft::ui::form::Field;
+use craft::ui::display::{Divider, Icon, Shade, Spinner, Text};
+use craft::ui::form::{Field, FieldGroup};
 use craft::ui::layout_components::{Row, Stack};
+use craft::ui::notices::PostedNotice;
 use craft::ui::pickers::Select;
+use craft::ui::primitives::IconSpec;
+use craft::ui::runtime::focus::Initial;
 use craft::ui::sections::{DialogRole, FooterButton};
 use halopdf_engine::DocId;
 use halopdf_engine::office::{Converted, Engine, Follow, KeptPicture, OfficeProblem, PictureMode, Pictures, Program, Request, Step, WhyKept};
@@ -32,6 +35,8 @@ use crate::i18n::fmt;
 const SLOW: Duration = Duration::from_secs(12);
 /// The System Settings page where a program is allowed to control another.
 const AUTOMATION_SETTINGS: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation";
+/// The window's inner width: room for a file name and two lines of reason.
+const WIDTH: f32 = 440.0;
 /// Kept pictures named in the message at the end; the others are counted.
 const NAMED: usize = 3;
 
@@ -366,7 +371,8 @@ impl HaloPdfApp {
                     let (name, path, activate) = (work.file.name.clone(), work.file.path.clone(), work.file.activate);
                     let (then, group) = (work.file.then.take(), work.file.target_group);
                     let front = self.active;
-                    let told = done_text(&name, made.program, made.pictures.as_ref());
+                    let pictures = made.pictures;
+                    let told = done_text(&name, made.program, pictures.as_ref());
                     match self.open_converted_pdf(&name, Ok(Arc::new(made.pdf))) {
                         Ok(()) => {
                             if let Some(index) = self.active {
@@ -378,7 +384,12 @@ impl HaloPdfApp {
                             if !activate && front.is_some() {
                                 self.active = front;
                             }
-                            self.notify(told);
+                            let mut notice = PostedNotice::new(told);
+                            // Something the user may want to look at stays until it is read.
+                            if pictures.as_ref().is_some_and(|p| p.unchecked.is_some() || !p.kept.is_empty()) {
+                                notice = notice.sticky();
+                            }
+                            self.posted_notices.push(notice);
                             if let Some(command) = then {
                                 self.execute(ctx, command);
                             }
@@ -437,22 +448,27 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     }
     let (mut press, mut open) = (None, true);
     let OfficeWork { list, options, .. } = &mut app.office;
-    let shown = Dialog::new(tl!("Convert to PDF")).modeless().opened(Bind::bound(&mut open)).buttons(buttons).show(ui, |ui, _| {
-        ui.set_width(440.0);
-        Stack::new().gap(Gap::Row).show(ui, |ui, _| {
-            if list.is_empty() {
-                Text::new(tl!("Word, Excel and PowerPoint files become PDFs. The files themselves are not changed.")).shade(Shade::Muted).show(ui);
-                if Button::new(tl!("Choose files…")).icon(IconId::new("file-plus-2")).show(ui).clicked() {
-                    press = Some(Press::Choose);
+    let shown = Dialog::new(tl!("Convert to PDF")).modeless().initial_focus(Initial::Keep).opened(Bind::bound(&mut open)).buttons(buttons).show(
+        ui,
+        |ui, _| {
+            ui.set_width(WIDTH);
+            Stack::new().gap(Gap::Stack).sizing(Sizing::FillWidth).show(ui, |ui, _| {
+                if list.is_empty() {
+                    Text::new(tl!("Word, Excel and PowerPoint files become PDFs. The files themselves are not changed."))
+                        .shade(Shade::Muted)
+                        .show(ui);
+                    if Button::new(tl!("Choose files…")).icon(IconId::new("file-plus-2")).show(ui).clicked() {
+                        press = Some(Press::Choose);
+                    }
                 }
-            }
-            for work in list.iter() {
-                press = row(ui, work).or(press);
-            }
-            Divider::horizontal().show(ui);
-            options_rows(ui, options);
-        });
-    });
+                for work in list.iter() {
+                    press = row(ui, work).or(press);
+                }
+                Divider::horizontal().show(ui);
+                options_rows(ui, options);
+            });
+        },
+    );
     match press {
         Some(Press::Choose) => app.pick_office_files(),
         Some(Press::Cancel(key)) => app.office.cancel(Some(key)),
@@ -470,49 +486,60 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     }
 }
 
-/// One file: its name, how far it is, and what the user can do about it.
+/// One file: its state as an icon, its name, how far it is or what went wrong, and what the user can do about it.
 fn row(ui: &mut egui::Ui, work: &Work) -> Option<Press> {
     let mut press = None;
-    Stack::new().gap(Gap::Tight).show(ui, |ui, _| {
-        Row::new().gap(Gap::Row).show(ui, |ui, _| {
-            if work.running() {
+    Row::new().gap(Gap::Row).sizing(Sizing::FillWidth).show(ui, |ui, _| {
+        let code = if let State::Running { step, .. } = &work.state { step.load(Ordering::Relaxed) } else { 0 };
+        match &work.state {
+            State::Running { .. } if code > 0 => {
                 Spinner::new().show(ui);
             }
-            Text::new(work.file.name.clone()).sizing(Sizing::FillWidth).show(ui);
-            let cancel = IconButton::new(IconId::new("fluent-dismiss")).label(fmt(tl!("Cancel {name}"), &[("name", &work.file.name)]));
-            if work.running() && cancel.show(ui).clicks > 0 {
-                press = Some(Press::Cancel(work.key));
+            State::Running { .. } => state_icon(ui, "fluent-clock-24", None),
+            State::Done => state_icon(ui, "fluent-checkmark-circle", Some(Tone::Good)),
+            State::Failed(_) => state_icon(ui, "triangle-alert", Some(Tone::Bad)),
+        }
+        Stack::new().gap(Gap::Tight).sizing(Sizing::FillWidth).show(ui, |ui, _| {
+            Text::new(work.file.name.clone()).show(ui);
+            match &work.state {
+                State::Running { started, .. } => {
+                    Text::new(step_text(code)).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+                    let since = *started.lock().unwrap_or_else(PoisonError::into_inner);
+                    if let Some(program) = program_of(code).filter(|p| *p != Program::LibreOffice)
+                        && since.is_some_and(|s| s.elapsed() > SLOW)
+                    {
+                        let hint = tl!(
+                            "Still working. The first time, {program} asks for access to the folder Work: choose Select…, then Grant Access. It asks once."
+                        );
+                        Text::new(fmt(hint, &[("program", program.name())])).role(TypeRole::Caption).show(ui);
+                    }
+                }
+                State::Done => {
+                    Text::new(tl!("Converted")).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+                }
+                State::Failed(problem) => {
+                    Text::new(problem_text(problem)).role(TypeRole::Caption).tone(Tone::Bad).show(ui);
+                    if cfg!(target_os = "macos")
+                        && matches!(problem, OfficeProblem::NotAllowed(_))
+                        && Button::new(tl!("Open System Settings")).show(ui).clicked()
+                    {
+                        press = Some(Press::Settings);
+                    }
+                }
             }
         });
-        match &work.state {
-            State::Running { step, started, .. } => {
-                let code = step.load(Ordering::Relaxed);
-                Text::new(step_text(code)).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-                let since = *started.lock().unwrap_or_else(PoisonError::into_inner);
-                if let Some(program) = program_of(code).filter(|p| *p != Program::LibreOffice)
-                    && since.is_some_and(|s| s.elapsed() > SLOW)
-                {
-                    let hint = tl!(
-                        "Still working. The first time, {program} asks for access to the folder Work: choose Select…, then Grant Access. It asks once."
-                    );
-                    Text::new(fmt(hint, &[("program", program.name())])).role(TypeRole::Caption).show(ui);
-                }
-            }
-            State::Done => {
-                Text::new(tl!("Converted")).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-            }
-            State::Failed(problem) => {
-                Text::new(problem_text(problem)).tone(Tone::Bad).show(ui);
-                if cfg!(target_os = "macos")
-                    && matches!(problem, OfficeProblem::NotAllowed(_))
-                    && Button::new(tl!("Open System Settings")).show(ui).clicked()
-                {
-                    press = Some(Press::Settings);
-                }
-            }
+        let cancel = IconButton::new(IconId::new("fluent-dismiss")).label(fmt(tl!("Cancel {name}"), &[("name", &work.file.name)]));
+        if work.running() && cancel.show(ui).clicks > 0 {
+            press = Some(Press::Cancel(work.key));
         }
     });
     press
+}
+
+/// The icon of a file that isn't being converted now. The words beside it say the same.
+fn state_icon(ui: &mut egui::Ui, icon: &'static str, tone: Option<Tone>) {
+    let icon = Icon::new(IconSpec::svg(IconId::new(icon)));
+    if let Some(tone) = tone { icon.tone(tone) } else { icon }.show(ui);
 }
 
 /// The choices, which the next conversions use.
@@ -522,15 +549,17 @@ fn options_rows(ui: &mut egui::Ui, options: &mut OfficeOptions) {
         Entry::new(Engine::Microsoft, tl!("Microsoft Office")),
         Entry::new(Engine::LibreOffice, "LibreOffice"),
     ];
-    Field::new(tl!("Program")).show(ui, |ui, _| {
-        Select::new(tl!("Program"), Bind::bound(&mut options.engine), &engines).show(ui);
-    });
     let pictures = [
         Entry::new(PictureMode::Compact, tl!("Sharp and small (recommended)")),
         Entry::new(PictureMode::Lossless, tl!("Exact originals (larger file)")),
     ];
-    Field::new(tl!("Pictures")).show(ui, |ui, _| {
-        Select::new(tl!("Pictures"), Bind::bound(&mut options.pictures), &pictures).show(ui);
+    FieldGroup::new(tl!("Conversion options")).show(ui, |ui, _| {
+        Field::new(tl!("Converted by")).show(ui, |ui, _| {
+            Select::new(tl!("Converted by"), Bind::bound(&mut options.engine), &engines).show(ui);
+        });
+        Field::new(tl!("Pictures")).show(ui, |ui, _| {
+            Select::new(tl!("Pictures"), Bind::bound(&mut options.pictures), &pictures).show(ui);
+        });
     });
 }
 

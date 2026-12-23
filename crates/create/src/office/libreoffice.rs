@@ -99,6 +99,40 @@ pub(super) fn file_url(path: &Path) -> String {
     url
 }
 
+/// The Chinese fonts of Windows and of older Macs, and what stands for each on a Mac.
+const CHINESE_FONTS: &[(&str, &[&str])] = &[
+    ("Songti SC", &["宋体", "SimSun", "NSimSun", "新宋体", "SimSun-ExtB", "华文宋体", "STSong", "华文中宋", "STZhongsong", "方正小标宋简体"]),
+    ("Heiti SC", &["黑体", "SimHei", "华文黑体", "STHeiti"]),
+    (
+        "Hiragino Sans GB",
+        &["微软雅黑", "Microsoft YaHei", "Microsoft YaHei UI", "等线", "DengXian", "等线 Light", "DengXian Light", "PingFang SC", "苹方-简"],
+    ),
+    ("Kaiti SC", &["楷体", "KaiTi", "楷体_GB2312", "KaiTi_GB2312", "华文楷体", "STKaiti"]),
+    ("STFangsong", &["仿宋", "FangSong", "仿宋_GB2312", "FangSong_GB2312", "华文仿宋"]),
+];
+
+/// The fonts a LibreOffice without a window finds on a Mac: it reads fontconfig's settings, which say
+/// nothing about the system's own there, so that it has only the few it brings along and leaves
+/// Chinese text blank. `home` is the user's folder; what is read is kept in `cache`.
+fn mac_fonts(home: &Path, cache: &Path) -> String {
+    let folder = |name: &str, path: &Path| format!("<{name}>{}</{name}>\n", craft_xml::esc(&path.to_string_lossy()));
+    let mut conf = String::from("<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"fonts.dtd\">\n<fontconfig>\n");
+    for fonts in [Path::new("/System/Library/Fonts"), Path::new("/Library/Fonts"), &home.join("Library/Fonts")] {
+        conf.push_str(&folder("dir", fonts));
+    }
+    conf.push_str(&folder("cachedir", cache));
+    for (font, names) in CHINESE_FONTS {
+        for name in *names {
+            // Behind the font itself, which may be there; Songti is on every Mac.
+            conf.push_str(&format!(
+                "<match target=\"pattern\"><test qual=\"any\" name=\"family\"><string>{name}</string></test><edit name=\"family\" mode=\"append\" binding=\"same\"><string>{font}</string><string>Songti SC</string></edit></match>\n"
+            ));
+        }
+    }
+    conf.push_str("</fontconfig>\n");
+    conf
+}
+
 /// How LibreOffice stores pictures in the PDF: at their own resolution, as JPEG of high quality, or
 /// without loss. The filter's name depends on the kind of document.
 fn pdf_filter(ext: &str, pictures: PictureMode) -> String {
@@ -145,6 +179,14 @@ pub(super) fn convert_with(
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
+    if cfg!(target_os = "macos") {
+        let conf = work.0.join("fonts.conf");
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        // Reading every font takes a second or two: what was found is kept for the next time.
+        let cache = home.as_ref().map_or_else(|| work.0.join("fonts"), |home| home.join("Library/Caches/HaloPDF/office-fonts"));
+        std::fs::write(&conf, mac_fonts(home.as_deref().unwrap_or(&work.0), &cache)).map_err(|e| local("couldn't prepare the conversion", e))?;
+        command.env("FONTCONFIG_FILE", conf);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -250,6 +292,35 @@ mod tests {
         let program = std::env::current_exe().unwrap();
         let error = convert_with(&program, "docx", DOCX_HEAD, PictureMode::Compact, Duration::from_secs(60), &|| false).unwrap_err();
         assert!(error.to_string().contains("LibreOffice"), "{error}");
+    }
+
+    #[test]
+    fn the_font_settings_are_xml_whatever_the_users_folder_is_called() {
+        let conf = mac_fonts(Path::new("/Users/Jo & <Ann>"), Path::new("/tmp/cache"));
+        let root = craft_xml::parse(conf.as_bytes()).unwrap();
+        let folders: Vec<_> = root.children("dir").map(|d| d.text().into_owned()).collect();
+        assert_eq!(folders, ["/System/Library/Fonts", "/Library/Fonts", "/Users/Jo & <Ann>/Library/Fonts"]);
+        assert!(root.children("match").count() > 30);
+    }
+
+    /// Chinese text is drawn with a Chinese font: LibreOffice without a window finds none of the Mac's
+    /// own unless it is told where they are, and leaves the characters blank.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn chinese_text_is_not_left_blank() {
+        let Some(program) = libreoffice() else {
+            eprintln!("skipped: LibreOffice isn't installed");
+            return;
+        };
+        // 城市 in SimSun, a font of Windows.
+        let rtf = b"{\\rtf1\\ansi{\\fonttbl\\f0\\fnil SimSun;}\\f0\\pard \\u22478?\\u24066?\\par}";
+        let pdf = convert_with(&program, "rtf", rtf, PictureMode::Compact, super::super::TIMEOUT, &|| false).unwrap();
+        let doc = halopdf_cos::Document::open(std::sync::Arc::new(pdf)).unwrap();
+        let fonts: Vec<String> = doc
+            .scan_objects()
+            .filter_map(|(_, o)| o.as_dict().and_then(|d| d.name(b"BaseFont")).map(|n| String::from_utf8_lossy(n).into_owned()))
+            .collect();
+        assert!(fonts.iter().any(|f| f.contains("Songti")), "{fonts:?}");
     }
 
     /// A real conversion, when LibreOffice is installed (skipped otherwise).
