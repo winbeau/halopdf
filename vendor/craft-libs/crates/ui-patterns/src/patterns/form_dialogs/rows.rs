@@ -399,7 +399,7 @@ impl Line<'_> {
 
     /// The line under the row's control ([`Param::help`], [`Param::fault`]).
     fn help(&self) -> Option<Help> {
-        self.param.option().help().map(|(tone, text)| match tone {
+        self.param.help_line().map(|(tone, text)| match tone {
             Some(tone) => Help::Status(*tone, text.clone()),
             None => Help::Text(text.clone()),
         })
@@ -824,7 +824,7 @@ impl<'p> Pass<'p> {
             }
         };
         let mut picked = None;
-        match (line.param.option().check_caption(), line.help()) {
+        match (line.param.check_caption(), line.help()) {
             (None, None) => picked = check().show(ui).value().cloned(),
             // A caption in the label column, or none there, and the line under the box, in the column of the controls.
             (caption, help) => {

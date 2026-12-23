@@ -1,7 +1,7 @@
 //! The grey cards a dialog groups its rows on: for dialogs written out row by row the look the parameter dialogs have
 //! (`ParamLayout::Document`), with the captions of all cards in one column and their controls lined up after it.
 
-use craft::ui::contract::{Bind, Gap, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Gap, ShowContainer as _};
 use craft::ui::dialog::dialog_card;
 use craft::ui::form::FieldGroup;
 use craft::ui::sections::Section;

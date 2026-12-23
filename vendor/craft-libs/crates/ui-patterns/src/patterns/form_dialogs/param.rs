@@ -1078,10 +1078,20 @@ impl Param {
     /// control names itself (a check box), stands under an option or takes the form's width.
     pub fn caption(&self) -> Option<&Label> {
         if matches!(self.kind, ParamKind::Bool { .. }) {
-            return self.option().check_caption();
+            return self.check_caption();
         }
         let beside = !matches!(self.kind, ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
         Some(&self.label).filter(|label| beside && !label.as_str().is_empty())
+    }
+
+    /// The caption beside a check box ([`captioned`](Param::captioned)).
+    pub(crate) fn check_caption(&self) -> Option<&Label> {
+        self.options.as_deref()?.check_caption.as_ref()
+    }
+
+    /// The line under the row's control ([`help`](Param::help), [`fault`](Param::fault)).
+    pub(crate) fn help_line(&self) -> Option<&(Option<Tone>, Label)> {
+        self.options.as_deref()?.help.as_ref()
     }
 
     /// The option of the radio row before this one that the row stands under ([`under_option`](Param::under_option)).
@@ -1293,16 +1303,6 @@ impl RowOptions {
     /// Whether a radio row's caption stands beside its options.
     pub(crate) fn captioned_options(&self) -> bool {
         self.captioned_options
-    }
-
-    /// The caption beside a check box.
-    pub(crate) fn check_caption(&self) -> Option<&Label> {
-        self.check_caption.as_ref()
-    }
-
-    /// The line under the row's control.
-    pub(crate) fn help(&self) -> Option<&(Option<Tone>, Label)> {
-        self.help.as_ref()
     }
 
     /// The lines of a multi-line text row; `None` for a single line.

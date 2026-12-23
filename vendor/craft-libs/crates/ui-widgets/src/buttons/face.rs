@@ -332,8 +332,8 @@ pub(super) fn stacked_metrics(cx: &StyleCx<'_>, parts: &VariantParts) -> Metrics
     if cx.env::<ControlPlace>() == ControlPlace::Category {
         // A category's cell sets it off from its neighbours, so its name has nearly the whole of it: a one-word name can't
         // break, and would be cut.
-        metrics.padding.left = gap;
-        metrics.padding.right = gap;
+        metrics.padding.start = gap;
+        metrics.padding.end = gap;
     }
     metrics
 }
