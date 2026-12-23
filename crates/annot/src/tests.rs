@@ -5990,3 +5990,99 @@ endstream",
     assert!(list(&doc, 0)[0].contains(b"AAPL:AKExtras"));
     assert!(doc.repair_log().is_empty(), "{:?}", doc.repair_log());
 }
+
+/// A page of 400 by 600 points turned by `rotate`, with a stamp of a picture twice as wide as high.
+fn page_with_picture_stamp(rotate: i64, rect: [f64; 4]) -> Document {
+    let mut doc = Document::new_empty();
+    let root = doc.root().unwrap();
+    let tree = doc.get(root).as_dict().unwrap().reference(b"Pages").unwrap();
+    let mut page = Dict::new();
+    page.set(b"Type".to_vec(), Object::name("Page"));
+    page.set(b"Parent".to_vec(), Object::Ref(tree));
+    page.set(b"MediaBox".to_vec(), num_array(&[0.0, 0.0, 400.0, 600.0]));
+    page.set(b"Rotate".to_vec(), Object::Int(rotate));
+    let page = doc.add(Object::Dict(page));
+    doc.update_dict(tree, |d| {
+        d.set(b"Kids".to_vec(), Object::Array(vec![Object::Ref(page)]));
+        d.set(b"Count".to_vec(), Object::Int(1));
+    })
+    .unwrap();
+    let mut image = Dict::new();
+    image.set(b"Type".to_vec(), Object::name("XObject"));
+    image.set(b"Subtype".to_vec(), Object::name("Image"));
+    image.set(b"Width".to_vec(), Object::Int(2));
+    image.set(b"Height".to_vec(), Object::Int(1));
+    image.set(b"ColorSpace".to_vec(), Object::name("DeviceGray"));
+    image.set(b"BitsPerComponent".to_vec(), Object::Int(8));
+    let picture = doc.add(Object::Stream(halopdf_cos::Stream::flate(image, &[0, 128])));
+    let shape = Shape::CustomStamp { rect, name: "Seal".into(), picture, image: true, size: (2.0, 1.0), line: None };
+    let style = Style::default_for(&shape);
+    add_annotation(&mut doc, &NewAnnotation { page: 0, shape, style, contents: String::new(), author: String::new() }, &meta("")).unwrap();
+    doc
+}
+
+#[track_caller]
+fn assert_shape(doc: &Document, width: f64, height: f64, turn: f64) {
+    let shape = stamp_shape(doc, 0, 0).expect("a stamp");
+    let off = (shape.turn - turn + 180.0).rem_euclid(360.0) - 180.0;
+    assert!((shape.width - width).abs() < 0.01 && (shape.height - height).abs() < 0.01 && off.abs() < 0.01, "{shape:?} for {width} by {height} at {turn}");
+}
+
+fn rect_of_first(doc: &Document) -> [f64; 4] {
+    let page = page_refs(doc).unwrap()[0];
+    let d = doc.resolve(&annots(doc, page)[0]);
+    let v: Vec<f64> = d.as_dict().unwrap().get(b"Rect").unwrap().as_array().unwrap().iter().map(|v| v.as_f64().unwrap()).collect();
+    v.try_into().unwrap()
+}
+
+#[test]
+fn a_stamp_turns_and_grows_about_its_centre() {
+    let mut doc = page_with_picture_stamp(0, [100.0, 100.0, 200.0, 150.0]);
+    assert_shape(&doc, 100.0, 50.0, 0.0);
+    set_stamp_shape(&mut doc, 0, 0, StampShape { width: 100.0, height: 50.0, turn: 30.0 }, &meta("")).unwrap();
+    assert_shape(&doc, 100.0, 50.0, 30.0);
+    let r = rect_of_first(&doc);
+    let (sin, cos) = 30f64.to_radians().sin_cos();
+    assert!((r[2] - r[0] - (100.0 * cos + 50.0 * sin)).abs() < 0.01, "the box is the one around the turned stamp: {r:?}");
+    assert!(((r[0] + r[2]) / 2.0 - 150.0).abs() < 0.01 && ((r[1] + r[3]) / 2.0 - 125.0).abs() < 0.01, "its centre stays: {r:?}");
+    set_stamp_shape(&mut doc, 0, 0, StampShape { width: 200.0, height: 100.0, turn: -45.0 }, &meta("")).unwrap();
+    assert_shape(&doc, 200.0, 100.0, -45.0);
+    set_stamp_shape(&mut doc, 0, 0, StampShape { width: 100.0, height: 50.0, turn: 0.0 }, &meta("")).unwrap();
+    assert_shape(&doc, 100.0, 50.0, 0.0);
+    let back = rect_of_first(&doc);
+    assert!(back.iter().zip([100.0, 100.0, 200.0, 150.0]).all(|(a, b)| (a - b).abs() < 0.01), "turned back it is where it was: {back:?}");
+}
+
+/// Changing a turned stamp's opacity draws it again: it stays turned, and as large as its box was made since.
+#[test]
+fn a_turned_stamp_stays_turned_when_it_is_drawn_again() {
+    for rotate in [0, 90, 180, 270] {
+        let upright = if rotate % 180 == 0 { [100.0, 100.0, 200.0, 150.0] } else { [100.0, 100.0, 150.0, 200.0] };
+        let mut doc = page_with_picture_stamp(rotate, upright);
+        assert_shape(&doc, 100.0, 50.0, rotate as f64);
+        let fade = || StyleChange::new(None, Some(0.5), None, None);
+        set_style(&mut doc, 0, 0, fade(), &meta("")).unwrap();
+        assert_shape(&doc, 100.0, 50.0, rotate as f64);
+        let turn = rotate as f64 + 20.0;
+        set_stamp_shape(&mut doc, 0, 0, StampShape { width: 80.0, height: 40.0, turn }, &meta("")).unwrap();
+        assert_shape(&doc, 80.0, 40.0, turn);
+        set_style(&mut doc, 0, 0, StyleChange::new(None, Some(0.8), None, None), &meta("")).unwrap();
+        assert_shape(&doc, 80.0, 40.0, turn);
+        let r = rect_of_first(&doc);
+        set_rect(&mut doc, 0, 0, [r[0], r[1], r[0] + (r[2] - r[0]) * 1.5, r[1] + (r[3] - r[1]) * 1.5], &meta("")).unwrap();
+        assert_shape(&doc, 120.0, 60.0, turn);
+        set_style(&mut doc, 0, 0, fade(), &meta("")).unwrap();
+        assert_shape(&doc, 120.0, 60.0, turn);
+    }
+}
+
+#[test]
+fn a_stamp_refuses_sizes_and_angles_that_make_no_sense() {
+    let mut doc = page_with_picture_stamp(0, [100.0, 100.0, 200.0, 150.0]);
+    for shape in [(0.0, 50.0, 0.0), (100.0, f64::NAN, 0.0), (100.0, 50.0, f64::INFINITY), (20_000.0, 50.0, 0.0)] {
+        let (width, height, turn) = shape;
+        assert!(set_stamp_shape(&mut doc, 0, 0, StampShape { width, height, turn }, &meta("")).is_err(), "{shape:?}");
+    }
+    assert_shape(&doc, 100.0, 50.0, 0.0);
+    assert!(stamp_shape(&doc, 0, 1).is_none() && stamp_shape(&doc, 3, 0).is_none());
+}

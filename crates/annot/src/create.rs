@@ -406,14 +406,11 @@ pub fn add_annotation(doc: &mut Document, new: &NewAnnotation, meta: &Meta) -> R
             if let Some(l) = lined {
                 d.set(b"PCByLine".to_vec(), PdfString::text(l));
             }
-            // An image signature's rectangle is in user space; on a turned page its appearance is
-            // turned back (see `appearance::build`), so it reads upright as displayed. A stamp
-            // with a line is laid out in the displayed box, so it needs the turn too.
-            if lined.is_some() || (*image && matches!(clean.as_str(), "Signature" | "Initials")) {
-                let turn = halopdf_model::page_at(doc, new.page).map_or(0, |p| p.rotation(doc));
-                if turn != 0 {
-                    d.set(b"PCPictureRotate".to_vec(), Object::Int(turn));
-                }
+            // The rectangle is in user space; on a turned page the appearance is turned back (see
+            // `appearance::build`), so the stamp reads upright as displayed whenever it is drawn again.
+            let turn = halopdf_model::page_at(doc, new.page).map_or(0, |p| p.rotation(doc));
+            if turn != 0 {
+                d.set(b"PCPictureRotate".to_vec(), Object::Int(turn));
             }
         }
         Shape::Ink { strokes } | Shape::FreehandHighlight { strokes } | Shape::Signature { strokes } => {

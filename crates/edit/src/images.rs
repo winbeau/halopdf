@@ -46,6 +46,8 @@ pub struct PageImage {
     /// Pixel size; zero for vector/grouped Form artwork.
     pub width: u32,
     pub height: u32,
+    /// How much of the page it hides where it is drawn, from 0 to 1, as [`ImageChange::Fade`] set it.
+    pub opacity: f64,
     /// The content stream its `Do` (its first token) is in, and the `Do`'s index among the
     /// operators of the page's streams joined ([`halopdf_content::Pieces`]).
     pub stream: usize,
@@ -1102,7 +1104,8 @@ pub fn page_images(doc: &Document, page: usize) -> Result<Vec<PageImage>, EditEr
     // The streams are one stream in pieces, so the graphics state and operators carry over.
     let mut state = ImageState::new(Matrix::IDENTITY, p.crop(doc), Vec::new());
     let pieces = joined(&content_streams(doc, &p.dict)?);
-    for (i, op) in pieces.parse().ops.iter().enumerate() {
+    let ops = pieces.parse().ops;
+    for (i, op) in ops.iter().enumerate() {
         state.apply(op)?;
         let ctm = state.placement.matrix;
         if op.is("Do") {
@@ -1164,6 +1167,7 @@ pub fn page_images(doc: &Document, page: usize) -> Result<Vec<PageImage>, EditEr
                 is_form,
                 width: if is_form { 0 } else { s.dict.int(b"Width").unwrap_or(0).clamp(0, u32::MAX as i64) as u32 },
                 height: if is_form { 0 } else { s.dict.int(b"Height").unwrap_or(0).clamp(0, u32::MAX as i64) as u32 },
+                opacity: fade_of(&ops, i).unwrap_or(1.0),
                 stream: pieces.piece_of(op.span.start),
                 op: i,
                 draw_matrix: ctm.0,
@@ -1240,6 +1244,7 @@ pub fn reading_images(doc: &Document, page: usize) -> Result<Vec<PageImage>, Edi
                     is_form: false,
                     width: s.dict.int(b"Width").unwrap_or(0).max(0) as u32,
                     height: s.dict.int(b"Height").unwrap_or(0).max(0) as u32,
+                    opacity: 1.0,
                     stream: stream(op),
                     op: i,
                     draw_matrix: ctm.0,
@@ -1278,6 +1283,8 @@ pub enum ImageChange {
     /// inside its own scope so a later move or resize carries it along. The pixels stay where
     /// they are; nothing is scaled.
     Crop([f64; 4]),
+    /// Let the page show through: 1 hides what is under it, 0 shows only that.
+    Fade(f64),
     /// Draw this image XObject instead, in the same place.
     Replace(ObjRef),
     Delete,
@@ -2515,6 +2522,9 @@ pub fn change_image(doc: &mut Document, page: usize, index: usize, change: &Imag
         ImageChange::Crop(keep) => {
             return crop_image_impl(doc, &p, &all, &img, *keep);
         }
+        ImageChange::Fade(opacity) => {
+            return fade_image(doc, &p, &all, &img, *opacity);
+        }
         ImageChange::Ungroup => {
             if !img.is_form {
                 return Err(EditError::Invalid("only grouped Form artwork can be ungrouped".into()));
@@ -2561,6 +2571,58 @@ pub fn change_image(doc: &mut Document, page: usize, index: usize, change: &Imag
     if let Some(target) = prune_target {
         prune_unused_image(doc, target);
     }
+    Ok(())
+}
+
+/// The start of the name of a graphics state written by [`ImageChange::Fade`]; the opacity in percent follows.
+const FADE: &str = "PCFade";
+
+/// The opacity `q /PCFade… gs Do Q` gives the picture drawn by operator `at`.
+fn fade_of(ops: &[Op], at: usize) -> Option<f64> {
+    let alone = ops.get(at.checked_sub(2)?)?.is("q") && ops.get(at.checked_add(1)?)?.is("Q");
+    let state = ops.get(at - 1).filter(|op| alone && op.is("gs"))?;
+    let percent = std::str::from_utf8(state.name(0)?).ok()?.strip_prefix(FADE)?.parse::<u8>().ok()?;
+    (percent <= 100).then(|| f64::from(percent) / 100.0)
+}
+
+/// Draws the picture through a graphics state of its own with this opacity, or without one when it hides the page fully.
+fn fade_image(doc: &mut Document, page: &halopdf_model::Page, streams: &[ContentStream], image: &PageImage, opacity: f64) -> Result<(), EditError> {
+    if !(0.0..=1.0).contains(&opacity) {
+        return Err(EditError::Invalid("the opacity must be from 0 to 1".into()));
+    }
+    let percent = (opacity * 100.0).round() as u8;
+    let pieces = joined(streams);
+    let ops = pieces.parse().ops;
+    let (at, own) = (image.op, fade_of(&ops, image.op).is_some());
+    let name = format!("{FADE}{percent}");
+    let state = Op::new("gs", vec![Object::name(&name)]);
+    let full = percent == 100;
+    let changed = crate::text::splice(&pieces, &ops, |index| match () {
+        // The state is there already: another one in its place, or the picture alone.
+        () if own && index + 1 == at => (if full { Vec::new() } else { vec![state.clone()] }, false),
+        () if own && full && (index + 2 == at || index == at + 1) => (Vec::new(), false),
+        () if !own && !full && index == at => {
+            let mut out = vec![Op::new("q", vec![]), state.clone()];
+            out.extend(ops.get(index).cloned());
+            out.push(Op::new("Q", vec![]));
+            (out, false)
+        }
+        () => (Vec::new(), true),
+    });
+    let contents = crate::text::rewritten_contents(doc, streams, changed)?;
+    let mut resources = page.dict.get(b"Resources").map(|x| doc.resolve(x)).and_then(|x| x.as_dict().cloned()).unwrap_or_default();
+    if !full {
+        let mut states = resources.get(b"ExtGState").map(|x| doc.resolve(x)).and_then(|x| x.as_dict().cloned()).unwrap_or_default();
+        let mut own = Dict::new();
+        own.set(b"Type".to_vec(), Object::name("ExtGState"));
+        own.set(b"ca".to_vec(), Object::Real(f64::from(percent) / 100.0));
+        states.set(name.into_bytes(), Object::Dict(own));
+        resources.set(b"ExtGState".to_vec(), Object::Dict(states));
+    }
+    doc.update_dict(page.obj, |d| {
+        d.set(b"Contents".to_vec(), contents);
+        d.set(b"Resources".to_vec(), Object::Dict(resources));
+    })?;
     Ok(())
 }
 

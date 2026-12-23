@@ -50,7 +50,7 @@ pub fn text_lines_height(lines: &[String], size: f64) -> f64 {
     lines.len().max(1) as f64 * size * 1.2 + (up - 0.9 + down - 0.3) * size
 }
 
-use crate::{Document, NOTE_SIZE, Rgb, n};
+use crate::{Document, NOTE_SIZE, Rgb, n, stamp_shape};
 
 mod symbols;
 
@@ -524,7 +524,7 @@ pub(crate) fn picture_turn(d: &Dict) -> i64 {
 }
 
 /// The page `/Rotate` a rubber stamp's label is turned back by (`/PCStampRotate`).
-fn stamp_turn(d: &Dict) -> i64 {
+pub(crate) fn stamp_turn(d: &Dict) -> i64 {
     d.get(b"PCStampRotate").and_then(Object::as_int).unwrap_or(0).rem_euclid(360) / 90 * 90
 }
 
@@ -669,6 +669,9 @@ pub fn build(doc: &Document, d: &Dict) -> Option<Stream> {
 /// past its `/Rect` is drawn through them as far as the page shows ([`point_reach`]), and its
 /// appearance's `/BBox` says how far ([`widened_rect`]). Without a page it is drawn within `/Rect`.
 pub(crate) fn build_on_page(doc: &Document, d: &Dict, page: Option<[f64; 4]>) -> Option<Stream> {
+    if let Some((rect, turn)) = stamp_shape::before_turning(d) {
+        return build_on_page(doc, &stamp_shape::unturned(d, rect), page).and_then(|form| stamp_shape::turned(form, rect, turn));
+    }
     let context = appearance_context(doc, d, page)?;
     let drawing = AppearanceDrawing::new(&context);
     match context.subtype {
@@ -1346,7 +1349,7 @@ fn draw_stamp(context: &AppearanceContext<'_>, mut drawing: AppearanceDrawing) -
         xo.set(b"Pic".to_vec(), Object::Ref(pic));
         res.set(b"XObject".to_vec(), Object::Dict(xo));
         let mut stream = form(bbox, &content, res);
-        if (image || line.is_some()) && turn != 0 {
+        if turn != 0 {
             // The page's view matrix without its offset: display axes in user space.
             let m = halopdf_model::view_matrix_for(turn, [0.0; 4]);
             let matrix = [m[0], m[1], m[2], m[3], 0.0, 0.0];
