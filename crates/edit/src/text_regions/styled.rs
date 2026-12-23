@@ -1647,6 +1647,8 @@ struct RowObject {
     /// The state of the run before, while the object is open.
     state: Option<TextState>,
     lines: Vec<Op>,
+    /// Nothing else goes in it.
+    blank: bool,
 }
 
 impl RowObject {
@@ -2483,11 +2485,13 @@ pub(crate) fn rewrite_styled_block(
                 block_ops.extend(state.paint_ops(drawn_from, run_ctm));
                 segment_width = drawing.draw(&mut block_ops, &mut state)? * state.scale * source.origin.k;
             } else {
-                // Each word of a scan is fitted to its own box.
-                if block.invisible {
+                // Each word of a scan is fitted to its own box, and a space between two runs is neither's.
+                let apart = block.invisible || string.trim().is_empty();
+                if apart || object.blank {
                     object.close(&mut block_ops);
                 }
                 object.go_on(&mut block_ops, &state, (drawn_from, run_ctm));
+                object.blank = apart;
                 block_ops.push(Op::new("Tm", tm.iter().map(|v| n(*v)).collect()));
                 block_ops.extend(source_show(
                     m,

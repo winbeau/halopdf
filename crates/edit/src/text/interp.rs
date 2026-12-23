@@ -124,13 +124,13 @@ impl TextState {
     }
 
     /// Whether letters are set as close and as wide in both, but for what fitting them to a width makes of it.
-    pub(super) fn set_like(&self, other: &TextState) -> bool {
+    fn set_like(&self, other: &TextState) -> bool {
         let em = self.font.as_ref().map_or(1.0, |(_, size)| size.abs()) / 1000.0;
         let near = |a: f64, b: f64| (a - b).abs() <= em.max(1e-6);
         near(self.char_spacing, other.char_spacing)
             && near(self.word_spacing, other.word_spacing)
             && near(self.rise, other.rise)
-            && (self.scale - other.scale).abs() < 0.03
+            && (self.scale - other.scale).abs() < 0.08
     }
 
     /// Operators that set this state (inside a text object).
