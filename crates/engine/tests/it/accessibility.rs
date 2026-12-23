@@ -183,6 +183,38 @@ fn autotag_takes_the_lines_along_text_for_artifacts() {
     assert_eq!(lines(&s), drawn);
 }
 
+/// Letters the editor makes bold and italic itself, for a font that has neither, are tagged as any others, and are still
+/// known as bold and italic afterwards.
+#[test]
+fn autotag_accepts_letters_made_bold_and_italic() {
+    let body = "BT /FR 12 Tf 1 0 0 1 40 180 Tm (Moss stays green.) Tj ET";
+    let font = "<< /Type /Font /Subtype /TrueType /BaseFont /TestSans /Encoding /WinAnsiEncoding /FontDescriptor 6 0 R >>";
+    let bodies = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /FR 5 0 R >> >> >>".to_vec(),
+        pdf::stream("", body),
+        font.as_bytes().to_vec(),
+        b"<< /Type /FontDescriptor /FontName /TestSans /Flags 32 /ItalicAngle 0 /Ascent 900 /Descent -200 >>".to_vec(),
+    ];
+    let (mut s, id) = open(pdf::build(&bodies, ""));
+    let range = |range, bold, italic| RangeStyle { range, bold, italic, ..Default::default() };
+    let ranges = vec![range(0..4, Some(true), None), range(5..10, None, Some(true)), range(11..16, Some(true), Some(true))];
+    edit_first_paragraph(&mut s, id, "Moss stays green.", BlockStyle { ranges, ..BlockStyle::default() });
+    let styles = |s: &Session| -> Vec<(String, bool, bool)> {
+        let lines = s.get(id).unwrap().text_lines(0);
+        lines.into_iter().filter(|l| l.text.trim().len() > 1).map(|l| (l.text.trim().to_owned(), l.bold, l.italic)).collect()
+    };
+    let set = styles(&s);
+    assert_eq!(set, [("Moss".to_owned(), true, false), ("stays".to_owned(), false, true), ("green".to_owned(), true, true)]);
+    s.apply(id, Edit::AutoTagText).unwrap();
+    // Each piece of text is one, as it is with letters in a bold font.
+    assert!(tag_types(&s, id).iter().skip(1).all(|tag| tag == "P"), "{:?}", tag_types(&s, id));
+    assert_eq!(check(&s, id, &[Rule::TaggedContent]).count(Status::Passed), 1, "nothing is left untagged");
+    assert_eq!(styles(&s), set);
+    assert_eq!(pdf::text(&s.save_bytes(id).unwrap(), 0), "Moss stays green.");
+}
+
 /// #7065: the running header and numbered footer of three pages are listed before Auto-tag is
 /// applied (and not after: a tagged document is refused); a body line that repeats mid-page is not.
 #[test]

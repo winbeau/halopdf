@@ -463,7 +463,7 @@ impl LineEditor {
         let (l, o) = (&self.look, &self.look0);
         let mut style = halopdf_engine::BlockStyle {
             resource: self.font_resource.clone(),
-            family: (l.family != o.family || self.family_chosen || l.bold != o.bold || l.italic != o.italic).then_some((l.family, l.bold, l.italic)),
+            family: (l.family != o.family || self.family_chosen).then_some((l.family, l.bold, l.italic)),
             size: (self.size_chosen || l.size != o.size).then_some(l.size),
             color: (self.color_chosen || l.color != o.color).then_some(l.color),
             // The whole paragraph's alignment when it was picked, or when the rows' own were
@@ -478,6 +478,10 @@ impl LineEditor {
             scale: (self.extras.scale != self.extras0.scale).then_some(self.extras.scale),
             ..Default::default()
         };
+        // Bold and italic of the font the letters are in; a family that was picked says them itself.
+        if style.family.is_none() {
+            (style.bold, style.italic) = ((l.bold != o.bold).then_some(l.bold), (l.italic != o.italic).then_some(l.italic));
+        }
         // Rows aligned on their own, sent with every rewrite of the paragraph while it is open
         // (a colour or size change too): nothing in the page records them, so a rewrite without
         // them would undo them. Alone, they are sent only when they changed.
@@ -485,6 +489,8 @@ impl LineEditor {
             style.aligns = l.aligns.clone();
         }
         let letters = style.family.is_some()
+            || style.bold.is_some()
+            || style.italic.is_some()
             || style.resource.is_some()
             || style.size.is_some()
             || style.color.is_some()
@@ -493,7 +499,7 @@ impl LineEditor {
             || style.char_spacing.is_some()
             || style.scale.is_some();
         if let Some(range) = self.changed_letters().filter(|_| letters) {
-            style.family = None;
+            (style.family, style.bold, style.italic) = (None, None, None);
             let range = halopdf_engine::RangeStyle {
                 range,
                 family: None,

@@ -202,3 +202,61 @@ fn redacting_a_word_takes_the_lines_along_it() {
         assert!(lines.iter().all(|[from, to]| *to <= x0 + 0.5 || *from >= x1 - 0.5), "over the word, {x0} to {x1}: {lines:?}");
     }
 }
+
+/// Letters made bold by an outline, and leaning, go with a redaction whole: no ink of the outline is left around where the
+/// word was, and the letters beside it are drawn as before.
+#[test]
+fn redacting_a_word_made_bold_takes_its_outline() {
+    static INTER: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
+    let width = |c: u8| halopdf_fonts::glyph_at(INTER, 0, &[], char::from(c)).map_or(0.0, |glyph| glyph.width * 1000.0);
+    let widths: String = (32..127u8).map(|c| format!("{:.0} ", width(c))).collect();
+    let bodies = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
+        pdf::stream("", "BT /F1 24 Tf 72 700 Td (Before SECRET after) Tj ET"),
+        // Not a standard font, so it has no bold of its own.
+        format!("<< /Type /Font /Subtype /TrueType /BaseFont /TestSans /FirstChar 32 /LastChar 126 /Widths [{widths}] /Encoding /WinAnsiEncoding /FontDescriptor 6 0 R >>").into_bytes(),
+        b"<< /Type /FontDescriptor /FontName /TestSans /Flags 32 /FontBBox [0 -300 1000 1000] /ItalicAngle 0 /Ascent 969 /Descent -242 /CapHeight 727 /StemV 80 /FontFile2 7 0 R >>".to_vec(),
+        pdf::stream("", INTER),
+    ];
+    let mut s = Session::new().with_clock(|| 1_700_000_000);
+    let id = s.open("in.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
+    // All of the text, so that letters on both sides of the word are bold too.
+    let bold = RangeStyle { range: 0..19, bold: Some(true), italic: Some(true), ..Default::default() };
+    let style = BlockStyle { ranges: vec![bold], ..Default::default() };
+    s.apply(id, Edit::EditTextBlock { page: 0, block: 0, text: "Before SECRET after".into(), style }).unwrap();
+    let line = s.get(id).unwrap().text_lines(0).remove(0);
+    assert!(line.bold && line.italic && line.font == "F1", "{line:?}");
+    assert!(pdf::content(&s.save_bytes(id).unwrap(), 0).contains("2 Tr"));
+    const SCALE: f32 = 4.0;
+    let (width, _, before) = pdf::render(&s.save_bytes(id).unwrap(), 0, SCALE);
+
+    assert_eq!(mark_found(&mut s, id, "SECRET"), 1);
+    let mark = s.get(id).unwrap().info.annotations.iter().find(|a| a.subtype == "Redact").expect("the mark").rect;
+    // The same mark with a white box, higher and wider than which any ink left would show.
+    s.undo(id).unwrap();
+    let [x0, y0, x1, y1] = mark.map(f64::from);
+    let shape = Shape::Redact { quads: vec![[x0, y1, x1, y1, x0, y0, x1, y0]], overlay: String::new(), look: Default::default() };
+    let style = Style { fill: Some([1.0; 3]), ..Style::default_for(&shape) };
+    s.apply(id, Edit::AddAnnotation(NewAnnotation { page: 0, shape, style, contents: String::new(), author: "Reviewer".into() })).unwrap();
+    s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+    let saved = s.save_full_bytes(id).unwrap();
+    assert!(!pdf::text(&saved, 0).contains("SECRET"));
+    let (_, _, after) = pdf::render(&saved, 0, SCALE);
+    let ink = |px: &[u8], from: f32, to: f32, other: Option<&[u8]>| {
+        let points = px.chunks(4).enumerate().filter(|(i, _)| {
+            let (x, y) = ((*i as u32 % width) as f32 / SCALE, 792.0 - (*i as u32 / width) as f32 / SCALE);
+            x > from && x < to && y > 690.0 && y < 725.0
+        });
+        points.filter(|(i, p)| other.map_or(p[0] < 200, |other| other[i * 4].abs_diff(p[0]) > 40)).count()
+    };
+    // The letter before the word leans over the edge of the mark a little.
+    let (x0, x1) = (mark[0] + 4.0, mark[2]);
+    assert!(ink(&before, x0, x1, None) > 1000);
+    assert_eq!(ink(&after, x0, x1, None), 0, "nothing is left of the word");
+    // Nor under the box: the outline is the letters', not a drawing of its own.
+    let content = pdf::content(&saved, 0);
+    assert!(!content.contains("SECRET") && content.lines().all(|op| !["S", "s", "B", "b"].contains(&op.trim())), "{content}");
+    assert_eq!(ink(&after, 72.0, mark[0] - 4.0, Some(&before)) + ink(&after, x1 + 4.0, 400.0, Some(&before)), 0, "the others are as they were");
+}
