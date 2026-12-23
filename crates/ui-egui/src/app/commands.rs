@@ -142,8 +142,9 @@ impl HaloPdfApp {
     /// paragraph's text removed with no editor over it.
     pub(crate) fn put_down_edit_text(&mut self, ctx: &egui::Context) {
         self.quick_tool = QuickTool::Select;
-        if let Some(ed) = self.active.and_then(|i| self.views.get_mut(i)).and_then(|v| v.session.line_editor.take())
-            && let Some(edit) = edit_text_ui::finished_edit(ed)
+        // One that waits for its scan to be read is left to `apply_text_of_put_down_tool`.
+        if let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
+            && let Some(edit) = edit_text_ui::take_paragraph_edit(&mut view.session)
         {
             self.apply_edit(ctx, edit);
         }
@@ -162,6 +163,10 @@ impl HaloPdfApp {
             return;
         }
         let Some((i, id)) = self.active_ids() else { return };
+        if self.tool_waits_for_scan(i, was) {
+            self.text_tool_up = Some(was);
+            return;
+        }
         if !self.close_text_editors(ctx, i, id) && self.mode != Mode::Read {
             self.quick_tool = was;
             self.text_tool_up = Some(was);

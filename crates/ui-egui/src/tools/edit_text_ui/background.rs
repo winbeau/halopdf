@@ -65,6 +65,11 @@ impl TextBackground {
         (self.renderer.is_some() && self.received != self.tag) || self.scan.pending()
     }
 
+    /// Hears what is known by now of the scan under the open paragraph.
+    pub fn listen(&mut self, ctx: &egui::Context) {
+        self.scan.listen(ctx);
+    }
+
     /// Lets go of everything but the scan, which has its own times to.
     fn reset(&mut self) {
         *self = Self { scan: std::mem::take(&mut self.scan), ..Self::default() };

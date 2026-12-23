@@ -1,9 +1,9 @@
 //! Scan & OCR ▸ Recognize text in the real shell (egui_kittest): the dialog, the run and its
-//! result (skipped without the OCR models: `cargo xtask models`).
+//! result.
 
 use std::sync::Arc;
 
-use crate::support::AppHarness as _;
+use crate::support::{AppHarness as _, need_models};
 use craft::host::{InlineJobs, Picked, ScriptedFiles};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
@@ -68,10 +68,7 @@ fn recognize_text_dialog_adds_searchable_text() {
     h.run_steps(2);
     h.get_by_label("Document language");
     h.get_by_label("Output");
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     confirm_recognize(&mut h);
     h.run_steps(3);
     assert!(h.state().ocr_run.is_none(), "finished");
@@ -84,10 +81,7 @@ fn recognize_text_dialog_adds_searchable_text() {
 
 #[test]
 fn recognize_text_in_multiple_files_writes_searchable_copies() {
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     let dir = std::env::temp_dir().join(format!("halopdf-ocr-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -146,10 +140,7 @@ fn recognize_text_can_read_pictures_on_pages_with_text() {
     assert!(h.state().ocr_draft.settings().skip_text_pages, "pages with text are skipped by default");
     // The draft takes the dialog's values when it is confirmed.
     set_field(&mut h, "skip_text_pages", serde_json::json!(false));
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     confirm_recognize(&mut h);
     h.run_steps(3);
     assert!(!h.state().ocr_draft.settings().skip_text_pages, "the confirmed choice reached the draft");
@@ -237,10 +228,7 @@ fn edit_harness(pdf: Vec<u8>) -> Harness<'static, HaloPdfApp> {
 /// is not undone again by the next frame.
 #[test]
 fn editing_a_scanned_page_recognizes_its_text_first_and_only_once() {
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     let mut h = edit_harness(scan());
     let id = h.state().active_ids().unwrap().1;
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), None, "nothing is recognized before Edit");
@@ -261,10 +249,7 @@ fn editing_a_scanned_page_recognizes_its_text_first_and_only_once() {
 /// conversion happens there too.
 #[test]
 fn the_edit_panel_recognizes_a_scanned_page_too() {
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     let mut h = edit_harness(scan());
     let id = h.state().active_ids().unwrap().1;
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), None);
@@ -278,10 +263,7 @@ fn the_edit_panel_recognizes_a_scanned_page_too() {
 /// comment's own words are not read into the layer, and it counts as no page text.
 #[test]
 fn editing_a_scan_with_a_comment_over_it_recognizes_the_picture() {
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     let with_comment = {
         let mut s = Session::new();
         let id = s.open("scan.pdf", None, std::sync::Arc::new(scan()), None).unwrap();
@@ -335,10 +317,7 @@ fn editing_a_page_with_text_over_a_background_picture_changes_nothing() {
 /// so once).
 #[test]
 fn a_page_that_becomes_a_scan_while_edit_is_on_is_recognized() {
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     let png = {
         let mut s = Session::new();
         let text = s.create_from_text("t", "Recognize these scanned words").unwrap();
@@ -365,10 +344,7 @@ fn a_page_that_becomes_a_scan_while_edit_is_on_is_recognized() {
 /// tool picked), and not beneath a dialog. The page is recognized once those are gone.
 #[test]
 fn edit_recognizes_a_scan_only_outside_read_mode_and_beneath_no_dialog() {
-    if !halopdf_engine::ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
+    need_models();
     let mut h = edit_harness(scan());
     let id = h.state().active_ids().unwrap().1;
     let undo = |h: &Harness<'static, HaloPdfApp>| -> Option<String> { h.state().session.get(id).unwrap().can_undo().map(String::from) };

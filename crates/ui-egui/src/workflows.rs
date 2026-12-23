@@ -10,12 +10,8 @@ pub(super) mod files;
 pub(crate) mod job_count;
 pub(super) mod js_dialogs;
 pub(super) mod left_signatures;
-#[cfg(any(target_arch = "wasm32", test))]
-pub(super) mod ocr_route;
 pub(super) mod ocr_ui;
 pub(super) mod ocr_verify;
-#[cfg(target_arch = "wasm32")]
-pub(super) mod ocr_web;
 pub(super) mod optimize_ui;
 pub(super) mod page_damage;
 pub(super) mod print_paper;

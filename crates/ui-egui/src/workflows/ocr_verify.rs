@@ -203,8 +203,8 @@ pub struct Reread {
     pub(crate) ticket: u64,
 }
 
-/// What the Verify screen was asked to read while the web build was still downloading the
-/// models ([`OcrVerify::models_landed`] starts it once they are in).
+/// What the Verify screen was asked to read while the models were still being downloaded
+/// ([`OcrVerify::models_landed`] starts it once they are in).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 pub(crate) enum AwaitingModels {
@@ -240,7 +240,7 @@ pub struct OcrVerify {
     /// A page or region re-read in the job queue: the screen stays live (the review edits and
     /// navigation work) and the reading is applied by [`Self::land_reread`].
     pub reread: Option<Reread>,
-    /// A run or re-read waiting for the web build's model download.
+    /// A run or re-read waiting for the models to be downloaded.
     pub(crate) awaiting_models: Option<AwaitingModels>,
     /// The correction text field's current contents.
     pub correction: String,
@@ -905,11 +905,6 @@ impl OcrVerify {
         }
         let Some(doc) = self.doc else { return };
         let settings = self.reread_settings(&app.ocr_draft);
-        #[cfg(target_arch = "wasm32")]
-        if app.web_models_missing(settings.engine) {
-            self.wait_for_models(AwaitingModels::Reread { page, region });
-            return;
-        }
         if let Some(region) = region {
             let Some(info) = app.session.get(doc).and_then(|d| d.info.pages.get(page)) else {
                 app.notify_error("the page is gone");
@@ -957,32 +952,6 @@ impl OcrVerify {
             VerifyDone::Reread(result)
         });
         self.reread = Some(Reread { page, region, ticket });
-    }
-
-    /// The web build is downloading the models: remember what was asked for and say so; it
-    /// starts when they land ([`Self::poll_models`]). Before, the read ran at once and failed
-    /// with the desktop's "set HALOPDF_MODELS" message, which means nothing in a browser.
-    #[cfg(target_arch = "wasm32")]
-    fn wait_for_models(&mut self, what: AwaitingModels) {
-        self.awaiting_models = Some(what);
-        self.message = tl!("Downloading the text recognition models…").to_string();
-    }
-
-    /// The web build: start what waited for the models once the download is over.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn poll_models(&mut self, app: &mut HaloPdfApp) {
-        if self.awaiting_models.is_none() {
-            return;
-        }
-        use halopdf_engine::ocr::{EngineChoice, engine_unavailable_reason};
-        if engine_unavailable_reason(EngineChoice::Ocrs).is_none() {
-            // The models are in. An engine the browser can never run (Tesseract) says why
-            // rather than waiting for ever.
-            let outcome = engine_unavailable_reason(app.ocr_draft.engine).map_or(Ok(()), Err);
-            self.models_landed(app, outcome);
-        } else if let crate::ocr_web::State::Failed(e) = crate::ocr_web::state() {
-            self.models_landed(app, Err(e));
-        }
     }
 
     /// The model download is over: run what waited for it, or say why it can't. Nothing runs
@@ -1175,11 +1144,6 @@ impl OcrVerify {
             super::ocr_ui::OcrPages::Range => (d.from.saturating_sub(1)..d.to).collect(),
         };
         let settings = d.settings();
-        #[cfg(target_arch = "wasm32")]
-        if app.web_models_missing(settings.engine) {
-            self.wait_for_models(AwaitingModels::Run);
-            return;
-        }
         let Some(job) = app.session.ocr_job(id, &pages, settings.clone()) else { return };
         let language = job.settings.language.clone();
         let guard = job.guard.clone();
@@ -1212,11 +1176,8 @@ impl OcrVerify {
     }
 
     /// Take what the queue finished, once per frame: a result lands only when its ticket is the
-    /// current one. A lane the host dropped is handed back (`resume`) while something is out,
-    /// and the web build, which has no lanes, runs one job a frame here.
+    /// current one. A lane the host dropped is handed back (`resume`) while something is out.
     pub(crate) fn poll(&mut self, app: &mut HaloPdfApp) {
-        #[cfg(target_arch = "wasm32")]
-        app.verify_jobs.run_inline(1);
         while let Some(done) = app.verify_jobs.try_recv() {
             match (done.key, done.result) {
                 (VerifyJob::Run(ticket), VerifyDone::Run(result)) => self.land_run(ticket, result),
@@ -1409,43 +1370,21 @@ fn save_editable(app: &mut HaloPdfApp, bytes: Arc<Vec<u8>>, name: String, doc: O
             .is_some_and(|(s, parent)| s.parent().is_some_and(|p| p == parent));
         same_name && same_folder
     };
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let request = craft::host::PickRequest::save("export").filter("PDF", &["pdf"]).file_name(name.clone());
-        app.pick_file(request, None, move |app, _, picked| {
-            // A cancelled or unavailable picker leaves the review as it was.
-            let Some(picked) = picked.first_path() else { return };
-            if is_source(&picked, &source) {
-                app.notify_tr("That is the source file; choose another destination");
-                return;
-            }
-            write_editable(app, &picked, bytes);
-        });
-    }
-    // The web build has no file system to write into: the new document downloads under its
-    // `<name>_ocr.pdf` name, so it never lands on the source either.
-    #[cfg(target_arch = "wasm32")]
-    {
-        let _ = (&source, doc, is_source);
-        // The host's file service hands a write to the page or the browser's downloads.
-        let saved = app.host.files().write(std::path::Path::new(&name), &bytes, craft::host::WriteIntent::SaveAs);
-        with_state(app, |v, _| {
-            if saved.is_ok() {
-                v.finish();
-            } else {
-                v.phase = Phase::ReviewReady;
-            }
-        });
-        if let Err(e) = saved {
-            app.notify_error(e);
+    let request = craft::host::PickRequest::save("export").filter("PDF", &["pdf"]).file_name(name.clone());
+    app.pick_file(request, None, move |app, _, picked| {
+        // A cancelled or unavailable picker leaves the review as it was.
+        let Some(picked) = picked.first_path() else { return };
+        if is_source(&picked, &source) {
+            app.notify_tr("That is the source file; choose another destination");
+            return;
         }
-    }
+        write_editable(app, &picked, bytes);
+    });
 }
 
 /// The editable write itself: [`Phase::Saving`] while it runs, Idle once the file lands (the
 /// review is done), back to ReviewReady when it fails — the reviewer sees the error and can
-/// accept again without re-reading the document. Desktop only: the web build downloads instead.
-#[cfg(not(target_arch = "wasm32"))]
+/// accept again without re-reading the document.
 fn write_editable(app: &mut HaloPdfApp, target: &std::path::Path, bytes: Arc<Vec<u8>>) {
     with_state(app, |v, _| v.phase = Phase::Saving);
     // PLAN: assumed `HaloPdfApp::host: Arc<Host>` (pdf-hub-w1).
@@ -1779,7 +1718,7 @@ mod tests {
         assert!(!app.ocr_verify.message.contains("Re-reading"), "the failure is said: {}", app.ocr_verify.message);
     }
 
-    /// The web build: a Run OCR asked for while the models download runs once they land, rather
+    /// A Run OCR asked for while the models download runs once they land, rather
     /// than failing at once with the desktop's "set HALOPDF_MODELS" message.
     #[test]
     fn a_run_that_waited_for_the_models_starts_when_they_land() {

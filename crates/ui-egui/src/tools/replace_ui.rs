@@ -84,8 +84,8 @@ fn outcome(plan: &Replacement, all: bool) -> Option<String> {
         crate::i18n::fmt(tl!("Replaced {n} on {pages}"), &[("n", &plan.replaced.to_string()), ("pages", &pages)])
     };
     if skipped > 0 {
-        message.push_str(". ");
-        message.push_str(&crate::i18n::fmt(tl!("{k} skipped: {why}"), &[("k", &skipped.to_string()), ("why", &why)]));
+        let left = crate::i18n::fmt(tl!("{k} skipped: {why}"), &[("k", &skipped.to_string()), ("why", &why)]);
+        message = crate::i18n::fmt(tl!("{done}. {left}"), &[("done", &message), ("left", &left)]);
     }
     Some(message)
 }

@@ -329,6 +329,8 @@ impl HaloPdfApp {
             portfolio_panel: None,
             quick_tool: QuickTool::Select,
             text_tool_up: None,
+            running_command: None,
+            after_scan: Vec::new(),
             full_screen_tool: None,
             comment_prefs: Default::default(),
             recent_colours: Default::default(),
@@ -439,10 +441,6 @@ impl HaloPdfApp {
             ocr_draft: ocr_ui::OcrDraft::default(),
             ocr_run: None,
             ocr_batch: None,
-            #[cfg(target_arch = "wasm32")]
-            ocr_web_batch: None,
-            #[cfg(target_arch = "wasm32")]
-            ocr_web_waiting: None,
             ocr_verify: ocr_verify::OcrVerify::default(),
             panicking_frames: 0,
             frame_panicked: false,
@@ -852,11 +850,6 @@ impl HaloPdfApp {
         let verify = self.verify_jobs.counts();
         if verify.queued + verify.running + verify.finished > 0 {
             workflows::ocr_verify::with_state(self, workflows::ocr_verify::OcrVerify::poll);
-        }
-        // A run or re-read asked for while the web build downloaded the models starts when they land.
-        #[cfg(target_arch = "wasm32")]
-        if self.ocr_verify.awaiting_models.is_some() {
-            workflows::ocr_verify::with_state(self, workflows::ocr_verify::OcrVerify::poll_models);
         }
         self.reopen_returned_rename(ctx);
         self.sync_titles(ctx);

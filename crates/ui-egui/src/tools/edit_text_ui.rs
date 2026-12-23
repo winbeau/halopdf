@@ -17,6 +17,7 @@ use craft::behavior::{CanvasView, CursorIcon, PressPhase};
 use craft::draw::ui::transform::TransformBox;
 use craft::pages::ui::{PageBody, PlacedPage};
 use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
+use craft::theme::variant::Tone;
 use craft::ui::canvas_controls::SelectionOutline;
 use craft::ui::contract::{Bind, Props as _, Show as _};
 use craft::ui::fonts::FontRef;
@@ -39,13 +40,13 @@ mod scan;
 
 pub(crate) use background::TextBackground;
 use draft::{ParagraphCover, ParagraphText};
+use halopdf_engine::scan_text::ScanText;
 pub use image::{CropMode, ImageAction, ImageSelection};
 pub(crate) use image::{PictureMenu, delete_picture, picture_context, picture_controls, picture_menu, picture_parts, picture_press, user_to_screen};
 pub(crate) use layout::editor_font;
 #[cfg(test)]
 use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, look_of, source_look};
-use halopdf_engine::scan_text::ScanText;
 use scan::Placed;
 
 /// What an edit box shows text for: a page paragraph, or text added in this session.
@@ -941,7 +942,8 @@ fn open_waiting(
     geo: PageGeometry<'_>,
 ) {
     let open_here = session.line_editor.as_ref().is_some_and(|e| e.page == page);
-    let gate = !session.objects.input_blocked();
+    // Nor before a paragraph that waits for its scan has been applied.
+    let gate = !session.objects.input_blocked() && session.finish_when_read == Finish::No;
     // A box a switching click asked for opens now, once the edit queued with that click has
     // applied and `blocks`/`boxes` are the document's new inventory (#2022).
     if gate
@@ -1341,6 +1343,7 @@ fn editor_session(
     // The measured extent of this paragraph's draft: a click straight from another paragraph
     // opens this one after the frame's measuring, which was the other one's.
     let draft = session.text_background.draft_for(page, block);
+    let slow = session.text_background.scan.slow(ui.ctx());
     let draft_rect = draft.and_then(|draft| draft.rect).map(|r| xf.user_rect(info, page, r.map(|v| v as f32)));
     // The editor draws on its page only, as the page itself does: a paragraph running past the
     // page's edge (a converter relying on the page clip) must not cover the next page or the
@@ -1380,6 +1383,9 @@ fn editor_session(
     // paragraph's reach outside the editor, where the editor sees a click away: it doesn't apply it.
     let fresh = std::mem::replace(&mut ed.focus, false);
     let redraws = scan.redraws();
+    let over_text =
+        scan.placed.as_ref().zip(ed.source.as_ref()).zip(info.pages.get(page)).map(|((placed, source), info)| placed.runs_over(info, source));
+    let (waiting, covers) = (scan.waiting, scan.covers);
     let (output, galley) = {
         let mut host = ParagraphHost {
             ctx: &ctx,
@@ -1410,13 +1416,23 @@ fn editor_session(
         if output.changed {
             // The page was painted before the text changed.
             ctx.request_repaint();
+            // Typing goes on, so the paragraph wasn't left after all.
+            if session.finish_when_read == Finish::Left {
+                session.finish_when_read = Finish::No;
+            }
         }
     } else if ed.has_changes() {
         ParagraphText::new(origin, Arc::clone(&galley), text_color).show_at(ui, page_clip);
     }
-    if draft.is_some_and(|draft| draft.over_text) {
-        over_text_note(ui, live, geo.viewport);
-    }
+    let notes = [
+        (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
+        covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
+        over_text
+            .or(draft.map(|draft| draft.over_text))
+            .unwrap_or_default()
+            .then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
+    ];
+    editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>());
     let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
     if redraws {
         session.text_background.no_look();
@@ -1436,16 +1452,18 @@ fn editor_session(
     }
 }
 
-/// Says beside the edit box `live` that its text runs over other text: under the box, or over it where the view
-/// ends. It takes no press and no key from the editor.
-fn over_text_note(ui: &mut egui::Ui, live: Rect, viewport: Rect) {
-    use craft::theme::variant::Tone;
+/// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
+/// take no press and no key from the editor.
+fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)]) {
     use craft::ui::notices::{Notice, NoticeLayout};
-    /// Between the box and the note, and the least height it needs under the box, in points.
+    /// Between the box and the notes, and the least height each needs under the box, in points.
     const GAP: f32 = 6.0;
     const ROOM: f32 = 48.0;
+    if notes.is_empty() {
+        return;
+    }
     let left = live.left().clamp(viewport.left(), viewport.right());
-    let (rect, layout) = if live.bottom() + ROOM <= viewport.bottom() {
+    let (rect, layout) = if live.bottom() + ROOM * notes.len() as f32 <= viewport.bottom() {
         let top = pos2(left, live.bottom() + GAP);
         (Rect::from_min_max(top, viewport.max), egui::Layout::top_down(egui::Align::Min))
     } else {
@@ -1453,12 +1471,40 @@ fn over_text_note(ui: &mut egui::Ui, live: Rect, viewport: Rect) {
         (Rect::from_min_max(pos2(left, viewport.top()), bottom), egui::Layout::bottom_up(egui::Align::Min))
     };
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout).sense(egui::Sense::hover()), |ui| {
-        Notice::new(Tone::Warn, tl!("This text runs over the text below or beside it.")).layout(NoticeLayout::Card).show(ui);
+        for (tone, note) in notes {
+            Notice::new(*tone, *note).layout(NoticeLayout::Card).show(ui);
+        }
     });
 }
 
-/// Close the paragraph and keep its draft available for restoration if applying the edit fails.
-pub(super) fn take_paragraph_edit(session: &mut PageSession) -> Option<Edit> {
+/// Whether the open paragraph's edit is applied as soon as the scan under it is read, and why.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Finish {
+    /// The paragraph is being typed in.
+    #[default]
+    No,
+    /// It was left with a click or a key.
+    Left,
+    /// A command or another tool needs it applied.
+    Asked,
+}
+
+/// Whether the open paragraph's edit has to wait until the scan under it is read, which it does from now on: applying
+/// it would read the scan and hold up the interface.
+pub(crate) fn waits_for_scan(session: &mut PageSession, why: Finish) -> bool {
+    let holds = session.line_editor.as_ref().is_some_and(|ed| session.text_background.scan.holds(ed));
+    if holds {
+        session.finish_when_read = session.finish_when_read.max(why);
+    }
+    holds
+}
+
+/// Close the paragraph and keep its draft available for restoration if applying the edit fails. `None` as well when
+/// the edit waits for the scan under it ([`waits_for_scan`]).
+pub(crate) fn take_paragraph_edit(session: &mut PageSession) -> Option<Edit> {
+    if waits_for_scan(session, Finish::Left) {
+        return None;
+    }
     let ed = session.line_editor.take()?;
     let edit = finished_edit(ed.clone())?;
     session.applied_editor = Some(ed);

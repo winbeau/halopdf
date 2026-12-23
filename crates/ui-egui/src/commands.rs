@@ -340,7 +340,10 @@ impl HaloPdfApp {
     /// Last-resort guard (app-agents.md rule 13): a command that panics is reported and the app, with its
     /// open documents, keeps running. Edits are applied to a copy, so the document is unchanged.
     pub fn execute(&mut self, ctx: &egui::Context, id: &str) -> bool {
-        let done = match halopdf_engine::guard(|| self.execute_unguarded(ctx, id)) {
+        let outer = self.running_command.replace(id.to_owned());
+        let ran = halopdf_engine::guard(|| self.execute_unguarded(ctx, id));
+        self.running_command = outer;
+        let done = match ran {
             Ok(done) => done,
             Err(m) => {
                 // A command stopped part way through closing or replacing a tab must not leave

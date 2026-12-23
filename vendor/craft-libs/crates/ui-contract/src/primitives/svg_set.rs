@@ -18,7 +18,8 @@ include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 ///   theme, for a set drawn in its own colours.
 ///
 /// A set drawn [in its own colours](Self::in_colour) (full-colour originals) is not tinted at all; while its component
-/// is disabled it reads in the disabled ink, its shading kept (darker parts denser), not as a flat silhouette.
+/// is disabled it reads in the disabled ink, its shading kept (darker parts denser), not as a flat silhouette. That is
+/// the shading of its own drawing under a dark theme too: the dark one's lines are light, and would hardly show.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
 pub struct AppIcons {
@@ -229,7 +230,8 @@ impl Layer {
 /// The `layer` of `entry` at `px` x `px` physical pixels, in white or, for [`Layer::Fixed`], as drawn. A catalog entry
 /// has only an ink layer, drawn as [`rasterise`]; its other layers are transparent. An app entry is drawn with its
 /// set's stroke width, the layer's parts only; one in a set drawn in its own colours is drawn whole in its fixed,
-/// fixed-mask and shade layers and has no other. `dark` picks the set's dark drawing of the icon where it has one.
+/// fixed-mask and shade layers and has no other. `dark` picks the set's dark drawing of the icon where it has one, but for
+/// the shade: that is of the dark lines on light the icon is drawn with.
 pub(crate) fn rasterise_entry(entry: Entry, set: IconSet, px: u32, stroke_px: f32, mirrored: bool, layer: Layer, dark: bool) -> ColorImage {
     let empty = || ColorImage::filled([px as usize; 2], Color32::TRANSPARENT);
     match (entry, layer) {
@@ -241,7 +243,10 @@ pub(crate) fn rasterise_entry(entry: Entry, set: IconSet, px: u32, stroke_px: f3
         },
         (Entry::App { set: s, icon }, layer) => {
             let (name, mut svg, own) = app_icon(s, icon);
-            if dark && let Some((_, drawing)) = app_set(s).dark.iter().find(|(dark, _)| *dark == name) {
+            if dark
+                && layer != Layer::Shade
+                && let Some((_, drawing)) = app_set(s).dark.iter().find(|(dark, _)| *dark == name)
+            {
                 svg = drawing;
             }
             let (sheet, paint) = match (app_set(s).colour, layer) {
