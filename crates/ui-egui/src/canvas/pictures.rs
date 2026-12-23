@@ -6,12 +6,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use craft::behavior::kurbo::Size;
 use craft::pages::ui::{PageRevision, PageSource};
-use craft::ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource};
+use craft::ui::primitives::textures::{LoadFailure, LoadedPicture, Revision, ThumbRender, ThumbRequest, ThumbSource, fit_rect};
+use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Rect};
 use halopdf_engine::{DocId, Session};
 use halopdf_render::DocInfo;
-use halopdf_render::{PRINT_TAG, PageRenderer, RenderConfig, RenderRequest, RenderWarning, RequestKind, Tile};
+use halopdf_render::{PRINT_TAG, PageRenderer, RenderConfig, RenderRequest, RenderWarning, RequestKind, Tile, device_pixels};
 
+use super::PageXform;
 use super::cache::{grayscale, texture_image};
 
 /// A print preview picture: the page, in colour or as the monochrome print will be.
@@ -122,6 +124,75 @@ impl RenderReports {
     }
 }
 
+/// How the picture of a page on screen is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct PagePicture {
+    /// Its pixels per page point.
+    pub(crate) scale: f32,
+    /// The page's pixels it holds, the page upright; all of them when `None`.
+    tile: Option<Tile>,
+    /// The part of the page it shows, in fractions of the page as the view turns it.
+    region: Rect,
+}
+
+impl PagePicture {
+    /// The whole page at `scale`.
+    pub(crate) fn whole(scale: f32) -> Self {
+        PagePicture { scale, tile: None, region: Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)) }
+    }
+
+    /// The picture the page view asks for with `request`, of a page of `size` points in a view turned by `rotation`.
+    fn asked(request: &ThumbRequest, size: (f32, f32), rotation: u16) -> Option<Self> {
+        let (pw, ph) = (f64::from(size.0), f64::from(size.1));
+        // The region is in the turned frame the view shows; the renderer draws the page unturned.
+        let part = request.region.map(|r| unturned(r, rotation));
+        let (w, h) = part.map_or((pw, ph), |r| (f64::from(r.width()) * pw, f64::from(r.height()) * ph));
+        let scale = (f64::from(request.side) / w.max(h).max(1e-3)) as f32;
+        if !scale.is_finite() || scale <= 0.0 {
+            return None;
+        }
+        let tile = part.map(|r| Tile {
+            x: (f64::from(r.min.x) * pw * f64::from(scale)).floor().max(0.0) as u32,
+            y: (f64::from(r.min.y) * ph * f64::from(scale)).floor().max(0.0) as u32,
+            w: (w * f64::from(scale)).ceil().max(1.0) as u32,
+            h: (h * f64::from(scale)).ceil().max(1.0) as u32,
+        });
+        Some(PagePicture { tile, region: request.region.unwrap_or(Self::whole(scale).region), scale })
+    }
+
+    /// Where the page view, showing the page at `xf`, paints the pixels `part` of the page drawn at this picture's scale:
+    /// the transform and the box in its 0..1 coordinates (left, top, right, bottom).
+    pub(crate) fn place(&self, xf: &PageXform, pixels_per_point: f32, part: Tile) -> (PageXform, [f32; 4]) {
+        let device = |points: f32| device_pixels(points, self.scale);
+        let held = self.tile.unwrap_or(Tile { x: 0, y: 0, w: device(xf.pw), h: device(xf.ph) });
+        let size = egui::vec2(held.w as f32, held.h as f32);
+        let shown =
+            Rect::from_min_max(xf.rect.min + self.region.min.to_vec2() * xf.rect.size(), xf.rect.min + self.region.max.to_vec2() * xf.rect.size());
+        // As the page view does it: whole within its place, on whole device pixels.
+        let turned = if xf.rot % 180 == 90 { size.yx() } else { size };
+        let rect = fit_rect(shown.round_to_pixels(pixels_per_point), turned).round_to_pixels(pixels_per_point);
+        let across = |x: u32| (x as f32 - held.x as f32) / size.x;
+        let down = |y: u32| (y as f32 - held.y as f32) / size.y;
+        (PageXform { rect, ..*xf }, [across(part.x), down(part.y), across(part.x + part.w), down(part.y + part.h)])
+    }
+}
+
+/// The picture last asked for of each page on screen. A page larger than the largest texture has two, its own and over
+/// it that of the part in view, which is asked for last. Shared between the page view's source and what is drawn over the
+/// pages to look the same.
+#[derive(Clone, Default)]
+pub(crate) struct AskedPictures(Arc<Mutex<HashMap<usize, PagePicture>>>);
+
+impl AskedPictures {
+    fn lock(&self) -> MutexGuard<'_, HashMap<usize, PagePicture>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn of(&self, page: usize) -> Option<PagePicture> {
+        self.lock().get(&page).copied()
+    }
+}
+
 /// One document's pages as a [`PageSource`] and the source of print previews. It owns what a render job reads, so
 /// jobs outlive the pass that made them.
 pub struct DocPages<'a> {
@@ -133,6 +204,7 @@ pub struct DocPages<'a> {
     rotation: u16,
     revisions: Option<&'a PageRevisions>,
     reports: Option<RenderReports>,
+    asked: Option<AskedPictures>,
 }
 
 impl<'a> DocPages<'a> {
@@ -148,6 +220,7 @@ impl<'a> DocPages<'a> {
             rotation: 0,
             revisions: None,
             reports: None,
+            asked: None,
         }
     }
 
@@ -172,6 +245,13 @@ impl<'a> DocPages<'a> {
         self
     }
 
+    /// Notes in `asked` which picture of each page is wanted.
+    #[must_use]
+    pub(crate) fn asked(mut self, asked: &AskedPictures) -> Self {
+        self.asked = Some(asked.clone());
+        self
+    }
+
     fn revision_of(&self, page: usize, request: &ThumbRequest, print: Option<bool>) -> Revision {
         let generation = self.revisions.map_or((self.generation, 0), |r| r.of(page));
         let region = request.region.map(|r| [r.min.x.to_bits(), r.min.y.to_bits(), r.max.x.to_bits(), r.max.y.to_bits()]);
@@ -184,20 +264,9 @@ impl<'a> DocPages<'a> {
         let Some(info) = self.info.and_then(|i| i.pages.get(page)) else {
             return ThumbRender::Later(Box::new(|_| Err(LoadFailure::Missing)));
         };
-        // The region is in the turned frame the view shows; the renderer draws the page unturned.
-        let region = request.region.map(|r| unturned(r, self.rotation));
-        let (pw, ph) = (f64::from(info.width), f64::from(info.height));
-        let part = region.map_or((pw, ph), |r| (f64::from(r.width()) * pw, f64::from(r.height()) * ph));
-        let scale = (f64::from(request.side) / part.0.max(part.1).max(1e-3)) as f32;
-        if !scale.is_finite() || scale <= 0.0 {
+        let Some(PagePicture { scale, tile, .. }) = PagePicture::asked(request, (info.width, info.height), self.rotation) else {
             return ThumbRender::Later(Box::new(|_| Err(LoadFailure::Unreadable)));
-        }
-        let tile = region.map(|r| Tile {
-            x: (f64::from(r.min.x) * pw * f64::from(scale)).floor().max(0.0) as u32,
-            y: (f64::from(r.min.y) * ph * f64::from(scale)).floor().max(0.0) as u32,
-            w: (part.0 * f64::from(scale)).ceil().max(1.0) as u32,
-            h: (part.1 * f64::from(scale)).ceil().max(1.0) as u32,
-        });
+        };
         let (bytes, rotation) = (self.bytes.clone(), self.rotation);
         // Installed faces draw on screen only: a print preview must match the printout.
         let config = if print.is_some() { self.config.clone() } else { self.config.clone().on_screen() };
@@ -265,6 +334,12 @@ impl PageSource for DocPages<'_> {
 
 impl ThumbSource<usize> for DocPages<'_> {
     fn revision(&self, key: &usize, request: &ThumbRequest) -> Revision {
+        if let Some(asked) = &self.asked
+            && let Some(info) = self.info.and_then(|info| info.pages.get(*key))
+            && let Some(picture) = PagePicture::asked(request, (info.width, info.height), self.rotation)
+        {
+            asked.lock().insert(*key, picture);
+        }
         self.revision_of(*key, request, None)
     }
 

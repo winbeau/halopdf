@@ -4,6 +4,7 @@ use egui::Color32;
 
 use super::scan::ScanDraft;
 use super::{Arc, Edit, LineEditor, PageXform, Pos2, TextTarget};
+use crate::canvas::pictures::AskedPictures;
 
 /// The store's salt: the one raster of the open paragraph's page lives under it.
 pub(super) const BACKGROUND_SALT: &str = "pdf-text-editor-background";
@@ -63,6 +64,11 @@ struct EditorLook {
 impl TextBackground {
     pub fn pending(&self) -> bool {
         (self.renderer.is_some() && self.received != self.tag) || self.scan.pending()
+    }
+
+    /// Where the page view's source notes how it draws the pages, for what is drawn over them to look the same.
+    pub fn asked(&self) -> &AskedPictures {
+        &self.scan.pages
     }
 
     /// Hears what is known by now of the scan under the open paragraph.

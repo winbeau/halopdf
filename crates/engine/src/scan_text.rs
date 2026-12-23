@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use halopdf_ocr::PlacedWord;
-use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, Tile};
+use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage, Tile};
 
 #[path = "scan_text/faces.rs"]
 mod faces;
@@ -258,6 +258,39 @@ impl crate::Document {
         let cos = self.editor.as_ref()?.cos.clone();
         Some(job(self.scan_texts.clone(), self.generation, cos, self.info.pages.get(page)?.clone(), page, block))
     }
+
+    /// The patch of the draft `set` over `page` as the page shows it at `scale` (device pixels per point) once the draft
+    /// is applied, and which of the page's pixels these are: those the patch covers whole. Fast enough for every draft
+    /// that is typed. `None` when it is too large to draw at once.
+    pub fn draw_scan_draft(&self, page: usize, set: &SetText, scale: f32) -> Option<(Tile, RenderedPage)> {
+        let config = RenderConfig { reading_colors: self.config.reading_colors, ..RenderConfig::default() };
+        let info = self.info.pages.get(page)?;
+        crate::guard(|| draw(info, set, scale, config)).ok().flatten()
+    }
+}
+
+/// The most device pixels a drawn patch may have on a side: a tile of the renderer.
+const MAX_DRAWN: f64 = 4096.0;
+
+/// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
+/// same place of a page as large, so its pixels are scaled as they will be.
+fn draw(info: &PageInfo, set: &SetText, scale: f32, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+    let [left, top, right, bottom] = set.rect;
+    let at = |v: f64| v * f64::from(scale);
+    let [x0, y0, x1, y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
+    if !(x0 >= 0.0 && y0 >= 0.0 && (1.0..=MAX_DRAWN).contains(&(x1 - x0)) && (1.0..=MAX_DRAWN).contains(&(y1 - y0))) {
+        return None;
+    }
+    let tile = Tile { x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32 };
+    let (width, height) = (f64::from(info.width), f64::from(info.height));
+    let mut page = halopdf_create::blank(width, height, 1).ok()?;
+    // The patch is upright as the page is seen, whatever way the page's own coordinates run.
+    let matrix = [right - left, 0.0, 0.0, bottom - top, left, height - bottom];
+    let patch = &set.patch;
+    halopdf_edit::text::lay_scan_patch(&mut page, 0, (patch.width, patch.height), &patch.rgb, matrix).ok()?;
+    let bytes = halopdf_cos::write_full(&page, &halopdf_cos::SaveOptions::default()).ok()?;
+    let out = PageRenderer::new(Arc::new(bytes), config).render(RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() });
+    out.error.is_none().then_some((tile, out))
 }
 
 /// The view-space box of user-space `rect`.

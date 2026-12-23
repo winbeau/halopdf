@@ -7,11 +7,13 @@ use std::ops::Range;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions, reduce_image};
+use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
 use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText};
 use halopdf_engine::{BlockStyle, Edit, TextBlock, TextLine};
+use halopdf_render::Tile;
 
 use super::{LineEditor, PageXform};
+use crate::canvas::pictures::{AskedPictures, PagePicture};
 
 /// The document generation, the page and the paragraph a scan was read for.
 type ScanKey = (u64, usize, usize);
@@ -155,40 +157,70 @@ fn rows_of(set: &SetText, draft: &str) -> Vec<ScanRow> {
 struct Patch {
     key: ScanKey,
     placed: Arc<Placed>,
-    /// Where it goes, in the page's 0..1 coordinates.
-    at: [f32; 4],
-    shown: Option<(Revision, CachedTexture)>,
+    /// The page's size in points.
+    size: [f32; 2],
+    shown: Option<Shown>,
+}
+
+/// A patch's picture in the store.
+#[derive(Clone, Copy)]
+struct Shown {
+    revision: Revision,
+    texture: CachedTexture,
+    at: Place,
+}
+
+/// Where a patch's picture goes.
+#[derive(Clone, Copy)]
+enum Place {
+    /// Over these pixels of the page's own picture, which it was drawn like.
+    Picture(PagePicture, Tile),
+    /// In the page's 0..1 coordinates: left, top, right, bottom.
+    Page([f32; 4]),
 }
 
 impl Patch {
     fn new(key: ScanKey, placed: Arc<Placed>, size: [f32; 2]) -> Self {
-        let [left, top, right, bottom] = placed.set.rect.map(|v| v as f32);
-        let [w, h] = size.map(|v| v.max(1.0));
-        Patch { key, placed, at: [left / w, top / h, right / w, bottom / h], shown: None }
+        Patch { key, placed, size, shown: None }
     }
 
-    /// Puts the picture in the store when it isn't there, at about `scale` pixels per point: a scan has more pixels
-    /// than the page shows, and the page's own raster averages them.
-    fn upload(&mut self, ctx: &egui::Context, scale: f32) {
+    /// Puts the picture in the store when it isn't there, drawn as `page`, the page's own picture, will show it: nothing
+    /// changes on screen when the draft is applied. Where that can't be drawn, zoomed in very far, the scan's own pixels
+    /// do.
+    fn upload(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, page: PagePicture) {
         let store = store(ctx);
-        let (patch, rect) = (&self.placed.set.patch, self.placed.set.rect);
-        let size = [patch.width as usize, patch.height as usize];
-        let factor = (patch.width as f32 / ((rect[2] - rect[0]) as f32 * scale).max(1.0)).clamp(1.0, 64.0) as u32;
-        let revision = Revision::of(&(&self.placed.draft, factor));
-        if self.shown.is_some_and(|(r, _)| r == revision) && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_)) {
+        let set = &self.placed.set;
+        let revision = Revision::of(&(&self.placed.draft, page.scale.to_bits()));
+        if let Some(shown) = &mut self.shown
+            && shown.revision == revision
+            && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_))
+        {
+            // Another part of the page may be in view.
+            if let Place::Picture(over, _) = &mut shown.at {
+                *over = page;
+            }
             return;
         }
-        if size[0] * size[1] * 3 != patch.rgb.len() {
-            return;
-        }
-        let image = egui::ColorImage::from_rgb(size, &patch.rgb);
-        let image = if factor > 1 { reduce_image(&image, factor) } else { image };
-        self.shown = Some((revision, store.put(ctx, self.key, revision, image)));
+        let (image, at) = if let Some((tile, drawn)) = doc.draw_scan_draft(self.key.1, set, page.scale) {
+            (crate::canvas::texture_image([drawn.width as usize, drawn.height as usize], drawn.rgba), Place::Picture(page, tile))
+        } else {
+            let size = [set.patch.width as usize, set.patch.height as usize];
+            if size[0] * size[1] * 3 != set.patch.rgb.len() {
+                return;
+            }
+            let [left, top, right, bottom] = set.rect.map(|v| v as f32);
+            let [w, h] = self.size.map(|v| v.max(1.0));
+            (egui::ColorImage::from_rgb(size, &set.patch.rgb), Place::Page([left / w, top / h, right / w, bottom / h]))
+        };
+        self.shown = Some(Shown { revision, texture: store.put(ctx, self.key, revision, image), at });
     }
 
     fn paint(&self, painter: &egui::Painter, xf: &PageXform) {
-        let Some((_, texture)) = self.shown else { return };
-        let [left, top, right, bottom] = self.at;
+        let Some(Shown { texture, at, .. }) = self.shown else { return };
+        let (xf, [left, top, right, bottom]) = match at {
+            Place::Picture(page, tile) => page.place(xf, painter.pixels_per_point(), tile),
+            Place::Page(at) => (*xf, at),
+        };
         xf.paint_image(painter, texture.id, left, top, right, bottom);
     }
 }
@@ -228,6 +260,8 @@ impl OpenScan {
 /// being drawn again.
 #[derive(Default)]
 pub(super) struct ScanDraft {
+    /// How the pictures of the pages under all this are drawn.
+    pub(super) pages: AskedPictures,
     key: Option<ScanKey>,
     reading: Reading,
     /// The last draft set, and how (`None`: it can't be).
@@ -273,7 +307,8 @@ impl ScanDraft {
             store(ctx).forget(ctx, &key);
         }
         for patch in &mut self.settled {
-            patch.upload(ctx, scale);
+            let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
+            patch.upload(ctx, doc, page);
         }
         let editor = editor.filter(|ed| over_scan(ed));
         let key = editor.map(|ed| (doc.edit_generation(), ed.page, ed.block));
@@ -304,7 +339,8 @@ impl ScanDraft {
                     self.patch = Some(Patch { shown, ..Patch::new(key, placed, self.size) });
                 }
                 if let Some(patch) = &mut self.patch {
-                    patch.upload(ctx, scale);
+                    let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
+                    patch.upload(ctx, doc, page);
                 }
             }
             None => self.spent.extend(self.patch.take().map(|patch| patch.key)),
@@ -432,7 +468,7 @@ impl ScanDraft {
 
     #[cfg(test)]
     fn texture(&self) -> Option<egui::TextureId> {
-        self.patch.as_ref().and_then(|patch| patch.shown).map(|(_, texture)| texture.id)
+        self.patch.as_ref().and_then(|patch| patch.shown).map(|shown| shown.texture.id)
     }
 }
 

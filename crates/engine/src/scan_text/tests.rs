@@ -333,6 +333,39 @@ fn a_chinese_scan_is_edited_saved_and_edited_again() {
     says(&again, id, "程序设计竞赛获奖证书");
 }
 
+/// What is shown while a draft is typed is what the page shows once it is applied, to the pixel, at any zoom and on a
+/// page that is turned.
+#[test]
+fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
+    for turn in [0, 90] {
+        let (mut s, id, _) = scan(BEFORE);
+        if turn != 0 {
+            s.apply(id, Edit::RotatePages { pages: vec![0], degrees: turn }).unwrap();
+        }
+        let (block, draft, scan) = {
+            let doc = s.get(id).unwrap();
+            let blocks = doc.text_blocks(0);
+            let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
+            let scan = doc.scan_text_job(0, block).unwrap()(&mut |_| ());
+            (block, blocks[block].editor_text.replace("notes", "minutes"), scan)
+        };
+        let Some(set) = scan.and_then(|scan| scan.compose(&draft)) else {
+            assert_ne!(turn, 0, "an upright line is redrawn");
+            continue;
+        };
+        let drawn = [0.7, 1.0, 1.27, 2.54, 5.3].map(|scale| (scale, s.get(id).unwrap().draw_scan_draft(0, &set, scale).unwrap()));
+        s.apply(id, Edit::EditTextBlock { page: 0, block, text: draft, style: Default::default() }).unwrap();
+        let bytes = s.get(id).unwrap().bytes.clone();
+        for (scale, (tile, picture)) in drawn {
+            let mut page = PageRenderer::new(bytes.clone(), Default::default());
+            let there = page.render(RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() });
+            assert_eq!((picture.width, picture.height), (there.width, there.height));
+            let apart = picture.rgba.iter().zip(there.rgba.iter()).map(|(a, b)| a.abs_diff(*b)).max();
+            assert_eq!(apart, Some(0), "turned by {turn}, at {scale} pixels per point");
+        }
+    }
+}
+
 #[test]
 fn deleting_a_scanned_line_leaves_paper() {
     let (mut s, id, _) = scan(BEFORE);

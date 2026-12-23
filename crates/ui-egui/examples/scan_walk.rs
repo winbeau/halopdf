@@ -106,6 +106,28 @@ fn click(h: &mut App, at: egui::Pos2) {
     h.run_steps(1);
 }
 
+/// Scrolls the page until `rect` of it (user space) is in the middle of the window, as far as the page goes.
+fn into_view(h: &mut App, rect: [f64; 4]) {
+    let middle = h.ctx.content_rect().center();
+    h.hover_at(middle);
+    for _ in 0..40 {
+        let Some(at) = on_screen(h, rect) else { return };
+        let away = middle.y - at.center().y;
+        if away.abs() < 20.0 {
+            break;
+        }
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, away.clamp(-120.0, 120.0)),
+            phase: egui::TouchPhase::Move,
+            modifiers: egui::Modifiers::NONE,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        h.run_steps(4);
+    }
+    settle(h);
+}
+
 /// The text of the first page as searching and copying find it.
 fn page_text(bytes: &Arc<Vec<u8>>) -> String {
     let mut renderer = PageRenderer::new(bytes.clone(), Default::default());
@@ -160,9 +182,6 @@ fn main() -> Result<(), String> {
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
             .expect("the runtime installs on a fresh context");
         let mut app = support::app(&cc.egui_ctx);
-        if let Err(e) = app.open_bytes(&cc.egui_ctx, "scan.pdf", None, bytes) {
-            eprintln!("scan_walk: {e}");
-        }
         for (key, value) in &options {
             if let Err(e) = app.set_option(&egui::Context::default(), key, value) {
                 eprintln!("scan_walk: --{key} {value}: {e}");
@@ -170,8 +189,12 @@ fn main() -> Result<(), String> {
         }
         app
     });
-    settle(&mut h);
+    // As a window on a Mac, before any page is drawn: without it the largest texture is that of the oldest graphics cards.
+    h.input_mut().max_texture_side = Some(8192);
+    h.run_steps(1);
     let ctx = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx, "scan.pdf", None, bytes).map_err(|e| e.to_string())?;
+    settle(&mut h);
     let id = h.state().views[0].id;
     h.state_mut().execute(&ctx, "edit.edit_text");
     settle(&mut h);
@@ -182,6 +205,7 @@ fn main() -> Result<(), String> {
         let found = blocks(&h).into_iter().enumerate().find(|(_, block)| block.editor_text.contains(from.as_str()));
         let (block, phrase) = found
             .ok_or_else(|| format!("no phrase holds {from:?}: {:?}", blocks(&h).iter().map(|block| block.editor_text.clone()).collect::<Vec<_>>()))?;
+        into_view(&mut h, phrase.rect);
         let area = on_screen(&h, phrase.rect).ok_or("the page isn't on screen")?;
         let asked = Instant::now();
         click(&mut h, area.center());
@@ -200,7 +224,10 @@ fn main() -> Result<(), String> {
             job(&mut |_| ()).and_then(|reading| reading.compose(&text))
         };
         h.event(egui::Event::Text(to.clone()));
-        h.run_steps(6);
+        h.run_steps(2);
+        // Off the phrase, whose frame shows under the pointer.
+        h.hover_at(egui::pos2(area.center().x, area.top() - 1.7 * area.height()));
+        h.run_steps(4);
         settle(&mut h);
         let typing = picture(&mut h, &out.join(format!("typing-{n}.png")))?;
         let caret = {
@@ -226,9 +253,18 @@ fn main() -> Result<(), String> {
                 let page = h.state().views[0].page_screen_rect(0).ok_or("the page isn't on screen")?;
                 let info = h.state().session.get(id).map(|doc| doc.info.pages[0].clone()).ok_or("no document")?;
                 let at = |x: f64, y: f64| page.min + egui::vec2(x as f32 / info.width * page.width(), y as f32 / info.height * page.height());
-                let area = egui::Rect::from_min_max(at(set.rect[0], set.rect[1]), at(set.rect[2], set.rect[3])).shrink(4.0);
+                // Within the letters: the frame of the open phrase and of the closed one are drawn round them.
+                let mut area = egui::Rect::NOTHING;
+                for c in &set.chars {
+                    area = area.union(egui::Rect::from_min_max(at(c.rect[0], c.rect[1]), at(c.rect[2], c.rect[3])));
+                }
+                let area = area.shrink(4.0);
                 let (mean, most) = seen_apart(&typing, &applied, area, caret - 3.0..=caret + 3.0);
                 println!("  on screen while typing and applied: mean {mean:.3}, at most {most} of 255 apart");
+                let scale = page.width() / info.width * 2.0;
+                let begun = Instant::now();
+                let drawn = h.state().session.get(id).and_then(|doc| doc.draw_scan_draft(0, set, scale)).is_some();
+                println!("  the picture of a draft (drawn: {drawn}) takes {:.1} ms", begun.elapsed().as_secs_f64() * 1000.0);
             }
             None => println!("  can't be redrawn: typed over the scan"),
         }
