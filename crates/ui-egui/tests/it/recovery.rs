@@ -149,7 +149,8 @@ fn a_crashed_session_is_offered_and_recovered_unsaved() {
     assert!(doc.dirty, "recovered changes are unsaved");
     assert_eq!(doc.path.as_deref(), Some("/docs/work.pdf"), "the original path is kept, as what Save offers (#3923)");
     assert_eq!(doc.info.pages.len(), 2, "the edit survived the crash");
-    assert_eq!(files_in(&dir), 2, "the entry stays until the document is saved or closed");
+    // The copy is written again under this run's name for it, in the background.
+    settle(&mut h, &rig, "the entry staying until the document is saved or closed", |_| files_in(&dir) == 2);
 }
 
 #[test]

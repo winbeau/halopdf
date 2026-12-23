@@ -75,6 +75,7 @@ pub mod text_links;
 mod text_preview;
 pub mod text_script;
 pub mod text_style_bookmarks;
+mod unread_parts;
 pub mod word_count;
 
 use std::sync::Arc;
@@ -172,14 +173,14 @@ pub use form_actions::field_object_id;
 pub use history::Label;
 use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_default_layer_state, use_layer_choices};
 pub use open::{OpenContext, PreparedDocument};
-pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing};
+pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing, Unread};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
 use pictures::{embed_image, fit_picture, mark_source};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
-pub use session::{RedactionLosses, RedactionLossesJob, Session};
+pub use session::{RecoveryJob, RedactionLosses, RedactionLossesJob, Session};
 pub use sources::{CombineSource, Combined, combine_source_check, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};
 #[cfg(test)]
@@ -187,6 +188,7 @@ use test_hooks::{
     check_refresh_panic, panic_on_refresh, record_full_refresh, record_link_scan, record_marker_scan, reset_secondary_scan_counts,
     secondary_scan_counts, take_full_refreshes,
 };
+pub use unread_parts::{PartKind, UnreadPart};
 
 mod clock;
 mod doc_state;

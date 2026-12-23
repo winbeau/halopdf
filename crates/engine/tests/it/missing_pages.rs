@@ -178,7 +178,7 @@ fn damaged() -> Arc<Vec<u8>> {
 }
 
 fn refusal(places: &[MissingPages], ordinary_save_keeps: bool) -> EditError {
-    EditError::MissingPages(PagesMissing { source: None, places: places.to_vec(), ordinary_save_keeps })
+    EditError::MissingPages(PagesMissing { source: None, places: places.iter().copied().map(Into::into).collect(), ordinary_save_keeps })
 }
 
 /// Every way to a file that has all the pages of an open document, with what is missing from it.
@@ -235,7 +235,9 @@ fn a_file_without_the_missing_pages_is_written_only_after_a_yes() {
         let left = if s.get(id).unwrap().info.pages.len() == 1 { &["6"][..] } else { &["4", "6"] };
         assert_complete(what, &file, left);
     }
-    let told = |places: Vec<MissingPages>, keeps| PagesMissing { source: None, places, ordinary_save_keeps: keeps }.to_string();
+    let told = |places: Vec<MissingPages>, keeps| {
+        PagesMissing { source: None, places: places.into_iter().map(Into::into).collect(), ordinary_save_keeps: keeps }.to_string()
+    };
     assert_eq!(
         told(vec![missing(0, 1), missing(3, 2), missing(9, None)], true),
         "Some pages can't be read and aren't shown: 1 page before page 1, 2 pages after page 3, pages after page 9. A newly written file would not have them. An ordinary save over the original file still works and keeps them."
@@ -398,7 +400,7 @@ fn combining_whole_files_asks_about_each_with_missing_pages() {
         ]
     };
     for (what, written) in combine(&s) {
-        let why = PagesMissing { source: Some("b.pdf".into()), places: vec![missing(1, 2)], ordinary_save_keeps: true };
+        let why = PagesMissing { source: Some("b.pdf".into()), places: vec![missing(1, 2).into()], ordinary_save_keeps: true };
         assert!(why.to_string().starts_with("couldn't use b.pdf: Some pages can't be read"));
         assert_eq!(written, Err(EditError::MissingPages(why)), "{what}");
     }
@@ -423,7 +425,8 @@ fn inserting_a_whole_file_asks_about_its_missing_pages() {
         field_conflicts: FieldConflicts::Rename,
     };
     let batch = |edit: Edit| Edit::Batch { label: "Two".into(), edits: vec![Edit::RotatePages { pages: vec![0], degrees: 90 }, edit] };
-    let why = || Err(EditError::MissingPages(PagesMissing { source: Some("b.pdf".into()), places: vec![missing(1, 2)], ordinary_save_keeps: true }));
+    let why =
+        || Err(EditError::MissingPages(PagesMissing { source: Some("b.pdf".into()), places: vec![missing(1, 2).into()], ordinary_save_keeps: true }));
     for whole in [insert(None), insert(Some(vec![0, 1])), batch(insert(None))] {
         let (mut s, id) = open(&Arc::new(pdf::pages(1, "")), None);
         assert_eq!(s.apply(id, whole.clone()), why(), "{whole:?}");

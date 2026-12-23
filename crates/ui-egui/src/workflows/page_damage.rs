@@ -1,11 +1,12 @@
 //! Pages whose content the file holds only in part. Each document is looked through once, in the background after it
 //! opens, and what is found is told above its pages: the page view draws what it can, and nothing on it says that
-//! something is missing. Whole pages and annotations that can't be read are told of too. The same record answers for the pages about to be printed or cut.
+//! something is missing. Whole pages, pictures and annotations that can't be read are told of too, and form fields that
+//! only a script would bring up to date. The same record answers for the pages about to be printed or cut.
 
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 
 use craft::host::queue::Priority;
-use halopdf_engine::{DamageReport, DamagedPage, DocId, LostAnnotations, MissingPages, PageDamage, print};
+use halopdf_engine::{DamageReport, DamagedPage, DocId, LostAnnotations, MissingPages, PageDamage, PartKind, Unread, UnreadPart, print};
 
 use crate::HaloPdfApp;
 
@@ -30,26 +31,30 @@ impl DamagedPages {
 
     /// The pages the notice names, 0-based.
     pub(crate) fn named(&self) -> impl Iterator<Item = usize> {
-        self.report.pages.iter().take(NAMED).map(|found| found.page)
+        self.report.incomplete().into_iter().take(NAMED).map(|found| found.page)
     }
 
-    /// The numbers of all of them, for Document Properties; `None` when there are none.
+    /// The numbers of all the pages shown without something, for Document Properties; `None` when there are none.
     pub(crate) fn listed(&self) -> Option<String> {
-        (!self.report.pages.is_empty()).then(|| numbers(&self.report.pages))
+        let pages = self.report.incomplete();
+        (!pages.is_empty()).then(|| numbers(&pages))
     }
 
-    /// What the notice says: a sentence each for the damaged pages, the missing ones and the annotations.
+    /// What the notice says: a sentence each for the damaged pages, the missing ones, each kind of thing the pages draw
+    /// with, and the annotations.
     pub(crate) fn message(&self) -> String {
-        let DamageReport { pages, missing, annotations } = &self.report;
-        let told = [
-            (!pages.is_empty()).then(|| pages_told(pages)),
-            (!missing.is_empty()).then(|| missing_told(missing)),
-            (!annotations.is_empty()).then(|| annotations_told(annotations)),
-        ];
-        let told: Vec<String> = told.into_iter().flatten().collect();
-        // Chinese and Japanese put no space between sentences.
-        let space = if told.iter().all(|sentence| sentence.ends_with('。')) { "" } else { " " };
-        told.join(space)
+        let DamageReport { pages, missing, annotations, parts, deleted_may_show, uncalculated } = &self.report;
+        let mut told = Vec::new();
+        told.extend((!pages.is_empty()).then(|| pages_told(pages)));
+        told.extend((!missing.is_empty()).then(|| gaps_told(missing)));
+        told.extend(parts_told(parts));
+        told.extend((!annotations.is_empty()).then(|| annotations_told(annotations)));
+        let rebuilt = tl!(
+            "This file is damaged and was reconstructed. The last changes made to it may be missing, and something deleted from it may show again."
+        );
+        told.extend(deleted_may_show.then(|| rebuilt.to_owned()));
+        told.extend(uncalculated_told(*uncalculated));
+        in_a_row(&told)
     }
 
     /// What the print dialog says of the pages `settings` prints; `None` when all of them can be read. A page that can't
@@ -59,7 +64,7 @@ impl DamagedPages {
             return None;
         }
         let printed: HashSet<usize> = settings.pages.iter().copied().collect();
-        let damaged: Vec<DamagedPage> = self.report.pages.iter().filter(|found| printed.contains(&found.page)).copied().collect();
+        let damaged: Vec<DamagedPage> = self.report.incomplete().into_iter().filter(|found| printed.contains(&found.page)).collect();
         match damaged.as_slice() {
             [] => None,
             [one] => {
@@ -88,8 +93,67 @@ fn pages_told(pages: &[DamagedPage]) -> String {
     )
 }
 
+/// What is said of `n` fields that no script brings up to date.
+fn uncalculated_told(n: usize) -> Option<String> {
+    let template = match n {
+        0 => return None,
+        1 => tl!("A form field is calculated by a script. HaloPDF runs no scripts, so it keeps its value when you change others."),
+        _ => tl!("{n} form fields are calculated by scripts. HaloPDF runs no scripts, so they keep their values when you change others."),
+    };
+    Some(crate::i18n::fmt(template, &[("n", &n.to_string())]))
+}
+
+/// `sentences` one after another. Chinese and Japanese put no space between them.
+fn in_a_row(sentences: &[String]) -> String {
+    sentences.join(if sentences.iter().all(|sentence| sentence.ends_with('。')) { "" } else { " " })
+}
+
+/// What a file that is about to be written would be without.
+pub(crate) fn missing_told(places: &[Unread]) -> String {
+    let (mut pages, mut parts, mut annotations) = (Vec::new(), Vec::new(), Vec::new());
+    for place in places {
+        match place {
+            Unread::Pages(gap) => pages.push(*gap),
+            Unread::Part(part) => parts.push(part.clone()),
+            Unread::Annotations(lost) => annotations.push(*lost),
+        }
+    }
+    let mut told = Vec::new();
+    told.extend((!pages.is_empty()).then(|| gaps_told(&pages)));
+    told.extend(parts_told(&parts));
+    told.extend((!annotations.is_empty()).then(|| annotations_told(&annotations)));
+    in_a_row(&told)
+}
+
+/// A sentence for each kind of `parts`, with the pages that lack one. Pages share pictures, so there may be one on many
+/// pages.
+fn parts_told(parts: &[UnreadPart]) -> Vec<String> {
+    use PartKind::{Appearance, Fill, Mask, Picture, Resources};
+    let told = [Picture, Mask, Fill, Appearance, Resources].into_iter().filter_map(|kind| {
+        let of_kind: Vec<&UnreadPart> = parts.iter().filter(|part| part.kind == kind).collect();
+        let pages: BTreeSet<usize> = of_kind.iter().flat_map(|part| part.pages.iter().copied()).collect();
+        let template = match (kind, of_kind.len()) {
+            (_, 0) => return None,
+            (Picture, 1) => tl!("A picture on {pages} can't be read and isn't shown."),
+            (Picture, _) => tl!("{n} pictures on {pages} can't be read and aren't shown."),
+            (Mask, 1) => tl!("A transparency mask on {pages} can't be read, so what it covers is drawn wrongly."),
+            (Mask, _) => tl!("{n} transparency masks on {pages} can't be read, so what they cover is drawn wrongly."),
+            (Fill, 1) => tl!("A pattern or gradient on {pages} can't be read and isn't shown."),
+            (Fill, _) => tl!("{n} patterns or gradients on {pages} can't be read and aren't shown."),
+            (Appearance, 1) => tl!("A comment or form field on {pages} isn't shown as it should be: its look can't be read."),
+            (Appearance, _) => tl!("{n} comments or form fields on {pages} aren't shown as they should be: their look can't be read."),
+            (Resources, _) => tl!("The list of pictures and fonts for {pages} can't be read, so pictures may be missing and fonts replaced."),
+        };
+        let numbers: Vec<String> = pages.iter().map(|page| (page + 1).to_string()).collect();
+        let on = if numbers.len() == 1 { tl!("page {pages}") } else { tl!("pages {pages}") };
+        let on = crate::i18n::fmt(on, &[("pages", &first_of(&numbers))]);
+        Some(crate::i18n::fmt(template, &[("n", &of_kind.len().to_string()), ("pages", &on)]))
+    });
+    told.collect()
+}
+
 /// Where pages can't be read at all, and how many when the file says.
-pub(crate) fn missing_told(places: &[MissingPages]) -> String {
+fn gaps_told(places: &[MissingPages]) -> String {
     if let [MissingPages { after, count }] = places {
         let template = match (after, count) {
             (0, Some(1)) => tl!("A page before page 1 can't be read and isn't shown."),
@@ -152,7 +216,7 @@ impl HaloPdfApp {
         let first = |found: &[DamagedPage]| found.iter().map(|found| found.page).find(|page| pages.contains(page));
         if !self.page_checks.contains(&id) {
             // No edit damages a page, so a document nothing was found in is still sound.
-            return self.damaged_pages.get(&id).and_then(|known| first(&known.report.pages));
+            return self.damaged_pages.get(&id).and_then(|known| first(&known.report.incomplete()));
         }
         let check = self.session.get(id)?.page_check()?;
         first(&halopdf_engine::guard(|| check.run()).unwrap_or_default())

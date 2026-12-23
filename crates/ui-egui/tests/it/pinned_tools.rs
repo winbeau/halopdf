@@ -122,6 +122,24 @@ fn clicking_pinned_tool_card_selects_it() {
     assert_eq!(h.state().left, LeftPanel::Tool("redact"));
 }
 
+/// The Unpin button is there only while the pointer is over the tile, and a click is judged by what the frame before
+/// showed. One that comes with the pointer, as a tap does, finds the tile alone: it still unpins, and opens nothing.
+#[test]
+fn a_click_that_comes_with_the_pointer_unpins() {
+    let mut h = harness(|app| {
+        app.pin_tool("redact");
+    });
+    h.run_steps(2);
+    let list = h.get_by_role_and_label(egui::accesskit::Role::ListBox, "Pinned Tools");
+    let tile = list.get_by_role_and_label(egui::accesskit::Role::ListItem, "Redact a PDF").rect();
+    let at = egui::pos2(tile.right() - 13.0, tile.center().y);
+    let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+    h.input_mut().events.extend([egui::Event::PointerMoved(at), press(true), press(false)]);
+    h.run_steps(3);
+    assert!(!h.state().is_tool_pinned("redact"));
+    assert_eq!(h.state().left, LeftPanel::AllTools, "the tool isn't opened");
+}
+
 #[test]
 fn pin_tool_dialog_workflow() {
     let mut h = harness(|app| app.set_left_open(true));

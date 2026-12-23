@@ -476,8 +476,86 @@ fn the_question_and_the_notice_are_in_chinese() {
     // The renderer's own warning of the same objects.
     h.get_by_label("文件里有 3 个对象无法读取，其中的内容没有列出。");
     save(&mut h, SaveTarget::As);
-    h.get_by_role_and_label(Role::Dialog, "有页面无法读取");
-    h.get_by_label_contains("新文件里不会有这些页面。直接保存到原文件则会保留它们。");
-    h.get_by_role_and_label(Role::Button, "舍弃这些页面并保存");
+    h.get_by_role_and_label(Role::Dialog, "有内容无法读取");
+    h.get_by_label_contains("新文件里不会有这些内容。直接保存到原文件则会保留它们。");
+    h.get_by_role_and_label(Role::Button, "舍弃这些内容并保存");
     h.get_by_role_and_label(Role::Button, "取消");
+}
+
+/// Three pages with the same resources, whose picture can't be read; `drawn` are the pages that draw it.
+fn sharing_a_picture(drawn: &[usize]) -> Vec<u8> {
+    let mut objs = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [8 0 R 9 0 R 10 0 R] /Count 3 /MediaBox [0 0 200 300] >>".to_vec(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+        b"<< /Font << /F1 3 0 R >> /XObject << /Im 5 0 R >> >>".to_vec(),
+        b"<< /Type /XObject /Subtype /Image".to_vec(),
+        stream("", b"BT /F1 24 Tf 20 150 Td (Shown) Tj ET"),
+        stream("", b"BT /F1 24 Tf 20 150 Td (Shown) Tj ET /Im Do"),
+    ];
+    let page = |i: usize| format!("<< /Type /Page /Parent 2 0 R /Contents {} 0 R /Resources 4 0 R >>", if drawn.contains(&i) { 7 } else { 6 });
+    objs.extend((0..3).map(|i| page(i).into_bytes()));
+    pdf_of(&objs)
+}
+
+/// One picture that pages share is told as one, with the pages that draw it, and there is a way to a new file: no page
+/// could be deleted to get one when all of them draw it.
+#[test]
+fn a_shared_picture_that_cannot_be_read_is_told_once_and_asked_about() {
+    let cases: [(&[usize], &str); 2] =
+        [(&[1], "A picture on page 2 can't be read and isn't shown."), (&[0, 1, 2], "A picture on pages 1, 2, 3 can't be read and isn't shown.")];
+    for (drawn, said) in cases {
+        let (mut h, files) = harness("en", sharing_a_picture(drawn), vec![to(COPY), to(COPY)]);
+        assert_eq!(told(&h, "can't be read"), [said]);
+        let first = format!("Go to page {}", drawn[0] + 1);
+        assert!(h.query_by_role_and_label(Role::Button, &first).is_some());
+        save(&mut h, SaveTarget::As);
+        assert!(asks(&h, said, KEPT));
+        answer(&mut h, "Cancel");
+        assert!(files.file(Path::new(COPY)).is_none());
+        save(&mut h, SaveTarget::As);
+        answer(&mut h, "Save Without Them");
+        assert_eq!(whole(&files.file(Path::new(COPY)).unwrap()), 3);
+    }
+}
+
+#[test]
+fn a_part_of_a_page_is_told_in_chinese() {
+    let name = "a_part_of_a_page_is_told_in_chinese";
+    if skip_without_catalogs(name) || skip_without_glyphs(name, "zh-hans", "") {
+        return;
+    }
+    for (drawn, said) in [(&[1][..], "第 2 页有 1 张图片无法读取，没有显示。"), (&[0, 2], "以下各页（1, 3）有 1 张图片无法读取，没有显示。")]
+    {
+        let (mut h, _files) = harness("zh-hans", sharing_a_picture(drawn), vec![to(COPY)]);
+        assert!(told(&h, "无法读取").iter().any(|text| text == said), "{:?}", told(&h, "无法读取"));
+        save(&mut h, SaveTarget::As);
+        h.get_by_role_and_label(Role::Dialog, "有内容无法读取");
+        h.get_by_label_contains("新文件里不会有这些内容。直接保存到原文件则会保留它们。");
+    }
+}
+
+/// A field that a script of the file calculates stays as it is, which is said once.
+#[test]
+fn fields_that_only_a_script_calculates_are_told_once() {
+    let field = |name: &str, more: &str| {
+        format!("<< /Type /Annot /Subtype /Widget /FT /Tx /T ({name}) /Rect [20 20 180 40] /P 3 0 R /F 4 {more} >>").into_bytes()
+    };
+    let script = "/AA << /C << /S /JavaScript /JS (event.value = 2 * getField\\(\"a\"\\).value;) >> >>";
+    let bytes = pdf_of(&[
+        b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 5 0 R] /CO [5 0 R] >> >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 300] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Annots [4 0 R 5 0 R] >>".to_vec(),
+        field("a", ""),
+        field("twice", script),
+    ]);
+    let (mut h, _files) = harness("en", bytes, Vec::new());
+    let said = "A form field is calculated by a script. HaloPDF runs no scripts, so it keeps its value when you change others.";
+    assert_eq!(told(&h, "calculated by a script"), [said]);
+    h.get_by_label(said).get_by_label("Dismiss").click();
+    h.run_steps(4);
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().apply_edit(&ctx, Edit::RotatePages { pages: vec![0], degrees: 90 }));
+    h.run_steps(8);
+    assert_eq!(told(&h, "calculated by a script"), [""; 0], "it stays away");
 }
