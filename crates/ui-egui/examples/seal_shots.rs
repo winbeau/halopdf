@@ -169,9 +169,8 @@ fn main() -> Result<(), String> {
         shots.press(&mut h, Role::Tab, tab)?;
         shots.take(&mut h, name)?;
     }
-    let mut buttons =
-        h.query_all_by_role(Role::Button).filter(|b| b.accesskit_node().label().is_some_and(|l| l.contains(tr(lang, "Stamp with a seal"))));
-    let arrow = buttons.next_back().ok_or("no seal button")?.rect();
+    let is_seal = |b: &egui_kittest::Node<'_>| b.accesskit_node().label().is_some_and(|l| l.contains(tr(lang, "Stamp with a seal")));
+    let arrow = h.query_all_by_role(Role::Button).filter(is_seal).next_back().ok_or("no seal button")?.rect();
     click(&mut h, arrow.center_bottom() - vec2(0.0, 6.0));
     shots.take(&mut h, "9-seal-menu")?;
     h.key_press(egui::Key::Escape);

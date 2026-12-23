@@ -245,13 +245,14 @@ fn next_word(data: &[u8], pos: usize) -> Option<(usize, Word)> {
 
 /// The number before the `obj` at `at`, and where it starts.
 fn header_before(data: &[u8], at: usize) -> Option<(u32, usize)> {
-    let back = |mut end: usize, of: fn(&u8) -> bool| {
+    type Is = fn(&u8) -> bool;
+    let back = |mut end: usize, of: Is| {
         while end.checked_sub(1).and_then(|before| data.get(before)).is_some_and(of) {
             end -= 1;
         }
         end
     };
-    let (space, digit): (fn(&u8) -> bool, fn(&u8) -> bool) = (|b| is_whitespace(*b), u8::is_ascii_digit);
+    let (space, digit): (Is, Is) = (|b| is_whitespace(*b), u8::is_ascii_digit);
     let generation = back(back(at, space), digit);
     let number = back(generation, space);
     let start = back(number, digit);
@@ -337,8 +338,7 @@ fn stream_section(data: &[u8], header: usize, length: &dyn Fn(ObjRef) -> Option<
     };
     let mut rows = rows.chunks_exact(width);
     let mut entries = Vec::new();
-    for range in index.chunks_exact(2) {
-        let &[first, count] = range else { return None };
+    for &[first, count] in index.as_chunks::<2>().0 {
         for num in first..first.checked_add(count)? {
             let row = rows.next()?;
             // Without a field for it, an entry is of an object in use.
