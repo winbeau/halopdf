@@ -153,7 +153,7 @@ comment sort	Color	颜色
 	Page labels: {n}.	页面标签：{n}。
 	Page labels were skipped: {n}; using physical page numbers.	已跳过页面标签：{n}；改用实际页码。
 
-	Some pages can't be read	有内容无法读取
+	Some content can't be read	有内容无法读取
 	{name} has pages that can't be read.	{name} 里有无法读取的内容。
 	The new file will not have them. Saving over the original file keeps them.	新文件里不会有这些内容。直接保存到原文件则会保留它们。
 	The new file will not have them. Only the original file on disk still does: save under another name to keep it.	新文件里不会有这些内容，只有磁盘上的原文件里还有。要保留原文件，请另存为其他名称。
@@ -490,6 +490,8 @@ ribbon tab	Review	审阅
 	Change stamp	更改图章
 	Choose a picture of the seal	选择印章图片
 	Remove the paper	去掉白底
+	Print under the seal shows through	透出下面的字
+	As through real ink. Without it the seal hides what it is stamped on.	像真的印泥一样。关闭后，印章会盖住下面的内容。
 	Choose a photo or a scan of your signature: its paper is taken away. A picture that is see-through stays as it is.	选择签名的照片或扫描件，会自动去掉白底。本来就透明的图片保持不变。
 	Paper removal strength	去底强度
 	Leave out print of another colour	去掉其他颜色的文字

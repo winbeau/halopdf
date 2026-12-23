@@ -6015,7 +6015,7 @@ fn page_with_picture_stamp(rotate: i64, rect: [f64; 4]) -> Document {
     image.set(b"ColorSpace".to_vec(), Object::name("DeviceGray"));
     image.set(b"BitsPerComponent".to_vec(), Object::Int(8));
     let picture = doc.add(Object::Stream(halopdf_cos::Stream::flate(image, &[0, 128])));
-    let shape = Shape::CustomStamp { rect, name: "Seal".into(), picture, image: true, size: (2.0, 1.0), line: None };
+    let shape = Shape::CustomStamp { rect, name: "Seal".into(), picture, image: true, size: (2.0, 1.0), line: None, ink: false };
     let style = Style::default_for(&shape);
     add_annotation(&mut doc, &NewAnnotation { page: 0, shape, style, contents: String::new(), author: String::new() }, &meta("")).unwrap();
     doc

@@ -428,6 +428,8 @@ pub enum Shape {
         image: bool,
         size: (f64, f64),
         line: Option<String>,
+        /// Painted as ink is: what is printed under it shows through (`/BM /Multiply`).
+        ink: bool,
     },
     /// A redaction mark (§12.5.6.23) over quadrilaterals (text) or one rectangle as a quad
     /// (areas, pages). `overlay` is the text shown on the box once applied, drawn with `look`.

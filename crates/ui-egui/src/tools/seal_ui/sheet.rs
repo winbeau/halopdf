@@ -64,8 +64,8 @@ impl Sheet {
         }
     }
 
-    /// The columns `from..to` of `mark` over `area`.
-    pub(super) fn mark(&mut self, area: Area, mark: &Picture, (from, to): (u32, u32)) {
+    /// The columns `from..to` of `mark` over `area`; what is under it shows through `ink`.
+    pub(super) fn mark(&mut self, area: Area, mark: &Picture, (from, to): (u32, u32), ink: bool) {
         const TIMES: usize = 3;
         let (columns, rows) = self.pixels(area);
         let (w, wide, high) = (self.image.size[0], area[2] - area[0], area[3] - area[1]);
@@ -87,7 +87,11 @@ impl Sheet {
                 }
                 let share = 1.0 / (TIMES * TIMES) as f32;
                 let under = self.image.pixels[y * w + x];
-                let over = |ink: f32, under: u8| (ink * share + f32::from(under) * (1.0 - sum[3] * share)).round().clamp(0.0, 255.0) as u8;
+                let over = |mark: f32, under: u8| {
+                    let under = f32::from(under);
+                    let mark = if ink { mark * under / 255.0 } else { mark };
+                    (mark * share + under * (1.0 - sum[3] * share)).round().clamp(0.0, 255.0) as u8
+                };
                 self.image.pixels[y * w + x] = Color32::from_rgb(over(sum[0], under.r()), over(sum[1], under.g()), over(sum[2], under.b()));
             }
         }
@@ -113,14 +117,21 @@ mod tests {
         let mark = Picture::new(2, 1, vec![200, 0, 0, 255, 0, 0, 0, 0]).unwrap();
         let mut sheet = Sheet::new(40, 20);
         sheet.page([2.0, 2.0, 38.0, 18.0], None);
-        sheet.mark([10.0, 5.0, 30.0, 15.0], &mark, (0, 2));
+        sheet.mark([10.0, 5.0, 30.0, 15.0], &mark, (0, 2), false);
         let image = sheet.into_image();
         let at = |x: usize, y: usize| image.pixels[y * 40 + x];
         assert_eq!((at(12, 10), at(28, 10), at(12, 3)), (Color32::from_rgb(200, 0, 0), PAPER, PAPER));
         assert_eq!((at(1, 1), at(0, 0)), (EDGE, GROUND));
+        // Ink darkens what is under it and hides nothing.
+        for (ink, under) in [(false, 200), (true, 0)] {
+            let mut sheet = Sheet::new(40, 20);
+            sheet.fill([0.0, 0.0, 40.0, 20.0], Color32::BLACK);
+            sheet.mark([10.0, 5.0, 30.0, 15.0], &mark, (0, 2), ink);
+            assert_eq!(sheet.into_image().pixels[10 * 40 + 12].r(), under);
+        }
         // Off the sheet nothing is drawn, and nothing breaks.
         let mut sheet = Sheet::new(4, 4);
-        sheet.mark([-10.0, -10.0, 50.0, 50.0], &mark, (0, 2));
+        sheet.mark([-10.0, -10.0, 50.0, 50.0], &mark, (0, 2), false);
         sheet.page([100.0, 100.0, 90.0, 90.0], None);
     }
 }

@@ -189,6 +189,8 @@ pub enum Edit {
         name: String,
         file: MarkFile,
         author: String,
+        /// Stamped with ink: what is printed under it shows through.
+        ink: bool,
     },
     /// Give the stamp at `index` another size or angle about its centre.
     ShapeStamp {

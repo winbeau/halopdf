@@ -495,6 +495,16 @@ fn ext_gstate(parts: PartOpacity, multiply: bool) -> Option<Dict> {
     Some(res)
 }
 
+/// Whether what lies under the comment shows through it: a highlight's text, and the print under a seal (`/PCInk`).
+fn shows_through(subtype: &[u8], d: &Dict) -> bool {
+    match subtype {
+        b"Highlight" => true,
+        b"Ink" => d.name(b"IT") == Some(b"FreehandHighlight"),
+        b"Stamp" => matches!(d.get(b"PCInk"), Some(Object::Bool(true))),
+        _ => false,
+    }
+}
+
 pub(crate) fn form(bbox: [f64; 4], content: &[u8], resources: Dict) -> Stream {
     let mut d = Dict::new();
     d.set(b"Type".to_vec(), Object::name("XObject"));
@@ -646,10 +656,7 @@ impl AppearanceDrawing {
     /// Initialize an appearance drawing buffer and configure its graphics state for opacity and blend mode.
     fn new(context: &AppearanceContext<'_>) -> Self {
         let mut drawing = Self::default();
-        if let Some(gs) = ext_gstate(
-            context.parts,
-            context.subtype == b"Highlight" || (context.subtype == b"Ink" && context.dict.name(b"IT") == Some(b"FreehandHighlight")),
-        ) {
+        if let Some(gs) = ext_gstate(context.parts, shows_through(context.subtype, context.dict)) {
             drawing.resources.set(b"ExtGState".to_vec(), Object::Dict(gs));
             drawing.content.push_str("/GS0 gs\n");
         }

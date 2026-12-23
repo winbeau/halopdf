@@ -46,6 +46,9 @@ pub struct CustomStamp {
     /// How wide a seal is, in millimetres; `None` for a stamp that is no seal and has no size of its own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width_mm: Option<f64>,
+    /// The seal hides what it is stamped on, instead of letting it show through as ink does.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub covers: bool,
     /// The seal the Seal button takes.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub first: bool,
@@ -180,7 +183,13 @@ impl<'a> StampTool<'a> {
             StampChoice::Custom(stamp) if self.seal.is_some() => {
                 let info = self.map.info.pages.get(page)?;
                 let place = halopdf_engine::seal::upright_box(info, info.user_to_view_f64(user[0], user[1]), self.seal?);
-                Some(Edit::StampPages { places: vec![(page, place)], name: stamp.name.clone(), file: stamp.mark_file(), author: self.author.clone() })
+                Some(Edit::StampPages {
+                    places: vec![(page, place)],
+                    name: stamp.name.clone(),
+                    file: stamp.mark_file(),
+                    author: self.author.clone(),
+                    ink: !stamp.covers,
+                })
             }
             StampChoice::Custom(stamp) => Some(Edit::AddCustomStamp {
                 page,
@@ -473,6 +482,7 @@ impl HaloPdfApp {
             data: d.data,
             line,
             width_mm: None,
+            covers: false,
             first: false,
         });
         self.quick_tool = QuickTool::CustomStamp(self.custom_stamps.len() - 1);

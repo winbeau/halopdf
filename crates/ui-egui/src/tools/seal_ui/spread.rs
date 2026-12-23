@@ -97,8 +97,8 @@ impl Plan {
         }
     }
 
-    fn across(&self, size: (f64, f64)) -> Across {
-        Across { pages: self.pages.clone(), side: self.side, down: self.down, per_seal: self.per_seal, size }
+    fn across(&self, size: (f64, f64), ink: bool) -> Across {
+        Across { pages: self.pages.clone(), side: self.side, down: self.down, per_seal: self.per_seal, size, ink }
     }
 }
 
@@ -274,10 +274,10 @@ impl Spread {
             Way::Pages => {
                 let file = stamp.mark_file();
                 let page = info.pages.get(first_page(&plan.pages, current)).ok_or_else(gone)?;
-                let mark = Mark { name: &stamp.name, file: &file, author };
+                let mark = Mark { name: &stamp.name, file: &file, author, ink: !stamp.covers };
                 stamp_pages(info, &plan.pages, Spot::of(page, plan.at), size, mark).ok_or_else(|| tl!("Choose the pages to stamp.").to_owned())
             }
-            Way::Edges => plan.across(size).edit(info, &picture, &stamp.name, author),
+            Way::Edges => plan.across(size, !stamp.covers).edit(info, &picture, &stamp.name, author),
         }
     }
 
@@ -310,9 +310,10 @@ impl Spread {
             dialog.set_preview(Some(PreviewState::Failed(tl!("The seal can't be read any more. Add it again.").into())));
             return;
         };
+        let ink = self.seals.get(plan.seal).and_then(|(at, _)| stamps.get(*at)).is_some_and(|stamp| !stamp.covers);
         let strips = match self.way {
             Way::Pages => Ok(Vec::new()),
-            Way::Edges => plan.across(size).strips(info, picture.width()),
+            Way::Edges => plan.across(size, ink).strips(info, picture.width()),
         };
         let strips = match strips {
             Ok(strips) => strips,
@@ -349,12 +350,12 @@ impl Spread {
                         let [x, y] = Spot::of(first, plan.at).on(page, size);
                         let (x, y) = (area[0] + x * k, area[1] + y * k);
                         let (w, h) = (size.0 * k / 2.0, size.1 * k / 2.0);
-                        sheet.mark([x - w, y - h, x + w, y + h], &picture, (0, picture.width()));
+                        sheet.mark([x - w, y - h, x + w, y + h], &picture, (0, picture.width()), ink);
                     }
                 }
                 Way::Edges => {
                     let own: Vec<_> = strips.iter().filter(|s| s.seal == self.step).copied().collect();
-                    fan(&mut sheet, info, &own, plan.side, &picture, raster.as_deref());
+                    fan(&mut sheet, info, &own, plan.side, (&picture, ink), raster.as_deref());
                 }
             }
             self.texture = Some(ctx.load_texture("seal-pages-preview", sheet.into_image(), egui::TextureOptions::LINEAR));
@@ -434,7 +435,14 @@ impl Spread {
 
 /// The pages of one seal laid on each other like a fan, the first on top, each a strip further out: their strips are the
 /// seal.
-fn fan(sheet: &mut Sheet, info: &DocInfo, strips: &[halopdf_engine::seal::Strip], side: Side, seal: &Picture, top: Option<&RenderedPage>) {
+fn fan(
+    sheet: &mut Sheet,
+    info: &DocInfo,
+    strips: &[halopdf_engine::seal::Strip],
+    side: Side,
+    (seal, ink): (&Picture, bool),
+    top: Option<&RenderedPage>,
+) {
     let sizes: Vec<(f64, f64)> =
         strips.iter().map(|s| info.pages.get(s.page).map_or((0.0, 0.0), |p| (f64::from(p.width), f64::from(p.height)))).collect();
     // How far each page's outer edge is from the first one's.
@@ -464,7 +472,7 @@ fn fan(sheet: &mut Sheet, info: &DocInfo, strips: &[halopdf_engine::seal::Strip]
     for (strip, out) in strips.iter().zip(outs()) {
         let [x0, y0, x1, y1] = strip.place.map(|v| v * k);
         let left = if side == Side::Right { edge + out - (x1 - x0) } else { edge - out };
-        sheet.mark([left, area[1] + y0, left + x1 - x0, area[1] + y1], seal, strip.columns);
+        sheet.mark([left, area[1] + y0, left + x1 - x0, area[1] + y1], seal, strip.columns, ink);
     }
 }
 
@@ -480,10 +488,10 @@ mod tests {
         let rgba = (0..120u32 * 120).flat_map(|i| [200, (i % 120) as u8, (i / 120) as u8, 255]).collect();
         let seal = Picture::new(120, 120, rgba).unwrap();
         for side in [Side::Right, Side::Left] {
-            let across = Across { pages: vec![0, 1, 2], side, down: 300.0, per_seal: 9, size: (119.0, 119.0) };
+            let across = Across { pages: vec![0, 1, 2], side, down: 300.0, per_seal: 9, size: (119.0, 119.0), ink: true };
             let strips = across.strips(&info, 120).unwrap();
             let mut sheet = Sheet::new(PREVIEW.0, PREVIEW.1);
-            fan(&mut sheet, &info, &strips, side, &seal, None);
+            fan(&mut sheet, &info, &strips, side, (&seal, true), None);
             let image = sheet.into_image();
             let red = |i: &usize| image.pixels[*i].r() == 200 && image.pixels[*i].g() < 140;
             let marked: Vec<usize> = (0..image.pixels.len()).filter(red).collect();
