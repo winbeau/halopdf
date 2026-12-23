@@ -6,15 +6,15 @@ use super::fallback::{
     no_japanese_font, same_base_font, source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes,
     source_runs, source_show, source_space, source_width, split_font_completes, stands_in, type3_encode, type3_font,
 };
-use super::interp::{Carry, Origin, TextState, interpret};
+use super::interp::{Carry, Origin, TextState, interpret, straight};
 use super::lines::{
     content_streams, dropped_advances, dropped_side_effects, joined, page_dict, reopen_text_object, rewritten_contents, show_side_effects, splice,
     text_lines,
 };
 use super::{
-    Dict, Document, EditError, HashMap, HashSet, Layout, Matrix, Metrics, NewLetters, Object, Op, PdfString, TextLine, TextSession, alignment_frame,
-    changes_widths, existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words, rewrite_in_place, rewrite_styled_block,
-    row_break_marker, row_sources, source_row_step, spaces_between,
+    Dict, Document, EditError, HashMap, HashSet, Layout, Matrix, Metrics, NewLetters, Object, Op, PdfString, RangeStyle, TextLine, TextSession,
+    alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words,
+    rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
 };
 
 /// What replacing a line did.
@@ -150,7 +150,8 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
                 // The size in text space: the current Tf's size.
                 let size = font_size_before(&ops, first).unwrap_or(target.size);
                 let family = source_family(&target.base_font);
-                let base = family.base_font(target.bold, target.italic);
+                // What the page does beside its font to make it bold or italic is still done.
+                let base = family.base_font(target.bold && !target.thickened(), target.italic && target.leaning().is_none());
                 let substitute_name = format!("PCEd{}", base.replace('-', ""));
                 match mixed {
                     Some(runs) => {
@@ -449,6 +450,16 @@ fn paragraph_text(text: &str) -> String {
 
 /// The wrapped lines, and for each the paragraph it starts (see [`wrap_paragraphs`]).
 type Wrapped = (Vec<(String, bool, usize)>, Vec<Option<usize>>);
+
+/// `style` with a range over all of `draft` when it makes the letters of a paragraph bold or italic, or not, and the
+/// paragraph can have ranges. `None` when there is nothing to change about it.
+fn all_letters(members: &[&TextLine], draft: &str, style: &BlockStyle) -> Option<BlockStyle> {
+    let asked = (style.bold.is_some() || style.italic.is_some()) && style.family.is_none() && style.ranges.is_empty();
+    let ranged =
+        members.iter().all(|line| line.upright()) && !draft.chars().any(crate::bidi::is_hebrew) && style.align != Some(crate::added::Align::Justify);
+    let all = RangeStyle { range: 0..draft.len(), ..RangeStyle::default() };
+    (asked && ranged && !draft.is_empty()).then(|| BlockStyle { ranges: vec![all], ..style.clone() })
+}
 
 /// Every paragraph (text between line breaks) wrapped on its own, to `widths` of its first row and of the others, with, per line, the number of
 /// the paragraph it starts when it is a paragraph's first line after the first paragraph.
@@ -1089,6 +1100,8 @@ struct BlockPlan<'a> {
     state: TextState,
     tm: [f64; 6],
     size: f64,
+    /// How thick the outline is that makes its letters bold, in ems.
+    outline: Option<f64>,
 }
 
 fn block_ops(
@@ -1107,17 +1120,21 @@ fn block_ops(
         ops.push(Op::new("cm", vec![n(1.0), n(0.0), n(0.0), n(1.0), n(ax), n(ay)]));
         ctm = Matrix([1.0, 0.0, 0.0, 1.0, ax, ay]).then(&ctm);
     }
-    // Painted as the paragraph was, including what its text object set before the first show.
-    ops.extend(plan.state.paint_ops(plan.after, ctm.0));
-    ops.push(Op::new("BT", vec![]));
     let mut state = plan.state.clone();
+    if let Some([r, g, bl]) = plan.style.color {
+        state.fill = vec![Op::new("rg", vec![n(r), n(g), n(bl)])];
+    }
+    if let Some(ems) = plan.outline {
+        let m = straight(&Matrix(plan.tm));
+        state.thicken(ems * plan.size * m.0[2].hypot(m.0[3]));
+    }
+    // Painted as the paragraph was, including what its text object set before the first show.
+    ops.extend(state.paint_ops(plan.after, ctm.0));
+    ops.push(Op::new("BT", vec![]));
     state.word_spacing = 0.0;
     // The font the next run is shown in: the one the BT sets, until a run of another fallback subset.
     let mut cursor = LineCursor { x: 0.0, y: 0.0, tw_set: 0.0, shown_font: show_font.clone() };
     state.font = Some((show_font, plan.size));
-    if let Some([r, g, bl]) = plan.style.color {
-        state.fill = vec![Op::new("rg", vec![n(r), n(g), n(bl)])];
-    }
     ops.extend(state.ops());
     ops.push(Op::new("Tm", plan.tm.iter().map(|v| n(*v)).collect()));
     let ruled = writer.write_all(wrapped, gaps, &mut cursor, &mut ops)?;
@@ -1332,6 +1349,15 @@ pub(crate) fn rewrite_block_from(
         None => style,
     };
     let members: Vec<&TextLine> = b.lines.iter().map(|i| &lines[*i]).collect();
+    // Bold and italic are each letter's: a paragraph all of them change in is one range.
+    let whole;
+    let style = match all_letters(&members, text.unwrap_or(&b.editor_text), style) {
+        Some(all) => {
+            whole = all;
+            &whole
+        }
+        None => style,
+    };
     // One clipping run is enough: rewriting the paragraph would drop its mask with the rest.
     let mut dropped = coincident_ops(&lines, &members);
     dropped.extend(members.iter().flat_map(|l| l.ops.iter().copied().chain(l.marks.iter().cloned().flatten())));
@@ -1383,6 +1409,23 @@ pub(crate) fn rewrite_block_from(
     let mut text = paragraph_text(running.as_deref().or(text).unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
     let flat = text.replace('\n', " ");
+    let mut dressed = first.clone();
+    let mut added_font = false;
+    let plain_style;
+    let mut style = style;
+    if style.family.is_some() {
+        dressed.upright_and_plain();
+    } else if style.bold.is_some() || style.italic.is_some() {
+        // Turned and right-to-left text, which has no ranges.
+        let wanted = (style.bold.unwrap_or(first.bold), style.italic.unwrap_or(first.italic));
+        if wanted != (first.bold, first.italic) {
+            dressed = emphasised((doc, &mut fonts_res), (&b, &lines, first), wanted, &flat);
+            added_font = dressed.font != first.font;
+        }
+        plain_style = BlockStyle { bold: None, italic: None, ..style.clone() };
+        style = &plain_style;
+    }
+    let first = &dressed;
     let o = &first.origin;
     let last = members.last().copied().unwrap_or(first);
     let emit = &last.origin;
@@ -1393,8 +1436,8 @@ pub(crate) fn rewrite_block_from(
     let visual_indic = source.metrics.as_ref().is_some_and(|m| m.visual_order) || first.visual_order;
     let hebrew = flat.chars().any(crate::bidi::is_hebrew);
     // The chosen style also determines the real Japanese fallback outlines and advances.
-    let (family, bold, italic) = style.family.unwrap_or((source_family(&b.base_font), b.bold, b.italic));
-    let bold = style.bold.unwrap_or(bold);
+    let own = (source_family(&first.base_font), first.bold && !first.thickened(), first.italic && first.leaning().is_none());
+    let (family, bold, italic) = style.family.unwrap_or(own);
     let [dx, dy] = style.offset.unwrap_or([0.0, 0.0]);
     if !(dx.is_finite() && dy.is_finite()) {
         return Err(EditError::Invalid("the paragraph can't be moved that far".into()));
@@ -1454,7 +1497,7 @@ pub(crate) fn rewrite_block_from(
     let type3 = if !reuse && letters.is_none() && needs_type3(&flat) {
         let missing: String = flat.chars().filter(|ch| !source_chars.contains(ch)).collect();
         // A family asked for is not the paragraph's font.
-        let own = if style.family.is_none() { b.base_font.as_str() } else { "" };
+        let own = if style.family.is_none() { first.base_font.as_str() } else { "" };
         Some(type3_font(doc, &mut fonts_res, &missing, Beside { font: own, family, bold, kana: halopdf_fonts::has_kana(&flat) }, max_glyphs)?)
     } else {
         None
@@ -1499,7 +1542,7 @@ pub(crate) fn rewrite_block_from(
         type3: type3.as_ref(),
         font_name: &font_name,
         flat: &flat,
-        source_base_font: &b.base_font,
+        source_base_font: &first.base_font,
         family,
         bold,
         italic,
@@ -1552,7 +1595,7 @@ pub(crate) fn rewrite_block_from(
     let over = crate::revealed_under_paint(doc, page, b.invisible, reach.bounds(), &ops, at);
     let initial = TextState::initial();
     let drawn_from = if over { &initial } else { after };
-    let plan = BlockPlan { block: &b, lines: &lines, style, emit, after: drawn_from, movement, state: o_state, tm, size };
+    let plan = BlockPlan { block: &b, lines: &lines, style, emit, after: drawn_from, movement, state: o_state, tm, size, outline: first.outline() };
     let mut block_ops = block_ops(&plan, &writer, &wrapped, &gaps, font.show_font.clone())?;
     let on_top = crate::lift_on_top(over, &mut block_ops);
     if let Some(way) = clips::for_paragraph(doc, (&ops, &res), (at, emit.ctm), &dropped, (&block_ops, &fonts_res))? {
@@ -1573,7 +1616,7 @@ pub(crate) fn rewrite_block_from(
         (insert, keep)
     });
     let contents = rewritten_contents(doc, &streams, new_data)?;
-    let new_font = !reuse;
+    let new_font = !reuse || added_font;
     if new_font {
         res.set(b"Font".to_vec(), Object::Dict(fonts_res));
     }

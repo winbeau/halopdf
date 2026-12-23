@@ -3,10 +3,11 @@ use halopdf_fonts::drawn::Drawn;
 use halopdf_fonts::installed::{Letters, Sought};
 
 use super::super::clips;
-use super::super::fallback::{draws, glyph_path, glyphs_of, shows_nothing};
-use super::super::interp::TextState;
+use super::super::fallback::{draws, face_name, glyph_path, glyphs_of, made_bold, shows_nothing};
+use super::super::interp::{TextState, straight};
+use super::emphasis::Emphasis;
 use super::grouping::{across, is_centred, row_rect};
-use super::reflow::{self, Filled, Layout, Reflow, changes_widths, row_break_marker};
+use super::reflow::{self, Filled, Layout, Placed, Reflow, changes_widths, row_break_marker};
 use super::{
     Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString,
     Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor, fallback_face,
@@ -20,7 +21,8 @@ use super::{
 const MAX_STYLED_FALLBACK_BATCHES: usize = 64;
 
 struct FallbackGroup {
-    face: &'static EmbeddedFace,
+    /// None for the letters of a font of the page.
+    face: Option<&'static EmbeddedFace>,
     /// What its fonts say they are, and whether that is the font of the text they are added to.
     typeface: Typeface,
     same: bool,
@@ -46,10 +48,10 @@ struct FallbackBuilder {
     whole: Option<&'static EmbeddedFace>,
 }
 
-struct FontResolver<'a> {
-    doc: &'a mut Document,
-    fonts: &'a mut Dict,
-    metrics: &'a mut std::collections::BTreeMap<String, Metrics>,
+pub(super) struct FontResolver<'a> {
+    pub(super) doc: &'a mut Document,
+    pub(super) fonts: &'a mut Dict,
+    pub(super) metrics: &'a mut std::collections::BTreeMap<String, Metrics>,
     full_faces: HashMap<String, String>,
     programs: HashMap<String, Option<std::sync::Arc<Vec<u8>>>>,
     /// What the codes of the fonts asked about draw, by resource name.
@@ -69,10 +71,23 @@ fn stands_alone(c: char) -> bool {
     matches!(u32::from(c), 0x21..=0x2FF | 0x370..=0x58F | 0x1E00..=0x2BFF) && !shows_nothing(c)
 }
 
-impl FontResolver<'_> {
+impl<'a> FontResolver<'a> {
+    pub(super) fn new(doc: &'a mut Document, fonts: &'a mut Dict, metrics: &'a mut std::collections::BTreeMap<String, Metrics>) -> Self {
+        let (full_faces, programs, drawn, letters) = (HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new());
+        FontResolver { doc, fonts, metrics, full_faces, programs, drawn, letters }
+    }
+
+    /// What the font of `source` draws for `ch`.
+    fn own_glyph(&self, source: &TextLine, ch: char) -> Option<GlyphOutline> {
+        let metrics = self.metrics.get(&source.font)?;
+        let drawn = Drawn::read(self.doc, &self.fonts.get(source.font.as_bytes()).and_then(|f| self.doc.dict(f))?, metrics)?;
+        let code = metrics.encode(ch.encode_utf8(&mut [0; 4])).and_then(|bytes| metrics.codes(&bytes).first().map(|(code, _)| *code))?;
+        drawn.outline(code, metrics.width(code)).filter(|glyph| !glyph.contours.is_empty())
+    }
+
     /// Whether the font `name` has a code for `text` and draws something for it. A subset may give a
     /// letter a code and a width and leave its glyph out.
-    fn shows(&mut self, name: &str, text: &str) -> bool {
+    pub(super) fn shows(&mut self, name: &str, text: &str) -> bool {
         let Some(metrics) = self.metrics.get(name).filter(|m| source_encodes(m, text)) else { return false };
         if text.chars().all(shows_nothing) {
             return true;
@@ -178,7 +193,7 @@ impl FontResolver<'_> {
 
     fn substitute_font(&mut self, source: &TextLine) -> String {
         let family = source_family(&source.base_font);
-        let base = family.base_font(source.bold, source.italic);
+        let base = family.base_font(source.bold && !source.thickened(), source.italic && source.leaning().is_none());
         let name = format!("PCEd{}", base.replace('-', ""));
         let mut font = Dict::new();
         font.set(b"Type".to_vec(), Object::name("Font"));
@@ -249,26 +264,19 @@ struct CharacterPreparation<'a> {
     fonts: &'a mut Dict,
     metrics: &'a mut std::collections::BTreeMap<String, Metrics>,
     max_glyphs: usize,
+    emphasis: &'a Emphasis,
 }
 
 impl CharacterPreparation<'_> {
     fn prepare(self) -> Result<PreparedCharacters, EditError> {
-        let Self { doc, first, lines, draft, spans, style, overrides, fonts, metrics, max_glyphs } = self;
+        let Self { doc, first, lines, draft, spans, style, overrides, fonts, metrics, max_glyphs, emphasis } = self;
         let thai_choice = builtin_thai_choice(fonts);
         let mut thai = ThaiShaping::default();
         let mut thai_programs = halopdf_cos::DecodeBudget::new(MAX_THAI_PROGRAMS, 0);
         let mut chars = Vec::new();
         let mut substituted = None;
         let mut fallback = FallbackBuilder::new(max_glyphs, draft);
-        let mut resolver = FontResolver {
-            doc,
-            fonts,
-            metrics,
-            full_faces: HashMap::new(),
-            programs: HashMap::new(),
-            drawn: HashMap::new(),
-            letters: HashMap::new(),
-        };
+        let mut resolver = FontResolver::new(doc, fonts, metrics);
         for (range, index) in spans {
             let source = lines.get(index).unwrap_or(first);
             let span = draft.get(range.clone()).unwrap_or_default();
@@ -382,6 +390,10 @@ impl CharacterPreparation<'_> {
                     name.clone()
                 } else if let Some(name) = &existing_thai {
                     name.clone()
+                } else if let Some(face) = emphasis.faces.get(&index).filter(|_| !ch.is_whitespace()) {
+                    fallback.of_family(source, ch, face, chars.len())?
+                } else if let Some(glyph) = Some(index).filter(|i| emphasis.outlined.contains(i)).and_then(|_| resolver.own_glyph(source, ch)) {
+                    fallback.outlined(source, ch, &glyph, chars.len())?
                 } else if let Some(name) = resolver.encodable_font(source, &text, requested)? {
                     name
                 } else if let Some((letters, glyph)) = resolver.installed(source, ch) {
@@ -464,6 +476,7 @@ pub(in crate::text) fn prepare_letters(
         fonts,
         metrics: &mut metrics,
         max_glyphs,
+        emphasis: &Emphasis::default(),
     }
     .prepare()?;
     if !(prepared.thai.outlined.is_empty() && prepared.thai.legacy.is_empty() && prepared.thai.program.is_empty()) {
@@ -506,11 +519,19 @@ impl FallbackBuilder {
                 Some(face) => face,
                 None => own()?,
             };
-            let index = self.group(face, Typeface::of(face, false), 1.0, false);
+            // Beside letters an outline makes bold: these take none from the page.
+            let typeface =
+                if source.thickened() && !face.style.contains("Bold") { Typeface::made_bold(&face_name(face)) } else { Typeface::of(face, false) };
+            let index = self.group(Some(face), typeface, 1.0, false);
             self.names.insert(key, index);
             index
         };
-        self.add(group_index, ch, position, |face| type3_glyph(face, ch)?.ok_or_else(|| no_glyph_for(face, ch)))
+        let heavy = self.groups.get(group_index).is_some_and(|group| group.typeface.is_made_bold());
+        self.add(group_index, ch, position, |face| {
+            let face = face.ok_or_else(|| no_fallback_font(text))?;
+            let (path, width) = type3_glyph(face, ch)?.ok_or_else(|| no_glyph_for(face, ch))?;
+            Ok((if heavy { made_bold(path) } else { path }, width))
+        })
     }
 
     /// The first face that has all of `lacking`, characters of text set as `source`.
@@ -525,16 +546,34 @@ impl FallbackBuilder {
 
     /// Takes `glyph`, the installed face's for `ch`, for the character at `position`.
     fn installed(&mut self, source: &TextLine, ch: char, (letters, glyph): (&Letters, &GlyphOutline), position: usize) -> Result<String, EditError> {
-        let index = self.group(letters.face, Typeface::installed(letters, &source.base_font), letters.scale, letters.same);
+        let index = self.group(Some(letters.face), Typeface::installed(letters, &source.base_font), letters.scale, letters.same);
         if let Some(group) = self.groups.get_mut(index) {
             group.installed = true;
         }
         self.add(index, ch, position, |_| Ok((glyph_path(glyph), glyph.width)))
     }
 
+    /// Takes the glyph of `face`, an installed face of the family of `source`, for the character `ch` at `position`.
+    fn of_family(&mut self, source: &TextLine, ch: char, face: &'static EmbeddedFace, position: usize) -> Result<String, EditError> {
+        let glyph = japanese_glyph_from(face, ch).map_err(|_| no_glyph_for(face, ch))?;
+        let index = self.group(Some(face), Typeface::of_family(face), 1.0, true);
+        if let Some(group) = self.groups.get_mut(index) {
+            group.installed = true;
+        }
+        debug_assert!(halopdf_fonts::installed::same_family(&source.base_font, &face_name(face)));
+        self.add(index, ch, position, |_| Ok((glyph_path(&glyph), glyph.width)))
+    }
+
+    /// Takes `glyph`, what the font of `source` draws for the character `ch` at `position`, with an outline that makes it bold.
+    fn outlined(&mut self, source: &TextLine, ch: char, glyph: &GlyphOutline, position: usize) -> Result<String, EditError> {
+        let index = self.group(None, Typeface::made_bold(&source.base_font), 1.0, true);
+        self.add(index, ch, position, |_| Ok((made_bold(glyph_path(glyph)), glyph.width)))
+    }
+
     /// The group of the glyphs drawn from `face` under the name of `typeface`.
-    fn group(&mut self, face: &'static EmbeddedFace, typeface: Typeface, scale: f64, same: bool) -> usize {
-        let known = self.groups.iter().position(|g| std::ptr::eq(g.face, face) && g.typeface.name == typeface.name && g.scale == scale);
+    fn group(&mut self, face: Option<&'static EmbeddedFace>, typeface: Typeface, scale: f64, same: bool) -> usize {
+        let alike = |own: Option<&'static EmbeddedFace>| own.zip(face).map_or(own.is_none() && face.is_none(), |(a, b)| std::ptr::eq(a, b));
+        let known = self.groups.iter().position(|g| alike(g.face) && g.typeface.name == typeface.name && g.scale == scale);
         known.unwrap_or_else(|| {
             self.groups.push(FallbackGroup {
                 face,
@@ -555,7 +594,7 @@ impl FallbackBuilder {
         index: usize,
         ch: char,
         position: usize,
-        draw: impl FnOnce(&EmbeddedFace) -> Result<(Vec<u8>, f64), EditError>,
+        draw: impl FnOnce(Option<&EmbeddedFace>) -> Result<(Vec<u8>, f64), EditError>,
     ) -> Result<String, EditError> {
         let group = self.groups.get_mut(index).ok_or_else(|| EditError::Invalid("the fallback face is missing".into()))?;
         if group.seen.insert(ch) {
@@ -580,6 +619,8 @@ struct StyledLines<'a> {
     lines: Vec<TextLine>,
     spans: Vec<(std::ops::Range<usize>, usize)>,
     overrides: HashMap<usize, &'a RangeStyle>,
+    /// The runs that become bold and italic, or not, in a font of their own family.
+    emphasised: Vec<(usize, (bool, bool))>,
 }
 
 pub(super) type StyledChar = (char, usize, String);
@@ -838,7 +879,7 @@ fn calibration_factors(
     chars: &[(char, usize, String)],
     metrics: &std::collections::BTreeMap<String, Metrics>,
     style: &BlockStyle,
-    overrides: &HashMap<usize, &RangeStyle>,
+    (overrides, emphasis): (&HashMap<usize, &RangeStyle>, &Emphasis),
     space_of: impl Fn(&str, &Metrics) -> f64,
 ) -> HashMap<usize, f64> {
     let mut calibration = HashMap::new();
@@ -846,6 +887,7 @@ fn calibration_factors(
         if let Some(nominal) = line_nominal_width(index, source, chars, metrics, &space_of) {
             let nominal = nominal * source.origin.state.scale * across(source);
             let changed_face = style.resource.is_some()
+                || emphasis.refitted.contains(&index)
                 || overrides
                     .get(&index)
                     .is_some_and(|range| range.family.is_some() || range.resource.is_some() || source.font.starts_with("PCRange"));
@@ -904,7 +946,7 @@ fn has_no_effective_style_change(block: &TextBlock, draft: &str, style: &BlockSt
     draft == block.editor_text && *style == BlockStyle::default()
 }
 
-fn page_font_metrics(
+pub(super) fn page_font_metrics(
     doc: &Document,
     resource_dict: &Dict,
     block: &TextBlock,
@@ -1091,6 +1133,7 @@ fn apply_range_styles<'a>(
     let mut styled_lines = lines.to_vec();
     let mut styled_spans = Vec::new();
     let mut overrides = HashMap::new();
+    let mut emphasised = Vec::new();
     for (span, source) in sources {
         let mut edges = vec![span.start, span.end];
         for range in ranges {
@@ -1106,20 +1149,20 @@ fn apply_range_styles<'a>(
             let (Some(start), Some(end)) = (bounds.first().copied(), bounds.get(1).copied()) else { continue };
             let selected = ranges.iter().find(|range| range.range.contains(&start)).copied();
             let mut index = source;
-            if selected.is_some() || style.family.is_some() || style.bold.is_some() {
+            if selected.is_some() || style.family.is_some() || style.bold.is_some() || style.italic.is_some() {
                 let default_range = RangeStyle { range: start..end, ..RangeStyle::default() };
                 let range = selected.unwrap_or(&default_range);
                 let mut line = lines.get(source).unwrap_or(first).clone();
-                let restyled = || {
-                    let (bold, italic) = (range.bold.or(style.bold).unwrap_or(line.bold), range.italic.unwrap_or(line.italic));
-                    ((bold, italic) != (line.bold, line.italic)).then(|| (source_family(&line.base_font), bold, italic))
-                };
-                if let Some((family, bold, italic)) = range.family.or(style.family).or_else(restyled) {
+                let wanted = (range.bold.or(style.bold).unwrap_or(line.bold), range.italic.or(style.italic).unwrap_or(line.italic));
+                if let Some((family, bold, italic)) = range.family.or(style.family) {
                     let base = family.base_font(bold, italic);
+                    line.upright_and_plain();
                     line.font = format!("PCRange{}", base.replace('-', ""));
                     line.base_font = base.to_owned();
                     line.bold = bold;
                     line.italic = italic;
+                } else if wanted != (line.bold, line.italic) {
+                    emphasised.push((styled_lines.len(), wanted));
                 }
                 if let Some(resource) = &range.resource {
                     line.font = resource.clone();
@@ -1129,7 +1172,11 @@ fn apply_range_styles<'a>(
                 }
                 if let Some(color) = range.color {
                     line.color = color;
+                    let outlined = line.thickened();
                     line.origin.state.fill = vec![Op::new("rg", color.map(Object::Real).to_vec())];
+                    if outlined {
+                        line.origin.state.stroke = decor::stroke_of(&line.origin.state.fill);
+                    }
                 }
                 if let Some(spacing) = range.char_spacing {
                     line.origin.state.char_spacing = spacing / line.origin.k.max(1e-6);
@@ -1146,7 +1193,7 @@ fn apply_range_styles<'a>(
             styled_spans.push((start..end, index));
         }
     }
-    StyledLines { lines: styled_lines, spans: styled_spans, overrides }
+    StyledLines { lines: styled_lines, spans: styled_spans, overrides, emphasised }
 }
 
 /// Select one existing subset of the exact source face for a Thai span. Never replace its
@@ -1637,6 +1684,145 @@ impl<'a> RowSpacing<'a> {
         }
         self.previous = Some(baseline);
         (baseline, anchor.or_else(|| self.run_of(row_index)).unwrap_or(self.first))
+    }
+}
+
+/// A draft to be shared out among rows.
+struct DraftRows<'a> {
+    block: &'a TextBlock,
+    lines: &'a [TextLine],
+    first: &'a TextLine,
+    style: &'a BlockStyle,
+    overrides: &'a HashMap<usize, &'a RangeStyle>,
+    draft: &'a str,
+    width: f64,
+    crop: [f64; 4],
+    /// How many of `lines` are the page's.
+    source_count: usize,
+    metrics: &'a std::collections::BTreeMap<String, Metrics>,
+    measure: &'a dyn Fn(&[StyledChar]) -> Result<f64, EditError>,
+    /// The size of a character on the page.
+    points: &'a dyn Fn(&StyledChar) -> f64,
+}
+
+/// The rows of a draft.
+struct Arranged {
+    rows: StyledRows,
+    ranges: RowRanges,
+    /// The line of the text each is in, which sets its alignment.
+    lines: Vec<usize>,
+    /// For each that goes on from the one above, how many spaces the break takes the place of.
+    soft: Vec<Option<usize>>,
+    explicit: ExplicitRows,
+    /// How wide each could be, in ems of its first letters.
+    room: Vec<f64>,
+    /// The lines along each character.
+    decor: Vec<Decor>,
+    space_styles: Vec<Vec<Option<usize>>>,
+    /// Where each goes, when the paragraph's rows were filled again, and the middle of all of them if they are centred.
+    placed: Option<Vec<Placed>>,
+    centre: Option<f64>,
+    /// The row of the page each is, where nothing of it changes.
+    kept: Vec<Option<usize>>,
+}
+
+impl DraftRows<'_> {
+    fn arrange(&self, chars: Vec<StyledChar>, decor: &[Decor]) -> Result<Arranged, EditError> {
+        let Self { block, style, width, .. } = *self;
+        // Rows that only go on from one another are filled again when letters of them get wider or narrower.
+        let layout = Layout::of(block, self.lines, self.crop).filter(|_| !block.invisible);
+        let wraps = layout.as_ref().map(|layout| layout.wraps_in(block, self.draft)).unwrap_or_default();
+        let draft_lines = reflow::split(&chars);
+        let same = untouched_rows(block, self.draft, &draft_lines);
+        let refills = style.width.is_none() && style.line_spacing.is_none() && style.paragraph_spacing.is_none() && changes_widths(style);
+        let flow = layout.as_ref().filter(|_| refills).map(|layout| {
+            let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
+            Reflow::new(layout, &row_sources(block, self.draft, &draft_lines, &starts))
+        });
+        let Filled { chars, from, lines: line_of, wraps } = match &flow {
+            Some(flow) => flow.fill(&chars, &wraps, &self.changed(&chars, &draft_lines, &same), self.measure)?,
+            None => Filled::draft(chars, wraps),
+        };
+        let room = |line: usize, first: bool| flow.as_ref().map_or(width, |flow| flow.room(line_of.get(line).copied().unwrap_or(0), first));
+        let mut wrapped = wrap_styled_rows(&chars, &room, &|_| false, self.measure)?;
+        // A break of the page that only goes on to the next row still does.
+        for (soft, range) in wrapped.soft.iter_mut().zip(&wrapped.ranges) {
+            *soft = soft.or_else(|| wraps.get(&range.start.checked_sub(1)?).copied());
+        }
+        let decor: Vec<Decor> = from.iter().map(|at| at.and_then(|at| decor.get(at)).copied().unwrap_or_default()).collect();
+        let placed = flow.as_ref().map(|flow| flow.place(&wrapped, &line_of, &wrapped.rows.iter().map(|row| self.largest(row)).collect::<Vec<_>>()));
+        let kept = self.kept(&wrapped, &line_of, &same, placed.as_deref());
+        let room = (0..wrapped.rows.len())
+            .map(|r| {
+                let own = kept.get(r).copied().flatten().or(Some(r)).and_then(|r| block.rows.get(r)).and_then(|row| row_rect(row, self.lines));
+                let left = match (placed.as_ref().and_then(|placed| placed.get(r)), own) {
+                    (Some(placed), _) => placed.left,
+                    (None, Some(rect)) if style.width.is_none() => rect[0],
+                    _ => block.rect[0],
+                };
+                let room = layout.as_ref().filter(|_| flow.is_some()).map_or(block.rect[0] + width - left, |layout| layout.room(left));
+                room / wrapped.rows.get(r).and_then(|row| row.first()).map_or(self.first.size, self.points).max(1e-6)
+            })
+            .collect();
+        let space_styles = wrapped.rows.iter_mut().map(|row| assign_subset_space_fonts(row, self.metrics)).collect();
+        let centre = flow.as_ref().and_then(Reflow::centre);
+        let Wrapped { rows, ranges, lines, soft, explicit, .. } = wrapped;
+        Ok(Arranged { rows, ranges, lines, soft, explicit, room, decor: decor::bridged(decor, &from), space_styles, placed, centre, kept })
+    }
+
+    /// Which lines of the draft have letters of other widths than the page's rows, by what is in them or how it is set.
+    fn changed(&self, chars: &[StyledChar], lines: &[std::ops::Range<usize>], same: &[bool]) -> Vec<bool> {
+        let all = changes_widths(&BlockStyle { ranges: Vec::new(), sources: Vec::new(), ..self.style.clone() });
+        let letter = |c: &StyledChar| self.overrides.get(&c.1).is_some_and(|range| reflow::changes_letters(range));
+        let line = |line: &std::ops::Range<usize>| chars.get(line.clone()).unwrap_or_default().iter().any(letter);
+        lines.iter().zip(same).map(|(range, same)| !same || all || line(range)).collect()
+    }
+
+    /// The size of the largest letters of `row`.
+    fn largest(&self, row: &[StyledChar]) -> f64 {
+        let inked = row.iter().filter(|c| !c.0.is_whitespace()).map(self.points).fold(0.0, f64::max);
+        if inked > 0.0 { inked } else { row.first().map_or(self.first.size, self.points) }
+    }
+
+    /// The row of the page each row is that the edit doesn't reach. It keeps its source operators, so its kerning, TJ word
+    /// gaps and glyph widths stay exactly as they were instead of being rebuilt from the text state. A row aligned on its
+    /// own is reached; the rows around it are not.
+    fn kept(&self, wrapped: &Wrapped, line_of: &[usize], same: &[bool], placed: Option<&[Placed]>) -> Vec<Option<usize>> {
+        let plain = BlockStyle { ranges: Vec::new(), sources: Vec::new(), aligns: Vec::new(), ..self.style.clone() } == BlockStyle::default();
+        if !plain {
+            return vec![None; wrapped.rows.len()];
+        }
+        let own_row = |r: usize| -> Option<usize> {
+            let (line, row) = (*wrapped.lines.get(r)?, wrapped.rows.get(r)?);
+            // Where the page has it, and nothing else in its line.
+            let source = *line_of.get(line)?;
+            let other = |at: Option<usize>| at.and_then(|at| wrapped.lines.get(at)).is_none_or(|other| *other != line);
+            let alone = other(r.checked_sub(1)) && other(r.checked_add(1)) && line_of.get(line + 1).is_none_or(|next| *next == source + 1);
+            let stays = match placed {
+                Some(placed) => (placed.get(r)?.baseline - source_baseline(self.block, self.lines, source)?).abs() < 1e-6,
+                None => r == source,
+            };
+            let own = *same.get(source)? && row.iter().all(|c| c.1 < self.source_count) && self.style.aligns.get(source).copied().flatten().is_none();
+            (alone && stays && own).then_some(source)
+        };
+        let rows = (0..wrapped.rows.len()).map(own_row).collect();
+        if placed.is_some() { reflow::around(rows) } else { rows }
+    }
+}
+
+impl Arranged {
+    /// What says how row `r` follows the one above, and how wide it could have been.
+    fn marker(&self, r: usize) -> [Op; 2] {
+        row_break_marker(self.soft.get(r).copied().flatten(), self.room.get(r).copied().unwrap_or(0.0))
+    }
+
+    /// A row that stays below those written again says so too, before its first operator: nothing else tells that it is still
+    /// in their paragraph.
+    fn follows(&self, block: &TextBlock, lines: &[TextLine]) -> Option<(usize, [Op; 2])> {
+        let below = self.kept.iter().rposition(Option::is_none)? + 1;
+        let row = block.rows.get(self.kept.get(below).copied().flatten()?)?;
+        let line = row.first().and_then(|i| lines.get(*i)).filter(|line| line.break_op.is_none())?;
+        Some((line.ops.first().copied()?, self.marker(below)))
     }
 }
 
@@ -2171,13 +2357,21 @@ pub(crate) fn rewrite_styled_block(
     let source_count = lines.len();
     let sources = draft_sources(block, draft, style)?;
     let decor = decor::wanted(block, draft, style);
-    let styled = apply_range_styles(first, lines, sources, &ranges, style);
+    let mut styled = apply_range_styles(first, lines, sources, &ranges, style);
+    let p = page_dict(doc, page)?;
+    let mut res = p.dict.get(b"Resources").and_then(|resource| doc.resolve(resource).as_dict().cloned()).unwrap_or_default();
+    let (mut fonts, mut metrics) = page_font_metrics(doc, &res, block, &styled.lines);
+    let mut emphasis = Emphasis::default();
+    let mut resolver = FontResolver::new(doc, &mut fonts, &mut metrics);
+    for (index, wanted) in std::mem::take(&mut styled.emphasised) {
+        let own = styled.spans.iter().filter(|(_, i)| *i == index).filter_map(|(range, _)| draft.get(range.clone()));
+        let text: String = own.flat_map(str::chars).filter(|c| !row_break(*c)).collect();
+        resolver.emphasise(&mut styled.lines, (index, wanted), &text, &mut emphasis);
+    }
+    drop(resolver);
     let lines = styled.lines.as_slice();
     let styled_spans = styled.spans;
     let overrides = styled.overrides;
-    let p = page_dict(doc, page)?;
-    let mut res = p.dict.get(b"Resources").and_then(|resource| doc.resolve(resource).as_dict().cloned()).unwrap_or_default();
-    let (mut fonts, mut metrics) = page_font_metrics(doc, &res, block, lines);
     let (dx, dy, width) = paragraph_geometry(doc, &p, block, style)?;
     let prepared = CharacterPreparation {
         doc,
@@ -2190,6 +2384,7 @@ pub(crate) fn rewrite_styled_block(
         fonts: &mut fonts,
         metrics: &mut metrics,
         max_glyphs,
+        emphasis: &emphasis,
     }
     .prepare()?;
     let thai = prepared.thai;
@@ -2215,7 +2410,7 @@ pub(crate) fn rewrite_styled_block(
         spaces.borrow_mut().insert(name.to_owned(), w);
         w
     };
-    let mut calibration = calibration_factors(lines, &chars, &metrics, style, &overrides, space_of);
+    let mut calibration = calibration_factors(lines, &chars, &metrics, style, (&overrides, &emphasis), space_of);
     fit_to_phrase(&mut calibration, lines, phrase_size);
     let advance = |item: &(char, usize, String)| -> f64 {
         let source = lines.get(item.1).unwrap_or(first);
@@ -2265,89 +2460,27 @@ pub(crate) fn rewrite_styled_block(
         Ok(width)
     };
     let crop = p.crop(doc);
-    // Rows that only go on from one another are filled again when letters of them get wider or narrower.
-    let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
-    let wraps = layout.as_ref().map(|layout| layout.wraps_in(block, draft)).unwrap_or_default();
-    let draft_lines = reflow::split(&chars);
-    let same = untouched_rows(block, draft, &draft_lines);
-    let all_change = changes_widths(&BlockStyle { ranges: Vec::new(), sources: Vec::new(), ..style.clone() });
-    let letters_change = |c: &StyledChar| overrides.get(&c.1).is_some_and(|range| reflow::changes_letters(range));
-    let line_changes = |line: &std::ops::Range<usize>| chars.get(line.clone()).unwrap_or_default().iter().any(letters_change);
-    let changed: Vec<bool> = draft_lines.iter().zip(&same).map(|(line, same)| !same || all_change || line_changes(line)).collect();
-    let refills = style.width.is_none() && style.line_spacing.is_none() && style.paragraph_spacing.is_none() && changes_widths(style);
-    let flow = layout.as_ref().filter(|_| refills).map(|layout| {
-        let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
-        Reflow::new(layout, &row_sources(block, draft, &draft_lines, &starts))
-    });
-    let Filled { chars, from, lines: line_of, wraps } = match &flow {
-        Some(flow) => flow.fill(&chars, &wraps, &changed, &measure)?,
-        None => Filled::draft(chars, wraps),
-    };
-    let room = |line: usize, first: bool| flow.as_ref().map_or(width, |flow| flow.room(line_of.get(line).copied().unwrap_or(0), first));
-    let mut wrapped = wrap_styled_rows(&chars, &room, &|_| false, &measure)?;
-    // A break of the page that only goes on to the next row still does.
-    for (soft, range) in wrapped.soft.iter_mut().zip(&wrapped.ranges) {
-        *soft = soft.or_else(|| wraps.get(&range.start.checked_sub(1)?).copied());
-    }
-    let decor: Vec<Decor> = from.iter().map(|at| at.and_then(|at| decor.get(at)).copied().unwrap_or_default()).collect();
-    let decor = decor::bridged(decor, &from);
-    let space_styles: Vec<_> = wrapped.rows.iter_mut().map(|row| assign_subset_space_fonts(row, &metrics)).collect();
     let points = |c: &StyledChar| lines.get(c.1).map_or(first.size, |source| size_of(source, c.1) * source.origin.k);
-    let largest = |row: &Vec<StyledChar>| {
-        let inked = row.iter().filter(|c| !c.0.is_whitespace()).map(points).fold(0.0, f64::max);
-        if inked > 0.0 { inked } else { row.first().map_or(first.size, points) }
+    let draft_rows = DraftRows {
+        block,
+        lines,
+        first,
+        style,
+        overrides: &overrides,
+        draft,
+        width,
+        crop,
+        source_count,
+        metrics: &metrics,
+        measure: &measure,
+        points: &points,
     };
-    let placed = flow.as_ref().map(|flow| flow.place(&wrapped, &line_of, &wrapped.rows.iter().map(largest).collect::<Vec<_>>()));
-    let Wrapped { rows, ranges: row_ranges, lines: row_lines, soft: row_soft, explicit, .. } = wrapped;
+    let arranged = draft_rows.arrange(chars, &decor)?;
+    let Arranged { rows, ranges: row_ranges, lines: row_lines, explicit, decor, space_styles, placed, centre, kept: kept_rows, .. } = &arranged;
     let streams = content_streams(doc, &p.dict)?;
     let pieces = crate::text::joined(&streams);
     let ops = pieces.parse().ops;
-    // A row the edit doesn't reach keeps its source operators, so its kerning, TJ word gaps and
-    // glyph widths stay exactly as they were instead of being rebuilt from the text state. A row
-    // aligned on its own is reached; the rows around it are not.
-    let plain = BlockStyle { ranges: Vec::new(), sources: Vec::new(), aligns: Vec::new(), ..style.clone() } == BlockStyle::default();
-    let own_row = |r: usize| -> Option<usize> {
-        let (line, row) = (*row_lines.get(r)?, rows.get(r)?);
-        // Where the page has it, and nothing else in its line.
-        let source = *line_of.get(line)?;
-        let other = |at: Option<usize>| at.and_then(|at| row_lines.get(at)).is_none_or(|other| *other != line);
-        let alone = other(r.checked_sub(1)) && other(r.checked_add(1)) && line_of.get(line + 1).is_none_or(|next| *next == source + 1);
-        let stays = match &placed {
-            Some(placed) => (placed.get(r)?.baseline - source_baseline(block, lines, source)?).abs() < 1e-6,
-            None => r == source,
-        };
-        let own = *same.get(source)? && row.iter().all(|c| c.1 < source_count) && style.aligns.get(source).copied().flatten().is_none();
-        (alone && stays && own).then_some(source)
-    };
-    let kept_rows: Vec<Option<usize>> = if !plain {
-        vec![None; rows.len()]
-    } else if placed.is_some() {
-        reflow::around((0..rows.len()).map(own_row).collect())
-    } else {
-        (0..rows.len()).map(own_row).collect()
-    };
-    // How a row says that it follows the one above, and how wide it could have been.
-    let marker_of = |r: usize| {
-        let left =
-            match (&placed, kept_rows.get(r).copied().flatten().or(Some(r)).and_then(|r| block.rows.get(r)).and_then(|row| row_rect(row, lines))) {
-                (Some(placed), _) => placed.get(r).map_or(block.rect[0], |p| p.left),
-                (None, Some(rect)) if style.width.is_none() => rect[0],
-                _ => block.rect[0],
-            };
-        let room = match layout.as_ref().filter(|_| flow.is_some()) {
-            Some(layout) => layout.room(left),
-            None => block.rect[0] + width - left,
-        };
-        let size = rows.get(r).and_then(|row| row.first()).map_or(first.size, points);
-        row_break_marker(row_soft.get(r).copied().flatten(), room / size.max(1e-6))
-    };
-    // A row that stays below those written again says so too: nothing else tells that it is still in their paragraph.
-    let below = kept_rows.iter().rposition(Option::is_none).map(|r| r + 1);
-    let follows = below.and_then(|r| {
-        let row = block.rows.get(kept_rows.get(r).copied().flatten()?)?;
-        let line = row.first().and_then(|i| lines.get(*i)).filter(|line| line.break_op.is_none())?;
-        Some((line.ops.first().copied()?, marker_of(r)))
-    });
+    let follows = arranged.follows(block, lines);
     let kept_lines: std::collections::HashSet<usize> = kept_rows.iter().flatten().filter_map(|r| block.rows.get(*r)).flatten().copied().collect();
     let mut kept: Vec<bool> = kept_rows.iter().map(Option::is_some).collect();
     // The rewrite is placed after the last rewritten row unless a text-show operator there
@@ -2358,9 +2491,9 @@ pub(crate) fn rewrite_styled_block(
     // What is in force where the rewrite is drawn, and what the text after it expects.
     let after = if split { &o.state } else { &o.bt_state };
     let at = if split { start } else { o.bt_op };
-    validate_contextual_rows(&rows, &kept)?;
+    validate_contextual_rows(rows, &kept)?;
     let measured: Vec<_> = rows.iter().map(|row| measure(row)).collect::<Result<_, _>>()?;
-    let shaped = prepare_shaped_rows(doc, &fonts, &thai, &rows, &kept, advance)?;
+    let shaped = prepare_shaped_rows(doc, &fonts, &thai, rows, &kept, advance)?;
     let ShapedRows { runs: shaped_runs, advances: segment_advances, char_advances } = shaped;
     let glyph_resources = embed_shaped_resources(doc, &mut fonts, &shaped_runs)?;
     let n = halopdf_content::num;
@@ -2389,7 +2522,7 @@ pub(crate) fn rewrite_styled_block(
         })
         .rfind(|v| *v > 0.0)
         .unwrap_or(first.size * 1.5);
-    let mut spacing = RowSpacing::new(block, lines, first, style, &row_ranges, draft, explicit)?;
+    let mut spacing = RowSpacing::new(block, lines, first, style, row_ranges, draft, explicit.clone())?;
     // Revealed OCR text that something is painted over goes on top of the page, where it starts
     // from the initial state.
     let largest =
@@ -2415,7 +2548,7 @@ pub(crate) fn rewrite_styled_block(
             continue;
         }
         if !row.is_empty() && row_index > 0 {
-            block_ops.extend(marker_of(row_index));
+            block_ops.extend(arranged.marker(row_index));
         }
         let w = measured.get(row_index).copied().unwrap_or(0.0);
         // The row's own alignment, or the paragraph's.
@@ -2424,7 +2557,7 @@ pub(crate) fn rewrite_styled_block(
         let original_rect = block.rows.get(row_index).and_then(|row| row_rect(row, lines)).unwrap_or(block.rect);
         let left = if style.width.is_none() && asked.is_none() { original_rect[0] } else { block.rect[0] };
         let available = if style.width.is_none() && asked.is_none() { original_rect[2] - original_rect[0] } else { width };
-        let middle = flow.as_ref().and_then(Reflow::centre).filter(|_| asked.is_none());
+        let middle = centre.filter(|_| asked.is_none());
         let left = placed.filter(|_| asked.is_none()).map_or(left, |placed| placed.left);
         let mut x = match middle {
             Some(middle) => middle - available / 2.0,
@@ -2463,6 +2596,11 @@ pub(crate) fn rewrite_styled_block(
             let (ax, ay) = back.apply(x - source.origin.x, baseline - (source.origin.baseline - source.rise()));
             tm[4] += ax;
             tm[5] += ay;
+            if let Some(ems) = source.outline() {
+                // As thick for its size as it was, and in the colour the letters have now.
+                let m = straight(&Matrix(tm));
+                state.thicken(ems * size_of(source, item.1) * m.0[2].hypot(m.0[3]));
+            }
             let mut segment_width = segment_advances.get(&(row_index, pos)).copied().unwrap_or(0.0);
             // Each run restates what its source set inside its text object (`gs`, stroke, line width,
             // `Tr`; #3508/#3509) from the state the rewrite is drawn in, or from that of the run before.

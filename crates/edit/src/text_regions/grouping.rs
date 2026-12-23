@@ -1,18 +1,20 @@
+use super::super::interp::straight;
 use super::{
     BlockStyle, Decor, HashMap, Matrix, TextBlock, TextLine, decor, paragraph_separator, same_base_font, same_font, strip_subset_tag, union,
 };
 
 fn same_plane(a: &TextLine, b: &TextLine) -> bool {
-    let at = Matrix(a.origin.tm).then(&Matrix(a.origin.ctm));
-    let bt = Matrix(b.origin.tm).then(&Matrix(b.origin.ctm));
+    // Letters that lean are in the plane of the upright ones beside them.
+    let plane = |line: &TextLine| straight(&Matrix(line.origin.tm).then(&Matrix(line.origin.ctm))).0;
+    let (at, bt) = (plane(a), plane(b));
     a.scope == b.scope
         && a.paint == b.paint
         && a.containers == b.containers
         && [0, 2].iter().all(|axis| {
-            let ax = at.0.get(*axis).copied().unwrap_or(0.0);
-            let ay = at.0.get(axis + 1).copied().unwrap_or(0.0);
-            let bx = bt.0.get(*axis).copied().unwrap_or(0.0);
-            let by = bt.0.get(axis + 1).copied().unwrap_or(0.0);
+            let ax = at.get(*axis).copied().unwrap_or(0.0);
+            let ay = at.get(axis + 1).copied().unwrap_or(0.0);
+            let bx = bt.get(*axis).copied().unwrap_or(0.0);
+            let by = bt.get(axis + 1).copied().unwrap_or(0.0);
             let al = ax.hypot(ay);
             let bl = bx.hypot(by);
             al > 0.0 && bl > 0.0 && (ax / al - bx / bl).abs() < 0.001 && (ay / al - by / bl).abs() < 0.001

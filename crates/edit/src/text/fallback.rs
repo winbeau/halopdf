@@ -59,7 +59,9 @@ pub(super) fn is_type3_fallback(font: &Dict) -> bool {
 /// The generated font's `/Name` and its resource prefix: Latin letters, Hebrew, or the Japanese
 /// faces.
 fn fallback_names(face: &Typeface) -> (&'static str, &'static str) {
-    if face.hebrew {
+    if face.chosen {
+        (LATIN_FONT_NAME, "PCStyle")
+    } else if face.hebrew {
         (HEBREW_FONT_NAME, "PCHe")
     } else if face.latin {
         (LATIN_FONT_NAME, "PCLat")
@@ -529,18 +531,35 @@ pub(crate) struct Typeface {
     pub(crate) name: String,
     hebrew: bool,
     latin: bool,
+    /// They were asked for, and don't only stand in for letters another font lacks.
+    chosen: bool,
+    made_bold: bool,
 }
 
 impl Typeface {
     pub(crate) fn of(face: &EmbeddedFace, hebrew: bool) -> Self {
-        Typeface { family: face.family, name: face_name(face), hebrew, latin: face.family == "Inter" }
+        Typeface { family: face.family, name: face_name(face), hebrew, latin: face.family == "Inter", chosen: false, made_bold: false }
     }
 
     /// Letters from an installed face for text in the font `source`: the font itself keeps its name,
     /// so what is added reads as text in it.
     pub(crate) fn installed(letters: &halopdf_fonts::installed::Letters, source: &str) -> Self {
         let name = if letters.same { strip_subset_tag(source).to_owned() } else { face_name(letters.face) };
-        Typeface { family: letters.face.family, name, hebrew: false, latin: true }
+        Typeface { family: letters.face.family, name, hebrew: false, latin: true, chosen: false, made_bold: false }
+    }
+
+    /// Letters from an installed face of the family of the text, which are bold or italic for it.
+    pub(crate) fn of_family(face: &EmbeddedFace) -> Self {
+        Typeface { family: face.family, name: face_name(face), hebrew: false, latin: true, chosen: true, made_bold: false }
+    }
+
+    pub(crate) fn is_made_bold(&self) -> bool {
+        self.made_bold
+    }
+
+    /// The letters of the font `source` with an outline that makes them bold.
+    pub(crate) fn made_bold(source: &str) -> Self {
+        Typeface { family: "", name: super::regions::weighted_name(source, true), hebrew: false, latin: true, chosen: true, made_bold: true }
     }
 }
 
@@ -573,7 +592,7 @@ pub(crate) fn write_type3_glyphs(
 
 /// The PostScript name of `face`: an installed one's own, so that characters added in the
 /// paragraph's font are in a font of the same name.
-fn face_name(face: &EmbeddedFace) -> String {
+pub(super) fn face_name(face: &EmbeddedFace) -> String {
     if face.style.is_empty() { face.family.replace(' ', "") } else { format!("{}-{}", face.family, face.style).replace(' ', "") }
 }
 
@@ -620,7 +639,9 @@ fn add_type3_named(doc: &mut Document, fonts_res: &mut Dict, face: &Typeface, gl
     let mut descriptor = Dict::new();
     descriptor.set(b"Type".to_vec(), Object::name("FontDescriptor"));
     descriptor.set(b"FontName".to_vec(), Object::name(&face.name));
-    descriptor.set(b"FontFamily".to_vec(), Object::String(PdfString::literal(face.family.as_bytes().to_vec())));
+    if !face.family.is_empty() {
+        descriptor.set(b"FontFamily".to_vec(), Object::String(PdfString::literal(face.family.as_bytes().to_vec())));
+    }
     descriptor.set(b"Flags".to_vec(), Object::Int(if face.family.contains("Mincho") { 6 } else { 4 }));
     descriptor.set(b"ItalicAngle".to_vec(), Object::Int(0));
     // PDF 1.7 tables 5.9 and 5.19: a Type 3 descriptor is indirect; Ascent/Descent may be omitted.
@@ -669,6 +690,30 @@ pub(crate) fn glyph_path(glyph: &halopdf_fonts::GlyphOutline) -> Vec<u8> {
     }
     out.extend_from_slice(b"f\n");
     out
+}
+
+/// The CharProc body `path` ([`glyph_path`]) with an outline that makes the glyph bold, as wide as a page's text gets.
+pub(super) fn made_bold(path: Vec<u8>) -> Vec<u8> {
+    let width = super::interp::OUTLINE * 1000.0;
+    let mut ops = parse(&path).ops;
+    for op in &mut ops {
+        if op.is("d1")
+            && let Some([advance, up, x0, y0, x1, y1]) = op.nums::<6>()
+            && x1 > x0
+        {
+            let by = (width / 2.0).ceil();
+            op.operands = [advance, up, x0 - by, y0 - by, x1 + by, y1 + by].map(halopdf_content::num).to_vec();
+        }
+    }
+    let fills = ops.iter().rposition(|op| op.is("f"));
+    if let Some(at) = fills {
+        let outline = [Op::new("w", vec![halopdf_content::num(width)]), Op::new("j", vec![Object::Int(1)])];
+        // Set before the path begins: nothing may come between its parts.
+        let start = ops.iter().position(|op| op.is("m")).unwrap_or(at);
+        ops.splice(at..=at, [Op::new("B", vec![])]);
+        ops.splice(start..start, outline);
+    }
+    halopdf_content::serialize_ops(&ops)
 }
 
 /// A resource name free in `fonts_res`: `base`, then `base1`, `base2`, … (a page that was

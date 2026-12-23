@@ -28,7 +28,7 @@ mod session;
 pub use fallback::strip_subset_tag;
 pub use format::TextFormat;
 use regions::{
-    Layout, NewLetters, alignment_frame, changes_widths, existing_gap, group_blocks, is_centred, prepare_letters, rewrite_changed_words,
+    Layout, NewLetters, alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, prepare_letters, rewrite_changed_words,
     rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
 };
 pub use session::TextSession;

@@ -203,7 +203,7 @@ pub(in crate::text) fn row_break_marker(soft: Option<usize>, width: f64) -> [Op;
 /// Whether `style` changes how wide letters are.
 pub(in crate::text) fn changes_widths(style: &BlockStyle) -> bool {
     let whole = style.size.is_some() || style.char_spacing.is_some() || style.scale.is_some() || style.resource.is_some();
-    whole || style.family.is_some() || style.bold.is_some() || style.ranges.iter().any(changes_letters)
+    whole || style.family.is_some() || style.bold.is_some() || style.italic.is_some() || style.ranges.iter().any(changes_letters)
 }
 
 pub(super) fn changes_letters(range: &super::RangeStyle) -> bool {

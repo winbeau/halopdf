@@ -532,8 +532,9 @@ pub struct BlockStyle {
     pub resource: Option<String>,
     /// A standard font family, bold, italic.
     pub family: Option<(crate::added::Family, bool, bool)>,
-    /// Override weight without choosing a different family (`None` keeps the source weight).
+    /// Bold and italic, or not, without choosing a different family (`None` keeps what each letter is).
     pub bold: Option<bool>,
+    pub italic: Option<bool>,
     /// Font size in points (user space).
     pub size: Option<f64>,
     /// Fill colour (RGB 0–1).

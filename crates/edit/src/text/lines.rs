@@ -1,7 +1,10 @@
 use std::sync::Arc;
 
 use super::fallback::{adopt_source_font, continues_font, same_paint};
-use super::interp::{Carry, Clip, Origin, Pen, Shown, TextState, Ts, clip_shows, clip_within, direction, interpret, region, to_frame, union};
+use super::interp::{
+    Carry, Clip, Origin, Pen, Shown, TextState, Ts, clip_shows, clip_within, direction, interpret, lean, leant, region, straight, thickness,
+    to_frame, union,
+};
 use super::{DecodeBudget, Dict, Document, EditError, HashMap, Matrix, Object, Op, Pieces, Stream, TextLine, decor, parse, serialize_ops};
 
 impl TextLine {
@@ -61,6 +64,32 @@ impl TextLine {
     pub(crate) fn rotation(&self) -> f64 {
         let m = Matrix(self.origin.tm).then(&Matrix(self.origin.ctm)).0;
         m[1].atan2(m[0]).to_degrees()
+    }
+
+    /// How thick the outline is that makes its letters bold, in ems: what an edit, or another program, does for a font that
+    /// has no bold.
+    pub(super) fn outline(&self) -> Option<f64> {
+        let state = &self.origin.state;
+        thickness((&state.stroke, &state.fill), state.line_width, &Matrix(self.origin.tm), state.font.as_ref()?.1).filter(|_| state.render_mode == 2)
+    }
+
+    pub(super) fn thickened(&self) -> bool {
+        self.outline().is_some()
+    }
+
+    /// How far its letters lean ([`lean`]) as no font makes them.
+    pub(super) fn leaning(&self) -> Option<f64> {
+        lean(&Matrix(self.origin.tm).then(&Matrix(self.origin.ctm)))
+    }
+
+    /// Takes off what makes its letters bold or italic beside their font.
+    pub(super) fn upright_and_plain(&mut self) {
+        if self.thickened() {
+            self.origin.state.render_mode = 0;
+        }
+        if let Some(by) = self.leaning() {
+            self.origin.tm = leant(&Matrix(self.origin.tm), -by).0;
+        }
     }
 
     /// The unit direction its baseline runs in, in user space.
@@ -613,7 +642,7 @@ fn text_lines_in(
                 origin: Origin {
                     tm: s.tm.0,
                     tlm: s.tlm.0,
-                    k: (s.tm.then(&s.state.ctm).0[2].powi(2) + s.tm.then(&s.state.ctm).0[3].powi(2)).sqrt(),
+                    k: text_scale(&s.tm, &s.state.ctm),
                     ctm: s.state.ctm.0,
                     baseline: s.baseline,
                     x: s.start_x,
@@ -642,6 +671,12 @@ fn text_lines_in(
     // Lines of only spaces aren't editable text.
     lines.retain(|l| !l.text.trim().is_empty());
     Ok(lines)
+}
+
+/// Text-space units to user space across the baseline, with letters that lean measured upright.
+fn text_scale(tm: &Matrix, ctm: &Matrix) -> f64 {
+    let m = straight(&tm.then(ctm));
+    m.0[2].hypot(m.0[3])
 }
 
 /// Joining independent text objects is safe only when they use the same text and graphics
@@ -738,7 +773,7 @@ fn add_shown(lines: &mut Vec<TextLine>, last: &mut Option<Pen>, s: Shown, stream
             origin: Origin {
                 tm: s.tm.0,
                 tlm: s.tlm.0,
-                k: (s.tm.then(&s.state.ctm).0[2].powi(2) + s.tm.then(&s.state.ctm).0[3].powi(2)).sqrt(),
+                k: text_scale(&s.tm, &s.state.ctm),
                 ctm: s.state.ctm.0,
                 baseline: s.baseline,
                 x: s.start_x,

@@ -8,6 +8,8 @@ use super::{
     splice, strip_subset_tag, type3_faces, type3_glyph, union, word_lines, write_type3_glyphs,
 };
 
+#[path = "text_regions/emphasis.rs"]
+mod emphasis;
 #[path = "text_regions/grouping.rs"]
 mod grouping;
 #[path = "text_regions/in_place.rs"]
@@ -19,6 +21,7 @@ mod reflow;
 #[path = "text_regions/styled.rs"]
 mod styled;
 
+pub(super) use emphasis::{emphasised, weighted_name};
 pub(super) use grouping::{alignment_frame, group_blocks, group_reading_blocks, is_centred};
 pub(super) use in_place::rewrite_in_place;
 pub(super) use ocr_words::rewrite_changed_words;
