@@ -33,7 +33,12 @@ const TABS: [(&str, &str); 8] = [
 const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
 
 fn harness_at(size: egui::Vec2) -> App {
-    let mut h = Harness::builder().with_size(size).build_eframe(move |cc| {
+    harness_with(size, 0.25)
+}
+
+/// Frames `step` seconds apart; a double click needs them close together.
+fn harness_with(size: egui::Vec2, step: f32) -> App {
+    let mut h = Harness::builder().with_size(size).with_step_dt(step).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
@@ -539,15 +544,15 @@ fn tab_goes_round_the_window_and_hides_nothing() {
 /// A double click on a tab, or the shortcut, leaves only the tabs; a click on one then opens it for one command.
 #[test]
 fn a_collapsed_ribbon_opens_for_one_command() {
-    let mut h = harness();
+    let mut h = harness_with(egui::vec2(1600.0, 900.0), 1.0 / 60.0);
     let shows = |h: &App| control(h, "Fit page").is_some() || control(h, "Blank page").is_some();
     let click = |h: &mut App, tab: &str, times: usize| {
         let at = ribbon_tab(h, tab).rect().center();
         h.hover_at(at);
         h.run_steps(1);
-        // Both presses of a double click come in one frame, as frames are far apart here.
         for pressed in [true, false].repeat(times) {
             h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+            h.run_steps(1);
         }
         h.run_steps(3);
     };

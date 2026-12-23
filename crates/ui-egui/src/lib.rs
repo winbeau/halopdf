@@ -274,8 +274,8 @@ pub struct HaloPdfApp {
     pub(crate) object_inserted: bool,
     /// Whether the ribbon is collapsed to its tabs (a double click on a tab, or its shortcut). Kept with the settings.
     pub ribbon_minimised: bool,
-    /// The collapsed ribbon is open for one command: a tab was clicked.
-    pub(crate) ribbon_open: bool,
+    /// The tab that was clicked to open the collapsed ribbon for one command.
+    pub(crate) ribbon_open: Option<chrome::RibbonTabId>,
     /// Workspace used for newly opened PDFs; independent of PDF Initial View metadata.
     pub default_mode: Mode,
     /// Page display and zoom for newly opened PDFs that don't ask for their own (Preferences ▸

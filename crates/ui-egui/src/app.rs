@@ -311,7 +311,7 @@ impl HaloPdfApp {
             ribbon_tab_before: chrome::RibbonTabId::Home,
             object_inserted: false,
             ribbon_minimised: false,
-            ribbon_open: false,
+            ribbon_open: None,
             default_mode: Mode::AllTools,
             view_defaults: Default::default(),
             show_form_field_reminder: true,

@@ -125,7 +125,7 @@ impl HaloPdfApp {
     /// Collapses the ribbon to its tabs, or shows it again.
     pub(crate) fn collapse_ribbon(&mut self, collapse: bool) {
         self.ribbon_minimised = collapse;
-        self.ribbon_open = false;
+        self.ribbon_open = None;
     }
 
     /// Fill the workspace with the expanded All tools view, entering All tools the way the mode

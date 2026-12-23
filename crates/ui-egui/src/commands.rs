@@ -103,7 +103,7 @@ impl HaloPdfApp {
         let id = fired.command.id.as_str();
         // A collapsed ribbon opened for one command goes back once it has run.
         if fired.source != craft::ui::runtime::commands::FireSource::Key {
-            self.ribbon_open = false;
+            self.ribbon_open = None;
         }
         // A Save shortcut pressed on one frame fires at the start of the next frame; if another
         // document became active meanwhile, the shortcut belongs to the first document, not the new one.

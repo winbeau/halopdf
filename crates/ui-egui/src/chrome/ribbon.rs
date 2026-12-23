@@ -147,7 +147,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
     // Word for Mac's ribbon (`theme::RIBBON_LOOK`): a white card of untitled groups on the grey chrome.
     let look = crate::theme::RIBBON_LOOK;
     // Collapsed, the ribbon is its tabs; a click on one opens it for one command.
-    let hidden = app.ribbon_minimised && !app.ribbon_open;
+    let hidden = app.ribbon_minimised && app.ribbon_open.is_none();
     let home = app.ribbon_tab == RibbonTabId::Home && !hidden;
     // Everything the tabs read of the app: a tab runs again only when this, or the state of a command on it, changed.
     let state = RibbonState {
@@ -175,7 +175,6 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 
     #[cfg(test)]
     super::reach_tests::keep_ribbon(ui.ctx(), app.ribbon_tab, ribbon_out.controls.clone());
-    let before = app.ribbon_tab;
     if let Some(next) = ribbon_out.shown {
         app.ribbon_tab = next;
     }
@@ -184,9 +183,9 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         app.collapse_ribbon(!app.ribbon_minimised);
     } else if let Some(pressed) = ribbon_out.pressed.filter(|_| app.ribbon_minimised) {
         // The open tab closes the ribbon again; another one stays open.
-        app.ribbon_open = !(app.ribbon_open && pressed == before);
-    } else if app.ribbon_open && (!actions.is_empty() || pressed_elsewhere(ui)) {
-        app.ribbon_open = false;
+        app.ribbon_open = (app.ribbon_open != Some(pressed)).then_some(pressed);
+    } else if app.ribbon_open.is_some() && (!actions.is_empty() || pressed_elsewhere(ui)) {
+        app.ribbon_open = None;
     }
     for action in actions {
         action.apply(app, ui.ctx());

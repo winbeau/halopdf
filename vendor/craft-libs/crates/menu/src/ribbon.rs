@@ -244,7 +244,12 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
             // Each tab the strip shows reports its access node in its row; a tab in the overflow menu has no row.
             tab_ids = strip.response.shown.iter().map(|row| (row.key.clone(), row.id)).collect();
             picked = strip.picked;
-            let clicked = ui.input(|input| input.pointer.primary_clicked().then(|| input.pointer.interact_pos()).flatten());
+            // The second click of a double click has collapsed or shown the row already, on its press.
+            let clicked = ui.input(|input| {
+                let pointer = &input.pointer;
+                let single = pointer.primary_clicked() && !pointer.button_double_clicked(egui::PointerButton::Primary);
+                single.then(|| pointer.interact_pos()).flatten()
+            });
             let under = clicked.and_then(|at| strip.response.shown.iter().find(|row| row.rect.contains(at)));
             pressed = pressed.or_else(|| picked.clone()).or_else(|| under.map(|row| row.key.clone()));
             asked = strip.menu.map(|request| (RibbonMenuRequest { command: None, at: request.at }, Asker::Strip));
