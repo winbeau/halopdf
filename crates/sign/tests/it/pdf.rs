@@ -3893,3 +3893,53 @@ fn the_catalogs_perms_do_not_change_under_no_changes() {
         );
     }
 }
+
+/// What a dialog shows of a visible signature is what signing stamps: the same drawing, whatever is in it.
+#[test]
+fn the_preview_of_a_signature_is_what_is_stamped() {
+    use halopdf_sign::Appearance;
+    let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
+    let all = Appearance { reason: true, location: true, distinguished_name: true, ..Appearance::default() };
+    let cases = [
+        SignOptions { appearance: all.clone(), ..opts() },
+        SignOptions { appearance: all.clone(), graphic: Some(picture(true)), ..opts() },
+        SignOptions { appearance: all.clone(), details_only: true, ..opts() },
+        SignOptions { reason: Some("同意".into()), appearance: all, ..opts() },
+    ];
+    for options in cases {
+        let signed = halopdf_sign::sign(&open(&fixture()), &id, &options).unwrap();
+        let name = id.certificate.display_name();
+        let page = halopdf_sign::pdf::appearance_page(200.0, 50.0, &name, &id.certificate.subject.display(), &options).unwrap();
+        let doc = open(&page);
+        // The document's one page draws nothing but the signature.
+        let dict = |o: Option<&Object>| doc.resolve(o.unwrap()).as_dict().cloned().unwrap();
+        let catalog = doc.get(doc.root().unwrap()).as_dict().cloned().unwrap();
+        let kids = doc.resolve(dict(catalog.get(b"Pages")).get(b"Kids").unwrap()).as_array().cloned().unwrap();
+        assert_eq!(kids.len(), 1);
+        let resources = dict(dict(kids.first()).get(b"Resources"));
+        let forms = doc.resolve(resources.get(b"XObject").unwrap()).as_dict().cloned().unwrap();
+        let Object::Stream(form) = &*doc.resolve(forms.get(b"Sig").unwrap()) else { panic!("no drawing") };
+        let shown = String::from_utf8_lossy(&form.decoded().unwrap()).into_owned();
+        assert_eq!(shown, appearance_of(&signed, "Signature1").0);
+    }
+}
+
+/// Without a picture and a large name the details have the whole box.
+#[test]
+fn the_details_of_a_signature_can_have_the_whole_box() {
+    let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
+    // The place of the leftmost text: the fifth number before Tm.
+    let left = |options: &SignOptions| -> f64 {
+        let content = appearance_of(&halopdf_sign::sign(&open(&fixture()), &id, options).unwrap(), "Signature1").0;
+        let words: Vec<&str> = content.split_whitespace().collect();
+        let places = words.iter().enumerate().filter(|(_, w)| **w == "Tm").map(|(i, _)| words[i - 2].parse::<f64>().unwrap());
+        places.fold(f64::MAX, f64::min)
+    };
+    let details: Vec<f64> = [false, true]
+        .map(|details_only| {
+            let options = SignOptions { graphic: Some(picture(false)), details_only, ..opts() };
+            left(&options)
+        })
+        .into();
+    assert!(details[0] > 60.0 && details[1] < 10.0, "beside the picture, and from the left: {details:?}");
+}

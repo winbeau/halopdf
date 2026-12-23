@@ -423,6 +423,59 @@ fn picture_format_sets_size_angle_and_opacity() {
     assert!(a.abs() < 0.01 && b < 0.0, "clockwise");
 }
 
+/// A photo of a signature comes into the signature pad without its paper, and with it when the user wants it.
+#[test]
+fn a_photographed_signature_loses_its_paper_in_the_pad() {
+    use craft::review::SavedSignature;
+    let photo = {
+        let image = image::RgbImage::from_fn(400, 160, |x, y| {
+            let line = 80.0 + 40.0 * (f64::from(x) / 35.0).sin();
+            let ink = (40..360).contains(&x) && (f64::from(y) - line).abs() < 4.0;
+            let light = 1.0 - 0.35 * f64::from(x) / 400.0;
+            image::Rgb((if ink { [30.0, 50.0, 150.0] } else { [240.0, 236.0, 222.0] }).map(|v| (v * light) as u8))
+        });
+        let mut png = Vec::new();
+        image.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        png
+    };
+    let files = Arc::new(ScriptedFiles::new());
+    let mut h = harness_with(1, Some(files.clone()));
+    let wait = |h: &mut App| {
+        for _ in 0..60 {
+            h.run_steps(2);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    };
+    let clear = |h: &App| {
+        let Some(SavedSignature::Image(image)) = &h.state().signature else { panic!("no picture is kept") };
+        let pixels = image.rgba().as_chunks::<4>().0;
+        (pixels.iter().filter(|p| p[3] == 0).count() as f64 / pixels.len() as f64, image.width())
+    };
+    for keep_paper in [false, true] {
+        assert!(h.execute("sign.fill.signature.change"));
+        h.run_steps(3);
+        h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+        h.run_steps(2);
+        files.queue(Picked::Contents(vec![("signature.png".into(), photo.clone())]));
+        h.get_by_label("Browse…").click();
+        wait(&mut h);
+        if keep_paper {
+            h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Remove the paper").click();
+            wait(&mut h);
+        }
+        h.get_by_label("Apply").click();
+        h.run_steps(3);
+        let (share, width) = clear(&h);
+        if keep_paper {
+            assert_eq!((share, width), (0.0, 400), "as it came");
+        } else {
+            assert!(share > 0.6 && width.abs_diff(320) < 8, "{share} of it is clear, {width} wide");
+        }
+        h.state_mut().quick_tool = QuickTool::Select;
+        h.run_steps(2);
+    }
+}
+
 /// A signed document is stamped only when the user says so.
 #[test]
 fn a_signed_document_asks_before_it_is_stamped() {
