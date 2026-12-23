@@ -461,6 +461,14 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
     }
     assert!(seen.borrow().picks.is_empty(), "nothing was picked");
     assert_eq!(seen.borrow().family, "Inter");
+    // What is previewed is what Enter takes.
+    arrow(&mut fx);
+    fx.type_text("Ha");
+    fx.settle();
+    assert_eq!(seen.borrow().preview.as_deref(), Some("Hack"));
+    fx.key(Key::Enter, Modifiers::NONE);
+    fx.settle();
+    assert_eq!(seen.borrow().family, "Hack");
 }
 
 #[trial]

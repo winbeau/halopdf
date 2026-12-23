@@ -523,6 +523,8 @@ struct Typing {
     was_open: bool,
     /// How often the list was opened: each time it starts anew, at the current family, not on the row it was left on.
     openings: u64,
+    /// The query whose first match was last proposed as the preview.
+    shown_for: String,
     hide_classes: bool,
     expanded: Vec<String>,
     rested: Vec<String>,

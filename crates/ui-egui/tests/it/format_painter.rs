@@ -289,9 +289,10 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     type_in(&mut h, typed);
     assert!(names(&h).iter().all(|name| name.contains(typed)), "{:?}", names(&h));
 
-    // By the keys alone from here on, and picked with Enter.
-    key(&mut h, Modifiers::NONE, Key::ArrowDown);
+    // By the keys alone from here on: the page shows the match they are on, which Enter takes.
     wait_until(&mut h, "the preview by key", |app| app.views[0].font_previewed());
+    key(&mut h, Modifiers::NONE, Key::ArrowDown);
+    assert!(previewed(&h));
     assert_eq!(state(&h), before);
     key(&mut h, Modifiers::NONE, Key::Enter);
     h.run_steps(6);

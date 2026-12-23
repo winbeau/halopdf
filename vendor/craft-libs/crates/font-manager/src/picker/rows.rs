@@ -636,6 +636,20 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
         });
         events
     });
+    // A query puts the keys on its first match, with no move of theirs to report: what Enter takes now is what is previewed.
+    let typing = cx.memory::<Typing>();
+    if names_in_face && typing.was_open && typing.shown_for != query {
+        typing.shown_for.clone_from(&query);
+        let row = |slot: &&Slot| match slot {
+            Slot::Host { row, .. } => !matches!(row.kind, HostFontKind::Notice),
+            Slot::Family { .. } | Slot::Action(_) => true,
+            _ => false,
+        };
+        match slots.iter().find(row).and_then(Slot::family).filter(|_| !query.trim().is_empty()) {
+            Some(family) => show_preview(picker, cx, family.to_owned(), false),
+            None => end_preview(picker, cx),
+        }
+    }
     let mut picked: Option<SlotKey> = None;
     for event in events.into_iter().flatten() {
         match event {
