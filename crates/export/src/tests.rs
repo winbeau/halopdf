@@ -634,6 +634,15 @@ fn grid_text_becomes_a_real_table_in_every_format() {
     assert_eq!(slide_xml.matches("<a:tr ").count(), 4);
 }
 
+/// Digits stand level with the Chinese letters beside them, whose font is taller.
+#[test]
+fn word_cells_stand_in_the_middle_of_their_rows() {
+    use craft_wordmodel::props::VAlign;
+    let read = docx_tables(&docx(&[table_page()], "Bill"));
+    let cells: Vec<_> = read[0].rows.iter().filter_map(|r| r.cells.first()).map(|c| c.props.valign).collect();
+    assert_eq!(cells, [Some(VAlign::Center); 4]);
+}
+
 #[test]
 fn a_staircase_of_blocks_is_not_a_huge_table() {
     // Row k holds blocks in columns k and k + 1: every column has two members and every row

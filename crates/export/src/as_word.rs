@@ -10,7 +10,7 @@ use super::as_docx::{rgb8, room_for};
 use super::as_html::{allowed, language_tag};
 use super::layout::{Face, Image, Item, Page, Run, Table, body_size, items, line_layout, reading_order};
 use craft_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
-use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps};
+use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps, VAlign};
 use craft_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
 
 /// A run's formatting: its size, bold, italic and colour (none for black, the default).
@@ -78,7 +78,8 @@ pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
                 let mut p = Paragraph::new();
                 push_text(&mut p, &c.text, in_face(chr(c.size, c.bold, c.italic, c.color), c.face, &c.text));
                 cells.push(craft_wordmodel::Cell {
-                    props: CellProps { width: Some(w), span: span as u32, ..CellProps::default() },
+                    // In the middle, as nearly every table has it; Chinese letters and digits stand level then.
+                    props: CellProps { width: Some(w), span: span as u32, valign: Some(VAlign::Center), ..CellProps::default() },
                     blocks: vec![craft_wordmodel::para_block(p)],
                     ..Default::default()
                 });

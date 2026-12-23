@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::as_docx::{image_mime, room_for};
 use crate::{Block, Drawing, Drawn, Face, Image, Page, Run, Step, Table, hex};
 use craft_pptx::table::{Cell, Table as DmlTable};
-use craft_pptx::text::{BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
+use craft_pptx::text::{Anchor, BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use craft_pptx::{
     Background, ColorBase, ColorRef, CustomPath, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size,
     Slide, SlideId, Xfrm, style::PictureFill,
@@ -208,11 +208,14 @@ fn drawing_shape(id: u32, drawing: &Drawing, placing: &Placing) -> Option<Shape>
     })
 }
 
-/// Whether a table the page doesn't draw is a list of contents: each row ends with a page number, and
-/// they never go down. On a slide its text stays where it is, which looks the same without a grid.
-fn is_contents(t: &Table) -> bool {
+/// Whether text that lines up is no table on a slide, where it stays in its place and looks the same
+/// without a grid: a list of contents, whose rows end with page numbers that never go down, or text of
+/// which too little shares its rows and columns with others.
+fn only_lines_up(t: &Table) -> bool {
     let numbers: Option<Vec<u32>> = t.rows.iter().map(|row| row.last().and_then(|c| c.text.trim().parse().ok())).collect();
-    t.ruled.is_none() && numbers.is_some_and(|n| n.len() > 1 && n.is_sorted())
+    let contents = numbers.is_some_and(|n| n.len() > 1 && n.is_sorted());
+    let filled = t.rows.iter().flatten().filter(|c| !c.text.trim().is_empty()).count();
+    t.ruled.is_none() && (contents || filled * 3 < t.rows.len() * t.cols.len() * 2)
 }
 
 /// A DrawingML table shape with explicit cell borders, where the page has the table.
@@ -244,6 +247,7 @@ fn pptx_table(shape_id: u32, t: &Table, placing: &Placing) -> Shape {
                 grid_span: span as u32,
                 row_span: 1,
                 borders: borders.clone(),
+                anchor: Some(Anchor::Middle),
                 ..Default::default()
             });
             for _ in 1..span {
@@ -293,13 +297,13 @@ pub fn pptx_with_drawings(pages: &[Page], drawn: &[Drawn], title: &str) -> Vec<u
 
     for (slide_idx, p) in pages.iter().enumerate() {
         let (tables, mut consumed) = crate::tables(&p.blocks, &p.rules);
-        let (contents, tables): (Vec<Table>, Vec<Table>) = tables.into_iter().partition(is_contents);
+        let (text, tables): (Vec<Table>, Vec<Table>) = tables.into_iter().partition(only_lines_up);
         let within = |tables: &[Table], b: &Block| {
             let (x, y) = ((b.rect[0] + b.rect[2]) / 2.0, (b.rect[1] + b.rect[3]) / 2.0);
             tables.iter().any(|t| t.rect[0] <= x && x <= t.rect[2] && t.rect[1] <= y && y <= t.rect[3])
         };
         for (taken, b) in consumed.iter_mut().zip(&p.blocks) {
-            *taken &= !within(&contents, b) || within(&tables, b);
+            *taken &= !within(&text, b) || within(&tables, b);
         }
         let title_idx = p
             .blocks

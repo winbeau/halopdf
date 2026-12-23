@@ -72,14 +72,20 @@ fn sample_page() -> Page {
     }
 }
 
-/// A list of contents isn't made a table: each part stays where it is, and looks as it did.
+/// A list of contents isn't made a table, whether or not the headings after it line up with it: each
+/// part stays where it is, and looks as it did.
 #[test]
 fn a_list_of_contents_stays_text() {
     let at =
         |text: &str, x: f64, y: f64| Block { text: text.into(), rect: [x, y, x + 60.0, y + 14.0], size: 12.0, ..sample_page().blocks[1].clone() };
-    let blocks = [("1", 72.0), ("引言", 100.0), ("3", 500.0)].iter().flat_map(|(t, x)| [400.0, 360.0, 320.0].map(|y| at(t, *x, y))).collect();
-    let slide = part(&pptx(&[Page { width: 720.0, height: 540.0, blocks, ..Page::default() }], "Contents"), "ppt/slides/slide1.xml");
-    assert!(!slide.contains("<a:tbl>") && slide.matches("引言").count() == 3, "{slide}");
+    let mut blocks: Vec<Block> =
+        [("1", 72.0), ("引言", 100.0), ("3", 500.0)].iter().flat_map(|(t, x)| [400.0, 360.0, 320.0].map(|y| at(t, *x, y))).collect();
+    for more in [Vec::new(), [280.0, 240.0].iter().flat_map(|y| [at("4", 200.0, *y), at("标题", 230.0, *y)]).collect()] {
+        blocks.extend(more);
+        let page = Page { width: 720.0, height: 540.0, blocks: blocks.clone(), ..Page::default() };
+        let slide = part(&pptx(&[page], "Contents"), "ppt/slides/slide1.xml");
+        assert!(!slide.contains("<a:tbl>") && slide.matches("引言").count() == 3, "{slide}");
+    }
 }
 
 /// Of a picture that is partly hidden, the slide shows the same part.
