@@ -908,6 +908,27 @@ mod tests {
         assert!(says(&h, OVER));
     }
 
+    /// On a page scanned askew the words' boxes are higher than their letters. The draft typed over such a line stays
+    /// readable: its letters are as large as the words are wide, not as their boxes are high.
+    #[test]
+    fn a_draft_in_boxes_too_high_keeps_its_letters_apart() {
+        for high in [1.0, 1.6, 2.2] {
+            let mut h = scanned(files(), |words| {
+                let turn = |[x, y]: [f64; 2]| [x * 0.996 - y * 0.087, x * 0.087 + y * 0.996];
+                words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn([0.0, high * w.up[1]]), ..w }).collect()
+            });
+            open_phrase(&mut h, 100.0, 135.0);
+            typed(&mut h, "gad");
+            let ed = h.state().views[0].session.line_editor.as_ref().unwrap();
+            let galley = super::super::editor_galley(&h.ctx, ed, &Default::default(), &ed.text, 1.2, f32::INFINITY);
+            let glyphs = galley.rows.iter().flat_map(|row| row.row.glyphs.windows(2));
+            for pair in glyphs {
+                let (step, wide) = (pair[1].pos.x - pair[0].pos.x, pair[0].advance_width);
+                assert!(step > 0.7 * wide, "boxes {high} times as high: {:?} is {wide} wide and the next starts after {step}", pair[0].chr);
+            }
+        }
+    }
+
     /// Rows with nothing in them, and a space that no row has, keep the offsets of the rows round them.
     #[test]
     fn rows_know_their_chars() {

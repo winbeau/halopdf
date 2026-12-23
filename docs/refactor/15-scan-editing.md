@@ -1,6 +1,6 @@
 # 扫描页文字编辑
 
-让用户直接修改扫描件或图片 PDF 里的字，改完看不出改过。引擎部分已于 2026-12-22 从旧仓库搬入（P1，分支 `scan-edit`，来源是快照 `d9565f5b9`）。界面的 4 个文件（`editing.rs`、`edit_text_ui.rs`、`edit_text_ui/background.rs`、`edit_text_ui/scan.rs`）由界面线搬，见 `dist/state/ui-queue.md`。
+让用户直接修改扫描件或图片 PDF 里的字，改完看不出改过。引擎部分已于 2026-12-22 从旧仓库搬入（P1，分支 `scan-edit`，来源是快照 `d9565f5b9`）。界面部分同日搬入（分支 `scan-ui`）。
 
 ## 功能是什么
 
@@ -22,7 +22,15 @@
 | `crates/edit/src/text/scanned.rs` | 读写隐藏文字块，把补丁图盖上页面 |
 | `xtask/src/scan_quality.rs` | 画质评测 |
 
-界面用到的接口：`Document::scan_text_job(page, block)` 在后台读一段，得到 `ScanText`；`ScanText::compose(草稿)` 得到 `SetText`（补丁图、每个字的位置）。提交时照常用 `Edit::EditTextBlock`，引擎自己换成 `Edit::RedrawScannedText`，所以预览和保存的一致。
+界面部分：
+
+| 位置 | 内容 |
+|---|---|
+| `crates/ui-egui/src/tools/edit_text_ui/scan.rs` | 后台读取、输入时的预览、光标位置、提示用到的状态 |
+| `crates/ui-egui/src/editing/scan_wait.rs` | 还没读完就提交、保存或换工具时，先等读完再做 |
+| `crates/ui-egui/examples/scan_walk.rs` | 离屏走一遍改字：截图、逐像素比较、重开、撤销 |
+
+界面用到的接口：`Document::scan_text_job(page, block)` 在后台读一段，得到 `ScanText`；`ScanText::compose(草稿)` 得到 `SetText`（补丁图、每个字的位置）。提交时照常用 `Edit::EditTextBlock`，引擎自己换成 `Edit::RedrawScannedText`，所以预览和保存的一致。`Document::draw_scan_draft` 用页面自己的渲染器画预览，缩放方式也一样，所以应用前后屏幕上不变。
 
 ## 对各任务的影响
 
@@ -82,7 +90,9 @@
 
 ## 已知不足
 
-- 斜着扫的页面和竖着的字不走新方法，会盖上纸色再写可见文字。界面要说明，见 `ui-queue.md`。
+- 斜着扫的页面（斜度超过 0.03，约 1.7 度）和竖着的字不走新方法，会盖上纸色再写可见文字。打开这一行时界面会说明。识别给出的框总是水平的，所以斜度从墨迹里量。
+- 斜行盖上的字是水平的，字号按框高算，偏大，再压窄放进原来的宽度。要改好，得让识别给出斜的框。
+- 整张横着扫、又没有转正的页面，盖字会弄乱旁边几行。先把页面转正再改就正常。
 - “查找和替换”跳过扫描文字，并在结果里说明，不会改它。
 - 只从同一页借字。同一处反复修改时补丁图一层层叠加，文件会慢慢变大。
 - 同时改了字号、颜色等样式时，走盖纸色的老办法。
