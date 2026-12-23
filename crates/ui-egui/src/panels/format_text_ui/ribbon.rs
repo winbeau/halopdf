@@ -9,7 +9,7 @@ use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings
 use craft::text::ui::character::COLOR_KEY;
 use craft::theme::Srgba;
 use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
-use craft::ui::contract::{Bind, Entry, Gap, MemoProps, PopupKind, Props, Show as _, TooltipSpec, Trigger, clicked};
+use craft::ui::contract::{Bind, Entry, Gap, MemoProps, PopupKind, Props, Show as _, ShowContainer as _, TooltipSpec, Trigger, clicked};
 use craft::ui::layout_components::Row;
 use craft::ui::menu::Menu;
 use craft::ui::pickers::ComboBox;

@@ -335,9 +335,9 @@ fn letters_lose_all_of_their_format_and_the_page_is_as_it_was() {
             now.save(&format!("cleared-{maker:?}-{whole}"));
             assert_eq!(far(&now, &was), 0, "{case}: the page is as it was");
         }
-        // Outside the selection the format stays.
+        // Outside the selection the format stays: letters of both sizes have none in common.
         let (half, _, _) = clear(&styled, "两位", false);
-        assert_eq!((format(&half, 0, "两位").size, format(&half, 0, "委员").size), (Some(14.0), Some(21.0)), "{maker:?}");
+        assert_eq!((format(&half, 0, "两位").size, format(&half, 0, "两位委").size), (Some(14.0), None), "{maker:?}");
     }
 }
 

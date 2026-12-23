@@ -1,7 +1,7 @@
 //! The part of the Edit a PDF pane for the text being formatted: what the ribbon has no room for, typed as numbers. The font,
 //! the size, the colour, bold and the like, and the alignment are the ribbon's alone ([`super::ribbon`]).
 
-use craft::ui::contract::{Bind, FieldLayout, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
 use craft::ui::form::Field;
 use craft::ui::runtime::env::UnitKind;
 use craft::ui::sections::Section;
