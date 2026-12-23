@@ -505,3 +505,36 @@ fn a_paragraph_justified_with_a_longer_word_fills_its_rows() {
         assert!(full.len() == 3 && full.iter().all(|end| (end - full[0]).abs() < 1.0) && *last < full[0] - 20.0, "{writer:?}: {ends:?}");
     }
 }
+
+/// A centred heading with no room for its words goes on in a row below, both with their middle where its
+/// middle was, and its letters are as they were, kerning and all.
+#[test]
+fn a_centred_heading_without_room_goes_on_below_around_its_middle() {
+    const HEADING: &str = "Two Wyatts, Tara";
+    let more = " and some of the others on the committee who had asked for more time";
+    for writer in WRITERS {
+        let left = 300.0 - 0.5 * advance(HEADING, 0.0);
+        let chars = [HEADING, more].concat();
+        // The page moves its content instead of its text, which starts at 60.
+        let turned = format!("1 0 0 1 {} 0", left - 60.0);
+        let show = |rows: &[&str], left: f64| Page { chars: &chars, turned: &format!("1 0 0 1 {} 0", left - 60.0), ..Page::new(writer) }.show(rows);
+        let page = Page { chars: &chars, turned: &turned, ..Page::new(writer) }.show(&[HEADING]);
+        let (saved, told, text) = edited(page, HEADING, &chars);
+        assert_eq!((told, text.as_str()), (None, chars.as_str()), "{writer:?}");
+        let doc = Document::open(Arc::new(saved.clone())).unwrap();
+        let lines = halopdf_edit::text_lines(&doc, 0).unwrap();
+        assert_eq!(lines.len(), 2, "{writer:?}: {lines:?}");
+        let is = Print::of(saved);
+        for (row, line) in lines.iter().enumerate() {
+            let text = line.text.trim_end();
+            let own = 300.0 - 0.5 * advance(text, 0.0);
+            assert!((line.ink.first().unwrap()[0] - own).abs() < 0.01, "{writer:?}: {text:?} starts at {:?}, not {own}", line.ink);
+            assert!(own > 35.0, "{text:?} is inside the margins");
+            // As the row alone is printed there.
+            let alone = Print::of(show(&[text], own));
+            let (a, b) = (is.part((10.0, 590.0, row as f64 * 1.2 * SIZE / LEADING), UPRIGHT), alone.part((10.0, 590.0, 0.0), UPRIGHT));
+            // A row put in below a single one is 1.2 times the size down: whole pixels here.
+            assert!(apart(&a, &b) < 0.02, "{writer:?}: {text:?} is {} of its ink from the row alone", apart(&a, &b));
+        }
+    }
+}

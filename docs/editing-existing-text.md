@@ -34,7 +34,7 @@ difference. A row that gets too long narrows its word gaps, those after the chan
 neighbours end unevenly may stick out by one letter size; else its last words go to a row of their
 own, and the rows below move down as they are. A row that gets shorter in a justified paragraph ends
 earlier rather than being spread again. Where that can't be done (another number of rows, right-to-left
-or contextual scripts, a background painted between the rows, a centred row that has to wrap), the
+or contextual scripts, a background painted between the rows), the
 paragraph is laid out again: rows an edit doesn't reach keep their original operators, and the others
 are set from their characters, without the original kerning. So they are, too, when formatting a
 selection or the whole paragraph, or changing its width or position.

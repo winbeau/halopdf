@@ -328,10 +328,10 @@ pub(in crate::text) fn rewrite_in_place(
         let em = shows.iter().map(|s| s.shown.state.size * s.shown.state.scale * s.unit).fold(0.0, f64::max);
         let first = changes.first().map_or(0, |c| c.gone.start);
         if !fit(&mut items, &glyphs, first, em, &room)? {
-            if room.centred {
-                return None;
-            }
-            wrap(&mut items, &breaks(new), em, &room, steps.start_below(r), rooms.even)?;
+            let ink = || glyphs.iter().filter(|g| !g.blank);
+            let middle = room.centred.then(|| Some(0.5 * (ink().next()?.from + ink().next_back()?.to)));
+            let start = middle.map_or(Some(steps.start_below(r)), |_| Some(room.start))?;
+            wrap(&mut items, &breaks(new), em, &room, start, middle.flatten(), rooms.even)?;
         }
         write_row((&items, &breaks(new)), &glyphs, &shows, &ops, &by_op, (&steps, added), &mut edits)?;
         added += items.last().map_or(0, |i| i.row);
@@ -653,9 +653,14 @@ fn breaks(text: &[char]) -> Vec<(usize, usize)> {
 }
 
 /// Take what the row has no room for to rows of its own below it, which start at `start`; in an even
-/// column (`even`) the rows it leaves are spread to the edge. `None` when a word is wider than the
-/// column.
-fn wrap(items: &mut Vec<Item>, breaks: &[(usize, usize)], em: f64, room: &Room, start: f64, even: bool) -> Option<()> {
+/// column (`even`) the rows it leaves are spread to the edge, and centred ones each get their middle at
+/// `middle`. `None` when a word is wider than the column.
+fn wrap(items: &mut Vec<Item>, breaks: &[(usize, usize)], em: f64, room: &Room, start: f64, middle: Option<f64>, even: bool) -> Option<()> {
+    if middle.is_some() {
+        // As long as the widest row may be, wherever its middle then is.
+        let by = start - items.iter().find(|i| !i.blank)?.from;
+        items.iter_mut().for_each(|item| (item.from, item.to) = (item.from + by, item.to + by));
+    }
     let edge = room.end + 0.5;
     let mut ends: Vec<usize> = breaks.iter().map(|(c, _)| items.partition_point(|item| item.at < *c)).collect();
     ends.push(items.len());
@@ -680,7 +685,14 @@ fn wrap(items: &mut Vec<Item>, breaks: &[(usize, usize)], em: f64, room: &Room, 
         let i = index.next().unwrap_or(0);
         item.row >= row || last.get(item.row).is_none_or(|last| i <= *last)
     });
-    if even {
+    if let Some(middle) = middle {
+        for r in 0..=row {
+            let mut ink = items.iter().filter(|item| item.row == r && !item.blank);
+            let first = ink.next()?;
+            let by = middle - 0.5 * (first.from + ink.next_back().unwrap_or(first).to);
+            items.iter_mut().filter(|item| item.row == r).for_each(|item| (item.from, item.to) = (item.from + by, item.to + by));
+        }
+    } else if even {
         let gaps = word_gaps(items, em);
         let spread = |r: usize| {
             let own: Vec<usize> = gaps.iter().filter(|(i, _)| items.get(*i).is_some_and(|item| item.row == r)).map(|(i, _)| *i).collect();
