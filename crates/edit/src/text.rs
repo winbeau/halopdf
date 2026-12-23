@@ -47,6 +47,7 @@ mod format;
 pub mod forms;
 mod interp;
 mod lines;
+mod restyle;
 mod rewrite;
 mod scan_patches;
 mod scanned;
@@ -81,6 +82,11 @@ pub(crate) use lines::{
 };
 pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_lines_with_blank_clips, text_lines};
 use lines::{page_dict, word_lines};
+pub use restyle::{
+    FontSource, FormatNote, LetterFonts, ParagraphPaint, Place, Reformatted, TextPaint, added_paint, clear_format, clears, paint_text, painted_added,
+    paints, text_paint,
+};
+use restyle::{Given, Lent};
 pub use rewrite::{LineEdit, replace_line, rewrite_block};
 use rewrite::{coincident_ops, rewrite_block_from};
 #[cfg(test)]

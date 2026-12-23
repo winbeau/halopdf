@@ -27,6 +27,8 @@ pub(super) struct Emphasis {
     pub(super) refitted: HashSet<usize>,
     /// Whether only the fonts of the page are looked through.
     pub(super) on_page: bool,
+    /// Letters that were to lose their bold or italic kept it, in their own font.
+    pub(super) kept: bool,
 }
 
 /// `line`, the first of paragraph `block`, as `text` in it is set all bold or not and italic or not. The font it is in then
@@ -42,7 +44,7 @@ pub(in crate::text) fn emphasised(
     let (_, mut metrics) = page_font_metrics(doc, &resources, block, lines);
     let mut out = Emphasis { on_page: true, ..Emphasis::default() };
     let mut run = [line.clone()];
-    FontResolver::new(doc, fonts, &mut metrics).emphasise(&mut run, (0, wanted), text, &mut out);
+    FontResolver::new(doc, fonts, &mut metrics).emphasise(&mut run, (0, wanted), text, None, &mut out);
     let [run] = run;
     run
 }
@@ -107,8 +109,16 @@ impl FontResolver<'_> {
     }
 
     /// Makes run `index` of `lines`, which `text` is set as, bold or not and italic or not as `wanted`. The runs it
-    /// can't do that for take the standard font that is the most like theirs.
-    pub(super) fn emphasise(&mut self, lines: &mut [TextLine], (index, wanted): (usize, Style), text: &str, out: &mut Emphasis) {
+    /// can't do that for take the standard font that is the most like theirs, or stay as they are on the page when that is
+    /// given, as `own`.
+    pub(super) fn emphasise(
+        &mut self,
+        lines: &mut [TextLine],
+        (index, wanted): (usize, Style),
+        text: &str,
+        own: Option<&TextLine>,
+        out: &mut Emphasis,
+    ) {
         let Some(line) = lines.get_mut(index) else { return };
         // Without what an edit, or another program, did for it before.
         let had = line.outline();
@@ -131,6 +141,12 @@ impl FontResolver<'_> {
             // Letters drawn bold for the page, whose plain ones are gone from it: looked for anew, as when they were typed.
             (line.base_font, line.font, line.face) = (weighted_name(&line.base_font, false), String::new(), None);
             out.refitted.insert(index);
+            return;
+        }
+        if let Some(own) = own.filter(|_| found.is_none() && !self.is_standard(line)) {
+            out.kept |= (own.bold && !wanted.0) || (own.italic && !wanted.1);
+            line.lettered_like(own);
+            out.refitted.remove(&index);
             return;
         }
         let Some((style, font)) = found else {

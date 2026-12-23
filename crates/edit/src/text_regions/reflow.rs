@@ -208,7 +208,7 @@ pub(in crate::text) fn changes_widths(style: &BlockStyle) -> bool {
 
 pub(super) fn changes_letters(range: &super::RangeStyle) -> bool {
     let set = range.size.is_some() || range.char_spacing.is_some() || range.scale.is_some() || range.resource.is_some();
-    set || range.family.is_some() || range.bold.is_some() || range.italic.is_some()
+    set || range.family.is_some() || range.bold.is_some() || range.italic.is_some() || !range.fonts.is_empty()
 }
 
 /// A draft with some of its line breaks gone.
