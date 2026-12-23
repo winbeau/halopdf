@@ -1,7 +1,9 @@
 //! The part of the Edit a PDF pane for the text being formatted: what the ribbon has no room for, typed as numbers. The font,
 //! the size, the colour, bold and the like, and the alignment are the ribbon's alone ([`super::ribbon`]).
 
-use craft::ui::contract::{Bind, Show as _, ShowContainer as _};
+use craft::behavior::Proposal;
+use craft::ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
+use craft::ui::display::Text;
 use craft::ui::form::{Field, FieldGroup};
 use craft::ui::runtime::env::UnitKind;
 use craft::ui::sections::Section;
@@ -71,19 +73,30 @@ fn rows(target: &Target, format: &Format) -> Vec<Row> {
     ]
 }
 
+/// What the colon after a name and the gap before its number take, in points.
+const BESIDE_ROOM: f32 = 16.0;
+
+/// The field of `row`.
+fn number(row: &Row) -> NumberField<'static> {
+    let field = NumberField::new(row.name, Bind::given(row.value)).range(row.range.clone()).step(row.step).automatic(row.automatic);
+    let field = field.steppers(true).max_decimals(2);
+    if let Some(unit) = row.unit { field.unit_kind(unit) } else { field }
+}
+
 /// The section for `target`, and what is typed in it applied: one undoable change for each number.
 pub(crate) fn section(app: &mut HaloPdfApp, ui: &mut Ui, target: &Target, format: &Format) {
     let mut picked = None;
     Section::fixed(tl!("Spacing and scale").to_string()).show(ui, |ui, _| {
-        // The names before the numbers, and above them where the pane is too narrow for both.
+        let rows = rows(target, format);
+        // All names before the numbers, or all above them where the pane is too narrow for the longest name and its number.
+        let ideal = |size: egui::Vec2| size.x;
+        let name = rows.iter().map(|row| ideal(Text::new(row.name).measure_in(ui, Proposal::Ideal))).fold(0.0, f32::max);
+        let number = rows.iter().map(|row| ideal(number(row).measure_in(ui, Proposal::Ideal))).fold(0.0, f32::max);
+        let beside = name + number + BESIDE_ROOM <= ui.available_width();
         FieldGroup::new(tl!("Spacing and scale")).show(ui, |ui, _| {
-            for row in rows(target, format) {
-                let field = Field::new(row.name).show(ui, |ui, _| {
-                    let field = NumberField::new(row.name, Bind::given(row.value)).range(row.range.clone()).step(row.step).automatic(row.automatic);
-                    let field = field.steppers(true).max_decimals(2);
-                    let field = if let Some(unit) = row.unit { field.unit_kind(unit) } else { field };
-                    field.show(ui).edit.events.committed().copied()
-                });
+            for row in rows {
+                let field = Field::new(row.name).layout(if beside { FieldLayout::Beside } else { FieldLayout::Above });
+                let field = field.show(ui, |ui, _| number(&row).show(ui).edit.events.committed().copied());
                 if let Some(typed) = field.inner.flatten() {
                     let value = typed.or(row.automatic.then_some(0.0));
                     picked = value.filter(|value| row.value.unwrap_or(0.0) != *value).map(row.pick).or(picked.take());

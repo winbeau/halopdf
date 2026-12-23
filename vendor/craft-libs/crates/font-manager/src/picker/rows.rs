@@ -395,7 +395,8 @@ fn row_text(at: &impl FacesCx, catalog: &Arc<Catalog>, infos: &FamilyInfos, fami
 fn host_line<'r>(row: &'r HostFontRow, checked: bool, cells: &[(ColumnKey, egui::Rect)], size: ThumbSize, sample: Sample) -> ListRow<'r> {
     match &row.kind {
         HostFontKind::Notice => ListRow::new(row.name.clone()).depth(0).enabled(false),
-        HostFontKind::Action => ListRow::new(row.name.clone()).cells(cells).option().depth(0),
+        // Set in like the names, not like a heading.
+        HostFontKind::Action => ListRow::new(row.name.clone()).cells(cells).option().depth(0).check(false),
         HostFontKind::Face(face) => {
             let line = ListRow::new(row.name.clone()).cells(cells).option().depth(0).check(checked);
             match face.as_ref().filter(|_| size != ThumbSize::None) {
@@ -577,6 +578,7 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
                         .rows_stamp(stamp.finish())
                         .show_items(ui, &source, &mut |_, item| match &slots[item.at] {
                             Slot::Gap(_) => ListRow::separator(),
+                            Slot::HostHeading { name, .. } if names_in_face => ListRow::new(name.clone()).section_heading(),
                             Slot::HostHeading { name, .. } => ListRow::new(name.clone()).heading(),
                             Slot::Host { row, .. } => {
                                 let line = host_line(row, current == Some(item.at), item.cells(), size, sample_size);

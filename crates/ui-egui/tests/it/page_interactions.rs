@@ -167,9 +167,17 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
         let (section, at) = edge(&h);
         let pane = egui::Rect::from_x_y_ranges(section.left() - 20.0..=at.x, section.top() - 2.0..=860.0);
         widths.push(pane.width());
-        for name in names {
-            let field = h.get_by_role_and_label(Role::SpinButton, name).rect();
-            assert!(field.width() >= 48.0, "{name} is {} wide in a pane of {}", field.width(), pane.width());
+        let fields = names.map(|name| h.get_by_role_and_label(Role::SpinButton, name).rect());
+        for (name, field) in names.iter().zip(&fields) {
+            assert!(field.width() >= 48.0 && field.height() >= 20.0, "{name} is {field:?} in a pane of {}", pane.width());
+        }
+        // One below another, each with its name, and none over the next one or its name.
+        for (at, pair) in fields.windows(2).enumerate() {
+            let next = names[at + 1];
+            let label = h.query_all_by_label_contains(next).filter(|n| n.role() == Role::Label && n.rect().left() < pane.right());
+            let label = label.map(|n| n.rect()).find(|r| r.top() >= section.top()).unwrap_or(pair[1]);
+            assert!(pair[0].bottom() <= pair[1].top() + 0.5, "{} is over {next}: {pair:?}", names[at]);
+            assert!(!pair[0].shrink(1.0).intersects(label), "{} is over the name {next}: {:?} {label:?}", names[at], pair[0]);
         }
         // Nothing of the pane is cut off by its edge.
         let over: Vec<_> = h
