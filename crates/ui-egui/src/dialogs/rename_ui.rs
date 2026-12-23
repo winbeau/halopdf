@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use craft::ui::contract::{Bind, Show as _};
+use craft::ui::contract::Bind;
 use craft::ui::dialog::dialog_id;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use halopdf_engine::{DocId, RenameError};

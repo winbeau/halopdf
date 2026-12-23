@@ -2,7 +2,7 @@
 //! holds. HaloPDF runs none of them.
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection};
-use craft::ui::contract::{Bind, CollectionEvent, Pad, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use craft::ui::contract::{Bind, CollectionEvent, Pad, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
 use craft::ui::dialog::{Dialog, dialog_card};
 use craft::ui::display::{Shade, Text};
 use craft::ui::form::Field;

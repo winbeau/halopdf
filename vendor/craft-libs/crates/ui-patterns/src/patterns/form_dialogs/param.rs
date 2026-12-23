@@ -5,7 +5,7 @@
 mod parse;
 
 use super::fields::{DialogFields, FieldValue};
-use crate::contract::{Politeness, Props as _, Show as _};
+use crate::contract::{Politeness, Show as _};
 use crate::display::{Shade, Text};
 use crate::notices::{Notice, NoticeLayout};
 use crate::patterns::blend_keys::BlendKeyEntry;

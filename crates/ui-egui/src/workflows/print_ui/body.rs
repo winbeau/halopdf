@@ -10,13 +10,13 @@
 use craft::print::ui::{PrintSection, SectionPlace};
 use craft::theme::variant::Tone;
 use craft_ui::buttons::Button;
-use craft_ui::contract::{Bind, Politeness, Props as _, Show as _, ShowContainer as _, clicked};
-use craft_ui::display::{Shade, Text};
+use craft_ui::contract::{Bind, Outcome as _, Politeness, Props as _, Remember as _, Show as _, ShowContainer as _, clicked};
+use craft_ui::display::Text;
 use craft_ui::layout_components::Row;
 use craft_ui::notices::{Notice, NoticeLayout};
 use craft_ui::patterns::form_dialogs::{DialogFields, Param, ParamKind};
 use craft_ui::runtime::env::{Label, UnitKind};
-use craft_ui::style::TypeRole;
+use craft_ui::runtime::focus::{self, FocusTarget};
 use craft_ui::text::{NumberField, TextField};
 use halopdf_engine::print::{self, Binding, BookletSubset, Content, Orientation, PageOrder, SizeMode, Subset, spool};
 
@@ -271,8 +271,12 @@ fn preset_name_row(d: &PrintDraft) -> Param {
     Param::custom("preset_name", lbl(tl!("Preset name")), move |ui, fields, cx| {
         let mut name = fields.text("preset_name").unwrap_or_default().to_owned();
         let mut asked = None;
-        let shown = Row::new().show(ui, |ui, _| {
+        let shown = Row::new().show(ui, |ui, cx| {
             let field = TextField::new(lbl(tl!("Preset name")), Bind::bound(&mut name)).limit(MAX_NAME_CHARS).submits().show(ui);
+            // The row comes up to be typed into.
+            if cx.appeared() {
+                focus::request(ui.ctx(), FocusTarget::Id(field.response().id));
+            }
             if field.submitted && ready {
                 asked = Some("preset.add");
             }

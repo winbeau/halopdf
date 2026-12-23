@@ -8,7 +8,7 @@ use craft::docpath::names::{CopyNumbering, unique_file_name};
 use craft::host::queue::Priority;
 use craft::host::{Files, PickRequest, Picked, WriteIntent};
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Entry, Gap, RowAlign, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, Gap, Props as _, RowAlign, Show as _, ShowContainer as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
 use craft::ui::display::{Shade, Text};
 use craft::ui::form::Field;

@@ -11,7 +11,7 @@ use craft::host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
 use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
 use craft::pages::{PageRange, PageScope, Subset};
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Show as _, ShowContainer as _, clicked};
+use craft::ui::contract::{Props as _, Show as _, ShowContainer as _, clicked};
 use craft::ui::dialog::{DialogResult, dialog_id};
 use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{

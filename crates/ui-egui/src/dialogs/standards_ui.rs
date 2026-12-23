@@ -3,7 +3,7 @@
 
 use craft::ui::buttons::Button;
 use craft::ui::choice::{Radio, RadioGroup};
-use craft::ui::contract::{Bind, Gap, Show as _, ShowCollection as _, ShowContainer as _, WordSetCx as _};
+use craft::ui::contract::{Bind, Gap, Props as _, Show as _, ShowCollection as _, ShowContainer as _, WordSetCx as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::display::{Shade, Text};
 use craft::ui::form::Field;

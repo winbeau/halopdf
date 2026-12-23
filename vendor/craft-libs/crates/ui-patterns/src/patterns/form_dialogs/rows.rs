@@ -614,10 +614,10 @@ impl<'p> Pass<'p> {
             return;
         }
         let layout = self.sliders;
-        let short = options.short_slider();
+        let (short, document) = (options.short_slider(), self.document);
         let mut show = |ui: &mut Ui| {
             let mut slider = SliderField::new(line.name.clone(), Bind::given(value), range.clone()).scale(scale).layout(layout);
-            if self.document {
+            if document {
                 slider = slider.field_length(true).field_sizing(Sizing::Content);
             } else if short {
                 slider = slider.short(true).field_sizing(Sizing::Content);
@@ -644,7 +644,7 @@ impl<'p> Pass<'p> {
         match layout {
             SliderFieldLayout::Stacked => show(ui),
             // A short row is as wide as its content, as a row in a shared line is.
-            _ if short || self.document => Line { compact: true, name: line.name.clone(), ..*line }.show(ui, show),
+            _ if short || document => Line { compact: true, name: line.name.clone(), ..*line }.show(ui, show),
             _ => line.show(ui, show),
         }
     }

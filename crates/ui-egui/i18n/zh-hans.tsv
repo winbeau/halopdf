@@ -284,7 +284,6 @@ ribbon tab	Review	审阅
 	You are about to apply {n} redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 {n} 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
 	{n} match(es) marked for redaction.	已标记 {n} 处匹配，等待涂黑。
 
-# The dialogs, panels and menus the tabs open.
 # Protect Using Password.
 	Requires user to enter a password for:	密码用于：
 	The password is made only of characters that passwords ignore, such as soft hyphens.	密码里只有会被忽略的字符，例如软连字符。
@@ -332,6 +331,7 @@ font	Embedded	已嵌入
 	{n} item discarded	已丢弃 {n} 项
 	{n} items discarded	已丢弃 {n} 项
 
+# The dialogs, panels and menus the tabs open.
 	Only text fields and check boxes with one export value can be copied into a grid	只有文本字段和只有一个导出值的复选框可以复制成网格
 	Select one field to copy it into a grid	请选择一个字段，再复制成网格
 	A run numbers at most {n} files.	一次最多给 {n} 个文件编号。
@@ -1426,7 +1426,6 @@ preferences	Saving	保存
 	Visible area horizontal position	可见区域的水平位置
 	Visible area vertical position	可见区域的垂直位置
 	Watermark text	水印文字
-	of {count}	共 {count}
 	set in Print Settings…	在“打印设置…”里设定
 	{app} Help	{app} 帮助
 	{app} keeps retrying; until a save succeeds, preference changes are lost when it closes.	{app} 会继续重试；保存成功之前，关闭应用会丢失对首选项的更改。

@@ -13,7 +13,7 @@ use super::preview::{PagerStep, PaneOverlay, PanePager, PreviewPane, PreviewStat
 use super::rows::{ParamRows, ParamRowsOutput};
 
 use crate::contract::{
-    Bind, BodyCx, CanvasGesture, CollectionEvent, Entry, Gap, NoValue, Outcome, Pages, Remember as _, Sampler as _, SaveKey, Show as _,
+    Bind, BodyCx, CanvasGesture, CollectionEvent, Entry, Gap, NoValue, Outcome, Pages, Props as _, Remember as _, Sampler as _, SaveKey, Show as _,
     ShowCollection as _, ShowContainer as _,
 };
 
