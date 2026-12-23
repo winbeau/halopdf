@@ -75,7 +75,7 @@ fn a_font_without_a_bold_draws_its_letters_heavier_and_back() {
         assert_eq!((places(&bold), fonts(&bold)), (places(&doc), fonts(&doc)), "{maker:?}: the letters are as wide, in the font they were in");
         let is = Drawn::of(saved(&bold));
         is.save(&format!("bold-{maker:?}"));
-        assert_eq!(letters_lost(&was.ink, &is.ink), Vec::<String>::new(), "{maker:?}");
+        assert_eq!(letters_lost(&was.ink, &is.ink), "", "{maker:?}");
         // Four of the letters have their edges moved out by a sixtieth of an em: more ink, all around what there was.
         let gone = was.pixels.iter().zip(&is.pixels).filter(|(a, b)| a[0] < 60 && b[0] > 120).count();
         let more = ink(&is) - ink(&was);

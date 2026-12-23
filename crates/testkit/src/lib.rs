@@ -136,18 +136,23 @@ pub fn stream_obj(dict: &str, data: impl AsRef<[u8]>) -> Vec<u8> {
 }
 
 /// How much of its box each letter of a drawn page fills with ink, by letter: what [`letters_lost`] compares.
-pub type Ink = BTreeMap<String, Vec<f64>>;
+pub type Ink = BTreeMap<char, Vec<f64>>;
 
 /// How much ink there is where a page says its letters are. Taking the text out of a page can't tell this: a letter a clip
 /// cuts off is still in it.
 ///
 /// `rgba` is the page as drawn, `width` pixels wide; `letters` are the text and the box (pixels, y down) of each of its
-/// glyphs. Marks and spaces are left out: a comma's ink is a speck in a corner of its box.
-pub fn letters_ink<'a>(rgba: &[u8], width: usize, letters: impl IntoIterator<Item = (&'a str, [f64; 4])>) -> Ink {
+/// glyphs, of which one can be several letters, as `ffi` is. Marks and spaces are left out: a comma's ink is a speck in a
+/// corner of its box.
+pub fn letters_ink<'a>(rgba: &[u8], width: usize, glyphs: impl IntoIterator<Item = (&'a str, [f64; 4])>) -> Ink {
     let mut ink = Ink::new();
     let rows = rgba.len().checked_div(width.saturating_mul(4)).unwrap_or(0);
     let whole = |v: f64, most: usize| if v.is_finite() { (v.max(0.0) as usize).min(most) } else { 0 };
-    for (text, [x0, y0, x1, y1]) in letters.into_iter().filter(|(text, _)| text.chars().any(char::is_alphanumeric)) {
+    let letters = glyphs.into_iter().flat_map(|(text, [x0, y0, x1, y1])| {
+        let each = (x1 - x0) / text.chars().count().max(1) as f64;
+        text.chars().enumerate().map(move |(i, c)| (c, [x0 + each * i as f64, y0, x0 + each * (i as f64 + 1.0), y1]))
+    });
+    for (letter, [x0, y0, x1, y1]) in letters.filter(|(c, _)| c.is_alphanumeric()) {
         // The edges of the box may have a neighbour's ink in them.
         let inset = 0.15 * (x1 - x0);
         let mut light = Vec::new();
@@ -155,28 +160,28 @@ pub fn letters_ink<'a>(rgba: &[u8], width: usize, letters: impl IntoIterator<Ite
             for x in whole(x0 + inset, width)..whole((x1 - inset).ceil(), width) {
                 let at = y.saturating_mul(width).saturating_add(x).saturating_mul(4);
                 if let Some([r, g, b]) = rgba.get(at..at.saturating_add(3)) {
-                    light.push(0.3 * f64::from(*r) + 0.59 * f64::from(*g) + 0.11 * f64::from(*b));
+                    light.push((0.3 * f64::from(*r) + 0.59 * f64::from(*g) + 0.11 * f64::from(*b)) / 255.0);
                 }
             }
         }
         light.sort_by(f64::total_cmp);
-        // Most of the box is what the letter is on.
+        // Most of the box is what the letter is on. A thin stroke is as much ink whether it is one dark column or two grey ones.
         let paper = light.get(light.len() / 2).copied().unwrap_or(0.0);
-        let inked = light.iter().filter(|v| (**v - paper).abs() > 60.0).count();
-        ink.entry(text.to_owned()).or_default().push(inked as f64 / light.len().max(1) as f64);
+        let inked = light.iter().map(|v| (v - paper).abs()).sum::<f64>() / light.len().max(1) as f64;
+        ink.entry(letter).or_default().push(if inked > 0.01 { inked } else { 0.0 });
     }
     ink
 }
 
 /// The letters `before` shows and `after` doesn't, each as often as it is missing: a letter with less than half the ink it
 /// had is cut off. A page whose letters only changed their format has lost none.
-pub fn letters_lost(before: &Ink, after: &Ink) -> Vec<String> {
-    let mut lost = Vec::new();
+pub fn letters_lost(before: &Ink, after: &Ink) -> String {
+    let mut lost = String::new();
     for (letter, had) in before {
         let most = had.iter().copied().fold(0.0, f64::max);
         let showing = |all: &[f64]| all.iter().filter(|ink| **ink > 0.0 && **ink >= 0.5 * most).count();
         let left = after.get(letter).map_or(0, |has| showing(has));
-        lost.extend(std::iter::repeat_n(letter.clone(), showing(had).saturating_sub(left)));
+        lost.extend(std::iter::repeat_n(*letter, showing(had).saturating_sub(left)));
     }
     lost
 }
@@ -468,12 +473,15 @@ mod tests {
     fn a_letter_that_is_gone_or_cut_off_is_lost() {
         for paper in [255, 0] {
             let whole = drawn(paper, 10);
-            assert_eq!(whole.keys().map(String::as_str).collect::<Vec<_>>(), ["a", "字"], "marks aren't looked at");
+            assert_eq!(whole.keys().collect::<String>(), "a字", "marks aren't looked at");
             assert!(letters_lost(&whole, &drawn(paper, 6)).is_empty(), "a little less ink is another font");
-            assert_eq!(letters_lost(&whole, &drawn(paper, 4)), ["字"], "cut off");
-            assert_eq!(letters_lost(&whole, &drawn(paper, 0)), ["字"], "gone");
+            assert_eq!(letters_lost(&whole, &drawn(paper, 4)), "字", "cut off");
+            assert_eq!(letters_lost(&whole, &drawn(paper, 0)), "字", "gone");
             assert!(letters_lost(&drawn(paper, 0), &whole).is_empty(), "one that didn't show before isn't lost");
         }
-        assert_eq!(letters_lost(&drawn(255, 10), &Ink::new()), ["a", "字"]);
+        assert_eq!(letters_lost(&drawn(255, 10), &Ink::new()), "a字");
+        // Two letters in one glyph are each of them, and count as they do apart.
+        let one = letters_ink(&[255; 20 * 10 * 4], 20, [("fi", [0.0, 0.0, 20.0, 10.0])]);
+        assert_eq!(one.keys().collect::<String>(), "fi");
     }
 }

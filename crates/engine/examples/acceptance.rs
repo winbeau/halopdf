@@ -456,9 +456,7 @@ impl Run {
             let touched: Vec<[f64; 4]> = after.iter().map(|now| now.rect).filter(over).chain([b.rect]).collect();
             let looks = looked.ok().and_then(|was| changed_elsewhere(&s, id, page, &was, &touched));
             let hidden = match (was, ink(&s, id, page)) {
-                (Ok(was), Ok(now)) => {
-                    Some(letters_lost(&was, &now)).filter(|lost| !lost.is_empty()).map(|lost| format!("no longer show: {}", lost.concat()))
-                }
+                (Ok(was), Ok(now)) => Some(letters_lost(&was, &now)).filter(|lost| !lost.is_empty()).map(|lost| format!("no longer show: {lost}")),
                 (was, now) => was.err().or(now.err()),
             };
             let wrong: Vec<String> = difference(&before, &text(&s, id, page)).into_iter().chain(hidden).chain(looks).collect();

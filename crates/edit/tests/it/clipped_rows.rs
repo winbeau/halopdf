@@ -207,10 +207,10 @@ pub(super) fn saved(doc: &Document) -> Vec<u8> {
 }
 
 /// The letters of the page before that don't show after the change, and those typed that don't.
-fn lost(was: &Drawn, is: &Drawn, typed: &str) -> Vec<String> {
+fn lost(was: &Drawn, is: &Drawn, typed: &str) -> String {
     let mut want = was.ink.clone();
     for c in typed.chars().filter(|c| c.is_alphanumeric()) {
-        let ink = want.get_mut(&c.to_string()).unwrap_or_else(|| panic!("{c} is on the page"));
+        let ink = want.get_mut(&c).unwrap_or_else(|| panic!("{c} is on the page"));
         ink.push(ink[0]);
     }
     letters_lost(&want, &is.ink)
@@ -290,7 +290,7 @@ fn losses(case: &str, bytes: &[u8]) -> BTreeMap<&'static str, String> {
         is.save(&format!("{case}-{}", name.replace(' ', "-")));
         let lost = lost(&was, &is, typed);
         if !lost.is_empty() {
-            out.insert(name, lost.concat());
+            out.insert(name, lost);
         }
         assert_eq!(is.changed(&was, TOP + 50.0, 780.0), 0, "{case}, {name}: the heading");
         assert_eq!(is.changed(&was, 0.0, TOP - 280.0), 0, "{case}, {name}: the row below");
@@ -381,7 +381,7 @@ fn turned_rows_in_clips_leave_them_too() {
         rewrite_block(&mut doc, 0, index, Some(&draft), &style).unwrap_or_else(|e| panic!("{name}: {e}"));
         let is = Drawn::of(saved(&doc));
         is.save(&format!("turned-{name}"));
-        assert_eq!(lost(&was, &is, typed), Vec::<String>::new(), "{name}");
+        assert_eq!(lost(&was, &is, typed), "", "{name}");
     }
 }
 
@@ -411,7 +411,7 @@ fn what_is_drawn_after_the_text_is_as_it_was() {
         rewrite_block(&mut doc, 0, index, Some(&draft), &style).unwrap_or_else(|e| panic!("{name}: {e}"));
         let is = Drawn::of(saved(&doc));
         is.save(&format!("after-{}", name.replace(' ', "-")));
-        assert_eq!(lost(&was, &is, typed), Vec::<String>::new(), "{name}");
+        assert_eq!(lost(&was, &is, typed), "", "{name}");
         // This one is wider than the paragraph was, and reaches the other things.
         if name != "all larger" {
             let changed = right(&was).iter().zip(right(&is)).filter(|(a, b)| **a != *b).count();
@@ -464,7 +464,7 @@ fn a_clip_that_cuts_letters_off_stays() {
                 Err(why) => assert!(refused.contains(&name) && why == NO_ROOM, "{case}, {name}: {why}"),
                 Ok(is) => {
                     assert!(!refused.contains(&name), "{case}, {name} is refused");
-                    assert_eq!(lost(&was, &is, ""), Vec::<String>::new(), "{case}, {name}");
+                    assert_eq!(lost(&was, &is, ""), "", "{case}, {name}");
                 }
             }
         }
@@ -482,7 +482,7 @@ fn a_clip_of_the_whole_page_is_kept_to() {
     let mut told = BTreeMap::new();
     for (name, draft, style, typed) in changes(&block.editor_text, &block.reflow_text.replace('\n', ""), "F2") {
         match tried(&bytes, |doc| rewrite_block(doc, 0, index, Some(&draft), &style).map(drop).map_err(|e| e.to_string())) {
-            Ok(is) => assert_eq!(lost(&was, &is, typed), Vec::<String>::new(), "{name}"),
+            Ok(is) => assert_eq!(lost(&was, &is, typed), "", "{name}"),
             Err(why) => {
                 told.insert(name, why);
             }
@@ -503,14 +503,14 @@ fn a_longer_line_and_paragraphs_moved_together_show_whole() {
     let typed = "委员会在星期一开会读完了年度报告的全部内容";
     let is = tried(&bytes, |doc| replace_line(doc, 0, last, &format!("{}{typed}", ROWS[2])).map(drop).map_err(|e| e.to_string())).unwrap();
     is.save("line");
-    assert_eq!(lost(&was, &is, typed), Vec::<String>::new());
+    assert_eq!(lost(&was, &is, typed), "");
 
     let doc = open(bytes.clone());
     let index = paragraph(&doc);
     let targets = [index, index + 1].map(|index| ObjectTarget { kind: ObjectKind::Text, index });
     let is = tried(&bytes, |doc| move_objects(doc, 0, &targets, [30.0, -45.0]).map(drop).map_err(|e| e.to_string())).unwrap();
     is.save("moved");
-    assert_eq!(lost(&was, &is, ""), Vec::<String>::new());
+    assert_eq!(lost(&was, &is, ""), "");
     // Where the letters are is where they were, moved.
     let place = |d: &Drawn| d.letters.iter().find(|(text, _)| text == "清").unwrap().1;
     let (a, b) = (place(&was), place(&is));
