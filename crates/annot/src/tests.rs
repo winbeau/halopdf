@@ -6094,7 +6094,7 @@ fn a_chinese_stamp_carries_its_glyphs() {
     assert!(StampKind::Approved.size_in(StampWords::Chinese).0 < StampKind::Approved.size().0);
     let first = look(&doc);
     // Restyled it is drawn again, in the same words.
-    set_style(&mut doc, 0, index, &StyleChange { color: Some([0.0, 0.0, 1.0]), ..StyleChange::default() }, &meta("again")).unwrap();
+    set_style(&mut doc, 0, index, StyleChange { color: Some([0.0, 0.0, 1.0]), ..StyleChange::default() }, &meta("again")).unwrap();
     let again = look(&doc);
     assert_eq!(first.matches(" Tj").count(), again.matches(" Tj").count());
     assert_ne!(first, again, "in another colour");

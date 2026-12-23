@@ -1318,7 +1318,7 @@ mod tests {
         assert!(toolbar_x(&open) > open.state().default_tools_width, "opening Tools keeps the toolbar beside the Tools pane");
         // It keeps clear of the navigation pane too, and stays where the user put it in the middle of the page.
         let mut h = harness(|app| {
-            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FULL.to_vec()).unwrap();
+            app.open_bytes(&egui::Context::default(), "doc.pdf", None, quiet_document()).unwrap();
             set_panel_visible(app, PanelId::Toolbar, true);
         });
         assert!(toolbar_x(&h) <= TOOLBAR_MARGIN);
@@ -1435,7 +1435,7 @@ mod tests {
     fn the_navigation_pane_switches_between_its_panels() {
         use egui::accesskit::Role;
         let mut h = harness(|app| {
-            app.open_bytes(&egui::Context::default(), "doc.pdf", None, FULL.to_vec()).unwrap();
+            app.open_bytes(&egui::Context::default(), "doc.pdf", None, quiet_document()).unwrap();
         });
         let shown = |h: &Harness<'static, HaloPdfApp>| -> Vec<PanelId> {
             SIDE.into_iter().filter(|panel| h.state().dock_shown.contains(&PanelKey::of(panel))).collect()
@@ -1467,7 +1467,8 @@ mod tests {
         searches.click();
         h.run_steps(4);
         assert_eq!(shown(&h), [PanelId::Search]);
-        assert!(h.get_by_role_and_label(Role::SearchInput, "Search").is_focused());
+        let field = h.query_all_by_role(Role::SearchInput).chain(h.query_all_by_role(Role::TextInput)).find(|field| field.is_focused());
+        assert!(field.is_some_and(|field| field.rect().right() < NAVIGATION_WIDTH), "the pane's field has the keyboard");
         h.get_by_role_and_label(Role::Button, "Navigation pane").click();
         h.run_steps(4);
         assert_eq!((open_side(&h.state().dock), shown(&h)), (None, Vec::new()), "closed it leaves nothing");
@@ -1475,6 +1476,11 @@ mod tests {
 
     /// A page with a bookmark, a comment, a layer, an attachment and a field, so every pane has content.
     const FULL: &[u8] = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R /Outlines 4 0 R /OCProperties << /OCGs [6 0 R] /D << /ON [6 0 R] /Order [6 0 R] >> >> /Names << /EmbeddedFiles << /Names [(a) 7 0 R] >> >> /AcroForm << /Fields [9 0 R] >> >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots [9 0 R 10 0 R] >> endobj\n4 0 obj << /Type /Outlines /First 5 0 R /Last 5 0 R /Count 1 >> endobj\n5 0 obj << /Title (Introduction) /Parent 4 0 R /Dest [3 0 R /Fit] >> endobj\n6 0 obj << /Type /OCG /Name (Draft) >> endobj\n7 0 obj << /Type /Filespec /F (notes.txt) /UF (notes.txt) /EF << /F 8 0 R >> >> endobj\n8 0 obj << /Type /EmbeddedFile /Length 5 >>\nstream\nhello\nendstream endobj\n9 0 obj << /Type /Annot /Subtype /Widget /FT /Tx /T (Name) /Rect [72 300 200 320] /P 3 0 R /F 4 >> endobj\n10 0 obj << /Type /Annot /Subtype /Text /Rect [200 350 220 370] /P 3 0 R /T (Reviewer) /Contents (Check this) >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
+
+    /// [`FULL`] without its comment and its bookmark, whose panel would open with the document.
+    fn quiet_document() -> Vec<u8> {
+        String::from_utf8_lossy(FULL).replace("[9 0 R 10 0 R]", "[9 0 R]").replace("/Outlines 4 0 R ", "").into_bytes()
+    }
 
     /// The panes, by what opens each, with its title.
     const PANES: [(&str, &str, &str); 17] = [
@@ -1638,6 +1644,17 @@ mod tests {
             let texts = h.query_all_by(|node| matches!(node.role(), Role::Label | Role::Button | Role::CheckBox | Role::TextInput | Role::Link));
             for rect in texts.filter_map(|node| rect_of(&node)).filter(|rect| body.contains(rect.left_center() + egui::vec2(1.0, 0.0))) {
                 assert!(rect.right() <= pane.right() - 19.0, "{title}: {rect:?} is cut off by {pane:?}");
+            }
+        }
+    }
+
+    /// A tool's pane says of what can't be used now that it can't, by greying it, and says nothing of the rest.
+    #[test]
+    fn a_tool_pane_has_no_badges() {
+        for name in ["organize", "form", "export", "redact", "fill_sign"] {
+            let h = pane("tool", name);
+            for badge in ["Ready", "Partial", "Planned", "M1", "M2", "M3"] {
+                assert!(h.query_all_by_label(badge).next().is_none(), "{name} says {badge}");
             }
         }
     }

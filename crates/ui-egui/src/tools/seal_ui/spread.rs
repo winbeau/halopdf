@@ -491,7 +491,8 @@ mod tests {
             let across = Across { pages: vec![0, 1, 2], side, down: 300.0, per_seal: 9, size: (119.0, 119.0), ink: true };
             let strips = across.strips(&info, 120).unwrap();
             let mut sheet = Sheet::new(PREVIEW.0, PREVIEW.1);
-            fan(&mut sheet, &info, &strips, side, (&seal, true), None);
+            // Covering, or the edges of the pages under it would show through.
+            fan(&mut sheet, &info, &strips, side, (&seal, false), None);
             let image = sheet.into_image();
             let red = |i: &usize| image.pixels[*i].r() == 200 && image.pixels[*i].g() < 140;
             let marked: Vec<usize> = (0..image.pixels.len()).filter(red).collect();

@@ -1121,6 +1121,58 @@ trailer << /Root 1 0 R >>
     assert!(h.query_all_by_label("Repair log").next().is_some(), "the repair log shows");
 }
 
+/// The status bar says that a file is protected, signed or was repaired, only of a file that is, and each opens what
+/// explains it.
+#[test]
+fn the_status_bar_says_what_stands_out_about_the_file() {
+    use egui::accesskit::Role;
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app
+    });
+    let states = ["Protected", "Signed", "Repaired"];
+    let damaged = String::from_utf8(fixture(1)).unwrap().replace("startxref\n", "startxref\n9");
+    let files = [
+        (fixture(1), None),
+        (crate::min_window::protected("", "owner", 0b0100), Some("Protected")),
+        (crate::left_signatures::signed(), Some("Signed")),
+        (damaged.into_bytes(), Some("Repaired")),
+    ];
+    for (bytes, state) in files {
+        let ctx = h.ctx.clone();
+        h.state_mut().open_bytes(&ctx, "file.pdf", None, bytes).unwrap();
+        h.run_steps(4);
+        // The status bar is the lowest of what has the name.
+        let shown = |h: &Harness<'static, HaloPdfApp>, name: &str| {
+            h.query_all_by_role_and_label(Role::Button, name).map(|node| node.rect()).find(|rect| rect.top() > 870.0)
+        };
+        for name in states {
+            if state == Some(name) {
+                assert!(shown(&h, name).is_some(), "{name} is said");
+            } else if name != "Repaired" || state.is_none() {
+                assert!(shown(&h, name).is_none(), "{name} is not said of {state:?}");
+            }
+        }
+        let Some(name) = state else { continue };
+        let at = shown(&h, name).unwrap().center();
+        h.hover_at(at);
+        h.run_steps(1);
+        h.drag_at(at);
+        h.run_steps(1);
+        h.drop_at(at);
+        h.run_steps(4);
+        match name {
+            "Protected" => assert_eq!(shown_properties_tab(&h), Some(PropsTab::Security.index())),
+            "Signed" => assert!(h.query_all_by_role_and_label(Role::TabPanel, "Signatures").next().is_some()),
+            _ => assert_eq!(shown_properties_tab(&h), Some(PropsTab::Advanced.index())),
+        }
+        h.key_press(egui::Key::Escape);
+        h.run_steps(4);
+    }
+}
+
 #[test]
 fn initial_view_is_edited_and_honoured_on_open() {
     use halopdf_engine::{InitialLayout, Navigation};
