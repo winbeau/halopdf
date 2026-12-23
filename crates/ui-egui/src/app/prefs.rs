@@ -174,6 +174,13 @@ impl HaloPdfApp {
             as_image: Some(d.as_image),
             dpi: Some(d.dpi),
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let (office_engine, office_exact_pictures) = {
+            let (engine, exact) = self.office.options.saved();
+            (Some(engine), Some(exact))
+        };
+        #[cfg(target_arch = "wasm32")]
+        let (office_engine, office_exact_pictures) = (None, None);
         let behavior = settings::Behavior {
             default_page_gaps: Some(self.view_defaults.page_gaps),
             full_screen_fill: Some(self.full_screen_fill),
@@ -200,6 +207,8 @@ impl HaloPdfApp {
             // Absent is "the text's colour": TOML has no null.
             fill_text_border_color: self.fill_text_default.color,
             redact_prefs: json_text(&self.redact_defaults.to_json()),
+            office_engine,
+            office_exact_pictures,
         };
         let view = settings::View {
             reading_colors: Some(self.reading_colors),
@@ -544,6 +553,8 @@ impl HaloPdfApp {
         self.fill_text_border = self.fill_text_default.width;
         self.fill_text_border_color = self.fill_text_default.color;
         self.fill_text_border_shape = self.fill_text_default.shape;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.office.options.restore(b.office_engine.as_deref(), b.office_exact_pictures);
         if let Some(prefs) = parsed(&b.redact_prefs).and_then(|v| RedactPrefs::from_json(&v)) {
             self.redact_prefs = prefs.clone();
             self.redact_defaults = prefs;

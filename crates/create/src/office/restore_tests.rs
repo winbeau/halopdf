@@ -387,6 +387,63 @@ fn pictures_that_cant_be_put_back_beyond_doubt_are_left_and_named() {
     assert_eq!(kept(&deck_of(b"<svg/>".to_vec(), "", ""), &small), []);
 }
 
+/// A soft mask that hides nothing is no reason to leave a picture; one that does is.
+#[test]
+fn a_picture_with_a_mask_is_put_back_only_when_all_of_it_shows() {
+    let source = photo(300, 225, 15);
+    let deck = pptx(SIZE, &[slide(vec![("rId1", as_png(&source))], pic("rId1", PLACE, "", ""))]);
+    for (hidden, restored) in [(255, 1), (254, 0)] {
+        let mut doc = native_doc(&[PageOf { size: PAGE, pictures: vec![(resized(&source, 100, 75), PLACE)] }]);
+        let mut mask = Pixels { width: 100, height: 75, components: 1, data: vec![255; 7500] };
+        mask.data[40] = hidden;
+        let mask = doc.add(Object::Stream(image_stream(&mask)));
+        let (image, _) = doc
+            .scan_objects()
+            .find(|(_, o)| {
+                o.as_dict().and_then(|d| d.int(b"Width")) == Some(100) && o.as_dict().is_some_and(|d| d.name(b"ColorSpace") == Some(b"DeviceRGB"))
+            })
+            .unwrap();
+        doc.update_dict(image, |d| d.set(b"SMask".to_vec(), Object::Ref(mask))).unwrap();
+        assert_eq!(run(&deck, &bytes_of(&doc), PictureMode::Lossless).pictures.restored, restored);
+    }
+}
+
+/// Some writers list every picture of the document in the resources of each page, and store them as
+/// JPEG: where a picture is drawn is what counts.
+#[test]
+fn a_picture_belongs_to_the_slides_that_draw_it() {
+    let (a, b) = (photo(600, 450, 16), photo(600, 450, 17));
+    let slides = [slide(vec![("rId1", as_png(&a))], pic("rId1", PLACE, "", "")), slide(vec![("rId1", as_png(&b))], pic("rId1", PLACE, "", ""))];
+    let mut doc = native_doc(&[&a, &b].map(|p| PageOf { size: PAGE, pictures: vec![(resized(p, 200, 150), PLACE)] }));
+    let pages = halopdf_model::pages(&doc);
+    let objects = |doc: &Document, at: usize| {
+        let resources = doc.dict(pages[at].dict.get(b"Resources").unwrap()).unwrap();
+        doc.dict(resources.get(b"XObject").unwrap()).unwrap()
+    };
+    // Both pages list both, and draw their own; the pictures are JPEGs.
+    let mut all = objects(&doc, 0);
+    all.set(b"Im1".to_vec(), objects(&doc, 1).get(b"Im0").unwrap().clone());
+    for (page, name) in pages.iter().zip(["Im0", "Im1"]) {
+        let mut resources = doc.dict(page.dict.get(b"Resources").unwrap()).unwrap();
+        resources.set(b"XObject".to_vec(), Object::Dict(all.clone()));
+        let commands = doc.add(Object::Stream(Stream::flate(Dict::new(), format!("q 200 0 0 150 20 39 cm /{name} Do Q").as_bytes())));
+        doc.update_dict(page.obj, |d| {
+            d.set(b"Resources".to_vec(), Object::Dict(resources));
+            d.set(b"Contents".to_vec(), Object::Ref(commands));
+        })
+        .unwrap();
+    }
+    for (name, picture) in [("Im0", &a), ("Im1", &b)] {
+        let small = resized(picture, 200, 150);
+        let mut stream = image_stream(&small);
+        stream = Stream::from_raw(stream.dict, as_jpeg(&small, 90, &[]));
+        stream.dict.set(b"Filter".to_vec(), Object::name("DCTDecode"));
+        doc.set(all.reference(name.as_bytes()).unwrap(), Object::Stream(stream));
+    }
+    let made = run(&pptx(SIZE, &slides), &bytes_of(&doc), PictureMode::Lossless);
+    assert_eq!(made.pictures, Pictures { restored: 2, ..Pictures::default() });
+}
+
 /// Two pictures that look alike are told apart by their places, or not at all.
 #[test]
 fn pictures_that_look_alike_are_not_guessed() {

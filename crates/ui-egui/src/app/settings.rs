@@ -108,6 +108,10 @@ pub struct Behavior {
     pub fill_text_border_color: Option<[f64; 3]>,
     /// JSON text: the Redact defaults.
     pub redact_prefs: Option<String>,
+    /// The program that makes PDFs of Office files: automatic, microsoft or libreoffice.
+    pub office_engine: Option<String>,
+    /// Whether their pictures are stored without loss.
+    pub office_exact_pictures: Option<bool>,
 }
 
 impl Behavior {
@@ -651,6 +655,9 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             fill_text_border_shape: r.string("fill_text_border_shape"),
             fill_text_border_color: r.typed("fill_text_border_color"),
             redact_prefs: r.text("redact_prefs"),
+            // Newer than that release.
+            office_engine: None,
+            office_exact_pictures: None,
         }
     };
 

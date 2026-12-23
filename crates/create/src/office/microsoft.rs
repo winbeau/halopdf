@@ -234,6 +234,8 @@ fn problem(program: Program, errors: &str, timeout: Duration) -> OfficeProblem {
         -1743 | -1744 => OfficeProblem::NotAllowed(program),
         // errAETimeout
         -1712 => OfficeProblem::TimedOut(program, timeout.as_secs()),
+        // connectionInvalid, procNotFound: the program went away, by a crash or the user's hand.
+        -609 | -600 => OfficeProblem::Closed(program),
         9001 => OfficeProblem::Unsaved(program),
         9002 => OfficeProblem::NoPdf(program),
         9003 => OfficeProblem::NoAccess(program),
@@ -303,6 +305,7 @@ mod tests {
             says(&line("Microsoft PowerPoint got an error: AppleEvent timed out. (-1712)")),
             OfficeProblem::TimedOut(Program::PowerPoint, 300)
         );
+        assert_eq!(says(&line("Microsoft PowerPoint got an error: Connection is invalid. (-609)")), OfficeProblem::Closed(Program::PowerPoint));
         assert_eq!(says(&line("unsaved changes (9001)")), OfficeProblem::Unsaved(Program::PowerPoint));
         assert_eq!(says(&line("An error of type -9074 has occurred. (-9074) (9003)")), OfficeProblem::NoAccess(Program::PowerPoint));
         // In the system's language, the number still says what it is.

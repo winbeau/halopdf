@@ -183,6 +183,8 @@ pub enum OfficeProblem {
     NoAccess(Program),
     #[error("{} took longer than {} seconds and was stopped", .0.name(), .1)]
     TimedOut(Program, u64),
+    #[error("{} was closed before the PDF was finished", .0.name())]
+    Closed(Program),
     #[error("couldn't start {}: {}", .0.name(), .1)]
     NotStarted(Program, String),
     #[error("{} couldn't convert it ({})", .0.name(), .1)]
@@ -208,6 +210,7 @@ impl OfficeProblem {
             | Self::NotAllowed(p)
             | Self::NoAccess(p)
             | Self::TimedOut(p, _)
+            | Self::Closed(p)
             | Self::NotStarted(p, _)
             | Self::Refused(p, _)
             | Self::NoPdf(p) => *p != Program::LibreOffice,

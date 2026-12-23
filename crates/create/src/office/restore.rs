@@ -147,65 +147,80 @@ fn exact_box(doc: &Document, page: &Page, (width, height): (f64, f64)) -> Option
     (!turned && near(old[2] - old[0], width) && near(old[3] - old[1], height)).then(|| (old, [old[0], old[3] - height, old[0] + width, old[3]]))
 }
 
-/// Every picture the pages use, in forms too.
+/// Every picture the pages draw, in forms too. What a page's resources merely list doesn't count:
+/// some writers give all pages one list.
 fn pictures_of(doc: &Document, pages: &[Page], slide_of: &[usize]) -> BTreeMap<ObjRef, Drawn> {
-    let mut found: BTreeMap<ObjRef, Drawn> = BTreeMap::new();
+    let mut found = BTreeMap::new();
     for (page, &slide) in pages.iter().zip(slide_of) {
-        let Some(resources) = page.dict.get(b"Resources").and_then(|r| doc.dict(r)) else { continue };
-        let mut seen = HashSet::new();
-        let mut open = vec![(resources.clone(), 0)];
-        while let Some((resources, depth)) = open.pop() {
-            let Some(objects) = resources.get(b"XObject").and_then(|x| doc.dict(x)) else { continue };
-            for reference in objects.iter().filter_map(|(_, o)| o.as_ref()) {
-                if !seen.insert(reference) {
-                    continue;
-                }
-                let object = doc.get(reference);
-                let Object::Stream(s) = &*object else { continue };
-                match s.dict.name(b"Subtype") {
-                    Some(b"Image") => {
-                        found.entry(reference).or_default().slides.insert(slide);
-                    }
-                    Some(b"Form") if depth < MAX_FORM_DEPTH => {
-                        open.extend(s.dict.get(b"Resources").and_then(|r| doc.dict(r)).map(|r| (r, depth + 1)))
-                    }
-                    _ => {}
-                }
-            }
-        }
-        for (reference, place) in places_on(doc, page, &resources) {
-            found.entry(reference).or_default().places.push((slide, place));
-        }
+        let resources = page.dict.get(b"Resources").and_then(|r| doc.dict(r)).unwrap_or_default();
+        let corner = page.dict.get(b"MediaBox").and_then(|b| rectangle(doc, b)).map(|[left, _, _, top]| (left, top));
+        let mut budget = DecodeBudget::page();
+        let pieces = page.dict.get(b"Contents").map(|c| budget.decode_contents(doc, c)).unwrap_or_default();
+        // A page that can't be read whole says nothing certain about its pictures.
+        let Ok(pieces) = pieces.into_iter().collect::<Result<Vec<_>, _>>() else { continue };
+        let mut walk = PageWalk { doc, slide, corner, budget, found: &mut found };
+        walk.read(&pieces.join(&b'\n'), &resources, 0);
     }
     found
 }
 
-/// The pictures drawn upright straight on the page: where each lies from its top left corner.
-fn places_on(doc: &Document, page: &Page, resources: &Dict) -> Vec<(ObjRef, [f64; 4])> {
-    let mut places = Vec::new();
-    let Some((contents, objects)) = page.dict.get(b"Contents").zip(resources.get(b"XObject").and_then(|x| doc.dict(x))) else { return places };
-    let Some([left, _, _, top]) = page.dict.get(b"MediaBox").and_then(|b| rectangle(doc, b)) else { return places };
-    let Ok(pieces) = DecodeBudget::page().decode_contents(doc, contents).into_iter().collect::<Result<Vec<_>, _>>() else { return places };
-    let (mut matrix, mut stack) = (Matrix::IDENTITY, Vec::new());
-    for op in ops(&pieces.join(&b'\n')) {
-        if op.is("q") {
-            stack.push(matrix);
-        } else if op.is("Q") {
-            matrix = stack.pop().unwrap_or(matrix);
-        } else if op.is("cm") {
-            if let Some(m) = Matrix::from_operands(&op.operands) {
-                matrix = m.then(&matrix);
-            }
-        } else if op.is("Do")
-            && let Some(reference) = op.name(0).and_then(|n| objects.reference(n))
-        {
-            let [a, b, c, d, e, f] = matrix.0;
-            if b.abs() < 1e-8 && c.abs() < 1e-8 && a > 0.0 && d > 0.0 {
-                places.push((reference, [e - left, top - f - d, a, d]));
+/// A page's drawing commands being followed.
+struct PageWalk<'a> {
+    doc: &'a Document,
+    slide: usize,
+    /// The page's left edge and its top.
+    corner: Option<(f64, f64)>,
+    budget: DecodeBudget,
+    found: &'a mut BTreeMap<ObjRef, Drawn>,
+}
+
+impl PageWalk<'_> {
+    /// Follows `commands`, those of the page (`depth` 0) or of a form in it.
+    fn read(&mut self, commands: &[u8], resources: &Dict, depth: usize) {
+        let Some(objects) = resources.get(b"XObject").and_then(|x| self.doc.dict(x)) else { return };
+        let (mut matrix, mut stack) = (Matrix::IDENTITY, Vec::new());
+        for op in ops(commands) {
+            if op.is("q") {
+                stack.push(matrix);
+            } else if op.is("Q") {
+                matrix = stack.pop().unwrap_or(matrix);
+            } else if op.is("cm") {
+                if let Some(m) = Matrix::from_operands(&op.operands) {
+                    matrix = m.then(&matrix);
+                }
+            } else if op.is("Do")
+                && let Some(reference) = op.name(0).and_then(|n| objects.reference(n))
+            {
+                // A place inside a form isn't guessed at.
+                self.object(reference, (depth == 0).then_some(matrix), resources, depth);
             }
         }
     }
-    places
+
+    fn object(&mut self, reference: ObjRef, matrix: Option<Matrix>, resources: &Dict, depth: usize) {
+        let object = self.doc.get(reference);
+        let Object::Stream(s) = &*object else { return };
+        match s.dict.name(b"Subtype") {
+            Some(b"Image") => {
+                let drawn = self.found.entry(reference).or_default();
+                drawn.slides.insert(self.slide);
+                if let (Some(Matrix([a, b, c, d, e, f])), Some((left, top))) = (matrix, self.corner)
+                    && b.abs() < 1e-8
+                    && c.abs() < 1e-8
+                    && a > 0.0
+                    && d > 0.0
+                {
+                    drawn.places.push((self.slide, [e - left, top - f - d, a, d]));
+                }
+            }
+            Some(b"Form") if depth < MAX_FORM_DEPTH && self.budget.first_visit(reference) && self.budget.enter_form() => {
+                let Ok(commands) = self.budget.decode(s) else { return };
+                let own = s.dict.get(b"Resources").and_then(|r| self.doc.dict(r));
+                self.read(&commands, own.as_ref().unwrap_or(resources), depth + 1);
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Which picture of the presentation is drawn as `picture`: by its looks, or else by its place and

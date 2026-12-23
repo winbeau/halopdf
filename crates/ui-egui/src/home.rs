@@ -57,6 +57,8 @@ pub(crate) enum NoticeAction {
     UndoClear(Vec<RecentFile>),
     /// Take a file that wasn't found off the list.
     Remove(String),
+    /// Show a file the app wrote in its folder.
+    Reveal(std::path::PathBuf),
 }
 
 /// What Home keeps between frames. Only the sort order and whether New is collapsed are saved.
@@ -581,6 +583,13 @@ impl HaloPdfApp {
         match action {
             NoticeAction::UndoClear(before) => recent::restore(&mut self.recent, before, self.recent_limit),
             NoticeAction::Remove(path) => self.remove_recent(&path),
+            NoticeAction::Reveal(path) => crate::menus::tab_context::reveal_on_jobs(self, path),
         }
+    }
+
+    /// Says `message`, with a button that shows `file` in its folder.
+    pub(crate) fn notify_with_reveal(&mut self, ctx: &egui::Context, message: String, file: std::path::PathBuf) {
+        let notice = craft::ui::notices::PostedNotice::new(message).action(list_ui::reveal_words().to_owned());
+        self.post_home_notice(ctx, &notice, NoticeAction::Reveal(file));
     }
 }

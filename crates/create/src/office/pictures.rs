@@ -378,11 +378,30 @@ fn components(doc: &Document, space: &Object) -> Option<usize> {
     }
 }
 
-/// The samples of a picture in a PDF: a plain one of 8 bits, grey or RGB, without a mask.
+/// The samples of a picture in a PDF: a plain one of 8 bits, grey or RGB, that hides nothing: without
+/// a mask, or with one that lets every pixel show.
 pub(super) fn native_pixels(doc: &Document, s: &Stream, budget: &mut ImageBudget) -> Option<Pixels> {
+    if let Some(mask) = s.dict.get(b"SMask") {
+        let mask = doc.resolve(mask);
+        let shows_all = match &*mask {
+            Object::Null => true,
+            Object::Stream(m) => {
+                !m.dict.contains(b"SMask") && samples_of(doc, m, budget).is_some_and(|m| m.components == 1 && m.data.iter().all(|v| *v == 255))
+            }
+            _ => false,
+        };
+        if !shows_all {
+            return None;
+        }
+    }
+    samples_of(doc, s, budget)
+}
+
+/// The samples of a picture, whatever its soft mask.
+fn samples_of(doc: &Document, s: &Stream, budget: &mut ImageBudget) -> Option<Pixels> {
     let d = &s.dict;
     let set = |key: &[u8]| d.get(key).is_some_and(|v| !matches!(&*doc.resolve(v), Object::Null | Object::Bool(false)));
-    if [&b"SMask"[..], b"Mask", b"Decode", b"ImageMask"].iter().any(|key| set(key)) {
+    if [&b"Mask"[..], b"Decode", b"ImageMask", b"Matte"].iter().any(|key| set(key)) {
         return None;
     }
     let number = |key: &[u8]| d.get(key).and_then(|v| doc.resolve(v).as_int());

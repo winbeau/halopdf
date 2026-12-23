@@ -2052,7 +2052,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Added by crates/ui-egui/build.rs to the zh-hans catalog of craft-i18n that the interface embeds"
-sha256 = "27cbf98aa960afc78affd761fe475ac64994ae53732da9591b8e4e6067c67559"
+sha256 = "1bb7dbb130a2bb1fdf92751142c079b1334e4ce5e9cd9bbf4e7165c5bb061dea"
 
 [[asset]]
 path = "assets/icons/fluent/home_24_regular.svg"
@@ -6244,3 +6244,14 @@ licence_file = "assets/app-icon/LICENSE.txt"
 kind = "icon"
 usage = "Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs"
 sha256 = "575dfd432027786ec50fac7dcc29d18a220dd342f2401db5fc167319928c13d0"
+
+[[asset]]
+path = "crates/create/src/office/powerpoint.applescript"
+title = "AppleScript that has PowerPoint export a presentation"
+author = "Wenbiao Zhao (PPTX Precise for Mac), adapted for HaloPDF"
+source = "https://github.com/winbeau/pptx-precise-mac (1.2.0, commit 70a476d, powerpoint_export.applescript)"
+licence = "MIT"
+licence_file = "licenses/pptx-precise-mac/LICENSE"
+kind = "script"
+usage = "Run with osascript by crates/create/src/office/microsoft.rs"
+sha256 = "abd512971151329ace8536023a12d517fd6d86835bf673612fd4c05affbeec35"

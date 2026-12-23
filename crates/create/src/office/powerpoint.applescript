@@ -56,8 +56,9 @@ on run argv
 				try
 					save opened in outputFile as save as PDF
 				on error errorText number errorNumber
-					-- PowerPoint may write only where the user lets it.
-					if errorNumber is -1712 then error errorText number errorNumber
+					-- No answer, PowerPoint gone, or cancelled there: those say what they are. Otherwise it
+					-- may not write into the folder, which only the user can allow.
+					if errorNumber is in {-1712, -609, -600, -128} then error errorText number errorNumber
 					error errorText & " (" & errorNumber & ")" number 9003
 				end try
 				close opened saving no

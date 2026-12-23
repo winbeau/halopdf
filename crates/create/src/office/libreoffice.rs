@@ -221,6 +221,21 @@ mod tests {
         assert_eq!(settings.len(), 5, "{settings:?}");
     }
 
+    /// Pictures keep their resolution whichever way they are stored, for every kind of document.
+    #[test]
+    fn pictures_are_never_made_smaller() {
+        for (ext, filter) in
+            [("pptx", "impress"), ("odp", "impress"), ("docx", "writer"), ("rtf", "writer"), ("odt", "writer"), ("xlsx", "calc"), ("ods", "calc")]
+        {
+            for (mode, lossless) in [(PictureMode::Compact, "false"), (PictureMode::Lossless, "true")] {
+                let options = pdf_filter(ext, mode);
+                assert!(options.starts_with(&format!("pdf:{filter}_pdf_Export:{{")), "{ext}: {options}");
+                assert!(options.contains(r#""ReduceImageResolution":{"type":"boolean","value":"false"}"#), "{options}");
+                assert!(options.contains(&format!(r#""UseLosslessCompression":{{"type":"boolean","value":"{lossless}"}}"#)), "{options}");
+            }
+        }
+    }
+
     #[test]
     fn a_missing_converter_is_an_error_not_a_crash() {
         let missing = std::env::temp_dir().join("halopdf-no-such-soffice").join("soffice");

@@ -12,6 +12,9 @@ use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDia
 
 use crate::HaloPdfApp;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod office;
+
 /// The dialog key of the image import: the id its result is taken by.
 const IMAGES_DIALOG: &str = "create.images";
 
@@ -91,11 +94,17 @@ pub(crate) fn pass(app: &mut HaloPdfApp) {
 impl HaloPdfApp {
     /// Convert a non-PDF file (image, text, Office document) into a new tab. Returns `None` when
     /// `bytes` is not something Create understands (the caller then tries to open it as a PDF).
-    /// An Office document blocks while LibreOffice runs: File ▸ Open converts it on the open
-    /// worker instead ([`Self::open_converted_pdf`]), leaving this for startup and inline opens.
+    /// An Office document is converted in the background, and its tab opens when that is done.
     pub(crate) fn open_converted(&mut self, name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
         use halopdf_engine::SourceKind;
-        if !matches!(halopdf_engine::source_kind(name, bytes), Some(SourceKind::Image | SourceKind::Text | SourceKind::Office)) {
+        let kind = halopdf_engine::source_kind(name, bytes)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if kind == SourceKind::Office {
+            let bytes = Arc::new(bytes.to_vec());
+            self.convert_office(office::OfficeFile { name: name.to_owned(), path: None, bytes, activate: true, then: None, target_group: None });
+            return Some(Ok(()));
+        }
+        if !matches!(kind, SourceKind::Image | SourceKind::Text | SourceKind::Office) {
             return None;
         }
         let created = self.session.convert_to_pdf(name, &Arc::new(bytes.to_vec())).map(|(_, pdf)| pdf);

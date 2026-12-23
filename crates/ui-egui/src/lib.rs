@@ -39,6 +39,8 @@ pub mod marks {
 }
 pub use content_ui::TextDraft;
 pub use create_ui::Clip;
+#[cfg(not(target_arch = "wasm32"))]
+pub use create_ui::office::OfficePrograms;
 pub use sign_ui::{DigitalIdEntry, SignDraft, SignGraphic, SignStep};
 mod dialogs;
 mod shown_boxes;
@@ -631,6 +633,9 @@ pub struct HaloPdfApp {
     pub organize_zoom: f64,
     /// Images waiting for the resolution choice (released on cancel).
     pub image_import: Option<create_ui::ImageImport>,
+    /// Word, Excel and PowerPoint files on their way to PDFs.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) office: create_ui::office::OfficeWork,
     /// The custom stamp library.
     pub custom_stamps: Vec<stamps_ui::CustomStamp>,
     /// Create custom stamp, while it is open.

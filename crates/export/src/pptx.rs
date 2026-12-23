@@ -1,5 +1,5 @@
-//! PowerPoint presentation (.pptx, Office Open XML PresentationML): slides per page,
-//! largest text as slide title, remaining paragraphs as body text, images and tables between them.
+//! PowerPoint presentation (.pptx, Office Open XML PresentationML): a slide per page, with the
+//! page's paragraphs, pictures and tables where the page has them. The largest text is the title.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -7,10 +7,10 @@ use std::sync::Arc;
 use crate::as_docx::{image_mime, room_for};
 use crate::{Image, Page, Run, Table, hex};
 use craft_pptx::table::{Cell, Table as DmlTable};
-use craft_pptx::text::{Paragraph, Run as DmlRun, RunKind, RunProps, TextBody};
+use craft_pptx::text::{BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use craft_pptx::{
-    ColorBase, ColorRef, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size, Slide, SlideId, Xfrm,
-    style::PictureFill,
+    Background, ColorBase, ColorRef, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size, Slide,
+    SlideId, Xfrm, style::PictureFill,
 };
 
 /// Items on a slide in reading order.
@@ -26,18 +26,55 @@ fn slide_pt(pt: f64, default_pt: f64) -> f64 {
     if pt.is_finite() && pt > 0.0 { pt.clamp(72.0, 4032.0) } else { default_pt }
 }
 
-/// The largest height one item may take on a slide (about 1,100 inches in points).
+/// The furthest a position or size may be from the slide's corner (about 1,100 inches in points).
 const MAX_ITEM_PT: f64 = 78_740.0;
 
-/// Points for a height or gap, clamped to `0..=MAX_ITEM_PT` (NaN reads as 0).
-fn height_pt(pt: f64) -> f64 {
-    if pt.is_finite() {
-        pt.clamp(0.0, MAX_ITEM_PT)
-    } else if pt > 0.0 {
-        MAX_ITEM_PT
-    } else {
-        0.0
+/// Where a page's parts go on the slide: a page of another size or shape than the slides is made
+/// to fit, and stands in the middle.
+struct Placing {
+    scale: f64,
+    left: f64,
+    top: f64,
+    page_height: f64,
+}
+
+impl Placing {
+    fn of(page: &Page, (sw, sh): (f64, f64)) -> Self {
+        let usable = |v: f64| v.is_finite() && (1.0..=1e6).contains(&v);
+        if !usable(page.width) || !usable(page.height) {
+            return Self { scale: 1.0, left: 0.0, top: 0.0, page_height: sh };
+        }
+        let scale = (sw / page.width).min(sh / page.height);
+        Self { scale, left: (sw - page.width * scale) / 2.0, top: (sh - page.height * scale) / 2.0, page_height: page.height }
     }
+
+    /// `rect` ([x0, y0, x1, y1], y up) on the slide. A page that says something lies nowhere near it
+    /// has it at the slide's corner.
+    fn place(&self, rect: [f64; 4]) -> Xfrm {
+        let near = |v: f64| if v.is_finite() && v.abs() <= MAX_ITEM_PT { v } else { 0.0 };
+        let size = |v: f64| if v.is_finite() { v.clamp(1.0, MAX_ITEM_PT) } else { 1.0 };
+        let (x, y) = (self.left + rect[0] * self.scale, self.top + (self.page_height - rect[3]) * self.scale);
+        Xfrm::new(near(x), near(y), size((rect[2] - rect[0]) * self.scale), size((rect[3] - rect[1]) * self.scale))
+    }
+
+    /// [`Self::place`] for something `width` × `height` that is turned by `rotation` degrees,
+    /// counterclockwise, in the middle of `rect`.
+    fn place_turned(&self, rect: [f64; 4], [width, height]: [f64; 2], rotation: f64) -> Xfrm {
+        let upright = self.place(rect);
+        let turn = (-rotation).rem_euclid(360.0);
+        if !turn.is_finite() || turn < 0.1 || turn > 359.9 || !(width.is_finite() && height.is_finite()) {
+            return upright;
+        }
+        let (w, h) = ((width * self.scale).clamp(1.0, MAX_ITEM_PT), (height * self.scale).clamp(1.0, MAX_ITEM_PT));
+        Xfrm { x: upright.x + (upright.w - w) / 2.0, y: upright.y + (upright.h - h) / 2.0, w, h, rot: turn, ..Default::default() }
+    }
+}
+
+/// The box around the blocks of a paragraph's runs.
+fn bounds(runs: &[Run]) -> [f64; 4] {
+    runs.iter().map(|r| r.block.rect).fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |a, b| {
+        [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]
+    })
 }
 
 /// Parse a 6-digit hex color string into `Rgba`.
@@ -51,6 +88,12 @@ fn rgba_from_hex(h: &str) -> Option<Rgba> {
     Some(Rgba::rgb(r, g, b))
 }
 
+/// Whether `text` has Chinese, Japanese or Korean characters: PowerPoint then checks and breaks it
+/// as such.
+fn east_asian(text: &str) -> bool {
+    text.chars().any(|c| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}'))
+}
+
 /// A formatted DrawingML text run.
 fn dml_run(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3]) -> DmlRun {
     let sz = if size.is_finite() { size.clamp(1.0, 4000.0) } else { 12.0 };
@@ -60,6 +103,7 @@ fn dml_run(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3]) -> 
         text: text.to_string(),
         props: RunProps {
             size: Some(sz),
+            lang: Some(if east_asian(text) { "zh-CN" } else { "en-US" }.to_owned()),
             bold: if bold { Some(true) } else { None },
             italic: if italic { Some(true) } else { None },
             fill,
@@ -69,17 +113,62 @@ fn dml_run(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3]) -> 
     }
 }
 
-/// Generates a DrawingML table shape with explicit cell borders.
-fn pptx_table(shape_id: u32, t: &Table, x: f64, y: f64, content_w: f64) -> (Shape, f64) {
+/// A paragraph in a box where the page has it. A line of its own never wraps, whatever font shows it;
+/// a longer paragraph keeps its width and the distance of its lines.
+fn text_shape(id: u32, name: &str, runs: &[Run], placing: &Placing) -> Shape {
+    let rect = bounds(runs);
+    let first = runs.first().map(|r| r.block);
+    let (size, rotation) = first.map_or((12.0, 0.0), |b| (b.size, b.rotation));
+    let size = if size.is_finite() && size > 0.0 { size } else { 12.0 };
+    let turned = rotation.is_finite() && rotation.abs() > 0.1;
+    let (bw, bh) = (rect[2] - rect[0], rect[3] - rect[1]);
+    // How long a turned line is, from the box around it: along the axis it leans to.
+    let (sin, cos) = (rotation.to_radians().sin().abs(), rotation.to_radians().cos().abs());
+    let line = size * 1.2;
+    let along = if cos > sin { (bw - line * sin) / cos } else { (bh - line * cos) / sin };
+    let mut xfrm = if turned { placing.place_turned(rect, [along, line], rotation) } else { placing.place(rect) };
+    let lines = if turned { 1.0 } else { (bh / (size * 1.25)).round().clamp(1.0, 10_000.0) };
+    let wraps = lines > 1.0;
+    if wraps {
+        // Room for a font a little wider than the page's.
+        xfrm.w = (xfrm.w * 1.02 + 1.0).min(MAX_ITEM_PT);
+    }
+    let line_spacing = wraps.then(|| Spacing::Pts((bh / lines * placing.scale).clamp(1.0, 1584.0)));
+    let dml_runs = runs.iter().map(|r| dml_run(&r.text, r.block.size * placing.scale, r.block.bold, r.block.italic, r.block.color)).collect();
+    Shape {
+        id: ShapeId(id),
+        name: format!("{name} {id}"),
+        xfrm: Some(xfrm),
+        kind: ShapeKind::Shape,
+        geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
+        fill: Some(Fill::None),
+        text_box: true,
+        text: Some(TextBody {
+            body: BodyProps {
+                inset_l: Some(0.0),
+                inset_t: Some(0.0),
+                inset_r: Some(0.0),
+                inset_b: Some(0.0),
+                wrap: Some(wraps),
+                ..Default::default()
+            },
+            paragraphs: vec![Paragraph { runs: dml_runs, props: ParaProps { line_spacing, ..Default::default() }, ..Default::default() }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+/// A DrawingML table shape with explicit cell borders, where the page has the table.
+fn pptx_table(shape_id: u32, t: &Table, placing: &Placing) -> Shape {
     let mut edges = t.cols.clone();
     edges.push(t.rect[2]);
     let widths_pt: Vec<f64> = edges.windows(2).map(|w| (w[1] - w[0]).max(20.0)).collect();
-    let total_pt: f64 = widths_pt.iter().sum();
-    let scale = if total_pt > 0.0 { (content_w / total_pt).min(1.0) } else { 1.0 };
-    let widths: Vec<f64> = widths_pt.iter().map(|w| (w * scale).max(10.0)).collect();
-    let table_w: f64 = widths.iter().sum();
-    let row_h: f64 = 24.0;
-    let table_h: f64 = (t.rows.len() as f64 * row_h).min(MAX_ITEM_PT);
+    let widths: Vec<f64> = widths_pt.iter().map(|w| if w.is_finite() { (w * placing.scale).clamp(10.0, MAX_ITEM_PT) } else { 20.0 }).collect();
+    let place = placing.place(t.rect);
+    let table_w = widths.iter().sum::<f64>().min(MAX_ITEM_PT);
+    let table_h = place.h;
+    let row_h = table_h / t.rows.len().max(1) as f64;
 
     let border = Some(Line {
         width: Some(1.0),
@@ -93,7 +182,7 @@ fn pptx_table(shape_id: u32, t: &Table, x: f64, y: f64, content_w: f64) -> (Shap
         let mut cells = Vec::new();
         for c in row {
             let span = c.span.max(1);
-            let run = dml_run(&c.text, c.size, c.bold, c.italic, c.color);
+            let run = dml_run(&c.text, c.size * placing.scale, c.bold, c.italic, c.color);
             cells.push(Cell {
                 text: TextBody { paragraphs: vec![Paragraph { runs: vec![run], ..Default::default() }], ..Default::default() },
                 grid_span: span as u32,
@@ -112,19 +201,19 @@ fn pptx_table(shape_id: u32, t: &Table, x: f64, y: f64, content_w: f64) -> (Shap
         rows.push(craft_pptx::table::Row { height: row_h, cells });
     }
 
-    let shape = Shape {
+    Shape {
         id: ShapeId(shape_id),
         name: format!("Table {shape_id}"),
-        xfrm: Some(Xfrm { x, y, w: table_w, h: table_h, ..Default::default() }),
+        xfrm: Some(Xfrm { w: table_w, ..place }),
         // PDF cells already carry their formatting; do not invent a themed header or banding.
         kind: ShapeKind::Table(DmlTable { cols: widths, rows, style: "none".into(), first_row: false, band_row: false, ..Default::default() }),
         ..Default::default()
-    };
-    (shape, table_h)
+    }
 }
 
-/// A PowerPoint presentation (.pptx, Office Open XML PresentationML): each page becomes a slide,
-/// with the largest text as the title, remaining paragraphs as body text, and images between them.
+/// A PowerPoint presentation (.pptx, Office Open XML PresentationML): each page becomes a slide with
+/// its paragraphs, pictures and tables in their places, text over pictures. All slides have the size
+/// of the first page; pages of another size are made to fit it.
 ///
 /// When `pages` is empty, produces a presentation with a single blank slide so the resulting
 /// `.pptx` file is a valid OpenXML package that PowerPoint can open without repair warnings.
@@ -133,9 +222,6 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
     let pages = if pages.is_empty() { &dummy[..] } else { pages };
 
     let (sw, sh) = pages.first().map_or((720.0, 540.0), |p| (slide_pt(p.width, 720.0), slide_pt(p.height, 540.0)));
-    let mx = (sw / 16.0).clamp(360000.0 / 12700.0, 72.0);
-    let my = (sh / 16.0).clamp(360000.0 / 12700.0, 72.0);
-    let content_w = sw - 2.0 * mx;
 
     let mut global_media: Vec<(String, &Image)> = Vec::new();
     // Shared picture bytes remain alive throughout export; only admitted media enter this map.
@@ -169,58 +255,19 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
         }
         let items = crate::reading_order(p, parts);
 
-        let mut current_y = my;
-        let mut shapes: Vec<Shape> = Vec::new();
+        let placing = Placing::of(p, (sw, sh));
+        // Text stands over pictures and tables, as it does on nearly every page.
+        let (mut under, mut text): (Vec<Shape>, Vec<Shape>) = (Vec::new(), Vec::new());
         let mut shape_id = 2u32;
-
         if let Some(title_block) = title_idx.and_then(|ti| p.blocks.get(ti)) {
-            let title_h = height_pt((title_block.size * 1.5).max(36.0));
-            let title_run = dml_run(&title_block.text, title_block.size, title_block.bold, title_block.italic, title_block.color);
-            shapes.push(Shape {
-                id: ShapeId(shape_id),
-                name: format!("Title {shape_id}"),
-                xfrm: Some(Xfrm { x: mx, y: current_y, w: content_w, h: title_h, ..Default::default() }),
-                kind: ShapeKind::Shape,
-                geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
-                fill: Some(Fill::None),
-                text_box: true,
-                text: Some(TextBody { paragraphs: vec![Paragraph { runs: vec![title_run], ..Default::default() }], ..Default::default() }),
-                ..Default::default()
-            });
+            let run = Run { block: title_block, text: title_block.text.clone() };
+            text.push(text_shape(shape_id, "Title", &[run], &placing));
             shape_id += 1;
-            current_y = (current_y + title_h + 18.0).min(MAX_ITEM_PT);
         }
-
-        let mut i = 0;
-        while let Some(item) = items.get(i) {
+        for item in &items {
             match item {
-                SlideBodyItem::Para(_) => {
-                    let mut paragraphs = Vec::new();
-                    let mut est_h_pt = 0.0;
-                    while let Some(SlideBodyItem::Para(runs)) = items.get(i) {
-                        let dml_runs = runs.iter().map(|r| dml_run(&r.text, r.block.size, r.block.bold, r.block.italic, r.block.color)).collect();
-                        paragraphs.push(Paragraph { runs: dml_runs, ..Default::default() });
-                        let len = runs.iter().map(|r| r.text.len()).fold(0usize, usize::saturating_add);
-                        let size = runs.iter().map(|r| r.block.size).fold(10.0, f64::max);
-                        let lines = (len as f64 / 60.0).ceil().max(1.0);
-                        est_h_pt += (size * 1.3) * lines + 6.0;
-                        i += 1;
-                    }
-                    let box_h = height_pt(est_h_pt);
-                    shapes.push(Shape {
-                        id: ShapeId(shape_id),
-                        name: format!("TextBox {shape_id}"),
-                        xfrm: Some(Xfrm { x: mx, y: current_y, w: content_w, h: box_h, ..Default::default() }),
-                        kind: ShapeKind::Shape,
-                        geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
-                        fill: Some(Fill::None),
-                        text_box: true,
-                        text: Some(TextBody { paragraphs, ..Default::default() }),
-                        ..Default::default()
-                    });
-                    shape_id += 1;
-                    current_y = (current_y + box_h + 12.0).min(MAX_ITEM_PT);
-                }
+                SlideBodyItem::Para(runs) => text.push(text_shape(shape_id, "TextBox", runs, &placing)),
+                SlideBodyItem::Table(t) => under.push(pptx_table(shape_id, t, &placing)),
                 SlideBodyItem::Img(im) => {
                     let global_img_idx = match media_of.get(&im.bytes.as_ptr()) {
                         Some(&idx) => idx,
@@ -230,42 +277,33 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
                             media_of.insert(im.bytes.as_ptr(), n);
                             n
                         }
-                        None => {
-                            i += 1;
-                            continue;
-                        }
+                        None => continue,
                     };
-
-                    let (w, h) = ((im.rect[2] - im.rect[0]).max(1.0), (im.rect[3] - im.rect[1]).max(1.0));
-                    let k = (content_w / w).min(1.0);
-                    let cx = height_pt(w * k).min(content_w);
-                    let cy = height_pt(h * k);
-                    let x = mx + (content_w - cx) / 2.0;
-                    let y = current_y;
-
-                    shapes.push(Shape {
+                    under.push(Shape {
                         id: ShapeId(shape_id),
                         name: format!("Picture {shape_id}"),
-                        xfrm: Some(Xfrm { x, y, w: cx, h: cy, ..Default::default() }),
+                        xfrm: Some(placing.place_turned(im.rect, im.size, im.rotation)),
                         kind: ShapeKind::Picture { fill: PictureFill { media: MediaId(global_img_idx as u32), ..Default::default() } },
                         geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
                         ..Default::default()
                     });
-                    shape_id += 1;
-                    current_y = (current_y + cy + 12.0).min(MAX_ITEM_PT);
-                    i += 1;
-                }
-                SlideBodyItem::Table(t) => {
-                    let (table_shape, table_h) = pptx_table(shape_id, t, mx, current_y, content_w);
-                    shapes.push(table_shape);
-                    shape_id += 1;
-                    current_y = (current_y + table_h + 12.0).min(MAX_ITEM_PT);
-                    i += 1;
                 }
             }
+            shape_id += 1;
         }
+        // The largest first, so that a small picture on a large one shows.
+        under.sort_by(|a, b| {
+            let area = |s: &Shape| s.xfrm.map_or(0.0, |x| x.w * x.h);
+            area(b).total_cmp(&area(a))
+        });
+        let shapes = under.into_iter().chain(text).collect();
+        let background = p
+            .background
+            .and_then(hex)
+            .and_then(|h| rgba_from_hex(&h))
+            .map(|rgb| Background::Fill { fill: Fill::Solid { color: ColorRef { base: ColorBase::Rgb { rgb }, mods: Vec::new() } } });
 
-        slides.push(Arc::new(Slide { id: SlideId(256 + slide_idx as u32), shapes, ..Default::default() }));
+        slides.push(Arc::new(Slide { id: SlideId(256 + slide_idx as u32), shapes, background, ..Default::default() }));
     }
 
     let media: Vec<MediaItem> = global_media
