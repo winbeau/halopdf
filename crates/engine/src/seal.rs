@@ -245,7 +245,7 @@ mod tests {
     use super::*;
 
     fn page(width: f32, height: f32, rotation: u16) -> PageInfo {
-        let (w, h) = if rotation % 180 == 0 { (width, height) } else { (height, width) };
+        let (w, h) = if rotation.is_multiple_of(180) { (width, height) } else { (height, width) };
         PageInfo { width, height, label: String::new(), crop: [10.0, 20.0, 10.0 + w, 20.0 + h], rotation }
     }
 

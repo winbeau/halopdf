@@ -131,7 +131,7 @@ impl SignatureDrag {
                         && let Some(p) = doc.info.pages.get(page)
                     {
                         let (w, h) = ((a.rect[2] - a.rect[0]).abs(), (a.rect[3] - a.rect[1]).abs());
-                        let (w, h) = if p.rotation % 180 == 0 { (w, h) } else { (h, w) };
+                        let (w, h) = if p.rotation.is_multiple_of(180) { (w, h) } else { (h, w) };
                         self.aspect_ratio = (w > 0.0 && h > 0.0).then_some(w / h);
                     }
                     let stamp = StampLayer { renderer: preview.stamp_renderer(), from: a.rect, tag: None, pixels: None, failed: None, stored: None };
