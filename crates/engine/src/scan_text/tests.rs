@@ -125,7 +125,13 @@ fn scan(lines: [&str; 2]) -> (Session, DocId, Vec<u8>) {
 
 fn scan_by(press: Press, lines: [&str; 2]) -> (Session, DocId, Vec<u8>) {
     let (rgba, words) = printed_by(press, lines);
-    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, &rgba).unwrap();
+    let (s, id) = opened(&rgba, words);
+    (s, id, rgba)
+}
+
+/// The picture `rgba` as a page, with `words` its recognized text.
+fn opened(rgba: &[u8], words: Vec<PlacedWord>) -> (Session, DocId) {
+    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, rgba).unwrap();
     let mut s = Session::new();
     let bytes = s.create_from_images(&[("scan.png".into(), png)]).unwrap();
     let id = s.open("scan.pdf", None, bytes, None).unwrap();
@@ -136,7 +142,7 @@ fn scan_by(press: Press, lines: [&str; 2]) -> (Session, DocId, Vec<u8>) {
         .map(|w| PlacedWord { origin: w.origin.map(|v| v * points), across: w.across.map(|v| v * points), up: w.up.map(|v| v * points), ..w })
         .collect();
     s.apply(id, Edit::AddOcrText { page: 0, words }).unwrap();
-    (s, id, rgba)
+    (s, id)
 }
 
 /// The page of [`scan`] with its sheet fed in sideways: the picture lies on its side and the page is turned to be read.
@@ -396,6 +402,39 @@ fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
             let apart = picture.rgba.iter().zip(there.rgba.iter()).map(|(a, b)| a.abs_diff(*b)).max();
             assert_eq!(apart, Some(0), "scanned {how}, at {scale} pixels per point");
         }
+    }
+}
+
+/// A page scanned askew: its words are boxed level, as the recognizer does, but a letter put on the line would stand
+/// above or below those beside it, so the line isn't redrawn. A slant nobody sees is no obstacle.
+#[test]
+fn a_line_scanned_askew_is_not_redrawn() {
+    for (slant, redrawn) in [(0.0, true), (0.012, true), (-0.012, true), (0.052, false), (-0.052, false), (0.1, false)] {
+        let (rgba, words) = printed(BEFORE);
+        let (w, h) = SIZE;
+        let mut askew = rgba.clone();
+        for x in 0..w {
+            let fall = (slant * (x as f64 - 350.0)).round() as i64;
+            for y in 0..h {
+                let from = usize::try_from(y as i64 - fall).unwrap_or(0).min(h - 1);
+                askew[(y * w + x) * 4..][..4].copy_from_slice(&rgba[(from * w + x) * 4..][..4]);
+            }
+        }
+        // Each line's words share a box as high as the line reaches.
+        let words = words
+            .into_iter()
+            .map(|word| {
+                let reach = (slant * 330.0).abs() / SCALE;
+                PlacedWord { origin: [word.origin[0], word.origin[1] - reach], up: [0.0, word.up[1] + 2.0 * reach], ..word }
+            })
+            .collect();
+        let (s, id) = opened(&askew, words);
+        let doc = s.get(id).unwrap();
+        let blocks = doc.text_blocks(0);
+        let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
+        let draft = blocks[block].editor_text.replace("notes", "minutes");
+        let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).and_then(|scan| scan.compose(&draft));
+        assert_eq!(set.is_some(), redrawn, "slanted by {slant}");
     }
 }
 

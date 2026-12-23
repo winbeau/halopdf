@@ -391,6 +391,49 @@ fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f
     out
 }
 
+/// The steepest line that is redrawn, across to down: it still looks level where one letter is put beside another.
+const MAX_SLOPE: f64 = 0.03;
+
+/// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
+/// along any other. 0 for a line too short to tell.
+fn slope(ink: &Field, line: [f64; 4]) -> f64 {
+    let pixels = |from: f64, to: f64, max: usize| from.floor().clamp(0.0, max as f64) as usize..to.ceil().clamp(0.0, max as f64) as usize;
+    let (x, y) = (pixels(line[0], line[2], ink.w), pixels(line[1], line[3], ink.h));
+    if x.len() < 3 * y.len() || y.is_empty() {
+        return 0.0;
+    }
+    let inked: Vec<(f64, f64, f64)> = y
+        .clone()
+        .flat_map(|y| x.clone().map(move |x| (x, y)))
+        .map(|(column, row)| ((column - x.start) as f64, (row - y.start) as f64, f64::from(ink.at(column as i64, row as i64))))
+        .filter(|(_, _, v)| *v > 0.1)
+        .collect();
+    let room = (STEEPEST * SLOPE_STEP * x.len() as f64).ceil();
+    let gathered = |steps: f64| {
+        let mut rows = vec![0.0f64; y.len() + 2 * room as usize + 2];
+        for (across, down, v) in &inked {
+            let at = down + room - steps * SLOPE_STEP * across;
+            let (row, part) = (at.max(0.0) as usize, at.max(0.0).fract());
+            for (row, share) in [(row, 1.0 - part), (row + 1, part)] {
+                if let Some(sum) = rows.get_mut(row) {
+                    *sum += share * v;
+                }
+            }
+        }
+        rows.iter().map(|sum| sum * sum).sum::<f64>()
+    };
+    let level = gathered(0.0);
+    let steps = (-STEEPEST as i32..=STEEPEST as i32).map(f64::from);
+    let best = steps.map(|steps| (steps, gathered(steps))).max_by(|a, b| a.1.total_cmp(&b.1));
+    best.filter(|(_, sharp)| *sharp > CLEARLY * level).map_or(0.0, |(steps, _)| steps * SLOPE_STEP)
+}
+
+/// The slopes tried: this many steps either way.
+const STEEPEST: f64 = 20.0;
+const SLOPE_STEP: f64 = 0.01;
+/// How much better than level a slope has to gather the ink.
+const CLEARLY: f64 = 1.1;
+
 /// A phrase's words by row, with their boxes in pixels.
 type BoxedRow = Vec<(String, [f64; 4], bool)>;
 
@@ -450,7 +493,7 @@ impl ScanText {
             let at = |p: [f64; 2]| info.user_to_view_f64(p[0], p[1]);
             let (a, b) = (at([0.0, 0.0]), at(w.direction));
             let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-            dx > 0.0 && dy.abs() < 0.03 * dx
+            dx > 0.0 && dy.abs() < MAX_SLOPE * dx
         });
         if !upright || !view.iter().all(|v| v.is_finite()) {
             return None;
@@ -508,6 +551,10 @@ impl ScanText {
             let line = [bound(0, f64::min, f64::MAX), bound(1, f64::min, f64::MAX), bound(2, f64::max, f64::MIN), bound(3, f64::max, f64::MIN)];
             // Each row comes off what the rows before it left.
             let lifted = lift(&clean, line.map(|v| v as f32))?;
+            // The boxes of recognized words are level even where the page was scanned askew.
+            if slope(&lifted.ink, line).abs() > MAX_SLOPE {
+                return None;
+            }
             let (words, top, bottom) = measure(&lifted.ink, row)?;
             let ink = Line { ink: &lifted.ink, words: &words, top, bottom };
             let fitted = fit::fit(&ink, like.as_ref());
