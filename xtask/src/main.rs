@@ -15,7 +15,6 @@ mod pdf_deps;
 mod scan_quality;
 mod screenshots;
 mod version;
-mod web;
 mod worker;
 
 type Command = fn(&[String]) -> anyhow::Result<()>;
@@ -61,11 +60,6 @@ const COMMANDS: &[(&str, &str, Command)] = &[
         scan_quality::run,
     ),
     ("demo-pdf", "Build dist/demo/halopdf-showcase.pdf (needs Google Chrome or Chromium)", demo_pdf::run),
-    (
-        "web-worker-link",
-        "Hash the web build's OCR worker files and name the worker in index.html (a Trunk post-build hook runs it)",
-        web::worker_link,
-    ),
 ];
 
 fn version_cmd(args: &[String]) -> anyhow::Result<()> {

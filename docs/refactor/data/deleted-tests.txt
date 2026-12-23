@@ -1,1 +1,4 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+xtask::bin::xtask	web::tests::the_page_names_the_loader_once	the command named the files of the browser recognition, which is gone
+xtask::bin::xtask	web::tests::unexpected_worker_files_are_refused	the command named the files of the browser recognition, which is gone
+xtask::bin::xtask	web::tests::worker_files_get_content_hashed_names_that_point_at_each_other	the command named the files of the browser recognition, which is gone
