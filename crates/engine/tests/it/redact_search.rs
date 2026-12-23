@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use halopdf_engine::{DocId, Edit, NewAnnotation, Session, Shape, Style};
+use halopdf_engine::{BlockStyle, DocId, Edit, NewAnnotation, RangeStyle, Session, Shape, Style};
 use halopdf_render::{PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 use crate::support::pdf;
@@ -148,5 +148,57 @@ fn redact_apply_refuses_unreadable_annotations_then_recovers() {
             assert!(reader.get(reopened).unwrap().info.annotations.is_empty());
             assert!(!saved.windows(b"PRIVATE-NOTE".len()).any(|w| w == b"PRIVATE-NOTE"), "the removed note must not survive a full save");
         }
+    }
+}
+
+/// Where the straight lines the first page strokes start and end, from left to right.
+fn strokes(s: &Session, id: DocId) -> Vec<[f64; 2]> {
+    let content = pdf::content(&s.save_bytes(id).unwrap(), 0);
+    let words: Vec<&str> = content.split_whitespace().collect();
+    let x = |at: usize| words.get(at.checked_sub(2)?)?.parse::<f64>().ok();
+    let mut from = None;
+    let (mut path, mut out) = (Vec::new(), Vec::new());
+    for (i, word) in words.iter().enumerate() {
+        match *word {
+            "m" => from = x(i),
+            "l" => path.extend(from.zip(x(i)).map(|(from, to)| [from, to])),
+            "S" => out.append(&mut path),
+            "n" => path.clear(),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The underline and the strikethrough of a redacted word go with it: what is left of them ends where the mark does, on
+/// both sides, and says nothing of how long the word was.
+#[test]
+fn redacting_a_word_takes_the_lines_along_it() {
+    let content = "BT /F1 12 Tf 72 700 Td (Before SECRET after) Tj ET";
+    let bodies = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 612 792] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
+        pdf::stream("", content),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+    ];
+    // Lines along the word alone, and along all of the text.
+    for (range, left) in [(7..13, 0), (0..19, 2)] {
+        let mut s = Session::new().with_clock(|| 1_700_000_000);
+        let id = s.open("in.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
+        let lined = RangeStyle { range, underline: Some(true), strike: Some(true), ..Default::default() };
+        let style = BlockStyle { ranges: vec![lined], ..Default::default() };
+        s.apply(id, Edit::EditTextBlock { page: 0, block: 0, text: "Before SECRET after".into(), style }).unwrap();
+        assert_eq!(mark_found(&mut s, id, "SECRET"), 1);
+        assert_eq!(strokes(&s, id).len(), 2, "an underline and a strikethrough");
+        let mark = s.get(id).unwrap().info.annotations.iter().find(|a| a.subtype == "Redact").expect("the mark").rect;
+        let (x0, x1) = (f64::from(mark[0]), f64::from(mark[2]));
+        s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap();
+        let saved = s.save_full_bytes(id).unwrap();
+        assert!(!pdf::text(&saved, 0).contains("SECRET"));
+        let id = s.open("saved.pdf", None, saved, None).unwrap();
+        let lines = strokes(&s, id);
+        assert_eq!(lines.len(), left * 2, "{lines:?}");
+        assert!(lines.iter().all(|[from, to]| *to <= x0 + 0.5 || *from >= x1 - 0.5), "over the word, {x0} to {x1}: {lines:?}");
     }
 }
