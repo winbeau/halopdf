@@ -1144,6 +1144,8 @@ fn the_status_bar_says_what_stands_out_about_the_file() {
         let ctx = h.ctx.clone();
         h.state_mut().open_bytes(&ctx, "file.pdf", None, bytes).unwrap();
         h.run_steps(4);
+        // The count of the words takes less room than what stands there while they are counted.
+        assert!(crate::support::step_until(&mut h, |h| h.query_by_label("Counting words…").is_none()));
         // The status bar is the lowest of what has the name.
         let shown = |h: &Harness<'static, HaloPdfApp>, name: &str| {
             h.query_all_by_role_and_label(Role::Button, name).map(|node| node.rect()).find(|rect| rect.top() > 870.0)
@@ -1660,6 +1662,17 @@ fn advanced_search_lists_results_with_context() {
     assert!(h.execute("edit.advanced_search"));
     h.run_steps(2);
     h.get_by_label("What word or phrase would you like to search for?");
+    // Where the pane has the room: at its first width the English words are too long for one row.
+    let divider = h.get_all_by_label("Resize panels").map(|n| n.rect().center()).min_by(|a, b| a.x.total_cmp(&b.x)).expect("a divider");
+    crate::support::input::drag_between(
+        &mut h,
+        divider,
+        divider + egui::vec2(60.0, 0.0),
+        6,
+        Default::default(),
+        crate::support::input::Button::Primary,
+    );
+    h.run_steps(3);
     let whole = h.get_by_label("Whole words only").rect();
     let case = h.get_by_label("Case-sensitive").rect();
     assert!((whole.center().y - case.center().y).abs() < whole.height() / 2.0, "search options share a row");

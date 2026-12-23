@@ -822,7 +822,9 @@ fn read_mode_closes_the_panes_and_leaving_it_brings_them_back() {
     // A pane opened in Read mode stays open on the way out.
     run_command(&mut h, "view.read_mode");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Pages").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Page thumbnails").click();
     h.run_steps(2);
     leave_read_mode(&mut h);
     assert_eq!(right(h.state()), Some(RightPanel::Pages));
@@ -1130,7 +1132,7 @@ fn find_counts_matches_across_pages() {
         app.set_option(&egui::Context::default(), "find", "brown").unwrap();
     });
     crate::support::settle(&mut h);
-    h.get_by_label_contains("of 2");
+    h.get_by_label("1 of 2");
     let v = &h.state().views[0];
     let f = v.find.as_ref().expect("find open");
     assert_eq!(f.matches.matches().iter().map(|m| m.page).collect::<Vec<_>>(), vec![0, 1]);
@@ -1976,7 +1978,8 @@ fn long_german_tool_labels_stay_within_the_sidebar() {
     h.run_steps(4);
     let heading =
         painted_text(&h).into_iter().find(|(s, ..)| s.starts_with("Ausfüllen und")).expect("translated heading is painted, whole or elided");
-    assert!(heading.2.right() <= 330.0, "translated heading runs past the sidebar: {:?}", heading.2);
+    // The pane is at the window's right edge, 1400 points in, and Close is the last 48 of it.
+    assert!(heading.2.left() > 1100.0 && heading.2.right() <= 1352.0, "translated heading runs past the sidebar: {:?}", heading.2);
     // A long sub-tool name must stop before its status chip, not paint over the PDF.
     h.set_option("tool", "protect").unwrap();
     h.run_steps(4);
@@ -1990,7 +1993,7 @@ fn long_german_tool_labels_stay_within_the_sidebar() {
             !prefix.is_empty() && label.starts_with(prefix) && row.contains(bounds.center())
         })
         .expect("the translated sub-tool has a painted label in its accessible row");
-    assert!(item.2.right() <= 330.0, "translated tool item runs past the sidebar: {:?}", item.2);
+    assert!(item.2.left() > 1100.0 && item.2.right() <= 1380.0, "translated tool item runs past the sidebar: {:?}", item.2);
 }
 
 #[test]
@@ -2553,7 +2556,9 @@ fn unused_document_tab_space_moves_and_zooms_the_window(os: craft::window::polic
     h.run_steps(6);
     let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
     let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "fixture.pdf").rect();
-    let search = h.get_by_role_and_label(egui::accesskit::Role::Button, "Search").rect();
+    // The navigation pane has a search too.
+    let searches: Vec<egui::Rect> = h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Search").map(|node| node.rect()).collect();
+    let search = searches.into_iter().find(|rect| strip.contains_rect(*rect)).expect("the title bar's search");
     let empty = egui::pos2((open.right() + search.left()) / 2.0, strip.center().y);
     assert!(strip.contains(empty) && !open.contains(empty) && !search.contains(empty));
     let button = |pressed| egui::Event::PointerButton { pos: empty, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
@@ -2592,7 +2597,8 @@ fn clicking_blank_page_view_returns_keyboard_from_zoom() {
         let app = h.state();
         (app.views[0].viewport_rect(), app.views[0].visible_page_rects())
     };
-    let p = [area.left_center() + egui::vec2(12.0, 0.0), area.right_center() - egui::vec2(12.0, 0.0)]
+    // The quick toolbar stands in the margin at the left.
+    let p = [area.right_center() - egui::vec2(40.0, 0.0), area.left_center() + egui::vec2(12.0, 0.0)]
         .into_iter()
         .find(|p| pages.iter().all(|(_, rect)| !rect.contains(*p)))
         .expect("a blank point beside the page");

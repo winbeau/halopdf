@@ -683,7 +683,7 @@ fn the_zoom_slider_has_the_real_size_in_its_middle() {
 fn the_status_bar_counts_the_words() {
     use egui::accesskit::Role;
     let bytes = halopdf_engine::Session::new().create_from_text("Words", "Hello world\u{c}Another three words").unwrap();
-    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = crate::support::apps::new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
@@ -777,7 +777,7 @@ fn the_page_box_stands_in_the_middle_of_the_status_bar() {
     let bar = h.get_by_role_and_label(Role::Status, "Status").rect();
     let next = h.get_by_role_and_label(Role::Button, "Zoom in").rect();
     assert!((page_box.center().y - next.center().y).abs() <= 0.5, "{page_box:?} beside {next:?}");
-    let words = h.get_by_label("of 3").rect();
+    let words = h.get_by_label("(1 of 3)").rect();
     assert!((page_box.center().y - words.center().y).abs() <= 1.0 && words.left() - page_box.right() < 2.0, "{page_box:?} in the line of {words:?}");
     let (above, below) = (page_box.top() - bar.top(), bar.bottom() - page_box.bottom());
     assert!((above - below).abs() <= 1.5 && above >= 1.0, "{above} above the page box, {below} below it");
@@ -2172,9 +2172,9 @@ fn the_pages_panel_tools_act_on_the_selected_pages() {
     let mut h = harness(&[("panel", "pages")]);
     let id = h.state().views[0].id;
     let rotations = |h: &Harness<'static, HaloPdfApp>| h.state().session.get(id).unwrap().info.pages.iter().map(|p| p.rotation).collect::<Vec<_>>();
-    // The panel's Page tools menu, on the right-hand side of the window: its rows are the page commands.
+    // The panel's Page tools menu, on the left-hand side of the window: its rows are the page commands.
     let tool = |h: &mut Harness<'static, HaloPdfApp>, command: &str| {
-        h.get_all_by_label("Panel Menu").find(|n| n.rect().left() > 1000.0).expect("Panel Menu in the Pages panel").click();
+        h.get_all_by_label("Panel Menu").find(|n| n.rect().right() < 400.0).expect("Panel Menu in the Pages panel").click();
         h.run_steps(2);
         h.get_by_label(halopdf_engine::commands::command(command).expect("a page command").label).click();
         h.run_steps(3);
@@ -2232,7 +2232,7 @@ fn the_pages_panel_tools_insert_from_a_file_and_extract() {
     let id = h.state().views[0].id;
     let count = |h: &Harness<'static, HaloPdfApp>| h.state().session.get(id).unwrap().info.pages.len();
     let tool = |h: &mut Harness<'static, HaloPdfApp>, command: &str| {
-        h.get_all_by_label("Panel Menu").find(|n| n.rect().left() > 1000.0).expect("Panel Menu in the Pages panel").click();
+        h.get_all_by_label("Panel Menu").find(|n| n.rect().right() < 400.0).expect("Panel Menu in the Pages panel").click();
         h.run_steps(2);
         h.get_by_label(halopdf_engine::commands::command(command).expect("a page command").label).click();
         h.run_steps(3);
@@ -2278,7 +2278,7 @@ fn the_pages_panel_tools_are_off_without_page_editing_permission() {
     let id = h.state().views[i].id;
     assert!(!h.state().session.get(id).unwrap().allows_assembly());
     // The panel's menu also holds the dock's rows, so it opens; its page tools are greyed out.
-    h.get_all_by_label("Panel Menu").find(|n| n.rect().left() > 1000.0).expect("Panel Menu in the Pages panel").click();
+    h.get_all_by_label("Panel Menu").find(|n| n.rect().right() < 400.0).expect("Panel Menu in the Pages panel").click();
     h.run_steps(3);
     let label = |command: &str| halopdf_engine::commands::command(command).expect("a page command").label;
     for command in ["page.insert_blank", "page.insert", "page.rotate_ccw", "page.rotate", "page.delete"] {

@@ -137,6 +137,26 @@ fn main() -> Result<(), String> {
     click(&mut h, spot);
     h.query_all_by_role_and_label(Role::Tab, tr(lang, "Comment Format")).next().ok_or("no tab for the seal")?.click();
     shots.take(&mut h, "2-seal-selected")?;
+    // Turned by its handle, held on the way.
+    let handle = h.query_all_by_label(tr(lang, "Turn the stamp")).next().ok_or("no handle on the seal")?.rect().center();
+    let up = handle - spot;
+    h.hover_at(handle);
+    h.run_steps(2);
+    h.drag_at(handle);
+    for step in 1..=8 {
+        h.hover_at(spot + egui::emath::Rot2::from_angle((step as f32 * 3.0).to_radians()) * up);
+        h.run_steps(1);
+    }
+    shots.take(&mut h, "2-seal-turning")?;
+    h.drop_at(spot + egui::emath::Rot2::from_angle(24_f32.to_radians()) * up);
+    settle(&mut h);
+    shots.take(&mut h, "2-seal-turned")?;
+    shots.save(&h, "turned.pdf")?;
+    h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::Flatten { comments: true, fields: false });
+    settle(&mut h);
+    shots.save(&h, "flattened.pdf")?;
+    run(&mut h, "edit.undo")?;
+    run(&mut h, "edit.undo")?;
     run(&mut h, "edit.undo")?;
     h.run_steps(3);
 

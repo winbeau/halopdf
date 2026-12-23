@@ -235,7 +235,7 @@ fn a_seal_turns_by_its_handle() {
     let label = "Turn the stamp";
     click(&mut h, spot);
     settle(&mut h);
-    let knob = h.get_by_label(label).rect().center();
+    let knob = h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().center();
     let up = spot.y - knob.y;
     assert!((knob.x - spot.x).abs() < 1.5 && up > 0.0, "over the middle of the seal: {knob:?} above {spot:?}");
     let turn = |h: &App| {
@@ -249,7 +249,7 @@ fn a_seal_turns_by_its_handle() {
     assert!((turn(&h) + 30.0).abs() < 1.5, "30 degrees clockwise on screen: {}", turn(&h));
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().info.annotations.len(), 1);
     // The handle goes with it, and nearly upright it stops there.
-    let knob = h.get_by_label(label).rect().center();
+    let knob = h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().center();
     assert!((knob - place(30.0)).length() < 4.0, "{knob:?}, not {:?}", place(30.0));
     drag_between(&mut h, knob, place(1.5), 8, Default::default(), crate::support::input::Button::Primary);
     h.run_steps(4);

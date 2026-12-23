@@ -170,21 +170,18 @@ pub(crate) fn default_rows(perms: &PageMenuPerms, page: usize, at: [f64; 2], pic
     rows
 }
 
-/// Shows `rows` in the open menu and records what was picked.
-fn show_rows(ui: &mut egui::Ui, rows: Vec<PageMenuRow>, pick: &mut PageMenuPick) {
+/// Shows `rows` in the open menu and records what was picked. A submenu is shown in several passes, each with its rows.
+fn show_rows(ui: &mut egui::Ui, rows: &[PageMenuRow], pick: &mut PageMenuPick) {
     for row in rows {
         match row {
             PageMenuRow::More { label, rows } => {
-                let mut rows = Some(rows);
-                let mut picked = PageMenuPick::default();
-                Menu::submenu_row_enabled(ui, label, true, |ui, _| show_rows(ui, rows.take().unwrap_or_default(), &mut picked));
-                pick.page = picked.page.or(pick.page.take());
+                Menu::submenu_row_enabled(ui, label.clone(), true, |ui, _| show_rows(ui, rows, pick));
             }
             PageMenuRow::Separator => {
                 Divider::horizontal().show(ui);
             }
             PageMenuRow::Item { label, enabled, pick: choice, chord_of } => {
-                let mut item = MenuItem::new(label).enabled(enabled);
+                let mut item = MenuItem::new(label.clone()).enabled(*enabled);
                 // PLAN: assumed `crate::commands::chord_label(&egui::Context, &str) -> Option<String>`, the catalogue's
                 // `Chord::display` of a command's chord (pdf-chrome-w9)
                 if let Some(text) = chord_of.and_then(|id| crate::commands::chord_label(ui.ctx(), id)) {
@@ -192,8 +189,8 @@ fn show_rows(ui: &mut egui::Ui, rows: Vec<PageMenuRow>, pick: &mut PageMenuPick)
                 }
                 if item.show(ui).ran {
                     match choice {
-                        RowPick::Page(action) => pick.page = Some(action),
-                        RowPick::Canvas(action) => pick.canvas = Some(action),
+                        RowPick::Page(action) => pick.page = Some(action.clone()),
+                        RowPick::Canvas(action) => pick.canvas = Some(action.clone()),
                     }
                 }
             }
@@ -381,7 +378,7 @@ fn rows(ui: &mut egui::Ui, view: &mut DocView, cx: &PageMenuCx<'_>, menu_for: Op
         can_paste_comments: cx.rights.allowed && cx.can_paste_comments,
         has_annotations: !cx.info.annotations.is_empty(),
     };
-    show_rows(ui, default_rows(&perms, page, at, picture_under), pick);
+    show_rows(ui, &default_rows(&perms, page, at, picture_under), pick);
 }
 
 /// Shows the page menu every pass. The menu opens itself on the opener's context trigger and keeps its own open

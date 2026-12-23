@@ -1,8 +1,11 @@
 //! The handle that turns the selected stamp about its centre, as a picture's does: a knob over its top edge. Near an upright
 //! angle it stops there, and with Shift it goes in steps.
 
-use craft::ui::runtime::env::Env;
-use egui::{Color32, CursorIcon, Pos2, Rect, Sense, Stroke, Vec2, vec2};
+use craft::behavior::{CursorIcon, HitLevel, HitPriority, HitShape, Metrics, PartKey, PressPhase, PressState, Sense};
+use craft::ui::contract::{Access, Common, Component, Cx, MeasureCx, Name, PaintUi, PartsCx, Pointer as _, Props as _, Role, Show as _};
+use craft::ui::primitives::{PaintShape, StrokeWidth};
+use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
+use egui::{Pos2, Rect, Response, Vec2, vec2};
 use halopdf_engine::{Document, Edit, StampShape};
 
 use super::signature_drag::{Turning, turned};
@@ -46,9 +49,9 @@ pub(super) fn handle(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageS
         let stamp = doc.info.annotations.iter().find(|a| (a.page, a.index) == (page, index) && a.subtype == "Stamp" && !a.locked)?;
         let (shape, placed) = (doc.stamp_shape(page, index)?, body.pages.iter().find(|placed| placed.page == page)?);
         let (corners, centre) = frame(&geo.xform_of(placed), doc, page, stamp.rect, &shape)?;
-        Some((page, index, shape, placed.rect, corners, centre))
+        Some((page, index, shape, corners, centre))
     });
-    let Some((page, index, shape, paper, corners, centre)) = shown else {
+    let Some((page, index, shape, corners, centre)) = shown else {
         if session.signature_drag.turning.is_some_and(|turning| !turning.settling) {
             session.signature_drag.turning = None;
         }
@@ -70,53 +73,122 @@ pub(super) fn handle(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageS
         if turning.is_none() && over.y < geo.viewport.top() + RADIUS { (centre + (centre - top), under) } else { (top, over) }
     };
     let angle = |at: Pos2| (at - centre).angle().to_degrees();
+    let mut press = PressState::IDLE;
+    let held = turning.is_some();
+    TurnHandle::new(edge, knob, held.then_some(corners), &mut press).show_at(ui, body.rect);
 
-    let id = ui.id().with(("stamp-turn", page, index));
-    let hit = ui.interact(Rect::from_center_size(knob, Vec2::splat(4.0 * RADIUS)), id, Sense::drag());
-    hit.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tl!("Turn the stamp")));
-    let held = hit.dragged();
-    if hit.drag_started() {
+    if let PressPhase::DragStart { start, .. } = press.phase {
         // From where the button went down: the pointer has moved since.
-        let from = ui.input(|input| input.pointer.press_origin()).or(hit.interact_pointer_pos()).unwrap_or(knob);
-        session.signature_drag.turning = Some(Turning { page, index, from: angle(from), by: 0.0, settling: false });
+        session.signature_drag.turning = Some(Turning { page, index, from: angle(start.origin), by: 0.0, settling: false });
     }
-    let mut edit = None;
-    if let Some(turning) = &mut session.signature_drag.turning {
-        if held && let Some(at) = hit.interact_pointer_pos() {
-            let by = (angle(at) - turning.from + 180.0).rem_euclid(360.0) - 180.0;
+    let turning = session.signature_drag.turning.as_mut().filter(|turning| (turning.page, turning.index) == (page, index))?;
+    match press.phase {
+        PressPhase::DragStart { pos, .. } | PressPhase::Drag { pos, .. } | PressPhase::Release { pos, .. } => {
+            let by = (angle(pos) - turning.from + 180.0).rem_euclid(360.0) - 180.0;
             // How the top edge leans on screen before it is turned.
             let base = corners.map(|at| turned(at, centre, -turning.by));
             let leans = (base[1] - base[0]).angle().to_degrees();
-            turning.by = caught(by, leans, ui.input(|input| input.modifiers.shift));
+            turning.by = caught(by, leans, press.mods.shift);
         }
-        let given_up = ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
-        if given_up || !held {
-            let by = f64::from(turning.by);
-            if hit.drag_stopped() && !given_up && by.abs() > 0.05 {
-                // Counterclockwise in user space, whichever way the page is shown.
-                edit = Some(Edit::ShapeStamp { page, index, shape: StampShape { turn: shape.turn - by, ..shape } });
-            } else {
-                session.signature_drag.turning = None;
-            }
-        }
+        PressPhase::Held { .. } => {}
+        // Escape gives the drag up, and so does whatever else takes the pointer.
+        _ => session.signature_drag.turning = None,
+    }
+    let by = session.signature_drag.turning.map_or(0.0, |turning| f64::from(turning.by));
+    if !matches!(press.phase, PressPhase::Release { .. }) {
+        return None;
+    }
+    if by.abs() < 0.05 {
+        session.signature_drag.turning = None;
+        return None;
+    }
+    // Counterclockwise in user space, whichever way the page is shown.
+    Some(Edit::ShapeStamp { page, index, shape: StampShape { turn: shape.turn - by, ..shape } })
+}
+
+const KNOB: PartKey = PartKey::new("knob");
+
+/// The style of the handle, that of a picture's.
+#[derive(Clone, Debug, PartialEq, ComponentStyle)]
+#[non_exhaustive]
+pub struct TurnHandleStyle {
+    #[style(metrics)]
+    metrics: Metrics,
+    fill: StyleColor,
+    line: StyleColor,
+}
+
+/// The knob, its stalk, and the stamp's outline while it turns.
+// `unregistered`: it needs a live document with a stamp, so the suite has no sample of it.
+#[derive(craft::ui::contract::Component)]
+#[component(canvas_control, unregistered)]
+struct TurnHandle<'a> {
+    #[common]
+    common: Common,
+    edge: Pos2,
+    knob: Pos2,
+    outline: Option<[Pos2; 4]>,
+    press: &'a mut PressState,
+}
+
+impl<'a> TurnHandle<'a> {
+    fn new(edge: Pos2, knob: Pos2, outline: Option<[Pos2; 4]>, press: &'a mut PressState) -> Self {
+        TurnHandle { common: Common::new(), edge, knob, outline, press }.label(tl!("Turn the stamp"))
+    }
+}
+
+impl Component for TurnHandle<'_> {
+    const ROLE: Role = Role::GROUP;
+    const STOPS: bool = false;
+    const OVERLAYS: bool = false;
+    const SHOWS_LABEL: bool = false;
+    type Style = TurnHandleStyle;
+    type Output = Response;
+
+    fn style(cx: &StyleCx<'_>, _: TurnHandleStyleKey) -> TurnHandleStyle {
+        let colors = &cx.tokens.color;
+        TurnHandleStyle { metrics: Metrics::new(), fill: cx.color(colors.overlay.handle_fill), line: cx.color(colors.overlay.handle_stroke) }
     }
 
-    let hit = hit.on_hover_cursor(CursorIcon::Grab);
-    if held {
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+    fn measure(&mut self, _: &MeasureCx<'_, Self>) -> Vec2 {
+        Vec2::ZERO
     }
-    let line = {
-        let [r, g, b, _] = Env::of(ui).tokens.color.accent.solid.0;
-        Color32::from_rgb(r, g, b)
-    };
-    let painter = ui.painter().with_clip_rect(geo.viewport);
-    if held {
-        let outline: Vec<Pos2> = corners.into_iter().chain([corners[0]]).collect();
-        ui.painter().with_clip_rect(paper.intersect(geo.viewport)).add(egui::Shape::line(outline, Stroke::new(1.0, line)));
+
+    fn sense(&self) -> Sense {
+        Sense::empty()
     }
-    painter.line_segment([edge, knob], Stroke::new(1.0, line));
-    painter.circle(knob, if hit.hovered() || held { RADIUS + 1.0 } else { RADIUS }, Color32::WHITE, Stroke::new(1.5, line));
-    edit
+
+    fn parts(&mut self, _: Rect, cx: &mut PartsCx<'_, Self>) {
+        cx.part(KNOB, HitShape::circle(self.knob, 2.0 * RADIUS))
+            .sense(Sense::DRAG)
+            .priority(HitPriority::new(HitLevel::Handle, 0))
+            .cursor(CursorIcon::Grab)
+            .tooltip(tl!("Turn the stamp"));
+    }
+
+    fn update(&mut self, cx: &mut Cx<'_, Self>) {
+        *self.press = cx.part(KNOB).press;
+    }
+
+    fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
+        let draw = ui.draw();
+        if let Some(outline) = self.outline {
+            draw.stroke(&PaintShape::Polygon(outline.to_vec()), StrokeWidth::Thin, cx.style.line);
+        }
+        draw.stroke(&PaintShape::Path(vec![self.edge, self.knob]), StrokeWidth::Thin, cx.style.line);
+        let part = cx.part(KNOB);
+        let knob = PaintShape::Circle(self.knob, if part.hovered || part.press.phase.is_press() { RADIUS + 1.0 } else { RADIUS });
+        draw.fill(&knob, cx.style.fill);
+        draw.stroke(&knob, StrokeWidth::Thin, cx.style.line);
+    }
+
+    fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {
+        access.node(KNOB, Role::BUTTON).name = Name::Text(tl!("Turn the stamp").to_owned());
+    }
+
+    fn finish(self, cx: Cx<'_, Self>) -> Response {
+        cx.response.clone()
+    }
 }
 
 #[cfg(test)]

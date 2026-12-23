@@ -9,9 +9,8 @@ use craft::behavior::{EditEvent, canvas::zoom};
 use craft::theme::{TypeRole, Variant};
 use craft::ui::bars::{Bar, BarKind};
 use craft::ui::buttons::{Button, IconButton, ToggleButton};
-use craft::ui::contract::{Bind, Gap, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::{Divider, Shade, Text};
-use craft::ui::layout_components::Row;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
 use craft::ui::runtime::focus::{self, FocusTarget};
@@ -180,53 +179,55 @@ fn percent_text(percent: Option<f64>) -> String {
 fn page_part(ui: &mut Ui, view: &mut DocView, before: &str, after: &str, info: &DocInfo) {
     let id = view.page_input_id();
     let reselect = std::mem::take(&mut view.page_input_reselect);
-    let (size, gap, height) = {
+    let (size, line, gap, height) = {
         let tokens = &Env::of(ui).tokens;
-        (tokens.typography.body.size, tokens.space.gap.item, tokens.size.control.sm.max(20.0))
+        (tokens.typography.body.size, tokens.typography.body.line_height, tokens.space.gap.item, tokens.size.control.sm.max(20.0))
+    };
+    let wide = |text: &str| {
+        let galley = ui.fonts_mut(|fonts| fonts.layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), egui::Color32::PLACEHOLDER));
+        galley.size().x.ceil()
+    };
+    let (before, after) = (before.trim(), after.trim());
+    // The field is as wide as the number in it, so that the three read as one line, which never breaks.
+    let widths = [wide(before) + 1.0, wide(&view.page_input).max(gap) + gap, wide(after) + 1.0];
+    let whole = craft::ui::layout::place_in_flow(ui, egui::vec2(widths.iter().sum(), height));
+    let from_right = ui.layout().prefer_right_to_left();
+    let part = |at: usize, height: f32| {
+        let before: f32 = if from_right { widths[at + 1..].iter().sum() } else { widths[..at].iter().sum() };
+        let left = whole.left() + before;
+        egui::Rect::from_center_size(egui::pos2(left + widths[at] / 2.0, whole.center().y), egui::vec2(widths[at], height))
     };
     let mut pressed = false;
-    Row::new().gap(Gap::None).show(ui, |ui, _| {
-        let words = |ui: &mut Ui, text: &str| {
-            if text.is_empty() {
-                return false;
-            }
-            let shown = Text::new(text.trim().to_owned()).show(ui);
-            ui.interact(shown.rect, id.with(text), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::Text).clicked()
-        };
-        pressed |= words(ui, before);
-        // As wide as the number in it, so that it reads as a part of the line.
-        let digits = |text: &str| {
-            ui.fonts_mut(|fonts| fonts.layout_no_wrap(text.to_owned(), egui::FontId::proportional(size), egui::Color32::PLACEHOLDER).size().x)
-        };
-        let rect = craft::ui::layout::place_in_flow(ui, egui::vec2(digits(&view.page_input).max(gap) + gap, height));
-        let edit = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
-            .id(id)
-            .centred()
-            .bare()
-            .select_on_focus()
-            .select_all(reselect)
-            .submits()
-            .tooltip(tl!("Type the page to go to"))
-            .show_at(ui, rect);
-        if !edit.events.is_empty() {
-            view.page_input_draft = true;
-        }
-        if edit.submitted {
-            let typed = view.page_input.clone();
-            let labels: Vec<String> = info.pages.iter().map(|p| p.label.clone()).collect();
-            view.go_to_typed(&typed, &labels);
-            view.page_input_draft = false;
-        }
-        if edit.escaped {
-            view.page_input_draft = false;
-        }
-        // Moving through the document changes the number, never a number being typed.
-        if !(view.page_input_draft && focus::is_focused(ui.ctx(), edit.response.id)) {
-            view.page_input_draft = false;
-            view.page_input = view.current_page_label(info.pages.get(view.current()).map(|p| p.label.as_str()));
-        }
-        pressed |= words(ui, after);
-    });
+    for (at, text) in [(0, before), (2, after)].into_iter().filter(|(_, text)| !text.is_empty()) {
+        Text::new(text.to_owned()).show_at(ui, part(at, line));
+        pressed |= ui.interact(part(at, height), id.with(at), egui::Sense::click()).on_hover_cursor(egui::CursorIcon::Text).clicked();
+    }
+    let edit = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
+        .id(id)
+        .centred()
+        .bare()
+        .select_on_focus()
+        .select_all(reselect)
+        .submits()
+        .tooltip(tl!("Type the page to go to"))
+        .show_at(ui, part(1, height));
+    if !edit.events.is_empty() {
+        view.page_input_draft = true;
+    }
+    if edit.submitted {
+        let typed = view.page_input.clone();
+        let labels: Vec<String> = info.pages.iter().map(|p| p.label.clone()).collect();
+        view.go_to_typed(&typed, &labels);
+        view.page_input_draft = false;
+    }
+    if edit.escaped {
+        view.page_input_draft = false;
+    }
+    // Moving through the document changes the number, never a number being typed.
+    if !(view.page_input_draft && focus::is_focused(ui.ctx(), edit.response.id)) {
+        view.page_input_draft = false;
+        view.page_input = view.current_page_label(info.pages.get(view.current()).map(|p| p.label.as_str()));
+    }
     if pressed {
         focus::request(ui.ctx(), FocusTarget::Id(id));
         view.page_input_reselect = true;

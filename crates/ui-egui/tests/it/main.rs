@@ -37,6 +37,7 @@ mod comment_pin;
 mod comments;
 mod compare;
 mod content;
+mod context_menus;
 mod contrast;
 mod create;
 mod date_format;
