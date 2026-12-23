@@ -757,7 +757,8 @@ mod tests {
     /// and is applied when the scan is read, looking as it does when applied later.
     #[test]
     fn a_phrase_left_before_its_scan_is_read_is_applied_when_it_is() {
-        let leave: [(&str, fn(&mut App)); 2] = [
+        type Leave = fn(&mut App);
+        let leave: [(&str, Leave); 2] = [
             ("a click on the page", |h| {
                 let at = screen(h, 450.0, 280.0);
                 click(h, at);
