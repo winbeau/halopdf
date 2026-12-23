@@ -5276,8 +5276,7 @@ fn the_format_panel_restyles_the_paragraph_being_edited() {
     assert!(h.state().views[0].session.line_editor.is_some());
     // The ribbon shows the paragraph's look; making it bold applies at once. The pane has the spacing.
     assert!(h.query_all_by_label("Spacing and scale").next().is_some(), "the pane's section shows");
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
     assert_eq!(doc.can_undo(), Some("Edit text"));
@@ -5412,6 +5411,9 @@ fn the_format_panel_takes_any_scale_and_character_spacing() {
     h.drop_at(at);
     h.run_steps(3);
     assert!(h.state().views[0].session.line_editor.is_some());
+    // All of the text: with nothing selected the numbers are for what is typed next.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run_steps(2);
     // Typed the way a person does: click the field, type, Enter.
     let type_in = |h: &mut Harness<'static, HaloPdfApp>, label: &str, value: &str| {
         h.get_by_role_and_label(Role::SpinButton, label).click();
@@ -5461,6 +5463,9 @@ fn typed_small_coloured_text_size_survives_save_and_reopen() {
     h.drop_at(at);
     h.run_steps(3);
     assert!(h.state().views[0].session.line_editor.is_some());
+    // All of the text: with nothing selected the size and the colour are for what is typed next.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run_steps(2);
     in_ribbon(&h, "Font size").focus();
     h.run_steps(2);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -10848,6 +10853,14 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     assert_eq!(font_node.value().as_deref(), Some("Times"), "font combo box updates to Times");
 }
 
+/// Makes all of the open paragraph bold. (Bold with nothing selected is for what is typed next.)
+fn bold_all(h: &mut Harness<'static, HaloPdfApp>) {
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run_steps(2);
+    in_ribbon(h, "Bold").click();
+    h.run_steps(4);
+}
+
 /// The paragraph opened for typing, as a person opens it: a click on its text.
 fn open_paragraph(h: &mut Harness<'static, HaloPdfApp>) {
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
@@ -10865,8 +10878,7 @@ fn undo_with_the_paragraph_open_undoes_the_formatting() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     {
         let s = h.state();
         let doc = s.session.get(s.views[0].id).unwrap();
@@ -10973,8 +10985,7 @@ fn redo_after_undoing_typing_puts_the_typing_back() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     // Undo the bold (closing the editor), so the document has it to redo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(4);
@@ -11007,8 +11018,7 @@ fn redo_from_the_menu_with_typing_in_the_box_keeps_the_documents_redo() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     // Undo the bold (closing the editor), so the document has it to redo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(4);
@@ -11047,8 +11057,7 @@ fn undo_from_the_menu_takes_back_typing_in_the_box() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     // Undo the bold (closing the editor), so the document has it to redo and nothing to undo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(4);
@@ -11132,8 +11141,7 @@ fn undo_after_a_round_trip_through_another_tab_takes_back_the_typing() {
         assert!(h.state().views[tab].session.line_editor.is_some(), "the paragraph opens for typing");
     };
     open_in(&mut h, 0);
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(4);
     open_in(&mut h, 0);
@@ -11171,8 +11179,7 @@ fn redo_after_formatting_never_brings_back_typing_undone_before_it() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(3);
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().text, original, "the typing is taken back");
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_undo(), Some("Edit text"), "the bold is applied");
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
     h.run_steps(3);
@@ -11217,8 +11224,7 @@ fn undo_in_the_frame_of_the_switch_back_takes_back_the_typing() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.event(egui::Event::Text(" B".into()));
     h.run_steps(2);
-    in_ribbon(&h, "Bold").click();
-    h.run_steps(4);
+    bold_all(&mut h);
     assert_eq!(h.state().views[1].session.line_editor.as_ref().map(|ed| ed.text.as_str()), Some("Page 1 B"), "B's paragraph is open on its own text");
     // Back to A and Undo at once: no frame draws A's box in between.
     h.state_mut().active = Some(0);

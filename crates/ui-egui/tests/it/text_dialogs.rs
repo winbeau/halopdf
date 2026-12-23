@@ -11,8 +11,6 @@ use crate::text_format::{
     App, CMD, MIXED_AT, PLAIN, PLAIN_AT, ROWS, ROWS_AT, at, clicks, control, depth, harness, key, lines, on, press, run, select, selected,
 };
 
-const TIP: &str = "Choose Edit text and click the text to format, or select added text";
-
 /// Opens the paragraph at `place` with the caret before `word` of it.
 fn caret_before(h: &mut App, place: (f64, f64, f64), word: &str) {
     let p = at(h, place, 0.4, 0.0);
@@ -300,7 +298,8 @@ fn the_paragraph_dialog_is_for_the_whole_paragraph() {
     assert!(["", "Mixed"].contains(&value(&h, "Paragraph", "Character spacing").as_str()), "2 and 0");
     assert_eq!(value(&h, "Paragraph", "Line spacing"), "1.13", "18 points for letters of 16");
     let off = field(&h, "Paragraph", "Paragraph spacing").accesskit_node().is_disabled();
-    assert!(off && dialog(&h, "Paragraph").query_by_label("Paragraph spacing is for text boxes with several paragraphs.").is_some());
+    assert!(off, "{:?} {:?}", h.state().session.docs()[0].paragraph_form(0, 1), h.state().session.docs()[0].text_blocks(0)[1]);
+    assert!( dialog(&h, "Paragraph").query_by_label("Paragraph spacing is for text boxes with several paragraphs.").is_some());
     let steps = depth(&h);
     choose(&mut h, "Paragraph", "Alignment", "Justify");
     fill(&mut h, "Paragraph", "Line spacing", "1.5");
@@ -322,12 +321,12 @@ fn the_paragraph_dialog_is_for_the_whole_paragraph() {
 #[test]
 fn the_dialogs_are_found_in_the_ribbon_and_the_menu() {
     let mut h = harness();
-    for name in ["Font…", "Paragraph…"] {
-        assert!(control(&h, name).accesskit_node().is_disabled(), "{name}: {TIP}");
+    for name in ["Font settings", "Paragraph settings"] {
+        assert!(control(&h, name).accesskit_node().is_disabled(), "{name}");
     }
     let p = at(&h, ROWS_AT, 2.0, 0.0);
     clicks(&mut h, p, 1);
-    for (corner, name) in [("Font…", "Font"), ("Paragraph…", "Paragraph")] {
+    for (corner, row, name) in [("Font settings", "Font…", "Font"), ("Paragraph settings", "Paragraph…", "Paragraph")] {
         press(&mut h, corner);
         dialog(&h, name);
         answer(&mut h, name, "Cancel");
@@ -337,8 +336,8 @@ fn the_dialogs_are_found_in_the_ribbon_and_the_menu() {
         h.step();
         h.event(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Secondary, pressed: false, modifiers: Modifiers::NONE });
         h.run_steps(4);
-        let row = h.query_all_by_label(corner).find(|n| n.accesskit_node().role() == Role::MenuItem).map(|n| n.rect().center());
-        let row = row.unwrap_or_else(|| panic!("the menu has no {corner:?}"));
+        let row = h.query_all_by_label(row).find(|n| n.accesskit_node().role() == Role::MenuItem).map(|n| n.rect().center());
+        let row = row.expect("a row of the menu");
         clicks(&mut h, row, 1);
         dialog(&h, name);
         answer(&mut h, name, "Cancel");

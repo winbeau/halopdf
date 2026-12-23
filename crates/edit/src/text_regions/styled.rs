@@ -1725,7 +1725,7 @@ impl<'a> RowSpacing<'a> {
             row_step,
             sources,
             explicit,
-            starts: (0..block.rows.len()).map(|row| layout.is_some_and(|layout| layout.starts_paragraph(row))).collect(),
+            starts: (0..block.rows.len()).map(|row| layout.is_some_and(|layout| layout.starts_paragraph(block, row))).collect(),
             follow_source: style.line_spacing.is_none() && style.size.is_none(),
             previous: None,
         })

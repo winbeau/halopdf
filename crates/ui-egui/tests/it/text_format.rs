@@ -292,7 +292,7 @@ fn a_paragraph_made_to_run_over_the_text_below_says_so() {
     const NOTE: &str = "This text runs over the text below or beside it.";
     let mut h = harness();
     let p = at(&h, ROWS_AT, 1.0, 0.0);
-    clicks(&mut h, p, 1);
+    clicks(&mut h, p, 3);
     let lowest = |h: &App| {
         let blocks = h.state().session.docs()[0].text_blocks(0);
         blocks.into_iter().find(|b| b.text.contains("paragraph")).unwrap().rect[1]

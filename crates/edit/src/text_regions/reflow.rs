@@ -216,9 +216,12 @@ impl Layout {
         })
     }
 
-    /// Whether row `row` starts a paragraph after another one, as far as the page tells.
-    pub(in crate::text) fn starts_paragraph(&self, row: usize) -> bool {
-        row > 0 && !self.narrow && self.centre.is_none() && self.wraps.get(row).is_some_and(Option::is_none)
+    /// Whether row `row` of `block`, which this is of, starts a paragraph after another one, as far as the page tells: the one
+    /// above ends early for a reader too ([`TextBlock::wraps`]).
+    pub(in crate::text) fn starts_paragraph(&self, block: &TextBlock, row: usize) -> bool {
+        let ends = |above: usize| block.editor_text.match_indices('\n').nth(above).is_some_and(|(at, _)| !block.wraps.contains(&at));
+        let told = !self.narrow && self.centre.is_none() && self.wraps.get(row).is_some_and(Option::is_none);
+        told && row.checked_sub(1).is_some_and(ends)
     }
 
     /// Whether all rows but the first of a paragraph start at one edge.

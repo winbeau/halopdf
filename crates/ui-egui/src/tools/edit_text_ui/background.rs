@@ -158,7 +158,9 @@ impl TextBackground {
             }
         }
         if let Some(ed) = editor {
-            let draft_key = (ed.text.clone(), ed.style());
+            let mut draft_key = (ed.text.clone(), ed.style());
+            // Reading a font file again for every letter would hold the typing up; the draft is measured in the text's own.
+            draft_key.1.ranges.iter_mut().for_each(|range| range.fonts = Default::default());
             if self.draft_key.as_ref() != Some(&draft_key) {
                 let layout = doc.text_edit_layout(ed.page, ed.block, &ed.text, &draft_key.1).ok();
                 self.draft = layout.map(|layout| MeasuredDraft { rect: layout.draft_rect, over_text: layout.over_text });

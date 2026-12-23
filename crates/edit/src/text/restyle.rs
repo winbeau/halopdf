@@ -275,7 +275,7 @@ pub fn paragraph_form(doc: &Document, page: usize, block: usize) -> Result<Parag
     let set = set_out(doc, page, &paragraph).unwrap_or_default();
     let Some(block) = paragraph.block() else { return Ok(ParagraphForm::default()) };
     let layout = Layout::of(block, &paragraph.lines, page_dict(doc, page)?.crop(doc));
-    let paragraphs = 1 + layout.map_or(0, |layout| (1..block.rows.len()).filter(|row| layout.starts_paragraph(*row)).count());
+    let paragraphs = 1 + layout.map_or(0, |layout| (1..block.rows.len()).filter(|row| layout.starts_paragraph(block, *row)).count());
     Ok(ParagraphForm { align: set.align, line_spacing: set.line_spacing, rows: block.rows.len(), paragraphs })
 }
 
