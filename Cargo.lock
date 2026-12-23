@@ -3644,6 +3644,7 @@ dependencies = [
 name = "halopdf-annot"
 version = "0.23.1"
 dependencies = [
+ "halopdf-content",
  "halopdf-cos",
  "halopdf-fonts",
  "halopdf-geom",
@@ -3826,6 +3827,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-cutout"
+version = "0.23.1"
+dependencies = [
+ "craft-image-codecs",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "halopdf-edit"
 version = "0.23.1"
 dependencies = [
@@ -3863,6 +3872,7 @@ dependencies = [
  "halopdf-content",
  "halopdf-cos",
  "halopdf-create",
+ "halopdf-cutout",
  "halopdf-edit",
  "halopdf-export",
  "halopdf-filters",

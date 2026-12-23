@@ -7397,7 +7397,8 @@ fn image_pixels_follow_the_frame_while_a_corner_is_dragged() {
     };
     let start = frame(&h);
     let (grip, fixed) = (start.right_top(), start.left_bottom());
-    for factor in [0.6, 1.3] {
+    // Sizes at which no edge comes near a line that a dragged picture is held at.
+    for factor in [0.6, 1.2] {
         wait_for_raster(&mut h);
         let to = fixed + (grip - fixed) * factor;
         h.hover_at(grip);

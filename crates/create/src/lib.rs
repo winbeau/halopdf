@@ -6,6 +6,7 @@ use halopdf_cos::{Dict, Document, ObjRef, Object, PdfString, Stream, serialize};
 
 mod bmp;
 mod extract;
+mod heic;
 mod text_font;
 mod upright_image;
 #[cfg(test)]
@@ -13,6 +14,7 @@ use craft_image_codecs::jp2_probe::JP2_SIGNATURE;
 use craft_image_codecs::jp2_probe::{is_jpx, probe_jpx};
 use craft_image_codecs::jpeg_probe::probe_jpeg;
 pub use extract::{ExtractedImage, ImageExport, extract_images, image_file, image_file_within};
+pub use heic::{heic_to_jpeg, is_heic};
 pub use upright_image::jpeg_exif_orientation;
 mod office;
 use halopdf_fonts::wrap_with;
@@ -369,7 +371,7 @@ fn rgba_image(rgba: &[u8], (w, h): (u32, u32), dpi: (f64, f64)) -> Embedded {
     Embedded { dict: d, data: colour, filtered: false, smask, icc: None, px: (w, h), dpi }
 }
 
-/// BMP and GIF (the first frame), through `craft-image-codecs`. Their resolution is not read:
+/// BMP, WebP and GIF (the first frame), through `craft-image-codecs`. Their resolution is not read:
 /// 72 dpi, as for images without one.
 fn decoded(name: &str, bytes: &[u8], format: craft_image_codecs::Format) -> Result<Embedded, CreateError> {
     // A GIF's first frame is painted on a canvas the size of its logical screen, however small
@@ -595,14 +597,18 @@ pub enum SourceKind {
 }
 
 /// File extensions of the images Create converts to PDF.
-pub const IMAGE_EXTENSIONS: [&str; 11] = ["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
+pub const IMAGE_EXTENSIONS: [&str; 12] = ["png", "jpg", "jpeg", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
+
+/// File extensions of the pictures that can be put on a page: [`IMAGE_EXTENSIONS`], and HEIC, which the Mac converts
+/// ([`heic_to_jpeg`]).
+pub const PICTURE_EXTENSIONS: [&str; 14] = ["png", "jpg", "jpeg", "heic", "heif", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
 
 /// File extensions of the plain-text files Create converts to PDF.
 pub const TEXT_EXTENSIONS: [&str; 2] = ["txt", "text"];
 
 /// File extensions Create converts to PDF itself: [`IMAGE_EXTENSIONS`] and [`TEXT_EXTENSIONS`]
 /// (Office documents go through LibreOffice, [`OFFICE_EXTENSIONS`]).
-pub const CONVERTIBLE: [&str; 13] = ["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text"];
+pub const CONVERTIBLE: [&str; 14] = ["png", "jpg", "jpeg", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text"];
 
 /// A PCX file: its manufacturer byte, a version (1 was never used), run-length coding and 1 or 8
 /// bits per plane. `pcx` says when the rest of the header isn't one it can read.
@@ -620,8 +626,14 @@ fn is_gif(bytes: &[u8]) -> bool {
     bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")
 }
 
+/// A WebP file: a RIFF container of that kind.
+fn is_webp(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"RIFF") && bytes.get(8..12) == Some(b"WEBP")
+}
+
 fn is_image(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xFF, 0xD8])
+        || is_webp(bytes)
         || bytes.starts_with(b"\x89PNG\r\n\x1a\n")
         || is_tiff(bytes)
         || is_gif(bytes)
@@ -655,6 +667,8 @@ pub fn source_kind(name: &str, bytes: &[u8]) -> Option<SourceKind> {
 fn embed(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, CreateError> {
     if bytes.starts_with(&[0xFF, 0xD8]) {
         Ok(vec![jpeg(name, &upright_image::upright(bytes))?])
+    } else if is_webp(bytes) {
+        Ok(vec![decoded(name, bytes, craft_image_codecs::Format::WebP)?])
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         Ok(vec![png_image(name, bytes)?])
     } else if is_tiff(bytes) {
@@ -668,7 +682,7 @@ fn embed(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, Creat
     } else if is_jpx(bytes) {
         Ok(vec![jpx(name, bytes)?])
     } else {
-        Err(CreateError::Image(name.into(), "use a PNG, JPEG, JPEG 2000, TIFF, GIF or BMP image".into()))
+        Err(CreateError::Image(name.into(), "use a PNG, JPEG, WebP, JPEG 2000, TIFF, GIF or BMP image".into()))
     }
 }
 
@@ -678,6 +692,41 @@ pub fn image_xobject(doc: &mut Document, name: &str, bytes: &[u8]) -> Result<(Ob
     let img = embed(name, bytes, 1)?.into_iter().next().ok_or_else(|| CreateError::Image(name.into(), "the file has no image".into()))?;
     let size = (img.px.0 as f64 * 72.0 / img.dpi.0, img.px.1 as f64 * 72.0 / img.dpi.1);
     Ok((add_image(doc, img, &mut Vec::new()), size))
+}
+
+/// A picture stored as its file has it, with how to turn it to be upright.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StoredPicture {
+    pub object: ObjRef,
+    /// The size in points of the upright picture, from its resolution.
+    pub size: (f64, f64),
+    /// Quarter turns counterclockwise that make it upright, after `flipped`.
+    pub quarters: u8,
+    /// It is mirrored, left to right.
+    pub flipped: bool,
+}
+
+/// [`image_xobject`], except that a photo taken with the camera turned is stored as it is instead of turned and compressed
+/// again: it keeps every bit of its quality, and is turned where it is drawn.
+pub fn stored_picture(doc: &mut Document, name: &str, bytes: &[u8]) -> Result<StoredPicture, CreateError> {
+    let orientation = if bytes.starts_with(&[0xFF, 0xD8]) { jpeg_exif_orientation(bytes) } else { 1 };
+    let (quarters, flipped) = match orientation {
+        2 => (0, true),
+        3 => (2, false),
+        4 => (2, true),
+        5 => (1, true),
+        6 => (3, false),
+        7 => (3, true),
+        8 => (1, false),
+        _ => {
+            let (object, size) = image_xobject(doc, name, bytes)?;
+            return Ok(StoredPicture { object, size, quarters: 0, flipped: false });
+        }
+    };
+    let img = jpeg(name, bytes)?;
+    let (w, h) = (f64::from(img.px.0) * 72.0 / img.dpi.0, f64::from(img.px.1) * 72.0 / img.dpi.1);
+    let size = if quarters % 2 == 1 { (h, w) } else { (w, h) };
+    Ok(StoredPicture { object: add_image(doc, img, &mut Vec::new()), size, quarters, flipped })
 }
 
 /// Resolution used to size PDF pages. Image pixels are never resampled.

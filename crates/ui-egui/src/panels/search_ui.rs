@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing};
 use craft::ui::display::Text;
 use craft::ui::layout_components::Row;
 use craft::ui::list::{List, ListRow};
@@ -62,7 +62,11 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
     let Some(find) = view.find.as_mut() else { return result };
     find.in_panel = true;
     Text::new(tl!("What word or phrase would you like to search for?").to_string()).show(ui);
-    let field = TextField::search(tl!("Search").to_string(), Bind::bound(&mut find.query)).placeholder(tl!("Search")).select_on_focus().show(ui);
+    let field = TextField::search(tl!("Search").to_string(), Bind::bound(&mut find.query))
+        .placeholder(tl!("Search"))
+        .select_on_focus()
+        .sizing(Sizing::FillWidth)
+        .show(ui);
     // The bar was asked for (⇧⌘F, also with the panel open): the field takes the focus once.
     if find.bar.taken() {
         focus::request(ui.ctx(), FocusTarget::Id(field.response.id));

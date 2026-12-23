@@ -470,7 +470,7 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
             out.extend_from_slice(b"ET\n");
         }
         Content::Image(i) => {
-            if !matches!(&*doc.get(i.image), Object::Stream(s) if s.dict.name(b"Subtype") == Some(b"Image")) {
+            if !matches!(&*doc.get(i.image), Object::Stream(s) if fills_unit_square(&s.dict)) {
                 return Err(EditError::Invalid("not an image".into()));
             }
             let r = norm(i.rect);
@@ -500,6 +500,16 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
     }
     out.extend_from_slice(b"Q\n");
     Ok(DrawnItem { stream: out, resources: res, custom_rect: None })
+}
+
+/// Whether an XObject is drawn into the square from 0 to 1, as every image is: a form whose box is that square, which holds
+/// a page of a PDF, is placed as an image.
+fn fills_unit_square(d: &Dict) -> bool {
+    let unit = || {
+        let b = d.get(b"BBox")?.as_array()?;
+        Some(b.len() == 4 && b.iter().zip([0.0, 0.0, 1.0, 1.0]).all(|(v, side)| v.as_f64() == Some(side)) && !d.contains(b"Matrix"))
+    };
+    d.name(b"Subtype") == Some(b"Image") || d.name(b"Subtype") == Some(b"Form") && unit() == Some(true)
 }
 
 /// Extracts the parameters of an added item into a `/PCAdded` dictionary.

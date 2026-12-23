@@ -1,11 +1,19 @@
 //! The Forms & Sign tab: making a form, filling one in, and signing.
 
 use craft::menu::RibbonRow;
+use craft::ui::contract::Outbox;
 
-use super::airy_group;
-use super::items::{Item, choice, large, named, small};
+use super::items::{Item, act, choice, large, named, small};
+use super::{RibbonAction, airy_group};
 
-pub(super) fn forms_tab(row: &mut RibbonRow<'_>) {
+/// The button that stamps the seal used first, with the others and what can be done with them under its arrow.
+pub(super) fn seal_button(seals: &[(usize, String)]) -> Item {
+    let mut menu: Vec<_> = seals.iter().map(|(at, name)| act(RibbonAction::TakeSeal(*at), name.clone())).collect();
+    menu.extend(["sign.seal.add", "sign.seal.pages", "sign.seal.edges", "sign.kept"].map(choice));
+    Item::split("sign.seal", menu, tl!("Seal"), ("own-seal", "own-seal")).full(tl!("Stamp with a seal"))
+}
+
+pub(super) fn forms_tab(row: &mut RibbonRow<'_>, seals: &[(usize, String)], actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "forms.fields", tl!("Forms"), "fluent-form-24", |ui| {
         large(
             ui,
@@ -36,15 +44,24 @@ pub(super) fn forms_tab(row: &mut RibbonRow<'_>) {
     });
 
     airy_group(row, "forms.fill", tl!("Fill & Sign"), "fluent-edit-24", |ui| {
-        let initials = vec![named("sign.fill.initials", tl!("Initials")), choice("sign.fill.signature.change"), choice("sign.fill.initials.change")];
-        large(
+        let initials = vec![
+            named("sign.fill.initials", tl!("Initials")),
+            choice("sign.fill.signature.change"),
+            choice("sign.fill.initials.change"),
+            choice("sign.kept"),
+        ];
+        let done = large(
             ui,
             &[
                 Item::run("sign.fill.text", tl!("Add text"), ("fluent-textbox", "fluent-textbox-24")).full(tl!("Fill & Sign: add text")),
                 Item::split("sign.fill.signature", initials, tl!("Signature"), ("fluent-signature", "fluent-signature-24"))
                     .full(tl!("Fill & Sign: sign")),
+                seal_button(seals),
             ],
         );
+        if let Some(action) = done {
+            actions.send(action);
+        }
         small(
             ui,
             &[

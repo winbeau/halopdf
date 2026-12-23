@@ -47,6 +47,8 @@ pub(crate) fn scope_of(edit: &Edit) -> Scope {
         | Edit::AddAnnotation(_)
         | Edit::PasteComments { .. }
         | Edit::AddCustomStamp { .. }
+        | Edit::StampPages { .. }
+        | Edit::ShapeStamp { .. }
         | Edit::DeleteAnnotation { .. }
         | Edit::SetAnnotationContents { .. }
         | Edit::ReplyToAnnotation { .. }

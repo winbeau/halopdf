@@ -25,6 +25,7 @@ mod save;
 mod view;
 
 pub use losses::{RedactionLosses, RedactionLossesJob};
+pub use save::RecoveryJob;
 
 #[derive(Default)]
 pub struct Session {

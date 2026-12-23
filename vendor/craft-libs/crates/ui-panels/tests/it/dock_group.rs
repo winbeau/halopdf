@@ -1,8 +1,12 @@
 //! A docked panel group.
 
 use craft_ui::buttons::Button;
+use craft_ui::buttons::IconButton;
+use craft_ui::contract::{Pad, Props as _};
 use craft_ui::contract::{Show as _, ShowContainer as _};
-use craft_ui::docking::{DockGroup, DragUnit, GroupGrip, PanelKey, PanelTitle, Titles};
+use craft_ui::docking::{DockGroup, DockHeaderLook, DragUnit, GroupGrip, HeaderLead, PanelKey, PanelTitle, Titles};
+use craft_ui::menu::PanelRow;
+use craft_ui::runtime::commands::EditCommands;
 use craft_ui::testing::{Fixture, Frames, pointer, trial};
 use egui::{Pos2, Rect, Vec2};
 use std::cell::Cell;
@@ -95,6 +99,107 @@ fn a_titled_group_shows_the_panel_title_and_a_close_button_instead_of_tabs() {
     let Some(close) = fixture.by_label("Close Accessibility Checker") else { panic!("a close button shows") };
     fixture.click(&close).settle();
     assert!(closed.get(), "it closes the shown panel");
+}
+
+/// Where a titled pane in `rect` puts its parts: the back button, the title, the count, the host's button, the panel menu
+/// button, the close button and the body's content, which fills the body.
+fn title_row(rect: Rect, back: bool) -> Vec<(&'static str, Rect)> {
+    let panels = vec![PanelTitle::new(PanelKey::new(1), "Page thumbnails").closable(true).count(Some(12))];
+    let mut fixture = Fixture::new(move |ui| {
+        let mut group = DockGroup::new(1usize, Titles::from_content(panels.clone()), panels[0].key)
+            .titled()
+            .closable()
+            .pad(Pad::Regular)
+            .menu(|| vec![PanelRow::Command(EditCommands::Undo.into())])
+            .extra(|ui, _| {
+                IconButton::new(craft_behavior::IconId::new("search")).label("Host button").show(ui);
+            });
+        if back {
+            group = group.lead(HeaderLead::new(craft_behavior::IconId::new("chevron_left"), EditCommands::Redo, "Back"));
+        }
+        group.show_at(ui, rect, |ui, _| {
+            Button::new("Body").sizing(craft_ui::contract::Sizing::FillWidth).show(ui);
+        });
+    });
+    fixture.root_value(DockHeaderLook::new(40, 28, 16));
+    fixture.settle();
+    ["Back", "Page thumbnails", "12", "Host button", "Panel Menu", "Close Page thumbnails", "Body"]
+        .into_iter()
+        .filter_map(|name| {
+            let label = matches!(name, "Page thumbnails" | "12");
+            let role = if label { craft_ui::contract::Role::LABEL } else { craft_ui::contract::Role::BUTTON };
+            let node = fixture.by_role(role).into_iter().find(|node| fixture.tree().name_of(node.node) == Some(name))?;
+            Some((name, node.rect))
+        })
+        .collect()
+}
+
+// A titled group's header is one row: its title starts in line with the body, its last button's icon ends in line with
+// it, and every button is the look's size on the row's middle, in reading order and clear of the next.
+#[trial]
+fn a_title_row_stands_in_line_with_its_body_at_both_ends() {
+    let rect = Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(320.0, 240.0));
+    let row = title_row(rect, false);
+    let at = |name: &str| row.iter().find(|(part, _)| *part == name).map(|(_, rect)| *rect).unwrap_or_else(|| panic!("{name}: {row:?}"));
+    let body = at("Body");
+    assert!((at("Page thumbnails").left() - body.left()).abs() < 0.6, "the title starts with the body: {row:?}");
+    // The close button reaches six points past its icon on each side.
+    let close = at("Close Page thumbnails");
+    assert!((close.right() - 6.0 - body.right()).abs() < 0.6, "the close icon ends with the body: {row:?}");
+    assert!((body.left() - rect.left() - (rect.right() - body.right())).abs() < 0.6, "the body has one margin: {body:?} in {rect:?}");
+    for name in ["Host button", "Panel Menu", "Close Page thumbnails"] {
+        let button = at(name);
+        assert!((button.size() - Vec2::splat(28.0)).length() < 0.6, "{name} is 28 square: {button:?}");
+    }
+    for (name, part) in row.iter().filter(|(name, _)| *name != "Body") {
+        assert!((part.center().y - (rect.top() + 20.0)).abs() < 1.1, "{name} is on the row's middle: {part:?}");
+    }
+    assert!(body.top() > rect.top() + 40.0, "the body is under the row: {body:?}");
+}
+
+// However narrow its pane is, a title row keeps every button whole, inside the pane and off the others; the title gives
+// way and then the count is still beside it.
+#[trial]
+fn a_narrow_title_row_cuts_its_title_and_keeps_its_buttons_apart() {
+    for width in [180.0, 210.0, 240.0, 320.0] {
+        let rect = Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(width, 240.0));
+        let row = title_row(rect, true);
+        let parts: Vec<_> = row.iter().filter(|(name, _)| *name != "Body").collect();
+        assert_eq!(parts.len(), 6, "{width}: every part shows: {row:?}");
+        for pair in parts.windows(2) {
+            assert!(pair[0].1.right() <= pair[1].1.left() + 0.6, "{width}: {} runs into {}: {row:?}", pair[0].0, pair[1].0);
+        }
+        for (name, part) in parts {
+            assert!(rect.contains_rect(part.shrink(0.6)), "{width}: {name} is inside the pane: {part:?} in {rect:?}");
+            if !matches!(*name, "Page thumbnails" | "12") {
+                assert!((part.width() - 28.0).abs() < 0.6, "{width}: {name} keeps its size: {part:?}");
+            }
+        }
+    }
+}
+
+// The free room of a title row drags what the group says, and a secondary click there opens the group's menu; a press
+// on one of its buttons does neither.
+#[trial]
+fn a_title_row_drags_the_group_and_opens_its_menu() {
+    let dragged = Rc::new(Cell::new(false));
+    let seen = Rc::clone(&dragged);
+    let panels = vec![PanelTitle::new(PanelKey::new(1), "Layers").closable(true)];
+    let mut fixture = Fixture::new(move |ui| {
+        let group = DockGroup::new(1usize, Titles::from_content(panels.clone()), panels[0].key).titled().closable();
+        let group = group.menu(|| vec![PanelRow::Command(EditCommands::Undo.into())]).unit(DragUnit::Column(1));
+        let shown = group.show_at(ui, Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::new(300.0, 240.0)), |_, _| {});
+        seen.set(seen.get() | shown.output.drag_started);
+    });
+    fixture.settle();
+    let free = Pos2::new(180.0, 24.0);
+    assert!(fixture.by_label("Undo").is_none(), "the menu is closed");
+    fixture.frame(vec![pointer::moved(free)]).frame(vec![pointer::secondary(free, true)]).frame(vec![pointer::secondary(free, false)]).settle();
+    assert!(fixture.by_label("Undo").is_some(), "a secondary click on the row opens the menu");
+    fixture.key(egui::Key::Escape, egui::Modifiers::NONE).settle();
+    assert!(!dragged.get());
+    fixture.drag_hold_at(free, Vec2::new(-60.0, 80.0)).idle(1);
+    assert!(dragged.get(), "a drag of the row starts the group's drag");
 }
 
 // A floating window of a quick-action strip is a bare grip on top: no menu, float or close action, and no column

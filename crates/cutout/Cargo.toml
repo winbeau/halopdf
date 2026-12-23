@@ -1,0 +1,18 @@
+[package]
+name = "halopdf-cutout"
+description = "Takes the paper away from a scanned or photographed seal or signature, trims it, and cuts it into strips"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+# JPEG noise in the tests, and the example that shows a result.
+craft-image-codecs.workspace = true

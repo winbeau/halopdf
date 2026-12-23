@@ -5,8 +5,8 @@ use std::sync::Arc;
 use crate::{
     AddedContent, AddedText, Background, BorderShape, BoxSpec, EditError, FieldProps, FieldValue, FillMark, Hairlines, HeaderFooter, Hidden,
     ImageEdit, InitialView, Label, LineEnding, LinkAction, LinkStyle, MarkFile, MarkKind, Markup, NewAnnotation, NewField, NoteIcon, ObjectTarget,
-    PageBox, PrinterMarks, Protection, ReviewState, Rgb, Shape, Standard, Style, TabOrder, TransitionSpec, Watermark, a11y, copy_image, embed_image,
-    field_table, fit_picture, mark_source, measure, unrestricted,
+    PageBox, PrinterMarks, Protection, ReviewState, Rgb, Shape, StampShape, Standard, Style, TabOrder, TransitionSpec, Watermark, a11y, copy_image,
+    embed_image, field_table, fit_picture, mark_source, measure, placed_picture, unrestricted,
 };
 
 mod labels;
@@ -181,6 +181,20 @@ pub enum Edit {
         file: MarkFile,
         author: String,
         line: Option<String>,
+    },
+    /// The same picture stamped on several pages, each filling its box as [`Edit::AddCustomStamp`] does. It is stored once.
+    StampPages {
+        /// The pages and the boxes in user space.
+        places: Vec<(usize, [f64; 4])>,
+        name: String,
+        file: MarkFile,
+        author: String,
+    },
+    /// Give the stamp at `index` another size or angle about its centre.
+    ShapeStamp {
+        page: usize,
+        index: usize,
+        shape: StampShape,
     },
     /// Delete the comment at `index` in the page's `/Annots`, with its pop-up and replies.
     DeleteAnnotation {
@@ -595,8 +609,9 @@ pub enum Edit {
         page: usize,
         text: AddedText,
     },
-    /// Edit a PDF ▸ Add content ▸ Image: an image file placed at `rect` (display space), or at
-    /// its natural size centred on the page (shrunk to fit).
+    /// Edit a PDF ▸ Add content ▸ Image: an image file, or the first page of a PDF, placed at `rect` (display space). A
+    /// zero-size `rect` is a point: the picture is centred there as large as its resolution says, at most half the page
+    /// wide and high. So it is in the middle of the page without a `rect`.
     AddImage {
         page: usize,
         rect: Option<[f64; 4]>,

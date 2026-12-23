@@ -414,6 +414,20 @@ pub enum ScanEvent {
 /// The Scan tab's content and its clear handler, supplied by the host.
 pub type ScanTab = Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft, ScanEvent) + Send>;
 
+/// How the host reads a picture for the Image tab: the bytes of the file to the image, `None` when they are none.
+pub type ReadImage = std::sync::Arc<dyn Fn(&[u8]) -> Option<SignatureImage> + Send + Sync>;
+
+/// The Image tab's import, supplied by the host in place of the pad's own: what it reads, and what it shows above the pad
+/// about the picture last read.
+pub struct ImageImport {
+    /// The extensions offered in Browse….
+    pub extensions: Vec<&'static str>,
+    /// Runs on a job.
+    pub read: ReadImage,
+    /// Drawn above the pad; it may change `draft.image`.
+    pub controls: Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft) + Send>,
+}
+
 /// Acrobat's signature pad on the dialog host: "Create signature" or "Change initials" with the tabs Type (a field over
 /// the pad that shows the typed signature), Draw (a pad of strokes, Undo), Image (Browse… a PNG or JPEG up to
 /// [`MAX_IMAGE_BYTES`](crate::signature::MAX_IMAGE_BYTES) through `host.files()`, or one dropped on the window, shown
@@ -425,6 +439,7 @@ pub type ScanTab = Box<dyn FnMut(&mut egui::Ui, &mut SignatureDraft, ScanEvent) 
 pub struct SignaturePadDialog {
     draft: SignatureDraft,
     scan: Option<ScanTab>,
+    import: Option<ImageImport>,
     open: bool,
     /// The Browse… pick waiting for its answer.
     pick: Option<PickId>,
@@ -447,7 +462,14 @@ pub struct SignaturePadResult {
 impl SignaturePadDialog {
     /// A pad that starts from `draft`.
     pub fn new(draft: SignatureDraft) -> Self {
-        Self { draft, scan: None, open: true, pick: None, decoding: None, error: None }
+        Self { draft, scan: None, import: None, open: true, pick: None, decoding: None, error: None }
+    }
+
+    /// Reads the Image tab's pictures with `import`.
+    #[must_use]
+    pub fn import(mut self, import: ImageImport) -> Self {
+        self.import = Some(import);
+        self
     }
 
     /// The Scan tab's content: it fills `draft.image` and handles [`ScanEvent::Clear`].
@@ -495,6 +517,11 @@ impl SignaturePadDialog {
     fn decode(&mut self, host: &Host, source: Source) {
         let (send, receive) = channel();
         let files = host.clone();
+        let read = self.import.as_ref().map(|import| import.read.clone());
+        let decode_image = move |bytes: &[u8]| match &read {
+            Some(read) => read(bytes).ok_or(PickError::Unreadable),
+            None => decode_image(bytes),
+        };
         host.jobs().spawn(
             "signature-image",
             Box::new(move || {
@@ -553,7 +580,7 @@ impl StackDialog for SignaturePadDialog {
         let mut browse = false;
         // A file dropped on the Image tab this pass.
         let mut dropped: Option<OsFile> = None;
-        let SignaturePadDialog { draft, scan, open, decoding, error, .. } = self;
+        let SignaturePadDialog { draft, scan, import, open, decoding, error, .. } = self;
         let decoding = decoding.is_some();
         let shown = Dialog::new(title.clone()).opened(Bind::bound(open)).buttons(buttons).show(ui, |ui, _| {
             let mut tabs = vec![
@@ -578,7 +605,9 @@ impl StackDialog for SignaturePadDialog {
                 }
                 SignatureTab::Image => {
                     let veil = DropVeil::new(words.drop_image.clone()).show_with_files(ui, |ui, _| {
-                        Text::new(words.image_hint.clone()).shade(Shade::Muted).show(ui);
+                        if import.is_none() {
+                            Text::new(words.image_hint.clone()).shade(Shade::Muted).show(ui);
+                        }
                         if clicked(&Button::new(words.browse.clone()).icon(craft_behavior::IconId::new("folder")).loading(decoding).show(ui)) {
                             browse = true;
                         }
@@ -588,6 +617,9 @@ impl StackDialog for SignaturePadDialog {
                                 PickError::TooLarge => &words.image_too_large,
                             };
                             Notice::new(Tone::Bad, word.clone()).layout(NoticeLayout::Inline).show(ui);
+                        }
+                        if let Some(import) = import.as_mut() {
+                            (import.controls)(ui, draft);
                         }
                         DrawPad::image(words.image_tab.clone(), draft.image.as_ref()).show(ui);
                     });
@@ -614,8 +646,8 @@ impl StackDialog for SignaturePadDialog {
         });
         if browse && let Some(host) = &host {
             self.forget_pick(Some(host));
-            let request =
-                PickRequest::open("signature-image").title(words.browse_title.as_str()).filter(words.image_filter.as_str(), &["png", "jpg", "jpeg"]);
+            let extensions = self.import.as_ref().map_or_else(|| vec!["png", "jpg", "jpeg"], |import| import.extensions.clone());
+            let request = PickRequest::open("signature-image").title(words.browse_title.as_str()).filter(words.image_filter.as_str(), &extensions);
             self.pick = Some(host.files().pick(request));
         }
         if let (Some(file), Some(host)) = (dropped, &host) {

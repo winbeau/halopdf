@@ -4,12 +4,13 @@
 use craft::menu::RibbonRow;
 use craft::theme::Srgba;
 use craft::ui::contract::{MemoProps, Outbox};
-use craft::ui::primitives::{ContentPainterCx, PaintShape};
+use craft::ui::primitives::{ContentPainterCx, PaintShape, StrokeWidth};
 use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::style::DataColor;
 use egui::{Rect, vec2};
 use halopdf_engine::{ArrangeOrder, Edit, ImageEdit};
 
+use super::frame::{Frame, FrameChange, frame_group};
 use super::items::{Item, act, large, small};
 use super::samples::gallery;
 use super::{RibbonAction, airy_group};
@@ -37,6 +38,9 @@ pub(super) struct Picture {
     grouped: bool,
     cropped: bool,
     cropping: bool,
+    frame: Frame,
+    /// In percent.
+    opacity: u32,
 }
 
 /// A selected comment, the first of several.
@@ -52,6 +56,8 @@ pub(super) struct Comment {
     opacity: u32,
     /// The thickness of its lines in tenths of a point, for one that has any.
     width: Option<u32>,
+    /// The size and angle of a stamp.
+    frame: Option<Frame>,
     /// Its look may be changed.
     look: bool,
     /// It may be changed at all.
@@ -82,7 +88,9 @@ impl Object {
             let images = doc.page_images(page);
             let image = images.get(index)?;
             let (grouped, cropped, cropping) = (image.is_form, image.has_editor_crop(), selected.crop.is_some());
-            return Some(Object::Picture(Picture { page, index, grouped, cropped, cropping }));
+            let frame = Frame::of_picture(image, doc.info.pages.get(page)?, app.units, !app.free_proportions);
+            let opacity = (image.opacity * 100.0).round().clamp(0.0, 100.0) as u32;
+            return Some(Object::Picture(Picture { page, index, grouped, cropped, cropping, frame, opacity }));
         }
         let allowed = doc.allows_modification();
         if let Some((name, widget)) = &session.prepare.selected {
@@ -100,6 +108,7 @@ impl Object {
             color: props.color.and_then(|color| SWATCHES.iter().position(|(_, swatch)| near(swatch, &color))),
             opacity: (props.opacity * 100.0).round().clamp(0.0, 100.0) as u32,
             width: props.width.map(|width| (width * 10.0).round().clamp(0.0, 10_000.0) as u32),
+            frame: doc.stamp_shape(page, index).zip(doc.info.pages.get(page)).map(|(s, p)| Frame::of_stamp(s, p, app.units, !app.free_proportions)),
             look: props.restylable && !props.locked && doc.allows_annotation(),
             allowed: doc.allows_annotation(),
             deletable: doc.allows_annotation() && session.comments.selection().iter().all(|&(page, index)| doc.annotation_deletable(page, index)),
@@ -143,6 +152,9 @@ pub(super) enum PictureChange {
     Ungroup,
     Link,
     Redact,
+    /// In percent.
+    Opacity(u32),
+    Frame(FrameChange),
 }
 
 /// What is done to the selected comments.
@@ -155,6 +167,7 @@ pub(super) enum CommentChange {
     Width(u32),
     /// In percent.
     Opacity(u32),
+    Frame(FrameChange),
     Text,
     Reply,
     Properties,
@@ -191,6 +204,12 @@ const ARRANGEMENTS: [(Arrange, &str); 11] = [
 /// The thicknesses offered, in tenths of a point.
 const WIDTHS: [u32; 8] = [5, 10, 15, 20, 30, 40, 60, 80];
 const OPACITIES: [u32; 5] = [100, 80, 60, 40, 20];
+const OPACITY: (&str, &str) = ("fluent-transparency-square", "fluent-transparency-square");
+
+/// The rows that choose an opacity, `now` marked.
+fn opacities(now: u32, does: impl Fn(u32) -> RibbonAction) -> Vec<super::items::Choice> {
+    OPACITIES.iter().map(|opacity| act(does(*opacity), format!("{opacity}%")).chosen(now == *opacity)).collect()
+}
 
 pub(super) fn object_tab(row: &mut RibbonRow<'_>, object: &Object, actions: &mut Outbox<'_, RibbonAction>) {
     match object {
@@ -228,6 +247,9 @@ fn picture_tab(row: &mut RibbonRow<'_>, picture: &Picture, actions: &mut Outbox<
             );
         }
     });
+    if let Some(change) = frame_group(row, "picture.size", &picture.frame, picture.cropping.then(|| tl!("The picture is being cropped."))) {
+        actions.send(RibbonAction::Change(Change::Picture(P::Frame(change))));
+    }
     airy_group(row, "picture.crop", tl!("Crop"), "fluent-crop-24", |ui| {
         let crop = does(P::Crop, tl!("Crop"), ("fluent-crop", "fluent-crop-24"))
             .about(tl!("Drag the handles to the part to keep; Enter finishes."))
@@ -267,6 +289,8 @@ fn picture_tab(row: &mut RibbonRow<'_>, picture: &Picture, actions: &mut Outbox<
                 .full(tl!("Add Link"))
                 .about(tl!("Makes the picture a link to a page or a website.")),
             does(P::Redact, tl!("Redact"), ("own-redact", "own-redact")).full(tl!("Redact Image")).about(tl!("Marks the picture to be blacked out.")),
+            Item::menu(opacities(picture.opacity, |v| RibbonAction::Change(Change::Picture(P::Opacity(v)))), tl!("Opacity"), OPACITY)
+                .about(tl!("How much of the page shows through.")),
         ];
         send(actions, small(ui, &more));
     });
@@ -297,15 +321,13 @@ fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<
             let label = crate::i18n::fmt(tl!("{n} pt"), &[("n", &(f64::from(width) / 10.0).to_string())]);
             row_of(C::Width(width), label).chosen(comment.width == Some(width))
         });
-        let opacities = OPACITIES.map(|opacity| row_of(C::Opacity(opacity), format!("{opacity}%")).chosen(comment.opacity == opacity));
+        let opacities = opacities(comment.opacity, |v| RibbonAction::Change(Change::Comment(C::Opacity(v))));
         let look = [
             does(C::OtherColor, tl!("Other colour…"), ("fluent-color", "fluent-color")).about(tl!("Chooses any colour.")).unless(fixed),
             Item::menu(widths.into(), tl!("Line thickness"), ("fluent-line-thickness", "fluent-line-thickness"))
                 .about(tl!("How thick its lines are."))
                 .unless(fixed.or(comment.width.is_none().then(|| tl!("A comment of this kind has no lines.")))),
-            Item::menu(opacities.into(), tl!("Opacity"), ("fluent-transparency-square", "fluent-transparency-square"))
-                .about(tl!("How much of the page shows through."))
-                .unless(fixed),
+            Item::menu(opacities, tl!("Opacity"), OPACITY).about(tl!("How much of the page shows through.")).unless(fixed),
             does(C::Default, tl!("Use as default"), ("fluent-pin", "fluent-pin"))
                 .full(tl!("Make Current Properties Default"))
                 .about(tl!("New comments of this kind look like this one."))
@@ -313,6 +335,11 @@ fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<
         ];
         send(actions, small(ui, &look));
     });
+    if let Some(frame) = &comment.frame
+        && let Some(change) = frame_group(row, "comment.size", frame, fixed)
+    {
+        actions.send(RibbonAction::Change(Change::Comment(C::Frame(change))));
+    }
     airy_group(row, "comment.text", tl!("Comment"), "fluent-comment-text-24", |ui| {
         let text = [
             does(C::Text, tl!("Edit text"), ("fluent-comment-text", "fluent-comment-text-24"))
@@ -387,7 +414,11 @@ fn swatch(at: usize, cx: &ContentPainterCx<'_>, rect: Rect) {
     let Some((_, color)) = SWATCHES.get(at) else { return };
     let side = rect.height() * 0.62;
     let shape = PaintShape::Rect(Rect::from_center_size(rect.center(), vec2(side * 1.4, side)), egui::CornerRadius::same(3));
-    cx.with_draw(|draw| draw.data_fill(&shape, DataColor::new(color32(*color))));
+    cx.with_draw(|draw| {
+        draw.data_fill(&shape, DataColor::new(color32(*color)));
+        // Black on a dark card and white on a light one keep their edge.
+        draw.stroke(&shape, StrokeWidth::Thin, cx.style_cx().color(cx.style_cx().tokens.color.line.control_edge));
+    });
 }
 
 impl Change {
@@ -419,6 +450,19 @@ impl PictureChange {
                     selected.crop = Some(crate::edit_text_ui::CropMode::new(image.visible_rect.unwrap_or(image.rect)));
                 }
                 return;
+            }
+            PictureChange::Opacity(percent) => ImageEdit::Fade(f64::from(percent) / 100.0),
+            PictureChange::Frame(FrameChange::Link(on)) => {
+                app.free_proportions = !on;
+                return;
+            }
+            PictureChange::Frame(change) => {
+                let images = doc.page_images(page);
+                let (Some(image), Some(info)) = (images.get(index), doc.info.pages.get(page)) else { return };
+                match Frame::of_picture(image, info, app.units, !app.free_proportions).change_picture(change, image, info) {
+                    Some(edit) => edit,
+                    None => return,
+                }
             }
             PictureChange::RemoveCrop => ImageEdit::RemoveCrop,
             PictureChange::TurnLeft => ImageEdit::Rotate(3),
@@ -458,6 +502,15 @@ impl CommentChange {
             }
             CommentChange::Width(tenths) => restyle(app, ctx, None, Some(f64::from(tenths) / 10.0)),
             CommentChange::Opacity(percent) => restyle(app, ctx, Some(f64::from(percent) / 100.0), None),
+            CommentChange::Frame(FrameChange::Link(on)) => app.free_proportions = !on,
+            CommentChange::Frame(change) => {
+                let Some((doc, shape)) = app.session.get(id).and_then(|doc| Some((doc, doc.stamp_shape(page, index)?))) else { return };
+                let Some(info) = doc.info.pages.get(page) else { return };
+                let frame = Frame::of_stamp(shape, info, app.units, !app.free_proportions);
+                if let Some(edit) = frame.change_stamp(change, (page, index), info) {
+                    app.apply_edit(ctx, edit);
+                }
+            }
             CommentChange::Text => {
                 let Some(doc) = app.session.get(id) else { return };
                 let Some(comment) = doc.info.annotations.iter().find(|a| (a.page, a.index) == (page, index)) else { return };

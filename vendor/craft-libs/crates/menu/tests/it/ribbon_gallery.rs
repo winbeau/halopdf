@@ -8,7 +8,7 @@ use craft_ui::contract::Show as _;
 use craft_ui::list::{ThumbAspect, ThumbSize};
 use craft_ui::primitives::ContentPainterCx;
 use craft_ui::runtime::env::{Label, with_env};
-use craft_ui::testing::{Fixture, trial};
+use craft_ui::testing::{Fixture, pointer, trial};
 use craft_ui::tile_grid::CaptionPlace;
 use egui::Rect;
 
@@ -139,55 +139,73 @@ fn a_wide_captioned_gallery_names_its_tiles_under_wide_pictures() {
     assert!(!plain.iter().any(|(text, _)| text == "Tile 0"), "a plain tile paints no name: {plain:?}");
 }
 
-/// A framed gallery paints a sunken well fill over its bounds, and a panel fill over its stepper button track.
-#[trial]
-fn a_framed_gallery_paints_sunken_well_and_stepper_track() {
+/// A framed gallery over ten items, the second one current: the fixture, the frame's rect and the raised surface's fill.
+fn framed() -> (Fixture, Rect, egui::Color32) {
     use craft_ui::runtime::env::Env;
-    use egui::Color32;
-
-    fn fills(shapes: &[egui::Shape], out: &mut Vec<(egui::Rect, egui::Color32)>) {
-        for shape in shapes {
-            match shape {
-                egui::Shape::Vec(inner) => fills(inner, out),
-                egui::Shape::Rect(rect) => out.push((rect.rect, rect.fill)),
-                _ => {}
-            }
-        }
-    }
-
-    let colors_and_rect = Rc::new(Cell::new((Rect::NOTHING, Color32::TRANSPARENT, Color32::TRANSPARENT)));
-    let held = colors_and_rect.clone();
+    let seen = Rc::new(Cell::new((Rect::NOTHING, egui::Color32::TRANSPARENT)));
+    let held = seen.clone();
     let mut fixture = Fixture::new(move |ui| {
-        let [sr, sg, sb, sa] = Env::of(ui).tokens.tokens().color.surface.sunken.0;
-        let [pr, pg, pb, pa] = Env::of(ui).tokens.tokens().color.surface.panel.0;
-        let sunken = Color32::from_rgba_unmultiplied(sr, sg, sb, sa);
-        let panel = Color32::from_rgba_unmultiplied(pr, pg, pb, pa);
-
+        let [r, g, b, a] = Env::of(ui).tokens.tokens().color.surface.raised.0;
         let paint = |_: &ContentPainterCx, _: Rect| {};
         let items: Vec<GalleryItem<'_, usize>> =
             (0..10).map(|at| GalleryItem { key: at, label: Label::from(format!("Tile {at}")), face: GalleryFace::Paint(&paint) }).collect();
-        let out = Gallery::new("Styles", &items, None).tiles(6, 3).framed().show(ui);
-        held.set((out.response.rect, sunken, panel));
+        let out = Gallery::new("Styles", &items, Some(&1)).tiles(4, 2).framed().show(ui);
+        held.set((out.response.rect, egui::Color32::from_rgba_unmultiplied(r, g, b, a)));
     });
     fixture.settle();
+    let (rect, raised) = seen.get();
+    (fixture, rect, raised)
+}
 
-    let (gallery_rect, sunken, panel) = colors_and_rect.get();
-    assert!(gallery_rect.is_positive(), "the gallery paints a positive rect");
+/// The filled rects among `shapes`.
+fn fills(shapes: &[egui::Shape], out: &mut Vec<(Rect, egui::Color32)>) {
+    for shape in shapes {
+        match shape {
+            egui::Shape::Vec(inner) => fills(inner, out),
+            egui::Shape::Rect(rect) if rect.fill.a() > 0 => out.push((rect.rect, rect.fill)),
+            _ => {}
+        }
+    }
+}
 
+/// A framed gallery is one surface, the card's: neither its tiles nor its buttons stand on a fill of their own at rest,
+/// but for the current tile, whose light fill and accent edge keep clear of the frame.
+#[trial]
+fn a_framed_gallery_is_one_surface_with_the_current_tile_marked() {
+    let (mut fixture, frame, raised) = framed();
+    assert!(frame.is_positive(), "the gallery shows");
     let mut seen = Vec::new();
     fills(&fixture.frame_shapes(), &mut seen);
+    let inside: Vec<_> = seen.iter().filter(|(rect, _)| frame.expand(1.0).contains_rect(*rect) && rect.height() > 4.0).collect();
+    assert!(inside.iter().any(|(rect, fill)| *fill == raised && rect.contains_rect(frame.shrink(1.0))), "the frame's fill: {inside:?}");
+    let tile = |at: usize| fixture.by_label(&format!("Tile {at}")).expect("the tile shows").rect;
+    let marked: Vec<_> = inside.iter().filter(|(rect, _)| !rect.contains_rect(frame.shrink(1.0))).collect();
+    assert!(!marked.is_empty(), "the current tile is filled");
+    assert!(marked.iter().all(|(rect, _)| tile(1).expand(0.6).contains_rect(*rect)), "and nothing else is: {marked:?} against {:?}", tile(1));
+    let room = [tile(1).top() - frame.top(), frame.bottom() - tile(1).bottom(), tile(0).left() - frame.left()];
+    assert!(room.iter().all(|room| *room >= 3.0), "the tiles keep clear of the frame: {room:?}");
+}
 
-    assert!(
-        seen.iter()
-            .any(|(rect, fill)| *fill == sunken && rect.contains_rect(gallery_rect.shrink(1.0)) && gallery_rect.expand(1.0).contains_rect(*rect)),
-        "a sunken fill covers the gallery {gallery_rect:?}: {seen:?}"
-    );
-
-    let up = fixture.by_label("Previous row").expect("the up button shows");
-    let down = fixture.by_label("Next row").expect("the down button shows");
-    let more = fixture.by_label("More").expect("the more button shows");
-    let column = up.rect.union(down.rect).union(more.rect);
-    let stepper_track =
-        seen.iter().find(|(rect, fill)| *fill == panel && rect.contains_rect(column.shrink(1.0)) && gallery_rect.contains_rect(*rect));
-    assert!(stepper_track.is_some(), "a panel fill covers the stepper track column {column:?}: {seen:?}");
+/// The tiles of a framed gallery stand evenly, as far from each other as from the frame, and its three buttons fill its
+/// end from edge to edge, one above the other; the pointer over one lights that one alone.
+#[trial]
+fn a_framed_gallery_places_its_tiles_evenly_and_its_buttons_at_its_end() {
+    let (mut fixture, frame, _) = framed();
+    let rects: Vec<Rect> = (0..4).map(|at| fixture.by_label(&format!("Tile {at}")).expect("the tile shows").rect).collect();
+    let before = rects[0].left() - frame.left();
+    for pair in rects.windows(2) {
+        assert!((pair[1].left() - pair[0].right() - before).abs() < 0.6, "even room between the tiles: {rects:?} in {frame:?}");
+    }
+    let buttons = ["Previous row", "Next row", "More"].map(|name| fixture.by_label(name).unwrap_or_else(|| panic!("{name} shows")).rect);
+    let column = buttons[0].union(buttons[2]);
+    assert!(frame.contains_rect(column) && frame.right() - column.right() <= 1.6, "the buttons stand at the end: {column:?} in {frame:?}");
+    assert!(column.top() - frame.top() <= 1.6 && frame.bottom() - column.bottom() <= 1.6, "and reach its edges: {column:?} in {frame:?}");
+    assert!(rects[3].right() < column.left(), "clear of the tiles");
+    assert!((buttons[0].bottom() - buttons[1].top()).abs() < 0.6 && (buttons[1].bottom() - buttons[2].top()).abs() < 0.6, "{buttons:?}");
+    // "Next row" is the one that acts at the first row.
+    fixture.frame(vec![pointer::moved(buttons[1].center())]).idle(3);
+    let mut seen = Vec::new();
+    fills(&fixture.frame_shapes(), &mut seen);
+    let lit: Vec<_> = seen.iter().filter(|(rect, _)| rect.height() > 8.0 && column.expand(0.6).contains_rect(*rect)).collect();
+    assert!(!lit.is_empty() && lit.iter().all(|(rect, _)| buttons[1].expand(0.6).contains_rect(*rect)), "only the button under the pointer: {lit:?}");
 }

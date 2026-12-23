@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use craft::host::PickRequest;
-use craft::review::{SavedSignature, SignatureImage};
+use craft::review::SignatureImage;
 use halopdf_engine::sign::{self, Appearance, AppearanceLabels, Certificate, DigitalId, Name, PrivateKey};
 use halopdf_engine::{DocId, EditError, SignOptions, SignatureInfo, SignatureStatus, StatusCaptions};
 
@@ -20,10 +20,10 @@ pub(crate) mod dialog;
 mod panel;
 pub(crate) mod tool;
 
+pub use dialog::SignShot;
 #[cfg(test)]
 use dialog::detail_lines;
-use dialog::graphic_of;
-pub(crate) use dialog::{appearance_labels, status_captions};
+pub(crate) use dialog::status_captions;
 pub use panel::{CertViewer, PanelAction, certificate_pem};
 pub(crate) use panel::{banner, panel, status_tone};
 
@@ -118,8 +118,10 @@ pub enum SignGraphic {
     Name,
     /// The saved Fill & Sign signature, as it is when signing.
     FillSign,
-    /// An imported PNG or JPEG.
+    /// An imported picture.
     Image(SignatureImage),
+    /// No picture and no large name: the details alone.
+    Nothing,
 }
 
 /// The signing dialogs' state.
@@ -443,28 +445,9 @@ impl HaloPdfApp {
                 e => e.to_string(),
             })?
         };
-        let some = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_string());
-        // Only a visible signature shows its graphic.
-        let graphic = match self.graphic_sig(&d.graphic) {
-            Some(saved) if d.rect.is_some() || d.field.is_some() => {
-                Some(crate::fill_sign::graphic(&saved).ok_or("The saved signature has nothing to draw.")?)
-            }
-            _ => None,
-        };
         let choice = d.graphic.clone();
-        let opts = SignOptions {
-            field: d.field.clone(),
-            page: d.page,
-            rect: d.rect,
-            reason: some(&d.reason),
-            location: some(&d.location),
-            certify: d.certify,
-            appearance: d.appearance.clone(),
-            // The labels the preview shows: in the interface language, or all in English.
-            appearance_labels: appearance_labels(crate::i18n::current()).0,
-            graphic,
-            ..SignOptions::default()
-        };
+        // What the preview shows is what is stamped.
+        let opts = dialog::stamped(d, self.signature.as_ref(), String::new())?;
         // Signing saves, as in Acrobat: choose where (a cancelled save cancels signing). The
         // document is signed once the user has chosen.
         let name = self.session.get(doc_id).map(|d| d.name.clone()).unwrap_or_default();
@@ -528,37 +511,36 @@ impl HaloPdfApp {
         Ok(())
     }
 
-    /// The saved signature or image `g` stands for (`None`: the name).
-    fn graphic_sig(&self, g: &SignGraphic) -> Option<SavedSignature> {
-        graphic_of(self.signature.as_ref(), g)
-    }
-
     /// Sign as ▸ Choose image…: answered only into the signing dialog that asked.
     pub(crate) fn pick_sign_graphic_image(&mut self) {
-        let request = PickRequest::open(FilePurpose::SignGraphic.key()).filter(tl!("Image"), &["png", "jpg", "jpeg"]);
+        let request = PickRequest::open(FilePurpose::SignGraphic.key()).filter(tl!("Image"), &halopdf_engine::PICTURE_EXTENSIONS);
         self.pick_first(request, None, |app: &mut Self, _: &egui::Context, path: PathBuf| {
             if app.sign_draft.is_none() {
                 return;
             }
-            // Scanned paper becomes transparent, as for Fill & Sign image signatures.
-            let image = std::fs::File::open(path)
-                .map_err(halopdf_engine::signature_image::SignatureImageError::from)
-                .and_then(halopdf_engine::SignatureImage::read)
-                .map(|read| {
-                    let [w, h] = read.size();
-                    SignatureImage::new(w as u32, h as u32, read.rgba().to_vec())
-                        .remove_white_background(craft::review::signature::PAPER_CUTOFF, craft::review::signature::PAPER_FEATHER)
-                });
-            match (image, app.sign_draft.as_mut()) {
-                (Ok(image), Some(d)) => {
-                    d.graphic = SignGraphic::Image(image.clone());
-                    d.image = Some(image);
-                    d.error = None;
-                }
-                (Ok(_), None) => {}
-                (Err(e), _) => app.notify_fmt("Couldn't import the signature image: {e}", &[("e", &e.to_string())]),
+            // Scanned paper is taken away, as from the pictures of the signature pad.
+            let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|bytes| crate::seal_ui::import::without_paper(&name, &bytes)) {
+                Ok(image) => app.sign_with_image(image),
+                Err(e) => app.notify_fmt("Couldn't import the signature image: {e}", &[("e", &e)]),
             }
         });
+    }
+
+    /// Sign as ▸ Use my seal: the seal used first is the picture of the signature.
+    pub(crate) fn sign_with_seal(&mut self) {
+        let picture = self.seals().first().and_then(|i| self.custom_stamps.get(*i)).and_then(|seal| seal.picture());
+        if let Some(p) = picture {
+            self.sign_with_image(SignatureImage::new(p.width(), p.height(), p.into_rgba()));
+        }
+    }
+
+    fn sign_with_image(&mut self, image: SignatureImage) {
+        if let Some(d) = self.sign_draft.as_mut() {
+            d.graphic = SignGraphic::Image(image.clone());
+            d.image = Some(image);
+            d.error = None;
+        }
     }
 
     /// Trust a certificate (Signatures panel ▸ Add to trusted certificates), revalidating.
@@ -699,6 +681,7 @@ impl HaloPdfApp {
 
 #[cfg(test)]
 mod tests {
+    use super::dialog::appearance_labels;
     use super::*;
 
     /// A fresh folder per call: tests run in parallel.
@@ -939,7 +922,12 @@ mod tests {
                 assert_eq!(ours, tr(lang, source), "{code}: {field}");
             }
         }
-        for code in ["zh-hans", "zh-hant", "ja", "ru", "uk", "bg", "kk", "el", "te", "cs", "lt", "ar"] {
+        // Chinese, which Helvetica can't draw, is drawn as shapes.
+        let chinese = Lang::from_code("zh-hans").unwrap();
+        let (labels, in_english) = appearance_labels(chinese);
+        assert!(!in_english && labels.reason == tr(chinese, "Reason: "), "{labels:?}");
+        // Right to left, and with letters no face here has.
+        for code in ["ar", "te"] {
             assert_eq!(appearance_labels(Lang::from_code(code).unwrap()), (english.clone(), true), "{code}");
         }
         for lang in Lang::all() {

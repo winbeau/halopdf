@@ -638,9 +638,8 @@ fn stamped(path: &std::path::Path) -> String {
     text
 }
 
-/// A signature signed in German is stamped with German labels. In Simplified Chinese, whose
-/// labels the signature's font can't draw, it is stamped with English ones and the dialog says
-/// so under the preview: signing neither fails nor writes `?` for them.
+/// A signature signed in German is stamped with German labels, and in Simplified Chinese with Chinese ones, which are drawn
+/// as shapes where Helvetica has no letters: signing neither fails nor writes `?` for them.
 #[test]
 fn the_signature_labels_follow_the_interface_language() {
     if crate::support::skip_without_catalogs("the_signature_labels_follow_the_interface_language") {
@@ -650,7 +649,7 @@ fn the_signature_labels_follow_the_interface_language() {
     let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
     let cert = halopdf_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
     let note = "The labels are in English: the signature's font can't draw them in this language.";
-    for (code, labels, in_english) in [("de", ["(Digital", "(Grund:", "(Datum:"], false), ("zh-hans", ["(Digitally", "(Reason:", "(Date:"], true)] {
+    for (code, labels) in [("de", ["(Digital", "(Grund:", "(Datum:"].as_slice()), ("zh-hans", &[])] {
         let dir = dir().join(code);
         std::fs::create_dir_all(&dir).unwrap();
         let mut h = harness(dir.clone());
@@ -664,7 +663,7 @@ fn the_signature_labels_follow_the_interface_language() {
             d.appearance.reason = true;
         }
         h.run_steps(3);
-        assert_eq!(h.query_all_by_label(tr(lang, note)).count(), usize::from(in_english), "{code}: the note under the preview");
+        assert_eq!(h.query_all_by_label(tr(lang, note)).count(), 0, "{code}: the preview needs no note");
         field(&h, tr(lang, "Sign")).click();
         h.run_steps(6);
         assert_eq!(h.state().sign_draft.as_ref().and_then(|d| d.error.clone()), None, "{code}");
@@ -673,7 +672,11 @@ fn the_signature_labels_follow_the_interface_language() {
             assert!(content.contains(label), "{code}: {label}: {content}");
         }
         assert!(!content.contains('?'), "{code}: {content}");
-        assert_eq!(content.contains("Digitally") || content.contains("Reason"), in_english, "{code}: {content}");
+        assert!(!content.contains("Digitally") && !content.contains("Reason"), "{code}: {content}");
+        if code == "zh-hans" {
+            assert!(content.contains("(OK"), "the reason itself: {content}");
+            assert!(content.matches(" Tf").count() > content.matches("/Helv").count(), "the Chinese has fonts of its own: {content}");
+        }
     }
 }
 

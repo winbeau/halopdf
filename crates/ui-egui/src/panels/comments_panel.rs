@@ -2,17 +2,21 @@
 //!
 //! The list, its search, filters, sort, folding, inline editors and reply box are the framework's
 //! [`CommentsPanel`]. This module maps the document's annotations to its threads and its edits
-//! back to engine edits, and draws the header's filter and "…" buttons for the chrome.
+//! back to engine edits, and draws the pane's filter button and the comments' rows of its "…" menu for the chrome.
 
 use std::collections::HashMap;
 use std::time::UNIX_EPOCH;
 
 use craft::behavior::IconId;
-use craft::review::ui::comments::{CommentEdit, CommentsHeader, CommentsPanel, comments_filter_menu, comments_more_menu};
-use craft::review::{CommentAnchor, CommentThread, PageOrder, ReviewStatus, ReviewerStatus, ThreadId};
+use craft::review::ui::comments::{CommentEdit, CommentsHeader, CommentsPanel, CommentsPanelState, CommentsWords, comments_filter_menu};
+use craft::review::{CommentAnchor, CommentSort, CommentThread, PageOrder, ReviewStatus, ReviewerStatus, ThreadId};
 use craft::ui::buttons::IconButton;
 use craft::ui::contract::{Entry, Props as _, SelectMode, Show as _};
+use craft::ui::display::Divider;
+use craft::ui::menu::{MenuItem, entry_rows};
 use craft::ui::primitives::{IconSpec, SubmitKey};
+use craft::ui::runtime::env::Env;
+use craft::ui::style::GlyphRole;
 use halopdf_engine::{Edit, NoteIcon, ReviewState, Shape};
 use halopdf_render::{Annotation, AttachmentSource, DocInfo, ReviewStates};
 
@@ -446,9 +450,49 @@ pub(crate) fn show(
     }
 }
 
-/// The Comments panel header's filter and "…" buttons, with their menus. Returns the command of
-/// the "…" menu row picked, for the caller to run.
-pub(crate) fn header(
+/// The Comments pane's filter button, with its menu.
+pub(crate) fn header(ui: &mut egui::Ui, doc: &halopdf_engine::Document, view: &mut DocView, prefs: &CommentPrefs) {
+    let (list, _) = threads(doc, prefs);
+    let filter = IconButton::new(IconSpec::svg(IconId::new("funnel")))
+        .label(tl!("Filter comments").to_string())
+        .glyphs(GlyphRole::ToolRail)
+        .selected(view.session.comments.panel.filter.is_active())
+        .show(ui);
+    comments_filter_menu(ui, &filter, &list, &mut view.session.comments.panel);
+}
+
+/// What the list is sorted by and, by page, the folding of its pages.
+fn sort_rows(ui: &mut egui::Ui, list: &[CommentThread], state: &mut CommentsPanelState) {
+    let words = Env::of(ui).words::<CommentsWords>();
+    let row = |label: &str| MenuItem::new(label.to_owned());
+    MenuItem::heading(words.sort_heading.clone()).show(ui);
+    let by_page = state.sort == CommentSort::Page;
+    for (sort, label) in [
+        (CommentSort::Page, words.sort_page.as_str()),
+        (CommentSort::Author, words.sort_author.as_str()),
+        (CommentSort::Date, words.sort_date.as_str()),
+        (CommentSort::Type, words.sort_type.as_str()),
+        // Not the "Color" of a printer.
+        (CommentSort::Color, tl_ctx!("comment sort", "Color")),
+    ] {
+        if row(label).radio_mark(state.sort == sort).show(ui).ran {
+            state.sort = sort;
+        }
+    }
+    if by_page {
+        if row(words.collapse_all.as_str()).show(ui).ran {
+            let pages: std::collections::BTreeSet<usize> = list.iter().filter_map(|thread| thread.anchor.page()).collect();
+            state.collapsed_pages = pages.into_iter().collect();
+        }
+        if row(words.expand_all.as_str()).show(ui).ran {
+            state.collapsed_pages.clear();
+        }
+    }
+}
+
+/// The comments' rows of the pane's "…" menu, over the pane's own: the sort, then the commands on all comments. Returns
+/// the command of the row picked, for the caller to run.
+pub(crate) fn menu_items(
     ui: &mut egui::Ui,
     doc: &halopdf_engine::Document,
     view: &mut DocView,
@@ -456,7 +500,8 @@ pub(crate) fn header(
     enabled: impl Fn(&str) -> bool,
 ) -> Option<&'static str> {
     let (list, _) = threads(doc, prefs);
-    let more = IconButton::new(IconSpec::svg(IconId::new("more"))).label(tl!("More options").to_string()).show(ui);
+    sort_rows(ui, &list, &mut view.session.comments.panel);
+    Divider::horizontal().show(ui);
     let hide_all = if doc.comments_hidden() { tl!("Show all comments") } else { tl!("Hide all comments") };
     let rows = [
         Entry::new("comment.hide_all", hide_all.to_string()).enabled(enabled("comment.hide_all")),
@@ -467,13 +512,9 @@ pub(crate) fn header(
         Entry::separator(),
         Entry::new("comment.flatten", tl!("Flatten comments").to_string()).enabled(enabled("comment.flatten")),
     ];
-    let command = comments_more_menu(ui, &more, &list, &mut view.session.comments.panel, &rows);
-    let filter = IconButton::new(IconSpec::svg(IconId::new("funnel")))
-        .label(tl!("Filter comments").to_string())
-        .selected(view.session.comments.panel.filter.is_active())
-        .show(ui);
-    comments_filter_menu(ui, &filter, &list, &mut view.session.comments.panel);
-    command
+    let picked = entry_rows(ui, &rows);
+    Divider::horizontal().show(ui);
+    picked.and_then(|at| rows.get(at)).and_then(Entry::value).copied()
 }
 
 #[cfg(test)]

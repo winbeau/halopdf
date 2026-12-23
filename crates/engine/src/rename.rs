@@ -117,6 +117,20 @@ use std::os::windows::ffi::OsStrExt;
 /// UTF-16 code units (NTFS), so a name is checked against both, never by its characters.
 const MAX_NAME_LEN: usize = 255;
 
+/// The start of `title` that a file name has room for after a document's name of `document` bytes
+/// without its extension, what stands between the two, a number that tells it from its like, and an
+/// extension. After a name that leaves next to no room, still a few characters.
+pub(crate) fn cut_to_fit(title: &str, document: usize) -> &str {
+    const BESIDE: usize = " -  (1000).pdf".len();
+    const LEAST: usize = 16;
+    let room = MAX_NAME_LEN.saturating_sub(document + BESIDE).max(LEAST);
+    if title.len() <= room {
+        return title;
+    }
+    let end = title.char_indices().map(|(at, c)| at + c.len_utf8()).take_while(|end| *end <= room).last().unwrap_or(0);
+    title.get(..end).unwrap_or_default().trim_end()
+}
+
 /// The file name `typed` gives the document now at `current`: trimmed, checked, with
 /// `current`'s extension added back when it was left out.
 pub fn new_file_name(current: &Path, typed: &str) -> Result<String, RenameError> {

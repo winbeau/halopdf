@@ -348,7 +348,8 @@ fn tools_dock_rect(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
         })
 }
 
-/// The framework paints scrollbar parts, so find the narrow, rounded vertical bar on the end of the dock.
+/// The framework paints scrollbar parts, so find the narrow, rounded vertical bar on the end of the dock: at the end of
+/// the list, which is in line with the icon of the close button over it.
 fn tools_scrollbar(h: &Harness<'static, HaloPdfApp>, dock: egui::Rect) -> Option<egui::Rect> {
     let header = h.get_by_label("Close All tools").rect();
     h.output()
@@ -359,7 +360,7 @@ fn tools_scrollbar(h: &Harness<'static, HaloPdfApp>, dock: egui::Rect) -> Option
                 if shape.corner_radius.ne > 0
                     && shape.rect.height() > shape.rect.width() * 5.0
                     && shape.rect.width() > 1.0
-                    && shape.rect.left() >= header.right()
+                    && shape.rect.left() >= header.left()
                     && shape.rect.top() >= header.bottom()
                     && dock.contains_rect(shape.rect) =>
             {
