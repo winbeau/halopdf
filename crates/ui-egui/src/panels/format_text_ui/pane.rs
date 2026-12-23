@@ -77,7 +77,7 @@ fn rows(target: &Target, format: &Format) -> Vec<Row> {
 const BESIDE_ROOM: f32 = 16.0;
 
 /// The field of `row`.
-fn number(row: &Row) -> NumberField<'static> {
+fn field_of(row: &Row) -> NumberField<'static> {
     let field = NumberField::new(row.name, Bind::given(row.value)).range(row.range.clone()).step(row.step).automatic(row.automatic);
     let field = field.steppers(true).max_decimals(2);
     if let Some(unit) = row.unit { field.unit_kind(unit) } else { field }
@@ -91,12 +91,12 @@ pub(crate) fn section(app: &mut HaloPdfApp, ui: &mut Ui, target: &Target, format
         // All names before the numbers, or all above them where the pane is too narrow for the longest name and its number.
         let ideal = |size: egui::Vec2| size.x;
         let name = rows.iter().map(|row| ideal(Text::new(row.name).measure_in(ui, Proposal::Ideal))).fold(0.0, f32::max);
-        let number = rows.iter().map(|row| ideal(number(row).measure_in(ui, Proposal::Ideal))).fold(0.0, f32::max);
+        let number = rows.iter().map(|row| ideal(field_of(row).measure_in(ui, Proposal::Ideal))).fold(0.0, f32::max);
         let beside = name + number + BESIDE_ROOM <= ui.available_width();
         FieldGroup::new(tl!("Spacing and scale")).show(ui, |ui, _| {
             for row in rows {
                 let field = Field::new(row.name).layout(if beside { FieldLayout::Beside } else { FieldLayout::Above });
-                let field = field.show(ui, |ui, _| number(&row).show(ui).edit.events.committed().copied());
+                let field = field.show(ui, |ui, _| field_of(&row).show(ui).edit.events.committed().copied());
                 if let Some(typed) = field.inner.flatten() {
                     let value = typed.or(row.automatic.then_some(0.0));
                     picked = value.filter(|value| row.value.unwrap_or(0.0) != *value).map(row.pick).or(picked.take());
