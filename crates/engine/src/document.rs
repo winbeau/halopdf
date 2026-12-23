@@ -748,6 +748,11 @@ impl Document {
         self.editor.as_ref().and_then(|e| halopdf_annot::stamp_shape(&e.cos, page, index))
     }
 
+    /// Whether the comment at `(page, index)` is a stamp made of a picture, such as a seal.
+    pub fn is_picture_stamp(&self, page: usize, index: usize) -> bool {
+        self.editor.as_ref().is_some_and(|e| halopdf_annot::is_picture_stamp(&e.cos, page, index))
+    }
+
     /// A form field's Appearance-tab look (borders, colours, font).
     pub fn field_look(&self, name: &str) -> Option<halopdf_forms::Look> {
         let e = self.editor.as_ref()?;

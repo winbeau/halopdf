@@ -78,6 +78,12 @@ pub fn stamp_shape(doc: &Document, page: usize, index: usize) -> Option<StampSha
     Some(shape_of(own, map))
 }
 
+/// Whether the comment at `index` on `page` is a stamp made of a picture, whose sides belong together.
+pub fn is_picture_stamp(doc: &Document, page: usize, index: usize) -> bool {
+    let Some(entry) = page_ref(doc, page).ok().and_then(|p| annots(doc, p).get(index).cloned()) else { return false };
+    doc.resolve(&entry).as_dict().is_some_and(|d| d.name(b"Subtype") == Some(b"Stamp") && d.contains(b"PCPicture"))
+}
+
 /// The quarter turns the appearance builder draws stamp `d` with, for the page it was added to.
 fn quarters(d: &Dict) -> f64 {
     (appearance::picture_turn(d) + appearance::stamp_turn(d)).rem_euclid(360) as f64

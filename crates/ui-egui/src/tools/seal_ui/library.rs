@@ -344,7 +344,7 @@ impl HaloPdfApp {
     }
 
     /// Keeps `signature` and uses it: in place of the one used until now when that one was opened to be changed.
-    pub(crate) fn keep_signature(&mut self, signature: SavedSignature, changes: bool) {
+    pub fn keep_signature(&mut self, signature: SavedSignature, changes: bool) {
         let used = self.signature.as_ref().and_then(|used| self.kept_signatures.iter().position(|k| k.signature == *used));
         if let Some(kept) = used.filter(|_| changes).and_then(|i| self.kept_signatures.get_mut(i)) {
             kept.signature = signature.clone();
