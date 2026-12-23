@@ -116,8 +116,8 @@ impl Prefs<'_> {
             page("general", tl!("General"), personal, "fluent-settings-32", self.general_groups()),
             page("appearance", tl_ctx!("theme", "Appearance"), personal, "fluent-color-32", self.appearance_groups())
                 .footnote(tl!("Colours are remapped while rendering; the document itself never changes.")),
-            page("language", tl!("Language & units"), personal, "fluent-translate-32", self.language_groups()),
-            page("view", tl_ctx!("preferences", "View"), documents, "fluent-book-open-32", self.view_groups()),
+            page("language", tl!("Language & units"), personal, "fluent-globe-32", self.language_groups()),
+            page("view", tl_ctx!("preferences", "View"), documents, "fluent-eye-32", self.view_groups()),
             page("edit", tl!("Editing"), documents, "fluent-edit-32", self.edit_groups()),
             page("comment", tl!("Comments"), documents, "fluent-comment-text-32", self.comment_groups()),
             page("fill", tl!("Forms & signatures"), documents, "fluent-form-32", self.fill_groups()),

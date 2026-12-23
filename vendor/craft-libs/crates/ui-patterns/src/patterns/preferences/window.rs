@@ -13,6 +13,7 @@ use crate::contract::{Bind, LeastWidth, Props as _, SaveKey, Show as _, ShowCont
 use crate::dialog::{Dialog, DialogOutput};
 use crate::notices::{Notice, NoticeLayout};
 use crate::runtime::env::{Env, Label};
+use crate::runtime::focus::Initial;
 use crate::runtime::memory::StageAccess;
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::windows::WindowHost;
@@ -210,7 +211,8 @@ impl<'a> PreferencesWindow<'a> {
         });
         let mut dialog = Dialog::new(title.clone()).collection_body();
         dialog = if categories {
-            dialog.least_width(LeastWidth::MediumDialog)
+            // The search field takes the focus when it is pressed, not as the window opens.
+            dialog.least_width(LeastWidth::MediumDialog).initial_focus(Initial::Default)
         } else {
             dialog.resizable(true).overlay(|overlay| overlay.size(DEFAULT_SIZE).min_size(MIN_SIZE))
         };

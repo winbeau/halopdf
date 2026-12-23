@@ -116,34 +116,24 @@ pub(super) fn show<H: PreferencesModel + ?Sized>(
         _ => None,
     };
     let mut back = false;
-    Row::new().fill_width().id_salt("bar").show(ui, |ui, _| {
-        if let Some(title) = &title {
-            let button = Button::new(words.show_all.clone()).icon(IconSpec::svg(IconId::new("chevron_left"))).id_salt("show_all").show(ui);
-            back = clicked(&button);
-            Text::new(title.clone()).role(TypeRole::Heading).show(ui);
-        }
-        Row::new().fill_width().align(RowAlign::End).id_salt("search").show(ui, |ui, _| {
-            TextField::search(words.search_label.clone(), Bind::bound(&mut state.search))
-                .placeholder(words.search_placeholder.clone())
-                .width_chars(SEARCH_CHARS)
-                .drives(results)
-                .show(ui);
-        });
+    let mut shown = None;
+    Stack::new().fill_width().gap(Gap::CardRow).id_salt("view").show(ui, |ui, _| {
+        back |= bar(ui, title.as_ref(), results, state, words);
+        shown = match &view {
+            View::Categories(categories) => {
+                show_categories(ui, categories, state, out);
+                None
+            }
+            View::Found(hits) => {
+                show_found(ui, hits, results, state, words, out);
+                None
+            }
+            View::Page(page) => {
+                show_page(ui, host, page, state, (words, units), out);
+                Some(page.id.clone())
+            }
+        };
     });
-    let shown = match &view {
-        View::Categories(categories) => {
-            show_categories(ui, categories, state, out);
-            None
-        }
-        View::Found(hits) => {
-            show_found(ui, hits, results, state, words, out);
-            None
-        }
-        View::Page(page) => {
-            show_page(ui, host, page, state, (words, units), out);
-            Some(page.id.clone())
-        }
-    };
     // Escape goes back a step before it closes the window: from a page to the categories, from a search to what it hid.
     let inside = !matches!(view, View::Categories(_)) || !state.search.is_empty();
     if back || (inside && !crate::runtime::measure::active(ui.ctx()) && cx.take_cancel()) {
@@ -156,9 +146,30 @@ pub(super) fn show<H: PreferencesModel + ?Sized>(
     shown
 }
 
+/// The line over the view: on a page the way back and its name, and the search at the end. Whether the way back was
+/// pressed.
+fn bar(ui: &mut Ui, title: Option<&Label>, results: egui::Id, state: &mut PreferencesState, words: &PreferencesWords) -> bool {
+    let mut back = false;
+    Row::new().fill_width().gap(Gap::Item).id_salt("bar").show(ui, |ui, _| {
+        if let Some(title) = title {
+            let button = Button::new(words.show_all.clone()).icon(IconSpec::svg(IconId::new("chevron_left"))).id_salt("show_all").show(ui);
+            back = clicked(&button);
+            Text::new(title.clone()).role(TypeRole::Title).show(ui);
+        }
+        Row::new().fill_width().align(RowAlign::End).id_salt("search").show(ui, |ui, _| {
+            TextField::search(words.search_label.clone(), Bind::bound(&mut state.search))
+                .placeholder(words.search_placeholder.clone())
+                .width_chars(SEARCH_CHARS)
+                .drives(results)
+                .show(ui);
+        });
+    });
+    back
+}
+
 /// The categories, those of one heading on a card of their own.
 fn show_categories(ui: &mut Ui, categories: &[Category], state: &mut PreferencesState, out: &mut BodyOut) {
-    Stack::new().fill_width().gap(Gap::Section).id_salt("categories").show(ui, |ui, _| {
+    Stack::new().fill_width().gap(Gap::CardRow).id_salt("categories").show(ui, |ui, _| {
         for (at, group) in categories.chunk_by(|a, b| a.section.as_ref().map(Label::as_str) == b.section.as_ref().map(Label::as_str)).enumerate() {
             let name = group.first().and_then(|category| category.section.clone()).unwrap_or_default();
             Stack::new().fill_width().id_salt(at).show(ui, |ui, _| {
@@ -172,7 +183,7 @@ fn show_categories(ui: &mut Ui, categories: &[Category], state: &mut Preferences
                             scope.values.set(ControlPlace::Category);
                         },
                         |ui| {
-                            Grid::new(CATEGORIES).show(ui, |ui, _| {
+                            Grid::new(CATEGORIES).fill_width().show(ui, |ui, _| {
                                 for category in group {
                                     let mut button = Button::new(category.title.clone())
                                         .variant(Variant::GHOST)
@@ -283,19 +294,21 @@ fn show_page<H: PreferencesModel + ?Sized>(
                 out.custom_changed |= host.custom_page(ui, &page.id);
             });
         }
-        FieldGroup::new(page.title.clone()).gap(Gap::Stack).show(ui, |ui, _| {
+        FieldGroup::new(page.title.clone()).gap(Gap::CardRow).show(ui, |ui, _| {
             for (at, group) in page.groups.iter().enumerate() {
-                if let Some(title) = &group.title {
-                    Text::new(title.clone()).role(TypeRole::BodyStrong).shade(Shade::Muted).id_salt(("title", at)).show(ui);
-                }
-                Stack::new().fill_width().surface(SurfaceKind::Card).pad(Pad::Control).id_salt(at).show(ui, |ui, _| {
-                    for row in &group.rows {
-                        let top = ui.cursor().min;
-                        show_row(ui, host, row, units, PreferencesLayout::Categories, &mut out.rows);
-                        if row.key == state.marked {
-                            marked = Some(egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.min_rect().bottom())));
-                        }
+                Stack::new().fill_width().id_salt(at).show(ui, |ui, _| {
+                    if let Some(title) = &group.title {
+                        Text::new(title.clone()).role(TypeRole::BodyStrong).shade(Shade::Muted).show(ui);
                     }
+                    Stack::new().fill_width().surface(SurfaceKind::Card).pad(Pad::Control).id_salt("card").show(ui, |ui, _| {
+                        for row in &group.rows {
+                            let top = ui.cursor().min;
+                            show_row(ui, host, row, units, PreferencesLayout::Categories, &mut out.rows);
+                            if row.key == state.marked {
+                                marked = Some(egui::Rect::from_min_max(top, egui::pos2(ui.max_rect().right(), ui.min_rect().bottom())));
+                            }
+                        }
+                    });
                 });
             }
         });

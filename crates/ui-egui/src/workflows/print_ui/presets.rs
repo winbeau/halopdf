@@ -12,7 +12,7 @@ pub const MAX_PRESETS: usize = 64;
 /// The most characters of a preset's name.
 pub const MAX_NAME_CHARS: usize = 64;
 
-/// The fields of the dialog a preset keeps, by the keys of [`body::fields_from_draft`].
+/// The fields of the dialog a preset keeps, by the keys of [`body::job_fields`].
 const KEYS: [&str; 24] = [
     "as_image",
     "auto_rotate",
@@ -53,7 +53,7 @@ pub struct Preset {
 
 /// The values of [`KEYS`] in `draft`.
 fn kept_fields(draft: &PrintDraft) -> DialogFields {
-    let all = body::fields_from_draft(draft);
+    let all = body::job_fields(draft);
     KEYS.iter().filter_map(|key| all.get(key).map(|value| (*key, value.clone()))).collect()
 }
 

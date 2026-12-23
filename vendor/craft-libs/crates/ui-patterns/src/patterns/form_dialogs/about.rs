@@ -462,7 +462,7 @@ impl Shown<'_> {
                     Picture::svg(logo.label.clone(), logo.source(dark)).show(ui);
                 });
             }
-            Text::new(info.built_with.clone()).shade(Shade::Faint).show(ui);
+            Text::new(info.built_with.clone()).role(TypeRole::Caption).shade(Shade::Faint).show(ui);
         });
     }
 

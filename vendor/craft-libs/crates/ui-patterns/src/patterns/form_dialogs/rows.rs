@@ -13,7 +13,7 @@ use super::words::ParamWords;
 use crate::buttons::{Button, ToggleButton};
 use crate::choice::{Checkbox, Radio, RadioGroup, Swatch};
 use crate::contract::{
-    Bind, BodyCx, CanvasGesture, CaptionColumn, Entry, FieldLayout, LabelScheme, NoValue, Outcome, Pad, Props as _, Remember as _, Sampler as _,
+    Bind, BodyCx, CanvasGesture, CaptionColumn, Entry, FieldLayout, Gap, LabelScheme, NoValue, Outcome, Pad, Props as _, Remember as _, Sampler as _,
     Show as _, ShowContainer as _, SideLabel, Sizing, TooltipSpec, clicked,
 };
 use crate::display::Text;
@@ -965,7 +965,7 @@ impl<'p> Pass<'p> {
         };
         let group = group.show(ui, |ui, _| {
             if in_row {
-                Row::new().wrap(true).show(ui, &mut radios);
+                Row::new().wrap(true).gap(Gap::CardColumn).show(ui, &mut radios);
             } else {
                 Stack::new().show(ui, &mut radios);
             }

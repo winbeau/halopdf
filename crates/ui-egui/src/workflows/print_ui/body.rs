@@ -628,9 +628,15 @@ fn more_params(d: &PrintDraft) -> Vec<Param> {
 
 /// The values of every row the draft decides.
 pub(super) fn fields_from_draft(d: &PrintDraft) -> DialogFields {
-    let mut f = DialogFields::new();
+    let mut f = job_fields(d);
     f.set("preset", preset_id(d));
     f.set("preset_name", d.preset_name.clone().unwrap_or_default());
+    f
+}
+
+/// The values of the job's own rows: every row but those of the presets, which are told from these.
+pub(super) fn job_fields(d: &PrintDraft) -> DialogFields {
+    let mut f = DialogFields::new();
     f.set("color_mode", colour_id(d.grayscale));
     f.set("duplex_ui", id_of(&DUPLEX, d.duplex));
     f.set("which", id_of(&WHICH, d.which));

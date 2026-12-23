@@ -4,7 +4,7 @@ use super::model::{PrefValue, PreferencesModel, RowKind, RowSpec};
 use super::page::PreferencesLayout;
 use crate::buttons::Button;
 use crate::choice::{Checkbox, Radio, RadioGroup, Segmented, Swatch};
-use crate::contract::{Bind, Entry, FieldLayout, Props as _, Show as _, ShowContainer as _, clicked};
+use crate::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, clicked};
 use crate::form::{Field, Help};
 use crate::layout_components::{Row, Stack};
 use crate::pickers::Select;
@@ -171,7 +171,7 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
                     Segmented::new(label.clone(), Bind::given(value.clone()), options).show(ui).value().cloned()
                 } else if radios {
                     let group = RadioGroup::new(label.clone(), Bind::given(value.clone())).show(ui, |ui, _| {
-                        Row::new().wrap(true).show(ui, |ui, _| {
+                        Row::new().wrap(true).gap(Gap::CardColumn).show(ui, |ui, _| {
                             for (id, option) in options.iter().filter_map(|option| option.value().map(|id| (id, option))) {
                                 Radio::new(id.clone()).label(option.label().clone()).enabled(option.is_enabled()).show(ui);
                             }
@@ -187,7 +187,7 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
         Kind::Int { value, range, unit } => {
             let mut next = None;
             field().show(ui, |ui, _| {
-                let shown = number(units, label, *value as f64, *unit, 0).range(*range.start() as f64..=*range.end() as f64).step(1.0);
+                let shown = number(units, label, *value as f64, *unit, 0).range(*range.start() as f64..=*range.end() as f64).step(1.0).steppers(layout == PreferencesLayout::Categories);
                 next = shown.show(ui).edit.events.landed().cloned().flatten();
             });
             record(next.map(|v| PrefValue::Int(v.round() as i64)));
