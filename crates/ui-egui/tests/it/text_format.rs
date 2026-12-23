@@ -11,15 +11,15 @@ use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 use crate::support::apps::new_app;
 use crate::support::{AppHarness as _, drive, shown_notice};
 
-type App = Harness<'static, HaloPdfApp>;
+pub(super) type App = Harness<'static, HaloPdfApp>;
 
-const PLAIN: &str = "Plain words and heavy ones end";
-const ROWS: [&str; 3] = ["The first row of this paragraph is long", "so that its second row goes on down here", "and the third one ends."];
-const MIXED: &str = "用Word编辑文档，很快。";
+pub(super) const PLAIN: &str = "Plain words and heavy ones end";
+pub(super) const ROWS: [&str; 3] = ["The first row of this paragraph is long", "so that its second row goes on down here", "and the third one ends."];
+pub(super) const MIXED: &str = "用Word编辑文档，很快。";
 /// Where each paragraph starts, and its size.
-const PLAIN_AT: (f64, f64, f64) = (30.0, 250.0, 16.0);
-const ROWS_AT: (f64, f64, f64) = (30.0, 200.0, 16.0);
-const MIXED_AT: (f64, f64, f64) = (30.0, 100.0, 20.0);
+pub(super) const PLAIN_AT: (f64, f64, f64) = (30.0, 250.0, 16.0);
+pub(super) const ROWS_AT: (f64, f64, f64) = (30.0, 200.0, 16.0);
+pub(super) const MIXED_AT: (f64, f64, f64) = (30.0, 100.0, 20.0);
 
 /// Three pages of 400 × 300 points; the first has a row with a bold part, a paragraph of three rows, and a row of Chinese
 /// and Latin letters in a font whose Chinese letters are as wide as they are high.
@@ -66,7 +66,7 @@ fn document() -> Vec<u8> {
 }
 
 /// The document with Edit text on; the keys are a Mac's.
-fn harness() -> App {
+pub(super) fn harness() -> App {
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(0.05).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = new_app();
@@ -82,14 +82,14 @@ fn harness() -> App {
 }
 
 /// The screen point `x` letters' heights to the right of where a paragraph starts, on its row `row`.
-fn at(h: &App, (left, base, size): (f64, f64, f64), x: f64, row: f64) -> Pos2 {
+pub(super) fn at(h: &App, (left, base, size): (f64, f64, f64), x: f64, row: f64) -> Pos2 {
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let scale = f64::from(r.width()) / 400.0;
     let (px, py) = (left + x * size, 300.0 - (base - row * 18.0 + 0.3 * size));
     r.min + egui::vec2((px * scale) as f32, (py * scale) as f32)
 }
 
-fn clicks(h: &mut App, at: Pos2, count: usize) {
+pub(super) fn clicks(h: &mut App, at: Pos2, count: usize) {
     // Apart from the clicks before.
     for _ in 0..20 {
         h.step();
@@ -106,7 +106,7 @@ fn clicks(h: &mut App, at: Pos2, count: usize) {
 }
 
 /// The text the open paragraph has selected.
-fn selected(h: &App) -> String {
+pub(super) fn selected(h: &App) -> String {
     let ed = h.state().views[0].session.line_editor.as_ref().expect("a paragraph is open");
     let range = ed.selection.expect("the editor has shown").range();
     ed.text.chars().skip(range.start).take(range.len()).collect()
@@ -117,7 +117,7 @@ fn caret(h: &App) -> usize {
 }
 
 /// Selects `word` in the open paragraph.
-fn select(h: &mut App, word: &str) {
+pub(super) fn select(h: &mut App, word: &str) {
     let ed = h.state_mut().views[0].session.line_editor.as_mut().expect("a paragraph is open");
     let at = ed.text.find(word).unwrap_or_else(|| panic!("{word:?} in {:?}", ed.text));
     let start = ed.text[..at].chars().count();
@@ -126,15 +126,15 @@ fn select(h: &mut App, word: &str) {
     h.run_steps(3);
 }
 
-const CMD: Modifiers = Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE };
+pub(super) const CMD: Modifiers = Modifiers { mac_cmd: true, command: true, ..Modifiers::NONE };
 
-fn key(h: &mut App, modifiers: Modifiers, key: Key) {
+pub(super) fn key(h: &mut App, modifiers: Modifiers, key: Key) {
     h.key_press_modifiers(modifiers, key);
     h.run_steps(4);
 }
 
 /// The control of the ribbon called `name`: the one under the tabs.
-fn control<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
+pub(super) fn control<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
     let bottom = h.get_by_role_and_label(Role::TabList, "Tools").rect().bottom();
     let wanted = name.to_owned();
     h.query_all_by(move |n| n.label().as_deref() == Some(wanted.as_str()))
@@ -143,33 +143,33 @@ fn control<'h>(h: &'h App, name: &str) -> egui_kittest::Node<'h> {
 }
 
 /// What the ribbon's font box shows.
-fn font(h: &App) -> Option<String> {
+pub(super) fn font(h: &App) -> Option<String> {
     let boxes = [Role::ComboBox, Role::EditableComboBox];
     h.query_all_by(|n| n.label().as_deref() == Some("Font") && boxes.contains(&n.role())).next().expect("a font box").value()
 }
 
 /// What a screen reader hears of the button `name`; one that is off may not say so.
-fn on(h: &App, name: &str) -> Toggled {
+pub(super) fn on(h: &App, name: &str) -> Toggled {
     control(h, name).accesskit_node().toggled().unwrap_or(Toggled::False)
 }
 
-fn press(h: &mut App, name: &str) {
+pub(super) fn press(h: &mut App, name: &str) {
     control(h, name).click();
     h.run_steps(5);
 }
 
-fn depth(h: &App) -> usize {
+pub(super) fn depth(h: &App) -> usize {
     h.state().session.docs()[0].undo_depth()
 }
 
 /// What of the page's paragraph `block` has lines along it.
-fn lines(h: &App, block: usize) -> Vec<(String, Decor)> {
+pub(super) fn lines(h: &App, block: usize) -> Vec<(String, Decor)> {
     let block = h.state().session.docs()[0].text_blocks(0).remove(block);
     block.decor.iter().map(|(range, decor)| (block.editor_text[range.clone()].to_owned(), *decor)).collect()
 }
 
 /// Whether the run that holds `word` is bold, and its size.
-fn run(h: &App, word: &str) -> (bool, f64) {
+pub(super) fn run(h: &App, word: &str) -> (bool, f64) {
     let lines = h.state().session.docs()[0].text_lines(0);
     let line = lines.iter().find(|l| l.text.contains(word)).unwrap_or_else(|| panic!("no run has {word:?}: {lines:?}"));
     (line.bold, line.size)

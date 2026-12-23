@@ -5,7 +5,7 @@
 开始	格式刷	paint_brush
 开始	增大字号	font_increase
 开始	减小字号	font_decrease
-开始	清除格式	clear_formatting
+开始	清除格式	text_clear_formatting
 开始	加粗	text_bold
 开始	倾斜	text_italic
 开始	下划线	text_underline

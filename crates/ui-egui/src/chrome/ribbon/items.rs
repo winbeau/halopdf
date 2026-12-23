@@ -263,7 +263,8 @@ pub(super) fn large(ui: &mut Ui, items: &[Item]) -> Option<RibbonAction> {
     items.iter().fold(None, |done, item| item.show(ui, Arrangement::Stacked).or(done))
 }
 
-fn columns(ui: &mut Ui, items: &[Item], high: usize) -> Option<RibbonAction> {
+/// `items` as small buttons in columns `high` high.
+pub(super) fn columns(ui: &mut Ui, items: &[Item], high: usize) -> Option<RibbonAction> {
     let mut done = None;
     for column in items.chunks(high) {
         let pitch = if column.len() == 3 { SmallRows::Three } else { SmallRows::Two };

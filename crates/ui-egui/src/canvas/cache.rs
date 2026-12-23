@@ -35,10 +35,16 @@ impl DocView {
         self.reports.errors()
     }
 
+    /// Whether the page shows text in a font the font list is only on.
+    pub fn font_previewed(&self) -> bool {
+        self.session.font_preview.is_shown()
+    }
+
     /// Whether a text layer, a background or a page picture is still on its way.
     pub fn render_pending(&self) -> bool {
         self.session.text_queue.as_ref().is_some_and(|queue| queue.counts() != QueueCounts::default())
             || self.session.text_background.pending()
+            || self.session.font_preview.pending()
             || self.session.move_background.pending()
             || self.session.placed.iter().any(|p| matches!(p.picture, TextureState::Loading { .. } | TextureState::Missing))
     }

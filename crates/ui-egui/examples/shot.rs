@@ -7,7 +7,9 @@
 //! that accessible name, to show the menu it opens; `--hover <name>` rests the pointer on it, to show its tooltip. Before that `--click <x>,<y>` clicks the first page there (points from
 //! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. In the text that is then open,
 //! `--select <words>` selects them and `--press <name>` presses a button (`--select "a word" --press Bold`), as often and in
-//! the order they are given. `--width N` downscales the image to N pixels wide (README screenshots). Any other
+//! the order they are given. In the same order, `--drag <x>,<y>,<x>,<y>` drags from one place of the first page to another,
+//! `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
+//! puts a family among the recent ones. `--pull <x>,<y>,<x>,<y>` drags from one place of the window to another first. `--width N` downscales the image to N pixels wide (README screenshots). Any other
 //! Home: `--recent <path>` puts a file on the Recent list (repeatable, newest first; it need not exist),
 //! `--favourite <path>` one marked as a favourite, `--pin-folder <folder>` pins a folder and `--pin-tool <id>` a tool,
 //! `--home-tab favourites|folders` shows that list, and `--over <name>` rests the pointer on the row whose name starts so.
@@ -85,8 +87,9 @@ fn main() -> Result<(), String> {
     // `--click <x>,<y>`: a place of the first page that is clicked, and `--tab <name>`: the tab then brought to the front.
     let mut click: Option<egui::Vec2> = None;
     let mut tab: Option<String> = None;
-    // `--select <words>` (true) and `--press <name>`: what is done in the open text, in order.
-    let mut steps: Vec<(bool, String)> = Vec::new();
+    // What is done in the open text, in order: `select`, `press`, `drag`, `list` or `point`, and with what.
+    let mut steps: Vec<(String, String)> = Vec::new();
+    let mut fonts: Vec<String> = Vec::new();
     // Home: the files of the Recent list with whether each is a favourite, what is pinned, the list in front and the
     // row under the pointer.
     let mut recent: Vec<(String, bool)> = Vec::new();
@@ -105,7 +108,8 @@ fn main() -> Result<(), String> {
             Some("open") => open = args.next(),
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
-            Some(step @ ("select" | "press")) => steps.push((step == "select", args.next().unwrap_or_default())),
+            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point")) => steps.push((step.to_owned(), args.next().unwrap_or_default())),
+            Some("font") => fonts.push(args.next().unwrap_or_default()),
             Some("click") => {
                 let v = args.next().unwrap_or_default();
                 let (x, y) = v.split_once(',').ok_or("--click x,y")?;
@@ -154,6 +158,9 @@ fn main() -> Result<(), String> {
         for tool in &tools {
             app.pin_tool(tool);
         }
+        let mut settings = halopdf_ui_egui::settings::HaloPdfSettings::default();
+        settings.recent.recent_fonts = Some(fonts.clone());
+        app.apply_settings(&settings);
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
         // Just now, hours, days, weeks and years ago, so that every way of writing a time shows.
         let ago = [20, 3 * 3600, 86_400, 3 * 86_400, 20 * 86_400, 40 * 86_400, 400 * 86_400];
@@ -210,8 +217,65 @@ fn main() -> Result<(), String> {
         harness.query_all_by_role_and_label(Role::Tab, name).next().ok_or_else(|| format!("--tab {name}: no such tab"))?.click();
         settle(&mut harness);
     }
-    for (select, what) in &steps {
-        if *select {
+    let page_place = |harness: &Harness<'static, HaloPdfApp>, at: egui::Vec2| {
+        let app = harness.state();
+        let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).map(|page| page.width)?;
+        let page = app.views.first().and_then(|view| view.page_screen_rect(0))?;
+        Some(page.min + at * (page.width() / width))
+    };
+    let button = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: Default::default(),
+    };
+    for (step, what) in &steps {
+        if step == "drag" || step == "pull" {
+            let places: Vec<f32> = what.split(',').filter_map(|v| v.parse().ok()).collect();
+            let [x0, y0, x1, y1] = places[..] else { return Err(format!("--{step} {what}: x,y,x,y")) };
+            let place = |x: f32, y: f32| if step == "pull" { Some(egui::pos2(x, y)) } else { page_place(&harness, egui::vec2(x, y)) };
+            let from = place(x0, y0).ok_or("--drag: no page")?;
+            let to = place(x1, y1).ok_or("--drag: no page")?;
+            harness.hover_at(from);
+            harness.run_steps(2);
+            harness.event(button(from, true));
+            harness.run_steps(2);
+            for part in 1..=6 {
+                harness.hover_at(from + (to - from) * (part as f32 / 6.0));
+                harness.run_steps(1);
+            }
+            harness.event(button(to, false));
+        } else if step == "list" {
+            let boxes = [Role::ComboBox, Role::EditableComboBox];
+            let field = harness.query_all_by(|n| n.label().as_deref() == Some(what.as_str()) && boxes.contains(&n.role())).next();
+            let field = field.ok_or_else(|| format!("--list {what}: no such box"))?.rect();
+            let arrow = field.right_center() - egui::vec2(8.0, 0.0);
+            // The installed fonts are looked for in the background.
+            while harness.state().installed_fonts_pending() && start.elapsed() < Duration::from_secs(60) {
+                harness.run_steps(1);
+                std::thread::sleep(Duration::from_millis(30));
+            }
+            harness.run_steps(4);
+            harness.hover_at(arrow);
+            harness.run_steps(2);
+            for pressed in [true, false] {
+                harness.event(button(arrow, pressed));
+                harness.run_steps(2);
+            }
+            // The rows' faces are read in the background.
+            for _ in 0..60 {
+                harness.run_steps(1);
+                std::thread::sleep(Duration::from_millis(30));
+            }
+        } else if step == "point" {
+            let row = harness.query_all_by_role(Role::ListBoxOption).find(|n| n.accesskit_node().label().is_some_and(|l| l == *what));
+            let at = row.ok_or_else(|| format!("--point {what}: no such option"))?.rect().center();
+            harness.hover_at(at);
+            for _ in 0..60 {
+                harness.run_steps(1);
+                std::thread::sleep(Duration::from_millis(30));
+            }
+        } else if step == "select" {
             let editor =
                 harness.state_mut().views.first_mut().and_then(|view| view.session.line_editor.as_mut()).ok_or("--select: no text is open")?;
             let at = editor.text.find(what.as_str()).ok_or_else(|| format!("--select {what}: not in {:?}", editor.text))?;
@@ -219,7 +283,15 @@ fn main() -> Result<(), String> {
             editor.selection = Some(craft::text::ui::editor::TextSelection::new(start, start + what.chars().count()));
             editor.focus = true;
         } else {
-            harness.query_all_by_role_and_label(Role::Button, what).next().ok_or_else(|| format!("--press {what}: no such button"))?.click();
+            let named = harness.query_all_by_role_and_label(Role::Button, what).next();
+            // A button that fits no line of its own is clicked with the pointer, which a drag before may have left elsewhere.
+            let at = named.ok_or_else(|| format!("--press {what}: no such button"))?.rect().center();
+            harness.hover_at(at);
+            harness.run_steps(1);
+            for pressed in [true, false] {
+                harness.event(button(at, pressed));
+                harness.run_steps(1);
+            }
         }
         harness.run_steps(6);
         settle(&mut harness);

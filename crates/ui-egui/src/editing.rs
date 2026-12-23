@@ -30,6 +30,7 @@ fn edit_notice_text(n: &halopdf_engine::EditNotice) -> String {
     match n {
         EditNotice::Undrawn(t) => crate::content_ui::undrawn_message(t),
         EditNotice::BackdropsLeftOff { pages } => crate::marks_ui::backdrops_left_off_message(pages),
+        EditNotice::Format(note) => crate::format_text_ui::painter::note_text(*note).to_string(),
         EditNotice::RedactionElsewhere(e) => crate::redact_ui::still_holding_note(e).unwrap_or_else(|| n.to_string()),
         EditNotice::RedactionIdentification(id) => crate::redact_ui::identification_note(id).unwrap_or_else(|| n.to_string()),
         EditNotice::XfaRemoved { lost } => {
@@ -1222,6 +1223,8 @@ fn content_page(edit: &Edit) -> Option<usize> {
         | Edit::DeleteObjects { page, .. }
         | Edit::EditTextLine { page, .. }
         | Edit::EditTextBlock { page, .. }
+        | Edit::PaintText { place: halopdf_engine::TextPlace { page, .. }, .. }
+        | Edit::ClearTextFormat { place: halopdf_engine::TextPlace { page, .. } }
         | Edit::RedrawScannedText { page, .. }
         | Edit::EditPageImage { page, .. }
         | Edit::AddText { page, .. }

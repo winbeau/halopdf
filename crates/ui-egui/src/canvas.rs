@@ -379,6 +379,10 @@ pub struct PageSession {
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
     /// The keys pressed in the text being edited that ask for a format, until they are done.
     pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
+    /// Format painter on this page.
+    pub(crate) brush: crate::format_text_ui::painter::Brush,
+    /// The text in the font the font list is on.
+    pub(crate) font_preview: crate::format_text_ui::preview::FontPreview,
     pub(crate) text_background: crate::edit_text_ui::TextBackground,
     pub(crate) move_background: crate::content_ui::MoveBackground,
     pub(crate) objects: crate::object_ui::ObjectSelection,
@@ -477,6 +481,8 @@ impl PageSession {
             open_reread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
+            brush: Default::default(),
+            font_preview: Default::default(),
             text_background: Default::default(),
             move_background: Default::default(),
             objects: Default::default(),
@@ -1540,6 +1546,7 @@ fn page_body(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallbac
                 }
                 session.move_background.page_received(placed.page);
                 session.text_background.page_received(placed.page);
+                session.font_preview.page_received(placed.page);
             }
         }
         let stale = drag.moving_page().is_some_and(loading);

@@ -1,11 +1,11 @@
 //! The font and paragraph controls of the ribbon's Home tab, over what Format text formats: the paragraph open in the
 //! editor, the added text being typed or selected, or the style the next added text gets ([`super::current`]). With none
-//! of them the controls are off and say what to do; what a target can't take is off with the panel's own reason
-//! ([`super::unsupported`]). A pick is applied as the panel applies it ([`super::apply`]).
+//! of them the controls are off and say what to do; what a target can't take is off with the reason
+//! ([`super::unsupported`]). A pick is applied as one change ([`super::apply`]).
 
-use craft::behavior::{IconId, Mixed};
+use craft::behavior::{IconId, Mixed, Preview};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::{FontPicker, HostFontGroup, HostFontRow};
+use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
 use craft::text::ui::character::COLOR_KEY;
 use craft::theme::Srgba;
 use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
@@ -18,6 +18,7 @@ use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::style::DataColor;
 use egui::Ui;
 
+use super::keys::FormatKey;
 use super::*;
 
 /// The alignments of a paragraph.
@@ -47,6 +48,12 @@ impl Alignment {
 /// What a control of the ribbon asks for.
 #[derive(Clone, Debug, PartialEq, MemoProps)]
 pub(crate) enum Pick {
+    /// Format painter's button.
+    Painter,
+    /// Clear formatting.
+    Clear,
+    /// The installed family the font list is on, to show on the page; `None` once it is on none.
+    Preview(Option<String>),
     /// An installed family, in the style picked with it.
     Family(String, Option<String>),
     /// The key of a row above the installed families.
@@ -77,11 +84,13 @@ pub(crate) enum Pick {
     ParagraphSpacing(f64),
     /// The space between characters, in points.
     CharSpacing(f64),
+    /// The width of the letters, in percent.
+    Scale(f64),
 }
 
 impl Pick {
-    /// The panel's changes that do it; none for a colour, which its picker answers later, nor for a step in size, which depends
-    /// on the size there is.
+    /// The changes that do it; none for a colour, which its picker answers later, for a step in size, which depends on the size
+    /// there is, nor for what isn't a change of one value.
     fn changes(self) -> Vec<FormatTextChange> {
         use CharacterChange as C;
         let position = |on: bool, script| C::Position(if on { script } else { BaselinePosition::Normal });
@@ -96,7 +105,7 @@ impl Pick {
                 return vec![FormatTextChange::LineSpacing(if times == 0.0 { LineSpacing::Auto } else { LineSpacing::Multiple(times as f32) })];
             }
             Pick::ParagraphSpacing(points) => return vec![FormatTextChange::Paragraph(ParagraphChange::SpaceAfter(points as f32))],
-            Pick::Color | Pick::Step(_) => return Vec::new(),
+            Pick::Color | Pick::Step(_) | Pick::Painter | Pick::Clear | Pick::Preview(_) => return Vec::new(),
             Pick::Size(points) => C::Size(points as f32),
             Pick::Bold(on) => C::FauxBold(on),
             Pick::Italic(on) => C::FauxItalic(on),
@@ -105,6 +114,7 @@ impl Pick {
             Pick::Superscript(on) => position(on, BaselinePosition::Superscript),
             Pick::Subscript(on) => position(on, BaselinePosition::Subscript),
             Pick::CharSpacing(points) => C::CharSpacing(points as f32),
+            Pick::Scale(percent) => C::HorizontalScale(percent as f32),
         };
         vec![FormatTextChange::Character(character)]
     }
@@ -112,6 +122,20 @@ impl Pick {
 
 /// Applies `pick` to what Format text formats now, as one change.
 pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
+    match &pick {
+        Pick::Painter => return painter::press(app, ctx),
+        Pick::Clear => return painter::clear(app, ctx),
+        #[cfg(not(target_arch = "wasm32"))]
+        Pick::Preview(family) => return preview::show(app, family.as_deref()),
+        #[cfg(not(target_arch = "wasm32"))]
+        Pick::Family(family, _) => {
+            preview::pick(app);
+            app.recent_fonts.retain(|recent| recent != family);
+            app.recent_fonts.insert(0, family.clone());
+            app.recent_fonts.truncate(RECENT_FONTS);
+        }
+        _ => {}
+    }
     let Some(Current { view, target, format, .. }) = current(app) else { return };
     let pick = match (pick, format.text.size) {
         (Pick::Step(up), Some(size)) => match next_size(size, up) {
@@ -140,9 +164,20 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
     apply(ctx, app, view, target, &edits);
 }
 
+/// How many of the families picked before the font list has above the others.
+pub(crate) const RECENT_FONTS: usize = 8;
+
 /// What the controls show. A value that differs across the selection is `None`.
 #[derive(MemoProps)]
 pub(crate) struct Shown {
+    /// Whether Format painter's brush is in hand, and whether there is a format to take.
+    pub(crate) painting: bool,
+    pub(crate) can_copy: bool,
+    /// Why there is no format to clear.
+    clear_off: Option<String>,
+    /// The keys that do the same as a control, as the keymap has them now, by what they do.
+    #[memo_props(hash = "a fieldless enum and plain text")]
+    keys: Vec<(FormatKey, craft::keymap::Chord)>,
     /// The font's name; empty when it is mixed.
     family: String,
     size: Option<f64>,
@@ -178,6 +213,8 @@ struct Fonts {
     found: Option<bool>,
     /// Which scan of the installed fonts the catalogue is of: where it lies and how many files it has.
     scan: (usize, usize),
+    /// The families picked before, the last one first.
+    recent: Vec<String>,
     /// The installed families.
     #[memo_props(covered_by = "scan", reason = "a scan makes a new catalogue, which nothing changes after")]
     catalog: std::sync::Arc<craft::font_catalog::Catalog>,
@@ -213,8 +250,10 @@ const CONTROLS: [FormatControl; 13] = [
 
 impl Shown {
     /// What the controls show now: the values of what Format text formats, or every control off.
-    pub(crate) fn of(app: &mut HaloPdfApp) -> Self {
-        let Some(Current { target, format, sources, .. }) = current(app) else { return Self::off() };
+    pub(crate) fn of(app: &mut HaloPdfApp, ctx: &egui::Context) -> Self {
+        let painting = app.painter.is_some();
+        let keys = FormatKey::ALL.into_iter().filter_map(|key| Some((key, key.chord(ctx)?))).collect();
+        let Some(Current { target, format, sources, .. }) = current(app) else { return Shown { painting, keys, ..Self::off() } };
         let Values { character, paragraph, line_spacing, font } = values(&target, &format, &sources);
         let position = character.position;
         let is = |wanted: BaselinePosition| position.map(|position| position == wanted);
@@ -227,12 +266,18 @@ impl Shown {
                 found: installed.map(|fonts| !fonts.files.is_empty()),
                 scan: installed.map_or((0, 0), |fonts| (std::sync::Arc::as_ptr(&fonts.catalog).addr(), fonts.files.len())),
                 catalog: installed.map_or_else(|| no_fonts().clone(), |fonts| fonts.catalog.clone()),
+                recent: app.recent_fonts.clone(),
                 sources,
             }
         };
         #[cfg(target_arch = "wasm32")]
         let _ = font;
         Shown {
+            painting,
+            can_copy: painter::can_copy(Some(&target)),
+            clear_off: matches!(&target, Target::Paragraph(ed) if ed.over_scan())
+                .then(|| tl!("Text on a scan has no formatting of its own to clear").to_owned()),
+            keys,
             family: character.family.clone().unwrap_or_default(),
             size: character.size.map(f64::from),
             color: character.color.map(Srgba::from),
@@ -261,6 +306,10 @@ impl Shown {
     pub(crate) fn off() -> Self {
         let why = tl!("Choose Edit text and click the text to format, or select added text");
         Shown {
+            painting: false,
+            can_copy: false,
+            clear_off: None,
+            keys: Vec::new(),
             family: String::new(),
             size: None,
             color: None,
@@ -276,8 +325,23 @@ impl Shown {
             char_spacing: None,
             off: CONTROLS.iter().map(|&control| (control, why.to_owned())).collect(),
             #[cfg(not(target_arch = "wasm32"))]
-            fonts: Fonts { sources: Vec::new(), keep_source: false, current: None, found: None, scan: (0, 0), catalog: no_fonts().clone() },
+            fonts: Fonts {
+                sources: Vec::new(),
+                keep_source: false,
+                current: None,
+                found: None,
+                scan: (0, 0),
+                recent: Vec::new(),
+                catalog: no_fonts().clone(),
+            },
         }
+    }
+
+    /// The tooltip of a control called `name` that `key` does the same as: "Bold (⌘B)", as every command's says its key.
+    fn tip(&self, ui: &Ui, name: &str, key: Option<FormatKey>) -> String {
+        let chord = key.and_then(|key| self.keys.iter().find(|(own, _)| *own == key));
+        let os = craft::keymap::Platform::of_egui(ui.ctx().os());
+        chord.map_or_else(|| name.to_owned(), |(_, chord)| craft::ui::contract::tooltip::with_chord(name, chord, os))
     }
 
     /// Why `control` is off.
@@ -288,8 +352,7 @@ impl Shown {
 
 /// The controls `target` can't have used on it, each with why.
 fn reasons(target: &Target) -> Vec<(FormatControl, String)> {
-    let general = |(control, _)| (control, tl!("This isn't available for the selected text yet").to_owned());
-    unsupported(target).into_iter().map(general).chain(style_reasons(target)).collect()
+    unsupported(target).into_iter().map(|(control, why)| (control, why.to_owned())).collect()
 }
 
 /// Why `control` can't be used on `target`.
@@ -297,28 +360,24 @@ pub(super) fn why_off(target: &Target, control: FormatControl) -> Option<String>
     reasons(target).into_iter().rev().find(|(off, _)| *off == control).map(|(_, why)| why)
 }
 
-/// The reasons of the panel that say more than that a control isn't there yet: a document font has its own style, and lines
-/// can't be drawn along every text.
-fn style_reasons(target: &Target) -> Vec<(FormatControl, String)> {
-    let own = |control: &FormatControl| matches!(control, FormatControl::Bold | FormatControl::Italic | FormatControl::Underline);
-    unsupported(target).into_iter().filter(|(control, _)| own(control)).map(|(control, why)| (control, why.as_str().to_owned())).collect()
-}
-
-/// `component`, named `name`, off for `reason` when there is one.
-fn gated<P: Props>(component: P, name: &str, reason: Option<&str>) -> P {
-    let tip = TooltipSpec::new(name.to_owned());
+/// `component`, whose tooltip is `tip`, off for `reason` when there is one.
+fn gated<P: Props>(component: P, tip: &str, reason: Option<&str>) -> P {
+    let tip = TooltipSpec::new(tip.to_owned());
     match reason {
         Some(why) => component.enabled(false).tooltip(tip.disabled_text(why.to_owned())),
         None => component.tooltip(tip),
     }
 }
 
-/// A button that shows and changes one on/off value.
-fn toggle(ui: &mut Ui, shown: &Shown, control: FormatControl, on: Option<bool>, name: &'static str, icon: &'static str) -> Option<bool> {
+/// A button that shows and changes one on/off value, and the key that does the same.
+fn toggle(ui: &mut Ui, shown: &Shown, control: FormatControl, on: Option<bool>, (name, icon, key): Named) -> Option<bool> {
     let value = on.map_or(Mixed::Mixed, Mixed::Same);
     let button = ToggleButton::new(name, Bind::given(value)).icon(IconId::new(icon)).icon_only();
-    gated(button, name, shown.reason(control)).show(ui).events.committed().copied()
+    gated(button, &shown.tip(ui, name, key), shown.reason(control)).show(ui).events.committed().copied()
 }
+
+/// The name of a control, its icon, and the key that does the same.
+type Named = (&'static str, &'static str, Option<FormatKey>);
 
 /// The font box and the font size.
 pub(crate) fn font_row(ui: &mut Ui, shown: &Shown, larger_smaller: bool) -> Option<Pick> {
@@ -334,14 +393,25 @@ pub(crate) fn font_row(ui: &mut Ui, shown: &Shown, larger_smaller: bool) -> Opti
             picked = Some(Pick::Size(size));
         }
         if larger_smaller {
-            let steps = [(tl!("Increase font size"), "fluent-font-increase", true), (tl!("Decrease font size"), "fluent-font-decrease", false)];
-            for (name, icon, up) in steps {
-                let button = gated(IconButton::new(IconId::new(icon)).label(name), name, shown.reason(FormatControl::Size));
+            let steps = [
+                (tl!("Increase font size"), "fluent-font-increase", FormatKey::Larger),
+                (tl!("Decrease font size"), "fluent-font-decrease", FormatKey::Smaller),
+            ];
+            for (name, icon, key) in steps {
+                let up = key == FormatKey::Larger;
+                let tip = shown.tip(ui, name, Some(key));
+                let button = gated(IconButton::new(IconId::new(icon)).label(name), &tip, shown.reason(FormatControl::Size));
                 let last = shown.size.is_some_and(|now| next_size(now, up).is_none());
                 let button = if last { button.enabled(false) } else { button };
                 if clicked(&button.show(ui).response) {
                     picked = Some(Pick::Step(up));
                 }
+            }
+            let name = tl!("Clear formatting");
+            let off = shown.reason(FormatControl::Size).or(shown.clear_off.as_deref());
+            let button = gated(IconButton::new(IconId::new("fluent-text-clear-formatting")).label(name), name, off);
+            if clicked(&button.show(ui).response) {
+                picked = Some(Pick::Clear);
             }
         }
     });
@@ -358,20 +428,26 @@ fn size_text(size: f64) -> String {
 fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let fonts = &shown.fonts;
     let name = tl!("Font");
-    let groups = font_rows(Some(&fonts.sources), fonts.keep_source, fonts.found);
+    let groups = font_rows(&fonts.sources, fonts.keep_source, fonts.found);
     let groups: Vec<HostFontGroup<'_>> = groups.iter().map(|rows: &Vec<HostFontRow>| HostFontGroup::new(None, rows)).collect();
+    let mut settings = FontPickerSettings::default();
+    (settings.recent, settings.recent_limit) = (fonts.recent.clone(), RECENT_FONTS);
     // Off, the box is empty and says nothing; of a text with several fonts it says so to a screen reader.
     let off = shown.reason(FormatControl::Font).is_some();
     let family = if shown.family.is_empty() && !off { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
     let mut picker = FontPicker::new(name, Bind::given(family), &fonts.catalog).host(&groups).blank_mixed();
+    // Word's font box: each family in its own face, those picked before first of all.
+    picker = picker.kind(FontPickerKind::Plain).names_in_face().settings(Bind::given(settings));
     if let Some(key) = &fonts.current {
         picker = picker.current_host(key.clone());
     }
     let out = gated(picker, name, shown.reason(FormatControl::Font)).show(ui);
-    match (out.host_picked, out.picked) {
-        (Some(key), _) => Some(Pick::HostFont(key)),
-        (None, Some(family)) => Some(Pick::Family(family, out.picked_style)),
-        (None, None) => None,
+    match (out.host_picked, out.picked, out.preview) {
+        (Some(key), ..) => Some(Pick::HostFont(key)),
+        (None, Some(family), _) => Some(Pick::Family(family, out.picked_style)),
+        (None, None, Preview::Shows(family)) => Some(Pick::Preview(Some(family))),
+        (None, None, Preview::Ended) => Some(Pick::Preview(None)),
+        (None, None, Preview::Unchanged) => None,
     }
 }
 
@@ -388,13 +464,15 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
 
 /// Bold, italic, underline, strikethrough, subscript and superscript.
 pub(crate) fn style_buttons(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
-    let bold = toggle(ui, shown, FormatControl::Bold, shown.bold, tl!("Bold"), "fluent-text-bold").map(Pick::Bold);
-    let italic = toggle(ui, shown, FormatControl::Italic, shown.italic, tl!("Italic"), "fluent-text-italic").map(Pick::Italic);
-    let underline = toggle(ui, shown, FormatControl::Underline, shown.underline, tl!("Underline"), "fluent-text-underline").map(Pick::Underline);
+    let mut button = |control, on, name, icon, key| toggle(ui, shown, control, on, (name, icon, key));
+    let bold = button(FormatControl::Bold, shown.bold, tl!("Bold"), "fluent-text-bold", Some(FormatKey::Bold)).map(Pick::Bold);
+    let italic = button(FormatControl::Italic, shown.italic, tl!("Italic"), "fluent-text-italic", Some(FormatKey::Italic)).map(Pick::Italic);
+    let line = FormatControl::Underline;
+    let underline = button(line, shown.underline, tl!("Underline"), "fluent-text-underline", Some(FormatKey::Underline)).map(Pick::Underline);
     // What takes an underline takes a strikethrough.
-    let strike = toggle(ui, shown, FormatControl::Underline, shown.strike, tl!("Strikethrough"), "fluent-text-strikethrough").map(Pick::Strike);
-    let sub = toggle(ui, shown, FormatControl::Subscript, shown.subscript, tl!("Subscript"), "fluent-text-subscript").map(Pick::Subscript);
-    let sup = toggle(ui, shown, FormatControl::Superscript, shown.superscript, tl!("Superscript"), "fluent-text-superscript").map(Pick::Superscript);
+    let strike = button(line, shown.strike, tl!("Strikethrough"), "fluent-text-strikethrough", Some(FormatKey::Strike)).map(Pick::Strike);
+    let sub = button(FormatControl::Subscript, shown.subscript, tl!("Subscript"), "fluent-text-subscript", None).map(Pick::Subscript);
+    let sup = button(FormatControl::Superscript, shown.superscript, tl!("Superscript"), "fluent-text-superscript", None).map(Pick::Superscript);
     bold.or(italic).or(underline).or(strike).or(sub).or(sup)
 }
 
@@ -413,13 +491,13 @@ pub(crate) fn color_button(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
 pub(crate) fn align_buttons(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let mut picked = None;
     Row::new().gap(Gap::Tight).show(ui, |ui, _| {
-        for (align, name, icon) in [
-            (Alignment::Left, tl!("Align left"), "fluent-text-align-left"),
-            (Alignment::Center, tl!("Center"), "fluent-text-align-center"),
-            (Alignment::Right, tl!("Align right"), "fluent-text-align-right"),
-            (Alignment::Justify, tl!("Justify"), "fluent-text-align-justify"),
+        for (align, name, icon, key) in [
+            (Alignment::Left, tl!("Align left"), "fluent-text-align-left", FormatKey::Left),
+            (Alignment::Center, tl!("Center"), "fluent-text-align-center", FormatKey::Center),
+            (Alignment::Right, tl!("Align right"), "fluent-text-align-right", FormatKey::Right),
+            (Alignment::Justify, tl!("Justify"), "fluent-text-align-justify", FormatKey::Justify),
         ] {
-            if toggle(ui, shown, FormatControl::Align, Some(shown.align == Some(align)), name, icon).is_some() {
+            if toggle(ui, shown, FormatControl::Align, Some(shown.align == Some(align)), (name, icon, Some(key))).is_some() {
                 picked = Some(Pick::Align(align));
             }
         }

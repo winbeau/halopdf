@@ -2052,7 +2052,7 @@ licence = "MIT OR Apache-2.0"
 licence_file = "LICENSE-MIT"
 kind = "translation"
 usage = "Added by crates/ui-egui/build.rs to the zh-hans catalog of craft-i18n that the interface embeds"
-sha256 = "27cbf98aa960afc78affd761fe475ac64994ae53732da9591b8e4e6067c67559"
+sha256 = "35b2100f9d62608d0c16240cd28a0dbbb88ab34b7e454f507ad0dc5a8dd4acfc"
 
 [[asset]]
 path = "assets/icons/fluent/home_24_regular.svg"
@@ -2449,6 +2449,39 @@ licence_file = "assets/icons/fluent/LICENSE.txt"
 kind = "icon"
 usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
 sha256 = "df95d8b261cef07e757e3aaa16995f19e0fc9044e7385449afb29b3b5aa45a76"
+
+[[asset]]
+path = "assets/icons/fluent/paint_brush_16_regular.svg"
+title = "Fluent UI System Icon \"paint_brush\", 16 px, regular"
+author = "Microsoft Corporation"
+source = "https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/paint_brush_16_regular.svg)"
+licence = "MIT"
+licence_file = "assets/icons/fluent/LICENSE.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "d48748ceef648fc05fdac633bb1520a039b6a5d92dfe47a1ad774783ae1cf6e4"
+
+[[asset]]
+path = "assets/icons/fluent/paint_brush_16_filled.svg"
+title = "Fluent UI System Icon \"paint_brush\", 16 px, filled"
+author = "Microsoft Corporation"
+source = "https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/paint_brush_16_filled.svg)"
+licence = "MIT"
+licence_file = "assets/icons/fluent/LICENSE.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "fc10dc8c6545153caa42f3396fa3c169cbf6253ab4f7d655786c5dbb77a71b54"
+
+[[asset]]
+path = "assets/icons/fluent/text_clear_formatting_16_regular.svg"
+title = "Fluent UI System Icon \"text_clear_formatting\", 16 px, regular"
+author = "Microsoft Corporation"
+source = "https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/text_clear_formatting_16_regular.svg)"
+licence = "MIT"
+licence_file = "assets/icons/fluent/LICENSE.txt"
+kind = "icon"
+usage = "UI icon, embedded via crates/ui-egui/src/icons.rs"
+sha256 = "f6602998ad19f7f6288fb375360f2ef0aafe10dc2379ebd5533603809fe8eed5"
 
 [[asset]]
 path = "assets/icons/fluent/cut_16_regular.svg"

@@ -124,25 +124,55 @@ fn drawing_a_comment_by_drag_and_its_context_menu() {
 #[test]
 fn format_text_controls_have_accessible_labels() {
     let mut h = harness();
-    // Open Add Text so the Format text panel is visible.
-    run_command(&mut h, "edit.text");
-    h.run_steps(1);
-    assert!(count_with_role(&h, Role::ComboBox, "Font") >= 1, "the font has an accessible label");
-    assert!(count_labelled(&h, "Font size") >= 1, "the size has an accessible label");
-    assert!(count_with_role(&h, Role::ComboBox, "Line spacing") >= 1, "the line spacing has an accessible label");
-    assert!(count_with_role(&h, Role::SpinButton, "Horizontal scale") >= 1, "the horizontal scale has an accessible label");
-    assert!(count_with_role(&h, Role::SpinButton, "Character spacing") >= 1, "the character spacing has an accessible label");
+    // Text open for typing: the ribbon has the font and the size, the pane the spacing.
+    run_command(&mut h, "edit.edit_text");
+    h.run_steps(2);
+    let r = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let text = egui::pos2(r.left() + 40.0 / 200.0 * r.width(), r.top() + (300.0 - 158.0) / 300.0 * r.height());
+    click_at(&mut h, text, Button::Primary);
+    h.run_steps(3);
+    assert!(h.state().views[0].session.line_editor.is_some(), "the paragraph opens for typing");
+    for name in ["Font", "Font size", "Line spacing", "Paragraph spacing", "Character spacing"] {
+        crate::support::in_ribbon(&h, name);
+    }
+    for name in ["Line spacing", "Paragraph spacing", "Horizontal scale", "Character spacing"] {
+        assert!(count_with_role(&h, Role::SpinButton, name) >= 1, "{name} has an accessible label");
+    }
 }
 
-/// Format text's size field keeps room for its value in the Tools pane at its default width, beside the colour well, the list
-/// buttons and the alignment menu (the field was 38 points, "tT" with no readable value, at production's 272).
+/// The fields of the Edit a PDF pane keep room for their values and stay inside the pane, at its default width and as narrow
+/// as its edge can be dragged. (The size field the pane had was 38 points at production's 272, with no readable value.)
 #[test]
-fn format_text_size_field_keeps_room_for_its_value() {
+fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
     let mut h = harness();
-    run_command(&mut h, "edit.text");
+    run_command(&mut h, "edit.edit_text");
+    h.run_steps(2);
+    let r = h.state().views[0].page_screen_rect(0).expect("on screen");
+    let text = egui::pos2(r.left() + 40.0 / 200.0 * r.width(), r.top() + (300.0 - 158.0) / 300.0 * r.height());
+    click_at(&mut h, text, Button::Primary);
     h.run_steps(4);
-    let size = off_ribbon(&h, h.query_all_by_label_contains("Font size")).rect();
-    assert!(size.width() >= 64.0, "the size field is {} wide: {size:?}", size.width());
-    let align = h.get_by_label_contains("Alignment").rect();
-    assert!(align.max.x <= 330.0, "the alignment menu stays inside the pane: {align:?}");
+    let names = ["Line spacing", "Paragraph spacing", "Horizontal scale", "Character spacing"];
+    let mut widths = Vec::new();
+    for narrow in [false, true] {
+        let pane = h.get_by_role_and_label(Role::Pane, "Edit a PDF").rect();
+        if narrow {
+            let edge = egui::pos2(pane.right() + 1.5, pane.center().y);
+            drag_between(&mut h, edge, egui::pos2(pane.left() + 10.0, edge.y), 8, Modifiers::NONE, Button::Primary);
+            h.run_steps(6);
+        }
+        let pane = h.get_by_role_and_label(Role::Pane, "Edit a PDF").rect();
+        widths.push(pane.width());
+        for name in names {
+            let field = h.get_by_role_and_label(Role::SpinButton, name).rect();
+            assert!(field.width() >= 48.0, "{name} is {} wide in a pane of {}", field.width(), pane.width());
+        }
+        // Nothing of the pane is cut off by its edge.
+        let over: Vec<_> = h
+            .query_all_by(|n| n.label().is_some() && n.role() != Role::Pane)
+            .filter(|n| pane.shrink(1.0).contains(n.rect().left_center()) && n.rect().right() > pane.right() + 0.5)
+            .map(|n| (n.accesskit_node().label(), n.rect()))
+            .collect();
+        assert!(over.is_empty(), "past the edge of a pane {pane:?}: {over:?}");
+    }
+    assert!(widths[1] < widths[0], "the pane got narrower: {widths:?}");
 }

@@ -161,7 +161,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
         markup: home::Markup::in_hand(app),
         pen: draw::Pen::in_hand(app),
         object,
-        format: home.then(|| crate::format_text_ui::ribbon::Shown::of(app)),
+        format: home.then(|| crate::format_text_ui::ribbon::Shown::of(app, ui.ctx())),
     };
     let mut actions = Vec::new();
     let mut now_hidden = hidden;
@@ -343,8 +343,13 @@ pub(crate) fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
 
 /// A group of `row` with room at both sides, so that its controls keep clear of the dividers. The ribbon's card keeps the
 /// room above and below; the group is as high as the row, so a column of small buttons stands in its middle.
-fn airy_group(row: &mut RibbonRow<'_>, key: &'static str, title: &'static str, icon: &'static str, mut body: impl FnMut(&mut Ui)) {
-    row.group(RibbonGroup::new(key, title, IconId::new(icon).into()), |ui| {
+fn airy_group(row: &mut RibbonRow<'_>, key: &'static str, title: &'static str, icon: &'static str, body: impl FnMut(&mut Ui)) {
+    airy(row, RibbonGroup::new(key, title, IconId::new(icon).into()), body);
+}
+
+/// [`airy_group`], `group` being one with more than a title and an icon.
+fn airy(row: &mut RibbonRow<'_>, group: RibbonGroup, mut body: impl FnMut(&mut Ui)) {
+    row.group(group, |ui| {
         ui.add_space(6.0);
         Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).gap(Gap::Row).sizing(Sizing::FillHeight).show(ui, |ui, _| body(ui));
         ui.add_space(6.0);

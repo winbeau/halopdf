@@ -212,6 +212,8 @@ pub struct Recent {
     pub recent_sort: Option<String>,
     /// Whether Home's New section is folded away.
     pub new_collapsed: Option<bool>,
+    /// The font families picked for text, the last one first.
+    pub recent_fonts: Option<Vec<String>>,
 }
 
 impl Recent {
@@ -722,6 +724,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             recent_view: r.string("recent_view"),
             recent_sort: r.string("recent_sort"),
             new_collapsed: r.bool("new_collapsed"),
+            recent_fonts: r.list("recent_fonts"),
         }
     };
 

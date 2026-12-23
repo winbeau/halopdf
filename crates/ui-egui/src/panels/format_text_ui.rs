@@ -1,29 +1,22 @@
-//! Format text: the font; size, colour, lists and alignment; bold, italic, underline, superscript and
-//! subscript; line and paragraph spacing; horizontal scale and character spacing. One framework
-//! `FormatText` panel serves a paragraph being edited (with the fonts already on its page and the
-//! spacing controls) and added text (the page's fonts, installed/loaded fonts, standard families,
-//! size, colour, style, alignment and character spacing). What HaloPDF can't apply yet (lists, or
-//! line and paragraph spacing and scale for added text) is shown disabled and says so
-//! ([`unsupported`]).
+//! Format text: the font; size, colour and alignment; bold, italic, underline, superscript and subscript; line and paragraph
+//! spacing; horizontal scale and character spacing, of a paragraph being edited or of added text. The ribbon's Home tab has
+//! the controls ([`ribbon`]), the Edit a PDF pane the numbers it has no room for ([`pane`]), and the keys are Word's
+//! ([`keys`]). Format painter gives the format of one text to another ([`painter`]), and the font list shows on the page what
+//! it is on ([`preview`]).
 //!
-//! This module maps the panel's values from the thing being formatted ([`values`]) and its edits back
-//! onto it ([`apply`]); the layout, the number fields and their parsing are the framework's.
+//! This module maps the controls' values from the thing being formatted ([`values`]) and their changes back onto it
+//! ([`apply`]), and says what a text can't take ([`unsupported`]).
 
 use std::ops::RangeInclusive;
 
 use craft::behavior::EditEvent;
 #[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::{HostFontGroup, HostFontRow};
-#[cfg(not(target_arch = "wasm32"))]
-use craft::text::ui::character::FontPickerSource;
+use craft::font_manager::picker::HostFontRow;
 use craft::text::ui::character::{
-    BaselinePosition, CharacterChange, CharacterValues, FormatControl, FormatText, FormatTextChange, FormatTextOutput, LineSpacing, ParagraphChange,
-    ParagraphValues, TextAlign as PanelAlign,
+    BaselinePosition, CharacterChange, CharacterValues, FormatControl, FormatTextChange, LineSpacing, ParagraphChange, ParagraphValues,
+    TextAlign as PanelAlign,
 };
 use craft::theme::Rgba;
-use craft::ui::contract::ShowContainer as _;
-use craft::ui::runtime::env::Label;
-use craft::ui::sections::Section;
 use halopdf_engine::text_script::Script;
 use halopdf_engine::{AddedText, FontFamily, TextAlign};
 
@@ -36,6 +29,13 @@ use format::Format;
 pub(crate) mod format;
 #[path = "format_text_ui/keys.rs"]
 pub(crate) mod keys;
+#[path = "format_text_ui/painter.rs"]
+pub(crate) mod painter;
+#[path = "format_text_ui/pane.rs"]
+pub(crate) mod pane;
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "format_text_ui/preview.rs"]
+pub(crate) mod preview;
 #[path = "format_text_ui/ribbon.rs"]
 pub(crate) mod ribbon;
 
@@ -409,34 +409,29 @@ pub(crate) fn values(target: &Target, format: &Format, sources: &[(String, Strin
     Values { character, paragraph, line_spacing, font }
 }
 
-/// The controls `target` can't apply, each with why: the two list buttons always; underline, line
-/// and paragraph spacing and scale for added text; bold and italic when added text uses an
-/// explicit document font; superscript and subscript for text that is not open for typing;
-/// alignment while a paragraph selection is not tidy.
-pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, Label)> {
-    let planned = || Label::from(tl!("Planned").to_string());
-    let mut out = vec![(FormatControl::BulletedList, planned()), (FormatControl::NumberedList, planned())];
+/// The controls `target` can't apply, each with why: underline, line and paragraph spacing and scale for added text; bold and
+/// italic when added text uses an explicit document font; superscript and subscript for text that is not open for typing;
+/// alignment while a part of a paragraph is selected.
+pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)> {
+    let not_yet = tl!("This isn't available for the selected text yet");
+    let mut out = Vec::new();
     let paragraphs = target.paragraphs();
     // Strikethrough goes with it ([`ribbon`]): the two are drawn and told alike.
-    out.extend(no_lines(target).map(|why| (FormatControl::Underline, why.to_owned().into())));
+    out.extend(no_lines(target).map(|why| (FormatControl::Underline, why)));
     if target.extras().is_none() {
-        out.extend([
-            (FormatControl::LineSpacing, planned()),
-            (FormatControl::ParagraphSpacing, planned()),
-            (FormatControl::HorizontalScale, planned()),
-        ]);
+        out.extend([FormatControl::LineSpacing, FormatControl::ParagraphSpacing, FormatControl::HorizontalScale].map(|control| (control, not_yet)));
     }
     if !matches!(target, Target::Paragraph(_)) && target.look().font_resource.is_some() {
         out.extend([
-            (FormatControl::Bold, Label::from(tl!("Bold is determined by the selected document font").to_string())),
-            (FormatControl::Italic, Label::from(tl!("Italic is determined by the selected document font").to_string())),
+            (FormatControl::Bold, tl!("Bold is determined by the selected document font")),
+            (FormatControl::Italic, tl!("Italic is determined by the selected document font")),
         ]);
     }
     if paragraphs.is_none() {
-        out.extend([(FormatControl::Superscript, planned()), (FormatControl::Subscript, planned())]);
+        out.extend([(FormatControl::Superscript, not_yet), (FormatControl::Subscript, not_yet)]);
     }
     if paragraphs.is_some_and(|p| !p.tidy && p.selected().is_some()) {
-        out.push((FormatControl::Align, planned()));
+        out.push((FormatControl::Align, not_yet));
     }
     out
 }
@@ -454,39 +449,30 @@ fn part_of(ed: &LineEditor) -> Option<std::ops::Range<usize>> {
     ed.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&ed.text, s)).filter(|range| *range != (0..ed.text.len()))
 }
 
-/// The rows the font picker lists above the installed families, as groups of rows: `Keep source
-/// fonts` (when `keep_source`, i.e. editing an existing paragraph) and the page's fonts, then the
-/// standard three, then `Load font…`, `Reload` and what the installed-font scan found. The caller
-/// borrows each group's rows into a `HostFontGroup`. `found` is whether the scan found any; `None` while it runs.
+/// The rows the font picker lists between the recent families and all of them, as groups of rows: `Keep source fonts` (when
+/// `keep_source`, i.e. editing an existing paragraph) and the page's fonts, then the standard three, then `Load font…`,
+/// `Reload` and what the installed-font scan found. The caller borrows each group's rows into a `HostFontGroup`. `found` is
+/// whether the scan found any; `None` while it runs.
 #[cfg(not(target_arch = "wasm32"))]
-fn font_rows(sources: Option<&[(String, String)]>, keep_source: bool, found: Option<bool>) -> Vec<Vec<HostFontRow>> {
-    let mut groups = Vec::new();
-    if let Some(sources) = sources {
-        let mut page = Vec::new();
-        if keep_source {
-            page.push(HostFontRow::action(FontPick::KeepSource.key(), tl!("Keep source fonts").to_string()));
-        }
-        for (resource, face) in sources.iter().filter(|(r, _)| !r.starts_with("PCApproved")) {
-            page.push(HostFontRow::face(FontPick::Resource(resource.clone()).key(), face.clone(), None));
-        }
-        if !page.is_empty() {
-            groups.push(page);
-        }
+fn font_rows(sources: &[(String, String)], keep_source: bool, found: Option<bool>) -> Vec<Vec<HostFontRow>> {
+    let mut page = Vec::new();
+    if keep_source {
+        page.push(HostFontRow::action(FontPick::KeepSource.key(), tl!("Keep source fonts").to_string()));
     }
-    groups.push(STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect());
-    if sources.is_some() {
-        let mut more = vec![
-            HostFontRow::action(FontPick::Load.key(), tl!("Load font…").to_string()),
-            HostFontRow::action(FontPick::Reload.key(), tl!("Reload").to_string()),
-        ];
-        match found {
-            None => more.push(HostFontRow::notice(tl!("Finding document fonts…").to_string())),
-            Some(false) => more.push(HostFontRow::notice(tl!("No openly licensed document fonts found. Load a font file.").to_string())),
-            Some(true) => {}
-        }
-        groups.push(more);
+    for (resource, face) in sources.iter().filter(|(r, _)| !r.starts_with("PCApproved")) {
+        page.push(HostFontRow::face(FontPick::Resource(resource.clone()).key(), face.clone(), None));
     }
-    groups
+    let standard = STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect();
+    let mut more = vec![
+        HostFontRow::action(FontPick::Load.key(), tl!("Load font…").to_string()),
+        HostFontRow::action(FontPick::Reload.key(), tl!("Reload").to_string()),
+    ];
+    match found {
+        None => more.push(HostFontRow::notice(tl!("Finding document fonts…").to_string())),
+        Some(false) => more.push(HostFontRow::notice(tl!("No openly licensed document fonts found. Load a font file.").to_string())),
+        Some(true) => {}
+    }
+    [page, standard, more].into_iter().filter(|rows: &Vec<HostFontRow>| !rows.is_empty()).collect()
 }
 
 /// The face's style as the picker's style rows name it: the face's OpenType subfamily style,
@@ -500,89 +486,50 @@ fn face_style(font: &halopdf_engine::text_fonts::FontFile) -> &str {
     }
 }
 
-/// The installed font file of `family`, in `style` when one is given: the face of that style, else
-/// the family's plain face, else its first.
+/// The installed font file of `family`, in `style` when one is given: the face of that style, else the one as bold and as
+/// italic as `weight`, else the family's plain face, else its first.
 #[cfg(not(target_arch = "wasm32"))]
 fn pick_installed<'a>(
     files: &'a [halopdf_engine::text_fonts::FontFile],
     family: &str,
     style: Option<&str>,
+    (bold, italic): (bool, bool),
 ) -> Option<&'a halopdf_engine::text_fonts::FontFile> {
     let of_family = || files.iter().filter(|f| f.family == family || f.family.eq_ignore_ascii_case(family));
     let wanted = style.and_then(|style| of_family().find(|f| face_style(f).eq_ignore_ascii_case(style) || f.face.eq_ignore_ascii_case(style)));
-    wanted.or_else(|| of_family().find(|f| f.face == f.family || face_style(f).eq_ignore_ascii_case("Regular"))).or_else(|| of_family().next())
-}
-
-/// Format text for `target`, and its edits applied. The colour swatch's request opens the app's
-/// colour picker, whose answer is applied to the same target when it comes. `format` is how it is set, and
-/// `sources` are the page's document fonts.
-pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, view: usize, target: Target, format: &Format, sources: &[(String, String)]) {
-    let shown = Section::fixed(tl!("Format text").to_string()).show(ui, |ui, _| {
-        #[cfg(not(target_arch = "wasm32"))]
-        let installed = app.installed_document_fonts(false);
-        show(
-            ui,
-            &target,
-            format,
-            sources,
-            #[cfg(not(target_arch = "wasm32"))]
-            installed,
-        )
-    });
-    let Some(mut out) = shown.inner else { return };
-    if let Some(request) = out.requests.take_color() {
-        let which = target.recolour();
-        app.open_colour_picker(crate::colour_picker::PickerHost::App, request, move |app, ctx, color| recolour(ctx, app, view, which, color));
-    }
-    apply(ui.ctx(), app, view, target, &out.edits);
-}
-
-/// The Format text controls for `target`, shown. On desktop, the font row is the font picker over
-/// the installed families with the page's fonts, the standard three and `Load font…` above them.
-fn show(
-    ui: &mut egui::Ui,
-    target: &Target,
-    format: &Format,
-    sources: &[(String, String)],
-    #[cfg(not(target_arch = "wasm32"))] installed: Option<&crate::files::InstalledFonts>,
-) -> FormatTextOutput {
-    let v = values(target, format, sources);
-    let unsupported = unsupported(target);
-    let families: Vec<String> = STANDARD.iter().map(|f| f.label().to_string()).collect();
-    let sizes: Vec<f32> = SIZES.iter().map(|v| *v as f32).collect();
-    let scales: Vec<f32> = SCALES.iter().map(|v| *v as f32).collect();
-    let char_spacings: Vec<f32> = CHAR_SPACINGS.iter().map(|v| *v as f32).collect();
-    let paragraph_spacings: Vec<f32> = PARAGRAPH_SPACINGS.iter().map(|v| *v as f32).collect();
-    let mut line_presets = vec![LineSpacing::Auto];
-    line_presets.extend(LINE_SPACINGS.iter().map(|v| LineSpacing::Multiple(*v as f32)));
-    let range = |r: &RangeInclusive<f64>| *r.start() as f32..=*r.end() as f32;
-    let mut text = FormatText::new(tl!("Format text").to_string(), &v.character, &v.paragraph, &families)
-        .line_presets(&line_presets)
-        .size_presets(&sizes)
-        .size_range(range(&SIZE_RANGE))
-        .scale_presets(&scales)
-        .scale_range(range(&SCALE_RANGE))
-        .char_spacing_presets(&char_spacings)
-        .char_spacing_range(range(&CHAR_SPACING_RANGE))
-        .paragraph_spacing_presets(&paragraph_spacings)
-        .paragraph_spacing_range(range(&PARAGRAPH_SPACING_RANGE))
-        .unsupported(&unsupported);
-    // With nothing to set it on the row still reads Auto, as production's does, not Mixed.
-    text = text.line_spacing(v.line_spacing.unwrap_or(LineSpacing::Auto));
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let keep_source = matches!(target, Target::Paragraph(_));
-        let rows = font_rows(Some(sources), keep_source, installed.map(|i| !i.files.is_empty()));
-        let groups: Vec<HostFontGroup<'_>> = rows.iter().map(|rows| HostFontGroup::new(None, rows)).collect();
-        let catalog = match installed {
-            Some(installed) => &installed.catalog,
-            None => ribbon::no_fonts(),
+    let weighted = || {
+        let named = match (bold, italic) {
+            (true, true) => ["Bold Italic", "Bold Oblique"],
+            (true, false) => ["Bold", "Bold"],
+            (false, true) => ["Italic", "Oblique"],
+            (false, false) => ["Regular", "Regular"],
         };
-        let source = FontPickerSource::new(catalog).host(&groups).current_host(v.font.as_ref().map(FontPick::key));
-        text.font_picker(source).show(ui)
+        of_family().find(|f| named.iter().any(|name| face_style(f).eq_ignore_ascii_case(name)))
+    };
+    let plain = || of_family().find(|f| f.face == f.family || face_style(f).eq_ignore_ascii_case("Regular"));
+    wanted.or_else(weighted).or_else(plain).or_else(|| of_family().next())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl HaloPdfApp {
+    /// The file and the face in it of the installed `family`, as [`pick_installed`] picks it. `None` while the installed fonts
+    /// are being looked for, and for a family that isn't among them.
+    pub(crate) fn installed_face(&mut self, family: &str, style: Option<&str>, weight: (bool, bool)) -> Option<(std::path::PathBuf, u32)> {
+        let installed = self.installed_document_fonts(false)?;
+        if let Some(file) = pick_installed(&installed.files, family, style, weight) {
+            return Some((file.path.clone(), file.face_index));
+        }
+        // The list names a family as its typographic name says, which its file may not.
+        let faces = installed.catalog.styles(family);
+        let of = |face: &craft::font_catalog::FaceInfo| {
+            let path = face.path.as_ref()?;
+            installed.files.iter().find(|file| file.path == *path && file.face_index == face.index)
+        };
+        let wanted = faces.iter().filter(|face| style.is_none_or(|style| face.style.eq_ignore_ascii_case(style)));
+        let near =
+            |face: &&craft::font_catalog::FaceInfo| ((face.weight > 550.0) != weight.0, face.italic != weight.1, (face.weight - 400.0).abs() as u32);
+        wanted.filter(|face| of(face).is_some()).min_by_key(near).and_then(of).map(|file| (file.path.clone(), file.face_index))
     }
-    #[cfg(target_arch = "wasm32")]
-    text.show(ui)
 }
 
 /// What a step of one change leaves for the caller, beyond the look and spacing it changed in place.
@@ -761,13 +708,10 @@ impl AddedFontAction {
             if self.reload {
                 let _ = app.installed_document_fonts(true);
             }
-            if let (Some(family), Some(page)) = (self.installed_family, page) {
-                let picked = app
-                    .installed_document_fonts(false)
-                    .and_then(|i| pick_installed(&i.files, &family, self.installed_style.as_deref()).map(|f| (f.path.clone(), f.face_index)));
-                if let Some((path, face_index)) = picked {
-                    app.load_installed_text_font(ctx, page, &path, face_index);
-                }
+            if let (Some(family), Some(page)) = (self.installed_family, page)
+                && let Some((path, face_index)) = app.installed_face(&family, self.installed_style.as_deref(), (false, false))
+            {
+                app.load_installed_text_font(ctx, page, &path, face_index);
             }
         }
         #[cfg(target_arch = "wasm32")]
@@ -785,7 +729,7 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
     }
     match target {
         Target::Paragraph(mut ed) => {
-            if apply_paragraph(ctx, app, &mut ed, &changes) {
+            if apply_paragraph(app, &mut ed, &changes) {
                 app.apply_line_format(ctx, view, *ed);
             }
         }
@@ -859,7 +803,7 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
 
 /// The open paragraph's changes applied to its editor; whether anything changed, so the caller
 /// applies the paragraph.
-fn apply_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&FormatTextChange]) -> bool {
+fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&FormatTextChange]) -> bool {
     let before = (ed.look.clone(), ed.extras);
     let mut changed = false;
     // An installed family and its style row arrive as two changes of the same pass.
@@ -902,15 +846,15 @@ fn apply_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, ed: &mut LineEdito
     }
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(family) = family {
-        let picked = app
-            .installed_document_fonts(false)
-            .and_then(|i| pick_installed(&i.files, &family, style.as_deref()).map(|f| (f.path.clone(), f.face_index)));
-        if let Some((path, face_index)) = picked {
-            app.load_installed_text_font(ctx, ed.page, &path, face_index);
+        let weight = current(app).map_or((false, false), |now| now.format.weight());
+        if let Some((path, face_index)) = app.installed_face(&family, style.as_deref(), weight)
+            && let Some(bytes) = app.read_installed_face(&path, face_index)
+        {
+            changed |= app.give_font(ed, bytes, &family);
         }
     }
     #[cfg(target_arch = "wasm32")]
-    let _ = (family, style, ctx);
+    let _ = (family, style);
     changed || (ed.look.clone(), ed.extras) != before
 }
 

@@ -381,6 +381,14 @@ pub fn off_ribbon<'h>(h: &'h Harness<'_, HaloPdfApp>, found: impl Iterator<Item 
     off.remove(0)
 }
 
+/// The control `label` of the ribbon.
+pub fn in_ribbon<'h>(h: &'h Harness<'_, HaloPdfApp>, label: &str) -> egui_kittest::Node<'h> {
+    use egui_kittest::kittest::Queryable;
+    let wanted = label.to_owned();
+    let found = h.query_all_by(move |n| n.label().as_deref() == Some(wanted.as_str())).find(|node| on_ribbon(h, node));
+    found.unwrap_or_else(|| panic!("the ribbon has no {label:?}"))
+}
+
 /// The command palette's dialog (the title bar's Search opens it): its rows, field and hints are inside it.
 pub fn palette<'h>(h: &'h Harness<'static, HaloPdfApp>) -> egui_kittest::Node<'h> {
     use egui_kittest::kittest::Queryable;

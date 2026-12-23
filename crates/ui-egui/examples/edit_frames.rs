@@ -93,7 +93,9 @@ fn font_list(h: &mut Harness<'_, HaloPdfApp>) -> Result<(), String> {
         };
         vec![egui::Event::PointerMoved(over), turn]
     };
-    let options = |h: &Harness<'_, HaloPdfApp>| h.query_all_by(|n| n.role() == Role::ListBoxOption).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>();
+    let options = |h: &Harness<'_, HaloPdfApp>| {
+        h.query_all_by(|n| n.role() == Role::ListBoxOption).filter_map(|n| n.accesskit_node().label()).collect::<Vec<_>>()
+    };
     let before = options(h);
     report("in the list", measure(h, 240, wheel));
     h.input_mut().events.push(wheel(0).remove(1));

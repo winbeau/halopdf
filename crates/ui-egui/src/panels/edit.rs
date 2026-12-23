@@ -23,7 +23,7 @@ const EDIT_CONTENT_SHOWN: usize = 5;
 /// Other options: the tools Acrobat's Edit panel links to.
 const EDIT_OTHER_TOOLS: [&str; 3] = ["combine", "redact", "form"];
 
-/// Edit a PDF, laid out as Acrobat's Edit panel under the dock's header (its title, Back and Close): Format text
+/// Edit a PDF, laid out as Acrobat's Edit panel under the dock's header (its title, Back and Close): Spacing and scale
 /// while text is being edited or added; Modify page as a row of icon buttons and Organize pages;
 /// Add content with the rarer items under More; and Other options, the neighbouring tools.
 /// Edit text & images itself is on the floating toolbar, and on from the moment Edit opens.
@@ -41,7 +41,7 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
             Text::new(crate::i18n::trn(crate::i18n::current(), count as u64, "{n} object selected", "{n} objects selected")).show(ui);
             Text::new(tl!("Drag the selection to move it. Esc clears the selection.").to_string()).show(ui);
         }
-        // Format text at the top while text is selected or being added.
+        // Its spacing at the top while text is selected or being added; the rest of its format is in the ribbon.
         let formatting = format_section(app, ui);
 
         // The first section under the header needs no rule above it: the header already ends there.
@@ -275,12 +275,11 @@ fn centred_text(cx: &craft::ui::primitives::ContentPainterCx<'_>, at: egui::Pos2
     cx.with_draw(|draw| draw.galley(pos, &layout));
 }
 
-/// Edit a PDF ▸ Format text: for the selected added text (one undoable change), or the style
-/// new text gets.
-/// Whether it showed anything.
+/// Edit a PDF ▸ Spacing and scale: for the text being edited, the selected added text (one undoable change), or the style
+/// new text gets. Whether it showed anything.
 fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
-    use crate::format_text_ui::{Current, Target, current, panel};
-    if let Some(Current { view, target, format, sources }) = current(app) {
+    use crate::format_text_ui::{Current, Target, current, pane};
+    if let Some(Current { target, format, .. }) = current(app) {
         let adding = app.quick_tool == crate::QuickTool::AddText;
         let new_text = match &target {
             Target::Draft(draft) => adding && draft.index.is_none(),
@@ -289,7 +288,7 @@ fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
         if new_text {
             crate::content_ui::hint(ui);
         }
-        panel(app, ui, view, target, &format, &sources);
+        pane::section(app, ui, &target, &format);
         return true;
     }
     let image = app.active_ids().and_then(|(i, id)| {
@@ -353,11 +352,24 @@ impl HaloPdfApp {
     }
 
     /// Apply the open paragraph's formatting as one change; the paragraph stays open.
-    pub(crate) fn apply_line_format(&mut self, ctx: &egui::Context, index: usize, mut ed: crate::edit_text_ui::LineEditor) {
+    pub(crate) fn apply_line_format(&mut self, ctx: &egui::Context, index: usize, ed: crate::edit_text_ui::LineEditor) {
         let edit = halopdf_engine::Edit::EditTextBlock { page: ed.page, block: ed.block, text: ed.text.clone(), style: ed.style() };
+        self.change_open_text(ctx, index, ed, edit);
+    }
+
+    /// Applies `edit`, which changes how the open paragraph `ed` looks; the paragraph stays open with the same letters
+    /// selected. Whether it was applied.
+    pub(crate) fn change_open_text(
+        &mut self,
+        ctx: &egui::Context,
+        index: usize,
+        mut ed: crate::edit_text_ui::LineEditor,
+        edit: halopdf_engine::Edit,
+    ) -> bool {
         let id = self.views[index].id;
         let ahead = self.session.get(id).map_or(0, |doc| ed.letters_ahead(&doc.text_blocks(ed.page)));
-        if self.apply_edit(ctx, edit) {
+        let applied = self.apply_edit(ctx, edit);
+        if applied {
             ed.applied();
             if let Some(doc) = self.session.get(id)
                 && ed.take_up(&doc.text_blocks(ed.page), ahead, doc.text_lines(ed.page))
@@ -368,5 +380,6 @@ impl HaloPdfApp {
             }
         }
         self.views[index].session.line_editor = Some(ed);
+        applied
     }
 }
