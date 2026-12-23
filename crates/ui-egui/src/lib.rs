@@ -302,8 +302,8 @@ pub struct HaloPdfApp {
     /// The height of the notice bars over the document, as the last pass drew them: the dock keeps the floating
     /// toolbar below them.
     pub(crate) notice_inset: f32,
-    /// Whether the Tools pane was in the dock when the floating toolbar was last placed: the toolbar follows the page area's
-    /// left edge as the pane closes and opens.
+    /// How wide the panes at the left of the pages were when the floating toolbar was last placed: the toolbar follows the page
+    /// area's left edge as they open, close and change their width.
     pub(crate) toolbar_room: f32,
     /// The last automatic Tools width, for preserving a user-resized dock.
     pub(crate) default_tools_width: f32,
