@@ -450,9 +450,9 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
         // Also the second time, when the list was left on that very row.
         assert_eq!(seen.borrow().preview.as_deref(), Some("Hack"), "the match the keys are on now is previewed ({closed_by_arrow})");
         if closed_by_arrow {
-            arrow(&mut fx)
+            arrow(&mut fx);
         } else {
-            fx.key(Key::Escape, Modifiers::NONE)
+            fx.key(Key::Escape, Modifiers::NONE);
         }
         fx.settle();
         assert!(fx.by_label("Hack").is_none(), "the list is closed");
