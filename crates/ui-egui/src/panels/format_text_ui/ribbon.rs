@@ -20,7 +20,7 @@ use egui::Ui;
 
 pub(crate) use super::keys::FormatKey;
 use super::{
-    BaselinePosition, C, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, FormatControl, FormatTextChange, HaloPdfApp, LINE_SPACINGS,
+    BaselinePosition, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, FormatControl, FormatTextChange, HaloPdfApp, LINE_SPACINGS,
     LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, current, font_rows, next_size, painter,
     preview, recolour, unsupported, values,
 };
