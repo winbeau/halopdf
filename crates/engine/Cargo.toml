@@ -34,6 +34,7 @@ halopdf-preflight = { workspace = true }
 halopdf-export = { workspace = true }
 halopdf-fonts = { workspace = true }
 halopdf-create = { workspace = true }
+halopdf-cutout = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-geom = { workspace = true }
 thiserror = { workspace = true }

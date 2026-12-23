@@ -2920,53 +2920,56 @@ fn encrypted_documents_take_a_document_timestamp() {
     assert!(matches!(halopdf_sign::timestamp_document(&print_only, &tsa, "D:20261006120000Z"), Err(SignError::Pdf(_))));
 }
 
-/// A visible signature draws its details in Helvetica: a reason or location it can't draw is
+/// A visible signature draws its details in the fonts it has: a reason or location none of them can draw is
 /// refused with the character and what to do instead, rather than drawn as `?`. An
 /// invisible signature stores the same reason as text and signs.
 #[test]
-fn visible_appearance_text_helvetica_cannot_draw_is_refused() {
+fn visible_appearance_text_no_font_can_draw_is_refused() {
     let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
     let shown = halopdf_sign::Appearance { reason: true, location: true, ..halopdf_sign::Appearance::default() };
-    let chinese = SignOptions { reason: Some("同意此文件".into()), appearance: shown.clone(), ..opts() };
-    let err = halopdf_sign::sign(&open(&fixture()), &id, &chinese).unwrap_err().to_string();
-    assert!(err.contains("\"同\" (U+540C)") && err.contains("the reason") && err.contains("sign without a visible appearance"), "{err}");
-    let located = SignOptions { location: Some("北京".into()), appearance: shown, ..opts() };
+    let pictured = SignOptions { reason: Some("同意 🖋".into()), appearance: shown.clone(), ..opts() };
+    let err = halopdf_sign::sign(&open(&fixture()), &id, &pictured).unwrap_err().to_string();
+    assert!(
+        (err.contains("(U+1F58B)") || err.contains("(U+540C)")) && err.contains("the reason") && err.contains("sign without a visible appearance"),
+        "{err}"
+    );
+    let located = SignOptions { location: Some("🖋".into()), appearance: shown, ..opts() };
     assert!(halopdf_sign::sign(&open(&fixture()), &id, &located).unwrap_err().to_string().contains("the location"));
     // Left out of the appearance, or signed invisibly: it signs, and the reason is kept as text.
     let hidden = SignOptions { reason: Some("同意此文件".into()), ..opts() };
     assert!(!hidden.appearance.reason, "the default appearance doesn't show the reason");
     halopdf_sign::sign(&open(&fixture()), &id, &hidden).unwrap();
-    let invisible = SignOptions { rect: None, ..chinese };
+    let invisible = SignOptions { rect: None, ..pictured };
     let signed = halopdf_sign::sign(&open(&fixture()), &id, &invisible).unwrap();
     let doc = open(&signed);
     let s = signatures(&doc, &signed, &TrustStore::default()).into_iter().find(|s| s.signed).unwrap();
-    assert_eq!(s.reason.as_deref(), Some("同意此文件"));
+    assert_eq!(s.reason.as_deref(), Some("同意 🖋"));
 }
 
 /// The labels are the caller's words (a translation), so they are checked as the details are: a
-/// label Helvetica can't draw is refused with the label and the character, never drawn as `?`.
+/// label no font here can draw is refused with the label and the character, never drawn as `?`.
 /// Only labels that are drawn count: one whose detail is hidden, or empty, or with the labels
 /// turned off or the signature invisible, signs. Labels it can draw are what the stamp says.
 #[test]
-fn appearance_labels_helvetica_cannot_draw_are_refused() {
+fn appearance_labels_no_font_can_draw_are_refused() {
     use halopdf_sign::{Appearance, AppearanceLabels};
     let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
     assert_eq!(AppearanceLabels::default().first_undrawable(), None, "the English labels are drawable");
-    let chinese = AppearanceLabels { signed_by: "数字签名者".into(), reason: "原因：".into(), ..AppearanceLabels::default() };
-    assert_eq!(chinese.first_undrawable(), Some(("signed_by", '数')));
+    let pictured = AppearanceLabels { signed_by: "🖋 by".into(), reason: "🖋: ".into(), ..AppearanceLabels::default() };
+    assert_eq!(pictured.first_undrawable(), Some(("signed_by", '🖋')));
     let sign = |labels: AppearanceLabels, appearance: Appearance, o: SignOptions| {
         halopdf_sign::sign(&open(&fixture()), &id, &SignOptions { appearance_labels: labels, appearance, ..o })
     };
 
     // The name is shown with its label (the default appearance): refused, saying which and what.
-    let err = sign(chinese.clone(), Appearance::default(), opts()).unwrap_err();
+    let err = sign(pictured.clone(), Appearance::default(), opts()).unwrap_err();
     let m = err.to_string();
     assert!(matches!(err, SignError::Unsupported(_)), "{err:?}");
-    assert!(m.contains("\"数\" (U+6570)") && m.contains("the signed_by label") && m.contains("leave the labels out"), "{m}");
-    let russian_date = AppearanceLabels { date: "Дата: ".into(), ..AppearanceLabels::default() };
-    let m = sign(russian_date.clone(), Appearance::default(), opts()).unwrap_err().to_string();
-    assert!(m.contains("the date label") && m.contains("U+0414"), "{m}");
-    let reason_only = AppearanceLabels { reason: "原因：".into(), ..AppearanceLabels::default() };
+    assert!(m.contains("(U+1F58B)") && m.contains("the signed_by label") && m.contains("leave the labels out"), "{m}");
+    let pictured_date = AppearanceLabels { date: "🖋: ".into(), ..AppearanceLabels::default() };
+    let m = sign(pictured_date.clone(), Appearance::default(), opts()).unwrap_err().to_string();
+    assert!(m.contains("the date label") && m.contains("U+1F58B"), "{m}");
+    let reason_only = AppearanceLabels { reason: "🖋: ".into(), ..AppearanceLabels::default() };
     let shown = Appearance { reason: true, ..Appearance::default() };
     assert!(sign(reason_only.clone(), shown.clone(), opts()).unwrap_err().to_string().contains("the reason label"));
 
@@ -2974,9 +2977,9 @@ fn appearance_labels_helvetica_cannot_draw_are_refused() {
     sign(reason_only.clone(), Appearance::default(), opts()).unwrap();
     sign(reason_only.clone(), shown.clone(), SignOptions { reason: None, ..opts() }).unwrap();
     sign(reason_only, shown, SignOptions { reason: Some(String::new()), ..opts() }).unwrap();
-    sign(chinese.clone(), Appearance { labels: false, ..Appearance::default() }, opts()).unwrap();
-    sign(russian_date, Appearance { date: false, ..Appearance::default() }, opts()).unwrap();
-    sign(chinese, Appearance::default(), SignOptions { rect: None, ..opts() }).unwrap();
+    sign(pictured.clone(), Appearance { labels: false, ..Appearance::default() }, opts()).unwrap();
+    sign(pictured_date, Appearance { date: false, ..Appearance::default() }, opts()).unwrap();
+    sign(pictured, Appearance::default(), SignOptions { rect: None, ..opts() }).unwrap();
 
     // Labels Helvetica can draw are stamped as given, in place of the English ones.
     let german = AppearanceLabels {
@@ -3027,21 +3030,76 @@ fn visible_appearance_draws_central_european_characters_with_embedded_font() {
     assert_eq!(s.reason.as_deref(), Some("Podpisano s potrdilom"));
 }
 
-/// A label Helvetica can't draw is refused even when a detail already needs the embedded font: the
-/// labels never choose the font, so a Japanese label beside a Latin Extended name is never written
-/// as the wrong glyphs.
+/// A label no font can draw is refused even when a detail already needs the embedded font: it is never written as
+/// the wrong glyphs.
 #[test]
-fn appearance_label_outside_helvetica_is_refused_beside_an_embedded_font_name() {
+fn appearance_label_no_font_can_draw_is_refused_beside_an_embedded_font_name() {
     use halopdf_sign::{Appearance, AppearanceLabels};
     let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
     let name = Name::build("Luka Petravić", "Oddelek", "Podjetje d.o.o.", "luka@example.com", "SI");
     let cert = Certificate::self_signed(&name, &id.key, Time::from_unix(1_700_000_000), 5, &[1]).unwrap();
     let luka_id = DigitalId { key: id.key, certificate: cert, chain: Vec::new(), friendly_name: None };
-    let japanese = AppearanceLabels { signed_by: "署名者".into(), ..AppearanceLabels::default() };
-    let o = SignOptions { rect: Some([150.0, 20.0, 280.0, 70.0]), appearance: Appearance::default(), appearance_labels: japanese, ..opts() };
+    let pictured = AppearanceLabels { signed_by: "🖋".into(), ..AppearanceLabels::default() };
+    let o = SignOptions { rect: Some([150.0, 20.0, 280.0, 70.0]), appearance: Appearance::default(), appearance_labels: pictured, ..opts() };
     let err = halopdf_sign::sign(&open(&fixture()), &luka_id, &o).unwrap_err();
     assert!(matches!(err, SignError::Unsupported(_)), "{err:?}");
     assert!(err.to_string().contains("the signed_by label"), "{err}");
+}
+
+/// A Chinese name, reason and labels are drawn whole in a visible signature, beside the Latin letters and figures of the
+/// date, and wrap within their half of the box.
+#[test]
+fn a_chinese_signature_is_drawn_whole() {
+    use halopdf_sign::{Appearance, AppearanceLabels, Graphic};
+    // Only a build with Chinese fonts can.
+    if !halopdf_fonts::shaped_text::cjk_fallback('张') {
+        return;
+    }
+    let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
+    let name = Name::build("张三丰", "法务部", "示例科技有限公司", "zhang@example.com", "CN");
+    let cert = Certificate::self_signed(&name, &id.key, Time::from_unix(1_700_000_000), 5, &[1]).unwrap();
+    let id = DigitalId { key: id.key, certificate: cert, chain: Vec::new(), friendly_name: None };
+    let labels = AppearanceLabels {
+        signed_by: "数字签名者：".into(),
+        distinguished_name: "识别名：".into(),
+        reason: "理由：".into(),
+        location: "地点：".into(),
+        date: "日期：".into(),
+    };
+    assert_eq!(labels.first_undrawable(), None);
+    let stroke = Graphic::Strokes(vec![vec![[0.0, 0.0], [0.5, 0.3], [1.0, 0.1]]]);
+    for graphic in [None, Some(stroke)] {
+        let options = SignOptions {
+            rect: Some([20.0, 20.0, 280.0, 90.0]),
+            reason: Some("同意此文件的全部条款，并确认附件内容无误。".into()),
+            location: Some("北京".into()),
+            appearance: Appearance { reason: true, location: true, distinguished_name: true, ..Appearance::default() },
+            appearance_labels: labels.clone(),
+            graphic,
+            ..opts()
+        };
+        let signed = halopdf_sign::sign(&open(&fixture()), &id, &options).unwrap();
+        let (content, resources) = appearance_of(&signed, "Signature1");
+        assert!(!content.contains('?'), "{content}");
+        // Every character is a glyph of the Type 3 fonts, which say what it is.
+        let doc = open(&signed);
+        let fonts = resources.get(b"Font").and_then(|o| o.as_dict()).unwrap();
+        let mut said = String::new();
+        for (name, font) in fonts.iter().filter(|(name, _)| name.as_slice() != b"Helv") {
+            let font = doc.resolve(font);
+            let map = font.as_dict().unwrap().get(b"ToUnicode").map(|m| doc.resolve(m)).unwrap();
+            let halopdf_cos::Object::Stream(map) = &*map else { panic!("{name:?} has no map") };
+            let map = String::from_utf8_lossy(&map.decoded().unwrap()).to_uppercase();
+            said.push_str(&map);
+        }
+        for c in "数字签名者识别理由地点日期张三丰法务部示例科技有限公司同意此文件的全部条款并确认附件内容无误北京".chars()
+        {
+            assert!(said.contains(&format!("{:04X}", u32::from(c))), "{c} is missing");
+        }
+        let trust = TrustStore { certs: vec![id.certificate.clone()], ..TrustStore::default() };
+        let s = signatures(&doc, &signed, &trust).into_iter().find(|s| s.signed).unwrap();
+        assert_eq!(s.status, Status::Valid, "{:?}", s.details);
+    }
 }
 
 /// Every sentence this crate says about a signature is listed in `WORDINGS`, and every sentence on
@@ -3834,4 +3892,54 @@ fn the_catalogs_perms_do_not_change_under_no_changes() {
             s.modification
         );
     }
+}
+
+/// What a dialog shows of a visible signature is what signing stamps: the same drawing, whatever is in it.
+#[test]
+fn the_preview_of_a_signature_is_what_is_stamped() {
+    use halopdf_sign::Appearance;
+    let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
+    let all = Appearance { reason: true, location: true, distinguished_name: true, ..Appearance::default() };
+    let cases = [
+        SignOptions { appearance: all.clone(), ..opts() },
+        SignOptions { appearance: all.clone(), graphic: Some(picture(true)), ..opts() },
+        SignOptions { appearance: all.clone(), details_only: true, ..opts() },
+        SignOptions { reason: Some("同意".into()), appearance: all, ..opts() },
+    ];
+    for options in cases {
+        let signed = halopdf_sign::sign(&open(&fixture()), &id, &options).unwrap();
+        let name = id.certificate.display_name();
+        let page = halopdf_sign::pdf::appearance_page(200.0, 50.0, &name, &id.certificate.subject.display(), &options).unwrap();
+        let doc = open(&page);
+        // The document's one page draws nothing but the signature.
+        let dict = |o: Option<&Object>| doc.resolve(o.unwrap()).as_dict().cloned().unwrap();
+        let catalog = doc.get(doc.root().unwrap()).as_dict().cloned().unwrap();
+        let kids = doc.resolve(dict(catalog.get(b"Pages")).get(b"Kids").unwrap()).as_array().cloned().unwrap();
+        assert_eq!(kids.len(), 1);
+        let resources = dict(dict(kids.first()).get(b"Resources"));
+        let forms = doc.resolve(resources.get(b"XObject").unwrap()).as_dict().cloned().unwrap();
+        let Object::Stream(form) = &*doc.resolve(forms.get(b"Sig").unwrap()) else { panic!("no drawing") };
+        let shown = String::from_utf8_lossy(&form.decoded().unwrap()).into_owned();
+        assert_eq!(shown, appearance_of(&signed, "Signature1").0);
+    }
+}
+
+/// Without a picture and a large name the details have the whole box.
+#[test]
+fn the_details_of_a_signature_can_have_the_whole_box() {
+    let id = pkcs12::open(&data("ec-p256.p12"), "test").unwrap();
+    // The place of the leftmost text: the fifth number before Tm.
+    let left = |options: &SignOptions| -> f64 {
+        let content = appearance_of(&halopdf_sign::sign(&open(&fixture()), &id, options).unwrap(), "Signature1").0;
+        let words: Vec<&str> = content.split_whitespace().collect();
+        let places = words.iter().enumerate().filter(|(_, w)| **w == "Tm").map(|(i, _)| words[i - 2].parse::<f64>().unwrap());
+        places.fold(f64::MAX, f64::min)
+    };
+    let details: Vec<f64> = [false, true]
+        .map(|details_only| {
+            let options = SignOptions { graphic: Some(picture(false)), details_only, ..opts() };
+            left(&options)
+        })
+        .into();
+    assert!(details[0] > 60.0 && details[1] < 10.0, "beside the picture, and from the left: {details:?}");
 }

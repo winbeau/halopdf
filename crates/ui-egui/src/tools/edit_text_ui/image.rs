@@ -1,14 +1,16 @@
 use super::{DocInfo, Edit, MAX_OUTLINES, PageGeometry, PageSession, PageXform, Pos2, Rect, user_box};
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
-use craft::behavior::geometry::{BoxAllow, BoxPart, BoxRules, BoxState, CropBox, CropGuide, ScaleRule, TransformMode};
+use craft::behavior::geometry::{
+    BoxAllow, BoxPart, BoxRules, BoxState, CropBox, CropGuide, ScaleRule, SnapKind, SnapOptions, SnapTarget, TransformMode,
+};
 use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Vec2};
 use craft::behavior::{CanvasView, CursorIcon, EditEvent, HitShape, IconId, PointerButton};
 use craft::draw::ui::transform::{RotateZone, TransformBox};
 use craft::imaging::ui::transform_preview::{PreviewMap, PreviewPixels, PreviewTextures, TransformPreview};
-use craft::pages::ui::{PageBody, PageRevision, PlacedPage};
+use craft::pages::ui::{PageBody, PageRevision, PageSnap, PlacedPage};
 use craft::ui::buttons::Button;
 use craft::ui::canvas::{CropApply, CropOutside, CropOverlay};
-use craft::ui::canvas_controls::{SelectionOutline, TaskBar};
+use craft::ui::canvas_controls::{SelectionOutline, SmartGuides, SmartLine, TaskBar};
 use craft::ui::contract::{Access, Bind, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Show as _};
 use craft::ui::display::Divider;
 use craft::ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
@@ -175,6 +177,80 @@ fn corners_of(r: DocRect) -> [Point; 4] {
     [Point::new(r.x0, r.y0), Point::new(r.x1, r.y0), Point::new(r.x1, r.y1), Point::new(r.x0, r.y1)]
 }
 
+/// What a picture that is dragged lines up with: the middle and the edges of its page, the margins its text keeps, and the
+/// edges and middles of the paragraphs and pictures beside it. Made once for a selection.
+#[derive(Default)]
+pub(crate) struct PictureGuides {
+    key: Option<(u64, usize, usize, u16)>,
+    snap: Option<PageSnap>,
+}
+
+/// The most things on a page a picture lines up with.
+const MAX_BESIDE: usize = 200;
+
+impl PictureGuides {
+    /// The guides for the picture selected on a page the view shows turned by `rotation`; none without one, and none while
+    /// it is cropped.
+    pub(crate) fn of(&mut self, doc: &halopdf_engine::Document, selected: Option<&ImageSelection>, rotation: u16) -> Option<PageSnap> {
+        let s = selected.filter(|s| s.crop.is_none())?;
+        let key = Some((doc.edit_generation(), s.page, s.index, rotation));
+        if self.key != key {
+            self.key = key;
+            self.snap =
+                doc.info.pages.get(s.page).map(|_| PageSnap::new(SnapOptions::default()).page(s.page, guides(doc, s.page, s.index, rotation)));
+        }
+        self.snap.clone()
+    }
+}
+
+/// The lines of the page `page` as the view shows it, in points from its top left corner.
+fn guides(doc: &halopdf_engine::Document, page: usize, picture: usize, rotation: u16) -> Vec<SnapTarget> {
+    let Some(info) = doc.info.pages.get(page) else { return Vec::new() };
+    let (w, h) = (f64::from(info.width), f64::from(info.height));
+    let shown = |r: [f64; 4]| {
+        let corner = |x: f64, y: f64| {
+            let [x, y] = info.user_to_view_f64(x, y);
+            let (x, y) = match rotation % 360 {
+                90 => (h - y, x),
+                180 => (w - x, h - y),
+                270 => (y, w - x),
+                _ => (x, y),
+            };
+            Point::new(x, y)
+        };
+        DocRect::from_points(corner(r[0], r[1]), corner(r[2], r[3]))
+    };
+    let blocks: Vec<DocRect> = doc.text_blocks(page).iter().map(|b| shown(b.rect)).collect();
+    let pictures = doc.page_images(page);
+    let beside = pictures.iter().enumerate().filter(|(i, _)| *i != picture).filter_map(|(_, p)| p.visible_rect).map(shown);
+    let (pw, ph) = if rotation.is_multiple_of(180) { (w, h) } else { (h, w) };
+    let mut out = Vec::new();
+    let mut add = |r: DocRect, edge: SnapKind, middle: Option<SnapKind>, whole: bool| {
+        for (along, ends, centre, span) in [
+            (craft::behavior::Axis::Y, [r.x0, r.x1], r.center().x, (r.y0, r.y1)),
+            (craft::behavior::Axis::X, [r.y0, r.y1], r.center().y, (r.x0, r.x1)),
+        ] {
+            let mut line = |at: f64, kind: SnapKind| {
+                let mut target = SnapTarget::new(along, at, kind);
+                target.span = (!whole).then_some(span);
+                out.push(target);
+            };
+            ends.into_iter().for_each(|at| line(at, edge));
+            middle.into_iter().for_each(|kind| line(centre, kind));
+        }
+    };
+    add(DocRect::new(0.0, 0.0, pw, ph), SnapKind::Bounds, Some(SnapKind::Center), true);
+    if let Some(text) = blocks.iter().copied().reduce(|a, b| a.union(b)) {
+        add(text, SnapKind::Guide, None, true);
+    }
+    // A picture as large as the page, such as a scan, is the page.
+    let small = |r: &DocRect| r.width() < pw * 0.95 || r.height() < ph * 0.95;
+    for r in blocks.iter().copied().chain(beside).filter(small).take(MAX_BESIDE) {
+        add(r, SnapKind::LayerEdge, Some(SnapKind::LayerCenter), false);
+    }
+    out
+}
+
 /// The map that takes the parallelogram `from` onto `to`, corner for corner.
 fn affine_between(from: [Point; 4], to: [Point; 4]) -> impl Fn(Point) -> Point {
     let (e1, e2) = (from[1] - from[0], from[3] - from[0]);
@@ -303,6 +379,11 @@ fn box_controls(
         .session_arrows(false)
         .show_at(ui, body.rect);
     let to_user = |p: Point| screen_to_user(xf, info, page, view.to_screen(p));
+    if !shown.snapped.is_empty() {
+        let whole = DocRect::from_points(view.to_doc(placed.rect.min), view.to_doc(placed.rect.max));
+        let lines: Vec<SmartLine> = shown.snapped.iter().map(|line| SmartLine::of(line, whole)).collect();
+        let _ = SmartGuides::new(&lines, &[]).show(ui);
+    }
     let mut edit = None;
     for event in shown.edit.events.iter() {
         match event {

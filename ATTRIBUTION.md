@@ -4,7 +4,7 @@
 
 Every asset HaloPDF includes, bundles or uses to build its published material, with its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. The machine-readable list, with the SHA-256 of every asset, is [ATTRIBUTION.toml](ATTRIBUTION.toml). Licence texts are kept beside the assets and summarised in [NOTICE](NOTICE).
 
-## In this repository (505)
+## In this repository (507)
 
 | Asset | Title | Author | Licence | Source | Used for |
 |---|---|---|---|---|---|
@@ -97,6 +97,7 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `assets/icons/own/dropdown.svg` | Toolbar icon "own-dropdown" | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied) | Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/letter-spacing.svg` | Toolbar icon "own-letter-spacing" | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied) | Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/redact.svg` | Toolbar icon "own-redact" | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied) | Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/own/seal.svg` | Toolbar icon "own-seal" | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied) | Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/stamp.svg` | Toolbar icon "own-stamp" | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied) | Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/watermark.svg` | Toolbar icon "own-watermark" | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (dark lines over a tint, in the manner of Fluent UI System Icons; no paths copied) | Colour toolbar icon, embedded via crates/ui-egui/src/icons.rs |
 | `assets/app-icon/halopdf-small.svg` | HaloPDF app icon for small sizes (master vector) | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | AI-generated for this project (see assets/app-icon/README.md) | Master artwork of the app icon at 24 px and below (packaging/icons.sh) |
@@ -280,6 +281,7 @@ Every asset HaloPDF includes, bundles or uses to build its published material, w
 | `assets/icons/own/dark/dropdown.svg` | Toolbar icon "dropdown", dark theme | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | assets/icons/own/dropdown.svg in the colours of the dark theme | Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/dark/letter-spacing.svg` | Toolbar icon "letter-spacing", dark theme | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | assets/icons/own/letter-spacing.svg in the colours of the dark theme | Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/dark/redact.svg` | Toolbar icon "redact", dark theme | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | assets/icons/own/redact.svg in the colours of the dark theme | Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs |
+| `assets/icons/own/dark/seal.svg` | Toolbar icon "stamp", dark theme | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | assets/icons/own/seal.svg in the colours of the dark theme | Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/dark/stamp.svg` | Toolbar icon "stamp", dark theme | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | assets/icons/own/stamp.svg in the colours of the dark theme | Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/own/dark/watermark.svg` | Toolbar icon "watermark", dark theme | The HaloPDF project owner, with Claude | MIT OR Apache-2.0 | assets/icons/own/watermark.svg in the colours of the dark theme | Colour toolbar icon of the dark theme, embedded via crates/ui-egui/src/icons.rs |
 | `assets/icons/fluent/search_24_regular.svg` | Fluent UI System Icon "search", 24 px, regular | Microsoft Corporation | MIT | https://github.com/microsoft/fluentui-system-icons (npm @fluentui/svg-icons 1.1.348, icons/search_24_regular.svg) | UI icon, embedded via crates/ui-egui/src/icons.rs |

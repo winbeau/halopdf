@@ -1,15 +1,16 @@
 //! The Insert tab: pages, objects, references, comments, page marks and signatures.
 
 use craft::menu::RibbonRow;
+use craft::ui::contract::Outbox;
 
-use super::airy_group;
 use super::items::{Item, choice, large, small};
+use super::{RibbonAction, airy_group};
 
 /// The tools of the Shapes button.
 const SHAPES: [&str; 8] =
     ["comment.line", "comment.arrow", "comment.square", "comment.circle", "comment.polygon", "comment.polyline", "comment.cloud", "comment.ink"];
 
-pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
+pub(super) fn insert_tab(row: &mut RibbonRow<'_>, seals: &[(usize, String)], actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "insert.pages", tl!("Pages"), "fluent-document-add-24", |ui| {
         large(
             ui,
@@ -73,7 +74,10 @@ pub(super) fn insert_tab(row: &mut RibbonRow<'_>) {
 
     airy_group(row, "insert.sign", tl!("Sign"), "fluent-signature-24", |ui| {
         let initials = vec![choice("sign.fill.initials")];
-        large(ui, &[Item::split("sign.fill.signature", initials, tl!("Signature"), ("fluent-signature", "fluent-signature-24"))]);
+        let sign = Item::split("sign.fill.signature", initials, tl!("Signature"), ("fluent-signature", "fluent-signature-24"));
+        if let Some(action) = large(ui, &[sign, super::forms::seal_button(seals)]) {
+            actions.send(action);
+        }
         small(
             ui,
             &[

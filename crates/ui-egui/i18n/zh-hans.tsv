@@ -466,11 +466,79 @@ ribbon tab	Review	审阅
 	Certificate details	证书详细信息
 	Digital IDs	数字 ID
 	Signature preview	签名预览
+	No picture	不要图片
+	Use my seal	使用我的印章
 	Signature actions	签名操作
 	Category	类别
 	Custom stamp	自定义图章
 	Custom stamps	自定义图章
 	My stamps	我的图章
+	Seal	印章
+	Seals	印章
+	Stamp with a seal	盖印章
+	Add a seal…	添加印章…
+	Add a Seal	添加印章
+	Add a signature…	添加签名…
+	Stamp several pages…	多页盖章…
+	Stamp over page edges…	盖骑缝章…
+	Stamp several pages	多页盖章
+	Stamp over page edges	骑缝章
+	Stamp Several Pages	多页盖章
+	Stamp over Page Edges	骑缝章
+	Signatures and seals…	签名和印章…
+	Signatures and Seals	签名和印章
+	Change stamp	更改图章
+	Choose a picture of the seal	选择印章图片
+	Remove the paper	去掉白底
+	Choose a photo or a scan of your signature: its paper is taken away. A picture that is see-through stays as it is.	选择签名的照片或扫描件，会自动去掉白底。本来就透明的图片保持不变。
+	Paper removal strength	去底强度
+	Leave out print of another colour	去掉其他颜色的文字
+	Looking for the seal…	正在识别印章…
+	Printed size: {size}	打印大小：{size}
+	{w} × {h} mm	{w} × {h} 毫米
+	The picture has no paper: it is used as it is.	图片本来就没有底色，按原样使用。
+	Kept on this computer only, in a file no other user can read.	只保存在这台电脑上，其他用户读不到。
+	The picture is empty or too large.	图片是空的，或者太大。
+	No seal was found in the picture. Choose a clearer one, or keep the paper.	图片里没有找到印章。请换一张清楚的，或者保留底色。
+	The seal's picture is too large to keep. Choose a smaller one.	印章图片太大，无法保存。请选小一些的。
+	No seals yet. Add one from a photo or a scan: its paper is taken away.	还没有印章。用照片或扫描件添加一枚，会自动去掉白底。
+	No signatures yet. Draw, type or choose a picture of yours.	还没有签名。可以手写、打字或选择签名图片。
+	Click one to use it. They are kept on this computer only, in a file no other user can read.	点一下就能使用。只保存在这台电脑上，其他用户读不到。
+	Used first	默认
+	Use {name} first	把“{name}”设为默认
+	Change {name}	更改“{name}”
+	Change {name}…	更改“{name}”…
+	Delete {name}	删除“{name}”
+	Stamping changes the document after it was signed: the signature may then be shown as invalid. To keep it valid, stamp first and sign after that.	这份文件已经用证书签过名。现在盖章属于签名之后的修改，签名可能会显示为无效。要保持签名有效，请先盖章再签名。
+	Stamp a signed document?	在已签名的文件上盖章？
+	Stamp anyway	仍然盖章
+	A seal is a picture on the page, not a digital signature. To prove who signed, use Digitally sign.	盖的是印章图片，不是有法律效力的电子签名。需要证明签署人身份时，请用“数字签名”。
+	From the left	距左边
+	From the top	距上边
+	To the middle of the seal, on the page shown first.	到印章中心的距离，以最先显示的那一页为准。
+	Side	位置
+	Right edge	右侧边
+	Left edge	左侧边
+	Height on the page	上下位置
+	Pages under one seal	每枚印章盖几页
+	With more pages than this another seal is used for the next ones.	超过这个页数时，后面的页再盖一枚。
+	Stamp the pages	盖章
+	Click the page to move the seal.	点击页面可以移动印章。
+	Pages of another size have it as far from the same corner.	大小不同的页，按离同一个角的距离放置。
+	Laid like a fan, the pages show the whole seal.	各页错开叠放，拼成整枚印章。
+	{n} pages under {k} seals, strips up to {w} mm wide	{n} 页，共 {k} 枚印章，每条最宽 {w} 毫米
+	{n} pages under one seal, strips {w} mm wide	{n} 页合盖一枚印章，每条宽 {w} 毫米
+	The seal is higher than the page.	印章比页面还高。
+	The seal can't be read any more. Add it again.	这枚印章已经无法读取，请重新添加。
+	Choose the pages to stamp.	请选择要盖章的页。
+	Choose at least two pages.	请至少选择两页。
+	The seal would be cut into too many strips. Put fewer pages under one seal.	印章分得太细了。请减少每枚印章盖的页数。
+	A seal goes over the edges of at least two pages.	骑缝章至少需要两页。
+	Stamped {n} pages	已在 {n} 页上盖章
+	The seal is over the edges of {n} pages	已在 {n} 页上盖骑缝章
+	Keep proportions	锁定比例
+	Change opacity of image	更改图片透明度
+	the file has no contents	文件没有内容
 	Accessibility results	无障碍检查结果
 	Checking Options ({on} of {all} in all categories)	检查选项（全部类别中已选 {on} 项，共 {all} 项）
 	Figure	图
@@ -577,6 +645,11 @@ ribbon tab	Review	审阅
 	Puts a colour or a picture behind the pages.	在页面后面加颜色或图片。
 	Draw, type or choose a picture of your signature, then click where it goes.	手写、输入或选一张签名图片，再点要放的位置。
 	Places a stamp such as Approved or Draft.	盖一个图章，例如“已批准”或“草稿”。
+	Stamps your seal where you click, as large as it is, until you press Escape. It is a picture, not a digital signature.	在点击的位置按真实大小盖章，可以连续盖，按 Esc 结束。盖的是图片，不是数字签名。
+	Makes a seal of a photo or a scan: its paper is taken away.	用照片或扫描件做一枚印章，自动去掉白底。
+	Puts the seal at the same place of several pages.	在多个页面的同一位置盖章。
+	Cuts the seal into strips over the edges of the pages, so that a missing page shows.	把印章分成条，盖在各页的侧边（骑缝章），少了一页就能看出来。
+	Shows the signatures and seals kept on this computer, to use, rename, size or delete.	查看保存在这台电脑上的签名和印章：使用、改名、改大小或删除。
 	Places today's date where you click.	在点的位置写上今天的日期。
 	Rubs out parts of pen drawings.	擦掉画笔画的内容。
 	Drag to draw a straight line.	拖动画一条直线。
