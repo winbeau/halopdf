@@ -6,7 +6,7 @@ use std::sync::Arc;
 use craft::host::{Picked, ScriptedFiles};
 use egui::{Pos2, vec2};
 use egui_kittest::Harness;
-use egui_kittest::kittest::{NodeT, Queryable};
+use egui_kittest::kittest::Queryable;
 use halopdf_ui_egui::fill_sign::FillTool;
 use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
