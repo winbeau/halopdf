@@ -7,6 +7,9 @@
 //! them once the window is up; each frame only takes the answers it has so far. An entry the job
 //! hasn't reached yet, or can't tell about (the mount answers with an error), stays listed and can
 //! be opened or removed by hand. A job stuck on a dead mount stays stuck, but nothing waits for it.
+//!
+//! The same job removes what a save that was cut short left beside the file: the next save of the
+//! file would, but there may never be one.
 
 use craft::host::queue::{JobQueue, Priority};
 
@@ -52,6 +55,32 @@ fn gone(path: &str) -> bool {
     matches!(std::fs::exists(path), Ok(false))
 }
 
+/// How long nobody wrote to the unfinished file of a save before it is taken for abandoned, far
+/// longer than any save, in another window or on another computer, takes.
+const ABANDONED_AFTER: std::time::Duration = std::time::Duration::from_secs(24 * 60 * 60);
+
+/// Whether `name` is one an unfinished save gives its file: `.report.pdf.4242-0.craft_tmp`.
+fn is_unfinished(name: &str) -> bool {
+    let number = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let written = name.strip_prefix('.').and_then(|n| n.strip_suffix(".craft_tmp")).and_then(|n| n.rsplit_once('.'));
+    written.is_some_and(|(file, writer)| !file.is_empty() && writer.split_once('-').is_some_and(|(pid, n)| number(pid) && number(n)))
+}
+
+/// Removes the unfinished files that saves cut short left in the folder of `path`, those of files
+/// saved there under other names too. Best effort: they only take up room.
+fn remove_unfinished(path: &str) {
+    /// A folder with more than this many files is not looked through to the end.
+    const MAX_ENTRIES: usize = 10_000;
+    let Some(entries) = std::path::Path::new(path).parent().and_then(|dir| std::fs::read_dir(dir).ok()) else { return };
+    for entry in entries.take(MAX_ENTRIES).flatten().filter(|entry| entry.file_name().to_str().is_some_and(is_unfinished)) {
+        // Of a link, this is the link itself, which no save makes.
+        let unused = entry.metadata().ok().filter(std::fs::Metadata::is_file).and_then(|m| m.modified().ok()).and_then(|t| t.elapsed().ok());
+        if unused.is_some_and(|time| time >= ABANDONED_AFTER) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+}
+
 impl HaloPdfApp {
     /// Start checking the recent files restored from settings, and drop the ones found gone so
     /// far (called each frame).
@@ -61,7 +90,10 @@ impl HaloPdfApp {
         if !cfg!(target_arch = "wasm32") {
             for path in paths {
                 let asked = path.clone();
-                self.recent_check.checks.submit(path, Priority::BACKGROUND, move |_| gone(&asked));
+                self.recent_check.checks.submit(path, Priority::BACKGROUND, move |_| {
+                    remove_unfinished(&asked);
+                    gone(&asked)
+                });
             }
         }
         while let Some(answer) = self.recent_check.checks.try_recv() {
@@ -108,6 +140,38 @@ mod tests {
         app.recent_check.checks.run_inline(10);
         app.check_restored_recent();
         assert!(app.recent.is_empty());
+    }
+
+    /// A save cut short left its unfinished file for good beside a document that wasn't saved again.
+    #[test]
+    fn what_a_save_cut_short_left_beside_a_recent_file_goes() {
+        let dir = std::env::temp_dir().join(format!("halopdf-unfinished-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let old = std::time::SystemTime::now() - 2 * ABANDONED_AFTER;
+        let write = |name: &str, at: std::time::SystemTime| {
+            let file = std::fs::File::create(dir.join(name)).unwrap();
+            file.set_modified(at).unwrap();
+        };
+        for name in [".report.pdf.4242-0.craft_tmp", ".第一章.pdf.7-12.craft_tmp"] {
+            write(name, old);
+        }
+        let kept = ["report.pdf", ".report.pdf.4242-0.craft_tmp.pdf", ".report.pdf.craft_tmp", "report.pdf.4242-0.craft_tmp", ".4242-0.craft_tmp"];
+        kept.iter().for_each(|name| write(name, old));
+        // Another window is saving.
+        write(".report.pdf.4243-0.craft_tmp", std::time::SystemTime::now());
+
+        let mut app = HaloPdfApp::for_unit_tests();
+        let queue = JobQueue::new(Arc::new(ManualJobs::new()), Wake::none(), QueueOptions { lanes: 0, ..QueueOptions::default() });
+        app.recent_check = RecentCheck::new(queue);
+        app.recent_check.restored(vec![dir.join("report.pdf").to_string_lossy().into_owned(), "/gone/a.pdf".into()]);
+        app.check_restored_recent();
+        app.recent_check.checks.run_inline(10);
+        let mut left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        left.sort();
+        let mut expected: Vec<&str> = kept.into_iter().chain([".report.pdf.4243-0.craft_tmp"]).collect();
+        expected.sort_unstable();
+        assert_eq!(left, expected);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
