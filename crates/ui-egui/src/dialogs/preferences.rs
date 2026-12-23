@@ -775,7 +775,8 @@ fn apply_view_pref_changes(view: &mut crate::DocView, defaults: &ViewDefaults, c
     }
 }
 
-#[cfg(all(test, not(target_arch = "wasm32")))]
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
 mod tests {
     use super::*;
 
