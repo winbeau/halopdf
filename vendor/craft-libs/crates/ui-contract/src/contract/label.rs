@@ -14,4 +14,5 @@ pub use leaf::colon_of;
 pub(crate) use place::{control_after, label_gap};
 pub(crate) use props::inside;
 pub use props::{CaptionColumn, CellWidth, FieldLayout, GlyphLabel, InsideLabel, LabelKind, LabelScheme, Scrub, SideLabel};
+pub use step::reserve_caption;
 pub(crate) use step::{LabelIn, LeafLabel, Trailing, flow_leaf, in_column, leaf, leaf_under, report_after_reach, run, show_leaf_in_flow};

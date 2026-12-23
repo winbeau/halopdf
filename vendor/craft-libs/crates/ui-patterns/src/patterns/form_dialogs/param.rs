@@ -1020,6 +1020,14 @@ impl Param {
         self
     }
 
+    /// The label the row shows beside its control, in the label column of the form: `None` for a row without one, whose
+    /// control names itself (a check box), stands under an option or takes the form's width.
+    pub fn caption(&self) -> Option<&Label> {
+        let beside =
+            !matches!(self.kind, ParamKind::Bool { .. } | ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
+        Some(&self.label).filter(|label| beside && !label.as_str().is_empty())
+    }
+
     /// The option of the radio row before this one that the row stands under ([`under_option`](Param::under_option)).
     pub(crate) fn nested_under(&self) -> Option<&str> {
         self.options.as_deref()?.under_option.as_deref()

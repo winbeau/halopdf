@@ -10,7 +10,7 @@ use craft_ui::buttons::{Button, IconButton};
 use craft_ui::contract::overlay::Trigger;
 use craft_ui::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Entry, Gap, Input, LeastWidth, MeasureCx, Name, NoValue, Outcome, PaintUi,
-    PartsCx, Pointer as _, Props as _, Role, Show as _, ShowContainer as _, WordSetCx as _, clicked,
+    PartsCx, Pointer as _, Props as _, Role, Show as _, ShowContainer as _, WordSetCx as _, clicked, reserve_caption,
 };
 use craft_ui::dialog::{DialogId, DialogResult, DialogStack, FieldRefusal, HeldAnswer, HeldOk, StackDialog, dialog_card, dialog_id};
 use craft_ui::display::{Divider, Elide, Shade, Text};
@@ -398,12 +398,16 @@ pub enum PrintFinish {
     Done,
 }
 
+/// What the key of a custom row that only tells something begins with; the automation listing names those rows with the
+/// read-only texts.
+const NOTE_KEY: &str = "note.";
+
 /// The margin round the paper in the preview's well, as a share of the well's width (production's is about 4%).
 const PAPER_INSET: f32 = 0.04;
 
 /// The preview of a document dialog, in points: room for a portrait or a landscape sheet, the same for both, so nothing
 /// beside or under it moves when the sheet turns.
-const SHEET_BOX: Vec2 = Vec2::new(200.0, 270.0);
+const SHEET_BOX: Vec2 = Vec2::new(180.0, 240.0);
 
 /// A document dialog's preview column, and the copies and pages beside it.
 const SHEET_AND_PAGES: &[ColumnWidth] = &[ColumnWidth::Fixed(SHEET_BOX.x), ColumnWidth::fill(1.0)];
@@ -490,7 +494,8 @@ pub(super) struct PrintPreview<'a> {
     sheet: &'a PrintSheet,
     /// The image box's top-left corner on the paper, in paper points.
     position: Bind<'a, Pos2>,
-    /// The preview of a job that prints in grayscale (`on`): the pictures stand tinted grey, as production's do.
+    /// The preview of a job that prints in grayscale (`on`): the pictures stand tinted grey, as production's do. A
+    /// document's app gives pictures that are grey already, so a preview [`on_card`](Self::on_card) tints none.
     #[prop(vis = "pub(super)")]
     grayscale: bool,
     /// The preview of a document dialog: [`SHEET_BOX`] large whatever the paper, the paper on the card itself with no
@@ -507,7 +512,7 @@ impl<'a> PrintPreview<'a> {
     /// The colour the pictures are multiplied by.
     fn tint(&self) -> Color32 {
         // design: allow[raw-colour/const](a white tint leaves the page picture's own colours unchanged)
-        if self.grayscale { GRAYSCALE_TINT } else { Color32::WHITE }
+        if self.grayscale && !self.on_card { GRAYSCALE_TINT } else { Color32::WHITE }
     }
 
     fn place(&self, room: Rect) -> Option<Placement> {
@@ -516,7 +521,8 @@ impl<'a> PrintPreview<'a> {
             return None;
         }
         // The paper stands inset in its well, as production's does: a margin of the well's own colour round the sheet.
-        let room = room.shrink(room.width() * PAPER_INSET);
+        // On a card it has no well, and stands in line with what is beside it.
+        let room = if self.on_card { room } else { room.shrink(room.width() * PAPER_INSET) };
         let scale = (room.width() / paper.x).min(room.height() / paper.y);
         if !(scale.is_finite() && scale > 0.0) {
             return None;
@@ -1166,6 +1172,12 @@ fn document_cards(
 ) {
     let at_place = |place: SectionPlace| sections.iter().enumerate().filter(move |(_, section)| section.place == place);
     FieldGroup::new(words.title_document.clone()).gap(Gap::Stack).show(ui, |ui, _| {
+        // The column is as wide with a group closed as with it open, so nothing moves sideways when one folds.
+        for section in sections.iter().filter(|section| section.place != SectionPlace::Pages) {
+            for caption in section.params.iter().filter_map(Param::caption) {
+                reserve_caption(ui, caption);
+            }
+        }
         dialog_card(ui, |ui, _| {
             panel(ui, PanelPart::Destination);
             for (_, section) in at_place(SectionPlace::Printer) {
@@ -1212,12 +1224,14 @@ fn document_cards(
             return;
         }
         dialog_card(ui, |ui, _| {
-            for (nth, (at, section)) in at_place(SectionPlace::Group).enumerate() {
-                if nth > 0 {
-                    Divider::horizontal().id_salt(("rule", at)).show(ui);
+            Stack::new().fill_width().gap(Gap::Tight).show(ui, |ui, _| {
+                for (nth, (at, section)) in at_place(SectionPlace::Group).enumerate() {
+                    if nth > 0 {
+                        Divider::horizontal().id_salt(("rule", at)).show(ui);
+                    }
+                    section.group(ui, at + 1, requests, |ui, requests| section.rows(ui, true, values, requests));
                 }
-                section.group(ui, at + 1, requests, |ui, requests| section.rows(ui, true, values, requests));
-            }
+            });
         });
     });
 }
@@ -1622,7 +1636,12 @@ impl StackDialog for HostedPrint {
             map.insert("sheets".to_owned(), pager.count.into());
         }
         let notes = self.sections.iter().flat_map(|section| &section.params);
-        let notes = notes.filter(|param| matches!(param.kind, ParamKind::ReadOnlyText { .. }) && param.visible(&self.fields));
+        let is_note = |param: &Param| match param.kind {
+            ParamKind::ReadOnlyText { .. } => true,
+            ParamKind::Custom(_) => param.key.starts_with(NOTE_KEY),
+            _ => false,
+        };
+        let notes = notes.filter(|param| is_note(param) && param.visible(&self.fields));
         map.insert("notes".to_owned(), notes.map(|param| serde_json::Value::from(param.key.clone())).collect());
         if let Some(form) = &self.json_form {
             form(&self.fields, &mut map);

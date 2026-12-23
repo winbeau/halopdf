@@ -625,6 +625,9 @@ impl FooterBar {
     fn show_footer_with<R>(mut self, ui: &mut Ui, mut leading: Option<impl FnMut(&mut Ui, &mut BodyCx<'_>) -> R>) -> (FooterOutput, Option<R>) {
         let content = std::mem::take(&mut self.content);
         let (enter, column, start) = (self.enter, self.column, self.start);
+        if leading.is_some() && !column && matches!(content, Content::Buttons(_)) {
+            self.props = self.props.layout(BodyLayout::row().align(RowAlign::SpaceBetween));
+        }
         let mut led = None;
         let shown = self.show(ui, |ui, bar| match &content {
             Content::Body => Shown::default(),
@@ -706,10 +709,12 @@ impl FooterBar {
                     }
                 };
                 if let Some(leading) = leading.as_mut() {
-                    // The leading controls stand at the start edge of the buttons' line; the buttons fill the rest and
-                    // sit at the end edge.
-                    led = Some(leading(ui, bar));
-                    Row::new().fill_width().align(RowAlign::End).show(ui, |ui, _| place(ui, &mut shown));
+                    // The leading controls stand at the start edge of the buttons' line, the buttons at its end edge,
+                    // each group as wide as its content: a dialog whose body scrolls measures its footer twice, and a
+                    // group that fills the rest of the line would be placed by the first measure and laid out by the
+                    // second, past the dialog's edge.
+                    Row::new().id_salt("leading").show(ui, |ui, _| led = Some(leading(ui, bar)));
+                    Row::new().id_salt("buttons").show(ui, |ui, _| place(ui, &mut shown));
                 } else {
                     place(ui, &mut shown);
                 }

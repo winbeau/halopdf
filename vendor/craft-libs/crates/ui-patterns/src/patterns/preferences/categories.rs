@@ -150,13 +150,15 @@ pub(super) fn show<H: PreferencesModel + ?Sized>(
 /// pressed.
 fn bar(ui: &mut Ui, title: Option<&Label>, results: egui::Id, state: &mut PreferencesState, words: &PreferencesWords) -> bool {
     let mut back = false;
-    Row::new().fill_width().gap(Gap::Item).id_salt("bar").show(ui, |ui, _| {
-        if let Some(title) = title {
-            let button = Button::new(words.show_all.clone()).icon(IconSpec::svg(IconId::new("chevron_left"))).id_salt("show_all").show(ui);
-            back = clicked(&button);
-            Text::new(title.clone()).role(TypeRole::Title).show(ui);
-        }
-        Row::new().fill_width().align(RowAlign::End).id_salt("search").show(ui, |ui, _| {
+    Row::new().fill_width().align(RowAlign::SpaceBetween).id_salt("bar").show(ui, |ui, _| {
+        Row::new().gap(Gap::Item).id_salt("back").show(ui, |ui, _| {
+            if let Some(title) = title {
+                let button = Button::new(words.show_all.clone()).icon(IconSpec::svg(IconId::new("chevron_left"))).id_salt("show_all").show(ui);
+                back = clicked(&button);
+                Text::new(title.clone()).role(TypeRole::Title).show(ui);
+            }
+        });
+        Row::new().id_salt("search").show(ui, |ui, _| {
             TextField::search(words.search_label.clone(), Bind::bound(&mut state.search))
                 .placeholder(words.search_placeholder.clone())
                 .width_chars(SEARCH_CHARS)
@@ -184,12 +186,15 @@ fn show_categories(ui: &mut Ui, categories: &[Category], state: &mut Preferences
                         },
                         |ui| {
                             Grid::new(CATEGORIES).fill_width().show(ui, |ui, _| {
-                                for category in group {
+                                for (nth, category) in group.iter().enumerate() {
                                     let mut button = Button::new(category.title.clone())
                                         .variant(Variant::GHOST)
                                         .arrangement(Arrangement::Stacked)
                                         .sizing(Sizing::FillWidth)
                                         .id_salt(category.id.as_str());
+                                    if at == 0 && nth == 0 {
+                                        button = button.default_stop();
+                                    }
                                     if let Some(icon) = &category.icon {
                                         button = button.icon(IconSpec::svg(icon.clone()));
                                     }

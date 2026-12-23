@@ -12,7 +12,7 @@ use std::sync::Arc;
 use craft::print::ui::HostedPrint;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use halopdf_engine::print::spool;
 use halopdf_ui_egui::HaloPdfApp;
 use serde_json::{Value, json};
@@ -104,7 +104,7 @@ fn open(h: &mut Shell, scene: &str) -> Result<(), String> {
         h.run_steps(4);
         if scene == "prefs-search" {
             let dialog = h.query_by_role(Role::Dialog).ok_or("Preferences is not open")?;
-            let field = dialog.query_by_role(Role::TextInput).ok_or("no search field")?;
+            let field = dialog.query_all_by_role(Role::TextInput).find(|field| !field.accesskit_node().is_hidden()).ok_or("no search field")?;
             field.click();
             h.run_steps(2);
             h.event(egui::Event::Text("page".to_owned()));
@@ -154,7 +154,8 @@ fn draw(h: &mut Shell, out: &str, crop: bool) -> Result<(), String> {
         image = image::imageops::crop_imm(&image, x, y, w.min(image.width() - x), height.min(image.height() - y)).to_image();
     }
     let (w, height) = (image.width(), image.height());
-    let picture = craft_image_codecs::Image::from_u8(w, height, craft_image_codecs::ChannelLayout::Rgba, image.into_raw()).map_err(|e| e.to_string())?;
+    let picture =
+        craft_image_codecs::Image::from_u8(w, height, craft_image_codecs::ChannelLayout::Rgba, image.into_raw()).map_err(|e| e.to_string())?;
     let png = craft_image_codecs::encode(&picture, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default());
     std::fs::write(out, png.map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     println!("{out} ({w}×{height})");

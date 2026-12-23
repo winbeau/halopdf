@@ -139,9 +139,14 @@ fn aside(key: &str, text: impl AsRef<str>) -> Param {
 
 /// What is wrong with the controls above it.
 fn fault(key: &str, text: impl AsRef<str>) -> Param {
+    alert(key, Tone::Bad, text)
+}
+
+/// What to know about the control above it, under that control.
+fn alert(key: &str, tone: Tone, text: impl AsRef<str>) -> Param {
     let text = lbl(text);
     Param::custom(key, Label::default(), move |ui, _, _| {
-        Notice::new(Tone::Bad, text.clone()).layout(NoticeLayout::Inline).announce(Politeness::Polite).show(ui).response
+        Notice::new(tone, text.clone()).layout(NoticeLayout::Inline).announce(Politeness::Polite).show(ui).response
     })
 }
 
@@ -219,13 +224,14 @@ pub(super) fn build(d: &PrintDraft, sizes: &[(f64, f64)], units: Unit, has_area:
 fn printer_section(d: &PrintDraft, alerts: &Alerts) -> PrintSection {
     let mut params = Vec::new();
     if let Some(e) = &d.driver_error {
-        params.push(note("note.error", crate::i18n::fmt(tl!("Couldn't open the printer's preferences: {e}"), &[("e", e)])));
+        params.push(fault("note.error", crate::i18n::fmt(tl!("Couldn't open the printer's preferences: {e}"), &[("e", e)])));
     }
     // The spooler answered with no printer at all (#160): say so, rather than leaving Save as PDF looking like the only
     // thing HaloPDF can do.
     if alerts.no_printers {
-        params.push(note(
+        params.push(alert(
             "note.no_printers",
+            Tone::Warn,
             tl!("No printers were found. Check that the printer is installed and the print spooler is running, then open Print again."),
         ));
     }
@@ -526,7 +532,7 @@ fn layout_params(d: &PrintDraft) -> Vec<Param> {
             .beside_previous(),
     );
 
-    params.push(label(note(
+    params.push(label(aside(
         "note.label",
         tl!("Cuts each page to its printed area, turns it upright and fits it to the sheet without stretching. One label per sheet."),
     )));
@@ -555,7 +561,7 @@ fn layout_params(d: &PrintDraft) -> Vec<Param> {
     );
     params.push(multiple(choice("order", row_label(tl!("Page order:")), order, id_of(&ORDER, d.order))));
     params.push(
-        multiple(note(
+        multiple(aside(
             "note.cut_stack",
             tl!("Print single-sided. Keep the sheets in order, cut at the marks, then stack the piles left to right, top to bottom."),
         ))
@@ -595,8 +601,9 @@ fn sides_params(d: &PrintDraft) -> Vec<Param> {
     }
     // Windows says which drivers can't print two-sided as they're asked; they keep their own setting.
     if d.printer_two_sided() == Some(false) {
-        params.push(note(
+        params.push(alert(
             "note.duplex",
+            Tone::Warn,
             tl!("This printer's driver doesn't take two-sided settings from other programs, so its own setting applies. Change it in Properties…"),
         ));
     }

@@ -467,6 +467,19 @@ fn flow_leaf_row<C: Show>(
     output
 }
 
+/// Keeps the label column around `ui` wide enough for `caption`, the beside label of a field that does not show now (a
+/// row of a group that is closed): the column is as wide as when it shows, so the other controls stay where they are.
+pub fn reserve_caption(ui: &mut Ui, caption: &Label) {
+    let env = Env::of(ui);
+    let mut leaf = LabelLeaf::new(caption.clone(), 0.0);
+    let text = env.view().resolve(caption).as_str().to_owned();
+    if env.values.get::<super::LabelScheme>() != super::LabelScheme::Inspector && !text.ends_with([':', '\u{ff1a}']) {
+        leaf.colon = Some(super::colon_of(&env.words::<crate::runtime::words::CommonWords>()));
+    }
+    let width = leaf.measure_in(ui, craft_behavior::Proposal::Ideal).x;
+    let _ = crate::layout::ambient_width(ui.ctx(), &crate::layout::LABELS, width);
+}
+
 /// In a wrapping row (a `Row` with `wrap`), starts a new line before a labelled leaf that would not fit, at one line,
 /// in what is left of the current one, as the row wraps any other child. The leaf is placed in the rest of the line
 /// before its space is allocated, so egui's own wrap at the allocation comes too late: without this the row never

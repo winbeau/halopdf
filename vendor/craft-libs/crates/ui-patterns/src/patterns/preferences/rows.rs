@@ -187,7 +187,10 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
         Kind::Int { value, range, unit } => {
             let mut next = None;
             field().show(ui, |ui, _| {
-                let shown = number(units, label, *value as f64, *unit, 0).range(*range.start() as f64..=*range.end() as f64).step(1.0).steppers(layout == PreferencesLayout::Categories);
+                let shown = number(units, label, *value as f64, *unit, 0)
+                    .range(*range.start() as f64..=*range.end() as f64)
+                    .step(1.0)
+                    .steppers(layout == PreferencesLayout::Categories);
                 next = shown.show(ui).edit.events.landed().cloned().flatten();
             });
             record(next.map(|v| PrefValue::Int(v.round() as i64)));

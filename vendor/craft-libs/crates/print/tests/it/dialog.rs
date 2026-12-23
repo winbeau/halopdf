@@ -137,16 +137,18 @@ fn the_listing_carries_the_pager_and_the_shown_notes() {
     let notes = vec![
         Param::read_only_text("note.shown", Label::default(), "Printed as asked."),
         Param::read_only_text("note.hidden", Label::default(), "Two-sided is off.").visible_when("two_sided", FieldValue::Bool(true)),
+        Param::custom("note.drawn", Label::default(), |ui, _, _| ui.response()),
+        Param::custom("drawn", Label::default(), |ui, _, _| ui.response()),
         Param::parse_list(r#"{"range":1..9=1}"#).remove(0),
     ];
     let mut dialog = HostedPrint::new(State::default(), DialogFields::default(), vec![PrintSection::new("Paper", notes)]);
     dialog.set_preview_pager(Some(PanePager { shown: 2, count: 3, ..PanePager::default() }));
     let listed = dialog.json_fields().expect("a listing");
     assert_eq!((listed["sheet"].as_u64(), listed["sheets"].as_u64()), (Some(2), Some(3)));
-    assert_eq!(listed["notes"], serde_json::json!(["note.shown"]), "only the shown note rows, and no other row");
+    assert_eq!(listed["notes"], serde_json::json!(["note.shown", "note.drawn"]), "only the shown note rows, and no other row");
 
     dialog.fields_mut().set("two_sided", FieldValue::Bool(true));
-    assert_eq!(dialog.json_fields().expect("a listing")["notes"], serde_json::json!(["note.shown", "note.hidden"]));
+    assert_eq!(dialog.json_fields().expect("a listing")["notes"], serde_json::json!(["note.shown", "note.hidden", "note.drawn"]));
 }
 
 /// A section value set through automation is recorded as an edit of its row, as the user's edit is, so the app's pass
@@ -496,8 +498,8 @@ fn the_paper_box_is_taken_once() {
     assert_eq!(on_print(&host, HostedPrint::take_paper_px).flatten(), first, "the next drawn pass files it again");
 }
 
-/// The page quads of a one-page sheet shown over `settings`.
-fn page_tint(settings: Settings) -> Color32 {
+/// The colour the page's picture is multiplied by in a print dialog of `layout` over `settings`.
+fn page_tint(layout: PrintLayout, settings: Settings) -> Color32 {
     let made = Rc::new(Cell::new(None::<TextureId>));
     let seen = Rc::clone(&made);
     let mut settings = settings;
@@ -509,7 +511,7 @@ fn page_tint(settings: Settings) -> Color32 {
         let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
         let page = SheetPage::new([pos2(72.0, 72.0), pos2(300.0, 72.0), pos2(300.0, 400.0), pos2(72.0, 400.0)], "1").picture(texture, whole);
         let sheet = PrintSheet::pages(LETTER, vec![page], "Letter".into());
-        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).layout(PrintLayout::Document).show(ui);
+        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).layout(layout).show(ui);
     });
     fixture.room(Vec2::new(1400.0, 1000.0));
     fixture.settle();
@@ -525,17 +527,24 @@ fn page_tint(settings: Settings) -> Color32 {
 }
 
 /// The preview of a job set to print in grayscale tints the page pictures grey, as production's does; a colour job
-/// leaves the pictures' own colours.
+/// leaves the pictures' own colours. A document's app renders its pages in grey, so its preview tints nothing.
 #[trial]
 fn the_preview_tints_the_pages_of_a_grayscale_job() {
-    assert_eq!(page_tint(Settings::default()), Color32::WHITE, "a colour job shows the pictures as they are");
-    let tint = page_tint(Settings { grayscale: true, ..Settings::default() });
+    assert_eq!(page_tint(PrintLayout::Image, Settings::default()), Color32::WHITE, "a colour job shows the pictures as they are");
+    let grey = Settings { grayscale: true, ..Settings::default() };
+    assert_eq!(page_tint(PrintLayout::Document, grey.clone()), Color32::WHITE, "a document's pictures are grey already");
+    let tint = page_tint(PrintLayout::Image, grey);
     assert!(tint.r() == tint.g() && tint.g() == tint.b() && tint.r() < 250 && tint.r() > 150, "a grayscale job tints the pictures grey: {tint:?}");
 }
 
 /// A document print dialog whose app keeps which groups are open: Pages beside the preview, and two groups under it.
 /// The requests the dialog filed are kept in the log.
 fn document_dialog(open: [bool; 3]) -> (Fixture, Rc<RefCell<Vec<String>>>) {
+    document_dialog_in(Vec2::new(1400.0, 900.0), open)
+}
+
+/// [`document_dialog`] in a window of `room`.
+fn document_dialog_in(room: Vec2, open: [bool; 3]) -> (Fixture, Rc<RefCell<Vec<String>>>) {
     let filed: Rc<RefCell<Vec<String>>> = Rc::default();
     let seen = Rc::clone(&filed);
     let mut settings = Settings::default();
@@ -544,10 +553,12 @@ fn document_dialog(open: [bool; 3]) -> (Fixture, Rc<RefCell<Vec<String>>>) {
     let options = |names: [&'static str; 2]| names.into_iter().map(|name| (name.to_owned(), Label::from(name))).collect::<Vec<_>>();
     let which = Param::new("which", "Pages", ParamKind::radio(options(["All pages", "Current page"]), Some("All pages".into()))).captioned_options();
     let check = |key: &str, label: &'static str| vec![Param::new(key, label, ParamKind::bool(false))];
+    let mut more = check("reverse", "Reverse");
+    more.push(Param::new("comments", "Comments, forms and stamps", ParamKind::choice(options(["All of them", "None"]), Some("None".into()))));
     let sections = vec![
         PrintSection::new("Copies and pages", vec![which]).place(SectionPlace::Pages).fold("fold.pages", open[0]),
         PrintSection::new("Paper", check("borderless", "Borderless")).fold("fold.paper", open[1]).summary("A4, Portrait"),
-        PrintSection::new("More", check("reverse", "Reverse")).fold("fold.more", open[2]).summary("Nothing special"),
+        PrintSection::new("More", more).fold("fold.more", open[2]).summary("Nothing special"),
     ];
     let menu = [PdfAction::new("pdf.save", "Save as PDF…"), PdfAction::new("pdf.mail", "Send in Mail").enabled(false)];
     let mut fixture = Fixture::new(move |ui| {
@@ -562,7 +573,7 @@ fn document_dialog(open: [bool; 3]) -> (Fixture, Rc<RefCell<Vec<String>>>) {
             .show(ui);
         seen.borrow_mut().extend(out.requests.take_action());
     });
-    fixture.room(Vec2::new(1400.0, 900.0));
+    fixture.room(room);
     fixture.settle();
     (fixture, filed)
 }
@@ -596,6 +607,9 @@ fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
     for open in [[true, false, false], [true, true, false], [true; 3]] {
         assert_eq!(width(open), closed, "open: {open:?}");
     }
+    // The controls of the other cards stay where they are when a group with a longer caption opens.
+    let place = |open| painted(&document_dialog(open).0, "Printer:");
+    assert_eq!(place([true, false, true]), place([true, false, false]), "nothing moves sideways");
     let (mut fixture, filed) = document_dialog([true, false, true]);
     assert!(fixture.by_label("Borderless").is_none() && fixture.by_label("Reverse").is_some());
     let shows = |fixture: &Fixture, text: &str| fixture.texts().iter().any(|run| run.text == text);
@@ -604,6 +618,20 @@ fn the_groups_of_a_document_print_dialog_fold_at_one_width() {
     fixture.idle(3);
     assert_eq!(*filed.borrow(), ["fold.paper"], "one press, one request");
     assert!(fixture.by_label("Borderless").is_none(), "the group stays as the app keeps it");
+}
+
+/// In a window too low for every open group the cards scroll, and the footer stands whole under them: the PDF menu at its
+/// start, Cancel and Print at its end.
+#[trial]
+fn a_document_print_dialog_that_scrolls_keeps_its_footer() {
+    for open in [[true, false, false], [true; 3]] {
+        let (fixture, _) = document_dialog_in(Vec2::new(1100.0, 420.0), open);
+        let dialog = fixture.by_role(craft_ui::contract::Role::DIALOG)[0].rect;
+        assert!(dialog.height() <= 420.0, "{dialog:?}");
+        let [menu, cancel, print] = ["PDF", "Cancel", "Print"].map(|text| painted(&fixture, text));
+        assert!(dialog.contains_rect(menu) && dialog.contains_rect(cancel) && dialog.contains_rect(print), "{menu:?} {cancel:?} {print:?}");
+        assert!(menu.right() < dialog.center().x && cancel.left() > dialog.center().x && print.left() > cancel.right(), "{menu:?} {cancel:?}");
+    }
 }
 
 /// The PDF menu stands at the start of the footer and files the entry picked; an entry that is off files nothing.
@@ -647,7 +675,7 @@ fn the_paper_stands_inset_in_the_preview_well() {
     let mut fixture = Fixture::new(move |ui| {
         let page = SheetPage::new([pos2(50.0, 100.0), pos2(250.0, 100.0), pos2(250.0, 400.0), pos2(50.0, 400.0)], "1");
         let sheet = PrintSheet::pages(LETTER, vec![page], "Letter".into());
-        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).layout(PrintLayout::Document).show(ui);
+        let _ = PrintDialog::new(Bind::bound(&mut settings), &printers, Bind::bound(&mut fields), &sheet).show(ui);
     });
     fixture.room(Vec2::new(1400.0, 1000.0));
     fixture.theme(craft_theme::Mode::Dark, craft_theme::Contrast::Standard).settle();

@@ -211,7 +211,7 @@ impl<'a> PreferencesWindow<'a> {
         });
         let mut dialog = Dialog::new(title.clone()).collection_body();
         dialog = if categories {
-            // The search field takes the focus when it is pressed, not as the window opens.
+            // The first category takes the focus: the search takes it when it is pressed or reached with Tab.
             dialog.least_width(LeastWidth::MediumDialog).keeps_width(true).initial_focus(Initial::Default)
         } else {
             dialog.resizable(true).overlay(|overlay| overlay.size(DEFAULT_SIZE).min_size(MIN_SIZE))
