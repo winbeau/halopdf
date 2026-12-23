@@ -2,6 +2,7 @@ use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, Tex
 use craft::ui::primitives::{ContentPainterCx, Draw};
 use egui::Color32;
 
+use super::scan::ScanDraft;
 use super::{Arc, Edit, LineEditor, PageXform, Pos2, TextTarget};
 
 /// The store's salt: the one raster of the open paragraph's page lives under it.
@@ -35,6 +36,8 @@ pub(crate) struct TextBackground {
     /// An applied paragraph's last look. The page raster still has the old text until the page
     /// is rendered again, so the textless page and this look stay up until then.
     settling: Option<EditorLook>,
+    /// The scan under an open OCR phrase, redrawn with its draft.
+    pub(super) scan: ScanDraft,
 }
 
 /// A paragraph's draft, laid out as applying it will.
@@ -59,7 +62,17 @@ struct EditorLook {
 
 impl TextBackground {
     pub fn pending(&self) -> bool {
-        self.renderer.is_some() && self.received != self.tag
+        (self.renderer.is_some() && self.received != self.tag) || self.scan.pending()
+    }
+
+    /// Lets go of everything but the scan, which has its own times to.
+    fn reset(&mut self) {
+        *self = Self { scan: std::mem::take(&mut self.scan), ..Self::default() };
+    }
+
+    /// The open paragraph's editor drew no text of its own this frame.
+    pub fn no_look(&mut self) {
+        self.look = None;
     }
 
     /// The open paragraph's editor drew `galley` at `pos` this frame.
@@ -70,6 +83,7 @@ impl TextBackground {
     /// An edit was applied. When it is the open paragraph's, its last look stays up over the
     /// textless page until the page is rendered again; any other edit ends both.
     pub fn committed(&mut self, edit: &Edit) {
+        self.scan.committed(edit);
         let look = self.look.take().filter(|look| {
             matches!(edit, Edit::EditTextBlock { page, block, .. } if (look.page, look.block) == (*page, *block))
                 && self.key.is_some_and(|(_, page, target)| (page, target) == (look.page, TextTarget::Block(look.block)))
@@ -80,13 +94,14 @@ impl TextBackground {
                 self.renderer = None;
                 self.settling = Some(look);
             }
-            None => *self = Self::default(),
+            None => self.reset(),
         }
     }
 
     pub fn page_received(&mut self, page: usize) {
+        self.scan.page_received(page);
         if self.settling.as_ref().is_some_and(|look| look.page == page) {
-            *self = Self::default();
+            self.reset();
         }
     }
 
@@ -98,6 +113,7 @@ impl TextBackground {
         draft: Option<&crate::content_ui::TextDraft>,
         scale: f32,
     ) {
+        self.scan.prepare(ctx, doc, editor, scale);
         let store = background_store(ctx);
         let key = editor
             .map(|ed| (doc.edit_generation(), ed.page, TextTarget::Block(ed.block)))
@@ -109,7 +125,8 @@ impl TextBackground {
             if let Some(old) = &self.key {
                 store.forget(ctx, old);
             }
-            *self = Self { key, ..Default::default() };
+            self.reset();
+            self.key = key;
             if let Some((_, page, target)) = key {
                 self.renderer = match target {
                     TextTarget::Block(block) => doc.text_edit_preview(page, block),
@@ -179,8 +196,21 @@ impl TextBackground {
 
     /// Paints the textless page over `page` where a paragraph or added text is being changed, and an
     /// applied paragraph's last look until the page raster catches up. An open paragraph that has not
-    /// changed paints nothing: the page draws its own text.
+    /// changed paints nothing: the page draws its own text. A phrase over a scan is painted into the scan instead.
     pub fn paint(
+        &self,
+        draw: &Draw<'_>,
+        content: &ContentPainterCx<'_>,
+        xf: &PageXform,
+        page: usize,
+        editor: Option<&LineEditor>,
+        draft: Option<&crate::content_ui::TextDraft>,
+    ) {
+        self.paint_textless(draw, content, xf, page, editor.filter(|ed| !self.scan.stands_in(ed)), draft);
+        self.scan.paint(&content.painter, xf, page, editor);
+    }
+
+    fn paint_textless(
         &self,
         draw: &Draw<'_>,
         content: &ContentPainterCx<'_>,

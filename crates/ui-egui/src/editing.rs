@@ -1183,6 +1183,7 @@ fn content_page(edit: &Edit) -> Option<usize> {
         | Edit::DeleteObjects { page, .. }
         | Edit::EditTextLine { page, .. }
         | Edit::EditTextBlock { page, .. }
+        | Edit::RedrawScannedText { page, .. }
         | Edit::EditPageImage { page, .. }
         | Edit::AddText { page, .. }
         | Edit::AddImage { page, .. }
