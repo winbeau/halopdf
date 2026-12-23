@@ -4,12 +4,11 @@ use craft::behavior::IconId;
 use craft::menu::{RibbonGroup, RibbonRow};
 use craft::ui::contract::{MemoProps, Outbox, Pad, PadEdges, Props as _, ShowContainer as _, Sizing};
 use craft::ui::layout_components::Row;
-use craft::ui::primitives::{ContentPainterCx, PaintShape};
-use craft::ui::style::DataColor;
-use egui::{Color32, Rect, Shape, Stroke, pos2};
+use craft::ui::primitives::ContentPainterCx;
+use egui::{Rect, Shape, Stroke, pos2};
 
 use super::items::{Item, choice, large, named, small};
-use super::samples::gallery;
+use super::samples::{gallery, highlighter, on_card};
 use super::{RibbonAction, RibbonState, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::CommentTool;
@@ -76,21 +75,25 @@ impl Pen {
         })
     }
 
-    /// A stroke of the pen on a page's white.
+    /// A stroke of the pen: a wave, or a highlighter's broad band.
     fn paint(self, cx: &ContentPainterCx<'_>, rect: Rect) {
-        cx.with_draw(|draw| draw.data_fill(&PaintShape::Rect(rect, egui::CornerRadius::same(2)), DataColor::new(Color32::WHITE)));
-        let [r, g, b] = self.color;
         // The highlighter's own width would fill the sample.
-        let width = if self.marker { rect.height() * 0.3 } else { 1.0 + f32::from(self.width) / 12.0 };
+        let (color, width, swing) = if self.marker {
+            (highlighter(self.color), rect.height() * 0.34, rect.height() * 0.04)
+        } else {
+            (on_card(cx, self.color), 1.2 + f32::from(self.width) / 13.0, rect.height() * 0.19)
+        };
         let (left, right, middle) = (rect.left() + rect.width() * 0.16, rect.right() - rect.width() * 0.16, rect.center().y);
-        let swing = if self.marker { 0.0 } else { rect.height() * 0.17 };
-        let points = (0..=24)
+        let points: Vec<_> = (0..=32)
             .map(|step| {
-                let along = step as f32 / 24.0;
+                let along = step as f32 / 32.0;
                 pos2(egui::lerp(left..=right, along), middle - swing * (along * std::f32::consts::TAU * 1.25).sin())
             })
             .collect();
-        cx.data_shapes([Shape::line(points, Stroke::new(width, Color32::from_rgb(r, g, b)))]);
+        // A pen's line ends round, a highlighter's flat.
+        let ends = [points.first(), points.last()].into_iter().flatten().filter(|_| !self.marker);
+        let ends: Vec<_> = ends.map(|end| Shape::circle_filled(*end, width / 2.0, color)).collect();
+        cx.data_shapes(ends.into_iter().chain([Shape::line(points, Stroke::new(width, color))]));
     }
 }
 

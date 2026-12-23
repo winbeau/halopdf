@@ -1,17 +1,42 @@
 //! A gallery of samples: four to a row on the ribbon, each showing what it stands for, and all of them with their names
-//! under More.
+//! under More. The samples stand on the gallery's own surface, light or dark, so each paints in colours that read there
+//! ([`on_card`]).
 
 use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
 use craft::menu::ribbon::{Gallery, GalleryFace, GalleryItem, GalleryMore};
+use craft::theme::{Rgba, contrast_ratio};
 use craft::ui::contract::{Bind, CollectionEvent, Props as _, SelectMode, Show as _, ShowCollection as _, Sizing};
 use craft::ui::list::{ThumbAspect, ThumbSize};
 use craft::ui::primitives::ContentPainterCx;
-use craft::ui::tile_grid::{CaptionPlace, GridZoom, Tile, TileGrid};
-use egui::{Rect, Ui};
+use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid};
+use egui::{Color32, Rect, Ui};
 
-/// The size of the samples in the drop-down that holds all of the gallery: about those of the ribbon, with room for
-/// their names.
-const MORE_ZOOM: f64 = 0.42;
+/// The width of a sample's place under More over its height, which is the ribbon's: room for its name.
+const MORE_ASPECT: f32 = 2.6;
+
+/// How much a sample's colour stands out from the card it is on at the least.
+const LEAST_CONTRAST: f64 = 2.6;
+
+/// `color` as a line or a word of it reads on the gallery's surface: as it is, or as far towards the text's ink as it
+/// takes. A black pen is white on a dark card, as automatic colour is in Word.
+pub(super) fn on_card(cx: &ContentPainterCx<'_>, color: [u8; 3]) -> Color32 {
+    let style = cx.style_cx();
+    let colors = &style.tokens.color;
+    let (card, ink) = (colors.surface.raised, colors.text.normal);
+    let mix = |share: f32| {
+        let towards = |from: u8, to: u8| egui::lerp(f32::from(from)..=f32::from(to), share).round() as u8;
+        Rgba([towards(color[0], ink.0[0]), towards(color[1], ink.0[1]), towards(color[2], ink.0[2]), 255])
+    };
+    let read = (0..=10).map(|step| mix(step as f32 / 10.0)).find(|color| contrast_ratio(*color, card) >= LEAST_CONTRAST).unwrap_or(ink);
+    let [r, g, b, _] = read.0;
+    Color32::from_rgb(r, g, b)
+}
+
+/// `color` as a highlighter leaves it: lighter than the ink in the pen.
+pub(super) fn highlighter(color: [u8; 3]) -> Color32 {
+    let [r, g, b] = color.map(|part| egui::lerp(f32::from(part)..=255.0, 0.3).round() as u8);
+    Color32::from_rgb(r, g, b)
+}
 
 /// The gallery `label` of `all`, each with its name and painted by `paint`; the one picked. `current` is marked.
 pub(super) fn gallery<T: Copy + Eq + std::hash::Hash + Send + Sync + 'static>(
@@ -31,7 +56,8 @@ pub(super) fn gallery<T: Copy + Eq + std::hash::Hash + Send + Sync + 'static>(
     let mut from_more = None;
     let mut more = |ui: &mut Ui| {
         let marked: Selection<usize> = all.iter().position(|(sample, _)| Some(*sample) == current).map(Selection::single).unwrap_or_default();
-        let grid = TileGrid::<usize>::new(label).natural_height(true).zoom(GridZoom::Fixed(MORE_ZOOM)).card_columns(4).sizing(Sizing::Content);
+        let grid = TileGrid::<usize>::new(label).natural_height(true).thumb_size(ThumbSize::Medium).aspect(MORE_ASPECT);
+        let grid = grid.card_columns(4).sizing(Sizing::Content);
         let grid = grid.caption(CaptionPlace::Below).select(SelectMode::Single).selection(Bind::given(marked));
         let out = grid.show_items(ui, &Samples(all.len()), &mut |at, _| match all.get(*at) {
             Some(&(sample, name)) => Tile::new(name).thumb(shape, move |cx, rect| paint(sample, cx, rect)),

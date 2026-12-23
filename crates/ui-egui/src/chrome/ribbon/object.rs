@@ -4,7 +4,7 @@
 use craft::menu::RibbonRow;
 use craft::theme::Srgba;
 use craft::ui::contract::{MemoProps, Outbox};
-use craft::ui::primitives::{ContentPainterCx, PaintShape};
+use craft::ui::primitives::{ContentPainterCx, PaintShape, StrokeWidth};
 use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::style::DataColor;
 use egui::{Rect, vec2};
@@ -387,7 +387,11 @@ fn swatch(at: usize, cx: &ContentPainterCx<'_>, rect: Rect) {
     let Some((_, color)) = SWATCHES.get(at) else { return };
     let side = rect.height() * 0.62;
     let shape = PaintShape::Rect(Rect::from_center_size(rect.center(), vec2(side * 1.4, side)), egui::CornerRadius::same(3));
-    cx.with_draw(|draw| draw.data_fill(&shape, DataColor::new(color32(*color))));
+    cx.with_draw(|draw| {
+        draw.data_fill(&shape, DataColor::new(color32(*color)));
+        // Black on a dark card and white on a light one keep their edge.
+        draw.stroke(&shape, StrokeWidth::Thin, cx.style_cx().color(cx.style_cx().tokens.color.line.control_edge));
+    });
 }
 
 impl Change {
