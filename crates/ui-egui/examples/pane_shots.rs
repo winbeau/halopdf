@@ -115,7 +115,7 @@ impl Shots {
             use egui_kittest::kittest::NodeT as _;
             node.accesskit_node().label().is_some_and(|label| label.ends_with('%'))
         };
-        let percent = h.query_all_by_role(Role::Button).filter(percent).last().map(|node| node.rect().center());
+        let percent = h.query_all_by_role(Role::Button).rfind(percent).map(|node| node.rect().center());
         button(h, percent.ok_or("no percentage")?, egui::PointerButton::Primary);
         self.take(h, "缩放对话框")?;
         h.key_press(egui::Key::Escape);
