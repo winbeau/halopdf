@@ -863,29 +863,36 @@ mod tests {
         assert!(h.state().after_scan.is_empty() && !on_page(&h).contains("gad"));
     }
 
-    /// Lines the scan can't be redrawn with say so as soon as they open: words along a slant, and words down the page.
+    /// A line the scan can't be redrawn with says so as soon as it opens: words down the page.
     #[test]
     fn a_line_that_cannot_be_redrawn_says_so_when_it_opens() {
-        let slanted = |words: Vec<PlacedWord>| {
-            let turn = |[x, y]: [f64; 2]| [x * 0.996 - y * 0.087, x * 0.087 + y * 0.996];
-            words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), ..w }).collect::<Vec<_>>()
-        };
         let upright = |words: Vec<PlacedWord>| {
             let turn = |[x, y]: [f64; 2]| [y, -x];
             words.into_iter().take(1).map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), origin: [100.0, 250.0], ..w }).collect::<Vec<_>>()
         };
-        type Place = fn(Vec<PlacedWord>) -> Vec<PlacedWord>;
-        let cases: [(&str, Place, [f32; 2]); 2] = [("slanted", slanted, [100.0, 135.0]), ("down the page", upright, [115.0, 120.0])];
-        for (what, place, [x, y]) in cases {
-            let mut h = scanned(files(), place);
-            open_phrase(&mut h, x, y);
-            until_read(&mut h);
-            let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
-            assert!(says(&h, TYPED_OVER), "{what}: {text:?}");
-            // The new text shows over its cover, as it will be applied.
-            typed(&mut h, "gad");
-            assert!(says(&h, TYPED_OVER) && scan(&h).texture().is_none(), "{what}");
-        }
+        let mut h = scanned(files(), upright);
+        open_phrase(&mut h, 115.0, 120.0);
+        until_read(&mut h);
+        let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
+        assert!(says(&h, TYPED_OVER), "{text:?}");
+        // The new text shows over its cover, as it will be applied.
+        typed(&mut h, "gad");
+        assert!(says(&h, TYPED_OVER) && scan(&h).texture().is_none());
+    }
+
+    /// Words along a slant are redrawn along it, so nothing is said of typing over them.
+    #[test]
+    fn a_line_along_a_slant_is_redrawn_and_says_nothing() {
+        let slanted = |words: Vec<PlacedWord>| {
+            let turn = |[x, y]: [f64; 2]| [x * 0.996 - y * 0.087, x * 0.087 + y * 0.996];
+            words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), ..w }).collect::<Vec<_>>()
+        };
+        let mut h = scanned(files(), slanted);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        assert!(!says(&h, TYPED_OVER));
+        typed(&mut h, "gad");
+        assert!(!says(&h, TYPED_OVER) && scan(&h).texture().is_some(), "the scan is redrawn");
     }
 
     /// A phrase that is redrawn says so when it runs over the words after it, as any paragraph does.
