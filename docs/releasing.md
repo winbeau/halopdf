@@ -71,18 +71,15 @@ deliberately.
 
 **OCR models:** desktop packaging stages the Scan & OCR models (#103).
 The packaging scripts call `stage_models` (`packaging/env.sh`; `package.ps1` on Windows), which runs `cargo xtask models` to fetch every `kind = "model"` file in `ATTRIBUTION.toml` and verify its SHA-256.
-The current detection and recognition files are `text-detection.onnx` and `text-recognition.onnx`.
-Each model ships with its licence text and the directory's `ATTRIBUTION.txt`, so packaging needs the network.
-Upstream announced the legacy RTEN download URLs' brownout in [ocrs #282](https://github.com/robertknight/ocrs/issues/282) on 2026-10-27 and directs consumers to the ONNX models.
+The current files are `ppocrv6-small-det.onnx`, `ppocrv6-small-rec.onnx` and `ppocrv6-small-rec.yml`, 31.2 MB together.
+Each comes with its licence text and the directory's `ATTRIBUTION.txt`, so packaging needs the network unless they are in `assets/models/` already.
 
-Runtime discovery prefers a complete ONNX detection/recognition pair within each directory, then a complete legacy `text-detection.rten` / `text-recognition.rten` pair.
-An incomplete ONNX update can therefore use an intact RTEN pair in the same directory.
-Discovery never combines model formats or files from different directories.
-Directory precedence stays the same: `$HALOPDF_MODELS`, the release-package locations beside the executable, then the source tree's `assets/models/`.
-The first directory with a complete supported pair wins, even if an earlier legacy pair precedes a later ONNX pair.
+A directory counts only with all three files, so an interrupted update is passed over and files from different directories are never combined.
+Directories are looked in in this order: `$HALOPDF_MODELS`, the release-package locations beside the executable, then the source tree's `assets/models/`.
+A file whose SHA-256 differs is refused.
 
 The release-package locations are `models\` beside `halopdf.exe` (MSI, portable zip), `HaloPDF.app/Contents/Resources/models` (macOS), and `share/halopdf/models` beside `bin/` (deb, rpm, tar.gz, AppImage, Flatpak, FreeBSD).
-The web build does not include these models, and OCR remains limited to the Latin alphabet without accents.
+The models read Chinese, Japanese and the Latin alphabet with accents.
 
 ### macOS
 

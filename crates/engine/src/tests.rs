@@ -6640,16 +6640,12 @@ fn backgrounds_and_watermarks_from_files() {
     assert!(s.apply(id, Edit::AddBackground { pages: vec![0], settings: Background::default(), replace: true, file: Some(junk) }).is_err());
 }
 
-/// The web build reads a page at a time (prepared on the page, recognised in a worker, the
-/// lines sent back as JSON); with the real ocrs engine that finds the same words as reading in
-/// one go (needs the models: `cargo xtask models`; skipped without them).
+/// Reading a page at a time (prepared here, recognised in a worker, the lines sent back as JSON)
+/// finds the same words as reading in one go (needs the models: `cargo xtask models`).
 #[test]
 fn reading_a_page_at_a_time_finds_the_same_words() {
     let settings = ocr::OcrSettings::default();
-    let Ok(engines) = ocr::recognizers(&settings) else {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    };
+    let engines = ocr::recognizers(&settings).unwrap();
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let text = s.create_from_text("t", "Invoice 42: pay by Friday").unwrap();
     let typed = s.open("text.pdf", None, text, None).unwrap();
@@ -6670,13 +6666,9 @@ fn reading_a_page_at_a_time_finds_the_same_words() {
 }
 
 /// Scan & OCR ▸ Recognize text on a page that is only a picture of text (needs the models:
-/// `cargo xtask models`; skipped without them).
+/// `cargo xtask models`).
 #[test]
 fn recognize_text_reads_the_euro_sign() {
-    if !ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let text = s.create_from_text("t", "Total amount due: €250 by Friday").unwrap();
     let id = s.open("text.pdf", None, text, None).unwrap();
@@ -6685,7 +6677,6 @@ fn recognize_text_reads_the_euro_sign() {
     let id = s.open("scan.pdf", None, scan, None).unwrap();
     s.recognize_text(id, &[], ocr::OcrSettings::default()).unwrap();
     let text = page_texts(&s, id)[0].clone();
-    // The model was trained with € where the ocrs crate's alphabet has a second E.
     assert!(text.contains("€250"), "{text}");
 }
 
@@ -6720,10 +6711,6 @@ fn synthetic_ocr_scan_keeps_the_original_page_size_without_models() {
 
 #[test]
 fn recognize_text_makes_a_scanned_page_searchable() {
-    if !ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let (id, _) = synthetic_ocr_scan(&mut s);
     assert_eq!(page_texts(&s, id), [""], "a picture has no text");
@@ -6753,10 +6740,6 @@ fn recognize_text_makes_a_scanned_page_searchable() {
 /// with `skip_text_pages: false` the picture is read and the page's own text is not added again.
 #[test]
 fn recognize_text_reads_a_picture_on_a_page_that_has_text() {
-    if !ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let text = s.create_from_text("t", "The quick brown fox jumps over the lazy dog.").unwrap();
     let id = s.open("text.pdf", None, text, None).unwrap();
@@ -6796,10 +6779,6 @@ fn recognize_text_reads_a_picture_on_a_page_that_has_text() {
 /// (`native_text_only`): a text box over the picture is not the page's text, page content is.
 #[test]
 fn native_text_only_ignores_comments_but_not_page_text() {
-    if !ocr::available() {
-        eprintln!("skipped: OCR models not installed");
-        return;
-    }
     let mut s = Session::new().with_clock(|| 1_700_000_000);
     let text = s.create_from_text("t", "The quick brown fox jumps over the lazy dog.").unwrap();
     let id = s.open("text.pdf", None, text, None).unwrap();
@@ -7124,13 +7103,8 @@ fn detecting_fields_on_a_scanned_form() {
             assert!(r.iter().zip(w).zip(tol).all(|((a, b), t)| (a - b).abs() <= t), "{scan:?}: {r:?}, want {w:?}");
         }
         let names: Vec<&str> = found.iter().map(|(_, c)| c.name.as_str()).collect();
-        if ocr::available() {
-            // (Askew, recognition may read "Haupt" and "Zweig" as one phrase.)
-            assert!(names.contains(&"Name") && names.contains(&"Telefon") && names.iter().any(|n| n.starts_with("Haupt")), "{scan:?}: {names:?}");
-        } else {
-            // Without text recognition the fields get the default names.
-            assert!(names.iter().all(|n| n.starts_with("Text") || n.starts_with("Check Box")), "{scan:?}: {names:?}");
-        }
+        // (Askew, recognition may read "Haupt" and "Zweig" as one phrase.)
+        assert!(names.contains(&"Name") && names.contains(&"Telefon") && names.iter().any(|n| n.starts_with("Haupt")), "{scan:?}: {names:?}");
 
         // Added as one step, where they were found; on the turned page each field turns with
         // it, so typing reads upright.

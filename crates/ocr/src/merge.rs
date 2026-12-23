@@ -8,7 +8,7 @@
 use crate::{Line, OcrError, OcrImage, RecognizeOptions, Recognizer, Word};
 
 /// How the chosen engines combine. The default is [`MergeStrategy::PrimaryOnly`] with the
-/// default engine (ocrs), which is today's behavior.
+/// default engine.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum MergeStrategy {
     /// Only the primary engine runs.
@@ -16,7 +16,7 @@ pub enum MergeStrategy {
     PrimaryOnly,
     /// The secondary engine joins only when the primary's reading looks weak: its mean word
     /// confidence is under 70, or its confidence is unknown (words were read but none reports
-    /// a confidence — the ocrs engine). An unknown reading is never counted as 100; an empty
+    /// a confidence). An unknown reading is never counted as 100; an empty
     /// primary keeps the fast path (no words, nothing to double-check).
     ConfidenceWeighted,
     /// Both engines always run and their readings merge (with no secondary engine this
@@ -25,7 +25,7 @@ pub enum MergeStrategy {
 }
 
 /// The mean of the confidences the words report, 0–100; `None` when the reading's confidence
-/// is UNKNOWN — words were read but none reports a confidence (the ocrs engine's words).
+/// is UNKNOWN — words were read but none reports a confidence.
 /// Unknown is never counted as 100: there is no low-confidence signal, but a reading whose
 /// confidence nobody knows is not therefore confident, so a confidence-weighted strategy
 /// answers it by asking the secondary engine. An empty reading is `Some(100.0)`: no words
@@ -82,7 +82,7 @@ fn over_cap(primary: &[Line], secondary: &[Line]) -> bool {
 }
 
 /// The confidence a secondary word needs to replace a primary word whose confidence is
-/// unknown (the ocrs engine reports none). It is the bar under which a reading counts as weak
+/// unknown. It is the bar under which a reading counts as weak
 /// ([`MergeStrategy::ConfidenceWeighted`] asks the second engine below it): a word the second
 /// engine itself calls weak does not displace a reading nobody scored.
 pub const UNKNOWN_CONFIDENCE_BAR: f32 = 70.0;
@@ -264,7 +264,7 @@ mod tests {
             Fake { id, lines: Vec::new(), calls: AtomicUsize::new(0), fail: false }
         }
 
-        /// An engine like ocrs: words, but no confidence reported on any of them.
+        /// An engine that reports words, but no confidence on any of them.
         fn unknown(id: &'static str, n: usize) -> Fake {
             Fake {
                 id,
@@ -407,7 +407,7 @@ mod tests {
     }
 
     /// ROVER's preference needs a meaningful comparison: a known confidence beats an unknown
-    /// one (the ocrs primary yields to a confident tesseract reading), and None vs None keeps
+    /// one (such a primary yields to a confident tesseract reading), and None vs None keeps
     /// the primary.
     #[test]
     fn rover_known_confidence_beats_unknown_and_none_vs_none_keeps_the_primary() {
@@ -508,14 +508,14 @@ mod tests {
         assert_eq!(secondary.calls.load(Ordering::SeqCst), 1, "only the weak page ran the secondary");
     }
 
-    /// The ocrs engine reports no confidences: unknown is not 100, so the secondary runs —
+    /// An engine may report no confidences: unknown is not 100, so the secondary runs —
     /// and its known reading wins the overlapping word (the ensemble's whole point).
     #[test]
     fn confidence_weighted_runs_the_secondary_on_an_unknown_primary() {
-        let ocrs_like = Fake::unknown("ocrs", 1);
+        let unsure = Fake::unknown("ocrs", 1);
         let secondary = Fake::new("tesseract", &[("hello", [0.0, 0.0, 10.0, 10.0], 95.0)]);
         let outcome =
-            recognize_with_strategy(&ocrs_like, Some(&secondary), MergeStrategy::ConfidenceWeighted, &image(), &RecognizeOptions::default()).unwrap();
+            recognize_with_strategy(&unsure, Some(&secondary), MergeStrategy::ConfidenceWeighted, &image(), &RecognizeOptions::default()).unwrap();
         assert!(outcome.secondary_ran, "an unknown confidence asks the secondary");
         assert_eq!((outcome.lines[0].words[0].text.as_str(), outcome.lines[0].words[0].confidence), ("hello", Some(95.0)));
         assert_eq!(outcome.lines[0].words[0].source, "ROVER");

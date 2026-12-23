@@ -54,7 +54,7 @@ fn validate(root: &Path) -> Result<()> {
     let docs: Documents = toml::from_str(&text).context("parsing LICENSES.toml")?;
     let attribution = assets::load(root)?;
     let mut problems = check(root, &docs, &attribution);
-    let ocr_source = std::fs::read_to_string(root.join("crates/ocr/src/ocrs.rs")).context("reading OCR model filename constants")?;
+    let ocr_source = std::fs::read_to_string(root.join("crates/ocr/src/ppocr.rs")).context("reading OCR model filename constants")?;
     problems.extend(check_required_ocr_metadata(&ocr_source, &attribution)?);
     if !problems.is_empty() {
         bail!("source licensing errors:\n{}", problems.join("\n"));
@@ -62,17 +62,17 @@ fn validate(root: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Read only the two filename constants consumed by the OCR application. Fail closed if their
+/// Read only the three filename constants consumed by the OCR application. Fail closed if their
 /// declaration format changes; do not guess filenames or add a dependency on the OCR engine.
 fn check_required_ocr_metadata(source: &str, attribution: &assets::Manifest) -> Result<Vec<String>> {
     let mut problems = Vec::new();
-    for name in ["DETECTION_MODEL", "RECOGNITION_MODEL"] {
-        let prefix = format!("pub const {name}: &str = \"");
+    for name in ["DETECTION", "RECOGNITION", "CHARACTERS"] {
+        let prefix = format!("const {name}: (&str, &str) = (\"");
         let declarations: Vec<_> = source.lines().map(str::trim).filter_map(|line| line.strip_prefix(&prefix)).collect();
-        let file = declarations.first().and_then(|value| value.strip_suffix("\";"));
+        let file = declarations.first().and_then(|value| value.split_once("\", \"")).map(|(file, _)| file);
         let Some(file) = file.filter(|file| declarations.len() == 1 && safe_path(file) && !file.contains('/')) else {
             bail!(
-                "OCR constant {name}: expected one literal filename declaration in crates/ocr/src/ocrs.rs; update the source validator if its syntax changed"
+                "OCR constant {name}: expected one literal filename declaration in crates/ocr/src/ppocr.rs; update the source validator if its syntax changed"
             );
         };
         let entries: Vec<_> = attribution.fetched.iter().filter(|f| f.file == file).collect();
@@ -385,12 +385,12 @@ mod tests {
         let (root, docs) = fixture();
         let mut m = assets::Manifest::default();
         m.fetched.push(assets::Fetched {
-            file: "synthetic.rten".into(),
+            file: "synthetic.onnx".into(),
             url: "https://example.org/model".into(),
             title: "test model".into(),
             author: "test".into(),
             source: "https://example.org/card".into(),
-            licence: "CC-BY-SA-4.0".into(),
+            licence: "Apache-2.0".into(),
             licence_url: "https://example.org/licence".into(),
             licence_sha256: "a".repeat(64),
             kind: "model".into(),
@@ -400,16 +400,16 @@ mod tests {
         assert!(check(&root, &docs, &m).is_empty());
         m.fetched.get_mut(0).unwrap().licence_sha256 = "z".repeat(64);
         assert!(check(&root, &docs, &m).iter().any(|p| p.contains("incomplete OCR")));
-        m.fetched.get_mut(0).unwrap().file = "../outside.rten".into();
+        m.fetched.get_mut(0).unwrap().file = "../outside.onnx".into();
         assert!(check(&root, &docs, &m).iter().any(|p| p.contains("unsafe OCR")));
         std::fs::remove_dir_all(root).unwrap();
     }
 
     #[test]
     fn required_ocr_models_cannot_be_missing() {
-        let source = include_str!("../../crates/ocr/src/ocrs.rs");
+        let source = include_str!("../../crates/ocr/src/ppocr.rs");
         let original = assets::load(&assets::root()).unwrap();
-        assert_eq!(original.fetched.iter().filter(|f| f.kind == "model").count(), 2);
+        assert_eq!(original.fetched.iter().filter(|f| f.kind == "model").count(), 3);
         assert!(check_required_ocr_metadata(source, &original).unwrap().is_empty());
         for model in original.fetched.iter().filter(|f| f.kind == "model") {
             let mut m = assets::load(&assets::root()).unwrap();
@@ -420,9 +420,9 @@ mod tests {
 
     #[test]
     fn required_ocr_models_cannot_be_misclassified() {
-        let source = include_str!("../../crates/ocr/src/ocrs.rs");
+        let source = include_str!("../../crates/ocr/src/ppocr.rs");
         let original = assets::load(&assets::root()).unwrap();
-        assert_eq!(original.fetched.iter().filter(|f| f.kind == "model").count(), 2);
+        assert_eq!(original.fetched.iter().filter(|f| f.kind == "model").count(), 3);
         for model in original.fetched.iter().filter(|f| f.kind == "model") {
             let mut m = assets::load(&assets::root()).unwrap();
             m.fetched.iter_mut().find(|f| f.file == model.file).unwrap().kind = "font".into();

@@ -15,8 +15,8 @@ use halopdf_render::text::TextFilter;
 use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RequestKind};
 
 pub use halopdf_ocr::{
-    ConfidenceBand, DETECTION_MODEL, LANGUAGES, Line, MergeStrategy, Models, Ocr, OcrError, OcrImage, PlacedWord, RECOGNITION_MODEL, Recognizer,
-    StrategyOutcome, Word, band_for, is_suspect, lines_from_json, low_confidence,
+    ConfidenceBand, LANGUAGES, Line, MergeStrategy, OcrError, OcrImage, PlacedWord, Recognizer, StrategyOutcome, Word, band_for, is_suspect,
+    lines_from_json, low_confidence,
 };
 
 use crate::{DocId, Edit, EditError, Session};
@@ -24,12 +24,13 @@ use crate::{DocId, Edit, EditError, Session};
 pub mod dictionary;
 pub(crate) mod layer;
 
-/// Which recognition engine to use. The default is ocrs, the pure-Rust engine; "Automatic" is
-/// an ensemble — ocrs reading first, Tesseract as a second opinion, merged per the strategy —
+/// Which recognition engine to use. The default is the built-in one; "Automatic" is
+/// an ensemble — the built-in engine reading first, Tesseract as a second opinion, merged per the strategy —
 /// when both are available.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum EngineChoice {
-    /// The pure-Rust ocrs engine (the default).
+    /// The built-in engine ([`halopdf_ocr::PpOcr`], the default). Its name is that of the engine
+    /// HaloPDF had before, which is the word settings saved then hold for "built in".
     #[default]
     Ocrs,
     /// The installed `tesseract` binary, as an external process.
@@ -39,7 +40,7 @@ pub enum EngineChoice {
 }
 
 impl EngineChoice {
-    /// Parse a choice; unknown names fall back to the default (ocrs), like Acrobat's dialogs
+    /// Parse a choice; unknown names fall back to the default (built in), like Acrobat's dialogs
     /// fall back for unknown persisted values.
     pub fn parse(s: &str) -> EngineChoice {
         match s.trim().to_ascii_lowercase().as_str() {
@@ -103,7 +104,7 @@ impl OutputMode {
 pub struct OcrSettings {
     /// Resolution pages are rendered at for recognition (Acrobat's "Downsample to" choices).
     pub dpi: f32,
-    /// Language code from [`LANGUAGES`] (the models read the Latin alphabet, whatever this says).
+    /// Language code from [`LANGUAGES`]. The built-in engine reads them all, whatever this says.
     pub language: String,
     /// Leave pages that already have text alone (Acrobat reports "page contains renderable
     /// text" and skips them). When `false`, such pages are read too (a picture on a page that
@@ -249,25 +250,12 @@ pub struct Recognizers {
     pub secondary: Option<Arc<dyn Recognizer>>,
 }
 
-struct EngineCache {
-    ocrs: Option<Arc<dyn Recognizer>>,
-}
+/// The built-in engine, once it is loaded (see [`recognizers`]).
+static BUILT_IN: Mutex<Option<Arc<dyn Recognizer>>> = Mutex::new(None);
 
-/// The engines built so far (see [`recognizers`] and [`install`]).
-static ENGINES: Mutex<Option<EngineCache>> = Mutex::new(None);
-
-/// Share an ocrs recogniser loaded some other way than from the model files [`Models::find`]
-/// looks for: the web build downloads the models and loads them with [`Ocr::from_bytes`]. From
-/// then on [`recognizers`] hands it out and the engine counts as available.
-pub fn install(ocr: Ocr) -> Arc<dyn Recognizer> {
-    let ocrs: Arc<dyn Recognizer> = Arc::new(halopdf_ocr::OcrsRecognizer::from_ocr(ocr));
-    ENGINES.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(|| EngineCache { ocrs: None }).ocrs = Some(ocrs.clone());
-    ocrs
-}
-
-/// Whether an ocrs recogniser has been loaded (from the model files, or by [`install`]).
-fn ocrs_loaded() -> bool {
-    ENGINES.lock().unwrap_or_else(|e| e.into_inner()).as_ref().is_some_and(|c| c.ocrs.is_some())
+/// Whether the built-in engine is loaded, or its models are there to load.
+fn built_in_ready() -> bool {
+    BUILT_IN.lock().unwrap_or_else(|e| e.into_inner()).is_some() || halopdf_ocr::PpOcr::installed()
 }
 
 /// How long a negative engine probe (no program there) is remembered. A short TTL, not
@@ -405,7 +393,7 @@ fn cache_lookup(slot: Option<&CachedTesseract>, configured: Option<&str>, now: I
     }
 }
 
-/// Whether the ocrs models are installed, remembered like the Tesseract probe (found: for the
+/// Whether the built-in engine's models are installed, remembered like the Tesseract probe (found: for the
 /// session; missing: for [`NEGATIVE_TTL`]), so per-frame UI checks do not search the disk.
 #[cfg(not(target_arch = "wasm32"))]
 fn models_installed_cached() -> bool {
@@ -416,16 +404,15 @@ fn models_installed_cached() -> bool {
     {
         return found;
     }
-    let found = Models::find().is_some();
+    let found = halopdf_ocr::PpOcr::installed();
     *slot = Some((found, Instant::now()));
     found
 }
 
-/// The web build has no model files: the models count as installed once [`install`] has
-/// loaded the ones it downloaded.
+/// The web build has no model files.
 #[cfg(target_arch = "wasm32")]
 fn models_installed_cached() -> bool {
-    ocrs_loaded()
+    false
 }
 
 /// The program's `--version` line, remembered per program path for the session (`ocr_status`
@@ -473,7 +460,7 @@ pub struct EngineStatus {
     pub version: Option<String>,
 }
 
-/// The engines' status, in the order the Engine dropdown lists them: ocrs (built in), then
+/// The engines' status, in the order the Engine dropdown lists them: the built-in one, then
 /// tesseract (the external program). Tesseract's availability is judged the same way
 /// [`recognizers`] judges it under the default settings: the `HALOPDF_TESSERACT` environment
 /// variable when set, else the PATH. This waits for the (cached) Tesseract probe; the tools
@@ -487,8 +474,9 @@ pub fn engines_status() -> Vec<EngineStatus> {
 /// takes a location, because an agent must not choose which program runs; the tools report the
 /// default settings.)
 pub fn engines_status_for(settings: &OcrSettings) -> Vec<EngineStatus> {
-    let ocrs = ocrs_loaded() || Models::find().is_some();
-    let mut out = vec![EngineStatus { id: "ocrs", available: ocrs, why_not: (!ocrs).then(models_missing), program: None, version: None }];
+    let ready = built_in_ready();
+    let built_in = EngineChoice::Ocrs.name();
+    let mut out = vec![EngineStatus { id: built_in, available: ready, why_not: (!ready).then(models_missing), program: None, version: None }];
     #[cfg(not(target_arch = "wasm32"))]
     {
         let configured = configured_tesseract(settings);
@@ -534,21 +522,20 @@ pub fn recognizers(settings: &OcrSettings) -> Result<Recognizers, String> {
     // The Tesseract probe (a `--list-langs` process) runs before any static mutex is taken, so
     // recognition on other threads is never blocked behind someone's discovery. A job that
     // names its engines never starts it: only Tesseract and Automatic read anything from it,
-    // so an ocrs-only job pays no process and no wait.
+    // so a job for the built-in engine pays no process and no wait.
     let configured = configured_tesseract(settings);
     let tesseract =
         if matches!(settings.engine, EngineChoice::Tesseract | EngineChoice::Auto) { tesseract_engine(configured.as_deref()) } else { None };
-    let mut slot = ENGINES.lock().unwrap_or_else(|e| e.into_inner());
-    let cache = slot.get_or_insert_with(|| EngineCache { ocrs: None });
-    if cache.ocrs.is_none() {
+    let mut slot = BUILT_IN.lock().unwrap_or_else(|e| e.into_inner());
+    if slot.is_none() {
         // Cheap to re-attempt while the models are missing; expensive work is cached forever.
-        cache.ocrs = halopdf_ocr::OcrsRecognizer::find().ok().map(|r| Arc::new(r) as Arc<dyn Recognizer>);
+        *slot = halopdf_ocr::PpOcr::find().ok().map(|engine| Arc::new(engine) as Arc<dyn Recognizer>);
     }
-    let ocrs = cache.ocrs.clone();
+    let built_in = slot.clone();
     match settings.engine {
-        EngineChoice::Ocrs => Ok(Recognizers { primary: ocrs.ok_or_else(models_missing)?, secondary: None }),
+        EngineChoice::Ocrs => Ok(Recognizers { primary: built_in.ok_or_else(models_missing)?, secondary: None }),
         EngineChoice::Tesseract => Ok(Recognizers { primary: tesseract.ok_or_else(tesseract_unavailable)?, secondary: None }),
-        EngineChoice::Auto => match (ocrs, tesseract) {
+        EngineChoice::Auto => match (built_in, tesseract) {
             (Some(p), s) => Ok(Recognizers { primary: p, secondary: s }),
             (None, Some(p)) => Ok(Recognizers { primary: p, secondary: None }),
             (None, None) => Err(models_missing()),
@@ -568,19 +555,19 @@ fn tesseract_unavailable() -> String {
     "the tesseract engine is not available in the web build".into()
 }
 
-/// Why the ocrs engine cannot run, in the end-user wording the UI catalogs translate (the
+/// Why the built-in engine cannot run, in the end-user wording the UI catalogs translate (the
 /// same text as [`halopdf_ocr::OcrError::NoModels`]: no developer commands in front of users).
 fn models_missing() -> String {
     halopdf_ocr::OcrError::NoModels.to_string()
 }
 
-/// Whether recognition can run at all: the ocrs models are installed, or (off the web) a
+/// Whether recognition can run at all: the built-in engine's models are installed, or (off the web) a
 /// Tesseract program is found. This may run the Tesseract probe (a process, cached) and so
 /// waits for it: tools and tests call it; the UI asks [`engine_unavailable_reason`], which
 /// never waits.
 pub fn available() -> bool {
     let configured = std::env::var_os("HALOPDF_TESSERACT").map(|v| v.to_string_lossy().into_owned());
-    ocrs_loaded() || Models::find().is_some() || tesseract_engine(configured.as_deref()).is_some()
+    built_in_ready() || tesseract_engine(configured.as_deref()).is_some()
 }
 
 /// Why `engine` cannot run right now, named for the UI's tooltips (the Engine dropdown
@@ -594,7 +581,7 @@ pub fn available() -> bool {
 /// first Tesseract probe lands the choice reads as "still checking" (see
 /// [`engine_probe_running`], to ask for another frame meanwhile).
 pub fn engine_unavailable_reason(engine: EngineChoice) -> Option<String> {
-    let ocrs = models_installed_cached();
+    let built_in = models_installed_cached();
     #[cfg(not(target_arch = "wasm32"))]
     let tesseract = {
         let configured = std::env::var_os("HALOPDF_TESSERACT").map(|v| v.to_string_lossy().into_owned());
@@ -607,9 +594,9 @@ pub fn engine_unavailable_reason(engine: EngineChoice) -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     let tesseract: Result<(), String> = Err(tesseract_unavailable());
     match engine {
-        EngineChoice::Ocrs => (!ocrs).then(models_missing),
+        EngineChoice::Ocrs => (!built_in).then(models_missing),
         EngineChoice::Tesseract => tesseract.err(),
-        EngineChoice::Auto => match (ocrs, tesseract) {
+        EngineChoice::Auto => match (built_in, tesseract) {
             (true, _) | (false, Ok(())) => None,
             (false, Err(why)) => Some(format!("{}; {why}", models_missing())),
         },
@@ -1375,6 +1362,7 @@ mod tests {
     fn engine_choice_parsing() {
         assert_eq!(EngineChoice::parse("tesseract"), EngineChoice::Tesseract);
         assert_eq!(EngineChoice::parse(" AUTO "), EngineChoice::Auto);
+        // What settings saved before PP-OCR hold for "built in", and still do.
         assert_eq!(EngineChoice::parse("ocrs"), EngineChoice::Ocrs);
         assert_eq!(EngineChoice::parse("wat"), EngineChoice::Ocrs, "unknown names fall back to the default");
         assert_eq!(EngineChoice::default().name(), "ocrs");
@@ -1389,9 +1377,9 @@ mod tests {
         assert_eq!(EngineChoice::Tesseract.default_strategy(), MergeStrategy::PrimaryOnly);
     }
 
-    /// Settings default to today's behavior: ocrs, PrimaryOnly, no preprocessing, searchable.
+    /// Settings default to the built-in engine, PrimaryOnly, no preprocessing, searchable.
     #[test]
-    fn settings_default_to_the_ocrs_status_quo() {
+    fn settings_default_to_the_built_in_engine_alone() {
         let s = OcrSettings::default();
         assert_eq!(s.engine, EngineChoice::Ocrs);
         assert_eq!(s.strategy, MergeStrategy::PrimaryOnly);
@@ -1649,7 +1637,7 @@ mod tests {
     }
 
     /// The selector refuses an unusable engine with its cause named, and resolves the ensemble
-    /// when both engines exist (here: whatever this machine has for ocrs and tesseract).
+    /// when both engines exist (here: whatever this machine has for tesseract).
     #[test]
     fn selector_names_the_missing_engine() {
         let tesseract = OcrSettings { engine: EngineChoice::Tesseract, ..Default::default() };
@@ -1657,20 +1645,16 @@ mod tests {
             Ok(r) => assert_eq!(r.primary.id(), "tesseract"),
             Err(e) => assert!(e.contains("tesseract"), "{e}"),
         }
-        let ocrs = OcrSettings { engine: EngineChoice::Ocrs, ..Default::default() };
-        match recognizers(&ocrs) {
-            Ok(r) => assert_eq!(r.primary.id(), "ocrs"),
-            Err(e) => assert!(e.contains("models"), "{e}"),
-        }
+        assert_eq!(recognizers(&OcrSettings::default()).unwrap().primary.id(), "ppocr");
     }
 
-    /// An ocrs-only choice never starts the Tesseract probe: the probe is a `--list-langs`
+    /// The built-in engine alone never starts the Tesseract probe: the probe is a `--list-langs`
     /// process, and a job that names its engine needs no reading from Tesseract. The test's
     /// fake program touches a marker file when it runs, so the probe's start is observable;
     /// it needs a Unix shell, like the other process fixtures.
     #[cfg(unix)]
     #[test]
-    fn an_ocrs_only_choice_never_probes_tesseract() {
+    fn the_built_in_engine_alone_never_probes_tesseract() {
         use std::os::unix::fs::PermissionsExt;
         let probe = |name: &str| {
             let dir = std::env::temp_dir().join(format!("halopdf-ocr-probe-{}-{name}", std::process::id()));
@@ -1682,11 +1666,11 @@ mod tests {
             std::fs::set_permissions(&program, perms).unwrap();
             (dir.join("fake-tesseract.probed"), program.to_string_lossy().into_owned())
         };
-        // An ocrs-only job: the configured location stays untouched.
-        let (marker, program) = probe("ocrs-only");
-        let ocrs_only = OcrSettings { engine: EngineChoice::Ocrs, tesseract_path: Some(program), ..Default::default() };
-        let _ = recognizers(&ocrs_only);
-        assert!(!marker.exists(), "an ocrs-only job must not start the tesseract probe");
+        // A job for the built-in engine: the configured location stays untouched.
+        let (marker, program) = probe("built-in");
+        let built_in = OcrSettings { engine: EngineChoice::Ocrs, tesseract_path: Some(program), ..Default::default() };
+        let _ = recognizers(&built_in);
+        assert!(!marker.exists(), "a job for the built-in engine must not start the tesseract probe");
         std::fs::remove_file(marker.parent().unwrap().join("fake-tesseract")).ok();
 
         // A Tesseract job does validate its program (that is how it is found usable).
@@ -1837,21 +1821,40 @@ mod tests {
         assert_eq!(page.skipped.as_deref(), Some("the page already contains text"));
     }
 
-    /// The web build has no model files: a recogniser loaded from downloaded bytes is installed
-    /// and from then on is the engine every job reads with.
+    /// Every character the model can read must be one the text layer can hold, or text read from a
+    /// page would be saved as another.
     #[test]
-    fn an_installed_recognizer_is_available_and_handed_out() {
-        let Some(models) = Models::find().filter(|m| m.detection.ends_with(DETECTION_MODEL)) else {
-            eprintln!("skipped: ONNX OCR models not installed");
-            return;
-        };
-        let ocr = Ocr::from_bytes(std::fs::read(&models.detection).unwrap(), std::fs::read(&models.recognition).unwrap()).unwrap();
-        let installed = install(ocr);
-        assert!(installed.available());
-        assert!(available());
-        let r = recognizers(&OcrSettings::default()).unwrap();
-        assert!(Arc::ptr_eq(&r.primary, &installed), "the installed recogniser is the one handed out");
-        assert!(engines_status().iter().any(|e| e.id == "ocrs" && e.available));
+    fn the_model_alphabet_fits_the_text_layer() {
+        let all: std::collections::BTreeSet<char> = halopdf_ocr::PpOcr::find().unwrap().characters().filter(|c| !c.is_whitespace()).collect();
+        assert!(all.len() > 15_000 && ['€', 'é', '中', 'の'].iter().all(|c| all.contains(c)), "{}", all.len());
+        let mut s = Session::new();
+        let blank = s.create_blank(612.0, 792.0, 1).unwrap();
+        let id = s.open("t.pdf", None, blank, None).unwrap();
+        let list: Vec<char> = all.iter().copied().collect();
+        let words = list.iter().enumerate().map(|(i, c)| PlacedWord {
+            text: c.to_string(),
+            origin: [10.0 + (i % 150) as f64 * 4.0, 10.0 + (i / 150) as f64 * 5.0],
+            across: [3.0, 0.0],
+            up: [0.0, 3.0],
+            confidence: None,
+            source: "ppocr".into(),
+        });
+        let words = words.collect();
+        s.apply(id, Edit::AddOcrText { page: 0, words }).unwrap();
+        let mut r = PageRenderer::new(s.get(id).unwrap().bytes.clone(), RenderConfig::default());
+        let text = r.render(RenderRequest { page: 0, kind: RequestKind::Text, ..Default::default() }).text.unwrap();
+        let read: std::collections::BTreeSet<char> = text.glyphs.iter().flat_map(|g| g.text.chars()).collect();
+        let lost: Vec<&char> = all.difference(&read).collect();
+        assert!(lost.is_empty(), "{} lost: {lost:?}", lost.len());
+    }
+
+    /// Loading takes a moment, so every job gets the engine the first one loaded.
+    #[test]
+    fn the_built_in_engine_is_loaded_once_and_handed_out() {
+        let first = recognizers(&OcrSettings::default()).unwrap();
+        assert!(first.primary.available() && available());
+        assert!(Arc::ptr_eq(&recognizers(&OcrSettings::default()).unwrap().primary, &first.primary));
+        assert!(engines_status().iter().any(|e| e.id == EngineChoice::default().name() && e.available));
     }
 
     /// The batch's halves: a file to read opens with its job, and [`FileJob::finish`] saves
@@ -2321,16 +2324,11 @@ mod tests {
         }
     }
 
-    /// The first and last letters of a line are read: ocrs' own 3-pixel margin clipped them at
+    /// The first and last letters of a line are read. An engine that cuts lines too tight clips them at
     /// 300 dpi ("The" read as "he", "and" as "an", full stops lost, about 4 % of the words).
     /// Needs the OCR models (`cargo xtask models`).
     #[test]
     fn the_first_and_last_letters_of_a_line_are_read() {
-        // The default engine is ocrs: Tesseract alone makes `available()` true but cannot run it.
-        if Models::find().is_none() {
-            eprintln!("skipped: OCR models not installed");
-            return;
-        }
         let paragraph = "The annual report summarizes revenue, operating costs and the outlook for the coming year. \
             Sales in the northern region grew by twelve percent, while the southern offices remained flat. \
             Management expects stable margins despite higher prices for energy and transport. ";
