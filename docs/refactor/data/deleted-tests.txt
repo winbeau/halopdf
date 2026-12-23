@@ -1,19 +1,1 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
-crates/ui-egui::test::it	theme::preferences_theme_cards_and_use_system_setting_stay_in_sync	renamed preferences_theme_choice_and_the_system_setting_stay_in_sync: the appearance is a row of radio buttons, no longer cards
-crates/create::lib::halopdf_create	office::tests::native::a_converter_that_hangs_is_stopped	moved with its code: office::process::tests::a_converter_that_hangs_is_stopped
-crates/create::lib::halopdf_create	office::tests::native::a_converter_that_makes_no_pdf_is_reported	moved with its code: office::libreoffice::tests::a_converter_that_makes_no_pdf_is_reported
-crates/create::lib::halopdf_create	office::tests::native::a_converter_whose_output_grows_past_the_limit_is_stopped	moved with its code: office::process::tests::a_converter_whose_output_grows_past_the_limit_is_stopped
-crates/create::lib::halopdf_create	office::tests::native::a_folder_that_cannot_be_read_counts_as_empty	moved with its code: office::process::tests::a_folder_that_cannot_be_read_counts_as_empty
-crates/create::lib::halopdf_create	office::tests::native::a_missing_converter_is_an_error_not_a_crash	moved with its code: office::libreoffice::tests::a_missing_converter_is_an_error_not_a_crash
-crates/create::lib::halopdf_create	office::tests::native::a_timeout_stops_the_processes_the_converter_started	moved with its code: office::process::tests::a_timeout_stops_the_processes_the_converter_started
-crates/create::lib::halopdf_create	office::tests::native::default_locations_read_only_the_given_environment	moved with its code: office::libreoffice::tests::default_locations_read_only_the_given_environment
-crates/create::lib::halopdf_create	office::tests::native::file_urls_escape_spaces_and_keep_drive_letters	moved with its code: office::libreoffice::tests::file_urls_escape_spaces_and_keep_drive_letters
-crates/create::lib::halopdf_create	office::tests::native::libreoffice_converts_a_document_when_installed	moved with its code: office::libreoffice::tests::libreoffice_converts_a_document_when_installed
-crates/create::lib::halopdf_create	office::tests::native::temporary_folders_are_removed_with_their_contents	moved with its code: office::process::tests::temporary_folders_are_removed_with_their_contents
-crates/create::lib::halopdf_create	office::tests::native::the_override_comes_first_then_the_path_then_the_defaults	moved with its code: office::libreoffice::tests::the_override_comes_first_then_the_path_then_the_defaults
-crates/create::lib::halopdf_create	office::tests::native::the_profile_turns_off_macros_and_never_updates_links	moved with its code: office::libreoffice::tests::the_profile_turns_off_macros_and_never_updates_links
-crates/create::lib::halopdf_create	office::tests::native::the_temporary_folder_is_private_to_its_owner	moved with its code: office::process::tests::the_temporary_folder_is_private_to_its_owner
-crates/create::lib::halopdf_create	office::tests::native::beats_until_stopped	moved with its code: office::process::tests::beats_until_stopped
-crates/create::lib::halopdf_create	office::tests::native::sleeps_for_a_minute	moved with its code: office::process::tests::sleeps_for_a_minute
-crates/create::lib::halopdf_create	office::tests::native::starts_a_child_that_keeps_beating	moved with its code: office::process::tests::starts_a_child_that_keeps_beating
-crates/create::lib::halopdf_create	office::tests::native::writes_without_end	moved with its code: office::process::tests::writes_without_end
