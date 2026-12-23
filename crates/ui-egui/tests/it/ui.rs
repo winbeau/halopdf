@@ -85,7 +85,8 @@ fn open_lines_up_with_the_document_tab_strip() {
     // Without a document there is no tab strip, and Open is a quick access button for whoever chose it: it lines up with
     // the title bar.
     let h = harness(|app| app.quick_access.push("file.open".into()));
-    let open = h.get_by_role_and_label(egui::accesskit::Role::Button, "Open").rect();
+    // Home's own Open stands at its foot; the title bar's is the higher one.
+    let open = h.query_all_by_role_and_label(egui::accesskit::Role::Button, "Open").map(|b| b.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
     let strip = h.get_by_role_and_label(egui::accesskit::Role::Group, "Title Bar").rect();
     assert!((open.center().y - strip.center().y).abs() <= 1.0, "Open {open:?} is off the title bar {strip:?}");
 }

@@ -381,7 +381,9 @@ impl Page<'_> {
         let id = Id::unique(("home-rail", salt));
         self.ids.push(id);
         let response = ui.interact(rect, id, Sense::click());
-        response.widget_info(|| WidgetInfo::labeled(egui::Role::Link, true, label));
+        // The places of the page are links; Open asks for a file, as a button that says it asks.
+        let (role, said) = if salt == "open" { (egui::Role::Button, tl!("Open…")) } else { (egui::Role::Link, label) };
+        response.widget_info(|| WidgetInfo::labeled(role, true, said));
         say_selected(ui, id, selected);
         let c = &self.tokens.color;
         let corners = radius(self.tokens.shape.radius.surface);
