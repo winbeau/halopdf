@@ -1,9 +1,8 @@
 //! halopdf-ocr — Scan & OCR ▸ Recognize text (L4).
 //!
-//! The caller renders a page to pixels ([`OcrImage`]) and hands it to a [`Recognizer`]. Two
-//! engines exist: the pure-Rust `OcrsRecognizer` (ocrs, MIT/Apache-2.0, with its pre-trained
-//! models, CC-BY-SA-4.0, fetched by `cargo xtask models`; see ATTRIBUTION.toml) and — off the
-//! web — `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
+//! The caller renders a page to pixels ([`OcrImage`]) and hands it to a [`Recognizer`]. The
+//! built-in one is [`PpOcr`] (PP-OCRv6 small, Apache-2.0), whose models `cargo xtask models` fetches
+//! (see ATTRIBUTION.toml). `tesseract::TesseractCli` drives an installed `tesseract` binary as an external
 //! process. `merge` combines two engines' readings (ROVER), `preprocess` cleans the raster up
 //! between rendering and recognition, and [`text_layer`] turns words placed in user space into
 //! page content: invisible text (rendering mode 3) over each word, so the page becomes a
@@ -14,26 +13,25 @@
 //! searchable layer uses empty Type3 programs and ToUnicode maps, preserving Unicode without
 //! display fonts. WinAnsi-only invisible text keeps the standard Helvetica layout here.
 //!
-//! The ocrs models read the Latin alphabet (English and other languages written without
-//! accents); Tesseract (the `tesseract` module, off the web build) reads whatever its installed
+//! PP-OCRv6 reads Chinese, Japanese and the Latin alphabet with accents; Tesseract (the `tesseract` module, off the web build) reads whatever its installed
 //! language packs cover.
 
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod confidence;
 pub mod merge;
-mod ocrs;
-mod pitch;
+mod ppocr;
 pub mod preprocess;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tesseract;
-mod tiles;
 
 pub use confidence::{ConfidenceBand, band_for, is_suspect, low_confidence};
 pub use merge::{MergeStrategy, StrategyOutcome, mean_confidence, recognize_with_strategy, rover_merge};
-pub use ocrs::{
-    ALPHABET, DETECTION_MODEL, DETECTION_MODEL_SHA256, LANGUAGES, Models, Ocr, OcrsRecognizer, RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256,
-};
+pub use ppocr::PpOcr;
+
+/// The languages text can be read in (ISO 639-1): those of [`PpOcr`], which tells them apart by
+/// itself.
+pub const LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("zh", "Chinese"), ("ja", "Japanese")];
 
 pub use halopdf_fonts::TextPlan;
 pub use halopdf_fonts::helvetica_width;
@@ -152,8 +150,7 @@ impl OcrImage {
 pub struct Word {
     pub text: String,
     pub rect: [f32; 4],
-    /// How sure the engine is, 0–100, when it reports a confidence at all (`None`: the ocrs
-    /// engine does not).
+    /// How sure the engine is, 0–100, when it reports a confidence at all.
     pub confidence: Option<f32>,
     /// Which engine read this word: the recogniser's [`Recognizer::id`], or `"ROVER"` when two
     /// engines were merged and the surviving text is the merged choice.
@@ -214,6 +211,12 @@ pub trait Recognizer: Send + Sync {
     fn languages(&self) -> Vec<(String, String)>;
     /// Read the words in `image`, in reading order.
     fn recognize(&self, image: &OcrImage, options: &RecognizeOptions) -> Result<Vec<Line>, OcrError>;
+
+    /// Read the one line of text inside `line` ([left, top, right, bottom] in pixels) and say where
+    /// each of its characters is, in the order they are read. `None` when the engine can't tell.
+    fn char_boxes(&self, _image: &OcrImage, _line: [f32; 4]) -> Option<Vec<(char, [f32; 4])>> {
+        None
+    }
 }
 
 /// A word placed on a page, in PDF user space: the bottom-left corner of its box, and the
@@ -259,7 +262,11 @@ const X_HEIGHT: f64 = 0.523;
 /// How far `text`'s ink reaches above and below the baseline, in em fractions: a word box is
 /// tight around the ink, so "DT" spans the cap height only, "sun" the x-height, and "gap" reaches
 /// down to the descender. Text without letters or digits keeps the full ascender-descender span.
-fn ink_extent(text: &str) -> (f64, f64) {
+/// Han characters and kana fill most of their square.
+pub fn ink_extent(text: &str) -> (f64, f64) {
+    if text.chars().any(ppocr::is_square) {
+        return (0.86, -0.08);
+    }
     if !text.chars().any(char::is_alphanumeric) {
         return (BOX_EM - DESCENT, -DESCENT);
     }
@@ -521,7 +528,7 @@ pub fn lines_from_json(json: &str, source: &str) -> Result<Vec<Line>, OcrError> 
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -544,14 +551,6 @@ mod tests {
         let p = PlacedWord::place(&w, to_user);
         assert_eq!(p.confidence, Some(87.5));
         assert_eq!(p.source, "tesseract");
-    }
-
-    /// The text layer is Helvetica in WinAnsiEncoding: every character the model can recognise
-    /// must be one it can hold, or recognised text would be saved as `?`. A model with a wider
-    /// alphabet (Chinese, for example) needs a text layer in another font first.
-    #[test]
-    fn the_model_alphabet_fits_the_text_layer_font() {
-        assert_eq!(halopdf_fonts::first_undrawable(ALPHABET), None);
     }
 
     /// `with_confidence` is clamped to the documented 0–100 scale: negatives (and −inf) are 0,
@@ -826,96 +825,21 @@ mod tests {
             let (exe_dir, models_dir) = (root.join(exe_dir), root.join(models_dir));
             std::fs::create_dir_all(&exe_dir).unwrap();
             std::fs::create_dir_all(&models_dir).unwrap();
-            let found = || Models::dirs_beside_exe(&exe_dir).iter().find_map(|d| Models::in_dir(d));
+            let found = || ppocr::complete(ppocr::dirs_beside_exe(&exe_dir));
             assert_eq!(found(), None, "{name}: no models yet");
-            for file in [DETECTION_MODEL, RECOGNITION_MODEL] {
+            for (file, _) in ppocr::FILES {
                 std::fs::write(models_dir.join(file), b"model").unwrap();
             }
             let models = found().unwrap_or_else(|| panic!("{name}: models in {} not found", models_dir.display()));
-            assert_eq!(models.detection.canonicalize().unwrap(), models_dir.join(DETECTION_MODEL).canonicalize().unwrap(), "{name}");
+            assert_eq!(models.canonicalize().unwrap(), models_dir.canonicalize().unwrap(), "{name}");
         }
         let _ = std::fs::remove_dir_all(&base);
-    }
-
-    /// The message tells end users what to do; release builds have no cargo.
-    #[test]
-    fn the_alphabet_is_the_trained_one() {
-        let chars: Vec<char> = ALPHABET.chars().collect();
-        assert_eq!(chars.len(), 96);
-        // The euro sign follows the ASCII punctuation (class 44; 0 is the CTC blank), not a second E.
-        assert_eq!(chars.iter().position(|&c| c == '€'), Some(43));
-        assert_eq!(chars.iter().filter(|&&c| c == 'E').count(), 1);
     }
 
     #[test]
     fn missing_models_message_is_for_end_users() {
         let message = OcrError::NoModels.to_string();
         assert!(!message.contains("cargo") && message.contains("HALOPDF_MODELS"), "{message}");
-    }
-
-    /// End to end on rendered text, when the models are installed (`cargo xtask models`).
-    #[test]
-    fn reads_rendered_text() {
-        let Some(models) = Models::find() else {
-            eprintln!("skipped: OCR models not installed");
-            return;
-        };
-        let ocr = Ocr::load(&models).unwrap();
-        let (w, h, px) = test_image::hello();
-        let lines = ocr.recognize(&px, w, h).unwrap();
-        let text: Vec<String> = lines.iter().map(Line::text).collect();
-        assert!(text.iter().any(|t| t.contains("HELL") && t.contains("WOR")), "{text:?}");
-        let word = lines.iter().flat_map(|l| &l.words).find(|w| w.text.contains("HELL")).unwrap();
-        assert!(word.rect[0] >= 10.0 && word.rect[0] < 60.0, "{word:?}");
-    }
-
-    /// A large page with small print: shrunk whole to the detector's input, its letters are too
-    /// small to find; in tiles they are found. The words come back in page pixels, once each,
-    /// also where they lie in the overlap of two tiles or across a cut.
-    #[test]
-    fn finds_small_print_on_a_large_page() {
-        let Some(models) = Models::find() else {
-            eprintln!("skipped: OCR models not installed");
-            return;
-        };
-        let ocr = Ocr::load(&models).unwrap();
-        assert_eq!(ocr.detector_input, Some((600, 800)), "the tiling rule assumes the ocrs detector");
-        let (w, h, dot) = (2480u32, 3508u32, DOT);
-        // An A4 page at 300 dpi is cut at x = 1240 and y = 1754, its tiles overlapping by 99 and
-        // 140 pixels around the cuts. The lines lie: in one tile only; across the vertical cut;
-        // half in the overlap left of it; across the horizontal cut.
-        let at = [(300, 400), (1170, 1000), (1100, 2500), (300, 1748)];
-        let px = test_image::hello_on(w, h, dot, &at);
-        let lines = ocr.recognize(&px, w, h).unwrap();
-        let words: Vec<&Word> = lines.iter().flat_map(|l| &l.words).collect();
-        // Two words per line, each once: none lost, none doubled where tiles overlap. The letters
-        // are tiny and blocky, so the text itself may be a letter off ("HFLLO").
-        assert_eq!(words.len(), 2 * at.len(), "{lines:?}");
-        for (x, y) in at {
-            let near = |w: &&&Word| (w.rect[0] - x as f32).abs() < 4.0 * dot as f32 && (w.rect[1] - y as f32).abs() < 4.0 * dot as f32;
-            assert_eq!(words.iter().filter(near).count(), 1, "no first word at ({x}, {y}): {lines:?}");
-        }
-        assert!(words.iter().any(|w| w.text == "HELLO"), "{lines:?}");
-    }
-
-    /// The letter size of [`finds_small_print_on_a_large_page`], in pixels per dot of a 5×7 letter.
-    const DOT: u32 = 2;
-
-    /// The recognised words name their engine.
-    #[test]
-    fn ocrs_recognizer_names_its_words() {
-        let Ok(rec) = OcrsRecognizer::find() else {
-            eprintln!("skipped: OCR models not installed");
-            return;
-        };
-        assert_eq!(rec.id(), "ocrs");
-        assert!(rec.languages().iter().any(|(c, n)| c == "en" && n == "English"), "{:?}", rec.languages());
-        let (w, h, px) = test_image::hello();
-        let image = OcrImage::new(w, h, px).unwrap();
-        let lines = rec.recognize(&image, &RecognizeOptions::default()).unwrap();
-        let words: Vec<&Word> = lines.iter().flat_map(|l| &l.words).collect();
-        assert!(!words.is_empty());
-        assert!(words.iter().all(|w| w.source == "ocrs"), "{words:?}");
     }
 
     /// Hostile images are rejected with errors, never panics: zero sides, sides over the cap,
@@ -940,22 +864,6 @@ mod tests {
         assert_eq!(ok.rgba().len(), 16);
         assert_eq!(ok.gray(5, 5), Some(255), "clamped reads stay inside");
         assert_eq!(ok.gray(-1, -1), Some(255));
-    }
-
-    /// The web build loads the models from downloaded bytes; they read the same text.
-    #[test]
-    fn reads_rendered_text_with_models_from_bytes() {
-        let Some(models) = Models::find().filter(|m| m.detection.ends_with(DETECTION_MODEL)) else {
-            eprintln!("skipped: ONNX OCR models not installed");
-            return;
-        };
-        let ocr = Ocr::from_bytes(std::fs::read(&models.detection).unwrap(), std::fs::read(&models.recognition).unwrap()).unwrap();
-        let rec = OcrsRecognizer::from_ocr(ocr);
-        assert!(rec.available(), "a recogniser loaded from bytes needs no model files");
-        let (w, h, px) = test_image::hello();
-        let lines = rec.recognize(&OcrImage::new(w, h, px).unwrap(), &RecognizeOptions::default()).unwrap();
-        let text: Vec<String> = lines.iter().map(Line::text).collect();
-        assert!(text.iter().any(|t| t.contains("HELL") && t.contains("WOR")), "{text:?}");
     }
 
     /// The web build's workers send lines back as JSON; they arrive unchanged, credited to the
@@ -1003,20 +911,11 @@ mod tests {
         assert!(lines_from_json(&deep, "ocrs").is_err());
     }
 
-    /// A download that isn't a model (an HTML error page, a truncated file) is an error, not a
-    /// crash or a hang.
-    #[test]
-    fn models_from_bad_bytes_are_an_error() {
-        for (detection, recognition) in [(Vec::new(), Vec::new()), (b"<!doctype html>".to_vec(), b"RTEN".to_vec()), (vec![0xff; 64], vec![0; 64])] {
-            assert!(matches!(Ocr::from_bytes(detection, recognition), Err(OcrError::Load(..))));
-        }
-    }
-
-    /// The hashes [`Ocr::from_bytes`] checks are the ones `cargo xtask models` verifies.
+    /// The hashes [`PpOcr::load`] checks are the ones `cargo xtask models` verifies.
     #[test]
     fn model_hashes_match_attribution() {
         let manifest = include_str!("../../../ATTRIBUTION.toml");
-        for (file, sha256) in [(DETECTION_MODEL, DETECTION_MODEL_SHA256), (RECOGNITION_MODEL, RECOGNITION_MODEL_SHA256)] {
+        for (file, sha256) in ppocr::FILES {
             let entry = manifest
                 .split("[[fetched]]")
                 .find(|e| e.contains(&format!("file = \"{file}\"")))
@@ -1025,7 +924,7 @@ mod tests {
         }
     }
 
-    mod test_image {
+    pub(crate) mod test_image {
         /// "HELLO WORLD" drawn with blocky 5×7 letters, 4 pixels per dot, black on white.
         pub fn hello() -> (u32, u32, Vec<u8>) {
             let (dot, x0, y0) = (4u32, 40u32, 40u32);

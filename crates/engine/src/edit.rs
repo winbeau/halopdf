@@ -489,6 +489,15 @@ pub enum Edit {
         page: usize,
         words: Vec<halopdf_ocr::PlacedWord>,
     },
+    /// Edit text on a scanned page: replace invisible paragraph `block` with `words` and lay a
+    /// picture of them over the scan. What a plain [`Edit::EditTextBlock`] of a paragraph whose
+    /// letters can be made out becomes ([`ScanText`](crate::scan_text::ScanText)).
+    RedrawScannedText {
+        page: usize,
+        block: usize,
+        words: Vec<halopdf_ocr::PlacedWord>,
+        patch: crate::scan_text::ScanPatch,
+    },
     /// Scan & OCR ▸ Enhance ▸ Scanned document: put the scan images
     /// [`ScanCleanJob::run`](crate::scan_clean::ScanCleanJob::run) cleaned in place of the old
     /// ones (each object must still be an image). Built by

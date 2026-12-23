@@ -1,0 +1,1246 @@
+//! Edit text on a scanned page so that it still looks scanned. The line's ink is taken off the
+//! paper, and the new text is put together from the scan's own letters: words the edit keeps are
+//! the same pixels, and a new letter is a copy of one the line has. Only a letter the scan doesn't
+//! show is drawn, in the closest typeface, at the size, colour and blur measured on the line.
+//!
+//! [`ScanText::read`] does the slow part once (which pixels are whose, which typeface), and
+//! [`ScanText::compose`] sets a draft, fast enough to run as someone types.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use halopdf_ocr::PlacedWord;
+use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage, Tile};
+
+#[path = "scan_text/faces.rs"]
+mod faces;
+#[path = "scan_text/fit.rs"]
+mod fit;
+#[path = "scan_text/lent.rs"]
+mod lent;
+#[path = "scan_text/pixels.rs"]
+mod pixels;
+#[path = "scan_text/widths.rs"]
+mod widths;
+
+use faces::{Em, Face, Lens, is_cjk, stamp};
+use fit::{CLOSE, Cut, Fit, GOOD, Guise, Line, Word};
+use pixels::{Field, Picture, lift};
+use widths::Widths;
+
+/// The resolution (pixels per point) a page is read at when no scan sets one, and the highest.
+const DEFAULT_SCALE: f64 = 4.0;
+const MAX_SCALE: f64 = 9.0;
+/// The most pixels read around one phrase.
+const MAX_PIXELS: f64 = 24_000_000.0;
+/// The most rows and characters of a phrase, and of a draft, set this way.
+const MAX_ROWS: usize = 40;
+const MAX_CHARS: usize = 4_000;
+/// The least room between two words with a space between them (ems). Text is read with a space where
+/// more than a fifth of an em is empty.
+const SPACE: f64 = 0.25;
+/// A copied letter may be this far (pixels) from where the new text wants it; a drawn one is
+/// exactly there.
+const MAX_SLIP: f64 = 0.35;
+
+/// A picture that goes over part of a page: RGB pixels, and where on the page (user space) its
+/// bottom-left corner and its bottom and left edges are, as a transformation matrix.
+#[derive(Clone, PartialEq)]
+pub struct ScanPatch {
+    pub width: u32,
+    pub height: u32,
+    pub rgb: Arc<[u8]>,
+    pub matrix: [f64; 6],
+}
+
+impl std::fmt::Debug for ScanPatch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ScanPatch({} × {} at {:?})", self.width, self.height, self.matrix)
+    }
+}
+
+/// A character of a set draft.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SetChar {
+    /// Its bytes in the draft.
+    pub range: Range<usize>,
+    /// Its row.
+    pub row: usize,
+    /// Its place in view space (points from the page's top-left, y down): left, top, right, bottom.
+    pub rect: [f64; 4],
+}
+
+/// A draft set over the scan.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SetText {
+    pub patch: ScanPatch,
+    /// Where the patch is in view space: left, top, right, bottom.
+    pub rect: [f64; 4],
+    pub words: Vec<PlacedWord>,
+    /// Every character but line breaks, in order.
+    pub chars: Vec<SetChar>,
+    /// Each row's top and bottom in view space, and where its text starts.
+    pub rows: Vec<[f64; 3]>,
+}
+
+/// A letter as the scan shows it.
+#[derive(Clone, Debug)]
+struct Letter {
+    c: char,
+    x: i64,
+    y: i64,
+    w: usize,
+    /// What its ink takes from the paper.
+    taken: Vec<[f32; 3]>,
+    /// Its origin (pixels).
+    pen: [f64; 2],
+    tone: Tone,
+    /// Its ink is its own: no part of a neighbour's comes along when it is copied.
+    clean: bool,
+}
+
+/// The colour of some ink, as a weighted mean that can be added up: a scan is lighter in some
+/// places than in others, so new ink takes the colour of the letters it stands between.
+#[derive(Clone, Copy, Debug, Default)]
+struct Tone {
+    sum: [f64; 3],
+    weight: [f64; 3],
+}
+
+impl Tone {
+    /// What `taken` says of the colour where each channel's ink is `ink` strong.
+    fn note(&mut self, taken: [f32; 3], ink: [f32; 3]) {
+        for ((sum, weight), (t, v)) in self.sum.iter_mut().zip(&mut self.weight).zip(taken.into_iter().zip(ink)) {
+            *sum += f64::from(v) * f64::from(t);
+            *weight += f64::from(v).powi(2);
+        }
+    }
+
+    fn add(&mut self, other: Tone, share: f64) {
+        self.weight.iter_mut().zip(other.weight).for_each(|(w, o)| *w += share * o);
+        self.sum.iter_mut().zip(other.sum).for_each(|(s, o)| *s += share * o);
+    }
+
+    fn colour(&self) -> Option<[f32; 3]> {
+        self.weight.iter().all(|w| *w > 1e-6).then(|| [0, 1, 2].map(|c: usize| (self.sum[c] / self.weight[c]) as f32))
+    }
+}
+
+/// A character of the phrase as it was: a letter, or a space (which has only its place).
+#[derive(Clone, Debug)]
+struct Old {
+    c: char,
+    pen: [f64; 2],
+    letter: Option<Letter>,
+    /// The scan has it as the start of a word, though the text has no space before it.
+    apart: bool,
+}
+
+#[derive(Clone, Debug)]
+struct Row {
+    chars: Vec<Old>,
+    em: Em,
+    /// How a face that isn't the row's own is made to look like it.
+    guise: Option<Guise>,
+    lens: Lens,
+    /// How much thicker than its face the row is printed.
+    weight: faces::Weight,
+    /// The closest typeface, and the colour its ink takes from the paper.
+    face: Option<Arc<Face>>,
+    colour: [f32; 3],
+    /// The face is the one the row is set in, as far as can be told.
+    sure: bool,
+    base: f64,
+    /// How far a space moves the pen.
+    space: f64,
+    /// How much further apart than its face says the row's letters are set.
+    tracking: f64,
+    /// Letters of other lines set in the same type, that this row lacks.
+    lent: Vec<Letter>,
+    /// How wide its letters are, as far as the scan shows it, when its typeface isn't here.
+    widths: Widths,
+}
+
+impl Row {
+    /// The em `c` is drawn at.
+    fn em_of(&self, c: char) -> Em {
+        self.guise.as_ref().map_or(self.em, |g| g.em(c))
+    }
+
+    /// The row with its letters' spacing measured.
+    fn spaced(mut self) -> Row {
+        let Some(face) = &self.face else { return self };
+        let more = self.chars.iter().zip(self.chars.iter().skip(1)).filter(|(a, b)| a.letter.is_some() && b.letter.is_some() && !b.apart);
+        let more = more.filter_map(|(a, b)| Some(b.pen[0] - a.pen[0] - face.glyph(a.c)?.width * self.em_of(a.c).across)).collect();
+        // Less than this is kerning and how exactly the letters' places are known.
+        self.tracking = middle(more).filter(|t| t.abs() > 0.015 * self.em.across).unwrap_or(0.0);
+        // A space starts after the room its word's last letter leaves.
+        let mut spaces = self.chars.iter_mut().filter(|o| o.c == ' ').peekable();
+        if spaces.peek().is_some() {
+            self.space -= self.tracking;
+        }
+        spaces.for_each(|o| o.pen[0] += self.tracking);
+        self
+    }
+}
+
+/// A scanned phrase, ready to have its text changed.
+#[derive(Clone, Debug)]
+pub struct ScanText {
+    info: PageInfo,
+    scale: f64,
+    /// Where the pictures are on the page's pixel grid.
+    corner: [i64; 2],
+    page: Picture,
+    /// The page without the phrase.
+    clean: Picture,
+    /// Which pixels the phrase's ink covered.
+    own: Vec<bool>,
+    rows: Vec<Row>,
+}
+
+/// What reading a phrase gives: `None` when it isn't text over a scan, or can't be made out.
+pub type ScanRead = Option<Arc<ScanText>>;
+
+/// Told of a phrase as soon as drafts can be set with it, while its reading goes on.
+pub type FirstRead<'a> = &'a mut dyn FnMut(Arc<ScanText>);
+
+/// The phrases read lately, by the document's state, page and paragraph. Reading one takes a
+/// moment; the editor reads it when it opens, and applying the edit uses the same reading.
+pub(crate) type Cache = Arc<std::sync::Mutex<Vec<([usize; 2], u64, ScanRead)>>>;
+
+/// How many phrases a document keeps.
+const KEPT: usize = 4;
+
+/// Read paragraph `block` of `page`, away from the caller's thread if it likes. When more can be
+/// learnt from the rest of the page, `first` gets what is known without it.
+pub(crate) fn job(
+    cache: Cache,
+    generation: u64,
+    cos: halopdf_cos::Document,
+    info: PageInfo,
+    page: usize,
+    block: usize,
+) -> impl FnOnce(FirstRead<'_>) -> ScanRead + Send + 'static {
+    move |first| {
+        let key = ([page, block], generation);
+        let lock = || cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(known) = lock().iter().find(|(at, state, _)| (*at, *state) == key) {
+            return known.2.clone();
+        }
+        let keep = |read: &ScanRead| {
+            let mut kept = lock();
+            kept.retain(|(at, state, _)| *state == generation && *at != key.0);
+            if kept.len() >= KEPT {
+                kept.remove(0);
+            }
+            kept.push((key.0, key.1, read.clone()));
+        };
+        let mut read = crate::guard(|| ScanText::read(&cos, &info, page, block)).ok().flatten().map(Arc::new);
+        if let Some(alone) = read.clone().filter(|r| r.borrows()) {
+            // An edit applied meanwhile looks as it did while it was typed.
+            keep(&read);
+            first(alone.clone());
+            let more = crate::guard(|| alone.with_lent(&cos, &info, page, block)).ok().flatten();
+            read = more.map(Arc::new).or(read);
+        }
+        keep(&read);
+        read
+    }
+}
+
+impl crate::Document {
+    /// Read the scan under paragraph `block` of `page`, for setting drafts over it while they are
+    /// typed. The work is the returned job's, to run away from the interface; it gives `None` when
+    /// the paragraph isn't text over a scan or its letters can't be made out. It may first tell what
+    /// is good enough to set drafts with while it looks for more letters on the page.
+    pub fn scan_text_job(&self, page: usize, block: usize) -> Option<impl FnOnce(FirstRead<'_>) -> ScanRead + Send + 'static> {
+        let cos = self.editor.as_ref()?.cos.clone();
+        Some(job(self.scan_texts.clone(), self.generation, cos, self.info.pages.get(page)?.clone(), page, block))
+    }
+
+    /// The patch of the draft `set` over `page` as the page shows it at `scale` (device pixels per point) once the draft
+    /// is applied, and which of the page's pixels these are: those the patch covers whole, and no others than `within`.
+    /// Fast enough for every draft that is typed. `None` when there are none, or too many to draw at once.
+    pub fn draw_scan_draft(&self, page: usize, set: &SetText, scale: f32, within: Option<Tile>) -> Option<(Tile, RenderedPage)> {
+        let config = RenderConfig { reading_colors: self.config.reading_colors, ..RenderConfig::default() };
+        let info = self.info.pages.get(page)?;
+        crate::guard(|| draw(info, set, scale, within, config)).ok().flatten()
+    }
+}
+
+/// The most device pixels a drawn patch may have on a side: a tile of the renderer.
+const MAX_DRAWN: f64 = 4096.0;
+
+/// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
+/// same place of a page as large, so its pixels are scaled as they will be.
+fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+    let [left, top, right, bottom] = set.rect;
+    let at = |v: f64| v * f64::from(scale);
+    let [mut x0, mut y0, mut x1, mut y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
+    if let Some(Tile { x, y, w, h }) = within {
+        (x0, y0) = (x0.max(f64::from(x)), y0.max(f64::from(y)));
+        (x1, y1) = (x1.min(f64::from(x) + f64::from(w)), y1.min(f64::from(y) + f64::from(h)));
+    }
+    if !(x0 >= 0.0 && y0 >= 0.0 && (1.0..=MAX_DRAWN).contains(&(x1 - x0)) && (1.0..=MAX_DRAWN).contains(&(y1 - y0))) {
+        return None;
+    }
+    let tile = Tile { x: x0 as u32, y: y0 as u32, w: (x1 - x0) as u32, h: (y1 - y0) as u32 };
+    let (width, height) = (f64::from(info.width), f64::from(info.height));
+    let mut page = halopdf_create::blank(width, height, 1).ok()?;
+    // The patch is upright as the page is seen, whatever way the page's own coordinates run.
+    let matrix = [right - left, 0.0, 0.0, bottom - top, left, height - bottom];
+    let patch = &set.patch;
+    halopdf_edit::text::lay_scan_patch(&mut page, 0, (patch.width, patch.height), &patch.rgb, matrix).ok()?;
+    let bytes = halopdf_cos::write_full(&page, &halopdf_cos::SaveOptions::default()).ok()?;
+    let out = PageRenderer::new(Arc::new(bytes), config).render(RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() });
+    out.error.is_none().then_some((tile, out))
+}
+
+/// The view-space box of user-space `rect`.
+fn view_box(info: &PageInfo, rect: [f64; 4]) -> [f64; 4] {
+    let corners = [[rect[0], rect[1]], [rect[2], rect[1]], [rect[0], rect[3]], [rect[2], rect[3]]].map(|[x, y]| info.user_to_view_f64(x, y));
+    corners.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, c| [b[0].min(c[0]), b[1].min(c[1]), b[2].max(c[0]), b[3].max(c[1])])
+}
+
+/// Pixels per point of the scan under `rect` (user space).
+fn scan_scale(cos: &halopdf_cos::Document, page: usize, rect: [f64; 4]) -> f64 {
+    let centre = [0.5 * (rect[0] + rect[2]), 0.5 * (rect[1] + rect[3])];
+    let area = |r: [f64; 4]| (r[2] - r[0]) * (r[3] - r[1]);
+    halopdf_edit::page_images(cos, page)
+        .unwrap_or_default()
+        .iter()
+        .filter(|i| !i.is_form && i.rect[0] <= centre[0] && centre[0] <= i.rect[2] && i.rect[1] <= centre[1] && centre[1] <= i.rect[3])
+        // The scan is the big picture; an earlier edit's patch lies on it.
+        .max_by(|a, b| area(a.rect).total_cmp(&area(b.rect)))
+        .map(|i| f64::from(i.width) / i.matrix[0].hypot(i.matrix[1]))
+        .filter(|s| s.is_finite() && *s > 0.2)
+        .map_or(DEFAULT_SCALE, |s| s / (s / MAX_SCALE).ceil().max(1.0))
+}
+
+/// The page's own bytes without its comments and fields, which aren't part of the scan.
+fn bare_page(cos: &halopdf_cos::Document, page: usize) -> Option<Arc<Vec<u8>>> {
+    let mut cos = cos.clone();
+    let at = halopdf_model::pages(&cos).get(page)?.obj;
+    cos.update_dict(at, |d| {
+        d.remove(b"Annots");
+    })
+    .ok()?;
+    Some(Arc::new(halopdf_cos::write_incremental(&cos, &halopdf_cos::SaveOptions::default()).ok()?))
+}
+
+/// The longest run of matches between `a` and `b`: for each of `b`, the index in `a` it stays as.
+fn kept(a: &[char], b: &[char]) -> Vec<Option<usize>> {
+    let mut out = vec![None; b.len()];
+    let start = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let end = a.iter().skip(start).rev().zip(b.iter().skip(start).rev()).take_while(|(x, y)| x == y).count();
+    out.iter_mut().enumerate().take(start).for_each(|(i, k)| *k = Some(i));
+    out.iter_mut().rev().zip((0..a.len()).rev()).take(end).for_each(|(k, i)| *k = Some(i));
+    let (n, m) = (a.len() - start - end, b.len() - start - end);
+    if n == 0 || m == 0 || n * m > 1_000_000 {
+        return out;
+    }
+    let (inner_a, inner_b) = (&a[start..start + n], &b[start..start + m]);
+    let mut length = vec![0u32; (n + 1) * (m + 1)];
+    let at = |i: usize, j: usize| i * (m + 1) + j;
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            length[at(i, j)] = if inner_a[i] == inner_b[j] { length[at(i + 1, j + 1)] + 1 } else { length[at(i + 1, j)].max(length[at(i, j + 1)]) };
+        }
+    }
+    let (mut i, mut j) = (0, 0);
+    while i < n && j < m {
+        if inner_a[i] == inner_b[j] {
+            out[start + j] = Some(start + i);
+            (i, j) = (i + 1, j + 1);
+        } else if length[at(i + 1, j)] >= length[at(i, j + 1)] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    out
+}
+
+/// Where values start and stop being ink, to a fraction of a pixel.
+fn extent(profile: &[f32]) -> Option<(f64, f64)> {
+    let peak = profile.iter().copied().fold(0.0f32, f32::max);
+    let level = 0.35 * peak;
+    let first = profile.iter().position(|v| *v >= level)?;
+    let last = profile.iter().rposition(|v| *v >= level)?;
+    if peak < 0.1 {
+        return None;
+    }
+    let part = |i: Option<&f32>, edge: f32| i.map_or(0.0, |v| f64::from(((level - v) / (edge - v).max(1e-6)).clamp(0.0, 1.0)));
+    let left = first as f64 - 0.5 + part(first.checked_sub(1).and_then(|i| profile.get(i)), profile[first]);
+    let right = last as f64 + 1.5 - part(profile.get(last + 1), profile[last]);
+    Some((left, right))
+}
+
+/// The darkest ink in each column of `x`, or row of `y`, of the box.
+fn profile(ink: &Field, x: Range<usize>, y: Range<usize>, across: bool) -> Vec<f32> {
+    let mut out = vec![0.0f32; if across { x.len() } else { y.len() }];
+    for row in y.clone() {
+        for column in x.clone() {
+            let v = ink.at(column as i64, row as i64);
+            if let Some(slot) = out.get_mut(if across { column - x.start } else { row - y.start }) {
+                *slot = slot.max(v);
+            }
+        }
+    }
+    out
+}
+
+/// The steepest line that is redrawn, across to down: it still looks level where one letter is put beside another.
+const MAX_SLOPE: f64 = 0.03;
+
+/// How much a line of ink climbs or falls, down to across: along its own slope the ink is gathered in fewer rows than
+/// along any other. 0 for a line too short to tell.
+fn slope(ink: &Field, line: [f64; 4]) -> f64 {
+    let pixels = |from: f64, to: f64, max: usize| from.floor().clamp(0.0, max as f64) as usize..to.ceil().clamp(0.0, max as f64) as usize;
+    let (x, y) = (pixels(line[0], line[2], ink.w), pixels(line[1], line[3], ink.h));
+    let (wide, high) = (x.len() as f64, y.len() as f64);
+    let inked: Vec<(f64, f64, f64)> = y
+        .clone()
+        .flat_map(|y| x.clone().map(move |x| (x, y)))
+        .map(|(column, row)| ((column - x.start) as f64, (row - y.start) as f64, f64::from(ink.at(column as i64, row as i64))))
+        .filter(|(_, _, v)| *v > 0.1)
+        .collect();
+    let room = (STEEPEST * SLOPE_STEP * wide).ceil();
+    let gathered = |steps: f64| {
+        let mut rows = vec![0.0f64; y.len() + 2 * room as usize + 2];
+        for (across, down, v) in &inked {
+            let at = down + room - steps * SLOPE_STEP * across;
+            let (row, part) = (at.max(0.0) as usize, at.max(0.0).fract());
+            for (row, share) in [(row, 1.0 - part), (row + 1, part)] {
+                if let Some(sum) = rows.get_mut(row) {
+                    *sum += share * v;
+                }
+            }
+        }
+        rows.iter().map(|sum| sum * sum).sum::<f64>()
+    };
+    let level = gathered(0.0);
+    let steps = (-STEEPEST as i32..=STEEPEST as i32).map(f64::from);
+    let best = steps.map(|steps| (steps, gathered(steps))).max_by(|a, b| a.1.total_cmp(&b.1));
+    let slope = best.filter(|(_, sharp)| *sharp > CLEARLY * level).map_or(0.0, |(steps, _)| steps * SLOPE_STEP);
+    // The box is as much higher than the line as this climbs. In a few letters their shapes alone may seem to climb.
+    if wide < 3.0 * (high - slope.abs() * wide) { 0.0 } else { slope }
+}
+
+/// The slopes tried: this many steps either way.
+const STEEPEST: f64 = 20.0;
+const SLOPE_STEP: f64 = 0.01;
+/// How much better than level a slope has to gather the ink.
+const CLEARLY: f64 = 1.1;
+
+/// A phrase's words by row, with their boxes in pixels.
+type BoxedRow = Vec<(String, [f64; 4], bool)>;
+
+/// The share of a word's box its ink fills when it has no letters to be told apart: a blot, a bar
+/// over the word. The boldest print leaves far more paper in and between its letters.
+const SOLID: f64 = 0.85;
+
+/// The share of the box that is ink.
+fn filled(ink: &Field, at: [f64; 4]) -> f64 {
+    let pixels = |from: f64, to: f64| from.round() as i64..to.round() as i64;
+    let (x, y) = (pixels(at[0], at[2]), pixels(at[1], at[3]));
+    let area = (x.end - x.start).max(1) * (y.end - y.start).max(1);
+    let inked = y.flat_map(|y| x.clone().map(move |x| (x, y))).filter(|(x, y)| ink.at(*x, *y) > 0.5).count();
+    inked as f64 / area as f64
+}
+
+/// Measure the ink of a row's words. `None` when a word has none, or is nothing but ink.
+fn measure(ink: &Field, row: &BoxedRow) -> Option<(Vec<Word>, f64, f64)> {
+    let clamp = |v: f64, max: usize| v.clamp(0.0, max as f64) as usize;
+    let top = row.iter().map(|w| w.1[1]).fold(f64::MAX, f64::min);
+    let bottom = row.iter().map(|w| w.1[3]).fold(f64::MIN, f64::max);
+    let height = bottom - top;
+    let rows = clamp((top - 0.5 * height).floor(), ink.h)..clamp((bottom + 0.5 * height).ceil(), ink.h);
+    let mut words = Vec::with_capacity(row.len());
+    for (i, (text, at, joined)) in row.iter().enumerate() {
+        let before = i.checked_sub(1).and_then(|i| row.get(i)).map_or(at[0] - 0.6 * height, |w| 0.5 * (w.1[2] + at[0]).min(2.0 * at[0]));
+        let after = row.get(i + 1).map_or(at[2] + 0.6 * height, |w| 0.5 * (w.1[0] + at[2]).max(2.0 * at[2]));
+        let columns = clamp(before.floor(), ink.w)..clamp(after.ceil(), ink.w);
+        if columns.is_empty() {
+            return None;
+        }
+        let start = columns.start as f64;
+        let (left, right) = extent(&profile(ink, columns, rows.clone(), true))?;
+        words.push(Word { chars: text.chars().collect(), left: start + left, right: start + right, joined: *joined });
+    }
+    let all = clamp(words.first()?.left - 1.0, ink.w)..clamp(words.last()?.right + 1.0, ink.w);
+    let (top, bottom) = extent(&profile(ink, all, rows.clone(), false))?;
+    let (top, bottom) = (rows.start as f64 + top, rows.start as f64 + bottom);
+    let solid = |w: &Word| w.chars.len() > 1 && filled(ink, [w.left, top, w.right, bottom]) > SOLID;
+    (!words.iter().any(solid)).then_some((words, top, bottom))
+}
+
+impl ScanText {
+    /// Read the scan under invisible paragraph `block` of `page`. `None` when the paragraph isn't
+    /// text over a scan, or its letters can't be made out.
+    pub fn read(cos: &halopdf_cos::Document, info: &PageInfo, page: usize, block: usize) -> Option<ScanText> {
+        let rows = halopdf_edit::text::ocr_words(cos, page, block).ok()??;
+        let chars: usize = rows.iter().flatten().map(|w| w.text.chars().count()).sum();
+        if rows.is_empty() || rows.len() > MAX_ROWS || chars > MAX_CHARS {
+            return None;
+        }
+        let all = rows.iter().flatten().map(|w| w.rect).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+        let mut scale = scan_scale(cos, page, all);
+        let view = view_box(info, all);
+        // As the page is shown, the text has to run across.
+        let upright = rows.iter().flatten().all(|w| {
+            let at = |p: [f64; 2]| info.user_to_view_f64(p[0], p[1]);
+            let (a, b) = (at([0.0, 0.0]), at(w.direction));
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            dx > 0.0 && dy.abs() < MAX_SLOPE * dx
+        });
+        if !upright || !view.iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let line = rows.iter().flatten().map(|w| view_box(info, w.rect)).map(|b| b[3] - b[1]).fold(0.0, f64::max);
+        let (width, height) = (f64::from(info.width), f64::from(info.height));
+        let (top, bottom) = ((view[1] - 2.2 * line).max(0.0), (view[3] + 2.2 * line).min(height));
+        // The rest of the page to the right is there for the text to grow into.
+        let left = (view[0] - 3.5 * line).max(0.0);
+        let pixels = (width - left) * (bottom - top) * scale * scale;
+        if pixels > MAX_PIXELS {
+            scale *= (MAX_PIXELS / pixels).sqrt();
+        }
+        let whole = |v: f64, max: f64| v.clamp(0.0, max.max(0.0)) as u32;
+        let (page_w, page_h) = ((width * scale).round(), (height * scale).round());
+        let (x0, y0) = (whole((left * scale).floor(), page_w), whole((top * scale).floor(), page_h));
+        let (x1, y1) = (whole(page_w, page_w), whole((bottom * scale).ceil(), page_h));
+        if x1 <= x0 || y1 <= y0 {
+            return None;
+        }
+        let tile = Tile { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+        let shot = PageRenderer::new(bare_page(cos, page)?, RenderConfig { hide_comments: true, ..RenderConfig::default() }).render(RenderRequest {
+            page,
+            scale: scale as f32,
+            tile: Some(tile),
+            ..Default::default()
+        });
+        if shot.error.is_some() || shot.width == 0 {
+            return None;
+        }
+        let px = shot.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]].map(|c| f32::from(c) / 255.0)).collect();
+        let picture = Picture { w: shot.width as usize, h: shot.height as usize, px };
+        let corner = [i64::from(x0), i64::from(y0)];
+        let boxed = rows
+            .iter()
+            .map(|row| {
+                let place = |w: &halopdf_edit::text::OcrWord| {
+                    let b = view_box(info, w.rect);
+                    let (x, y) = (corner[0] as f64, corner[1] as f64);
+                    (w.text.clone(), [b[0] * scale - x, b[1] * scale - y, b[2] * scale - x, b[3] * scale - y], w.joined)
+                };
+                row.iter().map(place).collect()
+            })
+            .collect::<Vec<BoxedRow>>();
+        Self::of_picture(info.clone(), scale, corner, picture, &boxed)
+    }
+
+    fn of_picture(info: PageInfo, scale: f64, corner: [i64; 2], page: Picture, boxed: &[BoxedRow]) -> Option<ScanText> {
+        let mut own = vec![false; page.px.len()];
+        let mut clean = page.clone();
+        let mut rows = Vec::with_capacity(boxed.len());
+        let mut like: Option<Fit> = None;
+        for row in boxed {
+            let bound = |k: usize, f: fn(f64, f64) -> f64, from: f64| row.iter().map(|w| w.1[k]).fold(from, f);
+            let line = [bound(0, f64::min, f64::MAX), bound(1, f64::min, f64::MAX), bound(2, f64::max, f64::MIN), bound(3, f64::max, f64::MIN)];
+            // Each row comes off what the rows before it left.
+            let lifted = lift(&clean, line.map(|v| v as f32))?;
+            // The boxes of recognized words are level even where the page was scanned askew.
+            if slope(&lifted.ink, line).abs() > MAX_SLOPE {
+                return None;
+            }
+            let (words, top, bottom) = measure(&lifted.ink, row)?;
+            let ink = Line { ink: &lifted.ink, words: &words, top, bottom };
+            let fitted = fit::fit(&ink, like.as_ref());
+            let set = match fitted {
+                Some(fit) if fit.score >= GOOD => {
+                    let row = by_face(&lifted, &words, &fit);
+                    like = Some(fit);
+                    row
+                }
+                other => by_reading(&clean, &lifted, &ink, line, other.as_ref())?,
+            };
+            own.iter_mut().zip(&lifted.own).for_each(|(a, b)| *a |= b);
+            clean.px = lifted.clean;
+            rows.push(set);
+        }
+        Some(ScanText { info, scale, corner, page, clean, own, rows })
+    }
+
+    /// Set `draft` over the scan. `None` when a letter in it is neither in the scan nor in any
+    /// typeface at hand.
+    pub fn compose(&self, draft: &str) -> Option<SetText> {
+        if draft.chars().count() > MAX_CHARS {
+            return None;
+        }
+        let rows = self.assign(draft);
+        if rows.len() > MAX_ROWS {
+            return None;
+        }
+        let mut taken = vec![[0.0f32; 3]; self.clean.px.len()];
+        let mut changed = self.own.clone();
+        let mut out = SetText {
+            patch: ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] },
+            rect: [0.0; 4],
+            words: Vec::new(),
+            chars: Vec::new(),
+            rows: Vec::new(),
+        };
+        for (index, range) in rows.iter().enumerate() {
+            self.set_row(index, draft, range.clone(), &mut out, &mut |x, y, amount| {
+                let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else { return };
+                if x < self.clean.w
+                    && let Some(slot) = taken.get_mut(y * self.clean.w + x)
+                {
+                    *slot = [slot[0] + amount[0], slot[1] + amount[1], slot[2] + amount[2]];
+                    if amount.iter().any(|v| v.abs() > 0.5 / 255.0)
+                        && let Some(c) = changed.get_mut(y * self.clean.w + x)
+                    {
+                        *c = true;
+                    }
+                }
+            })?;
+        }
+        (out.patch, out.rect) = self.patch(&taken, &changed)?;
+        Some(out)
+    }
+
+    /// The draft's rows, as byte ranges. A draft without line breaks keeps the phrase's rows: each
+    /// new word goes on the row of the word before it.
+    fn assign(&self, draft: &str) -> Vec<Range<usize>> {
+        let mut rows = Vec::new();
+        let mut start = 0;
+        for (i, c) in draft.char_indices().filter(|(_, c)| *c == '\n') {
+            rows.push(start..i);
+            start = i + c.len_utf8();
+        }
+        rows.push(start..draft.len());
+        if rows.len() > 1 || self.rows.len() < 2 {
+            return rows;
+        }
+        // One long line: break it where the phrase's rows began.
+        let mut old = Vec::new();
+        let mut row_of = Vec::new();
+        for (i, row) in self.rows.iter().enumerate() {
+            if i > 0 {
+                old.push(' ');
+                row_of.push(i - 1);
+            }
+            old.extend(row.chars.iter().map(|o| o.c));
+            row_of.extend(std::iter::repeat_n(i, row.chars.len()));
+        }
+        let new: Vec<char> = draft.chars().collect();
+        let stays = kept(&old, &new);
+        rows.clear();
+        rows.push(0..draft.len());
+        let mut current = 0;
+        let mut word_start = 0;
+        for ((at, c), stay) in draft.char_indices().zip(&stays) {
+            if c == ' ' {
+                word_start = at + 1;
+                continue;
+            }
+            let Some(row) = stay.and_then(|i| row_of.get(i)) else { continue };
+            if *row > current && word_start > 0 {
+                for _ in current..*row {
+                    if let Some(last) = rows.last_mut() {
+                        let end = last.end;
+                        last.end = word_start.saturating_sub(1).max(last.start);
+                        rows.push(word_start..end);
+                    }
+                }
+                current = *row;
+            }
+        }
+        rows
+    }
+
+    /// Row `index` of the phrase, or where a row after its last one goes.
+    fn row(&self, index: usize) -> Option<(&Row, f64, &[Old])> {
+        if let Some(row) = self.rows.get(index) {
+            return Some((row, row.base, &row.chars));
+        }
+        let last = self.rows.last()?;
+        let pitch = match self.rows.len().checked_sub(2).and_then(|i| self.rows.get(i)) {
+            Some(before) if last.base - before.base > 0.5 * last.em.down => last.base - before.base,
+            _ => 1.25 * last.em.down,
+        };
+        Some((last, last.base + pitch * (index + 1 - self.rows.len()) as f64, &[]))
+    }
+
+    fn set_row(&self, index: usize, draft: &str, range: Range<usize>, out: &mut SetText, put: &mut dyn FnMut(i64, i64, [f32; 3])) -> Option<()> {
+        let (row, base, old) = self.row(index)?;
+        let text = draft.get(range.clone())?;
+        let new: Vec<char> = text.chars().collect();
+        let was: Vec<char> = old.iter().map(|o| o.c).collect();
+        let stays = kept(&was, &new);
+        let first = old.first().or_else(|| self.rows.last().and_then(|r| r.chars.first())).map_or(0.0, |o| o.pen[0]);
+        let mut pen = first;
+        // How far the letters kept last were moved, when the next old one goes on from them.
+        let mut run: Option<(usize, i64)> = None;
+        let mut line = Placed { chars: Vec::new(), base, first, start: range.start, apart: Vec::new() };
+        for (i, c) in new.iter().enumerate() {
+            let same = stays.get(i).copied().flatten().and_then(|k| Some((k, old.get(k)?)));
+            let goes_on = same.is_some_and(|(k, _)| run.is_some_and(|(last, _)| last + 1 == k));
+            let joins_next = same.is_some_and(|(k, _)| stays.get(i + 1).copied().flatten() == Some(k + 1));
+            let next_width = |k: usize| old.get(k + 1).map(|next| next.pen[0] - old[k].pen[0]);
+            if let Some((k, was)) = same
+                && (goes_on || joins_next || (pen - was.pen[0]).abs() < MAX_SLIP)
+            {
+                let moved = match run {
+                    Some((_, moved)) if goes_on => moved,
+                    _ => (pen - was.pen[0]).round() as i64,
+                };
+                pen = was.pen[0] + moved as f64;
+                if let Some(letter) = &was.letter {
+                    copy(letter, moved, 0, [1.0; 3], put);
+                }
+                if was.apart {
+                    line.apart.push(i);
+                }
+                let wide = next_width(k).unwrap_or_else(|| self.advance(row, *c));
+                line.chars.push([pen, pen + wide]);
+                pen += wide;
+                run = Some((k, moved));
+                continue;
+            }
+            run = None;
+            if !c.is_whitespace() {
+                self.new_letter(row, *c, [pen, nearby_base(old, pen, base)], put)?;
+            }
+            let wide = self.advance(row, *c);
+            line.chars.push([pen, pen + wide]);
+            pen += wide;
+        }
+        self.report(row, text, &line, out);
+        Some(())
+    }
+
+    /// How far `c` moves the pen in `row`.
+    fn advance(&self, row: &Row, c: char) -> f64 {
+        if c == ' ' {
+            return row.space;
+        }
+        if let Some(wide) = row.width_of(c) {
+            return wide;
+        }
+        let own = || row.chars.iter().zip(row.chars.iter().skip(1)).find(|(a, _)| a.c == c).map(|(a, b)| b.pen[0] - a.pen[0]);
+        if let Some(glyph) = row.face.as_ref().and_then(|f| f.glyph(c)) {
+            let drawn = glyph.width * row.em_of(c).across + row.tracking;
+            return if row.sure { drawn } else { own().unwrap_or(drawn) };
+        }
+        // As wide as the scan's own, or an average letter.
+        let own = own();
+        own.unwrap_or(if is_cjk(c) { row.em.across } else { 0.55 * row.em.across })
+    }
+
+    /// Put a letter that isn't kept where it was: a copy of one in the phrase, or drawn.
+    fn new_letter(&self, row: &Row, c: char, at: [f64; 2], put: &mut dyn FnMut(i64, i64, [f32; 3])) -> Option<()> {
+        let glyph = row.face.as_ref().and_then(|f| f.glyph(c));
+        let slip = |l: &Letter| {
+            let off = |k: usize| (at[k] - l.pen[k]) - (at[k] - l.pen[k]).round();
+            off(0).abs().max(off(1).abs())
+        };
+        let here = row.colour_at(at[0]);
+        let place = |letter: &Letter, put: &mut dyn FnMut(i64, i64, [f32; 3])| {
+            // As dark as its new neighbours, not as where it was.
+            let tint = match letter.tone.colour() {
+                Some(there) => [0, 1, 2].map(|c| if there[c].abs() > 0.05 { (here[c] / there[c]).clamp(0.6, 1.6) } else { 1.0 }),
+                None => [1.0; 3],
+            };
+            copy(letter, (at[0] - letter.pen[0]).round() as i64, (at[1] - letter.pen[1]).round() as i64, tint, put);
+        };
+        // A row in another size lends no letters.
+        let alike = |r: &&Row| (r.em.down / row.em.down - 1.0).abs() < 0.03 && r.colour.iter().zip(&row.colour).all(|(a, b)| (a - b).abs() < 0.08);
+        let copies = self
+            .rows
+            .iter()
+            .filter(alike)
+            .flat_map(|r| &r.chars)
+            .filter_map(|o| o.letter.as_ref())
+            .filter(|l| l.c == c && (l.clean || glyph.is_none()));
+        let best = copies.min_by(|a, b| slip(a).total_cmp(&slip(b)));
+        if let Some(letter) = best
+            && (slip(letter) <= MAX_SLIP.max(0.02 * row.em.across) || glyph.is_none() || row.foreign())
+        {
+            place(letter, put);
+            return Some(());
+        }
+        if let Some(letter) = row.lent.iter().filter(|l| l.c == c).min_by(|a, b| slip(a).total_cmp(&slip(b))) {
+            place(letter, put);
+            return Some(());
+        }
+        let glyph = faces::thickened(glyph.as_ref()?, row.weight);
+        for (channel, colour) in here.into_iter().enumerate() {
+            let drawn = row.lens.stamp(channel, &glyph, row.em_of(c), at);
+            for (y, line) in drawn.ink.v.chunks(drawn.ink.w.max(1)).enumerate() {
+                for (x, v) in line.iter().enumerate().filter(|(_, v)| **v > 0.0) {
+                    let mut amount = [0.0; 3];
+                    amount[channel] = colour * v;
+                    put(drawn.x + x as i64, drawn.y + y as i64, amount);
+                }
+            }
+        }
+        Some(())
+    }
+
+    /// Note where a set row's characters and words are.
+    fn report(&self, row: &Row, text: &str, line: &Placed, out: &mut SetText) {
+        let (base, start, index) = (line.base, line.start, out.rows.len());
+        let view = |x: f64, y: f64| [(x + self.corner[0] as f64) / self.scale, (y + self.corner[1] as f64) / self.scale];
+        let (top, bottom) = (base - 0.93 * row.em.down, base + 0.24 * row.em.down);
+        let edge = view(line.first, top);
+        out.rows.push([edge[1], view(0.0, bottom)[1], edge[0]]);
+        for ((i, c), [x0, x1]) in text.char_indices().zip(&line.chars) {
+            let (a, b) = (view(*x0, top), view(*x1, bottom));
+            out.chars.push(SetChar { range: start + i..start + i + c.len_utf8(), row: index, rect: [a[0], a[1], b[0], b[1]] });
+        }
+        // The words, where their ink starts and ends, and whether a space comes before them.
+        let mut words: Vec<(String, [f64; 2], bool)> = Vec::new();
+        let (mut open, mut spaced) = (false, false);
+        for (i, (c, [x0, x1])) in text.chars().zip(&line.chars).enumerate() {
+            if c.is_whitespace() {
+                (open, spaced) = (false, true);
+                continue;
+            }
+            // The letter's ink, no further than its advance: an "f" that leans into the space after it
+            // would leave the words too close to tell apart.
+            let ink = row.face.as_ref().and_then(|f| f.glyph(c)).filter(|g| !g.contours.is_empty());
+            let (l, r) = ink.map_or((*x0, *x1), |g| (x0.max(x0 + g.bbox[0] * row.em.across), x1.min(x0 + g.bbox[2] * row.em.across)));
+            match words.last_mut() {
+                // Two words the text runs together are still two on the page.
+                Some((text, [_, right], _)) if open && !line.apart.contains(&i) => {
+                    text.push(c);
+                    *right = right.max(r);
+                }
+                _ => {
+                    words.push((c.to_string(), [l, r], std::mem::take(&mut spaced)));
+                    open = true;
+                }
+            }
+        }
+        // A space is read back as one when the words are far enough apart, which the letters of a face
+        // that is only like the row's may not leave them.
+        for k in 1..words.len() {
+            let [before, after] = [words[k - 1].1, words[k].1];
+            let short = 0.5 * (SPACE * row.em.down - (after[0] - before[1]));
+            if words[k].2 && short > 0.0 {
+                let half = |[l, r]: [f64; 2]| 0.5 * (r - l).max(0.0);
+                words[k - 1].1[1] -= short.min(half(before));
+                words[k].1[0] += short.min(half(after));
+            }
+        }
+        for (text, [x0, x1], _) in words {
+            // The box around its ink, which is what a text layer places a word by.
+            let latin = text.chars().all(|c| u32::from(c) < 0x250);
+            let (high, low) = if latin { halopdf_ocr::ink_extent(&text) } else { (0.8, -0.2) };
+            let at = |x: f64, up: f64| {
+                let [x, y] = view(x, base - up * row.em.down);
+                self.info.view_to_user_f64(x, y)
+            };
+            let (origin, right, top) = (at(x0, low), at(x1, low), at(x0, high));
+            let across = [right[0] - origin[0], right[1] - origin[1]];
+            let up = [top[0] - origin[0], top[1] - origin[1]];
+            out.words.push(PlacedWord { text, origin, across, up, confidence: None, source: "edit".into() });
+        }
+    }
+
+    /// The changed part of the page as a picture, and its box in view space.
+    fn patch(&self, taken: &[[f32; 3]], changed: &[bool]) -> Option<(ScanPatch, [f64; 4])> {
+        let (w, h) = (self.clean.w, self.clean.h);
+        let mut b = [w, h, 0, 0];
+        for i in changed.iter().enumerate().filter(|(_, c)| **c).map(|(i, _)| i) {
+            let (x, y) = (i % w, i / w);
+            b = [b[0].min(x), b[1].min(y), b[2].max(x + 1), b[3].max(y + 1)];
+        }
+        if b[2] <= b[0] || b[3] <= b[1] {
+            return None;
+        }
+        // One pixel of the page around it, so nothing at its edge differs from the page.
+        let b = [b[0].saturating_sub(1), b[1].saturating_sub(1), (b[2] + 1).min(w), (b[3] + 1).min(h)];
+        let mut rgb = Vec::with_capacity((b[2] - b[0]) * (b[3] - b[1]) * 3);
+        for y in b[1]..b[3] {
+            for i in (b[0]..b[2]).map(|x| y * w + x) {
+                let from = if changed[i] { &self.clean } else { &self.page };
+                let (paper, ink) = (from.px[i], if changed[i] { taken[i] } else { [0.0; 3] });
+                rgb.extend([0, 1, 2].map(|c: usize| ((paper[c] - ink[c]).clamp(0.0, 1.0) * 255.0).round() as u8));
+            }
+        }
+        let view = |x: usize, y: usize| [(x as i64 + self.corner[0]) as f64 / self.scale, (y as i64 + self.corner[1]) as f64 / self.scale];
+        let (tl, br) = (view(b[0], b[1]), view(b[2], b[3]));
+        let user = |x: f64, y: f64| self.info.view_to_user_f64(x, y);
+        let (origin, right, top) = (user(tl[0], br[1]), user(br[0], br[1]), user(tl[0], tl[1]));
+        let matrix = [right[0] - origin[0], right[1] - origin[1], top[0] - origin[0], top[1] - origin[1], origin[0], origin[1]];
+        let patch = ScanPatch { width: (b[2] - b[0]) as u32, height: (b[3] - b[1]) as u32, rgb: rgb.into(), matrix };
+        Some((patch, [tl[0], tl[1], br[0], br[1]]))
+    }
+}
+
+/// Where a row's characters start and end across.
+struct Placed {
+    chars: Vec<[f64; 2]>,
+    base: f64,
+    /// Where the row starts across, and in the draft.
+    first: f64,
+    start: usize,
+    /// Which characters start a word of the scan without a space before them.
+    apart: Vec<usize>,
+}
+
+/// The baseline of the letter nearest `x`: a scanned line isn't perfectly level.
+fn nearby_base(old: &[Old], x: f64, base: f64) -> f64 {
+    let near = old.iter().filter(|o| o.letter.is_some()).min_by(|a, b| (a.pen[0] - x).abs().total_cmp(&(b.pen[0] - x).abs()));
+    near.map_or(base, |o| o.pen[1])
+}
+
+fn copy(letter: &Letter, dx: i64, dy: i64, tint: [f32; 3], put: &mut dyn FnMut(i64, i64, [f32; 3])) {
+    for (y, line) in letter.taken.chunks(letter.w.max(1)).enumerate() {
+        for (x, v) in line.iter().enumerate().filter(|(_, v)| **v != [0.0; 3]) {
+            put(letter.x + dx + x as i64, letter.y + dy + y as i64, [v[0] * tint[0], v[1] * tint[1], v[2] * tint[2]]);
+        }
+    }
+}
+
+/// Note each letter's own colour, where `ink` is stronger than `from`. `all` is what the whole row's
+/// ink takes: where letters meet, a letter's own share says nothing of the colour.
+fn tone(chars: &mut [Old], ink: &[Field; 3], all: &[[f32; 3]], from: f32) {
+    for letter in chars.iter_mut().filter_map(|o| o.letter.as_mut()) {
+        let mut tone = Tone::default();
+        for (i, _) in letter.taken.iter().enumerate().filter(|(_, t)| **t != [0.0; 3]) {
+            let (x, y) = (letter.x + (i % letter.w.max(1)) as i64, letter.y + (i / letter.w.max(1)) as i64);
+            let v = [0, 1, 2].map(|c: usize| ink[c].at(x, y));
+            let at = usize::try_from(y * ink[0].w as i64 + x).ok();
+            if v.iter().any(|v| *v > from)
+                && let Some(taken) = at.and_then(|at| all.get(at))
+            {
+                tone.note(*taken, v);
+            }
+        }
+        letter.tone = tone;
+    }
+}
+
+impl Row {
+    /// The colour ink has at `x`: that of the letters around it, the nearest the most.
+    fn colour_at(&self, x: f64) -> [f32; 3] {
+        let reach = 4.0 * self.em.across.max(1.0);
+        let mut near = Tone::default();
+        for letter in self.chars.iter().filter_map(|o| o.letter.as_ref()) {
+            near.add(letter.tone, (-0.5 * ((letter.pen[0] - x) / reach).powi(2)).exp());
+        }
+        near.colour().unwrap_or(self.colour)
+    }
+}
+
+/// Cut a row's ink into letters: `share` says how much of a pixel's ink is each letter's, given
+/// the letters of the pixel's word. Columns between words go to the nearer one.
+fn cut(lifted: &pixels::Lifted, words: &[Word], pens: &[Vec<[f64; 2]>], share: &dyn Fn(usize, i64, i64) -> Vec<(usize, f32)>) -> Vec<Vec<Letter>> {
+    let w = lifted.ink.w.max(1);
+    let mut out = Vec::with_capacity(words.len());
+    for (index, (word, pens)) in words.iter().zip(pens).enumerate() {
+        let start = index.checked_sub(1).and_then(|i| words.get(i)).map_or(0.0, |b| 0.5 * (b.right + word.left)).round().max(0.0) as usize;
+        let end = words.get(index + 1).map_or(w as f64, |n| 0.5 * (word.right + n.left)).round().clamp(0.0, w as f64) as usize;
+        let mut cells: Vec<Vec<(i64, i64, [f32; 3])>> = vec![Vec::new(); word.chars.len()];
+        for (y, row) in lifted.taken.chunks(w).enumerate() {
+            for (x, taken) in row.iter().enumerate().take(end).skip(start).filter(|(_, t)| **t != [0.0; 3]) {
+                for (k, part) in share(index, x as i64, y as i64) {
+                    if let Some(cell) = cells.get_mut(k).filter(|_| part > 0.004) {
+                        cell.push((x as i64, y as i64, taken.map(|v| v * part)));
+                    }
+                }
+            }
+        }
+        let letters = word.chars.iter().zip(cells).zip(pens).map(|((c, cell), pen)| {
+            let b =
+                cell.iter().fold([i64::MAX, i64::MAX, i64::MIN, i64::MIN], |b, (x, y, _)| [b[0].min(*x), b[1].min(*y), b[2].max(*x), b[3].max(*y)]);
+            if cell.is_empty() {
+                return Letter { c: *c, x: 0, y: 0, w: 0, taken: Vec::new(), pen: *pen, tone: Tone::default(), clean: true };
+            }
+            let (width, height) = ((b[2] - b[0] + 1) as usize, (b[3] - b[1] + 1) as usize);
+            let mut taken = vec![[0.0; 3]; width * height];
+            for (x, y, v) in cell {
+                taken[(y - b[1]) as usize * width + (x - b[0]) as usize] = v;
+            }
+            Letter { c: *c, x: b[0], y: b[1], w: width, taken, pen: *pen, tone: Tone::default(), clean: true }
+        });
+        out.push(letters.collect());
+    }
+    out
+}
+
+/// A row's letters in reading order, with the spaces between its words.
+fn in_order(words: &[Word], letters: Vec<Vec<Letter>>, advance: impl Fn(&Letter) -> f64) -> Vec<Old> {
+    let mut out: Vec<Old> = Vec::new();
+    for (word, own) in letters.into_iter().zip(words) {
+        if !own.joined
+            && let Some(last) = out.last().and_then(|o| o.letter.as_ref())
+        {
+            out.push(Old { c: ' ', pen: [last.pen[0] + advance(last), last.pen[1]], letter: None, apart: false });
+        }
+        out.extend(word.into_iter().enumerate().map(|(i, l)| Old { c: l.c, pen: l.pen, letter: Some(l), apart: own.joined && i == 0 }));
+    }
+    out
+}
+
+fn middle(mut values: Vec<f64>) -> Option<f64> {
+    values.sort_by(f64::total_cmp);
+    values.get(values.len() / 2).copied()
+}
+
+/// The usual space in a row, else `ordinary`.
+fn usual_space(chars: &[Old], ordinary: f64) -> f64 {
+    let gaps = chars.iter().zip(chars.iter().skip(1)).filter(|(a, _)| a.c == ' ').map(|(a, b)| b.pen[0] - a.pen[0]);
+    middle(gaps.filter(|g| *g > 0.4 * ordinary && *g < 3.0 * ordinary).collect()).unwrap_or(ordinary)
+}
+
+/// The most of a letter's ink that may be a neighbour's for the letter to be copied elsewhere.
+const MAX_STRANGE: f64 = 0.03;
+
+/// How much of `letter`'s ink isn't surely its own: ink its face has none at, and ink it shares.
+fn strange(letter: &Letter, stamp: &faces::Stamp, part: impl Fn(i64, i64) -> f32) -> f64 {
+    let (mut all, mut not) = (0.0, 0.0);
+    for (i, taken) in letter.taken.iter().enumerate().filter(|(_, t)| **t != [0.0; 3]) {
+        let (x, y) = (letter.x + (i % letter.w.max(1)) as i64, letter.y + (i / letter.w.max(1)) as i64);
+        let amount = f64::from(taken.iter().map(|v| v.abs()).sum::<f32>());
+        all += amount;
+        if stamp.ink.at(x - stamp.x, y - stamp.y) < 0.01 || part(x, y) < 0.7 {
+            not += amount;
+        }
+    }
+    if all > 0.0 { not / all } else { 0.0 }
+}
+
+/// A row whose typeface was found: each letter's ink is what the typeface says is its.
+fn by_face(lifted: &pixels::Lifted, words: &[Word], fit: &Fit) -> Row {
+    let (w, h) = (lifted.ink.w, lifted.ink.h);
+    let glyph = |c: char| fit.face.glyph(c).map(|g| faces::thickened(&g, fit.weight));
+    // A little softer than the scan, so the faint edges are shared out too.
+    let soft = fit.sigma.map(|s| s + 0.5);
+    let stamps: Vec<Vec<faces::Stamp>> = words
+        .iter()
+        .zip(&fit.pens)
+        .map(|(word, pens)| {
+            word.chars.iter().zip(pens).map(|(c, pen)| glyph(*c).map_or_else(Default::default, |g| stamp(&g, fit.em, *pen, soft))).collect()
+        })
+        .collect();
+    let share = |word: usize, x: i64, y: i64| -> Vec<(usize, f32)> {
+        let Some(stamps) = stamps.get(word) else { return Vec::new() };
+        let parts: Vec<(usize, f32)> = stamps.iter().enumerate().map(|(k, s)| (k, s.ink.at(x - s.x, y - s.y))).filter(|(_, v)| *v > 1e-4).collect();
+        let sum: f32 = parts.iter().map(|(_, v)| v).sum();
+        if sum > 0.01 {
+            return parts.into_iter().map(|(k, v)| (k, v / sum)).collect();
+        }
+        let away = |s: &faces::Stamp| (s.x - x).max(x - (s.x + s.ink.w as i64 - 1)).max(0);
+        stamps.iter().enumerate().filter(|(_, s)| s.ink.w > 0).min_by_key(|(_, s)| away(s)).map(|(k, _)| vec![(k, 1.0)]).unwrap_or_default()
+    };
+    let mut letters = cut(lifted, words, &fit.pens, &share);
+    for ((letters, stamps), index) in letters.iter_mut().zip(&stamps).zip(0..) {
+        for (k, (letter, stamp)) in letters.iter_mut().zip(stamps).enumerate() {
+            letter.clean =
+                strange(letter, stamp, |x, y| share(index, x, y).iter().find(|(i, _)| *i == k).map_or(0.0, |(_, part)| *part)) < MAX_STRANGE;
+        }
+    }
+    // The colour that, times the drawn ink, comes closest to the scan's.
+    let mut lens = fit::lens(&lifted.taken, (w, h), words, fit);
+    let drawn = [0, 1, 2].map(|channel: usize| {
+        let mut drawn = Field::new(w, h);
+        for (c, pen) in words.iter().zip(&fit.pens).flat_map(|(word, pens)| word.chars.iter().zip(pens)) {
+            let Some(g) = glyph(*c) else { continue };
+            let s = lens.stamp(channel, &g, fit.em, *pen);
+            for (y, line) in s.ink.v.chunks(s.ink.w.max(1)).enumerate() {
+                line.iter().enumerate().for_each(|(x, v)| drawn.add(s.x + x as i64, s.y + y as i64, *v));
+            }
+        }
+        drawn
+    });
+    let mut whole = Tone::default();
+    for (i, taken) in lifted.taken.iter().enumerate() {
+        whole.note(*taken, [0, 1, 2].map(|c: usize| drawn[c].v[i]));
+    }
+    let mut colour = whole.colour().unwrap_or_default();
+    // A face that is only like the row's looks most like it when it is blurred too much: how soft
+    // the ink is, how dark and how thick has to come from the ink itself.
+    let blur = pixels::blur_of(&lifted.ink);
+    let cuts = if fit.score < CLOSE { alone(&letters, &lifted.ink) } else { Vec::new() };
+    let guise = fit::guise(&fit.face, &cuts, fit.em, blur);
+    if let Some(guise) = &guise {
+        lens = Lens { blur: [[guise.blur; 2]; 3], curve: [1.0; 3], ..lens };
+        colour = solid(lifted);
+    }
+    let advance = |l: &Letter| glyph(l.c).map_or(0.0, |g| g.width) * fit.em.across;
+    let chars = in_order(words, letters, advance);
+    let space = usual_space(&chars, glyph(' ').map_or(0.27, |g| g.width) * fit.em.across);
+    let mut chars = chars;
+    if guise.is_some() {
+        tone(&mut chars, &[0, 1, 2].map(|_: usize| lifted.ink.clone()), &lifted.taken, 0.8);
+    } else {
+        tone(&mut chars, &drawn, &lifted.taken, 0.0);
+    }
+    let base = middle(chars.iter().map(|o| o.pen[1]).collect()).unwrap_or_default();
+    let weight = guise.as_ref().map_or(fit.weight, |g| g.weight);
+    Row {
+        chars,
+        em: fit.em,
+        guise,
+        lens,
+        weight,
+        face: Some(fit.face.clone()),
+        colour,
+        sure: true,
+        base,
+        space,
+        tracking: 0.0,
+        lent: Vec::new(),
+        widths: Widths::default(),
+    }
+    .spaced()
+    .measured()
+}
+
+/// How many of a row's characters the recognition model has to read alike.
+const MIN_READ: f64 = 0.7;
+
+/// A row in a typeface nobody here has: the text recognition model says where each character is,
+/// and the row is cut between them. `None` when the model doesn't read the row's text there.
+fn by_reading(page: &Picture, lifted: &pixels::Lifted, line: &Line, at: [f64; 4], near: Option<&Fit>) -> Option<Row> {
+    let boxes = read_chars(page, at)?;
+    let text: Vec<char> = line.words.iter().flat_map(|w| w.chars.iter().copied()).collect();
+    let read: Vec<char> = boxes.iter().map(|b| b.0).collect();
+    let same = kept(&read, &text);
+    if (same.iter().flatten().count() as f64) < MIN_READ * text.len() as f64 {
+        return None;
+    }
+    let columns = profile(line.ink, 0..line.ink.w, 0..line.ink.h, true);
+    let amount: Vec<f32> = (0..line.ink.w).map(|x| (0..line.ink.h).map(|y| line.ink.at(x as i64, y as i64)).sum()).collect();
+    // The em, from how tall the text's letters are.
+    let (high, low) = if text.iter().any(|c| is_cjk(*c)) { (0.86, -0.08) } else { halopdf_ocr::ink_extent(&text.iter().collect::<String>()) };
+    let down = (line.bottom - line.top) / (high - low);
+    let em = near.map_or(Em { across: down, down }, |f| f.em);
+    let base = near.and_then(|f| f.pens.first()?.first()).map_or(line.bottom + low * down, |p| p[1]);
+    let mut done = 0;
+    let mut cuts: Vec<Vec<f64>> = Vec::with_capacity(line.words.len());
+    for word in line.words {
+        let centre = |k: usize| same.get(done + k).copied().flatten().and_then(|i| boxes.get(i)).map(|(_, b)| f64::from(0.5 * (b[0] + b[2])));
+        let n = word.chars.len();
+        let typical = (word.right - word.left) / n.max(1) as f64;
+        let mut own = vec![word.left];
+        for k in 1..n {
+            let guess = match (centre(k - 1), centre(k)) {
+                (Some(a), Some(b)) => 0.5 * (a + b),
+                (Some(a), None) => a + 0.5 * typical,
+                (None, Some(b)) => b - 0.5 * typical,
+                (None, None) => word.left + k as f64 * typical,
+            };
+            // The thinnest ink near there is where one letter ends.
+            let from = (guess - 0.35 * typical).max(own.last().copied().unwrap_or_default() + 1.0);
+            let to = (guess + 0.35 * typical).min(word.right);
+            let cost = |x: usize| f64::from(amount.get(x).copied().unwrap_or(0.0)) + 0.4 * ((x as f64 + 0.5 - guess) / typical.max(1.0)).abs();
+            let best = (from.max(0.0) as usize..=to.max(0.0) as usize).min_by(|a, b| cost(*a).total_cmp(&cost(*b)));
+            own.push(best.map_or(guess, |x| x as f64 + 0.5));
+        }
+        done += n;
+        cuts.push(own);
+    }
+    let share = |word: usize, x: i64, _: i64| -> Vec<(usize, f32)> {
+        let Some(cuts) = cuts.get(word) else { return Vec::new() };
+        let k = cuts.iter().skip(1).filter(|c| x as f64 + 0.5 > **c).count();
+        vec![(k, 1.0)]
+    };
+    let face = near.map(|f| f.face.clone());
+    // A letter's origin is left of its ink by its face's side bearing, or by a usual one.
+    let bearing = |c: char| face.as_ref().and_then(|f| f.glyph(c)).map_or(0.06, |g| g.bbox[0]) * em.across;
+    let pens: Vec<Vec<[f64; 2]>> = line
+        .words
+        .iter()
+        .zip(&cuts)
+        .map(|(word, cuts)| {
+            let ends = cuts.iter().skip(1).copied().chain([word.right]);
+            let ink = cuts.iter().zip(ends).map(|(from, to)| {
+                let inside = from.max(0.0) as usize..(to.max(0.0) as usize).min(columns.len());
+                inside.clone().find(|x| columns.get(*x).is_some_and(|v| *v > 0.25)).map_or(*from, |x| x as f64)
+            });
+            word.chars.iter().zip(ink).map(|(c, x)| [x - bearing(*c), base]).collect()
+        })
+        .collect();
+    let mut letters = cut(lifted, line.words, &pens, &share);
+    let blur = pixels::blur_of(line.ink);
+    let cuts = alone(&letters, line.ink);
+    let guise = face.as_ref().and_then(|face| fit::guise(face, &cuts, em, blur));
+    let base = guise.as_ref().map_or(base, |g| g.base);
+    if let (Some(face), Some(guise)) = (&face, &guise) {
+        for letter in letters.iter_mut().flatten() {
+            // The same ink, with its origin where a letter of the size found has it.
+            let bearing = face.glyph(letter.c).map_or(0.06, |g| g.bbox[0]);
+            letter.pen = [letter.pen[0] + bearing * (em.across - guise.em(letter.c).across), base];
+        }
+    }
+    let colour = solid(lifted);
+    let advance = |l: &Letter| face.as_ref().and_then(|f| f.glyph(l.c)).map_or(0.55, |g| g.width) * em.across;
+    let mut chars = in_order(line.words, letters, advance);
+    let ink = [0, 1, 2].map(|_: usize| lifted.ink.clone());
+    tone(&mut chars, &ink, &lifted.taken, 0.8);
+    let space = usual_space(&chars, 0.27 * em.across);
+    Some(
+        Row {
+            chars,
+            em,
+            lens: Lens::plain([guise.as_ref().map_or(blur, |g| g.blur); 2]),
+            weight: guise.as_ref().map(|g| g.weight).or(near.map(|f| f.weight)).unwrap_or_default(),
+            guise,
+            face,
+            colour,
+            sure: false,
+            base,
+            space,
+            tracking: 0.0,
+            lent: Vec::new(),
+            widths: Widths::default(),
+        }
+        .spaced()
+        .measured(),
+    )
+}
+
+/// What the strongest of a line's ink takes from the paper.
+fn solid(lifted: &pixels::Lifted) -> [f32; 3] {
+    let strongest = lifted
+        .taken
+        .iter()
+        .zip(&lifted.ink.v)
+        .filter(|(_, v)| **v > 0.8)
+        .fold(([0.0f32; 3], 0.0f32), |(s, n), (t, _)| ([s[0] + t[0], s[1] + t[1], s[2] + t[2]], n + 1.0));
+    strongest.0.map(|v| v / strongest.1.max(1.0))
+}
+
+/// Each letter's ink by itself, with a little room around it.
+fn alone(letters: &[Vec<Letter>], ink: &Field) -> Vec<Cut> {
+    const ROOM: i64 = 4;
+    let cut = |l: &Letter| {
+        let mut own = Field::new(l.w + 2 * ROOM as usize, l.taken.len() / l.w.max(1) + 2 * ROOM as usize);
+        for (i, _) in l.taken.iter().enumerate().filter(|(_, t)| **t != [0.0; 3]) {
+            let (x, y) = ((i % l.w.max(1)) as i64, (i / l.w.max(1)) as i64);
+            own.add(x + ROOM, y + ROOM, ink.at(l.x + x, l.y + y));
+        }
+        Cut { c: l.c, ink: own, y: (l.y - ROOM) as f64 }
+    };
+    letters.iter().flatten().filter(|l| !l.taken.is_empty()).map(cut).collect()
+}
+
+/// Where the recognition model sees each character of the line in `at` (pixels of `page`).
+fn read_chars(page: &Picture, at: [f64; 4]) -> Option<Vec<(char, [f32; 4])>> {
+    let engine = crate::ocr::recognizers(&crate::ocr::OcrSettings { engine: crate::ocr::EngineChoice::Ocrs, ..Default::default() }).ok()?;
+    let rgba = page.px.iter().flat_map(|p| [p[0], p[1], p[2], 1.0].map(|v| (v * 255.0).round() as u8)).collect();
+    let image = halopdf_ocr::OcrImage::new(page.w as u32, page.h as u32, rgba).ok()?;
+    let read = crate::guard(|| engine.primary.char_boxes(&image, at.map(|v| v as f32))).ok()??;
+    Some(read.into_iter().filter(|(c, _)| !c.is_whitespace()).collect())
+}
+
+#[cfg(test)]
+#[path = "scan_text/tests.rs"]
+mod tests;

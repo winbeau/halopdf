@@ -4956,13 +4956,12 @@ fn image_right_click_context_menu_items_and_actions() {
     h.run_steps(4);
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
-    // With the OCR models installed, Edit first reads a picture that fills its page: one undo step of its own, which
-    // lands when the recognition is done. Wait for it, so that the steps below are the ones this test makes.
+    // Edit first reads a picture that fills its page. This one has no words, so that leaves no step to undo.
+    support::need_models();
     let id = h.state().views[0].id;
-    if halopdf_engine::ocr::available() {
-        support::wait_until(&mut h, "the scanned page is read", |app| app.session.get(id).is_some_and(|d| d.can_undo() == Some("Recognize text")));
-    }
+    support::wait_until(&mut h, "the page is looked at", |app| app.ocr_run.is_none());
     let read = h.state().session.get(id).unwrap().can_undo().map(str::to_owned);
+    assert_eq!(read, None, "nothing was recognized");
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let c = r.center();
     // Select image

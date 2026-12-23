@@ -79,6 +79,25 @@ fn editing_an_ocr_word_covers_the_scan_and_shows_the_new_text() {
     assert!(ink * 100 > px.len() * 3, "the new text shows in the scan's ink colour: {ink} of {}", px.len());
 }
 
+/// Recognized Chinese is kept in a font whose letters are empty, as it never shows. New text that this font has every
+/// letter of, here from another line of the page, is still drawn in one that has shapes.
+#[test]
+fn new_chinese_text_over_a_scan_shows_even_when_the_page_has_its_letters() {
+    let word = |text: &str, x: f64, y: f64| PlacedWord {
+        text: text.into(),
+        origin: [x, y],
+        across: [60.0, 0.0],
+        up: [0.0, 20.0],
+        confidence: None,
+        source: "ocrs".into(),
+    };
+    let (mut s, id) = scanned_with(vec![word("二等奖", 40.0, 40.0), word("赵一鸣", 40.0, 5.0)]);
+    let block = texts(&s, id).iter().position(|t| t == "二等奖").unwrap();
+    edit_block(&mut s, id, block, "一等奖");
+    assert!(texts(&s, id).iter().any(|t| t == "一等奖"), "{:?}", texts(&s, id));
+    assert_edit_shows(&s, id, "typed over the scan");
+}
+
 #[test]
 fn an_explicit_colour_is_kept_for_the_new_text() {
     let (mut s, id) = scanned();

@@ -32,6 +32,14 @@ const SQUARE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 
 static TWO_TONE: AppIcons = AppIcons::new("office-look-test", None, &[("office-look-blue", RING), ("office-look-warm", RING)])
     .with_fills(&[("office-look-blue", IconTone::Fill, SQUARE), ("office-look-warm", IconTone::Warm, SQUARE)]);
 
+/// The same square nearly black, and nearly white for a dark theme.
+const DARK_SQUARE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#222"/></svg>"##;
+const LIGHT_SQUARE: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" fill="#eee"/></svg>"##;
+
+/// An icon drawn in its own colours, with a drawing for each theme.
+static COLOURED: AppIcons =
+    AppIcons::new("office-look-coloured", None, &[("office-look-own", DARK_SQUARE)]).with_dark(&[("office-look-own", LIGHT_SQUARE)]).in_colour();
+
 /// A component bench under HaloPDF's root values in `mode`: `body` draws into the central panel each pass.
 struct Bench<S> {
     mode: ModeChoice,
@@ -57,6 +65,7 @@ impl<S> eframe::App for Bench<S> {
 
 fn bench<S: 'static>(mode: ModeChoice, state: S, body: fn(&mut Ui, &mut S)) -> Harness<'static, Bench<S>> {
     register_app_icons(&TWO_TONE);
+    register_app_icons(&COLOURED);
     let mut h = Harness::builder().with_size(egui::vec2(640.0, 420.0)).with_pixels_per_point(2.0).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         Bench { mode, state, body }
@@ -171,6 +180,25 @@ fn two_tone_icons_fill_in_the_theme_s_tone_and_in_the_disabled_fill_while_disabl
         assert!(near(shown_blue, blue), "{mode:?}: the fill reads icon.fill, got {shown_blue:?}");
         assert!(near(shown_warm, warm), "{mode:?}: the warm fill reads icon.fill_warm, got {shown_warm:?}");
         assert!(near(shown_off, off), "{mode:?}: a disabled icon's fill reads icon.fill_disabled, got {shown_off:?}");
+    }
+}
+
+#[test]
+fn a_disabled_icon_in_its_own_colours_shows_under_either_theme() {
+    let _gpu = crate::gpu();
+    for (mode, enabled) in [(ModeChoice::Light, Color32::from_gray(0x22)), (ModeChoice::Dark, Color32::from_gray(0xee))] {
+        let mut h = bench(mode, (), |ui, _| {
+            ui.horizontal(|ui| {
+                Icon::new(IconSpec::svg(IconId::new("office-look-own"))).label("Own").show(ui);
+                Icon::new(IconSpec::svg(IconId::new("office-look-own"))).label("Own off").enabled(false).show(ui);
+            });
+        });
+        let image = h.render().expect("the bench renders");
+        let (shown, off) = (middle(&mut h, &image, "Own"), middle(&mut h, &image, "Own off"));
+        let around = pixel(&image, h.get_by_label("Own off").rect().right_bottom() + egui::vec2(40.0, 40.0));
+        assert!(near(shown, enabled), "{mode:?}: enabled, it has the theme's own drawing, got {shown:?}");
+        assert!(off.r().abs_diff(around.r()) > 40, "{mode:?}: disabled, it still shows: {off:?} on {around:?}");
+        assert!(!near(off, shown), "{mode:?}: in the disabled ink, not as drawn: {off:?}");
     }
 }
 

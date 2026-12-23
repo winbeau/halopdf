@@ -191,10 +191,6 @@ struct ScanToRead {
     generation: u64,
 }
 
-/// Files to recognize, by name, and the settings they were chosen with.
-#[cfg(target_arch = "wasm32")]
-pub type WaitingFiles = (Vec<(String, Vec<u8>)>, OcrSettings);
-
 pub struct OcrRun {
     pub doc: DocId,
     /// Pages done and total, and the cancel request the job reads between pages.
@@ -209,13 +205,6 @@ pub struct OcrRun {
     /// The dialog promised an editable document: the result goes to the OCR Verify screen
     /// (whose Accept produces the editable document), not to an invisible layer.
     pub editable: bool,
-    /// The web build reads the pages in Web Workers, pumped by [`HaloPdfApp::poll_ocr`].
-    #[cfg(target_arch = "wasm32")]
-    pub web: Option<crate::ocr_web::Pages>,
-    /// What the web workers read, kept until [`HaloPdfApp::poll_ocr`] takes it (an automatic run
-    /// holds it back while Read mode or a dialog is up).
-    #[cfg(target_arch = "wasm32")]
-    pub web_result: Option<Result<Vec<OcrPage>, String>>,
 }
 
 /// What an Edit-started run needs to know to refuse a result that no longer fits its document.
@@ -246,7 +235,6 @@ const DPI_CHOICES: [u32; 4] = [600, 300, 150, 72];
 const CHOOSE_FOLDER: &str = "output_folder.choose";
 
 /// The folder pick for the searchable copies of a multiple-file run and for the dialog's Output folder.
-#[cfg(not(target_arch = "wasm32"))]
 fn output_folder_request() -> craft::host::PickRequest {
     craft::host::PickRequest::folder("ocr").title(tl!("Choose a folder for the searchable files").to_string())
 }
@@ -452,26 +440,12 @@ fn recognize_dialog(fields: &mut DialogFields, count: usize, current: usize) -> 
         }),
     ];
 
-    // The web build has no model files: it downloads the models the first time they're needed.
-    #[cfg(target_arch = "wasm32")]
-    let download_notice =
-        (engine != EngineChoice::Tesseract && halopdf_engine::ocr::engine_unavailable_reason(EngineChoice::Ocrs).is_some()).then(|| {
-            match crate::ocr_web::state() {
-                crate::ocr_web::State::Failed(e) => crate::i18n::fmt(tl!("Couldn't download the text recognition models: {e}"), &[("e", &e)]),
-                _ => tl!("Downloading the text recognition models…").to_string(),
-            }
-        });
-    #[cfg(not(target_arch = "wasm32"))]
-    let download_notice: Option<String> = None;
-
     let mut dialog = ParamDialog::new("ocr.recognize", tl!("Recognize Text"), params)
         .ok_label(Label::from(tl!("Recognize text")))
         .ok_enabled(reason.is_none())
         .values(Bind::bound(fields));
-    if let Some(note) = download_notice.or_else(|| reason.clone()) {
-        dialog = dialog.footer_note(Label::from(note));
-    }
     if let Some(why) = reason {
+        dialog = dialog.footer_note(Label::from(why.clone()));
         dialog = dialog.ok_reason(Label::from(why));
     }
     dialog
@@ -509,18 +483,7 @@ impl HaloPdfApp {
     pub(crate) fn recognize_text_pass(&mut self, ctx: &egui::Context) {
         keep_asking_while_probing(ctx);
         let dialog_id = craft::ui::dialog::dialog_id("ocr.recognize");
-        #[cfg(target_arch = "wasm32")]
-        if let Some(open) = self.dialogs.get_by_id::<HostedParamDialog>(dialog_id) {
-            let engine = EngineChoice::parse(open.fields().text("engine").unwrap_or_default());
-            if engine != EngineChoice::Tesseract
-                && halopdf_engine::ocr::engine_unavailable_reason(EngineChoice::Ocrs).is_some()
-                && crate::ocr_web::state() == crate::ocr_web::State::NotStarted
-            {
-                crate::ocr_web::start(self.wake.clone());
-            }
-        }
         // The Output folder row's Choose… asks for a folder; the answer fills the row.
-        #[cfg(not(target_arch = "wasm32"))]
         if self.dialogs.get_mut_by_id::<HostedParamDialog>(dialog_id).and_then(|d| d.take_action()).is_some_and(|action| action == CHOOSE_FOLDER) {
             self.pick_first(output_folder_request(), None, |app, _, dir| {
                 if let Some(dialog) = app.dialogs.get_mut_by_id::<HostedParamDialog>(craft::ui::dialog::dialog_id("ocr.recognize")) {
@@ -543,10 +506,6 @@ impl HaloPdfApp {
         let Some((vi, id)) = self.active_ids() else { return Ok(()) };
         if let Some(why) = self.ocr_start_refusal(id) {
             return Err(why);
-        }
-        #[cfg(target_arch = "wasm32")]
-        if self.web_models_missing(self.ocr_draft.engine) {
-            return Err(tl!("Downloading the text recognition models…").to_string());
         }
         let d = &self.ocr_draft;
         let pages: Vec<usize> = match d.pages {
@@ -585,21 +544,14 @@ impl HaloPdfApp {
         self.start_ocr_pages(ctx, scan.doc, &[scan.page], settings, true);
     }
 
-    /// Edit found a scan but no engine can read it. The page is set aside until one can (rather
-    /// than judged again every frame), and the web build starts downloading the models, as
-    /// Recognize Text does. After a failed download it doesn't try again by itself: Recognize
-    /// Text does, and the page is read once the models are in.
+    /// Edit found a scan but no engine can read it. The page is set aside until one can, rather
+    /// than judged again every frame.
     fn await_ocr_models(&mut self, scan: &ScanToRead) {
         self.views[scan.view].auto_ocr_awaiting_models.insert(scan.page, scan.generation);
-        #[cfg(target_arch = "wasm32")]
-        if crate::ocr_web::state() == crate::ocr_web::State::NotStarted {
-            crate::ocr_web::start(self.wake.clone());
-            self.notify(tl!("Downloading the text recognition models…"));
-        }
     }
 
     /// The OCR models have just loaded: the scans Edit set aside for want of them may be read.
-    /// Only the web build loads them while running.
+    /// Nothing loads them while the app runs yet: the model package will (docs/refactor/16-fonts-models.md).
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     pub(crate) fn ocr_models_loaded(&mut self) {
         for view in &mut self.views {
@@ -666,19 +618,11 @@ impl HaloPdfApp {
         let editable = settings.output_mode == OutputMode::EditableText;
         let count = Arc::new(JobCount::default());
         count.set(0, job.pages.len());
-        #[cfg(target_arch = "wasm32")]
-        {
-            let web = Some(crate::ocr_web::Pages::new(job.steps()));
-            self.ocr_run = Some(OcrRun { doc: id, count, guard, automatic: auto, editable, web, web_result: None });
-            self.poll_ocr(ctx);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.run_ocr_job(ctx, id, job, settings, count, guard, auto, editable);
     }
 
     /// Reads the pages on the host's job queue. A cancel keeps the pages read so far, so the
     /// result is delivered either way.
-    #[cfg(not(target_arch = "wasm32"))]
     #[allow(clippy::too_many_arguments)]
     fn run_ocr_job(
         &mut self,
@@ -721,32 +665,22 @@ impl HaloPdfApp {
         // The settings showing now, not when the folder arrives. A remembered folder (the last
         // batch's pick, persisted with the preferences) is reused; otherwise the user is asked.
         let settings = self.ocr_draft.settings();
-        #[cfg(not(target_arch = "wasm32"))]
         match self.ocr_draft.output_folder.clone() {
             Some(d) => self.ocr_files_into(ctx, files, settings, d.into()),
             None => {
                 self.pick_first(output_folder_request(), None, move |app, ctx, dir| app.ocr_files_into(ctx, files, settings, dir));
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        self.ocr_files_into(ctx, files, settings);
     }
 
     /// [`Self::ocr_files`] once the folder for the searchable files is known.
-    fn ocr_files_into(
-        &mut self,
-        ctx: &egui::Context,
-        files: Vec<(String, Vec<u8>)>,
-        settings: OcrSettings,
-        #[cfg(not(target_arch = "wasm32"))] dir: std::path::PathBuf,
-    ) {
+    fn ocr_files_into(&mut self, ctx: &egui::Context, files: Vec<(String, Vec<u8>)>, settings: OcrSettings, dir: std::path::PathBuf) {
         // Another batch may have started while the folder picker was open.
         if self.ocr_batch_running() {
             self.notify_tr("Text recognition is already running");
             return;
         }
         // The folder is remembered (the next batch reuses it; the dialog's Clear un-remembers).
-        #[cfg(not(target_arch = "wasm32"))]
         {
             self.ocr_draft.output_folder = Some(dir.to_string_lossy().into_owned());
         }
@@ -762,7 +696,6 @@ impl HaloPdfApp {
         }
         // Collision pre-flight: a searchable copy never silently overwrites. Every target is
         // checked before the first page is read; a collision stops the batch here.
-        #[cfg(not(target_arch = "wasm32"))]
         {
             let hits: Vec<String> = files
                 .iter()
@@ -780,63 +713,15 @@ impl HaloPdfApp {
                 return;
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            // The files wait for the models rather than having to be chosen again.
-            if self.web_models_missing(settings.engine) {
-                self.ocr_web_waiting = Some((files, settings));
-                return;
-            }
-            self.start_web_batch(files, settings);
-            self.poll_ocr(ctx);
-        }
-        #[cfg(not(target_arch = "wasm32"))]
         self.run_ocr_files(ctx, files, settings, dir);
     }
 
-    /// Whether Recognize Text in Multiple Files is running (on the web, or waiting for the
-    /// models to download).
+    /// Whether Recognize Text in Multiple Files is running.
     fn ocr_batch_running(&self) -> bool {
-        #[cfg(target_arch = "wasm32")]
-        if self.ocr_web_waiting.is_some() {
-            return true;
-        }
         self.ocr_batch.is_some()
     }
 
-    /// The web build: read the files in Web Workers (advanced by [`Self::poll_ocr`]).
-    #[cfg(target_arch = "wasm32")]
-    fn start_web_batch(&mut self, files: Vec<(String, Vec<u8>)>, settings: OcrSettings) {
-        let count = Arc::new(JobCount::default());
-        count.set(0, files.len());
-        self.ocr_web_batch = Some(crate::ocr_web::Batch::new(files, settings));
-        self.ocr_batch = Some(count);
-    }
-
-    /// The web build: start the files that waited for the models once they are loaded, or give
-    /// them up with the reason when the download failed.
-    #[cfg(target_arch = "wasm32")]
-    fn start_waiting_web_batch(&mut self) {
-        let Some((_, settings)) = &self.ocr_web_waiting else { return };
-        if halopdf_engine::ocr::engine_unavailable_reason(settings.engine).is_none() {
-            if let Some((files, settings)) = self.ocr_web_waiting.take() {
-                self.start_web_batch(files, settings);
-            }
-            return;
-        }
-        match crate::ocr_web::state() {
-            crate::ocr_web::State::Loading => {}
-            crate::ocr_web::State::Failed(e) => {
-                self.ocr_web_waiting = None;
-                self.notify(failed(&e));
-            }
-            // Not loading and not loaded (nothing has started the download): start it.
-            crate::ocr_web::State::NotStarted => crate::ocr_web::start(self.wake.clone()),
-        }
-    }
-
     /// Recognize text in the files on the host's job queue.
-    #[cfg(not(target_arch = "wasm32"))]
     fn run_ocr_files(&mut self, ctx: &egui::Context, files: Vec<(String, Vec<u8>)>, settings: OcrSettings, dir: std::path::PathBuf) {
         // The engines are built (and named if they cannot be) before anything starts.
         let recognizers = match halopdf_engine::ocr::recognizers(&settings) {
@@ -884,72 +769,8 @@ impl HaloPdfApp {
         }
     }
 
-    /// The web build downloads the models the first time they're needed: while `engine` can't
-    /// run for want of them, start (or retry) the download, say so and return `true`.
-    #[cfg(target_arch = "wasm32")]
-    pub(crate) fn web_models_missing(&mut self, engine: EngineChoice) -> bool {
-        if halopdf_engine::ocr::engine_unavailable_reason(engine).is_none() {
-            return false;
-        }
-        if crate::ocr_web::state() != crate::ocr_web::State::Loading {
-            crate::ocr_web::start(self.wake.clone());
-        }
-        self.notify(tl!("Downloading the text recognition models…"));
-        true
-    }
-
-    /// The web build: advance the pages being read in Web Workers.
-    #[cfg(target_arch = "wasm32")]
-    fn pump_web_ocr(&mut self, ctx: &egui::Context) {
-        self.start_waiting_web_batch();
-        if self.views.iter().any(|v| !v.auto_ocr_awaiting_models.is_empty())
-            && halopdf_engine::ocr::engine_unavailable_reason(EngineChoice::Ocrs).is_none()
-        {
-            self.ocr_models_loaded();
-        }
-        let mut busy = false;
-        if let Some(run) = self.ocr_run.as_mut()
-            && let Some(pages) = run.web.as_mut()
-        {
-            busy = true;
-            let found = pages.pump(run.count.cancelled(), ctx);
-            run.count.set(pages.done(), pages.total());
-            if let Some(found) = found {
-                run.web_result = Some(Ok(found));
-                run.web = None;
-            }
-        }
-        let mut summary = None;
-        if let Some(batch) = self.ocr_web_batch.as_mut() {
-            busy = true;
-            let count = self.ocr_batch.clone();
-            let finished = batch.pump(count.as_ref().is_some_and(|c| c.cancelled()), self.host.files(), ctx);
-            if let Some(count) = &count {
-                let (_, total) = count.read();
-                count.set(batch.done(), total);
-            }
-            if finished {
-                summary = Some(batch_summary(batch.ok, batch.words, batch.skipped, &batch.failed, &batch.notes, batch.not_run));
-            }
-        }
-        if let Some(message) = summary {
-            self.ocr_web_batch = None;
-            self.ocr_batch = None;
-            notices::end_progress(self, ProgressKey::Ocr);
-            self.notify(message);
-        }
-        if busy {
-            // The workers answer between frames: keep looking.
-            ctx.request_repaint_after(std::time::Duration::from_millis(200));
-        } else {
-            crate::ocr_web::close_idle_workers(ctx);
-        }
-    }
-
     /// Show progress; apply the result once the job is done.
     pub(crate) fn poll_ocr(&mut self, ctx: &egui::Context) {
-        #[cfg(target_arch = "wasm32")]
-        self.pump_web_ocr(ctx);
         self.poll_ocr_batch();
         self.poll_ocr_run(ctx);
     }
@@ -957,7 +778,6 @@ impl HaloPdfApp {
     /// Posts progress on Recognize Text in Multiple Files while it moves, and its summary once the
     /// job has delivered it.
     fn poll_ocr_batch(&mut self) {
-        #[cfg(not(target_arch = "wasm32"))]
         if let Some(finished) = self.ocr_batches.try_recv() {
             self.ocr_batch = None;
             notices::end_progress(self, ProgressKey::Ocr);
@@ -984,9 +804,6 @@ impl HaloPdfApp {
         if automatic && (self.mode == crate::Mode::Read || self.modal_open()) {
             return;
         }
-        #[cfg(target_arch = "wasm32")]
-        let finished = self.ocr_run.as_mut().and_then(|r| r.web_result.take());
-        #[cfg(not(target_arch = "wasm32"))]
         let finished = self.ocr_runs.try_recv().map(|f| f.result);
         let Some(result) = finished else {
             if !automatic && let Some((done, total)) = count.take_change() {
@@ -1097,7 +914,6 @@ fn ocr_fraction(done: usize, total: usize) -> f32 {
 /// own bucket and `write` is never called for it. A cancel (`count`'s) is asked for between
 /// files: the file in flight finishes, the rest are counted as not run. Each file's start is
 /// recorded in `count` and wakes the app through `wake`.
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn run_batch_files(
     files: Vec<(String, Vec<u8>)>,
     settings: OcrSettings,
@@ -1174,7 +990,6 @@ fn failed(e: &str) -> String {
 
 /// `recognize`, with a panic in it (a damaged model, a page the recognizer can't take) turned into
 /// the run's error: the run has to end either way, or it refuses every later one (#3919).
-#[cfg(not(target_arch = "wasm32"))]
 fn recognize_guarded<T>(recognize: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
     halopdf_engine::guard(recognize).unwrap_or_else(|panic| Err(failed(&panic)))
 }
@@ -1519,6 +1334,22 @@ mod tests {
         let mut explicit = OcrDraft::default();
         explicit.apply_pref(&serde_json::json!({ "engine": "auto", "strategy": "primary" }));
         assert_eq!((explicit.engine, explicit.strategy), (EngineChoice::Auto, MergeStrategy::PrimaryOnly));
+    }
+
+    /// Settings of a version whose built-in engine was another one and read only English still say the same, and every
+    /// language the engine of now reads is kept.
+    #[test]
+    fn settings_saved_with_the_engine_before_are_read() {
+        let mut d = OcrDraft { engine: EngineChoice::Auto, ..OcrDraft::default() };
+        d.apply_pref(&serde_json::json!({ "engine": "ocrs", "language": "en", "strategy": "primary", "deskew": true }));
+        assert_eq!((d.engine, d.language.as_str(), d.deskew), (EngineChoice::Ocrs, "en", true));
+        for (code, _) in LANGUAGES {
+            let saved = OcrDraft { language: (*code).to_string(), ..OcrDraft::default() }.to_pref();
+            let mut read = OcrDraft::default();
+            read.apply_pref(&saved);
+            assert_eq!((read.language.as_str(), read.engine), (*code, EngineChoice::Ocrs));
+        }
+        assert_eq!(LANGUAGES.iter().map(|(code, _)| *code).collect::<Vec<_>>(), ["en", "zh", "ja"]);
     }
 
     /// Two inputs of one file name (from different folders, or differing only in case) would

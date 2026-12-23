@@ -354,6 +354,13 @@ pub fn ribbon_tab<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_
         .unwrap_or_else(|| panic!("the ribbon has no tab {label:?}"))
 }
 
+/// Fails without the models of the built-in text recognition, which the test needs.
+pub fn need_models() {
+    use halopdf_engine::ocr::{EngineChoice, engine_unavailable_reason};
+    let why = engine_unavailable_reason(EngineChoice::Ocrs);
+    assert_eq!(why, None, "the recognition models belong in assets/models, or in the folder HALOPDF_MODELS names");
+}
+
 /// Whether `node` is on the ribbon: its tabs, or their card, which is as high as a large button with its two lines. A
 /// menu may open over the card.
 pub fn on_ribbon(h: &Harness<'_, HaloPdfApp>, node: &egui_kittest::Node<'_>) -> bool {

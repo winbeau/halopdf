@@ -103,6 +103,31 @@ pub(crate) fn source_faces(cx: &impl FacesCx, doc: &halopdf_engine::Document, pa
     faces
 }
 
+/// How much smaller than `size` pixels the letters of a recognized phrase are drawn, so that they keep clear of each other
+/// in the width its words have. A box taller than its letters, as on a page scanned askew, gives them a size too large;
+/// applied, the text is as much narrower.
+fn narrowed(
+    ctx: &egui::Context,
+    block: &halopdf_engine::TextBlock,
+    lines: &[halopdf_engine::TextLine],
+    faces: &BTreeMap<String, FontRef>,
+    size: f32,
+    scale: f32,
+) -> f32 {
+    let (mut room, mut natural) = (0.0, 0.0);
+    for line in block.lines.iter().filter_map(|i| lines.get(*i)) {
+        let mut font = editor_font(&source_look(&line.base_font, line.size, line.color, line.bold, line.italic), size.clamp(1.0, 300.0));
+        if let Some(face) = faces.get(&line.font) {
+            font.family = face.family();
+        }
+        room += (line.rect[2] - line.rect[0]) as f32 * scale;
+        natural += ctx.fonts_mut(|f| f.layout_no_wrap(line.text.clone(), font, Color32::BLACK).size().x);
+    }
+    // A stand-in's letters are a little wider or narrower than the scan's anyway.
+    let share = room / natural.max(1e-3);
+    if share.is_finite() && share < 0.85 { share.max(0.2) } else { 1.0 }
+}
+
 pub(super) fn editor_job(
     ctx: &egui::Context,
     ed: &LineEditor,
@@ -134,6 +159,7 @@ pub(super) fn editor_job(
         // An OCR phrase is set in one size, as the engine redraws it: each word's own is a guess
         // from its box. Its words still keep their widths.
         let phrase = block.phrase_size();
+        let narrow = phrase.map_or(1.0, |size| narrowed(ctx, block, lines, faces, size as f32 * scale, scale));
         for (range, index) in block.edited_spans(text) {
             let Some(line) = lines.get(index) else { continue };
             let base = phrase.unwrap_or(line.size);
@@ -154,7 +180,7 @@ pub(super) fn editor_job(
             if ed.look.size != ed.look0.size {
                 look.size = ed.look.size;
             }
-            let mut font = editor_font(&look, (look.size as f32 * scale).clamp(1.0, 300.0));
+            let mut font = editor_font(&look, (look.size as f32 * scale * narrow).clamp(1.0, 300.0));
             let original_face =
                 ed.look.family == ed.look0.family && !ed.family_chosen && ed.look.bold == ed.look0.bold && ed.look.italic == ed.look0.italic;
             let source_face = faces.get(&line.font).filter(|_| original_face);

@@ -193,7 +193,10 @@ fn single(session: &PageSession, page: usize) -> Option<ObjectTarget> {
 fn leave_single(session: &mut PageSession) {
     session.content.selected = None;
     session.image_selection = None;
-    session.line_editor = None;
+    // A paragraph that waits for its scan to be read stays until its edit is applied.
+    if session.finish_when_read == super::edit_text_ui::Finish::No {
+        session.line_editor = None;
+    }
 }
 
 /// ⌘A in Edit a PDF: every object on the current page selected together, as Acrobat selects

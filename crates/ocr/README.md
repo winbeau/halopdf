@@ -19,10 +19,12 @@ let layer = visible_text_layer(&placed, &plan);          // visible text: the ed
 ```
 
 - **Engines behind one trait.** A [`Recognizer`] reports its `id`, whether it is `available`,
-  the languages it reads, and reads `Vec<Line>` from an image. Two exist: the pure-Rust
-  `OcrsRecognizer` (the `ocrs` crate, MIT/Apache-2.0, with its pre-trained models,
-  CC-BY-SA-4.0, fetched by `cargo xtask models`; found via `$HALOPDF_MODELS` or `models/`
-  beside the executable — see ATTRIBUTION.toml), and — off the web build —
+  the languages it reads, and reads `Vec<Line>` from an image. The built-in one is `PpOcr`:
+  PP-OCRv6 small (PaddlePaddle, Apache-2.0) run by rten, which reads Chinese, Japanese and the
+  Latin alphabet with accents and reports a confidence and a place for every character.
+  `cargo xtask models` fetches its three files; they are found via `$HALOPDF_MODELS` or `models/`
+  beside the executable, all in one folder, and only with the SHA-256 ATTRIBUTION.toml names.
+  There is also
   `tesseract::TesseractCli`, which drives an installed `tesseract` binary as an external
   process: never linked, bundled or downloaded. Implementations are shared across threads
   (`Send + Sync`); nothing spawns on wasm32.
@@ -41,14 +43,14 @@ let layer = visible_text_layer(&placed, &plan);          // visible text: the ed
 - **Confidence drives review.** One classifier (`band_for`) puts a word in the High
   (≥ 90), Medium (70–89) or Low (< 70) band — the review overlay's colours, the legend and the
   counts; the batch flag rule (`low_confidence`, default threshold 60) is deliberately a
-  separate threshold. The `ocrs` models report no confidence (its words carry `None`);
+  separate threshold. An engine may report no confidence (its words carry `None`);
   a reading whose confidence is unknown is treated as unknown, never as good.
 - **Two engines can be merged (ROVER).** Strategies: `PrimaryOnly` (the default), and two
   ensembles — `ConfidenceWeighted` (the secondary engine joins when the primary's mean
   confidence is under 70 or unknown; an empty primary keeps the fast path) and `RoverVote`
   (both engines always run). The merge lets every primary word adopt the best-overlapping
   unused secondary word at IoU ≥ 0.5; the higher confidence wins text, box and confidence (a
-  tie keeps the primary; against a primary word of unknown confidence — ocrs — the secondary
+  tie keeps the primary; against a primary word of unknown confidence the secondary
   wins only at 70 or more, `UNKNOWN_CONFIDENCE_BAR`), the survivor is named `"ROVER"`, and
   unclaimed secondary words are
   appended under their engine's name. A merge is capped at 100 M word-pair comparisons (over
@@ -97,8 +99,8 @@ or discards the result. Empty corrections remove words. Searchable acceptance is
 step; editable acceptance writes a separate file. `ocr_dictionary` reads or atomically
 updates the UI's per-language dictionary format through an explicitly root-confined path.
 
-Not yet: languages beyond the tested set (the `ocrs` models read only unaccented Latin; the
-Tesseract side is bounded by its allow-list and whatever its installed language packs cover),
+Not yet: languages beyond the tested set (the built-in models read Chinese, Japanese and
+Latin; the Tesseract side is bounded by its allow-list and whatever its installed language packs cover),
 OCR in the browser (the tesseract module is compiled out for wasm32), the deep scan-cleanup
 options (descreen, background removal, edge-shadow removal), and editable glyph coverage
 beyond the available attributed faces.

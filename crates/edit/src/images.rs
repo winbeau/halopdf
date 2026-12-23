@@ -2575,7 +2575,12 @@ pub(crate) fn selectable_images(
     Ok(page_images(doc, page)?
         .into_iter()
         .enumerate()
-        .filter(|(_, image)| !all.get(image.stream).and_then(|s| s.entry.as_ref()).is_some_and(|r| excluded.contains(&r)))
+        .filter(|(_, image)| {
+            let stream = all.get(image.stream);
+            // A changed piece of a scan is part of the scan.
+            let patch = stream.is_some_and(|s| crate::place::stream_tag(doc, &s.entry).as_deref() == Some(crate::text::PATCH_TAG));
+            !patch && !stream.and_then(|s| s.entry.as_ref()).is_some_and(|r| excluded.contains(&r))
+        })
         .collect())
 }
 

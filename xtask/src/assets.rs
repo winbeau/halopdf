@@ -32,7 +32,6 @@ pub const ALLOWED_LICENCES: &[&str] = &[
     "Unicode-3.0",
     "CC0-1.0",
     "CC-BY-4.0",
-    "CC-BY-SA-4.0",
     "LicenseRef-Public-Domain",
 ];
 
@@ -235,10 +234,11 @@ pub fn check(root: &Path, m: &Manifest, repo_files: &[String], lock: &BTreeSet<(
     let mut seen = BTreeSet::new();
     // Kinds that may never come from Adobe (clean-room.md): visual design, and UI translations
     // (which must be clean-room, never taken from a product's string tables).
-    let visual = |kind: &str| matches!(kind, "icon" | "image" | "font" | "logo" | "cursor" | "video" | "translation");
+    let visual = |kind: &str| matches!(kind, "icon" | "image" | "font" | "sample-font" | "logo" | "cursor" | "video" | "translation");
     // Typefaces under the SIL Open Font License are allowed whoever designed them (clean-room.md).
-    let ofl_font =
-        |kind: &str, licence: &str| kind == "font" && licence_ids(licence).next().is_some() && licence_ids(licence).all(|id| id == "OFL-1.1");
+    let ofl_font = |kind: &str, licence: &str| {
+        matches!(kind, "font" | "sample-font") && licence_ids(licence).next().is_some() && licence_ids(licence).all(|id| id == "OFL-1.1")
+    };
     let licence_ok = |what: &str, licence: &str, problems: &mut Vec<String>| {
         for id in licence_ids(licence) {
             if !ALLOWED_LICENCES.contains(&id) {
@@ -331,6 +331,17 @@ pub fn fetch_all(m: &Manifest, dir: &Path, kind: &str) -> Result<Vec<PathBuf>> {
     Ok(out)
 }
 
+/// Download (if needed) and verify the `[[fetched]]` entries of `files` into `dir`, without their
+/// licence texts: for what is used on this machine alone and never passed on.
+pub fn fetch_files(m: &Manifest, dir: &Path, files: &[&str]) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    for file in files {
+        let entry = m.fetched.iter().find(|f| f.file == *file).with_context(|| format!("{file} is not in ATTRIBUTION.toml"))?;
+        fetch_verified(&entry.url, &dir.join(file), &entry.sha256)?;
+    }
+    Ok(())
+}
+
 fn fetch_verified(url: &str, path: &Path, sha256: &str) -> Result<()> {
     if std::fs::read(path).is_ok_and(|b| sha256_hex(&b) == sha256) {
         return Ok(());
@@ -416,7 +427,7 @@ pub fn render_markdown(m: &Manifest) -> String {
         );
     }
     s.push_str(&format!(
-        "\n## Downloaded at build time ({})\n\nFonts are fetched by `cargo xtask demo-pdf` into `target/demo-fonts/`, OCR models by `cargo xtask models` into `assets/models/`; each is verified by SHA-256 and never committed.\n\n| File | Title | Author | Licence | Source | Used for |\n|---|---|---|---|---|---|\n",
+        "\n## Downloaded at build time ({})\n\nFonts are fetched by `cargo xtask demo-pdf` into `target/demo-fonts/`, those of the scan samples by `cargo xtask scan-quality` into `target/scan-fonts/`, OCR models by `cargo xtask models` into `assets/models/`; each is verified by SHA-256 and never committed.\n\n| File | Title | Author | Licence | Source | Used for |\n|---|---|---|---|---|---|\n",
         m.fetched.len()
     ));
     for f in &m.fetched {

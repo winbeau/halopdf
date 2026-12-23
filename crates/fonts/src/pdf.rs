@@ -651,6 +651,33 @@ fn type3_glyph_box(doc: &Document, font: &Dict, reads: &mut Reads<'_>) -> Option
     union.map(|u| (u, complete))
 }
 
+/// Whether every glyph of a Type 3 font is one description that draws nothing, as in a text layer that only gives the
+/// letters their places. A font whose glyphs are described apart is taken to draw them.
+fn type3_draws_nothing(doc: &Document, font: &Dict, reads: &mut Reads<'_>) -> bool {
+    let Some(procs) = dict(doc, font.get(b"CharProcs")) else { return false };
+    let mut glyphs = procs.iter().map(|(_, glyph)| glyph.as_ref());
+    let Some(Some(shared)) = glyphs.next() else { return false };
+    if !glyphs.all(|glyph| glyph == Some(shared)) {
+        return false;
+    }
+    let Object::Stream(glyph) = &*doc.resolve(&Object::Ref(shared)) else { return false };
+    reads.decode(glyph, MAX_TYPE3_GLYPH_BYTES).is_some_and(|data| only_sets_widths(&data))
+}
+
+/// Whether a glyph description ends with its `d0` or `d1`, which paints nothing.
+fn only_sets_widths(data: &[u8]) -> bool {
+    let mut lexer = halopdf_cos::Lexer::new(data, 0);
+    // The operator comes after two or six numbers.
+    for _ in 0..7 {
+        lexer.skip_ws();
+        if matches!(lexer.token(), b"d0" | b"d1") {
+            lexer.skip_ws();
+            return lexer.token().is_empty();
+        }
+    }
+    false
+}
+
 /// The glyph box `llx lly urx ury` of a glyph description that begins with `wx wy llx lly urx ury
 /// d1`; `None` for `d0` or anything else first.
 fn d1_box(data: &[u8]) -> Option<[f64; 4]> {
@@ -1077,6 +1104,12 @@ impl Metrics {
             Codes::Ranges(r) => r.last().map_or(2, |x| x.0.clamp(1, 4)),
         };
         m.unicode = unicode_map(doc, font, m.composite, &mut reads);
+        if !m.glyphless && font.name(b"Subtype") == Some(b"Type3") {
+            // Spaces are described so too, and draw all they should.
+            let codes = (m.first..=255).take(m.widths.len());
+            let letters = codes.filter_map(|code| m.unicode.text(code)).any(|text| !text.chars().all(char::is_whitespace));
+            m.glyphless = letters && type3_draws_nothing(doc, font, &mut reads);
+        }
         if m.std14.is_some() && !m.glyphless {
             embedded_widths(doc, font, &mut m, &mut reads);
         }

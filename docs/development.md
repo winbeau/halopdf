@@ -200,7 +200,13 @@ to 16 and directory entries to 32,768. Cyclic includes are skipped.
   glyphs used go into the file. The application asks for this as it starts
   (`halopdf_engine::use_installed_fonts`); tests and other callers don't, so what they write does not
   depend on the machine (see [editing existing text](editing-existing-text.md)).
-- `HALOPDF_SYSTEM_FONTS=0` turns all three off; `cargo xtask screenshots` sets it.
+- Editing the words of a scanned page (`crates/engine/src/scan_text.rs`) compares the scanned letters
+  with all the installed faces to find the one they were printed in. A letter the line already has is
+  copied from the scan; one it lacks is drawn in the matched face, blurred and coloured like the rest,
+  and saved as part of the page's picture. So pixels drawn with any installed font can be saved here,
+  but never the font or its outlines.
+- `HALOPDF_SYSTEM_FONTS=0` turns all four off, and leaves the editing of scanned pages only the bundled
+  faces; `cargo xtask screenshots` sets it.
 - `cargo xtask assets` fails when an asset file has no `ATTRIBUTION.toml` entry, an entry's hash is
   missing or wrong, a licence is not on the allowlist or its file is missing, or an image, icon or font
   names Adobe as author, except a font under OFL-1.1 alone. The Adobe non-visual data allowed is the

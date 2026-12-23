@@ -9,6 +9,7 @@ use crate::dialogs::missing_pages::Purpose;
 
 mod close;
 pub(crate) mod save;
+pub(crate) mod scan_wait;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use craft::dialogs::save::SaveTarget;
@@ -524,6 +525,9 @@ impl HaloPdfApp {
     /// stays open) while it holds text the standard fonts can't draw, or text that couldn't be
     /// applied: it is shown, never lost.
     pub(crate) fn close_text_editors(&mut self, ctx: &egui::Context, i: usize, id: halopdf_engine::DocId) -> bool {
+        if self.command_waits_for_scan(i) {
+            return false;
+        }
         let Some(view) = self.views.get_mut(i) else { return true };
         if let Some(c) = view.session.content.blocked() {
             view.session.content.hold_blocked();
@@ -577,6 +581,7 @@ impl HaloPdfApp {
     /// Apply any edit a view queued this frame (organize toolbar, keys).
     /// Returns false when a field refused the typing queued for it (see [`Self::apply_queued_edit`]).
     pub(crate) fn process_pending_edits(&mut self, ctx: &egui::Context) -> bool {
+        self.finish_read_paragraph(ctx);
         let Some(i) = self.active else { return true };
         // Split view: the other pane's tab can hold an edit too (its field committed when the
         // click that brought this pane forward took the focus). It goes in first, as it came first.
@@ -1046,6 +1051,9 @@ impl HaloPdfApp {
     /// click-away. Save does that first, so the typed text is in the file instead of being left
     /// open on the screen (#3496).
     fn commit_open_text_edits(&mut self, ctx: &egui::Context, i: usize, id: halopdf_engine::DocId) -> bool {
+        if self.command_waits_for_scan(i) {
+            return false;
+        }
         let Some(doc) = self.session.get(id) else { return true };
         let Some(view) = self.views.get_mut(i) else { return true };
         // Both are taken out of the view before either edit runs, so keep what is needed to put
@@ -1183,6 +1191,7 @@ fn content_page(edit: &Edit) -> Option<usize> {
         | Edit::DeleteObjects { page, .. }
         | Edit::EditTextLine { page, .. }
         | Edit::EditTextBlock { page, .. }
+        | Edit::RedrawScannedText { page, .. }
         | Edit::EditPageImage { page, .. }
         | Edit::AddText { page, .. }
         | Edit::AddImage { page, .. }

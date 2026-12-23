@@ -95,9 +95,10 @@ stage_models() {
   dest="$(cd "$dest" && pwd)"
   # Start from the models already fetched into assets/models (`cargo xtask models`), so a package
   # build needs no network once they are there; xtask checks each one's SHA-256 and fetches only
-  # what is missing or different.
+  # what is missing or different. Only the current ones: the folder may still hold older models,
+  # which aren't credited any more.
   if [[ -d "$ROOT/assets/models" ]]; then
-    cp "$ROOT"/assets/models/*.onnx "$ROOT"/assets/models/*.LICENCE.txt "$dest"/ 2>/dev/null || true
+    cp "$ROOT"/assets/models/ppocrv6-small-* "$dest"/ 2>/dev/null || true
   fi
   (cd "$ROOT" && cargo xtask models "$dest")
   rm -f "$dest"/*.part

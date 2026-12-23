@@ -161,12 +161,8 @@ use workflows::export_ui;
 use workflows::files;
 pub(crate) use workflows::job_count::JobCount;
 use workflows::js_dialogs;
-#[cfg(target_arch = "wasm32")]
-use workflows::ocr_route;
 use workflows::ocr_ui;
 use workflows::ocr_verify;
-#[cfg(target_arch = "wasm32")]
-use workflows::ocr_web;
 use workflows::optimize_ui;
 use workflows::print_paper;
 use workflows::print_ui;
@@ -325,6 +321,10 @@ pub struct HaloPdfApp {
     pub quick_tool: QuickTool,
     /// Add text or Edit text as last seen up, for [`Self::apply_text_of_put_down_tool`].
     text_tool_up: Option<QuickTool>,
+    /// The command being run ([`Self::execute`]).
+    running_command: Option<String>,
+    /// What waits until the scan under the open paragraph is read (`editing::scan_wait`).
+    after_scan: Vec<(DocId, editing::scan_wait::AfterScan)>,
     /// The tool before full screen, given back on leaving it (see [`Self::apply_full_screen`]).
     full_screen_tool: Option<QuickTool>,
     /// Comment author, per-tool colours and widths, pin.
@@ -568,13 +568,6 @@ pub struct HaloPdfApp {
     pub(crate) ocr_runs: Queue<DocId, Result<Vec<halopdf_engine::ocr::OcrPage>, String>>,
     /// Recognize Text in Multiple Files: the batch's summary.
     pub(crate) ocr_batches: Queue<(), String>,
-    /// The web build's files being read in Web Workers (progress in `ocr_batch`).
-    #[cfg(target_arch = "wasm32")]
-    ocr_web_batch: Option<ocr_web::Batch>,
-    /// The web build's files chosen before the text recognition models were downloaded, with
-    /// the settings they were chosen with: read once the models are ready.
-    #[cfg(target_arch = "wasm32")]
-    ocr_web_waiting: Option<ocr_ui::WaitingFiles>,
     /// Scan & OCR ▸ Correct recognized text: the OCR Verify screen (its state, never persisted).
     pub ocr_verify: ocr_verify::OcrVerify,
     /// The OCR Verify screen's runs and re-reads.

@@ -46,6 +46,8 @@ pub struct Document {
     pub(crate) captions: Arc<StatusCaptions>,
     pub(crate) sig_cache: Arc<halopdf_sign::DigestCache>,
     pub(crate) editor: Option<Editor>,
+    /// The scanned phrases read for editing in this state of the document.
+    pub(crate) scan_texts: crate::scan_text::Cache,
     pub(crate) config: RenderConfig,
     /// The file, as opened, holds JavaScript HaloPDF doesn't run (its own form calculations and
     /// formats aside): the user is told. The scripts are kept as they are.

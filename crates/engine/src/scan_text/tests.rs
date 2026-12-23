@@ -1,0 +1,496 @@
+//! A page is printed in the bundled Inter, blurred, and scanned at 150 dpi with an OCR layer; an
+//! edit is compared with the page as it would have been had the new text been printed on it.
+
+use halopdf_ocr::PlacedWord;
+use halopdf_render::{PageRenderer, RenderRequest, Tile};
+
+use super::faces::{Em, stamp, thickened};
+use crate::tests::page_texts;
+use crate::{DocId, Edit, Session, export};
+
+const PAPER: [f32; 3] = [0.95, 0.93, 0.88];
+const INK: [f32; 3] = [0.1, 0.2, 0.5];
+const SIZE: (usize, usize) = (900, 220);
+const EM: f64 = 34.0;
+const SCALE: f64 = 150.0 / 72.0;
+/// Two lines set close, so that OCR boxes reach into the line above.
+const BASES: [f64; 2] = [80.0, 118.0];
+
+fn glyph(c: char) -> halopdf_fonts::GlyphOutline {
+    if let Ok(glyph) = halopdf_fonts::glyph_at(halopdf_fonts::INTER_REGULAR, 0, &[], c) {
+        return glyph;
+    }
+    let chinese = halopdf_fonts::CRAFT_FONTS.iter().find(|f| f.family == "LXGW WenKai Lite").expect("the build embeds craft-fonts (CRAFT_FONTS_DIR)");
+    halopdf_fonts::glyph_at(chinese.bytes, 0, &[], c).unwrap()
+}
+
+/// How a page is printed and read.
+#[derive(Clone, Copy)]
+struct Press {
+    /// How far the ink spreads past the letters' outlines (ems).
+    spread: f64,
+    /// How much of the ink is gone at the right edge.
+    faded: f32,
+    /// How tall OCR's boxes are (ems).
+    boxes: f64,
+    /// Whether a rule runs close over the second line, instead of the first line's text.
+    ruled: bool,
+    /// How far red is shown to the left and blue to the right (pixels), as screens draw text.
+    fringe: f64,
+    /// A word OCR takes for another.
+    misread: Option<(&'static str, &'static str)>,
+    /// How much further apart the letters are set (ems).
+    tracking: f64,
+    /// How much a face nobody has differs from the one at hand: its letters bulge in the middle.
+    foreign: f64,
+    /// The same for the first line, when it is in another face.
+    above: Option<f64>,
+    /// How much further down the second line is, away from the first (pixels).
+    gap: f64,
+    /// How much narrower than the face's the spaces are, and how far inside a word's ends OCR's box of
+    /// it ends (ems).
+    tight: f64,
+    trim: f64,
+}
+
+const PLAIN: Press = Press {
+    spread: 0.0,
+    faded: 0.0,
+    boxes: 0.95,
+    ruled: false,
+    fringe: 0.0,
+    misread: None,
+    tracking: 0.0,
+    foreign: 0.0,
+    above: None,
+    gap: 0.0,
+    tight: 0.0,
+    trim: 0.0,
+};
+
+/// The page with `lines` on it, and its words as OCR finds them.
+fn printed(lines: [&str; 2]) -> (Vec<u8>, Vec<PlacedWord>) {
+    printed_by(PLAIN, lines)
+}
+
+fn printed_by(press: Press, lines: [&str; 2]) -> (Vec<u8>, Vec<PlacedWord>) {
+    let mut px = vec![PAPER; SIZE.0 * SIZE.1];
+    let mut words = Vec::new();
+    let height = SIZE.1 as f64;
+    if press.ruled {
+        let top = (BASES[1] - 0.9 * EM) as usize;
+        for y in top..top + 2 {
+            px[y * SIZE.0 + 30..y * SIZE.0 + 700].fill(INK);
+        }
+    }
+    let places = [(BASES[0], press.above.unwrap_or(press.foreign)), (BASES[1] + press.gap, press.foreign)];
+    for (line, (base, foreign)) in lines.iter().zip(places).skip(usize::from(press.ruled)) {
+        let mut pen = 40.0;
+        for word in line.split(' ') {
+            let start = pen;
+            for c in word.chars() {
+                let mut g = glyph(c);
+                for [x, y] in g.contours.iter_mut().flatten() {
+                    *x += foreign * (6.0 * *y).sin();
+                    *y *= 1.0 + 0.5 * foreign;
+                }
+                for (c, side) in [-1.0, 0.0, 1.0].into_iter().enumerate() {
+                    let at = [pen + side * press.fringe, base];
+                    let s = stamp(&thickened(&g, [press.spread; 2]), Em { across: EM, down: EM }, at, [0.9; 2]);
+                    for (i, v) in s.ink.v.iter().enumerate() {
+                        let (x, y) = (s.x as usize + i % s.ink.w, s.y as usize + i / s.ink.w);
+                        let ink = v * (1.0 - press.faded * x as f32 / SIZE.0 as f32);
+                        px[y * SIZE.0 + x][c] -= ink * (PAPER[c] - INK[c]);
+                    }
+                }
+                pen += (g.width + press.tracking) * EM;
+            }
+            words.push(PlacedWord {
+                text: press.misread.filter(|(right, _)| *right == word).map_or(word, |(_, wrong)| wrong).into(),
+                origin: [(start + press.trim * EM) / SCALE, (height - base - 0.21 * EM) / SCALE],
+                across: [(pen - start - 2.0 * press.trim * EM) / SCALE, 0.0],
+                up: [0.0, press.boxes * EM / SCALE],
+                confidence: None,
+                source: "ocrs".into(),
+            });
+            pen += (glyph(' ').width - press.tight) * EM;
+        }
+    }
+    (px.iter().flat_map(|c| [c[0], c[1], c[2], 1.0].map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)).collect(), words)
+}
+
+fn scan(lines: [&str; 2]) -> (Session, DocId, Vec<u8>) {
+    scan_by(PLAIN, lines)
+}
+
+fn scan_by(press: Press, lines: [&str; 2]) -> (Session, DocId, Vec<u8>) {
+    let (rgba, words) = printed_by(press, lines);
+    let (s, id) = opened(&rgba, words);
+    (s, id, rgba)
+}
+
+/// The picture `rgba` as a page, with `words` its recognized text.
+fn opened(rgba: &[u8], words: Vec<PlacedWord>) -> (Session, DocId) {
+    let png = export::encode_png(SIZE.0 as u32, SIZE.1 as u32, rgba).unwrap();
+    let mut s = Session::new();
+    let bytes = s.create_from_images(&[("scan.png".into(), png)]).unwrap();
+    let id = s.open("scan.pdf", None, bytes, None).unwrap();
+    // The page is the picture at one point to the pixel, whatever the picture's resolution.
+    let points = f64::from(s.get(id).unwrap().info.pages[0].width) / SIZE.0 as f64 * SCALE;
+    let words = words
+        .into_iter()
+        .map(|w| PlacedWord { origin: w.origin.map(|v| v * points), across: w.across.map(|v| v * points), up: w.up.map(|v| v * points), ..w })
+        .collect();
+    s.apply(id, Edit::AddOcrText { page: 0, words }).unwrap();
+    (s, id)
+}
+
+/// The page of [`scan`] with its sheet fed in sideways: the picture lies on its side and the page is turned to be read.
+fn sideways(lines: [&str; 2]) -> (Session, DocId) {
+    let (rgba, words) = printed(lines);
+    let (w, h) = SIZE;
+    let mut lying = Vec::with_capacity(rgba.len());
+    for y in 0..w {
+        for x in 0..h {
+            let at = (x * w + w - 1 - y) * 4;
+            lying.extend_from_slice(&rgba[at..at + 4]);
+        }
+    }
+    let png = export::encode_png(h as u32, w as u32, &lying).unwrap();
+    let mut s = Session::new();
+    let bytes = s.create_from_images(&[("scan.png".into(), png)]).unwrap();
+    let id = s.open("scan.pdf", None, bytes, None).unwrap();
+    let across = f64::from(s.get(id).unwrap().info.pages[0].width);
+    let points = across / h as f64 * SCALE;
+    let turned = |[x, y]: [f64; 2]| [-y * points, x * points];
+    let placed = |w: PlacedWord| {
+        let [x, y] = turned(w.origin);
+        PlacedWord { origin: [across + x, y], across: turned(w.across), up: turned(w.up), ..w }
+    };
+    s.apply(id, Edit::AddOcrText { page: 0, words: words.into_iter().map(placed).collect() }).unwrap();
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    (s, id)
+}
+
+fn shown(s: &Session, id: DocId) -> Vec<u8> {
+    let doc = s.get(id).unwrap();
+    let scale = SIZE.0 as f32 / doc.info.pages[0].width;
+    let out = PageRenderer::new(doc.bytes.clone(), Default::default()).render(RenderRequest { page: 0, scale, ..Default::default() });
+    assert_eq!((out.error, out.width as usize, out.height as usize), (None, SIZE.0, SIZE.1));
+    out.rgba.to_vec()
+}
+
+fn retype(s: &mut Session, id: DocId, from: &str, to: &str) {
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let block = blocks.iter().position(|b| b.text.contains(from)).unwrap_or_else(|| panic!("{from:?} in {blocks:?}"));
+    let text = blocks[block].editor_text.replace(from, to);
+    s.apply(id, Edit::EditTextBlock { page: 0, block, text, style: Default::default() }).unwrap();
+}
+
+/// How far two pictures are apart, on average, over the rows `y`.
+fn apart(a: &[u8], b: &[u8], y: std::ops::Range<usize>) -> f64 {
+    let rows = y.start * SIZE.0 * 4..y.end * SIZE.0 * 4;
+    let sum: u64 = a[rows.clone()].iter().zip(&b[rows.clone()]).map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+    sum as f64 / rows.len() as f64
+}
+
+const BEFORE: [&str; 2] = ["Regional programming", "group meeting notes"];
+
+#[test]
+fn an_edit_of_a_scanned_line_looks_printed_and_scanned_like_the_rest() {
+    let (mut s, id, before) = scan(BEFORE);
+    // Letters the line has, letters it lacks, and words after the change that move along.
+    retype(&mut s, id, "meeting", "budget meeting");
+    let (after, wanted) = (shown(&s, id), printed([BEFORE[0], "group budget meeting notes"]).0);
+    let all = 0..SIZE.1;
+    let (left, change) = (apart(&after, &wanted, all.clone()), apart(&before, &wanted, all));
+    assert!(left * 8.0 < change, "{left} from the page printed so, where the edit changed {change}");
+    // The line above, descenders and all, is as it was.
+    let above = 0..BASES[0] as usize;
+    assert_eq!(apart(&after, &before, above), 0.0);
+}
+
+/// Adds a word whose letters the line lacks to a page printed by `press`. Gives how far the page is
+/// from one printed so, as a share of the change, and the ink of the new word next to what it should be.
+fn added(press: Press) -> (f64, f64) {
+    let (mut s, id, before) = scan_by(press, BEFORE);
+    retype(&mut s, id, "notes", "notes budjak");
+    let (after, wanted) = (shown(&s, id), printed_by(press, [BEFORE[0], "group meeting notes budjak"]).0);
+    let above = 0..BASES[0] as usize;
+    assert_eq!(apart(&after, &before, above), 0.0, "the line above is as it was");
+    let all = 0..SIZE.1;
+    let ink = apart(&after, &before, all.clone()) / apart(&wanted, &before, all.clone());
+    (apart(&after, &wanted, all.clone()) / apart(&before, &wanted, all), ink)
+}
+
+#[test]
+fn new_letters_are_as_heavy_as_the_print() {
+    let (off, ink) = added(Press { spread: 0.012, ..PLAIN });
+    assert!(off < 0.15 && (ink - 1.0).abs() < 0.05, "{off} off, {ink} of the ink");
+}
+
+#[test]
+fn new_letters_take_the_colour_of_those_beside_them() {
+    let (off, ink) = added(Press { faded: 0.3, ..PLAIN });
+    assert!(off < 0.15 && (ink - 1.0).abs() < 0.08, "{off} off, {ink} of the ink");
+}
+
+#[test]
+fn new_letters_have_the_fringes_of_the_print() {
+    let (off, _) = added(Press { fringe: 0.5, ..PLAIN });
+    assert!(off < 0.15, "{off} off");
+}
+
+#[test]
+fn a_misread_word_does_not_spoil_the_size_of_new_letters() {
+    let (off, _) = added(Press { misread: Some(("meeting", "meefiiing")), ..PLAIN });
+    assert!(off < 0.15, "{off} off");
+}
+
+#[test]
+fn new_letters_are_spaced_like_the_print() {
+    let (off, _) = added(Press { tracking: 0.08, ..PLAIN });
+    assert!(off < 0.15, "{off} off");
+}
+
+#[test]
+fn letters_of_a_face_like_the_prints_are_as_large_and_dark_as_the_print() {
+    let press = Press { spread: 0.012, foreign: 0.03, ..PLAIN };
+    let (mut s, id, before) = scan_by(press, BEFORE);
+    retype(&mut s, id, "notes", "notes budjak");
+    let (after, wanted) = (shown(&s, id), printed_by(press, [BEFORE[0], "group meeting notes budjak"]).0);
+    // The columns the new word covers, and its ink.
+    let word = |page: &[u8]| {
+        let new = |x: &usize| (0..SIZE.1).any(|y| page[(y * SIZE.0 + x) * 4].abs_diff(before[(y * SIZE.0 + x) * 4]) > 40);
+        let (first, last) = ((0..SIZE.0).find(new).unwrap(), (0..SIZE.0).rev().find(new).unwrap());
+        ((last - first) as f64, apart(page, &before, 0..SIZE.1))
+    };
+    let ((wide, ink), (wide_wanted, ink_wanted)) = (word(&after), word(&wanted));
+    let (wide, ink) = (wide / wide_wanted, ink / ink_wanted);
+    assert!((wide - 1.0).abs() < 0.06 && (ink - 1.0).abs() < 0.1, "{wide} as wide, {ink} of the ink");
+}
+
+#[test]
+fn copied_letters_of_a_face_nobody_has_are_spaced_like_the_print() {
+    let press = Press { foreign: 0.05, ..PLAIN };
+    let (mut s, id, before) = scan_by(press, BEFORE);
+    retype(&mut s, id, "notes", "monuments supreme");
+    let (after, wanted) = (shown(&s, id), printed_by(press, [BEFORE[0], "group meeting monuments supreme"]).0);
+    let off = apart(&after, &wanted, 0..SIZE.1) / apart(&before, &wanted, 0..SIZE.1);
+    assert!(off < 0.35, "{off} off");
+}
+
+/// The second line of a page in a face nobody has, its last word changed to one whose "a" and "l"
+/// only the first line has, `title` in the face `above`; and how far it is from one printed so, as a
+/// share of the change.
+fn borrowing(title: &str, above: f64) -> (Vec<u8>, f64) {
+    let press = Press { foreign: 0.05, above: Some(above), gap: 60.0, ..PLAIN };
+    let (mut s, id, before) = scan_by(press, [title, BEFORE[1]]);
+    retype(&mut s, id, "notes", "alarm");
+    let (after, wanted) = (shown(&s, id), printed_by(press, [title, "group meeting alarm"]).0);
+    let below = BASES[1] as usize + 15..SIZE.1;
+    let off = apart(&after, &wanted, below.clone()) / apart(&before, &wanted, below.clone());
+    (after[below.start * SIZE.0 * 4..].to_vec(), off)
+}
+
+#[test]
+fn a_line_borrows_letters_of_its_own_type_from_the_page() {
+    let (lent, drawn) = (borrowing("Regional programming", 0.05).1, borrowing("Requiring opponent", 0.05).1);
+    assert!(lent * 2.0 < drawn, "{lent} off with letters lent, {drawn} without");
+}
+
+#[test]
+fn a_line_borrows_no_letters_of_another_type() {
+    assert!(borrowing("Regional programming", -0.05).0 == borrowing("Requiring opponent", -0.05).0);
+}
+
+#[test]
+fn a_box_far_taller_than_its_line_takes_no_other_lines_ink() {
+    let (off, _) = added(Press { boxes: 1.5, ..PLAIN });
+    assert!(off < 0.15, "{off} off");
+}
+
+#[test]
+fn a_rule_over_a_line_is_not_its_ink() {
+    let (off, _) = added(Press { ruled: true, ..PLAIN });
+    assert!(off < 0.15, "{off} off");
+}
+
+#[test]
+fn an_edited_scan_stays_text_over_a_scan() {
+    let (mut s, id, before) = scan(BEFORE);
+    let pictures = |s: &Session| s.get(id).unwrap().editable_objects(0).unwrap().iter().filter(|o| o.content_type == "image").count();
+    let count = pictures(&s);
+    retype(&mut s, id, "notes", "minutes");
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    assert!(blocks.iter().all(|b| b.invisible), "{blocks:?}");
+    assert_eq!(blocks.iter().map(|b| b.text.as_str()).collect::<Vec<_>>().join(" "), "Regional programming group meeting minutes");
+    assert_eq!(pictures(&s), count, "the changed piece isn't a picture of its own");
+    // Changing it back shows what was there, near enough.
+    let changed = apart(&shown(&s, id), &before, 0..SIZE.1);
+    retype(&mut s, id, "minutes", "notes");
+    assert!(apart(&shown(&s, id), &before, 0..SIZE.1) * 6.0 < changed);
+    s.undo(id).unwrap();
+    s.undo(id).unwrap();
+    assert_eq!(shown(&s, id), before);
+}
+
+/// What a user does with a scanned certificate: change a word, save, open the file again, change it
+/// once more and take that back.
+#[test]
+fn a_chinese_scan_is_edited_saved_and_edited_again() {
+    let (heading, line) = ("全国程序设计大赛获奖名单", "程序设计竞赛参赛证书");
+    let (mut s, id, before) = scan([heading, line]);
+    let says = |s: &Session, id: DocId, line: &str| {
+        let blocks: Vec<String> = s.get(id).unwrap().text_blocks(0).into_iter().map(|b| b.text).collect();
+        assert_eq!(blocks.concat(), format!("{heading}{line}"));
+        assert_eq!(page_texts(s, id)[0].split_whitespace().collect::<String>(), format!("{heading}{line}"));
+    };
+    says(&s, id, line);
+    retype(&mut s, id, "参赛", "获奖");
+    let (after, wanted) = (shown(&s, id), printed([heading, "程序设计竞赛获奖证书"]).0);
+    let off = apart(&after, &wanted, 0..SIZE.1) / apart(&before, &wanted, 0..SIZE.1);
+    assert!(off < 0.15, "{off} off");
+    says(&s, id, "程序设计竞赛获奖证书");
+
+    let mut again = Session::new();
+    let id = again.open("again.pdf", None, s.save_bytes(id).unwrap(), None).unwrap();
+    assert_eq!(shown(&again, id), after);
+    says(&again, id, "程序设计竞赛获奖证书");
+    retype(&mut again, id, "获奖证书", "参赛证书");
+    says(&again, id, line);
+    let (left, change) = (apart(&shown(&again, id), &before, 0..SIZE.1), apart(&after, &before, 0..SIZE.1));
+    assert!(left * 5.0 < change, "{left} from the first page, where the edit changed {change}");
+    again.undo(id).unwrap();
+    assert_eq!(shown(&again, id), after);
+    says(&again, id, "程序设计竞赛获奖证书");
+}
+
+/// What is shown while a draft is typed is what the page shows once it is applied, to the pixel, at any zoom and on a
+/// page whose sheet was scanned sideways.
+#[test]
+fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
+    let (s, id, _) = scan(BEFORE);
+    let (lying, lying_id) = sideways(BEFORE);
+    for (how, mut s, id) in [("upright", s, id), ("sideways", lying, lying_id)] {
+        let (block, draft, scan) = {
+            let doc = s.get(id).unwrap();
+            let blocks = doc.text_blocks(0);
+            let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
+            let scan = doc.scan_text_job(0, block).unwrap()(&mut |_| ());
+            (block, blocks[block].editor_text.replace("notes", "minutes"), scan)
+        };
+        let set = scan.and_then(|scan| scan.compose(&draft)).unwrap_or_else(|| panic!("scanned {how}, the line is redrawn"));
+        let mut drawn = Vec::new();
+        for scale in [0.7, 1.0, 1.27, 2.54, 5.3] {
+            let doc = s.get(id).unwrap();
+            let (whole, picture) = doc.draw_scan_draft(0, &set, scale, None).unwrap();
+            // The left half of it and some of the page round that.
+            let half = Tile { x: whole.x.saturating_sub(5), y: whole.y.saturating_sub(5), w: whole.w / 2, h: whole.h + 10 };
+            let part = doc.draw_scan_draft(0, &set, scale, Some(half)).unwrap();
+            assert_eq!((part.0.x, part.0.y, part.0.h), (whole.x, whole.y, whole.h));
+            assert_eq!(part.0.x + part.0.w, half.x + half.w);
+            assert!(doc.draw_scan_draft(0, &set, scale, Some(Tile { x: whole.x + whole.w, ..whole })).is_none(), "none of it is there");
+            drawn.extend([(scale, (whole, picture)), (scale, part)]);
+        }
+        s.apply(id, Edit::EditTextBlock { page: 0, block, text: draft, style: Default::default() }).unwrap();
+        let bytes = s.get(id).unwrap().bytes.clone();
+        for (scale, (tile, picture)) in drawn {
+            let mut page = PageRenderer::new(bytes.clone(), Default::default());
+            let there = page.render(RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() });
+            assert_eq!((picture.width, picture.height), (there.width, there.height));
+            let apart = picture.rgba.iter().zip(there.rgba.iter()).map(|(a, b)| a.abs_diff(*b)).max();
+            assert_eq!(apart, Some(0), "scanned {how}, at {scale} pixels per point");
+        }
+    }
+}
+
+/// A page scanned askew: its words are boxed level, as the recognizer does, but a letter put on the line would stand
+/// above or below those beside it, so the line isn't redrawn. A slant nobody sees is no obstacle.
+#[test]
+fn a_line_scanned_askew_is_not_redrawn() {
+    for (slant, redrawn) in [(0.0, true), (0.012, true), (-0.012, true), (0.052, false), (-0.052, false), (0.1, false)] {
+        // Boxed as high as a letter, and halfway to all the line reaches.
+        for reach in [0.0, 0.5 * f64::abs(slant) * 330.0] {
+            let (rgba, words) = printed(BEFORE);
+            let (w, h) = SIZE;
+            let mut askew = rgba.clone();
+            for x in 0..w {
+                let fall = (slant * (x as f64 - 350.0)).round() as i64;
+                for y in 0..h {
+                    let from = usize::try_from(y as i64 - fall).unwrap_or(0).min(h - 1);
+                    askew[(y * w + x) * 4..][..4].copy_from_slice(&rgba[(from * w + x) * 4..][..4]);
+                }
+            }
+            let words = words
+                .into_iter()
+                .map(|word| {
+                    let reach = reach / SCALE;
+                    PlacedWord { origin: [word.origin[0], word.origin[1] - reach], up: [0.0, word.up[1] + 2.0 * reach], ..word }
+                })
+                .collect();
+            let (s, id) = opened(&askew, words);
+            let doc = s.get(id).unwrap();
+            let blocks = doc.text_blocks(0);
+            let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
+            let draft = blocks[block].editor_text.replace("notes", "minutes");
+            let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).and_then(|scan| scan.compose(&draft));
+            assert_eq!(set.is_some(), redrawn, "slanted by {slant}, boxed {reach} higher");
+        }
+    }
+}
+
+#[test]
+fn deleting_a_scanned_line_leaves_paper() {
+    let (mut s, id, _) = scan(BEFORE);
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let block = blocks.iter().position(|b| b.text.contains("group")).unwrap();
+    let left = blocks[block].editor_text.lines().filter(|l| !l.contains("group")).collect::<Vec<_>>().join("\n");
+    s.apply(id, Edit::EditTextBlock { page: 0, block, text: left, style: Default::default() }).unwrap();
+    let paper = PAPER.map(|v| (v * 255.0).round() as u8);
+    let below = BASES[0] as usize + 12;
+    let after = shown(&s, id);
+    let stained = after[below * SIZE.0 * 4..].chunks(4).filter(|p| p.iter().zip(paper).any(|(a, b)| a.abs_diff(b) > 6)).count();
+    assert_eq!(stained, 0);
+}
+
+/// Words set so close that only OCR's narrow boxes tell them apart still have the space between them
+/// after an edit: search and copy go by it.
+#[test]
+fn a_narrow_space_stays_a_space() {
+    for (tight, trim) in [(0.0, 0.0), (0.12, 0.05), (0.24, 0.12)] {
+        let press = Press { tight, trim, ..PLAIN };
+        let (mut s, id, _) = scan_by(press, BEFORE);
+        let says = |s: &Session, line: &str| {
+            let blocks: Vec<String> = s.get(id).unwrap().text_blocks(0).into_iter().map(|b| b.text).collect();
+            assert!(blocks.iter().any(|b| b == line), "{tight} {trim}: {blocks:?}");
+            let text = page_texts(s, id).remove(0);
+            assert!(text.contains(line), "{tight} {trim}: {text:?}");
+        };
+        says(&s, "group meeting notes");
+        retype(&mut s, id, "notes", "minutes");
+        says(&s, "group meeting minutes");
+    }
+}
+
+/// The invisible text numbers its characters from 1, so with enough of them one is 32, which in
+/// other fonts is the space.
+#[test]
+fn a_word_whose_letter_is_numbered_like_a_space_keeps_its_box() {
+    let word = |text: &str, x: f64| PlacedWord {
+        text: text.into(),
+        origin: [x, 40.0],
+        across: [60.0, 0.0],
+        up: [0.0, 12.0],
+        confidence: None,
+        source: "ocrs".into(),
+    };
+    let (mut s, id, _) = scan(BEFORE);
+    let first: String = ('0'..='9').chain('A'..='U').collect();
+    s.apply(id, Edit::AddOcrText { page: 0, words: vec![word(&first, 20.0), word("oz", 90.0), word("\u{4e2d}", 160.0)] }).unwrap();
+    let cos = halopdf_cos::Document::open(s.get(id).unwrap().bytes.clone()).unwrap();
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let found =
+        (0..blocks.len()).filter_map(|b| halopdf_edit::text::ocr_words(&cos, 0, b).unwrap()).flatten().flatten().find(|w| w.text == "oz").unwrap();
+    assert!((found.rect[0] - 90.0).abs() < 1.0 && (found.rect[2] - 150.0).abs() < 1.0, "{found:?}");
+}

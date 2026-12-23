@@ -237,6 +237,7 @@ impl Session {
             captions: context.captions.clone(),
             sig_cache,
             editor,
+            scan_texts: Default::default(),
             config,
             unrun_scripts,
             missing_accepted: false,

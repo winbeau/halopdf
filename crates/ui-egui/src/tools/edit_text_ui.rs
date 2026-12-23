@@ -17,6 +17,7 @@ use craft::behavior::{CanvasView, CursorIcon, PressPhase};
 use craft::draw::ui::transform::TransformBox;
 use craft::pages::ui::{PageBody, PlacedPage};
 use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
+use craft::theme::variant::Tone;
 use craft::ui::canvas_controls::SelectionOutline;
 use craft::ui::contract::{Bind, Props as _, Show as _};
 use craft::ui::fonts::FontRef;
@@ -35,15 +36,18 @@ mod background;
 mod draft;
 mod image;
 mod layout;
+mod scan;
 
 pub(crate) use background::TextBackground;
 use draft::{ParagraphCover, ParagraphText};
+use halopdf_engine::scan_text::ScanText;
 pub use image::{CropMode, ImageAction, ImageSelection};
 pub(crate) use image::{PictureMenu, delete_picture, picture_context, picture_controls, picture_menu, picture_parts, picture_press, user_to_screen};
 pub(crate) use layout::editor_font;
 #[cfg(test)]
 use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, look_of, source_look};
+use scan::Placed;
 
 /// What an edit box shows text for: a page paragraph, or text added in this session.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -904,7 +908,7 @@ pub(crate) fn paragraph_controls(
         let blocks = page_blocks(session, doc, page);
         let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, &doc.info, page, l.rect)).collect();
         open_waiting(session, doc, page, &blocks, &boxes, geo);
-        outline_closed(ui, body, session, page, &boxes, xf.rect.intersect(geo.viewport));
+        outline_closed(ui, body, session, page, (&blocks, &boxes), xf.rect.intersect(geo.viewport));
         draw_move(ui, body, session, page, &boxes, press);
         let held = blocks
             .iter()
@@ -938,7 +942,8 @@ fn open_waiting(
     geo: PageGeometry<'_>,
 ) {
     let open_here = session.line_editor.as_ref().is_some_and(|e| e.page == page);
-    let gate = !session.objects.input_blocked();
+    // Nor before a paragraph that waits for its scan has been applied.
+    let gate = !session.objects.input_blocked() && session.finish_when_read == Finish::No;
     // A box a switching click asked for opens now, once the edit queued with that click has
     // applied and `blocks`/`boxes` are the document's new inventory (#2022).
     if gate
@@ -970,11 +975,24 @@ fn open_waiting(
     }
 }
 
+/// Whether a paragraph may only be artwork that text recognition took for a letter or two. It could
+/// be a page number as well, so it still opens; only its outline waits for the pointer.
+fn maybe_artwork(block: &halopdf_engine::TextBlock) -> bool {
+    block.invisible && block.text.chars().filter(|c| !c.is_whitespace()).count() <= 3
+}
+
 /// The faint outline of every closed paragraph on `page`, one control with every path.
-fn outline_closed(ui: &mut egui::Ui, body: &PageBody<'_>, session: &PageSession, page: usize, boxes: &[Rect], clip: Rect) {
+fn outline_closed(
+    ui: &mut egui::Ui,
+    body: &PageBody<'_>,
+    session: &PageSession,
+    page: usize,
+    (blocks, boxes): (&[halopdf_engine::TextBlock], &[Rect]),
+    clip: Rect,
+) {
     let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block);
-    let paths: Vec<BezPath> =
-        boxes.iter().enumerate().filter(|(i, _)| Some(*i) != open).take(MAX_OUTLINES).map(|(_, b)| rect_path(doc_rect(&body.view, *b))).collect();
+    let shown = blocks.iter().zip(boxes).enumerate().filter(|(i, (block, _))| Some(*i) != open && !maybe_artwork(block));
+    let paths: Vec<BezPath> = shown.take(MAX_OUTLINES).map(|(_, (_, b))| rect_path(doc_rect(&body.view, *b))).collect();
     if !paths.is_empty() {
         let _ = SelectionOutline::faint(tl!("Edit text & images").to_string(), &paths).color(crate::object_ui::accent_ink(ui, 0.9)).show_at(ui, clip);
     }
@@ -1074,6 +1092,11 @@ struct ParagraphHost<'a> {
     /// Where the laid-out text's top left is on screen.
     origin: Pos2,
     galley: Option<Arc<egui::Galley>>,
+    xf: PageXform,
+    /// What sets the draft of a phrase over a scan, whose positions are then the scan's letters'.
+    reading: Option<Arc<ScanText>>,
+    /// The draft set over the scan, set again once an edit has changed it; `Some(None)` when it can't be.
+    placed: Option<Option<Arc<Placed>>>,
 }
 
 /// The chars each row of `galley` holds, without its line break.
@@ -1109,6 +1132,30 @@ impl ParagraphHost<'_> {
     fn galley(&mut self) -> Arc<egui::Galley> {
         let (ctx, ed, faces, scale, width) = (self.ctx, &*self.ed, self.faces, self.scale, self.width);
         Arc::clone(self.galley.get_or_insert_with(|| editor_galley(ctx, ed, faces, &ed.text, scale, width)))
+    }
+
+    /// The draft set over the scan. `None` leaves the positions to the galley.
+    fn placed(&mut self) -> Option<Arc<Placed>> {
+        let (reading, ed) = (self.reading.as_ref()?, &*self.ed);
+        self.placed.get_or_insert_with(|| Placed::of(reading, &ed.text)).clone()
+    }
+
+    /// A point of the page's view space in document units.
+    fn page_to_doc(&self, x: f32, y: f32) -> Point {
+        self.view.to_doc(self.xf.norm_to_screen(x / self.xf.pw, y / self.xf.ph))
+    }
+
+    /// The line of the scan's row `row`, whose text is in `text`.
+    fn scan_line(&self, text: &str, row: &scan::ScanRow) -> HostLine {
+        let line: String = text.chars().skip(row.chars.start).take(row.chars.len()).collect();
+        let (left, right) = (row.x(0), row.x(row.cells.len()));
+        let rect = Rect::from_two_pos(doc_pos(self.page_to_doc(left, row.top)), doc_pos(self.page_to_doc(right, row.bottom)));
+        let long = |points: f32| self.view.doc_len(points * self.xf.zoom()) as f32;
+        let positions = row.cells.iter().map(|c| long(c[0] - left)).collect();
+        let widths = row.cells.iter().map(|c| long(c[1] - c[0])).collect();
+        let runs = vec![HostRun::new(0..line.len(), false, positions, widths)];
+        // The usual share of a line above its baseline.
+        HostLine::new(line, row.chars.clone(), rect, rect.top() + 0.8 * rect.height(), runs)
     }
 
     /// A point of the laid-out text (screen pixels from its top left) in document units.
@@ -1171,22 +1218,37 @@ impl TextEditorHost for ParagraphHost<'_> {
         let now = self.ed.typed();
         self.ed.history.record(kind, now);
         self.galley = None;
+        self.placed = None;
         Some(text.chars().count())
     }
 
     fn hit(&mut self, at: Point) -> (usize, usize) {
+        if let Some(placed) = self.placed() {
+            let (x, y) = self.xf.screen_to_view(self.view.to_screen(at));
+            let row = placed.row_near(y);
+            return placed.rows.get(row).map_or((0, 0), |r| (r.at(x), row));
+        }
         let galley = self.galley();
         let cursor = galley.cursor_from_pos(self.galley_offset(at));
         (cursor.index.0, galley.layout_from_cursor(cursor).row)
     }
 
     fn caret(&mut self, offset: usize, line: Option<usize>) -> Option<CaretLine> {
+        if let Some(placed) = self.placed() {
+            let row = placed.rows.get(placed.row_at(offset, line))?;
+            let x = row.x(offset.saturating_sub(row.chars.start));
+            return Some(CaretLine::new(self.page_to_doc(x, row.top), self.page_to_doc(x, row.bottom)));
+        }
         let cursor = self.cursor(offset, line);
         let rect = self.galley().pos_from_cursor(cursor);
         Some(CaretLine::new(self.to_doc(rect.left_top().to_vec2()), self.to_doc(rect.left_bottom().to_vec2())))
     }
 
     fn selection_quads(&mut self, range: Range<usize>) -> Vec<[Point; 4]> {
+        if let Some(placed) = self.placed() {
+            let corners = |[left, right, top, bottom]: [f32; 4]| [(left, top), (right, top), (right, bottom), (left, bottom)];
+            return placed.pieces(&range).into_iter().map(|piece| corners(piece).map(|(x, y)| self.page_to_doc(x, y))).collect();
+        }
         self.pieces(range)
             .into_iter()
             .map(|[left, right, top, bottom]| {
@@ -1196,10 +1258,17 @@ impl TextEditorHost for ParagraphHost<'_> {
     }
 
     fn underline_segments(&mut self, range: Range<usize>) -> Vec<[Point; 2]> {
+        if let Some(placed) = self.placed() {
+            let pieces = placed.pieces(&range).into_iter();
+            return pieces.map(|[left, right, _, bottom]| [self.page_to_doc(left, bottom), self.page_to_doc(right, bottom)]).collect();
+        }
         self.pieces(range).into_iter().map(|[left, right, _, bottom]| [self.to_doc(vec2(left, bottom)), self.to_doc(vec2(right, bottom))]).collect()
     }
 
     fn lines(&mut self) -> Vec<HostLine> {
+        if let Some(placed) = self.placed() {
+            return placed.rows.iter().map(|row| self.scan_line(&self.ed.text, row)).collect();
+        }
         let galley = self.galley();
         let text = self.ed.text.clone();
         let mut lines = Vec::new();
@@ -1216,11 +1285,20 @@ impl TextEditorHost for ParagraphHost<'_> {
     }
 
     fn line_range(&mut self, line: usize) -> Range<usize> {
+        if let Some(placed) = self.placed() {
+            return placed.rows.get(line).map_or(0..0, |row| row.chars.clone());
+        }
         let galley = self.galley();
         row_ranges(&galley).get(line).cloned().unwrap_or(0..0)
     }
 
     fn line_step(&mut self, offset: usize, lines: i32) -> usize {
+        if let Some(placed) = self.placed() {
+            let from = placed.row_at(offset, None);
+            let to = (from as i64 + i64::from(lines)).clamp(0, placed.rows.len().saturating_sub(1) as i64) as usize;
+            let (Some(row), Some(target)) = (placed.rows.get(from), placed.rows.get(to)) else { return offset };
+            return target.at(row.x(offset.saturating_sub(row.chars.start)));
+        }
         let galley = self.galley();
         let ranges = row_ranges(&galley);
         let row = galley.layout_from_cursor(cursor_at(offset)).row;
@@ -1232,6 +1310,10 @@ impl TextEditorHost for ParagraphHost<'_> {
     }
 
     fn line_edge(&mut self, offset: usize, end: bool) -> usize {
+        if let Some(placed) = self.placed() {
+            let row = placed.rows.get(placed.row_at(offset, None));
+            return row.map_or(offset, |row| if end { row.chars.end } else { row.chars.start });
+        }
         let galley = self.galley();
         let row = galley.layout_from_cursor(cursor_at(offset)).row;
         row_ranges(&galley).get(row).map_or(offset, |range| if end { range.end } else { range.start })
@@ -1261,6 +1343,7 @@ fn editor_session(
     // The measured extent of this paragraph's draft: a click straight from another paragraph
     // opens this one after the frame's measuring, which was the other one's.
     let draft = session.text_background.draft_for(page, block);
+    let slow = session.text_background.scan.slow(ui.ctx());
     let draft_rect = draft.and_then(|draft| draft.rect).map(|r| xf.user_rect(info, page, r.map(|v| v as f32)));
     // The editor draws on its page only, as the page itself does: a paragraph running past the
     // page's edge (a converter relying on the page clip) must not cover the next page or the
@@ -1268,6 +1351,8 @@ fn editor_session(
     let page_clip = xf.rect.intersect(geo.viewport);
     let ctx = ui.ctx().clone();
     let ed = session.line_editor.as_mut()?;
+    // A phrase over a scan is redrawn in the scan: nothing goes over the page.
+    let scan = session.text_background.scan.open(ed);
     // Reproject the source box every frame. The page may have been zoomed, scrolled or rotated
     // while the format panel was open.
     ed.rect = xf.user_rect(info, ed.page, ed.source_rect);
@@ -1279,12 +1364,13 @@ fn editor_session(
     let room = (xf.rect.right() - ed.rect.left() - 36.0 * scale).max(ed.rect.width());
     // The layout in the paragraph's source faces, and the cover under the editor until the textless
     // page is ready.
-    let cover = ed.has_changes() && !background_ready;
+    let cover = ed.has_changes() && !background_ready && !scan.redraws();
     let laid = ParagraphCover::new(doc, ed, scale, room, draft_rect, cover).show_at(ui, page_clip);
-    let (faces, width, live) = (laid.faces, laid.width, laid.live);
+    let (faces, width) = (laid.faces, laid.width);
+    let live = scan.placed.as_ref().map_or(laid.live, |placed| xf.view_rect(placed.bounds()));
     let frame = [rect_path(doc_rect(&body.view, live.expand(2.0)))];
     let _ = SelectionOutline::solid(tl!("Text editing line").to_string(), &frame).show_at(ui, page_clip);
-    ed.overflow = laid.overflow;
+    ed.overflow = laid.overflow && !scan.redraws();
     // An editor entirely outside its page has no visible or interactive area.
     let editor_rect = live.intersect(page_clip);
     if !editor_rect.is_positive() {
@@ -1296,24 +1382,63 @@ fn editor_session(
     // An editor opened in this pass takes the keys at once. The press that opened it may lie in the
     // paragraph's reach outside the editor, where the editor sees a click away: it doesn't apply it.
     let fresh = std::mem::replace(&mut ed.focus, false);
+    let redraws = scan.redraws();
+    let over_text =
+        scan.placed.as_ref().zip(ed.source.as_ref()).zip(info.pages.get(page)).map(|((placed, source), info)| placed.runs_over(info, source));
+    let (waiting, covers) = (scan.waiting, scan.covers);
     let (output, galley) = {
-        let mut host = ParagraphHost { ctx: &ctx, ed: &mut *ed, faces: &faces, view: body.view, scale, width, origin, galley: None };
+        let mut host = ParagraphHost {
+            ctx: &ctx,
+            ed: &mut *ed,
+            faces: &faces,
+            view: body.view,
+            scale,
+            width,
+            origin,
+            galley: None,
+            xf,
+            placed: scan.reading.is_some().then_some(scan.placed),
+            reading: scan.reading,
+        };
         // Escape cancels and selects the paragraph's box (Acrobat); ⌘Enter and a press on the page
         // background apply.
         let editor = TextEditor::new(tl!("Text editing line").to_string(), &mut host, Bind::bound(&mut selection)).esc_commits(false);
         // The focus reveal and hit area must stay on this page, even when the paragraph extends beyond it.
         let output = if fresh { editor.request_focus(FocusRequest::Take) } else { editor }.show_at(ui, editor_rect);
+        if host.reading.is_some() {
+            let placed = host.placed();
+            session.text_background.scan.keep(&host.ed.text, placed);
+        }
         (output, host.galley())
     };
     ed.selection = Some(selection);
-    if ed.has_changes() {
+    if redraws {
+        if output.changed {
+            // The page was painted before the text changed.
+            ctx.request_repaint();
+            // Typing goes on, so the paragraph wasn't left after all.
+            if session.finish_when_read == Finish::Left {
+                session.finish_when_read = Finish::No;
+            }
+        }
+    } else if ed.has_changes() {
         ParagraphText::new(origin, Arc::clone(&galley), text_color).show_at(ui, page_clip);
     }
-    if draft.is_some_and(|draft| draft.over_text) {
-        over_text_note(ui, live, geo.viewport);
-    }
+    let notes = [
+        (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
+        covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
+        over_text
+            .or(draft.map(|draft| draft.over_text))
+            .unwrap_or_default()
+            .then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
+    ];
+    editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>());
     let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
-    session.text_background.remember(&xf, page, block, galley, origin, text_color);
+    if redraws {
+        session.text_background.no_look();
+    } else {
+        session.text_background.remember(&xf, page, block, galley, origin, text_color);
+    }
     match ended {
         None => None,
         Some(EditorEnd::Cancel) => {
@@ -1327,16 +1452,18 @@ fn editor_session(
     }
 }
 
-/// Says beside the edit box `live` that its text runs over other text: under the box, or over it where the view
-/// ends. It takes no press and no key from the editor.
-fn over_text_note(ui: &mut egui::Ui, live: Rect, viewport: Rect) {
-    use craft::theme::variant::Tone;
+/// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
+/// take no press and no key from the editor.
+fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)]) {
     use craft::ui::notices::{Notice, NoticeLayout};
-    /// Between the box and the note, and the least height it needs under the box, in points.
+    /// Between the box and the notes, and the least height each needs under the box, in points.
     const GAP: f32 = 6.0;
     const ROOM: f32 = 48.0;
+    if notes.is_empty() {
+        return;
+    }
     let left = live.left().clamp(viewport.left(), viewport.right());
-    let (rect, layout) = if live.bottom() + ROOM <= viewport.bottom() {
+    let (rect, layout) = if live.bottom() + ROOM * notes.len() as f32 <= viewport.bottom() {
         let top = pos2(left, live.bottom() + GAP);
         (Rect::from_min_max(top, viewport.max), egui::Layout::top_down(egui::Align::Min))
     } else {
@@ -1344,12 +1471,40 @@ fn over_text_note(ui: &mut egui::Ui, live: Rect, viewport: Rect) {
         (Rect::from_min_max(pos2(left, viewport.top()), bottom), egui::Layout::bottom_up(egui::Align::Min))
     };
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect).layout(layout).sense(egui::Sense::hover()), |ui| {
-        Notice::new(Tone::Warn, tl!("This text runs over the text below or beside it.")).layout(NoticeLayout::Card).show(ui);
+        for (tone, note) in notes {
+            Notice::new(*tone, *note).layout(NoticeLayout::Card).show(ui);
+        }
     });
 }
 
-/// Close the paragraph and keep its draft available for restoration if applying the edit fails.
-pub(super) fn take_paragraph_edit(session: &mut PageSession) -> Option<Edit> {
+/// Whether the open paragraph's edit is applied as soon as the scan under it is read, and why.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Finish {
+    /// The paragraph is being typed in.
+    #[default]
+    No,
+    /// It was left with a click or a key.
+    Left,
+    /// A command or another tool needs it applied.
+    Asked,
+}
+
+/// Whether the open paragraph's edit has to wait until the scan under it is read, which it does from now on: applying
+/// it would read the scan and hold up the interface.
+pub(crate) fn waits_for_scan(session: &mut PageSession, why: Finish) -> bool {
+    let holds = session.line_editor.as_ref().is_some_and(|ed| session.text_background.scan.holds(ed));
+    if holds {
+        session.finish_when_read = session.finish_when_read.max(why);
+    }
+    holds
+}
+
+/// Close the paragraph and keep its draft available for restoration if applying the edit fails. `None` as well when
+/// the edit waits for the scan under it ([`waits_for_scan`]).
+pub(crate) fn take_paragraph_edit(session: &mut PageSession) -> Option<Edit> {
+    if waits_for_scan(session, Finish::Left) {
+        return None;
+    }
     let ed = session.line_editor.take()?;
     let edit = finished_edit(ed.clone())?;
     session.applied_editor = Some(ed);

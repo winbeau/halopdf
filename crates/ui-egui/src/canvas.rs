@@ -366,6 +366,9 @@ pub struct PageSession {
     /// queued edit has applied, so its index and geometry come from the document it now is (#2022).
     /// It is held as the paragraph's text and box, not an index: the edit can regroup the page.
     pub(crate) pending_text_open: Option<(usize, halopdf_engine::BlockKey)>,
+    /// The open paragraph's edit waits for the scan under it to be read: it stays open until then
+    /// (`HaloPdfApp::finish_read_paragraph`).
+    pub(crate) finish_when_read: crate::edit_text_ui::Finish,
     pub(crate) text_background: crate::edit_text_ui::TextBackground,
     pub(crate) move_background: crate::content_ui::MoveBackground,
     pub(crate) objects: crate::object_ui::ObjectSelection,
@@ -458,6 +461,7 @@ impl PageSession {
             line_editor: None,
             applied_editor: None,
             pending_text_open: None,
+            finish_when_read: Default::default(),
             text_background: Default::default(),
             move_background: Default::default(),
             objects: Default::default(),
@@ -1875,7 +1879,8 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         find_marks: &find_marks,
         table_preview: table_preview.as_ref(),
     };
-    let source = DocPages::new(&app.session, doc_id).rotated(state.rotation).revisions(revisions).reports(reports);
+    let source =
+        DocPages::new(&app.session, doc_id).rotated(state.rotation).revisions(revisions).reports(reports).asked(session.text_background.asked());
     // A modal over the pages blocks the canvas's keys and presses in the framework, so the view needs no gate here.
     // Scope each tab's PageView by its view key so per-canvas gestures (like middle-button autoscroll) stay tab-local.
     let mut callbacks = PageCallbacks { session, momentary, cx: &cx, out: &mut body_out, parts: None, field_arrived: false };

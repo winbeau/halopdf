@@ -1,0 +1,953 @@
+//! A phrase of a scanned page while it is typed in: the scan with the draft in it, set from the scan's own letters
+//! ([`ScanText`]), and where the draft's characters are on the page. The phrase is read once, on a thread; until then
+//! nothing is drawn over the page and applying the phrase waits, and a phrase whose letters can't be made out is covered as
+//! before, which the user is told as soon as it is known.
+
+use std::ops::Range;
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+use craft::ui::primitives::textures::{CachedTexture, Revision, TextureState, TextureStore, TextureStoreOptions};
+use halopdf_engine::scan_text::{FirstRead, ScanRead, ScanText, SetText};
+use halopdf_engine::{BlockStyle, Edit, TextBlock, TextLine};
+use halopdf_render::Tile;
+
+use super::{LineEditor, PageXform};
+use crate::canvas::pictures::{AskedPictures, PagePicture};
+
+/// The document generation, the page and the paragraph a scan was read for.
+type ScanKey = (u64, usize, usize);
+
+/// The store of the pictures that go over the scan: each lives from the first change of its phrase until the page is
+/// drawn with it.
+fn store(ctx: &egui::Context) -> TextureStore<ScanKey> {
+    TextureStore::in_context(ctx, "pdf-scan-draft", TextureStoreOptions::pages())
+}
+
+/// Whether the draft changes nothing but the text, which is what a scan can be redrawn with.
+fn plain(ed: &LineEditor) -> bool {
+    ed.style() == BlockStyle::default()
+}
+
+fn over_scan(ed: &LineEditor) -> bool {
+    ed.source.as_ref().is_some_and(|(block, _)| block.invisible)
+}
+
+/// A row of a set draft, in view space.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct ScanRow {
+    /// Its chars in the draft, without the line break or space it ends at.
+    pub(super) chars: Range<usize>,
+    pub(super) top: f32,
+    pub(super) bottom: f32,
+    /// Where its text starts.
+    left: f32,
+    /// The left and right of each of its chars.
+    pub(super) cells: Vec<[f32; 2]>,
+}
+
+impl ScanRow {
+    /// Where column `column` starts; the end of the text past the last one.
+    pub(super) fn x(&self, column: usize) -> f32 {
+        self.cells.get(column).map(|c| c[0]).or_else(|| self.cells.last().map(|c| c[1])).unwrap_or(self.left)
+    }
+
+    /// The column nearest `x`.
+    fn column(&self, x: f32) -> usize {
+        self.cells.iter().position(|c| x < (c[0] + c[1]) / 2.0).unwrap_or(self.cells.len())
+    }
+
+    /// The char offset nearest `x`.
+    pub(super) fn at(&self, x: f32) -> usize {
+        self.chars.start + self.column(x)
+    }
+}
+
+/// A draft set over the scan, with its rows by char offset.
+#[derive(Debug)]
+pub(super) struct Placed {
+    draft: String,
+    set: SetText,
+    pub(super) rows: Vec<ScanRow>,
+}
+
+impl Placed {
+    /// `draft` set in the scan's letters, or `None` when it can't be.
+    pub(super) fn of(reading: &ScanText, draft: &str) -> Option<Arc<Placed>> {
+        let set = reading.compose(draft)?;
+        let rows = rows_of(&set, draft);
+        (!rows.is_empty()).then(|| Arc::new(Placed { draft: draft.to_owned(), set, rows }))
+    }
+
+    /// The box round the rows, in view space: at least wide enough for a caret to be aimed at.
+    pub(super) fn bounds(&self) -> [f32; 4] {
+        self.rows.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, row| {
+            let (left, right) = (row.x(0), row.x(row.cells.len()).max(row.x(0) + 0.3 * (row.bottom - row.top)));
+            [b[0].min(left), b[1].min(row.top), b[2].max(right), b[3].max(row.bottom)]
+        })
+    }
+
+    /// The row char `offset` is on. Where one row ends and the next starts at the same offset, `line` says which.
+    pub(super) fn row_at(&self, offset: usize, line: Option<usize>) -> usize {
+        let on = |row: &ScanRow| row.chars.start <= offset && offset <= row.chars.end;
+        line.filter(|line| self.rows.get(*line).is_some_and(on))
+            .or_else(|| self.rows.iter().rposition(|row| row.chars.start <= offset))
+            .unwrap_or_default()
+    }
+
+    /// The row nearest `y`.
+    pub(super) fn row_near(&self, y: f32) -> usize {
+        let away = |row: &ScanRow| ((row.top + row.bottom) / 2.0 - y).abs();
+        self.rows.iter().enumerate().min_by(|a, b| away(a.1).total_cmp(&away(b.1))).map_or(0, |(i, _)| i)
+    }
+
+    /// Whether the draft lies over other text of the page, which the phrase `source`, one of the page's `lines`, didn't:
+    /// what [`halopdf_engine::Document::text_edit_layout`] tells of a draft that isn't over a scan.
+    pub(super) fn runs_over(&self, info: &halopdf_render::PageInfo, (source, lines): &(TextBlock, Vec<TextLine>)) -> bool {
+        let shown = |line: &TextLine| {
+            let ([x0, y0], [x1, y1]) = (info.user_to_view_f64(line.rect[0], line.rect[1]), info.user_to_view_f64(line.rect[2], line.rect[3]));
+            [x0.min(x1), y0.min(y1), x0.max(x1), y0.max(y1)].map(|v| v as f32)
+        };
+        let (own, others): (Vec<_>, Vec<_>) =
+            lines.iter().enumerate().filter(|(_, line)| !line.text.trim().is_empty()).partition(|(at, _)| source.lines.contains(at));
+        let own: Vec<[f32; 4]> = own.into_iter().map(|(_, line)| shown(line)).collect();
+        let rows: Vec<[f32; 4]> = self.rows.iter().map(|row| [row.x(0), row.top, row.x(row.cells.len()), row.bottom]).collect();
+        others
+            .into_iter()
+            .map(|(_, line)| shown(line))
+            .any(|other| rows.iter().any(|row| lies_over(*row, other)) && !own.iter().any(|row| lies_over(*row, other)))
+    }
+
+    /// The parts of the rows that `range` covers: left, right, top, bottom.
+    pub(super) fn pieces(&self, range: &Range<usize>) -> Vec<[f32; 4]> {
+        let covered = self.rows.iter().filter_map(|row| {
+            let (start, end) = (range.start.max(row.chars.start), range.end.min(row.chars.end));
+            (start < end).then(|| [row.x(start - row.chars.start), row.x(end - row.chars.start), row.top, row.bottom])
+        });
+        covered.collect()
+    }
+}
+
+/// Whether two rows of text cover each other by more than the little that rows set close do.
+fn lies_over(a: [f32; 4], b: [f32; 4]) -> bool {
+    let (width, height) = (a[2].min(b[2]) - a[0].max(b[0]), a[3].min(b[3]) - a[1].max(b[1]));
+    width > 1.0 && height > (a[3] - a[1]).min(b[3] - b[1]) * 0.35
+}
+
+/// The set draft's rows. A row without text starts right after the break that ends the one before it.
+fn rows_of(set: &SetText, draft: &str) -> Vec<ScanRow> {
+    let starts: Vec<usize> = draft.char_indices().map(|(at, _)| at).collect();
+    let mut rows: Vec<ScanRow> = Vec::with_capacity(set.rows.len());
+    for (index, [top, bottom, left]) in set.rows.iter().enumerate() {
+        let chars: Vec<_> = set.chars.iter().filter(|c| c.row == index).collect();
+        let after = rows.last().map_or(0, |row| row.chars.end + 1).min(starts.len());
+        let start = chars.first().map_or(after, |c| starts.partition_point(|at| *at < c.range.start));
+        rows.push(ScanRow {
+            chars: start..start + chars.len(),
+            top: *top as f32,
+            bottom: *bottom as f32,
+            left: *left as f32,
+            cells: chars.iter().map(|c| [c.rect[0] as f32, c.rect[2] as f32]).collect(),
+        });
+    }
+    rows
+}
+
+/// A set draft's picture over its page.
+struct Patch {
+    key: ScanKey,
+    placed: Arc<Placed>,
+    /// The page's size in points.
+    size: [f32; 2],
+    shown: Option<Shown>,
+}
+
+/// A patch's picture in the store.
+#[derive(Clone, Copy)]
+struct Shown {
+    revision: Revision,
+    texture: CachedTexture,
+    at: Place,
+}
+
+/// Where a patch's picture goes.
+#[derive(Clone, Copy)]
+enum Place {
+    /// Over these pixels of the page's own picture, which it was drawn like.
+    Picture(PagePicture, Tile),
+    /// In the page's 0..1 coordinates: left, top, right, bottom.
+    Page([f32; 4]),
+}
+
+impl Patch {
+    fn new(key: ScanKey, placed: Arc<Placed>, size: [f32; 2]) -> Self {
+        Patch { key, placed, size, shown: None }
+    }
+
+    /// Puts the picture in the store when it isn't there, drawn as `page`, the page's own picture, will show it: nothing
+    /// changes on screen when the draft is applied. Where that can't be drawn, zoomed in very far, the scan's own pixels
+    /// do.
+    fn upload(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, page: PagePicture) {
+        let store = store(ctx);
+        let set = &self.placed.set;
+        let revision = Revision::of(&(&self.placed.draft, page.scale.to_bits(), page.tile));
+        if self.shown.is_some_and(|shown| shown.revision == revision) && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_)) {
+            return;
+        }
+        let (image, at) = if let Some((tile, drawn)) = doc.draw_scan_draft(self.key.1, set, page.scale, page.tile) {
+            (crate::canvas::texture_image([drawn.width as usize, drawn.height as usize], drawn.rgba), Place::Picture(page, tile))
+        } else {
+            let size = [set.patch.width as usize, set.patch.height as usize];
+            if size[0] * size[1] * 3 != set.patch.rgb.len() {
+                return;
+            }
+            let [left, top, right, bottom] = set.rect.map(|v| v as f32);
+            let [w, h] = self.size.map(|v| v.max(1.0));
+            (egui::ColorImage::from_rgb(size, &set.patch.rgb), Place::Page([left / w, top / h, right / w, bottom / h]))
+        };
+        self.shown = Some(Shown { revision, texture: store.put(ctx, self.key, revision, image), at });
+    }
+
+    fn paint(&self, painter: &egui::Painter, xf: &PageXform) {
+        let Some(Shown { texture, at, .. }) = self.shown else { return };
+        let (xf, [left, top, right, bottom]) = match at {
+            Place::Picture(page, tile) => page.place(xf, painter.pixels_per_point(), tile),
+            Place::Page(at) => (*xf, at),
+        };
+        xf.paint_image(painter, texture.id, left, top, right, bottom);
+    }
+}
+
+/// What is known of the scan under the open phrase.
+#[derive(Default)]
+enum Reading {
+    /// It isn't text over a scan, or its letters can't be made out.
+    #[default]
+    None,
+    Pending(Receiver<ScanRead>),
+    /// What is known, and where more is told once the rest of the page has been looked at.
+    Ready(Arc<ScanText>, Option<Receiver<ScanRead>>),
+}
+
+/// The scan as the editor's pass sees it.
+#[derive(Default)]
+pub(super) struct OpenScan {
+    /// What sets the draft, when it can be set at all.
+    pub(super) reading: Option<Arc<ScanText>>,
+    /// The draft, set.
+    pub(super) placed: Option<Arc<Placed>>,
+    /// The scan is still being read.
+    pub(super) waiting: bool,
+    /// The scan can't be redrawn with the draft: it goes over a cover instead, as the applied edit will.
+    pub(super) covers: bool,
+}
+
+impl OpenScan {
+    /// The page itself shows the draft, or will in a moment: no cover and no text go over it.
+    pub(super) fn redraws(&self) -> bool {
+        self.waiting || self.placed.is_some()
+    }
+}
+
+/// The scan under the open phrase and its draft's picture, and the pictures of applied phrases whose page is still
+/// being drawn again.
+#[derive(Default)]
+pub(super) struct ScanDraft {
+    /// How the pictures of the pages under all this are drawn.
+    pub(super) pages: AskedPictures,
+    key: Option<ScanKey>,
+    reading: Reading,
+    /// The last draft set, and how (`None`: it can't be).
+    set: Option<(String, Option<Arc<Placed>>)>,
+    /// The open phrase's picture, once its text has changed.
+    patch: Option<Patch>,
+    settled: Vec<Patch>,
+    /// Pictures to let go of at the next [`Self::prepare`].
+    spent: Vec<ScanKey>,
+    /// The page's size in points.
+    size: [f32; 2],
+    /// When the reading began, by the interface's clock.
+    asked: f64,
+}
+
+/// How long a reading goes on, in seconds, before the user is told of it: most are done by then.
+const TOLD_AFTER: f64 = 0.3;
+
+impl ScanDraft {
+    pub(super) fn pending(&self) -> bool {
+        matches!(self.reading, Reading::Pending(_))
+    }
+
+    /// Whether the reading of the open phrase has gone on for long enough to be told of.
+    pub(super) fn slow(&self, ctx: &egui::Context) -> bool {
+        self.pending() && ctx.input(|i| i.time) - self.asked >= TOLD_AFTER
+    }
+
+    /// Whether applying `ed` has to wait for its scan: the engine would read it then, and hold up the interface.
+    pub(super) fn holds(&self, ed: &LineEditor) -> bool {
+        over_scan(ed) && plain(ed) && ed.text != ed.original && self.pending() && self.reads(ed)
+    }
+
+    /// Whether the phrase of `ed` is the one read.
+    fn reads(&self, ed: &LineEditor) -> bool {
+        self.key.is_some_and(|(_, page, block)| (page, block) == (ed.page, ed.block))
+    }
+
+    /// The pass's step, before anything is painted: reads the scan under a phrase that opened, sets a draft that
+    /// changed and brings its picture up to date.
+    pub(super) fn prepare(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, editor: Option<&LineEditor>, scale: f32) {
+        for key in self.spent.drain(..) {
+            store(ctx).forget(ctx, &key);
+        }
+        for patch in &mut self.settled {
+            let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
+            patch.upload(ctx, doc, page);
+        }
+        let editor = editor.filter(|ed| over_scan(ed));
+        let key = editor.map(|ed| (doc.edit_generation(), ed.page, ed.block));
+        if self.key != key {
+            if let Some(old) = self.close() {
+                store(ctx).forget(ctx, &old);
+            }
+            self.key = key;
+            if let Some((_, page, block)) = key
+                && let Some(info) = doc.info.pages.get(page)
+            {
+                self.size = [info.width, info.height];
+                self.asked = ctx.input(|i| i.time);
+                self.reading = doc.scan_text_job(page, block).map_or(Reading::None, read);
+            }
+        }
+        let (Some(ed), Some(key)) = (editor, key) else { return };
+        self.listen(ctx);
+        if !plain(ed) || ed.text == ed.original {
+            return;
+        }
+        match self.placed(&ed.text) {
+            Some(placed) => {
+                let same = self.patch.as_ref().is_some_and(|patch| Arc::ptr_eq(&patch.placed, &placed));
+                if !same {
+                    // The texture on screen stays until the new picture takes its place.
+                    let shown = self.patch.take().and_then(|patch| patch.shown);
+                    self.patch = Some(Patch { shown, ..Patch::new(key, placed, self.size) });
+                }
+                if let Some(patch) = &mut self.patch {
+                    let page = self.pages.of(patch.key.1).unwrap_or_else(|| PagePicture::whole(scale));
+                    patch.upload(ctx, doc, page);
+                }
+            }
+            None => self.spent.extend(self.patch.take().map(|patch| patch.key)),
+        }
+    }
+
+    /// Hears what the reading has found so far.
+    pub(super) fn listen(&mut self, ctx: &egui::Context) {
+        let wait = |ms: u64| ctx.request_repaint_after(std::time::Duration::from_millis(ms));
+        self.reading = match std::mem::take(&mut self.reading) {
+            Reading::Pending(answer) => match answer.try_recv() {
+                Ok(Some(reading)) => {
+                    wait(16);
+                    Reading::Ready(reading, Some(answer))
+                }
+                Ok(None) | Err(TryRecvError::Disconnected) => Reading::None,
+                Err(TryRecvError::Empty) => {
+                    wait(16);
+                    Reading::Pending(answer)
+                }
+            },
+            Reading::Ready(known, Some(answer)) => match answer.try_recv() {
+                Ok(Some(better)) => {
+                    // The draft is set anew with the letters found.
+                    if !Arc::ptr_eq(&known, &better) {
+                        self.set = None;
+                    }
+                    Reading::Ready(better, None)
+                }
+                Ok(None) | Err(TryRecvError::Disconnected) => Reading::Ready(known, None),
+                Err(TryRecvError::Empty) => {
+                    wait(100);
+                    Reading::Ready(known, Some(answer))
+                }
+            },
+            other => other,
+        };
+    }
+
+    /// `text` set over the scan; `None` when it can't be, or not yet.
+    fn placed(&mut self, text: &str) -> Option<Arc<Placed>> {
+        let Reading::Ready(reading, _) = &self.reading else { return None };
+        if self.set.as_ref().is_none_or(|(known, _)| known != text) {
+            self.set = Some((text.to_owned(), Placed::of(reading, text)));
+        }
+        self.set.as_ref().and_then(|(_, placed)| placed.clone())
+    }
+
+    /// The scan for the editor `ed` in this pass.
+    pub(super) fn open(&mut self, ed: &LineEditor) -> OpenScan {
+        if !over_scan(ed) || !plain(ed) {
+            return OpenScan::default();
+        }
+        // An editor opened after the pass's [`Self::prepare`] has its scan read from the next one on.
+        if !self.reads(ed) || self.pending() {
+            return OpenScan { waiting: true, ..Default::default() };
+        }
+        let placed = self.placed(&ed.text);
+        let covers = placed.is_none();
+        let Reading::Ready(reading, _) = &self.reading else { return OpenScan { covers, ..Default::default() } };
+        OpenScan { reading: Some(Arc::clone(reading)), placed, waiting: false, covers }
+    }
+
+    /// The editor set `text` itself during its pass.
+    pub(super) fn keep(&mut self, text: &str, placed: Option<Arc<Placed>>) {
+        if self.set.as_ref().is_none_or(|(known, _)| known != text) {
+            self.set = Some((text.to_owned(), placed));
+        }
+    }
+
+    /// Whether the page needs nothing under the draft of `ed`: the scan is redrawn, or about to be.
+    pub(super) fn stands_in(&self, ed: &LineEditor) -> bool {
+        self.reads(ed) && plain(ed) && (self.pending() || self.patch.is_some())
+    }
+
+    /// Forgets the open phrase. Returns its picture's key when it had one.
+    fn close(&mut self) -> Option<ScanKey> {
+        self.key = None;
+        self.reading = Reading::None;
+        self.set = None;
+        self.patch.take().map(|patch| patch.key)
+    }
+
+    /// An edit was applied. The open phrase's own keeps its picture up until its page is drawn again; the pictures of
+    /// earlier ones stay through it too, and any other edit ends them all.
+    pub(super) fn committed(&mut self, edit: &Edit) {
+        let settled = match edit {
+            Edit::EditTextBlock { page, block, text, style } => {
+                let key = self.key.filter(|(_, p, b)| (p, b) == (page, block) && *style == BlockStyle::default());
+                key.and_then(|key| Some((key, self.placed(text)?)))
+            }
+            _ => {
+                self.spent.extend(self.settled.drain(..).map(|patch| patch.key));
+                None
+            }
+        };
+        let old = self.patch.take();
+        match settled {
+            Some((key, placed)) => {
+                let shown = old.and_then(|patch| patch.shown);
+                self.settled.push(Patch { shown, ..Patch::new(key, placed, self.size) });
+            }
+            None => self.spent.extend(old.map(|patch| patch.key)),
+        }
+        self.close();
+    }
+
+    /// The raster of `page` is of the document as it is now.
+    pub(super) fn page_received(&mut self, page: usize) {
+        self.spent.extend(self.settled.iter().map(|patch| patch.key).filter(|key| key.1 == page));
+        self.settled.retain(|patch| patch.key.1 != page);
+    }
+
+    /// Paints the pictures that go over the scan on `page`.
+    pub(super) fn paint(&self, painter: &egui::Painter, xf: &PageXform, page: usize, editor: Option<&LineEditor>) {
+        for patch in self.settled.iter().filter(|patch| patch.key.1 == page) {
+            patch.paint(painter, xf);
+        }
+        if let Some(patch) = &self.patch
+            && editor.is_some_and(|ed| ed.page == page && ed.text != ed.original && self.stands_in(ed))
+        {
+            patch.paint(painter, xf);
+        }
+    }
+
+    #[cfg(test)]
+    fn texture(&self) -> Option<egui::TextureId> {
+        self.patch.as_ref().and_then(|patch| patch.shown).map(|shown| shown.texture.id)
+    }
+}
+
+/// Runs the reading `job` away from the interface.
+fn read(job: impl FnOnce(FirstRead<'_>) -> ScanRead + Send + 'static) -> Reading {
+    let (send, answer) = channel();
+    let started = std::thread::Builder::new().name("scan-text".into()).spawn(move || {
+        // The editor may have closed meanwhile.
+        let last = job(&mut |known| {
+            let _ = send.send(Some(known));
+        });
+        let _ = send.send(last);
+    });
+    if started.is_ok() { Reading::Pending(answer) } else { Reading::None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Pos2, pos2, vec2};
+    use halopdf_engine::ocr::PlacedWord;
+
+    type App = egui_kittest::Harness<'static, crate::HaloPdfApp>;
+
+    const SIZE: [usize; 2] = [900, 300];
+    const EM: f64 = 48.0;
+    const BASE: f64 = 150.0;
+
+    /// Whether `at` is in the ink of `contours`, by winding number.
+    fn inside(contours: &[Vec<[f64; 2]>], at: [f64; 2]) -> bool {
+        let edges = contours.iter().flat_map(|c| c.iter().zip(c.iter().cycle().skip(1)));
+        let turns: i32 = edges
+            .map(|(a, b)| {
+                let side = (b[0] - a[0]) * (at[1] - a[1]) - (at[0] - a[0]) * (b[1] - a[1]);
+                i32::from(a[1] <= at[1] && b[1] > at[1] && side > 0.0) - i32::from(a[1] > at[1] && b[1] <= at[1] && side < 0.0)
+            })
+            .sum();
+        turns != 0
+    }
+
+    /// A picture of `words` in Inter, and the words as OCR places them on a page of one point per pixel.
+    fn letters(words: &[&str]) -> (Vec<u8>, Vec<PlacedWord>) {
+        let [w, h] = SIZE;
+        let mut ink = vec![0u32; w * h];
+        let mut placed = Vec::new();
+        let mut pen = 60.0;
+        for word in words {
+            let from = pen;
+            for c in word.chars() {
+                let glyph = halopdf_fonts::glyph_at(halopdf_fonts::INTER_REGULAR, 0, &[], c).unwrap();
+                let (x0, x1) = ((pen + (glyph.bbox[0] * EM)).floor() as usize, (pen + (glyph.bbox[2] * EM)).ceil() as usize);
+                for y in (BASE - EM) as usize..(BASE + 0.4 * EM) as usize {
+                    for x in x0..=x1 {
+                        for sub in 0..16 {
+                            let (sx, sy) = (x as f64 + f64::from(sub % 4) / 4.0 + 0.125, y as f64 + f64::from(sub / 4) / 4.0 + 0.125);
+                            ink[y * w + x] += u32::from(inside(&glyph.contours, [(sx - pen) / EM, (BASE - sy) / EM]));
+                        }
+                    }
+                }
+                pen += glyph.width * EM;
+            }
+            let (high, low) = halopdf_ocr::ink_extent(word);
+            placed.push(PlacedWord {
+                text: (*word).into(),
+                origin: [from, h as f64 - BASE + low * EM],
+                across: [pen - from, 0.0],
+                up: [0.0, (high - low) * EM],
+                confidence: None,
+                source: "ocrs".into(),
+            });
+            pen += 0.28 * EM;
+        }
+        let rgba = ink.iter().flat_map(|v| [(245 - v.min(&16) * 14) as u8; 3].into_iter().chain([255])).collect::<Vec<u8>>();
+        (rgba, placed)
+    }
+
+    const PRINTED: [&str; 3] = ["Reading", "margins", "aside"];
+
+    /// An app with the picture of [`PRINTED`] open as a scan, `placed` its recognized words, kept in `/scans/scan.pdf`.
+    fn scanned(files: Arc<craft::host::ScriptedFiles>, placed: impl FnOnce(Vec<PlacedWord>) -> Vec<PlacedWord>) -> App {
+        let (rgba, words) = letters(&PRINTED);
+        let host = craft::host::Host::builder(craft::host::AppInfo { id: "halopdf", name: "HaloPDF", version: "0" }).files(files).build();
+        let mut app = crate::HaloPdfApp::for_unit_tests_on(Arc::new(host));
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        let png = halopdf_engine::export::encode_png(SIZE[0] as u32, SIZE[1] as u32, &rgba).unwrap();
+        let bytes = app.session.create_from_images(&[("scan.png".into(), png)]).unwrap();
+        let mut made = halopdf_engine::Session::new();
+        let id = made.open("scan.pdf", None, bytes, None).unwrap();
+        made.apply(id, Edit::AddOcrText { page: 0, words: placed(words) }).unwrap();
+        let bytes = made.save_bytes(id).unwrap().to_vec();
+        app.open_bytes(&egui::Context::default(), "scan.pdf", Some("/scans/scan.pdf".into()), bytes).unwrap();
+        let mut h = egui_kittest::Harness::builder().with_size(vec2(1400.0, 900.0)).build_eframe(move |cc| {
+            crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
+            app
+        });
+        h.run_steps(4);
+        let ctx = h.ctx.clone();
+        assert!(h.state_mut().execute(&ctx, "edit.edit_text"));
+        h.run_steps(2);
+        h
+    }
+
+    fn files() -> Arc<craft::host::ScriptedFiles> {
+        Arc::new(craft::host::ScriptedFiles::new())
+    }
+
+    fn scan(h: &App) -> &ScanDraft {
+        &h.state().views[0].session.text_background.scan
+    }
+
+    fn screen(h: &App, x: f32, y: f32) -> Pos2 {
+        let r = h.state().views[0].page_screen_rect(0).unwrap();
+        let k = r.width() / SIZE[0] as f32;
+        pos2(r.left() + x * k, r.top() + y * k)
+    }
+
+    fn click(h: &mut App, at: Pos2) {
+        h.hover_at(at);
+        h.run_steps(2);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+            h.run_steps(1);
+        }
+        h.run_steps(2);
+    }
+
+    /// Opens the phrase with a click at (`x`, `y`) of the picture.
+    fn open_phrase(h: &mut App, x: f32, y: f32) {
+        let at = screen(h, x, y);
+        click(h, at);
+        assert!(h.state().views[0].session.line_editor.is_some(), "the phrase opens");
+    }
+
+    /// Holds the reading of the phrase that is open back until the returned sender says how it ends.
+    fn hold_reading(h: &mut App) -> std::sync::mpsc::Sender<ScanRead> {
+        let (send, answer) = channel();
+        h.state_mut().views[0].session.text_background.scan.reading = Reading::Pending(answer);
+        send
+    }
+
+    /// What reading the open phrase gives, read here.
+    fn read_now(h: &App) -> ScanRead {
+        let view = &h.state().views[0];
+        let ed = view.session.line_editor.as_ref().unwrap();
+        h.state().session.get(view.id).unwrap().scan_text_job(ed.page, ed.block).unwrap()(&mut |_| ())
+    }
+
+    fn until_read(h: &mut App) {
+        for _ in 0..3000 {
+            if !scan(h).pending() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            h.run_steps(1);
+        }
+        assert!(!scan(h).pending(), "the scan is read");
+        h.run_steps(2);
+    }
+
+    fn typed(h: &mut App, text: &str) {
+        for c in text.chars() {
+            h.event(egui::Event::Text(c.into()));
+            h.run_steps(1);
+        }
+    }
+
+    /// The text of the page's first paragraph, as the document has it.
+    fn on_page(h: &App) -> String {
+        let doc = h.state().session.get(h.state().views[0].id).unwrap();
+        doc.text_blocks(0).first().map(|block| block.text.clone()).unwrap_or_default()
+    }
+
+    fn says(h: &App, note: &str) -> bool {
+        use egui_kittest::kittest::Queryable;
+        h.query_all_by_label(note).next().is_some()
+    }
+
+    const READING: &str = "Reading the scan…";
+    const TYPED_OVER: &str = "This line can't be redrawn to match the scan. The new text will be typed over it.";
+
+    /// Typing in a phrase of a scan shows the scan with the new text in it: a picture over the page, with the caret
+    /// going along its letters.
+    #[test]
+    fn typing_over_a_scan_redraws_the_scan() {
+        let mut h = scanned(files(), |words| words);
+        let id = h.state().views[0].id;
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        assert!(!says(&h, TYPED_OVER) && !says(&h, READING), "there is nothing to tell");
+        assert!(matches!(scan(&h).reading, Reading::Ready(..)), "the letters are made out");
+        assert!(scan(&h).set.as_ref().is_some_and(|(_, placed)| placed.is_some()), "the text as it is places the caret");
+        assert_eq!(scan(&h).texture(), None, "and draws nothing");
+
+        // Where the caret is, from the set draft's rows.
+        let caret = |h: &App| {
+            let offset = h.state().views[0].session.line_editor.as_ref().unwrap().selection.unwrap().caret;
+            let placed = scan(h).set.as_ref().unwrap().1.clone().unwrap();
+            let row = &placed.rows[placed.row_at(offset, None)];
+            row.x(offset - row.chars.start)
+        };
+        let painted = |h: &App| {
+            let texture = scan(h).texture().expect("the draft has its picture");
+            h.output().shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Mesh(mesh) if mesh.texture_id == texture))
+        };
+        let mut before = caret(&h);
+        for text in ["g", "a", "d"] {
+            h.event(egui::Event::Text(text.into()));
+            h.run_steps(3);
+            let now = caret(&h);
+            assert!(now > before, "typing {text:?} moves the caret from {before} to {now}");
+            assert!(painted(&h), "the redrawn scan is on the page");
+            before = now;
+        }
+        // Applied, the picture stays up until the page is drawn with it, and then goes.
+        // One event a frame: a whole key press takes several, and the page can be drawn by its end.
+        let modifiers = egui::Modifiers::COMMAND;
+        h.event(egui::Event::ModifiersChanged(modifiers));
+        h.run_steps(1);
+        h.event(egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers });
+        h.run_steps(1);
+        assert!(h.state().views[0].session.line_editor.is_none(), "the text is applied");
+        let kept = scan(&h).settled.iter().any(|patch| patch.shown.is_some());
+        assert!(kept, "its picture outlives the editor");
+        for _ in 0..500 {
+            h.run_steps(1);
+            if scan(&h).settled.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run_steps(2);
+        assert!(scan(&h).settled.is_empty() && scan(&h).spent.is_empty(), "the page has the text itself");
+        let doc = h.state().session.get(id).unwrap();
+        let block = &doc.text_blocks(0)[0];
+        assert!(block.invisible && block.text.contains("gad"), "the text stays a layer over the scan: {:?}", block.text);
+    }
+
+    /// The page looks the same before and after a typed draft is applied, where it shows its whole picture, where it is so
+    /// large that only the part in view is drawn, and in a turned view.
+    #[test]
+    fn applying_a_draft_changes_nothing_on_screen() {
+        for (zoom, turn) in [("90", 0), ("330", 0), ("90", 270), ("330", 90)] {
+            let mut h = scanned(files(), |words| words);
+            let ctx = h.ctx.clone();
+            h.state_mut().set_option(&ctx, "zoom", zoom).unwrap();
+            h.state_mut().views[0].view.rotation = turn;
+            h.run_steps(4);
+            let place = |h: &App, x: f32, y: f32| {
+                let view = &h.state().views[0];
+                let placed = view.session.placed.iter().find(|p| p.page == 0).unwrap();
+                PageXform::of(placed, turn, (SIZE[0] as f32, SIZE[1] as f32)).norm_to_screen(x / SIZE[0] as f32, y / SIZE[1] as f32)
+            };
+            let at = place(&h, 100.0, 135.0);
+            click(&mut h, at);
+            assert!(h.state().views[0].session.line_editor.is_some(), "{zoom}%, turned {turn}: the phrase opens at {at:?}");
+            until_read(&mut h);
+            typed(&mut h, "gad");
+            let set = scan(&h).set.as_ref().and_then(|(_, placed)| placed.clone()).unwrap();
+            let settle = |h: &mut App| {
+                for _ in 0..25 {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    h.run_steps(1);
+                }
+            };
+            h.event(egui::Event::PointerGone);
+            settle(&mut h);
+            assert!(scan(&h).texture().is_some(), "{zoom}%, turned {turn}: the draft is drawn");
+            let typing = h.render().unwrap();
+            let modifiers = egui::Modifiers::COMMAND;
+            h.event(egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers });
+            settle(&mut h);
+            assert!(h.state().views[0].session.line_editor.is_none() && scan(&h).settled.is_empty(), "the page has the text itself");
+            let applied = h.render().unwrap();
+            // The letters, without the caret among them and the frames round them.
+            let mut compared = 0;
+            for [left, top, right, bottom] in set.set.chars.iter().map(|c| c.rect.map(|v| v as f32)) {
+                let inset = 0.12 * (right - left);
+                let area = egui::Rect::from_two_pos(place(&h, left + inset, top + 4.0), place(&h, right - inset, bottom - 4.0));
+                let area = area.intersect(egui::Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 850.0)));
+                for y in area.min.y.ceil() as u32..area.max.y.max(0.0) as u32 {
+                    for x in area.min.x.ceil() as u32..area.max.x.max(0.0) as u32 {
+                        let (a, b) = (typing.get_pixel(x, y).0, applied.get_pixel(x, y).0);
+                        assert!(a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2), "{zoom}%, turned {turn}: {a:?} became {b:?} at {x}, {y}");
+                        compared += 1;
+                    }
+                }
+            }
+            assert!(compared > 2000, "{zoom}%, turned {turn}: only {compared} pixels are in view");
+        }
+    }
+
+    /// Applying a phrase whose scan is still being read doesn't hold up the interface: the phrase stays open, says why,
+    /// and is applied when the scan is read, looking as it does when applied later.
+    #[test]
+    fn a_phrase_left_before_its_scan_is_read_is_applied_when_it_is() {
+        type Leave = fn(&mut App);
+        let leave: [(&str, Leave); 2] = [
+            ("a click on the page", |h| {
+                let at = screen(h, 450.0, 280.0);
+                click(h, at);
+            }),
+            ("the key", |h| {
+                let modifiers = egui::Modifiers::COMMAND;
+                h.event(egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers });
+                h.run_steps(2);
+            }),
+        ];
+        for (how, leave) in leave {
+            let mut h = scanned(files(), |words| words);
+            open_phrase(&mut h, 100.0, 135.0);
+            let known = read_now(&h);
+            let send = hold_reading(&mut h);
+            typed(&mut h, "gad");
+            leave(&mut h);
+            assert!(h.state().views[0].session.line_editor.is_some(), "{how}: it stays open");
+            assert!(says(&h, READING), "{how}: and says what it waits for");
+            assert!(!on_page(&h).contains("gad"), "{how}: the document waits");
+            send.send(known).unwrap();
+            h.run_steps(4);
+            assert!(h.state().views[0].session.line_editor.is_none(), "{how}: it is applied");
+            assert!(on_page(&h).contains("gad"), "{how}: {}", on_page(&h));
+            let doc = h.state().session.get(h.state().views[0].id).unwrap();
+            assert!(doc.text_blocks(0)[0].invisible, "{how}: redrawn in the scan, not typed over it");
+        }
+    }
+
+    /// A click elsewhere on the scan, which is a picture as large as the page, applies the phrase and does nothing else; the
+    /// next one selects the picture.
+    #[test]
+    fn a_click_on_the_scan_leaves_the_phrase() {
+        let mut h = scanned(files(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        typed(&mut h, "gad");
+        let at = screen(&h, 450.0, 280.0);
+        click(&mut h, at);
+        assert!(on_page(&h).contains("gad"), "{}", on_page(&h));
+        let session = &h.state().views[0].session;
+        assert!(session.line_editor.is_none() && session.image_selection.is_none());
+        click(&mut h, at);
+        assert!(h.state().views[0].session.image_selection.is_some());
+    }
+
+    /// Save asked for while the scan is still being read is done once it is: the file has the new text. Meanwhile
+    /// nothing is written.
+    #[test]
+    fn save_waits_for_the_scan_and_then_saves() {
+        let path = std::path::Path::new("/scans/scan.pdf");
+        let store = files();
+        let mut h = scanned(store.clone(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        let known = read_now(&h);
+        let send = hold_reading(&mut h);
+        typed(&mut h, "gad");
+        let ctx = h.ctx.clone();
+        h.state_mut().execute(&ctx, "file.save");
+        h.state_mut().execute(&ctx, "file.save");
+        h.run_steps(3);
+        assert!(store.file(path).is_none(), "nothing is written yet");
+        assert!(says(&h, READING));
+        send.send(known).unwrap();
+        h.run_steps(6);
+        let saved = store.file(path).expect("the file is saved");
+        let mut session = halopdf_engine::Session::new();
+        let id = session.open("scan.pdf", None, Arc::new(saved), None).unwrap();
+        assert!(session.get(id).unwrap().text_blocks(0)[0].text.contains("gad"));
+        assert!(!h.state().session.get(h.state().views[0].id).unwrap().dirty);
+        assert!(h.state().after_scan.is_empty());
+    }
+
+    /// Another tool taken in hand meanwhile is in hand once the phrase is applied; Escape drops the phrase and what
+    /// waited for it.
+    #[test]
+    fn another_tool_waits_for_the_scan_and_escape_drops_what_waits() {
+        let mut h = scanned(files(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        let known = read_now(&h);
+        let send = hold_reading(&mut h);
+        typed(&mut h, "gad");
+        let ctx = h.ctx.clone();
+        assert!(h.state_mut().execute(&ctx, "view.hand_tool"));
+        h.run_steps(3);
+        assert_eq!(h.state().quick_tool, crate::QuickTool::EditText, "the text stays in its editor");
+        send.send(known).unwrap();
+        h.run_steps(4);
+        assert_eq!(h.state().quick_tool, crate::QuickTool::Hand);
+        assert!(on_page(&h).contains("gad"));
+
+        let mut h = scanned(files(), |words| words);
+        open_phrase(&mut h, 100.0, 135.0);
+        let send = hold_reading(&mut h);
+        typed(&mut h, "gad");
+        let ctx = h.ctx.clone();
+        h.state_mut().execute(&ctx, "file.save");
+        h.run_steps(2);
+        h.state_mut().views[0].session.line_editor = None;
+        send.send(None).unwrap();
+        h.run_steps(4);
+        assert!(h.state().after_scan.is_empty() && !on_page(&h).contains("gad"));
+    }
+
+    /// Lines the scan can't be redrawn with say so as soon as they open: words along a slant, and words down the page.
+    #[test]
+    fn a_line_that_cannot_be_redrawn_says_so_when_it_opens() {
+        let slanted = |words: Vec<PlacedWord>| {
+            let turn = |[x, y]: [f64; 2]| [x * 0.996 - y * 0.087, x * 0.087 + y * 0.996];
+            words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), ..w }).collect::<Vec<_>>()
+        };
+        let upright = |words: Vec<PlacedWord>| {
+            let turn = |[x, y]: [f64; 2]| [y, -x];
+            words.into_iter().take(1).map(|w| PlacedWord { across: turn(w.across), up: turn(w.up), origin: [100.0, 250.0], ..w }).collect::<Vec<_>>()
+        };
+        type Place = fn(Vec<PlacedWord>) -> Vec<PlacedWord>;
+        let cases: [(&str, Place, [f32; 2]); 2] = [("slanted", slanted, [100.0, 135.0]), ("down the page", upright, [115.0, 120.0])];
+        for (what, place, [x, y]) in cases {
+            let mut h = scanned(files(), place);
+            open_phrase(&mut h, x, y);
+            until_read(&mut h);
+            let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
+            assert!(says(&h, TYPED_OVER), "{what}: {text:?}");
+            // The new text shows over its cover, as it will be applied.
+            typed(&mut h, "gad");
+            assert!(says(&h, TYPED_OVER) && scan(&h).texture().is_none(), "{what}");
+        }
+    }
+
+    /// A phrase that is redrawn says so when it runs over the words after it, as any paragraph does.
+    #[test]
+    fn a_redrawn_phrase_that_runs_over_other_text_says_so() {
+        const OVER: &str = "This text runs over the text below or beside it.";
+        // "aside" stands so far off that it is a phrase of its own.
+        let apart = |mut words: Vec<PlacedWord>| {
+            words[2].origin[0] += 90.0;
+            words
+        };
+        let mut h = scanned(files(), apart);
+        open_phrase(&mut h, 100.0, 135.0);
+        until_read(&mut h);
+        assert!(!says(&h, OVER));
+        typed(&mut h, "g");
+        assert!(!says(&h, OVER), "it still fits");
+        typed(&mut h, "gadding margin");
+        h.run_steps(2);
+        assert!(scan(&h).texture().is_some(), "the scan is redrawn");
+        assert!(says(&h, OVER));
+    }
+
+    /// On a page scanned askew the words' boxes are higher than their letters. The draft typed over such a line stays
+    /// readable: its letters are as large as the words are wide, not as their boxes are high.
+    #[test]
+    fn a_draft_in_boxes_too_high_keeps_its_letters_apart() {
+        for high in [1.0, 1.6, 2.2] {
+            let mut h = scanned(files(), |words| {
+                let turn = |[x, y]: [f64; 2]| [x * 0.996 - y * 0.087, x * 0.087 + y * 0.996];
+                words.into_iter().map(|w| PlacedWord { across: turn(w.across), up: turn([0.0, high * w.up[1]]), ..w }).collect()
+            });
+            open_phrase(&mut h, 100.0, 135.0);
+            typed(&mut h, "gad");
+            let ed = h.state().views[0].session.line_editor.as_ref().unwrap();
+            let galley = super::super::editor_galley(&h.ctx, ed, &Default::default(), &ed.text, 1.2, f32::INFINITY);
+            let glyphs = galley.rows.iter().flat_map(|row| row.row.glyphs.windows(2));
+            for pair in glyphs {
+                let (step, wide) = (pair[1].pos.x - pair[0].pos.x, pair[0].advance_width);
+                assert!(step > 0.7 * wide, "boxes {high} times as high: {:?} is {wide} wide and the next starts after {step}", pair[0].chr);
+            }
+        }
+    }
+
+    /// Rows with nothing in them, and a space that no row has, keep the offsets of the rows round them.
+    #[test]
+    fn rows_know_their_chars() {
+        let cell =
+            |at: usize, row: usize| halopdf_engine::scan_text::SetChar { range: at..at + 1, row, rect: [at as f64, 0.0, at as f64 + 1.0, 1.0] };
+        let set = |draft: &str, chars: Vec<_>, rows: usize| {
+            let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
+            let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars, rows: (0..rows).map(|r| [r as f64, r as f64 + 1.0, 0.0]).collect() };
+            let rows = rows_of(&set, draft);
+            Placed { draft: draft.into(), set, rows }
+        };
+        let gap = set("a\n\nb", vec![cell(0, 0), cell(3, 2)], 3);
+        assert_eq!(gap.rows.iter().map(|r| r.chars.clone()).collect::<Vec<_>>(), [0..1, 2..2, 3..4]);
+        assert_eq!([0, 1, 2, 3, 4].map(|at| gap.row_at(at, None)), [0, 0, 1, 2, 2]);
+        let split = set("a b", vec![cell(0, 0), cell(2, 1)], 2);
+        assert_eq!([0, 1, 2, 3, 9].map(|at| split.row_at(at, None)), [0, 0, 1, 1, 1]);
+        assert_eq!(split.pieces(&(0..3)).len(), 2, "a piece a row");
+        let none = set("", Vec::new(), 1);
+        assert_eq!((none.rows[0].chars.clone(), none.rows[0].x(5)), (0..0, 0.0));
+    }
+}

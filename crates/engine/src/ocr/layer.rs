@@ -31,6 +31,12 @@ pub(crate) fn validate_words<'a>(words: impl IntoIterator<Item = &'a PlacedWord>
 }
 
 pub(crate) fn add_text(doc: &mut Document, page: usize, words: &[PlacedWord]) -> Result<(), EditError> {
+    let content = content(doc, page, words)?;
+    halopdf_edit::stamp(doc, page, "OCR", content).map(drop)
+}
+
+/// The operators that show `words` as invisible text, with the fonts they need added to `page`.
+pub(crate) fn content(doc: &mut Document, page: usize, words: &[PlacedWord]) -> Result<Vec<u8>, EditError> {
     validate_words(words)?;
     // Keep the existing Latin layout, including Helvetica's proportional advance widths.
     if words.iter().all(|w| {
@@ -38,8 +44,7 @@ pub(crate) fn add_text(doc: &mut Document, page: usize, words: &[PlacedWord]) ->
             .chars()
             .all(|c| matches!(c, '\u{20}'..='\u{7e}' | '\u{a0}'..='\u{ff}' | '€' | '‚' | '„' | '…' | '‘' | '’' | '“' | '”' | '•' | '–' | '—' | '™'))
     }) {
-        halopdf_edit::stamp(doc, page, "OCR", halopdf_ocr::text_layer(words, &halopdf_fonts::TextPlan::default()))?;
-        return Ok(());
+        return Ok(halopdf_ocr::text_layer(words, &halopdf_fonts::TextPlan::default()));
     }
     let p = halopdf_model::pages(doc).get(page).cloned().ok_or_else(|| EditError::Invalid("OCR page does not exist".into()))?;
     let mut res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
@@ -140,6 +145,5 @@ pub(crate) fn add_text(doc: &mut Document, page: usize, words: &[PlacedWord]) ->
         }
     }
     content.push_str("ET\nQ\nEMC\n");
-    halopdf_edit::stamp(doc, page, "OCR", content.into_bytes())?;
-    Ok(())
+    Ok(content.into_bytes())
 }
