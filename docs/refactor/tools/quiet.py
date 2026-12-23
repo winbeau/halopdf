@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """quiet.py <command...>: run cargo or a test run without taking over the machine.
 
-All worktrees share two queues: one build at a time, and one test run at a time. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
-Builds use 4 jobs, one per core when nobody has touched the computer for five minutes, and 2 while a cargo of another project
-is running; test runs use as many threads, but only 4 beside a full-speed build. A build does not start when it could leave less than 8 GB of free disk.
+All worktrees share two queues: two builds at a time, and one test run at a time, each in the order of arrival. `cargo test` is split: it compiles in the build queue, then runs in the test queue.
+Builds use 4 jobs each and 2 while a cargo of another project is running; when nobody has touched the computer for five
+minutes, one per core, or half of them beside another build. A test run uses 8 threads, 6 beside one build and 3 beside two
+(one per core, 6 and 4 when nobody is there). A build does not start when it could leave less than 8 GB of free disk.
 A worktree without build output starts from a copy-on-write clone of the main checkout's, so dependencies are not
 rebuilt.
 Before each build the working tree is saved under refs/safety/<task> (snapshot.py).
@@ -20,7 +21,8 @@ import snapshot
 
 TREE = "/Users/winbeau/Developer/tools/halopdf"
 OWN = ("crates/", "apps/", "xtask/")
-FULL = str(os.cpu_count())  # jobs while nobody uses the computer
+FULL = os.cpu_count()  # jobs while nobody uses the computer
+BUILDS = 2  # builds at a time
 FLOOR = 8e9  # bytes of free disk a build must leave
 
 
@@ -41,14 +43,34 @@ def foreign_cargo():
     return False
 
 
-def building():
-    """Whether another build holds the build queue (then a test run takes only 4 threads beside its 8 jobs)."""
-    with open(f"/tmp/halopdf-build-{os.getuid()}.lock", "w") as lock:
+def lock_files(slot):
+    """The lock files of a queue, one for each command that may run at a time."""
+    names = [slot, *(f"{slot}{n}" for n in range(2, BUILDS + 1))] if slot == "build" else [slot]
+    return [f"/tmp/halopdf-{name}-{os.getuid()}.lock" for name in names]
+
+
+def held(path):
+    with open(path, "w") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             return False
         except OSError:
             return True
+
+
+def building():
+    """How many builds are running."""
+    return sum(map(held, lock_files("build")))
+
+
+def workers(slot, present):
+    """How many jobs a build takes, or threads a test run, beside what else is running."""
+    others = building() - (slot == "build")
+    if foreign_cargo():
+        return 2
+    if slot == "build":
+        return 4 if present else FULL if others <= 0 else FULL // 2
+    return {0: 8 if present else FULL, 1: 6}.get(others, 3 if present else 4)
 
 
 def prune():
@@ -120,43 +142,52 @@ def build_now(top):
     return any(top == l or top.startswith(l + "/") for l in listed)
 
 
-def waiting(*kinds):
-    """Whether a live command waits with a ticket of one of these kinds."""
+def tickets(*kinds):
+    """The live commands that wait with a ticket of one of these kinds, the first to come first."""
+    out = []
     for name in os.listdir(QUEUE) if os.path.isdir(QUEUE) else []:
         pid, _, kind = name.partition(".")
-        if kind in kinds and pid.isdigit():
-            try:
-                os.kill(int(pid), 0)
-                return True
-            except OSError:
-                os.remove(f"{QUEUE}/{name}")
-    return False
+        if kind not in kinds or not pid.isdigit():
+            continue
+        try:
+            came = os.path.getmtime(f"{QUEUE}/{name}")
+            os.kill(int(pid), 0)
+            out.append((came, name))
+        except FileNotFoundError:
+            pass
+        except OSError:
+            os.remove(f"{QUEUE}/{name}")
+    return [name for _, name in sorted(out)]
 
 
-def take(lock, slot):
-    """Wait for the slot, with a ticket that says so. A low-priority command that gets the slot while a main-line
-    command waits gives it back and tries again a few seconds later."""
+def take(slot):
+    """Wait for a place in the queue, with a ticket that says so, and return the lock that holds it. A low-priority command
+    goes after all others that wait."""
     low = low_priority()
     os.makedirs(QUEUE, exist_ok=True)
-    ticket = f"{QUEUE}/{os.getpid()}.{slot}{'-low' if low else ''}"
-    open(ticket, "w").close()
+    name = f"{os.getpid()}.{slot}{'-low' if low else ''}"
+    open(f"{QUEUE}/{name}", "w").close()
     try:
         while True:
-            fcntl.flock(lock, fcntl.LOCK_EX)
-            if not low or not waiting(slot):
-                return
-            fcntl.flock(lock, fcntl.LOCK_UN)
-            time.sleep(3)
+            if (tickets(slot) + (tickets(f"{slot}-low") if low else []))[:1] == [name]:
+                for path in lock_files(slot):
+                    lock = open(path, "w")
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        return lock
+                    except OSError:
+                        lock.close()
+            time.sleep(1)
     finally:
-        os.remove(ticket)
+        os.remove(f"{QUEUE}/{name}")
 
 
 def take_when_away(locks):
-    """Wait until nobody uses the computer, no other command is waiting and all these slots are free."""
+    """Wait until nobody uses the computer, no other command is waiting and all these locks are free."""
     print("quiet: a long task; it starts when nobody has used the computer for 5 minutes and nothing else is queued",
           file=sys.stderr, flush=True)
     while True:
-        if away() and not waiting("build", "test", "build-low", "test-low"):
+        if away() and not tickets("build", "test", "build-low", "test-low"):
             try:
                 for lock in locks:
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -193,13 +224,16 @@ def run(slot, cmd):
     began = time.time()
     if slot == "build":
         save_work()
-    slots = ("build", "test") if MEASURE else (slot,)
-    locks = [open(f"/tmp/halopdf-{name}-{os.getuid()}.lock", "w") for name in slots]
+    locks = []
     try:
-        if long_task(slot, cmd):
+        if MEASURE:
+            locks = [open(path, "w") for name in ("build", "test") for path in lock_files(name)]
+            take_when_away(locks)
+        elif long_task(slot, cmd):
+            locks = [open(lock_files(slot)[0], "w")]
             take_when_away(locks)
         else:
-            take(locks[0], slot)
+            locks = [take(slot)]
         waited, began = time.time() - began, time.time()
         present = not away()
         if slot == "build":
@@ -212,10 +246,8 @@ def run(slot, cmd):
                 print(f"quiet: only {free / 1e9:.1f} GB free; a build needs {FLOOR / 1e9 + 2:.0f} GB, so that {FLOOR / 1e9:.0f} GB stay "
                       "free. Remove your own build output first (look before deleting).", file=sys.stderr)
                 return 75
-        busy = foreign_cargo()
-        jobs = "2" if busy else "4" if present else FULL
-        threads = "4" if slot == "test" and jobs == FULL and not MEASURE and building() else jobs
-        env = dict(os.environ, HALO_QUIET="1", CARGO_BUILD_JOBS=jobs, RUST_TEST_THREADS=threads,
+        jobs = str(FULL if MEASURE else workers(slot, present))
+        env = dict(os.environ, HALO_QUIET="1", CARGO_BUILD_JOBS=jobs, RUST_TEST_THREADS=jobs,
                    CARGO_PROFILE_DEV_DEBUG="0", CARGO_PROFILE_TEST_DEBUG="0",
                    CRAFT_FONTS_DIR=TREE + "/craft-fonts", HALOPDF_MODELS=TREE + "/assets/models",
                    CRAFT_I18N_DIR=os.path.dirname(TREE) + "/craft-i18n")
