@@ -28,8 +28,8 @@ const Y: &str = "y";
 const SIDE: &str = "side";
 const DOWN: &str = "down";
 const PER: &str = "per";
-/// The preview picture, in pixels.
-const PREVIEW: (usize, usize) = (840, 960);
+/// The preview picture, in pixels, of the shape of the dialog's preview pane.
+const PREVIEW: (usize, usize) = (840, 1120);
 /// The most pages one seal goes over unless the user says otherwise.
 const USUAL_PER_SEAL: usize = 20;
 
@@ -396,7 +396,7 @@ impl Spread {
             Way::Edges => {
                 let widest = strips.iter().map(|s| size.0 / s.parts as f64 / MM).fold(0.0, f64::max);
                 let width = format!("{widest:.1}");
-                let mut notes = vec![say("Laid like a fan, the pages show the whole seal. Each page holds only its strip.", &[])];
+                let mut notes = vec![say("Laid like a fan, the pages show the whole seal.", &[])];
                 notes.push(if count > 1 {
                     say("{n} pages under {k} seals, strips up to {w} mm wide", &[("n", &n), ("k", &count.to_string()), ("w", &width)])
                 } else {

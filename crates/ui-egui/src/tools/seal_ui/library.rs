@@ -102,6 +102,7 @@ impl Library {
             .natural_height(true)
             .card_columns(shown.len().clamp(3, 5))
             .detail_line()
+            .aspect(if shown.iter().any(|s| matches!(s.key, Kept::Signature(_))) { 1.5 } else { 1.0 })
             .select(SelectMode::Single)
             .activate(ActivateOn::Click)
             .action_place(TileActionPlace::Band)

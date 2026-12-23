@@ -149,7 +149,8 @@ pub(super) fn frame_group(row: &mut RibbonRow<'_>, key: &'static str, frame: &Fr
     airy_group(row, key, tl!("Size"), "fluent-square-multiple", |ui| {
         let mut side = |ui: &mut egui::Ui, label: &'static str, points: i64, of: fn(i64) -> FrameChange| {
             Text::new(label).show(ui);
-            let field = NumberField::length(label, Bind::given(Some(points as f64 / 100.0)), lengths).range(SIDES);
+            let field =
+                NumberField::length(label, Bind::given(Some(points as f64 / 100.0)), lengths).range(SIDES).max_decimals(frame.unit.decimals());
             let edit = field.enabled(off.is_none()).show(ui).edit;
             if let Some(Some(v)) = edit.events.committed() {
                 change = Some(of(hundredths(*v)));

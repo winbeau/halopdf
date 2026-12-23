@@ -106,6 +106,7 @@ fn main() -> Result<(), String> {
                 eprintln!("{key}: {e}");
             }
         }
+        app.units = halopdf_ui_egui::units::Unit::Millimetres;
         app
     });
     h.run_steps(5);

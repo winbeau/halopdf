@@ -9,7 +9,7 @@ use craft::review::SavedSignature;
 use craft::theme::variant::Tone;
 use craft::ui::buttons::Button;
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _};
+use craft::ui::contract::{Bind, CollectionEvent, Entry, Gap, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _};
 use craft::ui::display::{Picture, PictureSize, Text};
 use craft::ui::form::Field;
 use craft::ui::layout_components::Row;
@@ -17,7 +17,7 @@ use craft::ui::list::{List, ListRow, ThumbAspect, ThumbSize};
 use craft::ui::notices::{Notice, NoticeAction};
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::pickers::Select;
-use craft::ui::primitives::PaintShape;
+use craft::ui::primitives::{PaintShape, StrokeWidth};
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::style::DataColor;
 use craft::ui::text::TextField;
@@ -540,6 +540,8 @@ fn preview(ui: &mut egui::Ui, shot: Option<&SignShot>, lines: &[String]) {
                     // The page's paper, not a theme colour: the signature shows as it will print.
                     draw.data_fill(&PaintShape::Rect(rect, egui::CornerRadius::ZERO), DataColor::new(egui::Color32::WHITE));
                     draw.texture(rect, id, whole);
+                    // The edge of the box it is stamped in, which is not stamped.
+                    draw.stroke(&PaintShape::Rect(rect, egui::CornerRadius::ZERO), StrokeWidth::Thin, DataColor::new(egui::Color32::LIGHT_GRAY));
                 });
             })
             .extent(PictureSize::Sample(ThumbSize::Large))
@@ -580,7 +582,7 @@ fn sign_as(
             [(tl!("Reason"), &mut a.reason), (tl!("Location"), &mut a.location), (tl!("Distinguished name"), &mut a.distinguished_name)],
         ];
         for mut row in shown {
-            Row::new().show(ui, |ui, _| {
+            Row::new().gap(Gap::Section).show(ui, |ui, _| {
                 for (label, value) in &mut row {
                     Checkbox::new(Bind::bound(&mut **value)).label(*label).show(ui);
                 }
