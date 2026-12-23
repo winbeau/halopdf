@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "cdfeaafbbabe51364eb64212f49fc57f078227d1bf88348758a546f6a63045c7"
+sha256 = "af350d0752584e2b7c25b1bca041890106409c5ba27327e8d0648fd5acb3d85c"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -31,6 +31,13 @@ licences = ["Apache-2.0"]
 destination = "licenses/edit-session/LICENSE-APACHE"
 sha256 = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 origin = "https://static.crates.io/crates/edit-session/edit-session-1.0.0.crate#LICENSE-APACHE"
+
+[[document]]
+source = "licenses/pptx-precise-mac/LICENSE"
+licences = ["MIT"]
+destination = "licenses/pptx-precise-mac/LICENSE"
+sha256 = "7a5bd876db475647cbd668ce4e7e2d7f9bb685e230cfe5bee4251baf7f3b2297"
+origin = "https://github.com/winbeau/pptx-precise-mac/blob/70a476d/LICENSE"
 
 [[document]]
 source = "assets/app-icon/LICENSE-document.txt"

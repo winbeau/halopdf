@@ -488,7 +488,7 @@ fn app_creator<'a>(
             app.os_events = Some(apple_events_poll);
         }
         // First start (or settings from before Units existed): the region's unit.
-        app.units = halopdf_ui_egui::units::Unit::system();
+        app.set_units(None);
         // The system's reopen-windows choice (macOS) starts the preference; a saved choice replaces it.
         app.reopen_last_session = reopen::system_default();
         startup_stage(startup_time, "applying preferences");

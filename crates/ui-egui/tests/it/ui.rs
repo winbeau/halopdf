@@ -178,13 +178,11 @@ fn posted_notices(h: &Harness<'static, HaloPdfApp>) -> Vec<String> {
         .collect()
 }
 
-/// Picks `option` in the open Preferences' drop-down named `row`, after opening `page` when given. A choice row is the
-/// preferences pattern's drop-down, so its options show only while it is open: the last node of that name is the open
-/// list's.
-fn pick_preference(h: &mut Harness<'static, HaloPdfApp>, page: Option<&str>, row: &str, option: &str) {
+/// Picks `option` in the row `row` on the page `page` of the open Preferences. A long choice is a drop-down, so its
+/// options show only while it is open: the last node of that name is the open list's.
+fn pick_preference(h: &mut Harness<'static, HaloPdfApp>, page: &str, row: &str, option: &str) {
     use egui::accesskit::Role;
-    // Preferences is one scrolling page: `page` needs no opening.
-    let _ = page;
+    support::preferences_page(h, page);
     if h.query_by_role_and_label(Role::RadioGroup, row).is_some() {
         h.get_by_role_and_label(Role::RadioGroup, row).scroll_to_me();
         h.run_steps(4);
@@ -205,8 +203,8 @@ fn tools_panel_side_preference_moves_and_persists() {
     let mut h = harness(|_| {});
     h.set_option("dialog", "preferences").unwrap();
     h.run_steps(3);
-    pick_preference(&mut h, None, "Tools panel side", "Right");
-    h.get_by_label("OK").click();
+    pick_preference(&mut h, "General", "Tools panel side", "Right");
+    h.get_by_label("Close").click();
     h.run_steps(3);
     assert_eq!(side(&mut h, "tools_side"), "right");
     let saved = h.state().settings_snapshot();
@@ -214,8 +212,8 @@ fn tools_panel_side_preference_moves_and_persists() {
     assert_eq!(side(&mut restored, "tools_side"), "right");
     h.set_option("dialog", "preferences").unwrap();
     h.run_steps(3);
-    pick_preference(&mut h, None, "Tools panel side", "Left");
-    h.get_by_label("OK").click();
+    pick_preference(&mut h, "General", "Tools panel side", "Left");
+    h.get_by_label("Close").click();
     h.run_steps(3);
     assert_eq!(side(&mut h, "tools_side"), "left");
 }
@@ -725,14 +723,14 @@ fn navigation_rail_toggles_between_right_and_left_and_persists() {
     assert_eq!(side(&mut h2, "rail_side"), "left");
     h2.set_option("dialog", "preferences").unwrap();
     h2.run_steps(3);
-    pick_preference(&mut h2, None, "Navigation rail side", "Right");
-    h2.get_by_label("OK").click();
+    pick_preference(&mut h2, "General", "Navigation rail side", "Right");
+    h2.get_by_label("Close").click();
     h2.run_steps(3);
     assert_eq!(side(&mut h2, "rail_side"), "right");
     h2.set_option("dialog", "preferences").unwrap();
     h2.run_steps(3);
-    pick_preference(&mut h2, None, "Navigation rail side", "Left");
-    h2.get_by_label("OK").click();
+    pick_preference(&mut h2, "General", "Navigation rail side", "Left");
+    h2.get_by_label("Close").click();
     h2.run_steps(3);
     assert_eq!(side(&mut h2, "rail_side"), "left");
 }
@@ -1730,8 +1728,8 @@ fn default_workspace_mode_persists_and_tolerates_invalid_settings() {
     }
     // Chosen in Preferences, the default applies to the next open.
     let mut h = harness(|app| app.set_option(&egui::Context::default(), "dialog", "preferences").unwrap());
-    pick_preference(&mut h, Some("Documents and view"), "Default workspace mode", "Read");
-    h.get_by_label("OK").click();
+    pick_preference(&mut h, "General", "Default workspace mode", "Read");
+    h.get_by_label("Close").click();
     h.run_steps(2);
     assert_eq!(h.state().default_mode, Mode::Read);
     assert_eq!(h.state().mode, Mode::AllTools);
@@ -1798,8 +1796,8 @@ fn preferences_choose_animation_effects_and_the_choice_is_saved() {
     for (label, choice) in
         [("Off", MotionChoice::Off), ("On", MotionChoice::Full), ("Use system setting", MotionChoice::System), ("Off", MotionChoice::Off)]
     {
-        pick_preference(&mut h, None, "Animation effects", label);
-        h.get_by_label("OK").click();
+        pick_preference(&mut h, "Appearance", "Animation effects", label);
+        h.get_by_label("Close").click();
         h.run_steps(2);
         assert_eq!(h.state().animation_effects, choice, "{label}");
         h.set_option("dialog", "preferences").unwrap();

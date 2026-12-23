@@ -83,6 +83,10 @@
   <true/>
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
+  <!-- Why macOS asks whether HaloPDF may control Microsoft's programs (crates/create/src/office/microsoft.rs);
+       in Chinese in lproj/zh-Hans.lproj. Without it the question is never asked and the answer is no. -->
+  <key>NSAppleEventsUsageDescription</key>
+  <string>HaloPDF asks Microsoft PowerPoint to make PDFs of the presentations you convert. Nothing leaves this Mac.</string>
   <key>NSHumanReadableCopyright</key>
   <string>Copyright © the PdfCraft and HaloPDF authors. MIT OR Apache-2.0.</string>
 

@@ -31,11 +31,27 @@ Every function returns a `halopdf_cos::Document`; the caller writes it.
 Office documents (`office.rs`) are the exception: HaloPDF doesn't read Word, Excel, PowerPoint,
 OpenDocument or RTF itself. `is_office(name, bytes)` recognises them (an `OFFICE_EXTENSIONS`
 name and an OLE, ZIP or RTF signature; `source_kind` reports `SourceKind::Office`), and
+`office::convert_office` has another program make the PDF: PowerPoint for presentations on a Mac that
+has it, else LibreOffice; `office_program` says which. The caller follows the steps, may cancel, and
+gets an `OfficeProblem` that says what to do; no program silently takes another's place.
+
+PowerPoint (`office/microsoft.rs`) is driven with AppleScript. It opens a private copy, without
+macros and as a plain presentation, in `~/Library/Application Support/HaloPDF/Office/Work` (one
+folder, because PowerPoint asks the user for access folder by folder), saves it as PDF and closes
+it; it is never quit, and no other presentation is touched. One conversion runs at a time. Then
+`office/restore.rs` puts the slides' bitmaps back at full size where one matches beyond doubt, sets
+the exact page size and drops what is no longer used, and `office/check.rs` walks both PDFs side by
+side: everything but the pictures put back and the page boxes must be the same, or PowerPoint's own
+PDF is given out, with the reason. Rewritten from PPTX Precise for Mac (MIT, see `NOTICE`). To try
+the real PowerPoint: `cargo run -p halopdf-create --example office_to_pdf -- OUT FILE…`. The first
+time, macOS asks whether the app (or the terminal) may control PowerPoint, and PowerPoint asks for
+access to the folder `Work`.
+
 `office_to_pdf(name, bytes)` returns PDF bytes made by an installed LibreOffice, run headless as
 a separate process: a private temporary folder (owner-only on Unix; the document is always
 `document.<ext>` there, never its own name), a fresh profile with macros disabled, untrusted
 links blocked and Writer and Calc set never to update linked content (sections, files, external
-data) on load, no console window on Windows, and a stop after `TIMEOUT` (120 s) or as soon as the
+data) on load, pictures kept at their resolution, no console window on Windows, and a stop after `TIMEOUT` (120 s) or as soon as the
 output grows past 512 MB (the whole process tree is stopped, not only `soffice`). LibreOffice is
 found through `HALOPDF_SOFFICE`, the `PATH`, then the usual install folders (`libreoffice()`).
 A snap-installed LibreOffice is not among those folders: its private `/tmp` cannot see the work

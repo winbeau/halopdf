@@ -32,6 +32,7 @@ mod document;
 mod edit;
 mod error;
 pub mod export;
+mod export_drawings;
 mod field_detection;
 pub mod field_table;
 mod fill_sign;
@@ -103,6 +104,7 @@ pub use halopdf_organize::check_custom_key;
 pub use halopdf_organize::view::{InitialView, Layout as InitialLayout, Magnification, Navigation};
 
 pub use halopdf_cos::{Algorithm, civil_from_days};
+pub use halopdf_create::office;
 pub use halopdf_create::{
     CONVERTIBLE, CreateError, IMAGE_EXTENSIONS, ImagePage, ImageResolution, OFFICE_EXTENSIONS, PICTURE_EXTENSIONS, SourceKind, TEXT_EXTENSIONS,
     decode_text, source_kind,
@@ -184,7 +186,7 @@ use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
 pub use session::{RecoveryJob, RedactionLosses, RedactionLossesJob, Session};
-pub use sources::{CombineSource, Combined, combine_source_check, office_to_pdf, source_page_count};
+pub use sources::{CombineSource, Combined, combine_source_check, convert_office, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};
 #[cfg(test)]
 use test_hooks::{

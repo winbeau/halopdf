@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use craft::docpath::names::{CopyNumbering, unique_file_name};
 use craft::host::queue::Priority;
 use craft::host::{PickRequest, WriteIntent};
 use craft::pages::PageRange;
@@ -21,8 +22,16 @@ use super::job_count::JobCount;
 use crate::HaloPdfApp;
 use crate::notices::{self, ProgressKey, ProgressNotice};
 
-/// The queue of exports, keyed by document, each answering with its summary line.
-pub(crate) type ExportJobs = craft::host::queue::JobQueue<crate::DocId, String>;
+/// The queue of exports, keyed by document, each answering with how it went.
+pub(crate) type ExportJobs = craft::host::queue::JobQueue<crate::DocId, Exported>;
+
+/// How an export went.
+pub(crate) struct Exported {
+    /// The summary line.
+    message: String,
+    /// The first file written, to show in its folder; none on the web, which downloads them.
+    first: Option<PathBuf>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExportKind {
@@ -64,6 +73,15 @@ const DPIS: [u32; 5] = [72, 96, 150, 300, 600];
 const MIN_SIDES: [u32; 6] = [0, 16, 32, 64, 128, 256];
 const DEFAULT_QUALITY: u8 = 85;
 
+/// A resolution with what it is good for.
+fn dpi_label(n: u32) -> &'static str {
+    match n {
+        0..100 => tl!("{dpi} pixels/inch, for screens"),
+        300.. => tl!("{dpi} pixels/inch, for printing"),
+        _ => tl!("{dpi} pixels/inch"),
+    }
+}
+
 fn min_side_label(n: u32) -> String {
     if n == 0 { tl!("No limit").to_string() } else { crate::i18n::trn(crate::i18n::current(), u64::from(n), "{n} pixel", "{n} pixels") }
 }
@@ -81,8 +99,7 @@ fn params(kind: ExportKind, count: usize, current: usize) -> Vec<Param> {
     let mut rows = Vec::new();
     match kind {
         ExportKind::Image => {
-            let dpis =
-                DPIS.iter().map(|n| (n.to_string(), Label::from(crate::i18n::fmt(tl!("{dpi} pixels/inch"), &[("dpi", &n.to_string())])))).collect();
+            let dpis = DPIS.iter().map(|n| (n.to_string(), Label::from(crate::i18n::fmt(dpi_label(*n), &[("dpi", &n.to_string())])))).collect();
             rows.push(Param::new("dpi", tl!("Resolution"), ParamKind::choice(dpis, Some("150".into()))));
             let formats = ["png", "jpeg", "tiff"]
                 .iter()
@@ -141,7 +158,7 @@ pub(crate) fn open(app: &mut HaloPdfApp, ctx: &egui::Context, kind: ExportKind) 
                     Some("tiff") => ImageFormat::Tiff,
                     _ => ImageFormat::Png,
                 };
-                (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document."), &[("f", f.label())]))
+                (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document and the page."), &[("f", f.label())]))
             }
             ExportKind::Text => (tl!("Export to Text"), tl!("Plain text in reading order; pages are separated by form feeds.").to_string()),
             ExportKind::AllImages => (
@@ -325,18 +342,26 @@ impl HaloPdfApp {
         let lang = crate::i18n::current();
         let shown = dir.display().to_string();
         self.export_jobs.submit(id, Priority::VISIBLE, move |_| {
+            let mut first = None;
             let sink = |name: &str, bytes: Vec<u8>| {
-                host.files().write(&dir.join(name), &bytes, WriteIntent::SaveAs).map(|_| ()).map_err(|e| format!("{name}: {e}"))
+                // A file that is there already is kept: the new one gets a number.
+                let name = unique_file_name(name, CopyNumbering::Parenthesized, |taken| !shown.is_empty() && host.files().exists(&dir.join(taken)));
+                let path = dir.join(&name);
+                host.files().write(&path, &bytes, WriteIntent::SaveAs).map_err(|e| format!("{name}: {e}"))?;
+                first.get_or_insert(path);
+                Ok(())
             };
-            let msg = run(ExportTask { src, kind, dpi, format, min_side, pages, stem, status: &job_count, lang }, sink);
-
-            if shown.is_empty() { msg } else { crate::i18n::fmt(tl!("{msg} to {dir}"), &[("msg", &msg), ("dir", &shown)]) }
+            let message = run(ExportTask { src, kind, dpi, format, min_side, pages, stem, status: &job_count, lang }, sink);
+            if shown.is_empty() {
+                return Exported { message, first: None };
+            }
+            Exported { message: crate::i18n::fmt(tl!("{msg} to {dir}"), &[("msg", &message), ("dir", &shown)]), first }
         });
         self.export_status = Some(count);
     }
 
     /// Show export progress, and the result once it is done.
-    pub(crate) fn poll_export(&mut self) {
+    pub(crate) fn poll_export(&mut self, ctx: &egui::Context) {
         // Without lanes the owner runs the job, one per pass.
         #[cfg(target_arch = "wasm32")]
         self.export_jobs.run_inline(1);
@@ -344,7 +369,11 @@ impl HaloPdfApp {
         if let Some(finished) = self.export_jobs.try_recv() {
             self.export_status = None;
             notices::end_progress(self, ProgressKey::Export);
-            self.notify(finished.result);
+            let Exported { message, first } = finished.result;
+            match first {
+                Some(file) => self.notify_with_reveal(ctx, message, file),
+                None => self.notify(message),
+            }
             return;
         }
         let Some((done, total)) = count.take_change() else { return };

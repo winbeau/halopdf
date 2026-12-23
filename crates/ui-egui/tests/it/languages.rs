@@ -95,6 +95,15 @@ fn language_switch_preserves_document_and_command_ids() {
     assert_eq!(h.state().language, "en");
 }
 
+/// Closes Preferences from one of its pages: Escape goes back to the categories, a second one closes the window.
+fn close_preferences(h: &mut App) {
+    for _ in 0..2 {
+        h.key_press(Key::Escape);
+        h.run_steps(3);
+    }
+    assert!(h.query_by_role(Role::Dialog).is_none(), "Preferences is closed");
+}
+
 /// In a Japanese interface, the mode tabs and Preferences show Japanese labels, the command
 /// palette finds commands by their Japanese or English names or their ids, and switching back to
 /// English keeps the tabs working.
@@ -113,8 +122,10 @@ fn japanese_controls_and_search_keep_command_ids() {
     assert!(tab_selected(&h, "変換"), "the Convert tab is the one in front");
 
     run_command(&mut h, "app.preferences");
+    h.state_mut().open_preferences_at("language");
+    h.run_steps(3);
     assert!(count_labelled(&h, "表示言語") > 0, "Preferences shows the language row in Japanese");
-    click_label(&mut h, "OK");
+    close_preferences(&mut h);
 
     for (query, translated) in [("整理", "ページを整理"), ("Split document", "文書を分割…"), ("page.split", "文書を分割…")] {
         palette_finds(&mut h, query, translated);
@@ -141,6 +152,8 @@ fn german_preferences_and_search_keep_command_ids() {
     click_tab(&mut h, "Konvertieren");
     assert!(tab_selected(&h, "Konvertieren"), "the Convert tab is the one in front");
     run_command(&mut h, "app.preferences");
+    h.state_mut().open_preferences_at("language");
+    h.run_steps(3);
     assert!(count_labelled(&h, "Sprache der Oberfläche") > 0);
     let selector = combo_showing(&h, "Deutsch");
     click_rect(&mut h, selector);
@@ -150,7 +163,7 @@ fn german_preferences_and_search_keep_command_ids() {
     click_rect(&mut h, selector);
     click_option(&mut h, "Deutsch");
     assert_eq!(h.state().language, "de");
-    click_label(&mut h, "OK");
+    close_preferences(&mut h);
     for query in ["Dokument teilen", "Split document", "page.split"] {
         palette_finds(&mut h, query, "Dokument teilen…");
     }
@@ -168,10 +181,12 @@ fn ukrainian_preferences_and_search_keep_command_ids() {
     let mut h = harness();
     h.set_option("language", "uk").unwrap();
     run_command(&mut h, "app.preferences");
+    h.state_mut().open_preferences_at("language");
+    h.run_steps(3);
     for label in ["Мова інтерфейсу", "Українська"] {
         assert!(count_labelled(&h, label) > 0, "{label}");
     }
-    click_label(&mut h, "OK");
+    close_preferences(&mut h);
     for query in ["Розділити", "Split document", "page.split"] {
         palette_finds(&mut h, query, "Розділити документ…");
     }
@@ -218,6 +233,8 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
     h.run_steps(2);
     h.get_by(menu_row(preferences)).click();
     h.run_steps(2);
+    h.state_mut().open_preferences_at("language");
+    h.run_steps(3);
     let chinese: Vec<_> = halopdf_fonts::ui_chinese_fonts().iter().map(|face| face.name()).collect();
     let mut switches = vec![("日本語", "English", "en"), ("English", "Українська", "uk")];
     if !chinese.is_empty() && i18n::Lang::from_code("zh-hans").is_some() {
@@ -241,10 +258,12 @@ fn preferences_menu_and_shortcut_allow_switching_interface_languages() {
             });
         }
     }
-    click_label(&mut h, "OK");
+    close_preferences(&mut h);
     press_command(&mut h, Key::Comma, Modifiers::NONE);
+    h.state_mut().open_preferences_at("language");
+    h.run_steps(3);
     assert!(count_labelled(&h, "表示言語") > 0, "Cmd+, opens Preferences again");
-    click_label(&mut h, "OK");
+    close_preferences(&mut h);
 
     run_command(&mut h, "help.shortcuts");
     let expect_shown = |h: &mut App, label: &str| {

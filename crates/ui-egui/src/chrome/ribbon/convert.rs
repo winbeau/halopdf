@@ -31,8 +31,13 @@ pub(super) fn convert_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, Ribb
                 Item::run("create.clipboard", tl!("Clipboard to PDF"), ("conv-clip-pdf", "conv-clip-pdf")).full(tl!("Create PDF from clipboard")),
                 Item::run("create.multiple", tl!("Several files to PDF"), ("conv-file-pdf", "conv-file-pdf"))
                     .full(tl!("Create PDF from multiple files…")),
+                Item::act(RibbonAction::OfficeOptions, tl!("Conversion options"), ("fluent-settings", "fluent-settings"))
+                    .full(tl!("Conversion options…"))
+                    .about(tl!("Chooses the program that converts Office files and how pictures are stored.")),
             ],
-        );
+        )
+        .into_iter()
+        .for_each(|action| actions.send(action));
     });
 
     airy_group(row, "convert.from_pdf", tl!("Export a PDF"), "conv-pdf-word", |ui| {

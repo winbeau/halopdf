@@ -2957,14 +2957,18 @@ fn the_security_notice_can_be_turned_off_for_good() {
     assert!(h.query_by_label_contains("This document is secured").is_none(), "remembered across a restart");
     // Back on from Preferences.
     assert!(h.execute("app.preferences"));
+    h.state_mut().open_preferences_at("general");
     h.run_steps(2);
     h.get_by_role_and_label(Role::CheckBox, "Show a notice when a document is secured").scroll_to_me();
     h.run_steps(4);
     h.get_by_role_and_label(Role::CheckBox, "Show a notice when a document is secured").click();
     h.run_steps(2);
     assert!(h.state().show_secured_notice);
-    h.key_press(Key::Escape);
-    h.run_steps(2);
+    // Back to the categories, then out.
+    for _ in 0..2 {
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+    }
     assert!(h.state().dialogs.is_empty(), "Escape closes Preferences");
     h.get_by_label_contains("This document is secured");
     // Scriptable, with a clear refusal for anything else.
@@ -6498,7 +6502,7 @@ fn print_shortcut_offers_the_pages_picked_in_the_pages_panel() {
     assert_eq!(h.state().print_draft.which, halopdf_ui_egui::PrintWhich::Selected);
     assert_eq!(h.state().print_draft.selected, [1, 3]);
     h.get_by_label("Selected pages (2)");
-    h.get_by_label("Sheet 1 of 2");
+    h.get_by_label("1 / 2");
 }
 
 #[test]

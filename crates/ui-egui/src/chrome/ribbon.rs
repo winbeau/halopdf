@@ -310,6 +310,8 @@ enum RibbonAction {
     ToggleCommentPin,
     OpenMergeDialog,
     PickOffice(OfficePickKind),
+    /// The window of the conversions, with their options.
+    OfficeOptions,
     /// A change to the selected object.
     Change(object::Change),
 }
@@ -325,6 +327,10 @@ impl RibbonAction {
             Self::OpenMergeDialog => app.open_merge_dialog(),
             Self::Change(change) => change.run(app, ctx),
             Self::PickOffice(kind) => pick_office_to_pdf(app, kind),
+            Self::OfficeOptions => {
+                #[cfg(not(target_arch = "wasm32"))]
+                app.show_office_window();
+            }
         }
     }
 }

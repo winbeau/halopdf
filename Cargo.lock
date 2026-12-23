@@ -3806,6 +3806,8 @@ dependencies = [
  "craft-image-codecs",
  "craft-jpeg",
  "craft-tiff",
+ "craft-xml",
+ "craft-zip",
  "encoding_rs",
  "halopdf-cos",
  "halopdf-filters",
@@ -3815,6 +3817,7 @@ dependencies = [
  "hayro-syntax",
  "image",
  "rustix 1.1.6",
+ "sha2 0.11.1",
  "thiserror 2.0.21",
 ]
 
@@ -3864,6 +3867,7 @@ dependencies = [
  "craft-font-catalog",
  "craft-image-codecs",
  "craft-tiff",
+ "craft-zip",
  "getrandom 0.4.3",
  "halopdf-a11y",
  "halopdf-annot",

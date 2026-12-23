@@ -83,6 +83,15 @@ pub fn wait_until(h: &mut Harness<'static, HaloPdfApp>, what: &str, ready: impl 
     );
 }
 
+/// Opens the page `page` of the open Preferences window: its icon among the categories.
+pub fn preferences_page(h: &mut Harness<'static, HaloPdfApp>, page: &str) {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::Queryable as _;
+    let category = h.get_by_role(Role::Dialog).query_all_by_role_and_label(Role::Button, page).next();
+    category.unwrap_or_else(|| panic!("the category {page}")).click();
+    h.run_steps(4);
+}
+
 /// Fire `command` as a menu row does, through the board, and run a frame. For a command with
 /// parameters (`window.document`), pass a `CommandRef` with them.
 pub fn fire_menu(h: &mut Harness<'static, HaloPdfApp>, command: impl Into<CommandRef>) {

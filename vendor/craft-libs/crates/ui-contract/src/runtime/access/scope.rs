@@ -499,9 +499,10 @@ pub(crate) enum LabelPatch {
 
 /// What `label` does to the `nodes` registered in the scope of `container`: one control is labelled by it
 /// (described by it when the control keeps its own name or the label describes), several make the container's node
-/// labelled by it, none leaves everything alone.
+/// labelled by it, none leaves everything alone. An empty label names nothing: a notice under the control column of a
+/// form keeps what it says as its name.
 pub(crate) fn label_patches(container: Id, label: &FieldLabel, nodes: &[ScopeNode]) -> Vec<LabelPatch> {
-    if nodes.is_empty() {
+    if nodes.is_empty() || label.text.is_empty() {
         return Vec::new();
     }
     let mut patches = vec![LabelPatch::Label { id: label.id, text: label.text.clone(), disabled: nodes.iter().all(|node| node.disabled) }];
