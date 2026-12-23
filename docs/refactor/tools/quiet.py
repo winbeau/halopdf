@@ -285,11 +285,23 @@ def unified(cmd):
     return [*ours, "-p", "halopdf-build-unify", *cmd[end:]]
 
 
+def tests_only(cmd):
+    """While the disk isn't roomy, `cargo test -p` of whole packages leaves out the examples it would also build: ui-egui
+    has six of 300 MB each. `--tests` still runs the unit tests and all of tests/; the documentation's run in full runs."""
+    end = cmd.index("--") if "--" in cmd else len(cmd)
+    ours = cmd[:end]
+    chosen = ("--lib", "--bin", "--test", "--example", "--bench", "--doc", "--all-targets", "--workspace", "--all")
+    if ours[:2] != ["cargo", "test"] or any(a.split("=")[0].startswith(chosen) for a in ours) or shutil.disk_usage(TREE).free >= ROOMY:
+        return cmd
+    print("quiet: little disk space, so --tests: no examples, no documentation tests", file=sys.stderr)
+    return [*ours, "--tests", *cmd[end:]]
+
+
 cmd = sys.argv[1:]
 LIGHT = {"fmt", "tree", "metadata", "fetch", "--version"}
 if os.environ.get("HALO_QUIET") or (cmd[0] == "cargo" and cmd[1] in LIGHT):
     os.execvp(cmd[0], cmd)
-cmd = unified(cmd)
+cmd = tests_only(unified(cmd))
 if cmd[:2] == ["cargo", "test"] and "--no-run" not in cmd:
     build = cmd[: cmd.index("--")] if "--" in cmd else cmd
     sys.exit(run("build", [*build, "--no-run"]) or run("test", cmd))
