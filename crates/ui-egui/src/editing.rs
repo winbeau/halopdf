@@ -386,7 +386,11 @@ impl HaloPdfApp {
                 if matches!(e, EditError::MissingPages(_)) && source_of(&edit).is_some() {
                     return Err(e);
                 }
-                let message = if matches!(edit, Edit::MoveObjects { .. }) { crate::object_ui::move_error(&e) } else { e.to_string() };
+                let message = if matches!(edit, Edit::MoveObjects { .. }) {
+                    crate::object_ui::move_error(&e)
+                } else {
+                    crate::i18n::t(&e.to_string()).to_owned()
+                };
                 let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(&label)), ("e", &message)]);
                 self.last_edit_refusal = Some(text.clone());
                 self.notify(text);

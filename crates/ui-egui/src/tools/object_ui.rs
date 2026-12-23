@@ -571,6 +571,7 @@ pub(crate) fn move_error(error: &halopdf_engine::EditError) -> String {
     match detail.as_str() {
         "vertical text cannot be moved in a group" => tl!("Vertical text cannot be moved with this selection.").into(),
         "text used as a clipping path cannot be moved in a group" => tl!("Text used as a clipping path cannot be moved with this selection.").into(),
+        "this page shows this text only inside a fixed area, and after this change part of it would be hidden" => crate::i18n::t(&detail).into(),
         _ => tl!("These objects could not be moved. Select them again and try a smaller move.").into(),
     }
 }

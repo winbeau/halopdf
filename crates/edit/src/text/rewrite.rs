@@ -35,7 +35,10 @@ pub fn replace_line(doc: &mut Document, page: usize, line: usize, text: &str) ->
             return rewrite_block(doc, page, block, Some(&draft), &BlockStyle { sources, ..BlockStyle::default() });
         }
     }
-    let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
+    // Refused for want of room, it leaves nothing behind of the fonts it added.
+    let mut trial = doc.clone();
+    let edit = replace_line_with_limit(&mut trial, page, line, text, MAX_TYPE3_GLYPHS)?;
+    *doc = trial;
     drop_unused_fallback_fonts(doc, page);
     Ok(edit)
 }

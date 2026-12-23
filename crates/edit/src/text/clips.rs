@@ -43,7 +43,7 @@ struct Hole {
 
 impl Hole {
     /// The path `path` draws where the CTM is `ctm`; its curves as short lines.
-    fn read(op: usize, path: &[Op], ctm: &Matrix, even_odd: bool) -> Hole {
+    fn read(at: usize, path: &[Op], ctm: &Matrix, even_odd: bool) -> Hole {
         let mut outlines: Vec<Vec<[f64; 2]>> = Vec::new();
         let mut pen = [0.0; 2];
         let put = |p: [f64; 2]| <[f64; 2]>::from(ctm.apply(p[0], p[1]));
@@ -88,10 +88,10 @@ impl Hole {
             }
             corners += 16;
             if corners > MAX_CORNERS {
-                return Hole { op, outlines: Vec::new(), even_odd };
+                return Hole { op: at, outlines: Vec::new(), even_odd };
             }
         }
-        Hole { op, outlines, even_odd }
+        Hole { op: at, outlines, even_odd }
     }
 
     fn edges(&self) -> impl Iterator<Item = ([f64; 2], [f64; 2])> {
@@ -148,7 +148,8 @@ fn outside(r: Rect, b: Rect) -> Vec<Rect> {
     if inner[0] >= inner[2] || inner[1] >= inner[3] {
         return vec![r];
     }
-    let around = [[r[0], r[1], inner[0], r[3]], [inner[2], r[1], r[2], r[3]], [inner[0], r[1], inner[2], inner[1]], [inner[0], inner[3], inner[2], r[3]]];
+    let around =
+        [[r[0], r[1], inner[0], r[3]], [inner[2], r[1], r[2], r[3]], [inner[0], r[1], inner[2], inner[1]], [inner[0], inner[3], inner[2], r[3]]];
     around.into_iter().filter(|p| p[2] - p[0] > 1e-9 && p[3] - p[1] > 1e-9).collect()
 }
 
@@ -503,7 +504,13 @@ fn rows(pieces: Vec<Drawing>) -> Vec<Drawing> {
 
 /// How the text of `new`, drawn between `from` and `to`, shows whole: `None` where it is, or else a way out of the clips
 /// that would hide some of it. `old` is the text there was, and which clips each piece of it was in.
-fn way(from: &Place, to: &Place, new: &Stretch, glyphs: &mut Glyphs<'_>, old: impl FnOnce(&mut Glyphs<'_>) -> Result<Vec<Drawing>, EditError>) -> Result<Option<Way>, EditError> {
+fn way(
+    from: &Place,
+    to: &Place,
+    new: &Stretch,
+    glyphs: &mut Glyphs<'_>,
+    old: impl FnOnce(&mut Glyphs<'_>) -> Result<Vec<Drawing>, EditError>,
+) -> Result<Option<Way>, EditError> {
     let all = from.levels.len();
     if levels_that_hold(from, &new.boxes(None), &[]) == Some(all) {
         return Ok(None);

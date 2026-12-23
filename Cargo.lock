@@ -3835,6 +3835,7 @@ dependencies = [
  "halopdf-fonts",
  "halopdf-model",
  "halopdf-render",
+ "halopdf-testkit",
  "hayro-syntax",
  "icu_segmenter",
  "kurbo 0.13.1",

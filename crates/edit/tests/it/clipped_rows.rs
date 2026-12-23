@@ -140,7 +140,11 @@ pub(super) fn made(maker: Maker) -> Vec<u8> {
             out += ".23999999 0 0 -.23999999 0 792 cm\nq\n115.625 115.625 2316.6992 3066.6992 re\nW* n\nq\n3.125 0 0 3.125 115.625 115.625 cm\n0 0 0 RG 0 0 0 rg\n/G3 gs\n";
             for (i, (y, size, row)) in rows.iter().enumerate() {
                 let (x, y) = ((LEFT - 27.75) / 0.75, (792.0 - 27.75 - y) / 0.75);
-                out += &format!("/NonStruct <</MCID {i} >>BDC\nBT\n/F1 {} Tf\n1 0 0 -1 {x:.4} {y:.4} Tm\n<{}> Tj\nET\nEMC\n", size / 0.75, font.codes(row));
+                out += &format!(
+                    "/NonStruct <</MCID {i} >>BDC\nBT\n/F1 {} Tf\n1 0 0 -1 {x:.4} {y:.4} Tm\n<{}> Tj\nET\nEMC\n",
+                    size / 0.75,
+                    font.codes(row)
+                );
             }
             out += "Q\nQ\n";
         }
@@ -231,22 +235,25 @@ fn order(doc: &Document) -> Vec<String> {
 /// The changes a paragraph goes through, by name: the draft and its style, and what is typed.
 fn changes(text: &str, joined: &str, others: &str) -> Vec<(&'static str, String, BlockStyle, &'static str)> {
     let find = |word: &str| text.find(word).map(|at| at..at + word.len()).unwrap();
+    // The end of the first row and the start of the second, which are drawn anew together.
+    let two_rows = "全部\n内容";
     let range = |word: &str, style: RangeStyle| BlockStyle { ranges: vec![RangeStyle { range: find(word), ..style }], ..Default::default() };
     let whole = |style: BlockStyle| (text.to_owned(), style);
     let typed = "委员会在星期一开会读完了年度报告的全部内容";
     let ((larger, a), (all_larger, b), (font, c), (spacing, d)) = (
         whole(range("委员会", RangeStyle { size: Some(28.0), ..Default::default() })),
         whole(BlockStyle { size: Some(20.0), ..Default::default() }),
-        whole(range("星期一", RangeStyle { resource: Some(others.to_owned()), ..Default::default() })),
+        whole(range(two_rows, RangeStyle { resource: Some(others.to_owned()), ..Default::default() })),
         whole(BlockStyle { line_spacing: Some(2.5), ..Default::default() }),
     );
     let ((aligned, e), (bold, f), (moved, g), (red, h)) = (
         whole(BlockStyle { align: Some(Align::Center), ..Default::default() }),
-        whole(range("委员会", RangeStyle { bold: Some(true), ..Default::default() })),
+        whole(range(two_rows, RangeStyle { bold: Some(true), ..Default::default() })),
         whole(BlockStyle { offset: Some([10.0, -60.0]), ..Default::default() }),
-        whole(range("两位", RangeStyle { color: Some([0.7, 0.0, 0.0]), ..Default::default() })),
+        whole(range(two_rows, RangeStyle { color: Some([0.7, 0.0, 0.0]), ..Default::default() })),
     );
     vec![
+        ("justified", text.to_owned(), BlockStyle { align: Some(Align::Justify), ..Default::default() }, ""),
         ("larger letters", larger, a, ""),
         ("all larger", all_larger, b, ""),
         ("typing past the edge", text.replacen("年度报告的", &format!("年度报告的{typed}"), 1), BlockStyle::default(), typed),
@@ -314,11 +321,11 @@ fn rows_in(before: &str, clip: impl Fn(usize, f64) -> String, end: &str, after: 
 /// that were in force around them.
 #[test]
 fn rows_in_clips_of_their_own_leave_them_and_what_follows_does_not() {
-    let own = |i: usize, y: f64| format!("/P <</MCID {i}>> BDC q 0 {} 612 17 re W n\n", y - 4.0);
+    let own = |i: usize, y: f64| format!("/Span <</MCID {i}>> BDC q 0 {} 612 17 re W n\n", y - 4.0);
     let line = "200 500 m 500 340 l S\n";
     let state = "0.2 0.4 0.9 RG 3 w [6 3] 0 d 1 J 0.1 g /G3 gs ";
     let nested = |i: usize, y: f64| {
-        let tight = format!("q 1 0 0 1 0 {} cm {state}0 -4 612 17 re W n\n", y);
+        let tight = format!("q 1 0 0 1 0 5 cm {state}0 {} 612 17 re W n\n", y - 4.0);
         if i == 0 { format!("q 0 330 612 400 re W* n\n{tight}") } else { tight }
     };
     // The last row's clip and state are left open for a line across it, which the clip lets show only there.
@@ -326,12 +333,55 @@ fn rows_in_clips_of_their_own_leave_them_and_what_follows_does_not() {
         let close = if i == 0 { "" } else { "Q\n" };
         format!("{close}q 0 {} 612 17 re W n {state}2 Tc 0 Tc 90 Tz 100 Tz\n", y - 4.0)
     };
+    // The rows, and those above and below them, one text object in one clip, whose rows start from one another.
+    let font = Cjk::of(&all_text());
+    let one = format!(
+        "q 0 {} 612 {} re W n BT /F1 18 Tf {LEFT} {} Td <{}> Tj /F1 {SIZE} Tf 0 -60 Td <{}> Tj 0 -{LEADING} Td <{}> Tj 0 -{LEADING} Td <{}> Tj ET Q\nq BT /F1 {SIZE} Tf {LEFT} {} Td <{}> Tj ET Q\n",
+        TOP - 2.0 * LEADING - 4.0,
+        2.0 * LEADING + 100.0,
+        TOP + 60.0,
+        font.codes(HEADING),
+        font.codes(ROWS[0]),
+        font.codes(ROWS[1]),
+        font.codes(ROWS[2]),
+        TOP - 300.0,
+        font.codes(BELOW)
+    );
     for (case, bytes) in [
+        ("one", page(&one)),
         ("own", rows_in("", own, "Q EMC\n", "")),
         ("nested", rows_in("", nested, "Q\n", &format!("{state}{line}Q\n"))),
-        ("open", rows_in("", open_end, "", &format!("100 {} m 500 {} l S\nq 1 0 0 1 5 0 cm {line}Q\nQ\n", TOP - 30.0, TOP - 45.0))),
+        ("open", rows_in("", open_end, "", &format!("430 {} m 600 {} l S\nq 1 0 0 1 5 0 cm {line}Q\nQ\n", TOP - 30.0, TOP - 45.0))),
     ] {
         assert_eq!(losses(case, &bytes), BTreeMap::new(), "{case}");
+    }
+}
+
+/// Rows that run up the page, each in a clip of its own, and changed as a paragraph.
+#[test]
+fn turned_rows_in_clips_leave_them_too() {
+    let font = Cjk::of(&all_text());
+    let mut out = "q 0 1 -1 0 612 0 cm\n".to_owned();
+    for (i, row) in ROWS.iter().enumerate() {
+        let y = 300.0 - LEADING * i as f64;
+        out += &format!("q 0 {} 792 17 re W n BT /F1 {SIZE} Tf {LEFT} {y} Td <{}> Tj ET Q\n", y - 4.0, font.codes(row));
+    }
+    let bytes = page(&(out + "Q\n"));
+    let (was, doc) = (Drawn::of(bytes.clone()), open(bytes));
+    let index = paragraph(&doc);
+    let text = text_blocks(&doc, 0).unwrap()[index].editor_text.clone();
+    let typed = "委员会在星期一开会读完了年度报告的全部内容委员会在星期一开会读完了年度报告的全部内容";
+    for (name, draft, style, typed) in [
+        ("typed", text.replacen("部", &format!("部{typed}"), 1), BlockStyle::default(), typed),
+        ("spacing", text.clone(), BlockStyle { line_spacing: Some(2.5), ..Default::default() }, ""),
+        ("larger", text.clone(), BlockStyle { size: Some(20.0), ..Default::default() }, ""),
+        ("moved", text.clone(), BlockStyle { offset: Some([40.0, 30.0]), ..Default::default() }, ""),
+    ] {
+        let mut doc = doc.clone();
+        rewrite_block(&mut doc, 0, index, Some(&draft), &style).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let is = Drawn::of(saved(&doc));
+        is.save(&format!("turned-{name}"));
+        assert_eq!(lost(&was, &is, typed), Vec::<String>::new(), "{name}");
     }
 }
 
@@ -340,12 +390,12 @@ fn rows_in_clips_of_their_own_leave_them_and_what_follows_does_not() {
 #[test]
 fn what_is_drawn_after_the_text_is_as_it_was() {
     let font = Cjk::of(&all_text());
-    let mut out = String::new();
+    let mut out = "0.6 0.1 0.1 rg\n".to_owned();
     for (i, row) in ROWS.iter().enumerate() {
         let (y, codes) = (TOP - LEADING * i as f64, font.codes(row));
         let shown = |y: f64| format!("q 0 {} 612 17 re W n\nBT /F1 {SIZE} Tf {LEFT} {y} Td <{codes}> Tj ET\n", y - 4.0);
         // The last one is drawn 5 points up from where it says, and has the state set around it and in it.
-        out += &if i < 2 { shown(y) + "Q\n" } else { format!("0.2 0.4 0.9 RG 3 w q [6 3] 0 d 1 0 0 1 0 5 cm /G3 gs 0.6 0.1 0.1 rg {}", shown(y - 5.0)) };
+        out += &if i < 2 { shown(y) + "Q\n" } else { format!("0.2 0.4 0.9 RG 3 w q [6 3] 0 d 1 0 0 1 0 5 cm /G3 gs {}", shown(y - 5.0)) };
     }
     let y = TOP - LEADING * 2.0 - 5.0;
     out += &format!("450 {} m 600 {} l S 520 {} 40 30 re f\n", y + 30.0, y - 30.0, y - 10.0);
@@ -393,9 +443,13 @@ fn a_clip_that_cuts_letters_off_stays() {
     let whole = |_: usize, _: f64| String::new();
     for (case, bytes, refused) in [
         // The clip cuts the last row: the others can't be drawn in it, and it can't be left.
-        ("a row", rows_in("", half, "Q\n", ""), ["larger letters", "typing past the edge", "line spacing", "moved", "colour"].as_slice()),
+        ("a row", rows_in("", half, "Q\n", ""), ["typing past the edge", "line spacing", "moved"].as_slice()),
         // One clip for the paragraph, which cuts its last row.
-        ("all", rows_in(&format!("q 0 {} 612 60 re W n\n", TOP - 35.0), whole, "", "Q\n"), ["typing past the edge", "line spacing", "moved"].as_slice()),
+        (
+            "all",
+            rows_in(&format!("q 0 {} 612 60 re W n\n", TOP - 35.0), whole, "", "Q\n"),
+            ["typing past the edge", "line spacing", "moved"].as_slice(),
+        ),
     ] {
         let was = Drawn::of(bytes.clone());
         let doc = open(bytes.clone());
@@ -435,7 +489,7 @@ fn a_clip_of_the_whole_page_is_kept_to() {
         }
     }
     assert!(told.values().all(|why| why == NO_ROOM), "{told:?}");
-    assert_eq!(told.keys().copied().collect::<Vec<_>>(), ["line spacing", "moved", "narrower"]);
+    assert_eq!(told.keys().copied().collect::<Vec<_>>(), ["all larger", "line spacing", "moved", "narrower", "typing past the edge"]);
 }
 
 /// A row of its own that gets longer than its clip is wide, as in a table's cell, and paragraphs moved together.
