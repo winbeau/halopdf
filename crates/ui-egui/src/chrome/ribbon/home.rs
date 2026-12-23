@@ -16,6 +16,7 @@ use super::items::{Item, choice, columns, large, small};
 use super::samples::{gallery, highlighter, on_card};
 use super::{RibbonAction, RibbonState, airy, airy_group};
 use crate::HaloPdfApp;
+use crate::commands::catalog::{TEXT_FONT, TEXT_PARAGRAPH};
 use crate::comments::CommentTool;
 use crate::format_text_ui::ribbon as format;
 
@@ -229,12 +230,11 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         done.into_iter().for_each(|action| actions.send(action));
     });
 
-    // The Edit a PDF pane has the numbers the two groups have no room for.
-    let with_pane = |key: &'static str, title: &'static str, icon: &'static str| {
-        let pane = CommandRef::with_params("tool.group", serde_json::json!({ "group": "edit" }));
-        RibbonGroup::new(key, title, IconId::new(icon).into()).launcher(pane)
+    // The dialogs have all there is to set, and show what it does.
+    let with_dialog = |key: &'static str, title: &'static str, icon: &'static str, dialog: &'static str| {
+        RibbonGroup::new(key, title, IconId::new(icon).into()).launcher(CommandRef::new(dialog))
     };
-    airy(row, with_pane("home.font", tl!("Font"), "fluent-text-color-24"), |ui| {
+    airy(row, with_dialog("home.font", tl!("Font"), "fluent-text-color-24", TEXT_FONT), |ui| {
         let mut picks = Vec::new();
         small_rows(ui, SmallRows::Two, |ui| {
             picks.extend(format::font_row(ui, shown, true));
@@ -247,7 +247,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         picks.into_iter().for_each(|pick| actions.send(RibbonAction::Format(pick)));
     });
 
-    airy(row, with_pane("home.paragraph", tl!("Paragraph"), "fluent-text-paragraph-24"), |ui| {
+    airy(row, with_dialog("home.paragraph", tl!("Paragraph"), "fluent-text-paragraph-24", TEXT_PARAGRAPH), |ui| {
         let mut picks = Vec::new();
         small_rows(ui, SmallRows::Two, |ui| {
             picks.extend(format::align_buttons(ui, shown));

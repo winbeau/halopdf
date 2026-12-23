@@ -25,6 +25,8 @@ use crate::content_ui::TextDraft;
 use crate::edit_text_ui::{Extras, LineEditor};
 use format::Format;
 
+#[path = "format_text_ui/change.rs"]
+pub(crate) mod change;
 #[path = "format_text_ui/format.rs"]
 pub(crate) mod format;
 #[path = "format_text_ui/keys.rs"]
@@ -38,6 +40,8 @@ pub(crate) mod pane;
 pub(crate) mod preview;
 #[path = "format_text_ui/ribbon.rs"]
 pub(crate) mod ribbon;
+#[path = "format_text_ui/sample.rs"]
+pub(crate) mod sample;
 
 /// A font picked in the font row. The caller applies it, since keeping the paragraph's own font
 /// also means restoring the family it started with.
@@ -71,7 +75,7 @@ impl FontPick {
     }
 
     /// The pick a host row's key names; `None` for a key this module did not make.
-    fn from_key(key: &str) -> Option<FontPick> {
+    pub(crate) fn from_key(key: &str) -> Option<FontPick> {
         match key {
             "keep" => Some(FontPick::KeepSource),
             "load" => Some(FontPick::Load),
@@ -174,7 +178,7 @@ impl Target {
     }
 
     /// The look the panel shows and changes.
-    fn look(&self) -> &AddedText {
+    pub(crate) fn look(&self) -> &AddedText {
         match self {
             Target::Paragraph(ed) => &ed.look,
             Target::Draft(draft) => &draft.style,
@@ -231,6 +235,21 @@ impl Current {
         let format = Format::of(&target, &sources);
         Current { view, target, format, sources }
     }
+}
+
+/// Whether there is text for Format text to format ([`current`]).
+pub(crate) fn has_text(app: &HaloPdfApp) -> bool {
+    if app.quick_tool == crate::QuickTool::AddText {
+        return true;
+    }
+    let Some((view, id)) = app.active_ids() else { return false };
+    let Some(session) = app.views.get(view).map(|view| &view.session) else { return false };
+    let selected = || {
+        let (page, index) = session.content.selected?;
+        let item = app.session.get(id)?.added().iter().filter(|added| added.page == page).nth(index)?;
+        matches!(item.content, halopdf_engine::AddedContent::Text(_)).then_some(())
+    };
+    session.line_editor.is_some() || session.content.draft.is_some() || selected().is_some()
 }
 
 /// What Format text formats now: the paragraph open in the editor, the added text being typed, the added text selected,
@@ -324,24 +343,26 @@ impl Paragraphs<'_> {
     }
 }
 
-const SIZES: [f64; 16] = [4.0, 6.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0];
+pub(crate) const SIZES: [f64; 16] = [4.0, 6.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 36.0, 48.0, 72.0];
 
 /// The size one step up or down from `now`: the next one listed.
 pub(crate) fn next_size(now: f64, up: bool) -> Option<f64> {
     if up { SIZES.into_iter().find(|size| *size > now + 0.01) } else { SIZES.into_iter().rev().find(|size| *size < now - 0.01) }
 }
 
+/// The line spacings that can be typed, as a multiple of the size.
+pub(crate) const LINE_SPACING_RANGE: RangeInclusive<f64> = 0.5..=5.0;
 const LINE_SPACINGS: [f64; 7] = [1.0, 1.15, 1.2, 1.5, 2.0, 2.5, 3.0];
 const CHAR_SPACINGS: [f64; 8] = [-1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0, 5.0];
 /// What can be typed: horizontal scale in percent, character spacing in points.
-const SCALE_RANGE: std::ops::RangeInclusive<f64> = 10.0..=400.0;
-const CHAR_SPACING_RANGE: std::ops::RangeInclusive<f64> = -5.0..=50.0;
+pub(crate) const SCALE_RANGE: std::ops::RangeInclusive<f64> = 10.0..=400.0;
+pub(crate) const CHAR_SPACING_RANGE: std::ops::RangeInclusive<f64> = -5.0..=50.0;
 /// The paragraph spacings the field's menu offers, in points.
 const PARAGRAPH_SPACINGS: [f64; 5] = [0.0, 6.0, 12.0, 18.0, 24.0];
 /// The space between paragraphs the engine takes, in points: the bound the field shows and `apply` enforces.
-const PARAGRAPH_SPACING_RANGE: std::ops::RangeInclusive<f64> = 0.0..=72.0;
+pub(crate) const PARAGRAPH_SPACING_RANGE: std::ops::RangeInclusive<f64> = 0.0..=72.0;
 /// The sizes the engine takes, in points: the bound the size field shows and `apply` enforces.
-const SIZE_RANGE: RangeInclusive<f64> = 1.0..=500.0;
+pub(crate) const SIZE_RANGE: RangeInclusive<f64> = 1.0..=500.0;
 
 /// What the panel shows for a [`Target`].
 pub(crate) struct Values {
@@ -361,7 +382,7 @@ fn rgba(color: [f64; 3]) -> Rgba {
     Rgba([byte(color[0]), byte(color[1]), byte(color[2]), 255])
 }
 
-fn panel_align(align: TextAlign) -> PanelAlign {
+pub(crate) fn panel_align(align: TextAlign) -> PanelAlign {
     match align {
         TextAlign::Left => PanelAlign::Left,
         TextAlign::Center => PanelAlign::Center,
@@ -784,6 +805,7 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
                     text: &draft.text,
                     selection: draft.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&draft.text, s)),
                     tidy: true,
+                    one: false,
                 };
                 match step(&mut style, None, Some(&paragraphs), change) {
                     Some(Special::Script(script)) => {

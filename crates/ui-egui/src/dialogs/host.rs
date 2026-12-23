@@ -94,6 +94,8 @@ fn results(app: &mut HaloPdfApp, ctx: &egui::Context) {
     }
     // Edit.
     app.link_props_pass(ctx);
+    super::font::pass(app, ctx);
+    super::paragraph::pass(app, ctx);
     // Print and OCR.
     app.print_pass(ctx);
     app.recognize_text_pass(ctx);

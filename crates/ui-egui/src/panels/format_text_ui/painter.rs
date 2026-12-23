@@ -92,13 +92,13 @@ pub(crate) fn can_copy(target: Option<&Target>) -> bool {
     target.is_some_and(|target| !matches!(target, Target::Armed(_)))
 }
 
-fn place(ed: &LineEditor, range: Range<usize>) -> TextPlace {
+pub(super) fn place(ed: &LineEditor, range: Range<usize>) -> TextPlace {
     TextPlace { page: ed.page, block: ed.block, text: ed.text.clone(), range }
 }
 
 /// The bytes of the open text to paint: the selected ones; at a caret the word it is in, or all of it for the format of a
 /// whole paragraph.
-fn stretch(ed: &LineEditor, whole: bool) -> Range<usize> {
+pub(super) fn stretch(ed: &LineEditor, whole: bool) -> Range<usize> {
     let selection = ed.selection.unwrap_or_else(|| TextSelection::caret_at(ed.text.chars().count()));
     if !selection.is_empty() {
         return selected_bytes(&ed.text, &selection);

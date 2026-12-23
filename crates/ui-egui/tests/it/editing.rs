@@ -10835,8 +10835,10 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     let font_node = in_ribbon(&h, "Font");
     assert_eq!(font_node.value().as_deref(), Some("Times"), "the caret is after the word in Times");
 
-    // Apply Times to the whole block
-    font_node.click();
+    // Apply Times to the whole block, which is selected for it: at a caret it is for what is typed next.
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.run_steps(2);
+    in_ribbon(&h, "Font").click();
     h.run_steps(2);
     h.query_all_by_label("Times").next().expect("the Times row").click();
     h.run_steps(4);

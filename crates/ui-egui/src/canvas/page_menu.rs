@@ -364,6 +364,13 @@ fn rows(ui: &mut egui::Ui, view: &mut DocView, cx: &PageMenuCx<'_>, menu_for: Op
         );
         return;
     }
+    // The text open for typing: how it is set.
+    if view.session.line_editor.is_some() || view.session.content.draft.is_some() {
+        for dialog in [crate::commands::catalog::TEXT_FONT, crate::commands::catalog::TEXT_PARAGRAPH] {
+            MenuItem::command(craft::keymap::CommandRef::new(dialog)).show(ui);
+        }
+        Divider::horizontal().show(ui);
+    }
     let (page, at) = view.session.comments.context_at.unwrap_or((view.view.current, [0.0, 0.0]));
     // On a page still being read, the picture rows appear when the answer comes.
     let picture_under = view.session.comments.context_at.and_then(|(page, at)| {

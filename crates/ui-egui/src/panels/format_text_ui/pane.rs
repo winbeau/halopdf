@@ -11,11 +11,8 @@ use craft::ui::text::NumberField;
 use egui::Ui;
 
 use super::ribbon::{Pick, run};
-use super::{CHAR_SPACING_RANGE, Format, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target};
+use super::{CHAR_SPACING_RANGE, Format, LINE_SPACING_RANGE, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target};
 use crate::HaloPdfApp;
-
-/// The line spacings that can be typed, as a multiple of the size.
-const LINE_SPACING_RANGE: std::ops::RangeInclusive<f64> = 0.5..=5.0;
 
 /// One number of the section.
 struct Row {

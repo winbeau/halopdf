@@ -56,6 +56,8 @@ pub(crate) enum Pick {
     Painter,
     /// Clear formatting.
     Clear,
+    /// The Font dialog.
+    FontDialog,
     /// The installed family the font list is on, to show on the page; `None` once it is on none.
     Preview(Option<String>),
     /// An installed family, in the style picked with it.
@@ -109,7 +111,7 @@ impl Pick {
                 return vec![FormatTextChange::LineSpacing(if times == 0.0 { LineSpacing::Auto } else { LineSpacing::Multiple(times as f32) })];
             }
             Pick::ParagraphSpacing(points) => return vec![FormatTextChange::Paragraph(ParagraphChange::SpaceAfter(points as f32))],
-            Pick::Color | Pick::Step(_) | Pick::Painter | Pick::Clear | Pick::Preview(_) => return Vec::new(),
+            Pick::Color | Pick::Step(_) | Pick::Painter | Pick::Clear | Pick::Preview(_) | Pick::FontDialog => return Vec::new(),
             Pick::Size(points) => C::Size(points as f32),
             Pick::Bold(on) => C::FauxBold(on),
             Pick::Italic(on) => C::FauxItalic(on),
@@ -127,6 +129,7 @@ impl Pick {
 /// Applies `pick` to what Format text formats now, as one change.
 pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
     match &pick {
+        Pick::FontDialog => return crate::dialogs::font::open(app),
         Pick::Painter => return painter::press(app, ctx),
         Pick::Clear => return painter::clear(app, ctx),
         #[cfg(not(target_arch = "wasm32"))]
@@ -134,12 +137,7 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
         #[cfg(not(target_arch = "wasm32"))]
         Pick::Family(family, _) => {
             preview::pick(app);
-            // A name typed in part, or of a font that isn't here, is no font that was used.
-            if app.installed_face(family, None, (false, false)).is_some() {
-                app.recent_fonts.retain(|recent| recent != family);
-                app.recent_fonts.insert(0, family.clone());
-                app.recent_fonts.truncate(RECENT_FONTS);
-            }
+            note_font(app, family);
         }
         _ => {}
     }
@@ -153,7 +151,7 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
             if let Target::Paragraph(mut ed) = target
                 && ed.step_sizes(up)
             {
-                app.apply_line_format(ctx, view, *ed);
+                app.format_open_text(ctx, view, *ed);
             }
             return;
         }
@@ -169,6 +167,17 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
     let label = tl!("Format text");
     let edits: Vec<_> = pick.changes().into_iter().map(|change| EditEvent::set(Mixed::Mixed, change, label.into(), None)).collect();
     apply(ctx, app, view, target, &edits);
+}
+
+/// Puts the installed `family` first among those picked before. A name typed in part, or of a font that isn't here, is no font
+/// that was used.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn note_font(app: &mut HaloPdfApp, family: &str) {
+    if app.installed_face(family, None, (false, false)).is_some() {
+        app.recent_fonts.retain(|recent| recent != family);
+        app.recent_fonts.insert(0, family.to_owned());
+        app.recent_fonts.truncate(RECENT_FONTS);
+    }
 }
 
 /// How many of the families picked before the font list has above the others.
@@ -209,7 +218,7 @@ pub(crate) struct Shown {
 /// The fonts the font box lists.
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(MemoProps)]
-struct Fonts {
+pub(crate) struct Fonts {
     /// The page's fonts, by resource and face.
     sources: Vec<(String, String)>,
     /// Whether the paragraph can keep the fonts it has.
@@ -225,6 +234,55 @@ struct Fonts {
     /// The installed families.
     #[memo_props(covered_by = "scan", reason = "a scan makes a new catalogue, which nothing changes after")]
     catalog: std::sync::Arc<craft::font_catalog::Catalog>,
+}
+
+/// The installed fonts: where their catalogue lies and how many they are, and the catalogue.
+#[cfg(not(target_arch = "wasm32"))]
+type Listed = ((usize, usize), std::sync::Arc<craft::font_catalog::Catalog>);
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Fonts {
+    /// The fonts there are for `target` among those of its page, `sources`, of which `font` is the row it is in.
+    pub(crate) fn of(app: &mut HaloPdfApp, target: &Target, font: Option<&FontPick>, sources: Vec<(String, String)>) -> Self {
+        let recent = app.recent_fonts.clone();
+        let mut fonts = Fonts {
+            keep_source: matches!(target, Target::Paragraph(_)),
+            current: font.map(FontPick::key),
+            found: None,
+            scan: (0, 0),
+            catalog: no_fonts().clone(),
+            recent,
+            sources,
+        };
+        fonts.list(app.installed_document_fonts(false).map(Self::listed));
+        fonts
+    }
+
+    /// The installed fonts as the list takes them: where their catalogue lies and how many there are, and the catalogue.
+    pub(crate) fn listed(installed: &crate::files::InstalledFonts) -> Listed {
+        ((std::sync::Arc::as_ptr(&installed.catalog).addr(), installed.files.len()), installed.catalog.clone())
+    }
+
+    /// Lists the installed fonts, once they are known.
+    pub(crate) fn list(&mut self, listed: Option<Listed>) {
+        if let Some((scan, catalog)) = listed.filter(|(scan, _)| *scan != self.scan || self.found.is_none()) {
+            (self.scan, self.catalog, self.found) = (scan, catalog, Some(scan.1 > 0));
+        }
+    }
+
+    /// What the font of the row `pick` is called.
+    pub(crate) fn name_of(&self, pick: &FontPick) -> Option<String> {
+        match pick {
+            FontPick::Family(family) => Some(family.label().to_owned()),
+            FontPick::Resource(resource) => self.sources.iter().find(|(own, _)| own == resource).map(|(_, face)| face.clone()),
+            _ => None,
+        }
+    }
+
+    /// None of the rows above the installed families is current any more, but that of `key` if there is one.
+    pub(crate) fn pick(&mut self, key: Option<String>) {
+        self.current = key;
+    }
 }
 
 /// The catalogue of the font box before the installed fonts are known.
@@ -265,18 +323,7 @@ impl Shown {
         let position = character.position;
         let is = |wanted: BaselinePosition| position.map(|position| position == wanted);
         #[cfg(not(target_arch = "wasm32"))]
-        let fonts = {
-            let installed = app.installed_document_fonts(false);
-            Fonts {
-                keep_source: matches!(target, Target::Paragraph(_)),
-                current: font.as_ref().map(FontPick::key),
-                found: installed.map(|fonts| !fonts.files.is_empty()),
-                scan: installed.map_or((0, 0), |fonts| (std::sync::Arc::as_ptr(&fonts.catalog).addr(), fonts.files.len())),
-                catalog: installed.map_or_else(|| no_fonts().clone(), |fonts| fonts.catalog.clone()),
-                recent: app.recent_fonts.clone(),
-                sources,
-            }
-        };
+        let fonts = Fonts::of(app, &target, font.as_ref(), sources);
         #[cfg(target_arch = "wasm32")]
         let _ = font;
         Shown {
@@ -363,12 +410,12 @@ fn reasons(target: &Target) -> Vec<(FormatControl, String)> {
 }
 
 /// Why `control` can't be used on `target`.
-pub(super) fn why_off(target: &Target, control: FormatControl) -> Option<String> {
+pub(crate) fn why_off(target: &Target, control: FormatControl) -> Option<String> {
     reasons(target).into_iter().rev().find(|(off, _)| *off == control).map(|(_, why)| why)
 }
 
 /// `component`, whose tooltip is `tip`, off for `reason` when there is one, which the tooltip says below that.
-fn gated<P: Props>(component: P, tip: &str, reason: Option<&str>) -> P {
+pub(crate) fn gated<P: Props>(component: P, tip: &str, reason: Option<&str>) -> P {
     let spec = TooltipSpec::new(tip.to_owned());
     match reason {
         Some(why) => component.enabled(false).tooltip(spec.disabled_text(format!("{tip}\n{why}"))),
@@ -426,29 +473,39 @@ pub(crate) fn font_row(ui: &mut Ui, shown: &Shown, larger_smaller: bool) -> Opti
 }
 
 /// A size as the box shows it: as many decimals as it needs, two at most.
-fn size_text(size: f64) -> String {
+pub(crate) fn size_text(size: f64) -> String {
     let text = format!("{size:.2}");
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
-    let fonts = &shown.fonts;
+    font_list(ui, &shown.fonts, (&shown.family, shown.reason(FormatControl::Font)), true)
+}
+
+/// The font box with the list of `fonts`, on `family` (empty for several), off for `reason`. With `all` its list can also load
+/// fonts and go back to the text's own.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Option<&str>), all: bool) -> Option<Pick> {
+    use craft::font_manager::picker::HostFontKind;
     let name = tl!("Font");
-    let groups = font_rows(&fonts.sources, (fonts.keep_source, fonts.current.as_deref()), fonts.found);
+    let mut groups = font_rows(&fonts.sources, (fonts.keep_source, fonts.current.as_deref()), fonts.found);
+    if !all {
+        groups.iter_mut().for_each(|(_, rows)| rows.retain(|row| matches!(row.kind, HostFontKind::Face(_))));
+        groups.retain(|(_, rows)| !rows.is_empty());
+    }
     let groups: Vec<HostFontGroup<'_>> = groups.iter().map(|(heading, rows)| HostFontGroup::new(heading.map(Into::into), rows)).collect();
     let mut settings = FontPickerSettings::default();
     (settings.recent, settings.recent_limit) = (fonts.recent.clone(), RECENT_FONTS);
     // Off, the box is empty and says nothing; of a text with several fonts it says so to a screen reader.
-    let off = shown.reason(FormatControl::Font).is_some();
-    let family = if shown.family.is_empty() && !off { Mixed::Mixed } else { Mixed::Same(shown.family.clone()) };
+    let family = if family.is_empty() && reason.is_none() { Mixed::Mixed } else { Mixed::Same(family.to_owned()) };
     let mut picker = FontPicker::new(name, Bind::given(family), &fonts.catalog).host(&groups).blank_mixed();
     // Word's font box: each family in its own face, those picked before first of all.
     picker = picker.kind(FontPickerKind::Plain).names_in_face().settings(Bind::given(settings));
     if let Some(key) = &fonts.current {
         picker = picker.current_host(key.clone());
     }
-    let out = gated(picker, name, shown.reason(FormatControl::Font)).show(ui);
+    let out = gated(picker, name, reason).show(ui);
     match (out.host_picked, out.picked, out.preview) {
         (Some(key), ..) => Some(Pick::HostFont(key)),
         (None, Some(family), _) => Some(Pick::Family(family, out.picked_style)),

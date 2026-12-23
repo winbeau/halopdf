@@ -387,6 +387,17 @@ ribbon tab	Review	审阅
 	The letters have the format, but the paragraph couldn't take the alignment and line spacing.	字的格式已经套用，但这一段的对齐和行距没有改。
 	Added text can't use this font, so it has the standard font that is most like it.	添加的文字不能用这种字体，已换成最接近的标准字体。
 	{font} has none of these letters, so nothing was changed.	字体“{font}”里没有这些字，所以没有更改。
+	Font…	字体…
+	Paragraph…	段落…
+	Font style	字形
+font style	Regular	常规
+	Bold italic	粗斜体
+paragraph	Alignment	对齐方式
+	One line of text has no line spacing.	只有一行文字，没有行距可调。
+	Paragraph spacing is for text boxes with several paragraphs.	文本框里有几个段落时，才能设置段落间距。
+	What you type on a scan looks like the scan. Select text to change its format.	在扫描件上打的字和扫描件一样。要改格式，请先选中文字。
+	Text that is turned or runs from right to left has one format. Select all of it to change that.	旋转的文字和从右到左的文字只能统一改格式，请先全部选中。
+	{font} has none of these letters, so their font wasn't changed.	字体“{font}”里没有这些字，所以没有换字体。
 	Spacing and scale	间距和缩放
 	Fonts on this page	本页的字体
 	Standard fonts	标准字体

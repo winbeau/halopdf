@@ -134,8 +134,18 @@ impl FormatPreview {
             let size = self.letter_size(of);
             for edit in edits {
                 let mut cx = EditCtx::new(None, 0);
-                cx.over_scan = self.cover(edit);
-                run_checked_edit(&mut self.cos, edit, &mut cx).map_err(|e| e.to_string())?;
+                let mut covered = None;
+                match edit {
+                    Edit::PaintText { place, .. } => cx.over_scan = self.cover(place.block).unwrap_or_default(),
+                    Edit::EditTextBlock { page, block, text, style } => {
+                        covered = self.cover(*block).map(|cover| {
+                            let style = BlockStyle { cover: cover.cover, color: style.color.or(cover.color), ..style.clone() };
+                            Edit::EditTextBlock { page: *page, block: *block, text: text.clone(), style }
+                        });
+                    }
+                    _ => {}
+                }
+                run_checked_edit(&mut self.cos, covered.as_ref().unwrap_or(edit), &mut cx).map_err(|e| e.to_string())?;
             }
             let (area, scale) = self.area(of, size, pane.map(f64::from)).ok_or("nothing to show")?;
             let bytes = halopdf_cos::write_incremental(&self.cos, &halopdf_cos::SaveOptions::default()).map_err(|e| e.to_string())?;
@@ -152,15 +162,11 @@ impl FormatPreview {
         })?
     }
 
-    /// What covers the scan under text that `edit` changes.
-    fn cover(&self, edit: &Edit) -> BlockStyle {
-        let place = match edit {
-            Edit::PaintText { place, .. } => place,
-            _ => return BlockStyle::default(),
-        };
-        let blocks = halopdf_edit::text_blocks(&self.cos, self.page).unwrap_or_default();
-        let sampled = blocks.get(place.block).and_then(|block| crate::scan_colours::sample(&self.cos, &self.info, self.page, block));
-        sampled.map_or_else(BlockStyle::default, |(paper, ink)| BlockStyle { cover: Some(paper), color: Some(ink), ..BlockStyle::default() })
+    /// What covers the scan under paragraph `block` when its letters are typed over it; `None` for text that isn't on one.
+    fn cover(&self, block: usize) -> Option<BlockStyle> {
+        let blocks = halopdf_edit::text_blocks(&self.cos, self.page).ok()?;
+        let (paper, ink) = crate::scan_colours::sample(&self.cos, &self.info, self.page, blocks.get(block)?)?;
+        Some(BlockStyle { cover: Some(paper), color: Some(ink), ..BlockStyle::default() })
     }
 
     /// The size of the letters that `of` shows.

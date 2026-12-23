@@ -825,15 +825,33 @@ impl HaloPdfApp {
     /// Sets the added text selected on `page` in the font file `bytes`, which the page takes in with it as one change. Whether
     /// there is any that isn't open for typing.
     fn load_font_for_added_text(&mut self, ctx: &egui::Context, page: usize, bytes: &Arc<Vec<u8>>) -> bool {
-        use halopdf_engine::{AddedContent, AddedText};
+        use halopdf_engine::AddedContent;
         let Some((view, id)) = self.active_ids() else { return false };
         let content = &self.views[view].session.content;
         let Some((_, index)) = content.selected.filter(|(selected, _)| *selected == page && content.draft.is_none()) else { return false };
         let Some(doc) = self.session.get(id) else { return false };
-        let Some(AddedContent::Text(text)) = doc.added().iter().filter(|a| a.page == page).nth(index).map(|a| &a.content) else { return false };
+        let text = match doc.added().iter().filter(|a| a.page == page).nth(index).map(|a| &a.content) {
+            Some(AddedContent::Text(text)) => text.clone(),
+            _ => return false,
+        };
+        self.give_added_font(ctx, (page, index), text, bytes)
+    }
+
+    /// Makes the added text `index` of `page` what `text` is, in the font file `bytes`, which the page takes in with it as one
+    /// change. Whether the page can have the font.
+    pub(crate) fn give_added_font(
+        &mut self,
+        ctx: &egui::Context,
+        (page, index): (usize, usize),
+        text: halopdf_engine::AddedText,
+        bytes: &Arc<Vec<u8>>,
+    ) -> bool {
+        use halopdf_engine::{AddedContent, AddedText};
+        let Some(id) = self.active_ids().map(|(_, id)| id) else { return false };
         // What the page will call the font.
-        let Some(resource) = doc.format_preview(page).and_then(|mut copy| copy.font_name(bytes)) else { return false };
-        let style = AddedText { font_resource: Some(resource), bold: false, italic: false, ..text.clone() };
+        let named = self.session.get(id).and_then(|doc| doc.format_preview(page)).and_then(|mut copy| copy.font_name(bytes));
+        let Some(resource) = named else { return false };
+        let style = AddedText { font_resource: Some(resource), bold: false, italic: false, ..text };
         let edits = vec![
             Edit::RegisterTextFont { page, bytes: bytes.clone() },
             Edit::UpdateContent { page, index, content: AddedContent::Text(style.clone()) },

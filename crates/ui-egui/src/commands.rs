@@ -305,6 +305,9 @@ impl HaloPdfApp {
                     self.select_tool(ctx, g.id);
                 }
             }
+            catalog::TEXT_FONT | catalog::TEXT_PARAGRAPH => {
+                self.open_text_dialog(id);
+            }
             _ => return false,
         }
         true
@@ -373,6 +376,12 @@ impl HaloPdfApp {
         done
     }
 
+    /// Opens the Font or the Paragraph dialog on the text being formatted. Whether there is any.
+    fn open_text_dialog(&mut self, id: &str) -> bool {
+        if id == catalog::TEXT_FONT { crate::dialogs::font::open(self) } else { crate::dialogs::paragraph::open(self) }
+        self.modal_open()
+    }
+
     /// Why the command can't run right now, for the user.
     fn disabled_reason(&self, spec: &CommandSpec) -> String {
         match spec.needs {
@@ -415,6 +424,10 @@ impl HaloPdfApp {
     }
 
     fn execute_unguarded(&mut self, ctx: &egui::Context, id: &str) -> bool {
+        // The dialogs of the text being formatted have no place in the registry: they are the text's.
+        if matches!(id, catalog::TEXT_FONT | catalog::TEXT_PARAGRAPH) {
+            return self.open_text_dialog(id);
+        }
         // Paste is the framework's clipboard command, not a registered one: the pages take what
         // the clipboard holds (objects, a picture or comment text).
         if id == crate::menus::PASTE {

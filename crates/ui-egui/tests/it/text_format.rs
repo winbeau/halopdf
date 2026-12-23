@@ -213,7 +213,7 @@ fn the_ribbon_shows_what_the_selected_letters_have() {
 }
 
 /// Chinese letters in a font with no bold or italic become so in that font, at a press of the button for the selected letters
-/// and, with a caret only, for the paragraph. The button shows it, also in the saved file, and another press takes it off.
+/// and, with all of them selected, for the paragraph. The button shows it, also in the saved file, and another press takes it off.
 #[test]
 fn chinese_letters_become_bold_and_italic_in_their_font() {
     let fonts = |h: &App| {
@@ -227,9 +227,8 @@ fn chinese_letters_become_bold_and_italic_in_their_font() {
             let mut h = harness();
             let p = at(&h, MIXED_AT, 0.4, 0.0);
             clicks(&mut h, p, 1);
-            if !word.is_empty() {
-                select(&mut h, word);
-            }
+            // Three clicks select all of it.
+            if word.is_empty() { clicks(&mut h, p, 3) } else { select(&mut h, word) }
             let before = depth(&h);
             press(&mut h, name);
             let case = format!("{name} {word:?}");
@@ -251,9 +250,8 @@ fn chinese_letters_become_bold_and_italic_in_their_font() {
 
             let mut h = harness();
             clicks(&mut h, p, 1);
-            if !word.is_empty() {
-                select(&mut h, word);
-            }
+            // Three clicks select all of it.
+            if word.is_empty() { clicks(&mut h, p, 3) } else { select(&mut h, word) }
             press(&mut h, name);
             press(&mut h, name);
             assert_eq!((on(&h, name), text(&h)), (Toggled::False, MIXED.to_owned()), "{case}: taken off");
@@ -414,15 +412,6 @@ fn keys_format_the_text_while_it_is_edited_and_only_then() {
 /// A key for something the text can't have says why, and does nothing else.
 #[test]
 fn a_key_the_text_has_no_use_for_says_why() {
-    let mut h = harness();
-    let p = at(&h, ROWS_AT, 1.0, 0.0);
-    clicks(&mut h, p, 1);
-    select(&mut h, "second row");
-    let steps = depth(&h);
-    key(&mut h, CMD, Key::E);
-    assert_eq!(depth(&h), steps);
-    assert_eq!(shown_notice(&h).as_deref(), Some("This isn't available for the selected text yet"));
-
     // Added text has no lines yet, and its buttons say so too.
     let mut h = harness();
     h.state_mut().quick_tool = QuickTool::AddText;
@@ -436,6 +425,8 @@ fn a_key_the_text_has_no_use_for_says_why() {
     }
     key(&mut h, CMD, Key::U);
     assert_eq!(shown_notice(&h).as_deref(), Some("Added text can't be underlined or struck through yet"));
+    key(&mut h, CMD, Key::Num2);
+    assert_eq!(shown_notice(&h).as_deref(), Some("This isn't available for the selected text yet"));
     key(&mut h, CMD, Key::B);
     assert!(h.state().views[0].session.content.draft.as_ref().unwrap().style.bold, "⌘B is bold here too");
     assert!(h.state().session.docs()[0].info.outline.is_empty());

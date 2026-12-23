@@ -255,6 +255,12 @@ impl LineEditor {
         self.forget_picks();
     }
 
+    /// How all of the paragraph's letters are set, whatever is selected.
+    pub(crate) fn all_letters(&self) -> TextFormat {
+        let all = super::TextSelection::new(0, self.text.chars().count());
+        LineEditor { selection: Some(all), ..self.clone() }.letters(&[]).0
+    }
+
     /// Whether something was picked for the paragraph as a whole.
     pub(crate) fn changes_paragraph(&self) -> bool {
         let spacing = |extras: &super::Extras| (extras.line_spacing, extras.paragraph_spacing);

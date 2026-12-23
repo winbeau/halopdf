@@ -17,6 +17,10 @@ use crate::{HaloPdfApp, Mode, QuickTool};
 use craft::pages::PageDisplay;
 use craft::theme::ModeChoice;
 
+/// The Font and Paragraph dialogs, for the text being formatted.
+pub(crate) const TEXT_FONT: &str = "text.font";
+pub(crate) const TEXT_PARAGRAPH: &str = "text.paragraph";
+
 /// Commands only the catalog knows: id, English label and icon. Their handlers are the board's.
 pub(crate) const CATALOG_ONLY: &[(&str, &str, &str)] = &[
     ("app.theme", "Switch theme", "moon"),
@@ -38,6 +42,8 @@ pub(crate) const CATALOG_ONLY: &[(&str, &str, &str)] = &[
     (PANEL, "Side panel", "panel-right"),
     (DOCUMENT, "Switch to document", "file"),
     ("tool.group", "Tool group", "wrench"),
+    (TEXT_FONT, "Font…", "fluent-text-color"),
+    (TEXT_PARAGRAPH, "Paragraph…", "fluent-text-paragraph"),
 ];
 
 /// Commands whose chords and rows are the framework's clipboard commands.
@@ -155,6 +161,12 @@ pub(crate) fn command_input(app: &mut HaloPdfApp, ctx: &egui::Context) -> Comman
     for command in commands {
         let state = state_of(app, ctx, &command, gated);
         states.set(command, state);
+    }
+    let text = crate::format_text_ui::has_text(app);
+    for id in [TEXT_FONT, TEXT_PARAGRAPH] {
+        let state = CommandState::new().enabled(text).hint_alone(true).title(crate::commands::control_label(id));
+        let why = tl!("Choose Edit text and click the text to format, or select added text");
+        states.set(CommandRef::new(id), if text || gated { state } else { state.hint(why) });
     }
     // The rows of the panes' menus that only the catalog knows, in the language of the interface; always on.
     if crate::i18n::current() != crate::i18n::Lang::EN {

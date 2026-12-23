@@ -235,17 +235,29 @@ pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: 
             ed.look.align = picked.align.unwrap_or(ed.look.align);
             app.change_open_text(ctx, view, ed, Edit::PaintText { place, paint: Box::new(paint) });
         }
-        Target::Paragraph(mut ed) => {
-            // The phrase is typed over the scan as a whole.
-            ed.selection = None;
-            app.views[view].session.line_editor = Some(*ed);
-            apply_all(ctx, app, picked.changes());
-        }
+        // A phrase is typed over its scan as a whole.
+        Target::Paragraph(ed) => app.apply_line_format(ctx, view, picked.of(&ed)),
         _ => apply_all(ctx, app, picked.changes()),
     }
 }
 
 impl Paragraph {
+    /// The open paragraph `ed` with this picked for all of it.
+    pub(super) fn of(&self, ed: &LineEditor) -> LineEditor {
+        let mut ed = ed.clone();
+        ed.selection = None;
+        ed.look.align = self.align.unwrap_or(ed.look.align);
+        let extras = ed.extras;
+        ed.extras = crate::edit_text_ui::Extras {
+            line_spacing: self.line_spacing.unwrap_or(extras.line_spacing),
+            paragraph_spacing: self.spacing.unwrap_or(extras.paragraph_spacing),
+            char_spacing: self.char_spacing.unwrap_or(extras.char_spacing),
+            scale: self.scale.unwrap_or(extras.scale),
+            ..extras
+        };
+        ed
+    }
+
     /// The change of an existing paragraph.
     pub(super) fn paint(&self) -> TextPaint {
         let set = ParagraphPaint { align: self.align, line_spacing: self.line_spacing, spacing: self.spacing };
