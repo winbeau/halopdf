@@ -79,9 +79,9 @@ fn params(count: usize, current: usize) -> Vec<Param> {
         Param::new("target", tl!("Convert to"), ParamKind::radio(target, Some("gray".to_string())))
             .options_in_row()
             .help(tl!("By the standard device formulas; profiles are not applied.")),
-        Param::new("preserve_black", tl!("Preserve black"), ParamKind::bool(true)).help(tl!("pure black stays 100% K or gray 0 instead of a mix")),
-        Param::new("images", tl!("Pictures too"), ParamKind::bool(true)).help(tl!("re-encoded in the target space; JPEGs stay JPEG")),
-        Param::new("annotations", tl!("Comments and form fields"), ParamKind::bool(true)).help(tl!("their appearances as well as the page")),
+        Param::new("preserve_black", tl!("Preserve black"), ParamKind::bool(true)).help(tl!("Pure black stays 100% K or gray 0 instead of a mix.")),
+        Param::new("images", tl!("Pictures too"), ParamKind::bool(true)).help(tl!("Re-encoded in the target space; JPEGs stay JPEG.")),
+        Param::new("annotations", tl!("Comments and form fields"), ParamKind::bool(true)).help(tl!("Their appearances as well as the page.")),
         Param::card("card.pages"),
         PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo),
     ]

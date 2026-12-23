@@ -566,7 +566,7 @@ impl<'p> Pass<'p> {
                 }
                 Row::new().id_salt(head.key.as_str()).wrap(true).fill_width().show(ui, |ui, _| {
                     self.row(ui, head, true);
-                    self.row(ui, next, true);
+                    self.row_after(ui, next);
                 });
                 continue;
             }
@@ -589,10 +589,20 @@ impl<'p> Pass<'p> {
             Row::new().wrap(true).show(ui, |ui, _| {
                 self.row(ui, head, true);
                 for param in line {
-                    self.row(ui, param, true);
+                    self.row_after(ui, param);
                 }
             });
             rest = after;
+        }
+    }
+
+    /// Shows `param`'s row on the line of the one before it. In a document dialog the caption is as wide as its text: the
+    /// column is that of the captions the lines start with.
+    fn row_after(&mut self, ui: &mut Ui, param: &Param) {
+        if self.document && param.caption().is_some() && param.visible(&self.work) {
+            Stack::new().id_salt((param.key.as_str(), "after")).own_captions().show(ui, |ui, _| self.row(ui, param, true));
+        } else {
+            self.row(ui, param, true);
         }
     }
 

@@ -162,7 +162,12 @@ fn rest() -> Vec<Rest> {
         scene("document-js", Named("document-js")),
         scene("shortcuts", Named("shortcuts")),
         scene("signature", Named("signature")),
-        Rest { name: "field-properties", file: Some(FORM), opens: Named("field-properties"), acts: Vec::new() },
+        Rest { name: "field-properties", file: Some(FORM), opens: Named("field-properties:name"), acts: Vec::new() },
+        scene("sign", Named("sign")),
+        scene("redact-pages", Command("redact.pages")),
+        scene("redact-properties", Command("redact.properties")),
+        scene("redact-search", Command("redact.search")),
+        scene("redact-hidden", Command("protect.remove_hidden")),
     ]
 }
 

@@ -11,22 +11,27 @@ use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
 use craft::pages::{PageRange, PageScope};
 use craft::theme::variant::Tone;
 use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{Bind, CollectionEvent, Entry, Outcome as _, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
-use craft::ui::dialog::{Alert, DialogId, DialogResult, DialogStack, HostedAlert, StackDialog, dialog_id};
+use craft::ui::choice::Checkbox;
+use craft::ui::contract::{
+    Bind, CollectionEvent, Entry, Outcome as _, Props as _, RowAlign, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, clicked,
+};
+use craft::ui::dialog::{Alert, DialogId, DialogResult, DialogStack, HostedAlert, StackDialog, dialog_card, dialog_id};
 use craft::ui::display::{Picture, PictureSize, Shade, Text};
-use craft::ui::layout_components::{Row, Stack};
+use craft::ui::form::Field;
+use craft::ui::layout_components::Row;
 use craft::ui::list::{List, ListRow, RowInk, ThumbAspect, ThumbSize};
 use craft::ui::menu::Menu;
 use craft::ui::notices::{Notice, NoticeAction, NoticeIcon};
 use craft::ui::patterns::form_dialogs::{DialogFields, FormDialog, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::primitives::{IconSpec, has_icon};
 use craft::ui::sections::Section;
-use craft::ui::text::{AltText, AltTextField};
+use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_cos::ObjRef;
 use halopdf_engine::DocId;
 use halopdf_engine::a11y::{Category, Figure, Options, Report, Rule, Status};
 
+use crate::dialogs::cards::{card, cards};
 use crate::{HaloPdfApp, PropsTab, RightPanel};
 
 /// The options dialog's settings (kept for the session, like Acrobat's).
@@ -760,39 +765,47 @@ impl StackDialog for AltTextDialog {
                 let (Some(figure), Some(text), Some(decorative)) = (figures.get(i), value.texts.get_mut(i), value.decorative.get_mut(i)) else {
                     return true;
                 };
-                Stack::new().show(ui, |ui, _| {
-                    let page = figure.page.map(|p| crate::i18n::fmt(tl!(" on page {p}"), &[("p", &(p + 1).to_string())])).unwrap_or_default();
-                    Text::new(crate::i18n::fmt(
-                        tl!("Figure {i} of {n}{page}"),
-                        &[("i", &(i + 1).to_string()), ("n", &n.to_string()), ("page", &page)],
-                    ))
-                    .shade(Shade::Muted)
-                    .show(ui);
-                    // The picture renders once per key: the dialog keeps no image of its own.
-                    let key = {
-                        let mut hasher = std::collections::hash_map::DefaultHasher::new();
-                        (*doc, *generation, figure.obj.num).hash(&mut hasher);
-                        hasher.finish()
-                    };
-                    let shot = shots.get(i).and_then(Option::as_ref);
-                    let render = || figure_image(bytes, password.as_deref(), shot, ppp);
-                    Picture::new(tl!("Figure"), key, &render).aspect(ThumbAspect::new(19, 11)).extent(PictureSize::Sample(ThumbSize::Large)).show(ui);
-                    let mut alt = AltText::new(text.clone()).decorative(*decorative);
-                    AltTextField::new(tl!("Alternate text"), Bind::bound(&mut alt)).show(ui);
-                    if let Some(typed) = alt.text.same() {
-                        *text = typed.clone();
-                    }
-                    if let Some(on) = alt.decorative.same() {
-                        *decorative = *on;
-                    }
-                    let back = IconButton::new(IconSpec::svg(IconId::new("chevron_left"))).label(tl!("Previous figure")).enabled(i > 0).show(ui);
-                    let next = IconButton::new(IconSpec::svg(IconId::new("chevron_right"))).label(tl!("Next figure")).enabled(i + 1 < n).show(ui);
-                    if back.response().clicked() {
-                        value.index = i.saturating_sub(1);
-                    }
-                    if next.response().clicked() {
-                        value.index = (i + 1).min(n.saturating_sub(1));
-                    }
+                let page = figure.page.map(|p| crate::i18n::fmt(tl!(" on page {p}"), &[("p", &(p + 1).to_string())])).unwrap_or_default();
+                let (at, all) = ((i + 1).to_string(), n.to_string());
+                let which = crate::i18n::fmt(tl!("Figure {i} of {n}{page}"), &[("i", &at), ("n", &all), ("page", &page)]);
+                cards(ui, tl!("Set Alternate Text"), |ui| {
+                    // The figure on a card, under the line that says which it is and steps to the others.
+                    dialog_card(ui, |ui, _| {
+                        Row::new().fill_width().align(RowAlign::SpaceBetween).show(ui, |ui, _| {
+                            Text::new(which.clone()).show(ui);
+                            Row::new().id_salt("steps").show(ui, |ui, _| {
+                                let step = |ui: &mut Ui, icon, label: &'static str, on| {
+                                    clicked(&IconButton::new(IconSpec::svg(IconId::new(icon))).label(label).enabled(on).show(ui))
+                                };
+                                if step(ui, "chevron_left", tl!("Previous figure"), i > 0) {
+                                    value.index = i.saturating_sub(1);
+                                }
+                                if step(ui, "chevron_right", tl!("Next figure"), i + 1 < n) {
+                                    value.index = (i + 1).min(n.saturating_sub(1));
+                                }
+                            });
+                        });
+                        // The picture renders once per key: the dialog keeps no image of its own.
+                        let key = {
+                            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                            (*doc, *generation, figure.obj.num).hash(&mut hasher);
+                            hasher.finish()
+                        };
+                        let shot = shots.get(i).and_then(Option::as_ref);
+                        let render = || figure_image(bytes, password.as_deref(), shot, ppp);
+                        Row::new().id_salt("picture").fill_width().align(RowAlign::Center).show(ui, |ui, _| {
+                            Picture::new(tl!("Figure"), key, &render)
+                                .aspect(ThumbAspect::new(19, 11))
+                                .extent(PictureSize::Sample(ThumbSize::Large))
+                                .show(ui);
+                        });
+                    });
+                    card(ui, tl!("Alternate text"), |ui| {
+                        Field::new(tl!("Alternate text")).show(ui, |ui, _| {
+                            TextField::new(tl!("Alternate text"), Bind::bound(&mut *text)).lines(3).width_chars(38).enabled(!*decorative).show(ui);
+                        });
+                        Checkbox::new(Bind::bound(&mut *decorative)).label(tl!("Mark as decorative")).show(ui);
+                    });
                 });
                 true
             });

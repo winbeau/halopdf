@@ -279,8 +279,9 @@ impl StackDialog for MergeDialog {
             if let Some(err) = &self.error {
                 Text::new(err.clone()).role(TypeRole::Caption).tone(Tone::Bad).show(ui);
             } else {
-                let summary =
-                    fmt(tl!("{files} files · {pages} pages"), &[("files", &self.entries.len().to_string()), ("pages", &total_pages.to_string())]);
+                let counted = |n: usize, one: &str, many: &str| if n == 1 { one.to_owned() } else { fmt(many, &[("n", &n.to_string())]) };
+                let files = counted(self.entries.len(), tl!("1 file"), tl!("{n} files"));
+                let summary = format!("{files} · {}", counted(total_pages, tl!("1 page"), tl!("{n} pages")));
                 Text::new(summary).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
             }
         });

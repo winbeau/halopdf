@@ -304,7 +304,9 @@ fn escape_closes_each_dialog_and_changes_nothing() {
 fn a_dialog_says_why_its_default_button_is_off() {
     let mut h = harness();
     open(&mut h, "watermark");
-    let button = |h: &App| h.get_by_role(Role::Dialog).get_by_role_and_label(Role::Button, "Add");
+    fn button(h: &App) -> egui_kittest::Node<'_> {
+        h.get_by_role(Role::Dialog).get_by_role_and_label(Role::Button, "Add")
+    }
     assert!(button(&h).accesskit_node().is_disabled());
     h.get_by_label("Type the watermark's text.");
     let before = button(&h).rect();
