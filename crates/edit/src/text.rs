@@ -165,6 +165,8 @@ pub struct TextLine {
     row_width: Option<f64>,
     /// The rows of the paragraph are stretched to end at one edge, as the marker says (`/J`).
     stretched: bool,
+    /// It goes on in its row with the line before, though their letters are set differently (`/PCRun`).
+    goes_on: bool,
     /// The operator that opens that marker, `/PCSoft` or `/PCHard`.
     break_op: Option<usize>,
     /// The `/PCEdLine` marked-content sequence a replacement mixing fonts wrote the line in

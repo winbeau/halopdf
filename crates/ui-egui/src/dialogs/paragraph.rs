@@ -3,7 +3,7 @@
 
 use craft::behavior::Mixed;
 use craft::text::ui::character::FormatControl;
-use craft::ui::contract::{Bind, Entry, Gap, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
 use craft::ui::form::{Field, FieldGroup};
 use craft::ui::patterns::form_dialogs::FormDialog;
@@ -15,7 +15,7 @@ use halopdf_engine::TextAlign;
 use super::font::reasons;
 use crate::HaloPdfApp;
 use crate::format_text_ui::change::{Paragraph, give_paragraph};
-use crate::format_text_ui::ribbon::gated;
+use crate::format_text_ui::ribbon::off_for;
 use crate::format_text_ui::sample::{Pane, Picked, Sample};
 use crate::format_text_ui::{
     CHAR_SPACING_RANGE, Current, LINE_SPACING_RANGE, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target, current, unsupported,
@@ -105,7 +105,7 @@ impl Number {
         Field::new(name).show(ui, |ui, _| {
             let field = NumberField::new(name, Bind::given(*value)).range(range.clone()).step(step).steppers(true).max_decimals(2);
             let field = if let Some(unit) = unit { field.unit_kind(unit) } else { field };
-            if let Some(Some(typed)) = gated(field, name, why).show(ui).edit.events.committed().copied() {
+            if let Some(Some(typed)) = off_for(field, name, why).show(ui).edit.events.committed().copied() {
                 *value = Some(typed);
             }
         });
@@ -122,8 +122,8 @@ fn align_field(ui: &mut egui::Ui, align: &mut Option<TextAlign>, off: &[(FormatC
     let name = tl_ctx!("paragraph", "Alignment");
     let why = off.iter().find(|(own, _)| *own == FormatControl::Align).map(|(_, why)| *why);
     Field::new(name).show(ui, |ui, _| {
-        let select = Select::new(name, Bind::given(align.map_or(Mixed::Mixed, Mixed::Same)), &entries);
-        if let Some(picked) = gated(select, name, why).show(ui).value().copied() {
+        let select = Select::new(name, Bind::given(align.map_or(Mixed::Mixed, Mixed::Same)), &entries).sizing(Sizing::FillWidth);
+        if let Some(picked) = off_for(select, name, why).show(ui).value().copied() {
             *align = Some(picked);
         }
     });
@@ -161,6 +161,7 @@ impl StackDialog for ParagraphDialog {
                             step: 1.0,
                         };
                         paragraphs.show(ui, &mut draft.spacing, off);
+                        reasons(ui, off, &ROWS);
                     });
                 });
                 dialog_card(ui, |ui, _| {
@@ -181,10 +182,10 @@ impl StackDialog for ParagraphDialog {
                             step: 5.0,
                         };
                         scale.show(ui, &mut draft.scale, off);
+                        reasons(ui, off, &LETTERS);
                     });
                 });
                 sample.iter().for_each(|sample| sample.show(ui));
-                reasons(ui, off, &CONTROLS);
             });
             true
         });
@@ -200,14 +201,9 @@ impl StackDialog for ParagraphDialog {
     }
 }
 
-/// The controls of the dialog.
-const CONTROLS: [FormatControl; 5] = [
-    FormatControl::Align,
-    FormatControl::LineSpacing,
-    FormatControl::ParagraphSpacing,
-    FormatControl::CharSpacing,
-    FormatControl::HorizontalScale,
-];
+/// The controls on each of the two cards.
+const ROWS: [FormatControl; 3] = [FormatControl::Align, FormatControl::LineSpacing, FormatControl::ParagraphSpacing];
+const LETTERS: [FormatControl; 2] = [FormatControl::CharSpacing, FormatControl::HorizontalScale];
 
 /// Whether the open dialog shows its picture; `None` while it isn't open.
 pub(crate) fn sample_shown(app: &HaloPdfApp) -> Option<bool> {

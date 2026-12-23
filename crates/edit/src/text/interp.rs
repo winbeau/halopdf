@@ -586,6 +586,8 @@ pub(super) struct Shown {
     pub(super) row_width: Option<f64>,
     /// The `/J` either carried: the rows of the paragraph are stretched to end at one edge.
     pub(super) stretched: bool,
+    /// A `/PCRun` marker was seen since the previous text line: this one goes on in its row.
+    pub(super) goes_on: bool,
     /// The operator that opens the marker.
     pub(super) break_op: Option<usize>,
     pub(super) edited: Option<usize>,
@@ -881,6 +883,7 @@ struct TextRunState<'a> {
     soft_gap: usize,
     row_width: Option<f64>,
     stretched: bool,
+    goes_on: bool,
     break_op: Option<usize>,
 }
 
@@ -1131,6 +1134,7 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         soft_gap: state.soft_gap,
         row_width: state.row_width,
         stretched: state.stretched,
+        goes_on: state.goes_on,
         break_op: state.break_op,
         edited: marked.edited.last().copied().flatten(),
         cells: cells.0.unwrap_or_default(),
@@ -1173,6 +1177,7 @@ pub(super) fn interpret(
     let mut soft_gap = 1usize;
     let mut row_width = None;
     let mut stretched = false;
+    let mut goes_on = false;
     let mut break_op = None;
     // A pending path of `x y w h re`s, and whether a `W`/`W*` has marked it as the path that `n`
     // turns into the new clip (ISO 32000-2 §8.5.4) -- the common "set a rectangular clip" idiom.
@@ -1248,6 +1253,9 @@ pub(super) fn interpret(
                     soft_break = false;
                     (row_width, stretched) = (width(), filled());
                     break_op = Some(i);
+                }
+                if op.name(0) == Some(b"PCRun") {
+                    (goes_on, break_op) = (true, Some(i));
                 }
                 marked.begin(doc, op, i, logical_text, out.len());
             }
@@ -1385,6 +1393,7 @@ pub(super) fn interpret(
                     soft_gap,
                     row_width,
                     stretched,
+                    goes_on,
                     break_op,
                 };
                 show_text(op, i, &mut state)?;
@@ -1394,7 +1403,7 @@ pub(super) fn interpret(
                     soft_break = false;
                     hard_break = false;
                     soft_gap = 1;
-                    (row_width, stretched) = (None, false);
+                    (row_width, stretched, goes_on) = (None, false, false);
                     break_op = None;
                 }
             }

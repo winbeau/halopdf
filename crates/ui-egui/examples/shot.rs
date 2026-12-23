@@ -131,7 +131,7 @@ fn main() -> Result<(), String> {
             None => files.push(a),
         }
     }
-    let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).build_eframe(move |cc| {
+    let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).allow_missing_glyphs().build_eframe(move |cc| {
         // The framework runtime, as the app's window installs it: without it the theme, the root values and the
         // commands never reach the pass, and the shot shows the framework's defaults.
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));

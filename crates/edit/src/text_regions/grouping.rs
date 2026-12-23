@@ -282,9 +282,9 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 // Separate same-style text objects that merely touch or overlap, with no space
                 // between them, are separate labels (for example a paragraph dragged against
                 // another, #594). Style runs and words separated by a space or gap still join.
-                // Those of one paragraph of the page do as well: letters an edit set further apart are an object of their own.
+                // Letters that an edit set further apart are in an object of their own, too, and say that they go on.
                 && (prev.origin.bt_op == line.origin.bt_op
-                    || prev.scope.is_some() && prev.scope == line.scope
+                    || line.goes_on
                     || gap > prev.size.min(line.size) * 0.01
                     || !same_style(prev, line)
                     || prev.text.ends_with(char::is_whitespace)

@@ -1934,6 +1934,8 @@ struct RowObject {
     lines: Vec<Op>,
     /// Nothing else goes in it.
     blank: bool,
+    /// The row has had one before.
+    started: bool,
 }
 
 impl RowObject {
@@ -1944,6 +1946,7 @@ impl RowObject {
             Some(change) => ops.extend(change),
             None => {
                 self.close(ops);
+                self.start(ops);
                 ops.push(Op::new("q", vec![]));
                 ops.extend(state.paint_ops(from, ctm));
                 ops.push(Op::new("BT", vec![]));
@@ -1951,6 +1954,14 @@ impl RowObject {
             }
         }
         self.state = Some(state.clone());
+    }
+
+    /// Another text object of the row is to come, which goes on with the ones before: an empty marker says so, as letters that
+    /// only touch may be those of separate labels.
+    fn start(&mut self, ops: &mut Vec<Op>) {
+        if std::mem::replace(&mut self.started, true) {
+            ops.extend([Op::new("BMC", vec![Object::name("PCRun")]), Op::new("EMC", vec![])]);
+        }
     }
 
     fn close(&mut self, ops: &mut Vec<Op>) {
@@ -2508,9 +2519,11 @@ pub(crate) fn rewrite_styled_block(
     let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
     // Rows that reach the edge do so again when they are filled anew, with other letters or in another width.
     let fills = style.width.is_some() || changes_widths(style);
-    let own = style.align.is_none() && !draft.chars().any(crate::bidi::is_rtl);
-    let even = own && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
+    let reach = !draft.chars().any(crate::bidi::is_rtl) && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
+    let even = reach && style.align.is_none();
     let stretched = style.align == Some(crate::added::Align::Justify) || even && fills;
+    // What set their letters and words apart to reach the edge goes when they do so anew, and when they aren't to any more.
+    let loose = stretched || reach && style.align.is_some();
     let layout = match (style.width, layout) {
         (Some(_), Some(layout)) if even => Some(layout.ending_at(block.rect[0] + paragraph_geometry(doc, &p, block, style)?.2)),
         (_, layout) => layout,
@@ -2573,13 +2586,12 @@ pub(crate) fn rewrite_styled_block(
     // Rows that reach the edge are filled with letters as wide as they are, and what is left over goes between them. Letters
     // that stood closer together still fit where they did.
     let mut natural = calibration.clone();
-    if stretched && !block.invisible {
+    if loose && !block.invisible {
         natural.clear();
         calibration.values_mut().for_each(|factor| *factor = factor.min(1.0));
     }
-    // What set the words of its rows apart to reach the edge goes with those rows.
-    let word_spacing = |source: &TextLine| if stretched { 0.0 } else { source.origin.state.word_spacing };
-    let (apart, own_spacing) = if stretched { rows_apart(block, lines) } else { Default::default() };
+    let word_spacing = |source: &TextLine| if loose { 0.0 } else { source.origin.state.word_spacing };
+    let (apart, own_spacing) = if loose { rows_apart(block, lines) } else { Default::default() };
     let char_spacing = |source: &TextLine| {
         let (own, k) = (source.origin.state.char_spacing, source.origin.k.max(1e-6));
         if apart.iter().any(|by| (by - own * k).abs() < 1e-6) { own_spacing / k } else { own }
@@ -2814,6 +2826,7 @@ pub(crate) fn rewrite_styled_block(
                     thai: string.chars().any(|c| matches!(u32::from(c), 0x0e00..=0x0e7f)),
                 };
                 object.close(&mut block_ops);
+                object.start(&mut block_ops);
                 block_ops.push(Op::new("q", vec![]));
                 block_ops.extend(state.paint_ops(drawn_from, run_ctm));
                 // Letters that join are only set apart at the spaces between their words.

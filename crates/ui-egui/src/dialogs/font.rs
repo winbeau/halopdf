@@ -5,7 +5,7 @@ use craft::behavior::Mixed;
 use craft::text::ui::character::{BaselinePosition, FormatControl};
 use craft::theme::Srgba;
 use craft::ui::choice::{Checkbox, Swatch};
-use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, SideLabel, Sizing};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
 use craft::ui::display::{Shade, Text};
 use craft::ui::form::{Field, FieldGroup};
@@ -21,7 +21,7 @@ use crate::HaloPdfApp;
 use crate::format_text_ui::change::{FontChoice, Letters, give_letters};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::format_text_ui::ribbon::{Fonts, Pick, font_list};
-use crate::format_text_ui::ribbon::{gated, size_text};
+use crate::format_text_ui::ribbon::{off_for, size_text};
 use crate::format_text_ui::sample::{Pane, Picked, Sample};
 use crate::format_text_ui::{CHAR_SPACING_RANGE, Current, FontPick, SIZE_RANGE, SIZES, current, unsupported, values};
 
@@ -178,24 +178,24 @@ impl FontDialog {
         let entries: Vec<Entry<String>> = crate::format_text_ui::STANDARD.iter().map(|f| Entry::new(f.label().to_owned(), f.label())).collect();
         let name = tl!("Font");
         let shown = if draft.family.is_empty() { Mixed::Mixed } else { Mixed::Same(draft.family.clone()) };
-        if let Some(family) = gated(Select::new(name, Bind::given(shown), &entries), name, reason).show(ui).value().cloned() {
+        if let Some(family) = off_for(Select::new(name, Bind::given(shown), &entries), name, reason).show(ui).value().cloned() {
             draft.family.clone_from(&family);
             draft.font = Some(FontChoice::Family(family, None));
         }
     }
 }
 
-/// The font's style: plain, italic, bold or both.
+/// The font's style: plain, italic, bold or both. Letters of several leave it empty.
 fn style_field(ui: &mut egui::Ui, draft: &mut Draft, reason: Option<&str>) {
     let entries = [
-        Entry::new((false, false), tl_ctx!("font style", "Regular")),
-        Entry::new((false, true), tl!("Italic")),
-        Entry::new((true, false), tl!("Bold")),
-        Entry::new((true, true), tl!("Bold italic")),
+        Entry::new(Some((false, false)), tl_ctx!("font style", "Regular")),
+        Entry::new(Some((false, true)), tl!("Italic")),
+        Entry::new(Some((true, false)), tl!("Bold")),
+        Entry::new(Some((true, true)), tl!("Bold italic")),
     ];
     let name = tl!("Font style");
-    let style = Select::new(name, Bind::given(mixed(draft.style())), &entries);
-    if let Some((bold, italic)) = gated(style, name, reason).show(ui).value().copied() {
+    let style = Select::new(name, Bind::given(draft.style()), &entries).placeholder("\u{a0}").sizing(Sizing::FillWidth);
+    if let Some(Some((bold, italic))) = off_for(style, name, reason).show(ui).value().copied() {
         (draft.bold, draft.italic) = (Some(bold), Some(italic));
     }
 }
@@ -204,17 +204,38 @@ fn size_field(ui: &mut egui::Ui, draft: &mut Draft, reason: Option<&str>) {
     let sizes: Vec<Entry<String>> = SIZES.iter().map(|size| size_text(*size)).map(|text| Entry::new(text.clone(), text)).collect();
     let name = tl!("Font size");
     let text = draft.size.map(size_text).unwrap_or_default();
-    let field = gated(ComboBox::new(name, Bind::given(text), &sizes), name, reason).show(ui);
+    let field = off_for(ComboBox::new(name, Bind::given(text), &sizes).sizing(Sizing::Content), name, reason).show(ui);
     let typed = field.edit.events.committed().and_then(|text| text.trim().replace(',', ".").parse::<f64>().ok());
     if let Some(size) = typed.filter(|size| SIZE_RANGE.contains(size)) {
         draft.size = Some(size);
     }
 }
 
-/// A check box of the effects.
-fn effect(ui: &mut egui::Ui, name: &'static str, value: Option<bool>, reason: Option<&str>) -> Option<bool> {
-    let check = Checkbox::new(Bind::given(mixed(value))).label(name);
-    gated(check, name, reason).show(ui).events.committed().copied()
+/// The check boxes of the effects, each with its name after it.
+fn effects(ui: &mut egui::Ui, draft: &mut Draft, off: &[(FormatControl, &'static str)]) {
+    use FormatControl as Control;
+    let lines = why(off, Control::Underline);
+    let (raised, lowered) = (Some(draft.superscript), Some(draft.subscript));
+    let all = [
+        ("underline", tl!("Underline"), draft.underline, lines),
+        ("strike", tl!("Strikethrough"), draft.strike, lines),
+        ("superscript", tl!("Superscript"), raised, why(off, Control::Superscript)),
+        ("subscript", tl!("Subscript"), lowered, why(off, Control::Subscript)),
+    ];
+    Row::new().gap(Gap::Section).show(ui, |ui, cx| {
+        for (key, name, value, reason) in all {
+            let check = off_for(Checkbox::new(Bind::given(mixed(value))), name, reason);
+            let after = SideLabel::new().layout(FieldLayout::After);
+            let Some(on) = cx.labelled(ui, key, name, after, check).events.committed().copied() else { continue };
+            match key {
+                "underline" => draft.underline = Some(on),
+                "strike" => draft.strike = Some(on),
+                // One rules out the other.
+                "superscript" => (draft.superscript, draft.subscript) = (on, draft.subscript && !on),
+                _ => (draft.superscript, draft.subscript) = (draft.superscript && !on, on),
+            }
+        }
+    });
 }
 
 impl StackDialog for FontDialog {
@@ -246,37 +267,27 @@ impl StackDialog for FontDialog {
                         Field::new(tl!("Text color")).show(ui, |ui, _| {
                             let name = tl!("Text color");
                             let swatch = Swatch::new(name, mixed(draft.color)).picker(COLOUR);
-                            let picked = gated(swatch, name, why(off, FormatControl::Color)).show(ui).pick_color;
+                            let picked = off_for(swatch, name, why(off, FormatControl::Color)).show(ui).pick_color;
                             *colour = picked.or(colour.take());
                         });
                         Field::new(tl!("Character spacing")).show(ui, |ui, _| {
                             let name = tl!("Character spacing");
                             let field = NumberField::new(name, Bind::given(draft.spacing)).range(CHAR_SPACING_RANGE).step(0.5).steppers(true);
-                            let field = gated(field.max_decimals(2).unit_kind(UnitKind::Points), name, why(off, FormatControl::CharSpacing));
+                            let field = off_for(field.max_decimals(2).unit_kind(UnitKind::Points), name, why(off, FormatControl::CharSpacing));
                             if let Some(Some(points)) = field.show(ui).edit.events.committed().copied() {
                                 draft.spacing = Some(points);
                             }
                         });
+                        reasons(ui, off, &LETTERS);
                     });
                 });
                 dialog_card(ui, |ui, _| {
-                    let lines = why(off, FormatControl::Underline);
-                    Row::new().gap(Gap::Section).show(ui, |ui, _| {
-                        draft.underline = effect(ui, tl!("Underline"), draft.underline, lines).or(draft.underline);
-                        draft.strike = effect(ui, tl!("Strikethrough"), draft.strike, lines).or(draft.strike);
-                        let raised = effect(ui, tl!("Superscript"), Some(draft.superscript), why(off, FormatControl::Superscript));
-                        let lowered = effect(ui, tl!("Subscript"), Some(draft.subscript), why(off, FormatControl::Subscript));
-                        // One rules out the other.
-                        if let Some(on) = raised {
-                            (draft.superscript, draft.subscript) = (on, draft.subscript && !on);
-                        }
-                        if let Some(on) = lowered {
-                            (draft.superscript, draft.subscript) = (draft.superscript && !on, on);
-                        }
+                    FieldGroup::new(tl!("Effects")).joined().show(ui, |ui, _| {
+                        Field::new(tl!("Effects")).show(ui, |ui, _| effects(ui, draft, off));
+                        reasons(ui, off, &EFFECTS);
                     });
                 });
                 sample.iter().for_each(|sample| sample.show(ui));
-                reasons(ui, off, &CONTROLS);
             });
             true
         });
@@ -292,18 +303,10 @@ impl StackDialog for FontDialog {
     }
 }
 
-/// The controls of the dialog.
-const CONTROLS: [FormatControl; 9] = [
-    FormatControl::Font,
-    FormatControl::Size,
-    FormatControl::Color,
-    FormatControl::Bold,
-    FormatControl::Italic,
-    FormatControl::CharSpacing,
-    FormatControl::Underline,
-    FormatControl::Superscript,
-    FormatControl::Subscript,
-];
+/// The controls on each of the two cards.
+const LETTERS: [FormatControl; 6] =
+    [FormatControl::Font, FormatControl::Bold, FormatControl::Italic, FormatControl::Size, FormatControl::Color, FormatControl::CharSpacing];
+const EFFECTS: [FormatControl; 3] = [FormatControl::Underline, FormatControl::Superscript, FormatControl::Subscript];
 
 /// Whether the open dialog shows its picture; `None` while it isn't open.
 pub(crate) fn sample_shown(app: &HaloPdfApp) -> Option<bool> {

@@ -197,6 +197,19 @@ fn as_many_steps_back_bring_stretched_rows_back() {
     }
 }
 
+/// Letters set further apart, or wider, stay in their row and paragraph on any page: here one whose rows are tagged one by one.
+#[test]
+fn letters_set_apart_stay_in_their_paragraph() {
+    let rows: String = chinese(By::Nothing, &CHINESE, 640.0).lines().enumerate().map(|(i, row)| format!("/Span <</MCID {i}>> BDC\n{row}\nEMC\n")).collect();
+    for style in [RangeStyle { char_spacing: Some(3.0), ..Default::default() }, RangeStyle { scale: Some(120.0), ..Default::default() }] {
+        let mut doc = open(page(&rows));
+        let (draft, style) = of_word(&doc, 0, "两位委员", style);
+        rewrite_block(&mut doc, 0, 0, Some(&draft), &style).unwrap();
+        let blocks = text_blocks(&open(saved(&doc)), 0).unwrap();
+        assert_eq!(blocks.iter().map(|b| b.editor_text.replace('\n', "")).collect::<Vec<_>>(), [CHINESE.concat()], "{style:?}");
+    }
+}
+
 /// Letters typed among others, in a format of their own, push the ones after them on, and the rows are full again.
 #[test]
 fn rows_reach_the_edge_after_bold_letters_are_typed() {
@@ -265,6 +278,26 @@ fn a_paragraph_of_two_rows_is_as_those_around_it() {
     let (draft, style) = of_word(&doc, 0, "年度", RangeStyle { size: Some(28.0), ..Default::default() });
     rewrite_block(&mut doc, 0, 0, Some(&draft), &style).unwrap();
     stretched(&doc, 0, "alone");
+}
+
+/// Another alignment takes away what set the words and the letters apart: they stand as close as in the last row.
+#[test]
+fn rows_that_need_not_reach_the_edge_are_loose_again() {
+    for by in [By::Moves, By::Spacing] {
+        for ((doc, word, _), (plain, ..)) in all(by).into_iter().zip(all(By::Nothing)) {
+            let set = |doc: &Document, align: Align| {
+                let mut doc = doc.clone();
+                let draft = text_blocks(&doc, 0).unwrap()[0].editor_text.clone();
+                rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle { align: Some(align), ..Default::default() }).unwrap();
+                rows(&open(saved(&doc)), 0)
+            };
+            let wide = |rows: &[Row]| rows.iter().map(|row| row.right - row.left).collect::<Vec<_>>();
+            for align in [Align::Left, Align::Right, Align::Center] {
+                let (is, own) = (wide(&set(&doc, align)), wide(&rows(&plain, 0)));
+                assert!(is.iter().zip(&own).all(|(a, b)| (a - b).abs() < 0.3), "{by:?}, {word}, {align:?}: {is:?}, {own:?}");
+            }
+        }
+    }
 }
 
 /// Justifying a paragraph with a word in another font and size, and Chinese text, which has no spaces to widen.

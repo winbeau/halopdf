@@ -198,13 +198,16 @@ impl FormatPreview {
                 let (own, row) = (shown(own), shown(row));
                 // Letters of a usual size as large as in a headline.
                 let scale = (22.0 / size.max(1.0)).clamp(0.8, 2.4).min(high / (row[3] - row[1]).max(1.0) * 0.9);
-                let (w, h) = (wide / scale, high / scale);
-                Some(([around((own[0], own[2]), w), around((row[1], row[3]), h), w, h], scale))
+                // The row alone: parts of those above and below would only show that they are cut off.
+                let w = wide / scale;
+                Some(([around((own[0], own[2]), w), row[1], w, row[3] - row[1]], scale))
             }
             PictureOf::Paragraph(place) => {
                 let blocks = halopdf_edit::text_blocks(&self.cos, self.page).ok()?;
                 let own = shown(blocks.get(place.block)?.rect);
-                let scale = (0.94 * wide / (own[2] - own[0]).max(1.0)).clamp(0.3, 1.4);
+                // All of it where its letters stay large enough to look at.
+                let (across, down) = (0.94 * wide / (own[2] - own[0]).max(1.0), 0.9 * high / (own[3] - own[1]).max(1.0));
+                let scale = across.min(down.max(0.6)).clamp(0.3, 1.4);
                 let (w, h) = (wide / scale, high / scale);
                 Some(([around((own[0], own[2]), w), around((own[1], own[3]), h), w, h], scale))
             }

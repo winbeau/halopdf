@@ -9,7 +9,7 @@ use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings
 use craft::text::ui::character::COLOR_KEY;
 use craft::theme::Srgba;
 use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
-use craft::ui::contract::{Bind, Entry, Gap, MemoProps, PopupKind, Props, Show as _, ShowContainer as _, TooltipSpec, Trigger, clicked};
+use craft::ui::contract::{Bind, Entry, Gap, MemoProps, PopupKind, Props, Show as _, ShowContainer as _, Sizing, TooltipSpec, Trigger, clicked};
 use craft::ui::layout_components::Row;
 use craft::ui::menu::Menu;
 use craft::ui::pickers::ComboBox;
@@ -415,11 +415,19 @@ pub(crate) fn why_off(target: &Target, control: FormatControl) -> Option<String>
 }
 
 /// `component`, whose tooltip is `tip`, off for `reason` when there is one, which the tooltip says below that.
-pub(crate) fn gated<P: Props>(component: P, tip: &str, reason: Option<&str>) -> P {
+fn gated<P: Props>(component: P, tip: &str, reason: Option<&str>) -> P {
     let spec = TooltipSpec::new(tip.to_owned());
     match reason {
         Some(why) => component.enabled(false).tooltip(spec.disabled_text(format!("{tip}\n{why}"))),
         None => component.tooltip(spec),
+    }
+}
+
+/// `component`, whose name stands beside it, off for `reason` when there is one, which is its tooltip then.
+pub(crate) fn off_for<P: Props>(component: P, name: &str, reason: Option<&str>) -> P {
+    match reason {
+        Some(why) => component.enabled(false).tooltip(TooltipSpec::new(name.to_owned()).disabled_text(why.to_owned())),
+        None => component,
     }
 }
 
@@ -505,7 +513,8 @@ pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Opt
     if let Some(key) = &fonts.current {
         picker = picker.current_host(key.clone());
     }
-    let out = gated(picker, name, reason).show(ui);
+    // Off the ribbon the box has its name beside it, and is as wide as the row.
+    let out = if all { gated(picker, name, reason) } else { off_for(picker.sizing(Sizing::FillWidth), name, reason) }.show(ui);
     match (out.host_picked, out.picked, out.preview) {
         (Some(key), ..) => Some(Pick::HostFont(key)),
         (None, Some(family), _) => Some(Pick::Family(family, out.picked_style)),

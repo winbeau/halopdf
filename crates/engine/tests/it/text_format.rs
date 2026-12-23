@@ -249,12 +249,16 @@ fn a_picture_shows_the_text_as_it_will_be() {
     let doc = s.get(id).unwrap();
     let place = place(&s, id, 0, "Monday");
     let ink = |page: &halopdf_render::RenderedPage| page.rgba.as_chunks::<4>().0.iter().filter(|p| p[0] < 128).count();
+    // How many rows of pixels have ink.
+    let high = |page: &halopdf_render::RenderedPage| {
+        page.rgba.as_chunks::<4>().0.chunks(page.width as usize).filter(|row| row.iter().any(|p| p[0] < 128)).count()
+    };
     let picture = |edits: &[Edit], of: PictureOf| doc.format_preview(0).unwrap().picture(edits, &of, [200.0, 60.0], 2.0).unwrap();
     let was = picture(&[], PictureOf::Letters(place.clone()));
-    assert_eq!((was.width, was.height), (400, 120));
+    assert!(was.width == 400 && was.height <= 120, "{} by {}: its row alone", was.width, was.height);
     let paint = Box::new(TextPaint { size: Some(24.0), picked: true, ..Default::default() });
     let is = picture(&[Edit::PaintText { place: place.clone(), paint }], PictureOf::Letters(place.clone()));
-    assert!(ink(&was) > 200 && ink(&is) > ink(&was) * 5 / 4, "{} and {}", ink(&was), ink(&is));
+    assert!(ink(&was) > 200 && high(&is) > high(&was) * 5 / 4, "{} and {}", high(&was), high(&is));
     let all = picture(&[], PictureOf::Paragraph(place));
     assert!(ink(&all) > 200 && all.width <= 400 && all.height <= 120);
     // Text that isn't on a page yet, on a sheet with nothing else on it.
