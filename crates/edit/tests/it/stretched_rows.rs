@@ -14,7 +14,8 @@ const CHINESE: [&str; 4] =
 const LATIN: [&str; 4] =
     ["The committee met on Monday and read all", "of the yearly report. Two of its members", "had asked for more time before it was", "decided on Tuesday."];
 const LEFT: f64 = 100.0;
-const EDGE: f64 = 384.0;
+/// Where the rows end, in Chinese and in Latin letters.
+const EDGES: [f64; 2] = [384.0, 370.0];
 const SIZE: f64 = 14.0;
 
 /// How the rows of a page reach the edge.
@@ -34,7 +35,7 @@ fn chinese(by: By, rows: &[&str], top: f64) -> String {
     let row = |(i, row): (usize, &&str)| {
         let left = if i == 0 { LEFT + 2.0 * SIZE } else { LEFT };
         let count = row.chars().count() as f64;
-        let each = if i == last { 0.0 } else { (EDGE - left - count * SIZE) / (count - 1.0) };
+        let each = if i == last { 0.0 } else { (EDGES[0] - left - count * SIZE) / (count - 1.0) };
         let place = format!("BT /F1 {SIZE} Tf {left} {} Td", top - 20.0 * i as f64);
         match by {
             By::Moves => {
@@ -66,7 +67,7 @@ fn latin(by: By, rows: &[&str], top: f64) -> String {
     };
     let last = rows.len() - 1;
     let row = |(i, row): (usize, &&str)| {
-        let each = if i == last { 0.0 } else { (EDGE - LEFT - wide(row)) / row.matches(' ').count() as f64 };
+        let each = if i == last { 0.0 } else { (EDGES[1] - LEFT - wide(row)) / row.matches(' ').count() as f64 };
         let place = format!("BT /F3 {SIZE} Tf {LEFT} {} Td", top - 18.0 * i as f64);
         match by {
             By::Moves => format!("{place} [({})] TJ ET\n", row.replace(' ', &format!(" ) {:.4} (", -1000.0 * each / SIZE))),
@@ -105,12 +106,18 @@ fn rows(doc: &Document, block: usize) -> Vec<Row> {
     out
 }
 
+/// Where the paragraph with `rows` ends.
+fn edge(rows: &[Row]) -> f64 {
+    EDGES[usize::from(rows[0].text.is_ascii())]
+}
+
 /// All rows but the last end at the edge, which ends before it, and no letter is stretched.
 fn stretched(doc: &Document, block: usize, case: &str) -> Vec<Row> {
     let rows = rows(doc, block);
+    let edge = edge(&rows);
     let (last, full) = rows.split_last().unwrap();
-    assert!(full.iter().all(|row| (row.right - EDGE).abs() < 0.3), "{case}: the rows end at the edge: {rows:#?}");
-    assert!(last.right < EDGE - 10.0, "{case}: the last one doesn't: {rows:#?}");
+    assert!(full.iter().all(|row| (row.right - edge).abs() < 0.3), "{case}: the rows end at the edge: {rows:#?}");
+    assert!(last.right < edge - 10.0, "{case}: the last one doesn't: {rows:#?}");
     let scales: Vec<String> = content(doc).into_iter().filter(|op| op.ends_with(" Tz") && op != "100 Tz").collect();
     assert!(scales.is_empty(), "{case}: {scales:?}");
     rows
@@ -151,7 +158,7 @@ fn rows_reach_the_edge_again_after_a_change_of_their_letters() {
                 let doc = open(saved(&doc));
                 assert_eq!(text_blocks(&doc, 0).unwrap().len(), 1, "{case}");
                 let is = if name == "wider" { rows(&doc, 0) } else { stretched(&doc, 0, &case) };
-                assert!(is[..is.len() - 1].iter().all(|row| (row.right - EDGE).abs() < 0.3), "{case}: {is:#?}");
+                assert!(is[..is.len() - 1].iter().all(|row| (row.right - edge(&is)).abs() < 0.3), "{case}: {is:#?}");
                 assert_eq!(letters(&is.iter().map(|row| row.text.as_str()).collect::<String>()), text, "{case}");
                 // No space comes between letters that had none.
                 let spaces = |rows: &[Row]| rows.iter().map(|row| row.text.trim().matches(' ').count()).sum::<usize>();
@@ -217,7 +224,7 @@ fn rows_stay_at_the_edge_when_the_paragraph_changes() {
             let mut spaced = doc.clone();
             rewrite_block(&mut spaced, 0, 0, Some(&block.editor_text), &BlockStyle { line_spacing: Some(2.0), ..Default::default() }).unwrap();
             let is = rows(&spaced, 0);
-            assert!(is[..3].iter().all(|row| (row.right - EDGE).abs() < 0.3), "{by:?}, {word}: {is:#?}");
+            assert!(is[..3].iter().all(|row| (row.right - edge(&is)).abs() < 0.3), "{by:?}, {word}: {is:#?}");
             assert!(is.iter().zip(rows(&doc, 0)).all(|(a, b)| (a.left - b.left).abs() < 0.1), "{by:?}, {word}: {is:#?}");
             assert!((is[0].baseline - is[1].baseline - 28.0).abs() < 0.01, "{by:?}, {word}: {is:#?}");
 
@@ -230,17 +237,16 @@ fn rows_stay_at_the_edge_when_the_paragraph_changes() {
     }
 }
 
-/// Rows that end where their text does go on doing so.
+/// Rows that end where their text does go on doing so. (Full rows of Chinese letters all end at one edge.)
 #[test]
 fn uneven_rows_stay_uneven() {
-    for (mut doc, word, _) in all(By::Nothing) {
-        let (draft, style) = of_word(&doc, 0, word, RangeStyle { size: Some(20.0), ..Default::default() });
-        rewrite_block(&mut doc, 0, 0, Some(&draft), &style).unwrap();
-        let is = rows(&doc, 0);
-        let ends = |row: &Row| row.right;
-        let (low, high) = is[..is.len() - 1].iter().map(ends).fold((f64::MAX, f64::MIN), |(low, high), end| (low.min(end), high.max(end)));
-        assert!(high - low > 3.0, "{word}: {is:#?}");
-    }
+    let [_, (mut doc, word, _)] = all(By::Nothing);
+    let (draft, style) = of_word(&doc, 0, word, RangeStyle { size: Some(20.0), ..Default::default() });
+    rewrite_block(&mut doc, 0, 0, Some(&draft), &style).unwrap();
+    let is = rows(&doc, 0);
+    let ends = is[..is.len() - 1].iter().map(|row| row.right);
+    let (low, high) = ends.fold((f64::MAX, f64::MIN), |(low, high), end| (low.min(end), high.max(end)));
+    assert!(high - low > 3.0, "{is:#?}");
 }
 
 /// A paragraph of two rows has one full row, which doesn't tell; the paragraphs around it do. Once an edit has stretched it, it

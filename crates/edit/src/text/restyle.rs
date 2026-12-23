@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use super::blocks::{BlockStyle, RangeStyle, TextBlock, text_blocks};
 use super::fallback::{same_base_font, strip_subset_tag, unique_font_name};
-use super::regions::{group_blocks, is_centred, source_row_step};
+use super::regions::{Layout, group_blocks, is_centred, source_row_step};
 use super::rewrite::{LineEdit, rewrite_block};
 use super::row_style::family_key;
 use super::{Dict, Document, EditError, Metrics, Object, TextLine, page_dict, text_lines};
@@ -242,6 +242,8 @@ pub struct TextPaint {
     pub scale: Option<f64>,
     /// How the paragraph is set, when all of it was taken.
     pub paragraph: Option<ParagraphPaint>,
+    /// It was picked, value by value, not taken from other text.
+    pub picked: bool,
 }
 
 /// How a paragraph is set, to give to others.
@@ -251,6 +253,30 @@ pub struct ParagraphPaint {
     pub align: Option<Align>,
     /// As a multiple of the size; `None` for a paragraph of one row.
     pub line_spacing: Option<f64>,
+    /// The space between two paragraphs, in points. It isn't taken from other text.
+    pub spacing: Option<f64>,
+}
+
+/// How a paragraph of a page is set, and what there is of it to set.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ParagraphForm {
+    /// `None` when its rows don't tell.
+    pub align: Option<Align>,
+    /// As a multiple of the size; `None` for a paragraph of one row.
+    pub line_spacing: Option<f64>,
+    pub rows: usize,
+    /// How many paragraphs a reader sees in it, one after another.
+    pub paragraphs: usize,
+}
+
+/// How paragraph `block` of `page` is set.
+pub fn paragraph_form(doc: &Document, page: usize, block: usize) -> Result<ParagraphForm, EditError> {
+    let paragraph = Paragraph::read(doc, page, block)?;
+    let set = set_out(doc, page, &paragraph).unwrap_or_default();
+    let Some(block) = paragraph.block() else { return Ok(ParagraphForm::default()) };
+    let layout = Layout::of(block, &paragraph.lines, page_dict(doc, page)?.crop(doc));
+    let paragraphs = 1 + layout.map_or(0, |layout| (1..block.rows.len()).filter(|row| layout.starts_paragraph(*row)).count());
+    Ok(ParagraphForm { align: set.align, line_spacing: set.line_spacing, rows: block.rows.len(), paragraphs })
 }
 
 /// What a change of format left out, and why.
@@ -389,6 +415,7 @@ pub fn text_paint(doc: &Document, place: Place<'_>) -> Result<TextPaint, EditErr
         char_spacing: format.char_spacing,
         scale: format.scale,
         paragraph: set_out,
+        picked: false,
     })
 }
 
@@ -422,19 +449,15 @@ fn set_out(doc: &Document, page: usize, paragraph: &Paragraph) -> Option<Paragra
         let others = paragraph.blocks.iter().enumerate().filter(|(at, _)| *at != paragraph.at).map(|(_, other)| other.rect[0]);
         others.into_iter().any(|left| (left - block.rect[0]).abs() < first.size * 0.5).then_some(Align::Left)
     } else {
-        let justified = |other: &TextBlock| {
-            let (Some(own), rows) = (rows.first(), rows_of(other, lines)) else { return false };
-            let ends = rows.first().is_some_and(|r| (r[2] - own[2]).abs() < 0.6) && (other.rect[0] - block.rect[0]).abs() < first.size * 0.5;
-            ends && edges(&rows, first.size) == Align::Justify
-        };
-        let own = edges(&rows, first.size);
-        // One full row doesn't tell, but the paragraphs around it do.
-        let as_others = own == Align::Left && rows.len() == 2 && paragraph.blocks.iter().any(justified);
-        Some(if as_others { Align::Justify } else { own })
+        let stretched = || Layout::of(block, lines, crop).is_some_and(|layout| layout.stretched(block, lines, crop));
+        Some(match edges(&rows, first.size) {
+            Align::Left if stretched() => Align::Justify,
+            own => own,
+        })
     };
     let line_spacing =
         (rows.len() > 1).then(|| source_row_step(block, lines, 0.0) / first.size).filter(|times| times.is_finite() && (0.5..=5.0).contains(times));
-    Some(ParagraphPaint { align, line_spacing })
+    Some(ParagraphPaint { align, line_spacing, spacing: None })
 }
 
 /// The alignment that the edges of `rows`, of letters of `size`, tell.
@@ -566,7 +589,7 @@ pub fn paints(doc: &Document, place: Place<'_>, paint: &TextPaint) -> Result<(bo
         return Ok((true, notes));
     }
     let own = paint.paragraph.filter(|_| place.is_whole() && !block.invisible).zip(set_out(doc, place.page, &paragraph));
-    Ok((own.is_some_and(|(wanted, own)| !arrangement(wanted, own, false).is_default()), notes))
+    Ok((own.is_some_and(|(wanted, own)| !arrangement((wanted, paint.picked), own).is_default()), notes))
 }
 
 /// Gives the letters at `place` the format `paint`, and their paragraph how it is set when all of it is painted and `paint`
@@ -582,7 +605,6 @@ pub fn paint_text(doc: &mut Document, place: Place<'_>, paint: &TextPaint, base:
         note(&mut out.notes, FormatNote::FontKept);
     }
     let (ahead, count) = (paragraph.blocks.iter().take(at).map(|b| letters(&b.editor_text)).sum(), letters(draft));
-    let widths = style.ranges.iter().any(|r| !(RangeStyle { color: None, underline: None, strike: None, ..r.clone() }).is_plain());
     if draft != block.editor_text || style != *base {
         let edit = rewrite_block(doc, page, at, Some(draft), &style)?;
         take(&mut out, edit);
@@ -590,7 +612,7 @@ pub fn paint_text(doc: &mut Document, place: Place<'_>, paint: &TextPaint, base:
         // Its letters would come out over the scan.
         return Ok(out);
     }
-    match paint.paragraph.filter(|_| place.is_whole()).map(|wanted| arrange(doc, page, (ahead, count), (wanted, widths))) {
+    match paint.paragraph.filter(|_| place.is_whole()).map(|wanted| arrange(doc, page, (ahead, count), (wanted, paint.picked))) {
         Some(Some(arranged)) => out.changed |= arranged,
         Some(None) => note(&mut out.notes, FormatNote::ParagraphKept),
         None => {}
@@ -616,7 +638,7 @@ pub fn added_paint(doc: &Document, page: usize, text: &AddedText) -> TextPaint {
         bold: styled.then_some(text.bold),
         italic: styled.then_some(text.italic),
         char_spacing: Some(text.char_spacing),
-        paragraph: Some(ParagraphPaint { align: Some(text.align), line_spacing: None }),
+        paragraph: Some(ParagraphPaint { align: Some(text.align), ..ParagraphPaint::default() }),
         ..TextPaint::default()
     }
 }
@@ -697,11 +719,10 @@ fn whole_style(block: &TextBlock, lines: &[TextLine], paint: &TextPaint, base: B
     }
 }
 
-/// What to ask for so that a paragraph set as `own` is set as `wanted`. Rows that were filled again (`refilled`) are not
-/// justified any more.
-fn arrangement(wanted: ParagraphPaint, own: ParagraphPaint, refilled: bool) -> BlockStyle {
+/// What to ask for so that a paragraph set as `own` is set as `wanted`, which was `picked` or else taken from other text.
+fn arrangement((wanted, picked): (ParagraphPaint, bool), own: ParagraphPaint) -> BlockStyle {
     let align = wanted.align.filter(|align| match (*align, own.align) {
-        (Align::Justify, Some(Align::Justify)) => refilled,
+        (wanted, own) if picked => own != Some(wanted),
         // A row alone starts where it stands, and may be of a paragraph that would be justified.
         (Align::Left, None) => false,
         (Align::Left, Some(Align::Justify)) => wanted.line_spacing.is_some(),
@@ -709,12 +730,12 @@ fn arrangement(wanted: ParagraphPaint, own: ParagraphPaint, refilled: bool) -> B
     });
     let near = |a: f64, b: f64| (a - b).abs() < 0.03;
     let line_spacing = wanted.line_spacing.filter(|wanted| own.line_spacing.is_some_and(|own| !near(*wanted, own)));
-    BlockStyle { align, line_spacing, ..BlockStyle::default() }
+    BlockStyle { align, line_spacing, paragraph_spacing: wanted.spacing, ..BlockStyle::default() }
 }
 
 /// Sets the paragraph of `page` that has letter `ahead` of it and the `count - 1` after that as `wanted`. Whether that changed
 /// it; `None` when it can't be, and the page is as it was.
-fn arrange(doc: &mut Document, page: usize, (ahead, count): (usize, usize), (wanted, refilled): (ParagraphPaint, bool)) -> Option<bool> {
+fn arrange(doc: &mut Document, page: usize, (ahead, count): (usize, usize), wanted: (ParagraphPaint, bool)) -> Option<bool> {
     let blocks = text_blocks(doc, page).ok()?;
     let mut before = 0;
     let found = blocks.iter().position(|block| {
@@ -725,7 +746,7 @@ fn arrange(doc: &mut Document, page: usize, (ahead, count): (usize, usize), (wan
     let at = found.filter(|at| blocks.get(*at).is_some_and(|block| letters(&block.editor_text) >= count))?;
     let paragraph = Paragraph::read(doc, page, at).ok()?;
     let block = paragraph.block()?;
-    let style = arrangement(wanted, set_out(doc, page, &paragraph)?, refilled);
+    let style = arrangement(wanted, set_out(doc, page, &paragraph)?);
     if style.is_default() {
         return Some(false);
     }
@@ -776,7 +797,7 @@ impl Plain {
             strike: Some(false),
             char_spacing: Some(0.0),
             scale: Some(100.0),
-            paragraph: None,
+            ..TextPaint::default()
         };
         Plain { goal, cjk: cjk_family, other: other_family }
     }

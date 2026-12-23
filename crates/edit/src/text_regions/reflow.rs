@@ -28,13 +28,13 @@ pub(super) fn height(above: f64, below: f64) -> f64 {
 }
 
 /// Whether `c` is as wide as it is high, as Chinese, Japanese and Korean letters are.
-fn wide(c: char) -> bool {
+pub(in crate::text) fn is_wide(c: char) -> bool {
     matches!(u32::from(c), 0x1100..=0x11FF | 0x2E80..=0xD7FF | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFF60 | 0x20000..)
 }
 
 /// How much of a word stands at the end of a row on its own, by the room its letters take: a wide one counts as two.
 fn share(piece: &str, word: &str) -> f64 {
-    let room = |text: &str| text.chars().map(|c| if wide(c) { 2.0 } else { 1.0 }).sum::<f64>();
+    let room = |text: &str| text.chars().map(|c| if is_wide(c) { 2.0 } else { 1.0 }).sum::<f64>();
     room(piece) / room(word).max(1.0)
 }
 
@@ -58,12 +58,16 @@ pub(super) fn spread(row: &[char], free: f64, size: impl Fn(usize) -> f64) -> Ve
     let inked = |c: &char| !c.is_whitespace();
     let (Some(first), Some(last)) = (row.iter().position(inked), row.iter().rposition(inked)) else { return out };
     let mark = |c: char| matches!(u32::from(c), 0x3099 | 0x309A | 0xFE00..=0xFE0F);
+    if free.abs() < 1e-3 * row.len() as f64 {
+        // What numbers in the page are rounded to.
+        return out;
+    }
     let (mut spaces, mut letters) = (Vec::new(), Vec::new());
     for (i, pair) in row.windows(2).enumerate().take(last).skip(first) {
         let &[a, b] = pair else { continue };
         if a.is_whitespace() {
             spaces.push(i);
-        } else if !b.is_whitespace() && !mark(b) && (wide(a) || wide(b)) {
+        } else if !b.is_whitespace() && !mark(b) && (is_wide(a) || is_wide(b)) {
             letters.push(i);
         }
     }
@@ -140,7 +144,7 @@ impl Layout {
             // A row alone grows as far as the page's margin.
             right = right.max(crop[2] - 36.0);
         }
-        let wraps = (0..rows.len())
+        let wraps: Vec<Option<usize>> = (0..rows.len())
             .map(|r| {
                 let (above, below) = (r.checked_sub(1)?, rows.get(r)?.first()?);
                 if below.soft_break || below.hard_break {
@@ -176,7 +180,8 @@ impl Layout {
             .filter(|v| *v > 0.0)
             .fold(f64::INFINITY, f64::min);
         let spacing = if spacing.is_finite() { spacing } else { 1.2 };
-        let narrow = centre.map_or(right - left.iter().copied().fold(f64::MAX, f64::min), |(_, widest)| widest) < LEAST_COLUMN * size;
+        let narrow = centre.map_or(right - left.iter().copied().fold(f64::MAX, f64::min), |(_, widest)| widest)
+            < LEAST_COLUMN * sizes.iter().copied().fold(size, f64::max);
         // The rows with another after them that goes on, by where they end, and where those start.
         let goes_on = |r: &usize| wraps.get(*r).is_some_and(Option::is_some);
         let ends: Vec<f64> = (1..rows.len()).filter(goes_on).filter_map(|r| extents.get(r - 1)).map(|e| e.1).collect();
@@ -192,6 +197,9 @@ impl Layout {
             (ends.len() > 1).then(|| apart(&ends) < even_within(size) && apart(&starts) < 0.5 * size)
         };
         let full = ends.first().copied();
+        // Rows that reach the edge say where it is better than the numbers beside them.
+        let last = ends.iter().copied().fold(f64::MIN, f64::max);
+        let right = if even == Some(true) && (right - last).abs() < even_within(size) { last } else { right };
         Some(Layout { wraps, left, right, centre, baselines, sizes, spacing, even, full, narrow })
     }
 
@@ -223,6 +231,11 @@ impl Layout {
     /// Where the rows may end.
     pub(super) fn right(&self) -> f64 {
         self.right
+    }
+
+    /// The layout with rows that may end at `right`.
+    pub(super) fn ending_at(self, right: f64) -> Layout {
+        Layout { right, ..self }
     }
 
     /// The line breaks of `draft`, which the paragraph's text became, that only go on to the next row: by their index among
@@ -288,9 +301,9 @@ impl Layout {
 /// the text. `/PCSoft` (`soft`) is a wrap and rejoins when the box widens, with `/N` the exact number of
 /// separator characters it consumed (0 for a Chinese, Japanese or Thai word split), so a rejoin restores
 /// what was actually there instead of guessing a single space (#2529). `/W` is the width the row could
-/// have had, in ems of its first letters: the letters of all rows may end short of it. Neither is a paragraph
-/// region, so the lines stay in one scope.
-pub(in crate::text) fn row_break_marker(soft: Option<usize>, width: f64) -> [Op; 2] {
+/// have had, in ems of its first letters: the letters of all rows may end short of it. `/J` says that the rows of the
+/// paragraph are stretched to end at one edge (`stretched`). Neither is a paragraph region, so the lines stay in one scope.
+pub(in crate::text) fn row_break_marker(soft: Option<usize>, width: f64, stretched: bool) -> [Op; 2] {
     let mut properties = Dict::new();
     if let Some(gap) = soft {
         properties.set(b"N".to_vec(), Object::Int(i64::try_from(gap).unwrap_or(i64::MAX)));

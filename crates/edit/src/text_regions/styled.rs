@@ -1765,6 +1765,8 @@ struct DraftRows<'a> {
     layout: Option<&'a Layout>,
     /// The rows that the text goes on after are to reach the edge.
     stretched: bool,
+    /// They do.
+    even: bool,
     /// How many of `lines` are the page's.
     source_count: usize,
     metrics: &'a std::collections::BTreeMap<String, Metrics>,
@@ -1800,14 +1802,15 @@ struct Arranged {
 
 impl DraftRows<'_> {
     fn arrange(&self, chars: Vec<StyledChar>, decor: &[Decor]) -> Result<Arranged, EditError> {
-        let Self { block, style, width, layout, stretched, .. } = *self;
-        // Rows that only go on from one another are filled again when letters of them get wider or narrower, and those that
-        // reach the edge when others come.
+        let Self { block, style, width, layout, stretched, even, .. } = *self;
+        // Rows that only go on from one another are filled again when letters of them get wider or narrower. Those that reach the
+        // edge are when it moves, or when they are to and have other letters.
         let wraps = layout.map(|layout| layout.wraps_in(block, self.draft)).unwrap_or_default();
         let draft_lines = reflow::split(&chars);
         let same = untouched_rows(block, self.draft, &draft_lines);
-        let refills = changes_widths(style) || stretched && self.draft != block.editor_text;
-        let refills = refills && style.width.is_none() && style.line_spacing.is_none() && style.paragraph_spacing.is_none();
+        let asked = style.align == Some(crate::added::Align::Justify) && self.draft != block.editor_text;
+        let refills = (changes_widths(style) || asked) && style.width.is_none() || even && style.width.is_some();
+        let refills = refills && style.line_spacing.is_none() && style.paragraph_spacing.is_none();
         let flow = layout.filter(|_| refills).map(|layout| {
             let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
             Reflow::new(layout, &row_sources(block, self.draft, &draft_lines, &starts))
@@ -1842,11 +1845,11 @@ impl DraftRows<'_> {
         let Wrapped { rows, ranges, lines, soft, explicit, .. } = wrapped;
         // Where nothing tells which breaks end a paragraph, only the last row does.
         let told = soft.iter().any(Option::is_some);
-        let edge = layout.filter(|_| style.width.is_none()).map_or(block.rect[0] + width, Layout::right);
+        let edge = layout.filter(|_| style.width.is_none() || even).map_or(block.rect[0] + width, Layout::right);
         let goes_on = |r: usize| soft.get(r + 1).is_some_and(|soft| soft.is_some() || !told);
         let edges = (0..rows.len()).map(|r| (stretched && goes_on(r) && kept.get(r).copied().flatten().is_none()).then_some(edge)).collect();
         let decor = decor::bridged(decor, &from);
-        Ok(Arranged { rows, ranges, lines, soft, explicit, room, decor, space_styles, placed, centre, kept, edges, stretched })
+        Ok(Arranged { rows, ranges, lines, soft, explicit, room, decor, space_styles, placed, centre, kept, edges, stretched: stretched || even })
     }
 
     /// Which lines of the draft have letters of other widths than the page's rows, by what is in them or how it is set.
@@ -2486,11 +2489,15 @@ pub(crate) fn rewrite_styled_block(
     let p = page_dict(doc, page)?;
     let crop = p.crop(doc);
     let layout = Layout::of(block, lines, crop).filter(|_| !block.invisible);
-    // Rows that reach the edge do so again when they are written with other letters, or in another width.
-    let fills = draft != block.editor_text || style.width.is_some() || changes_widths(style);
-    let own = style.align.is_none() && fills && !draft.chars().any(crate::bidi::is_rtl);
-    let stretched = style.align == Some(crate::added::Align::Justify)
-        || own && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
+    // Rows that reach the edge do so again when they are filled anew, with other letters or in another width.
+    let fills = style.width.is_some() || changes_widths(style);
+    let own = style.align.is_none() && !draft.chars().any(crate::bidi::is_rtl);
+    let even = own && layout.as_ref().is_some_and(|layout| layout.stretched(block, lines, crop));
+    let stretched = style.align == Some(crate::added::Align::Justify) || even && fills;
+    let layout = match (style.width, layout) {
+        (Some(_), Some(layout)) if even => Some(layout.ending_at(block.rect[0] + paragraph_geometry(doc, &p, block, style)?.2)),
+        (_, layout) => layout,
+    };
     let mut res = p.dict.get(b"Resources").and_then(|resource| doc.resolve(resource).as_dict().cloned()).unwrap_or_default();
     let lent = Lent::to(doc, &mut res, &ranges, draft)?;
     let mut styled = apply_range_styles(first, lines, sources, &ranges, (draft, &lent), style);
@@ -2614,6 +2621,7 @@ pub(crate) fn rewrite_styled_block(
         width,
         layout: layout.as_ref(),
         stretched,
+        even,
         source_count,
         metrics: &metrics,
         measure: &measure,
@@ -2637,6 +2645,13 @@ pub(crate) fn rewrite_styled_block(
     let at = if split { start } else { o.bt_op };
     validate_contextual_rows(rows, &kept)?;
     let measured: Vec<_> = rows.iter().map(|row| measure_by(&natural, row)).collect::<Result<_, _>>()?;
+    // To the last letter of each row that is to reach the edge.
+    let to_last = |row: &[StyledChar]| {
+        let end = row.iter().rposition(|c| !c.0.is_whitespace()).map_or(0, |last| last + 1);
+        measure_by(&natural, row.get(..end).unwrap_or_default())
+    };
+    let inked = rows.iter().zip(edges).map(|(row, edge)| if edge.is_some() { to_last(row) } else { Ok(0.0) });
+    let inked: Vec<f64> = inked.collect::<Result<_, _>>()?;
     let shaped = prepare_shaped_rows(doc, &fonts, &thai, rows, &kept, |item| advance_by(&natural, item))?;
     let ShapedRows { runs: shaped_runs, advances: segment_advances, char_advances } = shaped;
     let glyph_resources = embed_shaped_resources(doc, &mut fonts, &shaped_runs)?;
@@ -2715,8 +2730,7 @@ pub(crate) fn rewrite_styled_block(
         };
         let apart = match edges.get(row_index).copied().flatten() {
             Some(edge) => {
-                let inked = row.iter().rposition(|c| !c.0.is_whitespace()).map_or(0, |last| last + 1);
-                let free = edge - x - measure_by(&natural, row.get(..inked).unwrap_or_default())?;
+                let free = edge - x - inked.get(row_index).copied().unwrap_or(0.0);
                 spread(&row.iter().map(|c| c.0).collect::<Vec<_>>(), free, |i| row.get(i).map_or(first.size, points))
             }
             None => vec![0.0; row.len()],
@@ -2785,12 +2799,12 @@ pub(crate) fn rewrite_styled_block(
                 segment_width = drawing.draw(&mut block_ops, &mut state)? * state.scale * source.origin.k;
             } else {
                 // Each word of a scan is fitted to its own box, and a space between two runs is neither's.
-                let apart = block.invisible || string.trim().is_empty();
-                if apart || object.blank {
+                let alone = block.invisible || string.trim().is_empty();
+                if alone || object.blank {
                     object.close(&mut block_ops);
                 }
                 object.go_on(&mut block_ops, &state, (drawn_from, run_ctm));
-                object.blank = apart;
+                object.blank = alone;
                 block_ops.push(Op::new("Tm", tm.iter().map(|v| n(*v)).collect()));
                 let space = spaces.borrow().get(&item.2).copied().unwrap_or_else(|| source_space(doc, &fonts, m));
                 block_ops.extend(set_apart(m, (&string, &apart), size_of(source, item.1), space, (state.char_spacing, state.word_spacing))?);

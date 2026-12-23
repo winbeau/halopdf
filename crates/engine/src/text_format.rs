@@ -4,8 +4,8 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use halopdf_edit::{AddedText, FormatNote, TextPaint};
-use halopdf_render::{RenderConfig, RenderedPage};
+use halopdf_edit::{AddedText, BlockStyle, FormatNote, ParagraphForm, TextBlock, TextLine, TextPaint};
+use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage, Tile};
 
 use crate::document::EditNotice;
 use crate::edit::EditCtx;
@@ -52,6 +52,48 @@ pub struct FormatPreview {
     cos: halopdf_cos::Document,
     config: RenderConfig,
     page: usize,
+    info: PageInfo,
+}
+
+/// What of a page a picture shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PictureOf {
+    /// These letters of a paragraph, and what stands beside them in their row.
+    Letters(TextPlace),
+    /// A paragraph, from its first row on.
+    Paragraph(TextPlace),
+    /// A box of the page (user space).
+    Area([f64; 4]),
+}
+
+/// How many of the text's letters come before byte `at` of `text`: rows and spaces come and go as it is filled again.
+fn letters_before(text: &str, at: usize) -> usize {
+    text.char_indices().take_while(|(i, _)| *i < at).filter(|(_, c)| !c.is_whitespace()).count()
+}
+
+/// The box of the letters from the `from`th to before the `to`th of a paragraph, as far as they are in the row of the first
+/// one, and the box of that row.
+fn letters_box(block: &TextBlock, lines: &[TextLine], from: usize, to: usize) -> Option<([f64; 4], [f64; 4])> {
+    let union = |a: [f64; 4], b: [f64; 4]| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])];
+    let text = &block.editor_text;
+    let inked: Vec<usize> = text.char_indices().filter(|(_, c)| !c.is_whitespace()).map(|(at, _)| at).collect();
+    let start = *inked.get(from).or(inked.last())?;
+    let end = *inked.get(to.saturating_sub(1).max(from)).or(inked.last())?;
+    let run = |at: usize| block.spans.iter().find(|(range, _)| range.contains(&at)).and_then(|(range, line)| Some((range, *line, lines.get(*line)?)));
+    // A run's letters taken as wide as one another: near enough to look at.
+    let x = |at: usize| {
+        let (range, _, line) = run(at)?;
+        let own = text.get(range.clone())?;
+        let share = own.char_indices().take_while(|(i, _)| range.start + i < at).count() as f64 / own.chars().count().max(1) as f64;
+        Some(line.rect[0] + share * (line.rect[2] - line.rect[0]))
+    };
+    let (_, first, _) = run(start)?;
+    let row = block.rows.iter().find(|row| row.contains(&first))?;
+    let whole = row.iter().filter_map(|i| lines.get(*i)).map(|line| line.rect).reduce(union)?;
+    let last = run(end).filter(|(_, line, _)| row.contains(line));
+    let right = last.and_then(|(_, _, line)| Some(x(end)? + line.size)).map_or(whole[2], |x| x.min(whole[2]));
+    let left = x(start)?;
+    Some(([left, whole[1], right.max(left), whole[3]], whole))
 }
 
 impl FormatPreview {
@@ -70,6 +112,104 @@ impl FormatPreview {
             crate::text_preview::render_one(&Arc::new(bytes), &self.config, self.page, scale)
         })?
     }
+
+    /// The page with nothing on it, to show text that isn't on any yet.
+    pub fn blank(mut self) -> Self {
+        if let Some(page) = halopdf_model::pages(&self.cos).get(self.page) {
+            let object = page.obj;
+            // A page that can't be changed shows what it has.
+            let _ = self.cos.update_dict(object, |page| {
+                page.remove(b"Contents");
+                page.remove(b"Annots");
+            });
+        }
+        self
+    }
+
+    /// What `of` shows once `edits` are made one after another, in a pane of `pane` points on screen, each `density` pixels
+    /// wide. Slow: for a background thread.
+    pub fn picture(mut self, edits: &[Edit], of: &PictureOf, pane: [f32; 2], density: f32) -> Result<RenderedPage, String> {
+        guard(move || {
+            // Its own size is shown before the change, so that larger letters look larger.
+            let size = self.letter_size(of);
+            for edit in edits {
+                let mut cx = EditCtx::new(None, 0);
+                cx.over_scan = self.cover(edit);
+                run_checked_edit(&mut self.cos, edit, &mut cx).map_err(|e| e.to_string())?;
+            }
+            let (area, scale) = self.area(of, size, pane.map(f64::from)).ok_or("nothing to show")?;
+            let bytes = halopdf_cos::write_incremental(&self.cos, &halopdf_cos::SaveOptions::default()).map_err(|e| e.to_string())?;
+            let pixels = scale * f64::from(density);
+            let side = |from: f64, long: f64, most: f32| {
+                let most = f64::from(most) * pixels;
+                let long = (long * pixels).min(most).max(1.0);
+                ((from * pixels).clamp(0.0, (most - long).max(0.0)).round() as u32, long.round().max(1.0) as u32)
+            };
+            let ((x, w), (y, h)) = (side(area[0], area[2], self.info.width), side(area[1], area[3], self.info.height));
+            let request = RenderRequest { page: self.page, scale: pixels as f32, tile: Some(Tile { x, y, w, h }), ..Default::default() };
+            let out = PageRenderer::new(Arc::new(bytes), self.config.clone()).render(request);
+            out.error.clone().map_or(Ok(out), Err)
+        })?
+    }
+
+    /// What covers the scan under text that `edit` changes.
+    fn cover(&self, edit: &Edit) -> BlockStyle {
+        let place = match edit {
+            Edit::PaintText { place, .. } => place,
+            _ => return BlockStyle::default(),
+        };
+        let blocks = halopdf_edit::text_blocks(&self.cos, self.page).unwrap_or_default();
+        let sampled = blocks.get(place.block).and_then(|block| crate::scan_colours::sample(&self.cos, &self.info, self.page, block));
+        sampled.map_or_else(BlockStyle::default, |(paper, ink)| BlockStyle { cover: Some(paper), color: Some(ink), ..BlockStyle::default() })
+    }
+
+    /// The size of the letters that `of` shows.
+    fn letter_size(&self, of: &PictureOf) -> f64 {
+        match of {
+            PictureOf::Letters(place) | PictureOf::Paragraph(place) => {
+                halopdf_edit::text_blocks(&self.cos, self.page).ok().and_then(|blocks| Some(blocks.get(place.block)?.size)).unwrap_or(12.0)
+            }
+            PictureOf::Area(area) => area[3] - area[1],
+        }
+    }
+
+    /// The part of the page that `of` shows (left, top, width and height as displayed), and how many points on screen one of
+    /// its points is.
+    fn area(&self, of: &PictureOf, size: f64, [wide, high]: [f64; 2]) -> Option<([f64; 4], f64)> {
+        let shown = |r: [f64; 4]| {
+            let ([ax, ay], [bx, by]) = (self.info.user_to_view_f64(r[0], r[1]), self.info.user_to_view_f64(r[2], r[3]));
+            [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)]
+        };
+        // In the middle of the pane, or from its start on where there is no room for all.
+        let around = |(from, to): (f64, f64), long: f64| if to - from > long { from - 0.04 * long } else { (from + to - long) / 2.0 };
+        match of {
+            PictureOf::Letters(place) => {
+                let blocks = halopdf_edit::text_blocks(&self.cos, self.page).ok()?;
+                let lines = halopdf_edit::text_lines(&self.cos, self.page).ok()?;
+                let block = blocks.get(place.block)?;
+                let (from, to) = (letters_before(&place.text, place.range.start), letters_before(&place.text, place.range.end));
+                let (own, row) = letters_box(block, &lines, from, to)?;
+                let (own, row) = (shown(own), shown(row));
+                // Letters of a usual size as large as in a headline.
+                let scale = (22.0 / size.max(1.0)).clamp(0.8, 2.4).min(high / (row[3] - row[1]).max(1.0) * 0.9);
+                let (w, h) = (wide / scale, high / scale);
+                Some(([around((own[0], own[2]), w), around((row[1], row[3]), h), w, h], scale))
+            }
+            PictureOf::Paragraph(place) => {
+                let blocks = halopdf_edit::text_blocks(&self.cos, self.page).ok()?;
+                let own = shown(blocks.get(place.block)?.rect);
+                let scale = (0.94 * wide / (own[2] - own[0]).max(1.0)).clamp(0.3, 1.4);
+                let (w, h) = (wide / scale, high / scale);
+                Some(([around((own[0], own[2]), w), around((own[1], own[3]), h), w, h], scale))
+            }
+            PictureOf::Area(area) => {
+                let own = shown(*area);
+                let scale = (0.9 * high / (own[3] - own[1]).max(1.0)).min(0.94 * wide / (own[2] - own[0]).max(1.0)).clamp(0.3, 2.0);
+                let (w, h) = (wide / scale, high / scale);
+                Some(([around((own[0], own[2]), w), around((own[1], own[3]), h), w, h], scale))
+            }
+        }
+    }
 }
 
 impl Document {
@@ -78,6 +218,12 @@ impl Document {
     pub fn text_paint(&self, place: &TextPlace) -> Option<TextPaint> {
         let editor = self.editor.as_ref()?;
         guard(|| halopdf_edit::text_paint(&editor.cos, place.as_edit()).ok()).ok().flatten()
+    }
+
+    /// How paragraph `block` of `page` is set.
+    pub fn paragraph_form(&self, page: usize, block: usize) -> Option<ParagraphForm> {
+        let editor = self.editor.as_ref()?;
+        guard(|| halopdf_edit::paragraph_form(&editor.cos, page, block).ok()).ok().flatten()
     }
 
     /// The format of added text `text` of `page`, to give to others.
@@ -95,7 +241,8 @@ impl Document {
     /// `page` as it is now, for what a change of format would make of it.
     pub fn format_preview(&self, page: usize) -> Option<FormatPreview> {
         let editor = self.editor.as_ref()?;
-        Some(FormatPreview { cos: editor.cos.clone(), config: self.config.clone(), page })
+        let info = self.info.pages.get(page)?.clone();
+        Some(FormatPreview { cos: editor.cos.clone(), config: self.config.clone(), page, info })
     }
 }
 

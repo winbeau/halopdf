@@ -28,8 +28,8 @@ mod session;
 pub use fallback::strip_subset_tag;
 pub use format::TextFormat;
 use regions::{
-    Layout, NewLetters, alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, prepare_letters, rewrite_changed_words,
-    rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
+    Layout, NewLetters, alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, is_wide, prepare_letters,
+    rewrite_changed_words, rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
 };
 pub use session::TextSession;
 
@@ -83,8 +83,8 @@ pub(crate) use lines::{
 pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_lines_with_blank_clips, text_lines};
 use lines::{page_dict, word_lines};
 pub use restyle::{
-    FontSource, FormatNote, LetterFonts, ParagraphPaint, Place, Reformatted, TextPaint, added_paint, clear_format, clears, paint_text, painted_added,
-    paints, text_paint,
+    FontSource, FormatNote, LetterFonts, ParagraphForm, ParagraphPaint, Place, Reformatted, TextPaint, added_paint, clear_format, clears, paint_text,
+    painted_added, paints, paragraph_form, text_paint,
 };
 use restyle::{Given, Lent};
 pub use rewrite::{LineEdit, replace_line, rewrite_block};

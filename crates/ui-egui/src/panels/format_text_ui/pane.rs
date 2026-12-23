@@ -33,14 +33,16 @@ struct Row {
 fn rows(target: &Target, format: &Format) -> Vec<Row> {
     let characters = Row {
         name: tl!("Character spacing"),
-        value: target.extras().map_or(format.text.char_spacing, |extras| Some(extras.char_spacing)),
+        value: format.text.char_spacing,
         unit: Some(UnitKind::Points),
         range: CHAR_SPACING_RANGE,
         step: 0.5,
         automatic: false,
         pick: Pick::CharSpacing,
     };
-    let Some(extras) = target.extras() else { return vec![characters] };
+    if target.extras().is_none() {
+        return vec![characters];
+    }
     vec![
         Row {
             name: tl!("Line spacing"),
@@ -62,7 +64,7 @@ fn rows(target: &Target, format: &Format) -> Vec<Row> {
         },
         Row {
             name: tl!("Horizontal scale"),
-            value: Some(extras.scale),
+            value: format.text.scale,
             unit: Some(UnitKind::Percent),
             range: SCALE_RANGE,
             step: 5.0,

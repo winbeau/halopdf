@@ -409,7 +409,7 @@ impl HaloPdfApp {
                     && let Some(mut ed) = self.views.get(index).and_then(|v| v.session.line_editor.clone()).filter(|ed| ed.page == page)
                 {
                     if self.give_font(&mut ed, bytes, &name) {
-                        self.apply_line_format(ctx, index, ed);
+                        self.format_open_text(ctx, index, ed);
                     }
                     return;
                 }
@@ -868,11 +868,12 @@ impl HaloPdfApp {
     /// Gives the letters of the open paragraph `ed` that are to change the font file `bytes`, called `name`, as far as it has
     /// them. One that has none of them says so, and `false`.
     pub(crate) fn give_font(&mut self, ed: &mut crate::edit_text_ui::LineEditor, bytes: Arc<Vec<u8>>, name: &str) -> bool {
-        if !ed.takes_any_of(&bytes) {
+        // At a caret it is for letters that aren't there yet.
+        if !ed.at_caret() && !ed.takes_any_of(&bytes) {
             self.notify_fmt("{font} has none of these letters, so nothing was changed.", &[("font", name)]);
             return false;
         }
-        ed.choose_font_file(bytes);
+        ed.choose_font_file(bytes, name);
         true
     }
 

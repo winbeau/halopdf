@@ -303,6 +303,7 @@ impl Edit {
             Edit::SetDocumentScript { script: None, .. } => Label::of("Delete document JavaScript"),
             Edit::SetDocumentScript { .. } => Label::of("Edit document JavaScript"),
             Edit::EditTextLine { .. } | Edit::EditTextBlock { .. } | Edit::RedrawScannedText { .. } => Label::of("Edit text"),
+            Edit::PaintText { paint, .. } if paint.picked => Label::of("Format text"),
             Edit::PaintText { .. } => Label::of("Paste formatting"),
             Edit::ClearTextFormat { .. } => Label::of("Clear formatting"),
             Edit::PrepareText { .. } => Label::of("Prepare grouped text"),

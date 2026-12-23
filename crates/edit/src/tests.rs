@@ -14896,16 +14896,21 @@ fn ordinary_soft_wrap_counts_keep_their_spaces() {
     }
 }
 
+/// A paragraph of several styles is justified as any other (`stretched_rows` tests how). Letters that join can't be set apart
+/// yet, so that is refused instead of silently aligning them to the left.
 #[test]
-fn styled_existing_justification_is_refused_instead_of_silently_left_aligning() {
+fn styled_existing_justification_is_done_or_refused() {
     let mut doc = mixed_region_page();
-    let before = page_content_bytes(&doc, 0);
     let blocks = text::text_blocks(&doc, 0).unwrap();
     let style = text::BlockStyle { align: Some(added::Align::Justify), ..Default::default() };
-    let error = text::rewrite_block(&mut doc, 0, 1, Some(&blocks[1].editor_text), &style).unwrap_err();
-    assert!(error.to_string().contains("justification"));
+    text::rewrite_block(&mut doc, 0, 1, Some(&blocks[1].editor_text), &style).unwrap();
+    assert_eq!(text::text_blocks(&reopen(&doc), 0).unwrap()[1].text, blocks[1].text);
+
+    let mut doc = mixed_region_page();
+    let before = page_content_bytes(&doc, 0);
+    let error = text::rewrite_block(&mut doc, 0, 1, Some("\u{0627}\u{0628}\u{062a} abc\ndef"), &style).unwrap_err();
+    assert!(error.to_string().contains("justification"), "{error}");
     assert_eq!(page_content_bytes(&doc, 0), before);
-    assert_eq!(page_content_bytes(&reopen(&doc), 0), before);
 }
 
 /// Ungroup renames every kind of resource a content stream names, where the page already uses

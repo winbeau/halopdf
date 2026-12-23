@@ -13,8 +13,8 @@ use super::lines::{
 };
 use super::{
     Dict, Document, EditError, HashMap, HashSet, Layout, Matrix, Metrics, NewLetters, Object, Op, PdfString, RangeStyle, TextLine, TextSession,
-    alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, parse, prepare_letters, rewrite_changed_words,
-    rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
+    alignment_frame, changes_widths, emphasised, existing_gap, group_blocks, is_centred, is_wide, parse, prepare_letters,
+    rewrite_changed_words, rewrite_in_place, rewrite_styled_block, row_break_marker, row_sources, source_row_step, spaces_between,
 };
 
 /// What replacing a line did.
@@ -382,6 +382,8 @@ fn one_style(members: &[&TextLine]) -> bool {
 struct RewriteDispatch {
     upright: bool,
     use_styled_path: bool,
+    /// The styled path can write the text.
+    may_be_styled: bool,
 }
 
 /// Why part of a text written from right to left can't be formatted.
@@ -415,8 +417,10 @@ fn choose_rewrite_path(
             || halopdf_fonts::source_shaping::required(draft)
             || !halopdf_fonts::embedding::matching_faces(&block.base_font).is_empty()
     });
-    // Rows of one style that aren't given are justified by the single-style path.
-    let justify = style.align == Some(crate::added::Align::Justify) && !text.is_some_and(|draft| draft.contains(row_break));
+    // Rows of one style with other words are justified by the single-style path, unless there are none to widen the spaces
+    // between.
+    let in_rows = |draft: &str| draft.contains(row_break) && (draft == block.editor_text || draft.chars().any(is_wide));
+    let justify = style.align == Some(crate::added::Align::Justify) && !text.is_some_and(in_rows);
     let split_font = !justify && split_font_completes(doc, fonts, first, text.unwrap_or(&block.editor_text));
     let has_multiple_runs = block.rows.iter().any(|row| row.len() > 1)
         || members.iter().any(|line| line.font != first.font || line.size != first.size || line.color != first.color);
@@ -426,11 +430,11 @@ fn choose_rewrite_path(
         || text.is_some_and(|draft| source_program_completes(doc, fonts, first, draft))
         || has_multiple_runs;
     let explicit_styled_text = !style.ranges.is_empty() || style.resource.is_some();
+    let may_be_styled = upright && !hebrew && !visual_indic;
     Ok(RewriteDispatch {
         upright,
-        use_styled_path: upright
-            && !hebrew
-            && !visual_indic
+        may_be_styled: may_be_styled && style.family.is_none() && style.bold.is_none(),
+        use_styled_path: may_be_styled
             && !(justify && !explicit_styled_text && one_style(members) && !halopdf_fonts::source_shaping::required(text.unwrap_or(&block.text)))
             && (explicit_styled_text || (source_requires_styled_path && style.family.is_none() && style.bold.is_none())),
     })
@@ -1389,7 +1393,12 @@ pub(crate) fn rewrite_block_from(
     }
     let mut res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let mut fonts_res = res.get(b"Font").map(|f| doc.resolve(f)).and_then(|f| f.as_dict().cloned()).unwrap_or_default();
-    let dispatch = choose_rewrite_path(doc, &fonts_res, &b, &members, first, text, style)?;
+    let mut dispatch = choose_rewrite_path(doc, &fonts_res, &b, &members, first, text, style)?;
+    let layout = Layout::of(&b, &lines, p.crop(doc));
+    if let Some(layout) = layout.as_ref().filter(|_| dispatch.may_be_styled && style.width.is_some() && style.align.is_none()) {
+        // Rows that reach the edge of the paragraph reach the new one, and the first stays set in.
+        dispatch.use_styled_path |= text.is_some() && !b.invisible && layout.stretched(&b, &lines, p.crop(doc));
+    }
     let shaped = halopdf_fonts::source_shaping::required(text.unwrap_or(&b.editor_text));
     if dispatch.use_styled_path && shaped && style.align == Some(crate::added::Align::Justify) {
         return Err(EditError::Invalid("justification of text whose letters join or stand over one another is not supported".into()));
@@ -1407,7 +1416,6 @@ pub(crate) fn rewrite_block_from(
     let drafted = text.unwrap_or(&b.editor_text);
     let ruled = decor::wanted(&b, drafted, style);
     let crop = p.crop(doc);
-    let layout = Layout::of(&b, &lines, crop);
     // Wider or narrower letters fill the rows again: a break that only goes on to the next one isn't part of the text.
     let refills = text.is_some() && style.width.is_none() && changes_widths(style);
     let running = layout.as_ref().filter(|_| refills).map(|layout| layout.running(&b, drafted));

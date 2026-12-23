@@ -108,7 +108,7 @@ fn recolour(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, which: Recol
         Recolour::Paragraph => {
             if let Some(Current { target: Target::Paragraph(mut ed), .. }) = current(app).filter(|now| now.view == view) {
                 ed.choose_color(rgb);
-                app.apply_line_format(ctx, view, *ed);
+                app.format_open_text(ctx, view, *ed);
             }
         }
         Recolour::Draft => {
@@ -190,13 +190,25 @@ impl Target {
         }
     }
 
+    /// Why the letters picked, or those typed next, can't have a format of their own.
+    fn letters_stay(&self) -> Option<&'static str> {
+        let Target::Paragraph(ed) = self else { return None };
+        if ed.at_caret() && ed.over_scan() {
+            return Some(tl!("What you type on a scan looks like the scan. Select text to change its format."));
+        }
+        let some = ed.at_caret() || part_of(ed).is_some();
+        (some && ed.only_as_a_whole()).then(|| tl!("Text that is turned or runs from right to left has one format. Select all of it to change that."))
+    }
+
     /// The text being typed in, for the alignment and script buttons; none for text that is not open.
     fn paragraphs(&self) -> Option<Paragraphs<'_>> {
         match self {
-            Target::Paragraph(ed) => Some(Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false }),
+            Target::Paragraph(ed) => {
+                Some(Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false, one: ed.is_one_paragraph() })
+            }
             Target::Draft(draft) => {
                 let selection = draft.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&draft.text, s));
-                Some(Paragraphs { text: &draft.text, selection, tidy: true })
+                Some(Paragraphs { text: &draft.text, selection, tidy: true, one: false })
             }
             Target::Added { .. } | Target::Armed(_) => None,
         }
@@ -279,12 +291,14 @@ pub(crate) struct Paragraphs<'a> {
     /// own. An edited paragraph's alignment is only guessed from where its rows sit: its rows keep
     /// every alignment set.
     pub tidy: bool,
+    /// All of the text is one paragraph, which is aligned as a whole whatever of it is selected.
+    pub one: bool,
 }
 
 impl Paragraphs<'_> {
     /// The paragraphs a selection touches, or `None` with nothing selected.
     fn selected(&self) -> Option<std::ops::RangeInclusive<usize>> {
-        self.selection.clone().filter(|r| !r.is_empty()).map(|r| halopdf_engine::paragraph_align::selected(self.text, r))
+        self.selection.clone().filter(|r| !r.is_empty() && !self.one).map(|r| halopdf_engine::paragraph_align::selected(self.text, r))
     }
 
     /// The alignment the buttons show: the first selected paragraph's, or the box's.
@@ -369,7 +383,6 @@ fn engine_align(align: PanelAlign) -> TextAlign {
 /// the scale are what was picked. `sources` are the page's fonts.
 pub(crate) fn values(target: &Target, format: &Format, sources: &[(String, String)]) -> Values {
     let look = target.look();
-    let extras = target.extras();
     let mut character = CharacterValues::default();
     let shown_font = format.font.clone();
     character.family = shown_font.clone();
@@ -380,8 +393,8 @@ pub(crate) fn values(target: &Target, format: &Format, sources: &[(String, Strin
     character.underline = format.text.underline;
     character.strikethrough = format.text.strike;
     character.position = Some(format.script);
-    character.horizontal_scale = Some(extras.map_or(100.0, |e| e.scale as f32));
-    character.char_spacing = Some(extras.map_or(look.char_spacing, |e| e.char_spacing) as f32);
+    character.horizontal_scale = format.text.scale.map(|scale| scale as f32);
+    character.char_spacing = format.text.char_spacing.map(|points| points as f32);
 
     let mut paragraph = ParagraphValues::default();
     paragraph.align = Some(panel_align(format.align));
@@ -415,6 +428,9 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)>
     let not_yet = tl!("This isn't available for the selected text yet");
     let mut out = Vec::new();
     let paragraphs = target.paragraphs();
+    if let Some(why) = target.letters_stay() {
+        out.extend(LETTERS.map(|control| (control, why)));
+    }
     // Strikethrough goes with it ([`ribbon`]): the two are drawn and told alike.
     out.extend(no_lines(target).map(|why| (FormatControl::Underline, why)));
     if target.extras().is_none() {
@@ -434,6 +450,20 @@ pub(crate) fn unsupported(target: &Target) -> Vec<(FormatControl, &'static str)>
     }
     out
 }
+
+/// The controls that are for letters.
+const LETTERS: [FormatControl; 10] = [
+    FormatControl::Font,
+    FormatControl::Size,
+    FormatControl::Color,
+    FormatControl::Bold,
+    FormatControl::Italic,
+    FormatControl::Underline,
+    FormatControl::Superscript,
+    FormatControl::Subscript,
+    FormatControl::HorizontalScale,
+    FormatControl::CharSpacing,
+];
 
 /// Why `target` can't be underlined or struck through.
 fn no_lines(target: &Target) -> Option<&'static str> {
@@ -741,7 +771,7 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
     match target {
         Target::Paragraph(mut ed) => {
             if apply_paragraph(app, &mut ed, &changes) {
-                app.apply_line_format(ctx, view, *ed);
+                app.format_open_text(ctx, view, *ed);
             }
         }
         Target::Draft(draft) => {
@@ -812,6 +842,12 @@ pub(crate) fn apply(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, targ
     }
 }
 
+/// What the font `resource` of `page` of the document shown is called.
+fn page_face(app: &HaloPdfApp, page: usize, resource: &str) -> Option<String> {
+    let (_, id) = app.active_ids()?;
+    app.session.get(id)?.text_editor_fonts(page).into_iter().find(|font| font.resource == resource).map(|font| font.face)
+}
+
 /// The open paragraph's changes applied to its editor; whether anything changed, so the caller
 /// applies the paragraph.
 fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&FormatTextChange]) -> bool {
@@ -821,8 +857,19 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
     let mut family = None;
     let mut style = None;
     for change in changes {
+        if ed.at_caret()
+            && let FormatTextChange::Character(CharacterChange::Position(position)) = change
+        {
+            ed.type_script(match position {
+                BaselinePosition::Superscript => Some(Script::Super),
+                BaselinePosition::Subscript => Some(Script::Sub),
+                _ => None,
+            });
+            changed = true;
+            continue;
+        }
         let special = {
-            let paragraphs = Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false };
+            let paragraphs = Paragraphs { text: &ed.text, selection: part_of(ed), tidy: false, one: ed.is_one_paragraph() };
             step(&mut ed.look, Some(&mut ed.extras), Some(&paragraphs), change)
         };
         match special {
@@ -837,7 +884,8 @@ fn apply_paragraph(app: &mut HaloPdfApp, ed: &mut LineEditor, changes: &[&Format
                     changed = true;
                 }
                 FontPick::Resource(resource) => {
-                    ed.font_resource = Some(resource);
+                    let name = page_face(app, ed.page, &resource);
+                    ed.choose_page_font(resource, name);
                     changed = true;
                 }
                 FontPick::Family(f) => {
@@ -975,7 +1023,7 @@ mod tests {
 
     #[test]
     fn a_paragraph_family_alignment_pick_follows_the_selection() {
-        let at = |text: &'static str, selection: Option<Range<usize>>, tidy| Paragraphs { text, selection, tidy };
+        let at = |text: &'static str, selection: Option<Range<usize>>, tidy| Paragraphs { text, selection, tidy, one: false };
         let fresh = || AddedText { align: TextAlign::Left, ..Default::default() };
 
         // A caret sets the box's alignment and clears the paragraphs' own.
