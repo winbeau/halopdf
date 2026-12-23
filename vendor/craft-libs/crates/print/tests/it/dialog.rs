@@ -628,7 +628,10 @@ fn a_document_print_dialog_that_scrolls_keeps_its_footer() {
         let (fixture, _) = document_dialog_in(Vec2::new(1100.0, 600.0), open);
         let dialog = fixture.by_role(craft_ui::contract::Role::DIALOG)[0].rect;
         assert!((dialog.height() - 540.0).abs() < 2.0, "as high as a dialog gets in the window: {dialog:?}");
-        let [menu, cancel, print] = ["PDF", "Cancel", "Print"].map(|text| painted(&fixture, text));
+        // The last text of that name: the dialog's title is "Print" too.
+        let last =
+            |text: &str| fixture.texts().iter().rfind(|run| run.text == text).unwrap_or_else(|| panic!("{text} is painted, open: {open:?}")).rect;
+        let [menu, cancel, print] = ["PDF", "Cancel", "Print"].map(last);
         assert!(dialog.contains_rect(menu) && dialog.contains_rect(cancel) && dialog.contains_rect(print), "{menu:?} {cancel:?} {print:?}");
         assert!(menu.right() < dialog.center().x && cancel.left().min(print.left()) > dialog.center().x, "{menu:?} {cancel:?} {print:?}");
     }
