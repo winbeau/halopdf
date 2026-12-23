@@ -192,9 +192,9 @@ fn what_no_update_deleted_is_shown() {
     again.update(&[], &[(7, 1)]);
     let text = String::from_utf8(pdf::stream("", "BT /F1 24 Tf 20 50 Td (Again) Tj ET")).unwrap();
     again.update(&[(7, text)], &[]);
-    // An attached PDF that isn't compressed: what its updates deleted is nothing of this file's.
+    // An attached PDF that isn't compressed: neither its objects nor what its updates deleted are this file's.
     let mut attached = File::new("[6 0 R 7 0 R]");
-    let mut inner = File::new("[6 0 R 7 0 R]");
+    let mut inner = File::new("[6 0 R]");
     inner.update(&[], &[(7, 1), (6, 1)]);
     attached.update(&[(15, String::from_utf8(pdf::stream("/Type /EmbeddedFile", &inner.bytes)).unwrap())], &[]);
     for (what, file, expected) in
