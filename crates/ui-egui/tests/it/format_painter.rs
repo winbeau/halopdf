@@ -407,7 +407,7 @@ fn lists_that_do_not_work_yet_are_not_offered() {
     for name in ["Bulleted list", "Numbered list", "Planned"] {
         assert!(h.query_by_label(name).is_none(), "{name}");
     }
-    key(&mut h, Modifiers::NONE, Key::Escape);
+    let mut h = harness();
     assert!(h.execute("edit.text"));
     h.run_steps(4);
     assert_eq!(h.state().quick_tool, QuickTool::AddText);

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use craft::keymap::{CommandRef, Platform};
+use craft::keymap::CommandRef;
 use craft::menu::Target;
 use craft::ui::contract::tooltip::with_chord;
 use craft::ui::runtime::inspect::{self, Element, Recorded};
@@ -151,7 +151,7 @@ fn every_button_of_the_ribbon_says_its_key() {
                 keyless.insert(command.key());
                 continue;
             };
-            let keys = with_chord("", &chord, Platform::of_egui(h.ctx.os())).trim().to_owned();
+            let keys = with_chord("", &chord, craft::ui::runtime::windows::os_of(&h.ctx)).trim().to_owned();
             h.hover_at(at);
             h.run_steps(40);
             let texts = h.query_all_by(|n| matches!(n.role(), Role::Tooltip | Role::Label)).filter_map(|n| n.accesskit_node().label());

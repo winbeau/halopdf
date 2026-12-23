@@ -340,7 +340,7 @@ impl Shown {
     /// The tooltip of a control called `name` that `key` does the same as: "Bold (⌘B)", as every command's says its key.
     fn tip(&self, ui: &Ui, name: &str, key: Option<FormatKey>) -> String {
         let chord = key.and_then(|key| self.keys.iter().find(|(own, _)| *own == key));
-        let os = craft::keymap::Platform::of_egui(ui.ctx().os());
+        let os = craft::ui::runtime::windows::os_of(ui.ctx());
         chord.map_or_else(|| name.to_owned(), |(_, chord)| craft::ui::contract::tooltip::with_chord(name, chord, os))
     }
 

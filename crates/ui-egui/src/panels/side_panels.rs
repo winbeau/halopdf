@@ -172,6 +172,8 @@ const PAGE_SHARE: f32 = 0.8;
 /// 46 before the other (the panel's own inset, and its scroll bar), so the Format text row has 186 points at 272, where
 /// the font size field is 50 wide and its value is cut off by the unit; 288 gives that field the 64 it needs.
 pub(crate) const TOOLS_WIDTH: f32 = 288.0;
+/// The narrowest the Tools pane can be dragged: what the longest row of the Edit a PDF pane takes.
+const TOOLS_LEAST: f32 = 232.0;
 /// How far past the Tools pane the floating toolbar starts. Production's quick bar stood 14 points into a narrow margin
 /// and was 46 points wide, so its page-side edge was 60 points into the page area (which starts 3 points past the pane,
 /// after the splitter); the rail is 52 points wide, so it starts 10 points past the pane to end just inside that edge
@@ -423,7 +425,9 @@ impl PanelSpecs<PanelId> for DockSpecs {
             }
             PanelId::Document => PanelSpec::new(self.document_title.clone()).canvas(),
             PanelId::Tools => {
-                let spec = PanelSpec::new(self.tools_title.clone()).command(command);
+                // Narrower, the pane would cut its buttons and fields off.
+                let limits = SizeLimits::at_least(egui::vec2(TOOLS_LEAST, 0.0));
+                let spec = PanelSpec::new(self.tools_title.clone()).command(command).limits(limits);
                 if self.tools_footer { spec.footer() } else { spec }
             }
             side => {

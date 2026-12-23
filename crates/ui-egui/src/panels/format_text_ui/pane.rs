@@ -1,7 +1,7 @@
 //! The part of the Edit a PDF pane for the text being formatted: what the ribbon has no room for, typed as numbers. The font,
 //! the size, the colour, bold and the like, and the alignment are the ribbon's alone ([`super::ribbon`]).
 
-use craft::ui::contract::{Bind, FieldLayout, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Show as _, ShowContainer as _};
 use craft::ui::form::Field;
 use craft::ui::runtime::env::UnitKind;
 use craft::ui::sections::Section;
@@ -76,8 +76,8 @@ pub(crate) fn section(app: &mut HaloPdfApp, ui: &mut Ui, target: &Target, format
     let mut picked = None;
     Section::fixed(tl!("Spacing and scale").to_string()).show(ui, |ui, _| {
         for row in rows(target, format) {
-            // The name at the start and the number at the end of one line: both fit the narrowest pane.
-            let field = Field::new(row.name).layout(FieldLayout::Line).show(ui, |ui, _| {
+            // The name before the number, and above it where the pane is too narrow for both.
+            let field = Field::new(row.name).show(ui, |ui, _| {
                 let field = NumberField::new(row.name, Bind::given(row.value)).range(row.range.clone()).step(row.step).automatic(row.automatic);
                 let field = field.steppers(true).max_decimals(2);
                 let field = if let Some(unit) = row.unit { field.unit_kind(unit) } else { field };
