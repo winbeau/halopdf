@@ -451,6 +451,8 @@ ribbon tab	Review	审阅
 	Certificate details	证书详细信息
 	Digital IDs	数字 ID
 	Signature preview	签名预览
+	No picture	不要图片
+	Use my seal	使用我的印章
 	Signature actions	签名操作
 	Category	类别
 	Custom stamp	自定义图章
@@ -473,6 +475,7 @@ ribbon tab	Review	审阅
 	Change stamp	更改图章
 	Choose a picture of the seal	选择印章图片
 	Remove the paper	去掉白底
+	Choose a photo or a scan of your signature: its paper is taken away. A picture that is see-through stays as it is.	选择签名的照片或扫描件，会自动去掉白底。本来就透明的图片保持不变。
 	Strength	去底强度
 	Leave out print of another colour	去掉其他颜色的文字
 	Looking for the seal…	正在识别印章…

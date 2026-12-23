@@ -87,6 +87,8 @@ pub struct SignOptions {
     pub appearance_labels: AppearanceLabels,
     /// A drawing, typed signature or image shown where the large name would be.
     pub graphic: Option<crate::graphic::Graphic>,
+    /// Neither a graphic nor a large name: the details take the whole box.
+    pub details_only: bool,
 }
 
 /// What an encrypted document's permissions (ISO 32000-2 §7.6.4.2, Table 22) allow when it was
@@ -354,7 +356,7 @@ fn sign_inner(
         })?;
     }
     // The appearance.
-    let ap = appearance(&mut doc, rect, turn, &name, &id.certificate, opts)?;
+    let ap = appearance(&mut doc, rect, turn, &name, &id.certificate.subject.display(), opts)?;
     let ap_ref = doc.add(Object::Stream(ap));
     let mut apd = Dict::new();
     apd.set(b"N".to_vec(), Object::Ref(ap_ref));
@@ -481,6 +483,34 @@ pub fn display_date(pdf: &str) -> String {
     format!("{}.{}.{} {}:{}:{}{tz}", g(0..4), g(4..6), g(6..8), g(8..10), g(10..12), g(12..14))
 }
 
+/// A PDF whose one page, `width` by `height` points, is the visible signature that signing with `opts` as `name` draws in a
+/// box of that size: what a dialog shows is what is stamped. `dn` is the certificate's subject, as far as it is known.
+pub fn appearance_page(width: f64, height: f64, name: &str, dn: &str, opts: &SignOptions) -> Result<Vec<u8>, SignError> {
+    let mut doc = Document::new_empty();
+    let rect = [0.0, 0.0, width, height];
+    let form = appearance(&mut doc, rect, 0, name, dn, opts)?;
+    let form = doc.add(Object::Stream(form));
+    let mut drawn = Dict::new();
+    drawn.set(b"Sig".to_vec(), Object::Ref(form));
+    let mut resources = Dict::new();
+    resources.set(b"XObject".to_vec(), Object::Dict(drawn));
+    let content = doc.add(Object::Stream(Stream::flate(Dict::new(), b"/Sig Do")));
+    let tree = doc.root().and_then(|r| doc.get(r).as_dict().and_then(|d| d.reference(b"Pages")));
+    let tree = tree.ok_or_else(|| SignError::Pdf("the preview has no page tree".into()))?;
+    let mut page = Dict::new();
+    page.set(b"Type".to_vec(), Object::name("Page"));
+    page.set(b"Parent".to_vec(), Object::Ref(tree));
+    page.set(b"MediaBox".to_vec(), Object::Array(rect.iter().map(|v| Object::Real(*v)).collect()));
+    page.set(b"Resources".to_vec(), Object::Dict(resources));
+    page.set(b"Contents".to_vec(), Object::Ref(content));
+    let page = doc.add(Object::Dict(page));
+    doc.update_dict(tree, |d| {
+        d.set(b"Kids".to_vec(), Object::Array(vec![Object::Ref(page)]));
+        d.set(b"Count".to_vec(), Object::Int(1));
+    })?;
+    Ok(halopdf_cos::write_full(&doc, &SaveOptions::default())?)
+}
+
 /// The visible signature: the signer's name large on the left, or the graphic in its place, and
 /// the details on the right (Acrobat's standard layout), in Helvetica, or in the bundled Inter
 /// font when a detail needs characters beyond Western European. A graphic with no details beside
@@ -492,21 +522,20 @@ pub fn display_date(pdf: &str) -> String {
 ///
 /// `turn` is the widget's `/MK /R` (0, 90, 180 or 270; anything else counts as 0): the layout is
 /// drawn upright in the box as turned by it, and a `/Matrix` maps that box onto `rect`.
-fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &Certificate, opts: &SignOptions) -> Result<Stream, SignError> {
+fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, dn: &str, opts: &SignOptions) -> Result<Stream, SignError> {
     use halopdf_fonts::{first_undrawable, helvetica_width, inter_width, literal, shaped_text, undrawable_message, win_ansi, wrap_with};
     let turn = if matches!(turn, 90 | 180 | 270) { turn } else { 0 };
     let (rw, rh) = ((rect[2] - rect[0]).max(0.0), (rect[3] - rect[1]).max(0.0));
     // The upright layout box: a quarter turn swaps its sides.
     let (w, h) = if turn % 180 == 0 { (rw, rh) } else { (rh, rw) };
     let a = &opts.appearance;
-    let dn = cert.subject.display();
     // Text with Latin letters Helvetica lacks is set in Inter, embedded. Text in several scripts, such as a Chinese name, is
     // Helvetica with the other characters drawn from the fonts that have them.
     let (mut needs_unicode, mut mixed) = (false, false);
     if w > 1.0 && h > 1.0 {
         let shown = [
             (a.name, "the signer's name", Some(name)),
-            (a.distinguished_name, "the certificate's subject", Some(dn.as_str())),
+            (a.distinguished_name, "the certificate's subject", Some(dn)),
             (a.reason, "the reason", opts.reason.as_deref()),
             (a.location, "the location", opts.location.as_deref()),
         ];
@@ -552,7 +581,7 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
         lines.push(name.to_string());
     }
     if a.distinguished_name {
-        lines.push(label(&wording.distinguished_name, &dn));
+        lines.push(label(&wording.distinguished_name, dn));
     }
     if a.reason
         && let Some(r) = opts.reason.as_deref().filter(|r| !r.is_empty())
@@ -606,19 +635,21 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, cert: &
     let mut set: Vec<(String, f64, f64, f64)> = Vec::new();
     if w > 1.0 && h > 1.0 {
         let pad = (h * 0.06).clamp(1.0, 6.0);
-        let (left_w, right_x) = match (&opts.graphic, a.name) {
+        let graphic = opts.graphic.as_ref().filter(|_| !opts.details_only);
+        let large_name = a.name && !opts.details_only;
+        let (left_w, right_x) = match (graphic, large_name) {
             (Some(_), _) if lines.is_empty() => (w, pad),
             (Some(_), _) | (None, true) => (w * 0.5, w * 0.5 + pad),
             (None, false) => (0.0, pad),
         };
         let right_w = (w - right_x - pad).max(1.0);
-        if let Some(g) = &opts.graphic {
+        if let Some(g) = graphic {
             let (ops, im) = g.draw(doc, [pad, pad, (left_w - 2.0 * pad).max(0.0), (h - 2.0 * pad).max(0.0)])?;
             out.extend(ops.bytes());
             image = im;
         }
         out.extend_from_slice(b"BT\n0 g\n");
-        if a.name && opts.graphic.is_none() {
+        if large_name && graphic.is_none() {
             // The name fills the left half.
             let mut size = (h * 0.4).min(36.0);
             let fit = (left_w - 2.0 * pad).max(1.0);

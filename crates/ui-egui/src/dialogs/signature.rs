@@ -34,7 +34,8 @@ pub(crate) fn open(app: &mut HaloPdfApp, initials: bool, editing: bool) {
     app.seal_state.changes_signature = editing;
     let tab = scan::tab(app.host.clone(), app.wake.clone());
     // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D) -> DialogId` (pdf-hub-w2).
-    crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab));
+    let import = crate::seal_ui::import::signature(app.host.clone(), app.wake.clone());
+    crate::dialogs::host::open(app, SignaturePadDialog::new(draft).scan(tab).import(import));
 }
 
 /// The pad's answer: Apply stores the slot and selects its Fill & Sign tool; Cancel changes nothing.

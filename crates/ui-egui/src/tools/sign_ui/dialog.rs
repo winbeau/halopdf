@@ -6,7 +6,6 @@ use std::borrow::Cow;
 use craft::behavior::{DisplayOrder, ItemSource, Selection, SelectionChange};
 use craft::host::PickRequest;
 use craft::review::SavedSignature;
-use craft::review::ui::signature::paint_signature;
 use craft::theme::variant::Tone;
 use craft::ui::buttons::Button;
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
@@ -70,6 +69,8 @@ struct Asked {
     browse: bool,
     /// Choose image…
     image: bool,
+    /// Use my seal.
+    seal: bool,
     /// Enter in the password field.
     submit: bool,
 }
@@ -97,10 +98,12 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         SignStep::SignAs => tl!("Sign"),
     };
 
+    app.draw_sign_shot(ui.ctx());
     let mut asked = Asked::default();
     let mut open = true;
+    let seal = !app.seals().is_empty();
     let out = {
-        let HaloPdfApp { sign_draft, digital_ids, signature, .. } = &mut *app;
+        let HaloPdfApp { sign_draft, digital_ids, signature, sign_shot, .. } = &mut *app;
         let Some(draft) = sign_draft.as_mut() else { return };
         let ids: &[DigitalIdEntry] = digital_ids;
         let extras = extra_buttons(draft, ids);
@@ -116,7 +119,7 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
                 match d.step {
                     SignStep::Choose => choose(ui, d, ids, &mut asked),
                     SignStep::Configure => configure(ui, d, &mut asked),
-                    SignStep::SignAs => sign_as(ui, d, ids, signature.as_ref(), &date, english_note, &mut asked),
+                    SignStep::SignAs => sign_as(ui, d, ids, (signature.as_ref(), seal), sign_shot.as_ref(), &date, english_note, &mut asked),
                 }
                 true
             })
@@ -168,6 +171,9 @@ fn run(ctx: &egui::Context, app: &mut HaloPdfApp, step: SignStep, picked: Option
     }
     if asked.image {
         app.pick_sign_graphic_image();
+    }
+    if asked.seal {
+        app.sign_with_seal();
     }
     let has_ids = !app.digital_ids.is_empty();
     let mut sign_now = asked.submit && step == SignStep::SignAs;
@@ -352,7 +358,7 @@ fn configure(ui: &mut egui::Ui, d: &mut SignDraft, asked: &mut Asked) {
 /// The saved signature or image `g` stands for, given the saved Fill & Sign `signature`.
 pub(super) fn graphic_of(signature: Option<&SavedSignature>, g: &SignGraphic) -> Option<SavedSignature> {
     match g {
-        SignGraphic::Name => None,
+        SignGraphic::Name | SignGraphic::Nothing => None,
         SignGraphic::FillSign => signature.cloned(),
         SignGraphic::Image(image) => Some(SavedSignature::Image(image.clone())),
     }
@@ -424,34 +430,125 @@ pub(super) fn detail_lines(a: &Appearance, labels: &AppearanceLabels, name: &str
     lines
 }
 
-/// The signature as it will look: the graphic (or the name in the signature face) on white paper, left of
-/// the details `lines`, from [`detail_lines`] with the labels signing will stamp.
-fn preview(ui: &mut egui::Ui, name: &str, a: &Appearance, lines: &[String], graphic: Option<SavedSignature>) {
-    let shown = graphic.or_else(|| a.name.then(|| SavedSignature::Typed(name.to_string())));
-    if shown.is_none() && lines.is_empty() {
-        return;
+/// The signature as it will be stamped, drawn by what stamps it.
+pub struct SignShot {
+    /// What it was drawn of.
+    key: String,
+    /// Its picture, and its width and height in points; or why it can't be drawn.
+    picture: Result<(egui::TextureHandle, [f64; 2]), String>,
+}
+
+/// The pixels across the preview.
+const PREVIEW_PIXELS: f64 = 900.0;
+
+/// The words and pictures of the signature `draft` makes, as they are stamped.
+pub(super) fn stamped(draft: &SignDraft, saved: Option<&SavedSignature>, date: String) -> Result<halopdf_engine::SignOptions, String> {
+    let some = |s: &str| (!s.trim().is_empty()).then(|| s.trim().to_string());
+    // Only a visible signature shows its graphic.
+    let graphic = match graphic_of(saved, &draft.graphic) {
+        Some(saved) if draft.rect.is_some() || draft.field.is_some() => {
+            Some(crate::fill_sign::graphic(&saved).ok_or("The saved signature has nothing to draw.")?)
+        }
+        _ => None,
+    };
+    Ok(halopdf_engine::SignOptions {
+        field: draft.field.clone(),
+        page: draft.page,
+        rect: draft.rect,
+        reason: some(&draft.reason),
+        location: some(&draft.location),
+        certify: draft.certify,
+        date,
+        appearance: draft.appearance.clone(),
+        // The labels the preview shows: in the interface language, or all in English.
+        appearance_labels: appearance_labels(crate::i18n::current()).0,
+        graphic,
+        details_only: draft.graphic == SignGraphic::Nothing,
+        ..halopdf_engine::SignOptions::default()
+    })
+}
+
+impl HaloPdfApp {
+    /// Draws the visible signature of the open Sign as step again when what it shows changed.
+    fn draw_sign_shot(&mut self, ctx: &egui::Context) {
+        let Some(d) = self.sign_draft.as_ref().filter(|d| d.step == SignStep::SignAs && (d.rect.is_some() || d.field.is_some())) else {
+            self.sign_shot = None;
+            return;
+        };
+        let Some(entry) = d.selected.and_then(|i| self.digital_ids.get(i)) else { return };
+        let doc = self.active_ids().and_then(|(_, id)| self.session.get(id));
+        let field = d.field.as_ref().and_then(|name| doc?.signatures.iter().find(|s| s.field == *name)?.rect);
+        let box_of = d.rect.or_else(|| field.map(|r| r.map(f64::from)));
+        let quarter = doc.and_then(|doc| doc.info.pages.get(d.page)).is_some_and(|p| p.rotation % 180 == 90);
+        let (w, h) = box_of.map_or((200.0, 70.0), |r| ((r[2] - r[0]).abs().max(2.0), (r[3] - r[1]).abs().max(2.0)));
+        let (w, h) = if quarter { (h, w) } else { (w, h) };
+        // The clock runs on while the dialog is open: to the minute is near enough.
+        let date = self.session.signing_date();
+        let minute = date.get(..14).unwrap_or(&date);
+        let picture = match &d.graphic {
+            SignGraphic::Image(image) => image.key(),
+            _ => 0,
+        };
+        let kind = match d.graphic {
+            SignGraphic::Name => 0,
+            SignGraphic::FillSign => 1,
+            SignGraphic::Image(_) => 2,
+            SignGraphic::Nothing => 3,
+        };
+        let key = format!(
+            "{w:.1} {h:.1} {minute} {} {kind} {picture} {:?} {:?} {:?} {}",
+            entry.name,
+            d.appearance,
+            d.reason,
+            d.location,
+            crate::i18n::current().code()
+        );
+        if self.sign_shot.as_ref().is_some_and(|shot| shot.key == key) {
+            return;
+        }
+        let drawn = stamped(d, self.signature.as_ref(), date.clone()).and_then(|opts| {
+            // The certificate's whole subject is read only once its password is given.
+            let subject = if entry.email.is_empty() { format!("CN={}", entry.name) } else { format!("CN={}, E={}", entry.name, entry.email) };
+            let page = sign::pdf::appearance_page(w, h, &entry.name, &subject, &opts).map_err(|e| e.to_string())?;
+            halopdf_engine::guard(|| {
+                let mut renderer = halopdf_render::PageRenderer::new(std::sync::Arc::new(page), halopdf_render::RenderConfig::default());
+                let scale = (PREVIEW_PIXELS / w).min(PREVIEW_PIXELS / h).min(12.0) as f32;
+                renderer.render(halopdf_render::RenderRequest { page: 0, scale, ..Default::default() })
+            })
+        });
+        let picture = drawn.and_then(|page| match page.error {
+            Some(e) => Err(e),
+            None => {
+                let image = crate::canvas::texture_image([page.width as usize, page.height as usize], page.rgba);
+                Ok((ctx.load_texture("signature-preview", image, egui::TextureOptions::LINEAR), [w, h]))
+            }
+        });
+        self.sign_shot = Some(SignShot { key, picture });
     }
-    let ctx = ui.ctx().clone();
-    Row::new().show(ui, |ui, _| {
-        if let Some(saved) = &shown {
-            Picture::painter(tl!("Signature preview"), ThumbAspect::new(2, 1), |pcx, rect| {
-                // The page's paper, not a theme colour: the signature shows as it will print.
+}
+
+/// The signature as it will look, on the page's paper, said in words by `lines`, from [`detail_lines`].
+fn preview(ui: &mut egui::Ui, shot: Option<&SignShot>, lines: &[String]) {
+    let Some(shot) = shot else { return };
+    match &shot.picture {
+        Ok((texture, [w, h])) => {
+            let whole = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            let side = |v: f64| (v * 4.0).round().clamp(1.0, 60_000.0) as u16;
+            let (id, label) = (texture.id(), format!("{}: {}", tl!("Signature preview"), lines.join(", ")));
+            Picture::painter(label, ThumbAspect::new(side(*w), side(*h)), move |pcx, rect| {
                 pcx.with_draw(|draw| {
+                    // The page's paper, not a theme colour: the signature shows as it will print.
                     draw.data_fill(&PaintShape::Rect(rect, egui::CornerRadius::ZERO), DataColor::new(egui::Color32::WHITE));
-                    paint_signature(&ctx, draw, rect, saved, DataColor::new(egui::Color32::BLACK));
+                    draw.texture(rect, id, whole);
                 });
             })
-            .extent(PictureSize::Sample(ThumbSize::Medium))
+            .extent(PictureSize::Sample(ThumbSize::Large))
             .show(ui);
         }
-        if !lines.is_empty() {
-            Stack::new().show(ui, |ui, _| {
-                for line in lines {
-                    caption(line.clone()).show(ui);
-                }
-            });
+        Err(e) => {
+            Notice::new(Tone::Warn, tl!(e.as_str()).to_owned()).show(ui);
         }
-    });
+    }
 }
 
 /// Sign as: appearance, graphic, permissions, reason, location and the ID's password.
@@ -459,7 +556,8 @@ fn sign_as(
     ui: &mut egui::Ui,
     d: &mut SignDraft,
     ids: &[DigitalIdEntry],
-    saved: Option<&SavedSignature>,
+    (saved, seal): (Option<&SavedSignature>, bool),
+    shot: Option<&SignShot>,
     date: &str,
     english_note: &str,
     asked: &mut Asked,
@@ -470,45 +568,53 @@ fn sign_as(
     };
     let in_os_key_store = entry.path.starts_with("keychain:") || entry.path.starts_with("windows:");
     if d.rect.is_some() || d.field.is_some() {
-        let graphic = graphic_of(saved, &d.graphic);
         let (labels, in_english) = appearance_labels(crate::i18n::current());
         let lines = detail_lines(&d.appearance, &labels, &entry.name, &d.reason, &d.location, date);
-        preview(ui, &entry.name, &d.appearance, &lines, graphic);
+        preview(ui, shot, &lines);
         if in_english && d.appearance.labels {
             caption(english_note).show(ui);
         }
         let a = &mut d.appearance;
-        for (label, value) in [
-            (tl!("Name"), &mut a.name),
-            (tl!("Date"), &mut a.date),
-            (tl!("Reason"), &mut a.reason),
-            (tl!("Location"), &mut a.location),
-            (tl!("Distinguished name"), &mut a.distinguished_name),
-            (tl!("Labels"), &mut a.labels),
-        ] {
-            Checkbox::new(Bind::bound(value)).label(label).show(ui);
+        let shown = [
+            [(tl!("Name"), &mut a.name), (tl!("Date"), &mut a.date), (tl!("Labels"), &mut a.labels)],
+            [(tl!("Reason"), &mut a.reason), (tl!("Location"), &mut a.location), (tl!("Distinguished name"), &mut a.distinguished_name)],
+        ];
+        for row in shown {
+            Row::new().show(ui, |ui, _| {
+                for (label, value) in row {
+                    Checkbox::new(Bind::bound(value)).label(label).show(ui);
+                }
+            });
         }
         // Acrobat: Configure Signature Appearance, Text, Draw or Image.
         let mut choice = match d.graphic {
             SignGraphic::Name => 0u8,
             SignGraphic::FillSign => 1,
             SignGraphic::Image(_) => 2,
+            SignGraphic::Nothing => 3,
         };
         RadioGroup::new(tl!("Graphic"), Bind::bound(&mut choice)).show(ui, |ui, _| {
             Radio::new(0u8).label(tl!("Signer's name")).show(ui);
             Radio::new(1u8).label(tl!("Fill & Sign signature")).enabled(saved.is_some()).show(ui);
             Radio::new(2u8).label(tl!("Image")).enabled(d.image.is_some()).show(ui);
+            Radio::new(3u8).label(tl!("No picture")).show(ui);
         });
         d.graphic = match (choice, &d.image, &d.graphic) {
             (0, _, _) => SignGraphic::Name,
+            (3, _, _) => SignGraphic::Nothing,
             (1, _, _) if saved.is_some() => SignGraphic::FillSign,
             (2, _, SignGraphic::Image(current)) => SignGraphic::Image(current.clone()),
             (2, Some(image), _) => SignGraphic::Image(image.clone()),
             (_, _, current) => current.clone(),
         };
-        if Button::new(tl!("Choose image…")).show(ui).clicked() {
-            asked.image = true;
-        }
+        Row::new().show(ui, |ui, _| {
+            if Button::new(tl!("Choose image…")).show(ui).clicked() {
+                asked.image = true;
+            }
+            if seal && Button::new(tl!("Use my seal")).show(ui).clicked() {
+                asked.seal = true;
+            }
+        });
     } else {
         caption(tl!("The signature will be invisible.")).show(ui);
     }

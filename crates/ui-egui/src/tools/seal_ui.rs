@@ -14,6 +14,7 @@ use crate::stamps_ui::CustomStamp;
 use crate::{HaloPdfApp, QuickTool};
 
 pub(crate) mod add;
+pub(crate) mod import;
 pub(crate) mod library;
 mod sheet;
 pub(crate) mod spread;
