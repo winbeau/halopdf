@@ -1446,7 +1446,7 @@ mod tests {
         for (by, name, title) in PANES {
             let mut h = pane(by, name);
             let wide = title_row(&h, title).1.len();
-            let panel = open_side(&h.state().dock).unwrap_or(PanelId::Tools);
+            let panel = if by == "panel" { PanelId::parse(name).unwrap() } else { PanelId::Tools };
             // The dock keeps the pane within its least width.
             let app = h.state_mut();
             Arc::make_mut(&mut app.dock).apply(Action::resize_column(panel, 1.0), false, permissions).unwrap();
