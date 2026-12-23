@@ -519,6 +519,8 @@ struct Typing {
     lead_by_pointer: bool,
     /// The pointer was over the open list's rows in the last pass.
     over_rows: bool,
+    /// The list was open in the last pass.
+    was_open: bool,
     hide_classes: bool,
     expanded: Vec<String>,
     rested: Vec<String>,
@@ -884,8 +886,20 @@ impl Component for FontPicker<'_> {
             cx.select_all_text();
             list.open(cx);
         }
-        if list.is_open(cx) {
+        let open = list.is_open(cx);
+        let was_open = std::mem::replace(&mut cx.memory::<Typing>().was_open, open);
+        if open {
+            if !was_open && self.names_in_face && draft.is_none() {
+                // Opened by its arrow: typing replaces the name here too.
+                cx.select_all_text();
+            }
             return;
+        }
+        if was_open && draft.is_some() {
+            // Closed by Escape or its arrow while a query stands in the field: the query was for the list, which is to
+            // list every family the next time. A press elsewhere or Enter has ended the draft before.
+            cx.memory::<Typing>().draft = None;
+            cx.set_draft(None);
         }
         // The one place the picker forgets what belongs to an open list.
         rows::end_preview(self, cx);

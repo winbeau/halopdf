@@ -18,7 +18,7 @@ use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::style::DataColor;
 use egui::Ui;
 
-use super::keys::FormatKey;
+pub(crate) use super::keys::FormatKey;
 use super::*;
 
 /// The alignments of a paragraph.
@@ -130,9 +130,12 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
         #[cfg(not(target_arch = "wasm32"))]
         Pick::Family(family, _) => {
             preview::pick(app);
-            app.recent_fonts.retain(|recent| recent != family);
-            app.recent_fonts.insert(0, family.clone());
-            app.recent_fonts.truncate(RECENT_FONTS);
+            // A name typed in part, or of a font that isn't here, is no font that was used.
+            if app.installed_face(family, None, (false, false)).is_some() {
+                app.recent_fonts.retain(|recent| recent != family);
+                app.recent_fonts.insert(0, family.clone());
+                app.recent_fonts.truncate(RECENT_FONTS);
+            }
         }
         _ => {}
     }
@@ -338,7 +341,7 @@ impl Shown {
     }
 
     /// The tooltip of a control called `name` that `key` does the same as: "Bold (⌘B)", as every command's says its key.
-    fn tip(&self, ui: &Ui, name: &str, key: Option<FormatKey>) -> String {
+    pub(crate) fn tip(&self, ui: &Ui, name: &str, key: Option<FormatKey>) -> String {
         let chord = key.and_then(|key| self.keys.iter().find(|(own, _)| *own == key));
         let os = craft::ui::runtime::windows::os_of(ui.ctx());
         chord.map_or_else(|| name.to_owned(), |(_, chord)| craft::ui::contract::tooltip::with_chord(name, chord, os))

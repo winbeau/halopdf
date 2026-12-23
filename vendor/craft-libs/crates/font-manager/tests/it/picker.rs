@@ -404,6 +404,57 @@ fn a_plain_box_commits_an_unknown_typed_name_lists_recents_first_and_again_after
     assert_eq!(seen.borrow().picks.last().map(|(picked, _)| picked.as_str()), Some("Zapfino"));
 }
 
+/// Word's font box: a press on the arrow opens the list and takes the keyboard, with the name selected, so what is typed
+/// filters the list. The query goes when the list closes, by Escape or by the arrow: the field has the name again, and the
+/// list all families the next time.
+#[trial]
+fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
+    let catalog = catalog_of(&[INTER_REGULAR, epaint_default_fonts::HACK_REGULAR]);
+    let seen = Rc::new(RefCell::new(Seen { family: "Inter".to_owned(), ..Seen::default() }));
+    let shown = Rc::clone(&seen);
+    let mut fx = Fixture::new(move |ui| {
+        let mut seen = shown.borrow_mut();
+        let picker = FontPicker::new("Font family", Bind::bound(&mut seen.family), &catalog).kind(FontPickerKind::Plain).names_in_face();
+        let out = picker.show(ui);
+        seen.id = Some(out.edit.response.id);
+        if let Some(family) = out.picked {
+            seen.picks.push((family, out.picked_style));
+        }
+    });
+    fx.in_room(Room::Window);
+    fx.settle();
+    let picker = seen.borrow().id.expect("the picker");
+    let value = |fx: &Fixture| {
+        let field = fx.by_label("Font family").expect("the family field");
+        fx.tree().value_of(field.node)
+    };
+    let arrow = |fx: &mut Fixture| {
+        let at = fx.part_rect(picker, PartKey::new("chevron")).expect("the arrow").center();
+        fx.frame(vec![moved(at)]);
+        fx.frame(vec![craft_ui::testing::pointer::press(at)]);
+        fx.frame(vec![craft_ui::testing::pointer::release(at)]);
+        fx.settle();
+    };
+    for closed_by_arrow in [false, true] {
+        arrow(&mut fx);
+        assert!(fx.by_label("Hack").is_some() && fx.by_label("Inter").is_some(), "every family is listed ({closed_by_arrow})");
+        fx.type_text("Ha");
+        fx.settle();
+        assert_eq!(value(&fx).as_deref(), Some("Ha"), "typing takes the place of the name");
+        assert!(fx.by_label("Hack").is_some() && fx.by_label("Inter").is_none(), "and filters the list");
+        if closed_by_arrow {
+            arrow(&mut fx)
+        } else {
+            fx.key(Key::Escape, Modifiers::NONE)
+        }
+        fx.settle();
+        assert!(fx.by_label("Hack").is_none(), "the list is closed");
+        assert_eq!(value(&fx).as_deref(), Some("Inter"), "the field has the name again");
+    }
+    assert!(seen.borrow().picks.is_empty(), "nothing was picked");
+    assert_eq!(seen.borrow().family, "Inter");
+}
+
 #[trial]
 fn an_action_row_is_reported_not_committed_and_a_missing_family_shows_the_note_naming_the_face() {
     let words = MissingFontsWords::default();

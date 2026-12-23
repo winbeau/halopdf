@@ -186,6 +186,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         large(ui, &[Item::split(crate::menus::PASTE, more, tl!("Paste"), ("fluent-clipboard-paste", "fluent-clipboard-paste-24"))]);
         let nothing = tl!("Select the text whose format you want to copy, or click in it, first");
         let painter = Item::act(RibbonAction::Format(format::Pick::Painter), tl!("Format painter"), ("fluent-paint-brush", "fluent-paint-brush"))
+            .keyed(shown.tip(ui, tl!("Format painter"), Some(format::FormatKey::CopyFormat)))
             .about(tl!("Copies the format of the text to the text you drag over or the word you click. Double-click to use it more than once."))
             .unless((!shown.painting && !shown.can_copy).then_some(nothing))
             .on(shown.painting);

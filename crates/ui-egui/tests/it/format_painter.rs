@@ -279,13 +279,17 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     assert!(!previewed(&h), "Escape shows the page as it is");
     assert_eq!(state(&h), before);
 
-    // By the keys alone from here on, and picked with Enter.
-    if options(&h).is_empty() {
-        assert!(open_fonts(&mut h));
-        h.hover_at(egui::pos2(1500.0, 900.0));
-    }
-    key(&mut h, CMD, Key::A);
+    // With the list the query goes: the box has the name of the font again, and the list all families. What is typed then
+    // takes the place of the name.
+    assert!(options(&h).is_empty(), "Escape closes the list: {:?}", names(&h));
+    assert_eq!(font(&h).as_deref(), Some("Helvetica"));
+    assert!(open_fonts(&mut h), "{:?}", names(&h));
+    assert!(names(&h).iter().any(|name| !name.contains(typed)), "{:?}", names(&h));
+    h.hover_at(egui::pos2(1500.0, 900.0));
     type_in(&mut h, typed);
+    assert!(names(&h).iter().all(|name| name.contains(typed)), "{:?}", names(&h));
+
+    // By the keys alone from here on, and picked with Enter.
     key(&mut h, Modifiers::NONE, Key::ArrowDown);
     wait_until(&mut h, "the preview by key", |app| app.views[0].font_previewed());
     assert_eq!(state(&h), before);
@@ -308,6 +312,22 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     assert_eq!((state(&h).0, &state(&h).3), (before.0, &before.3));
 }
 
+/// A name typed in part and left there changes nothing, and is no font that was used.
+#[test]
+fn a_font_name_typed_in_part_is_not_a_recent_one() {
+    let mut h = harness();
+    open_and_select(&mut h, PLAIN_AT, "words");
+    let before = state(&h);
+    open_fonts(&mut h);
+    type_in(&mut h, "Georg");
+    let p = at(&h, PLAIN_AT, 1.0, 0.0);
+    clicks(&mut h, p, 1);
+    assert!(options(&h).is_empty(), "a press in the text closes the list");
+    assert_eq!(state(&h), before);
+    assert_eq!(h.state().settings_snapshot().recent.recent_fonts.unwrap(), Vec::<String>::new());
+    assert_eq!(font(&h).as_deref(), Some("Helvetica"));
+}
+
 /// A family with a Chinese name is found by that and by its English one, whatever the interface speaks.
 #[test]
 fn a_chinese_family_is_found_by_both_its_names() {
@@ -319,7 +339,9 @@ fn a_chinese_family_is_found_by_both_its_names() {
     }
     let mut found = Vec::new();
     for typed in ["Songti", "宋体"] {
-        key(&mut h, CMD, Key::A);
+        if typed != "Songti" {
+            key(&mut h, CMD, Key::A);
+        }
         type_in(&mut h, typed);
         found.push(options(&h).into_iter().map(|(name, _)| name).collect::<Vec<_>>());
     }
@@ -460,6 +482,7 @@ fn the_buttons_for_the_text_say_their_keys() {
     let mut h = harness();
     open_and_select(&mut h, PLAIN_AT, "words");
     for (name, keys) in [
+        (PAINTER, "⇧⌘C"),
         ("Bold", "⌘B"),
         ("Italic", "⌘I"),
         ("Underline", "⌘U"),
