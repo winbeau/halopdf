@@ -130,7 +130,8 @@ fn shell(file: &str, lang: &str, theme: &str, size: egui::Vec2, printers: bool) 
         app.printer_papers_source = Some(Arc::new(|_| Vec::new()));
         app.default_paper_source = Some(Arc::new(|_| Some(("A4".into(), (595.28, 841.89)))));
         app.set_units(Some(halopdf_ui_egui::units::Unit::Millimetres));
-        for (option, value) in [("language", &lang), ("theme", &theme)] {
+        // The author's name is this computer's user name until it is set.
+        for (option, value) in [("language", lang.as_str()), ("theme", theme.as_str()), ("author", "Ada")] {
             if let Err(e) = app.set_option(&cc.egui_ctx, option, value) {
                 eprintln!("dialog_shots: {option} {value}: {e}");
             }
