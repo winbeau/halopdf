@@ -17,6 +17,7 @@ use edit_session::EditSession;
 use halopdf_engine::Document;
 use serde_json::Value;
 
+use super::cards::caption;
 use crate::HaloPdfApp;
 use crate::properties_session::{
     Context, LAYOUTS, MAGNIFICATIONS, NAVIGATIONS, PERCENTS, Values, custom_json, custom_pairs, description_key, percent_id,
@@ -159,10 +160,10 @@ fn custom_row(file_listed: usize, editable: bool, listed: Vec<(String, String)>)
         let mut props = custom_pairs(fields).unwrap_or_default();
         let unlisted = fields.bool("custom.unlisted").unwrap_or(false);
         let shown = FieldGroup::new(tl!("Custom properties")).joined().show(ui, |ui, _| {
-            Field::new(tl!("Name:").to_string()).show(ui, |ui, _| {
+            Field::new(caption(tl!("Name:"))).show(ui, |ui, _| {
                 TextField::new(tl!("Name:").to_string(), Bind::bound(&mut name)).width_chars(FIELD_CHARS).enabled(editable).show(ui);
             });
-            Field::new(tl!("Value:").to_string()).show(ui, |ui, _| {
+            Field::new(caption(tl!("Value:"))).show(ui, |ui, _| {
                 TextField::new(tl!("Value:").to_string(), Bind::bound(&mut text)).width_chars(FIELD_CHARS).enabled(editable).show(ui);
             });
             // Untrimmed: a file's `/Project#20` is not `/Project`, and a typed space is refused.

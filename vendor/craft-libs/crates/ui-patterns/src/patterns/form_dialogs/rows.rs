@@ -817,7 +817,7 @@ impl<'p> Pass<'p> {
     fn check(&mut self, ui: &mut Ui, line: &Line<'_>, default: bool) {
         let value = self.work.bool(line.key).unwrap_or(default);
         let check = || {
-            let check = Checkbox::new(Bind::given(value)).label(line.name.clone()).id_salt(line.key).enabled(line.enabled);
+            let check = Checkbox::new(Bind::given(value)).enabled(line.enabled);
             match line.param.tooltip_text() {
                 Some(tip) => check.tooltip(tip.clone()),
                 None => check,
@@ -825,7 +825,7 @@ impl<'p> Pass<'p> {
         };
         let mut picked = None;
         match (line.param.check_caption(), line.help()) {
-            (None, None) => picked = check().show(ui).value().cloned(),
+            (None, None) => picked = check().label(line.name.clone()).id_salt(line.key).show(ui).value().cloned(),
             // A caption in the label column, or none there, and the line under the box, in the column of the controls.
             (caption, help) => {
                 let field = Field::new(caption.map_or(Label::Empty, plain)).id_salt((line.key, "row"));
@@ -833,8 +833,11 @@ impl<'p> Pass<'p> {
                     Some(help) => field.help(help),
                     None => field,
                 };
-                // In a row of its own the box shows its label, which a field's one control leaves to the field.
-                field.show(ui, |ui, _| beside(ui, |ui| picked = check().show(ui).value().cloned()));
+                // A field's one control leaves its name to the field, so the box is given its own label here.
+                let after = SideLabel::new().layout(FieldLayout::After);
+                field.show(ui, |ui, _| {
+                    Row::new().show(ui, |ui, cx| picked = cx.labelled(ui, line.key, line.name.clone(), after.clone(), check()).value().cloned());
+                });
             }
         }
         if let Some(v) = picked {

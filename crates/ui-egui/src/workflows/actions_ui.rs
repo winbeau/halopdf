@@ -23,7 +23,7 @@ use halopdf_engine::actions::{Action, Step, builtin};
 
 use super::job_count::JobCount;
 use crate::HaloPdfApp;
-use crate::dialogs::cards::{card, cards};
+use crate::dialogs::cards::{caption, card, cards};
 use crate::notices::{self, ProgressKey, ProgressNotice};
 
 /// What a finished run reports: its summary, in the UI's language.
@@ -138,10 +138,10 @@ impl StackDialog for ActionEditorDialog {
         let shown = form.show(ui, |ui, _, d| {
             cards(ui, title, |ui| {
                 card(ui, title, |ui| {
-                    Field::new(tl!("Action name:")).show(ui, |ui, _| {
+                    Field::new(caption(tl!("Action name:"))).show(ui, |ui, _| {
                         TextField::new(tl!("Action name:"), Bind::bound(&mut d.name)).width_chars(FIELD_CHARS).show(ui);
                     });
-                    Field::new(tl!("Description:")).show(ui, |ui, _| {
+                    Field::new(caption(tl!("Description:"))).show(ui, |ui, _| {
                         TextField::new(tl!("Description:"), Bind::bound(&mut d.description)).width_chars(FIELD_CHARS).show(ui);
                     });
                 });

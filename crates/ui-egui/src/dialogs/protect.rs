@@ -18,7 +18,7 @@ use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_engine::{Algorithm, Changes, Edit, Printing, Protection};
 
-use super::cards::{card, cards, folding};
+use super::cards::{caption, card, cards, folding};
 use crate::HaloPdfApp;
 
 /// The dialog's state while it is open.
@@ -150,7 +150,7 @@ fn body(ui: &mut Ui, d: &mut ProtectDraft) -> bool {
     let requires = text("Requires user to enter a password for:");
     cards(ui, &text("Protect Using Password"), |ui| {
         card(ui, &requires, |ui| {
-            Field::new(requires.clone()).show(ui, |ui, _| {
+            Field::new(caption(&requires)).show(ui, |ui, _| {
                 RadioGroup::new(requires.clone(), Bind::bound(&mut d.viewing)).show(ui, |ui, _| {
                     Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
                         Radio::new(true).label(text("Viewing")).show(ui);

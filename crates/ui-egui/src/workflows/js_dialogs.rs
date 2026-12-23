@@ -14,7 +14,7 @@ use craft::ui::text::TextField;
 use halopdf_engine::Edit;
 
 use crate::HaloPdfApp;
-use crate::dialogs::cards::{card, cards};
+use crate::dialogs::cards::{caption, card, cards};
 
 /// Document JavaScripts: the script being edited.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -108,7 +108,7 @@ fn document_scripts(app: &mut HaloPdfApp, ui: &mut egui::Ui, open: &mut bool, dr
                 });
             });
             card(ui, tl!("Script"), |ui| {
-                Field::new(tl!("Script Name:")).show(ui, |ui, _| {
+                Field::new(caption(tl!("Script Name:"))).show(ui, |ui, _| {
                     TextField::new(tl!("Script Name:"), Bind::bound(&mut draft.name)).width_chars(FIELD_CHARS).show(ui);
                 });
                 Field::new(tl!("Script")).show(ui, |ui, _| {

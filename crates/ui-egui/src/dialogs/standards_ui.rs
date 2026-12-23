@@ -15,7 +15,7 @@ use craft::ui::style::TypeRole;
 use egui::Ui;
 use halopdf_engine::pdfa::{Issue, Level};
 
-use super::cards::{card, cards};
+use super::cards::{caption, card, cards};
 use crate::HaloPdfApp;
 
 /// The dialog's remembered choice: the level.
@@ -174,12 +174,12 @@ impl StackDialog for PdfaDialog {
                                 Text::new(shown.intents.join(", ")).show(ui);
                             });
                         }
-                        let caption = tl!("Conformance level:").to_string();
-                        Field::new(caption.clone()).show(ui, |ui, _| {
-                            RadioGroup::new(caption.clone(), Bind::bound(&mut f.level)).show(ui, |ui, _| {
+                        let level = tl!("Conformance level:").to_string();
+                        Field::new(caption(&level)).show(ui, |ui, _| {
+                            RadioGroup::new(level.clone(), Bind::bound(&mut f.level)).show(ui, |ui, _| {
                                 Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
-                                    for level in [Level::A2b, Level::A3b] {
-                                        Radio::new(level).label(level.label()).show(ui);
+                                    for choice in [Level::A2b, Level::A3b] {
+                                        Radio::new(choice).label(choice.label()).show(ui);
                                     }
                                 });
                             });

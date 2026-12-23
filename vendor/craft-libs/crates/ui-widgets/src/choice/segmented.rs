@@ -78,6 +78,7 @@ impl<'a, T: Value + 'static> Segmented<'a, T> {
 
 impl<T: Value + 'static> Component for Segmented<'_, T> {
     const ROLE: Role = Role::RADIO_GROUP;
+    const ALT_ROLES: &'static [Role] = &[Role::TAB_LIST];
     const OVERLAYS: bool = false;
     type Style = SegmentedStyle;
     type Output = EditResponse<T>;

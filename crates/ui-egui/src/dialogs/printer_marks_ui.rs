@@ -5,7 +5,7 @@
 use craft::pages::PageRange;
 use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
 use craft::ui::choice::Checkbox;
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, FieldLayout, ShowContainer as _, SideLabel};
 use craft::ui::dialog::dialog_id;
 use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
@@ -116,10 +116,12 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
         Param::custom("all", tl!("Marks"), move |ui, fields, _| {
             let mut d = PrinterMarksDraft::default();
             d.read(fields, k);
-            // In a row of its own the box shows its label, which a field's one control leaves to the field.
+            // A field's one control leaves its name to the field, so the box is given its own label here.
             let mut picked = None;
-            let row = Row::new().show(ui, |ui, _| {
-                picked = Checkbox::new(Bind::given(d.all())).label(tl!("All marks")).show(ui).events.landed().copied();
+            let after = SideLabel::new().layout(FieldLayout::After);
+            let row = Row::new().show(ui, |ui, cx| {
+                let shown = cx.labelled(ui, "all", tl!("All marks").into(), after.clone(), Checkbox::new(Bind::given(d.all())));
+                picked = shown.events.landed().copied();
             });
             if let Some(on) = picked {
                 d.set_all(on);

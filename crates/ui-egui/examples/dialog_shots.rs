@@ -87,10 +87,11 @@ struct Rest {
     acts: Vec<Act>,
 }
 
-/// The files the scenes take beside the one named on the command line: one with comments, one with a form, one that needs
-/// a password, and an older version to compare with.
+/// The files the scenes take beside the one named on the command line: one with comments, one with a form, one with
+/// tagged figures, one that needs a password, and an older version to compare with.
 const COMMENTS: &str = "带批注的报告.pdf";
 const FORM: &str = "登记表.pdf";
+const FIGURES: &str = "带图的报告.pdf";
 const LOCKED: &str = "加密文件.pdf";
 const OLDER: &str = "去年的报告.pdf";
 
@@ -145,7 +146,7 @@ fn rest() -> Vec<Rest> {
         scene("close", Closing),
         scene("revert", Command("file.revert")),
         scene("delete-pages", Command("page.delete")),
-        scene("alternate-text", Command("a11y.alt_text")),
+        Rest { name: "alternate-text", file: Some(FIGURES), opens: Command("a11y.alt_text"), acts: Vec::new() },
         Rest { name: "password", file: Some(LOCKED), opens: Opening, acts: Vec::new() },
         Rest { name: "password-wrong", file: Some(LOCKED), opens: Opening, acts: vec![Type("1234"), Press("Open")] },
         scene("word-count", Named("word-count")),

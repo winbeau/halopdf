@@ -25,3 +25,8 @@ pub(crate) fn folding(ui: &mut Ui, title: &str, open: &mut bool, mut rows: impl 
         });
     });
 }
+
+/// `label` as a field's caption: without the colon it is written with, since the field puts its own after every caption.
+pub(crate) fn caption(label: &str) -> String {
+    label.trim_end_matches([':', '：']).to_owned()
+}
