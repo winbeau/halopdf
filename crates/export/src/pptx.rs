@@ -5,12 +5,12 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::as_docx::{image_mime, room_for};
-use crate::{Image, Page, Run, Table, hex};
+use crate::{Drawing, Face, Image, Page, Run, Step, Table, hex};
 use craft_pptx::table::{Cell, Table as DmlTable};
 use craft_pptx::text::{BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use craft_pptx::{
-    Background, ColorBase, ColorRef, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size, Slide,
-    SlideId, Xfrm, style::PictureFill,
+    Background, ColorBase, ColorRef, CustomPath, Fill, Geom, Line, MediaId, MediaItem, Plain, Presentation, Rgba, Shape, ShapeId, ShapeKind, Size,
+    Slide, SlideId, Xfrm, style::PictureFill,
 };
 
 /// Items on a slide in reading order.
@@ -88,22 +88,23 @@ fn rgba_from_hex(h: &str) -> Option<Rgba> {
     Some(Rgba::rgb(r, g, b))
 }
 
-/// Whether `text` has Chinese, Japanese or Korean characters: PowerPoint then checks and breaks it
-/// as such.
-fn east_asian(text: &str) -> bool {
-    text.chars().any(|c| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{AC00}'..='\u{D7AF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}'))
+fn solid(rgb: Rgba) -> Fill {
+    Fill::Solid { color: ColorRef { base: ColorBase::Rgb { rgb }, mods: Vec::new() } }
 }
 
 /// A formatted DrawingML text run.
-fn dml_run(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3]) -> DmlRun {
+fn dml_run(text: &str, size: f64, bold: bool, italic: bool, color: [f64; 3], face: Face) -> DmlRun {
     let sz = if size.is_finite() { size.clamp(1.0, 4000.0) } else { 12.0 };
+    let east_asian = face.east_asian(text);
     let fill =
         hex(color).and_then(|h| rgba_from_hex(&h)).map(|c| Fill::Solid { color: ColorRef { base: ColorBase::Rgb { rgb: c }, mods: Vec::new() } });
     DmlRun {
         text: text.to_string(),
         props: RunProps {
             size: Some(sz),
-            lang: Some(if east_asian(text) { "zh-CN" } else { "en-US" }.to_owned()),
+            lang: Some(if east_asian.is_some() { "zh-CN" } else { "en-US" }.to_owned()),
+            font: (face != Face::Sans).then(|| face.latin().to_owned()),
+            font_ea: east_asian.map(str::to_owned),
             bold: if bold { Some(true) } else { None },
             italic: if italic { Some(true) } else { None },
             fill,
@@ -134,7 +135,8 @@ fn text_shape(id: u32, name: &str, runs: &[Run], placing: &Placing) -> Shape {
         xfrm.w = (xfrm.w * 1.02 + 1.0).min(MAX_ITEM_PT);
     }
     let line_spacing = wraps.then(|| Spacing::Pts((bh / lines * placing.scale).clamp(1.0, 1584.0)));
-    let dml_runs = runs.iter().map(|r| dml_run(&r.text, r.block.size * placing.scale, r.block.bold, r.block.italic, r.block.color)).collect();
+    let dml_runs =
+        runs.iter().map(|r| dml_run(&r.text, r.block.size * placing.scale, r.block.bold, r.block.italic, r.block.color, r.block.face)).collect();
     Shape {
         id: ShapeId(id),
         name: format!("{name} {id}"),
@@ -157,6 +159,53 @@ fn text_shape(id: u32, name: &str, runs: &[Run], placing: &Placing) -> Shape {
         }),
         ..Default::default()
     }
+}
+
+/// A shape of the page, as one that can be edited: a plain box where the outline is one.
+fn drawing_shape(id: u32, drawing: &Drawing, placing: &Placing) -> Option<Shape> {
+    let rect = drawing.bounds()?;
+    let xfrm = placing.place(rect);
+    let (w, h) = (rect[2] - rect[0], rect[3] - rect[1]);
+    let mut outline = String::new();
+    let mut put = |letter: char, points: &[[f64; 2]]| {
+        outline.push(letter);
+        points.iter().for_each(|[x, y]| outline.push_str(&format!(" {:.2} {:.2}", x - rect[0], rect[3] - y)));
+        outline.push(' ');
+    };
+    for step in &drawing.outline {
+        match step {
+            Step::Move(p) => put('M', &[*p]),
+            Step::Line(p) => put('L', &[*p]),
+            Step::Curve(a, b, c) => put('C', &[*a, *b, *c]),
+            Step::Close => put('Z', &[]),
+        }
+    }
+    let corner =
+        |p: &[f64; 2]| [p[0] - rect[0], rect[2] - p[0]].iter().any(|d| *d < 0.01) && [p[1] - rect[1], rect[3] - p[1]].iter().any(|d| *d < 0.01);
+    let is_box = matches!(drawing.outline.as_slice(), [Step::Move(a), Step::Line(b), Step::Line(c), Step::Line(d), Step::Close | Step::Line(_)] | [Step::Move(a), Step::Line(b), Step::Line(c), Step::Line(d), Step::Line(_), Step::Close] if [a, b, c, d].iter().all(|p| corner(p)) && w > 0.01 && h > 0.01);
+    let geom = if is_box {
+        Geom::preset("rect")
+    } else {
+        // A straight line has no extent across it.
+        Geom::Custom {
+            paths: vec![CustomPath { w: w.max(0.01), h: h.max(0.01), d: outline.trim_end().to_owned(), stroke: true, ..Default::default() }],
+        }
+    };
+    let colour = |c: [f64; 3]| hex(c).and_then(|h| rgba_from_hex(&h)).map(solid);
+    let line = match drawing.stroke {
+        Some((c, width)) => Line { width: Some((width * placing.scale).clamp(0.1, 1584.0)), fill: colour(c), ..Default::default() },
+        None => Line { fill: Some(Fill::None), ..Default::default() },
+    };
+    Some(Shape {
+        id: ShapeId(id),
+        name: format!("Shape {id}"),
+        xfrm: Some(xfrm),
+        kind: ShapeKind::Shape,
+        geom,
+        fill: Some(drawing.fill.and_then(colour).unwrap_or(Fill::None)),
+        line: Some(line),
+        ..Default::default()
+    })
 }
 
 /// A DrawingML table shape with explicit cell borders, where the page has the table.
@@ -182,7 +231,7 @@ fn pptx_table(shape_id: u32, t: &Table, placing: &Placing) -> Shape {
         let mut cells = Vec::new();
         for c in row {
             let span = c.span.max(1);
-            let run = dml_run(&c.text, c.size * placing.scale, c.bold, c.italic, c.color);
+            let run = dml_run(&c.text, c.size * placing.scale, c.bold, c.italic, c.color, c.face);
             cells.push(Cell {
                 text: TextBody { paragraphs: vec![Paragraph { runs: vec![run], ..Default::default() }], ..Default::default() },
                 grid_span: span as u32,
@@ -218,6 +267,12 @@ fn pptx_table(shape_id: u32, t: &Table, placing: &Placing) -> Shape {
 /// When `pages` is empty, produces a presentation with a single blank slide so the resulting
 /// `.pptx` file is a valid OpenXML package that PowerPoint can open without repair warnings.
 pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
+    pptx_with_drawings(pages, &[], title)
+}
+
+/// [`pptx`] with the shapes each page draws, in the order it draws them: they go under its pictures,
+/// but for those that are only lines, which mark something in a picture.
+pub fn pptx_with_drawings(pages: &[Page], drawings: &[Vec<Drawing>], title: &str) -> Vec<u8> {
     let dummy = [Page::default()];
     let pages = if pages.is_empty() { &dummy[..] } else { pages };
 
@@ -247,6 +302,7 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
             let x1 = runs.iter().map(|r| r.block.rect[2]).fold(first.rect[2], f64::max);
             parts.push(([first.rect[0], first.rect[1], x1, first.rect[3]], first.size, SlideBodyItem::Para(runs)));
         }
+        let table_rects: Vec<[f64; 4]> = tables.iter().map(|t| t.rect).collect();
         for t in tables {
             parts.push((t.rect, 11.0, SlideBodyItem::Table(t)));
         }
@@ -291,12 +347,25 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
             }
             shape_id += 1;
         }
+        let is_line = |r: &[f64; 4]| r[2] - r[0] <= 3.0 || r[3] - r[1] <= 3.0;
+        let (mut below, mut above) = (Vec::new(), Vec::new());
+        for drawing in drawings.get(slide_idx).into_iter().flatten() {
+            let Some(rect) = drawing.bounds() else { continue };
+            // The lines of a table are its borders already.
+            let inside = |t: &[f64; 4]| rect[0] >= t[0] - 3.0 && rect[1] >= t[1] - 3.0 && rect[2] <= t[2] + 3.0 && rect[3] <= t[3] + 3.0;
+            if is_line(&rect) && table_rects.iter().any(inside) {
+                continue;
+            }
+            let Some(shape) = drawing_shape(shape_id, drawing, &placing) else { continue };
+            shape_id += 1;
+            if drawing.fill.is_some() { &mut below } else { &mut above }.push(shape);
+        }
         // The largest first, so that a small picture on a large one shows.
         under.sort_by(|a, b| {
             let area = |s: &Shape| s.xfrm.map_or(0.0, |x| x.w * x.h);
             area(b).total_cmp(&area(a))
         });
-        let shapes = under.into_iter().chain(text).collect();
+        let shapes = below.into_iter().chain(under).chain(above).chain(text).collect();
         let background = p
             .background
             .and_then(hex)

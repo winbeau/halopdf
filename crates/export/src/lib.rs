@@ -13,7 +13,7 @@
 mod pptx;
 mod zip;
 
-pub use pptx::pptx;
+pub use pptx::{pptx, pptx_with_drawings};
 pub use zip::Zip;
 
 mod as_docx;
@@ -23,6 +23,7 @@ mod as_rtf;
 mod as_word;
 mod clip;
 mod flow;
+mod grid;
 mod layout;
 
 #[cfg(test)]
@@ -40,7 +41,7 @@ pub(crate) use craft_html::standalone::esc;
 use craft_html::standalone::{allowed, base64};
 #[cfg(test)]
 use flow::list_item;
-pub use layout::{Block, Cell, Image, Page, Table};
+pub use layout::{Block, Cell, Drawing, Face, Image, Page, Step, Table};
 #[cfg(test)]
 use layout::{LOOKUP_STEPS, MAX_COLS, body_size};
 pub(crate) use layout::{Run, flowing_paragraphs, reading_order, tables};

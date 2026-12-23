@@ -12,6 +12,7 @@ fn varied_page(n: usize) -> Page {
             color: [(i % 256) as f64 / 255.0, (i / 256 % 256) as f64 / 255.0, 0.5],
             rotation: 0.0,
             space_around: [false; 2],
+            face: Default::default(),
         })
         .collect();
     Page { width: 612.0, height: 792.0, blocks, images: Vec::new(), background: None, rules: Vec::new() }
@@ -53,6 +54,7 @@ fn page() -> Page {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     Page {
         width: 612.0,
@@ -132,7 +134,7 @@ fn word_does_not_invent_borders_for_aligned_invoice_fields() {
 
 #[test]
 fn word_table_cell_widths_follow_the_columns_they_span() {
-    let cell = |text: &str, span| Cell { text: text.into(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span };
+    let cell = |text: &str, span| Cell { text: text.into(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span, face: Default::default() };
     let table = Table {
         rect: [0.0, 0.0, 300.0, 100.0],
         cols: vec![0.0, 50.0, 150.0],
@@ -224,6 +226,7 @@ fn word_overlap_does_not_consume_invoice_body_space() {
         color: [0.8; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     p.images = page().images;
     let d = docx(&[p], "Invoice");
@@ -382,6 +385,7 @@ fn word_opens_text_with_control_characters_and_long_pages() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     let d = docx(&[p.clone()], "Receipt\u{1}");
     let xml = part(&d, "word/document.xml");
@@ -452,6 +456,7 @@ fn rtf_escapes_and_sizes() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     let r = rtf(&[p]);
     assert!(r.starts_with("{\\rtf1") && r.trim_end().ends_with('}'));
@@ -547,6 +552,7 @@ fn table_page() -> Page {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     Page {
         width: 612.0,
@@ -571,6 +577,7 @@ fn table_page() -> Page {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             },
         ],
         images: Vec::new(),
@@ -645,6 +652,7 @@ fn a_staircase_of_blocks_is_not_a_huge_table() {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             }
         })
         .collect();
@@ -673,6 +681,7 @@ fn word_opens_tables_up_to_its_column_limit() {
                         color: [0.0; 3],
                         rotation: 0.0,
                         space_around: [false; 2],
+                        face: Default::default(),
                     }
                 })
             })
@@ -688,7 +697,17 @@ fn word_opens_tables_up_to_its_column_limit() {
 }
 
 fn block(t: &str, x0: f64, y0: f64, x1: f64, y1: f64) -> Block {
-    Block { text: t.into(), rect: [x0, y0, x1, y1], size: 12.0, bold: false, italic: false, color: [0.0; 3], rotation: 0.0, space_around: [false; 2] }
+    Block {
+        text: t.into(),
+        rect: [x0, y0, x1, y1],
+        size: 12.0,
+        bold: false,
+        italic: false,
+        color: [0.0; 3],
+        rotation: 0.0,
+        space_around: [false; 2],
+        face: Default::default(),
+    }
 }
 
 /// #2806: a sentence whose link is set in another colour or font runs on as separate blocks
@@ -809,6 +828,7 @@ fn two_column_body_text_is_not_mistaken_for_a_table() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let p = Page {
         width: 612.0,
@@ -1063,6 +1083,7 @@ fn markdown_escapes_markup_and_keeps_emphasis_and_tables() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let p = Page {
         width: 612.0,
@@ -1121,6 +1142,7 @@ fn two_column_and_turned_text_export_in_reading_order() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let columns = Page {
         width: 595.0,
@@ -1159,6 +1181,7 @@ fn two_column_and_turned_text_export_in_reading_order() {
         color: [0.0; 3],
         rotation: -90.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let rotated = Page {
         width: 792.0,
@@ -1694,6 +1717,7 @@ fn word_rotated_text_is_a_turned_line() {
         color: [0.0; 3],
         rotation: 90.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     let doc = craft_docx::read(&docx(&[p], "Draft")).unwrap();
     let objects = body_objects(&doc);

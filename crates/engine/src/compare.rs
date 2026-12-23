@@ -495,6 +495,7 @@ impl crate::Document {
                             italic,
                             color: b.color,
                             rotation: b.rotation - f64::from(info.rotation),
+                            face: halopdf_export::Face::of(&b.base_font),
                         }
                     })
                     .collect();
@@ -535,6 +536,40 @@ impl crate::Document {
         (pages, truncated)
     }
 
+    /// The shapes each page draws, on the displayed page in points (y up), and the pages (0-based) that
+    /// draw more than are read.
+    fn export_drawings(&self) -> (Vec<Vec<halopdf_export::Drawing>>, Vec<usize>) {
+        use halopdf_export::Step;
+        let Some(cos) = self.editor.as_ref().map(|e| &e.cos) else { return (Vec::new(), Vec::new()) };
+        let mut cut_short = Vec::new();
+        let pages = self.info.pages.iter().enumerate().map(|(i, info)| {
+            let (mut drawings, more) = crate::export_drawings::page_drawings(cos, i);
+            if more {
+                cut_short.push(i);
+            }
+            let show = |[x, y]: [f64; 2]| {
+                let [x, y] = info.user_to_view_f64(x, y);
+                [x, f64::from(info.height) - y]
+            };
+            let unit = display_unit(info);
+            for drawing in &mut drawings {
+                for step in &mut drawing.outline {
+                    *step = match *step {
+                        Step::Move(p) => Step::Move(show(p)),
+                        Step::Line(p) => Step::Line(show(p)),
+                        Step::Curve(a, b, c) => Step::Curve(show(a), show(b), show(c)),
+                        Step::Close => Step::Close,
+                    };
+                }
+                if let Some((_, width)) = &mut drawing.stroke {
+                    *width *= unit;
+                }
+            }
+            drawings
+        });
+        (pages.collect(), cut_short)
+    }
+
     /// The document as a Word, PowerPoint, HTML or RTF file.
     pub fn export_office(&self, format: OfficeFormat) -> Vec<u8> {
         self.export_office_checked(format).bytes
@@ -550,7 +585,13 @@ impl crate::Document {
         let language = self.initial_view().language;
         let bytes = match format {
             OfficeFormat::Docx => halopdf_export::docx_with_language(&pages, &title, language.as_deref()),
-            OfficeFormat::Pptx => halopdf_export::pptx(&pages, &title),
+            OfficeFormat::Pptx => {
+                let (drawings, cut_short) = self.export_drawings();
+                truncated_pages.extend(cut_short);
+                truncated_pages.sort_unstable();
+                truncated_pages.dedup();
+                halopdf_export::pptx_with_drawings(&pages, &drawings, &title)
+            }
             OfficeFormat::Html => halopdf_export::html_with_language(&pages, &title, language.as_deref()).into_bytes(),
             OfficeFormat::HtmlSimple => halopdf_export::html_simple_with_language(&pages, &title, language.as_deref()).into_bytes(),
             OfficeFormat::Rtf => {

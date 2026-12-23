@@ -73,6 +73,15 @@ const DPIS: [u32; 5] = [72, 96, 150, 300, 600];
 const MIN_SIDES: [u32; 6] = [0, 16, 32, 64, 128, 256];
 const DEFAULT_QUALITY: u8 = 85;
 
+/// A resolution with what it is good for.
+fn dpi_label(n: u32) -> &'static str {
+    match n {
+        0..100 => tl!("{dpi} pixels/inch, for screens"),
+        300.. => tl!("{dpi} pixels/inch, for printing"),
+        _ => tl!("{dpi} pixels/inch"),
+    }
+}
+
 fn min_side_label(n: u32) -> String {
     if n == 0 { tl!("No limit").to_string() } else { crate::i18n::trn(crate::i18n::current(), u64::from(n), "{n} pixel", "{n} pixels") }
 }
@@ -90,8 +99,7 @@ fn params(kind: ExportKind, count: usize, current: usize) -> Vec<Param> {
     let mut rows = Vec::new();
     match kind {
         ExportKind::Image => {
-            let dpis =
-                DPIS.iter().map(|n| (n.to_string(), Label::from(crate::i18n::fmt(tl!("{dpi} pixels/inch"), &[("dpi", &n.to_string())])))).collect();
+            let dpis = DPIS.iter().map(|n| (n.to_string(), Label::from(crate::i18n::fmt(dpi_label(*n), &[("dpi", &n.to_string())])))).collect();
             rows.push(Param::new("dpi", tl!("Resolution"), ParamKind::choice(dpis, Some("150".into()))));
             let formats = ["png", "jpeg", "tiff"]
                 .iter()
@@ -150,7 +158,7 @@ pub(crate) fn open(app: &mut HaloPdfApp, ctx: &egui::Context, kind: ExportKind) 
                     Some("tiff") => ImageFormat::Tiff,
                     _ => ImageFormat::Png,
                 };
-                (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document."), &[("f", f.label())]))
+                (tl!("Export to Image"), crate::i18n::fmt(tl!("One {f} file per page, named after the document and the page."), &[("f", f.label())]))
             }
             ExportKind::Text => (tl!("Export to Text"), tl!("Plain text in reading order; pages are separated by form feeds.").to_string()),
             ExportKind::AllImages => (

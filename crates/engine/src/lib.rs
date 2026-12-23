@@ -32,6 +32,7 @@ mod document;
 mod edit;
 mod error;
 pub mod export;
+mod export_drawings;
 mod field_detection;
 pub mod field_table;
 mod fill_sign;

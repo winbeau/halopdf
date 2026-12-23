@@ -505,7 +505,7 @@ ribbon tab	Review	审阅
 	It couldn't be converted: {why}	无法转换：{why}
 	{name} was converted with {program}.	{name} 已用 {program} 转换。
 	 The pictures are as PowerPoint made them: the originals couldn't be put back safely.	图片保持 PowerPoint 导出的样子：没能稳妥地换回原图。
-	 As PowerPoint made them: {names}.	保持 PowerPoint 导出样子的有：{names}。
+	 As PowerPoint made them: {names}.	没有换回的：{names}。
 	{name} on slide {n} ({why})	第 {n} 页的 {name}（{why}）
 	{n} more	另外 {n} 张
 	, 	、
@@ -536,6 +536,9 @@ ribbon tab	Review	审阅
 	Export\nto Word	导出\n为 Word
 	Export\nto PPT	导出\n为 PPT
 	Export\nto images	导出\n为图片
+	{dpi} pixels/inch, for screens	{dpi} 像素/英寸，屏幕上看
+	{dpi} pixels/inch, for printing	{dpi} 像素/英寸，适合打印
+	One {f} file per page, named after the document and the page.	每页一个 {f} 文件，文件名带页码。
 	Export to HTML	导出为 HTML
 	Export to text	导出为文本
 	Export to RTF	导出为 RTF
