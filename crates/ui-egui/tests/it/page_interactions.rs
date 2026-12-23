@@ -174,7 +174,8 @@ fn the_fields_of_the_edit_pane_keep_room_for_their_values_at_every_width() {
         // One below another, each with its name, and none over the next one or its name.
         for (at, pair) in fields.windows(2).enumerate() {
             let next = names[at + 1];
-            let label = h.query_all_by_label_contains(next).filter(|n| n.role() == Role::Label && n.rect().left() < pane.right());
+            let named = |n: &egui_kittest::kittest::AccessKitNode<'_>| n.role() == Role::Label && n.label().is_some_and(|l| l.contains(next));
+            let label = h.query_all_by(named).filter(|n| n.rect().left() < pane.right());
             let label = label.map(|n| n.rect()).find(|r| r.top() >= section.top()).unwrap_or(pair[1]);
             assert!(pair[0].bottom() <= pair[1].top() + 0.5, "{} is over {next}: {pair:?}", names[at]);
             assert!(!pair[0].shrink(1.0).intersects(label), "{} is over the name {next}: {:?} {label:?}", names[at], pair[0]);
