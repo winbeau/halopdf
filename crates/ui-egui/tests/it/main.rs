@@ -41,6 +41,7 @@ mod contrast;
 mod create;
 mod date_format;
 mod dialog_chrome;
+mod dialog_options;
 mod docking;
 mod document_links;
 mod edit;
