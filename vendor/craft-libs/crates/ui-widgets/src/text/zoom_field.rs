@@ -21,7 +21,8 @@ const MESSAGE_DECIMALS: usize = 2;
 ///
 /// - Typing takes digits, `-`, `/` and the decimal separator: `a/b` is the zoom `a ÷ b × 100` %. Non-positive
 ///   entries are rejected; a second separator applies the number before it and reports [`InvalidZoom`].
-/// - Tab writes the typed number in the field's own form and selects it; focus stays and nothing applies.
+/// - Tab writes the typed number in the field's own form and selects it; focus stays and nothing applies. With
+///   [`tab_moves`](ZoomField::tab_moves) it applies the number and moves on, so that the keyboard gets past the field.
 /// - A press on a part declared `holds_drafts` (the pasteboard, the title bar) keeps the typed zoom unapplied; the
 ///   next Enter applies it.
 #[derive(crate::contract::Pattern)]
@@ -33,6 +34,7 @@ pub struct ZoomField {
     scrub: bool,
     enabled: bool,
     status_bar: bool,
+    tab_moves: bool,
     scale: ZoomScale,
 }
 
@@ -61,7 +63,17 @@ impl ZoomScale {
 impl ZoomField {
     /// A zoom field named `label` over `view` (`None` when no view is known) of a document of `document` units.
     pub fn new(label: impl Into<Label>, view: Option<CanvasView>, document: Size) -> Self {
-        ZoomField { label: label.into(), view, document, stepper: false, scrub: false, enabled: true, status_bar: false, scale: ZoomScale::Device }
+        ZoomField {
+            label: label.into(),
+            view,
+            document,
+            stepper: false,
+            scrub: false,
+            enabled: true,
+            status_bar: false,
+            tab_moves: false,
+            scale: ZoomScale::Device,
+        }
     }
 
     /// What 100 % means: device pixels (the default) or document points.
@@ -89,6 +101,13 @@ impl ZoomField {
     #[must_use]
     pub fn enabled(mut self, on: bool) -> Self {
         self.enabled = on;
+        self
+    }
+
+    /// Tab applies what was typed and moves to the next control.
+    #[must_use]
+    pub fn tab_moves(mut self) -> Self {
+        self.tab_moves = true;
         self
     }
 
@@ -129,6 +148,9 @@ impl ZoomField {
         }
         if self.scrub {
             field = field.scrub_by_label();
+        }
+        if self.tab_moves {
+            field = field.tab_moves();
         }
         if self.status_bar {
             field = field.status_zoom();

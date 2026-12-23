@@ -838,7 +838,7 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         return;
     }
     let source_lines = doc.text_lines(page);
-    if let Some(lying) = Lying::of(&doc.info, page, &blocks, &source_lines, l) {
+    if let Some(lying) = Lying::of(&doc.info, page, &blocks, &source_lines, l, session.stacked.get(&page).copied()) {
         session.image_selection = None;
         session.line_editor = None;
         session.lying = Some(lying);
@@ -927,7 +927,7 @@ pub(crate) fn paragraph_controls(
             .or(hovered)
             .filter(|(p, _)| *p == page)
             .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)))
-            .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l).is_none());
+            .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
         if adding_text && let Some(block) = clicked {
@@ -1252,8 +1252,9 @@ impl TextEditorHost for ParagraphHost<'_> {
     fn caret(&mut self, offset: usize, line: Option<usize>) -> Option<CaretLine> {
         if let Some(placed) = self.placed() {
             let row = placed.rows.get(placed.row_at(offset, line))?;
-            let x = row.x(offset.saturating_sub(row.chars.start));
-            return Some(CaretLine::new(self.page_to_doc(x, row.top), self.page_to_doc(x, row.bottom)));
+            let column = offset.saturating_sub(row.chars.start);
+            let (x, [top, bottom]) = (row.x(column), row.caret(column));
+            return Some(CaretLine::new(self.page_to_doc(x, top), self.page_to_doc(x, bottom)));
         }
         let cursor = self.cursor(offset, line);
         let rect = self.galley().pos_from_cursor(cursor);

@@ -61,6 +61,7 @@ fn kind_of(id: &str) -> CommandKind {
         | "view.side_panel"
         | "view.tools_pane"
         | "view.split"
+        | "view.collapse_ribbon"
         | "view.rulers" => CommandKind::Toggle,
         _ => CommandKind::Command,
     }
@@ -166,11 +167,17 @@ fn state_of(app: &HaloPdfApp, ctx: &egui::Context, command: &CommandRef, gated: 
     if let Some(checked) = checked(app, command) {
         state = state.checked(checked);
     }
+    // The catalog is built once, with the English names; a control that has no name of its own shows this one.
+    if crate::i18n::current() != crate::i18n::Lang::EN && crate::commands::english_label(&command.id).is_some() {
+        state = state.title(crate::commands::control_label(&command.id));
+    }
     if !enabled
         && !gated
         && let Some(spec) = engine::command(&command.id)
     {
         state = state.hint(app.disabled_reason(spec));
+    } else if !enabled && !gated && matches!(command.id.as_str(), menus::PREVIOUS_COMMENT | menus::NEXT_COMMENT) {
+        state = state.hint(tl!("The document has no comments"));
     }
     if menus::panel(command).is_some_and(|panel| has_content(app, panel)) {
         state = state.marked(true);
@@ -253,6 +260,7 @@ fn checked(app: &HaloPdfApp, command: &CommandRef) -> Option<bool> {
         "view.full_screen_with_menu_bar" => app.screen_mode == craft::ui::shell::ScreenMode::FullScreenWithMenuBar,
         "view.read_mode" => app.mode == Mode::Read,
         "view.rulers" => app.show_rulers,
+        "view.collapse_ribbon" => app.ribbon_minimised,
         "view.side_panel" => app.right().is_some(),
         "view.tools_pane" => app.left_open(),
         "view.split" => app.panes.split.is_some(),

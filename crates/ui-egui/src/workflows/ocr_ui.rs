@@ -872,6 +872,7 @@ impl HaloPdfApp {
                     && let Some(view) = self.views.iter_mut().find(|v| v.id == doc)
                 {
                     view.document_changed(ctx, &info);
+                    view.session.stacked.extend(found.iter().filter(|page| page.skipped.is_none()).map(|page| (page.page, page.stacked)));
                 }
                 // An automatic run that found nothing (a page that has text of its own) says nothing.
                 if automatic && words == 0 {
@@ -1056,7 +1057,7 @@ mod tests {
             confidence,
             source: "ocrs".into(),
         };
-        OcrPage { page: 0, words: vec![word], already_on_page: 0, skipped: None, notes }
+        OcrPage { page: 0, words: vec![word], stacked: false, already_on_page: 0, skipped: None, notes }
     }
 
     /// A run on the active document, as the start of one leaves it.

@@ -50,6 +50,9 @@ pub(crate) fn shortcut_text(shortcut: Shortcut, mac: bool) -> String {
     if shortcut.command || shortcut.mac_ctrl {
         parts.push(crate::i18n::key_name("Ctrl"));
     }
+    if shortcut.alt {
+        parts.push(crate::i18n::key_name("Alt"));
+    }
     if shortcut.shift {
         parts.push(crate::i18n::key_name("Shift"));
     }
@@ -98,6 +101,10 @@ impl HaloPdfApp {
             self.offer_clip_content(pasted);
         }
         let id = fired.command.id.as_str();
+        // A collapsed ribbon opened for one command goes back once it has run.
+        if fired.source != craft::ui::runtime::commands::FireSource::Key {
+            self.ribbon_open = None;
+        }
         // A Save shortcut pressed on one frame fires at the start of the next frame; if another
         // document became active meanwhile, the shortcut belongs to the first document, not the new one.
         if fired.source == craft::ui::runtime::commands::FireSource::Key
@@ -621,6 +628,7 @@ impl HaloPdfApp {
             "view.full_screen_with_menu_bar" => self.toggle_full_screen_with_menu_bar(),
             "view.read_mode" => self.switch_mode(ctx, if self.mode == Mode::Read { Mode::AllTools } else { Mode::Read }, false),
             "view.rulers" => self.show_rulers = !self.show_rulers,
+            "view.collapse_ribbon" => self.collapse_ribbon(!self.ribbon_minimised),
             "view.split" => self.toggle_split(ctx),
             crate::viewer_prefs::TOGGLE => self.toggle_interface(),
             "view.previous_view" | "view.next_view" => {

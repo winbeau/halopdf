@@ -129,9 +129,11 @@ fn text_of(core: &super::CxCore<'_>, shows_label: bool, canvas_control: bool, me
     }
 }
 
-/// A tooltip's text followed by the chord that does the same, as every tooltip shows a key: "Hide Layers (⌘,)".
+/// A tooltip's text with the chord that does the same, as every tooltip shows a key: "Hide Layers (⌘,)". In a text of
+/// several lines the first is the name, and the chord follows it.
 pub fn with_chord(base: &str, chord: &craft_keymap::Chord, os: craft_keymap::Platform) -> String {
-    format!("{base} ({})", chord.display(os))
+    let (name, more) = base.split_at(base.find('\n').unwrap_or(base.len()));
+    format!("{name} ({}){more}", chord.display(os))
 }
 
 /// The tooltip of a member of a collection's run (`Collection::MEMBERS`) the pointer rests on: shown by the
@@ -417,7 +419,12 @@ impl Component for TipText<'_> {
 
     fn style(cx: &StyleCx<'_>, _: TipTextStyleKey) -> TipStyle {
         let fill = StyleColor(cx.surface(SurfaceKind::Popup).fill);
-        TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics: cx.control().metrics() }
+        let mut metrics = cx.control().metrics();
+        // A control's least height keeps its one line clear of its edges; several lines need as much as at the sides.
+        let clear = metrics.padding.start;
+        metrics.padding.top = metrics.padding.top.max(clear);
+        metrics.padding.bottom = metrics.padding.bottom.max(clear);
+        TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics }
     }
 
     fn measure(&mut self, cx: &super::MeasureCx<'_, Self>) -> Vec2 {

@@ -434,7 +434,7 @@ fn ctrl_tab_steps_and_wraps(h: &mut Harness<'static, HaloPdfApp>) {
 
 fn escape_leaves_full_screen(h: &mut Harness<'static, HaloPdfApp>) {
     assert!(!h.state().full_screen());
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(2);
     assert!(h.state().full_screen(), "⌘L / Ctrl+L enters full screen");
     h.key_press(Key::Escape);
@@ -461,14 +461,14 @@ fn f11_toggles_full_screen_with_menu_bar_apart_from_full_screen_mode() {
 
     h.key_press(Key::F11);
     h.run_steps(2);
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(2);
     assert!(h.state().full_screen());
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(2);
     assert_eq!(h.state().screen_mode, ScreenMode::FullScreenWithMenuBar, "leaving full screen mode keeps the full-screen window");
 
-    h.key_press_modifiers(Modifiers::COMMAND, Key::L);
+    h.press_full_screen();
     h.run_steps(2);
     h.key_press(Key::F11);
     h.run_steps(2);
@@ -497,11 +497,11 @@ fn the_pages_menu_comes_from_the_registry() {
 #[test]
 fn the_palette_runs_what_is_picked_in_it() {
     use egui_kittest::kittest::NodeT;
-    // Ctrl+K, type `query`, then Enter or a click on the row labelled `label`, which must be enabled.
+    // Ctrl+Shift+K, type `query`, then Enter or a click on the row labelled `label`, which must be enabled.
     fn pick(h: &mut Harness<'static, HaloPdfApp>, query: &str, label: &str, click: bool) {
-        h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+        h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
         h.run_steps(3);
-        assert!(palette_open(h), "Ctrl+K opens the palette");
+        assert!(palette_open(h), "Ctrl+Shift+K opens the palette");
         h.event(egui::Event::Text(query.into()));
         h.run_steps(2);
         {
@@ -541,9 +541,9 @@ fn the_open_palette_holds_the_window() {
     h.run_steps(3);
     assert_eq!(rotation(&h), 90);
     assert!(!print_disabled(&h), "Print… is enabled with a document open");
-    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
     h.run_steps(3);
-    assert!(palette_open(&h), "Ctrl+K opens the palette");
+    assert!(palette_open(&h), "Ctrl+Shift+K opens the palette");
     assert!(print_disabled(&h), "the toolbar's Print… is disabled under the palette");
     for key in [Key::Z, Key::L, Key::Backslash] {
         h.key_press_modifiers(Modifiers::COMMAND, key);
@@ -559,9 +559,9 @@ fn the_open_palette_holds_the_window() {
 #[test]
 fn a_press_outside_the_palette_closes_it() {
     let mut h = harness();
-    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
     h.run_steps(3);
-    assert!(palette_open(&h), "Ctrl+K opens the palette");
+    assert!(palette_open(&h), "Ctrl+Shift+K opens the palette");
     // The window's bottom-left corner, well away from the box centred near the top.
     let corner = h.ctx.content_rect().left_bottom() + egui::vec2(24.0, -24.0);
     h.hover_at(corner);
@@ -584,7 +584,7 @@ fn a_dialog_over_the_open_palette_disables_its_rows() {
             h.get_by(|n| n.role() == egui::accesskit::Role::ListBoxOption && n.label().is_some_and(|l| l.starts_with("Rotate pages clockwise")));
         row.accesskit_node().is_disabled()
     };
-    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
     h.run_steps(3);
     h.event(egui::Event::Text("rotate pages clockwise".into()));
     h.run_steps(2);
@@ -667,9 +667,9 @@ fn localized_shortcuts_update_immediately_and_keep_command_ids_and_key_bindings(
     h.ctx.set_os(OperatingSystem::Windows);
     h.set_option("language", "de").unwrap();
     h.run_steps(2);
-    h.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND, Key::K);
+    h.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
     h.run_steps(3);
-    assert!(palette_open(&h), "the localized Strg+K display still binds Ctrl+K");
+    assert!(palette_open(&h), "the localized Strg+Umschalt+K display still binds Ctrl+Shift+K");
 }
 
 /// Searching by the stable command id works in a translated interface: the id is typed into the open palette
@@ -684,7 +684,7 @@ fn palette_search_by_command_id_runs_the_command_in_a_translated_interface() {
     h.ctx.set_os(OperatingSystem::Windows);
     h.set_option("language", "de").unwrap();
     h.run_steps(2);
-    h.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND, Key::K);
+    h.key_press_modifiers(Modifiers::CTRL | Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
     h.run_steps(3);
     assert!(palette_open(&h));
     h.event(egui::Event::Text("view.read_mode".into()));
@@ -753,4 +753,42 @@ fn command_w_closes_empty_macos_window_but_not_an_empty_windows_window() {
         h.step();
         assert_eq!(close_requested(&h), should_close, "{os:?}: only an empty macOS window should close");
     }
+}
+
+/// The keys Word uses on a Mac do what Word does with them, and the commands that had them have others.
+#[test]
+fn words_keys_on_a_mac() {
+    let mut h = harness();
+    h.ctx.set_os(OperatingSystem::Mac);
+    craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
+    h.run_steps(2);
+    let (cmd, shift) = (Modifiers::COMMAND | Modifiers::MAC_CMD, Modifiers::SHIFT);
+    let press = |h: &mut Harness<'static, HaloPdfApp>, modifiers: Modifiers, key: Key| {
+        h.key_press_modifiers(modifiers, key);
+        h.run_steps(3);
+    };
+    for key in [Key::L, Key::R] {
+        press(&mut h, cmd, key);
+        assert!(!h.state().full_screen() && !h.state().show_rulers, "⌘{key:?} is left for alignment");
+    }
+    press(&mut h, cmd, Key::K);
+    assert_eq!(h.state().quick_tool, halopdf_ui_egui::QuickTool::Link, "⌘K puts in a link");
+    assert!(!h.state().palette_open);
+    press(&mut h, cmd | shift, Key::K);
+    assert!(h.state().palette_open, "⇧⌘K searches the commands");
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    press(&mut h, cmd | Modifiers::ALT, Key::R);
+    assert!(h.state().ribbon_minimised, "⌥⌘R collapses the ribbon");
+    press(&mut h, cmd | Modifiers::ALT, Key::R);
+    assert!(!h.state().ribbon_minimised);
+    press(&mut h, cmd | Modifiers::ALT, Key::G);
+    let page = h.get_by_role_and_label(egui::accesskit::Role::TextInput, "Current page");
+    assert!(egui_kittest::kittest::NodeT::accesskit_node(&page).is_focused(), "⌥⌘G goes to a page");
+    h.key_press(Key::Escape);
+    h.run_steps(3);
+    press(&mut h, cmd | Modifiers::CTRL, Key::F);
+    assert!(h.state().full_screen(), "⌃⌘F fills the screen");
+    press(&mut h, cmd | Modifiers::CTRL, Key::F);
+    assert!(!h.state().full_screen());
 }

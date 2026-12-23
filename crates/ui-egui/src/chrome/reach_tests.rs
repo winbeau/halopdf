@@ -20,6 +20,10 @@ const REPLACED: &[(&str, &[&str])] = &[
     // pane with its formatting, as Edit text does.
     ("button Format", &["edit.edit_text"]),
     ("button Split", &["page.split"]),
+    // The buttons that make a PDF of a file say so.
+    ("button Word", &["button Word\nto PDF"]),
+    ("button Excel", &["button Excel\nto PDF"]),
+    ("button PPT", &["button PPT\nto PDF"]),
     ("button Stamp", &["comment.stamp"]),
 ];
 const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");

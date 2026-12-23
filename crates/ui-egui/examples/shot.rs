@@ -4,7 +4,7 @@
 //! cargo run -p halopdf-ui-egui --example shot -- out.png [file.pdf] [--size 1440x900] [--scale 2] [--page 3 --panel pages …]
 //! ```
 //! `--run <command>` runs a command after the options (`--run print.dialog`), and `--open <name>` then presses the button of
-//! that accessible name, to show the menu it opens. Before that `--click <x>,<y>` clicks the first page there (points from
+//! that accessible name, to show the menu it opens; `--hover <name>` rests the pointer on it, to show its tooltip. Before that `--click <x>,<y>` clicks the first page there (points from
 //! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. `--width N` downscales the image to N pixels wide (README screenshots). Any other
 //! `--key value` pair is passed to `HaloPdfApp::set_option`
 //! (the same verbs as the desktop app's command-line flags and the future control channel).
@@ -76,6 +76,7 @@ fn main() -> Result<(), String> {
     let mut runs: Vec<String> = Vec::new();
     // `--open <name>`: the button pressed before the picture is taken.
     let mut open: Option<String> = None;
+    let mut hover: Option<String> = None;
     // `--click <x>,<y>`: a place of the first page that is clicked, and `--tab <name>`: the tab then brought to the front.
     let mut click: Option<egui::Vec2> = None;
     let mut tab: Option<String> = None;
@@ -93,6 +94,7 @@ fn main() -> Result<(), String> {
             Some("ocr-verify") => ocr_verify = args.next().is_some_and(|v| v == "on"),
             Some("run") => runs.push(args.next().unwrap_or_default()),
             Some("open") => open = args.next(),
+            Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
             Some("click") => {
                 let v = args.next().unwrap_or_default();
@@ -180,6 +182,11 @@ fn main() -> Result<(), String> {
     if let Some(name) = &open {
         harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--open {name}: no such button"))?.click();
         harness.run_steps(6);
+    }
+    if let Some(name) = &hover {
+        let at = harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--hover {name}: no such button"))?.rect().center();
+        harness.hover_at(at);
+        harness.run_steps(30);
     }
     let mut image = harness.render()?;
     if let Some(w) = width.filter(|w| *w < image.width()) {

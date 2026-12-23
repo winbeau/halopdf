@@ -470,3 +470,743 @@ ribbon tab	Review	审阅
 	Image resolution	图像分辨率
 	the new document could not be opened	无法打开新文档
 @plural	{n} pixel|{n} pixels	{n} 像素
+
+# What the buttons of the ribbon do, for their tooltips, and what else the collapsed ribbon and its menus say.
+	Word\nto PDF	Word\n转 PDF
+	Excel\nto PDF	Excel\n转 PDF
+	PPT\nto PDF	PPT\n转 PDF
+	Images\nto PDF	图片\n转 PDF
+	Makes a PDF of a Word file.	把 Word 文件做成 PDF。
+	Makes a PDF of an Excel file.	把 Excel 文件做成 PDF。
+	Makes a PDF of a PowerPoint file.	把 PowerPoint 文件做成 PDF。
+	Clipboard to PDF	剪贴板转 PDF
+	Several files to PDF	多个文件转 PDF
+	Export\nto Word	导出\n为 Word
+	Export\nto PPT	导出\n为 PPT
+	Export\nto images	导出\n为图片
+	Export to HTML	导出为 HTML
+	Export to text	导出为文本
+	Export to RTF	导出为 RTF
+	Save as PDF/A	另存为 PDF/A
+	Snaps to the drawing, shows the results or exports them.	对齐图形、查看或导出测量结果。
+	Adds a list, a button, a picture, a date or a table of fields.	添加列表框、按钮、图像、日期或字段表格。
+	Draws lines, arrows, boxes and other shapes.	画直线、箭头、方框等形状。
+	Puts several files together as one PDF.	把几个文件合成一个 PDF。
+	This is a drawing of several parts, not one picture. Ungroup it first.	这是由几部分组成的图形，不是一张图片。请先取消组合。
+	The picture isn't cropped.	这张图片没有裁剪过。
+	Puts another picture in the same place.	在同一位置换上另一张图片。
+	Writes the picture to a file.	把图片存成文件。
+	Makes each part a picture of its own.	把各部分拆成单独的图片。
+	Drag the handles to the part to keep; Enter finishes.	拖动控点选出要保留的部分，按回车完成。
+	The picture is being cropped.	正在裁剪这张图片。
+	Shows the whole picture again.	重新显示整张图片。
+	Turns the picture a quarter turn to the left.	把图片向左转 90°。
+	Turns the picture a quarter turn to the right.	把图片向右转 90°。
+	Swaps left and right.	左右对调。
+	Swaps top and bottom.	上下对调。
+	Puts it over everything else.	放到所有内容的上面。
+	Puts it under everything else.	放到所有内容的下面。
+	Puts it over the next thing above it.	往上移一层。
+	Puts it under the next thing below it.	往下移一层。
+	Makes the picture a link to a page or a website.	把图片做成跳到某页或网站的链接。
+	Marks the picture to be blacked out.	标记这张图片，准备涂黑。
+	A comment of this kind can't change its look, or the document doesn't allow it.	这类注释不能改外观，或者文档不允许修改。
+	The document doesn't allow changes to its comments.	文档不允许修改注释。
+	Chooses any colour.	选择任意颜色。
+	How thick its lines are.	线条有多粗。
+	A comment of this kind has no lines.	这类注释没有线条。
+	How much of the page shows through.	能透出多少页面内容。
+	New comments of this kind look like this one.	以后新建的同类注释都用这个外观。
+	Changes what the comment says.	修改注释里的文字。
+	Answers the comment.	回复这条注释。
+	Shows its author, date and look.	查看作者、日期和外观。
+	Takes the comment and the replies to it away.	删除这条注释和它的回复。
+	This comment can't be deleted.	这条注释不能删除。
+	The document doesn't allow changes to its form.	文档不允许修改表单。
+	Select several fields first: hold Shift and click them.	请先选择几个字段：按住 Shift 依次点击。
+	Only one text field or check box can be copied into a grid.	一次只能把一个文本字段或复选框复制成网格。
+	Sets its name, look and what it accepts.	设置名称、外观和可以填写的内容。
+	Puts the field on other pages too.	把这个字段也放到其他页。
+	Makes rows and columns of the field.	把字段复制成几行几列。
+	Takes the field away.	删除这个字段。
+	Lines the fields up with the one selected first.	和最先选中的字段对齐。
+	Puts the same space between the fields.	让字段之间的间隔相等。
+	Makes the fields as large as the one selected first.	让字段和最先选中的一样大。
+	The tool in hand stays in hand after each comment.	每加一条注释后，工具仍留在手里。
+	More for comments	更多注释操作
+	Imports, exports, summarizes or flattens the comments.	导入、导出、汇总或拼合注释。
+	The document has no comments	文档里没有注释
+	Turn off so that only Ctrl+L (⌃⌘F on macOS) leaves full screen, as for a kiosk display.	关闭后，只有 Ctrl+L（macOS 上为 ⌃⌘F）能退出全屏，适合展示用的屏幕。
+	Checking what the marks remove… {percent}%	正在检查会删除哪些内容… {percent}%
+	Collapse the ribbon	收起功能区
+	Puts what was copied or cut on the page.	把复制或剪切的内容放到页面上。
+	Takes the selection away and keeps it for pasting.	移走所选内容，留着粘贴。
+	Keeps a copy of the selection for pasting.	复制所选内容，留着粘贴。
+	Click text or a picture on the page to change it. Scanned pages work too.	点页面上的文字或图片就能修改，扫描的页面也可以。
+	Selects text, comments and pictures.	选择文字、注释和图片。
+	Moves the page by dragging it.	拖动来移动页面。
+	Finds words in the document.	在文档里查找文字。
+	Finds words and puts others in their place.	查找文字并换成别的。
+	Adds an empty page after the current one.	在当前页后面加一张空白页。
+	Adds pages of another PDF.	加入另一个 PDF 的页面。
+	Puts a picture from a file on the page.	把文件里的图片放到页面上。
+	Click the page and type new text.	点一下页面，输入新的文字。
+	Drag over an area to make it a link to a page or a website.	拖出一块区域，做成跳到某页或网站的链接。
+	Marks this place so that you can come back to it.	给这个位置做标记，方便以后回来。
+	Puts a file inside the document.	把一个文件放进文档里。
+	Click the page to leave a note there.	点一下页面，在那里留一条批注。
+	Repeats text at the top or the bottom of the pages.	在每页的顶部或底部重复显示文字。
+	Changes the numbers the pages are called by, such as i, ii, iii.	更改页面的编号方式，例如 i、ii、iii。
+	Stamps a running number on every page, for legal and business files.	在每页印上连续编号，用于法律和商务文件。
+	Lays faint text or a picture over or under the pages.	在页面上方或下方衬一层淡淡的文字或图片。
+	Puts a colour or a picture behind the pages.	在页面后面加颜色或图片。
+	Draw, type or choose a picture of your signature, then click where it goes.	手写、输入或选一张签名图片，再点要放的位置。
+	Places a stamp such as Approved or Draft.	盖一个图章，例如“已批准”或“草稿”。
+	Places today's date where you click.	在点的位置写上今天的日期。
+	Rubs out parts of pen drawings.	擦掉画笔画的内容。
+	Drag to draw a straight line.	拖动画一条直线。
+	Drag to draw an arrow.	拖动画一个箭头。
+	Drag to draw a rectangle.	拖动画一个矩形。
+	Drag to draw an oval.	拖动画一个椭圆。
+	Click each corner; a double click closes the shape.	依次点每个角，双击完成。
+	Click each point; a double click ends the line.	依次点每个点，双击结束。
+	Click each corner to draw a shape with a cloud's edge.	依次点每个角，画出云形边框。
+	Measures the distance between two points of a drawing.	测量图上两点之间的距离。
+	Says how long the drawing's lengths are in reality.	设置图上长度对应的实际长度。
+	Shows all pages side by side to move, turn or delete them.	并排显示所有页面，可以移动、旋转或删除。
+	Turns the page a quarter turn to the right.	把页面向右转 90°。
+	Drag over the part of the page to keep.	拖出要保留的部分。
+	Sets the page size and its margins in numbers.	用数字设置页面大小和边界。
+	Shows how the Tab key goes through the page.	设置在页面里按 Tab 键的顺序。
+	Takes pages out into a new file.	把页面取出来，存成新文件。
+	Puts pages of another PDF in the place of these.	用另一个 PDF 的页面替换这些页面。
+	Deletes the selected pages.	删除所选页面。
+	Puts a copy of the page behind it.	在这一页后面加一份副本。
+	Puts the pages in the opposite order.	把页面顺序倒过来。
+	Splits the document into several files.	把文档拆成几个文件。
+	Adds fields to the document and changes them.	在文档里添加和修改表单字段。
+	Finds lines and boxes to fill in, and makes them fields.	找出要填写的横线和方框，做成字段。
+	Drag to add a field to type in.	拖动添加一个可以输入文字的字段。
+	Click to add a box to tick.	点一下添加一个可以打勾的方框。
+	Click to add a button of which only one in a group can be on.	点一下添加单选按钮，一组里只能选一个。
+	Drag to add a list that opens to choose from.	拖动添加一个展开后选择的列表。
+	Drag to add a field for a digital signature.	拖动添加一个数字签名的位置。
+	Click where the form asks for something, and type.	点表单要填的地方，输入文字。
+	Places a tick where you click.	在点的位置打勾。
+	Places a cross where you click.	在点的位置打叉。
+	Places a dot where you click.	在点的位置放一个圆点。
+	Signs with a certificate, which shows later changes.	用证书签名，以后的改动都能查出来。
+	Signs as the author and says which changes are allowed.	以作者身份签名，并说明允许哪些改动。
+	Checks who signed and whether the document changed since.	检查是谁签的，签名后有没有改动。
+	Lists the signatures of the document.	列出文档里的签名。
+	Goes to the comment before this one.	转到前一条注释。
+	Goes to the comment after this one.	转到后一条注释。
+	Shows all comments of the document in a list.	用列表显示文档里的所有注释。
+	Shows what differs between two versions of a document.	显示两个版本之间的不同。
+	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
+	Removes what is marked for good.	把标出的内容永久删除。
+	Finds words, numbers or addresses and marks them.	查找词语、号码或地址，并标出来。
+	Removes hidden information such as metadata and comments.	删除隐藏的信息，例如元数据和注释。
+	Asks for a password to open or to change the document.	打开或修改文档时需要密码。
+	Shows what the document allows, and changes it.	查看和更改文档允许的操作。
+	Checks whether people who use a screen reader can read the document.	检查使用读屏软件的人能不能读这个文档。
+	Counts pages, words and characters.	统计页数、字数和字符数。
+	Makes one PDF of several pictures.	把几张图片做成一个 PDF。
+	Makes a PDF of what was copied.	把复制的内容做成 PDF。
+	Makes one PDF of several files.	把几个文件做成一个 PDF。
+	Writes the document as a Word file that can be edited.	把文档存成可以编辑的 Word 文件。
+	Writes each page as a slide.	把每一页存成一张幻灯片。
+	Writes each page as a picture.	把每一页存成一张图片。
+	Writes the document as a web page.	把文档存成网页。
+	Writes only the text.	只保存文字。
+	Writes a text file with formatting for other word processors.	存成带格式的文本，供其他文字处理软件使用。
+	Makes the document fit to be kept for years.	转成适合长期保存的格式。
+	Finds the text of scanned pages, to search, copy and change it.	识别扫描页面上的文字，之后可以搜索、复制和修改。
+	Makes the file smaller to send it.	把文件变小，方便发送。
+	Straightens and cleans scanned pages.	把扫描的页面摆正并清理干净。
+	Chooses what is made smaller, and how much.	选择压缩哪些内容、压缩多少。
+	Shows one page at a time.	每次显示一页。
+	Shows two pages side by side.	并排显示两页。
+	Shows the pages under each other, without a stop between them.	页面上下相连，连续滚动。
+	Makes the page as wide as the window.	让页面和窗口一样宽。
+	Shows the whole page.	显示整个页面。
+	Makes the page larger.	放大页面。
+	Makes the page smaller.	缩小页面。
+	Shows the page at its real size.	按实际大小显示页面。
+	Shows rulers at the top and the left.	在顶部和左侧显示标尺。
+	Hides the tools and leaves the page.	隐藏工具，只留页面。
+	Shows the page alone on the whole screen.	整个屏幕只显示页面。
+	Shows two places of the document at once.	同时显示文档的两个位置。
+	Vertical text on a scan can't be edited yet. A text box can put new text over it.	扫描件里竖排的字还不能直接改。可以用文本框在上面加新的字。
+	Turn the page upright first, then edit its text. If the text is written from top to bottom, it can't be edited yet.	先把页面转正，再改字。如果文字本来就是竖排的，还不能直接改。
+	Rendering: hayro (bootstrap) · UI: egui · Icons: Fluent UI System Icons (MIT), Lucide (ISC) · Fonts: Inter, JetBrains Mono, Dancing Script (OFL)	渲染：hayro（初期实现） · 界面：egui · 图标：Fluent UI System Icons（MIT）、Lucide（ISC） · 字体：Inter、JetBrains Mono、Dancing Script（OFL）
+
+# The rest of the window, the accessibility report and what is said of signatures.
+	Couldn't open {name}: {reason}	无法打开 {name}：{reason}
+	{name} isn't a PDF, so the link can't open it.	{name} 不是 PDF，链接无法打开它。
+	Held for a capture	为截图保留
+	Couldn't show the file picker: {e}	无法显示文件选择窗口：{e}
+	That didn't work: an internal error stopped it ({m}).	操作没有成功：内部错误使它中断（{m}）。
+	Page {page}: {what}.	第 {page} 页：{what}。
+	This document has scripts. HaloPDF doesn't run them; they stay in the file unchanged.	这个文档含有脚本。HaloPDF 不运行脚本，脚本会原样留在文件里。
+	This form also holds XFA data, which HaloPDF doesn't support. You can fill in its fields; the XFA data is removed when you change one.	这个表单还带有 XFA 数据，HaloPDF 不支持。字段可以填写；改动任何一个字段后，XFA 数据会被删除。
+	This is a dynamic XFA form, which HaloPDF doesn't support. What you see is the file's placeholder page.	这是动态 XFA 表单，HaloPDF 不支持。你看到的是文件自带的占位页。
+	a Type 3 font has no widths, so its glyphs are spaced by their procedures	一个 Type 3 字体没有宽度信息，字距按字形自身的描述来定
+	a colour couldn't be computed, so part of the page is painted in a fallback colour	有一种颜色无法计算，页面的一部分用替代颜色显示
+	an image's colour table is malformed, so it may be drawn wrongly or not at all	一张图像的颜色表有错误，可能显示不对或不显示
+	part of the content isn't drawn	有一部分内容没有显示
+	{n} pages have render warnings, page {page} first: {what}.	{n} 页有显示问题，最先是第 {page} 页：{what}。
+	Page content	页面内容
+	Snapshot area	快照区域
+	An open-source PDF editor written in Rust, based on {origin}. MIT OR Apache-2.0.	用 Rust 编写的开源 PDF 编辑器，基于 {origin}。许可证：MIT 或 Apache-2.0。
+	Edit attachment description	编辑附件说明
+	The document changed while the dialog was open, so nothing was changed. Open the description editor again.	对话框打开期间文档有改动，所以没有做任何更改。请重新打开说明编辑窗口。
+	1 line	1 行
+	Level {n}	第 {n} 级
+	New bookmarks from text styles	按文字样式新建书签
+	This document has no text to make bookmarks from.	这个文档没有可以用来做书签的文字。
+	bold	粗体
+	italic	斜体
+	{n} lines	{n} 行
+	Box edge marks: bleed has one tick, trim has two, and art has three.	边界标记：出血框一道，裁切框两道，作品框三道。
+	Custom zoom (%)	自定义缩放（%）
+	Esc leaves full screen	按 Esc 退出全屏
+	Full screen fills the screen with one page at a time	全屏时每次用一页占满屏幕
+	General & Interface	常规与界面
+	Invert middle-button drag	反转中键拖动方向
+	Navigation rail side	导航栏位置
+	Only web (http, https) and email addresses open, and HaloPDF asks first, as for other links.	只打开网页（http、https）和邮件地址，并且和其他链接一样先询问。
+	Open web and email addresses written in the page text	打开页面文字里的网址和邮件地址
+	Panning or auto-scrolling with the middle (wheel) button moves the page the other way.	用中键（滚轮）平移或自动滚动时，页面朝相反方向移动。
+	The date language can't be used.	不能使用这种日期语言。
+	The date pattern can't be used.	不能使用这种日期格式。
+	Turn off to keep the page display, such as continuous scrolling, in full screen.	关闭后，全屏时保留原来的显示方式，例如连续滚动。
+	Are you Sure you want to delete these {n} pages?	确定要删除这 {n} 页吗？
+	Are you Sure you want to delete this page?	确定要删除这一页吗？
+	Delete page?	删除页面？
+	Custom properties	自定义属性
+	The document refused these properties. Correct them and try again.	文档不接受这些属性。请改正后再试。
+	Document view	文档视图
+	Bookmarks nested too deep to list could not be copied, so nothing was cut.	有些书签嵌套太深，无法列出和复制，所以没有剪切。
+	Bookmarks nested too deep to list were left out of the copy.	嵌套太深、无法列出的书签没有复制。
+	The document changed while the dialog was open, so nothing was changed. Delete the pages again.	对话框打开期间文档有改动，所以没有做任何更改。请重新删除页面。
+	The form's XFA data was removed: HaloPDF doesn't support XFA, and the data no longer matched the fields.	表单的 XFA 数据已删除：HaloPDF 不支持 XFA，而且这些数据已经和字段对不上。
+	Values that were only in the XFA data were removed too: {names} and {n} more. Undo brings them back.	只存在于 XFA 数据里的值也删除了：{names}，还有 {n} 个。撤销可以恢复。
+	Values that were only in the XFA data were removed too: {names}. Undo brings them back.	只存在于 XFA 数据里的值也删除了：{names}。撤销可以恢复。
+@plural	{n} pasted bookmark points past the last page of this document and has no destination.|{n} pasted bookmarks point past the last page of this document and have no destination.	粘贴的书签中有 {n} 个指向最后一页之后，没有目标位置。
+	Accept or reject the OCR review before closing this document	关闭文档前，请先接受或放弃文字识别的校对结果
+	Save changes to “{name}” before quitting?	退出前要保存对“{name}”的更改吗？
+	Finish the save in progress before starting another.	请等当前的保存完成，再开始下一次。
+	The document was closed before it could be saved.	文档还没来得及保存就关闭了。
+@plural	Delete {n} field|Delete {n} fields	删除 {n} 个字段
+	Cleaning up scans	正在清理扫描件
+	Exporting	正在导出
+	Optimizing	正在优化
+	Recognizing text	正在识别文字
+	Working	正在处理
+@plural	{n} byte|{n} bytes	{n} 字节
+	Bookmark	书签
+	This document lists no layers to show.	这个文档没有可显示的图层。
+	The document changed. Reopen Document Properties to edit the current version.	文档已改动。请重新打开“文档属性”来编辑当前版本。
+	Marked content	标记的内容
+	Tag properties	标签属性
+	Action name	动作名称
+	No free file name for {name}	{name} 没有可用的文件名
+	Step to add	要添加的步骤
+	The “Run a JavaScript” step was removed: HaloPDF doesn't run scripts.	已删除“运行 JavaScript”步骤：HaloPDF 不运行脚本。
+	Couldn't load font: {e}	无法载入字体：{e}
+	Couldn't load {name}: {e}	无法载入 {name}：{e}
+	The document changed while you were choosing a file, so nothing was changed.	选择文件期间文档有改动，所以没有做任何更改。
+	The pages were extracted but not deleted, because the document changed while you were choosing a folder.	页面已提取，但没有删除，因为选择文件夹期间文档有改动。
+	the file has no content	文件没有内容
+	HaloPDF keeps these scripts in the file but doesn't run them.	HaloPDF 会把这些脚本保留在文件里，但不会运行。
+	Black and white (binarize)	黑白（二值化）
+	Built-in	内置
+	Combine engines	合并多个引擎的结果
+	Engine	引擎
+	Remove scan speckle	去除扫描杂点
+	Review the recognition, then Accept to write the editable document	请先校对识别结果，再点“接受”生成可编辑的文档
+	Skip	跳过
+	Straighten pages scanned sideways or upside down	把横放或倒放的扫描页转正
+	Straighten skewed text lines	把倾斜的文字行摆正
+	Text recognition isn't installed: its model files are missing. Reinstall HaloPDF, or set HALOPDF_MODELS to the folder that holds them.	文字识别没有安装：缺少模型文件。请重新安装 HaloPDF，或把 HALOPDF_MODELS 设为存放模型的文件夹。
+	Accept or reject the OCR review of the other document before running OCR here	请先接受或放弃另一个文档的识别校对，再在这里识别
+	Re-reading the page…	正在重新识别此页…
+	Re-reading the region…	正在重新识别此区域…
+	The re-read was cancelled; the words are unchanged	已取消重新识别，文字没有改变
+	Corrected text	改正后的文字
+	Cancel re-read	取消重新识别
+	From page	起始页
+	OCR options	识别选项
+	Pages to read	要识别的页面
+	Strategy	策略
+	To page	结束页
+	Measuring…	正在计算…
+	Optimizing… reading page {d} of {t}	正在优化…读取第 {d} 页，共 {t} 页
+	Optimizing… reading the pages	正在优化…读取页面
+	Scanned pages are already being enhanced	正在增强扫描页面
+@plural	{n} image optimized|{n} images optimized	优化了 {n} 张图像
+@plural	{n} item discarded|{n} items discarded	去掉了 {n} 项
+	A form field has text that can't be kept yet.	有一个表单字段里的文字还不能保存。
+	The browser's print dialog decides copies, two-sided printing and colour.	份数、双面和颜色由浏览器的打印窗口决定。
+	There is no document to print.	没有可以打印的文档。
+	Creep:	爬移：
+	Custom scale	自定义缩放
+	Detecting paper…	正在检测纸张…
+	Moves each sheet's pages toward the fold by this much more than the sheet outside it, so the margins match once the booklet is folded and trimmed.	让每张纸上的页面比外面一张多向折线移动这么多，折叠裁切后页边距才会一致。
+	Page Setup…	页面设置…
+	Selects paper size and orientation from the printer driver. For paper tray, print quality or other driver defaults, use Properties…	从打印机驱动选择纸张大小和方向。纸盒、打印质量等其他设置请用“属性…”
+	Shrink	缩小
+	The printer's paper sizes are still being read	还在读取打印机支持的纸张
+	Columns and rows must each be 1 to 99.	列数和行数都必须在 1 到 99 之间。
+	The creep moves the innermost sheet's pages too far for this many pages. Reduce Creep.	页数这么多时，爬移量会让最里面一张的页面移动过多。请减小爬移。
+	Background removal	去除底色
+	Cleans up the scanned pictures in place: recognized text, comments and links on the pages stay as they are.	直接清理扫描图片：页面上识别出的文字、注释和链接保持不变。
+	Despeckle	去除杂点
+	Edge shadow removal	去除边缘阴影
+	Enhance	增强
+	Enhance Scanned File	增强扫描件
+	Enhancing scans… image {d} of {t}	正在增强扫描件…第 {d} 张，共 {t} 张
+	Enhancing the scanned pages was cancelled	已取消增强扫描页面
+	Evens out the paper so a grey or yellowed background turns white, and darkens faint strokes. 0 is off.	把发灰或发黄的底色变白，并加深较淡的笔画。0 表示关闭。
+	Filters	处理项
+	Lightens shadows along the edges of the scan, such as a book's gutter or a copier's dark border	淡化扫描件边缘的阴影，例如书缝或复印机的黑边
+	No scanned pages were cleaned up.	没有清理任何扫描页面。
+	Removes isolated dark specks such as dust and scanner noise. The only filter black and white scans take.	去除灰尘、噪点等孤立的黑点。黑白扫描件只能用这一项。
+	There are no pages in that range	这个范围里没有页面
+@plural	Cleaned up the scan on {n} page.|Cleaned up the scans on {n} pages.	已清理 {n} 页扫描件。
+@plural	{n} image was left as it was (page {p}: {why}).|{n} images were left as they were (page {p}: {why}, …).	{n} 张图像保持原样（第 {p} 页：{why}）。
+@plural	{n} page is not a scan.|{n} pages are not scans.	有 {n} 页不是扫描件。
+	@{login}: {prs}, {commits}, +{added} / −{deleted} lines (Δ {delta}), +{binAdded} / −{binDeleted} binary assets, {first} – {last}	@{login}：{prs}，{commits}，+{added} / −{deleted} 行（Δ {delta}），+{binAdded} / −{binDeleted} 个二进制文件，{first} – {last}
+	Contributors: {contributors} · Commits: {commits}	贡献者：{contributors} · 提交：{commits}
+@plural	{n} PR|{n} PRs	{n} 个 PR
+	Field "{}" on page {p} has no description (tooltip)	第 {p} 页的字段“{}”没有说明（提示文字）
+	Font (unnamed) on page {p} doesn't map its characters to Unicode	第 {p} 页有一个未命名的字体，字符没有对应的 Unicode
+	Font {} on page {p} doesn't map its characters to Unicode	第 {p} 页的字体 {} 的字符没有对应的 Unicode
+	Form field on page {p} isn't tagged	第 {p} 页有表单字段没有标签
+	H{n} follows an H{d}; headings should not skip levels	H{d} 后面是 H{n}；标题不应跳级
+	No document language is set	没有设置文档语言
+	No page has text: the document appears to be images of pages	所有页面都没有文字：文档似乎只是页面图片
+	Page {p} doesn't tab in structure order	第 {p} 页的 Tab 顺序和结构顺序不一致
+	Page {p}: {n} untagged content item	第 {p} 页：{n} 项内容没有标签
+	Page {p}: {n} untagged content items	第 {p} 页：{n} 项内容没有标签
+	The document has no tags (structure tree)	文档没有标签（结构树）
+	The document has no title	文档没有标题
+	The document isn't marked as tagged (MarkInfo Marked)	文档没有声明带有标签（MarkInfo Marked）
+	The document isn't tagged, so none of its content is	文档没有标签，所以内容都没有标签
+	The security settings don't allow screen readers to read the text	安全设置不允许读屏软件读取文字
+	The window shows the file name, not the title (Initial View > Show)	窗口显示的是文件名，不是标题（初始视图 > 显示）
+	alternate text hides an annotation inside it	替代文字盖住了里面的注释
+	alternate text on an element with no page content	没有页面内容的元素带有替代文字
+	its alternate text is inside another element's and will never be read	它的替代文字在另一个元素的替代文字里面，不会被读到
+	no alternate text	没有替代文字
+	no header cells (TH)	没有表头单元格（TH）
+	no summary	没有摘要
+	not in a TR	不在 TR 里
+	not in a Table, THead, TBody or TFoot	不在 Table、THead、TBody 或 TFoot 里
+	not in an L (list)	不在 L（列表）里
+	not in an LI (list item)	不在 LI（列表项）里
+	rows have between {min} and {max} columns	各行的列数在 {min} 到 {max} 之间，不一致
+	the first heading is an H{n}; headings should not skip levels	第一个标题是 H{n}；标题不应跳级
+	{n} pages and no bookmarks	有 {n} 页，但没有书签
+	{ty} element on page {p}: {what}	第 {p} 页的 {ty} 元素：{what}
+	{ty} element: {what}	{ty} 元素：{what}
+	{} annotation on page {p} isn't tagged	第 {p} 页的 {} 注释没有标签
+	Accessibility Report	无障碍检查报告
+	Detailed Report	详细报告
+	Filename	文件名
+	Report created	报告生成时间
+	Rule Name	规则名称
+	The checker found problems which may prevent the document from being fully accessible.	检查发现了一些问题，可能使文档无法完全无障碍地阅读。
+	page {n} is out of range (1–{count})	第 {n} 页超出范围（1–{count}）
+	the range selects more than {limit} pages	范围选中的页面超过 {limit} 页
+	{page} is not a page number or label	{page} 不是页码或页面标签
+	HaloPDF can't check this signature yet: {}.	HaloPDF 还不能检查这种签名：{}。
+	Its certificate chains to {} in the trust list “{}”.	它的证书可以追溯到 {}，后者在信任列表“{}”里。
+	Signature is invalid	签名无效
+	Signature is valid	签名有效
+	Signature validity is unknown	签名是否有效未知
+	Signing time is from the clock on the signer's computer.	签名时间来自签名者电脑的时钟。
+	The ECDSA signature is not in canonical DER (trailing bytes, padding or a missing sign byte); it was read anyway.	ECDSA 签名不是规范的 DER 格式（多余字节、填充或缺少符号字节），仍按原样读取。
+	The ECDSA signature is the raw r and s values instead of a DER sequence; it was read anyway.	ECDSA 签名是原始的 r 和 s 值，不是 DER 序列，仍按原样读取。
+	The RSA signature value does not have the length of the key's modulus (leading zero bytes dropped or added); it was read anyway.	RSA 签名值的长度和密钥模数不一致（少了或多了开头的零字节），仍按原样读取。
+	The RSA signature's DigestInfo has no NULL parameter (older signers write it so); it was read anyway.	RSA 签名的 DigestInfo 没有 NULL 参数（旧的签名软件会这样写），仍按原样读取。
+	The certificate of {} does not allow this many CA certificates below it (path length), so it is not used to vouch for {}.	{} 的证书不允许下面有这么多级 CA 证书（路径长度），所以不能用来为 {} 作证。
+	The certificate of {} has critical extensions HaloPDF does not recognize, so it is not used to vouch for {}.	{} 的证书有 HaloPDF 不认识的关键扩展，所以不能用来为 {} 作证。
+	The certificate of {} is not a CA certificate that may issue certificates, so it is not used to vouch for {}.	{} 的证书不是可以签发证书的 CA 证书，所以不能用来为 {} 作证。
+	The certificate of {} was not valid at the time of signing, so it is not used to vouch for {}.	{} 的证书在签名时不在有效期内，所以不能用来为 {} 作证。
+	The document has been altered or corrupted since the signature was applied.	签名后文档被改动或损坏。
+	The document has been altered or corrupted since the timestamp was applied.	加盖时间戳后文档被改动或损坏。
+	The document has been altered since this signature was applied in ways it does not permit ({}).	签名后文档有不允许的改动（{}）。
+	The document has been altered since this timestamp was applied in ways it does not permit ({}).	加盖时间戳后文档有不允许的改动（{}）。
+	The document has been modified since this signature was applied, but the changes are permitted ({}).	签名后文档有改动，但这些改动是允许的（{}）。
+	The document has been modified since this timestamp was applied, but the changes are permitted ({}).	加盖时间戳后文档有改动，但这些改动是允许的（{}）。
+	The document's embedded revocation information shows that the signer's certificate has not been revoked.	文档内嵌的吊销信息表明签名者的证书没有被吊销。
+	The embedded timestamp token is valid and its authority is trusted; trusted time is {}.	内嵌的时间戳有效，签发机构受信任；可信时间是 {}。
+	The signature algorithm and the SignerInfo's digest algorithm name different hashes; the signature was made with the SignerInfo's.	签名算法和 SignerInfo 的摘要算法写的不是同一种哈希；签名用的是 SignerInfo 里的那种。
+	The signature carries an unverified timestamp ({}): the timestamp authority is not in your list of trusted certificates, so the signing time claimed by the signer is used instead.	签名带有未验证的时间戳（{}）：时间戳机构不在你的受信任证书列表里，所以改用签名者声称的签名时间。
+	The signature contents are not hexadecimal.	签名内容不是十六进制。
+	The signature could not be checked ({}).	无法检查签名（{}）。
+	The signature could not be read ({}).	无法读取签名（{}）。
+	The signature could not be verified ({}).	无法验证签名（{}）。
+	The signature has no valid byte range.	签名没有有效的字节范围。
+	The signature includes an embedded timestamp.	签名带有内嵌的时间戳。
+	The signature is BER-encoded (indefinite lengths) rather than DER; it was read leniently.	签名用的是 BER 编码（不定长），不是 DER，已放宽规则读取。
+	The signature uses the legacy adbe.x509.rsa_sha1 format.	签名用的是旧的 adbe.x509.rsa_sha1 格式。
+	The signature value does not match the signer's certificate: the signature is corrupt.	签名值和签名者的证书不符：签名已损坏。
+	The signature's byte range does not exclude exactly its contents.	签名的字节范围没有正好排除签名内容。
+	The signature's byte range does not match the file.	签名的字节范围和文件不符。
+	The signature's signed attributes have no content type, which CMS requires; it was read anyway.	签名的已签属性里没有 CMS 要求的内容类型，仍按原样读取。
+	The signature's signed attributes have no message digest, so the signature does not cover the document.	签名的已签属性里没有消息摘要，所以签名没有覆盖文档。
+	The signature's signed attributes name a content type other than data, so it is not a signature of the document.	签名的已签属性写的内容类型不是 data，所以它不是对这个文档的签名。
+	The signature's timestamp token could not be verified ({}).	无法验证签名的时间戳（{}）。
+	The signature's timestamp token does not cover the signature value.	签名的时间戳没有覆盖签名值。
+	The signed content is a constructed (segmented) OCTET STRING, as BER allows; it was read anyway.	签名内容是分段的 OCTET STRING（BER 允许），仍按原样读取。
+	The signer's certificate does not allow digital signatures (its key usage has neither digital signature nor non-repudiation).	签名者的证书不允许用于数字签名（密钥用途里没有数字签名，也没有不可否认）。
+	The signer's certificate has been revoked ({}).	签名者的证书已被吊销（{}）。
+	The signer's certificate has critical extensions HaloPDF does not recognize ({}).	签名者的证书有 HaloPDF 不认识的关键扩展（{}）。
+	The signer's certificate is not in the signature.	签名里没有签名者的证书。
+	The signer's certificate is not issued for signing documents (its extended key usage has no document-signing purpose).	签名者的证书不是为签署文档签发的（扩展密钥用途里没有文档签名）。
+	The signer's certificate was not valid at the time of signing.	签名时签名者的证书不在有效期内。
+	The signer's identity is unknown because it has not been included in your list of trusted certificates and none of its parent certificates are trusted certificates.	签名者的身份未知：它不在你的受信任证书列表里，上级证书也都不受信任。
+	The signer's identity is valid.	签名者的身份有效。
+	The timestamp authority's certificate is not issued for time stamping.	时间戳机构的证书不是为加盖时间戳签发的。
+	The timestamp authority's certificate was not valid at the time of timestamping.	加盖时间戳时，时间戳机构的证书不在有效期内。
+	The timestamp contents are not hexadecimal.	时间戳内容不是十六进制。
+	The timestamp has no valid byte range.	时间戳没有有效的字节范围。
+	The timestamp token could not be read ({}).	无法读取时间戳（{}）。
+	The timestamp token is valid and its authority is trusted.	时间戳有效，签发机构受信任。
+	The timestamp token is valid, but the timestamp authority is not in your list of trusted certificates.	时间戳有效，但时间戳机构不在你的受信任证书列表里。
+	The timestamp's byte range does not exclude exactly its contents.	时间戳的字节范围没有正好排除时间戳内容。
+	The timestamp's byte range does not match the file.	时间戳的字节范围和文件不符。
+	This document has not been modified since this signature was applied.	签名后文档没有改动。
+	This document has not been modified since this timestamp was applied.	加盖时间戳后文档没有改动。
+	This form has too many fields, or a field name too long, for HaloPDF to read them all. Any signature among the rest is not listed, so the document is treated as signed.	这个表单的字段太多，或者字段名太长，HaloPDF 无法全部读取。其余字段里的签名没有列出，所以把文档当作已签名处理。
+	This signature carries certification permissions, but the document does not name it as its certification, so it is checked as an approval signature.	这个签名带有认证权限，但文档没有把它指定为认证签名，所以按审批签名检查。
+	This signature uses RIPEMD-160, a legacy 160-bit hash algorithm that is no longer recommended for signatures. It still validates, but it should not be relied on.	这个签名用的是 RIPEMD-160，一种已不建议用于签名的旧式 160 位哈希算法。签名仍能通过验证，但不应依赖它。
+	This signature uses SHA-1, a weak hash algorithm: collisions in it have been demonstrated. It still validates because many documents signed years ago use it, but it should not be relied on.	这个签名用的是 SHA-1，一种较弱的哈希算法，已有人造出碰撞。许多年前签名的文档都用它，所以仍能通过验证，但不应依赖它。
+	This signature uses an RSA key shorter than 2048 bits, which is no longer considered strong enough for signatures. It still validates, but it should not be relied on.	这个签名用的 RSA 密钥短于 2048 位，如今已不够安全。签名仍能通过验证，但不应依赖它。
+	Unsigned signature field	未签名的签名字段
+
+# What the components of the window say.
+	Previous page	上一页
+	Next page	下一页
+	Current page	当前页
+	Zoom	缩放
+	Dock	停靠区
+	Toggle fit	切换适合方式
+	Page templates	页面模板
+	Print pages	打印页面
+	Recent files to keep	保留的最近文件数
+	Lowering this forgets the oldest files. At 0 there is no list.	调小后会忘掉最早的文件。设为 0 时不显示列表。
+	Resolution (ppi)	分辨率（ppi）
+	For images above (ppi)	仅处理高于此值的图像（ppi）
+	Advanced Options	高级选项
+	Shortcut	快捷键
+	Search:	搜索：
+	Summarize…	汇总…
+	Filter:	筛选：
+	Search by key	按按键搜索
+	Select a command to see and change its shortcuts	选择一条命令，查看它的快捷键
+	"{page}" is not a page number or label	“{page}”不是页码或页面标签
+	(default)	（默认）
+	A number between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的数。已填入最接近的值。
+	A value between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的值。已填入最接近的值。
+	An integer between {low} and {high} is required. Closest value inserted.	需要 {low} 到 {high} 之间的整数。已填入最接近的值。
+	Add Annotation	添加注释
+	Add Open Files	添加已打开的文件
+	Add reaction	添加表情回应
+	Add the files to load	添加要载入的文件
+	Add to Favorites	加入收藏
+	Align and distribute	对齐和分布
+	All Tools	所有工具
+	Alt text	替代文字
+	Annotation tools	注释工具
+	Appearance Mode	外观模式
+	Applies at next launch.	下次启动时生效。
+	Auto-Collapse Iconic Panels	自动收起图标面板
+	Centimetres	厘米
+	Millimetres	毫米
+	Change view	更改视图
+	Check for Updates…	检查更新…
+	Choose File…	选择文件…
+	Choose a folder to load	选择要载入的文件夹
+	Close panel window	关闭面板窗口
+	Close {name}	关闭{name}
+	Close {tab}	关闭 {tab}
+	Collapse (Alt-click: all groups)	收起（按住 Alt 点击：全部收起）
+	Expand (Alt-click: all groups)	展开（按住 Alt 点击：全部展开）
+	Collapse column to icons	把这一列收成图标
+	Collapse to Icons	收成图标
+	Collapse {row}	收起 {row}
+	Expand {row}	展开 {row}
+	Expand Panels	展开面板
+	Expand column	展开这一列
+	Comfortable	宽松
+	Commands	命令
+	Comment by {author}	{author} 的注释
+	Comment by {author}: {words}	{author} 的注释：{words}
+	Comments {n}	注释 {n}
+	Confirm	确认
+	Copy link	复制链接
+	Couldn't save preferences: {error}. Retrying…	无法保存首选项：{error}。正在重试…
+	Created	创建时间
+	Crop corner, bottom left	裁剪角，左下
+	Crop corner, bottom right	裁剪角，右下
+	Crop corner, top left	裁剪角，左上
+	Crop corner, top right	裁剪角，右上
+	Crop edge, bottom	裁剪边，下
+	Crop edge, left	裁剪边，左
+	Crop edge, right	裁剪边，右
+	Crop edge, top	裁剪边，上
+	Crop frame	裁剪框
+	Current page ({page})	当前页（{page}）
+	Damaged file	文件已损坏
+	Day	日
+	Month	月
+	Year	年
+	Minutes	分钟
+	Delete Annotations	删除注释
+	Delete thread	删除整串注释
+	Delete {name}?	删除 {name}？
+	Delete {things}? {names}	删除{things}？{names}
+	Density:	密度：
+	Do you want to save the changes you made to “{name}” before closing?	关闭前要保存对“{name}”的更改吗？
+	Do you want to save the changes you made to “{name}” before quitting?	退出前要保存对“{name}”的更改吗？
+	Document Dimensions	文档尺寸
+	Document Sizes	文档大小
+	Document Tabs	文档标签页
+	Document preview	文档预览
+	Drop a photo of a signature here	把签名照片拖到这里
+	Drop an image here	把图片拖到这里
+	Empty	空
+	End	结束
+	Erase Ink	擦除笔迹
+	Escape	Esc
+	Favorite	收藏
+	File changed	文件已改动
+	Files you open show here.	打开过的文件会显示在这里。
+	Fill Screen	充满屏幕
+	Fit Screen	适合屏幕
+	Filter fields	筛选字段
+	Finding printers…	正在查找打印机…
+	Fixed Ratio	固定比例
+	Fixed Size	固定大小
+	Float	浮动
+	Folder unavailable	文件夹不可用
+	Fuchsia	紫红
+	Grey	灰
+	Indigo	靛蓝
+	Seafoam	海沫绿
+	Height (points)	高度（点）
+	Width (points)	宽度（点）
+	X (points)	X（点）
+	Y (points)	Y（点）
+	Hex color	十六进制颜色
+	Not a hex color	不是十六进制颜色
+	Hide bar	隐藏工具栏
+	Horizontal guide	水平参考线
+	Horizontal ruler	水平标尺
+	Horizontal scroll bar	水平滚动条
+	Vertical guide	垂直参考线
+	Vertical ruler	垂直标尺
+	Vertical scroll bar	垂直滚动条
+	Image box	图像框
+	Larger Thumbnails	放大缩略图
+	Smaller Thumbnails	缩小缩略图
+	Last Opened	上次打开
+	Leave both fields empty to remove the password.	两个框都留空即可取消密码。
+	Line width	线宽
+	Lock {row}	锁定 {row}
+	Long edge	长边
+	Short edge	短边
+	Looking for files…	正在查找文件…
+	Main menu	主菜单
+	Maintain aspect ratio	保持宽高比
+	Mark as decorative	标为装饰内容
+	Mark as unread	标为未读
+	Menu bar	菜单栏
+	Menus	菜单
+	More ({row})	更多（{row}）
+	More actions	更多操作
+	More chips	更多标签
+	More tabs	更多标签页
+	Move Annotations	移动注释
+	Move Panel To	把面板移到
+	Move bar	移动工具栏
+	Move panel column	移动面板列
+	Move panel window	移动面板窗口
+	Move tab group	移动标签组
+	New Annotation	新注释
+	No errors	没有错误
+	No events.	没有事件。
+	No fields match	没有匹配的字段
+	No file dialog can open: {cause}. Install xdg-desktop-portal with a backend (xdg-desktop-portal-gtk, -kde or -gnome) and libdbus, or zenity. Meanwhile, drop a file onto the window or paste a copied image.	无法打开文件选择窗口：{cause}。请安装 xdg-desktop-portal 和一个后端（xdg-desktop-portal-gtk、-kde 或 -gnome）以及 libdbus，或者安装 zenity。在此之前，可以把文件拖到窗口里，或粘贴复制的图片。
+	No files	没有文件
+	No findings	没有发现问题
+	No history	没有历史记录
+	No icons match your search.	没有匹配的图标。
+	No matching settings	没有匹配的设置
+	No metadata found	没有元数据
+	No pages	没有页面
+	No printers match.	没有匹配的打印机。
+	No properties	没有属性
+	One-sided	单面
+	Two-sided	双面
+	Open Annotation	打开注释
+	Open Anyway	仍然打开
+	Open path	不闭合的路径
+	Output To	输出到
+	Page Down	向下翻页
+	Page Up	向上翻页
+	Page range	页面范围
+	Page text	页面文字
+	Page {page} of {count}	第 {page} 页，共 {count} 页
+	Pane options	窗格选项
+	Panel Menu	面板菜单
+	Password strength	密码强度
+	Strength: {strength}	强度：{strength}
+	Pasteboard	页面周围
+	Pick a date	选择日期
+	Pick an annotation tool, or type above.	选择一个注释工具，或在上面输入。
+	Pin Folder…	固定文件夹…
+	Pin bar position	固定工具栏位置
+	Pin the folders you open often.	把常用的文件夹固定在这里。
+	Pinned Folders	已固定的文件夹
+	Pinned folder	已固定的文件夹
+	Preferences can't be saved	无法保存首选项
+	Preferences saved	首选项已保存
+	Preferences were reset; the unreadable file was kept as {path}.	首选项已重置；无法读取的文件保留为 {path}。
+	Preferences won't be saved: {reason}	首选项不会保存：{reason}
+	Preview failed	预览失败
+	Preview failed: {error}	预览失败：{error}
+	Preview unavailable	无法预览
+	Preview: sheet {p} of {n}	预览：第 {p} 张，共 {n} 张
+	Print Settings	打印设置
+	Print Settings…	打印设置…
+	Print preview image	打印预览图
+	Print settings	打印设置
+	Printer Setup	打印机设置
+	Rating of {name}	{name} 的评分
+	Recent file	最近的文件
+	Reduced	减少
+	Remove from Favorites	移出收藏
+	Remove “{name}”	移除“{name}”
+	Rendering preview	正在生成预览
+	Updating preview	正在更新预览
+	Reopen	重新打开
+	Replace file	替换文件
+	Replace it with this document, or cancel and use Save As to keep both.	用这个文档替换它；或者取消，再用“另存为”把两份都留下。
+	Reset Columns	重置列
+	Reset Section	重置本节
+	Reset View	重置视图
+	Reset Zero Point	重置零点
+	Reset bar position	重置工具栏位置
+	Reset to default	恢复默认
+	Reset to default: {value}	恢复默认：{value}
+	Reshape Annotation	改变注释形状
+	Resize Annotation	调整注释大小
+	Resize views	调整视图大小
+	Resolve	解决
+	Restore Defaults	恢复默认设置
+	Revert “{name}” to the last saved version? Your changes will be lost.	把“{name}”恢复到上次保存的版本？你的更改会丢失。
+	Ribbon menu	功能区菜单
+	Ruler origin	标尺原点
+	Ruler units	标尺单位
+	Scroll bars	滚动条
+	Scroll down	向下滚动
+	Scroll left	向左滚动
+	Scroll right	向右滚动
+	Scroll up	向上滚动
+	Search Tools	搜索工具
+	Search commands	搜索命令
+	Search commands, tools and panels…	搜索命令、工具和面板…
+	Search icons	搜索图标
+	Search menus	搜索菜单
+	Search printers	搜索打印机
+	Search settings	搜索设置
+	Select Annotations	选择注释
+	Select a printer	选择打印机
+	Select {name}	选择 {name}
+	Set Password	设置密码
+	Several descriptions	多个说明
+	Sheet {p} of {n}	第 {p} 张，共 {n} 张
+	Show in one column	显示为一列
+	Show in two columns	显示为两列
+	Show more	显示更多
+	Show the whole path	显示完整路径
+	Show {row}	显示 {row}
+	Skip Tour	跳过引导
+	Slider	滑块
+	Some preferences were reset	部分首选项已重置
+	Sort By Name	按名称排序
+	Sort by: {sort}	排序：{sort}
+	Space	空格
+	Squiggly	波浪线
+	Success	成功
+	Swaps height and width	对调高度和宽度
+	Sync with System	跟随系统
+	System Info…	系统信息…
+	Table Row Border	表格行边框
+	Template	模板
+	That image could not be read.	无法读取这张图片。
+	That image is too large: up to 4 MiB and 8192 × 8192 pixels.	图片太大：最多 4 MiB、8192 × 8192 像素。
+	That password is not correct.	密码不正确。
+	The app	应用
+	The file was not found.	找不到文件。
+	The name in the save dialog was “{answered}”.	保存窗口里填的名称是“{answered}”。
+	The newest {shown} of {total}	共 {total} 个，显示最新的 {shown} 个
+	The preferences file held values {app} can't read for {paths}. Those settings are back to their defaults; the rest of your preferences loaded.	首选项文件里 {paths} 的值 {app} 无法读取。这些设置已恢复默认，其余首选项已载入。
+	These settings aren't available yet.	这些设置还不可用。
+	These settings can't be applied yet.	这些设置还不能应用。
+	These settings can't be applied: {error}	无法应用这些设置：{error}
+	Times	次数
+	Timing	时间
+	Timing: {value}	时间：{value}
+	Tiny	很小
+	Too many pages	页数太多
+	UI Font Size	界面字号
+	Undo History	撤销历史
+	Unpin {name}	取消固定 {name}
+	Unreadable	无法读取
+	Use:	使用：
+	View {n}	视图 {n}
+	Visibility {row}	{row} 的可见性
+	Visible	可见
+	Visible area horizontal position	可见区域的水平位置
+	Visible area vertical position	可见区域的垂直位置
+	Watermark text	水印文字
+	of {count}	共 {count}
+	set in Print Settings…	在“打印设置…”里设定
+	{app} Help	{app} 帮助
+	{app} keeps retrying; until a save succeeds, preference changes are lost when it closes.	{app} 会继续重试；保存成功之前，关闭应用会丢失对首选项的更改。
+	{from} to {to}	{from} 到 {to}
+	{label} label	{label} 标签
+	{name} high	{name} 上限
+	{name} low	{name} 下限
+	{name} in degrees	{name}（度）
+	{name} margins	{name}边距
+	{name} vertical	{name}（垂直）
+	{name}, some of the selection	{name}，部分选中
+	{n} comments	{n} 条注释
+	{n} match	{n} 个匹配
+	{n} matches	{n} 个匹配
+	{n} of {total}	第 {n} 个，共 {total} 个
+	{tab}, modified	{tab}，已修改
+	{title} moved to position {position} of {count}	{title} 已移到第 {position} 位，共 {count} 位
+	{title} settings	{title}设置
+	{width} × {height} at {x}, {y}	{width} × {height}，位于 {x}, {y}
+	“{name}” already exists. Replace it?	“{name}”已存在。要替换吗？
+	“{name}” has damaged data. Open it anyway?	“{name}”的数据有损坏。仍然打开吗？
+	“{name}” was changed by another app after it was opened or saved here.	“{name}”在这里打开或保存之后，被其他应用改动过。
+	…and {n} more	…还有 {n} 个
+	↑↓ navigate  Enter run  Esc close	↑↓ 移动  Enter 运行  Esc 关闭
+@plural	+{n} more|+{n} more	还有 {n} 个
+@plural	{n} error|{n} errors	{n} 个错误
+@plural	{n} file has security restrictions. Enter its permissions password to lift them.|{n} files have security restrictions. Enter their permissions password to lift them.	{n} 个文件有安全限制。输入权限密码即可解除。
+@plural	{n} file is protected. Enter a password to open it.|{n} files are protected. Enter a password to open them.	{n} 个文件受密码保护。输入密码即可打开。
+@plural	{n} message|{n} messages	{n} 条消息
+@plural	{n} note|{n} notes	{n} 条备注
+@plural	{n} result|{n} results	{n} 个结果
+@plural	{n} warning|{n} warnings	{n} 个警告
+	Add {what}	添加{what}

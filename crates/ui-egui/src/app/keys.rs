@@ -22,7 +22,7 @@ impl HaloPdfApp {
     /// The app's one Escape arm, run once after the tool host has taken Escape: it closes Find,
     /// or else leaves full screen. Esc closes one thing at a time (#5302): the camera, a field, a
     /// selection and an open menu took theirs before this arm, so full screen stays while any of
-    /// them is open. With Preferences ▸ Esc leaves full screen off, only ⌘L / Ctrl+L leaves it. A
+    /// them is open. With Preferences ▸ Esc leaves full screen off, only ⌃⌘F / Ctrl+L leaves it. A
     /// Combine file shown large keeps Escape for itself.
     fn escape(&mut self, _ctx: &egui::Context) {
         if let Some(view) = self.active.and_then(|i| self.views.get_mut(i))

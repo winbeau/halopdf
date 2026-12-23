@@ -405,6 +405,8 @@ pub trait AppHarness {
     fn set_option(&mut self, key: &str, value: &str) -> Result<(), String>;
     fn undo(&mut self);
     fn redo(&mut self);
+    /// Presses Ctrl+L, full screen mode's shortcut but on macOS, whose own is ⌃⌘F: the keys are then those of Windows.
+    fn press_full_screen(&mut self);
     fn submit_password(&mut self, password: Option<String>);
     fn snapshot(&mut self, index: usize, page: usize, view_rect: [f32; 4]) -> Result<(u32, u32), String>;
     fn start_signing(&mut self, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>);
@@ -419,6 +421,14 @@ impl AppHarness for Harness<'_, HaloPdfApp> {
     fn set_option(&mut self, key: &str, value: &str) -> Result<(), String> {
         let ctx = self.ctx.clone();
         self.state_mut().set_option(&ctx, key, value)
+    }
+
+    fn press_full_screen(&mut self) {
+        if self.ctx.os() == egui::os::OperatingSystem::Mac {
+            self.ctx.set_os(egui::os::OperatingSystem::Windows);
+            self.run_steps(1);
+        }
+        self.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::L);
     }
 
     fn undo(&mut self) {
@@ -444,4 +454,18 @@ impl AppHarness for Harness<'_, HaloPdfApp> {
     fn start_signing(&mut self, page: usize, rect: Option<[f64; 4]>, field: Option<String>, certify: Option<u8>) {
         self.state_mut().start_signing(page, rect, field, certify);
     }
+}
+
+/// Waits for the question before redaction marks are applied to have found out what they take away.
+pub fn wait_for_losses(h: &mut Harness<'static, HaloPdfApp>) {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    let ready = step_until(h, |h| h.query_by_label("Apply").is_none_or(|button| !button.accesskit_node().is_disabled()));
+    assert!(ready, "what the marks remove is found out");
+}
+
+/// Presses Apply in that question once it can be.
+pub fn press_apply(h: &mut Harness<'static, HaloPdfApp>) {
+    use egui_kittest::kittest::Queryable;
+    wait_for_losses(h);
+    h.get_by_label("Apply").click();
 }

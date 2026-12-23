@@ -22,12 +22,14 @@ pub mod confidence;
 pub mod merge;
 mod ppocr;
 pub mod preprocess;
+mod stacked;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod tesseract;
 
 pub use confidence::{ConfidenceBand, band_for, is_suspect, low_confidence};
 pub use merge::{MergeStrategy, StrategyOutcome, mean_confidence, recognize_with_strategy, rover_merge};
 pub use ppocr::PpOcr;
+pub use stacked::stacked;
 
 /// The languages text can be read in (ISO 639-1): those of [`PpOcr`], which tells them apart by
 /// itself.

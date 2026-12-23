@@ -41,7 +41,7 @@ fn controls(app: &mut HaloPdfApp, ui: &mut Ui) {
     let reselect = std::mem::take(&mut view.page_input_reselect);
     let input_id = view.page_input_id();
     let (field_rect, _) = ui.allocate_exact_size(field_size, egui::Sense::hover());
-    let edit = TextField::new("Current page", Bind::bound(&mut view.page_input))
+    let edit = TextField::new(tl!("Current page"), Bind::bound(&mut view.page_input))
         .id(input_id)
         .centred()
         .select_on_focus()
@@ -77,24 +77,28 @@ fn controls(app: &mut HaloPdfApp, ui: &mut Ui) {
     let position = if one_line > ui.available_width() { position.replacen('/', "/\n", 1) } else { position };
     ui.vertical_centered(|ui| Text::new(position).role(TypeRole::Caption).tooltip(of).show(ui));
 
-    IconButton::command(IconId::new("chevron_left"), "view.previous_view").show(ui);
-    IconButton::command(IconId::new("chevron_right"), "view.next_view").show(ui);
-    IconButton::command(IconId::new("chevron_up"), "view.previous_page").show(ui);
-    IconButton::command(IconId::new("chevron_down"), "view.next_page").show(ui);
+    IconButton::command(IconId::new("chevron_left"), "view.previous_view").label(crate::commands::control_label("view.previous_view")).show(ui);
+    IconButton::command(IconId::new("chevron_right"), "view.next_view").label(crate::commands::control_label("view.next_view")).show(ui);
+    IconButton::command(IconId::new("chevron_up"), "view.previous_page").label(crate::commands::control_label("view.previous_page")).show(ui);
+    IconButton::command(IconId::new("chevron_down"), "view.next_page").label(crate::commands::control_label("view.next_page")).show(ui);
 
     // The percent suffix and three digits need the rail's full width, not an icon button's width.
     let zoom_size = egui::vec2(ui.available_width(), field_size.y);
     let (zoom_rect, _) = ui.allocate_exact_size(zoom_size, egui::Sense::hover());
-    let field = ZoomField::new("Zoom", view.canvas_view(), page_size).scale(ZoomScale::Points).show_at(ui, zoom_rect);
+    let field = ZoomField::new(tl!("Zoom"), view.canvas_view(), page_size).scale(ZoomScale::Points).tab_moves().show_at(ui, zoom_rect);
     if let Some(edited) = field.view.committed() {
         view.apply_canvas_view(edited);
     }
 
-    IconButton::command(IconId::new("zoom_in"), "view.zoom.in").show(ui);
-    IconButton::command(IconId::new("zoom_out"), "view.zoom.out").show(ui);
-    ToggleButton::command("view.full_screen").icon(IconId::new("monitor")).icon_only().show(ui);
+    IconButton::command(IconId::new("zoom_in"), "view.zoom.in").label(crate::commands::control_label("view.zoom.in")).show(ui);
+    IconButton::command(IconId::new("zoom_out"), "view.zoom.out").label(crate::commands::control_label("view.zoom.out")).show(ui);
+    ToggleButton::command("view.full_screen")
+        .label(crate::commands::control_label("view.full_screen"))
+        .icon(IconId::new("monitor"))
+        .icon_only()
+        .show(ui);
     IconButton::command(IconId::new("maximize_2"), "view.fit_toggle").label(crate::commands::control_label("view.fit_toggle")).show(ui);
-    IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw").show(ui);
+    IconButton::command(IconId::new("rotate_cw"), "view.rotate.cw").label(crate::commands::control_label("view.rotate.cw")).show(ui);
 
     // The rows' marks come from the commands' checked state (the catalog), not from here.
     let display_icon = if view.view.display == PageDisplay::Single { "file-text" } else { "columns-2" };
@@ -119,8 +123,8 @@ fn controls(app: &mut HaloPdfApp, ui: &mut Ui) {
     });
 
     if rail_on_right {
-        IconButton::command(IconId::new("panel_left"), "view.rail.left").show(ui);
+        IconButton::command(IconId::new("panel_left"), "view.rail.left").label(crate::commands::control_label("view.rail.left")).show(ui);
     } else {
-        IconButton::command(IconId::new("panel_right"), "view.rail.right").show(ui);
+        IconButton::command(IconId::new("panel_right"), "view.rail.right").label(crate::commands::control_label("view.rail.right")).show(ui);
     }
 }

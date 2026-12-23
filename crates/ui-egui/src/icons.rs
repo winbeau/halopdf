@@ -245,6 +245,7 @@ pub(crate) static FLUENT: AppIcons = AppIcons::new(
         ("fluent-checkbox-checked", fluent!("checkbox_checked_16_regular")),
         ("fluent-radio-button", fluent!("radio_button_16_regular")),
         ("fluent-button", fluent!("button_16_regular")),
+        ("fluent-edit", fluent!("edit_16_regular")),
         ("fluent-edit-24", fluent!("edit_24_regular")),
         ("fluent-checkmark", fluent!("checkmark_16_regular")),
         ("fluent-dismiss", fluent!("dismiss_16_regular")),
@@ -304,6 +305,16 @@ pub(crate) static FLUENT: AppIcons = AppIcons::new(
         ("fluent-align-left-24", fluent!("align_left_24_regular")),
         ("fluent-align-space-evenly-horizontal", fluent!("align_space_evenly_horizontal_20_regular")),
         ("fluent-square-multiple", fluent!("square_multiple_16_regular")),
+        ("fluent-text-strikethrough", fluent!("text_strikethrough_16_regular")),
+        ("fluent-text-add", fluent!("text_add_20_regular")),
+        ("fluent-arrow-import", fluent!("arrow_import_16_regular")),
+        ("fluent-arrow-export", fluent!("arrow_export_16_regular")),
+        ("fluent-document-text", fluent!("document_text_16_regular")),
+        ("fluent-layer-diagonal", fluent!("layer_diagonal_16_regular")),
+        ("fluent-text-bullet-list", fluent!("text_bullet_list_16_regular")),
+        ("fluent-target", fluent!("target_16_regular")),
+        ("fluent-data-area", fluent!("data_area_20_regular")),
+        ("fluent-pen", fluent!("pen_16_regular")),
     ],
 )
 .with_fills(&[
@@ -393,6 +404,7 @@ pub(crate) static FLUENT: AppIcons = AppIcons::new(
     ("fluent-checkbox-checked", IconTone::Fill, fluent!("checkbox_checked_16_filled")),
     ("fluent-radio-button", IconTone::Fill, fluent!("radio_button_16_filled")),
     ("fluent-button", IconTone::Fill, fluent!("button_16_filled")),
+    ("fluent-edit", IconTone::Fill, fluent!("edit_16_filled")),
     ("fluent-edit-24", IconTone::Fill, fluent!("edit_24_filled")),
     ("fluent-certificate", IconTone::Warm, fluent!("certificate_16_filled")),
     ("fluent-certificate-24", IconTone::Warm, fluent!("certificate_24_filled")),
@@ -443,6 +455,10 @@ pub(crate) static FLUENT: AppIcons = AppIcons::new(
     ("fluent-align-left-24", IconTone::Fill, fluent!("align_left_24_filled")),
     ("fluent-align-space-evenly-horizontal", IconTone::Fill, fluent!("align_space_evenly_horizontal_20_filled")),
     ("fluent-square-multiple", IconTone::Fill, fluent!("square_multiple_16_filled")),
+    ("fluent-document-text", IconTone::Fill, fluent!("document_text_16_filled")),
+    ("fluent-layer-diagonal", IconTone::Fill, fluent!("layer_diagonal_16_filled")),
+    ("fluent-data-area", IconTone::Fill, fluent!("data_area_20_filled")),
+    ("fluent-pen", IconTone::Fill, fluent!("pen_16_filled")),
 ]);
 
 /// One of our own colour drawings of `assets/icons/own`, and its drawing for a dark theme.
@@ -477,6 +493,7 @@ pub(crate) static OWN: AppIcons = AppIcons::new(
         ("own-dropdown", own!("dropdown")),
         ("own-letter-spacing", own!("letter-spacing")),
         ("own-redact", own!("redact")),
+        ("own-squiggly", own!("squiggly")),
         ("own-stamp", own!("stamp")),
         ("own-watermark", own!("watermark")),
     ],
@@ -501,6 +518,7 @@ pub(crate) static OWN: AppIcons = AppIcons::new(
     ("own-dropdown", own!("dark/dropdown")),
     ("own-letter-spacing", own!("dark/letter-spacing")),
     ("own-redact", own!("dark/redact")),
+    ("own-squiggly", own!("dark/squiggly")),
     ("own-stamp", own!("dark/stamp")),
     ("own-watermark", own!("dark/watermark")),
 ])

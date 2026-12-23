@@ -272,8 +272,10 @@ pub struct HaloPdfApp {
     pub(crate) ribbon_tab_before: chrome::RibbonTabId,
     /// An edit has just put an object on the page: its tab comes to the front once it is selected.
     pub(crate) object_inserted: bool,
-    /// Whether the Ribbon command row is collapsed (double-click a tab to toggle).
+    /// Whether the ribbon is collapsed to its tabs (a double click on a tab, or its shortcut). Kept with the settings.
     pub ribbon_minimised: bool,
+    /// The tab that was clicked to open the collapsed ribbon for one command.
+    pub(crate) ribbon_open: Option<chrome::RibbonTabId>,
     /// Workspace used for newly opened PDFs; independent of PDF Initial View metadata.
     pub default_mode: Mode,
     /// Page display and zoom for newly opened PDFs that don't ask for their own (Preferences ▸
@@ -357,7 +359,7 @@ pub struct HaloPdfApp {
     pub invert_middle_drag: bool,
     /// Preferences ▸ Animation effects: on, off, or as the system's animation setting says.
     pub animation_effects: craft::theme::MotionChoice,
-    /// Preferences ▸ Esc leaves full screen (on by default). Off, only ⌘L / Ctrl+L leaves it, as
+    /// Preferences ▸ Esc leaves full screen (on by default). Off, only ⌃⌘F / Ctrl+L leaves it, as
     /// for a kiosk display; Esc still closes the find bar and the like.
     pub full_screen_escape_exits: bool,
     /// Preferences ▸ Full screen fills the screen with one page at a time (on by default). Off,
@@ -536,7 +538,7 @@ pub struct HaloPdfApp {
     pub unlock_prompt: Option<UnlockPrompt>,
     /// Standard, full screen with the menu bar, or full screen.
     pub screen_mode: craft::ui::shell::ScreenMode,
-    /// The mode full screen mode (⌘L) was entered from, given back on leaving it, so a window
+    /// The mode full screen mode (⌃⌘F) was entered from, given back on leaving it, so a window
     /// already full screen with its menu bar (F11) stays so.
     screen_mode_before_full_screen: craft::ui::shell::ScreenMode,
     /// Saves documents through a connected embedding page instead of the browser picker.
@@ -731,6 +733,10 @@ pub struct HaloPdfApp {
     pub(crate) redact_search_open: bool,
     /// Remove hidden information, while it is open.
     pub hidden_draft: Option<HiddenDraft>,
+    /// The question before redaction marks are applied, and the work that finds out what they take away.
+    pub(crate) apply_draft: Option<redact_ui::dialogs::ApplyDraft>,
+    pub(crate) apply_ticket: u64,
+    pub(crate) losses_jobs: Queue<u64, Result<halopdf_engine::RedactionLosses, halopdf_engine::EditError>>,
     pub print_draft: PrintDraft,
     /// The style new text gets (Edit a PDF ▸ Format text).
     pub text_style: halopdf_engine::AddedText,

@@ -48,7 +48,7 @@ impl HaloPdfApp {
         self.screen_mode = mode;
     }
 
-    /// Enter or leave full-screen reading (Acrobat: View ▸ Full Screen Mode, ⌘L). Leaving it goes
+    /// Enter or leave full-screen reading (Acrobat: View ▸ Full Screen Mode, ⌃⌘F). Leaving it goes
     /// back to the mode it was entered from.
     pub fn set_full_screen(&mut self, on: bool) {
         if on && !self.full_screen() {

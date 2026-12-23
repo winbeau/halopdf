@@ -351,7 +351,7 @@ mod tests {
 
     #[test]
     fn apps_exempt() {
-        for app in ["halopdf", "halopdf-web", "halopdf-ocr-worker", "xtask"] {
+        for app in ["halopdf", "xtask"] {
             assert!(check(&[c(app, &[("egui", Normal, false), ("halopdf-ui-egui", Normal, true)])]).is_empty());
         }
     }

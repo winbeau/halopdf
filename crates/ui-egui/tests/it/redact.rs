@@ -103,7 +103,7 @@ fn marking_applying_and_clearing() {
     h.get_by_label("Redact all").click();
     h.run_steps(3);
     h.get_by_label("Apply");
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -237,7 +237,7 @@ fn the_apply_prompt_without_losses_reads_as_before() {
     h.get_by_label("You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.");
     h.get_by_label(SAVE_AFTERWARDS);
     assert_eq!(told_losses(&h), Vec::<String>::new());
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     assert_eq!(marks(&h), 0);
 }
@@ -281,7 +281,7 @@ fn saving_after_applying_redactions_asks_where() {
     assert_eq!(marks(&h), 1);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     assert_eq!(marks(&h), 0);
     assert_eq!(h.state().views[0].redactions_applied, 1);
@@ -318,7 +318,7 @@ fn undoing_saved_redactions_does_not_save_over_the_redacted_copy() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     let copy = dir.join("contract_Redacted.pdf");
     pick(&files, &copy);
@@ -371,7 +371,7 @@ fn redoing_a_new_apply_after_undoing_saved_redactions_still_asks_where() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     let copy = dir.join("contract_Redacted.pdf");
     pick(&files, &copy);
@@ -384,7 +384,7 @@ fn redoing_a_new_apply_after_undoing_saved_redactions_still_asks_where() {
     // Apply the marks again as a new step, then Undo and Redo it.
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     h.execute("edit.undo");
     h.run_steps(3);
@@ -421,7 +421,7 @@ fn undoing_delivered_redactions_asks_where() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     // The state a web save leaves: the step is delivered and stays counted.
     h.state_mut().views[0].redactions_downloaded = 1;
@@ -442,7 +442,7 @@ fn undoing_delivered_redactions_asks_where() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     assert!(h.state().views[0].saved_redactions_cut_off);
     let _ = std::fs::remove_dir_all(&dir);
@@ -478,7 +478,7 @@ fn delivered_redactions_save_in_place() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     // The state a web save leaves: the step is delivered and stays counted.
     h.state_mut().views[0].redactions_downloaded = 1;
@@ -514,7 +514,7 @@ fn undoing_saved_redactions_while_the_save_dialog_is_open_asks_again() {
         h.run_steps(3);
         assert!(h.execute("redact.apply"));
         h.run_steps(2);
-        h.get_by_label("Apply").click();
+        crate::support::press_apply(h);
         h.run_steps(4);
     };
     apply(&mut h);
@@ -564,7 +564,7 @@ fn undoing_apply_redactions_while_the_save_dialog_is_open_asks_again() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     let copy = dir.join("contract_Redacted.pdf");
     let ctx_h = h.ctx.clone();
@@ -609,7 +609,7 @@ fn undoing_apply_redactions_saves_in_place_again() {
         h.run_steps(3);
         assert!(h.execute("redact.apply"));
         h.run_steps(2);
-        h.get_by_label("Apply").click();
+        crate::support::press_apply(&mut h);
         h.run_steps(4);
     }
     assert_eq!(h.state().views[0].redactions_applied, 2);
@@ -660,7 +660,7 @@ fn reverting_after_apply_redactions_saves_in_place_again() {
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     assert_eq!(h.state().views[0].redactions_applied, 1);
     assert!(h.execute("file.revert"));
@@ -944,7 +944,7 @@ fn applying_says_where_the_removed_text_is_still_held() {
     assert_eq!(marks(&h), 1);
     h.get_by_label("Redact all").click();
     h.run_steps(3);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     assert_eq!(marks(&h), 0);
     let toast = latest_notice(&h);
@@ -1000,7 +1000,7 @@ fn applying_says_the_pdfa_identification_was_written_back() {
     assert_eq!(marks(&h), 1);
     h.get_by_label("Redact all").click();
     h.run_steps(3);
-    h.get_by_label("Apply").click();
+    crate::support::press_apply(&mut h);
     h.run_steps(4);
     assert_eq!(marks(&h), 0);
     let toast = latest_notice(&h);

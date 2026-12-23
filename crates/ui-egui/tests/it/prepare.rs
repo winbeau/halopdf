@@ -1698,7 +1698,7 @@ fn the_calculation_order_is_a_page_of_prepare_a_form() {
     h.get_by_label("Calculation order").click();
     h.run_steps(3);
     assert!(h.state().is_preparing() && !h.state().form_preview, "Preview ends, so a row can select its field");
-    // Opened (from ⌘K) while the page grid shows, the grid closes and the page shows.
+    // Opened (from ⇧⌘K) while the page grid shows, the grid closes and the page shows.
     h.execute("page.organize");
     h.run_steps(3);
     assert!(h.state().views[0].organize);

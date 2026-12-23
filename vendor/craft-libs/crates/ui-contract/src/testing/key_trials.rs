@@ -2,7 +2,7 @@
 
 use crate::runtime::commands::{ChromeCommand, CommandInput, CommandSet as _, EditCommands};
 use crate::runtime::env::RootEnv;
-use crate::runtime::focus::{FocusTarget, KeyUse, request};
+use crate::runtime::focus::{FocusTarget, KeepKeys, KeyUse, request};
 use crate::runtime::frame::{ChromeToggle, take_output};
 use crate::runtime::keys::{focus_holds, intents_of, take_shortcuts};
 use crate::testing::focus::{Stop, egui_focused, named_id, press_shape, register_stop, widget};
@@ -176,6 +176,17 @@ fn a_rebound_command_fires_on_its_new_key_and_tab_then_moves_focus() {
     assert_eq!(press(&mut frames, &mut show, Key::F9, Modifiers::NONE), [(ViewportId::ROOT, ChromeToggle::Panels)]);
     assert!(press(&mut frames, &mut show, Key::Tab, Modifiers::NONE).is_empty());
     assert_eq!(egui_focused(&frames.ctx), Some(id("button")), "Tab moves focus once its command is rebound");
+}
+
+#[trial]
+fn a_field_that_keeps_tab_hides_nothing_unless_the_app_lets_tab_hide() {
+    let mut show = |ui: &mut Ui| {
+        stop(ui, "canvas", KeyUse::CANVAS);
+        stop(ui, "field", KeyUse::of(Input::Text).with_keep(KeepKeys::Tab));
+    };
+    let mut frames = shown(false, &mut show);
+    focus_on(&mut frames, &mut show, "field");
+    assert!(press(&mut frames, &mut show, Key::Tab, Modifiers::NONE).is_empty());
 }
 
 /// What a press of Ctrl+Shift+K gave the stop `name`: the chords it took, and the shortcut events left to the

@@ -52,7 +52,9 @@ pub(super) fn layout_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, Ribbo
         let pressed = large(
             ui,
             &[
-                Item::act(RibbonAction::OpenMergeDialog, tl!("Merge"), ("fluent-merge", "fluent-merge-24")).full(tl!("Merge files")),
+                Item::act(RibbonAction::OpenMergeDialog, tl!("Merge"), ("fluent-merge", "fluent-merge-24"))
+                    .full(tl!("Merge files"))
+                    .about(tl!("Puts several files together as one PDF.")),
                 Item::run("page.split", tl!("Split"), ("fluent-split-vertical", "fluent-split-vertical-24")).full(tl!("Split document…")),
             ],
         );

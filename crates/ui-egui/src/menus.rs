@@ -49,7 +49,7 @@ pub(crate) const EXTRA: &[(&str, &str, Option<Shortcut>)] = &[
     (QUIT, "Quit", Some(Shortcut::cmd("Q"))),
     (CUT, "Cut", Some(Shortcut::cmd("X"))),
     (PASTE, "Paste", Some(Shortcut::cmd("V"))),
-    (DELETE, "Delete", Some(Shortcut { command: false, shift: false, mac_ctrl: false, key: "Delete" })),
+    (DELETE, "Delete", Some(Shortcut { command: false, shift: false, mac_ctrl: false, alt: false, key: "Delete" })),
     (SELECT_ALL, "Select all", Some(crate::commands::SELECT_ALL)),
     (NO_RECENT, "No recent files", None),
     (FIT_HEIGHT, "Fit to height", None),
@@ -168,7 +168,7 @@ const DISPLAY: &[&str] = &[
 ];
 const THEMES: &[&str] = &["view.theme.system", "view.theme.light", "view.theme.dark"];
 const SHOW_HIDE: &[&str] = &["view.rulers"];
-const PANES: &[&str] = &["view.side_panel", "view.tools_pane", "view.split"];
+const PANES: &[&str] = &["view.side_panel", "view.tools_pane", "view.collapse_ribbon", "view.split"];
 const PANE_COMMANDS: &[&str] = &["comment.list", PREVIOUS_COMMENT, NEXT_COMMENT, "form.fields", "ui.dock.reset"];
 const MODES: &[&str] = &["view.full_screen", "view.full_screen_with_menu_bar", "view.read_mode", crate::viewer_prefs::TOGGLE];
 const PAGES: &[&str] = &[
@@ -262,7 +262,7 @@ pub(crate) fn menu_path(id: &str) -> Option<&'static [&'static str]> {
 /// the Control key on macOS. `None` for a key craft-keymap doesn't name.
 pub(crate) fn chord(s: Shortcut) -> Option<Chord> {
     let key = Key::parse(s.key)?;
-    Some(Chord::new(Mods { cmd: s.command, ctrl: s.mac_ctrl, alt: false, shift: s.shift }, key))
+    Some(Chord::new(Mods { cmd: s.command, ctrl: s.mac_ctrl, alt: s.alt, shift: s.shift }, key))
 }
 
 fn extra(id: &str) -> Option<&'static (&'static str, &'static str, Option<Shortcut>)> {

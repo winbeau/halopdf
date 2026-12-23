@@ -92,7 +92,10 @@ fn title_bar(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         if compact_search {
             IconButton::command(IconId::new("fluent-search"), "view.palette").label(tl!("Search")).show(ui);
         } else {
-            CommandSearch::new("view.palette", tl!("Search")).glyph(IconId::new("fluent-search")).show(ui);
+            CommandSearch::new("view.palette", tl!("Search"))
+                .glyph(IconId::new("fluent-search"))
+                .tooltip(crate::commands::control_label("view.palette"))
+                .show(ui);
         }
     };
     let front = title::of(app);

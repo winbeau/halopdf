@@ -585,7 +585,9 @@ fn order_row<'a>(k: usize, count: usize, f: &CalculatedField, row: &Row, editabl
 /// The panel's title row: Back to Prepare a form. Returns the command to run when it was pressed.
 pub(crate) fn header(ui: &mut egui::Ui) -> Option<&'static str> {
     // A command-bound button fires its command itself; the return also lets the caller run it.
-    let button = IconButton::command(IconSpec::svg(IconId::new("chevron_left")), BACK).show(ui);
+    let button = IconButton::command(IconSpec::svg(IconId::new("chevron_left")), BACK)
+        .label(crate::commands::control_label("form.calculation_order.back"))
+        .show(ui);
     button.response().clicked().then_some(BACK)
 }
 

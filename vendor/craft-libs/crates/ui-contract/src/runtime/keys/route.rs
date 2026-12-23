@@ -444,12 +444,17 @@ pub(crate) fn layout_of(ctx: &Context) -> Layout {
 /// Takes the shortcut events the key stage left to the app this pass, for the dispatcher at H7.
 ///
 /// A press of a chord a chrome command is rebound to fires that command here: it toggles the running viewport's panels
-/// and goes no further.
+/// and goes no further. A bare Tab, which a field that keeps Tab leaves here, toggles only in an app that lets Tab hide
+/// the panels (`RootEnv::tab_toggles_chrome`).
 pub(crate) fn take_shortcuts(ctx: &Context) -> Shortcuts {
     let mut shortcuts = current(ctx, |stage| std::mem::take(&mut stage.shortcuts));
     let viewport = crate::runtime::egui::pass::current_viewport(ctx);
+    let tab_hides = crate::runtime::env::Env::root_for(ctx, viewport).is_some_and(|env| env.tab_toggles_chrome);
     shortcuts.keys.retain(|shortcut| {
-        let toggle = (shortcut.phase == FirePhase::Press).then(|| chrome_toggle_of(ctx, &shortcut.input)).flatten();
+        let mods = shortcut.input.mods;
+        let bare_tab = shortcut.input.typed == Some(Key::Tab) && !mods.cmd && !mods.ctrl && !mods.alt;
+        let fires = shortcut.phase == FirePhase::Press && (tab_hides || !bare_tab);
+        let toggle = fires.then(|| chrome_toggle_of(ctx, &shortcut.input)).flatten();
         toggle.inspect(|toggle| request_chrome_toggle(ctx, viewport, *toggle)).is_none()
     });
     shortcuts

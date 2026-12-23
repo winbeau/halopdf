@@ -29,7 +29,8 @@ pub(super) fn forms_tab(row: &mut RibbonRow<'_>) {
                 Item::run("form.add.radio", tl!("Radio button"), ("fluent-radio-button", "fluent-radio-button")),
                 Item::run("form.add.combo", tl!("Drop-down list"), ("own-dropdown", "own-dropdown")),
                 Item::run("form.add.signature", tl!("Signature field"), ("fluent-signature", "fluent-signature")),
-                Item::menu(more.map(|(command, label)| named(command, label)).into(), tl!("More fields"), ("fluent-button", "fluent-button")),
+                Item::menu(more.map(|(command, label)| named(command, label)).into(), tl!("More fields"), ("fluent-button", "fluent-button"))
+                    .about(tl!("Adds a list, a button, a picture, a date or a table of fields.")),
             ],
         );
     });

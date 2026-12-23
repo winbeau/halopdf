@@ -1,6 +1,10 @@
 //! The Redact dialogs: Redaction Tool Properties, Mark Page Range, Find text and redact, the
 //! Apply and Sanitize prompts and Remove hidden information.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+use craft::host::queue::Priority;
 use craft::pages::ui::range::{PageRangeChoices, PageRangeOptions};
 use craft::pages::{PageRange, PageScope};
 use craft::theme::Srgba;
@@ -17,7 +21,7 @@ use craft::ui::runtime::env::UnitKind;
 use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
-use halopdf_engine::{Edit, OverlayFont, REDACT_PATTERNS, REDACTION_CODE_SETS, RedactPattern, RedactionLosses, Rgb};
+use halopdf_engine::{DocId, Edit, EditError, OverlayFont, REDACT_PATTERNS, REDACTION_CODE_SETS, RedactPattern, RedactionLosses, Rgb};
 
 use super::{HiddenDraft, RedactPrefs, SearchDraft, SearchMode};
 use crate::comments::colours::{self, RecentColours};
@@ -330,21 +334,139 @@ fn loss_lines(losses: &RedactionLosses) -> Vec<String> {
     lines
 }
 
-/// Opens the Apply redactions prompt; `prompts_pass` routes a Proceed to `finish_apply`. What goes beyond what the
-/// marks cover is worked out once, here, by trying them on a copy; when that fails, applying them would too, so the
-/// reason is told instead of asking.
+/// The question before the redaction marks are applied. What goes beyond what the marks cover is worked out by trying them on
+/// a copy, which takes seconds in a long document: that runs away from the interface, and Apply waits for it, so that nobody
+/// agrees to losses they have not been told of.
+pub(crate) struct ApplyDraft {
+    doc: DocId,
+    marks: usize,
+    /// The state of the document the marks are tried in: another one starts over.
+    generation: u64,
+    watch: Arc<Watch>,
+    losses: Option<RedactionLosses>,
+}
+
+/// What the question and the work behind it tell each other.
+#[derive(Default)]
+struct Watch {
+    /// The question was closed: the work ends at the next page.
+    stop: AtomicBool,
+    done: AtomicUsize,
+    total: AtomicUsize,
+}
+
+impl Drop for ApplyDraft {
+    fn drop(&mut self) {
+        self.watch.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Asks before the marks are applied; [`show_apply`] shows the question. Where they can't be applied at all, says why.
 pub(crate) fn open_apply(app: &mut HaloPdfApp) {
     let Some((_, id)) = app.active_ids() else { return };
-    let marks = app.session.get(id).map_or(0, |d| d.redaction_marks());
-    let losses = match app.session.redaction_losses(id) {
-        Ok(losses) => losses,
-        Err(e) => {
-            let label = crate::i18n::edit_label(&Edit::ApplyRedactions { pages: None }.label());
-            app.notify_fmt("{label} failed: {e}", &[("label", &label), ("e", &e.to_string())]);
-            return;
+    app.apply_draft = None;
+    match start_apply(app, id) {
+        Ok(draft) => app.apply_draft = Some(draft),
+        Err(e) => refuse_apply(app, &e),
+    }
+}
+
+fn start_apply(app: &mut HaloPdfApp, id: DocId) -> Result<ApplyDraft, EditError> {
+    let job = app.session.redaction_losses_job(id)?;
+    let (marks, generation) = app.session.get(id).map_or((0, 0), |doc| (doc.redaction_marks(), doc.edit_generation()));
+    let watch = Arc::new(Watch::default());
+    let seen = Arc::clone(&watch);
+    app.apply_ticket += 1;
+    app.losses_jobs.submit(app.apply_ticket, Priority::VISIBLE, move |_| {
+        job.run(|done, total| {
+            seen.done.store(done, Ordering::Relaxed);
+            seen.total.store(total, Ordering::Relaxed);
+            !seen.stop.load(Ordering::Relaxed)
+        })
+    });
+    Ok(ApplyDraft { doc: id, marks, generation, watch, losses: None })
+}
+
+impl HaloPdfApp {
+    /// Whether the question before redaction marks are applied knows what they take away.
+    pub fn knows_redaction_losses(&self) -> bool {
+        self.apply_draft.as_ref().is_some_and(|draft| draft.losses.is_some())
+    }
+}
+
+/// Says why the marks can't be applied, as applying them would.
+fn refuse_apply(app: &mut HaloPdfApp, e: &EditError) {
+    let label = crate::i18n::edit_label(&Edit::ApplyRedactions { pages: None }.label());
+    app.notify_fmt("{label} failed: {e}", &[("label", &label), ("e", &e.to_string())]);
+}
+
+/// The question while `app.apply_draft` holds it.
+pub(crate) fn show_apply(app: &mut HaloPdfApp, ui: &mut Ui) {
+    // Only the work started last counts.
+    let mut result = None;
+    while let Some(done) = app.losses_jobs.try_recv() {
+        if done.key == app.apply_ticket {
+            result = Some(done.result);
         }
+    }
+    let Some(mut draft) = app.apply_draft.take() else { return };
+    let Some(generation) =
+        app.active_ids().filter(|(_, id)| *id == draft.doc).and_then(|(_, id)| app.session.get(id)).map(|doc| doc.edit_generation())
+    else {
+        return;
     };
-    let message = if marks == 1 {
+    if generation != draft.generation {
+        match start_apply(app, draft.doc) {
+            Ok(again) => app.apply_draft = Some(again),
+            Err(e) => refuse_apply(app, &e),
+        }
+        return;
+    }
+    match result {
+        Some(Ok(losses)) => draft.losses = Some(losses),
+        Some(Err(EditError::Cancelled)) => return,
+        Some(Err(e)) => return refuse_apply(app, &e),
+        None => {}
+    }
+    let mut open = true;
+    let mut asked = ();
+    let shown = FormDialog::new(tl!("Apply redactions"), Bind::bound(&mut asked))
+        .opened(Bind::bound(&mut open))
+        .ok_label(tl!("Apply"))
+        .ok_enabled(draft.losses.is_some())
+        .show(ui, |ui, _, _: &mut ()| {
+            Text::new(question(draft.marks)).show(ui);
+            match &draft.losses {
+                None => {
+                    let (done, total) = (draft.watch.done.load(Ordering::Relaxed), draft.watch.total.load(Ordering::Relaxed));
+                    let percent = (100 * done).checked_div(total).unwrap_or(0).to_string();
+                    Text::new(crate::i18n::fmt(tl!("Checking what the marks remove… {percent}%"), &[("percent", &percent)]))
+                        .shade(Shade::Muted)
+                        .show(ui);
+                    ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+                }
+                Some(losses) if !losses.is_empty() => {
+                    Text::new(tl!("More than the marks cover is removed:")).show(ui);
+                    for line in loss_lines(losses) {
+                        Text::new(format!("• {line}")).show(ui);
+                    }
+                }
+                Some(_) => {}
+            }
+            Text::new(tl!("Save the document afterwards: saving rewrites the whole file so no trace of the removed content stays in it."))
+                .shade(Shade::Muted)
+                .show(ui);
+            true
+        });
+    if shown.accepted.is_some() {
+        super::finish_apply(ui.ctx(), app);
+    } else if shown.closed.is_none() {
+        app.apply_draft = Some(draft);
+    }
+}
+
+fn question(marks: usize) -> String {
+    if marks == 1 {
         tl!("You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.").to_string()
     } else {
         crate::i18n::fmt(
@@ -353,20 +475,7 @@ pub(crate) fn open_apply(app: &mut HaloPdfApp) {
             ),
             &[("n", &marks.to_string())],
         )
-    };
-    let mut prompt = StandardPrompt::custom(message).title(tl!("Apply redactions"));
-    if !losses.is_empty() {
-        prompt = prompt.paragraph(tl!("More than the marks cover is removed:"));
-        for line in loss_lines(&losses) {
-            prompt = prompt.paragraph(format!("• {line}"));
-        }
     }
-    let prompt = prompt
-        .paragraph(tl!("Save the document afterwards: saving rewrites the whole file so no trace of the removed content stays in it."))
-        .button(PromptChoice::Proceed, tl!("Apply"))
-        .button(PromptChoice::Cancel, tl!("Cancel"))
-        .instance("redact-apply");
-    app.prompts.apply_redactions = Some(crate::dialogs::host::open(app, prompt));
 }
 
 /// Opens the Sanitize prompt; `prompts_pass` routes a Proceed to `finish_sanitize`.

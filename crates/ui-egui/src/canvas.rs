@@ -368,6 +368,8 @@ pub struct PageSession {
     pub(crate) pending_text_open: Option<(usize, halopdf_engine::BlockKey)>,
     /// A clicked paragraph of a scan that lies on its side: the page has to be turned first.
     pub(crate) lying: Option<crate::edit_text_ui::Lying>,
+    /// Whether the text of a page read here stands in columns of upright characters; a page not in it was read earlier.
+    pub(crate) stacked: std::collections::BTreeMap<usize, bool>,
     /// The queued edit takes away the recognized words of a page, to be read again.
     pub(crate) reread: Option<crate::edit_text_ui::Reread>,
     /// The page is being read again: the text that was clicked opens then.
@@ -468,6 +470,7 @@ impl PageSession {
             applied_editor: None,
             pending_text_open: None,
             lying: None,
+            stacked: Default::default(),
             reread: None,
             open_reread: None,
             finish_when_read: Default::default(),

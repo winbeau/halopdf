@@ -3023,7 +3023,7 @@ fn the_accessible_window_has_the_window_title_as_its_name() {
     assert_eq!(name(&h), Some(h.state().window_title.clone()));
 }
 
-/// View ▸ Show/Hide ▸ Rulers (`view.rulers`, `Ctrl+R` / `⌘R`): toggles the top and left rulers,
+/// View ▸ Show/Hide ▸ Rulers (`view.rulers`): toggles the top and left rulers,
 /// reserves `RULER_THICKNESS` so pages are not covered, and restores the full page area when turned off.
 #[test]
 fn rulers_toggle_reserves_space_and_reports_state() {

@@ -228,6 +228,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
         let mut chosen: Option<T> = None;
         let mut toggle = false;
         let mut picked: Option<T> = None;
+        let mut pressed: Option<T> = None;
         let mut asked: Option<(RibbonMenuRequest, Asker)> = None;
         let mut strip_response: Option<Response> = None;
         let mut tab_ids: Vec<(T, Id)> = Vec::new();
@@ -236,12 +237,21 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
                 match event {
                     CollectionEvent::Selection(SelectionChange::Set(keys)) => chosen = keys.last().cloned().or(chosen),
                     CollectionEvent::Activate(_) if strip.response.activation_clicks == 2 => toggle = true,
+                    CollectionEvent::Activate(key) => pressed = Some(key.clone()),
                     _ => {}
                 }
             }
             // Each tab the strip shows reports its access node in its row; a tab in the overflow menu has no row.
             tab_ids = strip.response.shown.iter().map(|row| (row.key.clone(), row.id)).collect();
             picked = strip.picked;
+            // The second click of a double click has collapsed or shown the row already, on its press.
+            let clicked = ui.input(|input| {
+                let pointer = &input.pointer;
+                let single = pointer.primary_clicked() && !pointer.button_double_clicked(egui::PointerButton::Primary);
+                single.then(|| pointer.interact_pos()).flatten()
+            });
+            let under = clicked.and_then(|at| strip.response.shown.iter().find(|row| row.rect.contains(at)));
+            pressed = pressed.or_else(|| picked.clone()).or_else(|| under.map(|row| row.key.clone()));
             asked = strip.menu.map(|request| (RibbonMenuRequest { command: None, at: request.at }, Asker::Strip));
             strip_response = Some(strip.response.response.clone());
         }
@@ -256,7 +266,7 @@ impl<'a, T: Clone + Eq + Hash + Send + Sync + Debug + 'static> Ribbon<'a, T> {
             context_menu(ui, id, asked, openers, body);
         }
         let tabs_rect = strip_response.as_ref().map(|response| response.rect);
-        RibbonOutput { shown: chosen.or(current), picked, tab_ids, controls, tabs: tabs_rect }
+        RibbonOutput { shown: chosen.or(current), picked, pressed, tab_ids, controls, tabs: tabs_rect }
     }
 }
 
@@ -526,6 +536,9 @@ pub struct RibbonOutput<T> {
     pub shown: Option<T>,
     /// The tab the user picked this pass.
     pub picked: Option<T>,
+    /// The tab clicked this pass, the one shown included, or activated from the keyboard: an app whose ribbon is
+    /// collapsed opens it then.
+    pub pressed: Option<T>,
     /// Each tab shown this pass with the id of its access node, which its element in
     /// [`controls`](RibbonOutput::controls) stands for (`Element::node`; a keytip's place); a tab in the overflow menu
     /// has none.

@@ -56,7 +56,7 @@ fn a_late_edit_turns_the_page_in_both_panes() {
     wait(&mut h, "both panes drawn", |s| portrait(s, 0) && portrait(s, 1));
     let id = h.state().views[0].id;
     let rotation = |h: &Harness<'static, HaloPdfApp>| h.state().session.get(id).unwrap().info.pages[0].rotation;
-    h.key_press_modifiers(Modifiers::COMMAND, Key::K);
+    h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::K);
     h.run_steps(3);
     assert!(h.state().palette_open);
     h.event(egui::Event::Text("rotate pages clockwise".into()));
