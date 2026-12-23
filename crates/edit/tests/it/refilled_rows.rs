@@ -198,6 +198,25 @@ fn a_whole_paragraph_fills_its_rows_again() {
     }
 }
 
+/// The first row of a paragraph is set in by two letters, as in most Chinese text, and belongs to it also where the second one
+/// ends a little earlier: letters made larger in it push others into the next. A closing of two short lines is no paragraph.
+#[test]
+fn an_indented_first_row_goes_on_into_the_next() {
+    let font = Cjk::of(&all_text());
+    let show = |rows: &[(f64, &str)]| {
+        let row = |(i, (x, row)): (usize, &(f64, &str))| format!("BT /F1 14 Tf {x} {} Td <{}> Tj ET\n", 640.0 - 20.0 * i as f64, font.codes(row));
+        open(page(&rows.iter().enumerate().map(row).collect::<String>()))
+    };
+    let mut doc =
+        show(&[(128.0, "委员会在星期一开会，读完了年度报告的"), (100.0, "全部内容。两位委员希望再有一些时间，清"), (100.0, "楚，然后才决定。")]);
+    assert_eq!(text_blocks(&doc, 0).unwrap().len(), 1);
+    resize(&mut doc, "星期一", 21.0);
+    let is = rows(&doc);
+    assert_eq!(texts(&is), ["委员会在星期一开会，读完了年度报", "告的全部内容。两位委员希望再有一些时间，", "清楚，然后才决定。"], "{is:#?}");
+    let closing = show(&[(128.0, "希望"), (100.0, "数字")]);
+    assert_eq!(text_blocks(&closing, 0).unwrap().len(), 2);
+}
+
 /// Words are kept whole and a paragraph's end stays its end, also with others in the same block; a typed break is one.
 #[test]
 fn words_and_the_ends_of_paragraphs_stay() {

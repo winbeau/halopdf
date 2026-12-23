@@ -232,6 +232,21 @@ fn opens_with_marker(text: &str) -> bool {
     matches!(after.next(), Some('.' | ')')) && after.next().is_none_or(char::is_whitespace)
 }
 
+/// Whether `first` is the first row of a Chinese or Japanese paragraph, set in by two letters, and `row` goes on with it at the
+/// paragraph's edge: a full row, that is, which reaches as far as the one below. Their right ends can be apart by a mark or
+/// two that may not start or end a row.
+fn indented_first(first: &[usize], row: &[usize], lines: &[TextLine], size: f64) -> bool {
+    /// The least a row that is full holds, in letters: a line such as a closing is shorter.
+    const FULL: f64 = 12.0;
+    let (Some(a), Some(b)) = (frame_row_rect(first, lines), frame_row_rect(row, lines)) else { return false };
+    let wide = |row: &[usize]| {
+        let text = row.first().and_then(|i| lines.get(*i)).map_or("", |line| line.text.trim_start());
+        text.chars().next().is_some_and(|c| !crate::linebreak::breaks(&String::from_iter([c, '\u{4e00}'])).is_empty())
+    };
+    let set_in = (a[0] - b[0]) / size;
+    (1.5..=2.6).contains(&set_in) && a[2] >= b[2] - size * 0.5 && a[2] - a[0] >= FULL * size && wide(first) && wide(row)
+}
+
 /// A row that opens with a list marker opens its own item: joining it to the row above is what
 /// let an edit of one paragraph delete every item after it (#2564). The other error, splitting
 /// an ordinary paragraph, costs one more paragraph to click and never any text — so err this way.
@@ -306,7 +321,8 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
             let aligned = (pr[0] - frame[0]).abs() < tol
                 || ((pr[0] + pr[2] - frame[0] - frame[2]) / 2.0).abs() < tol
                 || (pr[2] - frame[2]).abs() < tol
-                || hanging;
+                || hanging
+                || (mixed && block.rows.len() == 1 && indented_first(prev_row, row, lines, tol));
             // Once a paragraph has two rows, its own leading is the measured baseline gap. A
             // blank line is about twice that, so a wider gap is the next paragraph (#2517). A
             // single row uses the text object's TL when it has one: a gap equal to that TL
