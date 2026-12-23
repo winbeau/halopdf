@@ -933,10 +933,10 @@ impl ScanText {
     /// The page with the ink `taken` off the paper where it is `changed`, as it was scanned; and which of its
     /// pixels aren't the scan's any more.
     fn changed(&self, taken: &[[f32; 3]], changed: &[bool]) -> (Vec<[f32; 3]>, Vec<bool>) {
-        let set = |((page, clean), (ink, changed)): ((&[f32; 3], &[f32; 3]), (&[f32; 3], &bool))| {
-            if *changed { [0, 1, 2].map(|c| (clean[c] - ink[c]).clamp(0.0, 1.0)) } else { *page }
-        };
-        let px: Vec<[f32; 3]> = self.page.px.iter().zip(&self.clean.px).zip(taken.iter().zip(changed)).map(set).collect();
+        let mut px = self.page.px.clone();
+        for (i, page) in px.iter_mut().enumerate().filter(|(i, _)| changed[*i]) {
+            *page = [0, 1, 2].map(|c| (self.clean.px[i][c] - taken[i][c]).clamp(0.0, 1.0));
+        }
         match &self.turn {
             None => (px, changed.to_vec()),
             Some(askew) => {
