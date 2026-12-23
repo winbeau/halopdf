@@ -138,6 +138,7 @@ fn autotag_apply_accepts_a_newline_and_mixed_style_edit() {
         underline: None,
         char_spacing: None,
         scale: None,
+        ..Default::default()
     };
     let cases = [
         ("newline", "a\nb", BlockStyle::default()),

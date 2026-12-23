@@ -1,7 +1,7 @@
 //! Changing a few letters of a paragraph and nothing else. The letters around the change keep their
 //! font, their codes and the distances between them: the operators that show them stay, but for the
 //! change itself and the room it takes. A row that has no such room is left to the rewrites that lay
-//! the paragraph out again.
+//! the paragraph out again. A line drawn along letters, or taken off, leaves all of them as they are.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -10,13 +10,14 @@ use halopdf_content::{Matrix, Op};
 use halopdf_cos::{Document, Object, PdfString};
 use halopdf_fonts::pdf::Metrics;
 
+use super::super::decor::{self, Span};
 use super::super::fallback::stands_in;
 use super::super::interp::{Carry, Shown, direction, interpret, to_frame};
 use super::super::rewrite::{centred_reach, margin_reach};
 use super::styled::{NewLetters, prepare_letters};
 use super::{
-    BlockStyle, LineEdit, TextBlock, TextLine, coincident_ops, content_streams, is_centred, kept_words, page_dict, rewritten_contents, source_space,
-    splice,
+    BlockStyle, Decor, LineEdit, TextBlock, TextLine, coincident_ops, content_streams, is_centred, kept_words, page_dict, rewritten_contents,
+    source_space, splice,
 };
 
 /// Text reads with a space where more than a fifth of an em is empty, so a gap that stands for one is
@@ -270,11 +271,24 @@ pub(in crate::text) fn rewrite_in_place(
     style: &BlockStyle,
     max_glyphs: usize,
 ) -> Option<LineEdit> {
-    if (BlockStyle { sources: Vec::new(), ..style.clone() }) != BlockStyle::default() || block.invisible {
+    if (BlockStyle { sources: Vec::new(), ..decor::without(style) }) != BlockStyle::default() || block.invisible {
         return None;
     }
+    // The ranges to draw lines along count the draft's own bytes.
+    if draft.contains('\r') && !style.ranges.is_empty() {
+        return None;
+    }
+    super::styled::validated_ranges(draft, style).ok()?;
+    let draft = &draft.replace("\r\n", "\n");
     let rows = |text: &str| -> Vec<Vec<char>> { text.split('\n').map(|row| row.chars().collect()).collect() };
-    let (old, new) = (rows(&block.editor_text), rows(&draft.replace("\r\n", "\n")));
+    let (old, new) = (rows(&block.editor_text), rows(draft));
+    let decor_rows = |rows: &[Vec<char>], decor: Vec<Decor>| -> Vec<Vec<Decor>> {
+        let mut decor = decor.into_iter();
+        // Each row, and the break after it.
+        rows.iter().map(|row| decor.by_ref().take(row.len() + 1).collect()).collect()
+    };
+    let was = decor_rows(&old, decor::kept(block, &block.editor_text));
+    let is = decor_rows(&new, decor::wanted(block, draft, style));
     let other_breaks = new.iter().flatten().any(|c| *c != ' ' && (c.is_whitespace() || c.is_control()));
     if old.len() != block.rows.len() || new.len() != old.len() || other_breaks {
         return None;
@@ -286,6 +300,16 @@ pub(in crate::text) fn rewrite_in_place(
     let ops = pieces.parse().ops;
     let shown = interpret(doc, &ops, &res, &mut HashMap::new(), &mut Carry::new(), None, None).ok()?;
     let by_op: HashMap<usize, &Shown> = shown.iter().map(|s| (s.op, s)).collect();
+    // As the reader takes it, with what `/ActualText` says it is, to tell the characters lines go along.
+    let read = if was.iter().chain(&is).flatten().any(|d| d.any()) {
+        let properties = res.get(b"Properties").and_then(|o| doc.dict(o)).unwrap_or_default();
+        let mut carry = Carry::new();
+        carry.cells = true;
+        interpret(doc, &ops, &res, &mut HashMap::new(), &mut carry, None, Some(&properties)).ok()?
+    } else {
+        Vec::new()
+    };
+    let read: HashMap<usize, &Shown> = read.iter().map(|s| (s.op, s)).collect();
     // Sources that don't fit the text are an error, which the other rewrites give.
     super::styled::draft_sources(block, draft, style).ok()?;
     let rooms = Rooms::of(block, lines, p.crop(doc))?;
@@ -300,11 +324,18 @@ pub(in crate::text) fn rewrite_in_place(
     let mut added = 0;
     for (r, ((row, old), new)) in block.rows.iter().zip(&old).zip(&new).enumerate() {
         let members: Vec<&TextLine> = row.iter().filter_map(|i| lines.get(*i)).collect();
+        let (was, is) = (was.get(r)?.get(..old.len())?, is.get(r)?.get(..new.len())?);
+        let ruled = was.iter().chain(is).any(|d| d.any());
         let copies = coincident_ops(lines, &members);
         let own: HashSet<usize> = members.iter().flat_map(|l| l.ops.iter().copied()).collect();
         if old == new {
             if added > 0 {
                 own.union(&copies).try_for_each(|op| move_show(*op, &ops, &by_op, steps.down(added), &mut edits))?;
+            }
+            if was != is || (added > 0 && ruled) {
+                let mut spans = decor::spans(block, r, lines, &read, is)?;
+                spans.iter_mut().for_each(|span| span.row = added);
+                rule_row(&members, (&spans, is), &steps, &ops, &by_op, &mut edits)?;
             }
             continue;
         }
@@ -334,8 +365,20 @@ pub(in crate::text) fn rewrite_in_place(
             wrap(&mut items, &breaks(new), em, &room, start, middle.flatten(), rooms.even)?;
         }
         write_row((&items, &breaks(new)), &glyphs, &shows, &ops, &by_op, (&steps, added), &mut edits)?;
+        if ruled {
+            let span = |item: &Item| {
+                let shown = shows.get(item.show)?.shown;
+                Some(Span { chars: item.at..item.at + 1, from: item.from, to: item.to, row: added + item.row, shown })
+            };
+            let spans: Vec<Span> = items.iter().map(span).collect::<Option<_>>()?;
+            rule_row(&members, (&spans, is), &steps, &ops, &by_op, &mut edits)?;
+        }
         added += items.last().map_or(0, |i| i.row);
         substituted = substituted.or(letters.substituted);
+    }
+    // Asked for the lines it has.
+    if edits.is_empty() && old == new && (style.underline.is_some() || style.strike.is_some() || !style.ranges.is_empty()) {
+        return Some(LineEdit { substituted: None });
     }
     if edits.is_empty() || (added > 0 && painted_between(&ops, &edits, block, lines)) {
         return None;
@@ -360,9 +403,34 @@ pub(in crate::text) fn rewrite_in_place(
 fn painted_between(ops: &[Op], edits: &Edits, block: &TextBlock, lines: &[TextLine]) -> bool {
     let last = block.lines.iter().filter_map(|i| lines.get(*i)).flat_map(|l| l.ops.iter().copied()).max();
     let (Some(first), Some(last)) = (edits.keys().min().copied(), last) else { return false };
+    // The lines drawn along its letters go down with them.
+    let own: HashSet<usize> = block.lines.iter().filter_map(|i| lines.get(*i)).flat_map(|l| l.marks.iter().cloned().flatten()).collect();
     let paints =
         |op: &Op| op.inline.is_some() || matches!(op.op.as_slice(), b"f" | b"F" | b"f*" | b"B" | b"B*" | b"b" | b"b*" | b"S" | b"s" | b"sh" | b"Do");
-    ops.get(first..=last).is_some_and(|ops| ops.iter().any(paints))
+    ops.get(first..=last).is_some_and(|between| between.iter().enumerate().any(|(i, op)| paints(op) && !own.contains(&(first + i))))
+}
+
+/// Draws the lines of a row along its characters, at `spans`, in place of those it had.
+fn rule_row(
+    members: &[&TextLine],
+    (spans, decor): (&[Span<'_>], &[Decor]),
+    steps: &Steps,
+    ops: &[Op],
+    shown: &HashMap<usize, &Shown>,
+    edits: &mut Edits,
+) -> Option<()> {
+    for op in members.iter().flat_map(|line| line.marks.iter().cloned().flatten()) {
+        edits.insert(op, (Vec::new(), false));
+    }
+    // After the text object the row ends in, in the space that one is in.
+    let last = members.iter().flat_map(|line| &line.ops).filter(|op| shown.contains_key(op)).max()?;
+    let ctm = shown.get(last)?.state.ctm;
+    let end = last + ops.get(*last..)?.iter().position(|op| op.is("ET"))?;
+    let drawn = decor::row_ops(spans, decor, steps.step, &ctm)?;
+    if !drawn.is_empty() {
+        edits.entry(end).or_insert_with(|| (vec![Op::new("ET", Vec::new())], false)).0.extend(drawn);
+    }
+    Some(())
 }
 
 /// Where a paragraph's rows are.

@@ -13,7 +13,7 @@ use halopdf_render::{PageRenderer, RenderRequest};
 static INTER: &[u8] = include_bytes!("../../../../assets/fonts/Inter-Regular.ttf");
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Writer {
+pub(super) enum Writer {
     /// A simple TrueType font in WinAnsi codes, with a width of 0 for the letters left out.
     Word,
     /// A composite font whose codes are glyph numbers, and a `ToUnicode` for those it has.
@@ -22,11 +22,11 @@ enum Writer {
     Latex,
 }
 
-const WRITERS: [Writer; 3] = [Writer::Word, Writer::Chrome, Writer::Latex];
-const ROWS: [&str; 3] =
+pub(super) const WRITERS: [Writer; 3] = [Writer::Word, Writer::Chrome, Writer::Latex];
+pub(super) const ROWS: [&str; 3] =
     ["The committee met on Monday and will read", "the yearly report. Two of its members, Tara", "and Wyatt, had asked for more time."];
-const SIZE: f64 = 20.0;
-const LEADING: f64 = 26.0;
+pub(super) const SIZE: f64 = 20.0;
+pub(super) const LEADING: f64 = 26.0;
 
 fn u16_at(bytes: &[u8], at: usize) -> usize {
     usize::from(u16::from_be_bytes([bytes[at], bytes[at + 1]]))
@@ -233,24 +233,24 @@ fn array(writer: Writer, text: &str, by: f64) -> String {
 }
 
 /// A page with `rows` below one another; `turned` says how it is turned (`cm` operands).
-struct Page<'a> {
-    writer: Writer,
-    font: &'a str,
+pub(super) struct Page<'a> {
+    pub(super) writer: Writer,
+    pub(super) font: &'a str,
     /// The letters its font has.
-    chars: &'a str,
-    turned: &'a str,
+    pub(super) chars: &'a str,
+    pub(super) turned: &'a str,
     /// How much wider each row's spaces are.
-    spread: [f64; 3],
+    pub(super) spread: [f64; 3],
 }
 
-const UPRIGHT: &str = "1 0 0 1 0 0";
+pub(super) const UPRIGHT: &str = "1 0 0 1 0 0";
 
 impl Page<'_> {
-    fn new(writer: Writer) -> Page<'static> {
+    pub(super) fn new(writer: Writer) -> Page<'static> {
         Page { writer, font: "ABCDEF+HalopdfTst-Rg", chars: "", turned: UPRIGHT, spread: [0.0; 3] }
     }
 
-    fn show(&self, rows: &[&str]) -> Vec<u8> {
+    pub(super) fn show(&self, rows: &[&str]) -> Vec<u8> {
         let chars = if self.chars.is_empty() { rows.concat() } else { self.chars.to_owned() };
         let mut content = format!("q {} cm\n", self.turned);
         // LaTeX moves from row to row in one text object, the others start each at its place.
@@ -287,25 +287,25 @@ impl Page<'_> {
 }
 
 /// Pixels to a point.
-const SCALE: f64 = 2.0;
+pub(super) const SCALE: f64 = 2.0;
 
-struct Print {
+pub(super) struct Print {
     width: usize,
     pixels: Vec<[u8; 3]>,
 }
 
 /// A part of the page before it is turned: from `x0` to `x1` on row `row`, or the row in place of another.
-type Part = (f64, f64, f64);
+pub(super) type Part = (f64, f64, f64);
 
 impl Print {
-    fn of(bytes: Vec<u8>) -> Print {
+    pub(super) fn of(bytes: Vec<u8>) -> Print {
         let page =
             PageRenderer::new(Arc::new(bytes), Default::default()).render(RenderRequest { page: 0, scale: SCALE as f32, ..Default::default() });
         Print { width: page.width as usize, pixels: page.rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]]).collect() }
     }
 
     /// The pixels of `part` of a page turned by `turned`, row by row as they are read.
-    fn part(&self, (x0, x1, row): Part, turned: &str) -> Vec<[u8; 3]> {
+    pub(super) fn part(&self, (x0, x1, row): Part, turned: &str) -> Vec<[u8; 3]> {
         let base = 700.0 - LEADING * row;
         let mut out = Vec::new();
         for y in 0..(LEADING * SCALE) as usize {
@@ -320,7 +320,7 @@ impl Print {
 }
 
 /// How many pixels differ by more than `least`.
-fn differ(a: &[[u8; 3]], b: &[[u8; 3]], least: u8) -> usize {
+pub(super) fn differ(a: &[[u8; 3]], b: &[[u8; 3]], least: u8) -> usize {
     assert_eq!(a.len(), b.len());
     a.iter().zip(b).filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > least)).count()
 }
@@ -333,7 +333,7 @@ fn apart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
 }
 
 /// The room `text` takes, in points.
-fn advance(text: &str, by: f64) -> f64 {
+pub(super) fn advance(text: &str, by: f64) -> f64 {
     let chars: Vec<char> = text.chars().collect();
     let kerns: i32 = chars.windows(2).map(|p| kern(p[0], p[1])).sum();
     (chars.iter().map(|c| width(*c) + if *c == ' ' { by } else { 0.0 }).sum::<f64>() - f64::from(kerns)) * SIZE / 1000.0
@@ -380,7 +380,7 @@ fn monday_to_zurich(writer: Writer, turned: &'static str) -> (Option<String>, f6
     (told, apart(&is.part((word - 1.0, end + 1.0, 0.0), turned), &whole.part((word - 1.0, end + 1.0, 0.0), turned)))
 }
 
-const TURNED: &str = "0 1 -1 0 760 0";
+pub(super) const TURNED: &str = "0 1 -1 0 760 0";
 
 #[test]
 fn letters_no_font_here_has_come_in_a_standard_one_and_the_rest_stays() {

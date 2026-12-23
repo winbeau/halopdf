@@ -6,9 +6,9 @@ use super::super::fallback::{draws, glyph_path, glyphs_of, shows_nothing};
 use super::super::interp::TextState;
 use super::grouping::{across, is_centred, row_rect};
 use super::{
-    Beside, BlockStyle, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString, Pieces,
-    RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, fallback_face, has_kana,
-    japanese_glyph_from, needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break, same_base_font,
+    Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString,
+    Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor, fallback_face,
+    has_kana, japanese_glyph_from, needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break, same_base_font,
     source_encodes, source_family, source_program, source_show, source_space, source_width, splice, type3_faces, type3_glyph, write_type3_glyphs,
 };
 
@@ -577,7 +577,6 @@ impl FallbackBuilder {
 struct StyledLines<'a> {
     lines: Vec<TextLine>,
     spans: Vec<(std::ops::Range<usize>, usize)>,
-    underlines: HashMap<usize, bool>,
     overrides: HashMap<usize, &'a RangeStyle>,
 }
 
@@ -844,8 +843,10 @@ fn calibration_factors(
     for (index, source) in lines.iter().enumerate() {
         if let Some(nominal) = line_nominal_width(index, source, chars, metrics, &space_of) {
             let nominal = nominal * source.origin.state.scale * across(source);
-            let changed_face =
-                style.resource.is_some() || overrides.get(&index).is_some_and(|range| range.family.is_some() || range.resource.is_some());
+            let changed_face = style.resource.is_some()
+                || overrides
+                    .get(&index)
+                    .is_some_and(|range| range.family.is_some() || range.resource.is_some() || source.font.starts_with("PCRange"));
             let factor = if nominal > 0.0 && !changed_face { ((source.rect[2] - source.rect[0]) / nominal).clamp(0.5, 2.0) } else { 1.0 };
             calibration.insert(index, factor);
         }
@@ -870,7 +871,7 @@ fn fit_to_phrase(calibration: &mut HashMap<usize, f64>, lines: &[TextLine], phra
     }
 }
 
-fn validated_ranges<'a>(draft: &str, style: &'a BlockStyle) -> Result<Vec<&'a RangeStyle>, EditError> {
+pub(super) fn validated_ranges<'a>(draft: &str, style: &'a BlockStyle) -> Result<Vec<&'a RangeStyle>, EditError> {
     let mut ranges: Vec<_> = style.ranges.iter().collect();
     ranges.sort_by_key(|range| range.range.start);
     let invalid_range = ranges.iter().any(|range| {
@@ -1084,7 +1085,6 @@ fn apply_range_styles<'a>(
 ) -> StyledLines<'a> {
     let mut styled_lines = lines.to_vec();
     let mut styled_spans = Vec::new();
-    let mut underlines = HashMap::new();
     let mut overrides = HashMap::new();
     for (span, source) in sources {
         let mut edges = vec![span.start, span.end];
@@ -1102,21 +1102,14 @@ fn apply_range_styles<'a>(
             let selected = ranges.iter().find(|range| range.range.contains(&start)).copied();
             let mut index = source;
             if selected.is_some() || style.family.is_some() || style.bold.is_some() {
-                let default_range = RangeStyle {
-                    range: start..end,
-                    family: None,
-                    resource: None,
-                    size: None,
-                    color: None,
-                    underline: None,
-                    char_spacing: None,
-                    scale: None,
-                };
+                let default_range = RangeStyle { range: start..end, ..RangeStyle::default() };
                 let range = selected.unwrap_or(&default_range);
                 let mut line = lines.get(source).unwrap_or(first).clone();
-                if let Some((family, bold, italic)) =
-                    range.family.or(style.family).or_else(|| style.bold.map(|b| (source_family(&line.base_font), b, line.italic)))
-                {
+                let restyled = || {
+                    let (bold, italic) = (range.bold.or(style.bold).unwrap_or(line.bold), range.italic.unwrap_or(line.italic));
+                    ((bold, italic) != (line.bold, line.italic)).then(|| (source_family(&line.base_font), bold, italic))
+                };
+                if let Some((family, bold, italic)) = range.family.or(style.family).or_else(restyled) {
                     let base = family.base_font(bold, italic);
                     line.font = format!("PCRange{}", base.replace('-', ""));
                     line.base_font = base.to_owned();
@@ -1144,14 +1137,11 @@ fn apply_range_styles<'a>(
                 if let Some(range) = selected {
                     overrides.insert(index, range);
                 }
-                if let Some(underline) = range.underline {
-                    underlines.insert(index, underline);
-                }
             }
             styled_spans.push((start..end, index));
         }
     }
-    StyledLines { lines: styled_lines, spans: styled_spans, underlines, overrides }
+    StyledLines { lines: styled_lines, spans: styled_spans, overrides }
 }
 
 /// Select one existing subset of the exact source face for a Thai span. Never replace its
@@ -1674,24 +1664,27 @@ fn untouched_rows(block: &TextBlock, draft: &str, rows: &[std::ops::Range<usize>
         .collect()
 }
 
-fn segment_underline_runs(
-    widths: &[f64],
-    segment_width: f64,
+/// The stretches of a segment, which starts at `x`, that one line goes along: where the style (its size and colour) and
+/// what `decor` says of its characters stay the same.
+fn segment_runs(
+    (widths, segment_width): (&[f64], f64),
     x: f64,
     default_style: usize,
     row_styles: Option<&[Option<usize>]>,
     pos: usize,
-) -> Vec<(usize, f64, f64)> {
+    decor: &[Decor],
+) -> Vec<(usize, Decor, f64, f64)> {
     let width_sum = widths.iter().copied().sum::<f64>();
     let width_scale = if width_sum > 1e-6 { segment_width / width_sum } else { 0.0 };
     let mut cursor = x;
-    let mut runs: Vec<(usize, f64, f64)> = Vec::new();
+    let mut runs: Vec<(usize, Decor, f64, f64)> = Vec::new();
     for (offset, width) in widths.iter().enumerate() {
         let style_index = row_styles.and_then(|styles| styles.get(pos.saturating_add(offset))).and_then(|style| *style).unwrap_or(default_style);
         let next = cursor + *width * width_scale;
+        let decor = decor.get(offset).copied().unwrap_or_default();
         match runs.last_mut() {
-            Some((prev, _, to)) if *prev == style_index => *to = next,
-            _ => runs.push((style_index, cursor, next)),
+            Some((style, own, _, to)) if (*style, *own) == (style_index, decor) => *to = next,
+            _ => runs.push((style_index, decor, cursor, next)),
         }
         cursor = next;
     }
@@ -1855,7 +1848,7 @@ fn rewrite_anchor<'a>(
     };
     let origin = &lead.origin;
     let mut drop = coincident_ops(lines, &members);
-    drop.extend(members.iter().flat_map(|line| line.ops.iter().copied()));
+    drop.extend(members.iter().flat_map(|line| line.ops.iter().copied().chain(line.marks.iter().cloned().flatten())));
     let start = lead.ops.first().copied().unwrap_or(origin.bt_op);
     let split = ops
         .get(origin.bt_op..start)
@@ -1872,7 +1865,7 @@ fn rewrite_anchor<'a>(
 /// attributed to the lines between them, whatever the characters around it are (a character
 /// prefix and suffix cannot tell `Two\nNew\nThree` from `Two\nThree` where the break is). Between
 /// them, what is left of each is aligned by its common character prefix and suffix.
-struct Origins {
+pub(super) struct Origins {
     of: Vec<Option<usize>>,
 }
 
@@ -1891,7 +1884,7 @@ fn line_ranges(text: &[char]) -> Vec<std::ops::Range<usize>> {
 }
 
 impl Origins {
-    fn new(old: &[char], new: &[char]) -> Self {
+    pub(super) fn new(old: &[char], new: &[char]) -> Self {
         let (old_lines, new_lines) = (line_ranges(old), line_ranges(new));
         // A line's text without its break, and whether it has one: lines are the same when the
         // text is, and a break is shared only when both have it.
@@ -1963,7 +1956,7 @@ impl Origins {
     }
 
     /// The source character the draft character `i` is, if the edit left it alone.
-    fn of(&self, i: usize) -> Option<usize> {
+    pub(super) fn of(&self, i: usize) -> Option<usize> {
         self.of.get(i).copied().flatten()
     }
 }
@@ -2133,10 +2126,10 @@ pub(crate) fn rewrite_styled_block(
     let ranges = validated_ranges(draft, style)?;
     let source_count = lines.len();
     let sources = draft_sources(block, draft, style)?;
+    let decor = decor::wanted(block, draft, style);
     let styled = apply_range_styles(first, lines, sources, &ranges, style);
     let lines = styled.lines.as_slice();
     let styled_spans = styled.spans;
-    let underlines = styled.underlines;
     let overrides = styled.overrides;
     let p = page_dict(doc, page)?;
     let mut res = p.dict.get(b"Resources").and_then(|resource| doc.resolve(resource).as_dict().cloned()).unwrap_or_default();
@@ -2327,6 +2320,7 @@ pub(crate) fn rewrite_styled_block(
                 crate::added::Align::Right => available - w,
                 _ => 0.0,
             };
+        let raised = decor::row_rise(row.iter().filter_map(|c| lines.get(c.1)).map(|l| (l.size, l.rise())));
         let mut pos = 0;
         while pos < row.len() {
             let Some(item) = row.get(pos) else { break };
@@ -2388,24 +2382,25 @@ pub(crate) fn rewrite_styled_block(
                 block_ops.push(Op::new("ET", vec![]));
             }
             // A space reassigned onto a neighbour keeps that neighbour's grouping key, and its
-            // own style for the underline. Stroke each run of one underline style separately.
+            // own style for the lines along it.
             let widths = char_advances.get(&(row_index, pos)).map(Vec::as_slice).unwrap_or(&[]);
-            for (style_index, from, to) in
-                segment_underline_runs(widths, segment_width, x, item.1, space_styles.get(row_index).map(Vec::as_slice), pos)
-            {
-                let source = lines.get(style_index).unwrap_or(first);
-                if underlines.get(&style_index).copied().or(style.underline) != Some(true) || to <= from {
+            let along = row_ranges.get(row_index).and_then(|range| decor.get(range.start + pos..range.end)).unwrap_or_default();
+            let row_styles = space_styles.get(row_index).map(Vec::as_slice);
+            for (style_index, decor, from, to) in segment_runs((widths, segment_width), x, item.1, row_styles, pos, along) {
+                if !decor.any() || to <= from {
                     continue;
                 }
-                let [r, g, b] = overrides.get(&style_index).and_then(|r| r.color).or(style.color).unwrap_or(source.color);
-                let underline_size = size_of(source, style_index) * source.origin.k;
-                let (x0, y0) = back.apply(from - o.ctm[4], baseline - o.ctm[5] - underline_size * 0.12);
-                let (x1, y1) = back.apply(to - o.ctm[4], baseline - o.ctm[5] - underline_size * 0.12);
-                block_ops.push(Op::new("RG", vec![n(r), n(g), n(b)]));
-                block_ops.push(Op::new("w", vec![n(underline_size * 0.06 / o.ctm[2].hypot(o.ctm[3]).max(1e-6))]));
-                block_ops.push(Op::new("m", vec![n(x0), n(y0)]));
-                block_ops.push(Op::new("l", vec![n(x1), n(y1)]));
-                block_ops.push(Op::new("S", vec![]));
+                let source = lines.get(style_index).unwrap_or(first);
+                let paint = match overrides.get(&style_index).and_then(|r| r.color).or(style.color) {
+                    Some(colour) => vec![Op::new("RG", colour.map(n).to_vec())],
+                    None => decor::stroke_of(&source.origin.state.fill),
+                };
+                let size = size_of(source, style_index) * source.origin.k;
+                let at = |x: f64| back.apply(x - o.ctm[4], baseline + raised - o.ctm[5]);
+                let stretch = decor::Stretch { from: at(from), to: at(to), up: back.apply(0.0, size), em: size / o.ctm[2].hypot(o.ctm[3]).max(1e-6) };
+                for rule in decor::Rule::ALL.into_iter().filter(|rule| decor.has(*rule)) {
+                    block_ops.extend(decor::rule_ops(rule, &stretch, &paint));
+                }
             }
             block_ops.push(Op::new("Q", vec![]));
             x += segment_width;

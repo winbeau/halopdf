@@ -26,6 +26,7 @@ mod regions;
 #[path = "text_session.rs"]
 mod session;
 pub use fallback::strip_subset_tag;
+pub use format::TextFormat;
 use regions::{
     NewLetters, alignment_frame, existing_gap, group_blocks, is_centred, prepare_letters, rewrite_changed_words, rewrite_in_place,
     rewrite_styled_block, row_sources, source_row_step,
@@ -38,8 +39,10 @@ mod containers;
 mod row_style;
 
 mod blocks;
+mod decor;
 mod editor;
 mod fallback;
+mod format;
 pub mod forms;
 mod interp;
 mod lines;
@@ -54,6 +57,7 @@ pub use blocks::{
     replace_block, text_blocks,
 };
 use blocks::{kept_words, paragraph_separator, row_break};
+pub use decor::Decor;
 pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
@@ -80,7 +84,7 @@ pub use rewrite::{LineEdit, replace_line, rewrite_block};
 use rewrite::{coincident_ops, rewrite_block_from};
 #[cfg(test)]
 pub(crate) use rewrite::{laid_out, replace_line_with_limit, rewrite_block_with_limit};
-pub(crate) use rewrite::{paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
+pub(crate) use rewrite::{paragraph_marks, paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 pub(crate) use scanned::PATCH_TAG;
 pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block};
 
@@ -153,6 +157,9 @@ pub struct TextLine {
     /// The `/PCEdLine` marked-content sequence a replacement mixing fonts wrote the line in
     /// (see [`fallback::continues_font`]).
     edited: Option<usize>,
+    /// The lines drawn along each of its characters, empty when none is, and the operators that draw them ([`decor`]).
+    decor: Vec<Decor>,
+    marks: Vec<std::ops::Range<usize>>,
 }
 
 impl TextLine {
@@ -251,6 +258,8 @@ mod tests {
             editor_text: text.into(),
             reflow_text: text.into(),
             spans: Vec::new(),
+            decor: Vec::new(),
+            wraps: Vec::new(),
             invisible: false,
         }
     }

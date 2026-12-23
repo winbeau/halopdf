@@ -131,6 +131,8 @@ fn stretch(phrase: &TextBlock, lines: &[TextLine], indices: &[usize]) -> Result<
         editor_text: text.clone(),
         text,
         spans,
+        decor: Vec::new(),
+        wraps: Vec::new(),
         rect,
         base_font: first.base_font.clone(),
         size: phrase.size,

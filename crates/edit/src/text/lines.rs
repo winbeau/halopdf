@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use super::fallback::{adopt_source_font, continues_font, same_paint};
 use super::interp::{Carry, Clip, Origin, Pen, Shown, TextState, Ts, clip_shows, clip_within, direction, interpret, region, to_frame, union};
-use super::{DecodeBudget, Dict, Document, EditError, HashMap, Matrix, Object, Op, Pieces, Stream, TextLine, parse, serialize_ops};
+use super::{DecodeBudget, Dict, Document, EditError, HashMap, Matrix, Object, Op, Pieces, Stream, TextLine, decor, parse, serialize_ops};
 
 impl TextLine {
     /// The baseline's height in user space.
@@ -501,7 +501,10 @@ fn text_lines_in(
     let ops = pieces.parse().ops;
     let properties = res.get(b"Properties").and_then(|o| doc.dict(o)).unwrap_or_default();
     carry.containers = std::rc::Rc::new(super::containers::Containers::collect(doc, &ops, &res));
-    let shown = interpret(doc, &ops, &res, &mut cache, &mut carry, None, actual_text.then_some(&properties))?;
+    let marks = decor::marks(&ops);
+    carry.cells = !marks.is_empty();
+    let mut shown = interpret(doc, &ops, &res, &mut cache, &mut carry, None, actual_text.then_some(&properties))?;
+    decor::attach(&marks, &mut shown);
     if let Some(blank_clips) = blank_clips {
         blank_clips.extend(shown.iter().filter(|s| (4..=7).contains(&s.state.render_mode) && !s.may_draw_outline).map(|s| s.op));
     }
@@ -543,9 +546,15 @@ fn text_lines_in(
         if joins && let Some(l) = lines.last_mut() {
             let gap = last.map_or(0.0, |(_, pen)| pen.continues(&s, 0.0).1);
             let spaced = gap - s.tracking > l.size * s.state.scale.abs() * 0.2 && !l.text.ends_with(' ') && !s.text.starts_with(' ');
+            let mut chars = if l.decor.is_empty() && s.decor.is_empty() { 0 } else { l.text.chars().count() };
             if spaced {
                 l.text.push(' ');
+                let both = decor::between(&l.decor, &s.decor);
+                decor::append(&mut l.decor, chars, both.as_slice(), 1);
+                chars = chars.saturating_add(1);
             }
+            decor::append(&mut l.decor, chars, &s.decor, s.text.chars().count());
+            l.marks.extend(s.marks.iter().cloned());
             l.text.push_str(&s.text);
             l.rect = [l.rect[0].min(s.rect[0]), l.rect[1].min(s.rect[1]), l.rect[2].max(s.rect[2]), l.rect[3].max(s.rect[3])];
             l.frame = union(l.frame, s.frame);
@@ -590,6 +599,8 @@ fn text_lines_in(
                 hard_break: s.hard_break,
                 soft_gap: s.soft_gap,
                 edited: s.edited,
+                decor: s.decor.clone(),
+                marks: s.marks.clone(),
                 ops: std::iter::once(s.op).chain(s.extra_ops.iter().copied()).collect(),
                 origin: Origin {
                     tm: s.tm.0,
@@ -617,6 +628,7 @@ fn text_lines_in(
         // The runs hold the text in drawing order, which no longer reads as the line does.
         if l.text != shown {
             l.runs.clear();
+            decor::reordered(&mut l.decor);
         }
     }
     // Lines of only spaces aren't editable text.
@@ -710,6 +722,8 @@ fn add_shown(lines: &mut Vec<TextLine>, last: &mut Option<Pen>, s: Shown, stream
             hard_break: s.hard_break,
             soft_gap: s.soft_gap,
             edited: s.edited,
+            decor: Vec::new(),
+            marks: Vec::new(),
             ops: std::iter::once(s.op).chain(s.extra_ops.iter().copied()).collect(),
             origin: Origin {
                 tm: s.tm.0,
@@ -929,6 +943,7 @@ pub(super) fn reading_lines(doc: &Document, page: usize) -> Result<(Vec<TextLine
             layers: Vec::new(),
             text_left: *text_left,
             gap_space: false,
+            cells: false,
             containers,
             at,
         };

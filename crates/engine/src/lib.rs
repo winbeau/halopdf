@@ -121,7 +121,9 @@ pub use halopdf_forms::{
 };
 
 pub use halopdf_a11y as a11y;
-pub use halopdf_edit::{Backdrop, BlockKey, BlockStyle, PageImage, RangeStyle, TextBlock, TextLine, block_overlapping, first_undrawable};
+pub use halopdf_edit::{
+    Backdrop, BlockKey, BlockStyle, Decor, PageImage, RangeStyle, TextBlock, TextFormat, TextLine, block_overlapping, first_undrawable,
+};
 pub use halopdf_measure as measure;
 
 pub use halopdf_edit::{EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};

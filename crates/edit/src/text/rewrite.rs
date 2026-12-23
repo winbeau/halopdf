@@ -1,4 +1,5 @@
 use super::blocks::{BlockStyle, TextBlock, paragraph_separator, row_break, wrap};
+use super::decor::{self, Decor, Mark, Rule};
 use super::fallback::{
     Beside, Encoder, MAX_TYPE3_GLYPHS, Type3Fallback, Type3Run, draws, drop_unused_fallback_fonts, glyphs_of, is_variation_selector, needs_type3,
     no_japanese_font, same_base_font, source_character_advance, source_encodes, source_fallback_runs, source_family, source_program_completes,
@@ -24,6 +25,15 @@ pub struct LineEdit {
 
 /// Replace the text of line `line` (an index into [`text_lines`]) on `page` with `text`.
 pub fn replace_line(doc: &mut Document, page: usize, line: usize, text: &str) -> Result<LineEdit, EditError> {
+    // The lines drawn along it are laid out with its paragraph.
+    let lines = text_lines(doc, page)?;
+    if lines.get(line).is_some_and(|l| !l.marks.is_empty()) {
+        let blocks = group_blocks(&lines);
+        let own = blocks.iter().enumerate().find_map(|(i, b)| Some((i, b, b.spans.iter().find(|(_, of)| *of == line)?.0.clone())));
+        if let Some((block, (draft, sources))) = own.and_then(|(i, b, range)| Some((i, b.replaced(&[range], &text.replace(row_break, " "))?))) {
+            return rewrite_block(doc, page, block, Some(&draft), &BlockStyle { sources, ..BlockStyle::default() });
+        }
+    }
     let edit = replace_line_with_limit(doc, page, line, text, MAX_TYPE3_GLYPHS)?;
     drop_unused_fallback_fonts(doc, page);
     Ok(edit)
@@ -364,6 +374,9 @@ struct RewriteDispatch {
     use_styled_path: bool,
 }
 
+/// Why part of a text written from right to left can't be formatted.
+const PART_OF_RIGHT_TO_LEFT: &str = "formatting part of right-to-left (Hebrew) text, or choosing a document font for it, isn't supported yet";
+
 fn choose_rewrite_path(
     doc: &Document,
     fonts: &Dict,
@@ -378,9 +391,7 @@ fn choose_rewrite_path(
     // reorder right-to-left runs.
     let hebrew = text.unwrap_or(&block.text).chars().any(crate::bidi::is_hebrew);
     if hebrew && (!style.ranges.is_empty() || style.resource.is_some()) {
-        return Err(EditError::Invalid(
-            "formatting part of right-to-left (Hebrew) text, or choosing a document font for it, isn't supported yet".into(),
-        ));
+        return Err(EditError::Invalid(PART_OF_RIGHT_TO_LEFT.into()));
     }
     // Turned text is rewritten in its own text space by the single-style path. Styled layout uses
     // page x-coordinates and cannot safely apply those operations to rotated runs.
@@ -740,32 +751,37 @@ fn line_lead(block: &TextBlock, lines: &[TextLine], style: &BlockStyle, scale: &
     if scale.leading > 0.0 { scale.leading } else { scale.size * 1.2 }
 }
 
-/// The stroking twin of a fill colour operator.
-fn stroke_twin(fill: &Op) -> Op {
-    let name = match fill.op.as_slice() {
-        b"g" => "G",
-        b"rg" => "RG",
-        b"k" => "K",
-        b"cs" => "CS",
-        b"sc" => "SC",
-        _ => "SCN",
-    };
-    Op::new(name, fill.operands.clone())
+/// A line along some of a row's text, in text space: where it starts and ends, and the row's baseline.
+struct Ruled {
+    rule: Rule,
+    from: f64,
+    to: f64,
+    y: f64,
 }
 
-/// Underlines in text space (the paragraph's text matrix), in its fill colour.
-fn underline_ops(fill: &[Op], tm: &[f64; 6], size: f64, underlines: &[(f64, f64, f64)]) -> Vec<Op> {
-    let n = halopdf_content::num;
-    let mut ops = vec![Op::new("q", vec![]), Op::new("cm", tm.iter().map(|v| n(*v)).collect())];
-    ops.extend(fill.iter().map(stroke_twin));
-    ops.push(Op::new("w", vec![n(size * 0.06)]));
-    for (x0, x1, y) in underlines {
-        ops.push(Op::new("m", vec![n(*x0), n(*y)]));
-        ops.push(Op::new("l", vec![n(*x1), n(*y)]));
-    }
-    ops.push(Op::new("S", vec![]));
-    ops.push(Op::new("Q", vec![]));
-    ops
+/// Lines drawn in text space (the paragraph's text matrix), in its fill colour.
+fn ruled_ops(fill: &[Op], tm: &[f64; 6], size: f64, ruled: &[Ruled]) -> Vec<Op> {
+    let mut paint = vec![Op::new("cm", tm.iter().map(|v| halopdf_content::num(*v)).collect())];
+    paint.extend(decor::stroke_of(fill));
+    let stretch = |r: &Ruled| decor::Stretch { from: (r.from, r.y), to: (r.to, r.y), up: (0.0, size), em: size };
+    ruled.iter().flat_map(|r| decor::rule_ops(r.rule, &stretch(r), &paint)).collect()
+}
+
+/// Which character of the text each wrapped line starts at: a line break is one, and a wrap took as many as it says.
+fn line_starts(wrapped: &[(String, bool, usize)]) -> Vec<usize> {
+    let mut at = 0usize;
+    let starts = wrapped.iter().enumerate().map(|(i, (line, soft, gap))| {
+        let start = at.saturating_add(if i == 0 {
+            0
+        } else if *soft {
+            *gap
+        } else {
+            1
+        });
+        at = start.saturating_add(line.chars().count());
+        start
+    });
+    starts.collect()
 }
 
 /// Alignment: each line's offset from the left edge.
@@ -816,6 +832,11 @@ struct LineWriter<'a> {
     space: f64,
     char_spacing: f64,
     lead: f64,
+    /// How far the text is raised from its baselines.
+    rise: f64,
+    /// The lines drawn along each character of the text, and the character each wrapped line starts at.
+    decor: &'a [Decor],
+    starts: &'a [usize],
 }
 
 /// Where a wrapped line stands in its paragraph.
@@ -870,7 +891,37 @@ impl LineWriter<'_> {
         }
     }
 
-    /// Writes one wrapped line of its logical draft row, returning its underline (x0, x1, y) in text space. `wrap`: whether
+    /// The lines along wrapped line `index`, whose characters `shown` start at `x` and take `wide` (text space) with
+    /// `tw` more in each space. `skipped`: how many characters of the line aren't shown before them.
+    fn ruled(&self, index: usize, (shown, skipped): (&str, usize), (x, wide): (f64, f64), tw: f64, y: f64) -> Vec<Ruled> {
+        let start = self.starts.get(index).copied().unwrap_or(0).saturating_add(skipped);
+        let count = shown.chars().count();
+        let own = self.decor.get(start..start.saturating_add(count).min(self.decor.len())).unwrap_or_default();
+        if !own.iter().any(|d| d.any()) {
+            return Vec::new();
+        }
+        let letters: Vec<bool> = shown.chars().map(|c| c != ' ').collect();
+        let pen = |chars: usize| {
+            let before: String = shown.chars().take(chars).collect();
+            x + (self.advance.of(&before) + tw * before.matches(' ').count() as f64 * self.scale * self.k) / self.k
+        };
+        let mut out = Vec::new();
+        for rule in Rule::ALL {
+            // The whole line, to its last word.
+            if own.iter().zip(&letters).all(|(d, letter)| !letter || d.has(rule)) && letters.contains(&true) {
+                out.push(Ruled { rule, from: x, to: x + wide, y });
+                continue;
+            }
+            let mut at = 0;
+            while let Some(from) = own.iter().skip(at).position(|d| d.has(rule)).map(|i| i + at) {
+                at = own.iter().skip(from).position(|d| !d.has(rule)).map_or(own.len(), |i| i + from);
+                out.push(Ruled { rule, from: pen(from), to: pen(at), y });
+            }
+        }
+        out
+    }
+
+    /// Writes one wrapped line of its logical draft row, returning the lines along it. `wrap`: whether
     /// this line continues the previous one because a word did not fit, and, when it does, how
     /// many separator characters the wrap consumed (0 for a Chinese/Japanese word split).
     fn write_line(
@@ -881,7 +932,7 @@ impl LineWriter<'_> {
         pos: LineRow,
         cursor: &mut LineCursor,
         ops: &mut Vec<Op>,
-    ) -> Result<(f64, f64, f64), EditError> {
+    ) -> Result<Vec<Ruled>, EditError> {
         let n = halopdf_content::num;
         let (row, soft, gap) = wrap;
         let line_align = self.align_of(row);
@@ -945,9 +996,10 @@ impl LineWriter<'_> {
             }
         }
         let tw = tw + stretch;
-        // Underlined to the line's last word, over its stretched gaps.
+        // To the line's last word, over its stretched gaps.
         let w = (visible + tw * interior as f64 * self.scale * self.k) / self.k;
-        Ok((dx, dx + w, cursor.y - self.size * 0.12))
+        let skipped = if tw > 0.0 { line.chars().take_while(|c| *c == ' ').count() } else { 0 };
+        Ok(self.ruled(index, (shown, skipped), (dx, w), tw, cursor.y + self.rise))
     }
 
     /// Emits text-showing operators for each source or fallback run and tracks the selected font across pieces.
@@ -987,16 +1039,16 @@ impl LineWriter<'_> {
         Ok(())
     }
 
-    /// Writes every wrapped line, returning their underlines.
+    /// Writes every wrapped line, returning the lines along them.
     fn write_all(
         &self,
         wrapped: &[(String, bool, usize)],
         gaps: &[f64],
         cursor: &mut LineCursor,
         ops: &mut Vec<Op>,
-    ) -> Result<Vec<(f64, f64, f64)>, EditError> {
+    ) -> Result<Vec<Ruled>, EditError> {
         let mut row = 0usize;
-        wrapped
+        let lines: Vec<Vec<Ruled>> = wrapped
             .iter()
             .enumerate()
             .map(|(i, (line, soft, gap))| {
@@ -1009,7 +1061,8 @@ impl LineWriter<'_> {
                 let pos = LineRow { last, gap: gaps.get(i).copied().unwrap_or(0.0) };
                 self.write_line(i, line, (row, *soft, *gap), pos, cursor, ops)
             })
-            .collect()
+            .collect::<Result<_, _>>()?;
+        Ok(lines.into_iter().flatten().collect())
     }
 }
 
@@ -1025,7 +1078,6 @@ struct BlockPlan<'a> {
     state: TextState,
     tm: [f64; 6],
     size: f64,
-    underline: bool,
 }
 
 fn block_ops(
@@ -1057,11 +1109,9 @@ fn block_ops(
     }
     ops.extend(state.ops());
     ops.push(Op::new("Tm", plan.tm.iter().map(|v| n(*v)).collect()));
-    let underlines = writer.write_all(wrapped, gaps, &mut cursor, &mut ops)?;
+    let ruled = writer.write_all(wrapped, gaps, &mut cursor, &mut ops)?;
     ops.push(Op::new("ET", vec![]));
-    if plan.underline {
-        ops.extend(underline_ops(&state.fill, &plan.tm, plan.size, &underlines));
-    }
+    ops.extend(ruled_ops(&state.fill, &plan.tm, plan.size, &ruled));
     ops.push(Op::new("Q", vec![]));
     Ok(ops)
 }
@@ -1273,7 +1323,7 @@ pub(crate) fn rewrite_block_from(
     let members: Vec<&TextLine> = b.lines.iter().map(|i| &lines[*i]).collect();
     // One clipping run is enough: rewriting the paragraph would drop its mask with the rest.
     let mut dropped = coincident_ops(&lines, &members);
-    dropped.extend(members.iter().flat_map(|l| l.ops.iter().copied()));
+    dropped.extend(members.iter().flat_map(|l| l.ops.iter().copied().chain(l.marks.iter().cloned().flatten())));
     refuse_clipping_text(&lines, &dropped)?;
     let first = members.first().copied().ok_or_else(|| EditError::Invalid("the paragraph has no source runs".into()))?;
     members.iter().try_for_each(|line| line.ensure_editable())?;
@@ -1290,7 +1340,10 @@ pub(crate) fn rewrite_block_from(
     let in_place = !LAY_OUT.get();
     #[cfg(not(test))]
     let in_place = true;
-    if let Some(edit) = text.filter(|_| in_place).and_then(|draft| rewrite_in_place(doc, page, &b, &lines, draft, style, max_glyphs)) {
+    // A line along the text is drawn on the page as it is, also where no text was given.
+    let ruled = style.underline.is_some() || style.strike.is_some() || !style.ranges.is_empty();
+    let given = text.or(ruled.then_some(b.editor_text.as_str()));
+    if let Some(edit) = given.filter(|_| in_place).and_then(|draft| rewrite_in_place(doc, page, &b, &lines, draft, style, max_glyphs)) {
         return Ok(edit);
     }
     let mut res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
@@ -1308,6 +1361,8 @@ pub(crate) fn rewrite_block_from(
     let ops = pieces.parse().ops;
     let own_font = style.family.is_none() && style.bold.is_none();
     let joined_rows = text.filter(|_| own_font && style.align == Some(crate::added::Align::Justify)).and_then(|draft| joined_rows(&b, draft));
+    let drafted = text.unwrap_or(&b.editor_text);
+    let ruled = decor::wanted(&b, drafted, style);
     let mut text = paragraph_text(text.unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
     let flat = text.replace('\n', " ");
@@ -1414,6 +1469,11 @@ pub(crate) fn rewrite_block_from(
         text = paragraph_text(&joined);
         (wrapped, starts) = wrap_paragraphs(&text, width + 0.5, |s| advance.of(s));
     }
+    let ruled = decor::follow(drafted, &text, &ruled);
+    if rtl && ruled.iter().any(|d| Some(d) != ruled.first()) {
+        return Err(EditError::Invalid(PART_OF_RIGHT_TO_LEFT.into()));
+    }
+    let line_starts = line_starts(&wrapped);
     let inputs = FontInputs {
         source: source_metrics,
         type3: type3.as_ref(),
@@ -1458,6 +1518,9 @@ pub(crate) fn rewrite_block_from(
         space: source.space,
         char_spacing: o_state.char_spacing,
         lead,
+        rise: o_state.rise,
+        decor: &ruled,
+        starts: &line_starts,
     };
     let at = if split { start } else { emit.bt_op };
     // Revealed OCR text that something is painted over goes on top of the page, where it starts
@@ -1467,18 +1530,7 @@ pub(crate) fn rewrite_block_from(
     let over = crate::revealed_under_paint(doc, page, b.invisible, reach.bounds(), &ops, at);
     let initial = TextState::initial();
     let drawn_from = if over { &initial } else { after };
-    let plan = BlockPlan {
-        block: &b,
-        lines: &lines,
-        style,
-        emit,
-        after: drawn_from,
-        movement,
-        state: o_state,
-        tm,
-        size,
-        underline: style.underline == Some(true),
-    };
+    let plan = BlockPlan { block: &b, lines: &lines, style, emit, after: drawn_from, movement, state: o_state, tm, size };
     let mut block_ops = block_ops(&plan, &writer, &wrapped, &gaps, font.show_font.clone())?;
     let on_top = crate::lift_on_top(over, &mut block_ops);
     block_ops.extend(after.ops().into_iter().filter(|op| !op.is("Tf") || after.font.is_some()));
@@ -1663,6 +1715,30 @@ pub(crate) fn paragraph_ops(doc: &Document, page: usize, indexes: &[usize], edit
     Ok(selected)
 }
 
+/// The lines drawn along the letters of paragraphs `indexes`, which go where the paragraphs go: among `ops`, the page's
+/// joined operators.
+fn marks_along(doc: &Document, page: usize, indexes: &[usize], ops: &[Op]) -> Result<Vec<Mark>, EditError> {
+    let marks = decor::marks(ops);
+    if marks.is_empty() || indexes.is_empty() {
+        return Ok(Vec::new());
+    }
+    let lines = text_lines(doc, page)?;
+    let blocks = group_blocks(&lines);
+    let own: HashSet<usize> = indexes
+        .iter()
+        .filter_map(|i| blocks.get(*i))
+        .flat_map(|b| &b.lines)
+        .filter_map(|i| lines.get(*i))
+        .flat_map(|l| l.marks.iter().map(|range| range.start))
+        .collect();
+    Ok(marks.into_iter().filter(|mark| own.contains(&mark.ops.start)).collect())
+}
+
+/// The operators that draw the lines along the letters of paragraphs `indexes`, as [`paragraph_ops`] gives the letters'.
+pub(crate) fn paragraph_marks(doc: &Document, page: usize, indexes: &[usize], ops: &[Op]) -> Result<Vec<usize>, EditError> {
+    Ok(marks_along(doc, page, indexes, ops)?.into_iter().flat_map(|mark| mark.ops).collect())
+}
+
 /// Where each text-showing operator of `ops` (a page's joined operators, drawn with `resources`)
 /// starts its glyphs: the text matrix there, and its rendering mode (`Tr`).
 pub(crate) fn show_starts(doc: &Document, ops: &[Op], resources: &Dict) -> Result<HashMap<usize, (Matrix, i64)>, EditError> {
@@ -1752,6 +1828,10 @@ pub(crate) fn translate_blocks(doc: &mut Document, page: usize, indexes: &[usize
     }
     if patches.len() != selected.len() {
         return Err(EditError::Invalid("a selected text operation cannot be moved".into()));
+    }
+    for mark in marks_along(doc, page, indexes, &ops)? {
+        let moved = decor::moved(&mark, &ops, offset).ok_or_else(|| EditError::Invalid("a line along the text cannot be moved".into()))?;
+        patches.extend(moved.into_iter().map(|(i, op)| (i, vec![op])));
     }
     let data = splice(&pieces, &ops, |i| patches.remove(&i).map_or((Vec::new(), true), |v| (v, false)));
     let contents = rewritten_contents(doc, &streams, data)?;
