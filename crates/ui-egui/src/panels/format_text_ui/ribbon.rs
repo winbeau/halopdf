@@ -5,7 +5,7 @@
 
 use craft::behavior::{IconId, Mixed, Preview};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
+use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup};
 use craft::text::ui::character::COLOR_KEY;
 use craft::theme::Srgba;
 use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
@@ -428,8 +428,8 @@ fn size_text(size: f64) -> String {
 fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let fonts = &shown.fonts;
     let name = tl!("Font");
-    let groups = font_rows(&fonts.sources, fonts.keep_source, fonts.found);
-    let groups: Vec<HostFontGroup<'_>> = groups.iter().map(|rows: &Vec<HostFontRow>| HostFontGroup::new(None, rows)).collect();
+    let groups = font_rows(&fonts.sources, (fonts.keep_source, fonts.current.as_deref()), fonts.found);
+    let groups: Vec<HostFontGroup<'_>> = groups.iter().map(|(heading, rows)| HostFontGroup::new(heading.map(Into::into), rows)).collect();
     let mut settings = FontPickerSettings::default();
     (settings.recent, settings.recent_limit) = (fonts.recent.clone(), RECENT_FONTS);
     // Off, the box is empty and says nothing; of a text with several fonts it says so to a screen reader.

@@ -268,7 +268,7 @@ fn main() -> Result<(), String> {
                 std::thread::sleep(Duration::from_millis(30));
             }
         } else if step == "point" {
-            let row = harness.query_all_by_role(Role::TreeItem).find(|n| n.accesskit_node().label().is_some_and(|l| l == *what));
+            let row = harness.query_all_by_role(Role::Row).find(|n| n.accesskit_node().label().is_some_and(|l| l == *what));
             let at = row.ok_or_else(|| format!("--point {what}: no such option"))?.rect().center();
             harness.hover_at(at);
             for _ in 0..60 {

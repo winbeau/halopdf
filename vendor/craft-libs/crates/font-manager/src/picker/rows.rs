@@ -78,6 +78,9 @@ struct Layout {
     recents_first: bool,
 }
 
+/// How much of a row's height a name in its own face takes.
+const NAME_BAND: f32 = 0.85;
+
 /// What names a slot across passes. A family opening shifts the positions after it, so the list keys its rows by what
 /// they are and the lead stays on its row.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -392,7 +395,7 @@ fn row_text(at: &impl FacesCx, catalog: &Arc<Catalog>, infos: &FamilyInfos, fami
 fn host_line<'r>(row: &'r HostFontRow, checked: bool, cells: &[(ColumnKey, egui::Rect)], size: ThumbSize, sample: Sample) -> ListRow<'r> {
     match &row.kind {
         HostFontKind::Notice => ListRow::new(row.name.clone()).depth(0).enabled(false),
-        HostFontKind::Action => ListRow::new(row.name.clone()).option().depth(0),
+        HostFontKind::Action => ListRow::new(row.name.clone()).cells(cells).option().depth(0),
         HostFontKind::Face(face) => {
             let line = ListRow::new(row.name.clone()).cells(cells).option().depth(0).check(checked);
             match face.as_ref().filter(|_| size != ThumbSize::None) {
@@ -492,8 +495,9 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
     };
     let names_in_face = picker.names_in_face;
     let size = settings.as_ref().filter(|_| !names_in_face).map_or(ThumbSize::None, |s| s.preview.thumb());
-    // Names in their own faces are as high as a small sample.
-    let sample_size = cx.style.sample(if names_in_face { ThumbSize::Small } else { size });
+    let sample_size = cx.style.sample(size);
+    // A name in its own face fills most of a row that is as high as any.
+    let sample_size = if names_in_face { Sample { side: sample_size.row * NAME_BAND, ..sample_size } } else { sample_size };
     let mut columns = Vec::with_capacity(4);
     if !plain {
         columns.push(ColumnSpec::toggle(STAR, words.favorites.clone(), ToggleColumn::default()).icon(IconId::new("star")));
@@ -576,10 +580,15 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
                             Slot::HostHeading { name, .. } => ListRow::new(name.clone()).heading(),
                             Slot::Host { row, .. } => {
                                 let line = host_line(row, current == Some(item.at), item.cells(), size, sample_size);
+                                if !names_in_face || !matches!(row.kind, HostFontKind::Face(_)) {
+                                    return line;
+                                }
+                                // A family's name, or as a document has it the PostScript name of a face.
                                 let name = row.name.as_str();
-                                let own = infos.families.get(name).filter(|_| names_in_face && matches!(row.kind, HostFontKind::Face(_)));
-                                match own {
-                                    Some(_) => line.cell_field(NAME, own_name(faces_at, catalog, &infos, name, name, sample_size), |_| {}),
+                                let by_face = || catalog.by_postscript_name(name).map(|face| face.family);
+                                let family = if infos.families.contains_key(name) { Some(name.to_owned()) } else { by_face() };
+                                match family {
+                                    Some(family) => line.cell_field(NAME, own_name(faces_at, catalog, &infos, &family, name, sample_size), |_| {}),
                                     None => line,
                                 }
                             }

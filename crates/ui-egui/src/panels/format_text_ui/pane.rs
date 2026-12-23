@@ -2,7 +2,7 @@
 //! the size, the colour, bold and the like, and the alignment are the ribbon's alone ([`super::ribbon`]).
 
 use craft::ui::contract::{Bind, Show as _, ShowContainer as _};
-use craft::ui::form::Field;
+use craft::ui::form::{Field, FieldGroup};
 use craft::ui::runtime::env::UnitKind;
 use craft::ui::sections::Section;
 use craft::ui::text::NumberField;
@@ -75,19 +75,21 @@ fn rows(target: &Target, format: &Format) -> Vec<Row> {
 pub(crate) fn section(app: &mut HaloPdfApp, ui: &mut Ui, target: &Target, format: &Format) {
     let mut picked = None;
     Section::fixed(tl!("Spacing and scale").to_string()).show(ui, |ui, _| {
-        for row in rows(target, format) {
-            // The name before the number, and above it where the pane is too narrow for both.
-            let field = Field::new(row.name).show(ui, |ui, _| {
-                let field = NumberField::new(row.name, Bind::given(row.value)).range(row.range.clone()).step(row.step).automatic(row.automatic);
-                let field = field.steppers(true).max_decimals(2);
-                let field = if let Some(unit) = row.unit { field.unit_kind(unit) } else { field };
-                field.show(ui).edit.events.committed().copied()
-            });
-            if let Some(typed) = field.inner.flatten() {
-                let value = typed.or(row.automatic.then_some(0.0));
-                picked = value.filter(|value| row.value.unwrap_or(0.0) != *value).map(row.pick).or(picked.take());
+        // The names before the numbers, and above them where the pane is too narrow for both.
+        FieldGroup::new(tl!("Spacing and scale")).show(ui, |ui, _| {
+            for row in rows(target, format) {
+                let field = Field::new(row.name).show(ui, |ui, _| {
+                    let field = NumberField::new(row.name, Bind::given(row.value)).range(row.range.clone()).step(row.step).automatic(row.automatic);
+                    let field = field.steppers(true).max_decimals(2);
+                    let field = if let Some(unit) = row.unit { field.unit_kind(unit) } else { field };
+                    field.show(ui).edit.events.committed().copied()
+                });
+                if let Some(typed) = field.inner.flatten() {
+                    let value = typed.or(row.automatic.then_some(0.0));
+                    picked = value.filter(|value| row.value.unwrap_or(0.0) != *value).map(row.pick).or(picked.take());
+                }
             }
-        }
+        });
     });
     if let Some(pick) = picked {
         run(app, ui.ctx(), pick);

@@ -448,18 +448,29 @@ fn part_of(ed: &LineEditor) -> Option<std::ops::Range<usize>> {
     ed.selection.as_ref().map(|s| crate::edit_text_ui::selected_bytes(&ed.text, s)).filter(|range| *range != (0..ed.text.len()))
 }
 
-/// The rows the font picker lists between the recent families and all of them, as groups of rows: `Keep source fonts` (when
-/// `keep_source`, i.e. editing an existing paragraph) and the page's fonts, then the standard three, then `Load font…`,
-/// `Reload` and what the installed-font scan found. The caller borrows each group's rows into a `HostFontGroup`. `found` is
-/// whether the scan found any; `None` while it runs.
+/// Rows of the font picker under one heading.
 #[cfg(not(target_arch = "wasm32"))]
-fn font_rows(sources: &[(String, String)], keep_source: bool, found: Option<bool>) -> Vec<Vec<HostFontRow>> {
-    let mut page = Vec::new();
+type FontRows = (Option<&'static str>, Vec<HostFontRow>);
+
+/// The rows the font picker lists between the recent families and all of them, as groups of rows: the page's fonts and `Keep
+/// source fonts` (when `keep_source`, i.e. editing an existing paragraph), then the standard three, then `Load font…`,
+/// `Reload` and what the installed-font scan found. The caller borrows each group's rows into a `HostFontGroup`. `current` is
+/// the key of the row that is current, `found` whether the scan found any; `None` while it runs.
+#[cfg(not(target_arch = "wasm32"))]
+fn font_rows(sources: &[(String, String)], (keep_source, current): (bool, Option<&str>), found: Option<bool>) -> Vec<FontRows> {
+    let mut page: Vec<HostFontRow> = Vec::new();
+    for (resource, face) in sources.iter().filter(|(r, _)| !r.starts_with("PCApproved")) {
+        let key = FontPick::Resource(resource.clone()).key();
+        // A page can have a font in several parts, each with letters the others lack. A paragraph takes its letters from
+        // any of them, so one is enough for it: the one it is in, if it is.
+        match page.iter_mut().find(|row| keep_source && row.name.as_str() == face) {
+            Some(row) if current == Some(&key) => row.key = key,
+            Some(_) => {}
+            None => page.push(HostFontRow::face(key, face.clone(), None)),
+        }
+    }
     if keep_source {
         page.push(HostFontRow::action(FontPick::KeepSource.key(), tl!("Keep source fonts").to_string()));
-    }
-    for (resource, face) in sources.iter().filter(|(r, _)| !r.starts_with("PCApproved")) {
-        page.push(HostFontRow::face(FontPick::Resource(resource.clone()).key(), face.clone(), None));
     }
     let standard = STANDARD.into_iter().map(|f| HostFontRow::face(FontPick::Family(f).key(), f.label(), None)).collect();
     let mut more = vec![
@@ -471,7 +482,8 @@ fn font_rows(sources: &[(String, String)], keep_source: bool, found: Option<bool
         Some(false) => more.push(HostFontRow::notice(tl!("No openly licensed document fonts found. Load a font file.").to_string())),
         Some(true) => {}
     }
-    [page, standard, more].into_iter().filter(|rows: &Vec<HostFontRow>| !rows.is_empty()).collect()
+    let groups: [FontRows; 3] = [(Some(tl!("Fonts on this page")), page), (Some(tl!("Standard fonts")), standard), (None, more)];
+    groups.into_iter().filter(|(_, rows)| !rows.is_empty()).collect()
 }
 
 /// The face's style as the picker's style rows name it: the face's OpenType subfamily style,
