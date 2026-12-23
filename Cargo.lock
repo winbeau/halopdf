@@ -3858,6 +3858,7 @@ dependencies = [
  "craft-font-catalog",
  "craft-image-codecs",
  "craft-tiff",
+ "craft-zip",
  "getrandom 0.4.3",
  "halopdf-a11y",
  "halopdf-annot",

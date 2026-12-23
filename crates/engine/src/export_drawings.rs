@@ -7,7 +7,7 @@
 
 use halopdf_content::{Matrix, Op, ops};
 use halopdf_cos::{DecodeBudget, Dict, Document, Object};
-use halopdf_export::{Drawing, Step};
+use halopdf_export::{Drawing, Drawn, Step};
 
 /// Forms nested deeper than this aren't followed.
 const MAX_FORM_DEPTH: usize = 12;
@@ -51,25 +51,26 @@ struct State {
     clip: Rect,
 }
 
-/// The shapes of page `index` of `doc`, in the order they are drawn, in user space; whether some had
-/// to be left out for their number.
-pub(crate) fn page_drawings(doc: &Document, index: usize) -> (Vec<Drawing>, bool) {
-    let Some(page) = halopdf_model::page_at(doc, index) else { return (Vec::new(), false) };
+/// The shapes of page `index` of `doc`, in the order they are drawn, and its pictures of which only a
+/// part shows, in user space; whether some shapes had to be left out for their number.
+pub(crate) fn page_drawings(doc: &Document, index: usize) -> (Drawn, bool) {
+    let Some(page) = halopdf_model::page_at(doc, index) else { return (Drawn::default(), false) };
     let resources = page.dict.get(b"Resources").and_then(|r| doc.dict(r)).unwrap_or_default();
     let mut budget = DecodeBudget::page();
     let pieces = page.dict.get(b"Contents").map(|c| budget.decode_contents(doc, c)).unwrap_or_default();
     let commands: Vec<Vec<u8>> = pieces.into_iter().filter_map(Result::ok).collect();
     let crop = page.crop(doc);
     let state = State { matrix: Matrix::IDENTITY, fill: Paint::START, stroke: Paint::START, width: 1.0, clip: crop };
-    let mut walk = Walk { doc, budget, out: Vec::new(), steps: 0, full: false, page: crop };
+    let mut walk = Walk { doc, budget, out: Vec::new(), cropped: Vec::new(), steps: 0, full: false, page: crop };
     walk.read(&commands.join(&b'\n'), &resources, state, 0);
-    (walk.out, walk.full)
+    (Drawn { shapes: walk.out, cropped: walk.cropped }, walk.full)
 }
 
 struct Walk<'a> {
     doc: &'a Document,
     budget: DecodeBudget,
     out: Vec<Drawing>,
+    cropped: Vec<[Rect; 2]>,
     steps: usize,
     /// A limit was reached.
     full: bool,
@@ -223,6 +224,17 @@ impl Walk<'_> {
     fn form(&mut self, op: &Op, resources: &Dict, state: &State, depth: usize) {
         let object = op.name(0).and_then(|name| self.doc.dict(resources.get(b"XObject")?)?.get(name).map(|o| self.doc.resolve(o)));
         let Some(Object::Stream(form)) = object.as_deref() else { return };
+        if form.dict.name(b"Subtype") == Some(b"Image") {
+            // A picture fills the unit square.
+            let whole = state.matrix.bbox([0.0, 0.0, 1.0, 1.0]);
+            let hidden = |part: Rect| part.iter().zip(whole).any(|(a, b)| (a - b).abs() > 1.0);
+            if let Some(part) = common(whole, state.clip).filter(|p| hidden(*p) && p[2] - p[0] > 0.5 && p[3] - p[1] > 0.5)
+                && self.cropped.len() < MAX_DRAWINGS
+            {
+                self.cropped.push([whole, part]);
+            }
+            return;
+        }
         if form.dict.name(b"Subtype") != Some(b"Form") || depth >= MAX_FORM_DEPTH || !self.budget.enter_form() {
             return;
         }

@@ -136,6 +136,15 @@ impl Drawing {
     }
 }
 
+/// What a page draws besides its text.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Drawn {
+    /// In the order they are drawn.
+    pub shapes: Vec<Drawing>,
+    /// The pictures of which only a part shows: the box of the whole and that of the part.
+    pub cropped: Vec<[[f64; 4]; 2]>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Page {
     pub width: f64,
@@ -229,6 +238,28 @@ fn level(b: &Block, body: f64) -> u8 {
     } else {
         0
     }
+}
+
+/// How many lines a paragraph has on the page and how far apart they are, in points: told from its
+/// height, and from how many lines its letters need at its width. `None` for one line.
+pub(crate) fn line_layout(runs: &[Run]) -> Option<(usize, f64)> {
+    let first = runs.first()?.block;
+    let size = first.size;
+    let rect = runs.iter().map(|r| r.block.rect).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    let (width, height) = (rect[2] - rect[0], rect[3] - rect[1]);
+    if !(1.0..=1000.0).contains(&size) || !height.is_finite() || !(width.is_finite() && width > 0.0) || height <= 1.6 * size {
+        return None;
+    }
+    // Chinese letters are as wide as they are high, others about half that.
+    let letter = |c: char| if c >= '\u{2E80}' { 1.0 } else { 0.5 };
+    let needs = runs.iter().map(|r| r.text.chars().map(letter).sum::<f64>() * r.block.size).sum::<f64>() / width;
+    // All but the last line take the distance; that one takes the height of its letters.
+    let most = (height / size).ceil().min(10_000.0) as usize + 1;
+    let fits = |n: usize| {
+        let distance = (height - 1.15 * size) / (n - 1) as f64;
+        (0.95..=2.3).contains(&(distance / size)).then_some((n, distance))
+    };
+    (2..=most).filter_map(fits).min_by(|a, b| (a.0 as f64 - needs).abs().total_cmp(&(b.0 as f64 - needs).abs()))
 }
 
 /// How far two cell left edges may drift (points) and still be the same grid column.

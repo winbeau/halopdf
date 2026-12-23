@@ -1765,3 +1765,74 @@ fn checked_rtf_reports_omitted_pictures_once_per_page_without_dropping_text() {
     assert!(output.contains("Surviving last-page text"));
     assert_eq!(output, crate::rtf_with_title(&pages, "Partial"));
 }
+
+/// A paragraph's lines keep their distance, told from its height and how many lines its letters need;
+/// one line has none.
+#[test]
+fn word_keeps_the_distance_of_lines() {
+    let paragraph = |text: String, height: f64| Page {
+        width: 595.0,
+        height: 842.0,
+        blocks: vec![Block { text, rect: [90.0, 700.0 - height, 505.0, 700.0], size: 12.0, ..page().blocks[1].clone() }],
+        ..Page::default()
+    };
+    let spacing = |p: Page| {
+        let doc = craft_docx::read(&docx(&[p], "Lines")).unwrap();
+        body_paragraphs(&doc).into_iter().find(|p| !p.plain_text().is_empty()).and_then(|p| p.props.line_spacing)
+    };
+    // Three lines of 34 Chinese letters, 23 points apart.
+    let three = spacing(paragraph("公".repeat(100), 2.0 * 23.0 + 13.8));
+    assert!(matches!(three, Some(craft_wordmodel::props::LineSpacing::Exactly(d)) if (d - 23.0).abs() < 0.2), "{three:?}");
+    // As high, but with the letters for four, closer together.
+    let four = spacing(paragraph("公".repeat(136), 3.0 * 15.0 + 13.8));
+    assert!(matches!(four, Some(craft_wordmodel::props::LineSpacing::Exactly(d)) if (d - 15.0).abs() < 0.2), "{four:?}");
+    assert_eq!(spacing(paragraph("One line".into(), 13.8)), None);
+}
+
+/// A title in the middle of the page stays there, a date at the right too, and the text between the
+/// page's margins.
+#[test]
+fn word_keeps_margins_and_centred_lines() {
+    let line =
+        |text: &str, x0: f64, x1: f64, y: f64| Block { text: text.into(), rect: [x0, y, x1, y + 14.0], size: 12.0, ..page().blocks[1].clone() };
+    let body = Block { rect: [90.0, 500.0, 505.0, 600.0], ..line(&"正文".repeat(100), 90.0, 505.0, 500.0) };
+    let blocks = vec![line("标题", 285.5, 309.5, 740.0), body, line("缩进的一行", 114.0, 174.0, 450.0), line("2025年12月", 433.0, 505.0, 400.0)];
+    let page = Page { width: 595.0, height: 842.0, blocks, ..Page::default() };
+    let doc = craft_docx::read(&docx(&[page], "Margins")).unwrap();
+    let margins = &doc.last_section;
+    assert_eq!((margins.margin_left.round(), margins.margin_right.round()), (90.0, 88.0));
+    let align = |text: &str| body_paragraphs(&doc).into_iter().find(|p| p.plain_text().starts_with(text)).unwrap().props.align;
+    use craft_wordmodel::props::Align;
+    assert_eq!(align("标题"), Some(Align::Center));
+    assert_eq!(align("2025"), Some(Align::Right));
+    assert_eq!((align("正文"), align("缩进")), (None, None));
+}
+
+#[test]
+fn chinese_lines_join_without_a_space() {
+    assert_eq!(without_line_ends("的开放时间 与读者反馈。 全年 1,284 人次 in all"), "的开放时间与读者反馈。全年 1,284 人次 in all");
+    assert_eq!(without_line_ends(" a b "), " a b ");
+}
+
+/// The font of a kind Word has, from the name of the PDF's.
+#[test]
+fn fonts_are_told_by_their_names() {
+    for (name, face) in [
+        ("ABCDEF+STSongti-SC-Regular", Face::Serif),
+        ("SimSun", Face::Serif),
+        ("FandolSong-Regular", Face::Serif),
+        ("TimesNewRomanPSMT", Face::Serif),
+        ("CMR10", Face::Serif),
+        ("PingFangSC-Semibold", Face::Sans),
+        ("STHeitiSC-Medium", Face::Sans),
+        ("NotoSansCJKsc-Regular", Face::Sans),
+        ("Helvetica", Face::Sans),
+        ("ArialMT", Face::Sans),
+        ("STKaitiSC-Regular", Face::Kai),
+        ("STFangsong", Face::FangSong),
+        ("Menlo-Regular", Face::Mono),
+        ("", Face::Sans),
+    ] {
+        assert_eq!(Face::of(name), face, "{name}");
+    }
+}

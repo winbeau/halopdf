@@ -72,6 +72,40 @@ fn sample_page() -> Page {
     }
 }
 
+/// The lines of a table with two columns and three rows, around cells at 72 and 200 across and 400, 360
+/// and 320 up.
+fn grid_lines() -> Vec<[f64; 4]> {
+    let level = [310.0, 350.0, 390.0, 430.0].map(|y| [68.0, y, 304.0, y + 1.0]);
+    let upright = [68.0, 196.0, 304.0].map(|x| [x, 310.0, x + 1.0, 431.0]);
+    level.into_iter().chain(upright).collect()
+}
+
+/// Text that lines up in columns without lines around it isn't made a table: each part stays where it
+/// is, and looks as it did.
+#[test]
+fn text_in_columns_without_lines_stays_text() {
+    let at =
+        |text: &str, x: f64, y: f64| Block { text: text.into(), rect: [x, y, x + 60.0, y + 14.0], size: 12.0, ..sample_page().blocks[1].clone() };
+    let blocks = [("1", 72.0), ("引言", 100.0), ("3", 500.0)].iter().flat_map(|(t, x)| [400.0, 360.0, 320.0].map(|y| at(t, *x, y))).collect();
+    let slide = part(&pptx(&[Page { width: 720.0, height: 540.0, blocks, ..Page::default() }], "Contents"), "ppt/slides/slide1.xml");
+    assert!(!slide.contains("<a:tbl>") && slide.matches("引言").count() == 3, "{slide}");
+}
+
+/// Of a picture that is partly hidden, the slide shows the same part.
+#[test]
+fn a_cropped_picture_shows_the_same_part() {
+    let page = Page { blocks: Vec::new(), ..sample_page() };
+    let [x0, y0, x1, y1] = page.images[0].rect;
+    let (w, h) = (x1 - x0, y1 - y0);
+    // A quarter off at the left, a half at the bottom.
+    let drawn = Drawn { cropped: vec![[[x0, y0, x1, y1], [x0 + w / 4.0, y0 + h / 2.0, x1, y1]]], ..Drawn::default() };
+    let slide = xml(&part(&pptx_with_drawings(&[page], &[drawn], "Crop"), "ppt/slides/slide1.xml"));
+    let crop = slide.find("a:srcRect").expect("a crop");
+    assert_eq!(["l", "t", "r", "b"].map(|side| crop.attr_u32(side).unwrap_or(0)), [25_000, 0, 0, 50_000]);
+    let size = slide.find("p:pic").and_then(|p| p.find("a:ext")).unwrap();
+    assert_eq!(size.attr_f64("cx").map(|v| (v / 12_700.0).round()), Some((w * 0.75).round()));
+}
+
 #[test]
 pub fn pptx_is_a_presentationml_package() {
     let p = sample_page();
@@ -201,7 +235,7 @@ fn pptx_package_parts_are_complete_and_consistent() {
         ],
         images: Vec::new(),
         background: None,
-        rules: Vec::new(),
+        rules: grid_lines(),
     };
     let bytes = pptx(&[sample_page(), table_page], "Two");
     let parts = entries(&bytes);
@@ -390,7 +424,7 @@ fn pptx_table_cell_with_largest_font_stays_in_table_and_not_in_title() {
         ],
         images: Vec::new(),
         background: None,
-        rules: Vec::new(),
+        rules: grid_lines(),
     };
     let bytes = pptx(&[p], "Table Check");
     let slide_xml = part(&bytes, "ppt/slides/slide1.xml");

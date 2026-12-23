@@ -161,6 +161,20 @@ fn unspaced(c: char) -> bool {
     )
 }
 
+/// `text`, a paragraph of several lines with a space where each line ended, without those between two
+/// Chinese or Japanese letters: such text has no spaces of its own.
+pub fn without_line_ends(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.chars().peekable();
+    while let Some(c) = rest.next() {
+        let between = c == ' ' && out.chars().next_back().is_some_and(unspaced) && rest.peek().copied().is_some_and(unspaced);
+        if !between {
+            out.push(c);
+        }
+    }
+    out
+}
+
 /// `paras` (a page's paragraphs, in any order) top to bottom, with each paragraph that wraps onto
 /// the next line joined to it. `level` is a paragraph's heading level (0 for body text).
 pub(crate) fn join_wrapped<'a>(mut paras: Vec<Vec<Run<'a>>>, level: impl Fn(&[Run<'a>]) -> u8) -> Vec<Vec<Run<'a>>> {

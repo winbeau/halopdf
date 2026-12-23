@@ -144,3 +144,27 @@ fn exported_chinese_text_names_a_chinese_font() {
         assert!(run(&word, "<w:r>").contains(&format!("w:eastAsia=\"{font}\"")), "{word}");
     }
 }
+
+/// A picture a clip hides a part of is cropped the same on the slide.
+#[test]
+fn exporting_to_powerpoint_crops_pictures_as_the_page_does() {
+    let bodies: Vec<Vec<u8>> = vec![
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 300] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /XObject << /Im 5 0 R >> >> >>".to_vec(),
+        pdf::stream("", "q 45 100 75 80 re W n 100 0 0 80 20 100 cm /Im Do Q"),
+        pdf::stream(
+            "/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceRGB /BitsPerComponent 8",
+            [200u8, 0, 0, 0, 200, 0, 0, 0, 200, 90, 90, 90],
+        ),
+    ];
+    let mut s = Session::new();
+    let id = s.open("crop.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
+    let slide = craft_zip_read(&s.get(id).unwrap().export_office(OfficeFormat::Pptx))("ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:srcRect l=\"25000\"/>"), "{slide}");
+    let points = |v: i64| v * 12_700;
+    assert!(
+        slide.contains(&format!("<a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/>", points(45), points(120), points(75), points(80))),
+        "{slide}"
+    );
+}

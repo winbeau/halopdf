@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::as_docx::{image_mime, room_for};
-use crate::{Drawing, Face, Image, Page, Run, Step, Table, hex};
+use crate::{Drawing, Drawn, Face, Image, Page, Run, Step, Table, hex};
 use craft_pptx::table::{Cell, Table as DmlTable};
 use craft_pptx::text::{BodyProps, ParaProps, Paragraph, Run as DmlRun, RunKind, RunProps, Spacing, TextBody};
 use craft_pptx::{
@@ -128,13 +128,13 @@ fn text_shape(id: u32, name: &str, runs: &[Run], placing: &Placing) -> Shape {
     let line = size * 1.2;
     let along = if cos > sin { (bw - line * sin) / cos } else { (bh - line * cos) / sin };
     let mut xfrm = if turned { placing.place_turned(rect, [along, line], rotation) } else { placing.place(rect) };
-    let lines = if turned { 1.0 } else { (bh / (size * 1.25)).round().clamp(1.0, 10_000.0) };
-    let wraps = lines > 1.0;
+    let several = crate::line_layout(runs).filter(|_| !turned);
+    let wraps = several.is_some();
     if wraps {
         // Room for a font a little wider than the page's.
-        xfrm.w = (xfrm.w * 1.02 + 1.0).min(MAX_ITEM_PT);
+        xfrm.w = (xfrm.w * 1.05).min(MAX_ITEM_PT);
     }
-    let line_spacing = wraps.then(|| Spacing::Pts((bh / lines * placing.scale).clamp(1.0, 1584.0)));
+    let line_spacing = several.map(|(_, distance)| Spacing::Pts((distance * placing.scale).clamp(1.0, 1584.0)));
     let dml_runs =
         runs.iter().map(|r| dml_run(&r.text, r.block.size * placing.scale, r.block.bold, r.block.italic, r.block.color, r.block.face)).collect();
     Shape {
@@ -272,7 +272,7 @@ pub fn pptx(pages: &[Page], title: &str) -> Vec<u8> {
 
 /// [`pptx`] with the shapes each page draws, in the order it draws them: they go under its pictures,
 /// but for those that are only lines, which mark something in a picture.
-pub fn pptx_with_drawings(pages: &[Page], drawings: &[Vec<Drawing>], title: &str) -> Vec<u8> {
+pub fn pptx_with_drawings(pages: &[Page], drawn: &[Drawn], title: &str) -> Vec<u8> {
     let dummy = [Page::default()];
     let pages = if pages.is_empty() { &dummy[..] } else { pages };
 
@@ -285,7 +285,17 @@ pub fn pptx_with_drawings(pages: &[Page], drawings: &[Vec<Drawing>], title: &str
     let body = crate::layout::body_size(pages);
 
     for (slide_idx, p) in pages.iter().enumerate() {
-        let (tables, consumed) = crate::tables(&p.blocks, &p.rules);
+        // Text that merely lines up stays where it is, which looks the same without being a table.
+        let mut consumed = vec![false; p.blocks.len()];
+        let mut tables = Vec::new();
+        for (table, members) in crate::grid::drawn_tables(&p.blocks, &p.rules) {
+            for i in members {
+                if let Some(taken) = consumed.get_mut(i) {
+                    *taken = true;
+                }
+            }
+            tables.push(table);
+        }
         let title_idx = p
             .blocks
             .iter()
@@ -335,11 +345,25 @@ pub fn pptx_with_drawings(pages: &[Page], drawings: &[Vec<Drawing>], title: &str
                         }
                         None => continue,
                     };
+                    let near = |a: &[f64; 4], b: &[f64; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() <= 0.5);
+                    let part = drawn.get(slide_idx).and_then(|d| d.cropped.iter().find(|[whole, _]| near(whole, &im.rect))).map(|[_, part]| *part);
+                    // How much is cut off at the left, top, right and bottom, as fractions of the picture.
+                    let (w, h) = (im.rect[2] - im.rect[0], im.rect[3] - im.rect[1]);
+                    let crop = part.filter(|_| im.rotation.abs() < 0.1 && w > 0.0 && h > 0.0).map(|p| {
+                        [(p[0] - im.rect[0]) / w, (im.rect[3] - p[3]) / h, (im.rect[2] - p[2]) / w, (p[1] - im.rect[1]) / h]
+                            .map(|v| v.clamp(0.0, 0.99))
+                    });
+                    let xfrm = match part.filter(|_| crop.is_some()) {
+                        Some(part) => placing.place(part),
+                        None => placing.place_turned(im.rect, im.size, im.rotation),
+                    };
                     under.push(Shape {
                         id: ShapeId(shape_id),
                         name: format!("Picture {shape_id}"),
-                        xfrm: Some(placing.place_turned(im.rect, im.size, im.rotation)),
-                        kind: ShapeKind::Picture { fill: PictureFill { media: MediaId(global_img_idx as u32), ..Default::default() } },
+                        xfrm: Some(xfrm),
+                        kind: ShapeKind::Picture {
+                            fill: PictureFill { media: MediaId(global_img_idx as u32), crop: crop.unwrap_or_default(), ..Default::default() },
+                        },
                         geom: Geom::Preset { name: "rect".into(), adj: Vec::new() },
                         ..Default::default()
                     });
@@ -349,7 +373,7 @@ pub fn pptx_with_drawings(pages: &[Page], drawings: &[Vec<Drawing>], title: &str
         }
         let is_line = |r: &[f64; 4]| r[2] - r[0] <= 3.0 || r[3] - r[1] <= 3.0;
         let (mut below, mut above) = (Vec::new(), Vec::new());
-        for drawing in drawings.get(slide_idx).into_iter().flatten() {
+        for drawing in drawn.get(slide_idx).into_iter().flat_map(|d| &d.shapes) {
             let Some(rect) = drawing.bounds() else { continue };
             // The lines of a table are its borders already.
             let inside = |t: &[f64; 4]| rect[0] >= t[0] - 3.0 && rect[1] >= t[1] - 3.0 && rect[2] <= t[2] + 3.0 && rect[3] <= t[3] + 3.0;

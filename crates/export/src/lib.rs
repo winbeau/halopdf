@@ -41,10 +41,11 @@ pub(crate) use craft_html::standalone::esc;
 use craft_html::standalone::{allowed, base64};
 #[cfg(test)]
 use flow::list_item;
-pub use layout::{Block, Cell, Drawing, Face, Image, Page, Step, Table};
+pub use flow::without_line_ends;
+pub use layout::{Block, Cell, Drawing, Drawn, Face, Image, Page, Step, Table};
 #[cfg(test)]
-use layout::{LOOKUP_STEPS, MAX_COLS, body_size};
-pub(crate) use layout::{Run, flowing_paragraphs, reading_order, tables};
+use layout::{LOOKUP_STEPS, MAX_COLS, body_size, tables};
+pub(crate) use layout::{Run, flowing_paragraphs, line_layout, reading_order};
 
 #[cfg(test)]
 mod tests;

@@ -8,7 +8,7 @@ mod pictures;
 
 use super::as_docx::{rgb8, room_for};
 use super::as_html::{allowed, language_tag};
-use super::layout::{Face, Image, Item, Page, Run, Table, body_size, items, reading_order};
+use super::layout::{Face, Image, Item, Page, Run, Table, body_size, items, line_layout, reading_order};
 use craft_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
 use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps};
 use craft_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
@@ -268,6 +268,7 @@ impl<'a> Builder<'a> {
             Item::Para(runs, lvl) => {
                 let mut p = Paragraph::new();
                 p.props.align = alignment(&runs, sec);
+                p.props.line_spacing = line_distance(&runs).map(|d| LineSpacing::Exactly(d as f32));
                 if matches!(lvl, 1 | 2) {
                     p.props.style = Some(format!("Heading{lvl}"));
                 }
@@ -336,18 +337,26 @@ fn alignment(runs: &[Run<'_>], sec: &SectionProps) -> Option<Align> {
     let [x0, y0, x1, y1] = runs.iter().map(|r| r.block.rect).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
     let (left, right) = (f64::from(sec.margin_left), f64::from(sec.page_w - sec.margin_right));
     let one_line = y1 - y0 <= 1.8 * first.size && first.rotation.abs() <= 0.1;
-    // Two letters in from the left is an indent.
-    if !one_line || x0 - left <= 3.0 * first.size {
+    if !one_line || x0 - left <= first.size {
         return None;
     }
     let near = |a: f64, b: f64| (a - b).abs() <= 0.5 * first.size;
     if near((x0 + x1) / 2.0, f64::from(sec.page_w) / 2.0) || near((x0 + x1) / 2.0, (left + right) / 2.0) {
         Some(Align::Center)
-    } else if near(x1, right) {
+    } else if near(x1, right) && x0 - left > 3.0 * first.size {
+        // Two letters in from the left is an indent.
         Some(Align::Right)
     } else {
         None
     }
+}
+
+/// How far the lines of a paragraph of several are apart on the page, in points: another font's own
+/// distance would make the page longer. `None` for one line, and for letters of different sizes.
+fn line_distance(runs: &[Run<'_>]) -> Option<f64> {
+    let size = runs.first()?.block.size;
+    let alike = runs.iter().all(|r| (r.block.size - size).abs() <= 0.5 && r.block.rotation.abs() <= 0.1);
+    line_layout(runs).filter(|_| alike).map(|(_, distance)| distance)
 }
 
 /// A paragraph that takes no room: no space around it and a 1 pt line.
