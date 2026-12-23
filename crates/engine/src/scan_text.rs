@@ -260,12 +260,12 @@ impl crate::Document {
     }
 
     /// The patch of the draft `set` over `page` as the page shows it at `scale` (device pixels per point) once the draft
-    /// is applied, and which of the page's pixels these are: those the patch covers whole. Fast enough for every draft
-    /// that is typed. `None` when it is too large to draw at once.
-    pub fn draw_scan_draft(&self, page: usize, set: &SetText, scale: f32) -> Option<(Tile, RenderedPage)> {
+    /// is applied, and which of the page's pixels these are: those the patch covers whole, and no others than `within`.
+    /// Fast enough for every draft that is typed. `None` when there are none, or too many to draw at once.
+    pub fn draw_scan_draft(&self, page: usize, set: &SetText, scale: f32, within: Option<Tile>) -> Option<(Tile, RenderedPage)> {
         let config = RenderConfig { reading_colors: self.config.reading_colors, ..RenderConfig::default() };
         let info = self.info.pages.get(page)?;
-        crate::guard(|| draw(info, set, scale, config)).ok().flatten()
+        crate::guard(|| draw(info, set, scale, within, config)).ok().flatten()
     }
 }
 
@@ -274,10 +274,14 @@ const MAX_DRAWN: f64 = 4096.0;
 
 /// [`crate::Document::draw_scan_draft`], for the page `info`: the patch alone, drawn by the page's own renderer at the
 /// same place of a page as large, so its pixels are scaled as they will be.
-fn draw(info: &PageInfo, set: &SetText, scale: f32, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
+fn draw(info: &PageInfo, set: &SetText, scale: f32, within: Option<Tile>, config: RenderConfig) -> Option<(Tile, RenderedPage)> {
     let [left, top, right, bottom] = set.rect;
     let at = |v: f64| v * f64::from(scale);
-    let [x0, y0, x1, y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
+    let [mut x0, mut y0, mut x1, mut y1] = [at(left).ceil(), at(top).ceil(), at(right).floor(), at(bottom).floor()];
+    if let Some(Tile { x, y, w, h }) = within {
+        (x0, y0) = (x0.max(f64::from(x)), y0.max(f64::from(y)));
+        (x1, y1) = (x1.min(f64::from(x) + f64::from(w)), y1.min(f64::from(y) + f64::from(h)));
+    }
     if !(x0 >= 0.0 && y0 >= 0.0 && (1.0..=MAX_DRAWN).contains(&(x1 - x0)) && (1.0..=MAX_DRAWN).contains(&(y1 - y0))) {
         return None;
     }

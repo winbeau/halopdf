@@ -130,7 +130,7 @@ pub(crate) struct PagePicture {
     /// Its pixels per page point.
     pub(crate) scale: f32,
     /// The page's pixels it holds, the page upright; all of them when `None`.
-    tile: Option<Tile>,
+    pub(crate) tile: Option<Tile>,
     /// The part of the page it shows, in fractions of the page as the view turns it.
     region: Rect,
 }

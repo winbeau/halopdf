@@ -190,18 +190,11 @@ impl Patch {
     fn upload(&mut self, ctx: &egui::Context, doc: &halopdf_engine::Document, page: PagePicture) {
         let store = store(ctx);
         let set = &self.placed.set;
-        let revision = Revision::of(&(&self.placed.draft, page.scale.to_bits()));
-        if let Some(shown) = &mut self.shown
-            && shown.revision == revision
-            && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_))
-        {
-            // Another part of the page may be in view.
-            if let Place::Picture(over, _) = &mut shown.at {
-                *over = page;
-            }
+        let revision = Revision::of(&(&self.placed.draft, page.scale.to_bits(), page.tile));
+        if self.shown.is_some_and(|shown| shown.revision == revision) && matches!(store.state(ctx, &self.key, revision), TextureState::Ready(_)) {
             return;
         }
-        let (image, at) = if let Some((tile, drawn)) = doc.draw_scan_draft(self.key.1, set, page.scale) {
+        let (image, at) = if let Some((tile, drawn)) = doc.draw_scan_draft(self.key.1, set, page.scale, page.tile) {
             (crate::canvas::texture_image([drawn.width as usize, drawn.height as usize], drawn.rgba), Place::Picture(page, tile))
         } else {
             let size = [set.patch.width as usize, set.patch.height as usize];
@@ -704,6 +697,60 @@ mod tests {
         let doc = h.state().session.get(id).unwrap();
         let block = &doc.text_blocks(0)[0];
         assert!(block.invisible && block.text.contains("gad"), "the text stays a layer over the scan: {:?}", block.text);
+    }
+
+    /// The page looks the same before and after a typed draft is applied, where it shows its whole picture, where it is so
+    /// large that only the part in view is drawn, and in a turned view.
+    #[test]
+    fn applying_a_draft_changes_nothing_on_screen() {
+        for (zoom, turn) in [("90", 0), ("330", 0), ("90", 270), ("330", 90)] {
+            let mut h = scanned(files(), |words| words);
+            let ctx = h.ctx.clone();
+            h.state_mut().set_option(&ctx, "zoom", zoom).unwrap();
+            h.state_mut().views[0].view.rotation = turn;
+            h.run_steps(4);
+            let place = |h: &App, x: f32, y: f32| {
+                let view = &h.state().views[0];
+                let placed = view.session.placed.iter().find(|p| p.page == 0).unwrap();
+                PageXform::of(placed, turn, (SIZE[0] as f32, SIZE[1] as f32)).norm_to_screen(x / SIZE[0] as f32, y / SIZE[1] as f32)
+            };
+            let at = place(&h, 100.0, 135.0);
+            click(&mut h, at);
+            assert!(h.state().views[0].session.line_editor.is_some(), "{zoom}%, turned {turn}: the phrase opens at {at:?}");
+            until_read(&mut h);
+            typed(&mut h, "gad");
+            let set = scan(&h).set.as_ref().and_then(|(_, placed)| placed.clone()).unwrap();
+            let settle = |h: &mut App| {
+                for _ in 0..25 {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
+                    h.run_steps(1);
+                }
+            };
+            h.event(egui::Event::PointerGone);
+            settle(&mut h);
+            assert!(scan(&h).texture().is_some(), "{zoom}%, turned {turn}: the draft is drawn");
+            let typing = h.render().unwrap();
+            let modifiers = egui::Modifiers::COMMAND;
+            h.event(egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers });
+            settle(&mut h);
+            assert!(h.state().views[0].session.line_editor.is_none() && scan(&h).settled.is_empty(), "the page has the text itself");
+            let applied = h.render().unwrap();
+            // The letters, without the caret among them and the frames round them.
+            let mut compared = 0;
+            for [left, top, right, bottom] in set.set.chars.iter().map(|c| c.rect.map(|v| v as f32)) {
+                let inset = 0.12 * (right - left);
+                let area = egui::Rect::from_two_pos(place(&h, left + inset, top + 4.0), place(&h, right - inset, bottom - 4.0));
+                let area = area.intersect(egui::Rect::from_min_size(Pos2::ZERO, vec2(1000.0, 850.0)));
+                for y in area.min.y.ceil() as u32..area.max.y.max(0.0) as u32 {
+                    for x in area.min.x.ceil() as u32..area.max.x.max(0.0) as u32 {
+                        let (a, b) = (typing.get_pixel(x, y).0, applied.get_pixel(x, y).0);
+                        assert!(a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2), "{zoom}%, turned {turn}: {a:?} became {b:?} at {x}, {y}");
+                        compared += 1;
+                    }
+                }
+            }
+            assert!(compared > 2000, "{zoom}%, turned {turn}: only {compared} pixels are in view");
+        }
     }
 
     /// Applying a phrase whose scan is still being read doesn't hold up the interface: the phrase stays open, says why,

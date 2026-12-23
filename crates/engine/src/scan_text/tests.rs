@@ -2,7 +2,7 @@
 //! edit is compared with the page as it would have been had the new text been printed on it.
 
 use halopdf_ocr::PlacedWord;
-use halopdf_render::{PageRenderer, RenderRequest};
+use halopdf_render::{PageRenderer, RenderRequest, Tile};
 
 use super::faces::{Em, stamp, thickened};
 use crate::tests::page_texts;
@@ -137,6 +137,33 @@ fn scan_by(press: Press, lines: [&str; 2]) -> (Session, DocId, Vec<u8>) {
         .collect();
     s.apply(id, Edit::AddOcrText { page: 0, words }).unwrap();
     (s, id, rgba)
+}
+
+/// The page of [`scan`] with its sheet fed in sideways: the picture lies on its side and the page is turned to be read.
+fn sideways(lines: [&str; 2]) -> (Session, DocId) {
+    let (rgba, words) = printed(lines);
+    let (w, h) = SIZE;
+    let mut lying = Vec::with_capacity(rgba.len());
+    for y in 0..w {
+        for x in 0..h {
+            let at = (x * w + w - 1 - y) * 4;
+            lying.extend_from_slice(&rgba[at..at + 4]);
+        }
+    }
+    let png = export::encode_png(h as u32, w as u32, &lying).unwrap();
+    let mut s = Session::new();
+    let bytes = s.create_from_images(&[("scan.png".into(), png)]).unwrap();
+    let id = s.open("scan.pdf", None, bytes, None).unwrap();
+    let across = f64::from(s.get(id).unwrap().info.pages[0].width);
+    let points = across / h as f64 * SCALE;
+    let turned = |[x, y]: [f64; 2]| [-y * points, x * points];
+    let placed = |w: PlacedWord| {
+        let [x, y] = turned(w.origin);
+        PlacedWord { origin: [across + x, y], across: turned(w.across), up: turned(w.up), ..w }
+    };
+    s.apply(id, Edit::AddOcrText { page: 0, words: words.into_iter().map(placed).collect() }).unwrap();
+    s.apply(id, Edit::RotatePages { pages: vec![0], degrees: 90 }).unwrap();
+    (s, id)
 }
 
 fn shown(s: &Session, id: DocId) -> Vec<u8> {
@@ -334,14 +361,12 @@ fn a_chinese_scan_is_edited_saved_and_edited_again() {
 }
 
 /// What is shown while a draft is typed is what the page shows once it is applied, to the pixel, at any zoom and on a
-/// page that is turned.
+/// page whose sheet was scanned sideways.
 #[test]
 fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
-    for turn in [0, 90] {
-        let (mut s, id, _) = scan(BEFORE);
-        if turn != 0 {
-            s.apply(id, Edit::RotatePages { pages: vec![0], degrees: turn }).unwrap();
-        }
+    let (s, id, _) = scan(BEFORE);
+    let (lying, lying_id) = sideways(BEFORE);
+    for (how, mut s, id) in [("upright", s, id), ("sideways", lying, lying_id)] {
         let (block, draft, scan) = {
             let doc = s.get(id).unwrap();
             let blocks = doc.text_blocks(0);
@@ -349,11 +374,19 @@ fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
             let scan = doc.scan_text_job(0, block).unwrap()(&mut |_| ());
             (block, blocks[block].editor_text.replace("notes", "minutes"), scan)
         };
-        let Some(set) = scan.and_then(|scan| scan.compose(&draft)) else {
-            assert_ne!(turn, 0, "an upright line is redrawn");
-            continue;
-        };
-        let drawn = [0.7, 1.0, 1.27, 2.54, 5.3].map(|scale| (scale, s.get(id).unwrap().draw_scan_draft(0, &set, scale).unwrap()));
+        let set = scan.and_then(|scan| scan.compose(&draft)).unwrap_or_else(|| panic!("scanned {how}, the line is redrawn"));
+        let mut drawn = Vec::new();
+        for scale in [0.7, 1.0, 1.27, 2.54, 5.3] {
+            let doc = s.get(id).unwrap();
+            let (whole, picture) = doc.draw_scan_draft(0, &set, scale, None).unwrap();
+            // The left half of it and some of the page round that.
+            let half = Tile { x: whole.x.saturating_sub(5), y: whole.y.saturating_sub(5), w: whole.w / 2, h: whole.h + 10 };
+            let part = doc.draw_scan_draft(0, &set, scale, Some(half)).unwrap();
+            assert_eq!((part.0.x, part.0.y, part.0.h), (whole.x, whole.y, whole.h));
+            assert_eq!(part.0.x + part.0.w, half.x + half.w);
+            assert!(doc.draw_scan_draft(0, &set, scale, Some(Tile { x: whole.x + whole.w, ..whole })).is_none(), "none of it is there");
+            drawn.extend([(scale, (whole, picture)), (scale, part)]);
+        }
         s.apply(id, Edit::EditTextBlock { page: 0, block, text: draft, style: Default::default() }).unwrap();
         let bytes = s.get(id).unwrap().bytes.clone();
         for (scale, (tile, picture)) in drawn {
@@ -361,7 +394,7 @@ fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
             let there = page.render(RenderRequest { page: 0, tile: Some(tile), scale, ..Default::default() });
             assert_eq!((picture.width, picture.height), (there.width, there.height));
             let apart = picture.rgba.iter().zip(there.rgba.iter()).map(|(a, b)| a.abs_diff(*b)).max();
-            assert_eq!(apart, Some(0), "turned by {turn}, at {scale} pixels per point");
+            assert_eq!(apart, Some(0), "scanned {how}, at {scale} pixels per point");
         }
     }
 }

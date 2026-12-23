@@ -263,7 +263,7 @@ fn main() -> Result<(), String> {
                 println!("  on screen while typing and applied: mean {mean:.3}, at most {most} of 255 apart");
                 let scale = page.width() / info.width * 2.0;
                 let begun = Instant::now();
-                let drawn = h.state().session.get(id).and_then(|doc| doc.draw_scan_draft(0, set, scale)).is_some();
+                let drawn = h.state().session.get(id).and_then(|doc| doc.draw_scan_draft(0, set, scale, None)).is_some();
                 println!("  the picture of a draft (drawn: {drawn}) takes {:.1} ms", begun.elapsed().as_secs_f64() * 1000.0);
             }
             None => println!("  can't be redrawn: typed over the scan"),
