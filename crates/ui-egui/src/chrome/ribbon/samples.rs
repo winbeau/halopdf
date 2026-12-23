@@ -10,19 +10,22 @@ use craft::ui::primitives::ContentPainterCx;
 use egui::{Color32, Rect, Ui};
 
 /// How much a sample's colour stands out from the card it is on at the least.
-const LEAST_CONTRAST: f64 = 2.6;
+const LEAST_CONTRAST: f64 = 3.0;
 
-/// `color` as a line or a word of it reads on the gallery's surface: as it is, or as far towards the text's ink as it
-/// takes. A black pen is white on a dark card, as automatic colour is in Word.
+/// `color` as a line or a word of it reads on the gallery's surface: as it is where it stands out, else a grey as the
+/// text's own ink (a black pen is white on a dark card, as automatic colour is in Word) and any other as far towards
+/// that ink as it takes.
 pub(super) fn on_card(cx: &ContentPainterCx<'_>, color: [u8; 3]) -> Color32 {
     let style = cx.style_cx();
     let colors = &style.tokens.color;
     let (card, ink) = (colors.surface.raised, colors.text.normal);
+    let grey = color.iter().max().zip(color.iter().min()).is_some_and(|(most, least)| most - least < 24);
     let mix = |share: f32| {
         let towards = |from: u8, to: u8| egui::lerp(f32::from(from)..=f32::from(to), share).round() as u8;
         Rgba([towards(color[0], ink.0[0]), towards(color[1], ink.0[1]), towards(color[2], ink.0[2]), 255])
     };
-    let read = (0..=10).map(|step| mix(step as f32 / 10.0)).find(|color| contrast_ratio(*color, card) >= LEAST_CONTRAST).unwrap_or(ink);
+    let steps = (0..=10).step_by(if grey { 10 } else { 1 });
+    let read = steps.map(|step| mix(step as f32 / 10.0)).find(|color| contrast_ratio(*color, card) >= LEAST_CONTRAST).unwrap_or(ink);
     let [r, g, b, _] = read.0;
     Color32::from_rgb(r, g, b)
 }
