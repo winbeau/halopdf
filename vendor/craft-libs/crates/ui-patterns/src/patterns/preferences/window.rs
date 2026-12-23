@@ -9,12 +9,14 @@ use super::model::PreferencesModel;
 use super::model::{Closed, PreferencesDraft, PreferencesOutput};
 use super::page::{PreferencesLayout, PreferencesPage};
 use super::words::PreferencesWords;
-use crate::contract::{Bind, Props as _, SaveKey, Show as _, ShowContainer as _};
+use crate::contract::{Bind, LeastWidth, Props as _, SaveKey, Show as _, ShowContainer as _};
 use crate::dialog::{Dialog, DialogOutput};
 use crate::notices::{Notice, NoticeLayout};
 use crate::runtime::env::{Env, Label};
+use crate::runtime::focus::Initial;
 use crate::runtime::memory::StageAccess;
 use crate::runtime::overlay::CloseReason;
+use crate::runtime::windows::WindowHost;
 use crate::runtime::words::CommonWords;
 use crate::sections::{DialogRole, FooterButton};
 use craft_behavior::{EditEvent, Mixed};
@@ -27,12 +29,6 @@ use std::sync::Arc;
 pub const DEFAULT_SIZE: Vec2 = vec2(1040.0, 800.0);
 /// The least size the window may be resized to.
 pub const MIN_SIZE: Vec2 = vec2(560.0, 400.0);
-/// The size a window of cards ([`PreferencesLayout::Cards`]) opens at: one column of cards needs no room for a page
-/// list.
-const CARDS_SIZE: Vec2 = vec2(640.0, 720.0);
-/// The least size a window of cards may be resized to.
-const CARDS_MIN_SIZE: Vec2 = vec2(420.0, 320.0);
-
 /// When preferences changes are applied.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -53,7 +49,10 @@ pub struct PreferencesState {
     pub selected: String,
     /// The text in the search field. Empty lists every page.
     pub search: String,
-    /// The page the view last scrolled to for `selected`, so a page the host names is brought into view once.
+    /// The key of the setting a search led to, marked on its page until the next press
+    /// ([`PreferencesLayout::Categories`]).
+    pub marked: String,
+    /// The setting the view last scrolled to for `marked`, so it is brought into view once.
     pub scrolled_to: String,
     /// The message of a failed Apply, shown in the footer until the next edit or Apply.
     pub error: Option<String>,
@@ -74,8 +73,9 @@ pub struct PreferencesState {
 ///   draft. A failed apply keeps the window open and shows its message in the footer. Enter activates OK and Escape
 ///   cancels, once the search text, a field's own gesture and a popup have had them.
 /// - **Layout.** [`layout`](PreferencesWindow::layout) passes a [`PreferencesLayout`] to the page:
-///   [`PreferencesLayout::Cards`] shows one scrolling column of cards with the search's match count, and the window
-///   opens narrower, as it needs no room for a page list.
+///   [`PreferencesLayout::Categories`] shows the pages as icons and one page at a time; the window is then as large as
+///   what it shows and cannot be resized. It has no OK: the OS window's own close button closes it, and where there is
+///   no OS window a Close button does. Escape goes back a step before it closes.
 /// - **Live mode.** [`PreferencesMode::Live`] applies changes as they occur and shows only OK, which closes without
 ///   applying again. Closing the window does not cancel changes. A failed apply shows its message until another edit.
 /// - **Nested dialogs.** While [`PreferencesModel::nested_open`] is true the window takes no input and refuses to
@@ -184,17 +184,18 @@ impl<'a> PreferencesWindow<'a> {
         let can_ok = host.can_ok() && !nested;
         let differs = host.differs() && !nested;
         let title = title.unwrap_or_else(|| words.title.clone());
+        let categories = layout == PreferencesLayout::Categories;
+        let own_window = !embedded && WindowHost::of(ui.ctx()).opens_windows();
         let mut ok = FooterButton::new(common.ok.clone(), DialogRole::Accept).enabled(can_ok);
         if !can_ok {
             ok = ok.disabled_reason(words.cannot_ok.clone());
         }
         let apply = FooterButton::new(words.apply.clone(), DialogRole::Other).enabled(differs).stays_open(true);
-        let buttons =
-            if mode == PreferencesMode::Live { vec![ok] } else { vec![ok, apply, FooterButton::new(common.cancel.clone(), DialogRole::Cancel)] };
-
-        let (size, least) = match layout {
-            PreferencesLayout::Paged => (DEFAULT_SIZE, MIN_SIZE),
-            PreferencesLayout::Cards => (CARDS_SIZE, CARDS_MIN_SIZE),
+        let buttons = match mode {
+            PreferencesMode::Live if categories && own_window => Vec::new(),
+            PreferencesMode::Live if categories => vec![FooterButton::new(common.close.clone(), DialogRole::Cancel)],
+            PreferencesMode::Live => vec![ok],
+            PreferencesMode::Staged => vec![ok, apply, FooterButton::new(common.cancel.clone(), DialogRole::Cancel)],
         };
         let mut open = true;
         // Filed by a swatch press in this pass.
@@ -208,11 +209,15 @@ impl<'a> PreferencesWindow<'a> {
             page: None,
             applied: false,
         });
-        let mut dialog = Dialog::new(title.clone())
-            .collection_body()
-            .resizable(true)
-            .overlay(|overlay| overlay.size(size).min_size(least))
-            .close_on_enter(can_ok)
+        let mut dialog = Dialog::new(title.clone()).collection_body();
+        dialog = if categories {
+            // The first category takes the focus: the search takes it when it is pressed or reached with Tab.
+            dialog.least_width(LeastWidth::MediumDialog).keeps_width(true).initial_focus(Initial::Default)
+        } else {
+            dialog.resizable(true).overlay(|overlay| overlay.size(DEFAULT_SIZE).min_size(MIN_SIZE))
+        };
+        let mut dialog = dialog
+            .close_on_enter(can_ok && !categories)
             .escape_keeps_typing(escape_keeps_typing)
             .on_pick(|button, cx| {
                 if button.role() == DialogRole::Other && !nested {
@@ -226,31 +231,35 @@ impl<'a> PreferencesWindow<'a> {
         if let Some(key) = remember {
             dialog = dialog.remember(key);
         }
-        let shown = dialog
-            .footer(|ui, _| {
+        // Why the last change was refused: under the rows of a window that may have no footer, else in the footer.
+        dialog = if categories {
+            dialog.refusal(|| session.borrow().work.error.clone().map(Label::from))
+        } else {
+            dialog.footer(|ui, _| {
                 let message = session.borrow().work.error.clone();
                 if let Some(message) = message {
                     Notice::new(Tone::Bad, Label::from(message)).layout(NoticeLayout::Inline).show(ui);
                 }
             })
-            .opened(Bind::bound(&mut open))
-            .enabled(!nested)
-            .buttons(buttons)
-            .show(ui, |ui, cx| {
-                let mut guard = session.borrow_mut();
-                let session = &mut *guard;
-                session.begin(cx);
-                let shown = PreferencesPage::new(Bind::bound(&mut session.work)).layout(layout).show(ui, &mut *session.host);
-                if let Some(request) = shown.pick_color {
-                    pick_color = Some(request);
-                }
-                session.host.nested(ui);
-                if mode == PreferencesMode::Live && session.work.error.is_none() && session.host.differs() {
-                    session.apply(cx);
-                }
-                session.page = shown.page;
-                session.commit(cx);
-            });
+        };
+        if !buttons.is_empty() {
+            dialog = dialog.buttons(buttons);
+        }
+        let shown = dialog.opened(Bind::bound(&mut open)).enabled(!nested).show(ui, |ui, cx| {
+            let mut guard = session.borrow_mut();
+            let session = &mut *guard;
+            session.begin(cx);
+            let shown = PreferencesPage::new(Bind::bound(&mut session.work)).layout(layout).show(ui, &mut *session.host);
+            if let Some(request) = shown.pick_color {
+                pick_color = Some(request);
+            }
+            session.host.nested(ui);
+            if mode == PreferencesMode::Live && session.work.error.is_none() && session.host.differs() {
+                session.apply(cx);
+            }
+            session.page = shown.page;
+            session.commit(cx);
+        });
 
         let Session { host, page, applied, .. } = session.into_inner();
         let DialogOutput { response, closed, .. } = shown.output;

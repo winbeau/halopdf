@@ -460,14 +460,14 @@ fn a_version_held_under_preferences_is_dropped_when_reloading_is_turned_off_ther
     // change on disk" must not still apply the version found while it was open.
     let file = TempPdf::new("held-pref-off", &fixture(2));
     let mut h = harness(&file.path);
-    h.set_option("dialog", "preferences").unwrap();
+    h.state_mut().open_preferences_at("general");
     h.run_steps(2);
     file.rebuild(&fixture(4));
     h.run_steps(4);
     h.get_by_label("Reload documents when their files change on disk").click();
     h.run_steps(3);
     assert!(!h.state().reload_changed_files);
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(4);
     assert_eq!(pages(&h), 2, "reloading was turned off before the dialog closed");
 }

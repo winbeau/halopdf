@@ -1,6 +1,7 @@
 //! The Home tab, as Word's: the clipboard, the font, the paragraph, ready-made markup, the tools in hand, and finding.
 
 use craft::behavior::IconId;
+use craft::keymap::CommandRef;
 use craft::menu::ribbon::{SmallRows, small_rows};
 use craft::menu::{RibbonGroup, RibbonRow};
 use craft::ui::buttons::IconButton;
@@ -11,9 +12,9 @@ use craft::ui::style::DataColor;
 use egui::{Color32, Rect, vec2};
 use halopdf_engine::{StampKind, StampWords};
 
-use super::items::{Item, choice, large, small};
+use super::items::{Item, choice, columns, large, small};
 use super::samples::{gallery, highlighter, on_card};
-use super::{RibbonAction, RibbonState, airy_group};
+use super::{RibbonAction, RibbonState, airy, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::CommentTool;
 use crate::format_text_ui::ribbon as format;
@@ -205,21 +206,35 @@ impl Word {
 }
 
 pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
+    let none = state.format.is_none().then(format::Shown::off);
+    let Some(shown) = state.format.as_ref().or(none.as_ref()) else { return };
     airy_group(row, "home.clipboard", tl!("Clipboard"), "fluent-clipboard-paste-24", |ui| {
         let more = ["page.paste", "comment.paste", "create.clipboard"].map(choice).into_iter().collect();
         large(ui, &[Item::split(crate::menus::PASTE, more, tl!("Paste"), ("fluent-clipboard-paste", "fluent-clipboard-paste-24"))]);
-        small(
+        let nothing = tl!("Select the text whose format you want to copy, or click in it, first");
+        let painter = Item::act(RibbonAction::Format(format::Pick::Painter), tl!("Format painter"), ("fluent-paint-brush", "fluent-paint-brush"))
+            .keyed(shown.tip(ui, tl!("Format painter"), Some(format::FormatKey::CopyFormat)))
+            .about(tl!("Copies the format of the text to the text you drag over or the word you click. Double-click to use it more than once."))
+            .unless((!shown.painting && !shown.can_copy).then_some(nothing))
+            .on(shown.painting);
+        let done = columns(
             ui,
             &[
                 Item::run(crate::menus::CUT, tl!("Cut"), ("fluent-cut", "fluent-cut")),
                 Item::run("edit.copy", tl!("Copy"), ("fluent-copy", "fluent-copy")),
+                painter,
             ],
+            3,
         );
+        done.into_iter().for_each(|action| actions.send(action));
     });
 
-    let none = state.format.is_none().then(format::Shown::off);
-    let Some(shown) = state.format.as_ref().or(none.as_ref()) else { return };
-    airy_group(row, "home.font", tl!("Font"), "fluent-text-color-24", |ui| {
+    // The Edit a PDF pane has the numbers the two groups have no room for.
+    let with_pane = |key: &'static str, title: &'static str, icon: &'static str| {
+        let pane = CommandRef::with_params("tool.group", serde_json::json!({ "group": "edit" }));
+        RibbonGroup::new(key, title, IconId::new(icon).into()).launcher(pane)
+    };
+    airy(row, with_pane("home.font", tl!("Font"), "fluent-text-color-24"), |ui| {
         let mut picks = Vec::new();
         small_rows(ui, SmallRows::Two, |ui| {
             picks.extend(format::font_row(ui, shown, true));
@@ -232,7 +247,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         picks.into_iter().for_each(|pick| actions.send(RibbonAction::Format(pick)));
     });
 
-    airy_group(row, "home.paragraph", tl!("Paragraph"), "fluent-text-paragraph-24", |ui| {
+    airy(row, with_pane("home.paragraph", tl!("Paragraph"), "fluent-text-paragraph-24"), |ui| {
         let mut picks = Vec::new();
         small_rows(ui, SmallRows::Two, |ui| {
             picks.extend(format::align_buttons(ui, shown));

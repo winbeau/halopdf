@@ -94,7 +94,7 @@ fn reading_colours_preference_round_trips() {
             let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
             app.open_bytes(&egui::Context::default(), "doc.pdf", None, pdf()).expect("opens");
-            app.set_option(&egui::Context::default(), "dialog", "preferences").unwrap();
+            app.open_preferences_at("appearance");
             app
         }
     });
@@ -112,7 +112,7 @@ fn reading_colours_preference_round_trips() {
     }
     pick_reading_colours(&mut h, "White on black");
     assert_eq!(h.state().reading_colors, ReadingColors::WHITE_ON_BLACK, "the row applies immediately");
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(3);
     assert_eq!(h.state().reading_colors, ReadingColors::WHITE_ON_BLACK);
     // The preference is app-wide: the already open document follows it too.
@@ -145,7 +145,7 @@ fn reading_presets_follow_appearance_and_do_not_change_the_interface_theme() {
         {
             let mut app = crate::support::apps::new_app();
             app.set_option(&egui::Context::default(), "language", "en").unwrap();
-            app.set_option(&egui::Context::default(), "dialog", "preferences").unwrap();
+            app.open_preferences_at("appearance");
             app
         }
     });
@@ -162,11 +162,11 @@ fn reading_presets_follow_appearance_and_do_not_change_the_interface_theme() {
         ("Off", ReadingColors::default()),
     ] {
         pick_reading_colours(&mut h, label);
-        h.get_by_label("OK").click();
+        h.get_by_label("Close").click();
         h.run_steps(3);
         assert_eq!(h.state().reading_colors, expected);
         assert_eq!(h.state().theme_preference, theme);
-        h.state_mut().open_preferences();
+        h.state_mut().open_preferences_at("appearance");
         h.run_steps(4);
     }
     if let Ok(path) = std::env::var("HALOPDF_READING_SHOT") {

@@ -32,16 +32,15 @@ fn the_identity_name_signs_new_comments_and_is_remembered() {
         }
     });
     h.run_steps(4);
-    // Replace the name in the field (the preferences scroll to it in a 900-point window).
-    h.get_by_role_and_label(Role::TextInput, "Name on new comments").scroll_to_me();
-    h.run_steps(4);
+    // Replace the name in the field.
+    crate::support::preferences_page(&mut h, "Comments");
     h.get_by_role_and_label(Role::TextInput, "Name on new comments").click();
     h.run_steps(1);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.get_by_role_and_label(Role::TextInput, "Name on new comments").type_text("Grace Hopper");
     h.run_steps(2);
-    // The window applies its values on OK.
-    h.get_by_role_and_label(Role::Button, "OK").click();
+    // The window applies its values as they change, and has a Close button in place of OK.
+    h.get_by_role_and_label(Role::Button, "Close").click();
     h.run_steps(2);
     assert_eq!(h.state().comment_prefs.author, "Grace Hopper");
     // New comments carry it. Wait for the page (and its text) to finish loading first: selecting

@@ -25,6 +25,11 @@ pub(crate) struct Format {
 }
 
 impl Format {
+    /// Whether all of the letters are bold, and italic.
+    pub(crate) fn weight(&self) -> (bool, bool) {
+        (self.text.bold == Some(true), self.text.italic == Some(true))
+    }
+
     /// How `target` is set. `sources` are the fonts of its page, by resource and face.
     pub(crate) fn of(target: &Target, sources: &[(String, String)]) -> Self {
         let look = target.look();

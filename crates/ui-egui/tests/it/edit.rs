@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use halopdf_engine::{AddedContent, AddedText, Edit, Session};
@@ -198,7 +197,7 @@ fn format_text_font_picker_applies_document_font_to_added_text() {
     // They can arrive just after the last frame was drawn: the next one shows them.
     h.run_steps(1);
 
-    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    let font_node = crate::support::in_ribbon(&h, "Font");
     font_node.click();
     h.run_steps(2);
     h.query_all_by_label(&face).next().expect("document font row should appear in Format text").click();

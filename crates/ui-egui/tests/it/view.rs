@@ -77,22 +77,24 @@ fn visible_centre(h: &Harness<'static, HaloPdfApp>, page: usize) -> egui::Pos2 {
     rect(h, page).expect("the page is laid out").intersect(h.state().views[0].viewport_rect()).center()
 }
 
-/// Turns on the Preferences row `label` in the Documents and view card and applies it with OK, as a user does.
+/// Turns on the row `label` on the View page of the open Preferences, and closes them, as a user does.
 fn choose_in_documents_preferences(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
+    crate::support::preferences_page(h, "View");
     h.get_by_label(label).scroll_to_me();
     h.run_steps(4);
     h.get_by_label(label).click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(3);
 }
 
-/// Picks `option` in the Preferences choice row `row` on the Documents and view page and applies it with OK, as a
-/// user does: the row is a select, whose options show once it is opened.
+/// Picks `option` in the choice row `row` on the View page of the open Preferences, and closes them, as a user does: a
+/// long choice is a select, whose options show once it is opened.
 fn pick_in_documents_preferences(h: &mut Harness<'static, HaloPdfApp>, row: &str, option: &str) {
+    crate::support::preferences_page(h, "View");
     let group = egui::accesskit::Role::RadioGroup;
     if h.query_by_role_and_label(group, row).is_some() {
-        // A short choice is a row of segments.
+        // A short choice is a row of radio buttons.
         h.get_by_role_and_label(group, row).scroll_to_me();
         h.run_steps(4);
         h.get_by_role_and_label(group, row).get_by_label(option).click();
@@ -105,7 +107,7 @@ fn pick_in_documents_preferences(h: &mut Harness<'static, HaloPdfApp>, row: &str
         h.get_all_by_label(option).last().unwrap_or_else(|| panic!("the {option:?} option is on screen")).click();
         h.run_steps(2);
     }
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(3);
 }
 

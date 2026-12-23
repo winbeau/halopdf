@@ -12,7 +12,7 @@ use halopdf_ui_egui::{HaloPdfApp, OpenOutcome};
 
 use crate::gpu;
 use crate::support::AppHarness as _;
-use crate::support::{off_ribbon, on_ribbon};
+use crate::support::{in_ribbon, off_ribbon, on_ribbon};
 
 /// An `n`-page document with a proper xref table; page `i` shows "Page i+1".
 fn fixture(n: usize) -> Vec<u8> {
@@ -2957,14 +2957,18 @@ fn the_security_notice_can_be_turned_off_for_good() {
     assert!(h.query_by_label_contains("This document is secured").is_none(), "remembered across a restart");
     // Back on from Preferences.
     assert!(h.execute("app.preferences"));
+    h.state_mut().open_preferences_at("general");
     h.run_steps(2);
     h.get_by_role_and_label(Role::CheckBox, "Show a notice when a document is secured").scroll_to_me();
     h.run_steps(4);
     h.get_by_role_and_label(Role::CheckBox, "Show a notice when a document is secured").click();
     h.run_steps(2);
     assert!(h.state().show_secured_notice);
-    h.key_press(Key::Escape);
-    h.run_steps(2);
+    // Back to the categories, then out.
+    for _ in 0..2 {
+        h.key_press(Key::Escape);
+        h.run_steps(2);
+    }
     assert!(h.state().dialogs.is_empty(), "Escape closes Preferences");
     h.get_by_label_contains("This document is secured");
     // Scriptable, with a clear refusal for anything else.
@@ -5283,9 +5287,9 @@ fn the_format_panel_restyles_the_paragraph_being_edited() {
     h.drop_at(at);
     h.run_steps(3);
     assert!(h.state().views[0].session.line_editor.is_some());
-    // The Format text panel shows the paragraph's look; making it bold applies at once.
-    assert!(h.query_all_by_label("Format text").next().is_some(), "the Format text section shows");
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    // The ribbon shows the paragraph's look; making it bold applies at once. The pane has the spacing.
+    assert!(h.query_all_by_label("Spacing and scale").next().is_some(), "the pane's section shows");
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -5293,7 +5297,7 @@ fn the_format_panel_restyles_the_paragraph_being_edited() {
     assert_eq!(doc.text_blocks(0)[0].base_font, "Helvetica-Bold");
     assert!(s.views[0].session.line_editor.is_some(), "still editing");
     // Underline: another step, the text keeps its bold.
-    off_ribbon(&h, h.query_all_by_label("Underline")).click();
+    in_ribbon(&h, "Underline").click();
     h.run_steps(4);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();
@@ -5323,7 +5327,7 @@ fn bold_keeps_the_selection_it_was_applied_to() {
     ed.focus = true;
     h.run_steps(1);
 
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     let s = h.state();
     assert_eq!(s.session.get(s.views[0].id).unwrap().text_blocks(0)[0].base_font, "Helvetica-Bold");
@@ -5357,8 +5361,8 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
     h.run_steps(1);
 
     // Click Superscript: "1" becomes "¹"
-    assert!(h.query_all_by_label("Format text").next().is_some(), "the Format text section shows");
-    let btn = off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Superscript"));
+    assert!(h.query_all_by_label("Spacing and scale").next().is_some(), "the pane's section shows");
+    let btn = in_ribbon(&h, "Superscript");
     btn.click();
     h.run_steps(4);
 
@@ -5374,7 +5378,7 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
     h.run_steps(1);
 
     // Click Superscript again: "¹" toggles back to "1"
-    off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Superscript")).click();
+    in_ribbon(&h, "Superscript").click();
     h.run_steps(4);
     let s2 = h.state();
     let doc2 = s2.session.get(s2.views[0].id).unwrap();
@@ -5388,11 +5392,11 @@ fn the_format_panel_toggles_superscript_and_subscript_on_selection() {
     h.state_mut().views[0].session.content.draft = Some(draft);
     h.run_steps(2);
 
-    off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Subscript")).click();
+    in_ribbon(&h, "Subscript").click();
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("H₂O"));
 
-    off_ribbon(&h, h.query_all_by_role_and_label(Role::Button, "Subscript")).click();
+    in_ribbon(&h, "Subscript").click();
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("H2O"));
 }
@@ -5470,14 +5474,14 @@ fn typed_small_coloured_text_size_survives_save_and_reopen() {
     h.drop_at(at);
     h.run_steps(3);
     assert!(h.state().views[0].session.line_editor.is_some());
-    h.get_by_role_and_label(Role::SpinButton, "Font size").focus();
+    in_ribbon(&h, "Font size").focus();
     h.run_steps(2);
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.event(egui::Event::Text(crate::support::typed_decimal(6.5, 1)));
     h.run_steps(1);
     h.key_press(Key::Enter);
     h.run_steps(4);
-    off_ribbon(&h, h.query_all_by_label("Text color")).click();
+    in_ribbon(&h, "Text color").click();
     h.run_steps(2);
     h.get_by_role_and_label(Role::SpinButton, "Blue").click();
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
@@ -5516,7 +5520,7 @@ fn selected_text_formatting_keeps_the_rest_of_the_paragraph_and_reopens() {
     h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().selection, Some(craft::text::ui::editor::TextSelection::new(6, 5)));
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(5);
     let id = h.state().views[0].id;
     let doc = h.state().session.get(id).unwrap();
@@ -6511,7 +6515,7 @@ fn print_shortcut_offers_the_pages_picked_in_the_pages_panel() {
     assert_eq!(h.state().print_draft.which, halopdf_ui_egui::PrintWhich::Selected);
     assert_eq!(h.state().print_draft.selected, [1, 3]);
     h.get_by_label("Selected pages (2)");
-    h.get_by_label("Sheet 1 of 2");
+    h.get_by_label("1 / 2");
 }
 
 #[test]
@@ -10811,8 +10815,7 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
         h.key_press_modifiers(Modifiers::SHIFT, Key::ArrowLeft);
         h.run_steps(1);
     }
-    use egui::accesskit::Role;
-    let size_node = h.get_by_role_and_label(Role::SpinButton, "Font size");
+    let size_node = in_ribbon(&h, "Font size");
     assert_eq!(size_node.value().as_deref(), Some("12"), "size text input value is 12");
 
     // The font field reads "Loading fonts…" and is shut while the installed fonts are catalogued
@@ -10820,7 +10823,7 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     crate::support::wait_until(&mut h, "the installed fonts", |app| !app.installed_fonts_pending());
     // They can arrive just after the last frame was drawn: the next one shows them.
     h.run_steps(1);
-    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    let font_node = in_ribbon(&h, "Font");
     assert_eq!(font_node.value().as_deref(), Some("Helvetica"), "initial font is Helvetica");
 
     // Apply Times to the selection
@@ -10831,18 +10834,18 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     h.run_steps(4);
 
     // The word stays selected, so the panel shows its new font.
-    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    let font_node = in_ribbon(&h, "Font");
     assert_eq!(font_node.value().as_deref(), Some("Times"), "the selected word is Times");
 
     // With everything selected the panel shows Mixed, because Heading is Helvetica and Paragraph is Times.
     h.key_press_modifiers(Modifiers::COMMAND, Key::A);
     h.run_steps(2);
-    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    let font_node = in_ribbon(&h, "Font");
     assert_eq!(font_node.value().as_deref(), Some("Mixed"), "whole block has mixed fonts");
     // At a caret it shows what is typed there: after Paragraph, Times.
     h.key_press_modifiers(Modifiers::COMMAND, Key::ArrowRight);
     h.run_steps(2);
-    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    let font_node = in_ribbon(&h, "Font");
     assert_eq!(font_node.value().as_deref(), Some("Times"), "the caret is after the word in Times");
 
     // Apply Times to the whole block
@@ -10852,7 +10855,7 @@ fn format_panel_shows_selection_size_and_updates_after_font_applied() {
     h.run_steps(4);
 
     // Now all text is Times, so font combo box updates to Times
-    let font_node = h.get_by_role_and_label(Role::ComboBox, "Font family");
+    let font_node = in_ribbon(&h, "Font");
     assert_eq!(font_node.value().as_deref(), Some("Times"), "font combo box updates to Times");
 }
 
@@ -10873,7 +10876,7 @@ fn undo_with_the_paragraph_open_undoes_the_formatting() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     {
         let s = h.state();
@@ -10921,12 +10924,10 @@ fn three_row_paragraph() -> Harness<'static, HaloPdfApp> {
     h
 }
 
-/// Format text's alignment flyout, by pointer.
+/// The ribbon's button of an alignment, by pointer.
 fn align_by_pointer(h: &mut Harness<'static, HaloPdfApp>, choice: &str) {
-    let button = h.get_by_label("Alignment").rect().center();
+    let button = in_ribbon(h, choice).rect().center();
     click_at(h, button);
-    let item = h.get_by_label(choice).rect().center();
-    click_at(h, item);
 }
 
 fn row_rect(h: &Harness<'static, HaloPdfApp>, starts: &str) -> [f64; 4] {
@@ -10944,8 +10945,8 @@ fn selected_existing_rows_keep_alignment_disabled_and_the_complete_paragraph() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.key_press_modifiers(Modifiers::SHIFT, Key::Home);
     h.run_steps(2);
-    assert!(h.get_by_label("Alignment").accesskit_node().is_disabled());
-    let button = h.get_by_label("Alignment").rect().center();
+    assert!(in_ribbon(&h, "Align right").accesskit_node().is_disabled());
+    let button = in_ribbon(&h, "Align right").rect().center();
     click_at(&mut h, button);
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().text, before);
     assert_eq!(row_rect(&h, "One"), first);
@@ -10964,11 +10965,11 @@ fn whole_paragraph_alignment_stays_available_without_a_row_selection() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.key_press_modifiers(Modifiers::SHIFT, Key::Home);
     h.run_steps(2);
-    assert!(h.get_by_label("Alignment").accesskit_node().is_disabled());
+    assert!(in_ribbon(&h, "Align right").accesskit_node().is_disabled());
     h.key_press(Key::End);
     h.run_steps(2);
-    assert!(!h.get_by_label("Alignment").accesskit_node().is_disabled());
-    align_by_pointer(&mut h, "Right align text");
+    assert!(!in_ribbon(&h, "Align right").accesskit_node().is_disabled());
+    align_by_pointer(&mut h, "Align right");
     assert!(h.state().views[0].session.line_editor.is_some());
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(3);
@@ -10983,7 +10984,7 @@ fn redo_after_undoing_typing_puts_the_typing_back() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     // Undo the bold (closing the editor), so the document has it to redo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -11017,7 +11018,7 @@ fn redo_from_the_menu_with_typing_in_the_box_keeps_the_documents_redo() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     // Undo the bold (closing the editor), so the document has it to redo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -11057,7 +11058,7 @@ fn undo_from_the_menu_takes_back_typing_in_the_box() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     open_paragraph(&mut h);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     // Undo the bold (closing the editor), so the document has it to redo and nothing to undo.
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
@@ -11142,7 +11143,7 @@ fn undo_after_a_round_trip_through_another_tab_takes_back_the_typing() {
         assert!(h.state().views[tab].session.line_editor.is_some(), "the paragraph opens for typing");
     };
     open_in(&mut h, 0);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(4);
@@ -11181,7 +11182,7 @@ fn redo_after_formatting_never_brings_back_typing_undone_before_it() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::Z);
     h.run_steps(3);
     assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().text, original, "the typing is taken back");
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_undo(), Some("Edit text"), "the bold is applied");
     h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
@@ -11227,7 +11228,7 @@ fn undo_in_the_frame_of_the_switch_back_takes_back_the_typing() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.event(egui::Event::Text(" B".into()));
     h.run_steps(2);
-    off_ribbon(&h, h.query_all_by_label("Bold")).click();
+    in_ribbon(&h, "Bold").click();
     h.run_steps(4);
     assert_eq!(h.state().views[1].session.line_editor.as_ref().map(|ed| ed.text.as_str()), Some("Page 1 B"), "B's paragraph is open on its own text");
     // Back to A and Undo at once: no frame draws A's box in between.

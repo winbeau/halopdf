@@ -24,12 +24,13 @@ use craft::ui::fonts::FontRef;
 use craft::ui::runtime::focus::FocusRequest;
 use egui::epaint::text::CharIndex;
 use egui::{Pos2, Rect, Vec2, pos2, vec2};
-use halopdf_engine::{Edit, ObjectKind, ObjectTarget, TextFormat};
+use halopdf_engine::{Edit, FontSource, LetterFonts, ObjectKind, ObjectTarget, TextFormat};
 use halopdf_render::DocInfo;
 
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePartsOutput, PagePress};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
 use crate::format_text_ui::format::Format;
+use crate::format_text_ui::painter;
 
 // PLAN: at the base `image.rs` imports `ACCENT`, `Color32`, `Stroke` and `PagePointer` from here; they
 // leave with the old overlay (pdf-edit-w9's rewrite takes theme roles instead).
@@ -82,6 +83,11 @@ fn byte_of(text: &str, at: usize) -> usize {
 pub(crate) fn selected_bytes(text: &str, selection: &TextSelection) -> Range<usize> {
     let chars = selection.range();
     byte_of(text, chars.start)..byte_of(text, chars.end)
+}
+
+/// The selection of `bytes` of `text`, in chars: what [`selected_bytes`] turns back.
+pub(crate) fn char_range(text: &str, bytes: &Range<usize>) -> TextSelection {
+    TextSelection::new(char_of(text, bytes.start), char_of(text, bytes.end))
 }
 
 /// How many letters `text` has: rows and spaces come and go as it wraps elsewhere, and its letters stay.
@@ -314,7 +320,10 @@ impl TypingHistory {
 pub struct LineEditor {
     /// The session's selection in chars of `text`; an empty one is the caret.
     pub selection: Option<TextSelection>,
+    /// The font of the page that was picked, by resource name.
     pub font_resource: Option<String>,
+    /// The font file that was picked.
+    font_file: Option<Arc<Vec<u8>>>,
     pub page: usize,
     pub block: usize,
     pub text: String,
@@ -360,6 +369,7 @@ impl PartialEq for LineEditor {
     fn eq(&self, other: &Self) -> bool {
         self.selection == other.selection
             && self.font_resource == other.font_resource
+            && self.font_file == other.font_file
             && self.page == other.page
             && self.block == other.block
             && self.text == other.text
@@ -417,9 +427,23 @@ impl LineEditor {
         if name.is_empty() { tl!("Keep source fonts").to_string() } else { name.to_string() }
     }
 
+    /// A font file picked from the font list or loaded, for the letters it has.
+    pub(crate) fn choose_font_file(&mut self, bytes: Arc<Vec<u8>>) {
+        self.keep_source_font();
+        self.font_file = Some(bytes);
+    }
+
+    /// Whether the letters to change have one that the font file `bytes` has.
+    pub(crate) fn takes_any_of(&self, bytes: &[u8]) -> bool {
+        let letters = self.text.get(self.changed_letters().unwrap_or(0..self.text.len())).unwrap_or_default();
+        let mut seen = std::collections::HashSet::new();
+        letters.chars().filter(|c| !c.is_whitespace() && seen.insert(*c)).any(|c| halopdf_fonts::embedding::covers(bytes, c.encode_utf8(&mut [0; 4])))
+    }
+
     /// Back to the paragraph's own font: no page font chosen and the family it started with.
     pub(crate) fn keep_source_font(&mut self) {
         self.font_resource = None;
+        self.font_file = None;
         self.look.family = self.look0.family;
         self.family_chosen = false;
     }
@@ -465,8 +489,11 @@ impl LineEditor {
     /// The formatting the panel changed.
     pub fn style(&self) -> halopdf_engine::BlockStyle {
         let (l, o) = (&self.look, &self.look0);
+        // A font of the page or of a file: what it has no letters for stays readable. The bundled Thai face is chosen by name.
+        let page_font = self.font_resource.as_ref().filter(|name| !name.starts_with("builtin:"));
+        let font = self.font_file.clone().map(FontSource::File).or_else(|| page_font.cloned().map(FontSource::Page));
         let mut style = halopdf_engine::BlockStyle {
-            resource: self.font_resource.clone(),
+            resource: self.font_resource.clone().filter(|_| page_font.is_none()),
             family: (l.family != o.family || self.family_chosen).then_some((l.family, l.bold, l.italic)),
             size: (self.size_chosen || l.size != o.size).then_some(l.size),
             color: (self.color_chosen || l.color != o.color).then_some(l.color),
@@ -501,8 +528,11 @@ impl LineEditor {
             || style.underline.is_some()
             || style.strike.is_some()
             || style.char_spacing.is_some()
-            || style.scale.is_some();
-        if let Some(range) = self.changed_letters().filter(|_| letters) {
+            || style.scale.is_some()
+            || font.is_some();
+        // A font is given to a range of letters, though that is all of them.
+        let changed = self.changed_letters().or_else(|| font.is_some().then_some(0..self.text.len()));
+        if let Some(range) = changed.filter(|_| letters) {
             (style.family, style.bold, style.italic) = (None, None, None);
             let range = halopdf_engine::RangeStyle {
                 range,
@@ -516,6 +546,8 @@ impl LineEditor {
                 strike: style.strike.take(),
                 char_spacing: style.char_spacing.take(),
                 scale: style.scale.take(),
+                fonts: font.map(LetterFonts::all).unwrap_or_default(),
+                ..Default::default()
             };
             let family = (l.family != o.family || self.family_chosen).then_some(l.family);
             style.ranges = match family {
@@ -565,6 +597,7 @@ impl LineEditor {
         self.color_chosen = false;
         self.size_step = None;
         self.font_resource = None;
+        self.font_file = None;
         self.family_chosen = false;
         self.look0 = self.look.clone();
         self.extras0 = self.extras;
@@ -800,10 +833,18 @@ pub(crate) fn page_parts(
 ) -> Vec<PagePart> {
     let Some(xf) = session.page_xform(page, geo) else { return Vec::new() };
     let info = &doc.info;
-    let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block);
+    let painting = session.brush.on;
+    // The part a press of the brush began on stays there to the release, though its paragraph is open by then.
+    let held = session.brush.stroke.filter(|stroke| stroke.page == page).map(|stroke| stroke.block);
+    let open = session.line_editor.as_ref().filter(|e| e.page == page).map(|e| e.block).filter(|open| held != Some(*open));
     let boxes: Vec<Rect> = blocks_of(session, doc, page).iter().map(|l| paragraph_box(&xf, info, page, l.rect)).collect();
     let upright = has_edges(info, page);
-    let cursor = if open.is_some() { CursorIcon::Text } else { CursorIcon::Move };
+    let adding_text = adding_text || painting;
+    let cursor = match open {
+        _ if painting => CursorIcon::Crosshair,
+        Some(_) => CursorIcon::Text,
+        None => CursorIcon::Move,
+    };
     boxes
         .iter()
         .enumerate()
@@ -857,6 +898,10 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &halopdf_engine::D
     if session.objects.input_blocked() {
         return None;
     }
+    if session.brush.on {
+        brush_press(session, doc, page, block, &press.phase, geo);
+        return None;
+    }
     let PressPhase::Release { start, pos, click, .. } = &press.phase else { return None };
     if *click {
         return open_by_click(session, doc, page, block, geo);
@@ -882,6 +927,20 @@ pub(crate) fn paragraph_press(session: &mut PageSession, doc: &halopdf_engine::D
         objects: vec![ObjectTarget { kind: ObjectKind::Text, index: block }],
         offset: [to[0] - from[0], to[1] - from[1]],
     })
+}
+
+/// A press on closed paragraph `block` of `page` with Format painter's brush: it opens at once, and the brush goes over its
+/// letters ([`editor_session`]).
+fn brush_press(session: &mut PageSession, doc: &halopdf_engine::Document, page: usize, block: usize, phase: &PressPhase, geo: PageGeometry<'_>) {
+    let open = |session: &PageSession| session.line_editor.as_ref().is_some_and(|ed| (ed.page, ed.block) == (page, block));
+    if !painter::stroke_on(session, page, block, phase) || open(session) {
+        return;
+    }
+    open_editor(session, doc, page, block, geo);
+    if !open(session) {
+        // Text that lies on its side says so instead.
+        session.brush.stroke = None;
+    }
 }
 
 /// A click on paragraph `block` of `page`.
@@ -943,6 +1002,7 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
     session.line_editor = Some(LineEditor {
         selection: None,
         font_resource: None,
+        font_file: None,
         page,
         block,
         history: TypingHistory::new(Typed::of(text.clone(), None, look.aligns.clone())),
@@ -1023,7 +1083,11 @@ pub(crate) fn paragraph_controls(
             edit = edit.or_else(|| open_by_click(session, doc, page, block, geo));
         }
     }
-    edit.or_else(|| editor_session(ui, body, session, doc, geo)).or_else(|| sideways::ask(ui, body, session, doc, geo))
+    let edit = edit.or_else(|| editor_session(ui, body, session, doc, geo)).or_else(|| sideways::ask(ui, body, session, doc, geo));
+    if session.brush.on && ui.rect_contains_pointer(body.rect) {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Crosshair);
+    }
+    edit
 }
 
 fn width_frame_id(ui: &egui::Ui, page: usize, block: usize) -> egui::Id {
@@ -1139,7 +1203,7 @@ fn width_frame(
     let info = &doc.info;
     let xf = session.page_xform(page, geo)?;
     let open_here = session.line_editor.as_ref().is_some_and(|e| e.page == page);
-    if open_here || !has_edges(info, page) || session.objects.holds(page) {
+    if open_here || session.brush.on || !has_edges(info, page) || session.objects.holds(page) {
         return None;
     }
     let (block, l, b) = framed?;
@@ -1514,6 +1578,14 @@ fn editor_session(
             placed: scan.reading.is_some().then_some(scan.placed),
             reading: scan.reading,
         };
+        if let Some(stroke) = session.brush.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
+            let mut at = |pos: Pos2| host.hit(body.view.to_doc(pos)).0;
+            selection = TextSelection::new(at(stroke.from), at(stroke.to));
+            if stroke.released {
+                (session.brush.stroke, session.brush.done) = (None, Some(painter::Painted::Text));
+                ctx.request_repaint();
+            }
+        }
         // Escape cancels and selects the paragraph's box (Acrobat); ⌘Enter and a press on the page
         // background apply.
         // The focus reveal and hit area must stay on this page, even when the paragraph extends beyond it.
@@ -1527,6 +1599,11 @@ fn editor_session(
         (output, host.galley())
     };
     ed.selection = Some(selection);
+    let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
+    let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, &output, ended) } else { ended };
+    if session.brush.stop {
+        ed.focus = true;
+    }
     let mut lined = Vec::new();
     if redraws {
         if output.changed {
@@ -1550,7 +1627,6 @@ fn editor_session(
             .then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
     ];
     editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>());
-    let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
     if redraws {
         session.text_background.no_look();
     } else {
@@ -1567,6 +1643,23 @@ fn editor_session(
         }
         Some(_) => take_paragraph_edit(session),
     }
+}
+
+/// What Format painter's brush does in the open text: a press there paints what it goes over once it is released, and Escape
+/// or typing puts the brush down. How the editor ended, unless that was for the brush.
+fn brush_over(
+    ctx: &egui::Context,
+    brush: &mut painter::Brush,
+    output: &craft::text::ui::editor::TextEditorOutput,
+    ended: Option<EditorEnd>,
+) -> Option<EditorEnd> {
+    brush.in_editor |= output.response.is_pointer_button_down_on() && brush.stroke.is_none();
+    if brush.in_editor && ctx.input(|i| i.pointer.primary_released()) {
+        (brush.in_editor, brush.done) = (false, Some(painter::Painted::Text));
+        ctx.request_repaint();
+    }
+    brush.stop |= output.changed || ended == Some(EditorEnd::Cancel);
+    ended.filter(|end| *end != EditorEnd::Cancel)
 }
 
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
@@ -1862,6 +1955,7 @@ mod tests {
         let ed = LineEditor {
             selection: None,
             font_resource: None,
+            font_file: None,
             page: 0,
             block: 0,
             text: block.text.clone(),
@@ -2133,6 +2227,7 @@ mod tests {
             overflow: false,
             selection: None,
             font_resource: None,
+            font_file: None,
             source: None,
             multiline: false,
             size: 12.0,

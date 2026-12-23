@@ -386,6 +386,33 @@ ribbon tab	Review	审阅
 	Comments of this kind have no tool to set defaults for	这类注释没有对应的工具，无法设置默认值
 	By name at time, date	按名称、时间、日期
 	Has scripts, which HaloPDF doesn't run	含有脚本，HaloPDF 不会运行
+	Format painter	格式刷
+	Copies the format of the text to the text you drag over or the word you click. Double-click to use it more than once.	把文字的格式复制到拖过的文字或单击的词上。双击可以连续使用。
+	Select the text whose format you want to copy, or click in it, first	请先选中要复制格式的文字，或在其中单击
+	Format painter is on. Drag over text or click a word to give it the format. Escape stops.	格式刷已打开。拖过文字或单击一个词就会套用格式，按 Esc 停止。
+	Copy formatting	复制格式
+	Paste formatting	粘贴格式
+	Clear formatting	清除格式
+	Copy the format of some text first.	请先复制一段文字的格式。
+	This text has no formatting to clear.	这段文字没有可以清除的格式。
+	Text on a scan has no formatting of its own to clear	扫描件上的文字没有可以清除的格式
+	Some letters stay bold or italic: their font has no plain version in this document or on this computer, and another font wasn't used instead.	有些字仍是粗体或斜体：文档里和这台电脑上都没有同族的常规字体，所以没有换成别的字体。
+	The copied font is no longer in the document, so the text kept its own.	文档里已经没有复制的那种字体，文字保留了原来的字体。
+	This text kept its font: text that is turned or runs from right to left can't take another one yet.	文字保留了原来的字体：旋转的文字和从右到左的文字暂时不能换字体。
+	The letters have the format, but the paragraph couldn't take the alignment and line spacing.	字的格式已经套用，但这一段的对齐和行距没有改。
+	Added text can't use this font, so it has the standard font that is most like it.	添加的文字不能用这种字体，已换成最接近的标准字体。
+	{font} has none of these letters, so nothing was changed.	字体“{font}”里没有这些字，所以没有更改。
+	Spacing and scale	间距和缩放
+	Fonts on this page	本页的字体
+	Standard fonts	标准字体
+	Loading fonts…	正在读取字体…
+	Recently Used Fonts	最近使用的字体
+	All Fonts	所有字体
+	No fonts match	没有匹配的字体
+	Search fonts	搜索字体
+	Not installed	未安装
+	Show styles	显示样式
+	Hide styles	隐藏样式
 	Bold is determined by the selected document font	是否加粗由所选的文档字体决定
 	Italic is determined by the selected document font	是否倾斜由所选的文档字体决定
 	Page actions	页面操作
@@ -578,6 +605,102 @@ ribbon tab	Review	审阅
 	the new document could not be opened	无法打开新文档
 @plural	{n} pixel|{n} pixels	{n} 像素
 
+# The Print dialog: its groups, presets and PDF menu.
+	Copies & Pages	份数与页数
+	Paper & Orientation	纸张与方向
+	Scale & Layout	缩放与版面
+	Two-sided & Colour	双面与颜色
+	One page per sheet	每张纸一页
+	Several pages per sheet	每张纸多页
+	{n} pages per sheet	每张纸 {n} 页
+	Poster over several sheets	拼成海报
+	Shipping label	快递标签
+	Fit to paper	适合纸张
+	Two-sided, turned on the long edge	双面，沿长边翻转
+	Two-sided, turned on the short edge	双面，沿短边翻转
+printed in	Colour	彩色
+	Subset	奇偶页
+	Reverse pages	逆序打印
+	A booklet chooses the sides itself: see Scale & Layout.	小册子自己决定印哪几面，见“缩放与版面”。
+	A selected area prints on a sheet of its own.	选定的区域单独印在一张纸上。
+	Select pages in the Pages pane first, then open Print.	先在“页面”窗格里选中几页，再打开“打印”。
+	The first page comes after the last one.	起始页在结束页后面。
+	Default settings	默认设置
+	Custom settings	自定义设置
+	Save current settings as a preset…	将当前设置存储为预设…
+	Delete the preset {name}	删除预设“{name}”
+	Preset name	预设名称
+	Save or cancel the preset's name first.	请先存储预设，或取消命名。
+	Save as PDF…	存储为 PDF…
+	Open in Preview	用“预览”打开
+	Couldn't open the PDF in Preview: {e}	无法用“预览”打开 PDF：{e}
+	Use it when a printer skips text, shading or transparency. The print is no longer searchable text; printed in grayscale, the pictures are grey.	打印机漏印文字、底纹或透明效果时使用。印出的内容不再是可搜索的文字；灰度打印时图像也是灰的。
+	PDF	PDF
+	{p} / {n}	{p} / {n}
+
+# Preferences: its categories and groups.
+	Personal	个人
+	Language & units	语言与单位
+	Forms & signatures	填表与签名
+preferences	View	查看
+preferences	Scrolling	滚动
+	Scroll speed	滚动速度
+	Of the mouse wheel and the arrow keys.	鼠标滚轮和方向键的滚动速度。
+preferences	Saving	保存
+	Same as the system ({unit})	跟随系统（{unit}）
+	Collate copies	逐份打印
+	The Print dialog starts with these. Paper, scale and two-sided printing are kept for each printer.	“打印”对话框打开时使用这些设置。纸张、比例和双面打印按每台打印机分别记住。
+	Undo Restore	撤销恢复
+
+# Word, Excel and PowerPoint files into PDFs (crates/ui-egui/src/workflows/create_ui/office.rs).
+	Convert to PDF	转换为 PDF
+	Word, Excel and PowerPoint files become PDFs. The files themselves are not changed.	把 Word、Excel 和 PowerPoint 文件转换成 PDF，原文件不会改动。
+	Choose files…	选择文件…
+	Cancel {name}	取消转换 {name}
+	Waiting	等待中
+	Waiting for another conversion to finish…	正在等待另一个转换完成…
+	Converting with {program}…	正在用 {program} 转换…
+	Putting the original pictures back and checking the result…	正在换回原图并核对结果…
+	Still working. The first time, {program} asks for access to the folder Work: choose Select…, then Grant Access. It asks once.	仍在转换。第一次使用时，{program} 会请求访问文件夹 Work：点“选择…”，再点“授予访问权限”。只问这一次。
+	Converted	已转换
+	Converted by	转换程序
+	Automatic (the best there is)	自动（选最好的）
+	Microsoft Office	Microsoft Office
+	Sharp and small (recommended)	清晰、体积小（推荐）
+	Exact originals (larger file)	无损原图（文件较大）
+	Use LibreOffice	改用 LibreOffice
+	Open System Settings	打开系统设置
+	This isn't a Word, Excel or PowerPoint file.	这不是 Word、Excel 或 PowerPoint 文件。
+	No program that can convert it is installed. LibreOffice is free, from libreoffice.org.	没有安装能转换它的程序。LibreOffice 是免费的，可从 libreoffice.org 下载。
+	{program} isn't installed.	没有安装 {program}。
+	It needs a password to open. Save a copy without one and convert that.	打开它需要密码。请另存一份不带密码的副本再转换。
+	It has unsaved changes in {program}. Save it there, then try again.	它在 {program} 里有未保存的修改。请先在那里保存，再重试。
+	HaloPDF isn't allowed to control {program}. Turn it on in System Settings under Privacy & Security ▸ Automation, then try again.	HaloPDF 没有获准控制 {program}。请在“系统设置”的“隐私与安全性 ▸ 自动化”里打开，再重试。
+	{program} may not save into HaloPDF's work folder yet. Try again, and when {program} asks for access, choose the folder Work and allow it. It asks once.	{program} 还不能写入 HaloPDF 的工作文件夹。请重试，在 {program} 请求访问时选中文件夹 Work 并允许。只问这一次。
+	{program} gave no answer in {seconds} seconds. Look whether it is showing a question, answer it, then try again.	{program} 在 {seconds} 秒内没有响应。请看看它是不是正在等你回答某个提示，处理后再重试。
+	{program} was closed before the PDF was finished. Try again.	{program} 在 PDF 完成前被关闭了。请重试。
+	{program} couldn't be started: {why}	无法启动 {program}：{why}
+	{program} couldn't convert it: {why}	{program} 无法转换它：{why}
+	{program} made no PDF. The file may be damaged or protected by a password.	{program} 没有生成 PDF。文件可能已损坏，或有密码保护。
+	The PDF is larger than {n} MB.	生成的 PDF 超过 {n} MB。
+	It couldn't be converted: {why}	无法转换：{why}
+	{name} was converted with {program}.	{name} 已用 {program} 转换。
+	 The pictures are as PowerPoint made them: the originals couldn't be put back safely.	图片保持 PowerPoint 导出的样子：没能稳妥地换回原图。
+	 As PowerPoint made them: {names}.	没有换回的：{names}。
+	{name} on slide {n} ({why})	第 {n} 页的 {name}（{why}）
+	{n} more	另外 {n} 张
+	, 	、
+	transparent	透明图
+	cropped	裁剪过
+	recoloured on the slide	在幻灯片里调过颜色
+	only linked to	只是链接，不在文件里
+	in colours PDF pictures don't have here	颜色格式不支持
+	can't be read	无法读取
+	too large	太大
+	already larger in the PDF	PDF 里的已经更大
+	no certain match	没有把握认出
+@plural	 {n} original picture was put back.| {n} original pictures were put back.	换回了 {n} 张原图。
+
 # What the buttons of the ribbon do, for their tooltips, and what else the collapsed ribbon and its menus say.
 	Word\nto PDF	Word\n转 PDF
 	Excel\nto PDF	Excel\n转 PDF
@@ -588,9 +711,15 @@ ribbon tab	Review	审阅
 	Makes a PDF of a PowerPoint file.	把 PowerPoint 文件做成 PDF。
 	Clipboard to PDF	剪贴板转 PDF
 	Several files to PDF	多个文件转 PDF
+	Conversion options	转换选项
+	Conversion options…	转换选项…
+	Chooses the program that converts Office files and how pictures are stored.	选择用哪个程序转换 Word、Excel 和 PPT 文件，图片怎样保存。
 	Export\nto Word	导出\n为 Word
 	Export\nto PPT	导出\n为 PPT
 	Export\nto images	导出\n为图片
+	{dpi} pixels/inch, for screens	{dpi} 像素/英寸，屏幕上看
+	{dpi} pixels/inch, for printing	{dpi} 像素/英寸，适合打印
+	One {f} file per page, named after the document and the page.	每页一个 {f} 文件，文件名带页码。
 	Export to HTML	导出为 HTML
 	Export to text	导出为文本
 	Export to RTF	导出为 RTF

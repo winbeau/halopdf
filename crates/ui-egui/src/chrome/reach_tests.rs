@@ -4,9 +4,13 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use craft::keymap::CommandRef;
 use craft::menu::Target;
+use craft::ui::contract::tooltip::with_chord;
 use craft::ui::runtime::inspect::{self, Element, Recorded};
+use egui::accesskit::Role;
 use egui_kittest::Harness;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::RibbonTabId;
 use crate::HaloPdfApp;
@@ -44,6 +48,17 @@ fn ribbon(tab: RibbonTabId) -> egui::Id {
 pub(super) fn keep_ribbon(ctx: &egui::Context, tab: RibbonTabId, controls: Option<Arc<Recorded>>) {
     let targets: Vec<String> = controls.iter().flat_map(|controls| controls.elements.iter().filter_map(target)).collect();
     ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(ribbon(tab)).extend(targets));
+    let bound = |element: &Element| Some((element.command.clone()?, element.rect.center()));
+    // A pass that shows the row again as it was records none of it.
+    let places: Vec<(CommandRef, egui::Pos2)> = controls.iter().flat_map(|controls| controls.elements.iter().filter_map(bound)).collect();
+    if !places.is_empty() {
+        ctx.data_mut(|data| data.insert_temp(places_id(), places));
+    }
+}
+
+/// Where the controls of the tab in front are that run a command.
+fn places_id() -> egui::Id {
+    egui::Id::unique("test.ribbon.places")
 }
 
 /// Adds the rows a button of the ribbon has in its menu, which are only shown, and recorded, while it is open.
@@ -120,6 +135,34 @@ fn reachable() -> BTreeSet<(String, String)> {
     assert!(menus.len() > 10, "the menus of the ribbon's buttons: {menus:?}");
     found.extend(menus.into_iter().map(|target| (target, "ribbon menus".to_owned())));
     found
+}
+
+/// The tooltip of a button that runs a command says its key after the name, as the keymap has it now: "Find (⌘F)".
+#[test]
+fn every_button_of_the_ribbon_says_its_key() {
+    let mut h = harness();
+    let (mut checked, mut keyless) = (BTreeSet::new(), BTreeSet::new());
+    for (tab, name) in RibbonTabId::ALWAYS {
+        h.state_mut().0.ribbon_tab = tab;
+        h.run_steps(4);
+        let places = h.ctx.data(|data| data.get_temp::<Vec<(CommandRef, egui::Pos2)>>(places_id())).unwrap_or_default();
+        for (command, at) in places {
+            let Some(chord) = craft::ui::runtime::commands::chord(&h.ctx, &command) else {
+                keyless.insert(command.key());
+                continue;
+            };
+            let keys = with_chord("", &chord, craft::ui::runtime::windows::os_of(&h.ctx)).trim().to_owned();
+            h.hover_at(at);
+            h.run_steps(40);
+            let texts = h.query_all_by(|n| matches!(n.role(), Role::Tooltip | Role::Label)).filter_map(|n| n.accesskit_node().label());
+            let said = texts.collect::<Vec<_>>().join("|");
+            assert!(keys.len() > 2 && said.contains(&keys), "{name}, {}: {keys} isn't in {said:?}", command.key());
+            checked.insert(command.key());
+            h.hover_at(egui::pos2(1200.0, 900.0));
+            h.run_steps(20);
+        }
+    }
+    assert!(checked.len() >= 8, "buttons with a key: {checked:?}, without: {keyless:?}");
 }
 
 #[test]

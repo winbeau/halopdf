@@ -380,9 +380,10 @@ fn overlay_motion() -> motion::MotionSpec {
 }
 
 /// Whether a menu owns the keys: tooltips stay hidden then.
-/// An open menu blocks the tooltips of what lies outside it; its own rows keep theirs.
+/// An open menu blocks the tooltips of what lies outside it; its own rows keep theirs. A popup of any kind blocks that of
+/// the control it was opened from, which would lie over its first rows.
 fn overlay_blocks(ctx: &egui::Context, at: egui::Pos2) -> bool {
-    crate::runtime::overlay::class_open_away_from(ctx, OwnerClass::Menu, at)
+    crate::runtime::overlay::class_open_away_from(ctx, OwnerClass::Menu, at) || crate::runtime::overlay::popup_opened_from(ctx, at)
 }
 
 /// The look of a tooltip card.

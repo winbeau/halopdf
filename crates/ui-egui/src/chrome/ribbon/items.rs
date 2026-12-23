@@ -79,6 +79,8 @@ pub(super) struct Item {
     label: &'static str,
     /// The full name, when the label is shorter.
     full: Option<&'static str>,
+    /// The name with the key that does the same, for one that runs no command: the framework adds a command's key itself.
+    keyed: Option<String>,
     /// The icon of the small button; a large one's is this name with `-24` where the set has it.
     icon: &'static str,
     large_icon: &'static str,
@@ -92,7 +94,7 @@ pub(super) struct Item {
 
 impl Item {
     fn new(does: Does, label: &'static str, (icon, large_icon): (&'static str, &'static str)) -> Self {
-        Item { does, label, full: None, icon, large_icon, on: None, about: None, off_because: None }
+        Item { does, label, full: None, keyed: None, icon, large_icon, on: None, about: None, off_because: None }
     }
 
     /// A button that runs `command`.
@@ -145,6 +147,12 @@ impl Item {
         self
     }
 
+    /// Calls it `keyed` in the tooltip, its name with a key: "Format painter (⇧⌘C)"; for a button that runs no command.
+    pub(super) fn keyed(mut self, keyed: String) -> Self {
+        self.keyed = Some(keyed);
+        self
+    }
+
     /// Off when `reason` says why; for a button that runs no command.
     pub(super) fn unless(self, reason: Option<&'static str>) -> Self {
         let mut item = self.enabled(reason.is_none());
@@ -155,7 +163,7 @@ impl Item {
     /// The tooltip: the full name, to which the framework adds the shortcut, and what the button does; for one that is
     /// off, why. A command that is off says so below that.
     fn tip(&self) -> TooltipSpec {
-        let name = self.full.unwrap_or(self.label).replace('\n', " ");
+        let name = self.keyed.clone().unwrap_or_else(|| self.full.unwrap_or(self.label).replace('\n', " "));
         let command = match &self.does {
             Does::Run(command) | Does::Toggle(command) | Does::Tool(command, _) | Does::Split(command, _) => Some(command),
             Does::Act(..) | Does::Menu(..) => None,
@@ -263,7 +271,8 @@ pub(super) fn large(ui: &mut Ui, items: &[Item]) -> Option<RibbonAction> {
     items.iter().fold(None, |done, item| item.show(ui, Arrangement::Stacked).or(done))
 }
 
-fn columns(ui: &mut Ui, items: &[Item], high: usize) -> Option<RibbonAction> {
+/// `items` as small buttons in columns `high` high.
+pub(super) fn columns(ui: &mut Ui, items: &[Item], high: usize) -> Option<RibbonAction> {
     let mut done = None;
     for column in items.chunks(high) {
         let pitch = if column.len() == 3 { SmallRows::Three } else { SmallRows::Two };

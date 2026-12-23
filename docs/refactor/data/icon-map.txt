@@ -5,7 +5,7 @@
 开始	格式刷	paint_brush
 开始	增大字号	font_increase
 开始	减小字号	font_decrease
-开始	清除格式	clear_formatting
+开始	清除格式	text_clear_formatting
 开始	加粗	text_bold
 开始	倾斜	text_italic
 开始	下划线	text_underline
@@ -146,6 +146,15 @@
 窗口与窗格	最近	history
 窗口与窗格	收藏	star
 窗口与窗格	首选项	settings
+首选项	常规	settings
+首选项	外观	color
+首选项	语言与单位	globe
+首选项	查看	eye
+首选项	编辑	edit
+首选项	注释	comment_text
+首选项	填表与签名	form
+首选项	打印	print
+首选项	键盘快捷键	keyboard
 窗口与窗格	帮助	question_circle
 窗口与窗格	信息	info
 窗口与窗格	图层	layer

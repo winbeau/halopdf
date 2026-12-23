@@ -233,6 +233,7 @@ const CONTAINER: &[Forwarded] = &[
     ("collection_body", "", "The body holds one collection that owns the scroll: a layer's own body scroll is off."),
     ("fallback_collection", "egui::Id", "The collection that receives move intents left unused by a focused control in this region."),
     ("least_width", "$ui::contract::LeastWidth", "The least width of the content, from a size role."),
+    ("keeps_width", "bool", "A layer's content is as wide as its least width and never wider: its texts break their lines there."),
 ];
 
 /// The builders a `#[container(a, b)]` field names; a bare `#[collection]` or `#[container]` forwards them all.

@@ -25,6 +25,10 @@ impl HaloPdfApp {
     /// them is open. With Preferences ▸ Esc leaves full screen off, only ⌃⌘F / Ctrl+L leaves it. A
     /// Combine file shown large keeps Escape for itself.
     fn escape(&mut self, _ctx: &egui::Context) {
+        if self.painter.is_some() {
+            crate::format_text_ui::painter::stop(self);
+            return;
+        }
         if let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
             && view.escape_closes_find()
         {

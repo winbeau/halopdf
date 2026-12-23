@@ -216,20 +216,18 @@ fn restored_system_tracks_native_input_without_rewriting_saved_preference() {
     assert!(h.set_option("theme", "purple").is_err());
 }
 
-/// Preferences ▸ Appearance: manual Light/Dark mode choices stay fixed across OS changes,
-/// Sync with system follows the OS both ways, and the Active badge tracks the active mode row.
+/// Preferences ▸ Appearance: manual Light/Dark choices stay fixed across OS changes, and Sync with system follows the OS
+/// both ways.
 #[test]
-fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
-    use egui::accesskit::Role;
+fn preferences_theme_choice_and_the_system_setting_stay_in_sync() {
+    use egui::accesskit::{Role, Toggled};
     fn mode_shown(h: &Harness<'static, HaloPdfApp>) -> String {
-        h.get_by_role_and_label(Role::ComboBox, "Appearance Mode").value().unwrap_or_default()
+        let row = h.get_by_role_and_label(Role::RadioGroup, "Appearance Mode");
+        let chosen = row.query_all_by_role(Role::RadioButton).find(|option| option.accesskit_node().toggled() == Some(Toggled::True));
+        chosen.and_then(|option| option.accesskit_node().label()).unwrap_or_default()
     }
     fn pick_mode(h: &mut Harness<'static, HaloPdfApp>, choice: &str) {
-        h.get_by_role_and_label(Role::ComboBox, "Appearance Mode").scroll_to_me();
-        h.run_steps(2);
-        h.get_by_role_and_label(Role::ComboBox, "Appearance Mode").click();
-        h.run_steps(3);
-        h.get_all_by_label(choice).last().expect("mode option").click();
+        h.get_by_role_and_label(Role::RadioGroup, "Appearance Mode").get_by_label(choice).click();
         h.run_steps(3);
     }
     let mut h = harness();
@@ -239,7 +237,6 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
     // A fresh install follows the OS (#1248), which is dark here.
     assert_theme(&mut h, "System", "Dark");
     assert_eq!(mode_shown(&h), "Sync with system");
-    assert_eq!(h.query_all_by_label("Active").count(), 1);
 
     // Choosing Dark locks Dark even though the OS is already dark.
     pick_mode(&mut h, "Dark");
@@ -262,8 +259,6 @@ fn preferences_theme_cards_and_use_system_setting_stay_in_sync() {
     os_theme(&mut h, Some(egui::Theme::Light));
     h.run_steps(3);
     assert_theme(&mut h, "System", "Light");
-    // Only the Light row is marked Active while the OS is light.
-    assert_eq!(h.query_all_by_label("Active").count(), 1);
 
     // Choosing Dark leaves system mode again.
     pick_mode(&mut h, "Dark");

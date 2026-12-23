@@ -2,6 +2,7 @@
 
 use std::collections::BTreeSet;
 
+use craft::print::ui::HostedPrint;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use halopdf_ui_egui::HaloPdfApp;
@@ -200,6 +201,38 @@ fn a_chinese_window_shows_no_english() {
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
     }
+    for page in ["general", "appearance", "language", "view", "edit", "comment", "fill", "print"] {
+        h.state_mut().open_preferences_at(page);
+        look(&mut h, &format!("preferences, {page}"));
+        h.set_option("dialog", "none").unwrap();
+        h.run_steps(3);
+    }
+    // The Print dialog with every group open, laid out in each way, and with what it says of a page range that is wrong.
+    h.execute("print.dialog");
+    h.run_steps(3);
+    for group in ["paper", "layout", "sides", "more"] {
+        h.state_mut().dialogs.get_mut::<HostedPrint>().expect("Print is open").requests_mut().request_action(format!("fold.{group}"));
+        h.run_steps(3);
+    }
+    let ctx = h.ctx.clone();
+    for (field, value) in [
+        ("handling", "poster"),
+        ("handling", "multiple"),
+        ("order", "cut_stack"),
+        ("handling", "booklet"),
+        ("handling", "label"),
+        ("handling", "size"),
+        ("size", "custom"),
+        ("which", "range"),
+        ("range", "7-9"),
+        ("preset", "save"),
+    ] {
+        let id = h.state().dialogs.open_dialogs().last().expect("Print is open").id;
+        h.state_mut().dialogs.set_json_field(&ctx, id, field, value.into()).unwrap_or_else(|e| panic!("{field}: {e}"));
+        look(&mut h, &format!("print, {field} {value}"));
+    }
+    h.set_option("dialog", "none").unwrap();
+    h.run_steps(3);
     // Home, with files of Chinese names, a pinned tool and each of its lists.
     h.state_mut().recent = vec![halopdf_ui_egui::RecentFile {
         name: "报告".into(),

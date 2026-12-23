@@ -32,6 +32,7 @@ mod document;
 mod edit;
 mod error;
 pub mod export;
+mod export_drawings;
 mod field_detection;
 pub mod field_table;
 mod fill_sign;
@@ -72,6 +73,7 @@ pub mod suggest_outline;
 #[cfg(test)]
 mod test_hooks;
 pub mod text_fonts;
+mod text_format;
 pub mod text_links;
 mod text_preview;
 pub mod text_script;
@@ -103,6 +105,7 @@ pub use halopdf_organize::check_custom_key;
 pub use halopdf_organize::view::{InitialView, Layout as InitialLayout, Magnification, Navigation};
 
 pub use halopdf_cos::{Algorithm, civil_from_days};
+pub use halopdf_create::office;
 pub use halopdf_create::{
     CONVERTIBLE, CreateError, IMAGE_EXTENSIONS, ImagePage, ImageResolution, OFFICE_EXTENSIONS, PICTURE_EXTENSIONS, SourceKind, TEXT_EXTENSIONS,
     decode_text, source_kind,
@@ -125,7 +128,8 @@ pub use halopdf_forms::{
 
 pub use halopdf_a11y as a11y;
 pub use halopdf_edit::{
-    Backdrop, BlockKey, BlockStyle, Decor, PageImage, RangeStyle, TextBlock, TextFormat, TextLine, block_overlapping, first_undrawable,
+    Backdrop, BlockKey, BlockStyle, Decor, FontSource, FormatNote, LetterFonts, PageImage, ParagraphPaint, RangeStyle, TextBlock, TextFormat,
+    TextLine, TextPaint, block_overlapping, first_undrawable,
 };
 pub use halopdf_measure as measure;
 
@@ -184,13 +188,14 @@ use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
 pub use session::{RecoveryJob, RedactionLosses, RedactionLossesJob, Session};
-pub use sources::{CombineSource, Combined, combine_source_check, office_to_pdf, source_page_count};
+pub use sources::{CombineSource, Combined, combine_source_check, convert_office, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};
 #[cfg(test)]
 use test_hooks::{
     check_refresh_panic, panic_on_refresh, record_full_refresh, record_link_scan, record_marker_scan, reset_secondary_scan_counts,
     secondary_scan_counts, take_full_refreshes,
 };
+pub use text_format::{FormatPreview, TextPlace};
 pub use unread_parts::{PartKind, UnreadPart};
 
 mod clock;

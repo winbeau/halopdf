@@ -289,3 +289,44 @@ fn a_tooltip_shown_from_inside_a_body_keeps_its_rect_frame_to_frame() {
     let first = frames[0].1;
     assert!(first.is_some() && frames.iter().all(|(passes, rect)| *passes == 1 && *rect == first), "one pass a frame and one rect: {frames:?}");
 }
+
+/// The tooltip of a control goes while the popup it opened shows, over whose first rows it would lie, and shows on a rest
+/// again once that is closed.
+#[trial]
+fn a_tooltip_goes_while_the_popup_of_its_control_shows() {
+    use craft_ui::contract::{Bind, Entry};
+    use craft_ui::pickers::Select;
+    use craft_ui::testing::pointer::{press, release};
+    const TIP: &str = "Picks a number";
+    let at = Rc::new(Cell::new(Rect::NOTHING));
+    let seen = Rc::clone(&at);
+    let mut fixture = Fixture::new(move |ui| {
+        let entries = [Entry::new(0u8, "One"), Entry::new(1, "Two")];
+        seen.set(Select::new("Number", Bind::given(0u8), &entries).tooltip(TIP.to_owned()).show(ui).response.rect);
+    });
+    fixture.room(Vec2::new(300.0, 300.0));
+    fixture.settle();
+    let shows = |fixture: &Fixture| fixture.texts().iter().any(|run| run.text == TIP);
+    let on = at.get().center();
+    let rest = |fixture: &mut Fixture| {
+        fixture.frame(vec![moved(on)]);
+        fixture.advance(DELAY);
+        fixture.settle();
+    };
+    rest(&mut fixture);
+    assert!(shows(&fixture), "it shows on a rest");
+    let click = |fixture: &mut Fixture| {
+        fixture.frame(vec![press(on)]);
+        fixture.frame(vec![release(on)]);
+        fixture.settle();
+        rest(fixture);
+    };
+    click(&mut fixture);
+    assert!(fixture.by_label("Two").is_some(), "the list is open");
+    assert!(!shows(&fixture), "and has nothing over it");
+    fixture.frame(vec![craft_ui::testing::pointer::gone()]);
+    fixture.key(Key::Escape, Modifiers::NONE);
+    fixture.settle();
+    rest(&mut fixture);
+    assert!(fixture.by_label("Two").is_none() && shows(&fixture), "the list is closed");
+}

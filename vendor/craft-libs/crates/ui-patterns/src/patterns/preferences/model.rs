@@ -2,6 +2,7 @@
 
 use std::ops::RangeInclusive;
 
+use craft_behavior::IconId;
 use craft_theme::{Rgba, Srgba};
 use egui::{Response, Ui};
 
@@ -43,18 +44,43 @@ pub struct PageSpec<'a> {
     pub keywords: &'a str,
     /// The host draws the whole page ([`PreferencesModel::custom_page`]).
     pub custom: bool,
+    /// The icon of the page among the categories ([`PreferencesLayout::Categories`](super::PreferencesLayout::Categories)).
+    pub icon: Option<IconId>,
+    /// The heading the page stands under among the categories; the pages of one heading follow one another.
+    pub section: Option<&'a str>,
+    /// The page has no rows here: a press of its category asks the host to open it ([`PreferencesModel::open_page`]).
+    pub elsewhere: bool,
 }
 
 impl<'a> PageSpec<'a> {
     /// A plain page of one untitled group.
     pub fn new(id: &'a str, title: &'a str, rows: Vec<RowSpec<'a>>) -> Self {
-        Self { id, title, groups: vec![GroupSpec::new(None, rows)], footnote: None, keywords: "", custom: false }
+        Self { groups: vec![GroupSpec::new(None, rows)], custom: false, ..Self::custom(id, title) }
     }
 
     /// A page the host draws ([`PreferencesModel::custom_page`]). Its [`group`](PageSpec::group)s follow the host's
     /// part, drawn and searched as a plain page's groups are.
     pub fn custom(id: &'a str, title: &'a str) -> Self {
-        Self { id, title, groups: Vec::new(), footnote: None, keywords: "", custom: true }
+        Self { id, title, groups: Vec::new(), footnote: None, keywords: "", custom: true, icon: None, section: None, elsewhere: false }
+    }
+
+    /// A plain page of `groups`, each titled or not.
+    pub fn grouped(id: &'a str, title: &'a str, groups: Vec<GroupSpec<'a>>) -> Self {
+        Self { groups, custom: false, ..Self::custom(id, title) }
+    }
+
+    /// A category with no page here: a press asks the host to open it ([`PreferencesModel::open_page`]), a dialog of its
+    /// own, say.
+    pub fn elsewhere(id: &'a str, title: &'a str) -> Self {
+        Self { custom: false, elsewhere: true, ..Self::custom(id, title) }
+    }
+
+    /// The page's icon and the heading it stands under among the categories.
+    #[must_use]
+    pub fn category(mut self, section: &'a str, icon: IconId) -> Self {
+        self.section = Some(section);
+        self.icon = Some(icon);
+        self
     }
 
     /// Adds `group` under a custom page's own part, where the search sees its rows.
@@ -80,7 +106,7 @@ impl<'a> PageSpec<'a> {
 
     /// Whether the page has anything to show: a custom page, or a visible row.
     pub fn has_content(&self) -> bool {
-        self.custom || self.groups.iter().any(|g| g.rows.iter().any(|r| r.visible))
+        self.custom || self.elsewhere || self.groups.iter().any(|g| g.rows.iter().any(|r| r.visible))
     }
 }
 
@@ -123,8 +149,8 @@ pub struct RowSpec<'a> {
     /// decimals. Ignored by other kinds.
     pub step: Option<f64>,
     /// A choice row: `Some(true)` draws its options as a segmented (pill) control, `Some(false)` as a drop-down; by
-    /// default a drop-down, and on a card ([`PreferencesLayout::Cards`](super::PreferencesLayout::Cards)) a short
-    /// choice of up to five options is segmented. Ignored by other kinds.
+    /// default a drop-down, and among categories ([`PreferencesLayout::Categories`](super::PreferencesLayout::Categories))
+    /// a short choice of up to four options is a row of radio buttons. Ignored by other kinds.
     pub pills: Option<bool>,
     /// The control and the value it shows.
     pub kind: RowKind<'a>,
@@ -329,6 +355,18 @@ pub trait PreferencesModel {
     fn custom_page(&mut self, ui: &mut Ui, page: &str) -> bool;
     /// Resets the page's rows in the draft to their defaults.
     fn reset_page(&mut self, page: &str);
+    /// Whether the page's rows are at their defaults already: there is nothing to reset.
+    fn page_at_defaults(&self, _page: &str) -> bool {
+        false
+    }
+    /// Whether [`undo_reset`](PreferencesModel::undo_reset) can take back the page's last reset.
+    fn can_undo_reset(&self, _page: &str) -> bool {
+        false
+    }
+    /// Gives the page's rows the values they had before its last reset.
+    fn undo_reset(&mut self, _page: &str) {}
+    /// Opens a page that is [`elsewhere`](PageSpec::elsewhere).
+    fn open_page(&mut self, _page: &str) {}
     /// Draws the dialogs the host opened from this window (a colour picker) inside the same viewport. Called last in
     /// every pass.
     fn nested(&mut self, _ui: &mut Ui) {}

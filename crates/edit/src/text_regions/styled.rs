@@ -9,10 +9,11 @@ use super::emphasis::Emphasis;
 use super::grouping::{across, is_centred, row_rect};
 use super::reflow::{self, Filled, Layout, Placed, Reflow, changes_widths, row_break_marker};
 use super::{
-    Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, HashMap, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object, Op, PdfString,
-    Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor, fallback_face,
-    has_kana, japanese_glyph_from, needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break, same_base_font,
-    source_encodes, source_family, source_program, source_show, source_space, source_width, splice, type3_faces, type3_glyph, write_type3_glyphs,
+    Beside, BlockStyle, Decor, Dict, Document, EditError, EmbeddedFace, Given, HashMap, Lent, LineEdit, MAX_TYPE3_GLYPHS, Matrix, Metrics, Object,
+    Op, PdfString, Pieces, RangeStyle, TextBlock, TextLine, Type3Glyph, Typeface, builtin_thai_choice, coincident_ops, content_streams, decor,
+    fallback_face, has_kana, japanese_glyph_from, needs_type3, no_fallback_font, no_glyph_for, page_dict, reveal_ops, rewritten_contents, row_break,
+    same_base_font, source_encodes, source_family, source_program, source_show, source_space, source_width, splice, type3_faces, type3_glyph,
+    write_type3_glyphs,
 };
 
 // The draft is capped at 4 MiB; also bound the outline data prepared across all fallback faces.
@@ -636,7 +637,19 @@ struct StyledLines<'a> {
     spans: Vec<(std::ops::Range<usize>, usize)>,
     overrides: HashMap<usize, &'a RangeStyle>,
     /// The runs that become bold and italic, or not, in a font of their own family.
-    emphasised: Vec<(usize, (bool, bool))>,
+    emphasised: Vec<Emphasised>,
+    /// The runs in another font than the page has them in.
+    refitted: Vec<usize>,
+    /// The character spacing and the scale the page draws the runs with that get others.
+    drawn: DrawnWith,
+}
+
+/// A run that becomes bold and italic, or not.
+struct Emphasised {
+    index: usize,
+    wanted: (bool, bool),
+    /// The line it is set like on the page, for a run that stays as it is when no font of its family is so.
+    own: Option<TextLine>,
 }
 
 pub(super) type StyledChar = (char, usize, String);
@@ -848,9 +861,10 @@ fn validate_contextual_rows(rows: &[Vec<StyledChar>], kept: &[bool]) -> Result<(
     Ok(())
 }
 
+/// The width `source` has with the spaces between characters `char_spacing`, those it is drawn with.
 fn line_nominal_width(
     index: usize,
-    source: &TextLine,
+    (source, char_spacing): (&TextLine, f64),
     chars: &[(char, usize, String)],
     metrics: &std::collections::BTreeMap<String, Metrics>,
     space_of: &impl Fn(&str, &Metrics) -> f64,
@@ -866,7 +880,7 @@ fn line_nominal_width(
             text,
             source.origin.state.font.as_ref().map_or(1.0, |(_, s)| *s),
             space_of(name, m),
-            source.origin.state.char_spacing,
+            char_spacing,
             source.origin.state.word_spacing,
         )
     };
@@ -890,18 +904,23 @@ fn line_nominal_width(
     })
 }
 
+/// The character spacing and the scale runs are drawn with, by run.
+type DrawnWith = HashMap<usize, (f64, f64)>;
+
 fn calibration_factors(
     lines: &[TextLine],
     chars: &[(char, usize, String)],
     metrics: &std::collections::BTreeMap<String, Metrics>,
     style: &BlockStyle,
-    (overrides, emphasis): (&HashMap<usize, &RangeStyle>, &Emphasis),
+    (overrides, emphasis, drawn): (&HashMap<usize, &RangeStyle>, &Emphasis, &DrawnWith),
     space_of: impl Fn(&str, &Metrics) -> f64,
 ) -> HashMap<usize, f64> {
     let mut calibration = HashMap::new();
     for (index, source) in lines.iter().enumerate() {
-        if let Some(nominal) = line_nominal_width(index, source, chars, metrics, &space_of) {
-            let nominal = nominal * source.origin.state.scale * across(source);
+        // As the page draws the run, whatever it is to have.
+        let (char_spacing, scale) = drawn.get(&index).copied().unwrap_or((source.origin.state.char_spacing, source.origin.state.scale));
+        if let Some(nominal) = line_nominal_width(index, (source, char_spacing), chars, metrics, &space_of) {
+            let nominal = nominal * scale * across(source);
             let changed_face = style.resource.is_some()
                 || emphasis.refitted.contains(&index)
                 || overrides
@@ -1144,12 +1163,17 @@ fn apply_range_styles<'a>(
     lines: &[TextLine],
     sources: Vec<(std::ops::Range<usize>, usize)>,
     ranges: &[&'a RangeStyle],
+    (draft, lent): (&str, &Lent),
     style: &BlockStyle,
 ) -> StyledLines<'a> {
     let mut styled_lines = lines.to_vec();
     let mut styled_spans = Vec::new();
     let mut overrides = HashMap::new();
     let mut emphasised = Vec::new();
+    let mut refitted = Vec::new();
+    let mut drawn = HashMap::new();
+    // Where another of the fonts that were given begins.
+    let given: Vec<(usize, Option<&Given>)> = ranges.iter().flat_map(|range| lent.pieces(draft, &range.range, &range.fonts)).collect();
     for (span, source) in sources {
         let mut edges = vec![span.start, span.end];
         for range in ranges {
@@ -1159,6 +1183,8 @@ fn apply_range_styles<'a>(
                 }
             }
         }
+        let inside = given.partition_point(|(at, _)| *at < span.start)..given.partition_point(|(at, _)| *at < span.end);
+        edges.extend(given.get(inside).unwrap_or_default().iter().map(|(at, _)| *at));
         edges.sort_unstable();
         edges.dedup();
         for bounds in edges.windows(2) {
@@ -1169,8 +1195,26 @@ fn apply_range_styles<'a>(
                 let default_range = RangeStyle { range: start..end, ..RangeStyle::default() };
                 let range = selected.unwrap_or(&default_range);
                 let mut line = lines.get(source).unwrap_or(first).clone();
+                if range.on_row {
+                    line.origin.baseline -= line.rise();
+                    line.origin.state.rise = 0.0;
+                }
+                let own = range.own_family.then(|| line.clone());
                 let wanted = (range.bold.or(style.bold).unwrap_or(line.bold), range.italic.or(style.italic).unwrap_or(line.italic));
-                if let Some((family, bold, italic)) = range.family.or(style.family) {
+                let given = given.partition_point(|(at, _)| *at <= start).checked_sub(1).and_then(|i| given.get(i));
+                let given = given.and_then(|(_, given)| *given).filter(|_| !range.fonts.is_empty());
+                let family = match given {
+                    Some(Given::Standard(family)) => Some((*family, wanted.0, wanted.1)),
+                    Some(Given::Resource { name, base_font, bold, italic }) => {
+                        line.upright_and_plain();
+                        (line.font, line.base_font, line.face) = (name.clone(), base_font.clone(), None);
+                        (line.bold, line.italic) = (*bold, *italic);
+                        refitted.push(styled_lines.len());
+                        None
+                    }
+                    None => range.family.or(style.family),
+                };
+                if let Some((family, bold, italic)) = family {
                     let base = family.base_font(bold, italic);
                     line.upright_and_plain();
                     line.font = format!("PCRange{}", base.replace('-', ""));
@@ -1178,7 +1222,7 @@ fn apply_range_styles<'a>(
                     line.bold = bold;
                     line.italic = italic;
                 } else if wanted != (line.bold, line.italic) {
-                    emphasised.push((styled_lines.len(), wanted));
+                    emphasised.push(Emphasised { index: styled_lines.len(), wanted, own });
                 }
                 if let Some(resource) = &range.resource {
                     line.font = resource.clone();
@@ -1194,6 +1238,7 @@ fn apply_range_styles<'a>(
                         line.origin.state.stroke = decor::stroke_of(&line.origin.state.fill);
                     }
                 }
+                drawn.insert(styled_lines.len(), (line.origin.state.char_spacing, line.origin.state.scale));
                 if let Some(spacing) = range.char_spacing {
                     line.origin.state.char_spacing = spacing / line.origin.k.max(1e-6);
                 }
@@ -1209,7 +1254,7 @@ fn apply_range_styles<'a>(
             styled_spans.push((start..end, index));
         }
     }
-    StyledLines { lines: styled_lines, spans: styled_spans, overrides, emphasised }
+    StyledLines { lines: styled_lines, spans: styled_spans, overrides, emphasised, refitted, drawn }
 }
 
 /// Select one existing subset of the exact source face for a Thai span. Never replace its
@@ -2367,22 +2412,23 @@ pub(crate) fn rewrite_styled_block(
     let first = block.lines.first().and_then(|i| lines.get(*i)).ok_or_else(|| EditError::Invalid("the paragraph has no source runs".into()))?;
     let draft = replacement_text(block, text)?;
     if has_no_effective_style_change(block, draft, style) {
-        return Ok(LineEdit { substituted: None });
+        return Ok(LineEdit::default());
     }
     let ranges = validated_ranges(draft, style)?;
     let source_count = lines.len();
     let sources = draft_sources(block, draft, style)?;
     let decor = decor::wanted(block, draft, style);
-    let mut styled = apply_range_styles(first, lines, sources, &ranges, style);
     let p = page_dict(doc, page)?;
     let mut res = p.dict.get(b"Resources").and_then(|resource| doc.resolve(resource).as_dict().cloned()).unwrap_or_default();
+    let lent = Lent::to(doc, &mut res, &ranges, draft)?;
+    let mut styled = apply_range_styles(first, lines, sources, &ranges, (draft, &lent), style);
     let (mut fonts, mut metrics) = page_font_metrics(doc, &res, block, &styled.lines);
-    let mut emphasis = Emphasis::default();
+    let mut emphasis = Emphasis { refitted: styled.refitted.iter().copied().collect(), ..Emphasis::default() };
     let mut resolver = FontResolver::new(doc, &mut fonts, &mut metrics);
-    for (index, wanted) in std::mem::take(&mut styled.emphasised) {
-        let own = styled.spans.iter().filter(|(_, i)| *i == index).filter_map(|(range, _)| draft.get(range.clone()));
-        let text: String = own.flat_map(str::chars).filter(|c| !row_break(*c)).collect();
-        resolver.emphasise(&mut styled.lines, (index, wanted), &text, &mut emphasis);
+    for Emphasised { index, wanted, own } in std::mem::take(&mut styled.emphasised) {
+        let letters = styled.spans.iter().filter(|(_, i)| *i == index).filter_map(|(range, _)| draft.get(range.clone()));
+        let text: String = letters.flat_map(str::chars).filter(|c| !row_break(*c)).collect();
+        resolver.emphasise(&mut styled.lines, (index, wanted), &text, own.as_ref(), &mut emphasis);
     }
     drop(resolver);
     let lines = styled.lines.as_slice();
@@ -2426,7 +2472,7 @@ pub(crate) fn rewrite_styled_block(
         spaces.borrow_mut().insert(name.to_owned(), w);
         w
     };
-    let mut calibration = calibration_factors(lines, &chars, &metrics, style, (&overrides, &emphasis), space_of);
+    let mut calibration = calibration_factors(lines, &chars, &metrics, style, (&overrides, &emphasis, &styled.drawn), space_of);
     fit_to_phrase(&mut calibration, lines, phrase_size);
     let advance = |item: &(char, usize, String)| -> f64 {
         let source = lines.get(item.1).unwrap_or(first);
@@ -2720,7 +2766,7 @@ pub(crate) fn rewrite_styled_block(
         d.set(b"Resources".to_vec(), Object::Dict(res));
     })?;
     crate::draw_on_top(doc, &p, o.ctm, &on_top)?;
-    Ok(LineEdit { substituted })
+    Ok(LineEdit { substituted, style_kept: emphasis.kept })
 }
 
 #[cfg(test)]

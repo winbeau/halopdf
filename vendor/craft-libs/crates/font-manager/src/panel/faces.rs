@@ -13,6 +13,8 @@ use crate::{Catalog, FaceInfo};
 
 /// Larger files are not drawn: a whole CJK family can be hundreds of megabytes.
 const MAX_FILE_BYTES: u64 = 48 << 20;
+/// Larger files don't draw their own name in a list of names: the collections of Chinese families a Mac comes with do.
+const MAX_NAMED_FILE_BYTES: u64 = 96 << 20;
 
 /// Whose catalog a face belongs to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +48,16 @@ fn load(catalog: &Catalog, face: &FaceInfo) -> Option<FaceBytes> {
 /// The font that draws `face`, once the registry has loaded it in the background. `at` is the context the caller
 /// draws or measures in.
 pub(crate) fn shown(at: &impl FacesCx, catalog: &Arc<Catalog>, owner: Owner, face: &FaceInfo) -> Shown {
-    if face.file_bytes.is_some_and(|bytes| bytes > MAX_FILE_BYTES) {
+    shown_within(at, catalog, owner, face, MAX_FILE_BYTES)
+}
+
+/// [`shown`] for a face an installed family's name is drawn in.
+pub(crate) fn named(at: &impl FacesCx, catalog: &Arc<Catalog>, face: &FaceInfo) -> Shown {
+    shown_within(at, catalog, Owner::Installed, face, MAX_NAMED_FILE_BYTES)
+}
+
+fn shown_within(at: &impl FacesCx, catalog: &Arc<Catalog>, owner: Owner, face: &FaceInfo, most: u64) -> Shown {
+    if face.file_bytes.is_some_and(|bytes| bytes > most) {
         return Shown::Unavailable;
     }
     at.document_face(&key(owner, face), || {

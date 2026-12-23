@@ -195,10 +195,15 @@ impl HaloPdfApp {
         saved: Arc<Vec<u8>>,
         target: SaveTarget,
     ) -> bool {
+        // A document converted from an Office file is offered a place beside that file.
+        let (path, target) = match (path.map(PathBuf::from), self.office.source_of(pending.key)) {
+            (None, Some(source)) => (Some(source.to_path_buf()), if target == SaveTarget::InPlace { SaveTarget::As } else { target }),
+            (path, _) => (path, target),
+        };
         let document = SaveDocument {
             key: pending.key,
             name,
-            path: path.map(PathBuf::from),
+            path,
             extension: "pdf".into(),
             filters: vec![FileFilter::new("PDF", &["pdf"])],
             purpose: "document".into(),

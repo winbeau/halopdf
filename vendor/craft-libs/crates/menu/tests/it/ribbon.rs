@@ -329,6 +329,40 @@ fn every_open_groups_title_sits_on_one_line() {
     assert!((big - rows).abs() < 0.5, "a stacked button group's title is on the same line: {big} against {rows}");
 }
 
+/// The dialog launcher of a group that has given way to one button is in the popover of that button, after the content.
+#[trial]
+fn a_collapsed_groups_popover_has_its_dialog_launcher() {
+    let mut fixture = Fixture::new(|ui| {
+        let tabs = [RibbonTab::new(0_usize, "Home")];
+        let _ = Ribbon::new("Ribbon", &tabs, Bind::given(0_usize)).show(ui, |row, _| {
+            for name in ["Launched", "Plain"] {
+                let group = RibbonGroup::new(name, name, IconId::new("list").into());
+                let group = if name == "Launched" { group.launcher(CommandRef::new("group.dialog")) } else { group };
+                row.group(group, |ui| {
+                    for label in ["Alpha", "Beta", "Gamma", "Delta"] {
+                        Button::new(format!("{label} {name}")).show(ui);
+                    }
+                });
+            }
+        });
+    });
+    fixture.room(vec2(1200.0, 400.0));
+    fixture.settle();
+    let launcher = |fixture: &Fixture| fixture.by_label("Launched settings").map(|node| node.rect);
+    assert!(launcher(&fixture).is_some(), "a whole group has its launcher");
+    // As wide as the group itself: its popover shows whole, but the group has no room beside the other one.
+    let whole = fixture.by_label("Launched").expect("the group").rect.width();
+    fixture.room(vec2(whole + 8.0, 400.0));
+    fixture.settle();
+    assert!(fixture.by_label("Alpha Launched").is_none() && launcher(&fixture).is_none(), "the group is collapsed");
+    let button = fixture.by_label("Launched").expect("the group's button");
+    fixture.click(&button);
+    fixture.settle();
+    let last = fixture.by_label("Delta Launched").expect("the content is in the popover").rect;
+    let launcher = launcher(&fixture).expect("and so is the launcher");
+    assert!(launcher.left() >= last.right() - 0.5, "after the content: {launcher:?} {last:?}");
+}
+
 /// A group's title sits directly under its body on one line shared by groups with and without a dialog launcher, the
 /// launcher sits on that line at the group's end, and each group, its separator with it, is no taller than its body
 /// and title: in a room much taller than the ribbon, no group takes more height than that.

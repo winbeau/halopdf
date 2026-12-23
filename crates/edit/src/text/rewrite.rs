@@ -18,10 +18,13 @@ use super::{
 };
 
 /// What replacing a line did.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LineEdit {
     /// `Some(font)` when the line's font couldn't show the new text and Helvetica was used.
     pub substituted: Option<String>,
+    /// Letters that were to lose their bold or italic kept it: their own font has it, and no plain one of its family was
+    /// found ([`RangeStyle::own_family`]).
+    pub style_kept: bool,
 }
 
 /// Replace the text of line `line` (an index into [`text_lines`]) on `page` with `text`.
@@ -261,7 +264,7 @@ pub(crate) fn replace_line_with_limit(doc: &mut Document, page: usize, line: usi
             d.set(b"Resources".to_vec(), Object::Dict(res));
         }
     })?;
-    Ok(LineEdit { substituted })
+    Ok(LineEdit { substituted, ..LineEdit::default() })
 }
 
 /// The `EMC` that closes the marked-content sequence `BMC`/`BDC` operator `open` begins.
@@ -1628,7 +1631,7 @@ pub(crate) fn rewrite_block_from(
         }
     })?;
     crate::draw_on_top(doc, &p, emit.ctm, &on_top)?;
-    Ok(LineEdit { substituted: font.substituted })
+    Ok(LineEdit { substituted: font.substituted, ..LineEdit::default() })
 }
 
 /// The cover (when [`BlockStyle::cover`] asks for one) and visible rendering that start a

@@ -1,12 +1,13 @@
 //! Opening the Print dialog and running it each pass: the draft is the model, `HostedPrint` is the dialog over it.
 
-use craft::print::ui::{Destination, DriverControls, Duplex as UiDuplex, HostedPrint, PrintLayout, Settings, State};
+use craft::print::ui::{Destination, DriverControls, Duplex as UiDuplex, HostedPrint, PdfAction, PrintLayout, Settings, State};
 use craft_ui::patterns::form_dialogs::PagerStep;
 use craft_ui::primitives::{ThumbnailOptions, Thumbnails};
 use craft_ui::runtime::env::Label;
 use halopdf_engine::print::{self, spool};
 
 use super::draft::{Handling, PrintDraft, Which};
+use super::groups::Group;
 use super::sheet::SheetInput;
 use super::{PREVIEW_MAX_SIDE, PrintStart, body, default_printer, listed_printers, offered, offered_printers, sheet, still_looking};
 use crate::HaloPdfApp;
@@ -43,6 +44,20 @@ fn settings_of(d: &PrintDraft, looking: bool) -> Settings {
         (None, false) => Destination::File,
     };
     s
+}
+
+/// The PDF menu's Save as PDF….
+const SAVE_PDF: &str = "pdf.save";
+/// The PDF menu's Open in Preview.
+const PREVIEW_PDF: &str = "pdf.preview";
+
+/// What the PDF menu offers while the settings can (`ready`) or can't be printed.
+fn pdf_menu(ready: bool) -> Vec<PdfAction> {
+    let mut entries = vec![PdfAction::new(SAVE_PDF, Label::from(tl!("Save as PDF…").to_owned())).enabled(ready)];
+    if cfg!(target_os = "macos") {
+        entries.push(PdfAction::new(PREVIEW_PDF, Label::from(tl!("Open in Preview").to_owned())).enabled(ready));
+    }
+    entries
 }
 
 impl HaloPdfApp {
@@ -84,6 +99,8 @@ impl HaloPdfApp {
         let fresh = PrintDraft::default();
         self.print_draft = PrintDraft {
             copies: fresh.copies,
+            first_page: 1,
+            last_page: self.session.get(id).map_or(1, |doc| doc.info.pages.len().max(1)),
             range: fresh.range,
             subset: fresh.subset,
             reverse: fresh.reverse,
@@ -112,6 +129,7 @@ impl HaloPdfApp {
             which,
             area: None,
             custom_new: None,
+            preset_name: None,
             ..keep
         };
         if changed {
@@ -139,12 +157,10 @@ impl HaloPdfApp {
         let fields = body::fields_from_draft(&self.print_draft);
         let no_printers = state.printers.is_empty() && !state.discovering();
         // The first pass tells of damaged pages, once it has read the pages to print.
-        let alerts = body::Alerts { no_printers, damage: None };
+        let alerts = body::Alerts { no_printers, ..Default::default() };
         let sections = body::build(&self.print_draft, &sizes, self.units, self.print_draft.area.is_some(), alerts);
         let mut dialog = HostedPrint::new(state, fields, sections).layout(PrintLayout::Document).held_ok();
         dialog.set_driver(DriverControls::Properties);
-        // Hide PrintPanel's standalone Two-sided row; the Paper card pairs Two-sided with paper & color.
-        dialog.set_duplex_by_layout(true);
         // A long fleet: the printer list searches, Save as PDF stays at its end (production 0c39992c9).
         dialog.set_printer_search(true);
         // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D)` (pdf-dialogs-w4).
@@ -201,7 +217,8 @@ impl HaloPdfApp {
     /// so a second pass of the same frame applies none of them again.
     ///
     /// The actions (one namespace): `custom`, `custom.add`, `custom.cancel`, `paper.remove`, `paper.setup`,
-    /// `paper.match`, `driver.done`, `driver.reset`; the panel's Properties… is `take_settings_clicked`. The row keys, as
+    /// `paper.match`, `driver.done`, `driver.reset`, `preset.add`, `preset.cancel`, `fold.<group>`, and the PDF menu's
+    /// `pdf.save` and `pdf.preview`; the panel's Properties… is `take_settings_clicked`. The row keys, as
     /// `set_json_field` and `fields_mut`
     /// take them: `which`, `range`, `subset`, `reverse`, `handling`, `per_sheet`, `as_image` and the others of
     /// `body::fields_from_draft`; the printer is `settings.destination`.
@@ -222,7 +239,8 @@ impl HaloPdfApp {
         let step = dialog.take_preview_step();
         let paper_px = dialog.take_paper_px();
         let ok = dialog.take_ok();
-        let no_printers = dialog.state().printers.is_empty() && !dialog.state().discovering();
+        let discovering = dialog.state().discovering();
+        let no_printers = dialog.state().printers.is_empty() && !discovering;
         if refresh {
             self.refresh_printers();
         }
@@ -263,6 +281,11 @@ impl HaloPdfApp {
             self.read_papers_in_background(p);
         }
 
+        // The PDF menu's entries print the settings as this pass leaves them, so they wait for its end.
+        let (pdf, action) = match action.as_deref() {
+            Some(SAVE_PDF | PREVIEW_PDF) => (action, None),
+            _ => (None, action),
+        };
         if let Some(action) = action {
             self.print_action(&action, &sizes);
         }
@@ -291,22 +314,33 @@ impl HaloPdfApp {
         let thumbs = Thumbnails::<PrintPage>::in_context(ctx, "print-preview", ThumbnailOptions::new().max_side(PREVIEW_MAX_SIDE as u32));
         // PLAN: assumed DocPages::new(&Session, DocId) -> DocPages (pdf-canvas-w10)
         let pages = DocPages::new(&self.session, id);
-        let input = SheetInput {
-            d: &self.print_draft,
-            sizes: &sizes,
-            labels: &labels,
-            settings: &settings_result,
-            sheets: &sheets,
-            too_much_creep,
-            paper_px,
-        };
-        let (sheet, pager) = sheet::build(input, &thumbs, &pages, ctx);
-        // Print waits while the page range or another setting names no job.
-        let settings_valid = settings_result.is_ok();
+        let input = SheetInput { d: &self.print_draft, sizes: &sizes, labels: &labels, sheets: &sheets, paper_px };
         let d = &self.print_draft;
+        // What stops the job, said beside the settings to blame, or in the preview's place while their group is closed.
+        let fault = match &settings_result {
+            Err(e) if d.pages_at_fault(sizes.len(), &labels) => Some((Group::Pages, e.clone())),
+            Err(e) => Some((Group::Layout, e.clone())),
+            Ok(_) if too_much_creep => {
+                let why = tl!("The creep moves the innermost sheet's pages too far for this many pages. Reduce Creep.");
+                Some((Group::Layout, why.to_owned()))
+            }
+            Ok(_) => None,
+        };
+        let fault = fault.map(|(group, why)| (group, tl!(why.as_str()).to_owned()));
+        let beside = fault.as_ref().is_some_and(|(group, _)| d.is_open(*group));
+        let (sheet, pager) = sheet::build(input, fault.as_ref().filter(|_| !beside).map(|(_, why)| why.as_str()), &thumbs, &pages, ctx);
+        // Print waits while the page range or another setting names no job, and while a preset is being named.
+        let settings_valid = settings_result.is_ok() && d.preset_name.is_none();
+        let looking = still_looking(d, discovering) || d.papers_loading();
+        let not_ready = match &fault {
+            Some((_, why)) => Some(why.clone()),
+            None if d.preset_name.is_some() => Some(tl!("Save or cancel the preset's name first.").to_owned()),
+            None if looking => Some(tl!("Looking for printers…").to_owned()),
+            None => None,
+        };
         let new_fields = body::fields_from_draft(d);
         let damage = settings_result.as_ref().ok().and_then(|settings| self.damage_to_print(id, settings));
-        let sections = body::build(d, &sizes, self.units, d.area.is_some(), body::Alerts { no_printers, damage });
+        let sections = body::build(d, &sizes, self.units, d.area.is_some(), body::Alerts { no_printers, damage, fault });
         let (duplex, grayscale) = (duplex_to_ui(d.duplex), d.grayscale);
 
         let Some(dialog) = self.dialogs.get_mut::<HostedPrint>() else { return };
@@ -322,16 +356,22 @@ impl HaloPdfApp {
         dialog.set_sections(sections);
         dialog.set_sheet(sheet);
         dialog.set_preview_pager(pager);
-        dialog.set_duplex_by_layout(true);
         dialog.set_settings_valid(settings_valid);
+        dialog.set_not_ready(not_ready.map(Label::from));
+        dialog.set_pdf_menu(pdf_menu(settings_valid));
 
-        if ok.is_some() {
-            match self.print_now(ctx) {
-                Ok(PrintStart::Sent) => self.answer_print(Ok(())),
-                // The Save as PDF continuation answers the held OK.
-                Ok(PrintStart::Picking) => {}
-                Err(reason) => self.answer_print(Err(Label::from(reason))),
+        let started = match pdf.as_deref() {
+            // The dialog waits for the answer as it does after a press of Print.
+            Some(action) if settings_valid && dialog.hold_for_app() => {
+                Some(if action == PREVIEW_PDF { self.preview_print(ctx) } else { self.save_print(ctx) })
             }
+            _ => ok.is_some().then(|| self.print_now(ctx)),
+        };
+        match started {
+            Some(Ok(PrintStart::Sent)) => self.answer_print(Ok(())),
+            // The Save as PDF continuation answers the held OK.
+            Some(Ok(PrintStart::Picking)) | None => {}
+            Some(Err(reason)) => self.answer_print(Err(Label::from(reason))),
         }
     }
 
@@ -395,7 +435,19 @@ impl HaloPdfApp {
             }
             "driver.done" => d.show_driver_options = false,
             "driver.reset" => d.driver_choices.clear(),
-            _ => {}
+            "preset.add" => {
+                if let Some(name) = d.preset_name.clone()
+                    && d.save_preset(&name)
+                {
+                    d.preset_name = None;
+                }
+            }
+            "preset.cancel" => d.preset_name = None,
+            other => {
+                if let Some(group) = other.strip_prefix("fold.").and_then(Group::from_id) {
+                    d.toggle_group(group);
+                }
+            }
         }
     }
 

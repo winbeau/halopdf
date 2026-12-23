@@ -1,0 +1,2 @@
+/* Why macOS asks whether HaloPDF may control Microsoft PowerPoint. */
+"NSAppleEventsUsageDescription" = "HaloPDF 会让 Microsoft PowerPoint 把你要转换的演示文稿导出为 PDF，文件不会离开这台 Mac。";

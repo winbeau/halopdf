@@ -37,6 +37,10 @@ pub(crate) enum SampleFace<'a> {
     Face { catalog: &'a Arc<Catalog>, owner: Owner, face: &'a FaceInfo },
     /// A face the host gives, ready as it is (a host row of the picker).
     Font(&'a FontRef),
+    /// The face of an installed family, for its name in a list of names; the interface face until it is loaded.
+    Name { catalog: &'a Arc<Catalog>, face: &'a FaceInfo },
+    /// The interface face, for a name its own face can't draw.
+    Interface,
     /// No face is here to draw with: the sample keeps its band and shows nothing.
     Missing,
 }
@@ -52,6 +56,11 @@ impl SampleFace<'_> {
                 _ => None,
             },
             SampleFace::Font(font) => Some((*font).clone()),
+            SampleFace::Name { catalog, face } => match faces::named(at, catalog, face) {
+                Shown::Ready(font) => Some(font),
+                _ => Some(FontRef::proportional()),
+            },
+            SampleFace::Interface => Some(FontRef::proportional()),
             SampleFace::Missing => None,
         }
     }

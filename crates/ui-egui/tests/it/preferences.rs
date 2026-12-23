@@ -49,15 +49,15 @@ fn preferences_shown(h: &H) -> bool {
 }
 
 fn click(h: &mut H, label: &str) {
-    // Preferences is one scrolling page: bring the row into view first.
+    // A long page scrolls: bring the row into view first.
     h.get_by(|node| !node.is_hidden() && node.role() != egui::accesskit::Role::Label && node.label().as_deref() == Some(label)).scroll_to_me();
     h.run_steps(3);
     h.get_by(|node| !node.is_hidden() && node.role() != egui::accesskit::Role::Label && node.label().as_deref() == Some(label)).click();
     h.run_steps(3);
 }
 
-/// Picks `option` of the choice row `row`: a short choice is a row of segments (a radio group), a long one a
-/// drop-down whose options show once it opens.
+/// Picks `option` of the choice row `row`: a short choice is a row of radio buttons, a long one a drop-down whose
+/// options show once it opens.
 fn choose(h: &mut H, row: &str, option: &str) {
     use egui::accesskit::Role;
     if h.query_by_role_and_label(Role::RadioGroup, row).is_some() {
@@ -88,7 +88,7 @@ fn cases() -> Vec<Case> {
     vec![
         Case {
             name: "default mode",
-            page: "Documents and view",
+            page: "General",
             edit: |h| {
                 // A choice row is a drop-down: its options show once it opens.
                 choose(h, "Default workspace mode", "E-Sign");
@@ -97,7 +97,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             name: "layout and continuous on the active view",
-            page: "Documents and view",
+            page: "View",
             edit: |h| {
                 // A choice row is a drop-down: its options show once it opens.
                 choose(h, "Default page display", "Two-page view");
@@ -110,7 +110,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             name: "units",
-            page: "Documents and view",
+            page: "Language & units",
             edit: |h| {
                 choose(h, "Units", Unit::Millimetres.label());
             },
@@ -118,7 +118,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             name: "tools side and rail side",
-            page: "General & Interface",
+            page: "General",
             edit: |h| {
                 // Each side row is a drop-down of Left and Right.
                 choose(h, "Tools panel side", "Left");
@@ -131,7 +131,7 @@ fn cases() -> Vec<Case> {
         },
         Case {
             name: "animation effects",
-            page: "General & Interface",
+            page: "Appearance",
             edit: |h| {
                 choose(h, "Animation effects", "Off");
             },
@@ -139,19 +139,19 @@ fn cases() -> Vec<Case> {
         },
         Case {
             name: "recent limit truncates",
-            page: "General & Interface",
+            page: "General",
             edit: |h| type_into(h, "Recent files to keep", "2"),
             applied: |a| a.recent_limit == 2 && a.recent.len() == 2,
         },
         Case {
             name: "comment author",
-            page: "Comment",
+            page: "Comments",
             edit: |h| type_into(h, "Name on new comments", "Ada"),
             applied: |a| a.comment_prefs.author == "Ada",
         },
         Case {
             name: "date format",
-            page: "Fill & Sign",
+            page: "Forms & signatures",
             edit: |h| type_into(h, "Pattern", "dd.mm.yyyy"),
             applied: |a| a.session.date_format() == "dd.mm.yyyy",
         },
@@ -162,6 +162,7 @@ fn edited(case: &Case) -> H {
     let mut h = harness();
     h.state_mut().open_preferences();
     h.run_steps(4);
+    crate::support::preferences_page(&mut h, case.page);
     (case.edit)(&mut h);
     h
 }
@@ -171,15 +172,20 @@ fn preference_rows_apply_live_and_survive_closing() {
     for case in cases() {
         let mut h = edited(&case);
         assert!((case.applied)(h.state()), "{} ({}): a row applies immediately", case.name, case.page);
-        click(&mut h, "OK");
+        // A change applies at once, so there is no OK: the window is closed.
+        click(&mut h, "Close");
         h.run_steps(3);
-        assert!(!preferences_shown(&h), "{}: OK closes the window", case.name);
-        assert!((case.applied)(h.state()), "{}: OK keeps the change", case.name);
+        assert!(!preferences_shown(&h), "{}: Close closes the window", case.name);
+        assert!((case.applied)(h.state()), "{}: closing keeps the change", case.name);
 
         let mut h = edited(&case);
         h.key_press(egui::Key::Escape);
         h.run_steps(3);
-        assert!(!preferences_shown(&h), "{}: Escape closes the window", case.name);
+        assert!(preferences_shown(&h), "{}: the first Escape goes back to the categories", case.name);
+        assert!((case.applied)(h.state()), "{}: leaving the page keeps the change", case.name);
+        h.key_press(egui::Key::Escape);
+        h.run_steps(3);
+        assert!(!preferences_shown(&h), "{}: the second Escape closes the window", case.name);
         assert!((case.applied)(h.state()), "{}: Escape keeps the change", case.name);
     }
 }

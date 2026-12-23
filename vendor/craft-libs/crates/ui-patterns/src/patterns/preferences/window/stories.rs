@@ -171,17 +171,24 @@ fn preferences_window_with_error(ui: &mut Ui, data: &mut StoryData) -> StoryOutp
     window(ui, data, state, Demo { refuse: true, ..Demo::default() })
 }
 
-/// The cards layout: one scrolling column of cards, short choices as segments.
+/// The pages as categories.
 #[story(PreferencesWindow<'static>, covers = [], drive = Drive::Never)]
-fn preferences_window_cards(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    laid_out(ui, data, PreferencesState::default(), Demo::default(), PreferencesLayout::Cards)
+fn preferences_window_categories(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
+    laid_out(ui, data, PreferencesState::default(), Demo::default(), PreferencesLayout::Categories)
 }
 
-/// The cards layout under a search: the field shows how many settings match.
+/// One page of the categories, short choices as radio buttons.
 #[story(PreferencesWindow<'static>, covers = [], drive = Drive::Never)]
-fn preferences_window_cards_searching(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
+fn preferences_window_category(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
+    let state = PreferencesState { selected: "general".to_owned(), ..PreferencesState::default() };
+    laid_out(ui, data, state, Demo::default(), PreferencesLayout::Categories)
+}
+
+/// What a search finds among the categories.
+#[story(PreferencesWindow<'static>, covers = [], drive = Drive::Never)]
+fn preferences_window_categories_searching(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let state = PreferencesState { search: "size".to_owned(), ..PreferencesState::default() };
-    laid_out(ui, data, state, Demo::default(), PreferencesLayout::Cards)
+    laid_out(ui, data, state, Demo::default(), PreferencesLayout::Categories)
 }
 
 /// Preferences that apply each edit immediately.
@@ -195,8 +202,11 @@ fn preferences_window_live(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     let mut result = StoryOutput::default();
     if open {
         let state = data.value("live_state", PreferencesState::default());
-        let shown =
-            PreferencesWindow::new(Bind::bound(state)).mode(PreferencesMode::Live).layout(PreferencesLayout::Cards).embedded().show(ui, &mut demo);
+        let shown = PreferencesWindow::new(Bind::bound(state))
+            .mode(PreferencesMode::Live)
+            .layout(PreferencesLayout::Categories)
+            .embedded()
+            .show(ui, &mut demo);
         open = shown.closed.is_none();
         result = shown.into();
     }
