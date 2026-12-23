@@ -67,6 +67,8 @@ pub(super) struct Turning {
     pub from: f32,
     /// How far it is turned, in degrees clockwise on screen.
     pub by: f32,
+    /// How far the handle's stalk starts from the stamp's centre; negative with the handle below the stamp.
+    pub reach: f32,
     /// Let go and applied: it stays drawn so until the page is.
     pub settling: bool,
 }
@@ -211,6 +213,11 @@ impl SignatureDrag {
         if pending {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
         }
+    }
+
+    /// Whether the stamp is being turned by its handle.
+    pub(crate) fn turns(&self, page: usize, index: usize) -> bool {
+        self.turning.is_some_and(|turning| (turning.page, turning.index) == (page, index))
     }
 
     pub fn contains(&self, page: usize, index: usize) -> bool {

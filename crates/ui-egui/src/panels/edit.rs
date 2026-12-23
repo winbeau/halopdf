@@ -267,10 +267,10 @@ fn paint_chip(
             draw.data_fill(&shape, DataColor::new(col.gamma_multiply(0.1)));
             draw.stroke(&shape, StrokeWidth::Thin, DataColor::new(col));
         });
-        let y = if group == StampGroup::Dynamic { chip.center().y - height * 0.1 } else { chip.center().y };
+        let y = if group == StampGroup::Dynamic { chip.center().y - height * 0.15 } else { chip.center().y };
         centred_text(cx, egui::pos2(chip.center().x, y), label, height * 0.28, col);
         if group == StampGroup::Dynamic {
-            centred_text(cx, egui::pos2(chip.center().x, chip.bottom() - height * 0.15), by, height * 0.19, col);
+            centred_text(cx, egui::pos2(chip.center().x, chip.bottom() - height * 0.25), by, height * 0.19, col);
         }
     }
 }

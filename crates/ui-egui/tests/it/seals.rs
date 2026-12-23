@@ -56,7 +56,13 @@ fn harness_with(count: usize, files: Option<Arc<ScriptedFiles>>) -> App {
 
 /// A photo of a round red seal on yellowish paper, darker to the right, with black print beside it.
 fn photo() -> Vec<u8> {
-    let image = image::RgbImage::from_fn(520, 480, |x, y| {
+    photo_at(1)
+}
+
+/// [`photo`] with one of every `step` pixels each way.
+fn photo_at(step: u32) -> Vec<u8> {
+    let image = image::RgbImage::from_fn(520 / step, 480 / step, |x, y| {
+        let (x, y) = (x * step, y * step);
         let (dx, dy) = (f64::from(x) - 250.0, f64::from(y) - 240.0);
         let far = dx.hypot(dy);
         let seal = (170.0..190.0).contains(&far) || far < 40.0 || (dy.abs() < 6.0 && dx.abs() < 120.0);
@@ -202,6 +208,19 @@ fn the_seal_follows_the_pointer() {
     assert!(placed > 140, "stamped in full where it was shown: {placed}");
 }
 
+/// A seal that is small in its photo comes out with gaps in its lines, which the dialog says; a large one gets no such note.
+#[test]
+fn a_small_photo_of_a_seal_is_said_to_be_too_coarse() {
+    for (step, coarse) in [(1, false), (2, true)] {
+        let mut h = harness(1);
+        let ctx = h.ctx.clone();
+        h.state_mut().start_seal(&ctx, "company.png", &photo_at(step));
+        assert!(crate::support::step_until(&mut h, |h| h.query_by_label_contains("Printed size: 42").is_some()), "one of {step} pixels");
+        h.run_steps(3);
+        assert_eq!(h.query_by_label_contains("The seal is small in this picture").is_some(), coarse, "one of {step} pixels");
+    }
+}
+
 /// The print under a seal shows through, unless the seal was told to cover it, which it keeps.
 #[test]
 fn a_seal_covers_only_when_it_is_told_to() {
@@ -250,7 +269,9 @@ fn a_seal_turns_by_its_handle() {
     assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().info.annotations.len(), 1);
     // The handle goes with it, and nearly upright it stops there.
     let knob = h.get_by_role_and_label(egui::accesskit::Role::Button, label).rect().center();
-    assert!((knob - place(30.0)).length() < 4.0, "{knob:?}, not {:?}", place(30.0));
+    let out = knob - spot;
+    let leans = out.x.atan2(-out.y).to_degrees();
+    assert!((leans - 30.0).abs() < 1.5 && (knob - spot).length() > up, "{knob:?} leans {leans} degrees, outside the frame");
     drag_between(&mut h, knob, place(1.5), 8, Default::default(), crate::support::input::Button::Primary);
     h.run_steps(4);
     settle(&mut h);

@@ -33,6 +33,13 @@ fn frame(xf: &PageXform, doc: &Document, page: usize, rect: [f32; 4], shape: &St
     corners.iter().all(|at| at.is_finite()).then_some((corners, on_screen(0.0, 0.0)))
 }
 
+/// How far the upright box around `corners` reaches from its middle in the direction `up`.
+fn to_frame(corners: &[Pos2; 4], up: Vec2) -> f32 {
+    let half = Rect::from_points(corners).size() / 2.0;
+    let along = |half: f32, up: f32| if up.abs() > 1e-4 { half / up.abs() } else { f32::INFINITY };
+    along(half.x, up.x).min(along(half.y, up.y))
+}
+
 /// `by` as the stamp takes it, which leans `leans` degrees clockwise on screen before it is turned.
 fn caught(by: f32, leans: f32, steps: bool) -> f32 {
     let to = leans + by;
@@ -63,15 +70,20 @@ pub(super) fn handle(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageS
     }
     let by = turning.map_or(0.0, |turning| turning.by);
     let corners = corners.map(|at| turned(at, centre, by));
-    let top = corners[0].lerp(corners[1], 0.5);
-    let up = (top - centre).normalized();
+    let up = (corners[0].lerp(corners[1], 0.5) - centre).normalized();
     let up = if up == Vec2::ZERO { vec2(0.0, -1.0) } else { up };
-    // Below the stamp where the page's upper edge leaves no room over it.
-    let (edge, knob) = {
-        let over = top + up * OFF;
-        let under = centre + (centre - top) - up * OFF;
-        if turning.is_none() && over.y < geo.viewport.top() + RADIUS { (centre + (centre - top), under) } else { (top, over) }
-    };
+    // The stalk starts at the frame around the selected stamp, and at the stamp's own edge while it turns. It is on the other
+    // side of the stamp where the page's upper edge leaves no room over it.
+    let reach = turning.map_or_else(
+        || {
+            let reach = to_frame(&corners, up);
+            if centre.y + up.y * (reach + OFF) < geo.viewport.top() + RADIUS { -reach } else { reach }
+        },
+        |turning| turning.reach,
+    );
+    let own = (corners[1] - corners[2]).length() / 2.0;
+    let edge = centre + up * if turning.is_some() { own * reach.signum() } else { reach };
+    let knob = centre + up * (reach + OFF * reach.signum());
     let angle = |at: Pos2| (at - centre).angle().to_degrees();
     let mut press = PressState::IDLE;
     let held = turning.is_some();
@@ -79,7 +91,7 @@ pub(super) fn handle(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageS
 
     if let PressPhase::DragStart { start, .. } = press.phase {
         // From where the button went down: the pointer has moved since.
-        session.signature_drag.turning = Some(Turning { page, index, from: angle(start.origin), by: 0.0, settling: false });
+        session.signature_drag.turning = Some(Turning { page, index, from: angle(start.origin), by: 0.0, reach, settling: false });
     }
     let turning = session.signature_drag.turning.as_mut().filter(|turning| (turning.page, turning.index) == (page, index))?;
     match press.phase {
@@ -203,6 +215,9 @@ mod tests {
         assert_eq!(caught(58.0, 30.0, false), 60.0);
         assert_eq!(caught(20.0, 0.0, true), 15.0);
         assert_eq!(caught(-50.0, 5.0, true), -50.0);
+        let square = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| Pos2::new(x, y));
+        assert_eq!(to_frame(&square, vec2(0.0, -1.0)), 1.0);
+        assert!((to_frame(&square, vec2(1.0, 1.0).normalized()) - 2.0_f32.sqrt()).abs() < 1e-5, "as far as its corner");
         assert_eq!(turned(Pos2::new(1.0, 0.0), Pos2::ZERO, 90.0).round(), Pos2::new(0.0, 1.0), "clockwise on screen");
     }
 }

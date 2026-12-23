@@ -57,7 +57,9 @@ pub(crate) fn show(
         .copied()
         .filter(|id| {
             let (page, index) = bridge::key_of(*id);
-            !(session.signature_drag.contains(page, index) && matches!(&in_flight, Some(AnnotationEdit::Move { ids, .. }) if ids.contains(id)))
+            // A stamp that is being turned has its own outline.
+            !session.signature_drag.turns(page, index)
+                && !(session.signature_drag.contains(page, index) && matches!(&in_flight, Some(AnnotationEdit::Move { ids, .. }) if ids.contains(id)))
         })
         .collect();
     let idle = in_flight.is_none() && session.comments.tool.drawing().is_empty() && !body.pass.is_some_and(|p| p.press.phase.is_press());

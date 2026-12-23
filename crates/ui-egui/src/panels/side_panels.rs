@@ -1641,9 +1641,18 @@ mod tests {
             let titled = crate::i18n::tr(crate::i18n::Lang::from_code("zh-hans").unwrap(), title);
             let pane = h.get_by_role_and_label(Role::TabPanel, titled).rect();
             let body = egui::Rect::from_min_max(pane.min + egui::vec2(0.0, 40.0), pane.max);
-            let texts = h.query_all_by(|node| matches!(node.role(), Role::Label | Role::Button | Role::CheckBox | Role::TextInput | Role::Link));
+            let texts = h.query_all_by(|node| {
+                matches!(node.role(), Role::Label | Role::Button | Role::CheckBox | Role::TextInput | Role::Link | Role::ComboBox | Role::RadioButton)
+            });
             for rect in texts.filter_map(|node| rect_of(&node)).filter(|rect| body.contains(rect.left_center() + egui::vec2(1.0, 0.0))) {
                 assert!(rect.right() <= pane.right() - 19.0, "{title}: {rect:?} is cut off by {pane:?}");
+            }
+            if name == "measure" {
+                let units = h
+                    .query_all_by_role(Role::ComboBox)
+                    .filter(|node| node.value().is_some_and(|unit| ["pt", "in", "mm", "cm"].contains(&unit.as_str())));
+                let widths: Vec<f32> = units.map(|node| node.rect().width()).collect();
+                assert!(widths.iter().any(|width| *width > 50.0), "the unit stays whole: {widths:?}");
             }
         }
     }

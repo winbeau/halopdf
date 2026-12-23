@@ -138,7 +138,7 @@ fn main() -> Result<(), String> {
     h.query_all_by_role_and_label(Role::Tab, tr(lang, "Comment Format")).next().ok_or("no tab for the seal")?.click();
     shots.take(&mut h, "2-seal-selected")?;
     // Turned by its handle, held on the way.
-    let handle = h.query_all_by_label(tr(lang, "Turn the stamp")).next().ok_or("no handle on the seal")?.rect().center();
+    let handle = h.query_all_by_role_and_label(Role::Button, tr(lang, "Turn the stamp")).next().ok_or("no handle on the seal")?.rect().center();
     let up = handle - spot;
     h.hover_at(handle);
     h.run_steps(2);
