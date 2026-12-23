@@ -521,6 +521,8 @@ struct Typing {
     over_rows: bool,
     /// The list was open in the last pass.
     was_open: bool,
+    /// How often the list was opened: each time it starts anew, at the current family, not on the row it was left on.
+    openings: u64,
     hide_classes: bool,
     expanded: Vec<String>,
     rested: Vec<String>,
@@ -889,6 +891,7 @@ impl Component for FontPicker<'_> {
         let open = list.is_open(cx);
         let was_open = std::mem::replace(&mut cx.memory::<Typing>().was_open, open);
         if open {
+            cx.memory::<Typing>().openings += u64::from(!was_open);
             if !was_open && self.names_in_face && draft.is_none() {
                 // Opened by its arrow: typing replaces the name here too.
                 cx.select_all_text();

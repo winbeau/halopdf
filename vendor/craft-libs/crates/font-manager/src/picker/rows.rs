@@ -521,7 +521,7 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
     let mut over_rows = false;
     let mut under_pointer: Option<SlotKey> = None;
     // The field's list keys go to the family list, not to the class column beside it.
-    let families = cx.id.with("families");
+    let families = cx.id.with(("families", cx.memory::<Typing>().openings));
     let overlay = Overlay::dropdown().dismiss(Dismiss::new().focus_left(true)).list(families);
     let faces_at = &*cx;
     let events = ui.show(popup, overlay, |ui, _| {

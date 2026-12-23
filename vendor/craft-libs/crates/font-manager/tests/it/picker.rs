@@ -416,6 +416,11 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
         let mut seen = shown.borrow_mut();
         let picker = FontPicker::new("Font family", Bind::bound(&mut seen.family), &catalog).kind(FontPickerKind::Plain).names_in_face();
         let out = picker.show(ui);
+        match out.preview {
+            Preview::Shows(family) => seen.preview = Some(family),
+            Preview::Ended => seen.preview = None,
+            _ => {}
+        }
         seen.id = Some(out.edit.response.id);
         if let Some(family) = out.picked {
             seen.picks.push((family, out.picked_style));
@@ -442,6 +447,8 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
         fx.settle();
         assert_eq!(value(&fx).as_deref(), Some("Ha"), "typing takes the place of the name");
         assert!(fx.by_label("Hack").is_some() && fx.by_label("Inter").is_none(), "and filters the list");
+        // Also the second time, when the list was left on that very row.
+        assert_eq!(seen.borrow().preview.as_deref(), Some("Hack"), "the match the keys are on now is previewed ({closed_by_arrow})");
         if closed_by_arrow {
             arrow(&mut fx)
         } else {
@@ -449,6 +456,7 @@ fn a_box_with_names_in_their_faces_drops_the_query_with_the_list() {
         }
         fx.settle();
         assert!(fx.by_label("Hack").is_none(), "the list is closed");
+        assert_eq!(seen.borrow().preview, None, "with the preview");
         assert_eq!(value(&fx).as_deref(), Some("Inter"), "the field has the name again");
     }
     assert!(seen.borrow().picks.is_empty(), "nothing was picked");
