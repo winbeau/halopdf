@@ -235,6 +235,8 @@ impl HaloPdfApp {
                 };
                 self.set_theme_preference(next);
             }
+            crate::menus::PREVIOUS_COMMENT => self.step_comment(false),
+            crate::menus::NEXT_COMMENT => self.step_comment(true),
             "tools.expand" => self.expand_all_tools(ctx),
             "tools.collapse" => self.all_tools_full = false,
             "tools.all" => {
@@ -736,8 +738,6 @@ impl HaloPdfApp {
                 }
             }
             "comment.list" => self.choose_right_panel(Some(RightPanel::Comments)),
-            crate::menus::PREVIOUS_COMMENT => self.step_comment(false),
-            crate::menus::NEXT_COMMENT => self.step_comment(true),
             tool if crate::comments::CommentTool::from_command(tool).is_some() => {
                 let Some(tool) = crate::comments::CommentTool::from_command(tool) else { return Some(false) };
                 self.comment_prefs.group_tool[tool.group()] = tool;

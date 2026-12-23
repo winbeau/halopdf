@@ -254,7 +254,7 @@ impl crate::HaloPdfApp {
             (a.page, y, x)
         };
         let mut all: Vec<(&Annotation, (usize, f32, f32))> =
-            info.annotations.iter().filter(|a| !a.is_reply() && !a.grouped).map(|a| (a, place(a))).collect();
+            info.annotations.iter().filter(|a| a.is_comment()).map(|a| (a, place(a))).collect();
         all.sort_by(|(_, a), (_, b)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
         let selected = view.session.comments.primary().and_then(|key| all.iter().position(|(a, _)| (a.page, a.index) == key));
         let page = view.current();

@@ -421,7 +421,7 @@ fn the_tabs_are_all_in_chinese() {
             .collect();
         assert!(shown.iter().any(|name| name == some), "{tab}: {shown:?}");
         for text in shown.into_iter().filter(|text| !FORMATS.contains(&text.as_str())) {
-            let text = text.replace("PDF", "");
+            let text = text.replace("PDF", "").replace("CSV", "");
             assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{tab}: {text:?} is not in Chinese");
         }
     }
@@ -448,7 +448,7 @@ fn the_tabs_are_all_in_chinese() {
         let opened: Vec<String> = rows(&h).into_iter().filter(|name| !closed.contains(name)).collect();
         assert!(!opened.is_empty() && (row.is_empty() || opened.iter().any(|name| name == row)), "{opener}: {opened:?}");
         for text in opened {
-            let text = text.replace("PDF", "");
+            let text = text.replace("PDF", "").replace("CSV", "");
             assert!(!text.contains(|c: char| c.is_ascii_alphabetic()), "{opener}: {text:?} is not in Chinese");
         }
         h.key_press(egui::Key::Escape);
