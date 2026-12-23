@@ -239,7 +239,12 @@ pub(crate) fn pass(app: &mut HaloPdfApp) {
 /// Keep each result, including when input basenames repeat or an earlier run already used the name.
 /// The search is bounded and never falls back to an occupied destination.
 fn write_result(files: &dyn Files, dir: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
-    let taken = |n: &str| files.read(&dir.join(n)).is_ok();
+    // Taken by anything of that name, whether it can be read or not: a file of the user's that can't be would be
+    // replaced, and a link to a file that is gone would have the result written wherever it leads.
+    let taken = |n: &str| {
+        let path = dir.join(n);
+        files.exists(&path) || files.read(&path).is_ok() || std::fs::symlink_metadata(&path).is_ok()
+    };
     let unique = unique_file_name(name, CopyNumbering::Parenthesized, taken);
     if taken(&unique) {
         return Err(crate::i18n::fmt(tl!("No free file name for {name}"), &[("name", name)]));
@@ -415,5 +420,26 @@ mod tests {
         assert_eq!(actions[1].description, "");
         // Saved again without the step, the note is there once.
         assert_eq!(decode(&encode(&actions)), actions);
+    }
+
+    /// A result never takes the name of something in the folder, even of what can't be read.
+    #[cfg(unix)]
+    #[test]
+    fn a_result_goes_beside_a_broken_link_and_an_unreadable_file() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("halopdf-action-result-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink(dir.join("elsewhere/gone.pdf"), dir.join("linked.pdf")).unwrap();
+        std::fs::write(dir.join("closed.pdf"), b"mine").unwrap();
+        std::fs::set_permissions(dir.join("closed.pdf"), std::fs::Permissions::from_mode(0o200)).unwrap();
+        for name in ["linked", "closed"] {
+            write_result(&craft::host::NoPickFiles::default(), &dir, &format!("{name}.pdf"), b"result").unwrap();
+            assert_eq!(std::fs::read(dir.join(format!("{name} (2).pdf"))).ok().as_deref(), Some(&b"result"[..]), "{name}");
+        }
+        assert!(!dir.join("elsewhere/gone.pdf").exists() && dir.join("linked.pdf").is_symlink(), "nothing goes through the link");
+        std::fs::set_permissions(dir.join("closed.pdf"), std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert_eq!(std::fs::read(dir.join("closed.pdf")).unwrap(), b"mine");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
