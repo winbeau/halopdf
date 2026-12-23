@@ -365,14 +365,7 @@ fn sample<'a>(
 
 /// The name `shown` of `family` in the family's own face; in the interface face until that is loaded, and when it hasn't the
 /// letters (a face of symbols, or one named in a script it doesn't draw).
-fn own_name<'a>(
-    at: &impl FacesCx,
-    catalog: &'a Arc<Catalog>,
-    infos: &'a FamilyInfos,
-    family: &str,
-    shown: &str,
-    size: Sample,
-) -> FontSample<'a> {
+fn own_name<'a>(at: &impl FacesCx, catalog: &'a Arc<Catalog>, infos: &'a FamilyInfos, family: &str, shown: &str, size: Sample) -> FontSample<'a> {
     let draws = |info: &&Info| {
         let ready = matches!(faces::named(at, catalog, &info.regular), Shown::Ready(_));
         let face = faces::bytes(at, Owner::Installed, &info.regular).filter(|_| ready);

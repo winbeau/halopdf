@@ -10,6 +10,9 @@
 //! "font list" is the frames from the press that opens the list of the ribbon's font box until it is still, and "in the
 //! list" turns the wheel over it every frame, over the fonts of this machine: here the slowest frame counts, since what a
 //! row shows is made when it first comes into view.
+//!
+//! "new font" is not a frame but the change itself: all twenty rows put in the font of a file, on the document, and
+//! "drawn" that with the page drawn after it, at two pixels a point, as the preview of the font list does it.
 
 use std::time::{Duration, Instant};
 
@@ -49,6 +52,34 @@ fn report(name: &str, mut times: Vec<Duration>) {
     let (median, slow) = (ms(times.len() / 2), ms(times.len() * 19 / 20));
     let slowest = ms(times.len().saturating_sub(1));
     println!("{name:<12} mean {mean:6.2} ms   median {median:6.2} ms   95 % {slow:6.2} ms   slowest {slowest:6.2} ms   ({} frames)", times.len());
+}
+
+/// Gives the twenty rows another font, each time from the start.
+fn font_change(bytes: &[u8]) -> Result<(), String> {
+    use halopdf_engine::{BlockStyle, Edit, FontSource, LetterFonts, RangeStyle};
+    let mut session = Session::new();
+    let id = session.open("font.pdf", None, std::sync::Arc::new(bytes.to_vec()), None).map_err(|e| e.to_string())?;
+    let file = std::sync::Arc::new(halopdf_fonts::INTER_REGULAR.to_vec());
+    let doc = session.get(id).ok_or("the document didn't open")?;
+    let text = doc.text_blocks(0).first().ok_or("the page has no text")?.editor_text.clone();
+    let range = RangeStyle { range: 0..text.len(), fonts: LetterFonts::all(FontSource::File(file)), ..Default::default() };
+    let edit = Edit::EditTextBlock { page: 0, block: 0, text, style: BlockStyle { ranges: vec![range], ..Default::default() } };
+    let mut drawn = Vec::new();
+    for _ in 0..20 {
+        let start = Instant::now();
+        doc.format_preview(0).ok_or("no preview")?.render(std::slice::from_ref(&edit), 2.0)?;
+        drawn.push(start.elapsed());
+    }
+    let mut changed = Vec::new();
+    for _ in 0..20 {
+        let start = Instant::now();
+        session.apply(id, edit.clone()).map_err(|e| e.to_string())?;
+        changed.push(start.elapsed());
+        session.undo(id).map_err(|e| e.to_string())?;
+    }
+    report("new font", changed);
+    report("drawn", drawn);
+    Ok(())
 }
 
 fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
@@ -116,6 +147,7 @@ fn main() -> Result<(), String> {
         }
     }
     let bytes = document()?;
+    font_change(&bytes)?;
     let mut h = Harness::builder().with_size(SIZE).build_eframe(move |cc| {
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
         craft::ui::shell::embed::install(&cc.egui_ctx, spec, &halopdf_ui_egui::fonts::ui_fonts(halopdf_ui_egui::i18n::Lang::EN))
