@@ -125,7 +125,8 @@ impl HaloPdfApp {
     /// Fill the workspace with the expanded All tools view, entering All tools the way the mode
     /// bar does: leaving Read restores its right panel and leaving Edit puts the editing tool down.
     pub(crate) fn expand_all_tools(&mut self, ctx: &egui::Context) {
-        if self.mode != Mode::AllTools {
+        let editing = matches!(self.quick_tool, QuickTool::EditText | QuickTool::AddText);
+        if self.mode != Mode::AllTools || editing {
             self.switch_mode(ctx, Mode::AllTools, true);
         }
         self.all_tools_full = true;

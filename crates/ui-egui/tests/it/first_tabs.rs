@@ -304,10 +304,12 @@ fn every_narrow_tab_keeps_all_its_controls() {
         let cut: Vec<String> = names(&h).into_iter().filter(|name| get(&h, name).rect().right() > 560.0).collect();
         assert!(cut.is_empty(), "{tab}: {cut:?} reach past the window");
         let mut found = names(&h);
-        // A group that has given way altogether is one button that opens it.
+        // A group that has given way altogether is one button with the group's name, which opens it.
         for button in found.clone() {
             let node = get(&h, &button);
-            if node.accesskit_node().role() != Role::Button || wide.contains(&button) && button != "Eraser" && button != "Compare" {
+            let named = h.query_all_by_role_and_label(Role::Group, &button).find(|group| group.rect().contains_rect(node.rect()));
+            let alone = named.is_some_and(|group| names(&h).iter().filter(|name| group.rect().contains(get(&h, name).rect().center())).count() == 1);
+            if node.accesskit_node().role() != Role::Button || !alone {
                 continue;
             }
             node.click();
@@ -316,7 +318,6 @@ fn every_narrow_tab_keeps_all_its_controls() {
             h.key_press(egui::Key::Escape);
             h.run_steps(4);
         }
-        // The gallery's tiles are under More then.
         let lost: Vec<&String> = wide.iter().filter(|name| !found.contains(name)).collect();
         assert!(lost.is_empty(), "{tab}: no longer in the ribbon at 560: {lost:?}");
     }
@@ -363,6 +364,7 @@ fn scrolling_the_pages_does_not_run_the_ribbon() {
     let mut h = harness_at(egui::vec2(1200.0, 700.0));
     for (tab, _) in TABS {
         ribbon_tab(&h, tab).click();
+        h.state_mut().views[0].view.go_to_fraction(0, 0.0);
         h.run_steps(6);
         let at = egui::pos2(600.0, 500.0);
         h.hover_at(at);
@@ -403,9 +405,9 @@ fn the_tabs_are_all_in_chinese() {
         ("插入", "空白页"),
         ("绘图", "橡皮擦"),
         ("布局", "旋转"),
-        ("表单与签名", "自动识别"),
+        ("表单与签名", "自动检测"),
         ("审阅", "比较"),
-        ("转换", "识别文字"),
+        ("转换", "识别文本"),
         ("视图", "适合宽度"),
     ] {
         h.query_all_by_role_and_label(Role::Tab, tab).next().expect("the tab").click();

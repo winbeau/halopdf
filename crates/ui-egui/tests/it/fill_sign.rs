@@ -2610,7 +2610,7 @@ fn scroll_under_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&H
     h.state_mut().views[0].view.go_to_fraction(0, fraction);
     h.run_steps(4);
     let under = what(h);
-    for label in ["Comments", "Edit", "Convert", "E-Sign"] {
+    for label in ["Layout", "Forms & Sign", "Review", "Convert"] {
         let at = mode_tab(h, label).center();
         assert!(under.contains(at), "{under:?} lies under {label} at {at:?}");
     }

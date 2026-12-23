@@ -107,6 +107,7 @@ fn a_selected_picture_brings_its_tab_and_takes_it_along() {
     ribbon_tab(&h, "Layout").click();
     h.run_steps(3);
     h.execute("edit.edit_text");
+    h.state_mut().views[0].view.fit = halopdf_ui_egui::canvas::Fit::Page;
     h.run_steps(4);
     // The page is 200 x 300 points; the picture's middle is 180 down.
     click_page(&mut h, 100.0, 180.0);
@@ -180,6 +181,22 @@ fn a_highlight_leaves_the_tab_in_front() {
     apply(&mut h, Edit::AddAnnotation(NewAnnotation { page: 0, shape, style, contents: String::new(), author: "A".into() }));
     assert!(in_front(&h, "Home"));
     assert_eq!(tabs(&h).last().map(String::as_str), Some("Comment Format"));
+}
+
+/// What fills in a form comes one after another as well: the tab with the marks stays.
+#[test]
+fn a_mark_of_fill_and_sign_leaves_the_tab_in_front() {
+    let mut h = harness(numbered_pages(2));
+    ribbon_tab(&h, "Forms & Sign").click();
+    h.run_steps(3);
+    press(&mut h, "Checkmark");
+    h.state_mut().views[0].view.fit = halopdf_ui_egui::canvas::Fit::Page;
+    h.run_steps(4);
+    for (count, y) in [(1, 60.0), (2, 90.0)] {
+        click_page(&mut h, 100.0, y);
+        assert_eq!(h.state().session.docs()[0].info.annotations.len(), count, "a check mark is on the page");
+        assert!(in_front(&h, "Forms & Sign"));
+    }
 }
 
 /// The fields of a form being prepared: one has its properties, several can be lined up.

@@ -232,7 +232,7 @@ ribbon tab	Review	审阅
 	Same size	相同大小
 
 # Redaction: blacking out, not the ciphertext the shared words say.
-	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and PdfCraft doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是注释，因此无法单独移除，PdfCraft 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图像，也可以用“编辑 PDF”删除该图像。
+	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and HaloPDF doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是注释，因此无法单独移除，HaloPDF 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图像，也可以用“编辑 PDF”删除该图像。
 	Add redaction mark	添加涂黑标记
 	Applied 1 redaction mark. Save to remove the content from the file.	已应用 1 个涂黑标记。保存以从文件中删除内容。
 	Applied {n} redaction marks. Save to remove the content from the file.	已应用 {n} 个涂黑标记。保存以从文件中删除内容。

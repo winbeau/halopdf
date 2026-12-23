@@ -63,13 +63,13 @@ fn clear_shifted_page_comment_state(view: &mut crate::DocView, shifted_from: usi
     }
 }
 
-/// Keeps the pages (or comment) the user acted on selected, where they now are. `annots_before`
-/// is the page's annotations before a delete or a paste of comments (empty for other edits);
-/// `across_pages`, for markup on a text selection across pages, the page that selection ends on.
-/// Whether `edit` puts an object on a page to work on further. Marks on text and pen strokes come one after another, with
-/// the tab of their tool in front.
-fn puts_an_object(edit: &Edit) -> bool {
+/// Whether `edit`, made with `tool` in hand, puts an object on a page to work on further. Marks on text, pen strokes, what
+/// fills in a form and measurements come one after another, with the tab of their tool in front.
+fn puts_an_object(edit: &Edit, tool: crate::QuickTool) -> bool {
     use halopdf_engine::Shape;
+    if matches!(tool, crate::QuickTool::Fill(_) | crate::QuickTool::Measure(_)) {
+        return false;
+    }
     match edit {
         Edit::AddImage { .. } | Edit::AddField { .. } | Edit::AddCustomStamp { .. } | Edit::AddMeasurement(_) => true,
         Edit::AddAnnotation(new) => {
@@ -79,6 +79,9 @@ fn puts_an_object(edit: &Edit) -> bool {
     }
 }
 
+/// Keeps the pages (or comment) the user acted on selected, where they now are. `annots_before`
+/// is the page's annotations before a delete or a paste of comments (empty for other edits);
+/// `across_pages`, for markup on a text selection across pages, the page that selection ends on.
 fn select_after_edit(
     view: &mut crate::DocView,
     edit: &Edit,
@@ -340,7 +343,7 @@ impl HaloPdfApp {
                 if !matches!(edit, Edit::DeleteAnnotation { .. }) {
                     view.session.comments.popups_after_edit(&popups_before, &info.annotations);
                 }
-                self.object_inserted = puts_an_object(&edit) && !self.comment_prefs.pinned;
+                self.object_inserted = puts_an_object(&edit, self.quick_tool) && !self.comment_prefs.pinned;
                 // Keep the pages the user acted on selected, where they now are.
                 select_after_edit(view, &edit, info, &annots_before, self.quick_tool, across_pages);
                 if let (Some((target, ambiguous_before)), Edit::EditPageImage { page, .. }) = (target_arrange_image, &edit) {
