@@ -140,6 +140,7 @@ fn rest() -> Vec<Rest> {
         scene("enhance-scan", Named("enhance-scan")),
         scene("compare-files", Named("compare-files")),
         Rest { name: "comment-props", file: Some(COMMENTS), opens: Named("comment-props"), acts: Vec::new() },
+        Rest { name: "comment-props-colour", file: Some(COMMENTS), opens: Named("comment-props"), acts: vec![Press("Colour")] },
         Rest { name: "comment-props-general", file: Some(COMMENTS), opens: Named("comment-props"), acts: vec![Press("General")] },
         Rest { name: "summarize", file: Some(COMMENTS), opens: Command("comment.summarize"), acts: Vec::new() },
         scene("bookmark-styles", Command("bookmark.from_text_styles")),

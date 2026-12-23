@@ -8482,6 +8482,23 @@ fn cancel_in_the_pages_delete_ask_deletes_nothing() {
     assert_eq!(page_texts(h.state()).len(), 5);
 }
 
+/// The pages delete ask says that the pages can come back, and Undo brings them back.
+#[test]
+fn the_pages_delete_ask_says_that_undo_brings_them_back() {
+    let mut h = pages_panel(5);
+    h.state_mut().views[0].select_pages(&[0]);
+    h.run_steps(2);
+    assert!(h.execute("page.delete"));
+    h.run_steps(3);
+    h.get_by_label("Undo brings them back until the document is closed.");
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Delete").click();
+    h.run_steps(3);
+    assert_eq!(page_texts(h.state()).len(), 4);
+    h.execute("edit.undo");
+    h.run_steps(3);
+    assert_eq!(page_texts(h.state()).len(), 5);
+}
+
 /// Dismissing the pages delete ask (Escape) deletes nothing and drops the ask with it.
 #[test]
 fn dismissing_the_pages_delete_ask_deletes_nothing() {

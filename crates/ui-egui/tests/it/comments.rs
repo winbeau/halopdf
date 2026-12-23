@@ -1599,6 +1599,49 @@ fn comment_properties_change_appearance_and_author() {
     assert_eq!(doc.can_undo(), Some("Change comment properties"), "one undo step");
 }
 
+/// Comment Properties shows each colour in one well, which opens the swatches: a pick goes into the well and closes them,
+/// and "No fill" is there for a fill.
+#[test]
+fn a_colour_in_comment_properties_is_picked_from_its_well() {
+    let mut h = harness(|app| app.set_option(&egui::Context::default(), "quick", "square").unwrap());
+    drag_pt(&mut h, (40.0, 100.0), (140.0, 40.0));
+    open_comment_props(&mut h, 0, 0);
+    h.run_steps(3);
+    let field = |h: &Harness<'static, HaloPdfApp>, key: &str| {
+        let app = h.state();
+        let id = app.comment_props.as_ref().expect("Comment Properties is open").id;
+        app.dialogs.get_by_id::<HostedParamDialog>(id).expect("the hosted dialog is open").fields().color(key)
+    };
+    // The well stands in the dialog, beside the caption of its row.
+    let open_well = |h: &mut Harness<'static, HaloPdfApp>, label: &str| {
+        let dialog = h.get_by_role_and_label(Role::Dialog, "Rectangle Properties");
+        let well = dialog.query_all_by_label(label).max_by(|a, b| a.rect().left().total_cmp(&b.rect().left())).expect("the well").rect();
+        h.hover_at(well.center());
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos: well.center(), button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+        }
+        h.run_steps(4);
+    };
+    assert!(h.query_by_label("Purple").is_none(), "the swatches wait behind the well");
+    open_well(&mut h, "Colour");
+    h.get_by_label("Purple").click();
+    h.run_steps(4);
+    assert_eq!(field(&h, PROP_COLOUR), Some([0.54, 0.25, 0.82]));
+    assert!(h.query_by_label("Purple").is_none(), "a pick closes the swatches");
+    open_well(&mut h, "Fill colour");
+    h.get_by_label("Green").click();
+    h.run_steps(4);
+    assert_eq!(field(&h, PROP_FILL), Some([0.18, 0.62, 0.36]));
+    open_well(&mut h, "Fill colour");
+    h.get_by_label("No fill").click();
+    h.run_steps(4);
+    assert_eq!(field(&h, PROP_FILL), None);
+    accept_props(&mut h);
+    let s = h.state();
+    let props = s.session.get(s.views[0].id).unwrap().comment_props(0, 0).unwrap();
+    assert_eq!((props.color, props.fill), (Some([0.54, 0.25, 0.82]), None));
+}
+
 /// #686: rectangles, ovals, polygons and clouds can be filled, from the quick bar for new ones
 /// and from Properties for existing ones; "No fill" takes it away again.
 #[test]

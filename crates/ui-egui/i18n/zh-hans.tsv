@@ -321,6 +321,7 @@ font	Embedded	已嵌入
 	a file name can be at most {n} bytes	文件名最多 {n} 个字节
 	the full path would be over this system's limit of {n} characters: use a shorter name	完整路径会超过系统的 {n} 个字符上限，请用短一点的名称
 	The new width must be more than zero.	新宽度必须大于零。
+	Undo brings them back until the document is closed.	关闭文档之前，可以用“撤销”找回。
 	Verify to see what the document needs.	点“验证”查看文档还缺什么。
 	Exclude image/OCR text	排除图像和 OCR 文本
 	Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text.	按 PDF 标签排除，没有标签的表格和代码仍会计入。排除图像时，不可见的文本也不计入。
