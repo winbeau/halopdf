@@ -14,7 +14,7 @@ use craft_image_codecs::jp2_probe::{is_jpx, probe_jpx};
 use craft_image_codecs::jpeg_probe::probe_jpeg;
 pub use extract::{ExtractedImage, ImageExport, extract_images, image_file, image_file_within};
 pub use upright_image::jpeg_exif_orientation;
-mod office;
+pub mod office;
 use halopdf_fonts::wrap_with;
 #[cfg(not(target_arch = "wasm32"))]
 pub use office::libreoffice;

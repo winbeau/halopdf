@@ -5,9 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-use super::process::{Run, WorkDir, run_limited};
-use super::{MAX_PDF, office_extension};
-use crate::CreateError;
+use super::process::{Run, WorkDir, read_pdf, run_limited};
+use super::{Family, MAX_PDF, OfficeProblem, PictureMode, Program, family};
 
 /// The program names LibreOffice installs on the `PATH`.
 #[cfg(windows)]
@@ -100,18 +99,31 @@ pub(super) fn file_url(path: &Path) -> String {
     url
 }
 
-/// Convert with the LibreOffice at `program`, giving up after `timeout`.
-pub(super) fn convert_with(program: &Path, name: &str, bytes: &[u8], timeout: Duration) -> Result<Vec<u8>, CreateError> {
-    convert_capped(program, name, bytes, timeout, MAX_PDF)
+/// How LibreOffice stores pictures in the PDF: at their own resolution, as JPEG of high quality, or
+/// without loss. The filter's name depends on the kind of document.
+fn pdf_filter(ext: &str, pictures: PictureMode) -> String {
+    let kind = match family(ext) {
+        Family::Text => "writer",
+        Family::Sheet => "calc",
+        Family::Slides => "impress",
+    };
+    let lossless = pictures == PictureMode::Lossless;
+    format!(
+        r#"pdf:{kind}_pdf_Export:{{"ReduceImageResolution":{{"type":"boolean","value":"false"}},"UseLosslessCompression":{{"type":"boolean","value":"{lossless}"}},"Quality":{{"type":"long","value":"95"}}}}"#
+    )
 }
 
-/// [`convert_with`] with the converted PDF's size limit given: the output folder is watched
-/// while LibreOffice runs, and the finished file is checked again.
-pub(super) fn convert_capped(program: &Path, name: &str, bytes: &[u8], timeout: Duration, max_pdf: u64) -> Result<Vec<u8>, CreateError> {
-    let too_large = || format!("the converted PDF is larger than {} MB", max_pdf / (1024 * 1024));
-    let failed = |why: String| CreateError::Office(format!("{name}: {why}"));
-    let ext = office_extension(name).ok_or_else(|| failed("this isn't a Word, Excel or PowerPoint file".into()))?;
-    let work = WorkDir::new().map_err(|e| failed(format!("couldn't make a temporary folder: {e}")))?;
+/// Convert with the LibreOffice at `program`, giving up after `timeout` or once `stop` says so.
+pub(super) fn convert_with(
+    program: &Path,
+    ext: &'static str,
+    bytes: &[u8],
+    pictures: PictureMode,
+    timeout: Duration,
+    stop: &dyn Fn() -> bool,
+) -> Result<Vec<u8>, OfficeProblem> {
+    let local = |what: &str, e: std::io::Error| OfficeProblem::Local(format!("{what}: {e}"));
+    let work = WorkDir::new().map_err(|e| local("couldn't make a temporary folder", e))?;
     // A fixed input name: the document's own name never reaches LibreOffice's command line.
     let input = work.0.join(format!("document.{ext}"));
     let profile = work.0.join("profile");
@@ -120,12 +132,14 @@ pub(super) fn convert_capped(program: &Path, name: &str, bytes: &[u8], timeout: 
         .and_then(|()| std::fs::create_dir_all(profile.join("user")))
         .and_then(|()| std::fs::write(profile.join("user").join("registrymodifications.xcu"), PROFILE_SETTINGS))
         .and_then(|()| std::fs::create_dir(&out));
-    prepared.map_err(|e| failed(format!("couldn't prepare the conversion: {e}")))?;
+    prepared.map_err(|e| local("couldn't prepare the conversion", e))?;
 
     let mut command = Command::new(program);
     command
         .arg(format!("-env:UserInstallation={}", file_url(&profile)))
-        .args(["--headless", "--invisible", "--nologo", "--norestore", "--nodefault", "--nolockcheck", "--convert-to", "pdf", "--outdir"])
+        .args(["--headless", "--invisible", "--nologo", "--norestore", "--nodefault", "--nolockcheck", "--convert-to"])
+        .arg(pdf_filter(ext, pictures))
+        .arg("--outdir")
         .arg(&out)
         .arg(&input)
         .stdin(Stdio::null())
@@ -137,26 +151,19 @@ pub(super) fn convert_capped(program: &Path, name: &str, bytes: &[u8], timeout: 
         // CREATE_NO_WINDOW: no console window flashes up during the conversion.
         command.creation_flags(0x0800_0000);
     }
-    let status = match run_limited(command, timeout, Some((&out, max_pdf))) {
+    const LIBREOFFICE: Program = Program::LibreOffice;
+    let status = match run_limited(command, timeout, Some((&out, MAX_PDF)), stop) {
         Ok(Run::Exited(status)) => status,
-        Ok(Run::TooLarge) => return Err(failed(format!("{}; LibreOffice was stopped", too_large()))),
-        Ok(Run::TimedOut) => return Err(failed(format!("LibreOffice took longer than {} seconds and was stopped", timeout.as_secs()))),
-        Err(e) => return Err(failed(format!("couldn't start LibreOffice ({}): {e}", program.display()))),
+        Ok(Run::TooLarge) => return Err(OfficeProblem::TooLarge(MAX_PDF >> 20)),
+        Ok(Run::TimedOut) => return Err(OfficeProblem::TimedOut(LIBREOFFICE, timeout.as_secs())),
+        Ok(Run::Stopped) => return Err(OfficeProblem::Cancelled),
+        Err(e) => return Err(OfficeProblem::NotStarted(LIBREOFFICE, format!("{}: {e}", program.display()))),
     };
     let pdf = out.join("document.pdf");
-    let size = match std::fs::metadata(&pdf) {
-        Ok(meta) => meta.len(),
-        Err(_) if !status.success() => return Err(failed(format!("LibreOffice couldn't convert it ({status})"))),
-        Err(_) => return Err(failed("LibreOffice didn't produce a PDF; the file may be damaged or password-protected".into())),
-    };
-    if size > max_pdf {
-        return Err(failed(too_large()));
+    if !pdf.is_file() && !status.success() {
+        return Err(OfficeProblem::Refused(LIBREOFFICE, status.to_string()));
     }
-    let bytes = std::fs::read(&pdf).map_err(|e| failed(format!("couldn't read the converted PDF: {e}")))?;
-    if !bytes.starts_with(b"%PDF-") {
-        return Err(failed("LibreOffice's output isn't a PDF".into()));
-    }
-    Ok(bytes)
+    read_pdf(&pdf, LIBREOFFICE)
 }
 
 #[cfg(test)]
@@ -217,7 +224,7 @@ mod tests {
     #[test]
     fn a_missing_converter_is_an_error_not_a_crash() {
         let missing = std::env::temp_dir().join("halopdf-no-such-soffice").join("soffice");
-        let error = convert_with(&missing, "Report.docx", DOCX_HEAD, Duration::from_secs(5)).unwrap_err();
+        let error = convert_with(&missing, "docx", DOCX_HEAD, PictureMode::Compact, Duration::from_secs(5), &|| false).unwrap_err();
         assert!(error.to_string().contains("couldn't start LibreOffice"), "{error}");
     }
 
@@ -226,7 +233,7 @@ mod tests {
         // This test binary stands in for LibreOffice: it rejects the arguments and exits
         // without writing anything.
         let program = std::env::current_exe().unwrap();
-        let error = convert_with(&program, "Report.docx", DOCX_HEAD, Duration::from_secs(60)).unwrap_err();
+        let error = convert_with(&program, "docx", DOCX_HEAD, PictureMode::Compact, Duration::from_secs(60), &|| false).unwrap_err();
         assert!(error.to_string().contains("LibreOffice"), "{error}");
     }
 
@@ -238,7 +245,7 @@ mod tests {
             return;
         };
         let rtf = b"{\\rtf1\\ansi{\\fonttbl\\f0\\fswiss Helvetica;}\\f0\\pard Hello from HaloPDF.\\par}";
-        let pdf = convert_with(&program, "hello.rtf", rtf, super::super::TIMEOUT).unwrap();
+        let pdf = convert_with(&program, "rtf", rtf, PictureMode::Compact, super::super::TIMEOUT, &|| false).unwrap();
         assert!(pdf.starts_with(b"%PDF-"));
     }
 }

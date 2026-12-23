@@ -6,6 +6,8 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use super::{MAX_PDF, OfficeProblem, Program};
+
 /// A private temporary folder, removed (with everything in it) when dropped.
 pub(super) struct WorkDir(pub(super) PathBuf);
 
@@ -40,6 +42,8 @@ pub(super) enum Run {
     TimedOut,
     /// The watched folder grew past its limit while the command ran.
     TooLarge,
+    /// The caller asked for it to stop.
+    Stopped,
 }
 
 /// The bytes in the files directly inside `dir` (LibreOffice writes its one output there).
@@ -56,11 +60,11 @@ pub(super) fn folder_size(dir: &Path) -> u64 {
 }
 
 /// Run `command` to completion, killing it and every process it started once `timeout`
-/// passes, or once the files in `watch`'s folder add up to more than its limit (so a
+/// passes, once `stop` says so, or once the files in `watch`'s folder add up to more than its limit (so a
 /// document that converts to an enormous PDF can't fill the disk before it is checked).
 /// `soffice` hands the conversion to its own child, `soffice.bin`, which would
 /// otherwise outlive the kill, holding the profile folder and its memory.
-pub(super) fn run_limited(mut command: Command, timeout: Duration, watch: Option<(&Path, u64)>) -> std::io::Result<Run> {
+pub(super) fn run_limited(mut command: Command, timeout: Duration, watch: Option<(&Path, u64)>, stop: &dyn Fn() -> bool) -> std::io::Result<Run> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -82,12 +86,26 @@ pub(super) fn run_limited(mut command: Command, timeout: Duration, watch: Option
             kill_tree(&mut child);
             return Ok(Run::TooLarge);
         }
+        if stop() {
+            kill_tree(&mut child);
+            return Ok(Run::Stopped);
+        }
         if start.elapsed() >= timeout {
             kill_tree(&mut child);
             return Ok(Run::TimedOut);
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// The PDF `program` wrote at `path`.
+pub(super) fn read_pdf(path: &Path, program: Program) -> Result<Vec<u8>, OfficeProblem> {
+    let size = std::fs::metadata(path).map_err(|_| OfficeProblem::NoPdf(program))?.len();
+    if size > MAX_PDF {
+        return Err(OfficeProblem::TooLarge(MAX_PDF >> 20));
+    }
+    let bytes = std::fs::read(path).map_err(|e| OfficeProblem::Local(format!("couldn't read the converted PDF: {e}")))?;
+    if bytes.starts_with(b"%PDF-") { Ok(bytes) } else { Err(OfficeProblem::NoPdf(program)) }
 }
 
 /// Kill `child` and every process it started, then reap it.
@@ -132,11 +150,22 @@ mod tests {
         command.args(["--ignored", "--exact", "office::process::tests::sleeps_for_a_minute", "--nocapture"]);
         command.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
         let started = std::time::Instant::now();
-        assert!(matches!(run_limited(command, Duration::from_millis(500), None), Ok(Run::TimedOut)));
+        assert!(matches!(run_limited(command, Duration::from_millis(500), None, &|| false), Ok(Run::TimedOut)));
         assert!(started.elapsed() < Duration::from_secs(30));
     }
 
-    /// The stand-in for a LibreOffice that never finishes (run only by the test above).
+    #[test]
+    fn a_converter_is_stopped_as_soon_as_it_is_cancelled() {
+        let mut command = std::process::Command::new(std::env::current_exe().unwrap());
+        command.args(["--ignored", "--exact", "office::process::tests::sleeps_for_a_minute", "--nocapture"]);
+        command.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        let started = std::time::Instant::now();
+        let cancelled = || started.elapsed() > Duration::from_millis(300);
+        assert!(matches!(run_limited(command, Duration::from_secs(60), None, &cancelled), Ok(Run::Stopped)));
+        assert!(started.elapsed() < Duration::from_secs(30));
+    }
+
+    /// The stand-in for a LibreOffice that never finishes (run only by the tests above).
     #[test]
     #[ignore]
     fn sleeps_for_a_minute() {
@@ -161,7 +190,7 @@ mod tests {
         let work = WorkDir::new().unwrap();
         let heartbeat = work.0.join("heartbeat");
         let parent = stand_in("office::process::tests::starts_a_child_that_keeps_beating", &heartbeat);
-        assert!(matches!(run_limited(parent, Duration::from_secs(5), None), Ok(Run::TimedOut)));
+        assert!(matches!(run_limited(parent, Duration::from_secs(5), None, &|| false), Ok(Run::TimedOut)));
         let beats = || std::fs::metadata(&heartbeat).map_or(0, |m| m.len());
         // A killed process may take a moment to go.
         std::thread::sleep(Duration::from_millis(300));
@@ -209,7 +238,7 @@ mod tests {
         command.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
         let limit = 256 * 1024;
         let started = std::time::Instant::now();
-        let run = run_limited(command, Duration::from_secs(60), Some((&work.0, limit)));
+        let run = run_limited(command, Duration::from_secs(60), Some((&work.0, limit)), &|| false);
         assert!(matches!(run, Ok(Run::TooLarge)), "stopped for size, not for time");
         assert!(started.elapsed() < Duration::from_secs(30), "stopped long before the timeout");
         // A killed process may take a moment to go; after that nothing is written.

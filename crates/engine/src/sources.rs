@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::page_damage::{check_whole, lost_among};
-use crate::{EditError, SourceProblem};
+use crate::{EditError, SourceProblem, guard, office};
 
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
 pub type CombineSource = (String, Arc<Vec<u8>>, Option<String>);
@@ -16,8 +16,20 @@ pub struct Combined {
     pub renamed_fields: Vec<(String, String)>,
 }
 
-/// Convert the Office document `bytes` named `name` (Word, Excel, PowerPoint, OpenDocument,
-/// RTF) to PDF with an installed LibreOffice, and check the result opens. It runs a separate
+/// Convert an Office document (Word, Excel, PowerPoint, OpenDocument, RTF) to PDF with the program
+/// asked for, and check the result opens. It takes seconds to minutes, so callers keep it off the
+/// frame thread, follow it and may stop it.
+pub fn convert_office(request: &office::Request<'_>, follow: office::Follow<'_>) -> Result<office::Converted, office::OfficeProblem> {
+    let program = office::office_program(request.name, request.engine)?;
+    // The converters read untrusted files: a panic in one must not take the app down.
+    let made = guard(|| office::convert_office(request, follow)).unwrap_or_else(|why| Err(office::OfficeProblem::Refused(program, why)))?;
+    let pdf = Arc::new(made.pdf);
+    open_source(request.name, &pdf).map_err(|_| office::OfficeProblem::NoPdf(made.program))?;
+    Ok(office::Converted { pdf: Arc::unwrap_or_clone(pdf), ..made })
+}
+
+/// Convert the Office document `bytes` named `name` to PDF with an installed LibreOffice, and check
+/// the result opens: for callers that can neither follow a conversion nor stop it. It runs a separate
 /// process for seconds, so callers keep it off the frame thread. Desktop only: on the web it
 /// returns an error.
 pub fn office_to_pdf(name: &str, bytes: &Arc<Vec<u8>>) -> Result<Arc<Vec<u8>>, EditError> {
