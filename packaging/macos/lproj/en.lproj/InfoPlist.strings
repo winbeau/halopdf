@@ -1,0 +1,2 @@
+/* Why macOS asks whether HaloPDF may control Microsoft PowerPoint. */
+"NSAppleEventsUsageDescription" = "HaloPDF asks Microsoft PowerPoint to make PDFs of the presentations you convert. Nothing leaves this Mac.";

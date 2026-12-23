@@ -1,0 +1,426 @@
+//! What pages draw with beside their own content, looked through for what can't be read: pictures,
+//! drawings kept like pictures, masks, patterns and gradients, and the appearances of annotations,
+//! however deep in one another. Pages share these, so each is told once, with the pages it is on.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
+
+use halopdf_cos::{DecodeBudget, Dict, Document, ObjRef, Object};
+
+use crate::page_damage::LostAnnotations;
+
+/// What a part of a page is, as far as the place that names it tells: the object itself can't be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PartKind {
+    /// A picture, or a drawing the page places like one.
+    Picture,
+    /// The transparency mask of a picture or of what is drawn, or the settings that name one.
+    Mask,
+    /// A pattern or gradient that areas are filled with.
+    Fill,
+    /// How a comment or form field looks, or something drawn in it.
+    Appearance,
+    /// The list of what a page or a drawing draws with: pictures, fonts and the rest.
+    Resources,
+}
+
+/// A part that can't be read, so that pages are shown without it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnreadPart {
+    pub kind: PartKind,
+    /// The pages it is missing from, 0-based, in order: those that draw it, or if none is seen to,
+    /// those that could.
+    pub pages: Vec<usize>,
+}
+
+/// An object that can't be read, or that this copy of the document was written without.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Lost {
+    pub(crate) obj: ObjRef,
+    /// This copy holds [`STAND_IN`] for it.
+    pub(crate) left_out: bool,
+}
+
+/// The object a copy for the application's own use has in place of one that can't be read, so that
+/// it still says that something was there. To whoever reads the page, a name in these places is
+/// nothing, as an object that can't be read is.
+const STAND_IN: &[u8] = b"HaloPDFPartLeftOut";
+
+/// Set to true in the catalog of a document that has [`STAND_IN`]s.
+const HAS_STAND_INS: &[u8] = b"HaloPDFPartsLeftOut";
+
+/// Whether `doc` is a copy that was written without some parts ([`mark`]).
+pub(crate) fn marked(doc: &Document) -> bool {
+    doc.root().is_some_and(|root| doc.get(root).as_dict().is_some_and(|catalog| catalog.contains(HAS_STAND_INS)))
+}
+
+/// Puts a stand-in for each of `lost` into `doc`, a copy about to be written anew.
+pub(crate) fn mark(doc: &mut Document, lost: &[Lost]) -> Result<(), halopdf_cos::CosError> {
+    let Some(root) = doc.root().filter(|_| !lost.is_empty()) else { return Ok(()) };
+    for lost in lost {
+        doc.set(lost.obj, Object::Name(STAND_IN.to_vec()));
+    }
+    doc.update_dict(root, |catalog| catalog.set(HAS_STAND_INS.to_vec(), Object::Bool(true)))
+}
+
+/// Takes the stand-ins out of `doc`, for a file of the user's.
+pub(crate) fn unmark(doc: &mut Document) -> Result<(), halopdf_cos::CosError> {
+    let Some(root) = doc.root().filter(|_| marked(doc)) else { return Ok(()) };
+    for lost in Survey::of(doc).lost().into_iter().filter(|lost| lost.left_out) {
+        doc.free(lost.obj);
+    }
+    doc.update_dict(root, |catalog| {
+        catalog.remove(HAS_STAND_INS);
+    })
+}
+
+/// What an object is looked at as, which decides what it needs in turn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum Role {
+    Resources,
+    /// A list of resources, from names to objects of a role.
+    Pictures,
+    Fills,
+    Shadings,
+    States,
+    /// An image or form XObject.
+    Picture,
+    Mask,
+    /// A pattern or shading, or what one is made of.
+    Fill,
+    /// A graphics state parameter dictionary.
+    State,
+    /// An annotation's `/AP`, or an entry of it with so many levels of lists below.
+    Look(u8),
+}
+
+/// The lists of resources that are looked through. Not the fonts: text whose font can't be read
+/// stays, drawn with another font before a save as after it.
+const LISTS: [(&[u8], Role); 4] =
+    [(b"XObject", Role::Pictures), (b"Pattern", Role::Fills), (b"Shading", Role::Shadings), (b"ExtGState", Role::States)];
+
+impl Role {
+    fn kind(self) -> PartKind {
+        match self {
+            Self::Resources | Self::Pictures | Self::Fills | Self::Shadings | Self::States => PartKind::Resources,
+            Self::Picture => PartKind::Picture,
+            Self::Mask | Self::State => PartKind::Mask,
+            Self::Fill => PartKind::Fill,
+            Self::Look(_) => PartKind::Appearance,
+        }
+    }
+
+    /// What `o` in this role needs in turn, and as what.
+    fn needs(self, o: &Object) -> Vec<(Role, &Object)> {
+        let dict = match o {
+            Object::Dict(d) => d,
+            Object::Stream(s) => &s.dict,
+            Object::Array(items) if self == Self::Fill => return items.iter().map(|item| (Self::Fill, item)).collect(),
+            _ => return Vec::new(),
+        };
+        let all = |role| dict.iter().map(|(_, value)| (role, value)).collect();
+        let named = |keys: &[(&[u8], Role)]| keys.iter().filter_map(|(key, role)| Some((*role, dict.get(key)?))).collect();
+        match self {
+            Self::Resources => named(&LISTS),
+            Self::Pictures => all(Self::Picture),
+            Self::Fills | Self::Shadings => all(Self::Fill),
+            Self::States => all(Self::State),
+            Self::Look(levels @ 1..) if matches!(o, Object::Dict(_)) => all(Self::Look(levels - 1)),
+            // `/Mask` may be a list of colours instead, which names nothing.
+            Self::Picture | Self::Mask | Self::Look(_) => {
+                named(&[(b"Resources", Self::Resources), (b"SMask", Self::Mask), (b"Mask", Self::Mask), (b"G", Self::Mask)])
+            }
+            Self::State => named(&[(b"SMask", Self::Mask)]),
+            Self::Fill => named(&[
+                (b"Resources", Self::Resources),
+                (b"Shading", Self::Fill),
+                (b"ExtGState", Self::State),
+                (b"Function", Self::Fill),
+                (b"Functions", Self::Fill),
+                (b"ColorSpace", Self::Fill),
+            ]),
+        }
+    }
+}
+
+type Key = (Role, u32);
+
+/// What was read of an object: which part is lost with it, and what it needs in turn.
+#[derive(Default)]
+struct Node {
+    lost: Option<usize>,
+    next: Vec<Key>,
+}
+
+/// Something in the resources of a page that can't be read in full.
+struct Entry {
+    /// The list and the name the page draws it by; `None` when the list itself can't be read.
+    name: Option<(Role, Vec<u8>)>,
+    /// Which parts are lost with it, by index.
+    parts: Vec<usize>,
+}
+
+/// What can't be read of the pages of a document, their content aside.
+pub(crate) struct Survey<'a> {
+    doc: &'a Document,
+    parts: Vec<(Lost, PartKind)>,
+    by_object: HashMap<u32, usize>,
+    nodes: HashMap<Key, Arc<Node>>,
+    /// Lists of resources that pages share, each looked through once.
+    lists: HashMap<Key, Arc<Vec<Entry>>>,
+    /// The page each was found on, and what is lost through its resources.
+    listed: Vec<(usize, Arc<Vec<Entry>>)>,
+    /// The pages with annotations drawn with a part.
+    annotated: BTreeSet<(usize, usize)>,
+    /// Annotations, and lists of them, that can't be read.
+    unread: Vec<Lost>,
+    pub(crate) annotations: Vec<LostAnnotations>,
+    /// Looking through annotations: what is found first there belongs to them.
+    in_annotation: bool,
+}
+
+/// An object a reference leads to.
+enum Read {
+    Object(Arc<Object>),
+    Lost(Lost),
+}
+
+impl<'a> Survey<'a> {
+    pub(crate) fn of(doc: &'a Document) -> Self {
+        let mut survey = Self {
+            doc,
+            parts: Vec::new(),
+            by_object: HashMap::new(),
+            nodes: HashMap::new(),
+            lists: HashMap::new(),
+            listed: Vec::new(),
+            annotated: BTreeSet::new(),
+            unread: Vec::new(),
+            annotations: Vec::new(),
+            in_annotation: false,
+        };
+        let pages = halopdf_model::pages(doc);
+        for (page, p) in pages.iter().enumerate() {
+            // A page that draws nothing needs nothing to draw with.
+            let draws = || p.dict.get(b"Contents").is_some_and(|contents| draws_something(&doc.resolve(contents)));
+            if let Some(resources) = p.dict.get(b"Resources").filter(|_| draws()) {
+                let found = survey.entries(Role::Resources, resources);
+                if !found.is_empty() {
+                    survey.listed.push((page, found));
+                }
+            }
+        }
+        survey.in_annotation = true;
+        for (page, p) in pages.iter().enumerate() {
+            if let Some(annotations) = p.dict.get(b"Annots") {
+                survey.annotations_of(page, annotations);
+            }
+        }
+        survey
+    }
+
+    /// Everything that can't be read or was left out, whatever page it is on.
+    pub(crate) fn lost(&self) -> Vec<Lost> {
+        self.parts.iter().map(|(lost, _)| *lost).chain(self.unread.iter().copied()).collect()
+    }
+
+    /// Whether this copy was written without some of it.
+    pub(crate) fn any_left_out(&self) -> bool {
+        self.lost().iter().any(|lost| lost.left_out)
+    }
+
+    /// The parts with their pages, those on the first pages first. Decodes the content of pages
+    /// that could draw one, to see which do.
+    pub(crate) fn parts(&self) -> Vec<UnreadPart> {
+        let mut drawn: Vec<BTreeSet<usize>> = vec![BTreeSet::new(); self.parts.len()];
+        let mut could = drawn.clone();
+        let add = |to: &mut Vec<BTreeSet<usize>>, part: usize, page: usize| {
+            if let Some(pages) = to.get_mut(part) {
+                pages.insert(page);
+            }
+        };
+        for &(page, part) in &self.annotated {
+            add(&mut drawn, part, page);
+        }
+        let pages = if self.listed.is_empty() { Vec::new() } else { halopdf_model::pages(self.doc) };
+        for (page, entries) in &self.listed {
+            let names = pages.get(*page).and_then(|p| self.names_drawn(&p.dict));
+            for entry in entries.iter() {
+                // Of a page that can't be read in full, what it draws isn't known.
+                let used = names.as_ref().zip(entry.name.as_ref()).is_none_or(|(names, name)| names.contains(name));
+                for &part in &entry.parts {
+                    add(if used { &mut drawn } else { &mut could }, part, *page);
+                }
+            }
+        }
+        let told = self.parts.iter().zip(drawn.into_iter().zip(could));
+        let mut parts: Vec<UnreadPart> = told
+            .map(|((_, kind), (drawn, could))| UnreadPart { kind: *kind, pages: if drawn.is_empty() { could } else { drawn }.into_iter().collect() })
+            .collect();
+        parts.sort_by_key(|part| part.pages.first().copied());
+        parts
+    }
+
+    /// The names by which the content of `page` draws what its resources list; `None` when the
+    /// content can't be read in full.
+    fn names_drawn(&self, page: &Dict) -> Option<HashSet<(Role, Vec<u8>)>> {
+        let contents = self.doc.resolve(page.get(b"Contents")?);
+        let pieces = match &*contents {
+            Object::Array(pieces) => pieces.iter().map(|piece| self.doc.resolve(piece)).collect(),
+            _ => vec![contents],
+        };
+        let (mut budget, mut data) = (DecodeBudget::page(), Vec::new());
+        for piece in &pieces {
+            let Object::Stream(stream) = &**piece else { return None };
+            let (piece, damaged) = budget.decode_with_damage(self.doc, stream, usize::MAX).ok()?;
+            if damaged || budget.exhausted() {
+                return None;
+            }
+            data.extend_from_slice(&piece);
+            data.push(b'\n');
+        }
+        let names = halopdf_content::ops(&data).filter_map(|op| {
+            let list = match op.op.as_slice() {
+                b"Do" => Role::Pictures,
+                b"sh" => Role::Shadings,
+                b"gs" => Role::States,
+                b"scn" | b"SCN" => Role::Fills,
+                _ => return None,
+            };
+            Some((list, op.operands.last()?.as_name()?.to_vec()))
+        });
+        Some(names.collect())
+    }
+
+    /// What is lost through `resources`, or through one list of them.
+    fn entries(&mut self, role: Role, resources: &Object) -> Arc<Vec<Entry>> {
+        let key = resources.as_ref().map(|r| (role, r.num));
+        if let Some(known) = key.and_then(|key| self.lists.get(&key)) {
+            return known.clone();
+        }
+        let mut found = Vec::new();
+        match self.read(resources) {
+            Read::Lost(lost) => found.push(Entry { name: None, parts: vec![self.part(lost, role)] }),
+            Read::Object(o) if role == Role::Resources => {
+                for (list, value) in role.needs(&o) {
+                    let entries = self.entries(list, value);
+                    found.extend(entries.iter().map(|e| Entry { name: e.name.clone(), parts: e.parts.clone() }));
+                }
+            }
+            Read::Object(o) => {
+                for ((name, _), listed) in o.as_dict().iter().flat_map(|d| d.iter()).zip(role.needs(&o)) {
+                    let parts = self.reached(listed);
+                    if !parts.is_empty() {
+                        found.push(Entry { name: Some((role, name.clone())), parts });
+                    }
+                }
+            }
+        }
+        let found = Arc::new(found);
+        if let Some(key) = key {
+            self.lists.insert(key, found.clone());
+        }
+        found
+    }
+
+    fn annotations_of(&mut self, page: usize, annotations: &Object) {
+        let listed = match self.read(annotations) {
+            Read::Object(listed) => listed,
+            Read::Lost(lost) => {
+                self.unread.push(lost);
+                self.annotations.push(LostAnnotations { page, count: None });
+                return;
+            }
+        };
+        let mut unread = 0usize;
+        for entry in listed.as_array().into_iter().flatten() {
+            match self.read(entry) {
+                Read::Object(annotation) => {
+                    let Some(look) = annotation.as_dict().and_then(|d| d.get(b"AP")) else { continue };
+                    for part in self.reached((Role::Look(2), look)) {
+                        self.annotated.insert((page, part));
+                    }
+                }
+                // Only one that is there and can't be read: entries for deleted ones are common.
+                Read::Lost(lost) => {
+                    self.unread.push(lost);
+                    unread += 1;
+                }
+            }
+        }
+        if unread > 0 {
+            self.annotations.push(LostAnnotations { page, count: Some(unread) });
+        }
+    }
+
+    /// The parts that a value in a role can't be drawn without.
+    fn reached(&mut self, value: (Role, &Object)) -> Vec<usize> {
+        let mut parts = BTreeSet::new();
+        let mut pending = refs(vec![value]);
+        let mut seen: HashSet<Key> = pending.iter().copied().collect();
+        while let Some(key) = pending.pop() {
+            let node = self.node(key);
+            parts.extend(node.lost);
+            pending.extend(node.next.iter().filter(|next| seen.insert(**next)));
+        }
+        parts.into_iter().collect()
+    }
+
+    fn node(&mut self, key: Key) -> Arc<Node> {
+        if let Some(known) = self.nodes.get(&key) {
+            return known.clone();
+        }
+        let (role, num) = key;
+        let node = Arc::new(match self.read(&Object::Ref(ObjRef::new(num, self.doc.generation(num)))) {
+            Read::Lost(lost) => Node { lost: Some(self.part(lost, role)), next: Vec::new() },
+            Read::Object(o) => Node { lost: None, next: refs(role.needs(&o)) },
+        });
+        self.nodes.insert(key, node.clone());
+        node
+    }
+
+    /// The index of `lost` among the parts, found as `role`.
+    fn part(&mut self, lost: Lost, role: Role) -> usize {
+        *self.by_object.entry(lost.obj.num).or_insert_with(|| {
+            let kind = if self.in_annotation { PartKind::Appearance } else { role.kind() };
+            self.parts.push((lost, kind));
+            self.parts.len() - 1
+        })
+    }
+
+    /// Reads what `value` names. Only an object that is there and can't be read is lost: a name for
+    /// one that the file doesn't have is common, and mostly one that no page uses.
+    fn read(&self, value: &Object) -> Read {
+        let mut value = Arc::new(value.clone());
+        let mut last = None;
+        for _ in 0..32 {
+            let Some(r) = Object::as_ref(&value) else { break };
+            last = Some(r);
+            match self.doc.try_get(r.num) {
+                Ok(o) => value = o,
+                Err(_) => return Read::Lost(Lost { obj: r, left_out: false }),
+            }
+        }
+        match last {
+            Some(obj) if matches!(&*value, Object::Name(name) if name.as_slice() == STAND_IN) => Read::Lost(Lost { obj, left_out: true }),
+            _ => Read::Object(value),
+        }
+    }
+}
+
+/// Whether `contents`, the `/Contents` of a page, has any piece.
+fn draws_something(contents: &Object) -> bool {
+    !matches!(contents, Object::Null) && contents.as_array().is_none_or(|pieces| !pieces.is_empty())
+}
+
+/// The objects `values` refer to, those within them included.
+fn refs(values: Vec<(Role, &Object)>) -> Vec<Key> {
+    let (mut found, mut pending) = (Vec::new(), values);
+    while let Some((role, value)) = pending.pop() {
+        match value.as_ref() {
+            Some(r) => found.push((role, r.num)),
+            None => pending.extend(role.needs(value)),
+        }
+    }
+    found
+}

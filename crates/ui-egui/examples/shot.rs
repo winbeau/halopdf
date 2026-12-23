@@ -4,9 +4,11 @@
 //! cargo run -p halopdf-ui-egui --example shot -- out.png [file.pdf] [--size 1440x900] [--scale 2] [--page 3 --panel pages …]
 //! ```
 //! `--run <command>` runs a command after the options (`--run print.dialog`), and `--open <name>` then presses the button of
-//! that accessible name, to show the menu it opens; `--hover <name>` rests the pointer on it, to show its tooltip. Before that `--click <x>,<y>` clicks the first page there (points from
+//! that accessible name, to show the menu it opens; `--hover <name>` rests the pointer on it, or on a sample of a gallery,
+//! to show its tooltip. Before that `--click <x>,<y>` clicks the first page there (points from
 //! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. In the text that is then open,
-//! `--select <words>` selects them and `--press <name>` presses a button (`--select "a word" --press Bold`), as often and in
+//! `--select <words>` selects them and `--press <name>` presses a button, a sample or a row of an open menu
+//! (`--select "a word" --press Bold`), as often and in
 //! the order they are given. In the same order, `--drag <x>,<y>,<x>,<y>` drags from one place of the first page to another,
 //! `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
 //! puts a family among the recent ones. `--pull <x>,<y>,<x>,<y>` drags from one place of the window to another first. `--width N` downscales the image to N pixels wide (README screenshots). Any other
@@ -283,7 +285,8 @@ fn main() -> Result<(), String> {
             editor.selection = Some(craft::text::ui::editor::TextSelection::new(start, start + what.chars().count()));
             editor.focus = true;
         } else {
-            let named = harness.query_all_by_role_and_label(Role::Button, what).next();
+            let named =
+                [Role::Button, Role::RadioButton, Role::MenuItem].into_iter().find_map(|role| harness.query_all_by_role_and_label(role, what).next());
             // A button that fits no line of its own is clicked with the pointer, which a drag before may have left elsewhere.
             let at = named.ok_or_else(|| format!("--press {what}: no such button"))?.rect().center();
             harness.hover_at(at);
@@ -301,7 +304,9 @@ fn main() -> Result<(), String> {
         harness.run_steps(6);
     }
     if let Some(name) = &hover {
-        let at = harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--hover {name}: no such button"))?.rect().center();
+        // A sample of a gallery is a radio button.
+        let button = [Role::Button, Role::RadioButton].into_iter().find_map(|role| harness.query_all_by_role_and_label(role, name).next());
+        let at = button.ok_or_else(|| format!("--hover {name}: no such button"))?.rect().center();
         harness.hover_at(at);
         harness.run_steps(30);
     }

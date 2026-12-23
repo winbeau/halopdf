@@ -16,10 +16,15 @@ use crate::HaloPdfApp;
 mod body;
 mod dialog;
 mod draft;
+mod groups;
+mod presets;
 mod setups;
 mod sheet;
 
 pub use draft::{CUSTOM_SCALE, Handling, IMAGE_DPI, PrintDraft, Which};
+pub use groups::Group;
+pub use presets::Preset;
+pub(crate) use presets::{from_json as presets_from_json, to_json as presets_to_json};
 pub use setups::PrinterSetup;
 pub(crate) use setups::{from_json as setups_from_json, to_json as setups_to_json};
 
@@ -48,6 +53,9 @@ pub type DefaultPaperSource = std::sync::Arc<dyn Fn(&str) -> Option<(String, (f6
 /// Where a printer's supported paper sizes come from: the spooler driver capabilities
 /// unless a test stands in.
 pub type PrinterPapersSource = std::sync::Arc<dyn Fn(&str) -> Vec<spool::Paper> + Send + Sync>;
+
+/// What shows a print-ready PDF in place of the Preview app: a test's stand-in, which gets the file.
+pub type PreviewOpener = std::sync::Arc<dyn Fn(&std::path::Path) -> Result<(), String> + Send + Sync>;
 
 /// What takes a print job in place of the system spooler: a test's stand-in, which gets the
 /// print-ready PDF and the job and answers as the spooler would. Called off the GUI thread.
@@ -114,6 +122,8 @@ pub(crate) struct PrintTasks {
     papers_cache: std::collections::HashMap<String, PaperInfo>,
     /// The last printer list, which the dialog offers at once the next time it opens.
     pub(crate) listed: Vec<craft::print::ui::Printer>,
+    /// The files handed to the Preview app, removed when HaloPDF quits.
+    previews: craft::platform::temp::TempFiles,
     /// Wakes the app when a job reports.
     pub(crate) wake: Wake,
     /// The browser print being drawn, a sheet a frame (`web_print`).
@@ -149,6 +159,7 @@ impl PrintTasks {
                 next_ticket: 0,
                 papers_cache: std::collections::HashMap::new(),
                 listed: Vec::new(),
+                previews: Default::default(),
                 wake,
             }
         }
@@ -156,7 +167,14 @@ impl PrintTasks {
         {
             // A browser has no threads to queue on.
             let _ = jobs;
-            Self { listed: Vec::new(), wake, web_job: None, web_failed: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())), web_last: None }
+            Self {
+                listed: Vec::new(),
+                previews: Default::default(),
+                wake,
+                web_job: None,
+                web_failed: std::sync::Arc::new(std::sync::Mutex::new(Vec::new())),
+                web_last: None,
+            }
         }
     }
 }
@@ -527,7 +545,57 @@ impl HaloPdfApp {
     /// the file is written when the user has chosen where, and that write answers the held OK.
     pub fn print_now(&mut self, ctx: &egui::Context) -> Result<PrintStart, String> {
         let discovering = self.dialogs.get::<HostedPrint>().is_some_and(|p| p.state().discovering());
-        if still_looking(&self.print_draft, discovering) || self.print_draft.papers_loading() {
+        if still_looking(&self.print_draft, discovering) {
+            return Err(tl!("Looking for printers…").to_string());
+        }
+        let Some(printer) = self.print_draft.printer.clone() else { return self.save_print(ctx) };
+        let (id, settings, name, bytes) = self.print_ready(ctx)?;
+        let doc = self.session.get(id).ok_or_else(|| tl!("There is no document to print.").to_string())?;
+        let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
+        #[cfg(target_arch = "wasm32")]
+        if printer == crate::web_print::BROWSER_PRINTER {
+            let sheets = print::layout(&sizes, &settings).map_err(|e| e.to_string())?;
+            let sent = self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect())?;
+            self.print_draft.remember_setup();
+            return Ok(sent);
+        }
+        let mut job = self.print_draft.job(&name);
+        // CUPS is told which way the sheets run (#2713), unless a driver choice already
+        // says; Windows' print ticket already is.
+        if let Ok(sheets) = print::layout(&sizes, &settings) {
+            print::add_cups_orientation(&mut job.options, &sheets);
+        }
+        let sent = self.send_to_printer(printer, bytes, job)?;
+        // What this printer printed with is what it starts with next time (#2001).
+        self.print_draft.remember_setup();
+        Ok(sent)
+    }
+
+    /// Save as PDF, whatever printer is chosen: the destination list's, and the PDF menu's.
+    pub(crate) fn save_print(&mut self, ctx: &egui::Context) -> Result<PrintStart, String> {
+        let (_, _, name, bytes) = self.print_ready(ctx)?;
+        self.save_print_pdf(&name, bytes)
+    }
+
+    /// The PDF menu's Open in Preview: the print-ready PDF in a private temporary file, removed when HaloPDF quits,
+    /// opened in the Preview app.
+    pub(crate) fn preview_print(&mut self, ctx: &egui::Context) -> Result<PrintStart, String> {
+        let (_, _, name, bytes) = self.print_ready(ctx)?;
+        let file = print_file_name(&name);
+        let failed = |e: String| crate::i18n::fmt(tl!("Couldn't open the PDF in Preview: {e}"), &[("e", &e)]);
+        let path = self.print_tasks.previews.create("halopdf-print", &file).map_err(|e| failed(e.to_string()))?;
+        std::fs::write(&path, &bytes).map_err(|e| failed(e.to_string()))?;
+        match &self.preview_opener {
+            Some(open) => open(&path),
+            None => open_in_preview(&path),
+        }
+        .map_err(failed)?;
+        Ok(PrintStart::Sent)
+    }
+
+    /// The document printed with the dialog's settings: its id, the settings, its name and the print-ready PDF.
+    fn print_ready(&mut self, ctx: &egui::Context) -> Result<(halopdf_engine::DocId, print::Settings, String, Vec<u8>), String> {
+        if self.print_draft.papers_loading() {
             return Err(tl!("Looking for printers…").to_string());
         }
         // What's typed in a form field is part of what's printed (#166).
@@ -541,31 +609,7 @@ impl HaloPdfApp {
         let settings = self.print_draft.settings(doc.info.pages.len(), &labels)?;
         let name = doc.name.clone();
         let bytes = self.session.print_pdf(id, &settings).map_err(|e| e.to_string())?;
-        let to_printer = self.print_draft.printer.is_some();
-        let sent = match self.print_draft.printer.clone() {
-            #[cfg(target_arch = "wasm32")]
-            Some(printer) if printer == crate::web_print::BROWSER_PRINTER => {
-                let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
-                let sheets = print::layout(&sizes, &settings).map_err(|e| e.to_string())?;
-                self.print_in_browser(name, bytes, sheets.iter().map(|s| s.size).collect())
-            }
-            Some(printer) => {
-                let mut job = self.print_draft.job(&name);
-                // CUPS is told which way the sheets run (#2713), unless a driver choice already
-                // says; Windows' print ticket already is.
-                let sizes: Vec<(f64, f64)> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
-                if let Ok(sheets) = print::layout(&sizes, &settings) {
-                    print::add_cups_orientation(&mut job.options, &sheets);
-                }
-                self.send_to_printer(printer, bytes, job)
-            }
-            None => self.save_print_pdf(&name, bytes),
-        }?;
-        // What this printer printed with is what it starts with next time (#2001).
-        if to_printer {
-            self.print_draft.remember_setup();
-        }
-        Ok(sent)
+        Ok((id, settings, name, bytes))
     }
 
     /// Spool a job off the UI thread: on Windows every sheet is rendered at the printer's
@@ -678,8 +722,7 @@ impl HaloPdfApp {
     /// answers the dialog's held OK; a cancelled pick gives the OK back with the settings kept.
     #[cfg(not(target_arch = "wasm32"))]
     fn save_print_pdf(&mut self, name: &str, bytes: Vec<u8>) -> Result<PrintStart, String> {
-        let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
-        let request = craft::host::PickRequest::save("print").file_name(format!("{stem} (print).pdf")).filter("PDF", &["pdf"]);
+        let request = craft::host::PickRequest::save("print").file_name(print_file_name(name)).filter("PDF", &["pdf"]);
         self.pick_file(request, None, move |app, _, picked| {
             let answer = match picked {
                 // A picker that can't open refuses the held OK; only a cancel gives it back.
@@ -715,8 +758,7 @@ impl HaloPdfApp {
     /// choose and no file system to write to.
     #[cfg(target_arch = "wasm32")]
     fn save_print_pdf(&mut self, name: &str, bytes: Vec<u8>) -> Result<PrintStart, String> {
-        let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
-        let file = format!("{stem} (print).pdf");
+        let file = print_file_name(name);
         match self.host.files().write(std::path::Path::new(&file), &bytes, craft::host::WriteIntent::SaveAs) {
             Ok(taken_by_host) => {
                 // Only a browser download is announced here; a host page that took the bytes says its own.
@@ -728,6 +770,20 @@ impl HaloPdfApp {
             Err(e) => Err(crate::i18n::fmt(tl!("Couldn't download {name}: {e}"), &[("name", &file), ("e", &e.to_string())])),
         }
     }
+}
+
+/// The name the print-ready PDF of the document `name` is saved under.
+fn print_file_name(name: &str) -> String {
+    let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF");
+    // A document's name can hold what no file name may: one opened from bytes, a web address.
+    let stem: String = stem.chars().map(|c| if matches!(c, '/' | '\\' | ':') || c.is_control() { '-' } else { c }).collect();
+    format!("{stem} (print).pdf")
+}
+
+/// Opens `path` in the Preview app, whatever app opens PDFs otherwise (HaloPDF itself, often).
+fn open_in_preview(path: &std::path::Path) -> Result<(), String> {
+    let done = std::process::Command::new("/usr/bin/open").arg("-a").arg("Preview").arg(path).output().map_err(|e| e.to_string())?;
+    if done.status.success() { Ok(()) } else { Err(String::from_utf8_lossy(&done.stderr).trim().to_owned()) }
 }
 
 /// The longest side, in pixels, of one page's print-preview raster (also kept within the GPU's
@@ -1044,8 +1100,7 @@ mod tests {
     #[test]
     fn redesigned_print_sections_keep_titles_unclipped_and_hide_inactive_inputs() {
         let mut d = PrintDraft::default();
-        let sections =
-            body::build(&d, &[(595.28, 841.89)], crate::units::Unit::Millimetres, false, body::Alerts { no_printers: false, damage: None });
+        let sections = body::build(&d, &[(595.28, 841.89)], crate::units::Unit::Millimetres, false, body::Alerts::default());
         let fields = body::fields_from_draft(&d);
         // Every visible folded header must already match its uppercase painted text so Overline never elides it.
         for s in &sections {

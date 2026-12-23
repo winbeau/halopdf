@@ -8,18 +8,20 @@ use std::hash::Hash;
 
 use craft_behavior::{DisplayOrder, Flow, IconId, Insets, ItemSource, Metrics, NavShape, PartKey, Roving, Selection, SelectionChange, Sense};
 use craft_keymap::{Chord, CommandRef, Key};
+use craft_theme::{Stateful, States};
 use craft_ui::buttons::IconButton;
 use craft_ui::contract::{
     Access, Bind, CollectionEvent, Common, Component, ContextMenuRequest, Cx, DisabledLook, Focus as _, MeasureCx, Name, NoValue, Outcome, Overlay,
-    OverlayUi, Overlays as _, PaintUi, PartsCx, Props as _, Remember as _, Role, SelectMode, SetPosition, ShowCollection as _, WordSetCx as _,
+    OverlayUi, Overlays as _, PaintUi, PartsCx, Props as _, Remember as _, Role, SelectMode, SetPosition, Show as _, ShowCollection as _,
+    Styled as _, WordSetCx as _,
 };
 use craft_ui::display::{Picture, PictureSize};
 use craft_ui::list::{ThumbAspect, ThumbSize};
 use craft_ui::primitives::textures::{Revision, ThumbSource, Thumbnails};
-use craft_ui::primitives::{ContentPainterCx, HAlign, PaintShape, TextRun};
+use craft_ui::primitives::{ContentPainterCx, HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
 use craft_ui::runtime::env::Label;
 use craft_ui::runtime::focus::KeyUse;
-use craft_ui::style::{ComponentStyle, Flags, FocusLook, StyleColor, StyleCx, TypeRole};
+use craft_ui::style::{ComponentStyle, Flags, FocusLook, RuleKind, StyleColor, StyleCx, TypeRole};
 use craft_ui::tile_grid::{CaptionPlace, Tile, TileGrid};
 use egui::{ColorImage, CornerRadius, Rect, Response, Ui, Vec2};
 
@@ -134,8 +136,8 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
         self
     }
 
-    /// One rounded frame on the sunken well surface around the tiles and the buttons, as the old Word-style ribbon drew
-    /// its Styles gallery.
+    /// One rounded frame around the tiles and the buttons, on the surface of the ribbon's card, as Word's Styles gallery:
+    /// the tiles stand evenly in it with no surface of their own, and the buttons fill its end, behind one line.
     pub fn framed(mut self) -> Self {
         self.framed = true;
         self
@@ -189,8 +191,11 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
 
     fn sizes(&self, cx: &MeasureCx<'_, Self>) -> Sizes {
         let words = cx.env.words::<GalleryWords>();
-        let button = cx.face(IconButton::new(IconId::new("more")).label(words.more.clone()));
-        Sizes { tile: cx.face(GalleryTile::blank(self.aspect, self.thumb_size, self.captioned())), button, gap: cx.gap() }
+        let icon = cx.face(IconButton::new(IconId::new("more")).label(words.more.clone()));
+        let tile = cx.face(GalleryTile::blank(self.aspect, self.thumb_size, self.captioned()));
+        // In a frame the buttons are a strip of its end, and the tiles stand as far apart as they stand from the frame.
+        let (button, gap) = if self.framed { (Vec2::new(STEP_WIDTH, icon.y), cx.style.inset) } else { (icon, cx.gap()) };
+        Sizes { tile, button, gap }
     }
 }
 
@@ -273,6 +278,9 @@ impl<'a> GalleryFace<'a> {
 pub enum GalleryMore<'a> {
     /// A grid of every tile.
     Grid,
+    /// Every tile with its item's name under it, this many to a row, as the strip shows its tiles: the current one is
+    /// marked, the others light up under the pointer.
+    Named(u8),
     /// The command that opens the app's own surface.
     Command(CommandRef),
     /// The app's menu body.
@@ -328,6 +336,20 @@ struct GridResult {
     menu: Option<(usize, egui::Pos2)>,
 }
 
+/// What the sheet of names reports: as the grid does, with its response.
+struct SheetOutput {
+    result: GridResult,
+    response: Response,
+}
+
+impl Outcome for SheetOutput {
+    type Value = NoValue;
+
+    fn response(&self) -> &Response {
+        &self.response
+    }
+}
+
 /// The whole list as a grid of the same faces; a click or Enter picks, and a context request is forwarded. The
 /// grid sizes its columns from the room it is given.
 fn grid<K>(ui: &mut Ui, label: &Label, items: &[GalleryItem<'_, K>], current: Option<usize>, aspect: ThumbAspect, size: ThumbSize) -> GridResult {
@@ -356,7 +378,7 @@ fn grid<K>(ui: &mut Ui, label: &Label, items: &[GalleryItem<'_, K>], current: Op
 // ---------------------------------------------------------------------------------------------------------------
 // The tile.
 
-/// The style of a gallery tile: the theme's selection fill and edge while it is the current one.
+/// The style of a gallery tile: a light fill under the pointer, and the accent's edge around it while it is the current one.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
 struct GalleryTileStyle {
@@ -364,14 +386,11 @@ struct GalleryTileStyle {
     metrics: Metrics,
     #[style(focus)]
     focus: FocusLook,
-    /// Between the tile's edge and its picture.
-    pad: f32,
-    /// The selection edge's width.
-    stroke: f32,
-    /// The current tile's fill.
-    fill: StyleColor,
-    /// The current tile's edge.
-    edge: StyleColor,
+    /// The tile's fill, clear at rest.
+    fill: Stateful<StyleColor>,
+    /// The current tile's fill at rest and its edge.
+    current: (StyleColor, StyleColor),
+    radius: CornerRadius,
     /// The ink of the item's name under the picture, in a captioned gallery.
     caption: StyleColor,
     /// Between the picture and the caption.
@@ -442,10 +461,10 @@ impl Component for GalleryTile<'_> {
         GalleryTileStyle {
             metrics: Metrics::new().padding(Insets::new(pad, pad, pad, pad)),
             focus: cx.focus_look(),
-            pad,
-            stroke: cx.tokens.stroke.thin,
-            fill: cx.color(colors.state.selected),
-            edge: cx.color(colors.line.control_edge),
+            fill: cx.state_layer(),
+            current: (cx.color(colors.state.hover), cx.color(colors.accent.solid)),
+            // Concentric with the frame of a framed gallery, whose round is a step larger.
+            radius: corner(cx.tokens.shape.radius.control - cx.tokens.stroke.thin),
             caption: cx.color(colors.text.normal),
             gap: cx.tokens.space.gap.tight,
             thumbs: [cx.tokens.size.thumb.sm, cx.tokens.size.thumb.md, cx.tokens.size.thumb.lg],
@@ -470,11 +489,13 @@ impl Component for GalleryTile<'_> {
         if area.width() <= 0.0 || area.height() <= 0.0 {
             return;
         }
+        let shape = PaintShape::Rect(cx.rect, cx.style.radius);
         if self.selected {
-            let outer = area.expand(cx.style.pad);
-            let draw = ui.draw();
-            draw.fill(&PaintShape::Rect(outer, CornerRadius::ZERO), cx.style.edge);
-            draw.fill(&PaintShape::Rect(outer.shrink(cx.style.stroke), CornerRadius::ZERO), cx.style.fill);
+            ui.draw().fill(&shape, cx.style.current.0);
+        }
+        ui.draw().fill(&shape, cx.resolve(&cx.style.fill));
+        if self.selected {
+            ui.draw().stroke(&shape, StrokeWidth::Thin, cx.style.current.1);
         }
         // A captioned tile keeps the picture's height at the top and shows the name in the rest under it.
         let (area, caption) = match self.caption {
@@ -500,6 +521,225 @@ impl Component for GalleryTile<'_> {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// The sheet of every tile with its name.
+
+/// The style of the sheet of [`GalleryMore::Named`]: the gap between its tiles.
+#[derive(Clone, Debug, PartialEq, ComponentStyle)]
+#[non_exhaustive]
+struct SheetStyle {
+    #[style(metrics)]
+    metrics: Metrics,
+    #[style(focus)]
+    focus: FocusLook,
+}
+
+/// Every tile of a gallery with its name under it, in columns as wide as the longest name.
+#[derive(craft_ui::contract::Component)]
+#[component(unregistered)]
+struct Sheet<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
+    #[common]
+    common: Common,
+    items: &'a [GalleryItem<'a, K>],
+    current: Option<usize>,
+    columns: usize,
+    aspect: ThumbAspect,
+    thumb_size: ThumbSize,
+    /// Each tile's rect.
+    laid: Vec<Rect>,
+    picked: Option<usize>,
+}
+
+impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Sheet<'a, K> {
+    fn new(
+        label: Label,
+        items: &'a [GalleryItem<'a, K>],
+        current: Option<usize>,
+        columns: usize,
+        (aspect, thumb_size): (ThumbAspect, ThumbSize),
+    ) -> Self {
+        Sheet { common: Common::new(), items, current, columns, aspect, thumb_size, laid: Vec::new(), picked: None }.label(label)
+    }
+
+    /// The size of every tile: the widest name's and the picture's.
+    fn tile(&self, cx: &MeasureCx<'_, Self>) -> Vec2 {
+        let least = cx.face(GalleryTile::blank(self.aspect, self.thumb_size, true));
+        let bare = cx.face(blank_picture(self.aspect, self.thumb_size));
+        let name = |item: &GalleryItem<'_, K>| cx.layout(&TextRun::new(item.label.as_str()).role(CAPTION)).size().x.ceil();
+        let widest = self.items.iter().map(name).fold(bare.x, f32::max);
+        Vec2::new(least.x - bare.x + widest, least.y)
+    }
+}
+
+impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Sheet<'_, K> {
+    const ROLE: Role = Role::RADIO_GROUP;
+    const OVERLAYS: bool = false;
+    const SHOWS_LABEL: bool = false;
+    type Style = SheetStyle;
+    type Output = SheetOutput;
+
+    fn style(cx: &StyleCx<'_>, _: SheetStyleKey<K>) -> SheetStyle {
+        SheetStyle { metrics: Metrics::new().gap(cx.tokens.space.gap.tight), focus: cx.focus_look() }
+    }
+
+    fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
+        let (tile, gap) = (self.tile(cx), cx.gap());
+        let columns = self.columns.min(self.items.len()).max(1);
+        let along = |count: usize, side: f32| count as f32 * side + count.saturating_sub(1) as f32 * gap;
+        Vec2::new(along(columns, tile.x), along(self.items.len().div_ceil(self.columns), tile.y))
+    }
+
+    fn sense(&self) -> Sense {
+        Sense::HOVER
+    }
+
+    fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
+        let step = self.tile(cx) + Vec2::splat(cx.gap());
+        let flow = Flow::new(rect, cx.flow.is_rtl());
+        self.laid.clear();
+        for at in 0..self.items.len() {
+            let (row, column) = (at / self.columns, at % self.columns);
+            let across = flow.span(column as f32 * step.x, step.x - cx.gap());
+            let top = rect.top() + row as f32 * step.y;
+            let cell = Rect::from_x_y_ranges(across.x_range(), top..=top + step.y - cx.gap());
+            self.laid.push(cell);
+            let part = cx.part(TILE.at(at as u64), cell).sense(Sense::CLICK | Sense::FOCUS).focusable();
+            if self.current == Some(at) {
+                part.default_stop();
+            }
+        }
+        cx.roving(Roving::new(NavShape::wrapped_grid(self.columns)));
+    }
+
+    fn update(&mut self, cx: &mut Cx<'_, Self>) {
+        self.picked = (0..self.items.len()).find(|at| cx.part_activated(TILE.at(*at as u64)).is_some());
+    }
+
+    fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {
+        for (at, item) in self.items.iter().enumerate() {
+            let node = access.node(TILE.at(at as u64), Role::RADIO_BUTTON);
+            node.name = Name::Text(item.label.as_str().to_owned());
+            node.position = Some(SetPosition::new(at).of(self.items.len()));
+            if self.current == Some(at) {
+                node.flags |= Flags::CHECKED;
+            }
+        }
+    }
+
+    fn paint(&mut self, ui: &mut PaintUi<'_>, _: &Cx<'_, Self>) {
+        for (at, item) in self.items.iter().enumerate() {
+            let picture = item.face.picture(self.aspect, self.thumb_size);
+            let tile = GalleryTile::of(picture, self.current == Some(at), self.aspect, self.thumb_size, Some(item.label.clone()));
+            ui.face(TILE.at(at as u64), tile);
+        }
+    }
+
+    fn finish(self, cx: Cx<'_, Self>) -> SheetOutput {
+        let asked = cx.context_part().filter(|part| part.key == TILE).and_then(|part| usize::try_from(part.index?).ok());
+        let menu = asked.and_then(|at| Some((at, self.laid.get(at)?.left_bottom())));
+        SheetOutput { result: GridResult { picked: self.picked, menu }, response: cx.response.clone() }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The buttons of a framed gallery.
+
+/// The width of a framed gallery's strip of buttons and the side of their marks, in points: Word's.
+const STEP_WIDTH: f32 = 20.0;
+const STEP_MARK: f32 = 12.0;
+
+/// The room of the buttons in `column`, the end of a frame whose edge is `edge` wide: inside that edge at the top, the
+/// bottom and the end, and clear of the line before them.
+fn framed_strip(column: Rect, edge: f32, rtl: bool) -> Rect {
+    let strip = column.shrink2(Vec2::new(0.0, edge));
+    let (start, end) = if rtl { (edge, edge / 2.0) } else { (edge / 2.0, edge) };
+    Rect::from_x_y_ranges(strip.left() + start..=strip.right() - end, strip.y_range())
+}
+
+/// A round corner of `radius` points.
+fn corner(radius: f32) -> CornerRadius {
+    CornerRadius::same(radius.round().clamp(0.0, 255.0) as u8)
+}
+
+/// The style of a button at the end of a framed gallery.
+#[derive(Clone, Debug, PartialEq, ComponentStyle)]
+#[non_exhaustive]
+struct StepButtonStyle {
+    #[style(metrics)]
+    metrics: Metrics,
+    #[style(focus)]
+    focus: FocusLook,
+    fill: Stateful<StyleColor>,
+    ink: Stateful<StyleColor>,
+}
+
+/// The face of a button at the end of a framed gallery: a mark, on a fill only under the pointer that fills the
+/// button's part of the frame and follows the frame's corners.
+#[derive(craft_ui::contract::Component)]
+#[component(unregistered)]
+struct StepButton {
+    #[common]
+    common: Common,
+    icon: &'static str,
+    /// Whether a line runs over the mark: the button opens all of the gallery, where a plain arrow steps a row.
+    line: bool,
+    corners: CornerRadius,
+}
+
+impl StepButton {
+    fn new(icon: &'static str, corners: CornerRadius) -> Self {
+        StepButton { common: Common::new(), icon, line: false, corners }
+    }
+
+    fn lined(mut self) -> Self {
+        self.line = true;
+        self
+    }
+}
+
+impl Component for StepButton {
+    const DISABLED: DisabledLook = DisabledLook::States;
+    const ROLE: Role = Role::BUTTON;
+    const PARTS: bool = false;
+    const OVERLAYS: bool = false;
+    const SHOWS_LABEL: bool = false;
+    type Style = StepButtonStyle;
+    type Output = Response;
+
+    fn style(cx: &StyleCx<'_>, _: StepButtonStyleKey) -> StepButtonStyle {
+        let text = &cx.tokens.color.text;
+        let (muted, normal) = (cx.color(text.muted), cx.color(text.normal));
+        // A step there is no more of fades well below the ones that act.
+        let off = cx.color(cx.tokens.color.line.control_edge);
+        StepButtonStyle {
+            metrics: Metrics::new(),
+            focus: cx.focus_look(),
+            fill: cx.state_layer(),
+            ink: Stateful::new(muted).off(States::new(muted, normal, normal, off)),
+        }
+    }
+
+    fn measure(&mut self, _: &MeasureCx<'_, Self>) -> Vec2 {
+        Vec2::splat(STEP_MARK)
+    }
+
+    fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
+        let (draw, ink) = (ui.draw(), cx.resolve(&cx.style.ink));
+        draw.fill(&PaintShape::Rect(cx.rect, self.corners), cx.resolve(&cx.style.fill));
+        let mut middle = cx.rect.center();
+        if self.line {
+            let over = Rect::from_center_size(middle - Vec2::new(0.0, STEP_MARK / 3.0), Vec2::new(STEP_MARK * 0.6, 1.0));
+            draw.fill(&PaintShape::Rect(over, CornerRadius::ZERO), ink);
+            middle.y += STEP_MARK / 8.0;
+        }
+        draw.icon(Rect::from_center_size(middle, Vec2::splat(STEP_MARK)), &IconSpec::svg(IconId::new(self.icon)).color(ink));
+    }
+
+    fn finish(self, cx: Cx<'_, Self>) -> Response {
+        cx.response.clone()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // The gallery's component.
 
 /// The style of the gallery: the gap between its tiles.
@@ -510,11 +750,10 @@ pub struct GalleryStyle {
     metrics: Metrics,
     /// A framed gallery's fill, edge and corner radius.
     frame: (StyleColor, StyleColor, f32),
-    /// The room inside a frame.
+    /// The width of the frame's edge.
+    edge: f32,
+    /// The room between a frame and its tiles, and between those.
     inset: f32,
-    /// The stepper buttons column's track fill and divider.
-    track: StyleColor,
-    divider: StyleColor,
 }
 
 /// The sizes the gallery's faces measure.
@@ -533,10 +772,9 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
         let colors = &cx.tokens.color;
         GalleryStyle {
             metrics: Metrics::new().gap(cx.tokens.space.gap.inline),
-            frame: (cx.color(colors.surface.sunken), cx.color(colors.line.control_edge), cx.tokens.shape.radius.control),
-            inset: cx.tokens.space.gap.inline,
-            track: cx.color(colors.surface.panel),
-            divider: cx.color(colors.line.divider),
+            frame: (cx.color(colors.surface.raised), cx.color(colors.line.control_edge), cx.tokens.shape.radius.control + cx.tokens.stroke.thin),
+            edge: cx.tokens.stroke.thin,
+            inset: cx.tokens.space.gap.tight + cx.tokens.stroke.thin,
         }
     }
 
@@ -551,13 +789,14 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
         let level = cx.env.get::<GroupLevel>();
         let slots = self.visible(level) as f32;
         let tiles = slots * sizes.tile.x + (slots - 1.0).max(0.0) * sizes.gap;
-        let inner = if self.buttons(level) {
-            Vec2::new(tiles + sizes.gap + sizes.button.x, sizes.tile.y.max(3.0 * sizes.button.y))
-        } else {
-            Vec2::new(tiles, sizes.tile.y)
-        };
-        // The frame takes room at the sides only: the tiles and buttons already keep their own room above and below.
-        inner + Vec2::new(2.0 * self.inset(cx.style), 0.0)
+        // A frame keeps its inset around the tiles; the buttons stand against its edge.
+        let inset = self.inset(cx.style);
+        let tiles = Vec2::new(tiles + 2.0 * inset, sizes.tile.y + 2.0 * inset);
+        if !self.buttons(level) {
+            return tiles;
+        }
+        let before = if self.framed { 0.0 } else { sizes.gap };
+        Vec2::new(tiles.x + before + sizes.button.x, tiles.y.max(3.0 * sizes.button.y))
     }
 
     fn sense(&self) -> Sense {
@@ -572,15 +811,17 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
         let level = cx.env.get::<GroupLevel>();
         let shown = self.visible(level).min(self.items.len());
         let buttons = self.buttons(level);
-        let rect = rect.shrink2(Vec2::new(self.inset(cx.style), 0.0));
+        let inset = self.inset(cx.style);
         let (column, rest) = Flow::new(rect, cx.flow.is_rtl()).take_end(if buttons { sizes.button.x } else { 0.0 });
         self.column = if buttons { column } else { Rect::NOTHING };
         self.laid.clear();
         for at in 0..shown {
-            let cell = rest.span(at as f32 * (sizes.tile.x + sizes.gap), sizes.tile.x);
+            let cell = rest.span(inset + at as f32 * (sizes.tile.x + sizes.gap), sizes.tile.x).shrink2(Vec2::new(0.0, inset));
             self.laid.push(cell);
             cx.part(TILE.at(at as u64), cell).sense(Sense::CLICK | Sense::FOCUS).focusable();
         }
+        // The buttons of a framed gallery fill its end inside the frame's edge.
+        let column = if self.framed { framed_strip(column, cx.style.edge, cx.flow.is_rtl()) } else { column };
         let height = column.height() / 3.0;
         let cell = |at: usize| Rect::from_min_size(column.min + Vec2::new(0.0, at as f32 * height), Vec2::new(column.width(), height));
         for (at, key) in [UP, DOWN, MORE].into_iter().enumerate().filter(|_| buttons) {
@@ -642,6 +883,7 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
                 (**body)(ui);
                 GridResult::default()
             }
+            GalleryMore::Named(columns) => Sheet::new(name.clone(), items, current, usize::from((*columns).max(1)), (aspect, size)).show(ui).result,
             _ => grid(ui, &name, items, current, aspect, size),
         });
         let Some(result) = shown else { return };
@@ -690,10 +932,15 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
         let current = self.current_at();
         if self.framed {
             let (fill, edge, radius) = cx.style.frame;
-            let shape = PaintShape::Rect(cx.rect, CornerRadius::same(radius.round().clamp(0.0, 255.0) as u8));
+            let shape = PaintShape::Rect(cx.rect, corner(radius));
             let draw = ui.draw();
             draw.fill(&shape, fill);
-            draw.stroke(&shape, craft_ui::primitives::StrokeWidth::Thin, edge);
+            draw.stroke(&shape, StrokeWidth::Thin, edge);
+            if self.column.is_positive() {
+                let column = self.column.shrink2(Vec2::new(0.0, cx.style.edge));
+                let x = if cx.flow.is_rtl() { column.right() } else { column.left() };
+                draw.rule(RuleKind::Divider, egui::pos2(x, column.top()), egui::pos2(x, column.bottom()));
+            }
         }
         for at in 0..visible.min(len) {
             if let Some(item) = self.items.get(start + at) {
@@ -711,17 +958,17 @@ impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Gallery<'_, K> 
         if !self.buttons(level) {
             return;
         }
-        if self.framed && self.column.is_positive() {
-            let draw = ui.draw();
-            let radius = cx.style.frame.2.round().clamp(0.0, 255.0) as u8;
-            let track_shape = PaintShape::Rect(self.column, CornerRadius::same(radius));
-            draw.fill(&track_shape, cx.style.track);
-            draw.stroke(&track_shape, craft_ui::primitives::StrokeWidth::Thin, cx.style.divider);
-            let height = self.column.height() / 3.0;
-            let y1 = self.column.min.y + height;
-            let y2 = self.column.min.y + 2.0 * height;
-            draw.rule(craft_ui::style::RuleKind::Divider, egui::pos2(self.column.left(), y1), egui::pos2(self.column.right(), y1));
-            draw.rule(craft_ui::style::RuleKind::Divider, egui::pos2(self.column.left(), y2), egui::pos2(self.column.right(), y2));
+        if self.framed {
+            // The first and the last button follow the frame's corners at its end, inside its edge.
+            let round = corner(cx.style.frame.2 - cx.style.edge);
+            let at_end = |top: bool| {
+                let (up, down) = if top { (round.ne, 0) } else { (0, round.se) };
+                if cx.flow.is_rtl() { CornerRadius { nw: up, sw: down, ne: 0, se: 0 } } else { CornerRadius { ne: up, se: down, nw: 0, sw: 0 } }
+            };
+            ui.face(UP, StepButton::new("chevron_up", at_end(true)).label(words.up.clone()).enabled(start > 0));
+            ui.face(DOWN, StepButton::new("chevron_down", CornerRadius::ZERO).label(words.down.clone()).enabled(start < last));
+            ui.face(MORE, StepButton::new("chevron_down", at_end(false)).lined().label(words.more.clone()));
+            return;
         }
         ui.face(UP, IconButton::new(IconId::new("chevron_up")).label(words.up.clone()).enabled(start > 0));
         ui.face(DOWN, IconButton::new(IconId::new("chevron_down")).label(words.down.clone()).enabled(start < last));

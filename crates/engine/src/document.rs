@@ -52,6 +52,8 @@ pub struct Document {
     /// The file, as opened, holds JavaScript HaloPDF doesn't run (its own form calculations and
     /// formats aside): the user is told. The scripts are kept as they are.
     pub unrun_scripts: bool,
+    /// What the file's updates had deleted or replaced can't all be told: some of it may show again.
+    pub(crate) deleted_may_show: bool,
     /// The user agreed to files without the pages that are missing from this document
     /// ([`crate::Session::accept_missing_pages`]).
     pub(crate) missing_accepted: bool,
@@ -744,6 +746,16 @@ impl Document {
     /// Comment properties of the comment at `(page, index)` (Comment Properties dialog).
     pub fn comment_props(&self, page: usize, index: usize) -> Option<halopdf_annot::Props> {
         self.editor.as_ref().and_then(|e| halopdf_annot::props(&e.cos, page, index))
+    }
+
+    /// The size and angle the stamp at `(page, index)` is drawn with; `None` for another kind of comment.
+    pub fn stamp_shape(&self, page: usize, index: usize) -> Option<halopdf_annot::StampShape> {
+        self.editor.as_ref().and_then(|e| halopdf_annot::stamp_shape(&e.cos, page, index))
+    }
+
+    /// Whether the comment at `(page, index)` is a stamp made of a picture, such as a seal.
+    pub fn is_picture_stamp(&self, page: usize, index: usize) -> bool {
+        self.editor.as_ref().is_some_and(|e| halopdf_annot::is_picture_stamp(&e.cos, page, index))
     }
 
     /// A form field's Appearance-tab look (borders, colours, font).

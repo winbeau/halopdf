@@ -605,6 +605,12 @@ pub fn has_unrun_scripts(doc: &Document) -> bool {
     })
 }
 
+/// How many fields have a value that only a script of the document works out: a calculation that is
+/// none of those done here. Nothing brings such a field up to date when others are changed.
+pub fn uncalculated_fields(doc: &Document) -> usize {
+    fields(doc).iter().filter(|f| f.actions.unsupported.contains(&"calculate")).count()
+}
+
 /// The script of a JavaScript action (`/S /JavaScript`); `None` for any other action.
 fn javascript(doc: &Document, action: &Object, budget: &mut halopdf_cos::DecodeBudget) -> Option<String> {
     let a = doc.resolve(action);

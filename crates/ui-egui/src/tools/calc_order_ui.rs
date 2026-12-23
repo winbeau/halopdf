@@ -18,10 +18,9 @@ use craft::behavior::kurbo::{CubicBez, ParamCurve as _, Point};
 use craft::behavior::selection::Selection;
 use craft::behavior::{EditEvent, IconId, Input, Metrics, ReorderKeys, SelectionChange};
 use craft::theme::variant::Tone as Status;
-use craft::ui::buttons::IconButton;
 use craft::ui::choice::Checkbox;
 use craft::ui::contract::{
-    Access, Bind, CollectionEvent, Common, Component, Cx, MeasureCx, Outcome as _, PaintUi, Props as _, ReorderRule, Role, SelectMode, Show as _,
+    Access, Bind, CollectionEvent, Common, Component, Cx, MeasureCx, PaintUi, Props as _, ReorderRule, Role, SelectMode, Show as _,
     ShowCollection as _, ShowContainer as _,
 };
 use craft::ui::display::{Badge, Shade, Text};
@@ -40,7 +39,7 @@ use crate::canvas::PageXform;
 use crate::{HaloPdfApp, LeftPanel};
 
 /// The command the panel's Back button runs: it returns to Prepare a form.
-const BACK: &str = "form.calculation_order.back";
+pub(crate) const BACK: &str = "form.calculation_order.back";
 /// Links kept at most: a formula reading a group reads every field under it.
 const MAX_LINKS: usize = 20_000;
 /// Names a sentence lists before it stops with "…".
@@ -580,15 +579,6 @@ fn order_row<'a>(k: usize, count: usize, f: &CalculatedField, row: &Row, editabl
         }
     }
     r
-}
-
-/// The panel's title row: Back to Prepare a form. Returns the command to run when it was pressed.
-pub(crate) fn header(ui: &mut egui::Ui) -> Option<&'static str> {
-    // A command-bound button fires its command itself; the return also lets the caller run it.
-    let button = IconButton::command(IconSpec::svg(IconId::new("chevron_left")), BACK)
-        .label(crate::commands::control_label("form.calculation_order.back"))
-        .show(ui);
-    button.response().clicked().then_some(BACK)
 }
 
 /// The Calculation order page's body: the notices, the order and the links switch.

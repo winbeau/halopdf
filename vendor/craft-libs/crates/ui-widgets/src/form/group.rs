@@ -40,6 +40,14 @@ impl FieldGroup {
         self
     }
 
+    /// The fields keep to the label column of the group around this one, so the controls of both line up; for the
+    /// groups of a dialog whose options stand on several cards. A group with no group around it is as wide as ever.
+    #[must_use]
+    pub fn joined(mut self) -> Self {
+        self.props = self.props.label_column(false);
+        self
+    }
+
     /// The spacing between the fields: `Gap::Row` by default, `Gap::Tight` for a dense panel's channel rows.
     #[must_use]
     pub fn gap(mut self, gap: Gap) -> Self {

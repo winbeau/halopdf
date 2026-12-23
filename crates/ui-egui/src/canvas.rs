@@ -389,6 +389,8 @@ pub struct PageSession {
     pub image_selection: Option<crate::edit_text_ui::ImageSelection>,
     /// Tells each picture preview cut for a gesture from the one before it under the same name.
     pub(crate) image_serials: craft::ui::primitives::Serials,
+    /// What the selected picture lines up with while it is dragged.
+    pub(crate) picture_guides: crate::edit_text_ui::PictureGuides,
     /// Select tool: the picture clicked, to copy in its original format.
     pub picked_image: Option<crate::image_pick::PickedImage>,
     /// A click (page, user-space point, document generation) whose picture is still being looked for.
@@ -488,6 +490,7 @@ impl PageSession {
             objects: Default::default(),
             image_selection: None,
             image_serials: Default::default(),
+            picture_guides: Default::default(),
             picked_image: None,
             pending_pick: None,
             pictures: Default::default(),
@@ -1905,6 +1908,11 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         DocPages::new(&app.session, doc_id).rotated(state.rotation).revisions(revisions).reports(reports).asked(session.text_background.asked());
     // A modal over the pages blocks the canvas's keys and presses in the framework, so the view needs no gate here.
     // Scope each tab's PageView by its view key so per-canvas gestures (like middle-button autoscroll) stay tab-local.
+    let guides = if tool == QuickTool::EditText && can_modify {
+        session.picture_guides.of(doc, session.image_selection.as_ref(), state.rotation)
+    } else {
+        None
+    };
     let mut callbacks = PageCallbacks { session, momentary, cx: &cx, out: &mut body_out, parts: None, field_arrived: false };
     let out = ui
         .push_id(view_key, |ui| {
@@ -1917,6 +1925,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
                 .turn_per_line_event(cfg!(target_os = "windows"))
                 // Production's Go To: the page gap above the page's top.
                 .go_to_place(GoToPlace::GapAbove)
+                .snap(guides)
                 .fill_screen(fill_screen)
                 .show_at_with(ui, rect, &mut callbacks, page_before, page_body)
         })

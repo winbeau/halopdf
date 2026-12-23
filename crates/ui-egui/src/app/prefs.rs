@@ -1,5 +1,6 @@
 use super::settings::{self, HaloPdfSettings};
 use super::{HaloPdfApp, RedactPrefs, Session, actions_ui, canvas, combine_ui, fill_sign, i18n, print_paper, print_ui, stamps_ui, ui_scale};
+use crate::units::Unit;
 use craft::theme::ModeChoice;
 use craft::window::policy::TitleBarPref;
 use halopdf_engine::print::names as print_names;
@@ -72,29 +73,16 @@ impl HaloPdfApp {
         self.theme_preference = preference;
     }
 
+    /// Sets Preferences ▸ Units: the unit picked, or with `None` the one the system's region measures in.
+    pub fn set_units(&mut self, picked: Option<Unit>) {
+        self.units_follow_system = picked.is_none();
+        self.units = picked.unwrap_or_else(Unit::system);
+    }
+
     /// Sets Preferences ▸ Animation effects; the next frame's [`Self::root_env`] carries it and
     /// the next [`Self::save_settings`] keeps it.
     pub fn set_motion(&mut self, motion: craft::theme::MotionChoice) {
         self.animation_effects = motion;
-    }
-
-    /// The suite as Preferences ▸ Appearance shows it: the app's own mode and motion over the
-    /// in-memory suite's themes.
-    pub(crate) fn suite_view(&self) -> craft::theme_store::SuiteView {
-        let mut view = self.suite.view();
-        view.shown.mode = Some(self.theme_preference);
-        view.shown.motion = Some(self.animation_effects);
-        view
-    }
-
-    /// Applies what the Appearance page changed to the app's own settings.
-    pub(crate) fn apply_selection(&mut self, change: craft::theme_store::SelectionChange) {
-        if let Some(mode) = change.mode {
-            self.set_theme_preference(mode);
-        }
-        if let Some(motion) = change.motion {
-            self.set_motion(motion);
-        }
     }
 
     /// Hands the preferences to the settings store and writes them if they changed. A write that
@@ -173,12 +161,22 @@ impl HaloPdfApp {
             binding: Some(print_names::binding(d.binding).to_string()),
             as_image: Some(d.as_image),
             dpi: Some(d.dpi),
+            presets: json_text(&print_ui::presets_to_json(&d.presets)),
+            open_groups: Some(d.open_groups.iter().map(|group| group.id().to_owned()).collect()),
         };
+        #[cfg(not(target_arch = "wasm32"))]
+        let (office_engine, office_exact_pictures) = {
+            let (engine, exact) = self.office.options.saved();
+            (Some(engine), Some(exact))
+        };
+        #[cfg(target_arch = "wasm32")]
+        let (office_engine, office_exact_pictures) = (None, None);
         let behavior = settings::Behavior {
             default_page_gaps: Some(self.view_defaults.page_gaps),
             full_screen_fill: Some(self.full_screen_fill),
             full_screen_escape_exits: Some(self.full_screen_escape_exits),
             units: Some(self.units),
+            units_follow_system: Some(self.units_follow_system),
             show_page_boxes: Some(self.show_page_boxes),
             always_default_view: Some(self.always_default_view),
             show_form_field_reminder: Some(self.show_form_field_reminder),
@@ -200,6 +198,8 @@ impl HaloPdfApp {
             // Absent is "the text's colour": TOML has no null.
             fill_text_border_color: self.fill_text_default.color,
             redact_prefs: json_text(&self.redact_defaults.to_json()),
+            office_engine,
+            office_exact_pictures,
         };
         let view = settings::View {
             reading_colors: Some(self.reading_colors),
@@ -244,7 +244,9 @@ impl HaloPdfApp {
                 self.digital_ids.iter().filter(|e| !e.path.starts_with("keychain:") && !e.path.starts_with("windows:")).cloned().collect(),
             ),
             trusted: Some(trusted),
+            kept_signatures: json_text(&crate::seal_ui::library::encode(&self.kept_signatures)),
             custom_stamps: json_text(&stamps_ui::encode(&self.custom_stamps)),
+            seal_told: Some(self.seal_state.told),
             actions: json_text(&actions_ui::encode(&self.custom_actions)),
         };
         // PLAN: assumed app fields `dock`, `rail_side`, `recent_sort` (chrome-w13, chrome-w16)
@@ -473,6 +475,12 @@ impl HaloPdfApp {
         if let Some(dpi) = p.dpi.filter(|d| print_ui::IMAGE_DPI.contains(d)) {
             draft.dpi = dpi;
         }
+        if let Some(presets) = parsed(&p.presets).and_then(|v| print_ui::presets_from_json(&v)) {
+            draft.presets = presets;
+        }
+        if let Some(groups) = &p.open_groups {
+            draft.open_groups = print_ui::Group::ALL.into_iter().filter(|group| groups.iter().any(|id| id == group.id())).collect();
+        }
     }
 
     /// Switches for reopening, window chrome and file watching.
@@ -487,7 +495,9 @@ impl HaloPdfApp {
             self.full_screen_escape_exits = exits;
         }
         if let Some(units) = b.units {
-            self.units = units;
+            // Before the choice existed, the region's unit was saved as a picked one is: a saved unit that is the region's
+            // is taken for it, and any other stays.
+            self.set_units((!b.units_follow_system.unwrap_or(units == Unit::system())).then_some(units));
         }
         if let Some(on) = b.show_page_boxes {
             self.show_page_boxes = on;
@@ -549,6 +559,8 @@ impl HaloPdfApp {
         self.fill_text_border = self.fill_text_default.width;
         self.fill_text_border_color = self.fill_text_default.color;
         self.fill_text_border_shape = self.fill_text_default.shape;
+        #[cfg(not(target_arch = "wasm32"))]
+        self.office.options.restore(b.office_engine.as_deref(), b.office_exact_pictures);
         if let Some(prefs) = parsed(&b.redact_prefs).and_then(|v| RedactPrefs::from_json(&v)) {
             self.redact_prefs = prefs.clone();
             self.redact_defaults = prefs;
@@ -646,6 +658,12 @@ impl HaloPdfApp {
             self.signature = slots.signature;
             self.initials = slots.initials;
         }
+        self.kept_signatures = parsed(&s.kept_signatures).map(|kept| crate::seal_ui::library::decode(&kept)).unwrap_or_default();
+        // The one in use is among those kept, also when it was made before there was a choice.
+        if let Some(signature) = self.signature.clone() {
+            self.keep_signature(signature, false);
+        }
+        self.seal_state.told = s.seal_told.unwrap_or_default();
         // An unreadable choice (a damaged image) falls back to the name.
         self.sign_graphic = s.sign_graphic.clone().unwrap_or_default();
         if let Some(ids) = &s.digital_ids {

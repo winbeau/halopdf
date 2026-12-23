@@ -486,15 +486,18 @@ impl crate::Document {
                         let (bold, italic) = weight_and_slant(&b.base_font);
                         // `text` is trimmed; the editor text keeps the source's own spaces.
                         let space_around = [b.editor_text.starts_with(char::is_whitespace), b.editor_text.ends_with(char::is_whitespace)];
+                        // A paragraph of several lines has a space where each ended.
+                        let text = if b.rect[3] - b.rect[1] > 1.6 * b.size { halopdf_export::without_line_ends(&b.text) } else { b.text };
                         halopdf_export::Block {
                             space_around,
-                            text: b.text,
+                            text,
                             rect: visible_rect(b.rect),
                             size: b.size * unit,
                             bold,
                             italic,
                             color: b.color,
                             rotation: b.rotation - f64::from(info.rotation),
+                            face: halopdf_export::Face::of(&b.base_font),
                         }
                     })
                     .collect();
@@ -535,6 +538,44 @@ impl crate::Document {
         (pages, truncated)
     }
 
+    /// The shapes each page draws, on the displayed page in points (y up), and the pages (0-based) that
+    /// draw more than are read.
+    fn export_drawings(&self) -> (Vec<halopdf_export::Drawn>, Vec<usize>) {
+        use halopdf_export::Step;
+        let Some(cos) = self.editor.as_ref().map(|e| &e.cos) else { return (Vec::new(), Vec::new()) };
+        let mut cut_short = Vec::new();
+        let pages = self.info.pages.iter().enumerate().map(|(i, info)| {
+            let (mut drawn, more) = crate::export_drawings::page_drawings(cos, i);
+            if more {
+                cut_short.push(i);
+            }
+            let show = |[x, y]: [f64; 2]| {
+                let [x, y] = info.user_to_view_f64(x, y);
+                [x, f64::from(info.height) - y]
+            };
+            let unit = display_unit(info);
+            for drawing in &mut drawn.shapes {
+                for step in &mut drawing.outline {
+                    *step = match *step {
+                        Step::Move(p) => Step::Move(show(p)),
+                        Step::Line(p) => Step::Line(show(p)),
+                        Step::Curve(a, b, c) => Step::Curve(show(a), show(b), show(c)),
+                        Step::Close => Step::Close,
+                    };
+                }
+                if let Some((_, width)) = &mut drawing.stroke {
+                    *width *= unit;
+                }
+            }
+            for rect in drawn.cropped.iter_mut().flatten() {
+                let (a, b) = (show([rect[0], rect[1]]), show([rect[2], rect[3]]));
+                *rect = [a[0].min(b[0]), a[1].min(b[1]), a[0].max(b[0]), a[1].max(b[1])];
+            }
+            drawn
+        });
+        (pages.collect(), cut_short)
+    }
+
     /// The document as a Word, PowerPoint, HTML or RTF file.
     pub fn export_office(&self, format: OfficeFormat) -> Vec<u8> {
         self.export_office_checked(format).bytes
@@ -550,7 +591,13 @@ impl crate::Document {
         let language = self.initial_view().language;
         let bytes = match format {
             OfficeFormat::Docx => halopdf_export::docx_with_language(&pages, &title, language.as_deref()),
-            OfficeFormat::Pptx => halopdf_export::pptx(&pages, &title),
+            OfficeFormat::Pptx => {
+                let (drawings, cut_short) = self.export_drawings();
+                truncated_pages.extend(cut_short);
+                truncated_pages.sort_unstable();
+                truncated_pages.dedup();
+                halopdf_export::pptx_with_drawings(&pages, &drawings, &title)
+            }
             OfficeFormat::Html => halopdf_export::html_with_language(&pages, &title, language.as_deref()).into_bytes(),
             OfficeFormat::HtmlSimple => halopdf_export::html_simple_with_language(&pages, &title, language.as_deref()).into_bytes(),
             OfficeFormat::Rtf => {

@@ -57,6 +57,8 @@ pub struct AppServices {
     id_dir: Option<PathBuf>,
     #[cfg(not(target_arch = "wasm32"))]
     copied_picture_dir: Option<PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    office: crate::OfficePrograms,
     intake: FileIntake,
     #[cfg(not(target_arch = "wasm32"))]
     watch: craft::platform::watch::FileWatch<DocId>,
@@ -84,6 +86,8 @@ impl AppServices {
             id_dir: None,
             #[cfg(not(target_arch = "wasm32"))]
             copied_picture_dir: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            office: crate::OfficePrograms::default(),
             intake,
             #[cfg(not(target_arch = "wasm32"))]
             watch: reload::document_watch(watch),
@@ -105,6 +109,15 @@ impl AppServices {
         self
     }
 
+    /// The programs that may convert Office documents. Without this only LibreOffice, unseen: a test never drives the
+    /// user's PowerPoint.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[must_use]
+    pub fn with_office(mut self, programs: crate::OfficePrograms) -> Self {
+        self.office = programs;
+        self
+    }
+
     /// The desktop's or the browser's own services, waking `ctx`, reading the files to open from
     /// `intake`.
     pub fn system(ctx: &egui::Context, intake: FileIntake) -> Self {
@@ -116,6 +129,7 @@ impl AppServices {
             Self::new(wake, clipboard, recovery::prepare_platform_recovery_dir(), intake, watch)
                 .with_id_dir(sign_ui::platform_id_dir())
                 .with_copied_picture_dir(canvas::image_pick::platform_clipboard_dir())
+                .with_office(crate::OfficePrograms::Installed)
         }
         #[cfg(target_arch = "wasm32")]
         {
@@ -228,6 +242,8 @@ impl HaloPdfApp {
             id_dir,
             #[cfg(not(target_arch = "wasm32"))]
             copied_picture_dir,
+            #[cfg(not(target_arch = "wasm32"))]
+            office,
             intake,
             #[cfg(not(target_arch = "wasm32"))]
             watch,
@@ -280,6 +296,8 @@ impl HaloPdfApp {
             page_checks: queue(&host, &wake, "halopdf-page-check"),
             damaged_pages: Default::default(),
             print_tasks: print_ui::PrintTasks::new(host.jobs_shared().clone(), wake.clone()),
+            #[cfg(not(target_arch = "wasm32"))]
+            office: crate::create_ui::office::OfficeWork::new(&host, wake.clone(), office),
             host,
             host_date_language: None,
             ui_font_language: None,
@@ -322,6 +340,7 @@ impl HaloPdfApp {
             show_form_field_reminder: true,
             highlight_fields: true,
             units: Default::default(),
+            units_follow_system: true,
             show_page_boxes: false,
             blank_paper: crate::paper::Paper::system(),
             mode_override: None,
@@ -347,7 +366,6 @@ impl HaloPdfApp {
             hotbar: Default::default(),
             // A fresh install follows the desktop's appearance (#1248); saved settings override.
             theme_preference: craft::theme::ModeChoice::System,
-            suite: craft::theme_store::SuiteClient::memory(),
             reading_colors: Default::default(),
             show_page_edge_shadows: true,
             show_rulers: false,
@@ -377,6 +395,7 @@ impl HaloPdfApp {
             default_paper_source: None,
             printer_papers_source: None,
             spooler: None,
+            preview_opener: None,
             two_sided_source: None,
             palette_open: false,
             all_tools_expanded: false,
@@ -480,6 +499,9 @@ impl HaloPdfApp {
             image_import: None,
             custom_stamps: Vec::new(),
             stamp_dialog: None,
+            free_proportions: false,
+            seal_state: Default::default(),
+            kept_signatures: Vec::new(),
             optimize_run: None,
             scan_clean_draft: scan_clean_ui::ScanCleanDraft::default(),
             scan_clean_run: None,
@@ -522,6 +544,7 @@ impl HaloPdfApp {
             signature: None,
             initials: None,
             sign_graphic: sign_ui::SignGraphic::Name,
+            sign_shot: None,
             comment_props: None,
             redact_prefs: RedactPrefs::default(),
             redact_defaults: RedactPrefs::default(),
@@ -801,6 +824,7 @@ impl HaloPdfApp {
         #[cfg(not(target_arch = "wasm32"))]
         {
             self.poll_pending_opens(ctx);
+            self.poll_office(ctx);
             self.poll_pending_destinations();
         }
         self.poll_page_checks();
@@ -851,7 +875,7 @@ impl HaloPdfApp {
         }
         self.apply_text_of_put_down_tool(ctx);
         self.process_pending_edits(ctx);
-        self.poll_export();
+        self.poll_export(ctx);
         self.auto_ocr_scanned_page(ctx);
         self.poll_ocr(ctx);
         self.poll_optimize();
@@ -904,6 +928,8 @@ impl HaloPdfApp {
         }
         // Dialogs and notices show in full screen too: a refused field value or a failed save must be seen.
         dialogs::show(self, ui);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::create_ui::office::show(self, ui);
         crate::notices::show(self, ui);
         // A notice or progress change made after the notices' turn (a finished job's result) is posted next pass: ask for it.
         if !self.posted_notices.is_empty() || !self.progress_requests.is_empty() {

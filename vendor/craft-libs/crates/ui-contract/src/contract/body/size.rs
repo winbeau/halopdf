@@ -315,7 +315,7 @@ impl<'b> BodyHooks<'b> {
                 let ctx = ui.ctx();
                 let own = Rect::from_min_max(ui.cursor().min, ui.cursor().min);
                 let rtl = Env::of(ui).direction.is_rtl();
-                match crate::contract::overlay::measuring_room(
+                let room = match crate::contract::overlay::measuring_room(
                     ctx,
                     &env,
                     id,
@@ -326,6 +326,10 @@ impl<'b> BodyHooks<'b> {
                     rtl,
                 ) {
                     Some(side) => side.min(room),
+                    None => room,
+                };
+                match props.least_width.filter(|_| props.keeps_width) {
+                    Some(least) => Vec2::new(room.x.min(least.points(tokens.tokens()) + 2.0 * self.pads(props, tokens).x), room.y),
                     None => room,
                 }
             }

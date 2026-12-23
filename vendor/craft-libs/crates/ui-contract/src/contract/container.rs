@@ -211,6 +211,10 @@ pub enum LeastWidth {
     /// `size.dialog.least` and `size.dialog.wrap` together: a wide dialog, as wide as a dialog's least content beside a
     /// paragraph's line (an About dialog whose tabs hold credit tables).
     WideDialog,
+    /// `size.dialog.least`, two thirds of `size.plot.width` and `space.gap.section` together: a dialog between the two,
+    /// as wide whatever it shows at the moment (a Print dialog, whose options stand beside a small preview and fold; a
+    /// settings window, which shows a page at a time).
+    MediumDialog,
     /// Five `size.rail.width`: a page's side menu (a File page's list of pages), wide enough that its rows read as a
     /// band beside the page, not as buttons cut to their labels.
     SideMenu,
@@ -228,6 +232,7 @@ impl LeastWidth {
             LeastWidth::DialogSideButton => tokens.size.dialog.side_button,
             LeastWidth::Rail(columns) => tokens.size.rail.width * f32::from(columns.get()),
             LeastWidth::WideDialog => tokens.size.dialog.least + tokens.size.dialog.wrap,
+            LeastWidth::MediumDialog => tokens.size.dialog.least + tokens.size.plot.width * 2.0 / 3.0 + tokens.space.gap.section,
             LeastWidth::SideMenu => tokens.size.rail.width * 5.0,
             LeastWidth::DockColumn => tokens.size.dock.column,
         }
@@ -810,6 +815,9 @@ pub struct ContainerProps {
     pub body_gap: Gap,
     /// The least width of the content, from a size role; the content may be wider.
     pub least_width: Option<LeastWidth>,
+    /// Whether a layer's content is as wide as its least width and never wider: its texts break their lines there, so
+    /// the layer keeps its width whatever it shows (a dialog whose groups fold, a window that shows a page at a time).
+    pub keeps_width: bool,
     /// The least height of an unwrapped `Row` body's line, in points: the line is at least this high, as if a child of
     /// more than one line this high stood in it, so the children that fill the line's height take at least it. Other
     /// layouts ignore it.
@@ -893,6 +901,7 @@ impl ContainerProps {
             && self.collapse == other.collapse
             && self.body_gap == other.body_gap
             && self.least_width == other.least_width
+            && self.keeps_width == other.keeps_width
             && self.least_height == other.least_height
             && self.wrap_width == other.wrap_width
             && self.child_size == other.child_size
@@ -927,6 +936,7 @@ impl ContainerProps {
             collapse: None,
             body_gap: Gap::Row,
             least_width: None,
+            keeps_width: false,
             least_height: None,
             wrap_width: None,
             edge_rule: false,
@@ -1067,6 +1077,12 @@ impl ContainerProps {
     /// The least width of the content, from a size role.
     pub const fn least_width(mut self, least: LeastWidth) -> Self {
         self.least_width = Some(least);
+        self
+    }
+
+    /// Whether a layer's content is as wide as its least width and never wider.
+    pub const fn keeps_width(mut self, on: bool) -> Self {
+        self.keeps_width = on;
         self
     }
 

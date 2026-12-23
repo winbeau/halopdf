@@ -39,6 +39,8 @@ pub mod marks {
 }
 pub use content_ui::TextDraft;
 pub use create_ui::Clip;
+#[cfg(not(target_arch = "wasm32"))]
+pub use create_ui::office::OfficePrograms;
 pub use sign_ui::{DigitalIdEntry, SignDraft, SignGraphic, SignStep};
 mod dialogs;
 mod shown_boxes;
@@ -50,8 +52,8 @@ mod panels;
 pub mod panes;
 pub mod tab_group;
 pub use print_ui::{
-    DefaultPaperSource, Handling as PrintHandling, OptionsSource, PrintDraft, PrinterPapersSource, PrinterSetup, PrinterSource, Spooler,
-    TwoSidedSource, Which as PrintWhich, system_printers, system_two_sided,
+    DefaultPaperSource, Group as PrintGroup, Handling as PrintHandling, OptionsSource, Preset as PrintPreset, PreviewOpener, PrintDraft,
+    PrinterPapersSource, PrinterSetup, PrinterSource, Spooler, TwoSidedSource, Which as PrintWhich, system_printers, system_two_sided,
 };
 pub use redact_ui::{HiddenDraft, RedactPrefs, SearchDraft as RedactSearchDraft, SearchMode as RedactSearchMode};
 pub use tab_group::{TabGroup, TabGroupColor, TabGroupId};
@@ -149,6 +151,7 @@ use tools::measure_ui;
 use tools::object_ui;
 pub use tools::prepare;
 use tools::redact_ui;
+use tools::seal_ui;
 use tools::sign_ui;
 use tools::stamps_ui;
 use tools::tags_ui;
@@ -289,6 +292,8 @@ pub struct HaloPdfApp {
     pub(crate) highlight_fields: bool,
     /// The unit page sizes and margins are shown in (Preferences ▸ Documents and view).
     pub units: units::Unit,
+    /// The unit is the system region's, until the user picks one in Preferences.
+    pub units_follow_system: bool,
     /// Whether page-defined art, trim and bleed boxes are shown.
     pub show_page_boxes: bool,
     /// The paper Create ▸ Blank page makes (#5644): the system region's.
@@ -343,9 +348,6 @@ pub struct HaloPdfApp {
     pub(crate) hotbar: hotbar::Hotbar,
     /// Preferences ▸ Appearance: light, dark, or as the system says.
     pub theme_preference: craft::theme::ModeChoice,
-    /// The suite the Appearance page reads its themes from: an in-memory one, as HaloPDF keeps
-    /// its own appearance in its settings rather than in the suite's shared selection.
-    pub(crate) suite: craft::theme_store::SuiteClient,
     /// The reading-colours preference (Preferences ▸ Reading colours): applied to every open
     /// document, and documents open with it (Acrobat's Replace Document Colors).
     pub reading_colors: halopdf_render::ReadingColors,
@@ -416,6 +418,8 @@ pub struct HaloPdfApp {
     pub printer_papers_source: Option<PrinterPapersSource>,
     /// What print jobs go to: the system spooler unless a test stands in ([`Spooler`]).
     pub spooler: Option<Spooler>,
+    /// What shows a print-ready PDF in place of the Preview app ([`PreviewOpener`]).
+    pub preview_opener: Option<PreviewOpener>,
     /// Reads the picked printer's two-sided support in the background (the desktop app sets it;
     /// see [`TwoSidedSource`]). Without one the dialog goes by the printer list alone.
     pub two_sided_source: Option<TwoSidedSource>,
@@ -631,10 +635,19 @@ pub struct HaloPdfApp {
     pub organize_zoom: f64,
     /// Images waiting for the resolution choice (released on cancel).
     pub image_import: Option<create_ui::ImageImport>,
+    /// Word, Excel and PowerPoint files on their way to PDFs.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) office: create_ui::office::OfficeWork,
     /// The custom stamp library.
     pub custom_stamps: Vec<stamps_ui::CustomStamp>,
     /// Create custom stamp, while it is open.
     pub(crate) stamp_dialog: Option<stamps_ui::CreateStampDialog>,
+    /// The size fields of a picture or stamp change one side without the other.
+    pub(crate) free_proportions: bool,
+    /// The seal dialogs, and what the user was told about seals.
+    pub seal_state: seal_ui::SealState,
+    /// The signatures kept to choose from; the one in use is [`Self::signature`] too.
+    pub kept_signatures: Vec<seal_ui::library::KeptSignature>,
     /// The running optimization (Optimize PDF ▸ Advanced optimization).
     pub optimize_run: Option<optimize_ui::OptimizeRun>,
     pub(crate) optimize_jobs: optimize_ui::OptimizeJobs,
@@ -719,6 +732,8 @@ pub struct HaloPdfApp {
     pub initials: Option<craft::review::SavedSignature>,
     /// What visible digital signatures show on their left.
     pub sign_graphic: sign_ui::SignGraphic,
+    /// The signature being made, as it will be stamped.
+    pub(crate) sign_shot: Option<sign_ui::SignShot>,
     /// The Comment Properties dialog, while it is open.
     pub comment_props: Option<comment_props::CommentPropsDialog>,
     pub redact_prefs: RedactPrefs,

@@ -8,9 +8,9 @@ mod pictures;
 
 use super::as_docx::{rgb8, room_for};
 use super::as_html::{allowed, language_tag};
-use super::layout::{Image, Item, Page, Table, body_size, items, reading_order};
+use super::layout::{Face, Image, Item, Page, Run, Table, body_size, items, line_layout, reading_order};
 use craft_wordmodel::para::{Anchor, Float, ShapeKind, Wrap};
-use craft_wordmodel::props::{Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps};
+use craft_wordmodel::props::{Align, Border, BorderStyle, Borders, CellProps, LineSpacing, TableProps, VAlign};
 use craft_wordmodel::{Block, CharProps, Document, InlineObject, ParaProps, Paragraph, PartKind, Rgb, SectionProps, Style, StyleSheet, TextColor};
 
 /// A run's formatting: its size, bold, italic and colour (none for black, the default).
@@ -25,6 +25,13 @@ fn chr(size: f64, bold: bool, italic: bool, color: [f64; 3]) -> CharProps {
         color: (r | g | b != 0).then_some(TextColor::Rgb(Rgb(r, g, b))),
         ..CharProps::default()
     }
+}
+
+/// `props` for `text` set in letters of the kind `face`: the document's own font, sans, is left to its
+/// style; Chinese, Japanese and Korean letters always name theirs, or a program without a default for
+/// them shows nothing.
+fn in_face(props: CharProps, face: Face, text: &str) -> CharProps {
+    CharProps { font: (face != Face::Sans).then(|| face.latin().into()), font_ea: face.east_asian(text).map(Into::into), ..props }
 }
 
 /// Appends `text` to `p` as a run (`Paragraph::push_text` drops U+FFFC, the model's object mark,
@@ -69,9 +76,10 @@ pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
                 let span = c.span.max(1);
                 let w: f32 = widths.iter().skip(column).take(span).sum();
                 let mut p = Paragraph::new();
-                push_text(&mut p, &c.text, chr(c.size, c.bold, c.italic, c.color));
+                push_text(&mut p, &c.text, in_face(chr(c.size, c.bold, c.italic, c.color), c.face, &c.text));
                 cells.push(craft_wordmodel::Cell {
-                    props: CellProps { width: Some(w), span: span as u32, ..CellProps::default() },
+                    // In the middle, as nearly every table has it; Chinese letters and digits stand level then.
+                    props: CellProps { width: Some(w), span: span as u32, valign: Some(VAlign::Center), ..CellProps::default() },
                     blocks: vec![craft_wordmodel::para_block(p)],
                     ..Default::default()
                 });
@@ -91,12 +99,45 @@ pub(crate) fn table(t: &Table) -> craft_wordmodel::Table {
     craft_wordmodel::Table { props, grid: widths, rows, ..Default::default() }
 }
 
-/// A page's section: its size, with margins of an eighth of each side, at most an inch.
+/// The least margin a page gets: printers need a quarter inch, or a little less.
+const LEAST_MARGIN: f64 = 18.0;
+
+/// The box around everything on a page; `None` for an empty one.
+fn content_box(page: &Page) -> Option<[f64; 4]> {
+    let rects = page.blocks.iter().map(|b| b.rect).chain(page.images.iter().map(|i| i.rect)).filter(|r| r.iter().all(|v| v.is_finite()));
+    rects.reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])
+}
+
+/// A page's section: its size, and margins where its content begins and ends, so that lines break and
+/// pages end about where they did. A page with little on it has margins of an eighth of each side, at
+/// most an inch.
 fn section(page: &Page) -> SectionProps {
     let twips = |pt: f64| if pt.is_finite() { (pt * 20.0).round().clamp(144.0, 31680.0) as i64 } else { 12240 };
     let (w, h) = (twips(page.width), twips(page.height));
     let (mx, my) = ((w / 8).min(1440), (h / 8).min(1440));
     let pt = |t: i64| t as f32 / 20.0;
+    // What lies outside the page says nothing about its margins.
+    let on_page = |r: &[f64; 4]| r[0] >= -1.0 && r[1] >= -1.0 && r[2] <= page.width + 1.0 && r[3] <= page.height + 1.0;
+    if let Some([x0, y0, x1, y1]) = content_box(page).filter(|r| on_page(r) && r[2] - r[0] > page.width / 3.0) {
+        let (width, height) = (f64::from(pt(w)), f64::from(pt(h)));
+        let left = x0.clamp(LEAST_MARGIN, (width / 4.0).max(LEAST_MARGIN));
+        // Lines that end short of the edge say little about it: no more than on the left.
+        let right = (width - x1 - 2.0).clamp(LEAST_MARGIN, left);
+        let most = f64::from(pt(my)).max(LEAST_MARGIN);
+        let (top, bottom) = ((height - y1).clamp(LEAST_MARGIN, most), y0.clamp(LEAST_MARGIN, most));
+        return SectionProps {
+            page_w: pt(w),
+            page_h: pt(h),
+            landscape: false,
+            margin_top: top as f32,
+            margin_bottom: bottom as f32,
+            margin_left: left as f32,
+            margin_right: right as f32,
+            header: (top / 2.0) as f32,
+            footer: (bottom / 2.0) as f32,
+            ..SectionProps::default()
+        };
+    }
     SectionProps {
         page_w: pt(w),
         page_h: pt(h),
@@ -227,11 +268,13 @@ impl<'a> Builder<'a> {
         match it {
             Item::Para(runs, lvl) => {
                 let mut p = Paragraph::new();
+                p.props.align = alignment(&runs, sec);
+                p.props.line_spacing = line_distance(&runs).map(|d| LineSpacing::Exactly(d as f32));
                 if matches!(lvl, 1 | 2) {
                     p.props.style = Some(format!("Heading{lvl}"));
                 }
                 for r in &runs {
-                    push_text(&mut p, &r.text, chr(r.block.size, r.block.bold, r.block.italic, r.block.color));
+                    push_text(&mut p, &r.text, in_face(chr(r.block.size, r.block.bold, r.block.italic, r.block.color), r.block.face, &r.text));
                 }
                 self.body.push(Block::Para(p));
             }
@@ -286,6 +329,35 @@ fn picture(media: String, im: &Image, sec: &SectionProps) -> Paragraph {
     let mut p = Paragraph::new();
     p.push_object(pic, &CharProps::default());
     p
+}
+
+/// How a paragraph of one line stands between the margins of `sec`: in the middle or at the right, when
+/// that can't be chance. Longer ones start at the left.
+fn alignment(runs: &[Run<'_>], sec: &SectionProps) -> Option<Align> {
+    let first = runs.first()?.block;
+    let [x0, y0, x1, y1] = runs.iter().map(|r| r.block.rect).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])])?;
+    let (left, right) = (f64::from(sec.margin_left), f64::from(sec.page_w - sec.margin_right));
+    let one_line = y1 - y0 <= 1.8 * first.size && first.rotation.abs() <= 0.1;
+    if !one_line || x0 - left <= first.size {
+        return None;
+    }
+    let near = |a: f64, b: f64| (a - b).abs() <= 0.5 * first.size;
+    if near((x0 + x1) / 2.0, f64::from(sec.page_w) / 2.0) || near((x0 + x1) / 2.0, (left + right) / 2.0) {
+        Some(Align::Center)
+    } else if near(x1, right) && x0 - left > 3.0 * first.size {
+        // Two letters in from the left is an indent.
+        Some(Align::Right)
+    } else {
+        None
+    }
+}
+
+/// How far the lines of a paragraph of several are apart on the page, in points: another font's own
+/// distance would make the page longer. `None` for one line, and for letters of different sizes.
+fn line_distance(runs: &[Run<'_>]) -> Option<f64> {
+    let size = runs.first()?.block.size;
+    let alike = runs.iter().all(|r| (r.block.size - size).abs() <= 0.5 && r.block.rotation.abs() <= 0.1);
+    line_layout(runs).filter(|_| alike).map(|(_, distance)| distance)
 }
 
 /// A paragraph that takes no room: no space around it and a 1 pt line.
@@ -396,7 +468,7 @@ fn positioned_page<'a>(b: &mut Builder<'a>, page: &'a Page) {
         let (x, y) = (layout_number(bl.rect[0] + (bw - w) / 2.0), layout_number(page.height - bl.rect[3] + (bh - h) / 2.0));
         let mut p = Paragraph::new();
         p.props = ParaProps { space_before: Some(0.0), space_after: Some(0.0), ..ParaProps::default() };
-        push_text(&mut p, &bl.text, chr(bl.size, bl.bold, bl.italic, bl.color));
+        push_text(&mut p, &bl.text, in_face(chr(bl.size, bl.bold, bl.italic, bl.color), bl.face, &bl.text));
         let story = b.doc.add_part(PartKind::TextBox, vec![craft_wordmodel::para_block(p)]);
         if let Some(part) = b.doc.parts.get_mut(&story) {
             // No inset, and the box grows to fit its text.

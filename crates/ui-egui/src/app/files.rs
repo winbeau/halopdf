@@ -277,17 +277,14 @@ impl HaloPdfApp {
                 Some(Err(error)) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &pending.name), ("e", &error)]),
                 None => {}
             },
-            open_worker::ResultKind::Converted(created) => match self.open_converted_pdf(&pending.name, created) {
-                Ok(()) => {
-                    if let Some(idx) = self.active {
-                        self.attach_tab_to_target_group(idx, pending.target_group);
-                    }
-                    if let Some(command) = pending.then {
-                        self.execute(ctx, command);
-                    }
-                }
-                Err(error) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &pending.name), ("e", &error)]),
-            },
+            open_worker::ResultKind::Office(bytes) => self.convert_office(crate::create_ui::office::OfficeFile {
+                name: pending.name,
+                path: pending.path.map(std::path::PathBuf::from),
+                bytes,
+                activate: pending.activate,
+                then: pending.then,
+                target_group: pending.target_group,
+            }),
             open_worker::ResultKind::Prepared { bytes, result, named } => match *result {
                 Ok(prepared) => match self.finish_open(ctx, &pending.name, pending.path.clone(), bytes.len(), prepared, pending.activate) {
                     Ok(id) => {
@@ -1044,7 +1041,7 @@ impl HaloPdfApp {
     }
 
     /// The File ▸ Open picker's file types, in order; the first, PDF, is the default. Images, text
-    /// and (on the desktop, through LibreOffice) Office documents open as new, unsaved PDFs.
+    /// and (on the desktop, through PowerPoint or LibreOffice) Office documents open as new, unsaved PDFs.
     /// No "All files" in the browser or on macOS, whose panel merges every type into one list
     /// rather than offering a choice.
     pub(crate) fn open_filters() -> Vec<FileFilter> {

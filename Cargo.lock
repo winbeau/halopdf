@@ -3644,6 +3644,7 @@ dependencies = [
 name = "halopdf-annot"
 version = "0.23.1"
 dependencies = [
+ "halopdf-content",
  "halopdf-cos",
  "halopdf-fonts",
  "halopdf-geom",
@@ -3805,6 +3806,8 @@ dependencies = [
  "craft-image-codecs",
  "craft-jpeg",
  "craft-tiff",
+ "craft-xml",
+ "craft-zip",
  "encoding_rs",
  "halopdf-cos",
  "halopdf-filters",
@@ -3814,6 +3817,7 @@ dependencies = [
  "hayro-syntax",
  "image",
  "rustix 1.1.6",
+ "sha2 0.11.1",
  "thiserror 2.0.21",
 ]
 
@@ -3823,6 +3827,14 @@ version = "0.23.1"
 dependencies = [
  "craft-pdf",
  "proptest",
+]
+
+[[package]]
+name = "halopdf-cutout"
+version = "0.23.1"
+dependencies = [
+ "craft-image-codecs",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3855,6 +3867,7 @@ dependencies = [
  "craft-font-catalog",
  "craft-image-codecs",
  "craft-tiff",
+ "craft-zip",
  "getrandom 0.4.3",
  "halopdf-a11y",
  "halopdf-annot",
@@ -3863,6 +3876,7 @@ dependencies = [
  "halopdf-content",
  "halopdf-cos",
  "halopdf-create",
+ "halopdf-cutout",
  "halopdf-edit",
  "halopdf-export",
  "halopdf-filters",

@@ -19,8 +19,9 @@ pub(crate) enum Input {
 
 pub(crate) enum ResultKind {
     Conversion(Arc<Vec<u8>>),
-    /// An Office document LibreOffice converted here, off the frame thread, or why it couldn't.
-    Converted(Result<Arc<Vec<u8>>, String>),
+    /// An Office document, which is converted on a queue of its own: that takes seconds to minutes, and other files
+    /// open meanwhile.
+    Office(Arc<Vec<u8>>),
     Prepared {
         bytes: Arc<Vec<u8>>,
         result: Box<Result<PreparedDocument, OpenError>>,
@@ -90,8 +91,7 @@ fn prepare(job: Job, cancel: &Cancel) -> ResultKind {
     }
     match halopdf_engine::source_kind(&job.name, &bytes) {
         Some(SourceKind::Image | SourceKind::Text) => return ResultKind::Conversion(bytes),
-        // LibreOffice takes seconds: it runs here, and the frame thread only opens the result.
-        Some(SourceKind::Office) => return ResultKind::Converted(halopdf_engine::office_to_pdf(&job.name, &bytes).map_err(|e| e.to_string())),
+        Some(SourceKind::Office) => return ResultKind::Office(bytes),
         Some(SourceKind::Pdf) | None => {}
     }
     let password = job.password.as_deref().map(String::as_str);

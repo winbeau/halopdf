@@ -12,6 +12,7 @@ fn varied_page(n: usize) -> Page {
             color: [(i % 256) as f64 / 255.0, (i / 256 % 256) as f64 / 255.0, 0.5],
             rotation: 0.0,
             space_around: [false; 2],
+            face: Default::default(),
         })
         .collect();
     Page { width: 612.0, height: 792.0, blocks, images: Vec::new(), background: None, rules: Vec::new() }
@@ -53,6 +54,7 @@ fn page() -> Page {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     Page {
         width: 612.0,
@@ -132,7 +134,7 @@ fn word_does_not_invent_borders_for_aligned_invoice_fields() {
 
 #[test]
 fn word_table_cell_widths_follow_the_columns_they_span() {
-    let cell = |text: &str, span| Cell { text: text.into(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span };
+    let cell = |text: &str, span| Cell { text: text.into(), size: 11.0, bold: false, italic: false, color: [0.0; 3], span, face: Default::default() };
     let table = Table {
         rect: [0.0, 0.0, 300.0, 100.0],
         cols: vec![0.0, 50.0, 150.0],
@@ -224,6 +226,7 @@ fn word_overlap_does_not_consume_invoice_body_space() {
         color: [0.8; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     p.images = page().images;
     let d = docx(&[p], "Invoice");
@@ -382,6 +385,7 @@ fn word_opens_text_with_control_characters_and_long_pages() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     let d = docx(&[p.clone()], "Receipt\u{1}");
     let xml = part(&d, "word/document.xml");
@@ -452,6 +456,7 @@ fn rtf_escapes_and_sizes() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     let r = rtf(&[p]);
     assert!(r.starts_with("{\\rtf1") && r.trim_end().ends_with('}'));
@@ -547,6 +552,7 @@ fn table_page() -> Page {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     Page {
         width: 612.0,
@@ -571,6 +577,7 @@ fn table_page() -> Page {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             },
         ],
         images: Vec::new(),
@@ -627,6 +634,15 @@ fn grid_text_becomes_a_real_table_in_every_format() {
     assert_eq!(slide_xml.matches("<a:tr ").count(), 4);
 }
 
+/// Digits stand level with the Chinese letters beside them, whose font is taller.
+#[test]
+fn word_cells_stand_in_the_middle_of_their_rows() {
+    use craft_wordmodel::props::VAlign;
+    let read = docx_tables(&docx(&[table_page()], "Bill"));
+    let cells: Vec<_> = read[0].rows.iter().filter_map(|r| r.cells.first()).map(|c| c.props.valign).collect();
+    assert_eq!(cells, [Some(VAlign::Center); 4]);
+}
+
 #[test]
 fn a_staircase_of_blocks_is_not_a_huge_table() {
     // Row k holds blocks in columns k and k + 1: every column has two members and every row
@@ -645,6 +661,7 @@ fn a_staircase_of_blocks_is_not_a_huge_table() {
                 color: [0.0; 3],
                 rotation: 0.0,
                 space_around: [false; 2],
+                face: Default::default(),
             }
         })
         .collect();
@@ -673,6 +690,7 @@ fn word_opens_tables_up_to_its_column_limit() {
                         color: [0.0; 3],
                         rotation: 0.0,
                         space_around: [false; 2],
+                        face: Default::default(),
                     }
                 })
             })
@@ -688,7 +706,17 @@ fn word_opens_tables_up_to_its_column_limit() {
 }
 
 fn block(t: &str, x0: f64, y0: f64, x1: f64, y1: f64) -> Block {
-    Block { text: t.into(), rect: [x0, y0, x1, y1], size: 12.0, bold: false, italic: false, color: [0.0; 3], rotation: 0.0, space_around: [false; 2] }
+    Block {
+        text: t.into(),
+        rect: [x0, y0, x1, y1],
+        size: 12.0,
+        bold: false,
+        italic: false,
+        color: [0.0; 3],
+        rotation: 0.0,
+        space_around: [false; 2],
+        face: Default::default(),
+    }
 }
 
 /// #2806: a sentence whose link is set in another colour or font runs on as separate blocks
@@ -809,6 +837,7 @@ fn two_column_body_text_is_not_mistaken_for_a_table() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let p = Page {
         width: 612.0,
@@ -1063,6 +1092,7 @@ fn markdown_escapes_markup_and_keeps_emphasis_and_tables() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let p = Page {
         width: 612.0,
@@ -1121,6 +1151,7 @@ fn two_column_and_turned_text_export_in_reading_order() {
         color: [0.0; 3],
         rotation: 0.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let columns = Page {
         width: 595.0,
@@ -1159,6 +1190,7 @@ fn two_column_and_turned_text_export_in_reading_order() {
         color: [0.0; 3],
         rotation: -90.0,
         space_around: [false; 2],
+        face: Default::default(),
     };
     let rotated = Page {
         width: 792.0,
@@ -1490,6 +1522,25 @@ fn a_bulleted_list_is_paragraphs_not_a_table() {
     }
 }
 
+/// The number of a heading stands on the heading's line, not on one of its own, though the page sets it
+/// a wide space before. A number further off, or of another size, is something else.
+#[test]
+fn a_heading_keeps_its_number_on_its_line() {
+    let big = |text: &str, x0: f64, x1: f64, y: f64| Block { size: 14.0, ..line(text, x0, x1, y) };
+    let blocks = vec![
+        big("2.1", 72.0, 90.0, 700.0),
+        big("方法", 104.0, 132.0, 700.0),
+        line("Text of the section, long enough to be the body.", 72.0, 400.0, 670.0),
+        line("7", 72.0, 78.0, 640.0),
+        line("far away", 200.0, 260.0, 640.0),
+        line("8", 72.0, 78.0, 610.0),
+        big("large", 90.0, 130.0, 610.0),
+    ];
+    let found = word_texts(blocks);
+    assert_eq!(found.first().map(String::as_str), Some("2.1 方法"), "{found:?}");
+    assert!(["7", "far away", "8", "large"].iter().all(|apart| found.iter().any(|p| p == apart)), "{found:?}");
+}
+
 /// A dash in a table row stands for "none": it is a cell like the others, not a bullet, so the
 /// table keeps all its rows.
 #[test]
@@ -1694,6 +1745,7 @@ fn word_rotated_text_is_a_turned_line() {
         color: [0.0; 3],
         rotation: 90.0,
         space_around: [false; 2],
+        face: Default::default(),
     });
     let doc = craft_docx::read(&docx(&[p], "Draft")).unwrap();
     let objects = body_objects(&doc);
@@ -1740,4 +1792,75 @@ fn checked_rtf_reports_omitted_pictures_once_per_page_without_dropping_text() {
     assert_eq!(omitted, [0, 2]);
     assert!(output.contains("Surviving last-page text"));
     assert_eq!(output, crate::rtf_with_title(&pages, "Partial"));
+}
+
+/// A paragraph's lines keep their distance, told from its height and how many lines its letters need;
+/// one line has none.
+#[test]
+fn word_keeps_the_distance_of_lines() {
+    let paragraph = |text: String, height: f64| Page {
+        width: 595.0,
+        height: 842.0,
+        blocks: vec![Block { text, rect: [90.0, 700.0 - height, 505.0, 700.0], size: 12.0, ..page().blocks[1].clone() }],
+        ..Page::default()
+    };
+    let spacing = |p: Page| {
+        let doc = craft_docx::read(&docx(&[p], "Lines")).unwrap();
+        body_paragraphs(&doc).into_iter().find(|p| !p.plain_text().is_empty()).and_then(|p| p.props.line_spacing)
+    };
+    // Three lines of 34 Chinese letters, 23 points apart.
+    let three = spacing(paragraph("公".repeat(100), 2.0 * 23.0 + 13.8));
+    assert!(matches!(three, Some(craft_wordmodel::props::LineSpacing::Exactly(d)) if (d - 23.0).abs() < 0.2), "{three:?}");
+    // As high, but with the letters for four, closer together.
+    let four = spacing(paragraph("公".repeat(136), 3.0 * 15.0 + 13.8));
+    assert!(matches!(four, Some(craft_wordmodel::props::LineSpacing::Exactly(d)) if (d - 15.0).abs() < 0.2), "{four:?}");
+    assert_eq!(spacing(paragraph("One line".into(), 13.8)), None);
+}
+
+/// A title in the middle of the page stays there, a date at the right too, and the text between the
+/// page's margins.
+#[test]
+fn word_keeps_margins_and_centred_lines() {
+    let line =
+        |text: &str, x0: f64, x1: f64, y: f64| Block { text: text.into(), rect: [x0, y, x1, y + 14.0], size: 12.0, ..page().blocks[1].clone() };
+    let body = Block { rect: [90.0, 500.0, 505.0, 600.0], ..line(&"正文".repeat(100), 90.0, 505.0, 500.0) };
+    let blocks = vec![line("标题", 285.5, 309.5, 740.0), body, line("缩进的一行", 114.0, 174.0, 450.0), line("2025年12月", 433.0, 505.0, 400.0)];
+    let page = Page { width: 595.0, height: 842.0, blocks, ..Page::default() };
+    let doc = craft_docx::read(&docx(&[page], "Margins")).unwrap();
+    let margins = &doc.last_section;
+    assert_eq!((margins.margin_left.round(), margins.margin_right.round()), (90.0, 88.0));
+    let align = |text: &str| body_paragraphs(&doc).into_iter().find(|p| p.plain_text().starts_with(text)).unwrap().props.align;
+    use craft_wordmodel::props::Align;
+    assert_eq!(align("标题"), Some(Align::Center));
+    assert_eq!(align("2025"), Some(Align::Right));
+    assert_eq!((align("正文"), align("缩进")), (None, None));
+}
+
+#[test]
+fn chinese_lines_join_without_a_space() {
+    assert_eq!(without_line_ends("的开放时间 与读者反馈。 全年 1,284 人次 in all"), "的开放时间与读者反馈。全年 1,284 人次 in all");
+    assert_eq!(without_line_ends(" a b "), " a b ");
+}
+
+/// The font of a kind Word has, from the name of the PDF's.
+#[test]
+fn fonts_are_told_by_their_names() {
+    for (name, face) in [
+        ("ABCDEF+STSongti-SC-Regular", Face::Serif),
+        ("SimSun", Face::Serif),
+        ("FandolSong-Regular", Face::Serif),
+        ("TimesNewRomanPSMT", Face::Serif),
+        ("CMR10", Face::Serif),
+        ("PingFangSC-Semibold", Face::Sans),
+        ("STHeitiSC-Medium", Face::Sans),
+        ("NotoSansCJKsc-Regular", Face::Sans),
+        ("Helvetica", Face::Sans),
+        ("ArialMT", Face::Sans),
+        ("STKaitiSC-Regular", Face::Kai),
+        ("STFangsong", Face::FangSong),
+        ("Menlo-Regular", Face::Mono),
+        ("", Face::Sans),
+    ] {
+        assert_eq!(Face::of(name), face, "{name}");
+    }
 }

@@ -34,6 +34,7 @@ halopdf-preflight = { workspace = true }
 halopdf-export = { workspace = true }
 halopdf-fonts = { workspace = true }
 halopdf-create = { workspace = true }
+halopdf-cutout = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-geom = { workspace = true }
 thiserror = { workspace = true }
@@ -59,6 +60,8 @@ rustix = { version = "1", features = ["fs"] }
 getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
+# Reads the parts of exported Office files.
+craft-zip = { workspace = true }
 # Synthetic printer profiles for the app-managed print colour tests.
 craft-cms = { workspace = true }
 craft-tiff = { workspace = true }

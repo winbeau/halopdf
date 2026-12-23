@@ -1,9 +1,11 @@
 //! The unit lengths are shown in: page sizes (Document Properties, Print) and the margins typed
 //! in Header & Footer and Set Page Boxes. Preferences ▸ Documents and view ▸ Units.
 
+use craft::ui::contract::MemoProps;
+use craft::ui::runtime::env::UnitKind;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, MemoProps, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Unit {
     #[default]
@@ -15,6 +17,16 @@ pub enum Unit {
 
 impl Unit {
     pub const ALL: [Unit; 4] = [Unit::Millimetres, Unit::Centimetres, Unit::Inches, Unit::Points];
+
+    /// The unit as number fields know it.
+    pub fn kind(self) -> UnitKind {
+        match self {
+            Unit::Points => UnitKind::Points,
+            Unit::Inches => UnitKind::Inches,
+            Unit::Millimetres => UnitKind::Millimetres,
+            Unit::Centimetres => UnitKind::Centimetres,
+        }
+    }
 
     /// Units per PDF point.
     pub fn per_point(self) -> f64 {
@@ -52,8 +64,8 @@ impl Unit {
     }
 
     /// The unit the system's region measures in: inches in the United States, Liberia and
-    /// Myanmar, millimetres everywhere else; inches when the region can't be told. Used on first
-    /// start, before the user picks one in Preferences.
+    /// Myanmar, millimetres everywhere else; inches when the region can't be told. What Preferences ▸ Units
+    /// follows until the user picks one.
     pub fn system() -> Unit {
         match craft::i18n::Region::system().measurement {
             craft::i18n::Measurement::Us => Unit::Inches,

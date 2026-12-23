@@ -33,7 +33,7 @@ pub use author::{
 pub use calc_order::{CalculatedField, CalculationIssue, CalculationOrder, calculation_order, set_calculation_order};
 pub use scripting::{
     DocumentTrigger, FieldChange, PageEvent, PageScript, apply_script_changes, document_action_scripts, document_scripts, document_scripts_named,
-    has_unrun_scripts, page_scripts, set_document_script, set_field_script,
+    has_unrun_scripts, page_scripts, set_document_script, set_field_script, uncalculated_fields,
 };
 
 mod appearances;

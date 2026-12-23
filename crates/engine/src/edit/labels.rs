@@ -73,6 +73,7 @@ pub const EDIT_LABELS: &[&str] = &[
     "Add inserted text",
     "Add file attachment",
     "Add stamp",
+    "Change stamp",
     "Delete comment",
     "Paste comments",
     "Edit comment",
@@ -137,6 +138,7 @@ pub const EDIT_LABELS: &[&str] = &[
     "Send backward",
     "Send to back",
     "Remove crop",
+    "Change opacity of image",
     "Add header & footer",
     "Update header & footer",
     "Add watermark",
@@ -183,6 +185,7 @@ pub const BATCH_LABELS: &[&str] = &[
     field_table::COPY_LABEL,
     "Style",
     crate::find_replace::REPLACE_ALL,
+    crate::seal::ACROSS_LABEL,
 ];
 
 impl Edit {
@@ -232,7 +235,8 @@ impl Edit {
             }),
             Edit::SetMeasurementScale { .. } => Label::of("Set measurement scale"),
             Edit::AddAnnotation(a) => Label::of(add_annotation(&a.shape)),
-            Edit::AddCustomStamp { .. } => Label::of("Add stamp"),
+            Edit::AddCustomStamp { .. } | Edit::StampPages { .. } => Label::of("Add stamp"),
+            Edit::ShapeStamp { .. } => Label::of("Change stamp"),
             Edit::DeleteAnnotation { .. } => Label::of("Delete comment"),
             Edit::PasteComments { .. } => Label::of("Paste comments"),
             Edit::SetAnnotationContents { .. } => Label::of("Edit comment"),
@@ -319,6 +323,7 @@ impl Edit {
                     halopdf_edit::ArrangeOrder::SendToBack => "Send to back",
                 },
                 ImageEdit::RemoveCrop => "Remove crop",
+                ImageEdit::Fade(_) => "Change opacity of image",
                 ImageEdit::Ungroup => "Ungroup artwork",
             }),
             Edit::AddHeaderFooter { replace: false, .. } => Label::of("Add header & footer"),

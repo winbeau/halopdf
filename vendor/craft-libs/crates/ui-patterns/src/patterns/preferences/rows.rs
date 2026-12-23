@@ -1,18 +1,15 @@
-//! One row of a page: the library's control for its kind, in a `Field` or on a card's line, reporting the value it
-//! edited.
+//! One row of a page: the library's control for its kind in a `Field`, reporting the value it edited.
 
 use super::model::{PrefValue, PreferencesModel, RowKind, RowSpec};
 use super::page::PreferencesLayout;
 use crate::buttons::Button;
-use crate::choice::{Checkbox, Segmented, Swatch};
-use crate::contract::{Bind, Entry, FieldLayout, Props as _, Show as _, ShowContainer as _, clicked};
-use crate::display::{Shade, Text};
+use crate::choice::{Checkbox, Radio, RadioGroup, Segmented, Swatch};
+use crate::contract::{Bind, Entry, FieldLayout, Gap, Props as _, Show as _, ShowContainer as _, clicked};
 use crate::form::{Field, Help};
 use crate::layout_components::{Row, Stack};
 use crate::pickers::Select;
 use crate::runtime::env::{Label, UnitKind, Units};
 use crate::runtime::requests::ColorRequest;
-use crate::style::TypeRole;
 use crate::text::{HexField, NumberField, TextField};
 use craft_behavior::NumberCodec;
 use craft_theme::{Rgba, Srgba};
@@ -107,28 +104,20 @@ fn counted_option(units: &Units, kind: UnitKind, option: &Entry<String>) -> Entr
     }
 }
 
-/// The most options and the most label characters of a choice a card shows as a segmented control by default; a
-/// longer choice is a drop-down.
-const SEGMENTS_MAX: usize = 5;
-const SEGMENTS_CHARS: usize = 48;
+/// The most options, and the most characters of their labels together, of a choice that stands as a row of radio buttons
+/// among categories; a longer choice is a drop-down.
+const RADIOS_MAX: usize = 4;
+const RADIOS_CHARS: usize = 44;
 
-/// Whether a choice of `options` shows as a segmented control: as the row's [`RowSpec::pills`] says, else on a card
-/// (`cards`) when it is short, and never with separators or fewer than two options.
-fn as_segments(options: &[Entry<String>], unit: Option<UnitKind>, pills: Option<bool>, cards: bool) -> bool {
-    let plain = options.iter().all(|option| !option.is_separator());
-    let count = options.len();
-    let chars: usize = options.iter().map(|option| option.label().as_str().chars().count()).sum();
-    match pills {
-        Some(want) => want && plain && count >= 2,
-        None => cards && plain && unit.is_none() && (2..=SEGMENTS_MAX).contains(&count) && chars <= SEGMENTS_CHARS,
-    }
+/// Whether a choice of `options` can stand side by side: two or more, with no separator among them.
+fn side_by_side(options: &[Entry<String>]) -> bool {
+    options.len() >= 2 && options.iter().all(|option| !option.is_separator())
 }
 
-/// The help line under a row: a caption in the muted shade.
-fn help_line(ui: &mut Ui, help: &Option<Label>) {
-    if let Some(help) = help {
-        Text::new(help.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
-    }
+/// Whether a choice of `options` is short enough for a row of radio buttons.
+fn as_radios(options: &[Entry<String>]) -> bool {
+    let chars: usize = options.iter().map(|option| option.label().as_str().chars().count()).sum();
+    side_by_side(options) && options.len() <= RADIOS_MAX && chars <= RADIOS_CHARS
 }
 
 /// The field a row's control stands in: named by the row, with its help.
@@ -151,7 +140,6 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
 ) {
     let key = row.key.as_str();
     let label = &row.label;
-    let cards = layout == PreferencesLayout::Cards;
     let field = || field_of(row);
     let mut record = |value: Option<PrefValue>| {
         if let Some(value) = value {
@@ -176,10 +164,20 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
                 }
                 None => options,
             };
-            let segments = as_segments(options, *unit, row.pills, cards);
-            control(ui, row, cards, |ui| {
+            let segments = row.pills == Some(true) && side_by_side(options);
+            let radios = row.pills.is_none() && layout == PreferencesLayout::Categories && as_radios(options);
+            field().show(ui, |ui, _| {
                 next = if segments {
                     Segmented::new(label.clone(), Bind::given(value.clone()), options).show(ui).value().cloned()
+                } else if radios {
+                    let group = RadioGroup::new(label.clone(), Bind::given(value.clone())).show(ui, |ui, _| {
+                        Row::new().wrap(true).gap(Gap::CardColumn).show(ui, |ui, _| {
+                            for (id, option) in options.iter().filter_map(|option| option.value().map(|id| (id, option))) {
+                                Radio::new(id.clone()).label(option.label().clone()).enabled(option.is_enabled()).show(ui);
+                            }
+                        });
+                    });
+                    group.output.value().cloned()
                 } else {
                     Select::new(label.clone(), Bind::given(value.clone()), options).show(ui).events.landed().cloned()
                 };
@@ -188,15 +186,18 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
         }
         Kind::Int { value, range, unit } => {
             let mut next = None;
-            control(ui, row, cards, |ui| {
-                let shown = number(units, label, *value as f64, *unit, 0).range(*range.start() as f64..=*range.end() as f64).step(1.0);
+            field().show(ui, |ui, _| {
+                let shown = number(units, label, *value as f64, *unit, 0)
+                    .range(*range.start() as f64..=*range.end() as f64)
+                    .step(1.0)
+                    .steppers(layout == PreferencesLayout::Categories);
                 next = shown.show(ui).edit.events.landed().cloned().flatten();
             });
             record(next.map(|v| PrefValue::Int(v.round() as i64)));
         }
         Kind::Float { value, range, decimals, step, unit } => {
             let mut next = None;
-            control(ui, row, cards, |ui| {
+            field().show(ui, |ui, _| {
                 let shown = number(units, label, *value, *unit, usize::from(*decimals))
                     .range(range.clone())
                     .step(step.unwrap_or_else(|| step_for(range, *decimals)));
@@ -206,7 +207,7 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
         }
         Kind::Text(value) => {
             let mut next = None;
-            control(ui, row, cards, |ui| {
+            field().show(ui, |ui, _| {
                 next = TextField::new(label.clone(), Bind::given(value.clone())).show(ui).events.landed().cloned();
             });
             record(next.map(PrefValue::Text));
@@ -214,18 +215,12 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
         Kind::Color(color) => {
             let mut next = None;
             let mut ask = None;
-            let mut pair = |ui: &mut Ui| {
-                let swatch = Swatch::new(label.clone(), Srgba::from(*color)).picker(key).id_salt("choose").show(ui);
-                ask = swatch.pick_color;
-                next = HexField::hex(label.clone(), Bind::given(*color)).id_salt("hex").show(ui).events.landed().cloned();
-            };
-            // A card's line holds the swatch and the hex field after the label; a field holds them in a row.
-            control(ui, row, cards, |ui| {
-                if cards {
-                    pair(ui);
-                } else {
-                    Row::new().show(ui, |ui, _| pair(ui));
-                }
+            field().show(ui, |ui, _| {
+                Row::new().show(ui, |ui, _| {
+                    let swatch = Swatch::new(label.clone(), Srgba::from(*color)).picker(key).id_salt("choose").show(ui);
+                    ask = swatch.pick_color;
+                    next = HexField::hex(label.clone(), Bind::given(*color)).id_salt("hex").show(ui).events.landed().cloned();
+                });
             });
             record(next.map(PrefValue::Color));
             if ask.is_some() {
@@ -247,34 +242,6 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
             });
         }
     }
-}
-
-/// Shows a row's control, drawn by `body`: on one line after the row's label on a card (`cards`), else in the row's field.
-fn control(ui: &mut Ui, row: &ShownRow, cards: bool, body: impl FnOnce(&mut Ui)) {
-    if cards {
-        inline(ui, row, body);
-        return;
-    }
-    let mut body = Some(body);
-    field_of(row).show(ui, |ui, _| {
-        if let Some(body) = body.take() {
-            body(ui);
-        }
-    });
-}
-
-/// One row on a line, as a card draws it: the label, then the control, then the help under both.
-fn inline(ui: &mut Ui, row: &ShownRow, control: impl FnOnce(&mut Ui)) {
-    let mut control = Some(control);
-    Stack::new().id_salt(row.key.as_str()).enabled(row.enabled).show(ui, |ui, _| {
-        Row::new().show(ui, |ui, _| {
-            Text::new(row.label.clone()).role(TypeRole::Body).show(ui);
-            if let Some(control) = control.take() {
-                control(ui);
-            }
-        });
-        help_line(ui, &row.help);
-    });
 }
 
 /// The Reset Section button of a page. Returns whether it was pressed.

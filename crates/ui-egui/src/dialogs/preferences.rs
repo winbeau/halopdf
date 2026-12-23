@@ -1,27 +1,37 @@
 //! Preferences: the draft the window edits and the model that applies each change to the app.
+//!
+//! The window shows the categories first, then one page at a time (`pages.rs` builds them). A change applies at once.
+
+mod pages;
 
 use std::sync::{Arc, Mutex};
 
 use craft::behavior::DockSide;
+use craft::theme::ModeChoice;
 use craft::theme::color::{Rgba, Srgba};
 use craft::theme::selection::MotionChoice;
 use craft::theme::variant::Tone;
-use craft::theme_store::SelectionChange;
-use craft::theme_store::ui::AppearancePage;
-use craft::ui::contract::{Bind, Entry, SaveKey, Show as _};
+use craft::ui::contract::{Bind, Show as _, ShowContainer as _};
 use craft::ui::dialog::DialogHost;
+use craft::ui::form::Field;
+use craft::ui::layout_components::Stack;
 use craft::ui::notices::{Notice, NoticeLayout};
 use craft::ui::patterns::preferences::{
-    GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesMode, PreferencesModel, PreferencesState, PreferencesWindow,
-    RowKind, RowSpec,
+    PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesMode, PreferencesModel, PreferencesState, PreferencesWindow,
 };
 use craft::ui::runtime::env::Label;
 use craft::ui::text::TextField;
 use craft::window::policy::TitleBarPref;
 use egui::Ui;
 
+use halopdf_engine::print::Content;
+
+use self::pages::{
+    animation_table, colour_table, content_table, fit_table, layout_table, lookup, mode_table, reading_presets, side_table, speed_table, theme_table,
+    unit_table,
+};
 use crate::HaloPdfApp;
-use crate::canvas::{Fit, PageDisplay, ViewDefaults};
+use crate::canvas::{Fit, ViewDefaults};
 use crate::colour_picker::PickerHost;
 use crate::i18n::{self, Lang};
 use crate::scroll_speed::ScrollSpeed;
@@ -34,7 +44,8 @@ use crate::units::Unit;
 pub struct PreferencesSession {
     state: PreferencesState,
     draft: PrefsDraft,
-    selection: SelectionChange,
+    /// The page last reset and the values it had, until another change or the window closes.
+    before_reset: Option<(String, PrefsDraft)>,
     /// The dialogs opened from inside the window (the colour picker), run in its own viewport.
     host: DialogHost,
     /// The colours the picker answered, waiting for `Prefs::nested` to write them into the draft.
@@ -49,7 +60,7 @@ impl PreferencesSession {
         Self {
             state: PreferencesState::default(),
             draft: PrefsDraft::from_app(app),
-            selection: SelectionChange::default(),
+            before_reset: None,
             host: DialogHost::new(),
             answers: Answers::default(),
         }
@@ -60,6 +71,7 @@ impl PreferencesSession {
 #[derive(Clone, PartialEq)]
 struct PrefsDraft {
     language: String,
+    theme: ModeChoice,
     ui_scale: Option<f32>,
     tools_right: bool,
     rail_right: bool,
@@ -82,7 +94,9 @@ struct PrefsDraft {
     highlight_fields: bool,
     always_default_view: bool,
     text_links: bool,
-    units: Unit,
+    /// `None` follows the system's region.
+    units: Option<Unit>,
+    show_rulers: bool,
     show_page_boxes: bool,
     scroll_speed: ScrollSpeed,
     invert_middle_drag: bool,
@@ -92,12 +106,30 @@ struct PrefsDraft {
     ask_to_lock_signatures: bool,
     date_format: String,
     date_language: Option<String>,
+    print: PrintDefaults,
+}
+
+/// What the Print dialog starts with that no printer's own last setup decides.
+#[derive(Clone, Copy, PartialEq)]
+struct PrintDefaults {
+    collate: bool,
+    grayscale: bool,
+    content: Content,
+    as_image: bool,
+    dpi: f64,
+}
+
+impl PrintDefaults {
+    fn of(draft: &crate::print_ui::PrintDraft) -> Self {
+        Self { collate: draft.collate, grayscale: draft.grayscale, content: draft.content, as_image: draft.as_image, dpi: draft.dpi }
+    }
 }
 
 impl PrefsDraft {
     fn from_app(app: &HaloPdfApp) -> Self {
         Self {
             language: app.language.clone(),
+            theme: app.theme_preference,
             ui_scale: app.ui_scale,
             tools_right: crate::side_panels::tools_on_right(app),
             rail_right: app.rail_side != DockSide::Start,
@@ -119,7 +151,8 @@ impl PrefsDraft {
             highlight_fields: app.highlight_fields,
             always_default_view: app.always_default_view,
             text_links: app.text_links,
-            units: app.units,
+            units: (!app.units_follow_system).then_some(app.units),
+            show_rulers: app.show_rulers,
             show_page_boxes: app.show_page_boxes,
             scroll_speed: app.scroll_speed,
             invert_middle_drag: app.invert_middle_drag,
@@ -129,6 +162,7 @@ impl PrefsDraft {
             ask_to_lock_signatures: app.ask_to_lock_signatures,
             date_format: app.session.date_format().to_string(),
             date_language: app.session.date_language().map(str::to_string),
+            print: PrintDefaults::of(&app.print_draft),
         }
     }
 
@@ -140,6 +174,7 @@ impl PrefsDraft {
         let prefs = crate::comments::CommentPrefs::default();
         Self {
             language: i18n::AUTO.to_string(),
+            theme: ModeChoice::System,
             ui_scale: None,
             tools_right: false,
             rail_right: true,
@@ -161,7 +196,8 @@ impl PrefsDraft {
             highlight_fields: true,
             always_default_view: false,
             text_links: true,
-            units: Unit::default(),
+            units: None,
+            show_rulers: false,
             show_page_boxes: false,
             scroll_speed: ScrollSpeed::default(),
             invert_middle_drag: false,
@@ -171,6 +207,63 @@ impl PrefsDraft {
             ask_to_lock_signatures: true,
             date_format: engine.date_format().to_string(),
             date_language: engine.date_language().map(str::to_string),
+            print: PrintDefaults::of(&crate::print_ui::PrintDraft::default()),
+        }
+    }
+
+    /// Takes the settings of the page `page` from `other`, and leaves the rest.
+    fn take_page(&mut self, page: &str, other: PrefsDraft) {
+        match page {
+            "general" => {
+                self.reopen_last_session = other.reopen_last_session;
+                self.restore_last_view = other.restore_last_view;
+                self.reload_changed_files = other.reload_changed_files;
+                self.recent_limit = other.recent_limit;
+                self.show_secured_notice = other.show_secured_notice;
+                self.default_mode = other.default_mode;
+                self.tools_right = other.tools_right;
+                self.rail_right = other.rail_right;
+                self.system_title_bar = other.system_title_bar;
+            }
+            "appearance" => {
+                self.theme = other.theme;
+                self.ui_scale = other.ui_scale;
+                self.animation = other.animation;
+                self.show_page_edge_shadows = other.show_page_edge_shadows;
+                self.reading_colors = other.reading_colors;
+                self.custom_reading_colors = other.custom_reading_colors;
+            }
+            "language" => {
+                self.language = other.language;
+                self.units = other.units;
+            }
+            "view" => {
+                self.view_defaults = other.view_defaults;
+                self.always_default_view = other.always_default_view;
+                self.full_screen_fill = other.full_screen_fill;
+                self.full_screen_escape_exits = other.full_screen_escape_exits;
+                self.scroll_speed = other.scroll_speed;
+                self.invert_middle_drag = other.invert_middle_drag;
+            }
+            "edit" => {
+                self.show_rulers = other.show_rulers;
+                self.show_page_boxes = other.show_page_boxes;
+                self.text_links = other.text_links;
+            }
+            "comment" => {
+                self.author = other.author;
+                self.hide_empty_highlight_hover = other.hide_empty_highlight_hover;
+            }
+            "fill" => {
+                self.show_form_field_reminder = other.show_form_field_reminder;
+                self.highlight_fields = other.highlight_fields;
+                self.flatten_fill_sign_on_save = other.flatten_fill_sign_on_save;
+                self.ask_to_lock_signatures = other.ask_to_lock_signatures;
+                self.date_format = other.date_format;
+                self.date_language = other.date_language;
+            }
+            "print" => self.print = other.print,
+            _ => {}
         }
     }
 }
@@ -184,7 +277,7 @@ impl HaloPdfApp {
     }
 
     /// Opens Preferences, or leaves the open window as it is, showing the page `page` (the id its `PageSpec` has).
-    pub(crate) fn open_preferences_at(&mut self, page: &str) {
+    pub fn open_preferences_at(&mut self, page: &str) {
         self.open_preferences();
         if let Some(session) = self.preferences.as_mut() {
             session.state.selected = page.to_string();
@@ -217,16 +310,15 @@ impl HaloPdfApp {
         let Some(mut session) = self.preferences.take() else {
             return;
         };
-        let PreferencesSession { state, draft, selection, host, answers } = &mut session;
+        let PreferencesSession { state, draft, before_reset, host, answers } = &mut session;
         let ctx = ui.ctx().clone();
         let output = {
-            let mut prefs = Prefs::new(self, draft, selection, host, answers, &ctx);
+            let mut prefs = Prefs::new(self, draft, before_reset, host, answers, &ctx);
             PreferencesWindow::new(Bind::bound(state))
                 .mode(PreferencesMode::Live)
-                .layout(PreferencesLayout::Cards)
-                // Production applies each row as it changes, and Escape closes the window with the typing kept.
+                .layout(PreferencesLayout::Categories)
+                // Each row applies as it changes, and Escape leaves the page or closes the window with the typing kept.
                 .escape_keeps_typing()
-                .remember(SaveKey::new("halopdf.preferences"))
                 .show(ui, &mut prefs)
         };
         if let Some(request) = output.pick_color {
@@ -254,6 +346,10 @@ struct Texts {
     unwritable: String,
     date_help: String,
     date_custom_id: &'static str,
+    /// The unit the system's region measures in, as the choice that follows it says.
+    system_unit: String,
+    dpi_ids: Vec<String>,
+    print_dpi: String,
 }
 
 impl Texts {
@@ -289,6 +385,9 @@ impl Texts {
                 &[("escape", "\\")],
             ),
             date_custom_id: "custom",
+            system_unit: i18n::fmt(tl!("Same as the system ({unit})"), &[("unit", Unit::system().label())]),
+            dpi_ids: crate::print_ui::IMAGE_DPI.iter().map(|dpi| format!("{dpi:.0}")).collect(),
+            print_dpi: format!("{:.0}", draft.print.dpi),
         }
     }
 }
@@ -302,7 +401,7 @@ const FOLLOW_ID: &str = "";
 struct Prefs<'a> {
     app: &'a mut HaloPdfApp,
     draft: &'a mut PrefsDraft,
-    selection: &'a mut SelectionChange,
+    before_reset: &'a mut Option<(String, PrefsDraft)>,
     host: &'a mut DialogHost,
     answers: &'a Answers,
     ctx: &'a egui::Context,
@@ -313,85 +412,14 @@ impl<'a> Prefs<'a> {
     fn new(
         app: &'a mut HaloPdfApp,
         draft: &'a mut PrefsDraft,
-        selection: &'a mut SelectionChange,
+        before_reset: &'a mut Option<(String, PrefsDraft)>,
         host: &'a mut DialogHost,
         answers: &'a Answers,
         ctx: &'a egui::Context,
     ) -> Self {
         let texts = Texts::new(app, draft, ctx);
-        Self { app, draft, selection, host, answers, ctx, texts }
+        Self { app, draft, before_reset, host, answers, ctx, texts }
     }
-}
-
-type Table<'a, T> = Vec<(T, &'static str, &'a str)>;
-
-/// A choice row over `table` (value, id, label) with `current` chosen.
-fn choice_row<'a, T: Copy + PartialEq>(key: &'a str, label: &'a str, current: T, table: &Table<'a, T>) -> RowSpec<'a> {
-    let value = table.iter().find(|(v, ..)| *v == current).map_or("", |(_, id, _)| *id);
-    RowSpec::new(key, label, RowKind::choice(value, table.iter().map(|(_, id, l)| Entry::new(*id, l.to_string())).collect()))
-}
-
-/// The value a choice row's `id` stands for.
-fn lookup<T: Copy>(table: &Table<'_, T>, id: &str) -> Option<T> {
-    table.iter().find(|(_, i, _)| *i == id).map(|(v, ..)| *v)
-}
-
-fn side_table<'a>() -> Table<'a, bool> {
-    vec![(false, "left", tl!("Left")), (true, "right", tl!("Right"))]
-}
-
-fn animation_table<'a>() -> Table<'a, MotionChoice> {
-    vec![
-        (MotionChoice::System, "system", tl_ctx!("animation effects", "Use system setting")),
-        (MotionChoice::Full, "on", tl_ctx!("animation effects", "On")),
-        (MotionChoice::Off, "off", tl_ctx!("animation effects", "Off")),
-    ]
-}
-
-fn mode_table<'a>() -> Table<'a, Mode> {
-    vec![
-        (Mode::AllTools, "all", tl!("All tools")),
-        (Mode::Read, "read", tl!("Read")),
-        (Mode::Edit, "edit", tl!("Edit")),
-        (Mode::Convert, "convert", tl!("Convert")),
-        (Mode::Sign, "sign", tl!("E-Sign")),
-    ]
-}
-
-fn layout_table<'a>() -> Table<'a, PageDisplay> {
-    vec![(PageDisplay::Single, "single", tl!("Single page")), (PageDisplay::TwoUp, "two-up", tl!("Two-page view"))]
-}
-
-fn fit_table<'a>() -> Table<'a, Fit> {
-    vec![(Fit::Width, "width", tl!("Fit to width")), (Fit::Page, "page", tl!("Zoom to page level")), (Fit::None, "custom", tl!("Custom"))]
-}
-
-fn unit_table<'a>() -> Table<'a, Unit> {
-    vec![
-        (Unit::Inches, "in", Unit::Inches.label()),
-        (Unit::Millimetres, "mm", Unit::Millimetres.label()),
-        (Unit::Centimetres, "cm", Unit::Centimetres.label()),
-        (Unit::Points, "pt", Unit::Points.label()),
-    ]
-}
-
-fn speed_table<'a>() -> Table<'a, ScrollSpeed> {
-    vec![
-        (ScrollSpeed::Slow, "slow", tl_ctx!("scroll speed", ScrollSpeed::Slow.label())),
-        (ScrollSpeed::Normal, "normal", tl_ctx!("scroll speed", ScrollSpeed::Normal.label())),
-        (ScrollSpeed::Fast, "fast", tl_ctx!("scroll speed", ScrollSpeed::Fast.label())),
-    ]
-}
-
-/// The reading-colour presets by the id `ReadingColors::mode_name` gives them.
-fn reading_presets() -> [(&'static str, &'static str, halopdf_render::ReadingColors); 5] {
-    [
-        ("off", tl!("Off"), halopdf_render::ReadingColors::default()),
-        ("black-on-white", tl!("Black on white"), halopdf_render::ReadingColors::BLACK_ON_WHITE),
-        ("white-on-black", tl!("White on black"), halopdf_render::ReadingColors::WHITE_ON_BLACK),
-        ("yellow-on-black", tl!("Yellow on black"), halopdf_render::ReadingColors::YELLOW_ON_BLACK),
-        ("green-on-black", tl!("Green on black"), halopdf_render::ReadingColors::GREEN_ON_BLACK),
-    ]
 }
 
 fn rgb(c: [u8; 3]) -> Rgba {
@@ -421,12 +449,15 @@ fn date_language_picker_name(ctx: &egui::Context, l: &halopdf_engine::dates::Dat
 
 impl PreferencesModel for Prefs<'_> {
     fn pages(&self) -> Vec<PageSpec<'_>> {
-        vec![self.general_page(), self.appearance_page(), self.documents_page(), self.comment_page(), self.fill_sign_page()]
+        self.every_page()
     }
 
     fn set(&mut self, key: &str, value: PrefValue) {
+        // Another change is no longer the page as its reset left it.
+        *self.before_reset = None;
         let d = &mut *self.draft;
         match (key, value) {
+            ("appearance.mode", PrefValue::Choice(id)) => d.theme = lookup(&theme_table(), &id).unwrap_or(d.theme),
             ("general.language", PrefValue::Choice(id)) => {
                 d.language = id;
                 // Previews the language; `cancel` installs the saved one again.
@@ -490,7 +521,8 @@ impl PreferencesModel for Prefs<'_> {
             ("view.always", PrefValue::Bool(v)) => d.always_default_view = v,
             ("view.text_links", PrefValue::Bool(v)) => d.text_links = v,
             ("view.show_page_boxes", PrefValue::Bool(on)) => d.show_page_boxes = on,
-            ("view.units", PrefValue::Choice(id)) => d.units = lookup(&unit_table(), &id).unwrap_or(d.units),
+            ("view.units", PrefValue::Choice(id)) => d.units = lookup(&unit_table(), &id),
+            ("view.rulers", PrefValue::Bool(on)) => d.show_rulers = on,
             ("view.scroll_speed", PrefValue::Choice(id)) => d.scroll_speed = lookup(&speed_table(), &id).unwrap_or(d.scroll_speed),
             ("view.invert_middle", PrefValue::Bool(v)) => d.invert_middle_drag = v,
             ("comment.author", PrefValue::Text(v)) => d.author = v.chars().take(crate::MAX_AUTHOR_CHARS).collect(),
@@ -503,6 +535,13 @@ impl PreferencesModel for Prefs<'_> {
                 }
             }
             ("fill.date_language", PrefValue::Choice(id)) => d.date_language = (id != FOLLOW_ID).then_some(id),
+            ("print.collate", PrefValue::Bool(v)) => d.print.collate = v,
+            ("print.colour", PrefValue::Choice(id)) => d.print.grayscale = lookup(&colour_table(), &id).unwrap_or(d.print.grayscale),
+            ("print.content", PrefValue::Choice(id)) => d.print.content = lookup(&content_table(), &id).unwrap_or(d.print.content),
+            ("print.as_image", PrefValue::Bool(v)) => d.print.as_image = v,
+            ("print.dpi", PrefValue::Choice(id)) => {
+                d.print.dpi = id.parse().ok().filter(|dpi| crate::print_ui::IMAGE_DPI.contains(dpi)).unwrap_or(d.print.dpi);
+            }
             _ => {}
         }
     }
@@ -513,90 +552,56 @@ impl PreferencesModel for Prefs<'_> {
         }
         let before = self.draft.date_format.clone();
         let mut text = self.draft.date_format.clone();
-        TextField::new(tl!("Pattern"), Bind::bound(&mut text)).limit(halopdf_engine::dates::MAX_DATE_FORMAT_CHARS).show(ui);
+        // The pattern stands in the group's column as its other settings do, what it gives today under it.
+        Field::new(tl!("Pattern")).show(ui, |ui, _| {
+            Stack::new().show(ui, |ui, _| {
+                TextField::new(tl!("Pattern"), Bind::bound(&mut text)).limit(halopdf_engine::dates::MAX_DATE_FORMAT_CHARS).show(ui);
+                let (tone, line) = match &self.texts.today {
+                    Ok(today) => (Tone::Info, i18n::fmt(tl!("Today: {date}"), &[("date", today)])),
+                    Err(e) => (Tone::Bad, e.clone()),
+                };
+                Notice::new(tone, Label::from(line)).layout(NoticeLayout::Inline).show(ui);
+                if !self.texts.unwritable.is_empty() {
+                    Notice::new(Tone::Warn, Label::from(self.texts.unwritable.clone())).layout(NoticeLayout::Inline).show(ui);
+                }
+            });
+        });
         self.draft.date_format = text;
-        match &self.texts.today {
-            Ok(today) => {
-                let line = i18n::fmt(tl!("Today: {date}"), &[("date", today)]);
-                Notice::new(Tone::Info, Label::from(line)).layout(NoticeLayout::Inline).show(ui);
-            }
-            Err(e) => {
-                Notice::new(Tone::Bad, Label::from(e.clone())).layout(NoticeLayout::Inline).show(ui);
-            }
+        let changed = self.draft.date_format != before;
+        if changed {
+            *self.before_reset = None;
         }
-        if !self.texts.unwritable.is_empty() {
-            Notice::new(Tone::Warn, Label::from(self.texts.unwritable.clone())).layout(NoticeLayout::Inline).show(ui);
-        }
-        self.draft.date_format != before
+        changed
     }
 
-    fn custom_page(&mut self, ui: &mut Ui, page: &str) -> bool {
-        if page != "appearance" {
-            return false;
-        }
-        let before = self.selection.clone();
-        // HaloPDF keeps its own appearance and no favourite themes (L-224).
-        let suite = self.app.suite_view();
-        let system_dark = craft::ui::runtime::env::system_appearance(self.ctx).appearance.mode == Some(craft::theme::Mode::Dark);
-        AppearancePage::new(&suite, Bind::bound(&mut *self.selection))
-            .can_favorite(false)
-            .size(false)
-            .text_size(false)
-            .contrast(false)
-            .system_dark(system_dark)
-            .show(ui);
-        *self.selection != before
+    fn custom_page(&mut self, _: &mut Ui, _: &str) -> bool {
+        false
     }
 
     fn reset_page(&mut self, page: &str) {
-        let fresh = PrefsDraft::defaults();
-        let d = &mut *self.draft;
-        match page {
-            "general" => {
-                d.language = fresh.language;
-                i18n::set_current(Lang::from_pref(&d.language));
-                d.ui_scale = fresh.ui_scale;
-                d.tools_right = fresh.tools_right;
-                d.rail_right = fresh.rail_right;
-                d.animation = fresh.animation;
-                d.reopen_last_session = fresh.reopen_last_session;
-                d.restore_last_view = fresh.restore_last_view;
-                d.reload_changed_files = fresh.reload_changed_files;
-                d.show_secured_notice = fresh.show_secured_notice;
-                d.recent_limit = fresh.recent_limit;
-                d.system_title_bar = fresh.system_title_bar;
-            }
-            "appearance" => {
-                *self.selection = SelectionChange::default();
-                d.show_page_edge_shadows = fresh.show_page_edge_shadows;
-                d.reading_colors = fresh.reading_colors;
-                d.custom_reading_colors = fresh.custom_reading_colors;
-                d.highlight_fields = fresh.highlight_fields;
-            }
-            "documents" => {
-                d.default_mode = fresh.default_mode;
-                d.view_defaults = fresh.view_defaults;
-                d.full_screen_fill = fresh.full_screen_fill;
-                d.full_screen_escape_exits = fresh.full_screen_escape_exits;
-                d.always_default_view = fresh.always_default_view;
-                d.show_form_field_reminder = fresh.show_form_field_reminder;
-                d.text_links = fresh.text_links;
-                d.units = fresh.units;
-                d.show_page_boxes = fresh.show_page_boxes;
-                d.scroll_speed = fresh.scroll_speed;
-                d.invert_middle_drag = fresh.invert_middle_drag;
-            }
-            "comment" => {
-                d.author = fresh.author;
-                d.hide_empty_highlight_hover = fresh.hide_empty_highlight_hover;
-            }
-            "fill" => {
-                d.flatten_fill_sign_on_save = fresh.flatten_fill_sign_on_save;
-                d.ask_to_lock_signatures = fresh.ask_to_lock_signatures;
-                d.date_format = fresh.date_format;
-                d.date_language = fresh.date_language;
-            }
-            _ => {}
+        *self.before_reset = Some((page.to_owned(), self.draft.clone()));
+        self.set_page(page, PrefsDraft::defaults());
+    }
+
+    fn page_at_defaults(&self, page: &str) -> bool {
+        let mut reset = self.draft.clone();
+        reset.take_page(page, PrefsDraft::defaults());
+        reset == *self.draft
+    }
+
+    fn can_undo_reset(&self, page: &str) -> bool {
+        self.before_reset.as_ref().is_some_and(|(reset, _)| reset == page)
+    }
+
+    fn undo_reset(&mut self, page: &str) {
+        if let Some((_, before)) = self.before_reset.take_if(|(reset, _)| reset == page) {
+            self.set_page(page, before);
+        }
+    }
+
+    fn open_page(&mut self, page: &str) {
+        if page == pages::SHORTCUTS {
+            self.app.open_shortcuts(self.ctx);
         }
     }
 
@@ -618,7 +623,7 @@ impl PreferencesDraft for Prefs<'_> {
         let mut saved = PrefsDraft::from_app(self.app);
         // Opening the custom colour controls is a UI choice, even if no colour has changed.
         saved.custom_reading_colors = self.draft.custom_reading_colors;
-        *self.draft != saved || *self.selection != SelectionChange::default()
+        *self.draft != saved
     }
 
     fn can_ok(&self) -> bool {
@@ -635,6 +640,7 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.session.set_date_format(&d.date_format).map_err(|_| tl!("The date pattern can't be used.").to_string())?;
         self.app.session.set_date_language(d.date_language.as_deref()).map_err(|_| tl!("The date language can't be used.").to_string())?;
 
+        self.app.set_theme_preference(d.theme);
         self.app.language = d.language;
         i18n::set_current(Lang::from_pref(&self.app.language));
         self.app.ui_scale = d.ui_scale;
@@ -663,7 +669,8 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.highlight_fields = d.highlight_fields;
         self.app.always_default_view = d.always_default_view;
         self.app.text_links = d.text_links;
-        self.app.units = d.units;
+        self.app.set_units(d.units);
+        self.app.show_rulers = d.show_rulers;
         self.app.show_page_boxes = d.show_page_boxes;
         self.app.scroll_speed = d.scroll_speed;
         self.app.invert_middle_drag = d.invert_middle_drag;
@@ -672,7 +679,9 @@ impl PreferencesDraft for Prefs<'_> {
         self.app.flatten_fill_sign_on_save = d.flatten_fill_sign_on_save;
         self.app.ask_to_lock_signatures = d.ask_to_lock_signatures;
 
-        self.app.apply_selection(std::mem::take(&mut *self.selection));
+        let print = &mut self.app.print_draft;
+        PrintDefaults { collate: print.collate, grayscale: print.grayscale, content: print.content, as_image: print.as_image, dpi: print.dpi } =
+            d.print;
 
         let defaults = self.app.view_defaults;
         let changes = ViewPrefChanges {
@@ -695,157 +704,14 @@ impl PreferencesDraft for Prefs<'_> {
 
     fn cancel(&mut self) {
         i18n::set_current(Lang::from_pref(&self.app.language));
-        *self.selection = SelectionChange::default();
     }
 }
 
 impl Prefs<'_> {
-    fn general_page(&self) -> PageSpec<'_> {
-        let d = &*self.draft;
-        let t = &self.texts;
-        let mut languages = vec![Entry::new(i18n::AUTO, tl!("Auto"))];
-        let drawable = |text: &str| picker_text_is_drawable(self.ctx, text);
-        languages.extend(Lang::for_picker_by(|l| l.picker_name(drawable)).into_iter().map(|l| Entry::new(l.code(), l.picker_name(drawable))));
-        let language = if Lang::from_code(&d.language).is_some() { d.language.as_str() } else { i18n::AUTO };
-        let mut scales = vec![Entry::new(AUTO_ID, t.auto_scale.clone())];
-        scales.extend(t.scale_ids.iter().map(|(id, label)| Entry::new(id.as_str(), label.clone())));
-        let scale = d.ui_scale.map_or(AUTO_ID, |f| {
-            t.scale_ids.iter().find(|(id, _)| id.parse::<u32>().is_ok_and(|p| p == ui_scale::percent(f))).map_or(AUTO_ID, |(id, _)| id.as_str())
-        });
-        let mut rows = vec![
-            RowSpec::new("general.language", tl!("Interface language"), RowKind::choice(language, languages)),
-            RowSpec::new("general.scale", tl!("Interface size"), RowKind::choice(scale, scales))
-                .help(tl!("Auto follows the system's text size. Pages always render at the display's full resolution.")),
-            choice_row("general.tools_side", tl!("Tools panel side"), d.tools_right, &side_table()),
-            choice_row("general.rail_side", tl!("Navigation rail side"), d.rail_right, &side_table()),
-            choice_row("general.animation", tl!("Animation effects"), d.animation, &animation_table()),
-        ];
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            rows.push(RowSpec::new(
-                "general.reopen",
-                tl!("Reopen the files that were open when HaloPDF last closed"),
-                RowKind::Bool(d.reopen_last_session),
-            ));
-            rows.push(RowSpec::new(
-                "general.restore_view",
-                tl!("Restore the last view (page, zoom and page display) when a document is opened again"),
-                RowKind::Bool(d.restore_last_view),
-            ));
-            rows.push(RowSpec::new("general.reload", tl!("Reload documents when their files change on disk"), RowKind::Bool(d.reload_changed_files)));
-        }
-        rows.push(RowSpec::new("general.secured_notice", tl!("Show a notice when a document is secured"), RowKind::Bool(d.show_secured_notice)));
-        #[cfg(not(target_arch = "wasm32"))]
-        rows.push(
-            RowSpec::new("general.recent", tl!("Recent files to keep"), RowKind::int(d.recent_limit as i64, 0..=crate::RECENT_FILES_MAX as i64))
-                .help(tl!("Lowering this forgets the oldest files. At 0 there is no list.")),
-        );
-        rows.push(
-            RowSpec::new("general.title_bar", tl!("Use system title bar"), RowKind::Bool(d.system_title_bar))
-                .help(tl!(
-                    "Show a basic title bar for the window buttons instead of the tab strip. GNOME doesn't draw title bars for apps, so this one doesn't follow its theme."
-                ))
-                .visible(self.app.system_title_bar_available(self.ctx)),
-        );
-        PageSpec::new("general", tl!("General & Interface"), rows)
-    }
-
-    fn appearance_page(&self) -> PageSpec<'_> {
-        let d = &*self.draft;
-        let mode = if d.custom_reading_colors { "custom" } else { d.reading_colors.mode_name() };
-        let presets = reading_presets();
-        let mut modes: Vec<_> = presets.iter().map(|(id, label, _)| Entry::new(*id, *label)).collect();
-        modes.push(Entry::new("custom", tl!("Custom")));
-        let custom = mode == "custom";
-        let (text, background, only_black, line_art) =
-            d.reading_colors.params.map_or(([0, 0, 0], [255, 255, 255], false, true), |p| (p.text, p.background, p.only_black, p.line_art));
-        let reading = vec![
-            RowSpec::new("appearance.reading.mode", tl!("Reading colours"), RowKind::choice(mode, modes)),
-            RowSpec::new("appearance.reading.text", tl!("Text"), RowKind::Color(rgb(text))).enabled(custom),
-            RowSpec::new("appearance.reading.background", tl!("Page background"), RowKind::Color(rgb(background))).enabled(custom),
-            RowSpec::new("appearance.reading.only_black", tl!("Only change the colour of black text or line art"), RowKind::Bool(only_black))
-                .enabled(custom),
-            RowSpec::new("appearance.reading.line_art", tl!("Change the colour of line art as well as text"), RowKind::Bool(line_art))
-                .enabled(custom),
-        ];
-        let display = vec![
-            RowSpec::new("appearance.edge_shadows", tl!("Show Page Edge Shadows"), RowKind::Bool(d.show_page_edge_shadows)),
-            RowSpec::new("appearance.highlight_fields", tl!("Highlight fields"), RowKind::Bool(d.highlight_fields)),
-        ];
-        PageSpec::custom("appearance", tl_ctx!("theme", "Appearance"))
-            .group(GroupSpec::new(None, display))
-            .group(GroupSpec::new(Some(tl!("Reading colours")), reading))
-            .footnote(tl!("Colours are remapped while rendering; the document itself never changes."))
-    }
-
-    fn documents_page(&self) -> PageSpec<'_> {
-        let d = &*self.draft;
-        let v = &d.view_defaults;
-        let rows = vec![
-            choice_row("view.mode", tl!("Default workspace mode"), d.default_mode, &mode_table())
-                .help(tl!("Used when opening PDFs. An explicit launch or control mode takes precedence for the session.")),
-            RowSpec::new("view.form_reminder", tl!("Show form field reminder"), RowKind::Bool(d.show_form_field_reminder)),
-            choice_row("view.layout", tl!("Default page display"), v.display, &layout_table()),
-            RowSpec::new("view.continuous", tl!("Continuous scrolling"), RowKind::Bool(v.continuous)),
-            RowSpec::new("view.gaps", tl!("Show gaps between pages"), RowKind::Bool(v.page_gaps))
-                .help(tl!("Hide gaps to join page edges. Margins inside the PDF remain unchanged.")),
-            RowSpec::new("view.full_screen_fill", tl!("Full screen fills the screen with one page at a time"), RowKind::Bool(d.full_screen_fill))
-                .help(tl!("Turn off to keep the page display, such as continuous scrolling, in full screen.")),
-            RowSpec::new("view.full_screen_escape", tl!("Esc leaves full screen"), RowKind::Bool(d.full_screen_escape_exits))
-                .help(tl!("Turn off so that only Ctrl+L (⌃⌘F on macOS) leaves full screen, as for a kiosk display.")),
-            choice_row("view.fit", tl!("Default zoom"), v.fit, &fit_table())
-                .help(tl!("Used when a PDF doesn't ask for a layout or zoom. Continuous scrolling never snaps between pages.")),
-            RowSpec::new("view.zoom", tl!("Custom zoom (%)"), RowKind::int((v.zoom * 100.0).round() as i64, 8..=6400)),
-            RowSpec::new("view.always", tl!("Always use my default zoom and page layout"), RowKind::Bool(d.always_default_view)),
-            RowSpec::new("view.text_links", tl!("Open web and email addresses written in the page text"), RowKind::Bool(d.text_links))
-                .help(tl!("Only web (http, https) and email addresses open, and HaloPDF asks first, as for other links.")),
-            choice_row("view.units", tl!("Units"), d.units, &unit_table()).help(tl!("For page sizes and margins.")),
-            RowSpec::new("view.show_page_boxes", tl!("Show art, trim and bleed boxes"), RowKind::Bool(d.show_page_boxes))
-                .help(tl!("Box edge marks: bleed has one tick, trim has two, and art has three.")),
-            choice_row("view.scroll_speed", tl!("Scroll speed (mouse wheel and arrow keys)"), d.scroll_speed, &speed_table()),
-            RowSpec::new("view.invert_middle", tl!("Invert middle-button drag"), RowKind::Bool(d.invert_middle_drag))
-                .help(tl!("Panning or auto-scrolling with the middle (wheel) button moves the page the other way.")),
-        ];
-        PageSpec::new("documents", tl!("Documents and view"), rows)
-    }
-
-    fn comment_page(&self) -> PageSpec<'_> {
-        let d = &*self.draft;
-        let rows = vec![
-            RowSpec::new("comment.author", tl!("Name on new comments"), RowKind::Text(d.author.as_str())),
-            RowSpec::new(
-                "comment.hide_hover",
-                tl!("Hide hover previews for highlights without comment text"),
-                RowKind::Bool(d.hide_empty_highlight_hover),
-            ),
-        ];
-        PageSpec::new("comment", tl!("Comment"), rows)
-    }
-
-    fn fill_sign_page(&self) -> PageSpec<'_> {
-        use halopdf_engine::dates::{DATE_FORMATS, DATE_LANGUAGES};
-        let d = &*self.draft;
-        let t = &self.texts;
-        let preset = DATE_FORMATS.iter().position(|f| *f == d.date_format).and_then(|i| DATE_FORMATS.get(i).copied()).unwrap_or(t.date_custom_id);
-        let mut presets: Vec<_> = DATE_FORMATS.iter().zip(&t.date_samples).map(|(f, sample)| Entry::new(*f, sample.clone())).collect();
-        presets.push(Entry::new(t.date_custom_id, tl!("Custom")));
-        let mut languages = vec![Entry::new(FOLLOW_ID, t.date_follow.clone())];
-        languages.extend(DATE_LANGUAGES.iter().map(|l| Entry::new(l.code, date_language_picker_name(self.ctx, l))));
-        let language = d.date_language.as_deref().filter(|c| DATE_LANGUAGES.iter().any(|l| l.code == *c)).unwrap_or(FOLLOW_ID);
-        let rows = vec![
-            RowSpec::new("fill.flatten", tl!("Flatten Fill & Sign when saving"), RowKind::Bool(d.flatten_fill_sign_on_save))
-                .help(tl!("Text, marks and signatures become part of the page. Other comments stay editable.")),
-            RowSpec::new(
-                "fill.ask_lock",
-                tl!("Otherwise, ask on the first save after a signature is placed"),
-                RowKind::Bool(d.ask_to_lock_signatures),
-            )
-            .enabled(!d.flatten_fill_sign_on_save),
-            RowSpec::new("fill.date_preset", tl!("Fill & Sign dates"), RowKind::choice(preset, presets)).keywords(tl!("Date format")),
-            RowSpec::new("fill.date_pattern", tl!("Pattern"), RowKind::CustomRows).keywords(tl!("Date format")).help(t.date_help.as_str()),
-            RowSpec::new("fill.date_language", tl!("Language"), RowKind::choice(language, languages)).keywords(tl!("Date format")),
-        ];
-        PageSpec::new("fill", tl!("Fill & Sign"), rows)
+    /// Gives the page `page` the settings it has in `other`, a new interface language at once.
+    fn set_page(&mut self, page: &str, other: PrefsDraft) {
+        self.draft.take_page(page, other);
+        i18n::set_current(Lang::from_pref(&self.draft.language));
     }
 }
 
@@ -906,5 +772,131 @@ fn apply_view_pref_changes(view: &mut crate::DocView, defaults: &ViewDefaults, c
             shown.fit = Fit::None;
             shown.zoom = defaults.zoom;
         }
+    }
+}
+
+#[cfg(test)]
+#[cfg(not(target_arch = "wasm32"))]
+mod tests {
+    use super::*;
+
+    /// The keys of the settings before the pages were categories: five pages, two of them long.
+    const OLD_KEYS: [&str; 40] = [
+        "appearance.edge_shadows",
+        "appearance.highlight_fields",
+        "appearance.reading.background",
+        "appearance.reading.line_art",
+        "appearance.reading.mode",
+        "appearance.reading.only_black",
+        "appearance.reading.text",
+        "comment.author",
+        "comment.hide_hover",
+        "fill.ask_lock",
+        "fill.date_language",
+        "fill.date_pattern",
+        "fill.date_preset",
+        "fill.flatten",
+        "general.animation",
+        "general.language",
+        "general.rail_side",
+        "general.recent",
+        "general.reload",
+        "general.reopen",
+        "general.restore_view",
+        "general.scale",
+        "general.secured_notice",
+        "general.title_bar",
+        "general.tools_side",
+        "view.always",
+        "view.continuous",
+        "view.fit",
+        "view.form_reminder",
+        "view.full_screen_escape",
+        "view.full_screen_fill",
+        "view.gaps",
+        "view.invert_middle",
+        "view.layout",
+        "view.mode",
+        "view.scroll_speed",
+        "view.show_page_boxes",
+        "view.text_links",
+        "view.units",
+        "view.zoom",
+    ];
+
+    /// `run` on the model of an open window over a fresh app, in a pass of egui, as the window runs it.
+    fn with_prefs(run: impl Fn(&mut Prefs<'_>)) {
+        let mut app = HaloPdfApp::for_unit_tests();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        let mut session = PreferencesSession::new(&app);
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |_| {
+            let PreferencesSession { draft, before_reset, host, answers, .. } = &mut session;
+            run(&mut Prefs::new(&mut app, draft, before_reset, host, answers, &ctx));
+        });
+        output.textures_delta.clear();
+    }
+
+    #[test]
+    fn every_setting_is_on_one_page_and_no_page_is_long() {
+        with_prefs(|prefs| {
+            let pages = prefs.pages();
+            let keys: Vec<&str> = pages.iter().flat_map(|page| &page.groups).flat_map(|group| &group.rows).map(|row| row.key).collect();
+            for key in OLD_KEYS {
+                assert_eq!(keys.iter().filter(|k| **k == key).count(), 1, "{key}");
+            }
+            let mut added: Vec<&str> = keys.iter().copied().filter(|key| !OLD_KEYS.contains(key)).collect();
+            added.sort_unstable();
+            assert_eq!(added, ["appearance.mode", "print.as_image", "print.collate", "print.colour", "print.content", "print.dpi", "view.rulers"]);
+            for page in &pages {
+                assert!(page.icon.is_some() && page.section.is_some(), "{} is among the categories", page.id);
+                assert!(page.elsewhere || (1..=10).contains(&page.groups.iter().map(|g| g.rows.len()).sum::<usize>()), "{}", page.id);
+            }
+        });
+    }
+
+    /// Reset and its undo reach every setting of a page: a setting left out of `take_page` would keep its value.
+    #[test]
+    fn a_reset_reaches_every_setting_of_its_page() {
+        with_prefs(|prefs| {
+            let pages: Vec<String> = prefs.pages().iter().map(|page| page.id.to_owned()).collect();
+            for page in pages {
+                prefs.reset_page(&page);
+                let fresh = prefs.draft.clone();
+                let changes = prefs.pages().iter().find(|shown| shown.id == page).map(changed_values).unwrap_or_default();
+                for (key, value) in changes {
+                    prefs.set(&key, value.clone());
+                    assert!(*prefs.draft != fresh, "{key} changes with {value:?}");
+                    assert!(!prefs.page_at_defaults(&page), "{key} is no setting of {page}");
+                    let changed = prefs.draft.clone();
+                    prefs.reset_page(&page);
+                    assert!(*prefs.draft == fresh && prefs.page_at_defaults(&page), "{key} is reset with {page}");
+                    assert!(prefs.can_undo_reset(&page));
+                    prefs.undo_reset(&page);
+                    assert!(*prefs.draft == changed, "{key} comes back");
+                    prefs.reset_page(&page);
+                }
+            }
+        });
+    }
+
+    /// Another value for each row of `page` that has one of its own.
+    fn changed_values(page: &PageSpec<'_>) -> Vec<(String, PrefValue)> {
+        use craft::ui::patterns::preferences::RowKind;
+        let mut values = Vec::new();
+        for row in page.groups.iter().flat_map(|group| &group.rows).filter(|row| row.enabled) {
+            let value = match &row.kind {
+                RowKind::Bool(on) => PrefValue::Bool(!on),
+                RowKind::Int { value, .. } => PrefValue::Int(value + 1),
+                RowKind::Text(text) => PrefValue::Text(format!("{text}x")),
+                RowKind::Choice { value, options, .. } => {
+                    let other = options.iter().filter_map(|option| option.value()).find(|id| *id != value && **id != "custom");
+                    PrefValue::Choice((*other.unwrap_or_else(|| panic!("{} has one option", row.key))).to_owned())
+                }
+                _ => continue,
+            };
+            values.push((row.key.to_owned(), value));
+        }
+        values
     }
 }

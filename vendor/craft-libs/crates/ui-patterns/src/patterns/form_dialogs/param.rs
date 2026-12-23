@@ -487,6 +487,8 @@ pub(crate) struct RowOptions {
     options_in_row: bool,
     /// A radio row's options stand in a column with no caption, in a document dialog too ([`Param::stacked_options`]).
     stacked_options: bool,
+    /// A radio row's caption stands beside its options, as any row's beside its control ([`Param::captioned_options`]).
+    captioned_options: bool,
     /// The option of the radio row before this one that the row stands under ([`Param::under_option`]).
     under_option: Option<String>,
     beside: bool,
@@ -998,14 +1000,32 @@ impl Param {
         self
     }
 
+    /// For a [`ParamKind::Radio`] row: the caption stands beside the options in the form's label column, as any row's
+    /// beside its control, the options in a column or, with [`options_in_row`](Param::options_in_row), side by side (a
+    /// Mac dialog's Pages, over All, Current page and a range). Other kinds are unchanged.
+    #[must_use]
+    pub fn captioned_options(mut self) -> Self {
+        self.options.get_or_insert_default().captioned_options = true;
+        self
+    }
+
     /// The row belongs to the option `id` of the radio row it follows: it stands under that option, one indent step in
     /// (production's Pages per file under Number of pages), or right after the option, with no caption of its own,
     /// when the radio row's options stand in a row ([`options_in_row`](Param::options_in_row); production's colour
-    /// well after From colour). Only the rows that directly follow a radio row nest; elsewhere the mark is ignored.
+    /// well after From colour) or the row is marked [`beside_previous`](Param::beside_previous) (a Mac dialog's From
+    /// and its numbers). Only the rows that directly follow a radio row nest; elsewhere the mark is ignored.
     #[must_use]
     pub fn under_option(mut self, id: impl Into<String>) -> Self {
         self.options.get_or_insert_default().under_option = Some(id.into());
         self
+    }
+
+    /// The label the row shows beside its control, in the label column of the form: `None` for a row without one, whose
+    /// control names itself (a check box), stands under an option or takes the form's width.
+    pub fn caption(&self) -> Option<&Label> {
+        let beside =
+            !matches!(self.kind, ParamKind::Bool { .. } | ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
+        Some(&self.label).filter(|label| beside && !label.as_str().is_empty())
     }
 
     /// The option of the radio row before this one that the row stands under ([`under_option`](Param::under_option)).
@@ -1212,6 +1232,11 @@ impl RowOptions {
     /// Whether a radio row's options stand in a column with no caption.
     pub(crate) fn stacked_options(&self) -> bool {
         self.stacked_options
+    }
+
+    /// Whether a radio row's caption stands beside its options.
+    pub(crate) fn captioned_options(&self) -> bool {
+        self.captioned_options
     }
 
     /// The lines of a multi-line text row; `None` for a single line.

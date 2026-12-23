@@ -26,6 +26,7 @@ mod view;
 
 pub(crate) use editing::run_checked_edit;
 pub use losses::{RedactionLosses, RedactionLossesJob};
+pub use save::RecoveryJob;
 
 #[derive(Default)]
 pub struct Session {

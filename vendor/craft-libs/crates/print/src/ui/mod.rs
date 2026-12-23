@@ -7,10 +7,10 @@ pub(crate) mod panel;
 pub(crate) mod stories;
 
 pub use dialog::{
-    HostedPrint, PrintAnswer, PrintDialog, PrintDialogOutput, PrintDialogWords, PrintFinish, PrintLayout, PrintMarks, PrintSection, PrintSheet,
-    SheetContent, SheetPage,
+    HostedPrint, PdfAction, PrintAnswer, PrintDialog, PrintDialogOutput, PrintDialogWords, PrintFinish, PrintLayout, PrintMarks, PrintSection,
+    PrintSheet, SectionPlace, SheetContent, SheetPage,
 };
-pub use panel::{Destinations, DriverControls, PrintPanel, PrintPanelOutput, PrintWords};
+pub use panel::{Destinations, DriverControls, PanelPart, PrintPanel, PrintPanelOutput, PrintWords};
 
 use craft_ui::contract::Bind;
 use craft_ui::runtime::frame::request_repaint_after;

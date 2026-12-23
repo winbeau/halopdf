@@ -25,12 +25,21 @@ pub struct Placing<'a, P> {
     pub maximized: Option<&'a P>,
     /// The floating window whose column the dock lays out, by its id; `None` for a dock area's docked tree.
     pub window: Option<u64>,
+    /// Whether the docked columns have bars ([`DockConfig::column_bars`](super::DockConfig::column_bars)).
+    pub column_bars: bool,
 }
 
 impl<'a, P> Placing<'a, P> {
     /// The placing of a dock area's docked tree that hides nothing.
     pub fn new(sizes: DockSizes, spec: &'a dyn Fn(&P) -> PanelSpec, protected: &'a dyn Fn(&P) -> bool) -> Self {
-        Placing { sizes, spec, protected, hide: HidePanels::None, maximized: None, window: None }
+        Placing { sizes, spec, protected, hide: HidePanels::None, maximized: None, window: None, column_bars: true }
+    }
+
+    /// The docked columns with bars or without.
+    #[must_use]
+    pub fn column_bars(mut self, on: bool) -> Self {
+        self.column_bars = on;
+        self
     }
 
     /// The area hides `hide` and shows the frame of `maximized` alone.
@@ -80,7 +89,8 @@ pub fn placed_rect<P: Clone + Eq + Hash>(layout: &Layout<P>, moved: &[P], room: 
                     match frame.node {
                         Node::Dock { side, columns, .. } => {
                             for (column, cell) in columns.iter().zip(column_cells(columns, frame.rect, *side, flow, &placing.sizes, placing.spec)) {
-                                column_rects(column, cell, ColumnBar::Own, placing, moved, &mut rects)?;
+                                let bar = ColumnBar::of_docked(column, &placing.sizes, placing.spec, placing.column_bars);
+                                column_rects(column, cell, bar, placing, moved, &mut rects)?;
                             }
                         }
                         Node::Tabs { panels, .. } if panels.iter().any(|panel| moved.contains(panel)) => rects.push(frame.rect),

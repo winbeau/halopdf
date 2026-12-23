@@ -1,14 +1,14 @@
 //! `PreferencesPage` over a model with no draft: each edit reaches the model in the pass it lands in. With
-//! [`PreferencesLayout::Cards`] the page is one scrolling column of cards: every page is shown at once, short choices
-//! are segmented and the search counts its matches.
+//! [`PreferencesLayout::Categories`] the pages are categories, one shows at a time, short choices are radio buttons and
+//! the search leads to the setting it found.
 
 use craft_ui::buttons::Button;
 use craft_ui::contract::{Bind, Entry, Role, Show as _, ShowContainer as _};
 use craft_ui::display::Text;
 use craft_ui::form::Field;
 use craft_ui::patterns::preferences::{
-    GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesModel, PreferencesPage, PreferencesState, PreferencesWindow,
-    PreferencesWords, RowKind, RowSpec,
+    GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesLayout, PreferencesMode, PreferencesModel, PreferencesPage, PreferencesState,
+    PreferencesWindow, PreferencesWords, RowKind, RowSpec,
 };
 use craft_ui::runtime::env::Env;
 use craft_ui::runtime::words::CommonWords;
@@ -190,21 +190,31 @@ fn a_host_labelled_row_shows_its_rules_help_and_follows_its_enabled_state() {
     assert!(fixture.tree().is_disabled_key(button.node), "the disabled rule disables the host's button");
 }
 
+#[derive(Default)]
 struct Model {
     side: String,
+    snap: bool,
+    /// What Canvas had before its last reset.
+    before_reset: Option<bool>,
+    opened: Vec<String>,
 }
 
 impl PreferencesModel for Model {
     fn pages(&self) -> Vec<PageSpec<'_>> {
         let sides = vec![Entry::new("left", "Left"), Entry::new("right", "Right")];
+        let icon = || craft_behavior::IconId::new("settings");
         vec![
-            PageSpec::new("general", "General", vec![RowSpec::new("side", "Tools side", RowKind::choice(&self.side, sides))]),
-            PageSpec::new("canvas", "Canvas", vec![RowSpec::new("snap", "Snap", RowKind::Bool(true))]),
+            PageSpec::new("general", "General", vec![RowSpec::new("side", "Tools side", RowKind::choice(&self.side, sides))])
+                .category("Personal", icon()),
+            PageSpec::new("canvas", "Canvas", vec![RowSpec::new("snap", "Snap", RowKind::Bool(self.snap))]).category("Documents", icon()),
+            PageSpec::elsewhere("keys", "Keys").category("Documents", icon()),
         ]
     }
     fn set(&mut self, _: &str, value: PrefValue) {
-        if let PrefValue::Choice(side) = value {
-            self.side = side;
+        match value {
+            PrefValue::Choice(side) => self.side = side,
+            PrefValue::Bool(on) => self.snap = on,
+            _ => {}
         }
     }
     fn custom_row(&mut self, _: &mut Ui, _: &str) -> bool {
@@ -213,7 +223,22 @@ impl PreferencesModel for Model {
     fn custom_page(&mut self, _: &mut Ui, _: &str) -> bool {
         false
     }
-    fn reset_page(&mut self, _: &str) {}
+    fn reset_page(&mut self, _: &str) {
+        self.before_reset = Some(self.snap);
+        self.snap = false;
+    }
+    fn page_at_defaults(&self, page: &str) -> bool {
+        page == "canvas" && !self.snap
+    }
+    fn can_undo_reset(&self, page: &str) -> bool {
+        page == "canvas" && self.before_reset.is_some()
+    }
+    fn undo_reset(&mut self, _: &str) {
+        self.snap = self.before_reset.take().unwrap_or(self.snap);
+    }
+    fn open_page(&mut self, page: &str) {
+        self.opened.push(page.to_owned());
+    }
 }
 
 impl PreferencesDraft for Model {
@@ -226,37 +251,93 @@ impl PreferencesDraft for Model {
     fn cancel(&mut self) {}
 }
 
-/// A window of cards ([`PreferencesLayout::Cards`]) over two pages.
-fn fixture() -> Fixture {
-    let mut model = Model { side: "left".into() };
+/// A live window of categories over two pages and a dialog elsewhere; whether it closed.
+fn categories() -> (Fixture, Rc<RefCell<Model>>, Rc<Cell<bool>>) {
+    let model = Rc::new(RefCell::new(Model { side: "left".into(), snap: true, ..Model::default() }));
+    let closed = Rc::new(Cell::new(false));
+    let (shown, seen) = (Rc::clone(&model), Rc::clone(&closed));
     let mut state = PreferencesState::default();
-    Fixture::new(move |ui| {
-        let _ = PreferencesWindow::new(Bind::bound(&mut state)).layout(PreferencesLayout::Cards).embedded().show(ui, &mut model);
-    })
+    let mut fixture = Fixture::new(move |ui| {
+        if seen.get() {
+            return;
+        }
+        let window = PreferencesWindow::new(Bind::bound(&mut state)).layout(PreferencesLayout::Categories).mode(PreferencesMode::Live).embedded();
+        seen.set(window.show(ui, &mut *shown.borrow_mut()).closed.is_some());
+    });
+    fixture.room(egui::vec2(900.0, 900.0)).settle();
+    (fixture, model, closed)
+}
+
+fn press_label(fixture: &mut Fixture, label: &str) {
+    let hit = fixture.by_label(label).unwrap_or_else(|| panic!("{label} shows"));
+    fixture.click(&hit).settle();
+}
+
+fn shows(fixture: &Fixture, text: &str) -> bool {
+    fixture.texts().iter().any(|run| run.text.trim_end_matches(':') == text)
 }
 
 #[trial]
-fn every_page_is_a_card_on_one_scrolling_page() {
-    let mut fixture = fixture();
-    fixture.room(egui::vec2(700.0, 900.0)).settle();
-    assert!(fixture.by_label("General").is_some() && fixture.by_label("Canvas").is_some(), "both cards show at once");
+fn a_category_shows_its_page_alone_and_the_way_back() {
+    let (mut fixture, model, _) = categories();
+    assert!(["Personal", "Documents", "General", "Canvas", "Keys"].iter().all(|text| shows(&fixture, text)));
+    assert!(!shows(&fixture, "Tools side") && fixture.by_label("Show All").is_none(), "no page is open");
+    press_label(&mut fixture, "General");
+    assert!(shows(&fixture, "Tools side") && !shows(&fixture, "Canvas"), "one page at a time");
+    press_label(&mut fixture, "Right");
+    assert_eq!(model.borrow().side, "right", "a short choice is radio buttons, all of them in sight");
+    assert!(shows(&fixture, "Left"));
+    press_label(&mut fixture, "Show All");
+    assert!(shows(&fixture, "Canvas") && !shows(&fixture, "Tools side"));
+    press_label(&mut fixture, "Keys");
+    assert_eq!(model.borrow().opened, ["keys"], "a page kept elsewhere is the host's to open, once");
+    assert!(shows(&fixture, "Canvas"), "the categories stay");
 }
 
+/// Escape goes from a page to the categories, from a search to what it hid, and only then closes the window.
 #[trial]
-fn a_short_choice_is_a_row_of_segments() {
-    let mut fixture = fixture();
-    fixture.room(egui::vec2(700.0, 900.0)).settle();
-    let right = fixture.by_label("Right").expect("a segment for each option");
-    fixture.click(&right).settle();
-    assert!(fixture.texts().iter().any(|t| t.text == "Left"), "the other option stays shown beside it");
-}
-
-#[trial]
-fn the_search_shows_how_many_settings_match() {
-    let mut fixture = fixture();
-    fixture.room(egui::vec2(700.0, 900.0)).settle();
-    assert!(!fixture.texts().iter().any(|t| t.text.contains("match")), "no count without a search");
+fn escape_goes_back_a_step_before_it_closes_the_window() {
+    let (mut fixture, _, closed) = categories();
+    press_label(&mut fixture, "Canvas");
+    let escape = |fixture: &mut Fixture| {
+        fixture.key(egui::Key::Escape, egui::Modifiers::NONE).settle();
+    };
+    escape(&mut fixture);
+    assert!(!closed.get() && shows(&fixture, "General"), "back at the categories");
     let search = fixture.by_label("Search settings").expect("the search field");
     fixture.click(&search).type_text("snap").settle();
-    assert!(fixture.texts().iter().any(|t| t.text == "1 match"), "{:?}", fixture.texts().iter().map(|t| &t.text).collect::<Vec<_>>());
+    assert!(!shows(&fixture, "General"));
+    escape(&mut fixture);
+    assert!(!closed.get() && shows(&fixture, "General"), "the search is gone, the window is not");
+    escape(&mut fixture);
+    assert!(closed.get());
+}
+
+#[trial]
+fn a_search_lists_the_settings_and_leads_to_the_one_picked() {
+    let (mut fixture, _, _) = categories();
+    let search = fixture.by_label("Search settings").expect("the search field");
+    fixture.click(&search).type_text("snap").settle();
+    assert!(shows(&fixture, "1 match") && shows(&fixture, "Snap") && shows(&fixture, "Canvas"), "the setting with its page");
+    let mark = || std::any::type_name::<craft_ui::display::TargetMark>();
+    press_label(&mut fixture, "Snap");
+    assert!(fixture.by_role(Role::CHECK_BOX).len() == 1 && !shows(&fixture, "1 match"), "its page shows");
+    assert!(!fixture.styles_of(mark()).is_empty(), "the setting is marked");
+    fixture.click_at(egui::pos2(4.0, 4.0));
+    fixture.settle();
+    assert!(fixture.styles_of(mark()).is_empty(), "until the next press");
+}
+
+/// Restore Defaults is off on a page that has them, resets that page alone and can be taken back.
+#[trial]
+fn restored_defaults_can_be_taken_back() {
+    let (mut fixture, model, _) = categories();
+    press_label(&mut fixture, "Canvas");
+    assert!(fixture.by_label("Undo Restore").is_none());
+    press_label(&mut fixture, "Restore Defaults");
+    assert!(!model.borrow().snap);
+    let button = fixture.by_label("Restore Defaults").expect("the button stays");
+    assert!(fixture.tree().is_disabled_key(button.node), "nothing is left to restore");
+    press_label(&mut fixture, "Undo Restore");
+    assert!(model.borrow().snap && fixture.by_label("Undo Restore").is_none());
 }

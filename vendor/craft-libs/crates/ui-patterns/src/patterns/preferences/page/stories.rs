@@ -95,8 +95,8 @@ fn preferences_page_searching(ui: &mut Ui, data: &mut StoryData) -> StoryOutput 
     page(ui, data)
 }
 
-/// The page as one scrolling column of cards.
+/// The pages as categories.
 #[story(PreferencesPage<'static>, covers = [], drive = Drive::Never)]
-fn preferences_page_cards(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
-    laid_out(ui, data, PreferencesLayout::Cards)
+fn preferences_page_categories(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
+    laid_out(ui, data, PreferencesLayout::Categories)
 }

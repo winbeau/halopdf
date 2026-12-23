@@ -7,13 +7,13 @@ use craft::menu::{RibbonGroup, RibbonRow};
 use craft::ui::buttons::IconButton;
 use craft::ui::contract::{Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::layout_components::Row;
-use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape};
+use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape, StrokeWidth, TextLayout};
 use craft::ui::style::DataColor;
 use egui::{Color32, Rect, vec2};
 use halopdf_engine::StampKind;
 
 use super::items::{Item, choice, columns, large, small};
-use super::samples::gallery;
+use super::samples::{gallery, highlighter, on_card};
 use super::{RibbonAction, RibbonState, airy, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::CommentTool;
@@ -130,52 +130,79 @@ impl Markup {
         })
     }
 
-    /// The sample on its tile: a word marked so, on a page's white, or the stamp.
+    /// The sample: a word marked so, or the stamp.
     fn paint(self, cx: &ContentPainterCx<'_>, rect: Rect) {
-        let page = PaintShape::Rect(rect, egui::CornerRadius::same(2));
-        cx.with_draw(|draw| draw.data_fill(&page, DataColor::new(Color32::WHITE)));
         match self {
-            Markup::Text(mark, [r, g, b]) => {
-                let color = Color32::from_rgb(r, g, b);
-                let (size, ink) = (rect.height() * 0.4, Color32::from_gray(40));
-                let text = Rect::from_center_size(rect.center(), layout(cx, "Abc", size, ink).galley.size() + vec2(4.0, 0.0));
-                if mark == TextMark::Highlight {
-                    cx.with_draw(|draw| draw.data_fill(&PaintShape::Rect(text, egui::CornerRadius::ZERO), DataColor::new(color)));
-                }
-                word(cx, rect, "Abc", size, ink);
-                let y = match mark {
-                    TextMark::Highlight => return,
-                    TextMark::Underline => text.bottom(),
-                    TextMark::StrikeOut => rect.center().y,
+            Markup::Text(mark, color) => {
+                let size = rect.height() * 0.44;
+                // On a highlighter's light band the word is as black as on a page, whatever the card.
+                let ink = if mark == TextMark::Highlight { Color32::from_gray(34) } else { on_card(cx, [34, 34, 34]) };
+                let word = Word::new(cx, rect, "Abc", size, ink);
+                let line = |y: f32| Rect::from_center_size(egui::pos2(word.rect.center().x, y), vec2(word.rect.width(), (size * 0.1).max(1.5)));
+                let fill = |shape: Rect, round: f32, color: Color32| {
+                    let shape = PaintShape::Rect(shape, egui::CornerRadius::same(round.round() as u8));
+                    cx.with_draw(|draw| draw.data_fill(&shape, DataColor::new(color)));
                 };
-                let stroke = Rect::from_center_size(egui::pos2(rect.center().x, y), vec2(text.width(), 1.5));
-                cx.with_draw(|draw| draw.data_fill(&PaintShape::Rect(stroke, egui::CornerRadius::ZERO), DataColor::new(color)));
+                match mark {
+                    TextMark::Highlight => {
+                        fill(word.rect.expand2(vec2(size * 0.28, size * 0.24)), 3.0, highlighter(color));
+                        word.paint(cx);
+                    }
+                    TextMark::Underline => {
+                        word.paint(cx);
+                        fill(line(word.rect.bottom() + size * 0.2), 0.0, on_card(cx, color));
+                    }
+                    // Through the middle of the small letters.
+                    TextMark::StrikeOut => {
+                        word.paint(cx);
+                        fill(line(word.rect.bottom() - size * 0.27), 0.0, on_card(cx, color));
+                    }
+                }
             }
             Markup::Stamp(stamp) => {
-                let [r, g, b] = stamp.kind().color().map(|v| (v * 255.0).round() as u8);
-                let color = Color32::from_rgb(r, g, b);
-                let frame = PaintShape::Rect(rect.shrink2(vec2(3.0, rect.height() * 0.2)), egui::CornerRadius::same(2));
-                cx.with_draw(|draw| draw.stroke(&frame, craft::ui::primitives::StrokeWidth::Thin, DataColor::new(color)));
-                word(cx, rect, stamp.kind().label(), rect.height() * 0.3, color);
+                let color = on_card(cx, stamp.kind().color().map(|v| (v * 255.0).round() as u8));
+                let frame = PaintShape::Rect(rect.shrink2(vec2(0.0, rect.height() * 0.2)), egui::CornerRadius::same(3));
+                cx.with_draw(|draw| {
+                    draw.data_fill(&frame, DataColor::new(color.gamma_multiply(0.1)));
+                    draw.stroke(&frame, StrokeWidth::Thin, DataColor::new(color));
+                });
+                Word::new(cx, rect, stamp.kind().label(), rect.height() * 0.32, color).paint(cx);
             }
         }
     }
 }
 
-/// `text` in the middle of `rect`, `size` high, or smaller where it would not fit.
-fn word(cx: &ContentPainterCx<'_>, rect: Rect, text: &str, size: f32, color: Color32) {
-    let mut laid = layout(cx, text, size, color);
-    let room = rect.width() - 10.0;
-    if laid.galley.size().x > room {
-        laid = layout(cx, text, size * room / laid.galley.size().x, color);
-    }
-    let at = rect.center() - laid.galley.size() / 2.0;
-    cx.with_draw(|draw| draw.galley(at, &laid));
+/// A word in the middle of a sample.
+struct Word {
+    laid: TextLayout,
+    at: egui::Pos2,
+    /// From the top of its capitals to its baseline, which is what stands in the middle.
+    rect: Rect,
 }
 
-fn layout(cx: &ContentPainterCx<'_>, text: &str, size: f32, color: Color32) -> craft::ui::primitives::TextLayout {
-    let runs = [DocRun::new(text, craft::ui::fonts::FontRef::proportional(), size, DataColor::new(color))];
-    cx.layout(&DocText::new(&runs))
+impl Word {
+    /// How high the interface font's capitals are, as a share of its size.
+    const CAPITALS: f32 = 0.73;
+
+    /// `text` in the middle of `rect`, `size` high, or smaller where it would not fit.
+    fn new(cx: &ContentPainterCx<'_>, rect: Rect, text: &str, size: f32, color: Color32) -> Self {
+        let lay = |size: f32| {
+            let runs = [DocRun::new(text, craft::ui::fonts::FontRef::proportional(), size, DataColor::new(color))];
+            cx.layout(&DocText::new(&runs))
+        };
+        let (mut laid, mut size) = (lay(size), size);
+        let room = rect.width() - 8.0;
+        if laid.galley.size().x > room {
+            size *= room / laid.galley.size().x;
+            laid = lay(size);
+        }
+        let placed = Rect::from_center_size(rect.center(), vec2(laid.galley.size().x, size * Self::CAPITALS));
+        Word { at: egui::pos2(placed.left(), placed.bottom() - laid.first_baseline), rect: placed, laid }
+    }
+
+    fn paint(&self, cx: &ContentPainterCx<'_>) {
+        cx.with_draw(|draw| draw.galley(self.at, &self.laid));
+    }
 }
 
 pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {

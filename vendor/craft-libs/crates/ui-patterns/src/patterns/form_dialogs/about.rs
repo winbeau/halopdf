@@ -20,7 +20,7 @@ use crate::dialog::{Dialog, DialogId, DialogOutput, DialogResult, DialogStack, F
 use crate::display::{Divider, Picture, PictureSize, Shade, Text};
 use crate::layout::RowAlign;
 use crate::layout_components::{Row, Stack};
-use crate::list::{ListRow, ThumbSize};
+use crate::list::ListRow;
 use crate::pickers::Select;
 use crate::runtime::env::{Env, Label};
 use crate::runtime::overlay::CloseReason;
@@ -95,6 +95,9 @@ craft_ui::words! {
         commit_count: count "aboutDialog.commitCount" = "{n} commit" | "{n} commits";
     }
 }
+
+/// The side of the app's mark, in points: a Mac app's icon in its About window.
+const MARK_SIDE: u16 = 64;
 
 /// The dialog's tabs.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -402,18 +405,31 @@ impl Shown<'_> {
             return;
         }
         let dark = Env::of(ui).view().mode() == Mode::Dark;
+        let version = Label::from(words.version.fill(&[("version", info.version.as_str())]));
         // Four blocks set apart by the section gap: the blurb and version at the start edge, the community button and
         // the link row each centred across the body, the built-with line at the start edge. The app's mark, when it has
-        // one, is centred above them, and "Part of" with the suite's logo, when it has one, follows the link row.
+        // one, heads them as a Mac app's does, with the name and the version centred under it, and "Part of" with the
+        // suite's logo, when it has one, follows the link row.
         Stack::new().gap(Gap::Section).fill_width().show(ui, |ui, _| {
             if let Some(mark) = &info.mark {
-                Row::new().fill_width().align(RowAlign::Center).show(ui, |ui, _| {
-                    Picture::svg(mark.label.clone(), mark.source(dark)).extent(PictureSize::Thumb(ThumbSize::Small)).show(ui);
+                Stack::new().fill_width().show(ui, |ui, _| {
+                    let centred = |id: &'static str| Row::new().fill_width().align(RowAlign::Center).id_salt(id);
+                    centred("mark").show(ui, |ui, _| {
+                        Picture::svg(mark.label.clone(), mark.source(dark)).extent(PictureSize::Width(MARK_SIDE)).show(ui);
+                    });
+                    centred("name").show(ui, |ui, _| {
+                        Text::new(info.app_name.clone()).role(TypeRole::Heading).show(ui);
+                    });
+                    centred("version").show(ui, |ui, _| {
+                        Text::new(version.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+                    });
                 });
             }
             Stack::new().show(ui, |ui, _| {
                 Text::new(info.blurb.clone()).show(ui);
-                Text::new(words.version.fill(&[("version", info.version.as_str())])).show(ui);
+                if info.mark.is_none() {
+                    Text::new(version.clone()).show(ui);
+                }
             });
             if let Some(community) = &info.community {
                 Row::new().fill_width().align(RowAlign::Center).show(ui, |ui, _| {
@@ -446,7 +462,7 @@ impl Shown<'_> {
                     Picture::svg(logo.label.clone(), logo.source(dark)).show(ui);
                 });
             }
-            Text::new(info.built_with.clone()).shade(Shade::Faint).show(ui);
+            Text::new(info.built_with.clone()).role(TypeRole::Caption).shade(Shade::Faint).show(ui);
         });
     }
 

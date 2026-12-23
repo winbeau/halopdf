@@ -81,7 +81,7 @@ fn saved_json(app: &HaloPdfApp) -> String {
 }
 
 /// The answers for the Save as PDF picks to come: `count` files, `out0.pdf`, `out1.pdf`, ...
-fn saves(count: usize) -> ScriptedFiles {
+pub(crate) fn saves(count: usize) -> ScriptedFiles {
     ScriptedFiles::answering((0..count).map(|i| Picked::Paths(vec![out(i)])))
 }
 
@@ -225,7 +225,7 @@ impl Rig {
     }
 
     /// Runs the jobs and frames a Print to a printer needs to reach the spooler.
-    fn run_print(&mut self) {
+    pub(crate) fn run_print(&mut self) {
         self.jobs.run_all();
         self.run_steps(3);
         self.jobs.run_all();
@@ -233,12 +233,12 @@ impl Rig {
     }
 
     /// The dialog's listed fields, as `ui.inspect` gives them.
-    fn listed(&self) -> serde_json::Value {
+    pub(crate) fn listed(&self) -> serde_json::Value {
         self.state().dialogs.open_dialogs().last().and_then(|d| d.fields.clone()).unwrap_or(serde_json::Value::Null)
     }
 
     /// The sheet the pager shows and how many sheets there are.
-    fn pager(&self) -> (u64, u64) {
+    pub(crate) fn pager(&self) -> (u64, u64) {
         let fields = self.listed();
         (fields["sheet"].as_u64().unwrap_or(0), fields["sheets"].as_u64().unwrap_or(0))
     }
@@ -263,13 +263,13 @@ impl Rig {
     }
 
     /// What the `i`-th scripted Save wrote.
-    fn saved(&self, i: usize) -> Arc<Vec<u8>> {
+    pub(crate) fn saved(&self, i: usize) -> Arc<Vec<u8>> {
         Arc::new(self.files.file(Path::new(&out(i))).expect("saved"))
     }
 }
 
 /// Records the jobs that reach the spooler.
-fn record_spooler(h: &mut Rig) -> Arc<Mutex<Vec<spool::Job>>> {
+pub(crate) fn record_spooler(h: &mut Rig) -> Arc<Mutex<Vec<spool::Job>>> {
     let jobs: Arc<Mutex<Vec<spool::Job>>> = Arc::default();
     let sent = jobs.clone();
     h.state_mut().spooler = Some(Arc::new(move |_pdf: &[u8], job: &spool::Job| {
@@ -280,7 +280,7 @@ fn record_spooler(h: &mut Rig) -> Arc<Mutex<Vec<spool::Job>>> {
 }
 
 /// A printer list of the named printers, the first the default, with no papers of their own.
-fn list_printers(h: &mut Rig, names: &[&str]) {
+pub(crate) fn list_printers(h: &mut Rig, names: &[&str]) {
     let listed: Vec<spool::Printer> = names.iter().enumerate().map(|(i, n)| printer(n, i == 0)).collect();
     h.state_mut().printer_source = Some(Arc::new(move || listed.clone()));
     h.state_mut().printer_papers_source = Some(Arc::new(|_| Vec::new()));
@@ -449,7 +449,7 @@ fn invalid_ranges_are_explained_in_the_preview() {
 
 /// The button named `label` that is on screen: the title bar's and the ribbon's Print are in the tree behind the dialog,
 /// hidden, under the dialog button's name.
-fn shown_button<'h>(h: &'h Rig, label: &'h str) -> egui_kittest::Node<'h> {
+pub(crate) fn shown_button<'h>(h: &'h Rig, label: &'h str) -> egui_kittest::Node<'h> {
     h.get_all_by_role_and_label(Role::Button, label).find(|n| !n.accesskit_node().is_hidden()).expect("the button is on screen")
 }
 
@@ -688,6 +688,8 @@ fn architectural_page_can_be_matched_at_100_percent() {
         app.open_bytes(&egui::Context::default(), "architectural.pdf", None, bytes.as_ref().clone()).unwrap();
     });
     h.open();
+    // The group with the paper is closed until it is asked for.
+    h.action("fold.paper");
     h.get_by_label("PDF page: 36.00 × 24.00 in");
     h.action("paper.match");
     h.run_steps(1);
@@ -1399,7 +1401,8 @@ fn restored_paper_keeps_preview_and_saved_sheet_dimensions() {
     let a4 = PAPERS.iter().find(|(name, _)| *name == "A4").unwrap().1;
     let mut h = harness_with_settings(Some(r#"{"print_paper":"A4","print_paper_overridden":true}"#.into()));
     h.open();
-    h.get_by_label("Sheet 1 of 1");
+    assert_eq!(h.pager(), (1, 1));
+    h.get_by_label("1 / 1");
     let id = h.state().views[h.state().active.unwrap()].id;
     let doc = h.state().session.get(id).unwrap();
     let sizes: Vec<_> = doc.info.pages.iter().map(|p| (f64::from(p.width), f64::from(p.height))).collect();
@@ -1523,6 +1526,7 @@ fn a_booklet_decides_two_sided_itself() {
     let d = &h.state().print_draft;
     assert_eq!(d.duplex, Some(Duplex::LongEdge), "the Two-sided choice is kept");
     assert_eq!(d.job("x").duplex, Some(Duplex::ShortEdge), "both sides flip on the short edge");
+    h.action("fold.layout");
     assert!(h.query_all_by_label("Creep").next().is_some(), "a Creep field beside Binding");
     h.state_mut().print_draft.creep = 1.5;
     let layout = h.state().print_draft.settings(4, &[]).map(|s| s.layout);
