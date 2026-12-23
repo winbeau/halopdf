@@ -23,7 +23,7 @@ use craft_ui::primitives::FacesCx;
 use craft_ui::runtime::env::Label;
 
 use super::banner::FontPreviewBanner;
-use super::rank::{FamilyInfos, Language, Listing, host_rows, list, shown_name};
+use super::rank::{FamilyInfos, Info, Language, Listing, host_rows, list, shown_name};
 use super::{
     FamilyRow, FontClass, FontFilters, FontFormat, FontPicker, FontPickerKind, FontPickerSettings, FontPickerWords, HostFontGroup, HostFontKind,
     HostFontRow, POPUP, SAMPLE_EM, Sample, Typing, infos_of, read, ui_language, write,
@@ -74,6 +74,8 @@ struct Layout {
     sections: bool,
     /// How many action rows follow the families.
     actions: usize,
+    /// The recent families come before the host's groups.
+    recents_first: bool,
 }
 
 /// What names a slot across passes. A family opening shifts the positions after it, so the list keys its rows by what
@@ -206,7 +208,17 @@ fn slots(
     layout: &Layout,
 ) -> Vec<Slot> {
     let recents = rows.iter().take_while(|row| row.recent).count();
-    let mut slots: Vec<Slot> = Vec::with_capacity(shown.len() + rows.len() + 2);
+    let mut slots: Vec<Slot> = Vec::with_capacity(shown.len() + rows.len() + 4);
+    let mut rows = rows;
+    let first: Vec<FamilyRow> = if layout.recents_first { rows.drain(..recents).collect() } else { Vec::new() };
+    let (own_heading, recents) = (!first.is_empty(), if layout.recents_first { 0 } else { recents });
+    if own_heading {
+        slots.push(Slot::Heading(Heading::Recent));
+        slots.extend(first.into_iter().map(|row| Slot::Family { row, open: false }));
+        if !shown.is_empty() {
+            slots.push(Slot::Gap(Gap::Recents));
+        }
+    }
     let mut last_group: Option<usize> = None;
     for &(group, at) in shown {
         let Some(of) = host.get(group) else { continue };
@@ -351,6 +363,25 @@ fn sample<'a>(
     FontSample::new(format!("{shown}: {text}"), text, face, size.side * SAMPLE_EM).band(size.side)
 }
 
+/// The name `shown` of `family` in the family's own face; in the interface face until that is loaded, and when it hasn't the
+/// letters (a face of symbols, or one named in a script it doesn't draw).
+fn own_name<'a>(
+    at: &impl FacesCx,
+    catalog: &'a Arc<Catalog>,
+    infos: &'a FamilyInfos,
+    family: &str,
+    shown: &str,
+    size: Sample,
+) -> FontSample<'a> {
+    let draws = |info: &&Info| {
+        let ready = matches!(faces::named(at, catalog, &info.regular), Shown::Ready(_));
+        let face = faces::bytes(at, Owner::Installed, &info.regular).filter(|_| ready);
+        face.is_some_and(|face| infos.sample_text(family, shown, shown, &face) == shown)
+    };
+    let face = infos.families.get(family).filter(draws).map_or(SampleFace::Interface, |info| SampleFace::Name { catalog, face: &info.regular });
+    FontSample::new(shown.to_owned(), shown.to_owned(), face, size.side * SAMPLE_EM).band(size.side)
+}
+
 /// What `family`'s sample says ([`FamilyInfos::sample_text`]) once its regular face is ready; `text` while it loads,
 /// when the sample shows nothing yet.
 fn row_text(at: &impl FacesCx, catalog: &Arc<Catalog>, infos: &FamilyInfos, family: &str, text: &str, shown: &str) -> String {
@@ -459,15 +490,17 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
         served: picker.served,
     };
     let (found, comparable) = list(catalog, &infos, &listing, &Language { folder: &folder, collator: &collator }, true);
-    let layout = Layout { sections: plain && query.trim().is_empty(), actions: actions.len() };
+    let layout = Layout { sections: plain && query.trim().is_empty(), actions: actions.len(), recents_first: picker.names_in_face };
     let shown_host = host_rows(picker.host, &query, &folder);
     let slots = slots(catalog, picker.host, &shown_host, found, &expanded, &layout);
     let current = match picker.current_host.as_deref() {
         Some(key) => slots.iter().position(|slot| matches!(slot, Slot::Host { row, .. } if row.key == key)),
         None => slots.iter().position(|slot| matches!(slot, Slot::Family { row, .. } if row.family == family)),
     };
-    let size = settings.as_ref().map_or(ThumbSize::None, |s| s.preview.thumb());
-    let sample_size = cx.style.sample(size);
+    let names_in_face = picker.names_in_face;
+    let size = settings.as_ref().filter(|_| !names_in_face).map_or(ThumbSize::None, |s| s.preview.thumb());
+    // Names in their own faces are as high as a small sample.
+    let sample_size = cx.style.sample(if names_in_face { ThumbSize::Small } else { size });
     let mut columns = Vec::with_capacity(4);
     if !plain {
         columns.push(ColumnSpec::toggle(STAR, words.favorites.clone(), ToggleColumn::default()).icon(IconId::new("star")));
@@ -548,7 +581,15 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
                         .show_items(ui, &source, &mut |_, item| match &slots[item.at] {
                             Slot::Gap(_) => ListRow::separator(),
                             Slot::HostHeading { name, .. } => ListRow::new(name.clone()).heading(),
-                            Slot::Host { row, .. } => host_line(row, current == Some(item.at), item.cells(), size, sample_size),
+                            Slot::Host { row, .. } => {
+                                let line = host_line(row, current == Some(item.at), item.cells(), size, sample_size);
+                                let name = row.name.as_str();
+                                let own = infos.families.get(name).filter(|_| names_in_face && matches!(row.kind, HostFontKind::Face(_)));
+                                match own {
+                                    Some(_) => line.cell_field(NAME, own_name(faces_at, catalog, &infos, name, name, sample_size), |_| {}),
+                                    None => line,
+                                }
+                            }
                             Slot::Heading(Heading::Recent) => ListRow::new(words.recently_used.clone()).section_heading(),
                             Slot::Heading(Heading::All) => ListRow::new(words.all_fonts.clone()).section_heading(),
                             Slot::Action(at) => ListRow::new(actions[*at].clone()).option().depth(0),
@@ -572,6 +613,9 @@ pub(super) fn popup<'a>(picker: &mut FontPicker<'a>, ui: &mut OverlayUi<'_>, cx:
                                     Some(_) => line,
                                     None => line.trailing_named(words.served.clone(), words.served.clone()),
                                 };
+                                if names_in_face {
+                                    return line.cell_field(NAME, own_name(faces_at, catalog, &infos, &row.family, &row.shown, sample_size), |_| {});
+                                }
                                 if size == ThumbSize::None {
                                     return line;
                                 }

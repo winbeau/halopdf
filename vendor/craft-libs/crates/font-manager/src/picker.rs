@@ -623,6 +623,10 @@ pub struct FontPicker<'a> {
     /// that it is mixed.
     #[prop(flag)]
     blank_mixed: bool,
+    /// Draws the name of each family in its own face, in place of a sample beside it, and lists the recent families above
+    /// everything else, as Word's font box does.
+    #[prop(flag)]
+    names_in_face: bool,
     host_picked: Option<String>,
 }
 
@@ -649,6 +653,7 @@ impl<'a> FontPicker<'a> {
             host: &[],
             current_host: None,
             blank_mixed: false,
+            names_in_face: false,
             host_picked: None,
         }
         .label(label)
