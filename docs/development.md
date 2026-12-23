@@ -193,10 +193,10 @@ to 16 and directory entries to 32,768. Cyclic includes are skipped.
   (`crates/render/src/system_font.rs`; `RenderConfig::system_fonts` is off by default and set by
   `RenderConfig::on_screen`). Neither font is embedded, shipped, committed or copied, and nothing drawn
   with them is saved or printed: the print preview uses the output's font policy, not the viewer's.
-- Text written into a PDF takes the craft-fonts and bundled faces, with one exception: Chinese characters
-  take an installed face (`crates/fonts/src/installed.rs`) if the font's `fsType` allows editable embedding
-  and subsetting. In existing text that is the paragraph's own font or one that looks like it, in added
-  text, comments and headers a Hei face, or a Song one beside a serif font. Only the
+- Text written into a PDF takes the craft-fonts and bundled faces, with two exceptions, both for installed
+  faces (`crates/fonts/src/installed.rs`) whose `fsType` allows editable embedding and subsetting. Letters
+  added to existing text come from the paragraph's own font or one that looks like it. Chinese characters
+  in added text, comments and headers come from a Hei face, or a Song one beside a serif font. Only the
   glyphs used go into the file. The application asks for this as it starts
   (`halopdf_engine::use_installed_fonts`); tests and other callers don't, so what they write does not
   depend on the machine (see [editing existing text](editing-existing-text.md)).

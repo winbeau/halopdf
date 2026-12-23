@@ -7,7 +7,7 @@
 //! ```
 //!
 //! The two-tone icons are placeholders drawn here (an outline over a filled shape of the same outline), standing in
-//! for the Fluent icons U2 installs; the full-colour ones are the originals in `docs/refactor/icons/`.
+//! for the Fluent icons U2 installs; the full-colour ones are the originals in `assets/icons/own/`.
 
 use craft::behavior::IconId;
 use craft::menu::ribbon::{SmallRows, small_rows};
@@ -65,13 +65,15 @@ static COLOUR: AppIcons = AppIcons::new(
     "u1-colour",
     None,
     &[
-        ("u1-word-pdf", include_bytes!("../../../docs/refactor/icons/conv-word-pdf.svg")),
-        ("u1-pdf-img", include_bytes!("../../../docs/refactor/icons/conv-pdf-img.svg")),
+        ("u1-word-pdf", include_bytes!("../../../assets/icons/own/conv-word-pdf.svg")),
+        ("u1-pdf-img", include_bytes!("../../../assets/icons/own/conv-pdf-img.svg")),
         ("u1-redact", include_bytes!("../../../assets/icons/own/redact.svg")),
         ("u1-stamp", include_bytes!("../../../assets/icons/own/stamp.svg")),
     ],
 )
 .with_dark(&[
+    ("u1-word-pdf", include_bytes!("../../../assets/icons/own/dark/conv-word-pdf.svg")),
+    ("u1-pdf-img", include_bytes!("../../../assets/icons/own/dark/conv-pdf-img.svg")),
     ("u1-redact", include_bytes!("../../../assets/icons/own/dark/redact.svg")),
     ("u1-stamp", include_bytes!("../../../assets/icons/own/dark/stamp.svg")),
 ])

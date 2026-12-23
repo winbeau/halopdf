@@ -1,21 +1,18 @@
 //! The Home tab, as Word's: the clipboard, the font, the paragraph, ready-made markup, the tools in hand, and finding.
 
-use craft::behavior::{DisplayOrder, IconId, ItemSource, Selection, SelectionChange};
-use craft::menu::ribbon::{Gallery, GalleryFace, GalleryItem, GalleryMore, SmallRows, small_rows};
+use craft::behavior::IconId;
+use craft::menu::ribbon::{SmallRows, small_rows};
 use craft::menu::{RibbonGroup, RibbonRow};
 use craft::ui::buttons::IconButton;
-use craft::ui::contract::{
-    Bind, CollectionEvent, Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing,
-};
+use craft::ui::contract::{Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Show as _, ShowContainer as _, Sizing};
 use craft::ui::layout_components::Row;
-use craft::ui::list::{ThumbAspect, ThumbSize};
 use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape};
 use craft::ui::style::DataColor;
-use craft::ui::tile_grid::{CaptionPlace, GridZoom, Tile, TileGrid};
-use egui::{Color32, Rect, Ui, vec2};
+use egui::{Color32, Rect, vec2};
 use halopdf_engine::StampKind;
 
 use super::items::{Item, choice, large, small};
+use super::samples::gallery;
 use super::{RibbonAction, RibbonState, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::CommentTool;
@@ -217,11 +214,11 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         picks.into_iter().for_each(|pick| actions.send(RibbonAction::Format(pick)));
     });
 
-    let gallery = RibbonGroup::new("home.markup", tl!("Comments"), IconId::new("fluent-highlight-24").into()).first_to_shrink();
-    row.group(gallery, |ui| {
+    let markups = RibbonGroup::new("home.markup", tl!("Comments"), IconId::new("fluent-highlight-24").into()).first_to_shrink();
+    row.group(markups, |ui| {
         ui.add_space(6.0);
         Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillHeight).show(ui, |ui, _| {
-            if let Some(markup) = markup_gallery(ui, state.markup) {
+            if let Some(markup) = gallery(ui, tl!("Ready-made comments"), &Markup::all(), state.markup, Markup::paint) {
                 actions.send(RibbonAction::TakeMarkup(markup));
             }
         });
@@ -250,66 +247,3 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         );
     });
 }
-
-/// The gallery of ready-made markup, four to a row, and all of it under More; the one picked.
-fn markup_gallery(ui: &mut Ui, in_hand: Option<Markup>) -> Option<Markup> {
-    let all = Markup::all();
-    let paints: Vec<_> = all.iter().map(|(markup, _)| move |cx: &ContentPainterCx<'_>, rect: Rect| markup.paint(cx, rect)).collect();
-    let items: Vec<GalleryItem<'_, Markup>> = all
-        .iter()
-        .zip(&paints)
-        .map(|((markup, name), paint)| GalleryItem { key: *markup, label: (*name).into(), face: GalleryFace::Paint(paint) })
-        .collect();
-    let shape = ThumbAspect::new(3, 2);
-    let mut from_more = None;
-    let mut more = |ui: &mut Ui| {
-        let current: Selection<usize> = all.iter().position(|(markup, _)| Some(*markup) == in_hand).map(Selection::single).unwrap_or_default();
-        let grid = TileGrid::<usize>::new(tl!("Ready-made comments"))
-            .natural_height(true)
-            .zoom(GridZoom::Fixed(MORE_ZOOM))
-            .card_columns(4)
-            .sizing(Sizing::Content);
-        let grid = grid.caption(CaptionPlace::Below).select(SelectMode::Single).selection(Bind::given(current));
-        let out = grid.show_items(ui, &Samples(all.len()), &mut |at, _| match all.get(*at) {
-            Some(&(markup, name)) => Tile::new(name).thumb(shape, move |cx, rect| markup.paint(cx, rect)),
-            None => Tile::new(""),
-        });
-        for event in out.response.events {
-            let at = match event {
-                CollectionEvent::Activate(at) => Some(at),
-                CollectionEvent::Selection(SelectionChange::Set(at)) => at.last().copied(),
-                _ => None,
-            };
-            if let Some((markup, _)) = at.and_then(|at| all.get(at)) {
-                from_more = Some(*markup);
-                craft::ui::runtime::overlay::close_popups(ui.ctx());
-            }
-        }
-    };
-    let gallery = Gallery::new(tl!("Ready-made comments"), &items, in_hand.as_ref()).tiles(4, 2).more(GalleryMore::Body(&mut more));
-    let picked = gallery.framed().aspect(shape).thumb(ThumbSize::Medium).show(ui).picked;
-    picked.or(from_more)
-}
-
-/// The size of the samples in the drop-down that holds all of the gallery: about those of the ribbon, with room for
-/// their names.
-const MORE_ZOOM: f64 = 0.42;
-
-/// The samples by their place.
-struct Samples(usize);
-
-impl DisplayOrder<usize> for Samples {
-    fn len(&self) -> usize {
-        self.0
-    }
-
-    fn key(&self, at: usize) -> usize {
-        at
-    }
-
-    fn index_of(&self, key: &usize) -> Option<usize> {
-        (*key < self.0).then_some(*key)
-    }
-}
-
-impl ItemSource<usize> for Samples {}

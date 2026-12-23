@@ -1,45 +1,76 @@
-//! The buttons of the Home, Insert and View tabs, described as data: a group says which commands it has, and shows them
-//! large, or small once the ribbon has taken room from it.
+//! The buttons of the ribbon's tabs, described as data: a group says which commands it has, and shows them large, or small
+//! once the ribbon has taken room from it.
+
+use std::borrow::Cow;
 
 use craft::behavior::IconId;
 use craft::keymap::CommandRef;
 use craft::menu::ribbon::{GroupLevel, SmallRows, small_rows};
 use craft::ui::buttons::{Arrangement, Button, SplitButton, ToggleButton};
-use craft::ui::contract::{BodyCx, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
+use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _, ShowContainer as _, TooltipSpec, Trigger};
 use craft::ui::controls::disclosure::DisclosureGlyph;
 use craft::ui::menu::{Menu, MenuItem};
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
 use egui::Ui;
 
-/// A row of a button's menu: a command, and its name where the command has none of its own.
+use super::RibbonAction;
+
+/// What a row of a button's menu does.
+enum Row {
+    Run(CommandRef),
+    Act(RibbonAction),
+}
+
+/// A row of a button's menu: what it does, and its name where its command has none of its own.
 pub(super) struct Choice {
-    command: CommandRef,
-    label: Option<&'static str>,
+    row: Row,
+    label: Option<Cow<'static, str>>,
+    /// Whether it is the one in use, for a row that is one of several values.
+    chosen: Option<bool>,
+}
+
+impl Choice {
+    fn new(row: Row, label: Option<Cow<'static, str>>) -> Self {
+        Choice { row, label, chosen: None }
+    }
+
+    /// One value of several, with a dot when it is the one in use.
+    pub(super) fn chosen(mut self, chosen: bool) -> Self {
+        self.chosen = Some(chosen);
+        self
+    }
 }
 
 /// A row for `command`, by its own name.
 pub(super) fn choice(command: impl Into<CommandRef>) -> Choice {
-    Choice { command: command.into(), label: None }
+    Choice::new(Row::Run(command.into()), None)
 }
 
 /// A row for `command` called `label`.
 pub(super) fn named(command: impl Into<CommandRef>, label: &'static str) -> Choice {
-    Choice { command: command.into(), label: Some(label) }
+    Choice::new(Row::Run(command.into()), Some(label.into()))
+}
+
+/// A row called `label` that does `action`.
+pub(super) fn act(action: RibbonAction, label: impl Into<Cow<'static, str>>) -> Choice {
+    Choice::new(Row::Act(action), Some(label.into()))
 }
 
 /// What a button does.
 enum Does {
     /// Runs its command.
     Run(CommandRef),
+    /// Does something of the ribbon's own, unless it is off.
+    Act(RibbonAction, bool),
     /// Runs its command and shows whether it is on.
     Toggle(CommandRef),
     /// Runs its command; `.1` says that its tool is the one in hand.
     Tool(CommandRef, bool),
     /// Runs its command; its arrow opens more of the kind.
     Split(CommandRef, Vec<Choice>),
-    /// Opens its menu.
-    Menu(Vec<Choice>),
+    /// Opens its menu, unless it is off.
+    Menu(Vec<Choice>, bool),
 }
 
 /// A button of a group.
@@ -51,16 +82,37 @@ pub(super) struct Item {
     /// The icon of the small button; a large one's is this name with `-24` where the set has it.
     icon: &'static str,
     large_icon: &'static str,
+    /// Whether what it does is on, for one that turns something of the ribbon's own on and off.
+    on: Option<bool>,
 }
 
 impl Item {
     fn new(does: Does, label: &'static str, (icon, large_icon): (&'static str, &'static str)) -> Self {
-        Item { does, label, full: None, icon, large_icon }
+        Item { does, label, full: None, icon, large_icon, on: None }
     }
 
     /// A button that runs `command`.
     pub(super) fn run(command: impl Into<CommandRef>, label: &'static str, icons: (&'static str, &'static str)) -> Self {
         Self::new(Does::Run(command.into()), label, icons)
+    }
+
+    /// A button that does `action`.
+    pub(super) fn act(action: RibbonAction, label: &'static str, icons: (&'static str, &'static str)) -> Self {
+        Self::new(Does::Act(action, true), label, icons)
+    }
+
+    /// Off unless `enabled`; for a button that runs no command.
+    pub(super) fn enabled(mut self, enabled: bool) -> Self {
+        if let Does::Act(_, on) | Does::Menu(_, on) = &mut self.does {
+            *on = enabled;
+        }
+        self
+    }
+
+    /// Turns something of the ribbon's own on and off, which is `on` now.
+    pub(super) fn on(mut self, on: bool) -> Self {
+        self.on = Some(on);
+        self
     }
 
     /// A button that turns `command` on and off.
@@ -80,7 +132,7 @@ impl Item {
 
     /// A button that opens a menu of `choices`.
     pub(super) fn menu(choices: Vec<Choice>, label: &'static str, icons: (&'static str, &'static str)) -> Self {
-        Self::new(Does::Menu(choices), label, icons)
+        Self::new(Does::Menu(choices, true), label, icons)
     }
 
     /// Says `full` in the tooltip, for a label cut to one line.
@@ -89,10 +141,26 @@ impl Item {
         self
     }
 
-    fn show(&self, ui: &mut Ui, arrangement: Arrangement) {
+    /// Shows the button; what it, or a row of its menu, does of the ribbon's own.
+    fn show(&self, ui: &mut Ui, arrangement: Arrangement) -> Option<RibbonAction> {
         let icon = IconId::new(if arrangement == Arrangement::Stacked { self.large_icon } else { self.icon });
         let tip = || TooltipSpec::new(self.full.unwrap_or(self.label));
+        #[cfg(test)]
+        if let Does::Split(_, choices) | Does::Menu(choices, _) = &self.does {
+            let commands = choices.iter().filter_map(|choice| if let Row::Run(command) = &choice.row { Some(command.key()) } else { None });
+            crate::chrome::reach_tests::keep_menu(ui.ctx(), commands);
+        }
+        let mut done = None;
         match &self.does {
+            Does::Act(action, enabled) => {
+                let clicked = if let Some(on) = self.on {
+                    let toggle = ToggleButton::new(self.label, Bind::given(on)).tooltip(tip()).icon(icon).arrangement(arrangement);
+                    toggle.enabled(*enabled).show(ui).response.clicked()
+                } else {
+                    Button::new(self.label).tooltip(tip()).icon(icon).arrangement(arrangement).enabled(*enabled).show(ui).clicked()
+                };
+                done = clicked.then(|| action.clone());
+            }
             Does::Run(command) => {
                 Button::command(command.clone()).label(self.label).tooltip(tip()).icon(icon).arrangement(arrangement).show(ui);
             }
@@ -104,7 +172,7 @@ impl Item {
                 button.selected(*in_hand).show(ui);
             }
             Does::Split(command, more) => {
-                let menu = |ui: &mut Ui, _: &mut BodyCx<'_>| rows(ui, more);
+                let menu = |ui: &mut Ui, _: &mut BodyCx<'_>| done = rows(ui, more).or(done.take());
                 SplitButton::<u8>::command(command.clone(), craft::ui::buttons::SplitMenu::Body(Box::new(menu)))
                     .label(self.label)
                     .tooltip(tip())
@@ -113,21 +181,38 @@ impl Item {
                     .arrangement(arrangement)
                     .show(ui);
             }
-            Does::Menu(choices) => {
+            Does::Menu(choices, enabled) => {
                 const ARROW: DisclosureGlyph = DisclosureGlyph::new(1.0);
-                let button =
-                    Button::new(self.label).tooltip(tip()).icon(icon).trailing_icon(IconSpec::glyph(&ARROW)).arrangement(arrangement).show(ui);
-                Menu::new(self.label).opened_by(&button.response, Trigger::Press).show(ui, |ui, _| rows(ui, choices));
+                let button = Button::new(self.label).tooltip(tip()).icon(icon).trailing_icon(IconSpec::glyph(&ARROW)).arrangement(arrangement);
+                let button = button.enabled(*enabled).show(ui);
+                Menu::new(self.label).opened_by(&button.response, Trigger::Press).show(ui, |ui, _| done = rows(ui, choices).or(done.take()));
             }
         }
+        done
     }
 }
 
-fn rows(ui: &mut Ui, choices: &[Choice]) {
+/// Shows `choices`; what the one picked does of the ribbon's own.
+fn rows(ui: &mut Ui, choices: &[Choice]) -> Option<RibbonAction> {
+    let mut done = None;
     for choice in choices {
-        let label = choice.label.map_or_else(|| crate::commands::control_label(&choice.command.id), str::to_owned);
-        MenuItem::command(choice.command.clone()).label(label).show(ui);
+        match &choice.row {
+            Row::Run(command) => {
+                let label = choice.label.as_ref().map_or_else(|| crate::commands::control_label(&command.id), |label| label.clone().into_owned());
+                MenuItem::command(command.clone()).label(label).show(ui);
+            }
+            Row::Act(action) => {
+                let mut item = MenuItem::new(choice.label.clone().unwrap_or_default().into_owned());
+                if let Some(chosen) = choice.chosen {
+                    item = item.radio_mark(chosen);
+                }
+                if item.show(ui).ran {
+                    done = Some(action.clone());
+                }
+            }
+        }
     }
+    done
 }
 
 /// Whether the group being shown has given room away: its large buttons are small then.
@@ -135,23 +220,30 @@ fn compact(ui: &Ui) -> bool {
     Env::of(ui).get::<GroupLevel>() == GroupLevel::Compact
 }
 
-/// `items` as large buttons side by side, or, once the group has given way, as small ones in columns of three.
-pub(super) fn large(ui: &mut Ui, items: &[Item]) {
-    if !compact(ui) {
-        for item in items {
-            item.show(ui, Arrangement::Stacked);
-        }
-        return;
+/// `items` as large buttons side by side, or, once the group has given way, as small ones in columns of three; what the
+/// one pressed does of the ribbon's own.
+pub(super) fn large(ui: &mut Ui, items: &[Item]) -> Option<RibbonAction> {
+    if compact(ui) {
+        return columns(ui, items, 3);
     }
-    for column in items.chunks(3) {
-        let pitch = if column.len() == 3 { SmallRows::Three } else { SmallRows::Two };
-        small_rows(ui, pitch, |ui| column.iter().for_each(|item| item.show(ui, Arrangement::Inline)));
-    }
+    items.iter().fold(None, |done, item| item.show(ui, Arrangement::Stacked).or(done))
 }
 
-/// `items` as small buttons in columns of two: icon and name, or the icon alone once the group has given way.
-pub(super) fn small(ui: &mut Ui, items: &[Item]) {
-    for column in items.chunks(2) {
-        small_rows(ui, SmallRows::Two, |ui| column.iter().for_each(|item| item.show(ui, Arrangement::Inline)));
+fn columns(ui: &mut Ui, items: &[Item], high: usize) -> Option<RibbonAction> {
+    let mut done = None;
+    for column in items.chunks(high) {
+        let pitch = if column.len() == 3 { SmallRows::Three } else { SmallRows::Two };
+        small_rows(ui, pitch, |ui| {
+            for item in column {
+                done = item.show(ui, Arrangement::Inline).or(done.take());
+            }
+        });
     }
+    done
+}
+
+/// `items` as small buttons in columns of two: icon and name, or the icon alone once the group has given way; what the
+/// one pressed does of the ribbon's own.
+pub(super) fn small(ui: &mut Ui, items: &[Item]) -> Option<RibbonAction> {
+    columns(ui, items, 2)
 }

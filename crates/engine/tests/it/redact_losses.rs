@@ -79,3 +79,31 @@ fn marks_that_take_nothing_else_have_nothing_to_tell() {
     assert_eq!(asked, s.apply(id, Edit::ApplyRedactions { pages: None }).unwrap_err().to_string());
     assert!(Session::new().redaction_losses(id).is_err());
 }
+
+/// On a worker thread, as the interface runs it: the same answer, and it can be stopped.
+#[test]
+fn losses_are_worked_out_away_from_the_interface_and_can_be_stopped() {
+    let (mut s, id) = open(&[[50.0, 22.0, 70.0, 28.0], [140.0, 50.0, 160.0, 62.0], [90.0, 110.0, 120.0, 140.0]]);
+    let told = s.redaction_losses(id).unwrap();
+    assert!(!told.is_empty());
+    let before = s.save_bytes(id).unwrap();
+    let (first, second) = (s.redaction_losses_job(id).unwrap(), s.redaction_losses_job(id).unwrap());
+    // What is done to the document meanwhile is not in the answer: it is of the marks it was asked for.
+    let generation = s.get(id).unwrap().edit_generation();
+    s.apply(id, Edit::ClearRedactions).unwrap();
+    assert_ne!(s.get(id).unwrap().edit_generation(), generation, "which is how the interface knows it is out of date");
+    let run = std::thread::spawn(move || {
+        let mut steps = Vec::new();
+        let answer = first.run(|done, all| {
+            steps.push((done, all));
+            true
+        });
+        (answer, steps)
+    });
+    let (answer, steps) = run.join().unwrap();
+    assert_eq!((answer.unwrap(), steps), (told, vec![(0, 2), (1, 2), (2, 2)]));
+    let stopped = std::thread::spawn(move || second.run(|done, _| done < 1)).join().unwrap();
+    assert!(matches!(stopped, Err(halopdf_engine::EditError::Cancelled)), "{stopped:?}");
+    s.undo(id).unwrap();
+    assert_eq!(s.save_bytes(id).unwrap(), before);
+}

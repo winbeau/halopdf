@@ -63,6 +63,22 @@ fn clear_shifted_page_comment_state(view: &mut crate::DocView, shifted_from: usi
     }
 }
 
+/// Whether `edit`, made with `tool` in hand, puts an object on a page to work on further. Marks on text, pen strokes, what
+/// fills in a form and measurements come one after another, with the tab of their tool in front.
+fn puts_an_object(edit: &Edit, tool: crate::QuickTool) -> bool {
+    use halopdf_engine::Shape;
+    if matches!(tool, crate::QuickTool::Fill(_) | crate::QuickTool::Measure(_)) {
+        return false;
+    }
+    match edit {
+        Edit::AddImage { .. } | Edit::AddField { .. } | Edit::AddCustomStamp { .. } | Edit::AddMeasurement(_) => true,
+        Edit::AddAnnotation(new) => {
+            !matches!(new.shape, Shape::TextMarkup { .. } | Shape::Ink { .. } | Shape::FreehandHighlight { .. } | Shape::Caret { .. })
+        }
+        _ => false,
+    }
+}
+
 /// Keeps the pages (or comment) the user acted on selected, where they now are. `annots_before`
 /// is the page's annotations before a delete or a paste of comments (empty for other edits);
 /// `across_pages`, for markup on a text selection across pages, the page that selection ends on.
@@ -327,6 +343,7 @@ impl HaloPdfApp {
                 if !matches!(edit, Edit::DeleteAnnotation { .. }) {
                     view.session.comments.popups_after_edit(&popups_before, &info.annotations);
                 }
+                self.object_inserted = puts_an_object(&edit, self.quick_tool) && !self.comment_prefs.pinned;
                 // Keep the pages the user acted on selected, where they now are.
                 select_after_edit(view, &edit, info, &annots_before, self.quick_tool, across_pages);
                 if let (Some((target, ambiguous_before)), Edit::EditPageImage { page, .. }) = (target_arrange_image, &edit) {
@@ -588,6 +605,14 @@ impl HaloPdfApp {
         let (other_applied, stay) = self.apply_other_pane_edit(ctx, i);
         let modal = self.modal_open();
         let applied = self.apply_queued_edit(ctx, i) && other_applied;
+        if let Some(view) = self.views.get_mut(i)
+            && let Some(reread) = view.session.reread.take().filter(|_| applied)
+            && let Some(doc) = self.session.get(view.id)
+        {
+            view.auto_ocr_tried.remove(&reread.page);
+            view.session.open_reread = Some(reread);
+            view.reveal_rect(reread.page, reread.rect.map(|v| v as f32), &doc.info);
+        }
         if let Some((at, files)) = self.views.get_mut(i).and_then(|v| v.dropped_files.take()) {
             self.insert_dropped(ctx, files, at);
         }

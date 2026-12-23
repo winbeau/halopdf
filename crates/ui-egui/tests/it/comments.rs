@@ -300,9 +300,9 @@ fn the_quick_bar_colour_changes_the_selected_arrow() {
     assert_eq!(h.state().quick_tool, QuickTool::Comment(CommentTool::Arrow), "the arrow tool is still active");
     assert_eq!(h.state().views[0].session.comments.selection(), vec![(0, 0)], "the new arrow is selected");
 
-    h.get_by_label("Colour").click();
+    off_ribbon(&h, h.query_all_by_label("Colour")).click();
     h.run_steps(2);
-    h.get_by_label("Blue").click();
+    off_ribbon(&h, h.query_all_by_label("Blue")).click();
     h.run_steps(3);
 
     let state = h.state();

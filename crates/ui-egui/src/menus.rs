@@ -31,6 +31,9 @@ pub(crate) const NO_RECENT: &str = "file.no_recent";
 pub(crate) const DOCUMENT: &str = "window.document";
 /// A side panel, `{"panel": name}` ([`PANELS`]).
 pub(crate) const PANEL: &str = "view.panel";
+/// Selecting the comments one after another.
+pub(crate) const PREVIOUS_COMMENT: &str = "comment.previous";
+pub(crate) const NEXT_COMMENT: &str = "comment.next";
 const ACTUAL_SIZE: &str = "view.zoom.actual_size";
 const PAGE_LEVEL: &str = "view.zoom.page_level";
 const FIT_WIDTH: &str = "view.zoom.fit_width";
@@ -50,6 +53,8 @@ pub(crate) const EXTRA: &[(&str, &str, Option<Shortcut>)] = &[
     (SELECT_ALL, "Select all", Some(crate::commands::SELECT_ALL)),
     (NO_RECENT, "No recent files", None),
     (FIT_HEIGHT, "Fit to height", None),
+    (PREVIOUS_COMMENT, "Previous comment", None),
+    (NEXT_COMMENT, "Next comment", None),
 ];
 
 /// View ▸ Side panels: the panel, its id in [`PANEL`] commands and its English label.
@@ -164,7 +169,7 @@ const DISPLAY: &[&str] = &[
 const THEMES: &[&str] = &["view.theme.system", "view.theme.light", "view.theme.dark"];
 const SHOW_HIDE: &[&str] = &["view.rulers"];
 const PANES: &[&str] = &["view.side_panel", "view.tools_pane", "view.split"];
-const PANE_COMMANDS: &[&str] = &["comment.list", "form.fields", "ui.dock.reset"];
+const PANE_COMMANDS: &[&str] = &["comment.list", PREVIOUS_COMMENT, NEXT_COMMENT, "form.fields", "ui.dock.reset"];
 const MODES: &[&str] = &["view.full_screen", "view.full_screen_with_menu_bar", "view.read_mode", crate::viewer_prefs::TOGGLE];
 const PAGES: &[&str] = &[
     "page.organize",

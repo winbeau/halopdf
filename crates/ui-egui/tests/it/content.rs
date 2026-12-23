@@ -350,12 +350,12 @@ fn typing_moving_styling_and_deleting_added_content() {
     assert_eq!(a[0].content.rect(), [135.0, 190.0, 165.0, 210.0]);
     assert_eq!(h.state().views[0].session.content.selected, Some((0, 0)));
     // Edit image: rotate clockwise turns the box around its centre.
-    h.get_by_label("Rotate clockwise").click();
+    off_ribbon(&h, h.query_all_by_label("Rotate clockwise")).click();
     h.run_steps(3);
     let a = added(&h);
     let halopdf_engine::AddedContent::Image(img) = &a[0].content else { panic!() };
     assert_eq!((img.rotation, img.rect), (3, [140.0, 185.0, 160.0, 215.0]));
-    h.get_by_label("Flip horizontal").click();
+    off_ribbon(&h, h.query_all_by_label("Flip horizontal")).click();
     h.run_steps(3);
     let halopdf_engine::AddedContent::Image(img) = &added(&h)[0].content else { panic!() };
     assert!(img.flip_h);
@@ -924,7 +924,7 @@ fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, what: impl Fn(&Harness<
     h.state_mut().views[0].view.go_to = Some(GoTo::Top { page: 0, fraction: ((top - (tabs.y - y)) / page(h).height()).into() });
     h.run_steps(4);
     let under = what(h);
-    for label in ["Comments", "Edit", "Convert", "E-Sign"] {
+    for label in ["Layout", "Forms & Sign", "Review", "Convert"] {
         let at = mode_tab(h, label).center();
         assert!(under.contains(at), "{under:?} lies under {label} at {at:?}");
         assert_eq!(cursor_over(h, at), at_rest, "{label} keeps its own cursor");

@@ -405,37 +405,54 @@ fn a_draft_is_drawn_as_the_page_shows_it_once_applied() {
     }
 }
 
-/// A page scanned askew: its words are boxed level, as the recognizer does, but a letter put on the line would stand
-/// above or below those beside it, so the line isn't redrawn. A slant nobody sees is no obstacle.
+/// A page scanned askew: its words are boxed level, as the recognizer does. A line is changed along its slant, and
+/// everything but the changed word keeps the pixels it had.
 #[test]
-fn a_line_scanned_askew_is_not_redrawn() {
-    for (slant, redrawn) in [(0.0, true), (0.012, true), (-0.012, true), (0.052, false), (-0.052, false), (0.1, false)] {
-        // Boxed as high as a letter, and halfway to all the line reaches.
+fn a_line_scanned_askew_is_changed_along_its_slant() {
+    let (w, h) = SIZE;
+    let turned = |rgba: &[u8], slant: f64| {
+        let scan =
+            super::pixels::Picture { w, h, px: rgba.as_chunks::<4>().0.iter().map(|p| [p[0], p[1], p[2]].map(|v| f32::from(v) / 255.0)).collect() };
+        let turned = super::slant::Turn::new(-slant, [0.5 * w as f64, 0.5 * h as f64]).levelled(&scan);
+        turned.px.iter().flat_map(|p| [p[0], p[1], p[2], 1.0].map(|v| (v * 255.0).round() as u8)).collect::<Vec<u8>>()
+    };
+    let lines = ["Regional programming", "group meeting minutes"];
+    for slant in [0.0, 0.012, 0.02, 0.035, -0.052, 0.07, -0.1] {
+        let (rgba, words) = printed(BEFORE);
+        let (scanned, wanted) = (turned(&rgba, slant), turned(&printed(lines).0, slant));
+        // Boxed as high as a letter, and as high as all the line reaches.
         for reach in [0.0, 0.5 * f64::abs(slant) * 330.0] {
-            let (rgba, words) = printed(BEFORE);
-            let (w, h) = SIZE;
-            let mut askew = rgba.clone();
-            for x in 0..w {
-                let fall = (slant * (x as f64 - 350.0)).round() as i64;
-                for y in 0..h {
-                    let from = usize::try_from(y as i64 - fall).unwrap_or(0).min(h - 1);
-                    askew[(y * w + x) * 4..][..4].copy_from_slice(&rgba[(from * w + x) * 4..][..4]);
-                }
-            }
-            let words = words
-                .into_iter()
-                .map(|word| {
-                    let reach = reach / SCALE;
-                    PlacedWord { origin: [word.origin[0], word.origin[1] - reach], up: [0.0, word.up[1] + 2.0 * reach], ..word }
-                })
-                .collect();
-            let (s, id) = opened(&askew, words);
+            let words = words.iter().cloned().map(|word| {
+                // The lines reach from 40 to about 370: where their middle went, the page's corner being at the bottom.
+                let down = slant * (205.0 - 0.5 * w as f64) / SCALE;
+                PlacedWord { origin: [word.origin[0], word.origin[1] - down - reach / SCALE], up: [0.0, word.up[1] + 2.0 * reach / SCALE], ..word }
+            });
+            let (mut s, id) = opened(&scanned, words.collect());
+            let before = shown(&s, id);
+            let case = format!("slanted by {slant}, boxed {reach} higher");
+            let says = |s: &Session| s.get(id).unwrap().text_blocks(0).iter().map(|b| (b.invisible, b.text.clone())).collect::<Vec<_>>();
+            let text: Vec<_> = says(&s).into_iter().map(|(hidden, text)| (hidden, text.replace("notes", "minutes"))).collect();
             let doc = s.get(id).unwrap();
-            let blocks = doc.text_blocks(0);
-            let block = blocks.iter().position(|b| b.text.contains("notes")).unwrap();
-            let draft = blocks[block].editor_text.replace("notes", "minutes");
-            let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).and_then(|scan| scan.compose(&draft));
-            assert_eq!(set.is_some(), redrawn, "slanted by {slant}, boxed {reach} higher");
+            let block = doc.text_blocks(0).iter().position(|b| b.text.contains("notes")).unwrap();
+            let set = doc.scan_text_job(0, block).unwrap()(&mut |_| ()).unwrap().compose(&doc.text_blocks(0)[block].editor_text).unwrap();
+            for c in &set.chars {
+                let [top, bottom, _] = set.rows[c.row];
+                assert!(top <= c.rect[1] + 0.01 && c.rect[3] <= bottom + 0.01, "{case}: {c:?} is in its row {:?}", set.rows[c.row]);
+            }
+            assert!(most_apart(&foretold(&s, id, "notes", "notes"), &before) <= 1, "{case}: a draft that changes nothing shows the page as it is");
+            // The last letter is as much lower than the first as the line falls.
+            let row = set.chars.last().unwrap().row;
+            let mut ends = set.chars.iter().filter(|c| c.row == row);
+            let (first, last) = (ends.next().unwrap().rect, ends.next_back().unwrap().rect);
+            let falls = if slant.abs() > 0.015 { slant } else { 0.0 };
+            assert!((last[1] - first[1] - falls * (last[0] - first[0])).abs() < 1.0, "{case}: from {first:?} to {last:?}");
+            let expected = foretold(&s, id, "notes", "minutes");
+            retype(&mut s, id, "notes", "minutes");
+            let after = shown(&s, id);
+            assert!(most_apart(&after, &expected) <= 1, "{case}: the page shows what was foretold");
+            let left = apart(&after, &wanted, 0..h) / apart(&before, &wanted, 0..h);
+            assert!(left < 0.2, "{case}: {left} left");
+            assert_eq!(says(&s), text, "{case}");
         }
     }
 }
@@ -493,4 +510,90 @@ fn a_word_whose_letter_is_numbered_like_a_space_keeps_its_box() {
     let found =
         (0..blocks.len()).filter_map(|b| halopdf_edit::text::ocr_words(&cos, 0, b).unwrap()).flatten().flatten().find(|w| w.text == "oz").unwrap();
     assert!((found.rect[0] - 90.0).abs() < 1.0 && (found.rect[2] - 150.0).abs() < 1.0, "{found:?}");
+}
+
+/// The pictures laid over the scan, and the streams the page is made of.
+fn patches(s: &Session, id: DocId) -> (usize, usize) {
+    let doc = halopdf_cos::Document::open(s.save_bytes(id).unwrap()).unwrap();
+    let page = halopdf_model::pages(&doc).swap_remove(0);
+    let resources = page.dict.get(b"Resources").and_then(|r| doc.dict(r)).unwrap();
+    let images = resources.get(b"XObject").and_then(|x| doc.dict(x)).unwrap();
+    let streams = page.dict.get(b"Contents").map(|c| doc.resolve(c).as_array().map_or(1, Vec::len)).unwrap();
+    (images.iter().filter(|(name, _)| name.starts_with(b"PCScan")).count(), streams)
+}
+
+/// What the page has to show after `text` with `from` changed `to`: as it is now, but for the picture
+/// that is laid over it.
+fn foretold(s: &Session, id: DocId, from: &str, to: &str) -> Vec<u8> {
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let block = blocks.iter().position(|b| b.text.contains(from)).unwrap();
+    let read = s.get(id).unwrap().scan_text_job(0, block).unwrap()(&mut |_| {}).unwrap();
+    let patch = read.compose(&blocks[block].editor_text.replace(from, to)).unwrap().patch;
+    let scale = SIZE.0 as f64 / f64::from(s.get(id).unwrap().info.pages[0].width);
+    let [x, y] = [patch.matrix[4] * scale, SIZE.1 as f64 - (patch.matrix[5] + patch.matrix[3]) * scale].map(|v| v.round() as usize);
+    let mut page = shown(s, id);
+    for (row, pixels) in patch.rgb.chunks_exact(patch.width as usize * 3).enumerate() {
+        for (column, rgb) in pixels.as_chunks::<3>().0.iter().enumerate() {
+            let at = ((y + row) * SIZE.0 + x + column) * 4;
+            page[at..at + 3].copy_from_slice(rgb);
+        }
+    }
+    page
+}
+
+fn most_apart(a: &[u8], b: &[u8]) -> u8 {
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap()
+}
+
+/// Words of a scan changed again and again, longer and shorter: one picture lies over them, however
+/// often, and what it isn't laid over stays as it was. Undo and redo go through every state.
+#[test]
+fn changing_scanned_words_again_replaces_the_picture_of_the_last_change() {
+    let (mut s, id, before) = scan(BEFORE);
+    let words = ["notes", "minutes", "a", "programming notes", "gypsum", "notes", "minutes of the group", "notes"];
+    let (mut states, mut sizes) = (vec![before], Vec::new());
+    let mut streams = 0;
+    for pair in words.windows(2) {
+        let expected = foretold(&s, id, pair[0], pair[1]);
+        retype(&mut s, id, pair[0], pair[1]);
+        let now = shown(&s, id);
+        assert!(most_apart(&now, &expected) <= 1, "{pair:?}: {} off", most_apart(&now, &expected));
+        let (pictures, all) = patches(&s, id);
+        assert_eq!(pictures, 1, "{pair:?}");
+        streams = if sizes.is_empty() { all } else { streams };
+        assert_eq!(all, streams, "{pair:?}: no more streams than after the first change");
+        sizes.push(s.save_bytes(id).unwrap().len());
+        states.push(now);
+    }
+    assert!(sizes.iter().all(|size| *size < sizes[0] + sizes[0] / 2), "{sizes:?}");
+    for state in states.iter().rev().skip(1) {
+        s.undo(id).unwrap();
+        assert!(shown(&s, id) == *state, "undone");
+    }
+    for state in &states[1..] {
+        s.redo(id).unwrap();
+        assert!(shown(&s, id) == *state, "done again");
+    }
+
+    // The same in a file that was saved and opened again.
+    let mut again = Session::new();
+    let id = again.open("again.pdf", None, s.save_bytes(id).unwrap(), None).unwrap();
+    let expected = foretold(&again, id, "notes", "minutes");
+    retype(&mut again, id, "notes", "minutes");
+    assert!(most_apart(&shown(&again, id), &expected) <= 1);
+    assert_eq!(patches(&again, id).0, 1);
+}
+
+/// Something drawn over the page after a change isn't covered by the picture of that change when it is
+/// changed again.
+#[test]
+fn what_is_drawn_over_a_changed_scan_stays_on_top() {
+    let (mut s, id, _) = scan(BEFORE);
+    retype(&mut s, id, "notes", "minutes of the group");
+    let settings = halopdf_edit::Watermark { text: "DRAFT".into(), opacity: 1.0, behind: false, ..Default::default() };
+    s.apply(id, Edit::AddWatermark { pages: vec![0], settings, replace: false, file: None }).unwrap();
+    let expected = foretold(&s, id, "minutes of the group", "a");
+    retype(&mut s, id, "minutes of the group", "a");
+    assert!(most_apart(&shown(&s, id), &expected) <= 1, "{}", most_apart(&shown(&s, id), &expected));
 }

@@ -245,6 +245,54 @@ fn editing_a_scanned_page_recognizes_its_text_first_and_only_once() {
     assert_eq!(h.state().session.get(id).unwrap().can_undo(), None, "recognized only once per page");
 }
 
+/// A picture of a sentence that lies on its side: its text asks to be turned upright first. Turned, the page is read again
+/// and the text that was clicked opens, whichever way it lay and however well it was read before.
+#[test]
+fn a_scan_on_its_side_is_read_again_once_turned_and_its_text_opens() {
+    need_models();
+    for (lies, button) in [(1, "Rotate page left"), (3, "Rotate page right")] {
+        let upright = {
+            let mut s = Session::new();
+            let text = s.create_from_text("t", "Recognize these scanned words").unwrap();
+            let id = s.open("text.pdf", None, text, None).unwrap();
+            export::Exporter::new(s.get(id).unwrap()).png(0, 150.0).unwrap()
+        };
+        let mut picture = image::load_from_memory(&upright).unwrap().to_rgba8();
+        for _ in 0..lies {
+            picture = image::imageops::rotate90(&picture);
+        }
+        let png = export::encode_png(picture.width(), picture.height(), &picture).unwrap();
+        let mut h = edit_harness(Session::new().create_from_images(&[("scan.png".into(), png)]).unwrap().to_vec());
+        assert!(h.execute("edit.edit_text"));
+        h.run_steps(4);
+        let at = {
+            let app = h.state();
+            let doc = app.session.get(app.active_ids().unwrap().1).unwrap();
+            let blocks = doc.text_blocks(0);
+            let block = blocks.iter().max_by_key(|b| b.text.chars().count()).expect("something is read");
+            let [x, y] =
+                doc.info.pages[0].user_to_view(((block.rect[0] + block.rect[2]) / 2.0) as f32, ((block.rect[1] + block.rect[3]) / 2.0) as f32);
+            let page = app.views[0].page_screen_rect(0).unwrap();
+            egui::pos2(page.left() + x / doc.info.pages[0].width * page.width(), page.top() + y / doc.info.pages[0].height * page.height())
+        };
+        h.hover_at(at);
+        h.run_steps(2);
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+            h.run_steps(2);
+        }
+        h.get_by_label("Turn the page upright first, then edit its text.");
+        assert!(h.state().views[0].session.line_editor.is_none());
+        // Under the text or over it, the buttons are in view.
+        assert!(h.get_by_label(button).rect().bottom() < 870.0, "{:?}", h.get_by_label(button).rect());
+        h.get_by_label(button).click();
+        h.run_steps(12);
+        let open = h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone());
+        let read: Vec<String> = h.state().session.docs()[0].text_blocks(0).iter().map(|b| b.text.clone()).collect();
+        assert_eq!(open.as_deref(), Some("Recognize these scanned words"), "{button}: {read:?}");
+    }
+}
+
 /// The Edit tab (its tool panel) turns Edit on without picking Edit text & images, and Acrobat's
 /// conversion happens there too.
 #[test]

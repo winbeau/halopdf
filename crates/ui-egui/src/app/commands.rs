@@ -101,9 +101,9 @@ impl HaloPdfApp {
     pub(crate) fn enter_mode(&mut self, ctx: &egui::Context, mode: Mode) {
         self.mode = mode;
         match mode {
-            Mode::Edit => self.ribbon_tab = crate::chrome::RibbonTabId::Edit,
+            Mode::Edit => self.ribbon_tab = crate::chrome::RibbonTabId::Home,
             Mode::Convert => self.ribbon_tab = crate::chrome::RibbonTabId::Convert,
-            Mode::Sign => self.ribbon_tab = crate::chrome::RibbonTabId::FormsSign,
+            Mode::Sign => self.ribbon_tab = crate::chrome::RibbonTabId::Forms,
             Mode::AllTools | Mode::Read => {}
         }
         // Another workspace puts the expanded All tools view away.
@@ -125,7 +125,8 @@ impl HaloPdfApp {
     /// Fill the workspace with the expanded All tools view, entering All tools the way the mode
     /// bar does: leaving Read restores its right panel and leaving Edit puts the editing tool down.
     pub(crate) fn expand_all_tools(&mut self, ctx: &egui::Context) {
-        if self.mode != Mode::AllTools {
+        let editing = matches!(self.quick_tool, QuickTool::EditText | QuickTool::AddText);
+        if self.mode != Mode::AllTools || editing {
             self.switch_mode(ctx, Mode::AllTools, true);
         }
         self.all_tools_full = true;
@@ -163,6 +164,9 @@ impl HaloPdfApp {
             return;
         }
         let Some((i, id)) = self.active_ids() else { return };
+        if let Some(view) = self.views.get_mut(i) {
+            (view.session.lying, view.session.open_reread) = (None, None);
+        }
         if self.tool_waits_for_scan(i, was) {
             self.text_tool_up = Some(was);
             return;

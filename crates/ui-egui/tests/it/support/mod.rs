@@ -343,7 +343,7 @@ pub fn right(app: &HaloPdfApp) -> Option<RightPanel> {
         .find(|panel| format!("{panel:?}") == name)
 }
 
-/// The ribbon's tab labelled `label` (Home, Insert, Comments, Edit, Pages, E-Sign, Convert, View): the strip is
+/// The ribbon's tab labelled `label` (Home, Insert, Draw, Layout, Forms & Sign, Review, Convert, View): the strip is
 /// the tab list named Tools, and the title bar's and the dialogs' buttons of the same names are not tabs.
 pub fn ribbon_tab<'h>(h: &'h Harness<'static, HaloPdfApp>, label: &str) -> egui_kittest::Node<'h> {
     use egui_kittest::kittest::Queryable;

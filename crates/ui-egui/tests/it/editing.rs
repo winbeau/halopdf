@@ -4380,10 +4380,11 @@ fn editing_existing_text_in_place() {
 /// paragraph editor and retypes it as "Chapter One", leaving the editor open.
 fn edit_tab_with_an_open_paragraph(h: &mut Harness<'static, HaloPdfApp>) {
     use halopdf_ui_egui::{Mode, QuickTool};
-    // The ribbon's Edit tab only shows its tools; its Format button enters the Edit workspace.
-    support::ribbon_tab(h, "Edit").click();
+    // The Edit workspace, as for a person who has chosen it in the preferences; Home's button takes the tool.
+    h.set_option("mode", "edit").unwrap();
+    support::ribbon_tab(h, "Home").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::Button, "Format").click();
+    h.get_by_role_and_label(Role::Button, "Edit text").click();
     h.run_steps(3);
     assert_eq!((h.state().mode, h.state().quick_tool), (Mode::Edit, QuickTool::EditText));
     open_the_first_line(h);
@@ -9141,7 +9142,7 @@ fn added_and_pasted_image_uses_refactored_image_edits() {
     h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Secondary, pressed: true, modifiers: Default::default() });
     h.event(egui::Event::PointerButton { pos: c, button: egui::PointerButton::Secondary, pressed: false, modifiers: Default::default() });
     h.run_steps(2);
-    h.get_by_label("Crop").click();
+    support::off_ribbon(&h, h.query_all_by_label("Crop")).click();
     h.run_steps(2);
     assert!(h.state().views[0].session.image_selection.as_ref().is_some_and(|s| s.crop.is_some()), "crop mode entered");
 
@@ -10493,15 +10494,15 @@ fn scroll_text_under_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect
     h.run_steps(4);
 }
 
-/// Hover each ribbon tab that page 1's text lies under after scrolling it up over the strip (Edit, Convert and
-/// E-Sign): each shows the cursor a tab shows over a page with nothing beneath it.
+/// Hover each ribbon tab that page 1's text lies under after scrolling it up over the strip (Forms & Sign,
+/// Review and Convert): each shows the cursor a tab shows over a page with nothing beneath it.
 fn hover_mode_tabs(h: &mut Harness<'static, HaloPdfApp>, text: egui::Rect) {
     h.state_mut().views[0].view.go_to = Some(craft::pages::ui::GoTo::Top { page: 0, fraction: 0.0 });
     h.run_steps(4);
     let at_rest = cursor_over(h, mode_tab(h, "Convert").center());
     scroll_text_under_tabs(h, text);
     let offset = h.state().views[0].page_screen_rect(0).expect("on screen").top();
-    for label in ["Edit", "Convert", "E-Sign"] {
+    for label in ["Forms & Sign", "Review", "Convert"] {
         let at = mode_tab(h, label).center();
         assert!(text.translate(egui::vec2(0.0, offset)).contains(at), "the text lies under {label}");
         assert_eq!(cursor_over(h, at), at_rest, "{label} keeps its own cursor");

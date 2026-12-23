@@ -67,6 +67,7 @@ mod min_window;
 mod missing_pages;
 mod navigation;
 mod object_selection;
+mod object_tabs;
 mod ocr;
 mod office_look;
 mod open_action;

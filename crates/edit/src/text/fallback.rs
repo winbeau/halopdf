@@ -1,3 +1,5 @@
+use halopdf_fonts::drawn::Drawn;
+
 use super::HashSet;
 use super::interp::{Shown, Ts};
 use super::lines::page_dict;
@@ -54,12 +56,12 @@ pub(super) fn is_type3_fallback(font: &Dict) -> bool {
         })
 }
 
-/// The generated font's `/Name` and its resource prefix: the bundled Latin face, Hebrew, or the
-/// Japanese ones.
-fn fallback_names(face: &EmbeddedFace, hebrew: bool) -> (&'static str, &'static str) {
-    if hebrew {
+/// The generated font's `/Name` and its resource prefix: Latin letters, Hebrew, or the Japanese
+/// faces.
+fn fallback_names(face: &Typeface) -> (&'static str, &'static str) {
+    if face.hebrew {
         (HEBREW_FONT_NAME, "PCHe")
-    } else if face.family == "Inter" {
+    } else if face.latin {
         (LATIN_FONT_NAME, "PCLat")
     } else {
         (JAPANESE_FONT_NAME, "PCJp")
@@ -154,6 +156,35 @@ fn fonts_shown(doc: &Document, page: &Dict, resources: &Dict) -> Option<std::col
 /// which reads back as the one line it replaced, so the next edit replaces all of it.
 pub(super) fn continues_font(line: &TextLine, s: &Shown) -> bool {
     same_font(line, &s.font, &s.base_font, s.face.as_deref()) || (s.edited.is_some() && line.edited == s.edited)
+}
+
+/// Whether a line is in a font an earlier edit put in for letters the paragraph's own font lacks, not
+/// in one somebody chose for it.
+pub(super) fn stands_in(line: &TextLine) -> bool {
+    ["PCLat", "PCJp", "PCHe"].iter().any(|name| line.font.starts_with(name)) || (line.edited.is_some() && line.font.starts_with("PCEd"))
+}
+
+/// What the codes of `font` draw, when it may give a letter a code and a width and draw nothing for it,
+/// as a subset or a Type 3 font does. `None` when it may not, or its program can't be read.
+pub(super) fn glyphs_of(doc: &Document, font: &Dict, metrics: &Metrics) -> Option<Drawn> {
+    (metrics.subset || font.name(b"Subtype") == Some(b"Type3")).then(|| Drawn::read(doc, font, metrics)).flatten()
+}
+
+/// Whether the font of `metrics` draws something for every letter of `text` it has a code for, by
+/// what its codes draw ([`glyphs_of`]).
+pub(super) fn draws(drawn: Option<&Drawn>, metrics: &Metrics, text: &str) -> bool {
+    let blank = |c: char| {
+        let codes = metrics.encode(c.encode_utf8(&mut [0; 4])).map(|bytes| metrics.codes(&bytes)).unwrap_or_default();
+        codes.iter().any(|(code, _)| drawn.and_then(|d| d.outline(*code, metrics.width(*code))).is_some_and(|g| g.contours.is_empty()))
+    };
+    !text.chars().any(|c| !shows_nothing(c) && blank(c))
+}
+
+/// Whether a character shows nothing of its own, so that a font may well draw nothing for it.
+pub(super) fn shows_nothing(c: char) -> bool {
+    c.is_whitespace()
+        || c.is_control()
+        || matches!(u32::from(c), 0xAD | 0x34F | 0x200B..=0x200F | 0x2028..=0x202E | 0x2060..=0x206F | 0xFE00..=0xFE0F | 0xFEFF)
 }
 
 /// A line that began with a substitute run takes the source font of a later run, so the next
@@ -488,15 +519,36 @@ pub(super) fn type3_font(
             .map_err(|_| EditError::Invalid("replacement text has too many unique characters".into()))?;
         glyphs.push(Type3Glyph { code, ch, path, width });
     }
-    Ok(write_type3_glyphs(doc, fonts_res, face, hebrew, glyphs, per_font))
+    Ok(write_type3_glyphs(doc, fonts_res, &Typeface::of(face, hebrew), glyphs, per_font))
+}
+
+/// What the fonts generated from a face say they are.
+pub(crate) struct Typeface {
+    pub(crate) family: &'static str,
+    /// Their `/FontName`.
+    pub(crate) name: String,
+    hebrew: bool,
+    latin: bool,
+}
+
+impl Typeface {
+    pub(crate) fn of(face: &EmbeddedFace, hebrew: bool) -> Self {
+        Typeface { family: face.family, name: face_name(face), hebrew, latin: face.family == "Inter" }
+    }
+
+    /// Letters from an installed face for text in the font `source`: the font itself keeps its name,
+    /// so what is added reads as text in it.
+    pub(crate) fn installed(letters: &halopdf_fonts::installed::Letters, source: &str) -> Self {
+        let name = if letters.same { strip_subset_tag(source).to_owned() } else { face_name(letters.face) };
+        Typeface { family: letters.face.family, name, hebrew: false, latin: true }
+    }
 }
 
 /// Write already validated outlines; callers can prepare every face before adding any objects.
 pub(crate) fn write_type3_glyphs(
     doc: &mut Document,
     fonts_res: &mut Dict,
-    face: &EmbeddedFace,
-    hebrew: bool,
+    face: &Typeface,
     glyphs: Vec<Type3Glyph>,
     per_font: usize,
 ) -> Type3Fallback {
@@ -514,9 +566,9 @@ pub(crate) fn write_type3_glyphs(
             codes.insert(glyph.ch, (names.len(), glyph.code));
             widths.push((glyph.ch, glyph.width));
         }
-        names.push(add_type3_font(doc, fonts_res, face, hebrew, group));
+        names.push(add_type3_named(doc, fonts_res, face, group));
     }
-    Type3Fallback { family: face.family, face: face_name(face), names, widths, codes }
+    Type3Fallback { family: face.family, face: face.name.clone(), names, widths, codes }
 }
 
 /// The PostScript name of `face`: an installed one's own, so that characters added in the
@@ -525,10 +577,16 @@ fn face_name(face: &EmbeddedFace) -> String {
     if face.style.is_empty() { face.family.replace(' ', "") } else { format!("{}-{}", face.family, face.style).replace(' ', "") }
 }
 
+/// [`add_type3_named`] under the name of a face of this build.
+#[cfg(test)]
+pub(super) fn add_type3_font(doc: &mut Document, fonts_res: &mut Dict, face: &EmbeddedFace, hebrew: bool, glyphs: Vec<Type3Glyph>) -> String {
+    add_type3_named(doc, fonts_res, &Typeface::of(face, hebrew), glyphs)
+}
+
 /// Adds one generated font whose codes 1 to `glyphs.len()` show `glyphs`, and returns its resource
 /// name (`PCLat`, `PCJp`, then `PCJp1`, ...; `PCHe`, ... for Hebrew text). Nothing here can fail: the
 /// outlines were read already.
-pub(super) fn add_type3_font(doc: &mut Document, fonts_res: &mut Dict, face: &EmbeddedFace, hebrew: bool, glyphs: Vec<Type3Glyph>) -> String {
+fn add_type3_named(doc: &mut Document, fonts_res: &mut Dict, face: &Typeface, glyphs: Vec<Type3Glyph>) -> String {
     let last_char = glyphs.len();
     let mut charprocs = Dict::new();
     let mut widths = Vec::with_capacity(last_char);
@@ -557,11 +615,11 @@ pub(super) fn add_type3_font(doc: &mut Document, fonts_res: &mut Dict, face: &Em
     let mut font = Dict::new();
     font.set(b"Type".to_vec(), Object::name("Font"));
     font.set(b"Subtype".to_vec(), Object::name("Type3"));
-    let (font_name, prefix) = fallback_names(face, hebrew);
+    let (font_name, prefix) = fallback_names(face);
     font.set(b"Name".to_vec(), Object::name(font_name));
     let mut descriptor = Dict::new();
     descriptor.set(b"Type".to_vec(), Object::name("FontDescriptor"));
-    descriptor.set(b"FontName".to_vec(), Object::name(&face_name(face)));
+    descriptor.set(b"FontName".to_vec(), Object::name(&face.name));
     descriptor.set(b"FontFamily".to_vec(), Object::String(PdfString::literal(face.family.as_bytes().to_vec())));
     descriptor.set(b"Flags".to_vec(), Object::Int(if face.family.contains("Mincho") { 6 } else { 4 }));
     descriptor.set(b"ItalicAngle".to_vec(), Object::Int(0));

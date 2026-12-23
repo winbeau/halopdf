@@ -28,11 +28,16 @@ Click a text region in **Edit a PDF → Edit text and images**. One editor conta
 source rows and mixed styles. Embedded TrueType and OpenType/CFF faces are used in memory;
 source font programs, colour, size and baseline anchors stay intact. A textless preview
 prevents a second copy underneath. The frame shows the live extent as text grows or shrinks.
-Rows a text edit doesn't reach keep their original operators, so their kerning, `TJ` word
-gaps and glyph widths stay exactly as they were. Only rows whose characters changed, or that
-moved because an earlier row wrapped, are rewritten, and formatting a selection rewrites
-only the rows it covers. Changing the whole paragraph's formatting, width or position rewrites
-every row.
+Typing changes only the letters typed (`crates/edit/src/text_regions/in_place.rs`): the others keep
+their font, codes, kerning and word gaps, upright or turned. What follows on the row moves by the
+difference. A row that gets too long narrows its word gaps, those after the change first; a row whose
+neighbours end unevenly may stick out by one letter size; else its last words go to a row of their
+own, and the rows below move down as they are. A row that gets shorter in a justified paragraph ends
+earlier rather than being spread again. Where that can't be done (another number of rows, right-to-left
+or contextual scripts, a background painted between the rows), the
+paragraph is laid out again: rows an edit doesn't reach keep their original operators, and the others
+are set from their characters, without the original kerning. So they are, too, when formatting a
+selection or the whole paragraph, or changing its width or position.
 
 Add Text also opens existing text when it is clicked; a blank-space click starts a new item.
 Both text tools retype an added text item with one click. Draft boxes grow to the page edge
@@ -56,6 +61,14 @@ Mincho), or the Korean one (NanumGothic) for text with Hangul. Then comes the bu
 `әже`): that face needs no build input, so these work in every build, the web one included. After
 it come the other languages' faces, so Simplified Chinese that the Japanese faces lack (`欢`) is
 drawn by Noto Sans CJK SC or LXGW WenKai Lite.
+
+A Latin, Greek or Cyrillic letter the paragraph's font lacks comes from, in this order: another part of
+the same font on the page; a complete program of it; the font itself if it is installed, which has to
+draw the letters the page has the same way, not just have its name; the usual text font installed that
+draws them most alike, at the size that makes them as large; and a standard font. A subset can give a
+letter a code and a width and leave its glyph out, as LaTeX's do, so the glyph is looked at. Letters from
+the installed font itself are added under its name, so that the line still reads as one font; from any
+other the edit says which font it used.
 
 New Chinese characters come first from a font installed on the Mac: the paragraph's own if it is
 there, else one that looks like it (Song, Hei, Kai or Fangsong, in the same weight). Only a font whose
@@ -93,11 +106,12 @@ add a font binary or change the release font pin. Fonts shared by releases belon
 `storytold/craft-fonts` under the repository's asset rules.
 
 With **Keep source fonts**, an upright single-style paragraph can combine its source font
-with a fallback even when the replacement has no explicit line break (#2750). Characters
+with a fallback even when the replacement has no explicit line break (#2750), and so can a justified
+or a turned one. A font split into several resources is one font there. Characters
 the source can draw keep that font and its advances; only missing characters enter the
 generated Type 3 fonts, in batches. Wrapping and alignment measure both faces, including
 character spacing and horizontal scaling. Explicit family/weight changes and the existing
-turned, right-to-left and visual-order paths retain their selection rules. The styled-path
+right-to-left and visual-order paths retain their selection rules. The styled-path
 fallback grouping below remains independent of this single-style path.
 
 **Keep source fonts** retains the existing Thai family, weight and point size. For legacy

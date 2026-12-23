@@ -122,8 +122,8 @@ fn japanese_controls_and_search_keep_command_ids() {
     assert_eq!(doc_name(&h), "doc.pdf");
     h.set_option("language", "en").unwrap();
     h.run_steps(2);
-    click_tab(&mut h, "Pages");
-    assert!(tab_selected(&h, "Pages"), "the tabs still work in English");
+    click_tab(&mut h, "Layout");
+    assert!(tab_selected(&h, "Layout"), "the tabs still work in English");
     assert!(!tab_selected(&h, "Convert"));
 }
 

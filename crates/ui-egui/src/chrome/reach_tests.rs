@@ -9,14 +9,18 @@ use craft::ui::runtime::inspect::{self, Element, Recorded};
 use egui_kittest::Harness;
 
 use super::RibbonTabId;
-use crate::comments::CommentTool;
-use crate::{HaloPdfApp, QuickTool};
+use crate::HaloPdfApp;
 
 const BEFORE: &str = include_str!("../../tests/data/reachable-commands.txt");
 /// Commands no longer there themselves, with the ones that do the same and must all be there instead.
 const REPLACED: &[(&str, &[&str])] = &[
     // The theme button stepped through the three themes; View ▸ Display theme names each.
     ("app.theme {\"mode\":\"next\"}", &["view.theme.system", "view.theme.light", "view.theme.dark"]),
+    // The buttons that ran something of the ribbon's own, which is a command as well: the Format button opened the Edit
+    // pane with its formatting, as Edit text does.
+    ("button Format", &["edit.edit_text"]),
+    ("button Split", &["page.split"]),
+    ("button Stamp", &["comment.stamp"]),
 ];
 const PDF: &[u8] = include_bytes!("../../tests/data/form.pdf");
 
@@ -36,6 +40,11 @@ fn ribbon(tab: RibbonTabId) -> egui::Id {
 pub(super) fn keep_ribbon(ctx: &egui::Context, tab: RibbonTabId, controls: Option<Arc<Recorded>>) {
     let targets: Vec<String> = controls.iter().flat_map(|controls| controls.elements.iter().filter_map(target)).collect();
     ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(ribbon(tab)).extend(targets));
+}
+
+/// Adds the rows a button of the ribbon has in its menu, which are only shown, and recorded, while it is open.
+pub(super) fn keep_menu(ctx: &egui::Context, commands: impl Iterator<Item = String>) {
+    ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(egui::Id::unique("test.ribbon.menus")).extend(commands));
 }
 
 impl eframe::App for Watched {
@@ -95,20 +104,7 @@ fn reachable() -> BTreeSet<(String, String)> {
         add(place, bar.items().into_iter().map(|item| item.command.key()).collect());
     }
 
-    let highlight = QuickTool::Comment(CommentTool::Highlight);
-    for (name, tab, tool) in [
-        ("Home", RibbonTabId::Home, QuickTool::Select),
-        ("Insert", RibbonTabId::Insert, QuickTool::Select),
-        ("Comments", RibbonTabId::Comment, QuickTool::Select),
-        ("Edit", RibbonTabId::Edit, QuickTool::Select),
-        ("Pages", RibbonTabId::Pages, QuickTool::Select),
-        ("E-Sign", RibbonTabId::FormsSign, QuickTool::Select),
-        ("Convert", RibbonTabId::Convert, QuickTool::Select),
-        ("View", RibbonTabId::View, QuickTool::Select),
-        ("Format", RibbonTabId::FormatContext, QuickTool::EditText),
-        ("Drawing", RibbonTabId::MarkupContext, highlight),
-    ] {
-        h.state_mut().0.quick_tool = tool;
+    for (tab, name) in RibbonTabId::ALWAYS {
         h.state_mut().0.ribbon_tab = tab;
         h.run_steps(4);
         assert_eq!(h.state().0.ribbon_tab, tab, "the {name} tab shows");
@@ -116,6 +112,9 @@ fn reachable() -> BTreeSet<(String, String)> {
         assert!(shown.len() > 3, "the {name} tab is recorded: {shown:?}");
         add(&format!("ribbon {name}"), shown.into_iter().collect());
     }
+    let menus = h.ctx.data(|data| data.get_temp::<BTreeSet<String>>(egui::Id::unique("test.ribbon.menus"))).unwrap_or_default();
+    assert!(menus.len() > 10, "the menus of the ribbon's buttons: {menus:?}");
+    found.extend(menus.into_iter().map(|target| (target, "ribbon menus".to_owned())));
     found
 }
 

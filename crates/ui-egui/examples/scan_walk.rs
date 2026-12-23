@@ -6,7 +6,7 @@
 //! ```
 //! Each change opens the phrase that holds the word with a click, selects the word and types the other one. The pictures
 //! are of the page before (`before.png`), of each word as it is typed (`typing-N.png`) and once it is applied
-//! (`applied-N.png`). It then checks what a user relies on: the page looks applied as it did while typing, the file saved
+//! (`applied-N.png`), or of the page that keeps it from opening (`closed-N.png`). It then checks what a user relies on: the page looks applied as it did while typing, the file saved
 //! and opened again has the words, and each change can be undone. A phrase that can't be redrawn is pictured with its note.
 
 use std::path::Path;
@@ -209,8 +209,13 @@ fn main() -> Result<(), String> {
         let area = on_screen(&h, phrase.rect).ok_or("the page isn't on screen")?;
         let asked = Instant::now();
         click(&mut h, area.center());
-        let opened = h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone()).ok_or("the phrase doesn't open")?;
+        let opened = h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone());
         settle(&mut h);
+        let Some(opened) = opened else {
+            // A page that lies on its side is asked about first.
+            picture(&mut h, &out.join(format!("closed-{n}.png")))?;
+            return Err(format!("{from:?} doesn't open; closed-{n}.png shows why"));
+        };
         let read = asked.elapsed();
         let at = opened.find(from.as_str()).map(|at| opened[..at].chars().count()).ok_or("the editor has another text")?;
         let text = opened.replacen(from.as_str(), to, 1);

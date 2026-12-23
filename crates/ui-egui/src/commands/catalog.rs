@@ -235,6 +235,7 @@ fn enabled(app: &HaloPdfApp, ctx: &egui::Context, command: &CommandRef) -> bool 
         SELECT_ALL | DELETE => has_doc || app.combine_showing() && !app.combine_draft.is_empty(),
         id if id.starts_with("view.zoom.") || id.starts_with("view.rotate.") => has_doc,
         PANEL => menus::panel(command).is_some(),
+        menus::PREVIOUS_COMMENT | menus::NEXT_COMMENT => doc.is_some_and(|doc| crate::comments_panel::count(&doc.info) > 0),
         id => enabled_id(id),
     }
 }

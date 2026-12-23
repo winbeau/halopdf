@@ -1755,7 +1755,7 @@ mod tests {
         let (mut app, _) = app_review(vec![vec![word("one", Some(95.0))]]);
         app.ocr_verify.open = true;
         app.ocr_verify.awaiting_models = Some(AwaitingModels::Run);
-        with_state(&mut app, |v, app| v.models_landed(app, Err("models/text-detection.onnx: HTTP 404".into())));
+        with_state(&mut app, |v, app| v.models_landed(app, Err("ppocrv6-small-det.onnx: HTTP 404".into())));
         assert_eq!(app.ocr_verify.awaiting_models, None);
         assert!(app.ocr_verify.message.contains("Couldn't download") && app.ocr_verify.message.contains("HTTP 404"), "{}", app.ocr_verify.message);
         assert_eq!(app.ocr_verify.phase, Phase::ReviewReady);

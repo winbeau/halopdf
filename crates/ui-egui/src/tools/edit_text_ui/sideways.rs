@@ -1,0 +1,131 @@
+//! Text of a scan that lies on its side. Rewritten as it lies, its lines would run into each other, so a click on it doesn't
+//! open it for typing: it asks to turn the page first, with the buttons that do. The words of a page are read again once it
+//! is turned, since they were recognized on their side; then the text that was clicked opens.
+
+use craft::theme::variant::Tone;
+use craft::ui::contract::{Politeness, Show as _};
+use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
+use halopdf_engine::{BlockKey, Edit, ObjectKind, ObjectTarget, TextBlock, TextLine};
+use halopdf_render::{DocInfo, PageInfo};
+
+use super::{PageBody, PageGeometry, PageSession, beside, blocks_of, paragraph_box};
+
+/// What a scan's page needs before its text can be typed in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Needs {
+    /// It lies on its side: a turn, and its words read again.
+    Turn,
+    /// It was turned since its words were recognized: they are read again.
+    Reading,
+}
+
+/// The clicked paragraph of a page that needs something first.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Lying {
+    page: usize,
+    key: BlockKey,
+    needs: Needs,
+}
+
+/// A page whose recognized words were taken away to be read again, and the box of the text that was clicked (user space).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Reread {
+    pub(crate) page: usize,
+    pub(crate) rect: [f64; 4],
+}
+
+impl Lying {
+    /// What keeps paragraph `block` of `page` from being typed in, if anything does.
+    pub(super) fn of(info: &DocInfo, page: usize, blocks: &[TextBlock], lines: &[TextLine], block: &TextBlock) -> Option<Self> {
+        let shown = info.pages.get(page).filter(|_| block.invisible)?;
+        let needs = if runs_down(shown, blocks, lines) {
+            Needs::Turn
+        } else if !reads_across(shown, block) {
+            Needs::Reading
+        } else {
+            return None;
+        };
+        Some(Lying { page, key: BlockKey::of(block), needs })
+    }
+}
+
+/// Whether the recognized words of the page mostly run up or down it: a word of several letters is wider than it is high.
+/// How the words were placed doesn't say, for the recognizer gives every box as if its text ran across.
+fn runs_down(page: &PageInfo, blocks: &[TextBlock], lines: &[TextLine]) -> bool {
+    let (mut across, mut down) = (0, 0);
+    let turned = page.rotation % 180 == 90;
+    for line in blocks.iter().filter(|block| block.invisible).flat_map(|block| &block.lines).filter_map(|line| lines.get(*line)) {
+        let letters = line.text.chars().filter(|c| !c.is_whitespace()).count();
+        let (width, height) = (line.rect[2] - line.rect[0], line.rect[3] - line.rect[1]);
+        if letters >= 3 {
+            *(if (height > width) == turned { &mut across } else { &mut down }) += letters;
+        }
+    }
+    down > across
+}
+
+/// Whether the letters of `block` stand along the page as it is shown, or nearly.
+fn reads_across(page: &PageInfo, block: &TextBlock) -> bool {
+    let (up, across) = block.rotation.to_radians().sin_cos();
+    let ([x0, y0], [x1, y1]) = (page.user_to_view_f64(0.0, 0.0), page.user_to_view_f64(across, up));
+    x1 - x0 > (y1 - y0).abs()
+}
+
+/// The height of the question with its buttons, where they stand one under the other, in points.
+const QUESTION: f32 = 130.0;
+
+/// Asks to turn the page of the clicked paragraph, beside it, while Edit text is in hand; the turn that was chosen, or the
+/// words taken away to be read again when that is all it needs.
+pub(super) fn ask(
+    ui: &mut egui::Ui,
+    body: &PageBody<'_>,
+    session: &mut PageSession,
+    doc: &halopdf_engine::Document,
+    geo: PageGeometry<'_>,
+) -> Option<Edit> {
+    let Lying { page, key, needs } = session.lying.clone()?;
+    let placed = body.pages.iter().find(|placed| placed.page == page)?;
+    let blocks = blocks_of(session, doc, page);
+    let Some(rect) = blocks.iter().find(|block| BlockKey::of(block) == key).map(|block| block.rect) else {
+        // The page is not what it was.
+        session.lying = None;
+        return None;
+    };
+    let turn = if needs == Needs::Turn {
+        let near = paragraph_box(&geo.xform_of(placed), &doc.info, page, rect);
+        let out = beside(ui, near, geo.viewport, QUESTION, |ui| {
+            Notice::new(Tone::Info, tl!("Turn the page upright first, then edit its text."))
+                .layout(NoticeLayout::Card)
+                .action(NoticeAction::new(tl!("Rotate page left")))
+                .action(NoticeAction::new(tl!("Rotate page right")))
+                .announce(Politeness::Polite)
+                .dismiss()
+                .show(ui)
+        });
+        if out.dismissed {
+            session.lying = None;
+        }
+        Some(Edit::RotatePages { pages: vec![page], degrees: if out.action? == 0 { -90 } else { 90 } })
+    } else {
+        None
+    };
+    let words = blocks.iter().enumerate().filter(|(_, block)| block.invisible);
+    let objects = words.map(|(index, _)| ObjectTarget { kind: ObjectKind::Text, index }).collect();
+    session.lying = None;
+    session.reread = Some(Reread { page, rect });
+    let label = if turn.is_some() { "Rotate page" } else { "Recognize text" };
+    let edits = std::iter::once(Edit::DeleteObjects { page, objects }).chain(turn).collect();
+    Some(Edit::Batch { label: label.into(), edits })
+}
+
+/// The paragraph of `blocks` where the text clicked before `page` was read again is, once it has been: words read on their
+/// side may have been boxed apart, so it is the one nearest to the middle of theirs.
+pub(super) fn read_again(session: &mut PageSession, page: usize, blocks: &[TextBlock]) -> Option<usize> {
+    let [left, bottom, right, top] = session.open_reread.filter(|reread| reread.page == page)?.rect;
+    let (x, y) = (0.5 * (left + right), 0.5 * (bottom + top));
+    let away = |[x0, y0, x1, y1]: [f64; 4]| (x0 - x).max(x - x1).max(0.0).hypot((y0 - y).max(y - y1).max(0.0));
+    let read = blocks.iter().enumerate().filter(|(_, block)| block.invisible);
+    let (index, _) = read.min_by(|(_, a), (_, b)| away(a.rect).total_cmp(&away(b.rect)))?;
+    session.open_reread = None;
+    Some(index)
+}

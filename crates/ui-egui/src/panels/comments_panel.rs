@@ -241,6 +241,36 @@ fn card_rows(doc: &halopdf_engine::Document, map: &ThreadMap, thread: &CommentTh
     rows
 }
 
+impl crate::HaloPdfApp {
+    /// Selects the comment after the selected one (`forward`), or before it, in reading order, and shows it; round to the
+    /// other end after the last. With none selected it starts at the page in view.
+    pub(crate) fn step_comment(&mut self, forward: bool) {
+        let Some((at, id)) = self.active_ids() else { return };
+        let (Some(view), Some(doc)) = (self.views.get_mut(at), self.session.get(id)) else { return };
+        let info = &doc.info;
+        // Down the page, then across it.
+        let place = |a: &Annotation| {
+            let [x, y] = info.pages.get(a.page).map_or([0.0; 2], |page| page.user_to_view(a.rect[0], a.rect[3]));
+            (a.page, y, x)
+        };
+        let mut all: Vec<(&Annotation, (usize, f32, f32))> = info.annotations.iter().filter(|a| a.is_comment()).map(|a| (a, place(a))).collect();
+        all.sort_by(|(_, a), (_, b)| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+        let selected = view.session.comments.primary().and_then(|key| all.iter().position(|(a, _)| (a.page, a.index) == key));
+        let page = view.current();
+        let next = match (selected, forward) {
+            (Some(now), true) => now + 1,
+            (Some(now), false) => now.checked_sub(1).unwrap_or(all.len().saturating_sub(1)),
+            (None, true) => all.iter().position(|(a, _)| a.page >= page).unwrap_or(0),
+            (None, false) => all.iter().rposition(|(a, _)| a.page <= page).unwrap_or(all.len().saturating_sub(1)),
+        };
+        let Some((comment, _)) = all.get(next).or(all.first()) else { return };
+        let (key, rect) = ((comment.page, comment.index), comment.rect);
+        view.session.comments.select_only(key);
+        view.session.comments.reveal = true;
+        view.reveal_rect(key.0, rect, info);
+    }
+}
+
 fn now_seconds() -> i64 {
     crate::platform::wall_time().duration_since(UNIX_EPOCH).ok().and_then(|d| i64::try_from(d.as_secs()).ok()).unwrap_or(0)
 }

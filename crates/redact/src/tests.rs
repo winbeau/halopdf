@@ -7924,3 +7924,56 @@ fn a_layer_a_view_rule_turns_off_is_hidden() {
     let c = content(&doc, 0);
     assert!(!c.contains("ScreenOff") && c.contains("(PrintOff)"), "{c}");
 }
+
+/// Three pages, a mark on the first and the last.
+fn two_marked_of_three() -> Document {
+    let page =
+        |n: usize| format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Contents {} 0 R /Resources << /Font << /F1 6 0 R >> >> >>", 7 + n);
+    let mut objs = vec![b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(), b"<< /Type /Pages /Kids [3 0 R 4 0 R 5 0 R] /Count 3 >>".to_vec()];
+    objs.extend((1..=3).map(|n| page(n).into_bytes()));
+    objs.push(FONT.replace("95 0 R", "7 0 R").into_bytes());
+    objs.push(widths());
+    objs.extend((1..=3).map(|n| stream("", format!("BT /F1 10 Tf 20 200 Td (Secret{n} and more) Tj ET").as_bytes())));
+    let mut doc = pdf(objs);
+    mark(&mut doc, 0, &[[20.0, 195.0, 55.0, 215.0]], "gone");
+    mark(&mut doc, 2, &[[20.0, 195.0, 55.0, 215.0]], "");
+    doc
+}
+
+/// Stopped at any page the document is as it was; not stopped, it comes out as [`apply`] leaves it.
+#[test]
+fn redaction_that_is_stopped_changes_nothing() {
+    // Every file written after a redaction gets an identifier of its own, in the trailer.
+    let saved = |doc: &Document| {
+        let mut bytes = write_full(doc, &SaveOptions::default()).unwrap();
+        let ids: Vec<usize> = bytes.windows(3).enumerate().filter(|(_, w)| *w == b"/ID").map(|(at, _)| at).collect();
+        for at in ids {
+            bytes[at..].iter_mut().skip_while(|b| **b != b'<').take_while(|b| **b != b']').for_each(|b| *b = b'0');
+        }
+        bytes
+    };
+    let doc = two_marked_of_three();
+    let before = saved(&doc);
+    let mut asked = Vec::new();
+    let mut whole = doc.clone();
+    let report = apply_watched(&mut whole, None, &mut |done, all| {
+        asked.push((done, all));
+        true
+    });
+    assert_eq!(asked, [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)], "two pages, each rewritten and read again");
+    let mut plain = doc.clone();
+    assert_eq!(format!("{:?}", report.unwrap()), format!("{:?}", apply(&mut plain, None).unwrap()));
+    assert_eq!(saved(&whole), saved(&plain));
+    assert_ne!(saved(&whole), before);
+    for stop in 0..asked.len() {
+        let mut stopped = doc.clone();
+        let mut times = 0;
+        let result = apply_watched(&mut stopped, None, &mut |done, _| {
+            times += 1;
+            done < stop
+        });
+        assert!(matches!(result, Err(RedactError::Stopped)), "{stop}");
+        assert_eq!(times, stop + 1, "it isn't asked again");
+        assert_eq!(saved(&stopped), before, "{stop}");
+    }
+}
