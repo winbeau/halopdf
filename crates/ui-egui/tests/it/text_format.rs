@@ -407,16 +407,17 @@ fn a_larger_size_keeps_the_same_letters_selected() {
     clicks(&mut h, p, 1);
     select(&mut h, "row of this paragraph is long\nso that its second");
     let steps = depth(&h);
-    for n in 1..=2 {
+    for n in 1..=6 {
         press(&mut h, "Increase font size");
         assert_eq!(depth(&h), steps + n, "one step for each press");
         let words = selected(&h).split_whitespace().collect::<Vec<_>>().join(" ");
         assert_eq!(words, "row of this paragraph is long so that its second", "after {n}");
     }
     let ed = h.state().views[0].session.line_editor.as_ref().unwrap();
-    assert!(ed.text.matches('\n').count() > 2, "the paragraph wrapped into more rows: {:?}", ed.text);
+    assert!(ed.text.matches('\n').count() > 3, "the paragraph wrapped into more rows: {:?}", ed.text);
     h.event(egui::Event::Text("X".into()));
     h.run_steps(3);
     let text = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
-    assert!(text.starts_with("The first X row goes"), "the text has the keyboard: {text:?}");
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert_eq!(words.split(' ').take(4).collect::<Vec<_>>(), ["The", "first", "X", "row"], "the text has the keyboard");
 }

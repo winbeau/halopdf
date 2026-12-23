@@ -82,31 +82,41 @@ pub(crate) fn selected_bytes(text: &str, selection: &TextSelection) -> Range<usi
     byte_of(text, chars.start)..byte_of(text, chars.end)
 }
 
-/// `selection` of `before` in `now`, which has the same letters in other rows: a larger size wraps them elsewhere. `None`
-/// when the letters differ, and the offsets would name others.
-fn follow_letters(before: &str, now: &str, selection: TextSelection) -> Option<TextSelection> {
-    let letters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).collect::<Vec<_>>();
-    if letters(before) != letters(now) {
+/// How many letters `text` has: rows and spaces come and go as it wraps elsewhere, and its letters stay.
+fn letter_count(text: &str) -> usize {
+    text.chars().filter(|c| !c.is_whitespace()).count()
+}
+
+/// Where the text of an open paragraph is after a change of its format: the paragraph of `blocks` with the first of the
+/// letters that `selection` of `before` selects, and those of them it has, in its own offsets. `ahead` letters of the page
+/// come before the text. It may wrap elsewhere, and letters of very different sizes can make it several paragraphs. `None`
+/// when the page has other letters there, and the offsets would name them.
+fn found_again(
+    blocks: &[halopdf_engine::TextBlock],
+    ahead: usize,
+    before: &str,
+    selection: Option<TextSelection>,
+) -> Option<(usize, Option<TextSelection>)> {
+    let letters: Vec<char> = before.chars().filter(|c| !c.is_whitespace()).collect();
+    let places = blocks.iter().enumerate().flat_map(|(n, block)| block.editor_text.chars().enumerate().map(move |(i, c)| (n, i, c)));
+    let places: Vec<(usize, usize, char)> = places.filter(|(.., c)| !c.is_whitespace()).skip(ahead).take(letters.len()).collect();
+    if letters.is_empty() || !places.iter().map(|(.., c)| c).eq(&letters) {
         return None;
     }
-    let places: Vec<usize> = now.chars().enumerate().filter(|(_, c)| !c.is_whitespace()).map(|(i, _)| i).collect();
-    let count = now.chars().count();
-    // How many letters are before an offset; a selection starts at the one after them and ends behind the last.
+    let Some(selection) = selection else { return places.first().map(|(n, ..)| (*n, None)) };
+    // How many of the letters are before an offset: a selection starts at the one after them, and ends behind the last.
     let passed = |at: usize| before.chars().take(at).filter(|c| !c.is_whitespace()).count();
-    let start = |at: usize| places.get(passed(at)).copied().unwrap_or(count);
-    let end = |at: usize| passed(at).checked_sub(1).and_then(|i| places.get(i)).map_or(0, |i| i + 1);
     let range = selection.range();
-    if range.is_empty() {
-        return Some(TextSelection::caret_at(end(selection.caret)));
+    let (from, to) = (passed(range.start), passed(range.end));
+    if from >= to {
+        // A caret stays behind the letter it is after.
+        let place = to.checked_sub(1).and_then(|i| places.get(i)).map(|(n, i, _)| (*n, i + 1));
+        let (n, at) = place.or_else(|| places.first().map(|(n, i, _)| (*n, *i)))?;
+        return Some((n, Some(TextSelection::caret_at(at))));
     }
-    let (from, to) = (start(range.start), end(range.end));
-    Some(if from >= to {
-        TextSelection::caret_at(from.min(count))
-    } else if selection.caret >= selection.anchor {
-        TextSelection::new(from, to)
-    } else {
-        TextSelection::new(to, from)
-    })
+    let (n, start, _) = *places.get(from)?;
+    let end = places.get(from..to)?.iter().rfind(|(own, ..)| *own == n).map_or(start, |(_, i, _)| i + 1);
+    Some((n, Some(if selection.caret >= selection.anchor { TextSelection::new(start, end) } else { TextSelection::new(end, start) })))
 }
 
 /// Format text ▸ Superscript or Subscript on `text`: on the `selection`, or all of it without one
@@ -539,8 +549,7 @@ impl LineEditor {
     }
 
     /// After applying formatting: the paragraph now has it. The selection stays, so the next
-    /// format or keystroke acts on the same characters; [`Self::refresh_source`] drops it when
-    /// the rewritten paragraph's text differs.
+    /// format or keystroke acts on the same characters, which [`Self::take_up`] finds again.
     pub fn applied(&mut self) {
         self.size_chosen = false;
         self.color_chosen = false;
@@ -556,20 +565,32 @@ impl LineEditor {
         self.focus = true;
     }
 
-    /// Adopt the rewritten paragraph's current geometry before the next overlay frame.
-    pub(crate) fn refresh_source(&mut self, block: &halopdf_engine::TextBlock, lines: Vec<halopdf_engine::TextLine>) {
+    /// How many letters of the page come before this paragraph's, of the page's `blocks`.
+    pub(crate) fn letters_ahead(&self, blocks: &[halopdf_engine::TextBlock]) -> usize {
+        blocks.iter().take(self.block).map(|block| letter_count(&block.editor_text)).sum()
+    }
+
+    /// Takes the paragraph up as the page has it after a change of its format, with the same letters selected. `ahead` is
+    /// [`Self::letters_ahead`] from before the change. Whether the page has it.
+    pub(crate) fn take_up(&mut self, blocks: &[halopdf_engine::TextBlock], ahead: usize, lines: Vec<halopdf_engine::TextLine>) -> bool {
+        let before = self.text.clone();
+        let found = found_again(blocks, ahead, &before, self.selection);
+        let at = found.map_or(self.block, |(at, _)| at);
+        let Some(block) = blocks.get(at) else { return false };
+        self.block = at;
         self.source_rect = block.rect.map(|v| v as f32);
         self.multiline = block.rows.len() > 1;
         self.source = Some((block.clone(), lines));
-        let before = std::mem::replace(&mut self.text, block.editor_text.clone());
+        self.text = block.editor_text.clone();
         if self.text != before {
-            self.selection = self.selection.and_then(|selection| follow_letters(&before, &self.text, selection));
+            self.selection = found.and_then(|(_, selection)| selection);
         }
         for look in [&mut self.look, &mut self.look0] {
             look.aligns = halopdf_engine::paragraph_align::remap(&before, &self.text, &look.aligns);
         }
         self.original = self.text.clone();
         self.history.restart(self.typed());
+        true
     }
 
     /// How the selected letters are set, or at a caret what a letter typed there gets, with the name of their font as the
@@ -1612,6 +1633,37 @@ mod tests {
         let aligns = halopdf_engine::paragraph_align::remap(&now.text, after, &now.aligns);
         *now = Typed::of(after.into(), None, aligns);
         history.record(kind, now.clone());
+    }
+
+    /// After a change of its format a text can wrap elsewhere, or be more than one paragraph when its letters differ very
+    /// much in size: the same letters are selected, as many of them as are in the paragraph that has the first.
+    #[test]
+    fn the_selected_letters_are_found_again() {
+        let mut session = halopdf_engine::Session::new();
+        let bytes = std::sync::Arc::new(two_paragraphs());
+        let id = session.open("two.pdf", None, bytes, None).unwrap();
+        let blocks = session.get(id).unwrap().text_blocks(0);
+        let [alpha, iota] = blocks.as_slice() else { panic!("{blocks:?}") };
+        // As it was in one, in other rows; two letters of the page are before it.
+        let whole = format!("{}\n{}", alpha.editor_text.replace(' ', "\n"), iota.editor_text);
+        let before = whole.strip_prefix("Al").unwrap();
+        let at = |word: &str| before.find(word).unwrap();
+        let find = |from: usize, to: usize| found_again(&blocks, 2, before, Some(TextSelection::new(from, to)));
+        let text = |found: Option<(usize, Option<TextSelection>)>| {
+            let (n, selection) = found.expect("the same letters");
+            let selection = selection.expect("a selection");
+            let taken: String = blocks[n].editor_text.chars().skip(selection.range().start).take(selection.range().len()).collect();
+            (n, taken, selection.caret >= selection.anchor)
+        };
+        assert_eq!(text(find(at("beta"), at("delta"))), (0, "beta gamma".to_owned(), true));
+        assert_eq!(text(find(at("kappa"), at("Iota"))), (1, "Iota".to_owned(), false), "selected backwards");
+        assert_eq!(text(find(at("theta"), at("lambda"))), (0, "theta".to_owned(), true), "the rest is in the next paragraph");
+        // A caret stays behind the letter it is after.
+        let caret = at("Iota") + 4;
+        assert_eq!(find(caret, caret), Some((1, Some(TextSelection::caret_at(4)))));
+        // Other letters, or no selection.
+        assert_eq!(found_again(&blocks, 2, "pha betta", None), None);
+        assert_eq!(found_again(&blocks, 2, "pha beta", None), Some((0, None)));
     }
 
     /// Two paragraphs, one above the other, close enough that the reach of their edges overlaps.
