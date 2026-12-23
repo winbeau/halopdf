@@ -35,7 +35,7 @@ fn numbers(pdf: Vec<u8>) -> Vec<u64> {
 }
 
 /// Opens the dialog, fills its list with `sources` through Browse, types the prefix and presses Number.
-fn number(h: &mut Harness<'static, HaloPdfApp>) {
+pub(crate) fn number(h: &mut Harness<'static, HaloPdfApp>) {
     assert!(h.execute("edit.bates_files"));
     h.run_steps(3);
     let dialog = h.get_by_role_and_label(Role::Dialog, "Add Bates Numbering to Files");

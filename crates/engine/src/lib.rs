@@ -169,7 +169,7 @@ pub use form_actions::field_object_id;
 pub use history::Label;
 use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_default_layer_state, use_layer_choices};
 pub use open::{OpenContext, PreparedDocument};
-pub use page_damage::{DamagedPage, PageCheck, PageDamage};
+pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
 pub use pictures::{MarkFile, image_dimensions};
 use pictures::{embed_image, fit_picture, mark_source};

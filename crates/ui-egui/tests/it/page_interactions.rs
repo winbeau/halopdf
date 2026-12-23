@@ -5,6 +5,7 @@ use crate::support::AppHarness as _;
 use crate::support::apps::{harness, harness_pages};
 use crate::support::drive::{App, click_label, click_rect, count_labelled, count_with_role, dirty, page_texts, pages, run_command, search_text};
 use crate::support::input::{Button, click_at, drag_between, move_to, press_command, type_text};
+use crate::support::off_ribbon;
 use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::Queryable as _;
@@ -140,7 +141,7 @@ fn format_text_size_field_keeps_room_for_its_value() {
     let mut h = harness();
     run_command(&mut h, "edit.text");
     h.run_steps(4);
-    let size = h.get_by_label_contains("Font size").rect();
+    let size = off_ribbon(&h, h.query_all_by_label_contains("Font size")).rect();
     assert!(size.width() >= 64.0, "the size field is {} wide: {size:?}", size.width());
     let align = h.get_by_label_contains("Alignment").rect();
     assert!(align.max.x <= 330.0, "the alignment menu stays inside the pane: {align:?}");

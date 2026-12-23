@@ -1044,7 +1044,8 @@ mod tests {
     #[test]
     fn redesigned_print_sections_keep_titles_unclipped_and_hide_inactive_inputs() {
         let mut d = PrintDraft::default();
-        let sections = body::build(&d, &[(595.28, 841.89)], crate::units::Unit::Millimetres, false, false);
+        let sections =
+            body::build(&d, &[(595.28, 841.89)], crate::units::Unit::Millimetres, false, body::Alerts { no_printers: false, damage: None });
         let fields = body::fields_from_draft(&d);
         // Every visible folded header must already match its uppercase painted text so Overline never elides it.
         for s in &sections {

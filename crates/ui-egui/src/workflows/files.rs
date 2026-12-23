@@ -8,10 +8,11 @@ use std::sync::Arc;
 use craft::docpath::names::{is_plain_file_name, safe_file_stem};
 use craft::host::{PickRequest, Picked, WriteIntent};
 use craft::ui::contract::OsFile;
-use halopdf_engine::{DocId, Edit, SplitBy};
+use halopdf_engine::{DocId, Edit, EditError, SplitBy};
 
 use super::left_signatures;
 use crate::HaloPdfApp;
+use crate::dialogs::missing_pages::Purpose;
 
 /// Why files were picked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -101,6 +102,20 @@ pub enum SplitPlan {
     By(SplitBy),
     Size(usize),
     Bookmarks,
+}
+
+/// Files being inserted one after the other.
+struct Inserting<I> {
+    /// The document they go into.
+    id: DocId,
+    /// Where the first one goes, and the next one.
+    start: usize,
+    at: usize,
+    /// Whether any of them had digital signatures.
+    signed: bool,
+    /// The file to insert before the rest, now that the user has agreed to: its name, page count and bytes.
+    again: Option<(String, usize, Arc<Vec<u8>>)>,
+    files: I,
 }
 
 /// Organize ▸ Extract options.
@@ -225,7 +240,11 @@ impl HaloPdfApp {
             // Each file is read when its turn comes, so the selection's bytes are not all held at once.
             if !paths.is_empty() {
                 let host = self.host.clone();
-                self.stage_create_multiple(paths.iter().map(|p| read_named(&host, p)));
+                let paths = paths.to_vec();
+                self.stage_create_multiple(move || {
+                    let host = host.clone();
+                    paths.clone().into_iter().map(move |p| read_named(&host, &p))
+                });
             }
             return;
         }
@@ -426,7 +445,14 @@ impl HaloPdfApp {
                 }
             }
             FilePurpose::Ocr => self.ocr_files(ctx, files),
-            FilePurpose::CreateMultiple => self.stage_create_multiple(files.into_iter().map(Ok)),
+            FilePurpose::CreateMultiple => {
+                // Listed anew when the user agrees to go without pages that can't be read; one is copied at a time.
+                let files = std::rc::Rc::new(files);
+                self.stage_create_multiple(move || {
+                    let files = files.clone();
+                    (0..files.len()).filter_map(move |i| files.get(i).cloned()).map(Ok)
+                });
+            }
             FilePurpose::CreateMultipleSeparate => self.ask_separate_folder(files.into_iter().map(Ok)),
             FilePurpose::RedactWords => {
                 let Some((name, bytes)) = files.into_iter().next() else { return };
@@ -461,34 +487,65 @@ impl HaloPdfApp {
     pub(crate) fn insert_each<I>(&mut self, ctx: &egui::Context, files: I)
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
+        I::IntoIter: 'static,
     {
         let Some(view) = self.active.and_then(|i| self.views.get_mut(i)) else { return };
         let (id, chosen) = (view.id, view.insert_at.take());
         let after = view.target_pages().last().map_or(0, |p| p + 1);
         let count = self.session.get(id).map_or(0, |d| d.info.pages.len());
         let start = chosen.unwrap_or(after).min(count);
-        let (mut at, mut signed) = (start, false);
-        for file in files {
-            let (name, bytes) = match file {
-                Ok(file) => file,
-                Err((name, error)) => {
-                    self.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &error)]);
-                    continue;
-                }
-            };
-            match self.session.insert_source_inline(id, &name, &Arc::new(bytes)) {
-                Ok((pages, bytes)) => {
-                    signed |= left_signatures::in_file(&bytes, None, |_| None);
-                    if self.apply_edit(
-                        ctx,
-                        Edit::InsertPagesFrom { name, bytes, pages: None, at, field_conflicts: halopdf_engine::FieldConflicts::Rename },
-                    ) {
-                        at = at.saturating_add(pages);
+        self.insert_rest(ctx, Inserting { id, start, at: start, signed: false, again: None, files: files.into_iter() });
+    }
+
+    /// Inserts what is left of `inserting`. When a file has pages that can't be read the user is asked, and the rest waits
+    /// for the answer.
+    fn insert_rest<I>(&mut self, ctx: &egui::Context, mut inserting: Inserting<I>)
+    where
+        I: Iterator<Item = Result<(String, Vec<u8>), (String, String)>> + 'static,
+    {
+        loop {
+            let (name, pages, bytes) = match inserting.again.take() {
+                Some(again) => again,
+                None => match inserting.files.next() {
+                    None => break,
+                    Some(Err((name, error))) => {
+                        self.notify_fmt("Couldn't read {name}: {e}", &[("name", &name), ("e", &error)]);
+                        continue;
                     }
+                    Some(Ok((name, bytes))) => match self.session.insert_source_inline(inserting.id, &name, &Arc::new(bytes)) {
+                        Ok((pages, bytes)) => (name, pages, bytes),
+                        Err(e) => {
+                            self.notify_error(e);
+                            continue;
+                        }
+                    },
+                },
+            };
+            inserting.signed |= left_signatures::in_file(&bytes, None, |_| None);
+            let edit = Edit::InsertPagesFrom {
+                name: name.clone(),
+                bytes: bytes.clone(),
+                pages: None,
+                at: inserting.at,
+                field_conflicts: halopdf_engine::FieldConflicts::Rename,
+            };
+            match self.try_apply_edit(ctx, edit) {
+                Ok(()) => inserting.at = inserting.at.saturating_add(pages),
+                Err(EditError::MissingPages(missing)) => {
+                    self.ask_missing_pages(&missing, Purpose::Insert, move |app, ctx, yes| {
+                        if yes {
+                            app.session.accept_missing_pages_in(&bytes);
+                            inserting.again = Some((name, pages, bytes));
+                        }
+                        app.insert_rest(ctx, inserting);
+                    });
+                    return;
                 }
-                Err(e) => self.notify_error(e),
+                // The user has been told.
+                Err(_) => {}
             }
         }
+        let Inserting { start, at, signed, .. } = inserting;
         if at > start
             && let Some(view) = self.active.and_then(|i| self.views.get_mut(i))
         {
@@ -525,7 +582,9 @@ impl HaloPdfApp {
             // Each page as its own file, in a chosen folder.
             let mut named = Vec::new();
             for &p in &pages {
-                match self.session.extract(id, &[p]) {
+                let (extracted, again) = (self.session.extract(id, &[p]), opts.clone());
+                let Some(extracted) = self.unless_missing(id, extracted, move |app, ctx| app.extract_selection(ctx, again)) else { return };
+                match extracted {
                     // One page the user named is saved under exactly that name.
                     Ok(bytes) if renamed && pages.len() == 1 => named.push((format!("{base}.pdf"), bytes)),
                     Ok(bytes) => named.push((format!("{base} (page {}).pdf", p + 1), bytes)),
@@ -561,7 +620,9 @@ impl HaloPdfApp {
             }
             return;
         }
-        match self.session.extract(id, &pages) {
+        let (extracted, again) = (self.session.extract(id, &pages), opts.clone());
+        let Some(extracted) = self.unless_missing(id, extracted, move |app, ctx| app.extract_selection(ctx, again)) else { return };
+        match extracted {
             Ok(bytes) => {
                 let message = if pages.len() == 1 {
                     tl!("Extracted 1 page").to_string()
@@ -692,6 +753,8 @@ impl HaloPdfApp {
                 (self.session.split(id, &SplitBy::Before(cuts)), marks)
             }
         };
+        let again = plan.clone();
+        let Some(parts) = self.unless_missing(id, parts, move |app, ctx| app.split_active(ctx, &again)) else { return };
         let parts = match parts {
             Ok(p) => p,
             Err(e) => {

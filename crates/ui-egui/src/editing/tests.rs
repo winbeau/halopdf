@@ -86,7 +86,7 @@ fn host_save_delivers_pathless_document_and_preserves_failures() {
     assert!(app.session.get(id).unwrap().dirty);
     assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), None, "unhosted saves still use the browser picker");
     app.host_save = Some(Box::new(|_, _, _| Err("host rejected".into())));
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(false));
+    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(Err(super::save::Unwritten::Told)));
     assert!(app.session.get(id).unwrap().dirty, "a failed delivery does not mark the document saved");
     let received = Arc::new(Mutex::new(Vec::<(String, Vec<u8>, bool)>::new()));
     let sink = received.clone();
@@ -94,12 +94,12 @@ fn host_save_delivers_pathless_document_and_preserves_failures() {
         sink.lock().unwrap().push((name.to_owned(), bytes.to_vec(), as_copy));
         Ok(())
     }));
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(true));
+    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::InPlace), Some(Ok(())));
     assert!(!app.session.get(id).unwrap().dirty);
     assert!(app.session.get(id).unwrap().path.is_none(), "host delivery does not create a filesystem path");
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::As), Some(true));
+    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::As), Some(Ok(())));
     app.apply_edit(&ctx, halopdf_engine::Edit::RotatePages { pages: vec![0], degrees: 90 });
-    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::Copy), Some(true));
+    assert_eq!(app.save_to_host(&ctx, id, "sample.pdf", SaveTarget::Copy), Some(Ok(())));
     assert!(app.session.get(id).unwrap().dirty, "saving a copy does not mark the original saved");
     let saved = received.lock().unwrap();
     assert_eq!(saved.len(), 3);

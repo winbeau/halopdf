@@ -279,38 +279,17 @@ fn centred_text(cx: &craft::ui::primitives::ContentPainterCx<'_>, at: egui::Pos2
 /// new text gets.
 /// Whether it showed anything.
 fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
-    use crate::format_text_ui::{Target, panel};
-    let page_fonts = |app: &HaloPdfApp, view: usize, page: usize, include_choice_only: bool| -> Vec<(String, String)> {
-        app.views
-            .get(view)
-            .and_then(|v| app.session.get(v.id))
-            .map(|d| d.text_editor_fonts(page))
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|f| include_choice_only || !f.choice_only)
-            .map(|f| (f.resource, f.face))
-            .collect()
-    };
-    // Editing a paragraph of existing text: its formatting, applied as it changes.
-    if let Some((i, _)) = app.active_ids()
-        && let Some(ed) = app.views.get(i).and_then(|v| v.session.line_editor.clone())
-    {
-        let mut ed = ed;
-        let sources = page_fonts(app, i, ed.page, true);
-        let fmt = ed.selection_formatting(&sources);
-        ed.sync_selection_look(&fmt);
-        panel(app, ui, i, Target::Paragraph(Box::new(ed)), Some(&fmt), &sources);
-        return true;
-    }
-    // Typing added text: the box's formatting, and alignment for the lines a selection touches.
-    if let Some(i) = app.active_ids().map(|(i, _)| i)
-        && let Some(draft) = app.views.get(i).and_then(|v| v.session.content.draft.clone())
-    {
-        if draft.index.is_none() && app.quick_tool == crate::QuickTool::AddText {
+    use crate::format_text_ui::{Current, Target, current, panel};
+    if let Some(Current { view, target, fmt, sources }) = current(app) {
+        let adding = app.quick_tool == crate::QuickTool::AddText;
+        let new_text = match &target {
+            Target::Draft(draft) => adding && draft.index.is_none(),
+            target => matches!(target, Target::Armed(_)),
+        };
+        if new_text {
             crate::content_ui::hint(ui);
         }
-        let sources = page_fonts(app, i, draft.page, false);
-        panel(app, ui, i, Target::Draft(Box::new(draft)), None, &sources);
+        panel(app, ui, view, target, fmt.as_ref(), &sources);
         return true;
     }
     let image = app.active_ids().and_then(|(i, id)| {
@@ -321,47 +300,15 @@ fn format_section(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> bool {
             _ => None,
         }
     });
-    if let Some((page, index, img)) = image {
-        match crate::content_ui::image_panel(ui, &img) {
-            Some(crate::content_ui::ImageAction::Update(content)) => {
-                app.apply_edit(ui.ctx(), halopdf_engine::Edit::UpdateContent { page, index, content });
-            }
-            Some(crate::content_ui::ImageAction::Replace) => app.replace_image_dialog(page, index),
-            None => {}
+    let Some((page, index, img)) = image else { return false };
+    match crate::content_ui::image_panel(ui, &img) {
+        Some(crate::content_ui::ImageAction::Update(content)) => {
+            app.apply_edit(ui.ctx(), halopdf_engine::Edit::UpdateContent { page, index, content });
         }
-        return true;
+        Some(crate::content_ui::ImageAction::Replace) => app.replace_image_dialog(page, index),
+        None => {}
     }
-    let selected = app.active_ids().and_then(|(i, id)| {
-        let (page, index) = app.views.get(i)?.session.content.selected?;
-        let doc = app.session.get(id)?;
-        let a = doc.added().iter().filter(|a| a.page == page).nth(index)?;
-        match &a.content {
-            halopdf_engine::AddedContent::Text(text) => Some((i, page, index, text.clone())),
-            _ => None,
-        }
-    });
-    match selected {
-        Some((i, page, index, text)) => {
-            let sources = page_fonts(app, i, page, false);
-            panel(app, ui, i, Target::Added { page, index, text }, None, &sources);
-            true
-        }
-        None if app.quick_tool == crate::QuickTool::AddText => {
-            crate::content_ui::hint(ui);
-            let mut armed = app.text_style.clone();
-            let owner = app.active_ids().map(|(i, id)| (id, app.views[i].current()));
-            if owner != app.text_font_page {
-                armed.font_resource = None;
-            }
-            let (view, sources) = match app.active_ids().and_then(|(i, _)| app.views.get(i).map(|v| (i, v.current()))) {
-                Some((i, page)) => (i, page_fonts(app, i, page, false)),
-                None => (0, Vec::new()),
-            };
-            panel(app, ui, view, Target::Armed(armed), None, &sources);
-            true
-        }
-        None => false,
-    }
+    true
 }
 
 impl HaloPdfApp {

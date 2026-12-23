@@ -16,6 +16,7 @@ use halopdf_ui_egui::{AppServices, HaloPdfApp, QuickTool};
 
 use crate::support::AppHarness as _;
 use crate::support::input::one_frame;
+use crate::support::off_ribbon;
 
 /// A PDF of `objects`, numbered from 1 with the catalog first.
 fn pdf(objects: &[&str]) -> Vec<u8> {
@@ -1331,6 +1332,21 @@ fn a_long_press_on_a_comment_selects_it_for_its_menu() {
     h.run_steps(2);
 }
 
+/// The first touch anywhere changes what the ribbon's font box senses, so the row that is kept runs again then.
+#[test]
+fn the_kept_ribbon_follows_the_first_touch() {
+    let mut h = open(two_pages_pdf(), "100", false);
+    // Runs the row where it would be kept, and compares the two.
+    craft::ui::testing::audit_replays(&h.ctx, true);
+    let pos = h.state().views[0].page_screen_rect(0).expect("page 1 on screen").center();
+    for phase in [egui::TouchPhase::Start, egui::TouchPhase::End] {
+        one_frame(&mut h, [egui::Event::Touch { device_id: egui::TouchDeviceId(1), id: egui::TouchId(1), phase, pos, force: None }]);
+        h.run_steps(2);
+        // The app goes on after a frame that panics, and says so.
+        assert_eq!(crate::support::shown_notice(&h), None, "{phase:?}");
+    }
+}
+
 /// With the page menu anchored on page 1, presses on page 2 and holds the button, presses Escape
 /// first with `escape`, right-clicks on page 2, and gives the page the menu is anchored on.
 fn menu_page_after_a_right_click_with_the_button_held(escape: bool) -> Option<usize> {
@@ -1800,7 +1816,7 @@ fn paste_from_a_right_click_where_two_pages_touch_keeps_to_the_first_page() {
     right_click(&mut h, seam);
     assert_eq!(h.state().views[0].session.comments.context_at.map(|(page, _)| page), Some(0), "page 1 takes the right-click");
     assert!(h.state().views[0].session.image_selection.is_none(), "page 2's picture is not selected for its menu");
-    h.get_by_label("Paste").click();
+    off_ribbon(&h, h.query_all_by_label("Paste")).click();
     h.run_steps(1);
     h.event(picture());
     h.run_steps(3);

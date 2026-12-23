@@ -2,6 +2,7 @@
 
 use crate::support;
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 use craft::host::ManualJobs;
 use craft::pages::ui::PageRangeOptions;
 use craft::pages::{PageRange, PageScope, Subset};
@@ -307,7 +308,7 @@ fn header_and_footer_dialog_draws_in_the_chosen_face() {
     let mut h = harness();
     assert!(h.execute("edit.header_footer"));
     h.steps(3);
-    let font = h.get_by_role_and_label(egui::accesskit::Role::ComboBox, "Font");
+    let font = off_ribbon(&h, h.query_all_by_role_and_label(egui::accesskit::Role::ComboBox, "Font"));
     assert_eq!(font.value().as_deref(), Some("Helvetica"));
     font.click();
     h.steps(2);

@@ -427,8 +427,13 @@ fn show_tab_context_menu(app: &mut HaloPdfApp, ui: &mut egui::Ui, place: Place, 
     };
     let mut open = true;
     let mut chosen: Option<Action> = None;
-    let menu =
-        Menu::context(tl!("Tab").to_string(), response).open(Bind::bound(&mut open)).show(ui, |ui, _| tab_rows(app, ui, place, tab, &mut chosen));
+    let menu = Menu::context(tl!("Tab").to_string(), response).open(Bind::bound(&mut open)).show(ui, |ui, _| {
+        tab_rows(app, ui, place, tab, &mut chosen);
+        Divider::horizontal().show(ui);
+        split_rows(ui, tab, &mut chosen);
+        Divider::horizontal().show(ui);
+        file_rows(app, ui, tab, &mut chosen);
+    });
     if !open || menu.output.closed.is_some() {
         app.panes.tab_menu = None;
     }
@@ -437,26 +442,60 @@ fn show_tab_context_menu(app: &mut HaloPdfApp, ui: &mut egui::Ui, place: Place, 
     }
 }
 
-/// The menu of the document's name in the title bar: what the menu of its tab has, by a click or a right click.
+/// The menu of the document's name in the title bar, by a click or a right click: what to do with the document first, as
+/// Word's has, then, when several are open, what the menu of its tab has.
 pub(super) fn title_menu(app: &mut HaloPdfApp, ui: &mut egui::Ui, title: &egui::Response) {
     let Some((place, tab)) = app.active.and_then(|index| app.views.get(index)).map(|view| (view.place(), view.view_key())) else { return };
     let mut chosen: Option<Action> = None;
-    Menu::new(tl!("Document menu"))
-        .opened_by(title, Trigger::Click)
-        .opened_by(title, Trigger::Context)
-        .show(ui, |ui, _| tab_rows(app, ui, place, tab, &mut chosen));
+    let several = row_shown(app);
+    Menu::new(tl!("Document menu")).opened_by(title, Trigger::Click).opened_by(title, Trigger::Context).show(ui, |ui, _| {
+        file_rows(app, ui, tab, &mut chosen);
+        Divider::horizontal().show(ui);
+        split_rows(ui, tab, &mut chosen);
+        // Rows about tabs, once there is a row of them.
+        if several {
+            Divider::horizontal().show(ui);
+            tab_rows(app, ui, place, tab, &mut chosen);
+        } else if !app.closed_tabs.is_empty() {
+            Divider::horizontal().show(ui);
+            reopen_row(app, ui, &mut chosen);
+        }
+    });
     if let Some(action) = chosen {
         app.tab_action(ui.ctx(), action);
     }
 }
 
-/// The rows that act on the tab `tab` of `place`; `chosen` is what the picked one does.
+/// The rows that act on the document of the tab `tab`; `chosen` is what the picked one does.
+fn file_rows(app: &HaloPdfApp, ui: &mut egui::Ui, tab: u64, chosen: &mut Option<Action>) {
+    let doc = app.tab_with_key(tab).and_then(|i| app.views.get(i)).map(|v| v.id);
+    let saved = doc.and_then(|id| app.session.get(id)).is_some_and(|d| d.path.is_some());
+    let reveal = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") };
+    for (label, action) in [(tl!("Rename…"), Action::Rename as fn(_) -> Action), (reveal, Action::Reveal)] {
+        if MenuItem::new(label.to_string()).enabled(CAN_REVEAL && saved).show(ui).ran
+            && let Some(id) = doc
+        {
+            *chosen = Some(action(id));
+        }
+    }
+    if MenuItem::new(tl!("Duplicate tab").to_string()).show(ui).ran {
+        *chosen = Some(Action::Duplicate(tab));
+    }
+}
+
+/// The rows that show the tab `tab` in a second pane.
+fn split_rows(ui: &mut egui::Ui, tab: u64, chosen: &mut Option<Action>) {
+    for (label, down) in [(tl!("Split right"), false), (tl!("Split down"), true)] {
+        if MenuItem::new(label.to_string()).show(ui).ran {
+            *chosen = Some(Action::Split { tab, down });
+        }
+    }
+}
+
+/// The rows that arrange and close the tab `tab` of `place` among the others.
 fn tab_rows(app: &HaloPdfApp, ui: &mut egui::Ui, place: Place, tab: u64, chosen: &mut Option<Action>) {
     let view_idx = app.tab_with_key(tab);
     let view = view_idx.and_then(|i| app.views.get(i));
-    let doc = view.map(|v| v.id);
-    let path = doc.and_then(|id| app.session.get(id)).and_then(|d| d.path.clone());
-    let can_reopen = !app.closed_tabs.is_empty();
     let is_pinned = view.is_some_and(|v| v.pinned);
     let current_group = view.and_then(|v| v.group);
     let tabs_in_place = app.tabs_in(place);
@@ -467,7 +506,6 @@ fn tab_rows(app: &HaloPdfApp, ui: &mut egui::Ui, place: Place, tab: u64, chosen:
             .position(|&i| i == idx)
             .is_some_and(|pos| tabs_in_place[pos + 1..].iter().any(|&i| app.views.get(i).is_some_and(|v| !v.pinned)))
     });
-    let reveal_label = if cfg!(target_os = "macos") { tl!("Reveal in Finder") } else { tl!("Reveal in File Explorer") }.to_string();
     let group_label = |g: &crate::tab_group::TabGroup| {
         let label = if g.title.is_empty() { tl!(g.color.name()) } else { g.title.as_str() };
         format!("● {label}")
@@ -514,11 +552,6 @@ fn tab_rows(app: &HaloPdfApp, ui: &mut egui::Ui, place: Place, tab: u64, chosen:
         *chosen = Some(Action::TogglePin(tab));
     }
 
-    // Duplicate tab (Edge standard)
-    if MenuItem::new(tl!("Duplicate tab").to_string()).show(ui).ran {
-        *chosen = Some(Action::Duplicate(tab));
-    }
-
     Divider::horizontal().show(ui);
 
     if MenuItem::new(tl!("Close Tab").to_string()).show(ui).ran {
@@ -530,25 +563,11 @@ fn tab_rows(app: &HaloPdfApp, ui: &mut egui::Ui, place: Place, tab: u64, chosen:
     if MenuItem::new(tl!("Close tabs to the right").to_string()).enabled(has_tabs_to_right).show(ui).ran {
         *chosen = Some(Action::CloseToRight(tab));
     }
-    if MenuItem::new(tl!("Reopen Closed Tab").to_string()).enabled(can_reopen).show(ui).ran {
+    reopen_row(app, ui, chosen);
+}
+
+fn reopen_row(app: &HaloPdfApp, ui: &mut egui::Ui, chosen: &mut Option<Action>) {
+    if MenuItem::new(tl!("Reopen Closed Tab").to_string()).enabled(!app.closed_tabs.is_empty()).show(ui).ran {
         *chosen = Some(Action::Reopen);
-    }
-    Divider::horizontal().show(ui);
-    if MenuItem::new(tl!("Split right").to_string()).show(ui).ran {
-        *chosen = Some(Action::Split { tab, down: false });
-    }
-    if MenuItem::new(tl!("Split down").to_string()).show(ui).ran {
-        *chosen = Some(Action::Split { tab, down: true });
-    }
-    Divider::horizontal().show(ui);
-    if MenuItem::new(reveal_label.clone()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
-        && let Some(id) = doc
-    {
-        *chosen = Some(Action::Reveal(id));
-    }
-    if MenuItem::new(tl!("Rename…").to_string()).enabled(CAN_REVEAL && path.is_some()).show(ui).ran
-        && let Some(id) = doc
-    {
-        *chosen = Some(Action::Rename(id));
     }
 }

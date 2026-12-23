@@ -3,7 +3,7 @@
 //! Designed with calm, spacious horizontal rhythm across every tab: generous padding inside every
 //! group, hero stacked actions paired with airy 2-row inline labeled controls (which gracefully
 //! compact to icons on narrow windows — never cramped 3-story stacks), and concise localized
-//! labels verified against `craft-i18n`.
+//! labels verified against `craft-i18n`. The Home, Insert and View tabs have modules of their own.
 
 use craft::behavior::IconId;
 use craft::host::target::MenuPlacement;
@@ -22,6 +22,11 @@ use egui::Ui;
 
 use crate::menus::PANEL;
 use crate::{HaloPdfApp, Mode, QuickTool};
+
+mod home;
+mod insert;
+mod items;
+mod view;
 
 /// Top-level tabs of the Office Fluent Ribbon.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, MemoProps)]
@@ -110,7 +115,7 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
     let markup_active = matches!(app.quick_tool, QuickTool::Comment(_));
 
     let mut tabs = vec![
-        RibbonTab::new(RibbonTabId::Home, tl!("Home")),
+        RibbonTab::new(RibbonTabId::Home, tl_ctx!("ribbon tab", "Home")),
         RibbonTab::new(RibbonTabId::Insert, tl!("Insert")),
         RibbonTab::new(RibbonTabId::Comment, tl!("Comments")),
         RibbonTab::new(RibbonTabId::Edit, tl!("Edit")),
@@ -131,8 +136,8 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
     }
 
     let trailing = [
-        StripEnd::command(tl!("All tools"), IconId::new("layout_grid").into(), CommandRef::new("view.tools_pane")),
-        StripEnd::command(tl!("Properties"), IconId::new("info").into(), CommandRef::new("file.properties")),
+        StripEnd::command(tl!("All tools"), IconId::new("fluent-grid").into(), CommandRef::new("view.tools_pane")),
+        StripEnd::command(tl!("Properties"), IconId::new("fluent-info").into(), CommandRef::new("file.properties")),
     ];
 
     let mut toggle_minimise = false;
@@ -149,12 +154,17 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 
     // Word for Mac's ribbon (`theme::RIBBON_LOOK`): a white card of untitled groups on the grey chrome.
     let look = crate::theme::RIBBON_LOOK;
+    let home = app.ribbon_tab == RibbonTabId::Home && !app.ribbon_minimised;
     // Everything the tabs read of the app: a tab runs again only when this, or the state of a command on it, changed.
     let state = RibbonState {
         language: crate::i18n::current().code(),
+        touch: ui.input(|i| i.has_touch_screen()),
         select: matches!(app.quick_tool, QuickTool::Select),
         hand: matches!(app.quick_tool, QuickTool::Hand),
+        edit_text: matches!(app.quick_tool, QuickTool::EditText),
         comment_pinned: app.comment_prefs.pinned,
+        markup: home::Markup::in_hand(app),
+        format: home.then(|| crate::format_text_ui::ribbon::Shown::of(app)),
     };
     let mut actions = Vec::new();
     let mut ribbon_minimised = app.ribbon_minimised;
@@ -191,22 +201,29 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
 struct RibbonState {
     /// The interface language: the tabs translate their labels.
     language: &'static str,
+    /// Whether a finger has touched the screen: egui's text fields, such as the font box's, then leave drags to scrolling.
+    touch: bool,
     select: bool,
     hand: bool,
+    edit_text: bool,
     comment_pinned: bool,
+    /// The ready-made markup in hand.
+    markup: Option<home::Markup>,
+    /// What the font and paragraph controls show; only the Home tab has them.
+    format: Option<crate::format_text_ui::ribbon::Shown>,
 }
 
 /// Shows the groups of `tab`.
 fn show_tab(row: &mut RibbonRow<'_>, tab: &RibbonTabId, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     match tab {
-        RibbonTabId::Home => home_tab(row, state),
-        RibbonTabId::Insert => insert_tab(row),
+        RibbonTabId::Home => home::home_tab(row, state, actions),
+        RibbonTabId::Insert => insert::insert_tab(row),
         RibbonTabId::Comment => comment_tab(row, state, actions),
         RibbonTabId::Edit => edit_tab(row, actions),
         RibbonTabId::Pages => pages_tab(row, actions),
         RibbonTabId::FormsSign => forms_sign_tab(row),
         RibbonTabId::Convert => convert_tab(row, actions),
-        RibbonTabId::View => view_tab(row),
+        RibbonTabId::View => view::view_tab(row),
         RibbonTabId::FormatContext => format_context_tab(row, actions),
         RibbonTabId::MarkupContext => markup_context_tab(row, state, actions),
     }
@@ -237,8 +254,12 @@ impl OfficePickKind {
 }
 
 /// Actions of the ribbon's own buttons that need `&mut HaloPdfApp`, which run after `Ribbon::show_kept`.
-#[derive(Clone, Copy, MemoProps)]
+#[derive(Clone, MemoProps)]
 enum RibbonAction {
+    /// A pick of the Home tab's font or paragraph controls.
+    Format(crate::format_text_ui::ribbon::Pick),
+    /// Ready-made markup taken in hand.
+    TakeMarkup(home::Markup),
     OpenEditPanel,
     ToggleCommentPin,
     OpenStampGroup,
@@ -250,6 +271,8 @@ enum RibbonAction {
 impl RibbonAction {
     fn apply(self, app: &mut HaloPdfApp, ctx: &egui::Context) {
         match self {
+            Self::Format(pick) => crate::format_text_ui::ribbon::run(app, ctx, pick),
+            Self::TakeMarkup(markup) => markup.run(app, ctx),
             Self::OpenEditPanel => {
                 app.switch_mode(ctx, Mode::Edit, true);
                 app.set_left_open(true);
@@ -299,29 +322,16 @@ fn hero_cmd(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, icon: 
     Button::command(cmd).label(label).icon(IconId::new(icon)).arrangement(Arrangement::Stacked).show(ui);
 }
 
-fn hero_toggle(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, icon: &'static str) {
-    ToggleButton::command(cmd).label(label).icon(IconId::new(icon)).arrangement(Arrangement::Stacked).show(ui);
-}
-
 /// A large button whose label is the short, one-line name (a stacked label longer than ten characters is broken in
 /// two), with the full name in its tooltip.
 fn hero_short(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, full: &'static str, icon: &'static str) {
     Button::command(cmd).label(label).tooltip(full).icon(IconId::new(icon)).arrangement(Arrangement::Stacked).show(ui);
 }
 
-/// [`hero_short`] for a toggle.
-fn hero_toggle_short(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, full: &'static str, icon: &'static str) {
-    ToggleButton::command(cmd).label(label).tooltip(full).icon(IconId::new(icon)).arrangement(Arrangement::Stacked).show(ui);
-}
-
 /// Labeled inline button (icon + concise label) for relaxed 2-row columns; automatically compacts
 /// to icon-only when the Ribbon narrows a group.
 fn inline_cmd(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, icon: &'static str) {
     Button::command(cmd).label(label).icon(IconId::new(icon)).arrangement(Arrangement::Inline).show(ui);
-}
-
-fn inline_toggle(ui: &mut Ui, cmd: impl Into<CommandRef>, label: &'static str, icon: &'static str) {
-    ToggleButton::command(cmd).label(label).icon(IconId::new(icon)).arrangement(Arrangement::Inline).show(ui);
 }
 
 /// Relaxed 2-row column of inline controls (never cramped 3-row icon towers), in the middle of the ribbon's height.
@@ -334,103 +344,6 @@ fn two_row_col(ui: &mut Ui, mut top: impl FnMut(&mut Ui), mut bottom: impl FnMut
 
 fn panel_cmd(panel: &str) -> CommandRef {
     CommandRef::with_params(PANEL, serde_json::json!({ "panel": panel }))
-}
-
-// ---- Tab 1: Home: the everyday essentials, one group per job --------------------------------
-
-fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState) {
-    airy_group(row, "home.file", tl!("File"), "folder_open", |ui| {
-        hero_cmd(ui, "file.open", tl!("Open"), "folder_open");
-        hero_cmd(ui, "file.save", tl!("Save"), "save");
-        hero_cmd(ui, "print.dialog", tl!("Print"), "printer");
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "file.save_as", tl!("Save as…"), "file-down"),
-            |ui| inline_cmd(ui, "file.properties", tl!("Properties"), "info"),
-        );
-    });
-
-    airy_group(row, "home.tools", tl!("Tools"), "mouse_pointer_2", |ui| {
-        Button::command("view.select_tool")
-            .label(tl!("Select"))
-            .icon(IconId::new("mouse_pointer_2"))
-            .arrangement(Arrangement::Stacked)
-            .selected(state.select)
-            .show(ui);
-        Button::command("view.hand_tool")
-            .label(tl!("Hand"))
-            .icon(IconId::new("hand"))
-            .arrangement(Arrangement::Stacked)
-            .selected(state.hand)
-            .show(ui);
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "view.marquee_zoom", tl!("Marquee zoom"), "zoom_in"),
-            |ui| inline_cmd(ui, "edit.snapshot", tl!("Take a snapshot"), "camera"),
-        );
-    });
-
-    airy_group(row, "home.annotate", tl!("Markup"), "highlighter", |ui| {
-        hero_cmd(ui, "comment.highlight", tl!("Highlight"), "highlighter");
-        hero_cmd(ui, "comment.note", tl!("Note"), "sticky-note");
-        hero_cmd(ui, "comment.freetext", tl!("Text box"), "type");
-        hero_cmd(ui, "comment.ink", tl!("Draw"), "pencil");
-    });
-
-    airy_group(row, "home.edit", tl!("Edit"), "text-cursor-input", |ui| {
-        hero_cmd(ui, "edit.edit_text", tl!("Edit"), "text-cursor-input");
-        hero_cmd(ui, "edit.text", tl!("Add text"), "type");
-        hero_cmd(ui, "edit.image", tl!("Image"), "image-plus");
-    });
-
-    airy_group(row, "home.find", tl!("Find"), "search", |ui| {
-        hero_cmd(ui, "edit.find", tl!("Find"), "search");
-        hero_cmd(ui, "edit.replace", tl!("Replace"), "replace");
-    });
-}
-
-// ---- Tab 2: Insert: what goes onto the pages ---------------------------------------------------
-
-fn insert_tab(row: &mut RibbonRow<'_>) {
-    airy_group(row, "insert.pages", tl!("Pages"), "file-plus-2", |ui| {
-        hero_short(ui, "page.insert", tl!("Insert"), tl!("Insert pages"), "file-input");
-        hero_cmd(ui, "page.insert_blank", tl!("Blank page"), "new_file");
-    });
-
-    airy_group(row, "insert.content", tl!("Insert"), "type", |ui| {
-        hero_cmd(ui, "edit.text", tl!("Add text"), "type");
-        hero_cmd(ui, "edit.image", tl!("Image"), "image-plus");
-        hero_cmd(ui, "edit.link", tl!("Links"), "link");
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "edit.attach", tl!("Attachment"), "paperclip"),
-            |ui| inline_cmd(ui, "bookmark.add", tl!("Bookmarks"), "bookmark-plus"),
-        );
-    });
-
-    airy_group(row, "insert.marks", tl!("Appearance"), "heading", |ui| {
-        hero_cmd(ui, "edit.watermark", tl!("Watermark"), "stamp");
-        hero_cmd(ui, "edit.background", tl!("Background"), "palette");
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "edit.header_footer", tl!("Header and footer"), "heading"),
-            |ui| inline_cmd(ui, "page.number", tl!("Number pages"), "list"),
-        );
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "edit.bates", tl!("Bates numbering"), "hash"),
-            |ui| inline_cmd(ui, "comment.stamp", tl!("Stamp"), "stamp"),
-        );
-    });
-
-    airy_group(row, "insert.sign", tl!("Sign"), "signature", |ui| {
-        hero_cmd(ui, "sign.fill.signature", tl!("Sign"), "signature");
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "sign.fill.initials", tl!("Initials"), "a-large-small"),
-            |ui| inline_cmd(ui, "sign.fill.date", tl!("Date"), "clock-3"),
-        );
-    });
 }
 
 // ---- Tab 3: Comments: mark up, annotate and review -------------------------------------------
@@ -644,52 +557,6 @@ fn convert_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) 
 
     airy_group(row, "convert.compress", tl!("Optimize"), "conv-compress-pdf", |ui| {
         hero_short(ui, "optimize.advanced", tl!("Compress"), tl!("Reduce file size"), "conv-compress-pdf");
-    });
-}
-
-// ---- Tab 8: View: how the pages show ---------------------------------------------------------
-
-fn view_tab(row: &mut RibbonRow<'_>) {
-    airy_group(row, "view.display", tl!("Display"), "columns-2", |ui| {
-        hero_toggle_short(ui, "view.layout.single", tl!("One page"), tl!("Single page"), "file-text");
-        hero_toggle_short(ui, "view.layout.two_up", tl!("Two pages"), tl!("Two-page view"), "columns-2");
-        hero_toggle_short(ui, "view.continuous", tl!("Scrolling"), tl!("Continuous scrolling"), "swap_vertical");
-    });
-
-    airy_group(row, "view.zoom", tl!("Zoom"), "zoom_in", |ui| {
-        hero_short(ui, "view.fit_width_scrolling", tl!("Fit width"), tl!("Fit to width"), "move-horizontal");
-        hero_short(ui, "view.fit_one_page", tl!("Fit page"), tl!("Fit one full page"), "maximize_2");
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "view.zoom.in", tl!("Zoom in"), "zoom_in"),
-            |ui| inline_cmd(ui, "view.zoom.out", tl!("Zoom out"), "zoom_out"),
-        );
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, "view.zoom.actual_size", tl!("Actual size"), "scan"),
-            |ui| inline_cmd(ui, "view.rotate.cw", tl!("Rotate clockwise"), "rotate_cw"),
-        );
-    });
-
-    airy_group(row, "view.panes", tl!("Panels"), "panel-left", |ui| {
-        hero_cmd(ui, panel_cmd("pages"), tl!("Pages"), "files");
-        hero_cmd(ui, panel_cmd("bookmarks"), tl!("Bookmarks"), "bookmark");
-        two_row_col(
-            ui,
-            |ui| inline_cmd(ui, panel_cmd("layers"), tl!("Layers"), "layers"),
-            |ui| inline_cmd(ui, panel_cmd("attachments"), tl!("Attachments"), "paperclip"),
-        );
-        hero_toggle(ui, "view.rulers", tl!("Rulers"), "ruler");
-    });
-
-    airy_group(row, "view.window", tl!("Window"), "monitor", |ui| {
-        hero_toggle(ui, "view.read_mode", tl!("Read mode"), "book-open");
-        hero_toggle(ui, "view.full_screen", tl!("Maximize"), "maximize");
-        two_row_col(
-            ui,
-            |ui| inline_toggle(ui, "view.split", tl!("Split"), "columns-2"),
-            |ui| inline_cmd(ui, "file.word_count", tl!("Word count"), "hash"),
-        );
     });
 }
 

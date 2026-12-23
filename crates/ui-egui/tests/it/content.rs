@@ -9,6 +9,7 @@ use halopdf_ui_egui::{HaloPdfApp, QuickTool};
 
 use crate::gpu;
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 
 fn harness() -> Harness<'static, HaloPdfApp> {
     harness_with_step_dt(0.25)
@@ -325,7 +326,7 @@ fn typing_moving_styling_and_deleting_added_content() {
     h.run_steps(2);
     assert_eq!(h.state().views[0].session.content.selected, Some((0, 0)), "the new text is selected");
     // Bold from the Format panel: one undoable change.
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(3);
 
     let halopdf_engine::AddedContent::Text(t) = &added(&h)[0].content else { panic!() };
@@ -799,7 +800,7 @@ fn format_text_panel_sets_alignment_and_bold_for_the_armed_style() {
     h.get_by_label("Center text").click();
     h.run_steps(2);
     assert_eq!(h.state().text_style.align, halopdf_engine::TextAlign::Center);
-    h.get_by_label("Bold").click();
+    off_ribbon(&h, h.query_all_by_label("Bold")).click();
     h.run_steps(2);
     assert!(h.state().text_style.bold);
 }
@@ -861,7 +862,7 @@ fn format_text_sets_character_spacing_for_added_text() {
     let mut h = harness();
     assert!(h.execute("edit.text"));
     h.run_steps(3);
-    h.get_by_label("Character spacing").click();
+    off_ribbon(&h, h.query_all_by_label("Character spacing")).click();
     h.run_steps(2);
     h.event(egui::Event::Text(crate::support::typed_decimal(2.5, 1)));
     h.run_steps(1);
@@ -1600,7 +1601,7 @@ fn redo_after_restyling_open_added_text_never_brings_back_typing_undone_before_i
         h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Z);
         h.run_steps(3);
         assert_eq!(h.state().views[0].session.content.draft.as_ref().map(|d| d.text.as_str()), Some("Reviewed"), "{route}: taken back");
-        h.get_by_label("Bold").click();
+        off_ribbon(&h, h.query_all_by_label("Bold")).click();
         h.run_steps(4);
         let halopdf_engine::AddedContent::Text(now) = &added(&h)[0].content else { panic!() };
         assert!(now.bold, "{route}: the bold is applied to the item");

@@ -11,6 +11,7 @@
 mod backend;
 mod inspect;
 mod link_area;
+mod page_content;
 mod pixels;
 mod raster;
 mod reading;
@@ -28,6 +29,7 @@ pub use inspect::{
     thread_tops,
 };
 pub use link_area::{MAX_LINK_QUADS, MAX_URI_BASE_BYTES, link_quads, quad_contains, resolve_uri};
+pub use page_content::{PageContents, content_weight};
 pub use pixels::Pixels;
 pub use raster::{
     MAX_PIXELS, MAX_SIDE, PRINT_TAG, PageRenderer, RenderConfig, RenderPool, RenderRequest, RenderStats, RenderWarning, RenderedPage, RequestKind,

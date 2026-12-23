@@ -15,6 +15,7 @@ pub(crate) mod host;
 pub(super) mod marks_picture;
 pub(super) mod marks_ui;
 pub(crate) mod merge_dialog;
+pub(crate) mod missing_pages;
 pub(crate) mod page_dialogs;
 pub(crate) mod page_props;
 pub(super) mod pageboxes;

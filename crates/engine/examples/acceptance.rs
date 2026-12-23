@@ -72,6 +72,17 @@ fn changes_told(s: &Session, id: DocId) -> Outcome {
     if silent { Wrong(format!("a change of the text isn't told: {}", now.join("; "))) } else { Fine(now.join("; ")) }
 }
 
+/// Whether a drawn page has nothing on it.
+fn flat(px: &[u8]) -> bool {
+    px.as_chunks::<4>().0.iter().all(|p| p == &px[..4])
+}
+
+/// Whether the user is told that page `page` can't be read at all.
+fn told_unreadable(s: &Session, id: DocId, page: usize) -> bool {
+    let check = s.get(id).and_then(halopdf_engine::Document::page_check);
+    check.is_some_and(|check| check.run().contains(&DamagedPage { page, damage: PageDamage::Whole }))
+}
+
 /// How often each visible character occurs: a rewritten paragraph may break its lines elsewhere.
 fn letters(t: &str) -> BTreeMap<char, usize> {
     let mut m = BTreeMap::new();
@@ -140,6 +151,7 @@ impl Run {
     fn save(&self, s: &mut Session, id: DocId, name: &str) -> Result<Arc<Vec<u8>>, Outcome> {
         let bytes = s.save_bytes(id).map_err(|e| match e {
             EditError::Invalid(why) => Refused(why),
+            EditError::MissingPages(why) => Refused(why.to_string()),
             e => Wrong(format!("save: {e}")),
         })?;
         s.check_save(id, &bytes).map_err(|e| Wrong(format!("check before writing: {e}")))?;
@@ -201,7 +213,7 @@ impl Run {
         let picture = drawn.map(|p| pixels(&s, id, p));
         step("draw", || match pixels(&s, id, 0) {
             Err(e) => Wrong(e),
-            Ok((w, h, px)) if px.as_chunks::<4>().0.iter().all(|p| p == &px[..4]) => {
+            Ok((w, h, px)) if flat(&px) => {
                 // A page that can't be read is blank. What matters is that the user hears why.
                 if told.contains(&DamagedPage { page: 0, damage: PageDamage::Whole }) {
                     return Refused("page 1 looks blank, and the user is told that its content can't be read".into());
@@ -406,6 +418,8 @@ impl Run {
                 s.get(id).map(|d| (0..d.page_images(page).len()).map(|i| d.page_image_file(page, i).ok().map(|f| f.1)).collect()).unwrap_or_default()
             };
             let (pictures, was) = (images(&s, id), pixels(&s, id, page));
+            // Blank only because the page view can't read it, which the user is told of.
+            let unread = was.as_ref().is_ok_and(|was| flat(&was.2)) && told_unreadable(&s, id, page);
             let shape = Shape::Redact { quads: vec![rect_quad(rect)], overlay: String::new(), look: OverlayLook::default() };
             let mark = NewAnnotation { page, shape, style: Style::default(), contents: String::new(), author: String::new() };
             // What shows a comment, link or field, and where, to leave out what goes with a removed one.
@@ -445,7 +459,9 @@ impl Run {
                 Ok(id) => id,
                 Err(e) => return Wrong(e.to_string()),
             };
-            let looks = was.ok().and_then(|was| changed_elsewhere(&again, id, page, &was, &touched));
+            // The file is written anew, and that can mend such a page: what it shows then was always on it.
+            let mended = unread && !told_unreadable(&again, id, page);
+            let looks = if mended { None } else { was.ok().and_then(|was| changed_elsewhere(&again, id, page, &was, &touched)) };
             let Some((_, _, secret, _)) = target else {
                 // Whether a picture lies under the mark is not known here: the reader of the report looks at the drawing.
                 let same = if images(&again, id) == pictures { "unchanged" } else { "changed" };

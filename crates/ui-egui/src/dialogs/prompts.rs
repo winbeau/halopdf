@@ -25,6 +25,10 @@ pub(crate) struct OpenPrompts {
     pub(crate) lock_signatures: Option<DialogId>,
     /// The confirmation question before deleting pages.
     pub(crate) delete_pages: Option<DialogId>,
+    /// The questions about going on without pages that can't be read.
+    pub(crate) missing_pages: Vec<super::missing_pages::Question>,
+    /// How many of them have been asked, so that each is a dialog of its own.
+    pub(crate) missing_asked: u64,
 }
 
 /// `name` cut to at most `max` characters by replacing its middle with "…", keeping the start and
@@ -229,6 +233,7 @@ impl HaloPdfApp {
                 self.delete_pages_draft = None;
             }
         }
+        self.missing_pages_pass(ctx);
         if self.pending_link.is_some() && self.prompts.link.is_none() {
             self.ask_link();
         }

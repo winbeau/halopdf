@@ -138,7 +138,9 @@ impl HaloPdfApp {
         let Some((sizes, _)) = self.page_geometry(id) else { return };
         let fields = body::fields_from_draft(&self.print_draft);
         let no_printers = state.printers.is_empty() && !state.discovering();
-        let sections = body::build(&self.print_draft, &sizes, self.units, self.print_draft.area.is_some(), no_printers);
+        // The first pass tells of damaged pages, once it has read the pages to print.
+        let alerts = body::Alerts { no_printers, damage: None };
+        let sections = body::build(&self.print_draft, &sizes, self.units, self.print_draft.area.is_some(), alerts);
         let mut dialog = HostedPrint::new(state, fields, sections).layout(PrintLayout::Document).held_ok();
         dialog.set_driver(DriverControls::Properties);
         // Hide PrintPanel's standalone Two-sided row; the Paper card pairs Two-sided with paper & color.
@@ -147,6 +149,12 @@ impl HaloPdfApp {
         dialog.set_printer_search(true);
         // PLAN: assumed `dialogs::host::open<D: StackDialog>(app: &mut HaloPdfApp, dialog: D)` (pdf-dialogs-w4).
         crate::dialogs::host::open(self, dialog);
+    }
+
+    /// What to say before printing `settings` of document `id` when some of its pages can't be read in full. What is
+    /// known comes from the check made in the background ([`HaloPdfApp::check_pages`]).
+    fn damage_to_print(&self, id: halopdf_engine::DocId, settings: &print::Settings) -> Option<String> {
+        self.damaged_pages.get(&id)?.printing(settings)
     }
 
     /// The printers the spooler lists right now, recorded as the last list.
@@ -297,7 +305,8 @@ impl HaloPdfApp {
         let settings_valid = settings_result.is_ok();
         let d = &self.print_draft;
         let new_fields = body::fields_from_draft(d);
-        let sections = body::build(d, &sizes, self.units, d.area.is_some(), no_printers);
+        let damage = settings_result.as_ref().ok().and_then(|settings| self.damage_to_print(id, settings));
+        let sections = body::build(d, &sizes, self.units, d.area.is_some(), body::Alerts { no_printers, damage });
         let (duplex, grayscale) = (duplex_to_ui(d.duplex), d.grayscale);
 
         let Some(dialog) = self.dialogs.get_mut::<HostedPrint>() else { return };

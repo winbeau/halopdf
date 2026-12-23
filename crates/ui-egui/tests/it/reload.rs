@@ -101,8 +101,12 @@ fn app_with(jobs: Arc<craft::host::ManualJobs>) -> HaloPdfApp {
 
 /// A window over `app_with` whose open job has run.
 fn harness_with(path: &str, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
+    harness_on(path, Arc::new(craft::host::ManualJobs::new()), setup)
+}
+
+/// [`harness_with`] whose later jobs the test runs.
+fn harness_on(path: &str, jobs: Arc<craft::host::ManualJobs>, setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, HaloPdfApp> {
     let path = path.to_owned();
-    let jobs = Arc::new(craft::host::ManualJobs::new());
     let queue = jobs.clone();
     let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
@@ -154,6 +158,34 @@ fn a_rebuilt_file_reloads_in_place_keeping_the_page_and_zoom() {
     assert_eq!(pages(&h), 4, "the new version shows");
     assert_eq!((app.views.len(), app.views[0].id), (1, id), "in the same tab");
     assert_eq!((app.views[0].current(), app.views[0].zoom()), (2, 1.5), "at the same page and zoom");
+}
+
+/// A version with a page that can't be read is told of like a file opened so, also when the notice of an earlier version
+/// was put away.
+#[test]
+fn each_new_version_has_its_pages_looked_through() {
+    let sound = fixture(3);
+    // The last page's content is the font, which is no stream.
+    let damaged = String::from_utf8(sound.clone()).unwrap().replace("/Contents 9 0 R", "/Contents 3 0 R").into_bytes();
+    let file = TempPdf::new("damaged", &sound);
+    let jobs = Arc::new(craft::host::ManualJobs::new());
+    let mut h = harness_on(&file.path, jobs.clone(), |_| {});
+    let told = |h: &Harness<'static, HaloPdfApp>| h.query_by_label_contains("Page 3 is damaged").is_some();
+    let version = |h: &mut Harness<'static, HaloPdfApp>, bytes: &[u8]| {
+        file.rebuild(bytes);
+        h.run_steps(3);
+        crate::support::drive::run_jobs(h, &jobs);
+    };
+    assert!(!told(&h), "it opened sound");
+    version(&mut h, &damaged);
+    assert!(told(&h), "the new version is damaged");
+    h.get_by_label("Dismiss").click();
+    h.run_steps(4);
+    assert!(!told(&h));
+    version(&mut h, &[damaged.as_slice(), b"\n"].concat());
+    assert!(told(&h), "this is another version, which nobody has put away");
+    version(&mut h, &sound);
+    assert!(!told(&h), "a sound version has nothing to tell");
 }
 
 #[test]

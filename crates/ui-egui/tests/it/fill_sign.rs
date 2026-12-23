@@ -21,6 +21,7 @@ trailer << /Root 1 0 R >>
 
 use crate::gpu;
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 
 /// The quick toolbar (the tool rail with the active tool's colour, size and border controls) has been tucked away
 /// since the Office ribbon (`default_workspace`). These tests drive its controls, so they open it as `ui.panel` does.
@@ -305,7 +306,7 @@ fn fill_text_size_controls_new_text_and_survives_settings_restore() {
     let mut h = harness();
     h.execute("sign.fill.text");
     h.run_steps(2);
-    h.get_by_label("Font size");
+    off_ribbon(&h, h.query_all_by_label("Font size"));
     h.state_mut().fill_text_size = 24.0;
     click(&mut h, 50.0, 250.0);
     assert_eq!(h.state().views[0].session.fill_text.as_ref().map(|t| t.size), Some(24.0));
@@ -2684,7 +2685,7 @@ fn fill_and_sign_bar_controls_pick_tools_and_restyle_the_selection() {
         let height = placed_height(h, "Keep me");
         let holds_size = |h: &Harness<'static, HaloPdfApp>| h.query_all_by_role_and_label(egui::accesskit::Role::SpinButton, "Font size").count();
         assert_eq!(holds_size(h), 0);
-        h.get_by_label("Font size").click();
+        off_ribbon(h, h.query_all_by_label("Font size")).click();
         h.run_steps(4);
         assert!(holds_size(h) > 0, "the flyout holds the size");
         assert_eq!(h.state().fill_text_size, 9.1, "opening the flyout does not round the size");
@@ -2793,7 +2794,7 @@ fn typing_a_fill_text_size_that_rounds_to_the_stored_one_adds_no_undo_step() {
     let mut h = harness();
     place_selected_text(&mut h, "Round me");
     let height = placed_height(&h, "Round me");
-    h.get_by_label("Font size").click();
+    off_ribbon(&h, h.query_all_by_label("Font size")).click();
     h.run_steps(2);
     let type_size = |h: &mut Harness<'static, HaloPdfApp>, value: &str| {
         h.get_by_role_and_label(egui::accesskit::Role::SpinButton, "Font size").click();

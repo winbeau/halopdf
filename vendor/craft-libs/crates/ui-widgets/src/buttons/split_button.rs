@@ -155,9 +155,15 @@ impl<'a, T: Value + 'static> SplitButton<'a, T> {
     }
 }
 
-/// The chevron the arrow part shows.
+/// The chevron the arrow part shows: in a ribbon the triangle its look sets, else a fine line, as thin as those of the
+/// icons beside it.
 fn chevron(look: &FaceLook) -> IconSpec<'static> {
-    if look.arrow.is_some() { IconSpec::glyph(&RIBBON_ARROW) } else { crate::controls::disclosure::DisclosureGlyph::menu_button() }
+    use crate::controls::disclosure::DisclosureGlyph;
+    match look.arrow {
+        Some(_) => IconSpec::glyph(&RIBBON_ARROW),
+        None if look.stacked_top => DisclosureGlyph::dropdown(),
+        None => DisclosureGlyph::menu_button(),
+    }
 }
 
 /// The ribbon's menu arrow where it sets one (`RibbonLook::arrow`): the small filled triangle, pointing down.

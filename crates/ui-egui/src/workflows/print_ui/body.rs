@@ -7,13 +7,15 @@
 
 use craft::behavior::IconId;
 use craft::print::ui::{PrintSection, PrintWords};
+use craft::theme::variant::Tone;
 use craft_ui::buttons::Button;
 use craft_ui::choice::Segmented;
-use craft_ui::contract::{Bind, Entry, FieldLayout, Props as _, Show as _, ShowContainer as _, clicked};
+use craft_ui::contract::{Bind, Entry, FieldLayout, Politeness, Props as _, Show as _, ShowContainer as _, clicked};
 use craft_ui::display::{Icon, Shade, Text};
 use craft_ui::form::Field;
 use craft_ui::layout::RowAlign;
 use craft_ui::layout_components::Row;
+use craft_ui::notices::Notice;
 use craft_ui::patterns::form_dialogs::{DialogFields, Param, ParamKind};
 use craft_ui::primitives::IconSpec;
 use craft_ui::runtime::env::{Env, Label, UnitKind};
@@ -181,15 +183,22 @@ fn handling_tabs(d: &PrintDraft) -> Param {
     segmented_field("handling", lbl(tl!("Layout")), "size", true, tabs)
 }
 
-/// The dialog's sections for this draft. `has_area` offers the selected area; `no_printers` says the spooler listed
-/// none.
+/// What the dialog has to say above its rows, besides what the draft tells.
+pub(super) struct Alerts {
+    /// The spooler listed no printer.
+    pub no_printers: bool,
+    /// Some of the pages to print can't be read in full.
+    pub damage: Option<String>,
+}
+
+/// The dialog's sections for this draft. `has_area` offers the selected area.
 ///
 /// The open sections are untitled and carry no caption row: Printer, Copies, Size, Two-sided, Pages, Scale and
 /// Orientation read as one aligned column, each row named by its own label. Collapsible secondary sections pass
 /// uppercase labels so `TitleRow` measures the exact painted width.
-pub(super) fn build(d: &PrintDraft, sizes: &[(f64, f64)], units: Unit, has_area: bool, no_printers: bool) -> Vec<PrintSection> {
+pub(super) fn build(d: &PrintDraft, sizes: &[(f64, f64)], units: Unit, has_area: bool, alerts: Alerts) -> Vec<PrintSection> {
     let mut sections = Vec::new();
-    if let Some(notices) = notices_section(d, no_printers) {
+    if let Some(notices) = notices_section(d, alerts) {
         sections.push(notices);
     }
     if d.show_driver_options
@@ -204,19 +213,27 @@ pub(super) fn build(d: &PrintDraft, sizes: &[(f64, f64)], units: Unit, has_area:
     sections
 }
 
-/// Top contextual alerts (missing printers or driver error), shown only when present.
-fn notices_section(d: &PrintDraft, no_printers: bool) -> Option<PrintSection> {
+/// Top contextual alerts (damaged pages, missing printers or driver error), shown only when present.
+fn notices_section(d: &PrintDraft, alerts: Alerts) -> Option<PrintSection> {
     let mut params = Vec::new();
     if let Some(e) = &d.driver_error {
         params.push(note("note.error", crate::i18n::fmt(tl!("Couldn't open the printer's preferences: {e}"), &[("e", e)])));
     }
     // The spooler answered with no printer at all (#160): say so, rather than leaving Save as PDF looking like the only
     // thing HaloPDF can do.
-    if no_printers {
+    if alerts.no_printers {
         params.push(note(
             "note.no_printers",
             tl!("No printers were found. Check that the printer is installed and the print spooler is running, then open Print again."),
         ));
+    }
+    // Printing changes no file, so it goes on; the page view may draw a page that prints blank, so it is said here.
+    if let Some(damage) = alerts.damage {
+        let said = lbl(damage);
+        let shown = Param::custom("note.damaged_pages", "", move |ui, _, _| {
+            Notice::new(Tone::Warn, said.clone()).announce(Politeness::Polite).show(ui).response
+        });
+        params.push(shown.full_width());
     }
     (!params.is_empty()).then(|| PrintSection::new(Label::default(), params).untitled())
 }

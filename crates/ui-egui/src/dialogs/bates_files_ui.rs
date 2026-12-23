@@ -13,10 +13,11 @@ use craft::ui::contract::{Bind, Show as _};
 use craft::ui::dialog::dialog_id;
 use craft::ui::display::{Shade, Text};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
-use halopdf_engine::{BATES_MAX_BYTES, BATES_MAX_FILES, BatesError, BatesFormat, EditError, Session};
+use halopdf_engine::{BATES_MAX_BYTES, BATES_MAX_FILES, BatesError, BatesFormat, EditError, PagesMissing, Session};
 use halopdf_render::OpenError;
 
 use crate::HaloPdfApp;
+use crate::dialogs::missing_pages::Purpose;
 
 /// The dialog's key.
 const KEY: &str = "edit.bates_files";
@@ -24,6 +25,22 @@ const KEY: &str = "edit.bates_files";
 const POSITIONS: [&str; 6] = ["Top left", "Top center", "Top right", "Bottom left", "Bottom center", "Bottom right"];
 /// Characters a copy name's ending can't hold on any desktop system.
 const NOT_IN_NAMES: &[char] = &['/', '\\', ':', '*', '?', '"', '<', '>', '|'];
+
+/// Why nothing was numbered.
+enum Refusal {
+    Told(String),
+    /// The copy of `file` would be without pages that can't be read: the user is to be asked.
+    Missing {
+        file: PathBuf,
+        missing: PagesMissing,
+    },
+}
+
+impl From<String> for Refusal {
+    fn from(reason: String) -> Self {
+        Self::Told(reason)
+    }
+}
 
 /// What the dialog's fields ask for.
 struct Request {
@@ -185,21 +202,35 @@ impl HaloPdfApp {
             let pick = PickRequest::folder("edit.bates_files").title(tl!("Choose a folder for the numbered copies"));
             self.pick_file(pick, None, move |app, _, picked| {
                 if let Some(dir) = picked.first_path() {
-                    app.number_files(&request, Some(&dir));
+                    app.number_files(request, Some(dir), Vec::new());
                 }
             });
         } else {
-            self.number_files(&request, None);
+            self.number_files(request, None, Vec::new());
         }
     }
 
-    /// Numbers `request`'s files and writes the copies, or writes nothing and says why.
-    fn number_files(&mut self, request: &Request, folder: Option<&Path>) {
-        let targets = targets(&request.files, &request.ending, folder);
-        let numbered = self.refuse_targets(&request.files, &targets).and_then(|()| self.number_all(request, targets, BATES_MAX_BYTES));
+    /// Numbers `request`'s files and writes the copies, or writes nothing and says why. `agreed` are the files whose copy
+    /// the user has agreed to write without the pages that can't be read; about others with such pages they are asked.
+    fn number_files(&mut self, request: Request, folder: Option<PathBuf>, mut agreed: Vec<PathBuf>) {
+        let targets = targets(&request.files, &request.ending, folder.as_deref());
+        let numbered = match self.refuse_targets(&request.files, &targets) {
+            Ok(()) => self.number_all(&request, targets, BATES_MAX_BYTES, &agreed),
+            Err(reason) => Err(Refusal::Told(reason)),
+        };
         let (numbered, first, last) = match numbered {
             Ok(done) => done,
-            Err(reason) => {
+            Err(Refusal::Missing { file, missing }) => {
+                let missing = PagesMissing { source: Some(name_of(&file)), ..missing };
+                self.ask_missing_pages(&missing, Purpose::Copy, move |app, _, yes| {
+                    if yes {
+                        agreed.push(file);
+                        app.number_files(request, folder, agreed);
+                    }
+                });
+                return;
+            }
+            Err(Refusal::Told(reason)) => {
                 self.notify(crate::i18n::fmt(tl!("Nothing was numbered: {reason}"), &[("reason", &reason)]));
                 return;
             }
@@ -241,12 +272,16 @@ impl HaloPdfApp {
 
     /// Reads and numbers every file in a session of its own, so no tab opens, refusing the run once
     /// its sources come to more than `max_bytes`. Gives the copies and the run's first and last numbers.
-    fn number_all(&self, request: &Request, targets: Vec<PathBuf>, max_bytes: u64) -> Result<(Vec<Numbered>, u64, u64), String> {
+    fn number_all(&self, request: &Request, targets: Vec<PathBuf>, max_bytes: u64, agreed: &[PathBuf]) -> Result<(Vec<Numbered>, u64, u64), Refusal> {
         let mut session = Session::new();
         let mut ids = Vec::with_capacity(request.files.len());
         let mut read = 0u64;
         for source in &request.files {
-            ids.push(self.open_source(&mut session, source, &mut read, max_bytes)?);
+            let id = self.open_source(&mut session, source, &mut read, max_bytes)?;
+            if agreed.contains(source) {
+                session.accept_missing_pages(id);
+            }
+            ids.push(id);
         }
         let pages: Vec<usize> = ids.iter().map(|&id| session.get(id).map_or(0, |d| d.info.pages.len())).collect();
         let name = |index: usize| request.files.get(index).map(|p| name_of(p)).unwrap_or_default();
@@ -259,7 +294,10 @@ impl HaloPdfApp {
         for (index, ((&id, span), target)) in ids.iter().zip(&spans).zip(targets).enumerate() {
             let failed = |e: EditError| crate::i18n::fmt(tl!("couldn't number {name}: {e}"), &[("name", &name(index)), ("e", &e.to_string())]);
             session.add_bates(id, &request.format, span.first).map_err(failed)?;
-            let bytes = session.save_full_bytes(id).map_err(failed)?;
+            let bytes = match (session.save_full_bytes(id), request.files.get(index)) {
+                (Err(EditError::MissingPages(missing)), Some(file)) => return Err(Refusal::Missing { file: file.clone(), missing }),
+                (bytes, _) => bytes.map_err(failed)?,
+            };
             session.check_save(id, &bytes).map_err(failed)?;
             numbered.push(Numbered { target, bytes });
         }
@@ -331,7 +369,11 @@ mod tests {
     fn refusal_for(app: &HaloPdfApp, source: &Path, max_bytes: u64) -> String {
         let request = request(vec![source.to_path_buf()]);
         let targets = targets(&request.files, &request.ending, None);
-        app.number_all(&request, targets, max_bytes).err().expect("the run is refused")
+        match app.number_all(&request, targets, max_bytes, &[]) {
+            Err(Refusal::Told(reason)) => reason,
+            Err(Refusal::Missing { .. }) => panic!("the run is refused for missing pages"),
+            Ok(_) => panic!("the run is refused"),
+        }
     }
 
     #[test]

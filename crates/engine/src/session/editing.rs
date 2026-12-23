@@ -88,11 +88,13 @@ impl Session {
     pub(crate) fn begin_edit(&mut self, id: DocId, edit: Edit) -> Result<Option<BegunEdit>, EditError> {
         let now = self.now();
         let today = self.today();
+        let accepted_sources = self.accepted_sources.clone();
         let doc = self.doc_mut(id)?;
         doc.edit_notices.clear();
         let scope = scope_of(&edit);
         let mut cx = EditCtx::new(now, doc.generation ^ (id.0 << 48));
         cx.today = today;
+        cx.accepted_sources = accepted_sources;
         let reason = doc.read_only_reason.clone().unwrap_or_default();
         let signed = doc.is_signed();
         let editor = doc.editor.as_mut().ok_or(EditError::ReadOnly(reason))?;
@@ -340,11 +342,7 @@ impl Session {
         if matches!(scope, Scope::Comments | Scope::Form) {
             editor.appearances.keep_unchanged();
         }
-        let bytes = if editor.cos.is_modified() {
-            Arc::new(working_file(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
-        } else {
-            editor.cos.bytes().clone()
-        };
+        let bytes = if editor.cos.is_modified() { Arc::new(working_file(&editor.cos, &SaveOptions::default())?) } else { editor.cos.bytes().clone() };
         if scope == Scope::Metadata {
             for (field, value) in info_fields(&mut doc.info, &editor.cos) {
                 *field = value;
@@ -456,11 +454,7 @@ impl Session {
     fn refresh_content(doc: &mut Document, edit: Option<&Edit>) -> Result<(), EditError> {
         Self::release_working(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
-        let bytes = if editor.cos.is_modified() {
-            Arc::new(working_file(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
-        } else {
-            editor.cos.bytes().clone()
-        };
+        let bytes = if editor.cos.is_modified() { Arc::new(working_file(&editor.cos, &SaveOptions::default())?) } else { editor.cos.bytes().clone() };
         // The edit must still leave a file the viewer can open; anything else rolls back above.
         halopdf_render::check_pages(bytes.clone(), doc.password.as_deref(), doc.info.pages.len()).map_err(|e| EditError::Reopen(e.to_string()))?;
         let (touches_added, touches_marks) = Self::content_refresh_lists(edit);
@@ -535,11 +529,7 @@ impl Session {
         }
         Self::release_working(doc);
         let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
-        let bytes = if editor.cos.is_modified() {
-            Arc::new(working_file(&editor.cos, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?)
-        } else {
-            editor.cos.bytes().clone()
-        };
+        let bytes = if editor.cos.is_modified() { Arc::new(working_file(&editor.cos, &SaveOptions::default())?) } else { editor.cos.bytes().clone() };
         let info = inspect(bytes.clone(), doc.password.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
         // Keep the user's layer choices where the layers still exist.
         let mut info = info;

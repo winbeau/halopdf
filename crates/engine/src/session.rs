@@ -42,6 +42,9 @@ pub struct Session {
     pub(crate) trust: Arc<TrustStore>,
     /// The words signature status layers are drawn with, in the interface language.
     pub(crate) captions: Arc<StatusCaptions>,
+    /// Files to combine whose missing pages the user agreed to go without
+    /// ([`Self::accept_missing_pages_in`]).
+    pub(crate) accepted_sources: Vec<std::sync::Weak<Vec<u8>>>,
     /// How often every open document's signatures were validated again after a trust change.
     #[cfg(test)]
     pub(crate) revalidations: usize,

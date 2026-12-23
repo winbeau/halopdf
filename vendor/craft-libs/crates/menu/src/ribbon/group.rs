@@ -12,7 +12,8 @@ use craft_ui::layout_components::{Row, Stack};
 use craft_ui::popover::Popover;
 use craft_ui::primitives::IconSpec;
 use craft_ui::runtime::env::{Env, Label, with_env};
-use craft_ui::runtime::memory::key_salt;
+use craft_ui::runtime::measure;
+use craft_ui::runtime::memory::{key_salt, with_session};
 use craft_ui::style::TypeRole;
 use egui::{Id, Pos2, Rect, Ui, Vec2};
 
@@ -31,6 +32,11 @@ const COLLAPSED_ARROW: craft_ui::controls::disclosure::DisclosureGlyph = craft_u
 /// The levels a group shows at, widest first: the order the row's levelled units report their widths in.
 pub(super) const LEVELS: [GroupLevel; 3] = [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed];
 
+/// The levels the groups of a row step through together as it narrows. The groups that give way first
+/// ([`RibbonGroup::first_to_shrink`]) reach their last level before any other group leaves its first.
+const STEPS: [GroupLevel; 5] = [GroupLevel::Full, GroupLevel::Full, GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed];
+const FIRST_STEPS: [GroupLevel; 5] = [GroupLevel::Full, GroupLevel::Compact, GroupLevel::Collapsed, GroupLevel::Collapsed, GroupLevel::Collapsed];
+
 /// A group of the ribbon: a title, an icon for its collapsed form, and an optional launcher. Each
 /// group sets its `GroupLevel` for its content; groups are access nodes (role group, named by
 /// their title), and a collapsed group opens a popover.
@@ -40,17 +46,26 @@ pub struct RibbonGroup<'a> {
     title: Label,
     icon: IconSpec<'a>,
     launcher: Option<CommandRef>,
+    /// Whether the group gives way before the others.
+    first: bool,
 }
 
 impl<'a> RibbonGroup<'a> {
     /// A group identified by `key`, titled `title`, with `icon` on its collapsed button.
     pub fn new(key: impl Hash, title: impl Into<Label>, icon: IconSpec<'a>) -> Self {
-        RibbonGroup { key: key_salt(&key), title: title.into(), icon, launcher: None }
+        RibbonGroup { key: key_salt(&key), title: title.into(), icon, launcher: None, first: false }
     }
 
     /// The command of the group's dialog launcher.
     pub fn launcher(mut self, command: impl Into<CommandRef>) -> Self {
         self.launcher = Some(command.into());
+        self
+    }
+
+    /// Shrinks and collapses this group before any other group of the row gives way: a gallery, whose tiles are samples
+    /// of what its drop-down holds.
+    pub fn first_to_shrink(mut self) -> Self {
+        self.first = true;
         self
     }
 
@@ -154,30 +169,54 @@ impl<'a> RibbonGroup<'a> {
     }
 
     /// The group as the row shows it at `level`: one container `id`, a group node named by the title (a labelled
-    /// `Stack` reports `Role::GROUP`), holding the body and the separator after it. The group fills the height of the
+    /// `Stack` reports `Role::GROUP`), holding the body and, after another group, the separator before it. The group fills the height of the
     /// row's line: the tallest group's content and title, at least the row's least height (`Ribbon`'s row). The
     /// separator fills the group's height. The node is a stack around the row of body and separator, so a group never
     /// sets the line its neighbours sit on: an open group stands at the row's top, and a collapsed group's button sits
     /// in the middle of its height. Returns the rect it took.
-    fn unit(&self, ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui), level: GroupLevel, room: &TitleRoom) -> Rect {
+    fn unit(&self, ui: &mut Ui, id: Id, add: &mut dyn FnMut(&mut Ui), (level, leads): (GroupLevel, bool), room: &TitleRoom) -> Rect {
         Stack::new()
             .id(id)
             .label(self.title.clone())
             .sizing(Sizing::FillHeight)
             .show(ui, |ui, _| {
                 Row::new().sizing(Sizing::FillHeight).show(ui, |ui, _| {
+                    // Between two groups, so none stands before the first or after the last. Untitled groups stand apart
+                    // by short separators that clear the card's top and foot.
+                    if !leads {
+                        let inset = if room.icons.untitled { room.separator_inset } else { 0.0 };
+                        Divider::vertical().inset(inset).show(ui);
+                    }
                     if level == GroupLevel::Collapsed {
                         self.collapsed(ui, add, room.icons);
                     } else {
                         self.open(ui, add, room);
                     }
-                    // Untitled groups stand apart by short separators that clear the card's top and foot.
-                    let inset = if room.icons.untitled { room.separator_inset } else { 0.0 };
-                    Divider::vertical().inset(inset).show(ui);
                 });
             })
             .output
             .rect
+    }
+}
+
+/// What a group took at each level it was measured at. A group's content does not know the row's room, so a window whose
+/// width changes measures nothing again while the row shows the same.
+#[derive(Clone, Debug, Default, PartialEq)]
+struct Extents {
+    /// What they are of: the row's content (`RibbonRow::of`), at this scale.
+    of: Option<(u128, u32)>,
+    full: Option<Vec2>,
+    compact: Option<Vec2>,
+    collapsed: Option<Vec2>,
+}
+
+impl Extents {
+    fn at(&mut self, level: GroupLevel) -> &mut Option<Vec2> {
+        match level {
+            GroupLevel::Compact => &mut self.compact,
+            GroupLevel::Collapsed => &mut self.collapsed,
+            _ => &mut self.full,
+        }
     }
 }
 
@@ -199,15 +238,30 @@ impl RibbonRow<'_> {
     /// The group is a levelled unit of the row (`layout::levelled_unit`): when the row measures (its room or its
     /// content changed), it runs `add` once at each level to measure the group, and gives each group its level by
     /// production's rule ([`plan`](super::plan)); a pass in which nothing the row measures changed shows each group
-    /// once, at its kept level. So `add` must be free of side effects in a measuring run, as every row body is: it
+    /// once, at its kept level. In a kept row ([`Ribbon::show_kept`](super::Ribbon::show_kept)) a level is measured once
+    /// for the row's tab and state, whatever its room. So `add` must be free of side effects in a measuring run, as every row body is: it
     /// reads the outputs of the controls it shows, and the framework reports those in the real run only.
     pub fn group(&mut self, group: RibbonGroup<'_>, mut add: impl FnMut(&mut Ui)) -> &mut Self {
         let id = self.base.with(("ribbon.group", group.key));
         let mut shown = None;
         let separator_inset = craft_ui::contract::Gap::Stack.points(self.ui);
         let room = TitleRoom { line: self.title_line, icons: self.icons, launcher: self.launcher.clone(), separator_inset };
-        levelled_unit(self.ui, id, LEVELS.len(), |ui, at| {
-            let level = LEVELS.get(at).copied().unwrap_or(GroupLevel::Collapsed);
+        let steps = if group.first { FIRST_STEPS } else { STEPS };
+        let leads = std::mem::replace(&mut self.leads, false);
+        let ctx = self.ui.ctx().clone();
+        // What the levels took: a measuring sweep runs every step in order, and a step at a level that was measured takes
+        // the same room without running the group again. A row that does not say what it shows forgets them.
+        let of = self.of.map(|of| (of, ctx.pixels_per_point().to_bits()));
+        let slot = id.with("extents");
+        let kept = with_session(&ctx, slot, |kept: &mut Extents| kept.clone());
+        let mut extents = if of.is_some() && kept.of == of { kept.clone() } else { Extents { of, ..Extents::default() } };
+        levelled_unit(self.ui, id, steps.len(), |ui, at| {
+            let level = steps.get(at).copied().unwrap_or(GroupLevel::Collapsed);
+            let measuring = ui.is_sizing_pass() || measure::active(&ctx);
+            if measuring && let Some(took) = *extents.at(level) {
+                ui.allocate_space(took);
+                return;
+            }
             // A ribbon's controls take the ribbon's look: flat buttons, fields as long as the ribbon's.
             let rect = with_env(
                 ui,
@@ -216,10 +270,21 @@ impl RibbonRow<'_> {
                     overrides.values.set(ControlPlace::Ribbon);
                     overrides.values.set(room.icons);
                 },
-                |ui| group.unit(ui, id, &mut add, level, &room),
+                |ui| group.unit(ui, id, &mut add, (level, leads), &room),
             );
+            // What the sweep measures: all the step's region took.
+            let took = ui.min_rect().size();
+            if measuring {
+                *extents.at(level) = Some(took);
+            } else if extents.at(level).is_some_and(|measured| (measured.x - took.x).abs() > 1.0) {
+                // The content changed in a way the row's state does not tell: the next sweep measures it anew.
+                extents = Extents::default();
+            }
             shown = Some(rect);
         });
+        if of.is_some() && extents != kept {
+            with_session(&ctx, slot, |kept: &mut Extents| *kept = extents);
+        }
         if let Some(rect) = shown {
             self.groups.push(rect);
         }

@@ -199,6 +199,27 @@ fn pages_that_are_empty_or_untidy_but_whole_are_not_called_damaged() {
     }
 }
 
+/// Content that is read here but not by the page view leaves a page blank on screen, whatever else
+/// finds it: the user is told. Nothing is lost, so saves go through, and one that writes the
+/// file anew mends the page.
+#[test]
+fn content_that_only_the_page_view_cannot_read_is_found() {
+    let stray = |data: &str| format!("<< /Length {} foo >>\nstream\n{data}\nendstream", data.len()).into_bytes();
+    for (contents, damage, shown) in [("/Contents 10 0 R", PageDamage::Whole, ""), ("/Contents [8 0 R 10 0 R]", PageDamage::Partial, "")] {
+        let file = Arc::new(document(contents, &[stray(SHOWN)]));
+        assert_eq!(pdf::text(&file, 1), shown, "{contents}: what the page shows");
+        assert_eq!(found_in(&file, None), [DamagedPage { page: 1, damage }], "{contents}");
+        let mut s = Session::new().with_clock(|| 1_700_000_000);
+        let id = s.open("a.pdf", None, file.clone(), None).unwrap();
+        s.apply(id, Edit::SetInfo { key: "Title".into(), value: "T".into() }).unwrap();
+        let appended = s.save_bytes(id).unwrap();
+        assert!(appended.starts_with(&file));
+        assert_eq!(found_in(&appended, None), [DamagedPage { page: 1, damage }], "{contents}: an ordinary save changes nothing");
+        let anew = s.save_full_bytes(id).unwrap();
+        assert_eq!((found_in(&anew, None), pdf::text(&anew, 1)), (vec![], "Shown".into()), "{contents}: a new file");
+    }
+}
+
 /// A font that can't be read takes no content with it: the text is drawn with another one, and a
 /// new file reads the same. Pages share fonts, so a refusal would be one for the whole document.
 #[test]

@@ -1,5 +1,6 @@
 //! A script button with no convertible characters must not rewrite hidden source text.
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 use egui_kittest::{Harness, kittest::Queryable};
 use halopdf_render::{PageRenderer, RenderRequest};
 use std::sync::Arc;
@@ -72,7 +73,7 @@ fn unsupported_script_buttons_leave_hidden_text_bytes_history_and_saved_pixels_u
         h.run_steps(1);
         let before = h.state().session.get(id).unwrap().bytes.clone();
         assert!(h.state().session.get(id).unwrap().can_undo().is_none());
-        h.get_by_label(button).click();
+        off_ribbon(&h, h.query_all_by_label(button)).click();
         h.run_steps(4);
         let saved = h.state_mut().session.save_bytes(id).unwrap();
         assert_eq!(pixels(saved.clone()), pixels(before.clone()), "{button} must preserve hidden text after saving");

@@ -18,8 +18,10 @@ mod attachments;
 mod boxes;
 mod comments;
 mod dedupe;
+mod held;
 mod import;
 mod labels;
+mod missing;
 mod outline;
 mod outline_io;
 mod pdfx;
@@ -33,12 +35,14 @@ pub use attachments::{add_attachment, attachment_keys, delete_attachment, mime_f
 pub use boxes::{BoxSpec, PageBox, defined_page_boxes, page_boxes, set_page_box};
 pub use comments::import_comments;
 pub use dedupe::dedupe_resources;
+pub use held::{Held, held};
 pub use import::{
     CombineOutcome, Combiner, FieldConflicts, ImportOutcome, Run, SplitBy, combine, combine_field_conflicts, combine_grouped, combine_grouped_with,
     combine_selected, combine_selected_with, combine_with, extract_pages, field_name_conflicts, import_pages, import_pages_with, import_value,
     insert_file_pages, page_as_form, reachable, split, split_ranges,
 };
 pub use labels::{LabelRange, LabelStyle, PageLabels, number_pages, page_label_ranges, page_labels, set_page_label_ranges};
+pub use missing::{Gap, drop_gaps, gaps, mark_gaps};
 pub use outline::{
     Bookmark, BookmarkPage, OutlineEntry, OutlineError, add_bookmark, add_bookmark_at, add_bookmark_tree, bookmark_page, bookmarks, delete_bookmark,
     move_bookmark, rename_bookmark, set_bookmark_color, set_bookmark_open, set_bookmark_page, set_bookmark_style, top_level_bookmarks,
@@ -179,8 +183,18 @@ fn resolved_rotation(doc: &Document, attrs: &Dict) -> i64 {
 
 /// Rebuild the page tree as one flat node with `order` as its kids (attributes pushed down). A page
 /// that already says all of it is left alone: rewriting every page of a book to move one kept a
-/// copy of them all in each undo step, and in what a save appends.
+/// copy of them all in each undo step, and in what a save appends. Entries that can't be read keep
+/// their place: without them, nothing would say any more that pages are missing.
 fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeError> {
+    let (kids, count) = match missing::Survey::of(doc) {
+        Some(tree) => tree.kids(order.iter().map(|(page, _)| *page)),
+        None => (order.iter().map(|(page, _)| Object::Ref(*page)).collect(), order.len()),
+    };
+    lay_out(doc, order, kids, count)
+}
+
+/// Makes `kids`, which are the pages `order` and what stands for others, the page tree.
+fn lay_out(doc: &mut Document, order: &[(ObjRef, Dict)], kids: Vec<Object>, count: usize) -> Result<(), OrganizeError> {
     let root = pages_root(doc)?;
     for (page, inherited) in order {
         let settled = doc
@@ -203,8 +217,8 @@ fn rebuild(doc: &mut Document, order: &[(ObjRef, Dict)]) -> Result<(), OrganizeE
     }
     doc.update_dict(root, |d| {
         d.set(b"Type".to_vec(), Object::name("Pages"));
-        d.set(b"Kids".to_vec(), Object::Array(order.iter().map(|(r, _)| Object::Ref(*r)).collect()));
-        d.set(b"Count".to_vec(), Object::Int(order.len() as i64));
+        d.set(b"Kids".to_vec(), Object::Array(kids));
+        d.set(b"Count".to_vec(), Object::Int(count as i64));
         // Attributes now live on the pages; leaving them here would be harmless but misleading.
         for k in INHERITABLE {
             d.remove(k);

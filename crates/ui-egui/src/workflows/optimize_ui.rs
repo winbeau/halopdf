@@ -618,6 +618,9 @@ pub struct OptimizeRun {
     pub kind: OptimizeKind,
     /// Where the copy goes, if the command asked first. Otherwise it asks when the run is done.
     pub destination: Option<String>,
+    /// What was asked for, to do it again.
+    pub settings: Settings,
+    pub discard: Vec<Hidden>,
     /// The page or image count the job has reached; its changes move the progress card.
     pub progress: Arc<JobCount>,
     /// The stage the job is in, which names the card's text (`JobCount` carries a count only).
@@ -747,7 +750,7 @@ impl HaloPdfApp {
                 !cancel.is_cancelled() && !count.cancelled()
             })
         });
-        self.optimize_run = Some(OptimizeRun { doc: id, kind, destination, progress, stage });
+        self.optimize_run = Some(OptimizeRun { doc: id, kind, destination, settings: settings.clone(), discard: discard.to_vec(), progress, stage });
         self.show_optimize_stage();
     }
 
@@ -777,13 +780,15 @@ impl HaloPdfApp {
         #[cfg(target_arch = "wasm32")]
         self.optimize_jobs.run_inline(1);
         while let Some(done) = self.optimize_jobs.try_recv() {
-            let Some(run) = self.optimize_run.as_ref().filter(|run| run.doc == done.key) else { continue };
-            let (doc, kind, destination) = (run.doc, run.kind, run.destination.clone());
-            self.optimize_run = None;
+            let Some(run) = self.optimize_run.take_if(|run| run.doc == done.key) else { continue };
+            let OptimizeRun { doc, kind, destination, settings, discard, .. } = run;
             notices::end_progress(self, ProgressKey::Optimize);
             match done.result {
                 Err(EditError::Cancelled) => self.notify_tr("Optimization cancelled"),
                 result => {
+                    let to = destination.clone();
+                    let again = move |app: &mut Self, ctx: &egui::Context| app.run_optimize(ctx, doc, kind, &settings, &discard, to);
+                    let Some(result) = self.unless_missing(doc, result, again) else { return };
                     let result = result.map(|(b, r)| {
                         let detail = if kind == OptimizeKind::Advanced { summary(&r) } else { String::new() };
                         (b, detail)
@@ -841,7 +846,15 @@ mod tests {
                 app.open_bytes(&egui::Context::default(), "notes.txt", None, b"hello".to_vec()).unwrap();
                 let (_, doc) = app.active_ids().unwrap();
                 app.optimize_jobs.submit(doc, Priority::BACKGROUND, |_| Err(EditError::Cancelled));
-                app.optimize_run = Some(OptimizeRun { doc, kind: OptimizeKind::Advanced, destination: None, progress: p, stage: s });
+                app.optimize_run = Some(OptimizeRun {
+                    doc,
+                    kind: OptimizeKind::Advanced,
+                    destination: None,
+                    settings: Settings::default(),
+                    discard: Vec::new(),
+                    progress: p,
+                    stage: s,
+                });
                 app
             }
         });

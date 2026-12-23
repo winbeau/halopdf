@@ -1166,8 +1166,40 @@ fn populate_xref_impl<'a>(data: &'a [u8], pos: usize, xref_map: &mut XrefMap, li
 }
 
 fn populate_xref_controlled<'a>(data: &'a [u8], pos: usize, xref_map: &mut XrefMap, limits: DecodeLimits, control: Option<crate::cancel::Control>) -> Option<&'a [u8]> {
-    let mut visited = BTreeSet::new();
-    populate_xref_impl_inner(data, pos, xref_map, &mut visited, limits, control)
+    let mut chain = Chain::default();
+    populate_xref_impl_inner(data, pos, xref_map, &mut chain, 0, limits, control)
+}
+
+/// What is known of the sections of a file while its chain of `Prev` pointers is followed, newest
+/// section first.
+#[derive(Default)]
+struct Chain {
+    /// The offsets of the sections seen.
+    visited: BTreeSet<usize>,
+    /// PdfCraft patch: (hayro-syntax (48)) the object numbers that sections call free, each with the
+    /// age of the newest section that does, 0 for the newest of the file. An update that takes an
+    /// object out calls it free (ISO 32000-2 §7.5.6), but the entry an older section has for it was
+    /// kept, and pages went on showing what had been deleted.
+    freed: FxHashMap<i32, usize>,
+}
+
+impl Chain {
+    /// Notes that the section of `age` calls `obj_number` free. Number 0 is the head of the list of
+    /// free ones and never an object. No more are noted than a file may have objects.
+    fn free(&mut self, obj_number: i32, age: usize) {
+        if obj_number != 0 && self.freed.len() < MAX_XREF_ENTRIES {
+            self.freed.entry(obj_number).or_insert(age);
+        }
+    }
+
+    /// Takes out of `own`, the entries of a section of `age`, what a newer one calls free. In a hybrid
+    /// file the table calls free what its `XRefStm` holds, for readers that don't know of it (§7.5.8.4);
+    /// the two are of one age.
+    fn drop_freed(&self, own: &mut XrefMap, age: usize) {
+        if !self.freed.is_empty() {
+            own.retain(|id, _| self.freed.get(&id.obj_number).is_none_or(|by| *by >= age));
+        }
+    }
 }
 
 /// The offset of the previous xref section (`Prev`).
@@ -1205,18 +1237,19 @@ fn populate_xref_impl_inner<'a>(
     data: &'a [u8],
     pos: usize,
     xref_map: &mut XrefMap,
-    visited: &mut BTreeSet<usize>,
+    chain: &mut Chain,
+    age: usize,
     limits: DecodeLimits,
     control: Option<crate::cancel::Control>,
 ) -> Option<&'a [u8]> {
     crate::cancel::check(control.as_ref())?;
-    if !visited.insert(pos) {
+    if !chain.visited.insert(pos) {
         warn!("circular xref PREV chain detected at offset {}", pos);
 
         return None;
     }
 
-    if visited.len() > MAX_XREF_CHAIN_DEPTH {
+    if chain.visited.len() > MAX_XREF_CHAIN_DEPTH {
         warn!(
             "xref PREV chain exceeds maximum depth of {}",
             MAX_XREF_CHAIN_DEPTH
@@ -1233,9 +1266,9 @@ fn populate_xref_impl_inner<'a>(
 
     let mut r2 = reader.clone();
     if reader.clone().read_without_context::<ObjectIdentifier>().is_some() {
-        populate_from_xref_stream(data, &mut r2, xref_map, visited, limits)
+        populate_from_xref_stream(data, &mut r2, xref_map, chain, age, limits)
     } else {
-        populate_from_xref_table(data, &mut r2, xref_map, visited, limits)
+        populate_from_xref_table(data, &mut r2, xref_map, chain, age, limits)
     }
 }
 
@@ -1261,7 +1294,8 @@ fn populate_from_xref_table<'a>(
     data: &'a [u8],
     reader: &mut Reader<'a>,
     insert_map: &mut XrefMap,
-    visited: &mut BTreeSet<usize>,
+    chain: &mut Chain,
+    age: usize,
     limits: DecodeLimits,
 ) -> Option<&'a [u8]> {
     let trailer = {
@@ -1277,6 +1311,8 @@ fn populate_from_xref_table<'a>(
     let mut max_obj = 0;
     // PdfCraft patch: (PdfCraft #2400) this section's entries are read first, for `prev_offset`.
     let mut own = XrefMap::default();
+    // Only an update of something older can free anything.
+    let updates = trailer.contains_key(PREV);
 
     while let Some(header) = reader.read_without_context::<SubsectionHeader>() {
         reader.skip_white_spaces();
@@ -1297,21 +1333,26 @@ fn populate_from_xref_table<'a>(
                     ObjectIdentifier::new(obj_number as i32, entry.gen_number),
                     EntryType::Normal(entry.offset),
                 )?;
+            } else if updates && !(obj_number == 1 && start == 1 && entry.gen_number == 65535) {
+                // PdfCraft patch: (hayro-syntax (48)). Not the head of the list of free numbers in a
+                // subsection that says it starts at 1 and means 0, as `pdfcraft-cos` reads it.
+                chain.free(obj_number as i32, age);
             }
         }
     }
 
     if let Some(prev) = prev_offset(data, &trailer, &own) {
         // First insert the entries from any previous xref tables.
-        populate_xref_impl_inner(data, prev, insert_map, visited, limits, reader.control().cloned())?;
+        populate_xref_impl_inner(data, prev, insert_map, chain, age + 1, limits, reader.control().cloned())?;
     }
 
     // In hybrid files, entries in `XRefStm` should have higher priority, therefore we insert them
     // after looking at `PREV`.
     if let Some(xref_stm) = trailer.get::<i32>(XREF_STM) {
-        populate_xref_impl_inner(data, xref_stm as usize, insert_map, visited, limits, reader.control().cloned())?;
+        populate_xref_impl_inner(data, xref_stm as usize, insert_map, chain, age, limits, reader.control().cloned())?;
     }
 
+    chain.drop_freed(&mut own, age);
     merge_entries_controlled(insert_map, own, reader.control())?;
 
     Some(trailer.data())
@@ -1321,7 +1362,8 @@ fn populate_from_xref_stream<'a>(
     data: &'a [u8],
     reader: &mut Reader<'a>,
     insert_map: &mut XrefMap,
-    visited: &mut BTreeSet<usize>,
+    chain: &mut Chain,
+    age: usize,
     limits: DecodeLimits,
 ) -> Option<&'a [u8]> {
     let ctx = ReaderContext::dummy_with_control(limits, reader.control().cloned());
@@ -1341,6 +1383,13 @@ fn populate_from_xref_stream<'a>(
     let xref_data = stream.decoded().ok()?;
     // PdfCraft patch: (PdfCraft #2400) this section's entries are read first, for `prev_offset`.
     let mut own = XrefMap::default();
+    // Only an update of something older can free anything.
+    let updates = stream.dict().contains_key(PREV);
+    let mut freed = |obj_number| {
+        if updates {
+            chain.free(obj_number, age);
+        }
+    };
     let mut xref_reader = Reader::new(xref_data.as_ref());
     xref_reader.set_control(reader.control().cloned());
 
@@ -1356,17 +1405,19 @@ fn populate_from_xref_stream<'a>(
                 f2_len,
                 f3_len,
                 &mut own,
+                &mut freed,
             )?;
         }
     } else {
-        xref_stream_subsection(&mut xref_reader, 0, size, f1_len, f2_len, f3_len, &mut own)?;
+        xref_stream_subsection(&mut xref_reader, 0, size, f1_len, f2_len, f3_len, &mut own, &mut freed)?;
     }
 
     if let Some(prev) = prev_offset(data, stream.dict(), &own) {
         // First insert the entries from any previous xref tables.
-        let _ = populate_xref_impl_inner(data, prev, insert_map, visited, limits, reader.control().cloned())?;
+        let _ = populate_xref_impl_inner(data, prev, insert_map, chain, age + 1, limits, reader.control().cloned())?;
     }
 
+    chain.drop_freed(&mut own, age);
     merge_entries_controlled(insert_map, own, reader.control())?;
 
     Some(stream.dict().data())
@@ -1404,6 +1455,7 @@ fn xref_stream_subsection<'a>(
     f2_len: u8,
     f3_len: u8,
     insert_map: &mut XrefMap,
+    freed: &mut impl FnMut(i32),
 ) -> Option<()> {
     // PdfCraft patch: every entry must be backed by stream bytes. With all widths zero an entry
     // reads nothing, so a tiny stream could declare billions of entries; and a count past the
@@ -1435,9 +1487,9 @@ fn xref_stream_subsection<'a>(
         let obj_number = i32::try_from(start.checked_add(i)?).ok()?;
 
         match f_type {
-            // We don't care about free objects.
             0 => {
                 xref_reader.skip_bytes(f2_len as usize + f3_len as usize)?;
+                freed(obj_number);
             }
             1 => {
                 let offset = if f2_len > 0 {
@@ -1876,7 +1928,7 @@ mod tests {
         let mut reader = Reader::new(&data);
         reader.set_control(Some(control));
         let mut map = XrefMap::default();
-        assert!(xref_stream_subsection(&mut reader, 0, data.len() as u32, 1, 0, 0, &mut map).is_none());
+        assert!(xref_stream_subsection(&mut reader, 0, data.len() as u32, 1, 0, 0, &mut map, &mut |_| {}).is_none());
         assert!(reader.offset() > 0 && reader.offset() < data.len());
         assert!(!map.is_empty() && map.len() < data.len());
         assert_eq!(polls.load(core::sync::atomic::Ordering::Relaxed), 3);
@@ -1896,20 +1948,20 @@ mod tests {
         let mut map = XrefMap::default();
         // All widths zero: an entry reads nothing, so none may be declared.
         let mut empty = Reader::new(&[]);
-        assert!(xref_stream_subsection(&mut empty, 0, u32::MAX, 0, 0, 0, &mut map).is_none());
+        assert!(xref_stream_subsection(&mut empty, 0, u32::MAX, 0, 0, 0, &mut map, &mut |_| {}).is_none());
         // Three entries of width 3 need nine bytes; eight are refused before any insert.
         let data = [1, 0, 9, 1, 0, 9, 1, 0];
         let mut short = Reader::new(&data);
-        assert!(xref_stream_subsection(&mut short, 0, 3, 1, 1, 1, &mut map).is_none());
+        assert!(xref_stream_subsection(&mut short, 0, 3, 1, 1, 1, &mut map, &mut |_| {}).is_none());
         assert!(map.is_empty());
         let mut whole = Reader::new(&data[..6]);
-        assert!(xref_stream_subsection(&mut whole, 0, 2, 1, 1, 1, &mut map).is_some());
+        assert!(xref_stream_subsection(&mut whole, 0, 2, 1, 1, 1, &mut map, &mut |_| {}).is_some());
         assert_eq!(map.len(), 2);
         // A subsection running past object number i32::MAX is refused.
         for start in [i32::MAX as u32, u32::MAX] {
             let mut past_end = XrefMap::default();
             let mut wrap = Reader::new(&data[..6]);
-            assert!(xref_stream_subsection(&mut wrap, start, 2, 1, 1, 1, &mut past_end).is_none());
+            assert!(xref_stream_subsection(&mut wrap, start, 2, 1, 1, 1, &mut past_end, &mut |_| {}).is_none());
             assert!(past_end.keys().all(|id| id.obj_number >= 0));
         }
     }
@@ -1920,12 +1972,12 @@ mod tests {
         let data = vec![1u8; MAX_XREF_ENTRIES + 1];
         let mut map = XrefMap::default();
         let mut full = Reader::new(&data[..MAX_XREF_ENTRIES]);
-        assert!(xref_stream_subsection(&mut full, 0, MAX_XREF_ENTRIES as u32, 1, 0, 0, &mut map).is_some());
+        assert!(xref_stream_subsection(&mut full, 0, MAX_XREF_ENTRIES as u32, 1, 0, 0, &mut map, &mut |_| {}).is_some());
         assert_eq!(map.len(), MAX_XREF_ENTRIES);
 
         // A new object past the limit is refused, from a stream, a table section or a merge.
         let mut over = Reader::new(&data[..1]);
-        assert!(xref_stream_subsection(&mut over, MAX_XREF_ENTRIES as u32, 1, 1, 0, 0, &mut map).is_none());
+        assert!(xref_stream_subsection(&mut over, MAX_XREF_ENTRIES as u32, 1, 1, 0, 0, &mut map, &mut |_| {}).is_none());
         let mut other = XrefMap::default();
         other.insert(ObjectIdentifier::new(i32::MAX, 0), EntryType::Normal(0));
         assert!(merge_entries(&mut map, other).is_none());
@@ -2037,7 +2089,7 @@ mod tests {
         // /W [2 1 1]: two-byte type 0x0001 (normal), offset 7, gen 0.
         let mut map = XrefMap::default();
         let mut reader = Reader::new(&[0u8, 1, 7, 0]);
-        assert!(xref_stream_subsection(&mut reader, 5, 1, 2, 1, 1, &mut map).is_some());
+        assert!(xref_stream_subsection(&mut reader, 5, 1, 2, 1, 1, &mut map, &mut |_| {}).is_some());
         assert!(matches!(
             map.get(&ObjectIdentifier::new(5, 0)),
             Some(EntryType::Normal(7))
@@ -2061,7 +2113,8 @@ mod tests {
                 &data,
                 &mut Reader::new(&data),
                 &mut map,
-                &mut BTreeSet::new(),
+                &mut Chain::default(),
+                0,
                 DecodeLimits::default(),
             );
             got.is_some()

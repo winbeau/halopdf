@@ -282,6 +282,8 @@ mod tests {
             doc: DocId(1),
             kind: OptimizeKind::Reduce,
             destination: None,
+            settings: halopdf_engine::optimize::Settings::default(),
+            discard: Vec::new(),
             progress: optimize_progress.clone(),
             stage: Arc::new(Mutex::new(OptimizeStage::Discarding)),
         });

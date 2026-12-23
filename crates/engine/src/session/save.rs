@@ -1,14 +1,10 @@
+use std::borrow::Cow;
+
 use super::{
     Arc, DocId, Document, EditError, Keys, OpenError, RecoverySnapshot, RenderPool, SaveOptions, Session, SignOptions, StatusCaptions, TrustStore,
     display_bytes, display_config, editor_signatures, guard, render_threads, writable, write_full, write_incremental,
 };
-use crate::page_damage::{Loss, LostPage, lost_pages, pages_left_out, rewritten_in_full, working_file};
-
-/// [`Session::check_page_content`] for an update of `doc`. One that appends keeps what can't be
-/// read, unless the document is a copy that lacks it already.
-fn check_update(doc: &halopdf_cos::Document) -> Result<(), EditError> {
-    refuse(doc, if rewritten_in_full(doc) { lost_pages(doc) } else { pages_left_out(doc) })
-}
+use crate::page_damage::{Loss, LostPage, keep_marks_out, lost_among, lost_pages, missing, pages_left_out, rewritten_in_full, working_file};
 
 /// The refusal to write `doc` because of the first of the pages that would lack content.
 fn refuse(doc: &halopdf_cos::Document, lost: impl IntoIterator<Item = LostPage>) -> Result<(), EditError> {
@@ -25,10 +21,14 @@ fn refuse(doc: &halopdf_cos::Document, lost: impl IntoIterator<Item = LostPage>)
     Err(EditError::Invalid(format!("Page {} has content that can't be read. {why}", lost.page + 1)))
 }
 
-/// [`write_incremental`] after [`check_update`].
-fn update(doc: &halopdf_cos::Document, opts: &SaveOptions) -> Result<Vec<u8>, EditError> {
-    check_update(doc)?;
-    write_incremental(doc, opts).map_err(|e| EditError::Write(e.to_string()))
+/// [`Session::complete`] for an update of `doc`, which is a full rewrite for some.
+fn update_of(doc: &halopdf_cos::Document, missing_accepted: bool) -> Result<Cow<'_, halopdf_cos::Document>, EditError> {
+    Session::complete(doc, rewritten_in_full(doc), missing_accepted)
+}
+
+/// [`write_incremental`] for what [`update_of`] lets through.
+fn update(doc: &halopdf_cos::Document, opts: &SaveOptions, missing_accepted: bool) -> Result<Vec<u8>, EditError> {
+    write_incremental(&*update_of(doc, missing_accepted)?, opts).map_err(|e| EditError::Write(e.to_string()))
 }
 
 impl Session {
@@ -37,7 +37,42 @@ impl Session {
     /// left out of a file written anew, so a page that shows text would be saved blank without a
     /// word. An incremental update keeps the file's own bytes and needs no check.
     pub(crate) fn check_page_content(doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
-        refuse(doc, lost_pages(doc).into_iter().filter(|lost| pages.is_none_or(|p| p.contains(&lost.page))))
+        refuse(doc, lost_among(doc, pages))
+    }
+
+    /// `doc` as it goes into a file of the user's, written `anew` or appended to what it was read
+    /// from. Refused like [`Self::check_page_content`], and when pages are missing from it that the
+    /// file would lose, unless the user has agreed to that; then it no longer names them. What is
+    /// appended loses only what the document, a recovered or repaired copy, lacks already.
+    pub(crate) fn complete(doc: &halopdf_cos::Document, anew: bool, missing_accepted: bool) -> Result<Cow<'_, halopdf_cos::Document>, EditError> {
+        refuse(doc, if anew { lost_pages(doc) } else { pages_left_out(doc) })?;
+        let mut gaps = halopdf_organize::gaps(doc);
+        gaps.retain(|gap| anew || gap.left_out);
+        if gaps.is_empty() {
+            return Ok(Cow::Borrowed(doc));
+        }
+        if !missing_accepted {
+            return Err(missing(None, doc, &gaps));
+        }
+        let mut written = doc.clone();
+        halopdf_organize::drop_gaps(&mut written, |gap| anew || gap.left_out)?;
+        Ok(Cow::Owned(written))
+    }
+
+    /// The user was asked about the pages missing from document `id` ([`EditError::MissingPages`])
+    /// and wants files written without them. From now on they are, until the document is opened or
+    /// read from disk again.
+    pub fn accept_missing_pages(&mut self, id: DocId) {
+        if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
+            doc.missing_accepted = true;
+        }
+    }
+
+    /// [`Self::accept_missing_pages`] for a file to combine, or to insert whole: `source` is the
+    /// bytes it is read from, the same allocation.
+    pub fn accept_missing_pages_in(&mut self, source: &Arc<Vec<u8>>) {
+        self.accepted_sources.retain(|known| known.strong_count() > 0);
+        self.accepted_sources.push(Arc::downgrade(source));
     }
 
     /// The bytes to write for Save: an incremental update of the file as opened/last saved,
@@ -57,8 +92,10 @@ impl Session {
         let Some(editor) = doc.editor.as_ref() else { return Ok(doc.bytes.clone()) };
         let on_saved = Arc::ptr_eq(editor.cos.bytes(), &editor.saved);
         if !editor.cos.is_modified() && on_saved && (!editor.cos.reconstructed() || doc.is_signed()) {
-            refuse(&editor.cos, pages_left_out(&editor.cos))?;
-            return Ok(editor.saved.clone());
+            // Only a copy that lacks something is not to be written as it is.
+            if let Cow::Borrowed(_) = Self::complete(&editor.cos, false, doc.missing_accepted)? {
+                return Ok(editor.saved.clone());
+            }
         }
         // What the user removed again before saving (a cleared redaction mark) stays out of the file.
         let opts = SaveOptions { mod_date: self.now().map(halopdf_cos::pdf_date), drop_unlinked: true, ..SaveOptions::default() };
@@ -69,12 +106,12 @@ impl Session {
         let cos = writable(&editor.cos)?;
         guard(|| {
             if on_saved || rewrite {
-                update(&cos, &opts)
+                update(&cos, &opts, doc.missing_accepted)
             } else {
                 let base = halopdf_cos::Document::open_with_password(editor.saved.clone(), editor.saved_keys.reopen.as_deref())
                     .and_then(|mut base| base.overlay_changes_from(&cos).map(|()| base))
                     .map_err(|e| EditError::Write(e.to_string()))?;
-                update(&base, &opts)
+                update(&base, &opts, doc.missing_accepted)
             }
         })
         .map_err(EditError::Write)?
@@ -91,7 +128,7 @@ impl Session {
         let editor = doc.editor.as_ref().ok_or_else(|| EditError::ReadOnly(doc.read_only_reason.clone().unwrap_or_default()))?;
         let opts = SaveOptions { mod_date: self.now().map(halopdf_cos::pdf_date), ..SaveOptions::default() };
         let cos = writable(&editor.cos)?;
-        Self::check_page_content(&cos, None)?;
+        let cos = Self::complete(&cos, true, doc.missing_accepted)?;
         guard(|| write_full(&cos, &opts)).map_err(EditError::Write)?.map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
     }
 
@@ -189,6 +226,7 @@ impl Session {
             .find_map(|k| halopdf_cos::Document::open_with_password(base.clone(), k.reopen.as_deref()).ok().map(|c| (c, k)))
             .ok_or_else(|| EditError::Reopen("the saved file can't be opened".into()))?;
         editor.cos = cos;
+        keep_marks_out(&mut editor.cos);
         editor.keys = keys;
         editor.undo.clear();
         editor.redo.clear();
@@ -241,8 +279,8 @@ impl Session {
         // The working bytes hold typed Password-field values (#3926, #3944): a recovery file
         // is written from a copy without them, and none is written if that copy fails.
         let bytes = match d.editor.as_ref().map(|e| writable(&e.cos)) {
-            None | Some(Ok(std::borrow::Cow::Borrowed(_))) => d.bytes.clone(),
-            Some(Ok(std::borrow::Cow::Owned(cos))) => Arc::new(working_file(&cos, &SaveOptions::default()).ok()?),
+            None | Some(Ok(Cow::Borrowed(_))) => d.bytes.clone(),
+            Some(Ok(Cow::Owned(cos))) => Arc::new(working_file(&cos, &SaveOptions::default()).ok()?),
             Some(Err(_)) => return None,
         };
         Some(RecoverySnapshot {
@@ -384,7 +422,7 @@ impl Session {
         }
         // A typed Password-field value is not signed into the file (#3926), as it isn't saved.
         let cos = drawn_for_first_signature(writable(&editor.cos)?);
-        check_update(&cos)?;
+        let cos = update_of(&cos, d.missing_accepted)?;
         Ok(Arc::new(halopdf_sign::sign(&cos, id, &opts)?))
     }
 
@@ -403,7 +441,7 @@ impl Session {
             opts.date = self.signing_date();
         }
         let cos = drawn_for_first_signature(writable(&editor.cos)?);
-        check_update(&cos)?;
+        let cos = update_of(&cos, d.missing_accepted)?;
         let signed = Arc::new(halopdf_sign::sign_with_timestamp(&cos, id, &opts, tsa)?);
         // Checked like a save before anyone writes it (#2166).
         self.check_save(doc, &signed)?;
@@ -417,7 +455,7 @@ impl Session {
         let editor = d.editor.as_ref().ok_or_else(|| EditError::ReadOnly(d.read_only_reason.clone().unwrap_or_default()))?;
         let date = if date.is_empty() { self.signing_date() } else { date };
         let cos = writable(&editor.cos)?;
-        check_update(&cos)?;
+        let cos = update_of(&cos, d.missing_accepted)?;
         let stamped = Arc::new(halopdf_sign::timestamp_document(&cos, tsa, &date)?);
         self.check_save(doc, &stamped)?;
         Ok(stamped)
@@ -429,7 +467,7 @@ impl Session {
         let d = self.get(doc).ok_or(EditError::NoDocument)?;
         let editor = d.editor.as_ref().ok_or_else(|| EditError::ReadOnly(d.read_only_reason.clone().unwrap_or_default()))?;
         let cos = writable(&editor.cos)?;
-        check_update(&cos)?;
+        let cos = update_of(&cos, d.missing_accepted)?;
         let embedded = Arc::new(halopdf_sign::dss::embed(&cos, evidence)?);
         self.check_save(doc, &embedded)?;
         Ok(embedded)
@@ -460,7 +498,7 @@ impl Session {
 /// the program that filled it drew with a font that has the character. A field whose own
 /// appearance draws no text gets HaloPDF's drawing, `?` and all. Later signatures change
 /// nothing here: redrawing would count as a change to the earlier signatures.
-fn drawn_for_first_signature(cos: std::borrow::Cow<'_, halopdf_cos::Document>) -> std::borrow::Cow<'_, halopdf_cos::Document> {
+fn drawn_for_first_signature(cos: Cow<'_, halopdf_cos::Document>) -> Cow<'_, halopdf_cos::Document> {
     use halopdf_forms::FieldKind;
     if !halopdf_forms::need_appearances(&cos) || halopdf_sign::has_signatures(&cos) {
         return cos;
@@ -480,7 +518,7 @@ fn drawn_for_first_signature(cos: std::borrow::Cow<'_, halopdf_cos::Document>) -
             }
         }
     }
-    std::borrow::Cow::Owned(drawn)
+    Cow::Owned(drawn)
 }
 
 /// Whether the widget's normal appearance stream (`/AP /N`) shows text, itself or through the

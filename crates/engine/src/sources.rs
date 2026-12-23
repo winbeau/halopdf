@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use crate::{EditError, Session, SourceProblem};
+use crate::page_damage::{check_whole, lost_among};
+use crate::{EditError, SourceProblem};
 
 /// A file to combine: its name (the bookmark title), bytes, and page range (`None`: all).
 pub type CombineSource = (String, Arc<Vec<u8>>, Option<String>);
@@ -48,10 +49,26 @@ pub(crate) fn open_source_into(name: &str, bytes: &Arc<Vec<u8>>, dest: &halopdf_
     source_document_if(bytes, None, permitted).map_err(|p| EditError::Source(format!("{name}: {p}")))
 }
 
-/// [`Session::check_page_content`] for the `pages` (0-based; `None` for all) copied from the file
-/// `name`: a copy has nothing for what can't be read, and would pass for an empty page.
+/// Refuses the file `name` as a source of `pages` (0-based; `None` for all) when one of them has
+/// content that can't be read: the copy has nothing for that, and would pass for an empty page.
 pub(crate) fn check_source(name: &str, doc: &halopdf_cos::Document, pages: Option<&[usize]>) -> Result<(), EditError> {
-    Session::check_page_content(doc, pages).map_err(|e| EditError::Source(format!("{name}: {e}")))
+    match lost_among(doc, pages) {
+        Some(lost) => Err(EditError::Source(format!("{name}: Page {} has content that can't be read. Leave that page out.", lost.page + 1))),
+        None => Ok(()),
+    }
+}
+
+/// Refuses the file `name`, read from `bytes`, when `pages` are all it has and more of it are missing,
+/// unless `accepted` has it ([`crate::Session::accept_missing_pages_in`]).
+pub(crate) fn check_whole_source(
+    name: &str,
+    doc: &halopdf_cos::Document,
+    pages: Option<&[usize]>,
+    bytes: &Arc<Vec<u8>>,
+    accepted: &[std::sync::Weak<Vec<u8>>],
+) -> Result<(), EditError> {
+    let accepted = accepted.iter().any(|known| known.ptr_eq(&Arc::downgrade(bytes)));
+    if accepted { Ok(()) } else { check_whole(Some(name), doc, pages) }
 }
 
 /// Import the comments of `src` onto the pages of `doc` with the same numbers.

@@ -27,14 +27,14 @@ const fn choice(id: &'static str, label: &'static str, icon: &'static str, usual
 
 /// The commands offered, in the order they stand in. The labels are the short ones, as the buttons' names.
 const CHOICES: &[Choice] = &[
-    choice("file.open", "Open", "folder_open", false),
+    choice("file.open", "Open", "fluent-folder-open", false),
     choice("file.save", "Save", "fluent-save", true),
-    choice("file.save_as", "Save as…", "file-down", false),
+    choice("file.save_as", "Save as…", "fluent-save-edit", false),
     choice(UNDO, "Undo", "fluent-undo", true),
     choice("edit.redo", "Redo", "fluent-redo", true),
     choice("print.dialog", "Print…", "fluent-print", true),
     choice("edit.find", "Find", "fluent-search", false),
-    choice("file.properties", "Properties", "info", false),
+    choice("file.properties", "Properties", "fluent-info", false),
 ];
 
 const UNDO: &str = "edit.undo";

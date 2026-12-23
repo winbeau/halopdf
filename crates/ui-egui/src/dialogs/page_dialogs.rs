@@ -23,8 +23,9 @@ use craft::ui::runtime::memory::SaveKey;
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::text::{NumberField, TextField};
 use egui::Ui;
-use halopdf_engine::{Edit, LabelStyle, PageOrientation, PageParity, Session, SplitBy};
+use halopdf_engine::{Edit, EditError, LabelStyle, PageOrientation, PageParity, PagesMissing, Session, SplitBy};
 
+use super::missing_pages::Purpose;
 use crate::i18n::fmt;
 use crate::workflows::files::{ExtractOptions, PickTarget, SplitPlan, pages_to_extract, strip_pdf};
 use crate::{HaloPdfApp, dialogs};
@@ -111,16 +112,19 @@ fn parse_split_ranges(text: &str, count: usize) -> Result<Vec<Vec<usize>>, Strin
 }
 
 /// Completed Split request returned when the user clicks Split.
+#[derive(Clone)]
 pub(crate) enum SplitTarget {
     Current,
     External(ExternalSplitPdf),
 }
 
+#[derive(Clone)]
 pub(crate) enum SplitJobPlan {
     Standard(SplitPlan),
     Ranges(Vec<Vec<usize>>),
 }
 
+#[derive(Clone)]
 pub(crate) struct SplitJob {
     target: SplitTarget,
     plan: SplitJobPlan,
@@ -688,6 +692,12 @@ impl HaloPdfApp {
     }
 
     fn run_split_job(&mut self, ctx: &egui::Context, job: SplitJob) {
+        self.split_with(ctx, job, false);
+    }
+
+    /// [`Self::run_split_job`]. `agreed`: the user would split a file that isn't open without the pages that can't be read.
+    fn split_with(&mut self, ctx: &egui::Context, job: SplitJob, agreed: bool) {
+        let again = job.clone();
         let output_dir = {
             let trimmed = job.output_dir.trim();
             (!trimmed.is_empty()).then(|| PathBuf::from(trimmed))
@@ -703,9 +713,11 @@ impl HaloPdfApp {
                 let Some((_, id)) = self.active_ids() else { return };
                 let stem = self.session.get(id).map(|d| strip_pdf(&d.name).to_string()).unwrap_or_else(|| "document".into());
                 let signed = splits_signatures(&self.session, id, &plan);
-                match split_session_doc(&self.session, id, &stem, &plan) {
+                let split = split_session_doc(&self.session, id, &stem, &plan);
+                let Some(split) = self.unless_missing(id, split, move |app, ctx| app.split_with(ctx, again, agreed)) else { return };
+                match split {
                     Ok(named) => self.write_split_outputs(&named, signed, output_dir.as_deref()),
-                    Err(e) => self.notify_fmt("Couldn't split: {e}", &[("e", &e)]),
+                    Err(e) => self.notify_fmt("Couldn't split: {e}", &[("e", &e.to_string())]),
                 }
             }
             (SplitTarget::External(ext), plan) => {
@@ -717,11 +729,22 @@ impl HaloPdfApp {
                         return;
                     }
                 };
+                if agreed {
+                    temp.accept_missing_pages(id);
+                }
                 let stem = strip_pdf(&ext.name).to_string();
                 let signed = splits_signatures(&temp, id, &plan);
                 match split_session_doc(&temp, id, &stem, &plan) {
+                    Err(EditError::MissingPages(missing)) => {
+                        let missing = PagesMissing { source: Some(ext.name), ..missing };
+                        self.ask_missing_pages(&missing, Purpose::Copy, move |app, ctx, yes| {
+                            if yes {
+                                app.split_with(ctx, again, true);
+                            }
+                        });
+                    }
                     Ok(named) => self.write_split_outputs(&named, signed, output_dir.as_deref()),
-                    Err(e) => self.notify_fmt("Couldn't split: {e}", &[("e", &e)]),
+                    Err(e) => self.notify_fmt("Couldn't split: {e}", &[("e", &e.to_string())]),
                 }
             }
         }
@@ -886,7 +909,7 @@ fn splits_signatures(session: &Session, id: halopdf_engine::DocId, plan: &SplitJ
 
 /// Splits document `id` in `session` according to `plan` and returns `(filename, bytes)` pairs
 /// with sanitized, case-insensitively deduplicated names.
-fn split_session_doc(session: &Session, id: halopdf_engine::DocId, stem: &str, plan: &SplitJobPlan) -> Result<SplitOutputFiles, String> {
+fn split_session_doc(session: &Session, id: halopdf_engine::DocId, stem: &str, plan: &SplitJobPlan) -> Result<SplitOutputFiles, EditError> {
     let safe = |t: &str| t.chars().map(|c| if c.is_alphanumeric() || " -_.,()".contains(c) { c } else { '_' }).collect::<String>();
     let mut used = std::collections::HashSet::new();
     let mut dedup = |name: String| -> String {
@@ -903,7 +926,7 @@ fn split_session_doc(session: &Session, id: halopdf_engine::DocId, stem: &str, p
         SplitJobPlan::Ranges(groups) => {
             let mut out = Vec::with_capacity(groups.len());
             for (idx, pages) in groups.iter().enumerate() {
-                let bytes = session.extract(id, pages).map_err(|e| e.to_string())?;
+                let bytes = session.extract(id, pages)?;
                 let contiguous = pages.windows(2).all(|w| w[1] == w[0] + 1);
                 let name = match (pages.first(), pages.last()) {
                     (Some(&a), Some(&b)) if a == b => format!("{stem} (page {}).pdf", a + 1),
@@ -924,8 +947,7 @@ fn split_session_doc(session: &Session, id: halopdf_engine::DocId, stem: &str, p
                     (session.split(id, &SplitBy::Before(cuts)), marks)
                 }
             };
-            let parts = parts.map_err(|e| e.to_string())?;
-            Ok(parts
+            Ok(parts?
                 .into_iter()
                 .map(|(a, b, bytes)| {
                     let title = titles.iter().find(|(p, _)| *p + 1 == a).map(|(_, t)| safe(t));

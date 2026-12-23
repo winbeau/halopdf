@@ -67,10 +67,14 @@ static COLOUR: AppIcons = AppIcons::new(
     &[
         ("u1-word-pdf", include_bytes!("../../../docs/refactor/icons/conv-word-pdf.svg")),
         ("u1-pdf-img", include_bytes!("../../../docs/refactor/icons/conv-pdf-img.svg")),
-        ("u1-redact", include_bytes!("../../../docs/refactor/icons/own-redact.svg")),
-        ("u1-stamp", include_bytes!("../../../docs/refactor/icons/own-stamp.svg")),
+        ("u1-redact", include_bytes!("../../../assets/icons/own/redact.svg")),
+        ("u1-stamp", include_bytes!("../../../assets/icons/own/stamp.svg")),
     ],
 )
+.with_dark(&[
+    ("u1-redact", include_bytes!("../../../assets/icons/own/dark/redact.svg")),
+    ("u1-stamp", include_bytes!("../../../assets/icons/own/dark/stamp.svg")),
+])
 .in_colour();
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

@@ -2,6 +2,7 @@
 //! cover page, a scroll position per tab.
 
 use crate::support::AppHarness as _;
+use crate::support::off_ribbon;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{By, Queryable};
 use std::sync::{Arc, Mutex};
@@ -2217,9 +2218,9 @@ fn pages_panel_thumbnails_have_a_context_menu() {
     // The page right-clicked becomes the selection the menu acts on.
     assert_eq!(h.state().views[0].target_pages(), vec![2]);
     for item in ["Extract pages", "Split document…", "Cut", "Paste after"] {
-        h.get_by_label(item);
+        off_ribbon(&h, h.query_all_by_label(item));
     }
-    h.get_by_label("Copy").click();
+    off_ribbon(&h, h.query_all_by_label("Copy")).click();
     h.run_steps(3);
     assert_eq!(h.state().page_clipboard.as_ref().map(|c| c.pages.clone()), Some(vec![2]));
 }
