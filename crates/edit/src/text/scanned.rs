@@ -6,6 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, rewritten_contents, show_side_effects, splice, text_lines, word_lines};
 use super::regions::group_blocks;
+use super::scan_patches::{self, Patch};
 use super::{Document, EditError, Object, Op, TextLine, coincident_ops, reopen_text_object};
 use crate::Dict;
 
@@ -139,35 +140,34 @@ pub fn replace_ocr_block(doc: &mut Document, page: usize, block: usize, content:
 /// to select on its own.
 pub(crate) const PATCH_TAG: &str = "ScanText";
 
-/// Lay a picture (`rgb`, `width` × `height`) over `page`, its unit square mapped by `matrix`.
+/// Lay a picture (`rgb`, `width` × `height`) over `page`, its unit square mapped by `matrix`. It takes the
+/// place of what earlier changes laid there ([`scan_patches`]).
 pub fn lay_scan_patch(doc: &mut Document, page: usize, (width, height): (u32, u32), rgb: &[u8], matrix: [f64; 6]) -> Result<(), EditError> {
     if rgb.is_empty() || rgb.len() as u64 != u64::from(width) * u64::from(height) * 3 || !matrix.iter().all(|v| v.is_finite()) {
         return Err(EditError::Invalid("the picture of the changed text is damaged".into()));
     }
     let p = page_dict(doc, page)?;
     crate::place::check_on_top(doc, &p)?;
+    let (width, height) = (width as usize, height as usize);
+    let patch = Patch { width, height, rgb: rgb.to_vec(), matrix, space: scan_colours(doc, page, matrix), parts: vec![[0, 0, width, height]] };
+    let patch = scan_patches::take_earlier(doc, page, patch)?;
+    let p = page_dict(doc, page)?;
     let mut image = Dict::new();
     image.set(b"Type".to_vec(), Object::name("XObject"));
     image.set(b"Subtype".to_vec(), Object::name("Image"));
-    image.set(b"Width".to_vec(), Object::Int(i64::from(width)));
-    image.set(b"Height".to_vec(), Object::Int(i64::from(height)));
-    image.set(b"ColorSpace".to_vec(), scan_colours(doc, page, matrix));
+    image.set(b"Width".to_vec(), Object::Int(patch.width as i64));
+    image.set(b"Height".to_vec(), Object::Int(patch.height as i64));
+    image.set(b"ColorSpace".to_vec(), patch.space.clone());
     image.set(b"BitsPerComponent".to_vec(), Object::Int(8));
-    let image = doc.add(Object::Stream(halopdf_cos::Stream::flate(image, rgb)));
+    let image = doc.add(Object::Stream(halopdf_cos::Stream::flate(image, &patch.rgb)));
     let mut res = p.dict.get(b"Resources").map(|r| doc.resolve(r)).and_then(|r| r.as_dict().cloned()).unwrap_or_default();
     let mut all = res.get(b"XObject").map(|x| doc.resolve(x)).and_then(|x| x.as_dict().cloned()).unwrap_or_default();
     let name = (0..=all.len()).map(|k| format!("PCScan{k}")).find(|n| all.get(n.as_bytes()).is_none()).unwrap_or_else(|| "PCScan".into());
     all.set(name.as_bytes().to_vec(), Object::Ref(image));
     res.set(b"XObject".to_vec(), Object::Dict(all));
     doc.update_dict(p.obj, |d| d.set(b"Resources".to_vec(), Object::Dict(res)))?;
-    let ops = [
-        Op::new("q", vec![]),
-        Op::new("cm", matrix.iter().map(|v| halopdf_content::num(*v)).collect()),
-        Op::new("Do", vec![Object::name(&name)]),
-        Op::new("Q", vec![]),
-    ];
     let p = page_dict(doc, page)?;
-    crate::place::place_tagged(doc, &p, PATCH_TAG, halopdf_content::serialize_ops(&ops), false).map(drop)
+    crate::place::place_tagged(doc, &p, PATCH_TAG, halopdf_content::serialize_ops(&patch.ops(&name)), false).map(drop)
 }
 
 /// The colour space of the scan under a patch when it is an sRGB profile, which the patch's

@@ -13,5 +13,6 @@ mod letters_stay;
 mod printer_marks_accented_label;
 mod printer_marks_bleed_reach;
 mod printer_marks_boxes;
+mod scan_patches;
 mod stand_ins;
 mod title_edits;

@@ -44,6 +44,7 @@ pub mod forms;
 mod interp;
 mod lines;
 mod rewrite;
+mod scan_patches;
 mod scanned;
 
 #[cfg(test)]

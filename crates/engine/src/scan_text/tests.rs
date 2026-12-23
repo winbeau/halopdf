@@ -494,3 +494,89 @@ fn a_word_whose_letter_is_numbered_like_a_space_keeps_its_box() {
         (0..blocks.len()).filter_map(|b| halopdf_edit::text::ocr_words(&cos, 0, b).unwrap()).flatten().flatten().find(|w| w.text == "oz").unwrap();
     assert!((found.rect[0] - 90.0).abs() < 1.0 && (found.rect[2] - 150.0).abs() < 1.0, "{found:?}");
 }
+
+/// The pictures laid over the scan, and the streams the page is made of.
+fn patches(s: &Session, id: DocId) -> (usize, usize) {
+    let doc = halopdf_cos::Document::open(s.save_bytes(id).unwrap()).unwrap();
+    let page = halopdf_model::pages(&doc).swap_remove(0);
+    let resources = page.dict.get(b"Resources").and_then(|r| doc.dict(r)).unwrap();
+    let images = resources.get(b"XObject").and_then(|x| doc.dict(x)).unwrap();
+    let streams = page.dict.get(b"Contents").map(|c| doc.resolve(c).as_array().map_or(1, Vec::len)).unwrap();
+    (images.iter().filter(|(name, _)| name.starts_with(b"PCScan")).count(), streams)
+}
+
+/// What the page has to show after `text` with `from` changed `to`: as it is now, but for the picture
+/// that is laid over it.
+fn foretold(s: &Session, id: DocId, from: &str, to: &str) -> Vec<u8> {
+    let blocks = s.get(id).unwrap().text_blocks(0);
+    let block = blocks.iter().position(|b| b.text.contains(from)).unwrap();
+    let read = s.get(id).unwrap().scan_text_job(0, block).unwrap()(&mut |_| {}).unwrap();
+    let patch = read.compose(&blocks[block].editor_text.replace(from, to)).unwrap().patch;
+    let scale = SIZE.0 as f64 / f64::from(s.get(id).unwrap().info.pages[0].width);
+    let [x, y] = [patch.matrix[4] * scale, SIZE.1 as f64 - (patch.matrix[5] + patch.matrix[3]) * scale].map(|v| v.round() as usize);
+    let mut page = shown(s, id);
+    for (row, pixels) in patch.rgb.chunks_exact(patch.width as usize * 3).enumerate() {
+        for (column, rgb) in pixels.as_chunks::<3>().0.iter().enumerate() {
+            let at = ((y + row) * SIZE.0 + x + column) * 4;
+            page[at..at + 3].copy_from_slice(rgb);
+        }
+    }
+    page
+}
+
+fn most_apart(a: &[u8], b: &[u8]) -> u8 {
+    assert_eq!(a.len(), b.len());
+    a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap()
+}
+
+/// Words of a scan changed again and again, longer and shorter: one picture lies over them, however
+/// often, and what it isn't laid over stays as it was. Undo and redo go through every state.
+#[test]
+fn changing_scanned_words_again_replaces_the_picture_of_the_last_change() {
+    let (mut s, id, before) = scan(BEFORE);
+    let words = ["notes", "minutes", "a", "programming notes", "gypsum", "notes", "minutes of the group", "notes"];
+    let (mut states, mut sizes) = (vec![before], Vec::new());
+    let mut streams = 0;
+    for pair in words.windows(2) {
+        let expected = foretold(&s, id, pair[0], pair[1]);
+        retype(&mut s, id, pair[0], pair[1]);
+        let now = shown(&s, id);
+        assert!(most_apart(&now, &expected) <= 1, "{pair:?}: {} off", most_apart(&now, &expected));
+        let (pictures, all) = patches(&s, id);
+        assert_eq!(pictures, 1, "{pair:?}");
+        streams = if sizes.is_empty() { all } else { streams };
+        assert_eq!(all, streams, "{pair:?}: no more streams than after the first change");
+        sizes.push(s.save_bytes(id).unwrap().len());
+        states.push(now);
+    }
+    assert!(sizes.iter().all(|size| *size < sizes[0] + sizes[0] / 2), "{sizes:?}");
+    for state in states.iter().rev().skip(1) {
+        s.undo(id).unwrap();
+        assert!(shown(&s, id) == *state, "undone");
+    }
+    for state in &states[1..] {
+        s.redo(id).unwrap();
+        assert!(shown(&s, id) == *state, "done again");
+    }
+
+    // The same in a file that was saved and opened again.
+    let mut again = Session::new();
+    let id = again.open("again.pdf", None, s.save_bytes(id).unwrap(), None).unwrap();
+    let expected = foretold(&again, id, "notes", "minutes");
+    retype(&mut again, id, "notes", "minutes");
+    assert!(most_apart(&shown(&again, id), &expected) <= 1);
+    assert_eq!(patches(&again, id).0, 1);
+}
+
+/// Something drawn over the page after a change isn't covered by the picture of that change when it is
+/// changed again.
+#[test]
+fn what_is_drawn_over_a_changed_scan_stays_on_top() {
+    let (mut s, id, _) = scan(BEFORE);
+    retype(&mut s, id, "notes", "minutes of the group");
+    let settings = halopdf_edit::Watermark { text: "DRAFT".into(), opacity: 1.0, behind: false, ..Default::default() };
+    s.apply(id, Edit::AddWatermark { pages: vec![0], settings, replace: false, file: None }).unwrap();
+    let expected = foretold(&s, id, "minutes of the group", "a");
+    retype(&mut s, id, "minutes of the group", "a");
+    assert!(most_apart(&shown(&s, id), &expected) <= 1, "{}", most_apart(&shown(&s, id), &expected));
+}
