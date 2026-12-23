@@ -230,14 +230,23 @@ fn options(h: &App) -> Vec<(String, egui::Rect)> {
     h.query_all_by_role(Role::TreeItem).filter_map(|n| Some((n.accesskit_node().label()?, n.rect()))).collect()
 }
 
-/// What of the document a preview has to leave alone.
-fn state(h: &App) -> (usize, u64, bool, String) {
+/// What a preview has to leave alone: the document, and the text being typed.
+fn state(h: &App) -> (usize, u64, bool, String, Option<String>) {
     let doc = &h.state().session.docs()[0];
-    (doc.undo_depth(), doc.edit_generation(), doc.dirty, all_text(h))
+    let typed = h.state().views[0].session.line_editor.as_ref().map(|ed| ed.text.clone());
+    (doc.undo_depth(), doc.edit_generation(), doc.dirty, all_text(h), typed)
 }
 
-/// The font list shows on the page what it is on, by pointer and by arrow, and takes it back with Escape. The document knows
-/// nothing of it until a font is picked, which is one step and puts the family above the others the next time.
+fn type_in(h: &mut App, text: &str) {
+    for letter in text.chars() {
+        h.event(egui::Event::Text(letter.into()));
+        h.run_steps(3);
+    }
+}
+
+/// The font list, opened by its arrow, filters by what is typed, which goes nowhere else. It shows on the page what it is on,
+/// by pointer and by arrow key, and takes it back with Escape. The document knows nothing of it until a font is picked, which
+/// is one step and puts the family above the others the next time.
 #[test]
 fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     let mut h = harness();
@@ -248,22 +257,19 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
         return;
     }
     let previewed = |h: &App| h.state().views[0].font_previewed();
+    let names = |h: &App| options(h).into_iter().map(|(name, _)| name).collect::<Vec<_>>();
     assert!(!previewed(&h));
-    let all: Vec<String> = options(&h).into_iter().map(|(name, _)| name).collect();
-    // Past the page's own fonts and the standard ones.
-    let families = ["Arial", "Georgia", "Verdana", "DejaVu Sans", "Liberation Sans"];
-    for letter in ["A", "r"] {
-        h.event(egui::Event::Text(letter.into()));
-        h.run_steps(3);
-    }
-    let found = options(&h)
-        .into_iter()
-        .find(|(name, _)| name.starts_with("Ar"))
-        .or_else(|| options(&h).into_iter().find(|(name, _)| families.contains(&name.as_str())));
-    let Some((family, rect)) = found else {
-        eprintln!("skipping: none of the fonts looked for is installed here: {all:?}");
+    // Typed right after the arrow was pressed. A Mac has these families.
+    let (typed, family) = ("Georg", "Georgia");
+    type_in(&mut h, typed);
+    assert_eq!(state(&h), before, "what is typed filters the list, and is not typed in the text");
+    let Some((_, rect)) = options(&h).into_iter().find(|(name, _)| name == family) else {
+        assert!(!cfg!(target_os = "macos"), "{:?}", names(&h));
+        eprintln!("skipping: {family} is not installed here");
         return;
     };
+    assert!(names(&h).iter().all(|name| name.contains("Georg")), "the others are gone: {:?}", names(&h));
+
     h.hover_at(rect.center());
     wait_until(&mut h, "the preview", |app| app.views[0].font_previewed());
     assert_eq!(state(&h), before, "nothing is changed, and nothing is to be saved or undone");
@@ -273,32 +279,53 @@ fn the_font_list_previews_on_the_page_and_a_pick_is_one_step() {
     assert!(!previewed(&h), "Escape shows the page as it is");
     assert_eq!(state(&h), before);
 
-    // By the keys, and picked with Enter.
-    if h.query_all_by_role(Role::TreeItem).next().is_none() {
+    // By the keys alone from here on, and picked with Enter.
+    if options(&h).is_empty() {
         assert!(open_fonts(&mut h));
+        h.hover_at(egui::pos2(1500.0, 900.0));
     }
-    for letter in family.chars() {
-        h.event(egui::Event::Text(letter.into()));
-        h.run_steps(2);
-    }
+    key(&mut h, CMD, Key::A);
+    type_in(&mut h, typed);
     key(&mut h, Modifiers::NONE, Key::ArrowDown);
     wait_until(&mut h, "the preview by key", |app| app.views[0].font_previewed());
     assert_eq!(state(&h), before);
     key(&mut h, Modifiers::NONE, Key::Enter);
     h.run_steps(6);
     let after = state(&h);
-    assert_eq!((after.0, &after.3), (before.0 + 1, &before.3), "one step, the same text");
-    assert_ne!(font(&h).as_deref(), Some("Helvetica"));
+    assert_eq!((after.0, &after.3, &after.4), (before.0 + 1, &before.3, &before.4), "one step, the same text");
+    assert!(font(&h).is_some_and(|name| name.starts_with(family)), "{:?}", font(&h));
+    assert_eq!(selected(&h), "words", "and the letters are still selected");
     wait_until(&mut h, "the page itself", |app| !app.views[0].font_previewed());
-    let recent = h.state().settings_snapshot().recent.recent_fonts.unwrap();
-    assert_eq!(recent.len(), 1);
+    assert_eq!(h.state().settings_snapshot().recent.recent_fonts.unwrap(), [family]);
+
+    // Above the others now.
     assert!(open_fonts(&mut h));
-    let first = options(&h).remove(0);
-    assert!(h.query_by_label("Recently Used Fonts").is_some(), "{first:?}");
-    assert!(first.0.starts_with(&recent[0]) || recent[0].starts_with(&first.0), "{first:?} is {recent:?}");
+    assert!(h.query_by_label("Recently Used Fonts").is_some());
+    assert_eq!(options(&h)[0].0, family);
+    key(&mut h, Modifiers::NONE, Key::Escape);
     h.execute("edit.undo");
     h.run_steps(4);
-    assert_eq!(state(&h).0, before.0);
+    assert_eq!((state(&h).0, &state(&h).3), (before.0, &before.3));
+}
+
+/// A family with a Chinese name is found by that and by its English one, whatever the interface speaks.
+#[test]
+fn a_chinese_family_is_found_by_both_its_names() {
+    let mut h = harness();
+    open_and_select(&mut h, PLAIN_AT, "words");
+    if !open_fonts(&mut h) {
+        eprintln!("skipping: no fonts are installed here");
+        return;
+    }
+    let mut found = Vec::new();
+    for typed in ["Songti", "宋体"] {
+        key(&mut h, CMD, Key::A);
+        type_in(&mut h, typed);
+        found.push(options(&h).into_iter().map(|(name, _)| name).collect::<Vec<_>>());
+    }
+    if cfg!(target_os = "macos") {
+        assert!(!found[0].is_empty() && found[1].iter().any(|name| found[0].contains(name)), "{found:?}");
+    }
 }
 
 /// Eight families are kept, the last one first, through a restart.

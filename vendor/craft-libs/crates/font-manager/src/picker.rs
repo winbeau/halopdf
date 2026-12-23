@@ -623,8 +623,9 @@ pub struct FontPicker<'a> {
     /// that it is mixed.
     #[prop(flag)]
     blank_mixed: bool,
-    /// Draws the name of each family in its own face, in place of a sample beside it, and lists the recent families above
-    /// everything else, as Word's font box does.
+    /// Draws the name of each family in its own face, in place of a sample beside it, lists the recent families above
+    /// everything else, and takes the keyboard with a press on the arrow, so that typing filters the list whatever had it
+    /// before, as Word's font box does.
     #[prop(flag)]
     names_in_face: bool,
     host_picked: Option<String>,
@@ -821,8 +822,9 @@ impl Component for FontPicker<'_> {
             cx.part(WARNING, *at).tooltip(note);
         }
         if let Some(at) = placed.trailing.last() {
+            let focus = if self.names_in_face { Sense::TAKE_FOCUS } else { Sense::KEEP_FOCUS };
             cx.part(CHEVRON, *at)
-                .sense(Sense::CLICK | Sense::KEEP_FOCUS)
+                .sense(Sense::CLICK | focus)
                 .priority(HitPriority::new(HitLevel::Handle, 0))
                 .pointer_only("Alt+Down opens the list")
                 .toggles(POPUP);
