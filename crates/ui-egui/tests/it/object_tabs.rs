@@ -78,7 +78,8 @@ fn with_picture() -> App {
     let png = export::encode_png(40, 20, &rgba).unwrap();
     let mut s = Session::new();
     let id = s.open("report.pdf", None, numbered_pages(2).into(), None).unwrap();
-    s.apply(id, Edit::AddImage { page: 0, rect: [60.0, 100.0, 140.0, 140.0], name: "picture.png".into(), bytes: std::sync::Arc::new(png) }).unwrap();
+    s.apply(id, Edit::AddImage { page: 0, rect: Some([60.0, 100.0, 140.0, 140.0]), name: "picture.png".into(), bytes: std::sync::Arc::new(png) })
+        .unwrap();
     harness(s.save_bytes(id).unwrap().to_vec())
 }
 

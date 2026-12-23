@@ -4380,10 +4380,11 @@ fn editing_existing_text_in_place() {
 /// paragraph editor and retypes it as "Chapter One", leaving the editor open.
 fn edit_tab_with_an_open_paragraph(h: &mut Harness<'static, HaloPdfApp>) {
     use halopdf_ui_egui::{Mode, QuickTool};
-    // The ribbon's Edit tab only shows its tools; its Format button enters the Edit workspace.
-    support::ribbon_tab(h, "Edit").click();
+    // The Edit workspace, as for a person who has chosen it in the preferences; Home's button takes the tool.
+    h.set_option("mode", "edit").unwrap();
+    support::ribbon_tab(h, "Home").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::Button, "Format").click();
+    h.get_by_role_and_label(Role::Button, "Edit text").click();
     h.run_steps(3);
     assert_eq!((h.state().mode, h.state().quick_tool), (Mode::Edit, QuickTool::EditText));
     open_the_first_line(h);

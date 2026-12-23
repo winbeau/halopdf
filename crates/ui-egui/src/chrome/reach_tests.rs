@@ -42,6 +42,11 @@ pub(super) fn keep_ribbon(ctx: &egui::Context, tab: RibbonTabId, controls: Optio
     ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(ribbon(tab)).extend(targets));
 }
 
+/// Adds the rows a button of the ribbon has in its menu, which are only shown, and recorded, while it is open.
+pub(super) fn keep_menu(ctx: &egui::Context, commands: impl Iterator<Item = String>) {
+    ctx.data_mut(|data| data.get_temp_mut_or_default::<BTreeSet<String>>(egui::Id::unique("test.ribbon.menus")).extend(commands));
+}
+
 impl eframe::App for Watched {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.0.raw_input_hook(ctx, raw);
@@ -107,6 +112,9 @@ fn reachable() -> BTreeSet<(String, String)> {
         assert!(shown.len() > 3, "the {name} tab is recorded: {shown:?}");
         add(&format!("ribbon {name}"), shown.into_iter().collect());
     }
+    let menus = h.ctx.data(|data| data.get_temp::<BTreeSet<String>>(egui::Id::unique("test.ribbon.menus"))).unwrap_or_default();
+    assert!(menus.len() > 10, "the menus of the ribbon's buttons: {menus:?}");
+    found.extend(menus.into_iter().map(|target| (target, "ribbon menus".to_owned())));
     found
 }
 

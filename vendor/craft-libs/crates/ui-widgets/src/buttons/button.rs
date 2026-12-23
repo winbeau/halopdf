@@ -236,7 +236,8 @@ impl<'a> Button<'a> {
             loading: self.loading,
             mnemonic: None,
             align: self.align,
-            beside: false,
+            // Over its label, a menu's arrow stands by the icon, as a split button's does.
+            beside: true,
         }
     }
 }

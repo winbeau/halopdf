@@ -50,56 +50,79 @@
 绘图	矩形	rectangle_landscape
 绘图	椭圆	oval
 绘图	多边形	pentagon
+绘图	连接线	data_line
+绘图	云形	cloud
 绘图	测量	ruler
+绘图	图面比例	scale_fit
+绘图	测量选项	options
 布局	整理页面	grid
 布局	向左旋转	arrow_rotate_counterclockwise
 布局	向右旋转	arrow_rotate_clockwise
 布局	裁剪	crop
-布局	页面大小	document_landscape
-布局	页面边界	document_margins
+布局	大小与边界	document_margins
+布局	页面属性	document_landscape
 布局	提取	document_arrow_up
 布局	替换页面	document_sync
 布局	删除页面	delete
 布局	复制页面	document_copy
+布局	反向	arrow_sort
 布局	合并	merge
 布局	拆分	split_vertical
 表单与签名	文本字段	text_field
 表单与签名	复选框	checkbox_checked
 表单与签名	单选按钮	radio_button
 表单与签名	下拉列表	-
-表单与签名	按钮字段	button
+表单与签名	更多字段	button
 表单与签名	自动识别	scan_dash
-表单与签名	填写	form
+表单与签名	准备表单	form
+表单与签名	填写文字	textbox
 表单与签名	对勾	checkmark
 表单与签名	叉号	dismiss
-表单与签名	证书	certificate
+表单与签名	圆点	circle_small
+表单与签名	数字签名	certificate
+表单与签名	认证	ribbon_star
 表单与签名	验证	shield_checkmark
-表单与签名	时间戳	clock
+表单与签名	签名面板	panel_right
 审阅	新建批注	comment_add
 审阅	上一条	comment_arrow_left
 审阅	下一条	comment_arrow_right
 审阅	批注面板	comment_multiple
-审阅	便签	note
+审阅	标记文字	highlight
+审阅	固定工具	pin
+审阅	导入导出	document_arrow_up
 审阅	比较	document_split_hint
 审阅	涂黑	-
 审阅	应用涂黑	checkmark_circle
+审阅	查找并涂黑	document_search
 审阅	清理隐藏信息	broom
 审阅	密码	lock_closed
 审阅	权限	shield_lock
 审阅	辅助功能检查	accessibility_checkmark
 审阅	字数	text_word_count
-转换	由文件创建	document_add
-转换	由图片创建	image_add
-转换	由剪贴板创建	clipboard
-转换	由扫描创建	scan
-转换	导出 Word	document_text
-转换	导出演示文稿	slide_text
-转换	导出图片	document_image
-转换	导出网页	code
-转换	导出文本	text_description
+转换	由 Word、Excel、PPT、图片、剪贴板创建	- (conv-word-pdf 等)
+转换	导出 Word、PPT、图片、网页、文本、RTF、PDF/A	- (conv-pdf-word 等)
 转换	识别文字	scan_text
-转换	压缩	arrow_minimize
-转换	PDF/A	archive
+转换	压缩	- (conv-compress-pdf)
+转换	增强扫描件	sparkle
+转换	优化	settings
+对象	替换图片	image_arrow_forward
+对象	取消组合	group_dismiss
+对象	水平翻转	flip_horizontal
+对象	垂直翻转	flip_vertical
+对象	置于顶层	position_to_front
+对象	置于底层	position_to_back
+对象	上移一层	position_forward
+对象	下移一层	position_backward
+对象	其他颜色	color
+对象	线条粗细	line_thickness
+对象	不透明度	transparency_square
+对象	编辑文字	comment_text
+对象	回复	arrow_reply
+对象	属性	options
+对象	复制成网格	table_simple
+对象	对齐	align_left
+对象	分布	align_space_evenly_horizontal
+对象	相同大小	square_multiple
 视图	单页	document_one_page
 视图	双页	document_one_page_multiple
 视图	连续滚动	dual_screen_vertical_scroll
@@ -134,7 +157,7 @@
 窗口与窗格	在访达中显示	folder_arrow_right
 窗口与窗格	自定义	options
 
-# Every icon name the code uses today -> its replacement; "own:" is a file in assets/icons/own, or for "conv-" in docs/refactor/icons
+# Every icon name the code uses today -> its replacement; "own:" is a file in assets/icons/own
 a-large-small	text_font_size
 accessibility	accessibility
 arrow-up-right	arrow_up_right

@@ -39,12 +39,12 @@ fn quick_toolbar<'h>(h: &'h Harness<'static, HaloPdfApp>) -> Option<egui_kittest
     h.query_by_role_and_label(egui::accesskit::Role::Toolbar, "Toolbar")
 }
 
-/// Enters the Edit workspace as the ribbon offers it now: the Edit tab's Format button opens the Edit panel and turns
-/// on Edit text & images. The mode bar's Edit tab, which did that on its own click, is gone.
+/// Opens the Edit panel and turns on Edit text & images as the ribbon offers it now: with Home's Edit text button. The
+/// mode bar's Edit tab, which did that on its own click, is gone.
 fn enter_edit_workspace(h: &mut Harness<'static, HaloPdfApp>) {
-    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Edit").click();
+    support::ribbon_tab(h, "Home").click();
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::Button, "Format").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Edit text").click();
     h.run_steps(3);
 }
 
@@ -2210,14 +2210,18 @@ fn pinned_tabs_cannot_be_closed_with_middle_click() {
     assert!(h.state().views[0].pinned);
 }
 
-/// The Edit tab turns on Edit text & images at once, as Acrobat does, so every paragraph and image
-/// is boxed and editable with one click; another tab puts the tool down again.
+/// The Edit workspace turns on Edit text & images at once, as Acrobat does, so every paragraph and image
+/// is boxed and editable with one click; another workspace puts the tool down again.
 #[test]
 fn the_edit_tab_turns_on_edit_text_and_images() {
     use halopdf_ui_egui::{Mode, QuickTool};
     let mut h = harness(|app| app.open_bytes(&egui::Context::default(), "fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
     assert_eq!(h.state().quick_tool, QuickTool::Select);
-    enter_edit_workspace(&mut h);
+    // The preferences' Edit workspace, which the next document opens in.
+    h.set_option("default-mode", "edit").unwrap();
+    let ctx = h.ctx.clone();
+    h.state_mut().open_bytes(&ctx, "second.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    h.run_steps(3);
     assert_eq!(h.state().mode, Mode::Edit);
     assert_eq!(h.state().quick_tool, QuickTool::EditText);
     // The mode bar's All tools tab is gone; its command is what the Edit panel's header and the Home screen run.

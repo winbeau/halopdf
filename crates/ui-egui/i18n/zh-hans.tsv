@@ -230,3 +230,41 @@ ribbon tab	Review	审阅
 	Copy into Grid	复制成网格
 	Copy into Grid…	复制成网格…
 	Same size	相同大小
+
+# Redaction: blacking out, not the ciphertext the shared words say.
+	A signature that is part of a page's content, like a scanned page, is not a field or an annotation, so it can't be removed on its own, and PdfCraft doesn't erase parts of a page to hide it. To take it out, redact that area (Redact), or delete the picture with Edit PDF when the signature is an image of its own.	属于页面内容一部分的签名（例如扫描页面上的签名）既不是字段也不是注释，因此无法单独移除，PdfCraft 也不会为隐藏它而擦除页面的某些部分。要去掉它，请对该区域进行涂黑处理（涂黑），如果签名是一张独立的图像，也可以用“编辑 PDF”删除该图像。
+	Add redaction mark	添加涂黑标记
+	Applied 1 redaction mark. Save to remove the content from the file.	已应用 1 个涂黑标记。保存以从文件中删除内容。
+	Applied {n} redaction marks. Save to remove the content from the file.	已应用 {n} 个涂黑标记。保存以从文件中删除内容。
+	Apply redactions	应用涂黑
+	Apply redactions…	应用涂黑…
+	Auto-size text to fit redaction region	自动调整文本大小以适应涂黑区域
+	Clear redaction marks	清除涂黑标记
+	Find text and redact	查找文本并涂黑
+	Find text and redact…	查找文本并涂黑…
+	I understand that the redacted content is removed for good	我了解被涂黑的内容将被永久删除
+	Marks do not remove content. Select Redact all, then save.	标记不会删除内容。请选择“全部涂黑”，然后保存。
+	Redact	涂黑
+	Redact a PDF	涂黑 PDF
+	Redact all	全部涂黑
+	Redact Image	涂黑图像
+	Redact pages	涂黑页面
+	Redact pages…	涂黑页面…
+	Redact text and images	涂黑文本和图像
+	Redacted area fill colour:	涂黑区域填充颜色：
+	Redaction checklist	涂黑清单
+	Redaction code:	涂黑代码：
+	Redaction properties…	涂黑属性…
+	Redaction Tool Properties	涂黑工具属性
+	Remove redaction marks	移除涂黑标记
+	Review the marks before applying redactions.	应用涂黑前请检查标记。
+	The redaction does not fit page {page}; no pages were marked.	涂黑标记不适合第 {page} 页；未标记任何页面。
+	The selected redaction is unavailable or invalid.	所选涂黑标记不可用或无效。
+	There are no redaction marks (mark text, areas or pages first)	没有涂黑标记（请先标记文本、区域或页面）
+	There are no redaction marks to apply	没有可应用的涂黑标记
+	there are no redaction marks to apply	没有可应用的涂黑标记
+	This cannot be undone: applying redactions clears the undo history.	此操作无法撤销：应用涂黑标记会清除撤销历史。
+	Words or phrases to redact	要涂黑的单词或短语
+	You are about to apply 1 redaction mark. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 1 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
+	You are about to apply {n} redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 {n} 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
+	{n} match(es) marked for redaction.	已标记 {n} 处匹配，等待涂黑。

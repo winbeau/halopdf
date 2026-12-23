@@ -26,20 +26,13 @@ enum Row {
 pub(super) struct Choice {
     row: Row,
     label: Option<Cow<'static, str>>,
-    enabled: bool,
     /// Whether it is the one in use, for a row that is one of several values.
     chosen: Option<bool>,
 }
 
 impl Choice {
     fn new(row: Row, label: Option<Cow<'static, str>>) -> Self {
-        Choice { row, label, enabled: true, chosen: None }
-    }
-
-    /// Off unless `enabled`; for a row that runs no command, whose state is not the framework's to know.
-    pub(super) fn enabled(mut self, enabled: bool) -> Self {
-        self.enabled = enabled;
-        self
+        Choice { row, label, chosen: None }
     }
 
     /// One value of several, with a dot when it is the one in use.
@@ -152,6 +145,11 @@ impl Item {
     fn show(&self, ui: &mut Ui, arrangement: Arrangement) -> Option<RibbonAction> {
         let icon = IconId::new(if arrangement == Arrangement::Stacked { self.large_icon } else { self.icon });
         let tip = || TooltipSpec::new(self.full.unwrap_or(self.label));
+        #[cfg(test)]
+        if let Does::Split(_, choices) | Does::Menu(choices, _) = &self.does {
+            let commands = choices.iter().filter_map(|choice| if let Row::Run(command) = &choice.row { Some(command.key()) } else { None });
+            crate::chrome::reach_tests::keep_menu(ui.ctx(), commands);
+        }
         let mut done = None;
         match &self.does {
             Does::Act(action, enabled) => {
@@ -204,7 +202,7 @@ fn rows(ui: &mut Ui, choices: &[Choice]) -> Option<RibbonAction> {
                 MenuItem::command(command.clone()).label(label).show(ui);
             }
             Row::Act(action) => {
-                let mut item = MenuItem::new(choice.label.clone().unwrap_or_default().into_owned()).enabled(choice.enabled);
+                let mut item = MenuItem::new(choice.label.clone().unwrap_or_default().into_owned());
                 if let Some(chosen) = choice.chosen {
                     item = item.radio_mark(chosen);
                 }

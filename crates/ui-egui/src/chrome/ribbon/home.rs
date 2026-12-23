@@ -8,7 +8,7 @@ use craft::ui::contract::{Gap, MemoProps, Outbox, Pad, PadEdges, Props as _, Sho
 use craft::ui::layout_components::Row;
 use craft::ui::primitives::{ContentPainterCx, DocRun, DocText, PaintShape};
 use craft::ui::style::DataColor;
-use egui::{Color32, Rect, Ui, vec2};
+use egui::{Color32, Rect, vec2};
 use halopdf_engine::StampKind;
 
 use super::items::{Item, choice, large, small};

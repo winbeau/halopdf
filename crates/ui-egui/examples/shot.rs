@@ -4,7 +4,8 @@
 //! cargo run -p halopdf-ui-egui --example shot -- out.png [file.pdf] [--size 1440x900] [--scale 2] [--page 3 --panel pages …]
 //! ```
 //! `--run <command>` runs a command after the options (`--run print.dialog`), and `--open <name>` then presses the button of
-//! that accessible name, to show the menu it opens. `--width N` downscales the image to N pixels wide (README screenshots). Any other
+//! that accessible name, to show the menu it opens. Before that `--click <x>,<y>` clicks the first page there (points from
+//! its top left), to select what is on it, and `--tab <name>` a tab of the ribbon. `--width N` downscales the image to N pixels wide (README screenshots). Any other
 //! `--key value` pair is passed to `HaloPdfApp::set_option`
 //! (the same verbs as the desktop app's command-line flags and the future control channel).
 //! `--ocr-verify on` ignores any file and instead builds a synthetic scanned page, recognizes
@@ -75,6 +76,9 @@ fn main() -> Result<(), String> {
     let mut runs: Vec<String> = Vec::new();
     // `--open <name>`: the button pressed before the picture is taken.
     let mut open: Option<String> = None;
+    // `--click <x>,<y>`: a place of the first page that is clicked, and `--tab <name>`: the tab then brought to the front.
+    let mut click: Option<egui::Vec2> = None;
+    let mut tab: Option<String> = None;
     // `--recent <path>`: a file on Home's Recent list (repeatable; it need not exist).
     let mut recent: Vec<String> = Vec::new();
     while let Some(a) = args.next() {
@@ -89,6 +93,12 @@ fn main() -> Result<(), String> {
             Some("ocr-verify") => ocr_verify = args.next().is_some_and(|v| v == "on"),
             Some("run") => runs.push(args.next().unwrap_or_default()),
             Some("open") => open = args.next(),
+            Some("tab") => tab = args.next(),
+            Some("click") => {
+                let v = args.next().unwrap_or_default();
+                let (x, y) = v.split_once(',').ok_or("--click x,y")?;
+                click = Some(egui::vec2(x.parse().map_err(|_| "bad x")?, y.parse().map_err(|_| "bad y")?));
+            }
             Some("recent") => recent.push(args.next().unwrap_or_default()),
             Some(k) => opts.push((k.to_string(), args.next().unwrap_or_default())),
             None => files.push(a),
@@ -137,15 +147,35 @@ fn main() -> Result<(), String> {
             eprintln!("shot: --run {command}: the command did not run");
         }
     }
-    while start.elapsed() < Duration::from_secs(20) {
-        harness.run_steps(2);
-        if !harness.state().render_pending() {
-            harness.run_steps(3);
+    let settle = |harness: &mut Harness<'static, HaloPdfApp>| {
+        while start.elapsed() < Duration::from_secs(20) {
+            harness.run_steps(2);
             if !harness.state().render_pending() {
-                break;
+                harness.run_steps(3);
+                if !harness.state().render_pending() {
+                    break;
+                }
             }
+            std::thread::sleep(Duration::from_millis(30));
         }
-        std::thread::sleep(Duration::from_millis(30));
+    };
+    settle(&mut harness);
+    if let Some(at) = click {
+        let app = harness.state();
+        let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).ok_or("--click: no page")?.width;
+        let page = app.views.first().and_then(|view| view.page_screen_rect(0)).ok_or("--click: the first page isn't on screen")?;
+        let pos = page.min + at * (page.width() / width);
+        harness.hover_at(pos);
+        harness.run_steps(2);
+        for pressed in [true, false] {
+            harness.event(egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() });
+            harness.run_steps(2);
+        }
+        settle(&mut harness);
+    }
+    if let Some(name) = &tab {
+        harness.query_all_by_role_and_label(Role::Tab, name).next().ok_or_else(|| format!("--tab {name}: no such tab"))?.click();
+        settle(&mut harness);
     }
     if let Some(name) = &open {
         harness.query_by_role_and_label(Role::Button, name).ok_or_else(|| format!("--open {name}: no such button"))?.click();

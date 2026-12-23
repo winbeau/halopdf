@@ -285,7 +285,7 @@ impl OfficePickKind {
 
 /// Actions of the ribbon's own buttons that need `&mut HaloPdfApp`, which run after `Ribbon::show_kept`.
 #[derive(Clone, MemoProps)]
-pub(super) enum RibbonAction {
+enum RibbonAction {
     /// A pick of the Home tab's font or paragraph controls.
     Format(crate::format_text_ui::ribbon::Pick),
     /// Ready-made markup taken in hand.
