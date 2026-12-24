@@ -31,13 +31,35 @@ prevents a second copy underneath. The frame shows the live extent as text grows
 Typing changes only the letters typed (`crates/edit/src/text_regions/in_place.rs`): the others keep
 their font, codes, kerning and word gaps, upright or turned. What follows on the row moves by the
 difference. A row that gets too long narrows its word gaps, those after the change first; a row whose
-neighbours end unevenly may stick out by one letter size; else its last words go to a row of their
-own, and the rows below move down as they are. A row that gets shorter in a justified paragraph ends
-earlier rather than being spread again. Where that can't be done (another number of rows, right-to-left
-or contextual scripts, a background painted between the rows), the
-paragraph is laid out again: rows an edit doesn't reach keep their original operators, and the others
-are set from their characters, without the original kerning. So they are, too, when formatting a
-selection or the whole paragraph, or changing its width or position.
+neighbours end unevenly may stick out a little, as far as the next row's first word still wouldn't have
+fitted on it; else its last words go on in the next row, and so on down the paragraph
+(`crates/edit/src/text_regions/in_place/flow.rs`), with a new row at its end when it needs one. A row
+that ends more than two letter sizes short of the column takes words of the next ones. A smaller hole
+stays, so that a small change moves nothing else. Words keep their glyphs as they move; a hyphen that
+only parted a word at the end of a row goes when the word is whole again. Changed rows of a justified
+paragraph are stretched to its edge again, and those of a centred one keep its middle. Where that can't
+be done (another number of rows, right-to-left or contextual scripts, a background painted between the
+rows), the paragraph is laid out again: rows an edit doesn't reach keep their original operators, and the
+others are set from their characters, without the original kerning. So they are, too, when formatting a
+selection or the whole paragraph, or changing its width or position. A paragraph begun with Return is set
+in as the one it was typed in.
+
+A row that stands by itself (a cell, a heading, an entry of a list) grows from where it is held: a number
+at the right edge of its column, a heading over its middle, other text at its left
+(`crates/edit/src/text_regions/cells.rs`). The rules of a table around it tell that, and the rows above and
+below it. In a cell, or beside other text, it is made narrower, by up to 30 %, before it goes on in a row
+of its own.
+
+What is typed is drawn as the page will have it (`Document::text_draft`): the draft is applied to a copy of
+the document, the paragraph alone is drawn from that over the page without it, and the caret stands where
+its letters are. Where that takes more than a quarter of a second, for turned and right-to-left text, and
+while letters are typed in another font file, the editor lays the text out itself, as before.
+
+When a paragraph that got longer runs over what is below it, the note about that offers to move what is
+below down (`crates/edit/src/text/room.rs`): text, pictures, rules, clips and links under the paragraph,
+but not the footer, in one step with the edit. It is refused, with the reason, on turned pages, where
+something reaches across the place (a frame, a table), where a column beside it would be torn, and where
+the page has no room at its end.
 
 Letters that change width, by their size, font or weight, change where the rows end. From the first
 row that changes, the words are shared out over the rows again (`crates/edit/src/text_regions/reflow.rs`):

@@ -7,16 +7,22 @@ use crate::{DocId, Session};
 /// A one-page document with `content` and two fonts: `F1` Helvetica, `F2` Helvetica-Bold, and
 /// `F3` a subset of a face no computer has, with glyphs for `a` and `b` only.
 fn pdf(content: &str) -> Vec<u8> {
-    let objs: Vec<String> = vec![
+    pdf_in("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>", Vec::new(), content)
+}
+
+/// [`pdf`] with `first` for `F1`, which has the objects `more` from number 8 on.
+fn pdf_in(first: &str, more: Vec<String>, content: &str) -> Vec<u8> {
+    let mut objs: Vec<String> = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".into(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(),
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> >>".into(),
         format!("<< /Length {} >>\nstream\n{content}\nendstream", content.len()),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>".into(),
+        first.into(),
         "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>".into(),
         "<< /Type /Font /Subtype /TrueType /BaseFont /ABCDEF+NoSuchFace /FirstChar 97 /LastChar 99 /Widths [500 520 0] /Encoding /WinAnsiEncoding >>"
             .into(),
     ];
+    objs.extend(more);
     let mut out = b"%PDF-1.7\n".to_vec();
     let mut offsets = Vec::new();
     for (i, o) in objs.iter().enumerate() {
@@ -183,19 +189,25 @@ fn a_character_the_font_cannot_draw_comes_from_another_one_in_a_paragraph_of_sev
 /// Chinese has no spaces: a word can be on two rows, and is found and replaced there too, as the find bar shows it.
 #[test]
 fn a_word_on_two_rows_is_replaced() {
-    let mut s = Session::new();
-    let text = "\u{6211}\u{4EEC}\u{8054}\u{7CFB}\u{91C7}\u{8D2D}\u{4E13}\u{5458}";
-    let bytes = s.create_from_text("t", &format!("{}\u{91C7}\u{8D2D}{}", text.repeat(6), text.repeat(6))).unwrap();
-    let id = s.open("rows.pdf", None, bytes, None).unwrap();
-    let blocks = s.get(id).unwrap().text_blocks(0);
-    let rows: Vec<&str> = blocks.iter().flat_map(|b| b.editor_text.split('\n')).collect();
-    // The two characters at the end of a row and the start of the next.
-    let row = rows.windows(2).find(|r| !r[1].is_empty()).expect("several rows");
-    let word: String = row[0].chars().next_back().into_iter().chain(row[1].chars().next()).collect();
-    let all = blocks.iter().map(|b| b.editor_text.replace('\n', "").matches(&word).count()).sum::<usize>();
-    let plan = replace_all(&mut s, id, &query(&word, "\u{6211}"));
-    assert_eq!((plan.replaced, plan.skipped_total()), (all, 0), "{word}: {rows:?}");
-    assert!(s.get(id).unwrap().text_blocks(0).iter().all(|b| !b.editor_text.replace('\n', "").contains(&word)));
+    const LETTERS: &str = "\u{6211}\u{4EEC}\u{8054}\u{7CFB}\u{91C7}\u{8D2D}\u{4E13}\u{5458}";
+    let codes = |text: &str| text.chars().map(|c| format!("{:04X}", LETTERS.chars().position(|l| l == c).unwrap() + 1)).collect::<String>();
+    // The last word of the first row goes on in the second, which has it once more.
+    let whole = LETTERS.repeat(3);
+    let chars: Vec<char> = whole.chars().collect();
+    let (first, second): (String, String) = (chars[..21].iter().collect(), chars[21..].iter().collect());
+    assert!(first.ends_with('\u{91C7}') && second.starts_with('\u{8D2D}'));
+    let content =
+        format!("BT /F1 12 Tf 72 700 Td <{}> Tj ET BT /F1 12 Tf 72 682 Td <{}{}> Tj ET", codes(&first), codes(&second), codes("\u{91C7}\u{8D2D}"));
+    let unicode: String = LETTERS.chars().enumerate().map(|(i, c)| format!("<{:04X}> <{:04X}>\n", i + 1, u32::from(c))).collect();
+    let cmap = format!("1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n8 beginbfchar\n{unicode}endbfchar\n");
+    let song = "<< /Type /Font /Subtype /Type0 /BaseFont /Song /Encoding /Identity-H /ToUnicode 8 0 R /DescendantFonts [<< /Type /Font \
+                /Subtype /CIDFontType2 /BaseFont /Song /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /DW 1000 >>] >>";
+    let (mut s, id) = open(pdf_in(song, vec![format!("<< /Length {} >>\nstream\n{cmap}\nendstream", cmap.len())], &content));
+    let joined = |s: &Session| texts(s, id, 0).concat().replace(['\n', ' '], "");
+    assert_eq!(joined(&s), whole.clone() + "\u{91C7}\u{8D2D}");
+    let plan = replace_all(&mut s, id, &query("\u{91C7}\u{8D2D}", "\u{8054}\u{7CFB}"));
+    assert_eq!((plan.replaced, plan.skipped_total()), (4, 0), "{plan:?}");
+    assert_eq!(joined(&s), (whole + "\u{91C7}\u{8D2D}").replace("\u{91C7}\u{8D2D}", "\u{8054}\u{7CFB}"));
 }
 
 /// A character no font here has is never written as a box or a `?`: the match is left alone and reported.
