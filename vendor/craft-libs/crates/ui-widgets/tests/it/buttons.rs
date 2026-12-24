@@ -426,7 +426,11 @@ fn a_ribbons_buttons_are_flat_at_rest_unless_they_ask_for_a_variant() {
         });
     });
     assert!(ghost.is_some(), "a button has a surface");
-    assert_eq!(ribbon, ghost, "a ribbon button draws the ghost surface");
+    // Off, that is: a ribbon's has a look for the tool in hand besides.
+    let off = |look: &Option<craft_ui::style::SurfaceLook>| {
+        look.as_ref().map(|look| (look.kind, look.fill.off, look.border.as_ref().map(|border| border.off), look.radius))
+    };
+    assert_eq!(off(&ribbon), off(&ghost), "a ribbon button draws the ghost surface");
     let flat = ribbon.clone().expect("a ribbon button has a surface");
     assert_ne!(standard, ghost, "outside a ribbon the default look stays");
     assert_ne!(primary, ghost, "a variant asked for in a ribbon stays");

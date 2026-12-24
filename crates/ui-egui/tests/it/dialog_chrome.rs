@@ -116,3 +116,40 @@ fn page_hover_cursors_stay_off_while_a_dialog_is_open() {
     h.run_steps(2);
     assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::Default, "nothing under the dialog's backdrop can be clicked");
 }
+
+/// A question moves by its title as every dialog does, so that what it covers can be looked at before it is answered; the
+/// window under it takes no press.
+#[test]
+fn a_question_moves_by_its_title() {
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "doc.pdf", None, fixture()).unwrap();
+        app
+    });
+    crate::support::settle(&mut h);
+    assert!(h.execute("redact.sanitize"));
+    h.run_steps(8);
+    let question = |h: &Harness<'_, HaloPdfApp>| h.get_by(|n| matches!(n.role(), Role::Dialog | Role::AlertDialog)).rect();
+    let before = question(&h);
+    let (from, by) = (before.center_top() + egui::vec2(0.0, 24.0), egui::vec2(180.0, 120.0));
+    h.hover_at(from);
+    h.run_steps(1);
+    h.drag_at(from);
+    h.run_steps(1);
+    for step in 1..=4 {
+        h.hover_at(from + by * (step as f32 / 4.0));
+        h.run_steps(1);
+    }
+    h.drop_at(from + by);
+    h.run_steps(4);
+    let after = question(&h);
+    assert!((after.min - before.min - by).length() < 2.0, "{before:?} went to {after:?}");
+    // Beside it, on the Review tab of the ribbon.
+    let tab = h.state().ribbon_tab;
+    crate::support::ribbon_tab(&h, "Review").click();
+    h.run_steps(8);
+    assert_eq!(h.state().ribbon_tab, tab, "the window under it takes no press");
+    assert!(question(&h).size() == after.size(), "which leaves the question open");
+}
