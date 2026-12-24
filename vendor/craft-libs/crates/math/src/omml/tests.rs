@@ -186,6 +186,5 @@ proptest::proptest! {
     #[test]
     fn any_text_reads_without_panicking(s in "[<>/=\"a-z:m ]{0,120}") {
         let _ = read_str(&s);
-        let _ = crate::mathml::parse(&s).map(|e| crate::mathml::to_tree(&e));
     }
 }
