@@ -36,6 +36,8 @@ pub struct Segmented<'a, T: Value + 'static> {
     common: Common,
     value: Bind<'a, T>,
     entries: &'a [Entry<T>],
+    /// The segments name the pages under them ([`Segmented::tabs`]).
+    tabs: bool,
 }
 
 impl<'a, T: Value + 'static> Segmented<'a, T> {
@@ -43,7 +45,15 @@ impl<'a, T: Value + 'static> Segmented<'a, T> {
     /// when it has an icon; separators are not segments.
     pub fn new(label: impl Into<Label>, value: Bind<'a, T>, entries: &'a [Entry<T>]) -> Self {
         debug_assert!(entries.iter().all(|entry| !entry.is_separator()), "a `Segmented` has no separators");
-        Segmented { common: Common::new(), value, entries }.label(label)
+        Segmented { common: Common::new(), value, entries, tabs: false }.label(label)
+    }
+
+    /// The segments are the tabs of the page under them, as over the card of a dialog: assistive technology hears a tab
+    /// list, not a group of radio buttons.
+    #[must_use]
+    pub fn tabs(mut self) -> Self {
+        self.tabs = true;
+        self
     }
 
     fn part(at: usize) -> PartRef {
@@ -68,6 +78,7 @@ impl<'a, T: Value + 'static> Segmented<'a, T> {
 
 impl<T: Value + 'static> Component for Segmented<'_, T> {
     const ROLE: Role = Role::RADIO_GROUP;
+    const ALT_ROLES: &'static [Role] = &[Role::TAB_LIST];
     const OVERLAYS: bool = false;
     type Style = SegmentedStyle;
     type Output = EditResponse<T>;
@@ -131,8 +142,12 @@ impl<T: Value + 'static> Component for Segmented<'_, T> {
     }
 
     fn access(&self, access: &mut Access, cx: &Cx<'_, Self>) {
+        if self.tabs {
+            access.role(Role::TAB_LIST);
+        }
+        let role = if self.tabs { Role::TAB } else { Role::RADIO_BUTTON };
         for (at, entry) in self.entries.iter().enumerate() {
-            let node = access.node(Self::part(at), Role::RADIO_BUTTON);
+            let node = access.node(Self::part(at), role);
             node.name = Name::Text(cx.env.resolve(entry.label()).as_str().to_owned());
             node.position = Some(SetPosition::new(at).of(self.entries.len()));
         }

@@ -1,7 +1,7 @@
 //! The parameter model: the spec-string parser, kinds, defaults and fit rules, and the rows' predicates, read-only
 //! text and tooltips.
 
-use craft_ui::contract::{Bind, LabelScheme, Role};
+use craft_ui::contract::{Bind, Pages, Role};
 use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
 use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, NumberUnit, Param, ParamDialog, ParamKind, ParamRows, set_param_field};
 use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
@@ -10,7 +10,7 @@ use craft_ui::testing::{Fixture, trial};
 use craft_ui::value_drag::SliderScale;
 use egui::{Key, Modifiers, Vec2};
 use serde_json::json;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 const SPEC: &str = r#"{"radius":0.1..1000=1,"method":"spin|zoom"="zoom","monochromatic":bool,"seed":u32=0,"cellSize":px=4,"tint":color=#ff8000,"kernel":int[25],"layer":layer id,"curve":json,"note":text} -> {"x":1}"#;
@@ -620,7 +620,7 @@ fn a_row_beside_the_previous_one_shares_its_line() {
         let values = Rc::new(RefCell::new(DialogFields::new()));
         let shown = values.clone();
         let mut fixture = Fixture::new(move |ui| {
-            let _ = ParamRows::new("Form", &params, Bind::bound(&mut *shown.borrow_mut())).labels(LabelScheme::Inline).show(ui);
+            let _ = ParamRows::new("Form", &params, Bind::bound(&mut *shown.borrow_mut())).document(true).show(ui);
         });
         fixture.settle();
         let at = |name: &str| fixture.texts().iter().find(|text| text.text.contains(name)).map(|text| text.rect.center().y);
@@ -631,12 +631,12 @@ fn a_row_beside_the_previous_one_shares_its_line() {
     assert!(beside.is_some_and(|gap| gap.abs() < 3.0), "a beside row shares the line: {beside:?}");
 }
 
-/// The texts of a document form (`LabelScheme::Inline`) over `params`, with their rects.
-fn inline_texts(params: Vec<Param>) -> Vec<(String, egui::Rect)> {
+/// The texts of a document form (`ParamRows::document`) over `params`, with their rects.
+fn document_texts(params: Vec<Param>) -> Vec<(String, egui::Rect)> {
     let values = Rc::new(RefCell::new(DialogFields::new()));
     let shown = values.clone();
     let mut fixture = Fixture::new(move |ui| {
-        let _ = ParamRows::new("Form", &params, Bind::bound(&mut *shown.borrow_mut())).labels(LabelScheme::Inline).show(ui);
+        let _ = ParamRows::new("Form", &params, Bind::bound(&mut *shown.borrow_mut())).document(true).show(ui);
     });
     fixture.settle();
     fixture.texts().iter().map(|text| (text.text.clone(), text.rect)).collect()
@@ -657,7 +657,7 @@ fn stacked_options_nest_each_rows_under_its_option() {
         Param::number("pages", "Pages per file", 1.0, 1.0, 0).under_option("pages"),
         Param::number("size", "At most", 2.0, 0.1, 1).under_option("size"),
     ];
-    let texts = inline_texts(params);
+    let texts = document_texts(params);
     assert!(text_at(&texts, "Split by").is_none(), "no caption over or beside stacked options: {texts:?}");
     let (pages, per_file, size, at_most) = (
         text_at(&texts, "Number of pages").expect("the first option"),
@@ -681,7 +681,7 @@ fn a_row_under_an_option_in_a_row_follows_it_with_no_caption() {
         Param::new("source", "Source", ParamKind::radio(sources, Some("colour".to_owned()))).options_in_row(),
         Param::number("strength", "Strength", 3.0, 1.0, 0).under_option("colour"),
     ];
-    let texts = inline_texts(params);
+    let texts = document_texts(params);
     assert!(text_at(&texts, "Strength").is_none(), "the nested control shows no caption: {texts:?}");
     let (colour, file) = (text_at(&texts, "From colour").expect("the first option"), text_at(&texts, "File").expect("the second option"));
     let value = texts.iter().find(|(text, _)| text.trim() == "3").map(|(_, rect)| *rect).expect("the nested field shows its value");
@@ -694,7 +694,7 @@ fn a_row_under_an_option_in_a_row_follows_it_with_no_caption() {
 #[trial]
 fn a_group_row_under_a_heading_of_its_name_shows_the_name_once() {
     let params = vec![Param::section("Pages"), Param::custom("pages", "Pages", |ui, _, _| ui.label("The options"))];
-    let texts = inline_texts(params);
+    let texts = document_texts(params);
     let names = texts.iter().filter(|(text, _)| text.trim() == "Pages").count();
     assert_eq!(names, 1, "the heading alone names the group: {texts:?}");
     assert!(text_at(&texts, "The options").is_some(), "the group shows: {texts:?}");
@@ -723,25 +723,95 @@ fn a_text_row_that_selects_on_focus_is_replaced_by_typing() {
 }
 
 /// Production's Opacity row: a short slider and a number field as wide as its value, the row as wide as its content.
-/// An unmarked range row's slider takes the room the form offers.
+/// An unmarked range row's slider takes the room the form offers; in a document dialog the row is as long as a text field.
 #[trial]
 fn a_short_slider_row_is_as_wide_as_its_content() {
-    let widths = |short: bool| {
+    let widths = |short: bool, document: bool| {
         let row = Param::new("opacity", "Opacity", ParamKind::range(0.0, 100.0, 100.0, Default::default())).decimals(1);
-        let params = vec![if short { row.short_slider() } else { row }];
+        let name = Param::new("name", "Name", ParamKind::text(""));
+        let params = vec![if short { row.short_slider() } else { row }, name];
         let values = Rc::new(RefCell::new(DialogFields::new()));
         let shown = values.clone();
         let mut fixture = Fixture::new(move |ui| {
-            let _ = ParamRows::new("Form", &params, Bind::bound(&mut *shown.borrow_mut())).labels(LabelScheme::Inline).show(ui);
+            let _ = ParamRows::new("Form", &params, Bind::bound(&mut *shown.borrow_mut())).document(document).show(ui);
         });
         fixture.room(egui::vec2(800.0, 400.0));
         fixture.settle();
-        let slider = fixture.by_role(Role::SLIDER).first().map(|slider| slider.rect.width());
-        let field = fixture.by_role(Role::SPIN_BUTTON).first().map(|field| field.rect.width());
-        (slider.unwrap_or(f32::NAN), field.unwrap_or(f32::NAN))
+        let slider = fixture.by_role(Role::SLIDER).first().map(|slider| slider.rect);
+        let field = fixture.by_role(Role::SPIN_BUTTON).first().map(|field| field.rect);
+        let name = fixture.by_label("Name").map(|field| field.rect);
+        (slider.unwrap_or(egui::Rect::NOTHING), field.unwrap_or(egui::Rect::NOTHING), name.unwrap_or(egui::Rect::NOTHING))
     };
-    let ((long, wide), (short, narrow)) = (widths(false), widths(true));
+    let (slider, number, name) = widths(false, true);
+    assert!((slider.left() - name.left()).abs() < 1.0, "in a document dialog the slider {slider:?} starts where the text field {name:?} does");
+    assert!((number.right() - name.right()).abs() < 1.0, "and its number {number:?} ends where that does");
+    let wide = |(slider, field, _): (egui::Rect, egui::Rect, egui::Rect)| (slider.width(), field.width());
+    let ((long, wide), (short, narrow)) = (wide(widths(false, false)), wide(widths(true, false)));
     assert!(long > 300.0, "an unmarked slider fills the row: {long}");
     assert!(short < 120.0 && short > 40.0, "a short slider is about a short field long: {short}");
     assert!(narrow <= wide, "the short row's number field ({narrow}) is no wider than the unmarked one's ({wide})");
+}
+
+/// A document dialog's captions end in one column and its controls start after it, a radio row's options and a named
+/// group of check boxes as any other control.
+#[trial]
+fn a_document_form_lines_its_controls_up_after_one_column_of_captions() {
+    let ways = vec![("a".to_owned(), Label::from("First way")), ("b".to_owned(), Label::from("Second way"))];
+    let params = vec![
+        Param::new("name", "A long caption", ParamKind::text("")),
+        Param::new("way", "Way", ParamKind::radio(ways, Some("a".to_owned()))),
+        Param::new("one", "First box", ParamKind::bool(false)).captioned("Show"),
+        Param::new("two", "Second box", ParamKind::bool(false)).help("What the second box does"),
+    ];
+    let values = Rc::new(RefCell::new(DialogFields::new()));
+    let mut fixture = Fixture::new(move |ui| {
+        let _ = ParamRows::new("Form", &params, Bind::bound(&mut *values.borrow_mut())).document(true).show(ui);
+    });
+    fixture.settle();
+    let left = |name: &str| fixture.by_label(name).unwrap_or_else(|| panic!("{name:?} shows")).rect.left();
+    let column = left("A long caption");
+    for name in ["First way", "Second way", "First box", "Second box"] {
+        assert!((left(name) - column).abs() < 1.0, "{name:?} starts at {}, the field at {column}", left(name));
+    }
+    let texts: Vec<_> = fixture.texts().iter().map(|text| (text.text.clone(), text.rect)).collect();
+    let (long, way, show) = (text_at(&texts, "A long caption"), text_at(&texts, "Way"), text_at(&texts, "Show"));
+    let ends: Vec<f32> = [long, way, show].into_iter().map(|rect| rect.expect("the caption shows").right()).collect();
+    assert!(ends.iter().all(|end| (end - ends[0]).abs() < 1.0), "the captions end together: {ends:?}");
+    let help = text_at(&texts, "What the second box does").expect("the help shows");
+    assert!((help.left() - column).abs() < 1.0, "the help {help:?} stands in the column of the controls");
+}
+
+/// A tab of a dialog that does not show is as tall as when it shows, so the dialog keeps its size: a check box with a
+/// caption or a line of help beside it takes one line in a wide room as in a narrow one.
+#[trial]
+fn a_captioned_check_box_is_as_tall_on_a_hidden_tab_as_on_the_shown_one() {
+    let shown = Rc::new(Cell::new(0_usize));
+    let took = Rc::new(Cell::new(0.0_f32));
+    let mut fixture = {
+        let (shown, took) = (shown.clone(), took.clone());
+        Fixture::new(move |ui| {
+            let params = vec![
+                Param::new("name", "Name", ParamKind::text("")),
+                Param::new("one", "First box", ParamKind::bool(false)).captioned("A caption"),
+                Param::new("two", "Second box", ParamKind::bool(false)).captioned("Another, longer caption").help("What it does"),
+                Param::new("three", "Third box", ParamKind::bool(false)).help("What the third does"),
+            ];
+            let mut values = DialogFields::new();
+            let before = ui.cursor().top();
+            let current = shown.get();
+            Pages::new("tab", &[0, 1], &current).show(ui, |ui, at| {
+                if *at == 1 {
+                    let _ = ParamRows::new("Form", &params, Bind::bound(&mut values)).document(true).show(ui);
+                } else {
+                    ui.label("Short");
+                }
+            });
+            took.set(ui.cursor().top() - before);
+        })
+    };
+    fixture.room(Vec2::new(1064.0, 600.0)).settle();
+    let hidden = took.get();
+    shown.set(1);
+    fixture.settle();
+    assert!((took.get() - hidden).abs() < 1.0, "{hidden} points while hidden, {} while shown", took.get());
 }

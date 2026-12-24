@@ -145,6 +145,7 @@ impl HaloPdfApp {
         };
         let prompt = StandardPrompt::custom(message)
             .title(tl!("Delete page?"))
+            .note(tl!("Undo brings them back until the document is closed."))
             .button(PromptChoice::Proceed, tl!("Delete"))
             .button(PromptChoice::Cancel, tl!("Cancel"))
             .default_choice(PromptChoice::Proceed)

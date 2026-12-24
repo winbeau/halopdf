@@ -7,8 +7,9 @@ use std::sync::Arc;
 use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
 use craft::pages::{PageRange, PageScope};
 use craft::ui::buttons::Button;
-use craft::ui::contract::{Bind, Show as _, clicked};
+use craft::ui::contract::{Bind, Show as _, ShowContainer as _, clicked};
 use craft::ui::display::Text;
+use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{DialogFields, HostedParamDialog, Param, ParamDialog, ParamKind};
 use craft::ui::runtime::env::Label;
 use halopdf_engine::DocId;
@@ -385,7 +386,7 @@ fn recognize_dialog(fields: &mut DialogFields, count: usize, current: usize) -> 
 
     let params = vec![
         PageRangeOptions::param("pages", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo),
-        Param::section(tl!("Settings")),
+        Param::card("card.settings"),
         Param::new("language", tl!("Document language"), ParamKind::choice(languages, None)),
         engine_row,
         Param::new(
@@ -404,16 +405,18 @@ fn recognize_dialog(fields: &mut DialogFields, count: usize, current: usize) -> 
             tl!("Also recognize pages that already have text"),
             Some(tl!("Pictures on those pages are recognized too; words already in the page's text are not added again")),
         ),
-        flag("auto_rotate", tl!("Straighten pages scanned sideways or upside down"), None),
+        Param::card("card.scan"),
+        flag("auto_rotate", tl!("Straighten pages scanned sideways or upside down"), None).captioned(tl!("Scan")),
         flag("deskew", tl!("Straighten skewed text lines"), None),
         flag("denoise", tl!("Remove scan speckle"), None),
         flag("binarize", tl!("Black and white (binarize)"), None),
-        Param::section(tl!("Skip")),
+        Param::card("card.skip"),
         flag(
             "skip_text_pages",
             tl!("Skip pages that already have text"),
             Some(tl!("Pages with renderable text are left alone and reported as skipped")),
-        ),
+        )
+        .captioned(tl!("Skip")),
         flag(
             "skip_text_files",
             tl!("Skip files that already have text"),
@@ -426,17 +429,18 @@ fn recognize_dialog(fields: &mut DialogFields, count: usize, current: usize) -> 
         ),
         Param::custom("output_folder", tl!("Output folder"), |ui, fields, cx| {
             let folder = fields.text("output_folder").unwrap_or_default().to_string();
-            ui.horizontal(|ui| {
-                let shown = if folder.is_empty() { tl!("Automatic").to_string() } else { folder.clone() };
-                let _ = Text::new(Label::from(shown)).show(ui);
-                if clicked(&Button::new(Label::from(tl!("Choose…"))).show(ui)) {
-                    cx.request_action(CHOOSE_FOLDER);
-                }
-                if !folder.is_empty() && clicked(&Button::new(Label::from(tl!("Clear"))).show(ui)) {
-                    fields.set("output_folder", String::new());
-                }
-            })
-            .response
+            Row::new()
+                .show(ui, |ui, _| {
+                    let shown = if folder.is_empty() { tl!("Automatic").to_string() } else { folder.clone() };
+                    let _ = Text::new(Label::from(shown)).show(ui);
+                    if clicked(&Button::new(Label::from(tl!("Choose…"))).show(ui)) {
+                        cx.request_action(CHOOSE_FOLDER);
+                    }
+                    if !folder.is_empty() && clicked(&Button::new(Label::from(tl!("Clear"))).show(ui)) {
+                        fields.set("output_folder", String::new());
+                    }
+                })
+                .output
         }),
     ];
 
@@ -445,7 +449,6 @@ fn recognize_dialog(fields: &mut DialogFields, count: usize, current: usize) -> 
         .ok_enabled(reason.is_none())
         .values(Bind::bound(fields));
     if let Some(why) = reason {
-        dialog = dialog.footer_note(Label::from(why.clone()));
         dialog = dialog.ok_reason(Label::from(why));
     }
     dialog

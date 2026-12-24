@@ -363,6 +363,38 @@ impl HaloPdfApp {
         }
     }
 
+    /// Gives the open paragraph what was picked for it. At a caret what is for letters is for the ones typed next, as in Word,
+    /// and only what is for the paragraph goes on the page.
+    pub(crate) fn format_open_text(&mut self, ctx: &egui::Context, index: usize, mut ed: crate::edit_text_ui::LineEditor) {
+        if ed.at_caret() {
+            ed.type_next();
+            if !ed.changes_paragraph() {
+                ed.focus = true;
+                self.views[index].session.line_editor = Some(ed);
+                return;
+            }
+            let mut own = self.with_letters_down(ctx, index, ed.clone());
+            own.take_paragraph_picks(&ed);
+            ed = own;
+        }
+        self.apply_line_format(ctx, index, ed);
+    }
+
+    /// The open paragraph `ed` once the letters typed in a look of their own are on the page with it: a change of its own.
+    /// Without any it is as it was.
+    pub(crate) fn with_letters_down(
+        &mut self,
+        ctx: &egui::Context,
+        index: usize,
+        ed: crate::edit_text_ui::LineEditor,
+    ) -> crate::edit_text_ui::LineEditor {
+        if !ed.has_dressed_letters() {
+            return ed;
+        }
+        self.apply_line_format(ctx, index, ed.as_was_typed());
+        self.views[index].session.line_editor.clone().unwrap_or(ed)
+    }
+
     /// Apply the open paragraph's formatting as one change; the paragraph stays open.
     pub(crate) fn apply_line_format(&mut self, ctx: &egui::Context, index: usize, ed: crate::edit_text_ui::LineEditor) {
         let edit = halopdf_engine::Edit::EditTextBlock { page: ed.page, block: ed.block, text: ed.text.clone(), style: ed.style() };
@@ -386,6 +418,7 @@ impl HaloPdfApp {
             if let Some(doc) = self.session.get(id)
                 && ed.take_up(&doc.text_blocks(ed.page), ahead, doc.text_lines(ed.page))
             {
+                ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
                 // The page has the paragraph's text: its typing history restarts from it.
                 let now = crate::edit_text_ui::Typed::of(ed.text.clone(), ed.selection, ed.look.aligns.clone());
                 ed.history.restart(now);

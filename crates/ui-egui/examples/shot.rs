@@ -10,7 +10,9 @@
 //! `--select <words>` selects them and `--press <name>` presses a button, a sample or a row of an open menu
 //! (`--select "a word" --press Bold`), as often and in
 //! the order they are given. In the same order, `--drag <x>,<y>,<x>,<y>` drags from one place of the first page to another,
-//! `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
+//! `--type <text>` types, `--key left` presses an arrow key or `enter`, `escape` or `tab` (`done` leaves the text with ⌘Enter), `--then <command>` runs a command,
+//! `--fill <name>=<text>` types over what a box of the dialog in front has, `--choose <name>=<option>` picks from a list of
+//! it, `--check <name>` presses a check box of it, `--list <name>` opens the list of a combo box, and `--point <name>` rests the pointer on an option of it. `--font <family>`
 //! puts a family among the recent ones. `--pull <x>,<y>,<x>,<y>` drags from one place of the window to another first. `--width N` downscales the image to N pixels wide (README screenshots). Any other
 //! Home: `--recent <path>` puts a file on the Recent list (repeatable, newest first; it need not exist),
 //! `--favourite <path>` one marked as a favourite, `--pin-folder <folder>` pins a folder and `--pin-tool <id>` a tool,
@@ -74,6 +76,77 @@ fn load_ocr_verify(app: &mut HaloPdfApp) -> Result<(), String> {
     Ok(())
 }
 
+type App = Harness<'static, HaloPdfApp>;
+
+/// The main button pressed or let go at `pos`.
+fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }
+}
+
+/// Where the place `at` of the first page is on screen, in points from its top left.
+fn page_place(harness: &App, at: egui::Vec2) -> Option<egui::Pos2> {
+    let app = harness.state();
+    let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).map(|page| page.width)?;
+    let page = app.views.first().and_then(|view| view.page_screen_rect(0))?;
+    Some(page.min + at * (page.width() / width))
+}
+
+/// `--drag` over the first page, or `--pull` over the window.
+fn drag(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
+    let places: Vec<f32> = what.split(',').filter_map(|v| v.parse().ok()).collect();
+    let [x0, y0, x1, y1] = places[..] else { return Err(format!("--{step} {what}: x,y,x,y")) };
+    let place = |x: f32, y: f32| if step == "pull" { Some(egui::pos2(x, y)) } else { page_place(harness, egui::vec2(x, y)) };
+    let from = place(x0, y0).ok_or("--drag: no page")?;
+    let to = place(x1, y1).ok_or("--drag: no page")?;
+    harness.hover_at(from);
+    harness.run_steps(2);
+    harness.event(button(from, true));
+    harness.run_steps(2);
+    for part in 1..=6 {
+        harness.hover_at(from + (to - from) * (part as f32 / 6.0));
+        harness.run_steps(1);
+    }
+    harness.event(button(to, false));
+    Ok(())
+}
+
+/// `--fill`, `--choose` and `--check` in the open dialog.
+fn fill(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
+    let (name, value) = what.split_once('=').unwrap_or((what, ""));
+    let rows = [Role::Group, Role::Label];
+    let field = harness.query_all_by_role(Role::Dialog).last().and_then(|dialog| {
+        let named = dialog.query_all_by(|n| n.label().as_deref() == Some(name) && !rows.contains(&n.role())).next();
+        named.map(|n| n.rect())
+    });
+    let field = field.ok_or_else(|| format!("--{step} {what}: the dialog has no such box"))?;
+    let press = |harness: &mut Harness<'static, HaloPdfApp>, at: egui::Pos2| {
+        harness.hover_at(at);
+        harness.run_steps(2);
+        for pressed in [true, false] {
+            harness.event(button(at, pressed));
+            harness.run_steps(3);
+        }
+    };
+    press(harness, if step == "check" { field.left_center() + egui::vec2(8.0, 0.0) } else { field.left_center() + egui::vec2(24.0, 0.0) });
+    if step == "fill" {
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        harness.event(egui::Event::Text(value.to_owned()));
+        harness.run_steps(2);
+        harness.key_press(egui::Key::Tab);
+    } else if step == "choose" {
+        let options = [Role::ListBoxOption, Role::MenuItem, Role::TreeItem];
+        let option = harness.query_all_by(|n| n.label().as_deref() == Some(value) && options.contains(&n.role())).next();
+        let at = option.ok_or_else(|| format!("--choose {what}: no such option"))?.rect().center();
+        press(harness, at);
+    }
+    // The picture at its foot is made in the background.
+    for _ in 0..40 {
+        harness.run_steps(1);
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let out = args.next().ok_or("usage: shot <out.png> [file.pdf …] [--option value …]")?;
@@ -110,7 +183,9 @@ fn main() -> Result<(), String> {
             Some("open") => open = args.next(),
             Some("hover") => hover = args.next(),
             Some("tab") => tab = args.next(),
-            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point")) => steps.push((step.to_owned(), args.next().unwrap_or_default())),
+            Some(step @ ("select" | "press" | "drag" | "pull" | "list" | "point" | "type" | "key" | "then" | "fill" | "choose" | "check")) => {
+                steps.push((step.to_owned(), args.next().unwrap_or_default()))
+            }
             Some("font") => fonts.push(args.next().unwrap_or_default()),
             Some("click") => {
                 let v = args.next().unwrap_or_default();
@@ -127,7 +202,7 @@ fn main() -> Result<(), String> {
             None => files.push(a),
         }
     }
-    let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).build_eframe(move |cc| {
+    let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).allow_missing_glyphs().build_eframe(move |cc| {
         // The framework runtime, as the app's window installs it: without it the theme, the root values and the
         // commands never reach the pass, and the shot shows the framework's defaults.
         let spec = craft::ui::InstallSpec::new(craft::host::target::ShellInfo::default(), std::sync::Arc::new(craft::window::system::NoWindows));
@@ -219,34 +294,38 @@ fn main() -> Result<(), String> {
         harness.query_all_by_role_and_label(Role::Tab, name).next().ok_or_else(|| format!("--tab {name}: no such tab"))?.click();
         settle(&mut harness);
     }
-    let page_place = |harness: &Harness<'static, HaloPdfApp>, at: egui::Vec2| {
-        let app = harness.state();
-        let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).map(|page| page.width)?;
-        let page = app.views.first().and_then(|view| view.page_screen_rect(0))?;
-        Some(page.min + at * (page.width() / width))
-    };
-    let button = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: Default::default(),
-    };
     for (step, what) in &steps {
         if step == "drag" || step == "pull" {
-            let places: Vec<f32> = what.split(',').filter_map(|v| v.parse().ok()).collect();
-            let [x0, y0, x1, y1] = places[..] else { return Err(format!("--{step} {what}: x,y,x,y")) };
-            let place = |x: f32, y: f32| if step == "pull" { Some(egui::pos2(x, y)) } else { page_place(&harness, egui::vec2(x, y)) };
-            let from = place(x0, y0).ok_or("--drag: no page")?;
-            let to = place(x1, y1).ok_or("--drag: no page")?;
-            harness.hover_at(from);
-            harness.run_steps(2);
-            harness.event(button(from, true));
-            harness.run_steps(2);
-            for part in 1..=6 {
-                harness.hover_at(from + (to - from) * (part as f32 / 6.0));
-                harness.run_steps(1);
+            drag(&mut harness, step, what)?;
+        } else if step == "type" {
+            harness.event(egui::Event::Text(what.clone()));
+        } else if step == "key" {
+            let (name, times) = what.split_once('*').map_or((what.as_str(), 1), |(name, times)| (name, times.parse().unwrap_or(1)));
+            if name == "done" {
+                harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::Enter);
+                harness.run_steps(6);
+                settle(&mut harness);
+                continue;
             }
-            harness.event(button(to, false));
+            let key = match name {
+                "left" => egui::Key::ArrowLeft,
+                "right" => egui::Key::ArrowRight,
+                "enter" => egui::Key::Enter,
+                "tab" => egui::Key::Tab,
+                "escape" => egui::Key::Escape,
+                _ => return Err(format!("--key {what}: no such key")),
+            };
+            for _ in 0..times {
+                harness.key_press(key);
+                harness.run_steps(2);
+            }
+        } else if step == "then" {
+            let ctx = harness.ctx.clone();
+            if !harness.state_mut().execute(&ctx, what) {
+                return Err(format!("--then {what}: the command did not run"));
+            }
+        } else if matches!(step.as_str(), "fill" | "choose" | "check") {
+            fill(&mut harness, step, what)?;
         } else if step == "list" {
             let boxes = [Role::ComboBox, Role::EditableComboBox];
             let field = harness.query_all_by(|n| n.label().as_deref() == Some(what.as_str()) && boxes.contains(&n.role())).next();

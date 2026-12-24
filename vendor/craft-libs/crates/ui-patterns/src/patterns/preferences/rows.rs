@@ -149,9 +149,15 @@ pub(super) fn show_row<H: PreferencesModel + ?Sized>(
     match &row.kind {
         Kind::Bool(value) => {
             let mut next = None;
-            field().layout(FieldLayout::After).show(ui, |ui, _| {
-                next = Checkbox::new(Bind::given(*value)).show(ui).events.landed().cloned();
-            });
+            if row.help.is_some() {
+                field().layout(FieldLayout::After).show(ui, |ui, _| {
+                    next = Checkbox::new(Bind::given(*value)).show(ui).events.landed().cloned();
+                });
+            } else {
+                // With its own label a box is as tall as the label's lines, so a long one shows whole.
+                let check = Checkbox::new(Bind::given(*value)).label(label.clone()).id_salt(key).enabled(row.enabled);
+                next = check.show(ui).events.landed().cloned();
+            }
             record(next.map(PrefValue::Bool));
         }
         Kind::Choice { value, options, unit } => {

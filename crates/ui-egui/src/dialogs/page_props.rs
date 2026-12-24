@@ -44,7 +44,11 @@ impl HaloPdfApp {
         fields.set(ORDER, default.unwrap_or_default());
         let dialog = HostedParamDialog::new(ctx, KEY, fields, move |fields| {
             let chosen = fields.text(ORDER).and_then(order_of).is_some();
-            ParamDialog::new(KEY, tl!("Page Properties"), params.clone()).ok_enabled(chosen).values(Bind::bound(fields))
+            ParamDialog::new(KEY, tl!("Page Properties"), params.clone())
+                .ok_label(tl!("Apply").into())
+                .ok_enabled(chosen)
+                .ok_reason(tl!("The selected pages have different tab orders.").into())
+                .values(Bind::bound(fields))
         });
         self.dialogs.open(dialog);
         self.page_props_draft = Some(draft);

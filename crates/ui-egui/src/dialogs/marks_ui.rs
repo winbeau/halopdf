@@ -10,9 +10,10 @@ use craft::behavior::CanvasTransform;
 use craft::host::queue::{JobQueue, Priority, QueueOptions, QueueOrder};
 use craft::pages::ui::{PageRangeChoices, PageRangeOptions};
 use craft::pages::{PageRange, PageScope, Subset};
-use craft::ui::contract::Show;
+use craft::ui::buttons::Button;
+use craft::ui::contract::{Props as _, Show as _, ShowContainer as _, clicked};
 use craft::ui::dialog::{DialogResult, dialog_id};
-use craft::ui::display::Text;
+use craft::ui::layout_components::{Row, Stack};
 use craft::ui::patterns::form_dialogs::{
     DialogFields, FieldValue, HostedParamDialog, PagerStep, PagerUnit, PanePager, Param, ParamDialog, ParamKind, ParamResult, PreviewState,
     SharedOverlay,
@@ -709,7 +710,7 @@ fn read_fields(d: &mut MarksDraft, f: &DialogFields, kind: MarkKind, m: &MarginU
 /// can be pressed, and how many pages the range selects.
 #[derive(Clone, Default)]
 struct Notes {
-    /// Whether OK can be pressed, and why not when the text can't be drawn.
+    /// Whether OK can be pressed, and why not.
     ready: bool,
     reason: Option<String>,
     /// How many pages the range selects.
@@ -720,22 +721,17 @@ struct Notes {
 /// holds a name.
 fn notes_of(kind: MarkKind, d: &MarksDraft, has_file: bool, g: &Geometry, selection: &[usize]) -> Notes {
     let applies = d.pages(g.count, g.current, selection).len();
-    let refused = undrawable(kind, d);
-    let ready = refused.is_none()
-        && match kind {
-            MarkKind::HeaderFooter => d.hf.text.iter().any(|x| !x.trim().is_empty()),
-            MarkKind::Watermark => {
-                if d.use_file {
-                    has_file
-                } else {
-                    !d.wm.text.trim().is_empty()
-                }
-            }
-            MarkKind::Background => !d.use_file || has_file,
-            MarkKind::PrinterMarks => true,
-        }
-        && applies > 0;
-    Notes { ready, reason: refused.map(|c| crate::content_ui::undrawable_message(c).to_string()), applies }
+    // What is still missing, in the order of the rows.
+    let missing = match kind {
+        MarkKind::HeaderFooter if d.hf.text.iter().all(|x| x.trim().is_empty()) => Some(tl!("Type a header or a footer.")),
+        MarkKind::Watermark if d.use_file && !has_file => Some(tl!("Choose the file to show.")),
+        MarkKind::Watermark if !d.use_file && d.wm.text.trim().is_empty() => Some(tl!("Type the watermark's text.")),
+        MarkKind::Background if d.use_file && !has_file => Some(tl!("Choose the file to show.")),
+        _ if applies == 0 => Some(tl!("No pages selected")),
+        _ => None,
+    };
+    let reason = undrawable(kind, d).map(|c| crate::content_ui::undrawable_message(c).to_string()).or(missing.map(str::to_owned));
+    Notes { ready: reason.is_none(), reason, applies }
 }
 
 /// What the rows need to know about the document, fixed while the dialog is open.
@@ -750,39 +746,35 @@ fn choice(options: impl IntoIterator<Item = (String, String)>, default: &str) ->
     ParamKind::choice(options.into_iter().map(|(id, label)| (id, label.into())).collect(), Some(default.to_string()))
 }
 
-/// A percent row: production shows one decimal and the sign ("100.0%"), beside a short slider.
+/// A percent row: a slider and its number with one decimal and the sign ("100.0%").
 fn percent(key: &str, label: &'static str, default: f64) -> Param {
-    Param::new(key, label, ParamKind::range(0.0, 100.0, default, Default::default())).decimals(1).unit(UnitKind::Percent).short_slider()
+    Param::new(key, label, ParamKind::range(0.0, 100.0, default, Default::default())).decimals(1).unit(UnitKind::Percent)
 }
 
 /// The six text boxes of Header & Footer: the box with focus is kept under `hf.focused`, which
 /// Insert Page Number and Insert Date type into.
 fn boxes_row() -> Param {
     let companions: Vec<String> = (0..6).map(|k| format!("hf.text.{k}")).chain(["hf.focused".to_string()]).collect();
-    Param::custom("hf.boxes", tl!("Header and footer text"), |ui, fields, _cx| {
+    Param::custom("hf.boxes", tl!("Header and footer text"), |ui, fields, cx| {
         let mut out: Option<egui::Response> = None;
-        // Two rows of three, the header's boxes over the footer's, as production lays them out: one row of six runs
-        // past the dialog's edge.
-        ui.vertical(|ui| {
+        // Two rows of three, the header's boxes over the footer's, then the buttons that type into the box that had the
+        // focus last.
+        Stack::new().show(ui, |ui, _| {
             for (row, names) in BOX_NAMES.chunks(3).enumerate() {
-                ui.horizontal(|ui| {
+                Row::new().id_salt(("hf-row", row)).show(ui, |ui, _| {
                     for (col, name) in names.iter().enumerate() {
                         let k = row * 3 + col;
                         let key = format!("hf.text.{k}");
                         let before = fields.text(&key).unwrap_or_default().to_owned();
                         let mut text = before.clone();
-                        let r = ui
-                            .push_id(("hf-box", k), |ui| {
-                                TextField::new(tl!(name), craft::ui::contract::Bind::bound(&mut text))
-                                    .lines(2)
-                                    // The box's name in it while it is empty, so the six read as header and
-                                    // footer slots without a caption over each.
-                                    .placeholder(tl!(name))
-                                    .width_chars(18)
-                                    .show(ui)
-                                    .response
-                            })
-                            .inner;
+                        let field = TextField::new(tl!(name), craft::ui::contract::Bind::bound(&mut text))
+                            .id_salt(("hf-box", k))
+                            .lines(2)
+                            // The box's name in it while it is empty, so the six read as header and footer slots without a
+                            // caption over each.
+                            .placeholder(tl!(name))
+                            .width_chars(16);
+                        let r = field.show(ui).response;
                         // The field's focus stop is the component: egui's focus sits on its text part.
                         if craft::ui::runtime::focus::is_focused(ui.ctx(), r.id) {
                             fields.set("hf.focused", FieldValue::Int(k as i64));
@@ -797,6 +789,13 @@ fn boxes_row() -> Param {
                     }
                 });
             }
+            Row::new().id_salt("insert").show(ui, |ui, _| {
+                for (action, label) in [("insert.page", tl!("Insert Page Number")), ("insert.date", tl!("Insert Date"))] {
+                    if clicked(&Button::new(label).id_salt(action).show(ui)) {
+                        cx.request_action(action);
+                    }
+                }
+            });
         });
         out.unwrap_or_else(|| ui.response())
     })
@@ -827,8 +826,16 @@ fn rows(kind: MarkKind, g: &Geometry, which: Option<&[(String, String)]>) -> Vec
                 let first = which.first().map_or("", |(id, _)| id.as_str());
                 rows.push(Param::new("hf.which", tl!("Which header and footer:"), choice(which.iter().cloned(), first)));
             }
+            rows.push(boxes_row());
+            let list = |formats: &[&str]| {
+                formats.iter().enumerate().map(|(k, f)| (k.to_string(), f.trim_matches(['<', '>']).to_string())).collect::<Vec<_>>()
+            };
+            rows.push(Param::new("page_format", tl!("Page number format"), choice(list(&PAGE_FORMATS), "0")));
+            rows.push(Param::new("hf.start", tl!("Start page number"), ParamKind::int(Some(1), Some(999_999), 1)));
+            rows.push(Param::new("date_format", tl!("Date format"), choice(list(&DATE_FORMATS), "0")));
+            rows.push(Param::card("card.look"));
             rows.push(Param::new("font", tl!("Font:"), choice(FACES.iter().map(|(id, f)| ((*id).to_string(), f.label().to_string())), "helvetica")));
-            rows.push(Param::number("hf.size", tl!("Size"), 12.0, 0.5, 1).bounds(Some(4.0), Some(72.0)).beside_previous());
+            rows.push(Param::number("hf.size", tl!("Size"), 12.0, 0.5, 1).bounds(Some(4.0), Some(72.0)));
             rows.push(Param::new("hf.underline", tl!("Underline"), ParamKind::bool(false)).beside_previous());
             rows.push(Param::new("marks.hf.colour", tl!("Colour"), ParamKind::color(None)).beside_previous());
             let m = g.units;
@@ -837,44 +844,38 @@ fn rows(kind: MarkKind, g: &Geometry, which: Option<&[(String, String)]>) -> Vec
                 let margin = Param::number(format!("hf.margin.{k}"), label, 0.0, m.kind.step(), m.decimals)
                     .unit(m.kind)
                     .bounds(Some(0.0), Some(720.0 * m.per));
-                // The four margins stand on one line.
-                rows.push(if k == 0 { margin } else { margin.beside_previous() });
+                // Two to a line: top and bottom, then left and right.
+                rows.push(if k % 2 == 0 { margin } else { margin.beside_previous() });
             }
-            rows.push(boxes_row());
-            let list = |formats: &[&str]| {
-                formats.iter().enumerate().map(|(k, f)| (k.to_string(), f.trim_matches(['<', '>']).to_string())).collect::<Vec<_>>()
-            };
-            rows.push(Param::new("page_format", tl!("Page number format"), choice(list(&PAGE_FORMATS), "0")));
-            rows.push(Param::new("date_format", tl!("Date format"), choice(list(&DATE_FORMATS), "0")).beside_previous());
-            rows.push(Param::new("hf.start", tl!("Start page number"), ParamKind::int(Some(1), Some(999_999), 1)).beside_previous());
             rows.push(Param::new("shrink", tl!("Shrink the page content to make room for the header and footer"), ParamKind::bool(false)));
         }
         MarkKind::Watermark => {
             let source = [("text".to_string(), tl!("Text").to_string()), ("file".to_string(), tl!("File").to_string())];
-            rows.push(Param::new("source", tl!("Source"), ParamKind::radio(source.map(|(i, l)| (i, l.into())).to_vec(), Some("text".into()))));
+            rows.push(
+                Param::new("source", tl!("Source"), ParamKind::radio(source.map(|(i, l)| (i, l.into())).to_vec(), Some("text".into())))
+                    .options_in_row(),
+            );
             file_rows(&mut rows);
             rows.push(Param::new("wm.text", tl!("Text"), ParamKind::text("")).multiline(2).hint("CONFIDENTIAL").enabled_when("source", "text"));
-            rows.push(Param::new("wm.fit", tl!("Fit to page"), ParamKind::bool(true)).enabled_when("source", "text"));
-            // Related rows share a line, so the form spans the dialog: fit, size and colour; rotation and opacity; the
-            // two offsets.
-            rows.push(
-                Param::number("wm.size", tl!("Size"), 72.0, 1.0, 0).bounds(Some(6.0), Some(300.0)).enabled_when("wm.fit", false).beside_previous(),
-            );
-            rows.push(Param::new("marks.wm.colour", tl!("Colour"), ParamKind::color(None)).beside_previous());
+            // The size counts only while the text is not fitted to the page, so the two share a line.
+            rows.push(Param::number("wm.size", tl!("Size"), 72.0, 1.0, 0).bounds(Some(6.0), Some(300.0)).enabled_when("wm.fit", false));
+            rows.push(Param::new("wm.fit", tl!("Fit to page"), ParamKind::bool(true)).enabled_when("source", "text").beside_previous());
+            rows.push(Param::new("marks.wm.colour", tl!("Colour"), ParamKind::color(None)));
+            rows.push(Param::card("card.look"));
             rows.push(Param::new("wm.rotation", tl!("Rotation"), ParamKind::angle(0.0)));
-            rows.push(percent("wm.opacity", tl!("Opacity"), 100.0).beside_previous());
+            rows.push(percent("wm.opacity", tl!("Opacity"), 100.0));
             let place =
                 [("behind".to_string(), tl!("Appear behind page").to_string()), ("above".to_string(), tl!("Appear on top of page").to_string())];
             rows.push(Param::new("wm.behind", tl!("Location"), ParamKind::radio(place.map(|(i, l)| (i, l.into())).to_vec(), Some("behind".into()))));
             for (k, label) in [(0, tl!("Horizontal offset from centre")), (1, tl!("Vertical offset from centre"))] {
                 let row =
                     Param::number(format!("wm.offset.{k}"), label, 0.0, 1.0, 1).unit(UnitKind::Points).bounds(Some(-MAX_OFFSET), Some(MAX_OFFSET));
-                rows.push(if k == 1 { row.beside_previous() } else { row });
+                rows.push(row);
             }
         }
         MarkKind::Background => {
             let source = [("colour".to_string(), tl!("From colour").to_string()), ("file".to_string(), tl!("File").to_string())];
-            // Production's line: From colour with its well right after it, then File; no caption over the options.
+            // From colour with its well right after it, then File.
             rows.push(
                 Param::new("source", tl!("Source"), ParamKind::radio(source.map(|(i, l)| (i, l.into())).to_vec(), Some("colour".into())))
                     .options_in_row(),
@@ -888,10 +889,8 @@ fn rows(kind: MarkKind, g: &Geometry, which: Option<&[(String, String)]>) -> Vec
         }
         MarkKind::PrinterMarks => {}
     }
-    // Production's Background and Watermark put the range on one line with no page count; Header & Footer keeps
-    // Acrobat's rows.
-    let choices = if matches!(kind, MarkKind::Background | MarkKind::Watermark) { PageRangeChoices::Line } else { PageRangeChoices::Acrobat };
-    rows.push(PageRangeOptions::param("range", tl!("Page Range Options"), g.count, g.current, choices));
+    rows.push(Param::card("card.pages"));
+    rows.push(PageRangeOptions::param("range", tl!("Pages"), g.count, g.current, PageRangeChoices::Acrobat));
     rows
 }
 
@@ -1310,36 +1309,28 @@ impl HaloPdfApp {
             read_fields(&mut draft, fields, kind, &units);
             let has_file = fields.text("file.path").is_some_and(|p| !p.is_empty());
             let notes = notes_of(kind, &draft, has_file, &geometry, &selection);
-            let applies = notes.applies;
-            let refusal = notes.reason.clone();
-            let alone = draft.removed_alone(kind).is_some();
+            let mut note = if notes.applies == 1 {
+                tl!("Applies to 1 page").to_string()
+            } else {
+                crate::i18n::fmt(tl!("Applies to {n} pages"), &[("n", &notes.applies.to_string())])
+            };
+            if replace {
+                let alone = draft.removed_alone(kind).is_some();
+                note.push_str(" · ");
+                note.push_str(if alone {
+                    tl!("Replaces this header and footer, and no other.")
+                } else {
+                    tl!("Replaces the existing one on those pages.")
+                });
+            }
             let mut dialog = ParamDialog::new(dialog_key(kind), heading.clone(), rows(kind, &geometry, which.as_deref()))
                 .values(craft::ui::contract::Bind::bound(fields))
                 .previews(true)
                 .ok_enabled(notes.ready)
-                .extra_buttons(if kind == MarkKind::HeaderFooter {
-                    vec![("insert.page".to_string(), tl!("Insert Page Number").into()), ("insert.date".to_string(), tl!("Insert Date").into())]
-                } else {
-                    Vec::new()
-                })
-                .below(move |ui, _| {
-                    let applies = if applies == 1 {
-                        tl!("Applies to 1 page").to_string()
-                    } else {
-                        crate::i18n::fmt(tl!("Applies to {n} pages"), &[("n", &applies.to_string())])
-                    };
-                    if let Some(reason) = &refusal {
-                        Text::new(reason.clone()).tone(craft::theme::variant::Tone::Bad).show(ui);
-                    }
-                    Text::new(applies).show(ui);
-                    if alone {
-                        Text::new(tl!("Replaces this header and footer, and no other.")).show(ui);
-                    } else if replace {
-                        Text::new(tl!("Replaces the existing one on those pages.")).show(ui);
-                    }
-                });
-            if let Some(reason) = &notes.reason {
-                dialog = dialog.ok_reason(reason.clone().into());
+                .ok_label(if replace { tl!("Update") } else { tl!("Add") }.into())
+                .footer_note(note);
+            if let Some(reason) = notes.reason {
+                dialog = dialog.ok_reason(reason.into());
             }
             dialog
         });

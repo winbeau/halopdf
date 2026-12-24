@@ -363,20 +363,14 @@ fn eight_recent_families_are_kept() {
 }
 
 /// The pane beside the page has the numbers the ribbon has no room for, each typed in one step, and nothing the ribbon has.
-/// The buttons at the corners of the Font and Paragraph groups open it.
+/// (The buttons at the corners of the Font and Paragraph groups open their dialogs: `text_dialogs` tests those.)
 #[test]
 fn the_pane_has_what_the_ribbon_has_not() {
     let mut h = harness();
     let p = at(&h, ROWS_AT, 1.0, 0.0);
-    clicks(&mut h, p, 1);
-    h.state_mut().set_option(&egui::Context::default(), "left", "closed").unwrap();
-    h.run_steps(4);
-    assert!(h.query_all_by_label("Spacing and scale").next().is_none());
-    for group in ["Font settings", "Paragraph settings"] {
-        press(&mut h, group);
-        assert!(h.query_all_by_label("Spacing and scale").next().is_some(), "{group}");
-        assert!(h.state().views[0].session.line_editor.is_some(), "{group}: the text stays open");
-    }
+    // All of the paragraph: at a caret the numbers for letters are for those typed next.
+    clicks(&mut h, p, 3);
+    assert!(h.query_all_by_label("Spacing and scale").next().is_some());
     // The pane is at the right edge of the window, below the ribbon.
     let pane = h.query_all_by_label("Spacing and scale").next().unwrap().rect().left() - 4.0;
     let numbers: Vec<(String, egui::Rect)> =

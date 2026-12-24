@@ -169,6 +169,21 @@ pub(crate) fn report_held(ctx: &egui::Context, column: Id, child: Id, kind: Held
     });
 }
 
+/// The width the labelled rows of each content-sized `Stack` column take at its widest label, as its first sweep found
+/// it, by column id.
+#[derive(Default)]
+pub(crate) struct LabelledWidths(IdMap<f32>);
+
+/// Reports that the labelled rows of the content-sized column `column` take `width` at the widest label its sweep
+/// found: the control of one row may be under the label of another. A column with no first sweep open takes no report.
+pub(crate) fn report_labelled(ctx: &egui::Context, column: Id, width: f32) {
+    pass_state::with::<LabelledWidths, _>(ctx, |labelled| {
+        if let Some(widest) = labelled.0.get_mut(&column) {
+            *widest = widest.max(width);
+        }
+    });
+}
+
 /// The kind of the held child `child` of the column `column`, as the column's first sweep reported it, while the
 /// column's measuring run runs.
 pub(crate) fn held_kind(ctx: &egui::Context, column: Id, child: Id) -> Option<HeldKind> {
@@ -984,7 +999,9 @@ fn measure_sharing<R>(ui: &mut Ui, env: &Env, id: Id, axis: Axis, layout: egui::
 /// measuring run sweeps the children once, each held child reporting the width it measured at (`report_held`). When
 /// one of them measured narrower than the column settled on, it sweeps them again with that width, at which the held
 /// children measure in the column's width and the others reuse their records; else the first sweep stands, and each
-/// held child keeps the record it made at its own width, which is the column's. It records which
+/// held child keeps the record it made at its own width, which is the column's. The column settles on the width its
+/// labelled rows take at the widest label (`report_labelled`), at most its room: a wide control measured before that
+/// label showed is not narrowed to the widest row found. It records which
 /// (`sub(id, "column")`): the real run gives the held children the width the column shows at only after a second
 /// sweep, so each shows as its records were made.
 // PLAN: the second sweep's need is decided once for the column, not per held container at body/hooks.rs's reuse
@@ -1006,8 +1023,9 @@ fn run_column<R>(ui: &mut Ui, env: &Env, id: Id, layout: egui::Layout, mut body:
         let column = across.then(|| ColumnSweep::Column(id, flow_room(ui).x));
         return sweep(ui, column, &mut body);
     }
-    let (inner, rect, again) = crate::contract::keeping_ids(&ctx, || {
+    let (inner, rect, column, again) = crate::contract::keeping_ids(&ctx, || {
         pass_state::with::<HeldWidths, _>(&ctx, |held| held.0.insert(id, IdMap::default()));
+        pass_state::with::<LabelledWidths, _>(&ctx, |labelled| labelled.0.insert(id, 0.0));
         let env = column_env(Some(ColumnSweep::Count(id)));
         let installed = Env::install_for(ui, env.clone());
         let (inner, rect) = measure_sharing(ui, &env, id, Axis::Y, layout, &mut body);
@@ -1015,11 +1033,12 @@ fn run_column<R>(ui: &mut Ui, env: &Env, id: Id, layout: egui::Layout, mut body:
         let narrowest = pass_state::with::<HeldWidths, _>(&ctx, |held| {
             held.0.get(&id).map_or(f32::INFINITY, |children| children.values().fold(f32::INFINITY, |least, (_, width)| least.min(*width)))
         });
+        let labelled = pass_state::with::<LabelledWidths, _>(&ctx, |labelled| labelled.0.remove(&id)).unwrap_or(0.0);
+        let column = rect.width().max(labelled.min(flow_room(ui).x));
         // Half a point: less than a pixel shows at any scale the box runs.
-        let again = narrowest < rect.width() - 0.5;
-        ((inner, rect, again), again)
+        let again = narrowest < column - 0.5;
+        ((inner, rect, column, again), again)
     });
-    let column = rect.width();
     // 0 when the first sweep stands, so nothing an earlier run of the pass left is read.
     found(&ctx, true, key, Vec2::ZERO, Vec2::new(if again { column } else { 0.0 }, 0.0));
     // The second sweep reads the held children's kinds (`held_kind`); the column's record closes after it.

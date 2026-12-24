@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use halopdf_engine::ocr::PlacedWord;
 use halopdf_engine::{
-    AddedContent, AddedText, BlockStyle, DocId, Edit, EditNotice, FontSource, FormatNote, LetterFonts, RangeStyle, Session, TextPaint, TextPlace,
-    export,
+    AddedContent, AddedText, BlockStyle, DocId, Edit, EditNotice, FontSource, FormatNote, LetterFonts, ParagraphPaint, PictureOf, RangeStyle,
+    Session, TextPaint, TextPlace, export,
 };
 
 use crate::support::pdf;
@@ -180,4 +180,114 @@ fn added_text_gives_and_takes_a_format() {
     s.apply(id, Edit::PaintText { place: place(&s, id, 1, "second"), paint: own }).unwrap();
     let is = look(&s, id, 1, "second");
     assert_eq!((is.0.as_deref(), is.1, is.2), (Some("Helvetica-Oblique"), Some(9.0), Some(false)));
+}
+
+/// Two paragraphs of three rows and of two in one block, the second set in, and a row alone.
+fn paragraphs() -> (Session, DocId) {
+    let rows = [
+        (20.0, 180.0, "The committee met on Monday to read the"),
+        (20.0, 166.0, "yearly report, which two of its members"),
+        (20.0, 152.0, "had not seen."),
+        (20.0, 138.0, "Then it was decided to read it again on"),
+        (20.0, 124.0, "Tuesday."),
+        (20.0, 40.0, "Alone"),
+    ];
+    let content: String = rows.iter().map(|(x, y, row)| format!("BT /F1 14 Tf {x} {y} Td ({row}) Tj ET\n")).collect();
+    let bodies = [
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 200] >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>".to_vec(),
+        pdf::stream("", &content),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec(),
+    ];
+    let mut s = Session::new();
+    let id = s.open("paragraphs.pdf", None, Arc::new(pdf::build(&bodies, "")), None).unwrap();
+    (s, id)
+}
+
+fn baselines(s: &Session, id: DocId) -> Vec<f64> {
+    let mut all: Vec<f64> = s.get(id).unwrap().text_lines(0).iter().map(|line| line.baseline()[1]).collect();
+    all.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+    all
+}
+
+/// What the Paragraph dialog picks is one step, told as a change of format, and is known of the page afterwards. The space
+/// between paragraphs goes between them, not between the rows of one.
+#[test]
+fn a_paragraph_is_set_as_picked_in_one_step() {
+    let (mut s, id) = paragraphs();
+    let form = |s: &Session, block: usize| s.get(id).unwrap().paragraph_form(0, block).unwrap();
+    let is = form(&s, 0);
+    assert_eq!((is.align, is.line_spacing, is.rows, is.paragraphs), (Some(halopdf_engine::TextAlign::Left), Some(1.0), 5, 2));
+    assert_eq!((form(&s, 1).rows, form(&s, 1).paragraphs, form(&s, 1).line_spacing), (1, 1, None));
+    assert_eq!((form(&s, 0).spacing, form(&s, 1).spacing), (Some(0.0), None));
+
+    let whole = |s: &Session| TextPlace { range: 0..s.get(id).unwrap().text_blocks(0)[0].editor_text.len(), ..place(s, id, 0, "committee") };
+    let picked = |paragraph: ParagraphPaint| Box::new(TextPaint { paragraph: Some(paragraph), picked: true, ..Default::default() });
+    let was = baselines(&s, id);
+    s.apply(id, Edit::PaintText { place: whole(&s), paint: picked(ParagraphPaint { spacing: Some(9.0), ..Default::default() }) }).unwrap();
+    let is = baselines(&s, id);
+    let steps: Vec<f64> = is.windows(2).take(4).map(|pair| (pair[0] - pair[1]).round()).collect();
+    assert_eq!((steps, s.get(id).unwrap().undo_depth()), (vec![14.0, 14.0, 23.0, 14.0], 1), "{was:?}, {is:?}");
+    assert_eq!(form(&s, 0).spacing.map(f64::round), Some(9.0));
+    // The rows closer or further apart, also with letters of several looks: the space between the paragraphs stays.
+    let word = Box::new(TextPaint { size: Some(13.0), picked: true, ..Default::default() });
+    s.apply(id, Edit::PaintText { place: place(&s, id, 0, "yearly"), paint: word }).unwrap();
+    s.apply(id, Edit::PaintText { place: whole(&s), paint: picked(ParagraphPaint { line_spacing: Some(1.5), ..Default::default() }) }).unwrap();
+    let is = baselines(&s, id);
+    let steps: Vec<f64> = is.windows(2).take(4).map(|pair| (pair[0] - pair[1]).round()).collect();
+    assert_eq!(steps, [21.0, 21.0, 30.0, 21.0], "{is:?}");
+    s.undo(id).unwrap();
+    s.undo(id).unwrap();
+    assert_eq!(s.undo(id).unwrap().to_string(), "Format text");
+
+    let both = ParagraphPaint { align: Some(halopdf_engine::TextAlign::Justify), line_spacing: Some(1.5), spacing: None };
+    s.apply(id, Edit::PaintText { place: whole(&s), paint: picked(both) }).unwrap();
+    let is = form(&s, 0);
+    assert_eq!((is.align, is.line_spacing, s.get(id).unwrap().undo_depth()), (Some(halopdf_engine::TextAlign::Justify), Some(1.5), 1));
+    // As it is already: no step. To the left again: one.
+    s.apply(id, Edit::PaintText { place: whole(&s), paint: picked(both) }).unwrap();
+    assert_eq!(s.get(id).unwrap().undo_depth(), 1);
+    let left = ParagraphPaint { align: Some(halopdf_engine::TextAlign::Left), ..Default::default() };
+    s.apply(id, Edit::PaintText { place: whole(&s), paint: picked(left) }).unwrap();
+    assert_eq!((form(&s, 0).align, s.get(id).unwrap().undo_depth()), (Some(halopdf_engine::TextAlign::Left), 2));
+}
+
+/// The picture of a dialog shows the letters that change, larger when they get larger, and all of a paragraph.
+#[test]
+fn a_picture_shows_the_text_as_it_will_be() {
+    let (s, id) = paragraphs();
+    let doc = s.get(id).unwrap();
+    let place = place(&s, id, 0, "Monday");
+    let ink = |page: &halopdf_render::RenderedPage| page.rgba.as_chunks::<4>().0.iter().filter(|p| p[0] < 128).count();
+    // How many rows of pixels have ink.
+    let high = |page: &halopdf_render::RenderedPage| {
+        page.rgba.as_chunks::<4>().0.chunks(page.width as usize).filter(|row| row.iter().any(|p| p[0] < 128)).count()
+    };
+    let picture = |edits: &[Edit], of: PictureOf| doc.format_preview(0).unwrap().picture(edits, &of, [200.0, 60.0], 2.0).unwrap();
+    let was = picture(&[], PictureOf::Letters(place.clone()));
+    assert!(was.width == 400 && was.height <= 120, "{} by {}: its row alone", was.width, was.height);
+    let paint = Box::new(TextPaint { size: Some(24.0), picked: true, ..Default::default() });
+    let is = picture(&[Edit::PaintText { place: place.clone(), paint }], PictureOf::Letters(place.clone()));
+    assert!(ink(&was) > 200 && high(&is) > high(&was) * 5 / 4, "{} and {}", high(&was), high(&is));
+    let all = picture(&[], PictureOf::Paragraph(place.clone()));
+    assert!(ink(&all) > 200 && all.width <= 400 && all.height <= 120);
+    // Text the paragraph runs over isn't in its picture, only the paragraph is.
+    let whole = TextPlace { range: 0..place.text.len(), ..place.clone() };
+    let far = ParagraphPaint { line_spacing: Some(2.4), ..Default::default() };
+    let far = [Edit::PaintText { place: whole.clone(), paint: Box::new(TextPaint { paragraph: Some(far), picked: true, ..Default::default() }) }];
+    let mut without = Session::new();
+    let bare = without.open("bare.pdf", None, s.get(id).unwrap().bytes.clone(), None).unwrap();
+    let alone = TextPlace { range: 0..5, ..self::place(&without, bare, 0, "Alone") };
+    without.apply(bare, Edit::EditTextBlock { page: 0, block: alone.block, text: String::new(), style: BlockStyle::default() }).unwrap();
+    let bare = without.get(bare).unwrap().format_preview(0).unwrap().picture(&far, &PictureOf::Paragraph(whole.clone()), [200.0, 60.0], 2.0);
+    let over = picture(&far, PictureOf::Paragraph(whole));
+    assert!(over.rgba == bare.unwrap().rgba && ink(&over) > 200);
+    // Text that isn't on a page yet, on a sheet with nothing else on it.
+    let text = AddedText { rect: [40.0, 100.0, 240.0, 124.0], text: "New".into(), ..Default::default() };
+    let sheet =
+        |edits: &[Edit]| doc.format_preview(0).unwrap().blank().picture(edits, &PictureOf::Area([40.0, 100.0, 240.0, 124.0]), [200.0, 60.0], 2.0);
+    assert_eq!(ink(&sheet(&[]).unwrap()), 0);
+    assert!(ink(&sheet(&[Edit::AddText { page: 0, text }]).unwrap()) > 100);
+    assert_eq!((doc.undo_depth(), doc.dirty), (0, false));
 }

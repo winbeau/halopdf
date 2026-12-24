@@ -17,15 +17,24 @@ const LEAST_COLUMN: f64 = 8.0;
 /// The share of the way between two baselines that is the lower row's: letters rise that much more than they hang down.
 const RISE: f64 = 0.8;
 
+/// How far apart the ends of rows of letters of `size` may be that are stretched to one edge.
+fn even_within(size: f64) -> f64 {
+    (0.06 * size).max(0.6)
+}
+
 /// How far apart the baselines of two rows are, for letters of these sizes, as a multiple of the line spacing.
 pub(super) fn height(above: f64, below: f64) -> f64 {
     (1.0 - RISE) * above + RISE * below
 }
 
+/// Whether `c` is as wide as it is high, as Chinese, Japanese and Korean letters are.
+pub(in crate::text) fn is_wide(c: char) -> bool {
+    matches!(u32::from(c), 0x1100..=0x11FF | 0x2E80..=0xD7FF | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFF60 | 0x20000..)
+}
+
 /// How much of a word stands at the end of a row on its own, by the room its letters take: a wide one counts as two.
 fn share(piece: &str, word: &str) -> f64 {
-    let wide = |c: char| matches!(u32::from(c), 0x1100..=0x11FF | 0x2E80..=0xD7FF | 0xF900..=0xFAFF | 0xFE30..=0xFE4F | 0xFF00..=0xFF60 | 0x20000..);
-    let room = |text: &str| text.chars().map(|c| if wide(c) { 2.0 } else { 1.0 }).sum::<f64>();
+    let room = |text: &str| text.chars().map(|c| if is_wide(c) { 2.0 } else { 1.0 }).sum::<f64>();
     room(piece) / room(word).max(1.0)
 }
 
@@ -36,6 +45,48 @@ pub(in crate::text) fn spaces_between(above: &str, below: &str) -> usize {
     let thai = |c: char| matches!(c, '\u{0e01}'..='\u{0e5b}');
     let parted = !crate::linebreak::breaks(&String::from_iter([last, first])).is_empty();
     usize::from(!(last.is_whitespace() || first.is_whitespace() || last == '-' || parted || thai(last) || thai(first)))
+}
+
+/// The most that two letters of a row are set apart to fill it, in ems: more reads as a space between them.
+const MOST_APART: f64 = 0.18;
+
+/// How far apart the letters of `row` are set to take up `free` more: after each of its characters. That is at the spaces
+/// between its words, and in writing that has none between any two letters. `size` is that of a character, in the unit of
+/// `free`.
+pub(super) fn spread(row: &[char], free: f64, size: impl Fn(usize) -> f64) -> Vec<f64> {
+    let mut out = vec![0.0; row.len()];
+    let inked = |c: &char| !c.is_whitespace();
+    let (Some(first), Some(last)) = (row.iter().position(inked), row.iter().rposition(inked)) else { return out };
+    let mark = |c: char| matches!(u32::from(c), 0x3099 | 0x309A | 0xFE00..=0xFE0F);
+    if free.abs() < 1e-3 * row.len() as f64 {
+        // What numbers in the page are rounded to.
+        return out;
+    }
+    let (mut spaces, mut letters) = (Vec::new(), Vec::new());
+    for (i, pair) in row.windows(2).enumerate().take(last).skip(first) {
+        let &[a, b] = pair else { continue };
+        if a.is_whitespace() {
+            spaces.push(i);
+        } else if !b.is_whitespace() && !mark(b) && (is_wide(a) || is_wide(b)) {
+            letters.push(i);
+        }
+    }
+    let each = free / (spaces.len() + letters.len()).max(1) as f64;
+    let mut left = free;
+    for i in letters {
+        let own = each.min(MOST_APART * size(i));
+        left -= own;
+        if let Some(slot) = out.get_mut(i) {
+            *slot = own;
+        }
+    }
+    let each = left / spaces.len().max(1) as f64;
+    for i in spaces {
+        if let Some(slot) = out.get_mut(i) {
+            *slot = each;
+        }
+    }
+    out
 }
 
 /// Where the rows of a paragraph are along and across their baselines, and which of them only go on from the one above.
@@ -52,6 +103,13 @@ pub(in crate::text) struct Layout {
     sizes: Vec<f64>,
     /// The step from one baseline to the next, as a multiple of what the sizes of the letters ask for.
     spacing: f64,
+    /// Whether the rows that the text goes on after are stretched to end at one edge. `None` when there are too few of them
+    /// to tell.
+    even: Option<bool>,
+    /// Where the first of those rows ends.
+    full: Option<f64>,
+    /// The rows are too short to tell by where they end that a paragraph does.
+    narrow: bool,
 }
 
 impl Layout {
@@ -86,7 +144,7 @@ impl Layout {
             // A row alone grows as far as the page's margin.
             right = right.max(crop[2] - 36.0);
         }
-        let wraps = (0..rows.len())
+        let wraps: Vec<Option<usize>> = (0..rows.len())
             .map(|r| {
                 let (above, below) = (r.checked_sub(1)?, rows.get(r)?.first()?);
                 if below.soft_break || below.hard_break {
@@ -122,7 +180,66 @@ impl Layout {
             .filter(|v| *v > 0.0)
             .fold(f64::INFINITY, f64::min);
         let spacing = if spacing.is_finite() { spacing } else { 1.2 };
-        Some(Layout { wraps, left, right, centre, baselines, sizes, spacing })
+        let narrow = centre.map_or(right - left.iter().copied().fold(f64::MAX, f64::min), |(_, widest)| widest)
+            < LEAST_COLUMN * sizes.iter().copied().fold(size, f64::max);
+        // The rows with another after them that goes on, by where they end, and where those start.
+        let goes_on = |r: &usize| wraps.get(*r).is_some_and(Option::is_some);
+        let ends: Vec<f64> = (1..rows.len()).filter(goes_on).filter_map(|r| extents.get(r - 1)).map(|e| e.1).collect();
+        let starts: Vec<f64> = (1..rows.len()).filter(goes_on).filter_map(|r| left.get(r)).copied().collect();
+        let apart = |at: &[f64]| at.iter().copied().fold(f64::MIN, f64::max) - at.iter().copied().fold(f64::MAX, f64::min);
+        // An edit that stretched its rows says so.
+        let told = rows.iter().filter_map(|row| row.first()).any(|line| line.stretched);
+        let even = if centre.is_some() || !first.upright() {
+            Some(false)
+        } else if told {
+            Some(true)
+        } else {
+            (ends.len() > 1).then(|| apart(&ends) < even_within(size) && apart(&starts) < 0.5 * size)
+        };
+        let full = ends.first().copied();
+        // Rows that reach the edge say where it is better than the numbers beside them.
+        let last = ends.iter().copied().fold(f64::MIN, f64::max);
+        let right = if even == Some(true) && (right - last).abs() < even_within(size) { last } else { right };
+        Some(Layout { wraps, left, right, centre, baselines, sizes, spacing, even, full, narrow })
+    }
+
+    /// Whether the rows of `block`, which this is of, are stretched to end at one edge. Where they are too few to tell, as in a
+    /// paragraph of two rows, the page's other paragraphs with the same edges do. `lines` are the page's.
+    pub(in crate::text) fn stretched(&self, block: &TextBlock, lines: &[TextLine], crop: [f64; 4]) -> bool {
+        self.even.unwrap_or_else(|| {
+            let (Some(end), size) = (self.full, self.sizes.first().copied().unwrap_or(1.0)) else { return false };
+            let like = |other: &TextBlock| other.rows.len() > 2 && (other.rect[0] - block.rect[0]).abs() < 0.5 * size && other.rect[2] > end - size;
+            super::group_blocks(lines).iter().filter(|other| like(other)).any(|other| {
+                let layout = Layout::of(other, lines, crop);
+                layout.is_some_and(|layout| layout.even == Some(true) && layout.full.is_some_and(|own| (own - end).abs() < even_within(size)))
+            })
+        })
+    }
+
+    /// Whether row `row` of `block`, which this is of, starts a paragraph after another one, as far as the page tells: the one
+    /// above ends early for a reader too ([`TextBlock::wraps`]).
+    pub(in crate::text) fn starts_paragraph(&self, block: &TextBlock, row: usize) -> bool {
+        let ends = |above: usize| block.editor_text.match_indices('\n').nth(above).is_some_and(|(at, _)| !block.wraps.contains(&at));
+        let told = !self.narrow && self.centre.is_none() && self.wraps.get(row).is_some_and(Option::is_none);
+        told && row.checked_sub(1).is_some_and(ends)
+    }
+
+    /// Whether all rows but the first of a paragraph start at one edge.
+    pub(super) fn starts_even(&self) -> bool {
+        let body: Vec<f64> =
+            (0..self.left.len()).filter(|r| self.wraps.get(*r).is_some_and(Option::is_some)).filter_map(|r| self.left.get(r)).copied().collect();
+        let size = self.sizes.first().copied().unwrap_or(1.0);
+        self.centre.is_none() && body.first().is_none_or(|first| body.iter().all(|left| (left - first).abs() < 0.5 * size))
+    }
+
+    /// Where the rows may end.
+    pub(super) fn right(&self) -> f64 {
+        self.right
+    }
+
+    /// The layout with rows that may end at `right`.
+    pub(super) fn ending_at(self, right: f64) -> Layout {
+        Layout { right, ..self }
     }
 
     /// The line breaks of `draft`, which the paragraph's text became, that only go on to the next row: by their index among
@@ -188,14 +305,17 @@ impl Layout {
 /// the text. `/PCSoft` (`soft`) is a wrap and rejoins when the box widens, with `/N` the exact number of
 /// separator characters it consumed (0 for a Chinese, Japanese or Thai word split), so a rejoin restores
 /// what was actually there instead of guessing a single space (#2529). `/W` is the width the row could
-/// have had, in ems of its first letters: the letters of all rows may end short of it. Neither is a paragraph
-/// region, so the lines stay in one scope.
-pub(in crate::text) fn row_break_marker(soft: Option<usize>, width: f64) -> [Op; 2] {
+/// have had, in ems of its first letters: the letters of all rows may end short of it. `/J` says that the rows of the
+/// paragraph are stretched to end at one edge (`stretched`). Neither is a paragraph region, so the lines stay in one scope.
+pub(in crate::text) fn row_break_marker(soft: Option<usize>, width: f64, stretched: bool) -> [Op; 2] {
     let mut properties = Dict::new();
     if let Some(gap) = soft {
         properties.set(b"N".to_vec(), Object::Int(i64::try_from(gap).unwrap_or(i64::MAX)));
     }
     properties.set(b"W".to_vec(), halopdf_content::num(width));
+    if stretched {
+        properties.set(b"J".to_vec(), Object::Bool(true));
+    }
     let name = if soft.is_some() { "PCSoft" } else { "PCHard" };
     [Op::new("BDC", vec![Object::name(name), Object::Dict(properties)]), Op::new("EMC", vec![])]
 }

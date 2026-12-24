@@ -352,6 +352,19 @@ fn a_preset_is_named_with_enter_and_brings_its_settings_back() {
     assert!(h.state().print_draft.grayscale, "the settings stay as they are");
 }
 
+/// "Save as preset" brings up the name with the cursor in it: it is typed without a press on the field first.
+#[test]
+fn the_name_of_a_new_preset_is_typed_at_once() {
+    let mut h = opened(4);
+    h.set("color_mode", json!("grayscale"));
+    h.set("preset", json!("save"));
+    h.run_steps(2);
+    assert!(h.get_by_role_and_label(Role::TextInput, "Preset name").accesskit_node().is_focused(), "the cursor is in the name");
+    h.event(egui::Event::Text("Grey".into()));
+    h.run_steps(2);
+    assert_eq!(h.state().print_draft.preset_name.as_deref(), Some("Grey"));
+}
+
 /// The PDF menu saves without changing the printer; a cancelled pick leaves the dialog as it was.
 #[test]
 fn the_pdf_menu_saves_a_pdf_and_keeps_the_printer() {

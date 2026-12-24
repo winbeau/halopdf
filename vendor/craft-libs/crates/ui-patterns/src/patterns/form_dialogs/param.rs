@@ -5,12 +5,17 @@
 mod parse;
 
 use super::fields::{DialogFields, FieldValue};
+use crate::contract::{Politeness, Show as _};
+use crate::display::{Shade, Text};
+use crate::notices::{Notice, NoticeLayout};
 use crate::patterns::blend_keys::BlendKeyEntry;
 use crate::runtime::env::{Label, UnitKind};
 use crate::runtime::requests::{ColorRequest, EyedropperRequest, ListingRequest, PathKind};
+use crate::style::TypeRole;
 use crate::value_drag::SliderScale;
 use craft_host::PickRequest;
 use craft_theme::Srgba;
+use craft_theme::variant::Tone;
 use egui::{Response, Ui};
 use std::fmt;
 use std::path::PathBuf;
@@ -489,6 +494,10 @@ pub(crate) struct RowOptions {
     stacked_options: bool,
     /// A radio row's caption stands beside its options, as any row's beside its control ([`Param::captioned_options`]).
     captioned_options: bool,
+    /// The caption in the label column beside a check box ([`Param::captioned`]).
+    check_caption: Option<Label>,
+    /// The line under the row's control, in the colour of a tone or muted ([`Param::help`], [`Param::fault`]).
+    help: Option<(Option<Tone>, Label)>,
     /// The option of the radio row before this one that the row stands under ([`Param::under_option`]).
     under_option: Option<String>,
     beside: bool,
@@ -785,11 +794,33 @@ impl Param {
         Self::new(key, label, ParamKind::ReadOnlyText { text: text.into() })
     }
 
+    /// A small muted line in the column of the controls, about the control above it. It has no value and no control.
+    pub fn note(key: impl Into<String>, text: impl Into<Label>) -> Self {
+        let text = text.into();
+        Self::custom(key, Label::Empty, move |ui, _, _| Text::new(text.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui))
+    }
+
+    /// What is wrong with the control above it (`Tone::Bad`), or what to know about it, in the column of the controls and
+    /// read out as it appears. It has no value and no control.
+    pub fn alert(key: impl Into<String>, tone: Tone, text: impl Into<Label>) -> Self {
+        let text = text.into();
+        Self::custom(key, Label::Empty, move |ui, _, _| {
+            Notice::new(tone, text.clone()).layout(NoticeLayout::Inline).announce(Politeness::Polite).show(ui).response
+        })
+    }
+
     /// A section heading: the label as the title of a section whose body is the rows that follow, up to the next
-    /// section. It has no value and no control.
+    /// section. It has no value and no control. In a document dialog a section is a card, and one with an empty label a
+    /// card with no heading ([`Param::card`]).
     pub fn section(label: impl Into<Label>) -> Self {
         let label = label.into();
         Self::new(format!("section:{}", label.as_str()), label, ParamKind::Section)
+    }
+
+    /// In a document dialog, the rows that follow stand on a card of their own, up to the next section, with no heading
+    /// over them. `key` tells the cards of a dialog apart.
+    pub fn card(key: impl Into<String>) -> Self {
+        Self::new(key, Label::Empty, ParamKind::Section)
     }
 
     /// A number row with a unit menu after the field. `base` is the value in base units; the field shows
@@ -1009,6 +1040,29 @@ impl Param {
         self
     }
 
+    /// For a [`ParamKind::Bool`] row: `caption` stands before the check box in the form's label column, as over a group a
+    /// Mac dialog names at its first box (Show: with the boxes under one another); the box keeps its own label. Other
+    /// kinds are unchanged.
+    #[must_use]
+    pub fn captioned(mut self, caption: impl Into<Label>) -> Self {
+        self.options.get_or_insert_default().check_caption = Some(caption.into());
+        self
+    }
+
+    /// A small muted line right under the row's control that says what to know about it.
+    #[must_use]
+    pub fn help(mut self, text: impl Into<Label>) -> Self {
+        self.options.get_or_insert_default().help = Some((None, text.into()));
+        self
+    }
+
+    /// A small line right under the row's control that says what is wrong with its value.
+    #[must_use]
+    pub fn fault(mut self, text: impl Into<Label>) -> Self {
+        self.options.get_or_insert_default().help = Some((Some(Tone::Bad), text.into()));
+        self
+    }
+
     /// The row belongs to the option `id` of the radio row it follows: it stands under that option, one indent step in
     /// (production's Pages per file under Number of pages), or right after the option, with no caption of its own,
     /// when the radio row's options stand in a row ([`options_in_row`](Param::options_in_row); production's colour
@@ -1023,9 +1077,21 @@ impl Param {
     /// The label the row shows beside its control, in the label column of the form: `None` for a row without one, whose
     /// control names itself (a check box), stands under an option or takes the form's width.
     pub fn caption(&self) -> Option<&Label> {
-        let beside =
-            !matches!(self.kind, ParamKind::Bool { .. } | ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
+        if matches!(self.kind, ParamKind::Bool { .. }) {
+            return self.check_caption();
+        }
+        let beside = !matches!(self.kind, ParamKind::Section) && self.nested_under().is_none() && !self.option().full_width();
         Some(&self.label).filter(|label| beside && !label.as_str().is_empty())
+    }
+
+    /// The caption beside a check box ([`captioned`](Param::captioned)).
+    pub(crate) fn check_caption(&self) -> Option<&Label> {
+        self.options.as_deref()?.check_caption.as_ref()
+    }
+
+    /// The line under the row's control ([`help`](Param::help), [`fault`](Param::fault)).
+    pub(crate) fn help_line(&self) -> Option<&(Option<Tone>, Label)> {
+        self.options.as_deref()?.help.as_ref()
     }
 
     /// The option of the radio row before this one that the row stands under ([`under_option`](Param::under_option)).

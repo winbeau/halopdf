@@ -11,11 +11,8 @@ use craft::ui::text::NumberField;
 use egui::Ui;
 
 use super::ribbon::{Pick, run};
-use super::{CHAR_SPACING_RANGE, Format, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target};
+use super::{CHAR_SPACING_RANGE, Format, LINE_SPACING_RANGE, PARAGRAPH_SPACING_RANGE, SCALE_RANGE, Target};
 use crate::HaloPdfApp;
-
-/// The line spacings that can be typed, as a multiple of the size.
-const LINE_SPACING_RANGE: std::ops::RangeInclusive<f64> = 0.5..=5.0;
 
 /// One number of the section.
 struct Row {
@@ -33,14 +30,16 @@ struct Row {
 fn rows(target: &Target, format: &Format) -> Vec<Row> {
     let characters = Row {
         name: tl!("Character spacing"),
-        value: target.extras().map_or(format.text.char_spacing, |extras| Some(extras.char_spacing)),
+        value: format.text.char_spacing,
         unit: Some(UnitKind::Points),
         range: CHAR_SPACING_RANGE,
         step: 0.5,
         automatic: false,
         pick: Pick::CharSpacing,
     };
-    let Some(extras) = target.extras() else { return vec![characters] };
+    if target.extras().is_none() {
+        return vec![characters];
+    }
     vec![
         Row {
             name: tl!("Line spacing"),
@@ -62,7 +61,7 @@ fn rows(target: &Target, format: &Format) -> Vec<Row> {
         },
         Row {
             name: tl!("Horizontal scale"),
-            value: Some(extras.scale),
+            value: format.text.scale,
             unit: Some(UnitKind::Percent),
             range: SCALE_RANGE,
             step: 5.0,

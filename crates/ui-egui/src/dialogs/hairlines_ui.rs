@@ -61,12 +61,13 @@ fn params(count: usize, current: usize, unit: Unit) -> Vec<Param> {
         Param::number(key, label, 0.0, 0.001 * k, decimals).bounds(Some(0.0), Some(Hairlines::MAX_POINTS * k)).unit(unit_kind(unit))
     };
     vec![
-        width("narrower", tl!("Narrower than")),
+        Param::card("card.lines"),
+        width("narrower", tl!("Narrower than")).help(tl!("Zero-width lines always count as narrower.")),
         width("width", tl!("New width")),
-        Param::read_only_text("narrower_note", "", tl!("Zero-width lines always count as narrower.")).full_width(),
         Param::new("type3", tl!("Type 3 font glyphs"), ParamKind::bool(false)),
-        Param::new("patterns", tl!("Pattern strokes"), ParamKind::bool(false)),
-        Param::read_only_text("also_note", "", tl!("Lines drawn inside Type 3 glyphs and tiling patterns; off by default.")).full_width(),
+        Param::new("patterns", tl!("Pattern strokes"), ParamKind::bool(false))
+            .help(tl!("Lines drawn inside Type 3 glyphs and tiling patterns; off by default.")),
+        Param::card("card.pages"),
         PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo),
     ]
 }
@@ -87,6 +88,7 @@ impl HaloPdfApp {
                 .values(Bind::bound(fields))
                 .ok_label(Label::from(tl!("Fix")))
                 .ok_enabled(ready)
+                .ok_reason(tl!("The new width must be more than zero.").into())
         });
         crate::dialogs::host::open(self, dialog);
     }

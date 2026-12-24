@@ -299,6 +299,66 @@ ribbon tab	Review	审阅
 	You are about to apply {n} redaction marks. Text, images and drawings under the marks, and comments and form fields that overlap them, are removed permanently.	即将应用 {n} 个涂黑标记。标记下的文本、图像和绘图，以及与其重叠的注释和表单域，将被永久删除。
 	{n} match(es) marked for redaction.	已标记 {n} 处匹配，等待涂黑。
 
+# Protect Using Password.
+	Requires user to enter a password for:	密码用于：
+	The password is made only of characters that passwords ignore, such as soft hyphens.	密码里只有会被忽略的字符，例如软连字符。
+	Type a permissions password.	请输入权限密码。
+	Type a document open password.	请输入文档打开密码。
+	The permissions passwords don't match.	两次输入的权限密码不一致。
+	The document open passwords don't match.	两次输入的文档打开密码不一致。
+	The second password is made only of characters that passwords ignore, such as soft hyphens.	第二个密码里只有会被忽略的字符，例如软连字符。
+	The document open password and the permissions password must be different.	文档打开密码和权限密码不能相同。
+	Restrict editing and printing of the document	限制编辑和打印
+	Require a password to open the document	打开文档时要求输入密码
+	Change Permissions Password	权限密码
+	Re-type Permissions Password	重新输入权限密码
+	Document Open Password	文档打开密码
+	Re-type Document Open Password	重新输入文档打开密码
+	The document needs its open password to open, and its permissions password to change the restrictions. Both are applied when you save.	打开文档需要打开密码，更改限制需要权限密码。两者都在保存时应用。
+
+# Document Properties, PDF/A, renaming, and the other dialogs.
+	This document has no custom properties.	本文档没有自定义属性。
+	Embedded subset	已嵌入子集
+font	Embedded	已嵌入
+	Not embedded (substituted)	未嵌入（用其他字体代替）
+	Add at least one step.	请至少添加一个步骤。
+	Type a new name.	请输入新的名称。
+	Digits	位数
+	{kind} Properties	{kind}属性
+	Declared conformance	声明的一致性
+	Output intent	输出意图
+	Type a name.	请输入名称。
+	a file named {name} already exists in that folder	该文件夹里已有名为 {name} 的文件
+	a file name can't contain {n}	文件名不能包含 {n}
+	a file name can't contain control characters	文件名不能包含控制字符
+	a file name can't end with a dot	文件名不能以句点结尾
+	{n} is a name Windows reserves for a device	{n} 是 Windows 保留的设备名称
+	a file name can be at most {n} bytes	文件名最多 {n} 个字节
+	the full path would be over this system's limit of {n} characters: use a shorter name	完整路径会超过系统的 {n} 个字符上限，请用短一点的名称
+	The new width must be more than zero.	新宽度必须大于零。
+	Undo brings them back until the document is closed.	关闭文档之前，可以用“撤销”找回。
+	Verify to see what the document needs.	点“验证”查看文档还缺什么。
+	Exclude image/OCR text	排除图像和 OCR 文本
+	Exclusions use PDF tags. Untagged tables and code remain included. Image exclusion also removes invisible text.	按 PDF 标签排除，没有标签的表格和代码仍会计入。排除图像时，不可见的文本也不计入。
+	Their appearances as well as the page.	连同它们的外观一起转换。
+	Re-encoded in the target space; JPEGs stay JPEG.	按目标颜色重新编码，JPEG 仍是 JPEG。
+	Pictures too	图片
+	Pure black stays 100% K or gray 0 instead of a mix.	纯黑保持 100% K（或灰度 0），不变成混合色。
+	By the standard device formulas; profiles are not applied.	按标准设备公式转换，不使用配置文件。
+	Type a header or a footer.	请输入页眉或页脚文本。
+	Choose the file to show.	请选择要显示的文件。
+	Type the watermark's text.	请输入水印文本。
+	Choose the marks to add.	请选择要添加的标记。
+	Type the script's name.	请输入脚本名称。
+	Turn on at least one of the filters.	请至少打开一项处理。
+	All Commands	所有命令
+	Discard embedded search index	丢弃嵌入的搜索索引
+	Discard external cross-references	丢弃外部交叉引用
+	{n} image optimized	已优化 {n} 张图像
+	{n} images optimized	已优化 {n} 张图像
+	{n} item discarded	已丢弃 {n} 项
+	{n} items discarded	已丢弃 {n} 项
+
 # The dialogs, panels and menus the tabs open.
 	Only text fields and check boxes with one export value can be copied into a grid	只有文本字段和只有一个导出值的复选框可以复制成网格
 	Select one field to copy it into a grid	请选择一个字段，再复制成网格
@@ -370,9 +430,16 @@ ribbon tab	Review	审阅
 	Original: {n} pages. Replacement: pages {a} to {b} of {m}.	原有 {n} 页。替换为：第 {a} 到 {b} 页（共 {m} 页）。
 	Page ranges	页面范围
 	Split by	拆分方式
+	All the pages would go into one file.	所有页面都会在同一个文件里，不用拆分。
+split	MB at most	MB 以内
+split	per file	页一个文件
 	to (of {n})	到（共 {n} 页）
+button	Number	编号
+	The last page comes before the first.	末页在首页之前。
+	Replacement	替换文件
 	Page Properties	页面属性
 	Tab Order	Tab 顺序
+	The selected pages have different tab orders.	选中的页面 Tab 顺序各不相同，请选一种。
 	The document changed while the dialog was open, so nothing was changed. Open Page properties again to set the tab order.	对话框打开期间文档有改动，所以没有做任何更改。请重新打开“页面属性”来设置 Tab 顺序。
 	Unspecified	未指定
 	Use Column Order	按列顺序
@@ -402,6 +469,17 @@ ribbon tab	Review	审阅
 	The letters have the format, but the paragraph couldn't take the alignment and line spacing.	字的格式已经套用，但这一段的对齐和行距没有改。
 	Added text can't use this font, so it has the standard font that is most like it.	添加的文字不能用这种字体，已换成最接近的标准字体。
 	{font} has none of these letters, so nothing was changed.	字体“{font}”里没有这些字，所以没有更改。
+	Font…	字体…
+	Paragraph…	段落…
+	Font style	字形
+font style	Regular	常规
+	Bold italic	粗斜体
+paragraph	Alignment	对齐方式
+	One line of text has no line spacing.	只有一行文字，没有行距可调。
+	Paragraph spacing is for text boxes with several paragraphs.	文本框里有几个段落时，才能设置段落间距。
+	What you type on a scan looks like the scan. Select text to change its format.	在扫描件上打的字和扫描件一样。要改格式，请先选中文字。
+	Text that is turned or runs from right to left has one format. Select all of it to change that.	旋转的文字和从右到左的文字只能统一改格式，请先全部选中。
+	{font} has none of these letters, so their font wasn't changed.	字体“{font}”里没有这些字，所以没有换字体。
 	Spacing and scale	间距和缩放
 	Fonts on this page	本页的字体
 	Standard fonts	标准字体
@@ -620,6 +698,10 @@ ribbon tab	Review	审阅
 	Two-sided, turned on the short edge	双面，沿短边翻转
 printed in	Colour	彩色
 	Subset	奇偶页
+	All pages in range	范围内的所有页面
+	Even and Odd Pages	奇数页和偶数页
+	Pages from	从
+	of {count}	共 {count} 页
 	Reverse pages	逆序打印
 	A booklet chooses the sides itself: see Scale & Layout.	小册子自己决定印哪几面，见“缩放与版面”。
 	A selected area prints on a sheet of its own.	选定的区域单独印在一张纸上。
@@ -951,7 +1033,7 @@ preferences	Saving	保存
 	The document changed. Reopen Document Properties to edit the current version.	文档已改动。请重新打开“文档属性”来编辑当前版本。
 	Marked content	标记的内容
 	Tag properties	标签属性
-	Action name	动作名称
+	Action name	操作名称
 	No free file name for {name}	{name} 没有可用的文件名
 	Step to add	要添加的步骤
 	The “Run a JavaScript” step was removed: HaloPDF doesn't run scripts.	已删除“运行 JavaScript”步骤：HaloPDF 不运行脚本。
@@ -1272,7 +1354,7 @@ preferences	Saving	保存
 	Looking for files…	正在查找文件…
 	Main menu	主菜单
 	Maintain aspect ratio	保持宽高比
-	Mark as decorative	标为装饰内容
+	Mark as decorative	标为装饰性图形
 	Mark as unread	标为未读
 	Menu bar	菜单栏
 	Menus	菜单
@@ -1427,7 +1509,6 @@ preferences	Saving	保存
 	Visible area horizontal position	可见区域的水平位置
 	Visible area vertical position	可见区域的垂直位置
 	Watermark text	水印文字
-	of {count}	共 {count}
 	set in Print Settings…	在“打印设置…”里设定
 	{app} Help	{app} 帮助
 	{app} keeps retrying; until a save succeeds, preference changes are lost when it closes.	{app} 会继续重试；保存成功之前，关闭应用会丢失对首选项的更改。

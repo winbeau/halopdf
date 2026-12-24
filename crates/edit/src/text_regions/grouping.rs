@@ -282,7 +282,9 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 // Separate same-style text objects that merely touch or overlap, with no space
                 // between them, are separate labels (for example a paragraph dragged against
                 // another, #594). Style runs and words separated by a space or gap still join.
+                // Letters that an edit set further apart are in an object of their own, too, and say that they go on.
                 && (prev.origin.bt_op == line.origin.bt_op
+                    || line.goes_on
                     || gap > prev.size.min(line.size) * 0.01
                     || !same_style(prev, line)
                     || prev.text.ends_with(char::is_whitespace)
@@ -385,8 +387,9 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 // An edit sets rows as far apart as they were, also under letters it made larger.
                 && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
                 // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.
+                // One it began a paragraph with is still in the box, however much space it was told to leave between them.
                 && ((marked && first.soft_break)
-                    || (even_gap < max_gap && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
+                    || ((even_gap < max_gap || marked && first.row_width.is_some()) && (first.soft_break || super::super::row_style::compatible(prev_row, row, lines))))
         });
         if !joins {
             blocks.push(TextBlock {

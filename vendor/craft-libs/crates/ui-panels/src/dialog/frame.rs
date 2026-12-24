@@ -279,7 +279,14 @@ pub const SIDE_BUTTONS: EndRegion = EndRegion::new().gap(REGION_GAP);
 /// `size.dialog.least` with paragraphs wrapping at `size.dialog.wrap`. A layer scrolls its body vertically unless the
 /// body is a collection; a frame in a parent's flow asks for the scroll itself.
 pub(crate) fn chrome_props() -> ContainerProps {
-    ContainerProps::new().surface(SurfaceKind::Dialog).pad(Pad::Regular).header(HEADER).least_width(LeastWidth::Dialog).wrap_width(WrapWidth::Dialog)
+    // The scroll bar stands in the padding, clear of the cards.
+    ContainerProps::new()
+        .surface(SurfaceKind::Dialog)
+        .pad(Pad::Regular)
+        .header(HEADER)
+        .least_width(LeastWidth::Dialog)
+        .wrap_width(WrapWidth::Dialog)
+        .scroll(Scroll::vertical().in_padding())
 }
 
 /// Shows `add` on a dialog's content card: a light grey rounded card (`SurfaceKind::Card`) as wide as the body, with
@@ -316,7 +323,7 @@ pub struct DialogFrame<'a> {
 impl<'a> DialogFrame<'a> {
     /// A frame titled `title`.
     pub fn new(title: impl Into<Label>) -> Self {
-        DialogFrame { common: Common::new(), props: chrome_props().scroll(Scroll::vertical()), footer: None, closable: false }.label(title)
+        DialogFrame { common: Common::new(), props: chrome_props(), footer: None, closable: false }.label(title)
     }
 
     /// The larger frame margin.

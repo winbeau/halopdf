@@ -702,6 +702,11 @@ impl HaloPdfApp {
         self.views.iter().any(|v| v.render_pending())
     }
 
+    /// Whether the Font or the Paragraph dialog is open and shows its picture of the text.
+    pub fn format_sample_shown(&self) -> bool {
+        crate::dialogs::font::sample_shown(self).or(crate::dialogs::paragraph::sample_shown(self)).unwrap_or(false)
+    }
+
     /// `true` until the installed fonts have been found and catalogued, which the Format text
     /// font field starts when it first shows. The field is shut ("Loading fonts…") while the
     /// catalogue is built, and a list opened before that closes when it arrives, so a headless

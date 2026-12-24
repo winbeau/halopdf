@@ -216,11 +216,11 @@ fn params(count: usize, current: usize) -> Vec<Param> {
     let units: Vec<NumberUnit> = Unit::ALL.iter().map(|u| NumberUnit::new(unit_id(*u), unit_kind(*u), u.label(), 1.0 / u.per_point())).collect();
     let unit_choices = Unit::ALL.iter().map(|u| (unit_id(*u).to_string(), u.label().into())).collect();
     let mut rows = vec![
-        // Paired rows, so the form spans the dialog instead of standing in one narrow column: Box beside Units, Top
-        // beside Bottom, Left beside Right.
-        Param::new("box", tl!("Box"), ParamKind::choice(boxes, Some("crop".to_string()))).beside_next(),
-        Param::new("unit", tl!("Units"), ParamKind::choice(unit_choices, Some(unit_id(Unit::Inches).to_string()))),
+        Param::card("card.box"),
+        Param::new("box", tl!("Box"), ParamKind::choice(boxes, Some("crop".to_string()))),
+        Param::new("unit", tl!("Units"), ParamKind::radio(unit_choices, Some(unit_id(Unit::Inches).to_string()))).options_in_row(),
     ];
+    // Two margins to a line: top beside bottom, left beside right.
     for (label, key, pair) in
         [(tl!("Top"), "top", true), (tl!("Bottom"), "bottom", false), (tl!("Left"), "left", true), (tl!("Right"), "right", false)]
     {
@@ -237,9 +237,9 @@ fn params(count: usize, current: usize) -> Vec<Param> {
             }
             out.response.clone()
         })
-        .full_width()
         .companions(MARGIN_KEYS),
     );
+    rows.push(Param::card("card.pages"));
     rows.push(PageRangeOptions::param("range", tl!("Pages"), count, current, PageRangeChoices::CurrentFromTo));
     rows
 }
@@ -305,7 +305,7 @@ impl HaloPdfApp {
         let media = page.map(|b| b[0]);
         let dialog = HostedParamDialog::new(ctx, KEY, fields, move |fields| {
             let label = crate::i18n::fmt(tl!("Page {label}"), &[("label", &(current + 1).to_string())]);
-            let dialog = ParamDialog::new(KEY, tl!("Set Page Boxes"), params(count, current)).values(Bind::bound(fields));
+            let dialog = ParamDialog::new(KEY, tl!("Set Page Boxes"), params(count, current)).ok_label(tl!("Set").into()).values(Bind::bound(fields));
             // The current page's media box and the new box, to the right of the fields.
             match media {
                 Some(media) => dialog.beside(move |ui, fields| {

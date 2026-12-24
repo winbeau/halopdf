@@ -556,7 +556,7 @@ pub enum Edit {
         /// Formatting changes (font, size, colour, alignment); default keeps the paragraph's.
         style: halopdf_edit::BlockStyle,
     },
-    /// Format painter: give letters of a paragraph the format of others.
+    /// Give letters of a paragraph the format of others, as Format painter does, or one that was picked for them.
     PaintText {
         place: crate::TextPlace,
         paint: Box<halopdf_edit::TextPaint>,

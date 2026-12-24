@@ -2,7 +2,7 @@
 //! it opened with, writes the bind as the body edits, settles the footer (OK and Reset) in the pass the body ran and
 //! answers with the accepted value. `ParamDialog` is a `FormDialog<DialogFields>`.
 
-use super::dialog::ResetFooter;
+use super::dialog::{DialogLayout, ParamLayout, ResetFooter};
 use super::host_requests::HostRequests;
 use crate::choice::Checkbox;
 use crate::contract::{Bind, BodyCx, Props as _, Remember as _, Show as _, ShowContainer as _, pressed};
@@ -10,6 +10,7 @@ use crate::runtime::commands::Commands as _;
 use crate::runtime::requests::HostAnswer;
 
 use crate::dialog::{ButtonPlace, Dialog, DialogOutput, HeldAnswer};
+use crate::display::{Shade, Text};
 
 use crate::runtime::env::{Env, Label};
 
@@ -17,6 +18,7 @@ use crate::runtime::overlay::CloseReason;
 use crate::runtime::words::CommonWords;
 
 use crate::sections::{DialogRole, FooterButton};
+use crate::style::TypeRole;
 
 use craft_behavior::edit_history::EditHistory;
 use craft_behavior::{CancelReason, EditEvent, Mixed, Value};
@@ -79,6 +81,10 @@ impl<V> Default for Opened<V> {
 /// What the footer of an owner-less Preview check box keeps while the dialog is open: the box is off.
 #[derive(Clone, Default)]
 struct PreviewOff(bool);
+
+/// The line under the body showed while the dialog is open ([`FormDialog::note`]).
+#[derive(Clone, Default)]
+struct Told(bool);
 
 /// The value a binding holds this pass; `None` while it holds none (a kept or mixed binding).
 pub(crate) fn read_bind<T: Value>(bind: &mut Bind<'_, T>) -> Option<T> {
@@ -205,6 +211,9 @@ pub struct FormDialog<'a, V: Value + Default> {
     buttons: FormButtons,
     ok_enabled: bool,
     ok_reason: Option<Label>,
+    note: Option<Label>,
+    reason_shown: bool,
+    document: Option<bool>,
     alt_resets: bool,
     outer_gesture: bool,
     history: bool,
@@ -241,6 +250,9 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
             buttons: FormButtons::OkCancel,
             ok_enabled: true,
             ok_reason: None,
+            note: None,
+            reason_shown: false,
+            document: None,
             alt_resets: true,
             outer_gesture: false,
             history: false,
@@ -304,9 +316,30 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
         self
     }
 
-    /// Why OK is disabled: the tooltip of the disabled button.
+    /// Why OK is disabled: the tooltip of the disabled button and, in a document dialog, the line under the body in
+    /// place of the [`note`](FormDialog::note).
     pub fn ok_reason(mut self, reason: impl Into<Label>) -> Self {
         self.ok_reason = Some(reason.into());
+        self
+    }
+
+    /// A small muted line under the body of a document dialog: what OK will do, or what the values come to. While OK is
+    /// disabled its reason stands there instead, and the line keeps its place once it showed, so the buttons do not move
+    /// as the values become right.
+    pub fn note(mut self, note: impl Into<Label>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+
+    /// The body shows why OK is disabled itself, beside the control at fault: the reason is only the button's tooltip.
+    pub fn reason_shown(mut self) -> Self {
+        self.reason_shown = true;
+        self
+    }
+
+    /// Whether the dialog is a document dialog ([`ParamLayout::Document`]); without it the app's [`DialogLayout`] says.
+    pub(super) fn document(mut self, on: bool) -> Self {
+        self.document = Some(on);
         self
     }
 
@@ -437,6 +470,9 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
             buttons,
             ok_enabled,
             ok_reason,
+            note,
+            reason_shown,
+            document,
             alt_resets,
             outer_gesture,
             history,
@@ -470,6 +506,8 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
         let accept_stays_open_button = accept_stays_open || hold.is_some();
         let env = Env::of(ui);
         let common = env.words::<CommonWords>();
+        let document = document.unwrap_or_else(|| env.view().get::<DialogLayout>().0 == ParamLayout::Document);
+        let told = ok_reason.as_ref().filter(|_| !ok_enabled && !reason_shown).cloned().or(note).filter(|_| document);
         let name: Arc<str> = title.as_str().into();
         let bind = Rc::new(RefCell::new(bind));
 
@@ -598,6 +636,11 @@ impl<'a, V: Value + Default> FormDialog<'a, V> {
                 let (ok, running) = crate::runtime::edit::watch_gestures(&ctx, || body(ui, &mut form, &mut values));
                 (ok, running, form.accept && !measuring && !no_ok)
             };
+            // The line stays once it showed, empty if there is nothing to tell.
+            if told.is_some() || cx.memory::<Told>().0 {
+                cx.memory::<Told>().0 = true;
+                Text::new(told.clone().unwrap_or_else(|| Label::from("\u{a0}"))).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+            }
             match &opening {
                 Some(opening) if !measuring => cx.memory::<Opened<V>>().0 = Some(opening.clone()),
                 None if first => cx.memory::<Opened<V>>().0 = Some(values.clone()),

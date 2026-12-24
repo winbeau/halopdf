@@ -47,7 +47,9 @@ fn harness() -> Harness<'static, HaloPdfApp> {
 fn confirm_if_still_open(h: &mut Harness<'static, HaloPdfApp>) {
     // On the baseline this commits the stale text. A guarded dialog has already closed.
     if !h.state().dialogs.is_empty() {
-        h.get_by_label("OK").click();
+        h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Document Properties")
+            .get_by_role_and_label(egui::accesskit::Role::Button, "Apply")
+            .click();
         h.run_steps(3);
     }
 }

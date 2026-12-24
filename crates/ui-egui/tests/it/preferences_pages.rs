@@ -69,6 +69,36 @@ fn each_category_opens_its_page_and_back() {
     }
 }
 
+/// The place of `text` as it is painted, when all of it is: a text cut short ends in an ellipsis or leaves its place.
+fn painted_whole(h: &H, text: &str) -> Option<egui::Rect> {
+    fn find(shape: &egui::Shape, clip: egui::Rect, wanted: &str) -> Option<egui::Rect> {
+        match shape {
+            egui::Shape::Vec(shapes) => shapes.iter().find_map(|shape| find(shape, clip, wanted)),
+            egui::Shape::Text(text) if text.galley.text() == wanted && !text.galley.elided => {
+                Some(text.visual_bounding_rect()).filter(|rect| clip.expand(1.0).contains_rect(*rect))
+            }
+            _ => None,
+        }
+    }
+    h.output().shapes.iter().find_map(|shape| find(&shape.shape, shape.clip_rect, text))
+}
+
+/// In English the names of the categories show whole, and so does the longest sentence beside a check box, in as many
+/// lines as it takes and clear of the box under it.
+#[test]
+fn long_english_names_show_whole() {
+    let mut h = opened(egui::vec2(1440.0, 900.0));
+    for name in ["General", "Appearance", "Editing", "Comments"] {
+        assert!(painted_whole(&h, name).is_some(), "{name} is cut short");
+    }
+    preferences_page(&mut h, "General");
+    let sentence = "Restore the last view (page, zoom and page display) when a document is opened again";
+    let long = painted_whole(&h, sentence).expect("the sentence is cut short");
+    let next = painted_whole(&h, "Reload documents when their files change on disk").expect("the next box shows");
+    assert!(next.top() > long.bottom(), "{long:?} runs into {next:?}");
+    assert!(dialog(&h).contains_rect(long));
+}
+
 /// The first view is reached by the keyboard: Tab to a category, Enter opens it.
 #[test]
 fn a_category_opens_from_the_keyboard() {

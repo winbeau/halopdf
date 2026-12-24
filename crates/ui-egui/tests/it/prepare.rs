@@ -1048,8 +1048,7 @@ fn duplicating_a_field_onto_every_page() {
     h.run_steps(3);
     h.get_by_label("Duplicate…").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::Dialog, "Duplicate Field");
-    h.get_by_label("OK").click();
+    h.get_by_role_and_label(Role::Dialog, "Duplicate Field").get_by_role_and_label(Role::Button, "Duplicate").click();
     h.run_steps(3);
     let s = h.state();
     let doc = s.session.get(s.views[0].id).unwrap();

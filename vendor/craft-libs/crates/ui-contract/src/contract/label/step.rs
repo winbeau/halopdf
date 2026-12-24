@@ -1,6 +1,6 @@
 //! Running the label step: for a container's row or a leaf child, with its label scope.
 
-use super::leaf::{LabelLeaf, colon};
+use super::leaf::{LabelLeaf, caption_text, colon};
 use super::place::{Placed, decide, hidden_control, label_gap};
 use super::props::{FieldLayout, LabelKind, SideLabel};
 use crate::contract::Props;
@@ -242,7 +242,8 @@ fn decide_step(ui: &mut Ui, env: &Env, input: &LabelIn<'_>) -> Decided {
         return Decided { placed: Placed { label: Rect::NOTHING, control, trailing: Rect::NOTHING, caption: 0.0 }, leaf: None, facts };
     }
     let slot = if reset.is_some() && input.side.reset_dot { slot_side } else { 0.0 };
-    let mut leaf = LabelLeaf::new(input.side.kind.shown(input.text).clone(), slot);
+    let ends = colon(env, input);
+    let mut leaf = LabelLeaf::new(caption_text(env, input, ends.as_ref()), slot);
     leaf.scrub = input.enabled && (input.side.scrub || scope::last_scrub(&ctx, input.scope));
     leaf.resettable = reset.is_some();
     leaf.differs = reset.as_ref().is_some_and(|fact| fact.differs);
@@ -251,7 +252,7 @@ fn decide_step(ui: &mut Ui, env: &Env, input: &LabelIn<'_>) -> Decided {
     if matches!(input.side.kind, LabelKind::Short(_)) {
         leaf.words = Some(input.text.as_str().to_owned());
     }
-    leaf.colon = colon(env, input).filter(|_| leaf.named);
+    leaf.colon = ends.filter(|_| leaf.named);
     leaf.after = input.side.layout == FieldLayout::After;
     leaf.claimed = input.claims;
     leaf.trailing = input.trailing;

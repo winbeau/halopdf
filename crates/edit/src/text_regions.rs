@@ -25,5 +25,5 @@ pub(super) use emphasis::{emphasised, weighted_name};
 pub(super) use grouping::{alignment_frame, group_blocks, group_reading_blocks, is_centred};
 pub(super) use in_place::rewrite_in_place;
 pub(super) use ocr_words::rewrite_changed_words;
-pub(super) use reflow::{Layout, changes_widths, row_break_marker, spaces_between};
+pub(super) use reflow::{Layout, changes_widths, is_wide, row_break_marker, spaces_between};
 pub(super) use styled::{NewLetters, existing_gap, prepare_letters, rewrite_styled_block, row_sources, source_row_step};

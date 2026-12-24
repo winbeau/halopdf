@@ -7,20 +7,18 @@
 
 use craft::theme::variant::Tone;
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
-use craft::ui::controls::disclosure::Disclosure;
+use craft::ui::contract::{Bind, Entry, Gap, Props as _, Show as _, ShowContainer as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
-use craft::ui::display::{Shade, Text};
 use craft::ui::form::{Field, Help};
 use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::{FormDialog, PasswordFields};
 use craft::ui::pickers::Select;
 use craft::ui::runtime::env::Label;
-use craft::ui::style::TypeRole;
 use craft::ui::text::TextField;
 use egui::Ui;
 use halopdf_engine::{Algorithm, Changes, Edit, Printing, Protection};
 
+use super::cards::{card, cards, folding};
 use crate::HaloPdfApp;
 
 /// The dialog's state while it is open.
@@ -72,7 +70,12 @@ impl Drop for ProtectDraft {
 }
 
 impl ProtectDraft {
-    /// Why Apply is disabled, if it is.
+    /// Whether a password has been typed into either of the first two fields.
+    fn typed(&self) -> bool {
+        !self.password.is_empty() || !self.confirm.is_empty()
+    }
+
+    /// Why Protect is disabled, if it is.
     pub fn problem(&self) -> Option<&'static str> {
         let ascii_only = |pw: &str| self.protection.algorithm != halopdf_engine::Algorithm::Aes256 && !pw.chars().all(|c| (' '..='~').contains(&c));
         if self.password.is_empty() {
@@ -141,33 +144,30 @@ fn text(s: &str) -> String {
     tl!(s).to_string()
 }
 
-/// The dialog's rows; returns whether Apply can be pressed.
+/// The dialog's rows; returns whether Protect can be pressed.
 fn body(ui: &mut Ui, d: &mut ProtectDraft) -> bool {
-    let error = d.problem().filter(|_| !d.password.is_empty() || !d.confirm.is_empty()).map(|p| Label::from(text(p)));
+    let error = d.problem().filter(|_| d.typed()).map(|p| Label::from(text(p)));
     let requires = text("Requires user to enter a password for:");
-    Field::new(requires.clone()).show(ui, |ui, _| {
-        RadioGroup::new(requires.clone(), Bind::bound(&mut d.viewing)).show(ui, |ui, _| {
-            Radio::new(true).label(text("Viewing")).show(ui);
-            Radio::new(false).label(text("Editing")).show(ui);
+    cards(ui, &text("Protect Using Password"), |ui| {
+        card(ui, &requires, |ui| {
+            Field::new(requires.clone()).show(ui, |ui, _| {
+                RadioGroup::new(requires.clone(), Bind::bound(&mut d.viewing)).show(ui, |ui, _| {
+                    Row::new().gap(Gap::CardColumn).show(ui, |ui, _| {
+                        Radio::new(true).label(text("Viewing")).show(ui);
+                        Radio::new(false).label(text("Editing")).show(ui);
+                    });
+                });
+            });
+            PasswordFields::new(text("Type Password"), Bind::bound(&mut d.password))
+                .confirm(Bind::bound(&mut d.confirm))
+                .error(error.clone())
+                .joined()
+                .show(ui);
         });
+        let mut open = d.advanced;
+        folding(ui, &text("Advanced Options"), &mut open, |ui| advanced_rows(ui, d));
+        d.advanced = open;
     });
-    PasswordFields::new(text("Type Password"), Bind::bound(&mut d.password)).confirm(Bind::bound(&mut d.confirm)).error(error).show(ui);
-    let advanced = text("Advanced Options");
-    Row::new().show(ui, |ui, _| {
-        Disclosure::new(Bind::bound(&mut d.advanced)).label(advanced.clone()).show(ui);
-        Text::new(advanced.clone()).show(ui);
-    });
-    if d.advanced {
-        advanced_rows(ui, d);
-    }
-    let note = if d.both {
-        text("The document needs its open password to open, and its permissions password to change the restrictions. Both are applied when you save.")
-    } else if d.viewing {
-        text("Anyone opening the document will need this password. It's applied when you save.")
-    } else {
-        text("The document opens without a password; this password is needed to change the restrictions. It's applied when you save.")
-    };
-    Text::new(note).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
     d.problem().is_none()
 }
 
@@ -176,31 +176,30 @@ fn advanced_rows(ui: &mut Ui, d: &mut ProtectDraft) {
     use Algorithm as A;
     let restricts = d.restricts();
     let algos = [
-        Entry::new(A::Aes256, text("Acrobat X and later (256-bit AES)")),
-        Entry::new(A::Aes128, text("Acrobat 7.0 and later (128-bit AES)")),
-        Entry::new(A::Rc4_128, text("Acrobat 5.0 and later (128-bit RC4)")),
-        Entry::new(A::Rc4_40, text("Acrobat 3.0 and later (40-bit RC4)")),
+        (A::Aes256, "Acrobat X and later (256-bit AES)"),
+        (A::Aes128, "Acrobat 7.0 and later (128-bit AES)"),
+        (A::Rc4_128, "Acrobat 5.0 and later (128-bit RC4)"),
+        (A::Rc4_40, "Acrobat 3.0 and later (40-bit RC4)"),
     ];
     let label = text("Compatibility");
     Field::new(label.clone()).show(ui, |ui, _| {
-        if let Some(a) = Select::new(label.clone(), Bind::given(d.protection.algorithm), &algos).show(ui).value().copied() {
-            d.protection.algorithm = a;
-        }
+        RadioGroup::new(label.clone(), Bind::bound(&mut d.protection.algorithm)).show(ui, |ui, _| {
+            for (algorithm, name) in algos {
+                Radio::new(algorithm).label(text(name)).show(ui);
+            }
+        });
     });
     // Unencrypted metadata needs crypt filters (Acrobat 6.0 and later), which RC4 lacks.
     let rc4 = d.protection.algorithm == A::Rc4_40 || d.protection.algorithm == A::Rc4_128;
     if rc4 {
         d.protection.encrypt_metadata = true;
     }
-    let mut what = vec![Entry::new(true, text("All document contents"))];
-    if !rc4 {
-        what.push(Entry::new(false, text("All document contents except metadata")));
-    }
     let label = text("Encrypt");
     Field::new(label.clone()).show(ui, |ui, _| {
-        if let Some(all) = Select::new(label.clone(), Bind::given(d.protection.encrypt_metadata), &what).show(ui).value().copied() {
-            d.protection.encrypt_metadata = all;
-        }
+        RadioGroup::new(label.clone(), Bind::bound(&mut d.protection.encrypt_metadata)).show(ui, |ui, _| {
+            Radio::new(true).label(text("All document contents")).show(ui);
+            Radio::new(false).label(text("All document contents except metadata")).enabled(!rc4).show(ui);
+        });
     });
     let both_label = text(if d.viewing { "Restrict editing and printing of the document" } else { "Require a password to open the document" });
     Checkbox::new(Bind::bound(&mut d.both)).label(both_label).show(ui);
@@ -231,16 +230,13 @@ fn advanced_rows(ui: &mut Ui, d: &mut ProtectDraft) {
         return;
     }
     let p = &mut d.protection;
-    let printing = [
-        Entry::new(Printing::None, text("None")),
-        Entry::new(Printing::Low, text("Low Resolution (150 dpi)")),
-        Entry::new(Printing::High, text("High Resolution")),
-    ];
     let label = text("Printing allowed");
     Field::new(label.clone()).show(ui, |ui, _| {
-        if let Some(v) = Select::new(label.clone(), Bind::given(p.printing), &printing).show(ui).value().copied() {
-            p.printing = v;
-        }
+        RadioGroup::new(label.clone(), Bind::bound(&mut p.printing)).show(ui, |ui, _| {
+            for (printing, name) in [(Printing::None, "None"), (Printing::Low, "Low Resolution (150 dpi)"), (Printing::High, "High Resolution")] {
+                Radio::new(printing).label(text(name)).show(ui);
+            }
+        });
     });
     let changes = [
         Entry::new(Changes::None, text("None")),
@@ -270,10 +266,23 @@ impl StackDialog for ProtectDialog {
     }
 
     fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<ProtectDraft>> {
-        let problem = self.draft.problem();
-        let mut form = FormDialog::new(text("Protect Using Password"), Bind::bound(&mut self.draft)).ok_label(text("Apply"));
-        if let Some(problem) = problem {
-            form = form.ok_reason(text(problem));
+        let d = &self.draft;
+        let note = if d.both {
+            "The document needs its open password to open, and its permissions password to change the restrictions. Both are applied when you save."
+        } else if d.viewing {
+            "Anyone opening the document will need this password. It's applied when you save."
+        } else {
+            "The document opens without a password; this password is needed to change the restrictions. It's applied when you save."
+        };
+        // Once something is typed, what is wrong with it stands under its field.
+        let missing = d.problem().filter(|_| !d.typed());
+        let ready = d.problem().is_none();
+        let mut form = FormDialog::new(text("Protect Using Password"), Bind::bound(&mut self.draft))
+            .ok_label(text("Protect"))
+            .ok_enabled(ready)
+            .note(text(note));
+        if let Some(missing) = missing {
+            form = form.ok_reason(text(missing));
         }
         let shown = form.show(ui, |ui, _, draft| body(ui, draft));
         match (shown.accepted, shown.closed) {
@@ -383,14 +392,14 @@ mod tests {
         h.run_steps(2);
         type_into(h, "Type Password", password);
         type_into(h, "Re-type Password", password);
-        assert!(h.query_by(|n| n.label().as_deref() == Some("Apply") && !n.is_disabled()).is_some(), "matching passwords enable Apply");
+        assert!(h.query_by(|n| n.label().as_deref() == Some("Protect") && !n.is_disabled()).is_some(), "matching passwords enable Protect");
     }
 
     fn assert_fresh(h: &mut Harness<'static, HaloPdfApp>) {
         h.state_mut().open_protect();
         h.run_steps(2);
         assert!(
-            h.query_by(|n| n.label().as_deref() == Some("Apply") && n.is_disabled()).is_some(),
+            h.query_by(|n| n.label().as_deref() == Some("Protect") && n.is_disabled()).is_some(),
             "a reopened dialog starts with empty passwords, so Apply is disabled"
         );
     }
@@ -409,17 +418,17 @@ mod tests {
         open_and_fill(&mut h, "TopSecret123!");
         h.get_by_label("Cancel").click();
         h.run_steps(2);
-        assert!(h.query_by_label("Apply").is_none(), "Cancel closes the dialog");
+        assert!(h.query_by_label("Protect").is_none(), "Cancel closes the dialog");
         assert_fresh(&mut h);
 
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
-        assert!(h.query_by_label("Apply").is_none(), "Escape closes the dialog");
+        assert!(h.query_by_label("Protect").is_none(), "Escape closes the dialog");
 
         open_and_fill(&mut h, "AnotherSecret!");
         h.key_press(egui::Key::Escape);
         h.run_steps(2);
-        assert!(h.query_by_label("Apply").is_none());
+        assert!(h.query_by_label("Protect").is_none());
         assert_fresh(&mut h);
     }
 }

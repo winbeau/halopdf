@@ -584,6 +584,10 @@ pub(super) struct Shown {
     pub(super) soft_gap: usize,
     /// The `/W` either carried: how wide the row could have been, in ems of its first letters.
     pub(super) row_width: Option<f64>,
+    /// The `/J` either carried: the rows of the paragraph are stretched to end at one edge.
+    pub(super) stretched: bool,
+    /// A `/PCRun` marker was seen since the previous text line: this one goes on in its row.
+    pub(super) goes_on: bool,
     /// The operator that opens the marker.
     pub(super) break_op: Option<usize>,
     pub(super) edited: Option<usize>,
@@ -878,6 +882,8 @@ struct TextRunState<'a> {
     hard_break: bool,
     soft_gap: usize,
     row_width: Option<f64>,
+    stretched: bool,
+    goes_on: bool,
     break_op: Option<usize>,
 }
 
@@ -1127,6 +1133,8 @@ fn show_text(op: &Op, i: usize, state: &mut TextRunState<'_>) -> Result<(), Edit
         hard_break: state.hard_break,
         soft_gap: state.soft_gap,
         row_width: state.row_width,
+        stretched: state.stretched,
+        goes_on: state.goes_on,
         break_op: state.break_op,
         edited: marked.edited.last().copied().flatten(),
         cells: cells.0.unwrap_or_default(),
@@ -1168,6 +1176,8 @@ pub(super) fn interpret(
     // as 1, the single space a rejoin always used before #2529.
     let mut soft_gap = 1usize;
     let mut row_width = None;
+    let mut stretched = false;
+    let mut goes_on = false;
     let mut break_op = None;
     // A pending path of `x y w h re`s, and whether a `W`/`W*` has marked it as the path that `n`
     // turns into the new clip (ISO 32000-2 §8.5.4) -- the common "set a rectangular clip" idiom.
@@ -1226,11 +1236,12 @@ pub(super) fn interpret(
             b"BMC" | b"BDC" => {
                 let told = |key: &[u8]| op.operands.get(1).and_then(Object::as_dict).and_then(|d| d.get(key));
                 let width = || told(b"W").and_then(Object::as_f64).filter(|w| w.is_finite() && *w > 0.0);
+                let filled = || matches!(told(b"J"), Some(Object::Bool(true)));
                 if op.name(0) == Some(b"PCSoft") {
                     soft_break = true;
                     hard_break = false;
                     soft_gap = told(b"N").and_then(Object::as_int).and_then(|n| usize::try_from(n).ok()).unwrap_or(1);
-                    row_width = width();
+                    (row_width, stretched) = (width(), filled());
                     break_op = Some(i);
                     // The marker is untrusted and later expands into spaces during reflow.
                     // Charge it to the same page-wide budget as glyph text, so many individually
@@ -1240,8 +1251,11 @@ pub(super) fn interpret(
                 } else if op.name(0) == Some(b"PCHard") {
                     hard_break = true;
                     soft_break = false;
-                    row_width = width();
+                    (row_width, stretched) = (width(), filled());
                     break_op = Some(i);
+                }
+                if op.name(0) == Some(b"PCRun") {
+                    (goes_on, break_op) = (true, Some(i));
                 }
                 marked.begin(doc, op, i, logical_text, out.len());
             }
@@ -1378,6 +1392,8 @@ pub(super) fn interpret(
                     hard_break,
                     soft_gap,
                     row_width,
+                    stretched,
+                    goes_on,
                     break_op,
                 };
                 show_text(op, i, &mut state)?;
@@ -1387,7 +1403,7 @@ pub(super) fn interpret(
                     soft_break = false;
                     hard_break = false;
                     soft_gap = 1;
-                    row_width = None;
+                    (row_width, stretched, goes_on) = (None, false, false);
                     break_op = None;
                 }
             }

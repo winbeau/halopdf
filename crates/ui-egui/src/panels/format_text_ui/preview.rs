@@ -92,12 +92,12 @@ pub(super) fn show(app: &mut HaloPdfApp, family: Option<&str>) {
 }
 
 /// The text the font list is for, when it can be previewed, its page, and its weight and slant. Letters on a scan would need
-/// the scan read first.
+/// the scan read first, and at a caret there are none yet.
 fn text(app: &HaloPdfApp) -> Option<(Text, usize, (bool, bool))> {
     let Current { target, format, .. } = current(app)?;
     let weight = format.weight();
     match target {
-        Target::Paragraph(ed) if !ed.over_scan() => {
+        Target::Paragraph(ed) if !ed.over_scan() && !ed.at_caret() => {
             let page = ed.page;
             Some((Text::Paragraph(ed), page, weight))
         }
@@ -120,7 +120,7 @@ fn job(
         let bytes = Arc::new(crate::files::read_face(&path, face).ok()?);
         let edit = match text {
             Text::Paragraph(mut ed) => {
-                ed.choose_font_file(bytes);
+                ed.choose_font_file(bytes, "");
                 Edit::EditTextBlock { page: ed.page, block: ed.block, text: ed.text.clone(), style: ed.style() }
             }
             Text::Added { page, index, text } => {

@@ -40,6 +40,7 @@ mod image;
 mod layout;
 mod scan;
 mod sideways;
+mod typing;
 
 pub(crate) use background::TextBackground;
 use draft::{ParagraphCover, ParagraphText};
@@ -54,6 +55,8 @@ use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, line_shapes, look_of, source_look};
 use scan::Placed;
 pub(crate) use sideways::{Lying, Reread};
+pub(crate) use typing::Look;
+use typing::{Dressed, Typing};
 
 /// What an edit box shows text for: a page paragraph, or text added in this session.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -153,12 +156,14 @@ pub(crate) struct Typed {
     pub selection: Option<TextSelection>,
     /// The rows' own alignments, one for each line of `text`.
     pub aligns: Vec<Option<halopdf_engine::TextAlign>>,
+    /// The letters that were typed in a look of their own.
+    looks: Vec<Dressed>,
 }
 
 impl Typed {
     /// `text` with `selection` and the rows' `aligns`: the one way a box builds its value.
     pub(crate) fn of(text: String, selection: Option<TextSelection>, aligns: Vec<Option<halopdf_engine::TextAlign>>) -> Self {
-        Typed { text, selection, aligns }
+        Typed { text, selection, aligns, looks: Vec::new() }
     }
 }
 
@@ -324,6 +329,8 @@ pub struct LineEditor {
     pub font_resource: Option<String>,
     /// The font file that was picked.
     font_file: Option<Arc<Vec<u8>>>,
+    /// What the font that was picked is called.
+    font_name: Option<String>,
     pub page: usize,
     pub block: usize,
     pub text: String,
@@ -359,6 +366,12 @@ pub struct LineEditor {
     /// character spacing (pt) and horizontal scale (%), and what they were.
     pub extras: Extras,
     extras0: Extras,
+    /// How the paragraph is set on its page, and what there is of it to set.
+    pub(crate) form: halopdf_engine::ParagraphForm,
+    /// What was picked at the caret, for the letters typed next.
+    typing: Option<Typing>,
+    /// The letters typed in a look of their own that aren't on the page yet.
+    typed: Vec<Dressed>,
     /// The box's own Undo and Redo, which starts from the text the page has.
     pub(crate) history: TypingHistory,
 }
@@ -390,6 +403,9 @@ impl PartialEq for LineEditor {
             && self.size_step == other.size_step
             && self.extras == other.extras
             && self.extras0 == other.extras0
+            && self.form == other.form
+            && self.typing == other.typing
+            && self.typed == other.typed
     }
 }
 
@@ -427,10 +443,17 @@ impl LineEditor {
         if name.is_empty() { tl!("Keep source fonts").to_string() } else { name.to_string() }
     }
 
-    /// A font file picked from the font list or loaded, for the letters it has.
-    pub(crate) fn choose_font_file(&mut self, bytes: Arc<Vec<u8>>) {
+    /// A font file picked from the font list or loaded, called `name`, for the letters it has.
+    pub(crate) fn choose_font_file(&mut self, bytes: Arc<Vec<u8>>, name: &str) {
         self.keep_source_font();
         self.font_file = Some(bytes);
+        self.font_name = Some(name.to_owned());
+    }
+
+    /// A font of the page picked by its resource name, called `name`.
+    pub(crate) fn choose_page_font(&mut self, resource: String, name: Option<String>) {
+        self.font_resource = Some(resource);
+        self.font_name = name;
     }
 
     /// Whether the letters to change have one that the font file `bytes` has.
@@ -444,6 +467,7 @@ impl LineEditor {
     pub(crate) fn keep_source_font(&mut self) {
         self.font_resource = None;
         self.font_file = None;
+        self.font_name = None;
         self.look.family = self.look0.family;
         self.family_chosen = false;
     }
@@ -469,6 +493,12 @@ impl LineEditor {
             || self.size_chosen
             || self.color_chosen
             || self.size_step.is_some()
+            || !self.typed.is_empty()
+    }
+
+    /// Whether `text`, laid out as it is set now, is what the page has.
+    fn is_as_on_page(&self, text: &str) -> bool {
+        text == self.original && self.look == self.look0 && self.extras == self.extras0 && self.typed.is_empty()
     }
 
     /// Extra width permitted by the editor. Source containers now remain fixed.
@@ -478,12 +508,24 @@ impl LineEditor {
 
     /// Whether the edited text differs from the original (unsaved changes).
     pub fn has_unsaved_text(&self) -> bool {
-        self.text != self.original
+        self.text != self.original || !self.typed.is_empty()
     }
 
     /// The box as its history sees it.
     pub(crate) fn typed(&self) -> Typed {
-        Typed::of(self.text.clone(), self.selection, self.look.aligns.clone())
+        Typed { looks: self.typed.clone(), ..Typed::of(self.text.clone(), self.selection, self.look.aligns.clone()) }
+    }
+
+    /// The box's own Undo, or Redo. Whether there was a step to take.
+    pub(crate) fn step_typing(&mut self, step: Step) -> bool {
+        let mut now = self.typed();
+        if !self.history.step(&mut now, step) {
+            return false;
+        }
+        // A selection of the text before means other letters now; the editor sets a caret.
+        (self.text, self.look.aligns, self.typed, self.selection) = (now.text, now.aligns, now.looks, None);
+        self.caret_moved();
+        true
     }
 
     /// The formatting the panel changed.
@@ -558,6 +600,7 @@ impl LineEditor {
         if let Some(up) = self.size_step {
             style.ranges = self.stepped(up);
         }
+        style.ranges = typing::laid_over(&self.typed, style.ranges);
         style
     }
 
@@ -593,12 +636,8 @@ impl LineEditor {
     /// After applying formatting: the paragraph now has it. The selection stays, so the next
     /// format or keystroke acts on the same characters, which [`Self::take_up`] finds again.
     pub fn applied(&mut self) {
-        self.size_chosen = false;
-        self.color_chosen = false;
-        self.size_step = None;
-        self.font_resource = None;
-        self.font_file = None;
-        self.family_chosen = false;
+        self.forget_picks();
+        self.typed.clear();
         self.look0 = self.look.clone();
         self.extras0 = self.extras;
         self.original = self.text.clone();
@@ -606,6 +645,25 @@ impl LineEditor {
         // text as it was, so a Redo from before can't put undone typing back on top of it.
         self.history.restart(self.typed());
         self.focus = true;
+    }
+
+    /// Nothing is picked for its letters any more.
+    fn forget_picks(&mut self) {
+        (self.size_chosen, self.color_chosen, self.family_chosen) = (false, false, false);
+        (self.size_step, self.font_resource, self.font_file, self.font_name) = (None, None, None, None);
+    }
+
+    /// Takes `form` for how the paragraph is set on its page.
+    pub(crate) fn set_as(&mut self, form: halopdf_engine::ParagraphForm) {
+        self.form = form;
+        if let Some(align) = form.align {
+            (self.look.align, self.look0.align) = (align, align);
+        }
+    }
+
+    /// Whether all of the text is one paragraph.
+    pub(crate) fn is_one_paragraph(&self) -> bool {
+        self.source.as_ref().is_none_or(|(block, _)| block.paragraph_in(&self.text, 0).len() == self.text.len())
     }
 
     /// How many letters of the page come before this paragraph's, of the page's `blocks`.
@@ -631,7 +689,8 @@ impl LineEditor {
         self.source = Some((block.clone(), lines));
         self.text = block.editor_text.clone();
         if self.text != before {
-            self.selection = found.and_then(|(_, selection)| selection);
+            let caret = self.selection.map(|_| TextSelection::caret_at(self.text.chars().count()));
+            self.selection = found.and_then(|(_, selection)| selection).or(caret);
         }
         for look in [&mut self.look, &mut self.look0] {
             look.aligns = halopdf_engine::paragraph_align::remap(&before, &self.text, &look.aligns);
@@ -659,15 +718,34 @@ impl LineEditor {
             };
             return (text, Some(self.font_shown(sources)), Some(look.family));
         };
-        let end = self.text.len();
-        let text = block.format_of(lines, &self.text, self.selection.map_or(end..end, |s| selected_bytes(&self.text, &s)));
-        let line = text.font.as_ref().and_then(|(font, _)| block.lines.iter().filter_map(|i| lines.get(*i)).find(|line| line.font == *font));
-        let family = line.map(|line| look_of_line(line).family);
         let picked = self.font_resource.is_some() || look.family != self.look0.family || self.family_chosen;
-        let font = line.zip(family).zip(text.font.as_ref()).map(|((line, family), (_, name))| {
-            if picked { self.font_shown(sources) } else { crate::format_text_ui::format::font_name(line, name, sources, family) }
-        });
-        (text, font, family)
+        // How a stretch that was typed in one look is set.
+        let of = |range: Range<usize>, own: Option<&Look>| {
+            let text = block.format_of(lines, &self.text, range);
+            let line = text.font.as_ref().and_then(|(font, _)| block.lines.iter().filter_map(|i| lines.get(*i)).find(|line| line.font == *font));
+            let family = line.map(|line| look_of_line(line).family);
+            let font = line.zip(family).zip(text.font.as_ref()).map(|((line, family), (_, name))| {
+                if picked { self.font_shown(sources) } else { crate::format_text_ui::format::font_name(line, name, sources, family) }
+            });
+            match own {
+                Some(own) => (own.over(text), own.font.clone().or(font), own.family().or(family)),
+                None => (text, font, family),
+            }
+        };
+        let end = self.text.len();
+        let range = self.selection.map_or(end..end, |s| selected_bytes(&self.text, &s));
+        if range.is_empty() {
+            let typed = self.look_at(&range).cloned().unwrap_or_default();
+            return of(range, Some(&self.typing().map_or(typed.clone(), |typing| typed.with(&typing.look))));
+        }
+        let inked = |range: &Range<usize>| self.text.get(range.clone()).is_some_and(|text| !text.trim().is_empty());
+        let mut parts = self.parts(&range);
+        if parts.iter().any(|(range, _)| inked(range)) {
+            parts.retain(|(range, _)| inked(range));
+        }
+        let all = parts.into_iter().map(|(range, own)| of(range, own));
+        all.reduce(|a, b| (shared(a.0, b.0), a.1.filter(|font| b.1.as_ref() == Some(font)), a.2.filter(|family| b.2 == Some(*family))))
+            .unwrap_or_default()
     }
 
     /// Takes `format` for what the selected text has, so that a pick is told by how it differs. What the letters don't share
@@ -683,6 +761,7 @@ impl LineEditor {
         }
         for extras in [&mut self.extras, &mut self.extras0] {
             (extras.underline, extras.strike) = (text.underline.unwrap_or(false), text.strike.unwrap_or(false));
+            (extras.char_spacing, extras.scale) = (text.char_spacing.unwrap_or(SEVERAL), text.scale.unwrap_or(SEVERAL));
         }
     }
 
@@ -699,15 +778,20 @@ impl LineEditor {
     /// paragraph as a whole, which is set in one style, or can only be changed as a whole.
     fn changed_letters(&self) -> Option<Range<usize>> {
         if let Some(selection) = self.selection.filter(|s| !s.is_empty()) {
-            return Some(selected_bytes(&self.text, &selection));
+            let range = selected_bytes(&self.text, &selection);
+            return Some(range).filter(|range| !(self.only_as_a_whole() && *range == (0..self.text.len())));
         }
         let (block, lines) = self.source.as_ref()?;
         let mut runs = block.lines.iter().filter_map(|i| lines.get(*i));
         let first = runs.next()?;
         let mixed = runs.any(|l| (&l.font, l.size, l.color) != (&first.font, first.size, first.color));
-        let plain =
-            block.rotation.abs() < 0.5 && !block.invisible && !self.text.chars().any(|c| matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFEFC));
-        (mixed && plain && !self.text.is_empty()).then_some(0..self.text.len())
+        (mixed && !self.only_as_a_whole() && !block.invisible && !self.text.is_empty()).then_some(0..self.text.len())
+    }
+
+    /// Whether the letters can only be changed all at once: those of text that is turned or runs from right to left.
+    pub(crate) fn only_as_a_whole(&self) -> bool {
+        let turned = self.source.as_ref().is_some_and(|(block, _)| block.rotation.abs() >= 0.5);
+        turned || self.text.chars().any(|c| matches!(u32::from(c), 0x0590..=0x08FF | 0xFB1D..=0xFEFC))
     }
 
     /// `range` in a family that was picked, which leaves bold letters bold and italic ones italic.
@@ -732,6 +816,27 @@ impl LineEditor {
             }
         }
         if out.is_empty() || out.len() > MOST { vec![whole(&range)] } else { out }
+    }
+}
+
+/// What the spacing or the scale of letters is taken for that don't share one: no value that can be picked.
+const SEVERAL: f64 = f64::MIN;
+
+/// What the formats `a` and `b` share.
+fn shared(a: TextFormat, b: TextFormat) -> TextFormat {
+    fn same<T: PartialEq>(a: Option<T>, b: &Option<T>) -> Option<T> {
+        a.filter(|a| b.as_ref() == Some(a))
+    }
+    TextFormat {
+        font: same(a.font, &b.font),
+        size: same(a.size, &b.size),
+        color: same(a.color, &b.color),
+        bold: same(a.bold, &b.bold),
+        italic: same(a.italic, &b.italic),
+        underline: same(a.underline, &b.underline),
+        strike: same(a.strike, &b.strike),
+        char_spacing: same(a.char_spacing, &b.char_spacing),
+        scale: same(a.scale, &b.scale),
     }
 }
 
@@ -999,10 +1104,11 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
     let right = xf.rect.right().min(geo.viewport.right()) - 6.0;
     let max_width = if l.rows.len() == 1 { (right - b.left()).max(b.width()) } else { b.width() };
     let look = look_of(l);
-    session.line_editor = Some(LineEditor {
+    let mut ed = LineEditor {
         selection: None,
         font_resource: None,
         font_file: None,
+        font_name: None,
         page,
         block,
         history: TypingHistory::new(Typed::of(text.clone(), None, look.aligns.clone())),
@@ -1025,7 +1131,12 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         size_step: None,
         extras: Extras::default(),
         extras0: Extras::default(),
-    });
+        form: Default::default(),
+        typing: None,
+        typed: Vec::new(),
+    };
+    ed.set_as(doc.paragraph_form(page, block).unwrap_or_default());
+    session.line_editor = Some(ed);
 }
 
 /// A paragraph box's rect in document units.
@@ -1375,6 +1486,8 @@ impl TextEditorHost for ParagraphHost<'_> {
     fn replace(&mut self, range: Range<usize>, text: &str, kind: EditKind) -> Option<usize> {
         let before = self.ed.text.clone();
         let bytes = byte_of(&before, range.start)..byte_of(&before, range.end);
+        let text = &self.ed.as_typed(text, kind);
+        self.ed.typed = self.ed.typed_over(&bytes, text.len());
         self.ed.text.replace_range(bytes, text);
         let caret = range.start + text.chars().count();
         // Rows aligned on their own keep their alignment; the caret, at the edit's end, says which of
@@ -1598,6 +1711,10 @@ fn editor_session(
         }
         (output, host.galley())
     };
+    // What was picked at the caret is for what is typed there.
+    if !output.changed && ed.selection.is_some_and(|was| was != selection) {
+        ed.caret_moved();
+    }
     ed.selection = Some(selection);
     let ended = output.ended.filter(|end| !(fresh && *end == EditorEnd::Commit));
     let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, &output, ended) } else { ended };
@@ -1791,10 +1908,14 @@ mod tests {
 
     /// Two paragraphs, one above the other, close enough that the reach of their edges overlaps.
     fn two_paragraphs() -> Vec<u8> {
-        let streams = [
+        page_of(&[
             "/P BMC BT /F1 12 Tf 20 160 Td (Alpha beta gamma delta epsilon zeta eta theta) Tj ET EMC",
             "/P BMC BT /F2 9 Tf 20 143 Td (Iota kappa lambda mu nu xi omicron pi rho) Tj ET EMC",
-        ];
+        ])
+    }
+
+    /// A page of 400 × 300 points showing `streams`, with Helvetica as `F1` and Times as `F2`.
+    fn page_of(streams: &[&str]) -> Vec<u8> {
         let body = streams.join("\n");
         let objs = [
             "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
@@ -1956,6 +2077,7 @@ mod tests {
             selection: None,
             font_resource: None,
             font_file: None,
+            font_name: None,
             page: 0,
             block: 0,
             text: block.text.clone(),
@@ -1977,6 +2099,9 @@ mod tests {
             size_step: None,
             extras: Extras::default(),
             extras0: Extras::default(),
+            form: Default::default(),
+            typing: None,
+            typed: Vec::new(),
             history: TypingHistory::new(Typed::of(block.text.clone(), None, vec![None, None])),
         };
         (app, ed)
@@ -2214,13 +2339,13 @@ mod tests {
         assert_eq!(text, "H2O");
     }
 
-    #[test]
-    fn value_based_line_spacing_in_style() {
-        let ed = LineEditor {
+    /// An editor open on `text`, with nothing changed.
+    fn editor_of(text: &str) -> LineEditor {
+        LineEditor {
             page: 0,
             block: 0,
-            text: "Paragraph text".to_string(),
-            original: "Paragraph text".to_string(),
+            text: text.to_owned(),
+            original: text.to_owned(),
             rect: egui::Rect::ZERO,
             source_rect: [0.0; 4],
             max_width: 100.0,
@@ -2228,6 +2353,10 @@ mod tests {
             selection: None,
             font_resource: None,
             font_file: None,
+            font_name: None,
+            form: Default::default(),
+            typing: None,
+            typed: Vec::new(),
             source: None,
             multiline: false,
             size: 12.0,
@@ -2239,10 +2368,49 @@ mod tests {
             focus: true,
             look: halopdf_engine::AddedText::default(),
             look0: halopdf_engine::AddedText::default(),
-            extras: Extras { line_spacing: 1.33, underline: true, ..Default::default() },
+            extras: Extras::default(),
             extras0: Extras::default(),
-            history: TypingHistory::new(Typed::of("Paragraph text".into(), None, Vec::new())),
+            history: TypingHistory::new(Typed::of(text.into(), None, Vec::new())),
+        }
+    }
+
+    /// Words typed into the first of two paragraphs wrap it once more. All rows below go down by one, and the space between
+    /// the paragraphs stays between them.
+    #[test]
+    fn a_draft_keeps_the_space_between_its_paragraphs() {
+        let rows = [
+            (180, "The committee met on Monday to read the"),
+            (166, "report of the year."),
+            (147, "Then it was decided to read it again"),
+            (133, "on Tuesday."),
+        ];
+        let streams = rows.map(|(y, row)| format!("BT /F1 14 Tf 20 {y} Td ({row}) Tj ET"));
+        let mut session = halopdf_engine::Session::new();
+        let bytes = std::sync::Arc::new(page_of(&streams.each_ref().map(String::as_str)));
+        let id = session.open("rows.pdf", None, bytes, None).unwrap();
+        let (block, lines) = (session.get(id).unwrap().text_blocks(0).remove(0), session.get(id).unwrap().text_lines(0));
+        assert_eq!(block.rows.len(), 4, "{block:?}");
+        let mut h = egui_kittest::Harness::new_ui(|_| {});
+        crate::fonts::ui_fonts(crate::i18n::Lang::EN).install(&h.ctx);
+        h.run_steps(2);
+        let mut ed = editor_of(&block.editor_text);
+        ed.look = look_of(&block);
+        ed.look0 = ed.look.clone();
+        let width = (block.rect[2] - block.rect[0]) as f32 + 2.0;
+        ed.source = Some((block, lines));
+        let steps = |ed: &LineEditor| -> Vec<f32> {
+            let galley = editor_galley(&h.ctx, ed, &Default::default(), &ed.text, 1.0, width);
+            galley.rows.windows(2).map(|pair| (pair[1].pos.y - pair[0].pos.y).round()).collect()
         };
+        assert_eq!(steps(&ed), [14.0, 19.0, 14.0]);
+        ed.text = ed.text.replace("Monday", "Monday and on Friday");
+        assert_eq!(steps(&ed), [14.0, 14.0, 19.0, 14.0]);
+    }
+
+    #[test]
+    fn value_based_line_spacing_in_style() {
+        let mut ed = editor_of("Paragraph text");
+        ed.extras = Extras { line_spacing: 1.33, underline: true, ..Default::default() };
         let style = ed.style();
         assert_eq!(style.line_spacing, Some(1.33));
         assert_eq!(style.underline, Some(true));

@@ -60,11 +60,14 @@ pub(crate) enum FormatKey {
     /// Gives the text the format that was copied.
     #[command(label = "Paste formatting", default = "Cmd+Shift+V")]
     PasteFormat,
+    /// The Font dialog.
+    #[command(label = "Font…", default = "Cmd+D")]
+    FontDialog,
 }
 
 impl FormatKey {
     /// Every key, in the order the list of shortcuts has them.
-    pub(crate) const ALL: [FormatKey; 15] = [
+    pub(crate) const ALL: [FormatKey; 16] = [
         FormatKey::Bold,
         FormatKey::Italic,
         FormatKey::Underline,
@@ -80,6 +83,7 @@ impl FormatKey {
         FormatKey::Double,
         FormatKey::CopyFormat,
         FormatKey::PasteFormat,
+        FormatKey::FontDialog,
     ];
 
     /// The key as the keymap has it now, which the user can have changed; `None` when it has none.
@@ -105,13 +109,14 @@ impl FormatKey {
             FormatKey::OneAndAHalf => tl!("1.5 line spacing"),
             FormatKey::CopyFormat => tl!("Copy formatting"),
             FormatKey::PasteFormat => tl!("Paste formatting"),
+            FormatKey::FontDialog => tl!("Font…"),
         }
     }
 
     /// The control that does the same.
     fn control(self) -> Option<FormatControl> {
         Some(match self {
-            FormatKey::CopyFormat | FormatKey::PasteFormat => return None,
+            FormatKey::CopyFormat | FormatKey::PasteFormat | FormatKey::FontDialog => return None,
             FormatKey::Bold => FormatControl::Bold,
             FormatKey::Italic => FormatControl::Italic,
             FormatKey::Underline | FormatKey::Strike => FormatControl::Underline,
@@ -126,6 +131,7 @@ impl FormatKey {
         let turned = |on: Option<bool>| on != Some(true);
         Some(match self {
             FormatKey::CopyFormat | FormatKey::PasteFormat => return None,
+            FormatKey::FontDialog => Pick::FontDialog,
             FormatKey::Bold => Pick::Bold(turned(format.text.bold)),
             FormatKey::Italic => Pick::Italic(turned(format.text.italic)),
             FormatKey::Underline => Pick::Underline(turned(format.text.underline)),

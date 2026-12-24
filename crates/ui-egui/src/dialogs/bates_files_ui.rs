@@ -8,10 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use craft::host::{PickRequest, WriteIntent};
-use craft::theme::variant::Tone;
-use craft::ui::contract::{Bind, Show as _};
+use craft::ui::contract::Bind;
 use craft::ui::dialog::dialog_id;
-use craft::ui::display::{Shade, Text};
 use craft::ui::patterns::form_dialogs::{DialogFields, FieldValue, HostedParamDialog, Param, ParamDialog, ParamKind};
 use halopdf_engine::{BATES_MAX_BYTES, BATES_MAX_FILES, BatesError, BatesFormat, EditError, PagesMissing, Session};
 use halopdf_render::OpenError;
@@ -115,28 +113,26 @@ fn dialog(fields: &mut DialogFields, open: Vec<PathBuf>) -> ParamDialog<'_> {
     let positions = POSITIONS.iter().enumerate().map(|(i, name)| (i.to_string(), tl!(name).into())).collect();
     let places = vec![("beside".to_owned(), tl!("Beside each original").into()), ("folder".to_owned(), tl!("In a folder I choose").into())];
     let params = vec![
+        Param::card("card.files"),
         Param::files("files", tl!("Files, numbered in this order")).open_files(open),
+        Param::card("card.number"),
         Param::new("prefix", tl!("Prefix"), ParamKind::text("")),
         Param::new("start", tl!("Start number"), ParamKind::int(Some(1), None, 1)),
         Param::new("digits", tl!("Digits"), ParamKind::int(Some(1), Some(i64::from(halopdf_engine::BATES_MAX_DIGITS)), 6)),
         Param::new("suffix", tl!("Suffix"), ParamKind::text("")),
         Param::new("position", tl!("Position"), ParamKind::choice(positions, Some("5".into()))),
+        Param::card("card.copies"),
         Param::new("ending", tl!("Copy name ending"), ParamKind::text("_Bates")),
-        Param::new("place", tl!("Save copies"), ParamKind::choice(places, Some("beside".into()))),
+        Param::new("place", tl!("Save copies"), ParamKind::radio(places, Some("beside".into())))
+            .help(tl!("Numbered copies are written; the original files are not changed.")),
     ];
-    let shown = refusal.clone();
     let mut dialog = ParamDialog::new(KEY, tl!("Add Bates Numbering to Files"), params)
         .values(Bind::bound(fields))
-        .ok_label(tl!("Number").into())
-        .ok_enabled(refusal.is_none())
-        .below(move |ui, _| {
-            if let Some(line) = &shown {
-                Text::new(line.clone()).tone(Tone::Bad).show(ui);
-            } else if let Some(first) = &first {
-                Text::new(crate::i18n::fmt(tl!("The first page is numbered {label}."), &[("label", first)])).shade(Shade::Muted).show(ui);
-            }
-            Text::new(tl!("Numbered copies are written; the original files are not changed.")).show(ui);
-        });
+        .ok_label(tl_ctx!("button", "Number").into())
+        .ok_enabled(refusal.is_none());
+    if let Some(first) = first {
+        dialog = dialog.footer_note(crate::i18n::fmt(tl!("The first page is numbered {label}."), &[("label", &first)]));
+    }
     if let Some(reason) = refusal {
         dialog = dialog.ok_reason(reason.into());
     }

@@ -4,9 +4,11 @@
 //! is a tabbed parameter dialog the app's dialog host shows; [`edited`] maps its values back to
 //! the comment's properties.
 
+use craft::behavior::Mixed;
 use craft::host::{PickRequest, Picked};
 use craft::theme::Srgba;
-use craft::ui::contract::Bind;
+use craft::ui::choice::Swatch;
+use craft::ui::contract::{Bind, Show as _};
 use craft::ui::dialog::DialogId;
 use craft::ui::dialog::DialogResult;
 use craft::ui::patterns::form_dialogs::{
@@ -18,7 +20,7 @@ use halopdf_engine::{BorderShape, CommentProps, Edit, LineEnding, NoteIcon};
 
 use crate::HaloPdfApp;
 use crate::colour_picker::PickerHost;
-use crate::comments::{RecentColours, border_choice, fill_choice, palette};
+use crate::comments::{RecentColours, border_choice, fill_choice, palette, popover_from};
 
 /// A comment colour as the dialog's field value.
 fn field_colour(c: halopdf_engine::Rgb) -> FieldValue {
@@ -180,29 +182,43 @@ pub fn edited(original: &CommentProps, fields: &DialogFields) -> CommentProps {
     e
 }
 
-/// A colour row: the swatch palette over the colour kept under `key`, which the host's colour
-/// picker answers into.
+/// A colour row: a well with the colour kept under `key`, which opens the swatch palette under it; the host's colour
+/// picker answers into the same value.
 fn colour_row(key: &'static str, label: &'static str, optional: Optional, recent: RecentColours) -> Param {
     Param::custom(key, label, move |ui, fields, cx| {
+        let shown = fields.color(key).map(Srgba::from_rgb_array);
         let current = fields.color(key).map(rgb);
-        let request = match optional {
-            Optional::No => {
-                let pick = palette(ui, label, current, key, &recent);
-                if let Some(c) = pick.picked {
-                    fields.set(key, field_colour(c));
-                }
-                pick.request
-            }
-            Optional::Border | Optional::Fill => {
-                let shown =
-                    if optional == Optional::Border { border_choice(ui, current, key, &recent) } else { fill_choice(ui, current, key, &recent) };
-                if let Some(choice) = shown.choice {
-                    set_optional(fields, key, choice);
-                }
-                shown.request
-            }
-        };
-        if request.is_some() {
+        // The popover's body runs more than once a pass: what one run picked stands.
+        let (mut picked, mut asked) = (None, false);
+        popover_from(
+            ui,
+            label,
+            |ui| Swatch::optional(label, Mixed::Same(shown)).show(ui).response,
+            |ui| {
+                let (choice, request) = match optional {
+                    Optional::No => {
+                        let pick = palette(ui, label, current, key, &recent);
+                        (pick.picked.map(Some), pick.request)
+                    }
+                    Optional::Border => {
+                        let row = border_choice(ui, current, key, &recent);
+                        (row.choice, row.request)
+                    }
+                    Optional::Fill => {
+                        let row = fill_choice(ui, current, key, &recent);
+                        (row.choice, row.request)
+                    }
+                };
+                asked |= request.is_some();
+                let done = choice.is_some() || request.is_some();
+                picked = choice.or(picked);
+                done
+            },
+        );
+        if let Some(choice) = picked {
+            set_optional(fields, key, choice);
+        }
+        if asked {
             cx.pick_color(key, Srgba::from_rgb_array(fields.color(key).unwrap_or([0.0; 3])));
         }
         ui.response()
@@ -319,7 +335,8 @@ fn comment_props_dialog<'b>(
     let dialog = PropertiesDialog::new(KEY, title, vec![appearance, general, review], Bind::bound(fields))
         .shared(shared)
         .shared_rows(SharedRows::Below)
-        .into_param_dialog();
+        .into_param_dialog()
+        .ok_label(tl!("Apply").into());
     if selected > 1 {
         let n = selected.to_string();
         dialog.title_note(crate::i18n::fmt(tl!("Changes here apply to all {n} selected comments"), &[("n", &n)]))

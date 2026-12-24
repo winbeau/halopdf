@@ -242,6 +242,14 @@ impl<'a> Stack<'a> {
         }
     }
 
+    /// The labelled rows in the stack share a label column of their own, not the one around it: a field after another on a
+    /// form's line, whose caption is as wide as its text.
+    #[must_use]
+    pub fn own_captions(mut self) -> Self {
+        self.props = self.props.label_column(true);
+        self
+    }
+
     /// The header's content: the closure fills a region above the body, outside its scroll. The header is the first
     /// of the stack's rows: the stack's gap separates it from the body.
     #[must_use]

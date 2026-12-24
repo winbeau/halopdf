@@ -167,7 +167,7 @@ pub(crate) fn pages_to_extract(text: &str, selected: Vec<usize>, count: usize) -
             let mut seen = std::collections::HashSet::new();
             Ok(p.into_iter().filter(|page| seen.insert(*page)).collect())
         }
-        Err(e) => Err(e.to_string()),
+        Err(e) => Err(e.said(&crate::i18n::words)),
     }
 }
 
@@ -409,7 +409,7 @@ impl HaloPdfApp {
                     && let Some(mut ed) = self.views.get(index).and_then(|v| v.session.line_editor.clone()).filter(|ed| ed.page == page)
                 {
                     if self.give_font(&mut ed, bytes, &name) {
-                        self.apply_line_format(ctx, index, ed);
+                        self.format_open_text(ctx, index, ed);
                     }
                     return;
                 }
@@ -825,15 +825,33 @@ impl HaloPdfApp {
     /// Sets the added text selected on `page` in the font file `bytes`, which the page takes in with it as one change. Whether
     /// there is any that isn't open for typing.
     fn load_font_for_added_text(&mut self, ctx: &egui::Context, page: usize, bytes: &Arc<Vec<u8>>) -> bool {
-        use halopdf_engine::{AddedContent, AddedText};
+        use halopdf_engine::AddedContent;
         let Some((view, id)) = self.active_ids() else { return false };
         let content = &self.views[view].session.content;
         let Some((_, index)) = content.selected.filter(|(selected, _)| *selected == page && content.draft.is_none()) else { return false };
         let Some(doc) = self.session.get(id) else { return false };
-        let Some(AddedContent::Text(text)) = doc.added().iter().filter(|a| a.page == page).nth(index).map(|a| &a.content) else { return false };
+        let text = match doc.added().iter().filter(|a| a.page == page).nth(index).map(|a| &a.content) {
+            Some(AddedContent::Text(text)) => text.clone(),
+            _ => return false,
+        };
+        self.give_added_font(ctx, (page, index), text, bytes)
+    }
+
+    /// Makes the added text `index` of `page` what `text` is, in the font file `bytes`, which the page takes in with it as one
+    /// change. Whether the page can have the font.
+    pub(crate) fn give_added_font(
+        &mut self,
+        ctx: &egui::Context,
+        (page, index): (usize, usize),
+        text: halopdf_engine::AddedText,
+        bytes: &Arc<Vec<u8>>,
+    ) -> bool {
+        use halopdf_engine::{AddedContent, AddedText};
+        let Some(id) = self.active_ids().map(|(_, id)| id) else { return false };
         // What the page will call the font.
-        let Some(resource) = doc.format_preview(page).and_then(|mut copy| copy.font_name(bytes)) else { return false };
-        let style = AddedText { font_resource: Some(resource), bold: false, italic: false, ..text.clone() };
+        let named = self.session.get(id).and_then(|doc| doc.format_preview(page)).and_then(|mut copy| copy.font_name(bytes));
+        let Some(resource) = named else { return false };
+        let style = AddedText { font_resource: Some(resource), bold: false, italic: false, ..text };
         let edits = vec![
             Edit::RegisterTextFont { page, bytes: bytes.clone() },
             Edit::UpdateContent { page, index, content: AddedContent::Text(style.clone()) },
@@ -868,11 +886,12 @@ impl HaloPdfApp {
     /// Gives the letters of the open paragraph `ed` that are to change the font file `bytes`, called `name`, as far as it has
     /// them. One that has none of them says so, and `false`.
     pub(crate) fn give_font(&mut self, ed: &mut crate::edit_text_ui::LineEditor, bytes: Arc<Vec<u8>>, name: &str) -> bool {
-        if !ed.takes_any_of(&bytes) {
+        // At a caret it is for letters that aren't there yet.
+        if !ed.at_caret() && !ed.takes_any_of(&bytes) {
             self.notify_fmt("{font} has none of these letters, so nothing was changed.", &[("font", name)]);
             return false;
         }
-        ed.choose_font_file(bytes);
+        ed.choose_font_file(bytes, name);
         true
     }
 

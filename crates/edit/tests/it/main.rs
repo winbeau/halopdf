@@ -20,5 +20,6 @@ mod refilled_rows;
 mod restyle;
 mod scan_patches;
 mod stand_ins;
+mod stretched_rows;
 mod tagged_rows;
 mod title_edits;

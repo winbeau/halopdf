@@ -2,8 +2,9 @@ use craft::ui::fonts::{FaceBytes, FaceState, FontRef};
 use craft::ui::primitives::FacesCx;
 
 use egui::{Color32, FontFamily, FontId};
+use halopdf_engine::FontSource;
 
-use super::{Arc, BTreeMap, LineEditor, Rect};
+use super::{Arc, BTreeMap, LineEditor, Look, Rect};
 
 /// The look shown for a paragraph: the family and weight guessed from its PDF font name.
 pub(super) fn source_look(base_font: &str, size: f64, color: [f64; 3], detected_bold: bool, detected_italic: bool) -> halopdf_engine::AddedText {
@@ -103,6 +104,35 @@ pub(crate) fn source_faces(cx: &impl FacesCx, doc: &halopdf_engine::Document, pa
     faces
 }
 
+/// The key of the face `font` among those an open paragraph is drawn with: a page's own by its resource, a file's by itself.
+fn face_of(font: &FontSource) -> Option<String> {
+    match font {
+        FontSource::Page(resource) => Some(resource.clone()),
+        FontSource::File(bytes) => Some(format!("pdf-typed-{:x}-{}", Arc::as_ptr(bytes).addr(), bytes.len())),
+        FontSource::Document { .. } | FontSource::Standard(_) => None,
+    }
+}
+
+/// The faces of the font files letters of the open paragraph were typed in, as far as they are ready to draw.
+pub(crate) fn typed_faces(cx: &impl FacesCx, ed: &LineEditor) -> BTreeMap<String, FontRef> {
+    let looks = ed.typed.iter().map(|own| &own.look).chain(ed.typing().map(|typing| &typing.look));
+    let files = looks.filter_map(|look| look.paint.fonts.other.as_ref()).filter_map(|font| match font {
+        FontSource::File(bytes) => Some((face_of(font)?, bytes)),
+        _ => None,
+    });
+    let mut faces = BTreeMap::new();
+    for (key, bytes) in files {
+        let state = cx.document_face(&key, || {
+            let face = FaceBytes::new(Arc::from(bytes.as_slice()), 0);
+            move || Some(face)
+        });
+        if let FaceState::Ready(face) = state {
+            faces.insert(key, face);
+        }
+    }
+    faces
+}
+
 /// How much smaller than `size` pixels the letters of a recognized phrase are drawn, so that they keep clear of each other
 /// in the width its words have. A box taller than its letters, as on a page scanned askew, gives them a size too large;
 /// applied, the text is as much narrower.
@@ -139,7 +169,7 @@ pub(super) fn editor_job(
     let mut job = egui::text::LayoutJob::default();
     // An unchanged PDF row already has an authoritative line break. Do not rewrap it
     // because font rounding or a fallback face measures a fraction of a pixel wider.
-    job.wrap.max_width = if text == ed.original && ed.look == ed.look0 && ed.extras == ed.extras0 { f32::INFINITY } else { width };
+    job.wrap.max_width = if ed.is_as_on_page(text) { f32::INFINITY } else { width };
     if let Some((block, lines)) = &ed.source {
         let lefts: Vec<_> = block.rows.iter().filter_map(|r| r.first().and_then(|i| lines.get(*i)).map(|l| l.rect[0])).collect();
         let left_span = lefts.iter().copied().fold(f64::NEG_INFINITY, f64::max) - lefts.iter().copied().fold(f64::INFINITY, f64::min);
@@ -191,17 +221,19 @@ pub(super) fn editor_job(
             let native_width = ctx.fonts_mut(|f| f.layout_no_wrap(line.text.clone(), font.clone(), Color32::BLACK).size().x);
             let target_width = ((line.rect[2] - line.rect[0]) * look.size / base.max(0.01)) as f32 * scale;
             let spacing = if original_face { (target_width - native_width) / line.text.chars().count().saturating_sub(1).max(1) as f32 } else { 0.0 };
-            job.append(
-                text.get(range).unwrap_or_default(),
-                0.0,
-                egui::TextFormat {
-                    font_id: font,
-                    extra_letter_spacing: spacing + ed.extras.char_spacing as f32 * scale,
-                    color: color32(look.color),
-                    italics: look.italic && !embedded,
-                    ..Default::default()
-                },
-            );
+            let spacing = spacing + (ed.extras.char_spacing - ed.extras0.char_spacing) as f32 * scale;
+            let format = egui::TextFormat {
+                font_id: font,
+                extra_letter_spacing: spacing,
+                color: color32(look.color),
+                italics: look.italic && !embedded,
+                ..Default::default()
+            };
+            let regular = halopdf_engine::AddedText { bold: false, ..look.clone() };
+            for (part, own) in ed.parts(&range) {
+                let format = own.map_or_else(|| format.clone(), |own| typed_format(&format, own, (&look, line.italic), faces, scale * narrow));
+                append_drawn(ctx, &mut job, text.get(part).unwrap_or_default(), &format, &editor_font(&regular, format.font_id.size));
+            }
         }
     } else {
         job.append(
@@ -216,6 +248,58 @@ pub(super) fn editor_job(
         );
     }
     job
+}
+
+/// Adds `text` to `job` as `format` says, but the letters its face has no glyph of in `stand_in`: the font program of a page
+/// often has only the letters the page uses, and one it lacks would be typed and not be seen.
+fn append_drawn(ctx: &egui::Context, job: &mut egui::text::LayoutJob, text: &str, format: &egui::TextFormat, stand_in: &FontId) {
+    let drawn = |c: char| c.is_whitespace() || c.is_control() || ctx.fonts_mut(|fonts| fonts.has_glyph(&format.font_id, c));
+    let mut rest = text;
+    while let Some(own) = rest.chars().next().map(drawn) {
+        let end = rest.char_indices().find(|(_, c)| drawn(*c) != own).map_or(rest.len(), |(at, _)| at);
+        let (piece, after) = rest.split_at_checked(end).unwrap_or((rest, ""));
+        let font_id = if own { format.font_id.clone() } else { stand_in.clone() };
+        job.append(piece, 0.0, egui::TextFormat { font_id, ..format.clone() });
+        rest = after;
+    }
+    // Nothing at all still has a row, of this height.
+    if text.is_empty() {
+        job.append(text, 0.0, format.clone());
+    }
+}
+
+/// How letters typed in the look `own` are drawn among others that are drawn as `format` says, in `beside`: the look of those,
+/// and whether their own font leans.
+fn typed_format(
+    format: &egui::TextFormat,
+    own: &Look,
+    (beside, leans): (&halopdf_engine::AddedText, bool),
+    faces: &BTreeMap<String, FontRef>,
+    scale: f32,
+) -> egui::TextFormat {
+    let paint = &own.paint;
+    let mut format = format.clone();
+    let size = paint.size.map_or(format.font_id.size, |size| (size as f32 * scale).clamp(1.0, 300.0));
+    let bold = paint.bold.unwrap_or(beside.bold);
+    let in_face = |font: &FontSource| face_of(font).and_then(|key| faces.get(&key));
+    match paint.fonts.other.as_ref() {
+        Some(font) => {
+            let family = own.family().unwrap_or(beside.family);
+            format.font_id = editor_font(&halopdf_engine::AddedText { family, bold, ..beside.clone() }, size);
+            format.extra_letter_spacing = 0.0;
+            if let Some(face) = in_face(font) {
+                format.font_id.family = face.family();
+            }
+        }
+        None => format.font_id.size = size,
+    }
+    if let Some(color) = paint.color {
+        format.color = color32(color);
+    }
+    // A face that leans already isn't made to again.
+    format.italics = paint.italic.map_or(format.italics, |italic| italic && (!leans || paint.fonts.other.is_some()));
+    format.extra_letter_spacing += paint.char_spacing.unwrap_or(0.0) as f32 * scale;
+    format
 }
 
 /// Align the editable galley's baselines to the source rows instead of egui's interface
@@ -261,20 +345,35 @@ pub(super) fn editor_galley(
     // Which line of the text (between `\n`s) each row is on: rows aligned on their own go where
     // the rewrite will put them, in the paragraph's width.
     let mut line = 0usize;
+    // While the text has the lines it had, each stays with its row of the page, and what the wrapping adds to one moves those
+    // below down: the space between two paragraphs stays between them.
+    let kept = text.split('\n').count() == sources.len();
+    let (mut wrapped, mut begins) = (0usize, true);
     for (index, placed) in g.rows.iter_mut().enumerate() {
         let own = ed.look.aligns.get(line).copied().flatten();
+        let source = sources.get(if kept { line } else { index }).copied();
+        let below = sources.get(line.saturating_add(1)).map(|(_, rect)| rect[0]);
+        wrapped = wrapped.saturating_add(usize::from(!begins));
+        let goes_on = !std::mem::replace(&mut begins, placed.ends_with_newline);
         if placed.ends_with_newline {
             line = line.saturating_add(1);
         }
         let (last_baseline, last_rect) = sources.last().copied().unwrap_or((first_baseline, first_rect));
-        let (baseline, source_rect) = sources
-            .get(index)
-            .copied()
-            .unwrap_or((last_baseline - index.saturating_add(1).saturating_sub(sources.len()) as f64 * leading, last_rect));
+        let beyond = index.saturating_add(1).saturating_sub(sources.len());
+        let (own_baseline, mut source_rect) = source.unwrap_or((last_baseline, last_rect));
+        let baseline = match source {
+            Some(_) if kept => own_baseline - wrapped as f64 * leading,
+            Some(_) => own_baseline,
+            None => last_baseline - beyond as f64 * leading,
+        };
+        // The rest of a first line that is set in goes where the rows below it start.
+        if kept && goes_on {
+            source_rect[0] = below.map_or(source_rect[0], |below| below.min(source_rect[0]));
+        }
         let changed_size = ed.look.size != ed.look0.size;
         let ratio = if changed_size { ed.look.size / ed.look0.size.max(0.01) } else { 1.0 };
-        let ascent = (source_rect[3] - sources.get(index).map_or(last_baseline, |s| s.0)) as f32 * scale * ratio as f32;
-        let descent = (sources.get(index).map_or(last_baseline, |s| s.0) - source_rect[1]) as f32 * scale * ratio as f32;
+        let ascent = (source_rect[3] - own_baseline) as f32 * scale * ratio as f32;
+        let descent = (own_baseline - source_rect[1]) as f32 * scale * ratio as f32;
         let base_y = (block.rect[3] - baseline) as f32 * scale;
         let row = Arc::make_mut(&mut placed.row);
         placed.pos.y = base_y - ascent;
@@ -300,7 +399,7 @@ pub(super) fn editor_galley(
         }
         row.size.y = (ascent + descent).max(1.0);
     }
-    if text == ed.original && ed.look == ed.look0 && ed.extras == ed.extras0 && block.rotation.abs() < 0.5 {
+    if ed.is_as_on_page(text) && block.rotation.abs() < 0.5 {
         place_on_source_words(g, block, lines, text, scale);
     }
     let mut bounds = Rect::NOTHING;
@@ -316,22 +415,55 @@ pub(super) fn editor_galley(
     galley
 }
 
-/// The underlines and strikethroughs of a draft, along the letters of its `galley`: where the page will have them.
-pub(super) fn line_shapes(ed: &LineEditor, galley: &egui::Galley) -> Vec<egui::Shape> {
+/// The letters of a draft's `galley` that were typed bold in a face that isn't, once more a little further right: the page
+/// makes them bold in much the same way.
+fn bold_shapes(ed: &LineEditor, galley: &Arc<egui::Galley>) -> Vec<egui::Shape> {
+    let bold = |at: usize| ed.typed.iter().any(|own| own.look.paint.bold == Some(true) && own.range.contains(&at));
+    let section = |at: usize| galley.job.sections.iter().find(|own| own.byte_range.start.0 <= at && at < own.byte_range.end.0);
+    // The size of each letter that is to be heavier.
+    let heavier =
+        |at: usize| section(at).map(|own| &own.format.font_id).filter(|font| bold(at) && font.family != FontFamily::Name("semibold".into()));
+    let sizes: Vec<Option<f32>> = ed.text.char_indices().map(|(at, _)| heavier(at).map(|font| font.size)).collect();
+    let Some(size) = sizes.iter().copied().flatten().reduce(f32::max) else { return Vec::new() };
+    let mut own = Arc::clone(galley);
+    let mut first = 0usize;
+    for placed in &mut Arc::make_mut(&mut own).rows {
+        let newline = usize::from(placed.ends_with_newline);
+        let row = Arc::make_mut(&mut placed.row);
+        for (i, glyph) in row.glyphs.iter().enumerate() {
+            if sizes.get(first + i).copied().flatten().is_none() && !glyph.uv_rect.is_nothing() {
+                let corners = row.visuals.mesh.vertices.iter_mut().skip(glyph.first_vertex as usize).take(4);
+                corners.for_each(|vertex| vertex.color = Color32::TRANSPARENT);
+            }
+        }
+        first = first.saturating_add(row.glyphs.len()).saturating_add(newline);
+    }
+    let by = (0.03 * size).max(0.4);
+    let again = |by: f32| egui::Shape::galley(egui::pos2(by, 0.0), Arc::clone(&own), color32(ed.look.color));
+    vec![again(by / 2.0), again(by)]
+}
+
+/// What a draft has along the letters of its `galley` beside those: underlines and strikethroughs, where the page will have
+/// them, and what makes letters bold.
+pub(super) fn line_shapes(ed: &LineEditor, galley: &Arc<egui::Galley>) -> Vec<egui::Shape> {
     let Some((block, _)) = &ed.source else { return Vec::new() };
+    let mut out = bold_shapes(ed, galley);
     let decor = block.decor_in(&ed.text);
-    if decor.is_empty() {
-        return Vec::new();
+    let ruled = |own: &super::Dressed| own.look.paint.underline == Some(true) || own.look.paint.strike == Some(true);
+    if decor.is_empty() && !ed.typed.iter().any(ruled) {
+        return out;
     }
     let chars: Vec<usize> = ed.text.char_indices().map(|(at, _)| at).collect();
     let has = |i: usize, strike: bool| {
-        let on = chars.get(i).and_then(|at| decor.iter().find(|(range, _)| range.contains(at)));
-        on.is_some_and(|(_, decor)| if strike { decor.strike } else { decor.underline })
+        let Some(at) = chars.get(i) else { return false };
+        let typed = ed.typed.iter().find(|own| own.range.contains(at)).map(|own| &own.look.paint);
+        let picked = typed.and_then(|paint| if strike { paint.strike } else { paint.underline });
+        let on = decor.iter().find(|(range, _)| range.contains(at));
+        picked.unwrap_or_else(|| on.is_some_and(|(_, decor)| if strike { decor.strike } else { decor.underline }))
     };
     // The run a character is laid out in: its size and colour are the line's.
     let run =
         |i: usize| chars.get(i).and_then(|at| galley.job.sections.iter().position(|run| run.byte_range.start.0 <= *at && *at < run.byte_range.end.0));
-    let mut out = Vec::new();
     let mut first = 0usize;
     for placed in &galley.rows {
         let glyphs = &placed.row.glyphs;

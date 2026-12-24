@@ -266,6 +266,8 @@ fn every_way_to_a_whole_file_asks_and_then_does_what_was_asked() {
                     assert_eq!(whole(&h.state().session.get(active(&h)).unwrap().bytes), 2, "{what}");
                 }
             } else {
+                // What is reduced is written away from the interface too.
+                assert!(!yes || crate::support::step_until(&mut h, |_| files.file(Path::new(target)).is_some()), "{what}: it is written");
                 assert_eq!(files.file(Path::new(target)).map(|bytes| whole(&bytes)), yes.then_some(2), "{what}");
             }
         }
