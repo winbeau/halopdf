@@ -59,8 +59,6 @@ craft-jpeg = { path = "crates/jpeg" }
 craft-keymap = { path = "crates/keymap" }
 craft-markdown = { path = "crates/markdown" }
 craft-math = { path = "crates/math" }
-# No default features: craft-audio turns on the craft-media modules each of its features needs.
-craft-media-testkit = { path = "crates/media-testkit" }
 craft-menu = { path = "crates/menu" }
 craft-opc = { path = "crates/opc" }
 craft-pptx = { path = "crates/pptx" }

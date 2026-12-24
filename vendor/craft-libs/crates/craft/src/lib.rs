@@ -4,8 +4,6 @@
 
 pub mod egui_fork;
 
-#[cfg(all(feature = "ui-system_fonts", target_arch = "wasm32"))]
-compile_error!("`ui-system_fonts` is desktop-only: the system font index needs fontique, which has no web build");
 #[cfg(feature = "atomic")]
 pub use craft_atomic as atomic;
 pub use craft_behavior as behavior;
