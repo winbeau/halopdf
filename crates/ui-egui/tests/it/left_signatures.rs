@@ -1,4 +1,4 @@
-//! Pages that are pasted, extracted, inserted or combined keep what their digital signatures show and lose the
+//! Pages that are pasted, duplicated, extracted, inserted or combined keep what their digital signatures show and lose the
 //! signatures. The pages look the same, so the app says it.
 
 use egui_kittest::Harness;
@@ -50,6 +50,17 @@ fn pasting_a_page_says_that_its_signature_stayed_behind() {
         assert_eq!(told(&mut h), left, "page {}", page + 1);
         let doc = h.state().session.get(h.state().views[0].id).unwrap();
         assert_eq!((doc.info.pages.len(), doc.signatures.iter().filter(|s| s.signed).count()), (3, 1), "the copy has no signature");
+    }
+}
+
+#[test]
+fn duplicating_a_page_says_that_its_signature_stayed_behind() {
+    for (page, left) in [(0, true), (1, false)] {
+        let mut h = harness(signed());
+        h.state_mut().views[0].select_pages(&[page]);
+        assert!(h.execute("page.duplicate"));
+        assert_eq!(told(&mut h), left, "page {}", page + 1);
+        assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().info.pages.len(), 3);
     }
 }
 
