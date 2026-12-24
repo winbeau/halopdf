@@ -39,11 +39,11 @@ pub struct PanelStyle {
 #[non_exhaustive]
 pub struct PanelOutput {
     /// The panel's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The header action part taken this pass. The panel runs Close and Menu itself; Float is the host's.
-    pub(in crate) action: Option<HeaderAction>,
+    pub action: Option<HeaderAction>,
     /// How the panel closed in this pass (`Requested` for the close action); `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
 }
 
 impl Outcome for PanelOutput {
@@ -144,7 +144,7 @@ impl<'a> Panel<'a> {
     /// The labelled rows of the body show their labels in `scheme`: an inspector panel's rows take
     /// `LabelScheme::Inspector`.
     #[must_use]
-    pub(in crate) fn labels(mut self, scheme: LabelScheme) -> Self {
+    pub fn labels(mut self, scheme: LabelScheme) -> Self {
         self.props = self.props.labels(scheme);
         self
     }
@@ -167,28 +167,28 @@ impl<'a> Panel<'a> {
     /// The icon commands at the end of the header, before the actions, in reading order. Each is a Tab stop named and
     /// enabled by its command, which an activation fires.
     #[must_use]
-    pub(in crate) fn commands(mut self, commands: impl IntoIterator<Item = HeaderCommand>) -> Self {
+    pub fn commands(mut self, commands: impl IntoIterator<Item = HeaderCommand>) -> Self {
         self.commands = commands.into_iter().collect();
         self
     }
 
     /// The menu the Menu action opens, as ready-made rows.
     #[doc(hidden)]
-    pub(in crate) fn set_menu_rows(&mut self, rows: MenuRows<'a>) {
+    pub fn set_menu_rows(&mut self, rows: MenuRows<'a>) {
         self.menu = Some(rows);
     }
 
     /// A panel a press picks: a press on its own surface, where no control inside takes it, is reported by
     /// [`BodyCx::surface_pressed`] in the body, so a host can select the panel.
     #[must_use]
-    pub(in crate) fn pickable(mut self) -> Self {
+    pub fn pickable(mut self) -> Self {
         self.pickable = true;
         self
     }
 
     /// A panel with a 1 px outline in the border line colour on its edge, over its header band and body.
     #[must_use]
-    pub(in crate) fn framed(mut self) -> Self {
+    pub fn framed(mut self) -> Self {
         self.framed = true;
         self
     }

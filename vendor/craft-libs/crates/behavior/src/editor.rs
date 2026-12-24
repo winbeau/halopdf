@@ -17,7 +17,7 @@ pub enum SurroundingUnit {
 impl SurroundingUnit {
     /// The characters `n` of this unit cover at the end of `text`, the editor's text before the deletion. A character
     /// the range only partly covers stays.
-    pub(in crate) fn chars_before(self, n: usize, text: &str) -> usize {
+    pub fn chars_before(self, n: usize, text: &str) -> usize {
         match self {
             SurroundingUnit::Chars => n,
             SurroundingUnit::Bytes => {
@@ -29,7 +29,7 @@ impl SurroundingUnit {
 
     /// The characters `n` of this unit cover at the start of `text`, the editor's text after the deletion. A
     /// character the range only partly covers stays.
-    pub(in crate) fn chars_after(self, n: usize, text: &str) -> usize {
+    pub fn chars_after(self, n: usize, text: &str) -> usize {
         match self {
             SurroundingUnit::Chars => n,
             SurroundingUnit::Bytes => text.char_indices().take_while(|(at, c)| at + c.len_utf8() <= n).count(),
@@ -98,7 +98,7 @@ pub enum EditorInput {
 
 impl EditorInput {
     /// A `Delete` of `by`, without Shift.
-    pub(in crate) const fn delete(forward: bool, by: Granularity) -> Self {
+    pub const fn delete(forward: bool, by: Granularity) -> Self {
         EditorInput::Delete { forward, by, shift: false }
     }
 

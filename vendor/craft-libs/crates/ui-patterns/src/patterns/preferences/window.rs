@@ -26,13 +26,13 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 /// The size the window opens at until the user resizes it, with the page list ([`PreferencesLayout::Paged`]).
-pub(in crate) const DEFAULT_SIZE: Vec2 = vec2(1040.0, 800.0);
+pub const DEFAULT_SIZE: Vec2 = vec2(1040.0, 800.0);
 /// The least size the window may be resized to.
-pub(in crate) const MIN_SIZE: Vec2 = vec2(560.0, 400.0);
+pub const MIN_SIZE: Vec2 = vec2(560.0, 400.0);
 /// When preferences changes are applied.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PreferencesMode {
+pub enum PreferencesMode {
     /// Keep a draft until OK or Apply.
     #[default]
     Staged,
@@ -43,19 +43,19 @@ pub(in crate) enum PreferencesMode {
 /// What the window keeps between passes; the host owns it and binds it with [`PreferencesWindow::new`].
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct PreferencesState {
+pub struct PreferencesState {
     /// The id of the page the user picked. While a search hides it another page shows, and this one returns when the
     /// search is cleared.
-    pub(in crate) selected: String,
+    pub selected: String,
     /// The text in the search field. Empty lists every page.
-    pub(in crate) search: String,
+    pub search: String,
     /// The key of the setting a search led to, marked on its page until the next press
     /// ([`PreferencesLayout::Categories`]).
-    pub(in crate) marked: String,
+    pub marked: String,
     /// The setting the view last scrolled to for `marked`, so it is brought into view once.
-    pub(in crate) scrolled_to: String,
+    pub scrolled_to: String,
     /// The message of a failed Apply, shown in the footer until the next edit or Apply.
-    pub(in crate) error: Option<String>,
+    pub error: Option<String>,
 }
 
 /// The preferences window: a search field over a page list and the shown page, with OK, Cancel and Apply under them.
@@ -87,7 +87,7 @@ pub(in crate) struct PreferencesState {
 ///   its place and size across runs.
 #[must_use = "show the window with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct PreferencesWindow<'a> {
+pub struct PreferencesWindow<'a> {
     state: Bind<'a, PreferencesState>,
     /// The window's title; the translated "Preferences" without it.
     #[prop(into)]
@@ -161,7 +161,7 @@ impl<H: PreferencesDraft + ?Sized> Session<'_, '_, H> {
 
 impl<'a> PreferencesWindow<'a> {
     /// A window over the host's `state`.
-    pub(in crate) fn new(state: Bind<'a, PreferencesState>) -> Self {
+    pub fn new(state: Bind<'a, PreferencesState>) -> Self {
         PreferencesWindow {
             state,
             title: None,

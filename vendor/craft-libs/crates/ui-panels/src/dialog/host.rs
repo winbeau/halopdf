@@ -27,7 +27,7 @@ pub enum DialogResult<T> {
 
 impl<T> DialogResult<T> {
     /// The answer, or `None` for Cancel.
-    pub(in crate) fn ok(self) -> Option<T> {
+    pub fn ok(self) -> Option<T> {
         match self {
             DialogResult::Ok(value) => Some(value),
             DialogResult::Cancel => None,
@@ -181,7 +181,7 @@ pub const fn dialog_probe<T: StackDialog + Pattern + 'static>(
 /// Lower shows first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
-pub(in crate) enum StartupStage {
+pub enum StartupStage {
     /// Recover unsaved documents (craft-settings recovery): before anything the user could lose.
     Recovery,
     /// A first-launch offer (craft-keymap's import of another editor's shortcuts): after the
@@ -198,7 +198,7 @@ pub struct ChildDialog(Box<dyn AnyStackDialog>);
 
 impl ChildDialog {
     /// Wraps `dialog` for [`StackDialog::take_child`].
-    pub(in crate) fn new<D: StackDialog>(dialog: D) -> Self {
+    pub fn new<D: StackDialog>(dialog: D) -> Self {
         Self(Box::new(dialog))
     }
 }
@@ -361,15 +361,15 @@ pub struct DialogHost {
 /// One open dialog as automation sees it ([`DialogHost::open_dialogs`]).
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct OpenDialog {
+pub struct OpenDialog {
     /// The id the `_by_id` calls take.
-    pub(in crate) id: DialogId,
+    pub id: DialogId,
     /// The dialog it was opened from, for a child.
-    pub(in crate) parent: Option<DialogId>,
+    pub parent: Option<DialogId>,
     /// [`StackDialog::key`].
-    pub(in crate) key: Option<String>,
+    pub key: Option<String>,
     /// [`StackDialog::json_fields`].
-    pub(in crate) fields: Option<Value>,
+    pub fields: Option<Value>,
 }
 
 /// A finished dialog's answer, with the key the dialog had.
@@ -388,28 +388,33 @@ impl fmt::Debug for DialogHost {
 }
 
 impl DialogHost {
+    /// Whether its open stack holds a dialog that is not modeless; current state, so a dialog opened this pass counts.
+    /// A queued startup dialog is not shown yet, so it does not count.
+    pub fn shows_modal(&self) -> bool {
+        self.open.iter().any(|dialog| !dialog.modeless())
+    }
 
     /// An empty host with no open or queued dialogs.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
     /// The routing stack: every open dialog in opening order. The top one takes the input.
-    pub(in crate) fn stack(&self) -> &DialogStack {
+    pub fn stack(&self) -> &DialogStack {
         &self.stack
     }
 
     /// Opens `dialog` on top. Its id goes on the stack now; the dialog shows from the next
     /// [`run`](DialogHost::run), open: a dialog of the same id that closed itself before starts open again, since the
     /// host forgets a removed dialog's open state (`overlay::end_stack_dialog`). Returns the id.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
+    pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
         self.open_with_parent(Box::new(dialog), None)
     }
 
     /// Opens `dialog` unless a dialog of its type is already open; the first keeps the input and
     /// `dialog` is returned in `Err`. Use it for prompts that must not replace each other (a
     /// delete confirmation open when the changed-on-disk question arrives).
-    pub(in crate) fn open_unless_open<D: StackDialog>(&mut self, dialog: D) -> Result<DialogId, D> {
+    pub fn open_unless_open<D: StackDialog>(&mut self, dialog: D) -> Result<DialogId, D> {
         if self.is_open::<D>() { Err(dialog) } else { Ok(self.open(dialog)) }
     }
 
@@ -426,8 +431,15 @@ impl DialogHost {
 
     /// Opens `dialog` as a child of `parent`: shown over it, disabled with it, closed when the
     /// parent closes (a contour editor from Layer Style).
-    pub(in crate) fn open_child<D: StackDialog>(&mut self, dialog: D, parent: DialogId) -> DialogId {
+    pub fn open_child<D: StackDialog>(&mut self, dialog: D, parent: DialogId) -> DialogId {
         self.open_with_parent(Box::new(dialog), Some(parent))
+    }
+
+    /// Queues a startup modal. It opens when the stack is empty and no earlier stage waits;
+    /// two of one stage open in `enqueue` order.
+    pub fn enqueue<D: StackDialog>(&mut self, stage: StartupStage, dialog: D) {
+        let at = self.queued.partition_point(|(queued, _)| *queued <= stage);
+        self.queued.insert(at, (stage, Box::new(dialog)));
     }
 
     /// Runs every open dialog of the host for this pass in stack order, each at its place on the stack; removes the
@@ -494,14 +506,14 @@ impl DialogHost {
     /// The result of the last `D` that finished or was cancelled, whatever its instance, with the
     /// key the dialog had ([`StackDialog::key`]), once: the key tells which command it was, a
     /// `Cancel` after a replace-by-open included. `None` key for a dialog without one.
-    pub(in crate) fn take_keyed<D: StackDialog>(&mut self) -> Option<(DialogResult<D::Result>, Option<String>)> {
+    pub fn take_keyed<D: StackDialog>(&mut self) -> Option<(DialogResult<D::Result>, Option<String>)> {
         let at = self.results.iter().rposition(|stored| stored.type_id == TypeId::of::<D>())?;
         self.take_at::<D>(at)
     }
 
     /// [`take`](DialogHost::take) for the dialog `id` names, among several `D` of different
     /// instances.
-    pub(in crate) fn take_by_id<D: StackDialog>(&mut self, id: DialogId) -> Option<DialogResult<D::Result>> {
+    pub fn take_by_id<D: StackDialog>(&mut self, id: DialogId) -> Option<DialogResult<D::Result>> {
         let at = self.results.iter().rposition(|stored| stored.type_id == TypeId::of::<D>() && stored.id == id)?;
         self.take_at::<D>(at).map(|(result, _)| result)
     }
@@ -538,7 +550,7 @@ impl DialogHost {
     }
 
     /// [`confirm`](DialogHost::confirm) for the open dialog `id` names, whatever its type.
-    pub(in crate) fn confirm_by_id(&mut self, ctx: &Context, id: DialogId) -> bool {
+    pub fn confirm_by_id(&mut self, ctx: &Context, id: DialogId) -> bool {
         match self.position_by_id(id) {
             Some(at) => self.confirm_at(ctx, at),
             None => false,
@@ -563,7 +575,7 @@ impl DialogHost {
 
     /// Closes the open `D` with [`DialogResult::Cancel`] (and its children), as Esc would, and runs
     /// [`StackDialog::cancelled`] on each.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
+    pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
         match self.position::<D>() {
             Some(at) => self.cancel_at(ctx, at),
             None => false,
@@ -579,7 +591,7 @@ impl DialogHost {
     }
 
     /// [`cancel`](DialogHost::cancel) for the open dialog `id` names, whatever its type.
-    pub(in crate) fn cancel_by_id(&mut self, ctx: &Context, id: DialogId) -> bool {
+    pub fn cancel_by_id(&mut self, ctx: &Context, id: DialogId) -> bool {
         match self.position_by_id(id) {
             Some(at) => self.cancel_at(ctx, at),
             None => false,
@@ -590,7 +602,7 @@ impl DialogHost {
     /// (a service that drops the request the dialog answers). The close lands at the next
     /// [`run`](DialogHost::run); asking again before then, or for a dialog that is not open, does
     /// nothing more.
-    pub(in crate) fn close_by_id(&mut self, id: DialogId) {
+    pub fn close_by_id(&mut self, id: DialogId) {
         if self.position_by_id(id).is_some() && !self.closing.contains(&id) {
             self.closing.push(id);
         }
@@ -608,7 +620,7 @@ impl DialogHost {
     }
 
     /// The open dialogs in opening order (the top one last), with their fields.
-    pub(in crate) fn open_dialogs(&self) -> Vec<OpenDialog> {
+    pub fn open_dialogs(&self) -> Vec<OpenDialog> {
         self.open
             .iter()
             .map(|dialog| OpenDialog { id: dialog.id(), parent: self.stack.parent(dialog.id()), key: dialog.key(), fields: dialog.json_fields() })
@@ -631,33 +643,33 @@ impl DialogHost {
 
     /// The open dialog `id` ([`dialog_id`](super::dialog_id) of its key) as `Any`, for an app with
     /// many dialog types that looks the top one up by id and downcasts.
-    pub(in crate) fn get_dyn(&self, id: DialogId) -> Option<&dyn Any> {
+    pub fn get_dyn(&self, id: DialogId) -> Option<&dyn Any> {
         self.open.iter().find(|dialog| dialog.id() == id).map(|dialog| dialog.as_any())
     }
 
     /// [`get_dyn`](DialogHost::get_dyn), mutably.
-    pub(in crate) fn get_dyn_mut(&mut self, id: DialogId) -> Option<&mut dyn Any> {
+    pub fn get_dyn_mut(&mut self, id: DialogId) -> Option<&mut dyn Any> {
         self.open.iter_mut().find(|dialog| dialog.id() == id).map(|dialog| dialog.as_any_mut())
     }
 
     /// The open `D` when it is the dialog `id` names (the host holds one `D` at a time; the id
     /// tells which command it is).
-    pub(in crate) fn get_by_id<D: StackDialog>(&self, id: DialogId) -> Option<&D> {
+    pub fn get_by_id<D: StackDialog>(&self, id: DialogId) -> Option<&D> {
         self.get_dyn(id)?.downcast_ref()
     }
 
     /// The open `D`, for the app to feed (a preview image) or a script to read.
-    pub(in crate) fn get<D: StackDialog>(&self) -> Option<&D> {
+    pub fn get<D: StackDialog>(&self) -> Option<&D> {
         self.open.iter().rfind(|dialog| dialog.result_type() == TypeId::of::<D>())?.as_any().downcast_ref()
     }
 
     /// [`get`](DialogHost::get), mutably.
-    pub(in crate) fn get_mut<D: StackDialog>(&mut self) -> Option<&mut D> {
+    pub fn get_mut<D: StackDialog>(&mut self) -> Option<&mut D> {
         self.open.iter_mut().rfind(|dialog| dialog.result_type() == TypeId::of::<D>())?.as_any_mut().downcast_mut()
     }
 
     /// [`get_mut`](DialogHost::get_mut) for the open `D` that `id` names.
-    pub(in crate) fn get_mut_by_id<D: StackDialog>(&mut self, id: DialogId) -> Option<&mut D> {
+    pub fn get_mut_by_id<D: StackDialog>(&mut self, id: DialogId) -> Option<&mut D> {
         self.get_dyn_mut(id)?.downcast_mut()
     }
 
@@ -679,7 +691,7 @@ impl DialogHost {
     /// Which open of the dialog `id` this is: a number distinct for every open on this host, the same while the
     /// dialog stays open. A dialog's id is the same at every open of its key; this tells one open from the next (a
     /// preview cached for a cancelled open is not the reopened dialog's). `None` when `id` is not open.
-    pub(in crate) fn open_serial(&self, id: DialogId) -> Option<u64> {
+    pub fn open_serial(&self, id: DialogId) -> Option<u64> {
         self.position_by_id(id)?;
         self.serials.iter().find(|(open, _)| *open == id).map(|(_, serial)| *serial)
     }
@@ -740,7 +752,7 @@ impl DialogHost {
     }
 
     /// Whether `D` is open.
-    pub(in crate) fn is_open<D: StackDialog>(&self) -> bool {
+    pub fn is_open<D: StackDialog>(&self) -> bool {
         self.get::<D>().is_some()
     }
 

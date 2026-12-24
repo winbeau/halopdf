@@ -7,12 +7,6 @@ pub(crate) mod slider_field;
 pub(crate) mod stories;
 mod words;
 
-pub use field::Field; /*G4*/
- /*G4*/
-pub use field::Help; /*G4*/
-pub use group::FieldGroup; /*G5*/
- /*G5*/
-pub use slider_field::SliderField; /*G6*/
-pub use slider_field::SliderFieldLayout; /*G6*/
- /*G6*/
- /*G6*/
+pub use field::{Field, FieldRowStyle, Help};
+pub use group::{FieldGroup, FieldGroupStyle};
+pub use slider_field::{SliderField, SliderFieldLayout, SliderFieldOutput, SliderFieldStyle};

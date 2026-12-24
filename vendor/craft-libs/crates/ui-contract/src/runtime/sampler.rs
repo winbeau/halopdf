@@ -32,9 +32,9 @@ use smallvec::SmallVec;
 #[non_exhaustive]
 pub struct CanvasGesture {
     /// The button that starts it.
-    pub(in crate) button: PointerButton,
+    pub button: PointerButton,
     /// The modifiers it needs held at the press.
-    pub(in crate) mods: Mods,
+    pub mods: Mods,
 }
 
 impl CanvasGesture {
@@ -102,21 +102,21 @@ struct Armed {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Hole {
     /// The viewport that shows the canvas.
-    pub(in crate) viewport: ViewportId,
+    pub viewport: ViewportId,
     /// The canvas component's id.
-    pub(in crate) canvas: Id,
+    pub canvas: Id,
     /// The layer the canvas's shapes are on.
-    pub(in crate) layer: Layer,
+    pub layer: Layer,
     /// The canvas's screen rect.
-    pub(in crate) rect: Rect,
-    pub(in crate) reach: Reach,
+    pub rect: Rect,
+    pub reach: Reach,
     /// The platform the gestures' modifiers are read for.
     os: Os,
     /// Space is held over the canvas.
-    pub(in crate) space: bool,
+    pub space: bool,
     /// A Space press that the hook read this pass belongs to the canvas: the key stage takes it as the canvas's
     /// momentary command instead of the dialog's key.
-    pub(in crate) space_pressed: bool,
+    pub space_pressed: bool,
     /// The screen rects of the layers over the canvas's layer, as of the last pass that took the snapshot.
     covers: Vec<Rect>,
 }

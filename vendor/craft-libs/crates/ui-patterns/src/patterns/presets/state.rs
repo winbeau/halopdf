@@ -13,7 +13,7 @@ use std::hash::Hash;
 )]
 #[serde(rename_all = "lowercase")]
 #[non_exhaustive]
-pub(in crate) enum PresetView {
+pub enum PresetView {
     /// Thumbnails in a wrapped grid.
     #[default]
     Grid,
@@ -24,7 +24,7 @@ pub(in crate) enum PresetView {
 /// Which groups are open before the user toggles any.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub(in crate) enum DefaultOpen {
+pub enum DefaultOpen {
     /// Every group.
     #[default]
     All,
@@ -42,15 +42,15 @@ pub(in crate) enum DefaultOpen {
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize, crate::contract::PlainData)]
 #[serde(default, bound(serialize = "K: serde::Serialize", deserialize = "K: serde::Deserialize<'de> + Eq + std::hash::Hash"))]
 #[non_exhaustive]
-pub(in crate) struct PresetState<K> {
+pub struct PresetState<K> {
     /// Grid or list. Independent of the zoom: a small thumbnail stays a grid.
-    pub(in crate) view: PresetView,
+    pub view: PresetView,
     /// The thumbnail zoom, a factor of the grid's large thumbnail that both views follow.
-    pub(in crate) zoom: f64,
+    pub zoom: f64,
     /// The groups whose open state differs from the default.
-    pub(in crate) toggled: HashSet<K>,
+    pub toggled: HashSet<K>,
     /// The search text; the browser shows presets whose name matches it.
-    pub(in crate) filter: String,
+    pub filter: String,
 }
 
 impl<K> Default for PresetState<K> {
@@ -67,7 +67,7 @@ impl<K: Eq + Hash> PartialEq for PresetState<K> {
 
 impl<K> PresetState<K> {
     /// A grid at the medium thumbnail, no group toggled, no filter.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
@@ -78,15 +78,20 @@ impl<K> PresetState<K> {
     }
 
     /// Whether the search text filters the list (it is not blank).
-    pub(in crate) fn filtering(&self) -> bool {
+    pub fn filtering(&self) -> bool {
         !self.filter.trim().is_empty()
     }
 }
 
 impl<K: Clone + Eq + Hash> PresetState<K> {
+    /// Whether the group at `at` is open for the user: its default, flipped by `toggled`. Every group is open while
+    /// the list is filtered.
+    pub fn is_open(&self, rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen) -> bool {
+        self.open_test(rows, default_open)(at)
+    }
 
     /// [`is_open`](PresetState::is_open) for many rows: a test that finds the first group once.
-    pub(in crate) fn open_test<'a>(&'a self, rows: &'a [PresetRow<K>], default_open: DefaultOpen) -> impl Fn(usize) -> bool + 'a {
+    pub fn open_test<'a>(&'a self, rows: &'a [PresetRow<K>], default_open: DefaultOpen) -> impl Fn(usize) -> bool + 'a {
         let first = rows.iter().position(|r| r.is_group());
         let filtering = self.filtering();
         move |at| {
@@ -103,7 +108,7 @@ impl<K: Clone + Eq + Hash> PresetState<K> {
     }
 
     /// Opens or closes the group at `at` (toggling its key as needed).
-    pub(in crate) fn set_open(&mut self, rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen, open: bool) {
+    pub fn set_open(&mut self, rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen, open: bool) {
         let Some(row) = rows.get(at).filter(|r| r.is_group()) else {
             return;
         };
@@ -112,6 +117,12 @@ impl<K: Clone + Eq + Hash> PresetState<K> {
         } else {
             self.toggled.insert(row.key.clone());
         }
+    }
+
+    /// Flips the group at `at`.
+    pub fn toggle(&mut self, rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen) {
+        let open = !self.is_open(rows, at, default_open);
+        self.set_open(rows, at, default_open, open);
     }
 
     /// Applies a disclosure's [`OpenChange`]: the group it names, or every group when `all`.
@@ -127,14 +138,14 @@ impl<K: Clone + Eq + Hash> PresetState<K> {
 
     /// Forgets toggled keys that are no longer groups of `rows`, so a deleted group's key does not flip a new one
     /// that reuses it.
-    pub(in crate) fn retain_groups(&mut self, rows: &[PresetRow<K>]) {
+    pub fn retain_groups(&mut self, rows: &[PresetRow<K>]) {
         let groups: HashSet<&K> = rows.iter().filter(|r| r.is_group()).map(|r| &r.key).collect();
         self.toggled.retain(|k| groups.contains(k));
     }
 }
 
 /// Whether the group at `at` is open before any toggle.
-pub(in crate) fn default_is_open<K>(rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen) -> bool {
+pub fn default_is_open<K>(rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen) -> bool {
     match default_open {
         DefaultOpen::All => true,
         DefaultOpen::None => false,

@@ -19,7 +19,7 @@ const CMD_COMMA: Chord = Chord::new(Mods::CMD, Key::Comma);
 /// The platform a layout is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui::contract::MemoProps)]
 #[non_exhaustive]
-pub(in crate) enum Target {
+pub enum Target {
     #[allow(missing_docs)]
     Mac,
     #[allow(missing_docs)]
@@ -33,13 +33,13 @@ pub(in crate) enum Target {
 impl Target {
     /// The platform this build runs on: `wasm32` builds are [`Target::Web`], and operating
     /// systems other than macOS and Windows are [`Target::Linux`].
-    pub(in crate) const fn current() -> Target {
+    pub const fn current() -> Target {
         Target::on(Runtime::current(), Os::current())
     }
 
     /// The platform of the shell a frame runs in, as [`Env`](craft_ui::runtime::env::Env) reports it: a test
     /// or a browser can run on another operating system than the build's.
-    pub(in crate) const fn of_shell(shell: &ShellInfo) -> Target {
+    pub const fn of_shell(shell: &ShellInfo) -> Target {
         Target::on(shell.runtime, shell.os)
     }
 
@@ -53,7 +53,7 @@ impl Target {
     }
 
     /// The [`Platforms`] flag an item needs to be shown on this target.
-    pub(in crate) const fn platforms(self) -> Platforms {
+    pub const fn platforms(self) -> Platforms {
         match self {
             Target::Mac => Platforms::MAC,
             Target::Windows => Platforms::WINDOWS,
@@ -66,24 +66,24 @@ impl Target {
 /// The app's name, its translations of the labels the layout writes itself, and its keymap's holder
 /// of a chord.
 #[non_exhaustive]
-pub(in crate) struct LayoutOptions<'a> {
+pub struct LayoutOptions<'a> {
     /// Shown in the About, Hide and Quit items.
-    pub(in crate) app_name: &'a str,
+    pub app_name: &'a str,
     /// The app's translation of an English label a layout uses: `About {app}`, `Settings…`,
     /// `Settings`, `Language`, `Appearance`, `Hide {app}`, `Hide Others`, `Quit {app}`, `Minimize`,
     /// `Preferences…`, `Preferences`, `Exit`, `Quit`, the menu titles `File`, `Edit`, `Window` and
     /// `Help`, and each [`Standard::english`]. `{app}` is replaced by [`LayoutOptions::app_name`]
     /// afterwards.
-    pub(in crate) label: &'a dyn Fn(&'static str) -> String,
+    pub label: &'a dyn Fn(&'static str) -> String,
     /// The command the app's keymap gives a chord to, whatever has focus
     /// (`craft_ui::runtime::commands::holder`): a system item gives way to it, and to an item that
     /// shows the chord.
-    pub(in crate) keys: &'a dyn Fn(&Chord) -> Option<CommandRef>,
+    pub keys: &'a dyn Fn(&Chord) -> Option<CommandRef>,
 }
 
 impl<'a> LayoutOptions<'a> {
     /// English labels.
-    pub(in crate) fn new(app_name: &'a str) -> LayoutOptions<'a> {
+    pub fn new(app_name: &'a str) -> LayoutOptions<'a> {
         LayoutOptions { app_name, label: &english, keys: &no_keys }
     }
 
@@ -124,29 +124,29 @@ fn no_keys(_: &Chord) -> Option<CommandRef> {
 /// A system or browser shortcut the app also uses for one of its commands.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Clash {
+pub struct Clash {
     /// The shortcut the app binds.
-    pub(in crate) shortcut: Chord,
+    pub shortcut: Chord,
     /// What macOS or the browser uses it for.
-    pub(in crate) system: &'static str,
+    pub system: &'static str,
     /// The app's command bound to it.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
     /// What the layout did about it.
-    pub(in crate) resolution: &'static str,
+    pub resolution: &'static str,
 }
 
 /// A laid-out menu bar and the shortcut clashes found.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Layout {
+pub struct Layout {
     /// The menus to show.
-    pub(in crate) bar: MenuBar,
+    pub bar: MenuBar,
     /// App shortcuts that collide with system ones.
-    pub(in crate) clashes: Vec<Clash>,
+    pub clashes: Vec<Clash>,
 }
 
 /// Lay an app's menus out for `target`: [`mac_layout`], [`desktop_layout`] or [`web_layout`].
-pub(in crate) fn layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
+pub fn layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
     match target {
         Target::Mac => mac_layout(bar, options),
         Target::Windows | Target::Linux => desktop_layout(bar, target, options),
@@ -158,7 +158,7 @@ pub(in crate) fn layout(bar: &MenuBar, target: Target, options: &LayoutOptions) 
 ///
 /// A menu the app tagged [`MenuRole::App`] is merged into the app menu: its tagged items go where
 /// their roles put them, the rest after Settings, Language and Appearance.
-pub(in crate) fn mac_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
+pub fn mac_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
     let mut bar = shown_on(bar, Target::Mac);
     let mut clashes = Vec::new();
     // A chord's owner: the keymap's holder, else an item that shows it (a key no keymap holds).
@@ -295,7 +295,7 @@ pub(in crate) fn mac_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
 /// The layout creates the File, Edit, Help and Window menus these need, and adds no Services,
 /// Hide or Minimize items. Language and Appearance stay where the app put them, and items keep
 /// the app's shortcuts. AppKit's items ([`Node::Standard`]) are dropped.
-pub(in crate) fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
+pub fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutOptions) -> Layout {
     let quit = if target == Target::Windows { "Exit" } else { "Quit" };
     Layout { bar: desktop_bar(bar, target, Some(quit), options), clashes: Vec::new() }
 }
@@ -303,7 +303,7 @@ pub(in crate) fn desktop_layout(bar: &MenuBar, target: Target, options: &LayoutO
 /// Lay an app's menus out for a browser: [`desktop_layout`] without a Quit item. Shortcuts the
 /// browser keeps for itself (Ctrl or ⌘ with W, N, T or Q, and with Shift+N, Shift+T or Shift+W)
 /// are taken off the items and reported as clashes, since the page never sees them.
-pub(in crate) fn web_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
+pub fn web_layout(bar: &MenuBar, options: &LayoutOptions) -> Layout {
     let mut bar = desktop_bar(bar, Target::Web, None, options);
     let mut clashes = Vec::new();
     bar.for_each_item_mut(|it| {

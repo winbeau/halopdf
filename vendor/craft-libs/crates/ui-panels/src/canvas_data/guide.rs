@@ -16,7 +16,7 @@ impl GuideKey {
     }
 
     /// The host's number for the guide.
-    pub(in crate) const fn get(self) -> u64 {
+    pub const fn get(self) -> u64 {
         self.0
     }
 
@@ -155,7 +155,7 @@ impl GuideDrag {
     }
 
     /// The existing guide `key`, running along `along`, dragged: in `phase`, at `at`, with `mods` held.
-    pub(in crate) const fn moving(key: GuideKey, along: Axis, phase: GesturePhase, at: Option<f64>, mods: Mods) -> Self {
+    pub const fn moving(key: GuideKey, along: Axis, phase: GesturePhase, at: Option<f64>, mods: Mods) -> Self {
         Self { key: Some(key), along, phase, at, mods }
     }
 }

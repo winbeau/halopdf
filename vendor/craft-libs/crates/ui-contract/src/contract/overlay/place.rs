@@ -27,9 +27,9 @@ pub enum Anchor {
 #[non_exhaustive]
 pub struct FloatPlace {
     /// Where the layer's `corner` sits, in the layer's parent space; `None` centres it in the viewport.
-    pub(in crate) pos: Option<Pos2>,
+    pub pos: Option<Pos2>,
     /// The corner of the layer that sits at `pos`.
-    pub(in crate) corner: Align2,
+    pub corner: Align2,
 }
 
 impl Default for FloatPlace {
@@ -47,6 +47,11 @@ impl FloatPlace {
     /// With its left-top at `pos`.
     pub const fn at(pos: Pos2) -> Self {
         FloatPlace { pos: Some(pos), corner: Align2::LEFT_TOP }
+    }
+
+    /// With its `corner` at `pos`.
+    pub const fn corner_at(pos: Pos2, corner: Align2) -> Self {
+        FloatPlace { pos: Some(pos), corner }
     }
 
     /// The top left of a layer `size` large whose `corner` sits at `pos`; `None` for a centred layer.
@@ -83,7 +88,7 @@ impl Place {
     }
 
     /// The place, beside its anchor, lining up with the anchor's other end when that fits and the aligned end does not.
-    pub(in crate) const fn flipping_across(self) -> Self {
+    pub const fn flipping_across(self) -> Self {
         match self {
             Place::Anchored { anchor, side, align, .. } => Place::Anchored { anchor, side, align, flips_across: true },
             float => float,
@@ -96,9 +101,9 @@ impl Place {
 #[non_exhaustive]
 pub struct ViewportShare {
     /// The share of the width.
-    pub(in crate) x: f32,
+    pub x: f32,
     /// The share of the height.
-    pub(in crate) y: f32,
+    pub y: f32,
 }
 
 impl ViewportShare {
@@ -126,21 +131,21 @@ pub enum OverlayFit {
 pub struct Resize {
     /// The edges whose grips resize the layer; a corner grip needs both its edges. A placement that holds an edge
     /// still keeps its grip away.
-    pub(in crate) edges: ResizeEdges,
+    pub edges: ResizeEdges,
     /// The caller turns each resize into a size of its own (a window as large as its content in whole steps). In an
     /// OS window the app runs the grips' drag, reports each step, and the OS offers no resize of its own; the window
     /// takes the size the caller places. A layer resizes as any other and reports the same steps.
-    pub(in crate) by_caller: bool,
+    pub by_caller: bool,
 }
 
 impl Resize {
     /// The layer keeps its size.
-    pub(in crate) const NONE: Resize = Resize { edges: ResizeEdges::NONE, by_caller: false };
+    pub const NONE: Resize = Resize { edges: ResizeEdges::NONE, by_caller: false };
     /// Grips on every free edge and corner.
     pub const GRIPS: Resize = Resize { edges: ResizeEdges::ALL, by_caller: false };
 
     /// Grips on the given edges only.
-    pub(in crate) fn edges(edges: ResizeEdges) -> Resize {
+    pub fn edges(edges: ResizeEdges) -> Resize {
         Resize { edges, by_caller: false }
     }
 }
@@ -202,7 +207,7 @@ impl SizeLimits {
     }
 
     /// No larger than `max`, with no minimum.
-    pub(in crate) const fn at_most(max: Vec2) -> Self {
+    pub const fn at_most(max: Vec2) -> Self {
         SizeLimits { min: Vec2::ZERO, max: Some(max) }
     }
 
@@ -218,7 +223,7 @@ impl SizeLimits {
 
     /// Whether every value is finite and non-negative, the maximum is no less than the minimum and no value is
     /// above [`Self::BOUND`].
-    pub(in crate) fn valid(self) -> bool {
+    pub fn valid(self) -> bool {
         let within = |size: Vec2| size.is_finite() && size.x >= 0.0 && size.y >= 0.0 && size.x <= Self::BOUND && size.y <= Self::BOUND;
         within(self.min) && self.max.is_none_or(|max| within(max) && max.x >= self.min.x && max.y >= self.min.y)
     }

@@ -93,7 +93,7 @@ impl<T> HeldAnswer<T> {
     }
 
     /// Takes back the held OK without a refusal: nothing is held, OK is enabled again, and the values stay.
-    pub(in crate) fn withdraw(&mut self) {
+    pub fn withdraw(&mut self) {
         self.filed = None;
         self.untaken = false;
         self.accepted = false;

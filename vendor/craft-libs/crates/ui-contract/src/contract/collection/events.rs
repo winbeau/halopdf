@@ -32,13 +32,13 @@ pub struct ReorderMove<K> {
 
 impl<K> ReorderMove<K> {
     /// A move of `keys` (`key` among them) to position `to` at the top level.
-    pub(in crate) fn new(key: K, keys: Vec<K>, to: usize, copy: bool) -> Self {
+    pub fn new(key: K, keys: Vec<K>, to: usize, copy: bool) -> Self {
         ReorderMove { key, keys, to, copy, parent: None }
     }
 
     /// The items land in the group `parent`, `None` for the top level.
     #[must_use]
-    pub(in crate) fn in_group(mut self, parent: Option<K>) -> Self {
+    pub fn in_group(mut self, parent: Option<K>) -> Self {
         self.parent = parent;
         self
     }
@@ -93,11 +93,11 @@ pub struct ToggleEdit<K> {
     /// The item.
     pub key: K,
     /// The column.
-    pub(in crate) column: ColumnKey,
+    pub column: ColumnKey,
     /// The new value.
-    pub(in crate) on: bool,
+    pub on: bool,
     /// The modifiers held at the press that flipped it (the first press of a sweep).
-    pub(in crate) mods: craft_keymap::Mods,
+    pub mods: craft_keymap::Mods,
 }
 
 /// A tree row opened or closed.
@@ -137,15 +137,15 @@ pub struct ContextMenuRequest<K> {
     pub at: Pos2,
     /// The column the press landed in (a toggle, a text or the label column); `None` from the keyboard and in a list
     /// without columns.
-    pub(in crate) column: Option<ColumnKey>,
+    pub column: Option<ColumnKey>,
     /// The part of the item under the pointer (a thumbnail); `None` on the item's own area and from the keyboard.
-    pub(in crate) part: Option<PartRef>,
+    pub part: Option<PartRef>,
 }
 
 impl<K> ContextMenuRequest<K> {
     /// A request for the menu of `key` that opens at `at`, from the item itself: no column and no part. A component
     /// that hosts its own parts builds its requests here, since the struct is `non_exhaustive`.
-    pub(in crate) fn new(key: K, at: Pos2) -> Self {
+    pub fn new(key: K, at: Pos2) -> Self {
         ContextMenuRequest { key, at, column: None, part: None }
     }
 }

@@ -3,7 +3,7 @@
 use crate::runtime::commands::CommandRef;
 
 /// Names a slot of the rail. The host numbers its slots; [`LastUsed`] remembers a tool under it.
-pub(in crate) type SlotId = u32;
+pub type SlotId = u32;
 
 /// One tool of a slot. A tool is a command: the command gives the label, the icon, the chord and the enabled state,
 /// and picking the tool runs it.
@@ -11,9 +11,9 @@ pub(in crate) type SlotId = u32;
 #[non_exhaustive]
 pub struct RailTool<T> {
     /// The host's identifier for the tool, reported when the tool is selected.
-    pub(in crate) id: T,
+    pub id: T,
     /// The command the tool runs.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
 }
 
 impl<T> RailTool<T> {
@@ -26,31 +26,31 @@ impl<T> RailTool<T> {
 /// A group of tools that share one button; its flyout lists them.
 #[derive(Clone, Debug, PartialEq, crate::contract::MemoProps, crate::contract::PlainData)]
 #[non_exhaustive]
-pub(in crate) struct ToolSlot<T> {
+pub struct ToolSlot<T> {
     /// The slot's name, chosen by the host; keys the remembered last-used tool.
-    pub(in crate) id: SlotId,
+    pub id: SlotId,
     /// The tools the slot's flyout lists. The button shows the current or last-used tool, else the first enabled one.
-    pub(in crate) tools: Vec<RailTool<T>>,
+    pub tools: Vec<RailTool<T>>,
     /// The slot ends a group of tools: the rail leaves a gap after it.
-    pub(in crate) group_end: bool,
+    pub group_end: bool,
 }
 
 impl<T> ToolSlot<T> {
     /// A slot that does not end a group.
-    pub(in crate) fn new(id: SlotId, tools: Vec<RailTool<T>>) -> Self {
+    pub fn new(id: SlotId, tools: Vec<RailTool<T>>) -> Self {
         ToolSlot { id, tools, group_end: false }
     }
 
     /// A slot that ends a group of tools: the rail leaves a gap after it, before the next slot. In two columns the
     /// gap follows the row that holds the slot.
-    pub(in crate) fn ending_group(id: SlotId, tools: Vec<RailTool<T>>) -> Self {
+    pub fn ending_group(id: SlotId, tools: Vec<RailTool<T>>) -> Self {
         ToolSlot { id, tools, group_end: true }
     }
 }
 
 /// The tool each slot showed last. Plain data the host keeps with its workspace.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, crate::contract::MemoProps, crate::contract::PlainData)]
-pub(in crate) struct LastUsed<T> {
+pub struct LastUsed<T> {
     tools: Vec<(SlotId, T)>,
 }
 
@@ -62,7 +62,7 @@ impl<T> Default for LastUsed<T> {
 
 impl<T: PartialEq> LastUsed<T> {
     /// The tool remembered for `slot`.
-    pub(in crate) fn get(&self, slot: SlotId) -> Option<&T> {
+    pub fn get(&self, slot: SlotId) -> Option<&T> {
         self.tools.iter().find(|(id, _)| *id == slot).map(|(_, tool)| tool)
     }
 
@@ -77,7 +77,7 @@ impl<T: PartialEq> LastUsed<T> {
 
 /// The slots with their tools that are not hidden, each with its index in `slots`. A slot keeps only its visible
 /// tools, so its flyout lists just those; a slot with none left is dropped.
-pub(in crate) fn visible_slots<'a, T: PartialEq>(slots: &'a [ToolSlot<T>], hidden: &[T]) -> Vec<(usize, Vec<&'a RailTool<T>>)> {
+pub fn visible_slots<'a, T: PartialEq>(slots: &'a [ToolSlot<T>], hidden: &[T]) -> Vec<(usize, Vec<&'a RailTool<T>>)> {
     slots
         .iter()
         .enumerate()
@@ -115,7 +115,7 @@ pub(crate) fn row_groups<T>(slots: &[ToolSlot<T>], visible: &[usize], cells: usi
 /// The tool a slot shows: the current tool when the slot has it, else the one remembered in `last_used` if it is
 /// still among the visible `tools` and `enabled`, else the first enabled tool, else the first. `None` for an empty
 /// slot. `enabled` is the command state of a tool.
-pub(in crate) fn shown_tool<'a, T: PartialEq>(
+pub fn shown_tool<'a, T: PartialEq>(
     current: &T,
     slot: SlotId,
     tools: &[&'a RailTool<T>],
@@ -128,7 +128,7 @@ pub(in crate) fn shown_tool<'a, T: PartialEq>(
 }
 
 /// `last_used` with the slot that holds `current` remembering it; `None` when nothing changes.
-pub(in crate) fn remembered<T: Clone + PartialEq>(slots: &[ToolSlot<T>], current: &T, last_used: &LastUsed<T>) -> Option<LastUsed<T>> {
+pub fn remembered<T: Clone + PartialEq>(slots: &[ToolSlot<T>], current: &T, last_used: &LastUsed<T>) -> Option<LastUsed<T>> {
     let mut next = last_used.clone();
     for slot in slots.iter().filter(|slot| slot.tools.iter().any(|tool| tool.id == *current)) {
         next.set(slot.id, current.clone());

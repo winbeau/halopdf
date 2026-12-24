@@ -13,13 +13,13 @@ type Replacement<K, S> = for<'a> fn(&StyleCx<'a>, K) -> S;
 
 /// The replacements an app asks for, collected before `runtime::install` freezes them.
 #[derive(Default)]
-pub(in crate) struct StyleReplacements {
+pub struct StyleReplacements {
     entries: Vec<(TypeId, &'static str, Arc<dyn Any + Send + Sync>)>,
 }
 
 impl StyleReplacements {
     /// No replacements.
-    pub(in crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         StyleReplacements { entries: Vec::new() }
     }
 
@@ -45,7 +45,7 @@ impl StyleReplacements {
 /// Two replacements named one style key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct DuplicateStyle(pub(in crate) &'static str);
+pub struct DuplicateStyle(pub &'static str);
 
 /// The frozen replacements of a context.
 #[derive(Default)]

@@ -41,7 +41,7 @@ pub struct SpinnerStyle {
 /// control size around it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum SpinnerSize {
+pub enum SpinnerSize {
     /// The small icon side.
     Sm,
     /// The medium icon side.

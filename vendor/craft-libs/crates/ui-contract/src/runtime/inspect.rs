@@ -16,13 +16,13 @@ use std::sync::Arc;
 #[doc(hidden)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct Finding {
+pub struct Finding {
     /// The rule's name.
-    pub(in crate) rule: &'static str,
+    pub rule: &'static str,
     /// The component's type.
-    pub(in crate) component: &'static str,
+    pub component: &'static str,
     /// What the finding is about, such as a part or an id.
-    pub(in crate) subject: String,
+    pub subject: String,
 }
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ pub(crate) fn recording(ctx: &Context) -> bool {
 use crate::runtime::egui::fixture::driving as fixture_frame;
 
 #[cfg(not(feature = "testing"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn fixture_frame() -> bool {
+fn fixture_frame() -> bool {
     false
 }
 
@@ -105,51 +105,51 @@ pub(crate) fn canvas_controls(ctx: &Context) -> Vec<&'static str> {
 /// What a node says, as step 16 reported it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Facts {
+pub struct Facts {
     /// The AccessKit role's name.
-    pub(in crate) role: String,
+    pub role: String,
     /// The accessible name: its own, else the names of the nodes of the region that label it.
-    pub(in crate) name: Option<String>,
+    pub name: Option<String>,
     /// The nodes that label it.
-    pub(in crate) labelled_by: Vec<Id>,
+    pub labelled_by: Vec<Id>,
     /// The value, as the component words it.
-    pub(in crate) value: Option<String>,
+    pub value: Option<String>,
     /// The actions the node declares, in words.
-    pub(in crate) actions: Vec<&'static str>,
+    pub actions: Vec<&'static str>,
     /// The node is disabled.
-    pub(in crate) disabled: bool,
+    pub disabled: bool,
     /// The node takes focus or a click.
-    pub(in crate) interactive: bool,
+    pub interactive: bool,
 }
 
 /// One element an inspected region showed: a component, or a part of one with a node, a hit area or a focus stop.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Element {
+pub struct Element {
     /// The component.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// The part, `None` for the component itself.
-    pub(in crate) part: Option<PartRef>,
+    pub part: Option<PartRef>,
     /// The component's type name, without its path.
-    pub(in crate) component: &'static str,
+    pub component: &'static str,
     /// The number of components it sits in within the region.
-    pub(in crate) depth: usize,
+    pub depth: usize,
     /// Its box, in the points of the region's layer.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The box inside its padding.
-    pub(in crate) content: Rect,
+    pub content: Rect,
     /// What its node says; `None` for a component without a node.
-    pub(in crate) facts: Option<Facts>,
+    pub facts: Option<Facts>,
     /// Its place in Tab order within the region, from 1, when keyboard focus reaches it.
-    pub(in crate) stop: Option<usize>,
+    pub stop: Option<usize>,
     /// The command bound to the control, when it has one.
-    pub(in crate) command: Option<CommandRef>,
+    pub command: Option<CommandRef>,
 }
 
 impl Element {
     /// The id of the access node the element stands for: the component's own id, or the sub-node of its part. A
     /// member of a collection's run is recorded as such a part of the collection.
-    pub(in crate) fn node(&self) -> Id {
+    pub fn node(&self) -> Id {
         self.part.map_or(self.id, |part| crate::runtime::access::sub_node_id(self.id, part))
     }
 }
@@ -157,25 +157,25 @@ impl Element {
 /// A hit area the sensing core registered for a component of the region.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct HitArea {
+pub struct HitArea {
     /// The component the area belongs to.
-    pub(in crate) owner: Id,
+    pub owner: Id,
     /// The part, `None` for the component's own area.
-    pub(in crate) part: Option<PartRef>,
+    pub part: Option<PartRef>,
     /// The area at its least size across, in the points of the region's layer.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
 }
 
 /// What an inspected region showed in a pass.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Recorded {
+pub struct Recorded {
     /// The region's layer, which the rects of its elements and hit areas are in.
-    pub(in crate) layer: areas::LayerKey,
+    pub layer: areas::LayerKey,
     /// The elements in tree order: a component before what it shows, its parts right after it.
-    pub(in crate) elements: Vec<Element>,
+    pub elements: Vec<Element>,
     /// The hit areas, in the tree order of their components, a component's from the top start.
-    pub(in crate) hits: Vec<HitArea>,
+    pub hits: Vec<HitArea>,
 }
 
 /// A replay at another place keeps the record its run made, moved with it.
@@ -198,6 +198,28 @@ impl crate::runtime::Shift for Arc<Recorded> {
         });
         let hits = self.hits.iter().zip(&to.hits).map(|(hit, to)| HitArea { rect: hit.rect.snapped(&to.rect, within), ..hit.clone() });
         Arc::new(Recorded { layer: self.layer, elements: elements.collect(), hits: hits.collect() })
+    }
+}
+
+impl Recorded {
+    /// The rect of the element at `index` where Tab stops on it: its hit area when it has one, else its box.
+    pub fn stop_rect(&self, index: usize) -> Option<Rect> {
+        let element = self.elements.get(index)?;
+        let hit = self.hits.iter().find(|hit| hit.owner == element.id && hit.part == element.part);
+        Some(hit.map_or(element.rect, |hit| hit.rect))
+    }
+
+    /// The stop rect of the element at `index` (as [`Recorded::stop_rect`]) mapped into the layer `target`.
+    ///
+    /// A region on another layer than its reader (a title bar's toolbar read from the ribbon's layer) has rects in
+    /// its own layer's points; this maps them through the screen, so the reader never composes transforms itself.
+    pub fn rect_in(&self, ctx: &Context, index: usize, target: areas::LayerKey) -> Option<Rect> {
+        let rect = self.stop_rect(index)?;
+        if target == self.layer {
+            return Some(rect);
+        }
+        let to_target = areas::layer_to_screen(ctx, target).inverse() * areas::layer_to_screen(ctx, self.layer);
+        Some(to_target * rect)
     }
 }
 
@@ -228,7 +250,7 @@ const KEEP_PASSES: u64 = 4;
 ///
 /// A record that differs from the kept one, after something earlier in the pass read it, reruns the pass, so a
 /// reader shown before the region gets this pass's record.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
+pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
     let ctx = ui.ctx().clone();
     if ui.is_sizing_pass() || measure::active(&ctx) {
         return (body(ui), None);
@@ -255,20 +277,20 @@ fn keep(ctx: &Context, key: Id, recorded: &Arc<Recorded>) {
 
 /// The latest record of the region `key`, read as a value: when the region shows later in the pass with a different
 /// record, the pass runs again.
-pub(in crate) fn recorded(ctx: &Context, key: Id) -> Option<Arc<Recorded>> {
+pub fn recorded(ctx: &Context, key: Id) -> Option<Arc<Recorded>> {
     note_read(ctx, key);
     pass_state::with::<Log, _>(ctx, |log| log.kept.get(&key).and_then(|kept| kept.recorded.clone()))
 }
 
 /// The element of the region `key` its list points at (the row under the pointer), read as a value.
-pub(in crate) fn pointed(ctx: &Context, key: Id) -> Option<usize> {
+pub fn pointed(ctx: &Context, key: Id) -> Option<usize> {
     note_read(ctx, pointer_key(key));
     pass_state::with::<Log, _>(ctx, |log| log.kept.get(&key).and_then(|kept| kept.pointed))
 }
 
 /// Points the list of the region `key` at the element at `index`, or at none. A region shown earlier in the pass that
 /// read the old value is shown again.
-pub(in crate) fn point_at(ctx: &Context, key: Id, index: Option<usize>) {
+pub fn point_at(ctx: &Context, key: Id, index: Option<usize>) {
     if measure::active(ctx) {
         return;
     }

@@ -11,19 +11,6 @@ mod arrange;
 mod dock;
 mod workspace;
 
- /*G25*/
- /*G25*/
-pub(in crate) use arrange::Arranged; /*G25*/
-pub(in crate) use arrange::arrange; /*G25*/
- /*G25*/
-pub use dock::DockCommands; /*G26*/
-pub use dock::DockScene; /*G26*/
-pub use dock::DockTo; /*G26*/
-pub use dock::actions; /*G26*/
-pub use dock::dock_states; /*G26*/
-pub use dock::move_actions; /*G26*/
-pub use dock::named_states; /*G26*/
- /*G27*/
- /*G27*/
- /*G27*/
- /*G27*/
+pub use arrange::{ArrangeCommands, ArrangeSpace, Arranged, arrange, arrange_states};
+pub use dock::{DockCommands, DockScene, DockTo, actions, dock_states, move_actions, named_states};
+pub use workspace::{WorkspaceAsk, WorkspaceCommands, run_workspace, workspace_states};

@@ -21,7 +21,7 @@ pub enum GroupAt {
 /// The style of a flyout: its surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct FlyoutStyle {
+pub struct FlyoutStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -29,11 +29,11 @@ pub(in crate) struct FlyoutStyle {
 /// What a flyout reports in a pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct FlyoutOutput {
+pub struct FlyoutOutput {
     /// The flyout's response.
     pub response: Response,
     /// The last step of a resize the user made this pass, with the rect the caller keeps.
-    pub(in crate) placed: Option<PlacementChange>,
+    pub placed: Option<PlacementChange>,
 }
 
 impl Outcome for FlyoutOutput {
@@ -58,7 +58,7 @@ impl Outcome for FlyoutOutput {
 /// caller places the next pass from it.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container, unregistered)]
-pub(in crate) struct Flyout {
+pub struct Flyout {
     #[common]
     common: Common,
     #[container]
@@ -78,7 +78,7 @@ pub(in crate) struct Flyout {
 impl Flyout {
     /// A flyout at least `size` that opens on the side `opens` of its column, in reading order (`Side::Start` or
     /// `Side::End`), closing when the focus leaves it if `auto_collapse`.
-    pub(in crate) fn new(opens: Side, size: Vec2, auto_collapse: bool) -> Self {
+    pub fn new(opens: Side, size: Vec2, auto_collapse: bool) -> Self {
         let props = ContainerProps::new().surface(SurfaceKind::Popup).pad(Pad::None).sizing(Sizing::Content);
         Flyout { common: Common::new(), props, opens, size, auto_collapse, within: Rect::EVERYTHING, least: Vec2::ZERO, placed: None }
     }
@@ -164,11 +164,11 @@ impl Container for Flyout {
 /// What a shown flyout reports.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct FlyoutShown {
+pub struct FlyoutShown {
     /// The rect the flyout's body showed in.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The last step of the resize the user made this pass: the flyout's size or top edge.
-    pub(in crate) placed: Option<PlacementChange>,
+    pub placed: Option<PlacementChange>,
     /// The layer closed in this pass: by Escape, a press outside, the focus leaving it or a close its body asked for.
-    pub(in crate) dismissed: bool,
+    pub dismissed: bool,
 }

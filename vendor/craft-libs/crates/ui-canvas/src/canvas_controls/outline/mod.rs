@@ -17,7 +17,7 @@ use craft_behavior::{CanvasView, Input, Metrics};
 use egui::epaint::Vertex;
 use egui::{Color32, ColorImage, Mesh, Pos2, Response, Shape, Stroke, pos2};
 
-pub(in crate) use hover::HoverMask;
+pub use hover::HoverMask;
 
 /// A mask texel's alpha per unit of coverage.
 const FILL_ALPHA: f32 = 0.42;
@@ -35,7 +35,7 @@ const MAX_SEGMENT_POINTS: f64 = 1000.0;
 /// What a click under the pointer would pick, in document units.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum HoverShape {
+pub enum HoverShape {
     /// A layer's or group's bounds: the line sits just outside the rectangle, so it never covers the layer's edge
     /// pixels.
     Rect(Rect),
@@ -49,7 +49,7 @@ pub(in crate) enum HoverShape {
 /// How a [`SelectionOutline`] strokes its shapes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum SelectionOutlineLook {
+pub enum SelectionOutlineLook {
     /// A thin line: the selected paths of a vector or design app.
     #[default]
     Solid,
@@ -62,7 +62,7 @@ pub(in crate) enum SelectionOutlineLook {
 /// The style of the hover and selection outlines.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct OutlineStyle {
+pub struct OutlineStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The line colour of a shape the host gives no colour: the accent as a bare line.
@@ -215,7 +215,7 @@ pub struct HoverOutline {
 
 impl HoverOutline {
     /// The outline of `shape`, named `label`.
-    pub(in crate) fn new(label: impl Into<Label>, shape: Option<HoverShape>) -> Self {
+    pub fn new(label: impl Into<Label>, shape: Option<HoverShape>) -> Self {
         HoverOutline { common: Common::new(), shape, color: None }.label(label)
     }
 }
@@ -286,18 +286,18 @@ pub struct SelectionOutline<'a> {
 
 impl<'a> SelectionOutline<'a> {
     /// A solid outline of `paths` (document units), named `label`.
-    pub(in crate) fn solid(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
+    pub fn solid(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
         SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Solid, color: None }.label(label)
     }
 
     /// A thin outline of `paths` (document units) with no halo, for every editable object in an edit mode, named
     /// `label`.
-    pub(in crate) fn faint(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
+    pub fn faint(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
         SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Faint, color: None }.label(label)
     }
 
     /// A dashed outline of `paths` (document units), named `label`.
-    pub(in crate) fn dashed(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
+    pub fn dashed(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
         SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Dashed, color: None }.label(label)
     }
 }

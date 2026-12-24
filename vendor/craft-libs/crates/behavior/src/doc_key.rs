@@ -8,7 +8,7 @@ pub struct DocKey(&'static str);
 impl DocKey {
     /// A key `crate-prefix.name`; evaluated in a const context it rejects a malformed name at compile time. The
     /// prefix is lowercase ASCII letters, digits, hyphens and underscores.
-    pub(in crate) const fn new(name: &'static str) -> DocKey {
+    pub const fn new(name: &'static str) -> DocKey {
         let bytes = name.as_bytes();
         let mut prefix = 0;
         while prefix < bytes.len() && bytes[prefix] != b'.' {

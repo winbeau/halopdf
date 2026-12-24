@@ -49,7 +49,7 @@ pub(crate) fn sensed_last_pass(ctx: &Context, id: Id) -> egui::Sense {
 
 /// An egui widget the runtime makes for a purpose no component registers (a scrim that absorbs presses).
 #[cfg(feature = "testing")]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_widget(ctx: &Context, id: Id) {
+pub(crate) fn note_widget(ctx: &Context, id: Id) {
     noted::with(ctx, |pass| {
         pass.widgets.insert(id);
     });
@@ -58,11 +58,11 @@ pub(crate) fn sensed_last_pass(ctx: &Context, id: Id) -> egui::Sense {
 }
 
 #[cfg(not(feature = "testing"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_widget(_: &Context, _: Id) {}
+pub(crate) fn note_widget(_: &Context, _: Id) {}
 
 /// A node the runtime wrote, so the pass-end walk knows it from a node a raw egui widget made.
 #[cfg(feature = "testing")]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_node(ctx: &Context, id: Id) {
+pub(crate) fn note_node(ctx: &Context, id: Id) {
     noted::with(ctx, |pass| {
         pass.nodes.insert(super::access::node_key(id));
     });
@@ -71,15 +71,15 @@ pub(crate) fn sensed_last_pass(ctx: &Context, id: Id) -> egui::Sense {
 }
 
 #[cfg(not(feature = "testing"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_node(_: &Context, _: Id) {}
+pub(crate) fn note_node(_: &Context, _: Id) {}
 
 /// A scroll region the runtime showed: `view` is the rect that shows it and cuts what lies outside, `content` the rect
 /// of what it holds, which scrolls through the view along the region's axes and lies within the view along the others.
 #[cfg(feature = "suite")]
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ScrollRegion {
-    pub(in crate) view: Rect,
-    pub(in crate) content: Rect,
+    pub view: Rect,
+    pub content: Rect,
 }
 
 /// Notes a scroll region of the running pass, for the suite's size cases.
@@ -95,12 +95,38 @@ pub(crate) fn note_scroll_region(ctx: &Context, view: Rect, content: Rect) {
 }
 
 #[cfg(not(feature = "suite"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_scroll_region(_: &Context, _: Rect, _: Rect) {}
+pub(crate) fn note_scroll_region(_: &Context, _: Rect, _: Rect) {}
 
 /// The scroll regions the runtime noted in the root viewport's latest pass.
 #[cfg(feature = "suite")]
 pub(crate) fn scroll_regions(ctx: &Context) -> Vec<ScrollRegion> {
     noted::scrolls(ctx)
+}
+
+/// The ids the runtime noted in the root viewport's latest pass.
+#[cfg(feature = "testing")]
+pub(crate) fn noted_ids(ctx: &Context) -> (std::collections::HashSet<Id>, std::collections::HashSet<u64>) {
+    noted::peek(ctx)
+}
+
+/// The interactive egui widgets of the root viewport's latest finished pass: those that sense a click or a drag
+/// or take focus. A layer's own widget (an `Area`'s, the one egui keys `layer.id.with("move")`) is not one.
+#[cfg(feature = "testing")]
+pub(crate) fn interactive(ctx: &Context) -> Vec<Id> {
+    ctx.viewport(|viewport| {
+        let widgets = &viewport.prev_pass.widgets;
+        let mut found = Vec::new();
+        for (layer, rects) in widgets.layers() {
+            let area = layer.id.with("move");
+            found.extend(
+                rects
+                    .iter()
+                    .filter(|rect| rect.id != layer.id && rect.id != area && (rect.sense.interactive() || rect.sense.is_focusable()))
+                    .map(|rect| rect.id),
+            );
+        }
+        found
+    })
 }
 
 #[cfg(feature = "testing")]
@@ -124,6 +150,11 @@ pub(crate) mod noted {
         pass: Pass,
     }
 
+    /// The root viewport's notes of its latest pass.
+    pub(super) fn peek(ctx: &Context) -> (HashSet<Id>, HashSet<u64>) {
+        crate::runtime::pass_state::with(ctx, |noted: &mut Noted| (noted.pass.widgets.clone(), noted.pass.nodes.clone()))
+    }
+
     /// The root viewport's scroll regions of its latest pass.
     #[cfg(feature = "suite")]
     pub(super) fn scrolls(ctx: &Context) -> Vec<super::ScrollRegion> {
@@ -132,7 +163,7 @@ pub(crate) mod noted {
 
     /// Runs `f` on the running pass's notes. Only the root viewport is kept: its pass number stamps the notes, and
     /// a child viewport's pass leaves them alone.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(super) fn with<R>(ctx: &Context, f: impl FnOnce(&mut Pass) -> R) -> R {
+    pub(super) fn with<R>(ctx: &Context, f: impl FnOnce(&mut Pass) -> R) -> R {
         let viewport = pass::current_viewport(ctx);
         let nr = pass::pass_nr(ctx, egui::ViewportId::ROOT);
         crate::runtime::pass_state::with(ctx, |noted: &mut Noted| {

@@ -9,9 +9,9 @@ use egui::{Response, Ui};
 /// What the title strip reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct FullWindowTitleOutput {
+pub struct FullWindowTitleOutput {
     /// The title text's response.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl Outcome for FullWindowTitleOutput {
@@ -32,7 +32,7 @@ impl Outcome for FullWindowTitleOutput {
 ///   elides at the end and shows whole in a tooltip.
 #[derive(crate::contract::Pattern)]
 #[must_use = "show the title with `show` or take its text with `label`"]
-pub(in crate) struct FullWindowTitle {
+pub struct FullWindowTitle {
     name: Label,
     subject: Option<Label>,
     zoom: Option<f64>,
@@ -40,18 +40,18 @@ pub(in crate) struct FullWindowTitle {
 
 impl FullWindowTitle {
     /// A title of the workspace `name`.
-    pub(in crate) fn new(name: impl Into<Label>) -> Self {
+    pub fn new(name: impl Into<Label>) -> Self {
         FullWindowTitle { name: name.into(), subject: None, zoom: None }
     }
 
     /// What the workspace works on: the layer's or the document's name. An empty one is none.
-    pub(in crate) fn subject(mut self, subject: impl Into<Label>) -> Self {
+    pub fn subject(mut self, subject: impl Into<Label>) -> Self {
         self.subject = Some(subject.into()).filter(|subject| !subject.as_str().is_empty());
         self
     }
 
     /// The zoom on screen as a percentage, `FullWindowView::zoom_percent`.
-    pub(in crate) fn zoom(mut self, percent: f64) -> Self {
+    pub fn zoom(mut self, percent: f64) -> Self {
         self.zoom = Some(percent);
         self
     }

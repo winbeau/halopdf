@@ -14,7 +14,7 @@ impl ThemeDef {
     /// [`write`](super::write) makes of this theme, with its path there: pins for a mode the
     /// theme's `variants` leaves out, a translucent surface, a negative or non-finite length, a
     /// bevel width that is not above 0.
-    pub(in crate) fn validate(&self) -> Result<(), FormatErrors> {
+    pub fn validate(&self) -> Result<(), FormatErrors> {
         let mut c = Check { errors: Vec::new(), path: Vec::new() };
         if let Some(shape) = &self.shape {
             c.at("shape", |c| c.shape(shape));

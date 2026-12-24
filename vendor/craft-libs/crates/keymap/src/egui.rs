@@ -2,7 +2,7 @@
 //! [`platform`] gives the platform to build a keymap for, the browser's operating system included
 //! on the web.
 
-use ::egui::{Context, Event, Key as EguiKey, Modifiers};
+use ::egui::{Context, Event, Key as EguiKey, KeyboardShortcut, Modifiers};
 
 use crate::chord::{Chord, Key, Mods, Platform};
 use crate::layout::{KeyInput, Layout};
@@ -66,6 +66,16 @@ impl Mods {
     }
 }
 
+impl Chord {
+    /// The egui shortcut for this chord, for egui's own shortcut text and `consume_shortcut`.
+    /// cmd becomes egui's `command` and ctrl its `ctrl`, which egui folds the same way off
+    /// macOS.
+    pub fn to_egui_shortcut(&self) -> KeyboardShortcut {
+        let m = self.mods;
+        KeyboardShortcut::new(Modifiers { alt: m.alt, ctrl: m.ctrl, shift: m.shift, mac_cmd: false, command: m.cmd }, self.key.to_egui())
+    }
+}
+
 impl KeyInput {
     /// What an egui key press reports: the logical key as typed and the physical key. On a layout
     /// that is not Latin, the suite's egui-winit reports the Latin layout's letter as the logical
@@ -91,7 +101,7 @@ impl KeyInput {
 /// - A shifted symbol bound without Shift matches when Shift is held to type it (`?`).
 /// - A binding on `=` matches `+` with or without Shift, and a binding on `+` matches
 ///   `Shift+=`, so zoom keys work with and without Shift.
-pub(in crate) fn matches(binding: &Chord, key: EguiKey, mods: &Modifiers, platform: Platform) -> bool {
+pub fn matches(binding: &Chord, key: EguiKey, mods: &Modifiers, platform: Platform) -> bool {
     let Some(pressed) = Key::from_egui(key) else { return false };
     Layout::new().matches(binding, &KeyInput::new(Mods::from_egui(mods, platform)).with_typed(pressed), platform)
 }

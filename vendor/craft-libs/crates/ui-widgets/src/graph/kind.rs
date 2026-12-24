@@ -9,11 +9,11 @@ use egui::{Rect, Vec2};
 /// The key of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) struct NodeId(pub(in crate) u32);
+pub struct NodeId(pub u32);
 
 impl NodeId {
     /// The node numbered `id`.
-    pub(in crate) const fn new(id: u32) -> Self {
+    pub const fn new(id: u32) -> Self {
         NodeId(id)
     }
 }
@@ -21,32 +21,51 @@ impl NodeId {
 /// A port: the node and the port's index on its kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct PortRef {
+pub struct PortRef {
     /// The node.
-    pub(in crate) node: NodeId,
+    pub node: NodeId,
     /// The port's index.
-    pub(in crate) port: usize,
+    pub port: usize,
 }
 
 impl PortRef {
     /// Port `port` of `node`.
-    pub(in crate) const fn new(node: NodeId, port: usize) -> Self {
+    pub const fn new(node: NodeId, port: usize) -> Self {
         PortRef { node, port }
+    }
+}
+
+/// A wire between two ports, with the stable id its part is keyed by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Wire {
+    /// The wire's id: a wire keeps its press and hover when another is deleted.
+    pub id: u64,
+    /// Where it starts.
+    pub from: PortRef,
+    /// Where it ends.
+    pub to: PortRef,
+}
+
+impl Wire {
+    /// The wire `id` from `from` to `to`.
+    pub const fn new(id: u64, from: PortRef, to: PortRef) -> Self {
+        Wire { id, from, to }
     }
 }
 
 /// What a drag that starts on a port carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct WireDrag {
+pub struct WireDrag {
     /// The port the drag started on.
-    pub(in crate) from: PortRef,
+    pub from: PortRef,
 }
 
 /// What a node reports.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum NodeEvent<E = ()> {
+pub enum NodeEvent<E = ()> {
     /// A wire was dropped on a port of this node.
     #[non_exhaustive]
     Wired {
@@ -69,7 +88,7 @@ pub(in crate) enum NodeEvent<E = ()> {
 
 /// What an app knows about one kind of node. Every method has a default, so a kind implements only what it
 /// has; kinds are added without new item types. `E` is the app's edit type for the kinds' inline controls.
-pub(in crate) trait NodeKind<E: 'static = ()> {
+pub trait NodeKind<E: 'static = ()> {
     /// The node's title.
     fn title(&self) -> &str {
         ""

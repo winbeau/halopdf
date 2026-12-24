@@ -1,8 +1,8 @@
 //! The story helpers that show real components: the sample content of layout stories and the Properties form of a
 //! story's values.
 
-pub(in crate) mod props;
+pub mod props;
 #[doc(hidden)]
-pub(in crate) mod sample;
+pub mod sample;
 
-pub(in crate) use props::story_props;
+pub use props::story_props;

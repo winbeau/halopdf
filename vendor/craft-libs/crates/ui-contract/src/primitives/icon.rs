@@ -11,7 +11,7 @@ use egui::emath::GuiRounding as _;
 use egui::{Color32, Painter, Rect, pos2, vec2};
 use std::any::Any;
 
-pub(in crate) use super::svg_set::IconSet;
+pub use super::svg_set::IconSet;
 use super::svg_set::IconTone;
 
 /// Whether a directional icon flips under right-to-left.
@@ -153,12 +153,12 @@ pub enum IconMark {
 
 impl IconMark {
     /// A bar of `color` with the default thickness.
-    pub(in crate) const fn bar(color: DataColor) -> Self {
+    pub const fn bar(color: DataColor) -> Self {
         IconMark::Bar { color, weight: None }
     }
 
     /// A bar of `color` `weight` points thick.
-    pub(in crate) const fn weighted_bar(color: DataColor, weight: f32) -> Self {
+    pub const fn weighted_bar(color: DataColor, weight: f32) -> Self {
         IconMark::Bar { color, weight: Some(weight) }
     }
 }
@@ -181,7 +181,7 @@ impl<'a> IconSpec<'a> {
     }
 
     /// A swatch of `color`, painted as [`Draw::swatch_well`](super::Draw::swatch_well) paints a well.
-    pub(in crate) fn swatch(color: Srgba) -> Self {
+    pub fn swatch(color: Srgba) -> Self {
         IconSpec { source: IconSource::Swatch(Some(color)), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
@@ -200,7 +200,7 @@ impl<'a> IconSpec<'a> {
 
     /// A filled circle in the panel ink, or in the colour [`color`](Self::color) or [`data_color`](Self::data_color)
     /// sets (a status dot, a person's dot).
-    pub(in crate) fn disc() -> Self {
+    pub fn disc() -> Self {
         IconSpec { source: IconSource::Disc, ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
@@ -219,7 +219,7 @@ impl<'a> IconSpec<'a> {
     /// Sets the colour from data, in place of the ink's: an icon drawn in document content (an annotation pictogram),
     /// whose colour belongs to the document and not to a state. It fills the colour slot of [`color`](Self::color), so
     /// a style that resolves a colour for an icon without one leaves it.
-    pub(in crate) fn data_color(mut self, color: DataColor) -> Self {
+    pub fn data_color(mut self, color: DataColor) -> Self {
         self.color = Some(StyleColor(color.0));
         self
     }
@@ -238,7 +238,7 @@ impl<'a> IconSpec<'a> {
     }
 
     /// Puts `mark` on the icon in place of any mark it has.
-    pub(in crate) fn with_mark(mut self, mark: IconMark) -> Self {
+    pub fn with_mark(mut self, mark: IconMark) -> Self {
         self.badge = Some(mark);
         self
     }
@@ -264,7 +264,7 @@ pub fn has_icon(id: &IconId) -> bool {
 
 /// The names of the built-in catalog's icons, sorted; app icon sets registered with [`register_app_icons`](super::register_app_icons) are not
 /// listed.
-pub(in crate) fn icon_names() -> &'static [&'static str] {
+pub fn icon_names() -> &'static [&'static str] {
     svg_set::names()
 }
 

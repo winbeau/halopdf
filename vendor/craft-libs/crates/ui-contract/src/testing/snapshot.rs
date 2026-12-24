@@ -8,10 +8,10 @@ use egui_kittest::TestRenderer as _;
 use egui_kittest::wgpu::WgpuTestRenderer;
 use std::collections::HashSet;
 
-pub(in crate) use image::RgbaImage;
+pub use image::RgbaImage;
 
 /// A wgpu device and egui renderer that renders one context's frames after another's.
-pub(in crate) struct Renderer {
+pub struct Renderer {
     inner: WgpuTestRenderer,
     /// The textures the current context has set, which [`Renderer::finish`] frees.
     textures: HashSet<TextureId>,
@@ -28,7 +28,7 @@ impl Renderer {
     ///
     /// # Panics
     /// When wgpu finds no adapter.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         Renderer { inner: WgpuTestRenderer::new(), textures: HashSet::new() }
     }
 
@@ -55,11 +55,11 @@ impl Renderer {
 
 /// The screen rects the layers shown last frame and not fading out paint in: popups, dialogs, windows shown as layers,
 /// each within the region it is contained in. A layer's cover (a scrim) is not among them.
-pub(in crate) fn layer_rects(ctx: &Context) -> Vec<Rect> {
+pub fn layer_rects(ctx: &Context) -> Vec<Rect> {
     overlay::open_entries(ctx).into_iter().map(|entry| entry.region.map_or(entry.rect, |region| entry.rect.intersect(region))).collect()
 }
 
 /// Whether a layer shown last frame and not fading out is modal (a dialog over the window).
-pub(in crate) fn modal_open(ctx: &Context) -> bool {
+pub fn modal_open(ctx: &Context) -> bool {
     overlay::open_entries(ctx).into_iter().any(|entry| entry.rank.is_modal())
 }

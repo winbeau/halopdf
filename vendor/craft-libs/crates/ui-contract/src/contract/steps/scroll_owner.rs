@@ -39,8 +39,8 @@ pub(super) fn route_to_scroll_owner(core: &mut CxCore<'_>) {
 /// A request to bring something into view, read by the scroll owner that step 4 of its next pass names.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Reveal {
-    pub(in crate) owner: Id,
-    pub(in crate) to: RevealTo,
+    pub owner: Id,
+    pub to: RevealTo,
 }
 
 /// What a reveal brings into view.
@@ -71,7 +71,7 @@ pub(crate) fn take_reveal(ctx: &Context, owner: Id) -> Option<Rect> {
 /// in any order. The step brings the nearest unit that lies past the view's edge on that side whole into view, by the
 /// least move that shows it, at the owner's next pass, as a reveal does. Returns whether there was such a unit: at the
 /// end of the content nothing moves. Half a point past the edge counts as inside: less than a pixel shows at any scale.
-pub(in crate) fn scroll_step(ctx: &Context, owner: Id, view: Rect, units: &[Rect], right: bool) -> bool {
+pub fn scroll_step(ctx: &Context, owner: Id, view: Rect, units: &[Rect], right: bool) -> bool {
     let past = |unit: &&Rect| if right { unit.max.x > view.max.x + 0.5 } else { unit.min.x < view.min.x - 0.5 };
     let nearest = if right {
         units.iter().filter(past).min_by(|a, b| a.min.x.total_cmp(&b.min.x))
@@ -82,6 +82,12 @@ pub(in crate) fn scroll_step(ctx: &Context, owner: Id, view: Rect, units: &[Rect
     pass_state::with::<Reveals, _>(ctx, |reveals| reveals.0.push(Reveal { owner, to: RevealTo::Rect(*unit) }));
     repaint::request(ctx);
     true
+}
+
+/// Queues a reveal request for `owner`.
+#[cfg(feature = "testing")]
+pub(crate) fn queue_reveal(ctx: &Context, owner: Id, rect: Rect) {
+    pass_state::with::<Reveals, _>(ctx, |reveals| reveals.0.push(Reveal { owner, to: RevealTo::Rect(rect) }));
 }
 
 /// The rect reveal addressed to `owner`, left queued.

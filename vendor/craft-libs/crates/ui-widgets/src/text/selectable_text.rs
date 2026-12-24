@@ -55,7 +55,7 @@ impl SelectableText {
 
     /// Monospace text.
     #[must_use]
-    pub(in crate) fn mono(mut self) -> Self {
+    pub fn mono(mut self) -> Self {
         self.mono = true;
         self
     }

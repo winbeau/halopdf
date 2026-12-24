@@ -2,22 +2,24 @@
 
 use super::Frames;
 use crate::primitives::{Draw, DrawEnv, PaintRecord};
+use crate::runtime::env::{AppValues, Scale};
 use crate::runtime::pass_state;
-use crate::style::{ComponentStyle, Ink, StyleCx, StyleKey, UiTokens, resolve_style};
+use crate::style::{ComponentStyle, EnvKey, Ink, StyleCx, StyleKey, UiTokens, resolve_style};
+use craft_host::target::Os;
 use craft_i18n::Direction;
-use craft_theme::{Appearance, Contrast, ControlSize, Mode, Size, TextSize, Variants, builtins, resolve};
+use craft_theme::{Appearance, Contrast, ControlSize, Mode, Size, TextSize, Variant, Variants, builtins, resolve};
 use egui::{Context, Shape};
 use std::cell::RefCell;
 use std::sync::Arc;
 
 /// The suite's default built-in theme resolved for `mode` and `contrast`.
-pub(in crate) fn tokens(mode: Mode, contrast: Contrast) -> UiTokens {
+pub fn tokens(mode: Mode, contrast: Contrast) -> UiTokens {
     tokens_named("artcraft", mode, contrast)
 }
 
 /// The built-in theme `craft.<name>` resolved for `mode` and `contrast`. The built-ins are static, so each set is
 /// resolved once per thread and cloned after.
-pub(in crate) fn tokens_named(name: &str, mode: Mode, contrast: Contrast) -> UiTokens {
+pub fn tokens_named(name: &str, mode: Mode, contrast: Contrast) -> UiTokens {
     type Kept = Vec<((String, Mode, Contrast), UiTokens)>;
     thread_local! {
         static RESOLVED: RefCell<Kept> = const { RefCell::new(Vec::new()) };
@@ -44,7 +46,7 @@ fn resolve_named(name: &str, mode: Mode, contrast: Contrast) -> UiTokens {
 
 /// Every built-in theme in each mode it has, at `contrast`, as (`<theme>.<mode>`, tokens). Built once per thread and
 /// contrast.
-pub(in crate) fn themes_at(contrast: Contrast) -> Vec<(String, UiTokens)> {
+pub fn themes_at(contrast: Contrast) -> Vec<(String, UiTokens)> {
     type Kept = Vec<(Contrast, Vec<(String, UiTokens)>)>;
     thread_local! {
         static BUILT: RefCell<Kept> = const { RefCell::new(Vec::new()) };
@@ -76,8 +78,33 @@ fn build_themes_at(contrast: Contrast) -> Vec<(String, UiTokens)> {
     out
 }
 
+/// The `EnvKey` of `tokens` in a left-to-right Linux window at scale 1 with no style-affecting app values.
+pub fn env_key(tokens: &UiTokens) -> EnvKey {
+    EnvKey::new(tokens.key(), Direction::Ltr, Scale::default(), Os::Linux, true, 0)
+}
+
+/// Runs `f` with a `StyleCx` over `tokens` in a left-to-right Linux window at scale 1.
+pub fn with_cx<R>(ctx: &Context, tokens: &UiTokens, variant: Variant, size: ControlSize, f: impl FnOnce(&StyleCx<'_>) -> R) -> R {
+    let values = AppValues::default();
+    let line_ratio = crate::fonts::stack_facts(ctx).line_ratio;
+    let cx = StyleCx::new(
+        ctx,
+        tokens,
+        &values,
+        size,
+        variant,
+        Direction::Ltr,
+        Scale::default(),
+        Os::Linux,
+        true,
+        env_key(tokens).with_line(line_ratio).with_words(0),
+        line_ratio,
+    );
+    f(&cx)
+}
+
 /// The cached style for `key` in `cx`, built by `default` on a miss.
-pub(in crate) fn style_of<K: StyleKey, S: ComponentStyle>(ctx: &Context, cx: &StyleCx<'_>, key: K, default: for<'a> fn(&StyleCx<'a>, K) -> S) -> Arc<S> {
+pub fn style_of<K: StyleKey, S: ComponentStyle>(ctx: &Context, cx: &StyleCx<'_>, key: K, default: for<'a> fn(&StyleCx<'a>, K) -> S) -> Arc<S> {
     resolve_style(cx, key, ctx, default)
 }
 
@@ -89,16 +116,16 @@ pub fn face_id(composite: &str, part: craft_behavior::PartRef) -> egui::Id {
 /// What `Draw` recorded in one frame.
 #[derive(Debug, Default, Clone, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Recorded {
+pub struct Recorded {
     /// The full text of the first elided run.
-    pub(in crate) elided: Option<String>,
+    pub elided: Option<String>,
     /// The first baseline.
-    pub(in crate) baseline: Option<f32>,
+    pub baseline: Option<f32>,
 }
 
 /// Runs one frame in which `paint` draws through a `Draw` over the root `Ui`'s painter, in `direction` and on
 /// `ink`. Returns the shapes painted and what `Draw` recorded.
-pub(in crate) fn paint_frame(
+pub fn paint_frame(
     frames: &mut Frames,
     tokens: &UiTokens,
     direction: Direction,
@@ -114,34 +141,50 @@ pub(in crate) fn paint_frame(
     (shapes, Recorded { elided: record.elided, baseline: record.baseline })
 }
 
+/// How many times `ctx` resolved root tokens its cache had no entry for.
+pub fn root_token_resolves(ctx: &Context) -> usize {
+    crate::runtime::env::root_token_resolves(ctx)
+}
+
+/// Reports `contrast` as the OS's contrast preference on `ctx`, as a desktop source would.
+pub fn report_os_contrast(ctx: &Context, contrast: craft_theme::Contrast) {
+    crate::runtime::env::system::report_contrast(ctx, contrast);
+}
+
 /// Reports `scale` as the OS's text scale on `ctx` (`None`: no scaling), as a desktop source would;
 /// [`crate::runtime::env::system_text_scale`] answers it.
-pub(in crate) fn report_os_text_scale(ctx: &Context, scale: Option<f32>) {
+pub fn report_os_text_scale(ctx: &Context, scale: Option<f32>) {
     crate::runtime::env::system::report_text_scale(ctx, scale);
+}
+
+/// Reports `dark` as the OS's colour scheme on `ctx` through the host's reader, as a desktop source would; the
+/// integration sends no `Event::SystemTheme` (Linux without the settings portal).
+pub fn report_os_theme(ctx: &Context, dark: bool) {
+    crate::runtime::env::system::report_theme(ctx, dark);
 }
 
 /// A resolved style as the style cases read it: the variants its type lists and the looks that state colours
 /// reach, with the whole style kept to tell two styles apart.
 #[derive(Clone)]
 #[non_exhaustive]
-pub(in crate) struct StyleLooks {
+pub struct StyleLooks {
     /// The variants the style type accepts; the first is the default.
     pub variants: &'static [craft_theme::Variant],
     /// The surface, when the style has one.
-    pub(in crate) surface: Option<crate::style::SurfaceLook>,
+    pub surface: Option<crate::style::SurfaceLook>,
     /// The focus ring, when the style has one.
-    pub(in crate) focus: Option<crate::style::FocusLook>,
+    pub focus: Option<crate::style::FocusLook>,
     /// The text looks, in field order.
-    pub(in crate) texts: Vec<crate::style::TextLook>,
+    pub texts: Vec<crate::style::TextLook>,
     /// The icon looks, in field order.
-    pub(in crate) icons: Vec<crate::style::IconLook>,
+    pub icons: Vec<crate::style::IconLook>,
     style: std::sync::Arc<dyn std::any::Any + Send + Sync>,
     equal: fn(&dyn std::any::Any, &dyn std::any::Any) -> bool,
 }
 
 impl StyleLooks {
     /// Whether `other` is the same style, in every field.
-    pub(in crate) fn same_as(&self, other: &StyleLooks) -> bool {
+    pub fn same_as(&self, other: &StyleLooks) -> bool {
         (self.equal)(&*self.style, &*other.style)
     }
 }
@@ -169,18 +212,25 @@ fn looks_of<S: crate::style::ComponentStyle>(style: &S) -> StyleLooks {
 /// A style the pipeline resolved for a component run: what it looked like in the env it was resolved in, and how to
 /// resolve the same component's style in another env.
 #[non_exhaustive]
-pub(in crate) struct StyleSeen {
+pub struct StyleSeen {
     /// The component type's `std::any::type_name`.
-    pub(in crate) type_name: &'static str,
+    pub type_name: &'static str,
     /// The variant the style was resolved under.
     pub variant: craft_theme::Variant,
     /// The control size it was resolved under.
-    pub(in crate) size: ControlSize,
+    pub size: ControlSize,
     /// The resolved style.
-    pub(in crate) looks: StyleLooks,
+    pub looks: StyleLooks,
     pub(crate) inputs: u64,
     env: crate::style::EnvKey,
     again: std::sync::Arc<dyn Fn(&crate::style::StyleCx<'_>) -> StyleLooks + Send + Sync>,
+}
+
+impl StyleSeen {
+    /// The style of the same component, from the same style key, under another style context.
+    pub fn resolve_in(&self, cx: &crate::style::StyleCx<'_>) -> StyleLooks {
+        (self.again)(cx)
+    }
 }
 
 #[derive(Default)]
@@ -190,7 +240,7 @@ pub(crate) struct StyleRecord {
 
 /// Records the style step 2 resolved for `C`, once per style key, env, variant and size, in frames a test fixture
 /// drives.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record<C: crate::contract::Component>(ctx: &Context, scx: &crate::style::StyleCx<'_>, key: C::StyleKey, style: &C::Style) {
+pub(crate) fn record<C: crate::contract::Component>(ctx: &Context, scx: &crate::style::StyleCx<'_>, key: C::StyleKey, style: &C::Style) {
     use std::hash::{Hash, Hasher};
     if !crate::runtime::egui::fixture::driving() {
         return;
@@ -220,3 +270,7 @@ pub(crate) struct StyleRecord {
     pass_state::with::<StyleRecord, _>(ctx, |record| record.seen.push(std::sync::Arc::new(seen)));
 }
 
+/// Every style the pipeline resolved on `ctx` for the component type `type_name`.
+pub(crate) fn styles_of(ctx: &Context, type_name: &str) -> Vec<std::sync::Arc<StyleSeen>> {
+    pass_state::with::<StyleRecord, _>(ctx, |record| record.seen.iter().filter(|seen| seen.type_name == type_name).cloned().collect())
+}

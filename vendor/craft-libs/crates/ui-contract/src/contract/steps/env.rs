@@ -10,16 +10,16 @@ use std::sync::Arc;
 
 /// What step 1 resolves.
 pub(crate) struct EnvStep {
-    pub(in crate) enabled: bool,
-    pub(in crate) read_only: bool,
-    pub(in crate) size: ControlSize,
-    pub(in crate) glyphs: GlyphRole,
+    pub enabled: bool,
+    pub read_only: bool,
+    pub size: ControlSize,
+    pub glyphs: GlyphRole,
     /// The variant the component accepts for the one requested.
-    pub(in crate) variant: Variant,
+    pub variant: Variant,
     /// The variant as requested, which the style cache logs a fallback from.
-    pub(in crate) requested: Variant,
-    pub(in crate) label: Label,
-    pub(in crate) command: Option<Arc<ResolvedCommand>>,
+    pub requested: Variant,
+    pub label: Label,
+    pub command: Option<Arc<ResolvedCommand>>,
 }
 
 /// The variant `asked` for, else the style's first, and the variant `C` accepts for it.
@@ -51,7 +51,7 @@ pub(crate) fn env(ctx: &Context, env: &Env, common: &Common, (requested, variant
 }
 
 /// `Resolved` over the frame's locals.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn resolved<'p>(id: Id, step: &'p EnvStep, common: &'p Common) -> Resolved<'p> {
+pub(crate) fn resolved<'p>(id: Id, step: &'p EnvStep, common: &'p Common) -> Resolved<'p> {
     Resolved {
         id,
         label: step.label.as_str(),

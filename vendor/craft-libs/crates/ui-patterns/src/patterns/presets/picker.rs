@@ -43,11 +43,11 @@ const THUMB: PartKey = PartKey::new("thumb");
 type PickerHeadFn<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
 
 /// The content a host puts above the browser in the popover.
-pub(in crate) struct PickerHead<'a>(PickerHeadFn<'a>);
+pub struct PickerHead<'a>(PickerHeadFn<'a>);
 
 impl<'a> PickerHead<'a> {
     /// The head that runs `content`.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new(content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
+    pub fn new(content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
         PickerHead(Box::new(content))
     }
 }
@@ -55,7 +55,7 @@ impl<'a> PickerHead<'a> {
 /// What the closed field shows of the current preset.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum PickerField {
+pub enum PickerField {
     /// The thumbnail alone; the name when the preset has no thumbnail, and an empty thumbnail
     /// with no preset or a mixed value.
     #[default]
@@ -73,7 +73,7 @@ pub(in crate) enum PickerField {
 /// The style of a preset picker's field: the field well and the focus edge; the face carries the padding.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct PresetPickerStyle {
+pub struct PresetPickerStyle {
     /// The field well.
     #[style(surface)]
     surface: SurfaceLook,
@@ -88,27 +88,27 @@ pub(in crate) struct PresetPickerStyle {
 #[derive(Debug)]
 #[non_exhaustive]
 #[must_use = "the host applies the picker's events"]
-pub(in crate) struct PresetPickerOutput<K> {
+pub struct PresetPickerOutput<K> {
     /// The field's response and the edit of its value, with the popover's picks.
-    pub(in crate) edit: EditResponse<Option<K>>,
+    pub edit: EditResponse<Option<K>>,
     /// The preset picked in this pass, which the binding now holds.
-    pub(in crate) picked: Option<K>,
+    pub picked: Option<K>,
     /// What the browser in the popover reported besides the pick and the open groups: renames, deletes, the
     /// context menu's rows and the footer's buttons.
-    pub(in crate) events: Vec<PresetEvent<K>>,
+    pub events: Vec<PresetEvent<K>>,
     /// The pick closed the popover (a double click or Enter); false for a click while `keep_open` holds it open.
-    pub(in crate) closed: bool,
+    pub closed: bool,
     /// How the popover closed in this pass (a pick is `Activated`, Escape is `Escape`); `None` while it stays open
     /// or stays closed.
-    pub(in crate) closed_as: Option<CloseReason>,
+    pub closed_as: Option<CloseReason>,
     /// Whether the popover is open after this pass.
-    pub(in crate) open: bool,
+    pub open: bool,
     /// The thumbnail of the face was pressed (with `edit_face`): the host opens its editor.
-    pub(in crate) edit_requested: bool,
+    pub edit_requested: bool,
     /// The row `PresetPicker::create_row` added was chosen in this pass; the popover has closed.
-    pub(in crate) create: bool,
+    pub create: bool,
     /// The row `PresetPicker::detach_row` added was chosen in this pass; the popover has closed.
-    pub(in crate) detach: bool,
+    pub detach: bool,
 }
 
 impl<K: Value> Outcome for PresetPickerOutput<K> {
@@ -239,12 +239,12 @@ struct Session {
 
 impl<'a, K: Value + Eq + Hash + MemoProps + 'static> PresetPicker<'a, K> {
     /// A picker of patterns, built as [`new`](PresetPicker::new) is: the face shows the picked pattern's tile.
-    pub(in crate) fn pattern(label: impl Into<Label>, value: Bind<'a, Option<K>>, source: &'a PresetSource<'a, K>, state: Bind<'a, PresetState<K>>) -> Self {
+    pub fn pattern(label: impl Into<Label>, value: Bind<'a, Option<K>>, source: &'a PresetSource<'a, K>, state: Bind<'a, PresetState<K>>) -> Self {
         Self::new(label, value, source, state).field(PickerField::Thumbnail).cell_shape(CellShape::Square)
     }
 
     /// A picker named `label` over `value`, choosing among the presets of `source`.
-    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, Option<K>>, source: &'a PresetSource<'a, K>, state: Bind<'a, PresetState<K>>) -> Self {
+    pub fn new(label: impl Into<Label>, value: Bind<'a, Option<K>>, source: &'a PresetSource<'a, K>, state: Bind<'a, PresetState<K>>) -> Self {
         PresetPicker {
             label: label.into(),
             value,
@@ -276,6 +276,26 @@ impl<'a, K: Value + Eq + Hash + MemoProps + 'static> PresetPicker<'a, K> {
             columns: 6,
             resizable: None,
             opened_at: None,
+        }
+    }
+
+    /// Opens the popover at `at`, a point in the parent's layer space, while `open` is true, and shows no field: the
+    /// app opens it (a right-click on the canvas) and every close writes `false`.
+    pub fn open_at(mut self, at: Pos2, open: Bind<'a, bool>) -> Self {
+        self.opened_at = Some((at, open));
+        self
+    }
+
+    /// The presets the picker chooses among.
+    pub(super) fn preset_source(&self) -> &'a PresetSource<'a, K> {
+        self.source
+    }
+
+    /// The key the binding holds, when it holds one.
+    pub(super) fn held_key(&mut self, cx: &mut impl StageAccess) -> Option<K> {
+        match self.value.reborrow().read(cx) {
+            Some(Mixed::Same(held)) => held,
+            _ => None,
         }
     }
 

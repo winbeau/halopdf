@@ -69,7 +69,7 @@ struct EditorFacts {
 /// The committed window around the caret that an editor reports to the input method, or why there is none.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) enum EditorSurrounding<'a> {
+pub enum EditorSurrounding<'a> {
     /// The text around the caret, with UTF-8 offsets of the cursor and the selection anchor into it.
     #[non_exhaustive]
     Text {
@@ -95,7 +95,7 @@ impl<'a> EditorSurrounding<'a> {
     }
 
     /// No text to report, at `revision` if the editor keeps one.
-    pub(in crate) const fn unavailable(revision: Option<u64>) -> Self {
+    pub const fn unavailable(revision: Option<u64>) -> Self {
         EditorSurrounding::Unavailable { revision }
     }
 }
@@ -167,7 +167,7 @@ impl Engine {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
+fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
     PerViewport::<Engine>::with(ctx, viewport, f)
 }
 

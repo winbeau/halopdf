@@ -9,7 +9,7 @@ use egui::{Context, Id, IdMap, Rect, Response, Vec2};
 /// The style of a footer slot: no look of its own.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct FooterSlotStyle {
+pub struct FooterSlotStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -22,14 +22,14 @@ pub(in crate) struct FooterSlotStyle {
 /// cell shows it whether or not a container fills it.
 #[derive(crate::contract::Component)]
 #[component(sample = FooterSlot::new)]
-pub(in crate) struct FooterSlot {
+pub struct FooterSlot {
     #[common]
     common: Common,
 }
 
 impl FooterSlot {
     /// A slot for the footer of the container around it.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         FooterSlot { common: Common::new() }
     }
 }

@@ -26,22 +26,22 @@ pub enum WindowLevel {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct AppState {
     /// No window of the app has focus.
-    pub(in crate) away: bool,
+    pub away: bool,
     /// The window that holds an app-modal layer, which blocks the app's other windows.
-    pub(in crate) modal: Option<ViewportId>,
+    pub modal: Option<ViewportId>,
     /// The main window is minimized.
-    pub(in crate) minimized: bool,
+    pub minimized: bool,
 }
 
 /// How a window stands among the windows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Standing {
     /// The level egui is given.
-    pub(in crate) level: egui::WindowLevel,
+    pub level: egui::WindowLevel,
     /// Whether the window is shown.
-    pub(in crate) shown: bool,
+    pub shown: bool,
     /// Whether the window stands as an ordinary window because an app-modal layer in another window blocks it.
-    pub(in crate) lowered: bool,
+    pub lowered: bool,
 }
 
 impl WindowLevel {
@@ -73,22 +73,22 @@ impl WindowLevel {
 #[non_exhaustive]
 pub struct WindowSpec {
     /// What the window is for.
-    pub(in crate) kind: WindowKind,
+    pub kind: WindowKind,
     /// Who draws the frame; unset takes the installed decision's.
-    pub(in crate) chrome: Option<WindowChrome>,
+    pub chrome: Option<WindowChrome>,
     /// The caption buttons the app draws when the chrome is `Integrated`. Unset takes the installed decision's when
     /// `chrome` is unset too, and none otherwise.
-    pub(in crate) captions: Option<Captions>,
+    pub captions: Option<Captions>,
     /// Where the window stands among the windows.
-    pub(in crate) level: WindowLevel,
+    pub level: WindowLevel,
     /// Whether the window has a taskbar or Dock entry.
-    pub(in crate) taskbar: bool,
+    pub taskbar: bool,
     /// Whether the window opens hidden and appears once its first pass has been laid out and painted.
-    pub(in crate) shown_after_first_paint: bool,
+    pub shown_after_first_paint: bool,
     /// Whether the window takes OS focus when it opens.
-    pub(in crate) takes_focus: bool,
+    pub takes_focus: bool,
     /// Whether pointer input passes through the window to the window below it.
-    pub(in crate) passes_pointer: bool,
+    pub passes_pointer: bool,
 }
 
 impl WindowSpec {
@@ -111,7 +111,7 @@ impl WindowSpec {
     }
 
     /// A dialog window with the installed decision's frame.
-    pub(in crate) fn dialog() -> Self {
+    pub fn dialog() -> Self {
         WindowSpec {
             kind: WindowKind::Dialog,
             chrome: None,
@@ -133,14 +133,14 @@ impl WindowSpec {
 
     /// Sets who draws the frame, whatever the installed decision says.
     #[must_use]
-    pub(in crate) fn chrome(mut self, chrome: WindowChrome) -> Self {
+    pub fn chrome(mut self, chrome: WindowChrome) -> Self {
         self.chrome = Some(chrome);
         self
     }
 
     /// Sets the caption buttons.
     #[must_use]
-    pub(in crate) fn captions(mut self, captions: Option<Captions>) -> Self {
+    pub fn captions(mut self, captions: Option<Captions>) -> Self {
         self.captions = captions;
         self
     }
@@ -165,25 +165,32 @@ impl WindowSpec {
 
     /// Sets whether the window has a taskbar or Dock entry.
     #[must_use]
-    pub(in crate) fn taskbar(mut self, taskbar: bool) -> Self {
+    pub fn taskbar(mut self, taskbar: bool) -> Self {
         self.taskbar = taskbar;
         self
     }
 
     /// Sets whether the window takes OS focus when it opens.
     #[must_use]
-    pub(in crate) fn takes_focus(mut self, takes_focus: bool) -> Self {
+    pub fn takes_focus(mut self, takes_focus: bool) -> Self {
         self.takes_focus = takes_focus;
         self
     }
 
     /// Sets whether pointer input passes through the window to the window below it (a tooltip's).
     #[must_use]
-    pub(in crate) fn passes_pointer(mut self, passes_pointer: bool) -> Self {
+    pub fn passes_pointer(mut self, passes_pointer: bool) -> Self {
         self.passes_pointer = passes_pointer;
         self
     }
 
+    /// Sets whether the window opens hidden and appears after its first paint, so a window that shows a capture or
+    /// other content that must be ready does not flash an empty frame.
+    #[must_use]
+    pub fn shown_after_first_paint(mut self, hidden_until_painted: bool) -> Self {
+        self.shown_after_first_paint = hidden_until_painted;
+        self
+    }
 }
 
 /// The frame a window of `kind` gets: a tool window's own ([`tool_frame`]), whatever the main window has; any other

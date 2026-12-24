@@ -50,7 +50,7 @@ fn groups(km: &Keymap, text: &Say) -> Vec<Group> {
 }
 
 /// Text for HTML element content and attribute values.
-pub(in crate) fn escape_html(s: &str) -> String {
+pub fn escape_html(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -80,7 +80,7 @@ kbd{font-family:inherit;border:1px solid #bbb;border-radius:3px;padding:0 .3em;m
 
 /// A standalone HTML page titled `title`, in the language and direction of `ui`. Chords are marked left to right so a right-to-left page
 /// keeps them as written.
-pub(in crate) fn html(km: &Keymap, ui: &Ui, title: &str) -> String {
+pub fn html(km: &Keymap, ui: &Ui, title: &str) -> String {
     html_in(km, &Say::of(ui), title)
 }
 
@@ -105,7 +105,7 @@ pub(crate) fn html_in(km: &Keymap, text: &Say, title: &str) -> String {
 }
 
 /// Plain text titled `title`, in the language of `ui`: a line per group, then `  label<TAB>shortcuts` per command.
-pub(in crate) fn text(km: &Keymap, ui: &Ui, title: &str) -> String {
+pub fn text(km: &Keymap, ui: &Ui, title: &str) -> String {
     text_in(km, &Say::of(ui), title)
 }
 

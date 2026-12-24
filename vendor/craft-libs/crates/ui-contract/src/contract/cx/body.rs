@@ -85,7 +85,7 @@ impl<'a> BodyCx<'a> {
     }
 
     /// Whether the body is open.
-    pub(in crate) fn is_open(&self) -> bool {
+    pub fn is_open(&self) -> bool {
         *self.open
     }
 
@@ -128,14 +128,48 @@ impl<'a> BodyCx<'a> {
         label::flow_leaf(ui, (self.id.with(key), self.resolved.id), (self.resolved.enabled, self.resolved.size), label, side, child, None)
     }
 
+    /// `labelled`, with `content` shown inside the label after its text (a sample of what the option picks). The
+    /// content belongs to the label: for a child that draws only its mark (a radio button, a check box) a press on it
+    /// is the child's, as a press on the label is, so the content takes none itself. With a `LabelKind::Hidden` label
+    /// the content is the whole label: a picture in place of the option's name.
+    pub fn labelled_with<C: Show, D: Show>(
+        &mut self,
+        ui: &mut Ui,
+        key: impl Hash + Debug,
+        label: Label,
+        side: SideLabel,
+        child: C,
+        content: D,
+    ) -> C::Output {
+        let id = self.id.with(key);
+        let under = (self.resolved.enabled, self.resolved.size);
+        let content_id = crate::runtime::memory::sub(id, "content");
+        let mut content = content;
+        let size = crate::contract::run::measure_under(
+            &mut content,
+            &*ui,
+            Some(content_id),
+            craft_behavior::Proposal::Ideal,
+            Some(&super::Under::new(under.0, under.1)),
+        );
+        let show = Box::new(move |ui: &mut Ui, rect: Rect| {
+            let _ = crate::contract::run::show_leaf(
+                &mut Some(crate::contract::Props::id(content, content_id)),
+                ui,
+                crate::contract::run::ShowAt::Rect(rect),
+                None,
+            );
+        });
+        label::flow_leaf(ui, (id, self.resolved.id), under, label, side, child, Some(label::Trailing { size, show }))
+    }
 }
 
 /// What a container's regions share in their `BodyCx`: whether its gate is mixed (the header's only), its field's
 /// message and the container that owns them.
 pub(crate) struct RegionShare<'a> {
-    pub(in crate) gate_mixed: bool,
+    pub gate_mixed: bool,
     pub field_message: Option<(Message, craft_theme::variant::Tone)>,
-    pub(in crate) owner: BodyOwner<'a>,
+    pub owner: BodyOwner<'a>,
 }
 
 /// What a container's body reads of its container: the style step 2 resolved for this pass, and the body gap.
@@ -171,7 +205,7 @@ impl<'a> BodyCx<'a> {
 impl BodyCx<'_> {
     /// The value this body derives from `key`: kept while `key` is unchanged, else built by `build`
     /// ([`runtime::derived`](crate::runtime::derived::derived), under the body's id).
-    pub(in crate) fn derived<K: crate::contract::MemoProps, V: Send + Sync + 'static>(&self, key: &K, build: impl FnOnce() -> V) -> std::sync::Arc<V> {
+    pub fn derived<K: crate::contract::MemoProps, V: Send + Sync + 'static>(&self, key: &K, build: impl FnOnce() -> V) -> std::sync::Arc<V> {
         crate::runtime::derived::derived(self.memory.ctx(), self.id, key, build)
     }
 

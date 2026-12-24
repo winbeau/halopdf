@@ -35,7 +35,7 @@ impl RectSide {
 
     /// The side of a pane at `edge` that faces the window's centre, mirrored for a start or end pane under
     /// right-to-left; none for the centre.
-    pub(in crate) const fn toward_centre(edge: crate::contract::PaneEdge, rtl: bool) -> Option<RectSide> {
+    pub const fn toward_centre(edge: crate::contract::PaneEdge, rtl: bool) -> Option<RectSide> {
         use crate::contract::PaneEdge;
         match edge {
             PaneEdge::Start => Some(RectSide::end(rtl)),
@@ -84,7 +84,7 @@ impl Rule {
     /// sides of a mark are whole physical pixels, at least one, and each mark's centre is snapped on both axes, so every
     /// mark covers whole physical pixels. A mark stands across a level line and lies across an upright one; a slanted
     /// line takes the level form. The marks are one mesh.
-    pub(in crate) fn ticks(look: &RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32, pixels_per_point: f32) -> Vec<Shape> {
+    pub fn ticks(look: &RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32, pixels_per_point: f32) -> Vec<Shape> {
         let ppp = pixels_per_point.max(f32::EPSILON);
         let side = look.width.pixels(ppp);
         let long = (across * ppp).round().max(1.0);
@@ -116,7 +116,7 @@ impl Rule {
     /// The line along the `side` edge of `rect`, on the physical pixels just inside it: a row's bottom rule or a
     /// cell's gridline, which a line centred on the edge would put on the first pixel outside, under the next row's
     /// clip or the next cell's fill.
-    pub(in crate) fn edge(look: &RuleLook, rect: Rect, side: RectSide, pixels_per_point: f32) -> Vec<Shape> {
+    pub fn edge(look: &RuleLook, rect: Rect, side: RectSide, pixels_per_point: f32) -> Vec<Shape> {
         let half = look.width.points(pixels_per_point) / 2.0;
         let (from, to) = match side {
             RectSide::Top => (Pos2::new(rect.left(), rect.top() + half), Pos2::new(rect.right(), rect.top() + half)),

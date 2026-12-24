@@ -8,30 +8,30 @@ use egui::ColorImage;
 /// A rectangle of whole document pixels, `x0..x1` by `y0..y1` (exclusive ends).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) struct PixelRect {
+pub struct PixelRect {
     /// First column, inclusive.
-    pub(in crate) x0: i32,
+    pub x0: i32,
     /// First row, inclusive.
-    pub(in crate) y0: i32,
+    pub y0: i32,
     /// End column, exclusive.
-    pub(in crate) x1: i32,
+    pub x1: i32,
     /// End row, exclusive.
-    pub(in crate) y1: i32,
+    pub y1: i32,
 }
 
 impl PixelRect {
     /// A rectangle `x0..x1` by `y0..y1`.
-    pub(in crate) const fn new(x0: i32, y0: i32, x1: i32, y1: i32) -> Self {
+    pub const fn new(x0: i32, y0: i32, x1: i32, y1: i32) -> Self {
         Self { x0, y0, x1, y1 }
     }
 
     /// The whole of a document of `size` pixels.
-    pub(in crate) fn of_size(size: PixelSize) -> Self {
+    pub fn of_size(size: PixelSize) -> Self {
         Self::new(0, 0, i32::try_from(size.width).unwrap_or(i32::MAX), i32::try_from(size.height).unwrap_or(i32::MAX))
     }
 
     /// Width in pixels, 0 when inverted.
-    pub(in crate) fn width(&self) -> i32 {
+    pub fn width(&self) -> i32 {
         (self.x1 - self.x0).max(0)
     }
 
@@ -52,14 +52,14 @@ impl PixelRect {
 
     /// The part inside both; empty when they do not overlap.
     #[must_use]
-    pub(in crate) fn intersect(&self, other: &PixelRect) -> PixelRect {
+    pub fn intersect(&self, other: &PixelRect) -> PixelRect {
         let r = PixelRect::new(self.x0.max(other.x0), self.y0.max(other.y0), self.x1.min(other.x1), self.y1.min(other.y1));
         if r.is_empty() { PixelRect::default() } else { r }
     }
 
     /// The smallest rect holding both (an empty one adds nothing).
     #[must_use]
-    pub(in crate) fn union(&self, other: &PixelRect) -> PixelRect {
+    pub fn union(&self, other: &PixelRect) -> PixelRect {
         match (self.is_empty(), other.is_empty()) {
             (true, true) => PixelRect::default(),
             (true, false) => *other,
@@ -71,7 +71,7 @@ impl PixelRect {
 
 /// The document's composite, as a raster display reads it. The app implements it over its document (PhotoCraft's
 /// compositor, a PDF page renderer, a video frame).
-pub(in crate) trait RasterSource {
+pub trait RasterSource {
     /// The document's size in pixels.
     fn size(&self) -> PixelSize;
 

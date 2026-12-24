@@ -38,7 +38,7 @@ pub enum FocusRequest {
 /// What Enter does in a scope after the focused component declined it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum EnterRule {
+pub enum EnterRule {
     /// Nothing: an untaken `Submit` goes to the next scope outward.
     Pass,
     /// The scope has a default action, which takes an untaken `Submit`.
@@ -49,30 +49,30 @@ pub(in crate) enum EnterRule {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FocusPolicy {
     /// What the scope is.
-    pub(in crate) kind: ScopeKind,
+    pub kind: ScopeKind,
     /// Tab wraps inside the scope and cannot leave it.
-    pub(in crate) trap: bool,
+    pub trap: bool,
     /// Focus returns to the opener when the scope disappears. In a scope that does not trap, the opener is the stop
     /// focus entered the scope from.
-    pub(in crate) restore: bool,
+    pub restore: bool,
     /// Where focus goes when the scope first appears.
-    pub(in crate) initial: Initial,
+    pub initial: Initial,
     /// What Enter does after the focused component declined it.
-    pub(in crate) enter: EnterRule,
+    pub enter: EnterRule,
     /// What Escape does when nothing inside takes it.
     pub cancel: CancelRule,
     /// Ctrl+Tab cycles pages.
-    pub(in crate) pages: bool,
+    pub pages: bool,
     /// In a `KeepAnchor` layer, Enter on a text opener activates the layer's list; off, the opener keeps Enter and
     /// Tab alone takes the list's lead (a completion list that leaves Enter to the field's own commit).
-    pub(in crate) list_enter: bool,
+    pub list_enter: bool,
     /// In a `KeepAnchor` layer, the collection the opener hands its list keys to (Up, Down, Page keys, Home and End,
     /// Enter and Tab as the layer's rules say). Without one the opener keeps its keys.
-    pub(in crate) list: Option<Id>,
+    pub list: Option<Id>,
     /// In a dialog whose Escape closes it, the Escape keeps the typing in the focused field: the field commits its
     /// draft as on leaving it, and the dialog then closes. Off (the default), one Escape cancels the typing with the
     /// dialog. A window that applies its rows as they change (a live Preferences window) keeps what was typed.
-    pub(in crate) escape_keeps_typing: bool,
+    pub escape_keeps_typing: bool,
 }
 
 impl FocusPolicy {
@@ -121,16 +121,16 @@ impl FocusPolicy {
     pub const MENU: FocusPolicy = FocusPolicy { kind: ScopeKind::Menu, ..FocusPolicy::POPUP };
     /// A layer that only Tab reaches, such as the toasts: it traps nothing and takes no focus on its own, and when it
     /// goes away with focus inside, focus returns to the stop it came from.
-    pub(in crate) const TAB_LAYER: FocusPolicy = FocusPolicy { restore: true, ..FocusPolicy::NONE };
+    pub const TAB_LAYER: FocusPolicy = FocusPolicy { restore: true, ..FocusPolicy::NONE };
 
     /// Whether Tab wraps inside the scope.
-    pub(in crate) const fn trap(mut self, on: bool) -> Self {
+    pub const fn trap(mut self, on: bool) -> Self {
         self.trap = on;
         self
     }
 
     /// Whether focus returns to the opener.
-    pub(in crate) const fn restore(mut self, on: bool) -> Self {
+    pub const fn restore(mut self, on: bool) -> Self {
         self.restore = on;
         self
     }
@@ -233,12 +233,12 @@ pub enum ActivateKeys {
 
 impl ActivateKeys {
     /// Whether Enter activates.
-    pub(in crate) const fn enter(self) -> bool {
+    pub const fn enter(self) -> bool {
         matches!(self, ActivateKeys::Enter | ActivateKeys::Both)
     }
 
     /// Whether Space activates.
-    pub(in crate) const fn space(self) -> bool {
+    pub const fn space(self) -> bool {
         matches!(self, ActivateKeys::Space | ActivateKeys::Both)
     }
 }
@@ -279,7 +279,7 @@ impl EditSet {
 /// What a bare End means for a focused component.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum EndKey {
+pub enum EndKey {
     /// The last item of the component's content (a list's last row, a text field's line end).
     LastItem,
     /// A sheet's End mode: End arms the next arrow, which jumps to the edge of the data region. Ctrl/Cmd+End goes to
@@ -292,62 +292,62 @@ pub(in crate) enum EndKey {
 #[non_exhaustive]
 pub struct KeyUse {
     /// The keys kept from the key stage.
-    pub(in crate) keep: KeepKeys,
+    pub keep: KeepKeys,
     /// The keys that activate.
-    pub(in crate) activate: ActivateKeys,
+    pub activate: ActivateKeys,
     /// Chords kept from the shortcut dispatcher while focused.
-    pub(in crate) claims: &'static [Chord],
+    pub claims: &'static [Chord],
     /// Edit commands delivered as `Intent::Edit`.
-    pub(in crate) edits: EditSet,
+    pub edits: EditSet,
     /// Edit commands in `edits` that do nothing now (Cut and Copy with no selection): their keys and menu picks still
     /// reach the component, so they never fall through to the commands around it, and the edit menu shows them
     /// disabled.
-    pub(in crate) inactive: EditSet,
+    pub inactive: EditSet,
     /// The component's key class.
     pub owner: OwnerClass,
     /// The component's arrows step a value: Alt with an arrow is a fine move. Set per instance by a component that
     /// keeps Alt+Down for something else when it has a dropdown.
-    pub(in crate) value: bool,
+    pub value: bool,
     /// The component acts on the arrow moves routed to it (`Intent::Move`: it takes them with `take_move`), so a
     /// shortcut never shares them. A control that does not (a button) leaves them to the commands around the focus.
-    pub(in crate) moves: bool,
+    pub moves: bool,
     /// The component is a document canvas: a window that registers one this pass shows a document, and a bare Tab
     /// toggles that window's panels with nothing focused or the canvas focused (`window.togglePanels`). The page keys'
     /// document role comes from the canvas's view instead (`ContainerProps::scroll_owner`), for its body's stops too.
-    pub(in crate) chrome_key: bool,
+    pub chrome_key: bool,
     /// The arrows are nudges for the component's content (a canvas tool or control), not moves: they arrive as
     /// `Intents::take_nudge`.
-    pub(in crate) nudge: bool,
+    pub nudge: bool,
     /// The modifiers a document canvas (`chrome_key`) acts on with the arrows: while nothing in the window has the
     /// focus, an arrow pressed with one of them is the canvas's nudge alone, and an arrow with any other is no nudge and
     /// stays the app's shortcut (Alt+Left of a view history). A canvas lists what its tool and body act on.
-    pub(in crate) nudge_mods: NudgeMods,
+    pub nudge_mods: NudgeMods,
     /// The component acts on Delete and Backspace (`Intent::Delete`: text edits, deleting a selection or a canvas
     /// control's object). A component that does not leaves them to the commands around the focus; a canvas tool claims
     /// them instead (`CanvasTool::claims`).
-    pub(in crate) deletes: bool,
+    pub deletes: bool,
     /// The component acts on Enter itself (a text field that saves or searches on it, a multi-line field that makes it a
     /// line break): it takes the `Submit` intent, so the enclosing dialog's default button does not receive it. A
     /// component that does not leaves Enter to that button.
-    pub(in crate) submits: bool,
+    pub submits: bool,
     /// What a bare End means for the component.
-    pub(in crate) end: EndKey,
+    pub end: EndKey,
     /// The component is an arena member that holds its arena's edit session (a crop frame, a transform box): while
     /// none of its parts has focus it takes the Enter, Escape and arrows routed to its arena root (the canvas) and,
     /// with nothing in the window focused, the window's, before the arena's tool. What it leaves goes on.
-    pub(in crate) session: bool,
+    pub session: bool,
     /// Typed letters reach the component as `Intent::Text` (`take_text`): a closed select that opens its list on the
     /// first entry they begin.
-    pub(in crate) type_ahead: bool,
+    pub type_ahead: bool,
     /// The component is a text field whose draft a press on a part declared `holds_drafts`, or on a popup layer above
     /// it, leaves unapplied; a lone Alt in the field only alerts and a window deactivation does not commit the draft.
-    pub(in crate) holds_drafts: bool,
+    pub holds_drafts: bool,
 }
 
 /// Which Tab stops a dialog's Tab order visits.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum TabReach {
+pub enum TabReach {
     /// The window's rule (`RootEnv::tab_all_controls`).
     #[default]
     Root,
@@ -356,8 +356,10 @@ pub(in crate) enum TabReach {
 }
 
 impl KeyUse {
+    /// A multi-line text field: Up and Down move the caret.
+    pub const TEXT_MULTILINE: KeyUse = KeyUse::of(Input::Text).with_keep(KeepKeys::BlockArrows);
     /// A code editor: Tab inserts.
-    pub(in crate) const CODE: KeyUse = KeyUse::of(Input::Editor).with_keep(KeepKeys::Tab);
+    pub const CODE: KeyUse = KeyUse::of(Input::Editor).with_keep(KeepKeys::Tab);
     /// A document canvas: all arrows, no activation, and the key that marks its window as showing a document.
     pub const CANVAS: KeyUse = KeyUse {
         keep: KeepKeys::BlockArrows,
@@ -386,7 +388,7 @@ impl KeyUse {
     pub const SPLITTER: KeyUse = KeyUse { chrome_key: false, nudge: false, ..KeyUse::CANVAS.with_moves() };
     /// A shortcut recorder: it takes the arrows of a canvas, but it is no document, so it marks no window and a Tab in
     /// it never toggles panels.
-    pub(in crate) const RECORDER: KeyUse = KeyUse { owner: OwnerClass::Recorder, chrome_key: false, nudge: false, ..KeyUse::CANVAS };
+    pub const RECORDER: KeyUse = KeyUse { owner: OwnerClass::Recorder, chrome_key: false, nudge: false, ..KeyUse::CANVAS };
 
     /// The default key use of a component that takes `input`. The only place egui key filters start from.
     pub const fn of(input: Input) -> KeyUse {
@@ -426,7 +428,7 @@ impl KeyUse {
     }
 
     /// The same use declaring that a press that would apply the focused draft leaves it unapplied (`holds_drafts`).
-    pub(in crate) const fn with_holds_drafts(mut self) -> Self {
+    pub const fn with_holds_drafts(mut self) -> Self {
         self.holds_drafts = true;
         self
     }
@@ -444,7 +446,7 @@ impl KeyUse {
     }
 
     /// The same use listing `edits`.
-    pub(in crate) const fn with_edits(mut self, edits: EditSet) -> Self {
+    pub const fn with_edits(mut self, edits: EditSet) -> Self {
         self.edits = edits;
         self
     }
@@ -462,7 +464,7 @@ impl KeyUse {
     }
 
     /// The same use with `value` as whether its arrows step a value.
-    pub(in crate) const fn with_value(mut self, value: bool) -> Self {
+    pub const fn with_value(mut self, value: bool) -> Self {
         self.value = value;
         self
     }
@@ -486,8 +488,14 @@ impl KeyUse {
     }
 
     /// The same use declaring that the component acts on Enter and takes `Intent::Submit`.
-    pub(in crate) const fn with_submits(mut self) -> Self {
+    pub const fn with_submits(mut self) -> Self {
         self.submits = true;
+        self
+    }
+
+    /// The same use with `end` as the meaning of a bare End.
+    pub const fn with_end(mut self, end: EndKey) -> Self {
+        self.end = end;
         self
     }
 
@@ -513,10 +521,14 @@ impl KeyUse {
     /// Whether the component is a document canvas's editor part: the document (`chrome_key`) holding its editor's
     /// text keys. It types letters as a text field does, but it is the document the window's menu keys act over, not
     /// a field inside the chrome.
-    pub(in crate) const fn is_document_editor(&self) -> bool {
+    pub const fn is_document_editor(&self) -> bool {
         self.chrome_key && matches!(self.owner, OwnerClass::Text)
     }
 
+    /// Whether the component claims `chord`.
+    pub fn claims_chord(&self, chord: &Chord) -> bool {
+        self.claims.contains(chord)
+    }
 }
 
 /// A set of modifier combinations held with the arrows (`KeyUse::nudge_mods`): each is matched exactly, so Shift alone

@@ -5,7 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Longest scope name, in bytes.
-pub(in crate) const MAX_SCOPE_NAME: usize = 64;
+pub const MAX_SCOPE_NAME: usize = 64;
 
 const APP: &str = "Application";
 
@@ -18,14 +18,14 @@ pub struct Scope(String);
 impl Scope {
     /// `None` for an empty name, one over [`MAX_SCOPE_NAME`] bytes, one with `:` or a control
     /// character, or one with whitespace at either end, which binding text would lose.
-    pub(in crate) fn new(name: impl Into<String>) -> Option<Scope> {
+    pub fn new(name: impl Into<String>) -> Option<Scope> {
         let name = name.into();
         let ok = !name.is_empty() && name.len() <= MAX_SCOPE_NAME && name.trim() == name && !name.chars().any(|c| c == ':' || c.is_control());
         ok.then_some(Scope(name))
     }
 
     /// The application scope, `Application`.
-    pub(in crate) fn app() -> Scope {
+    pub fn app() -> Scope {
         Scope(APP.to_string())
     }
 
@@ -73,7 +73,7 @@ impl CommandScope {
     }
 
     /// Whether this is the application scope.
-    pub(in crate) fn is_app(self) -> bool {
+    pub fn is_app(self) -> bool {
         self.0 == APP
     }
 
@@ -124,10 +124,10 @@ pub struct Active<'a> {
 
 impl<'a> Active<'a> {
     /// No panel focused, no context, not typing.
-    pub(in crate) const NONE: Active<'static> = Active { panel: None, contexts: &[], typing: false };
+    pub const NONE: Active<'static> = Active { panel: None, contexts: &[], typing: false };
 
     /// Only `panel` focused: no context, not typing.
-    pub(in crate) const fn panel(panel: &'a str) -> Active<'a> {
+    pub const fn panel(panel: &'a str) -> Active<'a> {
         Active { panel: Some(panel), contexts: &[], typing: false }
     }
 }
@@ -154,23 +154,39 @@ impl Scopes {
         self
     }
 
+    /// Two panels that show the same thing and share their shortcuts (EffectCraft's Timeline and
+    /// Composition).
+    pub fn with_share(mut self, a: &str, b: &str) -> Scopes {
+        if !self.shares(a, b) {
+            self.shares.push((a.to_string(), b.to_string()));
+        }
+        self
+    }
+
+    /// Whether another panel's shortcut still runs when nothing nearer claims the chord. On by
+    /// default.
+    pub fn with_panel_fallthrough(mut self, on: bool) -> Scopes {
+        self.panel_fallthrough = on;
+        self
+    }
+
     /// The registered panels.
-    pub(in crate) fn panels(&self) -> &[String] {
+    pub fn panels(&self) -> &[String] {
         &self.panels
     }
 
     /// The registered contexts.
-    pub(in crate) fn contexts(&self) -> &[String] {
+    pub fn contexts(&self) -> &[String] {
         &self.contexts
     }
 
     /// Whether panel fallthrough is on: see [`Scopes::with_panel_fallthrough`].
-    pub(in crate) fn panel_fallthrough(&self) -> bool {
+    pub fn panel_fallthrough(&self) -> bool {
         self.panel_fallthrough
     }
 
     /// Whether `scope` is the application or a registered panel, context or sharing panel.
-    pub(in crate) fn knows(&self, scope: &Scope) -> bool {
+    pub fn knows(&self, scope: &Scope) -> bool {
         let name = scope.as_str();
         scope.is_app()
             || self.panels.iter().any(|p| p == name)
@@ -194,7 +210,7 @@ impl Scopes {
     }
 
     /// Whether panels `a` and `b` (in either order) share their shortcuts.
-    pub(in crate) fn shares(&self, a: &str, b: &str) -> bool {
+    pub fn shares(&self, a: &str, b: &str) -> bool {
         self.shares.iter().any(|(x, y)| (x == a && y == b) || (x == b && y == a))
     }
 
@@ -202,7 +218,7 @@ impl Scopes {
     /// context 0, the focused panel 1, a panel sharing with it 2, the application 3, any other
     /// panel 4 with fallthrough on. An inactive context never runs.
     // from effectcraft#1266 `scope_rank`
-    pub(in crate) fn rank(&self, scope: &Scope, active: &Active) -> Option<u8> {
+    pub fn rank(&self, scope: &Scope, active: &Active) -> Option<u8> {
         let name = scope.as_str();
         match self.kind_of(name) {
             ScopeKind::Context => active.contexts.contains(&name).then_some(0),
@@ -219,7 +235,7 @@ impl Scopes {
     /// which claim a chord after it and before the panels that share with it. An active context 0, the
     /// focused panel 1, an enclosing panel 2, a panel sharing with the focused one 3, the application 4,
     /// any other panel 5 with fallthrough on.
-    pub(in crate) fn rank_nested(&self, scope: &Scope, active: &Active, outer: &[&str]) -> Option<u8> {
+    pub fn rank_nested(&self, scope: &Scope, active: &Active, outer: &[&str]) -> Option<u8> {
         let name = scope.as_str();
         match self.kind_of(name) {
             ScopeKind::Context => active.contexts.contains(&name).then_some(0),

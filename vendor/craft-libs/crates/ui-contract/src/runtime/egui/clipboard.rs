@@ -102,7 +102,7 @@ pub(crate) fn install(ctx: &Context, clipboard: Option<Clipboard>) {
 }
 
 /// Runs `f` on the clipboard installed in `ctx`'s runtime memory: the host's, else egui's, built here once.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn with<R>(ctx: &Context, f: impl FnOnce(&mut Clipboard) -> R) -> R {
+pub(crate) fn with<R>(ctx: &Context, f: impl FnOnce(&mut Clipboard) -> R) -> R {
     let (shared, copies) = pass_state::with::<Installed, _>(ctx, |installed| {
         let copies = Arc::clone(&installed.copies);
         let clipboard = installed.clipboard.get_or_insert_with(|| Arc::new(Mutex::new(Clipboard::new(EguiClipboard::new(Arc::clone(&copies))))));

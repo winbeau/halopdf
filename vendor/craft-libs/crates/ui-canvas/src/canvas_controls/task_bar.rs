@@ -29,18 +29,18 @@ use std::sync::Arc;
 /// place; the serde shape is PhotoCraft's, so saved preferences load unchanged, and a non-finite `at` counts as unset.
 #[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
-pub(in crate) struct TaskBarPlace {
+pub struct TaskBarPlace {
     /// The bar keeps its place instead of following the anchor.
     #[serde(default)]
-    pub(in crate) pinned: bool,
+    pub pinned: bool,
     /// The bar's top left corner relative to the area's, once moved; `None` while it follows the anchor.
     #[serde(default)]
-    pub(in crate) at: Option<[f32; 2]>,
+    pub at: Option<[f32; 2]>,
 }
 
 impl TaskBarPlace {
     /// A place that is pinned or follows the anchor, with the top left corner `at` once moved.
-    pub(in crate) const fn new(pinned: bool, at: Option<[f32; 2]>) -> Self {
+    pub const fn new(pinned: bool, at: Option<[f32; 2]>) -> Self {
         Self { pinned, at }
     }
 
@@ -75,7 +75,7 @@ impl TaskBarPlace {
 /// anchor's bounds are not finite.
 #[must_use = "show the task bar with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct TaskBar<'a> {
+pub struct TaskBar<'a> {
     label: Label,
     hang: Hang<'a>,
     place: Bind<'a, TaskBarPlace>,
@@ -106,7 +106,7 @@ enum Hang<'a> {
 /// Which bar a [`TaskBar`] is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum TaskBarKind {
+pub enum TaskBarKind {
     /// The contextual task bar, hung below its anchor.
     #[default]
     Task,
@@ -120,7 +120,7 @@ pub(in crate) enum TaskBarKind {
 /// What an outside press does to a [`TaskBar`].
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum TaskBarDismiss {
+pub enum TaskBarDismiss {
     /// An outside press closes the bar.
     #[default]
     Close,
@@ -131,15 +131,15 @@ pub(in crate) enum TaskBarDismiss {
 /// What the task bar reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct TaskBarOutput {
+pub struct TaskBarOutput {
     /// The bar's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// Hide bar was picked from the More menu.
-    pub(in crate) hide: bool,
+    pub hide: bool,
     /// The bar's rect on screen.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The bar closed: an outside press, Escape or its anchor going. The caller stops showing it.
-    pub(in crate) closed: bool,
+    pub closed: bool,
 }
 
 impl Outcome for TaskBarOutput {
@@ -151,8 +151,17 @@ impl Outcome for TaskBarOutput {
 }
 
 /// The context the task bar's body gets.
-pub(in crate) struct TaskBarCx<'a> {
+pub struct TaskBarCx<'a> {
     menu: &'a mut MoreMenu,
+}
+
+impl TaskBarCx<'_> {
+    /// Places the More menu button here, before the members that follow it (the Crop bar puts Cancel and Done after
+    /// it); without the call the button comes after the body. A selection or fixed bar has no More menu: the call places
+    /// nothing.
+    pub fn more_menu(&mut self, ui: &mut Ui) {
+        self.menu.place(ui);
+    }
 }
 
 /// A row of the More menu.
@@ -199,7 +208,7 @@ impl MoreMenu {
 
 impl<'a> TaskBar<'a> {
     /// A bar named `label` hung below the screen bounds of `anchor` (document points) until `place` moves it.
-    pub(in crate) fn new(label: impl Into<Label>, anchor: &'a [Point], place: Bind<'a, TaskBarPlace>) -> Self {
+    pub fn new(label: impl Into<Label>, anchor: &'a [Point], place: Bind<'a, TaskBarPlace>) -> Self {
         TaskBar {
             label: label.into(),
             hang: Hang::Points(anchor),
@@ -212,12 +221,12 @@ impl<'a> TaskBar<'a> {
     }
 
     /// A fixed bar named `label` hung below the screen bounds of `anchor`, above them when there is no room below.
-    pub(in crate) fn fixed(label: impl Into<Label>, anchor: &'a [Point]) -> Self {
+    pub fn fixed(label: impl Into<Label>, anchor: &'a [Point]) -> Self {
         TaskBar::anchored(label, Hang::Points(anchor), TaskBarKind::Fixed)
     }
 
     /// A fixed bar at the canvas view's top edge, aligned `edge` in reading direction and inset by the regular pad.
-    pub(in crate) fn at_edge(label: impl Into<Label>, edge: Align) -> Self {
+    pub fn at_edge(label: impl Into<Label>, edge: Align) -> Self {
         TaskBar::anchored(label, Hang::Edge(edge), TaskBarKind::Fixed)
     }
 

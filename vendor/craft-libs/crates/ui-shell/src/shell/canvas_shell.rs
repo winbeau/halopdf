@@ -30,29 +30,29 @@ use crate::style::{SurfaceKind, SurroundLook};
 use egui::{CornerRadius, Rect, Response, Ui};
 
 /// The slot keys of the preset.
-pub(in crate) mod slots {
+pub mod slots {
     use crate::runtime::env::SlotKey;
 
     /// The title bar: the menu bar and window controls.
-    pub(in crate) const TITLE: SlotKey = "title";
+    pub const TITLE: SlotKey = "title";
     /// The options bar, below the title.
-    pub(in crate) const OPTIONS: SlotKey = "options";
+    pub const OPTIONS: SlotKey = "options";
     /// The status bar, the lowest bottom bar.
-    pub(in crate) const STATUS: SlotKey = "status";
+    pub const STATUS: SlotKey = "status";
 }
 
 /// What a [`CanvasPanel`] drew.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct CanvasPanelOutput {
+pub struct CanvasPanelOutput {
     /// The response of the document region.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The tab strip's rect, when it showed.
-    pub(in crate) tabs: Option<Rect>,
+    pub tabs: Option<Rect>,
     /// The document area.
-    pub(in crate) document: Rect,
+    pub document: Rect,
     /// The second press of a double click on the document pane's own surface, where no document control took it.
-    pub(in crate) empty_double: bool,
+    pub empty_double: bool,
 }
 
 impl Outcome for CanvasPanelOutput {
@@ -75,7 +75,7 @@ impl Outcome for CanvasPanelOutput {
 /// shell the panel shows everything.
 #[must_use = "show the panel with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct CanvasPanel<'a> {
+pub struct CanvasPanel<'a> {
     /// The document tab strip.
     #[prop(func = "FnMut(&mut Ui, &mut BodyCx<'_>)")]
     tabs: Option<RegionBody<'a>>,
@@ -86,7 +86,7 @@ pub(in crate) struct CanvasPanel<'a> {
 
 impl<'a> CanvasPanel<'a> {
     /// A panel with no tab strip.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         CanvasPanel { tabs: None, opening: false }
     }
 

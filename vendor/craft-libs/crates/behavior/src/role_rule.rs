@@ -8,13 +8,13 @@ use std::ops::RangeInclusive;
 #[non_exhaustive]
 pub struct GridFacts {
     /// The node knows its row index.
-    pub(in crate) row_index: bool,
+    pub row_index: bool,
     /// The node knows the number of rows.
-    pub(in crate) row_count: bool,
+    pub row_count: bool,
     /// The node knows its column index.
-    pub(in crate) column_index: bool,
+    pub column_index: bool,
     /// The node knows the number of columns.
-    pub(in crate) column_count: bool,
+    pub column_count: bool,
 }
 
 impl GridFacts {
@@ -59,19 +59,19 @@ pub struct RoleRule<'a> {
     /// The node's role.
     pub role: Role,
     /// The node has a name, a labelling node or is hidden on purpose.
-    pub(in crate) named: bool,
+    pub named: bool,
     /// The numeric range, when the node has one.
-    pub(in crate) range: Option<&'a RangeInclusive<f64>>,
+    pub range: Option<&'a RangeInclusive<f64>>,
     /// The node knows its place in a set.
-    pub(in crate) positioned: bool,
+    pub positioned: bool,
     /// The node has a heading level or tree depth.
-    pub(in crate) leveled: bool,
+    pub leveled: bool,
     /// The expanded state, `None` while the node has none.
-    pub(in crate) expanded: Option<bool>,
+    pub expanded: Option<bool>,
     /// The node controls another node.
-    pub(in crate) controls: bool,
+    pub controls: bool,
     /// The indexes and counts of a grid, table, row or cell node.
-    pub(in crate) grid: GridFacts,
+    pub grid: GridFacts,
 }
 
 impl<'a> RoleRule<'a> {

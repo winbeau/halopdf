@@ -22,7 +22,7 @@ use std::fmt;
 /// Which question a `StandardPrompt` asks.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum PromptKind {
+pub enum PromptKind {
     /// "Delete layer ‘Background’?" with Delete and Cancel. `names` are up to four display names; `count` the whole
     /// number.
     #[non_exhaustive]
@@ -66,7 +66,7 @@ pub(in crate) enum PromptKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub(in crate) enum PromptChoice {
+pub enum PromptChoice {
     /// The main action, and the default button unless `StandardPrompt::default_choice` names another: Delete, Open
     /// Anyway, Replace, Apply.
     Proceed,
@@ -90,23 +90,23 @@ impl PromptChoice {
 /// Cancel, and the `tag` the app gave the prompt, so a result says which question it answers (the document, the path,
 /// the layers).
 #[non_exhaustive]
-pub(in crate) struct PromptAnswer {
+pub struct PromptAnswer {
     /// The button the user pressed.
-    pub(in crate) choice: PromptChoice,
+    pub choice: PromptChoice,
     /// "Don't show again" was ticked and the choice is not Cancel: the app stores the choice and gives it next time
     /// without asking. A cancelled prompt is asked again.
-    pub(in crate) skip: bool,
+    pub skip: bool,
     tag: Option<Box<dyn Any + Send>>,
 }
 
 impl PromptAnswer {
     /// The tag, when the prompt had one of type `T`.
-    pub(in crate) fn tag<T: Any>(&self) -> Option<&T> {
+    pub fn tag<T: Any>(&self) -> Option<&T> {
         self.tag.as_deref()?.downcast_ref()
     }
 
     /// Takes the tag out when it is a `T`; a tag of another type stays.
-    pub(in crate) fn take_tag<T: Any>(&mut self) -> Option<T> {
+    pub fn take_tag<T: Any>(&mut self) -> Option<T> {
         match self.tag.take()?.downcast::<T>() {
             Ok(tag) => Some(*tag),
             Err(other) => {
@@ -126,16 +126,16 @@ impl fmt::Debug for PromptAnswer {
 /// What a standard prompt reports: its response, how it closed, the answer given and the "Don't show again" box.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct StandardPromptOutput {
+pub struct StandardPromptOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the prompt closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The answer given in this pass; `None` while the prompt stays open.
-    pub(in crate) answer: Option<PromptAnswer>,
+    pub answer: Option<PromptAnswer>,
     /// The "Don't show again" box is ticked. Storing it is the app's: it skips the prompt next time when the answer
     /// is not Cancel.
-    pub(in crate) skipped: bool,
+    pub skipped: bool,
 }
 
 impl Outcome for StandardPromptOutput {
@@ -157,7 +157,7 @@ impl Outcome for StandardPromptOutput {
 /// `show` is the pattern entry: the prompt keeps its open state and the box in memory. On the dialog host the
 /// prompt is a `StackDialog` that holds both itself.
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct StandardPrompt {
+pub struct StandardPrompt {
     id: DialogId,
     kind: PromptKind,
     skip_box: bool,
@@ -218,9 +218,13 @@ pub(in crate) struct StandardPrompt {
 type Content = (Label, Label, Vec<(PromptChoice, Reply)>);
 
 impl StandardPrompt {
+    /// The tag attached with the `tag` builder, when it is a `T`: tells which family's prompt is open.
+    pub fn tag_as<T: Any>(&self) -> Option<&T> {
+        self.tag.as_deref()?.downcast_ref()
+    }
 
     /// A prompt asking `kind`, with no tag and no "Don't show again" box.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new(kind: PromptKind) -> Self {
+    pub fn new(kind: PromptKind) -> Self {
         Self {
             id: dialog_id(("standard-prompt", std::mem::discriminant(&kind))),
             kind,
@@ -260,24 +264,39 @@ impl StandardPrompt {
     /// The answer a host-side `confirm` gives, as pressing that button would; the default choice until set. A choice
     /// the prompt has no enabled button for gives none. The button drawn as default stays where `default_choice` put
     /// it.
-    pub(in crate) fn set_choice(&mut self, choice: PromptChoice) {
+    pub fn set_choice(&mut self, choice: PromptChoice) {
         self.chosen = Some(choice);
     }
 
     /// The choice Escape and the close action answer, when the prompt has a button that takes it; `None` otherwise.
-    pub(in crate) fn escape_choice(&self) -> Option<PromptChoice> {
+    pub fn escape_choice(&self) -> Option<PromptChoice> {
         self.takes(self.escape).then_some(self.escape)
     }
 
+    /// The delete confirmation for `count` items; `names` are the first few display names.
+    pub fn confirm_delete(names: impl IntoIterator<Item = impl Into<String>>, count: usize) -> Self {
+        Self::new(PromptKind::ConfirmDelete { names: names.into_iter().map(Into::into).collect(), count })
+    }
+
+    /// The changed-on-disk question for the file `name`.
+    pub fn changed_on_disk(name: impl Into<String>) -> Self {
+        Self::new(PromptKind::ChangedOnDisk { name: name.into() })
+    }
+
     /// The replace-file question for `name`; `answered` is the name the save dialog answered, when it differs.
-    pub(in crate) fn replace_file(name: impl Into<String>, answered: Option<String>) -> Self {
+    pub fn replace_file(name: impl Into<String>, answered: Option<String>) -> Self {
         Self::new(PromptKind::ReplaceFile { name: name.into(), answered })
+    }
+
+    /// The layer-mask trash question.
+    pub fn trash_mask() -> Self {
+        Self::new(PromptKind::TrashMask)
     }
 
     /// A prompt with the app's own wording and buttons: rasterize a layer, or a GPU warning. Add the buttons with
     /// `button`; the choice of the pressed one is in the `PromptAnswer`. The title is the library's "Confirm" until
     /// `title` sets it.
-    pub(in crate) fn custom(message: impl Into<Label>) -> Self {
+    pub fn custom(message: impl Into<Label>) -> Self {
         Self::new(PromptKind::Custom).message(message)
     }
 
@@ -313,14 +332,14 @@ impl StandardPrompt {
 
     /// A collapsible section under the message; `label` names its header ("Details").
     #[must_use]
-    pub(in crate) fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
+    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
         self.details = Some((label.into(), text.into()));
         self
     }
 
     /// A line under the message in the colour of `tone`.
     #[must_use]
-    pub(in crate) fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
+    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
         self.tone = Some((tone, text.into()));
         self
     }
@@ -334,9 +353,14 @@ impl StandardPrompt {
 
     /// Adds the "Don't show again" box.
     #[must_use]
-    pub(in crate) fn dont_show_again(mut self) -> Self {
+    pub fn dont_show_again(mut self) -> Self {
         self.skip_box = true;
         self
+    }
+
+    /// The framework's damaged-file prompt for the file `name`: Open Anyway or Cancel.
+    pub fn damaged_file(name: impl Into<String>) -> Self {
+        Self::new(PromptKind::DamagedFile { name: name.into() })
     }
 
     /// The question this prompt asks.
@@ -455,7 +479,7 @@ impl StandardPrompt {
     }
 
     /// The answer of `choice`; every choice but Cancel reports the skip box when it is `ticked`.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn answer(&mut self, choice: PromptChoice, ticked: bool) -> PromptAnswer {
+    fn answer(&mut self, choice: PromptChoice, ticked: bool) -> PromptAnswer {
         PromptAnswer { choice, skip: choice != PromptChoice::Cancel && self.skip_box && ticked, tag: self.tag.take() }
     }
 

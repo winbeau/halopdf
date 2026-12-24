@@ -14,11 +14,11 @@ pub struct EditRun<V> {
     /// The draft is not a value of the codec.
     pub error: Option<NotAValue>,
     /// The last text a commit refused and the value it left in place.
-    pub(in crate) rejected: Option<(String, V)>,
+    pub rejected: Option<(String, V)>,
     /// An IME composition is under way in the part.
-    pub(in crate) composing: bool,
+    pub composing: bool,
     /// The gesture the run is, for the undo step it names.
-    pub(in crate) gesture: GestureId,
+    pub gesture: GestureId,
 }
 
 impl<V: Clone> EditRun<V> {

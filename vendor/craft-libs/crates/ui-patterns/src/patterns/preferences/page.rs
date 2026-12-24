@@ -33,7 +33,7 @@ use std::sync::Arc;
 /// How a [`PreferencesPage`] lays out the host's pages. Both keep the same search, rows, edits and Reset Section.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PreferencesLayout {
+pub enum PreferencesLayout {
     /// A page list beside the shown page, each row's control in a field named by the row: WordCraft's preferences.
     #[default]
     Paged,
@@ -58,7 +58,7 @@ pub(in crate) enum PreferencesLayout {
 ///
 /// [`PreferencesWindow`]: super::PreferencesWindow
 #[derive(Pattern, Props)]
-pub(in crate) struct PreferencesPage<'a> {
+pub struct PreferencesPage<'a> {
     state: Bind<'a, PreferencesState>,
     /// Lays the pages out as `layout` says.
     #[prop]
@@ -68,14 +68,14 @@ pub(in crate) struct PreferencesPage<'a> {
 /// What a [`PreferencesPage`] reports: its response, the colour the host should pick and the page shown.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PreferencesPageOutput {
+pub struct PreferencesPageOutput {
     /// The page's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// A colour row asked for the picker; the host answers through [`PreferencesModel::set_color`].
-    pub(in crate) pick_color: Option<ColorRequest>,
+    pub pick_color: Option<ColorRequest>,
     /// The id of the page shown, `None` when the search lists no page. With [`PreferencesLayout::Categories`], `None`
     /// while the categories or what a search found show.
-    pub(in crate) page: Option<String>,
+    pub page: Option<String>,
 }
 
 impl Outcome for PreferencesPageOutput {
@@ -109,7 +109,7 @@ struct PageRun {
 
 impl<'a> PreferencesPage<'a> {
     /// A page over the host's `state`, laid out as [`PreferencesLayout::Paged`].
-    pub(in crate) fn new(state: Bind<'a, PreferencesState>) -> Self {
+    pub fn new(state: Bind<'a, PreferencesState>) -> Self {
         PreferencesPage { state, layout: PreferencesLayout::default() }
     }
 

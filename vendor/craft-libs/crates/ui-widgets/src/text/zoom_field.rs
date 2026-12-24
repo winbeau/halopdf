@@ -41,7 +41,7 @@ pub struct ZoomField {
 /// What a zoom field's 100 % means.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ZoomScale {
+pub enum ZoomScale {
     /// One view unit is one device pixel (the default).
     #[default]
     Device,
@@ -78,7 +78,7 @@ impl ZoomField {
 
     /// What 100 % means: device pixels (the default) or document points.
     #[must_use]
-    pub(in crate) fn scale(mut self, scale: ZoomScale) -> Self {
+    pub fn scale(mut self, scale: ZoomScale) -> Self {
         self.scale = scale;
         self
     }
@@ -106,7 +106,7 @@ impl ZoomField {
 
     /// Tab applies what was typed and moves to the next control.
     #[must_use]
-    pub(in crate) fn tab_moves(mut self) -> Self {
+    pub fn tab_moves(mut self) -> Self {
         self.tab_moves = true;
         self
     }
@@ -177,7 +177,7 @@ impl ZoomField {
 #[non_exhaustive]
 pub struct ZoomFieldOutput {
     /// The field's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass.
     pub view: EditEvents<CanvasView>,
     /// The committed text held a second decimal separator, so the number before it applied, in the pass it
@@ -203,9 +203,9 @@ impl Outcome for ZoomFieldOutput {
 #[non_exhaustive]
 pub struct InvalidZoom {
     /// The least zoom the field takes.
-    pub(in crate) low: f64,
+    pub low: f64,
     /// The greatest zoom the field takes.
-    pub(in crate) high: f64,
+    pub high: f64,
 }
 
 impl InvalidZoom {

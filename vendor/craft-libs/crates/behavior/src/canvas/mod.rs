@@ -7,12 +7,9 @@ mod units;
 mod view;
 pub mod zoom;
 
- /*G33*/
- /*G33*/
-pub use units::RulerUnits; /*G34*/
-pub use units::Ticks; /*G34*/
-pub use view::CanvasView; /*G35*/
-pub use view::resize_cursor; /*G35*/
+pub use history::{ViewHistory, ViewPlace};
+pub use units::{RulerUnits, Ticks};
+pub use view::{CanvasView, resize_cursor};
 pub use zoom::ZoomLadder;
 
 /// A canvas body's mapping from canvas coordinates to its layer: `screen = canvas * scale + offset`.
@@ -32,7 +29,7 @@ impl CanvasTransform {
     }
 
     /// The position in the layer of a canvas point.
-    pub(in crate) fn to_layer(&self, canvas: Pos2) -> Pos2 {
+    pub fn to_layer(&self, canvas: Pos2) -> Pos2 {
         Pos2::new(canvas.x * self.scale + self.offset.x, canvas.y * self.scale + self.offset.y)
     }
 }

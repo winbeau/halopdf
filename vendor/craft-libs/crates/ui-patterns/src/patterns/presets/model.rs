@@ -4,15 +4,7 @@
 mod apply;
 mod library;
 
- /*G57*/
- /*G57*/
- /*G57*/
- /*G57*/
- /*G57*/
- /*G57*/
- /*G57*/
- /*G57*/
- /*G57*/
+pub use library::{GroupPath, PresetChange, PresetError, PresetGroup, PresetId, PresetItem, PresetKey, PresetLibrary, PresetNames};
 
 use crate::list::ThumbAspect;
 use crate::primitives::ContentPainterCx;
@@ -24,7 +16,7 @@ use std::sync::Arc;
 /// The shape of a grid cell's thumbnail.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub(in crate) enum CellShape {
+pub enum CellShape {
     /// As wide as high.
     #[default]
     Square,
@@ -39,6 +31,10 @@ pub(in crate) enum CellShape {
 }
 
 impl CellShape {
+    /// A thumbnail `wide` parts wide to `high` parts high.
+    pub const fn ratio(wide: u16, high: u16) -> Self {
+        CellShape::Ratio { wide, high }
+    }
 
     /// The thumbnail's aspect.
     pub fn aspect(self) -> ThumbAspect {
@@ -52,7 +48,7 @@ impl CellShape {
 /// How large the grid view's tiles are.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub(in crate) enum PresetTiles {
+pub enum PresetTiles {
     /// Thumbnails at the browser's zoom, with captions when the rows have them, under control-high group headers: a
     /// library panel.
     #[default]
@@ -65,33 +61,33 @@ pub(in crate) enum PresetTiles {
 /// What the thumbnail painter is told about the cell it paints.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub(in crate) struct ThumbInfo<'a, K> {
+pub struct ThumbInfo<'a, K> {
     /// The preset's key.
-    pub(in crate) key: &'a K,
+    pub key: &'a K,
     /// Whether the preset is the selected one.
-    pub(in crate) selected: bool,
+    pub selected: bool,
     /// Whether the pointer is over the cell.
-    pub(in crate) hovered: bool,
+    pub hovered: bool,
 }
 
 impl<'a, K> ThumbInfo<'a, K> {
     /// The facts about the cell of `key`.
-    pub(in crate) const fn new(key: &'a K, selected: bool, hovered: bool) -> Self {
+    pub const fn new(key: &'a K, selected: bool, hovered: bool) -> Self {
         ThumbInfo { key, selected, hovered }
     }
 }
 
 /// Paints a [`Preview`] band into its rect.
-pub(in crate) type PreviewPaint = Arc<dyn Fn(&ContentPainterCx, Rect) + Send + Sync>;
+pub type PreviewPaint = Arc<dyn Fn(&ContentPainterCx, Rect) + Send + Sync>;
 
 /// A second band of a list row, in list view only: the brush's stroke preview.
 #[derive(Clone)]
 #[non_exhaustive]
-pub(in crate) struct Preview {
+pub struct Preview {
     /// Width over height of the band.
-    pub(in crate) aspect: ThumbAspect,
+    pub aspect: ThumbAspect,
     /// Paints the band into the rect, clipped to it.
-    pub(in crate) paint: PreviewPaint,
+    pub paint: PreviewPaint,
 }
 
 impl fmt::Debug for Preview {
@@ -103,7 +99,7 @@ impl fmt::Debug for Preview {
 /// Whether a row is a group (or a folder inside one) or a preset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PresetKind {
+pub enum PresetKind {
     /// A group or folder: a header row with children.
     Group,
     /// A preset: a thumbnail cell or list row.
@@ -114,29 +110,29 @@ pub(in crate) enum PresetKind {
 /// canvas that takes drops matches the variant it wants.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct PresetRow<K> {
+pub struct PresetRow<K> {
     /// The key events name the row by.
-    pub(in crate) key: K,
+    pub key: K,
     /// The name, shown on a header and in a list row, and read by a screen reader.
-    pub(in crate) label: String,
+    pub label: String,
     /// The nesting level: 0 at the top. A row is inside the nearest row above it of lower depth.
-    pub(in crate) depth: usize,
+    pub depth: usize,
     /// Group or item.
-    pub(in crate) kind: PresetKind,
+    pub kind: PresetKind,
     /// The number shown at the trailing end of a header.
-    pub(in crate) count: Option<usize>,
+    pub count: Option<usize>,
     /// A short text under a grid thumbnail and as the detail line of a list row.
-    pub(in crate) caption: Option<String>,
+    pub caption: Option<String>,
     /// An icon shown instead of a thumbnail.
-    pub(in crate) icon: Option<IconId>,
+    pub icon: Option<IconId>,
     /// The stroke preview band of a list row.
-    pub(in crate) preview: Option<Preview>,
+    pub preview: Option<Preview>,
     /// Drawn faded.
-    pub(in crate) dimmed: bool,
+    pub dimmed: bool,
     /// A tooltip other than the label.
-    pub(in crate) tooltip: Option<String>,
+    pub tooltip: Option<String>,
     /// The name a screen reader reads, instead of the label (and caption): the label stays what a rename starts from.
-    pub(in crate) accessible_name: Option<String>,
+    pub accessible_name: Option<String>,
 }
 
 impl<K> PresetRow<K> {
@@ -157,7 +153,7 @@ impl<K> PresetRow<K> {
     }
 
     /// A group or folder at `depth`.
-    pub(in crate) fn group(key: K, label: impl Into<String>, depth: usize) -> Self {
+    pub fn group(key: K, label: impl Into<String>, depth: usize) -> Self {
         Self::new(key, label, depth, PresetKind::Group)
     }
 
@@ -196,7 +192,7 @@ impl<K> PresetRow<K> {
 
     /// Draws the row faded.
     #[must_use]
-    pub(in crate) fn dimmed(mut self, dimmed: bool) -> Self {
+    pub fn dimmed(mut self, dimmed: bool) -> Self {
         self.dimmed = dimmed;
         self
     }
@@ -210,24 +206,24 @@ impl<K> PresetRow<K> {
 
     /// Sets the name a screen reader reads, instead of the label.
     #[must_use]
-    pub(in crate) fn accessible_name(mut self, name: impl Into<String>) -> Self {
+    pub fn accessible_name(mut self, name: impl Into<String>) -> Self {
         self.accessible_name = Some(name.into());
         self
     }
 
     /// Whether the row is a group or folder.
-    pub(in crate) fn is_group(&self) -> bool {
+    pub fn is_group(&self) -> bool {
         self.kind == PresetKind::Group
     }
 }
 
 /// Whether any row has a caption, so that every grid cell makes room for one line.
-pub(in crate) fn has_captions<K>(rows: &[PresetRow<K>]) -> bool {
+pub fn has_captions<K>(rows: &[PresetRow<K>]) -> bool {
     rows.iter().any(|r| !r.is_group() && r.caption.is_some())
 }
 
 /// Whether a row's children are in the list after it: the rows below it that are deeper.
-pub(in crate) fn children_end<K>(rows: &[PresetRow<K>], at: usize) -> usize {
+pub fn children_end<K>(rows: &[PresetRow<K>], at: usize) -> usize {
     let depth = rows.get(at).map_or(0, |r| r.depth);
     rows.iter().skip(at + 1).position(|r| r.depth <= depth).map_or(rows.len(), |n| at + 1 + n)
 }
@@ -241,7 +237,7 @@ fn group_levels_below<K>(rows: &[PresetRow<K>], at: usize) -> usize {
 /// Whether the group at `dragged` may nest into the group at `target` when no group may sit deeper than `max_nest`
 /// (0 lets no group into another), counting the folders the dragged group carries. Nothing nests into itself or its
 /// own folders.
-pub(in crate) fn nest_allowed<K>(rows: &[PresetRow<K>], dragged: usize, target: usize, max_nest: usize) -> bool {
+pub fn nest_allowed<K>(rows: &[PresetRow<K>], dragged: usize, target: usize, max_nest: usize) -> bool {
     let (Some(from), Some(into)) = (rows.get(dragged), rows.get(target)) else {
         return false;
     };

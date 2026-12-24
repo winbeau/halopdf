@@ -5,12 +5,14 @@
 //! undo step stay the app's.
 
 use crate::runtime::commands::CommandSet as _;
+use crate::runtime::commands::{FirePhase, Fired};
+use craft_behavior::{DigitEntry, DigitKeys};
 
 /// The number keys of a canvas tool's opacity and second value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "toolOpacity")]
 #[non_exhaustive]
-pub(in crate) enum OpacityDigit {
+pub enum OpacityDigit {
     /// 1: the opacity at 10 %, or the second digit of an exact value.
     #[command(label = "Opacity 1", default = "1")]
     OpacityOne,
@@ -73,3 +75,40 @@ pub(in crate) enum OpacityDigit {
     SecondZero,
 }
 
+impl OpacityDigit {
+    /// The digit the command types and whether it is for the second value.
+    pub const fn digit(self) -> (u8, bool) {
+        match self {
+            OpacityDigit::OpacityOne => (1, false),
+            OpacityDigit::OpacityTwo => (2, false),
+            OpacityDigit::OpacityThree => (3, false),
+            OpacityDigit::OpacityFour => (4, false),
+            OpacityDigit::OpacityFive => (5, false),
+            OpacityDigit::OpacitySix => (6, false),
+            OpacityDigit::OpacitySeven => (7, false),
+            OpacityDigit::OpacityEight => (8, false),
+            OpacityDigit::OpacityNine => (9, false),
+            OpacityDigit::OpacityZero => (0, false),
+            OpacityDigit::SecondOne => (1, true),
+            OpacityDigit::SecondTwo => (2, true),
+            OpacityDigit::SecondThree => (3, true),
+            OpacityDigit::SecondFour => (4, true),
+            OpacityDigit::SecondFive => (5, true),
+            OpacityDigit::SecondSix => (6, true),
+            OpacityDigit::SecondSeven => (7, true),
+            OpacityDigit::SecondEight => (8, true),
+            OpacityDigit::SecondNine => (9, true),
+            OpacityDigit::SecondZero => (0, true),
+        }
+    }
+
+    /// What `fired` sets, through the pair state `keys`, at the key's own time (`Fired::time`): `None` for another
+    /// command, a release, or a held key's repeat, which types no second digit.
+    pub fn entry(keys: &mut DigitKeys, fired: &Fired) -> Option<DigitEntry> {
+        if fired.phase != FirePhase::Press {
+            return None;
+        }
+        let (digit, second) = OpacityDigit::from_ref(&fired.command)?.digit();
+        keys.press(digit, second, fired.time)
+    }
+}

@@ -16,32 +16,11 @@ use crate::runtime::env::Label;
 use craft_behavior::IconId;
 use craft_theme::variant::Tone;
 
-pub use grid::GridEvent; /*G95*/
-pub use grid::GridZoom; /*G95*/
- /*G95*/
-pub use grid::TileGrid; /*G95*/
- /*G95*/
- /*G95*/
- /*G96*/
- /*G96*/
- /*G96*/
-pub use layout::TailRow; /*G96*/
- /*G96*/
-pub use layout::TileGroup; /*G96*/
-pub(in crate) use layout::TileRow; /*G96*/
-pub(in crate) use layout::Tiling; /*G96*/
-pub(in crate) use layout::arrange; /*G96*/
- /*G96*/
-pub use slider::ThumbnailSlider; /*G97*/
- /*G97*/
-pub use slider::TileZoom; /*G97*/
-pub(in crate) use slider::ZoomStep; /*G97*/
-pub(in crate) use tile::StackLook; /*G98*/
-pub use tile::Tile; /*G98*/
-pub(in crate) use tile::TileActionPlace; /*G98*/
- /*G98*/
-pub(in crate) use tile::TilePartEvent; /*G98*/
- /*G98*/
+pub use grid::{GridEvent, GridZoom, RatingKeys, TileGrid, TileGridOutput, TileGridStyle};
+pub use layout::{Around, ArrangeSpacing, GridLayout, TailRow, TileArrangement, TileGroup, TileRow, Tiling, arrange, aspects_of};
+pub use slider::{ThumbnailSlider, ThumbnailSliderStyle, TileZoom, ZoomStep};
+pub use tile::{StackLook, Tile, TileActionPlace, TileOutput, TilePartEvent, TileStyle};
+pub use words::TileWords;
 
 /// Where a tile's caption goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -60,7 +39,7 @@ pub enum CaptionPlace {
 /// How a framed card (`TileGrid::card`) sets its name and detail.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum CardText {
+pub enum CardText {
     /// For cards of files (the start screen's recent documents): a strong name and the detail under it, both at the
     /// reading start.
     #[default]
@@ -87,7 +66,7 @@ impl CardText {
 /// A pick or reject flag.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum TileFlag {
+pub enum TileFlag {
     /// Picked.
     Picked,
     /// Rejected.
@@ -97,7 +76,7 @@ pub(in crate) enum TileFlag {
 /// What a corner badge shows.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) enum BadgeKind {
+pub enum BadgeKind {
     /// A glyph on a neutral pill.
     Glyph(IconId),
     /// A short text in the badge's tone ("Duplicate", "1/3").
@@ -107,7 +86,7 @@ pub(in crate) enum BadgeKind {
 /// A corner of the picture, logical: Start and End swap in a right-to-left interface.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum BadgeSlot {
+pub enum BadgeSlot {
     /// The reading start's top corner.
     StartTop,
     /// The reading end's top corner.
@@ -123,18 +102,18 @@ pub(in crate) enum BadgeSlot {
 #[non_exhaustive]
 pub struct TileBadge {
     /// The corner.
-    pub(in crate) slot: BadgeSlot,
+    pub slot: BadgeSlot,
     /// What the badge shows.
-    pub(in crate) kind: BadgeKind,
+    pub kind: BadgeKind,
     /// The tone of a text badge.
-    pub(in crate) tone: Tone,
+    pub tone: Tone,
     /// The tooltip, also a part of the tile's accessible name.
-    pub(in crate) tip: Option<Label>,
+    pub tip: Option<Label>,
 }
 
 impl TileBadge {
     /// A badge of `kind` in `slot`, in `tone`, with the tooltip `tip`.
-    pub(in crate) fn new(slot: BadgeSlot, kind: BadgeKind, tone: Tone, tip: Option<Label>) -> Self {
+    pub fn new(slot: BadgeSlot, kind: BadgeKind, tone: Tone, tip: Option<Label>) -> Self {
         TileBadge { slot, kind, tone, tip }
     }
 }
@@ -144,14 +123,14 @@ impl TileBadge {
 #[non_exhaustive]
 pub struct TileMark {
     /// The glyph.
-    pub(in crate) icon: IconId,
+    pub icon: IconId,
     /// Its tooltip, also a part of the tile's accessible name.
-    pub(in crate) tip: Label,
+    pub tip: Label,
 }
 
 impl TileMark {
     /// A mark showing `icon` with the tooltip `tip`.
-    pub(in crate) fn new(icon: IconId, tip: impl Into<Label>) -> Self {
+    pub fn new(icon: IconId, tip: impl Into<Label>) -> Self {
         TileMark { icon, tip: tip.into() }
     }
 }
@@ -159,7 +138,7 @@ impl TileMark {
 /// A tile's file status.
 #[derive(Clone, Debug, Default)]
 #[non_exhaustive]
-pub(in crate) enum TileStatus {
+pub enum TileStatus {
     /// Nothing to say.
     #[default]
     Normal,
@@ -175,7 +154,7 @@ pub(in crate) enum TileStatus {
 /// When the badge bar (rating, flag, colour dot) shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum BadgeVisibility {
+pub enum BadgeVisibility {
     /// While the pointer is over the tile, while it is selected, or when a rating, flag or label is set.
     #[default]
     Auto,

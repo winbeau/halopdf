@@ -17,13 +17,13 @@ use egui::{Response, Ui};
 /// What the navigate bar reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct NavigateBarOutput {
+pub struct NavigateBarOutput {
     /// The strip's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass from the Zoom and Angle fields, for a binding that does not write through.
-    pub(in crate) view: EditEvents<CanvasView>,
+    pub view: EditEvents<CanvasView>,
     /// The zoom field's refused entry of this pass, for the app's alert; `None` when the field took its input.
-    pub(in crate) invalid_zoom: Option<InvalidZoom>,
+    pub invalid_zoom: Option<InvalidZoom>,
 }
 
 impl Outcome for NavigateBarOutput {
@@ -59,19 +59,24 @@ enum Members<'a> {
 /// boxes write into the [`NavigationOptions`].
 #[must_use = "show the bar's children with `show`"]
 #[derive(crate::contract::Pattern)]
-pub(in crate) struct NavigateBar<'a> {
+pub struct NavigateBar<'a> {
     members: Members<'a>,
 }
 
 impl<'a> NavigateBar<'a> {
     /// The Zoom tool's options over `view`, the user's `options` and the tool's direction `out` (Zoom Out picked).
     /// `target` is the document the view shows, the one the canvas is given ([`Canvas::document`](crate::canvas::Canvas::document)).
-    pub(in crate) fn zoom(view: Bind<'a, CanvasView>, target: impl Into<ViewTarget>, options: &'a mut NavigationOptions, out: Bind<'a, bool>) -> Self {
+    pub fn zoom(view: Bind<'a, CanvasView>, target: impl Into<ViewTarget>, options: &'a mut NavigationOptions, out: Bind<'a, bool>) -> Self {
         NavigateBar { members: Members::Zoom { view, target: target.into(), options, out } }
     }
 
+    /// The Rotate View tool's options over `view`.
+    pub fn rotate_view(view: Bind<'a, CanvasView>) -> Self {
+        NavigateBar { members: Members::RotateView { view } }
+    }
+
     /// The Hand tool's options over the user's `options`.
-    pub(in crate) fn hand(options: &'a mut NavigationOptions) -> Self {
+    pub fn hand(options: &'a mut NavigationOptions) -> Self {
         NavigateBar { members: Members::Hand { options } }
     }
 

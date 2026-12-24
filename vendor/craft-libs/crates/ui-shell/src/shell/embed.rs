@@ -16,7 +16,7 @@ use egui::Context;
 /// What the app decides when the root window is asked to close.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum CloseDecision {
+pub enum CloseDecision {
     /// The window may close; the platform quit takes it from there.
     #[default]
     Close,
@@ -28,7 +28,7 @@ pub(in crate) enum CloseDecision {
 /// Installs the runtime on `ctx`, then `fonts`. Call it once, when the app is created (eframe's `CreationContext`).
 /// Returns the installed font stack; an error when the context has the runtime already or `spec` replaces one style
 /// key twice. An app that installs its fonts again later (a language change) calls [`UiFonts::install`] itself.
-pub(in crate) fn install(ctx: &Context, spec: InstallSpec, fonts: &UiFonts<'_>) -> Result<Stack, InstallError> {
+pub fn install(ctx: &Context, spec: InstallSpec, fonts: &UiFonts<'_>) -> Result<Stack, InstallError> {
     crate::install(ctx, spec)?;
     Ok(fonts.install(ctx))
 }
@@ -37,7 +37,7 @@ pub(in crate) fn install(ctx: &Context, spec: InstallSpec, fonts: &UiFonts<'_>) 
 /// frame (fired commands, announcements, the chrome toggle) and gives the coming passes the input `app` returns
 /// (the root env, the command states, the host's services). The app reads the output first, so the input it returns
 /// already reflects it.
-pub(in crate) fn before_input(ctx: &Context, app: impl FnOnce(FrameOutput) -> FrameInput) {
+pub fn before_input(ctx: &Context, app: impl FnOnce(FrameOutput) -> FrameInput) {
     let input = app(take_output(ctx));
     set_input(ctx, input);
 }
@@ -58,7 +58,7 @@ pub fn logic(ctx: &Context, close_requested: impl FnOnce() -> CloseDecision) {
 /// once the monitor is known. Native only: in the browser the page owns the canvas's size and there is no native
 /// window.
 #[cfg(not(target_arch = "wasm32"))]
-pub(in crate) fn before_ui(ctx: &Context, window: &impl raw_window_handle::HasWindowHandle) {
+pub fn before_ui(ctx: &Context, window: &impl raw_window_handle::HasWindowHandle) {
     #[cfg(windows)]
     windows::route_root(ctx, || craft_window::native::NativeWindow::of_handle(window));
     #[cfg(not(windows))]

@@ -6,40 +6,40 @@ use std::ops::Range;
 /// A selection end as AccessKit names it: a run node's key and a character index in the run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct NodeEnd {
-    pub(in crate) node: u64,
-    pub(in crate) character: usize,
+    pub node: u64,
+    pub character: usize,
 }
 
 /// A link inside a run: the characters it covers and where it leads.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RunLink {
-    pub(in crate) chars: Range<usize>,
-    pub(in crate) target: String,
+    pub chars: Range<usize>,
+    pub target: String,
 }
 
 /// One `TextRun` node.
 pub(crate) struct RunNode<'a> {
-    pub(in crate) id: Id,
-    pub(in crate) parent: Id,
-    pub(in crate) rect: Rect,
-    pub(in crate) text: &'a str,
-    pub(in crate) rtl: bool,
+    pub id: Id,
+    pub parent: Id,
+    pub rect: Rect,
+    pub text: &'a str,
+    pub rtl: bool,
     /// Each character's start offset from the run's left edge, and its advance.
-    pub(in crate) positions: &'a [f32],
-    pub(in crate) widths: &'a [f32],
+    pub positions: &'a [f32],
+    pub widths: &'a [f32],
     /// The links in the run, each written as a `Link` child of the run node.
-    pub(in crate) links: &'a [RunLink],
+    pub links: &'a [RunLink],
 }
 
 /// What a text component's own node says beyond the common facts.
 pub(crate) struct TextNode<'a> {
     /// The text; `None` for a node that exposes none (a masked field).
-    pub(in crate) value: Option<&'a str>,
-    pub(in crate) editable: bool,
+    pub value: Option<&'a str>,
+    pub editable: bool,
     /// The node is disabled.
-    pub(in crate) disabled: bool,
+    pub disabled: bool,
     /// The anchor and focus of the selection, `None` while the text has no runs.
-    pub(in crate) selection: Option<(Id, usize, Id, usize)>,
+    pub selection: Option<(Id, usize, Id, usize)>,
 }
 
 fn lengths(text: &str) -> Vec<u8> {

@@ -13,54 +13,17 @@ pub(crate) mod word_run;
 mod words;
 pub(crate) mod zoom_field;
 
-pub(in crate) use adorn::Adornment; /*G86*/
-pub(in crate) use adorn::Placed; /*G86*/
-pub(in crate) use adorn::place; /*G86*/
-pub(in crate) use adorn::reserve; /*G86*/
-pub(in crate) use alt_text::AltText; /*G87*/
- /*G87*/
- /*G87*/
- /*G87*/
- /*G88*/
- /*G88*/
- /*G88*/
- /*G88*/
- /*G88*/
- /*G88*/
- /*G89*/
-pub use hex::HexField; /*G89*/
-pub use linked::LinkMode; /*G90*/
- /*G90*/
- /*G90*/
- /*G90*/
- /*G90*/
-pub use linked::LinkedWords; /*G90*/
- /*G90*/
- /*G90*/
-pub use linked::link_toggle; /*G90*/
- /*G91*/
-pub use number::NumberField; /*G91*/
- /*G91*/
- /*G91*/
- /*G91*/
- /*G91*/
- /*G91*/
- /*G91*/
-pub use number::RangeAlert; /*G91*/
-pub use number::UnitPlacement; /*G91*/
- /*G92*/
-pub use selectable_text::SelectableText; /*G92*/
+pub use adorn::{Adornment, Placed, place, reserve};
+pub use alt_text::{AltText, AltTextField, AltTextFieldStyle, AltTextWords};
+pub use chips::{ChipCodec, ChipField, ChipFieldOutput, ChipFieldStyle, ChipWords, PartialChips};
+pub use hex::{HexCodec, HexField};
+pub use linked::{LinkMode, LinkedFields, LinkedFieldsStyle, LinkedLayout, LinkedOutput, LinkedWords, follow_equal, follow_ratio, link_toggle};
+pub use number::{NamedOr, NumberField, NumberName, NumberOutput, NumberPick, NumberStepper, NumberStyle, NumberValue, RangeAlert, UnitPlacement};
+pub use selectable_text::{SelectableStyle, SelectableText};
 pub use text_field::TextField;
-pub(in crate) use word_run::RunWord; /*G93*/
-pub(in crate) use word_run::WordRun; /*G93*/
- /*G93*/
- /*G93*/
-pub(in crate) use word_run::WordState; /*G93*/
+pub use word_run::{RunWord, WordRun, WordRunOutput, WordRunStyle, WordState};
 pub use words::TextWords;
-pub use zoom_field::InvalidZoom; /*G94*/
-pub use zoom_field::ZoomField; /*G94*/
- /*G94*/
-pub(in crate) use zoom_field::ZoomScale; /*G94*/
+pub use zoom_field::{InvalidZoom, ZoomField, ZoomFieldOutput, ZoomScale};
 
 use crate::contract::{Bind, EditResponse};
 use crate::primitives::TextKey;
@@ -116,7 +79,7 @@ impl FieldStyle {
     /// The style of a field with no field length to widen it past its shortest width (`size.length.short`): a field
     /// that keeps that width whatever it shows.
     #[must_use]
-    pub(in crate) fn shortest(mut self) -> FieldStyle {
+    pub fn shortest(mut self) -> FieldStyle {
         self.metrics = self.metrics.ideal_width(self.metrics.min_size.x);
         self
     }
@@ -125,7 +88,7 @@ impl FieldStyle {
     /// font box at the small field length, as wide as a word processor's whichever family it shows. A row that lacks
     /// room still narrows it to `size.length.short`.
     #[must_use]
-    pub(in crate) fn held_at(mut self, width: f32) -> FieldStyle {
+    pub fn held_at(mut self, width: f32) -> FieldStyle {
         let width = if width.is_finite() { width.max(self.metrics.min_size.x) } else { self.metrics.min_size.x };
         self.metrics = self.metrics.ideal_width(width);
         self

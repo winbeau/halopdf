@@ -6,27 +6,16 @@ pub(crate) mod column_group;
 mod label;
 mod slot;
 
-pub use arrange::Placed; /*G44*/
-pub(in crate) use arrange::arrange; /*G44*/
-pub use body::BodyLayout; /*G45*/
-pub use body::CellAlign; /*G45*/
-pub use body::GridFit; /*G45*/
-pub use body::RowAlign; /*G45*/
-pub use body::ShrinkOrder; /*G45*/
-pub use body::ShrinkUnit; /*G45*/
-pub(in crate) use body::empty_cell; /*G45*/
-pub(in crate) use body::levelled_unit; /*G45*/
-pub(in crate) use body::plan_levels; /*G45*/
-pub use body::shrink_widths; /*G45*/
-pub(in crate) use column_group::ColumnGroup;
+pub use arrange::{Placed, arrange};
+pub use body::{BodyLayout, CellAlign, GridFit, RowAlign, ShrinkOrder, ShrinkUnit, empty_cell, levelled_unit, plan_levels, shrink_widths};
+pub use column_group::ColumnGroup;
 #[doc(hidden)]
 pub use column_group::ambient_width;
 #[doc(hidden)]
 pub use column_group::report_beyond;
 pub(crate) use column_group::{Columns, GLYPHS, LABELS, Reached, ambient_room};
-pub(in crate) use label::control_baseline; /*G46*/
-pub(in crate) use label::place_label; /*G46*/
- /*G46*/
+pub use label::{control_baseline, place_label, record_control_baseline};
+pub use slot::measure_slot;
 
 pub(crate) use crate::runtime::env::Shrink;
 

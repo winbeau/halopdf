@@ -17,27 +17,22 @@ mod sizes;
 mod validate;
 mod write;
 
-pub(in crate) use parse::parse;
+pub use parse::parse;
 
 /// Reads an app's size overrides: [`AppSizes::parse`](crate::AppSizes::parse).
-pub(in crate) fn parse_app_sizes(bytes: &[u8]) -> Result<crate::AppSizes, FormatErrors> {
+pub fn parse_app_sizes(bytes: &[u8]) -> Result<crate::AppSizes, FormatErrors> {
     app_sizes::parse(bytes)
 }
-pub(in crate) use app_sizes::write_app_sizes;
- /*G18*/
- /*G18*/
- /*G18*/
-pub(in crate) use sizes::parse_sizes; /*G18*/
- /*G18*/
- /*G18*/
-pub(in crate) use write::write;
+pub use app_sizes::write_app_sizes;
+pub use sizes::{SIZES_SCHEMA, SIZES_SCHEMA_VERSION, SizeSetFile, parse_sizes, sizes_to_file, write_sizes};
+pub use write::write;
 
 /// The `schema` value of a theme file.
-pub(in crate) const SCHEMA: &str = "craft-design-theme";
+pub const SCHEMA: &str = "craft-design-theme";
 /// The theme file format this crate reads and writes.
-pub(in crate) const SCHEMA_VERSION: u64 = 1;
+pub const SCHEMA_VERSION: u64 = 1;
 /// Larger theme files are refused without being parsed.
-pub(in crate) const MAX_THEME_BYTES: usize = 256 * 1024;
+pub const MAX_THEME_BYTES: usize = 256 * 1024;
 
 /// The expected form of a length, in [`ErrorKind::BadValue`].
 const LENGTH: &str = "a length: a number of 0 or more, or \"full\"";
@@ -56,22 +51,22 @@ const EDGE: &str = "\"flat\" or {\"bevel\": {\"width\": n}} with n above 0";
 
 /// A parsed theme file: the theme and the JSON it came from, so that [`fn@write`] keeps unknown keys.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct ThemeFile {
+pub struct ThemeFile {
     /// The theme. [`fn@write`] refuses one that [`ThemeDef::validate`] rejects.
-    pub(in crate) theme: ThemeDef,
+    pub theme: ThemeDef,
     raw: Map<String, Value>,
 }
 
 /// A theme file for `theme`, as if it had been parsed from the file [`fn@write`] produces. Fails
 /// when [`ThemeDef::validate`] does.
-pub(in crate) fn to_file(theme: &ThemeDef) -> Result<ThemeFile, FormatErrors> {
+pub fn to_file(theme: &ThemeDef) -> Result<ThemeFile, FormatErrors> {
     theme.validate()?;
     Ok(ThemeFile { theme: theme.clone(), raw: Map::new() })
 }
 
 /// What is wrong at one place in a file.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) enum ErrorKind {
+pub enum ErrorKind {
     /// The file is over [`MAX_THEME_BYTES`].
     TooLarge {
         /// Its size.
@@ -151,23 +146,23 @@ pub(in crate) enum ErrorKind {
 
 /// One problem in a file, with its JSON path.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct FormatError {
+pub struct FormatError {
     /// The JSON path: object keys from the top. Empty for the whole file.
-    pub(in crate) path: Vec<String>,
+    pub path: Vec<String>,
     /// What is wrong.
-    pub(in crate) kind: ErrorKind,
+    pub kind: ErrorKind,
 }
 
 impl FormatError {
     /// The path as displayed: dot-separated, a segment containing a dot quoted
     /// (`dark."surface.panel"`).
-    pub(in crate) fn path_string(&self) -> String {
+    pub fn path_string(&self) -> String {
         let segments: Vec<String> = self.path.iter().map(|s| if s.contains('.') || s.is_empty() { format!("\"{s}\"") } else { s.clone() }).collect();
         segments.join(".")
     }
 
     /// What is wrong, as a sentence fragment.
-    pub(in crate) fn message(&self) -> String {
+    pub fn message(&self) -> String {
         match &self.kind {
             ErrorKind::TooLarge { len } => format!("file is {len} bytes; the limit is {MAX_THEME_BYTES}"),
             ErrorKind::Json(e) => format!("not JSON: {e}"),
@@ -207,7 +202,25 @@ impl std::error::Error for FormatError {}
 /// Every problem found in a file. File-level errors (too large, not JSON, wrong schema) come
 /// alone; field errors are all reported together.
 #[derive(Clone, Debug, PartialEq)]
-pub struct FormatErrors(pub(in crate) Vec<FormatError>);
+pub struct FormatErrors(pub Vec<FormatError>);
+
+impl FormatErrors {
+    /// The error that stopped parsing before any field was read, if any: the reason the file was not read at all.
+    pub fn file_level(&self) -> Option<&ErrorKind> {
+        let stops = |k: &ErrorKind| {
+            matches!(
+                k,
+                ErrorKind::TooLarge { .. }
+                    | ErrorKind::Json(_)
+                    | ErrorKind::NotObject
+                    | ErrorKind::OtherSchema { .. }
+                    | ErrorKind::TooNew { .. }
+                    | ErrorKind::BadSchemaVersion
+            )
+        };
+        self.0.iter().map(|e| &e.kind).find(|k| stops(k))
+    }
+}
 
 impl fmt::Display for FormatErrors {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

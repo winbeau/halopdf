@@ -15,26 +15,26 @@ use egui::{Context, Id, Pos2, Rect, Ui, Vec2, ViewportId};
 /// What a viewport mount asks for.
 pub(crate) struct ViewportOpen<'a> {
     /// The container's id.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// The window title.
-    pub(in crate) title: &'a str,
+    pub title: &'a str,
     /// The size to open with when nothing is saved.
-    pub(in crate) size: Option<Vec2>,
+    pub size: Option<Vec2>,
     /// Whether the caller keeps the window at `size` once it opened: a placed window or one sized by its content does;
     /// a resizable window's size is the user's.
-    pub(in crate) follows_size: bool,
+    pub follows_size: bool,
     /// The key the placement is saved under.
-    pub(in crate) save: Option<&'a str>,
+    pub save: Option<&'a str>,
     /// How the window opens.
-    pub(in crate) spec: &'a WindowSpec,
+    pub spec: &'a WindowSpec,
     /// The smallest and largest inner size, from the container's overlay.
-    pub(in crate) limits: (Option<Vec2>, Option<Vec2>),
+    pub limits: (Option<Vec2>, Option<Vec2>),
     /// The outer position in desktop points when nothing is saved, from the container's overlay.
-    pub(in crate) position: Option<Pos2>,
+    pub position: Option<Pos2>,
     /// Whether the user can resize the window, from the container's overlay.
-    pub(in crate) resizable: bool,
+    pub resizable: bool,
     /// Whether the app moves the window from its move band, from the container's overlay (`Overlay::moved_by_app`).
-    pub(in crate) moved_by_app: bool,
+    pub moved_by_app: bool,
 }
 
 /// Opens the OS viewport of a mount and runs `body` once for each pass it gets: with the saved placement, the OS
@@ -138,12 +138,12 @@ pub(crate) fn show_viewport(ctx: &Context, open: &ViewportOpen<'_>, mut body: im
 /// What a layer shown in a popup window asks for ([`show_popup`]).
 pub(crate) struct PopupOpen<'a> {
     /// The layer's id; the popup's viewport derives from it.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// How the window opens: a [`WindowSpec::popup`].
-    pub(in crate) spec: &'a WindowSpec,
+    pub spec: &'a WindowSpec,
     /// The window's place in desktop points (outer top-left corner and inner size) when the layer's size is known
     /// before its pass; otherwise the caller places it after the pass ([`place_popup`]).
-    pub(in crate) rect: Option<Rect>,
+    pub rect: Option<Rect>,
 }
 
 /// Opens the popup window of a layer opened in the running viewport (its opener) and runs `body` in its pass. The

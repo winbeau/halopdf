@@ -17,8 +17,12 @@ use craft_ui::contract::MemoProps;
 use crate::driver::Gate;
 use crate::model::{Builtin, Item};
 
+/// The view commands Photoshop runs while a dialog is open: Zoom In, Zoom Out, Fit on Screen and
+/// 100 %. An app whose ids differ passes its own list.
+pub const NAVIGATION_COMMANDS: [&str; 4] = ["view.zoomIn", "view.zoomOut", "view.fitOnScreen", "view.actualPixels"];
+
 /// Whether a command may run while a pending operation (an uncommitted crop) is open.
-pub(in crate) type PendingRule = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
+pub type PendingRule = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
 /// What runs from the menus, per command, while the window is modal. Built once by the app and
 /// changed when a workspace or pending operation starts or ends.
@@ -35,21 +39,21 @@ pub(in crate) type PendingRule = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 /// ```
 #[derive(Clone, Default, MemoProps)]
 #[non_exhaustive]
-pub(in crate) struct ModalRules {
+pub struct ModalRules {
     /// Commands that still run while [`Gate::modal`] is set (a dialog or prompt is open), by
     /// command id. Empty: none of the app's commands do, as with the gate alone.
-    pub(in crate) in_dialogs: Vec<String>,
+    pub in_dialogs: Vec<String>,
     /// A full-window workspace (Camera Raw, Liquify, Select and Mask) has the window: no app
     /// command runs from the menus, [`Self::in_dialogs`] included. The built-in items still do.
-    pub(in crate) workspace: bool,
+    pub workspace: bool,
     /// A pending operation is open (an uncommitted crop): only the commands this returns true for
     /// run. `None`: no pending operation.
     #[memo_props(covered_by = "revision", reason = "the caller moves the revision with every rule change")]
-    pub(in crate) pending: Option<PendingRule>,
+    pub pending: Option<PendingRule>,
     /// The caller's count of rule changes. A rule holds a closure and cannot be compared, so the
     /// caller says when the rules changed; the menu skips the resync, and the runtime's command gate keeps its answers,
     /// while it stays the same.
-    pub(in crate) revision: u64,
+    pub revision: u64,
 }
 
 // `NativeMenu` keeps the rules in its shared dispatch state, which the platform's menu handler
@@ -58,6 +62,32 @@ const _: () = {
     const fn send_sync<T: Send + Sync>() {}
     send_sync::<ModalRules>()
 };
+
+impl ModalRules {
+    /// The commands that run while a dialog is open: [`NAVIGATION_COMMANDS`] for an app with those ids.
+    pub fn in_dialogs<S: Into<String>>(mut self, ids: impl IntoIterator<Item = S>) -> Self {
+        self.in_dialogs = ids.into_iter().map(Into::into).collect();
+        self
+    }
+
+    /// Sets [`Self::workspace`].
+    pub fn workspace(mut self, open: bool) -> Self {
+        self.workspace = open;
+        self
+    }
+
+    /// Sets [`Self::revision`].
+    pub fn with_revision(mut self, revision: u64) -> Self {
+        self.revision = revision;
+        self
+    }
+
+    /// Sets [`Self::pending`].
+    pub fn pending(mut self, rule: Option<PendingRule>) -> Self {
+        self.pending = rule;
+        self
+    }
+}
 
 impl fmt::Debug for ModalRules {
     // new: `PendingRule` is a closure; print whether one is set.
@@ -79,7 +109,7 @@ impl Gate {
     /// runs. A text field having the keys stops nothing, as with [`Gate::allows`].
     ///
     /// With `ModalRules::default()` this is [`Gate::allows_command`].
-    pub(in crate) fn allows_under(&self, rules: &ModalRules, command: &CommandRef) -> bool {
+    pub fn allows_under(&self, rules: &ModalRules, command: &CommandRef) -> bool {
         if Builtin::of(command).is_some() {
             return true;
         }
@@ -90,7 +120,7 @@ impl Gate {
     }
 
     /// [`Gate::allows_under`] for an item.
-    pub(in crate) fn allows_item_under(&self, rules: &ModalRules, item: &Item) -> bool {
+    pub fn allows_item_under(&self, rules: &ModalRules, item: &Item) -> bool {
         self.allows_under(rules, &item.command)
     }
 }

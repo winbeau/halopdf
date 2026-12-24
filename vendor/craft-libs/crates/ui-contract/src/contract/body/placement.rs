@@ -11,8 +11,8 @@ use serde::{Deserialize, Serialize};
 /// Where a container on a layer sits and how large the user made it.
 #[derive(Clone, Default, Serialize, Deserialize, PartialEq)]
 pub(crate) struct Placement {
-    pub(in crate) pos: Option<[f32; 2]>,
-    pub(in crate) size: Option<[f32; 2]>,
+    pub pos: Option<[f32; 2]>,
+    pub size: Option<[f32; 2]>,
 }
 
 impl Placement {

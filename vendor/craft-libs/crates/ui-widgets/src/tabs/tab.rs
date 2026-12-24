@@ -30,7 +30,7 @@ pub(crate) mod stories;
 /// The role of a tab in its strip.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum TabRole {
+pub enum TabRole {
     /// An ordinary tab.
     #[default]
     Standard,
@@ -51,9 +51,9 @@ pub enum TabPartEvent {
 #[non_exhaustive]
 pub struct TabOutput {
     /// The tab's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// What the tab's parts reported this pass.
-    pub(in crate) event: Option<TabPartEvent>,
+    pub event: Option<TabPartEvent>,
 }
 
 impl Outcome for TabOutput {

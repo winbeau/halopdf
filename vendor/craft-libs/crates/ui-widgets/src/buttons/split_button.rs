@@ -57,13 +57,13 @@ pub struct SplitButtonStyle {
 #[non_exhaustive]
 pub struct SplitOutput<T> {
     /// The main part's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// Whether the arrow part was clicked this pass, which opens the menu and is no click of the main part.
-    pub(in crate) arrow_clicked: bool,
+    pub arrow_clicked: bool,
     /// The entry the user picked.
-    pub(in crate) chosen: Option<T>,
+    pub chosen: Option<T>,
     /// The pointer's stay over the main part: hovered, entered, left and clicked under the pointer.
-    pub(in crate) hover: Hover,
+    pub hover: Hover,
 }
 
 impl<T: Value> Outcome for SplitOutput<T> {
@@ -83,7 +83,7 @@ impl<T: Value> Outcome for SplitOutput<T> {
 
 /// What a split button's arrow opens.
 #[non_exhaustive]
-pub(in crate) enum SplitMenu<'a, T> {
+pub enum SplitMenu<'a, T> {
     /// A menu of rows, one per entry.
     Entries(&'a [Entry<T>]),
     /// A menu whose content the caller draws.
@@ -91,7 +91,7 @@ pub(in crate) enum SplitMenu<'a, T> {
 }
 
 /// The caller's drawing of a split button's menu.
-pub(in crate) type MenuBody<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
+pub type MenuBody<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
 
 /// A button whose end opens a menu. A press on the arrow part opens the menu below the button; a press on the main
 /// part runs the action and never opens it. The button is one Tab stop: Space and Enter run the action, Alt+Down and
@@ -118,7 +118,7 @@ pub struct SplitButton<'a, T: Value + 'static> {
 
 impl<'a, T: Value + 'static> SplitButton<'a, T> {
     /// A split button showing `label` whose arrow opens `entries`.
-    pub(in crate) fn new(label: impl Into<Label>, entries: &'a [Entry<T>]) -> Self {
+    pub fn new(label: impl Into<Label>, entries: &'a [Entry<T>]) -> Self {
         SplitButton::with_menu(SplitMenu::Entries(entries)).label(label)
     }
 

@@ -2,10 +2,12 @@
 //! choice, an app's own choice and the app's defaults combine, and resolution of the result
 //! against what the OS reports.
 
+use super::app_sizes::AppSizes;
+use super::builtins;
 use super::ramp::Mode;
-use super::resolve::Resolved;
+use super::resolve::{Resolved, resolve_sized};
 use super::theme::{Appearance, Contrast, Size, TextSize, ThemeDef, Variants};
-use crate::ThemeId;
+use crate::{AppId, ThemeId};
 
 /// Light, dark, or whatever the OS reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -79,11 +81,11 @@ impl MotionChoice {
 
 /// A theme for each mode. Either slot may hold [`crate::APP_DEFAULT`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub(in crate) struct ThemePair {
+pub struct ThemePair {
     /// The theme used in light mode.
-    pub(in crate) light: ThemeId,
+    pub light: ThemeId,
     /// The theme used in dark mode.
-    pub(in crate) dark: ThemeId,
+    pub dark: ThemeId,
 }
 
 impl ThemePair {
@@ -93,7 +95,7 @@ impl ThemePair {
     }
 
     /// The slot for `mode`.
-    pub(in crate) fn slot(&self, mode: Mode) -> &ThemeId {
+    pub fn slot(&self, mode: Mode) -> &ThemeId {
         match mode {
             Mode::Light => &self.light,
             Mode::Dark => &self.dark,
@@ -125,22 +127,163 @@ pub enum ComponentSet {
 
 /// What the user picked, every field concrete (after defaults are filled in).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
-pub(in crate) struct Selection {
+pub struct Selection {
     /// The theme for each mode.
-    pub(in crate) theme: ThemePair,
+    pub theme: ThemePair,
     /// Light, dark or the OS's mode.
-    pub(in crate) mode: ModeChoice,
+    pub mode: ModeChoice,
     /// Standard, high or the OS's contrast.
-    pub(in crate) contrast: ContrastChoice,
+    pub contrast: ContrastChoice,
     /// Full, reduced or the OS's motion.
-    pub(in crate) motion: MotionChoice,
+    pub motion: MotionChoice,
     /// The size set.
-    pub(in crate) size: Size,
+    pub size: Size,
     /// The text size.
-    pub(in crate) text_size: TextSize,
+    pub text_size: TextSize,
     /// The component set: the app's own, never the suite's.
     #[serde(default)]
-    pub(in crate) set: ComponentSet,
+    pub set: ComponentSet,
+}
+
+/// The suite's choice as `selection.json` holds it. Each field is set once a user picks it in
+/// some app; until then every app shows its own default for that field.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct SuiteChoice {
+    /// The theme chosen for light mode.
+    pub theme_light: Option<ThemeId>,
+    /// The theme chosen for dark mode.
+    pub theme_dark: Option<ThemeId>,
+    /// The chosen mode.
+    pub mode: Option<ModeChoice>,
+    /// The chosen contrast.
+    pub contrast: Option<ContrastChoice>,
+    /// The chosen motion.
+    pub motion: Option<MotionChoice>,
+    /// The chosen size set.
+    pub size: Option<Size>,
+    /// The chosen text size.
+    pub text_size: Option<TextSize>,
+}
+
+impl SuiteChoice {
+    /// Nothing chosen yet.
+    pub fn is_empty(&self) -> bool {
+        *self == SuiteChoice::default()
+    }
+
+    /// What an app that follows the suite shows: the chosen fields, else the app's defaults,
+    /// contrast [`ContrastChoice::System`], motion [`MotionChoice::System`] and text size [`TextSize::Small`].
+    pub fn with_defaults(&self, defaults: &AppDefaults) -> Selection {
+        let slot = |chosen: &Option<ThemeId>, default: &ThemeId| chosen.clone().unwrap_or_else(|| default.clone());
+        Selection {
+            theme: ThemePair { light: slot(&self.theme_light, &defaults.theme.light), dark: slot(&self.theme_dark, &defaults.theme.dark) },
+            mode: self.mode.unwrap_or(defaults.mode),
+            contrast: self.contrast.unwrap_or_default(),
+            motion: self.motion.unwrap_or_default(),
+            size: self.size.unwrap_or(defaults.size),
+            text_size: self.text_size.unwrap_or_default(),
+            set: defaults.set,
+        }
+    }
+
+    /// Chooses `theme` for both modes if it has both variants, else for its own mode only.
+    pub fn pick_theme(&mut self, theme: &ThemeDef) {
+        let id = Some(theme.id.clone());
+        match theme.variants {
+            Variants::Both => (self.theme_light, self.theme_dark) = (id.clone(), id),
+            Variants::LightOnly => self.theme_light = id,
+            Variants::DarkOnly => self.theme_dark = id,
+        }
+    }
+}
+
+impl From<Selection> for SuiteChoice {
+    fn from(s: Selection) -> Self {
+        SuiteChoice {
+            theme_light: Some(s.theme.light),
+            theme_dark: Some(s.theme.dark),
+            mode: Some(s.mode),
+            contrast: Some(s.contrast),
+            motion: Some(s.motion),
+            size: Some(s.size),
+            text_size: Some(s.text_size),
+        }
+    }
+}
+
+/// What an app shows for every field the suite hasn't chosen.
+///
+/// Each app states its own, normally [`crate::SUITE_DEFAULT`] in both slots with the mode and
+/// size that suit it (the creative apps Dark and Compact; productivity apps may ship Light).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AppDefaults {
+    /// The theme for each mode.
+    pub theme: ThemePair,
+    /// The mode the app starts in when nothing is chosen.
+    pub mode: ModeChoice,
+    /// The size set the app starts in when nothing is chosen.
+    pub size: Size,
+    /// The app's own sizes: base overrides and component pins, applied to whichever size set is
+    /// chosen.
+    pub sizes: AppSizes,
+    /// The component set the app shows when the user hasn't chosen one for it.
+    pub set: ComponentSet,
+}
+
+/// An app's own choice, kept in the app's preferences: "Use a different theme / mode / size in
+/// this app". Fields left `None` follow the suite. A stored choice without `mode` reads as `None`.
+///
+/// No `Default`: an app states what a fresh install and a legacy preference file each become, so
+/// a `#[serde(default)]` can't silently move existing users to the suite.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub struct AppChoice {
+    /// The app's own theme for each mode.
+    pub theme: Option<ThemePair>,
+    /// The app's own mode.
+    pub mode: Option<ModeChoice>,
+    /// The app's own size set.
+    pub size: Option<Size>,
+    /// The app's own component set. No user-visible choice sets it yet.
+    #[serde(default)]
+    pub set: Option<ComponentSet>,
+}
+
+impl AppChoice {
+    /// A choice of theme, mode and size; the component set follows the app's default.
+    pub const fn new(theme: Option<ThemePair>, mode: Option<ModeChoice>, size: Option<Size>) -> Self {
+        Self { theme, mode, size, set: None }
+    }
+
+    /// This choice with the app's own mode.
+    pub fn with_mode(mut self, mode: ModeChoice) -> Self {
+        self.mode = Some(mode);
+        self
+    }
+
+    /// This choice with the app's own size.
+    pub fn with_size(mut self, size: Size) -> Self {
+        self.size = Some(size);
+        self
+    }
+
+    /// This choice with the app's own component set.
+    pub fn with_set(mut self, set: ComponentSet) -> Self {
+        self.set = Some(set);
+        self
+    }
+
+    /// `suite` with this app's theme, mode, size and component set where set.
+    pub fn apply(&self, suite: &Selection) -> Selection {
+        Selection {
+            theme: self.theme.clone().unwrap_or_else(|| suite.theme.clone()),
+            mode: self.mode.unwrap_or(suite.mode),
+            size: self.size.unwrap_or(suite.size),
+            set: self.set.unwrap_or(suite.set),
+            ..suite.clone()
+        }
+    }
 }
 
 /// What the OS reports; `None` where it gives no answer.
@@ -156,22 +299,22 @@ pub struct SystemAppearance {
 
 /// What an app paints for a selection.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct Shown {
+pub struct Shown {
     /// The theme resolved: the selection's, the app's default or [`crate::SUITE_DEFAULT`].
-    pub(in crate) theme: ThemeId,
+    pub theme: ThemeId,
     /// The appearance it was resolved for, "System" replaced by the OS's answer or the
     /// fallbacks. `mode` is the mode asked for; [`Resolved::variant_used`] is the one shown.
-    pub(in crate) appearance: Appearance,
+    pub appearance: Appearance,
     /// The resolved tokens and what was used to resolve them.
-    pub(in crate) resolved: Resolved,
+    pub resolved: Resolved,
     /// Why the result differs from what the selection asked for, in the order the steps found
     /// them: mode, theme, variant.
-    pub(in crate) notices: Vec<Fallback>,
+    pub notices: Vec<Fallback>,
 }
 
 /// One way the result differs from the selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(in crate) enum Fallback {
+pub enum Fallback {
     /// No theme has this id (deleted, or from another machine). Reported for each id tried.
     UnknownTheme(ThemeId),
     /// The theme has only this variant and the other mode was asked for.
@@ -180,3 +323,59 @@ pub(in crate) enum Fallback {
     SystemSilent,
 }
 
+/// Resolves `sel` for this app. Pure.
+///
+/// `System` mode takes `system.mode`, else `fallback_mode`; `System` contrast takes
+/// `system.contrast`, else standard; `System` motion takes `system.reduced_motion`, else full motion. The
+/// theme is the pair's slot for the mode; [`crate::APP_DEFAULT`] means the slot of
+/// `defaults.theme`. An id `lookup` doesn't know falls back to that slot, then to the built-in
+/// [`crate::SUITE_DEFAULT`]. `app` selects the theme's per-app overrides.
+pub fn resolve_selection(
+    sel: &Selection,
+    system: SystemAppearance,
+    fallback_mode: Mode,
+    defaults: &AppDefaults,
+    app: Option<&AppId>,
+    lookup: &mut dyn FnMut(&ThemeId) -> Option<ThemeDef>,
+) -> Shown {
+    let mut notices = Vec::new();
+    let mode = match sel.mode {
+        ModeChoice::Light => Mode::Light,
+        ModeChoice::Dark => Mode::Dark,
+        ModeChoice::System => system.mode.unwrap_or_else(|| {
+            notices.push(Fallback::SystemSilent);
+            fallback_mode
+        }),
+    };
+    let contrast = match sel.contrast {
+        ContrastChoice::Standard => Contrast::Standard,
+        ContrastChoice::High => Contrast::High,
+        ContrastChoice::System => system.contrast.unwrap_or_default(),
+    };
+    let appearance =
+        Appearance { mode, contrast, size: sel.size, text_size: sel.text_size, reduced_motion: sel.motion.reduced(system.reduced_motion) };
+
+    let wanted = sel.theme.slot(mode);
+    let default = defaults.theme.slot(mode);
+    let mut candidates = vec![wanted];
+    if default != wanted {
+        candidates.push(default);
+    }
+    let mut found = None;
+    for id in candidates.into_iter().filter(|id| !id.is_app_default()) {
+        match lookup(id) {
+            Some(def) => {
+                found = Some(def);
+                break;
+            }
+            None => notices.push(Fallback::UnknownTheme(id.clone())),
+        }
+    }
+    let theme = found.unwrap_or_else(|| builtins::suite_default().clone());
+
+    let resolved = resolve_sized(&theme, appearance, app, &defaults.sizes);
+    if resolved.variant_used != mode {
+        notices.push(Fallback::OnlyVariant(resolved.variant_used));
+    }
+    Shown { theme: theme.id, appearance, resolved, notices }
+}

@@ -347,7 +347,7 @@ fn runs_of(story: &Story, probe: &Probe, plan: Plan) -> Runs {
 /// The `values` case over one story of the type `probe` describes: each way of the story's drive runs in its own
 /// fixture. `Ok` names the runs in order (a drag is followed by `"drag with Escape"`); `Err` gives the failures, or
 /// says that no run changed the value.
-pub(in crate) fn values_case(probe: &Probe, story: &Story) -> Result<Vec<&'static str>, String> {
+pub fn values_case(probe: &Probe, story: &Story) -> Result<Vec<&'static str>, String> {
     let (_, plan) = settled(story, probe);
     let runs = runs_of(story, probe, plan);
     if !runs.failures.is_empty() {

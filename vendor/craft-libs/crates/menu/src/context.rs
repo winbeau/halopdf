@@ -25,7 +25,7 @@ use crate::model::{Builtin, Item, ItemKind, Node};
 /// A [`Node::Item`] is a command row, a [`Node::Separator`] a divider and a [`Node::Submenu`] a submenu row;
 /// AppKit's own items ([`Node::Standard`]) are left out. The chord of a row without a binding is the item's own
 /// shortcut, written for the shell's operating system.
-pub(in crate) fn rows(ui: &mut Ui, nodes: &[Node]) {
+pub fn rows(ui: &mut Ui, nodes: &[Node]) {
     let rows = Rows::new(Target::of_shell(Env::of(ui).view().shell()));
     let labels = rows.level_labels(nodes, rows.platform(ui));
     rows.show(ui, nodes, &labels);

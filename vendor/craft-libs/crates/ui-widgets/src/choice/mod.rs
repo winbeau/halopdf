@@ -1,7 +1,7 @@
 //! `Checkbox`, `Switch`, `RadioGroup`, `Segmented` and `Rating`.
 
-pub(in crate) mod check;
-pub(in crate) mod radio;
+pub mod check;
+pub mod radio;
 pub(crate) mod rating;
 pub(crate) mod segmented;
 pub(crate) mod switch;
@@ -10,34 +10,15 @@ mod words;
 pub(crate) mod swatch;
 pub(crate) mod swatch_table;
 
-pub use check::Checkbox; /*G17*/
- /*G17*/
- /*G18*/
-pub use radio::Radio; /*G18*/
-pub use radio::RadioGroup; /*G18*/
- /*G18*/
- /*G18*/
-pub(in crate) use rating::Rating; /*G19*/
- /*G19*/
-pub use segmented::Segmented; /*G20*/
- /*G20*/
-pub(in crate) use switch::Switch; /*G21*/
- /*G21*/
+pub use check::{Checkbox, CheckboxStyle};
+pub use radio::{GroupStyle, Radio, RadioGroup, RadioKind, RadioStyle};
+pub use rating::{Rating, RatingStyle};
+pub use segmented::{Segmented, SegmentedStyle};
+pub use switch::{Switch, SwitchStyle};
 pub use words::ChoiceWords;
 
-pub use swatch::Swatch; /*G22*/
- /*G22*/
- /*G22*/
- /*G22*/
-pub(in crate) use swatch::SwatchMetrics; /*G22*/
- /*G22*/
-pub(in crate) use swatch::SwatchShape; /*G22*/
- /*G22*/
-pub(in crate) use swatch_table::SwatchArrangement; /*G23*/
- /*G23*/
-pub(in crate) use swatch_table::SwatchTable; /*G23*/
- /*G23*/
- /*G23*/
+pub use swatch::{Swatch, SwatchFace, SwatchFill, SwatchImage, SwatchMetrics, SwatchOutput, SwatchShape, SwatchStyle};
+pub use swatch_table::{SwatchArrangement, SwatchRows, SwatchTable, SwatchTableOutput, SwatchTableStyle};
 
 /// The well of a check box, radio button or switch track with `radius` corners: the sunken surface, so a bevelled theme
 /// draws its bevel, filled with the off fill or the on accent. A flat theme draws the outline as its edge, in the failure

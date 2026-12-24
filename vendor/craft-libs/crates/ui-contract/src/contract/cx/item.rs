@@ -30,25 +30,25 @@ pub struct ItemOpener {
 #[non_exhaustive]
 pub struct ItemCx<'a, 'r, K> {
     /// The item's key.
-    pub(in crate) key: &'a K,
+    pub key: &'a K,
     /// The item's position in the source.
     pub at: usize,
     /// The item's rect.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// Selection, lead, open and renaming state of the row.
     pub row: crate::contract::RowState,
     /// The nesting depth, 0 for a root.
-    pub(in crate) depth: usize,
+    pub depth: usize,
     /// The item's place in the set.
-    pub(in crate) set: crate::runtime::access::SetPosition,
+    pub set: crate::runtime::access::SetPosition,
     /// The row's zero-based index in the collection.
-    pub(in crate) row_index: usize,
+    pub row_index: usize,
     /// The number of rows in the collection.
-    pub(in crate) row_count: usize,
+    pub row_count: usize,
     /// The number of columns the rows show, 0 without columns.
-    pub(in crate) column_count: usize,
+    pub column_count: usize,
     /// What the inherited context holds that component code may read.
-    pub(in crate) env: EnvView<'a>,
+    pub env: EnvView<'a>,
     /// Base id of the item's stage: `sub(item_id, "item")`.
     pub(crate) id: Id,
     pub(crate) memory: &'a mut MemoryStage,
@@ -81,7 +81,7 @@ impl<'r, K> ItemCx<'_, 'r, K> {
     }
 
     /// Rich tooltip content for the item; it may borrow app data.
-    pub(in crate) fn tip(&mut self, tip: impl FnOnce(&mut Ui) + 'r) {
+    pub fn tip(&mut self, tip: impl FnOnce(&mut Ui) + 'r) {
         self.tip = Some(Box::new(tip));
     }
 

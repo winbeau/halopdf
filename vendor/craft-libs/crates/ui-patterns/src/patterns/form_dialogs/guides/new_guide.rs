@@ -3,15 +3,16 @@
 use super::layout::{GuideLength, GuideUnits};
 use crate::runtime::requests::HostAnswer;
 
-use super::{FormDialog, GUIDE_LIMIT, GuideDialogWords, HostRequests, NEW_GUIDE_COLOR_KEY, apply_color_answers, color_row};
+use super::{FormDialog, GUIDE_LIMIT, GuideDialogWords, HostRequests, NEW_GUIDE_COLOR_KEY, apply_color_answers, color_json, color_row, read_color};
 use crate::canvas_data::{Guide, GuideColor, GuideKey};
 
 use crate::choice::Segmented;
 use crate::contract::{Bind, Entry, NoValue, Outcome, SaveKey, Show as _, ShowContainer as _};
 
-use crate::dialog::StackDialog;
+use crate::dialog::{DialogId, DialogResult, DialogStack, FieldRefusal, StackDialog, dialog_id};
 use crate::runtime::memory::{saved_value, set_saved_value};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::form::{Field, FieldGroup};
 
@@ -32,18 +33,18 @@ use egui::{Response, Ui};
 /// The values of New Guide.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct NewGuideValues {
+pub struct NewGuideValues {
     /// The axis the guide runs along: `Axis::X` for a horizontal guide.
-    pub(in crate) along: Axis,
+    pub along: Axis,
     /// The position in document pixels.
-    pub(in crate) position_px: f64,
+    pub position_px: f64,
     /// The guide's colour.
-    pub(in crate) color: GuideColor,
+    pub color: GuideColor,
 }
 
 impl NewGuideValues {
     /// A guide running `along` at `position_px` in `color`.
-    pub(in crate) fn new(along: Axis, position_px: f64, color: GuideColor) -> Self {
+    pub fn new(along: Axis, position_px: f64, color: GuideColor) -> Self {
         NewGuideValues { along, position_px, color }
     }
 
@@ -63,18 +64,18 @@ impl Default for NewGuideValues {
 /// What New Guide reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct NewGuideOutput {
+pub struct NewGuideOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The guide, the pass the dialog closed as OK: the edited guide with the new values, or a new guide with the
     /// pattern's key.
-    pub(in crate) result: Option<Guide>,
+    pub result: Option<Guide>,
     /// What the dialog asks of the host in this pass (the Custom colour).
-    pub(in crate) requests: HostRequests,
+    pub requests: HostRequests,
     /// OK takes the values: `false` while the Position text does not parse, which disables OK.
-    pub(in crate) ok_enabled: bool,
+    pub ok_enabled: bool,
 }
 
 impl Outcome for NewGuideOutput {
@@ -100,7 +101,7 @@ impl Outcome for NewGuideOutput {
 /// - Values: the `values` binding holds them; the app keeps the last guide's for the next open.
 #[must_use = "show the dialog with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct NewGuideDialog<'a> {
+pub struct NewGuideDialog<'a> {
     units: GuideUnits,
     values: Bind<'a, NewGuideValues>,
     edit: Option<(Guide, Rgba)>,
@@ -148,7 +149,7 @@ impl<'a> NewGuideDialog<'a> {
 
     /// Edit Selected Guides for `guide`, which is drawn in `preference` when it has no colour of its own: the
     /// `values` start as [`NewGuideValues::of_guide`].
-    pub(in crate) fn edit(units: GuideUnits, guide: Guide, preference: Rgba, values: Bind<'a, NewGuideValues>) -> Self {
+    pub fn edit(units: GuideUnits, guide: Guide, preference: Rgba, values: Bind<'a, NewGuideValues>) -> Self {
         NewGuideDialog { edit: Some((guide, preference)), ..NewGuideDialog::new(units, values) }
     }
 
@@ -287,3 +288,164 @@ fn position_row(ui: &mut Ui, words: &GuideDialogWords, numbers: &Units, units: &
         .unwrap_or(true)
 }
 
+/// Builds the dialog over the host-owned values of a [`HostedNewGuideDialog`] for one pass.
+type Build = dyn for<'b> Fn(Bind<'b, NewGuideValues>) -> NewGuideDialog<'b> + Send;
+
+/// A hosted New Guide: the `DialogHost` owns the values, and `build` makes the dialog over them each pass.
+///
+/// ```ignore
+/// host.open(HostedNewGuideDialog::new(NewGuideValues::default(), move |values| NewGuideDialog::new(units, values).key(key)));
+/// ```
+pub struct HostedNewGuideDialog {
+    id: DialogId,
+    values: NewGuideValues,
+    build: Box<Build>,
+    requests: HostRequests,
+    /// Whether the dialog is open: bound to the dialog's `opened` prop, so the host's dialog closes with it.
+    open: bool,
+    /// The app's message shown above the fields, set with [`set_error`](Self::set_error); it replaces the one
+    /// `build` gives while set.
+    error: Option<Label>,
+    /// Whether the remembered values were recalled into `values`: once, before the first show, OK or set reads them.
+    recalled: bool,
+    /// Whether the last pass's OK took the values: `false` while the Position text did not parse.
+    ok_enabled: bool,
+}
+
+impl HostedNewGuideDialog {
+    /// A dialog opening with `values`; `build` makes it over the values (`NewGuideDialog::new` or `edit`).
+    pub fn new(values: NewGuideValues, build: impl for<'b> Fn(Bind<'b, NewGuideValues>) -> NewGuideDialog<'b> + Send + 'static) -> Self {
+        HostedNewGuideDialog {
+            id: dialog_id("guides.newGuide"),
+            values,
+            build: Box::new(build),
+            requests: HostRequests::new(),
+            open: true,
+            error: None,
+            recalled: false,
+            ok_enabled: true,
+        }
+    }
+
+    /// Replaces the opening values with the remembered ones, once, as the dialog's first pass would: automation may
+    /// set or confirm before any pass.
+    fn recall(&mut self, ctx: &egui::Context) {
+        if std::mem::replace(&mut self.recalled, true) {
+            return;
+        }
+        let memory = (self.build)(Bind::bound(&mut self.values)).memory_key().cloned();
+        if let Some(remembered) = memory.and_then(|key| recall(ctx, &key)) {
+            self.values = remembered;
+        }
+    }
+
+    /// The values the dialog shows.
+    pub fn values(&self) -> &NewGuideValues {
+        &self.values
+    }
+
+    /// Shows `error` above the fields from the next pass on: the app's message when it refused the position, such as
+    /// Edit Selected Guides' check of each pass. `None` shows the one `build` gives, if any.
+    pub fn set_error(&mut self, error: Option<Label>) {
+        self.error = error;
+    }
+
+    /// What the dialog asked of the host and the host's answers: take the colour request, answer it.
+    pub fn requests(&mut self) -> &mut HostRequests {
+        &mut self.requests
+    }
+}
+
+impl StackDialog for HostedNewGuideDialog {
+    type Result = Guide;
+
+    /// Answers the guide OK makes, and stores a new guide's values under its `remember` key as OK does. None while OK is
+    /// disabled: the Position text the last pass showed does not parse, so the last good position is not the answer.
+    fn confirm(&mut self, ctx: &egui::Context) -> Option<Self::Result> {
+        if !self.ok_enabled {
+            return None;
+        }
+        self.recall(ctx);
+        let (memory, edit, key) = {
+            let dialog = (self.build)(Bind::bound(&mut self.values));
+            (dialog.memory_key().cloned(), dialog.edit.clone(), dialog.key)
+        };
+        if let Some(memory) = &memory {
+            store(ctx, memory, &self.values);
+        }
+        Some(guide_of(&self.values, edit.as_ref(), key))
+    }
+
+    /// `orientation` (`horizontal` or `vertical`), `position` in the ruler unit as the Position field shows it, and
+    /// `color` in the `Srgba` form.
+    fn json_fields(&self) -> Option<Value> {
+        let units = (self.build)(Bind::given(self.values)).units;
+        let orientation = if self.values.along == Axis::Y { "vertical" } else { "horizontal" };
+        Some(json!({
+            "orientation": orientation,
+            "position": ruler_position(&units, &self.values),
+            "color": color_json(self.values.color),
+        }))
+    }
+
+    /// Sets a field as its row does: `position` is in the ruler unit and held to the guide limit; `color` picks the
+    /// named colour it matches, else Custom.
+    fn set_json_field(&mut self, ctx: &egui::Context, field: &str, value: Value) -> Result<(), String> {
+        self.recall(ctx);
+        let units = (self.build)(Bind::bound(&mut self.values)).units;
+        let rejects = || FieldRefusal::Rejects(&value).message(field);
+        let values = &mut self.values;
+        match field {
+            "orientation" => {
+                values.along = match value.as_str() {
+                    Some("horizontal") => Axis::X,
+                    Some("vertical") => Axis::Y,
+                    _ => return Err(rejects()),
+                }
+            }
+            "position" => {
+                let typed = value.as_f64().ok_or_else(rejects)?;
+                if !set_ruler_position(&units, values, typed) {
+                    return Err(rejects());
+                }
+                // The set position replaces the text the field held.
+                self.ok_enabled = true;
+            }
+            "color" => values.color = read_color(&value).ok_or_else(rejects)?,
+            _ => return Err(FieldRefusal::Unknown.message(field)),
+        }
+        Ok(())
+    }
+
+    fn id(&self) -> DialogId {
+        self.id
+    }
+
+    fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<Guide>> {
+        self.recall(ui.ctx());
+        let mut dialog = (self.build)(Bind::bound(&mut self.values)).answers(self.requests.take_answers()).opened(Bind::bound(&mut self.open));
+        dialog.recalled = true;
+        if self.error.is_some() {
+            dialog.error = self.error.clone();
+        }
+        let shown = dialog.show(ui);
+        self.requests.extend(shown.requests);
+        self.ok_enabled = shown.ok_enabled;
+        match (shown.result, shown.closed) {
+            (Some(guide), _) => Some(DialogResult::Ok(guide)),
+            (None, Some(_)) => {
+                self.requests.cancel();
+                Some(DialogResult::Cancel)
+            }
+            (None, None) => None,
+        }
+    }
+
+    fn key(&self) -> Option<&str> {
+        Some("guides.newGuide")
+    }
+
+    fn cancelled(&mut self, _: &egui::Context) {
+        self.requests.cancel();
+    }
+}

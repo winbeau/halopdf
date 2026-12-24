@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// Whether the pointer at `now`, having come from `from`, heads for `submenu`: it lies inside the triangle from
 /// `from` to the submenu's edge nearer to it.
 #[doc(hidden)]
-pub(in crate) fn heads_toward(from: Pos2, now: Pos2, submenu: Rect) -> bool {
+pub fn heads_toward(from: Pos2, now: Pos2, submenu: Rect) -> bool {
     let near = if from.x <= submenu.center().x { submenu.min.x } else { submenu.max.x };
     let (a, b) = (pos2(near, submenu.min.y), pos2(near, submenu.max.y));
     let side = |p: Pos2, q: Pos2, r: Pos2| (p.x - r.x) * (q.y - r.y) - (q.x - r.x) * (p.y - r.y);

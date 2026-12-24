@@ -21,22 +21,22 @@ pub(crate) const MAX_SIDE: u16 = 2048;
 /// A cursor image in straight (not premultiplied) RGBA, row by row, its hotspot on the centre pixel.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct CursorBitmap {
+pub struct CursorBitmap {
     /// Straight RGBA, row by row.
-    pub(in crate) rgba: Arc<[u8]>,
+    pub rgba: Arc<[u8]>,
     /// Width and height in pixels; odd, so the hotspot lies on the centre pixel at every scale.
-    pub(in crate) size: [u16; 2],
+    pub size: [u16; 2],
     /// The hotspot in pixels from the top left.
-    pub(in crate) hotspot: [u16; 2],
+    pub hotspot: [u16; 2],
 }
 
 /// How the running viewport's window takes a cursor image.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ImageTarget {
     /// Image pixels per point.
-    pub(in crate) scale: f32,
+    pub scale: f32,
     /// The largest side in pixels; a pointer that needs more is painted.
-    pub(in crate) max_side: u16,
+    pub max_side: u16,
 }
 
 /// Where a cursor's footprint may show: a layer and a clip in screen space. A brush tip outline is a mark on its
@@ -45,9 +45,9 @@ pub(crate) struct ImageTarget {
 #[non_exhaustive]
 pub struct CursorRegion {
     /// The layer the requester paints on.
-    pub(in crate) layer: LayerKey,
+    pub layer: LayerKey,
     /// The part of the screen the footprint may cover.
-    pub(in crate) clip: Rect,
+    pub clip: Rect,
 }
 
 impl CursorRegion {
@@ -139,7 +139,7 @@ fn over_os_resize_area(ctx: &Context, viewport: ViewportId) -> bool {
 }
 
 /// The cursor the last pass of the running viewport settled on; `None` is the default arrow.
-pub(in crate) fn current(ctx: &Context) -> Option<Cursor> {
+pub fn current(ctx: &Context) -> Option<Cursor> {
     PerViewport::<State>::with(ctx, pass::current_viewport(ctx), |state| state.record.clone())
 }
 

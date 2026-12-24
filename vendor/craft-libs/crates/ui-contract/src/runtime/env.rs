@@ -5,24 +5,11 @@ mod label;
 mod shell;
 mod units;
 
-pub use label::Label; /*G53*/
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub use label::Message; /*G53*/
-pub use label::Word; /*G53*/
+pub use label::{Label, Message, Word};
 #[doc(hidden)]
 pub use shell::ShellEntry;
-pub use shell::BodyMode; /*G54*/
-pub use shell::PageBandRoom; /*G54*/
-pub use shell::RevealEdge; /*G54*/
-pub use shell::ShellCx; /*G54*/
-pub use shell::ShellRegions; /*G54*/
-pub use shell::SlotKey; /*G54*/
-pub use shell::WindowKey; /*G54*/
-pub use units::ColumnSize; /*G55*/
-pub use units::LengthUnits; /*G55*/
-pub use units::PointSize; /*G55*/
-pub use units::UnitKind; /*G55*/
-pub use units::UnitWords; /*G55*/
-pub use units::Units; /*G55*/
+pub use shell::{BodyMode, PageBandRoom, RevealEdge, ShellCx, ShellRegions, SlotKey, WindowKey};
+pub use units::{ColumnSize, LengthUnits, PointSize, UnitKind, UnitWords, Units};
 
 use crate::runtime::commands::CommandChain;
 use crate::runtime::egui::memory::{self, FastMap};
@@ -34,13 +21,7 @@ use craft_behavior::{CanvasTransform, MotionMode};
 use craft_host::target::{Os, ShellInfo};
 use craft_host::{Host, Jobs};
 pub use craft_i18n::Direction;
-pub(in crate) use craft_i18n::AgeStyle; /*G56*/
-pub use craft_i18n::Count; /*G56*/
-pub use craft_i18n::Counted; /*G56*/
-pub use craft_i18n::WordRows; /*G56*/
-pub use craft_i18n::WordSet; /*G56*/
-pub use craft_i18n::WordTemplate; /*G56*/
-pub use craft_i18n::Words; /*G56*/
+pub use craft_i18n::{AgeStyle, Count, Counted, WordRows, WordSet, WordTemplate, Words};
 use craft_i18n::{CalendarDate, DateFormat, Format};
 use craft_theme::ControlSize;
 pub use craft_ui_macros::EnvValue;
@@ -60,33 +41,17 @@ pub(crate) mod tokens;
 mod values;
 mod view;
 
-pub use app_values::AppValues; /*G57*/
-pub use app_values::EnvValue; /*G57*/
-pub use app_values::StyleValue; /*G57*/
+pub use app_values::{AppValues, EnvValue, StyleValue};
 pub use craft_platform::appearance::SystemReader;
 use host_words::{host_dates, host_format, host_words};
-pub use overrides::Overrides; /*G58*/
-pub use overrides::ThemeScope; /*G58*/
-pub(in crate) use overrides::WheelScope; /*G58*/
- /*G58*/
-pub use overrides::in_room; /*G58*/
-pub use overrides::with_env; /*G58*/
- /*G59*/
-pub(in crate) use root::RootEnv; /*G59*/
- /*G60*/
-pub(in crate) use system::system_appearance; /*G60*/
-pub(in crate) use system::system_text_scale; /*G60*/
+pub use overrides::{Overrides, ThemeScope, WheelScope, WordsOverride, in_room, with_env};
+pub use root::{ResolvedRoot, RootEnv};
+pub use system::{SystemState, system_appearance, system_text_scale};
 pub(crate) use tokens::TokenInputs;
+#[cfg(feature = "testing")]
+pub(crate) use tokens::root_token_resolves;
 use tokens::tokens_for;
-pub(in crate) use values::AltCodePages; /*G61*/
-pub(in crate) use values::ArenaId; /*G61*/
-pub use values::ColumnAlign; /*G61*/
-pub use values::InBar; /*G61*/
-pub use values::MotionPolicy; /*G61*/
-pub use values::PaneEdge; /*G61*/
-pub use values::RowPressed; /*G61*/
-pub(in crate) use values::Scale; /*G61*/
-pub(in crate) use values::WheelSpeed; /*G61*/
+pub use values::{AltCodePages, ArenaId, ColumnAlign, InBar, MotionPolicy, PaneEdge, RowPressed, Scale, WheelSpeed};
 pub use view::EnvView;
 
 /// The inherited context of a `Ui`: one `Arc` clone per read.
@@ -106,8 +71,8 @@ impl Deref for Env {
 /// A container's footer that its body places (`FooterPlace::Body`): the container and the size the footer measured.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct FooterSlotOf {
-    pub(in crate) owner: Id,
-    pub(in crate) size: egui::Vec2,
+    pub owner: Id,
+    pub size: egui::Vec2,
 }
 
 /// The flow facts of the body around a memoized view that its content is laid out by: whether that body is a
@@ -147,28 +112,28 @@ pub struct Scoped {
     /// Ambient control size; the root default is `Md`.
     pub size: ControlSize,
     /// How the icon-only buttons of the scope show their glyph; the root default and a layer's is `Control`.
-    pub(in crate) glyphs: GlyphRole,
+    pub glyphs: GlyphRole,
     /// AND of every scope and gate above.
-    pub(in crate) enabled: bool,
+    pub enabled: bool,
     /// OR of every scope above.
-    pub(in crate) read_only: bool,
+    pub read_only: bool,
     /// How wheel takers inside take the wheel (`WheelScope`). A layer opened from inside starts plain.
-    pub(in crate) wheel: WheelScope,
+    pub wheel: WheelScope,
     /// The flow direction: layout order, arrow keys and roving. A container whose axis keeps its order
     /// (`Props::ltr_axis`) sets it to left to right for what is inside.
     pub direction: Direction,
     /// The paragraph direction of text: the interface's, which a container that keeps its axis order leaves alone.
     /// The bidi order inside a label follows its script.
-    pub(in crate) text_direction: Direction,
+    pub text_direction: Direction,
     /// False inside the body of a component with an `Auto` id.
-    pub(in crate) ids_stable: bool,
+    pub ids_stable: bool,
     /// The innermost arena: components shown under it join it.
-    pub(in crate) arena: Option<ArenaId>,
+    pub arena: Option<ArenaId>,
     /// The roving group of the innermost body with `ContainerProps.roving`: components shown under it put
     /// their stops in it instead of the scope's Tab order.
     pub(crate) roving: Option<Id>,
     /// From `ContainerProps.transform`.
-    pub(in crate) transform: Option<CanvasTransform>,
+    pub transform: Option<CanvasTransform>,
     /// The `Grid` or spread `Row` body whose cursor places the children in flow.
     pub(crate) grid: Option<Id>,
     /// The `Grid` body of `grid` sets its cells at the top of their row (`CellAlign::Top`), not in its middle.
@@ -296,7 +261,7 @@ pub struct Inherited {
     pub(crate) tab_toggles_chrome: bool,
     /// `RootEnv::canvas_pattern`: the canvas surround shows the theme's pattern.
     #[doc(hidden)]
-    pub(in crate) canvas_pattern: bool,
+    pub canvas_pattern: bool,
     /// The line height per point of text of the leading face of the interface stack, as the frame began: control
     /// heights depend on it, so the key covers it.
     #[doc(hidden)]
@@ -611,7 +576,7 @@ impl EnvCapture {
 
 impl Env {
     /// The word set `L` in the scope's language.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub fn words<L: WordSet + Send + Sync + 'static>(&self) -> Arc<L> {
+    pub fn words<L: WordSet + Send + Sync + 'static>(&self) -> Arc<L> {
         self.words.set::<L>()
     }
 
@@ -775,6 +740,13 @@ impl Env {
         let viewport = pass::current_viewport(ctx);
         let found = PerViewport::<ViewportEnvs>::with(ctx, viewport, |envs| envs.root.clone());
         found.unwrap_or_else(|| Env::from_root(ctx, &RootEnv::fallback(ctx), None, scale::pixels_per_point(ctx)))
+    }
+
+    /// How far from a handle, point or edge a press still takes it, in screen points: the theme's `size.hit.target` as
+    /// the running viewport's root env has it. `ToolContext::reach` reads the same
+    /// value; code with no tool context (a menu capture hit-testing a canvas point) reads it here.
+    pub fn root_hit_reach(ctx: &Context) -> f32 {
+        Self::of_root(ctx).hit_reach()
     }
 
     /// The `Host` of the running viewport's root env.

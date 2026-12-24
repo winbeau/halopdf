@@ -34,7 +34,7 @@ pub struct Tokens {
 
 impl Tokens {
     /// The value of one colour token.
-    pub(in crate) fn color(&self, token: ColorToken) -> Rgba {
+    pub fn color(&self, token: ColorToken) -> Rgba {
         self.color.get(token)
     }
 }

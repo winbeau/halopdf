@@ -432,6 +432,6 @@ fn inked(text: &str, ink: Option<StyleColor>) -> TextRun<'_> {
 
 /// The colon of the scope's language that follows a caption's name.
 #[doc(hidden)]
-pub(in crate) fn colon_of(words: &CommonWords) -> String {
+pub fn colon_of(words: &CommonWords) -> String {
     words.caption.fill(&[("caption", "")])
 }

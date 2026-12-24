@@ -10,21 +10,9 @@ mod words;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub(in crate) use center::NoticeCenter; /*G24*/
- /*G24*/
-pub(in crate) use center::NoticeEnd; /*G24*/
-pub(in crate) use center::PostedNotice; /*G24*/
+pub use center::{NoticeCenter, NoticeCenterOutput, NoticeEnd, PostedNotice};
 pub(crate) use notice::tone_icon;
-pub use notice::Notice; /*G25*/
-pub(in crate) use notice::NoticeAction; /*G25*/
-pub(in crate) use notice::NoticeIcon; /*G25*/
-pub use notice::NoticeLayout; /*G25*/
- /*G25*/
- /*G25*/
- /*G26*/
- /*G26*/
- /*G26*/
- /*G26*/
- /*G26*/
- /*G26*/
+pub use notice::{Notice, NoticeAction, NoticeIcon, NoticeLayout, NoticeOutput, NoticeStyle};
+pub use settings::{SaveResult, SettingsLoad, SettingsNoticeState, SettingsNotices, SettingsNoticesOutput, SettingsStatus};
 pub use toasts::ToastStack;
+pub use words::NoticeWords;

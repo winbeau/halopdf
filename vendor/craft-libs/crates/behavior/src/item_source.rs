@@ -223,6 +223,12 @@ impl<'a, T, K> Keyed<'a, T, K> {
         self
     }
 
+    /// Whether an entry's cell in a toggle column is on. Without it every toggle cell is off.
+    #[must_use]
+    pub fn with_toggled(mut self, toggled: impl Fn(&T, &ColumnKey) -> bool + 'a) -> Self {
+        self.toggled = Some(Box::new(toggled));
+        self
+    }
 }
 
 impl<T, K> DisplayOrder<K> for Keyed<'_, T, K> {

@@ -242,7 +242,7 @@ impl Default for Parked {
 }
 
 /// Runs `f` on the context's pass-local service of type `S`.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn with<S: PassLocal, R>(ctx: &Context, f: impl FnOnce(&mut S) -> R) -> R {
+pub(crate) fn with<S: PassLocal, R>(ctx: &Context, f: impl FnOnce(&mut S) -> R) -> R {
     #[cfg(feature = "testing")]
     crate::runtime::layout_memory::guard::touch::<S>();
     let mut call = Some(f);

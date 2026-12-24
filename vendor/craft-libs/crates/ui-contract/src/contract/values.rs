@@ -78,7 +78,7 @@ pub fn pressed(response: &Response) -> bool {
 }
 
 /// The value type of `C`'s output.
-pub(in crate) type ValueOf<C> = <<C as super::Component>::Output as Outcome>::Value;
+pub type ValueOf<C> = <<C as super::Component>::Output as Outcome>::Value;
 
 /// `held` when it equals `value`, else a new copy of it.
 pub(crate) fn reuse_arc<V: Value>(held: &Option<Arc<V>>, value: &V) -> Arc<V> {
@@ -191,7 +191,7 @@ impl<'a, T: Value> Bind<'a, T> {
     }
 
     /// Edits write through to a field that may be mixed; an edit makes it concrete.
-    pub(in crate) fn bound_mixed(v: &'a mut Mixed<T>) -> Self {
+    pub fn bound_mixed(v: &'a mut Mixed<T>) -> Self {
         Self::from_source(Source::MutMixed(v))
     }
 
@@ -199,13 +199,13 @@ impl<'a, T: Value> Bind<'a, T> {
     /// into the value of the `Tracked` with source id `source`, and an edit that changes it moves `count`, that
     /// `Tracked`'s write count.
     #[doc(hidden)]
-    pub(in crate) fn __tracked(value: &'a mut T, count: &'a Cell<u64>, source: u64, offset: usize) -> Self {
+    pub fn __tracked(value: &'a mut T, count: &'a Cell<u64>, source: u64, offset: usize) -> Self {
         Self::from_source(Source::Tracked { value, count, at: TrackedAt { source, offset } })
     }
 
     /// `Bind::__tracked` for a field that may be mixed: an edit makes it concrete.
     #[doc(hidden)]
-    pub(in crate) fn __tracked_mixed(value: &'a mut Mixed<T>, count: &'a Cell<u64>, source: u64, offset: usize) -> Self {
+    pub fn __tracked_mixed(value: &'a mut Mixed<T>, count: &'a Cell<u64>, source: u64, offset: usize) -> Self {
         Self::from_source(Source::TrackedMixed { value, count, at: TrackedAt { source, offset } })
     }
 
@@ -235,7 +235,7 @@ impl<'a, T: Value> Bind<'a, T> {
     }
 
     /// When a write-through source is written.
-    pub(in crate) fn policy(mut self, policy: EditPolicy) -> Self {
+    pub fn policy(mut self, policy: EditPolicy) -> Self {
         self.policy = policy;
         self
     }
@@ -636,34 +636,34 @@ pub struct EditResponse<T> {
     /// The pass's events in order (`EditEvents`); empty when nothing was edited.
     pub events: EditEvents<T>,
     /// The value was submitted (Enter in a text part).
-    pub(in crate) submitted: bool,
+    pub submitted: bool,
     /// The modifiers of the Enter that submitted the value (Shift+Enter, Cmd+Enter); none unless `submitted` came
     /// from a key.
-    pub(in crate) submit_mods: craft_keymap::Mods,
+    pub submit_mods: craft_keymap::Mods,
     /// Tab (`Some(true)`) or Shift+Tab (`Some(false)`) moved focus off the text part in this pass, which ended its
     /// edit; a list's rename continues on the next or previous row.
-    pub(in crate) left_by_tab: Option<bool>,
+    pub left_by_tab: Option<bool>,
     /// The edit was abandoned with Escape.
-    pub(in crate) escaped: bool,
+    pub escaped: bool,
     /// A text part holds text that does not parse: the value is the last one that did, and a form that commits the
     /// value refuses to until the text parses or is abandoned.
     pub unparsed: bool,
     /// What the binding's check says about the shown value.
-    pub(in crate) validity: Validity<T>,
+    pub validity: Validity<T>,
     /// The value the component showed after the pass, with the pass's edits applied; `None` for a component with
     /// no value to show. A composite reads a child's new state here in the pass it changes. The value is shared with
     /// the component, so building the response copies nothing.
     pub shown: Option<Mixed<Arc<T>>>,
     /// The shown value as the component words it to assistive technology ("40.0", "50 %"); `None` for a component
     /// that gives no such text.
-    pub(in crate) value_text: Option<String>,
+    pub value_text: Option<String>,
     /// A `TabKey::Reports` text part kept focus on Tab (`Some(true)`) or Shift+Tab (`Some(false)`) in this pass;
     /// `left_by_tab` stays the fact that focus left by Tab, which such a part never does.
-    pub(in crate) tab: Option<bool>,
+    pub tab: Option<bool>,
     /// The bound caret (byte offset) after the pass.
     pub caret: Option<usize>,
     /// The pointer's stay over the control.
-    pub(in crate) hover: Hover,
+    pub hover: Hover,
 }
 
 /// A command-bound control's report of the pointer's stay over it.
@@ -671,13 +671,13 @@ pub struct EditResponse<T> {
 #[non_exhaustive]
 pub struct Hover {
     /// The pointer is over the control in this pass.
-    pub(in crate) over: bool,
+    pub over: bool,
     /// The pointer entered the control in this pass.
-    pub(in crate) entered: bool,
+    pub entered: bool,
     /// The pointer left the control in this pass.
-    pub(in crate) left: bool,
+    pub left: bool,
     /// The control was clicked with the pointer, which has stayed over it since.
-    pub(in crate) clicked: bool,
+    pub clicked: bool,
 }
 
 impl<T> EditResponse<T> {

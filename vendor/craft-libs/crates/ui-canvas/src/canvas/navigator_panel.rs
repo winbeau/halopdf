@@ -14,12 +14,12 @@ pub(crate) mod stories;
 /// What the Navigator panel reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct NavigatorPanelOutput {
+pub struct NavigatorPanelOutput {
     /// The panel's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass, from the preview box or the zoom row's field and slider, in order. A preview
     /// zoom under Animated Zoom is the change to its target; the canvas eases to it.
-    pub(in crate) view: EditEvents<CanvasView>,
+    pub view: EditEvents<CanvasView>,
     /// The zoom field's refused entry of this pass, for the app's alert; `None` when the field took its input.
     pub invalid_zoom: Option<crate::text::InvalidZoom>,
 }
@@ -45,7 +45,7 @@ impl Outcome for NavigatorPanelOutput {
 /// - `enabled(false)` disables the preview box and every control of the zoom row.
 #[must_use = "show the panel with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct NavigatorPanel<'a> {
+pub struct NavigatorPanel<'a> {
     label: Label,
     view: Bind<'a, CanvasView>,
     document: Size,
@@ -65,7 +65,7 @@ pub(in crate) struct NavigatorPanel<'a> {
 
 impl<'a> NavigatorPanel<'a> {
     /// A Navigator panel named `label` that edits `view`, over a document of `document` units.
-    pub(in crate) fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
+    pub fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
         NavigatorPanel {
             label: label.into(),
             view,

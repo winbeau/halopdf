@@ -14,7 +14,7 @@ const MAX_MASK_SIDE: u32 = 256;
 /// A caption glyph, as icon themes name them (`window-restore-symbolic`, ...).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum CaptionIcon {
+pub enum CaptionIcon {
     /// The minimize glyph.
     Minimize,
     /// The maximize glyph.
@@ -45,15 +45,15 @@ impl CaptionIcon {
 }
 
 /// A coverage mask: `side` x `side` bytes, row by row.
-pub(in crate) type CaptionMask = Arc<[u8]>;
+pub type CaptionMask = Arc<[u8]>;
 
 /// Renders a glyph as a square coverage mask at a pixel side, or `None`.
-pub(in crate) type RenderIconFn = dyn Fn(CaptionIcon, u32) -> Option<CaptionMask> + Send + Sync;
+pub type RenderIconFn = dyn Fn(CaptionIcon, u32) -> Option<CaptionMask> + Send + Sync;
 
 /// The round buttons' glyphs from the desktop's icon theme (Linux: `window-*-symbolic`), drawn in the glyph colour
 /// as symbolic icons are. A glyph the theme lacks draws the family's own.
 #[derive(Clone, crate::contract::MemoProps)]
-pub(in crate) struct CaptionIcons {
+pub struct CaptionIcons {
     theme: String,
     generation: u64,
     #[memo_props(
@@ -67,13 +67,13 @@ impl CaptionIcons {
     /// Icons of `theme` rendered by `render`. `generation` changes whenever `render` may answer differently (a
     /// reinstalled theme, a size that finished rendering); the textures made from it follow. Use 0 for icons that
     /// never change.
-    pub(in crate) fn new(theme: impl Into<String>, generation: u64, render: Arc<RenderIconFn>) -> Self {
+    pub fn new(theme: impl Into<String>, generation: u64, render: Arc<RenderIconFn>) -> Self {
         CaptionIcons { theme: theme.into(), generation, render }
     }
 
     /// Icons rendered from the four SVG files of a theme, in [`CaptionIcon::ALL`] order; `None` where the theme lacks
     /// one. The masks are kept per glyph and size.
-    pub(in crate) fn from_files(theme: impl Into<String>, generation: u64, files: [Option<Arc<[u8]>>; 4]) -> Self {
+    pub fn from_files(theme: impl Into<String>, generation: u64, files: [Option<Arc<[u8]>>; 4]) -> Self {
         type Memo = Mutex<HashMap<(CaptionIcon, u32), Option<CaptionMask>>>;
         let memo: Memo = Mutex::default();
         let render = move |icon: CaptionIcon, px: u32| {
@@ -88,7 +88,7 @@ impl CaptionIcons {
     /// changes. A theme without the files still gives icons of its name (each mask `None`), so it is not searched
     /// again on the next call. Icons read again take the generation after `previous`'s, so they never key as the
     /// icons they replace.
-    pub(in crate) fn for_desktop(desktop: &Desktop, previous: Option<CaptionIcons>) -> Option<CaptionIcons> {
+    pub fn for_desktop(desktop: &Desktop, previous: Option<CaptionIcons>) -> Option<CaptionIcons> {
         let name = desktop.icon_theme.as_deref()?;
         let generation = previous.as_ref().map_or(0, |icons| icons.generation + 1);
         if let Some(previous) = previous.filter(|icons| icons.theme == name) {
@@ -104,12 +104,12 @@ impl CaptionIcons {
     }
 
     /// Changes whenever [`mask`](Self::mask) may answer differently.
-    pub(in crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.generation
     }
 
     /// The coverage mask of `icon` at `px` device pixels, or `None` while the theme lacks it or it does not render.
-    pub(in crate) fn mask(&self, icon: CaptionIcon, px: u32) -> Option<CaptionMask> {
+    pub fn mask(&self, icon: CaptionIcon, px: u32) -> Option<CaptionMask> {
         (self.render)(icon, px)
     }
 }

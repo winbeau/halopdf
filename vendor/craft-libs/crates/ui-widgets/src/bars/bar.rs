@@ -59,11 +59,11 @@ pub struct BarStyle {
 #[non_exhaustive]
 pub struct BarOutput {
     /// The bar's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The commit button was clicked.
-    pub(in crate) committed: bool,
+    pub committed: bool,
     /// The cancel button was clicked.
-    pub(in crate) cancelled: bool,
+    pub cancelled: bool,
 }
 
 impl Outcome for BarOutput {
@@ -152,6 +152,14 @@ impl<'a> Bar<'a> {
         self
     }
 
+    /// Makes each member its own Tab stop, in reading order, as media controls are; the arrows no longer move between
+    /// them.
+    #[must_use]
+    pub fn tab_stops(mut self) -> Self {
+        self.props.roving = None;
+        self
+    }
+
     /// Makes the bar compact: its members at the small control size and a tight pad around them, as a small floating
     /// action bar beside an edit (PdfCraft's text box Done and Discard).
     #[must_use]
@@ -165,6 +173,15 @@ impl<'a> Bar<'a> {
     #[must_use]
     pub fn surface(mut self, kind: SurfaceKind) -> Self {
         self.props = self.props.surface(kind);
+        self
+    }
+
+    /// Ends the bar with a cancel and a commit button named `cancel` and `commit`. They run `BarCommands::Cancel`
+    /// and `BarCommands::Commit`, so their tooltips carry the chords the registry binds.
+    #[must_use]
+    pub fn commit_cancel(mut self, commit: impl Into<Label>, cancel: impl Into<Label>) -> Self {
+        self.commit_cancel = Some((commit.into(), cancel.into()));
+        self.props = self.props.end(EndRegion::new().gap(Gap::Stack)).command_scope(BarCommands::SCOPE);
         self
     }
 

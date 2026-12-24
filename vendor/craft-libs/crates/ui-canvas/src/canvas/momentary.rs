@@ -21,7 +21,7 @@ use craft_keymap::Mods;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasMomentary", scope = "canvasView")]
 #[non_exhaustive]
-pub(in crate) enum MomentaryCommands {
+pub enum MomentaryCommands {
     /// The Hand tool while the key is held. While it is held, the keys of the `canvasHand` scope come before every
     /// other scope's: an app binds there what a key does with the Hand held (Photoshop's Space+F).
     #[command(label = "Hand (Hold)", kind = "momentary", modal = "in_dialogs", default = "Space", holds = "canvasHand")]
@@ -37,7 +37,7 @@ pub(in crate) enum MomentaryCommands {
 /// A tool in effect only while its keys are held.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum MomentaryTool {
+pub enum MomentaryTool {
     /// The Hand tool.
     Hand,
     /// The Zoom tool, zooming in.
@@ -48,7 +48,7 @@ pub(in crate) enum MomentaryTool {
 
 impl MomentaryTool {
     /// Whether the Zoom tool zooms out.
-    pub(in crate) const fn zooms_out(self) -> bool {
+    pub const fn zooms_out(self) -> bool {
         matches!(self, MomentaryTool::ZoomOut)
     }
 }
@@ -67,7 +67,7 @@ impl From<MomentaryCommands> for MomentaryTool {
 /// [`ToolHost::momentary`](super::ToolHost::momentary), which feeds it the fired [`MomentaryCommands`]s and runs its
 /// Hand or Zoom tool in place of the selected tool while a key is held.
 #[derive(Clone, Debug)]
-pub(in crate) struct Momentary {
+pub struct Momentary {
     /// The command whose key is down.
     held: Option<MomentaryCommands>,
     /// The tool the last pass without a gesture chose: the one a drag keeps.
@@ -80,23 +80,34 @@ pub(in crate) struct Momentary {
 
 impl Momentary {
     /// The momentary tools under `options`. The Zoom tool reads the document's size from the canvas's space.
-    pub(in crate) fn new(options: NavigationOptions) -> Self {
+    pub fn new(options: NavigationOptions) -> Self {
         Momentary { held: None, latched: None, hand: HandTool::new(options).lent(), zoom: ZoomTool::new(options).lent(), hand_selected: false }
     }
 
+    /// Tells the set whether the selected tool is the Hand: with the Hand selected and no Space held, Cmd and Alt at a
+    /// press give Zoom In and Zoom Out with the same latch.
+    pub fn hand_selected(&mut self, selected: bool) {
+        self.hand_selected = selected;
+    }
+
     /// The command whose key is down, if any: the signal an app reads to know the Hand key is held.
-    pub(in crate) fn held(&self) -> Option<MomentaryCommands> {
+    pub fn held(&self) -> Option<MomentaryCommands> {
         self.held
     }
 
     /// Follows a change of the navigation options.
-    pub(in crate) fn set_options(&mut self, options: NavigationOptions) {
+    pub fn set_options(&mut self, options: NavigationOptions) {
         self.hand.options = options;
         self.zoom.options = options;
     }
 
+    /// Ends a glide of the momentary Hand: the app's clamp of the view moved it, so the view hit a scroll limit.
+    pub fn stop_glide(&mut self) {
+        self.hand.stop_glide();
+    }
+
     /// Takes a fired momentary command: a press puts its tool in effect, a release ends it.
-    pub(in crate) fn fired(&mut self, command: MomentaryCommands, phase: FirePhase) {
+    pub fn fired(&mut self, command: MomentaryCommands, phase: FirePhase) {
         match phase {
             FirePhase::Press | FirePhase::Repeat => self.held = Some(command),
             FirePhase::Release => self.held = None,
@@ -106,7 +117,7 @@ impl Momentary {
     /// The tool for this pass with `mods` held. Modifiers pressed after the key still count, in any order: Cmd turns
     /// the Hand into Zoom In, and Alt turns either into Zoom Out. While `in_gesture` (a drag runs), the tool of the
     /// pass before keeps the drag, whatever the keys do.
-    pub(in crate) fn tool(&mut self, mods: Mods, in_gesture: bool) -> Option<MomentaryTool> {
+    pub fn tool(&mut self, mods: Mods, in_gesture: bool) -> Option<MomentaryTool> {
         self.tool_holding(None, mods, in_gesture)
     }
 

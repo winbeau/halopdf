@@ -42,7 +42,7 @@ impl Anchor9 {
     ];
 
     /// Where the point sits in the box: 0 to 1 across from the left edge and down from the top.
-    pub(in crate) fn uv(self) -> (f64, f64) {
+    pub fn uv(self) -> (f64, f64) {
         let (column, row) = self.cell();
         (column as f64 / 2.0, row as f64 / 2.0)
     }

@@ -15,20 +15,9 @@ pub(crate) mod stories;
 #[cfg(feature = "suite")]
 pub(crate) mod trials;
 
-pub(in crate) use layout::GuideGroup; /*G18*/
-pub(in crate) use layout::GuideLayoutError; /*G18*/
-pub(in crate) use layout::GuideLayoutOptions; /*G18*/
-pub(in crate) use layout::GuideLayoutPreset; /*G18*/
-pub(in crate) use layout::GuideLength; /*G18*/
-pub(in crate) use layout::GuideRect; /*G18*/
-pub(in crate) use layout::GuideTarget; /*G18*/
-pub(in crate) use layout::GuideUnits; /*G18*/
-pub(in crate) use layout::MAX_COUNT; /*G18*/
+pub use layout::{GuideGroup, GuideLayoutError, GuideLayoutOptions, GuideLayoutPreset, GuideLength, GuideRect, GuideTarget, GuideUnits, MAX_COUNT};
 
- /*G19*/
-pub(in crate) use new_guide::NewGuideDialog; /*G19*/
- /*G19*/
- /*G19*/
+pub use new_guide::{HostedNewGuideDialog, NewGuideDialog, NewGuideOutput, NewGuideValues};
 
 use super::color_choice::{self, ColorChoice, ColorRowTexts, apply_color_answers};
 use crate::runtime::requests::HostAnswer;
@@ -39,7 +28,7 @@ use crate::canvas_data::{Guide, GuideColor};
 use crate::choice::Checkbox;
 use crate::contract::{Bind, EditResponse, Entry, NoValue, Outcome, Props as _, Remember as _, Show as _, ShowContainer as _, Sizing};
 
-use crate::dialog::{ButtonPlace, StackDialog};
+use crate::dialog::{ButtonPlace, DialogId, DialogResult, DialogStack, FieldRefusal, StackDialog, dialog_id};
 
 use crate::display::Text;
 use crate::form::{Field, FieldGroup};
@@ -47,7 +36,7 @@ use crate::form::{Field, FieldGroup};
 use crate::notices::{Notice, NoticeLayout};
 
 use crate::pickers::Select;
-use crate::runtime::env::{Env, Label, Units};
+use crate::runtime::env::{Env, Label, UnitKind, Units};
 
 use crate::runtime::overlay::CloseReason;
 use crate::sections::GroupBox;
@@ -57,13 +46,14 @@ use craft_theme::variant::Tone;
 use craft_theme::{Rgba, Srgba};
 
 use egui::{Response, Ui};
+use serde_json::{Value, json};
 
 use std::cell::{Cell, RefCell};
 
 /// The [`ColorRequest::key`](crate::runtime::requests::ColorRequest::key) of New Guide's Custom colour.
-pub(in crate) const NEW_GUIDE_COLOR_KEY: &str = "guides.newGuide.color";
+pub const NEW_GUIDE_COLOR_KEY: &str = "guides.newGuide.color";
 /// The [`ColorRequest::key`](crate::runtime::requests::ColorRequest::key) of New Guide Layout's Custom colour.
-pub(in crate) const GUIDE_LAYOUT_COLOR_KEY: &str = "guides.layout.color";
+pub const GUIDE_LAYOUT_COLOR_KEY: &str = "guides.layout.color";
 
 /// How far from the origin a guide may be, in pixels.
 const MAX_GUIDE_PX: f64 = 1_000_000.0;
@@ -218,16 +208,16 @@ impl Measure<'_> {
 /// The values of New Guide Layout.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct GuideLayoutValues {
+pub struct GuideLayoutValues {
     /// The layout's settings.
-    pub(in crate) options: GuideLayoutOptions,
+    pub options: GuideLayoutOptions,
     /// The guides' colour.
-    pub(in crate) color: GuideColor,
+    pub color: GuideColor,
 }
 
 impl GuideLayoutValues {
     /// The values for `options` and `color`.
-    pub(in crate) fn new(options: GuideLayoutOptions, color: GuideColor) -> Self {
+    pub fn new(options: GuideLayoutOptions, color: GuideColor) -> Self {
         GuideLayoutValues { options, color }
     }
 }
@@ -241,30 +231,30 @@ impl Default for GuideLayoutValues {
 /// What New Guide Layout answers.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct GuideLayoutResult {
+pub struct GuideLayoutResult {
     /// The settings the user confirmed.
-    pub(in crate) options: GuideLayoutOptions,
+    pub options: GuideLayoutOptions,
     /// The guides OK commits: the existing guides (unless Clear Existing Guides) and the layout's.
-    pub(in crate) guides: Vec<Guide>,
+    pub guides: Vec<Guide>,
     /// The colour chosen; the app may keep it as the guide colour preference.
-    pub(in crate) color: Rgba,
+    pub color: Rgba,
 }
 
 /// What New Guide Layout reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct GuideLayoutOutput {
+pub struct GuideLayoutOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The answer, the pass the dialog closed as OK.
-    pub(in crate) result: Option<GuideLayoutResult>,
+    pub result: Option<GuideLayoutResult>,
     /// The guides the app shows on the canvas in place of the document's while the dialog is open: the full set OK
     /// would commit. `None` with Preview off; the last valid set while a field is invalid.
-    pub(in crate) preview: Option<Vec<Guide>>,
+    pub preview: Option<Vec<Guide>>,
     /// What the dialog asks of the host in this pass (the Custom colour).
-    pub(in crate) requests: HostRequests,
+    pub requests: HostRequests,
 }
 
 impl Outcome for GuideLayoutOutput {
@@ -295,7 +285,7 @@ struct LastValid(Option<Vec<Guide>>);
 /// - Values: the `values` binding holds them; the app keeps them for the next open.
 #[must_use = "show the dialog with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct GuideLayoutDialog<'a> {
+pub struct GuideLayoutDialog<'a> {
     units: GuideUnits,
     document: GuideRect,
     values: Bind<'a, GuideLayoutValues>,
@@ -321,7 +311,7 @@ pub(in crate) struct GuideLayoutDialog<'a> {
 
 impl<'a> GuideLayoutDialog<'a> {
     /// A dialog over `values` for the `document` measured in `units`.
-    pub(in crate) fn new(units: GuideUnits, document: GuideRect, values: Bind<'a, GuideLayoutValues>) -> Self {
+    pub fn new(units: GuideUnits, document: GuideRect, values: Bind<'a, GuideLayoutValues>) -> Self {
         GuideLayoutDialog {
             units,
             document,
@@ -462,6 +452,76 @@ fn pick_preset(options: &mut GuideLayoutOptions, preset: GuideLayoutPreset) {
     options.preset = preset;
 }
 
+/// The automation names of the presets.
+const PRESET_NAMES: [(GuideLayoutPreset, &str); 4] = [
+    (GuideLayoutPreset::Custom, "custom"),
+    (GuideLayoutPreset::FiveColumnsThreeRows, "fiveColumnsThreeRows"),
+    (GuideLayoutPreset::EightColumns, "eightColumns"),
+    (GuideLayoutPreset::TwelveColumns, "twelveColumns"),
+];
+
+/// The automation names of the targets.
+const TARGET_NAMES: [(GuideTarget, &str); 2] = [(GuideTarget::Document, "document"), (GuideTarget::SelectedArtboards, "selectedArtboards")];
+
+/// The automation name of `item` in `names`.
+fn name_of<T: PartialEq + Copy>(names: &[(T, &'static str)], item: T) -> Value {
+    names.iter().find(|(named, _)| *named == item).map_or(Value::Null, |(_, name)| json!(name))
+}
+
+/// The item `value` names in `names`.
+fn named<T: Copy>(names: &[(T, &'static str)], value: &Value) -> Option<T> {
+    let name = value.as_str()?;
+    names.iter().find(|(_, named)| *named == name).map(|(item, _)| *item)
+}
+
+/// A guide colour as automation reads it: the colour in the `Srgba` form.
+fn color_json(color: GuideColor) -> Value {
+    json!(Srgba::from(color.rgba()))
+}
+
+/// The guide colour `value` gives in the `Srgba` form: a named colour when it is one, else Custom, as the colour
+/// row shows a picked colour.
+fn read_color(value: &Value) -> Option<GuideColor> {
+    let color = serde_json::from_value::<Srgba>(value.clone()).ok()?;
+    Some(GuideColor::from_rgba(color.to_rgba()))
+}
+
+/// A layout length as automation reads it: `{value, unit}`.
+fn length_json(length: GuideLength) -> Value {
+    json!({ "value": length.value, "unit": length.unit })
+}
+
+/// The length `value` gives as `{value, unit}`: a number of at least 0 in pixels, percent or a length unit, what the
+/// layout fields take.
+fn read_length(value: &Value) -> Option<GuideLength> {
+    let number = value.get("value")?.as_f64().filter(|number| *number >= 0.0)?;
+    let unit = serde_json::from_value::<UnitKind>(value.get("unit")?.clone()).ok()?;
+    let takes = matches!(unit, UnitKind::Pixels | UnitKind::Percent) || UnitKind::LENGTHS.contains(&unit);
+    takes.then_some(GuideLength::new(number, unit))
+}
+
+/// A column or row group as automation reads it: `{enabled, number, size, gutter}`, `size` `null` for automatic.
+fn group_json(group: &GuideGroup) -> Value {
+    json!({
+        "enabled": group.enabled,
+        "number": group.number,
+        "size": group.size.map(length_json),
+        "gutter": length_json(group.gutter),
+    })
+}
+
+/// The group `value` gives as [`group_json`] writes it; `number` 1 to [`MAX_COUNT`].
+fn read_group(value: &Value) -> Option<GuideGroup> {
+    let enabled = value.get("enabled")?.as_bool()?;
+    let number = value.get("number")?.as_u64().and_then(|number| u32::try_from(number).ok()).filter(|number| (1..=MAX_COUNT).contains(number))?;
+    let size = match value.get("size")? {
+        Value::Null => None,
+        size => Some(read_length(size)?),
+    };
+    let gutter = read_length(value.get("gutter")?)?;
+    Some(GuideGroup::new(enabled, number, size, gutter))
+}
+
 fn target_row(ui: &mut Ui, words: &GuideDialogWords, options: &mut GuideLayoutOptions, artboards: bool) {
     let mut entries = vec![Entry::new(GuideTarget::Document, words.document.clone())];
     if artboards {
@@ -526,6 +586,157 @@ fn margin_box(ui: &mut Ui, measure: &Measure<'_>, options: &mut GuideLayoutOptio
         }
     });
     options.margin_enabled = enabled;
+}
+
+/// Builds the dialog over the host-owned values of a [`HostedGuideLayoutDialog`] for one pass.
+type Build = dyn for<'b> Fn(Bind<'b, GuideLayoutValues>) -> GuideLayoutDialog<'b> + Send;
+
+/// A hosted New Guide Layout: the `DialogHost` owns the values, and `build` makes the dialog over them each pass.
+///
+/// ```ignore
+/// host.open(HostedGuideLayoutDialog::new(GuideLayoutValues::default(), move |values| {
+///     GuideLayoutDialog::new(units, document, values).existing(guides.clone())
+/// }));
+/// ```
+pub struct HostedGuideLayoutDialog {
+    id: DialogId,
+    values: GuideLayoutValues,
+    build: Box<Build>,
+    preview: Option<Vec<Guide>>,
+    requests: HostRequests,
+    /// Whether the dialog is open: bound to the dialog's `opened` prop, so the host's dialog closes with it.
+    open: bool,
+    /// The Preview check box, bound to the dialog's `preview` prop so automation reads and sets it. Starts on, as
+    /// the unbound dialog does at every open.
+    preview_on: bool,
+}
+
+impl HostedGuideLayoutDialog {
+    /// A dialog opening with `values`; `build` makes it over the values.
+    pub fn new(values: GuideLayoutValues, build: impl for<'b> Fn(Bind<'b, GuideLayoutValues>) -> GuideLayoutDialog<'b> + Send + 'static) -> Self {
+        HostedGuideLayoutDialog {
+            id: dialog_id("guides.layout"),
+            values,
+            build: Box::new(build),
+            preview: None,
+            requests: HostRequests::new(),
+            open: true,
+            preview_on: true,
+        }
+    }
+
+    /// The values the dialog shows.
+    pub fn values(&self) -> &GuideLayoutValues {
+        &self.values
+    }
+
+    /// The guides to draw on the canvas while the dialog is open, as of the last pass.
+    pub fn preview(&self) -> Option<&[Guide]> {
+        self.preview.as_deref()
+    }
+
+    /// What the dialog asked of the host and the host's answers: take the colour request, answer it.
+    pub fn requests(&mut self) -> &mut HostRequests {
+        &mut self.requests
+    }
+}
+
+impl StackDialog for HostedGuideLayoutDialog {
+    type Result = GuideLayoutResult;
+
+    /// Answers what OK answers: the guide list of `layout_guides`; `None` while the layout is invalid.
+    fn confirm(&mut self, _ctx: &egui::Context) -> Option<Self::Result> {
+        let GuideLayoutDialog { units, document, artboards, existing, first_key, .. } = (self.build)(Bind::bound(&mut self.values));
+        let values = self.values;
+        let guides = layout_guides(&values, &units, &document, &artboards, &existing, first_key).ok()?;
+        Some(GuideLayoutResult { options: values.options, guides, color: values.color.rgba() })
+    }
+
+    /// `preset`, `target`, `columns` and `rows` (`{enabled, number, size, gutter}`), `marginEnabled`, `margin` (top,
+    /// left, bottom, right), `centerColumns`, `clearExisting`, `color` and `preview`. A length is `{value, unit}`.
+    fn json_fields(&self) -> Option<Value> {
+        let options = &self.values.options;
+        Some(json!({
+            "preset": name_of(&PRESET_NAMES, options.preset),
+            "target": name_of(&TARGET_NAMES, options.target),
+            "columns": group_json(&options.columns),
+            "rows": group_json(&options.rows),
+            "marginEnabled": options.margin_enabled,
+            "margin": options.margin.map(length_json),
+            "centerColumns": options.center_columns,
+            "clearExisting": options.clear_existing,
+            "color": color_json(self.values.color),
+            "preview": self.preview_on,
+        }))
+    }
+
+    /// Sets a field as its row does: `preset` applies the preset, an edit of a layout field turns the preset to
+    /// Custom, and `target` takes Selected Artboards only while the dialog lists it.
+    fn set_json_field(&mut self, _ctx: &egui::Context, field: &str, value: Value) -> Result<(), String> {
+        let has_artboards = !(self.build)(Bind::bound(&mut self.values)).artboards.is_empty();
+        let rejects = || FieldRefusal::Rejects(&value).message(field);
+        let before = self.values.options;
+        let options = &mut self.values.options;
+        let flag = || value.as_bool().ok_or_else(rejects);
+        match field {
+            "preset" => pick_preset(options, named(&PRESET_NAMES, &value).ok_or_else(rejects)?),
+            "target" => match named(&TARGET_NAMES, &value) {
+                Some(GuideTarget::SelectedArtboards) if !has_artboards => return Err(rejects()),
+                Some(target) => options.target = target,
+                None => return Err(rejects()),
+            },
+            "columns" => options.columns = read_group(&value).ok_or_else(rejects)?,
+            "rows" => options.rows = read_group(&value).ok_or_else(rejects)?,
+            "marginEnabled" => options.margin_enabled = flag()?,
+            "margin" => {
+                let sides = value.as_array().filter(|sides| sides.len() == 4).ok_or_else(rejects)?;
+                let mut margin = options.margin;
+                for (side, length) in margin.iter_mut().zip(sides) {
+                    *side = read_length(length).ok_or_else(rejects)?;
+                }
+                options.margin = margin;
+            }
+            "centerColumns" => options.center_columns = flag()?,
+            "clearExisting" => options.clear_existing = flag()?,
+            "color" => self.values.color = read_color(&value).ok_or_else(rejects)?,
+            "preview" => self.preview_on = flag()?,
+            _ => return Err(FieldRefusal::Unknown.message(field)),
+        }
+        if field != "preset" {
+            turn_custom(&mut self.values.options, &before);
+        }
+        Ok(())
+    }
+
+    fn id(&self) -> DialogId {
+        self.id
+    }
+
+    fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<GuideLayoutResult>> {
+        let shown = (self.build)(Bind::bound(&mut self.values))
+            .answers(self.requests.take_answers())
+            .opened(Bind::bound(&mut self.open))
+            .preview(Bind::bound(&mut self.preview_on))
+            .show(ui);
+        self.preview = shown.preview;
+        self.requests.extend(shown.requests);
+        match (shown.result, shown.closed) {
+            (Some(result), _) => Some(DialogResult::Ok(result)),
+            (None, Some(_)) => {
+                self.requests.cancel();
+                Some(DialogResult::Cancel)
+            }
+            (None, None) => None,
+        }
+    }
+
+    fn key(&self) -> Option<&str> {
+        Some("guides.layout")
+    }
+
+    fn cancelled(&mut self, _: &egui::Context) {
+        self.requests.cancel();
+    }
 }
 
 /// The most a guide's position can be from the origin, in pixels.

@@ -10,22 +10,22 @@ use craft_keymap::Chord;
 #[non_exhaustive]
 pub struct ToggleColumn {
     /// A drag across the cells sets them all to the first cell's new value.
-    pub(in crate) sweepable: bool,
+    pub sweepable: bool,
     /// Turning a cell on turns every other cell of the column off (solo).
-    pub(in crate) exclusive: bool,
+    pub exclusive: bool,
     /// A chord that flips the column on the selected rows (or the lead's row) while the collection has focus, as one
     /// gesture: the app's command for it where it has one (PhotoCraft's Hide Layers on the eye column).
-    pub(in crate) key: Option<Chord>,
+    pub key: Option<Chord>,
 }
 
 impl ToggleColumn {
     /// A sweepable toggle column (eye, lock, mute).
-    pub(in crate) const fn sweepable() -> Self {
+    pub const fn sweepable() -> Self {
         ToggleColumn { sweepable: true, exclusive: false, key: None }
     }
 
     /// An exclusive toggle column: one cell is on at a time, and a drag does not sweep.
-    pub(in crate) const fn exclusive() -> Self {
+    pub const fn exclusive() -> Self {
         ToggleColumn { sweepable: false, exclusive: true, key: None }
     }
 
@@ -42,11 +42,11 @@ impl ToggleColumn {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ColumnLayout {
     /// The columns in the order shown.
-    pub(in crate) order: Vec<ColumnKey>,
+    pub order: Vec<ColumnKey>,
     /// The widths the user set, by column.
-    pub(in crate) widths: Vec<(ColumnKey, f32)>,
+    pub widths: Vec<(ColumnKey, f32)>,
     /// The columns the user hid.
-    pub(in crate) hidden: Vec<ColumnKey>,
+    pub hidden: Vec<ColumnKey>,
 }
 
 /// What a column's cells are.
@@ -68,54 +68,54 @@ pub struct ColumnSpec {
     /// The header text.
     pub header: Label,
     /// How wide the column is.
-    pub(in crate) width: ColumnWidth,
+    pub width: ColumnWidth,
     /// The user can drag the header's edge.
-    pub(in crate) resizable: bool,
+    pub resizable: bool,
     /// Activating the header reports `Sort`.
-    pub(in crate) sortable: bool,
+    pub sortable: bool,
     /// The user can move the column.
-    pub(in crate) movable: bool,
+    pub movable: bool,
     /// The column stays in view while the others scroll.
-    pub(in crate) frozen: bool,
+    pub frozen: bool,
     /// What the cells are.
-    pub(in crate) kind: ColumnKind,
+    pub kind: ColumnKind,
     /// Where the cells' content sits in the column.
-    pub(in crate) align: ColumnAlign,
+    pub align: ColumnAlign,
     /// The cells' figures are tabular, so a column of numbers lines up.
-    pub(in crate) tabular: bool,
+    pub tabular: bool,
     /// The first press on the header sorts descending: sizes, dates and ratings, where the largest comes first.
-    pub(in crate) first_descending: bool,
+    pub first_descending: bool,
     /// The icon the column's cells show: the name of a cell that has no header text.
     pub icon: Option<craft_behavior::IconId>,
     /// The header's tooltip: the column's long name where the header text abbreviates it. Without one the header shows
     /// the header row's help.
-    pub(in crate) tip: Option<Label>,
+    pub tip: Option<Label>,
     /// The most of the collection's width a `Content` column takes, as a share: a name column as wide as its widest
     /// name, at most a third of the table.
-    pub(in crate) max_share: Option<f32>,
+    pub max_share: Option<f32>,
     /// The least width of a `Content` column, whatever its cells hold: a list's name column at least as wide as the
     /// names the field beside it holds.
-    pub(in crate) min_width: f32,
+    pub min_width: f32,
     /// The header menu has a check for the column, so the user can hide it. A column that can't be hidden always shows.
     pub hideable: bool,
     /// A remove control at the header's end, which reports `ColumnEvent::Removed`.
-    pub(in crate) remove: Option<ColumnRemove>,
+    pub remove: Option<ColumnRemove>,
 }
 
 /// The remove control of a column's header.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct ColumnRemove {
+pub struct ColumnRemove {
     /// The control's accessible name.
-    pub(in crate) name: Label,
+    pub name: Label,
     /// Whether the control can be pressed.
-    pub(in crate) enabled: bool,
+    pub enabled: bool,
 }
 
 impl ColumnSpec {
     /// The column gets a remove control named `name` at its header's end, disabled unless `enabled`.
     #[must_use]
-    pub(in crate) fn removable(mut self, name: impl Into<Label>, enabled: bool) -> Self {
+    pub fn removable(mut self, name: impl Into<Label>, enabled: bool) -> Self {
         self.remove = Some(ColumnRemove { name: name.into(), enabled });
         self
     }
@@ -144,7 +144,7 @@ impl ColumnSpec {
     }
 
     /// A toggle column as wide as a toggle cell, with a header; the other settings off.
-    pub(in crate) fn toggle(key: ColumnKey, header: impl Into<Label>, toggle: ToggleColumn) -> Self {
+    pub fn toggle(key: ColumnKey, header: impl Into<Label>, toggle: ToggleColumn) -> Self {
         ColumnSpec::new(key, header, ColumnWidth::Toggle).kind(ColumnKind::Toggle(toggle))
     }
 
@@ -157,21 +157,21 @@ impl ColumnSpec {
 
     /// The user can resize the column.
     #[must_use]
-    pub(in crate) fn resizable(mut self) -> Self {
+    pub fn resizable(mut self) -> Self {
         self.resizable = true;
         self
     }
 
     /// The user can move the column.
     #[must_use]
-    pub(in crate) fn movable(mut self) -> Self {
+    pub fn movable(mut self) -> Self {
         self.movable = true;
         self
     }
 
     /// The column stays in view.
     #[must_use]
-    pub(in crate) fn frozen(mut self) -> Self {
+    pub fn frozen(mut self) -> Self {
         self.frozen = true;
         self
     }
@@ -185,7 +185,7 @@ impl ColumnSpec {
 
     /// The cells' content sits at `align`.
     #[must_use]
-    pub(in crate) fn align(mut self, align: ColumnAlign) -> Self {
+    pub fn align(mut self, align: ColumnAlign) -> Self {
         self.align = align;
         self
     }
@@ -200,28 +200,28 @@ impl ColumnSpec {
 
     /// The user can hide the column from the header menu.
     #[must_use]
-    pub(in crate) fn hideable(mut self) -> Self {
+    pub fn hideable(mut self) -> Self {
         self.hideable = true;
         self
     }
 
     /// A `Content` column takes at most `share` of the collection's width.
     #[must_use]
-    pub(in crate) fn at_most(mut self, share: f32) -> Self {
+    pub fn at_most(mut self, share: f32) -> Self {
         self.max_share = Some(share);
         self
     }
 
     /// A `Content` column is at least `width` wide.
     #[must_use]
-    pub(in crate) fn at_least(mut self, width: f32) -> Self {
+    pub fn at_least(mut self, width: f32) -> Self {
         self.min_width = width;
         self
     }
 
     /// The header's tooltip.
     #[must_use]
-    pub(in crate) fn tip(mut self, tip: impl Into<Label>) -> Self {
+    pub fn tip(mut self, tip: impl Into<Label>) -> Self {
         self.tip = Some(tip.into());
         self
     }
@@ -235,7 +235,7 @@ impl ColumnSpec {
 
     /// The first press on the header sorts descending.
     #[must_use]
-    pub(in crate) fn first_descending(mut self) -> Self {
+    pub fn first_descending(mut self) -> Self {
         self.first_descending = true;
         self
     }
@@ -253,7 +253,7 @@ pub struct ColumnSort {
 
 impl ColumnSort {
     /// Rows sorted by `key`, descending when `descending`.
-    pub(in crate) const fn new(key: ColumnKey, descending: bool) -> Self {
+    pub const fn new(key: ColumnKey, descending: bool) -> Self {
         ColumnSort { key, descending }
     }
 

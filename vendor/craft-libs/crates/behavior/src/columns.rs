@@ -55,7 +55,7 @@ impl ColumnKey {
     }
 
     /// The name of a key made by [`ColumnKey::new`]; `None` for a numbered key.
-    pub(in crate) fn as_str(&self) -> Option<&str> {
+    pub fn as_str(&self) -> Option<&str> {
         match &self.0 {
             KeyRepr::Name(name) => Some(name),
             KeyRepr::Position(_) => None,

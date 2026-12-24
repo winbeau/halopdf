@@ -55,16 +55,16 @@ pub enum FileListMode {
 /// The picker's value; the dialog keeps it.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct FileList {
+pub struct FileList {
     /// Whether files or a folder are picked.
-    pub(in crate) mode: FileListMode,
+    pub mode: FileListMode,
     /// The chosen files in Files mode, in the user's order. The paths are distinct: they are the list's row keys, so
     /// add files through [`FileList::add`].
-    pub(in crate) files: Vec<PathBuf>,
+    pub files: Vec<PathBuf>,
     /// The folder in Folder mode.
-    pub(in crate) folder: Option<PathBuf>,
+    pub folder: Option<PathBuf>,
     /// The selected file in Files mode, one of `files`.
-    pub(in crate) selected: Option<PathBuf>,
+    pub selected: Option<PathBuf>,
 }
 
 impl FileList {
@@ -78,7 +78,7 @@ impl FileList {
     }
 
     /// Whether OK may run: Files mode needs a file, Folder mode a folder.
-    pub(in crate) fn is_valid(&self) -> bool {
+    pub fn is_valid(&self) -> bool {
         match self.mode {
             FileListMode::Files => !self.files.is_empty(),
             FileListMode::Folder => self.folder.as_ref().is_some_and(|folder| !folder.as_os_str().is_empty()),
@@ -108,13 +108,13 @@ struct Ticket(Option<(PickId, PickKind)>);
 /// What the picker reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct FileListPickerOutput {
+pub struct FileListPickerOutput {
     /// The picker's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The list, mode or folder changed in this pass.
-    pub(in crate) changed: bool,
+    pub changed: bool,
     /// Browse queued a picker; the answer fills the list on a later pass.
-    pub(in crate) browsing: Option<PickId>,
+    pub browsing: Option<PickId>,
 }
 
 impl Outcome for FileListPickerOutput {
@@ -140,7 +140,7 @@ impl Outcome for FileListPickerOutput {
 /// The list shows six rows and scrolls the rest.
 #[must_use = "show the picker with `show`"]
 #[derive(craft_ui::contract::Pattern, craft_ui::contract::Props)]
-pub(in crate) struct FileListPicker<'a> {
+pub struct FileListPicker<'a> {
     label: Label,
     list: Bind<'a, FileList>,
     /// Browse's picker in Files mode (purpose, filters); Folder mode asks for a folder with the same purpose.
@@ -166,7 +166,7 @@ pub(in crate) struct FileListPicker<'a> {
 impl<'a> FileListPicker<'a> {
     /// The picker named `label` over `list`; Browse asks with `PickRequest::open_many("stack")` until
     /// [`request`](Self::request) replaces it.
-    pub(in crate) fn new(label: impl Into<Label>, list: Bind<'a, FileList>) -> Self {
+    pub fn new(label: impl Into<Label>, list: Bind<'a, FileList>) -> Self {
         FileListPicker {
             label: label.into(),
             list,

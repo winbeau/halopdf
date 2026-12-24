@@ -33,7 +33,7 @@ impl Marker {
     }
 
     /// A disc of `color`; a translucent colour sits on the look's backing.
-    pub(in crate) const fn filled(at: Pos2, color: Color32) -> Self {
+    pub const fn filled(at: Pos2, color: Color32) -> Self {
         Marker { at, fill: Some(color), size: MarkerSize::Regular, radius: None, selected: false }
     }
 
@@ -44,7 +44,7 @@ impl Marker {
     }
 
     /// Drawn at `radius` in place of its size's: a ring round a picked mark, such as a selected blur pin's ring.
-    pub(in crate) const fn radius(mut self, radius: f32) -> Self {
+    pub const fn radius(mut self, radius: f32) -> Self {
         self.radius = Some(radius);
         self
     }
@@ -67,7 +67,7 @@ impl Marker {
     }
 
     /// The radius of a marker of `size`, out to the inner edge of its ring.
-    pub(in crate) fn size_radius(look: &MarkerLook, size: MarkerSize) -> f32 {
+    pub fn size_radius(look: &MarkerLook, size: MarkerSize) -> f32 {
         match size {
             MarkerSize::Regular => look.radius,
             MarkerSize::Large => look.large,
@@ -80,7 +80,7 @@ impl Marker {
     }
 
     /// The shapes, bottom first.
-    pub(in crate) fn shapes(&self, look: &MarkerLook) -> Vec<Shape> {
+    pub fn shapes(&self, look: &MarkerLook) -> Vec<Shape> {
         let radius = self.radius.unwrap_or_else(|| Self::size_radius(look, self.size));
         let mut shapes = Vec::with_capacity(4);
         if let Some(color) = self.fill {

@@ -18,7 +18,7 @@ use egui::{Response, Ui};
 pub(crate) mod stories;
 
 /// The [`ColorRequest::key`](crate::runtime::requests::ColorRequest::key) of Panel Options' Custom… colour.
-pub(in crate) const NAVIGATOR_PROXY_COLOR_KEY: &str = "navigatorOptionsDialog.proxyColor";
+pub const NAVIGATOR_PROXY_COLOR_KEY: &str = "navigatorOptionsDialog.proxyColor";
 
 craft_ui::words! {
     /// The words of Panel Options (`navigatorOptionsDialog`), English by default (Photoshop's). OK, Cancel and Reset are the common words.
@@ -73,19 +73,19 @@ fn color_label(color: ProxyColor, words: &NavigatorOptionsWords) -> Label {
 /// What Panel Options reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct NavigatorOptionsDialogOutput {
+pub struct NavigatorOptionsDialogOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The options, the pass the dialog closed as OK.
-    pub(in crate) accepted: Option<NavigatorOptions>,
+    pub accepted: Option<NavigatorOptions>,
     /// The options after the pass when they differ from the bind's at the start of the pass: a bind that does not
     /// write through applies them.
-    pub(in crate) value: Option<NavigatorOptions>,
+    pub value: Option<NavigatorOptions>,
     /// The colour request of Custom…: the app opens its colour picker and answers with
     /// [`HostRequests::answer_color`], then hands the answers back with [`NavigatorOptionsDialog::answers`].
-    pub(in crate) requests: HostRequests,
+    pub requests: HostRequests,
 }
 
 impl Outcome for NavigatorOptionsDialogOutput {
@@ -117,7 +117,7 @@ pub struct NavigatorOptionsDialog<'a> {
 
 impl<'a> NavigatorOptionsDialog<'a> {
     /// Panel Options over the options in `options`.
-    pub(in crate) fn new(options: Bind<'a, NavigatorOptions>) -> Self {
+    pub fn new(options: Bind<'a, NavigatorOptions>) -> Self {
         NavigatorOptionsDialog { options, answers: Vec::new(), open: None }
     }
 

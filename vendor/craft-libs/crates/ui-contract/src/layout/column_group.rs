@@ -109,7 +109,7 @@ fn report(ctx: &Context, group: Id, report: Report) -> Option<f32> {
 #[derive(Default)]
 pub(crate) struct Open(Vec<Frame>);
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ enum Frame {
+enum Frame {
     /// A group: rows report their widths and read the widest this pass found. `beyond` is, per run of columns a row
     /// sits after (in order from the start edge), the widest the row reaches past them (see [`report_beyond`]).
     /// `early`: per column, the narrowest width a row that shows at its measured width read in a measuring run: a
@@ -222,12 +222,17 @@ fn close(ctx: &Context, frame: Frame) -> Scoped {
 
 /// The widest content per column key of one scope, measured through the same `LayoutMemory` rule as a `Grid`
 /// `Content` column.
-pub(in crate) struct ColumnGroup {
+pub struct ColumnGroup {
     id: Id,
     ctx: Context,
 }
 
 impl ColumnGroup {
+    /// Runs `rows` with a group named `key` under `ui`. A measuring run records the widest width per column the rows
+    /// reported, and a real run's rows read it.
+    pub fn scope<R>(ui: &mut Ui, key: impl Hash + Debug, rows: impl FnOnce(&mut Ui, &mut ColumnGroup) -> R) -> R {
+        Self::scope_measured(ui, key, None, rows).0
+    }
 
     /// `scope`, with what a measuring run of the rows found once every row has reported. Only the end of the scope
     /// knows the widest columns, so a row that ran before the widest one measured against a narrower column than the
@@ -321,7 +326,7 @@ impl ColumnGroup {
 
     /// Runs `rows` with no group open: a labelled row inside reads no column, whatever group is open outside. The
     /// bodies that lay out apart from the group run in one (`shared_labels`).
-    pub(in crate) fn barrier<R>(ui: &mut Ui, rows: impl FnOnce(&mut Ui) -> R) -> R {
+    pub fn barrier<R>(ui: &mut Ui, rows: impl FnOnce(&mut Ui) -> R) -> R {
         Self::framed(ui, Frame::Barrier, rows)
     }
 
@@ -367,6 +372,12 @@ impl ColumnGroup {
         });
     }
 
+    /// The width every row gives column `column`: the widest content this pass's measuring run found, or in that run
+    /// the widest so far. `content` is this row's own width.
+    pub fn width(&mut self, ui: &Ui, column: &ColumnKey, content: f32) -> f32 {
+        debug_assert!(ui.ctx() == &self.ctx, "a column group is used in the context that opened it");
+        shared_width(&self.ctx, self.id, column, content)
+    }
 }
 
 /// The width of `column` in the group the innermost open frame reads, `None` when no group is open or a barrier is.

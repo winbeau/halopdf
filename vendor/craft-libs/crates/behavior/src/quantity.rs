@@ -85,7 +85,7 @@ impl Reader {
     }
 
     /// The decimal separator the reader reads and writes.
-    pub(in crate) fn decimal_separator(&self) -> char {
+    pub fn decimal_separator(&self) -> char {
         self.decimal
     }
 
@@ -96,7 +96,7 @@ impl Reader {
 
     /// The value of `text` and the tag of the unit its last quantity named (`None` for a bare number or an untagged
     /// unit).
-    pub(in crate) fn read_tagged(&self, text: &str, start: Option<f64>) -> Result<(f64, Option<u32>), NotAValue> {
+    pub fn read_tagged(&self, text: &str, start: Option<f64>) -> Result<(f64, Option<u32>), NotAValue> {
         let chars: Vec<char> = text.chars().filter(|c| !c.is_whitespace()).collect();
         let mut parse = Parse { reader: self, chars: &chars, at: 0, tag: None };
         let value = match (chars.first(), start) {

@@ -15,7 +15,7 @@ use crate::model::{Alternate, Builtin, Item, ItemKind, MenuBar, Node};
 /// What the native menu reports.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum Event {
+pub enum Event {
     /// An item was chosen with the mouse (or the keyboard inside an open menu), or by a key
     /// equivalent the app's key handling doesn't know ([`crate::Item::layout_shortcut`]): the
     /// item's command.
@@ -34,7 +34,7 @@ pub(in crate) enum Event {
 /// menu with Copy, Cut and Paste items).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ClipboardKeys {
+pub enum ClipboardKeys {
     /// As egui-winit makes them without a native menu: ⌘C is [`egui::Event::Copy`], ⌘X
     /// [`egui::Event::Cut`], and ⌘V a [`egui::ViewportCommand::RequestPaste`], which eframe answers
     /// with an [`egui::Event::Paste`] of the clipboard's text in the next frame, each in the window
@@ -50,24 +50,30 @@ pub(in crate) enum ClipboardKeys {
 /// the key.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, MemoProps)]
 #[non_exhaustive]
-pub(in crate) struct Gate {
+pub struct Gate {
     /// A modal dialog is open.
-    pub(in crate) modal: bool,
+    pub modal: bool,
     /// The shortcut editor is recording a chord.
-    pub(in crate) recording_shortcut: bool,
+    pub recording_shortcut: bool,
     /// A text field has the keys.
-    pub(in crate) text_editing: bool,
+    pub text_editing: bool,
 }
 
 impl Gate {
     /// A modal dialog is open.
-    pub(in crate) fn modal(mut self, on: bool) -> Gate {
+    pub fn modal(mut self, on: bool) -> Gate {
         self.modal = on;
         self
     }
 
+    /// The shortcut editor is recording a chord.
+    pub fn recording_shortcut(mut self, on: bool) -> Gate {
+        self.recording_shortcut = on;
+        self
+    }
+
     /// A text field has the keys.
-    pub(in crate) fn text_editing(mut self, on: bool) -> Gate {
+    pub fn text_editing(mut self, on: bool) -> Gate {
         self.text_editing = on;
         self
     }
@@ -77,12 +83,12 @@ impl Gate {
     /// because it asks the window to close, and the app's close guard knows about its dialogs; an
     /// app's own Quit item ([`crate::ItemRole::Quit`]) is greyed with its other commands. A text field having the keys doesn't stop a click: menu commands run while
     /// typing, as in a Mac app, and the keys a field keeps are handled before the menus see them.
-    pub(in crate) fn allows(&self, item: &Item) -> bool {
+    pub fn allows(&self, item: &Item) -> bool {
         self.allows_command(&item.command)
     }
 
     /// [`Gate::allows`] for an item that runs `command`.
-    pub(in crate) fn allows_command(&self, command: &CommandRef) -> bool {
+    pub fn allows_command(&self, command: &CommandRef) -> bool {
         !(self.modal || self.recording_shortcut) || Builtin::of(command).is_some()
     }
 
@@ -112,12 +118,15 @@ impl Gate {
     }
 }
 
+/// An app's [`NativeMenu::on_command`] hook: `true` when it ran the command.
+pub type CommandHook = Box<dyn Fn(&CommandRef) -> bool + Send + Sync>;
+
 /// What a backend's menu event handler needs from the driver when an item is chosen: the
 /// current [`Gate`] and the app's [`NativeMenu::on_command`] hook. The platform calls the handler
 /// between frames, from the event that chose the item, so this is shared with the driver rather
 /// than borrowed from it. [`NativeMenu::new`] hands it to the backend ([`Backend::attach`]).
 #[derive(Clone, Default)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) struct Dispatch(Arc<Mutex<Shared>>);
+pub struct Dispatch(Arc<Mutex<Shared>>);
 
 type SharedHook = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
@@ -136,7 +145,7 @@ impl Dispatch {
     /// gate allows on an app command
     /// (not a [`Builtin`]) also goes to the app's [`NativeMenu::on_command`] hook, before this
     /// returns; when the hook ran it, the event is [`Event::Handled`].
-    pub(in crate) fn chosen(
+    pub fn chosen(
         &self,
         command: &CommandRef,
         shortcut: Option<&Chord>,
@@ -173,7 +182,7 @@ impl Dispatch {
 }
 
 /// A platform's native menu bar.
-pub(in crate) trait Backend {
+pub trait Backend {
     /// Bring the menu in step with `bar`: update labels, enabled and checked in place, or
     /// rebuild when its structure changed ([`crate::structure_key`], [`crate::window_key`]).
     fn sync(&mut self, bar: &MenuBar);
@@ -192,7 +201,7 @@ pub(in crate) trait Backend {
 }
 
 /// The native menu bar, while the app uses one (its in-window menus are hidden then).
-pub(in crate) struct NativeMenu {
+pub struct NativeMenu {
     backend: Box<dyn Backend>,
     /// The key the menus were last built from.
     state: Option<u128>,
@@ -219,7 +228,7 @@ pub(in crate) struct NativeMenu {
 
 impl NativeMenu {
     /// A menu driver for `backend`. Calls [`Backend::attach`] once.
-    pub(in crate) fn new(mut backend: Box<dyn Backend>) -> NativeMenu {
+    pub fn new(mut backend: Box<dyn Backend>) -> NativeMenu {
         let dispatch = Dispatch::default();
         backend.attach(dispatch.clone());
         NativeMenu {
@@ -240,6 +249,29 @@ impl NativeMenu {
         }
     }
 
+    /// Choose how ⌘C, ⌘X and ⌘V reach the app; see [`ClipboardKeys`].
+    pub fn clipboard_keys(mut self, keys: ClipboardKeys) -> NativeMenu {
+        self.clipboard = keys;
+        self
+    }
+
+    /// The per-command rules under the gate ([`Gate::allows_under`]), set beside
+    /// [`NativeMenu::set_gate`] when they change: the items they forbid are greyed, and their
+    /// clicks and key equivalents dropped, as for the gate.
+    ///
+    /// Rules hold a closure and can't be compared: the caller bumps [`ModalRules::revision`] when
+    /// they change, and a call with the revision it last set does nothing.
+    pub fn set_modal_rules(&mut self, rules: ModalRules) {
+        if self.rules_revision == Some(rules.revision) {
+            return;
+        }
+        self.rules_revision = Some(rules.revision);
+        self.dispatch.lock().rules = rules.clone();
+        self.rules = rules;
+        // Sync the greying again without laying out.
+        self.synced_gate = None;
+    }
+
     /// What may run from the menus. Call it every frame, before [`NativeMenu::take_clicks`]; it
     /// also holds for the menu events that arrive until the next call.
     ///
@@ -255,9 +287,22 @@ impl NativeMenu {
     ///   typing, except the keys the field handles itself: ⌘C, ⌘X and ⌘V (following
     ///   [`ClipboardKeys`]) and [`craft_keymap::text_editing_chords`] (⌘A, ⌘Z, ⇧⌘Z, ⌘←, …) stay
     ///   key presses.
-    pub(in crate) fn set_gate(&mut self, gate: Gate) {
+    pub fn set_gate(&mut self, gate: Gate) {
         self.gate = gate;
         self.dispatch.lock().gate = gate;
+    }
+
+    /// Run `hook` with each command clicked in the menus, from the menu event handler, as the
+    /// click arrives: on macOS on the main thread, between frames, also while egui is idle. Only
+    /// app commands the current gate ([`NativeMenu::set_gate`]) allows reach it, and key
+    /// equivalents reported as key presses don't. It must return quickly; it is for waking the
+    /// app's own loop or a worker.
+    ///
+    /// The hook returns `true` when it ran the command: [`NativeMenu::take_clicks`] then leaves
+    /// it out. A command it returned `false` for comes back from `take_clicks`, after the gate as
+    /// it is then.
+    pub fn on_command(&mut self, hook: CommandHook) {
+        self.dispatch.lock().hook = Some(Arc::from(hook));
     }
 
     /// Once per frame, before [`NativeMenu::set_gate`]: key equivalents become the key presses they were, and
@@ -321,7 +366,7 @@ impl NativeMenu {
     /// [`Builtin::Minimize`] (minimizes the window) and [`Builtin::Quit`] (craft-quit's
     /// [`craft_quit::on_menu_event`] asks the window to close, so the app's close decision runs) are run here and left out. A ⌘V from the menu
     /// ([`ClipboardKeys::Egui`]) is asked of eframe here too.
-    pub(in crate) fn take_clicks(&mut self, ctx: &egui::Context) -> Vec<CommandRef> {
+    pub fn take_clicks(&mut self, ctx: &egui::Context) -> Vec<CommandRef> {
         if std::mem::take(&mut self.paste) {
             ctx.send_viewport_cmd_to(WindowHost::of(ctx).key_window(), egui::ViewportCommand::RequestPaste);
         }
@@ -352,7 +397,7 @@ impl NativeMenu {
     ///
     /// Returns the layout's clashes when they differ from the last ones returned, for the app to
     /// log; otherwise nothing.
-    pub(in crate) fn sync_with<K: MemoProps + ?Sized>(&mut self, key: &K, build: impl FnOnce() -> Layout) -> Vec<Clash> {
+    pub fn sync_with<K: MemoProps + ?Sized>(&mut self, key: &K, build: impl FnOnce() -> Layout) -> Vec<Clash> {
         let key = MemoKey::of(key);
         let relayout = self.state != Some(key) || self.dirty;
         if !relayout && self.synced_gate == Some(self.gate) {

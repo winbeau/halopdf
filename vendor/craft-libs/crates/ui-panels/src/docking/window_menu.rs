@@ -18,7 +18,7 @@ use std::hash::Hash;
 /// open, through [`WindowMenuRowsOutput::flyout`], which the app writes to the binding it gives `DockArea::flyout`.
 #[derive(crate::contract::Pattern)]
 #[pattern(probe(WindowMenuRows<'static, u32>))]
-pub(in crate) struct WindowMenuRows<'a, P> {
+pub struct WindowMenuRows<'a, P> {
     layout: &'a Layout<P>,
     specs: &'a dyn SpecSource<P>,
     order: &'a [P],
@@ -28,24 +28,24 @@ pub(in crate) struct WindowMenuRows<'a, P> {
 /// What the rows report.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct WindowMenuRowsOutput<P> {
+pub struct WindowMenuRowsOutput<P> {
     /// What the picked row asks for.
-    pub(in crate) action: Option<Action<P>>,
+    pub action: Option<Action<P>>,
     /// The open flyout the picked row asks for, when its panel is in a column collapsed to icons: that panel, or
     /// `None` to close the flyout it had open.
-    pub(in crate) flyout: Option<Option<P>>,
+    pub flyout: Option<Option<P>>,
 }
 
 impl<'a, P: Clone + Eq + Hash> WindowMenuRows<'a, P> {
     /// Rows for `order` (every panel the app has, open or not), checked from `layout`, labelled by `specs`, the
     /// host's spec model the dock shows ([`DockArea::new`](crate::docking)).
-    pub(in crate) fn new(layout: &'a Layout<P>, specs: &'a dyn SpecSource<P>, order: &'a [P]) -> Self {
+    pub fn new(layout: &'a Layout<P>, specs: &'a dyn SpecSource<P>, order: &'a [P]) -> Self {
         WindowMenuRows { layout, specs, order, flyout: None }
     }
 
     /// The panel whose flyout is open: the value of the binding the app gives `DockArea::flyout`.
     #[must_use]
-    pub(in crate) fn flyout(mut self, open: Option<&'a P>) -> Self {
+    pub fn flyout(mut self, open: Option<&'a P>) -> Self {
         self.flyout = open;
         self
     }

@@ -97,21 +97,33 @@ fn one() -> f32 {
 #[non_exhaustive]
 pub struct Defaults {
     /// Size of a first window, in points.
-    pub(in crate) size: [f32; 2],
+    pub size: [f32; 2],
     /// The smallest window, in points. Yields to a monitor smaller than this.
     pub min: [f32; 2],
     /// Points a monitor loses to the taskbar, Dock or menu bar, per axis.
-    pub(in crate) screen_room: [f32; 2],
+    pub screen_room: [f32; 2],
     /// Restore full screen. Off by default: most apps open as a window.
-    pub(in crate) restore_fullscreen: bool,
+    pub restore_fullscreen: bool,
     /// The platform hides window positions (Wayland): none is applied or returned.
-    pub(in crate) no_position: bool,
+    pub no_position: bool,
 }
 
 impl Defaults {
     /// Defaults for a first window of `size` points and a minimum of `min` points.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub fn new(size: [f32; 2], min: [f32; 2]) -> Self {
+    pub fn new(size: [f32; 2], min: [f32; 2]) -> Self {
         Self { size, min, screen_room: SCREEN_ROOM, restore_fullscreen: false, no_position: false }
+    }
+
+    /// Set the room a monitor loses to the taskbar, Dock or menu bar.
+    pub fn with_screen_room(mut self, room: [f32; 2]) -> Self {
+        self.screen_room = room;
+        self
+    }
+
+    /// Set whether full screen is restored.
+    pub fn with_restore_fullscreen(mut self, on: bool) -> Self {
+        self.restore_fullscreen = on;
+        self
     }
 
     /// Set whether the platform hides window positions.

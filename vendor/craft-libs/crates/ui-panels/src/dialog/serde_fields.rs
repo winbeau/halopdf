@@ -7,13 +7,13 @@ use serde_json::Value;
 use super::host::FieldRefusal;
 
 /// The value as a JSON object; `None` when it does not serialise to one.
-pub(in crate) fn serde_fields<T: Serialize>(value: &T) -> Option<serde_json::Value> {
+pub fn serde_fields<T: Serialize>(value: &T) -> Option<serde_json::Value> {
     serde_json::to_value(value).ok().filter(Value::is_object)
 }
 
 /// Replaces the top-level key `field` of `value` with `json`, by serialising the value, replacing the key and reading
 /// it back. An unknown key or a value `T` cannot hold gives the refusal's message and leaves `value` unchanged.
-pub(in crate) fn set_serde_field<T: Serialize + DeserializeOwned>(value: &mut T, field: &str, json: serde_json::Value) -> Result<(), String> {
+pub fn set_serde_field<T: Serialize + DeserializeOwned>(value: &mut T, field: &str, json: serde_json::Value) -> Result<(), String> {
     let Some(Value::Object(mut object)) = serde_json::to_value(&*value).ok() else {
         return Err(FieldRefusal::NoFields.message(field));
     };

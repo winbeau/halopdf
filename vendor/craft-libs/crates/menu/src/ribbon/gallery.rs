@@ -61,7 +61,7 @@ craft_ui::words! {
 #[must_use = "show the gallery with `show`"]
 #[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
 #[component(overlay, probe(Gallery<'static, usize>))]
-pub(in crate) struct Gallery<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
+pub struct Gallery<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
     #[common]
     common: Common,
     items: &'a [GalleryItem<'a, K>],
@@ -108,7 +108,7 @@ fn last_start(len: usize, visible: usize) -> usize {
 impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
     /// A gallery named `label` over `items`, with `current` marked. The counts of `tiles` are the caller's: a
     /// gallery without them shows one tile per level.
-    pub(in crate) fn new(label: impl Into<Label>, items: &'a [GalleryItem<'a, K>], current: Option<&'a K>) -> Self {
+    pub fn new(label: impl Into<Label>, items: &'a [GalleryItem<'a, K>], current: Option<&'a K>) -> Self {
         Gallery {
             common: Common::new(),
             items,
@@ -130,7 +130,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
     }
 
     /// How many tiles show at the full and the compact level, each at least 1.
-    pub(in crate) fn tiles(mut self, full: u8, compact: u8) -> Self {
+    pub fn tiles(mut self, full: u8, compact: u8) -> Self {
         self.full = full.max(1);
         self.compact = compact.max(1);
         self
@@ -138,8 +138,14 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
 
     /// One rounded frame around the tiles and the buttons, on the surface of the ribbon's card, as Word's Styles gallery:
     /// the tiles stand evenly in it with no surface of their own, and the buttons fill its end, behind one line.
-    pub(in crate) fn framed(mut self) -> Self {
+    pub fn framed(mut self) -> Self {
         self.framed = true;
+        self
+    }
+
+    /// No up, down and More buttons while every item shows at the level: nothing is left to step to.
+    pub fn spare_buttons(mut self) -> Self {
+        self.spare_buttons = true;
         self
     }
 
@@ -194,18 +200,18 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
 }
 
 /// One tile of a gallery.
-pub(in crate) struct GalleryItem<'a, K> {
+pub struct GalleryItem<'a, K> {
     /// What the tile picks.
-    pub(in crate) key: K,
+    pub key: K,
     /// The tile's name.
-    pub(in crate) label: Label,
+    pub label: Label,
     /// How the tile is drawn.
-    pub(in crate) face: GalleryFace<'a>,
+    pub face: GalleryFace<'a>,
 }
 
 /// How a gallery tile is drawn. Each tile builds a `Picture` from its face when it shows.
 #[non_exhaustive]
-pub(in crate) enum GalleryFace<'a> {
+pub enum GalleryFace<'a> {
     /// An image from `Picture`'s store, made again when `revision` changes.
     #[non_exhaustive]
     Image {
@@ -248,7 +254,7 @@ impl<'a> GalleryFace<'a> {
     }
 
     /// A thumbnail under `key`, rendered by `source` into `thumbnails`.
-    pub(in crate) fn rendered(key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
+    pub fn rendered(key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
         GalleryFace::Rendered { key, thumbnails, source }
     }
 
@@ -269,7 +275,7 @@ impl<'a> GalleryFace<'a> {
 
 /// What the More button of a gallery opens.
 #[non_exhaustive]
-pub(in crate) enum GalleryMore<'a> {
+pub enum GalleryMore<'a> {
     /// A grid of every tile.
     Grid,
     /// Every tile with its item's name under it, this many to a row, as the strip shows its tiles: the current one is
@@ -283,14 +289,14 @@ pub(in crate) enum GalleryMore<'a> {
 
 /// What a gallery reports for a pass.
 #[non_exhaustive]
-pub(in crate) struct GalleryOutput<K> {
+pub struct GalleryOutput<K> {
     /// The tile picked this pass.
-    pub(in crate) picked: Option<K>,
+    pub picked: Option<K>,
     /// A context menu was asked for on a tile: a secondary click, the Menu key or Shift+F10.
-    pub(in crate) menu: Option<ContextMenuRequest<K>>,
+    pub menu: Option<ContextMenuRequest<K>>,
     /// The gallery's response.
     // PLAN: S-L214 drops this field, but `Outcome` (the component output's bound) reads the response through it.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl<K> Outcome for GalleryOutput<K> {
@@ -739,7 +745,7 @@ impl Component for StepButton {
 /// The style of the gallery: the gap between its tiles.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct GalleryStyle {
+pub struct GalleryStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// A framed gallery's fill, edge and corner radius.

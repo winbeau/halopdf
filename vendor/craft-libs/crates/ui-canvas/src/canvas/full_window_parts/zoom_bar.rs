@@ -30,9 +30,9 @@ fn hundredths(percent: f64) -> i64 {
 /// What the zoom bar reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct FullWindowZoomBarOutput {
+pub struct FullWindowZoomBarOutput {
     /// The strip's response.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl Outcome for FullWindowZoomBarOutput {
@@ -59,7 +59,7 @@ impl Outcome for FullWindowZoomBarOutput {
 /// [`FullWindowDialog`]: crate::dialog::FullWindowDialog
 #[derive(crate::contract::Pattern)]
 #[must_use = "show the bar with `show`"]
-pub(in crate) struct FullWindowZoomBar<'a> {
+pub struct FullWindowZoomBar<'a> {
     view: Bind<'a, FullWindowView>,
     progress: Option<Option<f32>>,
     note: Option<Label>,
@@ -68,19 +68,19 @@ pub(in crate) struct FullWindowZoomBar<'a> {
 impl<'a> FullWindowZoomBar<'a> {
     /// A zoom bar for `view`, the same view the canvas above it shows. A binding with a kept or write-through source
     /// takes the bar's edits; a given one only shows.
-    pub(in crate) fn new(view: Bind<'a, FullWindowView>) -> Self {
+    pub fn new(view: Bind<'a, FullWindowView>) -> Self {
         FullWindowZoomBar { view, progress: None, note: None }
     }
 
     /// The preview's progress: `None` shows the note, `Some(None)` an indeterminate bar, `Some(Some(f))` a bar at `f`
     /// (0 to 1). `FullWindowStatus::progress` gives it.
-    pub(in crate) fn progress(mut self, progress: Option<Option<f32>>) -> Self {
+    pub fn progress(mut self, progress: Option<Option<f32>>) -> Self {
         self.progress = progress;
         self
     }
 
     /// Text after the select while no progress shows: "Preview 120 ms".
-    pub(in crate) fn note(mut self, note: impl Into<Label>) -> Self {
+    pub fn note(mut self, note: impl Into<Label>) -> Self {
         self.note = Some(note.into());
         self
     }

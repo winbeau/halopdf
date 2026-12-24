@@ -6,8 +6,7 @@ mod dialogs;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
- /*G0*/
-pub(in crate) use self::dialogs::WindowDialogs; /*G0*/
+pub use self::dialogs::{ShellDialogsCx, WindowDialogs};
 use super::canvas_shell::slots as keys;
 use super::regions::{Claim, SlotSize, layout};
 use super::reveal::{Aim, Reveal, Tracking};
@@ -73,9 +72,9 @@ pub struct ShellRegionStyle {
 /// What a shell region reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct ShellRegionOutput {
+pub struct ShellRegionOutput {
     /// The region's response; its rect is the region's place in the window.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl Outcome for ShellRegionOutput {
@@ -117,7 +116,7 @@ impl ShellRegion {
 
     /// The content of a shell shown inside a region of another window: it fills its room, answers the screen-mode
     /// commands of its own scope and never frames or resizes the OS window.
-    pub(in crate) fn embedded() -> Self {
+    pub fn embedded() -> Self {
         let props =
             ContainerProps::new().sizing(crate::contract::Sizing::Fill).surface(SurfaceKind::Background).command_scope(ScreenModeCommands::SCOPE);
         ShellRegion { common: Common::new(), props, shell: None, mode_set: None, senses_surface: false }
@@ -292,21 +291,21 @@ struct Parts {
 /// What [`AppShell::show`] drew.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct AppShellOutput {
+pub struct AppShellOutput {
     /// The response of the window's root region.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The body's rect and the rects of the shown slots, in the order drawn.
-    pub(in crate) regions: ShellRegions,
+    pub regions: ShellRegions,
     /// Slots are shown by a reveal on this pass (Tab or edge).
-    pub(in crate) revealed: bool,
+    pub revealed: bool,
     /// The panels are hidden while the tools and bars stay (Shift+Tab). A body that hosts panels reads it with
     /// `ShellCx::panels_hidden`.
-    pub(in crate) panels_hidden: bool,
+    pub panels_hidden: bool,
     /// The screen mode after this pass.
-    pub(in crate) screen_mode: ScreenMode,
+    pub screen_mode: ScreenMode,
     /// Whether the drop-down slot ([`Slot::drops`]) shows after this pass. A host that binds `dropped` with
     /// `Bind::given` writes it back, so a press in the body or a mode change that cleared it holds.
-    pub(in crate) dropped: bool,
+    pub dropped: bool,
 }
 
 impl Outcome for AppShellOutput {
@@ -404,7 +403,7 @@ pub struct AppShell<'a, S> {
 
 impl<'a, S> AppShell<'a, S> {
     /// A shell for `window` with no slots.
-    pub(in crate) fn new(window: WindowKey) -> Self {
+    pub fn new(window: WindowKey) -> Self {
         AppShell {
             window,
             bare: false,
@@ -429,20 +428,20 @@ impl<'a, S> AppShell<'a, S> {
 
     /// A window with no chrome (a torn-off document window): only a body, with the same window scope. Slots added to
     /// it are not shown.
-    pub(in crate) fn bare(window: WindowKey) -> Self {
+    pub fn bare(window: WindowKey) -> Self {
         AppShell { bare: true, ..Self::new(window) }
     }
 
     /// A shell shown inside a region of another window (a story cell, a preview). Its screen modes act inside its
     /// region: full screen hides and reveals its slots there and never asks the OS window for anything. `window` keys
     /// its state, its Tab toggle and its dialog host, so two embedded shells need two keys.
-    pub(in crate) fn embedded(window: WindowKey) -> Self {
+    pub fn embedded(window: WindowKey) -> Self {
         AppShell { embedded: true, ..Self::new(window) }
     }
 
     /// The title bar slot, the first top slot, keyed `"title"`: visible, and revealing in body-only mode. The title bar
     /// types fill it.
-    pub(in crate) fn title_bar(self, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn title_bar(self, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         self.title(Slot::new(keys::TITLE).reveal(), add)
     }
 
@@ -452,27 +451,33 @@ impl<'a, S> AppShell<'a, S> {
         self
     }
 
+    /// The title bar slot with the host's menu bar flag: `visible` shows it, and it reveals in body-only mode only when
+    /// it is on.
+    pub fn title_bar_if(self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+        self.title(Slot::new(keys::TITLE).visible(visible).reveal_if(visible), add)
+    }
+
     /// The options bar, a top slot keyed `"options"` that reveals in body-only mode.
-    pub(in crate) fn options_bar(mut self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn options_bar(mut self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         let slot = Slot::new(keys::OPTIONS).visible(visible).reveal();
         self.slots.push(Placed { slot, edge: PaneEdge::Top, title: false, named: Some(|words| words.options.clone()), add: Box::new(add) });
         self
     }
 
     /// The status bar, a bottom slot keyed `"status"` that never reveals.
-    pub(in crate) fn status(mut self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn status(mut self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         let slot = Slot::new(keys::STATUS).visible(visible);
         self.slots.push(Placed { slot, edge: PaneEdge::Bottom, title: false, named: Some(|words| words.status.clone()), add: Box::new(add) });
         self
     }
 
     /// A top slot, below the ones added before it.
-    pub(in crate) fn top(self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn top(self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         self.place(PaneEdge::Top, slot, add)
     }
 
     /// A bottom slot, above the ones added before it.
-    pub(in crate) fn bottom(self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
+    pub fn bottom(self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         self.place(PaneEdge::Bottom, slot, add)
     }
 

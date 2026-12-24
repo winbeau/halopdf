@@ -41,7 +41,7 @@ impl<P> DragUnit<P> {
 }
 
 /// A drag payload a dock resolves drops for.
-pub(in crate) trait DockDrag<P> {
+pub trait DockDrag<P> {
     /// What the drag moves in `layout`; `None` when the dragged panel is not in it.
     fn unit(&self, layout: &Layout<P>) -> Option<DragUnit<P>>;
     /// The size of what the drag left where it started, which a float takes; `None` floats it at its own or the
@@ -96,7 +96,7 @@ pub struct DockDropped<P> {
     /// The change the drop makes to the layout.
     pub action: Action<P>,
     /// Where the dragged unit would land.
-    pub(in crate) mark: DropMark,
+    pub mark: DropMark,
 }
 
 /// The panels of the group, tab node or window frame that holds `anchor`.
@@ -277,6 +277,25 @@ fn under_pointer<P>(space: &FloatSpace<P>, at: Pos2, size: Vec2) -> Rect {
     Rect::from_min_size(min, size)
 }
 
+/// The action a release of `drag` at `at` makes in the dock `dock`, by the spots of the previous pass; `None` where
+/// no spot takes the drag. Call it from the dock's `DropTarget::accept` only (see `DockTargets::resolve`).
+pub fn resolve_drop<P, D>(
+    ctx: &Context,
+    dock: Id,
+    layout: &Layout<P>,
+    at: Pos2,
+    drag: &D,
+    permissions: &dyn Fn(&P) -> Permissions,
+) -> Option<Action<P>>
+where
+    P: Clone + Eq + Hash + Send + 'static,
+    D: DockDrag<P>,
+{
+    let unit = drag.unit(layout)?;
+    let (spot, _) = DockTargets::<P>::resolve(ctx, dock, at)?;
+    action_for(layout, &spot, &unit, permissions).map(|(action, _)| action)
+}
+
 /// The drop target of one dock over one layout, for a tab drag ([`PanelDrag`]) and a group drag ([`GroupDrag`]).
 ///
 /// It accepts a move only. A release over a spot docks the unit there. With `placing`, the mark over a spot is the
@@ -290,7 +309,7 @@ fn under_pointer<P>(space: &FloatSpace<P>, at: Pos2, size: Vec2) -> Rect {
 pub struct DockDropTarget<'a, P> {
     ctx: &'a Context,
     /// The dock whose spots resolve the pointer.
-    pub(in crate) dock: Id,
+    pub dock: Id,
     layout: &'a Layout<P>,
     permissions: &'a dyn Fn(&P) -> Permissions,
     /// The layout direction, which mirrors side marks.
@@ -426,8 +445,8 @@ impl<P: Clone + Eq + Hash + Send + 'static> DropTarget<GroupDrag<P>> for DockDro
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::contract::MemoProps)]
 #[doc(hidden)]
 pub struct Arrangement {
-    pub(in crate) dock: Id,
-    pub(in crate) generation: u64,
+    pub dock: Id,
+    pub generation: u64,
 }
 
 /// The env value a dock area puts into its body: the arrangement it shows. `None` outside a dock area.
@@ -454,7 +473,7 @@ pub(crate) fn started(env: &EnvView<'_>) -> Option<Arrangement> {
 /// Starts the drag of `unit`, whose shown panel is `active` and whose size where it starts is `source`. A group or a
 /// column shows `name` inside the region its drop would take ([`DragPreview::Named`]). A window moves itself, so its
 /// drag shows nothing and `name` is `None`.
-pub(in crate) fn start_group_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, source: Option<Vec2>, name: Option<Label>)
+pub fn start_group_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, source: Option<Vec2>, name: Option<Label>)
 where
     P: Clone + Send + Sync + 'static,
     C: Component,
@@ -467,7 +486,7 @@ where
 /// Starts the drag of `unit` out of a collapsed column, from its icons of size `strip`, whose shown panel is
 /// `active`: the region its drop would take shows `label`, and a float of the unit lands collapsed with its strip under
 /// the pointer ([`float_drop`]).
-pub(in crate) fn start_icon_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, strip: Vec2, label: Label)
+pub fn start_icon_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, strip: Vec2, label: Label)
 where
     P: Clone + Send + Sync + 'static,
     C: Component,

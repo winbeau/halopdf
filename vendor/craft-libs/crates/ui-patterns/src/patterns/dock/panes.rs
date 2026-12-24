@@ -35,7 +35,7 @@ pub(crate) mod stories;
 /// Where a pane is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PanePlace {
+pub enum PanePlace {
     /// Docked to an edge: `Start`, `End`, `Top` or `Bottom`. `Center` is not an edge of the area; such a pane is not
     /// shown.
     Docked(PaneEdge),
@@ -47,22 +47,22 @@ pub(in crate) enum PanePlace {
 /// [`PaneContent::state`].
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct PaneState {
+pub struct PaneState {
     /// Docked to an edge or floating.
-    pub(in crate) place: PanePlace,
+    pub place: PanePlace,
     /// The width of a start or end pane, or the height of a top or bottom pane. `None`: the pane keeps the size it
     /// first took.
-    pub(in crate) size: Option<f32>,
+    pub size: Option<f32>,
     /// The floating frame's rect, also kept while the pane is docked. `None`: the frame opens at the pane's float
     /// size.
-    pub(in crate) float_rect: Option<Rect>,
+    pub float_rect: Option<Rect>,
     /// A floating pane shows its title row only. Kept while the pane is docked, where it has no effect.
-    pub(in crate) minimized: bool,
+    pub minimized: bool,
 }
 
 impl PaneState {
     /// A pane docked to `edge`, `size` along the edge, with no remembered floating rect.
-    pub(in crate) const fn docked(edge: PaneEdge, size: f32) -> Self {
+    pub const fn docked(edge: PaneEdge, size: f32) -> Self {
         PaneState { place: PanePlace::Docked(edge), size: Some(size), float_rect: None, minimized: false }
     }
 
@@ -86,7 +86,7 @@ impl PaneState {
 /// How docked panes share an edge.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum SidePolicy {
+pub enum SidePolicy {
     /// Every pane on an edge shows, side by side in `panes` order, the first outermost. A drop over the outer half of
     /// a docked pane docks directly outside it, over its inner half directly inside it, and in the area's edge band
     /// outermost.
@@ -100,7 +100,7 @@ pub(in crate) enum SidePolicy {
 /// A change the user asked for. The area applies none of them to the app's state.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum PaneRequest<P> {
+pub enum PaneRequest<P> {
     /// The user closed the pane.
     Close(P),
     /// The user moved the pane to a new place.
@@ -124,7 +124,7 @@ pub(in crate) enum PaneRequest<P> {
 
 impl<P> PaneRequest<P> {
     /// The pane the request is about.
-    pub(in crate) fn pane(&self) -> &P {
+    pub fn pane(&self) -> &P {
         match self {
             Self::Close(p)
             | Self::Place(p, _)
@@ -141,7 +141,7 @@ impl<P> PaneRequest<P> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
 #[command(prefix = "pane", scope = "pane")]
 #[non_exhaustive]
-pub(in crate) enum PaneCommands {
+pub enum PaneCommands {
     /// Dock the pane outermost at the start edge.
     #[command(label = "Move to Start")]
     MoveToStart,
@@ -169,39 +169,39 @@ const MOVES: [PaneCommands; 5] =
 /// What the app says about a pane.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct PaneSpec {
+pub struct PaneSpec {
     /// The title; it may follow the selection.
-    pub(in crate) title: Label,
+    pub title: Label,
     /// The state used when the app keeps none.
-    pub(in crate) default_state: PaneState,
+    pub default_state: PaneState,
     /// The limits of the pane's body: along the edge for a docked pane, both ways for a floating one.
-    pub(in crate) limits: SizeLimits,
+    pub limits: SizeLimits,
     /// The size of the floating frame the first time the pane floats.
-    pub(in crate) float_size: Vec2,
+    pub float_size: Vec2,
     /// `false`: no Move or Float items and no title drag.
-    pub(in crate) movable: bool,
+    pub movable: bool,
     /// `false`: no close action and no Close item (a context pane the app shows from its own state).
-    pub(in crate) closable: bool,
+    pub closable: bool,
     /// `false`: a docked pane has no title row, for a body that draws its own header. A floating pane always has
     /// one, since it moves the frame.
-    pub(in crate) title_bar: bool,
+    pub title_bar: bool,
     /// `true`: the body is one collection (a layers list, a bin) that owns the scroll. `false`: the pane scrolls its
     /// body.
-    pub(in crate) collection_body: bool,
+    pub collection_body: bool,
     /// The edges the pane may dock at; a request for another edge is refused and its commands are left out.
-    pub(in crate) edges: PaneEdges,
+    pub edges: PaneEdges,
 }
 
 /// The edges a pane may dock at: a set over `Start`, `End`, `Top` and `Bottom`. The centre is no edge of a pane area
 /// and is in no set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) struct PaneEdges(u8);
+pub struct PaneEdges(u8);
 
 impl PaneEdges {
     /// Every edge: start, end, top and bottom.
     pub const ALL: PaneEdges = PaneEdges(0b1111);
     /// The start and end edges only: a pane that docks beside the document, never above or below it.
-    pub(in crate) const SIDES: PaneEdges = PaneEdges(0b0011);
+    pub const SIDES: PaneEdges = PaneEdges(0b0011);
 
     /// The bit of `edge`; the centre has none.
     fn bit(edge: PaneEdge) -> u8 {
@@ -222,7 +222,7 @@ impl PaneEdges {
 
 impl PaneSpec {
     /// A movable, closable pane titled `title` with a title row and no size limits.
-    pub(in crate) fn new(title: impl Into<Label>, default_state: PaneState, float_size: Vec2) -> Self {
+    pub fn new(title: impl Into<Label>, default_state: PaneState, float_size: Vec2) -> Self {
         PaneSpec {
             title: title.into(),
             default_state,
@@ -238,7 +238,7 @@ impl PaneSpec {
 }
 
 /// The app's side of a pane: its data and its contents.
-pub(in crate) trait PaneContent<P> {
+pub trait PaneContent<P> {
     /// The pane's title, limits and defaults.
     fn spec(&self, pane: &P) -> PaneSpec;
 
@@ -257,13 +257,13 @@ pub(in crate) trait PaneContent<P> {
 /// What a [`PaneArea`] reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PaneAreaOutput<P> {
+pub struct PaneAreaOutput<P> {
     /// The area's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// In the order they happened; apply them in order.
-    pub(in crate) requests: Vec<PaneRequest<P>>,
+    pub requests: Vec<PaneRequest<P>>,
     /// The pane that holds keyboard focus, if it is shown.
-    pub(in crate) focused: Option<P>,
+    pub focused: Option<P>,
 }
 
 impl<P> Outcome for PaneAreaOutput<P> {
@@ -511,15 +511,15 @@ pub struct PaneFrameStyle {
 /// What a docked pane reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PaneFrameOutput {
+pub struct PaneFrameOutput {
     /// The pane's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The header action part taken this pass.
-    pub(in crate) action: Option<HeaderAction>,
+    pub action: Option<HeaderAction>,
     /// Whether the pane holds keyboard focus.
-    pub(in crate) focused: bool,
+    pub focused: bool,
     /// The extent the user gave the pane by dragging its inner edge, in the pass the drag ends.
-    pub(in crate) resized: Option<f32>,
+    pub resized: Option<f32>,
 }
 
 impl Outcome for PaneFrameOutput {
@@ -683,7 +683,7 @@ fn taker<'a, C: Component>(take: impl for<'b, 'c> FnMut(&'b mut Cx<'c, C>) + 'a)
 
 impl<'a, P: Clone + Eq + Hash + Debug + Send + Sync + 'static> PaneArea<'a, P> {
     /// An area named `label` for the open `panes` (the order of a shared edge), filled by `content`.
-    pub(in crate) fn new(label: impl Into<Label>, panes: &'a [P], content: &'a mut dyn PaneContent<P>) -> Self {
+    pub fn new(label: impl Into<Label>, panes: &'a [P], content: &'a mut dyn PaneContent<P>) -> Self {
         PaneArea { label: label.into(), panes, content, policy: SidePolicy::default() }
     }
 

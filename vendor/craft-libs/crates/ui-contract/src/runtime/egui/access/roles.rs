@@ -58,7 +58,7 @@ impl Role {
     /// A single-line text input.
     pub const TEXT_INPUT: Role = Role::Node(accesskit::Role::TextInput);
     /// A multi-line text input.
-    pub(in crate) const MULTILINE_TEXT_INPUT: Role = Role::Node(accesskit::Role::MultilineTextInput);
+    pub const MULTILINE_TEXT_INPUT: Role = Role::Node(accesskit::Role::MultilineTextInput);
     /// Static text.
     pub const LABEL: Role = Role::Node(accesskit::Role::Label);
     /// A heading.
@@ -68,13 +68,13 @@ impl Role {
     /// A combo box.
     pub const COMBO_BOX: Role = Role::Node(accesskit::Role::ComboBox);
     /// A tree.
-    pub(in crate) const TREE: Role = Role::Node(accesskit::Role::Tree);
+    pub const TREE: Role = Role::Node(accesskit::Role::Tree);
     /// A tree item.
     pub const TREE_ITEM: Role = Role::Node(accesskit::Role::TreeItem);
     /// A table.
     pub const TABLE: Role = Role::Node(accesskit::Role::Table);
     /// A table row.
-    pub(in crate) const ROW: Role = Role::Node(accesskit::Role::Row);
+    pub const ROW: Role = Role::Node(accesskit::Role::Row);
     /// A table cell.
     pub const CELL: Role = Role::Node(accesskit::Role::Cell);
     /// A grid: a table whose cells are navigated by arrow keys, like a calendar.
@@ -82,11 +82,13 @@ impl Role {
     /// A cell of a grid.
     pub const GRID_CELL: Role = Role::Node(accesskit::Role::GridCell);
     /// A column header.
-    pub(in crate) const COLUMN_HEADER: Role = Role::Node(accesskit::Role::ColumnHeader);
+    pub const COLUMN_HEADER: Role = Role::Node(accesskit::Role::ColumnHeader);
+    /// A row header.
+    pub const ROW_HEADER: Role = Role::Node(accesskit::Role::RowHeader);
     /// An image.
     pub const IMAGE: Role = Role::Node(accesskit::Role::Image);
     /// A tooltip.
-    pub(in crate) const TOOLTIP: Role = Role::Node(accesskit::Role::Tooltip);
+    pub const TOOLTIP: Role = Role::Node(accesskit::Role::Tooltip);
     /// A status message.
     pub const STATUS: Role = Role::Node(accesskit::Role::Status);
     /// An alert.
@@ -100,11 +102,11 @@ impl Role {
     /// An object drawn on a canvas: a node of a node graph.
     pub const GRAPHICS_OBJECT: Role = Role::Node(accesskit::Role::GraphicsObject);
     /// A document: the readable page or text body of a reading view.
-    pub(in crate) const DOCUMENT: Role = Role::Node(accesskit::Role::Document);
+    pub const DOCUMENT: Role = Role::Node(accesskit::Role::Document);
     /// A paragraph of text.
-    pub(in crate) const PARAGRAPH: Role = Role::Node(accesskit::Role::Paragraph);
+    pub const PARAGRAPH: Role = Role::Node(accesskit::Role::Paragraph);
     /// One line of text, with its characters' places: only a text-run sub-node (`SubNode::text_run`) has it.
-    pub(in crate) const TEXT_RUN: Role = Role::Node(accesskit::Role::TextRun);
+    pub const TEXT_RUN: Role = Role::Node(accesskit::Role::TextRun);
     /// The marker of a list item: its bullet or number.
-    pub(in crate) const LIST_MARKER: Role = Role::Node(accesskit::Role::ListMarker);
+    pub const LIST_MARKER: Role = Role::Node(accesskit::Role::ListMarker);
 }

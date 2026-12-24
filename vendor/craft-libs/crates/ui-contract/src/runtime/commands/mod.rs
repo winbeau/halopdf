@@ -5,38 +5,26 @@ mod clipboard;
 mod library;
 mod registry;
 
-pub(in crate) use clipboard::ClipContent; /*G75*/
- /*G75*/
-pub(in crate) use clipboard::ClipItem; /*G75*/
-pub(in crate) use clipboard::ClipboardHandle; /*G75*/
+pub use clipboard::{ClipContent, ClipError, ClipItem, ClipboardHandle};
 pub use craft_behavior::EditCommand;
-pub use craft_keymap::Binding; /*G76*/
-pub use craft_keymap::CommandDef; /*G76*/
-pub use craft_keymap::CommandKind; /*G76*/
-pub use craft_keymap::CommandRef; /*G76*/
-pub use craft_keymap::CommandScope; /*G76*/
-pub use craft_keymap::ModalRule; /*G76*/
-pub use craft_keymap::Platform; /*G76*/
-pub use craft_keymap::Scope; /*G76*/
-pub use craft_keymap::TypingRule; /*G76*/
-pub(in crate) use library::ChromeCommand;
+pub use craft_keymap::{Binding, CommandDef, CommandKind, CommandRef, CommandScope, ModalRule, Platform, Scope, TypingRule};
+pub use library::ChromeCommand;
 pub(crate) use library::WindowShortcut;
-pub use library::EditCommands; /*G77*/
-pub(in crate) use library::NavCommand; /*G77*/
-pub(in crate) use library::WindowCommand; /*G77*/
+pub use library::{EditCommands, NavCommand, WindowCommand};
 pub use registry::CommandDefError;
 #[doc(hidden)]
-pub use registry::SetEntry; /*G78*/
-#[doc(hidden)]
-pub(in crate) use registry::sets; /*G78*/
+pub use registry::{SetEntry, sets};
 #[cfg(feature = "suite")]
 pub(crate) use registry::{StorySelection, configure_story_sets, with_story_sets};
 
+#[cfg(feature = "testing")]
 #[doc(hidden)]
-pub(in crate) use board::declare_child;
+pub use board::clear_focus_vantage;
+#[doc(hidden)]
+pub use board::declare_child;
 #[doc(hidden)]
 pub use board::focus_within;
-pub(in crate) use board::keymap;
+pub use board::keymap;
 #[doc(hidden)]
 pub use board::note_page_root;
 #[cfg(feature = "testing")]
@@ -49,13 +37,10 @@ pub(crate) use board::{
     window_shortcuts,
 };
 #[doc(hidden)]
-pub use board::bound_around; /*G79*/
+pub use board::{bound_around, keymap_generation, take_around};
+#[cfg(feature = "testing")]
 #[doc(hidden)]
-pub(in crate) use board::keymap_generation; /*G79*/
-#[doc(hidden)]
-pub use board::take_around; /*G79*/
- /*G80*/
- /*G80*/
+pub use board::{chord_text_builds, keymap_builds};
 pub(crate) use board::{fire_bound, fire_resolved, resolve_bound, resolve_scoped};
 pub(crate) use board::{keymap_built, queued_for};
 
@@ -72,7 +57,7 @@ use std::sync::Arc;
 /// the linked command sets: their chords fire them into `FrameOutput.fired`, and surfaces resolve their label, icon,
 /// kind and chord. An id a linked set already defines stays that set's.
 #[derive(Clone)]
-pub(in crate) struct AppCatalog {
+pub struct AppCatalog {
     defs: Arc<[CommandDef]>,
     index: Arc<HashMap<String, usize>>,
     generation: u64,
@@ -96,12 +81,26 @@ impl AppCatalog {
         Ok(AppCatalog { defs: defs.into(), index: Arc::new(index), generation, replaced: Arc::from([]), typing: None })
     }
 
+    /// Gives the linked set's command `id` the default chords `bindings` in place of the set's own; an empty list drops
+    /// them. A component's chord that the app means for its own command (a canvas's `Ctrl+=` zoom where Word's
+    /// `Ctrl+=` is Subscript) is dropped here, so the app's binding takes the key. They are defaults: the user's
+    /// overrides still replace them, and resetting a command returns to them. A later call for the same id replaces
+    /// the earlier one. An id no linked set defines is ignored; an app command's defaults are its def's.
+    #[must_use]
+    pub fn replace_defaults(mut self, id: impl Into<String>, bindings: Vec<Binding>) -> Self {
+        let id = id.into();
+        let mut replaced: Vec<(String, Vec<Binding>)> = self.replaced.iter().filter(|(at, _)| *at != id).cloned().collect();
+        replaced.push((id, bindings));
+        self.replaced = replaced.into();
+        self
+    }
+
     /// Sets which chords fire while a text component has the keyboard. The keymap's default,
     /// [`TypingRule::CommandKeysOnly`], leaves Alt chords to the text; an app whose document editor fires Alt+letter
     /// commands while the person types (a word processor's Alt+Q) gives [`TypingRule::PlainKeysWait`]. It holds for
     /// every text component of the app's windows; a binding in an active context still always works.
     #[must_use]
-    pub(in crate) fn typing_rule(mut self, rule: TypingRule) -> Self {
+    pub fn typing_rule(mut self, rule: TypingRule) -> Self {
         self.typing = Some(rule);
         self
     }
@@ -118,7 +117,7 @@ impl AppCatalog {
 
     /// The app's version of the catalog. The board rebuilds the keymap when it differs from the last frame's, and never
     /// compares the definitions, so an app gives a new generation exactly when its rows change.
-    pub(in crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.generation
     }
 
@@ -179,32 +178,32 @@ pub struct Fired {
     /// The command.
     pub command: CommandRef,
     /// The scope instance the command was routed to; `None` for app-scope commands.
-    pub(in crate) target: Option<Id>,
+    pub target: Option<Id>,
     /// Where it came from.
-    pub(in crate) source: FireSource,
+    pub source: FireSource,
     /// The key phase that fired it.
     pub phase: FirePhase,
     /// Tools of one group share the chord: the app picks the next one.
-    pub(in crate) cycle: bool,
+    pub cycle: bool,
     /// The chord pressed was a bound chord of the command with Alt added, and the command opted in.
-    pub(in crate) alt_variant: bool,
+    pub alt_variant: bool,
     /// The input time, in seconds of egui's input clock, of the event that fired it: for a key, when its press or
     /// release arrived, also when the runtime held the event back to a later frame; the pass time for the other
     /// sources. A key's hold is the time between its press and its release, however late a frame runs them.
-    pub(in crate) time: f64,
+    pub time: f64,
     /// The clipboard's content, for a paste the platform delivered with its event (the clipboard event that stands for
     /// the paste chord) when no focused component lists Paste: the command that event fires carries it, so the app
     /// pastes what the event held in the pass it runs the command. `None` for every other command, and for a paste
     /// whose content the app reads from the clipboard itself.
-    pub(in crate) pasted: Option<ClipContent>,
+    pub pasted: Option<ClipContent>,
     /// The screen point supplied when requesting this paste, if any.
-    pub(in crate) paste_at: Option<egui::Pos2>,
+    pub paste_at: Option<egui::Pos2>,
 }
 
 impl Fired {
     /// `command` fired from `source` in `phase` at the input time `time`, for the app scope (no target), without a group
     /// cycle, the Alt variant or paste content.
-    pub(in crate) fn new(command: CommandRef, source: FireSource, phase: FirePhase, time: f64) -> Fired {
+    pub fn new(command: CommandRef, source: FireSource, phase: FirePhase, time: f64) -> Fired {
         Fired { command, target: None, source, phase, cycle: false, alt_variant: false, time, pasted: None, paste_at: None }
     }
 }
@@ -276,7 +275,7 @@ impl CommandState {
     /// Whether the command's content has something to show, such as comments on a panel. A rail marks the command's
     /// button while the command is not checked (the panel is closed); the marker's description is the command's `hint`.
     #[must_use]
-    pub(in crate) fn marked(mut self, marked: bool) -> Self {
+    pub fn marked(mut self, marked: bool) -> Self {
         self.marked = marked;
         self
     }
@@ -305,7 +304,7 @@ impl CommandState {
     /// Opt-in: on a control whose label shows whole and that has no tooltip of its own, the hint is the whole tooltip,
     /// with the chord after it, in place of the label and chord over the hint (the default).
     #[must_use]
-    pub(in crate) fn hint_alone(mut self, alone: bool) -> Self {
+    pub fn hint_alone(mut self, alone: bool) -> Self {
         self.hint_alone = alone;
         self
     }
@@ -364,9 +363,9 @@ pub struct ResolvedCommand {
     /// The accessible description and second tooltip line.
     pub hint: Option<Arc<str>>,
     /// The hint is the whole tooltip of a control whose label shows whole ([`CommandState::hint_alone`]).
-    pub(in crate) hint_alone: bool,
+    pub hint_alone: bool,
     /// What the command is.
-    pub(in crate) kind: CommandKind,
+    pub kind: CommandKind,
     /// The command is an edit a focused component takes as its own (it has an `EditCommand` link): a control bound to
     /// it keeps the focus where it is on a press, so the edit reaches the focused component.
     pub edit: bool,
@@ -385,14 +384,14 @@ pub struct ResolvedCommand {
 /// The gate is a `fn` of its props, as a memoized view's `show` is: the props hold everything the gate reads, so the
 /// runtime asks it once per command while the props' key stays the same, and again only when it changes.
 #[derive(Clone)]
-pub(in crate) struct CommandGate {
+pub struct CommandGate {
     key: u128,
     allows: Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>,
 }
 
 impl CommandGate {
     /// A gate that lets through the commands `allows` accepts under `props`.
-    pub(in crate) fn new<P: MemoProps + Send + Sync + 'static>(props: P, allows: fn(&P, &CommandRef) -> bool) -> Self {
+    pub fn new<P: MemoProps + Send + Sync + 'static>(props: P, allows: fn(&P, &CommandRef) -> bool) -> Self {
         let mut key = MemoKey::new();
         key.feed_hash(&std::any::TypeId::of::<P>());
         key.write(&(allows as usize).to_le_bytes());
@@ -413,14 +412,14 @@ impl CommandGate {
 /// The app-scope command states an app holds, in a [`Tracked`] it hands to [`CommandInput::states`] every frame. The
 /// runtime reads them again only when the revision moves.
 #[derive(Clone, Debug, Default, PartialEq, PlainData)]
-pub(in crate) struct CommandStates {
+pub struct CommandStates {
     #[plain_data(assume = "command refs and states are plain values; the list is copied on write")]
     states: Arc<Vec<(CommandRef, CommandState)>>,
 }
 
 impl CommandStates {
     /// No states.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         CommandStates::default()
     }
 
@@ -441,7 +440,7 @@ impl CommandStates {
     }
 
     /// The state of `command`.
-    pub(in crate) fn get(&self, command: &CommandRef) -> Option<&CommandState> {
+    pub fn get(&self, command: &CommandRef) -> Option<&CommandState> {
         self.states.iter().find(|(held, _)| held == command).map(|(_, state)| state)
     }
 
@@ -453,7 +452,7 @@ impl CommandStates {
 /// App-scope command state for this frame, set from app state before the pass.
 #[derive(Clone, Default)]
 #[non_exhaustive]
-pub(in crate) struct CommandInput {
+pub struct CommandInput {
     pub(crate) states: Option<(Revision, CommandStates)>,
     pub(crate) overrides: Option<Arc<Overrides>>,
     pub(crate) gate: Option<CommandGate>,
@@ -463,21 +462,21 @@ pub(in crate) struct CommandInput {
 
 impl CommandInput {
     /// No state, no overrides and no gate.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         CommandInput::default()
     }
 
     /// The app-scope command states the app holds. The runtime keeps the revision and reads the states again only
     /// when it moves.
     #[must_use]
-    pub(in crate) fn states(mut self, states: &Tracked<CommandStates>) -> Self {
+    pub fn states(mut self, states: &Tracked<CommandStates>) -> Self {
         self.states = Some((states.revision(), (**states).clone()));
         self
     }
 
     /// The user's binding overrides; the keymap is rebuilt when the `Arc` changes.
     #[must_use]
-    pub(in crate) fn overrides(mut self, overrides: Arc<Overrides>) -> Self {
+    pub fn overrides(mut self, overrides: Arc<Overrides>) -> Self {
         self.overrides = Some(overrides);
         self
     }
@@ -492,7 +491,7 @@ impl CommandInput {
     /// The one gate over commands. The runtime asks it once per command while the gate's props keep their key, whichever
     /// components, passes and frames resolve the command.
     #[must_use]
-    pub(in crate) fn gate(mut self, gate: CommandGate) -> Self {
+    pub fn gate(mut self, gate: CommandGate) -> Self {
         self.gate = Some(gate);
         self
     }
@@ -502,7 +501,7 @@ impl CommandInput {
     /// clipboard's content, as ⌘V does. Off (the default), it reaches the app at once with no content and the app
     /// reads its clipboard itself.
     #[must_use]
-    pub(in crate) fn paste_reads_clipboard(mut self, on: bool) -> Self {
+    pub fn paste_reads_clipboard(mut self, on: bool) -> Self {
         self.paste_reads_clipboard = on;
         self
     }
@@ -617,7 +616,7 @@ pub trait Commands: CommandAccess {
 /// commands go to the live instance that contains key focus, else the one that contained it most recently, else
 /// the first live one. Returns whether the command was queued: a disabled command, or a scoped command with no
 /// live instance, is not.
-pub(in crate) fn fire(ctx: &Context, command: impl Into<CommandRef>, source: FireSource) -> bool {
+pub fn fire(ctx: &Context, command: impl Into<CommandRef>, source: FireSource) -> bool {
     if !crate::runtime::measure::effect(ctx, "commands::fire") {
         return false;
     }
@@ -626,7 +625,7 @@ pub(in crate) fn fire(ctx: &Context, command: impl Into<CommandRef>, source: Fir
 
 /// Requests a paste at a screen point; the delivered command carries the point with its content. The next clipboard
 /// delivery in this viewport completes the request. A new request replaces any previous pending point there.
-pub(in crate) fn request_paste_at(ctx: &Context, at: egui::Pos2) {
+pub fn request_paste_at(ctx: &Context, at: egui::Pos2) {
     if crate::runtime::measure::effect(ctx, "commands::request_paste_at") {
         board::request_paste_at(ctx, at);
     }
@@ -651,21 +650,21 @@ pub fn resolver_in(ui: &egui::Ui) -> impl Fn(CommandRef) -> Option<Arc<ResolvedC
 
 /// The keys `command` has in the runtime's keymap: its defaults under the user's overrides (`CommandInput`), on the
 /// window's platform, double presses included. Empty before the first frame.
-pub(in crate) fn bindings(ctx: &Context, command: &CommandRef) -> Vec<Binding> {
+pub fn bindings(ctx: &Context, command: &CommandRef) -> Vec<Binding> {
     board::bindings(ctx, command)
 }
 
 /// The chord a surface shows for `command`: its first single-press binding in the runtime's keymap that runs it
 /// where the binding applies, so a binding another command wins (a nearer scope, else catalog order) is never shown.
 /// [`ResolvedCommand::chord`] is the same. `None` before the first frame.
-pub(in crate) fn chord(ctx: &Context, command: &CommandRef) -> Option<Chord> {
+pub fn chord(ctx: &Context, command: &CommandRef) -> Option<Chord> {
     board::chord(ctx, command)
 }
 
 /// The command a key `chord` belongs to for a surface that takes it whatever has focus, such as a system menu item:
 /// the command a press runs with no panel focused, else one that binds it in a panel or context scope. `None` before
 /// the first frame.
-pub(in crate) fn holder(ctx: &Context, chord: &Chord) -> Option<CommandRef> {
+pub fn holder(ctx: &Context, chord: &Chord) -> Option<CommandRef> {
     board::holder(ctx, chord)
 }
 

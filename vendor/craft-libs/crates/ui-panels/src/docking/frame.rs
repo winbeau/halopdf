@@ -18,13 +18,13 @@ use std::hash::Hash;
 #[non_exhaustive]
 pub struct FrameView<'a, P: Clone> {
     /// The layout to draw.
-    pub(in crate) layout: Cow<'a, Layout<P>>,
+    pub layout: Cow<'a, Layout<P>>,
     /// The panel whose frame is maximized.
-    pub(in crate) maximized: Option<P>,
+    pub maximized: Option<P>,
     /// The panels the view leaves out.
-    pub(in crate) hidden: Vec<P>,
+    pub hidden: Vec<P>,
     /// The layout path of each split of the view, by the split's view path; `None` when the view is the layout.
-    pub(in crate) paths: Option<HashMap<Vec<bool>, Vec<bool>>>,
+    pub paths: Option<HashMap<Vec<bool>, Vec<bool>>>,
 }
 
 impl<P: Clone> FrameView<'_, P> {
@@ -202,15 +202,15 @@ fn prune_group<P: Clone + PartialEq>(group: &Group<P>, hidden: &dyn Fn(&P) -> bo
 #[non_exhaustive]
 pub struct EdgeBand {
     /// The side in reading order.
-    pub(in crate) side: DockSide,
+    pub side: DockSide,
     /// The edge area the drop wraps.
-    pub(in crate) area: Rect,
+    pub area: Rect,
     /// The strip along the area's edge that takes the drop.
-    pub(in crate) band: Rect,
+    pub band: Rect,
     /// The area's edge the band runs along: the drop line, a rect without thickness.
-    pub(in crate) line: Rect,
+    pub line: Rect,
     /// The area is narrower than the part between the docks: the canvas column.
-    pub(in crate) narrowed: bool,
+    pub narrowed: bool,
 }
 
 /// The bands of the outer edges `config.drop_edges` allows, for the leaves of a layout as drawn, each as its tree path

@@ -1,8 +1,8 @@
 //! `Inspector`, `CommandPalette`, `PreferencesWindow`, `DockArea`, `DockPanels`, `PanelSpec` and the other patterns.
 
-pub(in crate) mod blend_keys;
-pub(in crate) mod dock;
-pub(in crate) mod form_dialogs;
-pub(in crate) mod panels;
-pub(in crate) mod preferences;
-pub(in crate) mod presets;
+pub mod blend_keys;
+pub mod dock;
+pub mod form_dialogs;
+pub mod panels;
+pub mod preferences;
+pub mod presets;

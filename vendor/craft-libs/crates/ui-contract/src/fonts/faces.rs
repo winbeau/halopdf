@@ -15,7 +15,7 @@ use super::FontRef;
 /// Leaves a face with no weight axis, or one whose weight is already set, as it is. Returns
 /// whether it changed the face. Variable system fonts often default to their lightest instance,
 /// e.g. Thin (100), so a face installed without this draws as hairlines.
-pub(in crate) fn set_weight(data: &mut FontData, weight: u16) -> bool {
+pub fn set_weight(data: &mut FontData, weight: u16) -> bool {
     let wght = Tag::new(b"wght");
     if data.tweak.coords.as_ref().iter().any(|(tag, _)| *tag == wght) {
         return false;
@@ -31,19 +31,19 @@ pub(in crate) fn set_weight(data: &mut FontData, weight: u16) -> bool {
 
 /// Wraps a font provider, usually the system font provider, so variable faces it finds draw
 /// at each family's weight (regular, 400, unless set with [`Self::with_weight`]).
-pub(in crate) struct RegularWeight {
+pub struct RegularWeight {
     inner: Arc<dyn FontProvider>,
     weights: Vec<(FontRef, u16)>,
 }
 
 impl RegularWeight {
     /// Wraps `inner`, with every family at the regular weight.
-    pub(in crate) fn new(inner: Arc<dyn FontProvider>) -> Self {
+    pub fn new(inner: Arc<dyn FontProvider>) -> Self {
         Self { inner, weights: Vec::new() }
     }
 
     /// Draws faces found for `family` at `weight`, e.g. 600 for a semibold family.
-    pub(in crate) fn with_weight(mut self, family: FontRef, weight: u16) -> Self {
+    pub fn with_weight(mut self, family: FontRef, weight: u16) -> Self {
         self.weights.retain(|(f, _)| *f != family);
         self.weights.push((family, weight));
         self
@@ -125,7 +125,7 @@ pub(crate) fn is_text_face(name: &str, data: &FontData) -> bool {
 
 /// Embedded faces asked in order, per family, for a character no earlier face or provider has.
 #[derive(Clone, Default)]
-pub(in crate) struct FaceList {
+pub struct FaceList {
     faces: BTreeMap<String, FontData>,
     chains: BTreeMap<FontFamily, Vec<String>>,
 }
@@ -142,7 +142,7 @@ impl FaceList {
     }
 
     /// Replaces `family`'s list. Names without data from `Self::insert` are skipped when asked.
-    pub(in crate) fn set_chain(&mut self, family: FontRef, names: Vec<String>) {
+    pub fn set_chain(&mut self, family: FontRef, names: Vec<String>) {
         self.chains.insert(family.family(), names);
     }
 
@@ -158,7 +158,7 @@ impl FaceList {
     }
 
     /// Adds or replaces a face's data.
-    pub(in crate) fn insert(&mut self, name: &str, data: FontData) {
+    pub fn insert(&mut self, name: &str, data: FontData) {
         self.faces.insert(name.to_owned(), data);
     }
 
@@ -168,8 +168,13 @@ impl FaceList {
     }
 
     /// The data of the face called `name`, with its tweak.
-    pub(in crate) fn get(&self, name: &str) -> Option<&FontData> {
+    pub fn get(&self, name: &str) -> Option<&FontData> {
         self.faces.get(name)
+    }
+
+    /// Every face in the list with its name, in name order.
+    pub fn faces(&self) -> impl Iterator<Item = (&str, &FontData)> {
+        self.faces.iter().map(|(name, data)| (name.as_str(), data))
     }
 
     /// Removes the face called `name` and drops it from every chain.

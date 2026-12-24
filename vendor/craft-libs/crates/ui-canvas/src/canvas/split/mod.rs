@@ -36,12 +36,12 @@ const PANE: PartKey = PartKey::new("pane");
 /// How the canvas area divides: the Window › Arrange arrangements. The n-up and tile arrangements divide it into panes
 /// in the reading order [`arrange_rects`] gives (pane 0 at the top start corner); any other entry, or fewer than two
 /// panes, shows one pane over the whole area.
-pub(in crate) use craft_behavior::dock::Arrangement as SplitLayout;
+pub use craft_behavior::dock::Arrangement as SplitLayout;
 
 /// How a pointer press in an inactive pane activates it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PanePress {
+pub enum PanePress {
     /// The first press selects the pane; its contents receive later presses.
     #[default]
     Select,
@@ -55,16 +55,16 @@ pub(in crate) enum PanePress {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 #[non_exhaustive]
-pub(in crate) struct SplitAt {
+pub struct SplitAt {
     /// The column lines (the vertical dividers), each over the width.
-    pub(in crate) columns: Vec<f32>,
+    pub columns: Vec<f32>,
     /// The row lines (the horizontal dividers), each over the height.
-    pub(in crate) rows: Vec<f32>,
+    pub rows: Vec<f32>,
 }
 
 impl SplitAt {
     /// One column line at `x` and one row line at `y`: the dividers of two side by side views and of four views.
-    pub(in crate) fn new(x: f32, y: f32) -> Self {
+    pub fn new(x: f32, y: f32) -> Self {
         SplitAt { columns: vec![x], rows: vec![y] }
     }
 
@@ -75,7 +75,7 @@ impl SplitAt {
 
     /// The panes' rects in `full` for `layout` showing `count` documents (a tile arrangement shows that many panes,
     /// an n-up one its own number), with the lines at these fractions counted from the left, in reading order.
-    pub(in crate) fn rects(&self, layout: SplitLayout, count: usize, full: Rect) -> Vec<Rect> {
+    pub fn rects(&self, layout: SplitLayout, count: usize, full: Rect) -> Vec<Rect> {
         lay_out(layout, count, self, full).panes
     }
 
@@ -192,16 +192,16 @@ fn pane_count(layout: SplitLayout, count: usize) -> usize {
 /// One pane's view: its own, or linked to the main view's zoom and position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct SplitPane {
+pub struct SplitPane {
     /// The pane's own view; ignored for centre and zoom while `linked`.
-    pub(in crate) view: CanvasView,
+    pub view: CanvasView,
     /// The pane follows the main view's centre and zoom (its rotation stays its own).
-    pub(in crate) linked: bool,
+    pub linked: bool,
 }
 
 impl SplitPane {
     /// A pane showing `view`.
-    pub(in crate) const fn new(view: CanvasView, linked: bool) -> Self {
+    pub const fn new(view: CanvasView, linked: bool) -> Self {
         SplitPane { view, linked }
     }
 }
@@ -209,13 +209,13 @@ impl SplitPane {
 /// One pane as [`SplitViews::show_panes`] gives it to the pane's body.
 #[derive(Clone, Copy, Debug, PartialEq, crate::contract::MemoProps)]
 #[non_exhaustive]
-pub(in crate) struct SplitPaneAt {
+pub struct SplitPaneAt {
     /// The pane's number in reading order, as [`SplitViewsOutput::activated`] and [`TabDropTarget::Pane`] count it.
-    pub(in crate) index: usize,
+    pub index: usize,
     /// The pane's rect in this pass, placed for the layout direction: where the dividers lie as the views draw them.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The pane is the active one.
-    pub(in crate) active: bool,
+    pub active: bool,
 }
 
 /// The panes of the innermost split views, as the views laid them out in the pass, for their body.
@@ -267,7 +267,7 @@ fn moved(laid: &Laid, index: usize, divider: &Divider, coord: f32, rect: Rect) -
 /// The style of split views: the sizes the dividers and their keys read, and the edge of the active view.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct SplitStyle {
+pub struct SplitStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The docking sizes: the dividers' reach and key steps, and the least extent of a pane along a divider's axis.
@@ -281,20 +281,20 @@ pub(in crate) struct SplitStyle {
 /// What split views report: the dividers' edits and the pane the user chose.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct SplitViewsOutput<D = ()> {
+pub struct SplitViewsOutput<D = ()> {
     /// The divider edits and the area's response.
-    pub(in crate) edit: EditResponse<SplitAt>,
+    pub edit: EditResponse<SplitAt>,
     /// The pane pressed, or activated by key or assistive technology, this pass that was not the active one: the app
     /// makes it active.
-    pub(in crate) activated: Option<usize>,
+    pub activated: Option<usize>,
     /// The documents dropped on the views this pass, and where.
-    pub(in crate) tab_drop: Option<TabDrop<D>>,
+    pub tab_drop: Option<TabDrop<D>>,
 }
 
 /// Where a dragged document strip tab lands on split views.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum TabDropTarget {
+pub enum TabDropTarget {
     /// A whole pane of a split body.
     Pane(usize),
     /// The reading-end half of an unsplit body.
@@ -304,11 +304,11 @@ pub(in crate) enum TabDropTarget {
 /// The documents of a dragged tab group and the target they were dropped on.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct TabDrop<D> {
+pub struct TabDrop<D> {
     /// The dragged documents.
-    pub(in crate) documents: Vec<D>,
+    pub documents: Vec<D>,
     /// Where they were dropped.
-    pub(in crate) target: TabDropTarget,
+    pub target: TabDropTarget,
 }
 
 /// Where a dragged tab may land on `laid` in `rect`, in physical space: each pane of a split body, numbered as `laid`
@@ -395,7 +395,7 @@ pub struct SplitViews<'a, D: Clone + Send + Sync + 'static = ()> {
 impl<'a> SplitViews<'a> {
     /// Split views named `label` with `layout`, the dividers at `at`. A mixed split shows no dividers. Pane 0 is
     /// active until [`active`](Self::active) says otherwise.
-    pub(in crate) fn new(label: impl Into<Label>, layout: SplitLayout, at: Bind<'a, SplitAt>) -> Self {
+    pub fn new(label: impl Into<Label>, layout: SplitLayout, at: Bind<'a, SplitAt>) -> Self {
         let props = ContainerProps::new().arena(true).sizing(Sizing::Fill).pad(Pad::None);
         SplitViews {
             common: Common::new(),
@@ -415,13 +415,13 @@ impl<'a> SplitViews<'a> {
     /// Takes a dragged document strip tab over the views: an unsplit body offers its reading-end half, a split body
     /// each whole pane, each only when `accepts` returns true.
     #[must_use]
-    pub(in crate) fn takes_tabs<D: Clone + Send + Sync + 'static>(self, accepts: impl Fn(&[D], TabDropTarget) -> bool + 'a) -> SplitViews<'a, D> {
+    pub fn takes_tabs<D: Clone + Send + Sync + 'static>(self, accepts: impl Fn(&[D], TabDropTarget) -> bool + 'a) -> SplitViews<'a, D> {
         let SplitViews { common, props, layout, at, active, pane_press, count, activated, accepts: _, tab_drop: _ } = self;
         SplitViews { common, props, layout, at, active, pane_press, count, activated, accepts: Some(Box::new(accepts)), tab_drop: None }
     }
 
     /// Copies the main view's centre and zoom into the linked panes, each keeping its own rect and rotation.
-    pub(in crate) fn follow(main: &CanvasView, panes: &mut [SplitPane]) {
+    pub fn follow(main: &CanvasView, panes: &mut [SplitPane]) {
         for pane in panes.iter_mut().filter(|pane| pane.linked) {
             pane.view.center = main.center;
             pane.view.zoom = main.zoom;
@@ -444,7 +444,7 @@ impl<D: Clone + Send + Sync + 'static> SplitViews<'_, D> {
     /// divider drag moves the panes' content in the pass it moves the divider. Each pane is a layout room of its own
     /// ([`in_room`]): a view that fills takes its pane, not a share of the views' body with the other panes' content.
     /// The results come back in reading order.
-    pub(in crate) fn show_panes<R>(self, ui: &mut Ui, mut pane: impl FnMut(&mut Ui, &mut BodyCx<'_>, SplitPaneAt) -> R) -> Inner<SplitViewsOutput<D>, Vec<R>> {
+    pub fn show_panes<R>(self, ui: &mut Ui, mut pane: impl FnMut(&mut Ui, &mut BodyCx<'_>, SplitPaneAt) -> R) -> Inner<SplitViewsOutput<D>, Vec<R>> {
         self.show(ui, |ui, body| {
             let panes = body.env.get::<SplitPanes>().0;
             panes.iter().map(|&at| in_room(ui, at.rect, |ui| pane(ui, body, at))).collect()

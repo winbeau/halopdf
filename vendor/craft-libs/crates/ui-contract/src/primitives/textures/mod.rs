@@ -6,27 +6,10 @@ mod loader;
 mod store;
 mod words;
 
-pub(in crate) use limits::MAX_TEXTURE; /*G91*/
- /*G91*/
- /*G91*/
-pub use limits::texture_factor; /*G91*/
-pub use limits::texture_side; /*G91*/
-pub(in crate) use loader::LoadFailure; /*G92*/
-pub(in crate) use loader::LoadResult; /*G92*/
-pub(in crate) use loader::LoadedPicture; /*G92*/
-pub(in crate) use loader::LoaderOptions; /*G92*/
-pub use loader::Priority; /*G92*/
-pub(in crate) use loader::TextureLoader; /*G92*/
-pub use store::CachedTexture; /*G93*/
-pub use store::Revision; /*G93*/
-pub use store::Serials; /*G93*/
- /*G93*/
-pub(in crate) use store::TextureKey; /*G93*/
-pub use store::TextureState; /*G93*/
-pub(in crate) use store::TextureStatistics; /*G93*/
-pub use store::TextureStore; /*G93*/
-pub use store::TextureStoreOptions; /*G93*/
-pub(in crate) use words::TextureWords;
+pub use limits::{MAX_TEXTURE, fit_image, reduce_image, texture_factor, texture_side};
+pub use loader::{LoadFailure, LoadResult, LoadedPicture, LoaderOptions, Priority, TextureLoader};
+pub use store::{CachedTexture, Revision, Serials, TextureBudget, TextureKey, TextureState, TextureStatistics, TextureStore, TextureStoreOptions};
+pub use words::TextureWords;
 
 /// The tint that leaves a texture's own colours as they are: every texel is multiplied by white.
 #[doc(hidden)]
@@ -34,18 +17,12 @@ pub const UNTINTED: Color32 = Color32::from_gray(u8::MAX);
 
 mod thumbnails;
 #[cfg(feature = "testing")]
-pub(in crate) use thumbnails::FakeThumbSource;
-pub(in crate) use thumbnails::StateLook; /*G94*/
- /*G94*/
-pub(in crate) use thumbnails::ThumbJob; /*G94*/
-pub use thumbnails::ThumbPaint; /*G94*/
-pub(in crate) use thumbnails::ThumbRender; /*G94*/
-pub use thumbnails::ThumbRequest; /*G94*/
-pub use thumbnails::ThumbSource; /*G94*/
-pub(in crate) use thumbnails::ThumbnailOptions; /*G94*/
-pub use thumbnails::Thumbnails; /*G94*/
-pub use thumbnails::fit_rect; /*G94*/
- /*G94*/
+pub use thumbnails::FakeThumbSource;
+#[cfg(feature = "testing")]
+pub(crate) use thumbnails::fake_thumb_image;
+pub use thumbnails::{
+    StateLook, ThumbFit, ThumbJob, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails, fit_rect, thumb_image,
+};
 
 use crate::runtime::egui::{memory, pass, textures};
 use egui::{Color32, ColorImage, Context, TextureHandle, TextureId, TextureOptions};
@@ -88,7 +65,7 @@ pub struct TextureCache;
 
 impl TextureCache {
     /// The number of textures above which the cache drops those no frame asked for lately.
-    pub(in crate) const CAPACITY: usize = 256;
+    pub const CAPACITY: usize = 256;
 
     /// The texture for `key`: loads `image()` on the first request and returns the same texture afterwards. A key
     /// names everything the image depends on (icon, pixel size, stroke, mirroring), so a changed input is a
@@ -100,14 +77,14 @@ impl TextureCache {
 
     /// The texture for `key` sampled with `options` (a repeating pattern, nearest filtering); see [`Self::texture`].
     /// The options are part of the key.
-    pub(in crate) fn texture_with<K: Hash + 'static>(ctx: &Context, key: K, options: TextureOptions, image: impl FnOnce() -> ColorImage) -> TextureId {
+    pub fn texture_with<K: Hash + 'static>(ctx: &Context, key: K, options: TextureOptions, image: impl FnOnce() -> ColorImage) -> TextureId {
         // The image is always made, so the lookup always answers.
         Self::lookup(ctx, key, options, || Some(image())).unwrap_or_default()
     }
 
     /// The texture for `key`, or `None` when `image` has nothing to draw; the answer is kept like a texture, so
     /// `image` runs once per key. An icon layer with no part is not painted.
-    pub(in crate) fn texture_if<K: Hash + 'static>(ctx: &Context, key: K, image: impl FnOnce() -> Option<ColorImage>) -> Option<TextureId> {
+    pub fn texture_if<K: Hash + 'static>(ctx: &Context, key: K, image: impl FnOnce() -> Option<ColorImage>) -> Option<TextureId> {
         Self::lookup(ctx, key, TextureOptions::LINEAR, image)
     }
 
@@ -147,7 +124,7 @@ impl TextureCache {
     }
 
     /// Drops every texture of the context; the next request loads again.
-    pub(in crate) fn clear(ctx: &Context) {
+    pub fn clear(ctx: &Context) {
         memory::with(ctx, |loaded: &mut Loaded| loaded.handles.clear());
     }
 }

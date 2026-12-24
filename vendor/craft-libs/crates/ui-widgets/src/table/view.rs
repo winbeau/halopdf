@@ -6,7 +6,7 @@ use super::words::TableWords;
 use crate::contract::overlay::Anchor;
 use crate::contract::{
     Bind, BindMut, Collection, CollectionProps, CollectionResponse, ColumnCommands, ColumnLayout, ColumnRequest, ColumnSpec, Common, Component,
-    ContainerProps, Cx, DropKind, EditResponse, Hosted, HostedKey, ListDrag, OverlayUi, Overlays as _, PaintUi, Props as _, Role, RowState,
+    ContainerProps, Cx, DropKind, EditResponse, Hosted, HostedKey, Hosting, ListDrag, OverlayUi, Overlays as _, PaintUi, Props as _, Role, RowState,
     SelectMode, Show as _, ShowContainer as _, Sizing, WordSetCx as _,
 };
 use crate::display::Divider;
@@ -111,9 +111,18 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Table<'a, K> {
         .label(label)
     }
 
+    /// Hosts `field` in the header cell of `column`, in place of its label; `output` gets what the field returns, once
+    /// per pass.
+    #[must_use]
+    pub fn header_field<C: crate::contract::Show + 'a>(mut self, column: ColumnKey, field: C, output: impl FnOnce(C::Output) + 'a) -> Self {
+        self.header_fields.retain(|(held, _)| *held != column);
+        self.header_fields.push((column, Some(Box::new(Hosting::new(field, output)))));
+        self
+    }
+
     /// Takes the drops of `kind` from drags that did not start in the table; kinds given earlier come first.
     #[must_use]
-    pub(in crate) fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
+    pub fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
         self.drops.push(kind);
         self
     }

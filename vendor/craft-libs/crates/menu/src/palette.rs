@@ -19,7 +19,7 @@ impl MenuBar {
     ///
     /// An item's [`english`](crate::Item::english) name is listed with it, on every target, so the search finds a
     /// translated command by its English name.
-    pub(in crate) fn help_entries(&self, target: Target, options: &LayoutOptions) -> Vec<HelpEntry> {
+    pub fn help_entries(&self, target: Target, options: &LayoutOptions) -> Vec<HelpEntry> {
         entries_of(&layout(self, target, options).bar)
     }
 }

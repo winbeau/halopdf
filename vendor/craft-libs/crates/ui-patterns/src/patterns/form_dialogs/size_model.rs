@@ -7,11 +7,16 @@ use craft_behavior::PixelSize;
 use std::ops::RangeInclusive;
 
 /// The engine's greatest document side, in pixels.
-pub(in crate) const MAX_DOCUMENT_SIDE: f64 = 300_000.0;
+pub const MAX_DOCUMENT_SIDE: f64 = 300_000.0;
 /// The least and greatest resolution, in pixels per inch.
 const PPI_RANGE: RangeInclusive<f64> = 1.0..=30_000.0;
 /// The resolution of a document whose dialog names none, in pixels per inch.
 const DEFAULT_RESOLUTION: f64 = 72.0;
+/// The greatest scale of an export, in percent.
+const MAX_SCALE: f64 = 1000.0;
+/// The least scale of an export, in percent.
+const MIN_SCALE: f64 = 1.0;
+const PERCENT: f64 = 100.0;
 
 /// The pixels of `size` along `field`.
 fn pixels_along(size: PixelSize, field: Side) -> f64 {
@@ -19,6 +24,54 @@ fn pixels_along(size: PixelSize, field: Side) -> f64 {
         Side::Width => size.width,
         Side::Height => size.height,
     })
+}
+
+/// Why a size was refused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SizeError {
+    /// The scale is not within 1 to 1000 percent.
+    Scale,
+    /// A side is not within 1 to 300,000 pixels, or is not a number.
+    Pixels,
+}
+
+/// The output size at `scale` percent (1 to 1000) of a `source` size: each side scaled and rounded, at least 1 pixel
+/// (a source side under 1 counts as 1). A scale outside the range is [`SizeError::Scale`]; a side over 300,000 pixels
+/// is [`SizeError::Pixels`].
+pub fn resize_from_scale(source: PixelSize, scale: f64) -> Result<PixelSize, SizeError> {
+    if !scale.is_finite() || !(MIN_SCALE..=MAX_SCALE).contains(&scale) {
+        return Err(SizeError::Scale);
+    }
+    let side = |source: u32| (f64::from(source.max(1)) * scale / PERCENT).round().max(1.0);
+    let (width, height) = (side(source.width), side(source.height));
+    if width > MAX_DOCUMENT_SIDE || height > MAX_DOCUMENT_SIDE {
+        return Err(SizeError::Pixels);
+    }
+    Ok(PixelSize::new(width as u32, height as u32))
+}
+
+/// The output size after the user typed `width` (`edited_width`) or `height`: the typed side is rounded and must be 1
+/// to 300,000 pixels. With `lock` the other side follows the source's aspect (at least 1 pixel, same range);
+/// otherwise it keeps its value (same range). Returns the size and the scale it amounts to, in percent of the edited
+/// side.
+pub fn resize_from_side(source: PixelSize, width: f64, height: f64, lock: bool, edited_width: bool) -> Result<(PixelSize, f64), SizeError> {
+    let (source_width, source_height) = (f64::from(source.width.max(1)), f64::from(source.height.max(1)));
+    let (width, height) = if edited_width {
+        let width = finite_pixels(width)?;
+        let height = if lock { finite_pixels((source_height * width / source_width).max(1.0))? } else { finite_pixels(height)? };
+        (width, height)
+    } else {
+        let height = finite_pixels(height)?;
+        let width = if lock { finite_pixels((source_width * height / source_height).max(1.0))? } else { finite_pixels(width)? };
+        (width, height)
+    };
+    let scale = if edited_width { width / source_width * PERCENT } else { height / source_height * PERCENT };
+    Ok((PixelSize::new(width as u32, height as u32), scale))
+}
+
+fn finite_pixels(value: f64) -> Result<f64, SizeError> {
+    if value.is_finite() && (1.0..=MAX_DOCUMENT_SIDE).contains(&value) { Ok(value.round()) } else { Err(SizeError::Pixels) }
 }
 
 /// Whole pixels from `pixels`, at least one and at most the engine's limit; `fallback` for a value that is not a
@@ -69,7 +122,7 @@ struct Typed {
 /// side scales the other by the opening ratio. A value typed in a physical unit shows back exactly while the pixel
 /// size it made stands (72.27 pt at 72 ppi is 72 pixels and still reads 72.27 pt).
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct LinkedSize {
+pub struct LinkedSize {
     original: PixelSize,
     original_ppi: f64,
     current: PixelSize,
@@ -89,6 +142,13 @@ pub(in crate) struct LinkedSize {
 }
 
 impl LinkedSize {
+    /// The document's column size (the Units preference's column width and gutter), which lets the width be shown in
+    /// [`UnitKind::Columns`]. Without it the width offers no Columns.
+    #[must_use]
+    pub fn column_size(mut self, size: ColumnSize) -> Self {
+        self.columns = Some(size);
+        self
+    }
 
     /// The column size the width converts Columns through, when it has one.
     pub fn columns(&self) -> Option<ColumnSize> {
@@ -97,14 +157,14 @@ impl LinkedSize {
 
     /// The unit the width field shows: Columns while the width-only override is on, else the shared
     /// [`unit`](Self::unit).
-    pub(in crate) fn width_unit(&self) -> UnitKind {
+    pub fn width_unit(&self) -> UnitKind {
         self.side_unit(Side::Width)
     }
 
     /// Shows the width in `unit`. Columns turns the width-only override on (and is refused without a column size);
     /// any other length turns it off and sets the shared unit as [`set_unit`](Self::set_unit) does. Returns `false`
     /// and changes nothing for a kind the width cannot show.
-    pub(in crate) fn set_width_unit(&mut self, unit: UnitKind) -> bool {
+    pub fn set_width_unit(&mut self, unit: UnitKind) -> bool {
         if unit == UnitKind::Columns {
             if self.columns.is_some() {
                 self.width_in_columns = true;
@@ -121,7 +181,7 @@ impl LinkedSize {
     /// Whether the resolution differs from the one the dialog opened with. The opening value is the clamped one
     /// (see [`opening_resolution`](Self::opening_resolution)), so a document whose own resolution lies outside the
     /// range reads unchanged until the user edits it, and the app keeps the document's value.
-    pub(in crate) fn resolution_changed(&self) -> bool {
+    pub fn resolution_changed(&self) -> bool {
         self.ppi != self.original_ppi
     }
 
@@ -148,7 +208,7 @@ impl LinkedSize {
 
     /// The resolution the document opens with, in pixels per inch, limited to `PPI_RANGE`. A value that is not a
     /// number keeps the default.
-    pub(in crate) fn opening_resolution(mut self, pixels_per_inch: f64) -> Self {
+    pub fn opening_resolution(mut self, pixels_per_inch: f64) -> Self {
         if pixels_per_inch.is_finite() {
             let ppi = pixels_per_inch.clamp(*PPI_RANGE.start(), *PPI_RANGE.end());
             self.original_ppi = ppi;
@@ -159,7 +219,7 @@ impl LinkedSize {
 
     /// The points in an inch of the Points and Picas units (the Point/Pica Size preference: 72, or 72.27 for
     /// traditional points). A value that is not positive keeps 72.
-    pub(in crate) fn points_per_inch(mut self, points_per_inch: f64) -> Self {
+    pub fn points_per_inch(mut self, points_per_inch: f64) -> Self {
         if points_per_inch.is_finite() && points_per_inch > 0.0 {
             self.points_per_inch = points_per_inch;
         }
@@ -174,7 +234,7 @@ impl LinkedSize {
     }
 
     /// Whether the dialog draws the chain.
-    pub(in crate) fn has_chain(&self) -> bool {
+    pub fn has_chain(&self) -> bool {
         self.chain
     }
 
@@ -185,7 +245,7 @@ impl LinkedSize {
 
     /// Whether the chain shows as linked: the model has a chain and its lock is on, or resampling is off (the pixel
     /// count is fixed, so the sides scale together).
-    pub(in crate) fn is_linked(&self) -> bool {
+    pub fn is_linked(&self) -> bool {
         !self.resampling || self.sides_scale_together()
     }
 
@@ -196,7 +256,7 @@ impl LinkedSize {
 
     /// Whether the pixel count may change: Image Size with Resample on, and always in Canvas Size. Turning it off
     /// puts back the opening pixel size, since the pixel count is fixed from then on.
-    pub(in crate) fn resampling(&mut self, on: bool) {
+    pub fn resampling(&mut self, on: bool) {
         self.resampling = on;
         if !on {
             self.current = self.original;
@@ -205,17 +265,17 @@ impl LinkedSize {
     }
 
     /// Whether the pixel count may change.
-    pub(in crate) fn is_resampling(&self) -> bool {
+    pub fn is_resampling(&self) -> bool {
         self.resampling
     }
 
     /// A relative size (Canvas Size's Relative box): the fields show the change in size, not the size.
-    pub(in crate) fn relative(&mut self, on: bool) {
+    pub fn relative(&mut self, on: bool) {
         self.relative = on;
     }
 
     /// Whether the fields show the change in size.
-    pub(in crate) fn is_relative(&self) -> bool {
+    pub fn is_relative(&self) -> bool {
         self.relative
     }
 
@@ -225,7 +285,7 @@ impl LinkedSize {
     }
 
     /// Shows the width and height in `unit`. Returns `false` and changes nothing for a kind that is not a length.
-    pub(in crate) fn set_unit(&mut self, unit: UnitKind) -> bool {
+    pub fn set_unit(&mut self, unit: UnitKind) -> bool {
         let length = unit.from_pixels(0.0, 1.0, self.ppi, self.points_per_inch).is_some();
         if length {
             self.unit = unit;
@@ -234,12 +294,12 @@ impl LinkedSize {
     }
 
     /// The unit the resolution field shows.
-    pub(in crate) fn resolution_unit(&self) -> UnitKind {
+    pub fn resolution_unit(&self) -> UnitKind {
         self.resolution_unit
     }
 
     /// Shows the resolution in `unit`. Returns `false` and changes nothing for a kind that is not a resolution.
-    pub(in crate) fn set_resolution_unit(&mut self, unit: UnitKind) -> bool {
+    pub fn set_resolution_unit(&mut self, unit: UnitKind) -> bool {
         let resolution = resolution_per_inch(unit).is_some();
         if resolution {
             self.resolution_unit = unit;
@@ -253,24 +313,31 @@ impl LinkedSize {
     }
 
     /// The pixel size the dialog opened with.
-    pub(in crate) fn original(&self) -> PixelSize {
+    pub fn original(&self) -> PixelSize {
         self.original
     }
 
     /// The resolution being edited, in pixels per inch.
-    pub(in crate) fn pixels_per_inch(&self) -> f64 {
+    pub fn pixels_per_inch(&self) -> f64 {
         self.ppi
+    }
+
+    /// Puts back the opening size and resolution.
+    pub fn reset(&mut self) {
+        self.current = self.original;
+        self.ppi = self.original_ppi;
+        self.typed = None;
     }
 
     /// Whether the height field, and the width field while it shows the shared unit, take input: in pixels and
     /// percent they need Resample on, since only resampling changes the pixel count.
-    pub(in crate) fn is_editable(&self) -> bool {
+    pub fn is_editable(&self) -> bool {
         self.side_editable(Side::Height)
     }
 
     /// Whether the width field takes input: as [`is_editable`](Self::is_editable), with a Columns width counting as
     /// a physical size.
-    pub(in crate) fn is_width_editable(&self) -> bool {
+    pub fn is_width_editable(&self) -> bool {
         self.side_editable(Side::Width)
     }
 
@@ -289,7 +356,7 @@ impl LinkedSize {
     }
 
     /// The width in the current unit (the change in width, in a relative size), unrounded.
-    pub(in crate) fn width(&self) -> f64 {
+    pub fn width(&self) -> f64 {
         self.shown(Side::Width)
     }
 
@@ -299,23 +366,23 @@ impl LinkedSize {
     }
 
     /// The resolution in the current resolution unit, unrounded.
-    pub(in crate) fn resolution(&self) -> f64 {
+    pub fn resolution(&self) -> f64 {
         self.ppi / self.resolution_factor()
     }
 
     /// The values the width field takes, in the current unit: from one pixel (the whole change, in a relative size)
     /// to the engine's limit.
-    pub(in crate) fn width_range(&self) -> RangeInclusive<f64> {
+    pub fn width_range(&self) -> RangeInclusive<f64> {
         self.range(Side::Width)
     }
 
     /// The values the height field takes, in the current unit.
-    pub(in crate) fn height_range(&self) -> RangeInclusive<f64> {
+    pub fn height_range(&self) -> RangeInclusive<f64> {
         self.range(Side::Height)
     }
 
     /// The values the resolution field takes, in the current resolution unit.
-    pub(in crate) fn resolution_range(&self) -> RangeInclusive<f64> {
+    pub fn resolution_range(&self) -> RangeInclusive<f64> {
         let factor = self.resolution_factor();
         PPI_RANGE.start() / factor..=PPI_RANGE.end() / factor
     }
@@ -336,7 +403,7 @@ impl LinkedSize {
 
     /// Sets the resolution as typing `value` in its field does, in the current resolution unit. With Resample on and
     /// a physical unit the print size stays and the pixels follow the resolution; otherwise the pixel count stays.
-    pub(in crate) fn set_resolution(&mut self, value: f64) {
+    pub fn set_resolution(&mut self, value: f64) {
         if !value.is_finite() {
             return;
         }

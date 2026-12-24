@@ -19,7 +19,7 @@ use crate::{AppId, IconPackId, ThemeId};
 /// Parses and validates a theme file. Unknown keys are allowed anywhere except in colour maps, and
 /// kept for [`write`](super::write). Every field error is reported, not
 /// only the first.
-pub(in crate) fn parse(bytes: &[u8]) -> Result<ThemeFile, FormatErrors> {
+pub fn parse(bytes: &[u8]) -> Result<ThemeFile, FormatErrors> {
     let stop = |path: &[&str], kind| Err(FormatErrors(vec![FormatError { path: path.iter().map(|s| (*s).to_owned()).collect(), kind }]));
     if bytes.len() > MAX_THEME_BYTES {
         return stop(&[], ErrorKind::TooLarge { len: bytes.len() });

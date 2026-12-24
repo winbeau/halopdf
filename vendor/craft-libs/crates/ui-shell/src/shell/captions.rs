@@ -3,7 +3,6 @@
 //! [`WindowHost::caption_regions`](crate::runtime::windows::WindowHost::caption_regions) reads them back.
 
 /// A caption button.
-pub(in crate) use craft_window::Button as Caption;
+pub use craft_window::Button as Caption;
 
-pub use crate::runtime::windows::CaptionRegions; /*G15*/
-pub use crate::runtime::windows::WindowHit; /*G15*/
+pub use crate::runtime::windows::{CaptionRegions, WindowHit};

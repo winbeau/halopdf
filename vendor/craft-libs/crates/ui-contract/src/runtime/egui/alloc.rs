@@ -14,7 +14,7 @@ pub(crate) fn advance_past(ui: &mut Ui, rect: Rect) {
 
 /// Makes `ui`'s own rect reach down to `y`.
 #[doc(hidden)]
-pub(in crate) fn reach_down_to(ui: &mut Ui, y: f32) {
+pub fn reach_down_to(ui: &mut Ui, y: f32) {
     ui.expand_to_include_y(y);
 }
 

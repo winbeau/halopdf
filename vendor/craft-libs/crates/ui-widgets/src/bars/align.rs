@@ -2,7 +2,13 @@
 //! sections of four buttons ([`AlignAction::BAR`]), then the six edge and centre distribute commands, which sit in
 //! the "More" menu only. The menu lists every item in item order with a rule between sections.
 
-use crate::contract::Props as _;
+use super::items::{BarItem, BarItems, MoreMenu};
+use super::words::BarWords;
+use crate::contract::{NoValue, Outcome, Props as _, Show as _};
+use crate::runtime::env::Env;
+use crate::style::GlyphRole;
+use craft_behavior::fit::FitKeep;
+use egui::{Response, Ui};
 
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
@@ -57,3 +63,81 @@ pub enum AlignAction {
     DistributeVertically,
 }
 
+impl AlignAction {
+    /// The six align commands, in the order of their buttons.
+    pub const ALIGN: [AlignAction; 6] = [
+        AlignAction::AlignLeftEdges,
+        AlignAction::AlignHorizontalCenters,
+        AlignAction::AlignRightEdges,
+        AlignAction::AlignTopEdges,
+        AlignAction::AlignVerticalCenters,
+        AlignAction::AlignBottomEdges,
+    ];
+
+    /// The bar's two sections of four buttons: align left, centre, right edges and distribute vertically; align top,
+    /// centre, bottom edges and distribute horizontally.
+    pub const BAR: [[AlignAction; 4]; 2] = [
+        [AlignAction::AlignLeftEdges, AlignAction::AlignHorizontalCenters, AlignAction::AlignRightEdges, AlignAction::DistributeVertically],
+        [AlignAction::AlignTopEdges, AlignAction::AlignVerticalCenters, AlignAction::AlignBottomEdges, AlignAction::DistributeHorizontally],
+    ];
+
+    /// The eight distribute commands, in the order of their buttons and menu rows.
+    pub const DISTRIBUTE: [AlignAction; 8] = [
+        AlignAction::DistributeTopEdges,
+        AlignAction::DistributeVerticalCenters,
+        AlignAction::DistributeBottomEdges,
+        AlignAction::DistributeLeftEdges,
+        AlignAction::DistributeHorizontalCenters,
+        AlignAction::DistributeRightEdges,
+        AlignAction::DistributeHorizontally,
+        AlignAction::DistributeVertically,
+    ];
+}
+
+/// What the bar reports.
+#[derive(Debug)]
+#[non_exhaustive]
+pub struct AlignBarOutput {
+    /// The strip's response.
+    pub response: Response,
+}
+
+impl Outcome for AlignBarOutput {
+    type Value = NoValue;
+
+    fn response(&self) -> &Response {
+        &self.response
+    }
+}
+
+/// The two sections of four align and distribute buttons, then the menu button, shown as children of a `Bar`. The
+/// remaining six distribute commands are in the menu only. The buttons show their icons at the tool size
+/// (`GlyphRole::Tool`).
+#[derive(crate::contract::Pattern)]
+pub struct AlignBar {}
+
+impl AlignBar {
+    /// The align bar.
+    pub fn new() -> Self {
+        AlignBar {}
+    }
+
+    /// Shows the bar. Each command's enabled state is the app's command state.
+    pub fn show(self, ui: &mut Ui) -> AlignBarOutput {
+        let name = Env::of(ui).words::<BarWords>().align_bar.clone();
+        // `BAR` already holds two of the eight distribute commands, so the menu-only tail is the first six.
+        let buttons = AlignAction::BAR
+            .into_iter()
+            .enumerate()
+            .flat_map(|(section, row)| row.into_iter().map(move |action| BarItem::new(action).section(section as _)));
+        let menu_only = AlignAction::DISTRIBUTE[..6].iter().copied().map(|action| BarItem::new(action).section(2).keep(FitKeep::Menu));
+        let response = BarItems::new(buttons.chain(menu_only).collect()).label(name).more(MoreMenu::Every).glyphs(GlyphRole::Tool).show(ui);
+        AlignBarOutput { response }
+    }
+}
+
+impl Default for AlignBar {
+    fn default() -> Self {
+        AlignBar::new()
+    }
+}

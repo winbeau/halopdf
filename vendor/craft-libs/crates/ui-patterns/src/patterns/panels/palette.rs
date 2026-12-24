@@ -31,7 +31,7 @@ pub(crate) mod stories;
 /// The most commands the empty query lists when the app has run none.
 const FIRST_ROWS: usize = 12;
 /// The commands remembered for the empty query.
-pub(in crate) const RECENT: usize = 8;
+pub const RECENT: usize = 8;
 /// The box's widest share of the window; its height is capped at the same share of the window's height.
 const SHARE: ViewportShare = ViewportShare::new(0.6, 0.7);
 
@@ -58,7 +58,7 @@ enum Line {
 /// Where a [`CommandPalette`] shows its search.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PaletteFace {
+pub enum PaletteFace {
     /// A centred box.
     #[default]
     Dialog,
@@ -69,15 +69,15 @@ pub(in crate) enum PaletteFace {
 /// What a palette reports: its response, the command picked in this pass and how it closed.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PaletteOutput {
+pub struct PaletteOutput {
     /// The box's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The command the user picked in this pass. The palette has closed and fired it as `FireSource::Palette`.
-    pub(in crate) picked: Option<CommandRef>,
+    pub picked: Option<CommandRef>,
     /// How the palette closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The query the fallback row handed back, when the user picked it in this pass.
-    pub(in crate) fallback: Option<String>,
+    pub fallback: Option<String>,
 }
 
 impl crate::contract::Outcome for PaletteOutput {
@@ -110,7 +110,7 @@ impl crate::contract::Outcome for PaletteOutput {
 ///   binding the palette keeps `recents` for the session. The dialog face returns the focus to where it was before the
 ///   palette opened; the in-place face leaves it where the host puts it after the popup closes.
 #[derive(Pattern, Props)]
-pub(in crate) struct CommandPalette<'a> {
+pub struct CommandPalette<'a> {
     label: Label,
     entries: &'a [HelpEntry],
     open: Bind<'a, bool>,
@@ -133,7 +133,7 @@ pub(in crate) struct CommandPalette<'a> {
 
 impl<'a> CommandPalette<'a> {
     /// A palette named `label` over `entries`, open while `open` is true.
-    pub(in crate) fn new(label: impl Into<Label>, entries: &'a [HelpEntry], open: Bind<'a, bool>) -> Self {
+    pub fn new(label: impl Into<Label>, entries: &'a [HelpEntry], open: Bind<'a, bool>) -> Self {
         CommandPalette {
             label: label.into(),
             entries,
@@ -147,7 +147,7 @@ impl<'a> CommandPalette<'a> {
     }
 
     /// Puts `command` first in `recents`, once, keeping the newest `RECENT`.
-    pub(in crate) fn remember(recents: &mut Vec<CommandRef>, command: CommandRef) {
+    pub fn remember(recents: &mut Vec<CommandRef>, command: CommandRef) {
         recents.retain(|held| *held != command);
         recents.insert(0, command);
         recents.truncate(RECENT);

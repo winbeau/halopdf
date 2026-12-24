@@ -90,7 +90,7 @@ impl<T: Copy> States<T> {
     }
 
     /// The value for `state`.
-    pub(in crate) fn get(&self, state: State) -> T {
+    pub fn get(&self, state: State) -> T {
         match state {
             State::Rest => self.rest,
             State::Hover => self.hover,
@@ -100,7 +100,7 @@ impl<T: Copy> States<T> {
     }
 
     /// The value for `state`, to change it.
-    pub(in crate) fn get_mut(&mut self, state: State) -> &mut T {
+    pub fn get_mut(&mut self, state: State) -> &mut T {
         match state {
             State::Rest => &mut self.rest,
             State::Hover => &mut self.hover,
@@ -110,9 +110,66 @@ impl<T: Copy> States<T> {
     }
 }
 
+/// The colours of an item without an outline, per state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ItemColors {
+    /// Background.
+    pub fill: States<Rgba>,
+    /// Label and icon.
+    pub text: States<Rgba>,
+}
+
+/// The colours of a knob that rides on a track, per state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ThumbColors {
+    /// Face.
+    pub fill: States<Rgba>,
+    /// Outline.
+    pub border: States<Rgba>,
+}
+
+/// A button's emphasis.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ButtonVariant {
+    /// The main action: accent fill.
+    Primary,
+    /// Other actions: neutral fill and border.
+    Secondary,
+    /// Toolbar and inline actions: no fill until hovered.
+    Ghost,
+    /// Destructive actions: `status.bad` fill.
+    Danger,
+}
+
+impl ButtonVariant {
+    /// Every variant, in path order.
+    pub const ALL: [ButtonVariant; 4] = [ButtonVariant::Primary, ButtonVariant::Secondary, ButtonVariant::Ghost, ButtonVariant::Danger];
+
+    /// The path segment, e.g. `"primary"`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            ButtonVariant::Primary => "primary",
+            ButtonVariant::Secondary => "secondary",
+            ButtonVariant::Ghost => "ghost",
+            ButtonVariant::Danger => "danger",
+        }
+    }
+}
+
+/// The colours of one variant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ButtonColors {
+    /// Background.
+    pub fill: States<Rgba>,
+    /// Outline, `border_width` wide.
+    pub border: States<Rgba>,
+    /// Label, icon and spinner.
+    pub text: States<Rgba>,
+}
+
 /// What a badge says about its subject.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub(in crate) enum BadgeTone {
+pub enum BadgeTone {
     /// No status: a count, a tag.
     #[default]
     Neutral,
@@ -152,7 +209,7 @@ impl BadgeTone {
 
 /// How a badge fills its tone.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
-pub(in crate) enum BadgeStyle {
+pub enum BadgeStyle {
     /// The tone's tinted background, text and border.
     #[default]
     Soft,
@@ -178,20 +235,98 @@ impl BadgeStyle {
     }
 }
 
+/// The colours of one tone in one style.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BadgeColors {
+    /// Background.
+    pub fill: Rgba,
+    /// Label.
+    pub text: Rgba,
+    /// Outline.
+    pub border: Rgba,
+}
+
+/// The colours of the indicator while off, per state. Off has no mark.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CheckOffColors {
+    /// Inside of the box, circle or track.
+    pub fill: States<Rgba>,
+    /// Outline of the box, circle or track.
+    pub border: States<Rgba>,
+}
+
+/// The colours of the indicator and its mark while on, per state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct CheckOnColors {
+    /// Inside of the box, circle or track.
+    pub fill: States<Rgba>,
+    /// Outline of the box, circle or track.
+    pub border: States<Rgba>,
+    /// Check, dash or dot.
+    pub mark: States<Rgba>,
+}
+
+/// The colours of a switch track while on, per state. A switch draws no mark.
+pub type CheckSwitchColors = CheckOffColors;
+
+/// A part of a field that has one colour while enabled and one while disabled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum FieldPart {
+    /// The inside of the box.
+    Fill,
+    /// The typed text.
+    Text,
+    /// The text shown while the field is empty.
+    Placeholder,
+    /// A number's unit, drawn at the box's end.
+    Unit,
+    /// The label or icon at a number field's start that a drag scrubs the value with.
+    Scrub,
+}
+
+impl FieldPart {
+    /// Every part, in path order.
+    pub const ALL: [FieldPart; 5] = [FieldPart::Fill, FieldPart::Text, FieldPart::Placeholder, FieldPart::Unit, FieldPart::Scrub];
+
+    /// The path segment, e.g. `"placeholder"`.
+    pub const fn name(self) -> &'static str {
+        match self {
+            FieldPart::Fill => "fill",
+            FieldPart::Text => "text",
+            FieldPart::Placeholder => "placeholder",
+            FieldPart::Unit => "unit",
+            FieldPart::Scrub => "scrub",
+        }
+    }
+}
+
 /// A colour while enabled and while disabled.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(in crate) struct Dimmed {
+pub struct Dimmed {
     /// Enabled, in every state.
-    pub(in crate) rest: Rgba,
+    pub rest: Rgba,
     /// Disabled.
-    pub(in crate) disabled: Rgba,
+    pub disabled: Rgba,
 }
 
 impl Dimmed {
     /// The colour while enabled or not.
-    pub(in crate) fn get(&self, enabled: bool) -> Rgba {
+    pub fn get(&self, enabled: bool) -> Rgba {
         if enabled { self.rest } else { self.disabled }
     }
+}
+
+/// The colours of a field's edge, per `BorderState`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BorderColors {
+    /// Idle.
+    pub rest: Rgba,
+    /// Under the pointer.
+    pub hover: Rgba,
+    /// With keyboard focus.
+    pub focused: Rgba,
+    /// Not interactive.
+    pub disabled: Rgba,
 }
 
 /// PhotoCraft's layer label colours (`LabelColor`).
@@ -271,12 +406,12 @@ impl LabelColor {
     }
 
     /// The label in a colour menu or on a tile. A fixed data colour, not a theme colour.
-    pub(in crate) const fn swatch(self) -> Rgba {
+    pub const fn swatch(self) -> Rgba {
         self.fill_and_swatch().1
     }
 
     /// Behind a toggle cell of a row with this label. A fixed data colour, not a theme colour.
-    pub(in crate) const fn fill(self) -> Rgba {
+    pub const fn fill(self) -> Rgba {
         self.fill_and_swatch().0
     }
 

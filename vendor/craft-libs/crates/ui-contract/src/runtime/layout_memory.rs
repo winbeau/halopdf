@@ -54,11 +54,11 @@ struct Entry {
 /// that recorded it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Measured {
-    pub(in crate) room: Vec2,
-    pub(in crate) took: Vec2,
+    pub room: Vec2,
+    pub took: Vec2,
     /// The other inputs the measure read, as a fingerprint: the shared column widths its rows were given (0 for none).
     /// [`emit_record`] sets it.
-    pub(in crate) inputs: u64,
+    pub inputs: u64,
 }
 
 impl Measured {
@@ -115,10 +115,10 @@ pub(crate) type Inputs = IdMap<f32>;
 /// One measure call a component got, the inputs besides its room it read, and its answer.
 #[derive(Clone)]
 pub(crate) struct Call {
-    pub(in crate) proposal: Proposal,
-    pub(in crate) room: Option<f32>,
-    pub(in crate) inputs: Inputs,
-    pub(in crate) took: Vec2,
+    pub proposal: Proposal,
+    pub room: Option<f32>,
+    pub inputs: Inputs,
+    pub took: Vec2,
 }
 
 /// What the components of a body's content got from its measuring run: each measure call, and whether it filled the
@@ -414,7 +414,7 @@ impl Moment {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, moment: &Moment, f: impl FnOnce(&mut Entries) -> R) -> R {
+fn with<R>(ctx: &Context, moment: &Moment, f: impl FnOnce(&mut Entries) -> R) -> R {
     let (out, asked) = PerViewport::<Entries>::with(ctx, moment.viewport, |memory| {
         let asks = memory.asks;
         let out = f(memory);
@@ -447,6 +447,12 @@ pub(crate) fn read(ctx: &Context, id: Id) -> Option<Vec2> {
     })
 }
 
+/// The size entry under `id` without a placement using it.
+#[cfg(feature = "testing")]
+pub(crate) fn peek(ctx: &Context, id: Id) -> Option<Vec2> {
+    peeking(ctx, |read| read(id))
+}
+
 /// Runs `f` with a reader of the size entries that takes no placement and fixes the pass and clock once, for a
 /// caller that reads many entries.
 pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec2>) -> R) -> R {
@@ -456,7 +462,7 @@ pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec
 
 /// Records the size a block measured this pass. A change asks for a discard pass only under the tolerance
 /// rule: this pass placed with the old value, and the size did not also change in the previous frame.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record(ctx: &Context, id: Id, real: Vec2) {
+pub(crate) fn record(ctx: &Context, id: Id, real: Vec2) {
     crate::runtime::replay::note_layout_keep(ctx, id);
     let moment = Moment::of(ctx);
     let tolerance = measure_tolerance(crate::runtime::egui::scale::pixels_per_point(ctx));
@@ -482,7 +488,7 @@ pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec
 }
 
 /// Whether this pass is a real run's: no measuring run is open and egui does not run a sizing pass.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn real(ctx: &Context) -> bool {
+fn real(ctx: &Context) -> bool {
     !crate::runtime::measure::active(ctx)
 }
 
@@ -497,8 +503,8 @@ pub(crate) fn emit_record(ctx: &Context, id: Id, measured: Measured) {
 /// of the row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct ShrinkGiven {
-    pub(in crate) dropped: bool,
-    pub(in crate) narrowed: bool,
+    pub dropped: bool,
+    pub narrowed: bool,
 }
 
 /// Hands forward what a row's shrink step gave a unit under `id`: its width as `measured` and what else it `given`.
@@ -513,13 +519,13 @@ pub(crate) fn emit_shrink(ctx: &Context, id: Id, measured: Measured, given: Shri
 /// text other than the one a kept transcript gave the pass shows that transcript changed.
 ///
 /// A memoized view that replays emits it again.
-pub(in crate) fn emit_text(ctx: &Context, id: Id, text: Option<&str>) {
+pub fn emit_text(ctx: &Context, id: Id, text: Option<&str>) {
     emit(ctx, id, Recorded::Text(text.map(Arc::from)));
     super::replay::journal(ctx, || (id, text.map(Arc::<str>::from)), |ctx, (id, text)| emit(ctx, *id, Recorded::Text(text.clone())));
 }
 
 /// The text a run of this pass handed forward under `id` ([`emit_text`]), or a kept transcript gave this pass.
-pub(in crate) fn text(ctx: &Context, id: Id) -> Option<Arc<str>> {
+pub fn text(ctx: &Context, id: Id) -> Option<Arc<str>> {
     let moment = Moment::of(ctx);
     let pass = ctx.cumulative_pass_nr();
     with(ctx, &moment, |memory| match memory.measured.get(&id).filter(|found| found.pass == pass) {
@@ -1125,6 +1131,45 @@ pub(crate) fn close_content(ctx: &Context, regions: &[(Id, Vec2)]) {
             memory.changed(moment.frame, scope.body);
         }
     });
+}
+
+/// Starts a size tween under `id` that readers evaluate at their clock. It asks for no discard pass: the
+/// size changes by design while it runs.
+#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
+pub(crate) fn tween(ctx: &Context, id: Id, from: Vec2, to: Vec2, duration: f64) {
+    let moment = Moment::of(ctx);
+    with(ctx, &moment, |memory| {
+        let entry = memory.entries.entry(id).or_default();
+        entry.touched = moment.frame;
+        entry.value = Some(Value::Tween(SizeTween::new(from, to, moment.now, duration)));
+    });
+}
+
+/// Whether a tween under `id` has not reached its end.
+#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
+pub(crate) fn is_animating(ctx: &Context, id: Id) -> bool {
+    let moment = Moment::of(ctx);
+    with(ctx, &moment, |memory| {
+        memory.entries.get(&id).is_some_and(|entry| matches!(entry.value, Some(Value::Tween(tween)) if !tween.is_done(moment.now)))
+    })
+}
+
+/// Drops every kept measurement, so the next pass measures each body as a first pass would.
+#[cfg(feature = "testing")]
+pub fn forget_kept(ctx: &Context) {
+    let moment = Moment::of(ctx);
+    with(ctx, &moment, |memory| {
+        memory.kept.clear();
+        memory.served.clear();
+    });
+}
+
+/// How many component entries the valid kept measurements hold, each body counting only the components directly in
+/// it.
+#[cfg(feature = "testing")]
+pub fn kept_leaves(ctx: &Context) -> usize {
+    let moment = Moment::of(ctx);
+    with(ctx, &moment, |memory| memory.kept.values().filter(|kept| kept.valid).map(|kept| kept.transcript.leaves.len()).sum())
 }
 
 /// Asks the end hook for the frame's discard pass, as a change of measured size does.

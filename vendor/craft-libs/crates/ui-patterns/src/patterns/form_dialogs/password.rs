@@ -61,16 +61,16 @@ craft_ui::words! {
 /// overwritten when it is dropped. Only this buffer is overwritten: while the dialog is open the text is also in the
 /// text field's `String` and the edit event's value, and those copies are freed without being zeroed.
 #[derive(Clone, Default, PartialEq, Eq)]
-pub(in crate) struct Secret(String);
+pub struct Secret(String);
 
 impl Secret {
     /// Wraps `text` as a secret.
-    pub(in crate) fn new(text: String) -> Self {
+    pub fn new(text: String) -> Self {
         Self(text)
     }
 
     /// The password, for handing to the decryptor. Don't store or log it.
-    pub(in crate) fn expose(&self) -> &str {
+    pub fn expose(&self) -> &str {
         &self.0
     }
 
@@ -95,7 +95,7 @@ impl Drop for Secret {
 /// A rough strength of a password.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
-pub(in crate) enum PasswordStrength {
+pub enum PasswordStrength {
     /// Under 8 characters or a single character class.
     Weak,
     /// At least 8 characters and two classes.
@@ -107,7 +107,7 @@ pub(in crate) enum PasswordStrength {
 impl PasswordStrength {
     /// Strong: at least 12 characters and three of the four classes (lower case, upper case, ASCII digits, anything not
     /// alphanumeric); Medium: at least 8 and two classes; else Weak.
-    pub(in crate) fn of(password: &str) -> PasswordStrength {
+    pub fn of(password: &str) -> PasswordStrength {
         let classes = [
             password.chars().any(char::is_lowercase),
             password.chars().any(char::is_uppercase),
@@ -131,7 +131,7 @@ impl PasswordStrength {
 /// The file or files a password is asked for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PasswordFiles {
+pub enum PasswordFiles {
     /// One file, by name.
     One(String),
     /// This many files.
@@ -141,7 +141,7 @@ pub(in crate) enum PasswordFiles {
 /// What the dialog asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum PasswordPurpose {
+pub enum PasswordPurpose {
     /// The password that opens `files`; OK is Open.
     #[non_exhaustive]
     Open {
@@ -173,32 +173,32 @@ impl PasswordPurpose {
     }
 
     /// The purpose of opening `count` files with one password.
-    pub(in crate) fn open_several(count: usize) -> Self {
+    pub fn open_several(count: usize) -> Self {
         PasswordPurpose::Open { files: PasswordFiles::Several(count) }
     }
 
     /// The purpose of lifting the restrictions of `count` files with one password.
-    pub(in crate) fn permissions_several(count: usize) -> Self {
+    pub fn permissions_several(count: usize) -> Self {
         PasswordPurpose::Permissions { files: PasswordFiles::Several(count) }
     }
 }
 
 /// What a [`PasswordDialog`] answers: the password and the tag the app gave the dialog.
 #[non_exhaustive]
-pub(in crate) struct PasswordAnswer {
+pub struct PasswordAnswer {
     /// The password the user typed.
-    pub(in crate) secret: Secret,
+    pub secret: Secret,
     tag: Option<Box<dyn Any + Send>>,
 }
 
 impl PasswordAnswer {
     /// The tag the app gave the dialog, if it is a `T`.
-    pub(in crate) fn tag<T: Any>(&self) -> Option<&T> {
+    pub fn tag<T: Any>(&self) -> Option<&T> {
         self.tag.as_deref()?.downcast_ref()
     }
 
     /// Takes the tag out; `None` when it isn't a `T` (it stays).
-    pub(in crate) fn take_tag<T: Any>(&mut self) -> Option<T> {
+    pub fn take_tag<T: Any>(&mut self) -> Option<T> {
         match self.tag.take()?.downcast::<T>() {
             Ok(tag) => Some(*tag),
             Err(other) => {
@@ -218,13 +218,13 @@ impl fmt::Debug for PasswordAnswer {
 /// What a password dialog reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PasswordOutput {
+pub struct PasswordOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The password and tag, the pass the dialog closed as OK.
-    pub(in crate) answer: Option<PasswordAnswer>,
+    pub answer: Option<PasswordAnswer>,
 }
 
 impl Outcome for PasswordOutput {
@@ -238,12 +238,12 @@ impl Outcome for PasswordOutput {
 /// What a [`PasswordFields`] reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PasswordFieldsOutput {
+pub struct PasswordFieldsOutput {
     /// The fields' response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// Whether the entries are valid: with a confirmation field, non-empty and equal, or both empty when
     /// [`clearable`](PasswordFields::clearable).
-    pub(in crate) valid: bool,
+    pub valid: bool,
 }
 
 impl Outcome for PasswordFieldsOutput {
@@ -270,7 +270,7 @@ pub struct PasswordFields<'a> {
 
 impl<'a> PasswordFields<'a> {
     /// The masked field named `label` over `input`.
-    pub(in crate) fn new(label: impl Into<Label>, input: Bind<'a, String>) -> Self {
+    pub fn new(label: impl Into<Label>, input: Bind<'a, String>) -> Self {
         PasswordFields { label: label.into(), input, confirm: None, error: None, bare: false, clearable: false, joined: false }
     }
 
@@ -281,27 +281,27 @@ impl<'a> PasswordFields<'a> {
     }
 
     /// With a confirmation field, two empty entries are valid too: they clear the password. Off by default.
-    pub(in crate) fn clearable(mut self, on: bool) -> Self {
+    pub fn clearable(mut self, on: bool) -> Self {
         self.clearable = on;
         self
     }
 
     /// The line under the field, in the error colour.
-    pub(in crate) fn error(mut self, error: Option<Label>) -> Self {
+    pub fn error(mut self, error: Option<Label>) -> Self {
         self.error = error;
         self
     }
 
     /// The first field stands across the width with no caption before it, its name its placeholder: a prompt that asks
     /// for one password, as production's does.
-    pub(in crate) fn bare(mut self, bare: bool) -> Self {
+    pub fn bare(mut self, bare: bool) -> Self {
         self.bare = bare;
         self
     }
 
     /// The fields keep to the label column of the group around them ([`FieldGroup::joined`]), among a dialog's other rows,
     /// with the strength in words alone.
-    pub(in crate) fn joined(mut self) -> Self {
+    pub fn joined(mut self) -> Self {
         self.joined = true;
         self
     }
@@ -430,7 +430,7 @@ struct Entries {
 /// - The password comes back in the output's answer, the pass the dialog closed as OK.
 #[must_use = "show the dialog with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct PasswordDialog<'a> {
+pub struct PasswordDialog<'a> {
     purpose: PasswordPurpose,
     /// Carried back in the answer, so the app knows which file the password is for.
     #[prop(boxed)]
@@ -448,7 +448,7 @@ pub(in crate) struct PasswordDialog<'a> {
 
 impl<'a> PasswordDialog<'a> {
     /// A dialog for `purpose`, with no error line and no tag.
-    pub(in crate) fn new(purpose: PasswordPurpose) -> Self {
+    pub fn new(purpose: PasswordPurpose) -> Self {
         PasswordDialog { purpose, tag: None, error: None, note: None, open: None }
     }
 

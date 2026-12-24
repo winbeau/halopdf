@@ -103,14 +103,14 @@ pub(super) fn apply_to_all<'a>(prompt: Prompt<'a>, label: Label, remaining: usiz
 /// What a prompt reports: its response, how it closed in this pass and the answer given.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PromptOutput {
+pub struct PromptOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the prompt closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The index, in the order given to `answers`, of the answer given in this pass: the button clicked or lettered,
     /// the Accept answer for Enter, the escape answer for Escape and the close action.
-    pub(in crate) picked: Option<usize>,
+    pub picked: Option<usize>,
 }
 
 impl Outcome for PromptOutput {
@@ -211,7 +211,7 @@ impl Extras<'_> {
 ///   `PromptOutput::picked`.
 /// - The open state is the `opened` binding, else the prompt's own, which starts open.
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct Prompt<'a> {
+pub struct Prompt<'a> {
     title: Label,
     message: Label,
     answers: Vec<FooterButton>,
@@ -231,7 +231,7 @@ pub(in crate) struct Prompt<'a> {
 
 impl<'a> Prompt<'a> {
     /// A prompt titled `title` asking `message`; add its answers with `answers`.
-    pub(in crate) fn new(title: impl Into<Label>, message: impl Into<Label>) -> Self {
+    pub fn new(title: impl Into<Label>, message: impl Into<Label>) -> Self {
         Prompt {
             title: title.into(),
             message: message.into(),
@@ -254,21 +254,21 @@ impl<'a> Prompt<'a> {
 
     /// The answers, one footer button each.
     #[must_use]
-    pub(in crate) fn answers(mut self, answers: impl IntoIterator<Item = FooterButton>) -> Self {
+    pub fn answers(mut self, answers: impl IntoIterator<Item = FooterButton>) -> Self {
         self.answers = answers.into_iter().collect();
         self
     }
 
     /// A line under the message in the colour of `tone`, with the tone's icon.
     #[must_use]
-    pub(in crate) fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
+    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
         self.extras.tone = Some((tone, text.into()));
         self
     }
 
     /// A muted note after the paragraphs: secondary text.
     #[must_use]
-    pub(in crate) fn note(mut self, text: impl Into<Label>) -> Self {
+    pub fn note(mut self, text: impl Into<Label>) -> Self {
         self.extras.note = Some(text.into());
         self
     }
@@ -289,14 +289,14 @@ impl<'a> Prompt<'a> {
 
     /// A collapsible section under the message; `label` names its header ("Details").
     #[must_use]
-    pub(in crate) fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
+    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
         self.extras.details = Some((label.into(), text.into()));
         self
     }
 
     /// The caller's content under the message and the extras: a "Don't show again" check box.
     #[must_use]
-    pub(in crate) fn extras(mut self, body: impl FnMut(&mut Ui) + 'a) -> Self {
+    pub fn extras(mut self, body: impl FnMut(&mut Ui) + 'a) -> Self {
         self.extras.below = Some(Box::new(body));
         self
     }

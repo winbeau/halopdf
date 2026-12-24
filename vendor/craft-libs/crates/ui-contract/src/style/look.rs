@@ -151,24 +151,24 @@ pub struct SurfaceLook {
     /// The surface kind; `None` draws no surface (ghost buttons, list rows).
     pub kind: Option<SurfaceKind>,
     /// The kind while pressed; `None` keeps `kind`.
-    pub(in crate) kind_down: Option<SurfaceKind>,
+    pub kind_down: Option<SurfaceKind>,
     /// The kind while on (selected or checked, not mixed) and not pressed; `None` keeps `kind`.
-    pub(in crate) kind_on: Option<SurfaceKind>,
+    pub kind_on: Option<SurfaceKind>,
     /// The state fill, which replaces the kind's fill.
     pub fill: Stateful<StyleColor>,
     /// The state border.
     pub border: Option<Stateful<StyleColor>>,
     /// The border width.
-    pub(in crate) border_width: f32,
+    pub border_width: f32,
     /// A line of the border's width just inside the border, which a state can show beside the border's own colour.
-    pub(in crate) inner: Option<Stateful<StyleColor>>,
+    pub inner: Option<Stateful<StyleColor>>,
     /// The corner radius.
     pub radius: CornerRadius,
     /// Which corners are rounded.
-    pub(in crate) corners: Corners,
+    pub corners: Corners,
     /// The border replaces the kind's flat edge instead of drawing over it, so a state whose border is transparent
     /// shows no frame. A bevel stays.
-    pub(in crate) border_replaces_edge: bool,
+    pub border_replaces_edge: bool,
 }
 
 impl SurfaceLook {
@@ -249,7 +249,7 @@ pub struct TextLook {
     /// The text colour per state.
     pub color: Stateful<StyleColor>,
     /// The fill the text is painted on when that is not the component's surface fill.
-    pub(in crate) ground: Option<Stateful<StyleColor>>,
+    pub ground: Option<Stateful<StyleColor>>,
 }
 
 impl TextLook {
@@ -274,7 +274,7 @@ pub struct IconLook {
     /// The icon colour per state.
     pub color: Stateful<StyleColor>,
     /// The fill the icon is painted on when that is not the component's surface fill.
-    pub(in crate) ground: Option<Stateful<StyleColor>>,
+    pub ground: Option<Stateful<StyleColor>>,
 }
 
 impl IconLook {
@@ -301,13 +301,13 @@ pub struct TrackLook {
     /// The edge around the groove, for a track drawn as a bar.
     pub edge: Stateful<StyleColor>,
     /// The width of the edge.
-    pub(in crate) edge_width: f32,
+    pub edge_width: f32,
     /// The thickness of the groove.
     pub thickness: f32,
     /// The thickness of the groove when a gradient ramp is its face.
     pub ramp: f32,
     /// The corner radius of the groove and its fill.
-    pub(in crate) radius: CornerRadius,
+    pub radius: CornerRadius,
     /// The length of a mark or tick below the groove.
     pub mark_length: f32,
     /// The thickness of a mark or tick.
@@ -315,12 +315,12 @@ pub struct TrackLook {
     /// The colour of marks and ticks.
     pub mark_color: Stateful<StyleColor>,
     /// How near a mark, along the track, a drag snaps to it.
-    pub(in crate) snap: f32,
+    pub snap: f32,
 }
 
 impl TrackLook {
     /// The groove across the middle of `rect`.
-    pub(in crate) fn groove(&self, rect: egui::Rect) -> egui::Rect {
+    pub fn groove(&self, rect: egui::Rect) -> egui::Rect {
         egui::Rect::from_center_size(rect.center(), egui::Vec2::new(rect.width(), self.thickness))
     }
 }
@@ -330,14 +330,14 @@ impl TrackLook {
 #[non_exhaustive]
 pub struct FocusLook {
     /// The ring stroke.
-    pub(in crate) stroke: Stroke,
+    pub stroke: Stroke,
     /// How far the ring sits outside the shape.
-    pub(in crate) offset: f32,
+    pub offset: f32,
 }
 
 impl FocusLook {
     /// A focus look.
-    pub(in crate) const fn new(stroke: Stroke, offset: f32) -> Self {
+    pub const fn new(stroke: Stroke, offset: f32) -> Self {
         FocusLook { stroke, offset }
     }
 }

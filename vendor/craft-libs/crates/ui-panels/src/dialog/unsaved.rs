@@ -21,23 +21,23 @@ use serde_json::{Value, json};
 /// The answer for one document, with whether it applies to the rest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) struct UnsavedAnswer {
+pub struct UnsavedAnswer {
     /// The button the user pressed.
-    pub(in crate) answer: CloseAnswer,
+    pub answer: CloseAnswer,
     /// The "Apply to All" box was ticked: the app calls `CloseGuard::answer_all`.
-    pub(in crate) apply_to_all: bool,
+    pub apply_to_all: bool,
 }
 
 /// What the unsaved-changes question reports: its response, how it closed and the answer given.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct UnsavedChangesOutput {
+pub struct UnsavedChangesOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The answer given in this pass, Cancel included; `None` while the dialog stays open.
-    pub(in crate) answer: Option<UnsavedAnswer>,
+    pub answer: Option<UnsavedAnswer>,
 }
 
 impl Outcome for UnsavedChangesOutput {
@@ -59,7 +59,7 @@ impl Outcome for UnsavedChangesOutput {
 /// The result is `Ok(UnsavedAnswer)` for every answer, Cancel included (the guard needs it), and
 /// `DialogResult::Cancel` only when the host closed the dialog from outside.
 #[derive(crate::contract::Pattern)]
-pub(in crate) struct UnsavedChangesDialog {
+pub struct UnsavedChangesDialog {
     id: DialogId,
     scope: CloseScope,
     name: String,
@@ -82,7 +82,7 @@ pub(in crate) struct UnsavedChangesDialog {
 
 impl UnsavedChangesDialog {
     /// The question for the document `document_name`, closing under `scope`; the guard asks about one document.
-    pub(in crate) fn new(scope: CloseScope, document_name: impl Into<String>) -> Self {
+    pub fn new(scope: CloseScope, document_name: impl Into<String>) -> Self {
         Self {
             id: dialog_id("unsaved-changes"),
             scope,
@@ -103,21 +103,21 @@ impl UnsavedChangesDialog {
 
     /// Shows why the last save failed, in the bad tone under the message.
     #[must_use]
-    pub(in crate) fn reason(mut self, reason: impl Into<String>) -> Self {
+    pub fn reason(mut self, reason: impl Into<String>) -> Self {
         self.reason = Some(reason.into());
         self
     }
 
     /// The answer a host-side `confirm` gives, as pressing that button would; the accepting answer's until set. An
     /// answer the question has no button for (Save while reverting) gives none.
-    pub(in crate) fn set_answer(&mut self, answer: CloseAnswer) {
+    pub fn set_answer(&mut self, answer: CloseAnswer) {
         self.chosen = Some(answer);
     }
 
     /// Words and orders the buttons as a document app's save question on every platform: Don't save, Cancel and Save
     /// last, the accepting answer at the end.
     #[must_use]
-    pub(in crate) fn document_wording(mut self, on: bool) -> Self {
+    pub fn document_wording(mut self, on: bool) -> Self {
         self.document_wording = on;
         self
     }
@@ -131,14 +131,14 @@ impl UnsavedChangesDialog {
 
     /// Replaces the question, in the app's words (the document's name is the app's to put in).
     #[must_use]
-    pub(in crate) fn message(mut self, message: impl Into<Label>) -> Self {
+    pub fn message(mut self, message: impl Into<Label>) -> Self {
         self.message = Some(message.into());
         self
     }
 
     /// A muted note under the question.
     #[must_use]
-    pub(in crate) fn note(mut self, note: impl Into<Label>) -> Self {
+    pub fn note(mut self, note: impl Into<Label>) -> Self {
         self.note = Some(note.into());
         self
     }
@@ -152,7 +152,7 @@ impl UnsavedChangesDialog {
 
     /// Replaces the Don't Save button's word, in the app's words.
     #[must_use]
-    pub(in crate) fn dont_save_label(mut self, label: impl Into<Label>) -> Self {
+    pub fn dont_save_label(mut self, label: impl Into<Label>) -> Self {
         self.dont_save = Some(label.into());
         self
     }
@@ -170,7 +170,7 @@ impl UnsavedChangesDialog {
 
     /// How many documents the guard still asks about, this one included; above one the "Apply to All" box shows.
     #[must_use]
-    pub(in crate) fn remaining(mut self, remaining: usize) -> Self {
+    pub fn remaining(mut self, remaining: usize) -> Self {
         self.remaining = remaining;
         self
     }

@@ -11,82 +11,82 @@ use egui::{Context, Id, Rect};
 
 /// What step 16 knows about a component's own node.
 pub(crate) struct Own<'a> {
-    pub(in crate) id: Id,
-    pub(in crate) component: &'static str,
-    pub(in crate) role: NodeRole,
-    pub(in crate) rect: Rect,
-    pub(in crate) label: &'a str,
+    pub id: Id,
+    pub component: &'static str,
+    pub role: NodeRole,
+    pub rect: Rect,
+    pub label: &'a str,
     /// The node's one control carries its label as its name: the node itself has no name.
-    pub(in crate) names_nothing: bool,
-    pub(in crate) tooltip: Option<&'a str>,
+    pub names_nothing: bool,
+    pub tooltip: Option<&'a str>,
     /// The full text of the first elided run, the name when nothing else names the node.
-    pub(in crate) elided: Option<&'a str>,
-    pub(in crate) description: Option<&'a str>,
+    pub elided: Option<&'a str>,
+    pub description: Option<&'a str>,
     /// What the control's check says while it warns or refuses: the description after `Common.description`,
     /// until a field container's label scope shows it as the field's error text.
-    pub(in crate) validity: Option<&'a str>,
+    pub validity: Option<&'a str>,
     /// The bound command's hint.
-    pub(in crate) hint: Option<&'a str>,
+    pub hint: Option<&'a str>,
     /// The bound command's shortcut.
-    pub(in crate) shortcut: Option<&'a str>,
+    pub shortcut: Option<&'a str>,
     /// A display component describes itself with its tooltip.
-    pub(in crate) display: bool,
-    pub(in crate) flags: Flags,
-    pub(in crate) enabled: bool,
-    pub(in crate) read_only: bool,
-    pub(in crate) focusable: bool,
-    pub(in crate) clickable: bool,
+    pub display: bool,
+    pub flags: Flags,
+    pub enabled: bool,
+    pub read_only: bool,
+    pub focusable: bool,
+    pub clickable: bool,
     /// A `Trigger::Context` opener on the component this pass: the node declares the context menu action.
-    pub(in crate) context_menu: bool,
-    pub(in crate) keeps_name: bool,
+    pub context_menu: bool,
+    pub keeps_name: bool,
     /// The axes the component's body scrolls on, vertical then horizontal: the node serves the scroll actions.
-    pub(in crate) scrolls: (bool, bool),
-    pub(in crate) access: &'a Access,
+    pub scrolls: (bool, bool),
+    pub access: &'a Access,
     /// The popups the component shows this pass.
-    pub(in crate) popups: &'a [PopupShown],
+    pub popups: &'a [PopupShown],
     /// Parts of the component open its popups: their sub-nodes report the expanded state and serve Expand and
     /// Collapse, so the component's own node does not.
-    pub(in crate) popups_by_part: bool,
+    pub popups_by_part: bool,
     /// The component's horizontal axis keeps its left-to-right order under a right-to-left interface.
-    pub(in crate) ltr_axis: bool,
+    pub ltr_axis: bool,
 }
 
 /// A popup an anchor shows this pass.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct PopupShown {
     /// The popup's layer id (its root node is [`layer_root`]'s).
-    pub(in crate) id: Id,
-    pub(in crate) kind: PopupKind,
-    pub(in crate) open: bool,
+    pub id: Id,
+    pub kind: PopupKind,
+    pub open: bool,
 }
 
 /// A sub-node and what the pipeline knows about its part.
 #[doc(hidden)]
 pub struct SubDecl<'a> {
-    pub(in crate) owner: Id,
-    pub(in crate) component: &'static str,
-    pub(in crate) node: &'a SubNode,
-    pub(in crate) rect: Rect,
-    pub(in crate) enabled: bool,
-    pub(in crate) focusable: bool,
-    pub(in crate) clickable: bool,
+    pub owner: Id,
+    pub component: &'static str,
+    pub node: &'a SubNode,
+    pub rect: Rect,
+    pub enabled: bool,
+    pub focusable: bool,
+    pub clickable: bool,
     /// The part is the component's active part: AccessKit focus goes to it.
-    pub(in crate) active: bool,
-    pub(in crate) face: Option<FaceFacts<'a>>,
+    pub active: bool,
+    pub face: Option<FaceFacts<'a>>,
     /// The component's label, the name of a sub-node with `Name::FromLabel` and no face.
-    pub(in crate) label: &'a str,
+    pub label: &'a str,
     /// The node the sub-node attaches to.
-    pub(in crate) parent: Id,
+    pub parent: Id,
 }
 
 /// What the face painted for a part adds to the part's sub-node.
 #[doc(hidden)]
-pub(in crate) struct FaceFacts<'a> {
-    pub(in crate) name: &'a str,
-    pub(in crate) flags: Flags,
-    pub(in crate) numeric: Option<&'a Numeric>,
-    pub(in crate) expanded: Option<bool>,
-    pub(in crate) value: Option<&'a str>,
+pub struct FaceFacts<'a> {
+    pub name: &'a str,
+    pub flags: Flags,
+    pub numeric: Option<&'a Numeric>,
+    pub expanded: Option<bool>,
+    pub value: Option<&'a str>,
     pub color: Option<craft_theme::Srgba>,
 }
 
@@ -426,7 +426,7 @@ pub fn report_sub(ctx: &Context, decl: &SubDecl<'_>) {
 
 /// The id of the root node of the overlay layer `id`. The root has an id of its own: the layer's container component
 /// takes the layer's id for its widget and node, inside the layer's content, which attaches below the root.
-pub(in crate) fn layer_root(id: Id) -> Id {
+pub fn layer_root(id: Id) -> Id {
     sub(id, "layer")
 }
 

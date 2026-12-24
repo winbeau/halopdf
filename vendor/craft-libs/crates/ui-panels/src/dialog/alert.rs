@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 /// What an alert reports: its response and how it closed in this pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct AlertOutput {
+pub struct AlertOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the alert closed in this pass; `None` while it stays open. OK, Enter, Escape and the close action all
     /// close it.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
 }
 
 impl Outcome for AlertOutput {
@@ -37,7 +37,7 @@ impl Outcome for AlertOutput {
 /// The node has the alert-dialog role and the message as its description. The open state is the `opened` binding,
 /// else the alert's own, which starts open.
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct Alert<'a> {
+pub struct Alert<'a> {
     title: Label,
     message: Label,
     /// The label of the OK button; "OK" in the language of the scope without it.
@@ -52,20 +52,20 @@ pub(in crate) struct Alert<'a> {
 
 impl<'a> Alert<'a> {
     /// An alert titled `title` with `message` and one OK button.
-    pub(in crate) fn new(title: impl Into<Label>, message: impl Into<Label>) -> Self {
+    pub fn new(title: impl Into<Label>, message: impl Into<Label>) -> Self {
         Alert { title: title.into(), message: message.into(), ok_label: None, tone: None, details: None, open: None }
     }
 
     /// A line under the message in the colour of `tone`, with the tone's icon.
     #[must_use]
-    pub(in crate) fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
+    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
         self.tone = Some((tone, text.into()));
         self
     }
 
     /// A collapsible section under the message; `label` names its header ("Details").
     #[must_use]
-    pub(in crate) fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
+    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
         self.details = Some((label.into(), text.into()));
         self
     }
@@ -146,7 +146,7 @@ impl AlertContent {
 /// ```ignore
 /// host.open(HostedAlert::new(Alert::new("Could not open", "The file is damaged.")));
 /// ```
-pub(in crate) struct HostedAlert {
+pub struct HostedAlert {
     content: AlertContent,
     open: bool,
     #[cfg(feature = "testing")]
@@ -155,7 +155,7 @@ pub(in crate) struct HostedAlert {
 
 impl HostedAlert {
     /// `alert` on the host; its own `opened` binding is not used.
-    pub(in crate) fn new(alert: Alert<'_>) -> Self {
+    pub fn new(alert: Alert<'_>) -> Self {
         HostedAlert {
             content: alert.split().0,
             open: true,

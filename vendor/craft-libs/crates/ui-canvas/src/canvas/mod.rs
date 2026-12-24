@@ -25,110 +25,42 @@ mod tool;
 mod tool_groups;
 mod tool_host;
 
-pub use crate::canvas_data::Guide; /*G32*/
-pub use crate::canvas_data::GuideColor; /*G32*/
-pub use crate::canvas_data::GuideDrag; /*G32*/
-pub use crate::canvas_data::GuideKey; /*G32*/
-pub use crate::canvas_data::GuideLine; /*G32*/
-pub use crate::canvas_data::NavigatorOptions; /*G32*/
-pub use crate::canvas_data::NavigatorSettings; /*G32*/
-pub use crate::canvas_data::ProxyColor; /*G32*/
-pub use craft_behavior::FRAME_STEP_MAX; /*G33*/
-pub use craft_behavior::frame_step; /*G33*/
-pub(in crate) use crop::CropApply; /*G34*/
-pub(in crate) use crop::CropOutside; /*G34*/
-pub(in crate) use crop::CropOverlay; /*G34*/
- /*G34*/
- /*G34*/
-pub(in crate) use crop::CropShield; /*G34*/
- /*G34*/
- /*G34*/
-pub(in crate) use crop::paint_outside; /*G34*/
+pub use crate::canvas_data::{Guide, GuideColor, GuideDrag, GuideKey, GuideLine, NavigatorOptions, NavigatorSettings, ProxyColor};
+pub use craft_behavior::{FRAME_STEP_MAX, frame_step};
+pub use crop::{CropApply, CropOutside, CropOverlay, CropOverlayOutput, CropScope, CropShield, CropStyle, ShieldColor, paint_outside};
 pub(crate) use march::{MARCH_SECONDS, MARCH_TICK, march_shift};
- /*G35*/
- /*G35*/
-pub(in crate) use readout::readout; /*G35*/
-pub(in crate) use space::CanvasSpace; /*G36*/
-pub(in crate) use space::RulerText; /*G36*/
-pub(in crate) use space::canvas_space; /*G36*/
-pub(in crate) use space::pixel_aligned; /*G36*/
-pub(in crate) use space::ruler_guide; /*G36*/
-pub(in crate) use space::with_canvas_space; /*G36*/
+pub use readout::{ShowReadouts, hud, readout};
+pub use space::{CanvasSpace, RulerText, canvas_space, pixel_aligned, ruler_guide, with_canvas_space};
 pub use words::CanvasWords;
 
 #[doc(hidden)]
-pub(in crate) use tool::tool_probe;
-pub(in crate) use tool::CanvasTool; /*G37*/
- /*G37*/
-pub(in crate) use tool::ToolAccess; /*G37*/
-pub(in crate) use tool::ToolAction; /*G37*/
- /*G37*/
-pub(in crate) use tool::ToolClaims; /*G37*/
-pub(in crate) use tool::ToolContext; /*G37*/
-pub(in crate) use tool::ToolKey; /*G37*/
-pub(in crate) use tool::ToolPointer; /*G37*/
-pub(in crate) use tool::ToolRegion; /*G37*/
- /*G37*/
- /*G38*/
- /*G38*/
-pub(in crate) use tool_host::ContextRequest; /*G39*/
- /*G39*/
- /*G39*/
-pub(in crate) use tool_host::ToolHost; /*G39*/
- /*G39*/
- /*G39*/
- /*G39*/
- /*G39*/
-pub(in crate) use tool_host::tool_pass; /*G39*/
+pub use tool::tool_probe;
+pub use tool::{CanvasTool, NoTool, ToolAccess, ToolAction, ToolAnchor, ToolClaims, ToolContext, ToolKey, ToolPointer, ToolRegion, ViewEase};
+pub use tool_groups::{PickStep, tool_pick};
+pub use tool_host::{ContextRequest, ContextSource, StandInKey, ToolHost, ToolHostResponse, ToolInput, ToolReadout, ViewPan, tool_pass};
 
 mod raster_source;
-pub(in crate) use raster_source::PixelRect; /*G40*/
-pub(in crate) use raster_source::RasterSource; /*G40*/
+pub use raster_source::{PixelRect, RasterSource};
 
 pub(crate) mod pasteboard;
 pub(crate) mod split;
-pub(in crate) use pasteboard::PageBorder; /*G41*/
-pub(in crate) use pasteboard::PageFrame; /*G41*/
-pub(in crate) use pasteboard::Pasteboard; /*G41*/
-pub(in crate) use pasteboard::PasteboardColor; /*G41*/
-pub(in crate) use pasteboard::PasteboardOutput; /*G41*/
- /*G41*/
-pub(in crate) use split::PanePress; /*G42*/
-pub(in crate) use split::SplitAt; /*G42*/
-pub(in crate) use split::SplitLayout; /*G42*/
- /*G42*/
- /*G42*/
- /*G42*/
-pub(in crate) use split::SplitViews; /*G42*/
- /*G42*/
- /*G42*/
-pub(in crate) use split::TabDropTarget; /*G42*/
+pub use pasteboard::{PageBorder, PageFrame, Pasteboard, PasteboardColor, PasteboardOutput, PasteboardStyle};
+pub use split::{PanePress, SplitAt, SplitLayout, SplitPane, SplitPaneAt, SplitStyle, SplitViews, SplitViewsOutput, TabDrop, TabDropTarget};
+pub use words::SplitWords;
 
 mod app_paint;
 pub(crate) mod raster;
-pub(in crate) use app_paint::AppPaint;
-pub(in crate) use raster::DetailPlan; /*G43*/
-pub(in crate) use raster::Extent; /*G43*/
-pub(in crate) use raster::RasterDisplay; /*G43*/
- /*G43*/
- /*G43*/
- /*G43*/
+pub use app_paint::AppPaint;
+pub use raster::{DetailPlan, Extent, RasterDisplay, RasterDisplayOutput, RasterStyle, snap_to_texels};
 
 // l4d-space
 mod opacity_keys;
 mod snap;
-pub(in crate) use rulers::NUDGE; /*G44*/
-pub(in crate) use rulers::NUDGE_FAR; /*G44*/
-pub(in crate) use snap::GestureSnap; /*G45*/
-pub(in crate) use snap::Snap; /*G45*/
-pub(in crate) use snap::canvas_snap; /*G45*/
- /*G45*/
-pub(in crate) use snap::snap_tolerance; /*G45*/
+pub use opacity_keys::OpacityDigit;
+pub use rulers::{NUDGE, NUDGE_FAR};
+pub use snap::{GestureSnap, Snap, canvas_snap, snap_suspended, snap_tolerance};
 pub(crate) use space::context_menu;
-pub(in crate) use space::BackgroundPress; /*G46*/
-pub(in crate) use space::BodyKeys; /*G46*/
-pub(in crate) use space::CanvasRulers; /*G46*/
-pub(in crate) use space::context_click; /*G46*/
+pub use space::{BackgroundPress, BodyKeys, CanvasRulers, context_click};
 // End of l4d-space.
 
 // canvas-navigate-a
@@ -138,72 +70,35 @@ pub(crate) mod rotate;
 mod tools;
 mod zoom_motion;
 
-pub(in crate) use momentary::Momentary; /*G47*/
- /*G47*/
- /*G47*/
-pub(in crate) use navigate::Autoscroll; /*G48*/
- /*G48*/
-pub(in crate) use navigate::MiddleAutoscrollFeel; /*G48*/
-pub(in crate) use navigate::MiddleButton; /*G48*/
-pub(in crate) use navigate::NavigateBar; /*G48*/
- /*G48*/
-pub(in crate) use navigate::NavigationOptions; /*G48*/
-pub(in crate) use navigate::PageKey; /*G48*/
-pub(in crate) use navigate::WheelAction; /*G48*/
-pub(in crate) use navigate::WheelInput; /*G48*/
-pub(in crate) use navigate::WheelNavigation; /*G48*/
-pub(in crate) use navigate::WheelScheme; /*G48*/
-pub(in crate) use navigate::pan; /*G48*/
-pub(in crate) use rotate::RotateView; /*G49*/
- /*G49*/
- /*G49*/
-pub(in crate) use rotate::ViewTurn; /*G49*/
-pub(in crate) use tools::HandTool; /*G50*/
-pub(in crate) use tools::LayerBounds; /*G50*/
- /*G50*/
-pub(in crate) use tools::ViewCommands; /*G50*/
-pub(in crate) use tools::ViewRequest; /*G50*/
-pub(in crate) use tools::ViewTarget; /*G50*/
-pub(in crate) use tools::ZoomTool; /*G50*/
- /*G51*/
- /*G51*/
- /*G51*/
- /*G51*/
+pub use momentary::{Momentary, MomentaryCommands, MomentaryTool};
+pub use navigate::{
+    Autoscroll, FlickPan, MiddleAutoscrollFeel, MiddleButton, NavigateBar, NavigateBarOutput, NavigationOptions, PageKey, WheelAction, WheelInput,
+    WheelNavigation, WheelScheme, pan,
+};
+pub use rotate::{RotateView, RotateViewOutput, RotateViewStyle, ViewTurn};
+pub use tools::{HandTool, LayerBounds, RotateViewTool, ViewCommands, ViewRequest, ViewTarget, ZoomTool};
+pub use zoom_motion::{HoldZoom, ZoomAnimation, ZoomDrag, easing_view};
 
 pub(crate) mod rulers;
 pub(crate) mod scrollbars;
- /*G52*/
- /*G52*/
-pub(in crate) use rulers::LABEL_STEP_MIN; /*G52*/
- /*G52*/
- /*G52*/
- /*G52*/
- /*G52*/
-pub(in crate) use rulers::Rulers; /*G52*/
-pub(in crate) use rulers::RulersOutput; /*G52*/
- /*G52*/
- /*G52*/
-pub(in crate) use scrollbars::CanvasScrollbars; /*G53*/
- /*G53*/
+pub use rulers::{
+    INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, RulerCommands, RulerMargins, RulerPart, RulerTick, Rulers, RulersOutput, StepLadder, TickRule,
+};
+pub use scrollbars::{CanvasScrollbars, CanvasScrollbarsOutput};
 
 // canvas-navigator-a
 pub(crate) mod navigator;
-pub(in crate) use navigator::Navigator; /*G54*/
- /*G54*/
- /*G54*/
-pub(in crate) use navigator::NavigatorPreview; /*G54*/
-pub(in crate) use navigator::NavigatorZoomRow; /*G54*/
- /*G54*/
- /*G54*/
- /*G54*/
- /*G54*/
- /*G54*/
+pub use navigator::{
+    Navigator, NavigatorCommands, NavigatorOutput, NavigatorPreview, NavigatorZoomRow, NavigatorZoomRowOutput, preview_rect, proxy_quad,
+    view_center_for, zoom_to_document_rect,
+};
 // End of canvas-navigator-a.
 // l4e-navprev
+pub use navigator::NavigatorStyle;
 // End of l4e-navprev.
 // The Navigator panel pattern; `patterns::canvas` re-exports it.
 #[doc(hidden)]
-pub(in crate) mod navigator_panel;
+pub mod navigator_panel;
 
 use crate::contract::{
     Bind, Common, Component, Container, ContainerProps, Cx, EditorHandle, Focus as _, NoValue, Outcome, PaintUi, PartsCx, Pointer as _, Props as _,
@@ -247,7 +142,7 @@ const TOOL_PATH: &str = "the running tool's command form";
 /// How a tool is reached without a pointer (8.3, owner question 15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ToolPath {
+pub enum ToolPath {
     /// The tool creates or selects geometry: a command form takes the same numbers. The text names the command
     /// ("the Crop To... command").
     Command(&'static str),
@@ -475,11 +370,29 @@ impl<'a> Canvas<'a> {
         self
     }
 
+    /// Eases from `from`, the view the app drew last, to the view given this pass, as the canvas eases its own zoom
+    /// commands: an app's zoom step made outside the canvas (a menu row, a Zoom tool click before the app's tools run
+    /// on the tool host). `anchor` keeps a document point under a screen point along the way. With Animated Zoom off,
+    /// or when the wheel or a pan moves the view in the same pass, the view jumps.
+    #[must_use]
+    pub fn ease_from(mut self, from: CanvasView, anchor: Option<(Point, Pos2)>) -> Self {
+        self.ease = Some(Steer::Ease { from, anchor });
+        self
+    }
+
     /// The app moved the view itself since its last pass (a pan of its own): an ease running stops at the view given
     /// this pass, as for a pan of the canvas's own.
     #[must_use]
-    pub(in crate) fn jumped(mut self) -> Self {
+    pub fn jumped(mut self) -> Self {
         self.ease = Some(Steer::Stop);
+        self
+    }
+
+    /// Leaves the view commands to the instance around the canvas that owns its view (a full-window dialog's): the
+    /// canvas is no instance of them, so the chords reach that instance while the canvas has the focus.
+    #[must_use]
+    pub(crate) fn outer_view_commands(mut self) -> Self {
+        self.props.command_scope = None;
         self
     }
 
@@ -814,7 +727,7 @@ impl<'a> Canvas<'a> {
     /// no strips. The canvas hands them its space and snap, and the body (guides) reads the guide a drag out of them
     /// places with [`ruler_guide`]. What they report comes back in [`CanvasOutput::rulers`].
     #[must_use]
-    pub(in crate) fn with_rulers(mut self, rulers: Option<Rulers<'a>>) -> Self {
+    pub fn with_rulers(mut self, rulers: Option<Rulers<'a>>) -> Self {
         self.ruler_zero = rulers.as_ref().map_or(Point::ZERO, Rulers::zero);
         self.strips_shown = rulers.is_some();
         self.strips = rulers;
@@ -827,7 +740,7 @@ impl<'a> Canvas<'a> {
     /// once. A canvas that publishes none measures in pixels from the document's origin. Whether the strips show, and
     /// so where the view lies, is [`with_rulers`](Self::with_rulers).
     #[must_use]
-    pub(in crate) fn rulers(mut self, x: RulerText, y: RulerText) -> Self {
+    pub fn rulers(mut self, x: RulerText, y: RulerText) -> Self {
         self.rulers = Some(CanvasRulers::new(x, y, Point::ZERO));
         self
     }
@@ -929,31 +842,31 @@ impl<'a> Canvas<'a> {
 /// What a canvas reports: its response and the press the tool got.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct CanvasOutput {
+pub struct CanvasOutput {
     /// The canvas's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The press on the background part: a press no canvas control claimed. A middle-button press pans the view and
     /// is never a tool press, so this is idle while one runs.
-    pub(in crate) press: PressState,
+    pub press: PressState,
     /// The view on screen and the interface scale, for a canvas given a view.
-    pub(in crate) space: Option<CanvasSpace>,
+    pub space: Option<CanvasSpace>,
     /// The canvas's view of this pass, when it differs from the view the app gave: this pass's rect, the first fit,
     /// the wheel, a middle-button pan, the view commands and the Overscroll clamp. A zoom that eases reports its
     /// target; the canvas shows the way there itself. [`ToolHost::run`] carries it in [`ToolHostResponse::view`]
     /// when no tool set a view, so an app with a tool host copies that one view.
-    pub(in crate) view: Option<CanvasView>,
+    pub view: Option<CanvasView>,
     /// True while a middle-button autoscroll or a held middle pan runs this pass.
-    pub(in crate) auto_scrolling: bool,
+    pub auto_scrolling: bool,
     /// The mark of a running middle-button autoscroll, for captures.
-    pub(in crate) autoscroll: Option<Pos2>,
+    pub autoscroll: Option<Pos2>,
     /// What the rulers given to [`Canvas::with_rulers`] reported in this pass.
-    pub(in crate) rulers: Option<RulersOutput>,
+    pub rulers: Option<RulersOutput>,
 }
 
 impl CanvasOutput {
     /// Where a primary press on the background was released without a drag. A tool that creates geometry opens its
     /// command form at this point.
-    pub(in crate) fn click_at(&self) -> Option<Pos2> {
+    pub fn click_at(&self) -> Option<Pos2> {
         match self.press.phase {
             PressPhase::Release { start, pos, click: true, .. } if start.button == PointerButton::Primary => Some(pos),
             _ => None,
@@ -968,24 +881,24 @@ impl CanvasOutput {
 /// the host never runs in one.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct ToolPass {
+pub struct ToolPass {
     /// The canvas's id, which keys the host's state.
-    pub(in crate) id: egui::Id,
+    pub id: egui::Id,
     /// The canvas's rect.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The press on the background part, as [`CanvasOutput::press`].
-    pub(in crate) press: PressState,
+    pub press: PressState,
     /// The view on screen and the interface scale, for a canvas given a view. The host hands it to the tool.
-    pub(in crate) space: Option<CanvasSpace>,
+    pub space: Option<CanvasSpace>,
     /// The canvas's view of this pass, when it differs from the view the app gave, as [`CanvasOutput::view`].
-    pub(in crate) view: Option<CanvasView>,
+    pub view: Option<CanvasView>,
     pub(crate) snap: Option<Snap>,
     pub(crate) document: Option<Size>,
     pub(crate) navigation: NavigationOptions,
     /// The editor part's inputs of this pass, in the order they arrived; the body applies them to its own document.
-    pub(in crate) editor_input: Arc<[EditorInput]>,
+    pub editor_input: Arc<[EditorInput]>,
     /// The editor part of this pass, through which the body reports its editor state; `None` without an editor.
-    pub(in crate) editor: Option<EditorHandle>,
+    pub editor: Option<EditorHandle>,
 }
 
 impl ToolPass {

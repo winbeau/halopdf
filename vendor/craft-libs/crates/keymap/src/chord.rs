@@ -10,10 +10,10 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::layout::Layout;
 use crate::parity::ReturnGlyph;
 
-pub(in crate) mod foreign;
+pub mod foreign;
 
 /// The longest chord or trigger text [`Chord::parse`] and [`Trigger::parse`] accept, in bytes.
-pub(in crate) const MAX_CHORD_TEXT: usize = 72;
+pub const MAX_CHORD_TEXT: usize = 72;
 
 /// The platform a keymap is used on. It decides display text and whether `ctrl` folds into `cmd`.
 pub use craft_host::target::Os as Platform;
@@ -258,14 +258,14 @@ impl Key {
     }
 
     /// `0` to `9`.
-    pub(in crate) const fn is_digit(self) -> bool {
+    pub const fn is_digit(self) -> bool {
         matches!(self, Key::Num0 | Key::Num1 | Key::Num2 | Key::Num3 | Key::Num4 | Key::Num5 | Key::Num6 | Key::Num7 | Key::Num8 | Key::Num9)
     }
 
     /// Punctuation and symbol keys: `-`, `=`, `+`, brackets, `\`, `;`, `'`, `` ` ``, `,`, `.`,
     /// `/`, the ISO key next to left Shift (`IntlBackslash`) and the shifted symbols `:`, `|`,
     /// `?`, `!`, `{`, `}`.
-    pub(in crate) const fn is_symbol(self) -> bool {
+    pub const fn is_symbol(self) -> bool {
         matches!(
             self,
             Key::Minus
@@ -298,7 +298,7 @@ impl Key {
     }
 
     /// `F1` to `F35`.
-    pub(in crate) const fn is_function_key(self) -> bool {
+    pub const fn is_function_key(self) -> bool {
         matches!(
             self,
             Key::F1
@@ -436,7 +436,7 @@ impl Mods {
 
     /// The held modifiers' names for a screen reader, in the platform's order: `Ctrl Option Shift Cmd` on macOS,
     /// `Ctrl Alt Shift` elsewhere.
-    pub(in crate) fn spoken(self, platform: Platform) -> Vec<&'static str> {
+    pub fn spoken(self, platform: Platform) -> Vec<&'static str> {
         let m = self.effective(platform);
         let table: [(bool, &'static str); 4] = if platform.is_mac() {
             [(m.ctrl, "Ctrl"), (m.alt, "Option"), (m.shift, "Shift"), (m.cmd, "Cmd")]
@@ -557,7 +557,7 @@ fn add_modifier(mods: &mut Mods, m: Modifier, written: &str) -> Result<(), Parse
 
 impl Chord {
     /// A chord of `key` held with `mods`.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(mods: Mods, key: Key) -> Chord {
+    pub const fn new(mods: Mods, key: Key) -> Chord {
         Chord { mods, key }
     }
 
@@ -620,13 +620,13 @@ impl Chord {
     }
 
     /// Canonical text, the same as `to_string()`: `Cmd+Ctrl+Alt+Shift+Key`.
-    pub(in crate) fn portable(&self) -> String {
+    pub fn portable(&self) -> String {
         self.to_string()
     }
 
     /// The chord as `platform` sees it: off macOS `ctrl` folds into `cmd`. Lookups and conflict
     /// checks compare effective chords.
-    pub(in crate) const fn effective(self, platform: Platform) -> Chord {
+    pub const fn effective(self, platform: Platform) -> Chord {
         Chord { mods: self.mods.effective(platform), key: self.key }
     }
 
@@ -677,18 +677,18 @@ impl Chord {
     }
 
     /// Whether the key is a function key.
-    pub(in crate) const fn is_function_key(&self) -> bool {
+    pub const fn is_function_key(&self) -> bool {
         self.key.is_function_key()
     }
 
     /// No cmd, ctrl or alt. Shift alone still counts as plain: such chords are tool keys that
     /// typing in a text field would trigger.
-    pub(in crate) const fn is_plain(&self) -> bool {
+    pub const fn is_plain(&self) -> bool {
         !(self.mods.cmd || self.mods.ctrl || self.mods.alt)
     }
 
     /// Holds the command modifier: cmd, or ctrl (Control on macOS, folded into cmd elsewhere).
-    pub(in crate) const fn has_command(&self) -> bool {
+    pub const fn has_command(&self) -> bool {
         self.mods.cmd || self.mods.ctrl
     }
 }
@@ -741,12 +741,12 @@ pub struct Trigger {
 
 impl Trigger {
     /// A trigger that fires on one press of `chord`.
-    pub(in crate) const fn single(chord: Chord) -> Trigger {
+    pub const fn single(chord: Chord) -> Trigger {
         Trigger { chord, double: false }
     }
 
     /// A trigger that fires on two presses of `chord` in a row.
-    pub(in crate) const fn double(chord: Chord) -> Trigger {
+    pub const fn double(chord: Chord) -> Trigger {
         Trigger { chord, double: true }
     }
 
@@ -771,7 +771,7 @@ impl Trigger {
     }
 
     /// Canonical text, the same as `to_string()`.
-    pub(in crate) fn portable(&self) -> String {
+    pub fn portable(&self) -> String {
         self.to_string()
     }
 
@@ -781,13 +781,13 @@ impl Trigger {
     }
 
     /// [`Chord::display`], twice with a space between for a double press.
-    pub(in crate) fn display(&self, platform: Platform) -> String {
+    pub fn display(&self, platform: Platform) -> String {
         let one = self.chord.display(platform);
         if self.double { format!("{one} {one}") } else { one }
     }
 
     /// [`Chord::display_for`], twice with a space between for a double press.
-    pub(in crate) fn display_for(&self, platform: Platform, layout: &Layout) -> String {
+    pub fn display_for(&self, platform: Platform, layout: &Layout) -> String {
         let one = self.chord.display_for(platform, layout);
         if self.double { format!("{one} {one}") } else { one }
     }

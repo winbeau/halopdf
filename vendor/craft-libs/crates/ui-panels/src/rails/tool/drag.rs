@@ -9,7 +9,7 @@ use egui::{Pos2, Rect};
 /// resolves them against the slots it was given.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ToolDrag {
+pub enum ToolDrag {
     /// A row of the drawer: its group and its place in the group.
     #[non_exhaustive]
     Drawer {
@@ -30,12 +30,12 @@ pub(in crate) enum ToolDrag {
 
 impl ToolDrag {
     /// The row `index` of drawer group `group`.
-    pub(in crate) const fn drawer(group: usize, index: usize) -> Self {
+    pub const fn drawer(group: usize, index: usize) -> Self {
         ToolDrag::Drawer { group, index }
     }
 
     /// The tool at `index` of `slot`.
-    pub(in crate) const fn rail(slot: SlotId, index: usize) -> Self {
+    pub const fn rail(slot: SlotId, index: usize) -> Self {
         ToolDrag::Rail { slot, index }
     }
 }
@@ -43,7 +43,7 @@ impl ToolDrag {
 /// Where a tool dropped on the rail goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum DropAt {
+pub enum DropAt {
     /// A slot of its own, placed before the slot at index `before` of the host's slots (the slot count places it
     /// last).
     #[non_exhaustive]
@@ -63,12 +63,12 @@ pub(in crate) enum DropAt {
 
 impl DropAt {
     /// A slot of its own before the slot at `before`.
-    pub(in crate) const fn new_slot(before: usize) -> Self {
+    pub const fn new_slot(before: usize) -> Self {
         DropAt::NewSlot { before }
     }
 
     /// Into `slot` at `index`.
-    pub(in crate) const fn into_slot(slot: SlotId, index: usize) -> Self {
+    pub const fn into_slot(slot: SlotId, index: usize) -> Self {
         DropAt::Slot { slot, index }
     }
 }
@@ -76,11 +76,11 @@ impl DropAt {
 /// A drag dropped on the rail: what it carried and where it goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct ToolDropped {
+pub struct ToolDropped {
     /// The payload of the drag.
-    pub(in crate) drag: ToolDrag,
+    pub drag: ToolDrag,
     /// Where it goes.
-    pub(in crate) at: DropAt,
+    pub at: DropAt,
 }
 
 /// Where along its button a drop at `at` falls, from the leading edge (0) to the trailing edge (1): vertical in one
@@ -96,7 +96,7 @@ pub(crate) fn fraction(rect: Rect, at: Pos2, vertical: bool, rtl: bool) -> f32 {
 
 /// Where a tool dropped `fraction` of the way along the button of the slot at `index` goes: onto the middle it joins
 /// the slot's group; onto the leading or trailing third it becomes a slot of its own beside it.
-pub(in crate) fn drop_in_slot(fraction: f32, slot: SlotId, index: usize, tools: usize) -> DropAt {
+pub fn drop_in_slot(fraction: f32, slot: SlotId, index: usize, tools: usize) -> DropAt {
     if fraction < 0.3 {
         DropAt::new_slot(index)
     } else if fraction > 0.7 {
@@ -108,12 +108,12 @@ pub(in crate) fn drop_in_slot(fraction: f32, slot: SlotId, index: usize, tools: 
 
 /// A slot's button as a drop target: the drop's place comes from where over the button it falls.
 pub(crate) struct SlotDrop {
-    pub(in crate) rect: Rect,
-    pub(in crate) slot: SlotId,
-    pub(in crate) index: usize,
-    pub(in crate) tools: usize,
-    pub(in crate) vertical: bool,
-    pub(in crate) rtl: bool,
+    pub rect: Rect,
+    pub slot: SlotId,
+    pub index: usize,
+    pub tools: usize,
+    pub vertical: bool,
+    pub rtl: bool,
 }
 
 impl DropTarget<ToolDrag> for SlotDrop {

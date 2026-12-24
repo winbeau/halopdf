@@ -34,7 +34,7 @@ pub enum ClipItem {
 
 impl ClipItem {
     /// An item of an app-defined type: `bytes` under the MIME type `mime`.
-    pub(in crate) fn custom(mime: impl Into<Arc<str>>, bytes: impl Into<Arc<[u8]>>) -> ClipItem {
+    pub fn custom(mime: impl Into<Arc<str>>, bytes: impl Into<Arc<[u8]>>) -> ClipItem {
         ClipItem::Custom { mime: mime.into(), bytes: bytes.into() }
     }
 
@@ -62,15 +62,15 @@ impl ClipItem {
 #[non_exhaustive]
 pub struct ClipContent {
     /// The clipboard's text, when it holds any.
-    pub(in crate) text: Option<Arc<str>>,
+    pub text: Option<Arc<str>>,
     /// The clipboard's image, when it holds one.
-    pub(in crate) image: Option<Arc<ColorImage>>,
+    pub image: Option<Arc<ColorImage>>,
 }
 
 /// Why a paste has no content.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ClipError(pub(in crate) String);
+pub struct ClipError(pub String);
 
 /// The component's paste slot over the installed clipboard (the host's, else egui's). Every call goes to the
 /// clipboard installed in the context; the handle holds nothing else.
@@ -90,7 +90,7 @@ impl ClipboardHandle {
 
     /// The clipboard handle of `ctx`, over the installed clipboard, for code outside a component; its paste slot
     /// stays loading, as no component takes the paste.
-    pub(in crate) fn of(ctx: &Context) -> ClipboardHandle {
+    pub fn of(ctx: &Context) -> ClipboardHandle {
         ClipboardHandle::new(ctx, None)
     }
 
@@ -110,7 +110,7 @@ impl ClipboardHandle {
     }
 
     /// The clipboard's text.
-    pub(in crate) fn read_text(&self) -> Result<Option<String>, ClipboardError> {
+    pub fn read_text(&self) -> Result<Option<String>, ClipboardError> {
         clipboard::with(&self.ctx, |clipboard| clipboard.read_text())
     }
 
@@ -130,7 +130,7 @@ impl ClipboardHandle {
     }
 
     /// Whether the clipboard still holds what this app last offered.
-    pub(in crate) fn holds_ours(&self) -> bool {
+    pub fn holds_ours(&self) -> bool {
         clipboard::with(&self.ctx, |clipboard| clipboard.holds_ours())
     }
 
@@ -140,12 +140,12 @@ impl ClipboardHandle {
     }
 
     /// Whether a late paste offer arrived this frame; true in every pass of that frame.
-    pub(in crate) fn arrived(&self) -> bool {
+    pub fn arrived(&self) -> bool {
         clipboard::arrived(&self.ctx)
     }
 
     /// Offers `items` as one offer ([`offer`](Self::offer)), for a caller that does not ask what was kept.
-    pub(in crate) fn put(&self, items: &[ClipItem]) {
+    pub fn put(&self, items: &[ClipItem]) {
         let _ = self.offer(items);
     }
 

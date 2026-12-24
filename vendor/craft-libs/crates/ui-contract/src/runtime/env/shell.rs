@@ -23,7 +23,7 @@ impl WindowKey {
     }
 
     /// A key from any string.
-    pub(in crate) fn new(key: impl Into<String>) -> Self {
+    pub fn new(key: impl Into<String>) -> Self {
         Self(key.into())
     }
 
@@ -96,6 +96,11 @@ impl ShellRegions {
         ShellRegions { body, slots: Vec::new() }
     }
 
+    /// The layout with the shown slot `key` at `rect`, after the slots already listed.
+    pub fn with_slot(mut self, key: SlotKey, rect: Rect) -> Self {
+        self.slots.push((key, rect));
+        self
+    }
 }
 
 /// What the window skeleton shows on this pass, read only.
@@ -133,12 +138,12 @@ struct Inner {
 #[non_exhaustive]
 pub struct PageBandRoom {
     /// The band's rect.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The width the window's start end takes (the traffic lights' inset or the caption buttons), from the band's
     /// reading start.
-    pub(in crate) start: f32,
+    pub start: f32,
     /// The width the window's end end takes, from the band's reading end.
-    pub(in crate) end: f32,
+    pub end: f32,
 }
 
 impl PageBandRoom {
@@ -203,7 +208,7 @@ impl ShellCx {
     }
 
     /// A skeleton with no slots around `body`, for tests and the gallery without an `AppShell`.
-    pub(in crate) fn detached(window: WindowKey, mode: BodyMode, body: Rect) -> Self {
+    pub fn detached(window: WindowKey, mode: BodyMode, body: Rect) -> Self {
         Self::new(window, mode, ShellRegions::new(body))
     }
 
@@ -214,26 +219,32 @@ impl ShellCx {
     }
 
     /// The panels are hidden while the tools and bars stay (Shift+Tab), or shown.
-    pub(in crate) fn with_panels_hidden(mut self, hidden: bool) -> Self {
+    pub fn with_panels_hidden(mut self, hidden: bool) -> Self {
         Arc::make_mut(&mut self.inner).panels_hidden = hidden;
         self
     }
 
     /// The Tab reveal is on or off.
-    pub(in crate) fn with_tab_reveal(mut self, on: bool) -> Self {
+    pub fn with_tab_reveal(mut self, on: bool) -> Self {
         Arc::make_mut(&mut self.inner).tab_reveal = on;
         self
     }
 
     /// The edge reveal of `edge` is on or off.
-    pub(in crate) fn with_edge_reveal(mut self, edge: RevealEdge, on: bool) -> Self {
+    pub fn with_edge_reveal(mut self, edge: RevealEdge, on: bool) -> Self {
         Arc::make_mut(&mut self.inner).edges[edge.index()] = on;
+        self
+    }
+
+    /// Where floating frames may go: the body rect plus the area under bars that overlay the body.
+    pub fn with_float_bounds(mut self, bounds: Rect) -> Self {
+        Arc::make_mut(&mut self.inner).float_bounds = bounds;
         self
     }
 
     /// The screen rect of the region this shell fills inside another window (`AppShell::embedded`). Modal layers opened
     /// in the shell are contained in it.
-    pub(in crate) fn with_region(mut self, region: Rect) -> Self {
+    pub fn with_region(mut self, region: Rect) -> Self {
         Arc::make_mut(&mut self.inner).region = Some(region);
         self
     }
@@ -250,13 +261,18 @@ impl ShellCx {
     }
 
     /// The window's key; components in slots key their ids and memory by it.
-    pub(in crate) fn window(&self) -> &WindowKey {
+    pub fn window(&self) -> &WindowKey {
         &self.inner.window
     }
 
     /// The body mode of this pass.
-    pub(in crate) fn body_mode(&self) -> BodyMode {
+    pub fn body_mode(&self) -> BodyMode {
         self.inner.mode
+    }
+
+    /// Is the slot with this key shown on this pass?
+    pub fn slot_visible(&self, key: SlotKey) -> bool {
+        self.inner.regions.slots.iter().any(|(shown, _)| *shown == key)
     }
 
     /// Whether the panels are hidden while the tools and bars stay (Shift+Tab in normal mode).
@@ -280,7 +296,7 @@ impl ShellCx {
     /// it they are keyed by the window; `AppShell` passes its own id, so an embedded shell keeps its rects apart from
     /// the shell of the window around it.
     #[must_use]
-    pub(in crate) fn with_reveals_key(mut self, id: egui::Id) -> Self {
+    pub fn with_reveals_key(mut self, id: egui::Id) -> Self {
         Arc::make_mut(&mut self.inner).reveals = id;
         self
     }
@@ -295,7 +311,7 @@ impl ShellCx {
     }
 
     /// The rects registered with [`reveal_rect`](Self::reveal_rect) on this pass, in registration order.
-    pub(in crate) fn revealed_rects(&self, ctx: &egui::Context) -> Vec<(RevealEdge, Rect)> {
+    pub fn revealed_rects(&self, ctx: &egui::Context) -> Vec<(RevealEdge, Rect)> {
         let reveals = self.inner.reveals;
         with_revealed(ctx, |rects| rects.0.iter().filter(|(shell, _, _)| *shell == reveals).map(|&(_, edge, rect)| (edge, rect)).collect())
     }
@@ -303,7 +319,7 @@ impl ShellCx {
     /// Records that a container in this shell shows as a dialog, a modal, a full-window layer or an OS window. Every
     /// container mount records itself here, measuring runs included.
     #[doc(hidden)]
-    pub(in crate) fn note_dialog(&self) {
+    pub fn note_dialog(&self) {
         self.inner.dialog.0.fetch_add(1, Ordering::Relaxed);
     }
 
@@ -312,12 +328,12 @@ impl ShellCx {
     /// popovers and tooltips do not count. A host reads it after the body ran, or before and after a part of the body
     /// to learn whether that part showed one. A measure of the body records open containers only (it runs no fades), so
     /// a host that reads it there knows before the first paint.
-    pub(in crate) fn dialogs_shown(&self) -> u32 {
+    pub fn dialogs_shown(&self) -> u32 {
         self.inner.dialog.0.load(Ordering::Relaxed)
     }
 
     /// Whether the document tabs show: the host's flag in normal mode, never in body-only mode.
-    pub(in crate) fn tabs_visible(&self) -> bool {
+    pub fn tabs_visible(&self) -> bool {
         self.inner.mode == BodyMode::Normal && self.inner.tabs
     }
 
@@ -328,7 +344,7 @@ impl ShellCx {
     }
 
     /// Is the edge reveal on for `edge`? False in normal mode and during the Tab reveal.
-    pub(in crate) fn edge_revealed(&self, edge: RevealEdge) -> bool {
+    pub fn edge_revealed(&self, edge: RevealEdge) -> bool {
         let inner = &*self.inner;
         inner.mode == BodyMode::Only && !inner.tab_reveal && inner.edges[edge.index()]
     }
@@ -344,12 +360,12 @@ impl ShellCx {
     }
 
     /// The page band's room while a full-window page shows, else `None`.
-    pub(in crate) fn page_band(&self) -> Option<PageBandRoom> {
+    pub fn page_band(&self) -> Option<PageBandRoom> {
         self.inner.page_band
     }
 
     /// The page band's room while a full-window page shows; `None` when no page shows or the window is full screen.
-    pub(in crate) fn with_page_band(mut self, room: Option<PageBandRoom>) -> Self {
+    pub fn with_page_band(mut self, room: Option<PageBandRoom>) -> Self {
         Arc::make_mut(&mut self.inner).page_band = room;
         self
     }

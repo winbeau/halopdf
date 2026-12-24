@@ -110,6 +110,10 @@ impl RemovalWatch {
         self.armed = None;
     }
 
+    /// The gesture it watches runs.
+    pub(crate) fn armed(&self) -> bool {
+        self.armed.is_some()
+    }
 }
 
 impl Clone for RemovalWatch {

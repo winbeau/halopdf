@@ -41,7 +41,7 @@ pub struct PointerFrame {
     /// The primary press of the pass.
     pub press: Option<PressStart>,
     /// Modifiers carried by `press`, including the app's latched modifiers. A pass has at most one press.
-    pub(in crate) press_mods: Option<Mods>,
+    pub press_mods: Option<Mods>,
     /// The button released in the pass.
     pub release: Option<PointerButton>,
     /// The modifiers held, with the ones the app latches for the user (a Modifier Keys panel) added: the app holds
@@ -50,29 +50,29 @@ pub struct PointerFrame {
     /// The pass's time in seconds.
     pub time: f64,
     /// The device.
-    pub(in crate) kind: PointerKind,
+    pub kind: PointerKind,
     /// Pressure and tilt of the current contact.
     pub sample: Option<PointerSample>,
     /// The two-finger gesture.
-    pub(in crate) multi_touch: Option<MultiTouch>,
+    pub multi_touch: Option<MultiTouch>,
     /// Wheel and trackpad scroll, in points.
-    pub(in crate) scroll: Vec2,
+    pub scroll: Vec2,
     /// Pinch and Ctrl or Cmd with the wheel, folded into one factor.
-    pub(in crate) zoom: f32,
+    pub zoom: f32,
     /// The pass's summed `Event::Rotate` radians.
-    pub(in crate) rotation: f32,
+    pub rotation: f32,
     /// The movement that turns a press into a drag.
     pub slop: f32,
     /// The least hit size across for this pointer kind.
-    pub(in crate) target: f32,
+    pub target: f32,
 }
 
 /// egui's click and drag widgets for the latest press.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[doc(hidden)]
-pub(in crate) struct PressTargets {
-    pub(in crate) click: Option<Id>,
-    pub(in crate) drag: Option<Id>,
+pub struct PressTargets {
+    pub click: Option<Id>,
+    pub drag: Option<Id>,
 }
 
 /// What the begin hook read of the pass, for the sensing core and the services. Built from the pass's own events,
@@ -80,12 +80,12 @@ pub(in crate) struct PressTargets {
 #[derive(Clone, Debug, Default)]
 #[doc(hidden)]
 pub struct PassPointer {
-    pub(in crate) frame: Option<PointerFrame>,
+    pub frame: Option<PointerFrame>,
     /// The primary events, presses carrying their click counts.
     pub events: Vec<PointerEvent>,
-    pub(in crate) hover: Option<Pos2>,
-    pub(in crate) primary_down: bool,
-    pub(in crate) press_targets: PressTargets,
+    pub hover: Option<Pos2>,
+    pub primary_down: bool,
+    pub press_targets: PressTargets,
     pub focus_lost: bool,
     /// Whether the real pointer moved or entered, or its modifiers changed, in the pass.
     pub stirred: bool,
@@ -509,10 +509,10 @@ pub(crate) fn record_widgets_in(ctx: &Context, viewport: ViewportId, layer: Laye
 /// that stand for the root, and the screen bounds of the root's shapes that take a press and outrank the part.
 pub(crate) struct OverPart {
     /// The root's egui widgets: a press on them resolves among the root's shapes, not as a widget over the part.
-    pub(in crate) widgets: Vec<Id>,
+    pub widgets: Vec<Id>,
     /// The shapes a press on the part goes to instead: a higher stack position (a member, an `over` part), level or
     /// sub-level (8.3). A shape of the same rank wins only by its distance to the point, so it is not one of them.
-    pub(in crate) above: Vec<Rect>,
+    pub above: Vec<Rect>,
 }
 
 /// What lies over the part `part` of the root `root` in the running pass of `viewport`, among the root's widgets and
@@ -566,6 +566,21 @@ pub(crate) fn hit_areas(ctx: &Context, of: impl Fn(Id) -> bool) -> Vec<(Id, Opti
         .collect()
 }
 
+/// The parts of the root `root` that sense `sense` in last pass's shape record, in registration order.
+#[cfg(feature = "testing")]
+pub(crate) fn sensing_parts(ctx: &Context, root: Id, sense: craft_behavior::Sense) -> Vec<craft_behavior::PartRef> {
+    let viewport = pass::current_viewport(ctx);
+    PerViewport::<Shapes>::with(ctx, viewport, |record| {
+        let mut parts = Vec::new();
+        for layer in record.last.values() {
+            if let Some(entry) = layer.get(&root) {
+                parts.extend(entry.shapes.iter().filter(|shape| shape.sense.contains(sense)).filter_map(|shape| shape.part));
+            }
+        }
+        parts
+    })
+}
+
 /// The bounds of the part `part` of `owner` (the arena root or a member) in last pass's shape record: pointer-only
 /// parts have no access node, so this record is where their place is read.
 pub(crate) fn part_bounds(ctx: &Context, owner: Id, part: craft_behavior::PartRef) -> Option<egui::Rect> {
@@ -584,6 +599,12 @@ pub(crate) fn part_senses(ctx: &Context, owner: Id, part: craft_behavior::PartRe
             .flat_map(|root| root.shapes.iter())
             .any(|shape| shape.owner == owner && shape.part == Some(part) && shape.sense.contains(sense))
     })
+}
+
+/// [`part_bounds`] of the owner whose AccessKit node is `node`, for a test that holds the node it found, not the id.
+#[cfg(feature = "testing")]
+pub(crate) fn node_part_bounds(ctx: &Context, node: crate::runtime::egui::access::NodeId, part: craft_behavior::PartRef) -> Option<egui::Rect> {
+    owned_part_bounds(ctx, |shape_owner| crate::runtime::egui::access::node_id(shape_owner) == node, part)
 }
 
 fn owned_part_bounds(ctx: &Context, owner: impl Fn(Id) -> bool, part: craft_behavior::PartRef) -> Option<egui::Rect> {
@@ -620,6 +641,20 @@ pub(crate) fn child_part_bounds(ctx: &Context, subject: Id, part: craft_behavior
     })
 }
 
+/// The roots and egui widgets the root viewport's latest pass registered: what bypass detection counts as made by
+/// components.
+#[cfg(feature = "testing")]
+pub(crate) fn registered_widgets(ctx: &Context) -> std::collections::HashSet<Id> {
+    PerViewport::<Shapes>::with(ctx, egui::ViewportId::ROOT, |record| {
+        record
+            .this
+            .values()
+            .flat_map(|roots| roots.iter())
+            .flat_map(|(root, rec)| std::iter::once(*root).chain(rec.widgets.iter().copied()))
+            .collect()
+    })
+}
+
 /// Whether `id` is a root or an egui widget that a component registered in the running pass of `viewport`.
 pub(crate) fn made_by_component(ctx: &Context, viewport: ViewportId, id: Id) -> bool {
     PerViewport::<Shapes>::with(ctx, viewport, |record| {
@@ -636,8 +671,8 @@ pub(crate) fn made_by_component(ctx: &Context, viewport: ViewportId, id: Id) -> 
 /// drag goes to the next shape under it that drags: its own root's, else the first root's below.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct PressWinners {
-    pub(in crate) click: Option<(Winner<Id>, Id)>,
-    pub(in crate) drag: Option<(Winner<Id>, Id)>,
+    pub click: Option<(Winner<Id>, Id)>,
+    pub drag: Option<(Winner<Id>, Id)>,
 }
 
 impl PressWinners {
@@ -675,12 +710,12 @@ impl PressWinners {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Under {
     /// The roots a press at the point starts on.
-    pub(in crate) press: PressWinners,
+    pub press: PressWinners,
     /// The shape that hovers beside the press winners, with its root: the topmost shape under the point when it takes
     /// no press, or the topmost one of the component whose text widget takes the press.
-    pub(in crate) hover_top: Option<(Winner<Id>, Id)>,
+    pub hover_top: Option<(Winner<Id>, Id)>,
     /// Every root with a shape under the point, on top or not: the roots that contain the pointer.
-    pub(in crate) over: SmallVec<[Id; 4]>,
+    pub over: SmallVec<[Id; 4]>,
 }
 
 impl Under {

@@ -35,7 +35,7 @@ pub struct OverlayUi<'a> {
     pub(crate) open: IdMap<bool>,
     /// Popups whose dismissal or body request was decided in this pass; step 15 writes their slots.
     #[doc(hidden)]
-    pub(in crate) closed: Vec<(Id, CloseReason)>,
+    pub closed: Vec<(Id, CloseReason)>,
     /// The rects of the owner's toggling parts, in the owner's layer space.
     pub(crate) parts: Vec<(PartRef, Rect)>,
 }
@@ -188,14 +188,14 @@ impl<'a> OverlayUi<'a> {
 
 /// The style of a popup body: its surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
-pub(in crate) struct PopupBodyStyle {
+pub struct PopupBodyStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
 
 /// What a popup body reports: its response.
 #[derive(Debug)]
-pub(in crate) struct PopupBodyOutput {
+pub struct PopupBodyOutput {
     response: Response,
 }
 
@@ -216,7 +216,7 @@ impl Outcome for PopupBodyOutput {
 /// is the popup's.
 #[derive(crate::contract::Component)]
 #[component(container, unregistered)]
-pub(in crate) struct PopupBody {
+pub struct PopupBody {
     #[common]
     common: Common,
     #[container]

@@ -49,7 +49,7 @@ impl Tone {
 
     /// The tone's name in lower case (`"neutral"`, `"accent"`, `"info"`, `"good"`, `"warn"`, `"bad"`): the word hosts
     /// read and write in automation and saved data.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Tone::Neutral => "neutral",
             Tone::Accent => "accent",
@@ -201,19 +201,19 @@ impl VariantLook {
     }
 
     /// Sets the edge colours.
-    pub(in crate) const fn edge(mut self, edge: States<Rgba>) -> Self {
+    pub const fn edge(mut self, edge: States<Rgba>) -> Self {
         self.edge = Some(edge);
         self
     }
 
     /// Sets the colours of secondary glyphs.
-    pub(in crate) const fn muted(mut self, muted: States<Rgba>) -> Self {
+    pub const fn muted(mut self, muted: States<Rgba>) -> Self {
         self.muted = muted;
         self
     }
 
     /// Sets the corner radius step.
-    pub(in crate) const fn radius(mut self, radius: RadiusStep) -> Self {
+    pub const fn radius(mut self, radius: RadiusStep) -> Self {
         self.radius = radius;
         self
     }
@@ -298,7 +298,7 @@ impl CustomVariant {
     }
 
     /// The look in `tokens`.
-    pub(in crate) fn look(&self, tokens: &Tokens) -> VariantLook {
+    pub fn look(&self, tokens: &Tokens) -> VariantLook {
         (self.look)(tokens)
     }
 

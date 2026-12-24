@@ -51,12 +51,12 @@ pub struct IconId(Cow<'static, str>);
 
 impl IconId {
     /// The icon named `name`.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(name: &'static str) -> Self {
+    pub const fn new(name: &'static str) -> Self {
         IconId(Cow::Borrowed(name))
     }
 
     /// The name.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         &self.0
     }
 }
@@ -227,12 +227,12 @@ impl PaintedCursor {
     pub const CENTRE_ARM: f32 = 3.0;
 
     /// A circle of `radius` points, with no centre mark and no badge.
-    pub(in crate) const fn circle(radius: f32) -> Self {
+    pub const fn circle(radius: f32) -> Self {
         PaintedCursor::Circle { radius, centre: false, badge: None }
     }
 
     /// App shapes as closed rings, with no centre mark and no badge.
-    pub(in crate) fn outline(rings: Vec<Vec<Pos2>>) -> Self {
+    pub fn outline(rings: Vec<Vec<Pos2>>) -> Self {
         PaintedCursor::Outline { rings, centre: false, badge: None }
     }
 
@@ -253,7 +253,7 @@ impl PaintedCursor {
     }
 
     /// A tool's icon with its hotspot and an optional badge.
-    pub(in crate) const fn tool(icon: IconId, hotspot: Vec2, badge: Option<CursorBadge>) -> Self {
+    pub const fn tool(icon: IconId, hotspot: Vec2, badge: Option<CursorBadge>) -> Self {
         PaintedCursor::Tool { icon, hotspot, badge }
     }
 
@@ -263,35 +263,44 @@ impl PaintedCursor {
     }
 
     /// The free-distort pointer along screen direction `dir`.
-    pub(in crate) const fn distort(dir: Vec2) -> Self {
+    pub const fn distort(dir: Vec2) -> Self {
         PaintedCursor::Distort { dir }
     }
 
     /// The skew pointer along screen direction `dir`.
-    pub(in crate) const fn skew(dir: Vec2) -> Self {
+    pub const fn skew(dir: Vec2) -> Self {
         PaintedCursor::Skew { dir }
     }
 
     /// The type tool's pointer, over a path when `path`.
-    pub(in crate) const fn type_on(path: bool) -> Self {
+    pub const fn type_on(path: bool) -> Self {
         PaintedCursor::TypeOn { path }
     }
 
     /// An arrow with its tip on the hotspot, hollow when `hollow`.
-    pub(in crate) const fn arrow(hollow: bool) -> Self {
+    pub const fn arrow(hollow: bool) -> Self {
         PaintedCursor::Arrow { hollow, toward: None }
     }
 
+    /// A solid arrow turned about its hotspot to point along `dir`.
+    pub const fn arrow_toward(dir: Vec2) -> Self {
+        PaintedCursor::Arrow { hollow: false, toward: Some(dir) }
+    }
+
     /// An I-beam across the path with a triangle toward each grabbable side.
-    pub(in crate) const fn path_text(start: bool, end: bool) -> Self {
+    pub const fn path_text(start: bool, end: bool) -> Self {
         PaintedCursor::PathText { start, end }
     }
 
     /// `pointer` with the tool's icon below and right of it.
-    pub(in crate) const fn pointer_tool(pointer: PointerGlyph, icon: IconId) -> Self {
+    pub const fn pointer_tool(pointer: PointerGlyph, icon: IconId) -> Self {
         PaintedCursor::PointerTool { pointer, icon }
     }
 
+    /// A system cursor with a mark.
+    pub const fn badged(base: CursorIcon, badge: CursorBadge) -> Self {
+        PaintedCursor::Badged { base, badge }
+    }
 }
 
 /// The pointer of a [`PaintedCursor::PointerTool`].
@@ -347,7 +356,7 @@ pub enum CursorPriority {
 }
 
 /// The winning request: the highest priority, the later request on a tie.
-pub(in crate) fn pick(requests: &[(Cursor, CursorPriority)]) -> Option<&Cursor> {
+pub fn pick(requests: &[(Cursor, CursorPriority)]) -> Option<&Cursor> {
     pick_index(requests).map(|at| &requests[at].0)
 }
 

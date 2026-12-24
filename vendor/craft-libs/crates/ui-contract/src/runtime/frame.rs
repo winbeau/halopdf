@@ -23,31 +23,31 @@ use std::sync::Arc;
 #[non_exhaustive]
 pub struct FrameInput {
     /// The app's root values.
-    pub(in crate) root: RootEnv,
+    pub root: RootEnv,
     /// App-scope command state, the binding overrides and the gate, set from app state.
-    pub(in crate) commands: CommandInput,
+    pub commands: CommandInput,
     /// The app's `Host`, read through `EnvView::host`. The app keeps one `Arc<Host>` across frames and installs a
     /// new one only to switch the language or a service: the scope's words are built again for a new host, and a new
     /// language runs every memoized view again (the language is part of its place).
-    pub(in crate) host: Option<Arc<Host>>,
+    pub host: Option<Arc<Host>>,
     /// The modifiers the app's own tablet or latched-key reader holds down beyond the window's input.
-    pub(in crate) latched: Mods,
+    pub latched: Mods,
 }
 
 impl FrameInput {
     /// A frame with `root` and no host.
-    pub(in crate) fn new(root: RootEnv) -> Self {
+    pub fn new(root: RootEnv) -> Self {
         FrameInput { root, commands: CommandInput::new(), host: None, latched: Mods::NONE }
     }
 
     /// Sets the command input.
-    pub(in crate) fn commands(mut self, commands: CommandInput) -> Self {
+    pub fn commands(mut self, commands: CommandInput) -> Self {
         self.commands = commands;
         self
     }
 
     /// Sets the modifiers latched beyond the window's input.
-    pub(in crate) fn latched(mut self, mods: Mods) -> Self {
+    pub fn latched(mut self, mods: Mods) -> Self {
         self.latched = mods;
         self
     }
@@ -102,27 +102,27 @@ pub enum OuterEdit {
 #[non_exhaustive]
 pub struct FrameOutput {
     /// The app-scope commands fired since the last call, in order.
-    pub(in crate) fired: Vec<Fired>,
+    pub fired: Vec<Fired>,
     /// The commands components took since the last call, in order, whatever fired them (a key, a menu row, the
     /// palette): what ran inside the framework, for an app that records the commands it runs (an action recorder).
-    pub(in crate) delivered: Vec<Fired>,
+    pub delivered: Vec<Fired>,
     /// The app-scope commands a key press fired while only the app's own command state disabled them, in order.
     /// Refusals by the gate or the modal rule are not listed.
-    pub(in crate) declined: Vec<Fired>,
+    pub declined: Vec<Fired>,
     /// Text for the live announcement region.
-    pub(in crate) announcements: Vec<String>,
+    pub announcements: Vec<String>,
     /// The chrome toggles the windows asked for since the last call, in order: each names its viewport and whether the
     /// tools stay. The shells take their own toggles in the pass that records them; the host reads this list only to
     /// know that a toggle happened.
-    pub(in crate) chrome_toggles: Vec<(ViewportId, ChromeToggle)>,
+    pub chrome_toggles: Vec<(ViewportId, ChromeToggle)>,
     /// The gestures whose component was evicted while they ran. Every `GestureHost` reads the list with
     /// `handle_output` and ends the gestures it owns as a cancel with `CancelReason::Removed`.
-    pub(in crate) removed_gestures: Vec<GestureId>,
+    pub removed_gestures: Vec<GestureId>,
     /// The steps of outer gestures since the last call, in order. Every `GestureHost` reads them with `handle_output`,
     /// before `removed_gestures`.
-    pub(in crate) outer_edits: Vec<OuterEdit>,
+    pub outer_edits: Vec<OuterEdit>,
     /// Whether a component refused this pass's input since the last call (`frame::refuse`): the app plays its alert.
-    pub(in crate) refused: bool,
+    pub refused: bool,
 }
 
 /// The per-frame and per-context state of the frame loop.
@@ -173,7 +173,7 @@ const TOGGLE_PASSES: u64 = 2;
 /// Records of one runtime service, one per viewport. A viewport egui stops reporting has its record dropped
 /// at once, by the frame loop's end hook.
 #[doc(hidden)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub struct PerViewport<T> {
+pub struct PerViewport<T> {
     /// One or two entries: a linear search beats hashing.
     records: Vec<(ViewportId, T)>,
     pruning: bool,
@@ -210,7 +210,7 @@ impl<T> Stamped<T> {
 }
 
 impl<T: Default> PerViewport<T> {
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn record(&mut self, viewport: ViewportId) -> &mut T {
+    fn record(&mut self, viewport: ViewportId) -> &mut T {
         let at = match self.records.iter().position(|(id, _)| *id == viewport) {
             Some(at) => at,
             None => {
@@ -245,7 +245,7 @@ impl<T: Stored> Stored for Stamped<T> {
 
 impl<T: Stored> PerViewport<T> {
     /// Runs `f` on the record of `viewport`, created on first use.
-    #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut T) -> R) -> R {
+    pub(crate) fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut T) -> R) -> R {
         let mut f = Some(f);
         let mut out = None;
         Self::visit(ctx, viewport, &mut |value| {
@@ -424,7 +424,7 @@ pub(crate) fn in_pass(ctx: &Context) -> bool {
 
 /// Records that the running pass refused its input (the text part refusing a Tab); the next `take_output` reports it
 /// in `FrameOutput::refused`. Public so an app's own widget refuses through the same channel.
-pub(in crate) fn refuse(ctx: &Context) {
+pub fn refuse(ctx: &Context) {
     pass_state::with::<FrameState, _>(ctx, |state| state.output.refused = true);
 }
 
@@ -576,10 +576,10 @@ pub struct PassFacts {
     pub pass_nr: u64,
     pub frame_nr: u64,
     /// The pass's time in seconds.
-    pub(in crate) now: f64,
+    pub now: f64,
     /// Seconds since this viewport's previous pass. A frame's later passes share its pass clock, so they read 0; a
     /// viewport's first pass reads 0.
-    pub(in crate) elapsed: f64,
+    pub elapsed: f64,
 }
 
 thread_local! {
@@ -602,6 +602,21 @@ pub(crate) fn facts(ctx: &Context) -> PassFacts {
     })
 }
 
+/// The pass clock in seconds rounded down to a multiple of `step`, for content that changes with time (a rescan every
+/// few seconds, a "5 minutes ago"): the running view is shown again at the next multiple. Between two steps a run
+/// shows what the last one showed, so a memoized view that reads it replays until the next step and runs then. A
+/// `step` of zero or less returns the clock and shows the view again in every pass.
+pub fn stepped_clock(ctx: &Context, step: f64) -> f64 {
+    let now = clock(ctx);
+    if step <= 0.0 {
+        crate::runtime::motion::note_unsettled(ctx);
+        return now;
+    }
+    let at = (now / step).floor() * step;
+    crate::runtime::motion::wake_at(ctx, at + step);
+    at
+}
+
 /// The running pass's time in seconds, read once by the begin hook. Content that changes with time reads
 /// [`stepped_clock`], which shows it again when the value it read changes; this read notes nothing, for timing
 /// events in the component that has the pointer or the focus.
@@ -619,6 +634,12 @@ pub(crate) fn note_cancelled_press(ctx: &Context) {
     let viewport = pass::current_viewport(ctx);
     PerViewport::<ViewportRecord>::with(ctx, viewport, |record| record.press_cancelled = true);
     crate::runtime::egui::repaint::request_of(ctx, crate::runtime::egui::pass::current_viewport(ctx));
+}
+
+/// Whether the one-press rule (H0) holds input of `viewport` for its next frame.
+#[cfg(feature = "testing")]
+pub(crate) fn holds_input(ctx: &Context, viewport: ViewportId) -> bool {
+    PerViewport::<ViewportRecord>::with(ctx, viewport, |record| record.held.holds())
 }
 
 /// The input hook: egui runs it before it pushes the viewport, so every step reads only `RawInput` and

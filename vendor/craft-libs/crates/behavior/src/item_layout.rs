@@ -1,12 +1,12 @@
 //! Item geometry: where each item of a collection sits for a scroll offset and viewport.
 
-use crate::columns::{ColumnKey, GridView};
+use crate::columns::{ColumnKey, GridSection, GridView};
 use crate::item_source::{DisplayOrder, ItemSource, SizeHint};
 use crate::nav::NavShape;
 use crate::scroll::ScrollPos;
 use emath::{Pos2, Rect, Vec2};
 use std::collections::BTreeMap;
-use std::ops::Range;
+use std::ops::{Range, RangeInclusive};
 
 /// Item geometry in content units. Offsets are `f64`, so a sheet of a million rows places its last row
 /// exactly. Every rect and point the trait takes or returns is `f32` and relative to the viewport's top-left,
@@ -133,7 +133,7 @@ pub trait ItemLayout {
 ///
 /// An index may hold no line (`count() == 0`); `at` and `span` then find nothing.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct LineIndex {
+pub struct LineIndex {
     default: f64,
     count: u32,
     /// (line, its start, its size), sorted by line.
@@ -141,6 +141,16 @@ pub(in crate) struct LineIndex {
 }
 
 impl LineIndex {
+    /// `count` lines of `size` each (negative or NaN sizes count as `0.0`).
+    pub fn uniform(size: f32, count: u32) -> Self {
+        Self::from_sorted(size, count, std::iter::empty())
+    }
+
+    /// `custom`: the lines whose size isn't `default` (`0.0` for a hidden line); `count` lines in all (1,048,576
+    /// rows and 16,384 columns in Excel). Lines at or past `count` are ignored.
+    pub fn new(custom: &BTreeMap<u32, f32>, default: f32, count: u32) -> Self {
+        Self::from_sorted(default, count, custom.iter().map(|(&line, &size)| (line, size)))
+    }
 
     /// One line per size, in order; the lines at `default` are not stored.
     fn from_sizes(sizes: impl IntoIterator<Item = f32>, default: f32) -> Self {
@@ -230,12 +240,22 @@ impl LineIndex {
         }
     }
 
+    /// The end of `line`: its start plus its size.
+    pub fn end(&self, line: u32) -> f64 {
+        self.start(line) + self.size(line)
+    }
+
     /// The size of `line`; `0.0` for a hidden line, the default for a line with no custom size.
     pub fn size(&self, line: u32) -> f64 {
         match self.lines.binary_search_by(|entry| entry.0.cmp(&line)) {
             Ok(i) => self.lines.get(i).map_or(self.default, |entry| entry.2),
             Err(_) => self.default,
         }
+    }
+
+    /// Whether `line` exists and has a size above zero.
+    pub fn shown(&self, line: u32) -> bool {
+        line < self.count && self.size(line) > 0.0
     }
 
     /// The line holding `pos`: line 0 for a negative or NaN position, the last line past the end. A hidden line
@@ -291,8 +311,13 @@ impl LineIndex {
         (f64::from(first) + between).min(f64::from(next)) as u32
     }
 
+    /// The number of lines.
+    pub fn count(&self) -> u32 {
+        self.count
+    }
+
     /// The sum of all sizes: where the line after the last would start.
-    pub(in crate) fn total(&self) -> f64 {
+    pub fn total(&self) -> f64 {
         self.start(self.count)
     }
 }
@@ -314,21 +339,21 @@ struct Sized {
 #[non_exhaustive]
 pub struct SpanLayout {
     /// Height of one row.
-    pub(in crate) row_h: f32,
+    pub row_h: f32,
     /// Number of rows.
-    pub(in crate) count: usize,
+    pub count: usize,
     /// Width of one row.
-    pub(in crate) width: f32,
+    pub width: f32,
     /// The columns with their widths, from the start edge.
-    pub(in crate) columns: Vec<(ColumnKey, f32)>,
+    pub columns: Vec<(ColumnKey, f32)>,
     /// Whether the rows form a tree: arrows expand, collapse and step to the parent.
-    pub(in crate) tree: bool,
+    pub tree: bool,
     rows: Option<Sized>,
 }
 
 impl SpanLayout {
     /// One row of `row_h` per entry of `source`, `width` wide, with no columns.
-    pub(in crate) fn new<K>(source: &dyn DisplayOrder<K>, width: f32, row_h: f32) -> Self {
+    pub fn new<K>(source: &dyn DisplayOrder<K>, width: f32, row_h: f32) -> Self {
         Self { row_h, count: source.len(), width, columns: Vec::new(), tree: false, rows: None }
     }
 
@@ -480,15 +505,15 @@ fn column_under(widths: impl Iterator<Item = f32>, x: f64) -> Option<usize> {
 #[non_exhaustive]
 pub struct TileLayout {
     /// The size of one tile.
-    pub(in crate) tile: Vec2,
+    pub tile: Vec2,
     /// The space between tiles, on both axes.
-    pub(in crate) gap: f32,
+    pub gap: f32,
     /// Number of tiles.
     pub count: usize,
     /// The width the tiles wrap in.
-    pub(in crate) width: f32,
+    pub width: f32,
     /// A column count the user set, which replaces the count the width allows.
-    pub(in crate) fixed_columns: Option<usize>,
+    pub fixed_columns: Option<usize>,
 }
 
 impl TileLayout {
@@ -557,6 +582,275 @@ impl ItemLayout for TileLayout {
 
     fn nav(&self) -> NavShape {
         NavShape::wrapped_grid(self.columns())
+    }
+}
+
+/// The least and greatest zoom of a sheet (10 %…400 %).
+pub const SHEET_ZOOM: RangeInclusive<f32> = 0.1..=4.0;
+
+/// Rows of a sheet: one position per row, each split into the sheet's columns, over one [`LineIndex`] for the rows
+/// and one for the columns. A row or column has its own size at 100 %, and a size of `0.0` hides it. The first
+/// rows and columns can stay in view while the others scroll, and everything is multiplied by the zoom
+/// ([`SHEET_ZOOM`]). The line indexes are the only owner of line positions: a million rows by 16,384 columns place
+/// and hit exactly, because rows and columns are computed in `f64` and only the lines in the viewport are visited.
+///
+/// The scroll offset is in zoomed content units and counts the frozen bands: a scrolled row or column with the
+/// content position `p` sits at `p - offset`, so it slides under the frozen band when it passes it.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct SheetLayout {
+    rows: LineIndex,
+    columns: LineIndex,
+    /// The keys of a sheet built with `new`; a sheet built with `lines` keys its columns by position.
+    keys: Option<Vec<ColumnKey>>,
+    frozen_columns: u32,
+    frozen_rows: u32,
+    zoom: f32,
+    grid: Option<GridView>,
+}
+
+impl SheetLayout {
+    /// A row of `row_h` per entry of `source`, split into `columns`, each with its key and width.
+    pub fn new<K>(source: &dyn DisplayOrder<K>, row_h: f32, columns: Vec<(ColumnKey, f32)>) -> Self {
+        let default = columns.first().map_or(0.0, |(_, width)| *width);
+        let widths = LineIndex::from_sizes(columns.iter().map(|(_, width)| *width), default);
+        let keys = columns.into_iter().map(|(key, _)| key).collect();
+        let rows = LineIndex::uniform(row_h, line_of(source.len()));
+        Self { rows, columns: widths, keys: Some(keys), frozen_columns: 0, frozen_rows: 0, zoom: 1.0, grid: None }
+    }
+
+    /// A sheet with the size of every row and column in `rows` and `columns`, at 100 % zoom. A column's key is
+    /// [`ColumnKey::index`] of its position.
+    pub fn lines(rows: LineIndex, columns: LineIndex) -> Self {
+        Self { rows, columns, keys: None, frozen_columns: 0, frozen_rows: 0, zoom: 1.0, grid: None }
+    }
+
+    /// The first `count` columns stay in view while the others scroll.
+    #[must_use]
+    pub fn frozen(mut self, count: usize) -> Self {
+        self.frozen_columns = line_of(count);
+        self
+    }
+
+    /// The first `count` rows stay in view while the others scroll. Hidden rows among them take no room.
+    #[must_use]
+    pub fn frozen_rows(mut self, count: u32) -> Self {
+        self.frozen_rows = count;
+        self
+    }
+
+    /// Every row height and column width is multiplied by `zoom`, clamped to [`SHEET_ZOOM`].
+    #[must_use]
+    pub fn zoom(mut self, zoom: f32) -> Self {
+        self.zoom = zoom.max(*SHEET_ZOOM.start()).min(*SHEET_ZOOM.end());
+        self
+    }
+
+    /// The row extents at 100 %.
+    pub fn rows(&self) -> &LineIndex {
+        &self.rows
+    }
+
+    /// The column extents at 100 %.
+    pub fn columns(&self) -> &LineIndex {
+        &self.columns
+    }
+
+    fn zoom_factor(&self) -> f64 {
+        f64::from(self.zoom)
+    }
+
+    /// The zoomed height of the frozen rows.
+    fn band(&self) -> f64 {
+        self.rows.start(self.frozen_rows.min(self.rows.count())) * self.zoom_factor()
+    }
+
+    /// The zoomed width of the frozen columns.
+    fn frozen_width(&self) -> f64 {
+        self.columns.start(self.frozen_columns.min(self.columns.count())) * self.zoom_factor()
+    }
+
+    /// The row at the zoomed content position `y`, if there is a shown one.
+    fn row_at(&self, y: f64) -> Option<usize> {
+        let at = y / self.zoom_factor();
+        (0.0..self.rows.total()).contains(&at).then(|| self.rows.at(at)).filter(|&row| self.rows.shown(row)).map(|row| row as usize)
+    }
+
+    /// The sections of a viewport scrolled to `offset_x`: the frozen columns at the start edge, then the scrolling
+    /// columns that intersect the rest of the viewport. Edges are viewport-relative x positions, for those columns
+    /// only; a hidden column among them has the same edge on both sides.
+    fn sections(&self, viewport: Vec2, offset_x: f64) -> GridView {
+        let zoom = self.zoom_factor();
+        let edge = |column: u32, shift: f64| (self.columns.start(column) * zoom - shift) as f32;
+        let frozen = self.frozen_columns.min(self.columns.count());
+        let frozen_w = edge(frozen, 0.0);
+        let mut sections = Vec::new();
+        if frozen > 0 {
+            let rect = Rect::from_min_size(Pos2::ZERO, Vec2::new(frozen_w, viewport.y));
+            sections.push(GridSection::new(rect, 0..frozen, (0..=frozen).map(|column| edge(column, 0.0)).collect()));
+        }
+        let span = self.columns.span((offset_x + f64::from(frozen_w)) / zoom, (offset_x + f64::from(viewport.x)) / zoom);
+        let first = span.start.max(frozen);
+        if first < span.end {
+            let edges: Vec<f32> = (first..=span.end).map(|column| edge(column, offset_x)).collect();
+            let (start, stop) = (edges[0].max(frozen_w), edges[edges.len() - 1].min(viewport.x));
+            let rect = Rect::from_min_max(Pos2::new(start, 0.0), Pos2::new(stop.max(start), viewport.y));
+            sections.push(GridSection::new(rect, first..span.end, edges));
+        }
+        GridView::new(sections)
+    }
+}
+
+impl ItemLayout for SheetLayout {
+    fn content_size(&self) -> ScrollPos {
+        let zoom = self.zoom_factor();
+        ScrollPos { x: self.columns.total() * zoom, y: self.rows.total() * zoom }
+    }
+
+    /// The shown frozen rows, then the shown scrolled rows that intersect the viewport below the frozen band.
+    fn visible(&self, offset: ScrollPos, view: Vec2, out: &mut Vec<usize>) {
+        let frozen = self.frozen_rows.min(self.rows.count());
+        out.extend((0..frozen).filter(|&row| self.rows.shown(row)).map(|row| row as usize));
+        let zoom = self.zoom_factor();
+        let span = self.rows.span((offset.y + self.band()) / zoom, (offset.y + f64::from(view.y)) / zoom);
+        out.extend((span.start.max(frozen)..span.end).filter(|&row| self.rows.shown(row)).map(|row| row as usize));
+    }
+
+    /// A frozen row ignores `offset.y`; a scrolled row sits at its content position minus the offset.
+    fn rect(&self, at: usize, offset: ScrollPos) -> Rect {
+        let (row, zoom) = (line_of(at), self.zoom_factor());
+        let content = self.rows.start(row) * zoom;
+        let top = if row < self.frozen_rows { content } else { content - offset.y };
+        let height = (self.rows.size(row) * zoom) as f32;
+        // A row spans the columns the view shows, from the view's left edge: a row as wide as the whole sheet (16,384
+        // columns) is never a row's rect. Before a view is set the view is empty and the row has no width.
+        let right = self.grid.as_ref().and_then(|grid| grid.sections.last()).and_then(|section| section.edges.last()).copied().unwrap_or(0.0);
+        Rect::from_min_size(Pos2::new(0.0, top as f32), Vec2::new(right, height))
+    }
+
+    /// The frozen band is checked first: a point in it finds the frozen row under it, whatever the scroll.
+    fn hit(&self, point: Pos2, offset: ScrollPos) -> Option<usize> {
+        let y = f64::from(point.y);
+        self.row_at(if self.frozen_rows > 0 && y < self.band() { y } else { y + offset.y })
+    }
+
+    fn shown(&self, at: usize) -> bool {
+        self.rows.shown(line_of(at))
+    }
+
+    fn nav(&self) -> NavShape {
+        NavShape::Cell
+    }
+
+    /// The cells of the shown columns in the grid view; all shown columns before a view was set. A hidden column has
+    /// no cell.
+    fn cells(&self, at: usize, offset: ScrollPos, out: &mut Vec<(ColumnKey, Rect)>) {
+        let row = self.rect(at, offset);
+        let mut cell = |column: u32, left: f32, right: f32| {
+            if self.columns.shown(column)
+                && let Some(key) = self.column_key(column as usize)
+            {
+                out.push((key, Rect::from_min_max(Pos2::new(left, row.top()), Pos2::new(right, row.bottom()))));
+            }
+        };
+        if let Some(grid) = &self.grid {
+            for section in &grid.sections {
+                for (edge, column) in section.columns.clone().enumerate() {
+                    cell(column, section.edges[edge], section.edges[edge + 1]);
+                }
+            }
+            return;
+        }
+        let zoom = self.zoom_factor();
+        for column in 0..self.columns.count() {
+            let (left, right) = (self.columns.start(column) * zoom, self.columns.end(column) * zoom);
+            cell(column, row.left() + left as f32, row.left() + right as f32);
+        }
+    }
+
+    fn grid(&self) -> Option<&GridView> {
+        self.grid.as_ref()
+    }
+
+    fn first_navigable(&self) -> usize {
+        (self.frozen_rows as usize).min(self.rows.count() as usize)
+    }
+
+    fn frozen_band(&self, at: usize) -> f32 {
+        if at < self.frozen_rows as usize { 0.0 } else { self.band() as f32 }
+    }
+
+    fn set_view(&mut self, viewport: Vec2, offset: ScrollPos) {
+        self.grid = Some(self.sections(viewport, offset.x));
+    }
+
+    fn column_count(&self) -> usize {
+        self.columns.count() as usize
+    }
+
+    fn column_shown(&self, index: usize) -> bool {
+        u32::try_from(index).is_ok_and(|index| self.columns.shown(index))
+    }
+
+    fn column_key(&self, index: usize) -> Option<ColumnKey> {
+        match &self.keys {
+            Some(keys) => keys.get(index).cloned(),
+            None => (index < self.column_count()).then(|| ColumnKey::index(line_of(index))),
+        }
+    }
+
+    fn column_at(&self, point: Pos2, offset: ScrollPos) -> Option<usize> {
+        let x = if self.frozen_columns > 0 && f64::from(point.x) < self.frozen_width() { f64::from(point.x) } else { f64::from(point.x) + offset.x };
+        let at = x / self.zoom_factor();
+        (0.0..self.columns.total())
+            .contains(&at)
+            .then(|| self.columns.at(at))
+            .filter(|&column| self.columns.shown(column))
+            .map(|column| column as usize)
+    }
+}
+
+/// Items at positions the document stores: a freeform bin or a node graph.
+#[derive(Clone, Debug)]
+#[non_exhaustive]
+pub struct FreeLayout {
+    /// One rect per item, in content coordinates.
+    pub rects: Vec<Rect>,
+}
+
+impl FreeLayout {
+    /// Items at `rects`, in content coordinates.
+    pub fn new(rects: Vec<Rect>) -> Self {
+        Self { rects }
+    }
+}
+
+impl ItemLayout for FreeLayout {
+    fn mirrors(&self) -> bool {
+        false
+    }
+
+    fn content_size(&self) -> ScrollPos {
+        let size = self.rects.iter().fold(Rect::NOTHING, |all, r| all.union(*r)).size();
+        ScrollPos { x: f64::from(size.x.max(0.0)), y: f64::from(size.y.max(0.0)) }
+    }
+
+    fn visible(&self, offset: ScrollPos, view: Vec2, out: &mut Vec<usize>) {
+        let viewport = Rect::from_min_size(Pos2::ZERO, view);
+        out.extend((0..self.rects.len()).filter(|&i| self.rect(i, offset).intersects(viewport)));
+    }
+
+    fn rect(&self, at: usize, offset: ScrollPos) -> Rect {
+        let shift = Vec2::new(-(offset.x as f32), -(offset.y as f32));
+        self.rects.get(at).map_or(Rect::NOTHING, |r| r.translate(shift))
+    }
+
+    fn hit(&self, point: Pos2, offset: ScrollPos) -> Option<usize> {
+        (0..self.rects.len()).rev().find(|&i| self.rect(i, offset).contains(point))
+    }
+
+    fn nav(&self) -> NavShape {
+        NavShape::Spatial
     }
 }
 

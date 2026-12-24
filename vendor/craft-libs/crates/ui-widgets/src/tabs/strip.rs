@@ -12,7 +12,7 @@ mod end;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub(in crate) use end::StripEnd;
+pub use end::StripEnd;
 
 use super::rules::{FitMode, OverflowMenu, OverflowPlace, TabKind};
 use super::words::StripWords;
@@ -56,11 +56,11 @@ const GHOST: PartKey = PartKey::new("ghost");
 #[non_exhaustive]
 pub struct TornOff<K> {
     /// The dragged tabs in display order.
-    pub(in crate) keys: Vec<K>,
+    pub keys: Vec<K>,
     /// The tab the pointer grabbed.
-    pub(in crate) grabbed: K,
+    pub grabbed: K,
     /// The pointer when the drag was released, in screen points.
-    pub(in crate) pointer: Pos2,
+    pub pointer: Pos2,
 }
 
 /// What a `TabStrip` reports.
@@ -487,18 +487,18 @@ struct Fading {
 }
 
 /// The role of the tab of a key: `TabStrip::roles`.
-pub(in crate) struct TabRoles<'a, K>(Box<dyn Fn(&K) -> TabRole + 'a>);
+pub struct TabRoles<'a, K>(Box<dyn Fn(&K) -> TabRole + 'a>);
 
 impl<'a, K> TabRoles<'a, K> {
     /// The roles `roles` gives.
-    pub(in crate) fn new(roles: impl Fn(&K) -> TabRole + 'a) -> Self {
+    pub fn new(roles: impl Fn(&K) -> TabRole + 'a) -> Self {
         TabRoles(Box::new(roles))
     }
 }
 
 impl<K> TabRoles<'_, K> {
     #[doc(hidden)]
-    pub(in crate) fn role(&self, key: &K) -> TabRole {
+    pub fn role(&self, key: &K) -> TabRole {
         (self.0)(key)
     }
 }
@@ -633,7 +633,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + std::fmt::Debug + 'static> TabStri
 
     /// Takes the drops of `kind` from drags that did not start in the strip; kinds given earlier come first.
     #[must_use]
-    pub(in crate) fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
+    pub fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
         self.drops.push(kind);
         self
     }

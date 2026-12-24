@@ -22,18 +22,18 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 /// How the rows of a list show their labels as document text: the document's font, size and alignment.
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct DocumentRows {
+pub struct DocumentRows {
     /// The font of the labels.
-    pub(in crate) font: FontRef,
+    pub font: FontRef,
     /// The size of the labels.
-    pub(in crate) size: f32,
+    pub size: f32,
     /// The alignment of the labels.
-    pub(in crate) align: HAlign,
+    pub align: HAlign,
 }
 
 impl DocumentRows {
     /// Rows whose labels are document text in `font` at `size`, aligned `align`.
-    pub(in crate) fn new(font: FontRef, size: f32, align: HAlign) -> Self {
+    pub fn new(font: FontRef, size: f32, align: HAlign) -> Self {
         DocumentRows { font, size, align }
     }
 }
@@ -185,7 +185,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> List<'a, K> {
 
     /// Takes the drops of `kind` from drags that did not start in the list; kinds given earlier come first.
     #[must_use]
-    pub(in crate) fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
+    pub fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
         self.drops.push(kind);
         self
     }

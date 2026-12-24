@@ -41,15 +41,15 @@ const EDGE: PartKey = PartKey::new("edge");
 #[non_exhaustive]
 pub struct IconicSizes {
     /// The sizes every column shares.
-    pub(in crate) column: DockSizes,
+    pub column: DockSizes,
     /// The height of an icon cell (the rail button).
-    pub(in crate) cell: f32,
+    pub cell: f32,
     /// The height of the grip strip at the top of each icon group, above its first icon.
-    pub(in crate) grip: f32,
+    pub grip: f32,
     /// The room between two icon groups.
-    pub(in crate) separator: f32,
+    pub separator: f32,
     /// The column width from which each cell shows its panel's name beside its icon.
-    pub(in crate) labels: f32,
+    pub labels: f32,
 }
 
 /// The column width, in rail widths, from which the cells show their panels' names: 96 points at the Compact size.
@@ -102,22 +102,22 @@ pub enum IconicMode {
 pub struct IconicColumnOutput<P> {
     /// The open flyout's edits: the panel the user opened or switched to (the host makes it its group's active
     /// panel), `None` when it closed. The value is the bound open panel.
-    pub(in crate) edit: EditResponse<Option<P>>,
+    pub edit: EditResponse<Option<P>>,
     /// The rect the column took, for `DockAreaOutput::columns`.
-    pub(in crate) placed: Rect,
+    pub placed: Rect,
     /// The user asked to expand the column (`false`), or in [`IconicMode::Rail`] to collapse the expanded column
     /// (`true`); the host sets `Column::iconic`.
-    pub(in crate) iconic: Option<bool>,
+    pub iconic: Option<bool>,
     /// In [`IconicMode::Rail`], the panel whose icon the user chose to bring to the front of its group; the host
     /// makes it its group's active panel.
-    pub(in crate) front: Option<P>,
+    pub front: Option<P>,
     /// The dock row the user picked in the column menu.
-    pub(in crate) picked: Option<GroupItem>,
+    pub picked: Option<GroupItem>,
     /// The width the user gave a docked iconic column on its inner edge this pass. A floating window's sides set the
     /// width of the column it holds (`FloatingGroupOutput::collapsed_width`).
-    pub(in crate) width: Option<f32>,
+    pub width: Option<f32>,
     /// The size the user gave the open flyout, with the top edge's offset from the icons when it moved.
-    pub(in crate) flyout: Option<FlyoutResize<P>>,
+    pub flyout: Option<FlyoutResize<P>>,
 }
 
 /// The size the user gave an open flyout.
@@ -297,6 +297,17 @@ impl<'a, P: Value + Hash + Debug + 'static> IconicColumn<'a, P> {
             front: None,
         }
         .label(label)
+    }
+
+    /// Shows the column; `view` measures the group of an open flyout at the width it gets and returns its height
+    /// (`None` takes the flyout's least height), then shows it in the rect it gets.
+    pub fn show_flyouts(
+        mut self,
+        ui: &mut Ui,
+        view: impl FnMut(&Group<P>, GroupAt, &mut Ui, &mut BodyCx<'_>) -> Option<f32> + 'a,
+    ) -> IconicColumnOutput<P> {
+        self.view = Some(Box::new(view));
+        self.show(ui, |_, _| ()).output
     }
 
     /// Shows the column at `rect` with no allocation, so its paint is clipped by the dock and not by a region of its

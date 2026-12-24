@@ -32,13 +32,7 @@ use bar::panel_names;
 
 pub(super) use bar::{BarRecord, CHEVRON, ColumnGrip, bar_band, bar_name, bar_slots, describe_chevron, paint_chevron, show_bar};
 use sizing::group_sizes;
- /*G24*/
-pub(in crate) use sizing::column_cells; /*G24*/
-pub use sizing::fit_widths; /*G24*/
-pub(in crate) use sizing::group_heights; /*G24*/
- /*G24*/
-pub(in crate) use sizing::stacked; /*G24*/
-pub(in crate) use sizing::width_bounds; /*G24*/
+pub use sizing::{GroupSize, column_cells, fit_widths, group_heights, scale_widths, stacked, width_bounds};
 
 const DIVIDER: PartKey = PartKey::new("divider");
 const EDGE: PartKey = PartKey::new("edge");
@@ -136,22 +130,26 @@ impl ColumnArrow {
     }
 }
 
+/// The caller's view of one group: the group, the rect it takes and the body step's context. The dock passes the
+/// group to `DockPanels::group_view` or shows a `DockGroup` in it.
+pub type GroupView<'a, P> = Box<dyn FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a>;
+
 /// What a dock column reports.
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct DockColumnOutput<P> {
     /// The column's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The rect the column took, for `DockAreaOutput::columns`.
-    pub(in crate) placed: Rect,
+    pub placed: Rect,
     /// The user asked to collapse the column to icons (`true`); the host sets `Column::iconic`.
-    pub(in crate) iconic: Option<bool>,
+    pub iconic: Option<bool>,
     /// The dock row the user picked in the column menu.
-    pub(in crate) picked: Option<GroupItem>,
+    pub picked: Option<GroupItem>,
     /// The groups whose height the user changed this pass, each named by its first panel, with the new height.
-    pub(in crate) resized: Vec<(P, f32)>,
+    pub resized: Vec<(P, f32)>,
     /// The width the user gave the column on its inner edge this pass.
-    pub(in crate) width: Option<f32>,
+    pub width: Option<f32>,
 }
 
 impl<P> Outcome for DockColumnOutput<P> {
@@ -239,6 +237,11 @@ impl<'a, P: Value + Hash + Debug + 'static> DockColumn<'a, P> {
         .label(label)
     }
 
+    /// Shows the column; `view` shows one group in the rect it gets.
+    pub fn show_groups(self, ui: &mut Ui, view: impl FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a) -> DockColumnOutput<P> {
+        self.show_groups_in(ui, None, view)
+    }
+
     /// Shows the column at `rect` with no allocation, so its paint is clipped by the dock and not by a region of its
     /// own: the accent line of its edge reaches into the gutter beside it.
     #[doc(hidden)]
@@ -301,7 +304,7 @@ impl<'a, P: Value + Hash + Debug + 'static> DockColumn<'a, P> {
 
 /// Where the groups of `column` sit in `rect`, the column's rect with its bar `bar`, as the column lays them out while
 /// no divider between them is dragged.
-pub(in crate) fn group_rects<P>(column: &Column<P>, spec: &dyn Fn(&P) -> PanelSpec, rect: Rect, bar: ColumnBar, sizes: &DockSizes) -> Vec<Rect> {
+pub fn group_rects<P>(column: &Column<P>, spec: &dyn Fn(&P) -> PanelSpec, rect: Rect, bar: ColumnBar, sizes: &DockSizes) -> Vec<Rect> {
     column_plan(column, spec, rect, bar, sizes, |_, _| None).groups
 }
 

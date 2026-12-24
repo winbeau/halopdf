@@ -9,16 +9,16 @@ type AppPaintFn<'a, A> = Box<dyn FnMut(&ContentPainterCx<'_>, A) + 'a>;
 /// content painter and the placement `A` (the [`Navigator`](super::Navigator)'s fitted rect, the
 /// [`RasterDisplay`](super::RasterDisplay)'s canvas view). The app adds what it likes to the painter, a GPU paint
 /// callback included; the control's own parts paint before and after it.
-pub(in crate) struct AppPaint<'a, A>(AppPaintFn<'a, A>);
+pub struct AppPaint<'a, A>(AppPaintFn<'a, A>);
 
 impl<'a, A> AppPaint<'a, A> {
     /// A painter that draws the picture with `paint`, given the content painter and the placement.
-    pub(in crate) fn new(paint: impl FnMut(&ContentPainterCx<'_>, A) + 'a) -> Self {
+    pub fn new(paint: impl FnMut(&ContentPainterCx<'_>, A) + 'a) -> Self {
         AppPaint(Box::new(paint))
     }
 
     /// The same painter lent for one run of a body that may run more than once per pass.
-    pub(in crate) fn reborrowed(&mut self) -> AppPaint<'_, A> {
+    pub fn reborrowed(&mut self) -> AppPaint<'_, A> {
         let paint = &mut self.0;
         AppPaint::new(move |painter, at| paint(painter, at))
     }

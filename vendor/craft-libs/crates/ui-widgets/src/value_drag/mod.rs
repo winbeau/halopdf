@@ -8,34 +8,13 @@ pub(crate) mod thumb_row;
 pub(crate) mod track;
 mod words;
 
-pub use angle_dial::AngleDial; /*G40*/
- /*G40*/
- /*G40*/
-pub(in crate) use point_picker::Backdrop; /*G41*/
-pub(in crate) use point_picker::PointMark; /*G41*/
-pub use point_picker::PointPicker; /*G41*/
- /*G41*/
- /*G41*/
- /*G41*/
- /*G42*/
- /*G42*/
-pub use slider::Slider; /*G43*/
- /*G43*/
-pub(in crate) use slider::SliderThumb; /*G43*/
-pub(in crate) use thumb_row::Anchor; /*G44*/
-pub(in crate) use thumb_row::Follow; /*G44*/
-pub(in crate) use thumb_row::Neighbours; /*G44*/
- /*G44*/
-pub(in crate) use thumb_row::Order; /*G44*/
- /*G44*/
- /*G44*/
- /*G44*/
-pub(in crate) use thumb_row::Thumb; /*G44*/
- /*G44*/
- /*G44*/
- /*G44*/
- /*G44*/
- /*G44*/
- /*G44*/
-pub use track::SliderScale; /*G45*/
-pub(in crate) use track::TrackFace; /*G45*/
+pub use angle_dial::{AngleDial, AngleDialStyle, AngleOrientation};
+pub use point_picker::{Backdrop, PointMark, PointPicker, PointPickerStyle, PointPickerWords, SamePoint};
+pub use range_slider::{RangeSlider, RangeSliderStyle};
+pub use slider::{Slider, SliderStyle, SliderThumb};
+pub use thumb_row::{
+    Anchor, Follow, Neighbours, OffThumbs, Order, RowOp, RowRules, SpanInk, Thumb, ThumbHold, ThumbOp, ThumbRow, ThumbRowOutput, ThumbRowStyle,
+    ThumbSpan,
+};
+pub use track::{SliderScale, TrackFace};
+pub use words::ValueDragWords;

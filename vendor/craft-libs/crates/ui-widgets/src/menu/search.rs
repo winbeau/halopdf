@@ -7,7 +7,7 @@ use craft_i18n::Folder;
 use craft_i18n::matcher::Matcher;
 
 /// The most matches the help search lists.
-pub(in crate) const MAX_RESULTS: usize = 15;
+pub const MAX_RESULTS: usize = 15;
 
 /// A command the help search can find.
 #[derive(Clone, Debug)]
@@ -21,20 +21,20 @@ pub struct HelpEntry {
 
 impl HelpEntry {
     /// A command found by `label`, the label its menu row shows.
-    pub(in crate) fn new(command: impl Into<CommandRef>, label: impl Into<Label>) -> Self {
+    pub fn new(command: impl Into<CommandRef>, label: impl Into<Label>) -> Self {
         HelpEntry { command: command.into(), label: label.into(), english: None, path: Vec::new() }
     }
 
     /// The English label, which matches too.
     #[must_use]
-    pub(in crate) fn with_english(mut self, english: impl Into<Label>) -> Self {
+    pub fn with_english(mut self, english: impl Into<Label>) -> Self {
         self.english = Some(english.into());
         self
     }
 
     /// The menu names above the command, outermost first ("Image", "Adjustments").
     #[must_use]
-    pub(in crate) fn with_path(mut self, path: impl IntoIterator<Item = impl Into<Label>>) -> Self {
+    pub fn with_path(mut self, path: impl IntoIterator<Item = impl Into<Label>>) -> Self {
         self.path = path.into_iter().map(Into::into).collect();
         self
     }

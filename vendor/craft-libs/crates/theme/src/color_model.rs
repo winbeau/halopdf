@@ -7,46 +7,46 @@
 use crate::color::{Hsb, Lab, Oklch, Srgba};
 
 /// The most channels a model has (CMYK).
-pub(in crate) const MAX_CHANNELS: usize = 4;
+pub const MAX_CHANNELS: usize = 4;
 
 /// One channel of a [`ColorModel`].
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct Channel {
+pub struct Channel {
     /// The full name, English: the key a host translates ("Hue"); screen readers read it.
-    pub(in crate) name: &'static str,
+    pub name: &'static str,
     /// The name beside another model's channel of the same name, English: "HSB hue". A picker
     /// showing both uses it in place of `name`, as a key of its own.
-    pub(in crate) qualified: &'static str,
+    pub qualified: &'static str,
     /// The short label, English: "H".
-    pub(in crate) label: &'static str,
+    pub label: &'static str,
     /// The lowest value of the field.
-    pub(in crate) min: f32,
+    pub min: f32,
     /// The highest value of the field.
-    pub(in crate) max: f32,
+    pub max: f32,
     /// The unit drawn inside the field ("°", "%"), empty for none.
-    pub(in crate) unit: &'static str,
+    pub unit: &'static str,
     /// Decimals the field shows.
-    pub(in crate) decimals: u8,
+    pub decimals: u8,
     /// One step of the arrow keys, in display units.
-    pub(in crate) step: f32,
+    pub step: f32,
     /// Colour stops to sample the channel's track at, evenly from `min` to `max`: two where the
     /// track is a straight blend, more for hue and for perceptual spaces.
-    pub(in crate) track_stops: usize,
+    pub track_stops: usize,
 }
 
 /// A colour as one model's channel values. It records the model, so a host can tell which model
 /// an edit was made in.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct ModelValues {
+pub struct ModelValues {
     /// The [`ColorModel::id`] of the model.
-    pub(in crate) model: &'static str,
+    pub model: &'static str,
     /// Channel values in display units; those past the model's channel count are 0.
-    pub(in crate) values: [f32; MAX_CHANNELS],
+    pub values: [f32; MAX_CHANNELS],
 }
 
 impl ModelValues {
     /// Values for `model`, from the first [`MAX_CHANNELS`] of `values`.
-    pub(in crate) fn new(model: &'static str, values: &[f32]) -> ModelValues {
+    pub fn new(model: &'static str, values: &[f32]) -> ModelValues {
         let mut out = [0.0; MAX_CHANNELS];
         for (slot, v) in out.iter_mut().zip(values) {
             *slot = *v;
@@ -57,11 +57,11 @@ impl ModelValues {
 
 /// Where a model is offered without the host asking for it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) struct DefaultOn {
+pub struct DefaultOn {
     /// In the Full picker's channel grid.
-    pub(in crate) full: bool,
+    pub full: bool,
     /// In the Compact picker's model menu.
-    pub(in crate) compact: bool,
+    pub compact: bool,
 }
 
 /// A colour model: channels and the conversions to and from encoded sRGB.
@@ -69,7 +69,7 @@ pub(in crate) struct DefaultOn {
 /// Colour management belongs to the host: a model converts to and from encoded sRGB, and values
 /// outside sRGB map into it as the model decides (Lab clamps, OKLCH reduces chroma).
 #[allow(clippy::wrong_self_convention)]
-pub(in crate) trait ColorModel {
+pub trait ColorModel {
     /// A stable key, such as `"hsb"`; [`ModelValues::model`] holds it.
     fn id(&self) -> &'static str;
     /// The name for the model menu, English: "HSB".
@@ -99,17 +99,17 @@ pub(in crate) trait ColorModel {
 
 /// HSB on encoded sRGB, as Photoshop and PhotoCraft.
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct HsbModel;
+pub struct HsbModel;
 /// RGB, 0..=255.
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct RgbModel;
+pub struct RgbModel;
 /// CIE Lab, D50, Bradford-adapted.
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct LabModel;
+pub struct LabModel;
 /// OKLCH: lightness in percent, chroma 0..=0.4, hue in degrees. A grey reads as chroma 0 and
 /// hue 0 ([`ACHROMATIC`](crate::color::ACHROMATIC)).
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct OklchModel;
+pub struct OklchModel;
 
 const fn channel(
     (name, qualified): (&'static str, &'static str),
@@ -234,7 +234,18 @@ impl ColorModel for OklchModel {
 }
 
 /// The four built-in models: HSB, RGB, Lab, OKLCH.
-pub(in crate) fn builtin_models() -> [&'static dyn ColorModel; 4] {
+pub fn builtin_models() -> [&'static dyn ColorModel; 4] {
     [&HsbModel, &RgbModel, &LabModel, &OklchModel]
 }
 
+/// The values a picker shows for `color` in `model`: the `kept` values while they are of this
+/// model and still give the same 8-bit sRGB as `color`, otherwise the model's values for `color`.
+///
+/// Greys keep their hue, black keeps hue and saturation, and typed Lab or host-model values
+/// outside sRGB stay as typed, none of which sRGB alone can say (PhotoCraft's `Keep`).
+pub fn kept_or_converted(model: &dyn ColorModel, color: Srgba, kept: Option<&ModelValues>) -> ModelValues {
+    match kept {
+        Some(k) if k.model == model.id() && model.to_srgb(&k.values).same_rgb8(color) => *k,
+        _ => model.from_srgb(color),
+    }
+}

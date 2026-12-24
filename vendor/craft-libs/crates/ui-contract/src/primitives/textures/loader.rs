@@ -18,40 +18,40 @@ pub use craft_host::queue::Priority;
 /// A loader's settings, read when it is created (`TextureLoader::in_context`).
 #[derive(Clone)]
 #[non_exhaustive]
-pub(in crate) struct LoaderOptions {
+pub struct LoaderOptions {
     /// Settings of the loader's store.
-    pub(in crate) store: TextureStoreOptions,
+    pub store: TextureStoreOptions,
     /// Jobs running at once; 0 runs one job per frame on the UI thread (wasm32).
-    pub(in crate) lanes: usize,
+    pub lanes: usize,
     /// Where the lanes run. `None`: the installed host's `Jobs`, else the jobs the runtime was installed with (inline
     /// in tests and story trials), else `craft_host::default_jobs()` (threads on native targets, one job per frame on
     /// wasm32). Stories and tests pass a `ManualJobs` to finish one job at a time.
-    pub(in crate) jobs: Option<Arc<dyn Jobs>>,
+    pub jobs: Option<Arc<dyn Jobs>>,
 }
 
 impl LoaderOptions {
     /// Thumbnail budgets, the machine's lanes, the host's jobs.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self { store: TextureStoreOptions::thumbnails(), lanes: QueueOptions::default_lanes(), jobs: None }
     }
 
     /// Settings of the loader's store.
     #[must_use]
-    pub(in crate) fn store(mut self, store: TextureStoreOptions) -> Self {
+    pub fn store(mut self, store: TextureStoreOptions) -> Self {
         self.store = store;
         self
     }
 
     /// Jobs running at once.
     #[must_use]
-    pub(in crate) fn lanes(mut self, lanes: usize) -> Self {
+    pub fn lanes(mut self, lanes: usize) -> Self {
         self.lanes = lanes;
         self
     }
 
     /// Where the lanes run.
     #[must_use]
-    pub(in crate) fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
+    pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
         self.jobs = Some(jobs);
         self
     }
@@ -114,7 +114,7 @@ impl LoadFailure {
 }
 
 /// What a loader job returns: a `LoadedPicture`, or why there is none.
-pub(in crate) type LoadResult = Result<LoadedPicture, LoadFailure>;
+pub type LoadResult = Result<LoadedPicture, LoadFailure>;
 
 /// A key's job in flight: the revision it makes and when it was last asked for.
 struct Asked {
@@ -167,7 +167,7 @@ impl<K> Default for Pools<K> {
 ///   code as still moving (`runtime::replay`), so a settled memoized view that shows a stand-in runs in that pass, asks
 ///   again and shows the finished picture, and its asking keeps the job.
 /// - **Without lanes** (`lanes == 0`) the first call in a frame runs one job inline.
-pub(in crate) struct TextureLoader<K: TextureKey> {
+pub struct TextureLoader<K: TextureKey> {
     store: TextureStore<K>,
     queue: Arc<JobQueue<K, (Revision, LoadResult)>>,
     lanes: usize,
@@ -182,7 +182,7 @@ impl<K: TextureKey> Clone for TextureLoader<K> {
 impl<K: TextureKey> TextureLoader<K> {
     /// Seconds `key` has waited for its picture since its job was queued, by the pass clock; `None` when no job of
     /// the key is queued or running.
-    pub(in crate) fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
+    pub fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
         let now = pass::now(ctx);
         self.with(ctx, |pool| pool.asked.get(key).map(|asked| (now - asked.queued).max(0.0)))
     }
@@ -190,7 +190,7 @@ impl<K: TextureKey> TextureLoader<K> {
     /// The loader of `ctx` under `salt`, made with `options` the first time; its store is
     /// `TextureStore::in_context` under the same salt. Later calls with the same salt get the same loader and
     /// ignore `options`.
-    pub(in crate) fn in_context(ctx: &Context, salt: impl Hash + Debug, options: LoaderOptions) -> Self {
+    pub fn in_context(ctx: &Context, salt: impl Hash + Debug, options: LoaderOptions) -> Self {
         let store = TextureStore::in_context(ctx, &salt, options.store);
         let id = store.salt();
         let known = memory::with(ctx, |pools: &mut Pools<K>| pools.by_salt.get(&id).map(|pool| (Arc::clone(&pool.queue), pool.lanes)));
@@ -214,13 +214,13 @@ impl<K: TextureKey> TextureLoader<K> {
     }
 
     /// The loader's store: `state`, `forget`, `retain` and `statistics` work on it as on any store.
-    pub(in crate) fn cache(&self) -> &TextureStore<K> {
+    pub fn cache(&self) -> &TextureStore<K> {
         &self.store
     }
 
     /// What `key` shows for `revision`, queueing the job `job()` makes when the store has nothing for this revision
     /// and no job for it is queued or running: `ask`, then `submit`. `job` is called only when a job is queued.
-    pub(in crate) fn request<J>(&self, ctx: &Context, key: &K, revision: Revision, priority: Priority, job: impl FnOnce() -> J) -> TextureState
+    pub fn request<J>(&self, ctx: &Context, key: &K, revision: Revision, priority: Priority, job: impl FnOnce() -> J) -> TextureState
     where
         J: FnOnce(&Cancel) -> LoadResult + Send + 'static,
     {
@@ -234,7 +234,7 @@ impl<K: TextureKey> TextureLoader<K> {
     /// What `key` shows for `revision` when that is known without a new job: `Some` of the store's `Ready`, `Empty`
     /// or `Failed`, or `Some(Loading { stand_in })` while a job for this revision is queued or running; `None` when
     /// a job is needed. Marks the key asked for in this frame at `priority`, so its job is kept.
-    pub(in crate) fn ask(&self, ctx: &Context, key: &K, revision: Revision, priority: Priority) -> Option<TextureState> {
+    pub fn ask(&self, ctx: &Context, key: &K, revision: Revision, priority: Priority) -> Option<TextureState> {
         self.run_frame_work(ctx);
         let state = match self.store.state(ctx, key, revision) {
             settled @ (TextureState::Ready(_) | TextureState::Empty | TextureState::Failed { .. }) => return Some(settled),
@@ -284,7 +284,7 @@ impl<K: TextureKey> TextureLoader<K> {
 
     /// Stops the loader's queue: waiting jobs are dropped, running ones are cancelled, and the call waits up to
     /// `timeout` for them to end. Returns whether every job has. For an app about to exit the process.
-    pub(in crate) fn shutdown(&self, timeout: std::time::Duration) -> bool {
+    pub fn shutdown(&self, timeout: std::time::Duration) -> bool {
         self.queue.shutdown(timeout)
     }
 

@@ -19,6 +19,7 @@ static HACK: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Hack-Regula
 static EGUI_ICONS: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("egui-icons")));
 static UBUNTU_LIGHT: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Ubuntu-Light")));
 static NOTO_EMOJI: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("NotoEmoji-Regular")));
+static EMOJI_ICON_FONT: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("emoji-icon-font")));
 static INTER_REGULAR: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Inter-Regular")));
 static INTER_SEMIBOLD: LazyLock<Vec<u8>> = LazyLock::new(|| inflate(deflated!("Inter-SemiBold")));
 
@@ -40,7 +41,7 @@ fn inflate(deflated: &[u8]) -> Vec<u8> {
 /// tweaks and family order. Every font stack starts from these, so an app that supplies no face of its own draws in
 /// the suite's. The faces are stored deflated, for builds without egui's `default_fonts` (the web size gate); this
 /// crate's build script makes the copies from `fonts/inter` and `epaint_default_fonts`.
-pub(in crate) fn deflated_default_definitions() -> FontDefinitions {
+pub fn deflated_default_definitions() -> FontDefinitions {
     let mut fonts = FontDefinitions::empty();
     let faces: [(&str, &'static [u8], f32); 5] = [
         ("Inter-Regular", INTER_REGULAR.as_slice(), 1.0),
@@ -72,8 +73,14 @@ pub(in crate) fn deflated_default_definitions() -> FontDefinitions {
 /// egui's monochrome emoji face, Noto Emoji Regular, at egui's own scale: for [`Emoji::monochrome`](super::Emoji) in an
 /// app that builds egui without `default_fonts`. The stored copy is deflated, and an app that never calls this links
 /// none of its bytes. `None` when the copy doesn't inflate.
-pub(in crate) fn noto_emoji() -> Option<FontData> {
+pub fn noto_emoji() -> Option<FontData> {
     emoji_face("NotoEmoji-Regular", NOTO_EMOJI.as_slice(), 0.81)
+}
+
+/// egui's `emoji-icon-font` (a few pictographs Noto Emoji lacks) at egui's own scale, for
+/// [`UiFonts::app_face`](super::UiFonts::app_face). `None` when the copy doesn't inflate.
+pub fn emoji_icon_font() -> Option<FontData> {
+    emoji_face("emoji-icon-font", EMOJI_ICON_FONT.as_slice(), 0.90)
 }
 
 fn emoji_face(name: &str, bytes: &'static [u8], scale: f32) -> Option<FontData> {

@@ -64,7 +64,7 @@ pub(crate) fn leaves<P>(root: &Node<P>) -> Vec<(&Node<P>, Vec<bool>)> {
 }
 
 /// The panels of a tree in order, without recursion; at most [`MAX_PANELS`].
-pub(in crate) fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
+pub fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
     let mut panels = Vec::new();
     for (leaf, _) in leaves(root) {
         let room = MAX_PANELS.saturating_sub(panels.len());
@@ -76,6 +76,15 @@ pub(in crate) fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
         }
     }
     panels
+}
+
+/// The shown panel of a tree's first group.
+pub fn first_active<P>(root: &Node<P>) -> Option<&P> {
+    match leaves(root).into_iter().next()?.0 {
+        Node::Tabs { panels, active } => panels.get(*active),
+        Node::Stack { entries } => entries.first().map(|e| &e.panel),
+        Node::Split { .. } | Node::Dock { .. } => None,
+    }
 }
 
 /// Put `new` on the `zone` side of the frame at `path`: the frame splits into two halves and

@@ -60,7 +60,7 @@ pub(super) fn title_names_the_container(subject: &Subject) -> Result<(), String>
 }
 
 /// The title case for one story.
-pub(in crate) fn title_case(story: &Story) -> Result<(), String> {
+pub fn title_case(story: &Story) -> Result<(), String> {
     let mut fixture = Fixture::story(story);
     fixture.settle();
     title_from(story, &fixture)

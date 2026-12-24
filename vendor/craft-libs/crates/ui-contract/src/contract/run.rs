@@ -59,13 +59,13 @@ pub(crate) trait Host {
 /// What a shape's `host` hook reads to choose a host.
 pub(crate) struct HostCx<'a> {
     /// The parent `Ui`.
-    pub(in crate) ui: &'a Ui,
-    pub(in crate) env: &'a Env,
-    pub(in crate) id: Id,
+    pub ui: &'a Ui,
+    pub env: &'a Env,
+    pub id: Id,
     /// The component's label after step 1: a window's title.
-    pub(in crate) label: &'a crate::runtime::env::Label,
+    pub label: &'a crate::runtime::env::Label,
     /// The size step 5 measured: what the root takes in the parent `Ui`.
-    pub(in crate) size: Vec2,
+    pub size: Vec2,
 }
 
 /// The parent `Ui` is the host `Ui`.
@@ -80,17 +80,17 @@ impl Host for Inline {
 /// Where a measuring run measures: this pass's inputs only, never what an earlier pass recorded.
 pub(crate) struct Measuring<'a, 's> {
     /// The parent `Ui`: the measuring run lays out in an invisible sizing pass of its own over this `Ui`'s layer.
-    pub(in crate) ui: &'a Ui,
+    pub ui: &'a Ui,
     /// Where the room comes from, as at step 5.
-    pub(in crate) at: ShowAt,
+    pub at: ShowAt,
     /// The width a `Proposal::Width` sets: the room is that wide and unbounded in height.
-    pub(in crate) width: Option<f32>,
-    pub(in crate) env: &'a Env,
-    pub(in crate) scx: &'a StyleCx<'s>,
-    pub(in crate) resolved: &'a Resolved<'s>,
-    pub(in crate) command: Option<Arc<crate::runtime::commands::ResolvedCommand>>,
+    pub width: Option<f32>,
+    pub env: &'a Env,
+    pub scx: &'a StyleCx<'s>,
+    pub resolved: &'a Resolved<'s>,
+    pub command: Option<Arc<crate::runtime::commands::ResolvedCommand>>,
     /// Whether the binding is mixed, as step 4 found it.
-    pub(in crate) mixed: bool,
+    pub mixed: bool,
 }
 
 /// What differs by shape. The item step grows through the defaulted hooks at steps 4, 7, 8, 9, 11 and 17 (F6), and
@@ -438,22 +438,22 @@ fn blank_core<'a>(
 /// What the pipeline reads of a component type's constants.
 #[derive(Clone, Copy)]
 pub(crate) struct TypeFacts {
-    pub(in crate) name: &'static str,
-    pub(in crate) role: Role,
-    pub(in crate) alt_roles: &'static [Role],
-    pub(in crate) input: Input,
-    pub(in crate) overlays: bool,
-    pub(in crate) parts: bool,
-    pub(in crate) stops: bool,
-    pub(in crate) canvas_control: bool,
-    pub(in crate) labelled_after: bool,
-    pub(in crate) binds_view: bool,
+    pub name: &'static str,
+    pub role: Role,
+    pub alt_roles: &'static [Role],
+    pub input: Input,
+    pub overlays: bool,
+    pub parts: bool,
+    pub stops: bool,
+    pub canvas_control: bool,
+    pub labelled_after: bool,
+    pub binds_view: bool,
     /// `DISABLED` is `Faded`.
-    pub(in crate) faded: bool,
+    pub faded: bool,
     /// `RULE`.
-    pub(in crate) rule: bool,
+    pub rule: bool,
     /// The style key's type, which `Auto` ids are counted per.
-    pub(in crate) style_key: TypeId,
+    pub style_key: TypeId,
 }
 
 impl TypeFacts {
@@ -1955,23 +1955,23 @@ pub(crate) const HOST_FLAGS: crate::style::Flags = crate::style::Flags::INVALID.
 
 /// What a face reads of the composite that paints it.
 pub(crate) struct FaceSource<'a> {
-    pub(in crate) id: Id,
-    pub(in crate) result: &'a PartResult,
+    pub id: Id,
+    pub result: &'a PartResult,
     /// `Some(keyboard visible)` when the part is the active part of the focused composite.
-    pub(in crate) focus: Option<bool>,
-    pub(in crate) response: &'a Response,
+    pub focus: Option<bool>,
+    pub response: &'a Response,
     /// The text colour of the host part, which a face reads through `StyleCx::host_ink`; `None` when the host has no
     /// text look.
-    pub(in crate) ink: Option<&'a crate::style::Stateful<crate::style::StyleColor>>,
+    pub ink: Option<&'a crate::style::Stateful<crate::style::StyleColor>>,
     /// The muted text colour of the host part, which a face reads through `StyleCx::host_muted_ink`; `None` when the
     /// host has no muted text look.
-    pub(in crate) muted: Option<&'a crate::style::Stateful<crate::style::StyleColor>>,
+    pub muted: Option<&'a crate::style::Stateful<crate::style::StyleColor>>,
     /// The flags the host owns for its faces: whether its value is invalid or warns.
-    pub(in crate) flags: crate::style::Flags,
+    pub flags: crate::style::Flags,
     /// Whether the host is enabled: a face of a disabled host paints with the Disabled state.
-    pub(in crate) enabled: bool,
+    pub enabled: bool,
     /// The host is faded (`DisabledLook::Faded`): its faces paint their enabled look inside its fade.
-    pub(in crate) faded: bool,
+    pub faded: bool,
     /// The host's step 16 fills the part's sub-node from the face's record: a reported face of a host with a node.
-    pub(in crate) reported: bool,
+    pub reported: bool,
 }

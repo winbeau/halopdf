@@ -74,7 +74,7 @@ impl TypeRole {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TypeTokens {
     /// Small print, badges.
-    pub(in crate) caption: TypeStyle,
+    pub caption: TypeStyle,
     /// Control labels.
     pub label: TypeStyle,
     /// Body text.
@@ -82,15 +82,15 @@ pub struct TypeTokens {
     /// Emphasised body text.
     pub body_strong: TypeStyle,
     /// Panel and dialog titles.
-    pub(in crate) title: TypeStyle,
+    pub title: TypeStyle,
     /// Section headings.
-    pub(in crate) heading: TypeStyle,
+    pub heading: TypeStyle,
     /// Large regular text: a prominent text field.
-    pub(in crate) body_large: TypeStyle,
+    pub body_large: TypeStyle,
     /// Code and numbers: number fields, timecodes, tables.
     pub mono: TypeStyle,
     /// A brand title: the app's name on its start screen.
-    pub(in crate) display: TypeStyle,
+    pub display: TypeStyle,
 }
 
 impl TypeTokens {
@@ -165,7 +165,7 @@ pub struct MotionTokens {
     /// How far content that a switch brings in (a ribbon's group row on a tab change) travels as it slides into place,
     /// in whole points (`motion.slide`). Whole points keep the group `Eq` and `Hash`; reduced motion zeroes the time,
     /// not the distance.
-    pub(in crate) slide: u32,
+    pub slide: u32,
     /// The appearance asks for reduced motion: every duration above is zero.
-    pub(in crate) reduced: bool,
+    pub reduced: bool,
 }

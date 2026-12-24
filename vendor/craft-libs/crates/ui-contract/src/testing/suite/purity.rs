@@ -32,7 +32,7 @@ fn probed(story: &Story) -> Fixture {
 
 /// The `measure-pure` case over one story of the type `probe` describes: settled and then driven by each way of its
 /// drive, the story shows no impure pass.
-pub(in crate) fn measure_pure_case(probe: &Probe, story: &Story) -> Result<(), String> {
+pub fn measure_pure_case(probe: &Probe, story: &Story) -> Result<(), String> {
     let fixture = probed(story);
     let plan = plan(story, probe, &fixture);
     pure_from(probe, story, &fixture, plan)

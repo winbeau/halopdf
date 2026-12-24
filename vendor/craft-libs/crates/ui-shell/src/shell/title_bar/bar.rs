@@ -28,18 +28,18 @@ use std::sync::Arc;
 /// What a title bar reports: the caption clicked and whether the window was asked to close.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct TitleBarOutput {
+pub struct TitleBarOutput {
     /// The bar's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The caption button clicked in this pass. Minimize and Maximize have already acted on the window, unless the bar
     /// is in an embedded shell.
-    pub(in crate) caption_clicked: Option<Caption>,
+    pub caption_clicked: Option<Caption>,
     /// The Close button was clicked. The bar never closes the window: the app runs its unsaved-documents path.
-    pub(in crate) close_requested: bool,
+    pub close_requested: bool,
     /// The title was activated in this pass; only a title with an action can be.
-    pub(in crate) title_activated: bool,
+    pub title_activated: bool,
     /// The button of a title with an action, for a menu that hangs from it.
-    pub(in crate) title: Option<Response>,
+    pub title: Option<Response>,
 }
 
 impl Outcome for TitleBarOutput {
@@ -110,7 +110,7 @@ pub(super) struct Window {
 
 /// The facts of the window a bar in `cx` draws: `frame` and `maximized` stand in for the running window's when given.
 /// In an embedded shell the bar acts on no window and reads it as a normal window.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(super) fn window(cx: &BodyCx<'_>, frame: Option<Frame>, maximized: Option<bool>) -> Window {
+pub(super) fn window(cx: &BodyCx<'_>, frame: Option<Frame>, maximized: Option<bool>) -> Window {
     let acts = !cx.shell().is_some_and(|shell| shell.region().is_some());
     window_acting(cx, frame, maximized, acts)
 }
@@ -198,7 +198,7 @@ pub(super) fn show_end(ui: &mut Ui, cx: &BodyCx<'_>, end: &End, window: &Window)
 
 impl<'a> TitleBar<'a> {
     /// A title bar.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         let props = ContainerProps::new()
             .surface(SurfaceKind::Chrome)
             .pad(Pad::None)

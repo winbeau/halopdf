@@ -11,7 +11,7 @@ const PLUS_HALF_IN_SIDES: f32 = 0.27;
 /// The outline of a handle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[non_exhaustive]
-pub(in crate) enum HandleShape {
+pub enum HandleShape {
     /// A square.
     #[default]
     Square,
@@ -22,12 +22,12 @@ pub(in crate) enum HandleShape {
 }
 
 /// The handle painter.
-pub(in crate) struct Handle;
+pub struct Handle;
 
 impl Handle {
     /// The overflow mark: two strokes through `center`, each half `0.27 * side` long, `look.stroke_width` wide in
     /// `look.stroke`.
-    pub(in crate) fn plus(draw: &Draw<'_>, look: &HandleLook, center: Pos2, side: f32) {
+    pub fn plus(draw: &Draw<'_>, look: &HandleLook, center: Pos2, side: f32) {
         let half = PLUS_HALF_IN_SIDES * side;
         let width = DataWidth::points(look.stroke_width);
         for arm in [vec2(half, 0.0), vec2(0.0, half)] {
@@ -36,7 +36,7 @@ impl Handle {
     }
 
     /// The shapes of a handle of `shape` centred on `center`, filled for `state`.
-    pub(in crate) fn shapes(look: &HandleLook, shape: HandleShape, center: Pos2, state: &StateSet) -> Vec<Shape> {
+    pub fn shapes(look: &HandleLook, shape: HandleShape, center: Pos2, state: &StateSet) -> Vec<Shape> {
         let fill = state.resolve(&look.fill).egui();
         let stroke = Stroke::new(look.stroke_width, look.stroke.egui());
         let half = look.side / 2.0;

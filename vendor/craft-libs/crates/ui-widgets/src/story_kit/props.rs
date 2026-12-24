@@ -61,7 +61,7 @@ fn label_of(name: &str) -> String {
 /// The editable form of `data`'s values, one row each, sorted by name; returns the form's response. A value an editor
 /// changes is one the story's view binds too (`StoryData::bind`): a story view that read it earlier in the pass runs
 /// again.
-pub(in crate) fn story_props(ui: &mut Ui, data: &mut StoryData) -> Response {
+pub fn story_props(ui: &mut Ui, data: &mut StoryData) -> Response {
     let mut keys: Vec<_> = data.values.keys().copied().collect();
     keys.sort_by_key(|(name, _)| *name);
     let ctx = ui.ctx().clone();

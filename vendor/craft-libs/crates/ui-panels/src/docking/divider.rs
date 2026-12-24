@@ -17,9 +17,9 @@ pub struct Divider {
     /// The axis the panes it separates follow: `X` for panes side by side, so the divider is vertical.
     pub axis: Axis,
     /// The strip across the boundary that takes the pointer.
-    pub(in crate) bar: Rect,
+    pub bar: Rect,
     /// The boundary's coordinate along `axis`.
-    pub(in crate) at: f32,
+    pub at: f32,
     /// The least and most coordinate the boundary can take.
     pub lo: f32,
     /// See `lo`.
@@ -112,7 +112,7 @@ pub fn pointer<C: Component>(cx: &Cx<'_, C>, key: PartKey, index: u64, divider: 
 
 /// What the press phase of a divider's part says the pointer did to `divider`, for a container `rect` that is
 /// mirrored for right-to-left. A body reads the phase from `BodyCx::part_press`.
-pub(in crate) fn drag(phase: PressPhase, rect: Rect, rtl: bool, divider: &Divider) -> Option<Drag> {
+pub fn drag(phase: PressPhase, rect: Rect, rtl: bool, divider: &Divider) -> Option<Drag> {
     match phase {
         PressPhase::DragStart { .. } => Some(Drag::Start),
         PressPhase::Drag { pos, .. } => Some(Drag::To(if divider.axis == Axis::X { logical_x(rect, rtl, pos.x) } else { pos.y })),

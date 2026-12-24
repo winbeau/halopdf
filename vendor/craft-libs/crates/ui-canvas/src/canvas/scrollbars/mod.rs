@@ -63,7 +63,7 @@ fn thumb_of(bar: PartKey) -> PartRef {
 /// The style of the scroll bars.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct ScrollbarsStyle {
+pub struct ScrollbarsStyle {
     #[style(metrics)]
     metrics: Metrics,
     look: ScrollBarLook,
@@ -420,7 +420,7 @@ pub struct CanvasScrollbars<'a> {
 
 impl<'a> CanvasScrollbars<'a> {
     /// Scroll bars named `label` that edit `view`, a view over the document `document` (document units).
-    pub(in crate) fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: DocRect) -> Self {
+    pub fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: DocRect) -> Self {
         CanvasScrollbars {
             common: Common::new(),
             view,
@@ -730,13 +730,13 @@ fn thumb_dragging(cx: &Cx<'_, CanvasScrollbars<'_>>) -> Option<Axis> {
 /// What the scroll bars report in a pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct CanvasScrollbarsOutput {
+pub struct CanvasScrollbarsOutput {
     /// The view: a thumb drag's gesture, a page press's change.
-    pub(in crate) view: EditResponse<CanvasView>,
+    pub view: EditResponse<CanvasView>,
     /// The pointer is over a bar or dragging one: the canvas leaves it alone.
-    pub(in crate) over: bool,
+    pub over: bool,
     /// The thumb being dragged this pass.
-    pub(in crate) dragging: Option<Axis>,
+    pub dragging: Option<Axis>,
 }
 
 impl Deref for CanvasScrollbarsOutput {

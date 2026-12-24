@@ -7,30 +7,30 @@ use super::derive::{Anchoring, ContrastCheck, PassMove, Ramps};
 use super::resolve::{self, Resolved};
 use super::sizes::{Preset, Slot, leaves};
 use super::theme::{Appearance, PinLayer, Size, ThemeDef};
-use super::tokens::ColorToken;
+use super::tokens::{ColorToken, StatusKind};
 use super::values::{self, ColorSource};
 use crate::AppId;
 
 /// The steps of [`crate::resolve()`] for one theme and appearance.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Explained {
+pub struct Explained {
     /// Equal to `resolve(theme, appearance, app)`.
-    pub(in crate) resolved: Resolved,
+    pub resolved: Resolved,
     /// The ramps of the mode used ([`Resolved::variant_used`]).
-    pub(in crate) ramps: Ramps,
+    pub ramps: Ramps,
     /// One per [`ColorToken::ALL`], in that order.
-    pub(in crate) colors: Vec<ColorOrigin>,
+    pub colors: Vec<ColorOrigin>,
     /// Every pair the contrast rules measure, failing or not, in rule order.
-    pub(in crate) pairs: Vec<PairReport>,
+    pub pairs: Vec<PairReport>,
     /// The base size, spacing, radius and type values in the order of a size set file.
-    pub(in crate) sizes: Vec<SizeOrigin>,
+    pub sizes: Vec<SizeOrigin>,
 }
 
 /// Which layer of the size model set a value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum SizeLayer {
+pub enum SizeLayer {
     /// A base value from the size set.
     SizeSet,
     /// A base value the app overrides.
@@ -39,7 +39,7 @@ pub(in crate) enum SizeLayer {
 
 impl SizeLayer {
     /// Whether the app layer set the value.
-    pub(in crate) fn from_app(self) -> bool {
+    pub fn from_app(self) -> bool {
         self == SizeLayer::App
     }
 }
@@ -47,77 +47,144 @@ impl SizeLayer {
 /// How a size, spacing, radius or type value got its value.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct SizeOrigin {
+pub struct SizeOrigin {
     /// The path an app's `sizes.json` names it by, such as `size.control.md`.
-    pub(in crate) path: String,
+    pub path: String,
     /// The layer that set it.
-    pub(in crate) layer: SizeLayer,
+    pub layer: SizeLayer,
     /// The final value, after the theme's shape and Text size.
-    pub(in crate) value: SizeValue,
+    pub value: SizeValue,
     /// The least and greatest number an app may set.
-    pub(in crate) range: (f32, f32),
+    pub range: (f32, f32),
 }
 
 /// How a colour token got its value.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct ColorOrigin {
+pub struct ColorOrigin {
     /// The token.
-    pub(in crate) token: ColorToken,
+    pub token: ColorToken,
     /// Its derivation rule in the mode used.
-    pub(in crate) source: ColorSource,
+    pub source: ColorSource,
     /// The value `source` gives without this token's pin, before the contrast pass. A token
     /// defined by other tokens takes their pinned values when it is not pinned itself, so the
     /// value explains what it shows, and their unpinned values when it is.
-    pub(in crate) derived: Rgba,
+    pub derived: Rgba,
     /// The layer whose pin the token takes, if it is pinned.
-    pub(in crate) pin: Option<PinLayer>,
+    pub pin: Option<PinLayer>,
     /// The value before the contrast pass, when the pass changed it. Tokens defined by other
     /// tokens count as changed when they follow a token the pass moved.
-    pub(in crate) contrast_move: Option<Rgba>,
+    pub contrast_move: Option<Rgba>,
     /// For an anchored token ([`Anchored`](ColorSource::Anchored),
     /// [`StateVariant`](ColorSource::StateVariant)), what it keeps its curve distance from.
-    pub(in crate) anchoring: Option<Anchoring>,
+    pub anchoring: Option<Anchoring>,
     /// How the contrast pass last moved the token as a background, which set its final value;
     /// `contrast_move` then holds the value before the pass.
-    pub(in crate) pass_move: Option<PassMove>,
+    pub pass_move: Option<PassMove>,
     /// The final value.
-    pub(in crate) value: Rgba,
+    pub value: Rgba,
+}
+
+impl ColorOrigin {
+    /// The derivation rule in words, with the contrast pass's move when there is one: "neutral
+    /// 4, anchored on surface.panel, pulled toward it for text.muted".
+    pub fn source_words(&self) -> String {
+        let rule = source_words(self.source, self.anchoring.map(|a| a.on));
+        match self.pass_move {
+            Some(PassMove::Pulled(fg)) => format!("{rule}, pulled toward it for {}", fg.path()),
+            Some(PassMove::Relaxed(fg)) => format!("{rule}, moved away from {} for high contrast", fg.path()),
+            Some(PassMove::Solid(fg)) => format!("{rule}, moved away from {}", fg.path()),
+            None => rule,
+        }
+    }
+}
+
+/// A derivation rule in words, e.g. "neutral 10", "neutral 4, anchored on surface.panel" or
+/// "accent 9 → 10 at 0.5". `anchored_on` names what an anchored token keeps its distance from.
+fn source_words(source: ColorSource, anchored_on: Option<ColorToken>) -> String {
+    let status = |kind: StatusKind| match kind {
+        StatusKind::Good => "good",
+        StatusKind::Warn => "warn",
+        StatusKind::Bad => "bad",
+        StatusKind::Info => "info",
+    };
+    match source {
+        ColorSource::Neutral(n) => format!("neutral {n}"),
+        ColorSource::Anchored(n) => format!("neutral {n}, anchored on {}", anchored_on.unwrap_or(ColorToken::SurfacePanel).path()),
+        ColorSource::StateVariant { base, step } => match anchored_on {
+            Some(on) => format!("neutral {step}, anchored on {}", on.path()),
+            None => format!("neutral {step}, anchored on {} when pinned, else {}", base.path(), ColorToken::SurfacePanel.path()),
+        },
+        ColorSource::Lighting(amount) if amount >= 0.0 => format!("{} lit by {amount}", ColorToken::SurfacePanel.path()),
+        ColorSource::Lighting(amount) => format!("{} shaded by {}", ColorToken::SurfacePanel.path(), -amount),
+        ColorSource::NeutralAlpha(n, a) => format!("neutral {n} at alpha {a}"),
+        ColorSource::Faded(t, a) => format!("= {} at alpha {a}", t.path()),
+        ColorSource::Accent(n) => format!("accent {n}"),
+        ColorSource::AccentMix { from, to, t } => format!("accent {from} → {to} at {t}"),
+        ColorSource::Status(kind, n) => format!("status {} {n}", status(kind)),
+        ColorSource::StatusMix { kind, from, to, t } => format!("status {} {from} → {to} at {t}", status(kind)),
+        ColorSource::Fixed(c) => format!("fixed {}", c.to_hex()),
+        ColorSource::Oklch(l, c, h) => format!("oklch {l} {c} {h}"),
+        ColorSource::Same(t) | ColorSource::SolidFrom(t) => format!("= {}", t.path()),
+        ColorSource::ShiftedFrom { base, from, to, away_from, min } => format!(
+            "= {} moved away from {} as far as {} lies from {}, at least {min} lightness (toward it when there is no room)",
+            base.path(),
+            away_from.path(),
+            to.path(),
+            from.path()
+        ),
+        ColorSource::OnSolid([only]) => format!("white or black on {}", only.path()),
+        ColorSource::OnSolid(solids) => match solids.first() {
+            Some(first) => format!("white or black on {} and {} more solids", first.path(), solids.len() - 1),
+            None => "white or black".to_owned(),
+        },
+    }
 }
 
 /// One measured contrast pair. Translucent backgrounds are measured over `surface.panel`;
 /// pairs on `overlay.halo` report the lower of the ratios over black and over white.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct PairReport {
+pub struct PairReport {
     /// The pair on the final colours.
-    pub(in crate) pair: ContrastCheck,
+    pub pair: ContrastCheck,
     /// The ratio before any contrast pass.
-    pub(in crate) ratio_before: f64,
+    pub ratio_before: f64,
     /// Whether the contrast pass moved the foreground or the background.
-    pub(in crate) moved_by_pass: bool,
+    pub moved_by_pass: bool,
     /// Whether the pair failed before the passes and passes after them.
-    pub(in crate) fixed_by_pass: bool,
+    pub fixed_by_pass: bool,
+}
+
+impl PairReport {
+    /// Whether `token` is this pair's foreground or background.
+    pub fn involves(&self, token: ColorToken) -> bool {
+        self.pair.fg == token || self.pair.bg == token
+    }
 }
 
 impl Explained {
     /// The origin of `token`.
-    pub(in crate) fn color(&self, token: ColorToken) -> Option<&ColorOrigin> {
+    pub fn color(&self, token: ColorToken) -> Option<&ColorOrigin> {
         self.colors.iter().find(|o| o.token == token)
     }
 
+    /// Every pair `token` takes part in, as foreground or background.
+    pub fn pairs_of(&self, token: ColorToken) -> impl Iterator<Item = &PairReport> + '_ {
+        self.pairs.iter().filter(move |p| p.involves(token))
+    }
 }
 
 /// Resolves `theme` for `appearance` as [`crate::resolve()`] does, and reports how every colour got its
 /// value and every contrast pair the rules measure.
-pub(in crate) fn explain(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>) -> Explained {
+pub fn explain(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>) -> Explained {
     explain_sized(theme, appearance, app, &AppSizes::default())
 }
 
 /// [`explain`] for the app's size overrides, as [`resolve_sized`](crate::resolve_sized) applies
 /// them: `resolved` equals `resolve_sized(theme, appearance, app, sizes)`, and `sizes` reports the
 /// layer of every size value.
-pub(in crate) fn explain_sized(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> Explained {
+pub fn explain_sized(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> Explained {
     let (resolved, steps) = resolve::resolve_with_steps(theme, appearance, app, sizes);
     let mode = resolved.variant_used;
     let final_colors = &resolved.tokens.color;

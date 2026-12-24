@@ -34,7 +34,7 @@ impl Revision {
     }
 
     /// The number.
-    pub(in crate) const fn get(self) -> u64 {
+    pub const fn get(self) -> u64 {
         self.0
     }
 
@@ -51,15 +51,15 @@ impl Revision {
 /// and `upload_bytes_per_pass` are the per-frame allowance a `TextureLoader` keeps to (`TextureStore::allow_upload`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct TextureBudget {
+pub struct TextureBudget {
     /// The texture bytes held, 4 per texel.
-    pub(in crate) max_bytes: usize,
+    pub max_bytes: usize,
     /// The entries held, pictures, empty and failed ones alike.
-    pub(in crate) max_entries: usize,
+    pub max_entries: usize,
     /// Uploads a loader makes per frame.
-    pub(in crate) uploads_per_pass: usize,
+    pub uploads_per_pass: usize,
     /// Bytes a loader uploads per frame.
-    pub(in crate) upload_bytes_per_pass: usize,
+    pub upload_bytes_per_pass: usize,
 }
 
 const MIB: usize = 1024 * 1024;
@@ -68,13 +68,13 @@ const UPLOAD_BYTES_PER_PASS: usize = 16 * MIB;
 
 impl TextureBudget {
     /// Holds `max_bytes` and `max_entries`; a loader uploads 16 pictures and 16 MiB per frame.
-    pub(in crate) const fn new(max_bytes: usize, max_entries: usize) -> Self {
+    pub const fn new(max_bytes: usize, max_entries: usize) -> Self {
         Self { max_bytes, max_entries, uploads_per_pass: UPLOADS_PER_PASS, upload_bytes_per_pass: UPLOAD_BYTES_PER_PASS }
     }
 
     /// Other upload limits per frame.
     #[must_use]
-    pub(in crate) const fn uploads(mut self, count: usize, bytes: usize) -> Self {
+    pub const fn uploads(mut self, count: usize, bytes: usize) -> Self {
         self.uploads_per_pass = count;
         self.upload_bytes_per_pass = bytes;
         self
@@ -86,12 +86,12 @@ impl TextureBudget {
 #[non_exhaustive]
 pub struct TextureStoreOptions {
     /// The store's size limits.
-    pub(in crate) budget: TextureBudget,
+    pub budget: TextureBudget,
     /// The sampling of every texture: `TextureOptions::LINEAR` by default; the clipping overlay and pixel-exact
     /// previews use `TextureOptions::NEAREST`.
-    pub(in crate) filter: TextureOptions,
+    pub filter: TextureOptions,
     /// The largest side of a picture the store puts on shared pages; `None` gives every picture a texture of its own.
-    pub(in crate) packed: Option<u32>,
+    pub packed: Option<u32>,
 }
 
 impl TextureStoreOptions {
@@ -121,7 +121,7 @@ impl TextureStoreOptions {
     /// `max_side` or a page, the picture takes a texture of its own. A packed texture is drawn by
     /// [`CachedTexture::uv`].
     #[must_use]
-    pub(in crate) const fn packed(mut self, max_side: u32) -> Self {
+    pub const fn packed(mut self, max_side: u32) -> Self {
         self.packed = Some(max_side);
         self
     }
@@ -143,7 +143,7 @@ impl TextureStoreOptions {
 
     /// Other limits.
     #[must_use]
-    pub(in crate) const fn budget(mut self, budget: TextureBudget) -> Self {
+    pub const fn budget(mut self, budget: TextureBudget) -> Self {
         self.budget = budget;
         self
     }
@@ -165,9 +165,9 @@ pub struct CachedTexture {
     /// The texture's size in texels (reduced when the image was past the device limit).
     pub size: PixelSize,
     /// The picture's top-left texel on its page; `[0, 0]` for an unpacked texture.
-    pub(in crate) origin: [u32; 2],
+    pub origin: [u32; 2],
     /// The size of the page texture the picture sits on; `size` for an unpacked texture.
-    pub(in crate) page: PixelSize,
+    pub page: PixelSize,
 }
 
 impl CachedTexture {
@@ -236,17 +236,17 @@ impl TextureState {
 /// What a store holds and did, for automation, stories and tests.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct TextureStatistics {
+pub struct TextureStatistics {
     /// Entries held: pictures, empty and failed ones.
-    pub(in crate) entries: usize,
+    pub entries: usize,
     /// Texture bytes held.
-    pub(in crate) bytes: usize,
+    pub bytes: usize,
     /// Uploads this frame.
-    pub(in crate) uploads: usize,
+    pub uploads: usize,
     /// Bytes uploaded this frame.
-    pub(in crate) upload_bytes: usize,
+    pub upload_bytes: usize,
     /// Entries evicted since the store was made.
-    pub(in crate) evicted: usize,
+    pub evicted: usize,
 }
 
 impl std::ops::Add for TextureStatistics {
@@ -624,7 +624,7 @@ impl<K: TextureKey> TextureStore<K> {
 
     /// Records that making `key`'s picture at `revision` failed (state `Failed`), so nothing asks for it again
     /// until the revision changes; frees its texture.
-    pub(in crate) fn put_failure(&self, ctx: &Context, key: K, revision: Revision, failure: LoadFailure) {
+    pub fn put_failure(&self, ctx: &Context, key: K, revision: Revision, failure: LoadFailure) {
         self.put_marker(ctx, key, revision, Picture::Failed(failure));
     }
 
@@ -670,7 +670,7 @@ impl<K: TextureKey> TextureStore<K> {
     /// uploads and at most `upload_bytes_per_pass` bytes so far, counting `bytes`. The first upload of a frame is
     /// always allowed, so an image larger than the byte allowance still lands. A loader asks before each put and
     /// leaves the rest for later frames; `put` itself always uploads.
-    pub(in crate) fn allow_upload(&self, ctx: &Context, bytes: usize) -> bool {
+    pub fn allow_upload(&self, ctx: &Context, bytes: usize) -> bool {
         let frame = pass::root_frame_nr(ctx);
         self.with(ctx, |inner| {
             inner.roll_uploads(frame);
@@ -681,7 +681,7 @@ impl<K: TextureKey> TextureStore<K> {
     }
 
     /// What the store holds and uploaded this frame.
-    pub(in crate) fn statistics(&self, ctx: &Context) -> TextureStatistics {
+    pub fn statistics(&self, ctx: &Context) -> TextureStatistics {
         let frame = pass::root_frame_nr(ctx);
         self.with(ctx, |inner| {
             inner.roll_uploads(frame);
@@ -696,7 +696,7 @@ impl<K: TextureKey> TextureStore<K> {
     }
 
     /// The options the store was made with.
-    pub(in crate) fn options(&self) -> TextureStoreOptions {
+    pub fn options(&self) -> TextureStoreOptions {
         self.options
     }
 }

@@ -21,11 +21,11 @@ use std::ops::RangeInclusive;
 #[derive(Clone, Debug)]
 pub(super) struct ShownRow {
     pub key: String,
-    pub(in crate) label: Label,
-    pub(in crate) help: Option<Label>,
-    pub(in crate) enabled: bool,
-    pub(in crate) pills: Option<bool>,
-    pub(in crate) kind: Kind,
+    pub label: Label,
+    pub help: Option<Label>,
+    pub enabled: bool,
+    pub pills: Option<bool>,
+    pub kind: Kind,
 }
 
 #[derive(Clone, Debug)]
@@ -41,7 +41,7 @@ pub(super) enum Kind {
 }
 
 impl ShownRow {
-    pub(in crate) fn of(row: &RowSpec<'_>) -> Self {
+    pub fn of(row: &RowSpec<'_>) -> Self {
         let kind = match &row.kind {
             RowKind::Bool(value) => Kind::Bool(*value),
             RowKind::Choice { value, options, unit } => Kind::Choice {
@@ -79,11 +79,11 @@ impl ShownRow {
 /// pressed.
 #[derive(Default)]
 pub(super) struct RowsOut {
-    pub(in crate) edits: Vec<(String, PrefValue)>,
+    pub edits: Vec<(String, PrefValue)>,
     /// A custom row's host reported that its draft changed.
-    pub(in crate) custom_changed: bool,
+    pub custom_changed: bool,
     /// The request of the swatch pressed this pass, keyed by the row.
-    pub(in crate) pick_color: Option<ColorRequest>,
+    pub pick_color: Option<ColorRequest>,
 }
 
 /// The arrow-key step of a number row that names none: whole steps for whole numbers and wide ranges, else one unit

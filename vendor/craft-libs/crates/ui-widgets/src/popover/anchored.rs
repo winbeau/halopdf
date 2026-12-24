@@ -29,10 +29,10 @@ pub struct PopoverOutput {
     pub closed: Option<CloseReason>,
     /// Whether the popover is open after this pass: its binding as the close rules left it. False through the exit
     /// fade, while the closed popover's body still runs.
-    pub(in crate) open: bool,
+    pub open: bool,
     /// A press landed outside the popover, its opener and the popups opened from it while an
     /// `Outside::Keep` rule kept it open: the caller decides whether that closes it.
-    pub(in crate) pressed_outside: bool,
+    pub pressed_outside: bool,
 }
 
 impl PopoverOutput {
@@ -129,7 +129,7 @@ impl<'a> Popover<'a> {
 
     /// Hangs the popover from where the pointer was when it opened, instead of from an opener.
     #[must_use]
-    pub(in crate) fn at_pointer(self) -> Self {
+    pub fn at_pointer(self) -> Self {
         self.overlay(|overlay| overlay.anchor(Anchor::Pointer))
     }
 
@@ -152,7 +152,7 @@ impl<'a> Popover<'a> {
 
     /// Saves the size under `key`, so a reopened resizable popover has the size the user left it at.
     #[must_use]
-    pub(in crate) fn remember(mut self, key: SaveKey) -> Self {
+    pub fn remember(mut self, key: SaveKey) -> Self {
         self.props = self.props.save(key);
         self
     }

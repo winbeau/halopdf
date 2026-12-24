@@ -31,7 +31,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// What a memoized view's run returned, kept for its replays.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) type Output = Arc<dyn Any + Send + Sync>;
+pub(crate) type Output = Arc<dyn Any + Send + Sync>;
 
 /// What a child's runs are keyed by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -125,7 +125,7 @@ impl Placed {
 
 /// What a child of a scroll area does this pass.
 #[derive(Clone, Copy, Debug, PartialEq)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) enum Decision {
+pub(crate) enum Decision {
     Run,
     /// Out of view: it takes this extent and does not run.
     Skip(Vec2),
@@ -373,7 +373,7 @@ pub(crate) fn absent_past_room(shown: usize, absent: impl IntoIterator<Item = (u
     absent.into_iter().map(|(_, id)| id).collect()
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Store, u64, u64) -> R) -> R {
+fn with<R>(ctx: &Context, f: impl FnOnce(&mut Store, u64, u64) -> R) -> R {
     let viewport = pass::current_viewport(ctx);
     let (pass_nr, frame) = (pass::pass_nr(ctx, viewport), pass::frame_nr(ctx, viewport));
     PerViewport::<Store>::with(ctx, viewport, |store| {

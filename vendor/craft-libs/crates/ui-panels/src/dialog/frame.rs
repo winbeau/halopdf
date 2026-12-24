@@ -44,7 +44,7 @@ impl Outcome for DialogOutput {
 impl DialogOutput {
     /// The dialog's answer for a [`DialogHost`](super::DialogHost) entry: `Ok(answer())` when it closed as an OK
     /// (Enter or an accepting button), `Cancel` when it closed any other way, `None` while it is open.
-    pub(in crate) fn result<T>(&self, answer: impl FnOnce() -> T) -> Option<DialogResult<T>> {
+    pub fn result<T>(&self, answer: impl FnOnce() -> T) -> Option<DialogResult<T>> {
         match self.closed? {
             CloseReason::Enter | CloseReason::Activated => Some(DialogResult::Ok(answer())),
             _ => Some(DialogResult::Cancel),
@@ -64,31 +64,31 @@ pub struct FooterCx<'a, 'b, 'c> {
 
 impl<'b, 'c> FooterCx<'_, 'b, 'c> {
     /// The footer bar's body context.
-    pub(in crate) fn bar(&mut self) -> &mut BodyCx<'b> {
+    pub fn bar(&mut self) -> &mut BodyCx<'b> {
         self.bar
     }
 
     /// The dialog's body context, the one its body closure gets: footer content that edits what the body shows
     /// reads and writes its memory and its bindings through it.
-    pub(in crate) fn dialog(&mut self) -> &mut BodyCx<'c> {
+    pub fn dialog(&mut self) -> &mut BodyCx<'c> {
         self.dialog
     }
 
     /// Asks the dialog to close, as `CloseReason::Requested`: step 15 closes it.
-    pub(in crate) fn request_close(&mut self) {
+    pub fn request_close(&mut self) {
         self.request_close_as(CloseReason::Requested);
     }
 
     /// Asks the dialog to close and tells it why: `Activated` for the OK button, `Requested` for Cancel. The first
     /// request of a pass keeps its reason.
-    pub(in crate) fn request_close_as(&mut self, why: CloseReason) {
+    pub fn request_close_as(&mut self, why: CloseReason) {
         self.close.get_or_insert(why);
     }
 }
 
 /// The footer closure of a dialog shell.
 #[doc(hidden)]
-pub(in crate) type FooterFn<'a> = Box<dyn FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a>;
+pub type FooterFn<'a> = Box<dyn FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a>;
 
 /// The host's answer to a picked button: given the button and the dialog's body context, whether the dialog may
 /// close.
@@ -127,15 +127,15 @@ pub trait FooterHooks<'a>: Sized {
 
 /// What the host of a dialog shell decides about its footer buttons, and where the pick goes.
 #[doc(hidden)]
-pub(in crate) struct FooterHost<'s, 'a> {
+pub struct FooterHost<'s, 'a> {
     #[doc(hidden)]
-    pub(in crate) picked: &'s mut Option<usize>,
+    pub picked: &'s mut Option<usize>,
     #[doc(hidden)]
-    pub(in crate) guard: &'s mut Option<CloseGuard<'a>>,
+    pub guard: &'s mut Option<CloseGuard<'a>>,
     #[doc(hidden)]
-    pub(in crate) on_pick: &'s mut Option<PickHook<'a>>,
+    pub on_pick: &'s mut Option<PickHook<'a>>,
     #[doc(hidden)]
-    pub(in crate) settle: &'s mut Option<ButtonState<'a>>,
+    pub settle: &'s mut Option<ButtonState<'a>>,
 }
 
 /// Fills the header region: the title at the top left in the dialog title's bold grey (`HeaderStrength::Dialog`), the
@@ -162,7 +162,7 @@ pub fn header(ui: &mut Ui, cx: &mut BodyCx<'_>, actions: &[HeaderAction], note: 
 /// button but Cancel and can refuse the close of one that closes. `settle` may change the buttons' state first. With `enter`, an
 /// Enter the focused part left untaken picks the default button, so it takes the way of a click on it, guard included.
 #[doc(hidden)]
-pub(in crate) fn footer(ui: &mut Ui, cx: &mut BodyCx<'_>, content: &mut Option<FooterFn<'_>>, buttons: &[FooterButton], enter: bool, host: FooterHost<'_, '_>) {
+pub fn footer(ui: &mut Ui, cx: &mut BodyCx<'_>, content: &mut Option<FooterFn<'_>>, buttons: &[FooterButton], enter: bool, host: FooterHost<'_, '_>) {
     footer_in(ui, cx, content, buttons, enter, host, false);
 }
 
@@ -235,13 +235,13 @@ pub(crate) fn footer_in(
 }
 
 /// Whether dialogs show the close x in their title row (true until an app turns it off).
-pub(in crate) fn close_button(ctx: &egui::Context) -> bool {
+pub fn close_button(ctx: &egui::Context) -> bool {
     !crate::runtime::memory::with_session(ctx, close_button_id(), |hidden: &mut CloseButtonHidden| hidden.0)
 }
 
 /// Turns the close x of every dialog's title row on or off, as an app's look decides; Escape and the footer buttons
 /// still close a dialog. Call it every pass or once at start.
-pub(in crate) fn set_close_button(ctx: &egui::Context, on: bool) {
+pub fn set_close_button(ctx: &egui::Context, on: bool) {
     crate::runtime::memory::with_session(ctx, close_button_id(), |hidden: &mut CloseButtonHidden| hidden.0 = !on);
 }
 
@@ -256,7 +256,7 @@ struct CloseButtonHidden(bool);
 
 /// The header actions of a shell: the close action when it has one.
 #[doc(hidden)]
-pub(in crate) fn close_action(closable: bool) -> &'static [HeaderAction] {
+pub fn close_action(closable: bool) -> &'static [HeaderAction] {
     if closable { &[HeaderAction::Close] } else { &[] }
 }
 
@@ -269,11 +269,11 @@ pub const HEADER: HeaderRegion = HeaderRegion::new().rule(true).gap(REGION_GAP);
 
 /// The footer region of a shell that has footer content: the region gap above it, and no rule.
 #[doc(hidden)]
-pub(in crate) const FOOTER: FooterRegion = FooterRegion::new().gap(REGION_GAP);
+pub const FOOTER: FooterRegion = FooterRegion::new().gap(REGION_GAP);
 
 /// The end region of a dialog whose buttons stand in a column beside the body, the region gap away from it.
 #[doc(hidden)]
-pub(in crate) const SIDE_BUTTONS: EndRegion = EndRegion::new().gap(REGION_GAP);
+pub const SIDE_BUTTONS: EndRegion = EndRegion::new().gap(REGION_GAP);
 
 /// The props every dialog shell starts from: the dialog surface, the dialog header and the dialog width, at least
 /// `size.dialog.least` with paragraphs wrapping at `size.dialog.wrap`. A layer scrolls its body vertically unless the
@@ -300,7 +300,7 @@ pub fn dialog_card<R>(ui: &mut Ui, mut add: impl FnMut(&mut Ui, &mut BodyCx<'_>)
 /// The style of a dialog frame: the surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct DialogFrameStyle {
+pub struct DialogFrameStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -309,7 +309,7 @@ pub(in crate) struct DialogFrameStyle {
 /// layer, no focus scope and no placement; `Dialog` is the same chrome on an egui layer.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub(in crate) struct DialogFrame<'a> {
+pub struct DialogFrame<'a> {
     #[common]
     common: Common,
     #[container]
@@ -322,13 +322,13 @@ pub(in crate) struct DialogFrame<'a> {
 
 impl<'a> DialogFrame<'a> {
     /// A frame titled `title`.
-    pub(in crate) fn new(title: impl Into<Label>) -> Self {
+    pub fn new(title: impl Into<Label>) -> Self {
         DialogFrame { common: Common::new(), props: chrome_props(), footer: None, closable: false }.label(title)
     }
 
     /// The larger frame margin.
     #[must_use]
-    pub(in crate) fn roomy(mut self, on: bool) -> Self {
+    pub fn roomy(mut self, on: bool) -> Self {
         self.props = self.props.pad(if on { Pad::Roomy } else { Pad::Regular });
         self
     }

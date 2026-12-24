@@ -21,31 +21,10 @@ mod document;
 mod model;
 mod search;
 
- /*G0*/
-pub(in crate) use document::PageInfo; /*G0*/
-pub(in crate) use document::RuleKind; /*G0*/
- /*G0*/
- /*G0*/
- /*G0*/
- /*G0*/
- /*G0*/
-pub(in crate) use model::Closed; /*G1*/
-pub(in crate) use model::GroupSpec; /*G1*/
-pub(in crate) use model::PageSpec; /*G1*/
-pub(in crate) use model::PrefValue; /*G1*/
-pub(in crate) use model::PreferencesDraft; /*G1*/
-pub(in crate) use model::PreferencesModel; /*G1*/
- /*G1*/
-pub(in crate) use model::RowKind; /*G1*/
-pub(in crate) use model::RowSpec; /*G1*/
-pub(in crate) use search::Listed; /*G2*/
- /*G2*/
-pub(in crate) use search::matches; /*G2*/
- /*G2*/
-pub(in crate) use search::row_shown; /*G2*/
- /*G2*/
- /*G3*/
- /*G3*/
+pub use document::{CustomSettings, PageInfo, RuleKind, SettingRule, SettingsDocument, SettingsDraft, StandardPage, setting_label};
+pub use model::{Closed, GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesModel, PreferencesOutput, RowKind, RowSpec};
+pub use search::{Listed, list_pages, matches, row_matches, row_shown, shown_position};
+pub use words::{PreferencesWords, SettingsDocumentWords};
 
 // The page, the window around it and their rows.
 mod categories;
@@ -54,15 +33,8 @@ pub(crate) mod path_setting;
 mod rows;
 pub(crate) mod window;
 
-pub(in crate) use page::PreferencesLayout; /*G4*/
- /*G4*/
- /*G4*/
+pub use page::{PreferencesLayout, PreferencesPage, PreferencesPageOutput};
 
- /*G5*/
- /*G5*/
+pub use path_setting::{PathSetting, PathSettingOutput};
 
- /*G6*/
-pub(in crate) use window::MIN_SIZE; /*G6*/
-pub(in crate) use window::PreferencesMode; /*G6*/
-pub(in crate) use window::PreferencesState; /*G6*/
-pub(in crate) use window::PreferencesWindow; /*G6*/
+pub use window::{DEFAULT_SIZE, MIN_SIZE, PreferencesMode, PreferencesState, PreferencesWindow};

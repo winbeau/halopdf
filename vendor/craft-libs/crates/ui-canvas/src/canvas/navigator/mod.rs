@@ -16,13 +16,7 @@ mod proxy;
 pub(crate) mod stories;
 pub(crate) mod zoom_row;
 
-pub(in crate) use preview::Navigator; /*G55*/
- /*G55*/
-pub(in crate) use preview::NavigatorPreview; /*G55*/
- /*G55*/
- /*G56*/
- /*G56*/
- /*G56*/
- /*G56*/
-pub(in crate) use zoom_row::NavigatorZoomRow; /*G57*/
- /*G57*/
+pub use menu::NavigatorCommands;
+pub use preview::{Navigator, NavigatorOutput, NavigatorPreview, NavigatorStyle};
+pub use proxy::{preview_rect, proxy_quad, view_center_for, zoom_to_document_rect};
+pub use zoom_row::{NavigatorZoomRow, NavigatorZoomRowOutput};

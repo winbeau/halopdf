@@ -16,10 +16,7 @@ use craft_behavior::{CanvasView, Input, Metrics};
 use egui::{Color32, Response, Shape};
 use std::sync::Arc;
 
-pub use crate::primitives::GridAxis; /*G21*/
-pub use crate::primitives::GridCrowding; /*G21*/
-pub use crate::primitives::GridLines; /*G21*/
-pub use crate::primitives::MAX_LINES; /*G21*/
+pub use crate::primitives::{GridAxis, GridCrowding, GridLines, MAX_LINES};
 
 /// The major step of a new grid, in document units.
 const DEFAULT_STEP: f64 = 100.0;
@@ -30,7 +27,7 @@ const MAX_CROSSINGS: usize = 200_000;
 /// How the grid's lines are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum GridLine {
+pub enum GridLine {
     /// An unbroken line.
     #[default]
     Solid,
@@ -55,7 +52,7 @@ impl From<GuideLine> for GridLine {
 /// The style of the canvas grid.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct GridStyle {
+pub struct GridStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The line colour when the host gives none.
@@ -125,7 +122,7 @@ pub struct CanvasGrid {
 
 impl CanvasGrid {
     /// A grid named `label` with a major line every 100 document units on both axes and no minor lines.
-    pub(in crate) fn new(label: impl Into<Label>) -> Self {
+    pub fn new(label: impl Into<Label>) -> Self {
         CanvasGrid {
             common: Common::new(),
             spacing: (DEFAULT_STEP, DEFAULT_STEP).into(),

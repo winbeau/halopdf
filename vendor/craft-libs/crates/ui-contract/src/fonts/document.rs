@@ -38,7 +38,7 @@ use crate::runtime::{frame, replay};
 /// it, the faces drawn longest ago are taken out until the kept files are at most `1 / LOW_MARK_DIVISOR` of it, and
 /// egui's fonts are made again once to free what was taken out. The sum passes the ceiling only by the faces drawn in
 /// the last frame, which always stay, and by the faces that land in one pass.
-pub(in crate) const MAX_DOCUMENT_FACE_BYTES: usize = 512 << 20;
+pub const MAX_DOCUMENT_FACE_BYTES: usize = 512 << 20;
 
 /// Eviction takes the kept files down to the budget divided by this, so egui's fonts are made again once per half a
 /// budget of new faces, not for each face that lands past the budget.
@@ -48,21 +48,21 @@ const LOW_MARK_DIVISOR: usize = 2;
 /// draw what it lacks.
 #[derive(Clone)]
 #[non_exhaustive]
-pub(in crate) struct FaceBytes {
+pub struct FaceBytes {
     /// The font file.
-    pub(in crate) bytes: Arc<[u8]>,
+    pub bytes: Arc<[u8]>,
     /// The face's index in the file.
-    pub(in crate) index: u32,
+    pub index: u32,
     /// The variation coordinates the face is drawn at.
-    pub(in crate) coords: Vec<([u8; 4], f32)>,
+    pub coords: Vec<([u8; 4], f32)>,
     /// The keys of the document faces that draw the characters this face has no glyph for, in order, before the
     /// interface family.
-    pub(in crate) chain: Vec<String>,
+    pub chain: Vec<String>,
 }
 
 impl FaceBytes {
     /// Face `index` of the file `bytes`, at its default coordinates, with no chain.
-    pub(in crate) fn new(bytes: Arc<[u8]>, index: u32) -> Self {
+    pub fn new(bytes: Arc<[u8]>, index: u32) -> Self {
         FaceBytes { bytes, index, coords: Vec::new(), chain: Vec::new() }
     }
 
@@ -83,7 +83,7 @@ impl FaceBytes {
 
     /// The face drawn at `coords`.
     #[must_use]
-    pub(in crate) fn coords(mut self, coords: impl IntoIterator<Item = ([u8; 4], f32)>) -> Self {
+    pub fn coords(mut self, coords: impl IntoIterator<Item = ([u8; 4], f32)>) -> Self {
         self.coords = coords.into_iter().collect();
         self
     }
@@ -108,7 +108,7 @@ impl FaceBytes {
 /// What drawing a document face finds.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum FaceState {
+pub enum FaceState {
     /// The family that draws the face.
     Ready(FontRef),
     /// The face is being loaded; the asking view runs again in the next pass.
@@ -323,6 +323,13 @@ fn mark_drawn(ctx: &Context, name: &str) {
     memory::with::<Registry, _>(ctx, |registry| registry.mark_drawn(name));
 }
 
+/// Sets the budget of `ctx`'s document faces to `bytes` in place of [`MAX_DOCUMENT_FACE_BYTES`], so a trial reaches
+/// it with a few faces.
+#[cfg(feature = "testing")]
+pub fn set_budget(ctx: &Context, bytes: usize) {
+    memory::with::<Registry, _>(ctx, |registry| registry.budget = bytes);
+}
+
 /// Hooks the begin-pass step on the context's fonts plugin.
 fn begin(ctx: &Context) {
     let hook = memory::with::<Registry, _>(ctx, |registry| !std::mem::replace(&mut registry.hooked, true));
@@ -371,6 +378,36 @@ impl DocumentFaces {
                     });
                 });
                 FaceState::Loading
+            }
+        }
+    }
+
+    /// The face registered under `key` as a family of its own whose characters the face lacks come from the interface
+    /// fonts (the proportional family's chain, CJK included). `load` gives bytes the app holds: it runs at once, the
+    /// first time the key is drawn while the face is kept, and the face is ready in the same pass. A `load` that returns
+    /// `None`, or bytes egui cannot read, marks the key unavailable. Its keys are apart from `face`'s: the same key may
+    /// name a face drawn alone too.
+    pub(crate) fn over_interface(ctx: &Context, key: &str, load: impl FnOnce() -> Option<FaceBytes>) -> FaceState {
+        let name = Kind::OverInterface.family_name(key);
+        match Self::known(ctx, &name) {
+            Known::Failed => FaceState::Unavailable,
+            Known::Ready => Self::ready(ctx, &name),
+            Known::Loading | Known::New => {
+                let Some(face) = load().filter(FaceBytes::parses) else {
+                    memory::with::<Registry, _>(ctx, |registry| registry.failed.insert(name));
+                    return FaceState::Unavailable;
+                };
+                let (data, chain) = (face.data(), face.chain_families());
+                memory::with::<Registry, _>(ctx, |registry| {
+                    let used = registry.frame;
+                    registry.faces.insert(name.clone(), Registered { face, used });
+                });
+                if egui_fonts::serve_face(ctx, &FontRef::named(&name), data, true, chain) {
+                    FaceState::Ready(FontRef::named(&name))
+                } else {
+                    frame::request_repaint(ctx);
+                    FaceState::Loading
+                }
             }
         }
     }

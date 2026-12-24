@@ -20,7 +20,7 @@ use std::borrow::Cow;
 /// How serious a finding is. The glyph's shape differs per severity as well as its colour.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum Severity {
+pub enum Severity {
     /// For information.
     Info,
     /// Worth fixing.
@@ -52,26 +52,26 @@ impl Severity {
 /// One finding: how serious it is, what it says and, optionally, where.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Finding {
+pub struct Finding {
     /// The app's id for the finding; it keeps the selection while findings come and go.
-    pub(in crate) id: u64,
+    pub id: u64,
     /// How serious the finding is.
-    pub(in crate) severity: Severity,
+    pub severity: Severity,
     /// What it says.
-    pub(in crate) text: String,
+    pub text: String,
     /// Where it is, as a second line under the text ("page 3").
-    pub(in crate) detail: Option<String>,
+    pub detail: Option<String>,
 }
 
 impl Finding {
     /// The finding `id` of `severity` that says `text`.
-    pub(in crate) fn new(id: u64, severity: Severity, text: impl Into<String>) -> Self {
+    pub fn new(id: u64, severity: Severity, text: impl Into<String>) -> Self {
         Finding { id, severity, text: text.into(), detail: None }
     }
 
     /// Where the finding is.
     #[must_use]
-    pub(in crate) fn detail(mut self, detail: impl Into<String>) -> Self {
+    pub fn detail(mut self, detail: impl Into<String>) -> Self {
         self.detail = Some(detail.into());
         self
     }
@@ -109,11 +109,11 @@ pub fn summary_text(words: &FindingsWords, format: &Format, findings: &[Finding]
 
 /// The findings of a slice as an item source, keyed by `Finding::id`.
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct Findings<'a>(&'a [Finding]);
+pub struct Findings<'a>(&'a [Finding]);
 
 impl<'a> Findings<'a> {
     /// The findings of `findings`.
-    pub(in crate) const fn new(findings: &'a [Finding]) -> Self {
+    pub const fn new(findings: &'a [Finding]) -> Self {
         Findings(findings)
     }
 }

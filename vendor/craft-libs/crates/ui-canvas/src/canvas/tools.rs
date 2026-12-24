@@ -41,44 +41,51 @@ const SCREEN_PPI: f64 = 72.0;
 /// command runs.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct ViewTarget {
+pub struct ViewTarget {
     /// The document's size, in document units.
-    pub(in crate) document: Size,
+    pub document: Size,
     /// The artboard Fit Artboard on Screen shows (the active layer's board, else the last one), in document units.
-    pub(in crate) artboard: Option<Rect>,
+    pub artboard: Option<Rect>,
     /// The document's resolution in pixels per inch, for Print Size.
-    pub(in crate) ppi: Option<f64>,
+    pub ppi: Option<f64>,
     /// The screen resolution Print Size shows the document at, in pixels per inch (Preferences, Units & Rulers).
     /// Default: 72.
-    pub(in crate) screen_ppi: f64,
+    pub screen_ppi: f64,
     /// The highest device zoom Fit on Screen reaches (1 = 100 %). Default: 1, so a document window never opens a small
     /// document magnified; a full-window dialog magnifies a small image to fill its canvas.
-    pub(in crate) fit_ceiling: f64,
+    pub fit_ceiling: f64,
 }
 
 impl ViewTarget {
     /// A document of `size` with no artboard and no resolution.
-    pub(in crate) fn new(document: Size) -> Self {
+    pub fn new(document: Size) -> Self {
         Self { document, artboard: None, ppi: None, screen_ppi: SCREEN_PPI, fit_ceiling: 1.0 }
     }
 
     /// The artboard Fit Artboard on Screen shows.
     #[must_use]
-    pub(in crate) fn artboard(mut self, artboard: Rect) -> Self {
+    pub fn artboard(mut self, artboard: Rect) -> Self {
         self.artboard = Some(artboard);
         self
     }
 
     /// The document's resolution, for Print Size.
     #[must_use]
-    pub(in crate) fn ppi(mut self, ppi: f64) -> Self {
+    pub fn ppi(mut self, ppi: f64) -> Self {
         self.ppi = Some(ppi);
+        self
+    }
+
+    /// The screen resolution Print Size shows the document at.
+    #[must_use]
+    pub fn screen_ppi(mut self, screen_ppi: f64) -> Self {
+        self.screen_ppi = screen_ppi;
         self
     }
 
     /// The highest device zoom Fit on Screen reaches.
     #[must_use]
-    pub(in crate) fn fit_ceiling(mut self, device: f64) -> Self {
+    pub fn fit_ceiling(mut self, device: f64) -> Self {
         self.fit_ceiling = device;
         self
     }
@@ -98,7 +105,7 @@ impl From<Size> for ViewTarget {
 /// The bounds Fit Layer(s) on Screen shows (the selected layers' content), in document units, asked only when the
 /// command runs: an app finds them by walking its layers' pixels, which no other pass needs. The app gives it to
 /// [`Canvas::layer_bounds`](super::Canvas::layer_bounds); `None` from it changes nothing.
-pub(in crate) type LayerBounds<'a> = &'a dyn Fn() -> Option<Rect>;
+pub type LayerBounds<'a> = &'a dyn Fn() -> Option<Rect>;
 
 /// A rect with area, or none.
 fn with_area(rect: Option<Rect>) -> Option<Rect> {
@@ -116,7 +123,7 @@ fn with_area(rect: Option<Rect>) -> Option<Rect> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasView", scope = "canvasView")]
 #[non_exhaustive]
-pub(in crate) enum ViewCommands {
+pub enum ViewCommands {
     /// Zoom in to the next step of the zoom ladder about the view's centre.
     #[command(label = "Zoom In", modal = "in_dialogs", default = "Cmd+=", default = "Cmd++")]
     ZoomIn,
@@ -219,7 +226,7 @@ impl ViewCommands {
     /// Whether the command can run on `view` for `target` and the layers' bounds `layers`: Zoom In and Zoom Out stop at
     /// the ends of the zoom range, Print Size needs the document's resolution, Fit Artboard an artboard and Fit Layers
     /// the layers' bounds, which it does not ask for here.
-    pub(in crate) fn available(self, view: &CanvasView, target: &ViewTarget, layers: Option<LayerBounds<'_>>, pixels_per_point: f32) -> bool {
+    pub fn available(self, view: &CanvasView, target: &ViewTarget, layers: Option<LayerBounds<'_>>, pixels_per_point: f32) -> bool {
         match self {
             ViewCommands::ZoomIn | ViewCommands::ZoomOut => self.apply(&mut view.clone(), target, None, pixels_per_point),
             ViewCommands::PrintSize => target.print_zoom().is_some(),
@@ -239,7 +246,7 @@ impl ViewCommands {
 /// A view command an app asks of its canvas ([`Canvas::queued`](super::Canvas::queued)).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ViewRequest {
+pub enum ViewRequest {
     /// A command the user gave (a menu row, an action step): it eases under Animated Zoom, as its chord does.
     Command(ViewCommands),
     /// The app placing the view (a new or cropped document's fit, a new arrangement's fits): the view jumps there.
@@ -259,9 +266,9 @@ impl ViewRequest {
 /// with [`FlickPan`] when Flick Panning is on; Escape during the drag puts the view back. It does not autoscroll.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct HandTool {
+pub struct HandTool {
     /// The user's navigation choices (Flick Panning).
-    pub(in crate) options: NavigationOptions,
+    pub options: NavigationOptions,
     /// The view and pointer when the drag began.
     start: Option<(CanvasView, Pos2)>,
     /// The pointer at the previous drag pass: a drag step is the flick's input.
@@ -275,7 +282,7 @@ pub(in crate) struct HandTool {
 
 impl HandTool {
     /// A Hand tool under `options`.
-    pub(in crate) fn new(options: NavigationOptions) -> Self {
+    pub fn new(options: NavigationOptions) -> Self {
         Self { options, start: None, last: Pos2::ZERO, flick: FlickPan::default(), lent: false, scroll_all: false }
     }
 
@@ -284,6 +291,12 @@ impl HandTool {
     pub(super) fn lent(mut self) -> Self {
         self.lent = true;
         self
+    }
+
+    /// Ends a glide: the app's clamp of the view the tool set (Overscroll off) moved it, so the view hit a scroll
+    /// limit.
+    pub fn stop_glide(&mut self) {
+        self.flick.stop();
     }
 
     /// Whether a flick glides on.
@@ -395,13 +408,13 @@ impl CanvasTool for HandTool {
 /// on a canvas given no document it does nothing.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct ZoomTool {
+pub struct ZoomTool {
     /// Zoom out instead of in (the tool's zoom-out mode); a held Alt flips it on the selected tool.
-    pub(in crate) out: bool,
+    pub out: bool,
     /// Lent by the momentary set: the held keys chose the direction, Alt included, so Alt flips nothing.
     lent: bool,
     /// The navigation choices the tool reads.
-    pub(in crate) options: NavigationOptions,
+    pub options: NavigationOptions,
     hold: Option<HoldZoom>,
     drag: Option<ZoomDrag>,
     /// The view, time and screen point of the press in progress.
@@ -414,7 +427,7 @@ pub(in crate) struct ZoomTool {
 
 impl ZoomTool {
     /// A Zoom tool under `options`.
-    pub(in crate) fn new(options: NavigationOptions) -> Self {
+    pub fn new(options: NavigationOptions) -> Self {
         Self { out: false, lent: false, options, hold: None, drag: None, press: None, last: Pos2::ZERO, dragged: false }
     }
 
@@ -570,3 +583,66 @@ impl CanvasTool for ZoomTool {
     }
 }
 
+/// The Rotate View tool: a drag turns the view about the canvas centre ([`ViewTurn`]); a double click or Escape (with
+/// no drag running) resets the angle to 0.
+#[derive(Clone, Debug, Default)]
+pub struct RotateViewTool {
+    drag: Option<(ViewTurn, CanvasView)>,
+}
+
+impl CanvasTool for RotateViewTool {
+    fn view_only(&self) -> bool {
+        true
+    }
+
+    fn press(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) -> ToolAction {
+        self.drag = cx.space().map(|space| (ViewTurn::begin(&space.view, pointer.pos), space.view));
+        ToolAction::Claimed
+    }
+
+    fn drag(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
+        let Some((turn, start)) = &self.drag else { return };
+        let mut view = *start;
+        view.rotation = turn.drag(pointer.pos, pointer.mods.shift, start.flip_x);
+        cx.set_view(view);
+    }
+
+    fn release(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
+        let Some((turn, start)) = self.drag.take() else { return };
+        let mut view = start;
+        view.rotation = if pointer.clicks >= 2 { 0.0 } else { turn.drag(pointer.pos, pointer.mods.shift, start.flip_x) };
+        cx.set_view(view);
+    }
+
+    /// Escape puts the angle back to 0 (not during a drag: that cancels it).
+    fn key(&mut self, key: &ToolKey, cx: &mut ToolContext<'_>) -> bool {
+        let Some(space) = cx.space() else { return false };
+        if !matches!(key, ToolKey::Cancel) || self.drag.is_some() || space.view.rotation == 0.0 {
+            return false;
+        }
+        let mut view = space.view;
+        view.rotation = 0.0;
+        cx.set_view(view);
+        true
+    }
+
+    fn cancel(&mut self, _reason: CancelReason, cx: &mut ToolContext<'_>) {
+        if let Some((_, view)) = self.drag.take() {
+            cx.set_view(view);
+        }
+    }
+
+    fn paint(&self, _draw: &Draw<'_>, _cx: &ToolContext<'_>) {}
+
+    fn cursor(&self, _cx: &ToolContext<'_>) -> Cursor {
+        PaintedCursor::Hand.into()
+    }
+
+    fn autoscrolls(&self) -> bool {
+        false
+    }
+
+    fn command_form(&self) -> ToolPath {
+        ToolPath::Command("the Rotate View commands")
+    }
+}

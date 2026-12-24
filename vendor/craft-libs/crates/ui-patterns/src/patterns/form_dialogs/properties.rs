@@ -15,7 +15,7 @@ pub(crate) mod stories;
 /// One row of a properties tab.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum PropertyRow {
+pub enum PropertyRow {
     /// A label and its text: read-only text the user selects and copies.
     #[non_exhaustive]
     Value {
@@ -44,12 +44,12 @@ impl PropertyRow {
     }
 
     /// An empty row between two groups of rows.
-    pub(in crate) fn space() -> Self {
+    pub fn space() -> Self {
         PropertyRow::Space
     }
 
     /// A heading.
-    pub(in crate) fn heading(label: impl Into<Label>) -> Self {
+    pub fn heading(label: impl Into<Label>) -> Self {
         PropertyRow::Heading(label.into())
     }
 }
@@ -57,20 +57,20 @@ impl PropertyRow {
 /// A tab of a properties dialog.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct PropertiesTab {
+pub struct PropertiesTab {
     /// The tab's title.
-    pub(in crate) title: Label,
+    pub title: Label,
     /// The rows under it.
-    pub(in crate) rows: Vec<PropertyRow>,
+    pub rows: Vec<PropertyRow>,
     /// A note shown above the rows of a read-only tab.
-    pub(in crate) note: Option<Label>,
+    pub note: Option<Label>,
     /// Whether the rows show their values without controls.
-    pub(in crate) read_only: bool,
+    pub read_only: bool,
 }
 
 impl PropertiesTab {
     /// A tab titled `title` with `rows`.
-    pub(in crate) fn new(title: impl Into<Label>, rows: Vec<PropertyRow>) -> Self {
+    pub fn new(title: impl Into<Label>, rows: Vec<PropertyRow>) -> Self {
         PropertiesTab { title: title.into(), rows, note: None, read_only: false }
     }
 
@@ -104,17 +104,17 @@ fn params(rows: &[PropertyRow], prefix: &str) -> Vec<Param> {
 /// What a properties dialog reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PropertiesOutput {
+pub struct PropertiesOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The answer: at OK the edited values; empty when the dialog is read-only, whichever way it closed.
-    pub(in crate) result: Option<DialogFields>,
+    pub result: Option<DialogFields>,
     /// The rows' output of this pass; `None` when the dialog is closed.
-    pub(in crate) rows: Option<ParamRowsOutput>,
+    pub rows: Option<ParamRowsOutput>,
     /// The id of the extra footer button or custom row button pressed this pass (`PropertiesDialog::extra_buttons`).
-    pub(in crate) action: Option<String>,
+    pub action: Option<String>,
 }
 
 impl Outcome for PropertiesOutput {
@@ -137,7 +137,7 @@ impl Outcome for PropertiesOutput {
 /// - Tab: the `tab` binding says which tab shows; without it the shown tab is kept while the dialog is open.
 #[must_use = "show the dialog with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct PropertiesDialog<'a> {
+pub struct PropertiesDialog<'a> {
     key: String,
     title: Label,
     tabs: Cow<'a, [PropertiesTab]>,
@@ -165,7 +165,7 @@ pub(in crate) struct PropertiesDialog<'a> {
 
 impl<'a> PropertiesDialog<'a> {
     /// A dialog answering for `key`, titled `title` over `tabs`, editing `values`.
-    pub(in crate) fn new(key: impl Into<String>, title: impl Into<Label>, tabs: impl Into<Cow<'a, [PropertiesTab]>>, values: Bind<'a, DialogFields>) -> Self {
+    pub fn new(key: impl Into<String>, title: impl Into<Label>, tabs: impl Into<Cow<'a, [PropertiesTab]>>, values: Bind<'a, DialogFields>) -> Self {
         PropertiesDialog {
             key: key.into(),
             title: title.into(),
@@ -189,7 +189,7 @@ impl<'a> PropertiesDialog<'a> {
     ///     PropertiesDialog::new("file.properties", "Properties", tabs.clone(), Bind::bound(fields)).into_param_dialog()
     /// }));
     /// ```
-    pub(in crate) fn into_param_dialog(self) -> ParamDialog<'a> {
+    pub fn into_param_dialog(self) -> ParamDialog<'a> {
         let PropertiesDialog { key, title, tabs, values, read_only, open, tab, extra_buttons, shared, shared_rows } = self;
         let tabs: Vec<ParamTab> = tabs.iter().enumerate().map(|(at, tab)| tab.param_tab(at)).collect();
         let mut dialog = ParamDialog::new(key, title, params(&shared, "properties.shared"))

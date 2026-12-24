@@ -29,31 +29,22 @@ pub(crate) mod stories;
 pub(crate) mod trials;
 
 use data::row_groups;
-pub(in crate) use data::LastUsed; /*G48*/
-pub use data::RailTool; /*G48*/
-pub(in crate) use data::SlotId; /*G48*/
-pub(in crate) use data::ToolSlot; /*G48*/
-pub(in crate) use data::remembered; /*G48*/
-pub(in crate) use data::shown_tool; /*G48*/
-pub(in crate) use data::visible_slots; /*G48*/
+pub use data::{LastUsed, RailTool, SlotId, ToolSlot, remembered, shown_tool, visible_slots};
 pub(crate) use drag::SlotDrop;
-pub(in crate) use drag::DropAt; /*G49*/
-pub(in crate) use drag::ToolDrag; /*G49*/
-pub(in crate) use drag::ToolDropped; /*G49*/
- /*G49*/
+pub use drag::{DropAt, ToolDrag, ToolDropped, drop_in_slot};
 
 /// What the footer closure of [`ToolRail::show_rail`] is told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct RailFooter {
+pub struct RailFooter {
     /// The rail's columns: with more than one, the host lays its buttons side by side.
-    pub(in crate) columns: usize,
+    pub columns: usize,
 }
 
 /// The style of a tool rail: it paints its chrome surface and takes its spacing from the body gap its props name.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct ToolRailStyle {
+pub struct ToolRailStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -61,23 +52,23 @@ pub(in crate) struct ToolRailStyle {
 /// What a tool rail reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct ToolRailOutput<T> {
+pub struct ToolRailOutput<T> {
     /// The rail's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The tool the host should make current: the shown tool of a clicked slot, or the tool chosen in a flyout. Its
     /// command has run.
-    pub(in crate) select: Option<T>,
+    pub select: Option<T>,
     /// The shown tool of a slot that was double clicked; the host decides what that means.
-    pub(in crate) double_clicked: Option<T>,
+    pub double_clicked: Option<T>,
     /// The Edit Toolbar button's response while the rail shows it: a click on it opens the drawer, and the drawer
     /// takes it as its opener ([`ToolbarDrawer::opened_by`](crate::rails::ToolbarDrawer::opened_by)).
-    pub(in crate) edit_toolbar: Option<Response>,
+    pub edit_toolbar: Option<Response>,
     /// The slot whose flyout is open.
-    pub(in crate) flyout: Option<SlotId>,
+    pub flyout: Option<SlotId>,
     /// A tool dropped on a slot while the toolbar is edited, and where it goes.
-    pub(in crate) dropped: Option<ToolDropped>,
+    pub dropped: Option<ToolDropped>,
     /// The last-used tools after this pass, when the current tool moved a slot's remembered tool.
-    pub(in crate) last_used: Option<LastUsed<T>>,
+    pub last_used: Option<LastUsed<T>>,
 }
 
 impl<T: Value> Outcome for ToolRailOutput<T> {
@@ -112,7 +103,7 @@ type FooterFn<'a> = Box<dyn FnMut(&mut Ui, RailFooter) + 'a>;
 /// grid. While the toolbar is edited the buttons are dragged and take drops, and report the drop in the output.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container, probe(ToolRail<'static, u8>))]
-pub(in crate) struct ToolRail<'a, T: Value + MemoProps + PlainData + 'static> {
+pub struct ToolRail<'a, T: Value + MemoProps + PlainData + 'static> {
     #[common]
     common: Common,
     #[container]
@@ -143,7 +134,7 @@ pub(in crate) struct ToolRail<'a, T: Value + MemoProps + PlainData + 'static> {
 impl<'a, T: Value + MemoProps + PlainData + 'static> ToolRail<'a, T> {
     /// A one-column rail named `label` over `slots`, with `current` the host's tool and `last_used` what the slots
     /// showed last.
-    pub(in crate) fn new(label: impl Into<Label>, slots: &'a Tracked<Vec<ToolSlot<T>>>, current: &'a T, last_used: &'a Tracked<LastUsed<T>>) -> Self {
+    pub fn new(label: impl Into<Label>, slots: &'a Tracked<Vec<ToolSlot<T>>>, current: &'a T, last_used: &'a Tracked<LastUsed<T>>) -> Self {
         let props = ContainerProps::new()
             .surface(SurfaceKind::Chrome)
             .pad(Pad::Control)
@@ -319,9 +310,16 @@ fn grid<T: Value + MemoProps + PlainData>(props: &mut GridProps<'_, T>, ui: &mut
 impl<'a, T: Value + MemoProps + PlainData + 'static> ToolRail<'a, T> {
     /// Shows the rail in the width `ui` has left. `footer` draws under the last slot (colour chips, Quick Mask,
     /// Screen Mode); it stays in view when the room is short.
-    pub(in crate) fn show_rail(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
+    pub fn show_rail(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
         let room = ui.available_width();
         self.show_within(ui, room, footer)
+    }
+
+    /// Shows the rail one column wide, for a host that lays it at the start of a row (the full-window workspaces'
+    /// tool strips): the width `ui` has left belongs to what follows it in the row.
+    pub fn show_column(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
+        let one = DockGrid::rail(1).resolved(&DockSizes::of_scope(ui)).width(1);
+        self.show_within(ui, one, footer)
     }
 
     /// Shows the rail laid out `width` wide.
@@ -359,7 +357,7 @@ impl<'a, T: Value + MemoProps + PlainData + 'static> ToolRail<'a, T> {
 
     /// The size of the rail laid out `width` wide, with `footer` under its rows: as many columns as `width` holds,
     /// as tall as its rows and footer (at most the room along the axis it scrolls on).
-    pub(in crate) fn measure_rail(mut self, ui: &Ui, width: f32, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> Vec2 {
+    pub fn measure_rail(mut self, ui: &Ui, width: f32, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> Vec2 {
         let draw = self.prepare(ui, width, footer);
         self.measure_in(ui, Proposal::Width(width), |ui, _| {
             draw.run(ui, &mut Vec::new());

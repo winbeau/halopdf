@@ -35,7 +35,7 @@ pub struct SourceMarker {
 
 impl SourceMarker {
     /// A marker named `label` at the document point `at`.
-    pub(in crate) fn new(label: impl Into<Label>, at: Point) -> Self {
+    pub fn new(label: impl Into<Label>, at: Point) -> Self {
         SourceMarker { common: Common::new(), at }.label(label)
     }
 }

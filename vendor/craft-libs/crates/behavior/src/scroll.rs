@@ -23,7 +23,7 @@ pub struct ScrollSpan {
     /// The extent the thumb covers.
     pub visible: Range<f64>,
     /// Whether the thumb ends change the visible length (zoom).
-    pub(in crate) resize_ends: bool,
+    pub resize_ends: bool,
 }
 
 impl ScrollSpan {
@@ -32,6 +32,11 @@ impl ScrollSpan {
         ScrollSpan { content, visible, resize_ends: false }
     }
 
+    /// Lets the thumb ends change the visible length.
+    pub const fn resize_ends(mut self, on: bool) -> ScrollSpan {
+        self.resize_ends = on;
+        self
+    }
 }
 
 /// The thumb of `span` on a track `track` points long: its start along the track and its length, at least

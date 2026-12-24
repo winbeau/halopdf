@@ -19,7 +19,7 @@ const MOST_SEGMENTS: usize = 160;
 /// units), sampled at [`RINGS`](Self::RINGS) + 1 rings. The engine supplies the numbers
 /// ([`sampled`](Self::sampled)); an app without an engine uses [`from_hardness`](Self::from_hardness).
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct TipFalloff {
+pub struct TipFalloff {
     core: f64,
     reach: f64,
     /// The coverage at ring `k`, at `core + (reach - core) * k / RINGS`; the last is always 0.
@@ -28,12 +28,12 @@ pub(in crate) struct TipFalloff {
 
 impl TipFalloff {
     /// Rings across the falloff: the shoulder is smooth, so straight steps between them are close.
-    pub(in crate) const RINGS: usize = 16;
+    pub const RINGS: usize = 16;
 
     /// The falloff the engine computes: solid to `core`, `coverage(d)` (0 to 1) at each ring's distance `d` out to
     /// `reach`, and 0 at `reach` whatever `coverage` says there. A `reach` below `core` counts as `core`; non-finite
     /// or negative values give an empty falloff (nothing drawn).
-    pub(in crate) fn sampled(core: f64, reach: f64, coverage: impl Fn(f64) -> f32) -> TipFalloff {
+    pub fn sampled(core: f64, reach: f64, coverage: impl Fn(f64) -> f32) -> TipFalloff {
         if !(core.is_finite() && reach.is_finite() && core >= 0.0 && reach >= 0.0) {
             return TipFalloff { core: 0.0, reach: 0.0, coverage: [0.0; Self::RINGS + 1] };
         }
@@ -47,8 +47,22 @@ impl TipFalloff {
     }
 
     /// A hard tip of `radius`: solid to the edge.
-    pub(in crate) fn hard(radius: f64) -> TipFalloff {
+    pub fn hard(radius: f64) -> TipFalloff {
         TipFalloff::sampled(radius, radius, |_| 1.0)
+    }
+
+    /// The library's own falloff for a round tip of `radius` and `hardness` (0 to 1), for apps without a brush
+    /// engine and for stories: solid to `radius * hardness`, then a smoothstep from 1 down to 0 at `radius`.
+    pub fn from_hardness(radius: f64, hardness: f64) -> TipFalloff {
+        if !(radius.is_finite() && radius > 0.0) {
+            return TipFalloff::sampled(f64::NAN, f64::NAN, |_| 0.0);
+        }
+        let hardness = if hardness.is_finite() { hardness.clamp(0.0, 1.0) } else { 1.0 };
+        let core = radius * hardness;
+        TipFalloff::sampled(core, radius, |d| {
+            let t = ((d - core) / (radius - core)).clamp(0.0, 1.0);
+            (1.0 - t * t * (3.0 - 2.0 * t)) as f32
+        })
     }
 
     /// The core radius (document units).
@@ -124,7 +138,7 @@ pub struct FalloffPreview<'a> {
 impl<'a> FalloffPreview<'a> {
     /// The preview of `falloff` centred at `centre` (document units), with a circle of `ring` radius in document
     /// units; no circle for a radius of 0.
-    pub(in crate) fn new(falloff: &'a TipFalloff, centre: Point, ring: f64) -> Self {
+    pub fn new(falloff: &'a TipFalloff, centre: Point, ring: f64) -> Self {
         FalloffPreview { common: Common::new(), falloff, centre, ring, tint: None }
     }
 }

@@ -25,9 +25,7 @@ use crate::model::{MenuBar, MenuRole};
 use crate::palette::entries_of;
 
 /// Whether a menu of the bar is open; the app's single-key shortcuts wait while it is true.
-pub(in crate) use craft_ui::menu::bar::is_focused; /*G19*/
-/// Whether a menu of the bar is open; the app's single-key shortcuts wait while it is true.
-pub(in crate) use craft_ui::menu::bar::is_open; /*G19*/
+pub use craft_ui::menu::bar::{is_focused, is_open};
 
 craft_ui::words! {
     /// The words of the in-window bar that the menu family does not hold.
@@ -61,10 +59,10 @@ impl craft_ui::runtime::Shift for MenuBarOutput {
 /// What the bar did in a frame, from [`MenuBarUi::show`].
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct MenuBarOutput {
+pub struct MenuBarOutput {
     /// The menu titles alone, without the room the bar leaves after them
     /// ([`craft_ui::menu::MenuBarOutput::titles`]).
-    pub(in crate) titles: Rect,
+    pub titles: Rect,
 }
 
 /// The bar for one frame: `MenuBarUi::new(&bar).show(ui)`. Draw it at the top of the window, inside a `Stack` (a top
@@ -74,7 +72,7 @@ pub(in crate) struct MenuBarOutput {
 /// The bar is a memoized view: while its model, options, place and environment are those of its last run and nothing
 /// reaches it (pointer, focus, keys, an open menu), it adds that run again in place of running.
 #[derive(craft_ui::contract::Pattern)]
-pub(in crate) struct MenuBarUi<'a> {
+pub struct MenuBarUi<'a> {
     bar: &'a Tracked<MenuBar>,
     /// The platform set with [`target`](Self::target); the shell's when none is.
     target: Option<Target>,
@@ -100,7 +98,7 @@ struct BarProps<'a> {
 
 impl<'a> MenuBarUi<'a> {
     /// The bar for `bar`, already laid out ([`crate::layout`]), on the shell's platform ([`Target::of_shell`]).
-    pub(in crate) fn new(bar: &'a Tracked<MenuBar>) -> MenuBarUi<'a> {
+    pub fn new(bar: &'a Tracked<MenuBar>) -> MenuBarUi<'a> {
         MenuBarUi { bar, target: None, preferred: &[], keyboard: None, help_search: false, icons: true, compact: false }
     }
 }
@@ -109,15 +107,30 @@ impl<'a> MenuBarUi<'a> {
     /// The platform the bar is on, for the shortcut column ([`craft_keymap::Chord::display`]): ⌘ glyphs on
     /// [`Target::Mac`] and in a browser on a Mac, Ctrl names everywhere else. On [`Target::Mac`] the native bar
     /// has the keys, and this one takes none unless [`keyboard`](Self::keyboard) says so.
-    pub(in crate) fn target(mut self, target: Target) -> MenuBarUi<'a> {
+    pub fn target(mut self, target: Target) -> MenuBarUi<'a> {
         self.target = Some(target);
         self
     }
 
     /// Whether the bar takes F10, Alt and Alt with a letter. By default it does, except on [`Target::Mac`]. The
     /// app turns it off while a modal dialog or the shortcut recorder has the keys.
-    pub(in crate) fn keyboard(mut self, on: bool) -> MenuBarUi<'a> {
+    pub fn keyboard(mut self, on: bool) -> MenuBarUi<'a> {
         self.keyboard = Some(on);
+        self
+    }
+
+    /// Preferred mnemonics, each for a menu or submenu by its title as shown or for an item by its command id:
+    /// the row takes that letter when its label has it and no row before it in its menu took it. Every other row
+    /// takes the first unused letter of its label, word starts first.
+    pub fn mnemonics(mut self, preferred: &'a [(&'a str, char)]) -> MenuBarUi<'a> {
+        self.preferred = preferred;
+        self
+    }
+
+    /// Start the [`MenuRole::Help`] menu with a search field over every command of the bar
+    /// ([`MenuBar::help_entries`]). A bar with no Help menu has no field.
+    pub fn help_search(mut self, on: bool) -> MenuBarUi<'a> {
+        self.help_search = on;
         self
     }
 
@@ -129,7 +142,7 @@ impl<'a> MenuBarUi<'a> {
     }
 
     /// Whether the rows are a line of text tall instead of a control's height (off by default): a dense classic menu.
-    pub(in crate) fn compact(mut self, on: bool) -> MenuBarUi<'a> {
+    pub fn compact(mut self, on: bool) -> MenuBarUi<'a> {
         self.compact = on;
         self
     }

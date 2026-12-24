@@ -2,11 +2,11 @@
 //! arena, so a press on a guide stays with the guides and one elsewhere reaches the tool.
 
 mod place;
-pub(in crate) mod reading;
+pub mod reading;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub(in crate) use reading::GuideReading;
+pub use reading::GuideReading;
 
 use super::words::CanvasControlWords;
 use crate::canvas::{
@@ -40,7 +40,7 @@ pub(super) const GUIDE: PartKey = PartKey::new("guide");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasGuides")]
 #[non_exhaustive]
-pub(in crate) enum GuideCommands {
+pub enum GuideCommands {
     /// Open the dialog that places a guide by its numbers.
     #[command(label = "New Guide…")]
     New,
@@ -179,7 +179,7 @@ impl<'a> Guides<'a> {
     /// The guides named `label` over `guides`, in document units, on the canvas `canvas` (the id of the `Canvas` whose
     /// body shows them): they take their id from it, so
     /// [`running`](reading::running) finds their drag by the canvas.
-    pub(in crate) fn new(label: impl Into<Label>, canvas: egui::Id, guides: Bind<'a, Vec<Guide>>) -> Self {
+    pub fn new(label: impl Into<Label>, canvas: egui::Id, guides: Bind<'a, Vec<Guide>>) -> Self {
         Guides {
             common: Common::new(),
             guides,
@@ -402,18 +402,18 @@ impl<'a> Guides<'a> {
 /// What the guides report: the edit of the vector and what the guides ask the app to do.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct GuidesOutput {
+pub struct GuidesOutput {
     /// The edit of the guide vector: a drag is one `Begin` to `Commit`; a nudge or a delete is a `Set`.
-    pub(in crate) edit: EditResponse<Vec<Guide>>,
+    pub edit: EditResponse<Vec<Guide>>,
     /// The selection the guides ask for: `Some(None)` deselects.
-    pub(in crate) select: Option<Option<GuideKey>>,
+    pub select: Option<Option<GuideKey>>,
     /// A guide released where it was pressed: its key, the modifiers held (Alt-click turns a guide) and the document
     /// point.
-    pub(in crate) clicked: Option<(GuideKey, Mods, Point)>,
+    pub clicked: Option<(GuideKey, Mods, Point)>,
     /// A guide pressed twice, for the guide dialog.
-    pub(in crate) double_clicked: Option<GuideKey>,
+    pub double_clicked: Option<GuideKey>,
     /// A guide clicked with the secondary button, for the app's guide menu, and where it was asked for the menu.
-    pub(in crate) context: Option<(GuideKey, Pos2)>,
+    pub context: Option<(GuideKey, Pos2)>,
 }
 
 impl Outcome for GuidesOutput {

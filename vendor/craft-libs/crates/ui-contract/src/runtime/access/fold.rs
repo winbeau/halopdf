@@ -15,9 +15,9 @@ struct Owner(Id);
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Folded {
     /// The inner component: the owner's node stands for its focus stop.
-    pub(in crate) inner: Id,
+    pub inner: Id,
     /// The inner component's value text.
-    pub(in crate) value: Option<String>,
+    pub value: Option<String>,
 }
 
 fn owner_slot(inner: Id) -> Id {

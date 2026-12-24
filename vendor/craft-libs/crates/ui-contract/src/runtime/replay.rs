@@ -216,7 +216,7 @@ impl Held {
 }
 
 /// What one real run of a region added to its pass.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) struct Record {
+pub(crate) struct Record {
     pub(crate) focus: Transcript,
     pub(crate) journal: Vec<Entry>,
     egui: egui::PassRecords,
@@ -248,7 +248,7 @@ pub(crate) fn recording(ctx: &Context) -> bool {
 
 /// Opens a record around the real run of a region, which `close` ends. A run inside an open label scope cannot be
 /// replayed: the scope's patches reach nodes the record would not hold.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn open(ctx: &Context) {
+pub(crate) fn open(ctx: &Context) {
     push(ctx, Open::empty(ctx));
 }
 

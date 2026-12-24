@@ -24,13 +24,12 @@ mod style;
 mod text;
 mod variants;
 
-pub(in crate) use body::title_case;
-pub(in crate) use drive::values_case;
-pub(in crate) use purity::measure_pure_case;
-pub(in crate) use size::reflowed; /*G112*/
-pub(in crate) use size::text_size_case; /*G112*/
-pub(in crate) use states::required_states;
-pub(in crate) use variants::rtl_case;
+pub use body::title_case;
+pub use drive::values_case;
+pub use purity::measure_pure_case;
+pub use size::{reflowed, text_size_case};
+pub use states::required_states;
+pub use variants::rtl_case;
 
 use super::Registry;
 use super::fixture::Fixture;
@@ -199,7 +198,7 @@ fn run_group(probe: Probe, group: &'static Group, check_exemptions: bool, home: 
 /// The trials of one package: a trial per registered type and group of cases, `suite::<type>::<group>`; the same for
 /// each type another linked package registers and this package has stories of, over those stories and without the
 /// cases about the type as a whole (`Subject::home`); and one per story naming a type that is not linked.
-pub(in crate) fn trials(package: &'static str, registry: &Registry) -> Vec<Trial> {
+pub fn trials(package: &'static str, registry: &Registry) -> Vec<Trial> {
     let library = package.replace('-', "_");
     let own: Vec<_> = registry.stories().iter().filter(|entry| entry.crate_name == package && entry.crate_target == library).collect();
     let own_registrations = registry.registrations().iter().filter(|entry| entry.crate_name() == package && entry.crate_target() == library);

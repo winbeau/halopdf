@@ -1,11 +1,13 @@
 //! `Draw`: what a component paints content with. It takes only `StyleColor` or `DataColor`.
 
-use super::content::DocText;
+use super::content::{DocRun, DocText, FaceRun};
 use super::record::PaintRecord;
 use super::rule::{RectSide, RuleKind};
 use super::surface::Surface;
 use super::text::{TextEnv, TextLayout, TextRun};
+use crate::fonts::document::DocumentFaces;
 use crate::fonts::stack_facts;
+use crate::fonts::{FaceBytes, FaceState, FontRef};
 use crate::style::{Corners, DataColor, Ink, StyleColor, SurfaceKind, SurfaceStyle, TypeRole, UiTokens, ink_color, rule_look, surface_style};
 use craft_i18n::Direction;
 use craft_theme::Srgba;
@@ -65,7 +67,7 @@ impl PaintShape {
 /// Where a stroke lies against the edge of a closed shape (`Rect`, `Circle`, `Polygon`); an open `Path` always strokes
 /// on its centre line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) enum StrokePlace {
+pub enum StrokePlace {
     /// Wholly inside the edge, so the shape keeps its outer size.
     Inside,
     /// Centred on the edge.
@@ -136,7 +138,7 @@ impl From<StrokeWidth> for DataStrokeWidth {
 impl DataStrokeWidth {
     /// The width with a document width multiplied by `scale` (a view's zoom); a theme width stays as the theme names
     /// it.
-    pub(in crate) fn scaled(self, scale: f32) -> Self {
+    pub fn scaled(self, scale: f32) -> Self {
         match self {
             DataStrokeWidth::Data(DataWidth(points)) => DataStrokeWidth::Data(DataWidth(points * scale)),
             named @ DataStrokeWidth::Named(_) => named,
@@ -177,11 +179,11 @@ impl From<DataColor> for StrokeColor {
 #[non_exhaustive]
 pub struct Dashes {
     /// The length of one dash.
-    pub(in crate) dash: f32,
+    pub dash: f32,
     /// The length of the gap after a dash.
-    pub(in crate) gap: f32,
+    pub gap: f32,
     /// How far along the pattern the path starts (animates marching ants).
-    pub(in crate) phase: f32,
+    pub phase: f32,
 }
 
 impl Dashes {
@@ -206,9 +208,9 @@ impl Dashes {
 #[derive(Clone, Copy)]
 #[doc(hidden)]
 pub struct DrawEnv<'a> {
-    pub(in crate) tokens: &'a UiTokens,
-    pub(in crate) direction: Direction,
-    pub(in crate) ink: Ink,
+    pub tokens: &'a UiTokens,
+    pub direction: Direction,
+    pub ink: Ink,
 }
 
 /// How a `Draw` paints colours from data.
@@ -357,7 +359,7 @@ impl<'a> Draw<'a> {
 
     /// The baseline of a control's line of `role` whose centre line lies at `centre`: every text in the line sits on
     /// it, whatever its face or size (`text::line_baseline`).
-    pub(in crate) fn line_baseline(&self, centre: f32, role: TypeRole) -> f32 {
+    pub fn line_baseline(&self, centre: f32, role: TypeRole) -> f32 {
         super::text::line_baseline(self.painter.ctx(), &self.text_env(), role, centre)
     }
 
@@ -376,6 +378,28 @@ impl<'a> Draw<'a> {
             self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(Pos2::new(x, rect.top()), &layout));
         } else {
             self.galley(Pos2::new(x, rect.top()), &layout);
+        }
+        layout
+    }
+
+    /// Paints `run` in its document face with the start of its first baseline at `start`, and returns its layout, whose
+    /// top lies at `start.y - layout.first_baseline` ([`FaceRun`] says how the face, its fallback and the size are
+    /// chosen). `load` gives the face's bytes and index, which the caller holds, the first time `run.key` is drawn while
+    /// the face is kept; a `None` leaves the run in the interface face. The paragraph is left to right. A disabled
+    /// component's run paints at `Opacity::DISABLED`, as `doc` does.
+    pub fn face_run(&self, start: Pos2, run: &FaceRun<'_>, load: impl FnOnce() -> Option<FaceBytes>) -> TextLayout {
+        let ctx = self.painter.ctx();
+        let font = match DocumentFaces::over_interface(ctx, run.key, load) {
+            FaceState::Ready(font) => font,
+            _ => FontRef::proportional(),
+        };
+        let runs = [DocRun::new(run.text, font, run.drawn_size(ctx), run.color)];
+        let layout = DocText::new(&runs).layout(ctx, self.env.tokens, Direction::Ltr);
+        let at = Pos2::new(start.x, start.y - layout.first_baseline);
+        if self.data == DataMode::Dimmed {
+            self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(at, &layout));
+        } else {
+            self.galley(at, &layout);
         }
         layout
     }
@@ -464,7 +488,7 @@ impl<'a> Draw<'a> {
 
     /// Paints `icon` as `icon` does, in the data colour `color` in place of the icon's own colour or ink: an icon drawn in
     /// document content. The colour paints as `data_fill` paints one (dimmed or inactive with the component).
-    pub(in crate) fn data_icon(&self, rect: Rect, icon: &super::IconSpec<'_>, color: DataColor) {
+    pub fn data_icon(&self, rect: Rect, icon: &super::IconSpec<'_>, color: DataColor) {
         self.icon(rect, &icon.clone().data_color(DataColor::new(self.data_color(color))));
     }
 
@@ -480,8 +504,13 @@ impl<'a> Draw<'a> {
         self.galley(square.center() - layout.size() / 2.0, &layout);
     }
 
+    /// Paints the auto-scroll mark of `look` at `anchor`.
+    pub fn auto_scroll_mark(&self, look: &crate::style::AutoScrollMarkLook, anchor: Pos2) {
+        self.painter.extend(super::AutoScrollMark::shapes(look, anchor));
+    }
+
     /// Paints the reset mark of `look` centred on `center`: the dot while the value `differs`, else the ring.
-    pub(in crate) fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
+    pub fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
         self.painter.extend(super::ResetMark::shapes(look, center, differs));
     }
 
@@ -532,9 +561,14 @@ impl<'a> Draw<'a> {
         self.painter.extend(super::rule::Rule::shapes(look, from, to, self.painter.pixels_per_point()));
     }
 
+    /// Paints the line `look` from `from` to `to` as dots `gap` points apart (`Rule::dotted`): a dotted line.
+    pub fn dotted_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32) {
+        self.painter.extend(super::rule::Rule::dotted(look, from, to, gap, self.painter.pixels_per_point()));
+    }
+
     /// Paints the line `look` from `from` to `to` as ticks `across` points long, `gap` points apart (`Rule::ticks`):
     /// a grip's row of marks.
-    pub(in crate) fn ticked_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32) {
+    pub fn ticked_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32) {
         self.painter.extend(super::rule::Rule::ticks(look, from, to, gap, across, self.painter.pixels_per_point()));
     }
 
@@ -592,7 +626,7 @@ impl<'a> Draw<'a> {
 
     /// Strokes `shape` as [`stroke`](Self::stroke) does, with the stroke `place`d against the shape's edge: an outline
     /// around a selected item that must not cover it strokes `Outside`.
-    pub(in crate) fn stroke_placed(&self, shape: &PaintShape, place: StrokePlace, width: impl Into<DataStrokeWidth>, color: impl Into<StrokeColor>) {
+    pub fn stroke_placed(&self, shape: &PaintShape, place: StrokePlace, width: impl Into<DataStrokeWidth>, color: impl Into<StrokeColor>) {
         self.paint_placed(shape, None, Some(self.line(width.into(), color.into())), place);
     }
 
@@ -622,28 +656,28 @@ impl<'a> Draw<'a> {
     /// Paints the part `uv` of `texture` (from `TextureCache` or a `TextureStore`) into `rect`, untinted. The picture
     /// is data: a disabled component paints it at `Opacity::DISABLED`, and a `Draw` for an inactive part fills `rect`
     /// with the theme's disabled fill instead, as `data_fill` does.
-    pub(in crate) fn texture(&self, rect: Rect, texture: TextureId, uv: Rect) {
+    pub fn texture(&self, rect: Rect, texture: TextureId, uv: Rect) {
         data_picture(self.painter, self.env.tokens, self.data, texture, rect, uv, CornerRadius::ZERO);
     }
 
     /// Paints `uv` of `texture` onto the clockwise quad `corners` (from `uv`'s top left), untinted, as data: a
     /// disabled component paints it at `Opacity::DISABLED`, and for an inactive part the quad is filled with the
     /// theme's disabled fill. A quad has square corners.
-    pub(in crate) fn texture_quad(&self, corners: [Pos2; 4], texture: TextureId, uv: Rect) {
+    pub fn texture_quad(&self, corners: [Pos2; 4], texture: TextureId, uv: Rect) {
         data_quad(self.painter, self.env.tokens, self.data, texture, corners, uv);
     }
 
     /// The texture for `key` from the `TextureCache` of the context this painter paints in, for [`texture`](Self::texture):
     /// `image()` is built on the first request only (see `TextureCache::texture`). A painter with no `egui::Context`
     /// of its own, such as a canvas tool's paint call, loads its pictures through here.
-    pub(in crate) fn cached_texture<K: std::hash::Hash + 'static>(&self, key: K, image: impl FnOnce() -> egui::ColorImage) -> TextureId {
+    pub fn cached_texture<K: std::hash::Hash + 'static>(&self, key: K, image: impl FnOnce() -> egui::ColorImage) -> TextureId {
         super::TextureCache::texture(self.painter.ctx(), key, image)
     }
 
     /// Paints `checker` over `rect` with corners `radius`, a light cell at the rect's top left. It shows through data,
     /// so it paints as the data over it: at `Opacity::DISABLED` for a disabled component, and for an inactive part as
     /// the theme's disabled fill, as `data_fill` does.
-    pub(in crate) fn checker(&self, checker: &super::Checker, rect: Rect, radius: CornerRadius) {
+    pub fn checker(&self, checker: &super::Checker, rect: Rect, radius: CornerRadius) {
         data_checker(self.painter, self.env.tokens, self.data, checker, rect, radius);
     }
 
@@ -730,7 +764,7 @@ impl<'a> Draw<'a> {
 
     /// Runs `paint` with a `Draw` whose painting is cut to `rect` (inside the clip already in force): scrolled content
     /// under a frozen band, a bracket cut at a lane's edge.
-    pub(in crate) fn clipped(&self, rect: Rect, paint: impl FnOnce(&Draw<'_>)) {
+    pub fn clipped(&self, rect: Rect, paint: impl FnOnce(&Draw<'_>)) {
         let painter = self.painter.with_clip_rect(rect);
         paint(&Draw { painter: &painter, record: self.record, env: self.env, data: self.data, text_direction: self.text_direction });
     }
@@ -739,7 +773,7 @@ impl<'a> Draw<'a> {
     /// they would be (1 paints as `self` does, 0 paints nothing). Fades stack: a faded `Draw` faded again multiplies
     /// the shares. The share is the app's runtime value, such as an animation's progress; a value outside 0 to 1 is
     /// clamped and a non-finite one leaves the opacity as it was.
-    pub(in crate) fn faded(&self, share: f32, paint: impl FnOnce(&Draw<'_>)) {
+    pub fn faded(&self, share: f32, paint: impl FnOnce(&Draw<'_>)) {
         let painter = faded_painter(self.painter, share);
         paint(&Draw { painter: &painter, record: self.record, env: self.env, data: self.data, text_direction: self.text_direction });
     }

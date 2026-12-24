@@ -28,7 +28,7 @@ pub struct ThemeScope {
 
 impl ThemeScope {
     /// A scope that changes nothing: every value is inherited.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
@@ -39,19 +39,19 @@ impl ThemeScope {
     }
 
     /// Resolves in `mode`: a plot that is dark in every theme, a preview of the other mode.
-    pub(in crate) fn mode(mut self, mode: Mode) -> Self {
+    pub fn mode(mut self, mode: Mode) -> Self {
         self.mode = Some(mode);
         self
     }
 
     /// Resolves under `contrast`.
-    pub(in crate) fn contrast(mut self, contrast: Contrast) -> Self {
+    pub fn contrast(mut self, contrast: Contrast) -> Self {
         self.contrast = Some(contrast);
         self
     }
 
     /// Resolves at the density preset `density`.
-    pub(in crate) fn density(mut self, density: Size) -> Self {
+    pub fn density(mut self, density: Size) -> Self {
         self.density = Some(density);
         self
     }
@@ -98,7 +98,7 @@ impl std::fmt::Debug for ThemeScope {
 /// How the wheel takers of a scope take the wheel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum WheelScope {
+pub enum WheelScope {
     /// A value control takes the wheel only while focused or armed; every other taker whenever the pointer is over it.
     #[default]
     Plain,
@@ -116,31 +116,31 @@ pub struct Overrides {
     /// The ambient control size.
     pub size: Option<ControlSize>,
     /// Only `false` has an effect.
-    pub(in crate) enabled: Option<bool>,
+    pub enabled: Option<bool>,
     /// Only `true` has an effect.
     pub read_only: Option<bool>,
     /// Has no effect inside a `WheelScope::Gated` scope.
-    pub(in crate) wheel: Option<WheelScope>,
+    pub wheel: Option<WheelScope>,
     /// Can only lower the mode.
     pub motion: Option<MotionMode>,
     /// Also the child `Ui`'s direction and layout.
-    pub(in crate) direction: Option<Direction>,
+    pub direction: Option<Direction>,
     /// The flow direction alone (layout order, arrow keys and roving, and the child `Ui`'s layout): the paragraph
     /// direction of text stays the inherited one. A strip mirrored to follow something physical (the macOS traffic
     /// lights at the right end) keeps its labels reading as the interface does. Wins over `direction`'s flow.
     pub flow: Option<Direction>,
     /// The words of the scope and everything inside it.
-    pub(in crate) words: Option<WordsOverride>,
+    pub words: Option<WordsOverride>,
     /// App values set for the scope.
     pub values: AppValues,
     /// The child `Ui`'s id salt, as `ui.push_id` gives it: the ids of what it shows derive from it.
-    pub(in crate) id_salt: Option<egui::Id>,
+    pub id_salt: Option<egui::Id>,
 }
 
 /// How a scope changes the built-in text: the only override path for words.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) enum WordsOverride {
+pub enum WordsOverride {
     /// These words stand in for the inherited ones.
     Replace(Arc<Words>),
     /// These rows win over the inherited words; every other word reads as before.

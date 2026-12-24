@@ -11,7 +11,7 @@ use craft_keymap::{KeyInput, Mods};
 use egui::{Context, Event, Id, ImeEvent, Key, MouseWheelSource, MouseWheelUnit, Pos2, TouchPhase, Vec2, ViewportId};
 use std::sync::Arc;
 
-pub(in crate) use egui::RawInput;
+pub use egui::RawInput;
 
 /// An input event with the input time it arrived at: `None` for an event of the running frame's own input, which
 /// arrived at the frame's time (the begin hook reads it, `HeldInput::stamp`); an event an earlier frame held keeps the
@@ -60,6 +60,11 @@ impl HeldInput {
         }
     }
 
+    /// Whether events wait for the next frame.
+    #[cfg(feature = "testing")]
+    pub(crate) fn holds(&self) -> bool {
+        !self.events.is_empty()
+    }
 }
 
 /// H0: this pass carries at most one pointer press, as its last pointer event. Events after the first press
@@ -251,42 +256,42 @@ impl Action {
 /// What the running pass's pointer input says, converted once.
 pub(crate) struct PointerRead {
     /// The primary, middle and secondary button events in arrival order. `clicks` of each press is 1: the caller counts.
-    pub(in crate) events: Vec<PointerEvent>,
+    pub events: Vec<PointerEvent>,
     /// The latest pointer position when the pass began, `None` when the pointer is not in the window.
-    pub(in crate) pos: Option<Pos2>,
+    pub pos: Option<Pos2>,
     /// Where the pointer hovers: `None` while it is gone.
-    pub(in crate) hover: Option<Pos2>,
+    pub hover: Option<Pos2>,
     /// The pointer movement of the pass.
-    pub(in crate) delta: Vec2,
+    pub delta: Vec2,
     /// Whether the primary button is down.
-    pub(in crate) primary_down: bool,
+    pub primary_down: bool,
     /// Every button held.
-    pub(in crate) buttons: Buttons,
+    pub buttons: Buttons,
     /// The button that went up last in the pass, any button.
-    pub(in crate) release: Option<PointerButton>,
+    pub release: Option<PointerButton>,
     /// The last press of a button other than the primary one: the button and where it went down.
-    pub(in crate) other_press: Option<(PointerButton, Pos2)>,
+    pub other_press: Option<(PointerButton, Pos2)>,
     /// Whether the primary button went down in this pass.
-    pub(in crate) primary_pressed: bool,
+    pub primary_pressed: bool,
     /// The modifiers held.
-    pub(in crate) mods: Mods,
+    pub mods: Mods,
     /// Modifiers carried by this pass's press, if any.
-    pub(in crate) press_mods: Option<Mods>,
+    pub press_mods: Option<Mods>,
     /// The pass's time in seconds.
-    pub(in crate) time: f64,
-    pub(in crate) kind: PointerKind,
-    pub(in crate) sample: Option<PointerSample>,
+    pub time: f64,
+    pub kind: PointerKind,
+    pub sample: Option<PointerSample>,
     /// The window lost focus in this pass.
-    pub(in crate) focus_lost: bool,
+    pub focus_lost: bool,
     /// Whether the real pointer moved or entered in this pass.
-    pub(in crate) stirred: bool,
+    pub stirred: bool,
     /// The zoom factor of the pass's own events: `Event::Zoom` and wheel deltas under egui's zoom modifier. The
     /// fingers' factor is `multi_touch`'s alone.
-    pub(in crate) zoom: f32,
+    pub zoom: f32,
     /// The pass's summed `Event::Rotate` radians.
-    pub(in crate) rotation: f32,
+    pub rotation: f32,
     /// The two-finger gesture: translation, zoom, rotation and centre.
-    pub(in crate) multi_touch: Option<(Vec2, f32, f32, Pos2)>,
+    pub multi_touch: Option<(Vec2, f32, f32, Pos2)>,
 }
 
 const ALL_BUTTONS: [egui::PointerButton; 5] = [
@@ -609,7 +614,7 @@ pub(crate) fn take_separator(ctx: &Context, commit_on: &[char]) -> bool {
 }
 
 /// The most characters one text, paste or IME event carries into a component.
-pub(in crate) const INPUT_TEXT_LIMIT: usize = 1 << 20;
+pub const INPUT_TEXT_LIMIT: usize = 1 << 20;
 
 /// Cuts every `Event::Text`, `Event::Paste`, IME commit and preedit at `INPUT_TEXT_LIMIT` characters, at a character
 /// boundary, before any component sees it; a preedit range past the cut is dropped.

@@ -117,7 +117,7 @@ impl<P> Node<P> {
 
 impl<P> StackEntry<P> {
     /// An open accordion section for `panel` with no preferred height.
-    pub(in crate) fn new(panel: P) -> Self {
+    pub fn new(panel: P) -> Self {
         Self { panel, open: true, height: None }
     }
 
@@ -131,17 +131,17 @@ impl<P> Floating<P> {
     /// The window `id` holding `column`. Ids are unique within a layout; a window added to a live layout takes its id
     /// from [`Layout::fresh_window_id`](super::Layout::fresh_window_id). The same id is the same window, and the same
     /// OS window, on every frame.
-    pub(in crate) fn new(id: u64, column: Column<P>, rect: Rect) -> Self {
+    pub fn new(id: u64, column: Column<P>, rect: Rect) -> Self {
         Self { id, column, rect, native: None, edge: None }
     }
 
     /// The window `id` with one group.
-    pub(in crate) fn single(id: u64, panels: Vec<P>, active: usize, rect: Rect) -> Self {
+    pub fn single(id: u64, panels: Vec<P>, active: usize, rect: Rect) -> Self {
         Self::new(id, Column::new(vec![Group::new(panels, active)]), rect)
     }
 
     /// The window with `id` in place of its own. Ids must be unique within a layout.
-    pub(in crate) fn with_id(mut self, id: u64) -> Self {
+    pub fn with_id(mut self, id: u64) -> Self {
         self.id = id;
         self
     }
@@ -152,7 +152,7 @@ impl<P> Floating<P> {
     }
 
     /// The window `id` of `groups`, stacked top to bottom, expanded. `None` without groups.
-    pub(in crate) fn stack(id: u64, groups: Vec<Group<P>>, rect: Rect) -> Option<Self> {
+    pub fn stack(id: u64, groups: Vec<Group<P>>, rect: Rect) -> Option<Self> {
         (!groups.is_empty()).then(|| Self::new(id, Column::new(groups), rect))
     }
 

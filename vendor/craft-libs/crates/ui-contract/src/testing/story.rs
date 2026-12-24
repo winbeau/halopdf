@@ -3,7 +3,7 @@
 use super::Fixture;
 use crate::contract::{CollectionEvent, Inner, Outcome, TooltipSpec};
 use crate::runtime::commands::{CommandRef, CommandStates};
-use craft_behavior::{EditEvent, EditEvents, PartKey, PartRef, Value};
+use craft_behavior::{EditEvent, EditEvents, Mixed, PartKey, PartRef, Value};
 use craft_tracked::{Revision, Tracked};
 use egui::{Id, Response, Ui, Vec2};
 use std::any::{Any, TypeId};
@@ -13,7 +13,7 @@ use std::ops::{Range, RangeInclusive};
 /// A state a registered type must show in some story.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(in crate) enum Required {
+pub enum Required {
     /// The ordinary look.
     Default,
     /// A value that differs across a selection.
@@ -35,7 +35,7 @@ pub(in crate) enum Required {
 /// How the runner changes the value a story shows.
 #[non_exhaustive]
 #[derive(Clone, Copy)]
-pub(in crate) enum Drive {
+pub enum Drive {
     /// Chosen from the type's facts.
     Auto,
     /// Primary click, Enter, Space and AccessKit `Click`, each in its own run.
@@ -63,17 +63,17 @@ pub(in crate) enum Drive {
 /// The part a [`Drive::Drag`] or [`Drive::DragChild`] presses and the way the drag moves it.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct Grip {
+pub struct Grip {
     /// The pressed part.
-    pub(in crate) part: PartRef,
+    pub part: PartRef,
     /// The drag's direction, in units of the travel (twice the slop): `vec2(1.0, 0.0)` moves the travel along x,
     /// `vec2(1.0, 1.0)` the travel along each axis.
-    pub(in crate) toward: Vec2,
+    pub toward: Vec2,
 }
 
 impl Grip {
     /// The part `key`, a part that occurs once, dragged along x.
-    pub(in crate) const fn new(key: PartKey) -> Self {
+    pub const fn new(key: PartKey) -> Self {
         Grip::part(PartRef { key, index: None })
     }
 
@@ -83,7 +83,7 @@ impl Grip {
     }
 
     /// The grip dragged along `toward`.
-    pub(in crate) const fn toward(mut self, toward: Vec2) -> Self {
+    pub const fn toward(mut self, toward: Vec2) -> Self {
         self.toward = toward;
         self
     }
@@ -92,42 +92,42 @@ impl Grip {
 /// A named way to show one registered type.
 #[non_exhaustive]
 #[derive(Clone, Copy)]
-pub(in crate) struct Story {
+pub struct Story {
     /// The story's name.
-    pub(in crate) name: &'static str,
+    pub name: &'static str,
     /// The required states it shows.
-    pub(in crate) covers: &'static [Required],
+    pub covers: &'static [Required],
     /// Shows the type.
-    pub(in crate) show: fn(&mut Ui, &mut StoryData) -> StoryOutput,
+    pub show: fn(&mut Ui, &mut StoryData) -> StoryOutput,
     /// How the runner changes the shown value.
-    pub(in crate) drive: Drive,
+    pub drive: Drive,
     /// The reason a disabled control shows (`disabled_text` of its tooltip), when the story gives its control one.
-    pub(in crate) disabled_text: Option<&'static str>,
+    pub disabled_text: Option<&'static str>,
     /// Sets this story's app-scope command states; runners apply the shown stories' functions in order to one
     /// `CommandStates` before the first frame and hold it as the app's.
-    pub(in crate) commands: Option<fn(&mut CommandStates)>,
+    pub commands: Option<fn(&mut CommandStates)>,
     /// The caption a viewer shows over the story; `None` for the title made of its name (`contract::story_title`).
-    pub(in crate) title: Option<&'static str>,
+    pub title: Option<&'static str>,
     /// The group a viewer shows the story in, with the other stories of the type that name it, as the cases of one
     /// old gallery story; `None` for a story that is its own group, under its caption.
-    pub(in crate) group: Option<&'static str>,
+    pub group: Option<&'static str>,
 }
 
 impl Story {
     /// A story that shows with `show`.
-    pub(in crate) const fn new(name: &'static str, show: fn(&mut Ui, &mut StoryData) -> StoryOutput) -> Self {
+    pub const fn new(name: &'static str, show: fn(&mut Ui, &mut StoryData) -> StoryOutput) -> Self {
         Story { name, covers: &[], show, drive: Drive::Auto, disabled_text: None, commands: None, title: None, group: None }
     }
 
     /// Sets the function that sets the story's app-scope command states.
-    pub(in crate) const fn commands(mut self, add: fn(&mut CommandStates)) -> Self {
+    pub const fn commands(mut self, add: fn(&mut CommandStates)) -> Self {
         self.commands = Some(add);
         self
     }
 
     /// The command states of `stories` shown together: each story's command function applied in order to empty
     /// states, so a later story's state for a command replaces an earlier one's. Runners call this before the first frame.
-    pub(in crate) fn command_states<'a>(stories: impl IntoIterator<Item = &'a Story>) -> CommandStates {
+    pub fn command_states<'a>(stories: impl IntoIterator<Item = &'a Story>) -> CommandStates {
         let mut states = CommandStates::new();
         for add in stories.into_iter().filter_map(|story| story.commands) {
             add(&mut states);
@@ -142,7 +142,7 @@ impl Story {
     }
 
     /// The group a viewer shows the story in.
-    pub(in crate) const fn group(mut self, group: &'static str) -> Self {
+    pub const fn group(mut self, group: &'static str) -> Self {
         self.group = Some(group);
         self
     }
@@ -169,13 +169,13 @@ impl Story {
 
     /// The reason the story's control shows while disabled. The story gives its tooltip this text through
     /// [`StoryData::tooltip`], and the `disabled` case then checks that the control stays a Tab stop and shows it.
-    pub(in crate) const fn disabled_text(mut self, text: &'static str) -> Self {
+    pub const fn disabled_text(mut self, text: &'static str) -> Self {
         self.disabled_text = Some(text);
         self
     }
 
     /// The drive the story names.
-    pub(in crate) const fn drive(mut self, drive: Drive) -> Self {
+    pub const fn drive(mut self, drive: Drive) -> Self {
         self.drive = drive;
         self
     }
@@ -185,26 +185,26 @@ impl Story {
 #[doc(hidden)]
 #[derive(Clone, Copy)]
 #[non_exhaustive]
-pub(in crate) struct StoryRegistration {
+pub struct StoryRegistration {
     /// The package that declares the story.
-    pub(in crate) crate_name: &'static str,
+    pub crate_name: &'static str,
     /// The crate target that declares it.
-    pub(in crate) crate_target: &'static str,
+    pub crate_target: &'static str,
     /// The registered name of the type the story shows.
-    pub(in crate) type_name: fn() -> &'static str,
+    pub type_name: fn() -> &'static str,
     /// The registration of the type shown by this story.
-    pub(in crate) registration: fn() -> crate::contract::Registration,
+    pub registration: fn() -> crate::contract::Registration,
     /// The story.
-    pub(in crate) story: Story,
+    pub story: Story,
     /// The source file of the declaration.
-    pub(in crate) file: &'static str,
+    pub file: &'static str,
     /// The line of the declaration in `file`.
-    pub(in crate) line: u32,
+    pub line: u32,
 }
 
 impl StoryRegistration {
     /// The registration `#[story]` writes.
-    pub(in crate) const fn new(
+    pub const fn new(
         crate_name: &'static str,
         crate_target: &'static str,
         type_name: fn() -> &'static str,
@@ -224,12 +224,12 @@ impl StoryRegistration {
 
 /// The values a story shows, by name. Each is a `Value`, so the runner compares them before and after a drive.
 #[derive(Default)]
-pub(in crate) struct StoryData {
+pub struct StoryData {
     #[doc(hidden)]
-    pub(in crate) values: HashMap<(&'static str, TypeId), Box<dyn Shown>>,
+    pub values: HashMap<(&'static str, TypeId), Box<dyn Shown>>,
     /// What a story said about how a value is edited: a range or a list of choices.
     #[doc(hidden)]
-    pub(in crate) how: HashMap<(&'static str, TypeId), Edit>,
+    pub how: HashMap<(&'static str, TypeId), Edit>,
     /// What the story keeps about what happened in it ([`StoryData::note`]).
     notes: HashMap<(&'static str, TypeId), Box<dyn Any>>,
     /// The story's `disabled_text`.
@@ -245,12 +245,12 @@ pub(in crate) struct StoryData {
 
 /// A story value as the Properties editor binds it ([`StoryData::__slot`]).
 #[doc(hidden)]
-pub(in crate) struct Slot<'a> {
-    pub(in crate) value: &'a mut dyn Shown,
-    pub(in crate) how: Option<&'a Edit>,
-    pub(in crate) count: &'a std::cell::Cell<u64>,
-    pub(in crate) source: u64,
-    pub(in crate) offset: usize,
+pub struct Slot<'a> {
+    pub value: &'a mut dyn Shown,
+    pub how: Option<&'a Edit>,
+    pub count: &'a std::cell::Cell<u64>,
+    pub source: u64,
+    pub offset: usize,
 }
 
 impl Slot<'_> {
@@ -265,7 +265,7 @@ impl Slot<'_> {
 /// of the value or of a field of it names that field by source and the field's offset in the value, as `bind_tracked!`
 /// names a field of a `Tracked`. A write through such a binding moves the story's revision.
 #[derive(Clone, Copy)]
-pub(in crate) struct ValueAt<'a> {
+pub struct ValueAt<'a> {
     count: &'a std::cell::Cell<u64>,
     source: u64,
     /// The value's key in the data's source (`slot_offset`): a part of it is keyed by this plus its offset.
@@ -293,6 +293,19 @@ impl<'a> ValueAt<'a> {
         crate::contract::Bind::__tracked(part, self.count, self.source, offset)
     }
 
+    /// Like [`ValueAt::bind`] for a field that may be mixed: an edit makes it concrete.
+    ///
+    /// # Panics
+    ///
+    /// When `part` does not lie inside the value.
+    pub fn bind_mixed<'b, F: Value>(self, part: &'b mut Mixed<F>) -> crate::contract::Bind<'b, F>
+    where
+        Self: 'b,
+    {
+        let offset = self.offset_of(std::ptr::from_ref::<Mixed<F>>(part).addr(), size_of::<Mixed<F>>());
+        crate::contract::Bind::__tracked_mixed(part, self.count, self.source, offset)
+    }
+
     /// The key of the part at address `at`, `size` bytes long: the value's key plus the part's offset in it.
     fn offset_of(self, at: usize, size: usize) -> usize {
         let offset = at.wrapping_sub(self.base);
@@ -312,7 +325,7 @@ pub enum Edit {
 
 /// A story value with its type erased: it copies and compares itself.
 #[doc(hidden)]
-pub(in crate) trait Shown {
+pub trait Shown {
     fn copy(&self) -> Box<dyn Shown>;
     fn assign(&mut self, from: &dyn Shown);
     fn same(&self, other: &dyn Shown) -> bool;
@@ -373,7 +386,7 @@ impl StoryData {
     /// The value named `name` of type `T` when a run has created it; never creates one, so asking does not make a
     /// value the story did not have.
     #[allow(clippy::unreachable, reason = "the slot key holds the type, so the downcast cannot fail")]
-    pub(in crate) fn present<T: Value>(&mut self, name: &'static str) -> Option<&mut T> {
+    pub fn present<T: Value>(&mut self, name: &'static str) -> Option<&mut T> {
         let slot = self.values.get_mut(&(name, TypeId::of::<T>()))?;
         match slot.any_mut().downcast_mut::<T>() {
             Some(value) => Some(value),
@@ -386,7 +399,7 @@ impl StoryData {
     /// the runner's drives and a viewer's Reset compare the values only, so a cancelled drag that the readout reports
     /// leaves the values as they were.
     #[allow(clippy::unreachable, reason = "the slot key holds the type, so the downcast cannot fail")]
-    pub(in crate) fn note<T: Any>(&mut self, name: &'static str, init: T) -> &mut T {
+    pub fn note<T: Any>(&mut self, name: &'static str, init: T) -> &mut T {
         let slot = self.notes.entry((name, TypeId::of::<T>())).or_insert_with(|| Box::new(init));
         match slot.downcast_mut::<T>() {
             Some(note) => note,
@@ -409,10 +422,29 @@ impl StoryData {
         }
     }
 
+    /// Like [`StoryData::bind`] for a value that may be mixed, as a multi-selection field shows it; an edit makes it
+    /// concrete.
+    #[allow(clippy::unreachable, reason = "the slot key holds the type, so the downcast cannot fail")]
+    pub fn bind_mixed<T: Value>(&mut self, name: &'static str, init: Mixed<T>) -> crate::contract::Bind<'_, T> {
+        let StoryData { values, written, .. } = self;
+        let slot = values.entry((name, TypeId::of::<Mixed<T>>())).or_insert_with(|| Box::new(init));
+        let (_, count, source) = written.__split_for_bind();
+        match slot.any_mut().downcast_mut::<Mixed<T>>() {
+            Some(value) => crate::contract::Bind::__tracked_mixed(value, count, source, slot_offset(name, TypeId::of::<Mixed<T>>())),
+            None => unreachable!("a slot's value has the type its key names"),
+        }
+    }
+
+    /// Like [`StoryData::bind`] for a number the Properties editor keeps inside `range`.
+    pub fn bind_ranged<T: Value>(&mut self, name: &'static str, init: T, range: RangeInclusive<f64>) -> crate::contract::Bind<'_, T> {
+        self.how.entry((name, TypeId::of::<T>())).or_insert(Edit::Range(range));
+        self.bind(name, init)
+    }
+
     /// Called by the Properties editor only: the value under `key` with what binds it as [`StoryData::bind`] does (the
     /// write count, the source and the value's place in the data).
     #[doc(hidden)]
-    pub(in crate) fn __slot(&mut self, key: (&'static str, TypeId)) -> Option<Slot<'_>> {
+    pub fn __slot(&mut self, key: (&'static str, TypeId)) -> Option<Slot<'_>> {
         let StoryData { values, how, written, .. } = self;
         let value = values.get_mut(&key)?.as_mut();
         let (_, count, source) = written.__split_for_bind();
@@ -423,7 +455,7 @@ impl StoryData {
     /// picked choice or an edited number). The revision moves, and a view that read the value earlier in the pass
     /// runs again.
     #[doc(hidden)]
-    pub(in crate) fn __wrote(&mut self, ctx: &egui::Context, key: (&'static str, TypeId)) {
+    pub fn __wrote(&mut self, ctx: &egui::Context, key: (&'static str, TypeId)) {
         *self.written = ();
         let size = self.values.get(&key).map_or(0, |value| size_of_val(&**value));
         let read = crate::runtime::reads::BindKey::Tracked(self.written.source(), slot_offset(key.0, key.1), size, key.1);
@@ -434,7 +466,7 @@ impl StoryData {
     /// binding of the value or of a part of it (`at.bind(&mut value.0)`) names that part by this data's source, as
     /// [`StoryData::bind`] does, while the story keeps the value to read and pass on.
     #[allow(clippy::unreachable, reason = "the slot key holds the type, so the downcast cannot fail")]
-    pub(in crate) fn value_at<T: Value>(&mut self, name: &'static str, init: T) -> (&mut T, ValueAt<'_>) {
+    pub fn value_at<T: Value>(&mut self, name: &'static str, init: T) -> (&mut T, ValueAt<'_>) {
         let StoryData { values, written, .. } = self;
         let slot = values.entry((name, TypeId::of::<T>())).or_insert_with(|| Box::new(init));
         let (_, count, source) = written.__split_for_bind();
@@ -447,21 +479,55 @@ impl StoryData {
         }
     }
 
+    /// Two values by name, each created from its init on first use and returned with where it lies, as
+    /// [`StoryData::value_at`] returns one: for a story that binds a value it must keep by its own name beside another,
+    /// such as a dialog's `open`, which the gallery closes and opens by that name, beside the value the dialog edits.
+    ///
+    /// # Panics
+    ///
+    /// When both name the same value (the same name and type).
+    #[allow(clippy::unreachable, reason = "both values exist and each slot key holds its type, so neither lookup can fail")]
+    pub fn pair_at<A: Value, B: Value>(&mut self, a: (&'static str, A), b: (&'static str, B)) -> ((&mut A, ValueAt<'_>), (&mut B, ValueAt<'_>)) {
+        let StoryData { values, written, .. } = self;
+        let (key_a, key_b) = ((a.0, TypeId::of::<A>()), (b.0, TypeId::of::<B>()));
+        values.entry(key_a).or_insert_with(|| Box::new(a.1));
+        values.entry(key_b).or_insert_with(|| Box::new(b.1));
+        let (_, count, source) = written.__split_for_bind();
+        let [Some(slot_a), Some(slot_b)] = values.get_disjoint_mut([&key_a, &key_b]) else { unreachable!("both values were created above") };
+        let (Some(value_a), Some(value_b)) = (slot_a.any_mut().downcast_mut::<A>(), slot_b.any_mut().downcast_mut::<B>()) else {
+            unreachable!("a slot's value has the type its key names")
+        };
+        let (at_a, at_b) = (ValueAt::of(count, source, a.0, value_a), ValueAt::of(count, source, b.0, value_b));
+        ((value_a, at_a), (value_b, at_b))
+    }
+
+    /// Like [`StoryData::value_at`] for a number the Properties editor keeps inside `range`.
+    pub fn ranged_at<T: Value>(&mut self, name: &'static str, init: T, range: RangeInclusive<f64>) -> (&mut T, ValueAt<'_>) {
+        self.how.entry((name, TypeId::of::<T>())).or_insert(Edit::Range(range));
+        self.value_at(name, init)
+    }
+
+    /// Like [`StoryData::value_at`] for a value that is one of `options`, which the Properties editor offers by label.
+    pub fn choice_at<T: Value>(&mut self, name: &'static str, init: T, options: &[(&'static str, T)]) -> (&mut T, ValueAt<'_>) {
+        self.choice(name, init.clone(), options);
+        self.value_at(name, init)
+    }
+
     /// Like [`StoryData::value`] for a number the Properties editor keeps inside `range`.
-    pub(in crate) fn ranged<T: Value>(&mut self, name: &'static str, init: T, range: RangeInclusive<f64>) -> &mut T {
+    pub fn ranged<T: Value>(&mut self, name: &'static str, init: T, range: RangeInclusive<f64>) -> &mut T {
         self.how.entry((name, TypeId::of::<T>())).or_insert(Edit::Range(range));
         self.value(name, init)
     }
 
     /// Like [`StoryData::value`] for a value that is one of `options`, which the Properties editor offers by label.
-    pub(in crate) fn choice<T: Value>(&mut self, name: &'static str, init: T, options: &[(&'static str, T)]) -> &mut T {
+    pub fn choice<T: Value>(&mut self, name: &'static str, init: T, options: &[(&'static str, T)]) -> &mut T {
         let list = || Edit::Choice(options.iter().map(|(label, value)| (*label, Box::new(value.clone()) as Box<dyn Shown>)).collect());
         self.how.entry((name, TypeId::of::<T>())).or_insert_with(list);
         self.value(name, init)
     }
 
     /// Puts every value that was there in `before` back to what it was then. A value added since stays.
-    pub(in crate) fn restore(&mut self, before: &StorySnapshot) {
+    pub fn restore(&mut self, before: &StorySnapshot) {
         for (key, was) in &before.values {
             if let Some(now) = self.values.get_mut(key) {
                 now.assign(&**was);
@@ -494,7 +560,7 @@ impl StoryData {
     }
 
     /// The names of the values that differ from `before`; a value added since counts as changed.
-    pub(in crate) fn changed_since(&self, before: &StorySnapshot) -> Vec<&'static str> {
+    pub fn changed_since(&self, before: &StorySnapshot) -> Vec<&'static str> {
         let mut names: Vec<_> = self
             .values
             .iter()
@@ -519,7 +585,7 @@ impl StoryData {
     }
 
     /// A copy of every value.
-    pub(in crate) fn snapshot(&self) -> StorySnapshot {
+    pub fn snapshot(&self) -> StorySnapshot {
         StorySnapshot { values: self.values.iter().map(|(key, value)| (*key, value.copy())).collect() }
     }
 }
@@ -535,7 +601,7 @@ impl crate::contract::MemoProps for &mut StoryData {
 type Held = ((&'static str, TypeId), Box<dyn Shown>);
 
 /// The values of a [`StoryData`] at one moment.
-pub(in crate) struct StorySnapshot {
+pub struct StorySnapshot {
     values: Vec<Held>,
 }
 
@@ -557,7 +623,7 @@ pub enum EditKind {
 
 impl EditKind {
     /// The kind of `event`.
-    pub(in crate) fn of<T>(event: &EditEvent<T>) -> Option<EditKind> {
+    pub fn of<T>(event: &EditEvent<T>) -> Option<EditKind> {
         Some(match event {
             EditEvent::Begin { .. } => EditKind::Begin,
             EditEvent::Update { .. } => EditKind::Update,
@@ -619,7 +685,7 @@ pub enum CollectionKind {
 
 impl CollectionKind {
     /// The kind of `event`, `None` for an edit event of a kind the runner does not know.
-    pub(in crate) fn of<K, E>(event: &CollectionEvent<K, E>) -> Option<CollectionKind> {
+    pub fn of<K, E>(event: &CollectionEvent<K, E>) -> Option<CollectionKind> {
         Some(match event {
             CollectionEvent::Selection(_) => CollectionKind::Selection,
             CollectionEvent::LeadMoved { .. } => CollectionKind::LeadMoved,
@@ -672,7 +738,7 @@ pub struct StoryOutput {
 impl StoryOutput {
     /// The same output with `text` as its readout.
     #[must_use]
-    pub(in crate) fn readout(mut self, text: impl Into<String>) -> Self {
+    pub fn readout(mut self, text: impl Into<String>) -> Self {
         self.readout = Some(text.into());
         self
     }
@@ -711,6 +777,31 @@ impl<O: Outcome, R> From<Inner<O, R>> for StoryOutput {
     fn from(shown: Inner<O, R>) -> Self {
         shown.output.story_facts()
     }
+}
+
+/// Shows `row` as the only item of a collection: the item step gives an item its id and its place in the set, which
+/// a stand-alone story of an item type would otherwise lack.
+pub fn show_as_only_item<C>(ui: &mut Ui, row: C) -> C::Output
+where
+    C: crate::contract::Component + crate::contract::Props + crate::contract::Show,
+{
+    crate::contract::show_item_in_flow(ui, row, crate::runtime::access::SetPosition::new(0).of(1))
+}
+
+/// Shows `row` as the only item of a collection across `span`, as a collection shows its rows across its columns: a
+/// row with column cells spans the cells it is given, where in the flow it would take its own width. The row is as
+/// high as it measures at the span's width, as a collection measures it.
+pub fn show_as_only_item_across<C>(ui: &mut Ui, mut row: C, span: egui::Rangef) -> C::Output
+where
+    C: crate::contract::Component + crate::contract::Props + crate::contract::Show,
+{
+    let at = crate::runtime::access::SetPosition::new(0).of(1);
+    let height = crate::contract::measure_item(ui, &mut row, at, craft_behavior::Proposal::Width(span.span())).y;
+    let top = ui.cursor().min.y;
+    let rect = egui::Rect::from_x_y_ranges(span, top..=top + height);
+    let shown = crate::contract::show_item(ui, rect, row, at);
+    ui.advance_cursor_after_rect(rect);
+    shown
 }
 
 /// A story value's place in its data, by its name and type, as the data keeps it: with the data's source it names the

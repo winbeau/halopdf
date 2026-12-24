@@ -2,12 +2,12 @@
 //! JPEG, layered TIFF, Targa and DDS are one form over four parameter lists; OK and Cancel, Enter and Escape come from
 //! `ParamDialog`, and Cancel abandons the save.
 
-use super::{ExportWords, SizeEstimate};
+use super::{ExportWords, Revisions, SizeEstimate};
 use crate::contract::{Bind, Entry, NoValue, Outcome, Props as _, Show as _, ShowContainer as _};
-use crate::dialog::StackDialog;
+use crate::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use crate::form::Field;
 use crate::layout_components::{Row, Stack};
-use crate::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamDialog, ParamKind};
+use crate::patterns::form_dialogs::{DialogFields, FieldValue, Param, ParamDialog, ParamKind, PreviewRequest, open_fields, set_param_field};
 use crate::pickers::Select;
 use crate::runtime::env::{Env, Label, Units};
 use crate::runtime::overlay::CloseReason;
@@ -15,6 +15,7 @@ use crate::text::NumberField;
 use crate::value_drag::Slider;
 use egui::{Response, Ui};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 
 craft_ui::words! {
     /// The words of the format options dialogs.
@@ -56,7 +57,7 @@ craft_ui::words! {
 /// Which format's options a [`FormatOptionsDialog`] asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum ExportOptionsKind {
+pub enum ExportOptionsKind {
     /// JPEG: quality and encoding.
     Jpeg,
     /// Layered TIFF: keep or discard the layers.
@@ -70,7 +71,7 @@ pub(in crate) enum ExportOptionsKind {
 /// JPEG's encoding.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum JpegFormat {
+pub enum JpegFormat {
     /// Standard sequential JPEG.
     #[default]
     Baseline,
@@ -102,16 +103,16 @@ const MAX_QUALITY: u8 = 12;
 /// What JPEG Options answers with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) struct JpegOptions {
+pub struct JpegOptions {
     /// The scale of 0 to 12; [`jpeg_quality_percent`] gives the encoder's 1 to 100.
-    pub(in crate) quality: u8,
+    pub quality: u8,
     /// The JPEG encoding.
-    pub(in crate) format: JpegFormat,
+    pub format: JpegFormat,
 }
 
 impl JpegOptions {
     /// Baseline JPEG at `quality` (0 to 12; a larger value counts as 12).
-    pub(in crate) fn new(quality: u8) -> Self {
+    pub fn new(quality: u8) -> Self {
         JpegOptions { quality: quality.min(MAX_QUALITY), format: JpegFormat::Baseline }
     }
 }
@@ -119,7 +120,7 @@ impl JpegOptions {
 /// The quality presets of the JPEG scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum JpegPreset {
+pub enum JpegPreset {
     /// Qualities 0 to 4; the preset sets 3.
     Low,
     /// Qualities 5 to 7; the preset sets 5.
@@ -134,7 +135,7 @@ impl JpegPreset {
     const ALL: [JpegPreset; 4] = [JpegPreset::Low, JpegPreset::Medium, JpegPreset::High, JpegPreset::Maximum];
 
     /// The quality the preset sets.
-    pub(in crate) fn quality(self) -> u8 {
+    pub fn quality(self) -> u8 {
         match self {
             JpegPreset::Low => 3,
             JpegPreset::Medium => 5,
@@ -163,26 +164,31 @@ pub(crate) fn jpeg_quality_preset(quality: u8) -> JpegPreset {
     }
 }
 
+/// The encoder's 1 to 100 quality for the scale of 0 to 12: `round(clamp(q, 0, 12) / 12 * 99 + 1)`.
+pub fn jpeg_quality_percent(quality: u8) -> u8 {
+    (f64::from(quality.min(MAX_QUALITY)) / f64::from(MAX_QUALITY) * 99.0 + 1.0).round() as u8
+}
+
 /// What layered-TIFF Options answers with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct TiffOptions {
+pub struct TiffOptions {
     /// Save a flattened copy instead of the layers.
-    pub(in crate) discard_layers: bool,
+    pub discard_layers: bool,
     /// Don't ask again: the app clears its "ask before saving layered TIFF" preference.
-    pub(in crate) dont_show_again: bool,
+    pub dont_show_again: bool,
     /// How the pixel data is compressed.
-    pub(in crate) compression: TiffCompression,
+    pub compression: TiffCompression,
     /// Save the reduced-resolution levels of a pyramidal TIFF.
-    pub(in crate) pyramid: bool,
+    pub pyramid: bool,
     /// Keep the transparency as an alpha channel.
-    pub(in crate) transparency: bool,
+    pub transparency: bool,
 }
 
 /// How a TIFF's pixel data is compressed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum TiffCompression {
+pub enum TiffCompression {
     /// No compression.
     #[default]
     None,
@@ -230,14 +236,14 @@ impl Default for TiffDocument {
 /// What Targa Options answers with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) struct TargaOptions {
+pub struct TargaOptions {
     /// Bits per pixel, 24 or 32.
-    pub(in crate) bits: u8,
+    pub bits: u8,
 }
 
 impl TargaOptions {
     /// 32 bits per pixel when `bits` is 32 (an image with alpha), otherwise 24.
-    pub(in crate) fn new(bits: u8) -> Self {
+    pub fn new(bits: u8) -> Self {
         TargaOptions { bits: if bits == TARGA_ALPHA_BITS { TARGA_ALPHA_BITS } else { TARGA_BITS } }
     }
 }
@@ -248,7 +254,7 @@ const TARGA_ALPHA_BITS: u8 = 32;
 /// DDS block compression.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum DdsCompression {
+pub enum DdsCompression {
     /// No compression.
     #[default]
     None,
@@ -280,11 +286,11 @@ impl DdsCompression {
 /// What DDS Options answers with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) struct DdsOptions {
+pub struct DdsOptions {
     /// The block compression.
-    pub(in crate) compression: DdsCompression,
+    pub compression: DdsCompression,
     /// Generates mipmaps.
-    pub(in crate) mipmaps: bool,
+    pub mipmaps: bool,
 }
 
 /// The options of one format.
@@ -313,7 +319,7 @@ impl FormatOptions {
     }
 
     /// The options a format opens with: JPEG at 8, layers kept, 24 bits, no compression and no mipmaps.
-    pub(in crate) fn default_for(kind: ExportOptionsKind) -> Self {
+    pub fn default_for(kind: ExportOptionsKind) -> Self {
         match kind {
             ExportOptionsKind::Jpeg => FormatOptions::Jpeg(JpegOptions::new(DEFAULT_QUALITY)),
             ExportOptionsKind::Tiff => FormatOptions::Tiff(TiffOptions::default()),
@@ -339,13 +345,13 @@ const MIPMAPS: &str = "mipmaps";
 /// What a format options dialog reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct FormatOptionsOutput {
+pub struct FormatOptionsOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The options, the pass the dialog closed as OK.
-    pub(in crate) result: Option<FormatOptions>,
+    pub result: Option<FormatOptions>,
 }
 
 impl Outcome for FormatOptionsOutput {
@@ -366,7 +372,7 @@ impl Outcome for FormatOptionsOutput {
 ///   32 bits for an image with alpha), else with [`FormatOptions::default_for`].
 #[must_use = "show the dialog with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct FormatOptionsDialog<'a> {
+pub struct FormatOptionsDialog<'a> {
     kind: ExportOptionsKind,
     /// Binds the open state to `open`.
     #[prop(name = "opened")]
@@ -388,8 +394,16 @@ pub(in crate) struct FormatOptionsDialog<'a> {
 
 impl<'a> FormatOptionsDialog<'a> {
     /// The dialog for the options of `kind`.
-    pub(in crate) fn new(kind: ExportOptionsKind) -> Self {
+    pub fn new(kind: ExportOptionsKind) -> Self {
         FormatOptionsDialog { kind, open: None, initial: None, estimate: None, tiff: TiffDocument::default(), values: None, opening: None }
+    }
+
+    /// Offers the TIFF rows of a document: Discard Layers when it has `layered`, Save Transparency when it is
+    /// `transparent`, and the layered-file note with Don't show again when `layer_note` is set (while the layers are
+    /// kept). Without this call the dialog offers every row.
+    pub fn tiff_document(mut self, layered: bool, transparent: bool, layer_note: bool) -> Self {
+        self.tiff = TiffDocument { layered, transparent, layer_note };
+        self
     }
 
     /// Shows the dialog.
@@ -446,6 +460,173 @@ fn options_key(kind: ExportOptionsKind) -> &'static str {
         ExportOptionsKind::Targa => "targa-options",
         ExportOptionsKind::Dds => "dds-options",
         _ => "jpeg-options",
+    }
+}
+
+/// A [`FormatOptionsDialog`] the [`DialogHost`](crate::dialog::DialogHost) owns: the format and the options it opens
+/// with. It answers with the [`FormatOptions`] at OK; Cancel abandons the save.
+///
+/// ```ignore
+/// host.open(HostedFormatOptions::new(ctx, ExportOptionsKind::Jpeg).initial(FormatOptions::Jpeg(JpegOptions::new(10))));
+/// if let Some(DialogResult::Ok(options)) = host.take::<HostedFormatOptions>() {
+///     save_with(options);
+/// }
+/// ```
+pub struct HostedFormatOptions {
+    id: DialogId,
+    kind: ExportOptionsKind,
+    initial: Option<FormatOptions>,
+    tiff: TiffDocument,
+    open: bool,
+    /// The words of the rows, from the root when the dialog was made.
+    words: Arc<FormatOptionsWords>,
+    /// The values of the rows, open from construction: the dialog edits them in place, and automation reads and writes
+    /// the same ones.
+    fields: DialogFields,
+    /// The values right after the fields were opened (defaults filled): what Reset restores.
+    opening: DialogFields,
+    /// The numbering of the options the estimate is asked for.
+    revisions: Revisions<FormatOptions>,
+    /// The request the app has not taken yet.
+    wanted: Option<PreviewRequest<FormatOptions>>,
+    /// The newest answer and the revision it answered; `None` before the first.
+    estimate: Option<(u64, Option<SizeEstimate>)>,
+    #[cfg(feature = "testing")]
+    facts: crate::testing::StoryOutput,
+}
+
+impl HostedFormatOptions {
+    /// The settings the app should estimate the file size for, once, when they changed since the last call.
+    pub fn wanted_estimate(&mut self) -> Option<PreviewRequest<FormatOptions>> {
+        self.wanted.take()
+    }
+
+    /// The app's estimate for the settings of `revision`; an answer for an older revision than the newest asked for or
+    /// than the one shown is dropped. While a newer revision is pending, the last answer stays shown.
+    pub fn set_estimate(&mut self, revision: u64, estimate: Option<SizeEstimate>) {
+        let newest = self.estimate.map_or(0, |(answered, _)| answered);
+        if self.revisions.adopts(revision) && revision >= newest {
+            self.estimate = Some((revision, estimate));
+        }
+    }
+
+    /// The options dialog of `kind`, its fields open at once, so automation lists and sets them before the first
+    /// pass.
+    pub fn new(ctx: &egui::Context, kind: ExportOptionsKind) -> Self {
+        let mut dialog = HostedFormatOptions {
+            id: dialog_id(options_key(kind)),
+            kind,
+            initial: None,
+            tiff: TiffDocument::default(),
+            open: true,
+            words: Env::of_root(ctx).words::<FormatOptionsWords>(),
+            fields: DialogFields::new(),
+            opening: DialogFields::new(),
+            revisions: Revisions::default(),
+            wanted: None,
+            estimate: None,
+            #[cfg(feature = "testing")]
+            facts: crate::testing::StoryOutput::default(),
+        };
+        dialog.open_fields();
+        dialog
+    }
+
+    /// The options the dialog starts from.
+    fn start(&self) -> FormatOptions {
+        start_of(self.kind, self.initial)
+    }
+
+    /// The parameter list the dialog shows.
+    fn params(&self) -> Vec<Param> {
+        params(&self.words, self.start(), self.tiff)
+    }
+
+    /// Opens the fields from the start, with the defaults filled; the opening values Reset restores are these.
+    fn open_fields(&mut self) {
+        self.fields = DialogFields::new();
+        open_fields(&self.params(), &mut self.fields);
+        self.opening = self.fields.clone();
+    }
+
+    /// The options the dialog opens with, when they are the options of its format.
+    #[must_use]
+    pub fn initial(mut self, options: FormatOptions) -> Self {
+        self.initial = Some(options);
+        self.open_fields();
+        self
+    }
+
+    /// Offers the TIFF rows of a document, as [`FormatOptionsDialog::tiff_document`]: the hosted dialog keeps the
+    /// three flags and passes them to the dialog it builds.
+    #[must_use]
+    pub fn tiff_document(mut self, layered: bool, transparent: bool, layer_note: bool) -> Self {
+        self.tiff = TiffDocument { layered, transparent, layer_note };
+        self.open_fields();
+        self
+    }
+
+    /// The format whose options the dialog edits.
+    pub fn kind(&self) -> ExportOptionsKind {
+        self.kind
+    }
+}
+
+impl StackDialog for HostedFormatOptions {
+    type Result = FormatOptions;
+
+    /// Answers OK as the button does, from the values the rows show.
+    fn confirm(&mut self, _: &egui::Context) -> Option<Self::Result> {
+        Some(answer(self.start(), &self.fields))
+    }
+
+    /// The values by parameter key, as [`DialogFields`] serializes them.
+    fn json_fields(&self) -> Option<serde_json::Value> {
+        serde_json::to_value(&self.fields).ok()
+    }
+
+    /// Sets the value of the row `field` names when the row is shown, takes input and takes the value, as editing it
+    /// would.
+    fn set_json_field(&mut self, _: &egui::Context, field: &str, value: serde_json::Value) -> Result<(), String> {
+        set_param_field(&self.params(), &mut self.fields, field, value)
+    }
+
+    fn id(&self) -> DialogId {
+        self.id
+    }
+
+    fn show(&mut self, ui: &mut Ui, _: &DialogStack) -> Option<DialogResult<FormatOptions>> {
+        let shown = FormatOptionsDialog {
+            kind: self.kind,
+            open: Some(Bind::bound(&mut self.open)),
+            initial: self.initial,
+            estimate: self.estimate.map(|(_, estimate)| estimate),
+            tiff: self.tiff,
+            values: Some(Bind::bound(&mut self.fields)),
+            opening: Some(self.opening.clone()),
+        }
+        .show(ui);
+        #[cfg(feature = "testing")]
+        {
+            self.facts = crate::contract::Outcome::story_facts(&shown);
+        }
+        if let Some(request) = self.revisions.request(&answer(self.start(), &self.fields)) {
+            self.wanted = Some(request);
+        }
+        match (shown.result, shown.closed) {
+            (Some(options), _) => Some(DialogResult::Ok(options)),
+            (None, Some(_)) => Some(DialogResult::Cancel),
+            (None, None) => None,
+        }
+    }
+
+    fn key(&self) -> Option<&str> {
+        Some(options_key(self.kind))
+    }
+
+    #[cfg(feature = "testing")]
+    fn story_facts(&self) -> crate::testing::StoryOutput {
+        self.facts.clone()
     }
 }
 

@@ -8,7 +8,7 @@ use emath::{Pos2, Rect};
 /// subtracts, both intersect).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum MarqueeMode {
+pub enum MarqueeMode {
     /// The swept items become the selection.
     Replace,
     /// The swept items join it.
@@ -50,7 +50,7 @@ impl<K: Clone + PartialEq> MarqueeSelect<K> {
     }
 
     /// The mode the drag runs in.
-    pub(in crate) fn mode(&self) -> MarqueeMode {
+    pub fn mode(&self) -> MarqueeMode {
         self.mode
     }
 

@@ -115,6 +115,71 @@ pub(super) struct BrushWorkspace {
     pub(super) queued: Vec<BrushChanged>,
 }
 
+impl FullWindowWorkspace for BrushWorkspace {
+    type Source = dyn RasterSource + Send + Sync;
+    type Event = BrushChanged;
+    type Result = f64;
+
+    const KEY: &'static str = "story.brushWorkspace";
+
+    fn show(&mut self, ui: &mut Ui, cx: WorkspaceCx<'_, Self::Source>) -> WorkspacePass<BrushChanged, f64> {
+        let WorkspaceCx { source, revision, open, hold_ok, ok_waits, .. } = cx;
+        self.revision = revision;
+        let common = Env::of(ui).words::<CommonWords>();
+        let mut events = std::mem::take(&mut self.queued);
+        let before = self.brush;
+        let (view, brush, failed) = (&mut self.view, &mut self.brush, &self.failed);
+        let ok = FooterButton::new(common.ok.clone(), DialogRole::Accept).stays_open(hold_ok).enabled(!ok_waits);
+        let shown = FullWindowDialog::new("Liquify")
+            .opened(open)
+            .buttons([ok, FooterButton::new(common.cancel.clone(), DialogRole::Cancel)])
+            .sides(|ui, _| {
+                FullWindowSide::new("Properties").show(ui, |ui, _| {
+                    SliderField::new("Brush size", Bind::bound(&mut *brush), BRUSH_SIZES).step(1.0).show(ui);
+                    if let Some(reason) = failed {
+                        Text::new(reason.clone()).show(ui);
+                    }
+                });
+            })
+            .show(ui, |ui, _| {
+                FullWindowZoomBar::new(Bind::bound(&mut *view)).show(ui);
+                FullWindowCanvas::new(Bind::bound(&mut *view), source).show(ui);
+            });
+        if self.brush != before {
+            events.push(BrushChanged(self.brush));
+        }
+        let held = (hold_ok && shown.output.picked == Some(ACCEPT)).then_some(self.brush);
+        let result = shown.output.result(|| self.brush);
+        WorkspacePass::new(shown.output.response, events).result(result).held(held)
+    }
+
+    fn json_fields(&self, _source: &Self::Source) -> Option<serde_json::Value> {
+        Some(serde_json::json!({ "brush": self.brush }))
+    }
+
+    fn set_json_field(&mut self, _: &Context, _: &Self::Source, field: &str, value: serde_json::Value) -> Result<(), String> {
+        if field != "brush" {
+            return Err(FieldRefusal::Unknown.message(field));
+        }
+        let Some(size) = value.as_f64().filter(|size| BRUSH_SIZES.contains(size)) else {
+            return Err(FieldRefusal::Rejects(&value).message(field));
+        };
+        if size != self.brush {
+            self.brush = size;
+            self.queued.push(BrushChanged(size));
+        }
+        Ok(())
+    }
+
+    fn confirm(&mut self, _: &Context, _: &Self::Source) -> Option<f64> {
+        Some(self.brush)
+    }
+
+    fn ok_failed(&mut self, reason: Label) {
+        self.failed = Some(reason);
+    }
+}
+
 /// The sample workspace on the story's dialog host, opened as an app opens one.
 #[story(FullWindowDialog<'static>, covers = [], drive = Drive::Custom(cancel))]
 fn hosted_workspace(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {

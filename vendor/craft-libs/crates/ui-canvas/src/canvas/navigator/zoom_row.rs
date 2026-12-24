@@ -15,14 +15,14 @@ use egui::{Response, Ui};
 /// What the zoom row reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct NavigatorZoomRowOutput {
+pub struct NavigatorZoomRowOutput {
     /// The row's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass, for a binding that does not write through: a typed percent or a slider drag as
     /// its gesture.
-    pub(in crate) view: EditEvents<CanvasView>,
+    pub view: EditEvents<CanvasView>,
     /// The zoom field's refused entry of this pass, for the app's alert; `None` when the field took its input.
-    pub(in crate) invalid_zoom: Option<InvalidZoom>,
+    pub invalid_zoom: Option<InvalidZoom>,
 }
 
 impl Outcome for NavigatorZoomRowOutput {
@@ -48,14 +48,14 @@ impl Outcome for NavigatorZoomRowOutput {
 /// - A disabled container around the row disables its field, buttons and slider.
 #[must_use = "show the zoom row with `show`"]
 #[derive(crate::contract::Pattern)]
-pub(in crate) struct NavigatorZoomRow<'a> {
+pub struct NavigatorZoomRow<'a> {
     view: Bind<'a, CanvasView>,
     document: Size,
 }
 
 impl<'a> NavigatorZoomRow<'a> {
     /// A zoom row that edits `view`, over a document of `document` units.
-    pub(in crate) fn new(view: Bind<'a, CanvasView>, document: Size) -> Self {
+    pub fn new(view: Bind<'a, CanvasView>, document: Size) -> Self {
         NavigatorZoomRow { view, document }
     }
 

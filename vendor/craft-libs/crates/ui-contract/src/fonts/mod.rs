@@ -7,55 +7,24 @@ pub(crate) mod on_demand;
 pub(crate) mod script;
 pub(crate) mod system;
 
-pub(in crate) use defaults::deflated_default_definitions; /*G125*/
- /*G125*/
-pub(in crate) use defaults::noto_emoji; /*G125*/
-pub(in crate) use document::FaceBytes; /*G126*/
-pub(in crate) use document::FaceState; /*G126*/
- /*G126*/
- /*G127*/
-pub(in crate) use faces::RegularWeight; /*G127*/
-pub(in crate) use faces::set_weight; /*G127*/
-pub(in crate) use on_demand::FontCandidates; /*G128*/
- /*G128*/
-pub(in crate) use on_demand::NoCandidates; /*G128*/
- /*G128*/
-pub(in crate) use on_demand::SystemCandidates; /*G128*/
- /*G128*/
- /*G128*/
-pub(in crate) use system::system_font_provider;
- /*G129*/
- /*G129*/
- /*G129*/
- /*G129*/
- /*G129*/
- /*G129*/
+pub use defaults::{deflated_default_definitions, emoji_icon_font, noto_emoji};
+pub use document::{FaceBytes, FaceState, MAX_DOCUMENT_FACE_BYTES};
+pub use faces::{FaceList, RegularWeight, set_weight};
+pub use on_demand::{FontCandidates, MAX_SCRIPT_READS, NoCandidates, OnDemandFonts, SystemCandidates, han_for_locale, on_demand_registered};
+pub use system::system_font_provider;
+pub use system::ui_face::{SYSTEM_UI_OPTICAL_SIZE, SYSTEM_UI_REGULAR, SYSTEM_UI_SEMIBOLD, SystemUiFace, poll_system_ui_face, system_ui_face};
 
 mod coverage;
 mod language;
 mod served;
 mod stack;
 
-pub(in crate) use coverage::Missing; /*G130*/
-pub(in crate) use coverage::Sample; /*G130*/
- /*G130*/
- /*G130*/
- /*G130*/
-pub(in crate) use craft_fonts_build::EmbeddedFace; /*G131*/
-pub(in crate) use craft_fonts_build::ServedFace; /*G131*/
-pub use language::I18nScripts; /*G132*/
- /*G132*/
- /*G133*/
- /*G133*/
- /*G133*/
-pub(in crate) use served::loading;
-pub(in crate) use stack::CjkRows; /*G134*/
-pub(in crate) use stack::Emoji; /*G134*/
-pub(in crate) use stack::Family; /*G134*/
-pub(in crate) use stack::SEMIBOLD; /*G134*/
-pub use stack::Stack; /*G134*/
- /*G134*/
-pub use stack::UiFonts; /*G134*/
+pub use coverage::{Missing, Sample, assert_covers, assert_covers_with_system, missing_glyphs};
+pub use craft_fonts_build::{EmbeddedFace, ServedFace};
+pub use language::{I18nScripts, LanguageScripts};
+pub use served::loader::{FetchDone, FetchWake, FontFetcher};
+pub use served::loading;
+pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 pub(crate) use stack::{StackFacts, stack_facts};
 
 use crate::runtime::egui::fonts as egui_fonts;
@@ -72,18 +41,18 @@ pub struct FontRef(FontFamily);
 
 impl FontRef {
     /// The interface face.
-    pub(in crate) fn proportional() -> FontRef {
+    pub fn proportional() -> FontRef {
         FontRef(FontFamily::Proportional)
     }
 
     /// The monospace face.
-    pub(in crate) fn monospace() -> FontRef {
+    pub fn monospace() -> FontRef {
         FontRef(FontFamily::Monospace)
     }
 
     /// The signature face: always a family egui knows. Its chain is the craft-fonts faces of the signature role,
     /// then the proportional chain; without one in the build, the proportional chain.
-    pub(in crate) fn signature() -> FontRef {
+    pub fn signature() -> FontRef {
         FontRef::named(SIGNATURE_FAMILY)
     }
 
@@ -99,7 +68,7 @@ impl FontRef {
     /// The egui family that lays the face out, for a layout job an app builds itself: the open paragraph of a text
     /// editor, whose galley its `TextEditorHost` lays out. Content painters lay document runs out through `DocText`,
     /// which takes the `FontRef` itself.
-    pub(in crate) fn family(&self) -> FontFamily {
+    pub fn family(&self) -> FontFamily {
         self.0.clone()
     }
 }
@@ -108,7 +77,7 @@ impl FontRef {
 /// measured in this pass used the old metrics, so the pass asks for one discard pass: layout memory and the
 /// new metrics agree when the frame is shown. Between frames nothing was measured with the old metrics, and
 /// the next frame measures with the new ones.
-pub(in crate) fn load(ctx: &Context, definitions: FontDefinitions) {
+pub fn load(ctx: &Context, definitions: FontDefinitions) {
     egui_fonts::set_definitions(ctx, definitions);
     if frame::in_pass(ctx) {
         layout_memory::ask_discard(ctx);

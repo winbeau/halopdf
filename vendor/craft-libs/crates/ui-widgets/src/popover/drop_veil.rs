@@ -100,9 +100,9 @@ impl Component for VeilCard {
 #[non_exhaustive]
 pub struct DropVeilOutput {
     /// The veil's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The files dropped anywhere in the window in this pass.
-    pub(in crate) dropped: Option<OsFiles>,
+    pub dropped: Option<OsFiles>,
 }
 
 impl Outcome for DropVeilOutput {
@@ -128,7 +128,7 @@ impl WholeWindow {
 
     /// Waits for the pointer so a more specific target can take the drop at that position.
     #[must_use]
-    pub(in crate) fn positional(mut self) -> Self {
+    pub fn positional(mut self) -> Self {
         self.positional = true;
         self
     }
@@ -181,13 +181,13 @@ impl DropVeil {
 
     /// Waits for the pointer before accepting a drop, allowing a target under it to take the files first.
     #[must_use]
-    pub(in crate) fn positional(mut self) -> Self {
+    pub fn positional(mut self) -> Self {
         self.positional = true;
         self
     }
 
     /// Shows the veil over `body`, which gets the files dropped on the window in this pass, if any.
-    pub(in crate) fn show_with_files<R>(self, ui: &mut Ui, mut body: impl FnMut(&mut Ui, Option<&OsFiles>) -> R) -> Inner<DropVeilOutput, R> {
+    pub fn show_with_files<R>(self, ui: &mut Ui, mut body: impl FnMut(&mut Ui, Option<&OsFiles>) -> R) -> Inner<DropVeilOutput, R> {
         let dropped = Arc::clone(&self.dropped);
         ShowContainer::show(self, ui, move |ui, _| {
             let files = dropped.lock().unwrap_or_else(PoisonError::into_inner).clone();

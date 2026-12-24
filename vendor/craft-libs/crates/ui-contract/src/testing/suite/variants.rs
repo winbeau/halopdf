@@ -148,7 +148,7 @@ fn rtl_mirrors(subject: &Subject) -> Result<(), String> {
 }
 
 /// The suite's right-to-left case for one story.
-pub(in crate) fn rtl_case(story: &Story) -> Result<(), String> {
+pub fn rtl_case(story: &Story) -> Result<(), String> {
     rtl_from(story, &shown_in(story, Direction::Ltr))
 }
 

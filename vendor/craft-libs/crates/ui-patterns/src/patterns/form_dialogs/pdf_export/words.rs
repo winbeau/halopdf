@@ -1,5 +1,8 @@
 //! The words of the Save PDF dialog, and the wording of craft-pdf's checks and warnings.
 
+use super::summary::{RangeError, option_label};
+use crate::runtime::env::{Label, WordTemplate};
+use craft_pdf::settings::{SettingsError, SettingsWarning};
 
 craft_ui::words! {
     /// The words of the Save PDF dialog and the wording of craft-pdf's checks and warnings. Each id is prefixed by its
@@ -194,3 +197,112 @@ craft_ui::words! {
     }
 }
 
+impl PdfExportWords {
+    /// The label of choice `id` of the setting `kind` (`"downsample"`, `"standard"`, ...), or `fallback`, craft-pdf's
+    /// English label, for names no translator changes (`PDF 1.7`, `ZIP`).
+    pub(super) fn choice(&self, kind: &str, id: &str, fallback: &str) -> Label {
+        let word = match (kind, id) {
+            ("standard" | "monoCodec" | "imageCodec" | "printing" | "changes", "none") => &self.none,
+            ("downsample", "none") => &self.no_downsampling,
+            ("downsample", "average") => &self.average,
+            ("downsample", "subsample") => &self.subsample,
+            ("downsample", "bicubic") => &self.bicubic,
+            ("imageCodec", "auto") => &self.automatic,
+            ("monoCodec", "runLength") => &self.run_length,
+            ("jpegQuality", "minimum") => &self.minimum,
+            ("jpegQuality", "low") => &self.low,
+            ("jpegQuality", "medium") => &self.medium,
+            ("jpegQuality", "high") => &self.high,
+            ("jpegQuality", "maximum") => &self.maximum,
+            ("markKind", "roman") => &self.roman,
+            ("markKind", "japanese") => &self.japanese,
+            ("colorConversion", "none") => &self.no_conversion,
+            ("colorConversion", "destination") => &self.convert_destination,
+            ("colorConversion", "preserveNumbers") => &self.convert_preserve,
+            ("profileInclusion", "none") => &self.no_profiles,
+            ("profileInclusion", "all") => &self.all_profiles,
+            ("profileInclusion", "destination") => &self.destination_profile,
+            ("profileInclusion", "taggedSource") => &self.tagged_profiles,
+            ("overprint", "preserve") => &self.preserve,
+            ("overprint", "discard") => &self.discard,
+            ("printing", "low") => &self.printing_low,
+            ("printing", "high") => &self.printing_high,
+            ("changes", "pages") => &self.changes_pages,
+            ("changes", "forms") => &self.changes_forms,
+            ("changes", "comments") => &self.changes_comments,
+            ("changes", "any") => &self.changes_any,
+            _ => return Label::from(fallback.to_owned()),
+        };
+        word.clone()
+    }
+
+    /// The name a built-in preset is shown by; other names (saved presets, the PDF/X ones) stay.
+    pub(super) fn preset_name(&self, name: &str, app: &str) -> Label {
+        if name == craft_pdf::settings::default_preset_name(app) {
+            return Label::from(self.preset_default.fill(&[("app", app)]));
+        }
+        match name {
+            "High Quality Print" => self.preset_high_quality.clone(),
+            "Press Quality" => self.preset_press.clone(),
+            "Smallest File Size" => self.preset_smallest.clone(),
+            _ => Label::from(name.to_owned()),
+        }
+    }
+
+    /// The words of a refused setting, filled from the values the check reports; craft-pdf's English message for an id
+    /// this table doesn't know.
+    pub fn error_text(&self, error: &SettingsError) -> String {
+        let value = |key: &str| error.value(key).unwrap_or_default().to_owned();
+        let fill = |word: &WordTemplate| {
+            word.fill(&[("standard", &value("standard")), ("version", &value("version")), ("name", &value("name")), ("limit", &value("limit"))])
+        };
+        match error.id {
+            "standardVersion" => fill(&self.check_standard_version),
+            "standardEditing" => fill(&self.check_standard_editing),
+            "standardLayers" => fill(&self.check_standard_layers),
+            "standardPassword" => fill(&self.check_standard_password),
+            "lowPrintingVersion" => fill(&self.check_low_printing),
+            "passwordsEqual" => self.check_passwords_equal.as_str().to_owned(),
+            "passwordLegacy" => fill(&self.check_password_legacy),
+            "passwordLong" => fill(&self.check_password_long),
+            "destinationUnknown" => fill(&self.check_destination_unknown),
+            "destinationRgb" => fill(&self.check_destination_rgb),
+            "intentRgb" => fill(&self.check_intent_rgb),
+            "intentGray" => fill(&self.check_intent_gray),
+            "intentUnknownX4" => fill(&self.check_intent_unknown_x4),
+            "intentUnknown" => fill(&self.check_intent_unknown),
+            "compressionPpi" | "compressionAbovePpi" | "marksWeight" | "marksOffset" | "bleedSide" | "fontSubsetPercent" => {
+                self.check_range.fill(&[("field", &option_label(self, &value("field"))), ("range", &value("range")), ("value", &value("value"))])
+            }
+            _ => error.message.clone(),
+        }
+    }
+
+    /// The words of a warning, craft-pdf's English message where no word exists.
+    pub fn warning_text(&self, warning: &SettingsWarning) -> String {
+        let version = warning.value("version").unwrap_or_default();
+        match warning.id {
+            "layersVersion" => self.warn_layers_version.as_str().to_owned(),
+            "fontSubsetThreshold" => self.warn_font_subset.as_str().to_owned(),
+            "permissionsNeedPassword" => self.warn_permissions_password.as_str().to_owned(),
+            "plaintextMetadataVersion" => self.warn_plaintext_version.fill(&[("version", version)]),
+            "weakKey" => self.warn_weak_key.fill(&[("version", version)]),
+            "pdfaOutputIntent" => self.warn_pdfa_intent.as_str().to_owned(),
+            "intentNotEmbedded" => self.warn_intent_not_embedded.fill(&[("name", warning.value("name").unwrap_or_default())]),
+            "conditionNeedsIntent" => self.warn_condition_needs_intent.as_str().to_owned(),
+            _ => warning.message.clone(),
+        }
+    }
+
+    /// The words of an artboard range the document doesn't have, for a document of `count` artboards.
+    pub fn range_error_text(&self, text: &str, count: usize, error: &RangeError) -> String {
+        let count = count.to_string();
+        let fill = |word: &WordTemplate, part: &str| word.fill(&[("range", text), ("part", part), ("count", &count)]);
+        match error {
+            RangeError::NotANumber { part } => fill(&self.range_not_a_number, part),
+            RangeError::NoNumber { part } => fill(&self.range_no_number, part),
+            RangeError::Backwards { part } => fill(&self.range_backwards, part),
+            RangeError::Empty => fill(&self.range_empty, ""),
+        }
+    }
+}

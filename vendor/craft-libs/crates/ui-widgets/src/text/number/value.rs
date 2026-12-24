@@ -10,7 +10,7 @@ use std::ops::{Deref, RangeInclusive};
 /// leaves the value alone.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum NumberPick {
+pub enum NumberPick {
     /// A pick sets the field to this number. The row is checked while the field holds it.
     Number(f64),
     /// A pick leaves the value alone and `NumberOutput::preset` names it. The row is checked by its entry's
@@ -77,22 +77,68 @@ impl NumberValue for Option<f64> {
     }
 }
 
+/// A name a [`NamedOr`] value holds, tied to a `NumberPick::Choice` id of the field's presets.
+pub trait NumberName: Value + Copy {
+    /// The id of the `NumberPick::Choice` row that names it.
+    fn id(self) -> u32;
+    /// The name behind a row id, `None` for an id that names nothing.
+    fn from_id(id: u32) -> Option<Self>;
+}
+
+/// A number or a name from the presets list (kerning: Metrics, Optical or a number). Empty text is not a value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub enum NamedOr<K> {
+    /// A name; the presets row `NumberPick::Choice(name.id())` shows its label.
+    Named(K),
+    /// A number.
+    Number(f64),
+}
+
+impl<K: NumberName> NumberValue for NamedOr<K> {
+    fn number(&self) -> Option<f64> {
+        match self {
+            NamedOr::Number(number) => Some(*number),
+            NamedOr::Named(_) => None,
+        }
+    }
+
+    fn of_number(number: f64) -> Self {
+        NamedOr::Number(number)
+    }
+
+    fn blank() -> Option<Self> {
+        None
+    }
+
+    fn named(&self) -> Option<u32> {
+        match self {
+            NamedOr::Named(name) => Some(name.id()),
+            NamedOr::Number(_) => None,
+        }
+    }
+
+    fn from_name(id: u32) -> Option<Self> {
+        K::from_id(id).map(NamedOr::Named)
+    }
+}
+
 /// What a number field reports: the edit and the preset row picked this pass.
 #[non_exhaustive]
 pub struct NumberOutput<V: NumberValue = Option<f64>> {
     /// The edit response of the value.
     pub edit: EditResponse<V>,
     /// The presets row the user picked this pass.
-    pub(in crate) preset: Option<NumberPick>,
+    pub preset: Option<NumberPick>,
     /// The unit the committed text named ("50 mm"), in the pass the text commits; `None` for a bare number, for
     /// text that named no unit, and in every other pass. The value still holds the number in the field's stored
     /// unit.
-    pub(in crate) typed_unit: Option<UnitKind>,
+    pub typed_unit: Option<UnitKind>,
     /// A typed value committed outside the range and was clamped, in the pass it committed (Enter, Tab, focus loss);
     /// never for arrow, wheel, scrub or accessibility steps.
     pub out_of_range: Option<RangeAlert>,
     /// The committed text held more than the codec reads, in the pass it committed.
-    pub(in crate) cut: bool,
+    pub cut: bool,
 }
 
 /// A typed value the field clamped to its range, in shown units.
@@ -100,9 +146,9 @@ pub struct NumberOutput<V: NumberValue = Option<f64>> {
 #[non_exhaustive]
 pub struct RangeAlert {
     /// The number typed.
-    pub(in crate) typed: f64,
+    pub typed: f64,
     /// The value kept.
-    pub(in crate) kept: f64,
+    pub kept: f64,
     /// The range the field holds values to.
     pub range: RangeInclusive<f64>,
     /// The field commits whole numbers.

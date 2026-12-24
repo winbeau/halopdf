@@ -46,47 +46,47 @@ pub(crate) mod stories;
 /// A layout the dock cannot show: the workspace failed `Workspace::validate`. The area draws nothing for it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct InvalidGeometry {
+pub struct InvalidGeometry {
     /// Why the model refused the workspace.
-    pub(in crate) error: DockError,
+    pub error: DockError,
 }
 
 /// What a dock area reports in a pass: the actions it applied to the workspace and the events for the host.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct DockAreaOutput<P> {
+pub struct DockAreaOutput<P> {
     /// The changes the user made through the area that the workspace took, in order: split divider sizes and a
     /// floating window's move or resize (also in `edit`), then tab picks, closes, moves, drops, floats and menu rows.
     /// An action the workspace refuses (a protected panel, a locked area) is left out. A given workspace is never
     /// written: these are every change of the pass, for the host to apply.
-    pub(in crate) actions: Vec<Action<P>>,
+    pub actions: Vec<Action<P>>,
     /// The actions the panel bodies requested through [`request_actions`](crate::docking::request_actions) while the
     /// pass ran, in the order they came. The area applies none of them, to either binding: the host applies them
     /// after `actions`.
-    pub(in crate) requested: Vec<Action<P>>,
+    pub requested: Vec<Action<P>>,
     /// Requests for host state and reports of where things ended up.
-    pub(in crate) events: Vec<DockEvent<P>>,
+    pub events: Vec<DockEvent<P>>,
     /// The shown panel of the group that holds key focus: focus is on the group or on a control inside it.
-    pub(in crate) focused: Option<P>,
+    pub focused: Option<P>,
     /// The panel whose tab the user clicked or picked this pass.
-    pub(in crate) picked: Option<P>,
+    pub picked: Option<P>,
     /// Why nothing was drawn, when the workspace is invalid.
-    pub(in crate) error: Option<InvalidGeometry>,
+    pub error: Option<InvalidGeometry>,
     /// The edits of the whole workspace this pass, in order: a split divider's size, a floating window's move, and the
     /// applied `actions` as one undo step. A workspace bound by reference takes them itself; a given one needs the host
     /// to apply them.
-    pub(in crate) edit: EditEvents<Arc<Workspace<P>>>,
+    pub edit: EditEvents<Arc<Workspace<P>>>,
     /// Where commands float a panel, group or column: the area's float bounds and the sizes of what it drew.
-    pub(in crate) float_space: Option<FloatSpace<P>>,
+    pub float_space: Option<FloatSpace<P>>,
     /// Where each dock column was placed this pass, named by a panel of its first group, in the area's layer space.
     /// Hosts that anchor their own surfaces to a column read it.
-    pub(in crate) columns: Vec<(P, Rect)>,
+    pub columns: Vec<(P, Rect)>,
     /// The OS windows the floating windows showed in this pass, each named by a panel of the window (the first).
-    pub(in crate) windows: Vec<(P, ViewportId)>,
+    pub windows: Vec<(P, ViewportId)>,
     /// The files dropped on the area's windows this pass, for the host to open.
-    pub(in crate) window_files: Vec<drag::OsFile>,
+    pub window_files: Vec<drag::OsFile>,
     /// The area's response.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl<P> Outcome for DockAreaOutput<P> {
@@ -157,7 +157,7 @@ impl<'a, P: Clone + Eq + Hash + Debug + Send + Sync + 'static> DockArea<'a, P> {
     /// its behaviour from `config`. The root's id comes from the label under the parent's id, and inside an `AppShell`
     /// from the window too, so two windows' docks never share state. Keep one `Arc` across frames and clone the `Arc`,
     /// not the workspace: a new workspace value each frame is a new revision, which reads every spec each frame.
-    pub(in crate) fn new<S: PanelSpecs<P> + 'a>(
+    pub fn new<S: PanelSpecs<P> + 'a>(
         label: impl Into<Label>,
         workspace: Bind<'a, Arc<Workspace<P>>>,
         specs: &'a Tracked<S>,
@@ -197,7 +197,7 @@ impl<'a, P: Clone + Eq + Hash + Debug + Send + Sync + 'static> DockArea<'a, P> {
     /// below the bars and moves with them as they show and close. A negative or non-finite inset is none.
     #[must_use]
     // design: allow[props/point-size](the inset is measured content, the height of the app's bars, not a size the area chooses)
-    pub(in crate) fn top_inset(mut self, inset: f32) -> Self {
+    pub fn top_inset(mut self, inset: f32) -> Self {
         self.top_inset = if inset.is_finite() { inset.max(0.0) } else { 0.0 };
         self
     }

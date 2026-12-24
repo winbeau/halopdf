@@ -37,7 +37,7 @@ pub fn parse(svg: &[u8]) -> Result<usvg::Tree, String> {
 /// The render tree of `svg` under the injected style sheet `style_sheet`, or why it was refused: the one bounded
 /// parser, so a layer by class is read by the SVG engine's own selectors.
 #[doc(hidden)]
-pub(in crate) fn parse_styled(svg: &[u8], style_sheet: Option<&str>) -> Result<usvg::Tree, String> {
+pub fn parse_styled(svg: &[u8], style_sheet: Option<&str>) -> Result<usvg::Tree, String> {
     if svg.starts_with(&GZIP_MAGIC) {
         return Err("compressed SVG".to_owned());
     }

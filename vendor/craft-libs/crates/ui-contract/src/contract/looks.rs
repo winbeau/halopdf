@@ -6,13 +6,13 @@ use crate::style::{StyleCx, StyleReplacements};
 /// Only apps write `Looks`: a replacement for one component type's style function, keyed by its `StyleKey`.
 /// Variants and token groups describe themselves and are not registered. `InstallSpec::looks` freezes it.
 #[derive(Default)]
-pub(in crate) struct Looks {
+pub struct Looks {
     replacements: StyleReplacements,
 }
 
 impl Looks {
     /// No replacements.
-    pub(in crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         Looks { replacements: StyleReplacements::new() }
     }
 

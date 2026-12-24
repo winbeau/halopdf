@@ -225,9 +225,9 @@ pub struct FitItem {
     /// The item's extent along the strip, in points.
     pub extent: f32,
     /// The item's section.
-    pub(in crate) section: u16,
+    pub section: u16,
     /// Whether the item may overflow.
-    pub(in crate) keep: FitKeep,
+    pub keep: FitKeep,
     /// The extent of the item's shorter form, if it has one.
     pub short: Option<f32>,
 }
@@ -263,7 +263,7 @@ fn item_extent(value: f32) -> f64 {
 
 /// The length of the items marked in `shown`, with `gap` between neighbours of a section and `section_gap` between
 /// neighbours of different sections.
-pub(in crate) fn run_extent(items: &[FitItem], shown: &[bool], gap: f64, section_gap: f64) -> f64 {
+pub fn run_extent(items: &[FitItem], shown: &[bool], gap: f64, section_gap: f64) -> f64 {
     let mut total = 0.0;
     let mut previous: Option<u16> = None;
     for (item, _) in items.iter().zip(shown).filter(|(_, shown)| **shown) {

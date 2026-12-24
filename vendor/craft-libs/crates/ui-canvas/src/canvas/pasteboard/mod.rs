@@ -27,7 +27,7 @@ const QUAD: PartKey = PartKey::new("quad");
 /// The pasteboard's colour.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum PasteboardColor {
+pub enum PasteboardColor {
     /// The canvas surround: the theme's canvas surface and its pattern.
     #[default]
     Default,
@@ -45,7 +45,7 @@ pub(in crate) enum PasteboardColor {
 
 impl PasteboardColor {
     /// The fill, or `None` for the theme's.
-    pub(in crate) fn fill(self) -> Option<DataColor> {
+    pub fn fill(self) -> Option<DataColor> {
         match self {
             PasteboardColor::Default => None,
             PasteboardColor::Black => Some(DataColor::new(Color32::from_gray(0))),
@@ -60,7 +60,7 @@ impl PasteboardColor {
 /// The border around each page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum PageBorder {
+pub enum PageBorder {
     /// The floating surface's soft shadow, offset down; a plain offset copy of the page while the view is turned.
     #[default]
     DropShadow,
@@ -73,22 +73,22 @@ pub(in crate) enum PageBorder {
 /// One page or artboard on the pasteboard, in document units.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct PageFrame {
+pub struct PageFrame {
     /// The page's rectangle in document space.
-    pub(in crate) rect: DocRect,
+    pub rect: DocRect,
     /// Shown above the page's top-left corner (artboards, spreads); `None` shows nothing.
-    pub(in crate) name: Option<String>,
+    pub name: Option<String>,
     /// The page's own fill under the document (an artboard's background), or `None` for none.
-    pub(in crate) fill: Option<DataColor>,
+    pub fill: Option<DataColor>,
     /// An artboard's edge: `Some(true)` for the active board (an accent edge, its name in the normal text colour),
     /// `Some(false)` for another board (a faint dark edge, its name muted); `None` for a plain page, which only the
     /// border shows.
-    pub(in crate) active: Option<bool>,
+    pub active: Option<bool>,
 }
 
 impl PageFrame {
     /// A page at `rect` with no name, fill or active mark.
-    pub(in crate) fn new(rect: DocRect) -> Self {
+    pub fn new(rect: DocRect) -> Self {
         Self { rect, name: None, fill: None, active: None }
     }
 
@@ -108,7 +108,7 @@ impl PageFrame {
 
     /// Sets the page's own fill under the document.
     #[must_use]
-    pub(in crate) fn fill(mut self, fill: DataColor) -> Self {
+    pub fn fill(mut self, fill: DataColor) -> Self {
         self.fill = Some(fill);
         self
     }
@@ -143,15 +143,15 @@ pub struct PasteboardStyle {
 /// What the pasteboard reports: its response, the page name clicked and the pasteboard menu request.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PasteboardOutput {
+pub struct PasteboardOutput {
     /// The pasteboard's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// A page name was clicked: the index of its frame. The app selects the artboard or page.
-    pub(in crate) name_clicked: Option<usize>,
+    pub name_clicked: Option<usize>,
     /// The secondary button was released on the canvas background outside every page and name (a press no canvas
     /// control claimed), at this document point, or the Menu key or Shift+F10 reached the focused canvas (at the
     /// view's centre): the app opens its pasteboard menu there.
-    pub(in crate) context_at: Option<Point>,
+    pub context_at: Option<Point>,
 }
 
 impl Outcome for PasteboardOutput {
@@ -189,7 +189,7 @@ pub struct Pasteboard<'a> {
 
 impl<'a> Pasteboard<'a> {
     /// A pasteboard named `label` around `pages`. A single-image document passes one page: its bounds.
-    pub(in crate) fn new(label: impl Into<Label>, pages: &'a [PageFrame]) -> Self {
+    pub fn new(label: impl Into<Label>, pages: &'a [PageFrame]) -> Self {
         Pasteboard {
             common: Common::new(),
             pages,
@@ -238,7 +238,7 @@ impl<'a> Pasteboard<'a> {
     }
 
     /// The page under the document point `at`, if any; of overlapping pages the last one.
-    pub(in crate) fn page_at(pages: &[PageFrame], at: Point) -> Option<usize> {
+    pub fn page_at(pages: &[PageFrame], at: Point) -> Option<usize> {
         pages.iter().rposition(|page| page.rect.abs().contains(at))
     }
 }

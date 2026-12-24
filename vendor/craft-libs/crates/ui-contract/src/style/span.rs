@@ -14,21 +14,21 @@ pub struct Span<'a> {
     /// Tabular figures.
     pub tabular: bool,
     /// The monospace face.
-    pub(in crate) mono: bool,
+    pub mono: bool,
     /// The muted text colour.
-    pub(in crate) muted: bool,
+    pub muted: bool,
     /// A shortcut hint: muted.
-    pub(in crate) shortcut: bool,
+    pub shortcut: bool,
     /// A search match highlight.
-    pub(in crate) highlight: bool,
+    pub highlight: bool,
     /// Underlined in the span's colour, `stroke.thin` wide, along the bottom of the line box.
-    pub(in crate) underline: bool,
+    pub underline: bool,
     /// Struck through in the span's colour, `stroke.thin` wide, as `underline` draws its line.
-    pub(in crate) strikethrough: bool,
+    pub strikethrough: bool,
     /// The role's semibold face, at the role's size.
-    pub(in crate) strong: bool,
+    pub strong: bool,
     /// Underlined in the ink of this tone.
-    pub(in crate) flag: Option<Tone>,
+    pub flag: Option<Tone>,
 }
 
 impl<'a> Span<'a> {
@@ -50,7 +50,7 @@ impl<'a> Span<'a> {
     }
 
     /// Underlines the span in the ink of `tone` (spelling `Bad`, grammar `Info`).
-    pub(in crate) fn flag(mut self, tone: Tone) -> Self {
+    pub fn flag(mut self, tone: Tone) -> Self {
         self.flag = Some(tone);
         self
     }
@@ -80,13 +80,13 @@ impl<'a> Span<'a> {
     }
 
     /// A shortcut hint.
-    pub(in crate) fn shortcut(mut self) -> Self {
+    pub fn shortcut(mut self) -> Self {
         self.shortcut = true;
         self
     }
 
     /// A match highlight.
-    pub(in crate) fn highlight(mut self) -> Self {
+    pub fn highlight(mut self) -> Self {
         self.highlight = true;
         self
     }

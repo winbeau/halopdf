@@ -61,7 +61,7 @@ impl<T> Entry<T> {
 
     /// A caption over the entries after it, up to the next heading or separator, that names their group for assistive
     /// technology too. Like a separator it takes no pick and no lead, and steps and type-ahead pass over it.
-    pub(in crate) fn heading(label: impl Into<Label>) -> Self {
+    pub fn heading(label: impl Into<Label>) -> Self {
         Entry { row: Row::Heading(label.into()) }
     }
 
@@ -78,6 +78,23 @@ impl<T> Entry<T> {
     #[must_use]
     pub fn swatch(self, color: Srgba) -> Self {
         self.icon(IconSpec::swatch(color))
+    }
+
+    /// The empty swatch of a colour the theme decides, in the icon's place, so the label lines up with the labels of
+    /// entries that have swatches. A separator has none.
+    #[must_use]
+    pub fn empty_swatch(self) -> Self {
+        self.icon(IconSpec::empty_swatch())
+    }
+
+    /// The text a closed control shows for the entry in place of its label (a tab leader's fill without its number).
+    /// The list, type-ahead and the accessible value keep the label. A heading or separator has none.
+    #[must_use]
+    pub fn closed_label(mut self, text: impl Into<Label>) -> Self {
+        if let Row::Item(item) = &mut self.row {
+            item.closed = Some(text.into());
+        }
+        self
     }
 
     /// Whether the entry can be picked; a disabled entry shows dimmed and never takes the lead.
@@ -104,7 +121,7 @@ impl<T> Entry<T> {
     /// A row only the open list offers is not stepped: an action such as "Load…", or a choice that is costly to reach in
     /// passing (a file read from disk at each step).
     #[must_use]
-    pub(in crate) fn stepped(mut self, on: bool) -> Self {
+    pub fn stepped(mut self, on: bool) -> Self {
         if let Row::Item(item) = &mut self.row {
             item.stepped = on;
         }
@@ -159,7 +176,7 @@ impl<T> Entry<T> {
     }
 
     /// Whether a step over the closed control stops on the entry: an enabled, stepped item.
-    pub(in crate) fn is_stepped(&self) -> bool {
+    pub fn is_stepped(&self) -> bool {
         matches!(&self.row, Row::Item(item) if item.enabled && item.stepped)
     }
 

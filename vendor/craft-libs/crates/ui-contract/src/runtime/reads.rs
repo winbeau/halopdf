@@ -50,9 +50,9 @@ impl BindKey {
 /// One measure a reader made from the value it read: what it was offered and the size it took.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Sample {
-    pub(in crate) proposal: Proposal,
-    pub(in crate) room: Option<f32>,
-    pub(in crate) took: Vec2,
+    pub proposal: Proposal,
+    pub room: Option<f32>,
+    pub took: Vec2,
 }
 
 crate::stays!(Read);
@@ -79,7 +79,7 @@ pub(crate) struct Reads {
 #[derive(Default)]
 pub(crate) struct Runs(Vec<Id>);
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Reads) -> R) -> R {
+fn with<R>(ctx: &Context, f: impl FnOnce(&mut Reads) -> R) -> R {
     let viewport = pass::current_viewport(ctx);
     let pass_nr = pass::pass_nr(ctx, viewport);
     PerViewport::<Stamped<Reads>>::with_pass(ctx, viewport, pass_nr, |reads, _| *reads = Reads::default(), f)
@@ -161,11 +161,11 @@ impl Contribution for MeasuredRead {
 #[derive(Default)]
 pub(crate) struct EarlierReads {
     /// Another component read it, in a real or a measuring run.
-    pub(in crate) other: bool,
+    pub other: bool,
     /// The editor read it in a measuring run.
-    pub(in crate) measured: bool,
+    pub measured: bool,
     /// The measures the editor made from the value it read, each once.
-    pub(in crate) samples: Vec<Sample>,
+    pub samples: Vec<Sample>,
 }
 
 /// The reads `key` reaches (`BindKey::reaches`) made so far in this pass, as `editor`'s edit of it sees them.

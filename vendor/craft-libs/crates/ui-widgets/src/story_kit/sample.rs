@@ -14,7 +14,7 @@ const WORDS: [&str; 4] = ["First", "Second", "Third", "Fourth"];
 
 /// Shows the sample words at `range`, one `Text` child each.
 #[doc(hidden)]
-pub(in crate) fn words(ui: &mut Ui, range: Range<usize>) {
+pub fn words(ui: &mut Ui, range: Range<usize>) {
     for word in &WORDS[range] {
         Text::new(*word).show(ui);
     }

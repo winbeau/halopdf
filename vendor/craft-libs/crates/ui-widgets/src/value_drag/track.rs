@@ -7,9 +7,9 @@ use crate::runtime::env::Label;
 use crate::style::{StyleColor, StyleCx, SurfaceEdge, SurfaceKind, SurfaceStyle, TextLook, TrackLook, TypeRole, UiTokens};
 use craft_behavior::intent::{MoveMods, NavMove};
 use craft_behavior::nav::{LARGE_STEPS, STEP_SHARE, StepResult, ValueAxes, ValueSteps, snap_to_step, step_value};
-use craft_behavior::{Flow, PartKey, PartRef, PressState, ValueDrag, Wheel, wheel_step};
+use craft_behavior::{Flow, PartKey, PartRef, PressPhase, PressState, ValueDrag, Wheel, wheel_step};
 use craft_theme::{KnobShape, Rgba, Stateful, States};
-use egui::{CornerRadius, Pos2, Rangef, Rect, Vec2};
+use egui::{CornerRadius, Pos2, Rangef, Rect, Stroke, Vec2};
 use std::ops::{Range, RangeInclusive};
 
 /// The part a track face paints as: the groove across the middle of the control.
@@ -37,6 +37,21 @@ pub(crate) fn knob(cx: &StyleCx<'_>) -> Stateful<SurfaceStyle> {
     let colors = &cx.tokens.color;
     let disabled = knob.disabled(cx.color(colors.state.disabled_fill).egui(), cx.color(colors.line.divider).egui());
     Stateful::new(knob).off(States::new(knob, knob, knob, disabled))
+}
+
+/// A range slider's thumb: a flat handle in the text colour with a muted edge, all in the disabled text colour when
+/// disabled.
+pub(crate) fn handle(cx: &StyleCx<'_>) -> Stateful<SurfaceStyle> {
+    let text = &cx.tokens.color.text;
+    let width = cx.tokens.stroke.thin;
+    let face = |fill: Rgba, edge: Rgba| SurfaceStyle {
+        fill: cx.color(fill).egui(),
+        radius: UiTokens::corner(cx.tokens.shape.radius.sm),
+        edge: SurfaceEdge::Border(Stroke::new(width, cx.color(edge).egui())),
+        shadow: None,
+    };
+    let on = face(text.normal, text.muted);
+    Stateful::new(on).off(States::new(on, on, on, face(text.disabled, text.disabled)))
 }
 
 /// Paints `points`, a pointer thumb, in the face and edge colours of `face`.
@@ -76,13 +91,13 @@ pub(crate) fn travel(rect: Rect, thumb: f32) -> Rangef {
 
 /// A caller's look for the groove: a component shown as the face of the `GROOVE` part, such as a colour gradient. It
 /// replaces the groove and the fill.
-pub(in crate) struct TrackFace<'a>(FaceFn<'a>);
+pub struct TrackFace<'a>(FaceFn<'a>);
 
 type FaceFn<'a> = Box<dyn Fn(&mut PaintUi<'_>, PartRef) + 'a>;
 
 impl<'a> TrackFace<'a> {
     /// A track painted by `face`.
-    pub(in crate) fn new<C: Show + Clone + 'a>(face: C) -> Self {
+    pub fn new<C: Show + Clone + 'a>(face: C) -> Self {
         TrackFace(Box::new(move |ui, part| ui.face(part, face.clone())))
     }
 
@@ -94,8 +109,8 @@ impl<'a> TrackFace<'a> {
 /// The room marks keep: the gap below a tick before its label, and how near a mark a drag snaps to it.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct MarkSpace {
-    pub(in crate) label_gap: f32,
-    pub(in crate) snap: f32,
+    pub label_gap: f32,
+    pub snap: f32,
 }
 
 impl MarkSpace {
@@ -113,7 +128,7 @@ pub(crate) struct Marks {
     /// The labels under marks, with their values.
     labels: Vec<(f64, Label)>,
     /// Evenly spaced ticks: one more than this, none for 0.
-    pub(in crate) ticks: usize,
+    pub ticks: usize,
     /// The labels resolved and measured by the last `lay_out`.
     shaped: Vec<(f64, String, Vec2)>,
 }
@@ -121,6 +136,11 @@ pub(crate) struct Marks {
 impl Marks {
     pub fn set(&mut self, values: &[f64]) {
         self.values = values.iter().copied().filter(|value| value.is_finite()).collect();
+    }
+
+    pub fn set_labelled<L: Into<Label>>(&mut self, marks: impl IntoIterator<Item = (f64, L)>) {
+        self.labels = marks.into_iter().map(|(value, label)| (value, label.into())).filter(|(value, _)| value.is_finite()).collect();
+        self.values = self.labels.iter().map(|(value, _)| *value).collect();
     }
 
     /// Resolves and measures the labels in the caption role.
@@ -165,14 +185,14 @@ impl Marks {
 /// at each end ([`travel`]).
 #[derive(Clone, Copy)]
 pub(crate) struct Along {
-    pub(in crate) area: Rect,
-    pub(in crate) flow: Flow,
-    pub(in crate) thumb: f32,
+    pub area: Rect,
+    pub flow: Flow,
+    pub thumb: f32,
 }
 
 impl Along {
     /// The span the thumbs' centres travel, left to right.
-    pub(in crate) fn travel(&self) -> Rangef {
+    pub fn travel(&self) -> Rangef {
         travel(self.area, self.thumb)
     }
 
@@ -187,7 +207,7 @@ impl Along {
     }
 
     /// The x of `position` (0 to 1) along the track, mirrored under right-to-left.
-    pub(in crate) fn x(&self, position: f64) -> f32 {
+    pub fn x(&self, position: f64) -> f32 {
         let travel = self.travel();
         let along = position as f32 * travel.span();
         if self.flow.is_rtl() { travel.max - along } else { travel.min + along }
@@ -195,7 +215,7 @@ impl Along {
 
     /// Where a press grabs the thumb at `position`: as wide as the drawn thumb and as tall as the area, cut to the
     /// area so it never reaches past the control's edge.
-    pub(in crate) fn thumb_rect(&self, position: f64) -> Rect {
+    pub fn thumb_rect(&self, position: f64) -> Rect {
         Rect::from_center_size(Pos2::new(self.x(position), self.area.center().y), Vec2::new(self.thumb, self.area.height())).intersect(self.area)
     }
 
@@ -208,9 +228,9 @@ impl Along {
 
 /// The colours of marks and their labels.
 pub(crate) struct MarkInk {
-    pub(in crate) marks: StyleColor,
-    pub(in crate) labels: StyleColor,
-    pub(in crate) role: TypeRole,
+    pub marks: StyleColor,
+    pub labels: StyleColor,
+    pub role: TypeRole,
 }
 
 /// Paints the ticks, the marks and the labels under the groove of `along`, the labels kept inside `whole`.
@@ -248,9 +268,9 @@ pub(crate) fn paint_trim(draw: &Draw<'_>, (start, end): (f64, f64), scale: &Scal
 /// The part of the groove painted in `color`, from `from` to `to` along the reading direction, measured from the start edge.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Fill {
-    pub(in crate) color: StyleColor,
-    pub(in crate) from: f32,
-    pub(in crate) to: f32,
+    pub color: StyleColor,
+    pub from: f32,
+    pub to: f32,
 }
 
 /// Paints the groove of `along` in `groove`, and `fill` over it. The groove runs from the centre of a thumb at the
@@ -287,8 +307,8 @@ const STEPLESS_DECIMALS: usize = 1;
 /// A range with an optional step and the scale that spreads it over a track.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Scale {
-    pub(in crate) min: f64,
-    pub(in crate) max: f64,
+    pub min: f64,
+    pub max: f64,
     step: Option<f64>,
     kind: SliderScale,
 }
@@ -299,7 +319,7 @@ const LARGE_POSITION: f64 = 0.1;
 impl Scale {
     /// The range in ascending order. A step that is not a positive number is none. A scale that does not fit the
     /// range stays linear.
-    pub(in crate) fn new(range: &RangeInclusive<f64>, step: Option<f64>, kind: SliderScale) -> Self {
+    pub fn new(range: &RangeInclusive<f64>, step: Option<f64>, kind: SliderScale) -> Self {
         let (a, b) = (*range.start(), *range.end());
         debug_assert!(a.is_finite() && b.is_finite(), "a slider's range needs finite bounds, not {a}..={b}");
         let (min, max) = if a <= b { (a, b) } else { (b, a) };
@@ -330,7 +350,7 @@ impl Scale {
     }
 
     /// The value at `position` along the track, unsnapped: the inverse of [`Scale::position`].
-    pub(in crate) fn at_position(&self, position: f64) -> f64 {
+    pub fn at_position(&self, position: f64) -> f64 {
         let t = position.clamp(0.0, 1.0);
         match self.kind {
             SliderScale::Linear => self.min + t * self.span(),
@@ -345,7 +365,7 @@ impl Scale {
     }
 
     /// The value halfway along the track.
-    pub(in crate) fn middle(&self) -> f64 {
+    pub fn middle(&self) -> f64 {
         self.at_position(0.5)
     }
 
@@ -363,7 +383,7 @@ impl Scale {
     }
 
     /// The change of one arrow press: the step, or a hundredth of the range.
-    pub(in crate) fn small(&self) -> f64 {
+    pub fn small(&self) -> f64 {
         self.step.unwrap_or(self.span() * STEP_SHARE)
     }
 
@@ -399,14 +419,14 @@ impl Scale {
     }
 
     /// The value a move gives from `value`, kept between `low` and `high`.
-    pub(in crate) fn stepped(&self, value: f64, bounds: (f64, f64), mv: NavMove, mods: MoveMods) -> Option<f64> {
+    pub fn stepped(&self, value: f64, bounds: (f64, f64), mv: NavMove, mods: MoveMods) -> Option<f64> {
         let StepResult::Set(next) = step_value(&self.steps(value, bounds, None), ValueAxes::Both, mv, mods) else { return None };
         Some(self.settled(next, bounds))
     }
 
     /// The value a wheel event gives from `value`, kept between `low` and `high`: one notch is `notch` values, the
     /// step by default.
-    pub(in crate) fn wheeled(&self, value: f64, bounds: (f64, f64), wheel: &Wheel, rtl: bool, notch: Option<f64>) -> Option<f64> {
+    pub fn wheeled(&self, value: f64, bounds: (f64, f64), wheel: &Wheel, rtl: bool, notch: Option<f64>) -> Option<f64> {
         let StepResult::Set(next) = wheel_step(&self.steps(value, bounds, notch), ValueAxes::Both, wheel, rtl) else { return None };
         Some(self.settled(next, bounds))
     }
@@ -426,15 +446,24 @@ pub(crate) enum Press {
 }
 
 impl Press {
+    /// The thumb the press moves with the pointer at `x`, from `origin`.
+    pub fn thumb(self, origin: f32, x: f32) -> Option<usize> {
+        match self {
+            Press::Grab(i) | Press::Jump(i) => Some(i),
+            Press::Either { first, .. } if x < origin => Some(first),
+            Press::Either { last, .. } if x > origin => Some(last),
+            Press::Either { .. } | Press::Span => None,
+        }
+    }
 
     /// The press moves a thumb by the pointer's travel instead of taking it to the pointer.
-    pub(in crate) fn grabs(self) -> bool {
+    pub fn grabs(self) -> bool {
         !matches!(self, Press::Jump(_))
     }
 
     /// Whether the press can move thumb `i`: the one it grabs or jumps, either of overlapping thumbs, or every thumb
     /// of a span.
-    pub(in crate) fn moves(self, i: usize) -> bool {
+    pub fn moves(self, i: usize) -> bool {
         match self {
             Press::Grab(j) | Press::Jump(j) => i == j,
             Press::Either { first, last } => i == first || i == last,
@@ -447,11 +476,11 @@ impl Press {
 /// moves.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct ThumbRing {
-    pub(in crate) color: Stateful<StyleColor>,
+    pub color: Stateful<StyleColor>,
     /// The ring's width.
-    pub(in crate) width: f32,
+    pub width: f32,
     /// The room between a surface thumb's edge and the ring.
-    pub(in crate) gap: f32,
+    pub gap: f32,
 }
 
 impl ThumbRing {
@@ -508,17 +537,27 @@ pub(crate) fn grown(points: &[Pos2], out: f32) -> Vec<Pos2> {
     points.iter().map(|p| centre + (*p - centre) * k).collect()
 }
 
+/// Where the pointer was when the press began and where it is, once a drag has started.
+pub(crate) fn pointer(state: &PressState) -> Option<(Pos2, Pos2)> {
+    match state.phase {
+        PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. } | PressPhase::Release { start, pos, .. } => {
+            Some((start.origin, pos))
+        }
+        _ => None,
+    }
+}
+
 /// Which thumb a press at a point moves, for thumbs at given places along a track.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pick {
     /// A press within this distance of a thumb's centre grabs it.
-    pub(in crate) reach: f32,
+    pub reach: f32,
     /// Thumbs whose centres are closer than this overlap.
-    pub(in crate) overlap: f32,
+    pub overlap: f32,
     /// A wrapping track's period in points; 0 when it does not wrap.
-    pub(in crate) period: f32,
+    pub period: f32,
     /// A press between two thumbs drags them together instead of moving the nearer one.
-    pub(in crate) span: bool,
+    pub span: bool,
 }
 
 impl Pick {
@@ -551,9 +590,9 @@ impl Pick {
 
 /// Turns a press into the value of the thumb it moves, in `units` along a track whose thumbs' centres run over `track`.
 pub(crate) struct Travel {
-    pub(in crate) track: Range<f32>,
-    pub(in crate) units: RangeInclusive<f64>,
-    pub(in crate) rtl: bool,
+    pub track: Range<f32>,
+    pub units: RangeInclusive<f64>,
+    pub rtl: bool,
 }
 
 impl Travel {

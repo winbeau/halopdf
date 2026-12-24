@@ -32,16 +32,16 @@ pub(crate) mod stories;
 /// A group of the drawer: a heading over the tools that belong under it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct DrawerGroup<T> {
+pub struct DrawerGroup<T> {
     /// The group's heading.
-    pub(in crate) label: Label,
+    pub label: Label,
     /// The group's tools, in the order the drawer lists them.
-    pub(in crate) tools: Vec<RailTool<T>>,
+    pub tools: Vec<RailTool<T>>,
 }
 
 impl<T> DrawerGroup<T> {
     /// A group headed `label` that lists `tools`.
-    pub(in crate) fn new(label: impl Into<Label>, tools: Vec<RailTool<T>>) -> Self {
+    pub fn new(label: impl Into<Label>, tools: Vec<RailTool<T>>) -> Self {
         DrawerGroup { label: label.into(), tools }
     }
 }
@@ -49,7 +49,7 @@ impl<T> DrawerGroup<T> {
 /// A change to the toolbar that the user made in the drawer. The host applies it with [`apply_toolbar_edit`].
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) enum ToolbarEdit<T> {
+pub enum ToolbarEdit<T> {
     /// Put the tool on the toolbar at `at`.
     #[non_exhaustive]
     Add {
@@ -111,24 +111,28 @@ impl<T> ToolbarEdit<T> {
     }
 
     /// Remove the occurrence at `index` in `slot`.
-    pub(in crate) fn remove_from(slot: SlotId, index: usize) -> Self {
+    pub fn remove_from(slot: SlotId, index: usize) -> Self {
         ToolbarEdit::RemoveFrom { slot, index }
     }
 
+    /// Move the occurrence at `index` in `slot` to `at`.
+    pub fn move_from(slot: SlotId, index: usize, at: DropAt) -> Self {
+        ToolbarEdit::MoveFrom { slot, index, at }
+    }
 }
 
 /// What the drawer reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct ToolbarDrawerOutput<T> {
+pub struct ToolbarDrawerOutput<T> {
     /// The drawer's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The changes made in this pass, in order.
-    pub(in crate) edits: Vec<ToolbarEdit<T>>,
+    pub edits: Vec<ToolbarEdit<T>>,
     /// The tool of the row the user selected.
-    pub(in crate) select: Option<T>,
+    pub select: Option<T>,
     /// The drawer closed in this pass; the host stops showing it.
-    pub(in crate) closed: bool,
+    pub closed: bool,
 }
 
 impl<T: Value> Outcome for ToolbarDrawerOutput<T> {
@@ -154,7 +158,7 @@ impl<T: Value> Outcome for ToolbarDrawerOutput<T> {
 #[must_use = "show the drawer with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
 #[pattern(probe(ToolbarDrawer<'static, u8>))]
-pub(in crate) struct ToolbarDrawer<'a, T: Value + 'static> {
+pub struct ToolbarDrawer<'a, T: Value + 'static> {
     rail: Rect,
     groups: &'a [DrawerGroup<T>],
     toolbar: &'a [ToolSlot<T>],
@@ -176,7 +180,7 @@ pub(in crate) struct ToolbarDrawer<'a, T: Value + 'static> {
 /// What a `ToolbarDrawer` offers besides its list.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate) enum DrawerKind {
+pub enum DrawerKind {
     /// The list alone.
     #[default]
     Plain,
@@ -188,13 +192,13 @@ pub(in crate) enum DrawerKind {
 impl<'a, T: Value + 'static> ToolbarDrawer<'a, T> {
     /// A drawer beside `rail` (the rail's rect), listing `groups`, over a toolbar of `toolbar` slots. `dropped` is the
     /// drag the rail took in this pass (`ToolRailOutput::dropped`); the drawer turns it into an edit.
-    pub(in crate) fn new(rail: Rect, groups: &'a [DrawerGroup<T>], toolbar: &'a [ToolSlot<T>], dropped: Option<ToolDropped>) -> Self {
+    pub fn new(rail: Rect, groups: &'a [DrawerGroup<T>], toolbar: &'a [ToolSlot<T>], dropped: Option<ToolDropped>) -> Self {
         ToolbarDrawer { rail, groups, toolbar, opens: Side::End, dropped, opener: None, kind: DrawerKind::Plain, grouped_tools_drag: false }
     }
 
     /// The control that opened the drawer, the rail's Edit Toolbar button (`ToolRailOutput::edit_toolbar`): the focus
     /// returns to it when the drawer closes. The drawer still hangs from the rail.
-    pub(in crate) fn opened_by(mut self, opener: &Response) -> Self {
+    pub fn opened_by(mut self, opener: &Response) -> Self {
         self.opener = Some(opener.clone());
         self
     }
@@ -399,7 +403,7 @@ impl<T: Value + 'static> ToolbarDrawer<'_, T> {
 
 /// The edit a drag dropped on the rail at `at` asks for, `None` when it changes nothing: a tool of the rail dropped on its own
 /// slot stays where it is, and a drag whose tool is gone is dropped.
-pub(in crate) fn drop_edit<T: Value>(drag: ToolDrag, at: DropAt, groups: &[DrawerGroup<T>], toolbar: &[ToolSlot<T>]) -> Option<ToolbarEdit<T>> {
+pub fn drop_edit<T: Value>(drag: ToolDrag, at: DropAt, groups: &[DrawerGroup<T>], toolbar: &[ToolSlot<T>]) -> Option<ToolbarEdit<T>> {
     match drag {
         ToolDrag::Drawer { group, index } => {
             let tool = groups.get(group)?.tools.get(index)?;
@@ -416,7 +420,7 @@ pub(in crate) fn drop_edit<T: Value>(drag: ToolDrag, at: DropAt, groups: &[Drawe
 }
 
 /// The toolbar after `edit`; `defaults` is the toolbar `Reset` goes back to. A slot left with no tool goes.
-pub(in crate) fn apply_toolbar_edit<T: Clone + PartialEq>(slots: &[ToolSlot<T>], edit: &ToolbarEdit<T>, defaults: &[ToolSlot<T>]) -> Vec<ToolSlot<T>> {
+pub fn apply_toolbar_edit<T: Clone + PartialEq>(slots: &[ToolSlot<T>], edit: &ToolbarEdit<T>, defaults: &[ToolSlot<T>]) -> Vec<ToolSlot<T>> {
     match edit {
         ToolbarEdit::Reset => defaults.to_vec(),
         ToolbarEdit::Add { tool, at } => insert(slots.to_vec(), tool.clone(), *at),
