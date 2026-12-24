@@ -42,32 +42,8 @@ pub struct SystemUiFace {
     pub semibold_weight: u16,
 }
 
-impl SystemUiFace {
-    /// A face from its parts.
-    #[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-    pub(super) fn new(family: String, regular: FontData, semibold: FontData, semibold_weight: u16) -> Self {
-        Self { family, regular, semibold, semibold_weight }
-    }
-}
+impl SystemUiFace {}
 
-#[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-static FACE: std::sync::OnceLock<Option<SystemUiFace>> = std::sync::OnceLock::new();
-/// Contexts to repaint when the face resolves.
-#[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-static WAITING: std::sync::Mutex<Vec<Context>> = std::sync::Mutex::new(Vec::new());
-
-/// The OS's interface face, or `None` on the web, without the `system_fonts` feature, or when no
-/// installed family resolves. Resolved once per process. Before the index of installed fonts is
-/// built, this waits for it, so call it from checks, tests or a background thread; the UI thread
-/// asks [`poll_system_ui_face`].
-#[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-pub fn system_ui_face() -> Option<&'static SystemUiFace> {
-    FACE.get_or_init(super::fontique::resolve_system_ui_face).as_ref()
-}
-
-/// The OS's interface face, or `None` on the web, without the `system_fonts` feature, or when no
-/// installed family resolves.
-#[cfg(not(all(feature = "system_fonts", not(target_arch = "wasm32"))))]
 pub fn system_ui_face() -> Option<&'static SystemUiFace> {
     None
 }
@@ -85,9 +61,6 @@ pub fn poll_system_ui_face(ctx: &Context) -> Poll<Option<&'static SystemUiFace>>
 
 /// The face if it has resolved, without waiting or starting the index.
 pub(crate) fn resolved() -> Option<Option<&'static SystemUiFace>> {
-    #[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-    return FACE.get().map(Option::as_ref);
-    #[cfg(not(all(feature = "system_fonts", not(target_arch = "wasm32"))))]
     Some(None)
 }
 
@@ -98,46 +71,4 @@ pub(crate) fn wake_on_resolve(ctx: &Context) {
     }
 }
 
-#[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-fn wait_for(ctx: &Context) {
-    super::fontique::start_building();
-    let mut waiting = WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-    // Checked under the lock that `index_built` takes after setting the face, so a context either
-    // sees the face here or is repainted there.
-    if FACE.get().is_none() && !waiting.contains(ctx) {
-        waiting.push(ctx.clone());
-    }
-}
-
-#[cfg(not(all(feature = "system_fonts", not(target_arch = "wasm32"))))]
 fn wait_for(_ctx: &Context) {}
-
-/// The index's built hook, on the thread that built it: resolves the face, then repaints the
-/// contexts waiting for it.
-#[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-pub(super) fn index_built() {
-    system_ui_face();
-    let waiting = std::mem::take(&mut *WAITING.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-    for ctx in waiting {
-        egui_fonts::wake(&ctx);
-    }
-}
-
-/// Sets `data`'s variation coordinates to `coords`, each clamped to its axis's range, plus the
-/// optical size if the face has that axis. Axes the face lacks are skipped, and so is a tag that
-/// comes again.
-#[cfg(all(feature = "system_fonts", not(target_arch = "wasm32")))]
-pub(super) fn instance(mut data: FontData, coords: impl IntoIterator<Item = ([u8; 4], f32)>) -> FontData {
-    let axes = data.variation_axes();
-    let opsz = (*b"opsz", SYSTEM_UI_OPTICAL_SIZE);
-    for (tag, value) in coords.into_iter().chain([opsz]) {
-        let tag_value = egui::epaint::text::Tag::new(&tag);
-        if data.tweak.coords.as_ref().iter().any(|(t, _)| *t == tag_value) {
-            continue;
-        }
-        if let Some(axis) = axes.iter().find(|axis| axis.tag == tag_value) {
-            data.tweak.coords.push(tag, value.clamp(axis.range.min, axis.range.max));
-        }
-    }
-    data
-}
