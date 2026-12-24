@@ -61,6 +61,15 @@ pub fn settle(h: &mut Harness<'static, HaloPdfApp>) {
     assert!(settled, "pages rendered");
 }
 
+/// Edit text on, and the page on screen read: Edit reads a page that is a picture for its text by itself, and what a click
+/// there takes depends on whether it has.
+pub fn edit_text_when_read(h: &mut Harness<'static, HaloPdfApp>) {
+    assert!(h.execute("edit.edit_text"));
+    h.run_steps(2);
+    wait_until(h, "the page to be read", |app| app.ocr_run.is_none());
+    h.run_steps(2);
+}
+
 /// [`settle`] for an app whose jobs wait in `jobs`: runs them each frame until nothing is waiting to be rendered.
 /// Between calls the page pictures are held back, as a slow render would hold them.
 pub fn settle_held(h: &mut Harness<'static, HaloPdfApp>, jobs: &ManualJobs) {

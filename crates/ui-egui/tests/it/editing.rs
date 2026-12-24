@@ -9692,8 +9692,7 @@ fn test_rotated_image_crop_secondary_click_in_outer_bounding_box_clears_selectio
     h.state_mut().apply_edit(&ctx_h, halopdf_engine::Edit::EditPageImage { page: 0, index: 0, change: halopdf_engine::ImageEdit::RotateBy(45.0) });
     h.run_steps(4);
 
-    assert!(h.execute("edit.edit_text"));
-    h.run_steps(2);
+    support::edit_text_when_read(&mut h);
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let c = r.center();
 
@@ -9754,8 +9753,7 @@ fn a_click_beside_a_turned_picture_in_its_bounds_applies_its_crop() {
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(&ctx_h, edit(halopdf_engine::ImageEdit::RotateBy(45.0)));
     h.run_steps(4);
-    assert!(h.execute("edit.edit_text"));
-    h.run_steps(2);
+    support::edit_text_when_read(&mut h);
     let c = h.state().views[0].page_screen_rect(0).expect("on screen").center();
     click_at(&mut h, c);
     assert!(h.state().views[0].session.image_selection.is_some(), "selected");
