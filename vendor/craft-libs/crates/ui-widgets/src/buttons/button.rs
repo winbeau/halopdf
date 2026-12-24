@@ -57,10 +57,14 @@ pub struct ButtonStyle {
 impl ButtonStyle {
     /// The style of a push button in `cx`; the split button shares it.
     pub(super) fn of(cx: &StyleCx<'_>) -> ButtonStyle {
-        let (text, icon) = face::ink(cx);
+        // One that is `selected`, the tool in hand, looks pressed in, as a toggle button that is on.
+        let (off, on) = (cx.variant_look(), face::on_parts(cx));
+        let (mut text, mut icon) = face::ink(cx);
+        text.color = text.color.on(on.text.off);
+        icon.color = icon.color.on(on.text.off);
         ButtonStyle {
-            surface: face::surface(cx, &cx.variant_look()),
-            metrics: face::metrics(cx, &cx.variant_look()),
+            surface: face::on_surface(cx, &off, &on),
+            metrics: face::metrics(cx, &off),
             focus: face::focus(cx),
             text,
             icon,

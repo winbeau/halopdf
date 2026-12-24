@@ -17,7 +17,7 @@ use super::cx::{Decls, PartExtras};
 use super::overlay::{self, Anchor, Layer, Overlay, Place};
 use super::{Common, Component, Cx, Props as _, Show, TipFn, Tooltip, TooltipAt, TooltipSpec, TooltipWhen};
 use crate::primitives::sensing::PartDecl;
-use crate::primitives::{TextRun, Wrap};
+use crate::primitives::{TextLayout, TextRun, Wrap};
 use crate::runtime::access::scope::LabelPatch;
 use crate::runtime::access::{Access, Name};
 use crate::runtime::egui::memory as store;
@@ -124,6 +124,21 @@ impl TipWords {
         let off = self.off.as_deref().map(|off| Span::new(off).muted());
         let spans = [Some(name), more.map(Span::new), off].into_iter().flatten();
         spans.map(|span| TextRun::spans(vec![span]).wrap(Wrap::Wrap))
+    }
+
+    /// The top of each part laid out as `parts`, and the foot of the last: baselines of neighbouring parts stand `pitch`
+    /// apart, whatever room the fonts of a part's line take.
+    fn tops(parts: &[TextLayout], pitch: f32) -> (Vec<f32>, f32) {
+        let (mut tops, mut foot, mut baseline) = (Vec::new(), 0.0, None);
+        for part in parts {
+            let top = baseline.map_or(0.0, |last: f32| last + pitch - part.first_baseline);
+            let rows = &part.galley.rows;
+            let below = rows.first().zip(rows.last()).map_or(0.0, |(first, last)| last.pos.y - first.pos.y);
+            baseline = Some(top + part.first_baseline + below);
+            foot = top + part.size().y;
+            tops.push(top);
+        }
+        (tops, foot)
     }
 }
 
@@ -451,8 +466,9 @@ pub struct TipStyle {
     surface: SurfaceLook,
     #[style(metrics)]
     metrics: Metrics,
-    /// Between the name, what the control does and why it is off: `space.gap.tight`.
-    gap: f32,
+    /// Between the lines of the name, what the control does and why it is off: a line of the label role and
+    /// `space.gap.tight`.
+    pitch: f32,
 }
 
 /// The text of a tooltip, on a popup surface.
@@ -484,12 +500,14 @@ impl Component for TipText {
         let clear = metrics.padding.start;
         metrics.padding.top = metrics.padding.top.max(clear);
         metrics.padding.bottom = metrics.padding.bottom.max(clear);
-        TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics, gap: cx.tokens.space.gap.tight }
+        let pitch = cx.tokens.typography.label.line_height + cx.tokens.space.gap.tight;
+        TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics, pitch }
     }
 
     fn measure(&mut self, cx: &super::MeasureCx<'_, Self>) -> Vec2 {
-        let sizes = self.words.runs().map(|run| cx.layout(&run).size());
-        sizes.reduce(|all, next| Vec2::new(all.x.max(next.x), all.y + cx.style.gap + next.y)).unwrap_or_default()
+        let parts: Vec<TextLayout> = self.words.runs().map(|run| cx.layout(&run)).collect();
+        let width = parts.iter().map(|part| part.size().x).fold(0.0, f32::max);
+        Vec2::new(width, TipWords::tops(&parts, cx.style.pitch).1)
     }
 
     fn sense(&self) -> craft_behavior::Sense {
@@ -501,13 +519,11 @@ impl Component for TipText {
     }
 
     fn paint(&mut self, ui: &mut super::PaintUi<'_>, cx: &Cx<'_, Self>) {
-        let mut rect: Rect = cx.content_rect;
-        for run in self.words.runs() {
-            let draw = ui.draw();
+        let (rect, draw): (Rect, _) = (cx.content_rect, ui.draw());
+        let parts: Vec<TextLayout> = self.words.runs().map(|run| draw.layout(&run, rect.width())).collect();
+        for ((run, part), top) in self.words.runs().zip(&parts).zip(TipWords::tops(&parts, cx.style.pitch).0) {
             // In a room as high as itself: a single line would stand in the middle of a higher one.
-            let height = draw.layout(&run, rect.width()).size().y;
-            draw.text(rect.with_max_y(rect.min.y + height), &run);
-            rect.min.y += height + cx.style.gap;
+            draw.text(Rect::from_min_size(rect.min + egui::vec2(0.0, top), egui::vec2(rect.width(), part.size().y)), &run);
         }
     }
 

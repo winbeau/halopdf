@@ -65,6 +65,6 @@ fn a_document_thumbnail_override_is_scoped_and_window_bounded() {
         assert!((given.height() / given.width() - 4.0 / 3.0).abs() < 0.01, "in a page's proportion: {given:?}");
     }
     assert_eq!(pane(normal, None), original, "the other panes keep theirs");
-    let short = pane(vec2(500.0, 240.0), Some(142.5));
-    assert!(short.height() <= 240.0 * 0.42 + 1.0, "short windows bound the thumbnail: {short:?}");
+    let low = pane(vec2(1000.0, 480.0), None);
+    assert!(low.width() < original.width() && low.height() <= 480.0 * 0.42 + 1.0, "a low window bounds the thumbnail: {low:?}");
 }

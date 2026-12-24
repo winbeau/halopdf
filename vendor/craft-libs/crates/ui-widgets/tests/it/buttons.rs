@@ -266,6 +266,19 @@ fn shown(name: &str, show: fn(&mut Ui) -> Response, compact: bool) -> Shown {
     Shown { width: rect.width(), painted, named, tooltip }
 }
 
+/// A push button that is `selected` (the tool in hand) is painted on a plate at rest, which one that is not has not.
+#[trial]
+fn a_selected_push_button_looks_pressed_in() {
+    let plates = |selected: bool| {
+        let mut fixture = Fixture::new(move |ui| {
+            Button::new("Redact").variant(Variant::GHOST).selected(selected).show(ui);
+        });
+        fixture.settle();
+        fixture.shape_bounds().len()
+    };
+    assert_eq!(plates(true), plates(false) + 1);
+}
+
 #[trial]
 fn an_inline_button_drops_its_label_under_a_compact_group_and_names_itself_by_tooltip() {
     type Case<'a> = (&'a str, fn(&mut Ui) -> Response);

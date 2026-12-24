@@ -222,7 +222,7 @@ fn a_command_hint_is_the_tooltips_second_line() {
     assert!(plain.is_empty(), "with no hint a button that paints its label shows no tooltip: {plain:?}");
 }
 
-/// The tooltip of a control that is off says its name, what it does and why it is off as three runs, the same gap apart,
+/// The tooltip of a control that is off says its name, what it does and why it is off as three runs, their lines evenly set,
 /// however the control says why: by its command's hint, by the tooltip's reason, or by its disabled text.
 #[trial]
 fn a_disabled_controls_tooltip_sets_its_name_its_use_and_its_reason_apart() {
@@ -245,12 +245,12 @@ fn a_disabled_controls_tooltip_sets_its_name_its_use_and_its_reason_apart() {
         fixture.frame(vec![moved(place.get().center())]);
         fixture.advance(DELAY);
         fixture.settle();
-        let runs: Vec<(String, Rect)> = fixture.texts()[before..].iter().map(|run| (run.text.clone(), run.rect)).collect();
+        let runs: Vec<(String, f32)> = fixture.texts()[before..].iter().map(|run| (run.text.clone(), run.baseline)).collect();
         assert_eq!(runs.len(), if three { 3 } else { 2 }, "case {at}: {runs:?}");
         assert!(runs[0].0.starts_with("Bold") && !runs[0].0.contains('\n'), "case {at}: the name first: {runs:?}");
         assert!(runs.last().is_some_and(|(text, _)| text == WHY), "case {at}: why it is off last: {runs:?}");
-        let gaps: Vec<f32> = runs.windows(2).map(|pair| pair[1].1.min.y - pair[0].1.max.y).collect();
-        assert!(gaps.iter().all(|gap| *gap > 0.5 && (gap - gaps[0]).abs() < 0.6), "case {at}: even gaps: {gaps:?}");
+        let steps: Vec<f32> = runs.windows(2).map(|pair| pair[1].1 - pair[0].1).collect();
+        assert!(steps.iter().all(|step| *step > 14.0 && (step - steps[0]).abs() < 0.6), "case {at}: evenly set lines: {steps:?}");
     }
 }
 
