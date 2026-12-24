@@ -140,21 +140,22 @@ pub(super) fn rewritten(
         return Ok(Rewritten { document: doc.clone(), lines: lines.to_vec(), own: source.lines.clone() });
     }
     // Subtract the untouched runs by value, rather than by operator offsets: a rewrite may
-    // split BT/ET or add font resources. A multiset also handles coincident repeated text.
-    let key =
-        |line: &TextLine| (line.text.clone(), line.font.clone(), line.rect.map(f64::to_bits), line.size.to_bits(), line.color.map(f64::to_bits));
-    let mut untouched = std::collections::BTreeMap::new();
-    for (index, line) in lines.iter().enumerate() {
-        if !source.lines.contains(&index) {
-            *untouched.entry(key(line)).or_insert(0_usize) += 1;
-        }
+    // split BT/ET or add font resources. Coincident repeated text counts as often as it is there.
+    // Text after the paragraph in its text object is placed anew, which can change the last digits.
+    const SAME: f64 = 0.02;
+    let key = |line: &TextLine| (line.text.clone(), line.font.clone(), line.color.map(f64::to_bits));
+    let mut untouched: std::collections::BTreeMap<_, Vec<([f64; 4], f64)>> = std::collections::BTreeMap::new();
+    for (_, line) in lines.iter().enumerate().filter(|(index, _)| !source.lines.contains(index)) {
+        untouched.entry(key(line)).or_default().push((line.rect, line.size));
     }
     let mut document = doc.clone();
     rewrite_block_from(&mut document, page, lines.to_vec(), block, Some(text), style, MAX_TYPE3_GLYPHS)?;
     let now = text_lines(&document, page)?;
     let own = now.iter().enumerate().filter(|(_, line)| {
-        let count = untouched.get_mut(&key(line)).filter(|count| **count > 0);
-        count.map(|count| *count -= 1).is_none()
+        let Some(known) = untouched.get_mut(&key(line)) else { return true };
+        let same = |(rect, size): &([f64; 4], f64)| rect.iter().zip(line.rect).all(|(a, b)| (a - b).abs() < SAME) && (size - line.size).abs() < SAME;
+        let found = known.iter().position(same);
+        found.map(|i| known.swap_remove(i)).is_none()
     });
     let own = own.map(|(i, _)| i).collect();
     Ok(Rewritten { document, lines: now, own })
