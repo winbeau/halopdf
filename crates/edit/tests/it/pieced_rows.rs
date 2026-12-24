@@ -6,28 +6,34 @@ use std::sync::Arc;
 use halopdf_cos::Document;
 use halopdf_edit::{BlockStyle, RangeStyle, rewrite_block, text_blocks, text_lines};
 
-/// The rows as macOS writes them: each piece with where it starts beyond the end of the one before, in points.
-const ROWS: [&[(f64, &str)]; 3] = [
-    &[(0.0, "（1）各馆按"), (0.0, "月"), (0.44, "报送数据，由总馆汇总后公布。数据"), (0.0, "口"), (0.44, "径与上"), (0.0, "一")],
-    &[(0.0, "年度"), (0.0, "一"), (0.7, "致，个别项"), (0.0, "目"), (0.7, "因统计范围调整"), (0.0, "而"), (0.7, "有出入的，在附注中说")],
-    &[(0.0, "明。")],
+/// The rows as macOS writes them: how far its letters are set apart to fill it, in ems, and its pieces. One letter by itself is
+/// a piece that says in `/ActualText` which it is, as those do whose glyph the font has for two characters; its room comes
+/// after it, where the others have it in `Tc`.
+const ROWS: [(f64, &[&str]); 3] = [
+    (0.0273, &["（1）各馆按", "月", "报送数据，由总馆汇总后公布。数据", "口", "径与上", "一"]),
+    (0.0463, &["年度", "一", "致，个别项", "目", "因统计范围调整", "而", "有出入的，在附注中说"]),
+    (0.0, &["明。"]),
 ];
 const SIZE: f64 = 16.0;
 
-/// A page of `rows`, whose letters are all as wide as they are high.
-fn page(rows: &[&[(f64, &str)]]) -> Vec<u8> {
-    let mut letters: Vec<char> = rows.iter().flat_map(|row| row.iter()).flat_map(|(_, text)| text.chars()).collect();
+/// A page of the rows, whose letters are all as wide as they are high.
+fn page() -> Vec<u8> {
+    let mut letters: Vec<char> = text().chars().filter(|c| *c != '\n').collect();
     letters.sort_unstable();
     letters.dedup();
     let code = |c: char| letters.iter().position(|own| *own == c).unwrap() + 1;
     let mut content = String::new();
-    for (n, row) in rows.iter().enumerate() {
-        let mut x = 72.0;
-        for (apart, text) in *row {
-            x += apart;
-            let codes: String = text.chars().map(|c| format!("{:04X}", code(c))).collect();
-            content += &format!("BT {SIZE} 0 0 {SIZE} {x} {} Tm /F1 1 Tf <{codes}> Tj ET\n", 530.0 - 22.0 * n as f64);
-            x += text.chars().count() as f64 * SIZE;
+    for (n, (apart, pieces)) in ROWS.iter().enumerate() {
+        let (mut x, y) = (72.0, 530.0 - 22.0 * n as f64);
+        for piece in *pieces {
+            let codes: String = piece.chars().map(|c| format!("{:04X}", code(c))).collect();
+            let shown = format!("{SIZE} 0 0 {SIZE} {x} {y} Tm /F1 1 Tf <{codes}> Tj");
+            let mut own = piece.chars();
+            content += &match (own.next(), own.next()) {
+                (Some(c), None) => format!("/Span << /ActualText <FEFF{:04X}> >> BDC BT {shown} ET EMC\n", u32::from(c)),
+                _ => format!("BT {apart} Tc {shown} 0 Tc ET\n"),
+            };
+            x += piece.chars().count() as f64 * (1.0 + apart) * SIZE;
         }
     }
     let unicode: String = letters.iter().map(|c| format!("<{:04X}> <{:04X}>\n", code(*c), u32::from(*c))).collect();
@@ -46,15 +52,15 @@ fn page(rows: &[&[(f64, &str)]]) -> Vec<u8> {
         .build()
 }
 
-fn text(rows: &[&[(f64, &str)]]) -> String {
-    rows.iter().map(|row| row.iter().map(|(_, text)| *text).collect::<String>()).collect::<Vec<_>>().join("\n")
+fn text() -> String {
+    ROWS.map(|(_, pieces)| pieces.concat()).join("\n")
 }
 
 #[test]
 fn a_justified_row_in_many_pieces_is_one() {
-    let doc = Document::open(Arc::new(page(&ROWS))).unwrap();
+    let doc = Document::open(Arc::new(page())).unwrap();
     let blocks = text_blocks(&doc, 0).unwrap();
-    assert_eq!(blocks.iter().map(|b| b.editor_text.as_str()).collect::<Vec<_>>(), [text(&ROWS)]);
+    assert_eq!(blocks.iter().map(|b| b.editor_text.as_str()).collect::<Vec<_>>(), [text()]);
     // Letters in the middle of it are changed where they are, and those of the other pieces stay.
     let was = text_lines(&doc, 0).unwrap();
     let mut changed = doc.clone();
@@ -71,7 +77,7 @@ fn a_justified_row_in_many_pieces_is_one() {
 /// Larger letters take the paragraph on to further rows, none over another one: cut in pieces, each grew over the next.
 #[test]
 fn larger_letters_share_the_row_out_anew() {
-    let mut doc = Document::open(Arc::new(page(&ROWS))).unwrap();
+    let mut doc = Document::open(Arc::new(page())).unwrap();
     let own = text_blocks(&doc, 0).unwrap().remove(0);
     let ranges = vec![RangeStyle { range: 0..own.editor_text.len(), size: Some(24.0), ..Default::default() }];
     rewrite_block(&mut doc, 0, 0, Some(&own.editor_text), &BlockStyle { ranges, ..Default::default() }).unwrap();

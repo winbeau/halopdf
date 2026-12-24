@@ -1784,6 +1784,9 @@ pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str>
         "the text beside it goes on below, so what is below can't be moved by itself" => {
             Some(tl!("the text beside it goes on below, so what is below can't be moved by itself"))
         }
+        "the paragraphs moved after the first one was changed" => {
+            Some(tl!("the selected paragraphs can't be changed together. Change them one at a time"))
+        }
         other if other.contains("what is below") => Some(tl!("what is below can't be moved on this page")),
         _ => None,
     }

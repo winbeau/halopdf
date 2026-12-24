@@ -523,6 +523,7 @@ comment sort	Color	颜色
 	there isn't enough room at the end of the page for what is below	页面底部放不下下面的内容
 	something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself	页面上有内容从这段旁边一直连到下面，没法只移动下面的内容
 	the text beside it goes on below, so what is below can't be moved by itself	旁边的文字一直接到下面，没法只移动下面的内容
+	the selected paragraphs can't be changed together. Change them one at a time	选中的几段没法一起改，请一段一段地改
 	what is below can't be moved on this page	这一页下面的内容没法移动
 	Move what is below down	把下面的内容往下移
 
