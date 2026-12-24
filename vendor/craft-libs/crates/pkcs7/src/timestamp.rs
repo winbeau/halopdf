@@ -2,13 +2,11 @@
 //!
 //! Transport-free by design: callers encode a request, send it through an explicitly
 //! configured authority at the application boundary, and validate the returned DER response
-//! before the token is attached to a CMS signature. [`respond`] is the TSA-side signer, used
-//! by the deterministic test authority and by a locally configured stamping identity.
+//! before the token is attached to a CMS signature.
 
 use crate::cms::SignedData;
 use crate::der::{self, Tlv, tag};
-use crate::keys::{DigestAlg, PrivateKey};
-use crate::x509::Certificate;
+use crate::keys::DigestAlg;
 use crate::{Error, Time};
 
 const TST_INFO: &str = "1.2.840.113549.1.9.16.1.4";
@@ -24,22 +22,6 @@ pub struct TimestampQuery {
     pub policy: Option<String>,
     pub nonce: Option<u64>,
     pub certificate_request: bool,
-}
-
-/// Identity and digest algorithm used by a timestamp authority to sign tokens.
-pub struct TimestampSigner<'a> {
-    pub key: &'a PrivateKey,
-    pub certificate: &'a Certificate,
-    pub chain: &'a [Certificate],
-    pub digest: DigestAlg,
-}
-
-/// Issuance details for one timestamp response.
-pub struct TimestampIssuance<'a> {
-    pub query: &'a TimestampQuery,
-    pub policy: &'a str,
-    pub generation_time: Time,
-    pub serial: u64,
 }
 
 impl TimestampQuery {
@@ -80,24 +62,6 @@ pub struct TimestampToken {
     pub gen_time: Time,
     /// The TSTInfo nonce, when it has one that fits a `u64` (the size requests use).
     pub nonce: Option<u64>,
-}
-
-impl TimestampToken {
-    /// The TSA's certificate, from the token's embedded certificates.
-    pub fn signer_certificate(&self) -> Option<Certificate> {
-        let token = SignedData::parse(&self.raw).ok()?;
-        token.signer_certificate().cloned()
-    }
-}
-
-/// A caller-supplied transport. The sign crate never creates sockets.
-pub trait TimestampAuthority {
-    fn timestamp(&self, request: &[u8]) -> Result<Vec<u8>, Error>;
-}
-
-/// The certificates carried inside a token's CMS (for trust anchoring at validation time).
-pub fn token_certs(raw: &[u8]) -> Vec<Certificate> {
-    SignedData::parse(raw).map(|sd| sd.certificates).unwrap_or_default()
 }
 
 fn bad(message: impl Into<String>) -> Error {
@@ -198,28 +162,6 @@ pub fn parse_response(bytes: &[u8], query: &TimestampQuery) -> Result<TimestampT
         return Err(bad("time-stamp token was issued under another policy than the one requested"));
     }
     Ok(token)
-}
-
-/// The TSA side: sign a `TimeStampResp` for `query` at `gen_time`. Used by deterministic test
-/// authorities and a locally configured stamping identity, never implied to be a remote TSA.
-pub fn respond(signer: TimestampSigner<'_>, issuance: TimestampIssuance<'_>) -> Result<Vec<u8>, Error> {
-    let TimestampSigner { key, certificate: cert, chain, digest: alg } = signer;
-    let TimestampIssuance { query, policy, generation_time: gen_time, serial } = issuance;
-    let mut info = vec![
-        der::int(1),
-        der::try_oid(policy)?,
-        der::seq(&[&query.digest.algorithm(), &der::octets(&query.imprint)]),
-        der::int(serial),
-        gen_time.encode(),
-    ];
-    if let Some(nonce) = query.nonce {
-        info.push(der::int(nonce));
-    }
-    let refs: Vec<&[u8]> = info.iter().map(Vec::as_slice).collect();
-    let tst_info = der::seq(&refs);
-    let token = crate::cms::sign_encapsulated(key, cert, chain, alg, TST_INFO, &tst_info)?;
-    let status = der::seq(&[&der::int(0)]);
-    Ok(der::seq(&[&status, &token]))
 }
 
 #[cfg(test)]
