@@ -263,7 +263,6 @@ review = ["dep:craft-review", "keymap", "pages"]
 
 rtf = ["dep:craft-rtf"]
 rtf-doc = ["rtf", "craft-rtf/doc"]
-rtf-outlook = ["rtf", "craft-rtf/outlook"]
 
 settings = ["dep:craft-settings"]
 settings-testing = ["settings", "craft-settings/testing"]

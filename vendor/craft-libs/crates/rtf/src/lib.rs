@@ -35,8 +35,6 @@ mod date;
 pub mod doc;
 mod lex;
 mod model;
-#[cfg(feature = "outlook")]
-pub mod outlook;
 mod read;
 mod text;
 mod write;
