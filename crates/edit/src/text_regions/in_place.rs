@@ -339,9 +339,15 @@ struct Row<'a> {
 }
 
 impl Row<'_> {
-    /// How the font of show `show` shows a space, if it does.
-    fn blank(&self, show: usize) -> Option<Vec<u8>> {
-        self.shows.get(show)?.shown.state.font.as_ref()?.1.encode(" ")
+    /// How the font of show `show` shows a space, if it does, and how far that moves the pen (user space).
+    fn blank(&self, show: usize) -> Option<(Vec<u8>, f64)> {
+        let show = self.shows.get(show)?;
+        let ts = &show.shown.state;
+        let metrics: &Metrics = &ts.font.as_ref()?.1;
+        let bytes = metrics.encode(" ")?;
+        let spacing = |code, len| ts.char_spacing + if metrics.is_space(code, len) { ts.word_spacing } else { 0.0 };
+        let wide: f64 = metrics.codes(&bytes).iter().map(|(code, len)| metrics.width(*code) * ts.size + spacing(*code, *len)).sum();
+        Some((bytes, wide * ts.scale * show.unit))
     }
 }
 
@@ -585,6 +591,8 @@ struct Piece<'i> {
     opens: Option<usize>,
     /// It goes on in a row that starts with letters of another one.
     joins: bool,
+    /// Where the letters of another operator start that go on after it in its row.
+    next: Option<f64>,
 }
 
 impl Piece<'_> {
@@ -603,7 +611,8 @@ fn pieces_of<'i>(r: usize, placed: &'i [Line], at: &[f64], base: f64) -> Vec<Pie
             let joins = above.is_some_and(|above| above != item.source);
             above = Some(item.source);
             if item.source == r {
-                out.push(Piece { item, down: base - y, opens: line.opens.filter(|_| i == 0), joins });
+                let next = line.items.get(i + 1).filter(|next| (next.source, next.show) != (r, item.show)).map(|next| next.from);
+                out.push(Piece { item, down: base - y, opens: line.opens.filter(|_| i == 0), joins, next });
             }
         }
     }
@@ -728,12 +737,9 @@ impl<'r> Rooms<'r> {
         let texts: Vec<&str> = block.editor_text.split('\n').collect();
         let hangs = |row: usize| row.checked_sub(1).and_then(|above| texts.get(above)).is_some_and(|text| opens_with_marker(text.trim_start()));
         // Rows of a table end at one edge as well, and don't go on in one another.
-        let entries: Vec<usize> = block
-            .rows
-            .iter()
-            .map(|row| entry_boxes(&row.iter().filter_map(|i| lines.get(*i)).cloned().collect::<Vec<_>>(), &|_| false).len())
-            .collect();
-        let table = |row: usize| row.checked_sub(1).is_some_and(|above| [above, row].iter().all(|r| entries.get(*r).is_some_and(|n| *n > 1)));
+        let entries: Vec<Vec<[f64; 4]>> =
+            block.rows.iter().map(|row| entry_boxes(&row.iter().filter_map(|i| lines.get(*i)).cloned().collect::<Vec<_>>(), &|_| false)).collect();
+        let table = |row: usize| row.checked_sub(1).and_then(|above| Some(cells::in_columns(entries.get(above)?, entries.get(row)?))) == Some(true);
         let soft = |row: usize| layout.as_ref().filter(|_| !table(row)).and_then(|layout| layout.goes_on(row, hangs(row)));
         let soft = (0..block.rows.len()).map(soft).collect();
         Some(Rooms { block, lines, layout, soft, whole, crop, centred, reach, even: ends > 1, rules: Rules::of(doc, page) })
@@ -923,6 +929,8 @@ fn lay_out(
             _ => 0.0,
         };
         let trail = match (gone.last().or(before), after) {
+            // The row starts with the word that came first in it now.
+            (Some(_), Some(_)) if before.is_none() && change.new.is_empty() => 0.0,
             // The one gap an insertion is at is on one side of it.
             (Some(l), Some(a)) if gap_after && !(gone.is_empty() && gap_before) => a.from - l.to,
             (Some(_), Some(_)) if change.new.is_empty() && !gap_before => setting.tracking,
@@ -1104,8 +1112,11 @@ fn write_row(
         }
         // A step of the pen inside a sequence that says what it shows would be part of what it shows.
         let moves = said.contains_key(&i) || here.iter().any(|piece| piece.is_elsewhere());
+        let trailing = own.last().map_or(0.0, |g| show.to - g.to);
+        // How far the pen moves on after the last letter.
+        let left = if moves { 0.0 } else { trailing };
         let mut on: Option<f64> = None;
-        for Piece { item, down, opens, joins } in here {
+        for Piece { item, down, opens, joins, next } in here {
             if *joins {
                 writer.flush();
                 writer.out.extend([Op::new("BMC", vec![Object::name("PCRun")]), Op::new("EMC", Vec::new())]);
@@ -1117,8 +1128,12 @@ fn write_row(
                 (writer.pen, on) = (item.from, Some(*down));
             }
             writer.show(item.from, item.to, &item.bytes, item.font.as_ref());
+            // A space that the operators make wider than its place would reach under the word after it.
+            if let Some(next) = next.filter(|next| item.blank && *next < item.to + left - 1e-6) {
+                writer.array.push(show.number(next - left - item.to, narrow));
+                writer.pen = next - left;
+            }
         }
-        let trailing = own.last().map_or(0.0, |g| show.to - g.to);
         let mut out = if moves {
             let mut out = writer.finish(0.0);
             out.extend(back_to_line(s, ops));

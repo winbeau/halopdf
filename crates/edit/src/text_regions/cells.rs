@@ -129,6 +129,16 @@ pub(super) fn entry_boxes(lines: &[TextLine], without: &dyn Fn(usize) -> bool) -
     out
 }
 
+/// Whether two rows with the entries `a` and `b` are of one table: what is between the entries of the one with fewer is at the
+/// same place in the other. Text whose words are far apart has gaps too, each where it happens to be.
+pub(super) fn in_columns(a: &[[f64; 4]], b: &[[f64; 4]]) -> bool {
+    let gaps = |row: &[[f64; 4]]| row.windows(2).map(|pair| (pair[0][2], pair[1][0])).collect::<Vec<_>>();
+    let (a, b) = (gaps(a), gaps(b));
+    let (few, many) = if a.len() < b.len() { (a, b) } else { (b, a) };
+    let shared = |one: &(f64, f64)| many.iter().any(|other| one.1.min(other.1) - one.0.max(other.0) > 0.3 * (one.1 - one.0).min(other.1 - other.0));
+    !few.is_empty() && few.iter().all(shared)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -182,5 +192,15 @@ mod tests {
         let others = [at(200.0, 28.0, 3.0), at(200.0, 41.0, 5.0)];
         assert_eq!(leaning(at(200.0, 35.0, 0.0), &others, slope), Some(Anchor::Right));
         assert_eq!(leaning(at(200.0, 35.0, 0.0), &others, 0.0), None, "without that, none of them end where it does");
+    }
+
+    #[test]
+    fn rows_are_of_one_table_when_their_gaps_line_up() {
+        let line = |entries: &[(f64, f64)]| entries.iter().map(|(x, wide)| row(*x, *wide, 0.0)).collect::<Vec<_>>();
+        let (first, second) = (line(&[(100.0, 30.0), (180.0, 20.0), (230.0, 20.0)]), line(&[(100.0, 45.0), (175.0, 25.0), (225.0, 25.0)]));
+        assert!(in_columns(&first, &second));
+        assert!(in_columns(&first, &line(&[(100.0, 45.0), (175.0, 25.0)])), "an entry is missing");
+        assert!(!in_columns(&line(&[(100.0, 60.0), (170.0, 200.0)]), &line(&[(100.0, 180.0), (290.0, 80.0)])), "words far apart");
+        assert!(!in_columns(&line(&[(100.0, 260.0)]), &second), "a row of text");
     }
 }

@@ -71,7 +71,7 @@ impl Line {
 
     /// This, and `next` after it: `spaces` stood in the break between them, and are as wide as `space` says each, which has the
     /// glyph for one, if the font does.
-    fn followed_by(mut self, mut next: Line, spaces: usize, (space, glyph): (f64, Option<Vec<u8>>), words: &Words) -> Line {
+    fn followed_by(mut self, mut next: Line, spaces: usize, (space, glyph): (f64, Option<(Vec<u8>, f64)>), words: &Words) -> Line {
         if spaces == 0 && words.hyphenated(&self.text, &next.text) {
             self.text.pop();
             self.items.retain(|item| item.at < self.text.len());
@@ -79,10 +79,10 @@ impl Line {
         let pen = self.items.last().map_or(0.0, |item| item.to);
         let from = next.items.first().map_or(0.0, |item| item.from);
         next.shift(pen + space * spaces as f64 - from);
-        if let Some((bytes, last)) = glyph.zip(self.items.last().cloned()) {
+        if let Some(((bytes, wide), last)) = glyph.zip(self.items.last().cloned()) {
             let blank = |i: usize| {
                 let from = pen + space * i as f64;
-                Item { bytes: bytes.clone(), font: None, blank: true, from, to: from + space, at: self.text.len() + i, ..last.clone() }
+                Item { bytes: bytes.clone(), font: None, blank: true, from, to: from + wide, at: self.text.len() + i, ..last.clone() }
             };
             let blanks: Vec<Item> = (0..spaces).map(blank).collect();
             self.items.extend(blanks);
@@ -95,20 +95,26 @@ impl Line {
         self
     }
 
-    /// Sets its words, or in writing without spaces its letters, a little further apart to end at `edge`. `space` is how far apart
-    /// words are otherwise.
-    fn stretch(&mut self, edge: f64, em: f64, space: f64) {
-        // Words of rows that were stretched by other amounts.
+    /// Sets its words `space` apart, whatever a row they come from was stretched by.
+    fn even(&mut self, em: f64, space: f64) {
         let mut gaps = word_gaps(&self.items, em).into_iter().peekable();
         let mut moved = 0.0;
         for (i, item) in self.items.iter_mut().enumerate() {
             moved += gaps.next_if(|(at, _)| *at == i).map_or(0.0, |(_, gap)| space - gap);
             (item.from, item.to) = (item.from + moved, item.to + moved);
         }
+    }
+
+    /// Sets its words, or in writing without spaces its letters, a little further apart to end at `edge`. `space` is how far apart
+    /// words are otherwise.
+    fn stretch(&mut self, edge: f64, em: f64, space: f64) {
+        /// The most a gap between words may get wider by, in ems: more than that isn't one row for a reader.
+        const WIDEST: f64 = 1.0;
+        self.even(em, space);
         let Some((_, end)) = self.ink() else { return };
         let apart = spread(&self.text, edge - end, |_| em);
         let widest = self.text.iter().zip(&apart).filter(|(c, _)| c.is_whitespace()).map(|(_, by)| *by).fold(0.0, f64::max);
-        if edge <= end || widest > 0.5 * em {
+        if edge <= end || widest > WIDEST * em {
             return;
         }
         let mut by = apart.iter();
@@ -202,7 +208,7 @@ impl<'a> Flow<'_, 'a> {
                 self.place_alone(line, r, row, narrow.get_mut(r)?, &mut out);
                 continue;
             }
-            let (em, size, came) = (row.em, (row.em, row.space), over.is_some());
+            let (em, size, came, changes) = (row.em, (row.em, row.space), over.is_some(), row.changed);
             let mut first = row.first;
             if let Some(above) = over.take() {
                 let (opens, spaces) = (above.opens, self.soft.get(r).copied().flatten().unwrap_or(0));
@@ -226,7 +232,12 @@ impl<'a> Flow<'_, 'a> {
                 end = self.column.end.max(start + row.was.1 - row.was.0);
             }
             if fit(&mut line.items, first, em, (end, self.column.slack)) {
-                let short = row.changed && !came && self.column.end - line.ink()?.1 > SHORT * em;
+                let other = changes || came || gave == Some(r);
+                let stretched = goes_on && other && self.column.stretched && self.column.end - line.ink()?.1 > 0.15 * em;
+                if stretched {
+                    line.even(em, row.space);
+                }
+                let short = changes && !came && self.column.end - line.ink()?.1 > SHORT * em;
                 if goes_on && (short || gave == Some(r)) {
                     let last;
                     (gave, last) = self.pull(&mut line, r, rows);
@@ -235,7 +246,13 @@ impl<'a> Flow<'_, 'a> {
                         continue;
                     }
                 }
-                out.push(self.held_in(line));
+                // One of justified text that has other words reaches the edge again, though none of the next one has room on it:
+                // the paragraph would no longer look justified, and what is changed next wouldn't be.
+                if stretched {
+                    self.push(line, size, &mut out);
+                } else {
+                    out.push(self.held_in(line));
+                }
                 continue;
             }
             let (kept, rest) = line.split(self.column.end)?;

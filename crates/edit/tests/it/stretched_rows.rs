@@ -333,3 +333,24 @@ fn any_paragraph_can_be_justified() {
         }
     }
 }
+
+/// Words that get shorter or longer leave all rows but the last at the edge, also where no word of the next row has room on the
+/// one that changed, and so after one more change.
+#[test]
+fn rows_reach_the_edge_after_a_change_of_their_words() {
+    for by in [By::Moves, By::Spacing] {
+        for steps in [[("had asked", "asked"), ("yearly", "whole yearly")], [("on Monday", "today"), ("members", "many members")]] {
+            let mut doc = open(latin_page(&latin(by, &LATIN, 640.0)));
+            let first = rows(&doc, 0)[0].left;
+            for (old, new) in steps {
+                let case = format!("{by:?}, {old} to {new}");
+                let draft = text_blocks(&doc, 0).unwrap()[0].editor_text.replacen(old, new, 1);
+                rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+                doc = open(saved(&doc));
+                let is = stretched(&doc, 0, &case);
+                assert_eq!(letters(&is.iter().map(|row| row.text.as_str()).collect::<String>()), letters(&draft), "{case}");
+                assert!(is.iter().all(|row| (row.left - first).abs() < 1.5), "{case}: {is:#?}");
+            }
+        }
+    }
+}
