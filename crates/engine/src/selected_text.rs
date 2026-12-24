@@ -226,7 +226,7 @@ mod tests {
         let content = b"BT /F1 12 Tf 14 TL 20 250 Td (Left one is) Tj T* (here twice) Tj ET \
             BT /F1 12 Tf 14 TL 160 250 Td (Right one is) Tj T* (over there) Tj ET \
             BT /F1 12 Tf 20 180 Td (Small and ) Tj /F1 18 Tf (large) Tj ET \
-            BT /F1 12 Tf 60 120 Td (TWO) Tj -40 0 Td (ONE) Tj ET";
+            BT /F1 12 Tf 60 120 Td (TWO) Tj -40 0 Td (SIX) Tj ET";
         halopdf_testkit::Pdf::new()
             .obj("<< /Type /Catalog /Pages 2 0 R >>")
             .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 300 300] >>")
@@ -260,7 +260,7 @@ mod tests {
     fn the_glyphs_selected_are_letters_of_the_paragraphs() {
         let (session, id) = open();
         let (doc, text) = (session.get(id).unwrap(), layer(&session, id));
-        for (words, taken) in [("one is here", "one is\nhere"), ("over", "over"), ("and large", "and large"), ("TWO", "TWO"), ("ONE", "ONE")] {
+        for (words, taken) in [("one is here", "one is\nhere"), ("over", "over"), ("and large", "and large"), ("TWO", "TWO"), ("SIX", "SIX")] {
             assert_eq!(found(doc, &text, words), [taken], "{words}");
         }
         // Over the end of one paragraph and the start of the next, in the order they are read.
@@ -302,7 +302,9 @@ mod tests {
         let edit = doc.format_several(doc.text_blocks(0).iter().take(2).enumerate().map(all).collect()).unwrap();
         session.apply(id, edit).unwrap();
         let doc = session.get(id).unwrap();
-        assert_eq!((doc.undo_depth(), bold(doc).len()), (2, 4));
+        let (first, rest) = ("Left one is here twice Right one is over there", "Small and large TWO SIX");
+        assert_eq!((doc.undo_depth(), bold(doc).join(" ")), (2, first.to_owned()));
+        assert!(rest.split(' ').all(|word| !bold(doc).iter().any(|own| own == word)));
         // Larger letters move rows and paragraphs: each is found again.
         let large = |(block, own): (usize, &TextBlock)| Edit::EditTextBlock {
             page: 0,

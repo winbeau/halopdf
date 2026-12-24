@@ -861,6 +861,7 @@ impl HaloPdfApp {
                 // What was selected for copying would stay marked beside what is selected in the open text.
                 if let Some(view) = active.and_then(|i| self.views.get_mut(i)) {
                     view.clear_selection();
+                    view.session.wants_keys = true;
                 }
                 // Its pane doesn't open for this: the page would get smaller and the text move away from the pointer, and
                 // the ribbon has the text's controls. With the tool in hand already it is the pane that is asked for (#8526),

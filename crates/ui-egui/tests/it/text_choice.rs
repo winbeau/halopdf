@@ -8,8 +8,7 @@ use halopdf_engine::{Edit, TextAlign};
 use halopdf_ui_egui::QuickTool;
 
 use super::text_format::{
-    App, CMD, MIXED_AT, PLAIN, PLAIN_AT, ROWS, ROWS_AT, at, clicks, control, depth, document, font, harness, harness_of, key, on, press, run,
-    selected,
+    App, CMD, MIXED_AT, PLAIN, PLAIN_AT, ROWS, ROWS_AT, at, clicks, control, depth, document, font, harness, key, on, opened, press, run, selected,
 };
 use crate::support::{AppHarness as _, wait_until};
 
@@ -184,7 +183,7 @@ fn what_cannot_be_formatted_says_why() {
         .stream("", words.as_bytes())
         .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
         .build();
-    let mut h = selecting(harness_of(bytes));
+    let mut h = selecting(opened(bytes));
     h.state_mut().views[0].select_text(0, 0, 9);
     h.run_steps(4);
     assert_eq!(chosen(&h).as_deref(), Some("Recognized"));
@@ -199,7 +198,7 @@ fn what_cannot_be_formatted_says_why() {
         ..halopdf_engine::Protection::default()
     };
     session.apply(id, Edit::Protect(no_changes)).unwrap();
-    let mut h = selecting(harness_of(session.save_bytes(id).unwrap().as_ref().clone()));
+    let mut h = selecting(opened(session.save_bytes(id).unwrap().as_ref().clone()));
     assert!(!h.state().session.docs()[0].allows_modification());
     h.state_mut().views[0].select_text(0, 0, 4);
     h.run_steps(4);

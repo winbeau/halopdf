@@ -19,6 +19,15 @@ use halopdf_render::DocInfo;
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use crate::canvas::{DocView, PageGeometry, PageSession, PageXform};
 
+/// The paragraphs Tab goes to, forward and back, each by its page and number, and what they were looked for from: the document's
+/// edits, the page shown and the paragraph whose box is selected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Beside {
+    pub(crate) from: (u64, usize, Option<(usize, usize)>),
+    pub(crate) next: Option<(usize, usize)>,
+    pub(crate) previous: Option<(usize, usize)>,
+}
+
 #[derive(Default)]
 pub(crate) struct ObjectSelection {
     generation: Option<u64>,
@@ -32,6 +41,13 @@ pub(crate) struct ObjectSelection {
     /// A paragraph (page, block) to select once the document is at hand: Esc in the inline
     /// editor asks for it, and the next `prepare` selects it.
     select_paragraph: Option<(usize, usize)>,
+    /// The box selected is the paragraph's the keyboard is on: Tab went to it, or Escape came back to it from its text. Escape
+    /// leaves the tool from there.
+    on_keys: bool,
+    /// The tool is to be put down.
+    leave: bool,
+    /// The paragraphs Tab goes to from here, forward and back.
+    pub(crate) beside: Option<Beside>,
     /// Modifiers held when a marquee drag started, so releasing Shift before the mouse button still extends.
     marquee_mods: Mods,
 }
@@ -100,6 +116,37 @@ impl ObjectSelection {
         self.selected.clear();
         self.pending = None;
         self.select_paragraph = None;
+        self.on_keys = false;
+    }
+
+    /// The page and the number of the paragraph whose box is selected by itself.
+    pub(crate) fn paragraph(&self) -> Option<(usize, usize)> {
+        let [object] = self.selected.as_slice() else { return None };
+        self.page.filter(|_| object.target.kind == ObjectKind::Text).map(|page| (page, object.target.index))
+    }
+
+    /// What the paragraph whose box is selected by itself says.
+    pub(crate) fn paragraph_text(&self) -> Option<&str> {
+        self.paragraph()?;
+        self.selected.first()?.text.as_deref()
+    }
+
+    /// The keyboard goes from paragraph to paragraph, and the box selected is where it is.
+    pub(crate) fn take_keys(&mut self) {
+        self.on_keys = true;
+    }
+
+    /// Escape on a box: whether there was one to let go. Where the keyboard goes from box to box the tool goes with it.
+    pub(crate) fn let_go(&mut self) -> bool {
+        let had = self.count() > 0;
+        self.leave = std::mem::take(&mut self.on_keys);
+        self.clear();
+        had
+    }
+
+    /// Whether the tool is to be put down ([`Self::let_go`]).
+    pub(crate) fn take_leave(&mut self) -> bool {
+        std::mem::take(&mut self.leave)
     }
 
     /// Select paragraph `block` of `page` as an object at the next `prepare`, as Acrobat does
@@ -153,6 +200,7 @@ impl ObjectSelection {
             self.clear();
             self.page = Some(page);
             self.selected.push(object);
+            self.on_keys = true;
         }
     }
 

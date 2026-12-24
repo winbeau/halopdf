@@ -76,6 +76,8 @@ pub(crate) struct PageToolCx<'a> {
     pub(crate) viewport: egui::Rect,
     /// The canvas view the pages are shown in this pass, filled from the body each run as `pages` is.
     pub(crate) view: craft::behavior::CanvasView,
+    /// The page shown.
+    pub(crate) current: usize,
     /// A pointer button is down this pass, filled from the body each run as `pages` is: a key waits for it to come
     /// up where the press held would then name another item.
     pub(crate) button_held: bool,
@@ -412,9 +414,9 @@ pub(crate) fn page_tool<'a>(
         QuickTool::AddText => {
             Arm::Area(Box::new(crate::tools::content_ui::AddTextTool::new(session, cx.doc, cx.pages, cx.text_style, cx.text_font_page)))
         }
-        QuickTool::EditText => {
-            Arm::Area(Box::new(EditTextTool::new(session, cx.doc, cx.info, cx.pages, press, cx.geometry()).button_held(cx.button_held)))
-        }
+        QuickTool::EditText => Arm::Area(Box::new(
+            EditTextTool::new(session, cx.doc, cx.info, cx.pages, press, cx.geometry()).button_held(cx.button_held).current(cx.current),
+        )),
         QuickTool::Stamp(kind) => Arm::Stamp(StampTool::new(
             StampChoice::Builtin(kind, cx.stamp_words),
             cx.by_line.to_owned(),

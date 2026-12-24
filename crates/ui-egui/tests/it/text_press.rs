@@ -6,7 +6,7 @@ use egui_kittest::kittest::Queryable;
 use halopdf_engine::{ObjectKind, TextBlock};
 
 use super::text_format::{App, MIXED_AT, PLAIN, PLAIN_AT, ROWS, ROWS_AT, at, clicks, depth, harness, harness_of, key, selected};
-use crate::support::shown_notice;
+use crate::support::{AppHarness as _, shown_notice};
 
 /// Drags the pointer from `from` to `to` with the button held.
 fn drag(h: &mut App, from: Pos2, to: Pos2) {
@@ -285,4 +285,68 @@ fn the_frame_goes_round_the_text_of_a_turned_page() {
     assert_eq!(cursor(&mut h, r.center()), CursorIcon::Text);
     drag(&mut h, r.center(), r.center() + vec2(0.0, 60.0));
     assert!(!selected(&h).is_empty());
+}
+
+/// The box of which paragraph the keyboard is on.
+fn walked(h: &App) -> Option<String> {
+    let (page, objects) = h.state().views[0].selected_objects()?;
+    let [object] = objects.as_slice() else { return None };
+    Some(h.state().session.docs()[0].text_blocks(page)[object.index].editor_text.replace('\n', " "))
+}
+
+/// With the keyboard alone: once Edit text is in hand, Tab goes from paragraph to paragraph, each in a frame, Enter opens it,
+/// Escape comes back to its frame, and from there puts the tool down.
+#[test]
+fn the_keyboard_goes_from_paragraph_to_paragraph() {
+    let mut h = harness();
+    assert!(h.execute("view.select_tool") && h.execute("edit.edit_text"));
+    h.run_steps(4);
+    key(&mut h, Modifiers::NONE, Key::Tab);
+    assert_eq!((walked(&h).as_deref(), boxed(&h)), (Some(PLAIN), true));
+    key(&mut h, Modifiers::NONE, Key::Tab);
+    assert_eq!(walked(&h).unwrap(), ROWS.join(" "));
+    key(&mut h, Modifiers::SHIFT, Key::Tab);
+    assert_eq!(walked(&h).as_deref(), Some(PLAIN));
+    // What is typed goes behind what is there.
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert_eq!((open(&h).as_deref(), walked(&h)), (Some(PLAIN), None));
+    h.event(egui::Event::Text("ing".into()));
+    h.run_steps(3);
+    key(&mut h, super::text_format::CMD, Key::Enter);
+    assert_eq!((open(&h), depth(&h)), (None, 1));
+    assert!(blocks(&h).iter().any(|block| block.editor_text == format!("{PLAIN}ing")));
+    key(&mut h, Modifiers::NONE, Key::Tab);
+    key(&mut h, Modifiers::NONE, Key::Enter);
+    assert!(open(&h).is_some());
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert!(walked(&h).is_some() && open(&h).is_none());
+    assert_eq!(h.state().quick_tool, halopdf_ui_egui::QuickTool::EditText);
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!((walked(&h), h.state().quick_tool), (None, halopdf_ui_egui::QuickTool::Select));
+}
+
+/// Tab goes on to the next page that has text, which comes into view, and past the last paragraph it goes on to the rest of the
+/// window.
+#[test]
+fn tab_goes_on_to_other_pages_and_out() {
+    let mut h = harness();
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::DuplicatePages { pages: vec![0], at: Some(2) }));
+    assert!(h.execute("view.first_page") && h.execute("edit.edit_text"));
+    h.run_steps(4);
+    for _ in 0..3 {
+        key(&mut h, Modifiers::NONE, Key::Tab);
+    }
+    let page = |h: &App| h.state().views[0].selected_objects().map(|(page, _)| page);
+    assert_eq!(page(&h), Some(0));
+    key(&mut h, Modifiers::NONE, Key::Tab);
+    assert_eq!((page(&h), walked(&h).as_deref(), h.state().views[0].current()), (Some(2), Some(PLAIN), 2), "the page between has no text");
+    for _ in 0..2 {
+        key(&mut h, Modifiers::NONE, Key::Tab);
+    }
+    let last = walked(&h);
+    let before = h.ctx.memory(|memory| memory.focused());
+    key(&mut h, Modifiers::NONE, Key::Tab);
+    assert_eq!(walked(&h), last);
+    assert_ne!(h.ctx.memory(|memory| memory.focused()), before, "the keyboard isn't kept on the page");
 }

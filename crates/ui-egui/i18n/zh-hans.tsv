@@ -443,6 +443,7 @@ comment sort	Color	颜色
 	This text was recognized in a picture. Choose Edit text and click it to change it.	这些字是从图片里识别出来的。要修改，请先点“编辑文本”，再单击它。
 	Some of the selected text is part of a drawing. Choose Edit text and click it first.	选中的文字有一部分在图形里。请先点“编辑文本”，再单击它。
 	Select text that stands together, without leaving out any between, to format it.	请选中连在一起的文字，中间不要漏掉，再设置格式。
+	Press Enter to edit it, Tab for the next one, Escape to stop	按回车编辑，按 Tab 到下一段，按 Esc 结束
 	This isn't available for the selected text yet	所选文字暂不支持此项
 	These words were recognized in a picture and lie unseen over it. Select the picture too, and they move together.	这些字是从图片里识别出来的，看不见地盖在图片上，单独移走会让搜索和复制的位置对不上。请连图片一起选中再移动。
 

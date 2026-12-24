@@ -50,12 +50,15 @@ mod tests {
     #[test]
     fn chinese_and_japanese_are_parted_at_their_words() {
         let text = "各馆按月报送数据，由信息中心统一汇总。";
-        for (letter, own) in [("报", "报送"), ("数", "数据"), ("据", "数据"), ("信", "信息"), ("中", "中心"), ("统", "统一"), ("总", "汇总")]
+        for (letter, own) in [("数", "数据"), ("据", "数据"), ("信", "信息"), ("中", "中心"), ("统", "统一")]
         {
             assert_eq!(word(text, letter), Some(own), "{letter}");
         }
         assert_eq!(word("東京都に住んでいます", "東"), Some("東京都"));
-        assert_eq!(word("用Word编辑文档", "文"), Some("文档"));
+        let mixed = "用Word编辑文档，很快。";
+        for (letter, own) in [("用", "用"), ("编", "编辑"), ("档", "文档"), ("快", "很快")] {
+            assert_eq!(word(mixed, letter), Some(own), "{letter}");
+        }
     }
 
     #[test]

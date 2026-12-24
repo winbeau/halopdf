@@ -946,7 +946,7 @@ pub(crate) fn user_box(xf: &PageXform, info: &DocInfo, page: usize, r: Rect) -> 
 }
 
 /// The paragraphs of `page` as the document has them now.
-fn blocks_of(session: &PageSession, doc: &halopdf_engine::Document, page: usize) -> Vec<halopdf_engine::TextBlock> {
+pub(crate) fn blocks_of(session: &PageSession, doc: &halopdf_engine::Document, page: usize) -> Vec<halopdf_engine::TextBlock> {
     match session.edit_lines.get(&page) {
         Some((generation, blocks)) if *generation == doc.edit_generation() => blocks.clone(),
         _ => doc.text_blocks(page),
@@ -961,7 +961,13 @@ fn page_blocks(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
 }
 
 /// A click on paragraph `block` of `page`.
-fn open_by_click(session: &mut PageSession, doc: &halopdf_engine::Document, page: usize, block: usize, geo: PageGeometry<'_>) -> Option<Edit> {
+pub(crate) fn open_by_click(
+    session: &mut PageSession,
+    doc: &halopdf_engine::Document,
+    page: usize,
+    block: usize,
+    geo: PageGeometry<'_>,
+) -> Option<Edit> {
     let blocks = page_blocks(session, doc, page);
     session.image_selection = None;
     // Text being typed is finished first; text that can't be drawn stays where it is being typed (#125).
@@ -1153,7 +1159,7 @@ fn press_is_on(session: &mut PageSession, page: usize, block: usize) {
 
 /// Whether a paragraph may only be artwork that text recognition took for a letter or two. It could
 /// be a page number as well, so it still opens; only its outline waits for the pointer.
-fn maybe_artwork(block: &halopdf_engine::TextBlock) -> bool {
+pub(crate) fn maybe_artwork(block: &halopdf_engine::TextBlock) -> bool {
     block.invisible && block.text.chars().filter(|c| !c.is_whitespace()).count() <= 3
 }
 

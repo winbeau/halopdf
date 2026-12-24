@@ -1,16 +1,23 @@
 //! The Edit text tool on the canvas background: an area selection of the page's objects, and the keys of
-//! what is selected (arrows move it, Delete removes it, Escape lets go).
+//! what is selected (arrows move it, Delete removes it, Escape lets go). Tab goes from paragraph to paragraph, whose box shows
+//! where it is, and Enter opens it; Escape comes back to the box, and from there puts the tool down.
 
 use craft::behavior::press::PressState;
 use craft::behavior::{CancelReason, Cursor, CursorIcon};
+use craft::keymap::{Chord, Key, Mods};
 use craft::pages::ui::PlacedPage;
-use craft::ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
+use craft::ui::canvas::{CanvasTool, ToolAccess, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
 use craft::ui::primitives::Draw;
 use halopdf_engine::Document;
 use halopdf_render::DocInfo;
 
 use crate::canvas::{PageGeometry, PageSession};
 use crate::object_ui;
+
+const NEXT: Chord = Chord::plain(Key::Tab);
+const PREVIOUS: Chord = Chord::new(Mods::SHIFT, Key::Tab);
+/// How many pages without a paragraph Tab looks past for the next one.
+const PAGES_AHEAD: usize = 32;
 
 /// Edit text's tool of the canvas: what the families' parts leave of a press, and the keys.
 pub(crate) struct EditTextTool<'a> {
@@ -25,6 +32,8 @@ pub(crate) struct EditTextTool<'a> {
     geo: PageGeometry<'a>,
     /// A pointer button is down this pass.
     button_held: bool,
+    /// The page shown, where Tab starts.
+    current: usize,
 }
 
 impl<'a> EditTextTool<'a> {
@@ -38,7 +47,7 @@ impl<'a> EditTextTool<'a> {
         press: &'a PressState,
         geo: PageGeometry<'a>,
     ) -> Self {
-        Self { session, doc, info, placed, press, geo, button_held: false }
+        Self { session, doc, info, placed, press, geo, button_held: false, current: 0 }
     }
 
     /// The tool with a pointer button down this pass (`held`): Delete waits for it to come up.
@@ -48,9 +57,60 @@ impl<'a> EditTextTool<'a> {
         self
     }
 
+    /// The tool with page `current` shown.
+    #[must_use]
+    pub(crate) fn current(mut self, current: usize) -> Self {
+        self.current = current;
+        self
+    }
+
     /// Something is selected that an arrow moves or Delete removes.
     fn has_selection(&self) -> bool {
         self.session.objects.count() > 0 || self.session.image_selection.is_some() || self.session.content.selected.is_some()
+    }
+
+    /// The paragraph Tab goes to from the one whose box is selected, or from the page shown: the next one, or with `back` the
+    /// one before, on this page or on another. `None` past the last one.
+    fn beside(&self, back: bool) -> Option<(usize, usize)> {
+        let on = |page: usize| -> Vec<usize> {
+            let blocks = crate::edit_text_ui::blocks_of(self.session, self.doc, page);
+            let shown = blocks.iter().enumerate().filter(|(_, block)| !block.text.trim().is_empty() && !crate::edit_text_ui::maybe_artwork(block));
+            shown.map(|(at, _)| at).collect()
+        };
+        let from = self.session.objects.paragraph();
+        let page = from.map_or(self.current, |(page, _)| page);
+        let own = on(page);
+        let here = match (from, back) {
+            (Some((_, at)), false) => own.iter().find(|own| **own > at),
+            (Some((_, at)), true) => own.iter().rfind(|own| **own < at),
+            (None, false) => own.first(),
+            (None, true) => own.last(),
+        };
+        if let Some(at) = here {
+            return Some((page, *at));
+        }
+        let pages: Vec<usize> =
+            if back { (0..page).rev().take(PAGES_AHEAD).collect() } else { (page + 1..self.info.pages.len()).take(PAGES_AHEAD).collect() };
+        pages.into_iter().find_map(|page| if back { on(page).pop() } else { on(page).first().copied() }.map(|at| (page, at)))
+    }
+
+    /// Looks for the paragraphs beside the one Tab is on, once for each place.
+    fn look_beside(&mut self) {
+        let from = (self.doc.edit_generation(), self.current, self.session.objects.paragraph());
+        if self.session.objects.beside.is_none_or(|beside| beside.from != from) {
+            let beside = object_ui::Beside { from, next: self.beside(false), previous: self.beside(true) };
+            self.session.objects.beside = Some(beside);
+        }
+    }
+
+    /// Goes with the box to paragraph `at` of `page`, which comes into view.
+    fn go_to(&mut self, (page, at): (usize, usize)) {
+        object_ui::select_box(self.session, self.doc, page, at);
+        self.session.objects.take_keys();
+        let rect = crate::edit_text_ui::blocks_of(self.session, self.doc, page).get(at).map(|block| block.rect.map(|v| v as f32));
+        let on_screen = |rect: [f32; 4]| self.session.page_xform(page, self.geo).map(|xf| xf.user_rect(self.info, page, rect));
+        let seen = rect.and_then(on_screen).is_some_and(|rect| self.geo.viewport.contains_rect(rect));
+        self.session.pending_page = Some((page, rect.filter(|_| !seen)));
     }
 
     /// Queue `edit` for the app to apply, when there is one.
@@ -62,6 +122,10 @@ impl<'a> EditTextTool<'a> {
 }
 
 impl CanvasTool for EditTextTool<'_> {
+    fn each_pass(&mut self, _cx: &mut ToolContext<'_>) {
+        self.look_beside();
+    }
+
     fn press(&mut self, pointer: &ToolPointer, _cx: &mut ToolContext<'_>) -> ToolAction {
         if self.session.objects.input_blocked() {
             return ToolAction::Ignored;
@@ -95,7 +159,21 @@ impl CanvasTool for EditTextTool<'_> {
     fn cancel(&mut self, _reason: CancelReason, _cx: &mut ToolContext<'_>) {}
 
     fn claims(&self) -> ToolClaims {
-        if self.has_selection() { ToolClaims::NONE.deletes().nudges() } else { ToolClaims::NONE }
+        let claims = if self.has_selection() { ToolClaims::NONE.deletes().nudges() } else { ToolClaims::NONE };
+        // Past the first and the last paragraph Tab goes on to the other controls.
+        let beside = self.session.objects.beside;
+        match (beside.is_some_and(|beside| beside.next.is_some()), beside.is_some_and(|beside| beside.previous.is_some())) {
+            (true, true) => claims.keys(&[NEXT, PREVIOUS]),
+            (true, false) => claims.keys(&[NEXT]),
+            (false, true) => claims.keys(&[PREVIOUS]),
+            (false, false) => claims,
+        }
+    }
+
+    /// The paragraph whose box is selected says what it is.
+    fn access(&self, _cx: &ToolContext<'_>) -> Option<ToolAccess> {
+        let text = self.session.objects.paragraph_text()?;
+        Some(ToolAccess::new(tl!("Paragraph")).value(text).description(tl!("Press Enter to edit it, Tab for the next one, Escape to stop")))
     }
 
     fn key(&mut self, key: &ToolKey, _cx: &mut ToolContext<'_>) -> bool {
@@ -123,14 +201,29 @@ impl CanvasTool for EditTextTool<'_> {
                 self.queue(edit);
                 true
             }
+            ToolKey::Kept(chord) if [NEXT, PREVIOUS].contains(chord) => {
+                self.look_beside();
+                let to = self.session.objects.beside.and_then(|beside| if *chord == PREVIOUS { beside.previous } else { beside.next });
+                if let Some(to) = to {
+                    self.go_to(to);
+                    self.look_beside();
+                }
+                to.is_some()
+            }
+            ToolKey::Submit => {
+                let Some((page, block)) = self.session.objects.paragraph() else { return false };
+                self.session.objects.clear();
+                let edit = crate::edit_text_ui::open_by_click(self.session, self.doc, page, block, self.geo);
+                self.queue(edit);
+                true
+            }
             ToolKey::Cancel => {
                 if let Some(image) = &mut self.session.image_selection
                     && image.crop.take().is_some()
                 {
                     return true;
                 }
-                let had_objects = self.session.objects.count() > 0;
-                self.session.objects.clear();
+                let had_objects = self.session.objects.let_go();
                 let deselected = crate::content_ui::deselect(self.session);
                 had_objects || deselected
             }

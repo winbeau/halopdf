@@ -389,6 +389,8 @@ pub struct PageSession {
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
     /// The keys pressed in the text being edited that ask for a format, until they are done.
     pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
+    /// The page is to have the keyboard.
+    pub(crate) wants_keys: bool,
     /// The text selected on the page, as Format text formats it, and what that was worked out from.
     pub(crate) chosen: Option<crate::format_text_ui::chosen::Choice>,
     pub(crate) kept: Option<crate::format_text_ui::chosen::Kept>,
@@ -498,6 +500,7 @@ impl PageSession {
             open_reread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
+            wants_keys: false,
             chosen: None,
             kept: None,
             read_letters: None,
@@ -1436,7 +1439,7 @@ fn page_before(ui: &mut egui::Ui, body: &PageBody<'_>, callbacks: &mut PageCallb
             background_context(ui, session, cx, body, request.at);
         }
         out.context = reply.context;
-        out.back_to_select = finish.back_to_select;
+        out.back_to_select = finish.back_to_select | session.objects.take_leave();
         out.snapshot = finish.snapshot;
         // Set Page Boxes opens on the current page: the page double-clicked becomes it first.
         if let Some(page) = finish.open_boxes {
@@ -1873,6 +1876,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
         rotation: state.rotation,
         viewport: Rect::NOTHING,
         view: CanvasView::new(Rect::NOTHING, craft::behavior::kurbo::Point::ORIGIN, 1.0),
+        current: state.current,
         button_held: false,
         text_style: &app.text_style,
         text_font_page: app.text_font_page,
@@ -1988,6 +1992,10 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     // not theirs.
     if out.scrolled {
         view.end_find_following();
+    }
+    // Edit text was taken in hand: Tab goes from paragraph to paragraph, so the page has the keyboard.
+    if std::mem::take(&mut view.session.wants_keys) && view.session.line_editor.is_none() && view.session.content.draft.is_none() {
+        focus::request(ui.ctx(), FocusTarget::Id(out.canvas.response.id));
     }
     // Full screen shows the page alone, so its keys are the page's: with nothing else holding the keyboard, the page
     // view takes it, and the presenter's keys reach the running tool.

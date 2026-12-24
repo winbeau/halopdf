@@ -442,6 +442,11 @@ impl DocView {
         Some(xf.view_rect(g.rect))
     }
 
+    /// The page and the objects whose boxes are selected on it under Edit text (tests and automation).
+    pub fn selected_objects(&self) -> Option<(usize, Vec<halopdf_engine::ObjectTarget>)> {
+        self.session.objects.selection()
+    }
+
     /// The selected text: of the pages read so far, after Select All of the document (Copy reads
     /// the others, [`DocView::pages_without_text`]). A selection across pages has each page's
     /// part on a line of its own, as Select All of the document does.

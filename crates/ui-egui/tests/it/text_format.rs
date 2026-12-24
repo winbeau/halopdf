@@ -72,6 +72,15 @@ pub(super) fn harness() -> App {
 
 /// The file `bytes` with Edit text on.
 pub(super) fn harness_of(bytes: Vec<u8>) -> App {
+    let mut h = opened(bytes);
+    assert!(h.execute("edit.edit_text"));
+    crate::support::open_tools(h.state_mut());
+    h.run_steps(4);
+    h
+}
+
+/// The file `bytes` as it opens.
+pub(super) fn opened(bytes: Vec<u8>) -> App {
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(0.05).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = new_app();
@@ -80,9 +89,6 @@ pub(super) fn harness_of(bytes: Vec<u8>) -> App {
         app
     });
     craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);
-    h.run_steps(4);
-    assert!(h.execute("edit.edit_text"));
-    crate::support::open_tools(h.state_mut());
     h.run_steps(4);
     h
 }
