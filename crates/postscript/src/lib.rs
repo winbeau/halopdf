@@ -4,8 +4,6 @@
 //! Began as hayro-postscript 0.1.0; `crates/raster/CHANGES.md` has its history.
 
 #![no_std]
-#![forbid(unsafe_code)]
-#![allow(missing_docs)]
 
 extern crate alloc;
 

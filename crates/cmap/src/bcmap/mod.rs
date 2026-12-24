@@ -159,7 +159,7 @@ pub(crate) fn parse<'a>(data: &[u8], get_cmap: impl Fn(CMapName<'_>) -> Option<&
 
     cid_ranges.sort();
     notdef_ranges.sort();
-    bf_entries.sort_by(|a, b| a.range.start.cmp(&b.range.start));
+    bf_entries.sort_by_key(|a| a.range.start);
 
     Some(CMap {
         metadata: Metadata { character_collection, name: cmap_name, writing_mode },
