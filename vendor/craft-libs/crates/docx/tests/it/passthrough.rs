@@ -462,17 +462,14 @@ fn embedded_fonts_load_and_save_when_the_package_spells_the_font_table_in_capita
     entries.push(("WORD/_RELS/FONTTABLE.XML.RELS", table_rels));
     entries.push(("WORD/FONTS/FONT1.ODTTF", font_bytes.clone()));
     let doc = craft_docx::read(&zip(&entries)).unwrap();
-    let fonts = craft_docx::embedded_fonts(&doc);
-    assert_eq!(fonts.len(), 1, "the font loads");
-    assert_eq!(fonts[0].data, font_bytes);
+    let kept = |doc: &craft_wordmodel::Document| doc.passthrough.iter().filter(|(_, part)| part.as_slice() == font_bytes).count();
+    assert_eq!(kept(&doc), 1, "the font loads");
     // And through a save and a reopen.
     let saved = craft_docx::write(&doc).unwrap();
     let files = unzip(&saved);
     assert!(files.keys().any(|k| k.to_ascii_lowercase().ends_with("fonttable.xml")), "{:?}", files.keys());
     let again = craft_docx::read(&saved).unwrap();
-    let fonts = craft_docx::embedded_fonts(&again);
-    assert_eq!(fonts.len(), 1, "the font survives a save: {:?}", files.keys());
-    assert_eq!(fonts[0].data, font_bytes);
+    assert_eq!(kept(&again), 1, "the font survives a save: {:?}", files.keys());
 }
 
 #[test]

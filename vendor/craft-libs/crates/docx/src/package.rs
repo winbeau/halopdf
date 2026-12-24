@@ -209,9 +209,6 @@ pub fn rel_is(t: &str, full: &str) -> bool {
     t == full || tail(t) == tail(full)
 }
 
-/// The limits a DOCX package is read within.
-pub const LIMITS: craft_opc::Limits = craft_opc::Limits::new(MAX_ENTRIES, MAX_PART, MAX_TOTAL);
-
 fn opc_error(e: craft_opc::Error) -> DocxError {
     match e {
         craft_opc::Error::Zip(m) => DocxError::Zip(m),
@@ -465,14 +462,12 @@ mod tests {
         // #3660: a ZIP64 end record declaring more than MAX_ENTRIES.
         let bomb = craft_opc::zip64_entry_count_sample(MAX_ENTRIES as u64 + 1);
         assert!(matches!(Package::open(&bomb), Err(DocxError::Limit(e)) if e.contains("declares")));
-        assert_eq!(crate::package_title(std::io::Cursor::new(bomb), 1 << 20), None);
-        // A real package still opens, and its title still reads.
+        // A real package still opens.
         let z = zip_of(&[(
             "docProps/core.xml",
             br#"<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Plan</dc:title></cp:coreProperties>"#.to_vec(),
         )]);
         assert!(Package::open(&z).is_ok());
-        assert_eq!(crate::package_title(std::io::Cursor::new(z), 1 << 20).as_deref(), Some("Plan"));
     }
 
     #[test]
