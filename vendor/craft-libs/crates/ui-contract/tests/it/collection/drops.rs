@@ -148,6 +148,8 @@ fn a_lists_copy_keys_pick_the_key_that_copies_its_rows() {
             let words = Words::flat(&["a", "b", "c", "d"]);
             let run = Run::default();
             let mut frames = Frames::new();
+            // Whatever system the test runs on.
+            craft_ui::testing::windows::set_os(&frames.ctx, craft_host::target::Os::Linux);
             let mut show = |ui: &mut Ui| show(ui, List::new(SelectMode::Multi).reorder_copying(keys), "list", Pos2::new(10.0, 10.0), &words, &run);
             frames.idle(3, &mut show);
             let gap = run.row(2).min + Vec2::new(10.0, 2.0);

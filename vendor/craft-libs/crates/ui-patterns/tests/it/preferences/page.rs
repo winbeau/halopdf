@@ -319,15 +319,15 @@ fn a_search_lists_the_settings_and_leads_to_the_one_picked() {
     let search = fixture.by_label("Search settings").expect("the search field");
     fixture.click(&search).type_text("snap").settle();
     assert!(shows(&fixture, "1 match") && shows(&fixture, "Snap") && shows(&fixture, "Canvas"), "the setting with its page");
-    // The mark is the one layer over the window.
-    let marks = |fixture: &Fixture| craft_ui::testing::snapshot::layer_rects(fixture.ctx()).len();
-    assert_eq!(marks(&fixture), 0);
+    // The mark is a layer of its own over the window.
+    let layers = |fixture: &Fixture| craft_ui::testing::snapshot::layer_rects(fixture.ctx()).len();
+    let unmarked = layers(&fixture);
     press_label(&mut fixture, "Snap");
     assert!(fixture.by_role(Role::CHECK_BOX).len() == 1 && !shows(&fixture, "1 match"), "its page shows");
-    assert_eq!(marks(&fixture), 1, "the setting is marked");
+    assert_eq!(layers(&fixture), unmarked + 1, "the setting is marked");
     fixture.click_at(egui::pos2(4.0, 4.0));
     fixture.settle();
-    assert_eq!(marks(&fixture), 0, "until the next press");
+    assert_eq!(layers(&fixture), unmarked, "until the next press");
 }
 
 /// Restore Defaults is off on a page that has them, resets that page alone and can be taken back.

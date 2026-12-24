@@ -5388,8 +5388,8 @@ tier = "P3"
 milestone = "M8"
 status = "shipped"
 commands = ["redact.apply", "file.save"]
-evidence = ["crates/ui-egui/tests/it/redact.rs::saving_after_applying_redactions_asks_where", "crates/redact/src/tests.rs::redacted_copies_are_named_with_redacted_before_the_extension"]
-notes = "After Apply redactions, Save asks where and proposes the name with _Redacted before the extension (contract.pdf gives contract_Redacted.pdf; a name already ending in _Redacted keeps one); the web build downloads under that name. redact_apply returns the same name in save_as, for doc_save's path; doc_save without a path still writes in place. The suffix is fixed: there is no preference to change it or to use a prefix."
+evidence = ["crates/ui-egui/tests/it/redact.rs::saving_after_applying_redactions_asks_where", "crates/ui-egui/tests/it/redact.rs::a_redacted_copy_is_named_in_the_language_of_the_interface", "crates/redact/src/tests.rs::redacted_copies_are_named_with_redacted_before_the_extension", "crates/redact/src/tests.rs::a_redacted_copy_is_known_by_its_name_in_either_language"]
+notes = "After Apply redactions, Save asks where and proposes the name with _Redacted before the extension (contract.pdf gives contract_Redacted.pdf, and _已涂黑 in a Chinese interface; a name already ending in either keeps it alone); the web build downloads under that name. redact_apply returns the same name in save_as, for doc_save's path; doc_save without a path still writes in place. The suffix is fixed: there is no preference to change it or to use a prefix."
 
 [[feature]]
 id = "protect.redact-ai-suggestions"
