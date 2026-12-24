@@ -13,7 +13,6 @@ use halopdf_cos::{Dict, Document, Object, PdfString, Stream};
 pub struct CidMapping<'a> {
     pub cid: u16,
     pub glyph: u16,
-    pub width: f64,
     pub unicode: &'a str,
 }
 
@@ -153,7 +152,7 @@ mod tests {
     #[test]
     fn to_unicode_and_cid_cmaps_chunk_at_100_and_handle_surrogates() {
         let mappings: Vec<CidMapping<'_>> =
-            (1..=105u16).map(|cid| CidMapping { cid, glyph: cid + 10, width: 500.0, unicode: if cid == 105 { "𠀋" } else { "A" } }).collect();
+            (1..=105u16).map(|cid| CidMapping { cid, glyph: cid + 10, unicode: if cid == 105 { "𠀋" } else { "A" } }).collect();
         let tu = build_to_unicode_cmap(&mappings);
         assert!(tu.contains("100 beginbfchar\n"));
         assert!(tu.contains("5 beginbfchar\n"));
