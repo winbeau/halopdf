@@ -1089,6 +1089,9 @@ impl HaloPdfApp {
                         crate::canvas::ToolMarks::Unreadable => {
                             self.notify_tr("Part of the selected text is on a page whose text could not be read, so nothing was marked for redaction. Mark that page with a box instead.");
                         }
+                        crate::canvas::ToolMarks::None if !in_hand => {
+                            self.notify_tr("Drag over the text or the area to black out, then choose Apply");
+                        }
                         crate::canvas::ToolMarks::None => {}
                     }
                 }

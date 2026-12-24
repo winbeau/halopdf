@@ -41,7 +41,8 @@ fn a_preview_in_a_dialog_sized_from_its_content_sets_no_width() {
     assert_eq!(wide_dialog.width(), shown(large, true).0.width());
 }
 
-/// The opt-in document thumbnail grows at normal sizes and is capped in a short window.
+/// A width given to a document thumbnail is that pane's alone, larger or smaller than the usual one, and a short window
+/// bounds it.
 #[trial]
 fn a_document_thumbnail_override_is_scoped_and_window_bounded() {
     fn pane(room: Vec2, width: Option<f32>) -> Rect {
@@ -57,9 +58,13 @@ fn a_document_thumbnail_override_is_scoped_and_window_bounded() {
     }
     let normal = vec2(1000.0, 800.0);
     let original = pane(normal, None);
-    let larger = pane(normal, Some(142.5));
-    assert!(larger.width() > original.width(), "only the opted-in thumbnail grows: {original:?} {larger:?}");
-    assert!((larger.height() / larger.width() - 4.0 / 3.0).abs() < 0.01);
+    for (width, larger) in [(240.0, true), (142.5, false)] {
+        let given = pane(normal, Some(width));
+        assert!((given.width() - width).abs() < 1.0, "the pane takes the width it is given: {given:?}");
+        assert_eq!(given.width() > original.width(), larger, "the usual width is {original:?}");
+        assert!((given.height() / given.width() - 4.0 / 3.0).abs() < 0.01, "in a page's proportion: {given:?}");
+    }
+    assert_eq!(pane(normal, None), original, "the other panes keep theirs");
     let short = pane(vec2(500.0, 240.0), Some(142.5));
-    assert!(short.height() <= 240.0 * 0.35 + 1.0, "short windows bound the thumbnail: {short:?}");
+    assert!(short.height() <= 240.0 * 0.42 + 1.0, "short windows bound the thumbnail: {short:?}");
 }

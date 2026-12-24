@@ -1588,6 +1588,7 @@ preferences	Saving	保存
 	Shows all comments of the document in a list.	用列表显示文档里的所有批注。
 	Shows what differs between two versions of a document.	显示两个版本之间的不同。
 	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
+	Drag over the text or the area to black out, then choose Apply	拖过要涂黑的文字或区域，再点“应用”
 	Takes all the marks away; the content stays.	去掉所有标记，内容不变。
 	More for redaction	更多涂黑操作
 	Marks whole pages, or sets how the redacted areas look.	标记整页，或设置涂黑后的样子。
