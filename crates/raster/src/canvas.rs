@@ -70,8 +70,8 @@ pub struct Canvas {
 #[derive(Debug)]
 struct Column {
     ctx: RenderContext,
-    /// The clips that were pushed onto the scene and not popped, and the coverage of each.
-    clips: Vec<(u64, usize)>,
+    /// The clips in force, and the coverage of each; one that covers the column is not on the scene.
+    clips: Vec<(u64, Option<usize>)>,
     /// How many layers were pushed and not popped.
     layers: usize,
 }
@@ -95,6 +95,8 @@ struct Clip {
     path: ClipPath,
     /// What is left of it within the clips before it.
     extent: Extent,
+    /// If it is a rectangle, what it covers on the canvas.
+    covers: Option<Rect>,
 }
 
 #[derive(Debug)]
@@ -179,9 +181,10 @@ impl Canvas {
         !self.coverage_full
     }
 
-    /// The part of the canvas `path` can store coverage in, or `None` when it paints no pixel.
-    fn painted(&self, path: &BezPath) -> Option<Extent> {
-        let extent = Extent::of(path, self.state.transform, self.width, self.height)?;
+    /// The part of the canvas `path` can store coverage in, or `None` when it paints no pixel;
+    /// `rect` says it is filled as a rectangle.
+    fn painted(&self, path: &BezPath, rect: bool) -> Option<Extent> {
+        let extent = Extent::of(path, rect, self.state.transform, self.width, self.height)?;
         match self.clips.last() {
             Some(clip) => extent.within(&clip.extent),
             None => Some(extent),
@@ -211,10 +214,11 @@ impl Canvas {
         if !self.has_room() {
             return;
         }
-        let Some(extent) = self.painted(path) else { return };
+        let rect = matches!(filled, Filled::Rect(_));
+        let Some(extent) = self.painted(path, rect) else { return };
         let Some((first, last)) = self.reach(&extent) else { return };
         for index in first..=last {
-            let part = if first == last { Some(extent) } else { self.part(path, index) };
+            let part = if first == last { Some(extent) } else { self.part(path, rect, index) };
             let Some(part) = part else { continue };
             self.coverage += PATH_COST + part.values();
             let Some(column) = self.column(index) else { continue };
@@ -226,9 +230,9 @@ impl Canvas {
     }
 
     /// What `path` can store coverage in within one column.
-    fn part(&self, path: &BezPath, index: usize) -> Option<Extent> {
+    fn part(&self, path: &BezPath, rect: bool, index: usize) -> Option<Extent> {
         let (left, width) = self.span(index);
-        let extent = Extent::of(path, Affine::translate((-f64::from(left), 0.0)) * self.state.transform, width, self.height)?;
+        let extent = Extent::of(path, rect, Affine::translate((-f64::from(left), 0.0)) * self.state.transform, width, self.height)?;
         match self.clips.last() {
             Some(clip) => extent.within(&clip.extent.column(left, width)),
             None => Some(extent),
@@ -253,11 +257,17 @@ impl Canvas {
         });
         let shift = Affine::translate((-f64::from(left), 0.0));
         let kept = column.clips.iter().zip(&self.clips).take_while(|((id, _), clip)| *id == clip.id).count();
-        for (_, values) in column.clips.drain(kept..) {
+        for values in column.clips.drain(kept..).filter_map(|(_, values)| values) {
             column.ctx.pop_clip();
             self.clip_coverage -= values;
         }
+        let area = Rect::new(f64::from(left), 0.0, f64::from(left) + f64::from(width), f64::from(self.height));
         for clip in self.clips.iter().skip(kept) {
+            // Some files set a clip of the whole page for every object and never end one.
+            if clip.covers.is_some_and(|covers| covers.contains_rect(area)) {
+                column.clips.push((clip.id, None));
+                continue;
+            }
             let values = PATH_COST + clip.extent.column(left, width).values();
             if self.coverage + self.clip_coverage + values >= self.max_coverage {
                 self.coverage_full = true;
@@ -265,7 +275,7 @@ impl Canvas {
             }
             clip.path.set(&mut column.ctx, shift);
             column.ctx.push_clip_path(&clip.path.path);
-            column.clips.push((clip.id, values));
+            column.clips.push((clip.id, Some(values)));
             self.clip_coverage += values;
         }
         // After the clips: they cut the clip a layer has.
@@ -316,8 +326,9 @@ impl Canvas {
     /// Cuts what is painted from here to [`pop_clip_path`](Self::pop_clip_path) to `path`.
     pub fn push_clip_path(&mut self, path: &BezPath) {
         self.clips_pushed += 1;
-        let extent = self.painted(path).unwrap_or(Extent::NOTHING);
-        self.clips.push(Clip { id: self.clips_pushed, path: self.clip_path(path), extent });
+        let extent = self.painted(path, false).unwrap_or(Extent::NOTHING);
+        let covers = rectangle(path, self.state.transform);
+        self.clips.push(Clip { id: self.clips_pushed, path: self.clip_path(path), extent, covers });
     }
 
     /// Ends the last clip path.
@@ -332,13 +343,13 @@ impl Canvas {
             self.push_layer(None, None, None);
             return;
         }
-        let painted = self.painted(path);
+        let painted = self.painted(path, false);
         // Nothing drawn into a layer without columns is painted.
         let columns = painted.and_then(|extent| self.reach(&extent)).unwrap_or((1, 0));
         self.layers.push(Layer { clip: Some(self.clip_path(path)), blend_mode: BlendMode::default(), opacity: 1.0, mask: None, columns });
         // The clips in force now cut the layer's own, so the columns take it before there are others.
         for index in columns.0..=columns.1 {
-            self.coverage += PATH_COST + self.part(path, index).map_or(0, |part| part.values());
+            self.coverage += PATH_COST + self.part(path, false, index).map_or(0, |part| part.values());
             self.column(index);
         }
     }
@@ -496,11 +507,11 @@ impl Extent {
     /// The tiles a line passes through are the one it starts in and one more for every border it
     /// crosses. A curve crosses a border at most as often as the lines through its control points do,
     /// wherever on the border they cross it.
-    fn of(path: &BezPath, transform: Affine, width: u16, height: u16) -> Option<Self> {
+    fn of(path: &BezPath, rect: bool, transform: Affine, width: u16, height: u16) -> Option<Self> {
         // vello_cpu stores whole tiles, also where only a part of one is on the canvas.
         let whole_tiles = |side: u16| (f64::from(side) / TILE).ceil() * TILE;
         let (width, height) = (whole_tiles(width), whole_tiles(height));
-        let mut edges = Edges { width, height, tiles: 0, lines: 0, along_axes: true };
+        let mut edges = Edges { width, height, tiles: 0 };
         let mut bounds = Rect::new(f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
         let (mut start, mut last) = (Point::ORIGIN, Point::ORIGIN);
         let mut finite = true;
@@ -546,7 +557,8 @@ impl Extent {
         }
         let (x0, x1) = (tile(bounds.x0 - NUDGE, width), tile(bounds.x1 + NUDGE, width) + 1);
         let (y0, y1) = (tile(bounds.y0 - NUDGE, height), tile(bounds.y1 + NUDGE, height) + 1);
-        let rectangle = finite && edges.along_axes && edges.lines <= 4;
+        // A rectangle turned a little passes through no more tiles than the box around it.
+        let rectangle = finite && (rect || rectangle(path, transform).is_some());
         let edges = if finite { edges.tiles } else { usize::MAX };
         Some(Self { x0, y0, x1, y1, edges, rectangle }.settled())
     }
@@ -600,31 +612,48 @@ fn tile(v: f64, size: f64) -> usize {
     (v.clamp(0.0, size) / TILE) as usize
 }
 
+/// The rectangle `path` fills with `transform`, if it is one with sides along the canvas's.
+fn rectangle(path: &BezPath, transform: Affine) -> Option<Rect> {
+    // A corner to start in, three more, perhaps the first again, and the end.
+    let elements = path.elements();
+    if elements.len() > 6 {
+        return None;
+    }
+    let mut corners = [Point::ORIGIN; 5];
+    let mut count = 0;
+    for (i, el) in elements.iter().enumerate() {
+        match el {
+            PathEl::MoveTo(p) if i == 0 => corners[0] = transform * *p,
+            PathEl::LineTo(p) if i < 5 => corners[i] = transform * *p,
+            PathEl::ClosePath if i + 1 == elements.len() => break,
+            _ => return None,
+        }
+        count += 1;
+    }
+    let [a, b, c, d, e] = corners;
+    let turns = (a.y == b.y && b.x == c.x && c.y == d.y && d.x == a.x) || (a.x == b.x && b.y == c.y && c.x == d.x && d.y == a.y);
+    let ends = count == 4 || count == 5 && e == a;
+    let rect = Rect::from_points(a, c);
+    (turns && ends && rect.is_finite()).then_some(rect)
+}
+
 /// Counts the tiles a path's lines and curves pass through.
 struct Edges {
     width: f64,
     height: f64,
     tiles: usize,
-    lines: usize,
-    along_axes: bool,
 }
 
 impl Edges {
     /// A line, or a curve with its control points.
     fn curve(&mut self, points: &[Point]) {
-        self.along_axes &= points.len() == 2;
         // Above, below and to the right of the canvas nothing is stored. To the left each row may be,
         // for what the path encloses.
         let off_canvas =
             points.iter().all(|p| p.x > self.width + 1.0) || points.iter().all(|p| p.y > self.height + 1.0) || points.iter().all(|p| p.y < -1.0);
         for line in points.windows(2) {
             let &[a, b] = line else { continue };
-            if a == b {
-                continue;
-            }
-            self.lines += 1;
-            self.along_axes &= a.x == b.x || a.y == b.y;
-            if off_canvas {
+            if a == b || off_canvas {
                 continue;
             }
             // A line that comes from outside starts in a tile the one before it did not end in.
@@ -698,7 +727,7 @@ fn near_segment(p: Point, a: Point, b: Point, tolerance: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Canvas, Extent, MAX_COVERAGE, PATH_COST, TOLERANCE, expand_stroke};
+    use super::{Canvas, Extent, MAX_COVERAGE, PATH_COST, TOLERANCE, expand_stroke, rectangle};
     use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke, StrokeCtx};
     use std::fmt::Write;
     use std::sync::Arc;
@@ -831,8 +860,10 @@ mod tests {
                 canvas.push_clip_path(&clip);
             }
             let path = dice.path(size);
-            canvas.set_transform(match dice.below(3) {
+            canvas.set_transform(match dice.below(4) {
                 0 => Affine::rotate(dice.coordinate(0, 6)),
+                // The sine of a quarter turn is not quite zero.
+                3 => Affine::translate((f64::from(size), 0.0)) * Affine::rotate(std::f64::consts::FRAC_PI_2),
                 1 => Affine::scale(dice.coordinate(0, 3)),
                 _ => Affine::IDENTITY,
             });
@@ -920,6 +951,55 @@ mod tests {
         assert!(pixmap.data_as_u8_slice().iter().all(|v| *v == 0), "nothing is painted without its clip");
     }
 
+    /// A clip around the whole canvas changes nothing, so any number of them costs nothing.
+    #[test]
+    fn clips_of_the_whole_canvas_are_free() {
+        let mut canvas = Canvas::new(600, 100);
+        canvas.set_max_coverage(1_000_000);
+        canvas.set_paint(RED);
+        for _ in 0..10_000 {
+            canvas.push_clip_path(&Rect::new(0.0, -5.0, 600.0, 100.0).to_path(0.1));
+        }
+        canvas.push_clip_path(&Rect::new(0.0, 0.0, 300.0, 100.0).to_path(0.1));
+        canvas.fill_rect(&Rect::new(0.0, 0.0, 600.0, 100.0));
+        assert!(!canvas.coverage_full());
+        let mut pixmap = Pixmap::new(600, 100);
+        canvas.render_to_pixmap(&mut pixmap);
+        let red = |x: u16| pixmap.sample(x, 50).r;
+        assert_eq!([red(0), red(299), red(300), red(599)], [255, 255, 0, 0]);
+    }
+
+    #[test]
+    fn only_rectangles_are_taken_for_one() {
+        let path = |points: &[(f64, f64)], closed: bool| {
+            let mut path = BezPath::new();
+            path.move_to(points[0]);
+            points[1..].iter().for_each(|p| path.line_to(*p));
+            if closed {
+                path.close_path();
+            }
+            path
+        };
+        let square = [(0.0, 0.0), (9.0, 0.0), (9.0, 7.0), (0.0, 7.0)];
+        let expected = Some(Rect::new(0.0, 0.0, 9.0, 7.0));
+        assert_eq!(rectangle(&path(&square, true), Affine::IDENTITY), expected);
+        assert_eq!(rectangle(&path(&square, false), Affine::IDENTITY), expected, "filling closes it");
+        assert_eq!(rectangle(&path(&[&square[..], &square[..1]].concat(), true), Affine::IDENTITY), expected, "back at the start");
+        assert_eq!(rectangle(&Rect::new(9.0, 7.0, 0.0, 0.0).to_path(0.1), Affine::scale(2.0)), Some(Rect::new(0.0, 0.0, 18.0, 14.0)));
+        let turned = Affine::new([0.0, 1.0, -1.0, 0.0, 7.0, 0.0]);
+        assert_eq!(rectangle(&path(&square, true), turned), Some(Rect::new(0.0, 0.0, 7.0, 9.0)), "a quarter turn");
+        for (points, what) in [
+            (&[(0.0, 0.0), (9.0, 0.0), (9.0, 7.0), (9.0, 0.0)][..], "there and back"),
+            (&[(0.0, 0.0), (9.0, 0.0), (9.0, 7.0)][..], "a triangle"),
+            (&[(0.0, 0.0), (9.0, 7.0), (9.0, 0.0), (0.0, 7.0)][..], "crossed"),
+            (&[(0.0, 0.0), (9.0, 0.0), (9.0, 7.0), (4.0, 7.0), (4.0, 0.0)][..], "ends elsewhere"),
+        ] {
+            assert_eq!(rectangle(&path(points, true), Affine::IDENTITY), None, "{what}");
+        }
+        assert_eq!(rectangle(&path(&square, true), Affine::rotate(0.1)), None);
+        assert_eq!(rectangle(&BezPath::new(), Affine::IDENTITY), None);
+    }
+
     #[test]
     fn a_path_with_an_endless_coordinate_counts_as_the_whole_canvas() {
         for v in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -927,7 +1007,7 @@ mod tests {
             path.move_to((10.0, 10.0));
             path.line_to((v, 20.0));
             path.line_to((10.0, 30.0));
-            let extent = Extent::of(&path, Affine::IDENTITY, 100, 100).expect("may paint");
+            let extent = Extent::of(&path, false, Affine::IDENTITY, 100, 100).expect("may paint");
             assert!(extent.values() >= 100 * 100, "{extent:?}");
             let mut canvas = Canvas::new(100, 100);
             canvas.fill_path(&path);
