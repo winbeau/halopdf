@@ -278,8 +278,7 @@ impl FileService {
     /// A service whose panels answer each pick with the next of `answers` instead of opening a
     /// native dialog, and answer [`Answer::Cancelled`] once the queue is empty. The answers pass
     /// through the same settling as native ones (extension completion, the Replace question), so an
-    /// app test drives the real [`FilePanels::pump_with`] path, including
-    /// [`FilePanels::open_questions`], without a window system.
+    /// app test drives the real [`FilePanels::pump_with`] path without a window system.
     #[cfg(feature = "ui")]
     pub fn scripted(wake: Wake, answers: impl IntoIterator<Item = Answer>) -> (Self, FilePanels) {
         let (service, mut panels) = Self::new(wake);
@@ -288,46 +287,10 @@ impl FileService {
         panels.dialogs.set_override(Some(Box::new(move |_| answers.pop_front().unwrap_or(Answer::Cancelled))));
         (service, panels)
     }
-
-    /// Seeds the remembered folders (from the app's settings) before the first pick; the app reads
-    /// them back with [`last_folders`](FileService::last_folders) to store them.
-    pub fn with_last_folders(self, folders: HashMap<String, PathBuf>) -> Self {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).last_folder = folders;
-        self
-    }
-
-    /// Every remembered folder by purpose, for the app's settings.
-    pub fn last_folders(&self) -> HashMap<String, PathBuf> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner()).last_folder.clone()
-    }
 }
 
 impl FilePanels {
-    /// Sets how a Save answer without an extension is completed.
-    pub fn extension_policy(mut self, policy: ExtensionPolicy) -> Self {
-        self.extension_policy = policy;
-        self
-    }
-
-    /// Sets whether the panels ask the Replace question when the native panel did not.
-    pub fn replace_guard(mut self, guard: ReplaceGuard) -> Self {
-        self.replace_guard = guard;
-        self
-    }
-
-    /// The Replace question's words; the app sets them again when the language changes.
-    pub fn replace_words(mut self, words: ReplaceWords) -> Self {
-        self.replace_words = words;
-        self
-    }
-
-    /// [`replace_words`](FilePanels::replace_words) on panels the app already keeps.
-    pub fn set_replace_words(&mut self, words: ReplaceWords) {
-        self.replace_words = words;
-    }
-
-    /// [`extension_policy`](FilePanels::extension_policy) on panels the app already keeps, for a
-    /// preference that changes while the app runs.
+    /// How a typed name's extension is settled, for a preference that changes while the app runs.
     pub fn set_extension_policy(&mut self, policy: ExtensionPolicy) {
         self.extension_policy = policy;
     }
@@ -472,14 +435,6 @@ impl FilePanels {
                 self.prompts.push(AskedPrompt { id: asked.id, question, dialog: None });
             }
         }
-    }
-
-    /// The dialog ids of the Replace questions open on the app's dialog host, for an app that lists
-    /// its open prompts to automation (`ui.inspect`) and answers them by id
-    /// (`DialogHost::confirm_by_id`).
-    #[cfg(feature = "ui")]
-    pub fn open_questions(&self) -> impl Iterator<Item = craft_ui::dialog::DialogId> + '_ {
-        self.prompts.iter().filter_map(|asked| asked.dialog)
     }
 
     /// Opens the replace questions the host has not accepted yet, one at a time: a prompt that is

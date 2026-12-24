@@ -158,7 +158,7 @@ csv = ["dep:craft-csv"]
 dds = ["dep:craft-dds"]
 dds-parallel = ["dds", "craft-dds/parallel"]
 
-dialogs = ["dep:craft-dialogs", "browse"] # native only: rfd's folder picker and file paths
+dialogs = ["dep:craft-dialogs"] # native only: rfd's folder picker and file paths
 
 docpath = ["dep:craft-docpath"]
 

@@ -1182,7 +1182,6 @@ version = "0.1.0"
 dependencies = [
  "craft-atomic",
  "craft-behavior",
- "craft-browse",
  "craft-color-ui",
  "craft-dialogs",
  "craft-docpath",
@@ -1202,7 +1201,6 @@ dependencies = [
  "craft-settings",
  "craft-text",
  "craft-theme",
- "craft-theme-store",
  "craft-ui",
  "craft-web-host",
  "craft-window",
@@ -1858,20 +1856,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
-]
-
-[[package]]
-name = "craft-theme-store"
-version = "0.1.0"
-dependencies = [
- "craft-atomic",
- "craft-behavior",
- "craft-theme",
- "craft-ui",
- "dirs",
- "egui",
- "serde",
- "serde_json",
 ]
 
 [[package]]
