@@ -28,7 +28,7 @@ pub(crate) struct Pane {
 /// What is picked so far.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Picked {
-    Letters(Letters),
+    Letters(Box<Letters>),
     Paragraph(Paragraph),
 }
 
@@ -165,7 +165,9 @@ impl Picked {
         };
         let first = out.text.lines().find(|line| !line.trim().is_empty()).map(str::to_owned);
         (out.text, out.aligns) = (first.unwrap_or_else(|| WORDS.to_owned()), Vec::new());
-        if let Picked::Letters(Letters { position: Some(position), .. }) = self {
+        if let Picked::Letters(letters) = self
+            && let Some(position) = &letters.position
+        {
             out.text = with_position(&out.text, 0..out.text.len(), *position).0;
         }
         out

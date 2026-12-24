@@ -327,7 +327,7 @@ pub(crate) fn pass(app: &mut HaloPdfApp, ctx: &egui::Context) {
         return;
     }
     let Some(dialog) = app.dialogs.get_mut::<FontDialog>() else { return };
-    let picked = Picked::Letters(dialog.draft.picked(&dialog.opened));
+    let picked = Picked::Letters(Box::new(dialog.draft.picked(&dialog.opened)));
     let Some(mut sample) = dialog.sample.take() else { return };
     sample.update(app, ctx, picked);
     #[cfg(not(target_arch = "wasm32"))]
