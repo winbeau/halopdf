@@ -1,12 +1,12 @@
-//! `craft_pdf::testing::Pdf`, the builder other crates' tests reach through `test-support`: a file
-//! it builds opens in the object layer with every object where the cross-reference table says.
-#![cfg(feature = "test-support")]
+//! `Pdf`, the builder of the tests' files: a file it builds opens in the object layer with every object where the
+//! cross-reference table says.
+#![cfg(feature = "cos")]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use std::sync::Arc;
 
+use crate::cos::testkit::Pdf;
 use craft_pdf::cos::{Document, ObjRef, Object, XrefEntry};
-use craft_pdf::testing::Pdf;
 
 fn one_page() -> Pdf {
     Pdf::new()

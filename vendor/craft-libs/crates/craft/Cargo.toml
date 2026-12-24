@@ -45,7 +45,6 @@ craft-web-api = { workspace = true, optional = true }
 craft-web-host = { workspace = true, optional = true }
 craft-window = { workspace = true, optional = true }
 craft-ui = { workspace = true, optional = true }
-craft-cfb = { workspace = true, optional = true }
 craft-codepage = { workspace = true, optional = true }
 craft-csv = { workspace = true, optional = true }
 craft-docx = { workspace = true, optional = true }
@@ -55,9 +54,6 @@ craft-html = { workspace = true, optional = true }
 craft-markdown = { workspace = true, optional = true }
 craft-math = { workspace = true, optional = true }
 craft-metadata = { workspace = true, optional = true }
-craft-metafile = { workspace = true, optional = true }
-craft-mime = { workspace = true, optional = true }
-craft-offcrypto = { workspace = true, optional = true }
 craft-opc = { workspace = true, optional = true }
 craft-pkcs7 = { workspace = true, optional = true }
 craft-pptx = { workspace = true, optional = true }
@@ -140,8 +136,6 @@ atomic = ["dep:craft-atomic"]
 
 browse = ["dep:craft-browse"]
 
-cfb = ["dep:craft-cfb"]
-
 cloud-ui = ["dep:craft-cloud-ui"]
 cloud-ui-cloud = ["cloud-ui", "craft-cloud-ui/cloud"]
 cloud-ui-esign = ["cloud-ui", "craft-cloud-ui/esign"]
@@ -179,25 +173,15 @@ font-store = ["dep:craft-font-store"]
 font-store-bundled-index = ["font-store", "craft-font-store/bundled-index"]
 
 html = ["dep:craft-html"]
-html-flow = ["html", "craft-html/flow"]
-html-standalone = ["html", "craft-html/standalone"]
 
 i18n-collate = ["craft-i18n/collate"]
 
 image-codecs = ["dep:craft-image-codecs"]
-image-codecs-avif = ["image-codecs", "craft-image-codecs/avif"]
-image-codecs-avif-decode = ["image-codecs", "craft-image-codecs/avif-decode"]
 image-codecs-corpus = ["image-codecs", "craft-image-codecs/corpus"]
-image-codecs-heif = ["image-codecs", "craft-image-codecs/heif"]
-image-codecs-jxl = ["image-codecs", "craft-image-codecs/jxl"]
-image-codecs-sgi = ["image-codecs", "craft-image-codecs/sgi"]
-image-codecs-sunraster = ["image-codecs", "craft-image-codecs/sunraster"]
-image-codecs-threads = ["image-codecs", "craft-image-codecs/threads"]
 
 imaging = ["dep:craft-imaging", "color-ui", "keymap"]
 
 jpeg = ["dep:craft-jpeg"]
-jpeg-parallel = ["jpeg", "craft-jpeg/parallel"]
 
 keymap = ["dep:craft-keymap"]
 keymap-egui = ["keymap", "craft-keymap/egui"]
@@ -209,14 +193,6 @@ math = ["dep:craft-math"]
 menu = ["dep:craft-menu"]
 
 metadata = ["dep:craft-metadata"]
-
-metafile = ["dep:craft-metafile"]
-metafile-write = ["metafile", "craft-metafile/write"]
-
-mime = ["dep:craft-mime"]
-mime-detect = ["mime", "craft-mime/detect"]
-
-offcrypto = ["dep:craft-offcrypto"]
 
 opc = ["dep:craft-opc"]
 opc-test-support = ["opc", "craft-opc/test-support"]
@@ -230,15 +206,8 @@ pdf-crypt = ["pdf", "craft-pdf/crypt"]
 pdf-filters = ["pdf", "craft-pdf/filters"]
 pdf-fonts = ["pdf", "craft-pdf/fonts"]
 pdf-interpret = ["pdf", "craft-pdf/interpret"]
-pdf-paths = ["pdf", "craft-pdf/paths"]
 pdf-raster = ["pdf", "craft-pdf/raster"]
 pdf-read = ["pdf", "craft-pdf/read"]
-pdf-test-support = ["pdf", "craft-pdf/test-support"]
-pdf-write = ["pdf", "craft-pdf/write"]
-pdf-write-pdf = ["pdf", "craft-pdf/write-pdf"]
-pdf-write-raster = ["pdf", "craft-pdf/write-raster"]
-pdf-write-simple-text = ["pdf", "craft-pdf/write-simple-text"]
-pdf-write-svg = ["pdf", "craft-pdf/write-svg"]
 
 pkcs7 = ["dep:craft-pkcs7"]
 
@@ -263,7 +232,6 @@ review = ["dep:craft-review", "keymap", "pages"]
 
 rtf = ["dep:craft-rtf"]
 rtf-doc = ["rtf", "craft-rtf/doc"]
-rtf-outlook = ["rtf", "craft-rtf/outlook"]
 
 settings = ["dep:craft-settings"]
 settings-testing = ["settings", "craft-settings/testing"]
@@ -272,12 +240,7 @@ stream-codecs = ["dep:craft-stream-codecs"]
 
 svg = ["dep:craft-svg"]
 svg-draw = ["svg", "craft-svg/draw"]
-svg-tree = ["svg", "craft-svg/tree"]
 svg-tree-core = ["svg", "craft-svg/tree-core"]
-svg-tree-render = ["svg", "craft-svg/tree-render"]
-svg-tree-render-system-fonts = ["svg", "craft-svg/tree-render-system-fonts"]
-svg-tree-system-fonts = ["svg", "craft-svg/tree-system-fonts"]
-svg-tree-text = ["svg", "craft-svg/tree-text"]
 
 text = ["dep:craft-text", "keymap"]
 text-afrikaans = ["text", "craft-text/afrikaans"]
@@ -345,7 +308,6 @@ text-ukrainian = ["text", "craft-text/ukrainian"]
 theme-store = ["dep:craft-theme-store"]
 
 tiff = ["dep:craft-tiff"]
-tiff-plain-rgba16 = ["tiff", "craft-tiff/plain-rgba16"]
 
 tracked = ["dep:craft-tracked"]
 tracked-serde = ["tracked", "craft-tracked/serde"]
@@ -374,9 +336,4 @@ xfdf = ["dep:craft-xfdf"]
 xml = ["dep:craft-xml"]
 
 zip = ["dep:craft-zip"]
-zip-lenient = ["zip", "craft-zip/lenient"]
-zip-lenient-bzip2 = ["zip", "craft-zip/lenient-bzip2"]
-zip-lenient-lzma = ["zip", "craft-zip/lenient-lzma"]
-zip-lenient-zstd = ["zip", "craft-zip/lenient-zstd"]
-zip-serde = ["zip", "craft-zip/serde"]
 zip-test-support = ["zip", "craft-zip/test-support"]

@@ -586,18 +586,6 @@ fn an_rle_bmp_canvas_past_the_unbacked_allowance_needs_data() {
 }
 
 #[test]
-fn animated_gif_frames_need_a_plausible_file_size_too() {
-    let frames = |b: &[u8]| decode_gif_frames(b, &DecodeOptions::default());
-    assert_eq!(frames(&tiny_gif((4000, 4000), (1, 1))).unwrap().len(), 1);
-    for gif in [tiny_gif((30000, 30000), (1, 1)), tiny_gif((100, 100), (40000, 40000))] {
-        match frames(&gif) {
-            Err(CodecError::LimitExceeded(m)) => assert!(m.contains("cannot hold"), "{m}"),
-            other => panic!("expected an implausible-size refusal, got {:?}", other.map(|f| f.len())),
-        }
-    }
-}
-
-#[test]
 fn pcx_header_declaring_gigabytes_needs_a_plausible_file_size() {
     // 24-bit (three 8-bit planes) 65535 x 16384, with one row of data.
     let mut b = vec![0u8; 128];

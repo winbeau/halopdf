@@ -49,12 +49,6 @@ impl WrapPolygon {
             pts.iter().filter(|(x, y)| x.is_finite() && y.is_finite()).map(|(x, y)| ((x * s).round() as i64, (y * s).round() as i64)),
         )
     }
-
-    /// The points in unit coordinates (0..1 across the object).
-    pub fn unit(&self) -> Vec<(f32, f32)> {
-        let s = WRAP_SPACE as f32;
-        self.points.iter().take(MAX_WRAP_POINTS).map(|[x, y]| (*x as f32 / s, *y as f32 / s)).collect()
-    }
 }
 
 /// A shape's outline in unit coordinates (0..1 across a `w` × `h` frame), flattened to straight
@@ -143,81 +137,6 @@ pub fn arrow_outline(kind: ShapeKind, w: f32, h: f32) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// Largest side of the grid [`alpha_outline`] looks at.
-pub const ALPHA_GRID: usize = 48;
-
-/// The outline of a picture's opaque pixels, in unit coordinates: the convex hull of the cells
-/// of a `gw` × `gh` grid laid over the picture that `opaque` says hold visible pixels, at most
-/// [`MAX_DERIVED_POINTS`] points. `None` when every cell is opaque (or none is): the picture's
-/// rectangle is its outline.
-pub fn alpha_outline(gw: usize, gh: usize, opaque: impl Fn(usize, usize) -> bool) -> Option<Vec<(f32, f32)>> {
-    let (gw, gh) = (gw.clamp(1, 1024), gh.clamp(1, 1024));
-    // Each row's first and last opaque cells are all the hull can need.
-    let mut pts: Vec<(i32, i32)> = Vec::new();
-    let mut full = true;
-    for y in 0..gh {
-        let first = (0..gw).find(|&x| opaque(x, y));
-        let Some(first) = first else {
-            full = false;
-            continue;
-        };
-        let last = (first..gw).rev().find(|&x| opaque(x, y)).unwrap_or(first);
-        full &= first == 0 && last + 1 == gw;
-        let (y0, y1) = (y as i32, y as i32 + 1);
-        pts.extend([(first as i32, y0), (first as i32, y1), (last as i32 + 1, y0), (last as i32 + 1, y1)]);
-    }
-    if full || pts.is_empty() {
-        return None;
-    }
-    let hull = simplify_convex(convex_hull(pts), MAX_DERIVED_POINTS);
-    (hull.len() >= 3).then(|| hull.into_iter().map(|(x, y)| (x as f32 / gw as f32, y as f32 / gh as f32)).collect())
-}
-
-/// The convex hull of integer points, counter-clockwise (monotone chain).
-fn convex_hull(mut pts: Vec<(i32, i32)>) -> Vec<(i32, i32)> {
-    pts.sort_unstable();
-    pts.dedup();
-    if pts.len() < 3 {
-        return pts;
-    }
-    let cross = |o: (i32, i32), a: (i32, i32), b: (i32, i32)| {
-        (a.0 as i64 - o.0 as i64) * (b.1 as i64 - o.1 as i64) - (a.1 as i64 - o.1 as i64) * (b.0 as i64 - o.0 as i64)
-    };
-    let mut hull: Vec<(i32, i32)> = Vec::with_capacity(pts.len() * 2);
-    for pass in 0..2 {
-        let start = hull.len();
-        let iter: Box<dyn Iterator<Item = &(i32, i32)>> = if pass == 0 { Box::new(pts.iter()) } else { Box::new(pts.iter().rev()) };
-        for &p in iter {
-            while hull.len() >= start + 2 {
-                let (Some(&a), Some(&b)) = (hull.get(hull.len() - 2), hull.last()) else { break };
-                if cross(a, b, p) <= 0 {
-                    hull.pop();
-                } else {
-                    break;
-                }
-            }
-            hull.push(p);
-        }
-        hull.pop();
-    }
-    hull
-}
-
-/// A convex polygon cut down to `max` points by dropping, one at a time, the corner whose
-/// removal loses the least area.
-fn simplify_convex(mut pts: Vec<(i32, i32)>, max: usize) -> Vec<(i32, i32)> {
-    while pts.len() > max.max(3) {
-        let n = pts.len();
-        let area = |i: usize| {
-            let (a, b, c) = (pts[(i + n - 1) % n], pts[i], pts[(i + 1) % n]);
-            ((b.0 as i64 - a.0 as i64) * (c.1 as i64 - a.1 as i64) - (b.1 as i64 - a.1 as i64) * (c.0 as i64 - a.0 as i64)).abs()
-        };
-        let Some(i) = (0..n).min_by_key(|&i| area(i)) else { break };
-        pts.remove(i);
-    }
-    pts
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,26 +189,5 @@ mod tests {
         let corner_pt = |corner| shape_outline(ShapeKind::RoundedRectangle, 100.0, 50.0, corner).unwrap()[6];
         assert!(corner_pt(Some(0)).0 > 0.999 && corner_pt(Some(0)).1 > 0.999, "{:?}", corner_pt(Some(0)));
         assert!((corner_pt(None).0 - 0.92).abs() < 0.001, "{:?}", corner_pt(None));
-    }
-
-    #[test]
-    fn alpha_outline_is_the_hull_of_opaque_cells() {
-        // A disc in a 20×20 grid.
-        let disc = |x: usize, y: usize| {
-            let (dx, dy) = (x as f32 + 0.5 - 10.0, y as f32 + 0.5 - 10.0);
-            dx * dx + dy * dy < 64.0
-        };
-        let pts = alpha_outline(20, 20, disc).unwrap();
-        assert!(pts.len() >= 8 && pts.len() <= MAX_DERIVED_POINTS);
-        assert!(pts.iter().all(|(x, y)| (0.05..=0.95).contains(x) && (0.05..=0.95).contains(y)));
-        assert!(alpha_outline(20, 20, |_, _| true).is_none());
-        assert!(alpha_outline(20, 20, |_, _| false).is_none());
-        // A big grid with a noisy outline is cut down to the cap.
-        let noisy = alpha_outline(1024, 1024, |x, y| {
-            let (dx, dy) = (x as f32 - 512.0, y as f32 - 512.0);
-            dx * dx + dy * dy < 500.0 * 500.0
-        })
-        .unwrap();
-        assert!(noisy.len() <= MAX_DERIVED_POINTS);
     }
 }

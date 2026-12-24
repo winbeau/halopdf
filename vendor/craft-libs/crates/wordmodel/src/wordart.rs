@@ -281,22 +281,6 @@ pub const WARP_PRESETS: [&str; 41] = [
     "textCascadeDown",
 ];
 
-/// The warps the app draws bent (the others round-trip and draw flat), with menu labels.
-pub const DRAWN_WARPS: [(&str, &str); 12] = [
-    ("textArchUp", "Arch Up"),
-    ("textArchDown", "Arch Down"),
-    ("textCircle", "Circle"),
-    ("textWave1", "Wave"),
-    ("textSlantUp", "Slant Up"),
-    ("textSlantDown", "Slant Down"),
-    ("textInflate", "Inflate"),
-    ("textDeflate", "Deflate"),
-    ("textChevron", "Chevron Up"),
-    ("textChevronInverted", "Chevron Down"),
-    ("textTriangle", "Triangle Up"),
-    ("textTriangleInverted", "Triangle Down"),
-];
-
 /// A shape's text warp: a preset and its adjust values (`a:avLst/a:gd`, name and `val`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -324,10 +308,6 @@ impl TextWarp {
             self.adj.push((name.to_string(), val));
         }
     }
-    /// The adjust value `name`, if set.
-    pub fn adj_value(&self, name: &str) -> Option<i64> {
-        self.adj.iter().find(|(n, _)| n == name).map(|(_, v)| *v)
-    }
     /// Valid: a known preset, capped adjust values (what files and commands are reduced to).
     pub fn sanitized(&self) -> Option<TextWarp> {
         let mut w = TextWarp::new(&self.preset)?;
@@ -335,10 +315,6 @@ impl TextWarp {
             w.set_adj(n, *v);
         }
         Some(w)
-    }
-    /// Does the warp leave the text as it is (`textNoShape`, `textPlain`)?
-    pub fn is_plain(&self) -> bool {
-        matches!(self.preset.as_str(), "textNoShape" | "textPlain")
     }
 }
 

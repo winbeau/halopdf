@@ -34,8 +34,7 @@ package from other bytes.
 
 ## Writing
 
-`export(&presentation, &defaults)` writes a package PowerPoint opens without repair; `export_as`
-writes a `.potx` or `.ppsx` instead. Masters, layouts and slides with their shapes, pictures,
+`export(&presentation, &defaults)` writes a package PowerPoint opens without repair. Masters, layouts and slides with their shapes, pictures,
 media, tables and table styles, charts (an unchanged chart's workbook and other parts written
 back), SmartArt, 3-D models, ink (as freeform lines), objects kept as XML (with their parts),
 notes and handout masters, sections, custom shows, show settings, drawing guides, embedded fonts,

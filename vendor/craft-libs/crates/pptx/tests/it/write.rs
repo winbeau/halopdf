@@ -315,13 +315,3 @@ fn a_default_namespace_layout_and_master_keep_their_extensions_in_the_presentati
         assert_eq!(namespaces_of(&xml, "data"), ["urn:test"], "{name}: {xml}");
     }
 }
-
-#[test]
-fn templates_and_shows_differ_in_the_main_content_type() {
-    let p = deck();
-    for (ext, ct) in [("potx", "template.main+xml"), ("ppsx", "slideshow.main+xml"), ("pptx", "presentation.main+xml")] {
-        let bytes = craft_pptx::export_as(&p, &Plain, ext).unwrap();
-        assert!(part(&bytes, "[Content_Types].xml").contains(ct), "{ext}");
-        assert_eq!(craft_pptx::import(&bytes, &Plain).unwrap().slides.len(), 1);
-    }
-}

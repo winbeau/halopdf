@@ -186,12 +186,8 @@ fn ico_oversize_is_fatal() {
 #[test]
 fn avif_default_build_write_unsupported() {
     let w = warns(&test_image(ChannelLayout::Rgb, SampleType::U8), Format::Avif);
-    if cfg!(feature = "avif") {
-        assert!(w.contains(&W::LossyCompression));
-    } else {
-        assert_eq!(w, vec![W::WriteUnsupported { format: Format::Avif }]);
-        assert!(w[0].is_fatal());
-    }
+    assert_eq!(w, vec![W::WriteUnsupported { format: Format::Avif }]);
+    assert!(w[0].is_fatal());
 }
 #[test]
 fn every_warning_has_a_message() {

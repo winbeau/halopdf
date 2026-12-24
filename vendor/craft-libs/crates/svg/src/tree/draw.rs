@@ -29,13 +29,6 @@ pub use resvg;
 #[cfg(feature = "draw")]
 pub use resvg::tiny_skia;
 
-#[cfg(feature = "tree-render")]
-mod raster;
-#[cfg(feature = "tree-render")]
-pub use raster::{RasterValidationFailure, validate_raster};
-#[cfg(feature = "tree-render")]
-pub(super) use raster::{decode_raster, probe_raster_pixels};
-
 /// Filter primitives per filter. A result of every primitive is kept; real filters have 1 to 12
 /// (Inkscape's drop shadow has 5), and 64 leaves headroom for generated ones.
 const MAX_PRIMITIVES: usize = 64;
@@ -189,14 +182,6 @@ pub fn render(tree: &usvg::Tree, ts: Transform, width: u32, height: u32, held: u
     })?;
     resvg::render(tree, ts, &mut pixmap.as_mut());
     Ok(pixmap)
-}
-
-/// Draws one node onto `target` after checking the peak RGBA allocation. The node remains in its
-/// parent's coordinate space, matching `resvg::render_node`.
-#[cfg(feature = "draw")]
-pub fn render_node(node: &usvg::Node, ts: Transform, target: &mut tiny_skia::Pixmap, held: u64, budget: u64) -> Result<bool, Refusal> {
-    check(std::slice::from_ref(node), ts, target.width(), target.height(), held, budget)?;
-    Ok(resvg::render_node(node, ts, &mut target.as_mut()).is_some())
 }
 
 /// Refuse a tree whose filters would exceed `max_work` pixel reads, or whose referenced roots
@@ -553,6 +538,3 @@ fn deeper(cx: Cx) -> Result<(), Refusal> {
     }
     Ok(())
 }
-
-#[cfg(all(test, feature = "tree-render"))]
-mod decoder_edges;

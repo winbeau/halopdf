@@ -172,19 +172,6 @@ pub struct ExtraSample {
     pub data: Vec<u8>,
 }
 
-impl Metadata {
-    pub fn is_empty(&self) -> bool {
-        self.exif.is_none()
-            && self.xmp.is_none()
-            && self.dpi.is_none()
-            && self.text.is_empty()
-            && self.content_light_level.is_none()
-            && self.photoshop_resources.is_none()
-            && self.photoshop_layers.is_none()
-            && self.extra_samples.is_empty()
-    }
-}
-
 /// Something a decoder noticed about the file that the decoded pixels don't show: the file
 /// held more than was decoded, or less than it should.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -439,60 +426,6 @@ pub(crate) fn exr_color_channels<'a>(names: impl IntoIterator<Item = &'a str>) -
         }
     }
     best.or_else(|| (count == 1).then(|| (ChannelLayout::Gray, vec![0])))
-}
-
-/// Strip an optional `layer.` prefix from a channel name (`diffuse.R` → `R`).
-pub(crate) fn base_channel_name(name: &str) -> &str {
-    name.rsplit('.').next().unwrap_or(name)
-}
-
-/// One Cryptomatte layer of an EXR file (Cryptomatte specification 1.2): per-pixel object or
-/// material IDs with coverage, as written by Arnold, V-Ray, Redshift, Mantra/Karma or Cycles.
-/// Header facts plus the parsed manifest; the samples come from
-/// [`crate::decode_cryptomatte`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct CryptomatteLayer {
-    /// The part (see [`crate::exr_info`]) the channels and attributes live in.
-    pub part: usize,
-    /// The `cryptomatte/<key>/name` attribute, e.g. `CryptoAsset` or `crypto_asset`.
-    pub name: String,
-    /// The 7-hex-digit metadata key of the layer.
-    pub key: String,
-    /// The `conversion` attribute, when recorded (canonically `uint32_to_float32`).
-    pub conversion: Option<String>,
-    /// The manifest: object names with their ID values. A sidecar manifest file is only
-    /// recorded in [`Self::sidecar_manifest`] and not read here (the codec is I/O free).
-    pub manifest: Vec<(f32, String)>,
-    /// The `manif_file` sidecar attribute, when the manifest is not embedded.
-    pub sidecar_manifest: Option<String>,
-    /// The stream channel bases in file order, e.g. `["crypto_asset00", "crypto_asset01"]`;
-    /// each holds an ID (`.red`) and a coverage (`.green`) channel.
-    pub channels: Vec<String>,
-}
-
-impl CryptomatteLayer {
-    /// The manifest name for an ID value, when the manifest lists it.
-    pub fn name_of(&self, id: f32) -> Option<&str> {
-        self.manifest.iter().find(|(i, _)| *i == id).map(|(_, n)| n.as_str())
-    }
-}
-
-/// Decoded Cryptomatte samples: per pixel the (ID, coverage) pairs with coverage above zero,
-/// sorted by descending coverage. The IDs are the float values as stored (compared by value,
-/// never by bit pattern, like the reference readers).
-#[derive(Debug, Clone, PartialEq)]
-pub struct CryptomatteBuffer {
-    pub width: u32,
-    pub height: u32,
-    pub pixels: Vec<Vec<(f32, f32)>>,
-}
-
-impl CryptomatteBuffer {
-    /// The pairs of one pixel; empty for a pixel covered by nothing.
-    pub fn at(&self, x: u32, y: u32) -> &[(f32, f32)] {
-        let i = y as usize * self.width as usize + x as usize;
-        self.pixels.get(i).map_or(&[], |v| v)
-    }
 }
 
 /// A single flat raster image.
@@ -777,28 +710,6 @@ fn convert_data(data: &[u8], from: ChannelLayout, from_sample: SampleType, layou
     }
 }
 
-/// [`Image::convert`] on borrowed pixels: `rows` rows of `width` pixels in `from` (layout, sample
-/// type) become the same pixels in `to`, bit for bit what the image conversion gives. Lets a
-/// caller convert a band of a decoded image without copying it into an [`Image`] first.
-pub fn convert_samples(
-    src: &[u8],
-    width: u32,
-    rows: u32,
-    from: (ChannelLayout, SampleType),
-    to: (ChannelLayout, SampleType),
-) -> Result<Vec<u8>, CodecError> {
-    let expected = byte_len(width, rows, from.0, from.1).ok_or_else(|| CodecError::InvalidImage("image size overflows usize".into()))?;
-    if src.len() != expected {
-        return Err(CodecError::InvalidImage(format!(
-            "buffer has {} bytes, expected {expected} for {width}x{rows} {:?} {:?}",
-            src.len(),
-            from.0,
-            from.1
-        )));
-    }
-    Ok(convert_data(src, from.0, from.1, to.0, to.1))
-}
-
 /// Integer fast path of [`Image::convert`] for U8/U16 sources and targets whose result is
 /// a pure channel copy: same colour model (alpha added as opaque, or dropped) or gray to
 /// RGB. Bit-identical to the generic f32 route (see the equivalence tests) but without
@@ -963,22 +874,6 @@ mod tests {
     }
 
     use super::*;
-
-    #[test]
-    fn convert_samples_matches_image_convert_and_rejects_a_wrong_length() {
-        for sample in SampleType::ALL {
-            let vals: Vec<f32> = (0..5 * 2 * 3).map(|i| (i as f32 * 0.31) % 1.0).collect();
-            let img = Image::from_normalized(5, 2, ChannelLayout::Rgb, sample, &vals).unwrap();
-            for (layout, to) in [(ChannelLayout::Rgba, sample), (ChannelLayout::Gray, SampleType::F32), (ChannelLayout::Rgb, SampleType::U8)] {
-                let want = img.convert(layout, to);
-                let got = convert_samples(img.data(), 5, 2, (ChannelLayout::Rgb, sample), (layout, to)).unwrap();
-                assert_eq!(got, want.data(), "{sample:?} to {layout:?} {to:?}");
-            }
-            assert!(
-                convert_samples(img.data().get(1..).unwrap_or_default(), 5, 2, (ChannelLayout::Rgb, sample), (ChannelLayout::Rgba, sample)).is_err()
-            );
-        }
-    }
 
     /// The generic f32 route `convert` used before the integer fast paths (the reference).
     fn convert_via_f32(img: &Image, layout: ChannelLayout, sample: SampleType) -> Vec<u8> {

@@ -13,19 +13,6 @@ pub enum Align {
     Distribute,
 }
 
-impl Align {
-    /// Alignment is logical (`Left` is the start edge, ISO 29500 `start`): the alignment as seen
-    /// on the page, or the logical one for a visual choice, in a paragraph that reads right to
-    /// left when `rtl` (Left and Right swap; the swap is its own inverse).
-    pub fn visual(self, rtl: bool) -> Align {
-        match self {
-            Align::Left if rtl => Align::Right,
-            Align::Right if rtl => Align::Left,
-            a => a,
-        }
-    }
-}
-
 /// The kashida (tatweel) length a justified paragraph uses (`ST_Jc` in ECMA-376 §17.18.44).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -201,22 +188,6 @@ pub enum TabLeader {
     Underscore,
     MiddleDot,
 }
-
-impl TabLeader {
-    pub fn char(self) -> Option<char> {
-        match self {
-            TabLeader::None => None,
-            TabLeader::Dot => Some('.'),
-            TabLeader::Hyphen => Some('-'),
-            TabLeader::Underscore => Some('_'),
-            TabLeader::MiddleDot => Some('·'),
-        }
-    }
-}
-
-/// Two tab positions closer than this (points) are the same stop: `para.tabs` replaces at this
-/// tolerance, and the Tabs dialog and the ruler merge and detect no-ops with it.
-pub const TAB_POS_EPS: f32 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TabStop {
@@ -603,21 +574,8 @@ impl ParaProps {
         overlay_fields!(self, patch; bidi, text_direction, kinsoku, word_wrap, overflow_punct, top_line_punct, auto_space_de, auto_space_dn);
         overlay_fields!(self, patch; bidi, kinsoku, word_wrap, overflow_punct, top_line_punct, auto_space_de, auto_space_dn, text_alignment);
     }
-    pub fn overlaid(mut self, patch: &ParaProps) -> ParaProps {
-        self.overlay(patch);
-        self
-    }
     pub fn is_empty(&self) -> bool {
         *self == ParaProps::default()
-    }
-    /// After setting indents in points: keep the indents in characters (left, right, first line)
-    /// an inherited style may set from winning over them, as Word does (`w:firstLineChars="0"`).
-    pub fn cancel_char_indents(&mut self, left: bool, right: bool, first: bool) {
-        for (on, chars) in [(left, &mut self.indent_left_chars), (right, &mut self.indent_right_chars), (first, &mut self.indent_first_chars)] {
-            if on {
-                *chars = Some(0.0);
-            }
-        }
     }
     /// Just the formatting: without the tracked changes.
     pub fn formatting(&self) -> ParaProps {

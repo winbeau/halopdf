@@ -9,25 +9,13 @@ use crate::curve::Curve;
 use crate::math;
 use crate::pipeline::{Pipeline, Stage};
 use crate::profile::{ColorSpace, Pcs, Profile, ProfileClass};
-use crate::{CmsError, GpuMatrixShaper, Intent, check_len, invalid_arg};
+use crate::{CmsError, Intent, check_len, invalid_arg};
 
 mod link;
 mod par;
 
-pub use link::black_point;
 pub(crate) use link::link_stages;
 use par::{par_inplace, par_rows};
-
-/// Sample storage of a byte buffer for [`Transform::convert_bytes_many`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SampleKind {
-    #[allow(missing_docs)]
-    U8,
-    #[allow(missing_docs)]
-    U16,
-    #[allow(missing_docs)]
-    F32,
-}
 
 /// Options for building a [`Transform`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -51,9 +39,9 @@ impl Default for TransformOptions {
 pub const GRID_3D: usize = 33;
 /// Grid points per axis of 4-input tables (grid of 17⁴ nodes).
 pub const GRID_4D: usize = 17;
-const TABLE_1D: usize = GpuMatrixShaper::INPUT_INTERVALS;
+const TABLE_1D: usize = 4096;
 /// Resolution of output shaper tables (indexed by `x^(1/4)`).
-const OUT_TABLE: usize = GpuMatrixShaper::OUTPUT_ENTRIES;
+const OUT_TABLE: usize = 4096;
 // The blocked matrix/TRC path wraps table indices with a mask instead of a bounds check.
 const _: () = assert!(OUT_TABLE.is_power_of_two());
 
@@ -286,48 +274,6 @@ impl Transform {
             Some(w) => out[..self.outputs].copy_from_slice(w),
             None => self.pipeline.run(input, out),
         }
-    }
-
-    /// Number of input channels.
-    pub fn inputs(&self) -> usize {
-        self.inputs
-    }
-    /// Number of output channels.
-    pub fn outputs(&self) -> usize {
-        self.outputs
-    }
-    /// The options this transform was built with.
-    pub fn options(&self) -> TransformOptions {
-        self.opts
-    }
-    /// The exact evaluation pipeline.
-    pub fn pipeline(&self) -> &Pipeline {
-        &self.pipeline
-    }
-
-    /// A separable RGB transform for accurate GPU display conversion, when available.
-    ///
-    /// Reuses the input/matrix/output acceleration of the integer conversion path instead
-    /// of interpolating final encoded RGB over a coarse 3D grid. Returns `None` for other
-    /// channel counts, CLUTs, proofing stages, or invalid/unavailable table data, so callers
-    /// can keep their existing display-LUT fallback. This is an SDR representation; see
-    /// [`GpuMatrixShaper`] for the precise sampling and clamping contract.
-    pub fn gpu_matrix_shaper(&self) -> Option<GpuMatrixShaper> {
-        if self.inputs != 3 || self.outputs != 3 {
-            return None;
-        }
-        let Core::Shaper { curves, matrix, .. } = &self.core else { return None };
-        let mut rows = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]];
-        if let Some((nr, nc, coefficients, offsets)) = matrix {
-            if *nr != 3 || *nc != 3 || coefficients.len() != 9 || offsets.len() != 3 {
-                return None;
-            }
-            for (row, (coefficients, offset)) in rows.iter_mut().zip(coefficients.as_chunks::<3>().0.iter().zip(offsets)) {
-                let [r, g, b] = coefficients;
-                *row = [*r, *g, *b, *offset];
-            }
-        }
-        GpuMatrixShaper::from_parts(rows, curves, self.post.as_ref().map(|p| p.tables.as_slice()))
     }
 
     /// Exact evaluation of one colour: `input` holds at least `inputs` normalised values, `out`
@@ -659,59 +605,6 @@ impl Transform {
                 dp[self.outputs + e] = sp[self.inputs + e];
             }
         }
-    }
-
-    /// Converts many independent buffers of native-endian samples in one parallel pass (e.g.
-    /// all tiles of a surface): far cheaper than one parallel call per small buffer. Each job
-    /// is `(src bytes, dst bytes)` holding whole pixels of `src_stride`/`dst_stride` samples,
-    /// as in [`Transform::convert_f32`]. Every job is checked before any is converted.
-    pub fn convert_bytes_many(
-        &self,
-        sample: SampleKind,
-        jobs: Vec<(&[u8], &mut [u8])>,
-        src_stride: usize,
-        dst_stride: usize,
-        copy_extra: bool,
-    ) -> Result<(), CmsError> {
-        let size = match sample {
-            SampleKind::U8 => 1,
-            SampleKind::U16 => 2,
-            SampleKind::F32 => 4,
-        };
-        for (s, d) in &jobs {
-            if !s.len().is_multiple_of(size) || !d.len().is_multiple_of(size) {
-                return Err(invalid_arg(format!("byte buffers of {}/{} bytes are not whole {size}-byte samples", s.len(), d.len())));
-            }
-            self.check_buffers(s.len() / size, src_stride, d.len() / size, dst_stride)?;
-        }
-        let extra = extra_channels(self, src_stride, dst_stride, copy_extra);
-        let run = |(s, d): (&[u8], &mut [u8])| match sample {
-            SampleKind::U8 => self.run_u8(s, src_stride, d, dst_stride, extra),
-            SampleKind::U16 => {
-                let a: Vec<u16> = s.as_chunks::<2>().0.iter().map(|b| u16::from_ne_bytes([b[0], b[1]])).collect();
-                let mut o: Vec<u16> = d.as_chunks::<2>().0.iter().map(|b| u16::from_ne_bytes([b[0], b[1]])).collect();
-                self.run_u16(&a, src_stride, &mut o, dst_stride, extra);
-                for (b, v) in d.as_chunks_mut::<2>().0.iter_mut().zip(o) {
-                    b.copy_from_slice(&v.to_ne_bytes());
-                }
-            }
-            SampleKind::F32 => {
-                let a: Vec<f32> = s.as_chunks::<4>().0.iter().map(|b| f32::from_ne_bytes([b[0], b[1], b[2], b[3]])).collect();
-                let mut o: Vec<f32> = d.as_chunks::<4>().0.iter().map(|b| f32::from_ne_bytes([b[0], b[1], b[2], b[3]])).collect();
-                self.run_f32(&a, src_stride, &mut o, dst_stride, extra);
-                for (b, v) in d.as_chunks_mut::<4>().0.iter_mut().zip(o) {
-                    b.copy_from_slice(&v.to_ne_bytes());
-                }
-            }
-        };
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            use rayon::prelude::*;
-            jobs.into_par_iter().for_each(run);
-        }
-        #[cfg(target_arch = "wasm32")]
-        jobs.into_iter().for_each(run);
-        Ok(())
     }
 
     /// Checks a conversion's buffers once per call, so the per-pixel loops need no checks.

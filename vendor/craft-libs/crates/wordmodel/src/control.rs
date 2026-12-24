@@ -60,22 +60,6 @@ impl ControlLock {
             ControlLock::SdtContentLocked => Some("sdtContentLocked"),
         }
     }
-    pub fn from_flags(no_delete: bool, no_edit: bool) -> ControlLock {
-        match (no_delete, no_edit) {
-            (false, false) => ControlLock::Unlocked,
-            (true, false) => ControlLock::SdtLocked,
-            (false, true) => ControlLock::ContentLocked,
-            (true, true) => ControlLock::SdtContentLocked,
-        }
-    }
-    /// The control itself can be deleted.
-    pub fn can_delete(self) -> bool {
-        matches!(self, ControlLock::Unlocked | ControlLock::ContentLocked)
-    }
-    /// Its content can be edited.
-    pub fn can_edit(self) -> bool {
-        matches!(self, ControlLock::Unlocked | ControlLock::SdtLocked)
-    }
 }
 
 /// An entry of a combo box or drop-down list.
@@ -172,41 +156,6 @@ pub const CHECKED: char = '\u{2612}';
 pub const UNCHECKED: char = '\u{2610}';
 
 impl ControlKind {
-    pub fn check_box() -> ControlKind {
-        ControlKind::CheckBox {
-            checked: false,
-            checked_char: CHECKED,
-            checked_font: String::new(),
-            unchecked_char: UNCHECKED,
-            unchecked_font: String::new(),
-        }
-    }
-    /// The command-friendly name (`richText`, `checkBox`…).
-    pub fn name(&self) -> &'static str {
-        match self {
-            ControlKind::RichText => "richText",
-            ControlKind::Text { .. } => "plainText",
-            ControlKind::CheckBox { .. } => "checkBox",
-            ControlKind::ComboBox { .. } => "comboBox",
-            ControlKind::DropDown { .. } => "dropDown",
-            ControlKind::Date { .. } => "date",
-            ControlKind::Picture => "picture",
-            ControlKind::Gallery { .. } => "buildingBlock",
-            ControlKind::RepeatingSection { .. } => "repeatingSection",
-            ControlKind::RepeatingSectionItem => "repeatingSectionItem",
-        }
-    }
-    /// The list entries of a combo box or drop-down list.
-    pub fn items(&self) -> Option<&Vec<ListItem>> {
-        match self {
-            ControlKind::ComboBox { items, .. } | ControlKind::DropDown { items, .. } => Some(items),
-            _ => None,
-        }
-    }
-    /// Typed text may go in (not a check box, drop-down list or picture).
-    pub fn takes_typing(&self) -> bool {
-        !matches!(self, ControlKind::CheckBox { .. } | ControlKind::DropDown { .. } | ControlKind::Picture)
-    }
     /// The text its placeholder shows by default.
     pub fn default_placeholder(&self) -> &'static str {
         match self {
@@ -272,10 +221,6 @@ impl ContentControl {
     pub fn new(kind: ControlKind) -> ContentControl {
         let placeholder_text = kind.default_placeholder().to_string();
         ContentControl { kind, placeholder_text, ..Default::default() }
-    }
-    /// The text to show while empty.
-    pub fn placeholder_shown(&self) -> &str {
-        if self.placeholder_text.is_empty() { self.kind.default_placeholder() } else { &self.placeholder_text }
     }
 }
 
@@ -383,16 +328,6 @@ impl ControlRange {
     pub fn content_start(&self) -> Pos {
         Pos { off: self.start.off + OBJ.len_utf8(), ..self.start.clone() }
     }
-    /// Whether `p` is inside the control (between its markers, either edge included).
-    pub fn contains(&self, p: &Pos) -> bool {
-        p.story == self.start.story
-            && (&p.path, p.off) >= (&self.start.path, self.start.off + OBJ.len_utf8())
-            && (&p.path, p.off) <= (&self.end.path, self.end.off)
-    }
-    /// Whether the content is empty (nothing but other controls' markers would be content too).
-    pub fn is_empty(&self) -> bool {
-        self.start.path == self.end.path && self.end.off == self.start.off + OBJ.len_utf8()
-    }
 }
 
 fn scan(story: StoryRef, bl: &Blocks, prefix: &mut Vec<u32>, depth: usize, out: &mut Vec<ControlRange>) {
@@ -484,29 +419,6 @@ pub fn orphans(bl: &Blocks, prefix: &mut Vec<u32>, depth: usize, out: &mut Vec<(
     }
 }
 
-/// Remove the markers without a partner from a list of blocks (a copied fragment).
-pub fn balance_blocks(blocks: &mut [Block]) {
-    let mut bl: Blocks = blocks.iter().cloned().map(std::sync::Arc::new).collect();
-    if balance_list(&mut bl) > 0 {
-        for (dst, src) in blocks.iter_mut().zip(bl) {
-            *dst = std::sync::Arc::try_unwrap(src).unwrap_or_else(|a| (*a).clone());
-        }
-    }
-}
-
-/// Remove orphan markers (and table wraps) from a block list; returns how many went.
-fn balance_list(bl: &mut Blocks) -> usize {
-    let (mut paras, mut tables) = (Vec::new(), Vec::new());
-    orphans(bl, &mut Vec::new(), 0, &mut paras, &mut tables);
-    if paras.is_empty() && tables.is_empty() {
-        return 0;
-    }
-    let mut d = Document { body: std::mem::take(bl), ..Document::new() };
-    let removed = d.remove_orphans(StoryRef::Body, paras, tables);
-    *bl = d.body;
-    removed
-}
-
 impl Document {
     fn control_stories(&self) -> Vec<StoryRef> {
         std::iter::once(StoryRef::Body).chain(self.parts.keys().map(|k| StoryRef::Part(*k))).collect()
@@ -519,49 +431,6 @@ impl Document {
             scan(story, bl, &mut Vec::new(), 0, &mut out);
         }
         out
-    }
-
-    /// How many content controls allow form filling (`w:lock` content editing) across every
-    /// story; 0 means a `w:edit="forms"` document has nothing left editable.
-    pub fn fillable_controls(&self) -> usize {
-        self.control_stories().into_iter().map(|story| self.control_ranges(story).iter().filter(|r| r.control.lock.can_edit()).count()).sum()
-    }
-
-    /// The innermost content control holding `p`.
-    pub fn control_at(&self, p: &Pos) -> Option<ControlRange> {
-        let para = self.para_at(p)?;
-        // Cheap test first: no controls anywhere near.
-        if !para.objects.iter().any(|o| matches!(o, InlineObject::ControlStart { .. } | InlineObject::ControlEnd))
-            && !self.story_has_controls(p.story)
-        {
-            return None;
-        }
-        self.control_ranges(p.story)
-            .into_iter()
-            .filter(|r| r.contains(p))
-            .max_by(|a, b| (&a.start.path, a.start.off).cmp(&(&b.start.path, b.start.off)))
-    }
-
-    fn story_has_controls(&self, s: StoryRef) -> bool {
-        let Some(bl) = self.story(s) else { return false };
-        let mut any = false;
-        for b in bl {
-            crate::walk::each_para(b, 0, &mut |p| any |= p.objects.iter().any(|o| matches!(o, InlineObject::ControlStart { .. })));
-            if any {
-                return true;
-            }
-        }
-        false
-    }
-
-    /// The control whose start marker is at `start`, to change.
-    pub fn control_mut(&mut self, start: &Pos) -> Option<&mut ContentControl> {
-        let p = self.para_mut(start.story, &start.path).ok()?;
-        p.touch();
-        match p.object_at_mut(start.off)? {
-            InlineObject::ControlStart { control } => Some(control),
-            _ => None,
-        }
     }
 
     /// The content of a control as plain text (paragraphs joined by `\n`).
@@ -599,49 +468,6 @@ impl Document {
                 !p.is_empty() || !t.is_empty()
             })
         })
-    }
-
-    /// Remove control markers (and table wraps' opens and closes) that have no partner. Returns
-    /// how many were removed. (Row and cell wraps are balanced as they are written.)
-    pub fn balance_controls(&mut self) -> usize {
-        let mut removed = 0;
-        for s in self.control_stories() {
-            let Some(bl) = self.story(s) else { continue };
-            let (mut paras, mut tables) = (Vec::new(), Vec::new());
-            orphans(bl, &mut Vec::new(), 0, &mut paras, &mut tables);
-            removed += self.remove_orphans(s, paras, tables);
-        }
-        removed
-    }
-
-    fn remove_orphans(&mut self, s: StoryRef, mut paras: Vec<(Path, usize)>, tables: Vec<(Path, usize, bool)>) -> usize {
-        let mut removed = 0;
-        // Last first, so earlier offsets in the same paragraph stay valid.
-        paras.sort();
-        for (path, off) in paras.into_iter().rev() {
-            if let Ok(p) = self.para_mut(s, &path)
-                && p.delete(off, off + OBJ.len_utf8()).is_ok()
-            {
-                removed += 1;
-            }
-        }
-        // Table opens: highest index first per table.
-        let mut tables = tables;
-        tables.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.cmp(&a.1)));
-        for (path, nth, open) in tables {
-            if let Ok(t) = self.table_mut(s, &path) {
-                if open {
-                    if nth < t.controls.open.len() {
-                        t.controls.open.remove(nth);
-                        removed += 1;
-                    }
-                } else if t.controls.close > 0 {
-                    t.controls.close -= 1;
-                    removed += 1;
-                }
-            }
-        }
-        removed
     }
 
     /// The control markers in `a..b` whose partner is outside it (a deletion keeps them).
@@ -712,38 +538,6 @@ impl Document {
             }
         }
         out
-    }
-
-    /// Where typing at `p` should go: a caret at the start of a paragraph, before the start of
-    /// a block-level control, goes inside it; one at the end, after a block-level control's
-    /// end, goes inside it too (the control is around the whole paragraph).
-    pub fn typing_pos(&self, p: &Pos) -> Pos {
-        let Some(para) = self.para_at(p) else { return p.clone() };
-        // The objects once, looked up by offset (object_at per step rescans the text).
-        let objs: Vec<(usize, &InlineObject)> = para.objects_with_offsets().collect();
-        let obj = |off: usize| objs.binary_search_by_key(&off, |(o, _)| *o).ok().and_then(|k| objs.get(k)).map(|(_, o)| *o);
-        let is_start = |off: usize| matches!(obj(off), Some(InlineObject::ControlStart { control }) if control.block);
-        let is_end = |off: usize| matches!(obj(off), Some(InlineObject::ControlEnd));
-        let w = OBJ.len_utf8();
-        let mut off = p.off;
-        // Only block starts before the caret (or none) and block starts right after it.
-        let before_ok = (0..off).step_by(w).all(&is_start) && off.is_multiple_of(w);
-        if before_ok && is_start(off) {
-            while is_start(off) {
-                off += w;
-            }
-            return Pos { off, ..p.clone() };
-        }
-        if p.off == para.len() && off >= w && is_end(off - w) {
-            // Step back over the trailing ends that close block-level controls.
-            let block_ends: BTreeSet<usize> =
-                self.control_ranges(p.story).into_iter().filter(|r| r.end.path == p.path && r.control.block).map(|r| r.end.off).collect();
-            while off >= w && is_end(off - w) && block_ends.contains(&(off - w)) {
-                off -= w;
-            }
-            return Pos { off, ..p.clone() };
-        }
-        p.clone()
     }
 }
 

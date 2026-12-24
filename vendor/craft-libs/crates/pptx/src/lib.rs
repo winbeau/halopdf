@@ -18,23 +18,22 @@ pub mod placeholder;
 mod read;
 mod write;
 
-pub use package::{LIMITS, MAX_ENTRIES, MAX_INFLATE_WORK, MAX_PART, MAX_TOTAL, MAX_XML_PART};
-pub use read::MAX_TAG_BYTES;
+pub use package::LIMITS;
 
 use std::sync::Arc;
 
-pub use craft_drawingml::color::{ColorScheme, ColorTransform, Rgba, SchemeSlot};
+pub use craft_drawingml::color::{Rgba, SchemeSlot};
 pub use craft_drawingml::custgeom::CustomPath;
-pub use craft_drawingml::diagram::{Diagram, DiagramNode};
+pub use craft_drawingml::diagram::Diagram;
 pub use craft_drawingml::style::{self, ColorBase, ColorRef, Effects, Fill, Line, ShapeStyle};
-pub use craft_drawingml::table::{self, Cell, Table};
-pub use craft_drawingml::text::{self, Paragraph, Run, RunProps, TextBody};
+pub use craft_drawingml::table::{self, Table};
+pub use craft_drawingml::text::{self, TextBody};
 pub use craft_drawingml::theme::{self, Theme};
 pub use craft_drawingml::{MediaId, SlideId, Xfrm, chart, chart::Chart};
 pub use kurbo::{Rect, Size};
 use serde::{Deserialize, Serialize};
 
-pub use anim::{AnimClass, AnimStart, Animation, Transition};
+pub use anim::{Animation, Transition};
 
 /// Extension URI of the PowerPoint 2010 section list in `presentation.xml`.
 pub(crate) const SECTION_EXT_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
@@ -51,21 +50,6 @@ pub enum Error {
     #[error("malformed XML: {0}")]
     Xml(String),
 }
-
-/// Errors returned by presentation model editing helpers.
-#[derive(Debug, thiserror::Error)]
-pub enum ModelError {
-    #[error("no slide {0}")]
-    NoSlide(String),
-    #[error("no shape {0}")]
-    NoShape(ShapeId),
-    #[error("no layout {0}")]
-    NoLayout(LayoutId),
-    #[error("{0}")]
-    Invalid(String),
-}
-
-pub type ModelResult<T> = std::result::Result<T, ModelError>;
 
 /// What the caller supplies where a file or a presentation leaves something out. The reader asks
 /// for a master when a file has none it can read, and for the theme of a master that names none;
@@ -127,19 +111,6 @@ pub fn import_checked(bytes: &[u8], defaults: &dyn Defaults) -> Result<(Presenta
     read::import_checked(bytes, defaults)
 }
 
-/// [`import_checked`], plus warnings for content the file had that was cut to fit a limit (a
-/// table past the cell cap keeps its leading rows).
-pub fn import_report(bytes: &[u8], defaults: &dyn Defaults) -> Result<(Presentation, Vec<String>, Vec<String>), Error> {
-    read::import_report(bytes, defaults)
-}
-
-/// [`import`] with a lower presentation-wide chart point budget, so tests reach the over-budget
-/// path without a multi-million-point chart.
-#[doc(hidden)]
-pub fn import_with_chart_budget(bytes: &[u8], defaults: &dyn Defaults, points: usize) -> Result<Presentation, Error> {
-    read::import_with_chart_points(bytes, defaults, points).map(|(p, _)| p)
-}
-
 /// The theme of a `.thmx` file, or of a `.pptx` / `.potx`'s first master, with its media.
 pub fn import_theme(bytes: &[u8]) -> Result<(Theme, Vec<MediaItem>), Error> {
     read::import_theme(bytes)
@@ -149,17 +120,6 @@ pub fn import_theme(bytes: &[u8]) -> Result<(Theme, Vec<MediaItem>), Error> {
 /// presentation leaves out (see [`Defaults`]).
 pub fn export(p: &Presentation, defaults: &dyn Defaults) -> Result<Vec<u8>, Error> {
     write::export(p, defaults, write::CT_PRES)
-}
-
-/// Writes a package for `ext`: `potx` (template) and `ppsx` (slide show) differ from `pptx` only in
-/// the main part's content type.
-pub fn export_as(p: &Presentation, defaults: &dyn Defaults, ext: &str) -> Result<Vec<u8>, Error> {
-    let ct = match ext {
-        "potx" => write::CT_TEMPLATE,
-        "ppsx" => write::CT_SHOW,
-        _ => write::CT_PRES,
-    };
-    write::export(p, defaults, ct)
 }
 
 /// Content type for a file name's extension.
@@ -285,28 +245,6 @@ impl PhType {
     }
     pub fn is_title(self) -> bool {
         matches!(self, PhType::Title | PhType::CtrTitle)
-    }
-    /// The prompt shown in an empty placeholder in Normal view.
-    pub fn prompt(self) -> &'static str {
-        match self {
-            PhType::Title | PhType::CtrTitle => "Click to add title",
-            PhType::SubTitle => "Click to add subtitle",
-            PhType::Body | PhType::Obj => "Click to add text",
-            PhType::Chart => "Click icon to add chart",
-            PhType::Table => "Click icon to add table",
-            PhType::Diagram => "Click icon to add SmartArt graphic",
-            PhType::Media => "Click icon to add media",
-            PhType::Picture | PhType::ClipArt => "Click icon to add picture",
-            PhType::Date => "Date",
-            PhType::Footer => "Footer",
-            PhType::SlideNum => "‹#›",
-            PhType::Header => "Header",
-            PhType::SlideImage => "",
-        }
-    }
-    /// Footer-row placeholders are not shown on slides unless the deck turns them on.
-    pub fn is_footer_kind(self) -> bool {
-        matches!(self, PhType::Date | PhType::Footer | PhType::SlideNum | PhType::Header)
     }
 }
 
@@ -523,51 +461,13 @@ impl Default for Shape {
 }
 
 impl Shape {
-    /// A stand-in shape for laying out one table cell's `body`: a table, so the cell's text takes
-    /// the master's other-text style as PowerPoint's does.
-    pub fn table_cell(body: text::TextBody) -> Shape {
-        Shape { text: Some(body), kind: ShapeKind::Table(Table::default()), ..Default::default() }
-    }
-    pub fn is_placeholder(&self) -> bool {
-        self.ph.is_some()
-    }
     pub fn ph_type(&self) -> Option<PhType> {
         self.ph.as_ref().map(|p| p.kind)
-    }
-    pub fn is_group(&self) -> bool {
-        matches!(self.kind, ShapeKind::Group { .. })
     }
     pub fn children(&self) -> &[Shape] {
         match &self.kind {
             ShapeKind::Group { children, .. } => children,
             _ => &[],
-        }
-    }
-    pub fn children_mut(&mut self) -> Option<&mut Vec<Shape>> {
-        match &mut self.kind {
-            ShapeKind::Group { children, .. } => Some(children),
-            _ => None,
-        }
-    }
-    /// Is this a line-like shape (no area)?
-    pub fn is_line(&self) -> bool {
-        matches!(self.kind, ShapeKind::Connector { .. }) || self.geom.preset_name().is_some_and(craft_drawingml::preset::is_line_like)
-    }
-    pub fn kind_name(&self) -> &'static str {
-        match &self.kind {
-            ShapeKind::Shape if self.ph.is_some() => "placeholder",
-            ShapeKind::Shape if self.text_box => "textBox",
-            ShapeKind::Shape => "shape",
-            ShapeKind::Picture { .. } => "picture",
-            ShapeKind::Group { .. } => "group",
-            ShapeKind::Connector { .. } => "connector",
-            ShapeKind::Table(_) => "table",
-            ShapeKind::Chart(_) => "chart",
-            ShapeKind::Media(m) if m.video => "video",
-            ShapeKind::Media(_) => "audio",
-            ShapeKind::Ink { .. } => "ink",
-            ShapeKind::Model3d { .. } => "model",
-            ShapeKind::Opaque { .. } => "object",
         }
     }
 }
@@ -622,46 +522,6 @@ pub fn find_shape_mut(shapes: &mut [Shape], id: ShapeId) -> Option<&mut Shape> {
         None
     }
     rec(shapes, id, 0)
-}
-
-/// The list holding `id` among its siblings: the tree's top level, or a group's children.
-pub fn sibling_list_mut(shapes: &mut Vec<Shape>, id: ShapeId) -> Option<&mut Vec<Shape>> {
-    fn rec(shapes: &mut Vec<Shape>, id: ShapeId, depth: usize) -> Option<&mut Vec<Shape>> {
-        if depth > 64 {
-            return None;
-        }
-        if shapes.iter().any(|s| s.id == id) {
-            return Some(shapes);
-        }
-        for s in shapes.iter_mut() {
-            if let ShapeKind::Group { children, .. } = &mut s.kind
-                && let Some(f) = rec(children, id, depth + 1)
-            {
-                return Some(f);
-            }
-        }
-        None
-    }
-    rec(shapes, id, 0)
-}
-
-/// The group directly holding `id`: `Some(None)` for a top-level shape, `None` when absent.
-pub fn parent_of(shapes: &[Shape], id: ShapeId) -> Option<Option<ShapeId>> {
-    fn rec(shapes: &[Shape], parent: Option<ShapeId>, id: ShapeId, depth: usize) -> Option<Option<ShapeId>> {
-        if depth > 64 {
-            return None;
-        }
-        for s in shapes {
-            if s.id == id {
-                return Some(parent);
-            }
-            if let Some(f) = rec(s.children(), Some(s.id), id, depth + 1) {
-                return Some(f);
-            }
-        }
-        None
-    }
-    rec(shapes, None, id, 0)
 }
 
 /// Background of a slide, layout or master.
@@ -744,27 +604,6 @@ impl Default for Slide {
             tags: vec![],
             raw_ext: None,
         }
-    }
-}
-
-impl Slide {
-    pub fn shape(&self, id: ShapeId) -> Option<&Shape> {
-        find_shape(&self.shapes, id)
-    }
-    pub fn shape_mut(&mut self, id: ShapeId) -> Option<&mut Shape> {
-        find_shape_mut(&mut self.shapes, id)
-    }
-    /// The slide's title text (first title placeholder), for thumbnails, outline and navigation.
-    pub fn title(&self) -> String {
-        self.shapes
-            .iter()
-            .find(|s| s.ph_type().is_some_and(PhType::is_title))
-            .and_then(|s| s.text.as_ref())
-            .map(|t| t.text().replace('\u{b}', " "))
-            .unwrap_or_default()
-    }
-    pub fn notes_text(&self) -> String {
-        self.notes.text()
     }
 }
 
@@ -878,50 +717,6 @@ impl Master {
     pub fn layout(&self, id: LayoutId) -> Option<&Layout> {
         self.layouts.iter().find(|l| l.id == id)
     }
-    /// Resolve `bg1`/`tx1`/`bg2`/`tx2` through the colour map.
-    pub fn map_slot(&self, slot: SchemeSlot) -> SchemeSlot {
-        map_slot(&self.color_map, slot)
-    }
-    /// The theme's colour scheme with the colour map applied (`bg1`… resolve to mapped colours).
-    pub fn scheme(&self) -> ColorScheme {
-        self.scheme_with(&self.color_map)
-    }
-    /// The theme's colour scheme with `map` (a layout's or slide's override, or the master's own)
-    /// applied.
-    pub fn scheme_with(&self, map: &[(String, String)]) -> ColorScheme {
-        let mut s = self.theme.colors.clone();
-        if map.is_empty() {
-            return s;
-        }
-        let base = self.theme.colors.clone();
-        for (alias, slot) in [
-            (SchemeSlot::Bg1, SchemeSlot::Lt1),
-            (SchemeSlot::Tx1, SchemeSlot::Dk1),
-            (SchemeSlot::Bg2, SchemeSlot::Lt2),
-            (SchemeSlot::Tx2, SchemeSlot::Dk2),
-        ] {
-            s.set(slot, base.get(map_slot(map, alias)));
-        }
-        s
-    }
-}
-
-/// Resolve `bg1`/`tx1`/`bg2`/`tx2` through the colour map `map` (the default mapping when it has
-/// no entry).
-pub fn map_slot(map: &[(String, String)], slot: SchemeSlot) -> SchemeSlot {
-    let key = match slot {
-        SchemeSlot::Bg1 => "bg1",
-        SchemeSlot::Tx1 => "tx1",
-        SchemeSlot::Bg2 => "bg2",
-        SchemeSlot::Tx2 => "tx2",
-        other => return other,
-    };
-    map.iter().find(|(k, _)| k == key).and_then(|(_, v)| SchemeSlot::from_xml(v)).unwrap_or(match slot {
-        SchemeSlot::Bg1 => SchemeSlot::Lt1,
-        SchemeSlot::Tx1 => SchemeSlot::Dk1,
-        SchemeSlot::Bg2 => SchemeSlot::Lt2,
-        _ => SchemeSlot::Dk2,
-    })
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1010,13 +805,6 @@ pub struct EmbeddedFont {
     pub bold: Option<MediaId>,
     pub italic: Option<MediaId>,
     pub bold_italic: Option<MediaId>,
-}
-
-impl EmbeddedFont {
-    /// The four face slots, in the order the package stores them.
-    pub fn faces(&self) -> [Option<MediaId>; 4] {
-        [self.regular, self.bold, self.italic, self.bold_italic]
-    }
 }
 
 /// An embedded file (image, audio, video, font, workbook).
@@ -1173,18 +961,6 @@ impl Presentation {
         }
         self.next_id = m;
     }
-    pub fn slide_index(&self, id: SlideId) -> Option<usize> {
-        self.slides.iter().position(|s| s.id == id)
-    }
-    pub fn slide(&self, id: SlideId) -> Option<&Slide> {
-        self.slides.iter().find(|s| s.id == id).map(AsRef::as_ref)
-    }
-    pub fn slide_mut(&mut self, id: SlideId) -> Option<&mut Slide> {
-        self.slides.iter_mut().find(|s| s.id == id).map(Arc::make_mut)
-    }
-    pub fn slide_at(&self, i: usize) -> Option<&Slide> {
-        self.slides.get(i).map(AsRef::as_ref)
-    }
     /// Master and layout for a layout id.
     pub fn layout(&self, id: LayoutId) -> Option<(&Master, &Layout)> {
         self.masters.iter().find_map(|m| m.layout(id).map(|l| (m.as_ref(), l)))
@@ -1195,9 +971,6 @@ impl Presentation {
             return Some((m, Some(l)));
         }
         self.masters.first().map(|m| (m.as_ref(), m.layouts.first()))
-    }
-    pub fn first_master(&self) -> Option<&Master> {
-        self.masters.first().map(AsRef::as_ref)
     }
     pub fn media(&self, id: MediaId) -> Option<&MediaItem> {
         self.media.iter().find(|m| m.id == id)
@@ -1210,14 +983,6 @@ impl Presentation {
         let id = MediaId(self.alloc_id()?);
         self.media.push(MediaItem { id, name: name.into(), content_type: content_type.into(), data: Arc::new(data), link: None });
         Some(id)
-    }
-    /// Section index containing a slide (by position), when sections exist.
-    pub fn section_of(&self, slide: SlideId) -> Option<usize> {
-        self.sections.iter().position(|s| s.slides.contains(&slide))
-    }
-    /// 1-based slide number as displayed (respects `first_slide_number`).
-    pub fn slide_number(&self, index: usize) -> u32 {
-        self.first_slide_number.saturating_add(u32::try_from(index).unwrap_or(u32::MAX))
     }
     /// Basic consistency check: unique slide/shape ids, layouts exist. Returns problems found.
     pub fn validate(&self) -> Vec<String> {

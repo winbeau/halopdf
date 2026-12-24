@@ -559,22 +559,6 @@ fn grayscale_deep_keeps_its_alpha() {
     }
 }
 
-/// decode_deep returns the counts and channels in file order.
-#[test]
-fn decode_deep_structure() {
-    let bytes = gen_deep(4, 4, &RGBAZ, 0, None, COUNTS_ONE, &sample_rgba);
-    let deep = decode_deep_exr(&bytes, &Limits::none()).expect("deep");
-    assert_eq!((deep.width, deep.height), (4, 4));
-    assert_eq!(deep.channels.iter().map(|c| c.name.as_str()).collect::<Vec<_>>(), ["A", "B", "G", "R", "Z"]);
-    assert_eq!(deep.counts.len(), 17);
-    assert_eq!(deep.counts[0], 0);
-    assert_eq!(deep.total_samples(), 16);
-    for p in 0..16 {
-        assert_eq!(deep.sample_range(p).end - deep.sample_range(p).start, 1);
-    }
-    assert_eq!(deep.channel("Z").expect("Z").samples[5], 15.0);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Hostile input: every damaged file errors, nothing panics.
 

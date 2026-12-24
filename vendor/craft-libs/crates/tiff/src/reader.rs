@@ -70,16 +70,6 @@ impl DirectoryEntries {
         let (table, size) = (self.table, self.entry_size);
         (0..self.read).map_while(move |i| i.checked_mul(size)?.checked_add(table))
     }
-
-    /// The number of entries read.
-    pub fn read(&self) -> usize {
-        self.read
-    }
-
-    /// The entry count the directory declares.
-    pub fn declared(&self) -> u64 {
-        self.declared
-    }
 }
 
 /// The directory at `offset` as the reader walks it: its entry table and how many entries it reads. The same errors

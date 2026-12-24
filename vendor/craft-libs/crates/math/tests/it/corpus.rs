@@ -2,7 +2,7 @@
 //! (`corpus/equations.tsv`), the MathLive-style LaTeX of `corpus/latex.tsv` and its OMML samples
 //! from WordCraft and DeckCraft files (`corpus/omml/`).
 
-use craft_math::{Math, math, math_latex, mathml, omml};
+use craft_math::{Math, math, math_latex, omml};
 
 const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/corpus");
 
@@ -45,11 +45,9 @@ fn every_corpus_equation_survives_omml() {
 }
 
 #[test]
-fn every_corpus_equation_survives_mathml_and_latex() {
-    for (id, tree, display) in equations() {
+fn every_corpus_equation_survives_latex() {
+    for (id, tree, _) in equations() {
         let lin = math::to_linear(&tree);
-        let ml = mathml::to_mathml(&tree, display, "");
-        assert_eq!(mathml::parse(&ml).and_then(|m| mathml::read(&m)), Some((lin.clone(), display)), "{id}: {ml}");
         let tex = math_latex::to_latex(&tree);
         assert_eq!(math::to_linear(&math_latex::parse_latex(&tex)), lin, "{id}: {tex}");
     }

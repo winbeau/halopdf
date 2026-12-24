@@ -22,13 +22,6 @@ impl Path {
     pub fn last(&self) -> usize {
         self.0.last().copied().unwrap_or(0) as usize
     }
-    pub fn with_last(&self, i: usize) -> Path {
-        let mut p = self.clone();
-        if let Some(l) = p.0.last_mut() {
-            *l = i as u32;
-        }
-        p
-    }
     /// The container prefix (everything but the last index).
     pub fn parent(&self) -> &[u32] {
         self.0.split_last().map(|(_, r)| r).unwrap_or(&[])

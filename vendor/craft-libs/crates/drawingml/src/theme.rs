@@ -50,13 +50,6 @@ pub struct ScriptFont {
     pub typeface: String,
 }
 
-impl FontSet {
-    /// The typeface the theme gives `script` (`"Arab"`), if any.
-    pub fn script(&self, script: &str) -> Option<&str> {
-        self.scripts.iter().find(|f| f.script.eq_ignore_ascii_case(script) && !f.typeface.is_empty()).map(|f| f.typeface.as_str())
-    }
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct FontScheme {
@@ -126,21 +119,6 @@ impl Default for Theme {
     }
 }
 
-impl Theme {
-    /// Resolve a theme font reference (`+mj-lt`, `+mn-ea`…) to a family name.
-    pub fn font(&self, name: &str) -> String {
-        match name {
-            "+mj-lt" => self.fonts.major.latin.clone(),
-            "+mn-lt" => self.fonts.minor.latin.clone(),
-            "+mj-ea" => self.fonts.major.ea.clone(),
-            "+mn-ea" => self.fonts.minor.ea.clone(),
-            "+mj-cs" => self.fonts.major.cs.clone(),
-            "+mn-cs" => self.fonts.minor.cs.clone(),
-            other => other.to_string(),
-        }
-    }
-}
-
 fn ph() -> ColorRef {
     ColorRef::scheme(SchemeSlot::PhClr)
 }
@@ -201,19 +179,6 @@ mod tests {
         assert_eq!((t.format.fills.len(), t.format.lines.len(), t.format.effects.len(), t.format.bg_fills.len()), (3, 3, 3, 3));
         assert_eq!(t.colors.get(SchemeSlot::Lt1), Rgba::WHITE);
         assert_eq!(t.fonts, FontScheme::default());
-    }
-
-    #[test]
-    fn theme_font_references_resolve_and_other_names_pass_through() {
-        let mut t = Theme::default();
-        t.fonts.major.latin = "Head".into();
-        t.fonts.minor.cs = "Body CS".into();
-        t.fonts.minor.scripts.push(ScriptFont { script: "Arab".into(), typeface: "Naskh".into() });
-        assert_eq!(t.font("+mj-lt"), "Head");
-        assert_eq!(t.font("+mn-cs"), "Body CS");
-        assert_eq!(t.font("Georgia"), "Georgia");
-        assert_eq!(t.fonts.minor.script("arab"), Some("Naskh"));
-        assert_eq!(t.fonts.minor.script("Hebr"), None);
     }
 
     #[test]

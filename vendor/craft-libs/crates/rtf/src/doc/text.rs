@@ -9,6 +9,16 @@ fn multibyte_encoding(code_page: u16) -> Option<&'static encoding_rs::Encoding> 
     encoding_rs::Encoding::for_label(label.as_bytes())
 }
 
+/// Whether the bytes start like an EMF, or like a WMF with a placeable or a plain header.
+fn is_metafile(bytes: &[u8]) -> bool {
+    let u16_at = |at: usize| Some(u16::from_le_bytes(bytes.get(at..at + 2)?.try_into().ok()?));
+    let u32_at = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
+    let emf = u32_at(0) == Some(1) && u32_at(40) == Some(u32::from_le_bytes(*b" EMF"));
+    let placeable = u32_at(0) == Some(0x9AC6_CDD7);
+    let plain = matches!(u16_at(0), Some(1 | 2)) && u16_at(2) == Some(9) && matches!(u16_at(4), Some(0x100 | 0x300));
+    emf || placeable || plain
+}
+
 impl Reader {
     pub(super) fn commit_font(&mut self) {
         let name = std::mem::take(&mut self.font_name).trim().to_string();
@@ -168,7 +178,7 @@ impl Reader {
         let w = self.pict_w.map(|v| v * sx);
         let h = self.pict_h.map(|v| v * sy);
         // The control word only says "a metafile": the bytes decide what it is (#4259).
-        let img = if matches!(self.pict_kind, 3 | 4) && craft_metafile::is_metafile(&data) {
+        let img = if matches!(self.pict_kind, 3 | 4) && is_metafile(&data) {
             // An EMF starts with its header record, type 1.
             let ext = if data.get(..4) == Some(&[1, 0, 0, 0]) { "emf" } else { "wmf" };
             // `\picw`/`\pich` are in the units of the `\wmetafileN` mapping mode; 0.01 mm for the

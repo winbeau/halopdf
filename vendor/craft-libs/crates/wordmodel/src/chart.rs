@@ -76,21 +76,6 @@ impl ChartType {
         ChartType::ALL.into_iter().find(|t| t.id().eq_ignore_ascii_case(id.trim()))
     }
 
-    /// The name shown for it.
-    pub fn label(self) -> &'static str {
-        match self {
-            ChartType::Column => "Clustered Column",
-            ChartType::ColumnStacked => "Stacked Column",
-            ChartType::Bar => "Clustered Bar",
-            ChartType::BarStacked => "Stacked Bar",
-            ChartType::Line => "Line",
-            ChartType::Area => "Area",
-            ChartType::Pie => "Pie",
-            ChartType::Doughnut => "Doughnut",
-            ChartType::Scatter => "Scatter",
-        }
-    }
-
     /// Pie and doughnut charts show one series, a slice per category.
     pub fn is_round(self) -> bool {
         matches!(self, ChartType::Pie | ChartType::Doughnut)

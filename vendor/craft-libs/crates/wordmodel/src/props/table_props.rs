@@ -91,14 +91,6 @@ impl TextVert {
             TextVert::Stacked => "wordArtVert",
         }
     }
-    /// How its lines turn on the page (stacked text stays upright).
-    pub fn turn(self) -> TextDirection {
-        match self {
-            TextVert::Vert => TextDirection::Down,
-            TextVert::Vert270 => TextDirection::Up,
-            TextVert::Horz | TextVert::Stacked => TextDirection::Horizontal,
-        }
-    }
 }
 
 /// Where a text box's text sits between its top and bottom (Align Text; `a:bodyPr/@anchor`,

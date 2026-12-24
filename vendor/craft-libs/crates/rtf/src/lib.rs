@@ -35,15 +35,13 @@ mod date;
 pub mod doc;
 mod lex;
 mod model;
-#[cfg(feature = "outlook")]
-pub mod outlook;
 mod read;
 mod text;
 mod write;
 
-pub use date::{date_words, dttm_to_iso, iso_date, iso_to_dttm};
+pub use date::{dttm_to_iso, iso_to_dttm};
 pub use lex::{Token, Tokens, is_rtf};
 pub use model::{Align, Block, COLUMN_BREAK, Cell, CharFmt, Document, LINE_BREAK, PAGE_BREAK, Para, Run, Table, VertAlign};
 pub use read::{MAX_COLORS, MAX_FONT_NAME, MAX_FONTS, MAX_GROUPS, NotRtf, read};
 pub use text::TextDecoder;
-pub use write::{OutlineWriter, esc, esc_font, push_esc, write};
+pub use write::{esc, esc_font, push_esc, write};

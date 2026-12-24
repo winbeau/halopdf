@@ -41,25 +41,8 @@ impl Name {
         self.get(CN)
     }
 
-    pub fn organization(&self) -> Option<&str> {
-        self.get(O)
-    }
-
-    pub fn unit(&self) -> Option<&str> {
-        self.get(OU)
-    }
-
     pub fn email(&self) -> Option<&str> {
         self.get(EMAIL)
-    }
-
-    pub fn country(&self) -> Option<&str> {
-        self.get(C)
-    }
-
-    /// The name Acrobat shows: the common name, else the organization, else the DN.
-    pub fn display_name(&self) -> String {
-        self.common_name().or(self.organization()).map(str::to_string).unwrap_or_else(|| self.display())
     }
 
     /// "CN=Ada Lovelace, O=Example, E=ada@example.com"
@@ -193,9 +176,6 @@ const PROCESSED_EXTENSIONS: [&str; 11] = [
     "2.5.29.32",
     "1.3.6.1.5.5.7.1.3",
 ];
-
-/// id-kp-timeStamping (RFC 5280 §4.2.1.12), required of a timestamp authority (RFC 3161 §2.3).
-const EKU_TIME_STAMPING: &str = "1.3.6.1.5.5.7.3.8";
 
 /// Extended key usages that allow signing documents: anyExtendedKeyUsage, emailProtection,
 /// codeSigning, documentSigning (RFC 9336), Adobe Authentic Documents and Microsoft document
@@ -439,18 +419,6 @@ impl Certificate {
         }
     }
 
-    /// Whether this certificate may stamp trusted time (RFC 3161 §2.3): its extended key usage
-    /// includes timeStamping, its key usage (if any) allows digital signatures or
-    /// non-repudiation, and it has no critical extension this crate doesn't process. A certificate
-    /// issued for another purpose proves who signed, not when.
-    pub fn may_timestamp(&self) -> bool {
-        /// keyUsage bits 0 (digitalSignature) and 1 (nonRepudiation).
-        const SIGNING_BITS: u16 = 0b11;
-        self.extended_key_usage.as_ref().is_some_and(|e| e.iter().any(|o| o == EKU_TIME_STAMPING))
-            && self.key_usage.is_none_or(|u| u & SIGNING_BITS != 0)
-            && self.unknown_critical.is_empty()
-    }
-
     /// Issued by itself (subject = issuer and its own key verifies it).
     pub fn is_self_signed(&self) -> bool {
         self.issuer.raw == self.subject.raw && self.signed_by(&self.public_key)
@@ -489,16 +457,6 @@ impl Certificate {
     /// Valid at `t`.
     pub fn valid_at(&self, t: Time) -> bool {
         self.not_before <= t && t <= self.not_after
-    }
-
-    /// The display name Acrobat uses: the common name, else the organization, else the DN.
-    pub fn display_name(&self) -> String {
-        self.subject.display_name()
-    }
-
-    /// SHA-256 fingerprint as upper-case hex pairs.
-    pub fn fingerprint(&self) -> String {
-        DigestAlg::Sha256.digest(&[&self.raw]).iter().map(|b| format!("{b:02X}")).collect::<Vec<_>>().join(" ")
     }
 
     pub fn serial_hex(&self) -> String {
@@ -543,19 +501,6 @@ impl Certificate {
         let cert = der::seq(&[&tbs, &sig_alg, &der::bit_string(&signature)]);
         Certificate::parse(&cert)
     }
-}
-
-/// The subject alone, to name a certificate `Certificate::parse` rejects (one with a key type
-/// this crate doesn't support, say). `None` when even that can't be read.
-pub fn subject_of(raw: &[u8]) -> Option<Name> {
-    let cert = Tlv::parse_all(raw).ok()?.expect(tag::SEQUENCE, "Certificate").ok()?;
-    let tbs = cert.children().ok()?.into_iter().next()?;
-    let mut f = tbs.children().ok()?.into_iter().peekable();
-    if f.peek().is_some_and(|t| t.tag == tag::ctx(0)) {
-        f.next();
-    }
-    // serial, signature algorithm, issuer, validity, then the subject.
-    Name::parse(&f.nth(4)?).ok()
 }
 
 /// The chain from `leaf` up through `pool`, as far as issuers can be found and may issue: each
