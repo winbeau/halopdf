@@ -110,6 +110,12 @@ pub(in crate::text) struct Layout {
     full: Option<f64>,
     /// The rows are too short to tell by where they end that a paragraph does.
     narrow: bool,
+    /// The rows with another after them that goes on could end no further than here, or its first word would be on them.
+    most: f64,
+    /// The rows that an edit said go on from the one above.
+    marked: Vec<bool>,
+    /// An edit said how wide its rows may be.
+    told: bool,
 }
 
 impl Layout {
@@ -131,6 +137,7 @@ impl Layout {
         let left: Vec<f64> = extents.iter().map(|e| e.0).collect();
         // A row an edit wrapped says how wide it might have been. The first one goes on from none.
         let told: Vec<f64> = rows.iter().skip(1).filter_map(|row| row.first()).map(|l| l.row_width.map_or(0.0, |width| width * l.size)).collect();
+        let wide_told = told.iter().any(|wide| *wide > 0.0);
         let might = left.iter().skip(1).zip(&told).map(|(left, wide)| left + wide);
         let mut right = extents.iter().map(|e| e.1).chain(might).fold(f64::MIN, f64::max);
         let first = rows.first()?.first()?;
@@ -144,6 +151,7 @@ impl Layout {
             // A row alone grows as far as the page's margin.
             right = right.max(crop[2] - 36.0);
         }
+        let mut most = f64::INFINITY;
         let wraps: Vec<Option<usize>> = (0..rows.len())
             .map(|r| {
                 let (above, below) = (r.checked_sub(1)?, rows.get(r)?.first()?);
@@ -164,9 +172,14 @@ impl Layout {
                 // Other programs keep Latin letters and Chinese ones a little apart.
                 let between = below.size * if spaces > 0 || !word.is_ascii() == texts.get(above)?.is_ascii() { 0.25 } else { 0.05 };
                 let room = centre.map_or(right - own.0, |(_, widest)| widest);
-                (room >= LEAST_COLUMN * below.size && own.1 - own.0 + need + between > room).then_some(spaces)
+                let wraps = room >= LEAST_COLUMN * below.size && own.1 - own.0 + need + between > room;
+                if wraps {
+                    most = most.min(own.1 + need + between);
+                }
+                wraps.then_some(spaces)
             })
             .collect();
+        let marked = rows.iter().map(|row| row.first().is_some_and(|line| line.soft_break)).collect();
         let sizes: Vec<f64> = rows
             .iter()
             .map(|row| {
@@ -200,7 +213,7 @@ impl Layout {
         // Rows that reach the edge say where it is better than the numbers beside them.
         let last = ends.iter().copied().fold(f64::MIN, f64::max);
         let right = if even == Some(true) && (right - last).abs() < even_within(size) { last } else { right };
-        Some(Layout { wraps, left, right, centre, baselines, sizes, spacing, even, full, narrow })
+        Some(Layout { wraps, left, right, centre, baselines, sizes, spacing, even, full, narrow, most, marked, told: wide_told })
     }
 
     /// Whether the rows of `block`, which this is of, are stretched to end at one edge. Where they are too few to tell, as in a
@@ -222,6 +235,30 @@ impl Layout {
         let ends = |above: usize| block.editor_text.match_indices('\n').nth(above).is_some_and(|(at, _)| !block.wraps.contains(&at));
         let told = !self.narrow && self.centre.is_none() && self.wraps.get(row).is_some_and(Option::is_none);
         told && row.checked_sub(1).is_some_and(ends)
+    }
+
+    /// Whether row `row` goes on from the one above for a reader too, and over how many spaces: its letters are as large, and
+    /// it isn't set in like the first row of the next paragraph.
+    /// `hangs`: the row above opens with the mark of a list, and what goes on from it is set in.
+    pub(super) fn goes_on(&self, row: usize, hangs: bool) -> Option<usize> {
+        let above = row.checked_sub(1)?;
+        let spaces = self.wraps.get(row).copied().flatten()?;
+        if self.marked.get(row).copied().unwrap_or(false) {
+            return Some(spaces);
+        }
+        let (size, over) = (*self.sizes.get(row)?, *self.sizes.get(above)?);
+        let set_in = !hangs && self.centre.is_none() && self.left.get(row)? - self.left.get(above)? > 1.2 * size;
+        ((size - over).abs() < 0.15 * size.max(over) && !set_in).then_some(spaces)
+    }
+
+    /// Whether an edit said how wide its rows may be.
+    pub(super) fn is_told(&self) -> bool {
+        self.told
+    }
+
+    /// How far a row that another one goes on after may reach, beyond where such rows end now.
+    pub(super) fn most(&self) -> f64 {
+        self.most
     }
 
     /// Whether all rows but the first of a paragraph start at one edge.
@@ -277,6 +314,11 @@ impl Layout {
         let size = self.sizes.get(row).copied().unwrap_or(0.0);
         // The one row of a paragraph starts where its first rows do.
         if !goes_on(row) && own - least < 4.0 * size { least } else { own }
+    }
+
+    /// The first row of the paragraph that row `row` is in.
+    fn first_of(&self, row: usize) -> usize {
+        (0..=row).rev().find(|row| self.wraps.get(*row).is_none_or(Option::is_none)).unwrap_or(0)
     }
 
     pub(in crate::text) fn left(&self, row: usize) -> f64 {
@@ -382,7 +424,12 @@ impl Reflow<'_> {
     /// Where a row of line `line` of the draft starts: the line's first one, or one that goes on with it.
     fn left(&self, line: usize, first: bool) -> f64 {
         let row = self.rows.get(line).copied().unwrap_or(0);
-        if first && !self.added.get(line).copied().unwrap_or(true) { self.layout.left(row) } else { self.layout.body(row) }
+        match (first, self.added.get(line).copied().unwrap_or(true)) {
+            (true, false) => self.layout.left(row),
+            // A paragraph begun in another is set in as that is.
+            (true, true) => self.layout.left(self.layout.first_of(row)),
+            (false, _) => self.layout.body(row),
+        }
     }
 
     pub(super) fn room(&self, line: usize, first: bool) -> f64 {
@@ -463,6 +510,8 @@ impl Reflow<'_> {
                     let by = match own {
                         Some(row) if row > 0 && above == Some(row - 1) => (base(row - 1) - base(row)) * need / height(size_of(row - 1), size_of(row)),
                         Some(row) => layout.spacing * need + layout.apart(row),
+                        // A paragraph that was typed is set apart by half a letter. One row doesn't tell how far rows are apart.
+                        None if first => (if layout.baselines.len() > 1 { layout.spacing * need } else { 1.5 * size }) + 0.5 * size,
                         None => layout.spacing * need,
                     };
                     last.baseline - by

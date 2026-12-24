@@ -326,7 +326,7 @@ pub(super) fn differ(a: &[[u8; 3]], b: &[[u8; 3]], least: u8) -> usize {
 }
 
 /// How far `a` is from `b`, as a share of the ink of `b`.
-fn apart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
+pub(super) fn apart(a: &[[u8; 3]], b: &[[u8; 3]]) -> f64 {
     let sum = |values: &mut dyn Iterator<Item = u8>| values.map(f64::from).sum::<f64>();
     let ink = sum(&mut b.iter().map(|p| 255 - p[0]));
     sum(&mut a.iter().zip(b).map(|(a, b)| a[0].abs_diff(b[0]))) / ink
@@ -340,7 +340,7 @@ pub(super) fn advance(text: &str, by: f64) -> f64 {
 }
 
 /// The page with `old` changed to `new`, what the edit says, and the text the page has then.
-fn edited(page: Vec<u8>, old: &str, new: &str) -> (Vec<u8>, Option<String>, String) {
+pub(super) fn edited(page: Vec<u8>, old: &str, new: &str) -> (Vec<u8>, Option<String>, String) {
     let mut doc = Document::open(Arc::new(page)).unwrap();
     let blocks = text_blocks(&doc, 0).unwrap();
     assert_eq!(blocks.len(), 1, "{blocks:?}");
@@ -451,37 +451,6 @@ fn in_a_process_with_the_font() {
                 _ => assert_eq!(told.as_deref(), Some("Arial Type3")),
             }
             assert!(apart < 0.08, "{writer:?}: {apart}");
-        }
-    }
-}
-
-/// A row that gets longer than the column goes on in a row of its own. The rows below move down as they
-/// are, and all letters keep their shape and what stands between them.
-#[test]
-fn a_row_without_room_goes_on_below_and_no_letter_changes() {
-    let new = "Monday, on Tara or on Wyatt";
-    for writer in WRITERS {
-        for turned in [UPRIGHT, TURNED] {
-            for even in [false, true] {
-                let edge = advance(ROWS[1], 0.0) + 15.0;
-                let spread = |row: &str| (edge - advance(row, 0.0)) / row.matches(' ').count() as f64 / SIZE * 1000.0;
-                let spreads = if even { [spread(ROWS[0]), spread(ROWS[1]), 0.0] } else { [0.0; 3] };
-                let page = Page { turned, spread: spreads, ..Page::new(writer) }.show(&ROWS);
-                let was = Print::of(page.clone());
-                let (saved, told, text) = edited(page, "Monday", new);
-                let case = format!("{writer:?} {turned} {even}");
-                assert_eq!((told, text), (None, ROWS.join(" ").replace("Monday", new)), "{case}");
-                let is = Print::of(saved);
-                for row in [1.0, 2.0] {
-                    let (a, b) = (was.part((0.0, 590.0, row), turned), is.part((0.0, 590.0, row + 1.0), turned));
-                    // The renderer rounds a place 26 points lower a little differently.
-                    assert_eq!(differ(&a, &b, 1), 0, "{case}: row {row} is as it was, one row down");
-                }
-                if !even {
-                    let before = (0.0, 60.0 + advance("The committee met on Monday", 0.0) - 1.0, 0.0);
-                    assert_eq!(differ(&was.part(before, turned), &is.part(before, turned), 0), 0, "{case}: the letters before the change");
-                }
-            }
         }
     }
 }

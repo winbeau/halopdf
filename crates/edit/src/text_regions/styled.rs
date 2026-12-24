@@ -72,6 +72,17 @@ fn stands_alone(c: char) -> bool {
     matches!(u32::from(c), 0x21..=0x2FF | 0x370..=0x58F | 0x1E00..=0x2BFF) && !shows_nothing(c)
 }
 
+/// The name of a font that is drawn for one size, without the size, and that: `cmr12` is `cmr` for 12 points.
+fn drawn_for(key: &str) -> Option<(String, u32)> {
+    let digits: String = key.chars().skip_while(|c| !c.is_ascii_digit()).take_while(char::is_ascii_digit).collect();
+    let family: String = key.chars().filter(|c| !c.is_ascii_digit()).collect();
+    let size: u32 = digits.parse().ok()?;
+    // Some say it in hundredths. Other numbers are weights.
+    let size = if size >= 500 { size / 100 } else { size };
+    let tex = ["cm", "lm", "ec", "sf", "eu", "ms"].iter().any(|start| family.starts_with(start));
+    (tex && (5..=17).contains(&size) && family.len() + digits.len() == key.len()).then_some((family, size))
+}
+
 impl<'a> FontResolver<'a> {
     pub(super) fn new(doc: &'a mut Document, fonts: &'a mut Dict, metrics: &'a mut std::collections::BTreeMap<String, Metrics>) -> Self {
         let (full_faces, programs, drawn, letters) = (HashMap::new(), HashMap::new(), HashMap::new(), HashMap::new());
@@ -157,6 +168,17 @@ impl<'a> FontResolver<'a> {
         let parts: Vec<String> = self.metrics.iter().filter(|(_, m)| part(m)).map(|(name, _)| name.clone()).collect();
         if let Some(name) = parts.into_iter().find(|name| self.shows(name, text)) {
             return Ok(Some(name));
+        }
+        // The same letters drawn for another size, as TeX has them, are nearer than those of any other font.
+        if let Some((family, size)) = drawn_for(&own) {
+            let apart = |m: &Metrics| {
+                drawn_for(&halopdf_fonts::embedding::face_key(&m.base_font)).filter(|(other, _)| *other == family).map(|(_, own)| own.abs_diff(size))
+            };
+            let mut kin: Vec<(u32, String)> = self.metrics.iter().filter_map(|(name, m)| Some((apart(m)?, name.clone()))).collect();
+            kin.sort();
+            if let Some((_, name)) = kin.into_iter().find(|(_, name)| self.shows(name, text)) {
+                return Ok(Some(name));
+            }
         }
         if let Some(face) =
             halopdf_fonts::embedding::matching_faces(&source.base_font).into_iter().find(|face| halopdf_fonts::embedding::covers(face.bytes, text))
@@ -1820,13 +1842,12 @@ struct Arranged {
 impl DraftRows<'_> {
     fn arrange(&self, chars: Vec<StyledChar>, decor: &[Decor]) -> Result<Arranged, EditError> {
         let Self { block, style, width, layout, stretched, even, .. } = *self;
-        // Rows that only go on from one another are filled again when letters of them get wider or narrower. Those that reach the
-        // edge are when it moves, or when they are to and have other letters.
+        // Rows that only go on from one another are filled again when they get other letters, or wider or narrower ones. Those
+        // that reach the edge are when it moves, too.
         let wraps = layout.map(|layout| layout.wraps_in(block, self.draft)).unwrap_or_default();
         let draft_lines = reflow::split(&chars);
         let same = untouched_rows(block, self.draft, &draft_lines);
-        let asked = style.align == Some(crate::added::Align::Justify) && self.draft != block.editor_text;
-        let refills = (changes_widths(style) || asked) && style.width.is_none() || even && style.width.is_some();
+        let refills = (changes_widths(style) || self.draft != block.editor_text) && style.width.is_none() || even && style.width.is_some();
         let refills = refills && style.line_spacing.is_none() && style.paragraph_spacing.is_none();
         let flow = layout.filter(|_| refills).map(|layout| {
             let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();

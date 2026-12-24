@@ -493,7 +493,7 @@ fn a_clip_of_the_whole_page_is_kept_to() {
         }
     }
     assert!(told.values().all(|why| why == NO_ROOM), "{told:?}");
-    assert_eq!(told.keys().copied().collect::<Vec<_>>(), ["all larger", "line spacing", "moved", "narrower", "typing past the edge"]);
+    assert_eq!(told.keys().copied().collect::<Vec<_>>(), ["all larger", "line spacing", "moved", "narrower"]);
 }
 
 /// A row of its own that gets longer than its clip is wide, as in a table's cell, and paragraphs moved together.
