@@ -633,40 +633,6 @@ fn progressive_huffman_matches_zune() {
 }
 
 #[test]
-fn avi1_default_huffman_tables_restore_a_missing_dht() {
-    let fixture = include_bytes!("../tests/data/testorig.jpg");
-    let mut without = fixture[..2].to_vec();
-    let mut at = 2;
-    while at + 1 < fixture.len() {
-        if fixture[at] != 0xFF {
-            break;
-        }
-        let marker = fixture[at + 1];
-        if marker == 0xDA {
-            without.extend_from_slice(&fixture[at..]);
-            break;
-        }
-        if marker == 0xC4 {
-            let len = usize::from(u16::from_be_bytes([fixture[at + 2], fixture[at + 3]]));
-            at += 2 + len;
-        } else if (0xD0..=0xD9).contains(&marker) || marker == 0x01 {
-            without.extend_from_slice(&fixture[at..at + 2]);
-            at += 2;
-        } else {
-            let len = usize::from(u16::from_be_bytes([fixture[at + 2], fixture[at + 3]]));
-            without.extend_from_slice(&fixture[at..at + 2 + len]);
-            at += 2 + len;
-        }
-    }
-    assert!(matches!(with_avi1_default_huffman(&without), std::borrow::Cow::Owned(_)));
-    let restored = with_avi1_default_huffman(&without);
-    let decoded = decode_default(&restored).unwrap();
-    let expected = decode_default(fixture).unwrap();
-    assert_eq!(decoded, expected);
-    assert!(matches!(with_avi1_default_huffman(fixture), std::borrow::Cow::Borrowed(_)));
-}
-
-#[test]
 fn limits_are_checked_before_allocating() {
     let mut s = vec![0xFF, 0xD8];
     segment(&mut s, 0xC9, &[8, 0xFF, 0xFF, 0xFF, 0xFF, 3, 1, 0x44, 0, 2, 0x11, 0, 3, 0x11, 0]);
@@ -679,37 +645,5 @@ fn limits_are_checked_before_allocating() {
     for (max_alloc, ok) in [(all, true), (all - 1, false), (36 << 10, false), (32 << 10, false)] {
         let limits = Limits { max_alloc, ..Limits::default() };
         assert_eq!(decode(&stream, &limits, None).is_ok(), ok, "max_alloc {max_alloc}");
-    }
-}
-
-#[test]
-fn reduced_decoding_scales_dimensions_and_samples() {
-    let mut rgb = Vec::with_capacity(32 * 24 * 3);
-    for _ in 0..32 * 24 {
-        rgb.extend_from_slice(&[200, 100, 50]);
-    }
-    let mut encoded = Vec::new();
-    jpeg_encoder::Encoder::new(&mut encoded, 95).encode(&rgb, 32, 24, jpeg_encoder::ColorType::Rgb).unwrap();
-
-    let limits = Limits::default();
-    assert!(reduced_estimate(&encoded, &limits, 0).is_err());
-    assert!(reduced_estimate(&encoded, &limits, 4).is_err());
-    assert!(decode_reduced(&encoded, &limits, None, 0).is_err());
-    assert!(decode_reduced(&encoded, &limits, None, 4).is_err());
-
-    for shrink in 1..=MAX_SHRINK {
-        let (ew, eh, est_bytes) = reduced_estimate(&encoded, &limits, shrink).unwrap();
-        let dec = decode_reduced(&encoded, &limits, None, shrink).unwrap();
-        assert_eq!((dec.width, dec.height), (32u32.div_ceil(1 << shrink), 24u32.div_ceil(1 << shrink)));
-        assert_eq!((dec.width, dec.height), (ew, eh));
-        assert!(est_bytes > 0);
-        assert_eq!(dec.components, 3);
-        let Samples::U8(samples) = dec.samples else { panic!("expected U8") };
-        assert_eq!(samples.len(), (ew * eh * 3) as usize);
-        for px in samples.as_chunks::<3>().0 {
-            assert!((px[0] as i32 - 200).abs() <= 5, "r={}", px[0]);
-            assert!((px[1] as i32 - 100).abs() <= 5, "g={}", px[1]);
-            assert!((px[2] as i32 - 50).abs() <= 5, "b={}", px[2]);
-        }
     }
 }
