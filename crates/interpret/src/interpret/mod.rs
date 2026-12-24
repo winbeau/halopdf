@@ -9,7 +9,7 @@ use crate::interpret::text::TextRenderingMode;
 use crate::pattern::{Pattern, ShadingPattern};
 use crate::shading::Shading;
 use crate::util::{OptionLog, RectExt};
-use crate::x_object::{FormXObject, ImageXObject, XObject, draw_form_xobject, draw_image_xobject, draw_xobject};
+use crate::x_object::{FormXObject, ImageSetting, ImageXObject, XObject, draw_form_xobject, draw_image_xobject, draw_xobject};
 use crate::{BlendMode, FillRule};
 use halopdf_syntax::MAX_DECODED_STREAM;
 use halopdf_syntax::content::TypedIter;
@@ -85,7 +85,7 @@ pub struct InterpreterSettings {
     /// this callback will be called to attempt fetching the data of the file.
     ///
     /// When the `embed-cmaps` feature is enabled, this uses `load_embedded`
-    /// method from `hayro-cmap` by default, which embeds the cmap files for
+    /// method from `halopdf-cmap` by default, which embeds the cmap files for
     /// all 61 predefined cmaps
     /// that the PDF specification requires to be readily available on a system.
     /// Otherwise, you can implement your custom logic for lazily fetching the
@@ -506,6 +506,29 @@ fn named_color_space<'a>(
     context.get_color_space(resources, name)
 }
 
+/// PdfCraft patch (38): the space a colour space operator selects by `name`, see `named_color_space`.
+fn selected_color_space<'a>(
+    name: &halopdf_syntax::object::Name<'_>,
+    resources: &Resources<'a>,
+    defaults: &DefaultColorSpaces<'_, '_>,
+    context: &mut Context<'a>,
+) -> ColorSpace {
+    // PdfCraft patch (55): a space that cannot be read is drawn in DeviceGray, as
+    // before, and the fallback is reported.
+    // PdfCraft patch (80): an Indexed space with no lookup table counts as one that
+    // cannot be read, as upstream.
+    let cs = named_color_space(name, resources, defaults, context).filter(|cs| !cs.is_tableless_indexed()).unwrap_or_else(|| {
+        crate::color::note_color_fallback();
+        ColorSpace::device_gray()
+    });
+    // PdfCraft patch (80): so is an Indexed space drawn recovered (indices past a
+    // short table drawn black, a `hival` clamped or truncated; see `Indexed::new`).
+    if cs.is_recovered_indexed() {
+        crate::color::note_color_fallback();
+    }
+    cs
+}
+
 /// Interprets the instructions that `ops` yields, until they run out or the caller cancels. It runs
 /// once per window of a content stream, between one `save_state` and its restore (see
 /// `interpret_content`).
@@ -699,21 +722,7 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                 // Ignore for now.
             }
             TypedInstruction::ColorSpaceStroke(c) => {
-                // PdfCraft patch (38): see `named_color_space`.
-                // PdfCraft patch (55): a space that cannot be read is drawn in DeviceGray, as
-                // before, and the fallback is reported.
-                // PdfCraft patch (80): an Indexed space with no lookup table counts as one that
-                // cannot be read, as upstream.
-                let cs = named_color_space(c.0, resources, &defaults, context).filter(|cs| !cs.is_tableless_indexed()).unwrap_or_else(|| {
-                    crate::color::note_color_fallback();
-                    ColorSpace::device_gray()
-                });
-                // PdfCraft patch (80): so is an Indexed space drawn recovered (indices past a
-                // short table drawn black, a `hival` clamped or truncated; see `Indexed::new`).
-                if cs.is_recovered_indexed() {
-                    crate::color::note_color_fallback();
-                }
-
+                let cs = selected_color_space(c.0, resources, &defaults, context);
                 if !cs.is_pattern() {
                     context.get_mut().graphics_state.stroke_pattern = None;
                 }
@@ -721,21 +730,7 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                 context.get_mut().graphics_state.stroke_cs = cs;
             }
             TypedInstruction::ColorSpaceNonStroke(c) => {
-                // PdfCraft patch (38): see `named_color_space`.
-                // PdfCraft patch (55): a space that cannot be read is drawn in DeviceGray, as
-                // before, and the fallback is reported.
-                // PdfCraft patch (80): an Indexed space with no lookup table counts as one that
-                // cannot be read, as upstream.
-                let cs = named_color_space(c.0, resources, &defaults, context).filter(|cs| !cs.is_tableless_indexed()).unwrap_or_else(|| {
-                    crate::color::note_color_fallback();
-                    ColorSpace::device_gray()
-                });
-                // PdfCraft patch (80): so is an Indexed space drawn recovered (indices past a
-                // short table drawn black, a `hival` clamped or truncated; see `Indexed::new`).
-                if cs.is_recovered_indexed() {
-                    crate::color::note_color_fallback();
-                }
-
+                let cs = selected_color_space(c.0, resources, &defaults, context);
                 if !cs.is_pattern() {
                     context.get_mut().graphics_state.non_stroke_pattern = None;
                 }
@@ -980,12 +975,14 @@ fn interpret_window<'a>(ops: &mut TypedIter<'_>, resources: &Resources<'a>, cont
                 if let Some(x_object) = ImageXObject::new(
                     i.0,
                     |name| named_color_space(name, resources, &defaults, context),
-                    &warning_sink,
-                    Some(&extended_warning_sink),
-                    &cache,
-                    None,
-                    false,
-                    transfer_function,
+                    ImageSetting {
+                        warning_sink: &warning_sink,
+                        extended_warning_sink: Some(&extended_warning_sink),
+                        cache: &cache,
+                        decoded_cache: None,
+                        is_mask: false,
+                        transfer_function,
+                    },
                     Some(&defaults),
                 ) {
                     draw_image_xobject(&x_object, context, device);

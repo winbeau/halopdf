@@ -344,7 +344,7 @@ pub(crate) fn resolve_degenerate_subpaths(path: &BezPath, cap: Cap, line_width: 
             Some(p) if cap == Cap::Round => {
                 // A hairline (width 0) is widened by the device, so it keeps a length kurbo still
                 // caps; an enormous width keeps the segment within half a unit.
-                let half = (f64::from(line_width) * 5e-4).max(5e-5).min(0.5);
+                let half = (f64::from(line_width) * 5e-4).clamp(5e-5, 0.5);
                 out.move_to((p.x - half, p.y));
                 out.line_to((p.x + half, p.y));
             }

@@ -16,7 +16,10 @@ use halopdf_syntax::object::Dict;
 use halopdf_syntax::object::Name;
 use halopdf_syntax::object::Object;
 use halopdf_syntax::object::Stream;
-use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::dict::keys::{
+    BBOX, BITS_PER_COMPONENT, BPC, COLORSPACE, CS, D, DECODE, F, FILTER, FORM, GROUP, H, HEIGHT, I, IM, IMAGE, IMAGE_MASK, INTERPOLATE, JBIG2_DECODE,
+    JPX_DECODE, K, MASK, MATRIX, MATTE, OC, RESOURCES, SMASK, SMASK_IN_DATA, SUBTYPE, W, WIDTH,
+};
 use halopdf_syntax::object::stream::{FilterResult, ImageColorSpace, ImageDecodeParams};
 use halopdf_syntax::page::Resources;
 use kurbo::{Affine, Rect, Shape};
@@ -47,12 +50,7 @@ impl<'a> XObject<'a> {
             IMAGE => Some(Self::ImageXObject(ImageXObject::new(
                 stream,
                 |_| None,
-                warning_sink,
-                extended_warning_sink,
-                cache,
-                decoded_cache,
-                false,
-                transfer_function,
+                ImageSetting { warning_sink, extended_warning_sink, cache, decoded_cache, is_mask: false, transfer_function },
                 Some(defaults),
             )?)),
             FORM => Some(Self::FormXObject(FormXObject::new(stream)?)),
@@ -464,11 +462,34 @@ pub(crate) struct ImageXObject<'a> {
     default_space: Option<u128>,
 }
 
+/// What an image is read with, besides its stream and the colour spaces around it.
+pub(crate) struct ImageSetting<'s> {
+    pub(crate) warning_sink: &'s WarningSinkFn,
+    pub(crate) extended_warning_sink: Option<&'s ExtendedWarningSinkFn>,
+    pub(crate) cache: &'s Cache,
+    pub(crate) decoded_cache: Option<&'s DecodedImageCache>,
+    pub(crate) is_mask: bool,
+    pub(crate) transfer_function: Option<ActiveTransferFunction>,
+}
+
 impl<'a> ImageXObject<'a> {
     /// PdfCraft patch (35): the image drawn on `plate`. Not cached (the cache holds colour
     /// decodes), and without a transfer function (see `get_paint`).
     fn for_plate(&self, plate: &Plate) -> Self {
         Self { plate: Some(plate.clone()), decoded_cache: None, transfer_function: None, ..self.clone() }
+    }
+
+    /// The image in `stream`, one of this image's masks.
+    fn mask(&self, stream: &Stream<'a>) -> Option<Self> {
+        let setting = ImageSetting {
+            warning_sink: &self.warning_sink,
+            extended_warning_sink: None,
+            cache: &self.cache,
+            decoded_cache: self.decoded_cache.as_ref(),
+            is_mask: true,
+            transfer_function: None,
+        };
+        Self::new(stream, |_| None, setting, None)
     }
 
     /// PdfCraft patch (#3018): an image in a device space is drawn in its default color space
@@ -477,14 +498,10 @@ impl<'a> ImageXObject<'a> {
     pub(crate) fn new(
         stream: &Stream<'a>,
         resolve_cs: impl FnOnce(&Name<'_>) -> Option<ColorSpace>,
-        warning_sink: &WarningSinkFn,
-        extended_warning_sink: Option<&ExtendedWarningSinkFn>,
-        cache: &Cache,
-        decoded_cache: Option<&DecodedImageCache>,
-        mut is_mask: bool,
-        transfer_function: Option<ActiveTransferFunction>,
+        setting: ImageSetting<'_>,
         defaults: Option<&DefaultColorSpaces<'_, '_>>,
     ) -> Option<Self> {
+        let ImageSetting { warning_sink, extended_warning_sink, cache, decoded_cache, mut is_mask, transfer_function } = setting;
         let dict = stream.dict();
 
         let is_stencil_mask = dict.get::<bool>(IM).or_else(|| dict.get::<bool>(IMAGE_MASK)).unwrap_or(false);
@@ -1058,8 +1075,7 @@ fn decode_raster(obj: &ImageXObject<'_>, target_dimension: Option<(u32, u32)>) -
         // PdfCraft patch (28): an image with few possible pixel values converts each of them once.
         let mut rgb_data = if let Some(rgb) = rgb_via_lookup(
             &components,
-            ctx.width,
-            height,
+            (ctx.width, height),
             ctx.scale_factors,
             &ctx.color_space,
             ctx.bits_per_component,
@@ -1090,7 +1106,7 @@ fn decode_raster(obj: &ImageXObject<'_>, target_dimension: Option<(u32, u32)>) -
                     }
                 }
                 ActiveTransferFunction::Four(f) => {
-                    for data in rgb_data.data.chunks_exact_mut(3) {
+                    for data in rgb_data.data.as_chunks_mut::<3>().0 {
                         data[0] = apply_single(data[0], &f[0]);
                         data[1] = apply_single(data[1], &f[1]);
                         data[2] = apply_single(data[2], &f[2]);
@@ -1128,19 +1144,14 @@ fn decode_raster(obj: &ImageXObject<'_>, target_dimension: Option<(u32, u32)>) -
     } else {
         // Use flatten here, so in case the alpha channel is invalid we can still
         // return the main image (see PDFJS-19611).
-        resolve_alpha(
-            obj,
-            &mut ctx.decoded,
-            Some(&image),
-            rgb_moved,
-            &ctx.color_space,
-            ctx.bits_per_component,
-            ctx.width,
-            &mut height,
-            ctx.scale_factors,
+        let samples = Samples {
+            color_space: &ctx.color_space,
+            bits_per_component: ctx.bits_per_component,
+            width: ctx.width,
+            scale_factors: ctx.scale_factors,
             target_dimension,
-        )
-        .flatten()
+        };
+        resolve_alpha(obj, &mut ctx.decoded, Some(&image), rgb_moved, &samples, &mut height).flatten()
     };
 
     // PdfCraft patch (73): a bad mask leaves the image as it is, but one left out for the page's
@@ -1182,7 +1193,8 @@ pub(crate) fn decode_inks(obj: &ImageXObject<'_>, simulation: Option<&CmykSimula
         obj.stream.dict().get::<Stream<'_>>(SMASK).and_then(|s| s.dict().get::<ColorComponents>(MATTE)).filter(|m| m.len() == n && !cs.is_indexed());
 
     let mut alpha_height = height;
-    let alpha = resolve_alpha(obj, &mut ctx.decoded, None, false, &cs, bpc, ctx.width, &mut alpha_height, ctx.scale_factors, None).flatten();
+    let shape = Samples { color_space: &cs, bits_per_component: bpc, width: ctx.width, scale_factors: ctx.scale_factors, target_dimension: None };
+    let alpha = resolve_alpha(obj, &mut ctx.decoded, None, false, &shape, &mut alpha_height).flatten();
     let matte_alpha = alpha.as_ref().filter(|a| a.width == ctx.width && a.height == height && matte.is_some());
 
     let samples = if bpc == 8 && identity && (is_default || is_inverted) && matte_alpha.is_none() {
@@ -1272,21 +1284,26 @@ fn decode_mask_bytes(
     Some(data)
 }
 
+/// The samples of an image, as far as its mask has to know them.
+struct Samples<'s> {
+    color_space: &'s ColorSpace,
+    bits_per_component: u8,
+    width: u32,
+    scale_factors: (f32, f32),
+    target_dimension: Option<(u32, u32)>,
+}
+
 /// Craft patch: `rgb_moved` says that `image_data` holds the image's own 8-bit `DeviceRGB`
 /// samples, moved out of `decoded` (see `decode_raster`).
-#[allow(clippy::too_many_arguments)]
 fn resolve_alpha(
     obj: &ImageXObject<'_>,
     decoded: &mut FilterResult<'_>,
     image_data: Option<&ImageData>,
     rgb_moved: bool,
-    color_space: &ColorSpace,
-    bits_per_component: u8,
-    width: u32,
+    samples: &Samples<'_>,
     height: &mut u32,
-    scale_factors: (f32, f32),
-    target_dimension: Option<(u32, u32)>,
 ) -> Option<Option<LumaData>> {
+    let &Samples { color_space, bits_per_component, width, scale_factors, target_dimension } = samples;
     let dict = obj.stream.dict();
 
     let alpha = if let Some(1) = dict.get::<u8>(SMASK_IN_DATA) {
@@ -1301,7 +1318,7 @@ fn resolve_alpha(
         }
         // Note: `SMASK` field takes precedence over `MASK`, so order matters here.
     } else if let Some(s_mask) = dict.get::<Stream<'_>>(SMASK).or_else(|| dict.get::<Stream<'_>>(MASK)) {
-        let obj = ImageXObject::new(&s_mask, |_| None, &obj.warning_sink, None, &obj.cache, obj.decoded_cache.as_ref(), true, None, None)?;
+        let obj = obj.mask(&s_mask)?;
 
         // PdfCraft patch (82): averaged down when far larger than where it is drawn, and cached.
         obj.decoded_soft_mask(target_dimension, (width, *height)).map(|decoded| decoded.luma)
@@ -1320,7 +1337,7 @@ fn resolve_alpha(
         for pixel in components.chunks_exact(color_space.num_components() as usize) {
             let mut mask_val = 0;
 
-            for (component, min_max) in pixel.iter().zip(color_key_mask.chunks_exact(2)) {
+            for (component, min_max) in pixel.iter().zip(color_key_mask.as_chunks::<2>().0) {
                 if *component > min_max[1] || *component < min_max[0] {
                     mask_val = 255;
                 }
@@ -1353,7 +1370,7 @@ fn resolve_matte(obj: &ImageXObject<'_>, color_space: &ColorSpace, target_dimens
     let mut matte_rgb = [0_u8; 3];
     color_space.convert_f32(&matte, &mut matte_rgb, false);
 
-    let mask_obj = ImageXObject::new(&s_mask, |_| None, &obj.warning_sink, None, &obj.cache, obj.decoded_cache.as_ref(), true, None, None)?;
+    let mask_obj = obj.mask(&s_mask)?;
     let alpha = decode_mask(&mask_obj, target_dimension)?.luma;
 
     Some((alpha, matte_rgb))
@@ -1362,7 +1379,7 @@ fn resolve_matte(obj: &ImageXObject<'_>, color_space: &ColorSpace, target_dimens
 fn unpremultiply(image: &mut ImageData, alpha: &[u8], matte_rgb: &[u8]) {
     match image {
         ImageData::Rgb(rgb) => {
-            for (pixel, &a) in rgb.data.chunks_exact_mut(3).zip(alpha.iter()) {
+            for (pixel, &a) in rgb.data.as_chunks_mut::<3>().0.iter_mut().zip(alpha.iter()) {
                 if a == 0 {
                     continue;
                 }
@@ -1494,11 +1511,9 @@ const MAX_LOOKUP_BITS: usize = 16;
 /// A Separation or DeviceN tint transform is a PDF function, often a PostScript calculator
 /// program: run once per pixel, an 8-bit spot-colour background of 3304 × 4105 took four
 /// seconds and 430 MB to draw; looked up from 256 entries it takes milliseconds.
-#[allow(clippy::too_many_arguments)]
 fn rgb_via_lookup(
     components: &[u16],
-    width: u32,
-    height: u32,
+    (width, height): (u32, u32),
     scale_factors: (f32, f32),
     cs: &ColorSpace,
     bits_per_component: u8,
@@ -1541,7 +1556,7 @@ fn rgb_via_lookup(
     let mut data = vec![0; pixels.checked_mul(3)?];
     let whole = used / n;
     let samples = components.get(..whole * n)?;
-    for (pixel, rgb) in samples.chunks_exact(n).zip(data.chunks_exact_mut(3)) {
+    for (pixel, rgb) in samples.chunks_exact(n).zip(data.as_chunks_mut::<3>().0) {
         let code = pixel.iter().fold(0usize, |code, s| (code << bpc) | (usize::from(*s) & mask));
         if let Some(colour) = table.get(code * 3..code * 3 + 3) {
             rgb.copy_from_slice(colour);
@@ -1570,7 +1585,7 @@ fn convert_each(cs: &ColorSpace, input: &[f32], n: usize, output: &mut [u8]) {
     if n == 0 {
         return;
     }
-    for (pixel, rgb) in input.chunks_exact(n).zip(output.chunks_exact_mut(3)) {
+    for (pixel, rgb) in input.chunks_exact(n).zip(output.as_chunks_mut::<3>().0) {
         let _ = cs.convert_f32(pixel, rgb, false);
     }
 }

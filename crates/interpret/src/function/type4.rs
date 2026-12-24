@@ -173,250 +173,193 @@ impl<T: Default, const C: usize> ArgumentsStack<T, C> {
 type InterpreterStack = ArgumentsStack<Argument, 64>;
 type ParseStack = ArgumentsStack<Vec<PostScriptOp>, 2>;
 
+impl InterpreterStack {
+    /// Replace the number on top by `f` of it.
+    #[inline(always)]
+    fn map(&mut self, f: impl FnOnce(f32) -> f32) -> Option<()> {
+        let n = self.pop()?;
+        self.push(Argument::Float(f(n.as_f32())))
+    }
+
+    /// Replace the two numbers on top by `f` of them, the lower one first.
+    #[inline(always)]
+    fn combine(&mut self, f: impl FnOnce(f32, f32) -> f32) -> Option<()> {
+        let n2 = self.pop()?;
+        let n1 = self.pop()?;
+        self.push(Argument::Float(f(n1.as_f32(), n2.as_f32())))
+    }
+
+    /// Replace the two entries on top by `numbers` of them, or by `truths` when one is a truth value.
+    #[inline(always)]
+    fn combine_bits(&mut self, numbers: impl FnOnce(f32, f32) -> f32, truths: impl FnOnce(bool, bool) -> bool) -> Option<()> {
+        let n2 = self.pop()?;
+        let n1 = self.pop()?;
+        self.push(match (n1, n2) {
+            (Argument::Float(f1), Argument::Float(f2)) => Argument::Float(numbers(f1, f2)),
+            _ => Argument::Bool(truths(n1.as_bool(), n2.as_bool())),
+        })
+    }
+
+    /// The quotient of two integers, without its remainder.
+    fn idiv(&mut self) -> Option<()> {
+        // PdfCraft patch: zero divisors and MIN / -1 have no integer result.
+        let n2 = self.pop()?.as_f32() as i32;
+        let n1 = self.pop()?.as_f32() as i32;
+        let quotient = n1.checked_div(n2).or_else(|| {
+            warn!("PDF calculator idiv has a zero divisor or an out-of-range result");
+            None
+        })?;
+        self.push(Argument::Float(quotient as f32))
+    }
+
+    /// The bits of a number turned over, or the other truth value.
+    fn not(&mut self) -> Option<()> {
+        let arg = self.pop()?;
+
+        let res = match arg {
+            Argument::Float(f) => Argument::Float(!(f as i32) as f32),
+            Argument::Bool(b) => Argument::Bool(!b),
+        };
+
+        self.push(res)
+    }
+
+    /// The topmost entries again, as many as the number on top says.
+    fn copy(&mut self) -> Option<()> {
+        let n = self.pop()?.as_f32() as u32 as usize;
+        let start = self.len().checked_sub(n)?;
+        for i in start..self.len() {
+            self.push(*self.at(i)?)?;
+        }
+        Some(())
+    }
+
+    /// The top entry again.
+    fn dup(&mut self) -> Option<()> {
+        self.push(*self.last()?)
+    }
+
+    /// The two topmost entries the other way round.
+    fn exch(&mut self) -> Option<()> {
+        let n2 = self.pop()?;
+        let n1 = self.pop()?;
+
+        self.push(n2)?;
+        self.push(n1)
+    }
+
+    /// The entry as far down as the number on top says, again on top.
+    fn index(&mut self) -> Option<()> {
+        let n = self.pop()?.as_f32() as u32 as usize;
+        let n = self.len().checked_sub(n.checked_add(1)?)?;
+
+        self.push(*self.at(n)?)
+    }
+
+    /// The topmost entries moved round by as many places as the number on top says.
+    fn roll(&mut self) -> Option<()> {
+        let j = self.pop()?.as_f32() as i32;
+        let n = self.pop()?.as_f32() as u32 as usize;
+        let trimmed_n = self.len().checked_sub(n)?;
+
+        let target = &mut self.items_mut()[trimmed_n..];
+
+        if target.is_empty() {
+            return Some(());
+        }
+
+        if j >= 0 {
+            let shift = j as usize % target.len();
+            target.rotate_right(shift);
+        } else {
+            let shift = j.unsigned_abs() as usize % target.len();
+            target.rotate_left(shift);
+        }
+        Some(())
+    }
+}
+
+/// PostScript has truth values, but a comparison's result here is a number, 1 or 0.
+fn bf(cond: bool) -> f32 {
+    (cond as i32) as f32
+}
+
 fn eval_inner(procedure: &[PostScriptOp], arg_stack: &mut InterpreterStack, budget: &mut CalculatorBudget, depth: usize) -> Option<()> {
     if depth >= MAX_CALCULATOR_DEPTH {
         warn!("PDF calculator nesting exceeds the limit of {MAX_CALCULATOR_DEPTH} levels");
         return None;
     }
-    macro_rules! zero {
-        ($eval:expr) => {
-            arg_stack.push($eval)?;
-        };
-    }
-
-    macro_rules! one_f {
-        ($eval:expr) => {
-            let n1 = arg_stack.pop()?;
-            arg_stack.push(Argument::Float($eval(n1.as_f32())))?;
-        };
-    }
-
-    macro_rules! two_f {
-        ($eval:expr) => {
-            let n2 = arg_stack.pop()?;
-            let n1 = arg_stack.pop()?;
-            arg_stack.push(Argument::Float($eval(n1.as_f32(), n2.as_f32())))?;
-        };
-    }
-
-    macro_rules! four {
-        ($eval_f:expr, $eval_b:expr) => {
-            let n2 = arg_stack.pop()?;
-            let n1 = arg_stack.pop()?;
-
-            let res = match (n1, n2) {
-                (Argument::Float(f1), Argument::Float(f2)) => Argument::Float($eval_f(f1, f2)),
-                (Argument::Float(_), Argument::Bool(f2)) => Argument::Bool($eval_b(n1.as_bool(), f2)),
-                (Argument::Bool(f1), Argument::Float(_)) => Argument::Bool($eval_b(f1, n2.as_bool())),
-                (Argument::Bool(f1), Argument::Bool(f2)) => Argument::Bool($eval_b(f1, f2)),
-            };
-
-            arg_stack.push(res)?;
-        };
-    }
-
-    fn bf(cond: bool) -> f32 {
-        (cond as i32) as f32
-    }
-
     for op in procedure {
         budget.take()?;
         match op {
-            PostScriptOp::Number(n) => arg_stack.push(Argument::Float(n.as_f64() as f32))?,
-            PostScriptOp::Abs => {
-                one_f!(|n: f32| n.abs());
-            }
-            PostScriptOp::Add => {
-                two_f!(|n1: f32, n2: f32| n1 + n2);
-            }
-            PostScriptOp::Atan => {
-                two_f!(|n1: f32, n2: f32| {
-                    let mut res = n1.atan2(n2).to_degrees() % 360.0;
-                    if res < 0.0 {
-                        res += 360.0;
-                    }
+            PostScriptOp::Number(n) => arg_stack.push(Argument::Float(n.as_f64() as f32)),
+            PostScriptOp::Abs => arg_stack.map(|n: f32| n.abs()),
+            PostScriptOp::Add => arg_stack.combine(|n1: f32, n2: f32| n1 + n2),
+            PostScriptOp::Atan => arg_stack.combine(|n1: f32, n2: f32| {
+                let mut res = n1.atan2(n2).to_degrees() % 360.0;
+                if res < 0.0 {
+                    res += 360.0;
+                }
 
-                    res
-                });
-            }
-            PostScriptOp::Ceiling => {
-                one_f!(|n: f32| n.ceil());
-            }
-            PostScriptOp::Cos => {
-                one_f!(|n: f32| n.to_radians().cos());
-            }
-            PostScriptOp::Cvi => {
-                one_f!(|n: f32| n.trunc());
-            }
-            PostScriptOp::Cvr => {
-                one_f!(|n: f32| n);
-            }
-            PostScriptOp::Div => {
-                two_f!(|n1: f32, n2: f32| n1 / n2);
-            }
-            PostScriptOp::Exp => {
-                two_f!(|n1: f32, n2: f32| n1.powf(n2));
-            }
-            PostScriptOp::Floor => {
-                one_f!(|n: f32| n.floor());
-            }
-            PostScriptOp::Idiv => {
-                // PdfCraft patch: zero divisors and MIN / -1 have no integer result.
-                let n2 = arg_stack.pop()?.as_f32() as i32;
-                let n1 = arg_stack.pop()?.as_f32() as i32;
-                let quotient = n1.checked_div(n2).or_else(|| {
-                    warn!("PDF calculator idiv has a zero divisor or an out-of-range result");
-                    None
-                })?;
-                arg_stack.push(Argument::Float(quotient as f32))?;
-            }
-            PostScriptOp::Ln => {
-                one_f!(|n: f32| n.ln());
-            }
-            PostScriptOp::Log => {
-                one_f!(|n: f32| n.log10());
-            }
-            PostScriptOp::Mod => {
-                two_f!(|n1: f32, n2: f32| n1.rem(n2));
-            }
-            PostScriptOp::Mul => {
-                two_f!(|n1: f32, n2: f32| n1 * n2);
-            }
-            PostScriptOp::Neg => {
-                one_f!(|n: f32| -n);
-            }
-            PostScriptOp::Round => {
-                one_f!(|n: f32| n.round());
-            }
-            PostScriptOp::Sin => {
-                one_f!(|n: f32| n.to_radians().sin());
-            }
-            PostScriptOp::Sqrt => {
-                one_f!(|n: f32| n.sqrt());
-            }
-            PostScriptOp::Sub => {
-                two_f!(|n1: f32, n2: f32| n1 - n2);
-            }
-            PostScriptOp::Truncate => {
-                one_f!(|n: f32| n.trunc());
-            }
-            PostScriptOp::And => {
-                two_f!(|n1: f32, n2: f32| (n1 as i32 & n2 as i32) as f32);
-            }
-            PostScriptOp::Bitshift => {
-                two_f!(|n1: f32, n2: f32| {
-                    // PdfCraft patch: PLRM, bitshift, discards shifted-out bits and fills
-                    // with zeroes. All bits are gone at >= 32; use the signed word's bit
-                    // pattern for negative operands, and never negate MIN for right shifts.
-                    let num = n1 as i32 as u32;
-                    let shift = n2 as i32;
-                    let bits =
-                        if shift >= 0 { num.checked_shl(shift as u32).unwrap_or(0) } else { num.checked_shr(shift.unsigned_abs()).unwrap_or(0) };
-                    bits as i32 as f32
-                });
-            }
-            PostScriptOp::Eq => {
-                two_f!(|n1: f32, n2: f32| bf(n1 == n2));
-            }
-            PostScriptOp::False => {
-                zero!(Argument::Bool(false));
-            }
-            PostScriptOp::Ge => {
-                two_f!(|n1: f32, n2: f32| bf(n1 >= n2));
-            }
-            PostScriptOp::Gt => {
-                two_f!(|n1: f32, n2: f32| bf(n1 > n2));
-            }
-            PostScriptOp::Le => {
-                two_f!(|n1: f32, n2: f32| bf(n1 <= n2));
-            }
-            PostScriptOp::Lt => {
-                two_f!(|n1: f32, n2: f32| bf(n1 < n2));
-            }
-            PostScriptOp::Ne => {
-                two_f!(|n1: f32, n2: f32| bf(n1 != n2));
-            }
-            PostScriptOp::Not => {
-                let arg = arg_stack.pop()?;
-
-                let res = match arg {
-                    Argument::Float(f) => Argument::Float(!(f as i32) as f32),
-                    Argument::Bool(b) => Argument::Bool(!b),
-                };
-
-                arg_stack.push(res)?;
-            }
-            PostScriptOp::Or => {
-                four!(|n1: f32, n2: f32| ((n1 as i32) | (n2 as i32)) as f32, |b1: bool, b2: bool| b1 || b2);
-            }
-            PostScriptOp::True => {
-                zero!(Argument::Bool(true));
-            }
-            PostScriptOp::Xor => {
-                four!(|n1: f32, n2: f32| ((n1 as i32) ^ (n2 as i32)) as f32, |b1: bool, b2: bool| b1 ^ b2);
-            }
+                res
+            }),
+            PostScriptOp::Ceiling => arg_stack.map(|n: f32| n.ceil()),
+            PostScriptOp::Cos => arg_stack.map(|n: f32| n.to_radians().cos()),
+            PostScriptOp::Cvi => arg_stack.map(|n: f32| n.trunc()),
+            PostScriptOp::Cvr => arg_stack.map(|n: f32| n),
+            PostScriptOp::Div => arg_stack.combine(|n1: f32, n2: f32| n1 / n2),
+            PostScriptOp::Exp => arg_stack.combine(|n1: f32, n2: f32| n1.powf(n2)),
+            PostScriptOp::Floor => arg_stack.map(|n: f32| n.floor()),
+            PostScriptOp::Idiv => arg_stack.idiv(),
+            PostScriptOp::Ln => arg_stack.map(|n: f32| n.ln()),
+            PostScriptOp::Log => arg_stack.map(|n: f32| n.log10()),
+            PostScriptOp::Mod => arg_stack.combine(|n1: f32, n2: f32| n1.rem(n2)),
+            PostScriptOp::Mul => arg_stack.combine(|n1: f32, n2: f32| n1 * n2),
+            PostScriptOp::Neg => arg_stack.map(|n: f32| -n),
+            PostScriptOp::Round => arg_stack.map(|n: f32| n.round()),
+            PostScriptOp::Sin => arg_stack.map(|n: f32| n.to_radians().sin()),
+            PostScriptOp::Sqrt => arg_stack.map(|n: f32| n.sqrt()),
+            PostScriptOp::Sub => arg_stack.combine(|n1: f32, n2: f32| n1 - n2),
+            PostScriptOp::Truncate => arg_stack.map(|n: f32| n.trunc()),
+            PostScriptOp::And => arg_stack.combine(|n1: f32, n2: f32| (n1 as i32 & n2 as i32) as f32),
+            PostScriptOp::Bitshift => arg_stack.combine(|n1: f32, n2: f32| {
+                // PdfCraft patch: PLRM, bitshift, discards shifted-out bits and fills
+                // with zeroes. All bits are gone at >= 32; use the signed word's bit
+                // pattern for negative operands, and never negate MIN for right shifts.
+                let num = n1 as i32 as u32;
+                let shift = n2 as i32;
+                let bits = if shift >= 0 { num.checked_shl(shift as u32).unwrap_or(0) } else { num.checked_shr(shift.unsigned_abs()).unwrap_or(0) };
+                bits as i32 as f32
+            }),
+            PostScriptOp::Eq => arg_stack.combine(|n1: f32, n2: f32| bf(n1 == n2)),
+            PostScriptOp::False => arg_stack.push(Argument::Bool(false)),
+            PostScriptOp::Ge => arg_stack.combine(|n1: f32, n2: f32| bf(n1 >= n2)),
+            PostScriptOp::Gt => arg_stack.combine(|n1: f32, n2: f32| bf(n1 > n2)),
+            PostScriptOp::Le => arg_stack.combine(|n1: f32, n2: f32| bf(n1 <= n2)),
+            PostScriptOp::Lt => arg_stack.combine(|n1: f32, n2: f32| bf(n1 < n2)),
+            PostScriptOp::Ne => arg_stack.combine(|n1: f32, n2: f32| bf(n1 != n2)),
+            PostScriptOp::Not => arg_stack.not(),
+            PostScriptOp::Or => arg_stack.combine_bits(|n1: f32, n2: f32| ((n1 as i32) | (n2 as i32)) as f32, |b1: bool, b2: bool| b1 || b2),
+            PostScriptOp::True => arg_stack.push(Argument::Bool(true)),
+            PostScriptOp::Xor => arg_stack.combine_bits(|n1: f32, n2: f32| ((n1 as i32) ^ (n2 as i32)) as f32, |b1: bool, b2: bool| b1 ^ b2),
             PostScriptOp::If(p) => {
-                let cond = arg_stack.pop()?.as_bool();
-
-                if cond {
-                    eval_inner(p, arg_stack, budget, depth + 1)?;
+                if arg_stack.pop()?.as_bool() {
+                    eval_inner(p, arg_stack, budget, depth + 1)
+                } else {
+                    Some(())
                 }
             }
             PostScriptOp::IfElse(p1, p2) => {
-                let cond = arg_stack.pop()?.as_bool();
-
-                if cond {
-                    eval_inner(p1, arg_stack, budget, depth + 1)?;
-                } else {
-                    eval_inner(p2, arg_stack, budget, depth + 1)?;
-                }
+                let chosen = if arg_stack.pop()?.as_bool() { p1 } else { p2 };
+                eval_inner(chosen, arg_stack, budget, depth + 1)
             }
-            PostScriptOp::Copy => {
-                let n = arg_stack.pop()?.as_f32() as u32 as usize;
-                let start = arg_stack.len().checked_sub(n)?;
-                for i in start..arg_stack.len() {
-                    arg_stack.push(*arg_stack.at(i)?)?;
-                }
-            }
-            PostScriptOp::Dup => {
-                arg_stack.push(*arg_stack.last()?)?;
-            }
-            PostScriptOp::Exch => {
-                let n2 = arg_stack.pop()?;
-                let n1 = arg_stack.pop()?;
-
-                arg_stack.push(n2)?;
-                arg_stack.push(n1)?;
-            }
-            PostScriptOp::Index => {
-                let n = arg_stack.pop()?.as_f32() as u32 as usize;
-                let n = arg_stack.len().checked_sub(n.checked_add(1)?)?;
-
-                arg_stack.push(*arg_stack.at(n)?)?;
-            }
-            PostScriptOp::Pop => {
-                arg_stack.pop()?;
-            }
-            PostScriptOp::Roll => {
-                let j = arg_stack.pop()?.as_f32() as i32;
-                let n = arg_stack.pop()?.as_f32() as u32 as usize;
-                let trimmed_n = arg_stack.len().checked_sub(n)?;
-
-                let target = &mut arg_stack.items_mut()[trimmed_n..];
-
-                if target.is_empty() {
-                    continue;
-                }
-
-                if j >= 0 {
-                    let shift = j as usize % target.len();
-                    target.rotate_right(shift);
-                } else {
-                    let shift = j.unsigned_abs() as usize % target.len();
-                    target.rotate_left(shift);
-                }
-            }
-        }
+            PostScriptOp::Copy => arg_stack.copy(),
+            PostScriptOp::Dup => arg_stack.dup(),
+            PostScriptOp::Exch => arg_stack.exch(),
+            PostScriptOp::Index => arg_stack.index(),
+            PostScriptOp::Pop => arg_stack.pop().map(|_| ()),
+            PostScriptOp::Roll => arg_stack.roll(),
+        }?;
     }
 
     Some(())

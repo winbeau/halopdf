@@ -13,7 +13,9 @@ use crate::{CMapResolverFn, CacheKey, FontResolverFn, InterpreterSettings, Paint
 use bitflags::bitflags;
 use halopdf_syntax::object::Name;
 use halopdf_syntax::object::dict::keys::SUBTYPE;
-use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::dict::keys::{
+    BASE_FONT, FLAGS, FONT_DESC, FONT_FAMILY, FONT_NAME, FONT_STRETCH, FONT_WEIGHT, MM_TYPE1, OPEN_TYPE, TO_UNICODE, TRUE_TYPE, TYPE0, TYPE1, TYPE3,
+};
 use halopdf_syntax::object::{Dict, Stream};
 use halopdf_syntax::page::Resources;
 use halopdf_syntax::xref::XRef;
@@ -22,7 +24,6 @@ use outline::OutlineFont;
 use skrifa::GlyphId;
 use std::borrow::Cow;
 use std::fmt::Debug;
-use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::Arc;
 

@@ -4,7 +4,6 @@
 //!
 //! Began as hayro-interpret 0.7.0; `crates/raster/CHANGES.md` has its history.
 
-#![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
 #[macro_use]

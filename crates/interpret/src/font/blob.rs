@@ -53,7 +53,7 @@ impl Type1FontBlob {
 #[derive(Clone)]
 pub(crate) struct CffFontBlob(Arc<CffFontYoke>, Arc<OnceLock<GlyphNames>>);
 
-/// PdfCraft patch: (see vendor/README.md hayro-interpret (50)) glyph name to glyph id, built on
+/// PdfCraft patch: (see crates/raster/CHANGES.md, hayro-interpret (50)) glyph name to glyph id, built on
 /// first use.
 type GlyphNames = HashMap<Box<[u8]>, GlyphId>;
 
@@ -118,7 +118,7 @@ impl CffFontBlob {
         path.take()
     }
 
-    /// PdfCraft patch (see vendor/README.md hayro-interpret (77)): the glyph's own advance from
+    /// PdfCraft patch (see crates/raster/CHANGES.md, hayro-interpret (77)): the glyph's own advance from
     /// its charstring, in thousandths of an em like [`Self::outline_glyph`], or `None` when the
     /// charstring can't be read or gives no usable width.
     pub(crate) fn advance_width(&self, glyph: GlyphId) -> Option<f32> {

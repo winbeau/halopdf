@@ -1,7 +1,5 @@
 //! PDF shadings.
 
-#![allow(clippy::needless_range_loop)]
-
 use crate::CacheKey;
 use crate::cache::Cache;
 use crate::color::{ColorComponents, ColorSpace, DefaultColorSpaces, DeviceFamily};
@@ -591,7 +589,7 @@ impl InterpolationHelpers {
             colors.push(self.interpolate_comp(reader.read(self.bp_comp)?, *decode.first()?, *decode.get(1)?));
         } else {
             let num_components = decode.len() / 2;
-            for (_, decode) in (0..num_components).zip(decode.chunks_exact(2)) {
+            for (_, decode) in (0..num_components).zip(decode.as_chunks::<2>().0) {
                 colors.push(self.interpolate_comp(reader.read(self.bp_comp)?, decode[0], decode[1]));
             }
         }
@@ -736,20 +734,18 @@ fn read_lattice_triangles(data: &[u8], bp_cord: u8, bp_comp: u8, has_function: b
 }
 
 fn read_coons_patch_mesh(data: &[u8], bpf: u8, bp_coord: u8, bp_comp: u8, has_function: bool, decode: &[f32]) -> Option<Vec<CoonsPatch>> {
-    read_patch_mesh(data, bpf, bp_coord, bp_comp, has_function, decode, 12, |control_points, colors| {
+    read_patch_mesh(data, (bpf, bp_coord, bp_comp), has_function, decode, 12, |control_points, colors| {
         let mut coons_points = [Point::ZERO; 12];
         coons_points.copy_from_slice(&control_points[0..12]);
         CoonsPatch { control_points: coons_points, colors }
     })
 }
 
-/// Generic patch mesh reading function that works for both Coons and Tensor Product patches.
-#[allow(clippy::too_many_arguments)]
+/// Generic patch mesh reading function that works for both Coons and Tensor Product patches. The
+/// first numbers are the bits of a flag, a coordinate and a colour component.
 fn read_patch_mesh<P, F>(
     data: &[u8],
-    bpf: u8,
-    bp_coord: u8,
-    bp_comp: u8,
+    (bpf, bp_coord, bp_comp): (u8, u8, u8),
     has_function: bool,
     decode: &[f32],
     control_points_count: usize,
@@ -779,12 +775,12 @@ where
 
         match flag {
             0 => {
-                for i in 0..control_points_count {
-                    control_points[i] = helpers.read_point(&mut reader)?;
+                for point in &mut control_points[..control_points_count] {
+                    *point = helpers.read_point(&mut reader)?;
                 }
 
-                for i in 0..4 {
-                    colors[i] = read_colors(&mut reader)?;
+                for corner in &mut colors {
+                    *corner = read_colors(&mut reader)?;
                 }
 
                 prev_patch_points = Some(control_points.clone());
@@ -812,8 +808,8 @@ where
                     _ => unreachable!(),
                 }
 
-                for i in 4..control_points_count {
-                    control_points[i] = helpers.read_point(&mut reader)?;
+                for point in &mut control_points[4..control_points_count] {
+                    *point = helpers.read_point(&mut reader)?;
                 }
 
                 colors[2] = read_colors(&mut reader)?;
@@ -869,7 +865,7 @@ fn read_tensor_product_patch_mesh(
     has_function: bool,
     decode: &[f32],
 ) -> Option<Vec<TensorProductPatch>> {
-    read_patch_mesh(data, bpf, bp_coord, bp_comp, has_function, decode, 16, |control_points, colors| TensorProductPatch { control_points, colors })
+    read_patch_mesh(data, (bpf, bp_coord, bp_comp), has_function, decode, 16, |control_points, colors| TensorProductPatch { control_points, colors })
 }
 
 fn read_function(dict: &Dict<'_>, color_space: &ColorSpace) -> Option<ShadingFunction> {

@@ -9,7 +9,7 @@ use crate::{CacheKey, InterpreterSettings};
 use halopdf_syntax::object::Name;
 use halopdf_syntax::object::ObjectIdentifier;
 use halopdf_syntax::object::Stream;
-use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::dict::keys::{ALPHA, BC, CS, G, GROUP, LUMINOSITY, S, TR};
 use halopdf_syntax::object::{Dict, Object};
 use halopdf_syntax::page::Resources;
 use halopdf_syntax::xref::XRef;

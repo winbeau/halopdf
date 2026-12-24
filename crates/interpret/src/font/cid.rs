@@ -8,7 +8,10 @@ use halopdf_syntax::object;
 use halopdf_syntax::object::Dict;
 use halopdf_syntax::object::Name;
 use halopdf_syntax::object::Stream;
-use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::dict::keys::{
+    BASE_FONT, CID_FONT_TYPE2, CID_TO_GID_MAP, CIDSYSTEMINFO, DESCENDANT_FONTS, DW, DW2, ENCODING, FLAGS, FONT_DESC, FONT_FILE, FONT_FILE2,
+    FONT_FILE3, IDENTITY, ORDERING, REGISTRY, SUBTYPE, SUPPLEMENT, TO_UNICODE, W, W2,
+};
 use halopdf_syntax::object::{Array, Object};
 use kurbo::{BezPath, Vec2};
 use skrifa::attribute::Style;
@@ -586,11 +589,10 @@ impl FontType {
         } else if let Some(cff) = CffFontBlob::new(data.clone()) {
             // It's a CFF font.
             Self::Cff(cff)
-        } else if let Some(t1) = Type1FontBlob::new(data) {
+        } else {
+            let t1 = Type1FontBlob::new(data)?;
             // It's a Type1 (PFB) font.
             Self::Type1(t1)
-        } else {
-            return None;
         };
 
         Some(parsed)
@@ -616,7 +618,7 @@ impl CidToGIdMap {
             let mut forward = HashMap::new();
             let mut inverse = HashMap::new();
 
-            for (cid, gid) in decoded.chunks_exact(2).enumerate() {
+            for (cid, gid) in decoded.as_chunks::<2>().0.iter().enumerate() {
                 let gid = GlyphId::new(u16::from_be_bytes([gid[0], gid[1]]) as u32);
 
                 forward.insert(cid as u16, gid);

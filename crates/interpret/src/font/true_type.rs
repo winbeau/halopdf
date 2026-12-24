@@ -13,7 +13,10 @@ use halopdf_syntax::object::Dict;
 use halopdf_syntax::object::Name;
 use halopdf_syntax::object::Object;
 use halopdf_syntax::object::Stream;
-use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::dict::keys::{
+    BASE_ENCODING, BASE_FONT, DIFFERENCES, ENCODING, FIRST_CHAR, FLAGS, FONT_DESC, FONT_FILE2, LAST_CHAR, MAC_EXPERT_ENCODING, MAC_ROMAN_ENCODING,
+    MISSING_WIDTH, STANDARD_ENCODING, WIDTHS, WIN_ANSI_ENCODING,
+};
 use kurbo::BezPath;
 use skrifa::attribute::Style;
 use skrifa::raw::TableProvider;
@@ -372,7 +375,7 @@ impl EmbeddedKind {
         let mut glyph = if glyph_names::get(lookup).is_some_and(|name| name.chars().nth(1).is_some()) {
             exact_name.or_else(|| exact_unicode.and_then(|c| self.map_unicode_in_cmap(c))).or_else(|| self.map_macintosh_cmap(lookup, exact_unicode))
         } else {
-            exact_unicode.and_then(|c| self.map_unicode_in_cmap(c)).or_else(|| self.map_macintosh_cmap(lookup, exact_unicode)).or_else(|| exact_name)
+            exact_unicode.and_then(|c| self.map_unicode_in_cmap(c)).or_else(|| self.map_macintosh_cmap(lookup, exact_unicode)).or(exact_name)
         };
 
         if glyph.is_none() {

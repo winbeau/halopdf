@@ -9,7 +9,10 @@ use halopdf_syntax::object::Dict;
 use halopdf_syntax::object::Name;
 use halopdf_syntax::object::Object;
 use halopdf_syntax::object::Stream;
-use halopdf_syntax::object::dict::keys::*;
+use halopdf_syntax::object::dict::keys::{
+    ALTERNATE, BLACK_POINT, CALCMYK, CALGRAY, CALRGB, CMYK, DEFAULT_CMYK, DEFAULT_GRAY, DEFAULT_RGB, DEVICE_CMYK, DEVICE_GRAY, DEVICE_N, DEVICE_RGB,
+    G, GAMMA, I, ICC_BASED, INDEXED, LAB, MATRIX, N, PATTERN, RANGE, RGB, SEPARATION, WHITE_POINT,
+};
 use halopdf_syntax::page::Resources;
 use moxcms::{ColorProfile, DataColorSpace, Layout, ProfileText, RenderingIntent, Transform8BitExecutor, TransformF32Executor, TransformOptions};
 use smallvec::{SmallVec, ToSmallVec, smallvec};
@@ -585,7 +588,7 @@ impl ToRgb for ColorSpace {
                 }
             }
             ColorSpaceType::DeviceGray => {
-                for (gray, output) in input.iter().zip(output.chunks_exact_mut(3)) {
+                for (gray, output) in input.iter().zip(output.as_chunks_mut::<3>().0) {
                     let gray = f32_to_u8(*gray);
                     output.copy_from_slice(&[gray, gray, gray]);
                 }
@@ -632,7 +635,7 @@ impl ToRgb for ColorSpace {
         match self.0.as_ref() {
             ColorSpaceType::DeviceCmyk => CMYK_TRANSFORM.convert_u8(input, output),
             ColorSpaceType::DeviceGray => {
-                for (input, output) in input.iter().zip(output.chunks_exact_mut(3)) {
+                for (input, output) in input.iter().zip(output.as_chunks_mut::<3>().0) {
                     output.copy_from_slice(&[*input, *input, *input]);
                 }
 
@@ -687,7 +690,7 @@ impl CalGray {
 
 impl ToRgb for CalGray {
     fn convert_f32(&self, input: &[f32], output: &mut [u8], _: bool) -> Option<()> {
-        for (input, output) in input.iter().copied().zip(output.chunks_exact_mut(3)) {
+        for (input, output) in input.iter().copied().zip(output.as_chunks_mut::<3>().0) {
             let g = self.gamma;
             let (_xw, yw, _zw) = {
                 let wp = self.white_point;
@@ -819,7 +822,7 @@ impl CalRgb {
 
 impl ToRgb for CalRgb {
     fn convert_f32(&self, input: &[f32], output: &mut [u8], _: bool) -> Option<()> {
-        for (input, output) in input.chunks_exact(3).zip(output.chunks_exact_mut(3)) {
+        for (input, output) in input.as_chunks::<3>().0.iter().zip(output.as_chunks_mut::<3>().0) {
             let input = [input[0].clamp(0.0, 1.0), input[1].clamp(0.0, 1.0), input[2].clamp(0.0, 1.0)];
 
             let [r, g, b] = input;
@@ -941,7 +944,7 @@ impl ToRgb for Lab {
     fn convert_f32(&self, input: &[f32], output: &mut [u8], manual_scale: bool) -> Option<()> {
         let white_point = self.usable_white_point();
 
-        for (input, output) in input.chunks_exact(3).zip(output.chunks_exact_mut(3)) {
+        for (input, output) in input.as_chunks::<3>().0.iter().zip(output.as_chunks_mut::<3>().0) {
             // L*a*b* is relative to the space's own /WhitePoint. Map it to XYZ
             // in that white's coordinates, Bradford-adapt to D65 and convert to
             // sRGB (ISO 32000-2 §8.6.5.4).
@@ -1084,7 +1087,7 @@ impl ToRgb for Indexed {
         // PdfCraft patch (80): an index past the entries the table holds is drawn black, in
         // whatever space the base is (see `Indexed::new`).
         if self.present <= usize::from(self.hival) {
-            for (input, rgb) in input.iter().copied().zip(output.chunks_exact_mut(3)) {
+            for (input, rgb) in input.iter().copied().zip(output.as_chunks_mut::<3>().0) {
                 let idx = (input.clamp(0.0, self.hival as f32) + 0.5) as usize;
                 if idx >= self.present {
                     rgb.fill(0);
@@ -1147,7 +1150,7 @@ impl ToRgb for Separation {
             // PdfCraft patch (66): §8.6.6.4: the tint applies to every colourant, and on an
             // additive device it is complemented first, so tint t is the gray 1 − t on each of
             // R, G and B whatever the alternate space and tint transform say.
-            for (tint, rgb) in input.iter().zip(output.chunks_exact_mut(3)) {
+            for (tint, rgb) in input.iter().zip(output.as_chunks_mut::<3>().0) {
                 // `clamp` keeps NaN, and `f32_to_u8`'s cast saturates it to 0.
                 let gray = f32_to_u8(1.0 - tint.clamp(0.0, 1.0));
                 rgb.copy_from_slice(&[gray, gray, gray]);
@@ -1318,7 +1321,7 @@ impl ICCProfile {
             };
         }
         transform.transform(encoded, xyz).ok()?;
-        for color in xyz.chunks_exact_mut(3) {
+        for color in xyz.as_chunks_mut::<3>().0 {
             let pcs = HUB.to_pcs(&[color[0], color[1], color[2]]);
             color.copy_from_slice(&pcs);
         }
@@ -1360,7 +1363,9 @@ impl ToRgb for ICCProfile {
         if self.is_lab() {
             // moxcms expects normalized values.
             let scaled = input
-                .chunks_exact(3)
+                .as_chunks::<3>()
+                .0
+                .iter()
                 .flat_map(|i| [i[0] * (1.0 / 100.0), (i[1] + 128.0) * (1.0 / 255.0), (i[2] + 128.0) * (1.0 / 255.0)])
                 .collect::<Vec<_>>();
             self.transform_f32().transform(&scaled, &mut temp).ok()?;
@@ -1634,7 +1639,7 @@ pub(crate) enum InkUse {
 /// bytes and `rgb` the same number of three-byte pixels; `None` when the lengths disagree or
 /// the transform fails.
 pub fn cmyk_to_srgb8(cmyk: &[u8], rgb: &mut [u8]) -> Option<()> {
-    if cmyk.len() % 4 != 0 || (cmyk.len() / 4).checked_mul(3)? != rgb.len() {
+    if !cmyk.len().is_multiple_of(4) || (cmyk.len() / 4).checked_mul(3)? != rgb.len() {
         return None;
     }
     CMYK_TRANSFORM.convert_u8(cmyk, rgb)
@@ -1687,11 +1692,11 @@ struct SimulationRepr {
 /// formulas.
 pub trait CmykConversion: Send + Sync {
     /// sRGB colors, gamma-encoded, three components in `0.0..=1.0` per color, to CMYK.
-    fn from_srgb(&self, rgb: &[f32], cmyk: &mut [f32]) -> Option<()>;
+    fn srgb_to_cmyk(&self, rgb: &[f32], cmyk: &mut [f32]) -> Option<()>;
 
     /// CIE XYZ colors relative to [`PCS_WHITE`] (the Y of white is 1), three components per
     /// color, to CMYK. The source's white has already been adapted to the PCS white.
-    fn from_pcs_xyz(&self, xyz: &[f32], cmyk: &mut [f32]) -> Option<()>;
+    fn pcs_xyz_to_cmyk(&self, xyz: &[f32], cmyk: &mut [f32]) -> Option<()>;
 
     /// CMYK bytes, four per pixel, to sRGB bytes, three per pixel, to show what the printing
     /// condition prints.
@@ -1713,7 +1718,7 @@ pub trait CmykConversion: Send + Sync {
 }
 
 /// The D50 white of the ICC profile connection space (ICC.1 §7.2.16), the white that
-/// [`CmykConversion::from_pcs_xyz`] takes its colors relative to.
+/// [`CmykConversion::pcs_xyz_to_cmyk`] takes its colors relative to.
 pub const PCS_WHITE: [f32; 3] = [0.9642, 1.0, 0.8249];
 
 impl Debug for CmykSimulation {
@@ -1779,7 +1784,7 @@ impl CmykSimulation {
     /// CMYK in this printing condition to sRGB, relative colorimetric, to show what it prints.
     /// As [`cmyk_to_srgb8`]; also `None` when the conversion can't show CMYK.
     pub fn cmyk_to_srgb8(&self, cmyk: &[u8], rgb: &mut [u8]) -> Option<()> {
-        if cmyk.len() % 4 != 0 || (cmyk.len() / 4).checked_mul(3)? != rgb.len() {
+        if !cmyk.len().is_multiple_of(4) || (cmyk.len() / 4).checked_mul(3)? != rgb.len() {
             return None;
         }
         self.conversion().to_srgb8(cmyk, rgb)
@@ -1816,15 +1821,15 @@ impl MoxcmsConversion {
 }
 
 impl CmykConversion for MoxcmsConversion {
-    fn from_srgb(&self, rgb: &[f32], cmyk: &mut [f32]) -> Option<()> {
+    fn srgb_to_cmyk(&self, rgb: &[f32], cmyk: &mut [f32]) -> Option<()> {
         self.from_srgb.transform(rgb, cmyk).ok()
     }
 
-    fn from_pcs_xyz(&self, xyz: &[f32], cmyk: &mut [f32]) -> Option<()> {
+    fn pcs_xyz_to_cmyk(&self, xyz: &[f32], cmyk: &mut [f32]) -> Option<()> {
         let mut rgb = [0.0_f32; SIMULATION_CHUNK * 3];
         let rgb = rgb.get_mut(..xyz.len())?;
-        for (out, xyz) in rgb.chunks_exact_mut(3).zip(xyz.chunks_exact(3)) {
-            out.copy_from_slice(&HUB.from_pcs(&[xyz[0], xyz[1], xyz[2]]));
+        for (out, xyz) in rgb.as_chunks_mut::<3>().0.iter_mut().zip(xyz.as_chunks::<3>().0) {
+            out.copy_from_slice(&HUB.pcs_to_rgb(&[xyz[0], xyz[1], xyz[2]]));
         }
         self.from_hub.transform(rgb, cmyk).ok()
     }
@@ -1924,7 +1929,7 @@ impl Hub {
 
     /// XYZ relative to [`PCS_WHITE`] as hub RGB, clipped to its gamut. The PCS white is scaled
     /// onto the hub's own D50 white, so that paper white lands on hub white exactly.
-    fn from_pcs(&self, xyz: &[f32; 3]) -> [f32; 3] {
+    fn pcs_to_rgb(&self, xyz: &[f32; 3]) -> [f32; 3] {
         let xyz = [0, 1, 2].map(|k| xyz[k] * self.white[k] / PCS_WHITE[k]);
         CalRgb::matrix_product(&self.from_xyz, &xyz).map(|v| unit(v).powf(1.0 / Self::GAMMA))
     }
@@ -1985,7 +1990,7 @@ impl ColorSpace {
                     for (out, v) in rgb.iter_mut().zip(input) {
                         *out = unit(*v);
                     }
-                    conversion.from_srgb(rgb, cmyk)?;
+                    conversion.srgb_to_cmyk(rgb, cmyk)?;
                 }
                 ColorSpaceType::CalRgb(_) | ColorSpaceType::CalGray(_) => {
                     let srgb = srgb.get_mut(..count * 3)?;
@@ -1993,17 +1998,17 @@ impl ColorSpace {
                     for (out, v) in rgb.iter_mut().zip(srgb.iter()) {
                         *out = u8_to_f32(*v);
                     }
-                    conversion.from_srgb(rgb, cmyk)?;
+                    conversion.srgb_to_cmyk(rgb, cmyk)?;
                 }
                 ColorSpaceType::Lab(lab) => {
-                    for (out, colour) in rgb.chunks_exact_mut(3).zip(input.chunks_exact(3)) {
+                    for (out, colour) in rgb.as_chunks_mut::<3>().0.iter_mut().zip(input.as_chunks::<3>().0) {
                         out.copy_from_slice(&lab.to_pcs(colour, manual_scale));
                     }
-                    conversion.from_pcs_xyz(rgb, cmyk)?;
+                    conversion.pcs_xyz_to_cmyk(rgb, cmyk)?;
                 }
                 ColorSpaceType::ICCBased(icc) if self.simulated_by(simulation) => {
                     icc.to_pcs(input, manual_scale, rgb)?;
-                    conversion.from_pcs_xyz(rgb, cmyk)?;
+                    conversion.pcs_xyz_to_cmyk(rgb, cmyk)?;
                 }
                 _ => return None,
             }
@@ -2243,7 +2248,7 @@ impl PlateSpace {
             let count = (input.len() / n).min(rgb.len() / 3);
             let cmyk = cmyk.get_mut(..count * 4)?;
             self.inner.simulate_cmyk(simulation, input.get(..count * n)?, manual_scale, cmyk)?;
-            for (px, colour) in rgb.chunks_exact_mut(3).zip(cmyk.chunks_exact(4)) {
+            for (px, colour) in rgb.as_chunks_mut::<3>().0.iter_mut().zip(cmyk.as_chunks::<4>().0) {
                 px.fill(f32_to_u8(1.0 - unit(colour.get(k).copied().unwrap_or(0.0))));
             }
         }
@@ -2269,7 +2274,7 @@ impl PlateSpace {
             output.fill(255);
             return;
         };
-        for rgb in output.chunks_exact_mut(3) {
+        for rgb in output.as_chunks_mut::<3>().0 {
             let cmyk = rgb_to_cmyk([u8_to_f32(rgb[0]), u8_to_f32(rgb[1]), u8_to_f32(rgb[2])]);
             let film = f32_to_u8(1.0 - cmyk.get(k).copied().unwrap_or(0.0));
             rgb.copy_from_slice(&[film; 3]);
@@ -2290,13 +2295,13 @@ impl ToRgb for PlateSpace {
         if let Some(films) = self.palette_films(input.len()) {
             // As `ink_tint` reads an Indexed sample: the index, clamped and rounded.
             let hival = films.len().saturating_sub(1) as f32;
-            for (index, rgb) in input.iter().zip(output.chunks_exact_mut(3)) {
+            for (index, rgb) in input.iter().zip(output.as_chunks_mut::<3>().0) {
                 let index = (clamp_component(*index, 0.0, hival) + 0.5) as usize;
                 rgb.fill(films.get(index).copied().unwrap_or(255));
             }
             return Some(());
         }
-        for (sample, rgb) in input.chunks_exact(self.samples()).zip(output.chunks_exact_mut(3)) {
+        for (sample, rgb) in input.chunks_exact(self.samples()).zip(output.as_chunks_mut::<3>().0) {
             rgb.fill(self.film(sample, manual_scale));
         }
         Some(())
@@ -2331,7 +2336,7 @@ impl ToRgb for PlateSpace {
             return Some(());
         }
         let mut sample: ColorComponents = SmallVec::new();
-        for (bytes, rgb) in input.chunks_exact(self.samples()).zip(output.chunks_exact_mut(3)) {
+        for (bytes, rgb) in input.chunks_exact(self.samples()).zip(output.as_chunks_mut::<3>().0) {
             sample.clear();
             sample.extend(bytes.iter().copied().map(u8_to_f32));
             rgb.fill(self.film(&sample, false));
@@ -2643,13 +2648,13 @@ impl ColorSpace {
                 if self.separates_through_srgb() {
                     let mut rgb = vec![0_u8; colors.len() / n * 3];
                     if self.convert_f32(colors, &mut rgb, manual_scale).is_some() {
-                        for (cmyk, rgb) in out[start..].chunks_exact_mut(4).zip(rgb.chunks_exact(3)) {
+                        for (cmyk, rgb) in out[start..].as_chunks_mut::<4>().0.iter_mut().zip(rgb.as_chunks::<3>().0) {
                             cmyk.copy_from_slice(&rgb_to_cmyk([rgb[0], rgb[1], rgb[2]].map(u8_to_f32)));
                         }
                         return;
                     }
                 }
-                for (cmyk, colour) in out[start..].chunks_exact_mut(4).zip(colors.chunks_exact(n)) {
+                for (cmyk, colour) in out[start..].as_chunks_mut::<4>().0.iter_mut().zip(colors.chunks_exact(n)) {
                     if let Some(c) = self.process_cmyk(colour, None, manual_scale) {
                         cmyk.copy_from_slice(&c);
                     }
