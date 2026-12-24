@@ -27,6 +27,9 @@ const MOST_CHANGES: usize = 4096;
 /// ahead of the first edit, on a thread of its own.
 #[cfg(not(target_arch = "wasm32"))]
 const MANY_OBJECTS: usize = 5000;
+/// How long that waits, for the pages to be drawn first.
+#[cfg(not(target_arch = "wasm32"))]
+const PAUSE: std::time::Duration = std::time::Duration::from_secs(1);
 /// Larger display copies aren't kept: one is a whole file in memory beside the working file.
 const LARGEST: usize = 256 << 20;
 
@@ -106,10 +109,13 @@ impl DisplayBase {
         let base = Arc::new(Base { doc: doc.clone(), form: form.clone(), shown, own, index: OnceLock::new() });
         #[cfg(not(target_arch = "wasm32"))]
         if base.shown.is_some() && doc.object_numbers().len() > MANY_OBJECTS {
-            let ahead = base.clone();
-            // Without the thread the first edit waits for the index.
+            let ahead = Arc::downgrade(&base);
+            // Without the thread the first edit waits for the index, as one made within the pause does.
             let _ = std::thread::Builder::new().name("halopdf-looks".into()).spawn(move || {
-                let _ = crate::guard(|| ahead.index.get_or_init(|| Index::of(&ahead)).is_some());
+                std::thread::sleep(PAUSE);
+                if let Some(base) = ahead.upgrade() {
+                    let _ = crate::guard(|| base.index.get_or_init(|| Index::of(&base)).is_some());
+                }
             });
         }
         Self(Some(base))

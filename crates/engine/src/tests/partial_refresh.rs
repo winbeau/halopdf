@@ -315,3 +315,37 @@ fn a_changed_object_is_drawn_again_wherever_it_goes_into_a_look() {
     }
     assert!(updated > 4 * in_full, "{updated} updated, {in_full} drawn in full");
 }
+
+/// The links and attachments after a deleted comment move up in their page's list, and the inspection goes on naming
+/// them; Undo puts them back. It named the places from before the deletion, so that saving an attachment took what had
+/// moved there, or nothing.
+#[test]
+fn what_follows_a_deleted_comment_is_still_found() {
+    let mut s = Session::new();
+    let id = s.open("a.pdf", None, Arc::new(document()), None).unwrap();
+    let places = |s: &Session| {
+        let doc = s.get(id).unwrap();
+        let cos = &doc.editor.as_ref().unwrap().cos;
+        let pages = halopdf_annot::page_refs(cos).unwrap();
+        let subtype = |page: usize, index: usize| {
+            let list = cos.get(pages[page]).as_dict().and_then(|d| d.get(b"Annots").map(|a| cos.resolve(a))).unwrap();
+            let annotation = cos.resolve(&list.as_array().unwrap()[index]);
+            String::from_utf8_lossy(annotation.as_dict().unwrap().name(b"Subtype").unwrap()).into_owned()
+        };
+        assert!(doc.info.links.iter().all(|link| subtype(link.page, link.index) == "Link"));
+        let attached = doc.info.attachments.iter().map(|a| match a.source {
+            halopdf_render::AttachmentSource::Annotation { page, index } => (page, index),
+            _ => panic!("every file hangs on a comment"),
+        });
+        let attached: Vec<(usize, usize)> = attached.collect();
+        assert!(attached.iter().all(|(page, index)| subtype(*page, *index) == "FileAttachment"));
+        attached
+    };
+    let first = places(&s);
+    assert_eq!(first.len(), 6);
+    s.apply(id, Edit::DeleteAnnotation { page: 0, index: 2 }).unwrap();
+    let second = places(&s);
+    assert_eq!((second[0], &second[1..]), ((0, first[0].1 - 1), &first[1..]));
+    s.undo(id).unwrap();
+    assert_eq!(places(&s), first);
+}
