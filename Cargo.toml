@@ -177,6 +177,27 @@ debug = false
 opt-level = 2
 debug = false
 
+# So are the crates that decode and encode pictures, convert colours and check signatures.
+[profile.dev.package.halopdf-jpeg]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-image-codecs]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-stream-codecs]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-cms]
+opt-level = 2
+debug = false
+
+[profile.dev.package.halopdf-pkcs7]
+opt-level = 2
+debug = false
+
 [profile.dev.package.halopdf-ui-egui]
 incremental = true
 

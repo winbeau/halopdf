@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "13349de6b9d4d789c95fa5f5e6469a692e93aa17635cf1583a982d3102ed3964"
+sha256 = "5c24c877dd7eab7bff9c9122d26c2538021d677cf8392141923f359cf57abb78"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -38,6 +38,38 @@ licences = ["MIT"]
 destination = "licenses/craft-libs/LICENSE-MIT"
 sha256 = "2f42c0cafc8ad394d91373fe1f342aee5453850b151a51405c68cae9ada86d26"
 origin = "https://github.com/storytold/craft-libs/blob/main/LICENSE-MIT"
+
+[[document]]
+source = "licenses/craft-libs/LICENSE-CC0"
+licences = ["CC0-1.0"]
+destination = "licenses/craft-libs/LICENSE-CC0"
+sha256 = "469d87b5fa48f8aaf69e25f4fcac3a309c97dbb7d561b917638abdb640e004d9"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/LICENSE-MIT"
+licences = ["MIT"]
+destination = "licenses/jpeg-encoder-0.6.1/LICENSE-MIT"
+sha256 = "4d022727ea392ebba2fe5e9a5f78c610a0eae506b491f3db29c78b6d430d6503"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#LICENSE-MIT"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/LICENSE-APACHE"
+licences = ["Apache-2.0"]
+destination = "licenses/jpeg-encoder-0.6.1/LICENSE-APACHE"
+sha256 = "85a884980abd6032fc6b5439ba918ab16db9ac9051b5cf18db9c27c587df07c0"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#LICENSE-APACHE"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/IJG-NOTICE.txt"
+destination = "licenses/jpeg-encoder-0.6.1/IJG-NOTICE.txt"
+sha256 = "432424ca69caaa82565c0491c11cdab311a2e7d39180970b8ba22017996bf678"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/fdct.rs"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
+destination = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
+sha256 = "ee36eeaa9df1f7f09c7046f428ce4a848fcf518394e63d3e2125ec261949e8ba"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/avx2/fdct.rs"
 
 [[document]]
 source = "licenses/pptx-precise-mac/LICENSE"

@@ -47,6 +47,15 @@ list (author, source, license) is in ATTRIBUTION.md.
   The preset shape tables in crates/drawingml are by Nikita Rakitin (storytold/deckcraft pull request #650), from the
   formulas of ECMA-376; the equations in crates/math/tests/corpus were collected by shuff57 (equaSHion, craft-libs pull
   request #29). Both under the same terms.
+- The crates of craft-libs that save files and read and write pictures, colour profiles, stream filters and signatures,
+  under the same terms: taken into crates/atomic, docpath, jpeg, tiff, metadata, image-codecs, stream-codecs, cms and
+  pkcs7. Before craft-libs, atomic, image-codecs and cms were part of PhotoCraft, as was the JPEG decoder, which is by
+  Michael Higgins (Higgs32584); tiff and metadata were part of LightCraft, and pkcs7 of PdfCraft.
+  crates/image-codecs writes JPEG with jpeg-encoder 0.6.1 (via crates.io), (MIT OR Apache-2.0) AND IJG: this software is
+  based in part on the work of the Independent JPEG Group. See crates/image-codecs/NOTICE and licenses/jpeg-encoder-0.6.1.
+  crates/cms/profiles holds two CMYK profiles made by that crate, CC0-1.0. craft-coated-fogra39.icc is fitted to the
+  FOGRA39 characterisation data of Fogra (Fogra Forschungsinstitut für Medientechnologien e.V.), www.fogra.org; the name
+  identifies the reference data and implies no certification, approval or endorsement by Fogra.
 - egui default fonts (epaint_default_fonts, via eframe) — Ubuntu Light (Ubuntu Font Licence 1.0),
   Hack (MIT / Bitstream Vera licence), Noto Emoji (SIL OFL 1.1), emoji-icon-font (MIT).
 - Colour profile in crates/interpret/assets — CGATS001Compat-v2-micro.icc (CC0-1.0, Clinton Ingram).
