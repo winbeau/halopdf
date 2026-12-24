@@ -1,5 +1,4 @@
-//! The Ui-free rules of a marquee drag: [`MarqueeGesture`], the options bar's [`Constraint`], and the
-//! pixel rectangles a marquee selects.
+//! The options bar's marquee [`Constraint`].
 
 use kurbo::Point;
 

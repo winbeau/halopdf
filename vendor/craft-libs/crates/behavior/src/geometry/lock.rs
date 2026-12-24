@@ -1,5 +1,5 @@
-//! Direction locking for ⇧ drags: [`Directions`], [`lock_direction`], [`round_to_direction`], [`turn_to_45`],
-//! [`polygon_step`] and [`axis_or_diagonal`].
+//! Direction locking for ⇧ drags: [`Directions`], [`lock_direction`], [`round_to_direction`], [`turn_to_45`] and
+//! [`axis_or_diagonal`].
 
 use kurbo::{Point, Vec2};
 

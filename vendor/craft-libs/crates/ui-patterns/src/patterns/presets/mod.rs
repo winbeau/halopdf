@@ -1,5 +1,4 @@
-//! Preset patterns on collections and overlays: `PresetBrowser`, `PresetPicker`, `PresetFooter`, `NamedPresetRow` and
-//! `PresetManager`.
+//! Preset patterns on collections and overlays: `PresetBrowser`, `PresetPicker`, and `PresetFooter`.
 
 mod words;
 

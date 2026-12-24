@@ -11,13 +11,10 @@ supplies its command catalog, its file-format readers and its UI.
   the command catalog (ids, labels, menu paths, defaults), the readers for other applications'
   files, file dialogs and running the commands.
 - Never crashes: no panics, no `unsafe`. Loading settings never fails; what cannot be used is
-  kept or reported (`Keymap::problems`, the import report).
-- Hostile input is capped: commands, bindings per command, text lengths, import entries, keys,
-  path segments and fuzzy suggestions (the `MAX_*` constants). What is cut is counted.
-- Reserved chords are opt-in. A keymap reserves no chord unless the app passes a list to
-  `Keymap::with_reserved`, e.g. `reserved::system(platform)` for the operating system's window
-  switching and closing chords. A reserved chord cannot be assigned or bound.
-- Dependencies: `serde`, `serde_json` and `roxmltree`; `craft-i18n` and `craft-host`; `egui` with the
+  kept or reported (`Keymap::problems`).
+- Hostile input is capped: commands, bindings per command, text lengths and
+  keys (the `MAX_*` constants). What is cut is counted.
+- Dependencies: `serde` and `serde_json`; `craft-i18n` and `craft-host`; `egui` with the
   `egui` feature.
 
 ## A catalog and dispatch
@@ -76,8 +73,6 @@ macOS it folds into `cmd` (`Chord::effective`).
   double press.
 - `Chord::parse` also reads common aliases (`⇧⌘Z`, `opt+left`, `Ctrl+Cmd+M`).
 - `Chord::display(Platform)` gives `⇧⌘Z` on macOS and `Ctrl+Shift+Z` elsewhere.
-- `chord::foreign::read_foreign` reads key text written by other applications (Windows or Mac
-  modifier names, numeric keypad keys).
 
 ## Keyboard layouts
 
@@ -214,9 +209,6 @@ store.update(|p| p.shortcut_sets = sets.clone());
   overrides that are neither a list nor a map, sets past `MAX_SETS`, and a `version` newer than
   this crate writes. The app shows them before the next save writes the sets without them.
   Stored `Profiles` carry `version = 1`; a file without it reads as version 1.
-- `import_plan(&plan, &keymap, name)` applies an import plan (see Importing a shortcut set) to a
-  copy of the keymap and keeps the result as a new set, so another application's set becomes one
-  the user can switch to and away from.
 
 ```rust
 use craft_keymap::{Overrides, Profiles};

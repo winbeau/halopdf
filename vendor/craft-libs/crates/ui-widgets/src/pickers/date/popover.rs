@@ -1,4 +1,4 @@
-//! `CalendarPopover`: the calendar of a `DatePicker` hung from any rect, and the calendar body the two share.
+//! `CalendarPopover`: a calendar hung from any rect.
 
 use super::super::words::PickerWords;
 use super::{Calendar, CalendarView, DatePrecision, PickedDate, offered};
@@ -125,7 +125,7 @@ pub(super) fn calendar_body(ui: &mut Ui, body: &mut BodyCx<'_>, at: CalendarAt<'
     Chosen { pick }
 }
 
-/// A calendar hung from any rect, with `DatePicker`'s calendar body: the precision switch, the page, Today and
+/// A calendar hung from any rect: the precision switch, the page, Today and
 /// Clear. A pick writes the value and closes the popover with `CloseReason::Activated`; a value set from outside
 /// while it is open moves the page to it. It has no text field, so the day under the pointer is not previewed.
 ///

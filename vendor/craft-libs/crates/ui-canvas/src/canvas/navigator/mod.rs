@@ -1,13 +1,12 @@
 //! The Navigator panel (Photoshop's Window, Navigator): the pure geometry of the preview and its proxy rectangle, the
-//! zoom row, Panel Options as data, and the panel menu as commands.
+//! zoom row and Panel Options as data.
 //!
 //! | Part | Names |
 //! |---|---|
 //! | Geometry, for tests and for apps with their own preview | [`preview_rect`], [`proxy_quad`], [`zoom_to_document_rect`], [`view_center_for`] |
 //! | The preview box | [`Navigator`], [`NavigatorPreview`], [`NavigatorOutput`], [`NavigatorStyle`] |
 //! | The zoom row | [`NavigatorZoomRow`], [`NavigatorZoomRowOutput`] |
-//! | Panel Options | [`NavigatorOptions`], [`ProxyColor`]; the dialog is `patterns::form_dialogs::NavigatorOptionsDialog` |
-//! | The panel menu | [`NavigatorCommands`] |
+//! | Panel Options | [`NavigatorOptions`], [`ProxyColor`] |
 
 pub(crate) mod preview;
 mod proxy;

@@ -157,15 +157,14 @@ enum MenuRow {
 /// - Give it to the canvas ([`Canvas::with_rulers`](super::Canvas::with_rulers)), which shows it along the top and
 ///   left of its rect and lays its view out inside the strips. The units come from the canvas
 ///   ([`Canvas::rulers`](super::Canvas::rulers)); the rulers hold the zero point's edit.
-/// - A drag on the top ruler reports a horizontal guide in [`RulersOutput::guide`] and to the canvas's body
-///   ([`ruler_guide`](super::ruler_guide)), one on the left ruler a vertical guide; Alt turns it, Shift snaps it to the ticks, and a release over a ruler or off the document reports no
+/// - A drag on the top ruler reports a horizontal guide in [`RulersOutput::guide`] and to the canvas's body, one on the left ruler a vertical guide; Alt turns it, Shift snaps it to the ticks, and a release over a ruler or off the document reports no
 ///   position, which removes the guide.
 /// - A drag out of the corner moves the zero point: cross hairs show where it lands, Shift snaps to the ticks
 ///   (otherwise the canvas's [`Snap`]), dropped back on the corner it stays, Esc cancels. A double click
 ///   on the corner and the menu's Reset Zero Point put the zero point back at the document's origin, one edit through the zero bind. The arrow keys move the focused corner. [`origin_locked`](Rulers::origin_locked)
 ///   turns the drag and the reset off.
 /// - A secondary click on a strip or the corner, or the Menu key or Shift+F10 on the focused corner, opens the units
-///   menu when [`units`](Rulers::units) lists units, and reports [`RulersOutput::context`] either way. The menu's rows are also the [`RulerCommands`].
+///   menu when [`units`](Rulers::units) lists units, and reports [`RulersOutput::context`] either way.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(canvas_control, content_painter, overlay)]
 pub struct Rulers<'a> {

@@ -1,4 +1,4 @@
-//! `List` and its rows: `ListRow`, `FindingsList`, `EventList` and `UndoList`.
+//! `List` and its rows: `ListRow` and `FindingsList`.
 
 pub(crate) mod findings;
 mod predicate;

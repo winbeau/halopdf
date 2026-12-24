@@ -1,4 +1,4 @@
-//! Stories of `DatePicker` and `Calendar`.
+//! Stories of `Calendar`.
 
 use super::{Calendar, CalendarPopover, CalendarView, DatePrecision, PickedDate};
 use crate::buttons::Button;

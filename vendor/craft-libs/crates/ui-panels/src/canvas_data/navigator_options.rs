@@ -1,5 +1,4 @@
-//! Panel Options as data: `NavigatorOptions` and `ProxyColor`. The dialog that edits them is
-//! `patterns::form_dialogs::NavigatorOptionsDialog`.
+//! Panel Options as data: `NavigatorOptions` and `ProxyColor`.
 
 use craft_theme::Srgba;
 use egui::Color32;

@@ -22,7 +22,7 @@ pub(crate) mod canvas_shell;
 mod reveal;
 mod screen_mode;
 
-pub use app_shell::{AppShell, ShellRegion};
+pub use app_shell::{AppShell, AppShellOutput, ShellRegion};
 pub use canvas_shell::slots;
 pub use screen_mode::{ScreenMode, ScreenModeSet};
 pub use words::ShellWords;

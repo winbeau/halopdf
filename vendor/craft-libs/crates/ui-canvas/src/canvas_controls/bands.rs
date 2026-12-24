@@ -1,4 +1,4 @@
-//! `range_bands` and `rect_around`: the outline and fill of a range selection (GridCraft). Pure screen geometry.
+//! `range_bands`: the outline and fill of a range selection (GridCraft). Pure screen geometry.
 
 use egui::{Rect, pos2};
 

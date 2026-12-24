@@ -333,14 +333,13 @@ impl Outcome for AppShellOutput {
 ///   open or `edge_reveal` is off. Revealed slots cover the body and leave its rect as it is. A screen-mode change ends
 ///   a reveal. The shell takes its own window's Tab toggles from the frame state in the pass that records them: in
 ///   normal mode Tab hides every slot and panel and shows them again.
-/// - **Canvas preset.** [`title_bar_if`](Self::title_bar_if), [`options_bar`](Self::options_bar),
-///   and [`status`](Self::status) add the slots of a document editor under the keys of [`slots`](super::slots),
+/// - **Canvas preset.** [`options_bar`](Self::options_bar) and [`status`](Self::status) add the slots of a document editor under the keys of [`slots`](super::slots),
 ///   named by `ShellWords`; the toolbar is a panel of the dock, not a slot; each takes the host's `visible` flag, passed every frame.
 /// - **Shell data.** Slots and the body read the skeleton with `BodyCx::shell()`.
 /// - **App state.** `S` is the state the slots and the body edit; [`show`](Self::show) hands each of them `&mut S` in
 ///   turn, so a title bar, a rail and a body that edit one document share it without interior mutability. An app with
 ///   no shared state uses `S = ()`.
-/// - **Dialogs.** The window owns one dialog host, shared by every body in it (`ShellDialogsCx::dialogs`). The shell runs it
+/// - **Dialogs.** The window owns one dialog host, shared by every body in it. The shell runs it
 ///   after the body in each pass, so dialogs show over the window.
 /// - **Embedded.** [`embedded`](Self::embedded) shows a shell inside a region of another window. Its screen modes
 ///   hide and reveal its slots in that region and never ask the OS window for anything. With

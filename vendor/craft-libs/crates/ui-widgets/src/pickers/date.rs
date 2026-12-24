@@ -1,9 +1,4 @@
-//! `DatePicker`: a text field that reads and writes a [`PickedDate`], with a calendar button that opens a popover of
-//! days, months or years (10.4, 15.4, 15.5).
-//!
-//! The text part commits on Enter or focus loss at the precisions the picker offers. Alt+Down or a click on the
-//! button opens the calendar; the day under the pointer is proposed while it is open and a pick commits it. Escape
-//! or a press outside closes it and restores the value.
+//! A [`PickedDate`] and the calendar that picks one: days, months or years (10.4, 15.4, 15.5).
 
 pub(crate) mod calendar;
 pub(crate) mod popover;

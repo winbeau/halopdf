@@ -4,9 +4,7 @@
 //! fallback order for every app, so a label or file name in any shipped script draws in every app:
 //!
 //! 1. the app's own faces for the family (UI face, semibold, mono), or egui's default faces for a
-//!    family the app has none for; with [`InterfaceFont::System`]
-//!    ([`UiFonts::interface_font`]), the OS's interface face goes ahead of them in the proportional
-//!    family, and in the [`SEMIBOLD`] family if the app has one;
+//!    family the app has none for;
 //! 2. craft-fonts faces for the UI language;
 //! 3. craft-fonts faces for every other script the app ships, so a Japanese interface still draws
 //!    Arabic file names;
@@ -31,11 +29,7 @@
 //! Apps keep their font files: their `build.rs` embeds craft-fonts' faces with `craft-fonts-build`
 //! as [`EmbeddedFace`]s or, for a web build, copies them beside the wasm and lists them as
 //! [`ServedFace`]s, which the stack orders the same way and fetches when they are needed (see
-//! [`UiFonts::served_faces`]). For the interface they take `Embed::subset_to(catalogs)`, which
-//! embeds or serves the CJK faces as craft-fonts' interface faces (`Noto Sans TC UI`, BIZ
-//! UDPGothic Regular), cut at build time to the characters the translation catalogs use. A
-//! character a cut face lacks, such as one in a file name, comes from the next face that has it:
-//! another region's interface face, then the installed system fonts. [`UiFonts::stack`] returns a
+//! [`UiFonts::served_faces`]). [`UiFonts::stack`] returns a
 //! [`Stack`] the app can still edit (add, replace and reorder faces) before [`Stack::install`].
 
 mod chain;

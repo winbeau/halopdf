@@ -1,5 +1,4 @@
-//! `LinkedFields`: number fields joined by a link toggle that keeps their values in proportion (width and height) or
-//! equal (four sides).
+//! The link toggle between number fields that keep their values in proportion (width and height) or equal (four sides).
 
 use crate::buttons::ToggleButton;
 use crate::contract::Bind;
@@ -17,9 +16,7 @@ pub enum LinkMode {
     Equal,
 }
 
-/// The chain toggle as a `ToggleButton` face: an unlinked chain while off, a linked chain while on, named by `label`
-/// (`LinkMode::label`). `LinkedFields` shows it between its fields; a transform bar or form that keeps its own fields
-/// shows the same toggle beside them and applies `follow_ratio` or `follow_equal` to its edits.
+/// The chain toggle as a `ToggleButton` face: an unlinked chain while off, a linked chain while on, named by `label`.
 pub fn link_toggle<'a>(label: impl Into<Label>, linked: Bind<'a, bool>) -> ToggleButton<'a> {
     ToggleButton::new(label, linked).icon(IconId::new("unlink")).on_icon(IconId::new("link")).icon_only()
 }

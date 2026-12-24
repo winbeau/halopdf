@@ -246,7 +246,7 @@ impl Outcome for RasterDisplayOutput {
 /// - **Picture.** [`new`](Self::new) draws a [`RasterSource`]'s pixels from textures the display keeps;
 ///   [`painted`](Self::painted) calls the app's paint once per pass, in the display's place between the checkerboard
 ///   and the edge, with the view on screen. Both pictures get the same checkerboard and edge; the shadow is the
-///   [`Pasteboard`](super::Pasteboard)'s and the pixel grid the `PixelGrid` control's, shown around and over either.
+///   [`Pasteboard`](super::Pasteboard)'s, shown around either.
 /// - **Reading.** The display asks the source for pixels only when it has none for the source's `revision`. A
 ///   changed revision re-reads what [`RasterSource::damage`] reports since the revision the display shows (snapped
 ///   outward to whole texels), or everything where the source cannot tell.

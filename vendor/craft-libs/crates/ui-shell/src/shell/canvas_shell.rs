@@ -1,5 +1,4 @@
-//! The canvas preset's slot keys and `CanvasPanel`, which lays out the canvas panel in the body of a document editor's
-//! shell. The editor's slots are the canvas setters of `AppShell` (`title_bar_if`, `options_bar`, `status`).
+//! The canvas preset's slot keys of a document editor's shell. The editor's slots are the canvas setters of `AppShell` (`options_bar`, `status`).
 //!
 //! ```text
 //! +-----------------------------------------+

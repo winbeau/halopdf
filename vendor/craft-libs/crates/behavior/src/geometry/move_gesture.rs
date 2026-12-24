@@ -1,12 +1,10 @@
-//! A move by drag: direction lock, stroke lock and snapping along a ray.
+//! A move by drag: direction lock and snapping along a ray.
 //!
 //! - [`MoveGesture`]: the Move tool's rules as a value the tool owns. ⇧ locks the offset from the
 //!   press to 4 or 8 directions ([`lock_direction`]) and ⌥ held at the press copies once the
 //!   pointer has travelled [`ConstrainStyle::copy_reach`]. The gesture reports values; the tool
 //!   owns the gesture id, the label, the value before and the cancel, so the duplicate and the
 //!   move are one undo step from the tool's mark at the press.
-//! - [`StrokeLock`]: ⇧ during a painting stroke keeps it on a 0°, 45° or 90° line from the
-//!   stroke's last point.
 //!
 //! There is no library Move tool: picking what moves and changing the document are the app's.
 //! A tool passes `ToolContext::slop` for both distances of the [`ConstrainStyle`]: a stroke

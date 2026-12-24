@@ -1,4 +1,4 @@
-//! The layout services: `LabelColumn`, `ColumnGroup`, the `Grid` cursor, `measure_slot` and `arrange`.
+//! The layout services: `LabelColumn`, `ColumnGroup`, the `Grid` cursor and `arrange`.
 
 pub(crate) mod arrange;
 pub(crate) mod body;

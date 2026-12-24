@@ -1,4 +1,4 @@
-//! `ListRow`: one row of a list, the item component of `List`, `FindingsList` and `EventLog`.
+//! `ListRow`: one row of a list, the item component of `List` and `FindingsList`.
 //!
 //! In reading order a row has its toggle cells (in the columns the collection lays out), an indent and a
 //! disclosure column for a tree, a clipping mark, an icon or thumbnails, the label with an optional detail line and

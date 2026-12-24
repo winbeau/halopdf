@@ -1,4 +1,4 @@
-//! Dropdown pickers: `Select`, `ComboBox`, `TreePicker`, `Autocomplete`, `DatePicker` and `IconPicker`.
+//! Dropdown pickers: `Select`, `ComboBox`, `Autocomplete` and `CalendarPopover`.
 
 pub(crate) mod combo_box;
 pub(crate) mod date;

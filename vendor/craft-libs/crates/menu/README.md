@@ -86,17 +86,10 @@ substitutes `{app}`.
 
 ## Keymap
 
-`apply_keymap(&mut bar, &keymap)` gives each item the shortcut its command has in the app's
-`craft_keymap::Keymap`, the user's overrides included: `Keymap::shown_chord`, the first
-single-press binding that runs the command, one in its home scope first, so a chord another
-command wins is not shown. A command the keymap knows with no such binding loses its shortcut; an item whose command the keymap doesn't know keeps its own. Items of toggle commands
-(`CommandDef::toggle`) become check items, keeping their checked state; radio items stay radio
-items.
-
 Each frame, `apply_state(&mut bar, |command| ItemState { enabled, checked })` sets enabled and
 checked from the app's state. `checked: Some(..)` makes a plain item a check item and selects or
 clears a radio item; `None` leaves the kind as it is. The built-in items and the open documents
-are left alone. Both run on the app's bar, before the layout. The bar is held in a `Tracked<MenuBar>`; both write it only when an item changes, so
+are left alone. It runs on the app's bar, before the layout. The bar is held in a `Tracked<MenuBar>`, written only when an item changes, so
 its revision (the key of the in-window bar's kept labels and of `sync_with`) moves only then.
 
 ## Keyboard Shortcuts dialog
@@ -275,8 +268,8 @@ workspaces, plugins) changes `structure_key`; relabelling one doesn't. An item t
 item once stays one, unchecked, when the app's state stops giving it a checked state, so that
 doesn't rebuild the menus.
 
-The key is a `MemoProps` value: the menu model held in a `Tracked<MenuBar>` (`apply_state` and
-`apply_keymap` write it only when an item changes, so its revision moves only then) and whatever
+The key is a `MemoProps` value: the menu model held in a `Tracked<MenuBar>` (`apply_state`
+writes it only when an item changes, so its revision moves only then) and whatever
 else the layout reads, each as a checked input, so a change that comes without input (a load
 finishing on a worker) reaches the menus the frame it lands.
 

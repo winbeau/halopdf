@@ -1,4 +1,4 @@
-//! `Slider`, `RangeSlider`, `AngleDial`, `PointPicker` and `ThumbRow`, built on `ValueDrag`.
+//! `Slider`, `AngleDial` and `PointPicker`, built on `ValueDrag`.
 
 pub(crate) mod angle_dial;
 pub(crate) mod point_picker;

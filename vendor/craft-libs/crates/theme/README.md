@@ -45,11 +45,8 @@ a failing pin is kept and reported, with every component pair it makes fail; in 
 |---|---|
 | `format` | the `craft-design-theme` v1 file: `parse`, `write`, `to_file`; every error with its path |
 | `builtins()` | twelve `craft.*` themes, embedded from `themes/*.json` |
-| `selection` | `Selection`, `SuiteChoice`, `AppChoice` (an app's own theme, mode and size over the suite's), `AppDefaults` (with the app's `AppSizes`), `resolve_selection`: what the user picked, filled in and resolved against what the OS reports |
-| `ThemeId`, `AppId`, `APP_DEFAULT`, `SUITE_DEFAULT` | ids `[a-z0-9][a-z0-9._-]{1,63}`; `craft.` is reserved for built-ins |
-
-The `craft-theme check <file>... [--json]` binary parses and validates theme files and prints
-contrast warnings for every appearance. It exits 1 if any file has an error.
+| `selection` | `Selection`: what the user picked |
+| `ThemeId`, `AppId`, `SUITE_DEFAULT` | ids `[a-z0-9][a-z0-9._-]{1,63}`; `craft.` is reserved for built-ins |
 
 The selection types and the enums they hold implement `Serialize`/`Deserialize`:
 colours as `"#rrggbb[aa]"`, ids as strings, enums in snake_case.

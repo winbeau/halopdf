@@ -1,4 +1,4 @@
-//! Built-in words of `FindingsList`, `EventList` and `UndoList`.
+//! Built-in words of `FindingsList`.
 
 craft_ui::words! {
     /// The words of the findings summary.

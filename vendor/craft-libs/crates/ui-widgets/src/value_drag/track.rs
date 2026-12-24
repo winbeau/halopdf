@@ -1,4 +1,4 @@
-//! What `Slider`, `RangeSlider` and `ThumbRow` share: the scale that spreads a range over a track, the groove and fill,
+//! The track of `Slider`: the scale that spreads a range over a track, the groove and fill,
 //! marks, and the press resolver that says which thumb a press moves and how.
 
 use crate::contract::{PaintUi, Show};

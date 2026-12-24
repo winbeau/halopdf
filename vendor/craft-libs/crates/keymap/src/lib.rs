@@ -3,13 +3,10 @@
 //! Keyboard bindings for the Craft suite.
 //!
 //! [`chord`] holds the key and modifier types, the canonical text form that settings and control
-//! protocols store, display text per platform, and a reader for other applications' key text.
+//! protocols store, and display text per platform.
 //! [`command`] names what a binding runs, [`scope`] where it works, and [`keymap`] holds an app's
 //! catalog with default bindings, the user's [`Overrides`], dispatch ([`Keymap::lookup`]),
-//! editing and conflicts. [`profiles`] keeps named sets of overrides; [`reserved`] lists the
-//! chords each operating system takes, and a keymap reserves no chord unless the app opts in with
-//! [`Keymap::with_reserved`], e.g. `with_reserved(reserved::system(platform))`. [`import`] brings
-//! in other applications' shortcut sets. [`layout`] decides which chord a key press means on the
+//! editing and conflicts. [`profiles`] keeps named sets of overrides. [`layout`] decides which chord a key press means on the
 //! user's keyboard layout, for matching, recording and labels. [`editor`] is the model of a
 //! shortcut editor: undo, a chord recorder, conflict queries and search. With the `egui` feature,
 //! the `egui` module
@@ -114,7 +111,6 @@ mod matcher;
 pub mod mnemonic;
 mod parity;
 pub mod profiles;
-pub mod reserved;
 pub mod scope;
 
 pub use chord::{Chord, Key, Mods, ParseError, Platform, Trigger};

@@ -1,5 +1,4 @@
-//! The preferences model: the rows the host builds each frame, the trait the host implements, the search and the
-//! settings document that adapts an app's settings struct to them.
+//! The preferences model: the rows the host builds each frame, the trait the host implements, and the search.
 //!
 //! - [`PageSpec`], [`GroupSpec`], [`RowSpec`], [`RowKind`], [`PrefValue`]: the row model the host builds each frame
 //!   from its settings and its draft. The library keeps no copy of the values.
@@ -8,15 +7,12 @@
 //! - [`PreferencesPage`]: the search, page list and shown page, applying each edit to the model at once.
 //! - [`PreferencesWindow`]: the page in a modal window with OK, Cancel and Apply over a [`PreferencesDraft`].
 //! - [`PreferencesWords`]: every caption of the window.
-//! - [`PathSetting`]: a path setting for a custom row or page, typed or picked through the host's file service.
-//! - [`SettingsDocument`]: a [`PreferencesModel`] built from the app's settings struct, one row per setting by type,
-//!   labels from the key, with [`SettingRule`]s and the [`StandardPage`]s.
 //! - [`matches`](fn@matches), [`list_pages`], [`row_shown`], [`shown_position`]: the search rule on the shared matcher,
 //!   public so hosts and tests share it.
 
 mod words;
 
-// The model, the trait, the search and the settings document.
+// The model, the trait and the search.
 mod model;
 mod search;
 

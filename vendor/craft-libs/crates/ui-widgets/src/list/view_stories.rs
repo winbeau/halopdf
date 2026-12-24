@@ -1,4 +1,4 @@
-//! Stories of `List`, `FindingsList`, `FindingsSummary`, `EventList` and `UndoList`.
+//! Stories of `List`, `FindingsList`, and `FindingsSummary`.
 
 use super::view_words::FindingsWords;
 use super::{

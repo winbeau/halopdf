@@ -28,10 +28,8 @@
 //! `FireSource::Menu`. [`MenuBar::help_entries`] lists the bar's commands for the Help menu's search and the
 //! command palette.
 //!
-//! **Keymap.** For the native menu, [`apply_keymap`] sets the items' shortcuts from the app's
-//! [`craft_keymap::Keymap`], user overrides included, and makes toggle commands check items;
-//! [`apply_state`] sets enabled and checked per frame from an [`ItemState`] the app returns for
-//! each command. Both run on the app's bar, before the layout.
+//! **Keymap.** For the native menu, [`apply_state`] sets enabled and checked per frame from an [`ItemState`] the app
+//! returns for each command. It runs on the app's bar, before the layout.
 //!
 //! What the Mac layout does:
 //! - an **app menu** named after the app: About (the item tagged [`ItemRole::About`]), Settings
@@ -53,12 +51,6 @@
 //! **Alternates.** An [`Item`] or [`Row`] can carry an [`Alternate`]: while its modifiers are held
 //! as the row is clicked, the row runs the alternate's command, in the in-window bar and the native
 //! menu. Key equivalents are never swapped.
-//!
-//! **Customization.** [`Customization`] drops the rows the user hid and tints the ones they
-//! coloured, before [`from_items`].
-//!
-//! **Appearance.** [`ThemeMenu`] builds the Appearance submenu and the quick favourites rows, as
-//! [`LanguageMenu`] does for languages.
 //!
 //! The labels the layout writes itself are English unless the app passes its translations in
 //! [`LayoutOptions::label`].
