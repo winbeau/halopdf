@@ -1,4 +1,5 @@
 //! Measure objects: page-space clicks, live readings and persistent drawing scales.
+use crate::dialogs::cards::note;
 use crate::{HaloPdfApp, LeftPanel, QuickTool, comments::PageMap};
 use craft::behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, geometry::turn_to_45, kurbo};
 use craft::host::{
@@ -10,7 +11,7 @@ use craft::ui::{
     buttons::Button,
     canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer},
     choice::{Checkbox, Segmented},
-    contract::{Bind, CollectionEvent, Entry, Props as _, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing},
+    contract::{Bind, CollectionEvent, Entry, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing},
     form::{Field, SliderField},
     layout_components::Stack,
     list::{List, ListRow},
@@ -588,8 +589,13 @@ fn page_unit_of_kind(kind: UnitKind) -> Option<PageUnit> {
     PageUnit::ALL.into_iter().find(|u| unit_kind(*u) == kind)
 }
 
-/// Draw the measurement panel: tool selection, scale calibration, snapping and the current reading.
+/// The Measure pane. The dock does not scroll it, and it is longer than a small window.
 pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
+    Stack::new().fill().scroll(Scroll::vertical()).show(ui, |ui, _| pane(app, ui));
+}
+
+/// Draw the measurement panel: tool selection, scale calibration, snapping and the current reading.
+fn pane(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     let Some((index, id)) = app.active_ids() else {
         Notice::new(Tone::Info, tl!("Open a PDF to measure it.")).show(ui);
         return;
@@ -630,9 +636,8 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
         }
         sync_ratio_text(state, units);
     }
-    Notice::new(Tone::Neutral, tl!("Click vertices. Enter or double-click finishes a perimeter or area. Click the first point to close an area."))
-        .lines([tl!("Shift constrains to 45 degrees. Backspace removes a vertex. Escape cancels.")])
-        .show(ui);
+    note(ui, tl!("Click vertices. Enter or double-click finishes a perimeter or area. Click the first point to close an area."));
+    note(ui, tl!("Shift constrains to 45 degrees. Backspace removes a vertex. Escape cancels."));
     if let Some(reading) = &state.reading {
         let mut lines = vec![format!("X: {:.3}   Y: {:.3}", reading.delta_x, reading.delta_y), format!("{}: {:.2}°", tl!("Angle"), reading.angle)];
         if let Some(scale) = &state.scale {
@@ -754,10 +759,11 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
             if !listing.measurements.is_empty() {
                 let source = MeasurementRows(listing.measurements.len());
                 let mut selection = Selection::default();
-                let out = List::new(tl!("Saved measurements")).select(SelectMode::Single).selection(Bind::bound(&mut selection)).show_items(
-                    ui,
-                    &source,
-                    &mut |&at, icx| {
+                let out = List::new(tl!("Saved measurements"))
+                    .natural_height(true)
+                    .select(SelectMode::Single)
+                    .selection(Bind::bound(&mut selection))
+                    .show_items(ui, &source, &mut |&at, icx| {
                         let text = listing
                             .measurements
                             .get(at)
@@ -769,8 +775,7 @@ pub(crate) fn panel(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
                             })
                             .unwrap_or_default();
                         ListRow::new(text).striped(icx.at % 2 == 1)
-                    },
-                );
+                    });
                 // Only the pass's own pick selects; a drained event list is empty on a second pass.
                 if out.events.iter().any(|e| !matches!(e, CollectionEvent::Column(_)))
                     && let Some(m) = selection.lead.and_then(|at| listing.measurements.get(at))
