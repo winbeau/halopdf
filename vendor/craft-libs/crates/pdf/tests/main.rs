@@ -8,14 +8,10 @@ mod cos;
 mod crypt;
 #[path = "filters/main.rs"]
 mod filters;
-mod font_tables;
 mod interpretation;
 mod knockout;
 mod knockout_backdrop;
 mod plates;
-mod print_color;
 mod testing_pdf;
-mod unicode_writing;
 mod upstream_compatibility;
 mod upstream_raster;
-mod writing;

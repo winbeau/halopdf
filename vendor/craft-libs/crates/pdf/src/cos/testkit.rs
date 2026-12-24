@@ -14,9 +14,7 @@
 //!     .build();
 //! ```
 //!
-//! Test scaffolding: compiled into the unit tests (`cfg(test)`), into the `cos` integration test
-//! binary, and into the library only with the `test-support` feature, which exports [`Pdf`] as
-//! `craft_pdf::testing::Pdf`.
+//! Test scaffolding: compiled into the unit tests only (`cfg(test)`).
 #![allow(dead_code)]
 
 /// A small PDF with a classic cross-reference table, built one object at a time.

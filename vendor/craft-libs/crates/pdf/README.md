@@ -9,14 +9,9 @@ No feature is enabled by default.
 | `read` | Bounded opening and the patched Hayro syntax types |
 | `interpret` | `read` plus an app-owned Device interpreter, fonts and CMaps |
 | `raster` | `interpret` plus premultiplied RGBA8 rendering |
-| `write` | Guarded Krilla authoring; no shared reader dependency |
-| `write-svg` | `write` plus bounded SVG-to-PDF vector drawing |
-| `write-pdf` | `write` plus Krilla's embedded-PDF support |
-| `write-simple-text` | `write` plus Krilla's optional text shaper and `draw_text` |
-| `filters` | The `/Filter` chain for editing and writing PDF files: decode and encode, with limits and accounting. No reader or writer dependency |
-| `crypt` | The standard security handler: decrypt, encrypt and create encryption. No reader or writer dependency |
-| `cos` | `crypt` and `filters` plus the object layer: open, edit and save PDF files (incremental and full saves). No reader or writer dependency |
-| `test-support` | `cos` plus `testing::Pdf`, a builder of small synthetic PDF files for tests |
+| `filters` | The `/Filter` chain for editing and writing PDF files: decode and encode, with limits and accounting. No reader dependency |
+| `crypt` | The standard security handler: decrypt, encrypt and create encryption. No reader dependency |
+| `cos` | `crypt` and `filters` plus the object layer: open, edit and save PDF files (incremental and full saves). No reader dependency |
 | `content` | `cos` plus `cos::content`: parse content streams into operators with source spans, write them back, and the matrix arithmetic. Uses hayro-syntax's tokenizer for inline images |
 
 ## Export settings
@@ -101,8 +96,7 @@ revision until they explicitly adopt a new one.
 Consumers pin `craft-pdf` and their required root `[patch.crates-io]` entries to the same full
 `https://github.com/storytold/craft-libs` revision. Cargo ignores dependency-local patches.
 Reader consumers patch `hayro-syntax`, `hayro-interpret` and `hayro-jbig2`; raster consumers
-also patch `hayro`. Writer consumers patch `krilla`. A plain `write` consumer does not need
-reader patches. Keep unrelated craft-ui/craft-print versions unchanged when adopting PDF.
+also patch `hayro`. Keep unrelated craft-ui/craft-print versions unchanged when adopting PDF.
 A pinned commit must be available remotely before a fresh public checkout can resolve it.
 
 Synthetic native and WASM contracts cover opening, caller limits, alpha, geometry, settings,
@@ -130,7 +124,7 @@ covered by `cargo test --workspace` alone.
 `cos` is an object layer for apps that edit PDF files (ISO 32000-2 §7). It parses the object
 graph lazily and tolerantly, keeps edits in a copy-on-write overlay, and writes the file back
 incrementally (the original bytes untouched) or as a full, garbage-collected rewrite. It uses
-`crypt` and `filters`; the reader (`read`) and writer (`write`) are separate and do not use it.
+`crypt` and `filters`; the reader (`read`) is separate and does not use it.
 
 ```rust
 use craft_pdf::cos::{Document, ObjRef, Object, SaveOptions, write_full, write_incremental};
@@ -175,9 +169,7 @@ The code comes from PdfCraft's `pdfcraft-cos` crate (revision
 comments. Its test helpers come along: `src/cos/testkit.rs` (synthetic files, from
 `pdfcraft-testkit`) and `tests/cos/oracle.rs` (qpdf runs, from `pdfcraft-oracle`; a missing
 `qpdf` skips those tests, or fails them when `CRAFT_PDF_ORACLES_REQUIRED` is set). Tests:
-`cargo test -p craft-pdf --no-default-features --features cos`. Other crates' tests use the
-builder as `craft_pdf::testing::Pdf` by enabling `test-support` in their dev-dependency on
-`craft-pdf`. Examples: `cos_info` and `cos_protect` (`--features cos`).
+`cargo test -p craft-pdf --no-default-features --features cos`. Examples: `cos_info` and `cos_protect` (`--features cos`).
 
 ## Stream filters
 
@@ -238,169 +230,3 @@ The code and its tests come from PdfCraft's `pdfcraft-crypt` crate (revision
 `2b65ab000bfe0997dec5fbed2769d3da3799355b`), unchanged apart from the module paths. Tests:
 `cargo test -p craft-pdf --no-default-features --features crypt`. `tests/crypt/qpdf_literals.rs`
 checks key derivation against values another implementation wrote; only the numbers are stored.
-
-## Writing
-
-Plain `write` retains Krilla raster images without its optional text shaper. Applications
-that supply shaped glyphs do not need that shaper. Adapters that call `draw_text`, such as
-DeckCraft, also need `write-simple-text` when adopting this revision. `write-pdf` adds
-embedded-PDF support independently of text shaping.
-
-The writer pins Krilla 0.8.2, with local unwind-cleanup, print color and optional content patches documented in
-[`vendor/krilla/README.craft.md`](../../vendor/krilla/README.craft.md). Successful
-serialization uses the same backend version as before extraction. It provides:
-
-- `write::configuration`: version and archival validation configuration with typed failures.
-- `write::Metadata` and `write::Writer`: common metadata setup and consuming serialization;
-  compression, colour profiles and other serialization settings pass through unchanged.
-  `Writer::new_with_language` also accepts an optional document language for the catalog
-  and XMP metadata; empty language is treated as absent, while callers retain
-  selection and validation policy for nonempty tags.
-- `write::font`: fallible font copying/preparation for subset embedding, with a 512 MiB limit
-  per font, at most 256 variation coordinates, and rejection of non-finite coordinates.
-- `write::guard`: a native unwind guard for the whole app export, including drawing and
-  postprocessing. App errors pass through; serialization errors retain backend diagnostics.
-  Caught panic messages retain up to 1024 Unicode scalar values; the installed panic hook
-  remains responsible for logging source locations and full diagnostics.
-- `write::uri_target`: the Krilla link target for a URI link, or `None` when `safe_url`
-  refuses it. Apps build URI links with it instead of `backend::action::LinkAction`, so a
-  link target from someone else's document becomes a PDF link only when it is an `http`/`https`
-  URL with a host or a `mailto` address. A refused target writes no link annotation.
-- `write::svg` (feature `write-svg`): bounded SVG/SVGZ text preflight, data-only image
-  resolution, and vector drawing through krilla-svg. Callers provide font and fallback options;
-  the adapter enforces input, nesting, embedded-image, destination-area and filter budgets.
-- `safe_url` (crate root, any feature): the same rule, for apps that open links themselves,
-  such as a slide show.
-
-### Print color
-
-`write::print::cmyk_blending(profile)` returns `Result<SerializeSettings, WriteError>`
-with the settings for a plain CMYK print PDF: DeviceCMYK color and transparency blending in
-CMYK (`GroupColorSpace::Cmyk`), with no output intent. `write::print::settings` adds the
-document's CMYK profile as a `GTS_PDFX` output intent and `/Trapped /False`, for PDF/X. Both
-fail with `WriteError::InvalidProfile` when the profile is not a readable CMYK ICC profile.
-The profile is the document's working space. craft-pdf takes the profile bytes and does not
-depend on craft-cms. Its CC0 `builtin::COATED_FOGRA39_ICC` is the default working space, described by
-`PrintColor::fogra39`:
-
-```rust
-use craft_pdf::write::print::{self, PrintColor};
-
-let settings = print::settings(PrintColor::fogra39(craft_cms::builtin::COATED_FOGRA39_ICC))?;
-let writer = Writer::new(SerializeSettings { configuration, ..settings }, metadata);
-```
-
-For another profile, fill `PrintColor` with its condition identifier (`Custom` when it is
-not registered) and `info`. The settings claim no PDF/X version and are not checked against
-PDF/X; apps that claim conformance set `pdfx_version` (and `pdfx_conformance` for PDF/X-1a
-and X-3) and keep their own checks. Writing these
-settings needs the patched Krilla (`CRAFT_PRINT_COLOR`, see
-[`vendor/krilla/README.craft.md`](../../vendor/krilla/README.craft.md)).
-
-### Optional content
-
-Drawing layers are written as optional content groups. `Document::add_optional_content_group(name,
-visible)` returns an `OcgId`; `Surface::start_optional_content(id)` and
-`Surface::end_optional_content()` mark the content between them, and nest independently of
-tagged sections. Both return `KrillaError` on misuse instead of panicking, and a mark left open
-when its stream finishes fails `Writer::finish`. The catalog lists every group in
-`/OCProperties`, hidden ones in `/OFF`; `Document::set_optional_content_page_mode(true)` adds
-`/PageMode /UseOC`. Optional content needs PDF 1.5 and fails PDF/A-1 validation (patch 12 in
-[`vendor/krilla/README.craft.md`](../../vendor/krilla/README.craft.md), marker
-`CRAFT_OPTIONAL_CONTENT`).
-
-`Writer::document_mut` and `write::backend` deliberately expose Krilla's page, resource and
-painting APIs. The apps keep their document walks, pagination, font selection/licensing,
-outline fallbacks and warnings, colour policy, PDF/X postprocessing, tagging semantics,
-links, export presets and native editing payloads. Shared writing does not introduce a
-universal document model or claim additional format conformance. Dates and branding are
-provided by callers; the shared writer does not read a clock.
-
-`Writer::finish` consumes its document even on error. When `guard` returns an internal failure,
-discard any writer or drawing state captured by the closure; construct it inside the closure
-where possible. Failed page/surface cleanup poisons the backend document, so retaining it
-after a narrow catch cannot silently serialize a missing page. This also rejects failure
-during explicit surface finalization. Other captured app state must still be discarded.
-Native unwind recovery cannot catch WASM aborts or process-wide out-of-memory
-failures. Font preparation bounds do not impose a total memory, output-size or time budget on
-PDF serialization. Individual unsupported fonts still follow each app's existing outline
-fallback and warning behavior.
-
-Run `cargo test -p craft-pdf --no-default-features --features write`, and repeat with
-`--features write-pdf` and `--all-features`. The same writer contracts run with
-`--target wasm32-unknown-unknown` and a matching `wasm-bindgen-test-runner`. They exercise
-metadata, page sizes, versions, reproducibility, typed validation failures, malformed fonts,
-application error preservation, embedded pages, and native-only panic recovery.
-
-
-## Source pinning and local development
-
-Consumers pin both the facade and patched writer to the same full commit:
-
-```toml
-[workspace.dependencies]
-craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "<full-commit-id>", version = "=0.1.0", default-features = false, features = ["write"] }
-
-[patch.crates-io]
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "<full-commit-id>", version = "=0.8.2" }
-```
-
-Choose `write-pdf` only when embedding PDF pages. Cargo ignores dependency workspaces'
-root patches; copy the Krilla patch into the consuming workspace. A compile-time marker
-rejects unpatched Krilla. Check the normal dependency graph separately from the test graph
-and ensure there is one Krilla source, including uses through `krilla-svg`. This writer
-migration does not change an application's reader backend or its other craft-libs pins.
-The selected revision must be remotely available before fresh consumers can resolve it.
-Local path replacements are development-only and should not be committed to an app.
-
-Run `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings` and
-`cargo test --workspace`, then test `craft-pdf` with `--features write` and
-`--features write-pdf` (the default feature set intentionally enables no PDF operations).
-Run the same writer contracts on `wasm32-unknown-unknown` with a matching
-`wasm-bindgen-test-runner`. Native recovery tests are subprocess or unwind checks;
-WASM tests exercise successful paths and typed input errors, not recovery from aborts.
-
-## Unicode and font contracts
-
-The writer embeds the font and glyph run supplied by the application. Applications
-must select a font that covers the requested characters, shape text and resolve
-bidirectional layout before drawing. Passing correct Unicode only in document
-metadata does not preserve page text. A selectable-text export must retain the
-actual glyph outlines and a matching ToUnicode map, and applications must report
-unsupported font preparation rather than silently dropping characters. Existing
-app-specific outline fallback remains an explicit policy choice.
-
-`tests/unicode_writing.rs` adds opt-in, externally supplied font fixtures. It exports,
-reopens and interprets real page text without putting the source text in metadata,
-checks nonzero glyph IDs, embedded fonts and visible non-space outlines, and asserts
-exact extraction for Latin accents, Greek, Cyrillic, Vietnamese, Arabic and Thai.
-A variable-font test checks default/empty coordinates and distinct light/bold
-embedded outlines while preserving extraction. These are embedding/mapping
-contracts; they do not qualify Arabic joining, RTL caret behavior, shaping quality,
-or lossless text editing in an application's separate COS editor.
-
-No PDF test fonts are stored in this repository. Obtain the licensed fixtures listed in
-[`tests/fonts.json`](tests/fonts.json), verify their SHA-256 hashes, place them in
-one directory using the listed names, then run:
-
-```sh
-CRAFT_PDF_TEST_FONT_DIR=/absolute/path/to/licensed-fonts \
-RUSTFLAGS="--cfg craft_pdf_unicode_fixtures" \
-cargo test -p craft-pdf --all-features -- integration::unicode_writing
-```
-
-Repeat with `--target wasm32-unknown-unknown` and the matching test runner for
-runtime WASM coverage. Ordinary builds and tests do not require these fonts or the
-fixture environment variable. With write enabled, the complete test code is
-compiled even without fixtures; its two runtime tests are explicitly ignored with a
-provisioning reason. Running ignored tests without fixtures fails with setup instructions.
-The Shared PDF CI workflow fetches and hash-verifies these fonts outside the checkout
-and enables the contracts on native and WASM. Locally, run
-`python3 scripts/fetch-pdf-test-fonts.py /absolute/path/to/licensed-fonts` to provision
-them. `tests/upstream_reading.rs` uses the same Inter fixture to verify TrueType
-WinAnsi fallback with missing or partial ToUnicode maps, explicit Encoding and
-Differences precedence, and a ToUnicode override. The fallback changes extraction
-only: existing nonsymbolic glyph selection can still choose StandardEncoding glyphs
-or `.notdef`. Tests pin that distinction and the upstream WinAnsi unused-code bullet
-mapping; fallback text is not proof of the original author's text. Without fixtures those reader
-contracts are also compiled and explicitly ignored; provisioned CI executes them.
