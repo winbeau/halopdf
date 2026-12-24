@@ -1,12 +1,5 @@
 pub(crate) mod bmp;
-pub(crate) mod dds;
-pub(crate) mod deep_exr;
-pub(crate) mod dicom;
-pub(crate) mod dpx;
-pub(crate) mod exr;
-pub(crate) mod fits;
 pub(crate) mod heif;
-pub(crate) mod iff;
 pub(crate) mod jp2;
 pub(crate) mod jpeg;
 pub(crate) mod jpegls;
@@ -21,4 +14,3 @@ pub(crate) mod tiff_ifd;
 pub(crate) mod via_image;
 pub(crate) mod vp8;
 pub(crate) mod webp;
-pub(crate) mod xpm;

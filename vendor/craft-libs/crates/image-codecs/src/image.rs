@@ -180,48 +180,15 @@ pub enum DecodeWarning {
     MoreFrames { total: Option<u32> },
     /// Only the first page of a multi-page file was decoded; `total` counts every page when known.
     MorePages { total: Option<u32> },
-    /// Only one part of a multi-part file was decoded; `total` counts every part when known.
-    MoreParts { total: Option<u32> },
-    /// The image opened on the full `display_window` stage; the data region sits at `origin`.
-    DisplayWindowStage { stage: (u32, u32), origin: (i32, i32) },
     /// The image data ends early (truncated or damaged file); the decoder filled in the rest
     /// (a baseline JPEG's missing rows come out grey).
     Truncated { format: Format },
-    /// Deep image data (per-pixel sample lists) was composited into the flat image; the samples
-    /// themselves (Z and other deep channels) are not part of the flat result.
-    DeepFlattened { format: Format, max_samples_per_pixel: u32 },
-    /// Only the first image element of a DPX file was decoded; `total` counts them all.
-    MoreElements { total: u32 },
-    /// A DPX element's transfer characteristic and colorimetric specification (SMPTE 268M codes,
-    /// 255 when undefined). The code values are imported as stored, without a colour transform.
-    DpxEncoding { transfer: u8, colorimetric: u8 },
     /// The file's `count` extra samples (spot or extra alpha channels) did not fit the allocation
     /// limit next to the image, so only the image was decoded.
     ExtraSamplesDropped { format: Format, count: u32 },
     /// The file has `count` extra samples past the first [`MAX_EXTRA_SAMPLES`], which are all a
     /// decoder keeps; those past the cap were not imported.
     ExtraSamplesOverLimit { format: Format, count: u32 },
-}
-
-/// The SMPTE 268M name of a transfer characteristic or colorimetric code.
-fn dpx_code_name(code: u8) -> &'static str {
-    match code {
-        0 => "user-defined",
-        1 => "printing density",
-        2 => "linear",
-        3 => "logarithmic",
-        4 => "unspecified video",
-        5 => "SMPTE 274M",
-        6 => "ITU-R BT.709",
-        7 => "ITU-R BT.601 625-line",
-        8 => "ITU-R BT.601 525-line",
-        9 => "NTSC composite video",
-        10 => "PAL composite video",
-        11 => "Z linear",
-        12 => "Z homogeneous",
-        255 => "undefined",
-        _ => "unknown",
-    }
 }
 
 impl fmt::Display for DecodeWarning {
@@ -231,26 +198,9 @@ impl fmt::Display for DecodeWarning {
             DecodeWarning::MoreFrames { total: None } => write!(f, "only the first frame of the animation was imported"),
             DecodeWarning::MorePages { total: Some(n) } => write!(f, "only the first of {n} pages was imported"),
             DecodeWarning::MorePages { total: None } => write!(f, "only the first page of the file was imported"),
-            DecodeWarning::MoreParts { total: Some(n) } => write!(f, "only one of {n} EXR parts was imported"),
-            DecodeWarning::MoreParts { total: None } => write!(f, "only one EXR part of the file was imported"),
-            DecodeWarning::DisplayWindowStage { stage, origin } => {
-                write!(f, "opened on the full display window stage ({}x{}); the data sits at ({}, {})", stage.0, stage.1, origin.0, origin.1)
-            }
             DecodeWarning::Truncated { format } => {
                 write!(f, "{} data ends early (the file is truncated or damaged); part of the image is missing", format.name())
             }
-            DecodeWarning::DeepFlattened { format, max_samples_per_pixel } => write!(
-                f,
-                "{format} deep data was composited into a flat image (up to {max_samples_per_pixel} samples per pixel); per-pixel depth is not kept",
-                format = format.name()
-            ),
-            DecodeWarning::MoreElements { total } => write!(f, "only the first of {total} image elements was imported"),
-            DecodeWarning::DpxEncoding { transfer, colorimetric } => write!(
-                f,
-                "DPX transfer characteristic: {} ({transfer}), colorimetric: {} ({colorimetric}); the code values were imported as stored, without a colour transform",
-                dpx_code_name(*transfer),
-                dpx_code_name(*colorimetric)
-            ),
             DecodeWarning::ExtraSamplesDropped { format, count } => write!(
                 f,
                 "{count} extra {} file channel{} (spot or alpha) did not fit in memory and {} not imported",
@@ -267,165 +217,6 @@ impl fmt::Display for DecodeWarning {
             ),
         }
     }
-}
-
-/// One channel of a [`DeepImage`]: the samples of every pixel, one flat list in pixel order.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DeepChannel {
-    /// The channel name as in the file (e.g. `R`, `G`, `B`, `A`, `Z`).
-    pub name: String,
-    /// The sample type as stored in the file; `samples` always holds the numeric value as
-    /// f32 (half and 32-bit floats exactly; 32-bit unsigned integers exactly up to 2^24).
-    pub sample: SampleType,
-    /// Every sample of the channel, in pixel order; the samples of pixel `i` are
-    /// `counts[i]..counts[i+1]` (see [`DeepImage::counts`]).
-    pub samples: Vec<f32>,
-}
-
-/// Deep image data (OpenEXR `deepscanline`/`deeptile`): a variable-length list of samples
-/// per pixel, each with its own colour, alpha and depth. All channels share the same sample
-/// layout, so a sample is one index into every channel.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DeepImage {
-    pub width: u32,
-    pub height: u32,
-    /// The full stage the image opens on: the EXR `display_window` size, when the file declares
-    /// one the data region fits into and the limits allow. `None` when absent, absurd or not
-    /// containing the data region — then the image opens on the data window alone, as before.
-    pub stage: Option<(u32, u32)>,
-    /// Where this image's (0, 0) sits on the stage: `data_window.position - display_window.position`.
-    /// `(0, 0)` when [`Self::stage`] is `None`.
-    pub origin: (i32, i32),
-    /// The sample channels in file order.
-    pub channels: Vec<DeepChannel>,
-    /// Cumulative sample counts, `len == width as usize * height as usize + 1`: pixel `i`
-    /// holds the samples `counts[i]..counts[i+1]` of every channel. Monotonically
-    /// non-decreasing, starting and ending at the total sample count.
-    pub counts: Vec<u64>,
-}
-
-impl DeepImage {
-    /// A channel by its exact name.
-    pub fn channel(&self, name: &str) -> Option<&DeepChannel> {
-        self.channels.iter().find(|c| c.name == name)
-    }
-
-    /// The samples of one pixel, as indices into every channel's `samples`.
-    pub fn sample_range(&self, pixel: usize) -> std::ops::Range<u64> {
-        let end = self.counts.get(pixel + 1).copied().unwrap_or(0);
-        self.counts.get(pixel).copied().unwrap_or(end)..end
-    }
-
-    /// The total number of samples over all pixels.
-    pub fn total_samples(&self) -> u64 {
-        self.counts.last().copied().unwrap_or(0)
-    }
-}
-
-/// One channel of an [`ExrPartInfo`]: the name as in the file (a Maya/Arnold AOV layer
-/// keeps its prefix, e.g. `diffuse.R`) and the sample type that part stores it with.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExrChannelInfo {
-    pub name: String,
-    pub sample: SampleType,
-}
-
-/// One part of a multi-part OpenEXR file (what a Maya/Arnold render writes per AOV):
-/// header facts only, no pixel data. [`crate::exr_info`] lists them, and the index is
-/// what [`crate::decode_exr_part`] decodes; [`crate::decode_as_with`] opens the part
-/// the ranking in [`ExrPartInfo::color_rank`] prefers.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExrPartInfo {
-    /// Index into the part list, in file order.
-    pub index: usize,
-    /// The part `name` attribute, when the file records one (Arnold names parts after AOVs).
-    pub name: Option<String>,
-    /// The part `view` attribute for stereo files (`left`/`right`).
-    pub view: Option<String>,
-    pub width: u32,
-    pub height: u32,
-    /// Absolute data-window bounds: x, y, width and height.
-    pub data_window: (i32, i32, u32, u32),
-    /// Absolute display-window bounds: x, y, width and height.
-    pub display_window: (i32, i32, u32, u32),
-    /// True for `deepscanline`/`deeptile` parts; those are composited by the deep
-    /// decoder ([`crate::decode_deep_exr`]), not decoded part by part.
-    pub deep: bool,
-    /// True when the part is stored as tiles instead of scanlines.
-    pub tiled: bool,
-    /// The part's channels in file order.
-    pub channels: Vec<ExrChannelInfo>,
-}
-
-impl ExrPartInfo {
-    /// How much this part looks like a colour image the plain [`Image`] decode can show:
-    /// 4 RGBA, 3 RGB, 2 YA, 1 Y or any-single-channel, 0 anything else (e.g. `Z` beside `A`).
-    /// The colour and alpha channels must share a complete layer prefix. The highest-ranked
-    /// group wins; equal groups prefer unprefixed channels, then the first prefix alphabetically.
-    /// The auto-pick takes the highest rank; ties go to the earlier part.
-    pub fn color_rank(&self) -> u8 {
-        exr_color_channels(self.channels.iter().map(|c| c.name.as_str())).map_or(0, |(layout, _)| layout.channels() as u8)
-    }
-}
-
-/// One selection policy for header ranking/probing and flat decoding: never synthesize
-/// RGB(A) or YA from separate layers. OpenEXR layers use the full prefix before the last
-/// dot, including nested layers; a leading or trailing dot alone does not name a layer.
-pub(crate) fn exr_color_channels<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<(ChannelLayout, Vec<usize>)> {
-    #[derive(Default)]
-    struct Group {
-        r: Option<usize>,
-        g: Option<usize>,
-        b: Option<usize>,
-        a: Option<usize>,
-        y: Option<usize>,
-    }
-
-    // Sorted prefixes make rank ties deterministic independently of channel order, with
-    // the empty (unprefixed) group first. Unsupported channels cannot complete a group.
-    let mut groups = std::collections::BTreeMap::<&str, Group>::new();
-    let mut count = 0usize;
-    for (index, name) in names.into_iter().enumerate() {
-        count = count.saturating_add(1);
-        let (prefix, base) = name.rsplit_once('.').filter(|(prefix, base)| !prefix.is_empty() && !base.is_empty()).unwrap_or(("", name));
-        if !matches!(base, "R" | "G" | "B" | "A" | "Y") {
-            continue;
-        }
-        let group = groups.entry(prefix).or_default();
-        let component = match base {
-            "R" => &mut group.r,
-            "G" => &mut group.g,
-            "B" => &mut group.b,
-            "A" => &mut group.a,
-            "Y" => &mut group.y,
-            _ => continue,
-        };
-        component.get_or_insert(index);
-    }
-
-    let mut best = None;
-    let mut best_rank = 0;
-    for group in groups.values() {
-        let candidate = if let (Some(r), Some(g), Some(b)) = (group.r, group.g, group.b) {
-            match group.a {
-                Some(a) => (ChannelLayout::Rgba, vec![r, g, b, a]),
-                None => (ChannelLayout::Rgb, vec![r, g, b]),
-            }
-        } else if let Some(y) = group.y {
-            match group.a {
-                Some(a) => (ChannelLayout::GrayA, vec![y, a]),
-                None => (ChannelLayout::Gray, vec![y]),
-            }
-        } else {
-            continue;
-        };
-        let rank = candidate.0.channels();
-        if rank > best_rank {
-            best = Some(candidate);
-            best_rank = rank;
-        }
-    }
-    best.or_else(|| (count == 1).then(|| (ChannelLayout::Gray, vec![0])))
 }
 
 /// A single flat raster image.

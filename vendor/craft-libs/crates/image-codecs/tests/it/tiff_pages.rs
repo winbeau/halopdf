@@ -822,7 +822,7 @@ fn poke(bytes: &[u8]) {
 fn zoo_decodes_and_never_panics_when_cut_or_corrupted() {
     // CRAFT_HOSTILE_DIVISOR=N (pull requests) runs every N-th cut and flip, from a different offset
     // for each file, and 1/N of the random rounds.
-    let step = craft_media_testkit::hostile::divisor();
+    let step = common::hostile_divisor();
     for (k, f) in zoo().into_iter().enumerate() {
         let info = tiff_info(&f).unwrap();
         for i in 0..info.pages.len() {

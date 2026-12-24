@@ -184,41 +184,6 @@ impl JpegFormat {
     }
 }
 
-/// OpenEXR compression (lossless methods only).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum ExrCompression {
-    None,
-    Rle,
-    Zip1,
-    #[default]
-    Zip16,
-    Piz,
-}
-
-/// Bits per sample of a DPX file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DpxBits {
-    Bits8,
-    Bits10,
-    Bits12,
-    Bits16,
-}
-
-impl DpxBits {
-    /// The bits per sample.
-    pub fn bits(self) -> u8 {
-        match self {
-            DpxBits::Bits8 => 8,
-            DpxBits::Bits10 => 10,
-            DpxBits::Bits12 => 12,
-            DpxBits::Bits16 => 16,
-        }
-    }
-}
-
-/// How a DDS texture stores its pixels and whether it carries a mip chain, from [`craft_dds`].
-pub use craft_dds::{DdsCompression, DdsOptions};
-
 /// The longer side, in pixels, at which a TIFF image pyramid stops: the last level written is
 /// the first one no longer than this ([`EncodeOptions::tiff_pyramid`]).
 pub const TIFF_PYRAMID_MIN: u32 = 64;
@@ -255,14 +220,6 @@ pub struct EncodeOptions {
     /// [`crate::TIFF_PYRAMID_MIN`] px on the longer side. Readers that don't know pyramids open
     /// the full image, which comes first.
     pub tiff_pyramid: bool,
-    pub exr_compression: ExrCompression,
-    /// OpenEXR `chromaticities` attribute (`[red, green, blue, white]` CIE xy), written into the
-    /// image header when set.
-    pub exr_chromaticities: Option<[[f32; 2]; 4]>,
-    /// DPX bits per sample. `None` follows the image: 8 for 8-bit, 16 otherwise.
-    pub dpx_bits: Option<DpxBits>,
-    /// DDS compression and mip chain.
-    pub dds: DdsOptions,
     /// Embed the ICC profile when the format supports it.
     pub embed_icc: bool,
     /// Embed EXIF/XMP/DPI/text when the format supports it.
@@ -284,10 +241,6 @@ impl Default for EncodeOptions {
             tiff_compression: TiffCompression::None,
             tiff_bigtiff: false,
             tiff_pyramid: false,
-            exr_compression: ExrCompression::Zip16,
-            exr_chromaticities: None,
-            dpx_bits: None,
-            dds: DdsOptions::default(),
             embed_icc: true,
             embed_metadata: true,
         }

@@ -41,7 +41,6 @@ craft-docpath = { path = "crates/docpath" }
 craft-draw = { path = "crates/draw" }
 craft-font-catalog = { path = "crates/font-catalog" }
 craft-font-manager = { path = "crates/font-manager" }
-craft-font-store = { path = "crates/font-store" }
 craft-fonts-build = { path = "crates/fonts-build" }
 # The HarfBuzz subsetter from storytold's HarfBuzz fork (branch rust-subset-15.0.0: HarfBuzz 15.0.0 plus rust/harfbuzz-subset-sys).
 harfbuzz-subset-sys = { git = "https://github.com/storytold/harfbuzz.git", rev = "f32ed1e548eaa8852bff47e49a90629a013a2faa" }
@@ -50,20 +49,16 @@ craft-i18n = { path = "crates/i18n" }
 craft-imaging = { path = "crates/imaging" }
 craft-jpeg = { path = "crates/jpeg" }
 craft-keymap = { path = "crates/keymap" }
-# No default features: craft-audio turns on the craft-media modules each of its features needs.
-craft-media-testkit = { path = "crates/media-testkit" }
 craft-menu = { path = "crates/menu" }
 craft-pkcs7 = { path = "crates/pkcs7" }
 craft-pages = { path = "crates/pages" }
 craft-print = { path = "crates/print" }
 craft-image-codecs = { path = "crates/image-codecs" }
-craft-dds = { path = "crates/dds" }
 craft-quit = { path = "crates/quit" }
 craft-review = { path = "crates/review" }
 craft-settings = { path = "crates/settings" }
 craft-svg = { path = "crates/svg" }
 craft-stream-codecs = { path = "crates/stream-codecs" }
-craft-testkit = { path = "crates/testkit" }
 craft-text = { path = "crates/text" }
 craft-tiff = { path = "crates/tiff" }
 craft-metadata = { path = "crates/metadata" }

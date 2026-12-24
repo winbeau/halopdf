@@ -56,13 +56,7 @@ fn default_build_formats_all_symmetric() {
         Format::Ico,
         Format::Pnm,
         Format::Qoi,
-        Format::OpenExr,
         Format::Hdr,
-        Format::Fits,
-        Format::Dpx,
-        Format::Cineon,
-        Format::Iff,
-        Format::JpegLs,
     ];
     for f in expected {
         assert!(caps(f).read && caps(f).write, "{f:?}");
@@ -226,8 +220,6 @@ fn detect_magic_cineon() {
     b[0..4].copy_from_slice(&[0x80, 0x2A, 0x5F, 0xD7]);
     assert_eq!(detect(&b), Some(Format::Cineon));
     assert_eq!(from_extension("scan.CIN"), Some(Format::Cineon));
-    assert!(caps(Format::Cineon).read && caps(Format::Cineon).write, "Cineon is read and written");
-    assert!(!ASYMMETRIC_EXCEPTIONS.iter().any(|(f, _)| *f == Format::Cineon));
     // A bare magic is an error, never a panic.
     assert!(decode_as(Format::Cineon, &b).is_err());
 }
@@ -239,11 +231,6 @@ fn detect_magic_iff() {
     assert_eq!(detect(b"FORM\0\0\0\x14PBM "), Some(Format::Iff));
     assert_eq!(from_extension("art.LBM"), Some(Format::Iff));
     assert_eq!(from_extension("art.ilbm"), Some(Format::Iff));
-    assert!(caps(Format::Iff).read && caps(Format::Iff).write, "IFF is read and written");
-    assert!(caps(Format::Iff).alpha);
-    assert!(caps(Format::Iff).layouts.contains(&craft_image_codecs::ChannelLayout::Rgba));
-    assert!(!ASYMMETRIC_EXCEPTIONS.iter().any(|(f, _)| *f == Format::Iff));
-    assert_eq!(Format::Iff.max_dimensions(), Some((65535, 65535)));
     // A bare FORM without a bitmap type is not IFF.
     assert_eq!(detect(b"FORM\0\0\0\x14AIFF"), None);
     assert!(decode_as(Format::Iff, b"FORM\0\0\0\x14ILBM").is_err());
@@ -251,14 +238,8 @@ fn detect_magic_iff() {
 
 #[test]
 fn detect_magic_jpeg_ls() {
-    use craft_image_codecs::{ChannelLayout, EncodeOptions, Image, encode};
-    let img = Image::from_u8(5, 3, ChannelLayout::Gray, (0..15).collect()).unwrap();
-    let bytes = encode(&img, Format::JpegLs, &EncodeOptions::default()).unwrap();
-    assert_eq!(detect(&bytes), Some(Format::JpegLs));
+    assert_eq!(detect(&jpeg_ls_file()), Some(Format::JpegLs));
     assert_eq!(from_extension("scan.JLS"), Some(Format::JpegLs));
-    assert_eq!(decode(&bytes).unwrap().data(), img.data());
-    assert!(!ASYMMETRIC_EXCEPTIONS.iter().any(|(f, _)| *f == Format::JpegLs));
-    assert_eq!(Format::JpegLs.max_dimensions(), Some((65535, 65535)));
     // Plain JPEG still is JPEG: SOI, then a baseline frame header.
     assert_eq!(detect(&[0xFF, 0xD8, 0xFF, 0xC0, 0, 11]), Some(Format::Jpeg));
     assert!(decode_as(Format::JpegLs, &[0xFF, 0xD8, 0xFF, 0xF7]).is_err());
@@ -276,10 +257,13 @@ fn with_segments(file: &[u8], marker: u8, count: usize, body: usize) -> Vec<u8> 
     out
 }
 
-fn jpeg_ls_file() -> (Image, Vec<u8>) {
-    let img = Image::from_u8(5, 3, ChannelLayout::Gray, (0..15).collect()).unwrap();
-    let bytes = encode(&img, Format::JpegLs, &EncodeOptions::default()).unwrap();
-    (img, bytes)
+const SOF55: u8 = 0xF7;
+
+/// A 5x3 grey JPEG-LS file: its frame header and its scan header, with a few bytes for the scan.
+fn jpeg_ls_file() -> Vec<u8> {
+    let mut file = vec![0xFF, 0xD8, 0xFF, SOF55, 0, 11, 8, 0, 3, 0, 5, 1, 1, 0x11, 0];
+    file.extend_from_slice(&[0xFF, 0xDA, 0, 8, 1, 1, 0, 0, 0, 0, 1, 2, 3, 4, 0xFF, 0xD9]);
+    file
 }
 
 /// Grows a prefix of `bytes` as a [`PrefixDetector`] asks, starting from `first` bytes, and checks
@@ -302,10 +286,9 @@ fn detect_by_prefix(bytes: &[u8], first: usize) -> Detection {
 
 #[test]
 fn jpeg_ls_after_a_long_comment_needs_the_frame_header() {
-    let (img, plain) = jpeg_ls_file();
+    let plain = jpeg_ls_file();
     let bytes = with_segments(&plain, 0xFE, 1, 100);
     assert_eq!(detect(&bytes), Some(Format::JpegLs));
-    assert_eq!(decode(&bytes).unwrap().data(), img.data());
     // The first 64 bytes end inside the comment: `detect` says JPEG, `detect_prefix` asks for
     // the bytes up to the next marker.
     assert_eq!(detect(&bytes[..64]), Some(Format::Jpeg));
@@ -317,10 +300,9 @@ fn jpeg_ls_after_a_long_comment_needs_the_frame_header() {
 #[test]
 fn jpeg_ls_after_many_segments_is_still_jpeg_ls() {
     // An ICC profile can span 255 APP2 segments.
-    let (img, plain) = jpeg_ls_file();
+    let plain = jpeg_ls_file();
     let bytes = with_segments(&plain, 0xE2, 255, 14);
     assert_eq!(detect(&bytes), Some(Format::JpegLs));
-    assert_eq!(decode(&bytes).unwrap().data(), img.data());
     assert_eq!(detect_by_prefix(&bytes, 64), Detection::Format(Format::JpegLs));
     // A plain JPEG with as many segments before its baseline frame header stays JPEG.
     let jpeg = with_segments(&[0xFF, 0xD8, 0xFF, 0xC0, 0, 11, 8, 0, 1, 0, 1, 1, 1, 0x11, 0], 0xE2, 255, 14);
@@ -330,7 +312,7 @@ fn jpeg_ls_after_many_segments_is_still_jpeg_ls() {
 
 #[test]
 fn a_cut_off_jpeg_asks_for_more_bytes() {
-    let (_, plain) = jpeg_ls_file();
+    let plain = jpeg_ls_file();
     let bytes = with_segments(&plain, 0xFE, 1, 100);
     // Cut inside the comment, inside its length field, and right after the SOI.
     assert_eq!(detect_prefix(&bytes[..50]), Detection::NeedBytes(108));
@@ -350,72 +332,22 @@ fn a_cut_off_jpeg_asks_for_more_bytes() {
 #[test]
 fn a_restart_interval_before_the_frame_header_is_jpeg_ls() {
     // A DRI segment may come before the frame header. An interval of 0 turns restarts off.
-    let (img, plain) = jpeg_ls_file();
+    let plain = jpeg_ls_file();
     let mut bytes = plain[..2].to_vec();
     bytes.extend_from_slice(&[0xFF, 0xDD, 0, 4, 0, 0]);
     bytes.extend_from_slice(&plain[2..]);
     assert_eq!(detect(&bytes), Some(Format::JpegLs));
     assert_eq!(detect_by_prefix(&bytes, 4), Detection::Format(Format::JpegLs));
-    assert_eq!(decode(&bytes).unwrap().data(), img.data());
-    assert_eq!(decode_as(Format::JpegLs, &bytes).unwrap().data(), img.data());
-    // A file that sets a restart interval is JPEG-LS, and its restart markers are not read.
     bytes[7] = 1;
     assert_eq!(detect(&bytes), Some(Format::JpegLs));
-    assert!(matches!(decode(&bytes), Err(CodecError::Unsupported { .. })));
-    // A 3- or 4-byte interval of 0 also turns restarts off. A segment with fewer than 2 interval
-    // bytes or more than 4 is malformed.
-    for (size, ok) in [(0, false), (1, false), (2, true), (3, true), (4, true), (5, false)] {
+    // Whatever the segment's length, even one that is malformed.
+    for size in 0..=5 {
         let mut bytes = plain[..2].to_vec();
         bytes.extend_from_slice(&[0xFF, 0xDD, 0, 2 + size as u8]);
         bytes.extend(std::iter::repeat_n(0, size));
         bytes.extend_from_slice(&plain[2..]);
-        assert_eq!(detect(&bytes), Some(Format::JpegLs));
-        assert_eq!(decode(&bytes).is_ok(), ok, "{size} interval bytes");
+        assert_eq!(detect(&bytes), Some(Format::JpegLs), "{size} interval bytes");
     }
-}
-
-#[test]
-fn the_restart_interval_in_effect_at_the_scan_decides_decoding() {
-    // The 5x3 file's frame header ends at byte 15, where its scan header starts.
-    let (img, plain) = jpeg_ls_file();
-    assert_eq!(plain[2..4], [0xFF, 0xF7]);
-    assert_eq!(plain[15..17], [0xFF, 0xDA]);
-    let with_dri = |intervals: &[u16]| {
-        let mut bytes = plain[..15].to_vec();
-        for interval in intervals {
-            bytes.extend_from_slice(&[0xFF, 0xDD, 0, 4]);
-            bytes.extend_from_slice(&interval.to_be_bytes());
-        }
-        bytes.extend_from_slice(&plain[15..]);
-        bytes
-    };
-    // A later interval of 0 turns restarts off again.
-    assert_eq!(decode(&with_dri(&[1, 0])).unwrap().data(), img.data());
-    // An interval of at least the scan's 3 lines puts the whole scan in one interval, so the scan
-    // has no restart marker.
-    assert_eq!(decode(&with_dri(&[3])).unwrap().data(), img.data());
-    assert_eq!(decode(&with_dri(&[u16::MAX])).unwrap().data(), img.data());
-    // A shorter interval needs restart markers in the scan.
-    assert!(matches!(decode(&with_dri(&[2])), Err(CodecError::Unsupported { .. })));
-    assert!(matches!(decode(&with_dri(&[0, 2])), Err(CodecError::Unsupported { .. })));
-}
-
-#[test]
-fn a_restart_marker_after_a_scan_of_one_interval_is_an_error() {
-    // With an interval of 3 lines the 5x3 scan is one interval, which no restart marker follows.
-    let (img, plain) = jpeg_ls_file();
-    assert_eq!(plain[plain.len() - 2..], [0xFF, 0xD9]);
-    let mut bytes = plain[..15].to_vec();
-    bytes.extend_from_slice(&[0xFF, 0xDD, 0, 4, 0, 3]);
-    bytes.extend_from_slice(&plain[15..]);
-    assert_eq!(decode(&bytes).unwrap().data(), img.data());
-    let eoi = bytes.len() - 2;
-    let mut marked = bytes.clone();
-    marked.splice(eoi..eoi, [0xFF, 0xD0]);
-    assert!(decode(&marked).is_err());
-    // Fill bytes before the restart marker do not hide it.
-    bytes.splice(eoi..eoi, [0xFF, 0xFF, 0xFF, 0xD3]);
-    assert!(decode(&bytes).is_err());
 }
 
 #[test]
@@ -447,6 +379,40 @@ fn a_detector_keeps_its_place_between_calls() {
     assert_eq!(detect_prefix(&file), Detection::Format(Format::JpegLs));
 }
 
+/// The rare formats are told apart by their first bytes, and opening one says which it is and that it can't be read, as
+/// for AVIF.
+#[test]
+fn rare_formats_are_named_and_refused() {
+    let mut cineon = vec![0u8; 208];
+    cineon[..4].copy_from_slice(&[0x80, 0x2A, 0x5F, 0xD7]);
+    let mut dicom = vec![0u8; 128];
+    dicom.extend_from_slice(b"DICM");
+    let files: [(Format, Vec<u8>); 10] = [
+        (Format::Avif, b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf".to_vec()),
+        (Format::Dds, [&b"DDS "[..], &[0; 124]].concat()),
+        (Format::OpenExr, vec![0x76, 0x2F, 0x31, 0x01, 2, 0, 0, 0]),
+        (Format::Fits, b"SIMPLE  =                    T".to_vec()),
+        (Format::Dpx, [&b"SDPX"[..], &[0; 2044]].concat()),
+        (Format::Cineon, cineon),
+        (Format::Dicom, dicom),
+        (Format::Iff, b"FORM\0\0\0\x14ILBM".to_vec()),
+        (Format::Xpm, b"/* XPM */\nstatic char *x[] = {\"1 1 1 1\", \". c #000000\", \".\"};\n".to_vec()),
+        (Format::JpegLs, jpeg_ls_file()),
+    ];
+    let img = synth(4, 4, ChannelLayout::Rgb, SampleType::U8, 1, 0.0);
+    for (format, bytes) in files {
+        assert_eq!(detect(&bytes), Some(format));
+        assert!(!caps(format).read && !caps(format).write, "{format:?}");
+        for r in [decode(&bytes), decode_as(format, &bytes)] {
+            let e = r.expect_err("not read");
+            assert!(matches!(e, CodecError::Unsupported { format: f, .. } if f == format), "{e}");
+            assert_eq!(e.to_string(), format!("{format:?}: decoding is not available for this format"));
+        }
+        assert!(matches!(probe_size(&bytes), Err(CodecError::Unsupported { .. })), "{format:?}");
+        assert!(matches!(encode(&img, format, &EncodeOptions::default()), Err(CodecError::Unsupported { .. })), "{format:?}");
+    }
+}
+
 #[test]
 fn detect_magic_avif() {
     assert_eq!(detect(b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf"), Some(Format::Avif));
@@ -461,8 +427,6 @@ fn detect_magic_dicom() {
     assert_eq!(detect(&b), Some(Format::Dicom));
     assert_eq!(from_extension("scan.DCM"), Some(Format::Dicom));
     assert_eq!(from_extension("scan.dc3"), Some(Format::Dicom));
-    assert!(caps(Format::Dicom).read && !caps(Format::Dicom).write);
-    assert!(ASYMMETRIC_EXCEPTIONS.iter().any(|(f, _)| *f == Format::Dicom));
     // A bare magic is an error, never a panic.
     assert!(decode_as(Format::Dicom, &b).is_err());
 }

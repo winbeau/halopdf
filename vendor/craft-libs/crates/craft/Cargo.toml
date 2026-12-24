@@ -26,7 +26,6 @@ craft-docpath = { workspace = true, optional = true }
 craft-draw = { workspace = true, optional = true }
 craft-font-catalog = { workspace = true, optional = true }
 craft-font-manager = { workspace = true, optional = true }
-craft-font-store = { workspace = true, optional = true }
 craft-imaging = { workspace = true, optional = true }
 craft-jpeg = { workspace = true, optional = true }
 craft-keymap = { workspace = true, optional = true }
@@ -51,7 +50,6 @@ craft-tiff = { workspace = true, optional = true }
 craft-tracked = { workspace = true, optional = true }
 craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
-craft-dds = { workspace = true, optional = true }
 craft-browse = { workspace = true, optional = true }
 
 [features]
@@ -107,9 +105,6 @@ cms = ["dep:craft-cms"]
 
 color-ui = ["dep:craft-color-ui", "settings"]
 
-dds = ["dep:craft-dds"]
-dds-parallel = ["dds", "craft-dds/parallel"]
-
 dialogs = ["dep:craft-dialogs", "browse"] # native only: rfd's folder picker and file paths
 
 docpath = ["dep:craft-docpath"]
@@ -120,9 +115,6 @@ font-catalog = ["dep:craft-font-catalog"]
 font-catalog-system = ["font-catalog", "craft-font-catalog/system"]
 
 font-manager = ["dep:craft-font-manager"]
-
-font-store = ["dep:craft-font-store"]
-font-store-bundled-index = ["font-store", "craft-font-store/bundled-index"]
 
 i18n-collate = ["craft-i18n/collate"]
 
@@ -156,14 +148,11 @@ pkcs7 = ["dep:craft-pkcs7"]
 
 platform = ["dep:craft-platform"]
 platform-appearance = ["platform", "craft-platform/appearance"]
-platform-apple-events = ["platform", "craft-platform/apple-events"]
 platform-browser = ["platform", "craft-platform/browser"]
 platform-clipboard = ["platform", "craft-platform/clipboard"]
 platform-clipboard-system = ["platform", "craft-platform/clipboard-system"]
-platform-pointer = ["platform", "craft-platform/pointer"]
 platform-screen = ["platform", "craft-platform/screen"]
 platform-testing = ["platform", "craft-platform/testing"]
-platform-usage = ["platform", "craft-platform/usage"]
 
 print = ["dep:craft-print"]
 
@@ -189,9 +178,7 @@ tracked = ["dep:craft-tracked"]
 tracked-serde = ["tracked", "craft-tracked/serde"]
 
 ui-app = ["ui", "craft-ui/app"]
-ui-color_fonts = ["ui", "craft-ui/color_fonts"]
 ui-snapshot = ["ui", "craft-ui/snapshot"]
-ui-system_fonts = ["ui", "craft-ui/system_fonts"]
 ui-testing = ["ui", "craft-ui/testing"]
 
 web-api = ["dep:craft-web-api"]
