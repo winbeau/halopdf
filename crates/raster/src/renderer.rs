@@ -1082,7 +1082,7 @@ impl Renderer {
             // values between alpha_data and rgb_data don't match, which they do here.
             renderer.draw_image(rgb_data, Some(alpha_data));
             renderer.ctx.render_to_pixmap(&mut mask_pix);
-            vello_cpu::Mask::new_alpha(&mask_pix).into()
+            Mask::new(&alpha_values(&mask_pix), self.ctx.width(), self.ctx.height())
         };
 
         self.ctx.push_layer(None, None, Some(mask));
@@ -2464,8 +2464,20 @@ fn soft_mask_renderer(width: u16, height: u16, preview: bool) -> Renderer {
     }
 }
 
+/// The opacity of each pixel.
+fn alpha_values(pixmap: &Pixmap) -> Vec<u8> {
+    pixmap.data().iter().map(|pixel| pixel.a).collect()
+}
+
+/// The luminance of each pixel, as vello_cpu's luminance masks have it.
+fn luminance_values(pixmap: &Pixmap) -> Vec<u8> {
+    let part = |v: u8, weight: f32| f32::from(v) / 255.0 * weight;
+    // Within 0 and 255.5, as the weights add up to one.
+    pixmap.data().iter().map(|p| ((part(p.r, 0.2126) + part(p.g, 0.7152) + part(p.b, 0.0722)) * 255.0 + 0.5) as u8).collect()
+}
+
 fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> Mask {
-    let mut rendered_mask = if mask.mask_type() == MaskType::Luminosity && mask.is_device_cmyk() {
+    let mut values = if mask.mask_type() == MaskType::Luminosity && mask.is_device_cmyk() {
         cmyk_luminosity(mask, width, height, preview)
     } else {
         let mut renderer = soft_mask_renderer(width, height, preview);
@@ -2489,24 +2501,18 @@ fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -
         renderer.ctx.render_to_pixmap(&mut pix);
 
         match mask.mask_type() {
-            MaskType::Luminosity => vello_cpu::Mask::new_luminance(&pix),
-            MaskType::Alpha => vello_cpu::Mask::new_alpha(&pix),
+            MaskType::Luminosity => luminance_values(&pix),
+            MaskType::Alpha => alpha_values(&pix),
         }
     };
 
     if let Some(transfer_function) = mask.transfer_function() {
-        let mut map = Vec::new();
-
-        for y in 0..rendered_mask.height() {
-            for x in 0..rendered_mask.width() {
-                map.push((transfer_function.apply(rendered_mask.sample(x, y) as f32 / 255.0) * 255.0 + 0.5) as u8);
-            }
+        for value in &mut values {
+            *value = (transfer_function.apply(f32::from(*value) / 255.0) * 255.0 + 0.5) as u8;
         }
-
-        rendered_mask = vello_cpu::Mask::from_parts(map, rendered_mask.width(), rendered_mask.height());
     }
 
-    rendered_mask.into()
+    Mask::new(&values, width, height)
 }
 
 /// Craft patch (CMYK masks): a luminosity mask whose group is DeviceCMYK. ISO 32000-2 §11.6.5.2
@@ -2514,7 +2520,7 @@ fn draw_soft_mask(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -
 /// `1 - min(1, 0.3c + 0.59m + 0.11y + k)`. Taken from the colors as drawn, through the CMYK profile, K 100%
 /// would leave about a tenth of the masked object visible. So each process ink's plate of the
 /// group is drawn over the backdrop's film, and the formula is applied to the four tints.
-fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> vello_cpu::Mask {
+fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) -> Vec<u8> {
     let backdrop = mask.background_color();
     let pixels = usize::from(width) * usize::from(height);
     let mut ink = vec![0.0_f32; pixels];
@@ -2535,8 +2541,7 @@ fn cmyk_luminosity(mask: &SoftMask<'_>, width: u16, height: u16, preview: bool) 
             *sum += weight * (1.0 - f32::from(px.r) / 255.0);
         }
     }
-    let values = ink.into_iter().map(|sum| ((1.0 - sum.min(1.0)) * 255.0 + 0.5) as u8).collect();
-    vello_cpu::Mask::from_parts(values, width, height)
+    ink.into_iter().map(|sum| ((1.0 - sum.min(1.0)) * 255.0 + 0.5) as u8).collect()
 }
 
 pub(crate) fn max_factor(transform: &Affine) -> f32 {
