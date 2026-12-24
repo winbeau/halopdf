@@ -548,6 +548,7 @@ impl HaloPdfApp {
             signature: None,
             initials: None,
             sign_graphic: sign_ui::SignGraphic::Name,
+            sign_graphic_covers: false,
             sign_shot: None,
             comment_props: None,
             redact_prefs: RedactPrefs::default(),

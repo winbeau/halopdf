@@ -484,6 +484,7 @@ pub(super) fn stamped(draft: &SignDraft, saved: Option<&SavedSignature>, date: S
         // The labels the preview shows: in the interface language, or all in English.
         appearance_labels: appearance_labels(crate::i18n::current()).0,
         graphic,
+        graphic_covers: draft.covers && matches!(draft.graphic, SignGraphic::Image(_)),
         details_only: draft.graphic == SignGraphic::Nothing,
         ..halopdf_engine::SignOptions::default()
     })

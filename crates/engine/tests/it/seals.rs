@@ -170,7 +170,7 @@ fn look(s: &Session, id: DocId) -> [[u8; 2]; 4] {
 const SHOWN_THROUGH: [[u8; 2]; 4] = [[0, 0], [200, 20], [255, 255], [255, 255]];
 
 /// A certificate's signature with a seal as its picture lets the print show through too, and is valid. A picture with white
-/// of its own, such as a logo, covers what is under it.
+/// of its own, such as a logo, covers what is under it, and so does a seal that is set to.
 #[test]
 fn the_print_under_a_signature_shows_through_its_seal() {
     use halopdf_engine::sign;
@@ -180,12 +180,14 @@ fn the_print_under_a_signature_shows_through_its_seal() {
     let mut logo = square().into_rgba();
     logo[..4 * 1500].fill(255);
     for turn in [0, 90] {
-        for (picture, on_the_bar) in [(square().into_rgba(), [0, 0]), (logo.clone(), [200, 20])] {
+        for (picture, graphic_covers, on_the_bar) in
+            [(square().into_rgba(), false, [0, 0]), (logo.clone(), false, [200, 20]), (square().into_rgba(), true, [200, 20])]
+        {
             let mut s = Session::new().with_clock(|| 1_800_000_000);
             let id = s.open("pages.pdf", None, Arc::new(barred(turn)), None).unwrap();
             let rect = upright_box(&s.get(id).unwrap().info.pages[0], [100.0, 100.0], (112.0, 112.0));
             let graphic = Some(sign::Graphic::Image { width: 100, height: 100, rgba: Arc::new(picture) });
-            let options = sign::SignOptions { page: 0, rect: Some(rect), graphic, appearance: bare.clone(), ..Default::default() };
+            let options = sign::SignOptions { page: 0, rect: Some(rect), graphic, graphic_covers, appearance: bare.clone(), ..Default::default() };
             let signed = s.sign(id, &digital_id, options).unwrap();
             let id = s.open("signed.pdf", None, signed, None).unwrap();
             let signature = &s.get(id).unwrap().signatures[0];

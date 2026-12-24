@@ -87,6 +87,8 @@ pub struct SignOptions {
     pub appearance_labels: AppearanceLabels,
     /// A drawing, typed signature or image shown where the large name would be.
     pub graphic: Option<crate::graphic::Graphic>,
+    /// The graphic hides what is printed under it, also where it is ink that would let it show through.
+    pub graphic_covers: bool,
     /// Neither a graphic nor a large name: the details take the whole box.
     pub details_only: bool,
 }
@@ -644,7 +646,7 @@ fn appearance(doc: &mut Document, rect: [f64; 4], turn: i64, name: &str, dn: &st
         };
         let right_w = (w - right_x - pad).max(1.0);
         if let Some(g) = graphic {
-            let (ops, resources) = g.draw(doc, [pad, pad, (left_w - 2.0 * pad).max(0.0), (h - 2.0 * pad).max(0.0)])?;
+            let (ops, resources) = g.draw(doc, [pad, pad, (left_w - 2.0 * pad).max(0.0), (h - 2.0 * pad).max(0.0)], opts.graphic_covers)?;
             out.extend(ops.bytes());
             res = resources;
         }

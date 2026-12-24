@@ -736,6 +736,8 @@ pub struct HaloPdfApp {
     pub initials: Option<craft::review::SavedSignature>,
     /// What visible digital signatures show on their left.
     pub sign_graphic: sign_ui::SignGraphic,
+    /// It is the picture of a seal that hides what it is stamped on.
+    pub sign_graphic_covers: bool,
     /// The signature being made, as it will be stamped.
     pub(crate) sign_shot: Option<sign_ui::SignShot>,
     /// The Comment Properties dialog, while it is open.

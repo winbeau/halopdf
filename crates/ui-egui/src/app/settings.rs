@@ -169,6 +169,7 @@ pub struct Signature {
     pub pad_coordinates: Option<bool>,
     pub signatures: Option<craft::review::ui::signature::SignatureSettings>,
     pub sign_graphic: Option<crate::sign_ui::SignGraphic>,
+    pub sign_graphic_covers: Option<bool>,
     pub digital_ids: Option<Vec<crate::DigitalIdEntry>>,
     /// PEM text of each trusted certificate.
     pub trusted: Option<Vec<String>>,
@@ -711,6 +712,7 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             pad_coordinates: Some(true),
             signatures,
             sign_graphic,
+            sign_graphic_covers: None,
             digital_ids: r.list("digital_ids"),
             trusted: r.list("trusted"),
             // Kept from this release on.

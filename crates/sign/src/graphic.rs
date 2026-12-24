@@ -109,8 +109,9 @@ impl Graphic {
     }
 
     /// Check the graphic and draw it into `area` (`[x, y, w, h]` in the appearance's space):
-    /// content operators, and the resources they name, added to `doc`: `/Im1`, an image, and `/GS1`.
-    pub(crate) fn draw(&self, doc: &mut Document, area: [f64; 4]) -> Result<(String, Dict), SignError> {
+    /// content operators, and the resources they name, added to `doc`: `/Im1`, an image, and `/GS1`. What is under
+    /// ink shows through it unless it `covers`.
+    pub(crate) fn draw(&self, doc: &mut Document, area: [f64; 4], covers: bool) -> Result<(String, Dict), SignError> {
         self.check()?;
         let n = crate::pdf::fmt;
         match self {
@@ -168,7 +169,7 @@ impl Graphic {
                 let mut resources = Dict::new();
                 resources.set(b"XObject".to_vec(), only("Im1", Object::Ref(image_xobject(doc, *width, *height, rgba))));
                 let mut through = "";
-                if self.is_ink() {
+                if !covers && self.is_ink() {
                     let mut state = Dict::new();
                     state.set(b"Type".to_vec(), Object::name("ExtGState"));
                     state.set(b"BM".to_vec(), Object::name("Multiply"));

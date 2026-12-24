@@ -557,6 +557,46 @@ fn a_signature_badge_says_its_verdict_with_any_tool() {
     assert_eq!(hover(&mut h, stamp, p + egui::vec2(1.0, 0.0)), (egui::CursorIcon::Crosshair, true), "so does a stamp, beside its crosshair");
 }
 
+/// A seal set to hide what it is stamped on does so as the picture of a digital signature too, also in the next one and after
+/// a restart; any other lets the print show through, and so does a picture chosen after it.
+#[test]
+fn a_seal_that_covers_does_so_in_a_digital_signature() {
+    let dir = dir().join("covering-seal");
+    std::fs::create_dir_all(&dir).unwrap();
+    let p12 = concat!(env!("CARGO_MANIFEST_DIR"), "/../sign/tests/data/ec-p256.p12");
+    let cert = halopdf_engine::sign::pkcs12::open(&std::fs::read(p12).unwrap(), "test").unwrap().certificate;
+    // A red ring: clear in the middle, as a seal without its paper is.
+    let ring: Vec<u8> = (0..40u32 * 40).flat_map(|i| [200, 20, 30, if (10..30).contains(&(i % 40)) { 0 } else { 255 }]).collect();
+    let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, halopdf_engine::export::encode_png(40, 40, &ring).unwrap());
+    for covers in [true, false] {
+        let mut h = harness(dir.clone());
+        let seal = serde_json::json!({
+            "category": "Seals", "name": "Seal", "file": "seal.png", "data": data, "width_mm": 42.0, "covers": covers, "first": true,
+        });
+        h.state_mut().custom_stamps = vec![serde_json::from_value(seal).unwrap()];
+        h.state_mut().start_signing(0, Some([20.0, 110.0, 280.0, 140.0]), None, None);
+        let entry = h.state_mut().add_digital_id(p12, &cert);
+        let d = h.state_mut().sign_draft.as_mut().unwrap();
+        (d.selected, d.step, d.password) = (Some(entry), SignStep::SignAs, "test".into());
+        h.run_steps(2);
+        h.get_by_label("Use my seal").click();
+        h.run_steps(4);
+        support::outside_menus(&h, "Sign").click();
+        h.run_steps(6);
+        assert_eq!(h.state().sign_draft.as_ref().and_then(|d| d.error.clone()), None);
+        let signed = std::fs::read(dir.join("contract_signed.pdf")).unwrap();
+        assert_eq!(signed.windows(9).any(|w| w == b"/Multiply"), !covers, "covers: {covers}");
+        std::fs::remove_file(dir.join("contract_signed.pdf")).unwrap();
+
+        let mut fresh = crate::support::apps::new_app();
+        fresh.apply_settings(&h.state().settings_snapshot());
+        for app in [h.state_mut(), &mut fresh] {
+            app.start_signing(0, Some([20.0, 20.0, 280.0, 60.0]), None, None);
+            assert_eq!(app.sign_draft.as_ref().unwrap().covers, covers, "remembered");
+        }
+    }
+}
+
 /// A digital signature can show the Fill & Sign signature or an image where the name would be.
 #[test]
 fn the_fill_and_sign_signature_or_an_image_shows_in_a_digital_signature() {

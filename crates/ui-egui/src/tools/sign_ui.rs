@@ -34,6 +34,8 @@ struct Signing {
     opts: SignOptions,
     /// The graphic to offer next time.
     choice: SignGraphic,
+    /// [`SignDraft::covers`].
+    covers: bool,
 }
 
 /// A digital ID the app knows about (Acrobat: Digital ID files). The file stays where it is;
@@ -143,6 +145,8 @@ pub struct SignDraft {
     pub graphic: SignGraphic,
     /// The image the dialog holds (remembered or chosen), so Image can be chosen again.
     pub image: Option<SignatureImage>,
+    /// The image is of a seal that hides what it is stamped on.
+    pub covers: bool,
     pub new_id: NewIdDraft,
     pub error: Option<String>,
     /// Sign with a Digital ID ▸ Remove was clicked for this list entry: asking to confirm.
@@ -166,6 +170,7 @@ impl SignDraft {
             appearance: Appearance::default(),
             graphic: SignGraphic::Name,
             image: None,
+            covers: false,
             new_id: NewIdDraft::default(),
             error: None,
             confirm_remove: None,
@@ -294,6 +299,7 @@ impl HaloPdfApp {
         };
         if let SignGraphic::Image(image) = &self.sign_graphic {
             draft.image = Some(image.clone());
+            draft.covers = self.sign_graphic_covers;
         }
         self.sign_draft = Some(draft);
     }
@@ -445,7 +451,7 @@ impl HaloPdfApp {
                 e => e.to_string(),
             })?
         };
-        let choice = d.graphic.clone();
+        let (choice, covers) = (d.graphic.clone(), d.covers);
         // What the preview shows is what is stamped.
         let opts = dialog::stamped(d, self.signature.as_ref(), String::new())?;
         // Signing saves, as in Acrobat: choose where (a cancelled save cancels signing). The
@@ -453,7 +459,7 @@ impl HaloPdfApp {
         let name = self.session.get(doc_id).map(|d| d.name.clone()).unwrap_or_default();
         let folder = self.session.get(doc_id).and_then(|d| d.path.clone());
         let stem = name.trim_end_matches(".pdf").trim_end_matches(".PDF").to_string();
-        let signing = Signing { doc: doc_id, id, opts, choice };
+        let signing = Signing { doc: doc_id, id, opts, choice, covers };
         // The signature's page, rectangle and field refer to the document as it is now:
         // the pick is dropped (with a notice) if it is edited or switched away from
         // meanwhile. An error after the pick arrives as a notice.
@@ -503,6 +509,7 @@ impl HaloPdfApp {
         #[cfg(target_os = "macos")]
         crate::macos_association::repair(path);
         self.sign_graphic = signing.choice;
+        self.sign_graphic_covers = signing.covers;
         if let Some(view) = self.views.iter_mut().find(|v| v.id == signing.doc) {
             view.invalidate_content();
         }
@@ -521,7 +528,7 @@ impl HaloPdfApp {
             // Scanned paper is taken away, as from the pictures of the signature pad.
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|bytes| crate::seal_ui::import::without_paper(&name, &bytes)) {
-                Ok(image) => app.sign_with_image(image),
+                Ok(image) => app.sign_with_image(image, false),
                 Err(e) => app.notify_fmt("Couldn't import the signature image: {e}", &[("e", &e)]),
             }
         });
@@ -529,16 +536,17 @@ impl HaloPdfApp {
 
     /// Sign as ▸ Use my seal: the seal used first is the picture of the signature.
     pub(crate) fn sign_with_seal(&mut self) {
-        let picture = self.seals().first().and_then(|i| self.custom_stamps.get(*i)).and_then(|seal| seal.picture());
-        if let Some(p) = picture {
-            self.sign_with_image(SignatureImage::new(p.width(), p.height(), p.into_rgba()));
+        let seal = self.seals().first().and_then(|i| self.custom_stamps.get(*i));
+        if let Some((p, covers)) = seal.and_then(|seal| Some((seal.picture()?, seal.covers))) {
+            self.sign_with_image(SignatureImage::new(p.width(), p.height(), p.into_rgba()), covers);
         }
     }
 
-    fn sign_with_image(&mut self, image: SignatureImage) {
+    fn sign_with_image(&mut self, image: SignatureImage, covers: bool) {
         if let Some(d) = self.sign_draft.as_mut() {
             d.graphic = SignGraphic::Image(image.clone());
             d.image = Some(image);
+            d.covers = covers;
             d.error = None;
         }
     }
