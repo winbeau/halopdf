@@ -30,8 +30,8 @@ const MAX_COVERAGE: usize = 3 << 29;
 const TILE: f64 = 4.0;
 const TILE_VALUES: usize = 16;
 
-/// What each path costs besides its coverage. vello_cpu keeps about 500 bytes for one, however small,
-/// so the budget ends at 12 million paths: they take less memory than the coverage it allows does.
+/// What each path costs besides its coverage. vello_cpu keeps about 550 bytes for one, however small,
+/// so the budget ends at 12 million paths, in about 7 GB; counting coverage alone it let through 100 million.
 const PATH_COST: usize = 128;
 
 /// The size of a cell in pixels: whole tiles, wide enough for most paths to lie in one, and few enough
