@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock};
 use halopdf_cos::{SaveOptions, write_incremental};
 use halopdf_render::{DocInfo, RenderConfig, RenderPool};
 
+use crate::display_base::{DisplayBase, with_room};
 use crate::history::Editor;
 use crate::{
     CalculationOrder, CheckStyle, DocId, Edit, EditError, EditableObject, FormFieldKind, Hidden, InitialView, Label, MarkKind, SecuritySummary,
@@ -60,6 +61,9 @@ pub struct Document {
     /// A content-only refresh keeps `info` from before the edit; an edit may have added or
     /// embedded fonts, so the font list is read again on demand ([`Session::refresh_fonts`]).
     pub(crate) fonts_stale: bool,
+    /// Comments changed since `info` was last read whole: its links and attachments may have other places among their
+    /// page's annotations by now.
+    pub(crate) places_stale: bool,
     /// What the last successful [`Session::apply`](crate::Session::apply) wants said (see
     /// [`EditNotice`]): text its fonts can't draw, pages whose own backdrop stays off, places
     /// applied redactions left that still hold the removed text. The interface shows it; tools
@@ -249,6 +253,18 @@ impl std::fmt::Display for TextNotice {
 /// What `next` drew with `?` that `prev` didn't (a new or redrawn appearance carrying
 /// `halopdf_fonts::UNDRAWN_MARK`), one notice per field or comment, in page order.
 pub(crate) fn undrawn_notices(prev: &halopdf_cos::Document, next: &halopdf_cos::Document) -> Vec<TextNotice> {
+    // Nothing the edit changed is marked: whatever else is was marked before, and going through every page would only
+    // find that out one by one.
+    if prev.source_identity() == next.source_identity() {
+        let marked = |num: u32| {
+            let now = next.get(halopdf_cos::ObjRef::new(num, next.generation(num)));
+            let same = || Arc::ptr_eq(&now, &prev.get(halopdf_cos::ObjRef::new(num, prev.generation(num))));
+            now.as_dict().is_some_and(|d| halopdf_fonts::undrawn_mark(d).is_some()) && !same()
+        };
+        if !next.modified_objects().into_iter().chain(prev.modified_objects()).any(marked) {
+            return Vec::new();
+        }
+    }
     let Ok(pages) = halopdf_annot::page_refs(next) else { return Vec::new() };
     let redrawn_elsewhere = halopdf_forms::need_appearances(next);
     let mut names: Option<std::collections::HashMap<halopdf_cos::ObjRef, String>> = None;
@@ -890,15 +906,36 @@ pub(crate) fn display_bytes(
         sig.verdict_shown = false;
     }
     let Some(e) = editor else { return bytes.clone() };
-    let comments = halopdf_annot::with_missing_appearances_cached(&e.cos, &mut e.appearances);
-    // The comments drawn above are no fields: the form reads as it does without them.
     let form = halopdf_forms::form(&e.cos);
-    let fields = halopdf_forms::with_appearances_of(&form, comments.as_ref().unwrap_or(&e.cos), &mut e.field_appearances);
-    if let Some(mut display) = fields.or(comments) {
+    if signatures.is_empty()
+        && let Some(copy) = e.display.update(&e.cos, &form, &mut e.appearances, &mut e.field_appearances)
+    {
+        return match copy {
+            Some(display) => write_display_copy(e, bytes, &display, signatures),
+            None => bytes.clone(),
+        };
+    }
+    let (mut display, mut own) = (None, u32::MAX);
+    let mut copy = || {
+        let (copy, first) = with_room(&e.cos);
+        own = first;
+        copy
+    };
+    // The comments drawn first are no fields: the form reads as it does without them.
+    halopdf_annot::draw_all_missing_appearances(&e.cos, &mut e.appearances, &mut display, &mut copy);
+    halopdf_forms::draw_missing_field_appearances(&form, None, &e.cos, &mut e.field_appearances, &mut display, &mut copy);
+    if let Some(mut display) = display {
         // Written whether or not a signature changed: the copy exists for the comments and fields.
         let _ = halopdf_sign::show_status_layers(&mut display, signatures, captions);
-        return write_display_copy(e, bytes, &display, signatures);
+        let shown = write_display_copy(e, bytes, &display, signatures);
+        e.display = if signatures.is_empty() && !Arc::ptr_eq(&shown, bytes) {
+            DisplayBase::new(&e.cos, &form, Some(shown.clone()), own)
+        } else {
+            DisplayBase::default()
+        };
+        return shown;
     }
+    e.display = if signatures.is_empty() { DisplayBase::new(&e.cos, &form, None, u32::MAX) } else { DisplayBase::default() };
     // No comment or field needed an appearance, so there is no copy yet: build one only when a
     // signature's state would change it.
     if !halopdf_sign::has_status_layers(&e.cos, signatures) {

@@ -203,6 +203,7 @@ impl Session {
                         keys,
                         appearances: AppearanceCache::default(),
                         field_appearances: halopdf_forms::FieldAppearanceCache::default(),
+                        display: crate::display_base::DisplayBase::default(),
                         text_blocks: TextBlocksCache::default(),
                     }),
                     None,
@@ -271,6 +272,7 @@ impl Session {
             deleted_may_show,
             missing_accepted: false,
             fonts_stale: false,
+            places_stale: false,
             edit_notices: Vec::new(),
             alpha: Default::default(),
         }

@@ -609,6 +609,54 @@ mod tests {
         assert_eq!(message(&annotation, false).created, first + 1);
     }
 
+    /// The panel's threads are kept while the comments are the same list and the reader the same person, and made again,
+    /// with the new text, after an edit, Undo and a change of the reader's name.
+    #[test]
+    fn threads_are_kept_until_the_comments_or_the_reader_change() {
+        let pdf = b"%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF";
+        let mut session = halopdf_engine::Session::new();
+        let id = session.open("a.pdf", None, std::sync::Arc::new(pdf.to_vec()), None).expect("opens");
+        let mut prefs = CommentPrefs { author: "Ann".into(), ..CommentPrefs::default() };
+        let note = |text: &str| {
+            Edit::AddAnnotation(halopdf_engine::NewAnnotation {
+                page: 0,
+                shape: Shape::Note { at: [20.0, 180.0], icon: NoteIcon::Comment },
+                style: Default::default(),
+                contents: text.into(),
+                author: "Ann".into(),
+            })
+        };
+        let texts = |threads: &Threads| threads.list.iter().map(|t| t.messages[0].text.clone()).collect::<Vec<_>>();
+        session.apply(id, note("first")).unwrap();
+        let mut threads = Threads::of(None, session.get(id).unwrap(), &prefs);
+        assert_eq!((texts(&threads), threads.choices.len()), (vec!["first".to_string()], 1));
+        // A mark no reading gives says whether these are the threads made before.
+        threads.list[0].resolved = true;
+        threads.mark_deletable(session.get(id).unwrap(), Some(threads.list[0].id));
+        assert!(threads.list[0].messages[0].deletable);
+        threads.mark_deletable(session.get(id).unwrap(), None);
+        assert!(!threads.list[0].messages[0].deletable, "only the lead card's messages say so");
+        let mut threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert!(threads.list[0].resolved, "nothing changed: kept");
+
+        session.apply(id, Edit::SetAnnotationContents { page: 0, index: 0, text: "changed".into() }).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert_eq!(texts(&threads), ["changed"]);
+        session.apply(id, note("second")).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert_eq!(threads.list.len(), 2);
+        assert_eq!(threads.choices.len(), 1, "both are of one type, author and colour");
+        session.undo(id).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert_eq!(texts(&threads), ["changed"]);
+
+        session.apply(id, Edit::MarkAnnotation { page: 0, index: 0, marked: true, author: "Bob".into() }).unwrap();
+        threads = Threads::of(Some(threads), session.get(id).unwrap(), &prefs);
+        assert!(!threads.list[0].marked, "Bob's checkmark is not Ann's");
+        prefs.author = "Bob".into();
+        assert!(Threads::of(Some(threads), session.get(id).unwrap(), &prefs).list[0].marked);
+    }
+
     #[test]
     fn freehand_highlight_kind_label() {
         let freehand = mock_annotation("Ink", Some("FreehandHighlight"));

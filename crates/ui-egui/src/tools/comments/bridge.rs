@@ -69,10 +69,6 @@ impl<'a> PageMap<'a> {
         self.pages.iter().find(|p| p.page == page)
     }
 
-    fn shows(&self, page: usize) -> bool {
-        self.info.pages.get(page).is_some() && self.placed(page).is_some()
-    }
-
     /// The map between `page`'s displayed units and document space, when the page is placed.
     pub(crate) fn frame(&self, page: usize) -> Option<PageFrame> {
         let placed = self.placed(page)?;

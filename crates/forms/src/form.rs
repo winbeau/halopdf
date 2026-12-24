@@ -95,3 +95,60 @@ impl std::fmt::Debug for Form {
         self.0.fields.fmt(f)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{FieldValue, fields, form, set_value};
+    use halopdf_cos::{Document, ObjRef};
+
+    fn document() -> Document {
+        let widget = "/Type /Annot /Subtype /Widget";
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R 9 0 R] /DA (/Helv 10 Tf 0 g) >> >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 600 800] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Annots [9 0 R 7 0 R 5 0 R] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Annots [8 0 R] >>".into(),
+            format!("<< {widget} /FT /Tx /T (one) /Rect [0 0 10 10] >>"),
+            "<< /FT /Tx /T (both) /Kids [7 0 R 8 0 R] >>".into(),
+            format!("<< {widget} /Parent 6 0 R /Rect [0 20 10 30] >>"),
+            format!("<< {widget} /Parent 6 0 R /Rect [0 40 10 50] >>"),
+            format!("<< {widget} /FT /Tx /T (hidden) /F 2 /Rect [0 60 10 70] >>"),
+        ];
+        let mut out = b"%PDF-1.7\n".to_vec();
+        for (i, o) in objects.iter().enumerate() {
+            out.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        out.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        Document::open(Arc::new(out)).expect("opens")
+    }
+
+    /// A page's widgets are those the whole form has on it, in its order.
+    #[test]
+    fn the_widgets_of_a_page_are_the_forms() {
+        let form = form(&document());
+        for page in 0..3 {
+            let by_hand: Vec<(usize, usize, ObjRef)> = form
+                .iter()
+                .enumerate()
+                .flat_map(|(fi, f)| f.widgets.iter().enumerate().filter(|(_, w)| w.page == Some(page)).map(move |(wi, w)| (fi, wi, w.obj)))
+                .collect();
+            assert_eq!(form.on_page(page).map(|w| (w.field, w.widget, w.at.obj)).collect::<Vec<_>>(), by_hand, "page {page}");
+            assert_eq!(by_hand.len(), [3, 1, 0][page]);
+        }
+    }
+
+    /// An unchanged document gives the same form again, and an edited one another, with the new value.
+    #[test]
+    fn an_edited_document_has_another_form() {
+        let mut doc = document();
+        let before = form(&doc);
+        assert!(before.same(&form(&doc)), "read once");
+        set_value(&mut doc, "both", &FieldValue::Text("typed".into())).unwrap();
+        let after = form(&doc);
+        assert!(!before.same(&after));
+        let shown = |form: &Form| form.on_page(1).map(|w| w.of.value.clone()).collect::<Vec<_>>();
+        assert_eq!((shown(&before), shown(&after)), (vec![vec![]], vec![vec!["typed".to_string()]]));
+        assert_eq!(fields(&doc), after.to_vec());
+    }
+}

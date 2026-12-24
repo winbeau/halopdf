@@ -5,8 +5,8 @@ use std::sync::{Arc, OnceLock};
 
 use super::model::{Annotation, group_primaries, thread_tops};
 
-/// The comments of a document as one reading listed them. The list never changes: an edited document has another one,
-/// so what is worked out from it holds as long as it is [the same](Self::same). A clone is the same list.
+/// The comments of a document as one reading listed them. A clone is the same list, and a list that is changed becomes
+/// another one, so what is worked out from it holds as long as it is [the same](Self::same).
 ///
 /// What is asked again and again (the comments of a page, the one with a given place, the comment a reply is about) is
 /// looked up in indexes, each made when first asked for: a document can have tens of thousands of comments, and the page
@@ -121,6 +121,21 @@ impl std::ops::Deref for Annotations {
     }
 }
 
+impl std::ops::DerefMut for Annotations {
+    /// The list to change: another one from now on, whose indexes are made again.
+    fn deref_mut(&mut self) -> &mut Vec<Annotation> {
+        *self = std::mem::take(Arc::make_mut(&mut self.0)).all.into();
+        &mut Arc::make_mut(&mut self.0).all
+    }
+}
+
+impl Clone for Listing {
+    /// The comments; the indexes are made again when they are asked for.
+    fn clone(&self) -> Self {
+        Self { all: self.all.clone(), ..Self::default() }
+    }
+}
+
 impl From<Vec<Annotation>> for Annotations {
     fn from(all: Vec<Annotation>) -> Self {
         Self(Arc::new(Listing { all, ..Listing::default() }))
@@ -139,5 +154,91 @@ impl<'a> IntoIterator for &'a Annotations {
 impl std::fmt::Debug for Annotations {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         self.0.all.fmt(f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::link_replies;
+    use super::*;
+
+    fn comment(page: usize, index: usize, subtype: &str, parent: Option<(usize, usize)>, grouped: bool) -> Annotation {
+        Annotation {
+            page,
+            subtype: subtype.into(),
+            author: None,
+            contents: None,
+            modified: None,
+            modified_pdf: None,
+            name: None,
+            in_reply_to: None,
+            parent,
+            grouped,
+            rect: [0.0; 4],
+            color: None,
+            index,
+            state: None,
+            quads: Vec::new(),
+            locked: false,
+            intent: None,
+            fill_sign: false,
+            no_rotate: false,
+            points: Vec::new(),
+            text_box: None,
+            popup: None,
+        }
+    }
+
+    fn places<'a>(found: impl Iterator<Item = &'a Annotation>) -> Vec<(usize, usize)> {
+        found.map(|a| (a.page, a.index)).collect()
+    }
+
+    /// Every index says what going through the whole list says.
+    #[test]
+    fn what_is_looked_up_is_what_the_list_holds() {
+        let mut all = vec![
+            comment(0, 4, "Caret", None, false),
+            comment(0, 1, "StrikeOut", Some((0, 4)), true),
+            comment(0, 7, "Text", Some((0, 1)), false),
+            comment(2, 0, "Text", None, false),
+            comment(2, 3, "Text", Some((2, 0)), false),
+            comment(2, 5, "Text", Some((2, 3)), false),
+            comment(2, 6, "Text", Some((9, 9)), false),
+            comment(3, 0, "Square", Some((0, 4)), true),
+        ];
+        link_replies(&mut all);
+        let list = Annotations::from(all.clone());
+        for page in 0..5 {
+            let by_hand: Vec<_> = all.iter().enumerate().filter(|(_, a)| a.page == page).map(|(i, a)| (i, a.index)).collect();
+            assert_eq!(list.on_page(page).map(|(i, a)| (i, a.index)).collect::<Vec<_>>(), by_hand, "page {page}");
+        }
+        for (i, a) in all.iter().enumerate() {
+            assert_eq!(list.at((a.page, a.index)).map(|a| (a.page, a.index)), Some((a.page, a.index)));
+            assert_eq!(places(list.replies_to(a)), places(all.iter().filter(|r| r.replies_to(a))));
+            let members = all.iter().zip(group_primaries(&all)).filter(|(_, primary)| *primary == Some(i)).map(|(m, _)| m);
+            assert_eq!(places(list.members(i)), places(members));
+        }
+        assert!(list.at((0, 5)).is_none() && list.at((4, 0)).is_none());
+        assert_eq!(list.primaries(), group_primaries(&all));
+        assert_eq!(*list.tops(), thread_tops(&all));
+        assert_eq!(list.counts(), (3, 3), "the caret, the note and the one whose comment is gone; not the group's other parts");
+    }
+
+    /// A list that is changed is another list, with nothing left of what was looked up before; a clone kept from before
+    /// stays what it was.
+    #[test]
+    fn a_changed_list_is_looked_up_afresh() {
+        let mut list = Annotations::from(vec![comment(0, 0, "Text", None, false)]);
+        assert_eq!((list.counts(), list.on_page(1).count()), ((1, 0), 0));
+        let before = list.clone();
+        assert!(before.same(&list));
+        list.push(comment(1, 0, "Text", None, false));
+        assert!(!before.same(&list));
+        assert_eq!((list.counts(), list.on_page(1).count(), list.at((1, 0)).is_some()), ((2, 0), 1, true));
+        assert_eq!((before.counts(), before.on_page(1).count()), ((1, 0), 0));
+        let once = list.clone();
+        list.clear();
+        assert!(!once.same(&list) && list.at((1, 0)).is_none() && once.at((1, 0)).is_some());
+        assert!(!Annotations::from(Vec::new()).same(&Annotations::from(Vec::new())), "equal lists of two readings");
     }
 }

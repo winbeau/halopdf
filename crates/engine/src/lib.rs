@@ -28,6 +28,7 @@ pub mod compare;
 mod copy_image;
 pub use copy_image::{PagePicture, picture_at};
 pub mod dates;
+mod display_base;
 mod document;
 mod edit;
 mod error;

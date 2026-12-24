@@ -625,6 +625,14 @@ impl DocView {
         self.middle_scrolling
     }
 
+    /// Whether the picture on screen of the current page is of the document as it is now, not one kept from before an edit
+    /// until the new one is drawn.
+    pub fn shows_current_page_as_it_is(&self) -> bool {
+        let (document, page) = self.revisions.of(self.view.current);
+        let revision = Some(craft::pages::ui::PageRevision { document, page });
+        self.session.placed.iter().filter(|placed| placed.page == self.view.current).all(|placed| placed.picture_revision == revision)
+    }
+
     /// The current page: the one the page box shows and paging moves from.
     pub fn current(&self) -> usize {
         self.view.current

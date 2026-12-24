@@ -380,6 +380,9 @@ impl Session {
         if scope == Scope::Links {
             return Self::refresh_links(doc);
         }
+        if scope == Scope::Rotation {
+            return Self::refresh_rotation(doc);
+        }
         // Metadata edits keep the renderer, which holds the working file anyway.
         if scope != Scope::Metadata {
             Self::release_working(doc);
@@ -420,6 +423,7 @@ impl Session {
                 doc.info.annotations = comment_list(&editor.cos).into();
                 // Link indexes are positions in /Annots, so comment insertion/deletion can move them.
                 doc.links = OnceLock::new();
+                doc.places_stale |= !doc.info.links.is_empty() || !doc.info.attachments.is_empty();
             }
             Scope::Form => {
                 // PERF: keystroke path, index once. A linear find per field is O(F^2);
@@ -442,6 +446,7 @@ impl Session {
                 }
             }
             Scope::Links => return Self::refresh_links(doc),
+            Scope::Rotation => return Self::refresh_rotation(doc),
             // Handled above; kept as a full refresh so the match stays total.
             Scope::Full => return Self::refresh(doc),
             // Handled above (content-only refresh); the arm keeps the match total.
@@ -516,6 +521,38 @@ impl Session {
         doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), display_config(&doc.config));
         doc.bytes = bytes;
         doc.fonts_stale = true;
+        Ok(())
+    }
+
+    /// Rebuild working bytes, display bytes and renderer after pages were turned, and read again what that changes: the
+    /// pages' geometry, from the file as written, and the form, whose widgets are listed by page. Page labels, comments,
+    /// bookmarks, links and the rest of the inspection don't say which way up a page is.
+    fn refresh_rotation(doc: &mut Document) -> Result<(), EditError> {
+        if doc.places_stale {
+            return Self::refresh(doc);
+        }
+        if let Some(editor) = doc.editor.as_mut() {
+            editor.appearances.keep_unchanged();
+        }
+        Self::release_working(doc);
+        let Some(editor) = doc.editor.as_mut() else { return Ok(()) };
+        let bytes = if editor.cos.is_modified() { Arc::new(working_file(&editor.cos, &SaveOptions::default())?) } else { editor.cos.bytes().clone() };
+        let pages = halopdf_render::page_geometry(bytes.clone(), doc.password.as_deref()).map_err(|e| EditError::Reopen(e.to_string()))?;
+        if pages.len() != doc.info.pages.len() {
+            return Err(EditError::Reopen(format!("the edit changed the page count from {} to {}", doc.info.pages.len(), pages.len())));
+        }
+        for (shown, read) in doc.info.pages.iter_mut().zip(pages) {
+            *shown = halopdf_render::PageInfo { label: std::mem::take(&mut shown.label), ..read };
+        }
+        doc.info.file_size = bytes.len();
+        doc.form = halopdf_forms::form(&editor.cos);
+        doc.marker_scan = OnceLock::new();
+        doc.links = OnceLock::new();
+        let mut signatures = if doc.signatures.is_empty() { Vec::new() } else { editor_signatures(editor, &bytes, &doc.trust, &doc.sig_cache) };
+        doc.display = display_bytes(Some(editor), &bytes, &mut signatures, &doc.captions);
+        doc.signatures = Arc::new(signatures);
+        doc.renderer = RenderPool::new(doc.display.clone(), render_threads(), display_config(&doc.config));
+        doc.bytes = bytes;
         Ok(())
     }
 
@@ -602,6 +639,7 @@ impl Session {
             }
         }
         doc.info = info;
+        doc.places_stale = false;
         doc.config.print_layers = print_preview_layers(Some(&editor.cos), &doc.info.layers);
         doc.fonts_stale = false;
         doc.form = halopdf_forms::form(&editor.cos);

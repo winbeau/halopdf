@@ -938,6 +938,38 @@ mod tests {
         (a - b).length() < 1e-3
     }
 
+    /// The stops of each page are those of the whole document's tab order that are on it, in that order.
+    #[test]
+    fn a_pages_tab_order_is_its_part_of_the_documents() {
+        let widget = "/Type /Annot /Subtype /Widget /FT /Tx";
+        let objects = [
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 6 0 R 7 0 R 8 0 R 9 0 R] >> >>".to_string(),
+            "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 600 800] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Tabs /R /Annots [5 0 R 7 0 R 9 0 R] >>".into(),
+            "<< /Type /Page /Parent 2 0 R /Annots [8 0 R 6 0 R] >>".into(),
+            format!("<< {widget} /T (low) /Rect [10 100 90 120] >>"),
+            format!("<< {widget} /T (second) /Rect [10 100 90 120] >>"),
+            format!("<< {widget} /T (high) /Rect [10 700 90 720] >>"),
+            format!("<< {widget} /T (first) /Rect [10 50 90 70] >>"),
+            format!("<< {widget} /T (hidden) /F 2 /Rect [10 400 90 420] >>"),
+        ];
+        let mut pdf = b"%PDF-1.7\n".to_vec();
+        for (i, o) in objects.iter().enumerate() {
+            pdf.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+        }
+        pdf.extend_from_slice(b"trailer\n<< /Root 1 0 R >>\n%%EOF\n");
+        let mut session = halopdf_engine::Session::new();
+        let id = session.open("form.pdf", None, std::sync::Arc::new(pdf), None).unwrap();
+        let doc = session.get(id).unwrap();
+        let all = tab_order(&doc.form, &doc.info);
+        let names = |order: &[(usize, usize)]| order.iter().map(|(f, _)| doc.form[*f].name.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&all), ["high", "low", "first", "second"]);
+        for page in 0..2 {
+            let there: Vec<_> = all.iter().copied().filter(|(f, w)| doc.form[*f].widgets[*w].page == Some(page)).collect();
+            assert_eq!(tab_order_on(&doc.form, &doc.info, page), there, "page {page}");
+        }
+    }
+
     /// #4296: a tall field turned 90 degrees counterclockwise lays its text out in a box as wide
     /// as the field is tall, and that box's top-left corner lands on the field's bottom-left, so
     /// the text runs up the screen.
