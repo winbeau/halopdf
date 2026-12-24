@@ -1353,7 +1353,7 @@ mod tests {
                 word("faint", 41.0, [0.1, 0.5, 0.3, 0.53]),
                 word("一行竖着排的字比较长", 80.0, [0.9, 0.1, 0.95, 0.9]),
             ];
-            let line = halopdf_ocr::Line { words, ..Default::default() };
+            let line = halopdf_ocr::Line { words };
             shot.place(Ok(StrategyOutcome { lines: vec![line], ..Default::default() })).words.into_iter().map(|w| w.text).collect::<Vec<_>>()
         };
         assert_eq!(read(true), ["SALE", "TITLE", "faint", "一行竖着排的字比较长"]);
