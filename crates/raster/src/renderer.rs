@@ -1855,8 +1855,9 @@ impl Renderer {
     ) {
         self.ctx.set_fill_rule(convert_fill_rule(fill_rule));
         self.ctx.set_transform(transform);
-        // PdfCraft patch: see `may_paint_canvas`.
-        if !may_paint_canvas(path, transform, 0.0, self.ctx.width(), self.ctx.height()) {
+        // PdfCraft patch: see `may_paint_canvas`. The canvas passes over a path that lies off it by
+        // itself, so this is only for a pattern, which is costly to set up.
+        if !matches!(paint, Paint::Color(_)) && !may_paint_canvas(path, transform, 0.0, self.ctx.width(), self.ctx.height()) {
             return;
         }
 

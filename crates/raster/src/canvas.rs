@@ -36,7 +36,7 @@ const PATH_COST: usize = 128;
 
 /// The size of a cell in pixels: whole tiles, wide enough for most paths to lie in one, and few enough
 /// rows for a page's width of them to stay in the processor's cache until it is finished.
-const CELL_WIDTH: u16 = 256;
+const CELL_WIDTH: u16 = 512;
 const CELL_HEIGHT: u16 = 512;
 
 /// A path with more elements than this is taken apart when it reaches into several cells ([`pieces`]).
@@ -44,6 +44,16 @@ const LONG_PATH: usize = 64;
 
 /// How far, in pixels, a point may be from where vello_cpu puts it (it rounds to `f32`).
 const NUDGE: f64 = 0.01;
+
+/// How near a point is to the right side of a scene to be moved off it, in pixels, and how far.
+///
+/// A short line that starts exactly there gets a tile outside the scene, and vello_cpu 0.5 then fails to
+/// cut the path to a clip (`next.x - x` in vello_common's `clip.rs`). The move is too small to be seen.
+const BORDER: f64 = 1.0 / 2048.0;
+const OFF_BORDER: f64 = 1.0 / 1024.0;
+
+/// A path in no more tiles than this counts as if its edges passed through all of them.
+const SMALL: usize = 32;
 
 /// vello_cpu's flattening tolerance, in pixels.
 const TOLERANCE: f64 = 0.25;
@@ -58,6 +68,8 @@ pub struct Canvas {
     /// The scenes, row by row; each is made when something is first drawn into it.
     cells: Vec<Option<Cell>>,
     state: State,
+    /// Changes with everything in the state but the transform and the stroke.
+    style: u64,
     strokes: StrokeCtx,
     clips: Vec<Clip>,
     /// How many clips were pushed so far, to tell them apart.
@@ -81,6 +93,8 @@ struct Cell {
     cuts: usize,
     /// How many layers were pushed and not popped.
     layers: usize,
+    /// The style of the canvas that is set on the scene, 0 for none.
+    style: u64,
 }
 
 /// What paths are painted with.
@@ -112,6 +126,8 @@ struct ClipPath {
     transform: Affine,
     fill_rule: Fill,
     aliasing_threshold: Option<u8>,
+    /// Whether a point of it lies on a border ([`BORDER`]).
+    border: bool,
 }
 
 #[derive(Debug)]
@@ -214,6 +230,7 @@ impl Canvas {
             height,
             cells: cells_of(width, height).cells().map(|_| None).collect(),
             state: State::default(),
+            style: 1,
             strokes: StrokeCtx::default(),
             clips: Vec::new(),
             clips_pushed: 0,
@@ -307,12 +324,10 @@ impl Canvas {
     fn fill_cell(&mut self, cell: (usize, usize), path: &BezPath, filled: Filled<'_>, part: Option<Extent>) {
         let Some(part) = part else { return };
         self.coverage += PATH_COST + part.values();
-        let Some(cell) = self.cell(cell) else { return };
+        let Some(cell) = self.cell(cell, part.border) else { return };
         match filled {
-            // As a path it gives the same pixels; vello_cpu 0.5 fails on some rectangles that reach
-            // past the right side of the scene, once a clip is on it.
-            Filled::Rect(rect) if cell.cuts == 0 => cell.ctx.fill_rect(rect),
-            _ => cell.ctx.fill_path(path),
+            Filled::Rect(rect) => cell.ctx.fill_rect(rect),
+            Filled::Path => cell.ctx.fill_path(path),
         }
     }
 
@@ -326,9 +341,9 @@ impl Canvas {
         }
     }
 
-    /// The cell at a column and row, with the clips, layers and state of the canvas; `None` when there
-    /// is no room for the clips, and then nothing more is drawn.
-    fn cell(&mut self, at: (usize, usize)) -> Option<&mut Cell> {
+    /// The cell at a column and row, with the clips, layers and state of the canvas, for a path that has
+    /// a point on a `border`; `None` when there is no room for the clips, and then nothing more is drawn.
+    fn cell(&mut self, at: (usize, usize), border: bool) -> Option<&mut Cell> {
         let place = Place::of(at, self.width, self.height);
         let index = at.1 * usize::from(self.width.div_ceil(CELL_WIDTH)) + at.0;
         let cell = self.cells.get_mut(index)?.get_or_insert_with(|| Cell {
@@ -336,6 +351,7 @@ impl Canvas {
             clips: Vec::new(),
             cuts: 0,
             layers: 0,
+            style: 0,
         });
         let shift = place.shift();
         let kept = cell.clips.iter().zip(&self.clips).take_while(|((id, _), clip)| *id == clip.id).count();
@@ -358,6 +374,7 @@ impl Canvas {
                 return None;
             }
             clip.path.set(&mut cell.ctx, shift);
+            cell.style = 0;
             cell.ctx.push_clip_path(&clip.path.path);
             cell.clips.push((clip.id, Some(values)));
             cell.cuts += 1;
@@ -367,21 +384,26 @@ impl Canvas {
         while let Some(layer) = self.layers.get(cell.layers) {
             if let Some(clip) = &layer.clip {
                 clip.set(&mut cell.ctx, shift);
+                cell.style = 0;
             }
             let mask = layer.mask.as_ref().and_then(|mask| mask.0.get(index)).cloned();
             cell.ctx.push_layer(layer.clip.as_ref().map(|clip| &clip.path), Some(layer.blend_mode), Some(layer.opacity), mask, None);
             cell.layers += 1;
         }
         let State { paint, paint_transform, transform, stroke: _, fill_rule, blend_mode, mask, aliasing_threshold } = &self.state;
-        cell.ctx.set_paint(paint.clone());
-        cell.ctx.set_paint_transform(*paint_transform);
-        cell.ctx.set_transform(shift * *transform);
-        cell.ctx.set_fill_rule(*fill_rule);
-        cell.ctx.set_blend_mode(*blend_mode);
-        cell.ctx.set_aliasing_threshold(*aliasing_threshold);
-        match mask.as_ref().and_then(|mask| mask.0.get(index)) {
-            Some(mask) => cell.ctx.set_mask(mask.clone()),
-            None => cell.ctx.reset_mask(),
+        let border = border && cell.cuts > 0;
+        cell.ctx.set_transform(off_border(border) * shift * *transform);
+        if cell.style != self.style {
+            cell.style = self.style;
+            cell.ctx.set_paint(paint.clone());
+            cell.ctx.set_paint_transform(*paint_transform);
+            cell.ctx.set_fill_rule(*fill_rule);
+            cell.ctx.set_blend_mode(*blend_mode);
+            cell.ctx.set_aliasing_threshold(*aliasing_threshold);
+            match mask.as_ref().and_then(|mask| mask.0.get(index)) {
+                Some(mask) => cell.ctx.set_mask(mask.clone()),
+                None => cell.ctx.reset_mask(),
+            }
         }
         Some(cell)
     }
@@ -396,24 +418,25 @@ impl Canvas {
         let tolerance = TOLERANCE / a.abs().max(d.abs()).max(1.0);
         let mut strokes = std::mem::take(&mut self.strokes);
         expand_stroke(path, &self.state.stroke, tolerance, &mut strokes);
-        let rule = std::mem::replace(&mut self.state.fill_rule, Fill::NonZero);
+        let rule = self.state.fill_rule;
+        self.set_fill_rule(Fill::NonZero);
         self.fill_path(strokes.output());
-        self.state.fill_rule = rule;
+        self.set_fill_rule(rule);
         self.strokes = strokes;
     }
 
-    /// `path` as a clip, with the current transform and fill rule.
-    fn clip_path(&self, path: &BezPath) -> ClipPath {
+    /// `path`, which covers `extent`, as a clip with the current transform and fill rule.
+    fn clip_path(&self, path: &BezPath, extent: Option<Extent>) -> ClipPath {
         let State { transform, fill_rule, aliasing_threshold, .. } = self.state;
-        ClipPath { path: path.clone(), transform, fill_rule, aliasing_threshold }
+        ClipPath { path: path.clone(), transform, fill_rule, aliasing_threshold, border: extent.is_some_and(|extent| extent.border) }
     }
 
     /// Cuts what is painted from here to [`pop_clip_path`](Self::pop_clip_path) to `path`.
     pub fn push_clip_path(&mut self, path: &BezPath) {
         self.clips_pushed += 1;
-        let extent = self.painted(path, false).unwrap_or(Extent::NOTHING);
+        let extent = self.painted(path, false);
         let covers = rectangle(path, self.state.transform);
-        self.clips.push(Clip { id: self.clips_pushed, path: self.clip_path(path), extent, covers });
+        self.clips.push(Clip { id: self.clips_pushed, path: self.clip_path(path, extent), extent: extent.unwrap_or(Extent::NOTHING), covers });
     }
 
     /// Ends the last clip path.
@@ -429,12 +452,13 @@ impl Canvas {
             return;
         }
         // Nothing drawn into a layer that reaches no cell is painted.
-        let reach = self.painted(path, false).map_or(Reach::NOWHERE, |extent| self.reach(&extent));
-        self.layers.push(Layer { clip: Some(self.clip_path(path)), blend_mode: BlendMode::default(), opacity: 1.0, mask: None, reach });
+        let extent = self.painted(path, false);
+        let reach = extent.map_or(Reach::NOWHERE, |extent| self.reach(&extent));
+        self.layers.push(Layer { clip: Some(self.clip_path(path, extent)), blend_mode: BlendMode::default(), opacity: 1.0, mask: None, reach });
         // The clips in force now cut the layer's own, so the cells take it before there are others.
         for cell in reach.cells() {
             self.coverage += PATH_COST + self.part(path, false, cell).map_or(0, |part| part.values());
-            self.cell(cell);
+            self.cell(cell, false);
         }
     }
 
@@ -446,7 +470,7 @@ impl Canvas {
         // Other modes change what is under the layer even where nothing is drawn into it.
         if !matches!(blend_mode.compose, Compose::SrcOver | Compose::DestOut) {
             for cell in reach.cells() {
-                self.cell(cell);
+                self.cell(cell, false);
             }
         }
     }
@@ -518,10 +542,12 @@ impl Canvas {
     /// Sets what paths are painted with.
     pub fn set_paint(&mut self, paint: impl Into<PaintType>) {
         self.state.paint = paint.into();
+        self.style += 1;
     }
 
     pub(crate) fn set_paint_transform(&mut self, transform: Affine) {
         self.state.paint_transform = transform;
+        self.style += 1;
     }
 
     pub(crate) fn transform(&self) -> &Affine {
@@ -546,6 +572,7 @@ impl Canvas {
 
     pub(crate) fn set_fill_rule(&mut self, rule: Fill) {
         self.state.fill_rule = rule;
+        self.style += 1;
     }
 
     pub(crate) fn blend_mode(&self) -> BlendMode {
@@ -554,14 +581,17 @@ impl Canvas {
 
     pub(crate) fn set_blend_mode(&mut self, mode: BlendMode) {
         self.state.blend_mode = mode;
+        self.style += 1;
     }
 
     pub(crate) fn set_mask(&mut self, mask: Option<Mask>) {
         self.state.mask = mask;
+        self.style += 1;
     }
 
     pub(crate) fn set_aliasing_threshold(&mut self, threshold: Option<u8>) {
         self.state.aliasing_threshold = threshold;
+        self.style += 1;
     }
 }
 
@@ -583,7 +613,7 @@ impl Default for State {
 impl ClipPath {
     /// Sets what `ctx` reads of a clip path besides its outline.
     fn set(&self, ctx: &mut RenderContext, shift: Affine) {
-        ctx.set_transform(shift * self.transform);
+        ctx.set_transform(off_border(self.border) * shift * self.transform);
         ctx.set_fill_rule(self.fill_rule);
         ctx.set_aliasing_threshold(self.aliasing_threshold);
     }
@@ -601,59 +631,22 @@ struct Extent {
     edges: usize,
     /// Whether the path is a rectangle with sides along the canvas's, so its edges are those of the box.
     rectangle: bool,
+    /// Whether a point of the path lies where a scene may end ([`BORDER`]).
+    border: bool,
 }
 
 impl Extent {
-    const NOTHING: Self = Self { x0: 0, y0: 0, x1: 0, y1: 0, edges: 0, rectangle: false };
+    const NOTHING: Self = Self { x0: 0, y0: 0, x1: 0, y1: 0, edges: 0, rectangle: false, border: false };
 
     /// The extent of `path` filled with `transform`; `None` when it lies off the canvas or has no area.
-    ///
-    /// The tiles a line passes through are the one it starts in and one more for every border it
-    /// crosses. A curve crosses a border at most as often as the lines through its control points do,
-    /// wherever on the border they cross it.
     fn of(path: &BezPath, rect: bool, transform: Affine, width: u16, height: u16) -> Option<Self> {
         // vello_cpu stores whole tiles, also where only a part of one is on the canvas.
         let whole_tiles = |side: u16| (f64::from(side) / TILE).ceil() * TILE;
         let (width, height) = (whole_tiles(width), whole_tiles(height));
-        let mut edges = Edges { width, height, tiles: 0 };
-        let mut bounds = Rect::new(f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        let (mut start, mut last) = (Point::ORIGIN, Point::ORIGIN);
-        let mut finite = true;
-        for el in path.elements() {
-            let mut points = [last; 4];
-            let controls: &[Point] = match el {
-                PathEl::MoveTo(p) => {
-                    // Filling closes a subpath that was left open.
-                    edges.curve(&[last, start]);
-                    let p = transform * *p;
-                    finite &= p.is_finite();
-                    bounds = bounds.union_pt(p);
-                    edges.tiles += 1;
-                    (start, last) = (p, p);
-                    continue;
-                }
-                PathEl::ClosePath => {
-                    edges.curve(&[last, start]);
-                    last = start;
-                    continue;
-                }
-                PathEl::LineTo(p) => &[*p],
-                PathEl::QuadTo(p1, p2) => &[*p1, *p2],
-                PathEl::CurveTo(p1, p2, p3) => &[*p1, *p2, *p3],
-            };
-            let points = &mut points[..=controls.len()];
-            for (point, p) in points[1..].iter_mut().zip(controls) {
-                *point = transform * *p;
-                finite &= point.is_finite();
-                bounds = bounds.union_pt(*point);
-                last = *point;
-            }
-            edges.curve(points);
-        }
-        edges.curve(&[last, start]);
-
+        let bounds = bounds(path.elements(), transform);
+        let finite = bounds.is_some();
         // vello_cpu decides what a path with an endless coordinate covers: anything up to the canvas.
-        let bounds = if finite { bounds } else { Rect::new(0.0, 0.0, width, height) };
+        let bounds = bounds.unwrap_or(Rect::new(0.0, 0.0, width, height));
         // A path without points has the empty box it started with.
         let on_canvas = bounds.x0 < width && bounds.x1 > 0.0 && bounds.y0 < height && bounds.y1 > 0.0;
         if !(on_canvas && bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0) {
@@ -663,8 +656,15 @@ impl Extent {
         let (y0, y1) = (tile(bounds.y0 - NUDGE, height), tile(bounds.y1 + NUDGE, height) + 1);
         // A rectangle turned a little passes through no more tiles than the box around it.
         let rectangle = finite && (rect || rectangle(path, transform).is_some());
-        let edges = if finite { edges.tiles } else { usize::MAX };
-        Some(Self { x0, y0, x1, y1, edges, rectangle }.settled())
+        let mut extent = Self { x0, y0, x1, y1, edges: usize::MAX, rectangle, border: false };
+        // Most paths are letters: their box says enough.
+        let tiles_across = usize::from(CELL_WIDTH) / TILE as usize;
+        let at_border = x0 / tiles_across != x1 / tiles_across || bounds.x0 < NUDGE || bounds.x1 > width - NUDGE;
+        if finite && (at_border || (x1 - x0) * (y1 - y0) > SMALL) {
+            let edges = Edges::of(path, transform, width, height);
+            (extent.edges, extent.border) = (edges.tiles, edges.border);
+        }
+        Some(extent.settled())
     }
 
     /// Limits the edges to the tiles there are. A rectangle's are those around it, wherever the canvas
@@ -683,7 +683,7 @@ impl Extent {
         if x0 >= x1 || y0 >= y1 {
             return None;
         }
-        let common = Self { x0, y0, x1, y1, edges: self.edges, rectangle: self.rectangle }.settled();
+        let common = Self { x0, y0, x1, y1, ..self }.settled();
         if self.rectangle && clip.rectangle {
             return Some(common);
         }
@@ -738,32 +738,17 @@ fn pieces(path: &BezPath, transform: Affine, reach: Reach) -> Vec<((usize, usize
         let end = next.map_or(elements.len(), |next| start + 1 + next);
         let subpath = elements.get(start..end).unwrap_or_default();
         start = end;
-        let mut bounds = Rect::new(f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
-        let mut finite = true;
-        for el in subpath {
-            let points: &[Point] = match el {
-                PathEl::MoveTo(p) | PathEl::LineTo(p) => &[*p],
-                PathEl::QuadTo(p1, p2) => &[*p1, *p2],
-                PathEl::CurveTo(p1, p2, p3) => &[*p1, *p2, *p3],
-                PathEl::ClosePath => &[],
-            };
-            for p in points {
-                let p = transform * *p;
-                finite &= p.is_finite();
-                bounds = bounds.union_pt(p);
-            }
-        }
+        let bounds = bounds(subpath, transform);
         // The cells between two coordinates, a pixel to spare; `as` saturates.
-        let between = |from: f64, to: f64, cell: u16, (first, last): (usize, usize)| {
+        let between = |side: Option<(f64, f64)>, cell: u16, (first, last): (usize, usize)| {
             let at = |v: f64| (v / f64::from(cell)).floor().max(0.0) as usize;
-            if finite {
+            // Every cell for a path with an endless coordinate.
+            side.map_or(0..last - first, |(from, to)| {
                 at(from - 1.0).saturating_sub(first)..at(to + 1.0).saturating_add(1).min(last).saturating_sub(first)
-            } else {
-                0..last - first
-            }
+            })
         };
-        for row in between(bounds.y0, bounds.y1, CELL_HEIGHT, reach.rows).take(rows) {
-            for column in between(bounds.x0, bounds.x1, CELL_WIDTH, reach.columns).take(columns) {
+        for row in between(bounds.map(|b| (b.y0, b.y1)), CELL_HEIGHT, reach.rows).take(rows) {
+            for column in between(bounds.map(|b| (b.x0, b.x1)), CELL_WIDTH, reach.columns).take(columns) {
                 if let Some((_, piece)) = found.get_mut(row * columns + column) {
                     piece.extend(subpath.iter().copied());
                 }
@@ -799,14 +784,94 @@ fn rectangle(path: &BezPath, transform: Affine) -> Option<Rect> {
     (turns && ends && rect.is_finite()).then_some(rect)
 }
 
-/// Counts the tiles a path's lines and curves pass through.
+/// The box around the points of `elements` moved by `transform`, control points among them; `None` when
+/// one of them is not finite.
+fn bounds(elements: &[PathEl], transform: Affine) -> Option<Rect> {
+    let mut bounds = Rect::new(f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY);
+    let mut finite = true;
+    let mut add = |p: Point| {
+        let p = transform * p;
+        finite &= p.is_finite();
+        bounds = bounds.union_pt(p);
+    };
+    for el in elements {
+        match *el {
+            PathEl::MoveTo(p) | PathEl::LineTo(p) => add(p),
+            PathEl::QuadTo(p1, p2) => {
+                add(p1);
+                add(p2);
+            }
+            PathEl::CurveTo(p1, p2, p3) => {
+                add(p1);
+                add(p2);
+                add(p3);
+            }
+            PathEl::ClosePath => {}
+        }
+    }
+    finite.then_some(bounds)
+}
+
+/// Moves a path off the border its point lies on, if it does ([`BORDER`]).
+fn off_border(border: bool) -> Affine {
+    if border { Affine::translate((OFF_BORDER, 0.0)) } else { Affine::IDENTITY }
+}
+
+/// Counts the tiles a path's lines and curves pass through, and looks for points on a border.
 struct Edges {
     width: f64,
     height: f64,
     tiles: usize,
+    border: bool,
 }
 
 impl Edges {
+    /// The tiles a line passes through are the one it starts in and one more for every border it
+    /// crosses. A curve crosses a border at most as often as the lines through its control points do,
+    /// wherever on the border they cross it.
+    fn of(path: &BezPath, transform: Affine, width: f64, height: f64) -> Self {
+        let mut edges = Self { width, height, tiles: 0, border: false };
+        let (mut start, mut last) = (Point::ORIGIN, Point::ORIGIN);
+        for el in path.elements() {
+            let mut points = [last; 4];
+            let controls: &[Point] = match el {
+                PathEl::MoveTo(p) => {
+                    // Filling closes a subpath that was left open.
+                    edges.curve(&[last, start]);
+                    let p = transform * *p;
+                    edges.point(p);
+                    edges.tiles += 1;
+                    (start, last) = (p, p);
+                    continue;
+                }
+                PathEl::ClosePath => {
+                    edges.curve(&[last, start]);
+                    last = start;
+                    continue;
+                }
+                PathEl::LineTo(p) => &[*p],
+                PathEl::QuadTo(p1, p2) => &[*p1, *p2],
+                PathEl::CurveTo(p1, p2, p3) => &[*p1, *p2, *p3],
+            };
+            let points = &mut points[..=controls.len()];
+            for (point, p) in points[1..].iter_mut().zip(controls) {
+                *point = transform * *p;
+                last = *point;
+            }
+            edges.point(last);
+            edges.curve(points);
+        }
+        edges.curve(&[last, start]);
+        edges
+    }
+
+    /// A point the path goes through.
+    fn point(&mut self, p: Point) {
+        let cell = f64::from(CELL_WIDTH);
+        let border = (p.x / cell).round() * cell;
+        self.border |= (p.x - border).abs() < BORDER || (p.x - self.width).abs() < BORDER;
+    }
+
     /// A line, or a curve with its control points.
     fn curve(&mut self, points: &[Point]) {
         // Above, below and to the right of the canvas nothing is stored. To the left each row may be,
