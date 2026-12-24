@@ -1,10 +1,9 @@
 //! The Forms & Sign tab: making a form, filling one in, and signing.
 
-use craft::menu::RibbonRow;
 use craft::ui::contract::Outbox;
 
 use super::items::{Item, act, choice, large, named, small};
-use super::{RibbonAction, airy_group};
+use super::{Groups, RibbonAction, airy_group};
 
 /// The button that stamps the seal used first, with the others and what can be done with them under its arrow.
 pub(super) fn seal_button(seals: &[(usize, String)]) -> Item {
@@ -13,7 +12,7 @@ pub(super) fn seal_button(seals: &[(usize, String)]) -> Item {
     Item::split("sign.seal", menu, tl!("Seal"), ("own-seal", "own-seal")).full(tl!("Stamp with a seal"))
 }
 
-pub(super) fn forms_tab(row: &mut RibbonRow<'_>, seals: &[(usize, String)], actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn forms_tab(row: &mut Groups<'_, '_>, seals: &[(usize, String)], actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "forms.fields", tl!("Forms"), "fluent-form-24", |ui| {
         large(
             ui,

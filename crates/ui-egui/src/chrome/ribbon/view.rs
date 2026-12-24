@@ -1,11 +1,9 @@
 //! The View tab: how the pages lie, how large they are, what stands around them, and the window.
 
-use craft::menu::RibbonRow;
-
 use super::items::{Item, large, named, small};
-use super::{airy_group, panel_cmd};
+use super::{Groups, airy_group, panel_cmd};
 
-pub(super) fn view_tab(row: &mut RibbonRow<'_>) {
+pub(super) fn view_tab(row: &mut Groups<'_, '_>) {
     airy_group(row, "view.display", tl!("Display"), "fluent-document-one-page-24", |ui| {
         let two = ("fluent-document-one-page-multiple", "fluent-document-one-page-multiple-24");
         let scrolling = ("fluent-dual-screen-vertical-scroll", "fluent-dual-screen-vertical-scroll-24");

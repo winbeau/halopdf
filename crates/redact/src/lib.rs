@@ -1342,14 +1342,35 @@ pub(crate) fn resolve_chain(doc: &halopdf_cos::Document, o: &halopdf_cos::Object
     o
 }
 
-/// The name to save a document under after [`apply`]: `_Redacted` before the extension, as
-/// Acrobat appends it ("contract.pdf" gives "contract_Redacted.pdf"). The `.pdf` extension is
-/// matched in any letter case. A name that already ends in `_Redacted` keeps it once.
-pub fn redacted_file_name(name: &str) -> String {
+/// What the name of a redacted copy ends in, before the extension: in English, as Acrobat appends it, and in Chinese. A
+/// name with any of them is a redacted copy's, whatever language the interface is in now.
+pub const REDACTED_SUFFIXES: [&str; 2] = ["_Redacted", "_已涂黑"];
+
+/// `name` before its `.pdf`, in any letter case, and that extension; it is empty when `name` has none.
+fn split_pdf(name: &str) -> (&str, &str) {
     let cut = name.len().saturating_sub(4);
-    let stem = match (name.get(..cut), name.get(cut..)) {
-        (Some(stem), Some(ext)) if ext.eq_ignore_ascii_case(".pdf") => stem,
-        _ => name,
-    };
-    if stem.ends_with("_Redacted") { format!("{stem}.pdf") } else { format!("{stem}_Redacted.pdf") }
+    match (name.get(..cut), name.get(cut..)) {
+        (Some(stem), Some(ext)) if ext.eq_ignore_ascii_case(".pdf") => (stem, ext),
+        _ => (name, ""),
+    }
+}
+
+/// The name to save a document under after [`apply`]: `suffix` before the extension ("contract.pdf" gives
+/// "contract_Redacted.pdf"). A name that already ends in one of [`REDACTED_SUFFIXES`] keeps it alone, and a `suffix` that
+/// is none of them gives way to the English one, so that every name given here is recognized again.
+pub fn redacted_file_name(name: &str, suffix: &str) -> String {
+    let (stem, _) = split_pdf(name);
+    if REDACTED_SUFFIXES.iter().any(|known| stem.ends_with(known)) {
+        return format!("{stem}.pdf");
+    }
+    let suffix = if REDACTED_SUFFIXES.contains(&suffix) { suffix } else { REDACTED_SUFFIXES[0] };
+    format!("{stem}{suffix}.pdf")
+}
+
+/// `name` without what [`redacted_file_name`] added to it, in any language ("contract_Redacted.pdf" gives
+/// "contract.pdf"). Any other name is returned as it is.
+pub fn unredacted_file_name(name: &str) -> String {
+    let (stem, ext) = split_pdf(name);
+    let base = REDACTED_SUFFIXES.iter().find_map(|suffix| stem.strip_suffix(suffix)).filter(|base| !base.is_empty());
+    base.map_or_else(|| name.to_owned(), |base| format!("{base}{ext}"))
 }

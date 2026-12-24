@@ -350,6 +350,214 @@ font	Size	字号
 	the parser crashed	读取程序出错
 	the document has no pages	文档没有页面
 
+# The engine's errors. Files and folders: the system's own words.
+	No such file or directory (os error 2)	找不到这个文件或文件夹
+	Permission denied (os error 13)	没有权限
+	Operation not permitted (os error 1)	系统不允许这样做
+	No space left on device (os error 28)	磁盘空间不足
+	Read-only file system (os error 30)	磁盘是只读的
+	File exists (os error 17)	已有同名的文件
+	Is a directory (os error 21)	这是一个文件夹
+	Not a directory (os error 20)	路径里有一段不是文件夹
+	File name too long (os error 63)	文件名太长
+	Input/output error (os error 5)	读写磁盘时出错
+	Resource busy (os error 16)	文件正被占用
+	Too many open files (os error 24)	打开的文件太多
+	Operation timed out (os error 60)	操作超时
+	Stale NFS file handle (os error 70)	网络磁盘上的文件已失效
+	the full path would be over this system's limit of {a} characters: use a shorter name	完整路径会超过系统限制的 {a} 个字符，请换一个短一些的名称
+	a file name can be at most {a} bytes	文件名最长 {a} 字节
+	{a} is a name Windows reserves for a device	{a} 是 Windows 留给设备的名称
+
+# The engine's errors. Opening, pasting and importing.
+	{a}: Page {b} has content that can't be read. Leave that page out.	{a}：第 {b} 页有无法读取的内容，请不要选这一页。
+	{a}: Word, Excel and PowerPoint files can't be added here yet; open it with File ▸ Open, which converts it to a PDF	{a}：这里还不能添加 Word、Excel 和 PowerPoint 文件。请用“文件 ▸ 打开”打开它，会转换成 PDF
+	{a}: this file type can't be converted; use a PDF, an image, a .txt file or a Word, Excel or PowerPoint file	{a}：不能转换这种文件，请使用 PDF、图片、.txt 文件或 Word、Excel、PowerPoint 文件
+	{a}: the file could not be read	{a}：无法读取文件
+	{a}: its first page has no size	{a}：第一页没有大小
+	{a}: not opened	{a}：没有打开
+	there is no page {a}: the document has {b}	没有第 {a} 页：文档共有 {b} 页
+	page {a} could not be rendered: {b}	无法绘制第 {a} 页：{b}
+	reading it failed unexpectedly ({a})	读取时意外出错（{a}）
+	the page tree could not be read: {a}	无法读取页面列表：{a}
+	encryption not supported: {a}	不支持这种加密方式：{a}
+	the copied objects can't be pasted: {a}	无法粘贴复制的对象：{a}
+	the copied objects' resources could not be copied	无法复制这些对象用到的资源
+	the selected objects draw nothing to copy	选中的对象没有可复制的内容
+	it uses more than {a} objects or {b} MB of fonts, images and other data; copy fewer objects at a time	字体、图片等数据超过 {a} 个对象或 {b} MB，请分几次复制
+	an attached file is encrypted and the document was opened without its password: open it with the password to copy it	有一个附件是加密的，而打开文档时没有输入密码。请用密码打开文档再复制
+	there is no attachment named {a}	没有名为 {a} 的附件
+	{a} is already on those pages	字段 {a} 已在这些页面上
+	{a} pages can't replace {b}	{a} 页不能替换 {b} 页
+	the clipboard image is empty, malformed or exceeds size limits	剪贴板里的图片是空的、已损坏或太大
+
+# The engine's errors. Changing and saving.
+	{a} failed unexpectedly ({b}); the document was not changed	“{a}”意外出错（{b}），文档没有更改
+	removing the form's XFA failed unexpectedly ({a}); the document was not changed	移除表单的 XFA 时意外出错（{a}），文档没有更改
+	a custom property name can't contain {a}	自定义属性的名称不能包含 {a}
+	a custom property name is at most {a} bytes	自定义属性的名称最长 {a} 字节
+	{a} is a standard document property, not a custom one	{a} 是标准的文档属性，不能用作自定义属性
+	at most {a} bookmarks can be added at once	一次最多添加 {a} 个书签
+	bookmarks may nest at most {a} levels deep	书签最多嵌套 {a} 层
+	choose a text style for at least one bookmark level	请至少为一级书签选择文字样式
+	bookmark levels {a} and {b} have the same text style: choose a different one for each level	第 {a} 级和第 {b} 级书签的文字样式相同，请为每一级选择不同的样式
+	no text is set in the chosen styles	没有使用所选样式的文字
+	page {a} would be wider than the {b} points a PDF page can be	第 {a} 页会超过 PDF 页面的最大宽度 {b} 点
+	a header or footer box can hold at most {a} KB of text	页眉或页脚的每一格最多 {a} KB 文字
+	the header start number {a} leaves no room for {b} pages (page numbers stop at {c})	页码从 {a} 开始，编不完 {b} 页（页码最大到 {c}）
+	the Bates start number {a} leaves no room for {b} pages (Bates numbers stop at {c})	贝茨编号从 {a} 开始，编不完 {b} 页（编号最大到 {c}）
+	the header page numbers are too large	页码太大
+	the Bates numbers are too large	贝茨编号太大
+	the mark to replace is no longer on the page	要替换的标记已不在页面上
+	this document records too much header and footer text to find every page one is on: replace the headers and footers on the pages instead	文档里记录的页眉和页脚太多，无法找全所在的页面。请直接替换页面上的页眉和页脚
+	the hairline widths must be numbers of points, above 0 and at most {a}	细线的粗细必须大于 0，最大 {a} 点
+	a page content stream is damaged partway	页面内容有一部分已损坏
+	a page content stream is missing	缺少一部分页面内容
+	the page has a missing or unreadable content stream	页面缺少内容，或内容无法读取
+	the page content is too large to read: {a}	页面内容太多，无法读取：{a}
+	the page content cannot be decoded within its size limit	页面内容太大，无法解码
+	the page has too many resources	页面用到的资源太多
+	the page draws more than {a} images	页面上的图片超过 {a} 张
+	this change comes after a content stream that is damaged or can't be decoded, and what wasn't read can change how the rest of the page reads	这处更改前面的页面内容已损坏或无法解码，会影响后面的内容，所以没有更改
+	this change is in a text object that goes on in a content stream that is damaged or can't be decoded, whose text starts where this text ends	这段文字后面的页面内容已损坏或无法解码，更改会让后面的文字移位，所以没有更改
+
+# The engine's errors. Text and pictures on the page.
+	"{a}" has characters neither {b} nor {c} can show	“{a}”里有 {b} 和 {c} 都显示不了的字
+	"{a}" can't be shown by the {b} fallback	备用字体 {b} 显示不了“{a}”
+	"{a}" can't be shown	无法显示“{a}”
+	the bundled Inter face can't draw "{a}"	内置的 Inter 字体显示不了“{a}”
+	the selected font resource {a} cannot show {b}	选中的字体 {a} 显示不了 {b}
+	the selected font {a} cannot show {b}	选中的字体 {a} 显示不了 {b}
+	the {a} face can't show {b}	字体 {a} 显示不了 {b}
+	the {a} face cannot show {b}	字体 {a} 显示不了 {b}
+	the {a} fallback font has no glyph for {b}	备用字体 {a} 里没有 {b}
+	{a} cannot keep this edit in the original face: {b}; load the complete original font or explicitly choose a replacement	无法用原来的字体 {a} 保留这处更改：{b}。请载入完整的原字体，或另选一种字体
+	{a} has no source glyph for {b}; load the complete original face or explicitly select a replacement	字体 {a} 里没有 {b}。请载入完整的原字体，或另选一种字体
+	the font {a} is not in the document any more	文档里已没有字体 {a}
+	the font size must be between 1 and 500 points	字号须在 1 到 500 点之间
+	the character spacing must be between -{a} and {b} points	字符间距须在 -{a} 到 {b} 点之间
+	the paragraph has no text	这段文字是空的
+	vertical text cannot be moved in a group	直排的文字不能和别的对象一起移动
+	text used as a clipping path cannot be edited: its glyphs mask the artwork behind them	这些文字用来裁剪后面的图形，不能编辑
+	text used as a clipping path cannot be moved in a group	用来裁剪图形的文字不能和别的对象一起移动
+	a selected paragraph no longer exists; select the objects again	选中的一段文字已不存在，请重新选择
+	a selected image no longer exists; select the objects again	选中的一张图片已不存在，请重新选择
+	a selected added item no longer exists; select the objects again	选中的一个对象已不存在，请重新选择
+	a selected object no longer exists; select the objects again	选中的一个对象已不存在，请重新选择
+	select between 1 and 1000 objects to copy	一次可以复制 1 到 1000 个对象
+	select between 1 and 1000 objects to move	一次可以移动 1 到 1000 个对象
+	this page has too many objects to select together	页面上的对象太多，不能一起选择
+	the crop box does not intersect the image	裁剪范围不在图片上
+	grouped Form artwork can be moved, resized, rotated, flipped or deleted; replacing it with a bitmap is not supported	组合的图形可以移动、缩放、旋转、翻转或删除，不能换成图片
+	grouped Form artwork cannot be replaced with a bitmap	组合的图形不能换成图片
+	cropping grouped Form artwork is not supported	不能裁剪组合的图形
+	only grouped Form artwork can be ungrouped	只有组合的图形才能取消组合
+	this artwork can't be ungrouped: {a}	不能取消这个图形的组合：{a}
+
+# The engine's errors. Comments.
+	the drawing has more than {a} points	这幅手绘超过了 {a} 个点
+	erasing would leave a drawing with more than {a} points	擦除后这幅手绘会超过 {a} 个点
+	the drawing is too large to erase at this eraser size	手绘太大，用这么小的橡皮擦不了
+	invalid polygon (it needs three points)	多边形至少要有三个点
+	font size must be 1–400 pt	字号须在 1 到 400 点之间
+	only a picture stamp can be oriented	只有图片图章才能改变方向
+	this comment has no line endings to change	这条批注没有可更改的线条端点
+	the link's zoom must be a positive percentage	链接的缩放比例必须大于 0
+	FDF export exceeds the {a} limit; no data was exported	超过了导出 FDF 的上限（{a}），没有导出
+	the file can't be read: {a}	无法读取文件：{a}
+	the form refused every value in the file, so nothing was imported: {a}	表单没有接受文件里的任何值，所以没有导入：{a}
+
+# The engine's errors. Forms.
+	there is no field named {a}	没有名为 {a} 的字段
+	the document has no page {a}	文档没有第 {a} 页
+	{a} is not a push button	{a} 不是按钮
+	{a} is not a combo box or list box: it has no items to set	{a} 不是下拉列表或列表框，没有可设置的选项
+	{a} is read-only	{a} 是只读的
+	can't flatten {a} on page {b}: it shows ? in place of {c}, which its font can't draw, and flattening would make that permanent (nothing was flattened); change or remove that text first	不能拼合第 {b} 页的 {a}：它的字体显示不了 {c}，现在显示成 ?，拼合后就改不回来了，所以没有拼合。请先更改或删除那些文字
+	the selected image field is no longer available	选中的图片字段已不存在
+
+# The engine's errors. Signing.
+	Couldn't read the signature image: {a}	无法读取签名图片：{a}
+	Couldn't decode the signature image: {a}	无法识别签名图片：{a}
+	Couldn't read the photo: {a}	无法读取照片：{a}
+	Couldn't decode the photo: {a}	无法识别照片：{a}
+	This signature image is larger than 4 megapixels (or 4096 pixels per side), so it can't be previewed.	签名图片超过 400 万像素（或每边超过 4096 像素），无法预览。
+	PKCS #12: {a}	数字 ID 文件：{a}
+	RFC 3161: {a}	时间戳：{a}
+	malformed data: {a}	数据有误。{a}
+	PKCS #12 files that need more than {a} rounds of key derivation ({b} asked for)	打开这个数字 ID 文件要计算 {b} 轮，上限是 {a} 轮
+	public-key protected PKCS #12 files	用公钥保护的数字 ID 文件
+	PKCS #12 encryption {a}	数字 ID 文件的加密方式 {a}
+	private key algorithm {a}	私钥算法 {a}
+	elliptic curve {a}	椭圆曲线 {a}
+	signature algorithm {a}	签名算法 {a}
+	signing with {a} keys	用 {a} 密钥签名
+	{a}-bit RSA keys	{a} 位的 RSA 密钥
+	not supported: {a}	不支持：{a}
+	the certificate does not match the private key	证书和私钥不匹配
+	no private key	里面没有私钥
+	no certificate for the private key	里面没有与私钥对应的证书
+	no certificate found (expected DER, PEM or a PKCS #7 bundle)	没有找到证书（应为 DER、PEM 或 PKCS #7 文件）
+	a PEM block is not closed	PEM 内容不完整
+	no certificates in the trust list	信任列表里没有证书
+	the field {a} is already signed	字段 {a} 已经签过名
+	there is no signature field {a}	没有名为 {a} 的签名字段
+	the value of the field {a} is not a signature	字段 {a} 里的内容不是签名
+	a signature field needs a name that isn't blank	签名字段需要名称
+	save the document's new security settings before signing it	请先保存新的安全设置，再签名
+	the document is too large to sign	文档太大，无法签名
+	the document is too large to timestamp	文档太大，无法加时间戳
+	the signature does not fit its placeholder	签名太长，文档里预留的位置放不下
+	the timestamp token does not fit its placeholder	时间戳太长，文档里预留的位置放不下
+	the document's existing validation data is too large to extend	文档里已有的验证数据太多，不能再添加
+	the signature graphic is empty	签名图形是空的
+	the signature graphic is too large	签名图形太大
+	the signature graphic has no outline that encloses anything	签名图形里没有封闭的轮廓
+
+# The engine's errors. Recognizing text and cleaning up scans.
+	the document changed while its scans were being cleaned up; nothing was changed, try again	清理扫描件期间文档有更改，所以没有清理，请重试
+	cleaning up the scans failed unexpectedly ({a})	清理扫描件时意外出错（{a}）
+	the straightened page could not be cleaned up	页面扶正后无法清理
+	the straightened page could not be encoded: {a}	页面扶正后无法存成图片：{a}
+	object {a} is no longer an image; the scan was not changed	对象 {a} 已不是图片，扫描件没有更改
+	OCR page does not exist	要识别的页面已不存在
+	OCR text layer is too large	识别出的文字太多，无法写入
+	the image is larger than the {a}-pixel side or {b}-pixel limit	图片太大：每边最多 {a} 像素，总共最多 {b} 像素
+	the document has too many pages to auto-tag in one edit (maximum {a})	文档页数太多，一次最多自动标记 {a} 页
+
+# The engine's errors. Printing.
+	{a} is not a page number or label	{a} 不是页码
+	invalid paper size	纸张大小无效
+	invalid number of pages per sheet	每张纸的页数无效
+	invalid tile scale or overlap	拼贴的缩放或重叠无效
+	the overlap is larger than the tile	重叠的部分比一张纸还大
+	the poster would need more than 1024 sheets	海报需要的纸超过 1024 张
+
+# The engine's errors. Redaction, which refuses what it can't be sure of.
+	page {a} has content that can't be read, so it can't be redacted safely	第 {a} 页有无法读取的内容，不能保证涂黑干净，所以没有涂黑
+	the document's page tree and its rendered pages disagree on how many pages there are, so the redaction could not be verified; nothing was changed	文档的页面列表和实际页数对不上，无法核实涂黑结果，所以没有更改
+	{a} redaction mark(s) have no readable area (neither usable QuadPoints nor a usable Rect), so the text under them can't be known; nothing was redacted. Remove those marks or mark the text again, then apply again	有 {a} 个涂黑标记读不出范围，不知道下面是什么内容，所以没有涂黑。请删除这些标记或重新标记，再应用
+	annotation {a} on page {b} has no readable Rect of four finite numbers, so its overlap with the redaction marks can't be checked; repair or remove that annotation, then apply again (nothing was changed)	第 {b} 页的第 {a} 条批注读不出位置，不知道是否在涂黑标记下，所以没有更改。请删除这条批注再应用
+	redaction could not be verified: {a} item(s) were still found under the marks, so nothing was changed	涂黑后核实时，标记下仍有 {a} 项内容，所以没有更改
+	page {a} cannot be redacted safely: {b}; nothing was changed	不能保证第 {a} 页涂黑干净：{b}。没有更改
+	page {a} can't be redacted safely: {b}; the operation was refused	不能保证第 {a} 页涂黑干净：{b}。没有更改
+	the document can't be redacted safely: {a}; the operation was refused	不能保证涂黑干净：{a}。没有更改
+	a tiling pattern carries text or images that cannot be removed safely	填充图案里有文字或图片，无法确保删除
+	pattern resources or content cannot be read completely	填充图案的内容读不全
+	pattern inspection exceeded its resource, depth or decoded-content budget	填充图案太复杂，检查不完
+	page {a} has vertical-writing text while a redaction mark is pending, and HaloPDF cannot tell whether that text lies under the mark yet, so nothing was changed	第 {a} 页有直排的文字，还不能判断它是否在涂黑标记下，所以没有更改
+	page {a} shows text in a font whose CMap has codespace ranges HaloPDF could not read, so it cannot tell which text a string holds while a redaction mark is pending; nothing was changed	第 {a} 页有一种字体的编码无法读取，不知道哪些文字在涂黑标记下，所以没有更改
+	redaction appearance has invalid geometry or exceeds the 8 MiB budget; reduce the marked area, turn off repeated text or apply fewer pages at once (nothing was redacted)	涂黑区域上要画的内容太多。请缩小范围、关闭重复文字，或减少一次应用的页数。没有涂黑
+	a stream the redaction created can't be read back, so the result can't be proven	无法读回涂黑后的内容，不能核实结果
+	the document's tags can't be cleaned completely (an element written in place, or a structure tree too large or too deep to follow); the operation was refused	文档标记里的相应文字清不干净，所以没有更改
+	the document's objects nest too deeply to remove hidden information completely; the operation was refused	文档的结构嵌套太深，隐藏的信息删不干净，所以没有更改
+	the images under these marks are more than one redaction can decode, so nothing was changed; redact fewer pages at a time	这些标记下的图片太多，一次处理不完，所以没有更改。请分几次涂黑
+	finding and storing again what shares JBIG2 symbol data with something being removed would read more of this file than one run allows, so it can't be shown that the data leaves with it; this was refused	要删除的扫描图片和别的图片共用数据，太多了查不完，不能保证删干净，所以没有更改
+	the redaction marks could not be tried ({a}); the document was not changed	无法试着应用涂黑标记（{a}），文档没有更改
+	regex has more than {a} matches on one page; narrow it so that every match can be marked	正则表达式在一页上匹配超过 {a} 处，请写得更具体
+	regex is {a} bytes long; at most {b} are allowed	正则表达式有 {a} 字节，最长 {b} 字节
+	regex matches the empty string, so it would mark nothing useful; require at least one character	正则表达式能匹配空文字，标不出内容。请让它至少匹配一个字符
+
 # The start page.
 	Drop a PDF here to open it	把 PDF 拖到这里打开
 	The files you open are listed here.	打开过的文件会列在这里。
@@ -645,6 +853,7 @@ ribbon tab	Review	审阅
 	Apply redactions…	应用涂黑…
 	Auto-size text to fit redaction region	自动调整文本大小以适应涂黑区域
 	Clear redaction marks	清除涂黑标记
+	_Redacted	_已涂黑
 	Find text and redact	查找文本并涂黑
 	Find text and redact…	查找文本并涂黑…
 	I understand that the redacted content is removed for good	我了解被涂黑的内容将被永久删除
@@ -1036,6 +1245,8 @@ link	Color	颜色
 	Rendering…	正在渲染…
 	Still rendering…	仍在渲染…
 @id	signature.typeTab	键入
+@id	colorPicker.newCaption	新
+@id	colorPicker.currentCaption	当前
 	Type your name.	请输入姓名。
 	Draw your signature.	请手写签名。
 	Choose a picture.	请选择图片。
@@ -1387,6 +1598,12 @@ preferences	Saving	保存
 	Shows all comments of the document in a list.	用列表显示文档里的所有批注。
 	Shows what differs between two versions of a document.	显示两个版本之间的不同。
 	Marks what is to be blacked out; nothing is removed yet.	标出要涂黑的内容，这时还没有删除。
+	Drag over the text or the area to black out, then choose Apply	拖过要涂黑的文字或区域，再点“应用”
+	Takes all the marks away; the content stays.	去掉所有标记，内容不变。
+	Redaction options	涂黑选项
+	Marks whole pages, or sets how the redacted areas look.	标记整页，或设置涂黑后的样子。
+@plural	{n} area to redact|{n} areas to redact	{n} 处待涂黑
+	What is marked is still in the file. Applies the marks, after asking.	标出的内容还在文件里。点按后先询问，再涂黑。
 	Removes what is marked for good.	把标出的内容永久删除。
 	Finds words, numbers or addresses and marks them.	查找词语、号码或地址，并标出来。
 	Removes hidden information such as metadata and comments.	删除隐藏的信息，例如元数据和批注。

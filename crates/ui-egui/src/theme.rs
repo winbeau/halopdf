@@ -8,6 +8,8 @@
 //! - **Light grey window, white cards.** The title bar, ribbon tabs and status bar share one light grey ground; the
 //!   ribbon body, panels and dialogs are white cards on it with a light shadow and a 9-point round; the canvas around
 //!   the pages is a shade darker so the page stands out. Dark mode keeps the same steps in dark greys.
+//! - **Dialogs on an undimmed window.** Its edge (`line.dialog`) and a wide soft shadow (`surface.dialog_shadow`) set a
+//!   dialog off from the page, from the panels and from another dialog under it.
 //! - **Quiet controls.** A plain button is a light grey fill without an edge (`control.fill`), the default button the
 //!   solid accent; a toggle that is on is the neutral selected grey (`state.selected`), never a pink tint. A field is a
 //!   white well with an edge (`control.well`), so it stands out from the grey of its card. Disabled, a field takes that
@@ -103,6 +105,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "icon.fill_bad": "#f3a7a7",
     "icon.fill_disabled": "#e4e4e8",
     "line.border": "#ffffff",
+    "line.dialog": "#b9b9c2",
     "line.control_edge": "#c9c9d0",
     "line.divider": "#e1e1e6",
     "line.focus": "#c8323c",
@@ -118,6 +121,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "surface.raised": "#ffffff",
     "surface.sunken": "#f3f3f5",
     "surface.shadow": "#1c1c261a",
+    "surface.dialog_shadow": "#1c1c2659",
     "text.faint": "#696973",
     "text.muted": "#55555f",
     "text.normal": "#1c1c21",
@@ -144,6 +148,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "icon.fill_bad": "#9c3c40",
     "icon.fill_disabled": "#38383d",
     "line.border": "#2b2b2f",
+    "line.dialog": "#686872",
     "line.control_edge": "#4a4a51",
     "line.divider": "#3a3a40",
     "line.focus": "#e04b56",
@@ -159,6 +164,7 @@ const CRYSTAL_JSON: &[u8] = br##"{
     "surface.raised": "#2b2b2f",
     "surface.sunken": "#333337",
     "surface.shadow": "#00000070",
+    "surface.dialog_shadow": "#00000078",
     "text.faint": "#a2a2ac",
     "text.muted": "#b4b4bd",
     "text.normal": "#ededf0",
@@ -275,6 +281,23 @@ mod tests {
                 let ratio = craft::theme::contrast_ratio(ink, fill);
                 assert!(ratio >= 4.5, "{mode:?}: the text of {name} is {ratio:.2}");
             }
+        }
+    }
+
+    /// A dialog can be told from what it covers, which is not dimmed: its edge from its own ground, from another dialog and
+    /// from a page, and its shadow is darker than a menu's.
+    #[test]
+    fn a_dialog_stands_out_from_the_window_under_it() {
+        for (mode, resolved) in crystal() {
+            let c = &resolved.tokens.color;
+            for (ground, under) in [("another dialog", c.surface.panel), ("a card of one", c.surface.sunken), ("the canvas", c.surface.canvas)] {
+                let ratio = craft::theme::contrast_ratio(c.line.dialog, under);
+                assert!(ratio >= 1.5, "{mode:?}: a dialog's edge on {ground} is {ratio:.2}");
+            }
+            let page = craft::theme::Rgba([255; 4]);
+            let edge = [c.line.dialog, c.surface.panel].map(|side| craft::theme::contrast_ratio(side, page));
+            assert!(edge.into_iter().fold(1.0, f64::max) >= 1.9, "{mode:?}: a dialog on a page: {edge:?}");
+            assert!(c.surface.dialog_shadow.a() > c.surface.shadow.a(), "{mode:?}");
         }
     }
 

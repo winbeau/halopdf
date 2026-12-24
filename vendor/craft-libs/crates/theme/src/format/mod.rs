@@ -140,7 +140,7 @@ pub enum ErrorKind {
         /// What the value must be, such as "at most base.size.control.md".
         rule: &'static str,
     },
-    /// A translucent colour on a surface (`surface.*` except `surface.scrim` and `surface.shadow`).
+    /// A translucent colour on a surface (`surface.*` except `surface.scrim` and the two shadows).
     NotOpaque,
 }
 

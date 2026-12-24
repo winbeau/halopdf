@@ -1,12 +1,11 @@
 //! The Convert tab: other files into PDF, PDF into other files, and scans read and made smaller.
 
-use craft::menu::RibbonRow;
 use craft::ui::contract::Outbox;
 
 use super::items::{Item, large, small};
-use super::{OfficePickKind, RibbonAction, airy_group};
+use super::{Groups, OfficePickKind, RibbonAction, airy_group};
 
-pub(super) fn convert_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn convert_tab(row: &mut Groups<'_, '_>, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "convert.to_pdf", tl!("Create PDF"), "conv-file-pdf", |ui| {
         let office = |kind, label, icon| Item::act(RibbonAction::PickOffice(kind), label, (icon, icon));
         let pressed = large(

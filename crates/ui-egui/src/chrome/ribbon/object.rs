@@ -1,7 +1,6 @@
 //! The tab that comes with a selected object: a picture, a drawn shape, another comment, or a form field. It stands after
 //! the others while the object is selected and does what the object's own menu does.
 
-use craft::menu::RibbonRow;
 use craft::theme::Srgba;
 use craft::ui::contract::{MemoProps, Outbox};
 use craft::ui::primitives::{ContentPainterCx, PaintShape, StrokeWidth};
@@ -13,7 +12,7 @@ use halopdf_engine::{ArrangeOrder, Edit, ImageEdit};
 use super::frame::{Frame, FrameChange, frame_group};
 use super::items::{Item, act, large, small};
 use super::samples::gallery;
-use super::{RibbonAction, airy_group};
+use super::{Groups, RibbonAction, airy, airy_group};
 use crate::HaloPdfApp;
 use crate::comments::{Composer, ComposerKind, SWATCHES, color32};
 use crate::prepare::Arrange;
@@ -215,7 +214,7 @@ fn opacities(now: u32, does: impl Fn(u32) -> RibbonAction) -> Vec<super::items::
     OPACITIES.iter().map(|opacity| act(does(*opacity), format!("{opacity}%")).chosen(now == *opacity)).collect()
 }
 
-pub(super) fn object_tab(row: &mut RibbonRow<'_>, object: &Object, actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn object_tab(row: &mut Groups<'_, '_>, object: &Object, actions: &mut Outbox<'_, RibbonAction>) {
     match object {
         Object::Picture(picture) => picture_tab(row, picture, actions),
         Object::Comment(comment) => comment_tab(row, comment, actions),
@@ -223,7 +222,7 @@ pub(super) fn object_tab(row: &mut RibbonRow<'_>, object: &Object, actions: &mut
     }
 }
 
-fn picture_tab(row: &mut RibbonRow<'_>, picture: &Picture, actions: &mut Outbox<'_, RibbonAction>) {
+fn picture_tab(row: &mut Groups<'_, '_>, picture: &Picture, actions: &mut Outbox<'_, RibbonAction>) {
     use PictureChange as P;
     let does = |change, label, icons| Item::act(RibbonAction::Change(Change::Picture(change)), label, icons);
     let artwork = picture.grouped.then(|| tl!("This is a drawing of several parts, not one picture. Ungroup it first."));
@@ -300,7 +299,7 @@ fn picture_tab(row: &mut RibbonRow<'_>, picture: &Picture, actions: &mut Outbox<
     });
 }
 
-fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<'_, RibbonAction>) {
+fn comment_tab(row: &mut Groups<'_, '_>, comment: &Comment, actions: &mut Outbox<'_, RibbonAction>) {
     use CommentChange as C;
     let does = |change, label, icons| Item::act(RibbonAction::Change(Change::Comment(change)), label, icons);
     let fixed = (!comment.look).then(|| tl!("A comment of this kind can't change its look, or the document doesn't allow it."));
@@ -308,16 +307,11 @@ fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<
     let row_of = |change, label: String| act(RibbonAction::Change(Change::Comment(change)), label);
     if comment.look {
         let colors = craft::menu::RibbonGroup::new("comment.color", tl!("Colour"), craft::behavior::IconId::new("fluent-color-24").into());
-        row.group(colors.first_to_shrink(), |ui| {
-            use craft::ui::contract::{Pad, PadEdges, Props as _, ShowContainer as _, Sizing};
-            ui.add_space(6.0);
-            craft::ui::layout_components::Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).sizing(Sizing::FillHeight).show(ui, |ui, _| {
-                let all: Vec<(usize, &'static str)> = SWATCHES.iter().enumerate().map(|(at, (name, _))| (at, tl!(name))).collect();
-                if let Some(at) = gallery(ui, tl!("Colours"), &all, comment.color, swatch) {
-                    actions.send(RibbonAction::Change(Change::Comment(C::Color(at))));
-                }
-            });
-            ui.add_space(6.0);
+        airy(row, colors.first_to_shrink(), |ui| {
+            let all: Vec<(usize, &'static str)> = SWATCHES.iter().enumerate().map(|(at, (name, _))| (at, tl!(name))).collect();
+            if let Some(at) = gallery(ui, tl!("Colours"), &all, comment.color, swatch) {
+                actions.send(RibbonAction::Change(Change::Comment(C::Color(at))));
+            }
         });
     }
     airy_group(row, "comment.look", tl!("Appearance"), "fluent-line-thickness-24", |ui| {
@@ -363,7 +357,7 @@ fn comment_tab(row: &mut RibbonRow<'_>, comment: &Comment, actions: &mut Outbox<
     });
 }
 
-fn field_tab(row: &mut RibbonRow<'_>, field: &Field, actions: &mut Outbox<'_, RibbonAction>) {
+fn field_tab(row: &mut Groups<'_, '_>, field: &Field, actions: &mut Outbox<'_, RibbonAction>) {
     use FieldChange as F;
     let does = |change, label, icons| Item::act(RibbonAction::Change(Change::Field(change)), label, icons);
     let arrange = |from: usize, to: usize| {

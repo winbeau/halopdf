@@ -154,11 +154,13 @@ fn show_ribbon(app: &mut HaloPdfApp, ui: &mut Ui) {
     let home = app.ribbon_tab == RibbonTabId::Home && !hidden;
     // Everything the tabs read of the app: a tab runs again only when this, or the state of a command on it, changed.
     let state = RibbonState {
+        covered: app.modal_open(),
         language: crate::i18n::current().code(),
         touch: ui.input(|i| i.has_touch_screen()),
         select: matches!(app.quick_tool, QuickTool::Select),
         hand: matches!(app.quick_tool, QuickTool::Hand),
         edit_text: matches!(app.quick_tool, QuickTool::EditText),
+        redact: matches!(app.quick_tool, QuickTool::Redact),
         comment_tool: if let QuickTool::Comment(tool) = app.quick_tool { Some(tool.command()) } else { None },
         comment_pinned: app.comment_prefs.pinned,
         markup: home::Markup::in_hand(app),
@@ -234,6 +236,8 @@ fn follow_object(app: &mut HaloPdfApp, ui: &Ui, selected: bool) {
 /// What the tabs read of the app besides the commands' states, which the framework follows.
 #[derive(MemoProps)]
 struct RibbonState {
+    /// Whether a dialog is open over the window.
+    covered: bool,
     /// The interface language: the tabs translate their labels.
     language: &'static str,
     /// Whether a finger has touched the screen: egui's text fields, such as the font box's, then leave drags to scrolling.
@@ -241,6 +245,7 @@ struct RibbonState {
     select: bool,
     hand: bool,
     edit_text: bool,
+    redact: bool,
     /// The command of the comment or drawing tool in hand.
     comment_tool: Option<&'static str>,
     comment_pinned: bool,
@@ -258,8 +263,16 @@ struct RibbonState {
     format: Option<crate::format_text_ui::ribbon::Shown>,
 }
 
+/// The row a tab puts its groups in.
+struct Groups<'a, 'b> {
+    row: &'a mut RibbonRow<'b>,
+    /// A dialog is open: the buttons with an action of the ribbon's own are off, as the commands are.
+    covered: bool,
+}
+
 /// Shows the groups of `tab`.
 fn show_tab(row: &mut RibbonRow<'_>, tab: &RibbonTabId, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
+    let row = &mut Groups { row, covered: state.covered };
     match tab {
         RibbonTabId::Home => home::home_tab(row, state, actions),
         RibbonTabId::Insert => insert::insert_tab(row, &state.seals, actions),
@@ -361,15 +374,16 @@ pub(crate) fn pick_office_to_pdf(app: &mut HaloPdfApp, kind: OfficePickKind) {
 
 /// A group of `row` with room at both sides, so that its controls keep clear of the dividers. The ribbon's card keeps the
 /// room above and below; the group is as high as the row, so a column of small buttons stands in its middle.
-fn airy_group(row: &mut RibbonRow<'_>, key: &'static str, title: &'static str, icon: &'static str, body: impl FnMut(&mut Ui)) {
+fn airy_group(row: &mut Groups<'_, '_>, key: &'static str, title: &'static str, icon: &'static str, body: impl FnMut(&mut Ui)) {
     airy(row, RibbonGroup::new(key, title, IconId::new(icon).into()), body);
 }
 
 /// [`airy_group`], `group` being one with more than a title and an icon.
-fn airy(row: &mut RibbonRow<'_>, group: RibbonGroup, mut body: impl FnMut(&mut Ui)) {
-    row.group(group, |ui| {
+fn airy(row: &mut Groups<'_, '_>, group: RibbonGroup, mut body: impl FnMut(&mut Ui)) {
+    let on = !row.covered;
+    row.row.group(group, |ui| {
         ui.add_space(6.0);
-        Row::new().pad(Pad::Control).pad_edges(PadEdges::Inline).gap(Gap::Row).sizing(Sizing::FillHeight).show(ui, |ui, _| body(ui));
+        Row::new().enabled(on).pad(Pad::Control).pad_edges(PadEdges::Inline).gap(Gap::Row).sizing(Sizing::FillHeight).show(ui, |ui, _| body(ui));
         ui.add_space(6.0);
     });
 }

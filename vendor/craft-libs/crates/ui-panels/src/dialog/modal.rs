@@ -129,17 +129,7 @@ impl<'a> Dialog<'a> {
     /// A modal dialog titled `title`, with a close action; it moves by its title band and is not resizable until
     /// `resizable` says so.
     pub fn new(title: impl Into<Label>) -> Self {
-        let overlay = Overlay::dialog().resizable(false);
-        Dialog::on(title, overlay, HEADER.band(DragBand::Move))
-    }
-
-    /// A prompt titled `title`: a dialog centred with its content capped, fixed in place and
-    /// not remembered.
-    pub fn prompt(title: impl Into<Label>) -> Self {
-        Dialog::on(title, Overlay::dialog().movable(false).resizable(false), HEADER)
-    }
-
-    fn on(title: impl Into<Label>, overlay: Overlay, header: HeaderRegion) -> Self {
+        let (overlay, header) = (Overlay::dialog().resizable(false), HEADER.band(DragBand::Move));
         // The dialog is an instance of the application scope, so its edit commands reach it while a modal layer blocks the
         // application's own.
         let props = frame::chrome_props().mount(Mount::Layer(overlay)).header(header).command_scope(crate::runtime::commands::CommandScope::APP);
@@ -165,6 +155,11 @@ impl<'a> Dialog<'a> {
             refusal: None,
         }
         .label(title)
+    }
+
+    /// A prompt titled `title`: a dialog that asks something. It opens in the middle, and its place is not remembered.
+    pub fn prompt(title: impl Into<Label>) -> Self {
+        Dialog::new(title)
     }
 
     /// Changes the layer the dialog shows in, for the settings without a setter of their own: the size a resizable

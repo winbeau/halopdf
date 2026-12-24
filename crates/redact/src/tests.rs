@@ -4775,6 +4775,7 @@ fn clearing_marks_releases_a_group_member_of_a_mark() {
 
 #[test]
 fn redacted_copies_are_named_with_redacted_before_the_extension() {
+    let redacted_file_name = |name| super::redacted_file_name(name, "_Redacted");
     assert_eq!(redacted_file_name("contract.pdf"), "contract_Redacted.pdf");
     assert_eq!(redacted_file_name("SCAN.PDF"), "SCAN_Redacted.pdf");
     assert_eq!(redacted_file_name("Report.Pdf"), "Report_Redacted.pdf");
@@ -4782,6 +4783,31 @@ fn redacted_copies_are_named_with_redacted_before_the_extension() {
     assert_eq!(redacted_file_name("Untitled"), "Untitled_Redacted.pdf");
     // Redacting a redacted copy again does not add a second suffix.
     assert_eq!(redacted_file_name("contract_Redacted.pdf"), "contract_Redacted.pdf");
+}
+
+/// A redacted copy named in one language is known as one in every other: it takes no second suffix, and the name of the
+/// document it was made of comes back from either.
+#[test]
+fn a_redacted_copy_is_known_by_its_name_in_either_language() {
+    assert_eq!(redacted_file_name("合同.pdf", "_已涂黑"), "合同_已涂黑.pdf");
+    assert_eq!(redacted_file_name("涂黑", "_已涂黑"), "涂黑_已涂黑.pdf");
+    for name in ["合同_已涂黑.pdf", "contract_Redacted.pdf"] {
+        for suffix in REDACTED_SUFFIXES {
+            assert_eq!(redacted_file_name(name, suffix), name);
+        }
+    }
+    assert_eq!(redacted_file_name("contract.pdf", "_Geschwärzt"), "contract_Redacted.pdf", "a suffix no one would recognize");
+    for (copy, original) in [
+        ("合同_已涂黑.pdf", "合同.pdf"),
+        ("合同_已涂黑.PDF", "合同.PDF"),
+        ("合同_已涂黑", "合同"),
+        ("contract_Redacted.pdf", "contract.pdf"),
+        ("合同.pdf", "合同.pdf"),
+        ("_已涂黑.pdf", "_已涂黑.pdf"),
+        ("已涂黑.pdf", "已涂黑.pdf"),
+    ] {
+        assert_eq!(unredacted_file_name(copy), original);
+    }
 }
 
 #[test]

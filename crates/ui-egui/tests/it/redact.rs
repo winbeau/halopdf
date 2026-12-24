@@ -69,9 +69,14 @@ fn marks(h: &Harness<'static, HaloPdfApp>) -> usize {
 #[test]
 fn marking_applying_and_clearing() {
     let mut h = harness();
+    let page = h.state().views[0].page_screen_rect(0);
     assert!(h.execute("redact.mark"));
     h.run_steps(2);
-    assert!(h.query_all_by_label("Redact a PDF").count() >= 1, "the panel title shows");
+    assert_eq!(h.state().views[0].page_screen_rect(0), page, "the tool in hand leaves the page where it was");
+    assert!(h.query_by_label("Redact a PDF").is_none(), "its panel stays closed");
+    assert!(h.execute("redact.mark"));
+    h.run_steps(2);
+    assert!(h.query_all_by_label("Redact a PDF").count() >= 1, "asked for again, the panel shows");
     // Draw a box in an empty part of the page.
     let (a, b) = (at(&h, 40.0, 280.0), at(&h, 200.0, 320.0));
     h.hover_at(a);
@@ -297,6 +302,56 @@ fn saving_after_applying_redactions_asks_where() {
     assert_eq!(s.views[0].redactions_applied, 0);
     let ctx_h = h.ctx.clone();
     assert!(h.state_mut().save_active(&ctx_h, SaveTarget::InPlace), "the next Save writes the copy in place");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// In Chinese the copy is offered as `_已涂黑`, and is known by that name as `_Redacted` is: undoing the saved redactions
+/// offers the document's own name, not the redacted copy's, and in English the copy keeps its one suffix.
+#[test]
+fn a_redacted_copy_is_named_in_the_language_of_the_interface() {
+    if crate::support::skip_without_catalogs("a_redacted_copy_is_named_in_the_language_of_the_interface") {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("halopdf-redacted-named-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let original = dir.join("合同.pdf");
+    std::fs::write(&original, include_bytes!("../data/form.pdf")).unwrap();
+    let files = Arc::new(ScriptedFiles::new());
+    let mut h = harness_on_file(original.to_string_lossy().into_owned(), files.clone());
+    // Applies marks on the page, and saves to `to`; the name Save offers.
+    let offered = |h: &mut Harness<'static, HaloPdfApp>, to: &std::path::Path| {
+        pick(&files, to);
+        let ctx = h.ctx.clone();
+        assert!(!h.state_mut().save_active(&ctx, SaveTarget::InPlace), "Save asks where");
+        h.run_steps(3);
+        files.requests().last().and_then(|request| request.file_name.clone()).expect("a name is offered")
+    };
+    let apply = |h: &mut Harness<'static, HaloPdfApp>| {
+        h.execute("redact.pages");
+        h.run_steps(2);
+        h.get_by_label("Mark").click();
+        h.run_steps(3);
+        assert!(h.execute("redact.apply"));
+        h.run_steps(2);
+        crate::support::press_apply(h);
+        h.run_steps(4);
+    };
+    apply(&mut h);
+    h.set_option("language", "zh-Hans").unwrap();
+    h.run_steps(2);
+    let copy = dir.join("合同_已涂黑.pdf");
+    assert_eq!(offered(&mut h, &copy), "合同_已涂黑.pdf");
+    h.execute("edit.undo");
+    h.run_steps(3);
+    assert_eq!(offered(&mut h, &dir.join("合同（还原）.pdf")), "合同.pdf", "the restored text isn't offered the redacted copy's name");
+    h.execute("edit.redo");
+    h.run_steps(3);
+    assert_eq!(offered(&mut h, &copy), "合同（还原）_已涂黑.pdf");
+    h.set_option("language", "en").unwrap();
+    h.run_steps(2);
+    apply(&mut h);
+    assert_eq!(offered(&mut h, &copy), "合同_已涂黑.pdf", "the copy keeps its one suffix in English");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -936,13 +991,13 @@ fn applying_says_where_the_removed_text_is_still_held() {
     crate::support::settle(&mut h);
     assert!(h.execute("redact.mark"));
     h.run_steps(2);
-    // Redact pages ▸ current page, then Redact all ▸ Apply.
+    // Redact pages ▸ current page, then the count of marks in the status bar ▸ Apply.
     h.execute("redact.pages");
     h.run_steps(2);
     h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 1);
-    h.get_by_label("Redact all").click();
+    h.get_by_label("1 area to redact").click();
     h.run_steps(3);
     crate::support::press_apply(&mut h);
     h.run_steps(4);
@@ -998,7 +1053,7 @@ fn applying_says_the_pdfa_identification_was_written_back() {
     h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 1);
-    h.get_by_label("Redact all").click();
+    h.get_by_label("1 area to redact").click();
     h.run_steps(3);
     crate::support::press_apply(&mut h);
     h.run_steps(4);

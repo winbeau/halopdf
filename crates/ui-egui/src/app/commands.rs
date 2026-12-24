@@ -211,8 +211,7 @@ impl HaloPdfApp {
         }
     }
 
-    /// Opens a right panel, or closes it with `None`, because the user chose to. Closing Comments
-    /// keeps comment tools from reopening it; opening it again lets them (#225). A choice made in
+    /// Opens a right panel, or closes it with `None`, because the user chose to. A choice made in
     /// Read mode replaces the pane saved on the way in, so leaving Read mode doesn't undo it.
     pub fn choose_right_panel(&mut self, panel: Option<RightPanel>) {
         self.right_panel_chosen(self.right(), panel);
@@ -227,11 +226,6 @@ impl HaloPdfApp {
     pub(crate) fn right_panel_chosen(&mut self, before: Option<RightPanel>, panel: Option<RightPanel>) {
         if self.mode == Mode::Read {
             self.right_before_read = None;
-        }
-        if panel == Some(RightPanel::Comments) {
-            self.comments_panel_closed = false;
-        } else if panel.is_none() && before == Some(RightPanel::Comments) {
-            self.comments_panel_closed = true;
         }
         if panel.is_some() {
             self.right_panel_closed = false;

@@ -105,14 +105,15 @@ fn a_stacked_label_breaks_at_its_own_line_break() {
     }
 }
 
-/// In a ribbon, stacked buttons share one height whether their labels take one line or two, and lay out from their
-/// tops, so their icons and first lines sit on one line across the row, as the ribbon's large buttons did.
+/// In a ribbon whose look keeps two lines for its labels, stacked buttons share one height whether theirs take one line or
+/// two, and lay out from their tops, so their icons and first lines sit on one line across the row.
 #[trial]
 fn a_ribbons_stacked_buttons_share_one_height_and_one_first_line() {
     let ids = Rc::new(RefCell::new(Vec::<Id>::new()));
     let seen = Rc::clone(&ids);
     let mut fixture = Fixture::new(move |ui| {
-        in_ribbon(ui, |ui| {
+        let look = craft_ui::buttons::RibbonLook::new(26, 16).card(2);
+        in_ribbon_with(ui, look, |ui| {
             let one = Button::new("Pictures").icon(IconId::new("copy")).arrangement(Arrangement::Stacked).show(ui).response.id;
             let two = Button::new("Page\nNumber").icon(IconId::new("copy")).arrangement(Arrangement::Stacked).show(ui).response.id;
             *seen.borrow_mut() = vec![one, two];
@@ -266,6 +267,21 @@ fn shown(name: &str, show: fn(&mut Ui) -> Response, compact: bool) -> Shown {
     Shown { width: rect.width(), painted, named, tooltip }
 }
 
+/// A ribbon's button that is `selected` (the tool in hand) stands on a plate at rest, which one that is not has not.
+#[trial]
+fn a_ribbons_selected_button_looks_pressed_in() {
+    let shapes = |selected: bool| {
+        let mut fixture = Fixture::new(move |ui| {
+            in_ribbon(ui, |ui| {
+                let _ = Button::new("Redact").selected(selected).show(ui);
+            });
+        });
+        fixture.settle();
+        fixture.shape_bounds().len()
+    };
+    assert!(shapes(true) > shapes(false), "{} shapes against {}", shapes(true), shapes(false));
+}
+
 #[trial]
 fn an_inline_button_drops_its_label_under_a_compact_group_and_names_itself_by_tooltip() {
     type Case<'a> = (&'a str, fn(&mut Ui) -> Response);
@@ -373,10 +389,15 @@ fn seen(type_name: &str, name: &str, show: impl Fn(&mut Ui) + 'static) -> (Optio
 
 /// Shows `show` where a ribbon group shows its content.
 fn in_ribbon(ui: &mut Ui, show: impl FnOnce(&mut Ui)) {
+    in_ribbon_with(ui, craft_ui::buttons::RibbonLook::default(), show);
+}
+
+fn in_ribbon_with(ui: &mut Ui, look: craft_ui::buttons::RibbonLook, show: impl FnOnce(&mut Ui)) {
     with_env(
         ui,
         |overrides| {
             overrides.values.set(ControlPlace::Ribbon);
+            overrides.values.set(look);
         },
         show,
     );
@@ -405,7 +426,11 @@ fn a_ribbons_buttons_are_flat_at_rest_unless_they_ask_for_a_variant() {
         });
     });
     assert!(ghost.is_some(), "a button has a surface");
-    assert_eq!(ribbon, ghost, "a ribbon button draws the ghost surface");
+    // Off, that is: a ribbon's has a look for the tool in hand besides.
+    let off = |look: &Option<craft_ui::style::SurfaceLook>| {
+        look.as_ref().map(|look| (look.kind, look.fill.off, look.border.as_ref().map(|border| border.off), look.radius))
+    };
+    assert_eq!(off(&ribbon), off(&ghost), "a ribbon button draws the ghost surface");
     let flat = ribbon.clone().expect("a ribbon button has a surface");
     assert_ne!(standard, ghost, "outside a ribbon the default look stays");
     assert_ne!(primary, ghost, "a variant asked for in a ribbon stays");
