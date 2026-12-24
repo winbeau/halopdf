@@ -85,7 +85,6 @@ craft-text = { path = "crates/text" }
 craft-tiff = { path = "crates/tiff" }
 craft-metadata = { path = "crates/metadata" }
 craft-theme = { path = "crates/theme" }
-craft-theme-store = { path = "crates/theme-store" }
 craft-tracked = { path = "crates/tracked" }
 craft-ui = { path = "crates/ui" }
 craft-ui-canvas = { path = "crates/ui-canvas" }

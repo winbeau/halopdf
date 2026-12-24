@@ -96,8 +96,6 @@ pub use craft_svg as svg;
 #[cfg(feature = "text")]
 pub use craft_text as text;
 pub use craft_theme as theme;
-#[cfg(feature = "theme-store")]
-pub use craft_theme_store as theme_store;
 #[cfg(feature = "tiff")]
 pub use craft_tiff as tiff;
 #[cfg(feature = "tracked")]

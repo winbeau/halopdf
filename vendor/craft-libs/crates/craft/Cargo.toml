@@ -39,7 +39,6 @@ craft-quit = { workspace = true, optional = true }
 craft-settings = { workspace = true, optional = true }
 craft-review = { workspace = true, optional = true }
 craft-text = { workspace = true, optional = true }
-craft-theme-store = { workspace = true, optional = true }
 craft-web-api = { workspace = true, optional = true }
 craft-web-host = { workspace = true, optional = true }
 craft-window = { workspace = true, optional = true }
@@ -89,7 +88,6 @@ ui = [
     "craft-review?/ui",
 
     "craft-text?/ui",
-    "craft-theme-store?/ui",
 
     "craft-window?/ui",
 ]
@@ -109,8 +107,6 @@ screen-testing = [
 
     "craft-text?/screen-testing",
 
-    "craft-theme-store?/screen-testing",
-
 ]
 suite = [
     "screen-testing",
@@ -128,12 +124,9 @@ suite = [
 
     "craft-text?/suite",
 
-    "craft-theme-store?/suite",
-
 ]
 
 atomic = ["dep:craft-atomic"]
-
 
 cfb = ["dep:craft-cfb"]
 
@@ -276,8 +269,6 @@ svg-tree-text = ["svg", "craft-svg/tree-text"]
 
 text = ["dep:craft-text", "keymap"]
 text-find = ["text", "craft-text/find"]
-
-theme-store = ["dep:craft-theme-store"]
 
 tiff = ["dep:craft-tiff"]
 tiff-plain-rgba16 = ["tiff", "craft-tiff/plain-rgba16"]
