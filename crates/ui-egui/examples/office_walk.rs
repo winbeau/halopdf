@@ -33,6 +33,7 @@ use egui::accesskit::Role;
 use egui::{Modifiers, PointerButton, Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_engine::office::{OfficeProblem, Program, Step};
 use halopdf_engine::print::spool::Printer;
 use halopdf_ui_egui::i18n::Lang;
 use halopdf_ui_egui::{APP_INFO, AppServices, HaloPdfApp};
@@ -231,7 +232,9 @@ fn find(h: &App, name: &str) -> Result<Rect, String> {
     let matching = |whole: bool, passive_too: bool| -> Vec<&Found> {
         all.iter()
             .filter(|n| role.map_or(passive_too || !passive.contains(&n.role), |role| format!("{:?}", n.role) == role))
-            .filter(|n| if whole { n.label == name || n.label.is_empty() && n.value == name } else { n.label.contains(name) || n.value.contains(name) })
+            .filter(
+                |n| if whole { n.label == name || n.label.is_empty() && n.value == name } else { n.label.contains(name) || n.value.contains(name) },
+            )
             .collect()
     };
     let found = [(true, false), (false, false), (true, true), (false, true)].into_iter().map(|(w, p)| matching(w, p)).find(|f| !f.is_empty());
@@ -464,8 +467,11 @@ impl Walk {
 
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [folder, rest @ ..] = args.as_slice() else { return Err("usage: office_walk <out-folder> [zh-hans] [dark] [1440x900] [scale=2] < walk.txt".into()) };
-    let size = rest.iter().find_map(|a| a.split_once('x').and_then(|(w, h)| Some(vec2(w.parse().ok()?, h.parse().ok()?)))).unwrap_or(vec2(1440.0, 900.0));
+    let [folder, rest @ ..] = args.as_slice() else {
+        return Err("usage: office_walk <out-folder> [zh-hans] [dark] [1440x900] [scale=2] < walk.txt".into());
+    };
+    let size =
+        rest.iter().find_map(|a| a.split_once('x').and_then(|(w, h)| Some(vec2(w.parse().ok()?, h.parse().ok()?)))).unwrap_or(vec2(1440.0, 900.0));
     let scale = rest.iter().find_map(|a| a.strip_prefix("scale=")?.parse().ok()).unwrap_or(1.0f32);
     let language = rest.iter().find(|a| Lang::from_code(a).is_some()).cloned().unwrap_or_else(|| "zh-hans".into());
     let theme = if rest.iter().any(|a| a == "dark") { "dark" } else { "light" };
@@ -502,6 +508,12 @@ fn main() -> Result<(), String> {
             Ok(String::new())
         }));
         app.preview_opener = Some(Arc::new(|_| Ok(())));
+        // Nor does a walk start Word, Excel or PowerPoint: the conversion goes on until the walk ends.
+        app.set_office_converter(|_, follow| {
+            (follow.step)(Step::Converting(Program::PowerPoint));
+            std::thread::sleep(Duration::from_secs(600));
+            Err(OfficeProblem::Cancelled)
+        });
         app
     });
     craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);

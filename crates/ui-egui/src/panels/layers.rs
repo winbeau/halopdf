@@ -86,12 +86,10 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
         ColumnSpec::toggle(EYE, Label::Empty, craft::ui::contract::ToggleColumn::sweepable()).icon(IconId::new("eye")),
         ColumnSpec::new(NAME, Label::Empty, ColumnWidth::fill(1.0)),
     ];
-    let out = List::<usize>::new(tl!("Layers").to_string())
-        .header(false)
-        .tree(true)
-        .select(SelectMode::Single)
-        .columns(columns)
-        .show_items(ui, &order, &mut |key, icx| {
+    let out = List::<usize>::new(tl!("Layers").to_string()).header(false).tree(true).select(SelectMode::Single).columns(columns).show_items(
+        ui,
+        &order,
+        &mut |key, icx| {
             let Some(row) = info.layer_order.get(*key) else { return ListRow::new("") };
             let depth = row.depth.min(MAX_DEPTH);
             match &row.item {
@@ -107,7 +105,8 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
                     if layer.visible { list_row } else { list_row.ink(RowInk::Dimmed) }
                 }
             }
-        });
+        },
+    );
     // The eye reports a toggle. A click on the row's own area is a selection: it flips what the eye shows.
     let mut toggled = false;
     for event in &out.events {

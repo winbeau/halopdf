@@ -86,7 +86,7 @@ fn wheel_zoom_is_scoped_to_the_viewport_and_respects_existing_limits() {
 }
 
 #[test]
-fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant_where_no_status_bar_says_it() {
+fn page_size_shows_while_the_pointer_is_in_the_bottom_left_quadrant() {
     let mut h = harness();
     let area = h.state().views[0].viewport_rect();
     let shown = |h: &App| {

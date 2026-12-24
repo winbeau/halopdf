@@ -215,6 +215,11 @@
 	From PowerPoint	从 PPT
 font	Size	字号
 	CONFIDENTIAL	机密
+	{words} on {pages}	在 {pages}上{words}
+	Recognized 1 word	识别了 1 处文字
+	Recognized {n} words	识别了 {n} 处文字
+	Recognized {w} words in 1 file	在 1 个文件中识别了 {w} 处文字
+	Recognized {w} words in {n} files	在 {n} 个文件中识别了 {w} 处文字
 
 # Errors of the engine that a user can meet (`engine_text` in src/i18n.rs), and names and notices around them.
 	{name} (signed version)	{name}（签名时的版本）

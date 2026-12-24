@@ -341,7 +341,13 @@ impl Page<'_> {
         // Along the thumbnails, of which Tab reaches one.
         if let Some(at) = NewCard::ALL.iter().position(|card| Some(card.id()) == focused) {
             let step = |forward| ui.input_mut(|i| i.consume_key(Modifiers::NONE, if forward { Key::ArrowRight } else { Key::ArrowLeft }));
-            let next = if step(true) { at + 1 } else if step(false) { at.saturating_sub(1) } else { at };
+            let next = if step(true) {
+                at + 1
+            } else if step(false) {
+                at.saturating_sub(1)
+            } else {
+                at
+            };
             if let Some(card) = NewCard::ALL.get(next).filter(|_| next != at) {
                 self.state.selected = Some(Pick::New(*card));
                 // At once: the one that still has the keyboard would take the selection back.

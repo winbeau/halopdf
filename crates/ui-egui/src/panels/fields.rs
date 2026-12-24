@@ -160,29 +160,25 @@ pub(crate) fn show(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
         None,
     );
     let mode = if preparing { SelectMode::Multi } else { SelectMode::None };
-    let out = List::<FieldRow>::new(tl!("Fields").to_string()).select(mode).selection(Bind::given(shown)).show_items(
-        ui,
-        &rows,
-        &mut |key, _| {
-            let Some(row) = rows.get(key) else { return ListRow::new("") };
-            let Some(field) = row.field else {
-                let page = if let FieldRow::Page(p) = &row.key { *p } else { None };
-                return ListRow::new(heading(info, page)).section_heading();
-            };
-            let mut list_row = ListRow::new(field.name.clone()).icon(IconSpec::svg(kind_icon(&field.kind))).tooltip(field_tip(field));
-            if let Some(value) = &field.value {
-                list_row = list_row.optional(value.clone());
-            }
-            if preparing && field.page.is_some() {
-                // Each arrow names the field it moves.
-                let named = |tip: &str| format!("{}: {}", tl!(tip), field.name);
-                list_row = list_row
-                    .trailing_part(EARLIER, TrailingFace::Icon(IconSpec::svg(IconId::new("chevron_up"))), named("Earlier in tab order"))
-                    .trailing_part(LATER, TrailingFace::Icon(IconSpec::svg(IconId::new("chevron_down"))), named("Later in tab order"));
-            }
-            list_row
-        },
-    );
+    let out = List::<FieldRow>::new(tl!("Fields").to_string()).select(mode).selection(Bind::given(shown)).show_items(ui, &rows, &mut |key, _| {
+        let Some(row) = rows.get(key) else { return ListRow::new("") };
+        let Some(field) = row.field else {
+            let page = if let FieldRow::Page(p) = &row.key { *p } else { None };
+            return ListRow::new(heading(info, page)).section_heading();
+        };
+        let mut list_row = ListRow::new(field.name.clone()).icon(IconSpec::svg(kind_icon(&field.kind))).tooltip(field_tip(field));
+        if let Some(value) = &field.value {
+            list_row = list_row.optional(value.clone());
+        }
+        if preparing && field.page.is_some() {
+            // Each arrow names the field it moves.
+            let named = |tip: &str| format!("{}: {}", tl!(tip), field.name);
+            list_row = list_row
+                .trailing_part(EARLIER, TrailingFace::Icon(IconSpec::svg(IconId::new("chevron_up"))), named("Earlier in tab order"))
+                .trailing_part(LATER, TrailingFace::Icon(IconSpec::svg(IconId::new("chevron_down"))), named("Later in tab order"));
+        }
+        list_row
+    });
     let mut flashed = false;
     let mut flash = |key: &FieldRow, result: &mut PanelResult| {
         if let Some(Row { field: Some(f), .. }) = rows.get(key)

@@ -750,7 +750,8 @@ fn what_is_wrong_with_a_file_is_told_in_chinese() {
 fn the_engines_translated_errors_are_still_worded_so() {
     let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut sources = String::new();
-    let mut folders: Vec<_> = std::fs::read_dir(&crates).unwrap().flatten().filter(|e| e.file_name() != "ui-egui").map(|e| e.path().join("src")).collect();
+    let mut folders: Vec<_> =
+        std::fs::read_dir(&crates).unwrap().flatten().filter(|e| e.file_name() != "ui-egui").map(|e| e.path().join("src")).collect();
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
             let path = entry.path();
