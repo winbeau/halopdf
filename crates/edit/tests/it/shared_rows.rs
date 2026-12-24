@@ -295,6 +295,23 @@ fn characters_said_within_a_row_stay_in_it() {
     }
 }
 
+/// The operators of a row whose last character is said beside it stay when a row is put in below it.
+#[test]
+fn a_row_goes_below_one_that_ends_in_a_said_character() {
+    let content = "BT /T0 10 Tf 60 700 Td [<01> 20 <02> -35 <03>] TJ /Span << /ActualText <FEFF4E8C> >> BDC <04> Tj EMC ET";
+    let mut doc = crate::title_edits::page(content, &[("AAAAAA+HalopdfTstSong", "\u{672C}\u{62A5}\u{544A}\u{2F06}")]);
+    let own = text_blocks(&doc, 0).unwrap()[0].editor_text.clone();
+    assert_eq!(own, "\u{672C}\u{62A5}\u{544A}\u{4E8C}");
+    let draft = format!("{own}\n\u{672C}\u{62A5}");
+    halopdf_edit::rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+    assert_eq!(text_blocks(&doc, 0).unwrap().iter().map(|b| b.editor_text.as_str()).collect::<Vec<_>>(), [draft.as_str()]);
+    let ops = super::lines_along_text::content(&doc);
+    assert!(
+        ops.iter().any(|op| op.contains("20 <02> -35") || op.contains("20 (") && op.contains("-35 (")),
+        "its letters are set as they were: {ops:?}"
+    );
+}
+
 /// A row typed below a paragraph leaves all rows above it as they were, with their kerning and their gaps, and what comes after
 /// it in the page where it is.
 #[test]

@@ -2346,13 +2346,16 @@ fn after_line((doc, res): (&Document, &Dict), line: &TextLine, ops: &[Op]) -> Op
     let shown = interpret(doc, ops, res, &mut HashMap::new(), &mut Carry::new(), None, None).ok()?;
     let s = shown.iter().find(|s| s.op == last).filter(|s| s.state.vertical.is_none())?;
     let mut origin = Origin { state: TextState::of(&s.state), ..line.origin.clone() };
-    let mut at = last + 1;
-    if ops.get(at)?.is("ET") {
-        // After its text object. What was set in it still is.
-        at += 1;
+    let past = |mut at: usize| {
         while ops.get(at).is_some_and(|op| op.is("EMC")) && said_around(ops, at).is_some() {
             at += 1;
         }
+        at
+    };
+    let mut at = past(last + 1);
+    if ops.get(at)?.is("ET") {
+        // After its text object. What was set in it still is.
+        at = past(at + 1);
         said_around(ops, at).is_none().then_some(())?;
         (origin.bt_op, origin.bt_state) = (at, origin.state.clone());
         return Some(RewriteAnchor { origin, drop: Default::default(), start: at, split: false });
