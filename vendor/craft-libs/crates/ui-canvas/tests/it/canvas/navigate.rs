@@ -8,6 +8,7 @@ use craft_ui::canvas::{
     Autoscroll, Canvas, CanvasSpace, CanvasTool, MiddleAutoscrollFeel, MiddleButton, Momentary, MomentaryCommands, MomentaryTool, NavigationOptions,
     ToolAction, ToolContext, ToolHost, ToolPath, ToolPointer, ViewCommands, ViewRequest, WheelNavigation, WheelScheme, tool_pass,
 };
+use craft_ui::choice::Checkbox;
 use craft_ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft_ui::primitives::Draw;
 use craft_ui::runtime::access::Role;
@@ -15,7 +16,6 @@ use craft_ui::runtime::commands::{self, AppCatalog, Binding, CommandDef, Command
 use craft_ui::runtime::frame;
 use craft_ui::testing::{Fixture, pointer, trial};
 use craft_ui::text::NumberField;
-use craft_ui::value_drag::Slider;
 use egui::{Key, Modifiers, Pos2, TouchPhase, Vec2};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -164,12 +164,12 @@ fn cmd_or_ctrl_with_page_down_on_a_focused_canvas_control_scrolls_the_canvas_sid
             .id(canvas)
             .document(Size::new(4000.0, 4000.0))
             .view(given)
-            .show(ui, |ui, _| Slider::new(Bind::given(30.0), 0.0..=100.0).label("Level").show(ui));
+            .show(ui, |ui, _| Checkbox::new(Bind::given(false)).label("Level").show(ui));
         shown.set(canvas.output.view.unwrap_or(given));
     });
     fixture.settle();
-    let slider = fixture.by_label("Level").expect("the slider is shown");
-    fixture.click(&slider);
+    let shown = fixture.by_label("Level").expect("the check box is shown");
+    fixture.click(&shown);
     let control = fixture.focused_stop();
     assert!(control.is_some_and(|(id, _)| Some(id) != fixture.root_id()), "the click focuses the control, not the canvas");
     assert!(fixture.focused_role().is_some_and(|role| role.document), "a stop in the body of a canvas with a view is on a document");

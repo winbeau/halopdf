@@ -53,7 +53,6 @@ pub(super) const SURFACES: &[(&str, &str, Surface)] = &[
     ("craft_ui", "PropertiesDialog", Own),
     ("craft_ui", "RasterDisplay", Canvas),
     ("craft_ui", "ReferencePoint", Chrome),
-    ("craft_ui", "RotateView", Canvas),
     ("craft_ui", "Rulers", Canvas),
     ("craft_ui", "SelectionOutline", Canvas),
     ("craft_ui", "ShellRegion", Own),

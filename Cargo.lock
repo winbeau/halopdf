@@ -1384,7 +1384,6 @@ dependencies = [
  "craft-tracked",
  "craft-ui-macros",
  "egui",
- "halopdf-xml",
  "serde",
  "serde_json",
 ]

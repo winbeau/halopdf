@@ -15,8 +15,6 @@ craft_ui::words! {
         crop_width: "cropOverlay.width" = "W:";
         crop_height: "cropOverlay.height" = "H:";
         crop_angle: "cropOverlay.angle" = "Angle:";
-        // canvas-navigate-a
-        rotate_compass: "rotateView.compass" = "Rotation compass";
 
         ruler_horizontal: "rulers.horizontal" = "Horizontal ruler";
         ruler_vertical: "rulers.vertical" = "Vertical ruler";
