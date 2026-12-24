@@ -3,11 +3,12 @@
 //!
 //! ```text
 //! cargo run -p halopdf-ui-egui --example dialog_shots -- <out folder> <file.pdf> [--langs zh-Hans,en]
-//!     [--themes light,dark] [--sizes 1440x900,1100x700] [--scenes print,prefs-view,rest,…] [--crop on]
+//!     [--themes light,dark] [--sizes 1440x900,1100x700] [--scenes print,prefs-view,rest,tools,…] [--crop on] [--list on]
 //! cargo run -p halopdf-ui-egui --example dialog_shots -- sheet <out.png> <columns> <picture.png>…
 //! ```
-//! `--crop on` keeps the dialog and a margin round it. The scene `rest` stands for every dialog but Print, Preferences
-//! and About; those take their other files from the folder of `file.pdf`. `sheet` puts pictures on one, at half their
+//! `--crop on` keeps the dialog and a margin round it. `--list on` writes the names of a dialog's controls beside its
+//! picture. The scene `rest` stands for every dialog but Print, Preferences and About, `tools` for those of them that the
+//! tools open; they take their other files from the folder of `file.pdf`. `sheet` puts pictures on one, at half their
 //! size. The printers are made up, so none of this computer's is shown.
 
 use std::sync::Arc;
@@ -16,8 +17,10 @@ use craft::print::ui::HostedPrint;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_engine::form_scripts::Format;
 use halopdf_engine::print::spool;
-use halopdf_ui_egui::HaloPdfApp;
+use halopdf_engine::{Edit, FieldProps};
+use halopdf_ui_egui::{DigitalIdEntry, HaloPdfApp};
 use serde_json::{Value, json};
 
 mod support;
@@ -76,6 +79,8 @@ enum Opens {
     Renaming,
     /// By choosing the file to replace pages with.
     Replacing,
+    /// By setting the app up for it: what neither a name nor a command reaches alone.
+    With(fn(&mut Shell) -> Result<(), String>),
 }
 
 /// A dialog that is not Print, Preferences or About.
@@ -88,12 +93,204 @@ struct Rest {
 }
 
 /// The files the scenes take beside the one named on the command line: one with comments, one with a form, one with
-/// tagged figures, one that needs a password, and an older version to compare with.
+/// tagged figures, one that needs a password, an older version to compare with, and a signed one.
 const COMMENTS: &str = "带批注的报告.pdf";
 const FORM: &str = "登记表.pdf";
 const FIGURES: &str = "带图的报告.pdf";
 const LOCKED: &str = "加密文件.pdf";
 const OLDER: &str = "去年的报告.pdf";
+const SIGNED: &str = "已签名.pdf";
+
+/// The dialogs of the tools: redaction, signing, form fields, links, stamps, and the signature pad.
+fn tools() -> Vec<Rest> {
+    use Act::{Press, Type, Value};
+    use Opens::{Command, Named, With};
+    let scene = |name, opens| Rest { name, file: None, opens, acts: Vec::new() };
+    let acting = |name, opens, acts| Rest { name, file: None, opens, acts };
+    let form = |name, opens, acts| Rest { name, file: Some(FORM), opens, acts };
+    vec![
+        scene("redact-pages", Command("redact.pages")),
+        scene("redact-properties", Command("redact.properties")),
+        acting("redact-properties-text", Command("redact.properties"), vec![Press("Use overlay text")]),
+        acting("redact-properties-code", Command("redact.properties"), vec![Press("Use overlay text"), Press("Redaction code:")]),
+        scene("redact-search", Command("redact.search")),
+        acting("redact-search-words", Command("redact.search"), vec![Press("Multiple words or phrases")]),
+        acting("redact-search-patterns", Command("redact.search"), vec![Press("Patterns"), Press("Mark all")]),
+        Rest { name: "redact-hidden", file: Some(COMMENTS), opens: Command("protect.remove_hidden"), acts: Vec::new() },
+        Rest { name: "redact-apply", file: Some(FORM), opens: With(apply_marks), acts: Vec::new() },
+        scene("redact-sanitize", Command("redact.sanitize")),
+        scene("sign-new-id", Named("sign")),
+        acting("sign-id-file", Named("sign"), vec![Press("Use a Digital ID from a file")]),
+        scene("sign-choose", With(|h| sign(h, None))),
+        acting("sign-remove", With(|h| sign(h, None)), vec![Press("Remove")]),
+        acting("sign-as", With(|h| sign(h, None)), vec![Press("Continue")]),
+        acting("certify-as", With(|h| sign(h, Some(2))), vec![Press("Continue")]),
+        Rest { name: "certificate", file: Some(SIGNED), opens: With(certificate), acts: Vec::new() },
+        Rest { name: "certificate-details", file: Some(SIGNED), opens: With(certificate), acts: vec![Press("Details")] },
+        Rest { name: "certificate-trust", file: Some(SIGNED), opens: With(certificate), acts: vec![Press("Trust")] },
+        form("field-general", Named("field-properties:name"), Vec::new()),
+        form("field-appearance", Named("field-properties:name"), vec![Press("Appearance")]),
+        form("field-position", Named("field-properties:name"), vec![Press("Position")]),
+        form("field-options", Named("field-properties:name"), vec![Press("Options")]),
+        form("field-actions", Named("field-properties:name"), vec![Press("Actions")]),
+        form("field-format", Named("field-properties:name"), vec![Press("Format")]),
+        form("field-format-number", With(|h| formatted(h, "name")), vec![Press("Format")]),
+        form("field-validate", Named("field-properties:name"), vec![Press("Validate"), Press("Field value is in range:")]),
+        form("field-calculate", Named("field-properties:name"), vec![Press("Calculate"), Press("Value is the")]),
+        form("field-calculate-notation", Named("field-properties:name"), vec![Press("Calculate"), Press("Simplified field notation:")]),
+        form("field-calculate-script", Named("field-properties:name"), vec![Press("Calculate"), Press("Custom calculation script:")]),
+        form("field-check-options", Named("field-properties:agree"), vec![Press("Options")]),
+        form("field-radio-options", Named("field-properties:size"), vec![Press("Options")]),
+        form("field-combo-options", Named("field-properties:country"), vec![Press("Options")]),
+        form("fields-general", With(several), Vec::new()),
+        form("fields-appearance", With(several), vec![Press("Appearance")]),
+        form("fields-options", With(several), vec![Press("Options")]),
+        form("field-table", With(|h| grid(h, true)), Vec::new()),
+        form("field-copies", With(|h| grid(h, false)), Vec::new()),
+        scene("link-new", With(link)),
+        acting("link-page", With(link), vec![Press("Go to a page view")]),
+        acting("link-visible", With(link), vec![Press("Visible Rectangle")]),
+        scene("stamp-create", With(stamp)),
+        acting("stamp-dynamic", With(stamp), vec![Value("dynamic", json!(true))]),
+        scene("signature", Named("signature")),
+        acting("signature-draw", Named("signature"), vec![Press("Draw")]),
+        acting("signature-image", Named("signature"), vec![Press("Image")]),
+        acting("signature-scan", Named("signature"), vec![Press("Scan")]),
+        scene("signature-initials", Named("signature:initials")),
+        scene("shortcuts", Named("shortcuts")),
+        acting("shortcuts-search", Named("shortcuts"), vec![Type("页")]),
+    ]
+}
+
+/// Marks a page with a form for redaction and asks to apply it: the fields under the mark go too.
+fn apply_marks(h: &mut Shell) -> Result<(), String> {
+    let ctx = h.ctx.clone();
+    h.state_mut().redact_pages(&ctx, &[0]);
+    settle(h);
+    h.state_mut().execute(&ctx, "redact.apply");
+    for _ in 0..200 {
+        h.run_steps(2);
+        if h.state().knows_redaction_losses() {
+            return Ok(());
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    Err("what the marks remove isn't known".into())
+}
+
+/// Starts a signature in a rectangle, with made-up digital IDs to choose from.
+fn sign(h: &mut Shell, certify: Option<u8>) -> Result<(), String> {
+    let id = |name: &str, email: &str, unusable: Option<&str>| DigitalIdEntry {
+        path: format!("{name}.p12"),
+        name: name.into(),
+        issuer: name.into(),
+        email: email.into(),
+        expires: "2031.12.23".into(),
+        unusable: unusable.map(str::to_owned),
+    };
+    let app = h.state_mut();
+    app.digital_ids = vec![id("Ada Lovelace", "ada@example.org", None), id("Grace Hopper", "", None)];
+    app.start_signing(0, Some([100.0, 100.0, 300.0, 170.0]), None, certify);
+    Ok(())
+}
+
+/// Opens the certificate of the document's first signature, by the link in the Signatures pane.
+fn certificate(h: &mut Shell) -> Result<(), String> {
+    let ctx = h.ctx.clone();
+    h.state_mut().set_option(&ctx, "panel", "signatures")?;
+    settle(h);
+    let rows = [Role::TreeItem, Role::ListItem, Role::Row].into_iter().flat_map(|role| h.query_all_by_role(role).collect::<Vec<_>>());
+    rows.into_iter().next().ok_or("the Signatures pane is empty")?.click();
+    settle(h);
+    let said = halopdf_ui_egui::i18n::t("Show certificate…").to_owned();
+    let link = |h: &Shell| {
+        h.query_all_by_role(Role::Link).find(|link| link.accesskit_node().label().is_some_and(|name| name == said)).map(|link| {
+            link.scroll_to_me();
+            link.rect().center()
+        })
+    };
+    link(h).ok_or("the signature shows no link to its certificate")?;
+    settle(h);
+    let at = link(h).ok_or("the link is gone")?;
+    for pressed in [true, false] {
+        h.hover_at(at);
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+    }
+    Ok(())
+}
+
+/// Opens Field Properties of `name`, whose value is shown as a number.
+fn formatted(h: &mut Shell, name: &str) -> Result<(), String> {
+    let ctx = h.ctx.clone();
+    let format = Format::Number { decimals: 2, sep: 0, neg: 0, currency: "$".into(), prepend: true };
+    let props = Box::new(FieldProps { format: Some(format), ..FieldProps::default() });
+    h.state_mut().apply_edit(&ctx, Edit::SetFieldProps { name: name.into(), props });
+    settle(h);
+    h.state_mut().set_option(&ctx, "dialog", &format!("field-properties:{name}"))
+}
+
+/// Opens the properties of two text fields together.
+fn several(h: &mut Shell) -> Result<(), String> {
+    let ctx = h.ctx.clone();
+    h.state_mut().execute(&ctx, "form.prepare");
+    settle(h);
+    let prepare = &mut h.state_mut().views[0].session.prepare;
+    prepare.selected = Some(("name".into(), 0));
+    prepare.also = vec![("city".into(), 0)];
+    h.state_mut().execute(&ctx, "form.field.properties");
+    Ok(())
+}
+
+/// Sets up a table of text fields where one was drawn, or copies of a field in a grid.
+fn grid(h: &mut Shell, drawn: bool) -> Result<(), String> {
+    let ctx = h.ctx.clone();
+    h.state_mut().execute(&ctx, "form.prepare");
+    settle(h);
+    if !drawn {
+        // From the menu of the field `name`, which stands over the middle of the page near its top.
+        let page = h.state().views[0].page_screen_rect(0).ok_or("no page on screen")?;
+        let at = page.min + page.size() * egui::vec2(0.5, 0.0975);
+        h.hover_at(at);
+        h.run_steps(1);
+        for pressed in [true, false] {
+            let modifiers = egui::Modifiers::NONE;
+            h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Secondary, pressed, modifiers });
+            h.run_steps(1);
+        }
+        settle(h);
+        let said = halopdf_ui_egui::i18n::t("Copy into Grid…").to_owned();
+        h.query_by_label(&said).ok_or("no Copy into Grid")?.click();
+        return Ok(());
+    }
+    h.state_mut().execute(&ctx, "form.add.text_table");
+    settle(h);
+    let page = h.state().views[0].page_screen_rect(0).ok_or("no page on screen")?;
+    let (from, to) = (page.min + page.size() * egui::vec2(0.2, 0.6), page.min + page.size() * egui::vec2(0.8, 0.8));
+    h.hover_at(from);
+    h.run_steps(1);
+    h.drag_at(from);
+    h.run_steps(1);
+    for step in 1..=4 {
+        h.hover_at(from + (to - from) * (step as f32 / 4.0));
+        h.run_steps(1);
+    }
+    h.drop_at(to);
+    Ok(())
+}
+
+/// Opens Create Link, as the Link tool does once a rectangle is drawn.
+fn link(h: &mut Shell) -> Result<(), String> {
+    h.state_mut().views[0].session.links.open_new = Some((0, [100.0, 600.0, 260.0, 630.0]));
+    Ok(())
+}
+
+/// Opens Create Custom Stamp for a file.
+fn stamp(h: &mut Shell) -> Result<(), String> {
+    let ctx = h.ctx.clone();
+    h.state_mut().start_custom_stamp(&ctx, "收讫.png".into(), Vec::new());
+    Ok(())
+}
 
 /// The scenes of every other dialog, the ones used most first.
 fn rest() -> Vec<Rest> {
@@ -161,14 +358,6 @@ fn rest() -> Vec<Rest> {
         scene("action-wizard", Named("action-wizard")),
         acting("action-new", Named("action-wizard"), vec![Type("归档"), Press("Create")]),
         scene("document-js", Named("document-js")),
-        scene("shortcuts", Named("shortcuts")),
-        scene("signature", Named("signature")),
-        Rest { name: "field-properties", file: Some(FORM), opens: Named("field-properties:name"), acts: Vec::new() },
-        scene("sign", Named("sign")),
-        scene("redact-pages", Command("redact.pages")),
-        scene("redact-properties", Command("redact.properties")),
-        scene("redact-search", Command("redact.search")),
-        scene("redact-hidden", Command("protect.remove_hidden")),
     ]
 }
 
@@ -254,6 +443,7 @@ fn open_rest(h: &mut Shell, rest: &Rest) -> Result<(), String> {
             let said = halopdf_ui_egui::i18n::t("Rename…").to_owned();
             h.query_by_label(&said).ok_or("the tab's menu has no Rename")?.click();
         }
+        Opens::With(open) => open(h)?,
         Opens::Replacing => {
             let bytes = std::fs::read(h.state().session.docs().first().and_then(|doc| doc.path.clone()).ok_or("no file")?);
             h.state_mut().start_replace(&ctx, OLDER.to_owned(), bytes.map_err(|e| e.to_string())?);
@@ -398,6 +588,38 @@ fn shell(file: &str, lang: &str, theme: &str, size: egui::Vec2, printers: bool) 
     h
 }
 
+/// The controls of the dialog on top, one to a line: what each is, its name, its value and where it stands.
+fn names(h: &Shell) -> String {
+    const CONTROLS: [Role; 14] = [
+        Role::Button,
+        Role::CheckBox,
+        Role::RadioButton,
+        Role::Tab,
+        Role::ComboBox,
+        Role::EditableComboBox,
+        Role::TextInput,
+        Role::MultilineTextInput,
+        Role::PasswordInput,
+        Role::SpinButton,
+        Role::Slider,
+        Role::ColorWell,
+        Role::DisclosureTriangle,
+        Role::Label,
+    ];
+    let Some(dialog) = h.query_all_by_role(Role::Dialog).chain(h.query_all_by_role(Role::AlertDialog)).last() else { return String::new() };
+    let mut lines = Vec::new();
+    for role in CONTROLS {
+        for node in dialog.query_all_by_role(role) {
+            let at = node.rect();
+            let node = node.accesskit_node();
+            let off = if node.is_disabled() { "\toff" } else { "" };
+            let named = format!("{role:?}\t{}\t{}{off}", node.label().unwrap_or_default(), node.value().unwrap_or_default());
+            lines.push(format!("{named}\t{:.0},{:.0} {:.0}x{:.0}", at.left(), at.top(), at.width(), at.height()));
+        }
+    }
+    lines.join("\n") + "\n"
+}
+
 fn draw(h: &mut Shell, out: &str, crop: bool) -> Result<(), String> {
     let mut image = h.render()?;
     if crop && let Some(dialog) = h.query_all_by_role(Role::Dialog).chain(h.query_all_by_role(Role::AlertDialog)).last() {
@@ -430,7 +652,7 @@ fn main() -> Result<(), String> {
     let list = |text: &str| text.split(',').map(str::to_owned).collect::<Vec<_>>();
     let (mut langs, mut themes, mut sizes) = (list("zh-Hans"), list("light"), list("1440x900"));
     let mut scenes: Vec<String> = SCENES.iter().chain(&MORE_SCENES).map(|scene| (*scene).to_owned()).collect();
-    let mut crop = false;
+    let (mut crop, mut named) = (false, false);
     while let Some(option) = args.next() {
         let value = args.next().ok_or(usage)?;
         match option.as_str() {
@@ -439,11 +661,16 @@ fn main() -> Result<(), String> {
             "--sizes" => sizes = list(&value),
             "--scenes" => scenes = list(&value),
             "--crop" => crop = value == "on",
+            "--list" => named = value == "on",
             _ => return Err(usage.into()),
         }
     }
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
-    let rest = rest();
+    let tools = tools();
+    if let Some(at) = scenes.iter().position(|scene| scene == "tools") {
+        scenes.splice(at..=at, tools.iter().map(|scene| scene.name.to_owned()));
+    }
+    let rest: Vec<Rest> = rest().into_iter().chain(tools).collect();
     if let Some(at) = scenes.iter().position(|scene| scene == "rest") {
         scenes.splice(at..=at, rest.iter().map(|scene| scene.name.to_owned()));
     }
@@ -461,6 +688,9 @@ fn main() -> Result<(), String> {
                         None => open(&mut shell, scene)?,
                     }
                     draw(&mut shell, &format!("{folder}/{scene}-{lang}-{theme}-{size}.png"), crop)?;
+                    if named {
+                        std::fs::write(format!("{folder}/{scene}-{lang}-{theme}-{size}.txt"), names(&shell)).map_err(|e| e.to_string())?;
+                    }
                 }
             }
         }

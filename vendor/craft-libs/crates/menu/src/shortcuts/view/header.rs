@@ -20,6 +20,18 @@ pub(super) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, now: f64, env: &mut Env<'_
     if env.options.area_tabs {
         area_tabs(ui, state);
     }
+    if !env.options.editable {
+        // A list that is only looked at: what is looked for comes first, on one line with what the list shows.
+        Row::new().show(ui, |ui, _| {
+            search(ui, now, env, state);
+            keyboard_toggle(ui, env, state);
+            if !env.options.area_tabs {
+                area_select(ui, env, state);
+            }
+            filter_select(ui, env, state);
+        });
+        return;
+    }
     Row::new().show(ui, |ui, _| {
         if !env.options.area_tabs {
             area_select(ui, env, state);
@@ -44,12 +56,17 @@ fn area_tabs(ui: &mut Ui, state: &mut DialogState) {
     }
 }
 
+/// A select as wide as its choices in a read-only dialog, where the search stands on the same line.
+fn compact<'a, T: craft_behavior::Value>(env: &Env<'_>, select: Select<'a, T>) -> Select<'a, T> {
+    if env.options.editable { select } else { select.sizing(Sizing::Content) }
+}
+
 fn area_select(ui: &mut Ui, env: &Env<'_>, state: &mut DialogState) {
     let label = env.text.words().show.clone();
     let entries: Vec<Entry<AreaId>> = state.areas.iter().map(|area| Entry::new(area.id.clone(), area.label.clone())).collect();
     let mut area = state.area.clone();
     Field::new(label.clone()).id_salt("shortcuts.area").sizing(Sizing::Content).show(ui, |ui, _| {
-        Select::new(label.clone(), Bind::bound(&mut area), &entries).id_salt("area").show(ui);
+        compact(env, Select::new(label.clone(), Bind::bound(&mut area), &entries)).id_salt("area").show(ui);
     });
     if area != state.area {
         state.set_area(area);
@@ -61,7 +78,7 @@ fn filter_select(ui: &mut Ui, env: &Env<'_>, state: &mut DialogState) {
     let entries: Vec<Entry<Filter>> = Filter::ALL.iter().map(|filter| Entry::new(*filter, filter.label(env.text))).collect();
     let mut filter = state.filter;
     Field::new(label.clone()).id_salt("shortcuts.filter").sizing(Sizing::Content).show(ui, |ui, _| {
-        Select::new(label.clone(), Bind::bound(&mut filter), &entries).id_salt("filter").show(ui);
+        compact(env, Select::new(label.clone(), Bind::bound(&mut filter), &entries)).id_salt("filter").show(ui);
     });
     if filter != state.filter {
         state.set_filter(filter);

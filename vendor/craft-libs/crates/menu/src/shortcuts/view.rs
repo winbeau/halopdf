@@ -19,11 +19,13 @@ use craft_behavior::{ColumnWidth, DisplayOrder, ItemSource, SelectionChange};
 use craft_keymap::chord::Platform;
 use craft_theme::variant::Tone;
 use craft_ui::buttons::Link;
-use craft_ui::contract::{BodyCx, CollectionEvent, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _, clicked};
+use craft_ui::contract::{BodyCx, CollectionEvent, Pad, Props as _, Scroll, Show as _, ShowCollection as _, ShowContainer as _, clicked};
+use craft_ui::dialog::dialog_card;
 use craft_ui::display::Icon;
 use craft_ui::layout_components::{Grid, Row, Stack};
 use craft_ui::primitives::IconSpec;
 use craft_ui::runtime::motion::Animate as _;
+use craft_ui::style::SurfaceKind;
 use craft_ui::tabs::{Tab, TabKind, TabStrip};
 use egui::Ui;
 
@@ -63,6 +65,11 @@ pub(crate) fn body(ui: &mut Ui, cx: &mut BodyCx<'_>, env: &mut Env<'_>, state: &
         bars::show(ui, cx, env, state);
         return;
     }
+    if !env.options.editable && state.review.is_none() {
+        reference(ui, cx, now, env, state);
+        state.reveal = false;
+        return;
+    }
     sets::show(ui, env, state);
     let browsing = state.review.is_none();
     Stack::new().enabled(browsing).show(ui, |ui, cx| header::show(ui, cx, now, env, state));
@@ -75,6 +82,18 @@ pub(crate) fn body(ui: &mut Ui, cx: &mut BodyCx<'_>, env: &mut Env<'_>, state: &
     bars::show(ui, cx, env, state);
     // The request outlives every run of the table's body in this frame; the frame's last line spends it.
     state.reveal = false;
+}
+
+/// The body of a read-only dialog, as a document dialog's: what the list shows on a card, the list on a well across the whole
+/// width, and under it a card that says more of the selected command and keeps its height.
+fn reference(ui: &mut Ui, cx: &mut BodyCx<'_>, now: f64, env: &mut Env<'_>, state: &mut DialogState) {
+    dialog_card(ui, |ui, cx| header::show(ui, cx, now, env, state));
+    Stack::new().fill().surface(SurfaceKind::Well).pad(Pad::Tight).show(ui, |ui, _| table::show(ui, now, env, state));
+    if env.options.keyboard && !state.keyboard.hidden {
+        keyboard::show(ui, cx, env, state);
+    }
+    dialog_card(ui, |ui, _| detail::summary(ui, env, state));
+    bars::show(ui, cx, env, state);
 }
 
 /// The table beside the detail pane, with the keyboard pane under both while it is on.

@@ -1056,7 +1056,7 @@ fn image_signatures_and_initials_can_be_imported_placed_and_remembered() {
     for (command, y, initials) in [("sign.fill.signature", 250.0, false), ("sign.fill.initials", 150.0, true)] {
         h.execute(command);
         h.run_steps(2);
-        h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+        h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
         h.run_steps(2);
         assert!(!can_apply(&h), "Apply needs an image");
         browse_image(&mut h, &files, &path);
@@ -1529,7 +1529,7 @@ fn image_import_cancel_clear_and_errors_preserve_saved_signatures() {
     h.state_mut().signature = Some(original.clone());
     h.execute("sign.fill.signature.change");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
     h.run_steps(2);
     files.queue(Picked::Cancelled);
     h.get_by_label("Browse…").click();
@@ -1552,7 +1552,7 @@ fn image_import_cancel_clear_and_errors_preserve_saved_signatures() {
     // A picker answer from a closed dialog cannot populate a later draft.
     h.execute("sign.fill.signature.change");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
     h.run_steps(2);
     h.get_by_label("Browse…").click();
     h.run_steps(1);
@@ -1564,7 +1564,7 @@ fn image_import_cancel_clear_and_errors_preserve_saved_signatures() {
     h.run_steps(3);
     h.execute("sign.fill.signature.change");
     h.run_steps(2);
-    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
     settle_decode(&mut h);
     assert!(!can_apply(&h), "the stale answer did not reach the new draft");
     // Malformed settings are ignored while legacy typed/drawn values still restore.
@@ -2163,7 +2163,7 @@ fn scan_cancel_errors_and_stale_answers_preserve_saved_signatures() {
     h.get_by_label("Choose photo…").click();
     h.run_steps(1);
     assert_eq!(files.open(), 1, "the photo pick waits for its answer");
-    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
     h.run_steps(2);
     files.answer(Picked::Contents(vec![("photo".into(), std::fs::read(&path).unwrap())]));
     h.run_steps(3);
@@ -2211,7 +2211,7 @@ fn photos_and_images_dropped_on_the_signature_pad_are_imported_not_opened() {
         h.run_steps(3);
         assert!(settle_scan(&mut h), "the photo is scanned");
     }
-    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+    h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
     h.run_steps(2);
     h.get_by_label("Clear").click();
     h.run_steps(2);

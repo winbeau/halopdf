@@ -207,7 +207,7 @@ fn trust_signer_and_inspect_certificate(h: &mut Harness<'static, HaloPdfApp>) {
             .click();
     }
     h.run_steps(2);
-    h.get_by_label("Signature validity is UNKNOWN:");
+    h.get_by_label("Signature validity unknown:");
     // Seed a find so the trust path proves it invalidates the view: trust rebuilds
     // the display copy, and the next frame must draw from it without any zoom change.
     let mut find = halopdf_ui_egui::canvas::Find::default();
@@ -240,7 +240,7 @@ fn trust_signer_and_inspect_certificate(h: &mut Harness<'static, HaloPdfApp>) {
 
     h.get_by_label("This certificate is in your list of trusted certificates.");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(2);
     assert!(h.state().dialogs.open_dialogs().is_empty());
 }
@@ -351,7 +351,7 @@ fn certifying_without_a_visible_signature() {
     h.get_by_label("Continue").click();
     h.run_steps(2);
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Certify as \"Test Signer EC\"");
-    h.get_by_label("Permitted actions after certifying");
+    h.get_by_role_and_label(egui::accesskit::Role::RadioGroup, "Permitted actions after certifying");
     h.state_mut().sign_draft.as_mut().unwrap().password = "test".into();
     support::outside_menus(&h, "Sign").click();
     h.run_steps(6);

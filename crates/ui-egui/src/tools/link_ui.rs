@@ -3,16 +3,15 @@
 //! their outlines, a click selects one, a double-click edits it and Delete removes it.
 
 use craft::behavior::kurbo::{BezPath, Point};
-use craft::behavior::{CancelReason, Cursor, CursorIcon, PointerButton, PressPhase, PressState};
+use craft::behavior::{CancelReason, Cursor, CursorIcon, Mixed, PointerButton, PressPhase, PressState};
 use craft::pages::ui::{PageBody, PlacedPage};
 use craft::theme::Srgba;
 use craft::ui::canvas::{CanvasTool, ToolAction, ToolClaims, ToolContext, ToolKey, ToolPath, ToolPointer};
 use craft::ui::canvas_controls::SelectionOutline;
-use craft::ui::choice::{Radio, RadioGroup};
-use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, Entry, Show as _, ShowContainer as _};
 use craft::ui::dialog::{DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
 use craft::ui::display::{Shade, Text};
-use craft::ui::form::{Field, FieldGroup, Help};
+use craft::ui::form::Field;
 use craft::ui::layout_components::Row;
 use craft::ui::patterns::form_dialogs::FormDialog;
 use craft::ui::pickers::Select;
@@ -27,7 +26,8 @@ use crate::HaloPdfApp;
 use crate::canvas::PageSession;
 use crate::canvas::page_overlays::LinkEvent;
 use crate::colour_picker::PickerHost;
-use crate::comments::{RecentColours, palette, to_rgb};
+use crate::comments::colours::{RecentColours, Unset, to_rgb, well};
+use crate::dialogs::cards::{card, cards, radio_row};
 
 /// How far around a link (screen points) the Link tool finds it, so a thin one can be picked.
 pub(crate) const LINK_TOOL_MARGIN: f32 = 2.0;
@@ -323,66 +323,44 @@ fn draft_ok(d: &LinkDraft) -> bool {
     d.preserve_action || !d.web || (d.url.trim().len() > 3 && d.url.trim() != "https://")
 }
 
-fn entries<T: Clone + PartialEq + std::fmt::Debug + Send + Sync + 'static>(rows: impl IntoIterator<Item = (T, String)>) -> Vec<Entry<T>> {
-    rows.into_iter().map(|(value, label)| Entry::new(value, label)).collect()
-}
-
-/// A row of a labelled select over `rows`: the value picked this pass, if it is not `current`.
-fn pick<T: Clone + PartialEq + std::fmt::Debug + Send + Sync + 'static>(
-    ui: &mut egui::Ui,
-    label: String,
-    current: T,
-    rows: Vec<(T, String)>,
-) -> Option<T> {
-    let list = entries(rows);
-    let mut picked = None;
-    Field::new(label.clone()).show(ui, |ui, _| {
-        picked = Select::new(label.clone(), Bind::given(current.clone()), &list).show(ui).value().cloned();
-    });
-    picked.filter(|p| *p != current)
-}
-
-/// The Link Appearance group.
+/// How the link looks on the page.
 fn appearance(ui: &mut egui::Ui, d: &mut LinkDraft, request: &mut Option<ColorRequest>, recent: &RecentColours) {
-    FieldGroup::new(tl!("Link Appearance").to_string()).show(ui, |ui, _| {
-        Text::new(tl!("Link Appearance").to_uppercase()).shade(Shade::Muted).show(ui);
-        let visible = [(true, tl!("Visible Rectangle").to_string()), (false, tl!("Invisible Rectangle").to_string())];
-        if let Some(v) = pick(ui, tl!("Link Type").to_string(), d.style.visible, visible.to_vec()) {
-            d.style.visible = v;
-        }
-        let highlights = LinkHighlight::ALL.into_iter().map(|h| (h, tl!(h.label()).to_string())).collect();
-        if let Some(h) = pick(ui, tl!("Highlight Style").to_string(), d.style.highlight, highlights) {
-            d.style.highlight = h;
-        }
-        if !d.style.visible {
-            return;
-        }
-        let thickness = if d.style.width <= 1.0 {
-            0
-        } else if d.style.width <= 2.0 {
-            1
-        } else {
-            2
-        };
-        let widths = vec![(0usize, tl!("Thin").to_string()), (1, tl!("Medium").to_string()), (2, tl!("Thick").to_string())];
-        if let Some(w) = pick(ui, tl!("Line Thickness").to_string(), thickness, widths) {
-            d.style.width = (w + 1) as f64;
-        }
-        let line = if d.style.dashed {
-            1
-        } else if d.style.underline {
-            2
-        } else {
-            0
-        };
-        let lines = vec![(0usize, tl!("Solid").to_string()), (1, tl!("Dashed").to_string()), (2, tl!("Underline").to_string())];
-        if let Some(l) = pick(ui, tl!("Line Style").to_string(), line, lines) {
-            d.style.dashed = l == 1;
-            d.style.underline = l == 2;
-        }
-        let out = palette(ui, tl!("Color"), Some(d.style.color), "link.colour", recent);
+    radio_row(ui, tl!("Link Type"), &mut d.style.visible, &[(true, tl!("Visible Rectangle")), (false, tl!("Invisible Rectangle"))]);
+    let highlights = LinkHighlight::ALL.map(|h| (h, tl!(h.label())));
+    radio_row(ui, tl!("Highlight Style"), &mut d.style.highlight, &highlights);
+    if !d.style.visible {
+        return;
+    }
+    let thickness = if d.style.width <= 1.0 {
+        0
+    } else if d.style.width <= 2.0 {
+        1
+    } else {
+        2
+    };
+    let mut picked = thickness;
+    radio_row(ui, tl!("Line Thickness"), &mut picked, &[(0_u8, tl!("Thin")), (1, tl!("Medium")), (2, tl!("Thick"))]);
+    if picked != thickness {
+        d.style.width = f64::from(picked + 1);
+    }
+    let line = if d.style.dashed {
+        1
+    } else if d.style.underline {
+        2
+    } else {
+        0
+    };
+    let mut picked = line;
+    radio_row(ui, tl!("Line Style"), &mut picked, &[(0_u8, tl!("Solid")), (1, tl!("Dashed")), (2, tl!("Underline"))]);
+    if picked != line {
+        d.style.dashed = picked == 1;
+        d.style.underline = picked == 2;
+    }
+    let name = tl_ctx!("link", "Color");
+    Field::new(name).show(ui, |ui, _| {
+        let out = well(ui, name, Mixed::Same(Some(d.style.color)), Unset::Never, "link.colour", recent);
         // A repeat click on the bound colour changes nothing.
-        if let Some(picked) = out.picked.filter(|c| *c != d.style.color) {
+        if let Some(Some(picked)) = out.choice.filter(|c| *c != Some(d.style.color)) {
             d.style.color = picked;
         }
         if out.request.is_some() {
@@ -391,61 +369,43 @@ fn appearance(ui: &mut egui::Ui, d: &mut LinkDraft, request: &mut Option<ColorRe
     });
 }
 
-/// The Link Action group.
+/// What the link does.
 fn action(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize) {
-    FieldGroup::new(tl!("Link Action").to_string()).show(ui, |ui, _| {
-        Text::new(tl!("Link Action").to_uppercase()).shade(Shade::Muted).show(ui);
-        if d.preserve_action {
-            Field::new(tl!("Action").to_string())
-                .help(Help::Text(tl!("The existing action will be preserved.").to_string().into()))
-                .show(ui, |_, _| {});
-            return;
-        }
-        let web = d.web;
-        RadioGroup::new(tl!("Link Action").to_string(), Bind::bound(&mut d.web)).show(ui, |ui, _| {
-            Radio::new(true).label(tl!("Open a web page").to_string()).show(ui);
-            let mut field = Field::new(tl!("Link URL").to_string());
-            if web && !draft_ok_url(&d.url) {
-                field = field.help(Help::Text(tl!("Type the web address.").to_string().into()));
+    if d.preserve_action {
+        Field::new(tl!("Action")).show(ui, |ui, _| {
+            Text::new(tl!("The existing action will be preserved.")).show(ui);
+        });
+        return;
+    }
+    radio_row(ui, tl!("Link Action"), &mut d.web, &[(true, tl!("Open a web page")), (false, tl!("Go to a page view"))]);
+    if d.web {
+        Field::new(tl!("Link URL")).show(ui, |ui, _| {
+            TextField::new(tl!("Link URL"), Bind::bound(&mut d.url)).placeholder("https://example.org").show(ui);
+        });
+        return;
+    }
+    Field::new(tl!("Page")).show(ui, |ui, _| {
+        Row::new().show(ui, |ui, _| {
+            let page = NumberField::new(tl!("Page"), Bind::given(Some(d.target as f64))).range(1.0..=pages.max(1) as f64).step(1.0).show(ui);
+            if let Some(n) = page.edit.events.landed().cloned().flatten() {
+                d.target = (n.round().max(1.0) as usize).min(pages.max(1));
             }
-            field.show(ui, |ui, _| {
-                TextField::new(tl!("Link URL").to_string(), Bind::bound(&mut d.url)).placeholder("https://example.org").enabled(web).show(ui);
-            });
-            Radio::new(false).label(tl!("Go to a page view").to_string()).show(ui);
-            Field::new(tl!("Page").to_string()).show(ui, |ui, _| {
-                Row::new().show(ui, |ui, _| {
-                    let page = NumberField::new(tl!("Page").to_string(), Bind::given(Some(d.target as f64)))
-                        .range(1.0..=pages.max(1) as f64)
-                        .step(1.0)
-                        .enabled(!web)
-                        .show(ui);
-                    if let Some(n) = page.edit.events.landed().cloned().flatten() {
-                        d.target = (n.round().max(1.0) as usize).min(pages.max(1));
-                    }
-                    Text::new(crate::i18n::fmt(tl!("of {pages}"), &[("pages", &pages.max(1).to_string())]).to_string()).shade(Shade::Muted).show(ui);
-                });
-            });
-            // The destination's own zoom, past what the dialog offers, stays a choice.
-            let mut zooms = ZOOMS.to_vec();
-            if !zooms.contains(&d.zoom) {
-                zooms.push(d.zoom);
-            }
-            let current = zooms.iter().position(|z| *z == d.zoom).unwrap_or(0);
-            let rows: Vec<(usize, String)> = zooms.iter().enumerate().map(|(i, z)| (i, zoom_label(*z))).collect();
-            let list = entries::<usize>(rows);
-            Field::new(tl!("Zoom").to_string()).show(ui, |ui, _| {
-                let picked = Select::new(tl!("Zoom").to_string(), Bind::given(current), &list).enabled(!web).show(ui).value().copied();
-                if let Some(z) = picked.and_then(|i| zooms.get(i)) {
-                    d.zoom = *z;
-                }
-            });
+            Text::new(crate::i18n::fmt(tl!("of {pages}"), &[("pages", &pages.max(1).to_string())])).shade(Shade::Muted).show(ui);
         });
     });
-}
-
-/// Whether a typed web address is one a link can take.
-fn draft_ok_url(url: &str) -> bool {
-    url.trim().len() > 3 && url.trim() != "https://"
+    // The destination's own zoom, past what the dialog offers, stays a choice.
+    let mut zooms = ZOOMS.to_vec();
+    if !zooms.contains(&d.zoom) {
+        zooms.push(d.zoom);
+    }
+    let current = zooms.iter().position(|z| *z == d.zoom).unwrap_or(0);
+    let list: Vec<Entry<usize>> = zooms.iter().enumerate().map(|(i, z)| Entry::new(i, zoom_label(*z))).collect();
+    Field::new(tl!("Zoom")).show(ui, |ui, _| {
+        let picked = Select::new(tl!("Zoom"), Bind::given(current), &list).show(ui).value().copied();
+        if let Some(z) = picked.and_then(|i| zooms.get(i)) {
+            d.zoom = *z;
+        }
+    });
 }
 
 impl StackDialog for LinkPropsDialog {
@@ -456,14 +416,19 @@ impl StackDialog for LinkPropsDialog {
     }
 
     fn show(&mut self, ui: &mut egui::Ui, _: &DialogStack) -> Option<DialogResult<Edit>> {
-        let title = if self.draft.index.is_some() { tl!("Link Properties") } else { tl!("Create Link") };
+        let (title, ok) = if self.draft.index.is_some() { (tl!("Link Properties"), tl!("Apply")) } else { (tl!("Create Link"), tl!("Create")) };
+        let ready = draft_ok(&self.draft);
         let LinkPropsDialog { draft, pages, open, colour_request, recent, .. } = self;
         let form = FormDialog::new(title.to_string(), Bind::bound(&mut *draft))
             .opened(Bind::bound(open))
+            .ok_label(ok)
+            .ok_enabled(ready)
             .ok_reason(tl!("Type the web address.").to_string());
         let shown = form.show(ui, |ui, _, d| {
-            appearance(ui, d, colour_request, recent);
-            action(ui, d, *pages);
+            cards(ui, title, |ui| {
+                card(ui, tl!("Link Action"), |ui| action(ui, d, *pages));
+                card(ui, tl!("Link Appearance"), |ui| appearance(ui, d, colour_request, recent));
+            });
             draft_ok(d)
         });
         match (shown.accepted, shown.closed) {

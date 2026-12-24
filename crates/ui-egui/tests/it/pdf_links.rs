@@ -78,7 +78,7 @@ fn draw_web_link(h: &mut Harness<'static, HaloPdfApp>, a: Pos2, b: Pos2) {
     drag(h, a, b);
     h.get_by_role_and_label(Role::Dialog, "Create Link");
     type_url(h);
-    h.get_by_label("OK").click();
+    h.get_by_label("Create").click();
     h.run_steps(3);
 }
 
@@ -96,7 +96,7 @@ fn drawing_editing_and_deleting_links() {
     h.get_by_role_and_label(Role::Dialog, "Link Properties");
     h.get_by_label("Go to a page view").click();
     h.run_steps(3);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(links(&h)[0].action, LinkAction::Page { page: 0, zoom: halopdf_engine::LinkZoom::FitPage });
     // Delete the selected link.
@@ -122,7 +122,7 @@ fn link_properties_sets_the_page_view_zoom() {
     h.run_steps(3);
     h.get_by_role_and_label(Role::ListBoxOption, "200%").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Create").click();
     h.run_steps(3);
     assert_eq!(links(&h)[0].action, LinkAction::Page { page: 0, zoom: LinkZoom::Percent(200.0) });
 }
@@ -162,10 +162,10 @@ fn an_appearance_edit_keeps_the_destination_as_written() {
     let c = at(&h, 100.0, 350.0);
     double_click(&mut h, c);
     h.get_by_role_and_label(Role::Dialog, "Link Properties");
-    h.get_by_role_and_label(Role::ComboBox, "Link Type").click();
+    h.get_by_role_and_label(Role::RadioButton, "Visible Rectangle").click();
     h.run_steps(2);
-    h.get_by_role_and_label(Role::ListBoxOption, "Visible Rectangle").click();
-    h.run_steps(2);
+    h.get_by_role_and_label(Role::ColorWell, "Color").click();
+    h.run_steps(4);
     h.get_by_label("Other colour…").click();
     h.run_steps(2);
     h.get_by_role_and_label(Role::TextInput, "Hex color").click();
@@ -173,7 +173,7 @@ fn an_appearance_edit_keeps_the_destination_as_written() {
     h.get_by_role_and_label(Role::TextInput, "Hex color").type_text("FF0000");
     h.key_press(egui::Key::Enter);
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(links(&h)[0].style.color, [1.0, 0.0, 0.0], "the edit applied");
     assert_eq!(target(&h), positioned, "the destination is not rewritten without its position");

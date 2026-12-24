@@ -42,7 +42,7 @@ use bridge::hover_tip;
 /// The comment thread of the annotation at `(page, index)`: the key the Comments panel files it under.
 pub use bridge::thread_id;
 pub(crate) use bridge::{PageMap, delete_selected, edit_anchor, id_of, key_of, kind_of, parts, pdf_date_seconds, rgb8};
-pub(crate) use colours::{RecentColours, border_choice, fill_choice, palette, to_rgb};
+pub(crate) use colours::{RecentColours, border_choice, palette, to_rgb};
 pub(crate) use composer::composer;
 pub(crate) use geometry::caret_snap;
 pub(crate) use geometry::page_rotation;

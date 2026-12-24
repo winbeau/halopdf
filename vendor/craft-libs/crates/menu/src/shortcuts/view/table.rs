@@ -547,6 +547,12 @@ impl CommandRow<'_> {
             let rect = band(&flow, cell, 0.0, chips_end.max(height));
             let none = words.none.as_str();
             let name = words.label_chord.fill(&[("label", &line.label), ("chord", none)]);
+            if !editable {
+                // Nothing to press: most commands of a list have no shortcut, which recedes behind those that have.
+                let rect = Flow::new(rect, rtl).inset(Insets::horizontal(cx.style.pad));
+                ui.child(("none", line.key.as_str()), rect, Text::new(none.to_owned()).shade(Shade::Faint));
+                return;
+            }
             let chip = ChordChip::new(none.to_owned()).label(name).id_salt(("chip", line.key.as_str(), 0)).enabled(editable);
             if ui.child(("chip", line.key.as_str(), 0), rect, chip).pressed {
                 act = Some(RowAct::Record(None));

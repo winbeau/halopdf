@@ -103,7 +103,7 @@ fn refused_with(h: &Harness<'static, HaloPdfApp>, words: &str) -> bool {
 
 /// Types and confirms a value in the line thickness field.
 fn type_in_thickness(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
-    h.get_by_role_and_label(Role::Group, "Line Thickness:").get_by_role(Role::SpinButton).focus();
+    h.get_by_role_and_label(Role::SpinButton, "Line Thickness:").focus();
     h.run_steps(2);
     h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
     h.event(egui::Event::Text(text.into()));
@@ -112,10 +112,9 @@ fn type_in_thickness(h: &mut Harness<'static, HaloPdfApp>, text: &str) {
     h.run_steps(4);
 }
 
-/// Ticks the apply box in the header of the property group `label`: the group and its header text share the label,
-/// so the box is found inside the group.
+/// Ticks the box that applies the property `label`: it is named by the property.
 fn click_gate(h: &mut Harness<'static, HaloPdfApp>, label: &str) {
-    h.get_by_role_and_label(Role::Group, label).get_by_role_and_label(Role::CheckBox, "Enable").click();
+    h.get_by_role_and_label(Role::CheckBox, label.trim_end_matches(':')).click();
 }
 
 /// Ticks the Tooltip property of the dialog and types `text` into its text box.
@@ -145,13 +144,13 @@ fn shared_properties_preserve_mixed_values_and_undo_the_whole_change() {
     h.get_by_label("Appearance").click();
     h.run_steps(4);
     // Below the fold of the dialog's scroll area with the roomier rows (#487).
-    h.get_by_role_and_label(Role::Group, "Line Thickness:").scroll_to_me();
+    h.get_by_role_and_label(Role::CheckBox, "Line Thickness").scroll_to_me();
     h.run_steps(4);
     click_gate(&mut h, "Line Thickness:");
     h.run_steps(4);
     assert_eq!(shared(&h)["width"]["apply"], true, "thickness click enables the property");
     type_in_thickness(&mut h, "4");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     assert!(!shared_open(&h));
     for (name, look, value) in [("alpha", original[0], "Ada"), ("beta", original[1], "Lovelace")] {
@@ -187,7 +186,9 @@ fn cancelling_shared_properties_discards_only_the_draft() {
     h.run_steps(4);
     click_gate(&mut h, "Fill Color:");
     h.run_steps(4);
-    h.get_by_role_and_label(Role::Group, "Fill Color:").get_by_label("No color").click();
+    h.get_by_role_and_label(Role::ColorWell, "Fill Color:").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Button, "No color").click();
     h.run_steps(4);
     assert_eq!(shared(&h)["fill"]["apply"], true);
     assert!(shared(&h)["fill"]["value"].is_null(), "no fill is the draft's value");
@@ -207,7 +208,7 @@ fn locked_field_refuses_the_entire_batch_and_keeps_the_draft_for_correction() {
     let before = bytes(&h);
     select(&mut h, &["alpha", "beta"]);
     set_tooltip(&mut h, "Shared help");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     assert_eq!(bytes(&h), before, "alpha must not be committed before beta refuses");
     assert!(shared_open(&h), "the dialog stays open for the correction");
@@ -218,7 +219,7 @@ fn locked_field_refuses_the_entire_batch_and_keeps_the_draft_for_correction() {
     assert_eq!(shared(&h)["locked"]["value"], false);
     // The field shows the first field's own text (the tooltip is mixed), so typing adds to it.
     assert!(shared(&h)["tooltip"]["value"].as_str().is_some_and(|v| v.ends_with("Shared help")), "what was typed is kept");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     assert!(!shared_open(&h));
     assert!(
@@ -243,7 +244,7 @@ fn shared_properties_cannot_apply_to_a_different_active_document() {
     let ctx_h = h.ctx.clone();
     h.state_mut().open_bytes(&ctx_h, "other.pdf", None, fixture()).unwrap();
     h.run_steps(4);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     assert_eq!(bytes(&h), before);
     let id = h.state().views[1].id;
@@ -260,7 +261,7 @@ fn deleting_a_field_while_properties_are_open_does_not_partly_apply_the_draft() 
     let ctx_h = h.ctx.clone();
     h.state_mut().apply_edit(&ctx_h, Edit::DeleteField { name: "beta".into() });
     let before = bytes(&h);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     assert_eq!(bytes(&h), before);
     assert!(refused_with(&h, "no longer exists"));
@@ -333,9 +334,9 @@ fn selecting_several_widgets_of_one_radio_group_does_not_duplicate_field_edits()
     h.execute("form.field.properties");
     h.run_steps(4);
     assert_eq!(shared(&h)["fields"], serde_json::json!(["group", "alpha"]), "the group is listed once");
-    h.get_by_role_and_label(Role::Group, "Tooltip:");
+    h.get_by_role_and_label(Role::CheckBox, "Tooltip");
     set_tooltip(&mut h, "Shared help");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     let group = doc(&h).form.iter().find(|f| f.name == "group").unwrap();
     assert_eq!(group.widgets.len(), 2);
@@ -348,7 +349,7 @@ fn shared_properties_preserve_unchecked_changes_made_after_the_dialog_opened() {
     select(&mut h, &["alpha", "beta"]);
     h.get_by_label("Appearance").click();
     h.run_steps(4);
-    h.get_by_role_and_label(Role::Group, "Line Thickness:").scroll_to_me();
+    h.get_by_role_and_label(Role::CheckBox, "Line Thickness").scroll_to_me();
     h.run_steps(4);
     click_gate(&mut h, "Line Thickness:");
     h.run_steps(4);
@@ -367,7 +368,7 @@ fn shared_properties_preserve_unchecked_changes_made_after_the_dialog_opened() {
     );
     let before = bytes(&h);
     h.run_steps(4);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(4);
     assert_eq!(doc(&h).field_look("beta").unwrap().fill, Some([0.3, 0.7, 0.1]));
     assert_eq!(doc(&h).field_look("beta").unwrap().width, 2.0);

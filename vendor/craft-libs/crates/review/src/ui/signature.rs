@@ -10,9 +10,9 @@ use craft_ui::buttons::Button;
 use craft_ui::choice::Segmented;
 use craft_ui::contract::{
     Bind, BindMut, Common, Component, Cx, DisabledLook, Edit as _, Entry, Focus as _, MeasureCx, PaintUi, PartsCx, Pointer as _, Props as _, Role,
-    Show as _, ShowContainer as _, clicked,
+    RowAlign, Show as _, ShowContainer as _, Sizing, clicked,
 };
-use craft_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_id};
+use craft_ui::dialog::{Dialog, DialogId, DialogResult, DialogStack, StackDialog, dialog_card, dialog_id};
 use craft_ui::display::{Shade, Text};
 use craft_ui::fonts::FontRef;
 use craft_ui::layout_components::Row;
@@ -23,7 +23,7 @@ use craft_ui::runtime::drag::OsFile;
 use craft_ui::runtime::env::Env;
 use craft_ui::runtime::focus::{ActivateKeys, EditSet, KeyUse};
 use craft_ui::sections::{DialogRole, FooterButton};
-use craft_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, SurfaceKind};
+use craft_ui::style::{ComponentStyle, DataColor, FocusLook, StyleColor, StyleCx, SurfaceKind, TypeRole};
 use craft_ui::text::TextField;
 use egui::{ColorImage, Pos2, Rect, Vec2};
 
@@ -70,6 +70,9 @@ craft_ui::words! {
         image_too_large: "signature.imageTooLarge" = "That image is too large: up to 4 MiB and 8192 × 8192 pixels.";
         drop_image: "signature.dropImage" = "Drop an image here";
         drop_photo: "signature.dropPhoto" = "Drop a photo of a signature here";
+        no_text: "signature.noText" = "Type your name.";
+        no_strokes: "signature.noStrokes" = "Draw your signature.";
+        no_image: "signature.noImage" = "Choose a picture.";
     }
 }
 
@@ -285,7 +288,10 @@ impl Component for DrawPad<'_> {
     type Output = craft_ui::contract::EditResponse<Vec<Vec<[f32; 2]>>>;
 
     fn style(cx: &StyleCx<'_>, _: DrawPadStyleKey) -> DrawPadStyle {
-        let width = cx.tokens.size.plot.width;
+        // At least as wide as the card of the narrowest dialog: the dialog takes its height from this measure, and the pad
+        // grows with the width it then gets.
+        let card = cx.tokens.size.dialog.least - 2.0 * cx.tokens.space.pad.control;
+        let width = cx.tokens.size.plot.width.max(card);
         DrawPadStyle {
             metrics: Metrics::new().min_size(Vec2::new(width, width / PAD_ASPECT)),
             focus: cx.focus_look(),
@@ -294,8 +300,11 @@ impl Component for DrawPad<'_> {
         }
     }
 
+    /// As wide as the room, at least a plot, and as high as the pad's shape makes it.
     fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
-        cx.style.metrics.min_size
+        let least = cx.style.metrics.min_size;
+        let width = cx.room.filter(|room| room.is_finite()).map_or(least.x, |room| room.max(least.x));
+        Vec2::new(width, width / PAD_ASPECT)
     }
 
     fn sense(&self) -> Sense {
@@ -432,7 +441,8 @@ pub struct ImageImport {
 /// the pad that shows the typed signature), Draw (a pad of strokes, Undo), Image (Browse… a PNG or JPEG up to
 /// [`MAX_IMAGE_BYTES`](crate::signature::MAX_IMAGE_BYTES) through `host.files()`, or one dropped on the window, shown
 /// fitted to the same pad) and Scan (shown when the app gives a scan hook, which is handed a dropped photo); Clear;
-/// Apply (enabled when [`SignatureDraft::ready`]) and Cancel. Browse… and a drop read and decode the file on
+/// Apply (enabled when [`SignatureDraft::ready`]; until then a line says what is missing) and Cancel. The tabs are segments
+/// over a card, as a document dialog's. Browse… and a drop read and decode the file on
 /// `host.jobs()`, and the paper of the image goes transparent; a file that fails or is too large shows an error under
 /// the button.
 #[derive(craft_ui::contract::Pattern)]
@@ -573,8 +583,14 @@ impl StackDialog for SignaturePadDialog {
         let what = if self.draft.initials { words.initials.as_str() } else { words.signature.as_str() };
         let title = if self.draft.editing { words.change.fill(&[("what", what)]) } else { words.create.fill(&[("what", what)]) };
         let ready = self.draft.ready();
+        // Why Apply is off.
+        let missing = match self.draft.tab {
+            SignatureTab::Type => &words.no_text,
+            SignatureTab::Draw => &words.no_strokes,
+            SignatureTab::Image | SignatureTab::Scan => &words.no_image,
+        };
         let buttons = vec![
-            FooterButton::new(words.apply.clone(), DialogRole::Accept).enabled(ready),
+            FooterButton::new(words.apply.clone(), DialogRole::Accept).enabled(ready).disabled_reason(missing.clone()),
             FooterButton::new(words.cancel.clone(), DialogRole::Cancel),
         ];
         let mut browse = false;
@@ -591,58 +607,67 @@ impl StackDialog for SignaturePadDialog {
             if scan.is_some() {
                 tabs.push(Entry::new(SignatureTab::Scan, words.scan_tab.clone()));
             }
-            Segmented::new(title.clone(), Bind::bound(&mut draft.tab), &tabs).show(ui);
-            match draft.tab {
-                SignatureTab::Type => {
-                    TextField::new(words.type_hint.clone(), Bind::bound(&mut draft.text))
-                        .placeholder(words.type_hint.clone())
-                        .limit(MAX_SIGNATURE_CHARS)
-                        .show(ui);
-                    DrawPad::typed(draft.text.clone(), &draft.text).show(ui);
-                }
-                SignatureTab::Draw => {
-                    DrawPad::new(words.draw_tab.clone(), Bind::bound(&mut draft.strokes)).show(ui);
-                }
-                SignatureTab::Image => {
-                    let veil = DropVeil::new(words.drop_image.clone()).show_with_files(ui, |ui, _| {
-                        if import.is_none() {
-                            Text::new(words.image_hint.clone()).shade(Shade::Muted).show(ui);
-                        }
-                        if clicked(&Button::new(words.browse.clone()).icon(craft_behavior::IconId::new("folder")).loading(decoding).show(ui)) {
-                            browse = true;
-                        }
-                        if let Some(error) = *error {
-                            let word = match error {
-                                PickError::Unreadable => &words.image_failed,
-                                PickError::TooLarge => &words.image_too_large,
-                            };
-                            Notice::new(Tone::Bad, word.clone()).layout(NoticeLayout::Inline).show(ui);
-                        }
-                        if let Some(import) = import.as_mut() {
-                            (import.controls)(ui, draft);
-                        }
-                        DrawPad::image(words.image_tab.clone(), draft.image.as_ref()).show(ui);
-                    });
-                    dropped = first_file(veil.output.dropped.as_ref());
-                }
-                SignatureTab::Scan => {
-                    if let Some(tab) = scan.as_mut() {
-                        DropVeil::new(words.drop_photo.clone()).show_with_files(ui, |ui, files| tab(ui, draft, ScanEvent::Show(first_file(files))));
-                    }
-                }
-            }
-            Row::new().show(ui, |ui, _| {
-                if draft.tab == SignatureTab::Draw && clicked(&Button::new(words.undo.clone()).enabled(!draft.strokes.is_empty()).show(ui)) {
-                    draft.undo_stroke();
-                }
-                if clicked(&Button::new(words.clear.clone()).show(ui)) {
-                    draft.clear();
-                    *error = None;
-                    if let Some(tab) = scan.as_mut() {
-                        tab(ui, draft, ScanEvent::Clear);
-                    }
-                }
+            Row::new().id_salt("tabs").fill_width().align(RowAlign::Center).show(ui, |ui, _| {
+                Segmented::new(title.clone(), Bind::bound(&mut draft.tab), &tabs).tabs().show(ui);
             });
+            dialog_card(ui, |ui, _| {
+                match draft.tab {
+                    SignatureTab::Type => {
+                        TextField::new(words.type_hint.clone(), Bind::bound(&mut draft.text))
+                            .placeholder(words.type_hint.clone())
+                            .limit(MAX_SIGNATURE_CHARS)
+                            .sizing(Sizing::FillWidth)
+                            .show(ui);
+                        DrawPad::typed(draft.text.clone(), &draft.text).show(ui);
+                    }
+                    SignatureTab::Draw => {
+                        DrawPad::new(words.draw_tab.clone(), Bind::bound(&mut draft.strokes)).show(ui);
+                    }
+                    SignatureTab::Image => {
+                        let veil = DropVeil::new(words.drop_image.clone()).show_with_files(ui, |ui, _| {
+                            if import.is_none() {
+                                Text::new(words.image_hint.clone()).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+                            }
+                            if clicked(&Button::new(words.browse.clone()).icon(craft_behavior::IconId::new("folder")).loading(decoding).show(ui)) {
+                                browse = true;
+                            }
+                            if let Some(error) = *error {
+                                let word = match error {
+                                    PickError::Unreadable => &words.image_failed,
+                                    PickError::TooLarge => &words.image_too_large,
+                                };
+                                Notice::new(Tone::Bad, word.clone()).layout(NoticeLayout::Inline).show(ui);
+                            }
+                            if let Some(import) = import.as_mut() {
+                                (import.controls)(ui, draft);
+                            }
+                            DrawPad::image(words.image_tab.clone(), draft.image.as_ref()).show(ui);
+                        });
+                        dropped = first_file(veil.output.dropped.as_ref());
+                    }
+                    SignatureTab::Scan => {
+                        if let Some(tab) = scan.as_mut() {
+                            DropVeil::new(words.drop_photo.clone())
+                                .show_with_files(ui, |ui, files| tab(ui, draft, ScanEvent::Show(first_file(files))));
+                        }
+                    }
+                }
+                Row::new().show(ui, |ui, _| {
+                    if draft.tab == SignatureTab::Draw && clicked(&Button::new(words.undo.clone()).enabled(!draft.strokes.is_empty()).show(ui)) {
+                        draft.undo_stroke();
+                    }
+                    if clicked(&Button::new(words.clear.clone()).show(ui)) {
+                        draft.clear();
+                        *error = None;
+                        if let Some(tab) = scan.as_mut() {
+                            tab(ui, draft, ScanEvent::Clear);
+                        }
+                    }
+                });
+            });
+            // The line keeps its place, so the buttons do not move as the signature becomes ready.
+            let told = if ready { "\u{a0}".into() } else { missing.clone() };
+            Text::new(told).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
         });
         if browse && let Some(host) = &host {
             self.forget_pick(Some(host));
