@@ -28,7 +28,6 @@ fn channel_from_f64(value: f64) -> u8 {
 impl Rgba {
     pub const BLACK: Rgba = Rgba::rgb(0, 0, 0);
     pub const WHITE: Rgba = Rgba::rgb(255, 255, 255);
-    pub const TRANSPARENT: Rgba = Rgba { r: 0, g: 0, b: 0, a: 0 };
 
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
         Rgba { r, g, b, a: 255 }
@@ -63,9 +62,6 @@ impl Rgba {
     pub fn with_alpha(self, a: u8) -> Self {
         Rgba { a, ..self }
     }
-    pub fn to_f32(self) -> [f32; 4] {
-        [f32::from(self.r) / 255.0, f32::from(self.g) / 255.0, f32::from(self.b) / 255.0, f32::from(self.a) / 255.0]
-    }
     pub fn from_f64(red: f64, green: f64, blue: f64, alpha: f64) -> Self {
         let channel = |value: f64| {
             if value.is_finite() { channel_from_f64(value * 255.0) } else { 0 }
@@ -79,12 +75,6 @@ impl Rgba {
             if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
         };
         0.2126 * lin(self.r) + 0.7152 * lin(self.g) + 0.0722 * lin(self.b)
-    }
-    /// WCAG contrast ratio between two colours (1–21).
-    pub fn contrast(self, other: Rgba) -> f64 {
-        let (a, b) = (self.luminance(), other.luminance());
-        let (hi, lo) = if a > b { (a, b) } else { (b, a) };
-        (hi + 0.05) / (lo + 0.05)
     }
     pub fn to_hsl(self) -> (f64, f64, f64) {
         let red = f64::from(self.r) / 255.0;
@@ -135,12 +125,6 @@ impl Rgba {
             }
         };
         Rgba::from_f64(channel(hue + 1.0 / 3.0), channel(hue), channel(hue - 1.0 / 3.0), f64::from(alpha) / 255.0)
-    }
-    /// Linear interpolation (straight alpha).
-    pub fn lerp(self, other: Rgba, amount: f64) -> Rgba {
-        let amount = if amount.is_finite() { amount.clamp(0.0, 1.0) } else { 0.0 };
-        let interpolate = |start: u8, end: u8| channel_from_f64(f64::from(start) + (f64::from(end) - f64::from(start)) * amount);
-        Rgba { r: interpolate(self.r, other.r), g: interpolate(self.g, other.g), b: interpolate(self.b, other.b), a: interpolate(self.a, other.a) }
     }
 }
 
@@ -226,23 +210,6 @@ impl SchemeSlot {
             _ => return None,
         })
     }
-    pub fn label(self) -> &'static str {
-        match self {
-            SchemeSlot::Dk1 | SchemeSlot::Tx1 => "Text/Background - Dark 1",
-            SchemeSlot::Lt1 | SchemeSlot::Bg1 => "Text/Background - Light 1",
-            SchemeSlot::Dk2 | SchemeSlot::Tx2 => "Text/Background - Dark 2",
-            SchemeSlot::Lt2 | SchemeSlot::Bg2 => "Text/Background - Light 2",
-            SchemeSlot::Accent1 => "Accent 1",
-            SchemeSlot::Accent2 => "Accent 2",
-            SchemeSlot::Accent3 => "Accent 3",
-            SchemeSlot::Accent4 => "Accent 4",
-            SchemeSlot::Accent5 => "Accent 5",
-            SchemeSlot::Accent6 => "Accent 6",
-            SchemeSlot::Hlink => "Hyperlink",
-            SchemeSlot::FolHlink => "Followed Hyperlink",
-            SchemeSlot::PhClr => "Placeholder colour",
-        }
-    }
 }
 
 /// Rows of tints and shades computed under a colour of the colour galleries.
@@ -265,15 +232,6 @@ pub struct ExtraColor {
     /// in place of the computed tints and shades.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tints: Option<Vec<Rgba>>,
-}
-
-/// One cell under a gallery colour: the colour shown and how it is applied (`mods` on the slot
-/// when computed, the colour itself when it comes from an explicit `tints` override).
-#[derive(Clone, Debug, PartialEq)]
-pub struct GalleryVariant {
-    pub color: Rgba,
-    pub label: String,
-    pub mods: Option<Vec<ColorTransform>>,
 }
 
 /// A colour scheme: the twelve theme colours, plus any number of extra named colours and
@@ -324,36 +282,6 @@ impl ColorScheme {
         {
             *v = c;
         }
-    }
-    /// The extra colour called `name` (case-insensitive, trimmed), if any.
-    pub fn extra_color(&self, name: &str) -> Option<&ExtraColor> {
-        let name = name.trim();
-        if name.is_empty() {
-            return None;
-        }
-        self.extra.iter().find(|e| e.name.trim().eq_ignore_ascii_case(name))
-    }
-    /// The gallery rows under theme colour `slot`: exactly its `tints` list where given, else the
-    /// computed tints and shades when `computed_tints`, else none.
-    pub fn slot_variants(&self, slot: SchemeSlot) -> Vec<GalleryVariant> {
-        variants_of(self.get(slot), self.tints.get(&slot).map(Vec::as_slice), self.computed_tints)
-    }
-    /// The gallery rows under extra colour `i` (as for a slot).
-    pub fn extra_variants(&self, i: usize) -> Vec<GalleryVariant> {
-        self.extra.get(i).map(|e| variants_of(e.color, e.tints.as_deref(), self.computed_tints)).unwrap_or_default()
-    }
-}
-
-/// The cells under `base`: exactly the explicit `tints` when there is a list (possibly none), the
-/// [`VARIANT_ROWS`] computed tints and shades when `computed`, nothing otherwise.
-pub fn variants_of(base: Rgba, tints: Option<&[Rgba]>, computed: bool) -> Vec<GalleryVariant> {
-    match tints {
-        Some(list) => list.iter().take(MAX_TINT_ROWS).map(|c| GalleryVariant { color: *c, label: format!("#{}", c.hex()), mods: None }).collect(),
-        None if computed => theme_variants(base)
-            .into_iter()
-            .map(|(mods, label)| GalleryVariant { color: apply(base, &mods), label: label.to_string(), mods: Some(mods) })
-            .collect(),
-        None => Vec::new(),
     }
 }
 
@@ -524,51 +452,6 @@ fn from_lin(value: f64) -> f64 {
 fn map_linear(color: Rgba, map: impl Fn(f64) -> f64) -> Rgba {
     Rgba::from_f64(from_lin(map(to_lin(color.r))), from_lin(map(to_lin(color.g))), from_lin(map(to_lin(color.b))), f64::from(color.a) / 255.0)
 }
-
-/// The colour-picker grid shown under each theme colour: lighter 80/60/40%, darker 25/50%
-/// (for dark colours: lighter 90/75/50/25/10%).
-pub fn theme_variants(color: Rgba) -> [(Vec<ColorTransform>, &'static str); 5] {
-    let (_, _, lightness) = color.to_hsl();
-    if lightness < 0.2 {
-        [
-            (vec![ColorTransform::LumMod(10000), ColorTransform::LumOff(90000)], "Lighter 90%"),
-            (vec![ColorTransform::LumMod(25000), ColorTransform::LumOff(75000)], "Lighter 75%"),
-            (vec![ColorTransform::LumMod(50000), ColorTransform::LumOff(50000)], "Lighter 50%"),
-            (vec![ColorTransform::LumMod(75000), ColorTransform::LumOff(25000)], "Lighter 25%"),
-            (vec![ColorTransform::LumMod(90000), ColorTransform::LumOff(10000)], "Lighter 10%"),
-        ]
-    } else if lightness > 0.8 {
-        [
-            (vec![ColorTransform::LumMod(95000)], "Darker 5%"),
-            (vec![ColorTransform::LumMod(85000)], "Darker 15%"),
-            (vec![ColorTransform::LumMod(75000)], "Darker 25%"),
-            (vec![ColorTransform::LumMod(65000)], "Darker 35%"),
-            (vec![ColorTransform::LumMod(50000)], "Darker 50%"),
-        ]
-    } else {
-        [
-            (vec![ColorTransform::LumMod(20000), ColorTransform::LumOff(80000)], "Lighter 80%"),
-            (vec![ColorTransform::LumMod(40000), ColorTransform::LumOff(60000)], "Lighter 60%"),
-            (vec![ColorTransform::LumMod(60000), ColorTransform::LumOff(40000)], "Lighter 40%"),
-            (vec![ColorTransform::LumMod(75000)], "Darker 25%"),
-            (vec![ColorTransform::LumMod(50000)], "Darker 50%"),
-        ]
-    }
-}
-
-/// Standard colours row of the colour picker.
-pub const STANDARD_COLORS: [(Rgba, &str); 10] = [
-    (Rgba::rgb(0xC0, 0x00, 0x00), "Dark Red"),
-    (Rgba::rgb(0xFF, 0x00, 0x00), "Red"),
-    (Rgba::rgb(0xFF, 0xC0, 0x00), "Orange"),
-    (Rgba::rgb(0xFF, 0xFF, 0x00), "Yellow"),
-    (Rgba::rgb(0x92, 0xD0, 0x50), "Light Green"),
-    (Rgba::rgb(0x00, 0xB0, 0x50), "Green"),
-    (Rgba::rgb(0x00, 0xB0, 0xF0), "Light Blue"),
-    (Rgba::rgb(0x00, 0x70, 0xC0), "Blue"),
-    (Rgba::rgb(0x00, 0x20, 0x60), "Dark Blue"),
-    (Rgba::rgb(0x70, 0x30, 0xA0), "Purple"),
-];
 
 /// A preset colour (`a:prstClr/@val`, `ST_PresetColorVal`): every name in [`PRESET_NAMES`], with
 /// the CSS colour of the same name. Case does not matter, and the `dk`, `lt` and `med`
@@ -1063,12 +946,6 @@ mod tests {
     }
 
     #[test]
-    fn contrast_ratio() {
-        assert!((Rgba::BLACK.contrast(Rgba::WHITE) - 21.0).abs() < 0.01);
-        assert!((Rgba::WHITE.contrast(Rgba::WHITE) - 1.0).abs() < 1e-9);
-    }
-
-    #[test]
     fn scheme_slots() {
         let mut s = ColorScheme::new("t", [Rgba::BLACK; 12]);
         s.set(SchemeSlot::Accent3, Rgba::WHITE);
@@ -1100,52 +977,6 @@ mod tests {
         assert_eq!(system("window"), Some(Rgba::WHITE));
         assert_eq!(system("btnFace"), Some(Rgba::rgb(0xF0, 0xF0, 0xF0)));
         assert_eq!(system("scrollBar"), None);
-    }
-
-    #[test]
-    fn variants_are_the_list_given_else_computed_else_none() {
-        let base = Rgba::rgb(0x4D, 0xA0, 0x60);
-        let computed = variants_of(base, None, true);
-        assert_eq!(computed.len(), VARIANT_ROWS);
-        assert!(computed.iter().all(|v| v.mods.is_some()));
-        assert_eq!(computed[0].label, "Lighter 80%");
-        assert!(variants_of(base, None, false).is_empty(), "no list and no computed rows: nothing");
-        let two = [Rgba::rgb(0xC7, 0xEB, 0xBA), Rgba::rgb(0x0D, 0x4A, 0x21)];
-        for computed in [true, false] {
-            let v = variants_of(base, Some(&two), computed);
-            assert_eq!(v.len(), 2, "exactly the list, no filling");
-            assert_eq!(v[0], GalleryVariant { color: two[0], label: "#C7EBBA".into(), mods: None });
-            assert_eq!(v[1].color, two[1]);
-            assert!(variants_of(base, Some(&[]), computed).is_empty(), "an empty list: no rows");
-        }
-        assert_eq!(variants_of(base, Some(&[Rgba::WHITE; 20]), true).len(), MAX_TINT_ROWS, "a long list is cut");
-        let mut s = ColorScheme::new("t", [base; 12]);
-        s.tints.insert(SchemeSlot::Accent5, two.to_vec());
-        s.tints.insert(SchemeSlot::Accent6, vec![]);
-        assert_eq!(s.slot_variants(SchemeSlot::Accent5).len(), 2);
-        assert!(s.slot_variants(SchemeSlot::Accent6).is_empty());
-        assert_eq!(s.slot_variants(SchemeSlot::Accent4), computed);
-        s.computed_tints = false;
-        assert_eq!(s.slot_variants(SchemeSlot::Accent5).len(), 2);
-        assert!(s.slot_variants(SchemeSlot::Accent4).is_empty());
-    }
-
-    #[test]
-    fn extra_colours_by_name() {
-        let mut s = ColorScheme::new("t", [Rgba::BLACK; 12]);
-        let sand = Rgba::rgb(0xEB, 0xE5, 0xE0);
-        s.extra.push(ExtraColor { name: "Sand".into(), color: sand, tints: Some(vec![Rgba::WHITE]) });
-        assert_eq!(s.extra_color("sand").map(|e| e.color), Some(sand));
-        assert_eq!(s.extra_color(" SAND ").map(|e| e.color), Some(sand));
-        assert_eq!(s.extra_color("Navy"), None);
-        assert_eq!(s.extra_color(""), None);
-        assert_eq!(s.extra_variants(0), vec![GalleryVariant { color: Rgba::WHITE, label: "#FFFFFF".into(), mods: None }]);
-        assert!(s.extra_variants(7).is_empty());
-        s.extra.push(ExtraColor { name: "Navy".into(), color: Rgba::rgb(0, 0, 0x61), tints: None });
-        assert_eq!(s.extra_variants(1).len(), VARIANT_ROWS);
-        s.computed_tints = false;
-        assert!(s.extra_variants(1).is_empty());
-        assert_eq!(s.extra_variants(0).len(), 1);
     }
 
     #[test]
