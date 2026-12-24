@@ -268,7 +268,7 @@ fn heads(above: &[usize], below: &[usize], lines: &[TextLine], gap: f64) -> bool
         inked.map(|line| line.size).fold((f64::MAX, 0.0), |(least, most), size| (size.min(least), size.max(most)))
     };
     let ((least, most), (_, body)) = (sizes(above), sizes(below));
-    body > 0.0 && least < f64::MAX && least > 1.3 * body && gap > 1.5 * most
+    body > 0.0 && least < f64::MAX && least > 1.3 * body && gap > 1.7 * most
 }
 
 /// Whether `line` goes on in the middle of a row of Chinese or Japanese that `prev` begins. macOS writes a justified row in many
