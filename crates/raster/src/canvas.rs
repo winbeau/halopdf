@@ -20,7 +20,7 @@ use kurbo::{Affine, BezPath, PathEl, Point, Rect, Shape, Stroke, StrokeCtx, Stro
 use std::rc::Rc;
 use vello_cpu::color::palette::css::BLACK;
 use vello_cpu::peniko::{BlendMode, Compose, Fill};
-use vello_cpu::{PaintType, Pixmap, PixmapMut, RasterizerSettings, RenderContext, RenderSettings, Resources, TargetInit};
+use vello_cpu::{PaintType, Pixmap, PixmapMut, RenderContext, RenderSettings, Resources};
 
 /// The most coverage values a canvas keeps: vello_cpu's index reaches 2^31, and the rest is left for
 /// what [`Canvas`] cannot foresee (a flattened curve may stray over a tile's border).
@@ -405,13 +405,31 @@ impl Canvas {
         if buffer.len() != usize::from(self.width) * usize::from(self.height) * 4 {
             return;
         }
-        buffer.fill(0);
+        if let [Some(column)] = &self.columns[..]
+            && let Some(target) = PixmapMut::new(self.width, self.height, &mut *buffer)
+        {
+            column.ctx.render(target, &mut Resources::new());
+            return;
+        }
+        // vello_cpu can draw a column in its place, but then it first reads what is there: slower than
+        // to draw it apart, where it stays in the cache, and copy it.
+        let mut drawn = Pixmap::new(COLUMN, self.height);
         for (index, column) in self.columns.iter().enumerate() {
-            let (Some(column), Some(target)) = (column, PixmapMut::new(self.width, self.height, &mut *buffer)) else { continue };
-            // The columns share the buffer, so none may clear it: over nothing each leaves its own pixels.
-            let settings =
-                RasterizerSettings { target_init: TargetInit::SrcOver, offset: (i32::from(self.span(index).0), 0), ..RasterizerSettings::default() };
-            column.ctx.render_with(target, &mut Resources::new(), settings);
+            let (left, width) = self.span(index);
+            let part = usize::from(left) * 4..usize::from(left.saturating_add(width).min(self.width)) * 4;
+            let rows = buffer.chunks_exact_mut(usize::from(self.width) * 4).filter_map(|row| row.get_mut(part.clone()));
+            let Some(column) = column else {
+                rows.for_each(|row| row.fill(0));
+                continue;
+            };
+            drawn.resize(width, self.height);
+            column.ctx.render(&mut drawn, &mut Resources::new());
+            for (row, drawn) in rows.zip(drawn.data_as_u8_slice().chunks_exact(usize::from(width) * 4)) {
+                // A last column may be drawn a little wider than the canvas.
+                if let Some(drawn) = drawn.get(..row.len()) {
+                    row.copy_from_slice(drawn);
+                }
+            }
         }
     }
 
