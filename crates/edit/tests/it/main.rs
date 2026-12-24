@@ -1,5 +1,6 @@
 //! The crate's integration tests, linked into one test binary.
 
+mod aligned_in_turn;
 mod bold_and_italic;
 mod cells;
 mod clipped_rows;

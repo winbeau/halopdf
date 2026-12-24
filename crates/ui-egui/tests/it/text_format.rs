@@ -410,12 +410,6 @@ fn keys_format_the_text_while_it_is_edited_and_only_then() {
     }
     for (k, name) in [(Key::E, "Center"), (Key::R, "Align right"), (Key::J, "Justify"), (Key::L, "Align left")] {
         key(&mut h, CMD, k);
-        eprintln!(
-            "DBG {name} {:?} {:?} {:?}",
-            h.state().session.docs()[0].paragraph_form(0, 1),
-            h.state().views[0].session.line_editor.as_ref().map(|e| (e.selection, e.block, e.look.align)),
-            shown_notice(&h)
-        );
         assert_eq!(on(&h, name), Toggled::True, "{name}");
     }
     assert_eq!(h.state().views[0].view.zoom, zoom, "⌘1 and ⌘2 left the zoom alone");

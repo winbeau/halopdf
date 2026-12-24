@@ -3770,8 +3770,8 @@ fn opening_a_paragraph_leaves_the_page_as_it_is() {
         egui::pos2(page.left() + block[0] as f32 * k, page.top() + (300.0 - block[3] as f32) * k),
         egui::pos2(page.left() + block[2] as f32 * k, page.top() + (300.0 - block[1] as f32) * k),
     );
-    // Click the text body: the width control owns the band around its edges.
-    let at = r.center();
+    // Click the text body, between two of its 17 letters: the width control owns the band around its edges.
+    let at = egui::pos2(r.left() + r.width() * 8.0 / 17.0, r.center().y);
     h.hover_at(at);
     h.run_steps(2);
     let before = h.render().unwrap();
@@ -3797,12 +3797,7 @@ fn opening_a_paragraph_leaves_the_page_as_it_is() {
     h.drop_at(at);
     for frame in 0..8 {
         h.step();
-        let now = h.render().unwrap();
-        if let Ok(dir) = std::env::var("DBG_SHOTS") {
-            before.save(format!("{dir}/before.png")).unwrap();
-            now.save(format!("{dir}/f{frame}.png")).unwrap();
-        }
-        let n = changed(&now);
+        let n = changed(&h.render().unwrap());
         assert!(n < 20, "frame {frame} after the click changed {n} pixels of the paragraph");
     }
     assert_eq!(h.state().views[0].session.line_editor.as_ref().map(|e| e.text.as_str()), Some("White on a banner"));
@@ -5747,9 +5742,9 @@ fn paragraph_edges_and_frames_are_caught_without_aiming_for_the_hairline() {
         .expand(2.0);
         (id, bx)
     };
-    // A closed paragraph's right edge, 7 px inside and 7 px outside: the rewrap arrow, and a
+    // A closed paragraph's right edge, a pixel over the last letter and 7 px outside: the rewrap arrow, and a
     // drag from there changes the width rather than moving the box.
-    for dx in [-7.0f32, 7.0] {
+    for dx in [-3.0f32, 7.0] {
         let mut h = harness(1, |_| {});
         let (id, bx) = start(&mut h);
         let p = egui::pos2(bx.right() + dx, bx.center().y);

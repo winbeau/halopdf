@@ -60,7 +60,7 @@ pub(super) fn settle(session: &mut PageSession) {
 }
 
 /// Where a press at the closed paragraph `i` of `boxes` reaches: its box and the reach of its edges
-/// ([`EDGE_REACH`]). Where that reach runs toward a box above or below, it ends
+/// ([`EDGE_REACH`]). Where that reach runs toward another box, it ends
 /// halfway between them: of two boxes the pointer is level with the nearer one, and the arena's own
 /// tie rule (the nearest centre) would not say that.
 fn reach_of(boxes: &[Rect], i: usize) -> Rect {
@@ -74,6 +74,10 @@ fn reach_of(boxes: &[Rect], i: usize) -> Rect {
             reach.max.y = reach.max.y.min((b.bottom() + other.top()) / 2.0);
         } else if other.bottom() <= b.top() {
             reach.min.y = reach.min.y.max((other.bottom() + b.top()) / 2.0);
+        } else if other.left() >= b.right() {
+            reach.max.x = reach.max.x.min((b.right() + other.left()) / 2.0);
+        } else if other.right() <= b.left() {
+            reach.min.x = reach.min.x.max((other.right() + b.left()) / 2.0);
         } else {
             // An overlapping box owns points inside its height ahead of this box's extended reach.
             if other.top() < b.top() {
@@ -94,7 +98,7 @@ fn turned(rect: Rect) -> Rect {
 
 /// Where a paragraph's frame begins, from its box inward (screen pixels): at the line itself under Edit text, whose frame
 /// reaches out from there, and at the letters under Add text, whose presses beside the box start a new text.
-pub(crate) fn frame_inside(tool: QuickTool) -> Option<f32> {
+fn frame_inside(tool: QuickTool) -> Option<f32> {
     match tool {
         QuickTool::EditText => Some(0.5),
         QuickTool::AddText => Some(ROOM),
@@ -206,9 +210,10 @@ fn movable(session: &PageSession, page: usize) -> bool {
     session.line_editor.as_ref().is_none_or(|e| e.page != page) && session.content.blocked().is_none()
 }
 
-/// The box on screen of the paragraph `block` when a press that began at `start` is on its frame, which begins `inside` it. A paragraph's number
-/// belongs to the document where the press began: after an edit it may name another one, which the press isn't on. Recognized
-/// text has no frame: it lies unseen over the picture of its words, and moved alone it would be found and copied elsewhere.
+/// The box on screen of the paragraph `block` when a press that began at `start` is on its frame, which begins `inside` it. A
+/// paragraph's number belongs to the document where the press began: after an edit it may name another one, which the press
+/// isn't on. Recognized text has no frame: it lies unseen over the picture of its words, and moved alone it would be found and
+/// copied elsewhere.
 fn frame_at(doc: &Document, xf: &PageXform, page: usize, block: Option<&halopdf_engine::TextBlock>, (inside, start): (f32, Pos2)) -> Option<Rect> {
     let b = paragraph_box(xf, &doc.info, page, block.filter(|block| !block.invisible)?.rect);
     (b.expand(EDGE_REACH).contains(start) && on_frame(b, inside, has_edges(&doc.info, page), start)).then_some(b)
