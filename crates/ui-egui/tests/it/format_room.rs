@@ -278,35 +278,46 @@ fn letters_that_reach_up_go_down_with_the_rest() {
     assert_eq!(rows(&h), before);
 }
 
-/// Letters so large that rows of the text would leave the page are refused with the reason: the text stays as it was, selected on
-/// the page or open, for another size.
+/// Letters so large that rows of the text are past the end of the page: the note says so, for one paragraph, for several, and for
+/// what is typed.
 #[test]
-fn text_that_would_leave_the_page_keeps_its_size() {
+fn text_past_the_end_of_the_page_is_pointed_out() {
+    const PAST: &str = "Part of this text is past the edge of the page.";
     let mut h = selecting(opened(page(180.0, "")));
     let before = rows(&h);
     let p = at(&h, FIRST, 3.0, 0.0);
     clicks(&mut h, p, 3);
-    size(&mut h, "72");
-    let said = shown_notice(&h).expect("a reason");
-    assert!(said.contains("doesn't fit on the page"), "{said}");
-    assert_eq!((rows(&h), depth(&h)), (before.clone(), 0));
-    // The text open for typing.
-    let mut h = selecting(opened(page(180.0, "")));
-    clicks(&mut h, p, 3);
-    press(&mut h, "Italic");
-    let before = rows(&h);
-    size(&mut h, "72");
-    assert!(shown_notice(&h).is_some_and(|said| said.contains("doesn't fit on the page")));
-    assert_eq!((rows(&h), depth(&h), control(&h, "Font size").value().as_deref()), (before, 1, Some("12")));
     size(&mut h, "14");
-    assert_eq!((run(&h, "The first").1, depth(&h)), (14.0, 2));
+    assert!(h.query_by_label(PAST).is_none());
+    size(&mut h, "72");
+    assert!(h.query_by_label(PAST).is_some());
+    size(&mut h, "13");
+    assert!(h.query_by_label(PAST).is_none(), "it is on the page again");
+    for _ in 0..depth(&h) {
+        assert!(h.execute("edit.undo"));
+        h.run_steps(4);
+    }
+    assert_eq!(rows(&h), before);
     // Several paragraphs.
-    let mut h = selecting(opened(page(180.0, "")));
-    let before = rows(&h);
+    let mut h = selecting(h);
     select_both(&mut h);
     size(&mut h, "48");
-    assert!(shown_notice(&h).is_some_and(|said| said.contains("doesn't fit on the page")), "{:?}", shown_notice(&h));
-    assert_eq!((rows(&h), depth(&h)), (before, 0));
+    assert!(h.query_by_label(PAST).is_some());
+    // Typed.
+    let mut h = selecting(opened(page(20.0, "")));
+    clicks(&mut h, p, 1);
+    assert!(h.execute("edit.edit_text"));
+    h.run_steps(4);
+    let last = at(&h, (30.0, 20.0, 12.0), 1.0, 0.0);
+    clicks(&mut h, last, 1);
+    assert!(h.query_by_label(PAST).is_none());
+    key(&mut h, egui::Modifiers::NONE, Key::End);
+    for _ in 0..3 {
+        key(&mut h, egui::Modifiers::NONE, Key::Enter);
+        h.event(egui::Event::Text("more".into()));
+        h.run_steps(3);
+    }
+    assert!(h.query_by_label(PAST).is_some());
 }
 
 /// Of two paragraphs selected, one is bold already: Bold changes the other alone, and both stay what the next change is for, also

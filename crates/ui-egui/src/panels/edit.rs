@@ -487,35 +487,34 @@ impl HaloPdfApp {
     ) -> bool {
         let id = self.views[index].id;
         let ahead = self.session.get(id).map_or(0, |doc| ed.letters_ahead(&doc.text_blocks(ed.page)));
+        // Text selected on the page isn't open yet: the first change opens it, unless it is refused.
+        let open = self.views[index].session.line_editor.is_some();
         let (made, was) = ((ed.clone(), edit.clone()), (ed.page, ed.block, self.session.get(id).map(halopdf_engine::Document::edit_generation)));
         let applied = self.apply_edit(ctx, edit);
-        if !applied {
-            // The page has the text as it was, and so has its box where it is open: text selected on the page opens with the first
-            // change that is made.
-            if let Some(open) = self.views[index].session.line_editor.as_mut() {
-                open.focus = true;
-            }
+        if !open && !applied {
             return false;
         }
-        ed.applied();
-        if let Some(doc) = self.session.get(id)
-            && ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page)))
-        {
-            ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
-            // A format it had already is no edit.
-            if was.2 != Some(doc.edit_generation()) && !ed.over_scan() {
-                if let Some(layout) = doc.changed_layout(was.0, was.1) {
-                    ed.grew(&layout);
+        if applied {
+            ed.applied();
+            if let Some(doc) = self.session.get(id)
+                && ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page)))
+            {
+                ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
+                // A format it had already is no edit.
+                if was.2 != Some(doc.edit_generation()) && !ed.over_scan() {
+                    if let Some(layout) = doc.changed_layout(was.0, was.1) {
+                        ed.grew(&layout);
+                    }
+                    let step = crate::format_text_ui::room::FormatStep::new(doc.edit_generation(), vec![made]);
+                    self.views[index].session.format_step = Some(step);
                 }
-                let step = crate::format_text_ui::room::FormatStep::new(doc.edit_generation(), vec![made]);
-                self.views[index].session.format_step = Some(step);
+                // The page has the paragraph's text: its typing history restarts from it.
+                let now = crate::edit_text_ui::Typed::of(ed.text.clone(), ed.selection, ed.look.aligns.clone());
+                ed.history.restart(now);
             }
-            // The page has the paragraph's text: its typing history restarts from it.
-            let now = crate::edit_text_ui::Typed::of(ed.text.clone(), ed.selection, ed.look.aligns.clone());
-            ed.history.restart(now);
         }
         self.open_as(index, ed);
-        true
+        applied
     }
 
     /// Shows the paragraph `ed`, which `ahead` letters of its page came before, open as the page has it after the change of its

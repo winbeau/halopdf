@@ -1889,7 +1889,6 @@ pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str>
         "there isn't enough room at the end of the page for what is below" => {
             Some(tl!("there isn't enough room at the end of the page for what is below"))
         }
-        "the text set like that doesn't fit on the page" => Some(tl!("the text set like that doesn't fit on the page")),
         "something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself" => {
             Some(tl!("something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself"))
         }

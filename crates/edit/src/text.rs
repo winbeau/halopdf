@@ -63,7 +63,7 @@ pub use blocks::{
 use blocks::{kept_words, paragraph_separator, row_break};
 pub use decor::Decor;
 pub use draft::{DraftRow, TextDraft, text_draft};
-pub use editor::{TextEditLayout, TextEditorFont, changed_layout, register_text_font, stays_on_page, text_edit_layout, text_editor_fonts};
+pub use editor::{TextEditLayout, TextEditorFont, changed_layout, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
     Beside, MAX_TYPE3_GLYPHS, Type3Glyph, Typeface, fallback_face, needs_type3, no_fallback_font, no_glyph_for, same_base_font, same_font,
