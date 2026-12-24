@@ -19,7 +19,3 @@ impl Default for LineSpacing {
         LineSpacing::Multiple(1.0)
     }
 }
-
-/// Serde form of a row that is hidden (outer `None`), shown empty (`Some(None)`) or shown with a value: a hidden row has
-/// no key and an empty one is `null`, so a round trip through JSON keeps the two apart.
-mod shown_or_hidden {}
