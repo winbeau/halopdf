@@ -7,9 +7,7 @@
 765	vendor/craft-libs/crates/ui-contract/src/runtime/egui/fixture.rs
 752	vendor/craft-libs/crates/text/tests/it/editor.rs
 695	vendor/craft-libs/crates/svg/src/tree/tests.rs
-680	vendor/craft-libs/crates/pdf/src/write/raster.rs
 662	vendor/craft-libs/crates/ui-widgets/src/list/view_stories.rs
-658	vendor/craft-libs/crates/pdf/src/write/raster_print.rs
 635	vendor/craft-libs/crates/imaging/tests/it/transform_preview.rs
 610	vendor/craft-libs/crates/automation/tests/it/screenshot.rs
 605	vendor/craft-libs/crates/review/tests/it/comments.rs
@@ -103,12 +101,10 @@
 207	vendor/craft-libs/crates/automation/src/profiler.rs
 206	vendor/craft-libs/crates/ui-patterns/src/patterns/preferences/window/stories.rs
 201	vendor/craft-libs/crates/ui-widgets/src/table/stories.rs
-201	vendor/craft-libs/crates/pdf/src/write.rs
 199	vendor/craft-libs/crates/ui-contract/src/testing/icon_trials.rs
 198	vendor/craft-libs/crates/ui-widgets/src/tabs/strip/stories.rs
 198	vendor/craft-libs/crates/color-ui/src/ui/picker/stories.rs
 197	vendor/craft-libs/crates/ui-patterns/src/patterns/panels/tour.rs
-196	vendor/craft-libs/crates/pdf/src/paths.rs
 194	vendor/craft-libs/crates/svg/src/tree/draw/decoder_edges.rs
 192	vendor/craft-libs/crates/ui-contract/src/testing/suite/size.rs
 190	vendor/craft-libs/crates/ui-widgets/src/display/inspect_overlay.rs
@@ -129,7 +125,6 @@
 179	vendor/craft-libs/crates/menu/src/ribbon/gallery/stories.rs
 179	vendor/craft-libs/crates/draw/src/ui/transform/transform_box/stories.rs
 177	vendor/craft-libs/crates/fonts-build/src/cmap.rs
-176	vendor/craft-libs/crates/pdf/src/write/svg.rs
 176	vendor/craft-libs/crates/pages/tests/it/range.rs
 175	vendor/craft-libs/crates/review/src/ui/comments/stories.rs
 174	vendor/craft-libs/crates/ui-patterns/src/patterns/preferences/document/model.rs
@@ -190,7 +185,6 @@
 122	vendor/craft-libs/crates/ui-contract/src/testing/face_runs.rs
 122	vendor/craft-libs/crates/ui-canvas/src/canvas_controls/guides/place.rs
 121	vendor/craft-libs/crates/ui-widgets/src/menu/bar/stories.rs
-121	vendor/craft-libs/crates/pdf/tests/unicode_writing.rs
 113	vendor/craft-libs/crates/ui-widgets/src/form/stories.rs
 113	vendor/craft-libs/crates/ui-shell/src/shell/opening.rs
 113	vendor/craft-libs/crates/ui-contract/src/testing/index.rs
@@ -199,7 +193,6 @@
 112	vendor/craft-libs/crates/ui-patterns/src/patterns/presets/picker/stories.rs
 111	vendor/craft-libs/crates/ui-canvas/src/canvas_controls/guides/stories.rs
 110	vendor/craft-libs/crates/text/src/ui/find/stories.rs
-110	vendor/craft-libs/crates/pdf/tests/font_tables.rs
 109	vendor/craft-libs/crates/ui-contract/src/testing/memory.rs
 108	vendor/craft-libs/crates/ui-patterns/src/patterns/form_dialogs/form/stories.rs
 107	vendor/craft-libs/crates/dds/src/eac.rs
@@ -231,13 +224,10 @@
 89	vendor/craft-libs/crates/ui-widgets/src/bars/lead.rs
 89	vendor/craft-libs/crates/ui-patterns/src/patterns/form_dialogs/color_choice.rs
 89	vendor/craft-libs/crates/platform/src/browser.rs
-88	vendor/craft-libs/crates/pdf/tests/print_color.rs
 87	vendor/craft-libs/crates/dialogs/src/ui/stories.rs
 85	vendor/craft-libs/crates/pages/src/ui/thumbnails/stories.rs
 84	vendor/craft-libs/crates/ui-widgets/src/display/picture/stories.rs
-84	vendor/craft-libs/crates/pdf/tests/writing.rs
 83	vendor/craft-libs/crates/ui-canvas/src/canvas/pasteboard/stories.rs
-83	vendor/craft-libs/crates/pdf/src/write/print.rs
 83	vendor/craft-libs/crates/automation/src/ui/actions/mock.rs
 81	vendor/craft-libs/crates/ui-panels/src/docking/floating/stories.rs
 81	vendor/craft-libs/crates/ui-contract/src/testing/contract.rs
@@ -303,7 +293,6 @@
 55	vendor/craft-libs/crates/print/tests/it/print.rs
 55	vendor/craft-libs/crates/automation/src/ui/actions/prompt.rs
 54	vendor/craft-libs/crates/ui-widgets/src/text/linked/stories.rs
-52	vendor/craft-libs/crates/pdf/tests/testing_pdf.rs
 52	vendor/craft-libs/crates/font-catalog/src/plan_cache.rs
 51	vendor/craft-libs/crates/ui-patterns/src/patterns/panels/history/stories.rs
 51	vendor/craft-libs/crates/platform/src/open/apple_events.rs
