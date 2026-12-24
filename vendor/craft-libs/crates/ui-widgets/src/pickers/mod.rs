@@ -15,11 +15,21 @@ mod words;
 pub(crate) mod reference_point;
 
 pub use combo_box::ComboBox;
-pub use date::{Calendar, CalendarPopover, CalendarView, DatePrecision, PickedDate, month_grid};
-pub use face::{FaceKind, SelectFace};
-pub use icon_picker::{IconPicker, IconPickerGroup, IconPickerGroups, IconPickerItem};
+pub use date::Calendar; /*G37*/
+pub use date::CalendarPopover; /*G37*/
+pub use date::CalendarView; /*G37*/
+pub use date::DatePrecision; /*G37*/
+pub use date::PickedDate; /*G37*/
+pub use date::month_grid; /*G37*/
+pub use face::FaceKind; /*G38*/
+pub use face::SelectFace; /*G38*/
+pub(in crate) use icon_picker::IconPicker; /*G39*/
+pub(in crate) use icon_picker::IconPickerGroup; /*G39*/
+pub(in crate) use icon_picker::IconPickerGroups; /*G39*/
+pub(in crate) use icon_picker::IconPickerItem; /*G39*/
 pub use select::Select;
-pub use tree_picker::{TreeEntry, TreePicker};
+pub(in crate) use tree_picker::TreeEntry; /*G40*/
+pub(in crate) use tree_picker::TreePicker; /*G40*/
 pub use unit_select::UnitSelect;
 
 pub use craft_behavior::Anchor9;

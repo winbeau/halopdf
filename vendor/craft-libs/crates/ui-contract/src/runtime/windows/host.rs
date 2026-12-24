@@ -51,7 +51,7 @@ pub enum KeyEquivalent {
 
 /// The multi-window driver of one context.
 #[derive(Clone)]
-pub struct WindowHost {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct WindowHost {
     ctx: Context,
 }
 
@@ -144,7 +144,7 @@ impl WindowHost {
     }
 
     /// Holds Caps Lock on or off in place of the platform's state; `None` returns to the platform's.
-    pub fn set_caps_lock(&self, on: Option<bool>) {
+    pub(in crate) fn set_caps_lock(&self, on: Option<bool>) {
         injected::set_caps_lock(&self.ctx, on);
     }
 
@@ -208,7 +208,7 @@ impl WindowHost {
 
     /// Drops every injected queue and step in flight, and the keys [`inject_hold`](Self::inject_hold) holds; true
     /// when anything was pending.
-    pub fn cancel_injected(&self) -> bool {
+    pub(in crate) fn cancel_injected(&self) -> bool {
         injected::cancel(&self.ctx)
     }
 
@@ -358,7 +358,7 @@ impl WindowHost {
     /// its window procedure in place and holds the sink there; from then on the platform answers that window's move,
     /// resize and caption hits. The window's move and resize parts still register, as the exclusive parts the sink
     /// reads, and a press on them starts no app move.
-    pub fn install_hit_sink(&self, viewport: ViewportId) -> HitSink {
+    pub(in crate) fn install_hit_sink(&self, viewport: ViewportId) -> HitSink {
         PerViewport::<Record>::with(&self.ctx, viewport, |record| record.sink.get_or_insert_with(|| HitSink::linked(&self.ctx, viewport)).clone())
     }
 

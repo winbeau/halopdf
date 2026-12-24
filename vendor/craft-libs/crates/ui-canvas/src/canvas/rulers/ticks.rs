@@ -5,9 +5,9 @@ use craft_behavior::RulerUnits;
 use std::ops::RangeInclusive;
 
 /// Word's inch ruler: sixteenths, down to halves.
-pub const INCH_SIXTEENTHS: [u32; 4] = [16, 8, 4, 2];
+pub(in crate) const INCH_SIXTEENTHS: [u32; 4] = [16, 8, 4, 2];
 /// DesignCraft's inch ruler: eighths, down to halves.
-pub const INCH_EIGHTHS: [u32; 3] = [8, 4, 2];
+pub(in crate) const INCH_EIGHTHS: [u32; 3] = [8, 4, 2];
 
 /// The least distance between labelled ticks, in points.
 pub const LABEL_STEP_MIN: f32 = 60.0;
@@ -40,7 +40,7 @@ pub struct StepLadder {
 
 impl StepLadder {
     /// The ladder for `base` units to the second with the given gaps.
-    pub const fn new(base: i64, label_gap: f32, tick_gap: f32) -> Self {
+    pub(in crate) const fn new(base: i64, label_gap: f32, tick_gap: f32) -> Self {
         StepLadder { base, label_gap, tick_gap }
     }
 

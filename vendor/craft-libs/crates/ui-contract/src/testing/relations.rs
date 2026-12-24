@@ -7,7 +7,7 @@ use egui::Rect;
 const EPS: f32 = 0.5;
 
 /// `a` ends where `b` begins or earlier.
-pub fn left_of(a: Rect, b: Rect) -> bool {
+pub(in crate) fn left_of(a: Rect, b: Rect) -> bool {
     a.max.x <= b.min.x + EPS
 }
 
@@ -42,12 +42,12 @@ pub fn inside(inner: Rect, outer: Rect) -> bool {
 }
 
 /// `a` and `b` are equally tall.
-pub fn same_height(a: Rect, b: Rect) -> bool {
+pub(in crate) fn same_height(a: Rect, b: Rect) -> bool {
     (a.height() - b.height()).abs() <= EPS
 }
 
 /// `right_to_left` is `left_to_right` reflected across the vertical middle of `within`, with the same size and height.
-pub fn mirrored(left_to_right: Rect, right_to_left: Rect, within: Rect) -> bool {
+pub(in crate) fn mirrored(left_to_right: Rect, right_to_left: Rect, within: Rect) -> bool {
     let reflected_min = within.min.x + (within.max.x - left_to_right.max.x);
     (right_to_left.min.x - reflected_min).abs() <= EPS
         && (right_to_left.width() - left_to_right.width()).abs() <= EPS

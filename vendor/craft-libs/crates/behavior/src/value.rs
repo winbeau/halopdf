@@ -500,7 +500,7 @@ pub enum Preview<V> {
 
 impl<V> Preview<V> {
     /// The same change over the value `f` makes of the shown one.
-    pub fn map<W>(self, f: impl FnOnce(V) -> W) -> Preview<W> {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn map<W>(self, f: impl FnOnce(V) -> W) -> Preview<W> {
         match self {
             Preview::Unchanged => Preview::Unchanged,
             Preview::Shows(value) => Preview::Shows(f(value)),

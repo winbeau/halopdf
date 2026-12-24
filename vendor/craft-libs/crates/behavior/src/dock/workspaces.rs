@@ -9,15 +9,15 @@ use super::{layout::Layout, workspace::Workspace};
 /// Chrome a workspace remembers beside the dock layout: which bars show. The default shows every bar.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
-pub struct WorkspaceChrome {
+pub(in crate) struct WorkspaceChrome {
     /// The menu bar shows.
-    pub menu_bar: bool,
+    pub(in crate) menu_bar: bool,
     /// The tool rail shows.
-    pub tool_rail: bool,
+    pub(in crate) tool_rail: bool,
     /// The options bar shows.
-    pub options_bar: bool,
+    pub(in crate) options_bar: bool,
     /// The status bar shows.
-    pub status_bar: bool,
+    pub(in crate) status_bar: bool,
 }
 
 impl Default for WorkspaceChrome {
@@ -30,39 +30,39 @@ impl Default for WorkspaceChrome {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(bound(deserialize = "P: serde::Deserialize<'de>"))]
 #[non_exhaustive]
-pub struct NamedWorkspace<P> {
+pub(in crate) struct NamedWorkspace<P> {
     /// Stable id (`"essentials"`, or a slug of a saved name).
-    pub id: String,
+    pub(in crate) id: String,
     /// What the menus and the switcher show.
-    pub name: String,
+    pub(in crate) name: String,
     /// The panel layout.
-    pub layout: Workspace<P>,
+    pub(in crate) layout: Workspace<P>,
     /// Which bars show.
-    pub chrome: WorkspaceChrome,
+    pub(in crate) chrome: WorkspaceChrome,
     /// What it captured beside the panel layout.
     #[serde(flatten)]
-    pub keeps: WorkspaceKeeps,
+    pub(in crate) keeps: WorkspaceKeeps,
 }
 
 /// What a saved workspace captures beside the panel layout (the Capture boxes of New Workspace). The application
 /// stores and restores what each flag names; the set only records the choice.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
-pub struct WorkspaceKeeps {
+pub(in crate) struct WorkspaceKeeps {
     /// Keyboard shortcuts.
     #[serde(rename = "keeps_shortcuts", default)]
-    pub shortcuts: bool,
+    pub(in crate) shortcuts: bool,
     /// Menu customizations.
     #[serde(rename = "keeps_menus", default)]
-    pub menus: bool,
+    pub(in crate) menus: bool,
     /// Toolbar customizations.
     #[serde(rename = "keeps_toolbar", default)]
-    pub toolbar: bool,
+    pub(in crate) toolbar: bool,
 }
 
 impl WorkspaceKeeps {
     /// Captures nothing beside the layout.
-    pub const NONE: WorkspaceKeeps = WorkspaceKeeps { shortcuts: false, menus: false, toolbar: false };
+    pub(in crate) const NONE: WorkspaceKeeps = WorkspaceKeeps { shortcuts: false, menus: false, toolbar: false };
 }
 
 /// The app's workspaces: built-ins first, saved ones after, one current. It is a settings
@@ -72,22 +72,22 @@ impl WorkspaceKeeps {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(from = "StoredSet<P>", bound(deserialize = "P: serde::Deserialize<'de>"))]
 #[non_exhaustive]
-pub struct WorkspaceSet<P> {
+pub(in crate) struct WorkspaceSet<P> {
     /// Workspaces the app defines in code; the app supplies them again on every start, so they
     /// are not stored.
     #[serde(skip)]
-    pub builtin: Vec<NamedWorkspace<P>>,
+    pub(in crate) builtin: Vec<NamedWorkspace<P>>,
     /// Workspaces the user saved.
-    pub saved: Vec<NamedWorkspace<P>>,
+    pub(in crate) saved: Vec<NamedWorkspace<P>>,
     /// Id of the current workspace.
-    pub current: String,
+    pub(in crate) current: String,
     /// Lock Workspace: pass it to [`Workspace::apply`] and [`Workspace::set_visible`]. Moves,
     /// floating and closes are refused; activating, opening, minimizing, resizing and
     /// recording native windows still work.
-    pub locked: bool,
+    pub(in crate) locked: bool,
     /// The live layout each workspace was left with, by id, until Reset or Delete. Photoshop
     /// remembers the state of each workspace this way.
-    pub edited: BTreeMap<String, Workspace<P>>,
+    pub(in crate) edited: BTreeMap<String, Workspace<P>>,
 }
 
 impl<P> Default for WorkspaceSet<P> {
@@ -98,14 +98,14 @@ impl<P> Default for WorkspaceSet<P> {
 
 impl<P> NamedWorkspace<P> {
     /// A workspace named `name` with the stable id `id`, showing every bar and capturing nothing beside the layout.
-    pub fn new(id: impl Into<String>, name: impl Into<String>, layout: Workspace<P>) -> Self {
+    pub(in crate) fn new(id: impl Into<String>, name: impl Into<String>, layout: Workspace<P>) -> Self {
         Self { id: id.into(), name: name.into(), layout, chrome: WorkspaceChrome::default(), keeps: WorkspaceKeeps::NONE }
     }
 }
 
 impl<P: Clone + Eq + Hash> WorkspaceSet<P> {
     /// A set of `builtin` workspaces with the first one current.
-    pub fn new(builtin: Vec<NamedWorkspace<P>>) -> Self {
+    pub(in crate) fn new(builtin: Vec<NamedWorkspace<P>>) -> Self {
         let current = builtin.first().map(|w| w.id.clone()).unwrap_or_default();
         Self { builtin, current, ..Self::default() }
     }
@@ -117,7 +117,7 @@ impl<P: Clone + Eq + Hash> WorkspaceSet<P> {
 
     /// Whether `name` can be saved: the trimmed name, and the id of the saved workspace it would replace (any case),
     /// if any. An empty name and a built-in's name or id are refused.
-    pub fn check_name<'n>(&self, name: &'n str) -> Result<(&'n str, Option<&str>), WorkspaceError> {
+    pub(in crate) fn check_name<'n>(&self, name: &'n str) -> Result<(&'n str, Option<&str>), WorkspaceError> {
         let name = name.trim();
         if name.is_empty() {
             return Err(WorkspaceError::EmptyName);
@@ -133,7 +133,7 @@ impl<P: Clone + Eq + Hash> WorkspaceSet<P> {
 /// Why a [`WorkspaceSet`] edit was refused.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum WorkspaceError {
+pub(in crate) enum WorkspaceError {
     /// No workspace has the id.
     UnknownId,
     /// A built-in workspace already has the name.

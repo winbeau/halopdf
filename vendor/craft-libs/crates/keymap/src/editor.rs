@@ -175,7 +175,7 @@ impl EditSession {
     }
 
     /// Whether `keymap`'s overrides differ from those the session started with.
-    pub fn is_modified(&self, keymap: &Keymap) -> bool {
+    pub(in crate) fn is_modified(&self, keymap: &Keymap) -> bool {
         *keymap.overrides() != self.start
     }
 }

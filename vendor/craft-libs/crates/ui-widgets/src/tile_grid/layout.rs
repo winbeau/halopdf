@@ -143,7 +143,7 @@ pub(super) fn outline_position(starts: &[usize], tile: usize) -> usize {
 
 /// What stands at an outline position.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Slot {
+#[allow(dead_code, unused_imports)]/*K*/ pub(super) enum Slot {
     /// The header of the group.
     Header(usize),
     /// The tile at this position among the tiles.
@@ -396,7 +396,7 @@ pub fn aspects_of<K>(source: &dyn ItemSource<K>) -> Vec<f32> {
 ///   without a header. A closed group has its header only.
 /// - `inset` pads the sides and the bottom, and the top unless a group header opens the grid: that header sits at
 ///   the top edge.
-pub fn arrange<K>(aspects: &[f32], groups: &[TileGroup<K>], width: f32, tiling: Tiling, spacing: ArrangeSpacing, around: Around) -> TileArrangement {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn arrange<K>(aspects: &[f32], groups: &[TileGroup<K>], width: f32, tiling: Tiling, spacing: ArrangeSpacing, around: Around) -> TileArrangement {
     let sanitized: Vec<f32> = aspects.iter().map(|a| if a.is_finite() && *a > 0.0 { *a } else { 1.0 }).collect();
     let n = sanitized.len();
     let ArrangeSpacing { gap, inset, group_header } = spacing;

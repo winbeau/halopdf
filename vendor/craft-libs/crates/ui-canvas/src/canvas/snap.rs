@@ -57,7 +57,7 @@ impl Snap {
     /// transform boxes (Preferences > Tools > Snap Vector Tools and Transforms to Pixel Grid, as the app decides it
     /// applies). The rounding follows the target snap and holds with snapping off or suspended by its key.
     #[must_use]
-    pub fn whole_pixels(mut self, on: bool) -> Self {
+    pub(in crate) fn whole_pixels(mut self, on: bool) -> Self {
         self.whole_pixels = on;
         self
     }

@@ -115,7 +115,7 @@ pub mod summary;
 pub(crate) mod view;
 mod words;
 
-pub use pages::DialogTab;
+pub(in crate) use pages::DialogTab;
 pub use state::DialogState;
 
 use state::Env;
@@ -201,7 +201,7 @@ pub struct Area {
 
 impl Area {
     /// An entry with the id `id`, shown as `label`, listing the catalog entries `rows` returns true for.
-    pub const fn new(id: &'static str, label: &'static str, rows: fn(&CommandDef) -> bool) -> Self {
+    pub(in crate) const fn new(id: &'static str, label: &'static str, rows: fn(&CommandDef) -> bool) -> Self {
         Area { id, label, rows }
     }
 }
@@ -376,7 +376,7 @@ impl<'a> ShortcutsDialog<'a> {
     }
 
     /// Shows and edits named sets.
-    pub fn sets(mut self, profiles: &'a mut Profiles, builtins: &'a Builtins<'a>) -> Self {
+    pub(in crate) fn sets(mut self, profiles: &'a mut Profiles, builtins: &'a Builtins<'a>) -> Self {
         self.sets = Some((profiles, builtins));
         self
     }
@@ -410,7 +410,7 @@ impl<'a> ShortcutsDialog<'a> {
     /// Reads a craft-keymap JSON set the app loaded after [`Outcome::Import`]. With sets it becomes
     /// a new set, which is loaded; without, its overrides replace the keymap's as one undo step.
     /// Returns the set's name.
-    pub fn import_json(self, ui: &Ui, state: &mut DialogState, text: &str) -> Result<String, ProfileError> {
+    pub(in crate) fn import_json(self, ui: &Ui, state: &mut DialogState, text: &str) -> Result<String, ProfileError> {
         self.with_env(&Say::of(ui), |env| {
             state.begin(env);
             state.import_json(env, text)

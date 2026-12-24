@@ -137,7 +137,7 @@ pub mod list {
     }
 
     /// Reads overrides from the list form, or from the map form.
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Overrides, D::Error> {
+    pub(in crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Overrides, D::Error> {
         Overrides::deserialize(deserializer)
     }
 }

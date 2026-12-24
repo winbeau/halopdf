@@ -48,7 +48,7 @@ impl SmartLine {
 
     /// The same line as a dashed extension.
     #[must_use]
-    pub const fn dashed(mut self) -> Self {
+    pub(in crate) const fn dashed(mut self) -> Self {
         self.extension = true;
         self
     }
@@ -69,7 +69,7 @@ pub struct Measure {
 impl Measure {
     /// The distance from `a` to `b`, labelled in the canvas's ruler units (`24 px`) along the axis it runs more
     /// along.
-    pub fn new(a: Point, b: Point) -> Self {
+    pub(in crate) fn new(a: Point, b: Point) -> Self {
         Self { a, b, label: None }
     }
 

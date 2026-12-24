@@ -110,7 +110,7 @@ pub struct Defaults {
 
 impl Defaults {
     /// Defaults for a first window of `size` points and a minimum of `min` points.
-    pub fn new(size: [f32; 2], min: [f32; 2]) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(size: [f32; 2], min: [f32; 2]) -> Self {
         Self { size, min, screen_room: SCREEN_ROOM, restore_fullscreen: false, no_position: false }
     }
 

@@ -148,20 +148,55 @@ pub mod profiles;
 pub mod reserved;
 pub mod scope;
 
-pub use chord::foreign::Flavor;
-pub use chord::{Chord, Key, Mods, ParseError, Platform, Trigger};
+pub(in crate) use chord::foreign::Flavor;
+pub use chord::Chord; /*G2*/
+pub use chord::Key; /*G2*/
+pub use chord::Mods; /*G2*/
+pub use chord::ParseError; /*G2*/
+pub use chord::Platform; /*G2*/
+pub use chord::Trigger; /*G2*/
 pub use command::CommandRef;
-pub use editor::{DOUBLE_PRESS, EditSession};
-pub use import::{ContextRule, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, ImportPlan, ImportReport, plan};
-pub use keymap::{
-    AssignError, Assigned, Binding, BindingError, CommandDef, CommandKind, DropReason, Holder, Keymap, Lookup, MAX_BINDINGS, MAX_COMMANDS, ModalRule,
-    Overrides, Policy, Problem, TypingRule, text_editing_chords,
-};
-pub use layout::{KeyInput, Layout};
-pub use matcher::{Hit, Matcher, Press};
+pub use editor::DOUBLE_PRESS; /*G3*/
+pub(in crate) use editor::EditSession; /*G3*/
+pub(in crate) use import::ContextRule; /*G4*/
+pub(in crate) use import::ForeignEntry; /*G4*/
+pub(in crate) use import::ForeignKey; /*G4*/
+pub(in crate) use import::ForeignSet; /*G4*/
+pub(in crate) use import::ImportOptions; /*G4*/
+pub use import::ImportPlan; /*G4*/
+pub use import::ImportReport; /*G4*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use import::plan; /*G4*/
+pub use keymap::AssignError; /*G5*/
+pub use keymap::Assigned; /*G5*/
+pub use keymap::Binding; /*G5*/
+pub use keymap::BindingError; /*G5*/
+pub use keymap::CommandDef; /*G5*/
+pub use keymap::CommandKind; /*G5*/
+pub(in crate) use keymap::DropReason; /*G5*/
+pub use keymap::Holder; /*G5*/
+pub use keymap::Keymap; /*G5*/
+pub(in crate) use keymap::Lookup; /*G5*/
+pub use keymap::MAX_BINDINGS; /*G5*/
+pub(in crate) use keymap::MAX_COMMANDS; /*G5*/
+pub use keymap::ModalRule; /*G5*/
+pub use keymap::Overrides; /*G5*/
+pub use keymap::Policy; /*G5*/
+pub(in crate) use keymap::Problem; /*G5*/
+pub use keymap::TypingRule; /*G5*/
+pub use keymap::text_editing_chords; /*G5*/
+pub use layout::KeyInput; /*G6*/
+pub use layout::Layout; /*G6*/
+pub use matcher::Hit; /*G7*/
+pub use matcher::Matcher; /*G7*/
+pub use matcher::Press; /*G7*/
 pub use parity::ReturnGlyph;
-pub use profiles::{Builtins, ProfileError, Profiles};
-pub use scope::{Active, CommandScope, Scope, Scopes};
+pub use profiles::Builtins; /*G8*/
+pub use profiles::ProfileError; /*G8*/
+pub use profiles::Profiles; /*G8*/
+pub use scope::Active; /*G9*/
+pub use scope::CommandScope; /*G9*/
+pub use scope::Scope; /*G9*/
+pub use scope::Scopes; /*G9*/
 
 #[cfg(test)]
 extern crate self as craft_keymap;

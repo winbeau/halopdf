@@ -75,7 +75,7 @@ pub fn assign(labels: &[&str], folder: &Folder) -> Vec<Option<(char, usize)>> {
 ///    unreserved second letters cover the overflow, and those labels take two letters too, in label order.
 ///
 /// A label gets an empty badge, which shows nothing, only when the alphabet cannot hold every label.
-pub fn assign_keytips(labels: &[(&str, Option<&str>)], reserved: &[char], folder: &Folder) -> Vec<String> {
+pub(in crate) fn assign_keytips(labels: &[(&str, Option<&str>)], reserved: &[char], folder: &Folder) -> Vec<String> {
     let turkic = folder.turkic();
     let clashes = |a: &str, b: &str| a.starts_with(b) || b.starts_with(a);
     let mut out: Vec<Option<String>> = vec![None; labels.len()];

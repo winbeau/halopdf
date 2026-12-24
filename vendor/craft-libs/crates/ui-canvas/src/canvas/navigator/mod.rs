@@ -15,5 +15,6 @@ mod proxy;
 pub(crate) mod stories;
 pub(crate) mod zoom_row;
 
-pub use preview::{Navigator, NavigatorPreview};
+pub use preview::Navigator; /*G23*/
+pub use preview::NavigatorPreview; /*G23*/
 pub use zoom_row::NavigatorZoomRow;

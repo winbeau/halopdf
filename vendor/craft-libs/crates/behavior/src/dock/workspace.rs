@@ -96,7 +96,7 @@ impl<P> Workspace<P> {
     }
 
     /// The closed panels, and panels the application does not register now, with where each one goes back.
-    pub fn hidden(&self) -> &[(P, Location<P>)] {
+    pub(in crate) fn hidden(&self) -> &[(P, Location<P>)] {
         &self.hidden
     }
 
@@ -131,7 +131,7 @@ impl<P> Workspace<P> {
     }
 
     /// Drops the closed-panel records of the panels `forget` names, so reopening them does not restore their place.
-    pub fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
+    pub(in crate) fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
         let before = self.hidden.len();
         self.hidden.retain(|(panel, _)| !forget(panel));
         if self.hidden.len() != before {
@@ -430,7 +430,7 @@ impl<P: Clone + Eq + Hash> Workspace<P> {
     /// ([`Permissions::docks_outside_columns`]) moves from a frame to a dock column. Pass the panels' own permissions, not
     /// [`Permissions::locked`] ones.
     /// `hidden` keeps at most [`MAX_PANELS`] entries, dropping the oldest unregistered ones first.
-    pub fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
+    pub(in crate) fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
         let before = self.clone();
         self.reconcile_parts(registered, permissions, default);
         if *self != before {

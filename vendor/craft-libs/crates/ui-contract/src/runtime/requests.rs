@@ -78,7 +78,7 @@ pub struct PathFilter {
 
 impl PathFilter {
     /// A filter named `name` for `extensions`.
-    pub fn new(name: impl Into<String>, extensions: &[&str]) -> Self {
+    pub(in crate) fn new(name: impl Into<String>, extensions: &[&str]) -> Self {
         Self { name: name.into(), extensions: extensions.iter().map(|e| (*e).to_owned()).collect() }
     }
 }

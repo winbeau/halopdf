@@ -98,7 +98,7 @@ impl Elevation {
 
 /// The motion duration scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Duration {
+#[allow(dead_code, unused_imports)]/*K*/ pub enum Duration {
     /// 80 ms: hover and press feedback.
     Fast,
     /// 150 ms: most state changes.

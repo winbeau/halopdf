@@ -32,7 +32,13 @@ use bar::panel_names;
 
 pub(super) use bar::{BarRecord, CHEVRON, ColumnGrip, bar_band, bar_name, bar_slots, describe_chevron, paint_chevron, show_bar};
 use sizing::group_sizes;
-pub use sizing::{GroupSize, column_cells, fit_widths, group_heights, scale_widths, stacked, width_bounds};
+pub(in crate) use sizing::GroupSize; /*G12*/
+pub use sizing::column_cells; /*G12*/
+pub use sizing::fit_widths; /*G12*/
+pub use sizing::group_heights; /*G12*/
+pub(in crate) use sizing::scale_widths; /*G12*/
+pub use sizing::stacked; /*G12*/
+pub use sizing::width_bounds; /*G12*/
 
 const DIVIDER: PartKey = PartKey::new("divider");
 const EDGE: PartKey = PartKey::new("edge");
@@ -234,7 +240,7 @@ impl<'a, P: Value + Hash + Debug + 'static> DockColumn<'a, P> {
     }
 
     /// Shows the column; `view` shows one group in the rect it gets.
-    pub fn show_groups(self, ui: &mut Ui, view: impl FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a) -> DockColumnOutput<P> {
+    pub(in crate) fn show_groups(self, ui: &mut Ui, view: impl FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a) -> DockColumnOutput<P> {
         self.show_groups_in(ui, None, view)
     }
 

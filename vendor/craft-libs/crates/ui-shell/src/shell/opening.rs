@@ -11,7 +11,7 @@ use crate::runtime::env::Label;
 /// `cancelled` in the pass of the click only, so a second pass in the same frame, which gets no input, reports none.
 #[must_use = "show the card with `show`"]
 #[derive(Pattern)]
-pub struct OpeningCard {
+pub(in crate) struct OpeningCard {
     name: Label,
     message: Option<Label>,
     fraction: Option<f32>,
@@ -20,18 +20,18 @@ pub struct OpeningCard {
 
 impl OpeningCard {
     /// A card for the file `name`.
-    pub fn new(name: impl Into<Label>) -> Self {
+    pub(in crate) fn new(name: impl Into<Label>) -> Self {
         OpeningCard { name: name.into(), message: None, fraction: None, cancel: None }
     }
 
     /// The muted message under the title.
-    pub fn message(mut self, message: impl Into<Label>) -> Self {
+    pub(in crate) fn message(mut self, message: impl Into<Label>) -> Self {
         self.message = Some(message.into());
         self
     }
 
     /// How far the job is, 0 to 1; `None` shows an indeterminate bar.
-    pub fn fraction(mut self, fraction: Option<f32>) -> Self {
+    pub(in crate) fn fraction(mut self, fraction: Option<f32>) -> Self {
         self.fraction = fraction;
         self
     }

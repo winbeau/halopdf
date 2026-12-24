@@ -23,7 +23,7 @@ const NEEDLE_REACH: f32 = 0.64;
 /// The style of the compass.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct RotateViewStyle {
+pub(in crate) struct RotateViewStyle {
     #[style(metrics)]
     metrics: Metrics,
     side: f32,
@@ -36,11 +36,11 @@ pub struct RotateViewStyle {
 /// What the compass did this pass.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct RotateViewOutput {
+pub(in crate) struct RotateViewOutput {
     /// The angle's edits and the compass' response.
-    pub rotation: EditResponse<f64>,
+    pub(in crate) rotation: EditResponse<f64>,
     /// A double click set the angle back to 0.
-    pub reset: bool,
+    pub(in crate) reset: bool,
 }
 
 impl Outcome for RotateViewOutput {
@@ -61,7 +61,7 @@ impl Outcome for RotateViewOutput {
 /// [`visible`](Self::visible).
 #[derive(crate::contract::Component)]
 #[component(canvas_control)]
-pub struct RotateView<'a> {
+pub(in crate) struct RotateView<'a> {
     #[common]
     common: Common,
     rotation: Bind<'a, f64>,
@@ -71,7 +71,7 @@ pub struct RotateView<'a> {
 
 impl<'a> RotateView<'a> {
     /// Degrees Shift snaps to.
-    pub const SNAP_DEG: f64 = 15.0;
+    pub(in crate) const SNAP_DEG: f64 = 15.0;
 }
 
 /// The angle of the pointer about `center` in degrees clockwise from screen up; 0 at the center.

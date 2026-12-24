@@ -7,8 +7,13 @@
 mod kind;
 pub(crate) mod node;
 
-pub use kind::{NodeEvent, NodeId, NodeKind, PortRef, Wire, WireDrag};
-pub use node::Node;
+pub(in crate) use kind::NodeEvent; /*G17*/
+pub(in crate) use kind::NodeId; /*G17*/
+pub(in crate) use kind::NodeKind; /*G17*/
+pub(in crate) use kind::PortRef; /*G17*/
+pub(in crate) use kind::Wire; /*G17*/
+pub(in crate) use kind::WireDrag; /*G17*/
+pub(in crate) use node::Node;
 
 use crate::contract::{
     Bind, BindMut, Collection, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, PaintUi, PartsCx, Pointer as _, Role,

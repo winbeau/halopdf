@@ -146,7 +146,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     }
 
     /// The place of `panel`, or `None` when it is absent.
-    pub fn place(&self, panel: &P) -> Option<PanelPlace> {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn place(&self, panel: &P) -> Option<PanelPlace> {
         for (w, window) in self.floating.iter().enumerate() {
             if let Some(g) = window.column.groups.iter().position(|group| group.panels.contains(panel)) {
                 return Some(PanelPlace::Floating { window: w, group: g });

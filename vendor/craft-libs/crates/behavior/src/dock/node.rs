@@ -131,7 +131,7 @@ impl<P> Floating<P> {
     }
 
     /// The window `id` with one group.
-    pub fn single(id: u64, panels: Vec<P>, active: usize, rect: Rect) -> Self {
+    pub(in crate) fn single(id: u64, panels: Vec<P>, active: usize, rect: Rect) -> Self {
         Self::new(id, Column::new(vec![Group::new(panels, active)]), rect)
     }
 
@@ -141,7 +141,7 @@ impl<P> Floating<P> {
     }
 
     /// The window `id` of `groups`, stacked top to bottom, expanded. `None` without groups.
-    pub fn stack(id: u64, groups: Vec<Group<P>>, rect: Rect) -> Option<Self> {
+    pub(in crate) fn stack(id: u64, groups: Vec<Group<P>>, rect: Rect) -> Option<Self> {
         (!groups.is_empty()).then(|| Self::new(id, Column::new(groups), rect))
     }
 

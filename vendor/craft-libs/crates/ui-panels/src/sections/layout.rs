@@ -5,16 +5,16 @@ use std::sync::Arc;
 
 /// The identity of a section: the id the app saves and the stack keys the section's state by (`"albums"`).
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct SectionKey(Arc<str>);
+pub(in crate) struct SectionKey(Arc<str>);
 
 impl SectionKey {
     /// The key with id `id`.
-    pub fn new(id: impl AsRef<str>) -> Self {
+    pub(in crate) fn new(id: impl AsRef<str>) -> Self {
         SectionKey(Arc::from(id.as_ref()))
     }
 
     /// The id.
-    pub fn as_str(&self) -> &str {
+    pub(in crate) fn as_str(&self) -> &str {
         &self.0
     }
 }
@@ -28,20 +28,20 @@ impl From<&str> for SectionKey {
 /// One section's place in the arrangement.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct SectionState {
+pub(in crate) struct SectionState {
     /// The section.
-    pub key: SectionKey,
+    pub(in crate) key: SectionKey,
     /// Hidden from the sidebar.
-    pub hidden: bool,
+    pub(in crate) hidden: bool,
     /// Folded shut.
-    pub folded: bool,
+    pub(in crate) folded: bool,
     /// Kept above the sections that are not pinned.
-    pub pinned: bool,
+    pub(in crate) pinned: bool,
 }
 
 impl SectionState {
     /// A section that is shown, open and not pinned.
-    pub fn new(key: SectionKey) -> Self {
+    pub(in crate) fn new(key: SectionKey) -> Self {
         SectionState { key, hidden: false, folded: false, pinned: false }
     }
 }
@@ -50,7 +50,7 @@ impl SectionState {
 /// host applies the events ([`SectionLayout::apply`]) or, with a bound layout, finds them already applied.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum SectionEvent {
+pub(in crate) enum SectionEvent {
     /// Move `key` before `before` (`None`: to the end). From a header drag, Alt with the arrow keys, or Move Up and
     /// Move Down.
     #[non_exhaustive]
@@ -108,16 +108,16 @@ impl SectionEvent {
 /// id is dropped; anything that is not a list is an empty arrangement. A file always opens. Reading cannot know the
 /// registered sections, so the host calls [`reconcile`](Self::reconcile) after reading.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct SectionLayout(Vec<SectionState>);
+pub(in crate) struct SectionLayout(Vec<SectionState>);
 
 impl SectionLayout {
     /// The usual arrangement of `registered`: in that order, every section shown, open and not pinned.
-    pub fn new(registered: impl IntoIterator<Item = SectionKey>) -> Self {
+    pub(in crate) fn new(registered: impl IntoIterator<Item = SectionKey>) -> Self {
         Self::from_states(registered.into_iter().map(SectionState::new))
     }
 
     /// The layout these states describe: the first state of each key counts.
-    pub fn from_states(states: impl IntoIterator<Item = SectionState>) -> Self {
+    pub(in crate) fn from_states(states: impl IntoIterator<Item = SectionState>) -> Self {
         let mut all: Vec<SectionState> = Vec::new();
         for state in states {
             if !all.iter().any(|held| held.key == state.key) {
@@ -131,7 +131,7 @@ impl SectionLayout {
 
     /// Makes the layout hold exactly the sections of `registered`: unknown sections are dropped and sections it
     /// lacks are appended, shown and open, in registration order. Returns whether the layout changed.
-    pub fn reconcile(&mut self, registered: &[SectionKey]) -> bool {
+    pub(in crate) fn reconcile(&mut self, registered: &[SectionKey]) -> bool {
         let was = self.0.len();
         self.0.retain(|state| registered.contains(&state.key));
         let dropped = self.0.len() != was;
@@ -148,7 +148,7 @@ impl SectionLayout {
     }
 
     /// Every section top to bottom, hidden ones included.
-    pub fn states(&self) -> &[SectionState] {
+    pub(in crate) fn states(&self) -> &[SectionState] {
         &self.0
     }
 
@@ -158,17 +158,17 @@ impl SectionLayout {
     }
 
     /// Hides or shows `key`.
-    pub fn set_hidden(&mut self, key: &SectionKey, hidden: bool) -> bool {
+    pub(in crate) fn set_hidden(&mut self, key: &SectionKey, hidden: bool) -> bool {
         self.change(key, |state| &mut state.hidden, hidden)
     }
 
     /// Folds or unfolds `key`.
-    pub fn set_folded(&mut self, key: &SectionKey, folded: bool) -> bool {
+    pub(in crate) fn set_folded(&mut self, key: &SectionKey, folded: bool) -> bool {
         self.change(key, |state| &mut state.folded, folded)
     }
 
     /// Pins `key` above the sections that are not pinned, or releases it.
-    pub fn set_pinned(&mut self, key: &SectionKey, pinned: bool) -> bool {
+    pub(in crate) fn set_pinned(&mut self, key: &SectionKey, pinned: bool) -> bool {
         let changed = self.change(key, |state| &mut state.pinned, pinned);
         self.normalise();
         changed
@@ -177,7 +177,7 @@ impl SectionLayout {
     /// Moves `key` before `before` (`None`: to the end). A section never crosses between the pinned and the other
     /// sections. Returns false and changes nothing when the shown order would stay the same (a hidden section between
     /// them does not count).
-    pub fn move_before(&mut self, key: &SectionKey, before: Option<&SectionKey>) -> bool {
+    pub(in crate) fn move_before(&mut self, key: &SectionKey, before: Option<&SectionKey>) -> bool {
         if before == Some(key) {
             return false;
         }
@@ -272,10 +272,10 @@ mod lenient {
 
     /// One saved entry, before its id is looked up.
     pub(super) struct Entry {
-        pub id: Option<String>,
-        pub hidden: bool,
-        pub folded: bool,
-        pub pinned: bool,
+        pub(in crate) id: Option<String>,
+        pub(in crate) hidden: bool,
+        pub(in crate) folded: bool,
+        pub(in crate) pinned: bool,
     }
 
     /// A value that is a bool, a string or something else.

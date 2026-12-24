@@ -351,7 +351,7 @@ pub enum TabReach {
 
 impl KeyUse {
     /// A multi-line text field: Up and Down move the caret.
-    pub const TEXT_MULTILINE: KeyUse = KeyUse::of(Input::Text).with_keep(KeepKeys::BlockArrows);
+    pub(in crate) const TEXT_MULTILINE: KeyUse = KeyUse::of(Input::Text).with_keep(KeepKeys::BlockArrows);
     /// A code editor: Tab inserts.
     pub const CODE: KeyUse = KeyUse::of(Input::Editor).with_keep(KeepKeys::Tab);
     /// A document canvas: all arrows, no activation, and the key that marks its window as showing a document.

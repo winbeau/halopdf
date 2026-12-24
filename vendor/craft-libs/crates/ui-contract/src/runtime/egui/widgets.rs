@@ -49,7 +49,7 @@ pub(crate) fn sensed_last_pass(ctx: &Context, id: Id) -> egui::Sense {
 
 /// An egui widget the runtime makes for a purpose no component registers (a scrim that absorbs presses).
 #[cfg(feature = "testing")]
-pub(crate) fn note_widget(ctx: &Context, id: Id) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_widget(ctx: &Context, id: Id) {
     noted::with(ctx, |pass| {
         pass.widgets.insert(id);
     });
@@ -58,11 +58,11 @@ pub(crate) fn note_widget(ctx: &Context, id: Id) {
 }
 
 #[cfg(not(feature = "testing"))]
-pub(crate) fn note_widget(_: &Context, _: Id) {}
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_widget(_: &Context, _: Id) {}
 
 /// A node the runtime wrote, so the pass-end walk knows it from a node a raw egui widget made.
 #[cfg(feature = "testing")]
-pub(crate) fn note_node(ctx: &Context, id: Id) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_node(ctx: &Context, id: Id) {
     noted::with(ctx, |pass| {
         pass.nodes.insert(super::access::node_key(id));
     });
@@ -71,7 +71,7 @@ pub(crate) fn note_node(ctx: &Context, id: Id) {
 }
 
 #[cfg(not(feature = "testing"))]
-pub(crate) fn note_node(_: &Context, _: Id) {}
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_node(_: &Context, _: Id) {}
 
 /// A scroll region the runtime showed: `view` is the rect that shows it and cuts what lies outside, `content` the rect
 /// of what it holds, which scrolls through the view along the region's axes and lies within the view along the others.
@@ -95,7 +95,7 @@ pub(crate) fn note_scroll_region(ctx: &Context, view: Rect, content: Rect) {
 }
 
 #[cfg(not(feature = "suite"))]
-pub(crate) fn note_scroll_region(_: &Context, _: Rect, _: Rect) {}
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_scroll_region(_: &Context, _: Rect, _: Rect) {}
 
 /// The scroll regions the runtime noted in the root viewport's latest pass.
 #[cfg(feature = "suite")]
@@ -163,7 +163,7 @@ pub(crate) mod noted {
 
     /// Runs `f` on the running pass's notes. Only the root viewport is kept: its pass number stamps the notes, and
     /// a child viewport's pass leaves them alone.
-    pub(super) fn with<R>(ctx: &Context, f: impl FnOnce(&mut Pass) -> R) -> R {
+    #[allow(dead_code, unused_imports)]/*K*/ pub(super) fn with<R>(ctx: &Context, f: impl FnOnce(&mut Pass) -> R) -> R {
         let viewport = pass::current_viewport(ctx);
         let nr = pass::pass_nr(ctx, egui::ViewportId::ROOT);
         crate::runtime::pass_state::with(ctx, |noted: &mut Noted| {

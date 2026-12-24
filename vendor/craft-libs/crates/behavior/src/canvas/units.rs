@@ -32,7 +32,7 @@ pub struct RulerUnits {
 
 impl Ticks {
     /// PhotoCraft's decimal steps; `whole` keeps the step a whole number of units without 2.5.
-    pub const fn decimal(whole: bool) -> Self {
+    pub(in crate) const fn decimal(whole: bool) -> Self {
         Ticks::Decimal { whole }
     }
 }

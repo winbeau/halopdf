@@ -127,7 +127,7 @@ impl Story {
 
     /// The command states of `stories` shown together: each story's command function applied in order to empty
     /// states, so a later story's state for a command replaces an earlier one's. Runners call this before the first frame.
-    pub fn command_states<'a>(stories: impl IntoIterator<Item = &'a Story>) -> CommandStates {
+    pub(in crate) fn command_states<'a>(stories: impl IntoIterator<Item = &'a Story>) -> CommandStates {
         let mut states = CommandStates::new();
         for add in stories.into_iter().filter_map(|story| story.commands) {
             add(&mut states);
@@ -187,19 +187,19 @@ impl Story {
 #[non_exhaustive]
 pub struct StoryRegistration {
     /// The package that declares the story.
-    pub crate_name: &'static str,
+    pub(in crate) crate_name: &'static str,
     /// The crate target that declares it.
-    pub crate_target: &'static str,
+    pub(in crate) crate_target: &'static str,
     /// The registered name of the type the story shows.
     pub type_name: fn() -> &'static str,
     /// The registration of the type shown by this story.
-    pub registration: fn() -> crate::contract::Registration,
+    pub(in crate) registration: fn() -> crate::contract::Registration,
     /// The story.
     pub story: Story,
     /// The source file of the declaration.
-    pub file: &'static str,
+    pub(in crate) file: &'static str,
     /// The line of the declaration in `file`.
-    pub line: u32,
+    pub(in crate) line: u32,
 }
 
 impl StoryRegistration {
@@ -245,7 +245,7 @@ pub struct StoryData {
 
 /// A story value as the Properties editor binds it ([`StoryData::__slot`]).
 #[doc(hidden)]
-pub struct Slot<'a> {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct Slot<'a> {
     pub value: &'a mut dyn Shown,
     pub how: Option<&'a Edit>,
     pub count: &'a std::cell::Cell<u64>,
@@ -386,7 +386,7 @@ impl StoryData {
     /// The value named `name` of type `T` when a run has created it; never creates one, so asking does not make a
     /// value the story did not have.
     #[allow(clippy::unreachable, reason = "the slot key holds the type, so the downcast cannot fail")]
-    pub fn present<T: Value>(&mut self, name: &'static str) -> Option<&mut T> {
+    pub(in crate) fn present<T: Value>(&mut self, name: &'static str) -> Option<&mut T> {
         let slot = self.values.get_mut(&(name, TypeId::of::<T>()))?;
         match slot.any_mut().downcast_mut::<T>() {
             Some(value) => Some(value),
@@ -521,7 +521,7 @@ impl StoryData {
     }
 
     /// Puts every value that was there in `before` back to what it was then. A value added since stays.
-    pub fn restore(&mut self, before: &StorySnapshot) {
+    pub(in crate) fn restore(&mut self, before: &StorySnapshot) {
         for (key, was) in &before.values {
             if let Some(now) = self.values.get_mut(key) {
                 now.assign(&**was);
@@ -554,7 +554,7 @@ impl StoryData {
     }
 
     /// The names of the values that differ from `before`; a value added since counts as changed.
-    pub fn changed_since(&self, before: &StorySnapshot) -> Vec<&'static str> {
+    pub(in crate) fn changed_since(&self, before: &StorySnapshot) -> Vec<&'static str> {
         let mut names: Vec<_> = self
             .values
             .iter()
@@ -579,7 +579,7 @@ impl StoryData {
     }
 
     /// A copy of every value.
-    pub fn snapshot(&self) -> StorySnapshot {
+    pub(in crate) fn snapshot(&self) -> StorySnapshot {
         StorySnapshot { values: self.values.iter().map(|(key, value)| (*key, value.copy())).collect() }
     }
 }
@@ -800,7 +800,7 @@ where
 
 /// A story value's place in its data, by its name and type, as the data keeps it: with the data's source it names the
 /// value in every pass (`BindKey::Tracked`), and a part of it by this plus the part's offset.
-fn slot_offset(name: &str, ty: TypeId) -> usize {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn slot_offset(name: &str, ty: TypeId) -> usize {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (name, ty).hash(&mut hasher);

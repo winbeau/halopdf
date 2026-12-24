@@ -55,7 +55,7 @@ craft_ui::words! {
 /// already holds, and an empty piece, add nothing.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ChipCodec;
+pub(in crate) struct ChipCodec;
 
 impl ChipCodec {
     /// The chips a draft names, in order.
@@ -107,11 +107,11 @@ pub struct ChipFieldStyle {
 }
 
 /// Names the chips only some of the selection carries, by their text.
-pub struct PartialChips<'a>(Box<dyn Fn(&str) -> bool + 'a>);
+pub(in crate) struct PartialChips<'a>(Box<dyn Fn(&str) -> bool + 'a>);
 
 impl<'a> PartialChips<'a> {
     /// The chips `partial` holds true for are partial.
-    pub fn new(partial: impl Fn(&str) -> bool + 'a) -> Self {
+    pub(in crate) fn new(partial: impl Fn(&str) -> bool + 'a) -> Self {
         PartialChips(Box::new(partial))
     }
 }
@@ -151,7 +151,7 @@ pub struct ChipField<'a> {
 
 impl<'a> ChipField<'a> {
     /// A chip field named `label` over `value`.
-    pub fn new(label: impl Into<Label>, value: Bind<'a, Vec<String>>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, Vec<String>>) -> Self {
         let options = TextOptions { clear_on_escape: true, commit_on: &[',', ';'], ..TextOptions::default() };
         ChipField {
             common: Common::new(),
@@ -183,11 +183,11 @@ impl<'a> ChipField<'a> {
 #[non_exhaustive]
 pub struct ChipFieldOutput {
     /// The edit response of the chip list.
-    pub edit: EditResponse<Vec<String>>,
+    pub(in crate) edit: EditResponse<Vec<String>>,
     /// The chip clicked or activated with Enter or Space.
-    pub activated: Option<usize>,
+    pub(in crate) activated: Option<usize>,
     /// The chip whose context menu was asked for; the host's `Trigger::Context` menu on the field opens at it.
-    pub context_menu: Option<usize>,
+    pub(in crate) context_menu: Option<usize>,
 }
 
 impl std::ops::Deref for ChipFieldOutput {
@@ -282,7 +282,7 @@ impl Arranged {
 
 /// Measures the chips and flows them into `room` (`None`: one line). With a line limit, as many chips show as leave
 /// room for "+N more" in the last line, the draft's line counted.
-fn arrange(cx: &MeasureCx<'_, ChipField<'_>>, field: &ChipField<'_>, chips: &[String], room: Option<f32>) -> Arranged {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn arrange(cx: &MeasureCx<'_, ChipField<'_>>, field: &ChipField<'_>, chips: &[String], room: Option<f32>) -> Arranged {
     let metrics = &cx.style.metrics;
     let sizes: Vec<Vec2> = chips.iter().enumerate().map(|(at, chip)| cx.child(("chip", at), &mut field.face(chip), Proposal::Ideal)).collect();
     let words = cx.words::<ChipWords>();

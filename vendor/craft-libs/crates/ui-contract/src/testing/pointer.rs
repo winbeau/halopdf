@@ -25,7 +25,7 @@ pub fn gone() -> Event {
 }
 
 /// The window losing focus.
-pub fn window_blurred() -> Event {
+pub(in crate) fn window_blurred() -> Event {
     fixture::window_blurred()
 }
 
@@ -97,7 +97,7 @@ pub fn drag(frames: &mut Frames, from: Pos2, by: Vec2, show: &mut impl FnMut(&mu
 }
 
 /// Whether an open press holds the pointer in the running viewport, as Escape reads it.
-pub fn press_captured(ctx: &egui::Context) -> bool {
+pub(in crate) fn press_captured(ctx: &egui::Context) -> bool {
     crate::runtime::pointer::press_captured(ctx)
 }
 

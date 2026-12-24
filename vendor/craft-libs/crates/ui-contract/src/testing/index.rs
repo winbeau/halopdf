@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use crate::contract::{Level, Registration, catalog};
 
 /// The first sentence of the first paragraph of `lines`, without its final full stop, safe inside a table cell.
-fn purpose(lines: &[&str]) -> String {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn purpose(lines: &[&str]) -> String {
     let paragraph: Vec<&str> = lines.iter().map(|line| line.trim()).take_while(|line| !line.is_empty()).collect();
     let text = paragraph.join(" ");
     let sentence = text.split_once(". ").map_or(text.as_str(), |(first, _)| first);

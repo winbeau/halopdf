@@ -37,7 +37,7 @@ struct Audit {
 }
 
 /// Whether the audit runs in `ctx`.
-pub(crate) fn on(ctx: &Context) -> bool {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn on(ctx: &Context) -> bool {
     store::with::<Audit, _>(ctx, |audit| *audit.on.get_or_insert_with(|| std::env::var("CRAFT_UI_AUDIT_REPLAY").is_ok_and(|value| value == "1")))
 }
 

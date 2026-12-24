@@ -74,7 +74,7 @@ impl Rgba {
     }
 
     /// Lowercase `#rrggbb`, or `#rrggbbaa` when not opaque.
-    pub fn to_hex(self) -> String {
+    pub(in crate) fn to_hex(self) -> String {
         let [r, g, b, a] = self.0;
         if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") }
     }
@@ -296,12 +296,12 @@ impl Srgba {
     pub const WHITE: Srgba = Srgba::rgb(1.0, 1.0, 1.0);
 
     /// An opaque colour from encoded channels.
-    pub const fn rgb(r: f32, g: f32, b: f32) -> Srgba {
+    #[allow(dead_code, unused_imports)]/*K*/ pub const fn rgb(r: f32, g: f32, b: f32) -> Srgba {
         Srgba { r, g, b, a: 1.0 }
     }
 
     /// A colour from encoded channels and alpha.
-    pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Srgba {
+    #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(r: f32, g: f32, b: f32, a: f32) -> Srgba {
         Srgba { r, g, b, a }
     }
 
@@ -423,7 +423,7 @@ impl Srgba {
     /// Parses `#RGB`, `#RRGGBB` or `#RRGGBBAA` (the `#` optional, case-insensitive); alpha 1 when
     /// not given. `None` for anything else.
     // pc: crates/ui-egui/src/dialogs/color_picker_ui.rs:64 `parse_hex`, plus `Rgba::from_hex`.
-    pub fn from_hex(text: &str) -> Option<Srgba> {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn from_hex(text: &str) -> Option<Srgba> {
         let h = text.trim().trim_start_matches('#');
         // `from_str_radix` accepts a leading '+', so require plain hex digits first.
         if !h.bytes().all(|b| b.is_ascii_hexdigit()) {

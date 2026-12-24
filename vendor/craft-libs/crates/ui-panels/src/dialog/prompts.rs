@@ -201,7 +201,7 @@ type Content = (Label, Label, Vec<(PromptChoice, Reply)>);
 
 impl StandardPrompt {
     /// A prompt asking `kind`, with no tag and no "Don't show again" box.
-    pub fn new(kind: PromptKind) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(kind: PromptKind) -> Self {
         Self {
             id: dialog_id(("standard-prompt", std::mem::discriminant(&kind))),
             kind,
@@ -251,12 +251,12 @@ impl StandardPrompt {
     }
 
     /// The delete confirmation for `count` items; `names` are the first few display names.
-    pub fn confirm_delete(names: impl IntoIterator<Item = impl Into<String>>, count: usize) -> Self {
+    pub(in crate) fn confirm_delete(names: impl IntoIterator<Item = impl Into<String>>, count: usize) -> Self {
         Self::new(PromptKind::ConfirmDelete { names: names.into_iter().map(Into::into).collect(), count })
     }
 
     /// The changed-on-disk question for the file `name`.
-    pub fn changed_on_disk(name: impl Into<String>) -> Self {
+    pub(in crate) fn changed_on_disk(name: impl Into<String>) -> Self {
         Self::new(PromptKind::ChangedOnDisk { name: name.into() })
     }
 
@@ -266,7 +266,7 @@ impl StandardPrompt {
     }
 
     /// The layer-mask trash question.
-    pub fn trash_mask() -> Self {
+    pub(in crate) fn trash_mask() -> Self {
         Self::new(PromptKind::TrashMask)
     }
 
@@ -439,7 +439,7 @@ impl StandardPrompt {
     }
 
     /// The answer of `choice`; every choice but Cancel reports the skip box when it is `ticked`.
-    fn answer(&mut self, choice: PromptChoice, ticked: bool) -> PromptAnswer {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn answer(&mut self, choice: PromptChoice, ticked: bool) -> PromptAnswer {
         PromptAnswer { choice, skip: choice != PromptChoice::Cancel && self.skip_box && ticked, tag: self.tag.take() }
     }
 

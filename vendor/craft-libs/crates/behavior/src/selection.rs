@@ -9,7 +9,10 @@ use std::ops::Range;
 mod cells;
 mod placed;
 
-pub use cells::{CellAdvance, CellDirection, CellSpace, Positions};
+pub(in crate) use cells::CellAdvance; /*G46*/
+pub use cells::CellDirection; /*G46*/
+pub use cells::CellSpace; /*G46*/
+pub(in crate) use cells::Positions; /*G46*/
 pub use placed::PlacedSelection;
 
 /// A change to a selection, as a collection reports it.
@@ -352,7 +355,7 @@ impl<K: Clone> CellSelection<K> {
     /// Several ranges with `active` in the last one, which is the current range, and the anchor at `active`. `None`
     /// when `ranges` is empty or the last range's columns do not hold the column of `active`. The row of `active` is
     /// checked against the range by the first rule that runs.
-    pub fn from_ranges(ranges: Vec<CellRange<K>>, active: CellAt<K>) -> Option<Self> {
+    pub(in crate) fn from_ranges(ranges: Vec<CellRange<K>>, active: CellAt<K>) -> Option<Self> {
         let holds = ranges.last().is_some_and(|r| r.columns.contains(&active.column));
         holds.then(|| CellSelection {
             current: ranges.len() - 1,

@@ -49,7 +49,7 @@ impl Tone {
 
     /// The tone's name in lower case (`"neutral"`, `"accent"`, `"info"`, `"good"`, `"warn"`, `"bad"`): the word hosts
     /// read and write in automation and saved data.
-    pub fn name(self) -> &'static str {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn name(self) -> &'static str {
         match self {
             Tone::Neutral => "neutral",
             Tone::Accent => "accent",

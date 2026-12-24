@@ -132,7 +132,7 @@ fn shown_extent(view: &CanvasView, size: Size) -> (f64, f64, f64, f64) {
 /// each side, never past 100 % (one document pixel per device pixel, so a 150 % display does not open
 /// documents magnified). `size` is in document units; the view's [`aspect`](CanvasView::aspect) and rotation
 /// are taken into account.
-pub fn fit(view: &mut CanvasView, size: Size, pixels_per_point: f32, margin: f64) {
+pub(in crate) fn fit(view: &mut CanvasView, size: Size, pixels_per_point: f32, margin: f64) {
     fit_up_to(view, size, pixels_per_point, 1.0, margin);
 }
 
@@ -164,7 +164,7 @@ fn fit_rect_up_to(view: &mut CanvasView, rect: Rect, size: Size, pixels_per_poin
 /// rect size plus the screen extent of the whole document. The difference between `canvas` and
 /// the view's rect (the rulers and scrollbars) stays, so the view's rect becomes the document's
 /// turned box. A document window sizes itself to it with `DocumentWindow::wrap_in`.
-pub fn wrapped_canvas(view: &CanvasView, document: Size, canvas: ScreenRect) -> ScreenVec {
+pub(in crate) fn wrapped_canvas(view: &CanvasView, document: Size, canvas: ScreenRect) -> ScreenVec {
     canvas.size() - view.rect.size() + view.extent(Rect::from_origin_size(Point::ORIGIN, document))
 }
 

@@ -32,34 +32,80 @@ pub mod native;
 
 pub use config::DockConfig;
 #[doc(hidden)]
-pub use drop::{Arrangement, end_replaced_drags};
-pub use drop::{DockDrag, DockDropTarget, DockDropped, DragUnit, float_drop, resolve_drop, start_icon_drag};
-pub use event::{DockEvent, FloatSpace, HidePanels};
-pub use group::{DockGroup, DockHeaderLook, GroupGrip, HeaderLead, MenuRows};
-
-pub use floating::{FloatingGroup, FloatingGroupOutput, WindowColumn};
-pub use panels::{DockPanels, PanelSpecs, SpecSource, request_actions};
+pub use drop::Arrangement; /*G13*/
 #[doc(hidden)]
-pub use panels::{close_requests, open_requests};
-pub use placed::{Placing, placed_rect};
+pub use drop::end_replaced_drags; /*G13*/
+pub use drop::DockDrag; /*G14*/
+pub use drop::DockDropTarget; /*G14*/
+pub use drop::DockDropped; /*G14*/
+pub use drop::DragUnit; /*G14*/
+pub use drop::float_drop; /*G14*/
+pub(in crate) use drop::resolve_drop; /*G14*/
+pub use drop::start_icon_drag; /*G14*/
+pub use event::DockEvent; /*G15*/
+pub use event::FloatSpace; /*G15*/
+pub use event::HidePanels; /*G15*/
+pub use group::DockGroup; /*G16*/
+pub use group::DockHeaderLook; /*G16*/
+pub use group::GroupGrip; /*G16*/
+pub use group::HeaderLead; /*G16*/
+pub use group::MenuRows; /*G16*/
+
+pub use floating::FloatingGroup; /*G17*/
+pub use floating::FloatingGroupOutput; /*G17*/
+pub use floating::WindowColumn; /*G17*/
+pub use panels::DockPanels; /*G18*/
+pub use panels::PanelSpecs; /*G18*/
+pub use panels::SpecSource; /*G18*/
+pub(in crate) use panels::request_actions; /*G18*/
+#[doc(hidden)]
+pub use panels::close_requests; /*G19*/
+#[doc(hidden)]
+pub use panels::open_requests; /*G19*/
+pub use placed::Placing; /*G20*/
+pub use placed::placed_rect; /*G20*/
 pub use root::DockRoot;
-pub use spec::{DockGrid, DockHeights, PanelSpec};
+pub use spec::DockGrid; /*G21*/
+pub use spec::DockHeights; /*G21*/
+pub use spec::PanelSpec; /*G21*/
 pub use splitter::Splitter;
-pub use targets::{DockSizes, DockSpot, DockTargets, GroupDrag};
+pub use targets::DockSizes; /*G22*/
+pub use targets::DockSpot; /*G22*/
+pub use targets::DockTargets; /*G22*/
+pub use targets::GroupDrag; /*G22*/
 pub use words::DockWords;
 
-pub use commands::{DockCommands, DockScene, DockTo, actions, arrange, dock_states, move_actions, named_states};
+pub use commands::DockCommands; /*G23*/
+pub use commands::DockScene; /*G23*/
+pub use commands::DockTo; /*G23*/
+pub use commands::actions; /*G23*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use commands::arrange; /*G23*/
+pub use commands::dock_states; /*G23*/
+pub use commands::move_actions; /*G23*/
+pub use commands::named_states; /*G23*/
 
 pub(crate) mod dock_column;
 mod flyout;
 pub(crate) mod iconic;
 
-pub use dock_column::{
-    ColumnArrow, ColumnBar, DockColumn, GroupSize, column_cells, fit_widths, group_heights, group_rects, scale_widths, width_bounds,
-};
-pub use flyout::{Flyout, GroupAt};
-pub use iconic::{FlyoutResize, IconicColumn, IconicColumnOutput, IconicMode, IconicSizes};
-pub use window_menu::WindowMenuRows;
+pub use dock_column::ColumnArrow; /*G24*/
+pub use dock_column::ColumnBar; /*G24*/
+pub use dock_column::DockColumn; /*G24*/
+pub(in crate) use dock_column::GroupSize; /*G24*/
+pub use dock_column::column_cells; /*G24*/
+pub use dock_column::fit_widths; /*G24*/
+pub(in crate) use dock_column::group_heights; /*G24*/
+pub use dock_column::group_rects; /*G24*/
+pub(in crate) use dock_column::scale_widths; /*G24*/
+pub use dock_column::width_bounds; /*G24*/
+pub use flyout::Flyout; /*G25*/
+pub use flyout::GroupAt; /*G25*/
+pub use iconic::FlyoutResize; /*G26*/
+pub use iconic::IconicColumn; /*G26*/
+pub(in crate) use iconic::IconicColumnOutput; /*G26*/
+pub use iconic::IconicMode; /*G26*/
+pub use iconic::IconicSizes; /*G26*/
+pub(in crate) use window_menu::WindowMenuRows;
 
 use crate::contract::{
     Access, Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, Edit as _, EditResponse, Focus as _, Outcome, Pad, PaintUi,
@@ -88,7 +134,7 @@ pub struct PanelKey(pub u64);
 
 impl PanelKey {
     /// The panel keyed `key`.
-    pub const fn new(key: u64) -> Self {
+    pub(in crate) const fn new(key: u64) -> Self {
         PanelKey(key)
     }
 

@@ -168,7 +168,7 @@ impl FieldRefusal<'_> {
 /// The suite's probe of the stack dialog `T`: `#[pattern(dialog)]` registers through it, so only a `StackDialog`
 /// takes the attribute.
 #[doc(hidden)]
-pub const fn dialog_probe<T: StackDialog + Pattern + 'static>(
+pub(in crate) const fn dialog_probe<T: StackDialog + Pattern + 'static>(
     crate_name: &'static str,
     crate_target: &'static str,
     module: &'static str,
@@ -390,12 +390,12 @@ impl fmt::Debug for DialogHost {
 impl DialogHost {
     /// Whether its open stack holds a dialog that is not modeless; current state, so a dialog opened this pass counts.
     /// A queued startup dialog is not shown yet, so it does not count.
-    pub fn shows_modal(&self) -> bool {
+    pub(in crate) fn shows_modal(&self) -> bool {
         self.open.iter().any(|dialog| !dialog.modeless())
     }
 
     /// An empty host with no open or queued dialogs.
-    pub fn new() -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new() -> Self {
         Self::default()
     }
 
@@ -407,7 +407,7 @@ impl DialogHost {
     /// Opens `dialog` on top. Its id goes on the stack now; the dialog shows from the next
     /// [`run`](DialogHost::run), open: a dialog of the same id that closed itself before starts open again, since the
     /// host forgets a removed dialog's open state (`overlay::end_stack_dialog`). Returns the id.
-    pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
         self.open_with_parent(Box::new(dialog), None)
     }
 
@@ -437,7 +437,7 @@ impl DialogHost {
 
     /// Queues a startup modal. It opens when the stack is empty and no earlier stage waits;
     /// two of one stage open in `enqueue` order.
-    pub fn enqueue<D: StackDialog>(&mut self, stage: StartupStage, dialog: D) {
+    pub(in crate) fn enqueue<D: StackDialog>(&mut self, stage: StartupStage, dialog: D) {
         let at = self.queued.partition_point(|(queued, _)| *queued <= stage);
         self.queued.insert(at, (stage, Box::new(dialog)));
     }
@@ -569,7 +569,7 @@ impl DialogHost {
 
     /// Closes the open `D` with [`DialogResult::Cancel`] (and its children), as Esc would, and runs
     /// [`StackDialog::cancelled`] on each.
-    pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
         match self.position::<D>() {
             Some(at) => self.cancel_at(ctx, at),
             None => false,

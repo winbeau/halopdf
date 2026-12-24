@@ -151,13 +151,13 @@ pub struct BlendKeyEntry<K> {
 
 impl<K> BlendKeyEntry<K> {
     /// The mode `key` at letter position `shortcut`.
-    pub fn new(key: K, shortcut: BlendShortcut) -> Self {
+    pub(in crate) fn new(key: K, shortcut: BlendShortcut) -> Self {
         Self { key, shortcut: Some(shortcut) }
     }
 
     /// A mode without a letter (Darker Color, Lighter Color, Subtract, Divide): Shift+= and Shift+- reach
     /// it, no letter does.
-    pub fn unlettered(key: K) -> Self {
+    pub(in crate) fn unlettered(key: K) -> Self {
         Self { key, shortcut: None }
     }
 }

@@ -13,12 +13,16 @@ pub mod toggle_button;
 use crate::contract::MemoProps;
 use crate::runtime::env::EnvValue;
 
-pub use button::{Button, ButtonOutput};
+pub use button::Button; /*G6*/
+pub use button::ButtonOutput; /*G6*/
 pub use command_search::CommandSearch;
 pub use face::Arrangement;
-pub use icon_button::{IconButton, PopupMark, PressFocus};
+pub use icon_button::IconButton; /*G7*/
+pub use icon_button::PopupMark; /*G7*/
+pub use icon_button::PressFocus; /*G7*/
 pub use link::Link;
-pub use split_button::{SplitButton, SplitMenu};
+pub use split_button::SplitButton; /*G8*/
+pub use split_button::SplitMenu; /*G8*/
 pub use toggle_button::ToggleButton;
 
 /// How much of a ribbon group's content is shown. A group sets it for its content through `Overrides::values`, and

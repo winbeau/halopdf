@@ -38,9 +38,9 @@ impl<'a> BarHome<'a> {
 /// Tools) with `Menu::context`.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct BarToolOutput {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct BarToolOutput {
     /// The tool icon's response.
-    pub response: Response,
+    pub(in crate) response: Response,
 }
 
 impl Outcome for BarToolOutput {
@@ -63,7 +63,7 @@ pub struct BarTool {
 
 impl BarTool {
     /// The icon `icon` of the tool named `label`.
-    pub fn new(icon: IconId, label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(icon: IconId, label: impl Into<Label>) -> Self {
         BarTool { icon, label: label.into(), enabled: true }
     }
 

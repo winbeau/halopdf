@@ -110,14 +110,47 @@ pub mod ribbon;
 pub mod shortcuts;
 
 pub use bar::MenuBarUi;
-pub use craft_keymap::{Chord, CommandRef};
-pub use driver::{Backend, ClipboardKeys, Dispatch, Event, Gate, NativeMenu};
-pub use keymap::{ItemState, apply_state};
-pub use layout::{Layout, LayoutOptions, Target, layout, mac_layout};
-pub use model::{
-    Alternate, Builtin, Document, Item, ItemKind, ItemRole, Menu, MenuBar, MenuRole, Node, Row, from_items, structure_key, tidy, window_key,
-};
-pub use ribbon::{Gallery, GalleryFace, GalleryItem, GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab, plan};
+pub use craft_keymap::Chord; /*G0*/
+pub use craft_keymap::CommandRef; /*G0*/
+pub use driver::Backend; /*G1*/
+pub(in crate) use driver::ClipboardKeys; /*G1*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use driver::Dispatch; /*G1*/
+pub(in crate) use driver::Event; /*G1*/
+pub use driver::Gate; /*G1*/
+pub use driver::NativeMenu; /*G1*/
+pub use keymap::ItemState; /*G2*/
+pub use keymap::apply_state; /*G2*/
+pub use layout::Layout; /*G3*/
+pub use layout::LayoutOptions; /*G3*/
+pub use layout::Target; /*G3*/
+pub use layout::layout; /*G3*/
+pub use layout::mac_layout; /*G3*/
+pub(in crate) use model::Alternate; /*G4*/
+pub use model::Builtin; /*G4*/
+pub use model::Document; /*G4*/
+pub use model::Item; /*G4*/
+pub(in crate) use model::ItemKind; /*G4*/
+pub use model::ItemRole; /*G4*/
+pub use model::Menu; /*G4*/
+pub use model::MenuBar; /*G4*/
+pub use model::MenuRole; /*G4*/
+pub use model::Node; /*G4*/
+pub(in crate) use model::Row; /*G4*/
+pub(in crate) use model::from_items; /*G4*/
+pub(in crate) use model::structure_key; /*G4*/
+pub use model::tidy; /*G4*/
+pub(in crate) use model::window_key; /*G4*/
+pub use ribbon::Gallery; /*G5*/
+pub(in crate) use ribbon::GalleryFace; /*G5*/
+pub use ribbon::GalleryItem; /*G5*/
+pub(in crate) use ribbon::GroupLevel; /*G5*/
+pub(in crate) use ribbon::GroupWidths; /*G5*/
+pub use ribbon::Ribbon; /*G5*/
+pub use ribbon::RibbonGroup; /*G5*/
+pub use ribbon::RibbonMenuRequest; /*G5*/
+pub use ribbon::RibbonRow; /*G5*/
+pub use ribbon::RibbonTab; /*G5*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use ribbon::plan; /*G5*/
 pub use theme::ThemeChoice;
 
 #[cfg(feature = "screen-testing")]

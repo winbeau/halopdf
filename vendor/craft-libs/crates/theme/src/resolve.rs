@@ -42,7 +42,7 @@ pub fn resolve_sized(theme: &ThemeDef, appearance: Appearance, app: Option<&AppI
 /// The intermediate values of [`resolve`], which [`explain`](crate::explain) reports.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Steps {
-    pub color: ColorSteps,
+    pub(in crate) color: ColorSteps,
 }
 
 /// [`resolve`], and the steps on the way.

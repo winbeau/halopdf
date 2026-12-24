@@ -203,7 +203,7 @@ impl Arranged {
 
 /// Measures `words` in the run's role and flows them into `room`. At the least proposal the room is the widest word,
 /// so each word keeps its whole text.
-fn arrange<K: Value>(cx: &MeasureCx<'_, WordRun<'_, K>>, words: &[RunWord<K>], room: f32) -> Arranged {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn arrange<K: Value>(cx: &MeasureCx<'_, WordRun<'_, K>>, words: &[RunWord<K>], room: f32) -> Arranged {
     let role = cx.style.text.role;
     let sizes: Vec<Vec2> = words.iter().map(|word| cx.layout_at(&word_text(word, role), f32::INFINITY).size()).collect();
     let pad_total = cx.style.pad_total;

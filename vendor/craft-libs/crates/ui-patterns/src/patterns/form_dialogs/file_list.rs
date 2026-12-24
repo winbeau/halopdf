@@ -78,7 +78,7 @@ impl FileList {
     }
 
     /// Whether OK may run: Files mode needs a file, Folder mode a folder.
-    pub fn is_valid(&self) -> bool {
+    pub(in crate) fn is_valid(&self) -> bool {
         match self.mode {
             FileListMode::Files => !self.files.is_empty(),
             FileListMode::Folder => self.folder.as_ref().is_some_and(|folder| !folder.as_os_str().is_empty()),
@@ -87,7 +87,7 @@ impl FileList {
 
     /// Why OK can't run, for the dialog's message: "Add the files to load" or "Choose a folder to load"; `None` when
     /// [`is_valid`](Self::is_valid).
-    pub fn problem<'l>(&self, words: &'l FileListWords) -> Option<&'l str> {
+    pub(in crate) fn problem<'l>(&self, words: &'l FileListWords) -> Option<&'l str> {
         if self.is_valid() {
             return None;
         }

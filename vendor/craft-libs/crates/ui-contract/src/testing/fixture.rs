@@ -150,7 +150,7 @@ pub struct Impure {
 
 impl Fixture {
     /// A fixture that shows `show` in a room of 400 by 300 points.
-    pub fn new(show: impl FnMut(&mut Ui) + 'static) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(show: impl FnMut(&mut Ui) + 'static) -> Self {
         Fixture {
             frames: Frames::new(),
             show: Box::new(show),
@@ -176,7 +176,7 @@ impl Fixture {
     }
 
     /// A fixture that shows `story` inside an env scope `scope` changes: disabled, read-only, or both.
-    pub fn story_scoped(story: &Story, scope: fn(&mut Overrides)) -> Self {
+    pub(in crate) fn story_scoped(story: &Story, scope: fn(&mut Overrides)) -> Self {
         Self::with_scope(story, Some(scope))
     }
 
@@ -238,13 +238,13 @@ impl Fixture {
     /// Runs every following pass of the story under the purity probe: a measuring run of the story before each real
     /// pass, and a comparison of the story's values around each rerun pass. [`Fixture::impure`] reports what it sees.
     /// Set before the first frame; a fixture that shows a closure has no story to probe.
-    pub fn probe_purity(&mut self) -> &mut Self {
+    pub(in crate) fn probe_purity(&mut self) -> &mut Self {
         self.probed.set(true);
         self
     }
 
     /// The impure passes the fixture has seen so far under [`Fixture::probe_purity`]; see [`Impure`].
-    pub fn impure(&self) -> Vec<Impure> {
+    pub(in crate) fn impure(&self) -> Vec<Impure> {
         self.impure.borrow().clone()
     }
 
@@ -278,7 +278,7 @@ impl Fixture {
     }
 
     /// Sets the app's one gate over commands for every following pass, as an app's `FrameInput.commands` does.
-    pub fn gate(&mut self, gate: CommandGate) -> &mut Self {
+    pub(in crate) fn gate(&mut self, gate: CommandGate) -> &mut Self {
         self.commands.gate = Some(gate);
         self.frames.commands(self.commands.clone());
         self
@@ -323,7 +323,7 @@ impl Fixture {
     }
 
     /// The text-size step.
-    pub fn text_size(&mut self, text_size: TextSize) -> &mut Self {
+    pub(in crate) fn text_size(&mut self, text_size: TextSize) -> &mut Self {
         self.set_root(|root| root.text_size = text_size)
     }
 
@@ -359,7 +359,7 @@ impl Fixture {
 
     /// Who draws the root window's frame. A native shell puts its menu bar in the window when the app draws the frame
     /// (`WindowChrome::Integrated`), as the app's shell does.
-    pub fn chrome(&mut self, chrome: craft_host::target::WindowChrome) -> &mut Self {
+    pub(in crate) fn chrome(&mut self, chrome: craft_host::target::WindowChrome) -> &mut Self {
         crate::runtime::windows::set_chrome(&self.frames.ctx, chrome);
         self
     }
@@ -391,13 +391,13 @@ impl Fixture {
     }
 
     /// The first part of the shown component that senses a drag.
-    pub fn drag_part(&self) -> Option<PartRef> {
+    pub(in crate) fn drag_part(&self) -> Option<PartRef> {
         crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::DRAG).into_iter().next()
     }
 
     /// The first part of the shown component that senses a click: what a click activates when the component has
     /// parts of its own.
-    pub fn click_part(&self) -> Option<PartRef> {
+    pub(in crate) fn click_part(&self) -> Option<PartRef> {
         crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::CLICK).into_iter().next()
     }
 
@@ -422,7 +422,7 @@ impl Fixture {
     }
 
     /// Half the stroke width of the shape behind each of `shape_bounds`.
-    pub fn shape_overshoot(&self) -> &[f32] {
+    pub(in crate) fn shape_overshoot(&self) -> &[f32] {
         self.frames.shape_overshoot()
     }
 
@@ -438,12 +438,12 @@ impl Fixture {
     }
 
     /// The IME output of the latest frame.
-    pub fn ime(&self) -> Option<&fixture::ImeSeen> {
+    pub(in crate) fn ime(&self) -> Option<&fixture::ImeSeen> {
         self.frames.ime()
     }
 
     /// The area the latest pass allocated.
-    pub fn shown(&self) -> Rect {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn shown(&self) -> Rect {
         self.shown
     }
 
@@ -469,7 +469,7 @@ impl Fixture {
     }
 
     /// One frame whose pointer button events carry the modifiers held by the fixture.
-    pub fn frame_held(&mut self, mut events: Vec<Event>) -> &mut Self {
+    pub(in crate) fn frame_held(&mut self, mut events: Vec<Event>) -> &mut Self {
         for event in &mut events {
             if let Event::PointerButton { modifiers, .. } = event {
                 *modifiers = self.frames.held();
@@ -484,7 +484,7 @@ impl Fixture {
     }
 
     /// One frame with no events; returns the shapes it painted, nested shapes flattened, each with the clip it paints under.
-    pub fn frame_clipped_shapes(&mut self) -> Vec<(Rect, egui::Shape)> {
+    pub(in crate) fn frame_clipped_shapes(&mut self) -> Vec<(Rect, egui::Shape)> {
         self.frames.record_paint();
         self.frame(Vec::new());
         let mut out = Vec::new();
@@ -523,7 +523,7 @@ impl Fixture {
     /// Frames with no events until every injected step has run its pass
     /// ([`WindowHost::injected_idle`](crate::runtime::windows::WindowHost::injected_idle)); injected input runs one
     /// step per pass. Panics when it has not after 64 frames.
-    pub fn run_injected(&mut self) -> &mut Self {
+    pub(in crate) fn run_injected(&mut self) -> &mut Self {
         let host = crate::runtime::windows::WindowHost::of(self.ctx());
         for _ in 0..INJECTED_FRAMES {
             if host.injected_idle() {
@@ -749,13 +749,13 @@ impl Fixture {
 
     /// Where the stops that only a press reaches sit (read-only text, selection parts), in stop order: the bounds of
     /// the egui widget that holds each one's focus.
-    pub fn press_only_stops(&self) -> Vec<Rect> {
+    pub(in crate) fn press_only_stops(&self) -> Vec<Rect> {
         let ctx = &self.frames.ctx;
         crate::runtime::focus::press_only_roots(ctx).into_iter().filter_map(|root| ctx.read_response(root).map(|response| response.rect)).collect()
     }
 
     /// The key role of the stop that holds focus: which key rows it takes (type-ahead, rename, reorder).
-    pub fn focused_role(&self) -> Option<craft_behavior::KeyRole> {
+    pub(in crate) fn focused_role(&self) -> Option<craft_behavior::KeyRole> {
         crate::runtime::focus::focused_rec(&self.frames.ctx).map(|rec| rec.stop.role)
     }
 

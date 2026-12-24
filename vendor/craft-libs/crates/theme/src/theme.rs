@@ -131,7 +131,7 @@ pub struct Pins {
 
 impl Pins {
     /// The pinned colour of `token`, if any. A reference is not a colour until resolution.
-    pub fn get(&self, token: ColorToken) -> Option<Rgba> {
+    pub(in crate) fn get(&self, token: ColorToken) -> Option<Rgba> {
         self.colors.get(&token).copied()
     }
 

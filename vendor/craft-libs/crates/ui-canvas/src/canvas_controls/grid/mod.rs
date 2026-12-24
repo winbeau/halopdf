@@ -12,7 +12,8 @@ use craft_behavior::{CanvasView, Input, Metrics};
 use egui::{Color32, Response, Shape};
 use std::sync::Arc;
 
-pub use crate::primitives::{GridCrowding, GridLines};
+pub(in crate) use crate::primitives::GridCrowding; /*G27*/
+pub(in crate) use crate::primitives::GridLines; /*G27*/
 
 /// Most crossing squares the grid draws.
 const MAX_CROSSINGS: usize = 200_000;
@@ -20,7 +21,7 @@ const MAX_CROSSINGS: usize = 200_000;
 /// How the grid's lines are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum GridLine {
+pub(in crate) enum GridLine {
     /// An unbroken line.
     #[default]
     Solid,
@@ -45,7 +46,7 @@ impl From<GuideLine> for GridLine {
 /// The style of the canvas grid.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct GridStyle {
+pub(in crate) struct GridStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The line colour when the host gives none.
@@ -84,7 +85,7 @@ struct GridShapes {
 /// nothing on its axis; minor lines draw only where their step is at least that wide.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(canvas_control, content_painter)]
-pub struct CanvasGrid {
+pub(in crate) struct CanvasGrid {
     #[common]
     common: Common,
     /// The major step per axis in document units; a step that is not a positive number draws nothing on its axis.

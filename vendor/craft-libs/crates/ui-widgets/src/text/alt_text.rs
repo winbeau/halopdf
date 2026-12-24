@@ -37,9 +37,9 @@ craft_ui::words! {
 #[non_exhaustive]
 pub struct AltText {
     /// The description; empty when none is set.
-    pub text: Mixed<String>,
+    pub(in crate) text: Mixed<String>,
     /// `true` when the object is decorative and needs no description.
-    pub decorative: Mixed<bool>,
+    pub(in crate) decorative: Mixed<bool>,
 }
 
 impl Default for AltText {
@@ -50,7 +50,7 @@ impl Default for AltText {
 
 impl AltText {
     /// A description of `text`, not decorative.
-    pub fn new(text: impl Into<String>) -> Self {
+    pub(in crate) fn new(text: impl Into<String>) -> Self {
         AltText { text: Mixed::Same(text.into()), decorative: Mixed::Same(false) }
     }
 
@@ -108,7 +108,7 @@ pub struct AltTextField<'a> {
 
 impl<'a> AltTextField<'a> {
     /// An alt text field named `label` over `value`.
-    pub fn new(label: impl Into<Label>, value: Bind<'a, AltText>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, AltText>) -> Self {
         AltTextField { common: Common::new(), value }.label(label)
     }
 }

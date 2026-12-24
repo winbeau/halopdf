@@ -45,7 +45,7 @@ pub(crate) fn recording(ctx: &Context) -> bool {
 use crate::runtime::egui::fixture::driving as fixture_frame;
 
 #[cfg(not(feature = "testing"))]
-fn fixture_frame() -> bool {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn fixture_frame() -> bool {
     false
 }
 
@@ -143,7 +143,7 @@ pub struct Element {
 impl Element {
     /// The id of the access node the element stands for: the component's own id, or the sub-node of its part. A
     /// member of a collection's run is recorded as such a part of the collection.
-    pub fn node(&self) -> Id {
+    pub(in crate) fn node(&self) -> Id {
         self.part.map_or(self.id, |part| crate::runtime::access::sub_node_id(self.id, part))
     }
 }
@@ -207,7 +207,7 @@ impl Recorded {
     ///
     /// A region on another layer than its reader (a title bar's toolbar read from the ribbon's layer) has rects in
     /// its own layer's points; this maps them through the screen, so the reader never composes transforms itself.
-    pub fn rect_in(&self, ctx: &Context, index: usize, target: areas::LayerKey) -> Option<Rect> {
+    pub(in crate) fn rect_in(&self, ctx: &Context, index: usize, target: areas::LayerKey) -> Option<Rect> {
         let rect = self.stop_rect(index)?;
         if target == self.layer {
             return Some(rect);
@@ -244,7 +244,7 @@ const KEEP_PASSES: u64 = 4;
 ///
 /// A record that differs from the kept one, after something earlier in the pass read it, reruns the pass, so a
 /// reader shown before the region gets this pass's record.
-pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
     let ctx = ui.ctx().clone();
     if ui.is_sizing_pass() || measure::active(&ctx) {
         return (body(ui), None);

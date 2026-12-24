@@ -28,7 +28,7 @@ const TOP_ORDER: [&str; 14] = [
 /// The file as pretty-printed JSON ending in a newline. Known values come from `file.theme`;
 /// unknown keys come from the file that was parsed. Keys are sorted below the top level. Fails
 /// with [`ThemeDef::validate`]'s errors, so the text always parses.
-pub fn write(file: &ThemeFile) -> Result<String, FormatErrors> {
+pub(in crate) fn write(file: &ThemeFile) -> Result<String, FormatErrors> {
     file.theme.validate()?;
     let mut raw = file.raw.clone();
     update(&mut raw, &file.theme);

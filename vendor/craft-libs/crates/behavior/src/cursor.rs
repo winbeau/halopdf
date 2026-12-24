@@ -51,12 +51,12 @@ pub struct IconId(Cow<'static, str>);
 
 impl IconId {
     /// The icon named `name`.
-    pub const fn new(name: &'static str) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(name: &'static str) -> Self {
         IconId(Cow::Borrowed(name))
     }
 
     /// The name.
-    pub fn name(&self) -> &str {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn name(&self) -> &str {
         &self.0
     }
 }

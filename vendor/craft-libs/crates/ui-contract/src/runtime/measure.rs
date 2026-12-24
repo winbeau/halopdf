@@ -180,7 +180,7 @@ pub fn take_queued<T>(ctx: &Context, queue: &mut Vec<T>, wanted: impl Fn(&T) -> 
 
 /// The effects skipped in measuring runs this frame, in order; empties the log.
 #[cfg(feature = "testing")]
-pub fn take_effects(ctx: &Context) -> Vec<&'static str> {
+pub(in crate) fn take_effects(ctx: &Context) -> Vec<&'static str> {
     let frame = ctx.cumulative_pass_nr();
     store::with::<EffectLog, _>(ctx, |log| if log.pass == frame { std::mem::take(&mut log.effects) } else { Vec::new() })
 }
@@ -356,7 +356,7 @@ pub(crate) fn count_chord_text(ctx: &Context) {
 
 /// The chord texts the access reports of the last pass read: one per command-bound node that exists.
 #[cfg(feature = "testing")]
-pub fn chord_texts(ctx: &Context) -> u32 {
+pub(in crate) fn chord_texts(ctx: &Context) -> u32 {
     last_totals(ctx, |log| log.chord_texts, 0)
 }
 
@@ -405,7 +405,7 @@ pub(crate) fn count_resolve(ctx: &Context, what: Resolve) {
 
 /// The command resolutions of the last pass of kind `what`.
 #[cfg(feature = "testing")]
-pub fn last_pass_resolves(ctx: &Context, what: Resolve) -> u32 {
+pub(in crate) fn last_pass_resolves(ctx: &Context, what: Resolve) -> u32 {
     last_totals(ctx, |log| log.resolves[what as usize], 0)
 }
 
@@ -417,7 +417,7 @@ pub(crate) fn count_wake_walk(ctx: &Context) {
 
 /// The kept resolutions the wakes of the last pass walked.
 #[cfg(feature = "testing")]
-pub fn last_pass_wake_walks(ctx: &Context) -> u32 {
+pub(in crate) fn last_pass_wake_walks(ctx: &Context) -> u32 {
     last_totals(ctx, |log| log.wake_walks, 0)
 }
 
@@ -606,7 +606,7 @@ pub(crate) fn count_derived(ctx: &Context, id: Id) {
 
 /// The components that built a derived value in any pass of the last frame, and how many builds each.
 #[cfg(feature = "testing")]
-pub fn last_frame_derived_builds(ctx: &Context) -> Vec<(Id, u32)> {
+pub(in crate) fn last_frame_derived_builds(ctx: &Context) -> Vec<(Id, u32)> {
     let last = super::egui::pass::frame_nr(ctx, super::egui::pass::current_viewport(ctx)).saturating_sub(1);
     pass_state::with::<DerivedBuilds, _>(ctx, |log| if log.frame == last { log.frame_builds.clone() } else { Vec::new() })
 }

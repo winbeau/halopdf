@@ -61,7 +61,7 @@ impl SlotSize {
 /// along its edge toward the body; the title slot's bar paints its own.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Slot {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct Slot {
     key: SlotKey,
     size: Option<SlotSize>,
     visible: bool,
@@ -106,7 +106,7 @@ impl Slot {
     /// Marks the slot as the screen bar: it shows in Focus and Immersive, and only there, whatever its `visible` flag,
     /// and takes its room from the body although those modes show the body only. It needs no
     /// [`reveal`](Self::reveal).
-    pub fn screen_bar(mut self) -> Self {
+    pub(in crate) fn screen_bar(mut self) -> Self {
         self.screen_bar = true;
         self
     }

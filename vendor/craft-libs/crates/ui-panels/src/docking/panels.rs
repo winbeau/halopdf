@@ -136,7 +136,7 @@ fn running_id() -> Id {
 /// apply when the pass ends, in the same frame. Where areas over `P` nest, the innermost takes them.
 ///
 /// With no such pass running, the actions come back for the caller to apply.
-pub fn request_actions<P: Clone + Send + Sync + 'static>(ctx: &Context, actions: Vec<Action<P>>) -> Result<(), Vec<Action<P>>> {
+pub(in crate) fn request_actions<P: Clone + Send + Sync + 'static>(ctx: &Context, actions: Vec<Action<P>>) -> Result<(), Vec<Action<P>>> {
     memory::with_session(ctx, running_id(), |running: &mut Running<P>| match running.last_mut() {
         Some(open) => {
             open.extend(actions);

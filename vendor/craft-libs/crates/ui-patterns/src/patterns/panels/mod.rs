@@ -15,4 +15,5 @@ pub(crate) mod history;
 pub(crate) mod palette;
 pub(crate) mod tour;
 
-pub use palette::{CommandPalette, PaletteFace};
+pub use palette::CommandPalette; /*G18*/
+pub(in crate) use palette::PaletteFace; /*G18*/

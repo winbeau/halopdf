@@ -36,7 +36,7 @@ pub struct SizeTween {
 
 impl SizeTween {
     /// A tween from `from` to `to` that begins at `start` and runs for `duration`.
-    pub const fn new(from: Vec2, to: Vec2, start: f64, duration: f64) -> Self {
+    pub(in crate) const fn new(from: Vec2, to: Vec2, start: f64, duration: f64) -> Self {
         SizeTween { from, to, start, duration }
     }
 
@@ -50,7 +50,7 @@ impl SizeTween {
     }
 
     /// Whether the tween has reached its end at `now`.
-    pub fn is_done(&self, now: f64) -> bool {
+    pub(in crate) fn is_done(&self, now: f64) -> bool {
         now >= self.start + self.duration
     }
 }

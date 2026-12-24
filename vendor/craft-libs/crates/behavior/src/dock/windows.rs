@@ -69,7 +69,7 @@ mod floating_serde {
 
 impl<D> DocumentGroup<D> {
     /// A group with id `id` holding `documents`, none shown.
-    pub fn new(id: u64, documents: Vec<D>) -> Self {
+    pub(in crate) fn new(id: u64, documents: Vec<D>) -> Self {
         Self { id, documents, shown: None }
     }
 }
@@ -213,7 +213,7 @@ impl<D: Clone + Eq + Hash> DocumentWindows<D> {
     /// Closes floating window `id`. Its documents return to the first docked group, or to a new docked group when
     /// there is none; a document another group still holds (the window was a second view of it) stays only there.
     /// The id is not given out again. `false` when no floating window has `id`.
-    pub fn close_window(&mut self, id: u64) -> bool {
+    pub(in crate) fn close_window(&mut self, id: u64) -> bool {
         let Some(at) = self.floating.iter().position(|(g, _)| g.id == id) else { return false };
         let (group, _) = self.floating.remove(at);
         let returning: Vec<D> = group.documents.into_iter().filter(|d| !self.documents().any(|held| held == d)).collect();

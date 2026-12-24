@@ -226,7 +226,7 @@ impl Queue {
     }
 }
 
-fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
     ended.push((id, end));
     if ended.len() > ENDS_KEPT {
         ended.remove(0);
@@ -235,7 +235,7 @@ fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
 
 /// Posts `toast` to the window `window` of the running viewport. A body posts to its shell's window
 /// (`BodyCx::shell`); code outside any body posts to the app's window, `WindowKey::main()` for the first.
-pub fn post(ctx: &Context, window: &WindowKey, toast: Toast) -> ToastId {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn post(ctx: &Context, window: &WindowKey, toast: Toast) -> ToastId {
     post_to(ctx, pass::current_viewport(ctx), window, toast)
 }
 
@@ -339,7 +339,7 @@ pub(crate) fn queued(ctx: &Context) -> Vec<(WindowKey, Vec<ToastId>)> {
 }
 
 /// Every live viewport's cards with their windows, oldest first, for `ui.inspect`; `cards` is the running viewport's.
-pub fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
+pub(in crate) fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
     let mut cards = Vec::new();
     for viewport in pass::live_viewports(ctx) {
         PerViewport::<Queue>::with(ctx, viewport, |queue| {

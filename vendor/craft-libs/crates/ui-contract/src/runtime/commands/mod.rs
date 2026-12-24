@@ -5,12 +5,24 @@ mod clipboard;
 mod library;
 mod registry;
 
-pub use clipboard::{ClipContent, ClipItem, ClipboardHandle};
+pub use clipboard::ClipContent; /*G72*/
+pub use clipboard::ClipItem; /*G72*/
+pub use clipboard::ClipboardHandle; /*G72*/
 pub use craft_behavior::EditCommand;
-pub use craft_keymap::{Binding, CommandDef, CommandKind, CommandRef, CommandScope, ModalRule, Platform, Scope, TypingRule};
+pub use craft_keymap::Binding; /*G73*/
+pub use craft_keymap::CommandDef; /*G73*/
+pub use craft_keymap::CommandKind; /*G73*/
+pub use craft_keymap::CommandRef; /*G73*/
+pub use craft_keymap::CommandScope; /*G73*/
+pub use craft_keymap::ModalRule; /*G73*/
+pub use craft_keymap::Platform; /*G73*/
+pub use craft_keymap::Scope; /*G73*/
+pub use craft_keymap::TypingRule; /*G73*/
 pub use library::ChromeCommand;
 pub(crate) use library::WindowShortcut;
-pub use library::{EditCommands, NavCommand, WindowCommand};
+pub use library::EditCommands; /*G74*/
+pub use library::NavCommand; /*G74*/
+pub use library::WindowCommand; /*G74*/
 pub use registry::CommandDefError;
 #[doc(hidden)]
 pub use registry::SetEntry;
@@ -33,10 +45,17 @@ pub(crate) use board::{
     window_shortcuts,
 };
 #[doc(hidden)]
-pub use board::{bound_around, keymap_generation, take_around};
+pub use board::bound_around; /*G75*/
+#[doc(hidden)]
+pub use board::keymap_generation; /*G75*/
+#[doc(hidden)]
+pub use board::take_around; /*G75*/
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub use board::{chord_text_builds, keymap_builds};
+pub(in crate) use board::chord_text_builds; /*G76*/
+#[cfg(feature = "testing")]
+#[doc(hidden)]
+pub use board::keymap_builds; /*G76*/
 pub(crate) use board::{fire_bound, fire_resolved, resolve_bound, resolve_scoped};
 pub(crate) use board::{keymap_built, queued_for};
 

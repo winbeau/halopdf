@@ -11,11 +11,20 @@ pub(crate) mod status_readout;
 pub(crate) mod stories;
 mod words;
 
-pub use bar::{Bar, BarKind};
-pub use breadcrumb::{BreadcrumbBar, path_crumbs};
-pub use constraint_fields::ConstraintFields;
-pub use items::{BarItem, BarItems, ItemDisplay, MoreMenu};
-pub use lead::{BarHome, BarTool};
-pub use status::{StatusMessage, StatusProgress};
-pub use status_readout::{StatusItem, StatusReadout, StatusValues};
+pub use bar::Bar; /*G0*/
+pub use bar::BarKind; /*G0*/
+pub use breadcrumb::BreadcrumbBar; /*G1*/
+pub use breadcrumb::path_crumbs; /*G1*/
+pub(in crate) use constraint_fields::ConstraintFields;
+pub use items::BarItem; /*G2*/
+pub use items::BarItems; /*G2*/
+pub use items::ItemDisplay; /*G2*/
+pub use items::MoreMenu; /*G2*/
+pub use lead::BarHome; /*G3*/
+pub(in crate) use lead::BarTool; /*G3*/
+pub use status::StatusMessage; /*G4*/
+pub use status::StatusProgress; /*G4*/
+pub use status_readout::StatusItem; /*G5*/
+pub use status_readout::StatusReadout; /*G5*/
+pub use status_readout::StatusValues; /*G5*/
 pub use words::BarWords;

@@ -134,7 +134,7 @@ impl ThemeId {
 
     /// [`ThemeId::parse`], refusing the reserved `craft.` prefix and Windows device names: for
     /// themes users create or import, whose ids become file names.
-    pub fn parse_user(s: &str) -> Result<Self, IdError> {
+    pub(in crate) fn parse_user(s: &str) -> Result<Self, IdError> {
         check_user(s)?;
         Ok(ThemeId(Arc::from(s)))
     }

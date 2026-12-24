@@ -99,7 +99,7 @@ impl<T: Value> EditHistory<T> {
     /// Takes back the newest undo step without a redo entry, for an edit that was refused: `settled` returns to the
     /// value before the step, which is returned for the caller to apply, and the redo steps stay as they were. `None`
     /// when there is no step.
-    pub fn take_back(&mut self) -> Option<T> {
+    pub(in crate) fn take_back(&mut self) -> Option<T> {
         self.open = None;
         let entry = self.undo.pop()?;
         self.settled = entry.value.clone();
@@ -117,7 +117,7 @@ impl<T: Value> EditHistory<T> {
     }
 
     /// How many steps a redo can go forward.
-    pub fn redo_len(&self) -> usize {
+    pub(in crate) fn redo_len(&self) -> usize {
         self.redo.len()
     }
 }

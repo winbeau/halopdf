@@ -5,11 +5,24 @@ mod label;
 mod shell;
 mod units;
 
-pub use label::{Label, Message, Word};
+pub use label::Label; /*G79*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use label::Message; /*G79*/
+pub use label::Word; /*G79*/
 #[doc(hidden)]
 pub use shell::ShellEntry;
-pub use shell::{BodyMode, PageBandRoom, RevealEdge, ShellCx, ShellRegions, SlotKey, WindowKey};
-pub use units::{ColumnSize, LengthUnits, PointSize, UnitKind, UnitWords, Units};
+pub use shell::BodyMode; /*G80*/
+pub use shell::PageBandRoom; /*G80*/
+pub use shell::RevealEdge; /*G80*/
+pub use shell::ShellCx; /*G80*/
+pub use shell::ShellRegions; /*G80*/
+pub use shell::SlotKey; /*G80*/
+pub use shell::WindowKey; /*G80*/
+pub use units::ColumnSize; /*G81*/
+pub use units::LengthUnits; /*G81*/
+pub use units::PointSize; /*G81*/
+pub use units::UnitKind; /*G81*/
+pub use units::UnitWords; /*G81*/
+pub use units::Units; /*G81*/
 
 use crate::runtime::commands::CommandChain;
 use crate::runtime::egui::memory::{self, FastMap};
@@ -21,7 +34,13 @@ use craft_behavior::{CanvasTransform, MotionMode};
 use craft_host::target::{Os, ShellInfo};
 use craft_host::{Host, Jobs};
 pub use craft_i18n::Direction;
-pub use craft_i18n::{AgeStyle, Count, Counted, WordRows, WordSet, WordTemplate, Words};
+pub use craft_i18n::AgeStyle; /*G82*/
+pub use craft_i18n::Count; /*G82*/
+pub use craft_i18n::Counted; /*G82*/
+pub use craft_i18n::WordRows; /*G82*/
+pub use craft_i18n::WordSet; /*G82*/
+pub use craft_i18n::WordTemplate; /*G82*/
+pub use craft_i18n::Words; /*G82*/
 use craft_i18n::{CalendarDate, DateFormat, Format};
 use craft_theme::ControlSize;
 pub use craft_ui_macros::EnvValue;
@@ -41,17 +60,32 @@ pub(crate) mod tokens;
 mod values;
 mod view;
 
-pub use app_values::{AppValues, EnvValue, StyleValue};
+pub use app_values::AppValues; /*G83*/
+pub use app_values::EnvValue; /*G83*/
+pub use app_values::StyleValue; /*G83*/
 pub use craft_platform::appearance::SystemReader;
 use host_words::{host_dates, host_format, host_words};
-pub use overrides::{Overrides, ThemeScope, WheelScope, in_room, with_env};
+pub use overrides::Overrides; /*G84*/
+pub use overrides::ThemeScope; /*G84*/
+pub use overrides::WheelScope; /*G84*/
+pub use overrides::in_room; /*G84*/
+pub use overrides::with_env; /*G84*/
 pub use root::RootEnv;
-pub use system::{system_appearance, system_text_scale};
+pub use system::system_appearance; /*G85*/
+pub use system::system_text_scale; /*G85*/
 pub(crate) use tokens::TokenInputs;
 #[cfg(feature = "testing")]
 pub(crate) use tokens::root_token_resolves;
 use tokens::tokens_for;
-pub use values::{AltCodePages, ArenaId, ColumnAlign, InBar, MotionPolicy, PaneEdge, RowPressed, Scale, WheelSpeed};
+pub use values::AltCodePages; /*G86*/
+pub use values::ArenaId; /*G86*/
+pub use values::ColumnAlign; /*G86*/
+pub use values::InBar; /*G86*/
+pub use values::MotionPolicy; /*G86*/
+pub use values::PaneEdge; /*G86*/
+pub use values::RowPressed; /*G86*/
+pub use values::Scale; /*G86*/
+pub use values::WheelSpeed; /*G86*/
 pub use view::EnvView;
 
 /// The inherited context of a `Ui`: one `Arc` clone per read.
@@ -576,7 +610,7 @@ impl EnvCapture {
 
 impl Env {
     /// The word set `L` in the scope's language.
-    pub fn words<L: WordSet + Send + Sync + 'static>(&self) -> Arc<L> {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn words<L: WordSet + Send + Sync + 'static>(&self) -> Arc<L> {
         self.words.set::<L>()
     }
 

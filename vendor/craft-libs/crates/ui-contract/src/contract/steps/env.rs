@@ -51,7 +51,7 @@ pub(crate) fn env(ctx: &Context, env: &Env, common: &Common, (requested, variant
 }
 
 /// `Resolved` over the frame's locals.
-pub(crate) fn resolved<'p>(id: Id, step: &'p EnvStep, common: &'p Common) -> Resolved<'p> {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn resolved<'p>(id: Id, step: &'p EnvStep, common: &'p Common) -> Resolved<'p> {
     Resolved {
         id,
         label: step.label.as_str(),

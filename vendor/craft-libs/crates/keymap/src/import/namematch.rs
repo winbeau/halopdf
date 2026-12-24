@@ -172,13 +172,13 @@ impl Prepared {
 /// digits compared without case; else the best of word overlap and character-pair similarity, the
 /// latter counted a little lower. Only the first [`MAX_NAME_CHARS`] characters of the name and
 /// of each label count.
-pub fn score(name: &str, candidate: &Candidate) -> f64 {
+pub(in crate) fn score(name: &str, candidate: &Candidate) -> f64 {
     Prepared::of(candidate).score(&Text::of(name))
 }
 
 /// The candidate `name` stands for, when one scores at least 0.6 and 0.1 ahead of every other; else
 /// the best five that score at least 0.3, to choose from.
-pub fn propose(name: &str, candidates: &[Candidate]) -> Proposal {
+pub(in crate) fn propose(name: &str, candidates: &[Candidate]) -> Proposal {
     Matcher::new(candidates).propose(name)
 }
 

@@ -10,7 +10,9 @@ pub(crate) mod popover;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use calendar::{Calendar, CalendarView, month_grid};
+pub use calendar::Calendar; /*G36*/
+pub use calendar::CalendarView; /*G36*/
+pub use calendar::month_grid; /*G36*/
 pub use popover::CalendarPopover;
 
 use crate::contract::{Component, Edit as _, Overlays as _, Props as _, Remember as _, WordSetCx as _};

@@ -10,18 +10,18 @@ use craft_behavior::IconId;
 /// the section; it is reported as [`SectionEvent::Button`].
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct SectionButton {
+pub(in crate) struct SectionButton {
     /// The id reported in `SectionEvent::Button`.
-    pub id: &'static str,
+    pub(in crate) id: &'static str,
     /// The glyph.
-    pub icon: IconId,
+    pub(in crate) icon: IconId,
     /// The tooltip and accessible name.
-    pub label: Label,
+    pub(in crate) label: Label,
 }
 
 impl SectionButton {
     /// The header button `id`, showing `icon`, named `label`.
-    pub fn new(id: &'static str, icon: IconId, label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(id: &'static str, icon: IconId, label: impl Into<Label>) -> Self {
         SectionButton { id, icon, label: label.into() }
     }
 }
@@ -29,28 +29,28 @@ impl SectionButton {
 /// A section the app registers: its key, its title and what its header and empty body show.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct SectionSpec {
+pub(in crate) struct SectionSpec {
     /// The section's key.
-    pub key: SectionKey,
+    pub(in crate) key: SectionKey,
     /// The title in the section's header and in the menu's list of sections.
-    pub title: Label,
+    pub(in crate) title: Label,
     /// The number of rows in the section: shown at the end of the header while the section is folded.
-    pub count: Option<usize>,
+    pub(in crate) count: Option<usize>,
     /// What an open section with no rows (`count` of 0) shows ("No albums yet").
-    pub empty_hint: Option<Label>,
+    pub(in crate) empty_hint: Option<Label>,
     /// The button at the end of the header.
-    pub button: Option<SectionButton>,
+    pub(in crate) button: Option<SectionButton>,
 }
 
 impl SectionSpec {
     /// The section `key`, titled `title`, with no count, hint or button.
-    pub fn new(key: impl Into<SectionKey>, title: impl Into<Label>) -> Self {
+    pub(in crate) fn new(key: impl Into<SectionKey>, title: impl Into<Label>) -> Self {
         SectionSpec { key: key.into(), title: title.into(), count: None, empty_hint: None, button: None }
     }
 
     /// What the open section shows while it has no rows.
     #[must_use]
-    pub fn empty_hint(mut self, hint: impl Into<Label>) -> Self {
+    pub(in crate) fn empty_hint(mut self, hint: impl Into<Label>) -> Self {
         self.empty_hint = Some(hint.into());
         self
     }
@@ -69,7 +69,7 @@ impl SectionSpec {
 /// - Body: `body` shows the content of each open section; a section whose count is 0 shows its empty hint first.
 /// - Announcement: a move announces the section's new place politely.
 #[derive(Pattern)]
-pub struct ReorderableSections<'a> {
+pub(in crate) struct ReorderableSections<'a> {
     label: Label,
     layout: Bind<'a, SectionLayout>,
     sections: &'a [SectionSpec],
@@ -77,7 +77,7 @@ pub struct ReorderableSections<'a> {
 
 impl<'a> ReorderableSections<'a> {
     /// The sections `sections`, named `label`, arranged as `layout` says.
-    pub fn new(label: impl Into<Label>, layout: Bind<'a, SectionLayout>, sections: &'a [SectionSpec]) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, layout: Bind<'a, SectionLayout>, sections: &'a [SectionSpec]) -> Self {
         ReorderableSections { label: label.into(), layout, sections }
     }
 }

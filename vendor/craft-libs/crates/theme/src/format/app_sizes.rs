@@ -105,7 +105,7 @@ fn cross_rules(sizes: &AppSizes, errors: &mut Vec<FormatError>) {
 /// The block as pretty-printed JSON ending in a newline: the sections that have values, each
 /// with its paths in order. [`AppSizes::parse`] reads it back to the same value when the values
 /// are valid.
-pub fn write_app_sizes(sizes: &AppSizes) -> String {
+pub(in crate) fn write_app_sizes(sizes: &AppSizes) -> String {
     let mut top = Map::new();
     for (name, map) in [("all", &sizes.all), ("compact", &sizes.compact), ("comfortable", &sizes.comfortable)] {
         if map.is_empty() {

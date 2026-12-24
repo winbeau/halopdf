@@ -24,4 +24,5 @@
 
 pub(crate) mod trail;
 
-pub use trail::{CoverageMask, StrokeTrail};
+pub(in crate) use trail::CoverageMask; /*G26*/
+pub(in crate) use trail::StrokeTrail; /*G26*/

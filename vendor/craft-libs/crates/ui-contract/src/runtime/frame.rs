@@ -173,7 +173,7 @@ const TOGGLE_PASSES: u64 = 2;
 /// Records of one runtime service, one per viewport. A viewport egui stops reporting has its record dropped
 /// at once, by the frame loop's end hook.
 #[doc(hidden)]
-pub struct PerViewport<T> {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct PerViewport<T> {
     /// One or two entries: a linear search beats hashing.
     records: Vec<(ViewportId, T)>,
     pruning: bool,
@@ -210,7 +210,7 @@ impl<T> Stamped<T> {
 }
 
 impl<T: Default> PerViewport<T> {
-    fn record(&mut self, viewport: ViewportId) -> &mut T {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn record(&mut self, viewport: ViewportId) -> &mut T {
         let at = match self.records.iter().position(|(id, _)| *id == viewport) {
             Some(at) => at,
             None => {
@@ -245,7 +245,7 @@ impl<T: Stored> Stored for Stamped<T> {
 
 impl<T: Stored> PerViewport<T> {
     /// Runs `f` on the record of `viewport`, created on first use.
-    pub(crate) fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut T) -> R) -> R {
+    #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut T) -> R) -> R {
         let mut f = Some(f);
         let mut out = None;
         Self::visit(ctx, viewport, &mut |value| {

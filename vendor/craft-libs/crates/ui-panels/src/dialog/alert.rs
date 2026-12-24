@@ -58,7 +58,7 @@ impl<'a> Alert<'a> {
 
     /// A line under the message in the colour of `tone`, with the tone's icon.
     #[must_use]
-    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
+    pub(in crate) fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
         self.tone = Some((tone, text.into()));
         self
     }

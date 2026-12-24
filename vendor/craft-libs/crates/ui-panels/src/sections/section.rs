@@ -86,7 +86,7 @@ impl<'a> Section<'a> {
         Section::build(title, false, ContainerProps::new().sizing(Sizing::FillWidth))
     }
 
-    fn build(title: impl Into<Label>, collapsible: bool, props: ContainerProps) -> Self {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn build(title: impl Into<Label>, collapsible: bool, props: ContainerProps) -> Self {
         let props = props.header(HeaderRegion::new().rule_above(true).gap(Gap::Tight));
         Section {
             common: Common::new(),
@@ -160,7 +160,7 @@ impl<'a> Section<'a> {
 
     /// The action parts at the end of the header, in reading order.
     #[must_use]
-    pub fn actions(mut self, actions: impl IntoIterator<Item = HeaderAction>) -> Self {
+    pub(in crate) fn actions(mut self, actions: impl IntoIterator<Item = HeaderAction>) -> Self {
         self.actions = actions.into_iter().collect();
         self
     }

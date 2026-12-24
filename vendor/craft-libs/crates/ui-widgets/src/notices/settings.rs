@@ -5,7 +5,7 @@
 /// The outcome of one save attempt that did something.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum SaveResult {
+pub(in crate) enum SaveResult {
     /// The save failed; the text is the cause.
     Failed(String),
     /// The save wrote the settings.
@@ -15,7 +15,7 @@ pub enum SaveResult {
 /// A message for the status bar, with its tone.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum SettingsStatus {
+pub(in crate) enum SettingsStatus {
     /// A save failed; the text is the cause.
     SaveFailed(String),
     /// A save worked after failures.
@@ -35,7 +35,7 @@ pub enum SettingsStatus {
 ///   says "saved" and removes the notices.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub struct SettingsNoticeState {
+pub(in crate) struct SettingsNoticeState {
     failures: u32,
     status: Option<SettingsStatus>,
     cant_save: Option<String>,

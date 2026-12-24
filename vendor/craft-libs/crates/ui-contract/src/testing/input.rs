@@ -19,7 +19,7 @@ pub fn text(text: &str) -> Event {
 }
 
 /// Whether a press of `key` is still in this pass's input: no component claimed it.
-pub fn key_reached(ctx: &Context, key: Key) -> bool {
+pub(in crate) fn key_reached(ctx: &Context, key: Key) -> bool {
     fixture::key_reached(ctx, key)
 }
 

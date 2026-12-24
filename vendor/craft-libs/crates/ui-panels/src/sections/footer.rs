@@ -135,14 +135,14 @@ impl FooterAction {
     /// Whether the action shows the host's state, as the on look: Button Mode while the panel is in it, Record
     /// while recording. A click is reported as usual; the host changes its state or ignores the click.
     #[must_use]
-    pub fn pressed(mut self, on: bool) -> Self {
+    pub(in crate) fn pressed(mut self, on: bool) -> Self {
         self.pressed = on;
         self
     }
 
     /// Tints the icon in the tone's status colour for an alert state (Record while recording is `Bad`).
     #[must_use]
-    pub fn tone(mut self, tone: Tone) -> Self {
+    pub(in crate) fn tone(mut self, tone: Tone) -> Self {
         self.tone = Some(tone);
         self
     }
@@ -164,7 +164,7 @@ impl FooterAction {
     /// Whether a disabled action takes drops: Delete with nothing selected still deletes a dragged row. The action
     /// shows and reports enabled while an accepted drag is over it.
     #[must_use]
-    pub fn takes_drops_disabled(mut self, on: bool) -> Self {
+    pub(in crate) fn takes_drops_disabled(mut self, on: bool) -> Self {
         self.takes_drops_disabled = on;
         self
     }
@@ -173,7 +173,7 @@ impl FooterAction {
     /// such a drag is over it, and the drop comes back in [`FooterOutput::dropped`]. `accepts` may capture: a caller
     /// checks that the drag comes from its own list.
     #[must_use]
-    pub fn accepts_drops<P: Clone + Send + Sync + 'static>(mut self, accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
+    pub(in crate) fn accepts_drops<P: Clone + Send + Sync + 'static>(mut self, accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
         let accepts: Arc<dyn Fn(&P) -> bool + Send + Sync> = Arc::new(accepts);
         self.drops = Some(Arc::new(move |ui, action| {
             let accepts = Arc::clone(&accepts);
@@ -263,7 +263,7 @@ impl<P: Clone + Send + Sync + 'static> DropAction<P> {
 
     /// Whether a drag the enclosing slot accepts is over it: a body shows its child enabled then, as the slot takes
     /// the drop whatever the child's own state.
-    pub fn accepting(ui: &Ui) -> bool {
+    pub(in crate) fn accepting(ui: &Ui) -> bool {
         Env::of(ui).get::<Accepting>().0
     }
 }
@@ -591,7 +591,7 @@ impl FooterBar {
     /// [`actions`](FooterBar::actions) places them, the room left between the two groups (Clear Override and Redefine
     /// before a style panel's other actions). The indexes the output reports stay those of the given order.
     #[must_use]
-    pub fn at_start(mut self, count: usize) -> Self {
+    pub(in crate) fn at_start(mut self, count: usize) -> Self {
         self.start = count;
         self.props = self.props.layout(BodyLayout::row().align(RowAlign::SpaceBetween));
         self

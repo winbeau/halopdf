@@ -34,7 +34,11 @@ mod value;
 
 pub use rule::NumberStepper;
 use rule::{Rule, Ruled, key_scale, round_to};
-pub use value::{NumberName, NumberOutput, NumberPick, NumberValue, RangeAlert};
+pub(in crate) use value::NumberName; /*G56*/
+pub use value::NumberOutput; /*G56*/
+pub use value::NumberPick; /*G56*/
+pub use value::NumberValue; /*G56*/
+pub use value::RangeAlert; /*G56*/
 
 /// The step of an arrow press, the wheel and a scrub when the field sets none.
 const DEFAULT_STEP: f64 = 1.0;

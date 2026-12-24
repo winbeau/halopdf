@@ -18,7 +18,7 @@ impl<K: Hash + Eq> Default for OpenSet<K> {
 
 impl<K: Hash + Eq + Clone> OpenSet<K> {
     /// A set with every group closed.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         Self::default()
     }
 

@@ -12,22 +12,22 @@ use std::hash::Hash;
 /// One cell: what it picks, its name (tooltip, accessible name, search) and more words it is found by.
 #[derive(Clone, Debug, PartialEq, Props)]
 #[non_exhaustive]
-pub struct IconPickerItem<K> {
+pub(in crate) struct IconPickerItem<K> {
     /// What the cell picks.
-    pub key: K,
+    pub(in crate) key: K,
     /// The cell's name.
-    pub label: String,
+    pub(in crate) label: String,
     /// Words the search also matches ("arrow", "direction").
     #[prop]
-    pub keywords: Vec<String>,
+    pub(in crate) keywords: Vec<String>,
     /// The cell's icon; a cell without one shows the placeholder.
     #[prop(into)]
-    pub icon: Option<IconSpec<'static>>,
+    pub(in crate) icon: Option<IconSpec<'static>>,
 }
 
 impl<K> IconPickerItem<K> {
     /// A cell that picks `key`, named `label`, found by no other words.
-    pub fn new(key: K, label: impl Into<String>) -> Self {
+    pub(in crate) fn new(key: K, label: impl Into<String>) -> Self {
         Self { key, label: label.into(), keywords: Vec::new(), icon: None }
     }
 }
@@ -35,16 +35,16 @@ impl<K> IconPickerItem<K> {
 /// A titled group of cells; with a search typed the groups with no match are hidden.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct IconPickerGroup<K> {
+pub(in crate) struct IconPickerGroup<K> {
     /// The group's title.
-    pub name: String,
+    pub(in crate) name: String,
     /// The group's cells, in display order.
-    pub items: Vec<IconPickerItem<K>>,
+    pub(in crate) items: Vec<IconPickerItem<K>>,
 }
 
 impl<K> IconPickerGroup<K> {
     /// A group titled `name` holding `items`.
-    pub fn new(name: impl Into<String>, items: Vec<IconPickerItem<K>>) -> Self {
+    pub(in crate) fn new(name: impl Into<String>, items: Vec<IconPickerItem<K>>) -> Self {
         Self { name: name.into(), items }
     }
 }
@@ -74,7 +74,7 @@ pub struct IconPicker<'a, K: Clone + Eq + Hash + Send + Sync + 'static> {
 /// How an [`IconPicker`] shows its groups.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum IconPickerGroups {
+pub(in crate) enum IconPickerGroups {
     /// Each group's name is a heading over its cells.
     #[default]
     Headings,

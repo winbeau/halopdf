@@ -21,7 +21,7 @@ const STORE_SALT: &str = "canvas_controls.stroke_trail";
 /// A coverage raster over a document rect: one byte per texel, `scale` document units wide, stamped by the tool as the
 /// stroke grows and uploaded by [`StrokeTrail`] by its changed rows.
 #[derive(Debug)]
-pub struct CoverageMask {
+pub(in crate) struct CoverageMask {
     /// The document rect the mask covers, normalised and finite.
     bounds: Rect,
     scale: f64,
@@ -40,7 +40,7 @@ pub struct CoverageMask {
 impl CoverageMask {
     /// A mask over `bounds` with no side longer than `max_side` texels. Its texture's key comes from `serials`, which
     /// the masks of one owner share.
-    pub fn new(serials: &mut Serials, bounds: Rect, max_side: u32) -> Self {
+    pub(in crate) fn new(serials: &mut Serials, bounds: Rect, max_side: u32) -> Self {
         let bounds = bounds.abs();
         let finite = [bounds.x0, bounds.y0, bounds.x1, bounds.y1].iter().all(|v| v.is_finite());
         let bounds = if finite { bounds } else { Rect::ZERO };
@@ -78,7 +78,7 @@ impl CoverageMask {
 /// What the trail shows its footprint as.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum TrailTone {
+pub(in crate) enum TrailTone {
     /// The marquee's colour.
     #[default]
     Light,
@@ -92,7 +92,7 @@ pub enum TrailTone {
 /// carries the tone.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct StrokeTrailStyle {
+pub(in crate) struct StrokeTrailStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The colour of a [`TrailTone::Light`] footprint.
@@ -107,7 +107,7 @@ pub struct StrokeTrailStyle {
 /// document rect. Display only.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(canvas_control, content_painter)]
-pub struct StrokeTrail<'a> {
+pub(in crate) struct StrokeTrail<'a> {
     #[common]
     common: Common,
     mask: &'a mut CoverageMask,

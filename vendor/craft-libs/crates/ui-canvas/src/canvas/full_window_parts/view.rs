@@ -22,7 +22,7 @@ const FIT_MAX: f64 = 4.0;
 ///   by the user ends the fit; [`ViewCommands::FitOnScreen`] returns to it.
 /// - Zooms stay inside `ZoomLadder`'s range for the image's size.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FullWindowView {
+pub(in crate) struct FullWindowView {
     fit: bool,
     view: CanvasView,
     size: Size,
@@ -37,7 +37,7 @@ impl Default for FullWindowView {
 
 impl FullWindowView {
     /// A fitted view of an image not yet shown.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         Self { fit: true, view: CanvasView::new(Rect::ZERO, Point::ZERO, 1.0), size: Size::ZERO, pixels_per_point: 1.0 }
     }
 
@@ -52,14 +52,14 @@ impl FullWindowView {
     }
 
     /// The device zoom on screen, 1 = 100 %.
-    pub fn device_zoom(&self) -> f64 {
+    pub(in crate) fn device_zoom(&self) -> f64 {
         zoom::device(&self.view, self.pixels_per_point)
     }
 
     /// The view on `rect` for an image of `size` pixels at `pixels_per_point`: fitted while [`is_fit`](Self::is_fit),
     /// else the zoom and centre kept. Records `size` and, while fitted, the zoom it fitted to.
     #[must_use]
-    pub fn settled(mut self, rect: Rect, size: PixelSize, pixels_per_point: f32) -> Self {
+    pub(in crate) fn settled(mut self, rect: Rect, size: PixelSize, pixels_per_point: f32) -> Self {
         self.size = Size::new(f64::from(size.width), f64::from(size.height));
         self.pixels_per_point = pixels_per_point;
         self.view.rect = rect;

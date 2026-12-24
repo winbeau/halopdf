@@ -20,7 +20,7 @@ use egui::Ui;
 /// The style of a full-window dialog: the surface comes from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct FullWindowDialogStyle {
+pub(in crate) struct FullWindowDialogStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -49,7 +49,7 @@ type SettleFn<'a> = Box<dyn FnMut(&mut BodyCx<'_>, &mut [FooterButton]) + 'a>;
 ///   says otherwise.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub struct FullWindowDialog<'a> {
+pub(in crate) struct FullWindowDialog<'a> {
     #[common]
     common: Common,
     #[container(surface, live, end, position, collection_body)]
@@ -87,7 +87,7 @@ impl<'a> FullWindowDialog<'a> {
     /// Shows the dialog in its own OS window described by `spec`, resizable, opening at the saved placement; where
     /// viewports are unavailable it fills the main window. The dialog's focus policy moves into the fallback overlay.
     #[must_use]
-    pub fn own_window(mut self, spec: WindowSpec) -> Self {
+    pub(in crate) fn own_window(mut self, spec: WindowSpec) -> Self {
         // A viewport mount takes its scope from the fallback overlay and holds `props.focus` at none.
         let focus = std::mem::replace(self.focus_mut(), FocusPolicy::NONE);
         self.props.mount = Mount::viewport_with(Overlay::full_window(focus), spec);
@@ -96,7 +96,7 @@ impl<'a> FullWindowDialog<'a> {
 
     /// Who gets Enter: the dialog's submit, or the body.
     #[must_use]
-    pub fn enter(mut self, rule: EnterRule) -> Self {
+    pub(in crate) fn enter(mut self, rule: EnterRule) -> Self {
         let focus = self.focus_mut();
         *focus = FocusPolicy { enter: rule, ..*focus };
         self

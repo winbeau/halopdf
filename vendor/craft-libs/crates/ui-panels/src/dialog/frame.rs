@@ -311,7 +311,7 @@ impl<'a> DialogFrame<'a> {
 
     /// The larger frame margin.
     #[must_use]
-    pub fn roomy(mut self, on: bool) -> Self {
+    pub(in crate) fn roomy(mut self, on: bool) -> Self {
         self.props = self.props.pad(if on { Pad::Roomy } else { Pad::Regular });
         self
     }

@@ -25,7 +25,7 @@ impl ToggleColumn {
     }
 
     /// An exclusive toggle column: one cell is on at a time, and a drag does not sweep.
-    pub const fn exclusive() -> Self {
+    pub(in crate) const fn exclusive() -> Self {
         ToggleColumn { sweepable: false, exclusive: true, key: None }
     }
 

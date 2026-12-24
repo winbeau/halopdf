@@ -16,7 +16,7 @@ use std::hash::Hash;
 /// open, through [`WindowMenuRowsOutput::flyout`], which the app writes to the binding it gives `DockArea::flyout`.
 #[derive(crate::contract::Pattern)]
 #[pattern(probe(WindowMenuRows<'static, u32>))]
-pub struct WindowMenuRows<'a, P> {
+pub(in crate) struct WindowMenuRows<'a, P> {
     layout: &'a Layout<P>,
     specs: &'a dyn SpecSource<P>,
     order: &'a [P],

@@ -145,7 +145,7 @@ impl<K> PresetRow<K> {
     }
 
     /// A group or folder at `depth`.
-    pub fn group(key: K, label: impl Into<String>, depth: usize) -> Self {
+    pub(in crate) fn group(key: K, label: impl Into<String>, depth: usize) -> Self {
         Self::new(key, label, depth, PresetKind::Group)
     }
 

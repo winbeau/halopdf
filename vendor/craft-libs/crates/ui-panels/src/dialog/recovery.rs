@@ -44,7 +44,7 @@ impl RecoveredDocument {
 
     /// Disables Recover for `reason`.
     #[must_use]
-    pub fn blocked(mut self, reason: impl Into<String>) -> Self {
+    pub(in crate) fn blocked(mut self, reason: impl Into<String>) -> Self {
         self.blocked = Some(reason.into());
         self
     }

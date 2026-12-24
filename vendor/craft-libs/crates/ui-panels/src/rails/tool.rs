@@ -29,9 +29,17 @@ pub(crate) mod stories;
 pub(crate) mod trials;
 
 use data::row_groups;
-pub use data::{LastUsed, RailTool, SlotId, ToolSlot, remembered, shown_tool, visible_slots};
+pub use data::LastUsed; /*G32*/
+pub use data::RailTool; /*G32*/
+pub use data::SlotId; /*G32*/
+pub use data::ToolSlot; /*G32*/
+pub use data::remembered; /*G32*/
+pub use data::shown_tool; /*G32*/
+pub use data::visible_slots; /*G32*/
 pub(crate) use drag::SlotDrop;
-pub use drag::{DropAt, ToolDrag, ToolDropped};
+pub use drag::DropAt; /*G33*/
+pub use drag::ToolDrag; /*G33*/
+pub use drag::ToolDropped; /*G33*/
 
 /// What the footer closure of [`ToolRail::show_rail`] is told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

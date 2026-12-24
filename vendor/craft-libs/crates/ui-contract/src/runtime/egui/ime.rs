@@ -66,7 +66,7 @@ fn raw_of(event: &Event) -> Option<Option<Raw>> {
 }
 
 /// What the engine writes into `PlatformOutput.ime`.
-pub(crate) struct Output {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) struct Output {
     pub owner: egui::Id,
     pub field: Rect,
     pub caret: Rect,

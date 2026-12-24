@@ -123,7 +123,7 @@ impl Marks {
         self.values = values.iter().copied().filter(|value| value.is_finite()).collect();
     }
 
-    pub fn set_labelled<L: Into<Label>>(&mut self, marks: impl IntoIterator<Item = (f64, L)>) {
+    pub(in crate) fn set_labelled<L: Into<Label>>(&mut self, marks: impl IntoIterator<Item = (f64, L)>) {
         self.labels = marks.into_iter().map(|(value, label)| (value, label.into())).filter(|(value, _)| value.is_finite()).collect();
         self.values = self.labels.iter().map(|(value, _)| *value).collect();
     }

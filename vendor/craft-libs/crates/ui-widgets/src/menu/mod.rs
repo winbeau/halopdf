@@ -13,17 +13,24 @@ pub mod search;
 pub(crate) mod stories;
 mod words;
 
-pub use bar::{MenuBar, MenuHelp, MenuTitle};
-pub use edit::EditMenu;
+pub use bar::MenuBar; /*G28*/
+pub use bar::MenuHelp; /*G28*/
+pub use bar::MenuTitle; /*G28*/
+pub(in crate) use edit::EditMenu;
 pub(crate) use edit::text_menu;
-pub use icon_row::{MenuIcon, MenuIconRow};
-pub use item::{MenuItem, MenuItemOutput};
-pub use panel::{GroupItem, PanelMenu, PanelRow};
+pub use icon_row::MenuIcon; /*G29*/
+pub use icon_row::MenuIconRow; /*G29*/
+pub use item::MenuItem; /*G30*/
+pub use item::MenuItemOutput; /*G30*/
+pub use panel::GroupItem; /*G31*/
+pub use panel::PanelMenu; /*G31*/
+pub use panel::PanelRow; /*G31*/
 #[doc(hidden)]
 pub use popup::entry_rows;
 #[doc(hidden)]
 pub use popup::layer;
 pub(crate) use popup::pick_values_from;
-pub use popup::{Menu, MenuStep};
+pub use popup::Menu; /*G32*/
+pub use popup::MenuStep; /*G32*/
 pub use search::HelpEntry;
 pub use words::MenuWords;

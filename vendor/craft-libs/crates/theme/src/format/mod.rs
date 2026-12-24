@@ -23,9 +23,10 @@ pub use parse::parse;
 pub fn parse_app_sizes(bytes: &[u8]) -> Result<crate::AppSizes, FormatErrors> {
     app_sizes::parse(bytes)
 }
-pub use app_sizes::write_app_sizes;
-pub use sizes::{parse_sizes, write_sizes};
-pub use write::write;
+pub(in crate) use app_sizes::write_app_sizes;
+pub use sizes::parse_sizes; /*G0*/
+pub(in crate) use sizes::write_sizes; /*G0*/
+pub(in crate) use write::write;
 
 /// The `schema` value of a theme file.
 pub const SCHEMA: &str = "craft-design-theme";

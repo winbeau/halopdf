@@ -117,7 +117,7 @@ impl CanvasSpace {
     /// Whether pointers over the canvas show their precise cursor (a crosshair) in this pass: Preferences > Cursors >
     /// Other Cursors is Precise ([`Canvas::precise_cursors`](super::Canvas::precise_cursors)), toggled by Caps Lock.
     /// The one source for the canvas's tool (`ToolContext::precise`) and its controls.
-    pub fn precise(&self) -> bool {
+    pub(in crate) fn precise(&self) -> bool {
         self.precise
     }
 
@@ -268,7 +268,7 @@ impl CanvasSpace {
     }
 
     /// Device pixels per document unit (1 is 100 %) of the view at this scale.
-    pub fn zoom_device(&self) -> f64 {
+    pub(in crate) fn zoom_device(&self) -> f64 {
         zoom::device(&self.view, self.pixels_per_point)
     }
 }
@@ -427,7 +427,7 @@ pub(super) fn publish_ruler_guide(values: &mut AppValues, guide: Option<super::G
 /// The guide a drag out of the rulers of the innermost `Canvas` around the component is placing in this pass, as the
 /// rulers report it ([`RulersOutput::guide`](super::RulersOutput::guide)); `Guides` shows and commits it. `None`
 /// outside a canvas, when the canvas shows no rulers, and while no drag runs.
-pub fn ruler_guide(env: &EnvView<'_>) -> Option<super::GuideDrag> {
+pub(in crate) fn ruler_guide(env: &EnvView<'_>) -> Option<super::GuideDrag> {
     env.get::<InRulerGuide>().0
 }
 

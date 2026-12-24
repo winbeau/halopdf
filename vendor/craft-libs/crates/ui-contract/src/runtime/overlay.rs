@@ -749,7 +749,7 @@ pub fn end_stack_dialog(ctx: &Context, dialog: Id) {
 /// from inside it, so it goes in front of them, and every layer then stacks above the layer it was opened from. A
 /// layer shown again in a discarded pass replaces its entry. A replay of the run that showed the layer records the
 /// entry again, its stack place and dialog filled, and the records open around it note the layer as one they show.
-pub(crate) fn record(ctx: &Context, mut entry: OpenEntry) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record(ctx: &Context, mut entry: OpenEntry) {
     with_pass(ctx, |pass| {
         entry.place = entry.place.or(pass.place);
         entry.dialog = entry.dialog.or(pass.dialog);

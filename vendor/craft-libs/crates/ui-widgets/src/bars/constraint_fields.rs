@@ -41,14 +41,14 @@ pub struct ConstraintFields<'a> {
 
 impl<'a> ConstraintFields<'a> {
     /// The cells over the host's `constraint`.
-    pub fn new(constraint: Bind<'a, Constraint>) -> Self {
+    pub(in crate) fn new(constraint: Bind<'a, Constraint>) -> Self {
         ConstraintFields { constraint, size_units: None, enabled: true }
     }
 
     /// Shows Fixed Size in `unit`, with `units` in the units menu (the host's ruler units), converting through the
     /// document's resolution `pixels_per_inch` and, for a percentage, its width and height `document`. Without it
     /// Fixed Size is in pixels with no menu.
-    pub fn size_units(mut self, unit: UnitKind, units: &'a [Entry<UnitKind>], pixels_per_inch: f64, document: PixelSize) -> Self {
+    pub(in crate) fn size_units(mut self, unit: UnitKind, units: &'a [Entry<UnitKind>], pixels_per_inch: f64, document: PixelSize) -> Self {
         self.size_units = Some(SizeUnits { unit, units, pixels_per_inch, document });
         self
     }

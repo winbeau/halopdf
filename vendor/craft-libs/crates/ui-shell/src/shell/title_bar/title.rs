@@ -31,7 +31,7 @@ impl Title {
     }
 
     /// A title for a document with unsaved changes.
-    pub fn unsaved(text: impl Into<String>) -> Self {
+    pub(in crate) fn unsaved(text: impl Into<String>) -> Self {
         Title { text: text.into(), unsaved: true, action: None }
     }
 

@@ -29,7 +29,7 @@ pub mod slots {
     /// The title bar: the menu bar and window controls.
     pub const TITLE: SlotKey = "title";
     /// The options bar, below the title.
-    pub const OPTIONS: SlotKey = "options";
+    pub(in crate) const OPTIONS: SlotKey = "options";
     /// The status bar, the lowest bottom bar.
     pub const STATUS: SlotKey = "status";
 }
@@ -46,7 +46,7 @@ pub mod slots {
 /// shell the panel shows everything.
 #[must_use = "show the panel with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub struct CanvasPanel<'a> {
+pub(in crate) struct CanvasPanel<'a> {
     /// The document tab strip.
     #[prop(func = "FnMut(&mut Ui, &mut BodyCx<'_>)")]
     tabs: Option<RegionBody<'a>>,
@@ -57,7 +57,7 @@ pub struct CanvasPanel<'a> {
 
 impl<'a> CanvasPanel<'a> {
     /// A panel with no tab strip.
-    pub fn new() -> Self {
+    pub(in crate) fn new() -> Self {
         CanvasPanel { tabs: None, opening: false }
     }
 }

@@ -4,7 +4,7 @@ use craft_host::target::{Backend, WindowChrome};
 use egui::{Context, Pos2, Rect, Ui, UserAttentionType, Vec2, ViewportBuilder, ViewportCommand, ViewportId, ViewportInfo, WindowLevel};
 
 /// Whether the integration opens OS viewports: false where egui embeds them in the root (web, tests).
-pub(crate) fn available(ctx: &Context) -> bool {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn available(ctx: &Context) -> bool {
     !ctx.embed_viewports()
 }
 

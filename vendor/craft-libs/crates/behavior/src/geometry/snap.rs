@@ -67,7 +67,7 @@ impl SnapKinds {
     }
 
     /// This set without `kind`.
-    pub fn without(self, kind: SnapKind) -> Self {
+    pub(in crate) fn without(self, kind: SnapKind) -> Self {
         SnapKinds(self.0 & !Self::bit(kind))
     }
 
@@ -237,7 +237,7 @@ impl SnapTargets {
     /// align their tops); without this, a spanned target catches only what overlaps its span (a layer's edge on its
     /// page).
     #[must_use]
-    pub fn reach_past_spans(mut self) -> Self {
+    pub(in crate) fn reach_past_spans(mut self) -> Self {
         self.past_spans = true;
         self
     }
@@ -250,7 +250,7 @@ impl SnapTargets {
     /// Add a rectangle's four edges as `edge` targets and its two centre lines as `center`
     /// targets, each spanning the rectangle: how the app adds each layer (`LayerEdge`, `LayerCenter`) and the
     /// selection (`Selection` for both) to the targets [`with_document`](Self::with_document) built.
-    pub fn add_rect(&mut self, rect: Rect, edge: SnapKind, center: SnapKind) {
+    pub(in crate) fn add_rect(&mut self, rect: Rect, edge: SnapKind, center: SnapKind) {
         let r = rect.abs();
         let (xs, ys) = ((r.y0, r.y1), (r.x0, r.x1));
         for (along, position, kind, span) in [
@@ -303,7 +303,7 @@ impl SnapTargets {
     }
 
     /// `point` snapped on each axis independently, with the lines to draw.
-    pub fn snap_point(&self, point: Point, tolerance: f64) -> (Point, Vec<SnapLine>) {
+    pub(in crate) fn snap_point(&self, point: Point, tolerance: f64) -> (Point, Vec<SnapLine>) {
         self.snap_point_of(point, tolerance, SnapKinds::ALL)
     }
 
@@ -327,7 +327,7 @@ impl SnapTargets {
 
     /// The offset that moves `rect` so its nearest edge or centre meets a target on each axis,
     /// with the lines to draw. Edges win over centres at equal distance.
-    pub fn snap_rect(&self, rect: Rect, tolerance: f64) -> (Vec2, Vec<SnapLine>) {
+    pub(in crate) fn snap_rect(&self, rect: Rect, tolerance: f64) -> (Vec2, Vec<SnapLine>) {
         self.snap_rect_of(rect, tolerance, SnapKinds::ALL)
     }
 

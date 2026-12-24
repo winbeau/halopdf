@@ -50,7 +50,7 @@ impl AboutImage {
 
     /// The SVG that replaces the picture when the theme mode is dark.
     #[must_use]
-    pub fn dark(mut self, svg: &'static [u8]) -> Self {
+    pub(in crate) fn dark(mut self, svg: &'static [u8]) -> Self {
         self.dark = Some(svg);
         self
     }
@@ -113,14 +113,14 @@ impl AboutInfo {
 
     /// The suite's logo on a centred "Part of" line above the built-with line.
     #[must_use]
-    pub fn part_of(mut self, logo: AboutImage) -> Self {
+    pub(in crate) fn part_of(mut self, logo: AboutImage) -> Self {
         self.part_of = Some(logo);
         self
     }
 
     /// The prominent button under the blurb.
     #[must_use]
-    pub fn community(mut self, link: AboutLink) -> Self {
+    pub(in crate) fn community(mut self, link: AboutLink) -> Self {
         self.community = Some(link);
         self
     }

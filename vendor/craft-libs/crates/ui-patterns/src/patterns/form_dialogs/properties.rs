@@ -44,7 +44,7 @@ impl PropertyRow {
     }
 
     /// A heading.
-    pub fn heading(label: impl Into<Label>) -> Self {
+    pub(in crate) fn heading(label: impl Into<Label>) -> Self {
         PropertyRow::Heading(label.into())
     }
 }

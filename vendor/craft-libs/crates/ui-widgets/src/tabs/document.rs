@@ -23,23 +23,23 @@ use std::hash::Hash;
 #[non_exhaustive]
 pub struct DocumentTab<D> {
     /// Identifies the document in events.
-    pub id: D,
+    pub(in crate) id: D,
     /// The tab's text.
-    pub label: Label,
+    pub(in crate) label: Label,
     /// Unsaved changes: the tab shows the modified mark.
-    pub modified: bool,
+    pub(in crate) modified: bool,
     /// The tab shows a close button.
-    pub closable: bool,
+    pub(in crate) closable: bool,
     /// How far the document has opened, between 0 and 1; `None` for a document that is open.
-    pub progress: Option<f32>,
+    pub(in crate) progress: Option<f32>,
     /// A second line of text the tab shows, such as the opening step.
-    pub detail: Option<Label>,
+    pub(in crate) detail: Option<Label>,
     /// The accessible name of the close button, for a tab whose close cancels the opening.
-    pub close_label: Option<Label>,
+    pub(in crate) close_label: Option<Label>,
     /// Hover text; `DocumentTabs::show` passes it as the tab's tooltip. A tab whose label is cut shows the full label, then this text on the next line.
-    pub tooltip: Option<Label>,
+    pub(in crate) tooltip: Option<Label>,
     /// The tab can be dragged and key-moved, and other tabs can be dropped past it (default true).
-    pub movable: bool,
+    pub(in crate) movable: bool,
 }
 
 impl<D> DocumentTab<D> {
@@ -74,21 +74,21 @@ impl<D> DocumentTab<D> {
 
     /// How far the document has opened; a tab with progress is a document still opening, and its close cancels.
     #[must_use]
-    pub fn progress(mut self, fraction: Option<f32>) -> Self {
+    pub(in crate) fn progress(mut self, fraction: Option<f32>) -> Self {
         self.progress = fraction;
         self
     }
 
     /// A second line of text the tab shows.
     #[must_use]
-    pub fn detail(mut self, text: impl Into<Label>) -> Self {
+    pub(in crate) fn detail(mut self, text: impl Into<Label>) -> Self {
         self.detail = Some(text.into());
         self
     }
 
     /// The accessible name of the close button.
     #[must_use]
-    pub fn close_label(mut self, label: impl Into<Label>) -> Self {
+    pub(in crate) fn close_label(mut self, label: impl Into<Label>) -> Self {
         self.close_label = Some(label.into());
         self
     }
@@ -179,9 +179,9 @@ pub enum DocumentTabsEvent<D> {
 #[derive(Debug)]
 #[non_exhaustive]
 #[must_use = "the host applies the group's events"]
-pub struct DocumentTabsOutput<D> {
+pub(in crate) struct DocumentTabsOutput<D> {
     /// The strip's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// What happened, in order.
     pub events: Vec<DocumentTabsEvent<D>>,
     /// The tab under the pointer this pass, also while another component holds the press: the Move tool's transfer reads it.
@@ -236,19 +236,19 @@ impl<'a, D: Clone + Eq + Hash + Send + Sync + std::fmt::Debug + 'static> Documen
     }
 
     /// A tab released over no strip is reported as `TornOff`.
-    pub fn tear_off(mut self, on: bool) -> Self {
+    pub(in crate) fn tear_off(mut self, on: bool) -> Self {
         self.tear_off = on;
         self
     }
 
     /// Every tab takes the strip's taller form.
-    pub fn large(mut self, on: bool) -> Self {
+    pub(in crate) fn large(mut self, on: bool) -> Self {
         self.large = on;
         self
     }
 
     /// The strip takes files dragged from the operating system and reports them as `FilesDropped`.
-    pub fn takes_files(mut self, on: bool) -> Self {
+    pub(in crate) fn takes_files(mut self, on: bool) -> Self {
         self.takes_files = on;
         self
     }

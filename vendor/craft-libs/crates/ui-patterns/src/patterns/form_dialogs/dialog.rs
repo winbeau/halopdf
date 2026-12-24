@@ -1529,7 +1529,7 @@ impl HostedParamDialog {
 
     /// Whether the dialog previews and its Preview check box is on: the host renders the preview while it is. The box
     /// starts on, so this holds from construction.
-    pub fn is_previewing(&self) -> bool {
+    pub(in crate) fn is_previewing(&self) -> bool {
         self.previews && self.preview_on
     }
 
@@ -1580,13 +1580,13 @@ impl HostedParamDialog {
     }
 
     /// The folder listing a files row asked for, once.
-    pub fn take_listing(&mut self) -> Option<ListingRequest> {
+    pub(in crate) fn take_listing(&mut self) -> Option<ListingRequest> {
         self.requests.take_listing()
     }
 
     /// The range alert of a value typed past a row's range and clamped, worded and titled
     /// ([`ParamDialog::alert_title`]), once: the host opens it.
-    pub fn take_range_alert(&mut self) -> Option<Alert<'static>> {
+    pub(in crate) fn take_range_alert(&mut self) -> Option<Alert<'static>> {
         let (title, alert, env) = self.range_alert.take()?;
         Some(Alert::range(title, &alert, &env))
     }
@@ -1610,7 +1610,7 @@ impl HostedParamDialog {
     }
 
     /// The host cancelled its picker, file dialog or dropper: the requests not taken yet are dropped.
-    pub fn cancel_requests(&mut self) {
+    pub(in crate) fn cancel_requests(&mut self) {
         self.requests.cancel();
     }
 }

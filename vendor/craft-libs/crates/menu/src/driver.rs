@@ -99,14 +99,14 @@ impl Gate {
 }
 
 /// An app's [`NativeMenu::on_command`] hook: `true` when it ran the command.
-pub type CommandHook = Box<dyn Fn(&CommandRef) -> bool + Send + Sync>;
+pub(in crate) type CommandHook = Box<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
 /// What a backend's menu event handler needs from the driver when an item is chosen: the
 /// current [`Gate`] and the app's [`NativeMenu::on_command`] hook. The platform calls the handler
 /// between frames, from the event that chose the item, so this is shared with the driver rather
 /// than borrowed from it. [`NativeMenu::new`] hands it to the backend ([`Backend::attach`]).
 #[derive(Clone, Default)]
-pub struct Dispatch(Arc<Mutex<Shared>>);
+#[allow(dead_code, unused_imports)]/*K*/ pub struct Dispatch(Arc<Mutex<Shared>>);
 
 type SharedHook = Arc<dyn Fn(&CommandRef) -> bool + Send + Sync>;
 
@@ -230,7 +230,7 @@ impl NativeMenu {
     }
 
     /// Choose how ⌘C, ⌘X and ⌘V reach the app; see [`ClipboardKeys`].
-    pub fn clipboard_keys(mut self, keys: ClipboardKeys) -> NativeMenu {
+    pub(in crate) fn clipboard_keys(mut self, keys: ClipboardKeys) -> NativeMenu {
         self.clipboard = keys;
         self
     }
@@ -264,7 +264,7 @@ impl NativeMenu {
     /// The hook returns `true` when it ran the command: [`NativeMenu::take_clicks`] then leaves
     /// it out. A command it returned `false` for comes back from `take_clicks`, after the gate as
     /// it is then.
-    pub fn on_command(&mut self, hook: CommandHook) {
+    pub(in crate) fn on_command(&mut self, hook: CommandHook) {
         self.dispatch.lock().hook = Some(Arc::from(hook));
     }
 

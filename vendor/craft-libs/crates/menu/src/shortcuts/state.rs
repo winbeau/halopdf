@@ -315,7 +315,7 @@ impl DialogState {
     }
 
     /// Selects a command and scrolls to it, as when the dialog opens from "Edit Shortcut…".
-    pub fn select(&mut self, command: &CommandRef) {
+    pub(in crate) fn select(&mut self, command: &CommandRef) {
         self.selected = Some(command.clone());
         self.reveal = true;
         self.context = None;
@@ -325,7 +325,7 @@ impl DialogState {
     /// Shows `text`, already translated, as a warning under the table until the user dismisses it
     /// or the next action's message replaces it: for the app's own errors while the dialog is
     /// open, such as an import file it could not read.
-    pub fn show_error(&mut self, text: impl Into<String>) {
+    pub(in crate) fn show_error(&mut self, text: impl Into<String>) {
         self.message = Some(Message { text: text.into(), refused: true, goto: None, undo: false, chord: None });
     }
 

@@ -103,7 +103,7 @@ impl UnsavedChangesDialog {
 
     /// Shows why the last save failed, in the bad tone under the message.
     #[must_use]
-    pub fn reason(mut self, reason: impl Into<String>) -> Self {
+    pub(in crate) fn reason(mut self, reason: impl Into<String>) -> Self {
         self.reason = Some(reason.into());
         self
     }

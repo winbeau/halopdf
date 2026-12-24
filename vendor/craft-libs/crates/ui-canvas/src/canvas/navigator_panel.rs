@@ -65,7 +65,7 @@ pub struct NavigatorPanel<'a> {
 
 impl<'a> NavigatorPanel<'a> {
     /// A Navigator panel named `label` that edits `view`, over a document of `document` units.
-    pub fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
         NavigatorPanel {
             label: label.into(),
             view,

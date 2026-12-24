@@ -23,8 +23,20 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub use craft_behavior::{Letters, Roving};
-pub use policy::{ActivateKeys, EditSet, EndKey, EnterRule, FocusPolicy, FocusRequest, FocusTarget, Initial, KeepKeys, KeyUse, NudgeMods, TabReach};
+pub use craft_behavior::Letters; /*G87*/
+pub use craft_behavior::Roving; /*G87*/
+pub use policy::ActivateKeys; /*G88*/
+pub use policy::EditSet; /*G88*/
+pub use policy::EndKey; /*G88*/
+pub use policy::EnterRule; /*G88*/
+pub use policy::FocusPolicy; /*G88*/
+pub use policy::FocusRequest; /*G88*/
+pub use policy::FocusTarget; /*G88*/
+pub use policy::Initial; /*G88*/
+pub use policy::KeepKeys; /*G88*/
+pub use policy::KeyUse; /*G88*/
+pub use policy::NudgeMods; /*G88*/
+pub use policy::TabReach; /*G88*/
 
 /// The shape the focus ring takes around a part.
 #[derive(Clone, Debug, PartialEq)]
@@ -176,11 +188,11 @@ pub(crate) struct State {
     pub(super) tab_to_egui: bool,
 }
 
-fn viewport(ctx: &Context) -> ViewportId {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn viewport(ctx: &Context) -> ViewportId {
     crate::runtime::egui::pass::current_viewport(ctx)
 }
 
-pub(crate) fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R {
     PerViewport::<State>::with(ctx, viewport(ctx), f)
 }
 
@@ -721,7 +733,7 @@ pub(crate) fn take_request(ctx: &Context, id: Id, request: FocusRequest) {
 
 /// Whether focus is on the component `id` or on one of its parts (a canvas's editor part), from the focus record of
 /// the stop focus is on. An app asks it of a component it shows, such as whether its document canvas has focus.
-pub fn has(ctx: &Context, id: Id) -> bool {
+pub(in crate) fn has(ctx: &Context, id: Id) -> bool {
     focused_rec(ctx).is_some_and(|rec| rec.stop.id == id)
 }
 
@@ -915,7 +927,7 @@ pub(crate) fn set_visible(ctx: &Context, viewport: ViewportId, visible: bool) {
 }
 
 /// What the input hook may read: the viewport's focus record from its last end hook.
-pub(crate) fn record(ctx: &Context, viewport: ViewportId) -> FocusedRecord {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record(ctx: &Context, viewport: ViewportId) -> FocusedRecord {
     with_viewport(ctx, viewport, |state| state.record.clone())
 }
 

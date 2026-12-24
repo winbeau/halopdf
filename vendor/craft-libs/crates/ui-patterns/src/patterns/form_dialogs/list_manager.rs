@@ -66,7 +66,7 @@ impl ListManagerEntry {
 
     /// Sets the detail after the name.
     #[must_use]
-    pub fn detail(mut self, detail: impl Into<Label>) -> Self {
+    pub(in crate) fn detail(mut self, detail: impl Into<Label>) -> Self {
         self.detail = Some(detail.into());
         self
     }
@@ -153,7 +153,7 @@ impl ListManagerAction {
 
     /// Tells `reason` while the button is disabled.
     #[must_use]
-    pub fn reason(mut self, reason: impl Into<Label>) -> Self {
+    pub(in crate) fn reason(mut self, reason: impl Into<Label>) -> Self {
         self.reason = Some(reason.into());
         self
     }

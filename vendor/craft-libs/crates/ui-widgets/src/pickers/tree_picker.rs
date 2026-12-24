@@ -31,7 +31,7 @@ const FACE: PartKey = PartKey::new("face");
 /// One item of the tree, in tree order: each folder is followed by what it holds. The entry carries the key, the name,
 /// the icon and whether it can be picked.
 #[derive(Clone, Debug)]
-pub struct TreeEntry<K> {
+pub(in crate) struct TreeEntry<K> {
     key: K,
     label: Label,
     icon: Option<IconSpec<'static>>,
@@ -43,18 +43,18 @@ pub struct TreeEntry<K> {
 
 impl<K> TreeEntry<K> {
     /// An item at the top, named `name`, that can be picked.
-    pub fn new(key: K, name: impl Into<Label>) -> Self {
+    pub(in crate) fn new(key: K, name: impl Into<Label>) -> Self {
         TreeEntry { key, label: name.into(), icon: None, enabled: true, parent: None, folder: false, blocked: None }
     }
 
     /// A folder at the top, named `name`: it is for browsing, not picking.
-    pub fn folder(key: K, name: impl Into<Label>) -> Self {
+    pub(in crate) fn folder(key: K, name: impl Into<Label>) -> Self {
         TreeEntry { folder: true, ..TreeEntry::new(key, name) }
     }
 
     /// The entry sits in the folder `parent`.
     #[must_use]
-    pub fn within(mut self, parent: K) -> Self {
+    pub(in crate) fn within(mut self, parent: K) -> Self {
         self.parent = Some(parent);
         self
     }
@@ -249,7 +249,7 @@ pub struct TreePicker<'a, K: Value + Eq + Hash + 'static> {
 
 impl<'a, K: Value + Eq + Hash + 'static> TreePicker<'a, K> {
     /// A picker named `label` over `value`, choosing among `entries` in tree order.
-    pub fn new(label: impl Into<Label>, value: Bind<'a, Option<K>>, entries: &'a [TreeEntry<K>]) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, Option<K>>, entries: &'a [TreeEntry<K>]) -> Self {
         TreePicker { common: Common::new(), value, entries, placeholder: None }.label(label)
     }
 

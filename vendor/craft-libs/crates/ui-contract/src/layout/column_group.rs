@@ -109,7 +109,7 @@ fn report(ctx: &Context, group: Id, report: Report) -> Option<f32> {
 #[derive(Default)]
 pub(crate) struct Open(Vec<Frame>);
 
-enum Frame {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ enum Frame {
     /// A group: rows report their widths and read the widest this pass found. `beyond` is, per run of columns a row
     /// sits after (in order from the start edge), the widest the row reaches past them (see [`report_beyond`]).
     /// `early`: per column, the narrowest width a row that shows at its measured width read in a measuring run: a

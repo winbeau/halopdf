@@ -168,7 +168,7 @@ impl AccessTree {
     }
 
     /// The numeric value and range of a node by key.
-    pub fn numeric_of(&self, key: NodeKey) -> Option<Numeric> {
+    pub(in crate) fn numeric_of(&self, key: NodeKey) -> Option<Numeric> {
         let node = self.lookup(NodeId(key.0))?;
         let range = node.min_numeric_value()?..=node.max_numeric_value()?;
         Some(Numeric { value: node.numeric_value(), range, step: node.numeric_value_step(), wraps: false, text: node.value().map(str::to_owned) })
@@ -201,7 +201,7 @@ impl AccessTree {
     }
 
     /// Whether a column header node declares a sort direction: it sorts when activated, sorted now or not.
-    pub fn declares_sort(&self, key: NodeKey) -> bool {
+    pub(in crate) fn declares_sort(&self, key: NodeKey) -> bool {
         self.lookup(NodeId(key.0)).is_some_and(|node| node.sort_direction().is_some())
     }
 
@@ -236,7 +236,7 @@ impl AccessTree {
     }
 
     /// The selection of the text node `id` as the run node and character index of its anchor and focus.
-    pub fn text_selection(&self, id: Id) -> Option<((NodeKey, usize), (NodeKey, usize))> {
+    pub(in crate) fn text_selection(&self, id: Id) -> Option<((NodeKey, usize), (NodeKey, usize))> {
         let selection = self.node(id)?.text_selection()?;
         let end = |position: accesskit::TextPosition| (NodeKey(position.node.0), position.character_index);
         Some((end(selection.anchor), end(selection.focus)))
@@ -302,7 +302,7 @@ impl AccessTree {
     }
 
     /// The node AccessKit reports as focused.
-    pub fn focused_key(&self) -> NodeKey {
+    pub(in crate) fn focused_key(&self) -> NodeKey {
         NodeKey(self.update.focus.0)
     }
 
@@ -314,7 +314,7 @@ impl AccessTree {
     /// Whether the node is, or lies inside, a component whose horizontal axis keeps its left-to-right order
     /// (`Props::ltr_axis`): it or an ancestor declares left-to-right text direction on a node that is not a text run,
     /// which only that declaration does.
-    pub fn in_ltr_axis(&self, key: NodeKey) -> bool {
+    pub(in crate) fn in_ltr_axis(&self, key: NodeKey) -> bool {
         let mut at = Some(key);
         while let Some(node) = at {
             if self
@@ -359,7 +359,7 @@ impl AccessTree {
     }
 
     /// Whether a node by key is hidden from assistive technology.
-    pub fn is_hidden(&self, key: NodeKey) -> bool {
+    pub(in crate) fn is_hidden(&self, key: NodeKey) -> bool {
         self.lookup(NodeId(key.0)).is_some_and(|node| node.is_hidden())
     }
 

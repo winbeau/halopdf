@@ -47,7 +47,7 @@ pub fn sample_picture(key: u64, [width, height]: [u32; 2]) -> ColorImage {
 }
 
 /// Contour `n` across `rect` in the ink of the surface: a power curve for even `n`, a cosine wave for odd.
-pub fn paint_contour(cx: &ContentPainterCx, rect: Rect, n: u32) {
+pub(in crate) fn paint_contour(cx: &ContentPainterCx, rect: Rect, n: u32) {
     let area = rect.shrink(rect.width() * 0.1);
     let power = 0.6 + (n % 5) as f32 * 0.35;
     let points: Vec<Pos2> = (0..=20)

@@ -13,13 +13,13 @@ use std::sync::Arc;
 /// Which drawings an [`InspectOverlay`] shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::contract::MemoProps, crate::contract::PlainData)]
 #[non_exhaustive]
-pub struct InspectLayers {
+pub(in crate) struct InspectLayers {
     /// Each element's box, its padding filled.
-    pub padding: bool,
+    pub(in crate) padding: bool,
     /// The hit areas; those under `size.control.sm` across are flagged.
-    pub hits: bool,
+    pub(in crate) hits: bool,
     /// The focus stops, numbered in Tab order.
-    pub focus: bool,
+    pub(in crate) focus: bool,
 }
 
 impl Default for InspectLayers {
@@ -44,7 +44,7 @@ pub struct InspectOverlayStyle {
     badge: StyleColor,
     badge_text: StyleColor,
     /// Hit areas under this size across are flagged.
-    pub min_target: f32,
+    pub(in crate) min_target: f32,
 }
 
 /// The inspector's drawing over an inspected region, shown at the region's rect with `show_at`. It draws the

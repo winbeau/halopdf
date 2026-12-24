@@ -117,7 +117,7 @@ impl CommandDef {
     /// Marks the command as showing and hiding something (a panel, guides, rulers): kind
     /// [`CommandKind::Toggle`]. Import matching reads a foreign name without a leading `Show`,
     /// `Hide` or `Show/Hide` only for such commands.
-    pub fn toggle(mut self) -> CommandDef {
+    pub(in crate) fn toggle(mut self) -> CommandDef {
         if self.kind == CommandKind::Command {
             self.kind = CommandKind::Toggle;
         }
@@ -126,7 +126,7 @@ impl CommandDef {
 
     /// Opts the command in to the Alt variant ([`CommandDef::has_alt_variant`]): Photoshop opens an
     /// adjustment at its last settings on its key with Alt added.
-    pub fn with_alt_variant(mut self) -> CommandDef {
+    pub(in crate) fn with_alt_variant(mut self) -> CommandDef {
         self.has_alt_variant = true;
         self
     }
@@ -144,7 +144,7 @@ impl CommandDef {
     }
 
     /// Adds a menu path; the first one added is the main path.
-    pub fn with_path(mut self, path: Vec<String>) -> CommandDef {
+    pub(in crate) fn with_path(mut self, path: Vec<String>) -> CommandDef {
         self.paths.push(path);
         self
     }

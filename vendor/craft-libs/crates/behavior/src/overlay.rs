@@ -146,7 +146,7 @@ impl PlaceRequest {
     }
 
     /// Sets the gap.
-    pub const fn gap(mut self, gap: f32) -> Self {
+    pub(in crate) const fn gap(mut self, gap: f32) -> Self {
         self.gap = gap;
         self
     }

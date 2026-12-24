@@ -122,7 +122,7 @@ impl MoveGesture {
     }
 
     /// The direction ⇧ holds the offset to, as the last locked offset; `None` while the move is free.
-    pub fn locked(&self) -> Option<Vec2> {
+    pub(in crate) fn locked(&self) -> Option<Vec2> {
         self.locked
     }
 
@@ -151,7 +151,7 @@ impl MoveGesture {
 /// point stays at the origin; past them the direction is the nearest 45° ray and holds until ⇧ is
 /// released.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct StrokeLock {
+pub(in crate) struct StrokeLock {
     reach: f64,
     origin: Option<Point>,
     direction: Option<Vec2>,
@@ -159,7 +159,7 @@ pub struct StrokeLock {
 
 impl StrokeLock {
     /// No lock yet; `style` gives the screen distance before the direction locks.
-    pub fn new(style: &ConstrainStyle) -> Self {
+    pub(in crate) fn new(style: &ConstrainStyle) -> Self {
         Self { reach: style.stroke_lock, origin: None, direction: None }
     }
 
@@ -168,7 +168,7 @@ impl StrokeLock {
     /// lock is dropped. With it: the lock begins at `last` if none runs; within `reach / zoom` of
     /// the origin the origin comes back; the first point past it fixes the direction (nearest
     /// multiple of 45°, as [`lock_direction`] with [`Directions::Eight`]); every later point is projected on that line.
-    pub fn constrain(&mut self, last: Point, p: Point, shift: bool, zoom: f64) -> Point {
+    pub(in crate) fn constrain(&mut self, last: Point, p: Point, shift: bool, zoom: f64) -> Point {
         if !shift {
             self.reset();
             return p;

@@ -68,7 +68,7 @@ pub struct ThumbRowStyle {
 /// How a thumb's value is kept among the row's other values.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum Order {
+pub(in crate) enum Order {
     /// Anywhere in its range: it passes the other thumbs.
     Free,
     /// At least `gap` above the value of thumb `below` and below that of thumb `above`. A move stops there, or pushes
@@ -87,7 +87,7 @@ pub enum Order {
 /// What a thumb does when a move takes it into a thumb it is ordered with ([`Order::Between`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Neighbours {
+pub(in crate) enum Neighbours {
     /// It stops there.
     #[default]
     Stop,
@@ -98,7 +98,7 @@ pub enum Neighbours {
 /// What a press off the thumbs does: one beyond the reach of every thumb.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum OffThumbs {
+pub(in crate) enum OffThumbs {
     /// The nearest thumb jumps to the pointer, on a tap and on a drag: a levels row.
     #[default]
     Jump,
@@ -111,7 +111,7 @@ pub enum OffThumbs {
 /// The ink of a [`ThumbSpan`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum SpanInk {
+pub(in crate) enum SpanInk {
     /// The theme's faint text colour.
     Faint,
     /// The theme's muted text colour.
@@ -122,30 +122,30 @@ pub enum SpanInk {
 /// full-strength part. In a wrapping row it runs forward from `from` round to `to`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct ThumbSpan {
+pub(in crate) struct ThumbSpan {
     /// The thumb the span starts at.
-    pub from: usize,
+    pub(in crate) from: usize,
     /// The thumb the span ends at.
-    pub to: usize,
+    pub(in crate) to: usize,
     /// Its ink.
-    pub ink: SpanInk,
+    pub(in crate) ink: SpanInk,
 }
 
 /// Where a thumb sits that a function of the row's values places (a levels gamma thumb, between the black and the
 /// white one). Both functions get the row's values as drawn.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub struct Follow {
+pub(in crate) struct Follow {
     /// The row value the thumb sits at, for its own value.
-    pub at: fn(&[f64], f64) -> f64,
+    pub(in crate) at: fn(&[f64], f64) -> f64,
     /// The thumb's own value that puts it at row value `x`, unsnapped.
-    pub value_at: fn(&[f64], f64) -> f64,
+    pub(in crate) value_at: fn(&[f64], f64) -> f64,
 }
 
 /// One thumb of a [`ThumbRow`].
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub struct Thumb {
+pub(in crate) struct Thumb {
     label: Label,
     face: Option<DataColor>,
     scale: Option<Scale>,
@@ -160,11 +160,11 @@ pub struct Thumb {
 
 impl Thumb {
     /// The part key of a row's thumbs: thumb `i` is `Thumb::PART.at(i)`.
-    pub const PART: PartKey = PartKey::new("thumb");
+    pub(in crate) const PART: PartKey = PartKey::new("thumb");
 
     /// A thumb named `label`, free among the others, with the row's range and step. The label is the accessible
     /// name, a whole phrase the app translates; the row's own label comes before it.
-    pub fn new(label: impl Into<Label>) -> Self {
+    pub(in crate) fn new(label: impl Into<Label>) -> Self {
         Thumb {
             label: label.into(),
             face: None,
@@ -189,7 +189,7 @@ impl Thumb {
     /// as one triangle, and a press takes the half on its side of the tip. A row does not combine a split thumb with
     /// wrapping.
     #[must_use]
-    pub fn split(mut self) -> Self {
+    pub(in crate) fn split(mut self) -> Self {
         self.split = true;
         self
     }
@@ -198,17 +198,17 @@ impl Thumb {
 /// The order of a wrapping row's thumbs round the period.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct Anchor {
+pub(in crate) struct Anchor {
     /// The thumb the others are measured from; it is free to turn.
-    pub first: usize,
+    pub(in crate) first: usize,
     /// The most the last thumb may be past the first, in the row's values.
-    pub max_span: f64,
+    pub(in crate) max_span: f64,
 }
 
 /// What a key, the wheel, a screen-reader request or a tap did to a thumb.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum ThumbOp {
+pub(in crate) enum ThumbOp {
     /// A move in the direction of the value: `Forward` and `Up` increase it.
     Move(NavMove, MoveMods),
     /// Sets the value.
@@ -221,16 +221,16 @@ pub enum ThumbOp {
 /// An operation on one thumb of a row.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct RowOp {
+pub(in crate) struct RowOp {
     /// The thumb's index in the row.
-    pub thumb: usize,
+    pub(in crate) thumb: usize,
     /// What happens to it.
-    pub op: ThumbOp,
+    pub(in crate) op: ThumbOp,
 }
 
 impl RowOp {
     /// `op` on thumb `thumb`.
-    pub const fn new(thumb: usize, op: ThumbOp) -> Self {
+    pub(in crate) const fn new(thumb: usize, op: ThumbOp) -> Self {
         RowOp { thumb, op }
     }
 }
@@ -239,7 +239,7 @@ impl RowOp {
 /// and pointer change through these rules.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub struct RowRules<'r, const N: usize> {
+pub(in crate) struct RowRules<'r, const N: usize> {
     thumbs: &'r [Thumb; N],
     scale: Scale,
     /// The period values wrap at.
@@ -712,11 +712,11 @@ struct Held {
 /// The thumb a running drag moves and the modifiers held on it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ThumbHold {
+pub(in crate) struct ThumbHold {
     /// The thumb's index in the row.
-    pub thumb: usize,
+    pub(in crate) thumb: usize,
     /// The modifiers held in this pass.
-    pub mods: Mods,
+    pub(in crate) mods: Mods,
 }
 
 /// What a [`ThumbRow`] reports: the edit, and the thumb being dragged.
@@ -724,14 +724,14 @@ pub struct ThumbHold {
 #[non_exhaustive]
 pub struct ThumbRowOutput<const N: usize> {
     /// The row's edit.
-    pub edit: EditResponse<[Mixed<f64>; N]>,
+    pub(in crate) edit: EditResponse<[Mixed<f64>; N]>,
     /// The drag in progress: its thumb and the modifiers held, so an editor can show what Alt means on a thumb that
     /// asked for [`Thumb::alt_reports`]. `None` when no drag runs.
-    pub held: Option<ThumbHold>,
+    pub(in crate) held: Option<ThumbHold>,
     /// The horizontal span the thumbs' centres travel along: the row's rect inset by half a thumb on each side. A
     /// thumb sits at one end of it at the range minimum and at the other at the maximum (the right end under a
     /// right-to-left flow). An editor places a plot or bar over it so the thumbs line up with what they edit.
-    pub travel: Rangef,
+    pub(in crate) travel: Rangef,
 }
 
 impl<const N: usize> Outcome for ThumbRowOutput<N> {
@@ -821,7 +821,7 @@ fn named(row: &str, thumb: String) -> Name {
 
 impl<'a, const N: usize> ThumbRow<'a, N> {
     /// A row editing `value` over `range`.
-    pub fn new(value: Bind<'a, [Mixed<f64>; N]>, range: RangeInclusive<f64>) -> Self {
+    pub(in crate) fn new(value: Bind<'a, [Mixed<f64>; N]>, range: RangeInclusive<f64>) -> Self {
         ThumbRow {
             common: Common::new(),
             value,
@@ -838,7 +838,7 @@ impl<'a, const N: usize> ThumbRow<'a, N> {
     }
 
     /// What the values of this row may be.
-    pub fn rules(&self) -> RowRules<'_, N> {
+    pub(in crate) fn rules(&self) -> RowRules<'_, N> {
         let scale = Scale::new(&self.range, self.step, SliderScale::Linear);
         let wrap = (self.wrap || self.anchor.is_some()).then_some(scale.span()).filter(|period| *period > 0.0);
         let anchored = self.anchor.filter(|a| wrap.is_some() && a.first < N);

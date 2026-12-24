@@ -6,7 +6,12 @@
 pub(crate) mod stories;
 mod ticks;
 
-pub use ticks::{INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, RulerTick, StepLadder, TickRule};
+pub(in crate) use ticks::INCH_EIGHTHS; /*G25*/
+pub(in crate) use ticks::INCH_SIXTEENTHS; /*G25*/
+pub use ticks::LABEL_STEP_MIN; /*G25*/
+pub use ticks::RulerTick; /*G25*/
+pub(in crate) use ticks::StepLadder; /*G25*/
+pub use ticks::TickRule; /*G25*/
 
 use super::words::CanvasWords;
 use super::{CanvasRulers, CanvasSpace, GuideDrag, RulerText, Snap, context_menu, readout};
@@ -87,7 +92,7 @@ pub struct RulerMargins {
 
 impl RulerMargins {
     /// Margins `horizontal` along x and `vertical` along y. A reversed range is read the right way round.
-    pub fn new(horizontal: impl IntoIterator<Item = Range<f64>>, vertical: impl IntoIterator<Item = Range<f64>>) -> Self {
+    pub(in crate) fn new(horizontal: impl IntoIterator<Item = Range<f64>>, vertical: impl IntoIterator<Item = Range<f64>>) -> Self {
         RulerMargins { horizontal: horizontal.into_iter().collect(), vertical: vertical.into_iter().collect() }
     }
 }
@@ -235,7 +240,7 @@ impl<'a> Rulers<'a> {
     /// The ticks of one ruler over `values` (ruler units from the zero point): the one tick rule of every ruler, so a
     /// text ruler or a page view's ruler shows the same ticks as the canvas's. One labelled step beyond each end is
     /// included. `zoom` is screen points per document unit along the axis. Empty when the units are unusable.
-    pub fn ticks(units: &RulerUnits, rule: TickRule<'_>, zoom: f64, values: std::ops::RangeInclusive<f64>) -> Vec<RulerTick> {
+    pub(in crate) fn ticks(units: &RulerUnits, rule: TickRule<'_>, zoom: f64, values: std::ops::RangeInclusive<f64>) -> Vec<RulerTick> {
         ticks::ticks(units, rule, zoom, values)
     }
 

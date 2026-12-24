@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// The text of every token, one `key = value` line each, in a fixed order.
-pub fn tokens_text(tokens: &Tokens) -> String {
+pub(in crate) fn tokens_text(tokens: &Tokens) -> String {
     let mut out = Lines::default();
 
     let Tokens { color, shape, space, size, stroke, typography, elevation, motion } = tokens;

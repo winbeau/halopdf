@@ -15,7 +15,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// A result that may not have arrived.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub enum Pending<T, E> {
+#[allow(dead_code, unused_imports)]/*K*/ pub enum Pending<T, E> {
     /// Still running.
     Loading {
         /// The job's last report, 0 to 1.
@@ -75,7 +75,7 @@ pub struct Job<T, E> {
 
 impl<T, E> Job<T, E> {
     /// A job at `Priority::VISIBLE`. `run` checks `Cancel::is_cancelled` where it can stop early.
-    pub fn new(run: impl FnOnce(&Progress, &Cancel) -> Result<T, E> + Send + 'static) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(run: impl FnOnce(&Progress, &Cancel) -> Result<T, E> + Send + 'static) -> Self {
         Job { priority: Priority::VISIBLE, run: Box::new(run) }
     }
 }

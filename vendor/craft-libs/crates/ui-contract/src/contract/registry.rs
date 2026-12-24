@@ -232,13 +232,13 @@ impl Probe {
 
     /// Whether the user can change the type's value: a type whose input is `Input::Display` shows its value and
     /// takes none, so it has no invalid state and no typed or dragged edit.
-    pub fn takes_input(&self) -> bool {
+    pub(in crate) fn takes_input(&self) -> bool {
         self.input != Input::Display
     }
 
     /// Whether the component's output carries a value, so the mixed state applies to it, and the invalid state when it
     /// also takes input and is no canvas control.
-    pub fn carries_value(&self) -> bool {
+    pub(in crate) fn carries_value(&self) -> bool {
         (self.value)()
     }
 }
@@ -310,7 +310,7 @@ impl PatternProbe {
     }
 
     /// The type's name, with its type arguments.
-    pub fn type_name(&self) -> &'static str {
+    pub(in crate) fn type_name(&self) -> &'static str {
         (self.name)()
     }
 }
@@ -354,7 +354,7 @@ impl Registration {
     }
 
     /// The probe, for a component registration.
-    pub fn probe(&self) -> Option<&Probe> {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn probe(&self) -> Option<&Probe> {
         match self {
             Registration::Component(probe) => Some(probe),
             Registration::Pattern(_) => None,
@@ -362,7 +362,7 @@ impl Registration {
     }
 
     /// The probe, for a pattern registration.
-    pub fn pattern_probe(&self) -> Option<&PatternProbe> {
+    pub(in crate) fn pattern_probe(&self) -> Option<&PatternProbe> {
         match self {
             Registration::Pattern(probe) => Some(probe),
             Registration::Component(_) => None,
@@ -442,7 +442,7 @@ macro_rules! __register_pattern {
 #[doc(hidden)]
 #[macro_export]
 #[cfg(not(feature = "suite"))]
-macro_rules! __register_pattern {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! __register_pattern {
     ($ty:ty, $purpose:expr $(, $($probe:tt)+)?) => {};
 }
 
@@ -450,7 +450,7 @@ macro_rules! __register_pattern {
 #[doc(hidden)]
 #[macro_export]
 #[cfg(not(feature = "suite"))]
-macro_rules! __register_contract {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! __register_contract {
     (@suite $($item:item)*) => {};
     ($ty:ty, $shape:ident, $overlay:expr, [$(($case:expr, $reason:expr)),*], [$($sample:path)?], $purpose:expr) => {};
 }

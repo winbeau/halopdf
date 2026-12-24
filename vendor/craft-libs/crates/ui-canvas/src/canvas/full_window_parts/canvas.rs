@@ -12,7 +12,7 @@ use egui::{Color32, Rect, Ui};
 /// mask. The source covers the image's pixels as the image's own source does (one texel per pixel at factor 1); an
 /// app that keeps the overlay at a reduced resolution answers `read` from its reduced copy. The overlay is drawn
 /// through a `RasterDisplay` of its own over the same view, so it lines up with the image at every zoom.
-pub struct RasterOverlay<'a> {
+pub(in crate) struct RasterOverlay<'a> {
     source: &'a dyn RasterSource,
     tint: Option<Color32>,
     mapping: Option<(Homography, u32, Option<Rect64>)>,
@@ -40,7 +40,7 @@ type ControlsFn<'a> = Box<dyn FnMut(&mut Ui, Rect) + 'a>;
 ///   the tool's. The image, overlays and tool geometry never mirror in a right-to-left interface.
 #[derive(crate::contract::Pattern)]
 #[must_use = "show the canvas with `show`"]
-pub struct FullWindowCanvas<'a> {
+pub(in crate) struct FullWindowCanvas<'a> {
     view: Bind<'a, FullWindowView>,
     source: &'a dyn RasterSource,
     checkerboard: Option<Checker>,
@@ -56,7 +56,7 @@ impl<'a> FullWindowCanvas<'a> {
     /// The canvas writes the view it settled on its rect, and the view the wheel, a pan or the tool made, through
     /// `view`, so a binding is the one place the view lives: one the app owns (`Bind::bound`), the canvas's own
     /// memory (`Bind::kept`), or a given value (`Bind::given`), which is read and never written.
-    pub fn new(view: Bind<'a, FullWindowView>, source: &'a dyn RasterSource) -> Self {
+    pub(in crate) fn new(view: Bind<'a, FullWindowView>, source: &'a dyn RasterSource) -> Self {
         FullWindowCanvas {
             view,
             source,
@@ -69,7 +69,7 @@ impl<'a> FullWindowCanvas<'a> {
     }
 
     /// The user's navigation options (default: Photoshop's).
-    pub fn navigation(mut self, options: NavigationOptions) -> Self {
+    pub(in crate) fn navigation(mut self, options: NavigationOptions) -> Self {
         self.navigation = options;
         self
     }

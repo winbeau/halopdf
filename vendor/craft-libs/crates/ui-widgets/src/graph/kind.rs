@@ -9,21 +9,21 @@ use egui::{Rect, Vec2};
 /// The key of a node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub struct NodeId(pub u32);
+pub struct NodeId(pub(in crate) u32);
 
 /// A port: the node and the port's index on its kind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct PortRef {
+pub(in crate) struct PortRef {
     /// The node.
-    pub node: NodeId,
+    pub(in crate) node: NodeId,
     /// The port's index.
-    pub port: usize,
+    pub(in crate) port: usize,
 }
 
 impl PortRef {
     /// Port `port` of `node`.
-    pub const fn new(node: NodeId, port: usize) -> Self {
+    pub(in crate) const fn new(node: NodeId, port: usize) -> Self {
         PortRef { node, port }
     }
 }
@@ -31,21 +31,21 @@ impl PortRef {
 /// A wire between two ports, with the stable id its part is keyed by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Wire {
+pub(in crate) struct Wire {
     /// The wire's id: a wire keeps its press and hover when another is deleted.
-    pub id: u64,
+    pub(in crate) id: u64,
     /// Where it starts.
-    pub from: PortRef,
+    pub(in crate) from: PortRef,
     /// Where it ends.
-    pub to: PortRef,
+    pub(in crate) to: PortRef,
 }
 
 /// What a drag that starts on a port carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct WireDrag {
+pub(in crate) struct WireDrag {
     /// The port the drag started on.
-    pub from: PortRef,
+    pub(in crate) from: PortRef,
 }
 
 /// What a node reports.
@@ -74,7 +74,7 @@ pub enum NodeEvent<E = ()> {
 
 /// What an app knows about one kind of node. Every method has a default, so a kind implements only what it
 /// has; kinds are added without new item types. `E` is the app's edit type for the kinds' inline controls.
-pub trait NodeKind<E: 'static = ()> {
+pub(in crate) trait NodeKind<E: 'static = ()> {
     /// The node's title.
     fn title(&self) -> &str {
         ""

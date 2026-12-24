@@ -22,7 +22,7 @@ pub struct Registry {
 
 impl Registry {
     /// Collects the items contributed by each selected crate.
-    pub fn of(crates: &[fn(&mut Registry)]) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn of(crates: &[fn(&mut Registry)]) -> Self {
         let mut registry = Self::default();
         for register in crates {
             register(&mut registry);

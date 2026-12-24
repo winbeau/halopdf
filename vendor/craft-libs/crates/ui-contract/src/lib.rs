@@ -10,7 +10,8 @@
 // The derives' output names the crate as `craft_ui`, here as in every other crate.
 extern crate self as craft_ui;
 
-pub use craft_ui_macros::{registry, words};
+pub use craft_ui_macros::registry; /*G51*/
+pub use craft_ui_macros::words; /*G51*/
 
 pub mod contract;
 pub mod fonts;
@@ -22,7 +23,8 @@ pub mod style;
 pub mod testing;
 
 pub use contract::install;
-pub use runtime::{InstallError, InstallSpec};
+pub use runtime::InstallError; /*G52*/
+pub use runtime::InstallSpec; /*G52*/
 
 #[doc(hidden)]
 pub mod __private {

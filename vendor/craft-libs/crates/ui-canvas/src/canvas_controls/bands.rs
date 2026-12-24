@@ -7,7 +7,7 @@ use egui::{Rect, pos2};
 /// out. A stroked rectangle that spans a 20-million-point column loses its precision in the tessellator and its sides
 /// vanish; sides filled from rectangles that stay near the viewport do not. A `rect` or `clip` that is not finite
 /// gives none.
-pub fn range_bands(rect: Rect, width: f32, clip: Rect) -> Vec<Rect> {
+pub(in crate) fn range_bands(rect: Rect, width: f32, clip: Rect) -> Vec<Rect> {
     if !rect.is_finite() || !clip.is_finite() {
         return Vec::new();
     }

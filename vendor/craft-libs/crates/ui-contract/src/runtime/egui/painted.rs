@@ -28,7 +28,7 @@ fn address(galley: &Arc<Galley>) -> usize {
 
 /// Records that the painted `galley` is a run cut from `full`.
 #[cfg(feature = "testing")]
-pub(crate) fn note_elided(ctx: &Context, galley: &Arc<Galley>, full: &str) {
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_elided(ctx: &Context, galley: &Arc<Galley>, full: &str) {
     let pass = ctx.cumulative_pass_nr();
     pass_state::with::<Elisions, _>(ctx, |log| {
         if log.pass != pass {
@@ -40,7 +40,7 @@ pub(crate) fn note_elided(ctx: &Context, galley: &Arc<Galley>, full: &str) {
 }
 
 #[cfg(not(feature = "testing"))]
-pub(crate) fn note_elided(_: &Context, _: &Arc<Galley>, _: &str) {}
+#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn note_elided(_: &Context, _: &Arc<Galley>, _: &str) {}
 
 /// The uncut text of the painted `galley`, when its layout cut text. `nth` counts the earlier painted runs of the same
 /// galley in this pass.

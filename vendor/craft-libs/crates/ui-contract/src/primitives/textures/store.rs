@@ -34,7 +34,7 @@ impl Revision {
     }
 
     /// The number.
-    pub const fn get(self) -> u64 {
+    pub(in crate) const fn get(self) -> u64 {
         self.0
     }
 

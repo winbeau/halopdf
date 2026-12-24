@@ -19,7 +19,7 @@ use egui::{Rect, Response, Ui, Vec2, ViewportId};
 /// The style of a document window: the surface comes from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub struct DocumentWindowStyle {
+pub(in crate) struct DocumentWindowStyle {
     #[style(metrics)]
     metrics: Metrics,
     /// The offset between cascaded windows (`size.window.cascade`).
@@ -30,27 +30,27 @@ pub struct DocumentWindowStyle {
 /// focus.
 #[derive(Debug)]
 #[non_exhaustive]
-pub struct DocumentWindowOutput {
+pub(in crate) struct DocumentWindowOutput {
     /// The window's response.
-    pub response: Response,
+    pub(in crate) response: Response,
     /// How the window was asked to close in this pass: its OS close button or the fallback layer's close action.
     /// Reported once for each request. The window stays until the app stops showing it.
-    pub close_requested: Option<CloseReason>,
+    pub(in crate) close_requested: Option<CloseReason>,
     /// The window has OS focus. False in the fallback layer, which has no window of its own.
-    pub focused: bool,
+    pub(in crate) focused: bool,
     /// The step of a cascade of windows (`size.window.cascade`): the `step` of [`DocumentWindow::cascaded`].
-    pub cascade: f32,
+    pub(in crate) cascade: f32,
     /// The window gained OS focus in this pass.
-    pub focus_gained: bool,
+    pub(in crate) focus_gained: bool,
     /// Whether the window took the size a zoom edit asked for in this pass (`Fits`: the host centres the document) or
     /// the work area capped it (`Capped`: the zoomed spot stays); `None` when nothing was asked or sent.
-    pub wrapped: Option<Wrapped>,
+    pub(in crate) wrapped: Option<Wrapped>,
 }
 
 /// How a window answered the size a zoom edit asked for ([`DocumentWindow::wrap_in`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Wrapped {
+pub(in crate) enum Wrapped {
     /// The window took the wanted size.
     Fits,
     /// The monitor's work area capped the size.
@@ -85,7 +85,7 @@ impl Outcome for DocumentWindowOutput {
 /// - **Fallback.** Where OS windows are unavailable the document shows on a movable, resizable layer with a title row.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub struct DocumentWindow<'a> {
+pub(in crate) struct DocumentWindow<'a> {
     #[common]
     common: Common,
     #[container]
@@ -103,7 +103,7 @@ pub struct DocumentWindow<'a> {
 impl<'a> DocumentWindow<'a> {
     /// Files the zoom edit's size request from the window's body: the window sizes itself so its `canvas` rect becomes
     /// `wanted`, in the pass `finish` reads it, keeping its centre and staying inside the monitor's work area.
-    pub fn wrap_in(cx: &mut BodyCx<'_>, canvas: Rect, wanted: Vec2) {
+    pub(in crate) fn wrap_in(cx: &mut BodyCx<'_>, canvas: Rect, wanted: Vec2) {
         let id = cx.id;
         *cx.memory.shown::<WrapAsk>(id) = WrapAsk(Some((canvas, wanted)));
     }
@@ -135,7 +135,7 @@ impl<'a> DocumentWindow<'a> {
     }
 
     /// A window titled `title`, resizable, with the installed decision's frame.
-    pub fn new(title: impl Into<Label>) -> Self {
+    pub(in crate) fn new(title: impl Into<Label>) -> Self {
         let fallback = Overlay::floating().resizable(true).fit(OverlayFit::Resizable).body_scroll(false);
         let props = ContainerProps::new()
             .surface(SurfaceKind::Background)
@@ -151,7 +151,7 @@ impl<'a> DocumentWindow<'a> {
     /// floating document does in the references, drops below a blocking dialog in another window, and hides while the
     /// main window is minimized.
     #[must_use]
-    pub fn level(mut self, level: WindowLevel) -> Self {
+    pub(in crate) fn level(mut self, level: WindowLevel) -> Self {
         self.props = match std::mem::take(&mut self.props.mount) {
             Mount::Viewport { fallback, spec } => {
                 let spec = spec.unwrap_or_else(WindowSpec::document).level(level);
@@ -166,7 +166,7 @@ impl<'a> DocumentWindow<'a> {
     /// on the monitor showing most of `previous`; an axis on which that would leave the monitor starts again at the
     /// monitor's edge. `previous`, `size` and `step` are points of a window whose scale is `scale`. Without
     /// `monitors` the step is not bounded.
-    pub fn cascade_in(previous: Rect, size: Vec2, monitors: &[Monitor], scale: f32, step: f32) -> Rect {
+    pub(in crate) fn cascade_in(previous: Rect, size: Vec2, monitors: &[Monitor], scale: f32, step: f32) -> Rect {
         let previous_px = Rect::from_min_max(previous.min * scale, previous.max * scale);
         match monitor_of(monitors, previous_px) {
             Some(monitor) => cascade(previous, size, monitor.points_at(scale), step),
@@ -176,7 +176,7 @@ impl<'a> DocumentWindow<'a> {
 
     /// [`cascade_in`](DocumentWindow::cascade_in) over the monitors the window host lists. `step` is the
     /// [`cascade`](DocumentWindowOutput::cascade) a shown window reports.
-    pub fn cascaded(ui: &Ui, previous: Rect, size: Vec2, step: f32) -> Rect {
+    pub(in crate) fn cascaded(ui: &Ui, previous: Rect, size: Vec2, step: f32) -> Rect {
         let host = WindowHost::of(ui.ctx());
         let scale = host.viewport_at(previous.center()).and_then(|viewport| host.facts(viewport)).and_then(|facts| facts.scale);
         let monitors = if scale.is_some() { host.monitors() } else { Vec::new() };

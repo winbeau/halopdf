@@ -203,7 +203,7 @@ pub struct Alternate {
 
 impl Alternate {
     /// The alternate that runs `command` while `mods` are held.
-    pub fn new(mods: Mods, command: impl Into<CommandRef>) -> Alternate {
+    pub(in crate) fn new(mods: Mods, command: impl Into<CommandRef>) -> Alternate {
         Alternate { mods, command: command.into() }
     }
 
@@ -351,7 +351,7 @@ impl Item {
     }
 
     /// Set the command that runs instead while the alternate's modifiers are held as the item is chosen.
-    pub fn alternate(mut self, alternate: Alternate) -> Item {
+    pub(in crate) fn alternate(mut self, alternate: Alternate) -> Item {
         self.alternate = Some(alternate);
         self
     }
@@ -413,7 +413,7 @@ impl Node {
 
 impl Menu {
     /// A menu with no special role.
-    pub fn new(title: impl Into<String>, children: Vec<Node>) -> Menu {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(title: impl Into<String>, children: Vec<Node>) -> Menu {
         Menu { title: title.into(), english: None, role: MenuRole::Other, children }
     }
 
@@ -508,7 +508,7 @@ impl MenuBar {
     }
 
     /// Give the submenu `name`, directly in the menu with the role `menu`, the role.
-    pub fn tag_submenu(&mut self, menu: MenuRole, name: &str, role: ItemRole) {
+    pub(in crate) fn tag_submenu(&mut self, menu: MenuRole, name: &str, role: ItemRole) {
         let Some(menu) = self.menus.iter_mut().find(|m| m.role == menu) else { return };
         for n in &mut menu.children {
             if let Node::Submenu { label, role: r, .. } = n
@@ -520,7 +520,7 @@ impl MenuBar {
     }
 
     /// Give the menu titled `title` the role: a shortcut for apps that build the bar from rows.
-    pub fn tag_menu(&mut self, title: &str, role: MenuRole) {
+    pub(in crate) fn tag_menu(&mut self, title: &str, role: MenuRole) {
         if let Some(m) = self.menus.iter_mut().find(|m| m.title == title) {
             m.role = role;
         }
@@ -556,7 +556,7 @@ pub struct Row {
 
 impl Row {
     /// An enabled plain row for `command` labelled `label` in the menu at `path`.
-    pub fn new(path: &[&str], command: impl Into<CommandRef>, label: impl Into<String>) -> Row {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(path: &[&str], command: impl Into<CommandRef>, label: impl Into<String>) -> Row {
         Row {
             path: path.iter().map(|s| (*s).to_owned()).collect(),
             command: command.into(),
@@ -578,12 +578,12 @@ impl Row {
     }
 
     /// A separator in the menu at `path`.
-    pub fn separator(path: &[&str]) -> Row {
+    pub(in crate) fn separator(path: &[&str]) -> Row {
         Row::new(path, "", "---")
     }
 
     /// The row's shortcut.
-    pub fn shortcut(mut self, shortcut: Chord) -> Row {
+    pub(in crate) fn shortcut(mut self, shortcut: Chord) -> Row {
         self.shortcut = Some(shortcut);
         self
     }
@@ -592,7 +592,7 @@ impl Row {
 /// The menus as a tree, from flat rows, in the order an in-window bar draws them: one menu per
 /// entry of `tops`, and at each depth leaves and separators in order, with a submenu where its
 /// first row is. The result is [`tidy`]. Each row is visited once per depth of its path.
-pub fn from_items(tops: &[&str], rows: &[Row]) -> MenuBar {
+pub(in crate) fn from_items(tops: &[&str], rows: &[Row]) -> MenuBar {
     /// One entry of a level in order: a row of the level itself, or the group of rows under a submenu name.
     enum Slot<'r> {
         Leaf(&'r Row),

@@ -186,14 +186,14 @@ impl Default for ThumbPaint {
 impl ThumbPaint {
     /// Sets how the picture fits its box.
     #[must_use]
-    pub fn fit(mut self, fit: ThumbFit) -> Self {
+    pub(in crate) fn fit(mut self, fit: ThumbFit) -> Self {
         self.fit = fit;
         self
     }
 
     /// Sets whether the transparency grid shows behind the picture.
     #[must_use]
-    pub fn checker(mut self, checker: bool) -> Self {
+    pub(in crate) fn checker(mut self, checker: bool) -> Self {
         self.checker = checker;
         self
     }
@@ -273,7 +273,7 @@ impl<K: TextureKey> Clone for Thumbnails<K> {
     }
 }
 
-const _: () = {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ const _: () = {
     const fn send_sync<T: Send + Sync + Clone + 'static>() {}
     send_sync::<Thumbnails<u64>>();
 };
@@ -422,7 +422,7 @@ pub fn fit_rect(cell: Rect, picture: Vec2) -> Rect {
 /// side at least 1: texel `(tx, ty)` is `sample(x, y)` at the document pixel under the texel's centre, `x` and `y`
 /// counted from the frame's top left (the caller adds the frame's origin). `sample` returns sRGBA, unmultiplied. A
 /// frame smaller than the side is sampled nearest, larger ones point-sampled at texel centres.
-pub fn thumb_image(frame: PixelSize, longest_side: u32, mut sample: impl FnMut(u32, u32) -> [u8; 4]) -> ColorImage {
+pub(in crate) fn thumb_image(frame: PixelSize, longest_side: u32, mut sample: impl FnMut(u32, u32) -> [u8; 4]) -> ColorImage {
     let PixelSize { width, height, .. } = thumb_size(frame, longest_side);
     let (frame_width, frame_height) = (u64::from(frame.width.max(1)), u64::from(frame.height.max(1)));
     let mut pixels = Vec::with_capacity(width as usize * height as usize);
@@ -565,7 +565,7 @@ impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> FakeThumbSource<K>
 
     /// The frame's width to height (4:3 landscape, 3:4 portrait).
     #[must_use]
-    pub fn aspect(mut self, width: u32, height: u32) -> Self {
+    pub(in crate) fn aspect(mut self, width: u32, height: u32) -> Self {
         self.aspect = PixelSize::new(width.max(1), height.max(1));
         self
     }

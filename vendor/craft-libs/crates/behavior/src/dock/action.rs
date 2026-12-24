@@ -73,7 +73,7 @@ pub enum DockPlacement<P> {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(bound(deserialize = "P: serde::Deserialize<'de>"))]
 #[non_exhaustive]
-pub struct Location<P> {
+#[allow(dead_code, unused_imports)]/*K*/ pub struct Location<P> {
     /// The window rect when the panel was floating. Saved as `[x, y, width, height]`.
     #[serde(with = "crate::dock::rect_serde::option", default)]
     pub floating: Option<Rect>,
@@ -344,7 +344,7 @@ pub enum Action<P> {
 
 impl<P> Location<P> {
     /// A location relative to `anchor` by `placement`, with no recorded sizes or siblings.
-    pub fn new(anchor: Option<P>, placement: DockPlacement<P>) -> Self {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(anchor: Option<P>, placement: DockPlacement<P>) -> Self {
         Self { floating: None, anchor, placement, size: None, stack: None, sibling: Vec::new(), group: None, closed_with: Vec::new() }
     }
 }
@@ -376,7 +376,7 @@ impl<P> Action<P> {
     }
 
     /// Builds [`Action::OpenAt`].
-    pub fn open_at(panel: P, anchor: P, placement: DockPlacement<P>) -> Self {
+    pub(in crate) fn open_at(panel: P, anchor: P, placement: DockPlacement<P>) -> Self {
         Self::OpenAt { panel, anchor, placement }
     }
 

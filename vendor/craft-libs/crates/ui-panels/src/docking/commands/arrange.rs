@@ -130,7 +130,7 @@ pub enum Arranged {
 }
 
 /// Runs an Arrange command on the document windows.
-pub fn arrange<D: Clone + Eq + Hash>(windows: &mut DocumentWindows<D>, command: ArrangeCommands, space: &ArrangeSpace<D>) -> Arranged {
+#[allow(dead_code, unused_imports)]/*K*/ pub fn arrange<D: Clone + Eq + Hash>(windows: &mut DocumentWindows<D>, command: ArrangeCommands, space: &ArrangeSpace<D>) -> Arranged {
     let arrangement = command.arrangement();
     let ArrangeSpace { area, size, step, active } = space;
     let next_slot = |windows: &DocumentWindows<D>| cascade_rects(*area, *size, windows.floating.len() + 1, *step).pop();

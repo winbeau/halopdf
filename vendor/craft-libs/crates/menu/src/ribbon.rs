@@ -29,10 +29,17 @@ use craft_ui::style::{ComponentStyle, StyleCx};
 use craft_ui::tabs::{StripEnd, Tab, TabKind, TabRole, TabStrip, TabStripOutput};
 use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
 
-pub use craft_ui::buttons::{GroupLevel, RibbonLook};
-pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore};
-pub use group::{RibbonGroup, SmallRows, small_rows};
-pub use plan::{GroupWidths, plan};
+pub use craft_ui::buttons::GroupLevel; /*G6*/
+pub use craft_ui::buttons::RibbonLook; /*G6*/
+pub use gallery::Gallery; /*G7*/
+pub use gallery::GalleryFace; /*G7*/
+pub use gallery::GalleryItem; /*G7*/
+pub use gallery::GalleryMore; /*G7*/
+pub use group::RibbonGroup; /*G8*/
+pub use group::SmallRows; /*G8*/
+pub use group::small_rows; /*G8*/
+pub(in crate) use plan::GroupWidths; /*G9*/
+#[allow(dead_code, unused_imports)]/*K*/ pub use plan::plan; /*G9*/
 
 type ContextMenuBody<'a> = &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>);
 

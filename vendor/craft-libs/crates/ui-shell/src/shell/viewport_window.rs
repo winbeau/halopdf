@@ -17,7 +17,7 @@ use crate::runtime::overlay::Backdrop;
 /// - **Keys.** Escape asks to close an app-modal window, unless a popup in it is open; a tool window ignores it.
 #[must_use = "show the window with `show`"]
 #[derive(Pattern, Props)]
-pub struct ViewportWindow {
+pub(in crate) struct ViewportWindow {
     title: Label,
     /// Makes the app's other windows ignore input while this one is open, with `backdrop` over them where the window is
     /// a layer (`Backdrop::Scrim` dims them, `Backdrop::None` leaves them as they are). Without it the window blocks
@@ -33,7 +33,7 @@ pub struct ViewportWindow {
 
 impl ViewportWindow {
     /// A window titled `title` that blocks nothing.
-    pub fn new(title: impl Into<Label>) -> Self {
+    pub(in crate) fn new(title: impl Into<Label>) -> Self {
         ViewportWindow { title: title.into(), modal: None, overlay: None, remember: None }
     }
 }

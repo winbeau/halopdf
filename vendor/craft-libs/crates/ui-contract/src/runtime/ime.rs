@@ -162,7 +162,7 @@ impl Engine {
     }
 }
 
-fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
+#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
     PerViewport::<Engine>::with(ctx, viewport, f)
 }
 

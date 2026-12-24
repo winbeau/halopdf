@@ -145,7 +145,7 @@ impl RootEnv {
     /// What the choices resolve to on `ctx`'s pass: the one place `System` is replaced by the OS's answer, as
     /// [`system_appearance`](super::system_appearance) reads it. A value the OS reports none for resolves to light,
     /// standard contrast and full motion.
-    pub fn resolved(&self, ctx: &Context) -> ResolvedRoot {
+    #[allow(dead_code, unused_imports)]/*K*/ pub fn resolved(&self, ctx: &Context) -> ResolvedRoot {
         self.resolved_for(super::system_appearance(ctx).appearance)
     }
 
