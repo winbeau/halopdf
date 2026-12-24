@@ -11,8 +11,8 @@ use egui_kittest::kittest::{NodeT, Queryable};
 use halopdf_ui_egui::HaloPdfApp;
 
 fn png() -> Vec<u8> {
-    let img = craft_image_codecs::Image::from_u8(8, 4, craft_image_codecs::ChannelLayout::Rgb, vec![120u8; 8 * 4 * 3]).unwrap();
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap()
+    let img = halopdf_image_codecs::Image::from_u8(8, 4, halopdf_image_codecs::ChannelLayout::Rgb, vec![120u8; 8 * 4 * 3]).unwrap();
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
 }
 
 /// A harness whose app asks `files` for its picks and runs its background work when the test steps `jobs`.
@@ -124,8 +124,8 @@ fn reduce_file_size_writes_a_compact_copy() {
     // A photo-like picture, stored losslessly: Reduce recompresses it as JPEG.
     let (w, h) = (600u32, 400u32);
     let px: Vec<u8> = (0..w * h).flat_map(|i| [(i % w * 255 / w) as u8 ^ (i & 7) as u8, (i / w * 255 / h) as u8, 128]).collect();
-    let img = craft_image_codecs::Image::from_u8(w, h, craft_image_codecs::ChannelLayout::Rgb, px).unwrap();
-    let photo = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let img = halopdf_image_codecs::Image::from_u8(w, h, halopdf_image_codecs::ChannelLayout::Rgb, px).unwrap();
+    let photo = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     let (h, files, out) = reduce("photo.png", photo);
     let bytes = files.file(&out).expect("the copy is written");
     assert!(bytes.starts_with(b"%PDF-"));

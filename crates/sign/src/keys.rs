@@ -443,7 +443,7 @@ impl PublicKey {
     }
 
     /// Check `sig` over a message whose digest (with `alg`) is `digest`. Encodings are read
-    /// leniently by the existing shared `craft-pkcs7` verifier; the cryptographic check never is.
+    /// leniently by the existing shared `halopdf-pkcs7` verifier; the cryptographic check never is.
     /// `Err(Unsupported)` means "can't tell", as opposed to `Ok(false)`: "doesn't match".
     pub fn verify(&self, scheme: Scheme, alg: DigestAlg, digest: &[u8], sig: &[u8]) -> Result<bool, SignError> {
         self.verify_noting(scheme, alg, digest, sig, &mut Vec::new())
@@ -468,8 +468,8 @@ impl PublicKey {
     }
 
     /// Translate representation only; trust decisions and platform signing stay in HaloPDF.
-    fn shared_key(&self) -> craft_pkcs7::PublicKey {
-        use craft_pkcs7::PublicKey as Shared;
+    fn shared_key(&self) -> halopdf_pkcs7::PublicKey {
+        use halopdf_pkcs7::PublicKey as Shared;
         match self {
             Self::Rsa { n, e } => Shared::Rsa { n: n.clone(), e: e.clone() },
             Self::P256(p) => Shared::P256(p.clone()),
@@ -490,8 +490,8 @@ impl PublicKey {
     }
 }
 
-pub(crate) fn shared_digest(alg: DigestAlg) -> craft_pkcs7::DigestAlg {
-    use craft_pkcs7::DigestAlg as Shared;
+pub(crate) fn shared_digest(alg: DigestAlg) -> halopdf_pkcs7::DigestAlg {
+    use halopdf_pkcs7::DigestAlg as Shared;
     match alg {
         DigestAlg::Sha1 => Shared::Sha1,
         DigestAlg::Sha224 => Shared::Sha224,
@@ -508,8 +508,8 @@ pub(crate) fn shared_digest(alg: DigestAlg) -> craft_pkcs7::DigestAlg {
     }
 }
 
-fn shared_scheme(scheme: Scheme) -> craft_pkcs7::keys::Scheme {
-    use craft_pkcs7::keys::{PssParams as Params, Scheme as Shared};
+fn shared_scheme(scheme: Scheme) -> halopdf_pkcs7::keys::Scheme {
+    use halopdf_pkcs7::keys::{PssParams as Params, Scheme as Shared};
     match scheme {
         Scheme::RsaPkcs1 => Shared::RsaPkcs1,
         Scheme::RsaPss(params) => Shared::RsaPss(Params { mgf: shared_digest(params.mgf), salt_len: params.salt_len }),
@@ -729,7 +729,7 @@ mod shared_verification_tests {
             for salt_len in [None, Some(0), Some(20), Some(usize::MAX)] {
                 assert_eq!(
                     shared_scheme(Scheme::RsaPss(PssParams { mgf: alg, salt_len })),
-                    craft_pkcs7::keys::Scheme::RsaPss(craft_pkcs7::keys::PssParams { mgf: shared_digest(alg), salt_len }),
+                    halopdf_pkcs7::keys::Scheme::RsaPss(halopdf_pkcs7::keys::PssParams { mgf: shared_digest(alg), salt_len }),
                 );
             }
         }

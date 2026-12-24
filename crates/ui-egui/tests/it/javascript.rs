@@ -176,8 +176,8 @@ fn clicking_duplicate_image_buttons_imports_only_into_the_clicked_field() {
     let dir = std::env::temp_dir().join(format!("halopdf-exact-image-click-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("synthetic.png");
-    let img = craft_image_codecs::Image::from_u8(2, 2, craft_image_codecs::ChannelLayout::Rgb, vec![120u8; 12]).unwrap();
-    let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+    let img = halopdf_image_codecs::Image::from_u8(2, 2, halopdf_image_codecs::ChannelLayout::Rgb, vec![120u8; 12]).unwrap();
+    let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
     std::fs::write(&path, png).unwrap();
     // The image picker answers with the PNG.
     let files = std::sync::Arc::new(craft::host::ScriptedFiles::answering([craft::host::Picked::Paths(vec![path.clone()])]));

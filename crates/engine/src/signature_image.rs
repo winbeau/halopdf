@@ -130,21 +130,21 @@ pub(crate) fn decode_source(bytes: &[u8]) -> Result<DynamicImage, SignatureImage
     if bytes.len() > MAX_SIGNATURE_IMAGE_BYTES {
         return Err(SignatureImageError::Size);
     }
-    let format = craft_image_codecs::detect(bytes).ok_or(SignatureImageError::Format)?;
-    if !matches!(format, craft_image_codecs::Format::Png | craft_image_codecs::Format::Jpeg) {
+    let format = halopdf_image_codecs::detect(bytes).ok_or(SignatureImageError::Format)?;
+    if !matches!(format, halopdf_image_codecs::Format::Png | halopdf_image_codecs::Format::Jpeg) {
         return Err(SignatureImageError::Format);
     }
-    let opts = craft_image_codecs::DecodeOptions {
+    let opts = halopdf_image_codecs::DecodeOptions {
         keep_orientation: false,
-        limits: craft_image_codecs::Limits {
+        limits: halopdf_image_codecs::Limits {
             max_width: MAX_SOURCE_SIDE,
             max_height: MAX_SOURCE_SIDE,
             max_pixels: MAX_SOURCE_PIXELS,
             max_alloc: MAX_SOURCE_PIXELS * 4,
         },
     };
-    let decoded = craft_image_codecs::decode_as_with(format, bytes, &opts).map_err(|e| match e {
-        craft_image_codecs::CodecError::LimitExceeded(_) => SignatureImageError::Size,
+    let decoded = halopdf_image_codecs::decode_as_with(format, bytes, &opts).map_err(|e| match e {
+        halopdf_image_codecs::CodecError::LimitExceeded(_) => SignatureImageError::Size,
         other => SignatureImageError::Decode(other.to_string()),
     })?;
     let (dw, dh) = (decoded.width(), decoded.height());
@@ -164,9 +164,9 @@ pub(crate) fn decode_source(bytes: &[u8]) -> Result<DynamicImage, SignatureImage
 }
 
 fn encode_png(w: u32, h: u32, raw: Vec<u8>) -> Result<(Vec<u8>, Vec<u8>), SignatureImageError> {
-    let img = craft_image_codecs::Image::from_u8(w, h, craft_image_codecs::ChannelLayout::Rgba, raw.clone())
+    let img = halopdf_image_codecs::Image::from_u8(w, h, halopdf_image_codecs::ChannelLayout::Rgba, raw.clone())
         .map_err(|e| SignatureImageError::Decode(e.to_string()))?;
-    let bytes = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default())
+    let bytes = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default())
         .map_err(|e| SignatureImageError::Decode(e.to_string()))?;
     if bytes.len() > MAX_SIGNATURE_IMAGE_BYTES {
         return Err(SignatureImageError::Size);
@@ -267,9 +267,9 @@ mod tests {
     }
 
     fn png(w: u32, h: u32) -> Vec<u8> {
-        let img =
-            craft_image_codecs::Image::from_u8(w, h, craft_image_codecs::ChannelLayout::Rgba, [40u8, 60, 80, 128].repeat((w * h) as usize)).unwrap();
-        craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap()
+        let img = halopdf_image_codecs::Image::from_u8(w, h, halopdf_image_codecs::ChannelLayout::Rgba, [40u8, 60, 80, 128].repeat((w * h) as usize))
+            .unwrap();
+        halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
     }
 
     #[test]
@@ -308,8 +308,8 @@ mod tests {
 
     #[test]
     fn jpeg_signatures_are_normalized_to_png() {
-        let img = craft_image_codecs::Image::from_u8(60, 20, craft_image_codecs::ChannelLayout::Rgb, [20u8; 3].repeat(1200)).unwrap();
-        let jpeg = craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(60, 20, halopdf_image_codecs::ChannelLayout::Rgb, [20u8; 3].repeat(1200)).unwrap();
+        let jpeg = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
         let image = SignatureImage::from_bytes(&jpeg).unwrap();
         assert_eq!(image.size(), [60, 20]);
         assert!(image.bytes().starts_with(b"\x89PNG\r\n\x1a\n"));
@@ -318,8 +318,8 @@ mod tests {
 
     #[test]
     fn jpeg_signature_orientation_is_applied_before_preview_and_embedding() {
-        let img = craft_image_codecs::Image::from_u8(60, 20, craft_image_codecs::ChannelLayout::Rgb, [20u8; 3].repeat(1200)).unwrap();
-        let jpeg = craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(60, 20, halopdf_image_codecs::ChannelLayout::Rgb, [20u8; 3].repeat(1200)).unwrap();
+        let jpeg = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
         // Synthetic EXIF IFD with Orientation=6 (90 degrees clockwise).
         let exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
         let mut rotated = jpeg[..2].to_vec();

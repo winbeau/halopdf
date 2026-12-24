@@ -17,7 +17,7 @@
 |---|---|
 | Rust 代码 | 约 175 万行：自有 `crates/` 57 万，`vendor/` 116 万 |
 | 起点 | 旧仓库 269 万行；没有编译到的 90 多万行已在导入时去掉 |
-| 测试基线 | 10814 通过（其中约 580 条是渲染器自带的，约 1480 条是办公文档代码自带的），0 失败，34 忽略（[data/latest.json](data/latest.json)）；起点是 9345 通过、302 失败 |
+| 测试基线 | 11879 通过（其中约 580 条是渲染器自带的，约 1480 条是办公文档代码自带的，约 1060 条是保存、图片、签名、颜色的代码自带的），0 失败，41 忽略（[data/latest.json](data/latest.json)）；起点是 9345 通过、302 失败 |
 | 平台 | 只有 macOS 能在本机验证 |
 
 完成后预计约 100 万行，其中测试约 40 万行。这是按可达性分析估的，不是承诺。
@@ -94,12 +94,12 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 完成（framework-usage.md） |
 | W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | W1b 完成（`95d43921`）：格式和编解码代码从 30.6 万行减到 20.4 万行，输出逐字节不变；W1a 完成（`5e3f38eb`）：12 个界面组件 crate 的源码从 19.7 万行减到 4.2 万行，图和导出的文件不变；W1c 进行中 |
 | W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 完成（`b748b38a`）：15 个 crate 里 11 个搬成 `halopdf-*`，4 个小的并进 `xfdf` 和 `export`，输出逐字节不变，见 [45-remaining.md](45-remaining.md) |
-| W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 进行中，只搬不换库，见 [45-remaining.md](45-remaining.md) |
+| W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 第一段完成（`b9add457`）：`atomic jpeg tiff metadata image-codecs pkcs7 cms docpath stream-codecs` 搬进 `crates/`，输出逐字节不变；第二段把 `craft-pdf` 并进 cos、crypt、filters、fonts、render，见 [45-remaining.md](45-remaining.md) |
 | W4 | 界面框架并入 `crates/`，删除 `craft` 门面 | opus | W1、T4 | W2、W3 | 待办，只搬、删门面，见 [45-remaining.md](45-remaining.md) |
 | S1 | 界面只经过 engine | opus | W4 | S2 | 完成（`b748b38a`）：`xtask layers` 不许界面在测试以外依赖 engine、render、fonts、ocr、platform 之外的 crate |
 | S2 | 合并过小的 crate，整理 engine 内部 | opus | W3 | S1 | 不做：只是目录更整齐 |
 | S3 | 拆分一千行以上的文件 | sonnet | S1、S2 | 按目录并行 | 不单独排，改到哪个文件顺手拆哪个 |
-| S4 | 性能测量与优化 | opus | S1 | S3 | 待办 |
+| S4 | 性能测量与优化 | opus | S1 | S3 | 进行中：正式版量过（2026-12-24），普通文件每帧 1 到 8 毫秒，1300 页 85 MB 的文件打开不到 0.2 秒；只有批注和字段上万的文件卡，在改 |
 | E1 | 文档、许可证、CI、收尾检查 | sonnet | 全部 | 无 | 待办 |
 
 一个任务合并后，主会话把状态改成"完成（提交号）"，并在对应文档写下与计划不同的地方。

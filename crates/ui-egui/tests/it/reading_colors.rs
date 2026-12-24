@@ -82,8 +82,8 @@ fn pick_reading_colours(h: &mut Harness<'static, HaloPdfApp>, option: &str) {
 
 /// A small PNG for the Create ▸ Images path, which opens the document it builds.
 fn png() -> Vec<u8> {
-    let img = craft_image_codecs::Image::from_u8(8, 4, craft_image_codecs::ChannelLayout::Rgb, vec![120u8; 8 * 4 * 3]).unwrap();
-    craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap()
+    let img = halopdf_image_codecs::Image::from_u8(8, 4, halopdf_image_codecs::ChannelLayout::Rgb, vec![120u8; 8 * 4 * 3]).unwrap();
+    halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap()
 }
 
 #[test]

@@ -3164,7 +3164,7 @@ fn wordings_are_complete() {
         out
     }
     let mut said = after(source, &["Detail::plain(", "Detail::of("]);
-    // These existing diagnostics now come from pinned craft-pkcs7 instead of local source.
+    // These existing diagnostics now come from pinned halopdf-pkcs7 instead of local source.
     // Keep their translation coverage; crypto.rs exercises the corresponding tolerated forms.
     said.extend([
         "The RSA signature value does not have the length of the key's modulus (leading zero bytes dropped or added); it was read anyway.",

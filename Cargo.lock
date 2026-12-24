@@ -1138,12 +1138,10 @@ dependencies = [
 name = "craft"
 version = "0.1.0"
 dependencies = [
- "craft-atomic",
  "craft-behavior",
  "craft-browse",
  "craft-color-ui",
  "craft-dialogs",
- "craft-docpath",
  "craft-draw",
  "craft-font-catalog",
  "craft-font-manager",
@@ -1164,14 +1162,9 @@ dependencies = [
  "craft-web-host",
  "craft-window",
  "egui",
+ "halopdf-atomic",
+ "halopdf-docpath",
  "toml",
-]
-
-[[package]]
-name = "craft-atomic"
-version = "0.1.0"
-dependencies = [
- "rustix 1.1.6",
 ]
 
 [[package]]
@@ -1200,25 +1193,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-cms"
-version = "0.1.0"
-dependencies = [
- "md-5 0.10.6",
- "rayon",
-]
-
-[[package]]
 name = "craft-color-ui"
 version = "0.1.0"
 dependencies = [
  "craft-behavior",
- "craft-cms",
  "craft-host",
  "craft-i18n",
  "craft-settings",
  "craft-theme",
  "craft-ui",
  "egui",
+ "halopdf-cms",
  "serde",
  "serde_json",
 ]
@@ -1228,7 +1213,6 @@ name = "craft-dialogs"
 version = "0.1.0"
 dependencies = [
  "block2 0.6.2",
- "craft-atomic",
  "craft-behavior",
  "craft-browse",
  "craft-host",
@@ -1237,6 +1221,7 @@ dependencies = [
  "craft-ui",
  "egui",
  "futures-lite",
+ "halopdf-atomic",
  "log",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -1245,13 +1230,6 @@ dependencies = [
  "rfd",
  "serde_json",
  "zbus",
-]
-
-[[package]]
-name = "craft-docpath"
-version = "0.1.0"
-dependencies = [
- "serde",
 ]
 
 [[package]]
@@ -1339,26 +1317,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-image-codecs"
-version = "0.1.0"
-dependencies = [
- "craft-jpeg",
- "craft-metadata",
- "flate2",
- "half",
- "hayro-jpeg2000",
- "image",
- "image-webp",
- "jpeg-encoder",
- "png 0.18.1",
- "rayon",
- "thiserror 2.0.21",
- "tiff",
- "zune-core",
- "zune-jpeg",
-]
-
-[[package]]
 name = "craft-imaging"
 version = "0.1.0"
 dependencies = [
@@ -1366,13 +1324,6 @@ dependencies = [
  "craft-host",
  "craft-ui",
  "egui",
-]
-
-[[package]]
-name = "craft-jpeg"
-version = "0.1.0"
-dependencies = [
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1406,10 +1357,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "craft-metadata"
-version = "0.1.0"
-
-[[package]]
 name = "craft-pages"
 version = "0.1.0"
 dependencies = [
@@ -1430,10 +1377,10 @@ dependencies = [
  "aes",
  "bytemuck",
  "chrono",
- "craft-stream-codecs",
  "flate2",
  "halopdf-interpret",
  "halopdf-raster",
+ "halopdf-stream-codecs",
  "halopdf-syntax",
  "js-sys",
  "md-5 0.11.0",
@@ -1442,37 +1389,6 @@ dependencies = [
  "stringprep",
  "thiserror 2.0.21",
  "wasm-bindgen",
- "zeroize",
-]
-
-[[package]]
-name = "craft-pkcs7"
-version = "0.1.0"
-dependencies = [
- "aes",
- "aws-lc-rs",
- "base64 0.23.1",
- "bp256",
- "bp384",
- "cbc",
- "chrono",
- "crypto-bigint",
- "des",
- "ecdsa",
- "ed25519-dalek",
- "getrandom 0.4.3",
- "hmac",
- "p256",
- "p384",
- "p521",
- "pbkdf2",
- "rc2",
- "ripemd",
- "rsa",
- "sha1 0.11.0",
- "sha2 0.11.1",
- "sha3",
- "thiserror 2.0.21",
  "zeroize",
 ]
 
@@ -1486,12 +1402,12 @@ dependencies = [
  "async-process",
  "clipboard-win",
  "core-graphics2",
- "craft-atomic",
- "craft-docpath",
  "craft-host",
  "craft-i18n",
  "craft-theme",
  "futures-lite",
+ "halopdf-atomic",
+ "halopdf-docpath",
  "js-sys",
  "log",
  "objc2-app-kit 0.3.2",
@@ -1563,9 +1479,9 @@ dependencies = [
 name = "craft-settings"
 version = "0.1.0"
 dependencies = [
- "craft-atomic",
  "craft-host",
  "dirs",
+ "halopdf-atomic",
  "log",
  "serde",
  "serde_json",
@@ -1573,16 +1489,6 @@ dependencies = [
  "toml_edit",
  "web-sys",
  "web-time",
-]
-
-[[package]]
-name = "craft-stream-codecs"
-version = "0.1.0"
-dependencies = [
- "fax",
- "halopdf-jbig2",
- "hayro-ccitt",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1620,14 +1526,6 @@ dependencies = [
  "serde",
  "serde_json",
  "smallvec",
-]
-
-[[package]]
-name = "craft-tiff"
-version = "0.1.0"
-dependencies = [
- "serde",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1800,12 +1698,12 @@ dependencies = [
 name = "craft-window"
 version = "0.1.0"
 dependencies = [
- "craft-atomic",
  "craft-behavior",
  "craft-host",
  "craft-settings",
  "craft-win32",
  "egui",
+ "halopdf-atomic",
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -3269,6 +3167,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-atomic"
+version = "0.23.1"
+dependencies = [
+ "rustix 1.1.6",
+]
+
+[[package]]
 name = "halopdf-audit"
 version = "0.23.1"
 dependencies = [
@@ -3304,8 +3209,10 @@ dependencies = [
  "craft-ui-widgets",
  "crc32fast",
  "crossbeam-utils",
+ "crypto-common 0.1.7",
  "crypto-common 0.2.2",
  "ctutils",
+ "digest 0.10.7",
  "digest 0.11.3",
  "eframe",
  "egui",
@@ -3346,6 +3253,7 @@ dependencies = [
  "postcard",
  "potential_utf",
  "proc-macro2",
+ "quote",
  "regex-syntax",
  "rfd",
  "rustix 1.1.6",
@@ -3367,6 +3275,7 @@ dependencies = [
  "toml_writer",
  "tracing",
  "tracing-core",
+ "typenum",
  "url",
  "uuid",
  "winnow",
@@ -3384,6 +3293,15 @@ version = "0.23.1"
 dependencies = [
  "brotli",
  "halopdf-postscript",
+]
+
+[[package]]
+name = "halopdf-cms"
+version = "0.23.1"
+dependencies = [
+ "md-5 0.10.6",
+ "moxcms",
+ "rayon",
 ]
 
 [[package]]
@@ -3423,15 +3341,15 @@ dependencies = [
 name = "halopdf-create"
 version = "0.23.1"
 dependencies = [
- "craft-image-codecs",
- "craft-jpeg",
- "craft-tiff",
  "encoding_rs",
  "halopdf-cos",
  "halopdf-filters",
  "halopdf-fonts",
+ "halopdf-image-codecs",
+ "halopdf-jpeg",
  "halopdf-model",
  "halopdf-syntax",
+ "halopdf-tiff",
  "halopdf-xml",
  "halopdf-zip",
  "hayro-ccitt",
@@ -3453,8 +3371,15 @@ dependencies = [
 name = "halopdf-cutout"
 version = "0.23.1"
 dependencies = [
- "craft-image-codecs",
+ "halopdf-image-codecs",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-docpath"
+version = "0.23.1"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
@@ -3514,26 +3439,25 @@ name = "halopdf-engine"
 version = "0.23.1"
 dependencies = [
  "chrono",
- "craft-cms",
- "craft-docpath",
  "craft-font-catalog",
- "craft-image-codecs",
- "craft-tiff",
  "getrandom 0.4.3",
  "halopdf-a11y",
  "halopdf-annot",
  "halopdf-audit",
+ "halopdf-cms",
  "halopdf-compare",
  "halopdf-content",
  "halopdf-cos",
  "halopdf-create",
  "halopdf-cutout",
+ "halopdf-docpath",
  "halopdf-edit",
  "halopdf-export",
  "halopdf-filters",
  "halopdf-fonts",
  "halopdf-forms",
  "halopdf-geom",
+ "halopdf-image-codecs",
  "halopdf-measure",
  "halopdf-model",
  "halopdf-ocr",
@@ -3545,6 +3469,7 @@ dependencies = [
  "halopdf-render",
  "halopdf-sign",
  "halopdf-testkit",
+ "halopdf-tiff",
  "halopdf-xfdf",
  "halopdf-zip",
  "icu_properties",
@@ -3620,6 +3545,28 @@ name = "halopdf-geom"
 version = "0.23.1"
 
 [[package]]
+name = "halopdf-image-codecs"
+version = "0.23.1"
+dependencies = [
+ "flate2",
+ "half",
+ "halopdf-jpeg",
+ "halopdf-metadata",
+ "hayro-jpeg2000",
+ "image",
+ "image-webp",
+ "jpeg-encoder",
+ "png 0.18.1",
+ "proptest",
+ "rayon",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tiff",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
 name = "halopdf-interpret"
 version = "0.23.1"
 dependencies = [
@@ -3643,6 +3590,16 @@ version = "0.23.1"
 dependencies = [
  "fearless_simd 0.4.1",
  "hayro-ccitt",
+]
+
+[[package]]
+name = "halopdf-jpeg"
+version = "0.23.1"
+dependencies = [
+ "jpeg-decoder",
+ "jpeg-encoder",
+ "thiserror 2.0.21",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3670,6 +3627,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "halopdf-metadata"
+version = "0.23.1"
+dependencies = [
+ "proptest",
+]
+
+[[package]]
 name = "halopdf-model"
 version = "0.23.1"
 dependencies = [
@@ -3680,8 +3644,8 @@ dependencies = [
 name = "halopdf-ocr"
 version = "0.23.1"
 dependencies = [
- "craft-image-codecs",
  "halopdf-fonts",
+ "halopdf-image-codecs",
  "rten",
  "rten-imageproc",
  "rten-tensor",
@@ -3706,12 +3670,12 @@ dependencies = [
 name = "halopdf-optimize"
 version = "0.23.1"
 dependencies = [
- "craft-image-codecs",
- "craft-jpeg",
  "halopdf-annot",
  "halopdf-content",
  "halopdf-cos",
  "halopdf-filters",
+ "halopdf-image-codecs",
+ "halopdf-jpeg",
  "halopdf-model",
  "halopdf-render",
  "image",
@@ -3734,6 +3698,37 @@ dependencies = [
  "halopdf-oracle",
  "halopdf-syntax",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "halopdf-pkcs7"
+version = "0.23.1"
+dependencies = [
+ "aes",
+ "aws-lc-rs",
+ "base64 0.23.1",
+ "bp256",
+ "bp384",
+ "cbc",
+ "chrono",
+ "crypto-bigint",
+ "des",
+ "ecdsa",
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "hmac",
+ "p256",
+ "p384",
+ "p521",
+ "pbkdf2",
+ "rc2",
+ "ripemd",
+ "rsa",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "sha3",
+ "thiserror 2.0.21",
+ "zeroize",
 ]
 
 [[package]]
@@ -3769,8 +3764,8 @@ dependencies = [
 name = "halopdf-preflight"
 version = "0.23.1"
 dependencies = [
- "craft-cms",
  "flate2",
+ "halopdf-cms",
  "halopdf-content",
  "halopdf-cos",
  "halopdf-model",
@@ -3781,8 +3776,8 @@ dependencies = [
 name = "halopdf-print"
 version = "0.23.1"
 dependencies = [
- "craft-cms",
  "craft-print",
+ "halopdf-cms",
  "halopdf-content",
  "halopdf-cos",
  "halopdf-model",
@@ -3811,7 +3806,6 @@ name = "halopdf-redact"
 version = "0.23.1"
 dependencies = [
  "aho-corasick",
- "craft-jpeg",
  "halopdf-annot",
  "halopdf-content",
  "halopdf-cos",
@@ -3820,6 +3814,7 @@ dependencies = [
  "halopdf-fonts",
  "halopdf-forms",
  "halopdf-geom",
+ "halopdf-jpeg",
  "halopdf-model",
  "halopdf-render",
  "halopdf-testkit",
@@ -3875,7 +3870,6 @@ dependencies = [
  "bp384",
  "cbc",
  "chrono",
- "craft-pkcs7",
  "crypto-bigint",
  "des",
  "ecdsa",
@@ -3886,6 +3880,7 @@ dependencies = [
  "halopdf-cos",
  "halopdf-fonts",
  "halopdf-model",
+ "halopdf-pkcs7",
  "halopdf-testkit",
  "hmac",
  "p256",
@@ -3902,6 +3897,18 @@ dependencies = [
  "sha3",
  "thiserror 2.0.21",
  "zeroize",
+]
+
+[[package]]
+name = "halopdf-stream-codecs"
+version = "0.23.1"
+dependencies = [
+ "fax",
+ "halopdf-jbig2",
+ "hayro-ccitt",
+ "proptest",
+ "thiserror 2.0.21",
+ "weezl 0.2.1",
 ]
 
 [[package]]
@@ -3930,6 +3937,16 @@ name = "halopdf-testkit"
 version = "0.23.1"
 
 [[package]]
+name = "halopdf-tiff"
+version = "0.23.1"
+dependencies = [
+ "image",
+ "proptest",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "halopdf-ui-egui"
 version = "0.23.1"
 dependencies = [
@@ -3940,7 +3957,6 @@ dependencies = [
  "chrono",
  "craft",
  "craft-i18n",
- "craft-image-codecs",
  "craft-keymap",
  "craft-menu",
  "craft-quit",
@@ -3955,6 +3971,7 @@ dependencies = [
  "halopdf-cos",
  "halopdf-engine",
  "halopdf-fonts",
+ "halopdf-image-codecs",
  "halopdf-model",
  "halopdf-ocr",
  "halopdf-platform",
@@ -4727,6 +4744,15 @@ checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
+]
+
+[[package]]
+name = "jpeg-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00810f1d8b74be64b13dbf3db89ac67740615d6c891f0e7b6179326533011a07"
+dependencies = [
+ "rayon",
 ]
 
 [[package]]
@@ -9645,10 +9671,10 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "chrono",
- "craft-image-codecs",
  "halopdf-cos",
  "halopdf-engine",
  "halopdf-fonts",
+ "halopdf-image-codecs",
  "halopdf-oracle",
  "halopdf-render",
  "serde",

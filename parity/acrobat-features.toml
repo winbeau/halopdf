@@ -274,8 +274,8 @@ tier = "P0"
 milestone = "M1"
 status = "shipped"
 commands = ["file.save"]
-evidence = ["vendor/craft-libs/crates/atomic/src/tests.rs::attributes_set_while_staging_are_kept", "vendor/craft-libs/crates/atomic/src/tests.rs::oversized_attributes_refuse_the_save_and_keep_the_target", "crates/ui-egui/tests/it/editing.rs::save_writes_an_incremental_update_and_clears_dirty", "crates/engine/src/tests.rs::save_is_incremental_stamps_mod_date_and_rebases", "crates/organize/src/tests.rs::successive_incremental_saves_stack_revisions"]
-notes = "The atomic write is the shared craft_atomic writer: it stages to a new, randomly named file, so a file or link planted at the staging path is never written through (desktop app, automation and CLI). On macOS, accessible destination xattrs (including Finder tags) are copied before flush/rename; errors, metadata limits or a changed post-read size refuse the save without replacing the file. System-managed provenance is excluded. Permissions, ACLs, hard-link identity and creation dates are not preserved by this change (#2658)."
+evidence = ["crates/atomic/src/tests.rs::attributes_set_while_staging_are_kept", "crates/atomic/src/tests.rs::oversized_attributes_refuse_the_save_and_keep_the_target", "crates/ui-egui/tests/it/editing.rs::save_writes_an_incremental_update_and_clears_dirty", "crates/engine/src/tests.rs::save_is_incremental_stamps_mod_date_and_rebases", "crates/organize/src/tests.rs::successive_incremental_saves_stack_revisions"]
+notes = "The atomic write is the shared halopdf_atomic writer: it stages to a new, randomly named file, so a file or link planted at the staging path is never written through (desktop app, automation and CLI). On macOS, accessible destination xattrs (including Finder tags) are copied before flush/rename; errors, metadata limits or a changed post-read size refuse the save without replacing the file. System-managed provenance is excluded. Permissions, ACLs, hard-link identity and creation dates are not preserved by this change (#2658)."
 
 [[feature]]
 id = "core.save-as-full-rewrite"
@@ -7763,7 +7763,7 @@ milestone = "M11"
 status = "partial"
 commands = []
 evidence = ["crates/print/src/colour.rs::black_point_compensation_keeps_dark_shadows_apart", "crates/print/src/colour.rs::rgb_profiles_convert_the_values_and_keep_alpha", "crates/engine/src/tests.rs::app_managed_colour_converts_the_printed_pictures", "crates/print/src/colour.rs::cmyk_and_other_bytes_are_refused"]
-notes = "doc_print color_management app (#6269): the pages print as images (dpi, grayscale apply), converted from sRGB into an RGB or grey ICC printer profile (a file) with a rendering intent and black point compensation (default on), through craft-cms; the default leaves colour to the printer as before. The driver's own colour management should be off for such a job. Still missing against Acrobat: the Print dialog's Color Handling choice, CMYK printer profiles, vector pages converted without rendering them, and the document's output intent as the source of DeviceCMYK colours."
+notes = "doc_print color_management app (#6269): the pages print as images (dpi, grayscale apply), converted from sRGB into an RGB or grey ICC printer profile (a file) with a rendering intent and black point compensation (default on), through halopdf-cms; the default leaves colour to the printer as before. The driver's own colour management should be off for such a job. Still missing against Acrobat: the Print dialog's Color Handling choice, CMYK printer profiles, vector pages converted without rendering them, and the document's output intent as the source of DeviceCMYK colours."
 
 [[feature]]
 id = "print.advanced-print-separations"

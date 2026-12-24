@@ -291,12 +291,12 @@ impl Extensions {
 
 impl Certificate {
     pub fn parse(raw: &[u8]) -> Result<Certificate, SignError> {
-        craft_pkcs7::x509::Certificate::parse(raw).map(Self::from_shared).map_err(crate::der::app_error)
+        halopdf_pkcs7::x509::Certificate::parse(raw).map(Self::from_shared).map_err(crate::der::app_error)
     }
 
-    pub(crate) fn from_shared(cert: craft_pkcs7::x509::Certificate) -> Self {
+    pub(crate) fn from_shared(cert: halopdf_pkcs7::x509::Certificate) -> Self {
         let parsed = cert.into_parts();
-        use craft_pkcs7::keys::PublicKey as Shared;
+        use halopdf_pkcs7::keys::PublicKey as Shared;
         let public_key = match parsed.public_key {
             Shared::Rsa { n, e } => PublicKey::Rsa { n, e },
             Shared::P256(v) => PublicKey::P256(v),

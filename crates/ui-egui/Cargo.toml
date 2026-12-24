@@ -44,7 +44,6 @@ web-time = { workspace = true }
 bytemuck = { version = "1", features = ["extern_crate_alloc"] }
 
 rfd = { workspace = true }
-craft-image-codecs = { workspace = true }
 base64 = "0.23"
 # Unicode bidi paragraph segmentation for right-to-left comment wrapping; egui 0.37's epaint owns
 # display reordering. Already in the tree through egui’s epaint.
@@ -92,6 +91,7 @@ halopdf-testkit = { workspace = true }
 # Files the tests make and read back object by object; the interface itself goes through the engine.
 halopdf-cos = { workspace = true }
 halopdf-content = { workspace = true }
+halopdf-image-codecs = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-zip = { workspace = true }
 # The fixture and suite runner the component trials drive the app's components with.

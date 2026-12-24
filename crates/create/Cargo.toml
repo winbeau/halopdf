@@ -13,9 +13,9 @@ halopdf-cos = { workspace = true }
 halopdf-filters = { workspace = true }
 halopdf-model = { workspace = true }
 halopdf-fonts = { workspace = true }
-craft-image-codecs = { workspace = true }
-craft-jpeg = { workspace = true }
-craft-tiff = { workspace = true }
+halopdf-image-codecs = { workspace = true }
+halopdf-jpeg = { workspace = true }
+halopdf-tiff = { workspace = true }
 # The parts of a PowerPoint file and their XML, both read within limits.
 halopdf-zip = { workspace = true }
 halopdf-xml = { workspace = true }

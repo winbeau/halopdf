@@ -140,14 +140,14 @@ pub(crate) fn mark_source(doc: &mut halopdf_cos::Document, f: &MarkFile) -> Resu
 
 /// The dimensions of an image from its bytes (JPEG, PNG, TIFF), without decoding the full raster.
 pub fn image_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
-    match craft_image_codecs::detect(bytes)? {
-        craft_image_codecs::Format::Tiff => {
-            let info = craft_image_codecs::tiff_info(bytes).ok()?;
+    match halopdf_image_codecs::detect(bytes)? {
+        halopdf_image_codecs::Format::Tiff => {
+            let info = halopdf_image_codecs::tiff_info(bytes).ok()?;
             let page = info.default_page().and_then(|i| info.pages.get(i))?;
             let (w, h) = (page.width, page.height);
-            if (5..=8).contains(&craft_image_codecs::tiff_orientation(bytes)) { Some((h, w)) } else { Some((w, h)) }
+            if (5..=8).contains(&halopdf_image_codecs::tiff_orientation(bytes)) { Some((h, w)) } else { Some((w, h)) }
         }
-        craft_image_codecs::Format::Png => {
+        halopdf_image_codecs::Format::Png => {
             if bytes.get(12..16)? != b"IHDR" {
                 return None;
             }
@@ -155,7 +155,7 @@ pub fn image_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
             let h = u32::from_be_bytes(bytes.get(20..24)?.try_into().ok()?);
             (w > 0 && h > 0).then_some((w, h))
         }
-        _ => craft_image_codecs::probe_size(bytes).ok(),
+        _ => halopdf_image_codecs::probe_size(bytes).ok(),
     }
 }
 
@@ -164,8 +164,8 @@ mod tests {
     use super::*;
 
     fn phone_jpeg(w: u32, h: u32, orientation: u8) -> Vec<u8> {
-        let img = craft_image_codecs::Image::from_u8(w, h, craft_image_codecs::ChannelLayout::Rgb, [20u8; 3].repeat((w * h) as usize)).unwrap();
-        let jpeg = craft_image_codecs::encode(&img, craft_image_codecs::Format::Jpeg, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(w, h, halopdf_image_codecs::ChannelLayout::Rgb, [20u8; 3].repeat((w * h) as usize)).unwrap();
+        let jpeg = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Jpeg, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
         let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
         exif.extend_from_slice(&[orientation, 0, 0, 0, 0, 0, 0, 0]);
         let mut out = jpeg[..2].to_vec();

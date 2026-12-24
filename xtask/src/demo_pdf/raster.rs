@@ -37,8 +37,8 @@ pub fn mandelbrot_png(size: u32) -> Result<Vec<u8>> {
         }
     }
 
-    let img = craft_image_codecs::Image::from_u8(size, size, craft_image_codecs::ChannelLayout::Rgb, rgb)?;
-    let png_bytes = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default())?;
+    let img = halopdf_image_codecs::Image::from_u8(size, size, halopdf_image_codecs::ChannelLayout::Rgb, rgb)?;
+    let png_bytes = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default())?;
     Ok(png_bytes)
 }
 

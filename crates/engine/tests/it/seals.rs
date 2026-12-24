@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use craft_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 use halopdf_cos::{Object, Stream};
 use halopdf_engine::cutout::Picture;
 use halopdf_engine::seal::{Across, MM, Mark, Side, Spot, png_of, stamp_pages, upright_box};
 use halopdf_engine::{DocId, Edit, ImageEdit, MarkFile, Session, StampShape, optimize, rect_quad};
+use halopdf_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 
 use crate::support::pdf;
 
@@ -299,7 +299,7 @@ fn strip_pixels(s: &Session, id: DocId, page: usize) -> (u32, Vec<u8>) {
     let first = doc.resolve(&doc.resolve(&annots).as_array().unwrap()[0]).as_dict().unwrap().reference(b"PCPicture").unwrap();
     assert!(picture.contains(&first));
     let (_, png) = halopdf_create::image_file(&doc, first).unwrap();
-    let image = craft_image_codecs::decode(&png).unwrap();
+    let image = halopdf_image_codecs::decode(&png).unwrap();
     (image.width(), image.to_rgba8())
 }
 
@@ -316,7 +316,7 @@ fn photo(w: u32, h: u32) -> Vec<u8> {
         }
     });
     let image = Image::from_u8(w, h, ChannelLayout::Rgb, rgb.collect()).unwrap();
-    craft_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions::default()).unwrap()
+    halopdf_image_codecs::encode(&image, Format::Jpeg, &EncodeOptions::default()).unwrap()
 }
 
 fn held(jpeg: &[u8], orientation: u8) -> Vec<u8> {
@@ -399,7 +399,7 @@ fn a_picture_is_placed_at_its_size_and_at_most_half_the_page() {
 #[test]
 fn a_webp_picture_can_be_placed() {
     let image = Image::from_u8(40, 20, ChannelLayout::Rgba, [200u8, 30, 30, 128].repeat(800)).unwrap();
-    let webp = craft_image_codecs::encode(&image, Format::WebP, &EncodeOptions::default()).unwrap();
+    let webp = halopdf_image_codecs::encode(&image, Format::WebP, &EncodeOptions::default()).unwrap();
     let (mut s, id) = open(pages(&[(200, 200, 0)]));
     s.apply(id, Edit::AddImage { page: 0, rect: None, name: "a.webp".into(), bytes: Arc::new(webp) }).unwrap();
     let (w, px) = drawn(&s, id, 0, 1.0);
@@ -433,7 +433,7 @@ fn a_heic_photo_is_read_by_the_mac() {
 fn a_picture_fades_and_comes_back() {
     let (mut s, id) = open(pages(&[(200, 200, 0)]));
     let image = Image::from_u8(40, 40, ChannelLayout::Rgb, [200u8, 0, 0].repeat(1600)).unwrap();
-    let png = craft_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).unwrap();
+    let png = halopdf_image_codecs::encode(&image, Format::Png, &EncodeOptions::default()).unwrap();
     s.apply(id, Edit::AddImage { page: 0, rect: None, name: "a.png".into(), bytes: Arc::new(png) }).unwrap();
     let green = |s: &Session, x: usize| drawn(s, id, 0, 1.0).1[100 * 200 + x][1];
     let change = |s: &mut Session, change: ImageEdit| s.apply(id, Edit::EditPageImage { page: 0, index: 0, change }).map(|_| ());

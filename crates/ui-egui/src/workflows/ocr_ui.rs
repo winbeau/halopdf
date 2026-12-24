@@ -1008,8 +1008,8 @@ mod tests {
 
     /// A one-page PDF that is one picture covering the page.
     fn scan() -> Vec<u8> {
-        let img = craft_image_codecs::Image::from_u8(8, 8, craft_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
-        let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(8, 8, halopdf_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
+        let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
         Session::new().create_from_images(&[("scan.png".into(), png)]).unwrap().to_vec()
     }
 
@@ -1131,8 +1131,8 @@ mod tests {
         assert_eq!(found(&mut app), None);
         assert!(app.views[0].auto_ocr_skipped.contains_key(&0), "remembered with the document's generation");
         let id = app.active_ids().unwrap().1;
-        let img = craft_image_codecs::Image::from_u8(8, 8, craft_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
-        let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(8, 8, halopdf_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
+        let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
         let add = Edit::AddImage { page: 0, rect: Some([0.0, 0.0, 595.0, 842.0]), name: "scan.png".into(), bytes: Arc::new(png) };
         app.session.apply(id, add).unwrap();
         assert_eq!(found(&mut app), Some(0), "a picture over the page makes it a scan");
@@ -1193,8 +1193,8 @@ mod tests {
         deliver(&app, &jobs, id, Ok(vec![one_word_page(None, Vec::new())]));
         app.views[0].auto_ocr_tried.insert(0);
         // The document changes while the run is out.
-        let img = craft_image_codecs::Image::from_u8(8, 8, craft_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
-        let png = craft_image_codecs::encode(&img, craft_image_codecs::Format::Png, &craft_image_codecs::EncodeOptions::default()).unwrap();
+        let img = halopdf_image_codecs::Image::from_u8(8, 8, halopdf_image_codecs::ChannelLayout::Rgba, [250, 250, 250, 255].repeat(64)).unwrap();
+        let png = halopdf_image_codecs::encode(&img, halopdf_image_codecs::Format::Png, &halopdf_image_codecs::EncodeOptions::default()).unwrap();
         app.session.apply(id, Edit::AddImage { page: 0, rect: Some([10.0, 10.0, 50.0, 50.0]), name: "p.png".into(), bytes: Arc::new(png) }).unwrap();
         app.poll_ocr(&egui::Context::default());
         assert!(app.ocr_run.is_none(), "the run is over");

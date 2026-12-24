@@ -46,6 +46,16 @@ pub const TABLE: &[(&str, Class)] = &[
     ("zip", Class::Standalone(0)),
     ("xml", Class::Standalone(0)),
     ("codepage", Class::Standalone(0)),
+    // Saving files, paths stored in documents, pictures, colour and signatures (from craft-libs).
+    ("atomic", Class::Standalone(0)),
+    ("docpath", Class::Standalone(0)),
+    ("jpeg", Class::Standalone(0)),
+    ("tiff", Class::Standalone(0)),
+    ("metadata", Class::Standalone(0)),
+    ("image-codecs", Class::Standalone(0)),
+    ("stream-codecs", Class::Standalone(0)),
+    ("cms", Class::Standalone(0)),
+    ("pkcs7", Class::Standalone(0)),
     // L1 object layer
     ("cos", Class::Standalone(1)),
     // Office documents (from craft-libs), below the exports: each at the lowest layer its dependencies allow
@@ -113,14 +123,25 @@ pub const TABLE: &[(&str, Class)] = &[
 ];
 
 /// Workspace crates a standalone crate may use (architecture §3 rule 3: `cos → filters, crypt, geom`, and the renderer's
-/// reader, which its tests read what it writes with).
-pub const STANDALONE_DEPS: &[(&str, &[&str])] =
-    &[("cos", &["filters", "crypt", "geom", "syntax"]), ("cmap", &["postscript"]), ("syntax", &["jbig2"])];
+/// reader, which its tests read what it writes with; `cutout`'s tests read pictures).
+pub const STANDALONE_DEPS: &[(&str, &[&str])] = &[
+    ("cos", &["filters", "crypt", "geom", "syntax"]),
+    ("cmap", &["postscript"]),
+    ("syntax", &["jbig2"]),
+    ("stream-codecs", &["jbig2"]),
+    ("image-codecs", &["jpeg", "metadata"]),
+    ("cutout", &["image-codecs"]),
+];
 
 /// Allowed same-layer edges (architecture §3 rule 1).
 pub const SIDEWAYS: &[(&str, &str)] = &[
     ("cmap", "postscript"),
     ("syntax", "jbig2"),
+    ("stream-codecs", "jbig2"),
+    ("image-codecs", "jpeg"),
+    ("image-codecs", "metadata"),
+    // Only its tests and an example, to read pictures.
+    ("cutout", "image-codecs"),
     ("render", "raster"),
     // RTF is read into and written from the flow model, and `export` (L4) needs it a layer below itself.
     ("rtf", "flow"),

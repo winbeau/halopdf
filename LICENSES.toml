@@ -16,7 +16,7 @@ sha256 = "cd7032ea33b71427f188e34ffb4aee9d6868a57fd196037c5c8b2be03a2a0352"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "13349de6b9d4d789c95fa5f5e6469a692e93aa17635cf1583a982d3102ed3964"
+sha256 = "5c24c877dd7eab7bff9c9122d26c2538021d677cf8392141923f359cf57abb78"
 
 [[document]]
 source = "licenses/edit-session/LICENSE-MIT"
@@ -40,6 +40,38 @@ sha256 = "2f42c0cafc8ad394d91373fe1f342aee5453850b151a51405c68cae9ada86d26"
 origin = "https://github.com/storytold/craft-libs/blob/main/LICENSE-MIT"
 
 [[document]]
+source = "licenses/craft-libs/LICENSE-CC0"
+licences = ["CC0-1.0"]
+destination = "licenses/craft-libs/LICENSE-CC0"
+sha256 = "469d87b5fa48f8aaf69e25f4fcac3a309c97dbb7d561b917638abdb640e004d9"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/LICENSE-MIT"
+licences = ["MIT"]
+destination = "licenses/jpeg-encoder-0.6.1/LICENSE-MIT"
+sha256 = "4d022727ea392ebba2fe5e9a5f78c610a0eae506b491f3db29c78b6d430d6503"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#LICENSE-MIT"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/LICENSE-APACHE"
+licences = ["Apache-2.0"]
+destination = "licenses/jpeg-encoder-0.6.1/LICENSE-APACHE"
+sha256 = "85a884980abd6032fc6b5439ba918ab16db9ac9051b5cf18db9c27c587df07c0"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#LICENSE-APACHE"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/IJG-NOTICE.txt"
+destination = "licenses/jpeg-encoder-0.6.1/IJG-NOTICE.txt"
+sha256 = "432424ca69caaa82565c0491c11cdab311a2e7d39180970b8ba22017996bf678"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/fdct.rs"
+
+[[document]]
+source = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
+destination = "licenses/jpeg-encoder-0.6.1/SIMD-NOTICE.txt"
+sha256 = "ee36eeaa9df1f7f09c7046f428ce4a848fcf518394e63d3e2125ec261949e8ba"
+origin = "https://static.crates.io/crates/jpeg-encoder/jpeg-encoder-0.6.1.crate#src/avx2/fdct.rs"
+
+[[document]]
 source = "licenses/pptx-precise-mac/LICENSE"
 licences = ["MIT"]
 destination = "licenses/pptx-precise-mac/LICENSE"
@@ -49,12 +81,12 @@ origin = "https://github.com/winbeau/pptx-precise-mac/blob/70a476d/LICENSE"
 [[document]]
 source = "assets/app-icon/LICENSE-document.txt"
 destination = "assets/app-icon/LICENSE-document.txt"
-sha256 = "64a3137e3d5cc41e5b78d2ad8dd9ddddd6588283f9f7b3128aa6a8a50852fb9a"
+sha256 = "18080a60cd0283dcf7ce7b852a1a1dfec9f7d3eda23cbc6e0672c400008bc185"
 
 [[document]]
 source = "assets/app-icon/LICENSE.txt"
 destination = "assets/app-icon/LICENSE.txt"
-sha256 = "b768acafe6cbad8247eedf86b5b5381feefcd4ee0f8c7808b86811bc687cf37b"
+sha256 = "b00f89f36fe6bcbb4fc616ddb7f5476b05832827937ee4a99f58b44fddf3f70e"
 
 [[document]]
 source = "assets/fonts/OFL-DancingScript.txt"
@@ -122,13 +154,6 @@ licences = ["MIT"]
 destination = "licenses/egui-emoji-icon-font-mit-license.txt"
 sha256 = "b9d2c1d909aa149996fd4c91dcb92b2362a04431640c1d200959da94caf8cde1"
 origin = "https://raw.githubusercontent.com/emilk/egui/0.36.2/crates/epaint_default_fonts/fonts/emoji-icon-font-mit-license.txt"
-
-[[document]]
-source = "licenses/prc-rs-LICENSE.txt"
-licences = ["MIT"]
-destination = "licenses/prc-rs-LICENSE.txt"
-sha256 = "ddb846513d92153d8fa16b18ed3e7c86953a582f0d2f49f02b29f1bd569dac58"
-origin = "https://raw.githubusercontent.com/ralovich/prc-rs/287b671bb5b31b05efb5ec1b98f7c359b9e4dd7d/LICENSE"
 
 [[document]]
 source = "licenses/pdf-backend/hayro-interpret/LICENSE-APACHE"

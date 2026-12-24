@@ -9,8 +9,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-pub use craft_cms::Intent;
-use craft_cms::{Builtin, ColorSpace, Profile, TransformOptions};
+pub use halopdf_cms::Intent;
+use halopdf_cms::{Builtin, ColorSpace, Profile, TransformOptions};
 
 /// The largest profile read from disk. Printer profiles with large tables are a few megabytes.
 pub const MAX_PROFILE_BYTES: u64 = 32 << 20;
@@ -101,7 +101,7 @@ impl ManagedColour {
     /// place. A grey profile's value is written to all three channels.
     pub fn convert(&self, rgba: &mut [u8]) -> Result<(), String> {
         let opts = TransformOptions { intent: self.intent, bpc: self.black_point, ..TransformOptions::default() };
-        let t = craft_cms::cached(Builtin::Srgb.profile(), &self.profile.profile, opts)
+        let t = halopdf_cms::cached(Builtin::Srgb.profile(), &self.profile.profile, opts)
             .map_err(|e| format!("can't convert into the printer profile: {e}"))?;
         let source = rgba.to_vec();
         if self.profile.is_gray() {
@@ -120,7 +120,7 @@ impl ManagedColour {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use craft_cms::Curve;
+    use halopdf_cms::Curve;
 
     /// A source longer than the limit is refused after reading one byte past it, not read whole.
     #[test]

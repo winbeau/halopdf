@@ -11,8 +11,6 @@
 ## 可靠性，要核实
 
 - `crates/redact/src/verify/`（只有测试用）把清除过的 JPEG 图片报成“没有清除”，因为它不解码 JPEG。
-- `craft-jpeg` 和 `craft-atomic` 在 `vendor/` 里，它们自己的测试（包括涂黑用的 `clear`、清理保存残留的 `remove_abandoned`）不进全量测试；涂黑模块和 `apps/halopdf` 里有对应的测试。并入 `crates/` 时一起解决。
-- `craft-atomic` 的测试 `private_staging_preserves_existing_modes_after_callback` 在这台 Mac 上失败，和我们的改动无关：文件权限只有“写”（0200）时，读不到扩展属性，保存被拒绝，原文件不变。
 - 保存中断的临时文件：“最近使用”里的文件所在的文件夹，启动后会清掉 24 小时没动过的。另存到别的文件夹时会记下文件夹，被中断后下次启动也去清；证书签名的另存不走这条路，还没有。
 - 本机没有合适的中文字体时，新加的中文仍是内置的霞鹜文楷；`craft-fonts` 里的思源黑体超过内置大小上限，没有编进去。
 - 粗于 4 磅的线被涂黑框盖住中心线时，框外那半边线宽也会删掉；平铺图案和网格渐变填充的图形整个删除。都计入 `paths_lost`。
@@ -150,3 +148,9 @@
 - 预设形状的数据（`crates/drawingml` 的 `preset_text.txt`、测试用的 `preset_table.txt`）由 ECMA-376 标准附带的 XML 算出来，登记为
   MIT OR Apache-2.0；生成脚本的说明里提到 LibreOffice 源码里也有这份 XML。对外发布前再核对一次来源。
 - `vendor/craft-libs` 自己的工作区直接打不开（`Cargo.toml` 里还指着没有的 `vendor/krilla`），组件库自己的测试要绕一下才能跑；W4 之后就没有这个工作区了。
+
+## 合并第十一批时留下的（2026-12-24，`b9add457`）
+
+- `jpeg` 的测试图是 IJG 许可，`cms` 的测试数据 `FOGRA39.txt` 是 Fogra 自己的条款，都只给测试用、不随程序发布。许可表里没有这两种，
+  先放在 `vendor/craft-libs/test-data`；W4 删 `vendor/` 之前问用户：把 IJG 加进许可表，或换成自己生成的测试图。
+- 保存用的临时文件名结尾仍是 `.craft_tmp`，几个颜色配置文件的说明里还有 `PhotoCraft`、`craft-cms`：前者和旧版并存时要认得，后者写在用户文件里，都不改。
