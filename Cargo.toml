@@ -175,52 +175,6 @@ debug = false
 opt-level = 2
 debug = false
 
-# The office crates stay optimised as they were as dependencies. It matters little to their tests (10.6 s against 11.9 s
-# in all, 2026-12-24) and takes 130 s more processor time to build them.
-[profile.dev.package.halopdf-xml]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-zip]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-codepage]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-opc]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-math]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-drawingml]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-wordmodel]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-flow]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-docx]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-pptx]
-opt-level = 2
-debug = false
-
-[profile.dev.package.halopdf-rtf]
-opt-level = 2
-debug = false
-
 [profile.dev.package.halopdf-ui-egui]
 incremental = true
 
