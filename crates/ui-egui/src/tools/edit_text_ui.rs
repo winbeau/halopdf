@@ -800,6 +800,13 @@ impl LineEditor {
         (self.crowded.text, self.crowded.drawing)
     }
 
+    /// Whether the open paragraph, whose box ends at `bottom` on screen, lies over text, or else over anything drawn: as its draft
+    /// does, `draft`, or as changes of its format left it. What is typed since tells for itself.
+    fn lies_over(&self, draft: (bool, bool), bottom: f32) -> (bool, bool) {
+        let text = draft.0 || self.crowded.text && !self.has_unsaved_text();
+        (text, !text && (draft.1 || self.crowded.drawing && bottom > self.rect.bottom() - 1.0))
+    }
+
     /// What is below has gone down.
     pub(crate) fn has_room(&mut self) {
         self.crowded = Crowded::default();
@@ -1730,9 +1737,7 @@ fn editor_session(
         };
         if let Some(stroke) = session.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
             let mut at = |(x, y): (f32, f32)| host.hit(host.page_to_doc(x, y)).0;
-            // What it has selected of several paragraphs shows on the page.
-            let to = if session.text.selection.is_some() { stroke.from } else { stroke.to };
-            selection = TextSelection::new(at(stroke.from), at(to));
+            selection = TextSelection::new(at(stroke.from), at(stroke.end_in_editor(session.text.selection.is_some())));
             if stroke.released {
                 session.stroke = None;
                 if session.brush.on {
@@ -1768,20 +1773,9 @@ fn editor_session(
     if session.brush.stop {
         ed.focus = true;
     }
-    // A drag that began in the open text goes on into the next paragraph.
-    let (origin_of_press, pointer, up) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos(), i.pointer.primary_released()));
-    if output.response.is_pointer_button_down_on() && session.stroke.is_none() && !session.brush.on {
-        let began = origin_of_press.filter(|from| editor_rect.contains(*from));
-        session.drag_from = began.map(|from| xf.screen_to_view(from)).or(session.drag_from);
-    }
-    let dragged = session.drag_from.zip(pointer).filter(|(from, to)| xf.norm_to_screen(from.0 / xf.pw, from.1 / xf.ph).distance(*to) > 4.0);
-    session.drag_from = session.drag_from.filter(|_| !up);
-    if let Some((from, to)) = dragged {
-        let over = press::go_over(session, doc, page, (from, xf.screen_to_view(to)), up);
-        ctx.request_repaint();
-        if over && up {
-            return None;
-        }
+    let held = output.response.is_pointer_button_down_on();
+    if drag_goes_out(&ctx, session, doc, page, (&xf, editor_rect), held) {
+        return None;
     }
     let ed = session.line_editor.as_mut()?;
     let mut lined = Vec::new();
@@ -1804,9 +1798,7 @@ fn editor_session(
         ParagraphText::new(origin, Arc::clone(&galley), text_color, lined.clone()).show_at(ui, page_clip);
     }
     let over_text = over_text.or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect))).unwrap_or_default();
-    // As the changes of its format left it; what is typed since tells for itself.
-    let over_text = over_text || ed.crowded.text && !ed.has_unsaved_text();
-    let over_drawing = (over_drawing || ed.crowded.drawing && live.bottom() > ed.rect.bottom() - 1.0) && !over_text;
+    let (over_text, over_drawing) = ed.lies_over((over_text, over_drawing), live.bottom());
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
@@ -1824,7 +1816,7 @@ fn editor_session(
     ed.make_room = taken && !again;
     ed.focus |= again;
     session.wants_room |= again;
-    let ended = if taken { Some(EditorEnd::Commit).filter(|_| !again) } else { ended };
+    let ended = if taken { (!again).then_some(EditorEnd::Commit) } else { ended };
     if redraws {
         session.text_background.no_look();
     } else if let Some(mut picture) = session.text_background.scan.letters.shape(&xf, ctx.pixels_per_point()).filter(|_| by_page && drawn) {
@@ -1846,6 +1838,30 @@ fn editor_session(
         }
         Some(_) => take_paragraph_edit(session),
     }
+}
+
+/// Follows a press that began in the open text, whose editor is at `rect` of `page` and has the button (`held`): a drag can go on
+/// into the next paragraph ([`press::go_over`]). Whether it did and is over: the paragraph is closed then.
+fn drag_goes_out(
+    ctx: &egui::Context,
+    session: &mut PageSession,
+    doc: &halopdf_engine::Document,
+    page: usize,
+    (xf, rect): (&PageXform, Rect),
+    held: bool,
+) -> bool {
+    /// Less far the pointer hasn't gone anywhere (screen pixels).
+    const STILL: f32 = 4.0;
+    let (origin, pointer, up) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos(), i.pointer.primary_released()));
+    if held && session.stroke.is_none() && !session.brush.on {
+        let began = origin.filter(|from| rect.contains(*from));
+        session.drag_from = began.map(|from| xf.screen_to_view(from)).or(session.drag_from);
+    }
+    let dragged = session.drag_from.zip(pointer).filter(|(from, to)| xf.norm_to_screen(from.0 / xf.pw, from.1 / xf.ph).distance(*to) > STILL);
+    session.drag_from = session.drag_from.filter(|_| !up);
+    let Some((from, to)) = dragged else { return false };
+    ctx.request_repaint();
+    press::go_over(session, doc, page, (from, xf.screen_to_view(to)), up) && up
 }
 
 /// What Format painter's brush does in the open text: a press there paints what it goes over once it is released, and Escape

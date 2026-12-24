@@ -38,6 +38,11 @@ impl Stroke {
         Stroke { page, block: usize::MAX, part: None, from, to, released: true }
     }
 
+    /// Where the selection in the paragraph's editor ends: nowhere, when the page shows what is selected of several (`over`).
+    pub(super) fn end_in_editor(&self, over: bool) -> (f32, f32) {
+        if over { self.from } else { self.to }
+    }
+
     /// Takes the `phase` of the press, on `page` as `xf` places it. `None` when the press was taken away.
     fn follow(mut self, phase: &PressPhase, xf: &PageXform) -> Option<Self> {
         match phase {

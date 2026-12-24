@@ -137,7 +137,7 @@ fn whole_words_and_case_follow_the_find_options() {
     assert_eq!(count(Replace { case_sensitive: true, whole_words: true, ..query("CAT", "dog") }), 1);
     let (mut s, id) = open(pdf(content));
     replace_all(&mut s, id, &Replace { whole_words: true, ..query("cat", "dog") });
-    assert_eq!(texts(&s, id, 0), ["dog Cats concat dog"]);
+    assert_eq!(texts(&s, id, 0), ["dog Cats concat DOG"]);
     // An empty replacement deletes the match.
     replace_all(&mut s, id, &query(" concat", ""));
     assert_eq!(texts(&s, id, 0), ["dog Cats dog"]);
@@ -264,7 +264,7 @@ fn a_longer_replacement_grows_one_row_to_the_margin() {
 }
 
 /// A match can run over a row's end hyphen, typed as the find bar reads it (the break is a space);
-/// Replace all then folds case, joins the rows and counts what the find bar counts. The word read
+/// Replace all then finds it in any case, writes it in that, joins the rows and counts what the find bar counts. The word read
 /// unhyphenated is also a find-bar match, but no paragraph's text holds it: left alone and counted.
 #[test]
 fn case_insensitive_replace_all_takes_a_match_across_a_hyphenated_row_end() {
@@ -283,7 +283,7 @@ fn case_insensitive_replace_all_takes_a_match_across_a_hyphenated_row_end() {
     let plan = s.get(id).unwrap().plan_replace(&[0], &q, Which::All, Some(&found)).unwrap();
     assert_eq!((plan.replaced, plan.skipped_total()), (2, 0));
     s.apply(id, plan.edit.unwrap()).unwrap();
-    assert_eq!(texts(&s, id, 0), ["An sample and an sample to end"]);
+    assert_eq!(texts(&s, id, 0), ["An SAMPLE and an Sample to end"]);
 }
 
 #[test]
