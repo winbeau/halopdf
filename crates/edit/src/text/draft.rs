@@ -42,7 +42,7 @@ pub fn text_draft(doc: &Document, page: usize, block: usize, text: &str, style: 
     let blocks = group_blocks(&lines);
     let source = blocks.get(block).ok_or_else(|| EditError::Invalid(format!("page {} has no paragraph {}", page + 1, block + 1)))?;
     let Rewritten { document, lines: now, own } = rewritten(doc, page, &lines, source, block, text, style)?;
-    let layout = TextEditLayout::of(source, &lines, &now, &own);
+    let layout = TextEditLayout::of((doc, page), source, &lines, &now, &own);
     let p = page_dict(&document, page)?;
     let mut resources = p.dict.get(b"Resources").and_then(|r| document.dict(r)).unwrap_or_default();
     let ops = joined(&content_streams(&document, &p.dict)?).parse().ops;

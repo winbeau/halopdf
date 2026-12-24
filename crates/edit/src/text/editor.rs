@@ -112,6 +112,8 @@ pub struct TextEditLayout {
     pub overflow: bool,
     /// Whether the draft lies over other text of the page that the paragraph didn't lie over.
     pub over_text: bool,
+    /// Whether it lies over a picture, a rule or a fill that the paragraph didn't lie over.
+    pub over_drawing: bool,
 }
 
 pub fn text_edit_layout(doc: &Document, page: usize, block: usize, text: &str, style: &BlockStyle) -> Result<TextEditLayout, EditError> {
@@ -162,8 +164,8 @@ pub(super) fn rewritten(
 }
 
 impl TextEditLayout {
-    /// How paragraph `source` of the page's `lines` lies once its lines are those of `now` that `own` names.
-    pub(super) fn of(source: &TextBlock, lines: &[TextLine], now: &[TextLine], own: &[usize]) -> TextEditLayout {
+    /// How paragraph `source` of `page` of `doc`, whose lines are `lines`, lies once its lines are those of `now` that `own` names.
+    pub(super) fn of((doc, page): (&Document, usize), source: &TextBlock, lines: &[TextLine], now: &[TextLine], own: &[usize]) -> TextEditLayout {
         let rows: Vec<[f64; 4]> = own.iter().filter_map(|i| now.get(*i)).map(shown_rect).collect();
         let rect = rows.iter().copied().reduce(super::union);
         let overflow = rect.is_some_and(|r| {
@@ -172,7 +174,8 @@ impl TextEditLayout {
         let old: Vec<[f64; 4]> = source.lines.iter().filter_map(|i| lines.get(*i)).map(|l| l.rect).collect();
         let mut others = lines.iter().enumerate().filter(|(i, l)| !source.lines.contains(i) && !l.text.trim().is_empty()).map(|(_, l)| l.rect);
         let over_text = others.any(|other| rows.iter().any(|r| lies_over(*r, other)) && !old.iter().any(|r| lies_over(*r, other)));
-        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text }
+        let over_drawing = overflow && super::room::over_drawings(doc, page, &old, &rows).unwrap_or(false);
+        TextEditLayout { source_rect: source.rect, draft_rect: rect, overflow, over_text, over_drawing }
     }
 }
 
@@ -188,10 +191,16 @@ pub(crate) fn layout_draft(
     style: &BlockStyle,
 ) -> Result<TextEditLayout, EditError> {
     if text == source.editor_text && *style == BlockStyle::default() {
-        return Ok(TextEditLayout { source_rect: source.rect, draft_rect: Some(source.rect), overflow: false, over_text: false });
+        return Ok(TextEditLayout {
+            source_rect: source.rect,
+            draft_rect: Some(source.rect),
+            overflow: false,
+            over_text: false,
+            over_drawing: false,
+        });
     }
     let now = rewritten(doc, page, lines, source, block, text, style)?;
-    Ok(TextEditLayout::of(source, lines, &now.lines, &now.own))
+    Ok(TextEditLayout::of((doc, page), source, lines, &now.lines, &now.own))
 }
 
 /// Where `line` shows letters. Spaces typed after a row's last word are drawn but show nothing, so an upright row is

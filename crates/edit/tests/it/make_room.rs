@@ -124,3 +124,49 @@ fn a_full_page_has_no_room() {
     let why = longer(&page(&full), MORE, true).map(|_| ()).unwrap_err();
     assert!(why.contains("enough room"), "{why}");
 }
+
+/// A table as browsers draw it: each border a thin fill of its own, the outer ones beside the cells. All of it goes down, and
+/// nothing stays behind.
+#[test]
+fn a_table_goes_down_whole() {
+    let mut table = String::from("0 g\n");
+    let (left, mid, right) = (40.0, 160.0, 372.0);
+    for row in 0..3 {
+        let y = 290.0 - 20.0 * f64::from(row);
+        // Its top border over each cell, and the borders beside the cells.
+        for (x, wide) in [(left, mid - left), (mid, right - mid)] {
+            table += &format!("{x} {y} {wide} 0.75 re f\n");
+        }
+        for x in [left - 0.75, mid - 0.75, right] {
+            table += &format!("{x} {} 0.75 20 re f\n", y - 20.0);
+        }
+        table += &format!("0.9 g {mid} {} {} 18 re f 0 g\n", y - 19.0, right - mid);
+        table += &format!("BT /F1 10 Tf 44 {} Td (Row {row}) Tj ET BT /F1 10 Tf 340 {} Td ({row}00) Tj ET\n", y - 13.0, y - 13.0);
+    }
+    let was = page(&table);
+    let is = longer(&was, MORE, true).unwrap();
+    let (before, after) = (pixels(&was), pixels(&is));
+    // From above the first border to below the last, at 2 pixels a point, over the whole width of the page.
+    let rows = |image: &[Vec<[u8; 4]>], down: usize| image[(400 - 293) * 2 + down..(400 - 226) * 2 + down].concat();
+    let far = rows(&before, 0).iter().zip(rows(&after, 48)).filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(b) > 40)).count();
+    assert_eq!(far, 0, "the table looks as it did, further down");
+    // And where it was, there is nothing but the longer paragraph: right of it the page is white down to the table.
+    let white = after[(400 - 300) * 2..(400 - 268) * 2].iter().all(|row| row[720..].iter().all(|p| p[0] > 250));
+    assert!(white, "no border stayed behind");
+}
+
+/// Text that comes to lie over a rule or a fill is told as well as over text; what the paragraph stood on before isn't.
+#[test]
+fn text_over_a_drawing_is_told() {
+    let layout = |below: &str, more: &str| {
+        let doc = Document::open(Arc::new(page(below))).unwrap();
+        let blocks = text_blocks(&doc, 0).unwrap();
+        let at = blocks.iter().position(|b| b.editor_text.starts_with("The first")).unwrap();
+        let draft = blocks[at].editor_text.replace("ends here.", more);
+        halopdf_edit::text::text_edit_layout(&doc, 0, at, &draft, &BlockStyle::default()).unwrap()
+    };
+    let head = "0 0 1 rg 40 300 320 20 re f 0 g\n";
+    assert!(layout(head, MORE).over_drawing && !layout(head, MORE).over_text, "the head of a table");
+    assert!(!layout(head, "is over.").over_drawing, "it has room");
+    assert!(!layout("0.9 g 20 200 360 170 re f 0 g\n", MORE).over_drawing, "a panel it stands on");
+}

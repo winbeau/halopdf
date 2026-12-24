@@ -1707,6 +1707,8 @@ fn editor_session(
         Picture::Letters(preview) => Some(preview.layout.over_text || ed.is_over_text(preview.layout.draft_rect)),
         Picture::Scan(_) => None,
     });
+    // A table's lines or a picture, that no text of the page tells of.
+    let over_drawing = matches!(letters.as_ref().map(|l| &l.picture), Some(Picture::Letters(preview)) if preview.layout.over_drawing);
     let (waiting, covers, by_page) = (scan.waiting, scan.covers, letters.is_some());
     let (output, galley, placed) = {
         let mut host = ParagraphHost {
@@ -1779,14 +1781,16 @@ fn editor_session(
         ParagraphText::new(origin, Arc::clone(&galley), text_color, lined.clone()).show_at(ui, page_clip);
     }
     let over_text = over_text.or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect))).unwrap_or_default();
+    let over_drawing = over_drawing && !over_text;
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
         over_text.then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
+        over_drawing.then(|| (Tone::Warn, tl!("This text runs over what is drawn below or beside it."))),
     ];
     // What is below can go down where the paragraph got longer.
     let lower = live.bottom() > ed.rect.bottom() + 1.0;
-    let offer = (over_text && lower && !ed.over_scan() && info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0))
+    let offer = ((over_text || over_drawing) && lower && !ed.over_scan() && info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0))
         .then(|| tl!("Move what is below down"));
     let (card, taken) = editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>(), offer);
     ed.offer = card.filter(|_| offer.is_some());
@@ -1830,6 +1834,24 @@ fn brush_over(
     }
     brush.stop |= output.changed || ended == Some(EditorEnd::Cancel);
     ended.filter(|end| *end != EditorEnd::Cancel)
+}
+
+/// Why a changed text was refused, in the user's language. `None` for a reason that has no words of its own there.
+pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str> {
+    match error.to_string().as_str() {
+        "the source font cannot show the replacement text" => Some(tl!("the source font cannot show the replacement text")),
+        "there isn't enough room at the end of the page for what is below" => {
+            Some(tl!("there isn't enough room at the end of the page for what is below"))
+        }
+        "something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself" => {
+            Some(tl!("something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself"))
+        }
+        "the text beside it goes on below, so what is below can't be moved by itself" => {
+            Some(tl!("the text beside it goes on below, so what is below can't be moved by itself"))
+        }
+        other if other.contains("what is below") => Some(tl!("what is below can't be moved on this page")),
+        _ => None,
+    }
 }
 
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They

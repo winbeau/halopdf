@@ -68,7 +68,7 @@ pub(crate) fn make_room(doc: &mut Document, page: usize, line: f64, by: f64, spa
     for item in moved.iter().filter_map(|i| painted.get(*i)) {
         let (first, last) = (*item.ops.start(), *item.ops.end());
         if item.size.is_some() {
-            let s = by_op.get(&first).ok_or_else(|| refused("text on the page can't be moved"))?;
+            let s = by_op.get(&first).ok_or_else(|| refused("what is below has text that can't be moved"))?;
             edits.insert(first, (moved_show(s, &ops, [0.0, -by])?, false));
             continue;
         }
@@ -108,9 +108,25 @@ pub(crate) fn make_room(doc: &mut Document, page: usize, line: f64, by: f64, spa
     Ok(())
 }
 
+/// Whether rows of text in `rows` lie over a picture, a rule or a fill of `page` that the rows in `were` didn't lie over.
+pub(super) fn over_drawings(doc: &Document, page: usize, were: &[[f64; 4]], rows: &[[f64; 4]]) -> Result<bool, EditError> {
+    let p = page_dict(doc, page)?;
+    let resources = p.dict.get(b"Resources").and_then(|r| doc.dict(r)).unwrap_or_default();
+    let ops = joined(&content_streams(doc, &p.dict)?).parse().ops;
+    let shown = interpret(doc, &ops, &resources, &mut HashMap::new(), &mut Carry::new(), None, None)?;
+    let (painted, _) = inventory(doc, &ops, &resources, &shown)?;
+    // To where its letters reach, not to the row below.
+    let covers = |row: &[f64; 4], other: &[f64; 4]| {
+        let less = 0.15 * (row[3] - row[1]);
+        row[2].min(other[2]) - row[0].max(other[0]) > 1.0 && other[1] < row[3] - less && other[3] > row[1] + less
+    };
+    let new = |p: &Painted| rows.iter().any(|row| covers(row, &p.rect)) && !were.iter().any(|row| covers(row, &p.rect));
+    Ok(painted.iter().filter(|p| p.size.is_none()).any(new))
+}
+
 /// What the page paints and the clips it sets.
 fn inventory(doc: &Document, ops: &[Op], resources: &Dict, shown: &[Shown]) -> Result<(Vec<Painted>, Vec<Clip>), EditError> {
-    const MOST: usize = 50_000;
+    const MOST: usize = 8_000;
     let by_op: HashMap<usize, &Shown> = shown.iter().map(|s| (s.op, s)).collect();
     let objects = resources.get(b"XObject").and_then(|x| doc.dict(x)).unwrap_or_default();
     let (mut painted, mut clips): (Vec<Painted>, Vec<Clip>) = (Vec::new(), Vec::new());
@@ -174,7 +190,7 @@ fn inventory(doc: &Document, ops: &[Op], resources: &Dict, shown: &[Shown]) -> R
             _ => {
                 if let Some(s) = by_op.get(&i).filter(|s| !s.text.trim().is_empty()) {
                     if s.state.vertical.is_some() || s.state.render_mode >= 4 {
-                        return Err(refused("text on the page is drawn in a way that can't be moved"));
+                        return Err(refused("what is below has text that can't be moved"));
                     }
                     // To the height of its capitals: rows may be set close.
                     let rect = [s.rect[0], s.rect[1], s.rect[2], s.rect[3].min(s.baseline + 0.75 * s.size)];
@@ -204,13 +220,19 @@ fn boxed(ctm: &Matrix, [x0, y0, x1, y1]: [f64; 4]) -> [f64; 4] {
     [(x1, y0), (x0, y1), (x1, y1)].map(corner).into_iter().fold(first, union)
 }
 
-/// Which of `painted` go down: those below `line` under `span`, and under one another. What reaches across the line there
-/// stays when it is the page's background; anything else is a reason not to.
+/// Which of `painted` go down: those below `line` under `span`, and under one another, with what is drawn up against them, as the
+/// cells and borders of a table are. What reaches across the line there stays when it is the page's background; anything else is
+/// a reason not to.
 fn below(painted: &[Painted], line: f64, span: [f64; 2], crop: [f64; 4]) -> Result<HashSet<usize>, EditError> {
     /// How far two boxes may cover each other that only touch.
     const TOUCH: f64 = 1.0;
     let (wide, high) = (crop[2] - crop[0], crop[3] - crop[1]);
-    let under = |rect: &[f64; 4], span: [f64; 2]| rect[2] > span[0] + TOUCH && rect[0] < span[1] - TOUCH;
+    // A border stands right at the edge of what it is the border of.
+    let under = |rect: &[f64; 4], span: [f64; 2]| {
+        let inside = if rect[2] - rect[0] < 3.0 { -TOUCH } else { TOUCH };
+        rect[2] > span[0] + inside && rect[0] < span[1] - inside
+    };
+    let touching = |a: &[f64; 4], b: &[f64; 4]| a[0] < b[2] + TOUCH && b[0] < a[2] + TOUCH && a[1] < b[3] + TOUCH && b[1] < a[3] + TOUCH;
     let slack = |p: &Painted| p.size.map_or(TOUCH, |size| 0.3 * size);
     let candidates: Vec<usize> = (0..painted.len())
         .filter(|i| painted.get(*i).is_some_and(|p| p.rect[3] <= line + slack(p) && p.rect[3] > crop[1] + FOOTER && p.rect[1] < p.rect[3] + TOUCH))
@@ -218,22 +240,27 @@ fn below(painted: &[Painted], line: f64, span: [f64; 2], crop: [f64; 4]) -> Resu
     let own = span;
     let mut span = span;
     let mut moved: HashSet<usize> = HashSet::new();
+    // What is drawn that was found last: what else touches it goes along.
+    let mut drawn: Vec<[f64; 4]> = Vec::new();
     loop {
-        let more: Vec<usize> =
-            candidates.iter().copied().filter(|i| !moved.contains(i) && painted.get(*i).is_some_and(|p| under(&p.rect, span))).collect();
+        let goes = |p: &Painted| under(&p.rect, span) || p.size.is_none() && drawn.iter().any(|other| touching(other, &p.rect));
+        let more: Vec<usize> = candidates.iter().copied().filter(|i| !moved.contains(i) && painted.get(*i).is_some_and(goes)).collect();
         if more.is_empty() {
             break;
         }
+        drawn = more.iter().filter_map(|i| painted.get(*i)).filter(|p| p.size.is_none()).map(|p| p.rect).collect();
         for i in more {
             moved.insert(i);
             span = painted.get(i).map_or(span, |p| [span[0].min(p.rect[0]), span[1].max(p.rect[2])]);
         }
     }
     let stays: Vec<&Painted> = painted.iter().enumerate().filter(|(i, _)| !moved.contains(i)).map(|(_, p)| p).collect();
+    let drawn: Vec<&[f64; 4]> = moved.iter().filter_map(|i| painted.get(*i)).filter(|p| p.size.is_none()).map(|p| &p.rect).collect();
     for p in &stays {
         let background = p.rect[2] - p.rect[0] > 0.9 * wide && p.rect[3] - p.rect[1] > 0.9 * high;
         let across = p.rect[3] > line + slack(p) && p.rect[1] < line - slack(p).max(3.0);
-        if across && !background && under(&p.rect, span) {
+        let attached = || p.size.is_none() && drawn.iter().any(|other| touching(other, &p.rect));
+        if across && !background && (under(&p.rect, span) || attached()) {
             return Err(refused("something on the page reaches from beside the paragraph to what is below it, so that can't be moved by itself"));
         }
     }
@@ -251,7 +278,7 @@ fn below(painted: &[Painted], line: f64, span: [f64; 2], crop: [f64; 4]) -> Resu
 /// How far `by` down the page is where `ctm` holds.
 fn local(ctm: &Matrix, by: f64) -> Result<(f64, f64), EditError> {
     let [a, b, c, d, _, _] = ctm.0;
-    let back = Matrix([a, b, c, d, 0.0, 0.0]).invert().ok_or_else(|| refused("something on the page has no area and can't be moved"))?;
+    let back = Matrix([a, b, c, d, 0.0, 0.0]).invert().ok_or_else(|| refused("something in what is below has no area and can't be moved"))?;
     Ok(back.apply(0.0, -by))
 }
 

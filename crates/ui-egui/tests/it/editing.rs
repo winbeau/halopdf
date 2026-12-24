@@ -7084,7 +7084,6 @@ fn inline_editor_preserves_source_font_and_previews_live_bounds() {
     assert!(h.execute("edit.edit_text"));
     h.run_steps(2);
     let source = h.state().session.get(h.state().views[0].id).unwrap().text_blocks(0)[0].clone();
-    let lines = h.state().session.get(h.state().views[0].id).unwrap().text_lines(0);
     let page = h.state().views[0].page_screen_rect(0).unwrap();
     let scale = page.width() / 300.0;
     let point = egui::pos2(page.left() + 30.0 * scale, page.top() + 75.0 * scale);
