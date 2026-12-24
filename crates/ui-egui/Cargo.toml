@@ -24,11 +24,8 @@ craft-i18n = { workspace = true }
 craft-quit = { workspace = true, features = ["ui"] }
 halopdf-fonts = { workspace = true }
 halopdf-engine = { workspace = true }
-halopdf-cos = { workspace = true }
-halopdf-content = { workspace = true }
 halopdf-ocr = { workspace = true }
 halopdf-render = { workspace = true }
-halopdf-model = { workspace = true }
 halopdf-platform = { workspace = true }
 egui = { workspace = true, features = ["bytemuck", "default_fonts", "monochrome_emoji_fonts"] }
 egui_extras = { workspace = true }
@@ -92,8 +89,13 @@ web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlE
 # Exercise preference round-trips in the persisted config.toml format.
 toml = "1"
 halopdf-testkit = { workspace = true }
+# Files the tests make and read back object by object; the interface itself goes through the engine.
+halopdf-cos = { workspace = true }
+halopdf-content = { workspace = true }
+halopdf-model = { workspace = true }
+halopdf-zip = { workspace = true }
 # The fixture and suite runner the component trials drive the app's components with.
-craft = { workspace = true, features = ["ui-testing", "zip"] }
+craft = { workspace = true, features = ["ui-testing"] }
 # A content stream that inflates past the renderer's limits, for the cut-content notice test.
 flate2 = { workspace = true }
 egui_kittest = { workspace = true, features = ["eframe", "wgpu"] }

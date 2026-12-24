@@ -17,7 +17,7 @@ use craft::ui::menu::{Menu, MenuIcon, MenuIconRow, MenuItem};
 use craft::ui::primitives::Serials;
 use craft::ui::style::{ComponentStyle, Metrics, StyleCx};
 
-pub(crate) use halopdf_content::Matrix;
+pub(crate) use halopdf_engine::Matrix;
 
 /// A change smaller than this, in document units, is no change.
 const EPS: f64 = 1e-6;

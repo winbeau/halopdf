@@ -105,7 +105,8 @@ pub use halopdf_organize::Standard;
 pub use halopdf_organize::check_custom_key;
 pub use halopdf_organize::view::{InitialView, Layout as InitialLayout, Magnification, Navigation};
 
-pub use halopdf_cos::{Algorithm, civil_from_days};
+pub use halopdf_content::Matrix;
+pub use halopdf_cos::{Algorithm, ObjRef, civil_from_days, effective_password};
 pub use halopdf_create::office;
 pub use halopdf_create::{
     CONVERTIBLE, CreateError, IMAGE_EXTENSIONS, ImagePage, ImageResolution, OFFICE_EXTENSIONS, PICTURE_EXTENSIONS, SourceKind, TEXT_EXTENSIONS,
@@ -126,6 +127,7 @@ pub use halopdf_forms::{
     Widget as FormWidget, af as form_scripts, appearance as form_appearance, appearance::auto_text_size_by as field_auto_text_size_by,
     appearance::comb_auto_text_size as field_comb_auto_text_size, calculations_changed as form_calculations_changed, flags as field_flags,
 };
+pub use halopdf_model::view_matrix_for;
 
 pub use halopdf_a11y as a11y;
 pub use halopdf_edit::{

@@ -48,7 +48,6 @@ craft-stream-codecs = { workspace = true, optional = true }
 craft-svg = { workspace = true, optional = true }
 craft-tiff = { workspace = true, optional = true }
 craft-tracked = { workspace = true, optional = true }
-craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
 craft-browse = { workspace = true, optional = true }
 
@@ -188,4 +187,3 @@ web-host = ["dep:craft-web-host"]
 window = ["dep:craft-window"]
 window-appkit = ["window", "craft-window/appkit"]
 
-zip = ["dep:craft-zip"]
