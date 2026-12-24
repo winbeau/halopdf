@@ -15,7 +15,6 @@ mod exr_multipart;
 mod exr_stream;
 mod fidelity;
 mod gif_frames;
-mod heif;
 mod jpeg_inks;
 mod jpegls_oracle;
 mod limits;
@@ -44,6 +43,5 @@ mod webp_frames;
 mod webp_lossy;
 mod xpm;
 
-mod jxl_decode;
 mod jxl_export;
 mod legacy_tiff_raw;

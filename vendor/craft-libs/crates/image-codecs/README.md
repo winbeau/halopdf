@@ -1,8 +1,7 @@
 # craft-image-codecs
 
 Codecs for flat raster image formats, written in pure Rust. This crate defines its own `Image`
-type and shares its baseline and extended JPEG decoders through `craft-jpeg`, its optional HEIF
-decoder through `craft-heif`, and its optional AVIF decoder through `craft-video`'s AV1 decoder.
+type and shares its baseline and extended JPEG decoders through `craft-jpeg`.
 It builds for `wasm32-unknown-unknown` and does no filesystem I/O: decoders take `&[u8]` and
 encoders return `Vec<u8>`.
 
@@ -57,11 +56,7 @@ craft-image-codecs = { git = "https://github.com/storytold/craft-libs", rev = "<
 | Cineon | yes | yes | U16 (10-bit code values read and written exactly through U16) | Gray, RGB | no | no | no | no | no | no | no | built in |
 | DICOM | yes | **no** | U8, U16 | Gray, RGB | no | no | no | no | no | no | n/a | built in |
 | Amiga IFF (ILBM/PBM) | yes | yes (24-bit ILBM) | U8 | RGB, RGBA | yes (1-bit mask plane on write) | no | no | no | no | no | no | built in |
-| Sun Raster (`.ras`) | with feature `sunraster` (incl. RLE and colour maps) | with feature `sunraster` (uncompressed) | U8 | Gray, RGB, RGBA | yes | no | no | no | no | no | no | `sunraster` (off by default) |
-| SGI (`.sgi`, `.rgb`, `.bw`) | with feature `sgi` | with feature `sgi` (RLE) | U8, U16 | Gray, Gray+A, RGB, RGBA | yes | no | no | no | no | no | no | `sgi` (off by default) |
 | JPEG-LS (`.jls`) | yes (any NEAR; one scan per component) | yes (lossless) | U8, U16 | Gray, RGB | no | no | no | no | no | no | no | built in |
-| AVIF | with feature `avif-decode` (native only) | only with feature `avif` | U8, U16 (10/12-bit decodes to U16; PQ/HLG to linear F32) | RGB, RGBA | yes (auxiliary alpha) | read (`colr` prof/rICC) | read | read | no | no | yes | `craft-video` AV1 decoder; `image` + `ravif` to write |
-| HEIF/HEIC | with feature `heif` | **no** | U8, U16 (10/12-bit decodes to U16) | RGB, RGBA | yes (auxiliary alpha) | yes (`colr` prof) | yes | yes | no | no | n/a | `heic-rs` |
 
 "Native" means the data is stored and read back without conversion. Anything else is converted by
 the encode plan, and `fidelity_warnings` reports the conversion when it loses information:
@@ -92,8 +87,7 @@ embedded table (and a PNG's transparent entry) so `photocraft-io` can open them 
   jxl-oxide decoder test checks the actual gray and alpha samples. The expansion
   is not a native GrayA layout. No ICC, EXIF, XMP or DPI container boxes are written; the
   document pipeline converts tagged images to sRGB and reports metadata loss.
-  Reading remains in the separate #2868 PR. The `ASYMMETRIC_EXCEPTIONS`
-  entry stays until import is merged.
+  JPEG XL files are not read.
 
 * **DDS** (through [`craft-dds`](../dds/README.md), whose `DdsCompression` and `DdsOptions` are
   re-exported). The top mip level of a 2D texture: uncompressed pixels described by channel masks
@@ -183,30 +177,8 @@ embedded table (and a PNG's transparent entry) so `photocraft-io` can open them 
   with `CodecError::Unsupported`: they are sensor data, not flat images. `photocraft-raw` decodes
   and develops them, and `photocraft-io` routes them there.
 
-* **HEIF/HEIC (read-only, feature `heif`).** Decoding lives in the optional `craft-heif` crate
-  behind the non-default `heif` feature (official PhotoCraft builds enable it; distributors choose).
-  Without it, HEIF is still detected and decoding returns `CodecError::Unsupported` ("HEIC/HEIF
-  support isn't included in this build"). iPhone and Mac photos decode with `heic-rs` (pure Rust, no `unsafe`):
-  single pictures and grid-tiled photos, 8 to 12 bits, auxiliary alpha, ICC, EXIF and XMP. The
-  container's `irot`/`imir`/`clap` are applied and EXIF Orientation is rewritten to 1 (HEIF's EXIF
-  tag only repeats the container's, and applying both would turn the photo twice). Grayscale
-  decodes to RGB. Image sequences, overlays and identity derivations, multilayer HEVC and some
-  4:2:2/4:4:4 streams return `CodecError::Unsupported` or `Malformed`, never wrong pixels. Writing
-  needs an HEVC encoder and every mature one is C, so HEIF is listed in `ASYMMETRIC_EXCEPTIONS`.
-* **AVIF.** Encoding uses `ravif`, which is pure Rust, behind the non-default `avif` feature.
-  Decoding (`codecs::avif_decode`, behind the non-default `avif-decode` feature) reads the HEIF
-  boxes itself and decodes the AV1 pictures with `craft-video`'s clean-room pure-Rust AV1 decoder:
-  one `av01` image or a `grid`, 8/10/12-bit, 4:2:0/4:2:2/4:4:4/monochrome, the `nclx` colour (or
-  the sequence header's) and an ICC profile, an `auxl` alpha plane (`prem` too), the Exif and XMP
-  items, and `clap`/`irot`/`imir`, which are applied unless `keep_orientation` is set, as for HEIF.
-  PQ and HLG open as linear light in F32, as HEIF does. Image sequences (animated AVIF), depth and
-  gain-map auxiliary images and layered progressive images aren't read. It is bounded like the
-  other decoders: the `Limits` are checked against the declared size before any picture decodes,
-  against every picture and every output buffer, `max_alloc` caps the AV1 decoder's picture store,
-  box, item and extent counts are capped, item data can't exceed the file, and a decoder panic is
-  `CodecError::Malformed`. wasm32 builds leave AVIF unreadable, since a panic there aborts. In a
-  default build AVIF is neither readable nor writable, so the symmetric guarantee holds; a build
-  with only one of the two features is listed in `ASYMMETRIC_EXCEPTIONS`.
+* **HEIF/HEIC and AVIF** are recognised, and decoding returns `CodecError::Unsupported` ("HEIC/HEIF
+  support isn't included in this build"). They are listed in `ASYMMETRIC_EXCEPTIONS`.
 * **Lossy WebP.** Lossless (VP8L, via `image-webp`) is the default. `webp_lossless: false`
   writes a lossy file with our own clean-room VP8 key-frame encoder (`codecs::vp8`, from
   RFC 6386; `webp_quality` 0–100 on libwebp's scale sets the quantizer). Alpha travels losslessly

@@ -65,7 +65,6 @@ pub use craft_menu as menu;
 pub use craft_metadata as metadata;
 #[cfg(feature = "metafile")]
 pub use craft_metafile as metafile;
-#[cfg(feature = "mime")]
 #[cfg(feature = "offcrypto")]
 pub use craft_offcrypto as offcrypto;
 #[cfg(feature = "opc")]

@@ -22,7 +22,6 @@ pdf-writer = "0.15"
 miniz_oxide = "0.8"
 weezl = "0.1"
 skrifa = "0.47"
-krilla = { version = "=0.8.2", default-features = false, features = ["raster-images"] }
 # HaloPDF's own reader and renderer (from hayro), beside this folder in the repository.
 halopdf-cmap = { path = "../../crates/cmap" }
 halopdf-interpret = { path = "../../crates/interpret" }
