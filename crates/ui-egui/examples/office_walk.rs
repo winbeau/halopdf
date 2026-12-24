@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use craft::host::files::{FileError, Files, PickId, PickKind, PickRequest, Picked, WriteIntent};
+use craft::host::{FileError, Files, PickId, PickKind, PickRequest, Picked, WriteIntent};
 use craft::host::{Host, Wake};
 use craft::platform::clipboard::{Clipboard, MemoryClipboard};
 use craft::platform::open::FileIntake;
@@ -33,6 +33,7 @@ use egui::accesskit::Role;
 use egui::{Modifiers, PointerButton, Pos2, Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use halopdf_engine::print::spool::Printer;
 use halopdf_ui_egui::i18n::Lang;
 use halopdf_ui_egui::{APP_INFO, AppServices, HaloPdfApp};
 
@@ -196,9 +197,11 @@ struct Found {
 fn nodes(h: &App) -> Vec<Found> {
     let window = h.ctx.content_rect();
     h.query_all_by(|_| true)
-        .map(|n| {
+        .filter_map(|n| {
             let node = n.accesskit_node();
-            Found {
+            // Some nodes only hold others and have no place of their own.
+            node.bounding_box()?;
+            Some(Found {
                 role: node.role(),
                 label: node.label().unwrap_or_default(),
                 value: node.value().unwrap_or_default(),
@@ -206,7 +209,7 @@ fn nodes(h: &App) -> Vec<Found> {
                 disabled: node.is_disabled(),
                 focused: node.is_focused(),
                 selected: node.is_selected(),
-            }
+            })
         })
         .filter(|n| n.rect.is_positive() && n.rect.intersects(window))
         .collect()
@@ -487,6 +490,18 @@ fn main() -> Result<(), String> {
             }
         }
         app.units = halopdf_ui_egui::units::Unit::Millimetres;
+        // A printer that isn't there: nothing a walk does reaches a real one, and no real one is in the pictures.
+        let printer = Printer { name: "HP LaserJet 示例".into(), default: true, two_sided: Some(true), description: String::new() };
+        app.printer_source = Some(Arc::new(move || vec![printer.clone()]));
+        app.options_source = Some(Arc::new(|_| Vec::new()));
+        app.default_paper_source = Some(Arc::new(|_| None));
+        app.printer_papers_source = Some(Arc::new(|_| Vec::new()));
+        app.two_sided_source = Some(Arc::new(|_| Some(true)));
+        app.spooler = Some(Arc::new(|pdf, job| {
+            println!("  printed {} bytes: {job:?}", pdf.len());
+            Ok(String::new())
+        }));
+        app.preview_opener = Some(Arc::new(|_| Ok(())));
         app
     });
     h.input_mut().max_texture_side = Some(8192);
