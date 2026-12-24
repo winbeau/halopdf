@@ -572,7 +572,8 @@ impl ScanText {
             .collect::<Vec<BoxedRow>>();
         let level = Self::of_picture(info.clone(), scale, corner, None, picture, &boxed);
         let read = level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed))?;
-        let held = halopdf_edit::text::scanned_anchor(cos, page, block).ok().flatten().unwrap_or(Anchor::Left);
+        let slope = read.turn.as_ref().map_or(0.0, |askew| askew.turn.slope());
+        let held = halopdf_edit::text::scanned_anchor(cos, page, block, slope).ok().flatten().unwrap_or(Anchor::Left);
         Some(ScanText { held, ..read })
     }
 

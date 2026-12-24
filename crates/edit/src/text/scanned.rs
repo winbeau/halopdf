@@ -22,11 +22,12 @@ pub struct OcrWord {
     pub joined: bool,
 }
 
-/// How the row of paragraph `block` of `page` is held when its text gets longer or shorter, if the rows near it tell.
-pub fn scanned_anchor(doc: &Document, page: usize, block: usize) -> Result<Option<Anchor>, EditError> {
+/// How the row of paragraph `block` of `page` is held when its text gets longer or shorter, if the rows near it tell. `slope`: how
+/// much the lines of the page fall, down to across.
+pub fn scanned_anchor(doc: &Document, page: usize, block: usize, slope: f64) -> Result<Option<Anchor>, EditError> {
     let lines = text_lines(doc, page)?;
     let blocks = group_blocks(&lines);
-    Ok(blocks.get(block).filter(|b| b.invisible).and_then(|block| regions::scanned_anchor(&lines, block)))
+    Ok(blocks.get(block).filter(|b| b.invisible).and_then(|block| regions::scanned_anchor(&lines, block, slope)))
 }
 
 /// The words of paragraph `block` of `page`, by row. `None` when the paragraph isn't invisible

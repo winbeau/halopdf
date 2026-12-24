@@ -42,13 +42,23 @@ pub(super) fn anchor(ink: [f64; 4], size: f64, rules: &Rules, others: &[[f64; 4]
 }
 
 /// How the one row of paragraph `block` of a scanned page is held, by the recognized rows near it: where these end is only
-/// known as exactly as they were read. `None` when nothing says so.
-pub fn scanned_anchor(lines: &[TextLine], block: &super::TextBlock) -> Option<Anchor> {
+/// known as exactly as they were read. `None` when nothing says so. `slope`: how much the lines of the page fall, down to
+/// across; the edges of its columns lean as much.
+pub fn scanned_anchor(lines: &[TextLine], block: &super::TextBlock, slope: f64) -> Option<Anchor> {
     let [row] = block.rows.as_slice() else { return None };
     let own = |i: usize| row.contains(&i);
     let ink = ink_boxes(lines, &|i| !own(i)).into_iter().reduce(super::union)?;
+    leaning(ink, &ink_boxes(lines, &own), slope)
+}
+
+/// How the row in `ink` is held by `others`, on a page whose lines fall by `slope`.
+fn leaning(ink: [f64; 4], others: &[[f64; 4]], slope: f64) -> Option<Anchor> {
     let size = ink[3] - ink[1];
-    held(ink, size, 0.15 * size, &Rules(Vec::new()), &ink_boxes(lines, &own))
+    let level = |r: &[f64; 4]| {
+        let by = slope * 0.5 * (r[1] + r[3] - ink[1] - ink[3]);
+        [r[0] - by, r[1], r[2] - by, r[3]]
+    };
+    held(ink, size, 0.15 * size, &Rules(Vec::new()), &others.iter().map(level).collect::<Vec<_>>())
 }
 
 /// [`anchor`], where rows that start or end within `same` of one another do so at one place.
@@ -158,5 +168,19 @@ mod tests {
         assert_eq!(held(157.0, 40.0), Some(Anchor::Right));
         assert_eq!(held(130.0, 40.0), Some(Anchor::Middle));
         assert_eq!(held(103.0, 94.0), Some(Anchor::Left), "it fills the cell");
+    }
+
+    /// The rows below stand a little further right on a page that was scanned askew.
+    #[test]
+    fn a_leaning_column_is_still_one() {
+        let slope = -0.03;
+        let at = |right: f64, wide: f64, n: f64| {
+            let r = row(right - wide, wide, n);
+            let by = slope * (r[1] - 700.0);
+            [r[0] + by, r[1], r[2] + by, r[3]]
+        };
+        let others = [at(200.0, 28.0, 3.0), at(200.0, 41.0, 5.0)];
+        assert_eq!(leaning(at(200.0, 35.0, 0.0), &others, slope), Some(Anchor::Right));
+        assert_eq!(leaning(at(200.0, 35.0, 0.0), &others, 0.0), None, "without that, none of them end where it does");
     }
 }

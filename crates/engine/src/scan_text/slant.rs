@@ -22,6 +22,11 @@ impl Turn {
         Turn { centre, cos, sin }
     }
 
+    /// How much its lines fall, down to across.
+    pub(super) fn slope(&self) -> f64 {
+        self.sin / self.cos
+    }
+
     /// Where a point of the level page is on the scan.
     pub(super) fn askew(&self, [x, y]: [f64; 2]) -> [f64; 2] {
         let (x, y) = (x - self.centre[0], y - self.centre[1]);
