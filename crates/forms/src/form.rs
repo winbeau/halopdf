@@ -63,6 +63,12 @@ impl std::ops::Deref for Form {
     }
 }
 
+impl AsRef<Vec<Field>> for Form {
+    fn as_ref(&self) -> &Vec<Field> {
+        &self.0.fields
+    }
+}
+
 impl From<Vec<Field>> for Form {
     fn from(fields: Vec<Field>) -> Self {
         Self(Arc::new(Reading { fields, pages: OnceLock::new() }))

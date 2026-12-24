@@ -192,7 +192,7 @@ fn field<'a>(h: &'a Harness<'static, HaloPdfApp>, placeholder: &'a str) -> egui_
 
 fn comments(h: &Harness<'static, HaloPdfApp>) -> Vec<Annotation> {
     let s = h.state();
-    s.session.get(s.views[0].id).unwrap().info.annotations.clone()
+    s.session.get(s.views[0].id).unwrap().info.annotations.to_vec()
 }
 
 /// #3418: choosing a sidebar comment must reveal the annotation, not just its page's top.
