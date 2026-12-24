@@ -285,26 +285,6 @@ fn nested_tables(levels: usize, blocks: Blocks) -> Blocks {
     })
 }
 
-/// A paragraph showing text box story `story` (drawing id `id`).
-fn box_para(story: u32, id: u32) -> Blocks {
-    let shape = InlineObject::Shape {
-        kind: para::ShapeKind::TextBox,
-        w: 50.0,
-        h: 20.0,
-        fill: None,
-        stroke: None,
-        stroke_width: 0.0,
-        float: Default::default(),
-        story: Some(story),
-        freeform: None,
-        effects: Default::default(),
-        extra: connector::ShapeExtra { id, ..Default::default() },
-    };
-    let mut p = Paragraph::with_text("cell", CharProps::default());
-    p.insert_object(0, shape, &CharProps::default()).unwrap();
-    vec![para_block(p)]
-}
-
 #[test]
 fn adopting_relinks_lists_in_deeply_nested_tables() {
     // As #1339: a list paragraph 20 tables down takes the list it is brought in with.

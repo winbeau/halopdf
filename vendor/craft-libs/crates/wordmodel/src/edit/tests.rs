@@ -108,17 +108,6 @@ fn body_height(d: &Document) -> usize {
     d.body.iter().filter_map(|b| if let Block::Table(t) = &**b { Some(table_height(t)) } else { None }).max().unwrap_or(0)
 }
 
-/// How many times `c` is in `blocks`, the deepest cells too.
-fn count(blocks: &[Arc<Block>], c: char) -> usize {
-    blocks
-        .iter()
-        .map(|b| match &**b {
-            Block::Para(p) => p.text.matches(c).count(),
-            Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).map(|cell| count(&cell.blocks, c)).sum(),
-        })
-        .sum()
-}
-
 #[test]
 fn tables_nest_at_most_max_table_depth() {
     let mut d = doc(&["x", ""]);
@@ -162,23 +151,6 @@ fn box_shape(story: Option<u32>) -> InlineObject {
         effects: Default::default(),
         extra: Default::default(),
     }
-}
-
-/// Story ids of the boxes in a body paragraph, in order.
-fn boxes_in(d: &Document, path: &Path) -> Vec<Option<u32>> {
-    let p = d.para(StoryRef::Body, path).unwrap();
-    p.objects.iter().filter_map(|o| if let InlineObject::Shape { story, .. } = o { Some(*story) } else { None }).collect()
-}
-
-/// A fragment whose body is one paragraph of `refs` text boxes all showing story 1.
-fn fan_out(story: Vec<Arc<Block>>, refs: usize) -> Fragment {
-    let mut p = Paragraph::new();
-    for _ in 0..refs {
-        p.insert_object(0, box_shape(Some(1)), &CharProps::default()).unwrap();
-    }
-    let mut parts = BTreeMap::new();
-    parts.insert(1, crate::Part { kind: PartKind::TextBox, blocks: story, body: Default::default() });
-    Fragment { blocks: vec![Block::Para(p)], parts }
 }
 
 #[test]
@@ -225,10 +197,6 @@ fn tables_in_paths() {
     assert_eq!(d.para(StoryRef::Body, &Path::top(0)).unwrap().text, "be");
     assert!(d.container(StoryRef::Body, &Path(vec![1, 0, 0, 0])).is_some());
     assert_eq!(Path(vec![1, 0, 1, 0]).cell(), Some((Path::top(1), 0, 1)));
-}
-
-fn para(text: &str) -> Block {
-    Block::Para(Paragraph::with_text(text, CharProps::default()))
 }
 
 #[test]

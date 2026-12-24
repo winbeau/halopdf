@@ -277,7 +277,6 @@ impl ShapeKind {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::para::{Float, GroupChild};
 
     /// Older JSON retains flat ends without adding a property; non-flat values round-trip.
     #[test]
@@ -302,5 +301,4 @@ mod tests {
         assert!(near(corner_radius(Some(10_000), f32::NAN, 100.0), 0.0));
         assert!(near(corner_radius(Some(10_000), -5.0, 100.0), 0.0));
     }
-
 }

@@ -191,20 +191,6 @@ impl Table {
 mod tests {
     use super::*;
 
-    /// A 3×3 table, 100 pt columns: (0,0)–(0,1) merged across, (1,2)–(2,2) merged down.
-    fn merged() -> Table {
-        let mut t = Table::new(3, 3, 300.0);
-        t.merge(0, 0, 0, 1);
-        t.merge(1, 2, 2, 2);
-        assert_eq!(t.rows[0].cells.iter().map(Cell::span).collect::<Vec<_>>(), [2, 1]);
-        assert_eq!((t.rows[1].cells[2].props.vmerge, t.rows[2].cells[2].props.vmerge), (VMerge::Restart, VMerge::Continue));
-        t
-    }
-
-    fn spans(t: &Table) -> Vec<Vec<usize>> {
-        t.rows.iter().map(|r| r.cells.iter().map(Cell::span).collect()).collect()
-    }
-
     #[test]
     fn grid_before_shifts_the_row() {
         let mut t = Table::new(2, 3, 300.0);
