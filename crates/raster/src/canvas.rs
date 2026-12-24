@@ -275,7 +275,7 @@ struct Extent {
     y1: usize,
     /// How many tiles the path's edges can pass through: coverage is stored for those alone.
     edges: usize,
-    /// Whether the path is a rectangle with sides along the canvas's, so its edges are those of its box.
+    /// Whether the path is a rectangle with sides along the canvas's, so its edges are those of the box.
     rectangle: bool,
 }
 
@@ -285,7 +285,8 @@ impl Extent {
     /// The extent of `path` filled with `transform`; `None` when it lies off the canvas or has no area.
     ///
     /// The tiles a line passes through are the one it starts in and one more for every border it
-    /// crosses. A curve crosses a border at most as often as the lines through its control points do.
+    /// crosses. A curve crosses a border at most as often as the lines through its control points do,
+    /// wherever on the border they cross it.
     fn of(path: &BezPath, transform: Affine, width: u16, height: u16) -> Option<Self> {
         let (width, height) = (f64::from(width), f64::from(height));
         let mut edges = Edges { width, height, tiles: 0, lines: 0, along_axes: true };
@@ -293,10 +294,11 @@ impl Extent {
         let (mut start, mut last) = (Point::ORIGIN, Point::ORIGIN);
         let mut finite = true;
         for el in path.elements() {
-            let points: &[Point] = match el {
+            let mut points = [last; 4];
+            let controls: &[Point] = match el {
                 PathEl::MoveTo(p) => {
                     // Filling closes a subpath that was left open.
-                    edges.line(last, start);
+                    edges.curve(&[last, start]);
                     let p = transform * *p;
                     finite &= p.is_finite();
                     bounds = bounds.union_pt(p);
@@ -305,7 +307,7 @@ impl Extent {
                     continue;
                 }
                 PathEl::ClosePath => {
-                    edges.line(last, start);
+                    edges.curve(&[last, start]);
                     last = start;
                     continue;
                 }
@@ -313,16 +315,16 @@ impl Extent {
                 PathEl::QuadTo(p1, p2) => &[*p1, *p2],
                 PathEl::CurveTo(p1, p2, p3) => &[*p1, *p2, *p3],
             };
-            edges.along_axes &= points.len() == 1;
-            for p in points {
-                let p = transform * *p;
-                finite &= p.is_finite();
-                bounds = bounds.union_pt(p);
-                edges.line(last, p);
-                last = p;
+            let points = &mut points[..=controls.len()];
+            for (point, p) in points[1..].iter_mut().zip(controls) {
+                *point = transform * *p;
+                finite &= point.is_finite();
+                bounds = bounds.union_pt(*point);
+                last = *point;
             }
+            edges.curve(points);
         }
-        edges.line(last, start);
+        edges.curve(&[last, start]);
 
         // vello_cpu decides what a path with an endless coordinate covers: anything up to the canvas.
         let bounds = if finite { bounds } else { Rect::new(0.0, 0.0, width, height) };
@@ -333,8 +335,17 @@ impl Extent {
         }
         let (x0, x1) = (tile(bounds.x0 - NUDGE, width), tile(bounds.x1 + NUDGE, width) + 1);
         let (y0, y1) = (tile(bounds.y0 - NUDGE, height), tile(bounds.y1 + NUDGE, height) + 1);
-        let area = (x1 - x0) * (y1 - y0);
-        Some(Self { x0, y0, x1, y1, edges: if finite { edges.tiles.min(area) } else { area }, rectangle: finite && edges.along_axes && edges.lines <= 4 })
+        let rectangle = finite && edges.along_axes && edges.lines <= 4;
+        let edges = if finite { edges.tiles } else { usize::MAX };
+        Some(Self { x0, y0, x1, y1, edges, rectangle }.settled())
+    }
+
+    /// Limits the edges to the tiles there are. A rectangle's are those around it, wherever the canvas
+    /// or a clip cuts it: vello_cpu cuts it first and then stores the edges of what is left.
+    fn settled(self) -> Self {
+        let (columns, rows) = (self.x1 - self.x0, self.y1 - self.y0);
+        let edges = if self.rectangle { 2 * (columns + rows) } else { self.edges };
+        Self { edges: edges.min(columns * rows), ..self }
     }
 
     /// This path cut to `clip`; `None` when they do not meet. Coverage is stored where either has an
@@ -345,6 +356,10 @@ impl Extent {
         if x0 >= x1 || y0 >= y1 {
             return None;
         }
+        let common = Self { x0, y0, x1, y1, edges: self.edges, rectangle: self.rectangle }.settled();
+        if self.rectangle && clip.rectangle {
+            return Some(common);
+        }
         let clip_edges = if clip.rectangle {
             // The sides of the clip that pass through what the two have in common.
             let columns = usize::from(clip.x0 == x0) + usize::from(clip.x1 == x1);
@@ -353,8 +368,7 @@ impl Extent {
         } else {
             clip.edges
         };
-        let edges = self.edges.saturating_add(clip_edges).min((x1 - x0) * (y1 - y0));
-        Some(Self { x0, y0, x1, y1, edges, rectangle: self.rectangle && clip.rectangle })
+        Some(Self { edges: common.edges.saturating_add(clip_edges), rectangle: false, ..common }.settled())
     }
 
     /// The most coverage values the path can store.
@@ -369,7 +383,7 @@ fn tile(v: f64, size: f64) -> usize {
     (v.clamp(0.0, size) / TILE) as usize
 }
 
-/// Counts the tiles a path's lines pass through.
+/// Counts the tiles a path's lines and curves pass through.
 struct Edges {
     width: f64,
     height: f64,
@@ -379,24 +393,29 @@ struct Edges {
 }
 
 impl Edges {
-    fn line(&mut self, a: Point, b: Point) {
-        if a == b {
-            return;
+    /// A line, or a curve with its control points.
+    fn curve(&mut self, points: &[Point]) {
+        self.along_axes &= points.len() == 2;
+        // Above, below and to the right of the canvas nothing is stored. To the left each row may be,
+        // for what the path encloses.
+        let off_canvas =
+            points.iter().all(|p| p.x > self.width + 1.0) || points.iter().all(|p| p.y > self.height + 1.0) || points.iter().all(|p| p.y < -1.0);
+        for line in points.windows(2) {
+            let &[a, b] = line else { continue };
+            if a == b {
+                continue;
+            }
+            self.lines += 1;
+            self.along_axes &= a.x == b.x || a.y == b.y;
+            if off_canvas {
+                continue;
+            }
+            // A line that comes from outside starts in a tile the one before it did not end in.
+            let inside = a.x >= 0.0 && a.x <= self.width && a.y >= 0.0 && a.y <= self.height;
+            let columns = tile(a.x.max(b.x) + NUDGE, self.width) - tile(a.x.min(b.x) - NUDGE, self.width);
+            let rows = tile(a.y.max(b.y) + NUDGE, self.height) - tile(a.y.min(b.y) - NUDGE, self.height);
+            self.tiles = self.tiles.saturating_add(usize::from(!inside) + columns + rows);
         }
-        self.lines += 1;
-        self.along_axes &= a.x == b.x || a.y == b.y;
-        let (left, right) = (a.x.min(b.x), a.x.max(b.x));
-        let (top, bottom) = (a.y.min(b.y), a.y.max(b.y));
-        // Above, below and to the right of the canvas nothing is stored. To the left each row may
-        // be, for what the line encloses.
-        if left > self.width + 1.0 || top > self.height + 1.0 || bottom < -1.0 {
-            return;
-        }
-        // A line that comes from outside starts in a tile the one before it did not end in.
-        let inside = a.x >= 0.0 && a.x <= self.width && a.y >= 0.0 && a.y <= self.height;
-        let columns = tile(right + NUDGE, self.width) - tile(left - NUDGE, self.width);
-        let rows = tile(bottom + NUDGE, self.height) - tile(top - NUDGE, self.height);
-        self.tiles = self.tiles.saturating_add(usize::from(!inside) + columns + rows);
     }
 }
 
@@ -496,8 +515,9 @@ mod tests {
                     }
                     continue;
                 }
-                if self.tail.len() > 40 {
-                    self.tail.drain(..20);
+                if self.tail.len() > 200 {
+                    // Leaves more than either of the texts looked for below.
+                    self.tail.drain(..100);
                 }
                 self.tail.push(c);
                 self.scene |= self.tail.ends_with(" strip_storage: StripStorage {");
@@ -577,13 +597,17 @@ mod tests {
     #[test]
     fn no_path_stores_more_coverage_than_is_worked_out_for_it() {
         let mut dice = Dice(0x9e37_79b9_7f4a_7c15);
-        let (mut worked_out, mut kept) = (0, 0);
+        let mut kept = 0;
         for round in 0..20_000 {
             let size = 1 + dice.below(200) as i32;
             let mut canvas = Canvas::new(size as u16, 1 + dice.below(200) as u16);
             canvas.set_paint(RED);
             for _ in 0..dice.below(3) {
-                let clip = if dice.below(2) == 0 { dice.path(size) } else { Rect::from_points(dice.point(Point::ORIGIN, size), dice.point(Point::ORIGIN, size)).to_path(0.1) };
+                let clip = if dice.below(2) == 0 {
+                    dice.path(size)
+                } else {
+                    Rect::from_points(dice.point(Point::ORIGIN, size), dice.point(Point::ORIGIN, size)).to_path(0.1)
+                };
                 canvas.push_clip_path(&clip);
             }
             let path = dice.path(size);
@@ -595,7 +619,9 @@ mod tests {
             match dice.below(3) {
                 0 => {
                     let join = [Join::Miter, Join::Round, Join::Bevel][dice.below(3) as usize];
-                    canvas.set_stroke(Stroke::new(dice.coordinate(0, 9)).with_join(join).with_caps([Cap::Butt, Cap::Round, Cap::Square][dice.below(3) as usize]));
+                    canvas.set_stroke(
+                        Stroke::new(dice.coordinate(0, 9)).with_join(join).with_caps([Cap::Butt, Cap::Round, Cap::Square][dice.below(3) as usize]),
+                    );
                     canvas.stroke_path(&path);
                 }
                 1 => canvas.fill_rect(&path.bounding_box()),
@@ -603,11 +629,30 @@ mod tests {
             }
             let stored = stored(&canvas.ctx);
             assert!(stored <= canvas.coverage, "round {round}: {stored} values stored, {} worked out for {path:?}", canvas.coverage);
-            worked_out += canvas.coverage;
             kept += stored;
         }
         assert!(kept > 1_000_000, "the paths do reach the canvas: {kept} values");
-        assert!(worked_out < 2 * kept, "{worked_out} values worked out for {kept}: ordinary pages would run out early");
+    }
+
+    /// What is worked out for a page of text and lines is near what it stores, so an ordinary page does
+    /// not run out of its budget early.
+    #[test]
+    fn a_page_of_text_is_worked_out_closely() {
+        let mut canvas = Canvas::new(1000, 1400);
+        canvas.push_clip_path(&Rect::new(0.0, 0.0, 1000.0, 1400.0).to_path(0.1));
+        // An "o" of 11 pixels, as the letters of a page on the screen are.
+        let mut letter = Circle::new((6.0, 6.0), 5.7).to_path(0.1);
+        letter.extend(Circle::new((6.0, 6.0), 4.1).to_path(0.1).reverse_subpaths().iter());
+        for line in 0..60 {
+            for column in 0..70 {
+                canvas.set_transform(Affine::translate((f64::from(column) * 13.3 + 20.2, f64::from(line) * 21.7 + 30.1)));
+                canvas.fill_path(&letter);
+            }
+            canvas.set_transform(Affine::IDENTITY);
+            canvas.fill_rect(&Rect::new(20.0, f64::from(line) * 21.7 + 46.3, 960.0, f64::from(line) * 21.7 + 47.1));
+        }
+        let stored = stored(&canvas.ctx);
+        assert!(stored <= canvas.coverage && canvas.coverage < 2 * stored, "{} values worked out for {stored}", canvas.coverage);
     }
 
     /// A path that paints nothing is not handed on: vello_cpu would keep a record of each.
@@ -690,12 +735,12 @@ mod tests {
         let (a, b, e) = (Point::new(21.4166, 234.5928), Point::new(18.9478, 236.3428), Point::new(20.8697, 238.4209));
         let mut y = BezPath::new();
         y.move_to(a);
-        y.curve_to((19.9009, 236.0303), b, b);
-        y.curve_to((19.2603, 238.4209), e, e);
+        y.curve_to(Point::new(19.9009, 236.0303), b, b);
+        y.curve_to(Point::new(19.2603, 238.4209), e, e);
         let mut v = BezPath::new();
         v.move_to(e);
-        v.curve_to(e, (19.2603, 238.4209), b);
-        v.curve_to(b, (19.9009, 236.0303), a);
+        v.curve_to(e, Point::new(19.2603, 238.4209), b);
+        v.curve_to(b, Point::new(19.9009, 236.0303), a);
         let mut failures = Vec::new();
         for (name, path) in [("y", &y), ("v", &v)] {
             for width in 1..=64 {
@@ -780,8 +825,15 @@ mod tests {
     #[test]
     fn columns_leave_no_seams() {
         let gray = Pixmap::from_parts([90, 90, 90, 180].repeat(16), 4, 4, PixelMetadata::new(ImageAlphaType::AlphaPremultiplied, true));
-        let image = Image { image: ImageSource::Pixmap(Arc::new(gray)), sampler: ImageSampler { x_extend: Extend::Repeat, y_extend: Extend::Repeat, quality: ImageQuality::Medium, alpha: 1.0 } };
-        for blend in [vello_cpu::peniko::BlendMode::default(), vello_cpu::peniko::BlendMode::new(Mix::Multiply, Compose::SrcOver), vello_cpu::peniko::BlendMode::new(Mix::Normal, Compose::Copy)] {
+        let image = Image {
+            image: ImageSource::Pixmap(Arc::new(gray)),
+            sampler: ImageSampler { x_extend: Extend::Repeat, y_extend: Extend::Repeat, quality: ImageQuality::Medium, alpha: 1.0 },
+        };
+        for blend in [
+            vello_cpu::peniko::BlendMode::default(),
+            vello_cpu::peniko::BlendMode::new(Mix::Multiply, Compose::SrcOver),
+            vello_cpu::peniko::BlendMode::new(Mix::Normal, Compose::Copy),
+        ] {
             let draw = |image: Option<&Image>| {
                 let mut canvas = Canvas::new(700, 60);
                 canvas.push_clip_path(&Circle::new((350.0, 30.0), 345.0).to_path(0.1));

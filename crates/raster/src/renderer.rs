@@ -957,13 +957,7 @@ impl Renderer {
         true
     }
 
-    pub(crate) fn new(
-        width: u16,
-        height: u16,
-        cache: &RenderCache<'_>,
-        color_replacement: Option<ColorReplacement>,
-        preview: bool,
-    ) -> Self {
+    pub(crate) fn new(width: u16, height: u16, cache: &RenderCache<'_>, color_replacement: Option<ColorReplacement>, preview: bool) -> Self {
         Self {
             ctx: Canvas::new(width, height),
             color_replacement,

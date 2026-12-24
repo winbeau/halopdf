@@ -24,11 +24,11 @@ pub use halopdf_interpret;
 pub use halopdf_interpret::halopdf_syntax;
 pub use vello_cpu;
 
+use vello_cpu::Pixmap;
 use vello_cpu::color::AlphaColor;
 use vello_cpu::color::Srgb;
 use vello_cpu::color::palette::css::TRANSPARENT;
 use vello_cpu::color::palette::css::WHITE;
-use vello_cpu::Pixmap;
 
 mod canvas;
 /// Exported for the tests of its budget.
