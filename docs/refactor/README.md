@@ -17,7 +17,7 @@
 |---|---|
 | Rust 代码 | 约 175 万行：自有 `crates/` 57 万，`vendor/` 116 万 |
 | 起点 | 旧仓库 269 万行；没有编译到的 90 多万行已在导入时去掉 |
-| 测试基线 | 9303 通过（其中约 580 条是渲染器自带的），0 失败，34 忽略（[data/latest.json](data/latest.json)）；起点是 9345 通过、302 失败 |
+| 测试基线 | 10814 通过（其中约 580 条是渲染器自带的，约 1480 条是办公文档代码自带的），0 失败，34 忽略（[data/latest.json](data/latest.json)）；起点是 9345 通过、302 失败 |
 | 平台 | 只有 macOS 能在本机验证 |
 
 完成后预计约 100 万行，其中测试约 40 万行。这是按可达性分析估的，不是承诺。
@@ -83,7 +83,7 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | M2 | 转换：PowerPoint 后端（来自用户的 PPTX Precise）、转换界面、导出（用户 2026-12-23 要求） | opus | U3 | 其他 | 完成（`cf1a4c11`）；用真的 PowerPoint 转换成功，和 PPTX Precise 的结果一致 |
 | U7 | 界面整体验收 | opus | 全部 U | 无 | 完成（`dd26e300`）：12 件常用的事逐件走过，步数比 Word 多的只剩改字体字号和格式刷各一下；剩下的小项归 U8 和编辑第二轮 |
 | U8 | 界面收尾小项：对话框不变暗、批注工具不弹窗格等 | opus | U7 | 编辑第二轮 | 完成（`95d43921`） |
-| E2 | 编辑功能走查并修问题（用户 2026-12-23 要求仔细做） | opus | U5 | U8 | 第一轮完成（`dd26e300`），问题表见 backlog；第二轮完成（`95d43921`）：在字上拖就选字、选中就能改格式、只用键盘；第三轮（改大后一键下移、⌘B、浮动工具条、图片直接转 PDF）进行中 |
+| E2 | 编辑功能走查并修问题（用户 2026-12-23 要求仔细做） | opus | U5 | U8 | 第一轮完成（`dd26e300`），问题表见 backlog；第二轮完成（`95d43921`）：在字上拖就选字、选中就能改格式、只用键盘；第三轮完成（`b748b38a`）：改大后一键下移、⌘B 等格式键、浮动工具条、跨段拖选、iPhone 照片直接转 PDF |
 | P1 | 搬入扫描页文字编辑，移走 ocrs | opus | 旧仓库已提交、F3 | T1、T3，不与 U5 同时 | 已交接（2026-12-22）；完成（`2f073f9`）；斜行和横放页面已处理（`090ba523`） |
 | T1 | 用自己的对象层替换 lopdf | opus | F3 | T2、T3、T4 | 完成（`e3c10be`） |
 | T2 | hayro 系列与 vello | opus | F3 | T1、T3、T4 | 完成（`3d6593ca`、`5e3f38eb`）：hayro 六个 crate 并进 `crates/`（见 20-third-party.md）；vello 换成官方 0.5，`vendor/` 里的两份删掉；用不到的印刷功能归 W1c |
@@ -93,10 +93,10 @@ P1（扫描件改字）例外：用户 2026-12-22 定为界面第一版合并后
 | T4 | egui/winit 官方版试验，只出报告 | opus | F3 | T1、T2、T3 | 完成：继续用固定的分支（egui-official.md） |
 | W0 | 清点框架里每个 crate 的实际用途 | haiku | F3 | T1 至 T4 | 完成（framework-usage.md） |
 | W1 | 删除框架里的死代码和关闭的功能 | sonnet | W0、T3；W1a、W1c 还要等 U7 | 按三组并行 | W1b 完成（`95d43921`）：格式和编解码代码从 30.6 万行减到 20.4 万行，输出逐字节不变；W1a 完成（`5e3f38eb`）：12 个界面组件 crate 的源码从 19.7 万行减到 4.2 万行，图和导出的文件不变；W1c 进行中 |
-| W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 待办，只搬不换库，见 [45-remaining.md](45-remaining.md) |
-| W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 待办，只搬不换库，见 [45-remaining.md](45-remaining.md) |
+| W2 | 文件格式库：换官方版或并入 `crates/office` | opus | W1 | W3、W4 | 完成（`b748b38a`）：15 个 crate 里 11 个搬成 `halopdf-*`，4 个小的并进 `xfdf` 和 `export`，输出逐字节不变，见 [45-remaining.md](45-remaining.md) |
+| W3 | PDF 解析与图像编解码并入 `crates/` | opus | W1、T1、T2 | W2、W4 | 进行中，只搬不换库，见 [45-remaining.md](45-remaining.md) |
 | W4 | 界面框架并入 `crates/`，删除 `craft` 门面 | opus | W1、T4 | W2、W3 | 待办，只搬、删门面，见 [45-remaining.md](45-remaining.md) |
-| S1 | 界面只经过 engine | opus | W4 | S2 | 待办，很小：查过没有直接改 PDF 对象的地方，只剩十来处类型引用改由 engine 提供 |
+| S1 | 界面只经过 engine | opus | W4 | S2 | 完成（`b748b38a`）：`xtask layers` 不许界面在测试以外依赖 engine、render、fonts、ocr、platform 之外的 crate |
 | S2 | 合并过小的 crate，整理 engine 内部 | opus | W3 | S1 | 不做：只是目录更整齐 |
 | S3 | 拆分一千行以上的文件 | sonnet | S1、S2 | 按目录并行 | 不单独排，改到哪个文件顺手拆哪个 |
 | S4 | 性能测量与优化 | opus | S1 | S3 | 待办 |

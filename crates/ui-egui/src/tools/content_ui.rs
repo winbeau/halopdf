@@ -1381,7 +1381,7 @@ impl crate::HaloPdfApp {
                 let image = std::sync::Arc::new(bytes);
                 let edit = match identity {
                     Some(key) => {
-                        Edit::SetFieldImageTarget { name, object: halopdf_cos::ObjRef { num: (key >> 16) as u32, generation: key as u16 }, image }
+                        Edit::SetFieldImageTarget { name, object: halopdf_engine::ObjRef { num: (key >> 16) as u32, generation: key as u16 }, image }
                     }
                     None => Edit::SetFieldImage { name, image },
                 };
@@ -1898,7 +1898,7 @@ mod tests {
                 });
             }
         }
-        let img = halopdf_engine::AddedImage::new([0.0, 0.0, 100.0, 50.0], halopdf_cos::ObjRef::new(7, 0));
+        let img = halopdf_engine::AddedImage::new([0.0, 0.0, 100.0, 50.0], halopdf_engine::ObjRef::new(7, 0));
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(400.0, 400.0)).build_eframe(move |cc| {
             crate::HaloPdfApp::install_runtime(&cc.egui_ctx);
             PanelApp { img, out: None }

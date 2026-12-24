@@ -72,8 +72,6 @@ pub use craft_web_api as web_api;
 pub use craft_web_host as web_host;
 #[cfg(feature = "window")]
 pub use craft_window as window;
-#[cfg(feature = "zip")]
-pub use craft_zip as zip;
 #[cfg(feature = "ui")]
 pub use egui;
 

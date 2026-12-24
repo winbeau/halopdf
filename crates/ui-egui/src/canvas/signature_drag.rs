@@ -578,7 +578,7 @@ fn page_corners(xf: &PageXform) -> [Pos2; 4] {
 fn user_image_corners(xf: &PageXform, p: &PageInfo, rect: [f64; 4], turn: i64) -> [Pos2; 4] {
     let (w, h) = (rect[2] - rect[0], rect[3] - rect[1]);
     let (shown_w, shown_h) = if turn % 180 == 0 { (w, h) } else { (h, w) };
-    let [a, b, c, d, e, f] = halopdf_model::view_matrix_for(turn, rect);
+    let [a, b, c, d, e, f] = halopdf_engine::view_matrix_for(turn, rect);
     [(0.0_f64, 0.0_f64), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)].map(|(u, v)| {
         // The texture's (u, v), from its top-left, in the picture's upright frame, then in user space.
         let (dx, dy) = (u * shown_w, (1.0 - v) * shown_h);

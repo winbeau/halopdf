@@ -1,2 +1,1 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
-crates/ui-egui::test::it	editing::selected_existing_rows_keep_alignment_disabled_and_the_complete_paragraph	renamed: a selected row that is a paragraph of its own can be aligned alone now (a_selected_row_that_is_a_paragraph_is_aligned_alone)

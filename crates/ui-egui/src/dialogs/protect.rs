@@ -100,12 +100,12 @@ impl ProtectDraft {
     }
 
     /// Whether the file would take `a` and `b` as one password: encryption keys on a password as
-    /// [`halopdf_cos::effective_password`] gives it (128-bit AES and RC4 keep its first 32
+    /// [`halopdf_engine::effective_password`] gives it (128-bit AES and RC4 keep its first 32
     /// bytes, 256-bit AES its SASLprep), and the engine refuses two that come out the same. Checked
     /// here so Apply stays disabled and nothing typed is lost.
     fn same_to_the_file(&self, a: &str, b: &str) -> bool {
         let algorithm = self.protection.algorithm;
-        halopdf_cos::effective_password(algorithm, a) == halopdf_cos::effective_password(algorithm, b)
+        halopdf_engine::effective_password(algorithm, a) == halopdf_engine::effective_password(algorithm, b)
     }
 
     /// Whether the edit restricts printing, changes and copying (a permissions password is set).

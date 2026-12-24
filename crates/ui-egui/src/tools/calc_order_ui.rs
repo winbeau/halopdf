@@ -30,9 +30,8 @@ use craft::ui::notices::{Notice, NoticeAction};
 use craft::ui::primitives::{HAlign, IconSpec, PaintShape, StrokeWidth, TextRun};
 use craft::ui::style::{ComponentStyle, StyleColor, StyleCx};
 use egui::{CornerRadius, Pos2, Rect, Response, Vec2, pos2, vec2};
-use halopdf_cos::ObjRef;
 use halopdf_engine::form_scripts::{CalcOp, Calculate, format_value};
-use halopdf_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind};
+use halopdf_engine::{CalculatedField, CalculationIssue, CalculationOrder, Edit, FormField, FormFieldKind, ObjRef};
 use halopdf_render::DocInfo;
 
 use crate::canvas::PageXform;

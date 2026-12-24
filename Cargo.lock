@@ -1164,7 +1164,6 @@ dependencies = [
  "egui",
  "halopdf-atomic",
  "halopdf-docpath",
- "halopdf-zip",
  "toml",
 ]
 
@@ -3983,6 +3982,7 @@ dependencies = [
  "halopdf-platform",
  "halopdf-render",
  "halopdf-testkit",
+ "halopdf-zip",
  "image",
  "js-sys",
  "log",
