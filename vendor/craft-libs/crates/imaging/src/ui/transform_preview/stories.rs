@@ -14,10 +14,8 @@ use craft_ui::testing::canvas_story::StoryDocument;
 use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
 use egui::{Color32, ColorImage, Ui};
 
-use super::{PreviewMap, PreviewQuality, PreviewTextures, StylePlan, StyledContent, StyledPreview, StyledSource, TransformPreview};
+use super::{PreviewMap, PreviewTextures, TransformPreview};
 use crate::ui::mock_image::{MockImage, StoryView, story_canvas};
-use crate::ui::warp::WarpMesh;
-use crate::ui::warp::pin::stories::{IdwSolver, sample_pins};
 
 /// The document's size in pixels (3:2).
 const DOCUMENT: [u32; 2] = [960, 640];
@@ -27,16 +25,12 @@ const TURN: f64 = 20.0;
 const SKEW: f64 = 20.0;
 /// How far the perspective box's far edge is narrowed, in percent of the width.
 const NARROWING: f64 = 25.0;
-/// How far the warp lifts its top edge, in percent of the height.
-const BEND: f64 = 30.0;
 /// The opacity of the opacity story.
 const OPACITY: f32 = 0.5;
 /// The zoom of the mip story, in percent: far enough out for a mip level.
 const MIP_ZOOM: f64 = 25.0;
 /// How far the clipped box reaches past the layer on each side, as a fraction of the document's size.
 const CLIP_REACH: f64 = 0.4;
-/// The drop shadow's offset, as a fraction of the document's width.
-const SHADOW_OFFSET: f64 = 1.0 / 60.0;
 /// The tints of the mip levels below the first.
 const TINTS: [[u8; 3]; 4] = [[255, 80, 60], [60, 200, 90], [70, 110, 255], [240, 200, 40]];
 
@@ -176,26 +170,13 @@ fn narrowed(r: Rect, percent: f64) -> [Point; 4] {
     [Point::new(tl.x + inset, tl.y), Point::new(tr.x - inset, tr.y), br, bl]
 }
 
-/// A one-patch warp mesh whose top edge bulges up by `percent` of the height.
-fn bent(r: Rect, percent: f64) -> WarpMesh {
-    let mut mesh = WarpMesh::identity(r, 1, 1);
-    let (width, height) = (mesh.width(), mesh.height());
-    let lift = r.height() * percent / 100.0;
-    for (index, point) in mesh.points.iter_mut().enumerate() {
-        let (i, j) = (index % width, index / width);
-        let inside = if i == 0 || i + 1 == width { 0.0 } else { 1.0 };
-        point.y -= lift * inside * (1.0 - j as f64 / (height - 1) as f64);
-    }
-    mesh
-}
-
 /// The layer through `map` on a story canvas at `at`, clipped to the document.
-pub(crate) fn draw(ui: &mut Ui, at: egui::Rect, doc: &Document, textures: &PreviewTextures, map: PreviewMap<'_>, opacity: f32, nearest: bool) {
+pub(crate) fn draw(ui: &mut Ui, at: egui::Rect, doc: &Document, textures: &PreviewTextures, map: PreviewMap, opacity: f32, nearest: bool) {
     TransformPreview::new("Moving layer", textures).map(map).opacity(opacity).nearest(nearest).clip(doc.size).show_at(ui, at);
 }
 
 /// One story canvas with the layer through `map`.
-fn shown(ui: &mut Ui, zoom: Zoom, opacity: f32, nearest: bool, map: impl Fn(Rect) -> PreviewMap<'static>) -> StoryOutput {
+fn shown(ui: &mut Ui, zoom: Zoom, opacity: f32, nearest: bool, map: impl Fn(Rect) -> PreviewMap) -> StoryOutput {
     let doc = Document::standard();
     let textures = doc.textures();
     let layer = doc.layer();
@@ -248,106 +229,5 @@ fn clipped_to_the_canvas(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     shown(ui, Zoom::Percent(MIP_ZOOM), 1.0, false, |layer| {
         let reach = layer.inflate(f64::from(DOCUMENT[0]) * CLIP_REACH, f64::from(DOCUMENT[1]) * CLIP_REACH);
         PreviewMap::quad(rotated(reach, TURN))
-    })
-}
-
-#[story(TransformPreview<'static>, covers = [Default], drive = Drive::Never)]
-fn warp_mesh(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let doc = Document::standard();
-    let textures = doc.textures();
-    let layer = doc.layer();
-    let mesh = bent(layer, BEND);
-    doc.canvas(ui, Zoom::Fit, None, |ui, at| {
-        draw(ui, at, &doc, &textures, PreviewMap::mesh(&mesh, layer), 1.0, false);
-        StoryOutput::default()
-    })
-}
-
-#[story(TransformPreview<'static>, covers = [Default], drive = Drive::Never)]
-fn pin_mesh(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let doc = Document::standard();
-    let textures = doc.textures();
-    let layer = doc.layer();
-    let solver = IdwSolver::solved(layer, &sample_pins(layer));
-    doc.canvas(ui, Zoom::Fit, None, |ui, at| {
-        draw(ui, at, &doc, &textures, PreviewMap::pins(solver.view(), layer), 1.0, false);
-        StoryOutput::default()
-    })
-}
-
-#[story(TransformPreview<'static>, covers = [Default], drive = Drive::Never)]
-fn function_map(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    let doc = Document::standard();
-    let textures = doc.textures();
-    let layer = doc.layer();
-    let ripple = |p: Point| {
-        let wave = (p.y - layer.y0) / layer.height() * std::f64::consts::TAU * 1.5;
-        Point::new(p.x + layer.width() * 0.05 * wave.sin(), p.y)
-    };
-    doc.canvas(ui, Zoom::Fit, None, |ui, at| {
-        draw(ui, at, &doc, &textures, PreviewMap::function(layer, PreviewQuality::PLANE_CELLS, &ripple), 1.0, false);
-        StoryOutput::default()
-    })
-}
-
-/// A drop shadow offset down and right, drawn by the story in place of the app's compositor.
-struct Shadow {
-    /// In document pixels.
-    offset: f64,
-}
-
-impl StyledSource for Shadow {
-    fn revision(&self) -> u64 {
-        1
-    }
-
-    fn pixel_cost_ns(&self) -> f64 {
-        20.0
-    }
-
-    fn reach(&self, scale: f64) -> i32 {
-        (self.offset * scale).ceil() as i32 + 1
-    }
-
-    fn compose(&self, plan: &StylePlan, content: &StyledContent) -> Option<ColorImage> {
-        let shown = plan.shown;
-        let (w, h) = (shown.width() as usize, shown.height() as usize);
-        let shift = (self.offset * plan.scale).round() as i32;
-        let columns = content.rect.width() as usize;
-        let texel = |x: i32, y: i32| -> [f32; 4] {
-            if x < content.rect.x0 || y < content.rect.y0 || x >= content.rect.x1 || y >= content.rect.y1 {
-                return [0.0; 4];
-            }
-            let index = (y - content.rect.y0) as usize * columns + (x - content.rect.x0) as usize;
-            content.texels.get(index).copied().unwrap_or([0.0; 4])
-        };
-        let mut out = ColorImage::filled([w, h], Color32::TRANSPARENT);
-        for (row, line) in out.pixels.chunks_mut(w.max(1)).enumerate() {
-            let y = shown.y0 + row as i32;
-            for (column, pixel) in line.iter_mut().enumerate() {
-                let x = shown.x0 + column as i32;
-                let [r, g, b, a] = texel(x, y);
-                let shadow = texel(x - shift, y - shift)[3] * 0.5;
-                let alpha = a + shadow * (1.0 - a);
-                let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-                // The shadow is black: it adds alpha and no colour.
-                *pixel = Color32::from_rgba_premultiplied(to_byte(r * a), to_byte(g * a), to_byte(b * a), to_byte(alpha));
-            }
-        }
-        Some(out)
-    }
-}
-
-#[story(TransformPreview<'static>, covers = [Default], drive = Drive::Never)]
-fn styled_layer(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    static PREVIEW: OnceLock<StyledPreview> = OnceLock::new();
-    let preview = PREVIEW.get_or_init(|| StyledPreview::new("transform-story-styled"));
-    let doc = Document::standard();
-    let textures = doc.textures();
-    let shadow = Shadow { offset: f64::from(doc.size[0]) * SHADOW_OFFSET };
-    let map = PreviewMap::quad(rotated(doc.layer(), TURN));
-    doc.canvas(ui, Zoom::Fit, None, |ui, at| {
-        TransformPreview::new("Moving layer", &textures).map(map).clip(doc.size).styled(preview, &shadow).show_at(ui, at);
-        StoryOutput::default()
     })
 }

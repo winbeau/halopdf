@@ -27,13 +27,6 @@ pub struct PreviewPixels {
     pub base_uv: [f32; 2],
 }
 
-impl PreviewMask {
-    /// A mask of `values`, one per texel of the image, row by row, at `density` (0 to 1).
-    pub fn new(values: Vec<u8>, density: f32) -> Self {
-        Self { values, density }
-    }
-}
-
 impl PreviewDisplay {
     /// A conversion `convert` of premultiplied document texels to the monitor's, identified by `key`.
     pub fn new(key: u64, convert: impl Fn(&ColorImage) -> ColorImage + Send + Sync + 'static) -> Self {
@@ -54,30 +47,6 @@ impl PreviewPixels {
         let base_uv = [base_uv[0].clamp(0.0, 1.0), base_uv[1].clamp(0.0, 1.0)];
         Self { image, base_uv }
     }
-
-    /// The pixels with `mask` applied: each texel's alpha (and its premultiplied colour) scaled
-    /// by `1 − density × (1 − value)`, as the compositor applies a pixel mask.
-    pub fn masked(mut self, mask: &PreviewMask) -> Self {
-        let density = mask.density.clamp(0.0, 1.0);
-        for (texel, &value) in self.image.pixels.iter_mut().zip(&mask.values) {
-            let keep = (1.0 - density * (1.0 - f32::from(value) / 255.0)).clamp(0.0, 1.0);
-            let [r, g, b, a] = texel.to_array();
-            let scale = |c: u8| (f32::from(c) * keep).round() as u8;
-            *texel = Color32::from_rgba_premultiplied(scale(r), scale(g), scale(b), scale(a));
-        }
-        self
-    }
-}
-
-/// A layer mask over the preview's pixels: one value per texel of [`PreviewPixels::image`], row by
-/// row, 0 hiding and 255 showing, and the mask's density (0 to 1).
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub struct PreviewMask {
-    /// One value per texel of the image, row by row.
-    pub values: Vec<u8>,
-    /// The mask's density, 0 to 1.
-    pub density: f32,
 }
 
 /// The monitor conversion of the displayed preview (LC27): `key` changes whenever `convert` does;

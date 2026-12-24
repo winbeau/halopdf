@@ -1,10 +1,8 @@
-//! [`MockImage`]: the one generated picture of craft-imaging's stories: the selection
-//! and mask-view stories and every full-window editor's stories draw it.
+//! [`MockImage`]: the generated picture of craft-imaging's stories.
 //!
 //! Original art drawn by code, so the stories show a photo-like image without a file: a gradient
 //! sky, a sun with a glow, two hills, a lake, a tree, a fence and a house. 1600 × 1067 by default
-//! (3:2). The house is the picture's subject: [`subject`](MockImage::subject) is its soft-edged
-//! mask, the one the selection, mask-view and Select and Mask stories show.
+//! (3:2).
 //!
 //! # For story authors
 //!
@@ -13,9 +11,6 @@
 //!   one is cheap for a thumbnail and a huge one costs nothing until it is read.
 //! - It is a [`RasterSource`]: `RasterDisplay::new(label, &image)`, or [`story_canvas`], which
 //!   shows a canvas with the picture under the story's controls.
-//! - [`MockSubject`] is the subject as a [`MaskSource`] (a selection of the house): use it for the
-//!   selection overlay, a Select and Mask preview or a fake mask source.
-//!   [`MockImage::subject_bounds`] gives its pixels.
 //! - Everything is a pure function of the coordinates: no randomness, no clock. Every method takes
 //!   document pixels as `f64`; an integer pixel's centre is `+ 0.5`.
 //! - Nothing here uses egui except `read`'s output type and the canvas it draws into.
@@ -33,12 +28,6 @@ use craft_ui::canvas::{PixelRect, RasterSource};
 use craft_ui::primitives::Revision;
 use craft_ui::testing::StoryOutput;
 use craft_ui::testing::canvas_story::{on_canvas_view, story_view};
-
-use crate::trace::{MaskRect, MaskSource};
-
-/// The width of the subject's soft edge, as a fraction of the picture's width: 6.4 px at the
-/// default size, from fully in to fully out.
-const EDGE: f64 = 0.004;
 
 /// The generated picture as a `RasterSource`. Pixels are computed on read (no buffer), so any
 /// size costs nothing until shown.
@@ -127,23 +116,10 @@ impl MockImage {
     }
 
     /// The signed distance in pixels from `(x, y)` to the house's outline: negative inside, 0 on
-    /// the edge. The hard shape the picture draws; [`subject`](Self::subject) softens it.
+    /// the edge.
     pub(crate) fn subject_distance(&self, x: f64, y: f64) -> f64 {
         let house = self.house();
         sd_box((x, y), house.wall.0, house.wall.1).min(sd_triangle((x, y), house.roof))
-    }
-
-    /// The pixels the subject touches (coverage above 0), as a mask rectangle: the house's bounds
-    /// and its soft edge.
-    pub(crate) fn subject_bounds(&self) -> MaskRect {
-        let (k, _) = self.extent();
-        let house = self.house();
-        let reach = EDGE * k;
-        let left = house.roof[2].0.min(house.wall.0.0 - house.wall.1.0) - reach;
-        let right = house.roof[1].0.max(house.wall.0.0 + house.wall.1.0) + reach;
-        let top = house.roof[0].1 - reach;
-        let bottom = house.wall.0.1 + house.wall.1.1 + reach;
-        MaskRect::new(left.floor() as i32, top.floor() as i32, right.ceil() as i32, bottom.ceil() as i32)
     }
 
     /// The colour at document pixel `(x, y)`, sRGBA unmultiplied: sky, sun, hills, lake, shapes.
@@ -230,14 +206,6 @@ impl MockImage {
         }
         if sd_box(p, house.wall.0, house.wall.1) < sd_triangle(p, house.roof) { rgb(238, 224, 190) } else { rgb(168, 56, 48) }
     }
-
-    /// The subject's coverage at document pixel `(x, y)`, 0 to 1: 1 inside the house, falling to
-    /// 0 over a few pixels across its edge (a soft mask, as a refined selection has), 0 elsewhere.
-    pub(crate) fn subject(&self, x: f64, y: f64) -> f32 {
-        // new: the house's rectangle and roof from `pixel`'s shapes, with a smoothstep edge.
-        let (k, _) = self.extent();
-        smoothstep(0.5 - self.subject_distance(x, y) / (EDGE * k)) as f32
-    }
 }
 
 /// One read of the picture: what [`MockImage::texels`] computes from.
@@ -292,32 +260,6 @@ impl RasterSource for MockImage {
             texels
         });
         out.pixels.copy_from_slice(&texels);
-    }
-}
-
-/// The picture's subject as a selection: a [`MaskSource`] over [`MockImage::subject`], with the
-/// picture's size and revision.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct MockSubject(pub(crate) MockImage);
-
-impl MaskSource for MockSubject {
-    fn size(&self) -> [u32; 2] {
-        self.0.size
-    }
-
-    fn revision(&self) -> u64 {
-        self.0.revision
-    }
-
-    fn content_bounds(&self) -> MaskRect {
-        self.0.subject_bounds()
-    }
-
-    fn read_row(&self, y: i32, x0: i32, step: u32, out: &mut [f32]) {
-        let (y, step) = (f64::from(y) + 0.5, f64::from(step));
-        for (i, value) in out.iter_mut().enumerate() {
-            *value = self.0.subject(f64::from(x0) + 0.5 + i as f64 * step, y);
-        }
     }
 }
 
