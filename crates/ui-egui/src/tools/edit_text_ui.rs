@@ -939,7 +939,7 @@ pub(crate) const FRAME_REACH: f32 = 8.0;
 const ROOM: f32 = 2.0;
 
 /// A paragraph's box on screen: its text rect (user space), with a little room around it.
-fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
+pub(crate) fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
     xf.user_rect(info, page, rect.map(|v| v as f32)).expand(ROOM)
 }
 
