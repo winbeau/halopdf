@@ -245,9 +245,9 @@ fn paragraphs_that_are_read_together_stay_chosen() {
     assert_eq!((again, depth(&h)), (taken.split_whitespace().collect::<String>(), 1));
 }
 
-/// Letters much larger reach up over the row above as well: the paragraph goes down with what is below it, as in Word.
+/// A title set much larger, twice, stays below the row that stands close above it, and one press moves what is below it.
 #[test]
-fn letters_that_reach_up_go_down_with_the_rest() {
+fn a_title_set_larger_twice_stays_below_the_row_above() {
     let content = "BT /F2 12 Tf 30 270 Td (A row that stands close above it) Tj ET\n\
                    BT /F1 12 Tf 30 250 Td (A short title) Tj ET\n\
                    BT /F2 12 Tf 30 225 Td (Below it stands another one) Tj ET\n";
