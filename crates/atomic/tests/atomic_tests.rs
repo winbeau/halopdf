@@ -71,6 +71,27 @@ fn read_only_target_is_not_replaced() {
     assert_no_temp(&d.0);
 }
 
+/// The extended attributes of a file that its owner may only write can't be read, so they can't be kept: the save is refused
+/// instead of dropping them, and the file stays as it was.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_file_that_cannot_be_read_is_not_replaced() -> io::Result<()> {
+    use std::fs::Permissions;
+    use std::os::unix::fs::PermissionsExt;
+
+    let d = TempDir::new("write_only");
+    let p = d.0.join("doc.craft");
+    std::fs::write(&p, ORIGINAL)?;
+    std::fs::set_permissions(&p, Permissions::from_mode(0o200))?;
+    let refused = atomic_write_with(&p, |f| f.write_all(b"new payload")).unwrap_err();
+    assert_eq!(refused.kind(), io::ErrorKind::PermissionDenied);
+    assert_eq!(std::fs::metadata(&p)?.permissions().mode() & 0o777, 0o200);
+    std::fs::set_permissions(&p, Permissions::from_mode(0o600))?;
+    assert_eq!(std::fs::read(&p)?, ORIGINAL);
+    assert_no_temp(&d.0);
+    Ok(())
+}
+
 #[cfg(unix)]
 #[test]
 fn private_staging_preserves_existing_modes_after_callback() -> io::Result<()> {
@@ -79,7 +100,9 @@ fn private_staging_preserves_existing_modes_after_callback() -> io::Result<()> {
 
     let d = TempDir::new("private_staging");
     std::fs::set_permissions(&d.0, Permissions::from_mode(0o755))?;
-    for mode in [0o600, 0o640, 0o664, 0o200] {
+    // On a Mac a file that can't be read is not replaced at all: the test below.
+    let modes: &[u32] = if cfg!(target_os = "macos") { &[0o600, 0o640, 0o664] } else { &[0o600, 0o640, 0o664, 0o200] };
+    for mode in modes.iter().copied() {
         let p = d.0.join(format!("doc-{mode:o}.craft"));
         std::fs::write(&p, ORIGINAL)?;
         std::fs::set_permissions(&p, Permissions::from_mode(mode))?;
