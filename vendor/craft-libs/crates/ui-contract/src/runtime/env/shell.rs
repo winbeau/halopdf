@@ -253,11 +253,6 @@ impl ShellCx {
         &self.inner.window
     }
 
-    /// The body mode of this pass.
-    pub fn body_mode(&self) -> BodyMode {
-        self.inner.mode
-    }
-
     /// Whether the panels are hidden while the tools and bars stay (Shift+Tab in normal mode).
     pub fn panels_hidden(&self) -> bool {
         self.inner.panels_hidden

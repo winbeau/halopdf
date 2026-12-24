@@ -31,12 +31,6 @@ craft-host = { workspace = true }
 craft-i18n = { workspace = true, features = ["collate"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-# `patterns::preferences::SettingsDocument` turns an app's settings struct into a draft table and back; `toml_edit` gives
-# the struct's field order, which a `toml::Table` sorts away.
-toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
-toml_edit = { version = "0.25", features = ["serde"] }
-# `patterns::form_dialogs::PdfExportDialog` edits `craft_pdf::settings::PdfSettings`.
-craft-pdf = { path = "../pdf", version = "=0.1.0", default-features = false }
 # `patterns::form_dialogs::Secret` zeroes its buffer on drop.
 zeroize = "1.9"
 

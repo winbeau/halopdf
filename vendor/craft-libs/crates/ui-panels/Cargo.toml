@@ -40,7 +40,6 @@ craft-behavior = { workspace = true }
 craft-keymap = { workspace = true, features = ["egui"] }
 egui = { workspace = true }
 serde = { workspace = true }
-toml = { version = "1.1", default-features = false, features = ["std", "parse", "serde"] }
 
 [[test]]
 name = "it"

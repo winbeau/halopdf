@@ -17,7 +17,6 @@ use craft_i18n::Direction;
 use craft_theme::Stroke as StrokeStep;
 use craft_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Stateful, States, Variant, VariantLook, variant::Tone};
 use egui::{Color32, Context, CornerRadius, Id};
-use std::any::Any;
 use std::hash::Hash;
 
 /// How the icon-only buttons of a scope show their glyph, set by the container that holds them

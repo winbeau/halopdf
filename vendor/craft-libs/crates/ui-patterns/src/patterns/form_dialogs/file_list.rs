@@ -37,7 +37,6 @@ craft_ui::words! {
         add_open_files: "fileListPicker.addOpenFiles" = "Add Open Files";
         sort_by_name: "fileListPicker.sortByName" = "Sort By Name";
         add_files: "fileListPicker.addFiles" = "Add the files to load";
-        choose_folder: "fileListPicker.chooseFolder" = "Choose a folder to load";
     }
 }
 

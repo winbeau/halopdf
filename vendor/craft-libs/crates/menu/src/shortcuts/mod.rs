@@ -1,5 +1,5 @@
 //! The Keyboard Shortcuts dialog: a table of the catalog with recording, conflicts, undo, named
-//! sets, import review and a summary, over a [`Keymap`] and optionally [`Profiles`]. It edits the
+//! sets and a summary, over a [`Keymap`] and optionally [`Profiles`]. It edits the
 //! keymap in place, so menus show new keys at once, and Cancel puts everything back as it was when
 //! the dialog opened.
 //!
@@ -12,9 +12,6 @@
 //!    its own pattern.
 //! 3. Act on the [`ShortcutsOutput::outcome`] it returns, and drop the state when
 //!    [`DialogState::is_open`] turns false.
-//!
-//! Apps that import other applications' sets read each file into a
-//! [`ForeignSet`] and call [`ShortcutsDialog::review_import`].
 //!
 //! ```rust,ignore
 //! use craft_menu::shortcuts::{DialogState, Options, Outcome, ShortcutsDialog};
@@ -33,7 +30,6 @@
 //!         Some(Outcome::Import { formats, .. }) => self.pick_import_file(formats),
 //!         Some(Outcome::Export { name, json, .. }) => self.save_file(&name, json),
 //!         Some(Outcome::Summary { name, html, .. }) => self.show_summary(&name, html),
-//!         Some(Outcome::Remembered(answers)) => self.settings.import_answers.extend(answers),
 //!         _ => {}
 //!     }
 //!     if !state.is_open() {
@@ -50,10 +46,9 @@
 //! | `Ok` in [`Layout::CommandLists`] | Close: there is no Cancel, each edit is applied at once and reported as `Changed`, so closing keeps them. |
 //! | `Cancel` | Nothing to save: the keymap and the sets are as they were at open. When Cancel undid edits, `Changed` follows. |
 //! | `Changed` | Updates its menus, or saves at once if it saves live. It comes after each edit and after a Cancel that undid edits. When a pass also has another outcome, `Changed` comes on the next pass; `is_open()` stays true until it has. |
-//! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (craft-keymap JSON, [`JSON_FORMAT`]) or reads it into a `ForeignSet` and calls [`ShortcutsDialog::review_import`]. |
+//! | `Import { formats }` | Opens a file of one of the formats, then calls [`ShortcutsDialog::import_json`] (craft-keymap JSON, [`JSON_FORMAT`]). |
 //! | `Export { name, json }`, `ExportAs { format, name, keymap }` | Writes the set where the user chooses (a download on the web). |
 //! | `Summary { name, html, text }` | Shows, saves or prints the summary. |
-//! | `Remembered(answers)` | Keeps the user's import answers for the next import (`ImportOptions::remembered`). |
 //!
 //! The crate never opens a file dialog or touches the file system. When the app's own step fails
 //! while the dialog is open (a file it cannot read), [`DialogState::show_error`] shows the
@@ -77,10 +72,9 @@
 //! lists (hidden entries keep their keys and still count in conflicts).
 
 use std::cell::RefCell;
-use std::collections::BTreeMap;
 
 use craft_behavior::edit_history::Step;
-use craft_keymap::{Binding, Builtins, CommandDef, CommandRef, Keymap, ProfileError, Profiles, Trigger};
+use craft_keymap::{Binding, Builtins, CommandDef, Keymap, ProfileError, Profiles, Trigger};
 use craft_ui::contract::{Animate as _, Bind, NoValue, Pattern, SaveKey, ShowContainer as _};
 use craft_ui::dialog::{Dialog, DialogOutput};
 use craft_ui::runtime::commands::Commands as _;
@@ -105,7 +99,6 @@ macro_rules! fill {
 pub(crate) mod keyboard;
 mod pages;
 pub(crate) mod recorder;
-mod review;
 mod rows;
 mod sets;
 mod state;
@@ -134,7 +127,7 @@ pub enum Outcome {
     /// `Import` after the Save changes prompt, `Changed` follows on the next frame.
     Changed,
     /// The user asked to import: the app opens a file of one of these formats and calls
-    /// [`ShortcutsDialog::import_json`] or [`ShortcutsDialog::review_import`].
+    /// [`ShortcutsDialog::import_json`].
     #[non_exhaustive]
     Import {
         /// Ids of the formats the user may pick from.
@@ -168,8 +161,6 @@ pub enum Outcome {
         /// The summary as plain text.
         text: String,
     },
-    /// Import answers the user gave (item → command), for the app to keep for later imports.
-    Remembered(BTreeMap<String, CommandRef>),
 }
 
 /// What happens when a recorded chord is held by other commands.

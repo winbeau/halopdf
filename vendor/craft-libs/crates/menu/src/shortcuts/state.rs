@@ -4,7 +4,6 @@
 use std::collections::BTreeSet;
 
 use craft_keymap::editor::{self, DOUBLE_PRESS, EditSession, Recorded, Recorder};
-use craft_keymap::import::{self, ForeignSet, ImportOptions, ImportPlan, ImportReport};
 use craft_keymap::profiles::{Builtins, ProfileError, Profiles, set_name};
 use craft_keymap::{
     AssignError, Assigned, Binding, BindingError, Chord, CommandRef, Holder, Key, Keymap, MAX_BINDINGS, Overrides, ParseError, Policy, Scope, Trigger,
@@ -144,18 +143,6 @@ pub(crate) enum Answer {
     Cancel,
 }
 
-/// A foreign set under review.
-#[derive(Clone, Debug)]
-pub(crate) struct Review {
-    pub set: ForeignSet,
-    pub options: ImportOptions,
-    pub plan: ImportPlan,
-    /// The new set's name.
-    pub name: String,
-    /// After Import as New Set: the set's name and the report.
-    pub done: Option<(String, ImportReport)>,
-}
-
 /// The set row's inline form: New Set… or Rename….
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct SetForm {
@@ -209,7 +196,6 @@ pub struct DialogState {
     pub(crate) conflict: Option<ConflictBar>,
     pub(crate) prompt: Option<Prompt>,
     pub(crate) message: Option<Message>,
-    pub(crate) review: Option<Review>,
     rows: RowCache,
     changed: bool,
     outcome: Option<Outcome>,
@@ -258,7 +244,6 @@ impl DialogState {
             conflict: None,
             prompt: None,
             message: None,
-            review: None,
             rows: RowCache::default(),
             changed: false,
             outcome: None,
@@ -788,8 +773,8 @@ impl DialogState {
         self.outcome = Some(outcome);
     }
 
-    /// Escape when nothing records: closes the innermost open thing (conflict bar, prompt, import
-    /// review, the field's chord), else cancels. Rename fields and dropdowns are the view's.
+    /// Escape when nothing records: closes the innermost open thing (conflict bar, prompt,
+    /// the field's chord), else cancels. Rename fields and dropdowns are the view's.
     pub(crate) fn escape(&mut self, env: &mut Env) {
         if self.recording.is_some() {
             self.stop_recording();
@@ -799,8 +784,6 @@ impl DialogState {
             self.prompt = None;
         } else if self.set_form.is_some() {
             self.set_form = None;
-        } else if self.review.is_some() {
-            self.review = None;
         } else if self.field.is_some() {
             self.field = None;
         } else {
@@ -854,9 +837,9 @@ impl DialogState {
         self.changed = true;
     }
 
-    /// A prompt or the import review is open: the set row, the table and the edit actions wait.
+    /// A prompt is open: the set row, the table and the edit actions wait.
     pub(crate) fn modal(&self) -> bool {
-        self.prompt.is_some() || self.review.is_some()
+        self.prompt.is_some()
     }
 
     fn report(&mut self, env: &Env, result: Result<(), ProfileError>) {
@@ -1078,61 +1061,6 @@ impl DialogState {
             },
             (Prompt::ResetAll | Prompt::DeleteSet(_), Answer::No) => {}
         }
-    }
-
-    // ---- Import review ----
-
-    pub(crate) fn review_import(&mut self, env: &mut Env, set: ForeignSet, options: ImportOptions) {
-        let plan = import::plan(&set, env.keymap, &options);
-        let name = plan.report.set.clone().unwrap_or_else(|| word!(env, imported));
-        self.stop_recording();
-        self.conflict = None;
-        self.review = Some(Review { set, options, plan, name, done: None });
-    }
-
-    /// Picks candidate `candidate` for suggestion `suggestion`, re-plans, and reports the answers
-    /// for the app to keep.
-    pub(crate) fn pick_suggestion(&mut self, env: &Env, suggestion: usize, candidate: usize) {
-        let Some(r) = &mut self.review else { return };
-        let Some(s) = r.plan.report.suggestions.get(suggestion) else { return };
-        let Some(command) = s.candidates.get(candidate).cloned() else { return };
-        let Some(entry) = r.set.entries.iter().find(|e| e.item() == s.item && e.line == s.line) else { return };
-        r.options.remembered.insert(entry.remember_key(), command);
-        r.plan = import::plan(&r.set, env.keymap, &r.options);
-        self.outcome = Some(Outcome::Remembered(r.options.remembered.clone()));
-    }
-
-    /// Import as New Set (with sets), else applies the plan to the keymap as one undo step.
-    pub(crate) fn import_reviewed(&mut self, env: &mut Env) {
-        let Some(mut r) = self.review.take() else { return };
-        let result = match env.sets.as_mut() {
-            Some((p, b)) => p.import_plan(&r.plan, env.keymap, Some(&r.name), b),
-            None => {
-                let plan = &r.plan;
-                let mut report = None;
-                self.edit(env, |s, km| {
-                    report = Some(s.edit(km, |k| plan.apply(k)));
-                    true
-                });
-                Ok((r.name.clone(), report.unwrap_or_default()))
-            }
-        };
-        match result {
-            Ok((name, report)) => {
-                if env.sets.is_some()
-                    && let Err(e) = self.load_set(env, &name)
-                {
-                    self.refuse(profile_error(env, &e));
-                }
-                r.done = Some((name, report));
-            }
-            Err(e) => self.refuse(profile_error(env, &e)),
-        }
-        self.review = Some(r);
-    }
-
-    pub(crate) fn close_review(&mut self) {
-        self.review = None;
     }
 }
 

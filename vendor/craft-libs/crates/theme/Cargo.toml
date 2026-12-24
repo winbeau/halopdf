@@ -18,8 +18,5 @@ smallvec = { workspace = true }
 log = "0.4"
 serde_json = { workspace = true }
 
-[dev-dependencies]
-proptest = { workspace = true }
-
 [lints]
 workspace = true

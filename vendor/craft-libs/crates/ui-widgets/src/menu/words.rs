@@ -11,9 +11,5 @@ craft_ui::words! {
         edit: "menu.edit" = "Edit";
         panel_move_to: "menu.panelMoveTo" = "Move Panel To";
         panel_auto_collapse: "menu.panelAutoCollapse" = "Auto-Collapse Iconic Panels";
-        panel_minimize: "menu.panelMinimize" = "Minimize";
-        panel_expand: "menu.panelExpand" = "Expand";
-        panel_collapse_to_icons: "menu.panelCollapseToIcons" = "Collapse to Icons";
-        panel_expand_panels: "menu.panelExpandPanels" = "Expand Panels";
     }
 }

@@ -1,9 +1,6 @@
 //! Stories of the Keyboard Shortcuts dialog: one per state the dialog is required to show, over one keymap.
 
-use craft_keymap::{
-    Binding, Chord, CommandDef, ContextRule, Flavor, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, Key, Keymap, Overrides, Platform, Profiles,
-    Scope, Scopes,
-};
+use craft_keymap::{Binding, Chord, CommandDef, Key, Keymap, Overrides, Platform, Profiles, Scope, Scopes};
 use craft_ui::contract::Show as _;
 use craft_ui::display::Text;
 use craft_ui::testing::{Drive, StoryData, StoryOutput, story};
@@ -105,20 +102,6 @@ fn message(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
 #[story(ShortcutsDialog<'static>, covers = [], drive = Drive::Never)]
 fn detail_pane(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
     scene(ui, &Options::default(), Setup::default(), |_, state| state.select(&"file.save".into()))
-}
-
-#[story(ShortcutsDialog<'static>, covers = [], drive = Drive::Never)]
-fn import_review(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {
-    scene(ui, &Options::default(), Setup { sets: true, ..Setup::default() }, |env, state| {
-        let read = |text: &str| ForeignKey::read(Some("Default"), text, Flavor::Windows);
-        let set = ForeignSet::new(vec![
-            ForeignEntry::new(Some("File"), ["Save"]).with_key(read("Ctrl+Alt+S")).at_line(3),
-            ForeignEntry::new(Some("File"), ["Frobnicate"]).with_key(read("Ctrl+F")).at_line(4),
-        ])
-        .with_name("Theirs");
-        let options = ImportOptions { contexts: vec![("Default".into(), ContextRule::Home)], ..ImportOptions::default() };
-        state.review_import(env, set, options);
-    })
 }
 
 #[story(ShortcutsDialog<'static>, covers = [], drive = Drive::Never)]

@@ -411,13 +411,6 @@ pub(super) fn publish_ruler_guide(values: &mut AppValues, guide: Option<super::G
     values.set(InRulerGuide(guide));
 }
 
-/// The guide a drag out of the rulers of the innermost `Canvas` around the component is placing in this pass, as the
-/// rulers report it ([`RulersOutput::guide`](super::RulersOutput::guide)); `Guides` shows and commits it. `None`
-/// outside a canvas, when the canvas shows no rulers, and while no drag runs.
-pub fn ruler_guide(env: &EnvView<'_>) -> Option<super::GuideDrag> {
-    env.get::<InRulerGuide>().0
-}
-
 /// Publishes `space` (or none) to a canvas's body.
 pub(super) fn publish(values: &mut AppValues, space: Option<CanvasSpace>) {
     values.set(InCanvas(space));

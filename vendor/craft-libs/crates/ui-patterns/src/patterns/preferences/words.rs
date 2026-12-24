@@ -7,7 +7,6 @@ craft_ui::words! {
         title: "preferences.title" = "Preferences";
         search_label: "preferences.searchLabel" = "Search settings";
         search_placeholder: "preferences.searchPlaceholder" = "Search";
-        clear_search: "preferences.clearSearch" = "Clear search";
         pages_label: "preferences.pagesLabel" = "Pages";
         settings_label: "preferences.settingsLabel" = "Settings";
         show_all: "preferences.showAll" = "Show All";
@@ -19,8 +18,6 @@ craft_ui::words! {
         reset_section: "preferences.resetSection" = "Reset Section";
         restore_defaults: "preferences.restoreDefaults" = "Restore Defaults";
         undo_restore: "preferences.undoRestore" = "Undo Restore";
-        hex_label: "preferences.hexLabel" = "Hex color";
-        default_hint: "preferences.defaultHint" = "Default";
         cannot_ok: "preferences.cannotOk" = "These settings can't be applied yet.";
     }
 }

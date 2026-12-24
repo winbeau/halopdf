@@ -6,7 +6,7 @@
 //! | Geometry, for tests and for apps with their own preview | [`preview_rect`], [`proxy_quad`], [`zoom_to_document_rect`], [`view_center_for`] |
 //! | The preview box | [`Navigator`], [`NavigatorPreview`], [`NavigatorOutput`], [`NavigatorStyle`] |
 //! | The zoom row | [`NavigatorZoomRow`], [`NavigatorZoomRowOutput`] |
-//! | Panel Options | [`NavigatorSettings`], [`NavigatorOptions`], [`ProxyColor`]; the dialog is `patterns::form_dialogs::NavigatorOptionsDialog` |
+//! | Panel Options | [`NavigatorOptions`], [`ProxyColor`]; the dialog is `patterns::form_dialogs::NavigatorOptionsDialog` |
 //! | The panel menu | [`NavigatorCommands`] |
 
 pub(crate) mod preview;

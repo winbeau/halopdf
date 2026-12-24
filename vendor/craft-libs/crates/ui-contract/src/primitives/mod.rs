@@ -41,8 +41,8 @@ pub(crate) use icon::SvgIcon;
 pub use icon::{Glyph, IconMark, IconSet, IconSource, IconSpec, Mirror, has_icon, icon_names};
 pub use ime_surface::ImeSurface;
 pub use kit::{
-    Checker, CheckerArea, GridAxis, GridCrowding, GridInk, GridLines, GridLook, GridStroke, MAX_LINES, RulerFace, Tick, TickEdge, TickRank, ellipse,
-    fill_polygon, grid_lines_with, marching_ants, outline, ramp, swath,
+    Checker, CheckerArea, GridAxis, GridInk, GridLines, GridLook, GridStroke, MAX_LINES, RulerFace, Tick, TickEdge, TickRank, ellipse, fill_polygon,
+    marching_ants, outline, ramp, swath,
 };
 pub use marker::Marker;
 pub use paint_slot::PaintSlot;

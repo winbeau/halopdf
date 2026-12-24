@@ -216,7 +216,6 @@ tracked = ["dep:craft-tracked"]
 tracked-serde = ["tracked", "craft-tracked/serde"]
 
 ui-app = ["ui", "craft-ui/app"]
-ui-snapshot = ["ui", "craft-ui/snapshot"]
 ui-testing = ["ui", "craft-ui/testing"]
 
 web-api = ["dep:craft-web-api"]

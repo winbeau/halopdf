@@ -624,13 +624,6 @@ pub fn placement_under_fixed_sizes(row: &ListRow<'_>, width: f32, rtl: bool) -> 
     RowPlacement { label: placed.label, items: placed.items, disclosure: placed.disclosure, min_label: sizes.min_label }
 }
 
-/// The indent steps of `row`.
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub fn indent_steps(row: &ListRow<'_>) -> usize {
-    row.steps()
-}
-
 /// A row's parts placed by [`placement_under_fixed_sizes`].
 #[cfg(feature = "testing")]
 #[non_exhaustive]

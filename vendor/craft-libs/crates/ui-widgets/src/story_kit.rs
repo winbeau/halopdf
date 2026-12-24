@@ -4,5 +4,3 @@
 pub mod props;
 #[doc(hidden)]
 pub mod sample;
-
-pub use props::story_props;

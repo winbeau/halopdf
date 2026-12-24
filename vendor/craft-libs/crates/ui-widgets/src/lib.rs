@@ -43,7 +43,7 @@ pub mod value_drag;
 #[cfg(feature = "testing")]
 pub mod testing {
     #[cfg(feature = "suite")]
-    pub use crate::story_kit::{props, story_props};
+    pub use crate::story_kit::props;
     pub use craft_ui_contract::testing::*;
 
     #[cfg(feature = "suite")]

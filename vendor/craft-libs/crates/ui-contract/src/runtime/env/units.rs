@@ -29,26 +29,8 @@ craft_ui::words! {
         lines_per_centimetre: unit "units.linesPerCentimetre" = "{n} lpcm";
         minutes: unit "units.minutes" = "{n} min";
         columns: unit "units.columns" = "{n} col";
-        pixels_name: "units.pixelsName" = "Pixels";
-        percent_name: "units.percentName" = "Percent";
-        degrees_name: "units.degreesName" = "Degrees";
-        points_name: "units.pointsName" = "Points";
-        times_name: "units.timesName" = "Times";
-        inches_name: "units.inchesName" = "Inches";
-        centimetres_name: "units.centimetresName" = "Centimetres";
-        millimetres_name: "units.millimetresName" = "Millimetres";
-        picas_name: "units.picasName" = "Picas";
-        pixels_per_inch_name: "units.pixelsPerInchName" = "Pixels/Inch";
-        pixels_per_centimetre_name: "units.pixelsPerCentimetreName" = "Pixels/Centimetre";
-        minutes_name: "units.minutesName" = "Minutes";
-        columns_name: "units.columnsName" = "Columns";
-        lines_per_inch_name: "units.linesPerInchName" = "Lines/Inch";
-        lines_per_centimetre_name: "units.linesPerCentimetreName" = "Lines/Centimetre";
     }
 }
-
-/// How many percent make the whole of an extent.
-const PERCENT: f64 = 100.0;
 
 /// The size of a point, the Point/Pica Size of the Units preference. An app sets it once on its root env with
 /// `RootEnv::values`; `Units` reads it for typed Points and Picas and for their conversion to other lengths.
@@ -181,36 +163,6 @@ impl UnitKind {
             UnitKind::Picas => Some(points_per_inch / 12.0),
             _ => None,
         }
-    }
-}
-
-impl UnitKind {
-    /// The document numbers every conversion uses, so `from_pixels` and `to_pixels` stay exact inverses: the extent
-    /// and the pixels per inch are at least 1.
-    fn document_numbers(extent: f64, pixels_per_inch: f64) -> (f64, f64) {
-        (extent.max(1.0), pixels_per_inch.max(1.0))
-    }
-
-    /// `pixels` in this unit: Pixels as they are, Percent of `extent` pixels, a length through `pixels_per_inch`
-    /// (`extent` and `pixels_per_inch` clamped to at least 1; `points_per_inch` as in [`per_inch`](Self::per_inch)).
-    /// `None` for a kind that is not a pixel or length unit.
-    pub fn from_pixels(self, pixels: f64, extent: f64, pixels_per_inch: f64, points_per_inch: f64) -> Option<f64> {
-        let (extent, resolution) = Self::document_numbers(extent, pixels_per_inch);
-        Some(match self {
-            UnitKind::Pixels => pixels,
-            UnitKind::Percent => pixels / extent * PERCENT,
-            _ => pixels / resolution * self.per_inch(points_per_inch)?,
-        })
-    }
-
-    /// A value in this unit as pixels; the inverse of [`from_pixels`](Self::from_pixels).
-    pub fn to_pixels(self, value: f64, extent: f64, pixels_per_inch: f64, points_per_inch: f64) -> Option<f64> {
-        let (extent, resolution) = Self::document_numbers(extent, pixels_per_inch);
-        Some(match self {
-            UnitKind::Pixels => value,
-            UnitKind::Percent => value * extent / PERCENT,
-            _ => value / self.per_inch(points_per_inch)? * resolution,
-        })
     }
 }
 
@@ -471,16 +423,6 @@ impl Units {
             _ if other == kind => Some(1.0),
             _ => None,
         })
-    }
-
-    /// A reader for the numbers of a document measured in `ruler`: the unit spellings of every pixel and length unit
-    /// (px, %, in, cm, mm, pt, pica) convert to `ruler` through the document's numbers, percent of `extent` pixels
-    /// and lengths at `pixels_per_inch`, with points of `points_per_inch` to the inch (`UnitKind::to_pixels` clamps
-    /// them). A bare number is in `ruler`.
-    pub fn document_reader(&self, ruler: UnitKind, extent: f64, pixels_per_inch: f64, points_per_inch: f64) -> Reader {
-        let pixels = |kind: UnitKind| kind.to_pixels(1.0, extent, pixels_per_inch, points_per_inch);
-        let one_ruler = pixels(ruler).filter(|one| *one != 0.0);
-        self.reader_over(|other| Some(pixels(other)? / one_ruler?))
     }
 
     /// The locale's separators and, for every unit kind `factor` gives a factor to, its spellings (in the user's

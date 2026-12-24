@@ -101,36 +101,6 @@
 //! An app with named sets stores only [`Profiles`] in place of the `Overrides` field and builds
 //! the keymap from the active set:
 //! `with_overrides(prefs.shortcut_sets.active_overrides(&builtins).clone())`.
-//!
-//! # Importing a shortcut set
-//!
-//! The app's reader builds a [`ForeignSet`]; [`plan`] matches it without changing anything, so a
-//! review UI can show [`ImportPlan::commands`] and the report first.
-//!
-//! ```
-//! use craft_keymap::{CommandDef, Binding, ContextRule, Flavor, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, Keymap, Platform};
-//! use craft_keymap::{Scope, Scopes, plan};
-//!
-//! let save = CommandDef::new("file.save", "Save", Scope::app())
-//!     .with_path(vec!["File".into(), "Save".into()])
-//!     .with_default(Binding::parse("Cmd+S").unwrap());
-//! let mut keymap = Keymap::new(vec![save], Scopes::new(), Platform::Windows);
-//!
-//! let read = |text: &str| ForeignKey::read(Some("Default"), text, Flavor::Windows);
-//! let set = ForeignSet::new(vec![
-//!     ForeignEntry::new(Some("File"), ["Save"]).with_key(read("Ctrl+Alt+S")).at_line(12),
-//!     ForeignEntry::new(Some("File"), ["Frobnicate"]).with_key(read("Ctrl+F")).at_line(13),
-//! ])
-//! .with_name("My Set");
-//! let options = ImportOptions { contexts: vec![("Default".into(), ContextRule::Home)], ..ImportOptions::default() };
-//! let planned = plan(&set, &keymap, &options);
-//! assert_eq!(planned.commands.len(), 1);
-//!
-//! let report = planned.apply(&mut keymap);
-//! assert_eq!(report.changed[0].to, ["Cmd+Alt+S"]);
-//! assert_eq!((report.unmatched[0].item.as_str(), report.unmatched[0].line), ("File > Frobnicate", Some(13)));
-//! assert_eq!(keymap.bindings(&"file.save".into()), [Binding::parse("Cmd+Alt+S").unwrap()]);
-//! ```
 #![warn(missing_docs)]
 
 pub mod chord;
@@ -138,7 +108,6 @@ pub mod command;
 pub mod editor;
 #[cfg(feature = "egui")]
 pub mod egui;
-pub mod import;
 pub mod keymap;
 pub mod layout;
 mod matcher;
@@ -148,11 +117,9 @@ pub mod profiles;
 pub mod reserved;
 pub mod scope;
 
-pub use chord::foreign::Flavor;
 pub use chord::{Chord, Key, Mods, ParseError, Platform, Trigger};
 pub use command::CommandRef;
 pub use editor::{DOUBLE_PRESS, EditSession};
-pub use import::{ContextRule, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, ImportPlan, ImportReport, plan};
 pub use keymap::{
     AssignError, Assigned, Binding, BindingError, CommandDef, CommandKind, DropReason, Holder, Keymap, Lookup, MAX_BINDINGS, MAX_COMMANDS, ModalRule,
     Overrides, Policy, Problem, TypingRule, text_editing_chords,

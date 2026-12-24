@@ -15,9 +15,7 @@ craft_ui::words! {
         clear: "presetBrowser.clear" = "Clear";
         name: "namedPresetRow.name" = "Name";
         rename: "presetBrowser.rename" = "Rename…";
-        rename_group: "presetBrowser.renameGroup" = "Rename Group…";
         delete: "presetBrowser.delete" = "Delete";
-        delete_group: "presetBrowser.deleteGroup" = "Delete Group";
         move_to: "presetBrowser.moveTo" = "Move to";
         new_preset: "presetFooter.new" = "New";
         new_group: "presetFooter.newGroup" = "New Group";
@@ -28,23 +26,13 @@ craft_ui::words! {
         group_count: count "presetBrowser.groupCount" = "{n} preset" | "{n} presets";
         loaded: template "presetFiles.loaded" = "Loaded {file}";
         saved: template "presetFiles.saved" = "Saved {file}";
-        read_failed: template "presetFiles.readFailed" = "Could not read {file}: {reason}";
-        write_failed: template "presetFiles.writeFailed" = "Could not save {file}: {reason}";
-        reason_not_found: "presetFiles.reasonNotFound" = "the file was not found";
-        reason_denied: "presetFiles.reasonDenied" = "access was denied";
-        reason_unsupported: "presetFiles.reasonUnsupported" = "this is not available here";
-        reason_other: "presetFiles.reasonOther" = "the file system reported an error";
 
         custom: "presetPicker.custom" = "Custom";
         mixed: "presetPicker.mixed" = "Mixed";
         built_in: template "namedPresetRow.builtIn" = "{name} (built-in)";
         name_taken: "namedPresetRow.nameTaken" = "A preset with this name already exists.";
-        name_invalid: "namedPresetRow.nameInvalid" = "This name can't be used.";
         more: "namedPresetRow.more" = "Manage presets";
-        save_as_new: "namedPresetRow.saveAsNew" = "Save as New Preset…";
 
-        manager_kind: "presetManager.kind" = "Preset Type";
-        manager_empty: "presetManager.empty" = "No presets of this type.";
         done: "presetManager.done" = "Done";
     }
 }

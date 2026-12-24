@@ -76,11 +76,6 @@ fn registered_rows(registered: &[&Registration]) -> Vec<Row> {
     rows
 }
 
-/// The types of `registered` that have no purpose: their types lack a doc comment.
-pub fn types_without_purpose(registered: &[&Registration]) -> Vec<String> {
-    registered_rows(registered).into_iter().filter(|row| row.purpose.is_empty()).map(|row| format!("{}::{}", row.module, row.name)).collect()
-}
-
 /// The text of `docs/components-index.md` for the workspace at `root` and the types of `registered`.
 pub fn components_index(root: &Path, registered: &[&Registration]) -> String {
     let mut out = String::from("# Built components\n\n");

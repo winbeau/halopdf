@@ -36,7 +36,6 @@ pub use placement::RowPlacement;
 pub use placement::TreeLeaves;
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub use placement::indent_steps;
 #[cfg(feature = "testing")]
 #[doc(hidden)]
 pub use placement::placement_under_fixed_sizes;

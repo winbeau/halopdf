@@ -6,7 +6,6 @@ craft_ui::words! {
         resize: "splitter.resize" = "Resize panels";
         /// The name of the dock area for assistive technology.
         panels: "dockRoot.panels" = "Panels";
-        resize_window: "floatingGroup.resize" = "Resize panel window";
         /// The name of a group's drag bar and top border. `{name}` stands for the label of the panel the group shows.
         move_group: template "dockGroup.move" = "Move tab group";
         /// The name of a column bar. `{name}` stands for the labels of the panels the column's groups show, joined
@@ -33,13 +32,6 @@ craft_ui::words! {
         close: "dock.closePanel" = "Close";
         close_group: "dock.closeGroup" = "Close Tab Group";
 
-        /// The name of the workspace switcher's select.
-        choose_workspace: "workspaceSwitcher.choose" = "Choose a workspace";
-        /// The name of the switcher's command menu.
-        workspace_menu: "workspaceSwitcher.menu" = "Workspace";
 
-        // PaneArea
-        /// The name of a pane's menu.
-        pane_menu: "paneArea.menu" = "Pane options";
     }
 }

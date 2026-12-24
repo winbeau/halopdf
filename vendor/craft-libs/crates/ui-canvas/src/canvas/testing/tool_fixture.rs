@@ -200,16 +200,6 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         self.drag_from(from, by)
     }
 
-    /// [`ToolFixture::drag_from`] with the middle button, which a canvas keeps for panning.
-    pub fn middle_drag_from(&mut self, from: Pos2, by: Vec2) -> &mut Self {
-        self.drag_with(from, by, pointer::middle)
-    }
-
-    /// [`ToolFixture::drag_from`] with the secondary button.
-    pub fn secondary_drag_from(&mut self, from: Pos2, by: Vec2) -> &mut Self {
-        self.drag_with(from, by, pointer::secondary)
-    }
-
     fn drag_with(&mut self, from: Pos2, by: Vec2, button: fn(Pos2, bool) -> Event) -> &mut Self {
         self.fixture.frame(vec![pointer::moved(from)]);
         self.fixture.frame(vec![button(from, true)]);

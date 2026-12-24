@@ -29,8 +29,6 @@ testing = [
     "craft-ui-patterns/testing",
     "craft-ui-shell/testing",
 ]
-# `craft_ui::testing::snapshot`: stories rendered to images offscreen (desktop only).
-snapshot = ["testing", "craft-ui-contract/snapshot"]
 
 [dependencies]
 craft-ui-contract = { workspace = true }

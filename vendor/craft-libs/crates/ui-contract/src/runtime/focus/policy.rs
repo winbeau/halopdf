@@ -469,12 +469,6 @@ impl KeyUse {
         self
     }
 
-    /// The same use declaring that the component acts on Delete and Backspace.
-    pub const fn with_deletes(mut self) -> Self {
-        self.deletes = true;
-        self
-    }
-
     /// The same use declaring that the component holds its arena's edit session (`session`).
     pub const fn with_session(mut self) -> Self {
         self.session = true;

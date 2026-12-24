@@ -44,14 +44,6 @@ impl BodyCx<'_> {
     pub fn surface_pressed(&self) -> bool {
         self.memory.recall::<SurfacePress>(sub(self.id, "surface_press")).pressed
     }
-
-    /// Whether the press of [`surface_pressed`](Self::surface_pressed) is the second press of a double click: no child
-    /// or part takes it and its click count is two or more. One own-surface signal for every container (an empty
-    /// workspace opens a file on it). A measuring run sees none, for the reason
-    /// [`band_double_pressed`](Self::band_double_pressed) gives.
-    pub fn surface_double_pressed(&self) -> bool {
-        !self.memory.is_peek() && self.memory.recall::<SurfacePress>(sub(self.id, "surface_press")).double
-    }
 }
 
 impl BodyHooks<'_> {

@@ -10,8 +10,6 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use crate::layout::Layout;
 use crate::parity::ReturnGlyph;
 
-pub mod foreign;
-
 /// The longest chord or trigger text [`Chord::parse`] and [`Trigger::parse`] accept, in bytes.
 pub const MAX_CHORD_TEXT: usize = 72;
 

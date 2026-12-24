@@ -226,14 +226,7 @@ pub struct CatalogEntry {
     pub name: String,
 }
 
-impl CatalogEntry {
-    /// How a viewer lays out the type's story group named `group` (`Story::group_name`): the layout `STORY_LAYOUTS`
-    /// declares for it, else stacked.
-    pub fn story_layout(&self, group: &str) -> StoryLayout {
-        let (target, short) = table_key(&self.registration);
-        STORY_LAYOUTS.iter().find(|row| row.0 == target && row.1 == short && row.2 == group).map_or(StoryLayout::Stacked, |row| row.3)
-    }
-}
+impl CatalogEntry {}
 
 /// Every registered type that has a level, in listing order (level, then name ignoring case), and the types that
 /// have none.

@@ -1,4 +1,4 @@
-//! Panel Options as data: `NavigatorSettings`, `NavigatorOptions` and `ProxyColor`. The dialog that edits them is
+//! Panel Options as data: `NavigatorOptions` and `ProxyColor`. The dialog that edits them is
 //! `patterns::form_dialogs::NavigatorOptionsDialog`.
 
 use craft_theme::Srgba;
@@ -69,16 +69,4 @@ impl ProxyColor {
 pub struct NavigatorOptions {
     /// The proxy rectangle's colour.
     pub proxy_color: ProxyColor,
-}
-
-/// The Navigator's persisted section: the app keeps it with its preferences. It holds the dialog's
-/// [`NavigatorOptions`] flattened, so the document reads `proxyColor = "Red"`. Unknown fields are ignored and missing
-/// ones take their defaults.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(default)]
-#[non_exhaustive]
-pub struct NavigatorSettings {
-    /// The Panel Options values.
-    #[serde(flatten)]
-    pub options: NavigatorOptions,
 }

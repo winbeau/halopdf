@@ -263,11 +263,6 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     pub fn group(&self, place: &PanelPlace) -> Option<&Group<P>> {
         self.column(place)?.groups.get(place.group_index()?)
     }
-
-    /// Whether opening `panel` shows its column's flyout instead of the column: its column is collapsed to icons.
-    pub fn opens_in_flyout(&self, panel: &P) -> bool {
-        self.place(panel).is_some_and(|place| self.column(&place).is_some_and(|column| column.iconic))
-    }
 }
 
 /// A column without its sizes: its groups and their state, and whether it is collapsed.

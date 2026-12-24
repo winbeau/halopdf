@@ -179,12 +179,6 @@ impl<'a> IconSpec<'a> {
         IconSpec { source: IconSource::Swatch(Some(color)), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
-    /// The empty swatch of a colour the theme decides (a "Default" pasteboard colour): it keeps a swatch's place, so
-    /// the labels after a column of swatches line up.
-    pub fn empty_swatch() -> Self {
-        IconSpec { source: IconSource::Swatch(None), ..IconSpec::swatch(Srgba::rgb(0.0, 0.0, 0.0)) }
-    }
-
     /// The first letter of `name` in capitals, in an outlined box, in the panel ink: the icon of something that has
     /// none. A blank name shows an empty box.
     pub fn initial(name: &str) -> Self {

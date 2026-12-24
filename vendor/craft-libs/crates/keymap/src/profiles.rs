@@ -23,8 +23,7 @@ use serde::ser::SerializeStruct;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Value, json};
 
-use crate::import::{ImportPlan, ImportReport};
-use crate::keymap::{Keymap, Overrides};
+use crate::keymap::Overrides;
 
 /// Most user sets.
 pub const MAX_SETS: usize = 64;
@@ -307,28 +306,6 @@ impl Profiles {
         self.reconcile(builtins);
         let base = doc.get("name").and_then(Value::as_str).and_then(set_name).unwrap_or_else(|| IMPORTED.to_string());
         self.add(&base, overrides, builtins)
-    }
-
-    /// Applies an import plan to a copy of `keymap` (the keymap the plan was made from) and keeps
-    /// the resulting overrides as a new user set, which becomes active; `keymap` is not changed.
-    /// The set is named `name`, else the foreign set's name, else `Imported`, made unique.
-    /// Returns its name and the report of [`ImportPlan::apply`].
-    pub fn import_plan(
-        &mut self,
-        plan: &ImportPlan,
-        keymap: &Keymap,
-        name: Option<&str>,
-        builtins: &Builtins,
-    ) -> Result<(String, ImportReport), ProfileError> {
-        self.reconcile(builtins);
-        if self.sets.len() >= MAX_SETS {
-            return Err(ProfileError::TooMany);
-        }
-        let mut copy = keymap.clone();
-        let report = plan.apply(&mut copy);
-        let base = name.or(plan.report.set.as_deref()).and_then(set_name).unwrap_or_else(|| IMPORTED.to_string());
-        let name = self.add(&base, copy.overrides().clone(), builtins)?;
-        Ok((name, report))
     }
 
     /// Adds a user set under a unique name from `base` and makes it active.

@@ -11,11 +11,6 @@ pub fn place_row(row: &ListRow<'_>, width: f32, rtl: bool) -> RowPlacement {
     crate::list::row::placement_under_fixed_sizes(row, width, rtl)
 }
 
-/// The indent steps of `row`.
-pub fn row_indent_steps(row: &ListRow<'_>) -> usize {
-    crate::list::row::indent_steps(row)
-}
-
 /// The indexes of `roles` in display order.
 pub fn footer_order(roles: &[DialogRole], windows: bool) -> Vec<usize> {
     crate::sections::footer::display_order(roles, windows, false)

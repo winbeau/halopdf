@@ -156,22 +156,12 @@ pub struct PairReport {
     pub fixed_by_pass: bool,
 }
 
-impl PairReport {
-    /// Whether `token` is this pair's foreground or background.
-    pub fn involves(&self, token: ColorToken) -> bool {
-        self.pair.fg == token || self.pair.bg == token
-    }
-}
+impl PairReport {}
 
 impl Explained {
     /// The origin of `token`.
     pub fn color(&self, token: ColorToken) -> Option<&ColorOrigin> {
         self.colors.iter().find(|o| o.token == token)
-    }
-
-    /// Every pair `token` takes part in, as foreground or background.
-    pub fn pairs_of(&self, token: ColorToken) -> impl Iterator<Item = &PairReport> + '_ {
-        self.pairs.iter().filter(move |p| p.involves(token))
     }
 }
 

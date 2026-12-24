@@ -449,20 +449,6 @@ fn rounded_columns(marks: &[(f32, Color32)], corners: &[(f32, bool)], length: f3
 /// Most lines a grid draws along one axis.
 pub const MAX_LINES: usize = 10_000;
 
-/// Minor lines' share of the major colour's alpha.
-const MINOR_SHARE: f32 = 0.45;
-
-/// What a grid does when its lines come closer than the minimum step.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum GridCrowding {
-    /// Draws nothing for an axis whose lines are too close.
-    #[default]
-    Hide,
-    /// Doubles the step, at most 32 times, until the lines fit.
-    Thin,
-}
-
 /// The lines of one axis: positions along it, in the grid's space.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
@@ -551,30 +537,6 @@ impl GridLook {
         let look = rule_look(tokens, RuleKind::Grid);
         GridLook { color: look.color, width: look.width, dash: tokens.stroke.dash, gap: tokens.stroke.dash_gap }
     }
-}
-
-/// [`grid_lines`] from a look read earlier.
-pub fn grid_lines_with(look: &GridLook, grid: &GridLines, ink: &GridInk, pixels_per_point: f32) -> Vec<Shape> {
-    let Some(extent) = grid.extent else { return Vec::new() };
-    let major = ink.major.map_or(look.color, |color| color.0);
-    let minor = ink.minor.map_or_else(|| major.gamma_multiply(MINOR_SHARE), |color| color.0);
-    let screen = |x: f64, y: f64| match &grid.view {
-        Some(view) => view.to_screen(kurbo::Point::new(x, y)),
-        None => pos2(x as f32, y as f32),
-    };
-    let mut shapes = Vec::new();
-    for (color, xs, ys) in [(minor, &grid.x.minor, &grid.y.minor), (major, &grid.x.major, &grid.y.major)] {
-        let ends =
-            xs.iter().map(|&x| (screen(x, extent.y0), screen(x, extent.y1))).chain(ys.iter().map(|&y| (screen(extent.x0, y), screen(extent.x1, y))));
-        for (a, b) in ends {
-            match ink.stroke {
-                GridStroke::Solid => shapes.extend(Rule::shapes(&RuleLook { color, width: look.width }, a, b, pixels_per_point)),
-                GridStroke::Dashed => shapes.extend(dashed(&[a, b], Dashes::new(look.dash, look.gap), look.width.points(pixels_per_point), color)),
-                GridStroke::Dots => shapes.extend(Rule::dotted(&RuleLook { color, width: look.width }, a, b, look.gap, pixels_per_point)),
-            }
-        }
-    }
-    shapes
 }
 
 /// The tick marks of `ticks` along `edge` of `rect` that `clip` shows, `stroke.thin` lines of `text.faint`: minor ones

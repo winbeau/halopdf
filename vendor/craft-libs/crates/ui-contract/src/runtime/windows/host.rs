@@ -302,29 +302,6 @@ impl WindowHost {
         PerViewport::<Record>::with(&self.ctx, viewport, |record| record.kind.is_some()).then_some(viewport)
     }
 
-    /// The window under the desktop point `at`: where windows overlap, the focused one, else the one focused last,
-    /// else the smallest.
-    pub fn viewport_at(&self, at: Pos2) -> Option<ViewportId> {
-        self.viewports_at(at).first().copied()
-    }
-
-    /// The windows under the desktop point `at`, the topmost first (the order of [`Self::viewport_at`]).
-    pub fn viewports_at(&self, at: Pos2) -> Vec<ViewportId> {
-        let stacking = shared(&self.ctx, |shared| shared.stacking.clone());
-        let mut under: Vec<(ViewportId, WindowFacts)> = viewports::reported(&self.ctx)
-            .into_iter()
-            .filter_map(|(viewport, _)| self.facts(viewport).map(|facts| (viewport, facts)))
-            .filter(|(_, facts)| facts.outer.unwrap_or(facts.inner).contains(at))
-            .collect();
-        let area = |facts: &WindowFacts| {
-            let rect = facts.outer.unwrap_or(facts.inner);
-            rect.width() * rect.height()
-        };
-        let height = |viewport: &ViewportId| stacking.iter().position(|stacked| stacked == viewport).map_or(0, |at| at + 1);
-        under.sort_by(|(a_id, a), (b_id, b)| b.focused.cmp(&a.focused).then(height(b_id).cmp(&height(a_id))).then(area(a).total_cmp(&area(b))));
-        under.into_iter().map(|(viewport, _)| viewport).collect()
-    }
-
     /// Who draws the running viewport's frame, and the caption buttons it shows. An inset frame whose window was
     /// measured with the traffic lights at the right end says so ([`MacInset::lights_right`](craft_window::policy::MacInset)).
     pub fn frame(&self) -> Frame {

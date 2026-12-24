@@ -9,9 +9,8 @@
 use crate::choice::Checkbox;
 use crate::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _};
 use crate::display::{Shade, Text};
-use crate::form::{Field, FieldGroup};
 use crate::pickers::Select;
-use crate::testing::story::{Edit, Slot, StoryData};
+use crate::testing::story::{Edit, Slot};
 use crate::text::{NumberField, TextField};
 use egui::{Response, Ui};
 use std::any::Any;
@@ -56,28 +55,6 @@ fn label_of(name: &str) -> String {
     let spaced = name.replace(['_', '-'], " ");
     let mut chars = spaced.chars();
     chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
-}
-
-/// The editable form of `data`'s values, one row each, sorted by name; returns the form's response. A value an editor
-/// changes is one the story's view binds too (`StoryData::bind`): a story view that read it earlier in the pass runs
-/// again.
-pub fn story_props(ui: &mut Ui, data: &mut StoryData) -> Response {
-    let mut keys: Vec<_> = data.values.keys().copied().collect();
-    keys.sort_by_key(|(name, _)| *name);
-    let ctx = ui.ctx().clone();
-    FieldGroup::new("Properties")
-        .show(ui, |ui, _| {
-            for key in keys.iter().copied() {
-                let label = label_of(key.0);
-                let Some(mut slot) = data.__slot(key) else { continue };
-                let mut wrote = false;
-                Field::new(label.clone()).show(ui, |ui, _| row(ui, &label, &mut slot, &mut wrote));
-                if wrote {
-                    data.__wrote(&ctx, key);
-                }
-            }
-        })
-        .output
 }
 
 /// The editor of one value; `wrote` is set when it assigned the value outside its binding.
