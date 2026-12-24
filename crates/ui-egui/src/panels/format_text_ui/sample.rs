@@ -85,11 +85,16 @@ fn near_caret(ed: &LineEditor) -> std::ops::Range<usize> {
 fn work(app: &mut HaloPdfApp, picked: &Picked) -> Option<Work> {
     let Current { view, target, format, .. } = current(app)?;
     let id = app.views.get(view)?.id;
+    // Of several paragraphs the first one shows what is picked.
+    let target = match target {
+        Target::Several(all) => Target::Paragraph(Box::new(all.into_iter().next()?)),
+        target => target,
+    };
     let (font, page) = match (&target, picked) {
         (Target::Paragraph(ed), _) => (picked.font(app, ed.page, format.weight()), ed.page),
         (Target::Draft(draft), _) => (picked.font(app, draft.page, format.weight()), draft.page),
         (Target::Added { page, .. }, _) => (picked.font(app, *page, format.weight()), *page),
-        (Target::Armed(_), _) => {
+        (Target::Several(_) | Target::Armed(_), _) => {
             let page = app.views.get(view)?.current();
             (picked.font(app, page, format.weight()), page)
         }

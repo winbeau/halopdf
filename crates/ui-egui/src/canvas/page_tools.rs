@@ -307,7 +307,16 @@ pub(crate) fn page_tool<'a>(
             Arm::Area(Box::new(PrepareTool::new(None, cx.can_modify, cx.form, &mut session.prepare, &session.placed, cx.info, xforms)))
         }
         QuickTool::Select | QuickTool::ColumnSelect | QuickTool::Comment(_) | QuickTool::Redact => {
-            let texts: &'a DocTexts<'a> = texts_slot.insert(DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes));
+            // Three clicks with the Select tool take a paragraph, as in Word; the markup tools take no more than a word.
+            let pressed = press.phase.start().filter(|start| tool == QuickTool::Select && start.clicks == 3);
+            let clicked = pressed.and_then(|start| cx.pages.iter().find(|placed| placed.rect.contains(start.origin))).map(|placed| placed.page);
+            let clicked = clicked.filter(|page| crate::format_text_ui::chosen::letters_on(session, cx.doc, *page).is_some());
+            let texts = DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes);
+            let letters = session.read_letters.as_ref().and_then(|read| read.letters.as_ref());
+            let texts: &'a DocTexts<'a> = texts_slot.insert(match clicked {
+                Some(page) => texts.by_paragraph(page, letters),
+                None => texts,
+            });
             let picks = PickSlots::new(&mut session.pending_pick, &mut session.picked_image, &mut session.actions_dismissed);
             let select = select_tool(&cx, &mut session.text, texts, picks, xforms, &mut session.select_dragged).cap_clicks(tool != QuickTool::Select);
             let over_text = {

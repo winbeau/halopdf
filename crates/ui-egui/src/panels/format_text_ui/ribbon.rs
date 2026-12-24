@@ -21,8 +21,8 @@ use egui::Ui;
 pub(crate) use super::keys::FormatKey;
 use super::{
     BaselinePosition, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, FormatControl, FormatTextChange, HaloPdfApp, LINE_SPACINGS,
-    LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, current, font_rows, next_size, painter,
-    preview, recolour, unsupported, values,
+    LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, chosen, current, font_rows, next_size,
+    painter, preview, recolour, unsupported, values,
 };
 
 /// The alignments of a paragraph.
@@ -148,10 +148,17 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
             None => return,
         },
         (Pick::Step(up), None) => {
-            if let Target::Paragraph(mut ed) = target
-                && ed.step_sizes(up)
-            {
-                app.format_open_text(ctx, view, *ed);
+            match target {
+                Target::Paragraph(mut ed) => {
+                    if ed.step_sizes(up) {
+                        app.format_open_text(ctx, view, *ed);
+                    }
+                }
+                Target::Several(all) => {
+                    let stepped = all.into_iter().filter_map(|mut ed| ed.step_sizes(up).then(|| ed.with_its_edit())).collect();
+                    app.format_several(ctx, view, stepped);
+                }
+                _ => {}
             }
             return;
         }
@@ -189,6 +196,8 @@ pub(crate) struct Shown {
     /// Whether Format painter's brush is in hand, and whether there is a format to take.
     pub(crate) painting: bool,
     pub(crate) can_copy: bool,
+    /// Why the text selected on the page can't be formatted.
+    pub(crate) not: Option<&'static str>,
     /// Why there is no format to clear.
     clear_off: Option<String>,
     /// The keys that do the same as a control, as the keymap has them now, by what they do.
@@ -246,7 +255,7 @@ impl Fonts {
     pub(crate) fn of(app: &mut HaloPdfApp, target: &Target, font: Option<&FontPick>, sources: Vec<(String, String)>) -> Self {
         let recent = app.recent_fonts.clone();
         let mut fonts = Fonts {
-            keep_source: matches!(target, Target::Paragraph(_)),
+            keep_source: !target.paragraphs_of_page().is_empty(),
             current: font.map(FontPick::key),
             found: None,
             scan: (0, 0),
@@ -318,7 +327,9 @@ impl Shown {
     pub(crate) fn of(app: &mut HaloPdfApp, ctx: &egui::Context) -> Self {
         let painting = app.painter.is_some();
         let keys = FormatKey::ALL.into_iter().filter_map(|key| Some((key, key.chord(ctx)?))).collect();
-        let Some(Current { target, format, sources, .. }) = current(app) else { return Shown { painting, keys, ..Self::off() } };
+        let Some(Current { target, format, sources, .. }) = current(app) else {
+            return Shown { painting, keys, ..Self::off_for(chosen::why_not(app)) };
+        };
         let Values { character, paragraph, line_spacing, font } = values(&target, &format, &sources);
         let position = character.position;
         let is = |wanted: BaselinePosition| position.map(|position| position == wanted);
@@ -329,6 +340,7 @@ impl Shown {
         Shown {
             painting,
             can_copy: painter::can_copy(Some(&target)),
+            not: None,
             clear_off: matches!(&target, Target::Paragraph(ed) if ed.over_scan())
                 .then(|| tl!("Text on a scan has no formatting of its own to clear").to_owned()),
             keys,
@@ -358,10 +370,16 @@ impl Shown {
 
     /// Nothing to format: every control is off and says how to choose some text.
     pub(crate) fn off() -> Self {
-        let why = tl!("Choose Edit text and click the text to format, or select added text");
+        Self::off_for(None)
+    }
+
+    /// Every control off, for the reason `not` where text is selected that can't be formatted.
+    fn off_for(not: Option<&'static str>) -> Self {
+        let why = not.unwrap_or(tl!("Select the text to format first"));
         Shown {
             painting: false,
             can_copy: false,
+            not,
             clear_off: None,
             keys: Vec::new(),
             family: String::new(),

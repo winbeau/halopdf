@@ -392,17 +392,26 @@ impl HaloPdfApp {
                 if matches!(e, EditError::MissingPages(_)) && source_of(&edit).is_some() {
                     return Err(e);
                 }
-                let message = if matches!(edit, Edit::MoveObjects { .. }) {
-                    crate::object_ui::move_error(&e)
+                if matches!(edit, Edit::MoveObjects { .. }) {
+                    self.say_refused(&label, &crate::object_ui::move_error(&e));
                 } else {
-                    crate::object_ui::hidden_text(&e).or_else(|| crate::edit_text_ui::refusal(&e)).map_or_else(|| e.to_string(), str::to_owned)
-                };
-                let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(&label)), ("e", &message)]);
-                self.last_edit_refusal = Some(text.clone());
-                self.notify(text);
+                    self.refuse_edit(&label, &e);
+                }
                 Err(e)
             }
         }
+    }
+
+    /// Says that the edit called `label` was refused for `e`.
+    pub(crate) fn refuse_edit(&mut self, label: &halopdf_engine::Label, e: &EditError) {
+        let why = crate::object_ui::hidden_text(e).or_else(|| crate::edit_text_ui::refusal(e)).map_or_else(|| e.to_string(), str::to_owned);
+        self.say_refused(label, &why);
+    }
+
+    fn say_refused(&mut self, label: &halopdf_engine::Label, why: &str) {
+        let text = crate::i18n::fmt(tl!("{label} failed: {e}"), &[("label", &crate::i18n::edit_label(label)), ("e", why)]);
+        self.last_edit_refusal = Some(text.clone());
+        self.notify(text);
     }
 
     /// Undo the last change: to the Combine files list while its tab shows, else the document.

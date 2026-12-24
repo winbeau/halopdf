@@ -389,6 +389,10 @@ pub struct PageSession {
     pub(crate) finish_when_read: crate::edit_text_ui::Finish,
     /// The keys pressed in the text being edited that ask for a format, until they are done.
     pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
+    /// The text selected on the page, as Format text formats it, and what that was worked out from.
+    pub(crate) chosen: Option<crate::format_text_ui::chosen::Choice>,
+    pub(crate) kept: Option<crate::format_text_ui::chosen::Kept>,
+    pub(crate) read_letters: Option<crate::format_text_ui::chosen::Read>,
     /// Format painter on this page.
     pub(crate) brush: crate::format_text_ui::painter::Brush,
     /// The text in the font the font list is on.
@@ -494,6 +498,9 @@ impl PageSession {
             open_reread: None,
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
+            chosen: None,
+            kept: None,
+            read_letters: None,
             brush: Default::default(),
             font_preview: Default::default(),
             text_background: Default::default(),
@@ -631,6 +638,7 @@ impl DocView {
     /// that were already completed before cancellation.
     pub(crate) fn cancel_pointer_gestures(&mut self, ctx: &egui::Context) {
         self.session.comments.tool.cancel_drawing();
+        self.session.stroke = None;
         self.cancel_page_drags(ctx);
         craft::ui::primitives::cancel_press_of(ctx, page_parts::control_id(self.view_key()));
     }

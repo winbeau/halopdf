@@ -437,7 +437,14 @@ comment sort	Color	颜色
 	Decrease font size	减小字号
 	{n} pt	{n} 磅
 	Choose Edit text and click the text to format, or select added text	先点“编辑文本”再单击要设置格式的文字，或选中添加的文字
+	Select the text to format first	请先选中要设置格式的文字
+	The selection is on several pages. Select text on one page to format it.	选中的文字跨了几页。请只选一页上的文字，再设置格式。
+	This document is protected against changes, so its text can't be formatted.	这份文档不允许修改，不能设置文字格式。
+	This text was recognized in a picture. Choose Edit text and click it to change it.	这些字是从图片里识别出来的。要修改，请先点“编辑文本”，再单击它。
+	Some of the selected text is part of a drawing. Choose Edit text and click it first.	选中的文字有一部分在图形里。请先点“编辑文本”，再单击它。
+	Select text that stands together, without leaving out any between, to format it.	请选中连在一起的文字，中间不要漏掉，再设置格式。
 	This isn't available for the selected text yet	所选文字暂不支持此项
+	These words were recognized in a picture and lie unseen over it. Select the picture too, and they move together.	这些字是从图片里识别出来的，看不见地盖在图片上，单独移走会让搜索和复制的位置对不上。请连图片一起选中再移动。
 
 # Damaged pages.
 	Page {n} is damaged: part of its content can't be read and may be missing or drawn wrongly.	第 {n} 页已损坏：部分内容无法读取，可能缺失或显示有误。

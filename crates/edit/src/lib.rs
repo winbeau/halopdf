@@ -63,8 +63,9 @@ pub mod text;
 pub use text::{
     BlockKey, BlockStyle, Decor, FontSource, FormatNote, LetterFonts, LineEdit, MAX_FORM_DEPTH, MAX_FORM_VISITS, ParagraphForm, ParagraphPaint,
     Place, RangeStyle, ReadingBlocks, Reformatted, RunSources, TextBlock, TextFormat, TextLine, TextPaint, TextSession, added_paint,
-    block_overlapping, clear_block, clear_format, clears, glyph_text_lines, glyph_text_lines_with_blank_clips, paint_text, painted_added, paints,
-    paragraph_form, reading_blocks, reading_blocks_checked, replace_block, replace_line, rewrite_block, text_blocks, text_lines, text_paint,
+    block_overlapping, clear_block, clear_format, clears, glyph_text_lines, glyph_text_lines_with_blank_clips, kept_letters, paint_text,
+    painted_added, paints, paragraph_form, paragraph_forms, reading_blocks, reading_blocks_checked, replace_block, replace_line, rewrite_block,
+    text_blocks, text_lines, text_paint,
 };
 pub mod printer_marks;
 pub use printer_marks::{PrinterMarks, add_printer_marks};
@@ -83,6 +84,8 @@ pub use added::{
 mod apply;
 mod marks;
 mod place;
+mod words;
+pub use words::unspaced_word;
 
 pub use apply::{
     add_background, add_header_footer, add_watermark, header_footers, marks_present, newest_header_footer, over_header_footer, remove_header_footer,

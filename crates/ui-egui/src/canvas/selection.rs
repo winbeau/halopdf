@@ -21,12 +21,14 @@ pub(crate) struct AppText<'a> {
     rotation: i32,
     /// The page's size in view space.
     size: (f64, f64),
+    /// Where the page's paragraphs are, when a line is to be the paragraph it is in.
+    paragraphs: Option<&'a halopdf_engine::PageLetters>,
 }
 
 impl<'a> AppText<'a> {
     /// The layer `text` of a page `size` points large in view space, shown turned by `rotation` degrees.
     pub(crate) fn new(text: &'a PageText, rotation: i32, size: (f32, f32)) -> Self {
-        Self { text, rotation: rotation.rem_euclid(360), size: (f64::from(size.0), f64::from(size.1)) }
+        Self { text, rotation: rotation.rem_euclid(360), size: (f64::from(size.0), f64::from(size.1)), paragraphs: None }
     }
 
     /// A point of the page as shown, in view space.
@@ -87,12 +89,17 @@ impl PageTextSource for AppText<'_> {
         self.text.glyphs_in(self.view_rect(rect))
     }
 
+    /// The word around a glyph: what stands between two spaces, and in Chinese and Japanese, which have none between words,
+    /// a word of the dictionary.
     fn word_at(&self, glyph: usize) -> Option<Range<usize>> {
-        self.text.word_at(glyph).map(|(first, last)| first..last.saturating_add(1))
+        let (first, last) = self.text.word_at(glyph)?;
+        Some(unspaced(self.text, first..last.saturating_add(1), glyph))
     }
 
+    /// The line around a glyph, or the paragraph where those are asked for ([`DocTexts::by_paragraph`]).
     fn line_at(&self, glyph: usize) -> Option<Range<usize>> {
-        self.text.line_at(glyph).map(|(first, last)| first..last.saturating_add(1))
+        let paragraph = self.paragraphs.and_then(|letters| letters.paragraph(glyph));
+        paragraph.or_else(|| self.text.line_at(glyph).map(|(first, last)| first..last.saturating_add(1)))
     }
 
     fn text_of(&self, glyphs: Range<usize>) -> String {
@@ -116,6 +123,35 @@ impl PageTextSource for AppText<'_> {
     }
 }
 
+/// The word that `glyph` is in, of the glyphs `run` of `text` that stand between two spaces. A stretch with letters of a writing
+/// without spaces ends where that does, and at a sign: only its own script is a word there.
+fn unspaced(text: &PageText, run: Range<usize>, glyph: usize) -> Range<usize> {
+    let mut said = String::new();
+    // Where each glyph starts in what the run says.
+    let mut starts = Vec::with_capacity(run.len());
+    for one in text.glyphs.get(run.clone()).unwrap_or_default() {
+        starts.push(said.len());
+        said.push_str(&one.text);
+    }
+    let Some(at) = glyph.checked_sub(run.start).and_then(|n| starts.get(n)).copied() else { return run };
+    let word = halopdf_engine::unspaced_word(&said, at).or_else(|| {
+        // Letters beside such writing, or a sign.
+        let mixed = said.char_indices().any(|(at, _)| halopdf_engine::unspaced_word(&said, at).is_some());
+        let own = said.get(at..)?.chars().next().filter(|_| mixed)?;
+        let part = |c: char, at: usize| c.is_alphanumeric() == own.is_alphanumeric() && halopdf_engine::unspaced_word(&said, at).is_none();
+        if !own.is_alphanumeric() {
+            return Some(at..at + own.len_utf8());
+        }
+        let before = said.get(..at)?.char_indices().rev().take_while(|(at, c)| part(*c, *at)).last().map_or(at, |(at, _)| at);
+        let after = said.get(at..)?.char_indices().find(|(i, c)| !part(*c, at + i)).map_or(said.len(), |(i, _)| at + i);
+        Some(before..after)
+    });
+    let Some(word) = word else { return run };
+    let first = starts.partition_point(|start| *start <= word.start).saturating_sub(1);
+    let end = starts.partition_point(|start| *start < word.end);
+    run.start + first..run.start + end.max(first + 1)
+}
+
 /// The text layers of a document's pages for the selection tool, built per pass from what the view has read.
 pub(crate) struct DocTexts<'a> {
     pages: HashMap<usize, AppText<'a>>,
@@ -133,6 +169,14 @@ impl<'a> DocTexts<'a> {
             pages.entry(p).or_insert_with(|| AppText::new(&NO_TEXT, rotation, size(p)));
         }
         Self { pages }
+    }
+
+    /// Takes a line of `page` for the paragraph it is in, as three clicks do.
+    pub(crate) fn by_paragraph(mut self, page: usize, letters: Option<&'a halopdf_engine::PageLetters>) -> Self {
+        if let Some(layer) = self.pages.get_mut(&page) {
+            layer.paragraphs = letters;
+        }
+        self
     }
 
     /// Page `page`'s layer, with its mappings to view space.

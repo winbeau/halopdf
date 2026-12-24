@@ -216,7 +216,7 @@ pub(super) fn home_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &m
         let painter = Item::act(RibbonAction::Format(format::Pick::Painter), tl!("Format painter"), ("fluent-paint-brush", "fluent-paint-brush"))
             .keyed(shown.tip(ui, tl!("Format painter"), Some(format::FormatKey::CopyFormat)))
             .about(tl!("Copies the format of the text to the text you drag over or the word you click. Double-click to use it more than once."))
-            .unless((!shown.painting && !shown.can_copy).then_some(nothing))
+            .unless((!shown.painting && !shown.can_copy).then_some(shown.not.unwrap_or(nothing)))
             .on(shown.painting);
         let done = columns(
             ui,

@@ -134,6 +134,7 @@ pub(crate) fn give_letters(ctx: &egui::Context, app: &mut HaloPdfApp, letters: &
     let weight = (letters.paint.bold.unwrap_or(format.weight().0), letters.paint.italic.unwrap_or(format.weight().1));
     let page = match &target {
         Target::Paragraph(ed) => ed.page,
+        Target::Several(all) => all.first().map_or(0, |ed| ed.page),
         Target::Draft(draft) => draft.page,
         Target::Added { page, .. } => *page,
         Target::Armed(_) => app.views.get(view).map_or(0, |view| view.current()),
@@ -153,6 +154,16 @@ pub(crate) fn give_letters(ctx: &egui::Context, app: &mut HaloPdfApp, letters: &
     });
     match target {
         Target::Paragraph(ed) => give_paragraph_letters(ctx, app, view, *ed, letters, font),
+        Target::Several(all) => {
+            let source = font.map(|(source, _)| source);
+            let changed = all.into_iter().filter_map(|ed| {
+                // Letters the file hasn't got keep their font.
+                let own = source.clone().filter(|source| !matches!(source, FontSource::File(bytes) if !ed.takes_any_of(bytes)));
+                painted(ed, letters, own)
+            });
+            let changed = changed.collect();
+            app.format_several(ctx, view, changed);
+        }
         target => {
             let source = font.map(|(source, _)| source);
             let style = dressed(target.look(), letters, source.as_ref());
@@ -196,7 +207,7 @@ fn give_paragraph_letters(
         ed.focus = true;
         return;
     }
-    let mut ed = app.with_letters_down(ctx, view, ed);
+    let ed = app.with_letters_down(ctx, view, ed);
     let mut source = source;
     if let (Some(FontSource::File(bytes)), Some(name)) = (&source, &name)
         && !ed.takes_any_of(bytes)
@@ -204,19 +215,53 @@ fn give_paragraph_letters(
         app.notify_fmt("{font} has none of these letters, so their font wasn't changed.", &[("font", name)]);
         source = None;
     }
-    let paint = TextPaint { fonts: source.map(LetterFonts::all).unwrap_or_default(), picked: true, ..letters.paint.clone() };
     let own = ed.clone();
-    let place = place_of(&ed, letters.position);
-    ed.text.clone_from(&place.text);
-    if ed.text == own.text && paint == (TextPaint { picked: true, ..TextPaint::default() }) {
-        return;
-    }
-    if !app.change_open_text(ctx, view, ed, Edit::PaintText { place, paint: Box::new(paint) })
-        && let Some(shown) = app.views.get_mut(view)
+    let Some((ed, edit)) = painted(ed, letters, source) else { return };
+    if !app.change_open_text(ctx, view, ed, edit)
+        && let Some(open) = app.views.get_mut(view).and_then(|shown| shown.session.line_editor.as_mut())
     {
         // The page has its characters still.
-        shown.session.line_editor = Some(own);
+        *open = own;
     }
+}
+
+/// The paragraph `ed` with `letters` picked for what is selected in it, in the font `source`, and the edit that makes it so.
+/// `None` when nothing was picked.
+fn painted(mut ed: LineEditor, letters: &Letters, source: Option<FontSource>) -> Option<(LineEditor, Edit)> {
+    let paint = TextPaint { fonts: source.map(LetterFonts::all).unwrap_or_default(), picked: true, ..letters.paint.clone() };
+    let place = place_of(&ed, letters.position);
+    if ed.text == place.text && paint == (TextPaint { picked: true, ..TextPaint::default() }) {
+        return None;
+    }
+    ed.text.clone_from(&place.text);
+    Some((ed, Edit::PaintText { place, paint: Box::new(paint) }))
+}
+
+/// Gives the paragraph being formatted on `page`, or those with text selected, the font file `bytes`, called `name`. Whether
+/// there is one.
+pub(crate) fn give_font_file(ctx: &egui::Context, app: &mut HaloPdfApp, page: usize, bytes: &std::sync::Arc<Vec<u8>>, name: &str) -> bool {
+    let Some(Current { view, target, .. }) = current(app) else { return false };
+    if target.paragraphs_of_page().first().is_none_or(|ed| ed.page != page) {
+        return false;
+    }
+    match target {
+        Target::Paragraph(mut ed) => {
+            if app.give_font(&mut ed, bytes.clone(), name) {
+                app.format_open_text(ctx, view, *ed);
+            }
+        }
+        Target::Several(all) => {
+            let mut changed: Vec<_> = all.into_iter().filter(|ed| ed.takes_any_of(bytes)).collect();
+            changed.iter_mut().for_each(|ed| ed.choose_font_file(bytes.clone(), name));
+            if changed.is_empty() {
+                app.notify_fmt("{font} has none of these letters, so nothing was changed.", &[("font", name)]);
+            } else {
+                app.format_several(ctx, view, changed.into_iter().map(LineEditor::with_its_edit).collect());
+            }
+        }
+        Target::Draft(_) | Target::Added { .. } | Target::Armed(_) => {}
+    }
+    true
 }
 
 /// Gives the paragraph being formatted what was picked for it, whatever of it is selected.
@@ -237,6 +282,14 @@ pub(crate) fn give_paragraph(ctx: &egui::Context, app: &mut HaloPdfApp, picked: 
         }
         // A phrase is typed over its scan as a whole.
         Target::Paragraph(ed) => app.apply_line_format(ctx, view, picked.of(&ed)),
+        Target::Several(all) => {
+            let edit = |ed: LineEditor| {
+                let place = TextPlace { range: 0..ed.text.len(), ..painter::place(&ed, 0..0) };
+                let picked = Edit::PaintText { place, paint: Box::new(picked.paint()) };
+                (ed, picked)
+            };
+            app.format_several(ctx, view, all.into_iter().map(edit).collect());
+        }
         _ => apply_all(ctx, app, picked.changes()),
     }
 }
@@ -302,6 +355,6 @@ fn restyle(ctx: &egui::Context, app: &mut HaloPdfApp, view: usize, target: &Targ
             }
         }
         Target::Armed(_) => app.text_style = style,
-        Target::Paragraph(_) => {}
+        Target::Paragraph(_) | Target::Several(_) => {}
     }
 }

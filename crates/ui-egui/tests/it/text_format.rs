@@ -23,7 +23,7 @@ pub(super) const MIXED_AT: (f64, f64, f64) = (30.0, 100.0, 20.0);
 
 /// Three pages of 400 × 300 points; the first has a row with a bold part, a paragraph of three rows, and a row of Chinese
 /// and Latin letters in a font whose Chinese letters are as wide as they are high.
-fn document() -> Vec<u8> {
+pub(super) fn document() -> Vec<u8> {
     let codes: String = (1..=MIXED.chars().count()).map(|i| format!("{i:04X}")).collect();
     let unicode: String = MIXED.chars().enumerate().map(|(i, c)| format!("<{:04X}> <{:04X}>\n", i + 1, u32::from(c))).collect();
     let cmap = format!(
@@ -67,11 +67,16 @@ fn document() -> Vec<u8> {
 
 /// The document with Edit text on; the keys are a Mac's.
 pub(super) fn harness() -> App {
+    harness_of(document())
+}
+
+/// The file `bytes` with Edit text on.
+pub(super) fn harness_of(bytes: Vec<u8>) -> App {
     let mut h = Harness::builder().with_size(egui::vec2(1600.0, 1000.0)).with_step_dt(0.05).build_eframe(move |cc| {
         crate::support::install_runtime(&cc.egui_ctx);
         let mut app = new_app();
         app.set_option(&egui::Context::default(), "language", "en").unwrap();
-        app.open_bytes(&egui::Context::default(), "text.pdf", None, document()).unwrap();
+        app.open_bytes(&egui::Context::default(), "text.pdf", None, bytes).unwrap();
         app
     });
     craft::ui::testing::windows::set_os(&h.ctx, craft::host::target::Os::Mac);

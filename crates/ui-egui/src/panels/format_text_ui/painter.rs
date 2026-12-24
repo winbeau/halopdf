@@ -63,8 +63,11 @@ fn copy(app: &HaloPdfApp) -> Option<Copied> {
     let Current { target, .. } = current(app)?;
     let (_, id) = app.active_ids()?;
     let doc = app.session.get(id)?;
+    let of = |ed: &LineEditor| doc.text_paint(&place(ed, ed.selection.map_or(ed.text.len()..ed.text.len(), |s| selected_bytes(&ed.text, &s))));
     let paint = match &target {
-        Target::Paragraph(ed) => doc.text_paint(&place(ed, ed.selection.map_or(ed.text.len()..ed.text.len(), |s| selected_bytes(&ed.text, &s)))),
+        Target::Paragraph(ed) => of(ed),
+        // As its first letters are set.
+        Target::Several(all) => all.first().and_then(of),
         Target::Draft(draft) => doc.added_paint(draft.page, &draft.style),
         Target::Added { page, text, .. } => doc.added_paint(*page, text),
         Target::Armed(_) => None,
@@ -119,6 +122,8 @@ fn take(app: &mut HaloPdfApp, ctx: &egui::Context, now: f64) {
         return;
     }
     app.quick_tool = crate::QuickTool::EditText;
+    // What was selected to take the format of would stay marked beside what is painted.
+    app.views[view].clear_selection();
     app.painter = Some(Painter { copied, stays: false, taken: now });
     let session = &mut app.views[view].session;
     session.brush = Brush { on: true, ..Brush::default() };
@@ -213,7 +218,7 @@ pub(super) fn paste_key(app: &mut HaloPdfApp, ctx: &egui::Context) {
         copied.paint.fonts = Default::default();
     }
     match target {
-        Target::Paragraph(_) => {
+        Target::Paragraph(_) | Target::Several(_) => {
             paint_open(app, ctx, view, &copied);
         }
         Target::Draft(draft) => {
@@ -248,12 +253,24 @@ pub(super) fn clear(app: &mut HaloPdfApp, ctx: &egui::Context) {
                 ed.text.clone_from(&place.text);
             }
             let refused = !app.change_open_text(ctx, view, *ed, edit);
-            if refused && let Some(shown) = app.views.get_mut(view) {
+            if refused && let Some(open) = app.views.get_mut(view).and_then(|shown| shown.session.line_editor.as_mut()) {
                 // The page has its superscripts still.
-                shown.session.line_editor = Some(*own);
+                *open = *own;
             }
             let said = app.active_ids().and_then(|(_, id)| app.session.get(id)).is_some_and(|doc| !doc.edit_notices.is_empty());
             changed = refused || said || depth(app) != before;
+        }
+        Target::Several(all) => {
+            let plain = |mut ed: LineEditor| {
+                let range = ed.selection.map_or(0..ed.text.len(), |s| selected_bytes(&ed.text, &s));
+                let edit = Edit::clear_text_format(&place(&ed, range));
+                if let Edit::ClearTextFormat { place } = &edit {
+                    ed.text.clone_from(&place.text);
+                }
+                (ed, edit)
+            };
+            let refused = !app.format_several(ctx, view, all.into_iter().map(plain).collect());
+            changed = refused || depth(app) != before;
         }
         Target::Draft(draft) => {
             let style = plain_added(&draft.style);

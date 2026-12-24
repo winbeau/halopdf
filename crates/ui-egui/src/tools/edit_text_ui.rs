@@ -8,14 +8,13 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 use std::sync::Arc;
 
+use craft::behavior::CanvasView;
 use craft::behavior::edit_history::{EditHistory, Step};
 use craft::behavior::geometry::quad::{BoxAllow, BoxHandles, BoxRules, BoxState, ScaleRule};
-use craft::behavior::hit::HitShape;
 use craft::behavior::kurbo::{BezPath, Point, Rect as DocRect, Shape as _};
 use craft::behavior::value::{EditEvent, GestureId, Mixed};
-use craft::behavior::{CanvasView, CursorIcon, PressPhase};
 use craft::draw::ui::transform::TransformBox;
-use craft::pages::ui::{PageBody, PlacedPage};
+use craft::pages::ui::PageBody;
 use craft::text::ui::editor::{CaretLine, EditKind, EditorEnd, HostLine, HostRun, TextEditor, TextEditorHost, TextSelection};
 use craft::theme::variant::Tone;
 use craft::ui::canvas_controls::SelectionOutline;
@@ -24,10 +23,10 @@ use craft::ui::fonts::FontRef;
 use craft::ui::runtime::focus::FocusRequest;
 use egui::epaint::text::CharIndex;
 use egui::{Pos2, Rect, Vec2, pos2, vec2};
-use halopdf_engine::{Edit, FontSource, LetterFonts, ObjectKind, ObjectTarget, TextFormat};
+use halopdf_engine::{Edit, FontSource, LetterFonts, TextFormat};
 use halopdf_render::DocInfo;
 
-use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePartsOutput, PagePress};
+use crate::canvas::page_parts::{Owner, PagePartsOutput};
 use crate::canvas::{PageGeometry, PageSession, PageXform};
 use crate::format_text_ui::format::Format;
 use crate::format_text_ui::painter;
@@ -345,7 +344,7 @@ pub struct LineEditor {
     /// stays attached while the page is zoomed, scrolled, or rotated.
     source_rect: [f32; 4],
     multiline: bool,
-    source: Option<(halopdf_engine::TextBlock, Vec<halopdf_engine::TextLine>)>,
+    source: Option<(halopdf_engine::TextBlock, Arc<Vec<halopdf_engine::TextLine>>)>,
     /// The draft extends outside the source container; its frame follows the live draft bounds.
     pub overflow: bool,
     /// The initial source container width in screen pixels.
@@ -437,6 +436,51 @@ impl Default for Extras {
 }
 
 impl LineEditor {
+    /// Paragraph `l`, which is `block` of `page` and set as `form` says, as it opens. `lines` are the page's.
+    pub(crate) fn of(
+        (page, block): (usize, usize),
+        l: &halopdf_engine::TextBlock,
+        lines: Arc<Vec<halopdf_engine::TextLine>>,
+        form: halopdf_engine::ParagraphForm,
+    ) -> Self {
+        let (text, look) = (l.editor_text.clone(), look_of(l));
+        let mut ed = LineEditor {
+            selection: None,
+            font_resource: None,
+            font_file: None,
+            font_name: None,
+            page,
+            block,
+            history: TypingHistory::new(Typed::of(text.clone(), None, look.aligns.clone())),
+            text: text.clone(),
+            original: text,
+            rect: Rect::ZERO,
+            source_rect: l.rect.map(|v| v as f32),
+            multiline: l.rows.len() > 1,
+            source: Some((l.clone(), lines)),
+            overflow: false,
+            max_width: 0.0,
+            size: l.size as f32,
+            focus: true,
+            look: look.clone(),
+            look0: look,
+            family_chosen: false,
+            ran_over: Vec::new(),
+            size_chosen: false,
+            color_chosen: false,
+            size_step: None,
+            extras: Extras::default(),
+            extras0: Extras::default(),
+            form: Default::default(),
+            typing: None,
+            typed: Vec::new(),
+            make_room: false,
+            offer: None,
+        };
+        ed.set_as(form);
+        ed
+    }
+
     /// What Format text's font list shows: the chosen page font, a standard family picked
     /// instead, or the paragraph's own font (its `/BaseFont` without the subset tag).
     pub(crate) fn font_shown(&self, sources: &[(String, String)]) -> String {
@@ -614,6 +658,17 @@ impl LineEditor {
         style
     }
 
+    /// The edit that gives the paragraph what was picked for it.
+    pub(crate) fn format_edit(&self) -> Edit {
+        Edit::EditTextBlock { page: self.page, block: self.block, text: self.text.clone(), style: self.style() }
+    }
+
+    /// The paragraph with [`Self::format_edit`].
+    pub(crate) fn with_its_edit(self) -> (Self, Edit) {
+        let edit = self.format_edit();
+        (self, edit)
+    }
+
     /// A picked colour is the text's even where it is the one shown for a selection of several.
     pub(crate) fn choose_color(&mut self, rgb: [f64; 3]) {
         self.look.set_color(rgb);
@@ -683,7 +738,7 @@ impl LineEditor {
 
     /// Takes the paragraph up as the page has it after a change of its format, with the same letters selected. `ahead` is
     /// [`Self::letters_ahead`] from before the change. Whether the page has it.
-    pub(crate) fn take_up(&mut self, blocks: &[halopdf_engine::TextBlock], ahead: usize, lines: Vec<halopdf_engine::TextLine>) -> bool {
+    pub(crate) fn take_up(&mut self, blocks: &[halopdf_engine::TextBlock], ahead: usize, lines: Arc<Vec<halopdf_engine::TextLine>>) -> bool {
         let before = self.text.clone();
         let found = found_again(blocks, ahead, &before, self.selection);
         let at = found.map_or(self.block, |(at, _)| at);
@@ -833,7 +888,7 @@ impl LineEditor {
 const SEVERAL: f64 = f64::MIN;
 
 /// What the formats `a` and `b` share.
-fn shared(a: TextFormat, b: TextFormat) -> TextFormat {
+pub(crate) fn shared(a: TextFormat, b: TextFormat) -> TextFormat {
     fn same<T: PartialEq>(a: Option<T>, b: &Option<T>) -> Option<T> {
         a.filter(|a| b.as_ref() == Some(a))
     }
@@ -951,50 +1006,17 @@ fn open_editor(session: &mut PageSession, doc: &halopdf_engine::Document, page: 
         session.lying = Some(lying);
         return;
     }
-    let b = paragraph_box(&xf, &doc.info, page, l.rect);
     session.image_selection = None;
-    let text = l.editor_text.clone();
+    // Where it is on screen is worked out each frame, as it is shown.
+    let mut ed = LineEditor::of((page, block), l, Arc::new(source_lines), doc.paragraph_form(page, block).unwrap_or_default());
+    let b = paragraph_box(&xf, &doc.info, page, l.rect);
     // Screen pixels per point, from the box's width.
-    let scale = (b.width() - 4.0) / ((l.rect[2] - l.rect[0]).max(1.0) as f32);
+    let scale = (b.width() - 2.0 * ROOM) / ((l.rect[2] - l.rect[0]).max(1.0) as f32);
     // How far the editor box may grow: a single-line paragraph's rewrite grows to the
     // page's right edge, a multi-line paragraph rewraps to its own width.
     let right = xf.rect.right().min(geo.viewport.right()) - 6.0;
-    let max_width = if l.rows.len() == 1 { (right - b.left()).max(b.width()) } else { b.width() };
-    let look = look_of(l);
-    let mut ed = LineEditor {
-        selection: None,
-        font_resource: None,
-        font_file: None,
-        font_name: None,
-        page,
-        block,
-        history: TypingHistory::new(Typed::of(text.clone(), None, look.aligns.clone())),
-        text: text.clone(),
-        original: text,
-        rect: b,
-        source_rect: l.rect.map(|v| v as f32),
-        multiline: l.rows.len() > 1,
-        source: Some((l.clone(), source_lines)),
-        overflow: false,
-        max_width,
-        size: (l.size as f32 * scale).clamp(8.0, 72.0),
-        focus: true,
-        look: look.clone(),
-        look0: look,
-        family_chosen: false,
-        ran_over: Vec::new(),
-        size_chosen: false,
-        color_chosen: false,
-        size_step: None,
-        extras: Extras::default(),
-        extras0: Extras::default(),
-        form: Default::default(),
-        typing: None,
-        typed: Vec::new(),
-        make_room: false,
-        offer: None,
-    };
-    ed.set_as(doc.paragraph_form(page, block).unwrap_or_default());
+    (ed.rect, ed.max_width) = (b, if l.rows.len() == 1 { (right - b.left()).max(b.width()) } else { b.width() });
+    ed.size = (l.size as f32 * scale).clamp(8.0, 72.0);
     session.line_editor = Some(ed);
 }
 
@@ -2162,7 +2184,7 @@ mod tests {
         ed.original = block.editor_text.clone();
         ed.look = look_of(&block);
         ed.look0 = look_of(&block);
-        ed.source = Some((block, doc.text_lines(0)));
+        ed.source = Some((block, Arc::new(doc.text_lines(0))));
 
         let ctx = egui::Context::default();
         let mut sizes = Vec::new();
@@ -2339,7 +2361,7 @@ mod tests {
         ed.look = look_of(&block);
         ed.look0 = ed.look.clone();
         let width = (block.rect[2] - block.rect[0]) as f32 + 2.0;
-        ed.source = Some((block, lines));
+        ed.source = Some((block, Arc::new(lines)));
         let steps = |ed: &LineEditor| -> Vec<f32> {
             let galley = editor_galley(&h.ctx, ed, &Default::default(), &ed.text, 1.0, width);
             galley.rows.windows(2).map(|pair| (pair[1].pos.y - pair[0].pos.y).round()).collect()

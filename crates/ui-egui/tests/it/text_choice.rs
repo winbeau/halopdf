@@ -1,0 +1,231 @@
+//! Text selected on the page with the Select tool takes a format as it is, as in Word: nothing has to be opened first, one step
+//! takes it back, and what can't be formatted says why.
+
+use egui::accesskit::Toggled;
+use egui::{Key, Modifiers, Pos2};
+use egui_kittest::kittest::{NodeT, Queryable};
+use halopdf_engine::{Edit, TextAlign};
+use halopdf_ui_egui::QuickTool;
+
+use super::text_format::{
+    App, CMD, MIXED_AT, PLAIN, PLAIN_AT, ROWS, ROWS_AT, at, clicks, control, depth, document, font, harness, harness_of, key, on, press, run,
+    selected,
+};
+use crate::support::{AppHarness as _, wait_until};
+
+/// `h` with the Select tool in hand and its first page read.
+fn selecting(mut h: App) -> App {
+    assert!(h.execute("view.select_tool"));
+    h.run_steps(2);
+    read(&mut h);
+    h
+}
+
+fn read(h: &mut App) {
+    wait_until(h, "the page's text", |app| app.views[0].has_page_text(0));
+    h.run_steps(4);
+}
+
+fn drag(h: &mut App, from: Pos2, to: Pos2) {
+    for _ in 0..12 {
+        h.step();
+    }
+    h.hover_at(from);
+    h.run_steps(2);
+    h.drag_at(from);
+    h.run_steps(2);
+    h.hover_at(to);
+    h.run_steps(3);
+    h.drop_at(to);
+    h.run_steps(4);
+}
+
+/// What is selected on the page.
+fn chosen(h: &App) -> Option<String> {
+    h.state().views[0].selected_text()
+}
+
+fn enabled(h: &App, name: &str) -> bool {
+    !control(h, name).accesskit_node().is_disabled()
+}
+
+/// Whether the tip of the button `name` says `why`.
+fn says(h: &mut App, name: &str, why: &str) -> bool {
+    let button = control(h, name).rect().center();
+    h.hover_at(button);
+    h.run_steps(20);
+    h.query_by_label_contains(why).is_some()
+}
+
+/// A word selected with two clicks shows how it is set, and a press of a button gives it a format: the paragraph is open then
+/// with the same word selected, and one step takes it back.
+#[test]
+fn selected_text_takes_a_format_without_edit_text() {
+    let mut h = selecting(harness());
+    for name in ["Bold", "Font size", "Center", "Format painter"] {
+        assert!(!enabled(&h, name), "{name}: nothing is selected");
+    }
+    let heavy = at(&h, PLAIN_AT, 7.6, 0.0);
+    clicks(&mut h, heavy, 2);
+    assert_eq!(chosen(&h).as_deref(), Some("heavy"));
+    for name in ["Bold", "Font size", "Center", "Format painter", "Line spacing"] {
+        assert!(enabled(&h, name), "{name}");
+    }
+    assert_eq!((on(&h, "Bold"), on(&h, "Italic"), control(&h, "Font size").value()), (Toggled::True, Toggled::False, Some("16".into())));
+    assert_eq!((font(&h).as_deref(), h.state().quick_tool), (Some("Helvetica"), QuickTool::Select));
+    let before = h.state().session.docs()[0].text_lines(0);
+    press(&mut h, "Italic");
+    let slanted = |h: &App, word: &str| h.state().session.docs()[0].text_lines(0).iter().any(|line| line.italic && line.text.contains(word));
+    assert!(slanted(&h, "heavy") && !slanted(&h, "ones") && !slanted(&h, "Plain"));
+    assert_eq!((selected(&h).as_str(), depth(&h), h.state().quick_tool), ("heavy", 1, QuickTool::EditText));
+    assert_eq!((on(&h, "Italic"), chosen(&h)), (Toggled::True, None));
+    // The keys are the text's from then on.
+    key(&mut h, CMD, Key::B);
+    assert_eq!((on(&h, "Bold"), depth(&h)), (Toggled::False, 2));
+    h.execute("edit.undo");
+    h.execute("edit.undo");
+    h.run_steps(4);
+    assert_eq!((h.state().session.docs()[0].text_lines(0), depth(&h)), (before, 0));
+}
+
+/// Dragged over with the Select tool, a part of a row and the end of another are the letters that change, no more.
+#[test]
+fn the_letters_dragged_over_are_those_that_change() {
+    let mut h = selecting(harness());
+    let (from, to) = (at(&h, ROWS_AT, 1.9, 0.0), at(&h, ROWS_AT, 3.0, 1.0));
+    drag(&mut h, from, to);
+    let taken = chosen(&h).unwrap().replace('\n', " ");
+    assert!(taken.starts_with("first row") && taken.ends_with("so that"), "{taken:?}");
+    press(&mut h, "Bold");
+    assert_eq!(selected(&h).replace('\n', " "), taken);
+    let bold: String =
+        h.state().session.docs()[0].text_lines(0).iter().filter(|line| line.bold).map(|line| line.text.trim().to_owned() + " ").collect();
+    assert_eq!(bold.trim(), format!("heavy ones {taken}"));
+}
+
+/// Over several paragraphs each control shows what they share. A pick is for all of them in one step, and the selection stays
+/// for the next one.
+#[test]
+fn a_selection_over_paragraphs_takes_a_format_in_one_step() {
+    let mut h = selecting(harness());
+    let text = |h: &App| h.state().session.docs()[0].text_blocks(0).iter().map(|b| b.editor_text.replace('\n', " ")).collect::<Vec<_>>();
+    let was = text(&h);
+    let (from, to) = (at(&h, PLAIN_AT, 2.6, 0.0), at(&h, ROWS_AT, 3.7, 0.0));
+    drag(&mut h, from, to);
+    let taken = chosen(&h).unwrap();
+    assert!(taken.starts_with("words") && taken.contains("heavy") && taken.ends_with("first"), "{taken:?}");
+    assert_eq!((on(&h, "Bold"), control(&h, "Font size").value()), (Toggled::Mixed, Some("16".into())));
+    press(&mut h, "Bold");
+    let bold = |h: &App| ["words", "ones", "first"].map(|word| run(h, word).0);
+    assert_eq!((bold(&h), run(&h, "Plain").0, run(&h, "paragraph").0, depth(&h)), ([true; 3], false, false, 1));
+    assert_eq!(on(&h, "Bold"), Toggled::True, "shown at once");
+    read(&mut h);
+    assert_eq!((chosen(&h).as_deref(), h.state().quick_tool), (Some(taken.as_str()), QuickTool::Select));
+    assert_eq!(on(&h, "Bold"), Toggled::True);
+    press(&mut h, "Increase font size");
+    assert_eq!((["words", "ones", "first"].map(|word| run(&h, word).1), run(&h, "Plain").1, depth(&h)), ([18.0; 3], 16.0, 2));
+    assert_eq!(text(&h).concat().replace(' ', ""), was.concat().replace(' ', ""), "every letter is there");
+    h.execute("edit.undo");
+    h.run_steps(3);
+    assert_eq!((run(&h, "first"), depth(&h)), ((true, 16.0), 1));
+    h.execute("edit.undo");
+    h.run_steps(3);
+    assert_eq!((text(&h), bold(&h)), (was, [false, true, false]));
+}
+
+/// The paragraph's own controls are for all of it, whatever is selected in it.
+#[test]
+fn a_selection_aligns_its_paragraph() {
+    let mut h = selecting(harness());
+    let second = at(&h, ROWS_AT, 2.4, 1.0);
+    clicks(&mut h, second, 2);
+    assert_eq!(chosen(&h).as_deref(), Some("that"));
+    press(&mut h, "Center");
+    let doc = &h.state().session.docs()[0];
+    let block = doc.text_blocks(0).iter().position(|b| b.rows.len() == 3).unwrap();
+    assert_eq!(doc.paragraph_form(0, block).unwrap().align, Some(TextAlign::Center));
+    assert_eq!((selected(&h).as_str(), depth(&h)), ("that", 1));
+}
+
+/// Format painter takes the format of what is selected on the page, and the next drag gives it.
+#[test]
+fn the_painter_takes_the_format_of_a_selection() {
+    let mut h = selecting(harness());
+    let heavy = at(&h, PLAIN_AT, 7.6, 0.0);
+    clicks(&mut h, heavy, 2);
+    press(&mut h, "Format painter");
+    assert_eq!((on(&h, "Format painter"), chosen(&h)), (Toggled::True, None));
+    let (from, to) = (at(&h, ROWS_AT, 0.0, 1.0) + egui::vec2(1.0, 0.0), at(&h, ROWS_AT, 3.2, 1.0));
+    drag(&mut h, from, to);
+    assert_eq!((run(&h, "so that").0, run(&h, "first").0, depth(&h)), (true, false, 1));
+}
+
+/// What can't be formatted leaves the controls off, and they say why.
+#[test]
+fn what_cannot_be_formatted_says_why() {
+    // Over two pages.
+    let mut h = harness();
+    let ctx = h.ctx.clone();
+    assert!(h.state_mut().apply_edit(&ctx, Edit::DuplicatePages { pages: vec![0], at: Some(1) }));
+    let mut h = selecting(h);
+    wait_until(&mut h, "both pages", |app| app.views[0].has_page_text(1));
+    let two = craft::pages::ui::TextSelection::new(0, craft::pages::ui::TextSpan::run(3, 1, 4));
+    h.state_mut().views[0].session.text.selection = Some(two);
+    h.run_steps(4);
+    assert!(!enabled(&h, "Bold") && !enabled(&h, "Format painter"));
+    assert!(says(&mut h, "Bold", "several pages") && says(&mut h, "Format painter", "several pages"));
+
+    // Recognized words.
+    let words = "BT 3 Tr /F1 16 Tf 30 250 Td (Recognized words) Tj ET";
+    let bytes = halopdf_testkit::Pdf::new()
+        .obj("<< /Type /Catalog /Pages 2 0 R >>")
+        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 300] >>")
+        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+        .stream("", words.as_bytes())
+        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+        .build();
+    let mut h = selecting(harness_of(bytes));
+    h.state_mut().views[0].select_text(0, 0, 9);
+    h.run_steps(4);
+    assert_eq!(chosen(&h).as_deref(), Some("Recognized"));
+    assert!(!enabled(&h, "Bold") && says(&mut h, "Bold", "recognized in a picture"));
+
+    // A file that may not be changed.
+    let mut session = halopdf_engine::Session::new();
+    let id = session.open("locked.pdf", None, std::sync::Arc::new(document()), None).unwrap();
+    let no_changes = halopdf_engine::Protection {
+        permissions_password: Some("owner".into()),
+        changes: halopdf_engine::Changes::None,
+        ..halopdf_engine::Protection::default()
+    };
+    session.apply(id, Edit::Protect(no_changes)).unwrap();
+    let mut h = selecting(harness_of(session.save_bytes(id).unwrap().as_ref().clone()));
+    assert!(!h.state().session.docs()[0].allows_modification());
+    h.state_mut().views[0].select_text(0, 0, 4);
+    h.run_steps(4);
+    assert!(!enabled(&h, "Bold") && says(&mut h, "Bold", "protected against changes"));
+
+    // Without a selection, as before.
+    key(&mut h, Modifiers::NONE, Key::Escape);
+    assert_eq!(chosen(&h), None);
+    assert!(!enabled(&h, "Bold") && says(&mut h, "Bold", "Select the text to format first"));
+}
+
+/// Three clicks on a page select the paragraph, over its rows, and two a word: Chinese is parted at its words and from the Latin
+/// letters in it.
+#[test]
+fn clicks_with_the_select_tool_take_words_and_paragraphs() {
+    let mut h = selecting(harness());
+    let second = at(&h, ROWS_AT, 2.4, 1.0);
+    clicks(&mut h, second, 3);
+    assert_eq!(chosen(&h).unwrap().replace('\n', " "), ROWS.join(" "));
+    let plain = at(&h, PLAIN_AT, 1.0, 0.0);
+    clicks(&mut h, plain, 3);
+    assert_eq!(chosen(&h).as_deref(), Some(PLAIN));
+    // 用Word编辑文档，很快。
+    for (x, word) in [(1.5, "Word"), (3.8, "编辑"), (5.8, "文档"), (8.0, "很快")] {
+        let p = at(&h, MIXED_AT, x, 0.0);
+        clicks(&mut h, p, 2);
+        assert_eq!(chosen(&h).as_deref(), Some(word));
+    }
+}

@@ -186,6 +186,7 @@ pub const BATCH_LABELS: &[&str] = &[
     "Style",
     crate::find_replace::REPLACE_ALL,
     crate::seal::ACROSS_LABEL,
+    crate::selected_text::FORMAT_SEVERAL,
 ];
 
 impl Edit {
