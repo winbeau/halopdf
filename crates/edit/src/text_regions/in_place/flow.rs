@@ -167,6 +167,8 @@ pub(super) struct Flow<'f, 'a> {
     pub(super) read: &'f dyn Fn(usize) -> Option<Row<'a>>,
     pub(super) column: Column,
     pub(super) held: &'f dyn Fn(usize) -> Option<Held>,
+    /// How an entry of a row is held in its column, by where its ink starts and ends.
+    pub(super) entry: &'f dyn Fn(usize, (f64, f64)) -> Option<Anchor>,
     /// Where a row put in below each row starts.
     pub(super) below: &'f dyn Fn(usize) -> f64,
     pub(super) words: Words,
@@ -319,8 +321,48 @@ impl<'a> Flow<'_, 'a> {
         }
     }
 
+    /// Puts each entry of row `r` where its column holds it, so that those after one that changes stay. Whether there are such
+    /// columns, and the entries have room in them.
+    fn keep_columns(&self, line: &mut Line, r: usize, row: &Row<'a>) -> bool {
+        let mut moves = Vec::with_capacity(row.cells.len());
+        let mut columns = false;
+        for (c, (start, end)) in row.cells.iter().copied().enumerate() {
+            let own = || line.items.iter().filter(|item| item.cell == c && !item.blank);
+            let Some((from, to)) = own().next().zip(own().next_back()).map(|(first, last)| (first.from, last.to)) else {
+                moves.push(0.0);
+                continue;
+            };
+            let (wide, anchor) = (to - from, (self.entry)(r, (start, end)));
+            columns |= anchor.is_some();
+            let at = match anchor.unwrap_or(Anchor::Left) {
+                Anchor::Left => start,
+                Anchor::Right => end - wide,
+                Anchor::Middle => 0.5 * (start + end - wide),
+            };
+            // Clear of the entries beside it.
+            let gap = 0.4 * row.em;
+            let least = c.checked_sub(1).and_then(|c| row.cells.get(c)).map_or(f64::NEG_INFINITY, |cell| cell.1 + gap).min(start);
+            let most = row.cells.get(c + 1).map_or(f64::INFINITY, |cell| cell.0 - gap).max(end);
+            if wide > most - least {
+                return false;
+            }
+            moves.push(at.min(most - wide).max(least) - from);
+        }
+        if columns {
+            for item in &mut line.items {
+                let by = moves.get(item.cell).copied().unwrap_or(0.0);
+                (item.from, item.to) = (item.from + by, item.to + by);
+            }
+        }
+        columns
+    }
+
     /// Puts row `r`, which stands by itself, where it is held.
     fn place_alone(&self, mut line: Line, r: usize, row: &Row<'a>, narrow: &mut f64, out: &mut Vec<Line>) {
+        if row.cells.len() > 1 && self.keep_columns(&mut line, r, row) {
+            out.push(line);
+            return;
+        }
         let Some((held, (start, end))) = (self.held)(r).zip(line.ink()) else {
             out.push(line);
             return;

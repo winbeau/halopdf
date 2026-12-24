@@ -5,6 +5,9 @@ use halopdf_cos::Document;
 
 use super::TextLine;
 
+/// How far apart two entries of a row are at least, in ems: words are closer.
+pub(super) const APART: f64 = 0.9;
+
 /// The point of a row that stays where it is when the row gets longer or shorter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Anchor {
@@ -83,6 +86,22 @@ pub(super) fn ink_boxes(lines: &[TextLine], without: &dyn Fn(usize) -> bool) -> 
         if along.0 <= along.1 { [along.0, line.rect[1], along.1, line.rect[3]] } else { line.rect }
     };
     lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright()).map(|(_, line)| ink(line)).collect()
+}
+
+/// The boxes of the entries of `lines`, but for those `without` names: words that are further apart than words of a text are.
+pub(super) fn entry_boxes(lines: &[TextLine], without: &dyn Fn(usize) -> bool) -> Vec<[f64; 4]> {
+    let mut out: Vec<[f64; 4]> = Vec::new();
+    for (_, line) in lines.iter().enumerate().filter(|(i, line)| !without(*i) && line.upright()) {
+        let mut own: Vec<[f64; 4]> = Vec::new();
+        for ink in &line.ink {
+            match own.last_mut().filter(|last| ink[0] - last[2] < APART * line.size) {
+                Some(last) => last[2] = last[2].max(ink[2]),
+                None => own.push([ink[0], line.rect[1], ink[2], line.rect[3]]),
+            }
+        }
+        out.append(&mut own);
+    }
+    out
 }
 
 #[cfg(test)]

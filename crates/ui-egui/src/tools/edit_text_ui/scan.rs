@@ -1103,7 +1103,7 @@ mod tests {
             let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
             let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars: chars.collect(), rows: vec![[0.0, 12.0 + 3.0 * step, 0.0]] };
             let rows = rows_of(&set, "abcd");
-            Placed { draft: "abcd".into(), set, rows }
+            Placed { draft: "abcd".into(), picture: Picture::Scan(Box::new(set)), rows }
         };
         let (level, slanted) = (placed(0.0), placed(3.0));
         assert_eq!(slanted.rows[0].caret(0), [0.0, 12.0]);
@@ -1121,7 +1121,7 @@ mod tests {
             let patch = halopdf_engine::scan_text::ScanPatch { width: 0, height: 0, rgb: Arc::from([]), matrix: [0.0; 6] };
             let set = SetText { patch, rect: [0.0; 4], words: Vec::new(), chars, rows: (0..rows).map(|r| [r as f64, r as f64 + 1.0, 0.0]).collect() };
             let rows = rows_of(&set, draft);
-            Placed { draft: draft.into(), set, rows }
+            Placed { draft: draft.into(), picture: Picture::Scan(Box::new(set)), rows }
         };
         let gap = set("a\n\nb", vec![cell(0, 0), cell(3, 2)], 3);
         assert_eq!(gap.rows.iter().map(|r| r.chars.clone()).collect::<Vec<_>>(), [0..1, 2..2, 3..4]);

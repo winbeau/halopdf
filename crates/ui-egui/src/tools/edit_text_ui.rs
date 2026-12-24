@@ -2434,6 +2434,8 @@ mod tests {
             extras: Extras::default(),
             extras0: Extras::default(),
             history: TypingHistory::new(Typed::of(text.into(), None, Vec::new())),
+            make_room: false,
+            offer: None,
         }
     }
 

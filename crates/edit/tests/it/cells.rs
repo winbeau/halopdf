@@ -30,6 +30,11 @@ fn table(rows: &[(&str, &str)], ruled: bool) -> Vec<u8> {
             RULES.iter().for_each(|x| content.push_str(&format!("{x} {} 0.5 20 re f\n", y - 6.0)));
         }
     }
+    document(&content)
+}
+
+/// A page with `content`, whose font `F1` is Helvetica.
+fn document(content: &str) -> Vec<u8> {
     let objects = [
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_owned(),
@@ -105,4 +110,35 @@ fn a_long_name_stays_inside_its_cell() {
     let lines = text_lines(&doc, 0).unwrap();
     let own: Vec<&TextLine> = lines.iter().filter(|l| l.rect[0] < RULES[1] && l.rect[1] < 645.0).collect();
     assert!(own.len() > 1 && own.iter().all(|l| l.rect[2] < RULES[1]), "rows of its own inside the cell: {own:?}");
+}
+
+/// A row that one operator shows, with its entries set apart as TeX does, is a row of entries too: each stays in its column.
+#[test]
+fn entries_of_one_row_keep_their_columns() {
+    let row = |y: f64, name: &str, bytes: &str, speed: &str| {
+        let (first, second) = (180.0 - 100.0 - wide(name) - wide(bytes), 230.0 - 180.0 - wide(speed));
+        let gap = |points: f64| -points / SIZE * 1000.0;
+        format!("BT /F1 {SIZE} Tf 100 {y} Td [({name}) {} ({bytes}) {} ({speed})] TJ ET\n", gap(first), gap(second))
+    };
+    let page = |rows: &[(&str, &str, &str)]| {
+        let content: String = rows.iter().enumerate().map(|(i, (a, b, c))| row(700.0 - 12.0 * i as f64, a, b, c)).collect();
+        document(&content)
+    };
+    let rows = [("Format", "Bytes", "Speed"), ("Rows", "12.4", "1.00"), ("Padded", "16.8", "1.37"), ("Sliced", "13.1", "1.52")];
+    for (old, new) in [("16.8", "116.85"), ("1.52", "2"), ("Rows", "All rows"), ("12.4", "7")] {
+        let mut wanted = rows;
+        wanted.iter_mut().for_each(|(a, b, c)| [a, b, c].into_iter().filter(|entry| **entry == old).for_each(|entry| *entry = new));
+        let mut doc = Document::open(Arc::new(page(&rows))).unwrap();
+        let blocks = text_blocks(&doc, 0).unwrap();
+        let at = blocks.iter().position(|b| b.editor_text.contains(old)).unwrap();
+        let draft = blocks[at].editor_text.replacen(old, new, 1);
+        rewrite_block(&mut doc, 0, at, Some(&draft), &BlockStyle::default()).unwrap();
+        let places = |doc: &Document| -> Vec<[i64; 2]> {
+            text_lines(doc, 0).unwrap().iter().flat_map(|l| l.ink.clone()).map(|ink| [ink[0], ink[2]].map(|x| (x * 10.0).round() as i64)).collect()
+        };
+        let printed = Document::open(Arc::new(page(&wanted))).unwrap();
+        assert_eq!(places(&doc), places(&printed), "{old} to {new}: as in a table made with it");
+        let far = pixels(write_full(&doc, &SaveOptions::default()).unwrap()).iter().zip(pixels(page(&wanted))).filter(|(a, b)| a.abs_diff(*b) > 60).count();
+        assert_eq!(far, 0, "{old} to {new}: as in a table made with it");
+    }
 }

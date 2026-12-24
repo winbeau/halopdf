@@ -15,7 +15,7 @@ use super::super::decor::{self, Span};
 use super::super::fallback::stands_in;
 use super::super::interp::{Carry, Shown, direction, interpret, to_frame};
 use super::super::rewrite::{centred_reach, margin_reach};
-use super::cells::{Anchor, Rules, anchor, ink_boxes};
+use super::cells::{self, Anchor, Rules, anchor, entry_boxes, ink_boxes};
 use super::grouping::opens_with_marker;
 use super::reflow::Layout;
 use super::styled::{NewLetters, prepare_letters};
@@ -89,6 +89,8 @@ struct Glyph {
     to: f64,
     /// The show it is in, an index into the row's.
     show: usize,
+    /// The entry of the row it is in, where the row is one of a table: entries are apart by more than words are.
+    cell: usize,
 }
 
 /// A show operator of the row.
@@ -187,6 +189,7 @@ fn read_row<'a>(
                                 from: from + pen * unit,
                                 to: from + end * unit,
                                 show: shows.len(),
+                                cell: 0,
                             });
                             (pen, start) = (end, start + len);
                         }
@@ -212,6 +215,8 @@ struct Change {
     show: usize,
     /// The source run whose font they are looked for in.
     source: usize,
+    /// The entry of the row they are in.
+    cell: usize,
 }
 
 /// The glyphs a hunk replaces: whole ligatures, whose other letters are then typed again.
@@ -239,7 +244,7 @@ fn change(hunk: &Hunk, text: &[char], glyphs: &[Glyph], shows: &[Show], lines: &
     let near = |line: &usize| shows.iter().position(|s| s.line == *line).map(|at| at.abs_diff(home.show));
     let others = || shows.iter().map(|s| s.line).filter(|l| !generated(*l)).min_by_key(near);
     let source = if generated(own) { others().unwrap_or(own) } else { own };
-    Some(Change { gone, chars, new, show: home.show, source })
+    Some(Change { gone, chars, new, show: home.show, source, cell: home.cell })
 }
 
 /// Whether a glyph's shape depends on the letters beside it, or the text isn't written left to right.
@@ -264,6 +269,8 @@ struct Item {
     /// The character of the text of its row it starts at, and that of the new text of row `source`.
     at: usize,
     own: usize,
+    /// The entry of row `source` it is in.
+    cell: usize,
 }
 
 /// A row of the page: how its operators show it, and what it is to show.
@@ -274,8 +281,9 @@ struct Row<'a> {
     changed: bool,
     /// The first glyph that changes.
     first: usize,
-    /// Where its ink started and ended.
+    /// Where its ink started and ended, and that of each of its entries.
     was: (f64, f64),
+    cells: Vec<(f64, f64)>,
     /// The size of its letters, and how wide a space is that no glyph shows, along the baseline.
     em: f64,
     space: f64,
@@ -315,16 +323,25 @@ impl<'a> Source<'_, 'a> {
         if !self.members(row).iter().all(plain) || !copies.is_subset(&own) || contextual(old) {
             return None;
         }
-        let (shows, glyphs) = read_row(self.block.rows.get(row)?, self.lines, self.ops, self.shown, old)?;
-        let inked = || glyphs.iter().filter(|g| !g.blank);
-        let was = (inked().next()?.from, inked().next_back()?.to);
+        let (shows, mut glyphs) = read_row(self.block.rows.get(row)?, self.lines, self.ops, self.shown, old)?;
         let em = shows.iter().map(|s| s.shown.state.size * s.shown.state.scale * s.unit).fold(0.0, f64::max);
+        let mut cells: Vec<(f64, f64)> = Vec::new();
+        for g in &mut glyphs {
+            if !g.blank {
+                match cells.last_mut().filter(|cell| g.from - cell.1 < cells::APART * em) {
+                    Some(cell) => cell.1 = g.to,
+                    None => cells.push((g.from, g.to)),
+                }
+            }
+            g.cell = cells.len().saturating_sub(1);
+        }
+        let was = (cells.first()?.0, cells.last()?.1);
         // As wide as the row's own, unless those are stretched.
         let natural = shows.first().and_then(|s| Some(space(&s.shown.state.font.as_ref()?.1))).unwrap_or(0.25).max(LEAST_SPACE) * em;
         let gap = Setting::of(&glyphs).gap.filter(|gap| (LEAST_SPACE * em..1.4 * natural).contains(gap));
         let items = glyphs.iter().map(|g| Item::stays(g, row, 0.0, 0)).collect();
         let line = Line { text: old.to_vec(), items, ..Line::default() };
-        Some(Row { shows, line, changed: false, first: glyphs.len(), was, em, space: gap.unwrap_or(natural), glyphs })
+        Some(Row { shows, line, changed: false, first: glyphs.len(), was, cells, em, space: gap.unwrap_or(natural), glyphs })
     }
 }
 
@@ -404,6 +421,7 @@ pub(in crate::text) fn rewrite_in_place(
             read: &|r| source.read(r, old.get(r)?, &space),
             column: rooms.column(),
             held: &|r| rooms.held(r),
+            entry: &|r, cell| rooms.entry(r, cell),
             below: &|r| rooms.below(r, &steps),
             words,
         };
@@ -656,7 +674,14 @@ impl<'r> Rooms<'r> {
         let layout = Layout::of(block, lines, crop);
         let texts: Vec<&str> = block.editor_text.split('\n').collect();
         let hangs = |row: usize| row.checked_sub(1).and_then(|above| texts.get(above)).is_some_and(|text| opens_with_marker(text.trim_start()));
-        let soft = |row: usize| layout.as_ref().and_then(|layout| layout.goes_on(row, hangs(row)));
+        // Rows of a table end at one edge as well, and don't go on in one another.
+        let entries: Vec<usize> = block
+            .rows
+            .iter()
+            .map(|row| entry_boxes(&row.iter().filter_map(|i| lines.get(*i)).cloned().collect::<Vec<_>>(), &|_| false).len())
+            .collect();
+        let table = |row: usize| row.checked_sub(1).is_some_and(|above| [above, row].iter().all(|r| entries.get(*r).is_some_and(|n| *n > 1)));
+        let soft = |row: usize| layout.as_ref().filter(|_| !table(row)).and_then(|layout| layout.goes_on(row, hangs(row)));
         let soft = (0..block.rows.len()).map(soft).collect();
         Some(Rooms { block, lines, layout, soft, whole, crop, centred, reach, even: ends > 1, rules: Rules::of(doc, page) })
     }
@@ -762,6 +787,15 @@ impl<'r> Rooms<'r> {
         Some(Held { anchor, start: before.unwrap_or(f64::NEG_INFINITY).max(self.crop[0] + 36.0), end: most, tight: entry })
     }
 
+    /// Where the entry of row `r` that stands from `from` to `to` is held in its column, if there is one.
+    fn entry(&self, r: usize, (from, to): (f64, f64)) -> Option<Anchor> {
+        let row = self.row(r);
+        let first = row.first().filter(|l| l.upright())?;
+        let rect = row.iter().map(|l| l.rect).reduce(super::union)?;
+        let own = |i: usize| self.block.rows.get(r).is_some_and(|row| row.contains(&i));
+        anchor([from, rect[1], to, rect[3]], first.size, &self.rules, &entry_boxes(self.lines, &own))
+    }
+
     /// Where a row put in below row `r` starts.
     fn below(&self, r: usize, steps: &Steps) -> f64 {
         let row = self.row(r);
@@ -794,7 +828,8 @@ impl Setting {
         let pairs = || inked.windows(2).map(|p| (p[1].chars.start > p[0].chars.end, p[1].from - p[0].to));
         Setting {
             tracking: middle(pairs().filter(|(apart, _)| !apart).map(|(_, d)| d).collect()).unwrap_or(0.0),
-            gap: middle(pairs().filter(|(apart, _)| *apart).map(|(_, d)| d).collect()),
+            // What is between two entries of a table isn't one.
+            gap: middle(inked.windows(2).filter(|p| p[0].cell == p[1].cell && p[1].chars.start > p[0].chars.end).map(|p| p[1].from - p[0].to).collect()),
         }
     }
 }
@@ -855,6 +890,7 @@ fn lay_out(
             to,
             at: typed_at + i,
             own: typed_at + i,
+            cell: change.cell,
         };
         for (i, (c, name)) in change.new.iter().zip(names).enumerate() {
             let m = letters.metrics.get(name)?;
@@ -894,7 +930,7 @@ impl Item {
     /// A glyph of row `source` that stays, `by` further on, in a text that is `longer` before it.
     fn stays(g: &Glyph, source: usize, by: f64, longer: isize) -> Item {
         let at = g.chars.start.saturating_add_signed(longer);
-        Item { bytes: g.bytes.clone(), font: None, blank: g.blank, source, show: g.show, from: g.from + by, to: g.to + by, at, own: at }
+        Item { bytes: g.bytes.clone(), font: None, blank: g.blank, source, show: g.show, from: g.from + by, to: g.to + by, at, own: at, cell: g.cell }
     }
 }
 
