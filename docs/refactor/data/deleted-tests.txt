@@ -1,1 +1,2 @@
 # Tests removed or ignored on purpose since the baseline in latest.json: program, test (or *), reason; tab-separated.
+crates/edit::lib::halopdf_edit	tests::styled_existing_justification_is_refused_instead_of_silently_left_aligning	renamed styled_existing_justification_is_done_or_refused: a paragraph of mixed formats is justified now, and only what cannot be is refused
