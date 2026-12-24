@@ -76,6 +76,77 @@ fn load_ocr_verify(app: &mut HaloPdfApp) -> Result<(), String> {
     Ok(())
 }
 
+type App = Harness<'static, HaloPdfApp>;
+
+/// The main button pressed or let go at `pos`.
+fn button(pos: egui::Pos2, pressed: bool) -> egui::Event {
+    egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }
+}
+
+/// Where the place `at` of the first page is on screen, in points from its top left.
+fn page_place(harness: &App, at: egui::Vec2) -> Option<egui::Pos2> {
+    let app = harness.state();
+    let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).map(|page| page.width)?;
+    let page = app.views.first().and_then(|view| view.page_screen_rect(0))?;
+    Some(page.min + at * (page.width() / width))
+}
+
+/// `--drag` over the first page, or `--pull` over the window.
+fn drag(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
+    let places: Vec<f32> = what.split(',').filter_map(|v| v.parse().ok()).collect();
+    let [x0, y0, x1, y1] = places[..] else { return Err(format!("--{step} {what}: x,y,x,y")) };
+    let place = |x: f32, y: f32| if step == "pull" { Some(egui::pos2(x, y)) } else { page_place(harness, egui::vec2(x, y)) };
+    let from = place(x0, y0).ok_or("--drag: no page")?;
+    let to = place(x1, y1).ok_or("--drag: no page")?;
+    harness.hover_at(from);
+    harness.run_steps(2);
+    harness.event(button(from, true));
+    harness.run_steps(2);
+    for part in 1..=6 {
+        harness.hover_at(from + (to - from) * (part as f32 / 6.0));
+        harness.run_steps(1);
+    }
+    harness.event(button(to, false));
+    Ok(())
+}
+
+/// `--fill`, `--choose` and `--check` in the open dialog.
+fn fill(harness: &mut App, step: &str, what: &str) -> Result<(), String> {
+    let (name, value) = what.split_once('=').unwrap_or((what, ""));
+    let rows = [Role::Group, Role::Label];
+    let field = harness.query_all_by_role(Role::Dialog).last().and_then(|dialog| {
+        let named = dialog.query_all_by(|n| n.label().as_deref() == Some(name) && !rows.contains(&n.role())).next();
+        named.map(|n| n.rect())
+    });
+    let field = field.ok_or_else(|| format!("--{step} {what}: the dialog has no such box"))?;
+    let press = |harness: &mut Harness<'static, HaloPdfApp>, at: egui::Pos2| {
+        harness.hover_at(at);
+        harness.run_steps(2);
+        for pressed in [true, false] {
+            harness.event(button(at, pressed));
+            harness.run_steps(3);
+        }
+    };
+    press(harness, if step == "check" { field.left_center() + egui::vec2(8.0, 0.0) } else { field.left_center() + egui::vec2(24.0, 0.0) });
+    if step == "fill" {
+        harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+        harness.event(egui::Event::Text(value.to_owned()));
+        harness.run_steps(2);
+        harness.key_press(egui::Key::Tab);
+    } else if step == "choose" {
+        let options = [Role::ListBoxOption, Role::MenuItem, Role::TreeItem];
+        let option = harness.query_all_by(|n| n.label().as_deref() == Some(value) && options.contains(&n.role())).next();
+        let at = option.ok_or_else(|| format!("--choose {what}: no such option"))?.rect().center();
+        press(harness, at);
+    }
+    // The picture at its foot is made in the background.
+    for _ in 0..40 {
+        harness.run_steps(1);
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let out = args.next().ok_or("usage: shot <out.png> [file.pdf …] [--option value …]")?;
@@ -223,34 +294,9 @@ fn main() -> Result<(), String> {
         harness.query_all_by_role_and_label(Role::Tab, name).next().ok_or_else(|| format!("--tab {name}: no such tab"))?.click();
         settle(&mut harness);
     }
-    let page_place = |harness: &Harness<'static, HaloPdfApp>, at: egui::Vec2| {
-        let app = harness.state();
-        let width = app.session.docs().first().and_then(|doc| doc.info.pages.first()).map(|page| page.width)?;
-        let page = app.views.first().and_then(|view| view.page_screen_rect(0))?;
-        Some(page.min + at * (page.width() / width))
-    };
-    let button = |pos: egui::Pos2, pressed: bool| egui::Event::PointerButton {
-        pos,
-        button: egui::PointerButton::Primary,
-        pressed,
-        modifiers: Default::default(),
-    };
     for (step, what) in &steps {
         if step == "drag" || step == "pull" {
-            let places: Vec<f32> = what.split(',').filter_map(|v| v.parse().ok()).collect();
-            let [x0, y0, x1, y1] = places[..] else { return Err(format!("--{step} {what}: x,y,x,y")) };
-            let place = |x: f32, y: f32| if step == "pull" { Some(egui::pos2(x, y)) } else { page_place(&harness, egui::vec2(x, y)) };
-            let from = place(x0, y0).ok_or("--drag: no page")?;
-            let to = place(x1, y1).ok_or("--drag: no page")?;
-            harness.hover_at(from);
-            harness.run_steps(2);
-            harness.event(button(from, true));
-            harness.run_steps(2);
-            for part in 1..=6 {
-                harness.hover_at(from + (to - from) * (part as f32 / 6.0));
-                harness.run_steps(1);
-            }
-            harness.event(button(to, false));
+            drag(&mut harness, step, what)?;
         } else if step == "type" {
             harness.event(egui::Event::Text(what.clone()));
         } else if step == "key" {
@@ -279,41 +325,7 @@ fn main() -> Result<(), String> {
                 return Err(format!("--then {what}: the command did not run"));
             }
         } else if matches!(step.as_str(), "fill" | "choose" | "check") {
-            let (name, value) = what.split_once('=').unwrap_or((what, ""));
-            let rows = [Role::Group, Role::Label];
-            let field = harness.query_all_by_role(Role::Dialog).last().and_then(|dialog| {
-                let named = dialog.query_all_by(|n| n.label().as_deref() == Some(name) && !rows.contains(&n.role())).next();
-                named.map(|n| n.rect())
-            });
-            let field = field.ok_or_else(|| format!("--{step} {what}: the dialog has no such box"))?;
-            let press = |harness: &mut Harness<'static, HaloPdfApp>, at: egui::Pos2| {
-                harness.hover_at(at);
-                harness.run_steps(2);
-                for pressed in [true, false] {
-                    harness.event(button(at, pressed));
-                    harness.run_steps(3);
-                }
-            };
-            press(
-                &mut harness,
-                if step == "check" { field.left_center() + egui::vec2(8.0, 0.0) } else { field.left_center() + egui::vec2(24.0, 0.0) },
-            );
-            if step == "fill" {
-                harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
-                harness.event(egui::Event::Text(value.to_owned()));
-                harness.run_steps(2);
-                harness.key_press(egui::Key::Tab);
-            } else if step == "choose" {
-                let options = [Role::ListBoxOption, Role::MenuItem, Role::TreeItem];
-                let option = harness.query_all_by(|n| n.label().as_deref() == Some(value) && options.contains(&n.role())).next();
-                let at = option.ok_or_else(|| format!("--choose {what}: no such option"))?.rect().center();
-                press(&mut harness, at);
-            }
-            // The picture at its foot is made in the background.
-            for _ in 0..40 {
-                harness.run_steps(1);
-                std::thread::sleep(Duration::from_millis(25));
-            }
+            fill(&mut harness, step, what)?;
         } else if step == "list" {
             let boxes = [Role::ComboBox, Role::EditableComboBox];
             let field = harness.query_all_by(|n| n.label().as_deref() == Some(what.as_str()) && boxes.contains(&n.role())).next();
