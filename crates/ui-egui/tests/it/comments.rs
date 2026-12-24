@@ -652,10 +652,10 @@ fn selected_text_menu_anchors_to_head_on_backward_same_page_multiline_selection(
         anchor_rect.top()
     );
     assert!(
-        (bar_btn.bottom() - head_rect.bottom()).abs() < 48.0,
-        "bar bottom {} should be near the head line bottom {}",
+        (head_rect.top() - bar_btn.bottom()).abs() < 48.0,
+        "bar bottom {} should be right over the head line's top {}",
         bar_btn.bottom(),
-        head_rect.bottom()
+        head_rect.top()
     );
 }
 

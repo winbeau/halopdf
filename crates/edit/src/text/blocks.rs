@@ -296,6 +296,15 @@ impl TextBlock {
     /// paragraph already had stays, since the rewrite keeps every space typed. `None` when a
     /// range is out of order, overlaps another or does not fall on character boundaries.
     pub fn replaced(&self, ranges: &[std::ops::Range<usize>], with: &str) -> Option<(String, RunSources)> {
+        self.replaced_by(ranges, |_| std::borrow::Cow::Borrowed(with))
+    }
+
+    /// [`Self::replaced`], each range put in what `with` gives for the text there.
+    pub fn replaced_by<'w>(
+        &self,
+        ranges: &[std::ops::Range<usize>],
+        with: impl Fn(&str) -> std::borrow::Cow<'w, str>,
+    ) -> Option<(String, RunSources)> {
         let mut end = 0;
         for r in ranges {
             if r.start < end || r.start >= r.end || self.editor_text.get(r.clone()).is_none() {
@@ -322,8 +331,9 @@ impl TextBlock {
                 && byte >= r.start
             {
                 if byte == r.start {
+                    let with = with(self.editor_text.get((*r).clone()).unwrap_or_default());
                     extend(&mut spans, draft.len(), with.len(), source);
-                    draft.push_str(with);
+                    draft.push_str(&with);
                 }
                 if byte.saturating_add(ch.len_utf8()) >= r.end {
                     next.next();
@@ -359,6 +369,13 @@ impl BlockKey {
 
     pub fn of(block: &TextBlock) -> Self {
         Self { text: block.text.clone(), rect: block.rect }
+    }
+
+    /// The paragraph once it is `by` points further down its page.
+    pub fn lowered(mut self, by: f64) -> Self {
+        self.rect[1] -= by;
+        self.rect[3] -= by;
+        self
     }
 
     /// The paragraph's box when it was recorded (user space).
@@ -607,6 +624,8 @@ pub struct BlockStyle {
     pub cover_between: Option<[f64; 2]>,
     /// What stands below the paragraph goes down by as much as it gets longer ([`super::room::make_room`]).
     pub room: bool,
+    /// With `room`: by this much more, which the paragraph got longer by before, over what is below (points).
+    pub owed: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -596,19 +596,19 @@ pub enum SourceKind {
     Office,
 }
 
-/// File extensions of the images Create converts to PDF.
-pub const IMAGE_EXTENSIONS: [&str; 12] = ["png", "jpg", "jpeg", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
-
-/// File extensions of the pictures that can be put on a page: [`IMAGE_EXTENSIONS`], and HEIC, which the Mac converts
-/// ([`heic_to_jpeg`]).
+/// File extensions of the pictures that can be put on a page or become one. HEIC is converted by the Mac ([`heic_to_jpeg`]).
 pub const PICTURE_EXTENSIONS: [&str; 14] = ["png", "jpg", "jpeg", "heic", "heif", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx"];
+
+/// File extensions of the images Create converts to PDF.
+pub const IMAGE_EXTENSIONS: [&str; 14] = PICTURE_EXTENSIONS;
 
 /// File extensions of the plain-text files Create converts to PDF.
 pub const TEXT_EXTENSIONS: [&str; 2] = ["txt", "text"];
 
 /// File extensions Create converts to PDF itself: [`IMAGE_EXTENSIONS`] and [`TEXT_EXTENSIONS`]
 /// (Office documents go through LibreOffice, [`OFFICE_EXTENSIONS`]).
-pub const CONVERTIBLE: [&str; 14] = ["png", "jpg", "jpeg", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text"];
+pub const CONVERTIBLE: [&str; 16] =
+    ["png", "jpg", "jpeg", "heic", "heif", "webp", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text"];
 
 /// A PCX file: its manufacturer byte, a version (1 was never used), run-length coding and 1 or 8
 /// bits per plane. `pcx` says when the rest of the header isn't one it can read.
@@ -633,6 +633,7 @@ fn is_webp(bytes: &[u8]) -> bool {
 
 fn is_image(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xFF, 0xD8])
+        || is_heic(bytes)
         || is_webp(bytes)
         || bytes.starts_with(b"\x89PNG\r\n\x1a\n")
         || is_tiff(bytes)
@@ -667,6 +668,8 @@ pub fn source_kind(name: &str, bytes: &[u8]) -> Option<SourceKind> {
 fn embed(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, CreateError> {
     if bytes.starts_with(&[0xFF, 0xD8]) {
         Ok(vec![jpeg(name, &upright_image::upright(bytes))?])
+    } else if is_heic(bytes) {
+        Ok(vec![jpeg(name, &upright_image::upright(&heic_to_jpeg(name, bytes)?))?])
     } else if is_webp(bytes) {
         Ok(vec![decoded(name, bytes, craft_image_codecs::Format::WebP)?])
     } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
@@ -682,7 +685,7 @@ fn embed(name: &str, bytes: &[u8], wanted: usize) -> Result<Vec<Embedded>, Creat
     } else if is_jpx(bytes) {
         Ok(vec![jpx(name, bytes)?])
     } else {
-        Err(CreateError::Image(name.into(), "use a PNG, JPEG, WebP, JPEG 2000, TIFF, GIF or BMP image".into()))
+        Err(CreateError::Image(name.into(), "use a PNG, JPEG, HEIC, WebP, JPEG 2000, TIFF, GIF or BMP image".into()))
     }
 }
 
@@ -709,6 +712,8 @@ pub struct StoredPicture {
 /// [`image_xobject`], except that a photo taken with the camera turned is stored as it is instead of turned and compressed
 /// again: it keeps every bit of its quality, and is turned where it is drawn.
 pub fn stored_picture(doc: &mut Document, name: &str, bytes: &[u8]) -> Result<StoredPicture, CreateError> {
+    let photo = if is_heic(bytes) { Some(heic_to_jpeg(name, bytes)?) } else { None };
+    let bytes = photo.as_deref().unwrap_or(bytes);
     let orientation = if bytes.starts_with(&[0xFF, 0xD8]) { jpeg_exif_orientation(bytes) } else { 1 };
     let (quarters, flipped) = match orientation {
         2 => (0, true),

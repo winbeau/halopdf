@@ -134,6 +134,7 @@ pub use halopdf_edit::{
 };
 pub use halopdf_measure as measure;
 
+pub use halopdf_edit::text::TextEditLayout;
 pub use halopdf_edit::{EditableObject, MAX_MOVE_OBJECTS, ObjectKind, ObjectTarget};
 pub use object_clip::{ObjectClip, ObjectClipboard};
 
@@ -183,12 +184,12 @@ use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_de
 pub use open::{OpenContext, PreparedDocument};
 pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing, Unread};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
-pub use pictures::{MarkFile, image_dimensions, ready_picture};
+pub use pictures::{MarkFile, image_dimensions, plain_photo, ready_picture};
 use pictures::{embed_image, fit_picture, mark_source, placed_picture};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};
 pub use rename::{RenameError, new_file_name, rename_target};
-pub use selected_text::{FORMAT_SEVERAL, PageLetters, Unfit};
+pub use selected_text::{FORMAT_SEVERAL, Grown, PageLetters, Unfit};
 pub use session::{RecoveryJob, RedactionLosses, RedactionLossesJob, Session};
 pub use sources::{CombineSource, Combined, combine_source_check, convert_office, office_to_pdf, source_page_count};
 use sources::{open_source, open_source_with};

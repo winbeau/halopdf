@@ -121,6 +121,10 @@ impl HaloPdfApp {
         {
             return;
         }
+        // The menu bar took a key that is Format text's for the text selected on the page.
+        if fired.source == craft::ui::runtime::commands::FireSource::Key && crate::format_text_ui::keys::stands_for(self, ctx, &fired.command) {
+            return;
+        }
         // The OCR Verify screen keeps the window's toolbars and owns F8 and Shift+F8 (the next
         // and previous word to review), so they don't show or hide the interface there.
         if id == crate::viewer_prefs::TOGGLE && self.ocr_verify.open {

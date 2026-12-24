@@ -53,6 +53,7 @@ mod redact_drawings;
 mod redact_losses;
 mod redact_search;
 mod rename_name_length;
+mod room;
 mod save;
 mod seals;
 mod signed_page_copies;

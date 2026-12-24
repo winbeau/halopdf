@@ -4693,9 +4693,9 @@ fn add_text_places_a_box_on_a_picture_and_beside_a_paragraph() {
     assert!(h.state().views[0].session.content.draft.is_some(), "a click beside the paragraph starts a text box");
 }
 
-/// Add text opens a paragraph with a click anywhere in its box, just inside its edge too, where the
-/// edge's grip shows (a drag there rewraps it, as with Edit text). Add text's hits left the grip
-/// out there, so the click neither opened the paragraph nor started a box.
+/// Add text opens a paragraph with a click anywhere in its box, on the first letter too, which is text to its
+/// edge: the edge's grip is beside the letters. Add text's hits left the grip out there, so the click neither
+/// opened the paragraph nor started a box.
 #[test]
 fn add_text_opens_a_paragraph_from_just_inside_its_edge() {
     let mut h = harness(2, |_| {});
@@ -4705,12 +4705,12 @@ fn add_text_opens_a_paragraph_from_just_inside_its_edge() {
     let block = h.state().session.get(id).unwrap().text_blocks(0)[0].clone();
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     let k = r.width() / 200.0;
-    // 2 px right of where the text starts: 4 px into its box, within its left edge's grip.
+    // 2 px right of where the text starts: 4 px into its box, on its first letter.
     let inside = egui::pos2(r.left() + block.rect[0] as f32 * k, r.top() + (300.0 - ((block.rect[1] + block.rect[3]) / 2.0) as f32) * k)
         + egui::vec2(2.0, 0.0);
     h.hover_at(inside);
     h.run_steps(2);
-    assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::ResizeHorizontal, "the edge's grip");
+    assert_eq!(h.output().platform_output.cursor_icon, egui::CursorIcon::Text, "a letter");
     click_at(&mut h, inside);
     assert!(h.state().views[0].session.line_editor.is_some(), "the click opens the paragraph for typing");
     assert!(h.state().views[0].session.content.draft.is_none(), "and starts no text box");
@@ -10989,24 +10989,22 @@ fn row_rect(h: &Harness<'static, HaloPdfApp>, starts: &str) -> [f64; 4] {
     s.session.get(s.views[0].id).unwrap().text_lines(0).into_iter().find(|l| l.text.starts_with(starts)).expect("the row").rect
 }
 
-/// Existing-row alignment stays disabled until intent survives reopening; cancellation keeps all rows.
+/// A selected row that is a paragraph of its own, as one after a row with room to spare is, is aligned alone. The page has it
+/// so then, and one step takes it back.
 #[test]
-fn selected_existing_rows_keep_alignment_disabled_and_the_complete_paragraph() {
+fn a_selected_row_that_is_a_paragraph_is_aligned_alone() {
     let mut h = three_row_paragraph();
-    let before = h.state().views[0].session.line_editor.as_ref().unwrap().text.clone();
-    let first = row_rect(&h, "One");
+    let (first, widest) = (row_rect(&h, "One"), row_rect(&h, "three"));
     let last = row_rect(&h, "nine");
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.key_press_modifiers(Modifiers::SHIFT, Key::Home);
     h.run_steps(2);
-    assert!(in_ribbon(&h, "Align right").accesskit_node().is_disabled());
-    let button = in_ribbon(&h, "Align right").rect().center();
-    click_at(&mut h, button);
-    assert_eq!(h.state().views[0].session.line_editor.as_ref().unwrap().text, before);
-    assert_eq!(row_rect(&h, "One"), first);
-    assert_eq!(row_rect(&h, "nine"), last);
-    assert_eq!(h.state().session.get(h.state().views[0].id).unwrap().can_undo(), None);
+    align_by_pointer(&mut h, "Align right");
+    assert_eq!((row_rect(&h, "One"), row_rect(&h, "three")), (first, widest));
+    assert!((row_rect(&h, "nine")[2] - widest[2]).abs() < 0.6, "{:?} beside {widest:?}", row_rect(&h, "nine"));
     h.key_press(Key::Escape);
+    h.run_steps(3);
+    assert!(h.execute("edit.undo"));
     h.run_steps(3);
     assert_eq!(row_rect(&h, "One"), first);
     assert_eq!(row_rect(&h, "nine"), last);
@@ -11019,7 +11017,6 @@ fn whole_paragraph_alignment_stays_available_without_a_row_selection() {
     h.key_press_modifiers(Modifiers::COMMAND, Key::End);
     h.key_press_modifiers(Modifiers::SHIFT, Key::Home);
     h.run_steps(2);
-    assert!(in_ribbon(&h, "Align right").accesskit_node().is_disabled());
     h.key_press(Key::End);
     h.run_steps(2);
     assert!(!in_ribbon(&h, "Align right").accesskit_node().is_disabled());

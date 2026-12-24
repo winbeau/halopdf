@@ -373,6 +373,8 @@ pub struct LineEditor {
     family_chosen: bool,
     /// Where the page has text that changes of the format, which are on the page at once, made the paragraph run over.
     ran_over: Vec<[f64; 4]>,
+    /// What those changes did to what is below it.
+    crowded: Crowded,
     size_chosen: bool,
     color_chosen: bool,
     /// Letters of several sizes each take the next one up, or down.
@@ -430,6 +432,27 @@ impl PartialEq for LineEditor {
     }
 }
 
+/// What changes of a paragraph's format, which are on the page at once, did to what stands below it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Crowded {
+    /// How much longer they made the paragraph, without moving anything down.
+    grown: halopdf_engine::Grown,
+    /// It lies over text, or over a picture, a rule or a fill, since.
+    text: bool,
+    drawing: bool,
+    /// A part of it is past the edge of the page since.
+    off_page: bool,
+}
+
+impl Crowded {
+    /// Whether it is in the way of anything.
+    fn reaches_out(&self) -> bool {
+        /// Longer by less it isn't, in points.
+        const LEAST: f64 = 1.0;
+        self.grown.lower > LEAST || self.grown.over_above && self.grown.higher > LEAST
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Extras {
     pub underline: bool,
@@ -479,6 +502,7 @@ impl LineEditor {
             look0: look,
             family_chosen: false,
             ran_over: Vec::new(),
+            crowded: Crowded::default(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,
@@ -668,7 +692,7 @@ impl LineEditor {
             style.ranges = self.stepped(up);
         }
         style.ranges = typing::laid_over(&self.typed, style.ranges);
-        style.room = self.make_room;
+        (style.room, style.owed) = (self.make_room, if self.make_room { self.crowded.grown.lower } else { 0.0 });
         style
     }
 
@@ -743,6 +767,63 @@ impl LineEditor {
     /// Whether all of the text is one paragraph.
     pub(crate) fn is_one_paragraph(&self) -> bool {
         self.source.as_ref().is_none_or(|(block, _)| block.paragraph_in(&self.text, 0).len() == self.text.len())
+    }
+
+    /// Whether the selection is in some only of the paragraphs that are edited together here, and these can be aligned alone.
+    /// Text on a scan can't, nor text that is turned.
+    pub(crate) fn aligns_alone(&self) -> bool {
+        let touched = || {
+            let (block, _) = self.source.as_ref().filter(|(block, _)| !block.invisible && block.rotation.abs() < 0.5)?;
+            let picked = selected_bytes(&self.text, &self.selection.filter(|s| !s.is_empty())?);
+            let last = self.text.get(picked.clone())?.char_indices().next_back()?.0 + picked.start;
+            Some(block.paragraph_in(&self.text, picked.start).start..block.paragraph_in(&self.text, last).end)
+        };
+        touched().is_some_and(|touched| touched != (0..self.text.len()))
+    }
+
+    /// A change of its format is on the page, which has the paragraph as `now` tells.
+    pub(crate) fn grew(&mut self, now: &halopdf_engine::TextEditLayout) {
+        let Crowded { grown, text, drawing, off_page } = &mut self.crowded;
+        (grown.lower, grown.higher) = (grown.lower + now.lower(), grown.higher + now.higher());
+        grown.over_above |= now.over_above;
+        (*text, *drawing) = (*text || now.over_text || !self.ran_over.is_empty(), *drawing || now.over_drawing);
+        *off_page = now.off_page && (*off_page || !now.was_off_page);
+        if !self.crowded.reaches_out() {
+            self.crowded = Crowded { grown: halopdf_engine::Grown { over_above: false, ..self.crowded.grown }, ..Crowded::default() };
+        }
+    }
+
+    /// How much longer changes of its format made it without room for that.
+    pub(crate) fn grown(&self) -> halopdf_engine::Grown {
+        self.crowded.grown
+    }
+
+    /// Whether changes of its format made it run over what is below: over text, and over anything drawn.
+    pub(crate) fn runs_over(&self) -> (bool, bool) {
+        (self.crowded.text, self.crowded.drawing)
+    }
+
+    /// Whether changes of its format put a part of it past the edge of the page.
+    pub(crate) fn is_off_page(&self) -> bool {
+        self.crowded.off_page
+    }
+
+    /// Whether the open paragraph, whose box ends at `bottom` on screen, lies over text, or else over anything drawn: as its draft
+    /// does, `draft`, or as changes of its format left it. What is typed since tells for itself.
+    fn lies_over(&self, draft: (bool, bool), bottom: f32) -> (bool, bool) {
+        let text = draft.0 || self.crowded.text && !self.has_unsaved_text();
+        (text, !text && (draft.1 || self.crowded.drawing && bottom > self.rect.bottom() - 1.0))
+    }
+
+    /// What is below has gone down.
+    pub(crate) fn has_room(&mut self) {
+        self.crowded = Crowded::default();
+        self.ran_over.clear();
+    }
+
+    /// Where it is on its page (user space).
+    pub(crate) fn place(&self) -> [f32; 4] {
+        self.source_rect
     }
 
     /// How many letters of the page come before this paragraph's, of the page's `blocks`.
@@ -941,6 +1022,11 @@ const ROOM: f32 = 2.0;
 /// A paragraph's box on screen: its text rect (user space), with a little room around it.
 pub(crate) fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
     xf.user_rect(info, page, rect.map(|v| v as f32)).expand(ROOM)
+}
+
+/// The box of the paragraph `ed` on its page as a path, for an outline.
+pub(crate) fn paragraph_outline(view: &CanvasView, xf: &PageXform, info: &DocInfo, ed: &LineEditor) -> BezPath {
+    rect_path(doc_rect(view, xf.user_rect(info, ed.page, ed.source_rect).expand(ROOM)))
 }
 
 /// The width handles need the page upright (or upside down): on a quarter-turned page the
@@ -1630,6 +1716,7 @@ fn editor_session(
     // paragraph's reach outside the editor, where the editor sees a click away: it doesn't apply it.
     let fresh = std::mem::replace(&mut ed.focus, false);
     let redraws = scan.redraws();
+    let typed_off = letters.as_ref().map_or(draft.is_some_and(|draft| draft.off_page), |placed| placed.leaves_page());
     let over_text =
         scan.placed.as_ref().zip(ed.source.as_ref()).zip(info.pages.get(page)).map(|((placed, source), info)| placed.runs_over(info, source));
     let over_text = over_text.or_else(|| match &letters.as_ref()?.picture {
@@ -1659,7 +1746,7 @@ fn editor_session(
         };
         if let Some(stroke) = session.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
             let mut at = |(x, y): (f32, f32)| host.hit(host.page_to_doc(x, y)).0;
-            selection = TextSelection::new(at(stroke.from), at(stroke.to));
+            selection = TextSelection::new(at(stroke.from), at(stroke.end_in_editor(session.text.selection.is_some())));
             if stroke.released {
                 session.stroke = None;
                 if session.brush.on {
@@ -1695,6 +1782,11 @@ fn editor_session(
     if session.brush.stop {
         ed.focus = true;
     }
+    let held = output.response.is_pointer_button_down_on();
+    if drag_goes_out(&ctx, session, doc, page, (&xf, editor_rect), held) {
+        return None;
+    }
+    let ed = session.line_editor.as_mut()?;
     let mut lined = Vec::new();
     if redraws {
         if output.changed {
@@ -1715,21 +1807,27 @@ fn editor_session(
         ParagraphText::new(origin, Arc::clone(&galley), text_color, lined.clone()).show_at(ui, page_clip);
     }
     let over_text = over_text.or(draft.map(|draft| draft.over_text || ed.is_over_text(draft.rect))).unwrap_or_default();
-    let over_drawing = over_drawing && !over_text;
+    let (over_text, over_drawing) = ed.lies_over((over_text, over_drawing), live.bottom());
+    let off_page = typed_off || ed.is_off_page() && !xf.rect.contains_rect(live);
     let notes = [
         (waiting && (slow || session.finish_when_read != Finish::No)).then(|| (Tone::Info, tl!("Reading the scan…"))),
         covers.then(|| (Tone::Warn, tl!("This line can't be redrawn to match the scan. The new text will be typed over it."))),
+        off_page.then(|| (Tone::Warn, past_the_page())),
         over_text.then(|| (Tone::Warn, tl!("This text runs over the text below or beside it."))),
         over_drawing.then(|| (Tone::Warn, tl!("This text runs over what is drawn below or beside it."))),
     ];
     // What is below can go down where the paragraph got longer.
-    let lower = live.bottom() > ed.rect.bottom() + 1.0;
+    let lower = live.bottom() > ed.rect.bottom() + 1.0 || ed.crowded.reaches_out();
     let offer = ((over_text || over_drawing) && lower && !ed.over_scan() && info.pages.get(page).is_some_and(|page| page.rotation % 360 == 0))
         .then(|| tl!("Move what is below down"));
     let (card, taken) = editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>(), offer);
     ed.offer = card.filter(|_| offer.is_some());
-    ed.make_room = taken;
-    let ended = if taken { Some(EditorEnd::Commit) } else { ended };
+    // With nothing typed since, the last change of its format is made again with room, and the paragraph stays open.
+    let again = taken && !ed.has_changes();
+    ed.make_room = taken && !again;
+    ed.focus |= again;
+    session.wants_room |= again;
+    let ended = if taken { (!again).then_some(EditorEnd::Commit) } else { ended };
     if redraws {
         session.text_background.no_look();
     } else if let Some(mut picture) = session.text_background.scan.letters.shape(&xf, ctx.pixels_per_point()).filter(|_| by_page && drawn) {
@@ -1751,6 +1849,30 @@ fn editor_session(
         }
         Some(_) => take_paragraph_edit(session),
     }
+}
+
+/// Follows a press that began in the open text, whose editor is at `rect` of `page` and has the button (`held`): a drag can go on
+/// into the next paragraph ([`press::go_over`]). Whether it did and is over: the paragraph is closed then.
+fn drag_goes_out(
+    ctx: &egui::Context,
+    session: &mut PageSession,
+    doc: &halopdf_engine::Document,
+    page: usize,
+    (xf, rect): (&PageXform, Rect),
+    held: bool,
+) -> bool {
+    /// Less far the pointer hasn't gone anywhere (screen pixels).
+    const STILL: f32 = 4.0;
+    let (origin, pointer, up) = ctx.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos(), i.pointer.primary_released()));
+    if held && session.stroke.is_none() && !session.brush.on {
+        let began = origin.filter(|from| rect.contains(*from));
+        session.drag_from = began.map(|from| xf.screen_to_view(from)).or(session.drag_from);
+    }
+    let dragged = session.drag_from.zip(pointer).filter(|(from, to)| xf.norm_to_screen(from.0 / xf.pw, from.1 / xf.ph).distance(*to) > STILL);
+    session.drag_from = session.drag_from.filter(|_| !up);
+    let Some((from, to)) = dragged else { return false };
+    ctx.request_repaint();
+    press::go_over(session, doc, page, (from, xf.screen_to_view(to)), up) && up
 }
 
 /// What Format painter's brush does in the open text: a press there paints what it goes over once it is released, and Escape
@@ -1792,10 +1914,21 @@ pub(crate) fn refusal(error: &halopdf_engine::EditError) -> Option<&'static str>
     }
 }
 
+/// What is said of text that nobody sees all of.
+pub(crate) fn past_the_page() -> &'static str {
+    tl!("Part of this text is past the edge of the page.")
+}
+
 /// Says `notes` about the open paragraph beside its edit box `live`: under the box, or over it where the view ends. They
 /// take no press and no key from the editor, but for a press on `offer`, a button of the last one. Where that is, and
 /// whether it was taken.
-fn editor_notes(ui: &mut egui::Ui, live: Rect, viewport: Rect, notes: &[(Tone, &'static str)], offer: Option<&'static str>) -> (Option<Rect>, bool) {
+pub(crate) fn editor_notes(
+    ui: &mut egui::Ui,
+    live: Rect,
+    viewport: Rect,
+    notes: &[(Tone, &'static str)],
+    offer: Option<&'static str>,
+) -> (Option<Rect>, bool) {
     use craft::ui::notices::{Notice, NoticeAction, NoticeLayout};
     /// The height of a note of one line, in points, and of one with a button.
     const NOTE: f32 = 48.0;
@@ -2116,6 +2249,7 @@ mod tests {
             look0: look_of(&block),
             family_chosen: false,
             ran_over: Vec::new(),
+            crowded: Crowded::default(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,
@@ -2387,6 +2521,7 @@ mod tests {
             size: 12.0,
             family_chosen: false,
             ran_over: Vec::new(),
+            crowded: Crowded::default(),
             size_chosen: false,
             color_chosen: false,
             size_step: None,

@@ -316,6 +316,12 @@ font	Size	字号
 	the optimization was cancelled	优化已取消
 	regex is empty	正则表达式是空的
 	invalid or too complex regex: {a}	正则表达式无效或太复杂：{a}
+	{a}: {b}	{a}：{b}
+	the Mac could not read this HEIC picture ({a})	这台 Mac 读不出这张 HEIC 照片（{a}）
+	it is damaged or of an unknown kind	文件损坏，或者格式不认识
+	HEIC pictures can only be read on a Mac; save it as a JPEG or PNG first	HEIC 照片只能在 Mac 上读取，请先另存为 JPEG 或 PNG
+	the HEIC picture is too large	HEIC 照片太大
+	use a PNG, JPEG, HEIC, WebP, TIFF, BMP, GIF or JPEG 2000 picture, or a PDF	请用 PNG、JPEG、HEIC、WebP、TIFF、BMP、GIF 或 JPEG 2000 图片，或者 PDF
 	invalid page size	页面大小无效
 	no images	没有图片
 	too many pages	页数太多
@@ -726,6 +732,7 @@ comment sort	Color	颜色
 	scanned text	扫描件里的文字，没有改
 	Chinese	中文
 	This text runs over the text below or beside it.	这段文字压到了下方或旁边的文字。
+	Part of this text is past the edge of the page.	这段文字有一部分伸出了页面。
 	This text runs over what is drawn below or beside it.	这段文字压到了下方或旁边的图形或表格。
 	the source font cannot show the replacement text	原文的字体显示不了新打的字
 	there isn't enough room at the end of the page for what is below	页面底部放不下下面的内容
