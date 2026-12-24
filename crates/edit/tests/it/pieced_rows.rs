@@ -15,6 +15,7 @@ const ROWS: [(f64, &[&str]); 3] = [
     (0.0, &["明。"]),
 ];
 const SIZE: f64 = 16.0;
+const TITLE: &str = "数据汇总后公布";
 
 /// A page of the rows, whose letters are all as wide as they are high.
 fn page() -> Vec<u8> {
@@ -22,7 +23,9 @@ fn page() -> Vec<u8> {
     letters.sort_unstable();
     letters.dedup();
     let code = |c: char| letters.iter().position(|own| *own == c).unwrap() + 1;
-    let mut content = String::new();
+    // A title in the middle of the page, whose left side is by chance about where a piece of the second row starts.
+    let title: String = TITLE.chars().map(|c| format!("{:04X}", code(c))).collect();
+    let mut content = format!("BT 24 0 0 24 {} 600 Tm /F1 1 Tf <{title}> Tj ET\n", 306.0 - 12.0 * TITLE.chars().count() as f64);
     for (n, (apart, pieces)) in ROWS.iter().enumerate() {
         let (mut x, y) = (72.0, 530.0 - 22.0 * n as f64);
         for piece in *pieces {
@@ -60,13 +63,13 @@ fn text() -> String {
 fn a_justified_row_in_many_pieces_is_one() {
     let doc = Document::open(Arc::new(page())).unwrap();
     let blocks = text_blocks(&doc, 0).unwrap();
-    assert_eq!(blocks.iter().map(|b| b.editor_text.as_str()).collect::<Vec<_>>(), [text()]);
+    assert_eq!(blocks.iter().map(|b| b.editor_text.as_str()).collect::<Vec<_>>(), [TITLE, &text()]);
     // Letters in the middle of it are changed where they are, and those of the other pieces stay.
     let was = text_lines(&doc, 0).unwrap();
     let mut changed = doc.clone();
-    let draft = blocks[0].editor_text.replace("统计范围", "范围统计");
-    rewrite_block(&mut changed, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
-    assert_eq!(text_blocks(&changed, 0).unwrap()[0].editor_text, draft);
+    let draft = blocks[1].editor_text.replace("统计范围", "范围统计");
+    rewrite_block(&mut changed, 0, 1, Some(&draft), &BlockStyle::default()).unwrap();
+    assert_eq!(text_blocks(&changed, 0).unwrap()[1].editor_text, draft);
     let now = text_lines(&changed, 0).unwrap();
     assert_eq!(
         now.iter().map(|l| l.rect.map(|v| (v * 10.0).round())).collect::<Vec<_>>(),
@@ -78,10 +81,10 @@ fn a_justified_row_in_many_pieces_is_one() {
 #[test]
 fn larger_letters_share_the_row_out_anew() {
     let mut doc = Document::open(Arc::new(page())).unwrap();
-    let own = text_blocks(&doc, 0).unwrap().remove(0);
+    let own = text_blocks(&doc, 0).unwrap().remove(1);
     let ranges = vec![RangeStyle { range: 0..own.editor_text.len(), size: Some(24.0), ..Default::default() }];
-    rewrite_block(&mut doc, 0, 0, Some(&own.editor_text), &BlockStyle { ranges, ..Default::default() }).unwrap();
-    let blocks = text_blocks(&doc, 0).unwrap();
+    rewrite_block(&mut doc, 0, 1, Some(&own.editor_text), &BlockStyle { ranges, ..Default::default() }).unwrap();
+    let blocks = text_blocks(&doc, 0).unwrap().split_off(1);
     let letters = |text: &str| text.chars().filter(|c| !c.is_whitespace()).collect::<String>();
     assert_eq!(blocks.iter().map(|b| letters(&b.editor_text)).collect::<Vec<_>>(), [letters(&own.editor_text)]);
     let lines = text_lines(&doc, 0).unwrap();
@@ -92,4 +95,17 @@ fn larger_letters_share_the_row_out_anew() {
         }
     }
     assert!(blocks[0].rows.len() > 3 && blocks[0].rect[2] <= own.rect[2] + 1.0);
+}
+
+/// A title in the middle of the page grows to both sides. It was held at its left side where a piece of a row further down
+/// starts there, and its last letter went to a row of its own, over the heading below.
+#[test]
+fn a_centred_title_is_not_held_by_a_piece_of_a_row() {
+    let mut doc = Document::open(Arc::new(page())).unwrap();
+    let was = text_lines(&doc, 0).unwrap()[0].rect;
+    rewrite_block(&mut doc, 0, 0, Some("数据汇总后年度公布"), &BlockStyle::default()).unwrap();
+    assert_eq!(text_blocks(&doc, 0).unwrap()[0].editor_text, "数据汇总后年度公布");
+    let title: Vec<[f64; 4]> = text_lines(&doc, 0).unwrap().iter().filter(|line| line.size > 20.0).map(|line| line.rect).collect();
+    let (from, to) = title.iter().fold((f64::MAX, f64::MIN), |(from, to), r| (from.min(r[0]), to.max(r[2])));
+    assert!((from - (was[0] - 24.0)).abs() < 1.0 && (to - (was[2] + 24.0)).abs() < 1.0, "{was:?} became {title:?}");
 }

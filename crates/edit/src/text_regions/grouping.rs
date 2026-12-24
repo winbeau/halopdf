@@ -262,7 +262,7 @@ fn starts_list_item(row: &[usize], lines: &[TextLine]) -> bool {
 
 /// Whether `line` goes on in the middle of a row of Chinese or Japanese that `prev` begins. macOS writes a justified row in many
 /// text objects, each where the one before it ends; that writing has no spaces to tell that the row goes on.
-fn run_on(prev: &TextLine, line: &TextLine) -> bool {
+pub(super) fn run_on(prev: &TextLine, line: &TextLine) -> bool {
     let (Some(before), Some(after)) = (prev.text.chars().next_back(), line.text.chars().next()) else { return false };
     let level = (prev.frame_origin().1 - line.frame_origin().1).abs() < line.size * 0.01;
     let unspaced = crate::linebreak::ideographic(before) || crate::linebreak::ideographic(after);
