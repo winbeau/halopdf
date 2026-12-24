@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use super::interp::{Carry, interpret};
 use super::lines::{content_streams, joined, page_dict, rewritten_contents, show_side_effects, splice, text_lines, word_lines};
-use super::regions::group_blocks;
+use super::regions::{self, Anchor, group_blocks};
 use super::scan_patches::{self, Patch};
 use super::{Document, EditError, Object, Op, TextLine, coincident_ops, reopen_text_object};
 use crate::Dict;
@@ -20,6 +20,13 @@ pub struct OcrWord {
     pub direction: [f64; 2],
     /// The paragraph's text has no space between the word before it in its row and this one.
     pub joined: bool,
+}
+
+/// How the row of paragraph `block` of `page` is held when its text gets longer or shorter, if the rows near it tell.
+pub fn scanned_anchor(doc: &Document, page: usize, block: usize) -> Result<Option<Anchor>, EditError> {
+    let lines = text_lines(doc, page)?;
+    let blocks = group_blocks(&lines);
+    Ok(blocks.get(block).filter(|b| b.invisible).and_then(|block| regions::scanned_anchor(&lines, block)))
 }
 
 /// The words of paragraph `block` of `page`, by row. `None` when the paragraph isn't invisible

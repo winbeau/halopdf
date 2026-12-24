@@ -47,8 +47,9 @@ struct Press {
     foreign: f64,
     /// The same for the first line, when it is in another face.
     above: Option<f64>,
-    /// How much further down the second line is, away from the first (pixels).
+    /// How much further down the second line is, away from the first, and how much further right it starts (pixels).
     gap: f64,
+    indent: f64,
     /// How much narrower than the face's the spaces are, and how far inside a word's ends OCR's box of
     /// it ends (ems).
     tight: f64,
@@ -67,6 +68,7 @@ const PLAIN: Press = Press {
     foreign: 0.0,
     above: None,
     gap: 0.0,
+    indent: 0.0,
     tight: 0.0,
     trim: 0.0,
 };
@@ -89,9 +91,9 @@ fn printed_by(press: Press, lines: [&str; 2]) -> (Vec<u8>, Vec<PlacedWord>) {
     if let Some(x) = press.beside {
         (20..SIZE.1 - 20).for_each(|y| px[y * SIZE.0 + x..y * SIZE.0 + x + 2].fill(INK));
     }
-    let places = [(BASES[0], press.above.unwrap_or(press.foreign)), (BASES[1] + press.gap, press.foreign)];
-    for (line, (base, foreign)) in lines.iter().zip(places).skip(usize::from(press.ruled)) {
-        let mut pen = 40.0;
+    let places = [(BASES[0], press.above.unwrap_or(press.foreign), 0.0), (BASES[1] + press.gap, press.foreign, press.indent)];
+    for (line, (base, foreign, indent)) in lines.iter().zip(places).skip(usize::from(press.ruled)) {
+        let mut pen = 40.0 + indent;
         for word in line.split(' ') {
             let start = pen;
             for c in word.chars() {
@@ -620,7 +622,38 @@ fn the_comma_of_a_number_is_its_own_and_the_rule_beside_it_is_not() {
         assert!(off < 0.2, "{to}: {off} off");
         // The rule, as it was scanned.
         let rule = press.beside.unwrap();
-        let far = (0..SIZE.1).flat_map(|y| (rule..rule + 2).map(move |x| (y * SIZE.0 + x) * 4)).filter(|i| after[*i].abs_diff(before[*i]) > 1).count();
+        let far =
+            (0..SIZE.1).flat_map(|y| (rule..rule + 2).map(move |x| (y * SIZE.0 + x) * 4)).filter(|i| after[*i].abs_diff(before[*i]) > 1).count();
         assert_eq!(far, 0, "{to}: the rule is as it was");
     }
+}
+
+/// The numbers of a column end at one place: one that gets longer or shorter still does, and the digits it keeps at its end
+/// stay the scan's own, where they were. A name still starts where it did.
+#[test]
+fn a_scanned_number_still_ends_where_its_column_does() {
+    let wide = |text: &str| text.chars().map(|c| glyph(c).width).sum::<f64>() * EM;
+    let press = Press { gap: 30.0, ..PLAIN };
+    // Numbers of one width end at one place as much as they start at one: the first is longer.
+    let rows = ["14,999.00", "1,280.00"];
+    let column = |second: &str| Press { indent: wide(rows[0]) - wide(second), ..press };
+    // In the last one a single digit changes, and that by less than a pixel in width: that the letters before it move by whole
+    // pixels weighs more there.
+    for (from, to, most) in [("1,280.00", "12,800.00", 0.25), ("1,280.00", "280.00", 0.25), ("1,280.00", "1,980.00", 0.4)] {
+        let (mut s, id, before) = scan_by(column(rows[1]), rows);
+        retype(&mut s, id, from, to);
+        let (after, wanted) = (shown(&s, id), printed_by(column(to), [rows[0], to]).0);
+        let off = apart(&after, &wanted, 0..SIZE.1) / apart(&before, &wanted, 0..SIZE.1);
+        assert!(off < most, "{to}: {off} off");
+        // What both end in.
+        let cents = (40.0 + wide(rows[0]) - wide(".00") + 1.0) as usize;
+        let far = (0..SIZE.1).flat_map(|y| (cents..SIZE.0).map(move |x| (y * SIZE.0 + x) * 4)).filter(|i| after[*i].abs_diff(before[*i]) > 1).count();
+        assert_eq!(far, 0, "{to}: the cents are as they were");
+    }
+    let names = ["Filing cabinet", "Printer"];
+    let (mut s, id, before) = scan_by(press, names);
+    retype(&mut s, id, "Printer", "Printer paper");
+    let wanted = printed_by(press, [names[0], "Printer paper"]).0;
+    let off = apart(&shown(&s, id), &wanted, 0..SIZE.1) / apart(&before, &wanted, 0..SIZE.1);
+    assert!(off < 0.2, "{off} off");
 }

@@ -829,7 +829,9 @@ impl Setting {
         Setting {
             tracking: middle(pairs().filter(|(apart, _)| !apart).map(|(_, d)| d).collect()).unwrap_or(0.0),
             // What is between two entries of a table isn't one.
-            gap: middle(inked.windows(2).filter(|p| p[0].cell == p[1].cell && p[1].chars.start > p[0].chars.end).map(|p| p[1].from - p[0].to).collect()),
+            gap: middle(
+                inked.windows(2).filter(|p| p[0].cell == p[1].cell && p[1].chars.start > p[0].chars.end).map(|p| p[1].from - p[0].to).collect(),
+            ),
         }
     }
 }

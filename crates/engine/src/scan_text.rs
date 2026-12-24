@@ -9,6 +9,7 @@
 use std::ops::Range;
 use std::sync::Arc;
 
+use halopdf_edit::text::Anchor;
 use halopdf_ocr::PlacedWord;
 use halopdf_render::{PageInfo, PageRenderer, RenderConfig, RenderRequest, RenderedPage, Tile};
 
@@ -203,6 +204,8 @@ pub struct ScanText {
     /// Which pixels the phrase's ink covered.
     own: Vec<bool>,
     rows: Vec<Row>,
+    /// What stays where it is when the one row of the phrase gets longer or shorter.
+    held: Anchor,
 }
 
 /// A page scanned askew.
@@ -568,7 +571,9 @@ impl ScanText {
             })
             .collect::<Vec<BoxedRow>>();
         let level = Self::of_picture(info.clone(), scale, corner, None, picture, &boxed);
-        level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed))
+        let read = level.unwrap_or_else(|askew| Self::of_askew(info, scale, corner, askew, &boxed))?;
+        let held = halopdf_edit::text::scanned_anchor(cos, page, block).ok().flatten().unwrap_or(Anchor::Left);
+        Some(ScanText { held, ..read })
     }
 
     /// The phrase on a page scanned askew, read with the page made level.
@@ -603,7 +608,7 @@ impl ScanText {
         if let Some((_, slope)) = slopes.into_iter().filter(|(_, slope)| slope.abs() > MAX_SLOPE).max_by(|a, b| f64::total_cmp(&a.0, &b.0)) {
             return if turn.is_some() { Ok(None) } else { Err((slope, page)) };
         }
-        Ok(read.map(|(rows, own, clean)| ScanText { info, scale, corner, turn, page, clean, own, rows }))
+        Ok(read.map(|(rows, own, clean)| ScanText { info, scale, corner, turn, page, clean, own, rows, held: Anchor::Left }))
     }
 
     /// The rows of a phrase, which pixels their ink covers, and the page without it. `slopes`: how wide each
@@ -660,8 +665,9 @@ impl ScanText {
             chars: Vec::new(),
             rows: Vec::new(),
         };
+        let lead = if rows.len() == 1 { self.lead(draft) } else { 0.0 };
         for (index, range) in rows.iter().enumerate() {
-            self.set_row(index, draft, range.clone(), &mut out, &mut |x, y, amount| {
+            let line = self.set_row(index, draft, range.clone(), lead, &mut |x, y, amount| {
                 let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else { return };
                 if x < self.clean.w
                     && let Some(slot) = taken.get_mut(y * self.clean.w + x)
@@ -674,6 +680,7 @@ impl ScanText {
                     }
                 }
             })?;
+            self.report(self.row(index)?.0, draft.get(range.clone())?, &line, &mut out);
         }
         (out.patch, out.rect) = self.patch(&taken, &changed)?;
         Some(out)
@@ -742,13 +749,42 @@ impl ScanText {
         Some((last, last.base + pitch * (index + 1 - self.rows.len()) as f64, &[]))
     }
 
-    fn set_row(&self, index: usize, draft: &str, range: Range<usize>, out: &mut SetText, put: &mut dyn FnMut(i64, i64, [f32; 3])) -> Option<()> {
+    /// How much further left than it did the only row starts when it says `draft`, so that a number still ends, and a heading
+    /// has its middle, where it did.
+    fn lead(&self, draft: &str) -> f64 {
+        let [row] = self.rows.as_slice() else { return 0.0 };
+        let Some(end) = row.chars.last().map(|last| last.pen[0] + self.advance(row, last.c)) else { return 0.0 };
+        // How much further it ends than it did, when it starts `lead` further left.
+        let over = |lead: f64| {
+            let line = self.set_row(0, draft, 0..draft.len(), lead, &mut |_, _, _| ())?;
+            Some(line.chars.last().map_or(line.first, |c| c[1]) - end)
+        };
+        match self.held {
+            Anchor::Left => 0.0,
+            Anchor::Middle => 0.5 * over(0.0).unwrap_or(0.0),
+            Anchor::Right => {
+                let mut lead = 0.0;
+                // Kept letters move by whole pixels: once more puts those at the end where they were.
+                for _ in 0..3 {
+                    match over(lead) {
+                        Some(more) if more.abs() > 0.01 => lead += more,
+                        _ => break,
+                    }
+                }
+                lead
+            }
+        }
+    }
+
+    /// Row `index` with the part `range` of `draft` for its text, `lead` further left than it starts: where its characters
+    /// are. `put` gets its ink.
+    fn set_row(&self, index: usize, draft: &str, range: Range<usize>, lead: f64, put: &mut dyn FnMut(i64, i64, [f32; 3])) -> Option<Placed> {
         let (row, base, old) = self.row(index)?;
         let text = draft.get(range.clone())?;
         let new: Vec<char> = text.chars().collect();
         let was: Vec<char> = old.iter().map(|o| o.c).collect();
         let stays = kept(&was, &new);
-        let first = old.first().or_else(|| self.rows.last().and_then(|r| r.chars.first())).map_or(0.0, |o| o.pen[0]);
+        let first = old.first().or_else(|| self.rows.last().and_then(|r| r.chars.first())).map_or(0.0, |o| o.pen[0]) - lead;
         let mut pen = first;
         // How far the letters kept last were moved, when the next old one goes on from them.
         let mut run: Option<(usize, i64)> = None;
@@ -786,8 +822,7 @@ impl ScanText {
             line.chars.push([pen, pen + wide]);
             pen += wide;
         }
-        self.report(row, text, &line, out);
-        Some(())
+        Some(line)
     }
 
     /// How far `c` moves the pen in `row`.

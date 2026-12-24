@@ -10,7 +10,7 @@ pub(super) const APART: f64 = 0.9;
 
 /// The point of a row that stays where it is when the row gets longer or shorter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Anchor {
+pub enum Anchor {
     Left,
     Middle,
     Right,
@@ -38,12 +38,27 @@ impl Rules {
 /// How the row in `ink`, of letters of `size`, is held: as the rows near it that end, start or have their middle where it does,
 /// though they are longer or shorter. In a cell those are the ones between the same two `rules`.
 pub(super) fn anchor(ink: [f64; 4], size: f64, rules: &Rules, others: &[[f64; 4]]) -> Option<Anchor> {
+    held(ink, size, (0.06 * size).max(0.35), rules, others)
+}
+
+/// How the one row of paragraph `block` of a scanned page is held, by the recognized rows near it: where these end is only
+/// known as exactly as they were read. `None` when nothing says so.
+pub fn scanned_anchor(lines: &[TextLine], block: &super::TextBlock) -> Option<Anchor> {
+    let [row] = block.rows.as_slice() else { return None };
+    let own = |i: usize| row.contains(&i);
+    let ink = ink_boxes(lines, &|i| !own(i)).into_iter().reduce(super::union)?;
+    let size = ink[3] - ink[1];
+    held(ink, size, 0.15 * size, &Rules(Vec::new()), &ink_boxes(lines, &own))
+}
+
+/// [`anchor`], where rows that start or end within `same` of one another do so at one place.
+fn held(ink: [f64; 4], size: f64, same: f64, rules: &Rules, others: &[[f64; 4]]) -> Option<Anchor> {
     /// How many rows up and down still are of the same column.
     const NEAR: f64 = 12.0;
     /// A row this long isn't an entry of a column.
     const LONG: f64 = 12.0;
     let cell = rules.around(ink);
-    let (same, apart) = ((0.06 * size).max(0.35), 0.3 * size);
+    let apart = 0.3 * size;
     let (wide, high) = (|r: &[f64; 4]| r[2] - r[0], |r: &[f64; 4]| r[3] - r[1]);
     let level = |r: &[f64; 4]| r[1] < ink[3] - 0.3 * size && r[3] > ink[1] + 0.3 * size;
     let near = |r: &&[f64; 4]| (r[1] - ink[1]).abs() < NEAR * size && !level(r);

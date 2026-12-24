@@ -138,7 +138,8 @@ fn entries_of_one_row_keep_their_columns() {
         };
         let printed = Document::open(Arc::new(page(&wanted))).unwrap();
         assert_eq!(places(&doc), places(&printed), "{old} to {new}: as in a table made with it");
-        let far = pixels(write_full(&doc, &SaveOptions::default()).unwrap()).iter().zip(pixels(page(&wanted))).filter(|(a, b)| a.abs_diff(*b) > 60).count();
+        let far =
+            pixels(write_full(&doc, &SaveOptions::default()).unwrap()).iter().zip(pixels(page(&wanted))).filter(|(a, b)| a.abs_diff(*b) > 60).count();
         assert_eq!(far, 0, "{old} to {new}: as in a table made with it");
     }
 }

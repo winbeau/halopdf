@@ -85,6 +85,7 @@ pub(crate) use lines::{
 };
 pub use lines::{MAX_FORM_DEPTH, MAX_FORM_VISITS, glyph_text_lines, glyph_text_lines_with_blank_clips, text_lines};
 use lines::{page_dict, word_lines};
+pub use regions::Anchor;
 pub use restyle::{
     FontSource, FormatNote, LetterFonts, ParagraphForm, ParagraphPaint, Place, Reformatted, TextPaint, added_paint, clear_format, clears, paint_text,
     painted_added, paints, paragraph_form, text_paint,
@@ -97,7 +98,7 @@ pub(crate) use rewrite::{laid_out, replace_line_with_limit, rewrite_block_with_l
 pub(crate) use rewrite::{paragraph_marks, paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
 use room::make_room;
 pub(crate) use scanned::PATCH_TAG;
-pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block};
+pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block, scanned_anchor};
 
 /// One line of existing text.
 #[derive(Clone, Debug, PartialEq)]
