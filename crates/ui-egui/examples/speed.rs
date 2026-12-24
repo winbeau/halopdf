@@ -61,7 +61,7 @@ fn wheel(h: &mut App, frame: usize) {
     h.event(egui::Event::PointerMoved(egui::pos2(SIZE.x / 2.0, SIZE.y * 0.6)));
     h.event(egui::Event::MouseWheel {
         unit: egui::MouseWheelUnit::Line,
-        delta: egui::vec2(0.0, if frame / 60 % 2 == 0 { -3.0 } else { 3.0 }),
+        delta: egui::vec2(0.0, if (frame / 60).is_multiple_of(2) { -3.0 } else { 3.0 }),
         phase: egui::TouchPhase::Move,
         modifiers: egui::Modifiers::NONE,
         source: egui::MouseWheelSource::Unknown,
@@ -114,7 +114,7 @@ fn measure(path: &Path) -> Result<(), String> {
     frames(&mut h, "nothing happens", 120, |_, _| ());
     frames(&mut h, "scrolling", 360, wheel);
     frames(&mut h, "next page", 60.min(pages), |h, _| _ = command(h, "view.next_page"));
-    frames(&mut h, "zooming in and out", 40, |h, frame| _ = command(h, if frame / 5 % 2 == 0 { "view.zoom.in" } else { "view.zoom.out" }));
+    frames(&mut h, "zooming in and out", 40, |h, frame| _ = command(h, if (frame / 5).is_multiple_of(2) { "view.zoom.in" } else { "view.zoom.out" }));
     once("to the last page", || command(&mut h, "view.last_page"))?;
     once("to the first page", || command(&mut h, "view.first_page"))?;
     // A file that may not be changed is only looked at.
