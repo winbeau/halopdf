@@ -24,12 +24,16 @@ pub use halopdf_interpret;
 pub use halopdf_interpret::halopdf_syntax;
 pub use vello_cpu;
 
+use vello_cpu::Pixmap;
 use vello_cpu::color::AlphaColor;
 use vello_cpu::color::Srgb;
 use vello_cpu::color::palette::css::TRANSPARENT;
 use vello_cpu::color::palette::css::WHITE;
-use vello_cpu::{Level, Pixmap, RenderMode};
 
+mod canvas;
+/// Exported for the tests of its budget.
+#[doc(hidden)]
+pub use canvas::Canvas;
 mod renderer;
 /// PdfCraft patch (27): exported for its regression test.
 #[doc(hidden)]
@@ -197,9 +201,7 @@ pub fn render_into<'a>(
         interpreter_settings.clone(),
     );
 
-    let vc_settings = vello_cpu::RenderSettings { level: Level::new(), num_threads: 0, render_mode: RenderMode::OptimizeSpeed };
-
-    let mut device = Renderer::new(pix_width, pix_height, vc_settings, cache, render_settings.color_replacement, interpreter_settings.preview);
+    let mut device = Renderer::new(pix_width, pix_height, cache, render_settings.color_replacement, interpreter_settings.preview);
 
     if let Some(max) = render_settings.max_coverage {
         device.ctx.set_max_coverage(max);
@@ -245,8 +247,7 @@ pub fn render_into<'a>(
         device.pop_transparency_group();
     }
 
-    let mut resources = vello_cpu::Resources::default();
-    device.ctx.render_to_buffer(&mut resources, buffer, pix_width, pix_height, vc_settings.render_mode);
+    device.ctx.render_to_buffer(buffer);
 }
 
 // Just a convenience method for testing.
@@ -280,10 +281,6 @@ pub fn render_pdf(
         .collect();
 
     Some(rendered)
-}
-
-pub(crate) fn derive_settings(settings: &vello_cpu::RenderSettings) -> vello_cpu::RenderSettings {
-    vello_cpu::RenderSettings { num_threads: 0, ..*settings }
 }
 
 // PdfCraft patch: unit tests for the reading-colours mapping.
