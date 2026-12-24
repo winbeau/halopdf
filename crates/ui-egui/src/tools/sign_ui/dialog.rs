@@ -8,7 +8,7 @@ use craft::host::PickRequest;
 use craft::review::SavedSignature;
 use craft::theme::variant::Tone;
 use craft::ui::buttons::Button;
-use craft::ui::choice::{Checkbox, Radio, RadioGroup};
+use craft::ui::choice::{Radio, RadioGroup};
 use craft::ui::contract::{
     Bind, CollectionEvent, Gap, Props as _, SelectMode, Show, ShowCollection as _, ShowContainer as _, Sizing,
 };
@@ -28,7 +28,7 @@ use super::{
     Appearance, AppearanceLabels, DigitalIdEntry, HaloPdfApp, KEY_ALGORITHMS, NewIdDraft, SignDraft, SignGraphic, SignStep, StatusCaptions, sign,
 };
 use crate::FilePurpose;
-use crate::dialogs::cards::{card, cards, fault, headed, listed, note};
+use crate::dialogs::cards::{card, cards, check_beside, fault, headed, listed, note};
 
 /// A line of explanatory text.
 fn caption(text: impl Into<String>) -> impl Show {
@@ -697,7 +697,7 @@ fn appearance_rows(ui: &mut egui::Ui, d: &mut SignDraft, saved: Option<&SavedSig
     };
     let a = &mut d.appearance;
     Field::new(tl!("Show")).show(ui, |ui, _| {
-        Grid::new(&SHOWN).show(ui, |ui, _| {
+        Grid::new(&SHOWN).show(ui, |ui, cx| {
             for (label, value) in [
                 (tl!("Name"), &mut a.name),
                 (tl!("Date"), &mut a.date),
@@ -706,7 +706,7 @@ fn appearance_rows(ui: &mut egui::Ui, d: &mut SignDraft, saved: Option<&SavedSig
                 (tl!("Location"), &mut a.location),
                 (tl!("Distinguished name"), &mut a.distinguished_name),
             ] {
-                Checkbox::new(Bind::bound(value)).label(label).show(ui);
+                check_beside(ui, cx, label, value);
             }
         });
     });

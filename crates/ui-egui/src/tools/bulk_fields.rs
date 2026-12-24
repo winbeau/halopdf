@@ -424,7 +424,7 @@ const PROPERTY: [ColumnWidth; 2] = [ColumnWidth::Content; 2];
 
 /// The properties of a tab, in two columns.
 fn properties(ui: &mut Ui, mut add: impl FnMut(&mut Ui)) {
-    Grid::new(&PROPERTY).show(ui, |ui, _| add(ui));
+    Grid::new(&PROPERTY).gap(Gap::Item).show(ui, |ui, _| add(ui));
 }
 
 /// One of the [`properties`]: the check box that is `apply`, and the control, which binds the value as a `Mixed` and takes
@@ -444,7 +444,10 @@ fn row<T: Value>(ui: &mut Ui, label: &str, c: &mut Change<T>, unknown: bool, mut
 
 /// The two cells of a property: the check box that applies it, and what `add` shows, off until the box is checked.
 fn gated(ui: &mut Ui, label: &str, apply: &mut bool, mut add: impl FnMut(&mut Ui, bool)) {
-    Checkbox::new(Bind::bound(&mut *apply)).label(tl!(label).trim_end_matches([':', '：']).to_owned()).show(ui);
+    // In a row of its own, so that the column is as wide as the longest name.
+    Row::new().id_salt(("apply", label)).show(ui, |ui, _| {
+        Checkbox::new(Bind::bound(&mut *apply)).label(tl!(label).trim_end_matches([':', '：']).to_owned()).show(ui);
+    });
     let on = *apply;
     Row::new().id_salt(label).enabled(on).show(ui, |ui, _| add(ui, on));
 }
@@ -532,7 +535,8 @@ fn body(ui: &mut Ui, d: &mut Draft, recent: &RecentColours, request: &mut Option
     let named = [(Tab::General, tl!("General")), (Tab::Appearance, tl!("Appearance")), (Tab::Options, tl!("Options"))];
     cards(ui, tl!("Shared Field Properties"), |ui| {
         let count = crate::i18n::fmt(tl!("{n} fields selected"), &[("n", &d.names.len().to_string())]);
-        note(ui, format!("{count}{}", tl!("Only checked properties will change. Mixed means the selected fields have different values.")));
+        Text::new(count).show(ui);
+        note(ui, tl!("Only checked properties will change. Mixed means the selected fields have different values."));
         let mut shown = d.tab;
         tabs(ui, tl!("Shared Field Properties"), &mut shown, &named[..if options { 3 } else { 2 }], |ui, tab| match tab {
             Tab::General => general(ui, d),

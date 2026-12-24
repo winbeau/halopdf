@@ -5,8 +5,10 @@ use std::hash::Hash;
 
 use craft::behavior::Value;
 use craft::theme::variant::Tone;
-use craft::ui::choice::{Radio, RadioGroup, Segmented};
-use craft::ui::contract::{Bind, Entry, Gap, Pad, Pages, Politeness, Props as _, RowAlign, Show as _, ShowContainer as _};
+use craft::ui::choice::{Checkbox, Radio, RadioGroup, Segmented};
+use craft::ui::contract::{
+    Bind, BodyCx, Entry, FieldLayout, Gap, Pad, Pages, Politeness, Props as _, RowAlign, Show as _, ShowContainer as _, SideLabel,
+};
 use craft::ui::dialog::dialog_card;
 use craft::ui::display::{Shade, Text};
 use craft::ui::form::{Field, FieldGroup};
@@ -30,7 +32,7 @@ pub(crate) fn card(ui: &mut Ui, name: &str, mut rows: impl FnMut(&mut Ui)) {
 /// A card under the heading `title`.
 pub(crate) fn headed(ui: &mut Ui, title: &str, mut rows: impl FnMut(&mut Ui)) {
     dialog_card(ui, |ui, _| {
-        Section::new(title.to_owned()).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| {
+        Section::fixed(title.to_owned()).quiet_header().header_gap(Gap::Stack).show(ui, |ui, _| {
             FieldGroup::new(title.to_owned()).joined().show(ui, |ui, _| rows(ui));
         });
     });
@@ -62,6 +64,24 @@ pub(crate) fn listed(ui: &mut Ui, empty: Option<&str>, mut list: impl FnMut(&mut
 /// A small muted line under what it is about.
 pub(crate) fn note(ui: &mut Ui, text: impl Into<Label>) {
     Text::new(text).role(TypeRole::Caption).shade(Shade::Muted).show(ui);
+}
+
+/// A small muted line in the column of the controls, about the control above it.
+pub(crate) fn hint(ui: &mut Ui, text: impl Into<Label>) {
+    let text = text.into();
+    under(ui, "hint", |ui| note(ui, text.clone()));
+}
+
+/// What stands in the column of the controls without a caption: the buttons of the control above, or a line about it.
+pub(crate) fn under(ui: &mut Ui, salt: impl Hash + std::fmt::Debug, mut add: impl FnMut(&mut Ui)) {
+    Field::new(Label::Empty).id_salt(salt).show(ui, |ui, _| add(ui));
+}
+
+/// A check box named `name` among the controls of a captioned field, which itself names only a control that stands alone in
+/// it. Whether the user changed it.
+pub(crate) fn check_beside(ui: &mut Ui, cx: &mut BodyCx<'_>, name: &str, value: &mut bool) -> bool {
+    let after = SideLabel::new().layout(FieldLayout::After);
+    cx.labelled(ui, name, Label::from(name.to_owned()), after, Checkbox::new(Bind::bound(value))).events.committed().is_some()
 }
 
 /// What the app says to an OK it refused, or another fault, read out as it appears.

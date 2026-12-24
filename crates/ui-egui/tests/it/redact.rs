@@ -89,7 +89,7 @@ fn marking_applying_and_clearing() {
     h.execute("redact.pages");
     h.run_steps(2);
     h.get_by_role_and_label(egui::accesskit::Role::Dialog, "Mark Page Range");
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 2);
     // Clear all, then undo it.
@@ -276,7 +276,7 @@ fn saving_after_applying_redactions_asks_where() {
     let mut h = harness_on_file(path, files.clone());
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 1);
     assert!(h.execute("redact.apply"));
@@ -314,7 +314,7 @@ fn undoing_saved_redactions_does_not_save_over_the_redacted_copy() {
     let mut h = harness_on_file(path, files.clone());
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -367,7 +367,7 @@ fn redoing_a_new_apply_after_undoing_saved_redactions_still_asks_where() {
     let mut h = harness_on_file(path, files.clone());
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -417,7 +417,7 @@ fn undoing_delivered_redactions_asks_where() {
     let mut h = harness_on_file(path, files.clone());
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -438,7 +438,7 @@ fn undoing_delivered_redactions_asks_where() {
     h.state_mut().views[0].redactions_applied = 0;
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -474,7 +474,7 @@ fn delivered_redactions_save_in_place() {
     let page_count = opened.info.pages.len();
     assert!(h.execute("redact.pages"));
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -510,7 +510,7 @@ fn undoing_saved_redactions_while_the_save_dialog_is_open_asks_again() {
     let apply = |h: &mut Harness<'static, HaloPdfApp>| {
         h.execute("redact.pages");
         h.run_steps(2);
-        h.get_by_label("OK").click();
+        h.get_by_label("Mark").click();
         h.run_steps(3);
         assert!(h.execute("redact.apply"));
         h.run_steps(2);
@@ -560,7 +560,7 @@ fn undoing_apply_redactions_while_the_save_dialog_is_open_asks_again() {
     let mut h = harness_on_file(path, files.clone());
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -605,7 +605,7 @@ fn undoing_apply_redactions_saves_in_place_again() {
     for _ in 0..2 {
         h.execute("redact.pages");
         h.run_steps(2);
-        h.get_by_label("OK").click();
+        h.get_by_label("Mark").click();
         h.run_steps(3);
         assert!(h.execute("redact.apply"));
         h.run_steps(2);
@@ -656,7 +656,7 @@ fn reverting_after_apply_redactions_saves_in_place_again() {
     crate::support::settle(&mut h);
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert!(h.execute("redact.apply"));
     h.run_steps(2);
@@ -697,7 +697,7 @@ fn redaction_codes_become_the_overlay_text() {
     h.run_steps(2);
     h.get_by_label("(b)(6)").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(2);
     let prefs = &h.state().redact_prefs;
     assert_eq!(prefs.overlay_text(), "(b)(6), (b)(7)(C)", "codes in the set's order");
@@ -737,7 +737,7 @@ fn redaction_properties_survive_a_restart() {
     assert!(h.execute("redact.properties"));
     h.run_steps(6);
     h.get_by_label("Make properties default");
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(2);
     let saved = h.state().settings_snapshot();
     let mut fresh = crate::support::apps::new_app();
@@ -790,7 +790,7 @@ fn redaction_properties_for_this_run_only_and_cancel() {
     h.run_steps(3);
     assert!(!h.state().redact_props.as_ref().unwrap().remember);
     h.state_mut().redact_props.as_mut().unwrap().outline = [0.0, 0.0, 1.0];
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(2);
     assert_eq!(h.state().redact_prefs.outline, [0.0, 0.0, 1.0], "used for this run");
     assert_eq!(h.state().redact_defaults.outline, [0.89, 0.13, 0.13], "not made the default");
@@ -939,7 +939,7 @@ fn applying_says_where_the_removed_text_is_still_held() {
     // Redact pages ▸ current page, then Redact all ▸ Apply.
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 1);
     h.get_by_label("Redact all").click();
@@ -995,7 +995,7 @@ fn applying_says_the_pdfa_identification_was_written_back() {
     h.run_steps(2);
     h.execute("redact.pages");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Mark").click();
     h.run_steps(3);
     assert_eq!(marks(&h), 1);
     h.get_by_label("Redact all").click();

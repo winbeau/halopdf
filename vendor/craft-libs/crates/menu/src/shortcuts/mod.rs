@@ -513,9 +513,9 @@ impl<'a> ShortcutsDialog<'a> {
 }
 
 /// The width a read-only shortcuts dialog opens at, in points.
-const READ_ONLY_WIDTH: f32 = 560.0;
+const READ_ONLY_WIDTH: f32 = 660.0;
 /// The height a read-only shortcuts dialog opens at, in points.
-const READ_ONLY_HEIGHT: f32 = 480.0;
+const READ_ONLY_HEIGHT: f32 = 580.0;
 
 /// What a footer button does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

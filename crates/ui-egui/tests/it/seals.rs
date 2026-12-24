@@ -233,7 +233,7 @@ fn a_seal_covers_only_when_it_is_told_to() {
     act(&mut h, "company, 42 × 42 mm · Used first", "Change company…");
     h.get_by_role_and_label(egui::accesskit::Role::CheckBox, "Print under the seal shows through").click();
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert!(h.state().custom_stamps[0].covers);
     let mut again = crate::support::apps::new_app();
@@ -357,7 +357,7 @@ fn kept_signatures_and_seals_can_be_named_sized_and_thrown_away() {
     crate::support::input::press_command(&mut h, egui::Key::A, Default::default());
     crate::support::input::type_text(&mut h, "Contract seal");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Apply").click();
     h.run_steps(3);
     assert_eq!(h.state().custom_stamps[0].name, "Contract seal");
     act(&mut h, "company 2, 42 × 42 mm · Used first", "Delete company 2");
@@ -533,7 +533,7 @@ fn a_photographed_signature_loses_its_paper_in_the_pad() {
     for keep_paper in [false, true] {
         assert!(h.execute("sign.fill.signature.change"));
         h.run_steps(3);
-        h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Image").click();
+        h.get_by_role_and_label(egui::accesskit::Role::Tab, "Image").click();
         h.run_steps(2);
         files.queue(Picked::Contents(vec![("signature.png".into(), photo.clone())]));
         h.get_by_label("Browse…").click();

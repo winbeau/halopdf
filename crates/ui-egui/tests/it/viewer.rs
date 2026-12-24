@@ -2752,7 +2752,7 @@ fn the_picture_menu_opens_link_properties_and_recognize_text_for_the_picture() {
     assert_eq!(h.state().dialogs.open_dialogs().len(), 1, "Link Properties is open");
     h.get_by_label("Go to a page view").click();
     h.run_steps(2);
-    h.get_all_by_label("OK").last().expect("Link Properties' OK").click();
+    h.get_all_by_label("Create").last().expect("Create Link's Create").click();
     h.run_steps(3);
     let s = h.state();
     let links = s.session.get(s.active_ids().unwrap().1).unwrap().links();

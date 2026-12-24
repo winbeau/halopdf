@@ -28,7 +28,7 @@ use halopdf_engine::{DocId, Edit, EditError, OverlayFont, REDACT_PATTERNS, REDAC
 
 use super::{HiddenDraft, RedactPrefs, SearchDraft, SearchMode};
 use crate::comments::colours::{self, RecentColours, Unset};
-use crate::dialogs::cards::{card, cards, headed, note, radio_row};
+use crate::dialogs::cards::{card, cards, check_beside, headed, hint, radio_row, under};
 use crate::{FilePurpose, HaloPdfApp};
 
 const FILL_KEY: &str = "redact.fill";
@@ -100,12 +100,10 @@ fn area_rows(ui: &mut Ui, d: &mut RedactPrefs, colours: &mut Colours<'_>) {
     });
     if d.use_code {
         Field::new(tl!("Codes")).show(ui, |ui, _| {
-            Grid::new(&CODES).show(ui, |ui, _| {
+            Grid::new(&CODES).show(ui, |ui, cx| {
                 for &code in d.code_set.codes {
-                    let was = d.codes.contains(&code);
-                    let mut picked = was;
-                    Checkbox::new(Bind::bound(&mut picked)).label(code).show(ui);
-                    if picked != was {
+                    let mut picked = d.codes.contains(&code);
+                    if check_beside(ui, cx, code, &mut picked) {
                         d.codes.retain(|c| *c != code);
                         if picked {
                             d.codes.push(code);
@@ -143,7 +141,7 @@ fn area_rows(ui: &mut Ui, d: &mut RedactPrefs, colours: &mut Colours<'_>) {
 fn mark_rows(ui: &mut Ui, d: &mut RedactPrefs, colours: &mut Colours<'_>) {
     colours.always(ui, tl!("Outline colour:"), &mut d.outline, OUTLINE_KEY);
     colours.always(ui, tl!("Fill colour:"), &mut d.hover_fill, HOVER_KEY);
-    note(ui, tl!("Shown while the pointer is over a mark."));
+    hint(ui, tl!("Shown while the pointer is over a mark."));
     Field::new(tl!("Opacity:")).show(ui, |ui, _| {
         let field = NumberField::new(tl!("Opacity:"), Bind::given(Some(d.opacity * 100.0)))
             .range(10.0..=100.0)
@@ -260,10 +258,12 @@ fn search_rows(ui: &mut Ui, d: &mut SearchDraft, import: &mut bool) {
                         .lines(4)
                         .show(ui);
                 });
-                Row::new().show(ui, |ui, _| {
+                under(ui, "import", |ui| {
+                    Row::new().show(ui, |ui, _| {
                     *import |= Button::new(tl!("Import list…")).show(ui).clicked();
                     let n = halopdf_engine::redact_word_list(&d.words).len();
                     Text::new(crate::i18n::fmt(tl!("{n} word(s) or phrase(s)"), &[("n", &n.to_string())])).shade(Shade::Muted).show(ui);
+                    });
                 });
             }
             SearchMode::Patterns => {

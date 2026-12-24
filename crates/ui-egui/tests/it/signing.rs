@@ -240,7 +240,7 @@ fn trust_signer_and_inspect_certificate(h: &mut Harness<'static, HaloPdfApp>) {
 
     h.get_by_label("This certificate is in your list of trusted certificates.");
     h.run_steps(2);
-    h.get_by_label("OK").click();
+    h.get_by_label("Close").click();
     h.run_steps(2);
     assert!(h.state().dialogs.open_dialogs().is_empty());
 }

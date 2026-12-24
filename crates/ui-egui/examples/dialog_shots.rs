@@ -149,7 +149,7 @@ fn tools() -> Vec<Rest> {
         form("field-copies", With(|h| grid(h, false)), Vec::new()),
         scene("link-new", With(link)),
         acting("link-page", With(link), vec![Press("Go to a page view")]),
-        acting("link-invisible", With(link), vec![Press("Invisible Rectangle")]),
+        acting("link-visible", With(link), vec![Press("Visible Rectangle")]),
         scene("stamp-create", With(stamp)),
         acting("stamp-dynamic", With(stamp), vec![Value("dynamic", json!(true))]),
         scene("signature", Named("signature")),
@@ -158,7 +158,7 @@ fn tools() -> Vec<Rest> {
         acting("signature-scan", Named("signature"), vec![Press("Scan")]),
         scene("signature-initials", Named("signature:initials")),
         scene("shortcuts", Named("shortcuts")),
-        acting("shortcuts-search", Named("shortcuts"), vec![Press("Search"), Type("页")]),
+        acting("shortcuts-search", Named("shortcuts"), vec![Type("页")]),
     ]
 }
 
@@ -200,11 +200,21 @@ fn certificate(h: &mut Shell) -> Result<(), String> {
     h.state_mut().set_option(&ctx, "panel", "signatures")?;
     settle(h);
     let rows = [Role::TreeItem, Role::ListItem, Role::Row].into_iter().flat_map(|role| h.query_all_by_role(role).collect::<Vec<_>>());
-    let head = rows.into_iter().next().ok_or("the Signatures pane is empty")?;
-    head.click();
+    rows.into_iter().next().ok_or("the Signatures pane is empty")?.click();
     settle(h);
     let said = halopdf_ui_egui::i18n::t("Show certificate…").to_owned();
-    h.query_by_label(&said).ok_or("the signature shows no link to its certificate")?.click();
+    let link = |h: &Shell| h.query_all_by_role(Role::Link).find(|link| link.accesskit_node().label().is_some_and(|name| name == said)).map(|link| {
+        link.scroll_to_me();
+        link.rect().center()
+    });
+    link(h).ok_or("the signature shows no link to its certificate")?;
+    settle(h);
+    let at = link(h).ok_or("the link is gone")?;
+    for pressed in [true, false] {
+        h.hover_at(at);
+        h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE });
+        h.run_steps(2);
+    }
     Ok(())
 }
 
@@ -567,7 +577,7 @@ fn shell(file: &str, lang: &str, theme: &str, size: egui::Vec2, printers: bool) 
     h
 }
 
-/// The controls of the dialog on top, one to a line: what each is, its name and its value.
+/// The controls of the dialog on top, one to a line: what each is, its name, its value and where it stands.
 fn names(h: &Shell) -> String {
     const CONTROLS: [Role; 14] = [
         Role::Button,
@@ -589,9 +599,11 @@ fn names(h: &Shell) -> String {
     let mut lines = Vec::new();
     for role in CONTROLS {
         for node in dialog.query_all_by_role(role) {
+            let at = node.rect();
             let node = node.accesskit_node();
             let off = if node.is_disabled() { "\toff" } else { "" };
-            lines.push(format!("{role:?}\t{}\t{}{off}", node.label().unwrap_or_default(), node.value().unwrap_or_default()));
+            let named = format!("{role:?}\t{}\t{}{off}", node.label().unwrap_or_default(), node.value().unwrap_or_default());
+            lines.push(format!("{named}\t{:.0},{:.0} {:.0}x{:.0}", at.left(), at.top(), at.width(), at.height()));
         }
     }
     lines.join("\n") + "\n"

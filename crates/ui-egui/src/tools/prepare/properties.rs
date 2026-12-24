@@ -22,7 +22,7 @@ use super::draft::{FieldDraft, FieldTab};
 use super::tabs::{actions_tab, calculate_tab, format_tab, validate_tab};
 use super::{BorderStyle, FieldFont, FormFieldKind};
 use crate::comments::colours::{RecentColours, Unset, well};
-use crate::dialogs::cards::{cards, fault, listed, note, radio_row, tabs};
+use crate::dialogs::cards::{cards, check_beside, fault, hint, listed, radio_row, tabs};
 
 /// The Delete part of an item row of a choice field.
 const DELETE: TrailingPart = TrailingPart::new(0);
@@ -217,13 +217,13 @@ fn appearance_tab(ui: &mut egui::Ui, d: &mut FieldDraft, recent: &RecentColours,
     }
     let mut auto = d.font_size == 0.0;
     Field::new(tl!("Font Size:")).id_salt("font-size").show(ui, |ui, _| {
-        Row::new().show(ui, |ui, _| {
+        Row::new().show(ui, |ui, cx| {
             let mut shown = (!auto).then_some(d.font_size);
             NumberField::new(tl!("Font Size:"), Bind::bound(&mut shown)).range(2.0..=100.0).unit(tl!("pt")).enabled(!auto).show(ui);
             if let Some(size) = shown.filter(|size| !auto && size.is_finite()) {
                 d.font_size = size;
             }
-            if check(ui, tl!("Auto"), &mut auto, true) {
+            if check_beside(ui, cx, tl!("Auto"), &mut auto) {
                 d.font_size = if auto { 0.0 } else { 12.0 };
             }
         });
@@ -250,7 +250,7 @@ fn position_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
         let range = if i < 2 { -14_400.0..=14_400.0 } else { 4.0..=14_400.0 };
         number_row(ui, salt, label, &mut d.position[i], range, Some(tl!("pt")), true);
     }
-    note(ui, tl!("Points from the page's bottom-left corner."));
+    hint(ui, tl!("Points from the page's bottom-left corner."));
     // The field keeps its place and size: the rotation turns its content (#4296).
     radio_row(ui, tl!("Rotation:"), &mut d.rotation, &[(0_i64, "0°"), (90, "90°"), (180, "180°"), (270, "270°")], true);
 }

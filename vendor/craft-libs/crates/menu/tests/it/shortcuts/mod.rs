@@ -18,5 +18,5 @@ use fixture::Rig;
 fn a_read_only_dialog_opens_at_a_moderate_height() {
     let rig = Rig::tuned(Platform::Windows, |options| options.editable = false);
     let close = rig.fixture.by_label("Close").expect("the close button");
-    assert!(close.rect.bottom() < 560.0, "the dialog's footer sits within a moderate height, not the 700-point window: {:?}", close.rect);
+    assert!(close.rect.bottom() < 640.0, "the dialog's footer sits within a moderate height, not the 700-point window: {:?}", close.rect);
 }

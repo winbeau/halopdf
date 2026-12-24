@@ -356,8 +356,9 @@ fn appearance(ui: &mut egui::Ui, d: &mut LinkDraft, request: &mut Option<ColorRe
         d.style.dashed = picked == 1;
         d.style.underline = picked == 2;
     }
-    Field::new(tl!("Color")).show(ui, |ui, _| {
-        let out = well(ui, tl!("Color"), Mixed::Same(Some(d.style.color)), Unset::Never, "link.colour", recent);
+    let name = tl_ctx!("link", "Color");
+    Field::new(name).show(ui, |ui, _| {
+        let out = well(ui, name, Mixed::Same(Some(d.style.color)), Unset::Never, "link.colour", recent);
         // A repeat click on the bound colour changes nothing.
         if let Some(Some(picked)) = out.choice.filter(|c| *c != Some(d.style.color)) {
             d.style.color = picked;
@@ -405,11 +406,6 @@ fn action(ui: &mut egui::Ui, d: &mut LinkDraft, pages: usize) {
             d.zoom = *z;
         }
     });
-}
-
-/// Whether a typed web address is one a link can take.
-fn draft_ok_url(url: &str) -> bool {
-    url.trim().len() > 3 && url.trim() != "https://"
 }
 
 impl StackDialog for LinkPropsDialog {

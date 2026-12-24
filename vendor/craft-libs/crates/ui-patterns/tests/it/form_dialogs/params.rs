@@ -1,7 +1,10 @@
 //! The parameter model: the spec-string parser, kinds, defaults and fit rules, and the rows' predicates, read-only
 //! text and tooltips.
 
-use craft_ui::contract::{Bind, Pages, Role};
+use craft_ui::contract::{Bind, Pages, Role, Show as _, ShowContainer as _};
+use craft_ui::dialog::{Dialog, dialog_card};
+use craft_ui::display::Text;
+use craft_ui::layout_components::Stack;
 use craft_ui::patterns::blend_keys::{BlendKeyEntry, BlendShortcut};
 use craft_ui::patterns::form_dialogs::{DialogFields, FieldValue, NumberUnit, Param, ParamDialog, ParamKind, ParamRows, set_param_field};
 use craft_ui::patterns::presets::{PresetFns, PresetRow, PresetSource};
@@ -814,4 +817,39 @@ fn a_captioned_check_box_is_as_tall_on_a_hidden_tab_as_on_the_shown_one() {
     shown.set(1);
     fixture.settle();
     assert!((took.get() - hidden).abs() < 1.0, "{hidden} points while hidden, {} while shown", took.get());
+}
+
+/// A row that comes into the page of a dialog's tabs is painted at once, although the card keeps the size of the largest page.
+#[trial]
+fn a_row_that_comes_into_the_shown_tab_is_painted() {
+    let more = Rc::new(Cell::new(false));
+    let mut fixture = {
+        let more = more.clone();
+        Fixture::new(move |ui| {
+            Dialog::new("Tabs").show(ui, |ui, _| {
+                dialog_card(ui, |ui, _| {
+                    Pages::new("tab", &[0, 1], &0).show(ui, |ui, at| {
+                        Stack::new().fill_width().show(ui, |ui, _| {
+                            if *at == 1 {
+                                for row in 0..6 {
+                                    Text::new(format!("Row {row}")).show(ui);
+                                }
+                                return;
+                            }
+                            Text::new("First").show(ui);
+                            if more.get() {
+                                Text::new("Second").show(ui);
+                            }
+                        });
+                    });
+                });
+            });
+        })
+    };
+    fixture.room(Vec2::new(900.0, 700.0)).settle();
+    let painted = |fixture: &Fixture, text: &str| fixture.texts().iter().any(|run| run.text == text);
+    assert!(painted(&fixture, "First") && !painted(&fixture, "Second"));
+    more.set(true);
+    fixture.settle();
+    assert!(painted(&fixture, "Second"), "the new row is painted");
 }

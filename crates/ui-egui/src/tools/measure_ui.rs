@@ -2,7 +2,7 @@
 use crate::{HaloPdfApp, LeftPanel, QuickTool, comments::PageMap};
 use craft::behavior::{CancelReason, Cursor, CursorIcon, DisplayOrder, ItemSource, Selection, geometry::turn_to_45, kurbo};
 use craft::host::{
-    Host, PickRequest, Picked, Wake, WriteIntent,
+    Host, PickRequest, Wake,
     queue::{JobQueue, Priority, QueueOptions},
 };
 use craft::theme::variant::Tone;
@@ -117,7 +117,7 @@ impl Default for MeasureView {
             ratio_text: String::new(),
             ratio_dirty: false,
             precision: 2,
-            name: "Drawing scale".into(),
+            name: tl!("Drawing scale").into(),
             whole_page: true,
             rect: [0.0, 0.0, 100.0, 100.0],
             label: String::new(),
@@ -867,25 +867,7 @@ fn export_csv(app: &mut HaloPdfApp) {
                 ));
             }
             let request = PickRequest::save("measurements").file_name("measurements.csv").filter("CSV", &["csv"]);
-            app.pick_file(request, None, move |app: &mut HaloPdfApp, _: &egui::Context, picked: Picked| {
-                let Some(path) = picked.first_path() else { return };
-                // A browser answers with a name, not a path to write: the files service hands the bytes over as a download.
-                let written = match picked {
-                    Picked::Paths(_) => {
-                        craft::atomic::atomic_write(&path, csv.as_bytes()).map(|()| tl!("Saved measurements.")).map_err(|e| e.to_string())
-                    }
-                    _ => app
-                        .host
-                        .files()
-                        .write(&path, csv.as_bytes(), WriteIntent::SaveAs)
-                        .map(|_| tl!("Downloaded measurements."))
-                        .map_err(|e| e.to_string()),
-                };
-                match written {
-                    Ok(done) => app.notify(done),
-                    Err(e) => app.notify(e),
-                }
-            });
+            crate::dialogs::save_text(app, request, csv, tl!("Saved measurements."), tl!("Downloaded measurements."));
         }
     }
 }

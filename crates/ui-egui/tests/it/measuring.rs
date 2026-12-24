@@ -17,6 +17,20 @@ fn click_page(h: &mut App, x: f32, y: f32) {
     click_at(h, egui::pos2(r.left() + x * r.width() / 200.0, r.top() + y * r.height() / 300.0), Button::Primary);
 }
 
+/// The viewport a scale is applied to is named in the interface's language until the user names it.
+#[test]
+fn a_new_viewport_is_named_in_the_language_of_the_interface() {
+    if crate::support::skip_without_catalogs("a_new_viewport_is_named_in_the_language_of_the_interface") {
+        return;
+    }
+    let mut h = crate::support::apps::harness_pages(1);
+    h.set_option("language", "zh-hans").unwrap();
+    let ctx = h.ctx.clone();
+    let page = h.state().session.save_bytes(h.state().views[0].id).unwrap().as_ref().clone();
+    h.state_mut().open_bytes(&ctx, "plan.pdf", None, page).unwrap();
+    assert_eq!(h.state().views[1].session.measure.name, "图面比例");
+}
+
 #[test]
 fn measurement_tools_draw_live_calibrate_save_and_export() {
     let dir = std::env::temp_dir().join(format!("halopdf-measure-ui-{}", std::process::id()));

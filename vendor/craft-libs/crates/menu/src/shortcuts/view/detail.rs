@@ -6,7 +6,7 @@ use craft_keymap::keymap::Binding;
 use craft_keymap::scope::Scope;
 use craft_ui::buttons::{Button, IconButton, Link};
 use craft_ui::contract::{Bind, BodyCx, Entry, Props as _, Scroll, Show as _, ShowContainer as _, clicked};
-use craft_ui::display::{Shade, Text};
+use craft_ui::display::{Elide, Shade, Text};
 use craft_ui::form::Field;
 use craft_ui::layout_components::{Row, Stack};
 use craft_ui::pickers::Select;
@@ -34,6 +34,37 @@ pub(super) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, now: f64, env: &mut Env<'_
             }
         }
     });
+}
+
+/// What a read-only dialog says of the selected command: its name, its place and what it does, and its shortcuts. The two
+/// lines are there whatever is selected, so that the list over them keeps its height.
+pub(super) fn summary(ui: &mut Ui, env: &Env<'_>, state: &DialogState) {
+    let words = env.text.words();
+    let selected = state.selected.as_ref().and_then(|command| env.keymap.bindable(command)).cloned();
+    let line = |ui: &mut Ui, text: String| {
+        let text = if text.is_empty() { "\u{a0}".to_owned() } else { text };
+        Text::new(text).role(TypeRole::Caption).shade(Shade::Muted).elide(Elide::End).show(ui);
+    };
+    let Some(b) = selected else {
+        Text::new(words.select_a_command_to_see_and.clone()).shade(Shade::Muted).show(ui);
+        line(ui, String::new());
+        return;
+    };
+    let path = b.paths.first().map(|p| p.iter().filter(|s| !s.is_empty()).map(|s| env.text.segment(s).into_owned()).collect::<Vec<_>>());
+    let place = path.map(|names| names.join(PATH_SEPARATOR)).filter(|place| !place.is_empty());
+    Row::new().show(ui, |ui, _| {
+        Text::new(env.text.command(&b)).role(TypeRole::BodyStrong).show(ui);
+        let more = [place.clone(), env.text.hint(&b)].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
+        Text::new(more).role(TypeRole::Caption).shade(Shade::Muted).elide(Elide::End).show(ui);
+    });
+    let (bindings, defaults) = (env.keymap.bindings(&b.command), env.keymap.default_bindings(&b.command));
+    let shown = bindings.iter().map(|binding| binding_text(env, binding, &b.scope)).collect::<Vec<_>>().join(", ");
+    let shown = if shown.is_empty() { words.none.as_str().to_owned() } else { shown };
+    let mut said = format!("{} {shown}", words.current_shortcuts.as_str());
+    if bindings != defaults {
+        said = format!("{said} \u{b7} {}", default_text(env, &defaults, &b.scope));
+    }
+    line(ui, said);
 }
 
 fn scope_name(env: &Env<'_>, scope: &Scope) -> String {
@@ -124,14 +155,18 @@ fn of_command(ui: &mut Ui, now: f64, env: &mut Env<'_>, state: &mut DialogState,
 }
 
 fn defaults_line(ui: &mut Ui, env: &Env<'_>, defaults: &[Binding], home: &Scope) {
+    Text::new(default_text(env, defaults, home)).shade(Shade::Muted).show(ui);
+}
+
+/// "Default: ..." with the shortcuts a command starts with.
+fn default_text(env: &Env<'_>, defaults: &[Binding], home: &Scope) -> String {
     let words = env.text.words();
     let chords = if defaults.is_empty() {
         words.none.as_str().to_owned()
     } else {
         defaults.iter().map(|d| binding_text(env, d, home)).collect::<Vec<_>>().join(", ")
     };
-    let text = around_chord(env.text.rtl(), &words.default_chord.fill(&[("chord", &chords)]), &chords);
-    Text::new(text).shade(Shade::Muted).show(ui);
+    around_chord(env.text.rtl(), &words.default_chord.fill(&[("chord", &chords)]), &chords)
 }
 
 /// New Shortcut: a recorder that takes the chord pressed, or typed entry.

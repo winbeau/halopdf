@@ -16,7 +16,7 @@ use craft::ui::text::{NumberField, TextField};
 use super::draft::{ACTION_KINDS, ActionDraft, FieldDraft};
 use super::properties::{check, code_row, count_row, select_row, text_row};
 use super::{CalcOp, Calculate, DATE_PRESETS, Format, TIME_PRESETS, Validate, format_value};
-use crate::dialogs::cards::{fault, listed, note};
+use crate::dialogs::cards::{fault, hint, listed, under};
 
 /// The categories of the Format tab.
 #[derive(Clone, Copy, PartialEq)]
@@ -115,7 +115,7 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     };
     let mut format = d.format.clone();
     match &mut format {
-        Format::None => note(ui, tl!("The value is shown as typed.")),
+        Format::None => hint(ui, tl!("The value is shown as typed.")),
         Format::Number { decimals, sep, neg, currency, prepend } => {
             decimals_row(ui, "fmt-decimals", decimals);
             index_row(ui, "fmt-sep", tl!("Separator style:"), sep, &SEPARATORS);
@@ -151,7 +151,7 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
             let mut idx = 4usize;
             special_row(ui, &mut idx);
             text_row(ui, "fmt-mask", tl!("Mask:"), m);
-            note(ui, tl!("9 digit, A letter, O letter or digit, X any character"));
+            hint(ui, tl!("9 digit, A letter, O letter or digit, X any character"));
             if idx < 4 {
                 format = Format::Special(u8::try_from(idx).unwrap_or(0));
             }
@@ -159,7 +159,7 @@ pub(super) fn format_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
     }
     d.format = format;
     if !sample.is_empty() && d.format != Format::None {
-        note(ui, crate::i18n::fmt(tl!("Example: {sample}"), &[("sample", &format_value(&d.format, sample))]));
+        hint(ui, crate::i18n::fmt(tl!("Example: {sample}"), &[("sample", &format_value(&d.format, sample))]));
     }
 }
 
@@ -220,9 +220,11 @@ pub(super) fn actions_tab(ui: &mut egui::Ui, d: &mut FieldDraft) {
         });
     }
     let (mut commit, mut discard) = (false, false);
-    Row::new().id_salt("action-buttons").show(ui, |ui, _| {
-        commit |= clicked(&Button::new(if editing { tl!("Update") } else { tl!("Add") }).show(ui));
-        discard |= editing && clicked(&Button::new(tl!("Discard")).show(ui));
+    under(ui, "action-buttons", |ui| {
+        Row::new().show(ui, |ui, _| {
+            commit |= clicked(&Button::new(if editing { tl!("Update") } else { tl!("Add") }).show(ui));
+            discard |= editing && clicked(&Button::new(tl!("Discard")).show(ui));
+        });
     });
     if commit {
         match d.new_action.action() {

@@ -1,8 +1,9 @@
 //! Help ▸ Keyboard shortcuts: the framework's shortcuts dialog, read-only, over the catalog the keys run on and the
 //! keys the document view handles itself.
 
+use craft::host::PickRequest;
 use craft::keymap::{CommandDef, Keymap, Platform, Scopes};
-use craft::menu::shortcuts::{DialogState, FixedRow, Options, ShortcutsDialog};
+use craft::menu::shortcuts::{DialogState, FixedRow, Options, Outcome, ShortcutsDialog};
 
 use crate::HaloPdfApp;
 use crate::commands::{
@@ -105,7 +106,7 @@ impl HaloPdfApp {
         self.shortcuts = Some(ShortcutsSession { state: DialogState::new(), keymap, options, language: crate::i18n::current().code() });
     }
 
-    /// Shows the shortcuts window for one pass; closing it drops the session.
+    /// Shows the shortcuts window for one pass; closing it drops the session, and Summarize… saves its page.
     pub(crate) fn show_shortcuts(&mut self, ui: &mut egui::Ui) {
         let Some(session) = self.shortcuts.as_mut() else {
             return;
@@ -117,9 +118,14 @@ impl HaloPdfApp {
             *listed = keymap(ui.ctx());
             *language = crate::i18n::current().code();
         }
-        ShortcutsDialog::new(listed).options(options).show(ui, state);
+        let shown = ShortcutsDialog::new(listed).options(options).show(ui, state);
         if !state.is_open() {
             self.shortcuts = None;
+        }
+        if let Some(Outcome::Summary { html, .. }) = shown.outcome {
+            let request =
+                PickRequest::save("shortcuts.summary").file_name(format!("{}.html", tl!("Keyboard shortcuts"))).filter("HTML", &["html"]);
+            super::save_text(self, request, html, tl!("Saved the summary of shortcuts."), tl!("Downloaded the summary of shortcuts."));
         }
     }
 }

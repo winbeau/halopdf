@@ -322,7 +322,7 @@ impl HaloPdfApp {
                 rows.push(ink_row());
             }
             let named = fields.text(NAME).is_some_and(|n| !n.trim().is_empty());
-            ParamDialog::new(CHANGE, title.clone(), rows).ok_enabled(named).values(Bind::bound(fields))
+            ParamDialog::new(CHANGE, title.clone(), rows).ok_label(tl!("Apply").into()).ok_enabled(named).values(Bind::bound(fields))
         });
         self.seal_state.changing = Some(key);
         crate::dialogs::host::open_over(self, dialog);
