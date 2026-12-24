@@ -3627,7 +3627,6 @@ dependencies = [
  "postcard",
  "potential_utf",
  "proc-macro2",
- "quick-xml 0.41.0",
  "regex",
  "regex-automata",
  "regex-syntax",
