@@ -4,10 +4,20 @@
 //! A small "flow" model every text format maps to and from: paragraphs with a kind (heading,
 //! quote, code…), list membership, alignment and formatted inline spans; tables of cells holding
 //! blocks. [`to_doc`] and [`from_doc`] convert between it and the full [`Document`].
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
+//!
+//! A format reader builds a flow and calls [`to_doc`]; a writer calls [`from_doc`], or [`from_doc_with`] and [`FlowOpts`] for
+//! what its format keeps (fields, boxes, paragraph formatting, tracked changes), and walks the flow.
+//!
+//! ```
+//! use halopdf_flow::{FBlock, Flow, Fmt, Inline, Kind, Para, from_doc, to_doc};
+//!
+//! let p = Para { kind: Kind::Heading(1), inlines: vec![Inline::Text("Title".into(), Fmt::default())], ..Default::default() };
+//! let doc = to_doc(&Flow { blocks: vec![FBlock::Para(p)], ..Default::default() });
+//! let back = from_doc(&doc);
+//! assert!(matches!(&back.blocks[..], [FBlock::Para(p)] if p.kind == Kind::Heading(1) && p.text() == "Title"));
+//! ```
+//!
+//! [`begin_import`] and [`dropped`] report once per kind what an importer leaves out to stay within a limit ([`Dropped`]).
 
 use std::sync::Arc;
 

@@ -8,13 +8,24 @@
 //!
 //! Positions ([`Pos`]) name a story, a [`Path`] to a paragraph and a byte offset in it. Paths
 //! compare in document order.
+//!
+//! ```
+//! use halopdf_wordmodel::{Block, Document};
+//!
+//! let doc = Document::from_text("One\nTwo");
+//! assert_eq!(doc.body.len(), 2);
+//! assert!(matches!(&*doc.body[0], Block::Para(p) if p.text == "One"));
+//! ```
+//!
+//! Paragraph text is UTF-8; an inline object stands in it as U+FFFC ([`para::OBJ`]). [`kept`] is markup kept from the file a
+//! document was read from, so what is not edited is written back as it was.
+//!
+//! The model carries the limits its readers rely on: nesting of tables ([`table::MAX_TABLE_DEPTH`]), text boxes
+//! (`MAX_TEXT_BOX_DEPTH`, [`BoxBudget`]) and math ([`math::MAX_DEPTH`], matrix sizes), group children, the length of
+//! alternative text, linked boxes and the depth of a walk ([`PARA_WALK_DEPTH`]).
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 // The code came from an app whose lints allow this.
 #![allow(clippy::type_complexity)]
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
 
 pub mod bidi;
 mod byte_store;

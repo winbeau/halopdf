@@ -31,10 +31,24 @@
 //! let xml = omml::write_str("", false, &eq, None);
 //! assert_eq!(omml::read_str(&xml).map(|m| m.nodes), Some(tree));
 //! ```
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
+//!
+//! ```
+//! use halopdf_math::{Math, math, math_latex, omml};
+//!
+//! let tree = math_latex::parse_latex(r"\frac{a}{b}+\sqrt{x}");
+//! assert_eq!(math::to_linear(&tree), "a/b+√x");
+//!
+//! // OMML out and back.
+//! let eq = Math { nodes: tree.clone(), ..Default::default() };
+//! let xml = omml::write_str("", false, &eq, None);
+//! let read = omml::read_str(&xml).unwrap();
+//! assert_eq!(read.nodes, tree);
+//! ```
+//!
+//! [`omml::read_omath`] takes an `m:oMath` element of a tree read with the canonical prefixes of [`omml::NAMESPACES`], so a
+//! document reader passes the element it already has. The source XML is kept in [`Math::omml`]; [`omml::write_equation`]
+//! writes it back unchanged while the equation's colour is the same and the XML is well formed, so a saved document carries
+//! the equation as Word wrote it.
 
 pub mod math;
 pub mod math_latex;

@@ -20,10 +20,65 @@
 //! assert_eq!(root.to_xml(), r#"<a x="1"><b>one &amp; two</b><b/></a>"#);
 //! # Ok::<(), halopdf_xml::Error>(())
 //! ```
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
+//!
+//! ```
+//! use halopdf_xml::{Local, Options};
+//!
+//! let root = halopdf_xml::parse(b"<p:sp id='5'><p:t>one &amp; two</p:t></p:sp>").unwrap();
+//! assert_eq!(root.attr_u32("id"), Some(5));
+//! assert_eq!(root.child(Local("t")).map(|t| t.deep_text()).as_deref(), Some("one & two"));
+//!
+//! // Rows go to the callback one at a time; the tree keeps the rest.
+//! let part = b"<sheetData><row r='1'/><row r='2'/></sheetData>";
+//! let mut rows = 0;
+//! let sheet = Options::local().parse_streaming(part, &["row"], |row| {
+//!     rows += row.attr_u32("r").unwrap_or(0);
+//!     Ok::<(), halopdf_xml::Error>(())
+//! });
+//! assert_eq!((rows, sheet.map(|s| s.children.len())), (3, Ok(0)));
+//! ```
+//!
+//! # Reading
+//!
+//! [`Options`] is a plain struct; set what differs from the default. A limit exceeded is an error, never a panic and never a
+//! truncated tree. `parse_streaming_partial` returns the error together with what had been read. Elements handed to a
+//! streaming callback leave the node and attribute counts, so a streamed part may be of any length.
+//!
+//! A lenient read keeps what a damaged document had: an end tag closes the innermost open element, whatever its name; an end
+//! tag with nothing open is skipped; elements still open at the end are closed; nothing after the root element is looked at; a
+//! malformed attribute is skipped; bytes that are not UTF-8 become U+FFFD. A strict read makes each of those an error, and
+//! also refuses repeated attribute names and text outside the root.
+//!
+//! Literal CR LF and CR in text and CDATA are read as LF, and literal tab, LF and CR in an attribute value as spaces;
+//! character references stay. A reference to a character XML 1.0 cannot carry is an undefined entity. UTF-16 is recognised by
+//! its byte-order mark, or without one by the zero bytes of its first two characters. No other encoding is read, whatever the
+//! declaration names. Names are not checked on reading; the writer checks them.
+//!
+//! With [`Names::Canonical`], an element in a listed namespace is `prefix:local`, in an unlisted one `?:local`, and in none
+//! `local`; an unprefixed attribute keeps its name. `?` cannot be part of an XML name, so the writer leaves those out.
+//!
+//! # The tree
+//!
+//! | Question | Spellings |
+//! | --- | --- |
+//! | Is a name matched whole or by local part? | `child("w:p")`, `child(Local("p"))`; every method that takes a name takes either |
+//! | How is an attribute looked up? | `attr` (the exact name), `attr_or_plain("w:val")` (exact, else the unprefixed `val`), `attr_local("id")` (exact, else any prefix) |
+//! | Does the text include descendants? | `text()` is the element's own text and CDATA, `deep_text()` adds every descendant's |
+//! | Is a number read exactly? | `attr_u32`, `attr_i32`, `attr_i64`, `attr_f64` are; `value::to_i64_lossy` and its like truncate a fraction and clamp |
+//!
+//! Searching, `deep_text`, `node_count` and the writer do not recurse. `node_count` is what `max_nodes` counted for an
+//! element: a reader of a package of many parts charges each tree it keeps to one budget and reads the next part with what
+//! is left.
+//!
+//! # Writing
+//!
+//! [`esc`] escapes text, [`esc_attr`] a double-quoted attribute value; both drop characters XML 1.0 cannot carry. An element
+//! or attribute whose name is not an XML name is not written, with everything inside it, so a name can never inject markup.
+//!
+//! Reading what `to_xml` wrote gives an equal tree. Reading a document and writing it does not keep the XML declaration, the
+//! DOCTYPE and anything outside the root; quoting and spacing inside tags; how a character was written; `<a></a>` against
+//! `<a/>`; comments, processing instructions and CDATA sections, unless the options keep them; and namespace declarations,
+//! when names are read as `Local` or `Canonical`.
 
 mod read;
 mod tree;

@@ -28,10 +28,59 @@
 //! assert!(pkg.content_types().of("word/document.xml").is_some_and(|t| t.ends_with("main+xml")));
 //! # Ok::<(), halopdf_opc::Error>(())
 //! ```
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
+//!
+//! ```
+//! use halopdf_opc::{Limits, Package, PackageOut, RelsOut};
+//!
+//! let mut out = PackageOut::default();
+//! out.xml_part("xl/workbook.xml", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml", b"<workbook/>".to_vec());
+//! out.binary("xl/media/image1.png", "image/png", vec![0x89, b'P', b'N', b'G']);
+//! let mut rels = RelsOut::default();
+//! rels.add("officeDocument", "xl/workbook.xml", false);
+//! out.rels("", &rels);
+//! let bytes = out.finish().unwrap();
+//!
+//! let limits = Limits::new(10_000, 64 << 20, 256 << 20);
+//! let pkg = Package::open(&bytes, &limits).unwrap();
+//! let main = pkg.rels("").first("officeDocument").map(|r| r.target.clone()).unwrap();
+//! assert_eq!(main, "xl/workbook.xml");
+//! assert_eq!(pkg.content_types().of("xl/media/image1.png"), Some("image/png"));
+//! assert!(pkg.get("XL/Workbook.xml").is_some());
+//! ```
+//!
+//! # Reading
+//!
+//! | | [`Package`] | [`LazyPackage`] |
+//! | --- | --- | --- |
+//! | Inflates | every part, in `open` | a part when `read` asks for it |
+//! | Borrows the file's bytes | no | yes |
+//! | A part over a limit | refuses the package, or is left out (`Limits::oversized`) | is that read's error |
+//! | A damaged entry | left out with a logged warning | is that read's error, and ends the budget (`read_optional_limited`: costs only its own allowance) |
+//!
+//! Both look parts up without regard to case, leading `/` or `\` for `/`. When entries differ only in case, they are one
+//! part: the spelling a relationship names is kept, else the first in byte order.
+//!
+//! | Limit | Checked | Error |
+//! | --- | --- | --- |
+//! | `max_entries` | from the end records, before `zip` indexes the entries, and again on the count `zip` found | `TooManyEntries`, `TooManyEndRecords` |
+//! | `max_part` | on the declared size, then on what is inflated (a read stops one byte past it) | `PartTooLarge` |
+//! | `max_total` | on the bytes kept | `PackageTooLarge` |
+//! | `max_work` | on the bytes inflated, kept or not: an entry inflates in full before its checksum is compared, so entries that fail it would otherwise be free | `PackageTooLarge` |
+//!
+//! [`Limits::new`] sets `max_work` to `max_total` and refuses oversized parts. At most 16 MiB is reserved for a part before
+//! its bytes arrive, whatever size it declares.
+//!
+//! A relationship's type is matched by its full URI or by its last segment, so `first("image")` finds the transitional and
+//! the strict spelling ([`type_is`]). The first relationship of a repeated id wins. A target is looked up as written, then
+//! with `%hh` escapes decoded. [`resolve`] drops a fragment and cannot climb out of the package. A missing or unreadable
+//! relationships or content types part reads as empty, with a logged warning for an unreadable one.
+//!
+//! # Writing
+//!
+//! [`PackageOut::finish`] writes `[Content_Types].xml` first and leaves out a second part under a name already written.
+//! [`RelsOut::add`] reuses the relationship already made for a type, target and mode; `add_new` never does. Output is
+//! deterministic: deflate level 6, one fixed timestamp. Names with an already-compressed extension are stored
+//! ([`compression_for`]).
 
 mod name;
 mod read;

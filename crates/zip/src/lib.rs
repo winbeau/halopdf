@@ -16,10 +16,36 @@
 //!
 //! Every limit is the caller's number. Entry-name rules (which names are safe, which spellings
 //! are one part) stay with the format that knows them.
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
+//!
+//! ```
+//! use halopdf_zip::{Archive, Compression, Limits, Writer};
+//!
+//! # let mut w = Writer::new();
+//! # w.add("mimetype", b"application/epub+zip", Compression::Stored)?;
+//! # w.add("content.xml", b"<a/>", Compression::Deflated)?;
+//! # let bytes = w.finish()?;
+//! let mut zip = Archive::open(&bytes, Limits { max_entries: 20_000, max_total_bytes: 512 << 20 })?;
+//! if zip.has_duplicate_names() {
+//!     // Two entries share a name; a format that must not guess which is real refuses here.
+//! }
+//! let part = zip.read("content.xml", 64 << 20)?;       // Ok(None) when there is no such entry
+//! assert_eq!(part.as_deref(), Some(&b"<a/>"[..]));
+//! assert_eq!(zip.budget().used(), 4);
+//! # Ok::<(), halopdf_zip::Error>(())
+//! ```
+//!
+//! [`Archive::read`] refuses an entry that declares more than its limit, that expands past what it declares, or that does not
+//! fit in what is left of the total. At most 64 KiB is reserved before bytes arrive, whatever the entry declares. Only a read
+//! that succeeds is charged; [`Archive::budget_mut`] is for a caller with its own rule. A clone shares the directory and the
+//! bytes and keeps its own count. [`Error::is_limit`] tells a limit from a broken archive.
+//!
+//! [`Writer`] keeps the order of its entries. An entry of 2 GiB or more is written in the ZIP64 form. A repeated name is an
+//! error.
+//!
+//! [`preflight::preflight`] checks the raw bytes without allocating: exactly one end record may span the end of the file, the
+//! ZIP64 pair must agree with it, the directory must sit exactly before the end records and be filled exactly by its entries.
+//! It refuses archives with data before them and archives with two plausible end records, which `zip` accepts, so
+//! [`Archive::open`] does not run it. [`preflight::read_entry`] is the bounded read on any `std::io::Read`.
 
 mod archive;
 mod guard;

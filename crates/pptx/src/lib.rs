@@ -9,6 +9,26 @@
 //! [`anim`] holds transitions and animations. Media bytes live in [`Presentation::media`] and
 //! everything else names them by [`MediaId`]. The types derive serde with camelCase names, so a
 //! presentation can be stored as JSON.
+//!
+//! # Reading
+//!
+//! [`import`] is lenient: unknown parts are skipped, a malformed part is logged and left out, and a slide the presentation
+//! lists but the package lacks is left out and named by [`import_checked`]. Everything is bounded: entries, part and
+//! package sizes, inflate work, XML depth and nodes, shapes per part, group nesting, chart points and decoded chart bytes,
+//! kept chart parts and add-in tag bytes. What a file leaves out comes from the caller's [`Defaults`]; [`Plain`] has no
+//! application's look in it. [`import_theme`] reads the theme of a `.thmx` or of a presentation's first master.
+//!
+//! # Writing
+//!
+//! [`export`] writes a package PowerPoint opens without repair. A chart nobody changed keeps its workbook and other parts,
+//! objects this crate does not model are written back as XML with their parts, and ink becomes freeform lines. A slide
+//! whose layout is missing goes on the first one; a presentation without a master gets the caller's. Animations are
+//! flattened into [`anim::Animation`] on reading and built back into the timing tree on writing.
+//!
+//! Comments go out twice, as PowerPoint writes them: the modern threaded part (`p188:`, with replies and the resolved
+//! state) and the flattened legacy part with its authors. On reading, a slide's modern part wins over its legacy copy.
+//!
+//! Ids are unique across a presentation; [`Presentation::alloc_id`] hands out fresh ones and refuses once they run out.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod anim;

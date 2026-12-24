@@ -1,9 +1,9 @@
 //! DrawingML (ECMA-376 part 1, chapter 20): the parts of it that PresentationML,
 //! WordprocessingML and SpreadsheetML drawings share.
 //!
-//! - Units and placement: EMU conversion ([`emu_to_pt`], [`pt_to_emu`]) and `a:xfrm` ([`Xfrm`],
-//!   [`group_child_affine`]). Lengths in this crate are points (1/72 inch) as `f64`; files store
-//!   EMU (12 700 per point), and the conversion is exact for integer EMU values.
+//! - Units and placement: EMU conversion ([`emu_to_pt`], [`pt_to_emu`]) and `a:xfrm` ([`Xfrm`]). Lengths in
+//!   this crate are points (1/72 inch) as `f64`; files store EMU (12 700 per point), and the conversion is exact for
+//!   integer EMU values.
 //! - [`color`]: sRGB colours, theme colour slots, the colour transforms (`a:lumMod`, `a:tint`,
 //!   `a:alpha` …) and the preset and system colour names.
 //! - [`preset`]: outlines of the preset shapes (`a:prstGeom`), by their file names.
@@ -22,6 +22,26 @@
 //!
 //! Nothing here opens a package: readers take a [`halopdf_xml::El`] and writers a
 //! [`halopdf_xml::Writer`], so the same code serves a slide, a document or a worksheet drawing.
+//!
+//! # Preset shapes
+//!
+//! Preset names are the file's (`roundRect`, `rightArrow`, `textArchUp`), so files round-trip. The outlines are constructed
+//! in Rust from what each shape looks like and from the meaning of its adjust values. Adjust values use the file's
+//! convention: ratios in 1/100 000 of the shorter side (or of the width or height), angles in 1/60 000 degree. Where the
+//! text goes comes from the formulas of ECMA-376 (`preset_text.txt`).
+//!
+//! ```
+//! let g = halopdf_drawingml::preset::build("roundRect", 200.0, 100.0, &[25_000.0]).unwrap();
+//! assert!(!g.paths.is_empty());
+//! assert!(g.text_rect.width() < 200.0);
+//! ```
+//!
+//! # Hostile input
+//!
+//! [`custgeom::read_cust_geom`] reads at most 1 000 paths per geometry, 100 000 commands per path and 5 000 guides per list,
+//! keeps at most 10 000 guide values, and evaluates the guide lists once per coordinate space, for at most 16 spaces and
+//! 4 MiB of guide names. Every evaluated value is finite and within ±1e15; a division by zero is 0. An arc that sweeps a full
+//! turn or more draws one turn. [`preset::build`] takes any `f64` and returns `None` or a finite outline.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod chart;

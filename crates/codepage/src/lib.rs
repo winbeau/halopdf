@@ -8,10 +8,18 @@
 //!
 //! Keyed by Windows code page number. Readers that name code pages otherwise (a DXF file's
 //! `$DWGCODEPAGE`, a MIME charset label) map their names to these numbers.
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
+//!
+//! ```
+//! use halopdf_codepage::{code_page_byte, dos_upper, windows_byte};
+//!
+//! assert_eq!(windows_byte(1251, 0xC4), 'Д');
+//! assert_eq!(code_page_byte(850, 0x9B), 'ø');
+//! assert_eq!(dos_upper(437).map(|t| t[0x1B]), Some('¢'));
+//! ```
+//!
+//! The Windows and Mac tables match the WHATWG Encoding Standard's indexes, except that a byte a Windows code page other than
+//! 1252 leaves unassigned is U+FFFD here where the standard gives the C1 control of the same number. A test checks that
+//! against `encoding_rs`.
 
 pub mod dos;
 

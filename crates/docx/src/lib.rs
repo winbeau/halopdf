@@ -5,13 +5,28 @@
 //! markup is skipped, bad numbers fall back to defaults) and bounded (zip entry sizes, total
 //! decompressed size, XML depth, element counts per part and a package-wide element budget are
 //! capped), so hostile input yields an error or a best-effort document, never a panic.
+//!
+//! ```
+//! use halopdf_wordmodel::Document;
+//!
+//! let doc = Document::from_text("Hello\nWorld");
+//! let bytes = halopdf_docx::write(&doc).unwrap();
+//! let back = halopdf_docx::read(&bytes).unwrap();
+//! assert_eq!(back.plain_text(halopdf_wordmodel::StoryRef::Body), doc.plain_text(halopdf_wordmodel::StoryRef::Body));
+//! ```
+//!
+//! # What is read
+//!
+//! Limits: 20,000 ZIP entries (checked before the archive is indexed), 256 MiB for one part and 512 MiB for all of them
+//! (entries that fail their checksum count), 256 open XML elements, 8,000,000 elements in one part, 1,024 attributes on
+//! one element.
+//!
+//! Markup the model does not hold is kept in `Document::passthrough` and the `kept` markup, and written back as it was
+//! read. Equations go through `halopdf_math::omml`. Shape fills, lines, custom geometry and colours of DrawingML are
+//! partly read with this crate's own code rather than `halopdf-drawingml`'s.
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 // The code came from an app whose lints allow this.
 #![allow(clippy::type_complexity)]
-
-#[cfg(doctest)]
-#[doc = include_str!("../README.md")]
-struct ReadmeExamples;
 
 mod bibliography;
 mod chart_spec;
