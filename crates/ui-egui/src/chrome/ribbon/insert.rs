@@ -1,16 +1,15 @@
 //! The Insert tab: pages, objects, references, comments, page marks and signatures.
 
-use craft::menu::RibbonRow;
 use craft::ui::contract::Outbox;
 
 use super::items::{Item, choice, large, small};
-use super::{RibbonAction, airy_group};
+use super::{Groups, RibbonAction, airy_group};
 
 /// The tools of the Shapes button.
 const SHAPES: [&str; 8] =
     ["comment.line", "comment.arrow", "comment.square", "comment.circle", "comment.polygon", "comment.polyline", "comment.cloud", "comment.ink"];
 
-pub(super) fn insert_tab(row: &mut RibbonRow<'_>, seals: &[(usize, String)], actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn insert_tab(row: &mut Groups<'_, '_>, seals: &[(usize, String)], actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "insert.pages", tl!("Pages"), "fluent-document-add-24", |ui| {
         large(
             ui,

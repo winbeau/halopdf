@@ -315,9 +315,6 @@ pub struct HaloPdfApp {
     /// panes closed; leaving Read mode brings it back unless the user opened or closed a pane in
     /// Read mode meanwhile.
     right_before_read: Option<RightPanel>,
-    /// The user closed the Comments panel, so picking a comment tool leaves it closed until they
-    /// open it again (#225). Remembered across restarts.
-    pub comments_panel_closed: bool,
     /// The user closed the right panel, so opening a document leaves it closed instead of
     /// showing its comments or bookmarks (#1590). Remembered across restarts.
     pub right_panel_closed: bool,

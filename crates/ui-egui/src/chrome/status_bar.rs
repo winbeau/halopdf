@@ -81,7 +81,7 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
     let words = count::words(app, ui.ctx());
     let repaired = count::repaired(app);
     let Some(doc) = app.session.get(id) else { return };
-    let (secured, signed) = (doc.security_summary().is_some(), doc.is_signed());
+    let (secured, signed, marks) = (doc.security_summary().is_some(), doc.is_signed(), doc.redaction_marks());
     let units = app.units;
     let pane = app.right().is_some();
     let Some(view) = app.views.get_mut(index) else { return };
@@ -139,6 +139,14 @@ pub(super) fn show(app: &mut HaloPdfApp, ui: &mut Ui) {
             }
             if room > ROOM_FOR_SIZE {
                 Text::new(size.clone()).role(TypeRole::Label).shade(Shade::Muted).tooltip(tl!("Page size")).show(ui);
+            }
+            if marks > 0 {
+                // What is only marked is still in the file.
+                let label = crate::i18n::trn(crate::i18n::current(), marks as u64, "{n} area to redact", "{n} areas to redact");
+                let tip = tl!("What is marked is still in the file. Applies the marks, after asking.");
+                if status(ui, label, "own-redact", tip.into()) {
+                    asked.set(Some(Asked::Run("redact.apply")));
+                }
             }
             if secured && status(ui, tl!("Protected").into(), "fluent-lock-closed", tl!("Shows what the document's security allows.").into()) {
                 asked.set(Some(Asked::Security));

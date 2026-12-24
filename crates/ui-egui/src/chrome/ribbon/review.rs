@@ -1,15 +1,14 @@
 //! The Review tab: comments and marks on the text, comparing, redacting, protecting, and checking the document.
 
-use craft::menu::RibbonRow;
 use craft::ui::contract::Outbox;
 
 use super::items::{Item, choice, large, named, small};
-use super::{RibbonAction, RibbonState, airy_group};
+use super::{Groups, RibbonAction, RibbonState, airy_group};
 
 /// The marks on text of the Markup button.
 const MARKS: [&str; 6] = ["comment.highlight", "comment.underline", "comment.strikeout", "comment.squiggly", "comment.caret", "comment.replace"];
 
-pub(super) fn review_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn review_tab(row: &mut Groups<'_, '_>, state: &RibbonState, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "review.comments", tl!("Comments"), "fluent-comment-add-24", |ui| {
         let more = ["comment.freetext", "comment.callout", "comment.attach"].map(choice).into();
         large(
@@ -53,15 +52,20 @@ pub(super) fn review_tab(row: &mut RibbonRow<'_>, state: &RibbonState, actions: 
         large(
             ui,
             &[
-                Item::run("redact.mark", tl!("Redact"), ("own-redact", "own-redact")).full(tl!("Redact text and images")),
+                Item::tool("redact.mark", state.redact, tl!("Redact"), ("own-redact", "own-redact")).full(tl!("Redact text and images")),
                 Item::run("redact.apply", tl!("Apply"), ("fluent-checkmark-circle", "fluent-checkmark-circle-24")).full(tl!("Apply redactions…")),
             ],
         );
+        let more = ["redact.pages", "redact.properties"].map(choice).into();
         small(
             ui,
             &[
                 Item::run("redact.search", tl!("Find text"), ("fluent-document-search", "fluent-document-search")).full(tl!("Find text and redact…")),
+                Item::run("redact.clear", tl!("Clear all"), ("fluent-eraser", "fluent-eraser")).full(tl!("Clear redaction marks")),
                 Item::run("redact.sanitize", tl!("Sanitize"), ("fluent-broom", "fluent-broom")).full(tl!("Sanitize document…")),
+                Item::menu(more, tl!("More"), ("fluent-options", "fluent-options"))
+                    .full(tl!("More for redaction"))
+                    .about(tl!("Marks whole pages, or sets how the redacted areas look.")),
             ],
         );
     });

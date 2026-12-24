@@ -95,7 +95,6 @@ pub struct Behavior {
     pub always_default_view: Option<bool>,
     pub show_form_field_reminder: Option<bool>,
     pub highlight_fields: Option<bool>,
-    pub comments_panel_closed: Option<bool>,
     pub right_panel_closed: Option<bool>,
     /// JSON text: the Scan & OCR choices.
     pub ocr: Option<String>,
@@ -662,7 +661,6 @@ pub fn import_json(text: &str) -> (HaloPdfSettings, Vec<SectionError>) {
             always_default_view: r.bool("always_default_view"),
             show_form_field_reminder: r.bool("show_form_field_reminder"),
             highlight_fields: r.bool("highlight_fields"),
-            comments_panel_closed: r.bool("comments_panel_closed"),
             right_panel_closed: r.bool("right_panel_closed"),
             ocr: r.text("ocr"),
             default_zoom: r.string("default_zoom"),

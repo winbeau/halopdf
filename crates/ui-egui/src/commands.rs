@@ -782,10 +782,6 @@ impl HaloPdfApp {
                 }
                 self.comment_prefs.group_tool[tool.group()] = tool;
                 self.quick_tool = crate::QuickTool::Comment(tool);
-                // Acrobat opens the Comments panel with the commenting tools, unless the user closed it.
-                if self.right().is_none() && !self.comments_panel_closed {
-                    self.choose_right_panel(Some(RightPanel::Comments));
-                }
                 // A text selection made before picking a markup tool is marked right away, on
                 // every page it covers, in one undo step.
                 if let (Some(kind), Some(i)) = (tool.markup(), active)
@@ -1067,9 +1063,13 @@ impl HaloPdfApp {
             "a11y.tags" => self.choose_right_panel(Some(RightPanel::Tags)),
             "a11y.reading_options" => self.open_properties(ctx, PropsTab::Advanced),
             "redact.mark" => {
-                self.quick_tool = crate::QuickTool::Redact;
+                let in_hand = std::mem::replace(&mut self.quick_tool, crate::QuickTool::Redact) == crate::QuickTool::Redact;
+                // As for Edit text, the pane stays closed, so the page keeps its size, until the tool in hand is asked for
+                // again: the ribbon applies and clears the marks, and the status bar counts them.
                 self.left = crate::LeftPanel::Tool("redact");
-                self.reveal_tools();
+                if in_hand {
+                    self.reveal_tools();
+                }
                 // A text selection made first is marked right away, on every page it covers, in
                 // one undo step.
                 if let Some(i) = active

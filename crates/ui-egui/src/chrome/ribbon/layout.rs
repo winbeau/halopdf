@@ -1,12 +1,11 @@
 //! The Layout tab: the pages themselves, in order, upright, cut to size, and in and out of the document.
 
-use craft::menu::RibbonRow;
 use craft::ui::contract::Outbox;
 
 use super::items::{Item, choice, large, small};
-use super::{RibbonAction, airy_group};
+use super::{Groups, RibbonAction, airy_group};
 
-pub(super) fn layout_tab(row: &mut RibbonRow<'_>, actions: &mut Outbox<'_, RibbonAction>) {
+pub(super) fn layout_tab(row: &mut Groups<'_, '_>, actions: &mut Outbox<'_, RibbonAction>) {
     airy_group(row, "layout.organize", tl!("Organize"), "fluent-grid-24", |ui| {
         large(ui, &[Item::run("page.organize", tl!("Organize"), ("fluent-grid", "fluent-grid-24")).full(tl!("Organize pages"))]);
     });

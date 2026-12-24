@@ -2131,10 +2131,7 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     let mut image_action = pick.image;
     match pick.canvas {
         Some(comments::CanvasAction::Edit(e)) => app.views[index].session.pending_edit = Some(*e),
-        Some(comments::CanvasAction::OpenComments) => {
-            app.comments_panel_closed = false;
-            crate::side_panels::set_panel_visible(app, RightPanel::Comments.into(), true);
-        }
+        Some(comments::CanvasAction::OpenComments) => crate::side_panels::set_panel_visible(app, RightPanel::Comments.into(), true),
         Some(comments::CanvasAction::Command(id)) => {
             app.execute(ui.ctx(), id);
         }

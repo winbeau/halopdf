@@ -181,7 +181,6 @@ impl HaloPdfApp {
             always_default_view: Some(self.always_default_view),
             show_form_field_reminder: Some(self.show_form_field_reminder),
             highlight_fields: Some(self.highlight_fields),
-            comments_panel_closed: Some(self.comments_panel_closed),
             right_panel_closed: Some(self.right_panel_closed),
             ocr: json_text(&self.ocr_draft.to_pref()),
             default_zoom: Some(self.view_defaults.zoom_name().to_string()),
@@ -521,9 +520,6 @@ impl HaloPdfApp {
         }
         if let Some(on) = b.highlight_fields {
             self.highlight_fields = on;
-        }
-        if let Some(closed) = b.comments_panel_closed {
-            self.comments_panel_closed = closed;
         }
         if let Some(closed) = b.right_panel_closed {
             self.right_panel_closed = closed;

@@ -922,12 +922,12 @@ fn a_pane_closed_in_read_mode_stays_closed_when_leaving_it() {
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Navigation pane").click();
     h.run_steps(3);
     assert_eq!(right(h.state()), None);
-    assert!(h.state().comments_panel_closed);
+    assert!(h.state().right_panel_closed);
     // Leave Read mode through the toolbar.
     leave_read_mode(&mut h);
     assert_eq!(h.state().mode, Mode::AllTools);
     assert_eq!(right(h.state()), None, "the pane closed in Read mode stays closed");
-    assert!(h.state().comments_panel_closed);
+    assert!(h.state().right_panel_closed);
     // The same through the Read mode command.
     h.state_mut().choose_right_panel(Some(RightPanel::Comments));
     run_command(&mut h, "view.read_mode");
@@ -939,7 +939,7 @@ fn a_pane_closed_in_read_mode_stays_closed_when_leaving_it() {
     h.run_steps(3);
     assert_ne!(h.state().mode, Mode::Read);
     assert_eq!(right(h.state()), None);
-    assert!(h.state().comments_panel_closed);
+    assert!(h.state().right_panel_closed);
 }
 
 /// A middle click on a tab closes it, as in Acrobat and browsers (#1853); a tab with unsaved
