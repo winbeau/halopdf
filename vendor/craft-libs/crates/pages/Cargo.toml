@@ -1,6 +1,6 @@
 [package]
 name = "craft-pages"
-description = "Pages for the Craft document apps: page geometry, page setup, page ranges and numbering; with `ui`, the page view, thumbnails, page setup dialog, rulers' margin handles, header and footer zones and document tables."
+description = "Pages of a document: their places on screen and page ranges; with `ui`, the page view, thumbnails, text selection and the page range field."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -20,13 +20,11 @@ workspace = true
 suite = ["screen-testing", "craft-ui/suite"]
 default = []
 # The page widgets (`craft_pages::ui`), on craft-ui.
-ui = ["dep:craft-behavior", "dep:craft-keymap", "dep:craft-ui", "dep:craft-theme", "dep:egui", "dep:serde_json", "craft-text/ui"]
+ui = ["dep:craft-behavior", "dep:craft-keymap", "dep:craft-ui", "dep:craft-theme", "dep:egui", "dep:serde_json"]
 # The stories and the integration tests (`tests/it`).
 screen-testing = ["ui", "craft-ui/testing"]
 
 [dependencies]
-# `numbering` formats page numbers with craft-text's list number styles.
-craft-text = { path = "../text", default-features = false }
 kurbo = { workspace = true }
 serde = { workspace = true }
 # `ui::range` keeps a page-range row's value as a dialog's JSON field.
