@@ -9,6 +9,9 @@
 //! component with no label of its own is named by its field label, which is on screen, and shows none.
 //! A component that paints its label shows it whole as the tooltip when the paint cut it. A canvas control shows no
 //! label as its tooltip: its rect is the canvas, and its parts carry their own tooltips.
+//!
+//! A control's own tooltip of several lines sets them apart: its name in semibold, what it does, and in muted text why it
+//! is off ([`TipWords`]).
 
 use super::cx::{Decls, PartExtras};
 use super::overlay::{self, Anchor, Layer, Overlay, Place};
@@ -24,7 +27,7 @@ use crate::runtime::memory::{self, sub};
 use crate::runtime::motion;
 use crate::runtime::pass_state;
 use crate::runtime::{drag, frame, pointer};
-use crate::style::{ComponentStyle, Flags, StyleColor, StyleCx, SurfaceKind, SurfaceLook};
+use crate::style::{ComponentStyle, Flags, Span, StyleColor, StyleCx, SurfaceKind, SurfaceLook};
 use craft_behavior::PartRef;
 use craft_behavior::overlay::{Align, Side};
 use craft_behavior::{Metrics, OwnerClass};
@@ -88,24 +91,74 @@ pub(crate) fn resolve_spec(env: &crate::runtime::env::EnvView<'_>, spec: &Toolti
     env.resolve(label).as_str().to_owned()
 }
 
-/// The text the component's own tooltip shows, or `None` when it has none: its validity message when no container
+/// What a tooltip says.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct TipWords {
+    /// The text.
+    said: String,
+    /// Why the control is off.
+    off: Option<String>,
+    /// The text is of a control: with more than its name to say, the name, which is the first line, stands out.
+    control: bool,
+}
+
+impl TipWords {
+    /// A tooltip of `text` alone.
+    fn plain(text: String) -> Self {
+        TipWords { said: text, ..TipWords::default() }
+    }
+
+    /// All of it, a line each.
+    fn text(&self) -> String {
+        self.off.as_ref().map_or_else(|| self.said.clone(), |off| format!("{}\n{off}", self.said))
+    }
+
+    /// The parts that stand apart, in reading order: the name, what else is said, and why the control is off.
+    fn runs(&self) -> impl Iterator<Item = TextRun<'_>> {
+        let (name, more) = match self.said.split_once('\n').filter(|_| self.control) {
+            Some((name, more)) => (name, Some(more)),
+            None => (self.said.as_str(), None),
+        };
+        let strong = more.is_some() || self.off.is_some();
+        let name = if strong { Span::new(name).strong() } else { Span::new(name) };
+        let off = self.off.as_deref().map(|off| Span::new(off).muted());
+        let spans = [Some(name), more.map(Span::new), off].into_iter().flatten();
+        spans.map(|span| TextRun::spans(vec![span]).wrap(Wrap::Wrap))
+    }
+}
+
+/// What the component's own tooltip says, or `None` when it has none: its validity message when no container
 /// shows it (`message`); else a base text with the bound command's chord, and the bound command's hint on a line
 /// after it; else, with no base text, the hint alone with the chord. The base is the tooltip's text, or its disabled
-/// text while disabled; else the full label when the paint cut it, or its own label when the component declares it
+/// text while disabled, whose lines after the first say why, as the tooltip's `reason` and the hint of a command that is
+/// off do; else the full label when the paint cut it, or its own label when the component declares it
 /// paints no label (`shows_label`), its face dropped the label (`PaintRecord::label_dropped`) or its command has a
 /// hint that is not shown alone (`CommandState::hint_alone`).
 ///
 /// A canvas control (`canvas_control`) never shows its label: its rect is the canvas it is shown over, not a face of
 /// its own, so the label would show wherever the pointer rests on the page ("Rulers margins" over a whole page). Its
 /// parts name themselves with their own tooltips (a margin edge's "Left Margin").
-fn text_of(core: &super::CxCore<'_>, shows_label: bool, canvas_control: bool, message: Option<&str>) -> Option<String> {
+fn text_of(core: &super::CxCore<'_>, shows_label: bool, canvas_control: bool, message: Option<&str>) -> Option<TipWords> {
     count_text(&core.ctx);
     if let Some(message) = message {
-        return Some(message.to_owned());
+        return Some(TipWords::plain(message.to_owned()));
     }
     let hint = core.command.as_deref().and_then(|command| command.hint.as_deref()).filter(|hint| !hint.is_empty());
+    let enabled = core.resolved.enabled;
+    let mut why: Vec<String> = Vec::new();
     let base = match core.resolved.tooltip.map(|tooltip| tooltip.spec()) {
-        Some(spec) => Some(resolve_spec(&core.env, spec, core.resolved.enabled)),
+        Some(spec) => {
+            let mut text = resolve_spec(&core.env, spec, enabled);
+            if !enabled
+                && spec.disabled_text.is_some()
+                && let Some((name, more)) = text.split_once('\n')
+            {
+                why.push(more.to_owned());
+                text = name.to_owned();
+            }
+            why.extend(spec.reason.as_ref().filter(|_| !enabled).map(|reason| core.env.resolve(reason).as_str().to_owned()));
+            Some(text)
+        }
         None if canvas_control => return None,
         None => {
             let paint = core.paint.borrow();
@@ -121,12 +174,16 @@ fn text_of(core: &super::CxCore<'_>, shows_label: bool, canvas_control: bool, me
         Some(chord) => with_chord(text, chord, platform),
         None => text.to_owned(),
     };
-    match (base, hint) {
-        (Some(base), Some(hint)) => Some(format!("{}\n{hint}", chorded(&base))),
-        (Some(base), None) => Some(chorded(&base)),
-        (None, Some(hint)) => Some(chorded(hint)),
-        (None, None) => None,
-    }
+    let said = match (base, hint) {
+        (Some(base), Some(hint)) if enabled => format!("{}\n{hint}", chorded(&base)),
+        (Some(base), hint) => {
+            why.extend(hint.map(str::to_owned));
+            chorded(&base)
+        }
+        (None, Some(hint)) => chorded(hint),
+        (None, None) => return None,
+    };
+    Some(TipWords { said, off: (!why.is_empty()).then(|| why.join("\n")), control: true })
 }
 
 /// A tooltip's text with the chord that does the same, as every tooltip shows a key: "Hide Layers (⌘,)". In a text of
@@ -188,7 +245,7 @@ pub(crate) fn run(core: &super::CxCore<'_>, input: TipIn<'_>) {
     };
     let (shows_label, canvas_control, message) = (input.shows_label, input.canvas_control, input.message.as_deref());
     let text = || match &part {
-        Some(part) => Some(spec_text(&core.ctx, &core.env, part.spec, core.resolved.enabled)),
+        Some(part) => Some(TipWords::plain(spec_text(&core.ctx, &core.env, part.spec, core.resolved.enabled))),
         None => text_of(core, shows_label, canvas_control, message),
     };
     let call = TipCall {
@@ -217,7 +274,7 @@ pub fn attach(response: &egui::Response, tooltip: &Tooltip) {
     let Some(env) = Env::root_of(ctx) else { return };
     memory::register_owner(ctx, response.id);
     let spec = tooltip.spec();
-    let text = || Some(spec_text(ctx, &env.view(), spec, response.enabled()));
+    let text = || Some(TipWords::plain(spec_text(ctx, &env.view(), spec, response.enabled())));
     let call = TipCall {
         ctx,
         owner: response.id,
@@ -246,7 +303,7 @@ pub fn at_pointer(ui: &Ui, owner: egui::Id, tip: Option<&Tooltip>, at: Option<eg
     let ctx = ui.ctx();
     let env = Env::of(ui);
     let spec = tip.map(Tooltip::spec);
-    let text = || spec.map(|spec| spec_text(ctx, &env.view(), spec, true));
+    let text = || spec.map(|spec| TipWords::plain(spec_text(ctx, &env.view(), spec, true)));
     let call = TipCall {
         ctx,
         owner,
@@ -278,7 +335,7 @@ struct TipCall<'a> {
     /// The rect the tooltip hangs from, in the layer's space.
     rect: Rect,
     /// Builds the text; `show_tip` calls it only for a tooltip that is wanted or shown.
-    text: &'a dyn Fn() -> Option<String>,
+    text: &'a dyn Fn() -> Option<TipWords>,
     rich: Option<TipFn<'a>>,
     spec: Option<&'a TooltipSpec>,
     /// The tooltip shows at the pointer whatever its spec's `at` says.
@@ -296,7 +353,7 @@ fn show_tip(call: TipCall<'_>) {
         call;
     let state_id = sub(id, "tip_state");
     let built = std::cell::OnceCell::new();
-    let text = || built.get_or_init(build).as_deref();
+    let text = || built.get_or_init(build).as_ref();
     let wants = wants_input && (rich.is_some() || text().is_some());
     // A component no pointer or keyboard wants a tooltip of, with no timer or fading layer left from before, has
     // nothing to advance.
@@ -363,8 +420,8 @@ fn show_tip(call: TipCall<'_>) {
     overlay::host(ctx, &layer, &mut |ui| match rich.take() {
         Some(content) => content(ui),
         None => {
-            if let Some(text) = text() {
-                let tip = TipText { common: Common::default(), text }.id_salt(tip_id).show(ui);
+            if let Some(words) = text() {
+                let tip = TipText { common: Common::default(), words: words.clone() }.id_salt(tip_id).show(ui);
                 if let Some(node) = describes {
                     // The described control's node was written earlier in the pass; the relation joins it.
                     let patch = LabelPatch::DescribedBy { node, label: tip.id };
@@ -394,24 +451,26 @@ pub struct TipStyle {
     surface: SurfaceLook,
     #[style(metrics)]
     metrics: Metrics,
+    /// Between the name, what the control does and why it is off: `space.gap.tight`.
+    gap: f32,
 }
 
 /// The text of a tooltip, on a popup surface.
 #[derive(crate::contract::Component)]
 #[component(sample = TipText::sample)]
-pub(crate) struct TipText<'a> {
+pub(crate) struct TipText {
     #[common]
     common: Common,
-    text: &'a str,
+    words: TipWords,
 }
 
-impl TipText<'static> {
+impl TipText {
     fn sample() -> Self {
-        TipText { common: Common::default(), text: "Hides the layer" }
+        TipText { common: Common::default(), words: TipWords::plain("Hides the layer".to_owned()) }
     }
 }
 
-impl Component for TipText<'_> {
+impl Component for TipText {
     const ROLE: super::Role = super::Role::TOOLTIP;
     const PARTS: bool = false;
     const INPUT: craft_behavior::Input = craft_behavior::Input::Display;
@@ -425,11 +484,12 @@ impl Component for TipText<'_> {
         let clear = metrics.padding.start;
         metrics.padding.top = metrics.padding.top.max(clear);
         metrics.padding.bottom = metrics.padding.bottom.max(clear);
-        TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics }
+        TipStyle { surface: SurfaceLook::new(Stateful::new(fill)).kind(SurfaceKind::Popup), metrics, gap: cx.tokens.space.gap.tight }
     }
 
     fn measure(&mut self, cx: &super::MeasureCx<'_, Self>) -> Vec2 {
-        cx.layout(&TextRun::new(self.text).wrap(Wrap::Wrap)).size()
+        let sizes = self.words.runs().map(|run| cx.layout(&run).size());
+        sizes.reduce(|all, next| Vec2::new(all.x.max(next.x), all.y + cx.style.gap + next.y)).unwrap_or_default()
     }
 
     fn sense(&self) -> craft_behavior::Sense {
@@ -437,12 +497,14 @@ impl Component for TipText<'_> {
     }
 
     fn access(&self, access: &mut Access, _: &Cx<'_, Self>) {
-        access.name(Name::Text(self.text.to_owned()));
+        access.name(Name::Text(self.words.text()));
     }
 
     fn paint(&mut self, ui: &mut super::PaintUi<'_>, cx: &Cx<'_, Self>) {
-        let rect: Rect = cx.content_rect;
-        ui.draw().text(rect, &TextRun::new(self.text).wrap(Wrap::Wrap));
+        let mut rect: Rect = cx.content_rect;
+        for run in self.words.runs() {
+            rect.min.y += ui.draw().text(rect, &run).size().y + cx.style.gap;
+        }
     }
 
     fn finish(self, cx: Cx<'_, Self>) -> egui::Response {
