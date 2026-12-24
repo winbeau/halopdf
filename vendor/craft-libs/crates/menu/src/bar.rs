@@ -24,9 +24,6 @@ use crate::layout::Target;
 use crate::model::{MenuBar, MenuRole};
 use crate::palette::entries_of;
 
-/// Whether a menu of the bar is open; the app's single-key shortcuts wait while it is true.
-pub use craft_ui::menu::bar::{is_focused, is_open};
-
 craft_ui::words! {
     /// The words of the in-window bar that the menu family does not hold.
     struct BarWords {
@@ -116,21 +113,6 @@ impl<'a> MenuBarUi<'a> {
     /// app turns it off while a modal dialog or the shortcut recorder has the keys.
     pub fn keyboard(mut self, on: bool) -> MenuBarUi<'a> {
         self.keyboard = Some(on);
-        self
-    }
-
-    /// Preferred mnemonics, each for a menu or submenu by its title as shown or for an item by its command id:
-    /// the row takes that letter when its label has it and no row before it in its menu took it. Every other row
-    /// takes the first unused letter of its label, word starts first.
-    pub fn mnemonics(mut self, preferred: &'a [(&'a str, char)]) -> MenuBarUi<'a> {
-        self.preferred = preferred;
-        self
-    }
-
-    /// Start the [`MenuRole::Help`] menu with a search field over every command of the bar
-    /// ([`MenuBar::help_entries`]). A bar with no Help menu has no field.
-    pub fn help_search(mut self, on: bool) -> MenuBarUi<'a> {
-        self.help_search = on;
         self
     }
 

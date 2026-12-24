@@ -79,11 +79,6 @@ impl Flow {
         if self.rtl { self.rect.right() } else { self.rect.left() }
     }
 
-    /// The x of the end edge.
-    pub fn end_x(&self) -> f32 {
-        if self.rtl { self.rect.left() } else { self.rect.right() }
-    }
-
     /// The full-height rect `width` wide that begins `start` from the start edge.
     pub fn span(&self, start: f32, width: f32) -> Rect {
         let (min, max) = if self.rtl {
@@ -152,12 +147,5 @@ impl Flow {
         }
         let mirrored = |x: f32| self.rect.right() - (x - self.rect.left());
         Rect::from_min_max(Pos2::new(mirrored(logical.max.x), logical.min.y), Pos2::new(mirrored(logical.min.x), logical.max.y))
-    }
-
-    /// The same rect placed left to right, for a site that places by explicit rects and must not mirror (a
-    /// free-position board, a waveform). `reason` names why; every call site is a counted exception.
-    pub const fn unmirrored(rect: Rect, reason: &'static str) -> Flow {
-        let _ = reason;
-        Flow { rect, rtl: false }
     }
 }

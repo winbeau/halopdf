@@ -356,8 +356,6 @@ pub enum TabReach {
 }
 
 impl KeyUse {
-    /// A multi-line text field: Up and Down move the caret.
-    pub const TEXT_MULTILINE: KeyUse = KeyUse::of(Input::Text).with_keep(KeepKeys::BlockArrows);
     /// A code editor: Tab inserts.
     pub const CODE: KeyUse = KeyUse::of(Input::Editor).with_keep(KeepKeys::Tab);
     /// A document canvas: all arrows, no activation, and the key that marks its window as showing a document.
@@ -493,12 +491,6 @@ impl KeyUse {
         self
     }
 
-    /// The same use with `end` as the meaning of a bare End.
-    pub const fn with_end(mut self, end: EndKey) -> Self {
-        self.end = end;
-        self
-    }
-
     /// The same use with `keep` as the keys it keeps from the key stage.
     pub const fn with_keep(mut self, keep: KeepKeys) -> Self {
         self.keep = keep;
@@ -523,11 +515,6 @@ impl KeyUse {
     /// a field inside the chrome.
     pub const fn is_document_editor(&self) -> bool {
         self.chrome_key && matches!(self.owner, OwnerClass::Text)
-    }
-
-    /// Whether the component claims `chord`.
-    pub fn claims_chord(&self, chord: &Chord) -> bool {
-        self.claims.contains(chord)
     }
 }
 

@@ -234,12 +234,6 @@ impl<'a, T: Value> Bind<'a, T> {
         self
     }
 
-    /// When a write-through source is written.
-    pub fn policy(mut self, policy: EditPolicy) -> Self {
-        self.policy = policy;
-        self
-    }
-
     /// The check on a value: `Fix` replaces it; `Warn`, `Refuse` and `Error` set the component's state, and `Refuse`
     /// also refuses a commit. `check` is a `fn`, which captures nothing; a check that reads other values takes them as
     /// inputs ([`check_with`](Self::check_with)).

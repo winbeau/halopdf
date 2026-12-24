@@ -1,7 +1,5 @@
 use std::{fmt, sync::Arc};
 
-/// The id of the theme that stands for each app's own palette.
-pub const APP_DEFAULT: &str = "craft.app-default";
 /// The suite's default theme: the id apps normally put in their [`crate::AppDefaults`].
 pub const SUITE_DEFAULT: &str = "craft.artcraft";
 /// Ids with this prefix belong to the built-in themes and [`APP_DEFAULT`].
@@ -31,12 +29,6 @@ pub enum IdError {
     DeviceName,
 }
 
-/// Windows refuses these as file names, with any extension.
-const DEVICE_NAMES: [&str; 22] = [
-    "con", "nul", "aux", "prn", "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9", "lpt1", "lpt2", "lpt3", "lpt4", "lpt5",
-    "lpt6", "lpt7", "lpt8", "lpt9",
-];
-
 /// The form shared by theme and app ids.
 fn check_form(s: &str) -> Result<(), IdError> {
     if !(2..=MAX_LEN).contains(&s.len()) {
@@ -52,20 +44,6 @@ fn check_form(s: &str) -> Result<(), IdError> {
     Ok(())
 }
 
-/// The form, then the rules for ids users create, which become file names: no reserved `craft.` prefix and no Windows
-/// device name as the first dot-separated part.
-fn check_user(s: &str) -> Result<(), IdError> {
-    check_form(s)?;
-    let first = s.split('.').next().unwrap_or_default();
-    if s.starts_with(RESERVED_PREFIX) {
-        Err(IdError::Reserved)
-    } else if DEVICE_NAMES.iter().any(|d| first.eq_ignore_ascii_case(d)) {
-        Err(IdError::DeviceName)
-    } else {
-        Ok(())
-    }
-}
-
 /// The id of an icon pack a theme names: the same form as a [`ThemeId`]. `craft.` ids are the built-in sets
 /// (`craft.lucide`, `craft.phosphor`, `craft.carbon`, `craft.tabler`); other ids name packs in the suite library.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -79,21 +57,9 @@ impl IconPackId {
         Ok(IconPackId(Arc::from(s)))
     }
 
-    /// [`IconPackId::parse`], refusing the reserved `craft.` prefix and Windows device names: for packs users create
-    /// or import, whose ids become file names.
-    pub fn parse_user(s: &str) -> Result<Self, IdError> {
-        check_user(s)?;
-        Ok(IconPackId(Arc::from(s)))
-    }
-
     /// The id as text.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// True for the built-in sets' `craft.` ids.
-    pub fn is_builtin(&self) -> bool {
-        self.0.starts_with(RESERVED_PREFIX)
     }
 }
 
@@ -146,13 +112,6 @@ impl ThemeId {
         Ok(ThemeId(Arc::from(s)))
     }
 
-    /// [`ThemeId::parse`], refusing the reserved `craft.` prefix and Windows device names: for
-    /// themes users create or import, whose ids become file names.
-    pub fn parse_user(s: &str) -> Result<Self, IdError> {
-        check_user(s)?;
-        Ok(ThemeId(Arc::from(s)))
-    }
-
     /// For the crate's own constants, which are valid by construction (a test checks each).
     pub(crate) fn from_static(s: &'static str) -> Self {
         ThemeId(Arc::from(s))
@@ -166,16 +125,6 @@ impl ThemeId {
     /// The id as text.
     pub fn as_str(&self) -> &str {
         &self.0
-    }
-
-    /// True for every id in the reserved `craft.` namespace, including [`APP_DEFAULT`].
-    pub fn is_builtin(&self) -> bool {
-        self.0.starts_with(RESERVED_PREFIX)
-    }
-
-    /// Whether this is [`APP_DEFAULT`].
-    pub fn is_app_default(&self) -> bool {
-        &*self.0 == APP_DEFAULT
     }
 }
 

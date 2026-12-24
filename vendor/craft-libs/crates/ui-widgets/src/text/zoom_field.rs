@@ -111,13 +111,6 @@ impl ZoomField {
         self
     }
 
-    /// Uses the status bar's space and field appearance.
-    #[must_use]
-    pub(crate) fn status_bar(mut self) -> Self {
-        self.status_bar = true;
-        self
-    }
-
     /// Shows the field and reports the view changes it made.
     pub fn show(self, ui: &mut Ui) -> ZoomFieldOutput {
         self.show_in(ui, None)

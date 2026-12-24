@@ -10,24 +10,6 @@ use egui::Pos2;
 use serde_json::Value;
 use std::path::PathBuf;
 
-/// A request to render a preview of `options`, numbered so the host's answer can be matched to the settings it was
-/// rendered for: an answer with an older `revision` than the dialog's latest request is stale.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct PreviewRequest<O> {
-    /// The request's number; it grows with every change of `options`.
-    pub revision: u64,
-    /// The settings to render with.
-    pub options: O,
-}
-
-impl<O> PreviewRequest<O> {
-    /// A request numbered `revision` for `options`.
-    pub fn new(revision: u64, options: O) -> Self {
-        Self { revision, options }
-    }
-}
-
 /// The requests of parameter rows that the host answers: the colour picker, the file dialog, the eyedropper and a
 /// folder listing, the click on a dialog's preview picture (an eyedropper there samples it), a step of its preview
 /// pager, a footer or row button that keeps the dialog open (one action channel: footer and row ids share one
@@ -107,11 +89,6 @@ impl HostRequests {
         self.path.take()
     }
 
-    /// The eyedropper toggle that was pressed, once.
-    pub fn take_eyedropper(&mut self) -> Option<EyedropperRequest> {
-        self.eyedropper.take()
-    }
-
     /// The preview picture's point the last click landed on, once.
     pub fn take_preview_click(&mut self) -> Option<Pos2> {
         self.preview_click.take()
@@ -127,11 +104,6 @@ impl HostRequests {
     pub fn answer_path(&mut self, key: impl Into<String>, path: PathBuf) {
         self.path = None;
         self.answers.push(HostAnswer::Path { key: key.into(), path });
-    }
-
-    /// Answers the eyedropper request `key` with the sampled `color`.
-    pub fn answer_eyedropper(&mut self, key: impl Into<String>, color: Srgba) {
-        self.answers.push(HostAnswer::Eyedropper { key: key.into(), color });
     }
 
     /// The answers the host gave since the last call, in order, for the dialog to apply.
@@ -211,17 +183,6 @@ impl HostRequests {
         self.listing = Some(request);
     }
 
-    /// The folder listing that was requested, once.
-    pub fn take_listing(&mut self) -> Option<ListingRequest> {
-        self.listing.take()
-    }
-
-    /// Answers the listing request `key` with the `files` of its folder: the dialog applies them in its next pass.
-    pub fn answer_listing(&mut self, key: impl Into<String>, files: Vec<PathBuf>) {
-        self.listing = None;
-        self.answers.push(HostAnswer::Listing { key: key.into(), files });
-    }
-
     /// Shows `color` as the live preview of the colour row `key` while it is picked; `None` ends the preview. A newer
     /// colour for the same row replaces the earlier one.
     pub fn preview_color(&mut self, key: impl Into<String>, color: Option<Srgba>) {
@@ -236,11 +197,6 @@ impl HostRequests {
     /// value, and writes none of them into its values.
     pub fn previewed_colors(&self) -> &[(String, Srgba)] {
         &self.previews
-    }
-
-    /// Drops the colour request not taken yet (the picker was cancelled).
-    pub fn cancel_color(&mut self) {
-        self.color = None;
     }
 
     /// Drops the eyedropper request not taken yet.

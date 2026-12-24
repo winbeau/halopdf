@@ -70,11 +70,6 @@ impl AppSizes {
         })
     }
 
-    /// The block as `sizes.json` text, which [`AppSizes::parse`] reads back.
-    pub fn to_json(&self) -> String {
-        format::write_app_sizes(self)
-    }
-
     /// Whether no path is overridden.
     pub fn is_empty(&self) -> bool {
         self.all.is_empty() && self.compact.is_empty() && self.comfortable.is_empty()

@@ -53,15 +53,6 @@ impl Snap {
         Snap { targets, options, tolerance: None, os: Platform::current(), whole_pixels: false }
     }
 
-    /// This snap rounding every point it gives to whole document units when `on`: the pixel grid for drawn points and
-    /// transform boxes (Preferences > Tools > Snap Vector Tools and Transforms to Pixel Grid, as the app decides it
-    /// applies). The rounding follows the target snap and holds with snapping off or suspended by its key.
-    #[must_use]
-    pub fn whole_pixels(mut self, on: bool) -> Self {
-        self.whole_pixels = on;
-        self
-    }
-
     /// Whether this snap rounds its points to whole document units.
     pub fn rounds_to_pixels(&self) -> bool {
         self.whole_pixels

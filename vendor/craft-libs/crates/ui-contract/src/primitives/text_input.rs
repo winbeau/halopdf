@@ -1,6 +1,5 @@
 //! The types of text parts and editors (18.2, 18.4): keys, options, completion and the own-caret editor state.
 
-use crate::primitives::TextLayout;
 use crate::runtime::env::{Label, Message};
 use crate::style::Ink;
 use craft_behavior::{PartKey, TextPos};
@@ -217,11 +216,6 @@ pub struct Completion {
 }
 
 impl Completion {
-    /// A candidate shown as `label` that inserts `insert`.
-    pub fn new(label: impl Into<Label>, insert: impl Into<String>) -> Self {
-        Completion { label: label.into(), insert: insert.into(), mark: None, description: None }
-    }
-
     /// Sets the mark before the label.
     #[must_use]
     pub fn mark(mut self, mark: impl Into<Label>) -> Self {
@@ -328,13 +322,6 @@ pub use crate::runtime::ime::EditorSurrounding;
 pub use egui::ime_context::ImeMutationStamp as ImeStamp;
 
 impl<'a> EditorState<'a> {
-    /// Reports `s` as the committed text around the caret, for the input-method target at `epoch`.
-    #[must_use]
-    pub fn surrounding(mut self, epoch: u64, s: EditorSurrounding<'a>) -> Self {
-        self.surrounding = Some((epoch, s));
-        self
-    }
-
     /// A state with no selection, no marked text and nothing to undo.
     pub const fn new(caret: Rect, lines: &'a [EditorLine<'a>], caret_at: TextPos) -> Self {
         EditorState {
@@ -348,21 +335,5 @@ impl<'a> EditorState<'a> {
             can_redo: false,
             surrounding: None,
         }
-    }
-
-    /// Reports an editor that draws the input method's marked text, `composing` while it shows some
-    /// ([`EditorState::shows_marked`]).
-    #[must_use]
-    pub const fn marked(mut self, composing: bool) -> Self {
-        self.shows_marked = true;
-        self.composing = composing;
-        self
-    }
-}
-
-impl TextLayout {
-    /// The layout's runs as the borrowed runs an editor line takes.
-    pub fn editor_runs(&self) -> Vec<EditorRun<'_>> {
-        self.runs().iter().map(|run| EditorRun::new(run.bytes.clone(), run.rtl, &run.positions, &run.widths)).collect()
     }
 }

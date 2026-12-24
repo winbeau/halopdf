@@ -114,11 +114,6 @@ impl DialogFields {
         self.values.get(key)
     }
 
-    /// The value under `key`, mutably.
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut FieldValue> {
-        self.values.get_mut(key)
-    }
-
     /// Removes `key` and returns its value.
     pub fn remove(&mut self, key: &str) -> Option<FieldValue> {
         self.values.remove(key)

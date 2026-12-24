@@ -8,59 +8,11 @@
 
 use serde::Serialize;
 
-use craft_keymap::{CommandDef, CommandKind, CommandRef, Keymap};
+use craft_keymap::{CommandRef, Keymap};
 
+use super::DialogState;
 use super::state::Target;
 use super::view::area_key;
-use super::{Area, DialogState, ShortcutsDialog};
-
-fn is_tool(b: &CommandDef) -> bool {
-    matches!(b.kind, CommandKind::Tool { .. })
-}
-
-fn application_menus(b: &CommandDef) -> bool {
-    !is_tool(b) && b.paths.first().and_then(|p| p.first()).is_some()
-}
-
-fn panel_menus(b: &CommandDef) -> bool {
-    !is_tool(b) && !b.scope.is_app()
-}
-
-impl Area {
-    /// Photoshop's Shortcuts For entries over the catalog: Application Menus (commands with a
-    /// menu path in a top menu), Panel Menus (commands whose home scope is a panel) and Tools
-    /// ([`craft_keymap::CommandKind::Tool`]). With [`super::Options::area_tabs`] off they are the Show
-    /// dropdown's entries, as Photoshop's dropdown.
-    pub fn photoshop() -> Vec<Area> {
-        vec![
-            Area::new("photoshop.menus", "Application Menus", application_menus),
-            Area::new("photoshop.panels", "Panel Menus", panel_menus),
-            Area::new("photoshop.tools", "Tools", is_tool),
-        ]
-    }
-}
-
-/// A tab of the app's own beside Keyboard Shortcuts (a Menus tab that hides and colours menu
-/// items, say). The dialog draws a tab strip when there is one;
-/// OK and Cancel apply to every tab, so the body edits the app's own draft and the app commits
-/// it on [`super::Outcome::Ok`].
-#[non_exhaustive]
-pub struct DialogTab<'a> {
-    /// The automation id (`menus`, `toolbar`).
-    pub id: &'static str,
-    /// The tab's label, translated by the app.
-    pub label: String,
-    /// Draws the tab's body in the dialog's body; returns true when it changed something
-    /// (the dialog then reports [`super::Outcome::Changed`]).
-    pub body: Box<dyn FnMut(&mut egui::Ui) -> bool + 'a>,
-}
-
-impl<'a> DialogTab<'a> {
-    /// A tab with the automation id `id`, the translated `label` and the body `body`.
-    pub fn new(id: &'static str, label: impl Into<String>, body: impl FnMut(&mut egui::Ui) -> bool + 'a) -> Self {
-        DialogTab { id, label: label.into(), body: Box::new(body) }
-    }
-}
 
 /// The dialog's view of [`DialogTab`]s, whose lifetime parameter is invariant behind `&mut`.
 pub(crate) trait TabSet {
@@ -74,32 +26,6 @@ pub(crate) trait TabSet {
 /// `tabs` with the trait object's lifetime cut to the borrow: `Env` is invariant in its lifetime.
 pub(crate) fn shorten<'s, 'a: 's>(tabs: &'s mut (dyn TabSet + 'a)) -> &'s mut (dyn TabSet + 's) {
     tabs
-}
-
-struct Tabs<'r, 't>(&'r mut [DialogTab<'t>]);
-
-impl TabSet for Tabs<'_, '_> {
-    fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    fn describe(&self, index: usize) -> Option<(&'static str, &str)> {
-        self.0.get(index).map(|t| (t.id, t.label.as_str()))
-    }
-
-    fn draw(&mut self, index: usize, ui: &mut egui::Ui) -> bool {
-        self.0.get_mut(index).is_some_and(|t| (t.body)(ui))
-    }
-}
-
-impl<'a> ShortcutsDialog<'a> {
-    /// The app's tabs after Keyboard Shortcuts, in this order. The selected tab is kept in the
-    /// [`DialogState`]; Ctrl+Tab and Ctrl+Shift+Tab move between tabs (Ctrl+Page Down/Up on
-    /// Windows and Linux too).
-    pub fn tabs(mut self, tabs: &'a mut [DialogTab<'_>]) -> Self {
-        self.tabs = if tabs.is_empty() { None } else { Some(Box::new(Tabs(tabs))) };
-        self
-    }
 }
 
 /// The dialog's state as automation and tests read it: what a control channel reports for

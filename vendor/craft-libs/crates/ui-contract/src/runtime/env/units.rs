@@ -117,9 +117,6 @@ pub enum UnitKind {
 }
 
 impl UnitKind {
-    /// The kinds that measure a length, which [`per_inch`](Self::per_inch) answers for: what a length field offers.
-    pub const LENGTHS: [UnitKind; 5] = [UnitKind::Inches, UnitKind::Centimetres, UnitKind::Millimetres, UnitKind::Points, UnitKind::Picas];
-
     /// The kind a [`Reader`](craft_behavior::Reader) tag names: the tags `reader_over` registers are indexes of `ALL`.
     #[doc(hidden)]
     pub fn from_tag(tag: u32) -> Option<UnitKind> {
@@ -228,11 +225,6 @@ pub struct ColumnSize {
 }
 
 impl ColumnSize {
-    /// The column size with columns `width` points wide `gutter` points apart.
-    pub const fn new(width: f64, gutter: f64) -> Self {
-        Self { width, gutter }
-    }
-
     /// The column width used when the given one is not a finite number above 0.
     const FALLBACK_WIDTH: f64 = 180.0;
     /// The gutter used when the given one is not finite.
@@ -479,12 +471,6 @@ impl Units {
     /// the unit spellings that convert to `kind`, in the user's language and in English.
     pub fn reader(&self, kind: Option<UnitKind>) -> Reader {
         self.readers[Self::reader_slot(kind)].get_or_init(|| self.build_reader(kind, self.points_per_inch())).clone()
-    }
-
-    /// Like [`reader`](Units::reader), with Points and Picas of `points_per_inch` to the inch, so a typed `12pt` is the
-    /// length a dialog's own point size converts.
-    pub fn reader_with_points(&self, kind: Option<UnitKind>, points_per_inch: f64) -> Reader {
-        if points_per_inch == self.points_per_inch() { self.reader(kind) } else { self.build_reader(kind, points_per_inch) }
     }
 
     /// How many units of `kind` make an inch, for Pixels (at `pixels_per_inch`) and the length kinds.

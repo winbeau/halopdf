@@ -9,14 +9,11 @@
 //! | Panel Options | [`NavigatorSettings`], [`NavigatorOptions`], [`ProxyColor`]; the dialog is `patterns::form_dialogs::NavigatorOptionsDialog` |
 //! | The panel menu | [`NavigatorCommands`] |
 
-mod menu;
 pub(crate) mod preview;
 mod proxy;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 pub(crate) mod zoom_row;
 
-pub use menu::NavigatorCommands;
-pub use preview::{Navigator, NavigatorOutput, NavigatorPreview, NavigatorStyle};
-pub use proxy::{preview_rect, proxy_quad, view_center_for, zoom_to_document_rect};
-pub use zoom_row::{NavigatorZoomRow, NavigatorZoomRowOutput};
+pub use preview::{Navigator, NavigatorPreview};
+pub use zoom_row::NavigatorZoomRow;

@@ -39,17 +39,6 @@ use crate::model::{
     Alternate, Builtin, Item, ItemKind, Menu, MenuBar, MenuRole, Node, Standard, label_or_system, native_id, structure_key, window_key,
 };
 
-/// Install the native menu bar for `bar` (a [`crate::mac_layout`] result) and return the driver
-/// for it. Call it once, on the main thread, in eframe's creator closure, so winit's default menu
-/// doesn't stay up. `None` when AppKit refused the menus (the app keeps its in-window menus), off
-/// the main thread, when a menu bar is already installed, and on platforms without an application
-/// menu bar. It replaces an app menu from [`install_app_menu`].
-///
-/// craft-menu owns the process's menu event handler.
-pub fn install(ctx: &egui::Context, bar: &MenuBar) -> Option<NativeMenu> {
-    install_with(ctx, bar, MacOptions::default())
-}
-
 /// How [`install_with`] sets up the native menus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -83,28 +72,6 @@ pub fn install_with(ctx: &egui::Context, bar: &MenuBar, options: MacOptions) -> 
     let backend = Native { ctx: ctx.clone(), bar: installed, targets: Arc::new(Mutex::new(targets)), tx, rx, pending: None };
     // `NativeMenu::new` attaches the driver's dispatch, which points the handler at this menu.
     Some(NativeMenu::new(Box::new(backend)))
-}
-
-/// Replace winit's default macOS app menu with a minimal one whose Quit (⌘Q) asks the app first,
-/// for an app without a [`MenuBar`] of its own: About, Services, Hide, Hide Others, Show All and
-/// Quit, labelled in English with `app_name` ("Quit WordCraft").
-///
-/// winit's Quit ends the process without asking, so unsaved work is lost. This Quit has the id
-/// [`craft_quit::QUIT_MENU_ID`] and runs [`craft_quit::on_menu_event`]: it asks the root window to
-/// close, and the app's unsaved-changes check runs as for the close button. Call it once from the eframe app creator: winit
-/// builds its default menu before that and would replace one installed earlier.
-///
-/// Does nothing when this menu or a full menu bar ([`install`]) is already installed, and on
-/// platforms without an application menu bar. On error winit's menu stays: the app still runs, but
-/// ⌘Q quits without asking.
-pub fn install_app_menu(ctx: &egui::Context, app_name: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let ctx = ctx.clone();
-    let handler = Arc::new(move |id: &str, _: native::Chosen| {
-        craft_quit::on_menu_event(&ctx, id);
-        // Choosing an item is not window input, so nothing else wakes egui.
-        ctx.request_repaint();
-    });
-    native::install_app_menu(app_name, craft_quit::QUIT_MENU_ID, handler)
 }
 
 /// What each native item runs, by native id, for the handler.

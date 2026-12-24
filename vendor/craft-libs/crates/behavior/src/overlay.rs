@@ -145,12 +145,6 @@ impl PlaceRequest {
         self
     }
 
-    /// Sets the gap.
-    pub const fn gap(mut self, gap: f32) -> Self {
-        self.gap = gap;
-        self
-    }
-
     /// Sets the narrowest width.
     pub const fn min_width(mut self, min_width: MinWidth) -> Self {
         self.min_width = min_width;

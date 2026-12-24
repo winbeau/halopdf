@@ -22,7 +22,6 @@ pub mod stack;
 pub(crate) mod stories;
 pub mod targets;
 pub mod tree;
-pub(crate) mod window_menu;
 mod words;
 
 mod commands;
@@ -30,43 +29,33 @@ mod commands;
 pub mod cross_window;
 pub mod native;
 
-pub use config::{DockConfig, DockSides};
+pub use config::DockConfig;
 #[doc(hidden)]
 pub use drop::{Arrangement, end_replaced_drags};
-pub use drop::{DockDrag, DockDropTarget, DockDropped, DragUnit, float_drop, resolve_drop, start_group_drag, start_icon_drag};
+pub use drop::{DockDrag, DockDropTarget, DockDropped, DragUnit, float_drop, start_icon_drag};
 pub use event::{DockEvent, FloatSpace, HidePanels};
-pub use group::{
-    DockGroup, DockGroupOutput, DockGroupStyle, DockHeaderLook, GroupGrip, GroupGripOutput, GroupGripStyle, HeaderHook, HeaderLead, MenuItems,
-    MenuRows,
-};
+pub use group::{DockGroup, DockHeaderLook, GroupGrip, HeaderLead, MenuRows};
 
-pub use floating::{FloatingGroup, FloatingGroupOutput, FloatingGroupStyle, WindowColumn};
-pub use panels::{DockPanels, PanelSpecs, SpecSource, request_actions};
+pub use floating::{FloatingGroup, FloatingGroupOutput, WindowColumn};
+pub use panels::{DockPanels, PanelSpecs, SpecSource};
 #[doc(hidden)]
 pub use panels::{close_requests, open_requests};
-pub use placed::{Placing, placed_rect, with_area_rules};
-pub use root::{DockRoot, DockRootOutput, DockRootStyle};
+pub use placed::{Placing, placed_rect};
+pub use root::DockRoot;
 pub use spec::{DockGrid, DockHeights, PanelSpec};
-pub use splitter::{Splitter, SplitterStyle};
-pub use targets::{DockSizes, DockSpot, DockTargets, GroupDrag, ZoneRule};
+pub use splitter::Splitter;
+pub use targets::{DockSizes, DockSpot, DockTargets, GroupDrag};
 pub use words::DockWords;
 
-pub use commands::{
-    ArrangeCommands, ArrangeSpace, Arranged, DockCommands, DockScene, DockTo, WorkspaceAsk, WorkspaceCommands, actions, arrange, arrange_states,
-    dock_states, move_actions, named_states, run_workspace, workspace_states,
-};
+pub use commands::{DockCommands, DockScene, DockTo, actions, dock_states, move_actions, named_states};
 
 pub(crate) mod dock_column;
 mod flyout;
 pub(crate) mod iconic;
 
-pub use dock_column::{
-    ColumnArrow, ColumnBar, DockColumn, DockColumnOutput, DockColumnStyle, GroupSize, GroupView, column_cells, fit_widths, group_heights,
-    group_rects, scale_widths, stacked, width_bounds,
-};
-pub use flyout::{Flyout, FlyoutOutput, FlyoutShown, FlyoutStyle, GroupAt};
-pub use iconic::{FlyoutResize, IconicColumn, IconicColumnOutput, IconicColumnStyle, IconicMode, IconicSizes};
-pub use window_menu::{WindowMenuRows, WindowMenuRowsOutput};
+pub use dock_column::{ColumnArrow, ColumnBar, DockColumn, column_cells, fit_widths, group_rects, width_bounds};
+pub use flyout::{Flyout, GroupAt};
+pub use iconic::{FlyoutResize, IconicColumn, IconicMode, IconicSizes};
 
 use crate::contract::{
     Access, Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, Edit as _, EditResponse, Focus as _, Outcome, Pad, PaintUi,
@@ -94,11 +83,6 @@ const HANDLE: PartKey = PartKey::new("handle");
 pub struct PanelKey(pub u64);
 
 impl PanelKey {
-    /// The panel keyed `key`.
-    pub const fn new(key: u64) -> Self {
-        PanelKey(key)
-    }
-
     /// The key of the panel `panel`, from its hash. Equal panels have equal keys.
     pub fn of<P: Hash + ?Sized>(panel: &P) -> Self {
         let mut hasher = DefaultHasher::new();

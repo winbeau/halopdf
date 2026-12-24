@@ -30,9 +30,8 @@ use craft_ui::tabs::{StripEnd, Tab, TabKind, TabRole, TabStrip, TabStripOutput};
 use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
 
 pub use craft_ui::buttons::{GroupLevel, RibbonLook};
-pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore, GalleryOutput};
+pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore};
 pub use group::{RibbonGroup, SmallRows, small_rows};
-pub use plan::{GroupWidths, plan};
 
 type ContextMenuBody<'a> = &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>);
 
@@ -557,13 +556,6 @@ pub struct RibbonMenuRequest {
     pub command: Option<CommandRef>,
     /// Where the menu opens.
     pub at: Pos2,
-}
-
-impl RibbonMenuRequest {
-    /// A request for the menu of the control of `command`, if any, opening at `at`.
-    pub const fn new(command: Option<CommandRef>, at: Pos2) -> Self {
-        RibbonMenuRequest { command, at }
-    }
 }
 
 /// The style of the row's regions: the slide distance and the edge chevrons' width.

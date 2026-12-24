@@ -6,27 +6,19 @@
 //! [`craft_keymap::Mods`].
 
 pub mod crop;
-pub mod draft;
-pub mod geom;
 pub mod lock;
 pub mod marquee;
 pub mod move_gesture;
 pub mod outside;
 pub mod quad;
-pub mod selection_op;
 pub mod snap;
 
-pub use crop::{AspectHold, CropBox, CropGuide, GuideShow, crop_view, crop_view_about, hit_rect, screen_step, turn_grid};
-pub use draft::{DraftEvent, DraftKind, DraftPoint, DraftReach, OutlineDraft};
-pub use lock::{
-    AXIS_BAND_DEGREES, Directions, LOCK_HYSTERESIS_DEGREES, axis_or_diagonal, lock_direction, polygon_step, round_to_direction, turn_to_45,
-};
-pub use marquee::{Constraint, MarqueeGesture, MarqueeRect, fixed_size_pixels, marquee_pixels, square_pixels};
-pub use move_gesture::{ConstrainStyle, MoveGesture, MoveValue, StrokeLock};
+pub use crop::{AspectHold, CropBox, CropGuide, GuideShow, crop_view, crop_view_about, screen_step, turn_grid};
+pub use lock::{Directions, turn_to_45};
+pub use marquee::Constraint;
+pub use move_gesture::{ConstrainStyle, MoveGesture};
 pub use outside::outside_pieces;
-pub use quad::{BoxAllow, BoxDrag, BoxHandles, BoxPart, BoxRules, BoxState, Homography, Parts, SKEW_LIMIT, ScaleRule, TransformMode, drag};
-pub use selection_op::SelectionOperation;
+pub use quad::{BoxAllow, BoxHandles, BoxPart, BoxRules, BoxState, Homography, ScaleRule, TransformMode};
 pub use snap::{
-    SNAP_PX, SnapGesture, SnapKind, SnapKinds, SnapLine, SnapOptions, SnapSuspend, SnapTarget, SnapTargets, across_axis, coordinate_across,
-    motion_across,
+    SNAP_PX, SnapKind, SnapKinds, SnapLine, SnapOptions, SnapSuspend, SnapTarget, SnapTargets, across_axis, coordinate_across, motion_across,
 };

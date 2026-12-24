@@ -16,12 +16,6 @@ use egui::{Context, FontData};
 
 use crate::runtime::egui::fonts as egui_fonts;
 
-/// The optical size (`opsz`) the system face is set to, in points: the body type size. It holds
-/// for text drawn from a bare font id, such as egui's own labels; the formats of type styles set
-/// their own size instead. A face without an `opsz` axis ignores it; one whose axis starts above
-/// it takes the axis minimum.
-pub const SYSTEM_UI_OPTICAL_SIZE: f32 = 13.0;
-
 /// The egui name of the system face's regular face, in the proportional family.
 pub const SYSTEM_UI_REGULAR: &str = "system-ui";
 /// The egui name of the system face's semibold face, in the semibold family.
@@ -43,10 +37,6 @@ pub struct SystemUiFace {
 }
 
 impl SystemUiFace {}
-
-pub fn system_ui_face() -> Option<&'static SystemUiFace> {
-    None
-}
 
 /// [`system_ui_face`] without waiting: pending while the index of installed fonts is built, in
 /// the background from the first call on. `ctx` repaints when the face resolves, so an app can

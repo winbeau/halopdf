@@ -49,12 +49,6 @@ impl<'a> Span<'a> {
         }
     }
 
-    /// Underlines the span in the ink of `tone` (spelling `Bad`, grammar `Info`).
-    pub fn flag(mut self, tone: Tone) -> Self {
-        self.flag = Some(tone);
-        self
-    }
-
     /// Italic.
     pub fn italic(mut self) -> Self {
         self.italic = true;
@@ -76,12 +70,6 @@ impl<'a> Span<'a> {
     /// The muted colour.
     pub fn muted(mut self) -> Self {
         self.muted = true;
-        self
-    }
-
-    /// A shortcut hint.
-    pub fn shortcut(mut self) -> Self {
-        self.shortcut = true;
         self
     }
 

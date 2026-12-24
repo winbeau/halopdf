@@ -1,22 +1,8 @@
 //! `Area` with its left-top pivot, `Order`, sublayers, transform layers and `set_layer_order`.
 
 use crate::runtime::shift::Shift;
-#[cfg(feature = "testing")]
-use egui::Ui;
 use egui::emath::TSTransform;
 use egui::{Color32, Context, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Vec2};
-
-/// Shows an `egui::Area` named `name` and runs `body` on its `Ui`.
-#[cfg(feature = "testing")]
-pub(crate) fn show_area<R>(ctx: &Context, name: &'static str, body: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Area::new(crate::runtime::egui::memory::unique(name)).show(ctx, body).inner
-}
-
-/// Shows an interactable `egui::Area` at the screen's top left and runs `body` on its `Ui`.
-#[cfg(feature = "testing")]
-pub(crate) fn show_cover<R>(ctx: &Context, name: &'static str, body: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Area::new(crate::runtime::egui::memory::unique(name)).fixed_pos(Pos2::ZERO).interactable(true).show(ctx, body).inner
-}
 
 /// An egui layer: an `Area`, a panel or a transformed body.
 pub(crate) type Layer = LayerId;
@@ -461,71 +447,12 @@ pub(crate) fn pointer_pos(ctx: &Context) -> Option<Pos2> {
     ctx.input(|input| input.pointer.latest_pos())
 }
 
-/// The layer order after `Context::set_layer_order`.
-#[cfg(feature = "testing")]
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct LayerOrder {
-    /// The listed layer is the topmost of the layers shown.
-    pub listed_on_top: bool,
-    /// The unlisted layers keep their relative order.
-    pub unlisted_keep_order: bool,
-    /// A listed id that is no layer does not become one.
-    pub unknown_ignored: bool,
-}
-
-/// Two frames over three areas; the second lists the first area and an unknown layer.
-#[cfg(feature = "testing")]
-pub fn layer_order() -> LayerOrder {
-    let ctx = super::fixture::bare_context();
-    let ids =
-        [super::memory::unique("craft_ui.surface.la"), super::memory::unique("craft_ui.surface.lb"), super::memory::unique("craft_ui.surface.lc")];
-    let layers = ids.map(|id| LayerId::new(Order::Middle, id));
-    let ghost = LayerId::new(Order::Middle, super::memory::unique("craft_ui.surface.ghost"));
-    let frame = |time: f64, list: &[LayerId]| {
-        let mut output = ctx.run_ui(super::surface::raw(time, Vec::new()), |ui| {
-            let ctx = ui.ctx().clone();
-            for id in ids {
-                egui::Area::new(id).show(&ctx, |ui| {
-                    ui.label("layer");
-                });
-            }
-            if !list.is_empty() {
-                ctx.set_layer_order(list);
-            }
-        });
-        output.textures_delta.clear();
-        ctx.memory(|memory| memory.layer_ids().filter(|layer| layers.contains(layer) || *layer == ghost).collect::<Vec<_>>())
-    };
-    let before = frame(1.0, &[]);
-    let after = frame(2.0, &[layers[0], ghost]);
-    let rest = |order: &[LayerId]| order.iter().copied().filter(|layer| *layer != layers[0]).collect::<Vec<_>>();
-    LayerOrder {
-        listed_on_top: after.last() == Some(&layers[0]),
-        unlisted_keep_order: rest(&before) == rest(&after),
-        unknown_ignored: !after.contains(&ghost),
-    }
-}
-
 /// Gives a layer's area a size before its first pass, so egui runs no hidden sizing pass for it. That pass shows and
 /// absorbs nothing, so nothing would be measured in it; the layer's first pass is a real one.
 pub(crate) fn seed_area(ctx: &Context, layer: LayerId, at: Pos2, room: Vec2) {
     let state =
         egui::AreaState { pivot_pos: Some(at), pivot: egui::Align2::LEFT_TOP, size: Some(room), interactable: false, last_became_visible_at: None };
     ctx.memory_mut(|memory| memory.areas_mut().set_state(layer, state));
-}
-
-/// The width of the widest layer above the background, 0 when there is none.
-#[cfg(feature = "testing")]
-pub(crate) fn widest_layer(ctx: &Context) -> f32 {
-    ctx.memory(|memory| {
-        memory
-            .layer_ids()
-            .filter(|layer| layer.order != Order::Background)
-            .filter_map(|layer| memory.area_rect(layer.id))
-            .map(|rect| rect.width())
-            .fold(0.0, f32::max)
-    })
 }
 
 /// Whether an egui popup of the running viewport is open: an app's own popup or menu, which reads its keys from egui.

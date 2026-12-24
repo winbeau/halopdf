@@ -1,7 +1,6 @@
 //! The menu tree, the flat rows it can be built from, and the keys that tell a backend what
 //! changed.
 
-use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::BitOr;
 
@@ -36,12 +35,6 @@ impl Document {
     /// A listed document, not the one in front.
     pub fn new(command: impl Into<CommandRef>, label: impl Into<String>) -> Document {
         Document { command: command.into(), label: label.into(), active: false, hidden: false }
-    }
-
-    /// Keep the document open but not listed.
-    pub fn hidden(mut self, hidden: bool) -> Document {
-        self.hidden = hidden;
-        self
     }
 
     /// Mark the document as the one in front.
@@ -93,8 +86,6 @@ pub enum MenuRole {
 pub struct Platforms(u8);
 
 impl Platforms {
-    /// No platform.
-    pub const NONE: Platforms = Platforms(0);
     /// macOS.
     pub const MAC: Platforms = Platforms(1);
     /// Windows.
@@ -109,11 +100,6 @@ impl Platforms {
     /// Whether every platform in `other` is in `self`.
     pub const fn contains(self, other: Platforms) -> bool {
         self.0 & other.0 == other.0
-    }
-
-    /// `self` without the platforms in `other`: `Platforms::ALL.without(Platforms::WEB)`.
-    pub const fn without(self, other: Platforms) -> Platforms {
-        Platforms(self.0 & !other.0)
     }
 
     /// Whether no platform is in the set.
@@ -220,11 +206,6 @@ pub struct Alternate {
 }
 
 impl Alternate {
-    /// The alternate that runs `command` while `mods` are held.
-    pub fn new(mods: Mods, command: impl Into<CommandRef>) -> Alternate {
-        Alternate { mods, command: command.into() }
-    }
-
     /// Whether `held` includes every modifier of the alternate. The one rule the in-window row and
     /// the native dispatch share.
     pub(crate) fn selected_by(&self, held: Mods) -> bool {
@@ -245,16 +226,6 @@ pub enum ItemKind {
     /// One choice of a group: the radio items next to each other between separators. Whether it
     /// is the selected one. macOS shows it as a check item.
     Radio(bool),
-}
-
-impl ItemKind {
-    /// The checked or selected state, `None` for a plain item.
-    pub fn checked(self) -> Option<bool> {
-        match self {
-            ItemKind::Plain => None,
-            ItemKind::Check(on) | ItemKind::Radio(on) => Some(on),
-        }
-    }
 }
 
 /// Items the layouts put in fixed places. The app tags its own About, Settings, Quit, Appearance
@@ -378,12 +349,6 @@ impl Item {
         }
     }
 
-    /// Set the command that runs instead while the alternate's modifiers are held as the item is chosen.
-    pub fn alternate(mut self, alternate: Alternate) -> Item {
-        self.alternate = Some(alternate);
-        self
-    }
-
     /// Set the shortcut.
     pub fn shortcut(mut self, shortcut: Chord) -> Item {
         self.shortcut = Some(shortcut);
@@ -417,18 +382,6 @@ impl Item {
     /// Set the label's English name ([`Item::english`] field).
     pub fn english(mut self, english: impl Into<String>) -> Item {
         self.english = Some(english.into());
-        self
-    }
-
-    /// Show the item only on `platforms`.
-    pub fn platforms(mut self, platforms: Platforms) -> Item {
-        self.platforms = platforms;
-        self
-    }
-
-    /// Colour the row's background in the in-window bar.
-    pub fn tint(mut self, color: impl Into<Srgba>) -> Item {
-        self.tint = Some(color.into());
         self
     }
 
@@ -472,26 +425,6 @@ impl Node {
         match &mut self {
             Node::Item(it) => it.enabled = on,
             Node::Submenu { enabled, .. } => *enabled = on,
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
-
-    /// Give an item or a submenu a role: `Node::submenu("Theme", pages).role(ItemRole::Appearance)`.
-    pub fn role(mut self, role: ItemRole) -> Node {
-        match &mut self {
-            Node::Item(it) => it.role = Some(role),
-            Node::Submenu { role: r, .. } => *r = Some(role),
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
-
-    /// Show an item or a submenu only on `platforms`.
-    pub fn platforms(mut self, platforms: Platforms) -> Node {
-        match &mut self {
-            Node::Item(it) => it.platforms = platforms,
-            Node::Submenu { platforms: p, .. } => *p = platforms,
             Node::Separator | Node::Standard { .. } => {}
         }
         self
@@ -593,25 +526,6 @@ impl MenuBar {
             walk(&mut m.children, command, role);
         }
     }
-
-    /// Give the submenu `name`, directly in the menu with the role `menu`, the role.
-    pub fn tag_submenu(&mut self, menu: MenuRole, name: &str, role: ItemRole) {
-        let Some(menu) = self.menus.iter_mut().find(|m| m.role == menu) else { return };
-        for n in &mut menu.children {
-            if let Node::Submenu { label, role: r, .. } = n
-                && label == name
-            {
-                *r = Some(role);
-            }
-        }
-    }
-
-    /// Give the menu titled `title` the role: a shortcut for apps that build the bar from rows.
-    pub fn tag_menu(&mut self, title: &str, role: MenuRole) {
-        if let Some(m) = self.menus.iter_mut().find(|m| m.title == title) {
-            m.role = role;
-        }
-    }
 }
 
 /// One row of a flat menu list: the menu path (`["File", "Open Recent"]`) and the item in it.
@@ -657,108 +571,6 @@ impl Row {
             alternate: None,
         }
     }
-
-    /// Set the label's English name.
-    pub fn english(mut self, english: impl Into<String>) -> Row {
-        self.english = Some(english.into());
-        self
-    }
-
-    /// Whether the row can be chosen.
-    pub fn enabled(mut self, on: bool) -> Row {
-        self.enabled = on;
-        self
-    }
-
-    /// Plain, check or radio.
-    pub fn kind(mut self, kind: ItemKind) -> Row {
-        self.kind = kind;
-        self
-    }
-
-    /// The row's label colour.
-    pub fn tint(mut self, color: impl Into<Srgba>) -> Row {
-        self.tint = Some(color.into());
-        self
-    }
-
-    /// The row's hover tooltip.
-    pub fn tooltip(mut self, text: impl Into<String>) -> Row {
-        self.tooltip = Some(text.into());
-        self
-    }
-
-    /// The command the row runs while the alternate's modifiers are held as it is chosen.
-    pub fn alternate(mut self, alternate: Alternate) -> Row {
-        self.alternate = Some(alternate);
-        self
-    }
-
-    /// A separator in the menu at `path`.
-    pub fn separator(path: &[&str]) -> Row {
-        Row::new(path, "", "---")
-    }
-
-    /// The row's shortcut.
-    pub fn shortcut(mut self, shortcut: Chord) -> Row {
-        self.shortcut = Some(shortcut);
-        self
-    }
-}
-
-/// The menus as a tree, from flat rows, in the order an in-window bar draws them: one menu per
-/// entry of `tops`, and at each depth leaves and separators in order, with a submenu where its
-/// first row is. The result is [`tidy`]. Each row is visited once per depth of its path.
-pub fn from_items(tops: &[&str], rows: &[Row]) -> MenuBar {
-    /// One entry of a level in order: a row of the level itself, or the group of rows under a submenu name.
-    enum Slot<'r> {
-        Leaf(&'r Row),
-        Group(&'r str, Vec<&'r Row>),
-    }
-    fn level(rows: &[&Row], depth: usize) -> Vec<Node> {
-        let mut slots: Vec<Slot<'_>> = Vec::new();
-        let mut groups: HashMap<&str, usize> = HashMap::new();
-        for it in rows {
-            if it.path.len() == depth {
-                slots.push(Slot::Leaf(it));
-            } else if let Some(name) = it.path.get(depth) {
-                let at = *groups.entry(name.as_str()).or_insert_with(|| {
-                    slots.push(Slot::Group(name.as_str(), Vec::new()));
-                    slots.len() - 1
-                });
-                if let Slot::Group(_, members) = &mut slots[at] {
-                    members.push(it);
-                }
-            }
-        }
-        let mut out = Vec::with_capacity(slots.len());
-        for slot in slots {
-            match slot {
-                Slot::Leaf(it) if it.label == "---" => out.push(Node::Separator),
-                Slot::Leaf(it) => out.push(Node::Item(Item {
-                    english: it.english.clone(),
-                    shortcut: it.shortcut,
-                    enabled: it.enabled,
-                    kind: it.kind,
-                    tint: it.tint,
-                    tooltip: it.tooltip.clone(),
-                    alternate: it.alternate.clone(),
-                    ..Item::new(it.command.clone(), it.label.clone())
-                })),
-                Slot::Group(name, members) => out.push(Node::submenu(name, level(&members, depth + 1))),
-            }
-        }
-        tidy(&mut out);
-        out
-    }
-    let mut by_top: HashMap<&str, Vec<&Row>> = HashMap::new();
-    for row in rows {
-        if let Some(top) = row.path.first() {
-            by_top.entry(top.as_str()).or_default().push(row);
-        }
-    }
-    let menus = tops.iter().map(|top| Menu::new(*top, level(by_top.get(top).map_or(&[][..], Vec::as_slice), 1))).collect();
-    MenuBar { menus, documents: Vec::new() }
 }
 
 /// Drop separators at the start or end of a level and collapse runs of them, and drop empty

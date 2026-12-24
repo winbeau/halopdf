@@ -80,7 +80,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use craft_behavior::edit_history::Step;
-use craft_keymap::{Binding, Builtins, CommandDef, CommandRef, ForeignSet, ImportOptions, Keymap, ProfileError, Profiles, Trigger};
+use craft_keymap::{Binding, Builtins, CommandDef, CommandRef, Keymap, Profiles, Trigger};
 use craft_ui::contract::{Animate as _, Bind, NoValue, Pattern, SaveKey, ShowContainer as _};
 use craft_ui::dialog::{Dialog, DialogOutput};
 use craft_ui::runtime::commands::Commands as _;
@@ -102,8 +102,6 @@ macro_rules! fill {
     };
 }
 
-mod codec;
-mod import_offer;
 pub(crate) mod keyboard;
 mod pages;
 pub(crate) mod recorder;
@@ -117,11 +115,7 @@ pub mod summary;
 pub(crate) mod view;
 mod words;
 
-pub use codec::ChordCodec;
-pub use import_offer::{ImportOffer, ImportOfferWords, NoOffer, OfferAnswer, OfferRecord};
-pub use pages::{DialogSnapshot, DialogTab};
 pub use state::DialogState;
-pub use words::{ShortcutWords, kys_error_text, trigger_text};
 
 use state::Env;
 use words::Say;
@@ -204,13 +198,6 @@ pub struct Area {
     pub rows: fn(&CommandDef) -> bool,
 }
 
-impl Area {
-    /// An entry with the id `id`, shown as `label`, listing the catalog entries `rows` returns true for.
-    pub const fn new(id: &'static str, label: &'static str, rows: fn(&CommandDef) -> bool) -> Self {
-        Area { id, label, rows }
-    }
-}
-
 /// A read-only row for a key outside the catalog.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -230,13 +217,6 @@ impl FixedRow {
     pub fn new(group: impl Into<String>, label: impl Into<String>, keys: impl Into<String>) -> Self {
         FixedRow { group: group.into(), label: label.into(), keys: keys.into(), chord: None }
     }
-
-    /// The trigger of the row, so a catalog binding on it can be pointed out.
-    #[must_use]
-    pub fn chord(mut self, chord: Trigger) -> Self {
-        self.chord = Some(chord);
-        self
-    }
 }
 
 /// A file format an app reads or writes itself.
@@ -249,13 +229,6 @@ pub struct Format {
     pub label: &'static str,
     /// File extensions of the format, without the dot.
     pub extensions: &'static [&'static str],
-}
-
-impl Format {
-    /// A format with the id `id`, shown as `label`, in files with the extensions `extensions`.
-    pub const fn new(id: &'static str, label: &'static str, extensions: &'static [&'static str]) -> Self {
-        Format { id, label, extensions }
-    }
 }
 
 /// How the dialog arranges its body.
@@ -394,12 +367,6 @@ impl<'a> ShortcutsDialog<'a> {
         ShortcutsDialog { keymap, sets: None, options: None, tabs: None }
     }
 
-    /// Shows and edits named sets.
-    pub fn sets(mut self, profiles: &'a mut Profiles, builtins: &'a Builtins<'a>) -> Self {
-        self.sets = Some((profiles, builtins));
-        self
-    }
-
     /// Sets the value `field` names in `state`, as the user editing that control would
     /// (`search`, `area`, `command`, `pressed`; `assign` true presses Assign; `remove` takes the text
     /// of one of the command's keys, as [`DialogSnapshot::keys`] reports it), for automation. It builds the words `Env` that `DialogState::set_field` needs. `Err` says why
@@ -476,38 +443,11 @@ impl<'a> ShortcutsDialog<'a> {
         self.with_env(&say, |env| frame(ui, env, state))
     }
 
-    /// OK, for hosts that draw their own button.
-    pub fn ok(self, ui: &Ui, state: &mut DialogState) {
-        self.with_env(&Say::of(ui), |env| {
-            state.begin(env);
-            state.ok(env);
-        });
-    }
-
     /// Cancel, for hosts that draw their own button.
     pub fn cancel(self, ui: &Ui, state: &mut DialogState) {
         self.with_env(&Say::of(ui), |env| {
             state.begin(env);
             state.cancel(env);
-        });
-    }
-
-    /// Reads a craft-keymap JSON set the app loaded after [`Outcome::Import`]. With sets it becomes
-    /// a new set, which is loaded; without, its overrides replace the keymap's as one undo step.
-    /// Returns the set's name.
-    pub fn import_json(self, ui: &Ui, state: &mut DialogState, text: &str) -> Result<String, ProfileError> {
-        self.with_env(&Say::of(ui), |env| {
-            state.begin(env);
-            state.import_json(env, text)
-        })
-    }
-
-    /// Opens the review of a foreign set the app read: what will change, what did not match and
-    /// why, with suggestions to pick from.
-    pub fn review_import(self, ui: &Ui, state: &mut DialogState, set: ForeignSet, options: ImportOptions) {
-        self.with_env(&Say::of(ui), |env| {
-            state.begin(env);
-            state.review_import(env, set, options);
         });
     }
 }

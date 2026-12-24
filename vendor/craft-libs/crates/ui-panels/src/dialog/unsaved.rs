@@ -101,13 +101,6 @@ impl UnsavedChangesDialog {
         }
     }
 
-    /// Shows why the last save failed, in the bad tone under the message.
-    #[must_use]
-    pub fn reason(mut self, reason: impl Into<String>) -> Self {
-        self.reason = Some(reason.into());
-        self
-    }
-
     /// The answer a host-side `confirm` gives, as pressing that button would; the accepting answer's until set. An
     /// answer the question has no button for (Save while reverting) gives none.
     pub fn set_answer(&mut self, answer: CloseAnswer) {
@@ -133,13 +126,6 @@ impl UnsavedChangesDialog {
     #[must_use]
     pub fn message(mut self, message: impl Into<Label>) -> Self {
         self.message = Some(message.into());
-        self
-    }
-
-    /// A muted note under the question.
-    #[must_use]
-    pub fn note(mut self, note: impl Into<Label>) -> Self {
-        self.note = Some(note.into());
         self
     }
 

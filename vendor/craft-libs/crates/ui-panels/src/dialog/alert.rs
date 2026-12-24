@@ -56,20 +56,6 @@ impl<'a> Alert<'a> {
         Alert { title: title.into(), message: message.into(), ok_label: None, tone: None, details: None, open: None }
     }
 
-    /// A line under the message in the colour of `tone`, with the tone's icon.
-    #[must_use]
-    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
-        self.tone = Some((tone, text.into()));
-        self
-    }
-
-    /// A collapsible section under the message; `label` names its header ("Details").
-    #[must_use]
-    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
-        self.details = Some((label.into(), text.into()));
-        self
-    }
-
     /// The alert that reports a typed value clamped to its range, worded by the text family's range sentences: the
     /// whole-number one when `alert.whole`, the value one when it has a unit, else the number one.
     /// The ends are written at the field's own decimals and carry its unit: a unit label through the `range_end`

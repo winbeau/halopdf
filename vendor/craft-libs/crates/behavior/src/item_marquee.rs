@@ -49,11 +49,6 @@ impl<K: Clone + PartialEq> MarqueeSelect<K> {
         MarqueeSelect { mode: MarqueeMode::of(mods), base, origin, pos: origin }
     }
 
-    /// The mode the drag runs in.
-    pub fn mode(&self) -> MarqueeMode {
-        self.mode
-    }
-
     /// Moves the free corner to `pos`.
     pub fn update(&mut self, pos: Pos2) {
         self.pos = pos;

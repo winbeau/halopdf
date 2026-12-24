@@ -11,7 +11,6 @@ use egui::{Context, Id, IdMap, ViewportId};
 use std::any::TypeId;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
 
 /// A result that may not have arrived.
 #[derive(Clone, Debug, PartialEq)]
@@ -51,12 +50,6 @@ pub struct Progress {
 const NO_REPORT: u32 = u32::MAX;
 
 impl Progress {
-    /// Reports `fraction` (0 to 1) done.
-    pub fn report(&self, fraction: f32) {
-        self.bits.store(fraction.clamp(0.0, 1.0).to_bits(), Ordering::Release);
-        repaint::request(&self.ctx);
-    }
-
     fn get(&self) -> Option<f32> {
         match self.bits.load(Ordering::Acquire) {
             NO_REPORT => None,
@@ -78,13 +71,6 @@ impl<T, E> Job<T, E> {
     /// A job at `Priority::VISIBLE`. `run` checks `Cancel::is_cancelled` where it can stop early.
     pub fn new(run: impl FnOnce(&Progress, &Cancel) -> Result<T, E> + Send + 'static) -> Self {
         Job { priority: Priority::VISIBLE, run: Box::new(run) }
-    }
-
-    /// Runs before waiting jobs of lower priority.
-    #[must_use]
-    pub fn priority(mut self, priority: Priority) -> Self {
-        self.priority = priority;
-        self
     }
 }
 
@@ -212,16 +198,6 @@ fn queue_of(ctx: &Context, jobs: &Arc<dyn Jobs>) -> Arc<JobQueue<Id, ()>> {
             queue
         }
     })
-}
-
-/// Finishes the jobs of every pending result on `ctx` now: the waiting ones run on the calling thread, and the call
-/// waits up to `timeout` for the ones running on lanes. Returns whether none is left. The results show from the next
-/// pass, which takes them into their slots. This is the queue every `cx.pending` job runs on, the full-window
-/// workspaces' previews included: an app that must reply with a finished preview (automation's `waitPreview`) runs
-/// the pass that asks for it, then this, then one pass more.
-pub fn finish_jobs(ctx: &Context, timeout: Duration) -> bool {
-    let queue = Service::<PendingState>::run(ctx, |state| state.queue.as_ref().map(|(_, queue)| queue.clone()));
-    queue.is_none_or(|queue| queue.finish(timeout))
 }
 
 /// Notes that `id` was asked for in this pass of the running viewport.

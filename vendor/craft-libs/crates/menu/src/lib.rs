@@ -96,13 +96,8 @@
 
 pub mod bar;
 pub mod context;
-mod customize;
-mod documents;
 mod driver;
-mod help;
 mod keymap;
-pub(crate) mod keytips;
-mod language;
 mod layout;
 mod modal;
 mod model;
@@ -114,26 +109,14 @@ pub mod mac;
 pub mod ribbon;
 pub mod shortcuts;
 
-pub use bar::{MenuBarOutput, MenuBarUi};
+pub use bar::MenuBarUi;
 pub use craft_keymap::{Chord, CommandRef};
-pub use customize::Customization;
-pub use documents::DOCUMENT_COMMAND_PREFIX;
-pub use driver::{Backend, ClipboardKeys, CommandHook, Dispatch, Event, Gate, NativeMenu};
-pub use help::{HelpCommand, HelpLabels, HelpLink, HelpMenu};
-pub use keymap::{ItemState, apply_keymap, apply_state};
-pub use keytips::{KeytipControl, Keytips, KeytipsOutput};
-pub use language::{LANGUAGE_COMMAND, LanguageChoice, LanguageLabels, LanguageMenu, LanguageRow};
-pub use layout::{Clash, Layout, LayoutOptions, Target, desktop_layout, layout, mac_layout, web_layout};
-pub use modal::{ModalRules, NAVIGATION_COMMANDS, PendingRule};
-pub use model::{
-    Alternate, Builtin, Document, Item, ItemKind, ItemRole, Menu, MenuBar, MenuRole, Node, Platforms, Row, Standard, from_items, structure_key, tidy,
-    window_key,
-};
-pub use ribbon::{
-    Gallery, GalleryFace, GalleryItem, GalleryMore, GalleryOutput, GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonOutput,
-    RibbonRow, RibbonTab, plan,
-};
-pub use theme::{THEME_COMMAND, ThemeChoice, ThemeLabels, ThemeMenu, ThemeRow};
+pub use driver::{Backend, Dispatch, Gate, NativeMenu};
+pub use keymap::{ItemState, apply_state};
+pub use layout::{Layout, LayoutOptions, Target, layout, mac_layout};
+pub use model::{Builtin, Document, Item, ItemRole, Menu, MenuBar, MenuRole, Node, tidy};
+pub use ribbon::{Gallery, GalleryItem, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab};
+pub use theme::ThemeChoice;
 
 #[cfg(feature = "screen-testing")]
 /// The stories and words this crate registers, for the story tests.

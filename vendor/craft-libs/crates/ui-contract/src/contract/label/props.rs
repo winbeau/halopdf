@@ -235,24 +235,10 @@ impl SideLabel {
         self
     }
 
-    /// Whether the label names or describes its control.
-    #[must_use]
-    pub const fn role(mut self, role: FieldLabelRole) -> Self {
-        self.role = role;
-        self
-    }
-
     /// Lets a drag on the label scrub the control's value.
     #[must_use]
     pub const fn scrub(mut self, on: bool) -> Self {
         self.scrub = on;
-        self
-    }
-
-    /// Shows a dot after the text while the control's value differs from its reset value; a click on it resets the value.
-    #[must_use]
-    pub const fn reset_dot(mut self, on: bool) -> Self {
-        self.reset_dot = on;
         self
     }
 

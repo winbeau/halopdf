@@ -9,7 +9,7 @@ use std::ops::Range;
 mod cells;
 mod placed;
 
-pub use cells::{CellAdvance, CellDirection, CellSpace, Positions};
+pub use cells::{CellDirection, CellSpace};
 pub use placed::PlacedSelection;
 
 /// A change to a selection, as a collection reports it.
@@ -337,11 +337,6 @@ impl<K> CellSelection<K> {
         &self.ranges
     }
 
-    /// The range Shift extends: the last one added, until Enter or Tab moves into another.
-    pub fn current(&self) -> Option<&CellRange<K>> {
-        self.ranges.get(self.current)
-    }
-
     /// The active cell: the one an entry goes into.
     pub fn active(&self) -> Option<&CellAt<K>> {
         self.active.as_ref()
@@ -363,27 +358,6 @@ impl<K: Clone> CellSelection<K> {
     pub fn cell(c: CellAt<K>) -> Self {
         let range = CellRange::new(c.row.clone(), c.row.clone(), c.column..c.column.saturating_add(1), c.column);
         CellSelection { ranges: vec![range], current: 0, active: Some(c.clone()), anchor: Some(c), tab_run: None, toggled: Vec::new() }
-    }
-
-    /// One range with its first row and first column active and the anchor.
-    pub fn range(r: CellRange<K>) -> Self {
-        let top_left = CellAt::new(r.first.clone(), r.columns.start);
-        CellSelection { ranges: vec![r], current: 0, active: Some(top_left.clone()), anchor: Some(top_left), tab_run: None, toggled: Vec::new() }
-    }
-
-    /// Several ranges with `active` in the last one, which is the current range, and the anchor at `active`. `None`
-    /// when `ranges` is empty or the last range's columns do not hold the column of `active`. The row of `active` is
-    /// checked against the range by the first rule that runs.
-    pub fn from_ranges(ranges: Vec<CellRange<K>>, active: CellAt<K>) -> Option<Self> {
-        let holds = ranges.last().is_some_and(|r| r.columns.contains(&active.column));
-        holds.then(|| CellSelection {
-            current: ranges.len() - 1,
-            ranges,
-            active: Some(active.clone()),
-            anchor: Some(active),
-            tab_run: None,
-            toggled: Vec::new(),
-        })
     }
 }
 

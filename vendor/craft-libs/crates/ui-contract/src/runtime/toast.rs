@@ -345,19 +345,6 @@ pub(crate) fn queued(ctx: &Context) -> Vec<(WindowKey, Vec<ToastId>)> {
     })
 }
 
-/// Every live viewport's cards with their windows, oldest first, for `ui.inspect`; `cards` is the running viewport's.
-pub fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
-    let mut cards = Vec::new();
-    for viewport in pass::live_viewports(ctx) {
-        PerViewport::<Queue>::with(ctx, viewport, |queue| {
-            for (key, live) in &queue.windows {
-                cards.extend(live.iter().map(|live| (key.clone(), live.card.clone())));
-            }
-        });
-    }
-    cards
-}
-
 /// The host shows `id` in this pass; `held` says the pointer or focus is on it. The first show announces it. A card
 /// whose hold ends gets its whole timeout again.
 pub fn shown(ctx: &Context, id: ToastId, text: &str, held: bool) {

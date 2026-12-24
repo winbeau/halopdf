@@ -31,12 +31,6 @@ pub enum Target {
 }
 
 impl Target {
-    /// The platform this build runs on: `wasm32` builds are [`Target::Web`], and operating
-    /// systems other than macOS and Windows are [`Target::Linux`].
-    pub const fn current() -> Target {
-        Target::on(Runtime::current(), Os::current())
-    }
-
     /// The platform of the shell a frame runs in, as [`Env`](craft_ui::runtime::env::Env) reports it: a test
     /// or a browser can run on another operating system than the build's.
     pub const fn of_shell(shell: &ShellInfo) -> Target {

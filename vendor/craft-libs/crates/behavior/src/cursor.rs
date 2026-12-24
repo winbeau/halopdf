@@ -226,16 +226,6 @@ impl PaintedCursor {
     /// The arm of the centre mark of a circle or an outline, in points.
     pub const CENTRE_ARM: f32 = 3.0;
 
-    /// A circle of `radius` points, with no centre mark and no badge.
-    pub const fn circle(radius: f32) -> Self {
-        PaintedCursor::Circle { radius, centre: false, badge: None }
-    }
-
-    /// App shapes as closed rings, with no centre mark and no badge.
-    pub fn outline(rings: Vec<Vec<Pos2>>) -> Self {
-        PaintedCursor::Outline { rings, centre: false, badge: None }
-    }
-
     /// A circle or an outline with the centre mark when `centre` and `badge` centred on the pointer; any other cursor
     /// unchanged.
     #[must_use]
@@ -250,11 +240,6 @@ impl PaintedCursor {
     /// A magnifier, zooming out when `out`.
     pub const fn zoom(out: bool) -> Self {
         PaintedCursor::Zoom { out }
-    }
-
-    /// A tool's icon with its hotspot and an optional badge.
-    pub const fn tool(icon: IconId, hotspot: Vec2, badge: Option<CursorBadge>) -> Self {
-        PaintedCursor::Tool { icon, hotspot, badge }
     }
 
     /// The rotate pointer bent toward screen direction `toward`.
@@ -272,34 +257,9 @@ impl PaintedCursor {
         PaintedCursor::Skew { dir }
     }
 
-    /// The type tool's pointer, over a path when `path`.
-    pub const fn type_on(path: bool) -> Self {
-        PaintedCursor::TypeOn { path }
-    }
-
     /// An arrow with its tip on the hotspot, hollow when `hollow`.
     pub const fn arrow(hollow: bool) -> Self {
         PaintedCursor::Arrow { hollow, toward: None }
-    }
-
-    /// A solid arrow turned about its hotspot to point along `dir`.
-    pub const fn arrow_toward(dir: Vec2) -> Self {
-        PaintedCursor::Arrow { hollow: false, toward: Some(dir) }
-    }
-
-    /// An I-beam across the path with a triangle toward each grabbable side.
-    pub const fn path_text(start: bool, end: bool) -> Self {
-        PaintedCursor::PathText { start, end }
-    }
-
-    /// `pointer` with the tool's icon below and right of it.
-    pub const fn pointer_tool(pointer: PointerGlyph, icon: IconId) -> Self {
-        PaintedCursor::PointerTool { pointer, icon }
-    }
-
-    /// A system cursor with a mark.
-    pub const fn badged(base: CursorIcon, badge: CursorBadge) -> Self {
-        PaintedCursor::Badged { base, badge }
     }
 }
 
@@ -353,11 +313,6 @@ pub enum CursorPriority {
     Drag,
     /// Hides the pointer over everything, links included, while a presentation runs.
     Hidden,
-}
-
-/// The winning request: the highest priority, the later request on a tie.
-pub fn pick(requests: &[(Cursor, CursorPriority)]) -> Option<&Cursor> {
-    pick_index(requests).map(|at| &requests[at].0)
 }
 
 /// The index of the winning request ([`pick`]).

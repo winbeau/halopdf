@@ -14,15 +14,12 @@ pub(crate) mod text;
 use crate::runtime::egui::access::{self as adapter, NodeRole, RunLink};
 use crate::runtime::env::Label;
 use craft_behavior::PartRef;
-use craft_theme::{Flags, Srgba, variant::Tone};
+use craft_theme::{Flags, Srgba};
 use egui::Id;
 use std::ops::RangeInclusive;
 
-pub use crate::runtime::egui::access::bounds;
 #[doc(hidden)]
 pub use emit::SubDecl;
-#[doc(hidden)]
-pub use emit::layer_root;
 #[doc(hidden)]
 pub use emit::report_sub;
 #[doc(hidden)]
@@ -30,7 +27,7 @@ pub use emit::sub_node_id;
 pub(crate) use emit::{FaceFacts, Own, PopupShown, hide_exiting_content, report, report_layer, report_modal};
 pub use live::announce;
 pub(crate) use live::{begin_pass as begin_live_pass, end_pass as end_live_pass};
-pub use scope::{FieldLabel, FieldLabelRole};
+pub use scope::FieldLabel;
 
 /// Makes `parent` the node `id` attaches to. Call it before the node of `id` is created.
 pub(crate) fn register_parent(ctx: &egui::Context, id: Id, parent: Id) {
@@ -83,14 +80,6 @@ pub enum Role {
 }
 
 impl Role {
-    /// The role of a message of `tone`: status for the neutral tones, alert for a warning or a failure.
-    pub const fn of_tone(tone: Tone) -> Role {
-        match tone {
-            Tone::Warn | Tone::Bad => Role::ALERT,
-            _ => Role::STATUS,
-        }
-    }
-
     /// The cursor over an enabled component of this role: the pointing hand over a link and over a control that picks
     /// or flips a value on a click (a check box, radio button, switch or colour well); none for the rest.
     pub const fn hover_cursor(self) -> Option<craft_behavior::CursorIcon> {
@@ -330,12 +319,6 @@ impl Access {
         self
     }
 
-    /// The hint text of an empty input.
-    pub fn placeholder(&mut self, text: impl Into<String>) -> &mut Self {
-        self.placeholder = Some(text.into());
-        self
-    }
-
     /// The text value of a text component.
     pub fn value(&mut self, text: impl Into<String>) -> &mut Self {
         self.value = Some(text.into());
@@ -384,12 +367,6 @@ impl Access {
         self
     }
 
-    /// The input must be filled in.
-    pub fn required(&mut self, on: bool) -> &mut Self {
-        self.required = on;
-        self
-    }
-
     /// The target of a link.
     pub fn url(&mut self, url: impl Into<String>) -> &mut Self {
         self.url = Some(url.into());
@@ -416,28 +393,9 @@ impl Access {
         self
     }
 
-    /// The node `id` names this one. Targets are `cx.key(..)` ids; one shown in a later frame follows the
-    /// one-frame rule.
-    pub fn labelled_by(&mut self, id: Id) -> &mut Self {
-        self.relations.labelled_by.push(id);
-        self
-    }
-
-    /// The node `id` describes this one.
-    pub fn described_by(&mut self, id: Id) -> &mut Self {
-        self.relations.described_by.push(id);
-        self
-    }
-
     /// This node controls the node `id` (the popup of an open combo box).
     pub fn controls(&mut self, id: Id) -> &mut Self {
         self.relations.controls.push(id);
-        self
-    }
-
-    /// Reading continues at the node `id`.
-    pub fn flow_to(&mut self, id: Id) -> &mut Self {
-        self.relations.flow_to.push(id);
         self
     }
 
@@ -472,12 +430,6 @@ impl Access {
     /// ([`SubNode::text_run`]) of this component and a character index in the run.
     pub fn text_selection(&mut self, anchor: (PartRef, usize), focus: (PartRef, usize)) -> &mut Self {
         self.text_selection = Some((TextEnd { part: anchor.0, character: anchor.1 }, TextEnd { part: focus.0, character: focus.1 }));
-        self
-    }
-
-    /// An action the component serves itself; it arrives through `cx.intents().take_access()`.
-    pub fn custom_action(&mut self, id: i32, label: Label) -> &mut Self {
-        self.custom_actions.push((id, label));
         self
     }
 }
@@ -595,14 +547,6 @@ impl SubNode {
         self
     }
 
-    /// Marks characters `chars` of a [text run](Self::text_run) as a link to `target`: the run node gets a `Link`
-    /// child named by those characters, bounded by their extent on the line. Indices count characters, as
-    /// `positions` and `widths` do. A link on a node that is not a run is not emitted.
-    pub fn run_link(&mut self, chars: std::ops::Range<usize>, target: impl Into<String>) -> &mut Self {
-        self.run_links.push(RunLink { chars, target: target.into() });
-        self
-    }
-
     /// Declares Increment and Decrement on a node that steps something with no number (a canvas tool's arrows
     /// nudging what it holds); a part with no focus stop gets them as `take_access` requests that name the part.
     #[doc(hidden)]
@@ -672,12 +616,6 @@ impl SubNode {
     /// Nests this sub-node below another sub-node of the same component.
     pub fn under(&mut self, other: impl Into<PartRef>) -> &mut Self {
         self.under = Some(other.into());
-        self
-    }
-
-    /// An action the component serves itself, targeted at this sub-node.
-    pub fn custom_action(&mut self, id: i32, label: Label) -> &mut Self {
-        self.custom_actions.push((id, label));
         self
     }
 }

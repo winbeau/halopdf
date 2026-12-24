@@ -430,27 +430,4 @@ impl<P: Clone + Eq + Hash> Layout<P> {
         *self = proposed;
         Ok(())
     }
-
-    /// Open an absent panel as a frame at the outer edge of the docked area, taking most of it:
-    /// the last resort for a panel that must stay shown, such as a protected canvas.
-    pub fn open_at_edge(&mut self, panel: P) -> Result<(), DockError> {
-        let mut proposed = self.clone();
-        if self.root.is_none() {
-            proposed.root = Some(Node::Tabs { panels: vec![panel], active: 0 });
-        } else {
-            let anchor = self
-                .panels()
-                .into_iter()
-                .find(|p| matches!(self.place(p), Some(PanelPlace::Dock { .. } | PanelPlace::Node(_))))
-                .cloned()
-                .ok_or(DockError::MissingTarget)?;
-            proposed.apply_inner(Action::OpenAt { panel: panel.clone(), anchor, placement: DockPlacement::Edge(DockSide::End) }, &|_| false)?;
-            if let Some(root) = proposed.root.as_mut() {
-                restore_parent_size(root, &panel, SplitSize::Ratio(0.25));
-            }
-        }
-        proposed.validate()?;
-        *self = proposed;
-        Ok(())
-    }
 }

@@ -18,12 +18,9 @@ pub use craft_ui_panels::registry;
 #[doc(hidden)]
 pub use craft_ui_panels::story_kit;
 #[doc(hidden)]
-pub use craft_ui_panels::{__private, __register_command_set, __register_contract, __register_pattern};
+pub use craft_ui_panels::{__private, __register_command_set};
 pub use craft_ui_panels::{InstallError, InstallSpec, contract, fonts, install, layout, primitives, runtime, style, words};
-pub use craft_ui_panels::{
-    bars, buttons, choice, controls, display, edit, form, graph, layout_components, list, menu, notices, pickers, popover, table, tabs, text,
-    tile_grid, value_drag,
-};
+pub use craft_ui_panels::{bars, buttons, display, layout_components, menu, text, value_drag};
 pub use craft_ui_panels::{docking, rails, sections};
 
 pub mod canvas;
@@ -31,12 +28,6 @@ pub mod canvas_controls;
 
 /// Dialog shells and prompts, with the full-window dialog family that shows a canvas.
 pub mod dialog {
-    pub use crate::canvas::full_window::{FullWindowDialog, FullWindowDialogStyle, FullWindowWorkspace, HostedWorkspace, WorkspaceCx, WorkspacePass};
-    pub use crate::canvas::full_window_parts::{
-        FullWindowCanvas, FullWindowCanvasOutput, FullWindowSide, FullWindowSideOutput, FullWindowSideStyle, FullWindowStatus,
-        FullWindowStatusOutput, FullWindowTitle, FullWindowTitleOutput, FullWindowView, FullWindowZoomBar, FullWindowZoomBarOutput, RasterOverlay,
-        SideFooter,
-    };
     pub use craft_ui_panels::dialog::*;
 }
 
@@ -44,11 +35,7 @@ pub mod dialog {
 /// host (`tool_story`) and `canvas_story`.
 #[cfg(feature = "testing")]
 pub mod testing {
-    pub use crate::canvas::testing::{
-        canvas_story, tool_fixture,
-        tool_fixture::ToolFixture,
-        tool_story::{StoryButton, StoryHost, ToolRun, ToolScript, ToolStory, story_tool, tool_story},
-    };
+    pub use crate::canvas::testing::tool_fixture::ToolFixture;
     pub use craft_ui_panels::testing::*;
 
     #[cfg(feature = "suite")]

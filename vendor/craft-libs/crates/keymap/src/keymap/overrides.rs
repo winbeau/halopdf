@@ -127,18 +127,13 @@ fn single(keys: &[String]) -> Option<&str> {
 /// by key with what the file holds but replaces an array whole, so in a craft-settings file only
 /// this form lets a reset command (an entry removed) stay removed after saving.
 pub mod list {
-    use serde::{Deserialize, Deserializer, Serializer};
+    use serde::Serializer;
 
     use super::{Item, Overrides};
 
     /// Writes the overrides as a list of entries (`command`, `keys`).
     pub fn serialize<S: Serializer>(overrides: &Overrides, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_seq(overrides.map.iter().map(|(command, keys)| Item { command, keys }))
-    }
-
-    /// Reads overrides from the list form, or from the map form.
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Overrides, D::Error> {
-        Overrides::deserialize(deserializer)
     }
 }
 

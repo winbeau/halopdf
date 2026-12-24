@@ -566,21 +566,6 @@ pub(crate) fn hit_areas(ctx: &Context, of: impl Fn(Id) -> bool) -> Vec<(Id, Opti
         .collect()
 }
 
-/// The parts of the root `root` that sense `sense` in last pass's shape record, in registration order.
-#[cfg(feature = "testing")]
-pub(crate) fn sensing_parts(ctx: &Context, root: Id, sense: craft_behavior::Sense) -> Vec<craft_behavior::PartRef> {
-    let viewport = pass::current_viewport(ctx);
-    PerViewport::<Shapes>::with(ctx, viewport, |record| {
-        let mut parts = Vec::new();
-        for layer in record.last.values() {
-            if let Some(entry) = layer.get(&root) {
-                parts.extend(entry.shapes.iter().filter(|shape| shape.sense.contains(sense)).filter_map(|shape| shape.part));
-            }
-        }
-        parts
-    })
-}
-
 /// The bounds of the part `part` of `owner` (the arena root or a member) in last pass's shape record: pointer-only
 /// parts have no access node, so this record is where their place is read.
 pub(crate) fn part_bounds(ctx: &Context, owner: Id, part: craft_behavior::PartRef) -> Option<egui::Rect> {
@@ -599,12 +584,6 @@ pub(crate) fn part_senses(ctx: &Context, owner: Id, part: craft_behavior::PartRe
             .flat_map(|root| root.shapes.iter())
             .any(|shape| shape.owner == owner && shape.part == Some(part) && shape.sense.contains(sense))
     })
-}
-
-/// [`part_bounds`] of the owner whose AccessKit node is `node`, for a test that holds the node it found, not the id.
-#[cfg(feature = "testing")]
-pub(crate) fn node_part_bounds(ctx: &Context, node: crate::runtime::egui::access::NodeId, part: craft_behavior::PartRef) -> Option<egui::Rect> {
-    owned_part_bounds(ctx, |shape_owner| crate::runtime::egui::access::node_id(shape_owner) == node, part)
 }
 
 fn owned_part_bounds(ctx: &Context, owner: impl Fn(Id) -> bool, part: craft_behavior::PartRef) -> Option<egui::Rect> {
@@ -638,20 +617,6 @@ pub(crate) fn child_part_bounds(ctx: &Context, subject: Id, part: craft_behavior
                 a_bounds.min.y.total_cmp(&b_bounds.min.y).then(a_bounds.min.x.total_cmp(&b_bounds.min.x)).then(a.owner.value().cmp(&b.owner.value()))
             })
             .map(|shape| shape.shape.bounds())
-    })
-}
-
-/// The roots and egui widgets the root viewport's latest pass registered: what bypass detection counts as made by
-/// components.
-#[cfg(feature = "testing")]
-pub(crate) fn registered_widgets(ctx: &Context) -> std::collections::HashSet<Id> {
-    PerViewport::<Shapes>::with(ctx, egui::ViewportId::ROOT, |record| {
-        record
-            .this
-            .values()
-            .flat_map(|roots| roots.iter())
-            .flat_map(|(root, rec)| std::iter::once(*root).chain(rec.widgets.iter().copied()))
-            .collect()
     })
 }
 
@@ -780,12 +745,6 @@ pub fn hovers(ctx: &Context, id: Id) -> bool {
                 [under.press.click, under.press.drag, under.hover_top].into_iter().flatten().any(|(winner, _)| winner.owner == id)
             })
     })
-}
-
-/// The resolutions of what lies under a point the running viewport's latest pass made.
-#[cfg(feature = "testing")]
-pub(crate) fn resolutions(ctx: &Context) -> u32 {
-    PerViewport::<Shapes>::with(ctx, pass::current_viewport(ctx), |record| record.resolutions)
 }
 
 /// What lies under `at` ([`Under`]); with `context`, for a secondary press: its press winners only among the shapes

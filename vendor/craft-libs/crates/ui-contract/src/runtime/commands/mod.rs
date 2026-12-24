@@ -5,7 +5,7 @@ mod clipboard;
 mod library;
 mod registry;
 
-pub use clipboard::{ClipContent, ClipError, ClipItem, ClipboardHandle};
+pub use clipboard::{ClipContent, ClipItem, ClipboardHandle};
 pub use craft_behavior::EditCommand;
 pub use craft_keymap::{Binding, CommandDef, CommandKind, CommandRef, CommandScope, ModalRule, Platform, Scope, TypingRule};
 pub use library::ChromeCommand;
@@ -13,22 +13,16 @@ pub(crate) use library::WindowShortcut;
 pub use library::{EditCommands, NavCommand, WindowCommand};
 pub use registry::CommandDefError;
 #[doc(hidden)]
-pub use registry::{SetEntry, sets};
+pub use registry::SetEntry;
 #[cfg(feature = "suite")]
 pub(crate) use registry::{StorySelection, configure_story_sets, with_story_sets};
 
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub use board::clear_focus_vantage;
 #[doc(hidden)]
 pub use board::declare_child;
 #[doc(hidden)]
 pub use board::focus_within;
-pub use board::keymap;
 #[doc(hidden)]
 pub use board::note_page_root;
-#[cfg(feature = "testing")]
-pub(crate) use board::observe_fired;
 pub(crate) use board::publish as publish_for;
 pub(crate) use board::runs_now;
 pub(crate) use board::take as take_for_instance;
@@ -38,9 +32,6 @@ pub(crate) use board::{
 };
 #[doc(hidden)]
 pub use board::{bound_around, keymap_generation, take_around};
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub use board::{chord_text_builds, keymap_builds};
 pub(crate) use board::{fire_bound, fire_resolved, resolve_bound, resolve_scoped};
 pub(crate) use board::{keymap_built, queued_for};
 
@@ -79,30 +70,6 @@ impl AppCatalog {
             registry::index_id(&mut index, &def.command.id, at)?;
         }
         Ok(AppCatalog { defs: defs.into(), index: Arc::new(index), generation, replaced: Arc::from([]), typing: None })
-    }
-
-    /// Gives the linked set's command `id` the default chords `bindings` in place of the set's own; an empty list drops
-    /// them. A component's chord that the app means for its own command (a canvas's `Ctrl+=` zoom where Word's
-    /// `Ctrl+=` is Subscript) is dropped here, so the app's binding takes the key. They are defaults: the user's
-    /// overrides still replace them, and resetting a command returns to them. A later call for the same id replaces
-    /// the earlier one. An id no linked set defines is ignored; an app command's defaults are its def's.
-    #[must_use]
-    pub fn replace_defaults(mut self, id: impl Into<String>, bindings: Vec<Binding>) -> Self {
-        let id = id.into();
-        let mut replaced: Vec<(String, Vec<Binding>)> = self.replaced.iter().filter(|(at, _)| *at != id).cloned().collect();
-        replaced.push((id, bindings));
-        self.replaced = replaced.into();
-        self
-    }
-
-    /// Sets which chords fire while a text component has the keyboard. The keymap's default,
-    /// [`TypingRule::CommandKeysOnly`], leaves Alt chords to the text; an app whose document editor fires Alt+letter
-    /// commands while the person types (a word processor's Alt+Q) gives [`TypingRule::PlainKeysWait`]. It holds for
-    /// every text component of the app's windows; a binding in an active context still always works.
-    #[must_use]
-    pub fn typing_rule(mut self, rule: TypingRule) -> Self {
-        self.typing = Some(rule);
-        self
     }
 
     /// The default chords the app gives the linked set's command `id`, when it replaced them.
@@ -437,11 +404,6 @@ impl CommandStates {
     pub fn remove(&mut self, command: &CommandRef) -> Option<CommandState> {
         let at = self.states.iter().position(|(held, _)| held == command)?;
         Some(Arc::make_mut(&mut self.states).remove(at).1)
-    }
-
-    /// The state of `command`.
-    pub fn get(&self, command: &CommandRef) -> Option<&CommandState> {
-        self.states.iter().find(|(held, _)| held == command).map(|(_, state)| state)
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &(CommandRef, CommandState)> {

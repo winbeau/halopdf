@@ -24,11 +24,6 @@ impl ToggleColumn {
         ToggleColumn { sweepable: true, exclusive: false, key: None }
     }
 
-    /// An exclusive toggle column: one cell is on at a time, and a drag does not sweep.
-    pub const fn exclusive() -> Self {
-        ToggleColumn { sweepable: false, exclusive: true, key: None }
-    }
-
     /// The column with `chord` as its key.
     #[must_use]
     pub const fn key(mut self, chord: Chord) -> Self {
@@ -113,13 +108,6 @@ pub struct ColumnRemove {
 }
 
 impl ColumnSpec {
-    /// The column gets a remove control named `name` at its header's end, disabled unless `enabled`.
-    #[must_use]
-    pub fn removable(mut self, name: impl Into<Label>, enabled: bool) -> Self {
-        self.remove = Some(ColumnRemove { name: name.into(), enabled });
-        self
-    }
-
     /// A content column with a header and a width; the other settings off.
     pub fn new(key: ColumnKey, header: impl Into<Label>, width: ColumnWidth) -> Self {
         ColumnSpec {
@@ -169,24 +157,10 @@ impl ColumnSpec {
         self
     }
 
-    /// The column stays in view.
-    #[must_use]
-    pub fn frozen(mut self) -> Self {
-        self.frozen = true;
-        self
-    }
-
     /// The column's cell kind.
     #[must_use]
     pub fn kind(mut self, kind: ColumnKind) -> Self {
         self.kind = kind;
-        self
-    }
-
-    /// The cells' content sits at `align`.
-    #[must_use]
-    pub fn align(mut self, align: ColumnAlign) -> Self {
-        self.align = align;
         self
     }
 
@@ -195,13 +169,6 @@ impl ColumnSpec {
     pub fn numeric(mut self) -> Self {
         self.align = ColumnAlign::End;
         self.tabular = true;
-        self
-    }
-
-    /// The user can hide the column from the header menu.
-    #[must_use]
-    pub fn hideable(mut self) -> Self {
-        self.hideable = true;
         self
     }
 
@@ -216,13 +183,6 @@ impl ColumnSpec {
     #[must_use]
     pub fn at_least(mut self, width: f32) -> Self {
         self.min_width = width;
-        self
-    }
-
-    /// The header's tooltip.
-    #[must_use]
-    pub fn tip(mut self, tip: impl Into<Label>) -> Self {
-        self.tip = Some(tip.into());
         self
     }
 

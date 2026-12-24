@@ -64,13 +64,6 @@ impl ListManagerEntry {
         ListManagerEntry { id: id.into(), name: name.into(), detail: None, description: Label::default(), kind: 0 }
     }
 
-    /// Sets the detail after the name.
-    #[must_use]
-    pub fn detail(mut self, detail: impl Into<Label>) -> Self {
-        self.detail = Some(detail.into());
-        self
-    }
-
     /// Sets the description under the list.
     #[must_use]
     pub fn description(mut self, description: impl Into<Label>) -> Self {
@@ -149,13 +142,6 @@ impl ListManagerAction {
     /// Delete, enabled on an entry, keeping the dialog open for the app's confirmation; the Delete key runs it.
     pub fn delete(words: &ListManagerWords) -> Self {
         Self::new(DELETE, words.delete.clone(), ActionEnabled::OnEntry { kind: None }).keeps_open()
-    }
-
-    /// Tells `reason` while the button is disabled.
-    #[must_use]
-    pub fn reason(mut self, reason: impl Into<Label>) -> Self {
-        self.reason = Some(reason.into());
-        self
     }
 
     /// Tells `tooltip` while the button is enabled.

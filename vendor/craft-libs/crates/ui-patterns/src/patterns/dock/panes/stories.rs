@@ -32,28 +32,6 @@ struct Panes {
 
 const LIST_PANE: u32 = 1;
 
-impl PaneContent<u32> for Panes {
-    fn spec(&self, pane: &u32) -> PaneSpec {
-        let edge = match *pane {
-            0 => PaneEdge::Start,
-            _ if self.edges.contains(PaneEdge::Bottom) => PaneEdge::Bottom,
-            _ => PaneEdge::End,
-        };
-        let mut spec = PaneSpec::new(format!("Pane {pane}"), PaneState::docked(edge, self.side), self.float);
-        spec.collection_body = *pane == LIST_PANE;
-        spec.edges = self.edges;
-        spec
-    }
-
-    fn body(&mut self, pane: &u32, ui: &mut Ui, _: &mut BodyCx<'_>) {
-        if *pane == LIST_PANE {
-            layer_list(ui, &self.layers);
-        } else {
-            Text::new(format!("Contents of pane {pane}")).show(ui);
-        }
-    }
-}
-
 /// The two panes around a document, each docking only at `edges`.
 fn area(ui: &mut Ui, edges: PaneEdges) -> StoryOutput {
     let size = &Env::of(ui).tokens.size;

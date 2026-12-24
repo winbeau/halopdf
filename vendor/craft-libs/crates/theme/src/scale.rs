@@ -2,52 +2,6 @@
 //!
 //! Lengths are in logical pixels.
 
-/// The spacing scale; semantic gaps and paddings pick from it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum Space {
-    /// 0 px.
-    S0,
-    /// 2 px.
-    S2,
-    /// 4 px.
-    S4,
-    /// 6 px.
-    S6,
-    /// 8 px.
-    S8,
-    /// 12 px.
-    S12,
-    /// 16 px.
-    S16,
-    /// 20 px.
-    S20,
-    /// 24 px.
-    S24,
-    /// 32 px.
-    S32,
-}
-
-impl Space {
-    /// Every step, smallest first.
-    pub const ALL: [Space; 10] = [Space::S0, Space::S2, Space::S4, Space::S6, Space::S8, Space::S12, Space::S16, Space::S20, Space::S24, Space::S32];
-
-    /// The size in logical pixels.
-    pub const fn px(self) -> f32 {
-        match self {
-            Space::S0 => 0.0,
-            Space::S2 => 2.0,
-            Space::S4 => 4.0,
-            Space::S6 => 6.0,
-            Space::S8 => 8.0,
-            Space::S12 => 12.0,
-            Space::S16 => 16.0,
-            Space::S20 => 20.0,
-            Space::S24 => 24.0,
-            Space::S32 => 32.0,
-        }
-    }
-}
-
 /// The corner-radius scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Radius {
@@ -70,9 +24,6 @@ pub enum Radius {
 }
 
 impl Radius {
-    /// Every step, smallest first.
-    pub const ALL: [Radius; 8] = [Radius::R0, Radius::R2, Radius::R3, Radius::R4, Radius::R6, Radius::R8, Radius::R12, Radius::Full];
-
     /// Radius in logical pixels. `Full` is 999, larger than any control, so renderers that clamp
     /// the radius to half the shortest side get a pill.
     pub const fn px(self) -> f32 {
@@ -221,16 +172,6 @@ impl Opacity {
     pub const DISABLED: f32 = 0.5;
     /// Alpha of a window or layer while it moves over a drop target, so what lies under it shows through.
     pub const MOVING: f32 = 0.75;
-    /// Alpha of a mark the app derived, drawn beside the user's own marks of the same kind so those stand out.
-    pub const DERIVED: f32 = 0.7;
     /// Alpha of a colour that faintly washes an area behind its content: a track's label colour over its lane.
     pub const WASH: f32 = 0.10;
-    /// Alpha of a colour that tints an area behind or over content so the area stands out while the content still
-    /// reads: a track's label colour over its header, an inspected element's padding.
-    pub const TINT: f32 = 0.18;
-    /// Alpha of a data colour filling a span bar beside the solid mark it belongs to: a range marker's duration.
-    pub const SPAN: f32 = 0.5;
-    /// Alpha of secondary ink drawn over a data colour, below the primary ink of the same surface: the author's name
-    /// over a chat bubble's message.
-    pub const SECONDARY: f32 = 0.8;
 }

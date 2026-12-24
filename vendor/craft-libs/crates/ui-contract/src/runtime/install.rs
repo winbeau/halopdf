@@ -61,13 +61,6 @@ pub struct WheelModifiers {
     pub sideways: egui::Modifiers,
 }
 
-impl WheelModifiers {
-    /// The wheel zooms with `zoom` held and scrolls sideways with `sideways` held.
-    pub const fn new(zoom: egui::Modifiers, sideways: egui::Modifiers) -> Self {
-        Self { zoom, sideways }
-    }
-}
-
 impl Default for WheelModifiers {
     fn default() -> Self {
         WheelModifiers { zoom: egui::Modifiers::COMMAND, sideways: egui::Modifiers::SHIFT }
@@ -118,21 +111,9 @@ impl InstallSpec {
         self
     }
 
-    /// Sets the app's style replacements.
-    pub fn looks(mut self, looks: impl Into<StyleReplacements>) -> Self {
-        self.looks = looks.into();
-        self
-    }
-
     /// Sets the reader of the OS's appearance; the host starts it (`SystemReader::start`) with a wake that repaints.
     pub fn system(mut self, reader: SystemReader) -> Self {
         self.system = reader;
-        self
-    }
-
-    /// Sets the modifiers the wheel zooms and scrolls sideways with.
-    pub fn wheel(mut self, modifiers: WheelModifiers) -> Self {
-        self.wheel = modifiers;
         self
     }
 
@@ -145,12 +126,6 @@ impl InstallSpec {
     /// Sets the app id every OS window carries (dock icon, Wayland compositor rules).
     pub fn app_id(mut self, id: impl Into<String>) -> Self {
         self.app_id = id.into();
-        self
-    }
-
-    /// Sets the tablet source the pointer feed reads.
-    pub fn pen(mut self, source: PenSource) -> Self {
-        self.pen = Some(source);
         self
     }
 

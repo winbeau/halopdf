@@ -6,13 +6,12 @@
 //! and every root reads its hover and its press from that answer, so the winner never depends on show order.
 //! Every root runs the lifecycle, arena root or not: a leaf is an arena of its own id with no members.
 
-use crate::runtime::edit::{RemovalWatch, gesture_key};
 use crate::runtime::egui::areas::{self, Layer, LayerMap};
 use crate::runtime::egui::pass;
 use crate::runtime::egui::response::{self, MemberView, PressView};
 use crate::runtime::env::ArenaId;
 use crate::runtime::frame::PerViewport;
-use crate::runtime::memory::{MemoryStage, sub};
+use crate::runtime::memory::sub;
 use crate::runtime::pointer;
 use crate::runtime::pointer::PassPointer;
 use craft_behavior::{
@@ -385,29 +384,6 @@ fn member_over_shapes(member: &MemberDecl, target: f32) -> impl Iterator<Item = 
 /// The root's own background over `rect`, below every part and member, sensing `sense`.
 fn background_shape(root: Id, rect: Rect, sense: Sense) -> Shape<Id> {
     Shape::new(rect.into(), sense, root, None, HitPriority::new(HitLevel::Background, 0), 0)
-}
-
-/// The members of `arena` in `viewport` as of its latest run: while the root's run of this pass is under way, the
-/// members of last pass and those registered so far; empty for an arena that has not run. A read creates no arena.
-pub(crate) fn members(ctx: &Context, viewport: ViewportId, arena: ArenaId) -> SmallVec<[Id; 8]> {
-    let pass_nr = pass::pass_nr(ctx, viewport);
-    PerViewport::<Arenas>::with(ctx, viewport, |arenas| {
-        let Some(state) = arenas.by_root.get(&arena.0) else { return SmallVec::new() };
-        let mut ids: SmallVec<[Id; 8]> = state.members.iter().map(|member| member.id).collect();
-        if state.pass == pass_nr {
-            ids.extend(state.previous.iter().map(|member| member.id).filter(|id| !state.members.iter().any(|member| member.id == *id)));
-        }
-        ids
-    })
-}
-
-/// Whether a member of the arena root `arena` (a canvas control in a canvas, say) has a running gesture, in
-/// `viewport`: begun and not yet committed, cancelled or removed. It reads each member's own gesture record, so a
-/// reader before or after the arena's pass reads the same fact.
-pub fn member_gesture_running(ctx: &Context, viewport: ViewportId, arena: Id) -> bool {
-    members(ctx, viewport, ArenaId::new(arena))
-        .into_iter()
-        .any(|member| MemoryStage::peek_with::<RemovalWatch, _>(ctx, gesture_key(member), RemovalWatch::armed))
 }
 
 /// Ends the press `owner` holds open the way Escape ends a captured press: the next lifecycle run of the arena it is

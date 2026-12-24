@@ -217,7 +217,6 @@ use std::sync::Arc;
 
 use craft_host::Host;
 use craft_i18n::Folder;
-use craft_keymap::import::kys::KysError;
 use craft_keymap::{CommandDef, Key, Platform, Trigger};
 use craft_ui::display::{ChordWrite, DisplayWords, Kbd};
 use craft_ui::runtime::env::Env;
@@ -299,15 +298,6 @@ pub(crate) fn around_chord(rtl: bool, s: &str, chord: &str) -> String {
     let (before, rest) = s.split_at(i);
     let after = &rest[chord.len()..];
     if rtl { format!("{after}{chord}{before}") } else { format!("{before}{chord}{after}") }
-}
-
-/// The sentence for a refused `.kys` file.
-pub fn kys_error_text(e: &KysError, w: &ShortcutWords) -> String {
-    match e {
-        KysError::TooLarge => w.the_file_is_larger_than_a.as_str().to_owned(),
-        KysError::NotASet(message) => w.the_file_is_not_a_photoshop.fill(&[("message", message.as_str())]),
-        other => other.to_string(),
-    }
 }
 
 impl Say {

@@ -32,20 +32,9 @@ impl Marker {
         Marker { at, fill: None, size: MarkerSize::Regular, radius: None, selected: false }
     }
 
-    /// A disc of `color`; a translucent colour sits on the look's backing.
-    pub const fn filled(at: Pos2, color: Color32) -> Self {
-        Marker { at, fill: Some(color), size: MarkerSize::Regular, radius: None, selected: false }
-    }
-
     /// Drawn at `size`.
     pub const fn size(mut self, size: MarkerSize) -> Self {
         self.size = size;
-        self
-    }
-
-    /// Drawn at `radius` in place of its size's: a ring round a picked mark, such as a selected blur pin's ring.
-    pub const fn radius(mut self, radius: f32) -> Self {
-        self.radius = Some(radius);
         self
     }
 

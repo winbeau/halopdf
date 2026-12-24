@@ -157,13 +157,6 @@ impl PartBuilder<'_> {
         self
     }
 
-    /// The focused part takes the arrow keys, with any modifier, as nudges of its content (`Intents::take_nudge`),
-    /// wherever it sits: in a collection item too.
-    pub fn nudges(self) -> Self {
-        self.declared.nudges = true;
-        self
-    }
-
     /// The part's stop is its scope's default (`Initial::Default`); the scope focuses the first default stop in tab order.
     pub fn default_stop(self) -> Self {
         self.declared.default_stop = true;
@@ -225,15 +218,6 @@ impl PartBuilder<'_> {
     /// stepper button or a scroll thumb is no value part.
     pub fn value_part(self) -> Self {
         self.declared.value = true;
-        self
-    }
-
-    /// A reset aimed at the part (Reset while it is the focused part, a double click on it) does not reset the
-    /// binding: `Cx::reset_part` names the part and `update` proposes the value with that part at its own default.
-    /// Implies `value_part`.
-    pub fn own_reset(self) -> Self {
-        self.declared.value = true;
-        self.declared.own_reset = true;
         self
     }
 

@@ -29,8 +29,6 @@ pub mod dialog;
 pub mod docking;
 pub mod rails;
 pub mod sections;
-#[cfg(feature = "testing")]
-mod testing_internals;
 
 /// The fixture, the suite runner and the story helpers, with `internals`: crate-private logic the trials check
 /// without a frame.
@@ -40,7 +38,6 @@ pub mod testing {
 
     pub mod internals {
         //! Crate-private logic the trials check without a frame.
-        pub use crate::testing_internals::*;
     }
 
     #[cfg(feature = "suite")]

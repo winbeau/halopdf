@@ -243,34 +243,6 @@ impl PanelSpec {
         self
     }
 
-    /// The heights the panel asks for in a dock column.
-    #[must_use]
-    pub fn heights(mut self, heights: DockHeights) -> Self {
-        self.heights = Some(heights);
-        self
-    }
-
-    /// The size the panel floats at.
-    #[must_use]
-    pub fn float_size(mut self, size: Vec2) -> Self {
-        self.float_size = Some(size);
-        self
-    }
-
-    /// Whether the floating window may be an OS window of its own.
-    #[must_use]
-    pub fn allow_native(mut self, allow: bool) -> Self {
-        self.allow_native = allow;
-        self
-    }
-
-    /// What an OS window holding the panel is for.
-    #[must_use]
-    pub fn window_kind(mut self, kind: WindowKind) -> Self {
-        self.window_kind = kind;
-        self
-    }
-
     /// The panel is a document canvas.
     #[must_use]
     pub fn canvas(mut self) -> Self {

@@ -574,11 +574,6 @@ impl<T> Default for PressMachine<T> {
 }
 
 impl<T: Copy> PressMachine<T> {
-    /// A machine with no press.
-    pub const fn new() -> Self {
-        PressMachine { open: None, aside: None }
-    }
-
     /// The target of the open press.
     pub fn target(&self) -> Option<T> {
         self.open.map(|open| open.target)

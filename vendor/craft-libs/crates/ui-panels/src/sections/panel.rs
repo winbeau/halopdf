@@ -178,21 +178,6 @@ impl<'a> Panel<'a> {
         self.menu = Some(rows);
     }
 
-    /// A panel a press picks: a press on its own surface, where no control inside takes it, is reported by
-    /// [`BodyCx::surface_pressed`] in the body, so a host can select the panel.
-    #[must_use]
-    pub fn pickable(mut self) -> Self {
-        self.pickable = true;
-        self
-    }
-
-    /// A panel with a 1 px outline in the border line colour on its edge, over its header band and body.
-    #[must_use]
-    pub fn framed(mut self) -> Self {
-        self.framed = true;
-        self
-    }
-
     /// The footer's content: the closure fills a footer bar under the body. A bar of panel actions
     /// (`FooterBar::actions`) draws the rule above it.
     #[must_use]

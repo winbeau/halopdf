@@ -421,13 +421,6 @@ impl<'a> MenuItem<'a> {
         self
     }
 
-    /// Shows no shortcut on the row, whatever the bound command's chord is.
-    #[must_use]
-    pub fn hide_shortcut(mut self) -> Self {
-        self.shortcut = MenuShortcut::Hidden;
-        self
-    }
-
     /// Whether the sample takes the label's place: a `sample_only` row that has a sample.
     fn sample_replaces_label(&self) -> bool {
         self.sample_only && self.sample.is_some()

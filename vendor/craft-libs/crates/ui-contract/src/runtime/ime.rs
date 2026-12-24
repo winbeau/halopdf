@@ -88,18 +88,6 @@ pub enum EditorSurrounding<'a> {
     },
 }
 
-impl<'a> EditorSurrounding<'a> {
-    /// The text around the caret, with byte offsets of the cursor and the selection anchor into `text`.
-    pub const fn text(text: &'a str, cursor: usize, anchor: usize) -> Self {
-        EditorSurrounding::Text { text, cursor, anchor }
-    }
-
-    /// No text to report, at `revision` if the editor keeps one.
-    pub const fn unavailable(revision: Option<u64>) -> Self {
-        EditorSurrounding::Unavailable { revision }
-    }
-}
-
 #[derive(Clone)]
 struct Surrounding {
     epoch: u64,

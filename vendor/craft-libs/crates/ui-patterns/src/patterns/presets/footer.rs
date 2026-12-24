@@ -95,37 +95,6 @@ impl<'a> PresetFooterOptions<'a> {
     pub fn new() -> Self {
         PresetFooterOptions { slider: true, leading: None, can_delete: true, new_group: true, actions: Vec::new() }
     }
-
-    /// Whether the size slider is shown (default yes).
-    pub fn slider(mut self, slider: bool) -> Self {
-        self.slider = slider;
-        self
-    }
-
-    /// The host's own controls before the slider (a "Current Tool Only" check box). The footer runs it each time its
-    /// region runs.
-    pub fn leading(mut self, add: impl Fn(&mut Ui) + 'a) -> Self {
-        self.leading = Some(Arc::new(add));
-        self
-    }
-
-    /// Whether Delete can be clicked, which is when something is selected (default yes).
-    pub fn can_delete(mut self, can_delete: bool) -> Self {
-        self.can_delete = can_delete;
-        self
-    }
-
-    /// Whether the New Group button is shown (default yes).
-    pub fn new_group(mut self, new_group: bool) -> Self {
-        self.new_group = new_group;
-        self
-    }
-
-    /// A host action before New Group, reported as [`PresetFooterEvent::Custom`] with its index.
-    pub fn action(mut self, action: FooterAction) -> Self {
-        self.actions.push(action);
-        self
-    }
 }
 
 /// The footer of a preset panel: the host's own controls, the thumbnail size slider and the count, then the action

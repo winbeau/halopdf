@@ -80,11 +80,6 @@ impl UiTokens {
         self.contrast
     }
 
-    /// The density preset the set was resolved under.
-    pub(crate) fn density(&self) -> Size {
-        self.density
-    }
-
     /// The source tokens.
     pub fn tokens(&self) -> &Arc<Tokens> {
         &self.tokens

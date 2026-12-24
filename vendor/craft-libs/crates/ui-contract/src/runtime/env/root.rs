@@ -107,16 +107,6 @@ impl RootEnv {
         self
     }
 
-    /// Sets the motion choice from a motion mode.
-    pub fn motion(mut self, motion: MotionMode) -> Self {
-        self.motion = match motion {
-            MotionMode::Off => MotionChoice::Off,
-            MotionMode::Reduced => MotionChoice::Reduced,
-            _ => MotionChoice::Full,
-        };
-        self
-    }
-
     /// Sets the mode choice.
     pub fn mode(mut self, mode: impl Into<ModeChoice>) -> Self {
         self.mode = mode.into();
@@ -133,11 +123,6 @@ impl RootEnv {
     pub fn set_theme(&mut self, theme: ThemeId) {
         self.theme = theme;
         self.theme_def = None;
-    }
-
-    /// The theme the tokens resolve from.
-    pub fn theme_id(&self) -> &ThemeId {
-        &self.theme
     }
 
     /// Sets a library theme: `def` is the theme and its id the root's theme.
@@ -186,12 +171,6 @@ impl RootEnv {
         }
     }
 
-    /// Sets the contrast choice.
-    pub fn contrast(mut self, contrast: impl Into<ContrastChoice>) -> Self {
-        self.contrast = contrast.into();
-        self
-    }
-
     /// Sets the density preset.
     pub fn density(mut self, density: Size) -> Self {
         self.density = density;
@@ -204,11 +183,6 @@ impl RootEnv {
         self
     }
 
-    /// The component set the root's values carry.
-    pub fn component_set(&self) -> ComponentSet {
-        self.values.get::<ComponentSet>()
-    }
-
     /// Sets today's date, as the host's clock and time zone give it.
     pub fn today(mut self, date: CalendarDate) -> Self {
         self.today = Some(date);
@@ -218,12 +192,6 @@ impl RootEnv {
     /// Sets this frame's wheel speed.
     pub fn wheel_speed(mut self, speed: WheelSpeed) -> Self {
         self.wheel = speed;
-        self
-    }
-
-    /// Sets the code pages that decode Alt+numpad codes.
-    pub fn alt_code_pages(mut self, pages: AltCodePages) -> Self {
-        self.alt_codes = pages;
         self
     }
 }

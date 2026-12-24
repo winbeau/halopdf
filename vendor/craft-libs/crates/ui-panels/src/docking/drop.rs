@@ -277,25 +277,6 @@ fn under_pointer<P>(space: &FloatSpace<P>, at: Pos2, size: Vec2) -> Rect {
     Rect::from_min_size(min, size)
 }
 
-/// The action a release of `drag` at `at` makes in the dock `dock`, by the spots of the previous pass; `None` where
-/// no spot takes the drag. Call it from the dock's `DropTarget::accept` only (see `DockTargets::resolve`).
-pub fn resolve_drop<P, D>(
-    ctx: &Context,
-    dock: Id,
-    layout: &Layout<P>,
-    at: Pos2,
-    drag: &D,
-    permissions: &dyn Fn(&P) -> Permissions,
-) -> Option<Action<P>>
-where
-    P: Clone + Eq + Hash + Send + 'static,
-    D: DockDrag<P>,
-{
-    let unit = drag.unit(layout)?;
-    let (spot, _) = DockTargets::<P>::resolve(ctx, dock, at)?;
-    action_for(layout, &spot, &unit, permissions).map(|(action, _)| action)
-}
-
 /// The drop target of one dock over one layout, for a tab drag ([`PanelDrag`]) and a group drag ([`GroupDrag`]).
 ///
 /// It accepts a move only. A release over a spot docks the unit there. With `placing`, the mark over a spot is the

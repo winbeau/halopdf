@@ -23,7 +23,6 @@ pub mod controls;
 pub mod display;
 pub mod edit;
 pub mod form;
-pub mod graph;
 pub mod layout_components;
 pub mod list;
 pub mod menu;

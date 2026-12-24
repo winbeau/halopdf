@@ -26,6 +26,6 @@ pub use runtime::{InstallError, InstallSpec};
 
 #[doc(hidden)]
 pub mod __private {
-    pub use egui;
+
     pub use inventory;
 }

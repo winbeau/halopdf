@@ -1,13 +1,11 @@
 //! `Draw`: what a component paints content with. It takes only `StyleColor` or `DataColor`.
 
-use super::content::{DocRun, DocText, FaceRun};
+use super::content::DocText;
 use super::record::PaintRecord;
 use super::rule::{RectSide, RuleKind};
 use super::surface::Surface;
 use super::text::{TextEnv, TextLayout, TextRun};
-use crate::fonts::document::DocumentFaces;
 use crate::fonts::stack_facts;
-use crate::fonts::{FaceBytes, FaceState, FontRef};
 use crate::style::{Corners, DataColor, Ink, StyleColor, SurfaceKind, SurfaceStyle, TypeRole, UiTokens, ink_color, rule_look, surface_style};
 use craft_i18n::Direction;
 use craft_theme::Srgba;
@@ -132,17 +130,6 @@ pub enum DataStrokeWidth {
 impl From<StrokeWidth> for DataStrokeWidth {
     fn from(width: StrokeWidth) -> Self {
         DataStrokeWidth::Named(width)
-    }
-}
-
-impl DataStrokeWidth {
-    /// The width with a document width multiplied by `scale` (a view's zoom); a theme width stays as the theme names
-    /// it.
-    pub fn scaled(self, scale: f32) -> Self {
-        match self {
-            DataStrokeWidth::Data(DataWidth(points)) => DataStrokeWidth::Data(DataWidth(points * scale)),
-            named @ DataStrokeWidth::Named(_) => named,
-        }
     }
 }
 
@@ -382,28 +369,6 @@ impl<'a> Draw<'a> {
         layout
     }
 
-    /// Paints `run` in its document face with the start of its first baseline at `start`, and returns its layout, whose
-    /// top lies at `start.y - layout.first_baseline` ([`FaceRun`] says how the face, its fallback and the size are
-    /// chosen). `load` gives the face's bytes and index, which the caller holds, the first time `run.key` is drawn while
-    /// the face is kept; a `None` leaves the run in the interface face. The paragraph is left to right. A disabled
-    /// component's run paints at `Opacity::DISABLED`, as `doc` does.
-    pub fn face_run(&self, start: Pos2, run: &FaceRun<'_>, load: impl FnOnce() -> Option<FaceBytes>) -> TextLayout {
-        let ctx = self.painter.ctx();
-        let font = match DocumentFaces::over_interface(ctx, run.key, load) {
-            FaceState::Ready(font) => font,
-            _ => FontRef::proportional(),
-        };
-        let runs = [DocRun::new(run.text, font, run.drawn_size(ctx), run.color)];
-        let layout = DocText::new(&runs).layout(ctx, self.env.tokens, Direction::Ltr);
-        let at = Pos2::new(start.x, start.y - layout.first_baseline);
-        if self.data == DataMode::Dimmed {
-            self.faded(craft_theme::Opacity::DISABLED, |draw| draw.galley(at, &layout));
-        } else {
-            self.galley(at, &layout);
-        }
-        layout
-    }
-
     /// Lays `run` out in `max_width` without painting it: the one text layout path for painters that measure before
     /// they paint (the same layout `text` paints with).
     pub fn layout(&self, run: &TextRun<'_>, max_width: f32) -> TextLayout {
@@ -504,11 +469,6 @@ impl<'a> Draw<'a> {
         self.galley(square.center() - layout.size() / 2.0, &layout);
     }
 
-    /// Paints the auto-scroll mark of `look` at `anchor`.
-    pub fn auto_scroll_mark(&self, look: &crate::style::AutoScrollMarkLook, anchor: Pos2) {
-        self.painter.extend(super::AutoScrollMark::shapes(look, anchor));
-    }
-
     /// Paints the reset mark of `look` centred on `center`: the dot while the value `differs`, else the ring.
     pub fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
         self.painter.extend(super::ResetMark::shapes(look, center, differs));
@@ -559,11 +519,6 @@ impl<'a> Draw<'a> {
     /// colour or width.
     pub fn rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2) {
         self.painter.extend(super::rule::Rule::shapes(look, from, to, self.painter.pixels_per_point()));
-    }
-
-    /// Paints the line `look` from `from` to `to` as dots `gap` points apart (`Rule::dotted`): a dotted line.
-    pub fn dotted_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32) {
-        self.painter.extend(super::rule::Rule::dotted(look, from, to, gap, self.painter.pixels_per_point()));
     }
 
     /// Paints the line `look` from `from` to `to` as ticks `across` points long, `gap` points apart (`Rule::ticks`):

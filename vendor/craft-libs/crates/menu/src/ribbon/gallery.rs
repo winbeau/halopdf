@@ -143,12 +143,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
         self
     }
 
-    /// No up, down and More buttons while every item shows at the level: nothing is left to step to.
-    pub fn spare_buttons(mut self) -> Self {
-        self.spare_buttons = true;
-        self
-    }
-
     /// The height of each tile's picture, a thumbnail size (`size.thumb.*`; medium unless set): a gallery whose
     /// previews are small pages (a style set's title, heading and paragraph) takes the large size, so the pages read.
     /// `ThumbSize::None` keeps the medium size: a gallery tile always shows its picture.
@@ -251,11 +245,6 @@ impl<'a> GalleryFace<'a> {
     /// An image from `Picture`'s store under `key`, made by `image` again when `revision` changes.
     pub fn image(key: u64, revision: Revision, image: &'a dyn Fn() -> ColorImage) -> Self {
         GalleryFace::Image { key, revision, image }
-    }
-
-    /// A thumbnail under `key`, rendered by `source` into `thumbnails`.
-    pub fn rendered(key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
-        GalleryFace::Rendered { key, thumbnails, source }
     }
 
     /// The picture this face shows, `size` high and `aspect` times as wide. It is decoration: the tile that holds it

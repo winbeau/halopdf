@@ -314,12 +314,6 @@ pub(crate) fn after_pass(ctx: &Context, shapes: &[egui::epaint::ClippedShape]) {
     });
 }
 
-/// The faces the context's loader registered so far (font name, file, face index), for the font list in
-/// Preferences and the tests.
-pub fn on_demand_registered(ctx: &Context) -> Vec<(String, PathBuf, u32)> {
-    memory::with::<Loader, _>(ctx, |loader| loader.0.as_ref().map(|loader| loader.registered.clone()).unwrap_or_default())
-}
-
 /// Adds `data` to every font family at the lowest priority, on the primary face's baseline and at
 /// regular weight (variable system faces often default to Thin).
 fn register(ctx: &Context, name: String, data: FontData) {

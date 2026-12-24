@@ -22,20 +22,7 @@
 //! [`BrushCursor::tip_cell`] at the canvas rect in the canvas body, and the tool hands
 //! [`BrushResize::readout_rows`] to `ToolContext::readout`.
 
-pub(crate) mod cursor;
-pub(crate) mod falloff;
-mod resize;
-pub(crate) mod source_marker;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
-mod tip;
-pub(crate) mod trail;
 #[cfg(feature = "testing")]
 pub(crate) mod trials;
-
-pub use cursor::{BrushCursor, BrushCursorOptions, PaintingCursor, TipCell, TipCellStyle};
-pub use falloff::{FalloffPreview, FalloffPreviewStyle, TipFalloff};
-pub use resize::{BrushDimensions, BrushLevel, BrushResize, BrushResizeOptions, RESIZE_TRAVEL, ResizeStep};
-pub use source_marker::SourceMarker;
-pub use tip::{BrushTip, BrushTipOutline, TipPose, TipRings};
-pub use trail::{CoverageMask, StrokeTrail, TrailTone};

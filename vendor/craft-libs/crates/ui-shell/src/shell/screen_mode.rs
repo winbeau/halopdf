@@ -131,17 +131,6 @@ pub enum ScreenModeCommands {
 }
 
 impl ScreenModeCommands {
-    /// The command that selects `mode`.
-    pub const fn of(mode: ScreenMode) -> Self {
-        match mode {
-            ScreenMode::Standard => ScreenModeCommands::Standard,
-            ScreenMode::FullScreenWithMenuBar => ScreenModeCommands::FullScreenWithMenuBar,
-            ScreenMode::FullScreen => ScreenModeCommands::FullScreen,
-            ScreenMode::Focus => ScreenModeCommands::Focus,
-            ScreenMode::Immersive => ScreenModeCommands::Immersive,
-        }
-    }
-
     /// The mode the command leaves a window in that is in `current`.
     pub fn apply(self, current: ScreenMode, set: ScreenModeSet) -> ScreenMode {
         match self {

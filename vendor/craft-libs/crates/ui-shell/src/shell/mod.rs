@@ -7,9 +7,8 @@ pub mod title_bar;
 mod words;
 
 // The caption record: the exclusive window parts a title bar registers.
-mod captions;
 
-pub use captions::{Caption, CaptionRegions, WindowHit};
+pub use captions::Caption;
 
 // Shell interface: the slot API.
 mod regions;
@@ -19,35 +18,25 @@ pub use regions::{Slot, SlotSize};
 // App shell, canvas panel, screen modes and reveal.
 pub(crate) mod app_shell;
 pub(crate) mod canvas_shell;
-pub(crate) mod opening;
 mod reveal;
 mod screen_mode;
-pub(crate) mod screen_mode_button;
 
-pub use app_shell::{AppShell, AppShellOutput, ShellDialogsCx, ShellRegion, ShellRegionOutput, WindowDialogs};
-pub use canvas_shell::{CanvasPanel, CanvasPanelOutput, slots};
-pub use opening::{OpeningCard, OpeningCardOutput};
-pub use screen_mode::{ScreenMode, ScreenModeCommands, ScreenModeSet};
-pub use screen_mode_button::{ScreenModeButton, ScreenModeButtonOutput};
+pub use app_shell::AppShell;
+pub use canvas_shell::slots;
+pub use screen_mode::ScreenMode;
 pub use words::ShellWords;
 
 // A viewport window.
-pub(crate) mod viewport_window;
-
-pub use viewport_window::{ViewportWindow, ViewportWindowOutput};
 
 // Caption buttons: the four families' button, its slot layout and the icon-theme glyphs.
 pub(crate) mod caption_button;
 mod caption_icons;
 
-pub use caption_button::{CaptionButton, CaptionEnd, CaptionPlan, CaptionSlot};
-pub use caption_icons::{CaptionIcon, CaptionIcons, CaptionMask, RenderIconFn};
-pub use craft_window::policy::{CaptionFamily, Captions, Frame, MacInset};
+pub use caption_button::{CaptionButton, CaptionPlan, CaptionSlot};
+pub use caption_icons::CaptionIcons;
+pub use craft_window::policy::{CaptionFamily, Captions, Frame};
 
 // A document's window: a container in its own OS viewport.
-pub(crate) mod document_window;
-
-pub use document_window::{DocumentWindow, DocumentWindowOutput, DocumentWindowStyle, Wrapped};
 
 // The title bar: the bar, its title and its output.
-pub use title_bar::{Title, TitleBar, TitleBarOutput, TitleBarStyle};
+pub use title_bar::{Title, TitleBar};

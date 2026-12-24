@@ -22,12 +22,6 @@ pub(in crate::fonts) const EM_SQUARE_SCRIPTS: &[&str] = &["Hani", "Hira", "Kana"
 /// craft-fonts' interface face for Japanese; its manifest also lists serif Japanese faces.
 const DEFAULT_PREFER: &[(&str, &str)] = &[("Jpan", "BIZ UDPGothic")];
 
-/// A served face as the stack orders it, without bytes.
-pub(super) fn without_bytes(face: &ServedFace) -> EmbeddedFace {
-    // A served face carries no role: a web build that serves its faces keeps egui's Hack first in Monospace.
-    EmbeddedFace { family: face.family, style: face.style, scripts: face.scripts, index: face.index, bytes: &[], role: None }
-}
-
 /// Whether a face tagged `tags` draws `script`; the union tags cover their parts.
 pub(in crate::fonts) fn covers(tags: &[&str], script: &str) -> bool {
     tags.iter().any(|tag| {

@@ -421,14 +421,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> TileGrid<'a, K> {
         bind.reborrow().apply(&EditEvent::set(Mixed::Same(before), after, label.clone(), None));
     }
 
-    /// Which keys rate the selected tiles. Digit keys reach the grid as digits only while this is on.
-    #[must_use]
-    pub fn rating_keys(mut self, keys: RatingKeys) -> Self {
-        self.rating_keys = keys;
-        self.items = self.items.digit_keys(keys == RatingKeys::Digits);
-        self
-    }
-
     /// Tiles show a check box (`Tile::check`) and Space toggles the lead tile's check. A toggle of a check reports
     /// `CollectionEvent::Item` with `TilePartEvent::Check`, as a click on the check box does.
     #[must_use]

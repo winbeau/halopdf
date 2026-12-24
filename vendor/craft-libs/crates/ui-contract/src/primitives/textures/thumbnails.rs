@@ -8,14 +8,13 @@ use super::words::TextureWords;
 use crate::primitives::{ContentPainterCx, HAlign, IconSpec, Surface, TextRun, Wrap};
 use crate::runtime::egui::{memory, pass, repaint, textures};
 use crate::style::{Corners, DataColor, SurfaceKind, TypeRole, surface_style};
-use craft_behavior::{IconId, PixelSize};
+use craft_behavior::IconId;
 use craft_host::Jobs;
 use craft_host::queue::{Cancel, QueueOptions};
 use egui::emath::GuiRounding as _;
-use egui::{Color32, ColorImage, Context, Rect, Vec2, pos2, vec2};
+use egui::{ColorImage, Context, Rect, Vec2, pos2, vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 /// What a thumbnail is asked at: the side in pixels, the screen's density and the part of the frame wanted.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -129,27 +128,6 @@ impl ThumbnailOptions {
         self.store = store;
         self
     }
-
-    /// Lanes of the queue for `Later` renders.
-    #[must_use]
-    pub fn lanes(mut self, lanes: usize) -> Self {
-        self.lanes = lanes;
-        self
-    }
-
-    /// Where the lanes run.
-    #[must_use]
-    pub fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
-        self.jobs = Some(jobs);
-        self
-    }
-
-    /// Renders on the UI thread per pass.
-    #[must_use]
-    pub fn renders_per_pass(mut self, renders: usize) -> Self {
-        self.renders_per_pass = renders;
-        self
-    }
 }
 
 impl Default for ThumbnailOptions {
@@ -206,32 +184,11 @@ impl Default for ThumbPaint {
 }
 
 impl ThumbPaint {
-    /// Sets how the picture fits its box.
-    #[must_use]
-    pub fn fit(mut self, fit: ThumbFit) -> Self {
-        self.fit = fit;
-        self
-    }
-
-    /// Sets whether the transparency grid shows behind the picture.
-    #[must_use]
-    pub fn checker(mut self, checker: bool) -> Self {
-        self.checker = checker;
-        self
-    }
-
     /// Sets the paper under the picture: a fill in place of the transparency grid, whatever `checker` says (a page
     /// thumbnail's paper is document data).
     #[must_use]
     pub fn paper(mut self, paper: DataColor) -> Self {
         self.paper = Some(paper);
-        self
-    }
-
-    /// Sets the tint that multiplies the picture.
-    #[must_use]
-    pub fn tint(mut self, tint: DataColor) -> Self {
-        self.tint = tint;
         self
     }
 
@@ -308,12 +265,6 @@ const _: () = {
 };
 
 impl<K: TextureKey> Thumbnails<K> {
-    /// Seconds `key` has waited for its picture since its job was queued, `None` when no job of it waits
-    /// (`TextureLoader::waited`).
-    pub fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
-        self.loader.waited(ctx, key)
-    }
-
     /// The thumbnails stored in `ctx` under `salt`, made with `options` the first time; the loader and its store
     /// live under the same salt.
     pub fn in_context(ctx: &Context, salt: impl std::hash::Hash + std::fmt::Debug, options: ThumbnailOptions) -> Self {
@@ -422,12 +373,6 @@ impl<K: TextureKey> Thumbnails<K> {
         }
     }
 
-    /// Stops the queue of `Later` renders and waits up to `timeout` for the running ones to end
-    /// (`TextureLoader::shutdown`); returns whether they have. For an app about to exit the process.
-    pub fn shutdown(&self, timeout: Duration) -> bool {
-        self.loader.shutdown(timeout)
-    }
-
     /// Freezes the shown pictures while `hold`: no render starts and no job is queued; `state` returns the current
     /// picture of each key (as `Loading` when its revision moved on). Results of jobs already running still land.
     pub fn hold(&self, hold: bool) {
@@ -457,32 +402,6 @@ pub fn fit_rect(cell: Rect, picture: Vec2) -> Rect {
     }
     let scale = (cell.width() / picture.x).min(cell.height() / picture.y);
     Rect::from_center_size(cell.center(), picture * scale)
-}
-
-/// A picture of the document area `frame` (pixels) with that exact aspect, its longest side `longest_side`, each
-/// side at least 1: texel `(tx, ty)` is `sample(x, y)` at the document pixel under the texel's centre, `x` and `y`
-/// counted from the frame's top left (the caller adds the frame's origin). `sample` returns sRGBA, unmultiplied. A
-/// frame smaller than the side is sampled nearest, larger ones point-sampled at texel centres.
-pub fn thumb_image(frame: PixelSize, longest_side: u32, mut sample: impl FnMut(u32, u32) -> [u8; 4]) -> ColorImage {
-    let PixelSize { width, height, .. } = thumb_size(frame, longest_side);
-    let (frame_width, frame_height) = (u64::from(frame.width.max(1)), u64::from(frame.height.max(1)));
-    let mut pixels = Vec::with_capacity(width as usize * height as usize);
-    for ty in 0..height {
-        let y = ((2 * u64::from(ty) + 1) * frame_height / (2 * u64::from(height))).min(frame_height - 1) as u32;
-        for tx in 0..width {
-            let x = ((2 * u64::from(tx) + 1) * frame_width / (2 * u64::from(width))).min(frame_width - 1) as u32;
-            let [r, g, b, a] = sample(x, y);
-            pixels.push(Color32::from_rgba_unmultiplied(r, g, b, a));
-        }
-    }
-    ColorImage::new([width as usize, height as usize], pixels)
-}
-
-/// The pixel size of a picture of `frame`'s aspect with its longest side `longest_side`.
-fn thumb_size(frame: PixelSize, longest_side: u32) -> PixelSize {
-    let (frame_width, frame_height) = (f64::from(frame.width.max(1)), f64::from(frame.height.max(1)));
-    let scale = f64::from(longest_side.max(1)) / frame_width.max(frame_height);
-    PixelSize::new((frame_width * scale).round().max(1.0) as u32, (frame_height * scale).round().max(1.0) as u32)
 }
 
 /// Draws the transparency grid and the picture for `paint.fit`. The fit's uv is in the picture's own 0..1 square
@@ -559,154 +478,4 @@ fn paint_failure(cx: &ContentPainterCx<'_>, rect: Rect) {
     let side = cx.tokens.size.icon.sm.min(rect.width().min(rect.height()));
     let icon = Rect::from_center_size(rect.center(), vec2(side, side));
     crate::primitives::icon::paint(&cx.painter, cx.tokens, cx.direction, icon, &IconSpec::svg(IconId::new("warning")), false, false);
-}
-
-/// A [`ThumbSource`] for stories and tests in every crate: pictures made from the key and a revision the test sets,
-/// so every state shows without a document.
-///
-/// - The picture: a diagonal gradient between two colours whose hues come from the key's hash (start hue
-///   `hash % 360`, end hue 120 degrees on), fully opaque except a transparent top-left quarter (so the checkerboard
-///   shows), with `revision % 8` white bars of one texel along the bottom edge; [`aspect`](Self::aspect) shapes the
-///   frame and [`opaque`](Self::opaque) fills the quarter, as a story's sample photos are.
-/// - [`later`](Self::later)`(true)` renders as `Later` jobs, so with a `ManualJobs` in [`ThumbnailOptions::jobs`]
-///   pictures arrive one per `run_next`.
-/// - Keys given to [`failing`](Self::failing) fail with the message "Fake failure" (always as a `Later` job, since a
-///   synchronous render cannot fail); keys given to [`blank`](Self::blank) render `Blank`.
-/// - [`set_revision`](Self::set_revision) and [`bump`](Self::bump) change every key's revision, so stand-ins show.
-#[cfg(feature = "testing")]
-pub struct FakeThumbSource<K> {
-    revision: u64,
-    later: bool,
-    opaque: bool,
-    aspect: PixelSize,
-    failing: Vec<K>,
-    blank: Vec<K>,
-}
-
-#[cfg(feature = "testing")]
-impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> FakeThumbSource<K> {
-    /// Synchronous square pictures at revision 0.
-    pub fn new() -> Self {
-        Self { revision: 0, later: false, opaque: false, aspect: PixelSize::new(1, 1), failing: Vec::new(), blank: Vec::new() }
-    }
-
-    /// Renders as `Later` jobs.
-    #[must_use]
-    pub fn later(mut self, later: bool) -> Self {
-        self.later = later;
-        self
-    }
-
-    /// The picture has no transparent quarter.
-    #[must_use]
-    pub fn opaque(mut self, opaque: bool) -> Self {
-        self.opaque = opaque;
-        self
-    }
-
-    /// The frame's width to height (4:3 landscape, 3:4 portrait).
-    #[must_use]
-    pub fn aspect(mut self, width: u32, height: u32) -> Self {
-        self.aspect = PixelSize::new(width.max(1), height.max(1));
-        self
-    }
-
-    /// These keys fail.
-    #[must_use]
-    pub fn failing(mut self, keys: impl IntoIterator<Item = K>) -> Self {
-        self.failing.extend(keys);
-        self
-    }
-
-    /// These keys have no picture.
-    #[must_use]
-    pub fn blank(mut self, keys: impl IntoIterator<Item = K>) -> Self {
-        self.blank.extend(keys);
-        self
-    }
-
-    /// Every key's revision.
-    pub fn set_revision(&mut self, revision: u64) {
-        self.revision = revision;
-    }
-
-    /// Moves every key's revision on by one.
-    pub fn bump(&mut self) {
-        self.revision += 1;
-    }
-}
-
-#[cfg(feature = "testing")]
-impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> Default for FakeThumbSource<K> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-#[cfg(feature = "testing")]
-impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> ThumbSource<K> for FakeThumbSource<K> {
-    /// `Revision::of(&(key, revision))`.
-    fn revision(&self, key: &K, _request: &ThumbRequest) -> Revision {
-        Revision::of(&(key, self.revision))
-    }
-
-    /// The picture described on [`FakeThumbSource`], at `thumb_image(aspect scaled, request.side, ..)`.
-    fn render(&self, key: &K, request: &ThumbRequest) -> ThumbRender {
-        if self.blank.contains(key) {
-            return ThumbRender::Blank;
-        }
-        if self.failing.contains(key) {
-            return ThumbRender::Later(Box::new(|_| Err(LoadFailure::Message("Fake failure".to_owned()))));
-        }
-        let frame = thumb_size(self.aspect, request.side);
-        let image = fake_picture(frame, fake_hue(key), self.revision, self.opaque);
-        if self.later { ThumbRender::Later(Box::new(move |_| Ok(LoadedPicture::Image(image)))) } else { ThumbRender::Ready(image) }
-    }
-}
-
-/// Hue in degrees from the key's hash.
-#[cfg(feature = "testing")]
-fn fake_hue(key: &impl std::hash::Hash) -> f32 {
-    use std::hash::Hasher as _;
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    key.hash(&mut hasher);
-    (hasher.finish() % 360) as f32
-}
-
-/// The opaque picture of a [`FakeThumbSource`] for `key` at revision 0, `frame` pixels: a sample picture for a
-/// component that takes an image rather than a source.
-#[cfg(feature = "testing")]
-pub(crate) fn fake_thumb_image(key: &impl std::hash::Hash, frame: PixelSize) -> ColorImage {
-    fake_picture(frame, fake_hue(key), 0, true)
-}
-
-/// The fake source's picture: a gradient from `hue` to `hue + 120` degrees, a transparent top left quarter unless
-/// `opaque`, and `revision % 8` white texels along the bottom row. Every test context renders its pictures anew, so
-/// each picture is made once per process.
-#[cfg(feature = "testing")]
-fn fake_picture(frame: PixelSize, hue: f32, revision: u64, opaque: bool) -> ColorImage {
-    type Key = (u32, u32, u32, u32, bool);
-    static MADE: Mutex<Option<HashMap<Key, ColorImage>>> = Mutex::new(None);
-    let bars = (revision % 8) as u32;
-    let key = (frame.width, frame.height, hue.to_bits(), bars, opaque);
-    let mut made = MADE.lock().unwrap_or_else(PoisonError::into_inner);
-    made.get_or_insert_default().entry(key).or_insert_with(|| make_fake_picture(frame, hue, bars, opaque)).clone()
-}
-
-#[cfg(feature = "testing")]
-fn make_fake_picture(frame: PixelSize, hue: f32, bars: u32, opaque: bool) -> ColorImage {
-    let PixelSize { width, height, .. } = frame;
-    let end = |degrees: f32| egui::ecolor::Hsva::new((degrees % 360.0) / 360.0, 0.6, 0.85, 1.0).to_srgba_unmultiplied();
-    let (from, to) = (end(hue), end(hue + 120.0));
-    thumb_image(frame, width.max(height), |x, y| {
-        if y + 1 == height && x % 2 == 0 && x / 2 < bars {
-            return [255, 255, 255, 255];
-        }
-        if !opaque && x < width / 2 && y < height / 2 {
-            return [0, 0, 0, 0];
-        }
-        let t = ((x as f32 + 0.5) / width as f32 + (y as f32 + 0.5) / height as f32) / 2.0;
-        let mix = |i: usize| (f32::from(from[i]) + (f32::from(to[i]) - f32::from(from[i])) * t).round() as u8;
-        [mix(0), mix(1), mix(2), 255]
-    })
 }

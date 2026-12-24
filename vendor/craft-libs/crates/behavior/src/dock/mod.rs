@@ -13,7 +13,6 @@
 //! `Layout::shape` and [`Layout::same_arrangement`] (the structure without sizes), and the tree functions
 //! [`node_at`], [`first_active`] and [`tree_panels`]. Everything else in the editing files is private to the model.
 
-use crate::flow::Axis;
 use emath::{Pos2, Rect};
 
 mod action;
@@ -32,22 +31,19 @@ mod arrange;
 mod rect_serde;
 mod windows;
 mod workspace;
-mod workspaces;
 
 pub use action::{Action, DockPlacement, Location};
-pub use edit::{first_active, node_at, tree_panels};
-pub use groups::{Column, ColumnLocation, DockEdge, Group, GroupLocation, PanelPlace, PanelState, Target};
+pub use edit::node_at;
+pub use groups::{Column, DockEdge, Group, PanelPlace, PanelState, Target};
 pub use layout::Layout;
-pub use limits::{MAX_DEPTH, MAX_PANELS};
-pub use node::{Floating, Node, StackEntry};
+pub use node::{Floating, Node};
 pub use policy::{DockError, Permissions};
 pub use split::SplitSize;
 pub use zones::{SIDE_ZONE_DEPTH_SHARE, SIDE_ZONE_FRACTION, ZoneSize, zones};
 
 pub use arrange::{Arrangement, arrange_rects};
-pub use windows::{DocumentGroup, DocumentWindows};
+pub use windows::DocumentWindows;
 pub use workspace::Workspace;
-pub use workspaces::{NamedWorkspace, WorkspaceChrome, WorkspaceError, WorkspaceKeeps, WorkspaceSet};
 
 /// The side of a group a dropped panel docks on, in reading order: `Start` is the left half in a left-to-right
 /// window and the right half in a right-to-left one. Saved layouts and actions written with the physical names
@@ -70,15 +66,6 @@ pub enum DockSide {
 }
 
 impl DockSide {
-    /// The axis the side splits along; `None` for `Center`.
-    pub const fn axis(self) -> Option<Axis> {
-        match self {
-            DockSide::Start | DockSide::End => Some(Axis::X),
-            DockSide::Top | DockSide::Bottom => Some(Axis::Y),
-            DockSide::Center => None,
-        }
-    }
-
     /// The part of `group` a panel docked on this side takes: the half on that side, or the whole group.
     pub fn area(self, group: Rect) -> Rect {
         let center = group.center();

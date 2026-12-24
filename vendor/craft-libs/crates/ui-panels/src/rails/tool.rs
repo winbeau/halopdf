@@ -31,7 +31,7 @@ pub(crate) mod trials;
 use data::row_groups;
 pub use data::{LastUsed, RailTool, SlotId, ToolSlot, remembered, shown_tool, visible_slots};
 pub(crate) use drag::SlotDrop;
-pub use drag::{DropAt, ToolDrag, ToolDropped, drop_in_slot};
+pub use drag::{DropAt, ToolDrag, ToolDropped};
 
 /// What the footer closure of [`ToolRail::show_rail`] is told.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -313,13 +313,6 @@ impl<'a, T: Value + MemoProps + PlainData + 'static> ToolRail<'a, T> {
     pub fn show_rail(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
         let room = ui.available_width();
         self.show_within(ui, room, footer)
-    }
-
-    /// Shows the rail one column wide, for a host that lays it at the start of a row (the full-window workspaces'
-    /// tool strips): the width `ui` has left belongs to what follows it in the row.
-    pub fn show_column(self, ui: &mut Ui, footer: impl FnMut(&mut Ui, RailFooter) + 'a) -> ToolRailOutput<T> {
-        let one = DockGrid::rail(1).resolved(&DockSizes::of_scope(ui)).width(1);
-        self.show_within(ui, one, footer)
     }
 
     /// Shows the rail laid out `width` wide.

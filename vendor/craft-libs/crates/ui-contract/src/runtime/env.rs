@@ -44,12 +44,10 @@ mod view;
 pub use app_values::{AppValues, EnvValue, StyleValue};
 pub use craft_platform::appearance::SystemReader;
 use host_words::{host_dates, host_format, host_words};
-pub use overrides::{Overrides, ThemeScope, WheelScope, WordsOverride, in_room, with_env};
-pub use root::{ResolvedRoot, RootEnv};
-pub use system::{SystemState, system_appearance, system_text_scale};
+pub use overrides::{Overrides, ThemeScope, WheelScope, in_room, with_env};
+pub use root::RootEnv;
+pub use system::{system_appearance, system_text_scale};
 pub(crate) use tokens::TokenInputs;
-#[cfg(feature = "testing")]
-pub(crate) use tokens::root_token_resolves;
 use tokens::tokens_for;
 pub use values::{AltCodePages, ArenaId, ColumnAlign, InBar, MotionPolicy, PaneEdge, RowPressed, Scale, WheelSpeed};
 pub use view::EnvView;
@@ -740,13 +738,6 @@ impl Env {
         let viewport = pass::current_viewport(ctx);
         let found = PerViewport::<ViewportEnvs>::with(ctx, viewport, |envs| envs.root.clone());
         found.unwrap_or_else(|| Env::from_root(ctx, &RootEnv::fallback(ctx), None, scale::pixels_per_point(ctx)))
-    }
-
-    /// How far from a handle, point or edge a press still takes it, in screen points: the theme's `size.hit.target` as
-    /// the running viewport's root env has it. `ToolContext::reach` reads the same
-    /// value; code with no tool context (a menu capture hit-testing a canvas point) reads it here.
-    pub fn root_hit_reach(ctx: &Context) -> f32 {
-        Self::of_root(ctx).hit_reach()
     }
 
     /// The `Host` of the running viewport's root env.

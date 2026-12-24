@@ -44,18 +44,6 @@ impl ThemeScope {
         self
     }
 
-    /// Resolves under `contrast`.
-    pub fn contrast(mut self, contrast: Contrast) -> Self {
-        self.contrast = Some(contrast);
-        self
-    }
-
-    /// Resolves at the density preset `density`.
-    pub fn density(mut self, density: Size) -> Self {
-        self.density = Some(density);
-        self
-    }
-
     /// Puts the scope's tokens into `scoped`.
     pub(crate) fn apply(&self, ctx: &Context, scoped: &mut Scoped) {
         let mut inputs = (*scoped.token_inputs).clone();

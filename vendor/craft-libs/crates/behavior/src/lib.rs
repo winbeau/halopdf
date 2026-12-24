@@ -13,7 +13,6 @@ pub mod codec;
 pub mod columns;
 pub mod command;
 pub mod cursor;
-pub mod digit_keys;
 pub mod divider;
 pub mod doc_key;
 pub mod dock;
@@ -66,7 +65,7 @@ pub use anchor::Anchor9;
 pub use arrangement::Arrangement;
 pub use canvas::CanvasTransform;
 
-pub use canvas::{CanvasView, RulerUnits, Ticks, ViewHistory, ViewPlace, ZoomLadder, resize_cursor};
+pub use canvas::{CanvasView, RulerUnits, Ticks, ZoomLadder, resize_cursor};
 /// The f64 geometry crate the canvas view and its callers share.
 pub use kurbo;
 
@@ -74,24 +73,22 @@ pub use codec::{Caret, Codec, NotAValue, NumberCodec, ParseNote, PlainText, deci
 pub use columns::{ColumnKey, ColumnWidth, GridSection, GridView, sub_row_cells};
 pub use command::{CommandFlags, pick_instance, resolve_flags};
 pub use cursor::{CountMark, Cursor, CursorBadge, CursorIcon, CursorPriority, IconId, PaintedCursor, PointerGlyph};
-pub use digit_keys::{DigitEntry, DigitKeys};
 pub use doc_key::DocKey;
 pub use dock::DockSide;
 pub use edit_history::EditHistory;
 pub use editor::{EditorInput, SurroundingUnit};
 pub use flow::{Axis, Flow, Insets};
-pub use focus::{CancelRule, KeyOwner, OwnerClass, PressFocus, ScopeKind};
+pub use focus::{CancelRule, KeyOwner, OwnerClass, ScopeKind};
 pub use frame_step::{FRAME_STEP_MAX, frame_step};
-pub use grid::{GridCursor, GridMeasure, resolve_columns};
-pub use hit::{HitLevel, HitPriority, HitShape, ResolveFor, Shape, Winner, resolve, resolve_mapped};
+pub use grid::{GridCursor, GridMeasure};
+pub use hit::{HitLevel, HitPriority, HitShape, ResolveFor, Shape, Winner, resolve};
 pub use input::Input;
 pub use intent::{AccessRequest, EditCommand, Granularity, Intent, MoveMods, NavMove, TextPos};
-pub use item_layout::{FreeLayout, ItemLayout, LineIndex, SHEET_ZOOM, SheetLayout, SpanLayout, TileLayout};
-pub use item_marquee::{MarqueeMode, MarqueeSelect};
-pub use item_source::{DisplayOrder, ItemSource, Keyed, Outline, SizeHint, keyed};
+pub use item_layout::{ItemLayout, SpanLayout, TileLayout};
+pub use item_marquee::MarqueeSelect;
+pub use item_source::{DisplayOrder, ItemSource, Outline, SizeHint, keyed};
 pub use keys::{CopyKeys, DropOperation, KeyRole, ReorderKeys};
 pub use label_column::{LabelColumn, LabelPlacement};
-pub use layout_memory::SizeTween;
 pub use middle_scroll::{MiddleButton, MiddleScroll};
 pub use monitor::{Monitor, MonitorKey};
 pub use motion::{MotionKind, MotionMode, Playback};
@@ -101,16 +98,12 @@ pub use part::{PartKey, PartRef};
 pub use pixel_size::PixelSize;
 
 pub use press::{
-    Buttons, MultiTouch, PassInput, PointerButton, PointerEvent, PointerKind, PointerSample, PressAside, PressCancel, PressMachine, PressPhase,
-    PressPick, PressStart, PressState, PressStep, count_clicks,
+    Buttons, MultiTouch, PassInput, PointerButton, PointerEvent, PointerKind, PointerSample, PressCancel, PressMachine, PressPhase, PressPick,
+    PressStart, PressState, count_clicks,
 };
-pub use quantity::Reader;
 pub use role_rule::{GridFacts, RoleRule, is_checkable, is_selectable, role_violations};
 pub use scroll::{ScrollPos, ScrollSpan};
-pub use selection::{
-    CellAdvance, CellAt, CellDirection, CellRange, CellSelection, CellSpace, PlacedSelection, Positions, RowAt, Selection, SelectionChange,
-    SelectionModel,
-};
+pub use selection::{CellAt, CellDirection, CellSpace, PlacedSelection, RowAt, Selection, SelectionChange, SelectionModel};
 pub use sense::Sense;
 pub use sizing::{ControlMetrics, Metrics, Proposal};
 pub use typing::{EditRun, Ended, EscapeRule, Escaped, Typed, TypingRun};

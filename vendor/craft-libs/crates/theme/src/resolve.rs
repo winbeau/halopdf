@@ -39,19 +39,6 @@ pub fn resolve_sized(theme: &ThemeDef, appearance: Appearance, app: Option<&AppI
     resolve_core(theme, appearance, app, sizes).0.resolved
 }
 
-/// The intermediate values of [`resolve`], which [`explain`](crate::explain) reports.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct Steps {
-    pub color: ColorSteps,
-}
-
-/// [`resolve`], and the steps on the way.
-pub(super) fn resolve_with_steps(theme: &ThemeDef, appearance: Appearance, app: Option<&AppId>, sizes: &AppSizes) -> (Resolved, Steps) {
-    let (core, _) = resolve_core(theme, appearance, app, sizes);
-    let Core { resolved, color } = core;
-    (resolved, Steps { color })
-}
-
 /// What [`resolve_concrete`] derives: the resolution and the steps [`resolve`] needs.
 struct Core {
     resolved: Resolved,

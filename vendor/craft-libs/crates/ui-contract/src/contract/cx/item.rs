@@ -80,11 +80,6 @@ impl<'r, K> ItemCx<'_, 'r, K> {
         self.grid
     }
 
-    /// Rich tooltip content for the item; it may borrow app data.
-    pub fn tip(&mut self, tip: impl FnOnce(&mut Ui) + 'r) {
-        self.tip = Some(Box::new(tip));
-    }
-
     /// The opener for the item's part `part`: after the collection is shown, `CollectionResponse::opener` gives the
     /// part's response (its click this pass and its rect), and a layer-5 menu opens from it with `opened_by`.
     pub fn part_opener(&mut self, part: impl Into<craft_behavior::PartRef>) -> ItemOpener {

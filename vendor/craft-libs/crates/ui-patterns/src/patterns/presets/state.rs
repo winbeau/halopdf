@@ -84,12 +84,6 @@ impl<K> PresetState<K> {
 }
 
 impl<K: Clone + Eq + Hash> PresetState<K> {
-    /// Whether the group at `at` is open for the user: its default, flipped by `toggled`. Every group is open while
-    /// the list is filtered.
-    pub fn is_open(&self, rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen) -> bool {
-        self.open_test(rows, default_open)(at)
-    }
-
     /// [`is_open`](PresetState::is_open) for many rows: a test that finds the first group once.
     pub fn open_test<'a>(&'a self, rows: &'a [PresetRow<K>], default_open: DefaultOpen) -> impl Fn(usize) -> bool + 'a {
         let first = rows.iter().position(|r| r.is_group());
@@ -117,12 +111,6 @@ impl<K: Clone + Eq + Hash> PresetState<K> {
         } else {
             self.toggled.insert(row.key.clone());
         }
-    }
-
-    /// Flips the group at `at`.
-    pub fn toggle(&mut self, rows: &[PresetRow<K>], at: usize, default_open: DefaultOpen) {
-        let open = !self.is_open(rows, at, default_open);
-        self.set_open(rows, at, default_open, open);
     }
 
     /// Applies a disclosure's [`OpenChange`]: the group it names, or every group when `all`.

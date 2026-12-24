@@ -95,12 +95,6 @@ impl ShellRegions {
     pub fn new(body: Rect) -> Self {
         ShellRegions { body, slots: Vec::new() }
     }
-
-    /// The layout with the shown slot `key` at `rect`, after the slots already listed.
-    pub fn with_slot(mut self, key: SlotKey, rect: Rect) -> Self {
-        self.slots.push((key, rect));
-        self
-    }
 }
 
 /// What the window skeleton shows on this pass, read only.
@@ -207,11 +201,6 @@ impl ShellCx {
         ShellCx { inner: Arc::new(inner) }
     }
 
-    /// A skeleton with no slots around `body`, for tests and the gallery without an `AppShell`.
-    pub fn detached(window: WindowKey, mode: BodyMode, body: Rect) -> Self {
-        Self::new(window, mode, ShellRegions::new(body))
-    }
-
     /// Whether the host shows the document tabs; they show only in [`BodyMode::Normal`].
     pub fn with_tabs(mut self, tabs: bool) -> Self {
         Arc::make_mut(&mut self.inner).tabs = tabs;
@@ -233,12 +222,6 @@ impl ShellCx {
     /// The edge reveal of `edge` is on or off.
     pub fn with_edge_reveal(mut self, edge: RevealEdge, on: bool) -> Self {
         Arc::make_mut(&mut self.inner).edges[edge.index()] = on;
-        self
-    }
-
-    /// Where floating frames may go: the body rect plus the area under bars that overlay the body.
-    pub fn with_float_bounds(mut self, bounds: Rect) -> Self {
-        Arc::make_mut(&mut self.inner).float_bounds = bounds;
         self
     }
 
@@ -268,11 +251,6 @@ impl ShellCx {
     /// The body mode of this pass.
     pub fn body_mode(&self) -> BodyMode {
         self.inner.mode
-    }
-
-    /// Is the slot with this key shown on this pass?
-    pub fn slot_visible(&self, key: SlotKey) -> bool {
-        self.inner.regions.slots.iter().any(|(shown, _)| *shown == key)
     }
 
     /// Whether the panels are hidden while the tools and bars stay (Shift+Tab in normal mode).

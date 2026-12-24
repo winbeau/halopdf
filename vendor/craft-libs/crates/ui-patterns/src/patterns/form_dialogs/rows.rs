@@ -202,12 +202,6 @@ impl<'a> ParamRows<'a> {
         self
     }
 
-    /// The state of the Random button's sequence: each press reads it and writes the next.
-    pub fn seed(mut self, seed: Bind<'a, u64>) -> Self {
-        self.seed = Some(seed);
-        self
-    }
-
     /// The canvas (the canvas component's id) the eyedropper rows sample while the rows are inside a modal dialog: an
     /// armed eyedropper lets its press through the dialog's modal layer (`Sampler::pass_canvas_gesture`). The dialog
     /// body keeps the view usable itself with `Sampler::keep_view_open`.

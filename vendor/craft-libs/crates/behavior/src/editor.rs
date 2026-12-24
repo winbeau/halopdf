@@ -97,11 +97,6 @@ pub enum EditorInput {
 }
 
 impl EditorInput {
-    /// A `Delete` of `by`, without Shift.
-    pub const fn delete(forward: bool, by: Granularity) -> Self {
-        EditorInput::Delete { forward, by, shift: false }
-    }
-
     /// A `Delete` of `by` with Shift held when `shift`.
     pub const fn delete_with_shift(forward: bool, by: Granularity, shift: bool) -> Self {
         EditorInput::Delete { forward, by, shift }

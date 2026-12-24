@@ -282,33 +282,6 @@ pub(crate) fn run(core: &super::CxCore<'_>, input: TipIn<'_>) {
     show_tip(call);
 }
 
-/// Shows `tooltip` for a raw egui response during the app migration: the same delay, grace and placement as a
-/// component's tooltip, none of its pipeline.
-pub fn attach(response: &egui::Response, tooltip: &Tooltip) {
-    let ctx = &response.ctx;
-    let Some(env) = Env::root_of(ctx) else { return };
-    memory::register_owner(ctx, response.id);
-    let spec = tooltip.spec();
-    let text = || Some(TipWords::plain(spec_text(ctx, &env.view(), spec, response.enabled())));
-    let call = TipCall {
-        ctx,
-        owner: response.id,
-        id: response.id,
-        env: &env,
-        layer: response.layer_id,
-        rect: response.rect,
-        text: &text,
-        rich: None,
-        spec: Some(spec),
-        at_pointer: false,
-        wants_input: response.hovered() || response.has_focus(),
-        pressed: crate::runtime::egui::response::is_pressed(response),
-        subject: None,
-        describes: Some(response.id),
-    };
-    show_tip(call);
-}
-
 /// Shows `tip` at the pointer for a surface whose tips have no part of their own (a canvas tool's hover tip): the same
 /// delay, grace, look and hiding as a component's tooltip, placed at the pointer whatever the tip's `at` says.
 ///

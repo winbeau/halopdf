@@ -59,12 +59,6 @@ impl HeldInput {
             }
         }
     }
-
-    /// Whether events wait for the next frame.
-    #[cfg(feature = "testing")]
-    pub(crate) fn holds(&self) -> bool {
-        !self.events.is_empty()
-    }
 }
 
 /// H0: this pass carries at most one pointer press, as its last pointer event. Events after the first press

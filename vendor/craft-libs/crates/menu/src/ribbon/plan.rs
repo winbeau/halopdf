@@ -15,13 +15,6 @@ pub struct GroupWidths {
     pub collapsed: f32,
 }
 
-impl GroupWidths {
-    /// The widths of a group at its full, compact and collapsed levels.
-    pub const fn new(full: f32, compact: f32, collapsed: f32) -> Self {
-        GroupWidths { full, compact, collapsed }
-    }
-}
-
 /// The level of each group for `available` width, by the rule of a row's levelled units
 /// (`craft_ui::layout::plan_levels`), which the ribbon's row applies to its groups. Groups shrink from the end: first
 /// each to compact, then each to collapsed, stopping as soon as the row fits. Then, from the start, each group takes

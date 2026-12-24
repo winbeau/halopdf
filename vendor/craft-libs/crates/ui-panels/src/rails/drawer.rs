@@ -109,16 +109,6 @@ impl<T> ToolbarEdit<T> {
     pub fn move_to(tool: T, at: DropAt) -> Self {
         ToolbarEdit::Move { tool, at }
     }
-
-    /// Remove the occurrence at `index` in `slot`.
-    pub fn remove_from(slot: SlotId, index: usize) -> Self {
-        ToolbarEdit::RemoveFrom { slot, index }
-    }
-
-    /// Move the occurrence at `index` in `slot` to `at`.
-    pub fn move_from(slot: SlotId, index: usize, at: DropAt) -> Self {
-        ToolbarEdit::MoveFrom { slot, index, at }
-    }
 }
 
 /// What the drawer reports.

@@ -76,13 +76,6 @@ pub struct PathFilter {
     pub extensions: Vec<String>,
 }
 
-impl PathFilter {
-    /// A filter named `name` for `extensions`.
-    pub fn new(name: impl Into<String>, extensions: &[&str]) -> Self {
-        Self { name: name.into(), extensions: extensions.iter().map(|e| (*e).to_owned()).collect() }
-    }
-}
-
 /// A pressed Browse button: the host opens its file dialog for `kind` and writes the answer into `key` as a
 /// `FieldValue::Text`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -84,11 +84,6 @@ impl<'a> BodyCx<'a> {
         self.field_message.clone()
     }
 
-    /// Whether the body is open.
-    pub fn is_open(&self) -> bool {
-        *self.open
-    }
-
     /// The open state: a title row's disclosure binds to it, and step 15 writes a change to its owner.
     pub fn open(&mut self) -> &mut bool {
         self.open
@@ -126,41 +121,6 @@ impl<'a> BodyCx<'a> {
     /// `ui` is the body's `Ui`; `key` makes the child's id.
     pub fn labelled<C: Show>(&mut self, ui: &mut Ui, key: impl Hash + Debug, label: Label, side: SideLabel, child: C) -> C::Output {
         label::flow_leaf(ui, (self.id.with(key), self.resolved.id), (self.resolved.enabled, self.resolved.size), label, side, child, None)
-    }
-
-    /// `labelled`, with `content` shown inside the label after its text (a sample of what the option picks). The
-    /// content belongs to the label: for a child that draws only its mark (a radio button, a check box) a press on it
-    /// is the child's, as a press on the label is, so the content takes none itself. With a `LabelKind::Hidden` label
-    /// the content is the whole label: a picture in place of the option's name.
-    pub fn labelled_with<C: Show, D: Show>(
-        &mut self,
-        ui: &mut Ui,
-        key: impl Hash + Debug,
-        label: Label,
-        side: SideLabel,
-        child: C,
-        content: D,
-    ) -> C::Output {
-        let id = self.id.with(key);
-        let under = (self.resolved.enabled, self.resolved.size);
-        let content_id = crate::runtime::memory::sub(id, "content");
-        let mut content = content;
-        let size = crate::contract::run::measure_under(
-            &mut content,
-            &*ui,
-            Some(content_id),
-            craft_behavior::Proposal::Ideal,
-            Some(&super::Under::new(under.0, under.1)),
-        );
-        let show = Box::new(move |ui: &mut Ui, rect: Rect| {
-            let _ = crate::contract::run::show_leaf(
-                &mut Some(crate::contract::Props::id(content, content_id)),
-                ui,
-                crate::contract::run::ShowAt::Rect(rect),
-                None,
-            );
-        });
-        label::flow_leaf(ui, (id, self.resolved.id), under, label, side, child, Some(label::Trailing { size, show }))
     }
 }
 
@@ -203,12 +163,6 @@ impl<'a> BodyCx<'a> {
 }
 
 impl BodyCx<'_> {
-    /// The value this body derives from `key`: kept while `key` is unchanged, else built by `build`
-    /// ([`runtime::derived`](crate::runtime::derived::derived), under the body's id).
-    pub fn derived<K: crate::contract::MemoProps, V: Send + Sync + 'static>(&self, key: &K, build: impl FnOnce() -> V) -> std::sync::Arc<V> {
-        crate::runtime::derived::derived(self.memory.ctx(), self.id, key, build)
-    }
-
     /// Takes the Escape of this pass that no component took: a field that clears on Escape passes it on once it
     /// is empty. `true` once per Escape; the enclosing scope (a dialog, a popover) then does not act on it.
     /// Components shown earlier in the body have run by the time the body asks.

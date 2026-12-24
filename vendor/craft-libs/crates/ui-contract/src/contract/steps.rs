@@ -36,8 +36,6 @@ pub(crate) use parts::declares_none;
 pub(crate) use parts::{PartsStep, check_parts};
 pub(crate) use place::place;
 pub(crate) use report::{ReportIn, report, report_inert, report_parts, validity_of};
-#[cfg(feature = "testing")]
-pub(crate) use scroll_owner::queue_reveal;
 pub use scroll_owner::scroll_step;
 pub(crate) use scroll_owner::{child_reveal, peek_reveal, queue_child_reveal, reveal_move, scroll_and_fallback_moves, scroll_moves, take_reveal};
 pub(crate) use sense::{part_state, register_wheel};

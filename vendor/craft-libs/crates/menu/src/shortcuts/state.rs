@@ -274,14 +274,6 @@ impl DialogState {
         }
     }
 
-    /// Opens on the app tab whose [`DialogTab`](super::DialogTab) id is `tab`; an id no tab has opens on Keyboard
-    /// Shortcuts.
-    #[must_use]
-    pub fn with_tab(mut self, tab: &'static str) -> DialogState {
-        self.tab = Some(tab);
-        self
-    }
-
     /// Whether the first frame has run.
     pub(crate) fn begun(&self) -> bool {
         self.phase != Phase::New
@@ -320,21 +312,6 @@ impl DialogState {
     /// While true the app also pauses native menu key equivalents.
     pub fn is_recording(&self) -> bool {
         self.recording.is_some()
-    }
-
-    /// Selects a command and scrolls to it, as when the dialog opens from "Edit Shortcut…".
-    pub fn select(&mut self, command: &CommandRef) {
-        self.selected = Some(command.clone());
-        self.reveal = true;
-        self.context = None;
-        self.field = None;
-    }
-
-    /// Shows `text`, already translated, as a warning under the table until the user dismisses it
-    /// or the next action's message replaces it: for the app's own errors while the dialog is
-    /// open, such as an import file it could not read.
-    pub fn show_error(&mut self, text: impl Into<String>) {
-        self.message = Some(Message { text: text.into(), refused: true, goto: None, undo: false, chord: None });
     }
 
     // ---- Frame ----
@@ -1028,30 +1005,6 @@ impl DialogState {
         self.outcome = Some(Outcome::ExportAs { format, name, keymap: Box::new(env.keymap.clone()) });
     }
 
-    /// A craft-keymap JSON set the app read: a new set, loaded; without sets its overrides replace
-    /// the keymap's as one undo step.
-    pub(crate) fn import_json(&mut self, env: &mut Env, text: &str) -> Result<String, ProfileError> {
-        let result = match env.sets.as_mut() {
-            Some((p, b)) => p.import(text, b).and_then(|name| self.load_set(env, &name).map(|()| name)),
-            None => {
-                let mut tmp = Profiles::default();
-                let name = tmp.import(text, &[]);
-                if name.is_ok() {
-                    let overrides = tmp.active_overrides(&[]).clone();
-                    self.edit(env, |s, km| {
-                        s.edit(km, |k| k.set_overrides(overrides));
-                        true
-                    });
-                }
-                name
-            }
-        };
-        if let Err(e) = &result {
-            self.refuse(profile_error(env, e));
-        }
-        result
-    }
-
     /// Summarize…: every command with a shortcut, as HTML and plain text.
     pub(crate) fn summarize(&mut self, env: &Env) {
         let title = env.title();
@@ -1089,14 +1042,6 @@ impl DialogState {
     }
 
     // ---- Import review ----
-
-    pub(crate) fn review_import(&mut self, env: &mut Env, set: ForeignSet, options: ImportOptions) {
-        let plan = import::plan(&set, env.keymap, &options);
-        let name = plan.report.set.clone().unwrap_or_else(|| word!(env, imported));
-        self.stop_recording();
-        self.conflict = None;
-        self.review = Some(Review { set, options, plan, name, done: None });
-    }
 
     /// Picks candidate `candidate` for suggestion `suggestion`, re-plans, and reports the answers
     /// for the app to keep.

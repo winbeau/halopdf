@@ -1,18 +1,16 @@
 //! `Fixture`: one story or closure shown over [`Frames`], with the env a test varies and input by AccessKit query or part.
 
 use super::Frames;
-use super::story::{Story, StoryData, StoryOutput};
+use super::story::{StoryData, StoryOutput};
 use crate::contract::Tracked;
 use crate::runtime::access::Role;
-use crate::runtime::commands::{CommandGate, CommandInput, CommandRef, CommandState, CommandStates};
+use crate::runtime::commands::{CommandInput, CommandStates};
 use crate::runtime::egui::access::{AccessTree, NodeKey};
 use crate::runtime::egui::fixture::{self, AccessActionKind};
 use crate::runtime::egui::injected;
-use crate::runtime::egui::sizing::HELD_UPDATE_RERUN;
-use crate::runtime::env::{Direction, Overrides, RootEnv, Scale, with_env};
-use craft_behavior::{MotionMode, PartRef};
-use craft_host::target::Os;
-use craft_theme::{Contrast, Mode, Size, TextSize, ThemeId};
+use crate::runtime::env::RootEnv;
+use craft_behavior::PartRef;
+use craft_theme::{Contrast, Mode};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -20,9 +18,6 @@ use std::rc::Rc;
 
 /// The most frames [`Fixture::settle`] runs.
 const SETTLE_FRAMES: usize = 4;
-
-/// The most frames [`Fixture::run_injected`] runs.
-const INJECTED_FRAMES: usize = 64;
 
 /// A node of the AccessKit tree, as input addresses it.
 #[derive(Clone, Copy, Debug)]
@@ -38,74 +33,6 @@ impl Target {
     pub fn center(&self) -> Pos2 {
         self.rect.center()
     }
-}
-
-/// The room of a trial, named by the kind of host the component sits in. A trial that needs another size gives it to
-/// [`Fixture::room`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Room {
-    /// A docked side panel.
-    Panel,
-    /// A dialog's window.
-    Dialog,
-    /// An application window.
-    Window,
-}
-
-impl Room {
-    /// The room's size in points.
-    pub fn size(self) -> Vec2 {
-        match self {
-            Room::Panel => Vec2::new(360.0, 600.0),
-            Room::Dialog => Vec2::new(800.0, 600.0),
-            Room::Window => Vec2::new(1120.0, 720.0),
-        }
-    }
-}
-
-/// One `show` of a story, inside the env scope when there is one.
-fn shown(ui: &mut Ui, scope: Option<fn(&mut Overrides)>, show: fn(&mut Ui, &mut StoryData) -> StoryOutput, data: &RefCell<StoryData>) -> StoryOutput {
-    match scope {
-        Some(scope) => with_env(ui, scope, |ui| show(ui, &mut data.borrow_mut())),
-        None => show(ui, &mut data.borrow_mut()),
-    }
-}
-
-/// Pass `number` of a story under the purity probe: a measuring run, which must change nothing and send nothing, then
-/// the real run, which must change nothing in a rerun pass unless that pass delivers an update an earlier pass held.
-/// The measuring run's ids differ from the real run's, which draws in `ui` itself.
-fn probed_pass(
-    ui: &mut Ui,
-    number: usize,
-    scope: Option<fn(&mut Overrides)>,
-    show: fn(&mut Ui, &mut StoryData) -> StoryOutput,
-    data: &RefCell<StoryData>,
-    delivers: &Cell<bool>,
-    impure: &RefCell<Vec<Impure>>,
-) -> StoryOutput {
-    let ctx = ui.ctx().clone();
-    let before = data.borrow().snapshot();
-    crate::testing::take_effects(&ctx);
-    crate::testing::measuring_run(&ctx, || {
-        let mut child = crate::runtime::egui::memory::sizing_child(ui, "measuring run");
-        shown(&mut child, scope, show, data);
-    });
-    let (changed, effects) = (data.borrow().changed_values_since(&before), crate::testing::take_effects(&ctx));
-    if !changed.is_empty() || !effects.is_empty() {
-        impure.borrow_mut().push(Impure { pass: number, measuring: true, changed, effects });
-    }
-    let before = data.borrow().snapshot();
-    let output = shown(ui, scope, show, data);
-    // A pass that held an update for the next pass asks for that rerun, which delivers the update.
-    let delivering = delivers.replace(ctx.output(|out| out.request_discard_reasons.iter().any(|cause| cause.reason == HELD_UPDATE_RERUN)));
-    if number >= 2 && !delivering {
-        let changed = data.borrow().changed_values_since(&before);
-        if !changed.is_empty() {
-            impure.borrow_mut().push(Impure { pass: number, measuring: false, changed, effects: Vec::new() });
-        }
-    }
-    output
 }
 
 /// A closure or story shown frame by frame.
@@ -170,84 +97,6 @@ impl Fixture {
         }
     }
 
-    /// A fixture that shows `story`; its data and outputs are read with [`Fixture::data`] and [`Fixture::take_outputs`].
-    pub fn story(story: &Story) -> Self {
-        Self::with_scope(story, None)
-    }
-
-    /// A fixture that shows `story` inside an env scope `scope` changes: disabled, read-only, or both.
-    pub fn story_scoped(story: &Story, scope: fn(&mut Overrides)) -> Self {
-        Self::with_scope(story, Some(scope))
-    }
-
-    fn with_scope(story: &Story, scope: Option<fn(&mut Overrides)>) -> Self {
-        let data = Rc::new(RefCell::new(StoryData::of(story)));
-        let outputs = Rc::new(RefCell::new(Vec::new()));
-        let root_id = Rc::new(Cell::new(None));
-        let (shared_data, shared_outputs, shared_root, show) = (data.clone(), outputs.clone(), root_id.clone(), story.show);
-        let pass = Rc::new(Cell::new(0));
-        let probed = Rc::new(Cell::new(false));
-        let impure = Rc::new(RefCell::new(Vec::new()));
-        let (shared_pass, shared_probed, shared_impure) = (pass.clone(), probed.clone(), impure.clone());
-        let shared_delivers = Cell::new(false);
-        let mut fixture = Fixture::new(move |ui| {
-            let number = shared_pass.get() + 1;
-            shared_pass.set(number);
-            // What fired before the story's code ran (a shortcut the input hook took) is not the story's.
-            crate::runtime::commands::observe_fired(ui.ctx());
-            let mut output = if shared_probed.get() {
-                probed_pass(ui, number, scope, show, &shared_data, &shared_delivers, &shared_impure)
-            } else {
-                shown(ui, scope, show, &shared_data)
-            };
-            output.fired = crate::runtime::commands::observe_fired(ui.ctx());
-            shared_root.set(output.id);
-            shared_outputs.borrow_mut().push(output);
-        });
-        fixture.pass = pass;
-        fixture.probed = probed;
-        fixture.impure = impure;
-        fixture.data = data;
-        fixture.outputs = outputs;
-        fixture.root_id = root_id;
-        fixture.states = Tracked::new(Story::command_states([story]));
-        fixture.commands = CommandInput::new().states(&fixture.states);
-        fixture.frames.commands(fixture.commands.clone());
-        fixture
-    }
-
-    /// A fixture that shows a story through `show`, which hosts it and keeps its values: a viewer's story body in its
-    /// shell. `show` returns the story's output in a pass that ran the story, which [`Fixture::take_outputs`] and
-    /// [`Fixture::root_id`] then give as for [`Fixture::story`], and `None` in a pass that did not. The values live
-    /// with the host, so [`Fixture::data`] is empty; the host's command states come through [`Fixture::commands`].
-    pub fn hosted(mut show: impl FnMut(&mut Ui) -> Option<StoryOutput> + 'static) -> Self {
-        let outputs = Rc::new(RefCell::new(Vec::new()));
-        let root_id = Rc::new(Cell::new(None));
-        let (shared_outputs, shared_root) = (outputs.clone(), root_id.clone());
-        let mut fixture = Fixture::new(move |ui| {
-            if let Some(output) = show(ui) {
-                shared_root.set(output.id);
-                shared_outputs.borrow_mut().push(output);
-            }
-        });
-        fixture.outputs = outputs;
-        fixture.root_id = root_id;
-        fixture
-    }
-
-    /// Runs every following pass of the story under the purity probe: a measuring run of the story before each real
-    /// pass, and a comparison of the story's values around each rerun pass. [`Fixture::impure`] reports what it sees.
-    /// Set before the first frame; a fixture that shows a closure has no story to probe.
-    pub fn probe_purity(&mut self) -> &mut Self {
-        self.probed.set(true);
-        self
-    }
-
-    /// The impure passes the fixture has seen so far under [`Fixture::probe_purity`]; see [`Impure`].
-    pub fn impure(&self) -> Vec<Impure> {
-        self.impure.borrow().clone()
-    }
-
     fn set_root(&mut self, change: impl FnOnce(&mut RootEnv)) -> &mut Self {
         change(&mut self.root);
         self.frames.root(self.root.clone());
@@ -259,71 +108,12 @@ impl Fixture {
         self.set_root(|held| *held = root)
     }
 
-    /// The command input of every following pass, whole, as an app's `FrameInput.commands` gives it: the states and
-    /// gate a runner folds from the stories it shows ([`Story::command_states`]).
-    pub fn commands(&mut self, commands: CommandInput) -> &mut Self {
-        self.commands = commands;
-        self.frames.commands(self.commands.clone());
-        self
-    }
-
-    /// The pixels per point of every following frame.
-    pub fn pixels_per_point(&mut self, pixels_per_point: f32) -> &mut Self {
-        self.frames.pixels_per_point(pixels_per_point);
-        self
-    }
-
-    /// Keeps what every following frame paints, for [`Fixture::take_paint`].
-    pub fn record_paint(&mut self) -> &mut Self {
-        self.frames.record_paint();
-        self
-    }
-
-    /// What the frames painted since the last call, as a renderer takes it: the latest frame's shapes and every texture
-    /// change since. `None` unless [`Fixture::record_paint`] was called.
-    pub fn take_paint(&mut self) -> Option<fixture::FullOutput> {
-        self.frames.take_paint()
-    }
-
-    /// Gives app-scope `command` this state in every following pass, as an app's `FrameInput.commands` does; a later
-    /// call for the same command replaces the earlier one.
-    pub fn command_state(&mut self, command: impl Into<CommandRef>, state: CommandState) -> &mut Self {
-        self.states.set(command, state);
-        self.commands = self.commands.clone().states(&self.states);
-        self.frames.commands(self.commands.clone());
-        self
-    }
-
-    /// Sets the app's one gate over commands for every following pass, as an app's `FrameInput.commands` does.
-    pub fn gate(&mut self, gate: CommandGate) -> &mut Self {
-        self.commands.gate = Some(gate);
-        self.frames.commands(self.commands.clone());
-        self
-    }
-
     /// Sets the user's binding overrides for every following pass, as an app's `FrameInput.commands` does: the keymap is
     /// rebuilt when the `Arc` is another one.
     pub fn overrides(&mut self, overrides: std::sync::Arc<craft_keymap::Overrides>) -> &mut Self {
         self.commands = self.commands.clone().overrides(overrides);
         self.frames.commands(self.commands.clone());
         self
-    }
-
-    /// The room the story is shown in.
-    pub fn room(&mut self, room: Vec2) -> &mut Self {
-        self.room = room;
-        self.frames.screen(room);
-        self
-    }
-
-    /// The room of a host kind: the same as [`Fixture::room`] with that kind's size.
-    pub fn in_room(&mut self, room: Room) -> &mut Self {
-        self.room(room.size())
-    }
-
-    /// The layout direction.
-    pub fn direction(&mut self, direction: Direction) -> &mut Self {
-        self.set_root(|root| root.direction = direction)
     }
 
     /// Light or dark, and standard or high contrast.
@@ -334,34 +124,9 @@ impl Fixture {
         })
     }
 
-    /// The theme: one of the built-ins (`craft.adwaita`) or one a test registered.
-    pub fn theme_id(&mut self, theme: ThemeId) -> &mut Self {
-        self.set_root(|root| root.set_theme(theme))
-    }
-
-    /// The motion mode.
-    pub fn motion(&mut self, motion: MotionMode) -> &mut Self {
-        self.set_root(|root| *root = std::mem::take(root).motion(motion))
-    }
-
-    /// The text-size step.
-    pub fn text_size(&mut self, text_size: TextSize) -> &mut Self {
-        self.set_root(|root| root.text_size = text_size)
-    }
-
-    /// The density preset.
-    pub fn density(&mut self, density: Size) -> &mut Self {
-        self.set_root(|root| root.density = density)
-    }
-
     /// The component set.
     pub fn set(&mut self, set: craft_theme::ComponentSet) -> &mut Self {
         self.root_value(set)
-    }
-
-    /// The interface scale.
-    pub fn scale(&mut self, scale: Scale) -> &mut Self {
-        self.set_root(|root| root.scale = scale)
     }
 
     /// Sets the root app value of type `T` for every following frame, as an app's `FrameInput.root.values` does.
@@ -377,20 +142,6 @@ impl Fixture {
         self
     }
 
-    /// The operating system the keys and chrome follow: the shell's OS and capabilities, and egui's own OS for its
-    /// text editing.
-    pub fn os(&mut self, os: Os) -> &mut Self {
-        crate::runtime::windows::set_os(&self.frames.ctx, os);
-        self
-    }
-
-    /// Who draws the root window's frame. A native shell puts its menu bar in the window when the app draws the frame
-    /// (`WindowChrome::Integrated`), as the app's shell does.
-    pub fn chrome(&mut self, chrome: craft_host::target::WindowChrome) -> &mut Self {
-        crate::runtime::windows::set_chrome(&self.frames.ctx, chrome);
-        self
-    }
-
     /// The manual clock, moved on by `seconds` before the next frame.
     pub fn advance(&mut self, seconds: f64) -> &mut Self {
         self.frames.advance(seconds);
@@ -402,35 +153,9 @@ impl Fixture {
         &self.frames.ctx
     }
 
-    /// The story's data.
-    pub fn data(&self) -> std::cell::RefMut<'_, StoryData> {
-        self.data.borrow_mut()
-    }
-
-    /// The outputs the story gave since the last call, one per pass.
-    pub fn take_outputs(&mut self) -> Vec<StoryOutput> {
-        std::mem::take(&mut *self.outputs.borrow_mut())
-    }
-
     /// The component id of the latest shown output, kept when the outputs are taken.
     pub fn root_id(&self) -> Option<Id> {
         self.root_id.get()
-    }
-
-    /// The first part of the shown component that senses a drag.
-    pub fn drag_part(&self) -> Option<PartRef> {
-        crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::DRAG).into_iter().next()
-    }
-
-    /// The first part of the shown component that senses a click: what a click activates when the component has
-    /// parts of its own.
-    pub fn click_part(&self) -> Option<PartRef> {
-        crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::CLICK).into_iter().next()
-    }
-
-    /// The styles the pipeline resolved for the component type `type_name` in this fixture.
-    pub fn styles_of(&self, type_name: &str) -> Vec<std::sync::Arc<super::style::StyleSeen>> {
-        super::style::styles_of(self.ctx(), type_name)
     }
 
     /// The text runs the latest frame painted.
@@ -438,55 +163,14 @@ impl Fixture {
         self.frames.texts()
     }
 
-    /// The texts the latest frame put on the clipboard.
-    pub fn copied(&self) -> &[String] {
-        self.frames.copied()
-    }
-
-    /// Every URL the fixture's frames asked to open, in order, each with whether it asked for a new tab.
-    pub fn opened(&self) -> &[(String, bool)] {
-        self.frames.opened()
-    }
-
-    /// The visual bounds of the shapes the latest frame painted.
-    pub fn shape_bounds(&self) -> &[Rect] {
-        self.frames.shape_bounds()
-    }
-
-    /// Half the stroke width of the shape behind each of `shape_bounds`.
-    pub fn shape_overshoot(&self) -> &[f32] {
-        self.frames.shape_overshoot()
-    }
-
     /// Whether anything asked for another pass since the latest frame ended.
     pub fn repaint_requested(&self) -> bool {
         self.frames.repaint_requested()
     }
 
-    /// The wait the latest frame asked for before the next pass: `Duration::ZERO` for an immediate repaint, `None` when
-    /// it asked for none.
-    pub fn repaint_delay(&self) -> Option<std::time::Duration> {
-        self.frames.repaint_delay()
-    }
-
-    /// The system cursor the latest frame's output asked for.
-    pub fn cursor_icon(&self) -> egui::CursorIcon {
-        self.frames.cursor_icon()
-    }
-
-    /// The IME output of the latest frame.
-    pub fn ime(&self) -> Option<&fixture::ImeSeen> {
-        self.frames.ime()
-    }
-
     /// The area the latest pass allocated.
     pub fn shown(&self) -> Rect {
         self.shown
-    }
-
-    /// The passes the latest frame ran.
-    pub fn passes(&self) -> usize {
-        self.passes
     }
 
     /// One frame with `events`.
@@ -505,70 +189,11 @@ impl Fixture {
         self
     }
 
-    /// One frame whose pointer button events carry the modifiers held by the fixture.
-    pub fn frame_held(&mut self, mut events: Vec<Event>) -> &mut Self {
-        for event in &mut events {
-            if let Event::PointerButton { modifiers, .. } = event {
-                *modifiers = self.frames.held();
-            }
-        }
-        self.frame(events)
-    }
-
-    /// One frame with no events; returns the shapes it painted, nested shapes flattened.
-    pub fn frame_shapes(&mut self) -> Vec<egui::Shape> {
-        self.frame_shapes_with(Vec::new())
-    }
-
-    /// One frame with no events; returns the shapes it painted, nested shapes flattened, each with the clip it paints under.
-    pub fn frame_clipped_shapes(&mut self) -> Vec<(Rect, egui::Shape)> {
-        self.frames.record_paint();
-        self.frame(Vec::new());
-        let mut out = Vec::new();
-        let Some(paint) = self.frames.take_paint() else { return out };
-        for clipped in paint.shapes {
-            let mut shapes = Vec::new();
-            fixture::flatten(clipped.shape, &mut shapes);
-            out.extend(shapes.into_iter().map(|shape| (clipped.clip_rect, shape)));
-        }
-        out
-    }
-
-    /// One frame with `events`; returns the shapes it painted, nested shapes flattened. What the frame that took the
-    /// input paints, not the one after it.
-    pub fn frame_shapes_with(&mut self, events: Vec<Event>) -> Vec<egui::Shape> {
-        self.frames.record_paint();
-        self.frame(events);
-        let mut shapes = Vec::new();
-        let Some(mut paint) = self.frames.take_paint() else { return shapes };
-        // Only the shapes are asked for: the texture changes since the first recorded frame go unrendered.
-        paint.textures_delta.clear();
-        for clipped in paint.shapes {
-            fixture::flatten(clipped.shape, &mut shapes);
-        }
-        shapes
-    }
-
     /// `n` frames with no events.
     pub fn idle(&mut self, n: usize) -> &mut Self {
         for _ in 0..n {
             self.frame(Vec::new());
         }
-        self
-    }
-
-    /// Frames with no events until every injected step has run its pass
-    /// ([`WindowHost::injected_idle`](crate::runtime::windows::WindowHost::injected_idle)); injected input runs one
-    /// step per pass. Panics when it has not after 64 frames.
-    pub fn run_injected(&mut self) -> &mut Self {
-        let host = crate::runtime::windows::WindowHost::of(self.ctx());
-        for _ in 0..INJECTED_FRAMES {
-            if host.injected_idle() {
-                return self;
-            }
-            self.frame(Vec::new());
-        }
-        assert!(host.injected_idle(), "the injected input ran within {INJECTED_FRAMES} frames");
         self
     }
 
@@ -594,30 +219,9 @@ impl Fixture {
         (self.shown, self.root_id(), self.tree.node_count())
     }
 
-    /// The AccessKit tree of the latest frame.
-    pub fn tree(&self) -> &AccessTree {
-        &self.tree
-    }
-
     /// The node by key, with its bounds, when the latest tree has it.
     pub fn target(&self, node: NodeKey) -> Option<Target> {
         Some(Target { node, rect: self.tree.bounds_of(node)? })
-    }
-
-    /// The node named `label`: the interactive node whose name resolves to it (its own, or the node that labels it
-    /// through `labelled_by`), else the first node that carries the text.
-    pub fn by_label(&self, label: &str) -> Option<Target> {
-        let tree = &self.tree;
-        let reported: HashSet<NodeKey> = tree.keys().into_iter().collect();
-        let ordered = self.in_tree_order(&reported);
-        let node = ordered
-            .iter()
-            .copied()
-            .find(|key| {
-                super::access::name(tree, *key) == Some(label) && tree.role_of(*key) != Some(Role::LABEL) && super::access::is_interactive(tree, *key)
-            })
-            .or_else(|| ordered.iter().copied().find(|key| tree.name_of(*key) == Some(label)))?;
-        self.target(node)
     }
 
     /// The nodes of `wanted` in tree order: depth first from the root, children in their declared order. `by_label`
@@ -646,12 +250,6 @@ impl Fixture {
         self.target(NodeKey::of(id))
     }
 
-    /// The rect of the part `part` of the component `owner` as the sensing step recorded it, for parts that have no
-    /// access node (pointer-only ones). Callers assert how rects relate (inside, below), not their size.
-    pub fn part_rect(&self, owner: Id, part: impl Into<PartRef>) -> Option<Rect> {
-        crate::runtime::pointer::part_bounds(self.ctx(), owner, part.into())
-    }
-
     /// The piece of `target` that can be seen (`target` ∩ the clip of the arena the shown component is in), where a
     /// press on it lands; `None` when none of it is visible. A part past the window's edge is pressed on its visible
     /// piece, and one wholly past it cannot be pressed.
@@ -661,36 +259,11 @@ impl Fixture {
         (rect.width() >= 0.0 && rect.height() >= 0.0).then_some(Target { node: target.node, rect })
     }
 
-    /// The node of the component `component`; for a widget whose node is hidden because it folds into its owner's
-    /// (a text part's widget), the owner's node.
-    pub fn node_of(&self, component: Id) -> Option<Target> {
-        let owner = crate::runtime::access::fold::owner_of(&self.frames.ctx, component);
-        self.target(NodeKey::of(owner.unwrap_or(component)))
-    }
-
-    /// Hover, press and release on `target`, in separate frames, then one idle frame.
-    pub fn click(&mut self, target: &Target) -> &mut Self {
-        self.click_at(target.center())
-    }
-
-    /// Hover, press and release at `pos`, in separate frames, then one idle frame.
-    pub fn click_at(&mut self, pos: Pos2) -> &mut Self {
-        self.play(injected::click_frames(pos, egui::PointerButton::Primary, 1, self.frames.held()));
-        self.frame(Vec::new())
-    }
-
     /// The frames of `frames`, one pass each.
     fn play(&mut self, frames: Vec<injected::Frame>) -> &mut Self {
         for events in frames {
             self.frame(events);
         }
-        self
-    }
-
-    /// The modifiers held in every following frame, until the next call. A key sent while they are held carries
-    /// them ([`Fixture::key`]).
-    pub fn hold(&mut self, modifiers: Modifiers) -> &mut Self {
-        self.frames.hold(modifiers);
         self
     }
 
@@ -722,32 +295,6 @@ impl Fixture {
         self.frame(Vec::new())
     }
 
-    /// The first half of a drag that pauses: press at `from`, move by `by` in four steps, and one frame with the
-    /// pointer still, button held. A trial reads the running gesture, presses Escape or checks a snap line, then ends
-    /// it with [`Fixture::release_at`].
-    pub fn drag_hold_at(&mut self, from: Pos2, by: Vec2) -> &mut Self {
-        self.frame(vec![super::pointer::moved(from)]);
-        self.frame(vec![injected::button(from, egui::PointerButton::Primary, true, self.frames.held())]);
-        for step in 1..=4 {
-            self.frame(vec![super::pointer::moved(from + by * (step as f32 / 4.0))]);
-        }
-        self.frame(Vec::new())
-    }
-
-    /// Releases the button at `at`, then a frame with no input.
-    pub fn release_at(&mut self, at: Pos2) -> &mut Self {
-        self.frame(vec![injected::button(at, egui::PointerButton::Primary, false, self.frames.held())]);
-        self.frame(Vec::new())
-    }
-
-    /// A drag from `from` by `by` that pauses before the release: [`Fixture::drag_hold_at`], `halt` with the gesture
-    /// running, then [`Fixture::release_at`].
-    pub fn drag_at_pausing(&mut self, from: Pos2, by: Vec2, halt: impl FnOnce(&mut Fixture)) -> &mut Self {
-        self.drag_hold_at(from, by);
-        halt(self);
-        self.release_at(from + by)
-    }
-
     /// A key press and release with `modifiers` and the ones [`Fixture::hold`] keeps, as a keyboard reports them:
     /// the modifiers `modifiers` adds go down in the press's frame, the key comes up in the next, and a last frame
     /// returns to the held ones when `modifiers` added any.
@@ -763,62 +310,8 @@ impl Fixture {
         self.play(frames)
     }
 
-    /// A press of `key` that types `text`, as a keyboard sends it: the key and its text in one frame, then the release.
-    pub fn type_key(&mut self, key: Key, text: &str) -> &mut Self {
-        let held = self.frames.held();
-        self.play(vec![vec![injected::key_press(key, held), injected::text_event(text)], vec![injected::key_release(key, held)]])
-    }
-
-    /// Typed `text`.
-    pub fn type_text(&mut self, text: &str) -> &mut Self {
-        self.play(injected::text_frames(text))
-    }
-
     /// An AccessKit action on `target`.
     pub fn access(&mut self, kind: AccessActionKind, target: &Target) -> &mut Self {
         self.frame(vec![fixture::access_request_node(kind, target.node)])
-    }
-
-    /// The stop that holds focus: the id of its component and the part when focus is on a part.
-    pub fn focused_stop(&self) -> Option<(Id, Option<PartRef>)> {
-        crate::runtime::focus::focused_stop(&self.frames.ctx)
-    }
-
-    /// Where the stops that only a press reaches sit (read-only text, selection parts), in stop order: the bounds of
-    /// the egui widget that holds each one's focus.
-    pub fn press_only_stops(&self) -> Vec<Rect> {
-        let ctx = &self.frames.ctx;
-        crate::runtime::focus::press_only_roots(ctx).into_iter().filter_map(|root| ctx.read_response(root).map(|response| response.rect)).collect()
-    }
-
-    /// The key role of the stop that holds focus: which key rows it takes (type-ahead, rename, reorder).
-    pub fn focused_role(&self) -> Option<craft_behavior::KeyRole> {
-        crate::runtime::focus::focused_rec(&self.frames.ctx).map(|rec| rec.stop.role)
-    }
-
-    /// The id of the widget egui has focused.
-    pub fn focused(&self) -> Option<Id> {
-        let id = crate::runtime::egui::focus::focused(&self.frames.ctx)?;
-        // A folded text widget is the focus itself, though its node folds into the owner's.
-        if crate::runtime::access::fold::is_text_widget(&self.frames.ctx, id) {
-            return Some(id);
-        }
-        // Otherwise the id whose node the access tree reports as focused: the widget itself, or the owner it folds into.
-        let focused = self.tree.focused_key();
-        let owner = crate::runtime::access::fold::owner_of(&self.frames.ctx, id);
-        Some(owner.filter(|owner| NodeKey::of(*owner) == focused).unwrap_or(id))
-    }
-}
-
-impl Fixture {
-    /// `events` as one OS frame, followed by the frames an app runs for it: one for each step of input the one-press
-    /// rule held back, then the frame egui repaints for after the last frame that carried input (a release the press
-    /// machine reports a pass after its drag started lands there).
-    pub fn frame_through(&mut self, events: Vec<Event>) -> &mut Self {
-        self.frame(events);
-        while crate::runtime::frame::holds_input(self.ctx(), egui::ViewportId::ROOT) {
-            self.frame(Vec::new());
-        }
-        self.frame(Vec::new())
     }
 }

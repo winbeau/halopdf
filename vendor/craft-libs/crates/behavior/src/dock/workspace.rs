@@ -11,11 +11,9 @@ use craft_tracked::{Revision, Tracked};
 use super::{
     DockSide,
     action::{Action, DockPlacement, Location},
-    edit::tree_panels,
-    groups::{Column, DockEdge, PanelPlace, Target, Unit},
+    groups::{PanelPlace, Unit},
     layout::Layout,
     limits::MAX_PANELS,
-    node::Node,
     policy::{DockError, Permissions},
 };
 
@@ -90,19 +88,9 @@ impl<P> Workspace<P> {
         Self { version: Self::VERSION, layout, hidden, floated, generation: 0, revision: Tracked::default() }
     }
 
-    /// The format version the workspace was read with.
-    pub fn version(&self) -> u32 {
-        self.version
-    }
-
     /// The current arrangement.
     pub fn layout(&self) -> &Layout<P> {
         &self.layout
-    }
-
-    /// The closed panels, and panels the application does not register now, with where each one goes back.
-    pub fn hidden(&self) -> &[(P, Location<P>)] {
-        &self.hidden
     }
 
     /// The floating panels with the docked location each one left.
@@ -120,26 +108,10 @@ impl<P> Workspace<P> {
         self.generation
     }
 
-    /// The workspace with its arrangement replaced by `layout`, for a stored set whose saved arrangement is kept apart.
-    pub(super) fn with_layout(mut self, layout: Layout<P>) -> Self {
-        self.layout = layout;
-        self.touch();
-        self
-    }
-
     /// Keeps the ids of new floating windows at or above `floor`. A dock that showed windows below `floor` raises a
     /// workspace an undo brings back to it, so no id, and no OS window, goes to a second window.
     pub fn raise_window_floor(&mut self, floor: u64) {
         if self.layout.raise_window_floor(floor) {
-            self.touch();
-        }
-    }
-
-    /// Drops the closed-panel records of the panels `forget` names, so reopening them does not restore their place.
-    pub fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
-        let before = self.hidden.len();
-        self.hidden.retain(|(panel, _)| !forget(panel));
-        if self.hidden.len() != before {
             self.touch();
         }
     }
@@ -422,167 +394,6 @@ impl<P: Clone + Eq + Hash> Workspace<P> {
         }
         Ok(())
     }
-
-    /// Fit a loaded workspace to the panels the application registers now. An invalid
-    /// workspace is replaced by `default`. Panels not registered now (plug-ins, on-demand or
-    /// numbered panels) move to `hidden` with their location, so they come back once registered.
-    /// Registered panels in `default` that are neither shown nor hidden go to their default place, or to `hidden` when that place cannot be rebuilt.
-    /// A registered panel that `permissions` says cannot close, such as a protected canvas, is
-    /// always shown: at its recorded or default place, else at the outer edge of the docked
-    /// area. A layout that breaks the column rights is repaired: a collapsed column holding a panel that does not
-    /// collapse ([`Permissions::collapses`]) expands, a panel that shares no column
-    /// ([`Permissions::shares_column`]) moves to a column of its own, and a panel that docks only in dock columns
-    /// ([`Permissions::docks_outside_columns`]) moves from a frame to a dock column. Pass the panels' own permissions, not
-    /// [`Permissions::locked`] ones.
-    /// `hidden` keeps at most [`MAX_PANELS`] entries, dropping the oldest unregistered ones first.
-    pub fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
-        let before = self.clone();
-        self.reconcile_parts(registered, permissions, default);
-        if *self != before {
-            self.touch();
-        }
-    }
-
-    /// [`Self::reconcile`]'s work, which leaves the revision to it.
-    fn reconcile_parts(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
-        if self.validate().is_err() {
-            self.replace(default.clone());
-        }
-        let unknown: Vec<P> = self.layout.panels().into_iter().filter(|p| !registered(p)).cloned().collect();
-        let locations = close_locations(&self.layout, &unknown);
-        for panel in &unknown {
-            self.layout.take(panel);
-        }
-        self.hidden.extend(locations);
-        self.floated.retain(|(p, _)| registered(p));
-        let known: HashSet<P> = self.layout.panels().into_iter().chain(self.hidden.iter().map(|(p, _)| p)).cloned().collect();
-        let mut missing: Vec<(P, Location<P>)> = Vec::new();
-        for panel in default.layout.panels() {
-            if registered(panel)
-                && !known.contains(panel)
-                && let Ok(location) = default.layout.location(panel)
-            {
-                missing.push((panel.clone(), location));
-            }
-        }
-        // Anchors may themselves be missing: place what fits, then retry the rest.
-        while !missing.is_empty() {
-            let before = missing.len();
-            missing.retain(|(panel, location)| self.layout.restore(panel.clone(), location).is_err());
-            if missing.len() == before {
-                break;
-            }
-        }
-        self.hidden.extend(missing);
-        for (panel, location) in &default.hidden {
-            if registered(panel) && !known.contains(panel) && !self.layout.contains(panel) && !self.hidden.iter().any(|(p, _)| p == panel) {
-                self.hidden.push((panel.clone(), location.clone()));
-            }
-        }
-        let stuck: Vec<P> = self.hidden.iter().map(|(p, _)| p).filter(|p| registered(p) && !permissions(p).closable).cloned().collect();
-        for panel in stuck {
-            let mut layout = self.layout.clone();
-            let shown = self.restore_from_hidden(&mut layout, &panel).is_ok()
-                || default.layout.location(&panel).is_ok_and(|location| layout.restore(panel.clone(), &location).is_ok())
-                || layout.open_at_edge(panel.clone()).is_ok();
-            if shown {
-                self.layout = layout;
-                self.hidden.retain(|(p, _)| p != &panel);
-            }
-        }
-        self.repair_columns(&permissions);
-        let mut excess = self.hidden.len().saturating_sub(MAX_PANELS);
-        self.hidden.retain(|(p, _)| {
-            let drop = excess > 0 && !registered(p);
-            excess -= usize::from(drop);
-            !drop
-        });
-        self.hidden.truncate(MAX_PANELS);
-    }
-}
-
-impl<P: Clone + Eq + Hash> Workspace<P> {
-    /// Moves each panel that docks only in dock columns ([`Permissions::docks_outside_columns`]) out of a frame of the
-    /// docked tree: to a new dock at the start edge, else a new dock at the end edge, else a column of its own at the
-    /// outer side of the first docked column. A move the layout refuses leaves the panel where it was.
-    fn repair_framed(&mut self, permissions: &impl Fn(&P) -> Permissions) {
-        let framed: Vec<P> = self
-            .layout
-            .panels()
-            .into_iter()
-            .filter(|p| !permissions(p).docks_outside_columns && matches!(self.layout.place(p), Some(PanelPlace::Node(_))))
-            .cloned()
-            .collect();
-        for panel in framed {
-            let column_anchor =
-                self.layout.panels().into_iter().find(|p| *p != &panel && matches!(self.layout.place(p), Some(PanelPlace::Dock { .. }))).cloned();
-            let targets = [Some(Target::NewDock { side: DockEdge::Start }), Some(Target::NewDock { side: DockEdge::End })]
-                .into_iter()
-                .chain([column_anchor.map(|anchor| Target::At { anchor, placement: DockPlacement::Column { after: false } })]);
-            for to in targets.flatten() {
-                let mut layout = self.layout.clone();
-                let moved = layout.apply_inner(Action::MovePanel { panel: panel.clone(), to }, &|p| permissions(p).is_protected()).is_ok();
-                if moved && layout.validate().is_ok() {
-                    self.layout = layout;
-                    break;
-                }
-            }
-        }
-    }
-
-    /// Moves each panel that shares no column but has company to a column of its own: a new dock column beside its
-    /// column, a new window over its window, or a frame beside its node of the docked tree. Then expands each
-    /// collapsed column that holds a panel that does not collapse, and moves each panel that docks only in dock
-    /// columns out of a frame of the docked tree into a dock column ([`Self::repair_framed`]). A repair the layout
-    /// refuses leaves it as it was.
-    fn repair_columns(&mut self, permissions: &impl Fn(&P) -> Permissions) {
-        self.repair_framed(permissions);
-        let lonely: Vec<P> = self.layout.panels().into_iter().filter(|p| !permissions(p).shares_column).cloned().collect();
-        for panel in lonely {
-            let Some(place) = self.layout.place(&panel) else { continue };
-            let company = match &place {
-                PanelPlace::Node(_) => self.layout.node_of(&place).map(|node| tree_panels(node).into_iter().cloned().collect()),
-                _ => self.layout.column(&place).map(|column| column.panels().cloned().collect::<Vec<P>>()),
-            };
-            let Some(anchor) = company.unwrap_or_default().into_iter().find(|p| p != &panel) else { continue };
-            let to = match place {
-                PanelPlace::Dock { .. } => Target::At { anchor, placement: DockPlacement::Column { after: false } },
-                PanelPlace::Floating { window, .. } => match self.layout.floating.get(window) {
-                    Some(window) => Target::Float { rect: window.rect, edge: window.edge },
-                    None => continue,
-                },
-                PanelPlace::Node(_) => Target::At { anchor, placement: DockPlacement::Split(DockSide::Start) },
-            };
-            let mut layout = self.layout.clone();
-            if layout.apply_inner(Action::MovePanel { panel, to }, &|p| permissions(p).is_protected()).is_ok() && layout.validate().is_ok() {
-                self.layout = layout;
-            }
-        }
-        let windows = self.layout.floating.iter_mut().map(|w| &mut w.column);
-        let docked = self.layout.root.iter_mut().flat_map(dock_columns_mut);
-        for column in windows.chain(docked) {
-            if column.iconic && column.panels().any(|p| !permissions(p).collapses) {
-                column.iconic = false;
-            }
-        }
-    }
-}
-
-/// The columns of every dock of a docked tree.
-fn dock_columns_mut<P>(root: &mut Node<P>) -> Vec<&mut Column<P>> {
-    let mut out = Vec::new();
-    let mut visit = vec![root];
-    while let Some(node) = visit.pop() {
-        match node {
-            Node::Split { first, second, .. } => {
-                visit.push(second);
-                visit.push(first);
-            }
-            Node::Dock { columns, .. } => out.extend(columns.iter_mut()),
-            Node::Tabs { .. } | Node::Stack { .. } => {}
-        }
-    }
-    out
 }
 
 /// Whether `panel` is in a floating window of `layout`.

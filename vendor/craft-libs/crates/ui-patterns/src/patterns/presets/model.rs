@@ -1,11 +1,6 @@
 //! The data the host supplies to a preset browser: its flat display list of groups and items, the shape of a
 //! cell, and what the thumbnail painter is told.
 
-mod apply;
-mod library;
-
-pub use library::{GroupPath, PresetChange, PresetError, PresetGroup, PresetId, PresetItem, PresetKey, PresetLibrary, PresetNames};
-
 use crate::list::ThumbAspect;
 use crate::primitives::ContentPainterCx;
 use craft_behavior::IconId;
@@ -31,11 +26,6 @@ pub enum CellShape {
 }
 
 impl CellShape {
-    /// A thumbnail `wide` parts wide to `high` parts high.
-    pub const fn ratio(wide: u16, high: u16) -> Self {
-        CellShape::Ratio { wide, high }
-    }
-
     /// The thumbnail's aspect.
     pub fn aspect(self) -> ThumbAspect {
         match self {
@@ -136,81 +126,6 @@ pub struct PresetRow<K> {
 }
 
 impl<K> PresetRow<K> {
-    fn new(key: K, label: impl Into<String>, depth: usize, kind: PresetKind) -> Self {
-        Self {
-            key,
-            label: label.into(),
-            depth,
-            kind,
-            count: None,
-            caption: None,
-            icon: None,
-            preview: None,
-            dimmed: false,
-            tooltip: None,
-            accessible_name: None,
-        }
-    }
-
-    /// A group or folder at `depth`.
-    pub fn group(key: K, label: impl Into<String>, depth: usize) -> Self {
-        Self::new(key, label, depth, PresetKind::Group)
-    }
-
-    /// A preset at `depth`.
-    pub fn item(key: K, label: impl Into<String>, depth: usize) -> Self {
-        Self::new(key, label, depth, PresetKind::Item)
-    }
-
-    /// Shows `count` at the trailing end of the header.
-    #[must_use]
-    pub fn count(mut self, count: usize) -> Self {
-        self.count = Some(count);
-        self
-    }
-
-    /// Shows `caption` under the thumbnail.
-    #[must_use]
-    pub fn caption(mut self, caption: impl Into<String>) -> Self {
-        self.caption = Some(caption.into());
-        self
-    }
-
-    /// Shows `icon` instead of a thumbnail.
-    #[must_use]
-    pub fn icon(mut self, icon: IconId) -> Self {
-        self.icon = Some(icon);
-        self
-    }
-
-    /// Adds a band of `aspect` in list view, painted by `paint`.
-    #[must_use]
-    pub fn preview(mut self, aspect: ThumbAspect, paint: impl Fn(&ContentPainterCx, Rect) + Send + Sync + 'static) -> Self {
-        self.preview = Some(Preview { aspect, paint: Arc::new(paint) });
-        self
-    }
-
-    /// Draws the row faded.
-    #[must_use]
-    pub fn dimmed(mut self, dimmed: bool) -> Self {
-        self.dimmed = dimmed;
-        self
-    }
-
-    /// Sets the tooltip, instead of the label.
-    #[must_use]
-    pub fn tooltip(mut self, text: impl Into<String>) -> Self {
-        self.tooltip = Some(text.into());
-        self
-    }
-
-    /// Sets the name a screen reader reads, instead of the label.
-    #[must_use]
-    pub fn accessible_name(mut self, name: impl Into<String>) -> Self {
-        self.accessible_name = Some(name.into());
-        self
-    }
-
     /// Whether the row is a group or folder.
     pub fn is_group(&self) -> bool {
         self.kind == PresetKind::Group

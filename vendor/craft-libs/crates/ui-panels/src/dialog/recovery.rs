@@ -41,13 +41,6 @@ impl RecoveredDocument {
         self.protected = true;
         self
     }
-
-    /// Disables Recover for `reason`.
-    #[must_use]
-    pub fn blocked(mut self, reason: impl Into<String>) -> Self {
-        self.blocked = Some(reason.into());
-        self
-    }
 }
 
 /// What the user chose for one document. Closing the dialog (Escape, the close action) is `DialogResult::Cancel`:

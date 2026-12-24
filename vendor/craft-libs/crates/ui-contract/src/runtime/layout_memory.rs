@@ -447,12 +447,6 @@ pub(crate) fn read(ctx: &Context, id: Id) -> Option<Vec2> {
     })
 }
 
-/// The size entry under `id` without a placement using it.
-#[cfg(feature = "testing")]
-pub(crate) fn peek(ctx: &Context, id: Id) -> Option<Vec2> {
-    peeking(ctx, |read| read(id))
-}
-
 /// Runs `f` with a reader of the size entries that takes no placement and fixes the pass and clock once, for a
 /// caller that reads many entries.
 pub(crate) fn peeking<R>(ctx: &Context, f: impl FnOnce(&dyn Fn(Id) -> Option<Vec2>) -> R) -> R {
@@ -511,27 +505,6 @@ pub(crate) struct ShrinkGiven {
 /// It serves as [`emit_record`]'s measure does.
 pub(crate) fn emit_shrink(ctx: &Context, id: Id, measured: Measured, given: ShrinkGiven) {
     emit(ctx, id, Recorded::Shrink(measured, given));
-}
-
-/// Hands forward a text a run found under `id` that content outside the body it runs in shows, as `emit_record`
-/// hands forward a measure: it serves the rest of this pass, and a later pass that takes the kept measurement of a body
-/// it ran in gets it with that measurement, where the content that found it does not run. A real run emits it too: a
-/// text other than the one a kept transcript gave the pass shows that transcript changed.
-///
-/// A memoized view that replays emits it again.
-pub fn emit_text(ctx: &Context, id: Id, text: Option<&str>) {
-    emit(ctx, id, Recorded::Text(text.map(Arc::from)));
-    super::replay::journal(ctx, || (id, text.map(Arc::<str>::from)), |ctx, (id, text)| emit(ctx, *id, Recorded::Text(text.clone())));
-}
-
-/// The text a run of this pass handed forward under `id` ([`emit_text`]), or a kept transcript gave this pass.
-pub fn text(ctx: &Context, id: Id) -> Option<Arc<str>> {
-    let moment = Moment::of(ctx);
-    let pass = ctx.cumulative_pass_nr();
-    with(ctx, &moment, |memory| match memory.measured.get(&id).filter(|found| found.pass == pass) {
-        Some(Found { recorded: Recorded::Text(text), .. }) => text.clone(),
-        _ => None,
-    })
 }
 
 fn emit(ctx: &Context, id: Id, mut recorded: Recorded) {
@@ -1131,45 +1104,6 @@ pub(crate) fn close_content(ctx: &Context, regions: &[(Id, Vec2)]) {
             memory.changed(moment.frame, scope.body);
         }
     });
-}
-
-/// Starts a size tween under `id` that readers evaluate at their clock. It asks for no discard pass: the
-/// size changes by design while it runs.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
-pub(crate) fn tween(ctx: &Context, id: Id, from: Vec2, to: Vec2, duration: f64) {
-    let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| {
-        let entry = memory.entries.entry(id).or_default();
-        entry.touched = moment.frame;
-        entry.value = Some(Value::Tween(SizeTween::new(from, to, moment.now, duration)));
-    });
-}
-
-/// Whether a tween under `id` has not reached its end.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "size tweens are used by the body step"))]
-pub(crate) fn is_animating(ctx: &Context, id: Id) -> bool {
-    let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| {
-        memory.entries.get(&id).is_some_and(|entry| matches!(entry.value, Some(Value::Tween(tween)) if !tween.is_done(moment.now)))
-    })
-}
-
-/// Drops every kept measurement, so the next pass measures each body as a first pass would.
-#[cfg(feature = "testing")]
-pub fn forget_kept(ctx: &Context) {
-    let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| {
-        memory.kept.clear();
-        memory.served.clear();
-    });
-}
-
-/// How many component entries the valid kept measurements hold, each body counting only the components directly in
-/// it.
-#[cfg(feature = "testing")]
-pub fn kept_leaves(ctx: &Context) -> usize {
-    let moment = Moment::of(ctx);
-    with(ctx, &moment, |memory| memory.kept.values().filter(|kept| kept.valid).map(|kept| kept.transcript.leaves.len()).sum())
 }
 
 /// Asks the end hook for the frame's discard pass, as a change of measured size does.

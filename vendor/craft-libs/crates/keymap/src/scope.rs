@@ -72,11 +72,6 @@ impl CommandScope {
         self.0
     }
 
-    /// Whether this is the application scope.
-    pub fn is_app(self) -> bool {
-        self.0 == APP
-    }
-
     /// The matching [`Scope`], `None` when the name is not a valid scope name.
     pub fn scope(self) -> Option<Scope> {
         Scope::new(self.0)
@@ -154,22 +149,6 @@ impl Scopes {
         self
     }
 
-    /// Two panels that show the same thing and share their shortcuts (EffectCraft's Timeline and
-    /// Composition).
-    pub fn with_share(mut self, a: &str, b: &str) -> Scopes {
-        if !self.shares(a, b) {
-            self.shares.push((a.to_string(), b.to_string()));
-        }
-        self
-    }
-
-    /// Whether another panel's shortcut still runs when nothing nearer claims the chord. On by
-    /// default.
-    pub fn with_panel_fallthrough(mut self, on: bool) -> Scopes {
-        self.panel_fallthrough = on;
-        self
-    }
-
     /// The registered panels.
     pub fn panels(&self) -> &[String] {
         &self.panels
@@ -212,23 +191,6 @@ impl Scopes {
     /// Whether panels `a` and `b` (in either order) share their shortcuts.
     pub fn shares(&self, a: &str, b: &str) -> bool {
         self.shares.iter().any(|(x, y)| (x == a && y == b) || (x == b && y == a))
-    }
-
-    /// How strongly a binding in `scope` claims a chord: lower wins, `None` does not run. An active
-    /// context 0, the focused panel 1, a panel sharing with it 2, the application 3, any other
-    /// panel 4 with fallthrough on. An inactive context never runs.
-    // from effectcraft#1266 `scope_rank`
-    pub fn rank(&self, scope: &Scope, active: &Active) -> Option<u8> {
-        let name = scope.as_str();
-        match self.kind_of(name) {
-            ScopeKind::Context => active.contexts.contains(&name).then_some(0),
-            ScopeKind::Application => Some(3),
-            ScopeKind::Panel => match active.panel {
-                Some(p) if p == name => Some(1),
-                Some(p) if self.shares(p, name) => Some(2),
-                _ => self.panel_fallthrough.then_some(4),
-            },
-        }
     }
 
     /// [`rank`](Self::rank) for a focus inside nested panels: `outer` lists the panels around the focused one,

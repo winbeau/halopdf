@@ -311,20 +311,6 @@ impl Keymap {
         self
     }
 
-    /// Chords that cannot be assigned or bound, e.g. [`reserved::system`](crate::reserved::system).
-    /// Without this call the keymap reserves no chord.
-    pub fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
-        self.reserved = chords;
-        self.reload();
-        self
-    }
-
-    /// Loads `overrides` ([`Keymap::set_overrides`]).
-    pub fn with_overrides(mut self, overrides: Overrides) -> Keymap {
-        self.set_overrides(overrides);
-        self
-    }
-
     /// Replaces the user's overrides and rebuilds the bindings.
     pub fn set_overrides(&mut self, overrides: Overrides) {
         self.overrides = overrides;
@@ -447,13 +433,6 @@ impl Keymap {
     /// shadowed or the command has none. Read from a table the keymap builds when its bindings change.
     pub fn shown_chord(&self, command: &CommandRef) -> Option<Chord> {
         self.find(command).and_then(|i| self.shown[i])
-    }
-
-    /// How many times the keymap worked out the chords it shows ([`shown_chord`](Self::shown_chord)): once when it is
-    /// built and once per change to its bindings, never per call.
-    #[doc(hidden)]
-    pub fn shown_builds(&self) -> u64 {
-        self.shown_builds
     }
 
     /// [`shown_chord`](Self::shown_chord) of the command at catalog position `i`, from the bindings.

@@ -9,15 +9,14 @@
 
 use super::toggle::ToggleCell;
 use super::view::DocumentRows;
-use super::words::ListWords;
 use crate::contract::{Common, OpenChange, RowHeight, RowPressed, RowState, Show};
 use crate::primitives::{ContentPainterCx, HAlign, IconSpec, Span, TextRun};
 use crate::runtime::env::Label;
 use crate::style::DataColor;
 use craft_behavior::{ColumnKey, Cursor};
 use craft_i18n::Word;
+use craft_theme::TypeRole;
 use craft_theme::variant::Tone;
-use craft_theme::{LabelColor, TypeRole};
 use egui::Rect;
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -31,16 +30,8 @@ pub(crate) mod thumb;
 mod trailing;
 
 use crate::contract::Hosting;
-pub use output::{RowEvent, RowOutput};
-#[cfg(feature = "testing")]
-pub use placement::RowPlacement;
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub use placement::indent_steps;
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub use placement::placement_under_fixed_sizes;
-pub use placement::{TreeLeaves, tree_steps};
+pub use output::RowEvent;
+pub use placement::TreeLeaves;
 pub use style::{ListRowStyle, RowStyleCx};
 pub(crate) use thumb::RowThumb;
 pub(super) use thumb::Thumb;
@@ -58,25 +49,6 @@ pub enum RowDragSpot {
     Thumb(ThumbTarget),
     /// A trailing part.
     Trailing(TrailingPart),
-}
-
-/// The name of a label colour, or of no label, in the language of `words`.
-pub fn label_color_label(color: Option<LabelColor>, words: &ListWords) -> Label {
-    let word = match color {
-        None => &words.label_none,
-        Some(LabelColor::Red) => &words.label_red,
-        Some(LabelColor::Orange) => &words.label_orange,
-        Some(LabelColor::Yellow) => &words.label_yellow,
-        Some(LabelColor::Green) => &words.label_green,
-        Some(LabelColor::Seafoam) => &words.label_seafoam,
-        Some(LabelColor::Blue) => &words.label_blue,
-        Some(LabelColor::Indigo) => &words.label_indigo,
-        Some(LabelColor::Magenta) => &words.label_magenta,
-        Some(LabelColor::Fuchsia) => &words.label_fuchsia,
-        Some(LabelColor::Violet) => &words.label_violet,
-        Some(LabelColor::Gray) => &words.label_gray,
-    };
-    word.clone()
 }
 
 /// How strongly a row's label reads.
@@ -591,14 +563,6 @@ impl<'a> ListRow<'a> {
         self
     }
 
-    /// The wrapped text of the column `column` (`cell_lines`) can be selected and copied: a press on it focuses the
-    /// text instead of acting on the row, and Tab passes over it.
-    #[must_use]
-    pub fn cell_selectable(mut self, column: ColumnKey) -> Self {
-        self.selectable.push(column);
-        self
-    }
-
     /// A toggle cell in the column `cell.column`; the collection flips it, the row shows it.
     #[must_use]
     pub fn toggle(mut self, cell: ToggleCell) -> Self {
@@ -634,13 +598,6 @@ impl<'a> ListRow<'a> {
         self.cell(column, text)
     }
 
-    /// Like `cell`, with the text wrapped to the column's width; the row is as high as its tallest wrapped cell.
-    #[must_use]
-    pub fn cell_lines(mut self, column: ColumnKey, text: impl Into<Label>) -> Self {
-        self.texts.push(TextCell { column, text: text.into(), wrap: true });
-        self
-    }
-
     /// A thumbnail of `size` before the label, framed just outside; `paint` draws into the thumbnail's rect.
     /// `ThumbSize::None` draws none.
     #[must_use]
@@ -660,25 +617,6 @@ impl<'a> ListRow<'a> {
         self
     }
 
-    /// A thumbnail after the first and any earlier extra ones, of the same size and frame (a layer's mask). Extra
-    /// thumbnails never drop out for width: the label is cut first. Nothing is drawn without a first thumbnail.
-    #[must_use]
-    pub fn extra_thumb(mut self, paint: impl FnOnce(&ContentPainterCx, Rect) + 'a) -> Self {
-        self.extras.push(Thumb { paint: Some(Box::new(paint)), link: None });
-        self
-    }
-
-    /// A link glyph before the extra thumbnail added last: linked when `linked`. A click reports
-    /// [`RowEvent::LinkToggled`]. `name` is its name for a screen reader, a whole pattern with `{row}` for the
-    /// row's label. Does nothing before an [`extra_thumb`](ListRow::extra_thumb).
-    #[must_use]
-    pub fn thumb_link(mut self, linked: bool, name: impl Into<Label>) -> Self {
-        if let Some(thumb) = self.extras.last_mut() {
-            thumb.link = Some((linked, name.into()));
-        }
-        self
-    }
-
     /// A text at the trailing end, in the caption role and `text.muted`, as wide as it measures, that always shows.
     /// The first item added is the outermost.
     #[must_use]
@@ -692,14 +630,6 @@ impl<'a> ListRow<'a> {
     #[must_use]
     pub fn trailing_named(mut self, text: impl Into<Label>, name: impl Into<Label>) -> Self {
         self.trailing.push(Trailing { item: TrailingItem::Text { text: text.into(), name: Some(name.into()), strong: false }, optional: false });
-        self
-    }
-
-    /// A short mark shown as [`trailing_named`](Self::trailing_named) shows one, in the caption role's semibold face
-    /// (a layer's `fx`).
-    #[must_use]
-    pub fn trailing_strong(mut self, text: impl Into<Label>, name: impl Into<Label>) -> Self {
-        self.trailing.push(Trailing { item: TrailingItem::Text { text: text.into(), name: Some(name.into()), strong: true }, optional: false });
         self
     }
 
@@ -761,15 +691,6 @@ impl<'a> ListRow<'a> {
         self.hosted(Hosting::new(field, output), false)
     }
 
-    /// A component at the trailing end as [`trailing_field`](Self::trailing_field) adds one (its own width, its own
-    /// height up to the row's), that drops out when the
-    /// label would get narrower than its least width with it (a binding's badge). A row sized to its content makes
-    /// room for it.
-    #[must_use]
-    pub fn optional_field<C: Show + 'a>(self, field: C, output: impl FnOnce(C::Output) + 'a) -> Self {
-        self.hosted(Hosting::new(field, output), true)
-    }
-
     /// Empty room at the trailing end, as wide as `component` measures: a row that lacks a field the other rows have
     /// keeps the items after it in line with theirs. Nothing is shown.
     #[must_use]
@@ -800,28 +721,6 @@ impl<'a> ListRow<'a> {
     #[must_use]
     pub fn lead_text(mut self, text: impl Into<Label>, widest: impl Into<Label>) -> Self {
         self.lead_text = Some((text.into(), widest.into()));
-        self
-    }
-
-    /// A drag that starts on `spot` drags `payload` through the drag session, with a ghost as large as the part, and
-    /// reports [`RowEvent::PartDrag`]; the row does not drag.
-    ///
-    /// A thumbnail keeps its click. A trailing part that drags is a handle on the row: a click on it is a click on the
-    /// row and reports no [`RowEvent::Trailing`], and it is no focus stop (a layer's `fx`, whose drag carries the
-    /// layer's effects).
-    #[must_use]
-    pub fn part_drag<P: Clone + Send + Sync + 'static>(mut self, spot: RowDragSpot, payload: P) -> Self {
-        self.drags.retain(|(held, _)| *held != spot);
-        self.drags.push((spot, Arc::new(payload)));
-        self
-    }
-
-    /// The cursor while the pointer is over the thumbnail `target` (the load-selection hand while Cmd is held over a
-    /// layer's thumbnail).
-    #[must_use]
-    pub fn thumb_cursor(mut self, target: ThumbTarget, cursor: impl Into<Cursor>) -> Self {
-        self.cursors.retain(|(held, _)| *held != target);
-        self.cursors.push((target, cursor.into()));
         self
     }
 

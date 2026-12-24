@@ -23,13 +23,6 @@ impl StyleReplacements {
         StyleReplacements { entries: Vec::new() }
     }
 
-    /// Replaces the style function of the component whose style key is `K`. Two replacements for one key are an
-    /// install error.
-    pub fn push<K: StyleKey, S: ComponentStyle>(&mut self, f: Replacement<K, S>) -> &mut Self {
-        self.entries.push((TypeId::of::<K>(), std::any::type_name::<K>(), Arc::new(f)));
-        self
-    }
-
     /// The map `install` stores in context data.
     pub(crate) fn freeze(self) -> Result<Frozen, DuplicateStyle> {
         let mut map = HashMap::new();

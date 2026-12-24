@@ -133,13 +133,6 @@ impl PreviewView {
         PreviewView { fixed: true, ..PreviewView::fitting() }
     }
 
-    /// The same view with the zoom kept inside `range`.
-    #[must_use]
-    pub fn zoom_range(mut self, range: RangeInclusive<f32>) -> Self {
-        self.range = range;
-        self
-    }
-
     /// Whether the zoom can go further in.
     pub fn can_zoom_in(&self) -> bool {
         !self.fixed && PreviewPane::can_zoom_in_within(self.transform, &self.range)
@@ -315,11 +308,6 @@ pub struct PreviewPane<'a> {
 }
 
 impl PreviewPane<'_> {
-    /// A pane named `label` showing `texture` through `view`.
-    pub fn new(label: impl Into<Label>, texture: SizedTexture, view: &PreviewView) -> Self {
-        Self::state(label, PreviewState::Ready(texture), view)
-    }
-
     /// A pane named `label` showing `state` through `view`.
     pub fn state(label: impl Into<Label>, state: PreviewState, view: &PreviewView) -> Self {
         PreviewPane {
@@ -340,26 +328,6 @@ impl PreviewPane<'_> {
             fixed: view.fixed,
         }
         .label(label)
-    }
-
-    /// The view at the next zoom level above the view's, with the picture's centre kept in place.
-    pub fn zoom_in(view: CanvasTransform) -> CanvasTransform {
-        Self::zoom_in_within(view, &ZOOM_RANGE)
-    }
-
-    /// The view at the next zoom level below the view's, with the picture's centre kept in place.
-    pub fn zoom_out(view: CanvasTransform) -> CanvasTransform {
-        Self::zoom_out_within(view, &ZOOM_RANGE)
-    }
-
-    /// Whether `view` can zoom further in.
-    pub fn can_zoom_in(view: CanvasTransform) -> bool {
-        Self::can_zoom_in_within(view, &ZOOM_RANGE)
-    }
-
-    /// Whether `view` can zoom further out.
-    pub fn can_zoom_out(view: CanvasTransform) -> bool {
-        Self::can_zoom_out_within(view, &ZOOM_RANGE)
     }
 
     /// `zoom_in` with the zoom kept inside `range`: the levels are the base ones inside it and its two ends.

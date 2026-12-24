@@ -263,11 +263,6 @@ impl GlyphProbe {
         Self(Fonts::new(TextOptions::default(), definitions).with_font_providers(providers))
     }
 
-    /// Whether the faces of `family` have a glyph for `c`.
-    pub(crate) fn has(&mut self, family: &FontRef, c: char) -> bool {
-        self.0.has_glyph(&FontId { family: family.family(), ..FontId::default() }, c)
-    }
-
     /// The height of a row of `family` text at `size` points.
     pub(crate) fn row_height(&mut self, family: &FontRef, size: f32) -> f32 {
         self.0.with_pixels_per_point(1.0).row_height(&FontId::new(size, family.family()))

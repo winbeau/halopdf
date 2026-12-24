@@ -72,11 +72,6 @@ pub struct Matcher {
 }
 
 impl Matcher {
-    /// A matcher with Delete and Backspace standing for each other.
-    pub fn new() -> Matcher {
-        Matcher::default()
-    }
-
     /// The command `press` runs, with `layout` reading the key.
     pub fn press(&mut self, layout: &Layout, keymap: &Keymap, press: &Press<'_>) -> Option<Hit> {
         self.press_where(layout, keymap, press, &|_| true)

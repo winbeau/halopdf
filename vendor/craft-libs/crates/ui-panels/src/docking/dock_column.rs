@@ -32,7 +32,7 @@ use bar::panel_names;
 
 pub(super) use bar::{BarRecord, CHEVRON, ColumnGrip, bar_band, bar_name, bar_slots, describe_chevron, paint_chevron, show_bar};
 use sizing::group_sizes;
-pub use sizing::{GroupSize, column_cells, fit_widths, group_heights, scale_widths, stacked, width_bounds};
+pub use sizing::{column_cells, fit_widths, group_heights, stacked, width_bounds};
 
 const DIVIDER: PartKey = PartKey::new("divider");
 const EDGE: PartKey = PartKey::new("edge");
@@ -129,10 +129,6 @@ impl ColumnArrow {
         Label::from(word.as_str().to_owned())
     }
 }
-
-/// The caller's view of one group: the group, the rect it takes and the body step's context. The dock passes the
-/// group to `DockPanels::group_view` or shows a `DockGroup` in it.
-pub type GroupView<'a, P> = Box<dyn FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a>;
 
 /// What a dock column reports.
 #[derive(Debug)]
@@ -235,11 +231,6 @@ impl<'a, P: Value + Hash + Debug + 'static> DockColumn<'a, P> {
             collapse: false,
         }
         .label(label)
-    }
-
-    /// Shows the column; `view` shows one group in the rect it gets.
-    pub fn show_groups(self, ui: &mut Ui, view: impl FnMut(&Group<P>, Rect, &mut Ui, &mut BodyCx<'_>) + 'a) -> DockColumnOutput<P> {
-        self.show_groups_in(ui, None, view)
     }
 
     /// Shows the column at `rect` with no allocation, so its paint is clipped by the dock and not by a region of its

@@ -75,13 +75,6 @@ impl<'a> Inspector<'a> {
         self
     }
 
-    /// The action parts at the end of the header, in reading order.
-    #[must_use]
-    pub fn actions(mut self, actions: impl IntoIterator<Item = HeaderAction>) -> Self {
-        self.actions = actions.into_iter().collect();
-        self
-    }
-
     /// The rows of the menu the Menu action opens.
     #[must_use]
     pub fn menu(mut self, rows: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {

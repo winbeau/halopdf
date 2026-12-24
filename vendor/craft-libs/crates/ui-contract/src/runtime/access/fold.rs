@@ -43,12 +43,6 @@ pub(crate) fn request_text(ctx: &Context, widget: Id, owner: Id) {
     store::put(ctx, text_slot(widget), ());
 }
 
-/// Whether `id` is a text widget that folds into its owner, as opposed to an inner component.
-#[cfg(feature = "testing")]
-pub(crate) fn is_text_widget(ctx: &Context, id: Id) -> bool {
-    store::peek_clone::<()>(ctx, text_slot(id)).is_some()
-}
-
 /// The owner `inner` folds into, if it is shown as an owner's control.
 pub(crate) fn owner_of(ctx: &Context, inner: Id) -> Option<Id> {
     store::peek_clone::<Owner>(ctx, owner_slot(inner)).map(|owner| owner.0)

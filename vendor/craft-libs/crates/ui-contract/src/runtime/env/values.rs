@@ -58,13 +58,6 @@ pub struct AltCodePages {
     pub oem: u16,
 }
 
-impl AltCodePages {
-    /// The ANSI and OEM code pages.
-    pub const fn new(ansi: u16, oem: u16) -> Self {
-        AltCodePages { ansi, oem }
-    }
-}
-
 impl Default for AltCodePages {
     fn default() -> Self {
         AltCodePages { ansi: 1252, oem: 437 }

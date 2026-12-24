@@ -4,16 +4,14 @@
 //! previous pass's registry, because a drop is decided against what was on screen when the pointer moved. Every
 //! zone is a rect. A spot names a group by an anchor panel, as the dock model does.
 
-use super::{DragUnit, PanelKey, PanelSpec, scale_widths, width_bounds};
+use super::{DragUnit, PanelKey, PanelSpec, width_bounds};
 use crate::contract::DropMark;
 use crate::runtime::frame::{self, PassStep, PerViewport, Stamped, Stored};
 use crate::style::{RuleKind, RuleWidth, StyleCx};
 use craft_behavior::DockSide;
-use craft_behavior::dock::{Action, Column, DockEdge, Layout, Node, ZoneSize, node_at, zones};
+use craft_behavior::dock::{Column, ZoneSize, zones};
 use egui::{Context, Id, Pos2, Rect, Vec2};
 use std::fmt::Debug;
-
-pub use craft_behavior::dock::{SIDE_ZONE_DEPTH_SHARE, SIDE_ZONE_FRACTION};
 
 /// The sizes of a dock's drop bands and zones and of the windows it floats, resolved from the theme's tokens.
 /// A dock's component style calls [`Self::style`] from `Component::style`, so the sizes are cached with it.
@@ -206,43 +204,6 @@ impl DockSizes {
     pub fn iconic_width<P>(&self, column: &Column<P>, spec: &dyn Fn(&P) -> PanelSpec) -> f32 {
         let (lo, hi) = (self.iconic_least, self.expanded_width(column, spec).max(self.iconic_least));
         column.iconic_width.unwrap_or(lo).clamp(lo, hi)
-    }
-
-    /// The actions that give the dock on `side` of `layout` the total width `total`, its columns scaled within
-    /// their [`shown_bounds`](Self::shown_bounds) ([`scale_widths`]): [`Action::ResizeColumn`] for an expanded column,
-    /// [`Action::ResizeIconic`] for an iconic one, which keeps its expanded width. A stepped column keeps its width,
-    /// which only its steps set. Apply them together
-    /// ([`Workspace::apply_all`](craft_behavior::dock::Workspace::apply_all)). Empty when the side has no dock or the
-    /// columns already add up to the width; a column without panels keeps its width.
-    pub fn resize_side<P: Clone + Eq + std::hash::Hash>(
-        &self,
-        layout: &Layout<P>,
-        side: DockEdge,
-        spec: &dyn Fn(&P) -> PanelSpec,
-        total: f32,
-    ) -> Vec<Action<P>> {
-        let columns = match layout.dock_path(side).and_then(|path| node_at(layout.root.as_ref()?, &path)) {
-            Some(Node::Dock { columns, .. }) => columns,
-            _ => return Vec::new(),
-        };
-        let fixed = |column: &Column<P>| !column.iconic && self.stepped(column, spec).is_some();
-        let current: Vec<(f32, (f32, f32))> = columns
-            .iter()
-            .map(|column| {
-                let width = self.width(column, spec);
-                (width, if fixed(column) { (width, width) } else { self.shown_bounds(column, spec) })
-            })
-            .collect();
-        let widths = scale_widths(&current, total);
-        columns
-            .iter()
-            .zip(current.iter().zip(widths))
-            .filter(|(column, ((width, _), scaled))| !fixed(column) && (scaled - width).abs() >= 0.01)
-            .filter_map(|(column, (_, width))| {
-                let panel = column.groups.iter().find_map(|group| group.panels.first())?.clone();
-                Some(if column.iconic { Action::resize_iconic(panel, Some(width)) } else { Action::resize_column(panel, width) })
-            })
-            .collect()
     }
 
     /// The `(width, floor)` of every column, for [`fit_widths`](super::fit_widths): an expanded column shrinks down to

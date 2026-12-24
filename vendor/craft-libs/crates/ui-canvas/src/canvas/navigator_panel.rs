@@ -64,19 +64,6 @@ pub struct NavigatorPanel<'a> {
 }
 
 impl<'a> NavigatorPanel<'a> {
-    /// A Navigator panel named `label` that edits `view`, over a document of `document` units.
-    pub fn new(label: impl Into<Label>, view: Bind<'a, CanvasView>, document: Size) -> Self {
-        NavigatorPanel {
-            label: label.into(),
-            view,
-            document,
-            preview: NavigatorPreview::None,
-            navigation: NavigationOptions::default(),
-            proxy: ProxyColor::Default,
-            enabled: true,
-        }
-    }
-
     /// Shows the panel.
     pub fn show(self, ui: &mut Ui) -> NavigatorPanelOutput {
         let NavigatorPanel { label, mut view, document, mut preview, navigation, proxy, enabled } = self;

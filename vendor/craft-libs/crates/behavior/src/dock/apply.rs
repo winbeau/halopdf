@@ -160,18 +160,6 @@ impl<P: Clone + Eq + Hash> Layout<P> {
         breaches
     }
 
-    /// Apply every action in order, or none: the first rejection leaves the layout unchanged.
-    /// Returns every panel the actions closed, in order.
-    pub fn apply_all(&mut self, actions: impl IntoIterator<Item = Action<P>>, permissions: impl Fn(&P) -> Permissions) -> Result<Vec<P>, DockError> {
-        let mut proposed = self.clone();
-        let mut closed = Vec::new();
-        for action in actions {
-            closed.extend(proposed.apply_with_permissions(action, &permissions)?);
-        }
-        *self = proposed;
-        Ok(closed)
-    }
-
     /// The panels a close action (`Close`, `CloseGroup`, `CloseWindow`, `CloseOthers`) would
     /// remove, in group order. Empty for other actions. The apply methods return the same
     /// list; this one answers before applying.

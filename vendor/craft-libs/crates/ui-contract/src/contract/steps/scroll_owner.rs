@@ -84,12 +84,6 @@ pub fn scroll_step(ctx: &Context, owner: Id, view: Rect, units: &[Rect], right: 
     true
 }
 
-/// Queues a reveal request for `owner`.
-#[cfg(feature = "testing")]
-pub(crate) fn queue_reveal(ctx: &Context, owner: Id, rect: Rect) {
-    pass_state::with::<Reveals, _>(ctx, |reveals| reveals.0.push(Reveal { owner, to: RevealTo::Rect(rect) }));
-}
-
 /// The rect reveal addressed to `owner`, left queued.
 pub(crate) fn peek_reveal(ctx: &Context, owner: Id) -> Option<Rect> {
     pass_state::with::<Reveals, _>(ctx, |reveals| {

@@ -67,23 +67,6 @@ impl<'b, 'c> FooterCx<'_, 'b, 'c> {
     pub fn bar(&mut self) -> &mut BodyCx<'b> {
         self.bar
     }
-
-    /// The dialog's body context, the one its body closure gets: footer content that edits what the body shows
-    /// reads and writes its memory and its bindings through it.
-    pub fn dialog(&mut self) -> &mut BodyCx<'c> {
-        self.dialog
-    }
-
-    /// Asks the dialog to close, as `CloseReason::Requested`: step 15 closes it.
-    pub fn request_close(&mut self) {
-        self.request_close_as(CloseReason::Requested);
-    }
-
-    /// Asks the dialog to close and tells it why: `Activated` for the OK button, `Requested` for Cancel. The first
-    /// request of a pass keeps its reason.
-    pub fn request_close_as(&mut self, why: CloseReason) {
-        self.close.get_or_insert(why);
-    }
 }
 
 /// The footer closure of a dialog shell.
@@ -324,13 +307,6 @@ impl<'a> DialogFrame<'a> {
     /// A frame titled `title`.
     pub fn new(title: impl Into<Label>) -> Self {
         DialogFrame { common: Common::new(), props: chrome_props(), footer: None, closable: false }.label(title)
-    }
-
-    /// The larger frame margin.
-    #[must_use]
-    pub fn roomy(mut self, on: bool) -> Self {
-        self.props = self.props.pad(if on { Pad::Roomy } else { Pad::Regular });
-        self
     }
 
     /// The footer's content: the closure fills a footer bar under the body.

@@ -1763,18 +1763,6 @@ fn found(ctx: &egui::Context, sizing: bool, id: Id, room: Vec2, took: Vec2) {
     }
 }
 
-/// Runs `body` in a child `Ui` laid out by `layout` under `id`, in the direction of `ui`'s env. `gap` is the
-/// space between the cells of a `Grid`.
-///
-/// Placement comes from this pass's measuring run: `Row` with `End` or `Center` places its block from the size the
-/// run found, `SpaceBetween` shares the room its children left there between them, and `Grid` places its cells from
-/// the widest child per column and tallest per row there. Without a measuring run they place as `Start`, spread at
-/// the gap and size columns from the cells as they come.
-#[cfg(feature = "testing")]
-pub(crate) fn run_body<R>(ui: &mut Ui, env: &Env, id: Id, layout: &BodyLayout, gap: Vec2, body: impl FnMut(&mut Ui) -> R) -> R {
-    run_body_measured(ui, env, id, layout, gap, BodyLine::default(), body).0
-}
-
 /// What an unwrapped `Row` body's line starts from besides its children: the line `shared` with its container's inline
 /// header or end region, which the children are centred on, and the `least` height of the line
 /// (`ContainerProps::least_height`), which counts as a child of more than one line that high.

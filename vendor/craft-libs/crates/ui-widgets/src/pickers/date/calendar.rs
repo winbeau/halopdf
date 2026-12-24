@@ -19,7 +19,7 @@ use crate::runtime::env::EnvView;
 use crate::runtime::focus::{KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, Flags, FocusLook, Ink, StyleColor, StyleCx, TextLook, TypeRole, UiTokens};
 use craft_behavior::{Flow, IconId, Metrics, NavMove, NavShape, PartKey, PartRef, Roving, Sense};
-use craft_i18n::{CalendarDate, DateFormat, DateLength, DateStyle, DateTime, Format, LocalDate, NameLength, Weekday};
+use craft_i18n::{DateFormat, DateLength, DateStyle, DateTime, Format, LocalDate, NameLength, Weekday};
 use craft_keymap::{Chord, Key, Mods};
 use craft_theme::{Rgba, Stateful, States};
 use egui::{CornerRadius, Rect, Response, Vec2, vec2};
@@ -46,16 +46,6 @@ const TITLE: PartKey = PartKey::new("title");
 
 const PREVIOUS_ICON: &str = "chevron_left";
 const NEXT_ICON: &str = "chevron_right";
-
-/// The month's days laid out in weeks starting on `first_weekday`: `None` before the 1st and after the last day, so
-/// the length is a multiple of 7; empty for a month outside 1 to 12. The months are Gregorian; [`local_month_grid`]
-/// lays out a month of the region's calendar.
-pub fn month_grid(year: i32, month: u8, first_weekday: Weekday) -> Vec<Option<u8>> {
-    let Some(first) = CalendarDate::new(i64::from(year), month, 1) else {
-        return Vec::new();
-    };
-    weeks(first.weekday(), CalendarDate::days_in_month(i64::from(year), month), first_weekday)
-}
 
 /// [`month_grid`] for a month of the calendar `dates` writes (Persian months start on other days and differ in
 /// length); empty for a month that does not exist.

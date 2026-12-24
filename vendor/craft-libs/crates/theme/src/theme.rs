@@ -90,13 +90,6 @@ pub struct SeedOverrides {
     pub status: Status<Option<Rgba>>,
 }
 
-impl SeedOverrides {
-    /// Whether no field is overridden.
-    pub fn is_empty(&self) -> bool {
-        *self == SeedOverrides::default()
-    }
-}
-
 /// Seed overrides for each mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ModeSeeds {
@@ -127,18 +120,6 @@ pub struct Pins {
     /// replaces each with a colour pin. A reference to a token pinned in the theme reads the
     /// pinned value. A token in `colors` and `refs` of the same layer takes the reference.
     pub refs: BTreeMap<ColorToken, ColorToken>,
-}
-
-impl Pins {
-    /// The pinned colour of `token`, if any. A reference is not a colour until resolution.
-    pub fn get(&self, token: ColorToken) -> Option<Rgba> {
-        self.colors.get(&token).copied()
-    }
-
-    /// Whether nothing is pinned or referenced.
-    pub fn is_empty(&self) -> bool {
-        self.colors.is_empty() && self.refs.is_empty()
-    }
 }
 
 impl FromIterator<(ColorToken, Rgba)> for Pins {

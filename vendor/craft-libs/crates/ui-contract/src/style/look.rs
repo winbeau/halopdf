@@ -318,13 +318,6 @@ pub struct TrackLook {
     pub snap: f32,
 }
 
-impl TrackLook {
-    /// The groove across the middle of `rect`.
-    pub fn groove(&self, rect: egui::Rect) -> egui::Rect {
-        egui::Rect::from_center_size(rect.center(), egui::Vec2::new(rect.width(), self.thickness))
-    }
-}
-
 /// A component's focus ring.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]

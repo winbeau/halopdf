@@ -32,11 +32,6 @@ impl PresetReorder {
         PresetReorder { groups: false, nest: 0 }
     }
 
-    /// Presets and groups move.
-    pub fn items_and_groups() -> Self {
-        PresetReorder { groups: true, nest: 0 }
-    }
-
     /// Whether groups may be dragged.
     pub fn moves_groups(&self) -> bool {
         self.groups

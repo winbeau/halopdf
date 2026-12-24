@@ -6,7 +6,7 @@
 pub(crate) mod stories;
 mod ticks;
 
-pub use ticks::{INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, RulerTick, StepLadder, TickRule};
+pub use ticks::{LABEL_STEP_MIN, RulerTick, TickRule};
 
 use super::words::CanvasWords;
 use super::{CanvasRulers, CanvasSpace, GuideDrag, RulerText, Snap, context_menu, readout};
@@ -24,7 +24,7 @@ use crate::style::{ComponentStyle, RuleKind, StyleColor, StyleCx, TextLook, Type
 use craft_behavior::geometry::{across_axis, coordinate_across, motion_across};
 use craft_behavior::kurbo::Point;
 use craft_behavior::{
-    Axis, CanvasView, CursorIcon, GesturePhase, HitLevel, HitPriority, Metrics, PartKey, PointerButton, PressPhase, RulerUnits, Sense, resize_cursor,
+    Axis, CanvasView, CursorIcon, GesturePhase, HitLevel, HitPriority, Metrics, PartKey, PointerButton, PressPhase, Sense, resize_cursor,
 };
 use craft_keymap::Mods;
 use craft_theme::Stateful;
@@ -74,39 +74,6 @@ impl RulerPart {
     }
 }
 
-/// The commands of the rulers. They are app commands: the app that owns the zero point and the unit choice handles a
-/// key bound to one. Reset Zero Point writes the same zero as the rulers' own reset (a double click on the corner, the
-/// units menu's row), which goes through the zero bind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
-#[command(prefix = "canvasRulers")]
-#[non_exhaustive]
-pub enum RulerCommands {
-    /// Put the zero point back at the document's origin.
-    #[command(label = "Reset Zero Point")]
-    ResetZero,
-    /// Measure the rulers in pixels.
-    #[command(label = "Pixels", kind = "radio", group = "rulerUnit")]
-    UnitPixels,
-    /// Measure the rulers in points.
-    #[command(label = "Points", kind = "radio", group = "rulerUnit")]
-    UnitPoints,
-    /// Measure the rulers in picas.
-    #[command(label = "Picas", kind = "radio", group = "rulerUnit")]
-    UnitPicas,
-    /// Measure the rulers in inches.
-    #[command(label = "Inches", kind = "radio", group = "rulerUnit")]
-    UnitInches,
-    /// Measure the rulers in centimetres.
-    #[command(label = "Centimetres", kind = "radio", group = "rulerUnit")]
-    UnitCentimetres,
-    /// Measure the rulers in millimetres.
-    #[command(label = "Millimetres", kind = "radio", group = "rulerUnit")]
-    UnitMillimetres,
-    /// Measure the rulers in percent.
-    #[command(label = "Percent", kind = "radio", group = "rulerUnit")]
-    UnitPercent,
-}
-
 /// The margin bands of the two strips, as document ranges along the x axis (the top strip) and the y axis (the left
 /// strip): a page view's margins, a text frame's insets.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -116,13 +83,6 @@ pub struct RulerMargins {
     pub horizontal: Vec<Range<f64>>,
     /// Along the y axis.
     pub vertical: Vec<Range<f64>>,
-}
-
-impl RulerMargins {
-    /// Margins `horizontal` along x and `vertical` along y. A reversed range is read the right way round.
-    pub fn new(horizontal: impl IntoIterator<Item = Range<f64>>, vertical: impl IntoIterator<Item = Range<f64>>) -> Self {
-        RulerMargins { horizontal: horizontal.into_iter().collect(), vertical: vertical.into_iter().collect() }
-    }
 }
 
 /// The style of the rulers.
@@ -263,13 +223,6 @@ impl<'a> Rulers<'a> {
         let env = crate::runtime::env::Env::of(ui);
         let cx = StyleCx::of_env(ui.ctx(), &env);
         strips(full, thickness(cx.tokens))
-    }
-
-    /// The ticks of one ruler over `values` (ruler units from the zero point): the one tick rule of every ruler, so a
-    /// text ruler or a page view's ruler shows the same ticks as the canvas's. One labelled step beyond each end is
-    /// included. `zoom` is screen points per document unit along the axis. Empty when the units are unusable.
-    pub fn ticks(units: &RulerUnits, rule: TickRule<'_>, zoom: f64, values: std::ops::RangeInclusive<f64>) -> Vec<RulerTick> {
-        ticks::ticks(units, rule, zoom, values)
     }
 
     /// The zero point the binding holds, which the canvas publishes in its space.

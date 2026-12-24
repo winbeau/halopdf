@@ -46,12 +46,6 @@ pub fn set(ctx: &Context, on: bool) {
     store::with::<Audit, _>(ctx, |audit| audit.on = Some(on));
 }
 
-/// Whether the code running in `ctx` is a run of the audit: a test that counts its own runs of a view counts none in
-/// it, as the framework's counters do.
-pub fn in_run(ctx: &Context) -> bool {
-    replay::in_audit_run(ctx)
-}
-
 /// Whether a view that would replay here runs for the audit: the audit is on, and no audit run is around it.
 pub(crate) fn runs(ctx: &Context) -> bool {
     on(ctx) && !replay::in_audit_run(ctx)

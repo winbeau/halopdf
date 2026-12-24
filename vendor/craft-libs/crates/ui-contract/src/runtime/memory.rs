@@ -401,16 +401,6 @@ fn saved_written(ctx: &Context, key: &SaveKey) {
     crate::runtime::lazy::note_edit(ctx, crate::runtime::reads::BindKey::Saved(Id::NULL.with(key)));
 }
 
-/// Removes the saved slots of `key` and the value stored under it. The only way a saved slot goes.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "used by the commands (F3)"))]
-pub(crate) fn forget_saved(ctx: &Context, key: &SaveKey) {
-    forget_tier(ctx, key.id(), SAVED);
-    if let Some(host) = Env::host_of(ctx) {
-        forget_stored(&host, key);
-    }
-    saved_written(ctx, key);
-}
-
 fn forget_tier(ctx: &Context, id: Id, tier: u8) {
     let moved = pass_state::with::<Registry, _>(ctx, |reg| {
         let keys: Vec<(Id, u8, TypeId)> = reg.slots.keys().filter(|k| k.0 == id && k.1 == tier).copied().collect();
@@ -445,12 +435,6 @@ pub(crate) fn dispose_shown<T: Slot>(ctx: &Context, id: Id) {
         QUEUED.fetch_add(1, Ordering::Release);
         pass_state::with::<Registry, _>(ctx, |reg| reg.graveyard.push(moved));
     }
-}
-
-/// How many slot records write-back has written in `ctx` so far.
-#[cfg(feature = "testing")]
-pub(crate) fn records_written(ctx: &Context) -> usize {
-    pass_state::with::<Registry, _>(ctx, |reg| reg.written)
 }
 
 /// The pass of the viewport that last registered `owner` at step 3, `None` once the owner is evicted.

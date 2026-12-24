@@ -7,7 +7,6 @@
 //! the caller clamps the result with the canvas's scroll limits.
 
 pub(crate) mod autoscroll;
-pub(crate) mod bar;
 mod keys;
 mod options;
 #[cfg(feature = "suite")]
@@ -15,7 +14,6 @@ pub(crate) mod stories;
 mod wheel;
 
 pub(crate) use autoscroll::{MiddleAutoscroll, paint_mark};
-pub use bar::{NavigateBar, NavigateBarOutput};
 pub use keys::PageKey;
 pub use options::{MiddleAutoscrollFeel, MiddleButton, NavigationOptions, WheelScheme};
 pub use wheel::{WheelAction, WheelInput, WheelNavigation};

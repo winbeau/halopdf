@@ -48,13 +48,6 @@ impl AboutImage {
         AboutImage { label: label.into(), svg, dark: None }
     }
 
-    /// The SVG that replaces the picture when the theme mode is dark.
-    #[must_use]
-    pub fn dark(mut self, svg: &'static [u8]) -> Self {
-        self.dark = Some(svg);
-        self
-    }
-
     /// The SVG source to draw: `dark` in a dark theme mode when there is one, else `svg`.
     pub(super) fn source(&self, dark: bool) -> &'static [u8] {
         self.dark.filter(|_| dark).unwrap_or(self.svg)
@@ -108,20 +101,6 @@ impl AboutInfo {
     #[must_use]
     pub fn mark(mut self, image: AboutImage) -> Self {
         self.mark = Some(image);
-        self
-    }
-
-    /// The suite's logo on a centred "Part of" line above the built-with line.
-    #[must_use]
-    pub fn part_of(mut self, logo: AboutImage) -> Self {
-        self.part_of = Some(logo);
-        self
-    }
-
-    /// The prominent button under the blurb.
-    #[must_use]
-    pub fn community(mut self, link: AboutLink) -> Self {
-        self.community = Some(link);
         self
     }
 

@@ -147,9 +147,6 @@ impl WindowShortcut {
 }
 
 impl ChromeCommand {
-    /// Both commands.
-    pub const ALL: [ChromeCommand; 2] = [ChromeCommand::TogglePanels, ChromeCommand::TogglePanelsKeepTools];
-
     /// The toggle the command writes to the output.
     pub const fn toggle(self) -> ChromeToggle {
         match self {

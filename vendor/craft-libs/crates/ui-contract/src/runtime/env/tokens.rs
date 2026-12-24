@@ -27,12 +27,6 @@ struct RootTokens {
     used: u64,
 }
 
-/// How many times the context resolved root tokens it had no entry for.
-#[cfg(feature = "testing")]
-pub(crate) fn root_token_resolves(ctx: &Context) -> usize {
-    pass_state::with::<RootTokenCache, _>(ctx, |cache| cache.misses)
-}
-
 /// The tokens `inputs` resolve to, cached by the inputs. An entry read in the current root frame is never dropped, so
 /// however many themed regions a frame shows, each resolves once; past the kept count the least recently read of the
 /// others goes.

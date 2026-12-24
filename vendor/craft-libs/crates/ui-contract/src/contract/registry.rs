@@ -2,15 +2,12 @@
 //! Each registration is one `macro_rules!` of craft-ui, expanded in the user's crate and backed by `linkme`;
 //! the macro's body depends on craft-ui's own `testing` feature, so a derive carries no `cfg`.
 
-use super::{
-    BodyCx, Collection, Component, Container, ItemFn, Meta, Outcome, Pattern, ShapeKind, Show as _, ShowCollection as _, ShowContainer as _,
-    ShowShape, ValueOf, shape,
-};
+use super::{BodyCx, Component, Pattern, ShapeKind};
 use crate::runtime::access::Role;
 use crate::runtime::focus::KeyUse;
-use craft_behavior::{Input, ItemSource};
+use craft_behavior::Input;
 use egui::{Rect, Response, Ui};
-use std::any::{Any, TypeId};
+use std::any::Any;
 
 /// Shows a leaf at a rect: the component, boxed. `None` when the box holds another type.
 pub type LeafEntry = fn(&mut Ui, Rect, Box<dyn Any>) -> Option<Response>;
@@ -35,28 +32,6 @@ pub enum ShowEntry {
     Collection(CollectionEntry),
 }
 
-fn show_leaf<T: Component + Meta<Shape = shape::Leaf> + 'static>(ui: &mut Ui, rect: Rect, component: Box<dyn Any>) -> Option<Response> {
-    let component = component.downcast::<T>().ok()?;
-    Some(component.show_at(ui, rect).response().clone())
-}
-
-fn show_container<T: Container + 'static>(
-    ui: &mut Ui,
-    rect: Rect,
-    component: Box<dyn Any>,
-    body: &mut dyn FnMut(&mut Ui, &mut BodyCx<'_>),
-) -> Option<Response> {
-    let component = component.downcast::<T>().ok()?;
-    Some(component.show_at(ui, rect, |ui, cx| body(ui, cx)).response().clone())
-}
-
-fn show_collection<T: Collection + 'static>(ui: &mut Ui, component: Box<dyn Any>, source: &dyn Any, item: &mut dyn Any) -> Option<Response> {
-    let component = component.downcast::<T>().ok()?;
-    let source = source.downcast_ref::<Box<dyn ItemSource<T::Key>>>()?;
-    let item = item.downcast_mut::<Box<ItemFn<'static, T>>>()?;
-    Some(component.show_items(ui, &**source, &mut **item).response().clone())
-}
-
 /// A named shared-case exemption, as `#[component(exempt(case = .., reason = ..))]` declares it.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug)]
@@ -66,13 +41,6 @@ pub struct Exemption {
     pub case: &'static str,
     /// Why the type cannot meet it.
     pub reason: &'static str,
-}
-
-impl Exemption {
-    /// An exemption from `case`, for `reason`.
-    pub const fn new(case: &'static str, reason: &'static str) -> Self {
-        Exemption { case, reason }
-    }
 }
 
 /// What the suite knows about one registered component type, without an instance: the facts the contract
@@ -125,126 +93,6 @@ pub struct Probe {
     pub looks: fn(&dyn Any, &crate::style::StyleCx<'_>) -> Option<crate::testing::style::StyleLooks>,
     name: fn() -> &'static str,
     value: fn() -> bool,
-}
-
-impl Probe {
-    /// The probe of the leaf `T`, declared in `module` of the crate target `crate_target` of package `crate_name`.
-    pub const fn leaf<T: Component + Meta<Shape = shape::Leaf> + 'static>(
-        crate_name: &'static str,
-        crate_target: &'static str,
-        module: &'static str,
-        overlay: bool,
-        exempt: &'static [Exemption],
-    ) -> Self {
-        Self::of::<T>(crate_name, crate_target, module, overlay, exempt, ShowEntry::Leaf(show_leaf::<T>))
-    }
-
-    /// The probe of the container `T`.
-    pub const fn container<T: Container + 'static>(
-        crate_name: &'static str,
-        crate_target: &'static str,
-        module: &'static str,
-        overlay: bool,
-        exempt: &'static [Exemption],
-    ) -> Self {
-        Self::of::<T>(crate_name, crate_target, module, overlay, exempt, ShowEntry::Container(show_container::<T>))
-    }
-
-    /// The probe of the collection `T`.
-    pub const fn collection<T: Collection + 'static>(
-        crate_name: &'static str,
-        crate_target: &'static str,
-        module: &'static str,
-        overlay: bool,
-        exempt: &'static [Exemption],
-    ) -> Self {
-        Self::of::<T>(crate_name, crate_target, module, overlay, exempt, ShowEntry::Collection(show_collection::<T>))
-    }
-
-    const fn of<T: Component + 'static>(
-        crate_name: &'static str,
-        crate_target: &'static str,
-        module: &'static str,
-        overlay: bool,
-        exempt: &'static [Exemption],
-        entry: ShowEntry,
-    ) -> Self {
-        Probe {
-            crate_name,
-            crate_target,
-            module,
-            shape: <T::Shape as ShowShape>::KIND,
-            role: T::ROLE,
-            input: T::INPUT,
-            keys: T::KEYS,
-            entry,
-            canvas_control: T::CANVAS_CONTROL,
-            shows_label: T::SHOWS_LABEL,
-            single_value: T::SINGLE_VALUE || T::CANVAS_CONTROL,
-            paint_outset: T::paint_outset,
-            overlay,
-            exempt,
-            purpose: "",
-            #[cfg(feature = "testing")]
-            sample: None,
-            #[cfg(feature = "testing")]
-            sample_story: None,
-            #[cfg(feature = "testing")]
-            looks: crate::testing::style::style_looks::<T>,
-            name: std::any::type_name::<T>,
-            value: carries_value::<T>,
-        }
-    }
-
-    /// The probe with the type's `purpose`.
-    #[must_use]
-    pub const fn with_purpose(mut self, purpose: &'static str) -> Self {
-        self.purpose = purpose;
-        self
-    }
-
-    /// The probe with the type's sample: `make` boxes an instance and `story` shows it.
-    #[cfg(feature = "testing")]
-    #[must_use]
-    pub const fn with_sample(mut self, make: fn() -> Box<dyn Any>, story: fn() -> crate::testing::Story) -> Self {
-        self.sample = Some(make);
-        self.sample_story = Some(story);
-        self
-    }
-
-    /// Shows the leaf `sample` in the flow of `ui`: the body of a sample story. A leaf that measures to nothing is sized
-    /// by its host (a header cell, a thumbnail slot), so the story gives it a cell of the interact size.
-    #[cfg(feature = "testing")]
-    pub fn show_sample<T: Component + Meta<Shape = shape::Leaf> + 'static>(ui: &mut Ui, mut sample: T) -> crate::testing::StoryOutput {
-        let ideal = sample.measure_in(ui, craft_behavior::Proposal::Ideal);
-        if ideal.x > 0.0 && ideal.y > 0.0 {
-            return sample.show(ui).response().clone().into();
-        }
-        let cell = Rect::from_min_size(ui.cursor().min, ui.spacing().interact_size);
-        crate::runtime::egui::alloc::advance_past(ui, cell);
-        sample.show_at(ui, cell).response().clone().into()
-    }
-
-    /// The type's name, with its type arguments.
-    pub fn type_name(&self) -> &'static str {
-        (self.name)()
-    }
-
-    /// Whether the user can change the type's value: a type whose input is `Input::Display` shows its value and
-    /// takes none, so it has no invalid state and no typed or dragged edit.
-    pub fn takes_input(&self) -> bool {
-        self.input != Input::Display
-    }
-
-    /// Whether the component's output carries a value, so the mixed state applies to it, and the invalid state when it
-    /// also takes input and is no canvas control.
-    pub fn carries_value(&self) -> bool {
-        (self.value)()
-    }
-}
-
-fn carries_value<T: Component + 'static>() -> bool {
-    TypeId::of::<ValueOf<T>>() != TypeId::of::<super::NoValue>()
 }
 
 /// What a registered pattern type is. The suite shows the stories of every kind the same way; the kind names the
@@ -308,11 +156,6 @@ impl PatternProbe {
     ) -> Self {
         PatternProbe { kind, ..Self::of::<T>(crate_name, crate_target, module, purpose) }
     }
-
-    /// The type's name, with its type arguments.
-    pub fn type_name(&self) -> &'static str {
-        (self.name)()
-    }
 }
 
 /// One entry of the suite's registration list.
@@ -327,45 +170,11 @@ pub enum Registration {
 }
 
 impl Registration {
-    /// The registration of a component type.
-    pub const fn component(probe: Probe) -> Self {
-        Registration::Component(probe)
-    }
-
-    /// The registration of a pattern type.
-    pub const fn pattern(probe: PatternProbe) -> Self {
-        Registration::Pattern(probe)
-    }
-
-    /// The package the registered item belongs to.
-    pub fn crate_name(&self) -> &'static str {
-        match self {
-            Registration::Component(probe) => probe.crate_name,
-            Registration::Pattern(probe) => probe.crate_name,
-        }
-    }
-
-    /// The crate target the registered item belongs to.
-    pub fn crate_target(&self) -> &'static str {
-        match self {
-            Registration::Component(probe) => probe.crate_target,
-            Registration::Pattern(probe) => probe.crate_target,
-        }
-    }
-
     /// The probe, for a component registration.
     pub fn probe(&self) -> Option<&Probe> {
         match self {
             Registration::Component(probe) => Some(probe),
             Registration::Pattern(_) => None,
-        }
-    }
-
-    /// The probe, for a pattern registration.
-    pub fn pattern_probe(&self) -> Option<&PatternProbe> {
-        match self {
-            Registration::Pattern(probe) => Some(probe),
-            Registration::Component(_) => None,
         }
     }
 }

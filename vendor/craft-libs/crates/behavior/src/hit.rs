@@ -64,23 +64,6 @@ impl HitShape {
         HitShape::Segment { a, b }
     }
 
-    /// A chain of segments, closed when `closed`, hit within [`LINE_REACH`].
-    pub fn polyline(points: Vec<Pos2>, closed: bool) -> Self {
-        HitShape::Polyline { points, closed, reach: LINE_REACH }
-    }
-
-    /// A chain of segments, closed when `closed`, hit within `reach` points: a tool whose measured reach differs from
-    /// a line's. A negative or non-finite `reach` is [`LINE_REACH`].
-    pub fn polyline_within(points: Vec<Pos2>, closed: bool, reach: f32) -> Self {
-        let reach = if reach.is_finite() && reach >= 0.0 { reach } else { LINE_REACH };
-        HitShape::Polyline { points, closed, reach }
-    }
-
-    /// The part of `within` outside `polygon`.
-    pub fn outside_polygon(within: Rect, polygon: Vec<Pos2>) -> Self {
-        HitShape::OutsidePolygon { within, polygon }
-    }
-
     /// The smallest rectangle around the shape.
     pub fn bounds(&self) -> Rect {
         match self {

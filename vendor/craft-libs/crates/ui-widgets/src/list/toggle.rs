@@ -152,24 +152,10 @@ impl ToggleCell {
         self
     }
 
-    /// Fills the cell under its icon.
-    #[must_use]
-    pub fn fill(mut self, color: DataColor) -> Self {
-        self.fill = Some(color);
-        self
-    }
-
     /// The off icon shows in every row.
     #[must_use]
     pub fn always_visible(mut self) -> Self {
         self.always_visible = true;
-        self
-    }
-
-    /// The off icon never shows, also under the pointer: an off cell stays an empty box.
-    #[must_use]
-    pub fn empty_off(mut self) -> Self {
-        self.empty_off = true;
         self
     }
 

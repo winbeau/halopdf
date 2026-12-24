@@ -5,7 +5,6 @@
 //! returns an [`ImportReport`]. Matching and the apply rules are ported from the DesignCraft
 //! InDesign importer (#1180).
 
-pub mod kys;
 #[cfg(test)]
 mod kys_tests;
 pub mod namematch;
@@ -15,7 +14,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::chord::Trigger;
-use crate::chord::foreign::{Flavor, ForeignError, ReadNote, read_foreign};
+use crate::chord::foreign::{ForeignError, ReadNote};
 use crate::command::CommandRef;
 use crate::keymap::{Binding, CommandDef, CommandKind, Keymap, MAX_BINDINGS, Policy};
 use crate::scope::Scope;
@@ -73,61 +72,7 @@ pub struct ForeignEntry {
     pub id: Option<String>,
 }
 
-impl ForeignSet {
-    /// A set without a name.
-    pub fn new(entries: Vec<ForeignEntry>) -> ForeignSet {
-        ForeignSet { entries, ..ForeignSet::default() }
-    }
-
-    /// The set's name as the source gives it.
-    pub fn with_name(mut self, name: impl Into<String>) -> ForeignSet {
-        self.name = Some(name.into());
-        self
-    }
-
-    /// Entries the reader dropped at its own limits ([`ForeignSet::truncated`]).
-    pub fn with_truncated(mut self, truncated: usize) -> ForeignSet {
-        self.truncated = truncated;
-        self
-    }
-}
-
 impl ForeignEntry {
-    /// An entry without keys.
-    pub fn new<S: Into<String>>(menu: Option<&str>, path: impl IntoIterator<Item = S>) -> ForeignEntry {
-        ForeignEntry { menu: menu.map(str::to_string), path: path.into_iter().map(Into::into).collect(), ..ForeignEntry::default() }
-    }
-
-    /// Marks the entry as selecting a tool.
-    pub fn tool(mut self) -> ForeignEntry {
-        self.is_tool = true;
-        self
-    }
-
-    /// Marks the entry as an item of a panel menu ([`ForeignEntry::panel_menu`]).
-    pub fn in_panel_menu(mut self) -> ForeignEntry {
-        self.panel_menu = true;
-        self
-    }
-
-    /// Names the command by its id ([`ForeignEntry::id`]).
-    pub fn with_id(mut self, id: impl Into<String>) -> ForeignEntry {
-        self.id = Some(id.into());
-        self
-    }
-
-    /// Adds a key after the others.
-    pub fn with_key(mut self, key: ForeignKey) -> ForeignEntry {
-        self.keys.push(key);
-        self
-    }
-
-    /// The entry's line in the source file.
-    pub fn at_line(mut self, line: usize) -> ForeignEntry {
-        self.line = Some(line);
-        self
-    }
-
     /// The source's own path, menu first, joined with ` > `: the `item` of report rows.
     pub fn item(&self) -> String {
         self.menu.iter().chain(&self.path).map(String::as_str).collect::<Vec<_>>().join(" > ")
@@ -152,17 +97,6 @@ pub struct ForeignKey {
     pub trigger: Result<Trigger, ForeignError>,
     /// What reading the text approximated, reported in [`ImportReport::approximated`].
     pub notes: Vec<ReadNote>,
-}
-
-impl ForeignKey {
-    /// Reads `text` with [`read_foreign`].
-    pub fn read(context: Option<&str>, text: &str, flavor: Flavor) -> ForeignKey {
-        let (trigger, notes) = match read_foreign(text, flavor) {
-            Ok((t, notes)) => (Ok(t), notes),
-            Err(e) => (Err(e), Vec::new()),
-        };
-        ForeignKey { context: context.map(str::to_string), text: text.to_string(), trigger, notes }
-    }
 }
 
 /// What keys in a source context become.

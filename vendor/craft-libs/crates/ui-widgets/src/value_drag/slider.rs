@@ -145,27 +145,6 @@ impl<'a> Slider<'a> {
         self
     }
 
-    /// `count + 1` evenly spaced ticks under the track, none for 0. The thumb does not snap to them.
-    pub fn ticks(mut self, count: usize) -> Self {
-        self.marks.ticks = count;
-        self
-    }
-
-    /// [`Slider::marks`] at the values, each with a caption centred under its mark and kept inside the slider. The
-    /// slider is taller by one caption line. The captions are drawing only: assistive technology gets the value.
-    pub fn marks_labelled<L: Into<Label>>(mut self, marks: impl IntoIterator<Item = (f64, L)>) -> Self {
-        self.marks.set_labelled(marks);
-        self
-    }
-
-    /// The kept part of the range, `kept`: a trimmed clip's In and Out on a seek track. Each end is a
-    /// line across the track, a thumb high, in the warning colour; the thumb does not snap to them. An end outside
-    /// the range is not drawn.
-    pub fn trim(mut self, kept: std::ops::RangeInclusive<f64>) -> Self {
-        self.trim = Some((*kept.start(), *kept.end()));
-        self
-    }
-
     fn track_scale(&self) -> Scale {
         Scale::new(&self.range, self.step, self.scale)
     }

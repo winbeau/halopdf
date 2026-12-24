@@ -103,32 +103,6 @@ pub(crate) fn scroll_regions(ctx: &Context) -> Vec<ScrollRegion> {
     noted::scrolls(ctx)
 }
 
-/// The ids the runtime noted in the root viewport's latest pass.
-#[cfg(feature = "testing")]
-pub(crate) fn noted_ids(ctx: &Context) -> (std::collections::HashSet<Id>, std::collections::HashSet<u64>) {
-    noted::peek(ctx)
-}
-
-/// The interactive egui widgets of the root viewport's latest finished pass: those that sense a click or a drag
-/// or take focus. A layer's own widget (an `Area`'s, the one egui keys `layer.id.with("move")`) is not one.
-#[cfg(feature = "testing")]
-pub(crate) fn interactive(ctx: &Context) -> Vec<Id> {
-    ctx.viewport(|viewport| {
-        let widgets = &viewport.prev_pass.widgets;
-        let mut found = Vec::new();
-        for (layer, rects) in widgets.layers() {
-            let area = layer.id.with("move");
-            found.extend(
-                rects
-                    .iter()
-                    .filter(|rect| rect.id != layer.id && rect.id != area && (rect.sense.interactive() || rect.sense.is_focusable()))
-                    .map(|rect| rect.id),
-            );
-        }
-        found
-    })
-}
-
 #[cfg(feature = "testing")]
 pub(crate) mod noted {
     use crate::runtime::egui::pass;
@@ -148,11 +122,6 @@ pub(crate) mod noted {
     pub(crate) struct Noted {
         stamp: Option<u64>,
         pass: Pass,
-    }
-
-    /// The root viewport's notes of its latest pass.
-    pub(super) fn peek(ctx: &Context) -> (HashSet<Id>, HashSet<u64>) {
-        crate::runtime::pass_state::with(ctx, |noted: &mut Noted| (noted.pass.widgets.clone(), noted.pass.nodes.clone()))
     }
 
     /// The root viewport's scroll regions of its latest pass.

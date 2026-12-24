@@ -62,34 +62,6 @@ impl ViewTarget {
         Self { document, artboard: None, ppi: None, screen_ppi: SCREEN_PPI, fit_ceiling: 1.0 }
     }
 
-    /// The artboard Fit Artboard on Screen shows.
-    #[must_use]
-    pub fn artboard(mut self, artboard: Rect) -> Self {
-        self.artboard = Some(artboard);
-        self
-    }
-
-    /// The document's resolution, for Print Size.
-    #[must_use]
-    pub fn ppi(mut self, ppi: f64) -> Self {
-        self.ppi = Some(ppi);
-        self
-    }
-
-    /// The screen resolution Print Size shows the document at.
-    #[must_use]
-    pub fn screen_ppi(mut self, screen_ppi: f64) -> Self {
-        self.screen_ppi = screen_ppi;
-        self
-    }
-
-    /// The highest device zoom Fit on Screen reaches.
-    #[must_use]
-    pub fn fit_ceiling(mut self, device: f64) -> Self {
-        self.fit_ceiling = device;
-        self
-    }
-
     /// Print Size's device zoom: the screen resolution over the document's.
     fn print_zoom(&self) -> Option<f64> {
         self.ppi.filter(|ppi| ppi.is_finite() && *ppi > 0.0).map(|ppi| self.screen_ppi / ppi).filter(|zoom| zoom.is_finite() && *zoom > 0.0)
@@ -291,12 +263,6 @@ impl HandTool {
     pub(super) fn lent(mut self) -> Self {
         self.lent = true;
         self
-    }
-
-    /// Ends a glide: the app's clamp of the view the tool set (Overscroll off) moved it, so the view hit a scroll
-    /// limit.
-    pub fn stop_glide(&mut self) {
-        self.flick.stop();
     }
 
     /// Whether a flick glides on.
@@ -580,69 +546,5 @@ impl CanvasTool for ZoomTool {
 
     fn command_form(&self) -> ToolPath {
         ToolPath::Command("the Zoom In and Zoom Out commands; the zoom rectangle has no numeric form")
-    }
-}
-
-/// The Rotate View tool: a drag turns the view about the canvas centre ([`ViewTurn`]); a double click or Escape (with
-/// no drag running) resets the angle to 0.
-#[derive(Clone, Debug, Default)]
-pub struct RotateViewTool {
-    drag: Option<(ViewTurn, CanvasView)>,
-}
-
-impl CanvasTool for RotateViewTool {
-    fn view_only(&self) -> bool {
-        true
-    }
-
-    fn press(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) -> ToolAction {
-        self.drag = cx.space().map(|space| (ViewTurn::begin(&space.view, pointer.pos), space.view));
-        ToolAction::Claimed
-    }
-
-    fn drag(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
-        let Some((turn, start)) = &self.drag else { return };
-        let mut view = *start;
-        view.rotation = turn.drag(pointer.pos, pointer.mods.shift, start.flip_x);
-        cx.set_view(view);
-    }
-
-    fn release(&mut self, pointer: &ToolPointer, cx: &mut ToolContext<'_>) {
-        let Some((turn, start)) = self.drag.take() else { return };
-        let mut view = start;
-        view.rotation = if pointer.clicks >= 2 { 0.0 } else { turn.drag(pointer.pos, pointer.mods.shift, start.flip_x) };
-        cx.set_view(view);
-    }
-
-    /// Escape puts the angle back to 0 (not during a drag: that cancels it).
-    fn key(&mut self, key: &ToolKey, cx: &mut ToolContext<'_>) -> bool {
-        let Some(space) = cx.space() else { return false };
-        if !matches!(key, ToolKey::Cancel) || self.drag.is_some() || space.view.rotation == 0.0 {
-            return false;
-        }
-        let mut view = space.view;
-        view.rotation = 0.0;
-        cx.set_view(view);
-        true
-    }
-
-    fn cancel(&mut self, _reason: CancelReason, cx: &mut ToolContext<'_>) {
-        if let Some((_, view)) = self.drag.take() {
-            cx.set_view(view);
-        }
-    }
-
-    fn paint(&self, _draw: &Draw<'_>, _cx: &ToolContext<'_>) {}
-
-    fn cursor(&self, _cx: &ToolContext<'_>) -> Cursor {
-        PaintedCursor::Hand.into()
-    }
-
-    fn autoscrolls(&self) -> bool {
-        false
-    }
-
-    fn command_form(&self) -> ToolPath {
-        ToolPath::Command("the Rotate View commands")
     }
 }

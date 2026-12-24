@@ -128,12 +128,6 @@ pub fn entry_rows<T>(ui: &mut Ui, entries: &[Entry<T>]) -> Option<usize> {
     ran
 }
 
-/// The value menu that hangs from `opener` and opens on a press of it: every row is a radio item, the checked entry
-/// carries the mark and holds the lead when the menu opens.
-pub(crate) fn pick_values_from<T: Value + 'static>(ui: &mut Ui, label: impl Into<Label>, opener: &Response, entries: &[Entry<T>]) -> MenuPick<T> {
-    Menu::new(label).values().opened_by(opener, Trigger::Press).pick(ui, entries)
-}
-
 /// A menu: a popup of [`MenuItem`]s and [`Divider`]s the arrow keys move through, one roving group. Press, context
 /// and submenu menus are this container with a different opener.
 ///

@@ -25,11 +25,6 @@ impl GroupValues {
         self
     }
 
-    /// The theme's colour for `field` under `path`.
-    pub fn color(&self, path: &str, field: &str) -> Option<Rgba> {
-        self.colors.iter().find(|(p, f, _)| p == path && f == field).map(|(_, _, c)| *c)
-    }
-
     /// Every `(path, field)` set, for the inspector's list of values no group reads.
     pub fn entries(&self) -> impl Iterator<Item = (&str, &str)> {
         self.colors.iter().map(|(p, f, _)| (p.as_str(), f.as_str()))

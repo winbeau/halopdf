@@ -34,7 +34,7 @@ mod value;
 
 pub use rule::NumberStepper;
 use rule::{Rule, Ruled, key_scale, round_to};
-pub use value::{NamedOr, NumberName, NumberOutput, NumberPick, NumberValue, RangeAlert};
+pub use value::{NumberOutput, NumberPick, NumberValue, RangeAlert};
 
 /// The step of an arrow press, the wheel and a scrub when the field sets none.
 const DEFAULT_STEP: f64 = 1.0;

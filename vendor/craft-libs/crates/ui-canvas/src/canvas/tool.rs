@@ -5,13 +5,13 @@
 //! them to document units with the canvas's view ([`ToolContext::space`]), so it holds no copy of the view.
 
 use super::{CanvasSpace, MARCH_SECONDS, MARCH_TICK, Snap, ToolPath, march_shift};
-use crate::contract::{Pattern, PatternKind, PatternProbe, Tooltip};
+use crate::contract::{Pattern, Tooltip};
 use crate::primitives::{ContentPainterCx, Draw};
 use crate::runtime::env::{Direction, Env, Label, MotionPolicy, PointSize, UnitWords, Units, WordSet, Words};
 use crate::runtime::motion::loop_phase;
 use crate::style::StyleCx;
-use craft_behavior::geometry::{SnapKinds, SnapLine};
-use craft_behavior::kurbo::{self, Point};
+use craft_behavior::geometry::SnapLine;
+use craft_behavior::kurbo::Point;
 use craft_behavior::{Axis, CancelReason, CanvasView, Cursor, CursorIcon, GestureId, PointerButton, PointerSample};
 use craft_i18n::{Digits, Format, Region};
 use craft_keymap::{Chord, Key, Mods};
@@ -108,12 +108,6 @@ pub enum ToolKey {
 }
 
 impl ToolKey {
-    /// An arrow key: a unit direction on screen and the modifiers held; what the host passes for an arrow, built by
-    /// a test of a tool.
-    pub fn nudge(direction: Vec2, mods: Mods) -> Self {
-        ToolKey::Nudge { direction, mods }
-    }
-
     /// Delete (`forward`) or Backspace.
     pub fn delete(forward: bool) -> Self {
         ToolKey::Delete { forward }
@@ -196,11 +190,6 @@ pub struct ToolAnchor {
 }
 
 impl ToolAnchor {
-    /// An anchor named `name` at `at`.
-    pub fn new(name: impl Into<String>, at: Point) -> Self {
-        ToolAnchor { name: name.into(), at, description: None }
-    }
-
     /// The anchor's description.
     #[must_use]
     pub fn description(mut self, description: impl Into<String>) -> Self {
@@ -326,11 +315,6 @@ impl<'a> ToolContext<'a> {
         self
     }
 
-    /// Whether the tool shows its precise cursor now: the canvas's [`CanvasSpace::precise`]; never without a space.
-    pub fn precise(&self) -> bool {
-        self.space.is_some_and(|space| space.precise())
-    }
-
     /// The press arena's slop.
     #[must_use]
     pub fn slop(mut self, slop: f32) -> Self {
@@ -416,48 +400,16 @@ impl<'a> ToolContext<'a> {
         Point::new(self.snap_along(Axis::Y, point.x), self.snap_along(Axis::X, point.y))
     }
 
-    /// [`snap`](Self::snap) to the targets of a kind in `kinds` only, with no lines: a click that selects at the point
-    /// leaves out the selection it replaces.
-    pub fn snap_of(&self, point: Point, kinds: SnapKinds) -> Point {
-        self.snap.map_or(point, |snap| snap.point(point, self.mods, super::GestureSnap::default().kinds(kinds)).0)
-    }
-
     /// The coordinate `position` across a guide that would run along `along`, snapped as [`snap`](Self::snap) does:
     /// an x coordinate is across `Axis::Y`.
     pub fn snap_along(&self, along: Axis, position: f64) -> f64 {
         self.snap.map_or(position, |snap| snap.apply(along, position, self.mods))
     }
 
-    /// The offset that moves `rect` (document units) onto a View > Snap To target with the modifiers held now; zero
-    /// when Control suspends snapping or the canvas has no snap.
-    pub fn snap_rect(&mut self, rect: kurbo::Rect) -> kurbo::Vec2 {
-        self.snap_rect_of(rect, SnapKinds::ALL)
-    }
-
-    /// [`snap_rect`](Self::snap_rect) to the targets of a kind in `kinds` only: moving a selection leaves out the
-    /// selection's own edges.
-    pub fn snap_rect_of(&mut self, rect: kurbo::Rect, kinds: SnapKinds) -> kurbo::Vec2 {
-        let Some(snap) = self.snap else { return kurbo::Vec2::ZERO };
-        let (offset, lines) = snap.rect_of(rect, self.mods, kinds);
-        self.requests.snapped.extend(lines);
-        offset
-    }
-
-    /// Adds the snap lines a canvas control the tool shows snapped this pass, handed to the host in the same pass.
-    pub fn add_snapped(&mut self, lines: impl IntoIterator<Item = SnapLine>) {
-        self.requests.snapped.extend(lines);
-    }
-
     /// Sets the view for a pan (as [`set_view`](Self::set_view)); the host reports it as [`ViewPan`](super::ViewPan).
     pub fn pan_view(&mut self, view: CanvasView, scroll_all: bool) {
         self.set_view(view);
         self.requests.pan = Some(scroll_all);
-    }
-
-    /// A canvas control the tool shows asks the app to scroll: the host reports `past_edge` for `pointer` through the
-    /// tool's drag rule.
-    pub fn autoscroll_at(&mut self, pointer: Pos2) {
-        self.requests.autoscroll_at = Some(pointer);
     }
 
     /// The scope's number format and unit words, to write the values of a readout in the document's units and the
@@ -519,32 +471,6 @@ impl<'a> ToolContext<'a> {
         self.style.as_ref()
     }
 
-    /// Whether `key` is down now, whatever the tool kept: a marquee that sizes from its centre while Space is held
-    /// reads `held(Key::Space)` on every drag. The host withholds Space from the app's shortcuts while a gesture
-    /// runs, so a momentary Hand does not take over mid-drag.
-    pub fn held(&self, key: Key) -> bool {
-        self.down.contains(&key)
-    }
-
-    /// Labelled values to show beside the pointer this pass (a marquee's W and H). The last request of a pass wins.
-    pub fn readout(&mut self, rows: Vec<(Label, String)>) {
-        self.requests.readout = Some(rows);
-    }
-
-    /// Labelled values to show beside the pointer this pass, never gated by Show Transformation Values (brush size
-    /// readouts). The last request of a pass wins. A hud asked for in the same pass as a readout replaces it.
-    pub fn hud(&mut self, rows: Vec<(Label, String)>) {
-        self.requests.hud = Some(rows);
-    }
-
-    /// A tip to show at the pointer where it rests (a link's address and the key that follows it), asked from
-    /// [`CanvasTool::hover`]. The host shows it through the framework tooltip, with its look and delay, while no
-    /// gesture runs, and drops it when the pointer leaves the canvas or a press starts. The last request of a pass
-    /// wins, and a hover that asks for none drops the tip.
-    pub fn tip(&mut self, tip: impl Into<Tooltip>) {
-        self.requests.tip = Some(tip.into());
-    }
-
     /// Asks for another pass (an animation, a held key that repeats).
     pub fn request_repaint(&mut self) {
         self.requests.repaint = true;
@@ -591,13 +517,6 @@ impl ToolClaims {
     #[must_use]
     pub const fn keys(mut self, keys: &'static [Chord]) -> Self {
         self.keys = keys;
-        self
-    }
-
-    /// The same claims with the canvas's plain keys.
-    #[must_use]
-    pub const fn keyboard(mut self) -> Self {
-        self.keyboard = true;
         self
     }
 
@@ -815,39 +734,5 @@ impl<T: CanvasTool + ?Sized> CanvasTool for &mut T {
 
     fn command_form(&self) -> ToolPath {
         (**self).command_form()
-    }
-}
-
-/// The suite's probe of the canvas tool `T`: `#[pattern(tool)]` registers through it, so only a `CanvasTool` takes
-/// the attribute.
-#[doc(hidden)]
-pub const fn tool_probe<T: CanvasTool + Pattern + 'static>(
-    crate_name: &'static str,
-    crate_target: &'static str,
-    module: &'static str,
-    purpose: &'static str,
-) -> PatternProbe {
-    PatternProbe::kinded::<T>(PatternKind::Tool, crate_name, crate_target, module, purpose)
-}
-
-/// The tool of a canvas that has none: it takes no press and paints nothing, and its keyboard path is freehand.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct NoTool;
-
-impl CanvasTool for NoTool {
-    fn press(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) -> ToolAction {
-        ToolAction::Ignored
-    }
-
-    fn drag(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) {}
-
-    fn release(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) {}
-
-    fn cancel(&mut self, _: CancelReason, _: &mut ToolContext<'_>) {}
-
-    fn paint(&self, _: &Draw<'_>, _: &ToolContext<'_>) {}
-
-    fn command_form(&self) -> ToolPath {
-        ToolPath::Freehand("the canvas has no tool, so there is nothing to do by keyboard")
     }
 }

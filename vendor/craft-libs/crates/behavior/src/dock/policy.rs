@@ -57,36 +57,6 @@ impl Permissions {
     /// uses `Permissions::PROTECTED.accepts_splits(true)`.
     pub const PROTECTED: Self = Self { movable: false, floatable: false, closable: false, accepts_tabs: false, accepts_splits: false, ..Self::ALL };
 
-    /// These permissions with [`Self::movable`] set to `movable`.
-    pub const fn movable(mut self, movable: bool) -> Self {
-        self.movable = movable;
-        self
-    }
-
-    /// These permissions with [`Self::floatable`] set to `floatable`.
-    pub const fn floatable(mut self, floatable: bool) -> Self {
-        self.floatable = floatable;
-        self
-    }
-
-    /// These permissions with [`Self::closable`] set to `closable`.
-    pub const fn closable(mut self, closable: bool) -> Self {
-        self.closable = closable;
-        self
-    }
-
-    /// These permissions with [`Self::accepts_tabs`] set to `accepts_tabs`.
-    pub const fn accepts_tabs(mut self, accepts_tabs: bool) -> Self {
-        self.accepts_tabs = accepts_tabs;
-        self
-    }
-
-    /// These permissions with [`Self::accepts_splits`] set to `accepts_splits`.
-    pub const fn accepts_splits(mut self, accepts_splits: bool) -> Self {
-        self.accepts_splits = accepts_splits;
-        self
-    }
-
     /// These permissions with [`Self::collapses`] set to `collapses`.
     pub const fn collapses(mut self, collapses: bool) -> Self {
         self.collapses = collapses;
@@ -96,12 +66,6 @@ impl Permissions {
     /// These permissions with [`Self::shares_column`] set to `shares_column`.
     pub const fn shares_column(mut self, shares_column: bool) -> Self {
         self.shares_column = shares_column;
-        self
-    }
-
-    /// These permissions with [`Self::docks_outside_columns`] set to `docks_outside_columns`.
-    pub const fn docks_outside_columns(mut self, docks_outside_columns: bool) -> Self {
-        self.docks_outside_columns = docks_outside_columns;
         self
     }
 

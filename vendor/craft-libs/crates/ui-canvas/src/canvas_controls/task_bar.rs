@@ -39,11 +39,6 @@ pub struct TaskBarPlace {
 }
 
 impl TaskBarPlace {
-    /// A place that is pinned or follows the anchor, with the top left corner `at` once moved.
-    pub const fn new(pinned: bool, at: Option<[f32; 2]>) -> Self {
-        Self { pinned, at }
-    }
-
     /// The bar's top left in `area` while it has a place; `None` while it follows its anchor. A non-finite `at`
     /// counts as unset.
     fn placed_in(&self, area: Rect) -> Option<Pos2> {
@@ -155,15 +150,6 @@ pub struct TaskBarCx<'a> {
     menu: &'a mut MoreMenu,
 }
 
-impl TaskBarCx<'_> {
-    /// Places the More menu button here, before the members that follow it (the Crop bar puts Cancel and Done after
-    /// it); without the call the button comes after the body. A selection or fixed bar has no More menu: the call places
-    /// nothing.
-    pub fn more_menu(&mut self, ui: &mut Ui) {
-        self.menu.place(ui);
-    }
-}
-
 /// A row of the More menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum MenuPick {
@@ -207,19 +193,6 @@ impl MoreMenu {
 }
 
 impl<'a> TaskBar<'a> {
-    /// A bar named `label` hung below the screen bounds of `anchor` (document points) until `place` moves it.
-    pub fn new(label: impl Into<Label>, anchor: &'a [Point], place: Bind<'a, TaskBarPlace>) -> Self {
-        TaskBar {
-            label: label.into(),
-            hang: Hang::Points(anchor),
-            place,
-            kind: TaskBarKind::Task,
-            side: None,
-            dismiss: TaskBarDismiss::Close,
-            compact: false,
-        }
-    }
-
     /// A fixed bar named `label` hung below the screen bounds of `anchor`, above them when there is no room below.
     pub fn fixed(label: impl Into<Label>, anchor: &'a [Point]) -> Self {
         TaskBar::anchored(label, Hang::Points(anchor), TaskBarKind::Fixed)

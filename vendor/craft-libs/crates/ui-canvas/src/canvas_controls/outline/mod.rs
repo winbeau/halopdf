@@ -295,11 +295,6 @@ impl<'a> SelectionOutline<'a> {
     pub fn faint(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
         SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Faint, color: None }.label(label)
     }
-
-    /// A dashed outline of `paths` (document units), named `label`.
-    pub fn dashed(label: impl Into<Label>, paths: &'a [BezPath]) -> Self {
-        SelectionOutline { common: Common::new(), paths, look: SelectionOutlineLook::Dashed, color: None }.label(label)
-    }
 }
 
 impl Component for SelectionOutline<'_> {

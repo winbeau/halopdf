@@ -161,16 +161,6 @@ impl Profiles {
         &self.active
     }
 
-    /// The user's sets.
-    pub fn sets(&self) -> &BTreeMap<String, Overrides> {
-        &self.sets
-    }
-
-    /// What loading dropped.
-    pub fn problems(&self) -> &[SetProblem] {
-        &self.notes
-    }
-
     /// Built-in names first, then the user's sets.
     pub fn names(&self, builtins: &Builtins) -> Vec<String> {
         builtins.iter().map(|(n, _)| n.to_string()).chain(self.sets.keys().cloned()).collect()

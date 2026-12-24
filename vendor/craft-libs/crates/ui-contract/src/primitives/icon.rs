@@ -152,11 +152,6 @@ pub enum IconMark {
 }
 
 impl IconMark {
-    /// A bar of `color` with the default thickness.
-    pub const fn bar(color: DataColor) -> Self {
-        IconMark::Bar { color, weight: None }
-    }
-
     /// A bar of `color` `weight` points thick.
     pub const fn weighted_bar(color: DataColor, weight: f32) -> Self {
         IconMark::Bar { color, weight: Some(weight) }
@@ -196,12 +191,6 @@ impl<'a> IconSpec<'a> {
     pub fn initial(name: &str) -> Self {
         let letter = name.trim_start().chars().next().map_or(' ', |first| first.to_uppercase().next().unwrap_or(first));
         IconSpec { source: IconSource::Initial(letter), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
-    }
-
-    /// A filled circle in the panel ink, or in the colour [`color`](Self::color) or [`data_color`](Self::data_color)
-    /// sets (a status dot, a person's dot).
-    pub fn disc() -> Self {
-        IconSpec { source: IconSource::Disc, ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
     /// Sets the ink.

@@ -3,44 +3,13 @@
 
 use std::collections::BTreeMap;
 
-use super::{EDGE, ErrorKind, FormatError, FormatErrors, LENGTH, OFFSET};
+use super::{ErrorKind, FormatError};
 use crate::ramp::Mode;
 use crate::resolve;
-use crate::theme::{Appearance, Contrast, EdgeSeed, ModePins, PinLayer, Pins, ShapeSeed, Size, TextSize, ThemeDef, Variants};
+use crate::theme::{Appearance, Contrast, ModePins, PinLayer, Size, TextSize, ThemeDef};
 use crate::tokens::ColorToken;
 
 impl ThemeDef {
-    /// Every value that [`parse`](super::parse) would reject in the file
-    /// [`write`](super::write) makes of this theme, with its path there: pins for a mode the
-    /// theme's `variants` leaves out, a translucent surface, a negative or non-finite length, a
-    /// bevel width that is not above 0.
-    pub fn validate(&self) -> Result<(), FormatErrors> {
-        let mut c = Check { errors: Vec::new(), path: Vec::new() };
-        if let Some(shape) = &self.shape {
-            c.at("shape", |c| c.shape(shape));
-        }
-        c.mode_pins(&self.pins, self.variants);
-        for (key, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
-            if self.variants.mode_for(mode) != mode && !self.mode_seeds.get(mode).is_empty() {
-                c.at(key, |c| c.at("seeds", |c| c.fail(ErrorKind::NoSuchMode)));
-            }
-        }
-        c.at("high_contrast", |c| c.mode_pins(&self.high_contrast, self.variants));
-        c.at("apps", |c| {
-            for (id, app) in &self.apps {
-                c.at(id.as_str(), |c| {
-                    c.mode_pins(&app.pins, self.variants);
-                    c.at("high_contrast", |c| c.mode_pins(&app.high_contrast, self.variants));
-                    if let Some(shape) = &app.shape {
-                        c.at("shape", |c| c.shape(shape));
-                    }
-                });
-            }
-        });
-        c.references(self);
-        if c.errors.is_empty() { Ok(()) } else { Err(FormatErrors(c.errors)) }
-    }
-
     /// The reference cycles of this theme, each at the path of a reference on the cycle. Layers
     /// that can apply together are followed together: the theme's pins, its high-contrast pins,
     /// and each app's over them.
@@ -57,80 +26,6 @@ struct Check {
 }
 
 impl Check {
-    fn fail(&mut self, kind: ErrorKind) {
-        self.errors.push(FormatError { path: self.path.clone(), kind });
-    }
-
-    fn at(&mut self, key: &str, f: impl FnOnce(&mut Self)) {
-        self.path.push(key.to_owned());
-        f(self);
-        self.path.pop();
-    }
-
-    fn shape(&mut self, shape: &ShapeSeed) {
-        if let Some(r) = shape.radius {
-            self.at("radius", |c| {
-                for (key, v) in
-                    [("control", r.control), ("surface", r.surface), ("window", r.window), ("panel", r.panel), ("button", r.button), ("pill", r.pill)]
-                {
-                    c.at(key, |c| c.length(v));
-                }
-            });
-        }
-        if let Some(o) = shape.radius_offset {
-            self.at("radius_offset", |c| {
-                for (key, v) in [("control", o.control), ("surface", o.surface), ("window", o.window)] {
-                    c.at(key, |c| {
-                        if !v.is_finite() {
-                            c.fail(ErrorKind::BadValue { expected: OFFSET });
-                        }
-                    });
-                }
-            });
-        }
-        if let Some(r) = shape.button_radius {
-            self.at("button_radius", |c| c.length(r));
-        }
-        if let Some(e) = shape.edge {
-            self.at("edge", |c| c.edge(e));
-        }
-    }
-
-    fn length(&mut self, v: f32) {
-        if !(v.is_finite() && v >= 0.0) {
-            self.fail(ErrorKind::BadValue { expected: LENGTH });
-        }
-    }
-
-    fn edge(&mut self, e: EdgeSeed) {
-        if let EdgeSeed::Bevel { width } = e
-            && !(width.is_finite() && width > 0.0)
-        {
-            self.fail(ErrorKind::BadValue { expected: EDGE });
-        }
-    }
-
-    fn mode_pins(&mut self, pins: &ModePins, variants: Variants) {
-        for (key, mode) in [("light", Mode::Light), ("dark", Mode::Dark)] {
-            let map = pins.get(mode);
-            self.at(key, |c| {
-                if variants.mode_for(mode) != mode && !map.is_empty() {
-                    c.fail(ErrorKind::NoSuchMode);
-                } else {
-                    c.pins(map);
-                }
-            });
-        }
-    }
-
-    fn pins(&mut self, pins: &Pins) {
-        for (&token, colour) in &pins.colors {
-            if token.is_opaque_surface() && colour.a() < 255 {
-                self.at(token.path(), |c| c.fail(ErrorKind::NotOpaque));
-            }
-        }
-    }
-
     /// Reports a reference cycle once, at the first reference on it in file order.
     fn references(&mut self, t: &ThemeDef) {
         let before = self.errors.len();

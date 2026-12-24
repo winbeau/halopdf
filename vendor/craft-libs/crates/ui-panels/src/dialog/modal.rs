@@ -3,7 +3,7 @@
 
 use super::frame::{self, DialogOutput, FOOTER, FooterCx, FooterFn, FooterHooks, HEADER, SIDE_BUTTONS};
 use crate::contract::Remember as _;
-use crate::contract::overlay::{FloatPlace, OverlayFit, Place};
+use crate::contract::overlay::OverlayFit;
 use crate::contract::{
     Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, FooterPlace, FooterRegion, HeaderRegion, Mount, Overlay, Pad,
     Props as _, Role, SaveKey, Show as _, ShowContainer as _,
@@ -22,7 +22,7 @@ use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{CancelRule, Metrics, Sense};
 use craft_host::target::WindowState;
 use craft_theme::variant::Tone;
-use egui::{Align2, Context, Id, Pos2, Rangef, Rect, Response, Ui, ViewportId};
+use egui::{Context, Id, Rangef, Rect, Response, Ui, ViewportId};
 
 /// The style of a dialog: the surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
@@ -226,13 +226,6 @@ impl<'a> Dialog<'a> {
             let focus = overlay.focus.escape_keeps_typing(on);
             overlay.focus(focus)
         })
-    }
-
-    /// Where the dialog first opens, as a screen position of its `corner`; the middle of the window without it. A saved
-    /// placement comes first.
-    #[must_use]
-    pub fn first_place(self, at: Pos2, corner: Align2) -> Self {
-        self.overlay(|overlay| overlay.place(Place::Float(FloatPlace::corner_at(at, corner))))
     }
 
     /// Saves the placement and size under `key`, so a reopened dialog sits where the user left it.

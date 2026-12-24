@@ -375,11 +375,6 @@ impl<P> Action<P> {
         Self::Open { panel, anchor }
     }
 
-    /// Builds [`Action::OpenAt`].
-    pub fn open_at(panel: P, anchor: P, placement: DockPlacement<P>) -> Self {
-        Self::OpenAt { panel, anchor, placement }
-    }
-
     /// Builds [`Action::MoveFloating`] with no edge: the area takes the edge nearer `rect`.
     pub fn move_floating(panel: P, rect: Rect) -> Self {
         Self::MoveFloating { panel, rect, edge: None }

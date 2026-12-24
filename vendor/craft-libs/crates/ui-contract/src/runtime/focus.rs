@@ -23,9 +23,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub use crate::runtime::keys::Intents;
 pub use craft_behavior::{Letters, Roving};
-pub use policy::{ActivateKeys, EditSet, EndKey, EnterRule, FocusPolicy, FocusRequest, FocusTarget, Initial, KeepKeys, KeyUse, NudgeMods, TabReach};
+pub use policy::{ActivateKeys, EditSet, EndKey, FocusPolicy, FocusRequest, FocusTarget, Initial, KeepKeys, KeyUse, NudgeMods, TabReach};
 
 /// The shape the focus ring takes around a part.
 #[derive(Clone, Debug, PartialEq)]
@@ -226,20 +225,6 @@ pub(crate) fn register_stop(ctx: &Context, stop: Stop) {
         acts
     });
     apply(ctx, acts);
-}
-
-/// Registers the app's own egui widget `id`, drawn in the running pass, as its window's document canvas: a focus stop
-/// with `keys`, marked as the canvas (`KeyUse::chrome_key`). The window then shows a document, so with
-/// `RootEnv::tab_toggles_chrome` a bare Tab with nothing focused toggles its panels, as with a framework canvas. Focus
-/// reaches the canvas by Tab, F6 or `request`; while it has focus, its keys route as `keys` says (the arrows as
-/// nudges, Escape as its `Intent::Cancel`). `keys` is `KeyUse::CANVAS`, or a variant such as
-/// `KeyUse::CANVAS.with_keep(KeepKeys::Tab).with_edits(..)` while the canvas edits text in place and Tab and the
-/// clipboard are its own. With nothing focused the canvas is the key target: a bare Tab it keeps, and the clipboard
-/// events and edit chords of its edit set, stay in egui's input for the app, and nothing toggles or fires with them;
-/// Page Up and Down, Home and End arrive as its `Intent::Move`, as while it has the focus. With the canvas focused, Tab it keeps stays in egui too, and its edit set arrives as `Intent::Edit`
-/// (`keys::intents_of`), as for any focused stop. Call it each pass the canvas shows.
-pub fn host_canvas(ctx: &Context, id: Id, keys: KeyUse) {
-    register_stop(ctx, Stop::new(id, keys.with_chrome_key(true)).host());
 }
 
 /// Registers the app's own egui widget `id`, drawn in the running pass, as a focus stop: Tab reaches it at its place among
@@ -720,12 +705,6 @@ pub(crate) fn take_request(ctx: &Context, id: Id, request: FocusRequest) {
     apply(ctx, acts);
 }
 
-/// Whether focus is on the component `id` or on one of its parts (a canvas's editor part), from the focus record of
-/// the stop focus is on. An app asks it of a component it shows, such as whether its document canvas has focus.
-pub fn has(ctx: &Context, id: Id) -> bool {
-    focused_rec(ctx).is_some_and(|rec| rec.stop.id == id)
-}
-
 /// Applies `target` now, for an AccessKit `Focus` action, which moves focus in the pass that carries it.
 pub(crate) fn request_now(ctx: &Context, target: FocusTarget) {
     let acts = with(ctx, |state| state.apply_target(target));
@@ -758,12 +737,6 @@ pub(crate) fn focused_stop(ctx: &Context) -> Option<StopKey> {
         let registered = || state.stops.iter().chain(&state.last_stops).find(|rec| rec.stop.root == root).map(|rec| rec.stop.key());
         Some(recorded.or_else(registered).unwrap_or((root, None)))
     })
-}
-
-/// The egui widgets that hold focus for last pass's press-only stops, which only a press reaches, in stop order.
-#[cfg(feature = "testing")]
-pub(crate) fn press_only_roots(ctx: &Context) -> Vec<Id> {
-    with(ctx, |state| state.last_stops.iter().filter(|rec| rec.stop.press_only).map(|rec| rec.stop.root).collect())
 }
 
 /// The stop this pass's press takes focus for. The end hook moves focus there, after a layer the press opens has
@@ -946,12 +919,6 @@ pub(crate) fn take_reveal_of(ctx: &Context, id: Id) -> Option<Option<PartRef>> {
 /// components `of` takes: each member of a roving group, whatever the platform's Tab setting.
 pub(crate) fn tab_order(ctx: &Context, of: impl Fn(Id) -> bool) -> Vec<StopKey> {
     with(ctx, |state| state.tab_order(|rec| of(rec.stop.id)))
-}
-
-/// The component the last `request` or Tab move asked the enclosing scroll owner to reveal.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "the component pipeline (F3) registers and reads it"))]
-pub(crate) fn take_reveal(ctx: &Context) -> Option<StopKey> {
-    with(ctx, |state| state.revealed.take())
 }
 
 /// The begin hook: applies a pending request and this pass's Tab and F6 moves, then classifies the press.

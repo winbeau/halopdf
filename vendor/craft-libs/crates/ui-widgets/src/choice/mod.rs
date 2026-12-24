@@ -4,21 +4,19 @@ pub mod check;
 pub mod radio;
 pub(crate) mod rating;
 pub(crate) mod segmented;
-pub(crate) mod switch;
 mod words;
 
 pub(crate) mod swatch;
 pub(crate) mod swatch_table;
 
-pub use check::{Checkbox, CheckboxStyle};
-pub use radio::{GroupStyle, Radio, RadioGroup, RadioKind, RadioStyle};
-pub use rating::{Rating, RatingStyle};
-pub use segmented::{Segmented, SegmentedStyle};
-pub use switch::{Switch, SwitchStyle};
+pub use check::Checkbox;
+pub use radio::{Radio, RadioGroup};
+pub use rating::Rating;
+pub use segmented::Segmented;
 pub use words::ChoiceWords;
 
-pub use swatch::{Swatch, SwatchFace, SwatchFill, SwatchImage, SwatchMetrics, SwatchOutput, SwatchShape, SwatchStyle};
-pub use swatch_table::{SwatchArrangement, SwatchRows, SwatchTable, SwatchTableOutput, SwatchTableStyle};
+pub use swatch::{Swatch, SwatchMetrics, SwatchShape};
+pub use swatch_table::{SwatchArrangement, SwatchTable};
 
 /// The well of a check box, radio button or switch track with `radius` corners: the sunken surface, so a bevelled theme
 /// draws its bevel, filled with the off fill or the on accent. A flat theme draws the outline as its edge, in the failure

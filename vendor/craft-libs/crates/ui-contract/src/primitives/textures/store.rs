@@ -33,11 +33,6 @@ impl Revision {
         Revision(value)
     }
 
-    /// The number.
-    pub const fn get(self) -> u64 {
-        self.0
-    }
-
     /// The revision of anything hashable: `Revision::of(&(fingerprint, doc_width))`. Stable within one run of the
     /// app (std's `DefaultHasher` with its fixed keys), not across builds, so it is never stored.
     pub fn of(value: &impl Hash) -> Revision {
@@ -70,14 +65,6 @@ impl TextureBudget {
     /// Holds `max_bytes` and `max_entries`; a loader uploads 16 pictures and 16 MiB per frame.
     pub const fn new(max_bytes: usize, max_entries: usize) -> Self {
         Self { max_bytes, max_entries, uploads_per_pass: UPLOADS_PER_PASS, upload_bytes_per_pass: UPLOAD_BYTES_PER_PASS }
-    }
-
-    /// Other upload limits per frame.
-    #[must_use]
-    pub const fn uploads(mut self, count: usize, bytes: usize) -> Self {
-        self.uploads_per_pass = count;
-        self.upload_bytes_per_pass = bytes;
-        self
     }
 }
 
@@ -138,13 +125,6 @@ impl TextureStoreOptions {
     #[must_use]
     pub const fn filter(mut self, filter: TextureOptions) -> Self {
         self.filter = filter;
-        self
-    }
-
-    /// Other limits.
-    #[must_use]
-    pub const fn budget(mut self, budget: TextureBudget) -> Self {
-        self.budget = budget;
         self
     }
 }
@@ -693,11 +673,6 @@ impl<K: TextureKey> TextureStore<K> {
                 evicted: inner.evicted,
             }
         })
-    }
-
-    /// The options the store was made with.
-    pub fn options(&self) -> TextureStoreOptions {
-        self.options
     }
 }
 

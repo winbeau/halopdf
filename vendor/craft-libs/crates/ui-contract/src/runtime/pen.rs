@@ -5,9 +5,6 @@ use craft_behavior::PointerSample;
 use egui::Context;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// The most readings kept between two passes: a stalled app drops the oldest rather than grow without bound.
-const MOST_QUEUED: usize = 4096;
-
 /// What the tablet hooks have written and the pass has not yet read.
 #[derive(Default)]
 struct Readings {
@@ -32,24 +29,6 @@ impl PenSource {
     /// The readings; a hook that panicked while it held them leaves values that are still readings.
     fn lock(&self) -> MutexGuard<'_, Readings> {
         self.readings.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// Queues one tablet reading in order; `None` says the pen left the tablet.
-    pub fn set(&self, sample: Option<PointerSample>) {
-        let mut readings = self.lock();
-        let sample = sample.map(PointerSample::sanitized);
-        if let Some(sample) = sample {
-            if readings.queued.len() >= MOST_QUEUED {
-                readings.queued.remove(0);
-            }
-            readings.queued.push(sample);
-        }
-        readings.current = sample;
-    }
-
-    /// Sets whether the barrel button is down.
-    pub fn set_barrel(&self, down: bool) {
-        self.lock().barrel = down;
     }
 
     /// Takes the readings queued since the last drain, in order, with the last reading of the drain before. A pen

@@ -35,11 +35,6 @@ pub struct SizeTween {
 }
 
 impl SizeTween {
-    /// A tween from `from` to `to` that begins at `start` and runs for `duration`.
-    pub const fn new(from: Vec2, to: Vec2, start: f64, duration: f64) -> Self {
-        SizeTween { from, to, start, duration }
-    }
-
     /// The size at clock reading `now`, eased in and out.
     pub fn at(&self, now: f64) -> Vec2 {
         if self.duration <= 0.0 {
@@ -47,10 +42,5 @@ impl SizeTween {
         }
         let t = ((now - self.start) / self.duration).clamp(0.0, 1.0) as f32;
         self.from + (self.to - self.from) * (t * t * (3.0 - 2.0 * t))
-    }
-
-    /// Whether the tween has reached its end at `now`.
-    pub fn is_done(&self, now: f64) -> bool {
-        now >= self.start + self.duration
     }
 }

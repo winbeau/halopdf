@@ -52,34 +52,10 @@ impl AppSpec {
         }
     }
 
-    /// Loads the stories' command sets too, for an app that shows stories (the gallery).
-    pub fn stories(mut self) -> Self {
-        self.stories = true;
-        self
-    }
-
-    /// Sets the placement store, shared by every window of the app.
-    pub fn placement(mut self, store: Arc<Mutex<Store>>) -> Self {
-        self.placement = store;
-        self
-    }
-
-    /// Sets the OS services the window host reads.
-    pub fn window_system(mut self, window_system: Arc<dyn WindowSystem>) -> Self {
-        self.window_system = window_system;
-        self
-    }
-
     /// Sets the decision on who draws the root window's frame. The native options decorate the window by it and
     /// the runtime reads the window's chrome from it.
     pub fn frame(mut self, decision: Decision) -> Self {
         self.frame = Some(decision);
-        self
-    }
-
-    /// Sets the shell info.
-    pub fn shell_info(mut self, shell_info: ShellInfo) -> Self {
-        self.shell_info = shell_info;
         self
     }
 }
@@ -143,33 +119,6 @@ impl<A: ShellApp> eframe::App for Driver<A> {
     }
 }
 
-/// The native options for the root window: its saved placement, else the defaults.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn native_options(spec: &AppSpec) -> eframe::NativeOptions {
-    use craft_behavior::placement::place;
-    use craft_window::policy::apply;
-    use craft_window::restore::MAIN;
-    use egui::{Pos2, ViewportBuilder};
-    let saved = spec.placement.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(MAIN);
-    // The monitors are not known before the window exists, so the saved geometry is kept as it is.
-    let placed = place(saved.as_ref(), &[], None, &spec.defaults);
-    let scale = placed.scale.max(f32::EPSILON);
-    let mut viewport = ViewportBuilder::default()
-        .with_title(spec.title.clone())
-        .with_app_id(spec.app_id.clone())
-        .with_inner_size(placed.normal.size)
-        .with_min_inner_size(spec.defaults.min)
-        .with_maximized(placed.maximized)
-        .with_fullscreen(placed.fullscreen);
-    if let Some([x, y]) = placed.position_px {
-        viewport = viewport.with_position(Pos2::new(x as f32 / scale, y as f32 / scale));
-    }
-    if let Some(decision) = &spec.frame {
-        viewport = apply(viewport, &decision.frame);
-    }
-    eframe::NativeOptions { viewport, ..eframe::NativeOptions::default() }
-}
-
 /// Installs the runtime on eframe's context, then builds the app with `make`. An install error (two style
 /// replacements for one style key) ends the start with it.
 fn create<A: ShellApp + 'static>(
@@ -191,15 +140,6 @@ fn create<A: ShellApp + 'static>(
         embed::install(&cc.egui_ctx, install, &fonts).map_err(|error| format!("the runtime could not be installed: {error}"))?;
         Ok(Box::new(Driver { app: make(&cc.egui_ctx) }))
     }
-}
-
-/// Opens the root window and runs `make`'s app until it closes. The runtime is installed on eframe's context
-/// before `make` runs; an install error ends the run with it.
-#[cfg(not(target_arch = "wasm32"))]
-pub fn run<A: ShellApp + 'static>(spec: AppSpec, make: impl FnOnce(&Context) -> A + 'static) -> eframe::Result {
-    let options = native_options(&spec);
-    let title = spec.app_id.clone();
-    eframe::run_native(&title, options, Box::new(create(spec, make)))
 }
 
 /// Runs `make`'s app on `canvas`. The runtime is installed on eframe's context before `make` runs. The returned

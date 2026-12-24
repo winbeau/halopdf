@@ -49,11 +49,6 @@ impl FloatPlace {
         FloatPlace { pos: Some(pos), corner: Align2::LEFT_TOP }
     }
 
-    /// With its `corner` at `pos`.
-    pub const fn corner_at(pos: Pos2, corner: Align2) -> Self {
-        FloatPlace { pos: Some(pos), corner }
-    }
-
     /// The top left of a layer `size` large whose `corner` sits at `pos`; `None` for a centred layer.
     pub(crate) fn top_left(&self, size: Vec2) -> Option<Pos2> {
         self.pos.map(|pos| pos - self.corner.pos_in_rect(&Rect::from_min_size(Pos2::ZERO, size)).to_vec2())
@@ -219,12 +214,5 @@ impl SizeLimits {
     /// `size` within these limits; the minimum wins over a smaller maximum.
     pub fn clamp(self, size: Vec2) -> Vec2 {
         size.min(self.max.unwrap_or(Vec2::INFINITY)).max(self.min)
-    }
-
-    /// Whether every value is finite and non-negative, the maximum is no less than the minimum and no value is
-    /// above [`Self::BOUND`].
-    pub fn valid(self) -> bool {
-        let within = |size: Vec2| size.is_finite() && size.x >= 0.0 && size.y >= 0.0 && size.x <= Self::BOUND && size.y <= Self::BOUND;
-        within(self.min) && self.max.is_none_or(|max| within(max) && max.x >= self.min.x && max.y >= self.min.y)
     }
 }

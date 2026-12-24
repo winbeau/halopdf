@@ -179,31 +179,6 @@ pub struct BlendKeyEntry<K> {
     pub shortcut: Option<BlendShortcut>,
 }
 
-impl<K> BlendKeyEntry<K> {
-    /// The mode `key` at letter position `shortcut`.
-    pub fn new(key: K, shortcut: BlendShortcut) -> Self {
-        Self { key, shortcut: Some(shortcut) }
-    }
-
-    /// A mode without a letter (Darker Color, Lighter Color, Subtract, Divide): Shift+= and Shift+- reach
-    /// it, no letter does.
-    pub fn unlettered(key: K) -> Self {
-        Self { key, shortcut: None }
-    }
-
-    /// Behind (Shift+Alt+Q), for a painting tool that offers it. Without such an entry Shift+Alt+Q is consumed
-    /// and does nothing.
-    pub fn behind(key: K) -> Self {
-        Self::new(key, BlendShortcut::Behind)
-    }
-
-    /// Clear (Shift+Alt+R), for a painting tool that offers it (PhotoCraft's Brush, Pencil and Paint
-    /// Bucket list it after Dissolve). Without such an entry Shift+Alt+R is consumed and does nothing.
-    pub fn clear(key: K) -> Self {
-        Self::new(key, BlendShortcut::Clear)
-    }
-}
-
 /// What a blend mode key picked: the entry's key, and how.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -215,13 +190,6 @@ pub enum BlendKeyPick<K> {
 }
 
 impl<K> BlendKeyPick<K> {
-    /// The picked entry's key.
-    pub fn key(&self) -> &K {
-        match self {
-            BlendKeyPick::Stepped(key) | BlendKeyPick::Lettered(key) => key,
-        }
-    }
-
     /// The picked entry's key, taken.
     pub fn into_key(self) -> K {
         match self {

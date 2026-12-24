@@ -53,11 +53,6 @@ pub struct PageSpec<'a> {
 }
 
 impl<'a> PageSpec<'a> {
-    /// A plain page of one untitled group.
-    pub fn new(id: &'a str, title: &'a str, rows: Vec<RowSpec<'a>>) -> Self {
-        Self { groups: vec![GroupSpec::new(None, rows)], custom: false, ..Self::custom(id, title) }
-    }
-
     /// A page the host draws ([`PreferencesModel::custom_page`]). Its [`group`](PageSpec::group)s follow the host's
     /// part, drawn and searched as a plain page's groups are.
     pub fn custom(id: &'a str, title: &'a str) -> Self {
@@ -83,24 +78,10 @@ impl<'a> PageSpec<'a> {
         self
     }
 
-    /// Adds `group` under a custom page's own part, where the search sees its rows.
-    #[must_use]
-    pub fn group(mut self, group: GroupSpec<'a>) -> Self {
-        self.groups.push(group);
-        self
-    }
-
     /// Sets the note shown under the last group.
     #[must_use]
     pub fn footnote(mut self, footnote: &'a str) -> Self {
         self.footnote = Some(footnote);
-        self
-    }
-
-    /// Sets extra search text for the page.
-    #[must_use]
-    pub fn keywords(mut self, keywords: &'a str) -> Self {
-        self.keywords = keywords;
         self
     }
 
@@ -189,20 +170,6 @@ impl<'a> RowSpec<'a> {
         self.enabled = enabled;
         self
     }
-
-    /// Chooses how a [`RowKind::Choice`] row draws its options: `true` as segments, `false` as a drop-down.
-    #[must_use]
-    pub fn pills(mut self, pills: bool) -> Self {
-        self.pills = Some(pills);
-        self
-    }
-
-    /// Sets the step of a [`RowKind::Float`] row.
-    #[must_use]
-    pub fn step(mut self, step: f64) -> Self {
-        self.step = Some(step);
-        self
-    }
 }
 
 /// What a row edits, with its value.
@@ -266,21 +233,6 @@ impl<'a> RowKind<'a> {
     /// An integer field limited to `range`.
     pub fn int(value: i64, range: RangeInclusive<i64>) -> Self {
         RowKind::Int { value, range, unit: None }
-    }
-
-    /// A number field limited to `range`, showing `decimals` decimal places.
-    pub fn float(value: f64, range: RangeInclusive<f64>, decimals: u8) -> Self {
-        RowKind::Float { value, range, decimals, unit: None }
-    }
-
-    /// What an integer or number field counts, shown after it, or what the ids of a choice count (the choice labels its
-    /// options with them); other kinds ignore it.
-    #[must_use]
-    pub fn counting(mut self, kind: UnitKind) -> Self {
-        if let RowKind::Int { unit, .. } | RowKind::Float { unit, .. } | RowKind::Choice { unit, .. } = &mut self {
-            *unit = Some(kind);
-        }
-        self
     }
 }
 

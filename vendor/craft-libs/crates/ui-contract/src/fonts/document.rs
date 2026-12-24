@@ -323,13 +323,6 @@ fn mark_drawn(ctx: &Context, name: &str) {
     memory::with::<Registry, _>(ctx, |registry| registry.mark_drawn(name));
 }
 
-/// Sets the budget of `ctx`'s document faces to `bytes` in place of [`MAX_DOCUMENT_FACE_BYTES`], so a trial reaches
-/// it with a few faces.
-#[cfg(feature = "testing")]
-pub fn set_budget(ctx: &Context, bytes: usize) {
-    memory::with::<Registry, _>(ctx, |registry| registry.budget = bytes);
-}
-
 /// Hooks the begin-pass step on the context's fonts plugin.
 fn begin(ctx: &Context) {
     let hook = memory::with::<Registry, _>(ctx, |registry| !std::mem::replace(&mut registry.hooked, true));
@@ -378,36 +371,6 @@ impl DocumentFaces {
                     });
                 });
                 FaceState::Loading
-            }
-        }
-    }
-
-    /// The face registered under `key` as a family of its own whose characters the face lacks come from the interface
-    /// fonts (the proportional family's chain, CJK included). `load` gives bytes the app holds: it runs at once, the
-    /// first time the key is drawn while the face is kept, and the face is ready in the same pass. A `load` that returns
-    /// `None`, or bytes egui cannot read, marks the key unavailable. Its keys are apart from `face`'s: the same key may
-    /// name a face drawn alone too.
-    pub(crate) fn over_interface(ctx: &Context, key: &str, load: impl FnOnce() -> Option<FaceBytes>) -> FaceState {
-        let name = Kind::OverInterface.family_name(key);
-        match Self::known(ctx, &name) {
-            Known::Failed => FaceState::Unavailable,
-            Known::Ready => Self::ready(ctx, &name),
-            Known::Loading | Known::New => {
-                let Some(face) = load().filter(FaceBytes::parses) else {
-                    memory::with::<Registry, _>(ctx, |registry| registry.failed.insert(name));
-                    return FaceState::Unavailable;
-                };
-                let (data, chain) = (face.data(), face.chain_families());
-                memory::with::<Registry, _>(ctx, |registry| {
-                    let used = registry.frame;
-                    registry.faces.insert(name.clone(), Registered { face, used });
-                });
-                if egui_fonts::serve_face(ctx, &FontRef::named(&name), data, true, chain) {
-                    FaceState::Ready(FontRef::named(&name))
-                } else {
-                    frame::request_repaint(ctx);
-                    FaceState::Loading
-                }
             }
         }
     }

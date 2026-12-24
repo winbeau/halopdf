@@ -73,12 +73,6 @@ impl Rgba {
         Some(Rgba(out))
     }
 
-    /// Lowercase `#rrggbb`, or `#rrggbbaa` when not opaque.
-    pub fn to_hex(self) -> String {
-        let [r, g, b, a] = self.0;
-        if a == 255 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("#{r:02x}{g:02x}{b:02x}{a:02x}") }
-    }
-
     /// The alpha channel, 0..=255.
     pub const fn a(self) -> u8 {
         self.0[3]
@@ -292,8 +286,6 @@ fn encode_clamped(lin: f64) -> f32 {
 impl Srgba {
     /// Opaque black.
     pub const BLACK: Srgba = Srgba::rgb(0.0, 0.0, 0.0);
-    /// Opaque white.
-    pub const WHITE: Srgba = Srgba::rgb(1.0, 1.0, 1.0);
 
     /// An opaque colour from encoded channels.
     pub const fn rgb(r: f32, g: f32, b: f32) -> Srgba {
@@ -460,27 +452,5 @@ impl Srgba {
     /// An opaque colour from encoded channels.
     pub fn from_rgb_array([r, g, b]: [f32; 3]) -> Srgba {
         Srgba::rgb(r, g, b)
-    }
-
-    /// The encoded channels with alpha.
-    pub fn to_array(self) -> [f32; 4] {
-        [self.r, self.g, self.b, self.a]
-    }
-
-    /// A colour from encoded channels with alpha.
-    pub fn from_array([r, g, b, a]: [f32; 4]) -> Srgba {
-        Srgba::new(r, g, b, a)
-    }
-}
-
-impl Rgba {
-    /// The channels as `[f32; 3]` in 0–1, without alpha.
-    pub fn to_rgb_array(self) -> [f32; 3] {
-        Srgba::from(self).to_rgb_array()
-    }
-
-    /// An opaque colour from 0–1 channels, rounded to 8 bits.
-    pub fn from_rgb_array(rgb: [f32; 3]) -> Rgba {
-        Srgba::from_rgb_array(rgb).to_rgba()
     }
 }

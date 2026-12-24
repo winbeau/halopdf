@@ -45,13 +45,6 @@ impl SmartLine {
             SmartLine::new(Point::new(x0, line.position), Point::new(x1, line.position))
         }
     }
-
-    /// The same line as a dashed extension.
-    #[must_use]
-    pub const fn dashed(mut self) -> Self {
-        self.extension = true;
-        self
-    }
 }
 
 /// A distance of [`SmartGuides`]: a line with end caps and a label, in document coordinates.
@@ -67,19 +60,6 @@ pub struct Measure {
 }
 
 impl Measure {
-    /// The distance from `a` to `b`, labelled in the canvas's ruler units (`24 px`) along the axis it runs more
-    /// along.
-    pub fn new(a: Point, b: Point) -> Self {
-        Self { a, b, label: None }
-    }
-
-    /// The same distance labelled `label`.
-    #[must_use]
-    pub fn labelled(mut self, label: impl Into<String>) -> Self {
-        self.label = Some(label.into());
-        self
-    }
-
     /// The label: the app's, else the distance in the unit of the axis the measure runs more along.
     fn text(&self, rulers: &CanvasRulers, numbers: &Units) -> String {
         if let Some(label) = &self.label {

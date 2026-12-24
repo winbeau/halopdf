@@ -103,14 +103,6 @@ impl Slot {
         self
     }
 
-    /// Marks the slot as the screen bar: it shows in Focus and Immersive, and only there, whatever its `visible` flag,
-    /// and takes its room from the body although those modes show the body only. It needs no
-    /// [`reveal`](Self::reveal).
-    pub fn screen_bar(mut self) -> Self {
-        self.screen_bar = true;
-        self
-    }
-
     /// Marks the slot as the drop-down slot of Focus: in Focus it shows while the shell's `dropped` flag is set and
     /// covers the body, leaving the body's rect as it is. A press in the body or a mode change clears the flag.
     pub fn drops(mut self) -> Self {

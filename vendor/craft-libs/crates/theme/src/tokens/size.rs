@@ -1,7 +1,5 @@
 //! Shape, space, size and stroke tokens in logical pixels.
 
-use crate::theme::EdgeSeed;
-
 use crate::color::Rgba;
 
 /// Corner radii in logical pixels.
@@ -40,16 +38,6 @@ pub enum Edge {
         /// Line width in logical pixels.
         width: f32,
     },
-}
-
-impl Edge {
-    /// The seed this edge resolves from; a bevel drops its colours.
-    pub fn seed(self) -> EdgeSeed {
-        match self {
-            Edge::Flat => EdgeSeed::Flat,
-            Edge::Bevel { width, .. } => EdgeSeed::Bevel { width },
-        }
-    }
 }
 
 /// The shape of the knob a value track's thumb is drawn as (a slider's, a range slider's).

@@ -9,7 +9,6 @@ use super::PasteboardColor;
 use crate::contract::{Component, Cx, Focus as _, Pointer as _};
 use crate::primitives::PaintSlot;
 use crate::runtime::env::{AppValues, EnvValue, EnvView, UnitKind, Units};
-use craft_behavior::canvas::zoom;
 use craft_behavior::kurbo::{Point, Size};
 use craft_behavior::{Axis, CanvasView, Intent, MoveMods, NavMove, PartRef, PointerButton, PressPhase, PressState, RulerUnits, Ticks};
 use craft_keymap::Mods;
@@ -114,13 +113,6 @@ impl CanvasSpace {
         self
     }
 
-    /// Whether pointers over the canvas show their precise cursor (a crosshair) in this pass: Preferences > Cursors >
-    /// Other Cursors is Precise ([`Canvas::precise_cursors`](super::Canvas::precise_cursors)), toggled by Caps Lock.
-    /// The one source for the canvas's tool (`ToolContext::precise`) and its controls.
-    pub fn precise(&self) -> bool {
-        self.precise
-    }
-
     /// This space with the keys the canvas left to its body in the pass.
     #[must_use]
     pub fn with_keys(mut self, keys: BodyKeys) -> Self {
@@ -192,13 +184,6 @@ impl CanvasSpace {
         self
     }
 
-    /// The id of the canvas that published this space: what a control claims keys on the focused canvas with. A body
-    /// hands a control keyed by its canvas ([`Guides::new`](crate::canvas_controls::Guides::new)) the id it named the
-    /// canvas with, not this one: the space exists only once the view has settled, after the body's measuring run.
-    pub(crate) fn canvas(&self) -> Option<egui::Id> {
-        self.canvas
-    }
-
     /// The size of the document, in document units, as given to [`Canvas::document`](super::Canvas::document).
     pub fn document(&self) -> Option<Size> {
         self.document
@@ -265,11 +250,6 @@ impl CanvasSpace {
             nudge.is_some()
         });
         nudge
-    }
-
-    /// Device pixels per document unit (1 is 100 %) of the view at this scale.
-    pub fn zoom_device(&self) -> f64 {
-        zoom::device(&self.view, self.pixels_per_point)
     }
 }
 
@@ -424,13 +404,6 @@ pub(super) fn publish_ruler_guide(values: &mut AppValues, guide: Option<super::G
     values.set(InRulerGuide(guide));
 }
 
-/// The guide a drag out of the rulers of the innermost `Canvas` around the component is placing in this pass, as the
-/// rulers report it ([`RulersOutput::guide`](super::RulersOutput::guide)); `Guides` shows and commits it. `None`
-/// outside a canvas, when the canvas shows no rulers, and while no drag runs.
-pub fn ruler_guide(env: &EnvView<'_>) -> Option<super::GuideDrag> {
-    env.get::<InRulerGuide>().0
-}
-
 /// Publishes `space` (or none) to a canvas's body.
 pub(super) fn publish(values: &mut AppValues, space: Option<CanvasSpace>) {
     values.set(InCanvas(space));
@@ -504,10 +477,5 @@ impl RulerText {
     pub fn tick_label(&self, numbers: &Units, value: f64, step: f64) -> String {
         let digits = self.units.label_decimals(step);
         numbers.number_ungrouped(self.units.label_value(value, step), digits..=digits)
-    }
-
-    /// The unit's short name: `px`.
-    pub fn unit_name(&self, numbers: &Units) -> String {
-        numbers.symbol(self.kind)
     }
 }

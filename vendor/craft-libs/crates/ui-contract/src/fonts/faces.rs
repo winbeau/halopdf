@@ -172,11 +172,6 @@ impl FaceList {
         self.faces.get(name)
     }
 
-    /// Every face in the list with its name, in name order.
-    pub fn faces(&self) -> impl Iterator<Item = (&str, &FontData)> {
-        self.faces.iter().map(|(name, data)| (name.as_str(), data))
-    }
-
     /// Removes the face called `name` and drops it from every chain.
     pub fn remove(&mut self, name: &str) {
         self.faces.remove(name);

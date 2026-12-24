@@ -128,11 +128,6 @@ pub(crate) fn begin_frame(ctx: &Context) {
     pass_state::with::<Installed, _>(ctx, |installed| installed.arrived = arrived);
 }
 
-/// Whether a late paste offer arrived this frame.
-pub(crate) fn arrived(ctx: &Context) -> bool {
-    pass_state::with::<Installed, _>(ctx, |installed| installed.arrived)
-}
-
 /// `image` as straight-alpha RGBA8 pixels, the form every clipboard flavour of a bitmap carries. A side too long for
 /// a `u32` gives an image that is not whole, which a write refuses.
 pub(crate) fn clipboard_image(image: &ColorImage) -> ClipboardImage {

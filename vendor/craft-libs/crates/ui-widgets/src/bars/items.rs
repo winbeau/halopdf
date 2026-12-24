@@ -65,13 +65,6 @@ impl BarItem {
         BarItem { command: command.into(), section: 0, display: ItemDisplay::Icon, keep: FitKeep::Free }
     }
 
-    /// Puts the item in `section`.
-    #[must_use]
-    pub const fn section(mut self, section: u16) -> Self {
-        self.section = section;
-        self
-    }
-
     /// Sets what the item shows.
     #[must_use]
     pub const fn display(mut self, display: ItemDisplay) -> Self {

@@ -158,14 +158,6 @@ impl<'a, C: Codec + Clone + 'static> TextField<'a, C> {
         self
     }
 
-    /// A chevron at the end of the field, for a field that opens a popup (a picker): the text does not run under it.
-    /// The host senses the click over the end square of the field's rect.
-    #[must_use]
-    pub fn trailing_arrow(mut self) -> Self {
-        self.arrow = true;
-        self
-    }
-
     /// The whole text is selected whenever the field takes focus, so typing replaces it. Combine with
     /// `Props::default_stop` and a layer's `Initial::Default`, or a focus request, for a field that opens ready to
     /// type over its text.
@@ -250,22 +242,6 @@ impl<'a, C: Codec + Clone + 'static> TextField<'a, C> {
     #[must_use]
     pub fn tab_inserts(mut self, on: bool) -> Self {
         self.options.tab = if on { TabKey::Inserts } else { TabKey::Moves };
-        self
-    }
-
-    /// Tab keeps focus and is reported in the edit response (`EditResponse::tab`): `Some(true)` for Tab, `Some(false)`
-    /// for Shift+Tab.
-    #[must_use]
-    pub fn tab_reports(mut self) -> Self {
-        self.options.tab = TabKey::Reports;
-        self
-    }
-
-    /// The caller hangs a context menu of its own on the field (`Menu::context` over its response): a right click opens
-    /// that menu instead of the field's edit menu.
-    #[must_use]
-    pub fn own_context_menu(mut self) -> Self {
-        self.options.own_menu = true;
         self
     }
 

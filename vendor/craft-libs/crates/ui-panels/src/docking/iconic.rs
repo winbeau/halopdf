@@ -299,17 +299,6 @@ impl<'a, P: Value + Hash + Debug + 'static> IconicColumn<'a, P> {
         .label(label)
     }
 
-    /// Shows the column; `view` measures the group of an open flyout at the width it gets and returns its height
-    /// (`None` takes the flyout's least height), then shows it in the rect it gets.
-    pub fn show_flyouts(
-        mut self,
-        ui: &mut Ui,
-        view: impl FnMut(&Group<P>, GroupAt, &mut Ui, &mut BodyCx<'_>) -> Option<f32> + 'a,
-    ) -> IconicColumnOutput<P> {
-        self.view = Some(Box::new(view));
-        self.show(ui, |_, _| ()).output
-    }
-
     /// Shows the column at `rect` with no allocation, so its paint is clipped by the dock and not by a region of its
     /// own: the accent line of its edge reaches into the gutter beside it.
     #[doc(hidden)]

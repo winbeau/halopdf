@@ -6,9 +6,9 @@ mod loader;
 mod store;
 mod words;
 
-pub use limits::{MAX_TEXTURE, fit_image, reduce_image, texture_factor, texture_side};
+pub use limits::{MAX_TEXTURE, texture_factor, texture_side};
 pub use loader::{LoadFailure, LoadResult, LoadedPicture, LoaderOptions, Priority, TextureLoader};
-pub use store::{CachedTexture, Revision, Serials, TextureBudget, TextureKey, TextureState, TextureStatistics, TextureStore, TextureStoreOptions};
+pub use store::{CachedTexture, Revision, Serials, TextureState, TextureStatistics, TextureStore, TextureStoreOptions};
 pub use words::TextureWords;
 
 /// The tint that leaves a texture's own colours as they are: every texel is multiplied by white.
@@ -16,13 +16,7 @@ pub use words::TextureWords;
 pub const UNTINTED: Color32 = Color32::from_gray(u8::MAX);
 
 mod thumbnails;
-#[cfg(feature = "testing")]
-pub use thumbnails::FakeThumbSource;
-#[cfg(feature = "testing")]
-pub(crate) use thumbnails::fake_thumb_image;
-pub use thumbnails::{
-    StateLook, ThumbFit, ThumbJob, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails, fit_rect, thumb_image,
-};
+pub use thumbnails::{StateLook, ThumbJob, ThumbPaint, ThumbRender, ThumbRequest, ThumbSource, ThumbnailOptions, Thumbnails, fit_rect};
 
 use crate::runtime::egui::{memory, pass, textures};
 use egui::{Color32, ColorImage, Context, TextureHandle, TextureId, TextureOptions};
@@ -121,10 +115,5 @@ impl TextureCache {
     /// Whether the context holds no texture.
     pub fn is_empty(ctx: &Context) -> bool {
         Self::len(ctx) == 0
-    }
-
-    /// Drops every texture of the context; the next request loads again.
-    pub fn clear(ctx: &Context) {
-        memory::with(ctx, |loaded: &mut Loaded| loaded.handles.clear());
     }
 }

@@ -7,7 +7,6 @@ use std::collections::{HashMap, HashSet};
 
 use serde_json::{Map, Value};
 
-use super::write::{emit, number, set_path};
 use super::{ErrorKind, FormatError, FormatErrors, LENGTH, MAX_THEME_BYTES};
 use crate::ThemeId;
 use crate::sizes::{FULL, Leaf, Preset, SizeSet, Slot, leaves};
@@ -20,7 +19,6 @@ pub const SIZES_SCHEMA_VERSION: u64 = 1;
 
 const FONT: &str = "\"ui\", \"ui_semibold\" or \"mono\"";
 const FONTS: [(&str, FontSlot); 3] = [("ui", FontSlot::Ui), ("ui_semibold", FontSlot::UiSemibold), ("mono", FontSlot::Mono)];
-const TOP_ORDER: [&str; 5] = ["schema", "schema_version", "id", "name", "base"];
 
 /// A parsed size set file: the set and the JSON it came from, so that [`write_sizes`] keeps
 /// unknown keys.
@@ -29,12 +27,6 @@ pub struct SizeSetFile {
     /// The set. [`write_sizes`] refuses one that [`SizeSet::validate`] rejects.
     pub set: SizeSet,
     raw: Map<String, Value>,
-}
-
-/// A size set file for `set`, as if parsed from the file [`write_sizes`] produces.
-pub fn sizes_to_file(set: &SizeSet) -> Result<SizeSetFile, FormatErrors> {
-    set.validate()?;
-    Ok(SizeSetFile { set: set.clone(), raw: Map::new() })
 }
 
 fn err(path: &[String], kind: ErrorKind) -> FormatError {
@@ -267,32 +259,4 @@ impl SizeSet {
             }
         }
     }
-}
-
-/// The file as pretty-printed JSON ending in a newline. Known values come from `file.set`;
-/// unknown keys come from the file that was parsed. Fails with [`SizeSet::validate`]'s errors,
-/// so the text always parses.
-pub fn write_sizes(file: &SizeSetFile) -> Result<String, FormatErrors> {
-    file.set.validate()?;
-    let mut raw = file.raw.clone();
-    raw.insert("schema".to_owned(), SIZES_SCHEMA.into());
-    raw.insert("schema_version".to_owned(), SIZES_SCHEMA_VERSION.into());
-    raw.insert("id".to_owned(), file.set.id.as_str().into());
-    raw.insert("name".to_owned(), file.set.name.as_str().into());
-    let mut base = file.set.base;
-    for leaf in leaves(&mut base) {
-        let value = match &leaf.slot {
-            Slot::Num(v) => number(**v),
-            Slot::Length(v) if **v == FULL => "full".into(),
-            Slot::Length(v) => number(**v),
-            Slot::Font(f) => FONTS.iter().find(|(_, s)| s == *f).map_or(Value::Null, |(name, _)| (*name).into()),
-            Slot::Edge(_) => "flat".into(),
-        };
-        let path: Vec<&str> = leaf.path.split('.').collect();
-        set_path(&mut raw, &path, value);
-    }
-    let mut out = String::new();
-    emit(&Value::Object(raw), 0, Some(&TOP_ORDER), &mut out);
-    out.push('\n');
-    Ok(out)
 }

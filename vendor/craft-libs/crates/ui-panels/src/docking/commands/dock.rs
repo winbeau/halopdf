@@ -174,11 +174,6 @@ impl<P> DockTo<P> {
     pub fn tabs(anchor: P, before: Option<P>) -> Self {
         DockTo::Tabs { anchor, before }
     }
-
-    /// Beside the group of `anchor`, on `side`.
-    pub fn beside(anchor: P, side: DockSide) -> Self {
-        DockTo::Beside { anchor, side }
-    }
 }
 
 /// The actions that run a panel command, empty for a command the host carries out ([`DockCommands::event`],
