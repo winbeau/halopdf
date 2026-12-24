@@ -83,7 +83,7 @@ mod tests {
     fn bounded_decoder_dependency_is_explicit_for_external_consumers() {
         let manifest = include_str!("../../Cargo.toml");
         let dependency = manifest.lines().find(|line| line.starts_with("hayro-jbig2 =")).unwrap();
-        assert!(dependency.contains(r#"path = "../../vendor/hayro-jbig2""#));
+        assert!(dependency.contains(r#"path = "../../../../crates/jbig2""#));
         assert!(dependency.contains(r#"version = "=0.3.0""#));
     }
 

@@ -148,6 +148,31 @@ todo = "warn"
 opt-level = 2
 debug = false
 
+# The reader and renderer turn files into pixels, so tests wait for them: optimised like the dependencies they were.
+[profile.dev.package.hayro-postscript]
+opt-level = 2
+debug = false
+
+[profile.dev.package.hayro-cmap]
+opt-level = 2
+debug = false
+
+[profile.dev.package.hayro-jbig2]
+opt-level = 2
+debug = false
+
+[profile.dev.package.hayro-syntax]
+opt-level = 2
+debug = false
+
+[profile.dev.package.hayro-interpret]
+opt-level = 2
+debug = false
+
+[profile.dev.package.hayro]
+opt-level = 2
+debug = false
+
 [profile.dev.package.halopdf-ui-egui]
 incremental = true
 
@@ -172,12 +197,12 @@ unset_env = ["CRAFT_FONTS_DIR", "CRAFT_FONTS_REQUIRED", "CRAFT_I18N_DIR", "CRAFT
 
 # BEGIN port-kit framework patch
 [patch.crates-io]
-hayro = { path = "vendor/craft-libs/vendor/hayro" }
-hayro-interpret = { path = "vendor/craft-libs/vendor/hayro-interpret" }
-hayro-syntax = { path = "vendor/craft-libs/vendor/hayro-syntax" }
-hayro-jbig2 = { path = "vendor/craft-libs/vendor/hayro-jbig2" }
-hayro-cmap = { path = "vendor/craft-libs/vendor/hayro-cmap" }
-hayro-postscript = { path = "vendor/craft-libs/vendor/hayro-postscript" }
+hayro = { path = "crates/raster" }
+hayro-interpret = { path = "crates/interpret" }
+hayro-syntax = { path = "crates/syntax" }
+hayro-jbig2 = { path = "crates/jbig2" }
+hayro-cmap = { path = "crates/cmap" }
+hayro-postscript = { path = "crates/postscript" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "f5025284445ea19c35f746d96fc0b75468b3f560" }

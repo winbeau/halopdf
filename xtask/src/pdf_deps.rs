@@ -10,11 +10,11 @@ use serde_json::Value;
 /// The reader's packages: name, version, and folder in the repository.
 const PACKAGES: &[(&str, &str, &str)] = &[
     ("craft-pdf", "0.1.0", "vendor/craft-libs/crates/pdf"),
-    ("hayro", "0.7.1", "vendor/craft-libs/vendor/hayro"),
-    ("hayro-interpret", "0.7.0", "vendor/craft-libs/vendor/hayro-interpret"),
-    ("hayro-syntax", "0.7.2", "vendor/craft-libs/vendor/hayro-syntax"),
-    ("hayro-jbig2", "0.3.0", "vendor/craft-libs/vendor/hayro-jbig2"),
-    ("hayro-cmap", "0.1.0", "vendor/craft-libs/vendor/hayro-cmap"),
+    ("hayro", "0.7.1", "crates/raster"),
+    ("hayro-interpret", "0.7.0", "crates/interpret"),
+    ("hayro-syntax", "0.7.2", "crates/syntax"),
+    ("hayro-jbig2", "0.3.0", "crates/jbig2"),
+    ("hayro-cmap", "0.1.0", "crates/cmap"),
 ];
 
 pub fn run(root: &Path) -> Result<(), String> {
