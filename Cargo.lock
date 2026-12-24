@@ -1592,13 +1592,6 @@ dependencies = [
 [[package]]
 name = "craft-metadata"
 version = "0.1.0"
-dependencies = [
- "brotli-decompressor 6.3.2",
- "chrono",
- "craft-tiff",
- "quick-xml 0.41.0",
- "serde",
-]
 
 [[package]]
 name = "craft-opc"
