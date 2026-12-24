@@ -35,6 +35,8 @@ struct Press {
     boxes: f64,
     /// Whether a rule runs close over the second line, instead of the first line's text.
     ruled: bool,
+    /// Where a rule runs down beside the lines, as between two cells of a table (pixels).
+    beside: Option<usize>,
     /// How far red is shown to the left and blue to the right (pixels), as screens draw text.
     fringe: f64,
     /// A word OCR takes for another.
@@ -58,6 +60,7 @@ const PLAIN: Press = Press {
     faded: 0.0,
     boxes: 0.95,
     ruled: false,
+    beside: None,
     fringe: 0.0,
     misread: None,
     tracking: 0.0,
@@ -82,6 +85,9 @@ fn printed_by(press: Press, lines: [&str; 2]) -> (Vec<u8>, Vec<PlacedWord>) {
         for y in top..top + 2 {
             px[y * SIZE.0 + 30..y * SIZE.0 + 700].fill(INK);
         }
+    }
+    if let Some(x) = press.beside {
+        (20..SIZE.1 - 20).for_each(|y| px[y * SIZE.0 + x..y * SIZE.0 + x + 2].fill(INK));
     }
     let places = [(BASES[0], press.above.unwrap_or(press.foreign)), (BASES[1] + press.gap, press.foreign)];
     for (line, (base, foreign)) in lines.iter().zip(places).skip(usize::from(press.ruled)) {
@@ -596,4 +602,25 @@ fn what_is_drawn_over_a_changed_scan_stays_on_top() {
     let expected = foretold(&s, id, "minutes of the group", "a");
     retype(&mut s, id, "minutes of the group", "a");
     assert!(most_apart(&shown(&s, id), &expected) <= 1, "{}", most_apart(&shown(&s, id), &expected));
+}
+
+/// Numbers of a table: the comma of one hangs lower than its digits do, and the rule beside it is near. The comma goes with
+/// the digits, and the rule stays.
+#[test]
+fn the_comma_of_a_number_is_its_own_and_the_rule_beside_it_is_not() {
+    // As wide as the number is, and a little.
+    let wide = |text: &str| 40.0 + text.chars().map(|c| glyph(c).width).sum::<f64>() * EM;
+    let rows = ["4,999.00", "1,280.00"];
+    let press = Press { beside: Some((wide(rows[1]) + 0.3 * EM) as usize), gap: 30.0, ..PLAIN };
+    for (from, to) in [("1,280.00", "8,820.00"), ("1,280.00", "80.00"), ("1,280.00", "2,1.80")] {
+        let (mut s, id, before) = scan_by(press, rows);
+        retype(&mut s, id, from, to);
+        let (after, wanted) = (shown(&s, id), printed_by(press, [rows[0], to]).0);
+        let off = apart(&after, &wanted, 0..SIZE.1) / apart(&before, &wanted, 0..SIZE.1);
+        assert!(off < 0.2, "{to}: {off} off");
+        // The rule, as it was scanned.
+        let rule = press.beside.unwrap();
+        let far = (0..SIZE.1).flat_map(|y| (rule..rule + 2).map(move |x| (y * SIZE.0 + x) * 4)).filter(|i| after[*i].abs_diff(before[*i]) > 1).count();
+        assert_eq!(far, 0, "{to}: the rule is as it was");
+    }
 }
