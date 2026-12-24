@@ -354,3 +354,26 @@ fn rows_reach_the_edge_after_a_change_of_their_words() {
         }
     }
 }
+
+/// A row whose words were set closer to end at the edge isn't parted when a row is put in below the paragraph.
+#[test]
+fn rows_set_closer_stay_whole_when_a_row_is_put_in() {
+    let own = [
+        "The committee met on Monday and read all",
+        "of the yearly report. Two of its members had",
+        "asked for more time before it was",
+        "decided on Tuesday.",
+    ];
+    for by in [By::Moves, By::Spacing] {
+        for more in ["\n", "\nAnd more."] {
+            let mut doc = open(latin_page(&latin(by, &own, 640.0)));
+            let was = rows(&doc, 0);
+            let draft = text_blocks(&doc, 0).unwrap()[0].editor_text.clone() + more;
+            rewrite_block(&mut doc, 0, 0, Some(&draft), &BlockStyle::default()).unwrap();
+            let is = rows(&open(saved(&doc)), 0);
+            let first = |rows: &[Row]| rows.iter().take(4).map(|row| row.text.trim().to_owned()).collect::<Vec<_>>();
+            assert_eq!(first(&is), first(&was), "{by:?} {more:?}");
+            assert_eq!(is.len(), 4 + usize::from(more.len() > 1), "{by:?} {more:?}: {is:#?}");
+        }
+    }
+}

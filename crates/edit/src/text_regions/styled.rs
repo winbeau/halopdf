@@ -1859,11 +1859,28 @@ impl DraftRows<'_> {
             let starts: Vec<bool> = (0..draft_lines.len()).map(|line| line > 0).collect();
             Reflow::new(layout, &row_sources(block, self.draft, &draft_lines, &starts))
         });
+        let changed = self.changed(&chars, &draft_lines, &same);
         let Filled { chars, from, lines: line_of, wraps } = match &flow {
-            Some(flow) => flow.fill(&chars, &wraps, &self.changed(&chars, &draft_lines, &same), self.measure)?,
+            Some(flow) => flow.fill(&chars, &wraps, &changed, self.measure)?,
             None => Filled::draft(chars, wraps),
         };
-        let room = |line: usize, first: bool| flow.as_ref().map_or(width, |flow| flow.room(line_of.get(line).copied().unwrap_or(0), first));
+        // A line of the text that is a row of the page as it was: that one had room, though its letters may be set closer than they
+        // are measured.
+        let as_it_was: Vec<bool> = reflow::split(&chars)
+            .into_iter()
+            .enumerate()
+            .map(|(line, range)| {
+                let source = line_of.get(line).copied().unwrap_or(usize::MAX);
+                let own = from.get(range).unwrap_or_default().iter().copied();
+                changed.get(source) == Some(&false) && draft_lines.get(source).is_some_and(|row| own.eq(row.clone().map(Some)))
+            })
+            .collect();
+        let as_it_was = |line: usize| flow.is_some() && as_it_was.get(line) == Some(&true);
+        let room = |line: usize, first: bool| match &flow {
+            _ if as_it_was(line) => f64::INFINITY,
+            Some(flow) => flow.room(line_of.get(line).copied().unwrap_or(0), first),
+            None => width,
+        };
         let mut wrapped = wrap_styled_rows(&chars, &room, &|_| false, self.measure)?;
         // A break of the page that only goes on to the next row still does.
         for (soft, range) in wrapped.soft.iter_mut().zip(&wrapped.ranges) {
