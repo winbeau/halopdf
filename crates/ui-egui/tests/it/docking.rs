@@ -170,13 +170,15 @@ fn malformed_panel_settings_preserve_other_preferences() {
 }
 
 #[test]
-fn the_rail_opens_a_panel_then_closes_the_open_one() {
+fn the_status_bar_opens_the_navigation_pane_and_closes_it() {
     let mut h = harness();
     let document = doc_facts(&h);
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
+    h.run_steps(4);
     h.get_by_role_and_label(Role::Button, "Bookmarks").click();
     h.run_steps(4);
     h.get_by_label("This document has no bookmarks.");
-    h.get_by_role_and_label(Role::Button, "Bookmarks").click();
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(4);
     assert_eq!(dock(&h)["side_open"], false);
     assert!(h.query_by_label("This document has no bookmarks.").is_none());
@@ -190,7 +192,7 @@ fn read_mode_keeps_the_rail_click_to_close_policy() {
     h.set_option("mode", "read").unwrap();
     h.run_steps(3);
     assert_eq!(dock(&h)["side_panel"], "Bookmarks");
-    h.get_by_role_and_label(Role::Button, "Bookmarks").click();
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(3);
     assert_eq!(dock(&h)["side_open"], false);
     assert_eq!(h.state().mode, halopdf_ui_egui::Mode::Read);
@@ -204,8 +206,8 @@ fn the_navigation_rail_and_modes_align_with_neighboring_controls() {
     let tab = crate::support::ribbon_tab(&h, "Home").rect().center();
     let end = midpoint(Role::Button, "All tools");
     assert!((tab.y - end.y).abs() <= 2.0, "the tabs and the strip's buttons share a line: {tab:?}, {end:?}");
-    // The rail's view controls moved to the status bar, where the panel icons and the zoom controls share a line.
-    let pages = midpoint(Role::Button, "Pages");
+    // The rail's view controls moved to the status bar, where the pane's button and the zoom controls share a line.
+    let pages = midpoint(Role::Button, "Navigation pane");
     let zoom = midpoint(Role::Button, "Zoom in");
     assert!((pages.y - zoom.y).abs() <= 1.0, "the view controls align with the panel icons: {pages:?}, {zoom:?}");
 }

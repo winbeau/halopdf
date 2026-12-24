@@ -178,6 +178,15 @@ pub enum StampKind {
     DynRevised,
 }
 
+/// The language of the words on a stamp.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StampWords {
+    #[default]
+    English,
+    /// Simplified Chinese.
+    Chinese,
+}
+
 /// The palette's sections.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StampGroup {
@@ -248,6 +257,36 @@ impl StampKind {
         }
     }
 
+    /// The text on the stamp in the language of `words`.
+    pub fn text(self, words: StampWords) -> &'static str {
+        use StampKind::*;
+        if words == StampWords::English {
+            return self.label();
+        }
+        match self {
+            Approved | DynApproved => "已批准",
+            Completed => "已完成",
+            Confidential | DynConfidential => "机密",
+            Draft => "草稿",
+            Final => "最终",
+            ForComment => "征求意见",
+            ForPublicRelease => "可公开",
+            InformationOnly => "仅供参考",
+            NotApproved => "未批准",
+            NotForPublicRelease => "不得公开",
+            PreliminaryResults => "初步结果",
+            Void => "作废",
+            Accepted => "已接受",
+            InitialHere => "在此草签",
+            Rejected => "已拒绝",
+            SignHere => "在此签名",
+            Witness => "见证人",
+            DynReceived => "已收到",
+            DynReviewed => "已审阅",
+            DynRevised => "已修订",
+        }
+    }
+
     /// `/Name`: the standard stamp names of ISO 32000-2 Table 184 where one exists.
     pub fn name(self) -> &'static str {
         use StampKind::*;
@@ -292,9 +331,14 @@ impl StampKind {
         }
     }
 
-    /// The stamp's size (points) for its label, as placed with a click.
+    /// The stamp's size (points) for its English label, as placed with a click.
     pub fn size(self) -> (f64, f64) {
-        let w = appearance::text_width(self.label(), 16.0) * 1.12 + 24.0;
+        self.size_in(StampWords::English)
+    }
+
+    /// The stamp's size (points) for its label in the language of `words`.
+    pub fn size_in(self, words: StampWords) -> (f64, f64) {
+        let w = appearance::text_width(self.text(words), 16.0) * 1.12 + 24.0;
         let h = if self.group() == StampGroup::Dynamic { 42.0 } else { 30.0 };
         let w = if self.group() == StampGroup::SignHere { w + 14.0 } else { w };
         (w.max(80.0), h)
@@ -409,6 +453,8 @@ pub enum Shape {
         rect: [f64; 4],
         stamp: StampKind,
         by: Option<String>,
+        /// The language of its label.
+        words: StampWords,
     },
     /// A typed signature or initials: filled outlines (each contour as points normalised to
     /// `rect`, 0–1, y up), drawn with the non-zero winding rule.
@@ -428,6 +474,8 @@ pub enum Shape {
         image: bool,
         size: (f64, f64),
         line: Option<String>,
+        /// Painted as ink is: what is printed under it shows through (`/BM /Multiply`).
+        ink: bool,
     },
     /// A redaction mark (§12.5.6.23) over quadrilaterals (text) or one rectangle as a quad
     /// (areas, pages). `overlay` is the text shown on the box once applied, drawn with `look`.

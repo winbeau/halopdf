@@ -1,18 +1,20 @@
 use craft::behavior::{IconId, Selection};
 use craft::ui::buttons::IconButton;
+use craft::ui::choice::Segmented;
 use craft::ui::contract::{
-    Bind, Entry, Outcome as _, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Trigger, clicked,
+    Bind, Entry, Gap, Outcome as _, Pad, Props as _, Scroll, SelectMode, Show as _, ShowCollection as _, ShowContainer as _, Sizing, Trigger, clicked,
 };
 use craft::ui::display::{Shade, Text};
 use craft::ui::layout_components::{Row, Stack};
-use craft::ui::list::{ListRow, RowInk, ThumbAspect};
+use craft::ui::list::{ListRow, ThumbAspect};
 use craft::ui::menu::Menu;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Label;
 use craft::ui::sections::{HeaderAction, Panel, Section};
 use craft::ui::tile_grid::{CaptionPlace, Tile, TileGrid, TileGroup};
 
-use super::{Availability, HaloPdfApp, ToolGroup, ToolItem, catalog};
+use super::tools::item_row;
+use super::{HaloPdfApp, ToolGroup, ToolItem, catalog};
 
 /// The page operations Edit shows as a row of icon buttons, as Acrobat's Edit panel does.
 const EDIT_PAGE_BUTTONS: [&str; 4] = ["page.rotate", "page.insert", "page.delete", "page.extract"];
@@ -57,7 +59,7 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
             });
             // Organize pages is a workspace of its own: its panel replaces this one, with the grid.
             if let Some(i) = item("page.organize")
-                && clicked(&tool_row(ui, i.icon, tl!(i.label), i.availability, false))
+                && clicked(&item_row(app, i, false).show(ui).response)
             {
                 // With no document there is no grid to open: the command asks for a file first.
                 if app.active.is_some() {
@@ -77,17 +79,19 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
                 .filter(|i| i.command != "edit.edit_text")
                 .collect();
             let shown = if app.edit_more { content.len() } else { EDIT_CONTENT_SHOWN.min(content.len()) };
-            for i in content.iter().take(shown) {
-                let resp = tool_row(ui, i.icon, tl!(i.label), i.availability, !i.actions.is_empty());
-                // Header and footer, Watermark and Background open their Add / Update / Remove menu.
-                if i.actions.is_empty() {
-                    if clicked(&resp) {
-                        run = Some(i.command);
+            Stack::new().gap(Gap::None).show(ui, |ui, _| {
+                for i in content.iter().take(shown) {
+                    let resp = item_row(app, i, !i.actions.is_empty()).show(ui).response;
+                    // Header and footer, Watermark and Background open their Add / Update / Remove menu.
+                    if i.actions.is_empty() {
+                        if clicked(&resp) {
+                            run = Some(i.command);
+                        }
+                    } else if let Some(cmd) = actions_menu(app, ui, &resp, i) {
+                        run = Some(cmd);
                     }
-                } else if let Some(cmd) = actions_menu(app, ui, &resp, i) {
-                    run = Some(cmd);
                 }
-            }
+            });
             if content.len() > EDIT_CONTENT_SHOWN {
                 let label = if app.edit_more { tl!("Less") } else { tl!("More") };
                 if clicked(craft::ui::buttons::Link::new(label.to_string()).show(ui).response()) {
@@ -97,11 +101,13 @@ pub(super) fn edit_panel(app: &mut HaloPdfApp, ui: &mut egui::Ui, g: &'static To
         });
 
         Section::fixed(tl!("Other options").to_string()).show(ui, |ui, _| {
-            for other in EDIT_OTHER_TOOLS.iter().filter_map(|id| catalog::group(id)) {
-                if clicked(&tool_row(ui, other.icon, tl!(other.label), other.availability, false)) {
-                    tool = Some(other.id);
+            Stack::new().gap(Gap::None).show(ui, |ui, _| {
+                for other in EDIT_OTHER_TOOLS.iter().filter_map(|id| catalog::group(id)) {
+                    if clicked(&link_row(other).show(ui).response) {
+                        tool = Some(other.id);
+                    }
                 }
-            }
+            });
         });
     });
     if let Some(id) = tool {
@@ -130,21 +136,9 @@ pub(super) fn actions_menu(app: &HaloPdfApp, ui: &mut egui::Ui, opener: &egui::R
     item.actions.get(picked).and_then(|id| halopdf_engine::commands::command(id)).map(|spec| spec.id)
 }
 
-/// One row of the Edit panel: a monochrome icon and the label, as Acrobat draws them. A planned
-/// item is dimmed and says when it ships when hovered; `menu` adds the row's More button.
-fn tool_row(ui: &mut egui::Ui, icon: &'static str, label: &str, availability: Availability, menu: bool) -> egui::Response {
-    let mut row = ListRow::new(label.to_string()).icon(IconSpec::svg(IconId::new(icon)));
-    row = match availability {
-        Availability::Ready => row,
-        Availability::Planned(m) => row.ink(RowInk::Dimmed).tooltip(format!("{} {m}", tl!("Planned for milestone"))),
-        Availability::Provider => row.ink(RowInk::Dimmed).tooltip(tl!("Optional: needs an AI provider you configure").to_string()),
-    };
-    if menu {
-        // The disclosure arrow production shows at the end of Header and footer and Watermark; the whole row
-        // opens the menu.
-        row = row.trailing_named("\u{25BE}".to_owned(), tl!("Options").to_owned());
-    }
-    row.show(ui).response
+/// A row that opens another tool.
+fn link_row(group: &ToolGroup) -> ListRow<'static> {
+    ListRow::new(tl!(group.label)).icon(IconSpec::svg(IconId::new(group.icon))).sizing(Sizing::FillWidth)
 }
 
 /// Every stamp is a wide strip, as production draws them: six parts wide to one high.
@@ -176,7 +170,7 @@ impl craft::behavior::ItemSource<usize> for Stamps {
 /// Add a stamp: Dynamic, Sign Here and Standard Business stamps; click one, then click on the
 /// page to place it.
 pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
-    use halopdf_engine::{StampGroup, StampKind};
+    use halopdf_engine::{StampGroup, StampKind, StampWords};
     // A strip's height that makes it as wide as the panel: every strip then has one size, the last of a group included.
     // A tile keeps 20 points of its width around its picture, and the panel's scroll bar 5.
     let card = craft::ui::runtime::env::Env::of(ui).tokens.size.thumb.card;
@@ -184,7 +178,17 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
     // The dock's group header already names the tool and closes it; a second title here showed "Add a stamp" twice.
     let shown = Panel::new(tl!("Add a stamp").to_string()).pad(Pad::None).show(ui, |ui, _| {
         Stack::new().scroll(Scroll::vertical()).show(ui, |ui, _| {
-            Text::new(tl!("Choose a stamp, then click on the page to place it.").to_string()).shade(Shade::Faint).show(ui);
+            Text::new(tl!("Choose a stamp, then click on the page to place it.").to_string()).shade(Shade::Muted).show(ui);
+            // The stamps are in the language of the interface where they have it; the others stay a click away.
+            let words = app.stamp_words();
+            if words == StampWords::Chinese || app.english_stamps == Some(true) {
+                let entries = [Entry::new(StampWords::Chinese, tl!("Chinese")), Entry::new(StampWords::English, tl!("English"))];
+                let picked = Segmented::new(tl!("Language of the stamps"), Bind::given(words), &entries).show(ui).events.landed().copied();
+                if let Some(picked) = picked {
+                    app.english_stamps = Some(picked == StampWords::English);
+                }
+            }
+            let words = app.stamp_words();
             let titles = [
                 (StampGroup::Dynamic, tl!("Dynamic")),
                 (StampGroup::SignHere, tl!("Sign Here")),
@@ -215,7 +219,8 @@ pub(super) fn stamp_palette(app: &mut HaloPdfApp, ui: &mut egui::Ui) {
                     let Some((group, kind)) = kinds.get(*key).copied() else { return Tile::new(String::new()) };
                     let [r, g, b] = kind.color().map(|v| (v * 255.0) as u8);
                     let color = egui::Color32::from_rgb(r, g, b);
-                    let (label, by) = (kind.label().to_string(), tl!("By name at time, date").to_string());
+                    let by = if words == StampWords::Chinese { tl!("Name, date and time") } else { "By name at time, date" };
+                    let (label, by) = (kind.text(words).to_string(), by.to_string());
                     Tile::new(label.clone()).thumb(ThumbAspect::new(6, 1), move |cx, rect| paint_chip(cx, rect, group, &label, &by, color))
                 });
             if selection != before
@@ -259,13 +264,14 @@ fn paint_chip(
     } else {
         let shape = PaintShape::Rect(chip, egui::CornerRadius::same((height * 0.12).round().clamp(0.0, 255.0) as u8));
         cx.with_draw(|draw| {
-            draw.data_fill(&shape, DataColor::new(col.gamma_multiply(0.1)));
+            // The light tint the stamp has in the file, in a dark window too.
+            draw.data_fill(&shape, DataColor::new(egui::Color32::WHITE.lerp_to_gamma(col, 0.12)));
             draw.stroke(&shape, StrokeWidth::Thin, DataColor::new(col));
         });
-        let y = if group == StampGroup::Dynamic { chip.center().y - height * 0.1 } else { chip.center().y };
+        let y = if group == StampGroup::Dynamic { chip.center().y - height * 0.15 } else { chip.center().y };
         centred_text(cx, egui::pos2(chip.center().x, y), label, height * 0.28, col);
         if group == StampGroup::Dynamic {
-            centred_text(cx, egui::pos2(chip.center().x, chip.bottom() - height * 0.15), by, height * 0.19, col);
+            centred_text(cx, egui::pos2(chip.center().x, chip.bottom() - height * 0.25), by, height * 0.19, col);
         }
     }
 }

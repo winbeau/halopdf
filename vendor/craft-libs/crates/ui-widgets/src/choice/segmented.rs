@@ -84,8 +84,9 @@ impl<T: Value + 'static> Component for Segmented<'_, T> {
 
     fn measure(&mut self, cx: &MeasureCx<'_, Self>) -> Vec2 {
         let widths = self.widths(cx);
+        let gap = fitting_gap(&widths, cx.style.gap, cx.column_room().unwrap_or(f32::INFINITY));
         let gaps = widths.len().saturating_sub(1) as f32;
-        Vec2::new(widths.iter().sum::<f32>() + cx.style.gap * gaps, cx.style.height)
+        Vec2::new(widths.iter().sum::<f32>() + gap * gaps, cx.style.height)
     }
 
     fn sense(&self) -> Sense {
@@ -94,7 +95,7 @@ impl<T: Value + 'static> Component for Segmented<'_, T> {
 
     fn parts(&mut self, rect: Rect, cx: &mut PartsCx<'_, Self>) {
         let widths = self.widths(cx);
-        let gap = cx.style.gap;
+        let gap = fitting_gap(&widths, cx.style.gap, rect.width());
         let current = self.position_of(cx.value());
         let mut flow = Flow::new(rect, cx.flow.is_rtl());
         for (at, (entry, width)) in self.entries.iter().zip(widths).enumerate() {
@@ -146,6 +147,12 @@ impl<T: Value + 'static> Component for Segmented<'_, T> {
     fn finish(self, cx: Cx<'_, Self>) -> EditResponse<T> {
         cx.edit_response()
     }
+}
+
+/// The room between segments of `widths` in a row of `room`: the style's `gap`, or less where the row is short of it.
+fn fitting_gap(widths: &[f32], gap: f32, room: f32) -> f32 {
+    let gaps = widths.len().saturating_sub(1).max(1) as f32;
+    ((room - widths.iter().sum::<f32>()) / gaps).clamp(0.0, gap)
 }
 
 /// The style of one segment: no fill or edge until hovered or picked, then the theme's selection fill and edge.

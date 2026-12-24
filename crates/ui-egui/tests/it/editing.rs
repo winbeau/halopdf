@@ -5044,17 +5044,31 @@ fn default_page_context_menu_when_not_in_edit_mode() {
     let in_menu = |h: &Harness<'static, HaloPdfApp>, label: &str| {
         h.get_all_by_label(label).last().unwrap_or_else(|| panic!("the page menu has {label}"));
     };
-    in_menu(&h, "Rotate view counterclockwise");
     in_menu(&h, "Print");
-    in_menu(&h, "Select Tool");
-    in_menu(&h, "Hand Tool");
-    in_menu(&h, "Marquee Zoom");
 
     for item in ["Add bookmark", "Take a snapshot", "Edit this PDF", "Delete page", "Export this PDF", "Find text or tools", "Document properties…"]
     {
         assert!(menu_row(&h, item), "the page menu offers {item}");
     }
-    assert!(menu_row(&h, "Rotate view clockwise"));
+    // The clipboard comes first and the properties last, as in Word; Cut has nothing to cut, and keeps its place.
+    let rows: Vec<String> = {
+        use egui_kittest::kittest::NodeT as _;
+        let mut rows: Vec<_> = h.query_all_by_role(Role::MenuItem).filter_map(|n| Some((n.rect(), n.accesskit_node().label()?))).collect();
+        let last = rows.iter().find(|(_, label)| label == "Document properties…").expect("the properties").0;
+        rows.retain(|(rect, _)| (rect.left() - last.left()).abs() < 1.0);
+        rows.sort_by(|a, b| a.0.top().total_cmp(&b.0.top()));
+        rows.into_iter().map(|(_, label)| label).collect()
+    };
+    assert_eq!(rows[..3], ["Cut", "Copy", "Paste"]);
+    assert_eq!(rows.last().map(String::as_str), Some("Document properties…"));
+    assert!(h.query_by(|n| n.role() == Role::MenuItem && n.label().as_deref() == Some("Cut") && n.is_disabled()).is_some());
+    // The ways to look at the page are in a menu of their own.
+    let below_the_bar = h.get_all_by_role_and_label(Role::MenuItem, "View").find(|row| row.rect().top() > 100.0);
+    below_the_bar.expect("the menu's own, not the menu bar's").click();
+    h.run_steps(4);
+    for item in ["Rotate view counterclockwise", "Rotate view clockwise", "Select Tool", "Hand Tool", "Marquee Zoom"] {
+        assert!(menu_row(&h, item), "View offers {item}");
+    }
     assert!(h.query_all_by_label("Add comment").next().is_some());
     assert!(h.query_all_by_label("Add text").next().is_some());
     assert!(h.query_all_by_label("Add image").next().is_some());
@@ -5114,8 +5128,7 @@ fn page_context_menu_items_disabled_on_protected_pdf() {
     assert!(is_disabled(&mut h, "Add bookmark"), "Add bookmark should be disabled");
 
     // View-only items should still be enabled
-    assert!(!is_disabled(&mut h, "Select Tool"));
-    assert!(!is_disabled(&mut h, "Hand Tool"));
+    assert!(!is_disabled(&mut h, "View"));
     assert!(!is_disabled(&mut h, "Find text or tools"));
 }
 
@@ -8245,7 +8258,7 @@ fn a_right_click_on_the_next_page_leaves_crop_mode() {
     let on_two = page_at(&h, 1, 100.0, 40.0);
     right_click_at(&mut h, on_two);
     assert!(h.state().views[0].session.image_selection.is_none(), "crop mode ends");
-    assert!(h.query_by_label("Marquee Zoom").is_some(), "the page's menu opens");
+    assert!(h.query_by_label("Take a snapshot").is_some(), "the page's menu opens");
 }
 
 /// With Add text, a click on another paragraph keeps both what was typed in the open paragraph and
@@ -8439,8 +8452,8 @@ fn delete_with_the_pointer_on_the_pages_panel_deletes_a_page() {
     assert!(h.state().views[0].session.image_selection.is_some(), "the picture is selected");
     assert!(h.state().views[0].page_screen_rect(0).is_some(), "on a page on screen");
     let viewport = h.state().views[0].viewport_rect();
-    assert!(viewport.right() < 1300.0, "the panel lies right of the pages: {viewport:?}");
-    h.hover_at(egui::pos2(viewport.right() + 60.0, viewport.center().y));
+    assert!(viewport.left() > 100.0, "the panel lies left of the pages: {viewport:?}");
+    h.hover_at(egui::pos2(viewport.left() - 60.0, viewport.center().y));
     h.run_steps(2);
     h.key_press(egui::Key::Delete);
     h.run_steps(4);
@@ -8673,7 +8686,7 @@ fn a_right_click_on_a_crop_grip_past_the_page_edge_keeps_crop_mode() {
     let r = h.state().views[0].page_screen_rect(0).expect("on screen");
     crop_secondary_click(&mut h, r.right_bottom() + egui::vec2(4.0, 4.0));
     assert!(h.state().views[0].session.image_selection.as_ref().is_some_and(|s| s.crop.is_some()), "crop mode stays");
-    for label in ["Flip horizontal", "Rotate view clockwise"] {
+    for label in ["Flip horizontal", "Document properties…"] {
         assert!(!menu_row(&h, label), "no menu: {label}");
     }
 }
@@ -9444,7 +9457,7 @@ fn test_image_context_menu_precedence() {
     // Assert that the image widget consumes the click and the canvas background menu does not trigger
     h.get_by_label("Rotate Clockwise");
     h.get_by_label("Flip horizontal");
-    assert!(!menu_row(&h, "Rotate view clockwise"), "canvas background menu must not trigger");
+    assert!(!menu_row(&h, "Document properties…"), "canvas background menu must not trigger");
     assert!(h.query_all_by_label("Add bookmark").next().is_none(), "canvas background menu must not trigger");
     assert!(!menu_row(&h, "Take a snapshot"), "canvas background menu must not trigger");
 }
@@ -9511,7 +9524,7 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     // In crop mode and when moved, do not open right click window when clicked on the image (#5835)
     assert!(h.query_all_by_label("Rotate Clockwise").next().is_none(), "image context menu must not trigger in crop mode");
     assert!(h.query_all_by_label("Flip horizontal").next().is_none(), "image context menu must not trigger in crop mode");
-    assert!(!menu_row(&h, "Rotate view clockwise"), "canvas background menu must not trigger in crop mode");
+    assert!(!menu_row(&h, "Document properties…"), "canvas background menu must not trigger in crop mode");
     assert!(h.query_all_by_label("Add bookmark").next().is_none(), "canvas background menu must not trigger in crop mode");
     assert!(!menu_row(&h, "Take a snapshot"), "canvas background menu must not trigger in crop mode");
     assert!(
@@ -9531,7 +9544,7 @@ fn test_image_context_menu_in_crop_mode_and_when_moved() {
     h.run_steps(2);
 
     assert!(h.state().views[0].session.image_selection.is_none(), "clicking outside clears image selection");
-    assert!(menu_row(&h, "Rotate view clockwise"), "canvas background menu triggers outside image");
+    assert!(menu_row(&h, "Document properties…"), "canvas background menu triggers outside image");
 }
 
 fn crop_secondary_click(h: &mut Harness<'static, HaloPdfApp>, p: egui::Pos2) {
@@ -9554,7 +9567,7 @@ fn assert_crop_context_preserved(h: &Harness<'static, HaloPdfApp>) {
     let selection = h.state().views[0].session.image_selection.as_ref().expect("crop remains selected");
     assert_eq!(selection.index, 0, "an overlapping image must not steal the crop");
     assert!(selection.crop.is_some(), "crop mode remains active");
-    for label in ["Flip horizontal", "Rotate view clockwise", "Take a snapshot"] {
+    for label in ["Flip horizontal", "Document properties…", "Take a snapshot"] {
         assert!(!menu_row(h, label), "unexpected menu: {label}");
     }
     assert!(h.query_by_label("Done").is_some());
@@ -9598,7 +9611,7 @@ fn test_image_context_menu_crop_overlapping_image_and_handle() {
         assert_crop_context_preserved(&h);
         crop_secondary_click(&mut h, image_rect.left_center() - egui::vec2(20.0, 0.0));
         assert!(h.state().views[0].session.image_selection.is_none());
-        assert!(menu_row(&h, "Rotate view clockwise"));
+        assert!(menu_row(&h, "Document properties…"));
     }
 }
 
@@ -9694,7 +9707,7 @@ fn test_rotated_image_crop_secondary_click_in_outer_bounding_box_clears_selectio
     // Right-clicking at the corner must clear the crop selection and show the canvas context menu (#5900 review)
     crop_secondary_click(&mut h, corner);
     assert!(h.state().views[0].session.image_selection.is_none(), "clicking in outer bounding box of rotated image clears crop selection");
-    assert!(menu_row(&h, "Rotate view clockwise"));
+    assert!(menu_row(&h, "Document properties…"));
 }
 
 /// A turned picture is its shape, not its bounds: a click in a corner of its bounds, off the

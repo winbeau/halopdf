@@ -11,7 +11,7 @@ use crate::support::shown_notice;
 const TOLD: &str = "The digital signatures on the copied pages stayed behind. Only what they show was kept, as stamps.";
 
 /// Two pages, the first with a signature that shows as a box.
-fn signed() -> Vec<u8> {
+pub(crate) fn signed() -> Vec<u8> {
     pdf_of(&[
         b"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] /SigFlags 3 >> >>".to_vec(),
         b"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 300 200] >>".to_vec(),

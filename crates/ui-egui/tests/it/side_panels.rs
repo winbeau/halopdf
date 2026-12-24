@@ -35,9 +35,9 @@ fn harness(setup: impl FnOnce(&mut HaloPdfApp) + 'static) -> Harness<'static, Ha
     harness_sized(egui::vec2(WIDTH, 900.0), setup)
 }
 
-/// The status bar's Bookmarks button, which opens and closes the panel.
-fn rail(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
-    h.get_by_role_and_label(Role::Button, "Bookmarks").rect()
+/// The status bar's button, which opens and closes the navigation pane.
+fn toggle(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
+    h.get_by_role_and_label(Role::Button, "Navigation pane").rect()
 }
 
 fn side(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
@@ -49,14 +49,14 @@ fn tools(h: &Harness<'static, HaloPdfApp>) -> egui::Rect {
     h.get_by_label("Expand all tools").rect()
 }
 
-/// The x of the dock divider next to the side panel, on its page side.
+/// The x of the dock divider next to the navigation pane, on its page side.
 fn divider_x(h: &Harness<'static, HaloPdfApp>) -> f32 {
-    let side_left = side(h).left();
+    let side_right = side(h).right();
     h.get_all_by_label("Resize panels")
         .map(|n| n.rect().center().x)
-        .filter(|x| *x < side_left && *x > WIDTH / 2.0)
-        .max_by(f32::total_cmp)
-        .expect("the side panel has a divider")
+        .filter(|x| *x > side_right && *x < WIDTH / 2.0)
+        .min_by(f32::total_cmp)
+        .expect("the navigation pane has a divider")
 }
 
 #[test]
@@ -65,15 +65,15 @@ fn read_mode_shows_the_side_panel_without_tools() {
     h.set_option("mode", "read").unwrap();
     h.run_steps(4);
     assert!(h.query_by_label("Expand all tools").is_none());
-    // The panel is docked in the window's right half, above the status bar's toggle.
-    assert!(side(&h).bottom() < rail(&h).top() && side(&h).left() > WIDTH / 2.0);
-    // The rail closes and opens it there too.
-    h.get_by_role_and_label(Role::Button, "Bookmarks").click();
+    // The panel is docked in the window's left half, above the status bar's toggle.
+    assert!(side(&h).bottom() < toggle(&h).top() && side(&h).right() < WIDTH / 2.0);
+    // The toggle closes and opens it there too.
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(4);
     assert!(h.query_by_label(NO_BOOKMARKS).is_none());
-    h.get_by_role_and_label(Role::Button, "Bookmarks").click();
+    h.get_by_role_and_label(Role::Button, "Navigation pane").click();
     h.run_steps(4);
-    assert!(side(&h).bottom() < rail(&h).top() && side(&h).left() > WIDTH / 2.0);
+    assert!(side(&h).bottom() < toggle(&h).top() && side(&h).right() < WIDTH / 2.0);
 }
 
 #[test]
@@ -86,13 +86,13 @@ fn a_dragged_width_is_remembered_across_restarts() {
     h.drag_at(edge);
     h.run_steps(1);
     for i in 1..=4 {
-        h.hover_at(edge - egui::vec2(10.0 * i as f32, 0.0));
+        h.hover_at(edge + egui::vec2(10.0 * i as f32, 0.0));
         h.run_steps(1);
     }
-    h.drop_at(edge - egui::vec2(40.0, 0.0));
+    h.drop_at(edge + egui::vec2(40.0, 0.0));
     h.run_steps(3);
     let dragged = divider_x(&h);
-    assert!(dragged < before - 20.0, "dragging the divider left widens the panel: {before} -> {dragged}");
+    assert!(dragged > before + 20.0, "dragging the divider right widens the pane: {before} -> {dragged}");
     let snapshot = h.state().settings_snapshot();
     let restored = harness(move |app| app.apply_settings(&snapshot));
     let after = divider_x(&restored);
@@ -114,7 +114,7 @@ fn f4_toggles_the_side_panel_and_shift_f4_the_tools_panel() {
     h.key_press(egui::Key::F4);
     h.run_steps(3);
     h.get_by_label(NO_BOOKMARKS);
-    assert!(tools(&h).left() < WIDTH / 2.0);
+    assert!(tools(&h).left() > WIDTH / 2.0);
     // Shift+F4 closes Tools and leaves the side panel alone.
     h.key_press_modifiers(egui::Modifiers::SHIFT, egui::Key::F4);
     h.run_steps(3);

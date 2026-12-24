@@ -601,35 +601,126 @@ fn default_zoom_is_used_for_new_documents() {
     assert_eq!(fit_zoom(&fresh, 0), (Fit::None, 1.5));
 }
 
+/// The percentage opens the Zoom dialog: the usual sizes, the page's width, or a typed one.
 #[test]
-fn the_rail_zoom_field_sets_a_typed_zoom() {
+fn the_zoom_dialog_sets_the_usual_sizes_and_a_typed_one() {
     use egui::accesskit::Role;
     use halopdf_ui_egui::canvas::Fit;
     let mut h = harness(&[]);
-    let type_zoom = |h: &mut Harness<'static, HaloPdfApp>, typed: &str, key: Key| {
-        h.get_by_role_and_label(Role::SpinButton, "Zoom").click();
-        h.run_steps(2);
-        h.key_press_modifiers(Modifiers::COMMAND, Key::A);
-        h.run_steps(1);
-        h.get_by_role_and_label(Role::SpinButton, "Zoom").type_text(typed);
-        h.run_steps(1);
-        h.key_press(key);
-        h.run_steps(3);
+    h.set_option("zoom", "120").unwrap();
+    h.run_steps(3);
+    let open = |h: &mut Harness<'static, HaloPdfApp>, percent: &str| {
+        h.get_by_role_and_label(Role::Button, percent).click();
+        h.run_steps(4);
+        h.get_by_role_and_label(Role::Dialog, "Zoom");
     };
-    type_zoom(&mut h, "150", Key::Enter);
-    assert_eq!((h.state().views[0].fit(), h.state().views[0].zoom()), (Fit::None, 1.5));
-    type_zoom(&mut h, &format!("{} %", crate::support::typed_decimal(62.5, 1)), Key::Enter);
-    assert_eq!(h.state().views[0].zoom(), 0.625);
-    for (typed, key) in [("abc", Key::Enter), ("0", Key::Enter), ("300", Key::Escape)] {
-        type_zoom(&mut h, typed, key);
-        assert_eq!(h.state().views[0].zoom(), 0.625, "{typed}");
-    }
-    type_zoom(&mut h, "9000", Key::Enter);
-    assert_eq!(h.state().views[0].zoom(), 64.0);
-    h.state_mut().views[0].view.zoom = 2.0;
+    let ok = |h: &mut Harness<'static, HaloPdfApp>| {
+        h.get_by_role_and_label(Role::Button, "OK").click();
+        h.run_steps(4);
+        assert!(h.query_by_role_and_label(Role::Dialog, "Zoom").is_none());
+        (h.state().views[0].fit(), h.state().views[0].zoom())
+    };
+    open(&mut h, "120%");
+    // It starts on the zoom there is, which is none of the usual ones.
+    assert_eq!(h.get_by_role_and_label(Role::SpinButton, "Percent").value().as_deref(), Some("120"));
+    h.get_by_role_and_label(Role::RadioButton, "200%").click();
     h.run_steps(2);
-    // The number field paints the percent unit separately from its accessible text value.
-    assert_eq!(h.get_by_role_and_label(Role::SpinButton, "Zoom").value().as_deref(), Some("200"));
+    assert_eq!(ok(&mut h), (Fit::None, 2.0));
+    open(&mut h, "200%");
+    h.get_by_role_and_label(Role::RadioButton, "Page width").click();
+    h.run_steps(2);
+    assert_eq!(ok(&mut h).0, Fit::Width);
+    h.state_mut().views[0].view.fit = Fit::None;
+    h.state_mut().views[0].view.zoom = 1.0;
+    h.run_steps(3);
+    open(&mut h, "100%");
+    h.get_by_role_and_label(Role::RadioButton, "Other").click();
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::SpinButton, "Percent").click();
+    h.run_steps(2);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    h.get_by_role_and_label(Role::SpinButton, "Percent").type_text("62");
+    h.run_steps(1);
+    h.key_press(Key::Tab);
+    h.run_steps(2);
+    assert_eq!(ok(&mut h), (Fit::None, 0.62));
+    // Cancel changes nothing.
+    open(&mut h, "62%");
+    h.get_by_role_and_label(Role::RadioButton, "200%").click();
+    h.run_steps(2);
+    h.key_press(Key::Escape);
+    h.run_steps(4);
+    assert_eq!(h.state().views[0].zoom(), 0.62);
+}
+
+/// The slider goes from a tenth of the page's size to ten times it, with the page's size in its middle.
+#[test]
+fn the_zoom_slider_has_the_real_size_in_its_middle() {
+    use egui::accesskit::Role;
+    use halopdf_ui_egui::canvas::Fit;
+    let mut h = harness(&[]);
+    let slider = h.get_by_role_and_label(Role::Slider, "Zoom").rect();
+    let press = |h: &mut Harness<'static, HaloPdfApp>, x: f32| {
+        let at = egui::pos2(x, slider.center().y);
+        h.hover_at(at);
+        h.run_steps(1);
+        h.drag_at(at);
+        h.run_steps(1);
+        h.drop_at(at);
+        h.run_steps(3);
+        (h.state().views[0].fit(), h.state().views[0].zoom())
+    };
+    assert_eq!(press(&mut h, slider.center().x), (Fit::None, 1.0));
+    assert!(press(&mut h, slider.right() - 8.0).1 > 5.0);
+    assert!(press(&mut h, slider.left() + 8.0).1 < 0.2);
+    let small = h.state().views[0].zoom();
+    h.get_by_role_and_label(Role::Button, "Zoom in").click();
+    h.run_steps(3);
+    assert!(h.state().views[0].zoom() > small);
+}
+
+/// The words are counted in the background, once the document has been left alone for a moment, and again after an edit; with
+/// text selected its words come first.
+#[test]
+fn the_status_bar_counts_the_words() {
+    use egui::accesskit::Role;
+    let bytes = halopdf_engine::Session::new().create_from_text("Words", "Hello world\u{c}Another three words").unwrap();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).with_step_dt(1.0 / 60.0).build_eframe(move |cc| {
+        crate::support::install_runtime(&cc.egui_ctx);
+        let mut app = crate::support::apps::new_app();
+        app.set_option(&egui::Context::default(), "language", "en").unwrap();
+        app.open_bytes(&egui::Context::default(), "words.pdf", None, bytes.as_ref().clone()).expect("opens");
+        app
+    });
+    let wait = |h: &mut Harness<'static, HaloPdfApp>, label: &str| {
+        for _ in 0..800 {
+            h.run_steps(1);
+            if h.query_by_role_and_label(Role::Button, label).is_some() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        panic!("the status bar never says {label:?}");
+    };
+    h.run_steps(3);
+    h.get_by_role_and_label(Role::Button, "Counting words…");
+    wait(&mut h, "5 words");
+    // Everything selected, after a click on the page has given it the keyboard.
+    let page = h.state().views[0].page_screen_rect(0).unwrap().intersect(h.state().views[0].viewport_rect());
+    h.hover_at(page.center());
+    h.run_steps(1);
+    h.drag_at(page.center());
+    h.run_steps(1);
+    h.drop_at(page.center());
+    h.run_steps(2);
+    h.key_press_modifiers(Modifiers::COMMAND, Key::A);
+    wait(&mut h, "5 of 5 words");
+    let ctx = h.ctx.clone();
+    h.state_mut().apply_edit(&ctx, halopdf_engine::Edit::DeletePages { pages: vec![0] });
+    wait(&mut h, "3 words");
+    h.get_by_role_and_label(Role::Button, "3 words").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(Role::Dialog, "Word count");
 }
 
 /// A long document whose first twelve pages are numbered i, ii, …: the rail shows a label and a "page/count" position.
@@ -662,18 +753,17 @@ fn the_rail_page_box_and_position_fit_a_long_document() {
     h.run_steps(8);
     let page_box = h.get_by_role_and_label(Role::TextInput, "Current page");
     assert_eq!(page_box.value().as_deref(), Some("1488"));
-    // The box has the room for four digits: its text is not cut off. (The zoom field beside the page controls holds
-    // "233" and its percent sign, so it is no measure of it now that the box sits in the status bar.)
+    // The box has the room for four digits: its text is not cut off.
     let body = craft::ui::runtime::env::Env::of_root(&h.ctx).tokens.typography.body.size;
     let digits = h.ctx.fonts_mut(|fonts| fonts.layout_no_wrap("1488".into(), egui::FontId::proportional(body), egui::Color32::PLACEHOLDER).size().x);
-    assert!(page_box.rect().width() >= digits + 16.0, "page box {:?} cuts off four digits ({digits} points wide)", page_box.rect());
-    // The position beside it ("1500/1500") stays inside the window rather than running past the bar.
+    assert!(page_box.rect().width() >= digits + 6.0, "page box {:?} cuts off four digits ({digits} points wide)", page_box.rect());
+    // The position beside it ("(1500 of 1500)") stays inside the window rather than running past the bar.
     let window = h.ctx.content_rect();
-    let position = h.get_by_label_contains("1500/").rect();
+    let position = h.get_by_label_contains("1500 of 1500").rect();
     assert!(window.contains_rect(position), "{position:?} outside {window:?}");
 }
 
-/// The page box stands on the line of the buttons beside it, clear of the status bar's edges.
+/// The page's number stands on the line of the buttons beside it, clear of the status bar's edges.
 #[test]
 fn the_page_box_stands_in_the_middle_of_the_status_bar() {
     use egui::accesskit::Role;
@@ -687,8 +777,10 @@ fn the_page_box_stands_in_the_middle_of_the_status_bar() {
     h.run_steps(8);
     let page_box = h.get_by_role_and_label(Role::TextInput, "Current page").rect();
     let bar = h.get_by_role_and_label(Role::Status, "Status").rect();
-    let next = h.get_by_role_and_label(Role::Button, "Next page").rect();
+    let next = h.get_by_role_and_label(Role::Button, "Zoom in").rect();
     assert!((page_box.center().y - next.center().y).abs() <= 0.5, "{page_box:?} beside {next:?}");
+    let words = h.get_by_label("(1 of 3)").rect();
+    assert!((page_box.center().y - words.center().y).abs() <= 1.0 && words.left() - page_box.right() < 2.0, "{page_box:?} in the line of {words:?}");
     let (above, below) = (page_box.top() - bar.top(), bar.bottom() - page_box.bottom());
     assert!((above - below).abs() <= 1.5 && above >= 1.0, "{above} above the page box, {below} below it");
 }
@@ -2082,9 +2174,9 @@ fn the_pages_panel_tools_act_on_the_selected_pages() {
     let mut h = harness(&[("panel", "pages")]);
     let id = h.state().views[0].id;
     let rotations = |h: &Harness<'static, HaloPdfApp>| h.state().session.get(id).unwrap().info.pages.iter().map(|p| p.rotation).collect::<Vec<_>>();
-    // The panel's Page tools menu, on the right-hand side of the window: its rows are the page commands.
+    // The panel's Page tools menu, on the left-hand side of the window: its rows are the page commands.
     let tool = |h: &mut Harness<'static, HaloPdfApp>, command: &str| {
-        h.get_all_by_label("Panel Menu").find(|n| n.rect().left() > 1000.0).expect("Panel Menu in the Pages panel").click();
+        h.get_all_by_label("Panel Menu").find(|n| n.rect().right() < 400.0).expect("Panel Menu in the Pages panel").click();
         h.run_steps(2);
         h.get_by_label(halopdf_engine::commands::command(command).expect("a page command").label).click();
         h.run_steps(3);
@@ -2142,7 +2234,7 @@ fn the_pages_panel_tools_insert_from_a_file_and_extract() {
     let id = h.state().views[0].id;
     let count = |h: &Harness<'static, HaloPdfApp>| h.state().session.get(id).unwrap().info.pages.len();
     let tool = |h: &mut Harness<'static, HaloPdfApp>, command: &str| {
-        h.get_all_by_label("Panel Menu").find(|n| n.rect().left() > 1000.0).expect("Panel Menu in the Pages panel").click();
+        h.get_all_by_label("Panel Menu").find(|n| n.rect().right() < 400.0).expect("Panel Menu in the Pages panel").click();
         h.run_steps(2);
         h.get_by_label(halopdf_engine::commands::command(command).expect("a page command").label).click();
         h.run_steps(3);
@@ -2188,7 +2280,7 @@ fn the_pages_panel_tools_are_off_without_page_editing_permission() {
     let id = h.state().views[i].id;
     assert!(!h.state().session.get(id).unwrap().allows_assembly());
     // The panel's menu also holds the dock's rows, so it opens; its page tools are greyed out.
-    h.get_all_by_label("Panel Menu").find(|n| n.rect().left() > 1000.0).expect("Panel Menu in the Pages panel").click();
+    h.get_all_by_label("Panel Menu").find(|n| n.rect().right() < 400.0).expect("Panel Menu in the Pages panel").click();
     h.run_steps(3);
     let label = |command: &str| halopdf_engine::commands::command(command).expect("a page command").label;
     for command in ["page.insert_blank", "page.insert", "page.rotate_ccw", "page.rotate", "page.delete"] {

@@ -95,13 +95,21 @@ def seed():
     """Give a worktree without build output a clone of the main checkout's. Timestamps are kept, and each file outside
     our own crates that is the same as in the main checkout gets its timestamp, so cargo reuses what the main checkout
     built for it. A file that differs gets the current time: with an older one, cargo would take the main checkout's
-    build of the other version for this one. Our own crates always build again, since tests embed the path of the crate
-    they were built from."""
+    build of the other version for this one. Our own crates are left out and build again: most of them differ, and tests
+    embed the path of the crate they were built from."""
     top = out("git", "rev-parse", "--show-toplevel").strip()
     if not top or top == TREE or os.path.exists(top + "/target/debug") or not os.path.isdir(TREE + "/target/debug"):
         return
     os.makedirs(top + "/target", exist_ok=True)
-    subprocess.run(["cp", "-cpR", TREE + "/target/debug", top + "/target/debug"])
+    fresh = f"{top}/target/debug.new"
+    subprocess.run(["cp", "-cpR", TREE + "/target/debug", fresh])
+    # What the main checkout built of our own crates is of its version of them, and newer than files changed here before.
+    for name in os.listdir(fresh + "/build") if os.path.isdir(fresh + "/build") else []:
+        if name.startswith("halopdf") or name == "xtask":
+            shutil.rmtree(f"{fresh}/build/{name}", ignore_errors=True)
+    for name in ("examples", "incremental"):
+        shutil.rmtree(f"{fresh}/{name}", ignore_errors=True)
+    os.rename(fresh, top + "/target/debug")
 
     def blobs(tree):
         listed = out("git", "-C", tree, "ls-files", "-s", "-z").split("\0")

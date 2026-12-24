@@ -306,9 +306,9 @@ pub struct HaloPdfApp {
     /// The height of the notice bars over the document, as the last pass drew them: the dock keeps the floating
     /// toolbar below them.
     pub(crate) notice_inset: f32,
-    /// Whether the Tools pane was in the dock when the floating toolbar was last placed: the toolbar follows the page area's
-    /// left edge as the pane closes and opens.
-    pub(crate) toolbar_tools_open: bool,
+    /// How wide the panes at the left of the pages were when the floating toolbar was last placed: the toolbar follows the page
+    /// area's left edge as they open, close and change their width.
+    pub(crate) toolbar_room: f32,
     /// The last automatic Tools width, for preserving a user-resized dock.
     pub(crate) default_tools_width: f32,
     /// The right panel that was open when the user switched to Read mode, which starts with the
@@ -709,6 +709,10 @@ pub struct HaloPdfApp {
     pub bookmark_clipboard: Option<Vec<halopdf_engine::OutlineNode>>,
     /// Word Count's options, kept between showings.
     pub(crate) word_count_options: word_count_ui::WordCountOptions,
+    /// Whether the built-in stamps are in English; `None` until the user chooses: as the interface is.
+    pub(crate) english_stamps: Option<bool>,
+    /// What the status bar found out about the document in front.
+    pub(crate) status: chrome::StatusFacts,
     pub printer_marks_draft: printer_marks_ui::PrinterMarksDraft,
     pub convert_colours_draft: convert_colours_ui::ConvertColoursDraft,
     pub hairlines_draft: hairlines_ui::HairlinesDraft,

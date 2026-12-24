@@ -124,16 +124,6 @@ fn commit_reorder(view: &mut DocView, mut pages: Vec<usize>, to: usize, copy: bo
 
 /// The page menu's rows: Extract, Split, Replace, a rule, Cut, Copy, Paste after.
 fn page_menu(ui: &mut egui::Ui, view: &mut DocView, editable: bool) {
-    if MenuItem::new(tl!("Extract pages")).show(ui).ran {
-        view.pending_action = Some(ViewAction::Extract);
-    }
-    if MenuItem::new(tl!("Split document…")).show(ui).ran {
-        view.pending_action = Some(ViewAction::SplitBeforeSelected);
-    }
-    if MenuItem::new(tl!("Replace pages…")).enabled(editable).show(ui).ran {
-        view.pending_action = Some(ViewAction::ReplacePages);
-    }
-    Divider::horizontal().show(ui);
     if MenuItem::new(tl!("Cut")).enabled(editable).show(ui).ran {
         view.pending_action = Some(ViewAction::CopyPages { cut: true });
     }
@@ -142,6 +132,16 @@ fn page_menu(ui: &mut egui::Ui, view: &mut DocView, editable: bool) {
     }
     if MenuItem::new(tl!("Paste after")).enabled(editable).show(ui).ran {
         view.pending_action = Some(ViewAction::PastePages);
+    }
+    Divider::horizontal().show(ui);
+    if MenuItem::new(tl!("Extract pages")).show(ui).ran {
+        view.pending_action = Some(ViewAction::Extract);
+    }
+    if MenuItem::new(tl!("Split document…")).show(ui).ran {
+        view.pending_action = Some(ViewAction::SplitBeforeSelected);
+    }
+    if MenuItem::new(tl!("Replace pages…")).enabled(editable).show(ui).ran {
+        view.pending_action = Some(ViewAction::ReplacePages);
     }
 }
 

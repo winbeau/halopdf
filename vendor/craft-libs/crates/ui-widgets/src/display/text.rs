@@ -1,7 +1,7 @@
 //! `Text`: static text in a type role, a shade and optionally a tone.
 
 use crate::contract::{Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, Styled as _};
-use crate::primitives::{DocRun, DocText, Span, TextRun, Wrap};
+use crate::primitives::{DocRun, DocText, Span, TextRun, Wrap, whole_parts};
 use crate::runtime::access::{Access, Numeric};
 use crate::runtime::env::Label;
 use std::borrow::Cow;
@@ -152,11 +152,12 @@ impl Text {
         self.shaped(run, role)
     }
 
-    /// One run per word of the text, each in the style of the span it is in, to find the narrowest the text can wrap to.
+    /// One run per part of the text no line breaks in (a word, a few Chinese characters), each in the style of the span it is
+    /// in, to find the narrowest the text can wrap to.
     fn word_runs<'a>(&self, role: TypeRole, label: &'a str) -> Vec<TextRun<'a>> {
         let mut runs = Vec::new();
         for span in self.spans_of(label) {
-            for word in span.text.split_whitespace() {
+            for word in whole_parts(&span.text) {
                 let mut one = span.clone();
                 one.text = Cow::Owned(word.to_owned());
                 runs.push(self.shaped(TextRun::spans(vec![one]), role));

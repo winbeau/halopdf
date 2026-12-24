@@ -113,7 +113,13 @@ impl Spot {
 pub fn stamp_pages(info: &DocInfo, pages: &[usize], spot: Spot, size: (f64, f64), mark: Mark<'_>) -> Option<Edit> {
     let place = |page: &usize| info.pages.get(*page).map(|p| (*page, upright_box(p, spot.on(p, size), size)));
     let places: Vec<_> = pages.iter().filter_map(place).collect();
-    (!places.is_empty()).then(|| Edit::StampPages { places, name: mark.name.into(), file: mark.file.clone(), author: mark.author.into() })
+    (!places.is_empty()).then(|| Edit::StampPages {
+        places,
+        name: mark.name.into(),
+        file: mark.file.clone(),
+        author: mark.author.into(),
+        ink: mark.ink,
+    })
 }
 
 /// What is stamped, and who does it.
@@ -122,6 +128,8 @@ pub struct Mark<'a> {
     pub name: &'a str,
     pub file: &'a MarkFile,
     pub author: &'a str,
+    /// What is printed under it shows through, as it does through ink.
+    pub ink: bool,
 }
 
 /// The side of the pages a seal goes over.
@@ -145,6 +153,8 @@ pub struct Across {
     pub per_seal: usize,
     /// The size of the whole seal, in points.
     pub size: (f64, f64),
+    /// What is printed under it shows through, as it does through ink.
+    pub ink: bool,
 }
 
 /// One strip of a seal on the edge of a page.
@@ -231,7 +241,13 @@ impl Across {
                 }
             };
             let Some(page) = info.pages.get(strip.page) else { continue };
-            edits.push(Edit::StampPages { places: vec![(strip.page, view_box(page, strip.place))], name: name.into(), file, author: author.into() });
+            edits.push(Edit::StampPages {
+                places: vec![(strip.page, view_box(page, strip.place))],
+                name: name.into(),
+                file,
+                author: author.into(),
+                ink: self.ink,
+            });
         }
         Ok(Edit::Batch { label: ACROSS_LABEL.into(), edits })
     }
@@ -292,7 +308,7 @@ mod tests {
     fn strips_lie_on_the_edge_and_add_up() {
         let info = DocInfo { pages: vec![page(595.0, 842.0, 0), page(842.0, 595.0, 90), page(595.0, 842.0, 0)], ..DocInfo::default() };
         for side in [Side::Right, Side::Left] {
-            let across = Across { pages: vec![0, 1, 2], side, down: 400.0, per_seal: 20, size: (119.0, 119.0) };
+            let across = Across { pages: vec![0, 1, 2], side, down: 400.0, per_seal: 20, size: (119.0, 119.0), ink: true };
             let strips = across.strips(&info, 100).unwrap();
             assert_eq!(strips.iter().map(|s| s.page).collect::<Vec<_>>(), [0, 1, 2]);
             let first = if side == Side::Right { [0, 1, 2] } else { [2, 1, 0] };
@@ -307,7 +323,7 @@ mod tests {
                 assert!((s.place[3] - s.place[1] - 119.0).abs() < 1e-9);
             }
         }
-        let one = Across { pages: vec![1, 9], side: Side::Right, down: 0.0, per_seal: 2, size: (50.0, 50.0) };
+        let one = Across { pages: vec![1, 9], side: Side::Right, down: 0.0, per_seal: 2, size: (50.0, 50.0), ink: true };
         assert_eq!(one.strips(&info, 100), Err(AcrossError::Pages));
         let narrow = Across { pages: vec![0, 1, 2], ..one };
         assert_eq!(narrow.strips(&info, 2), Err(AcrossError::Strips));

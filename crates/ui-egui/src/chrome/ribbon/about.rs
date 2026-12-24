@@ -4,7 +4,7 @@ use craft::keymap::CommandRef;
 
 /// A sentence for the tooltip of command `id`.
 #[rustfmt::skip]
-pub(super) fn about(id: &str) -> Option<&'static str> {
+pub(crate) fn about(id: &str) -> Option<&'static str> {
     Some(match id {
         "edit.paste" => tl!("Puts what was copied or cut on the page."),
         "edit.cut" => tl!("Takes the selection away and keeps it for pasting."),

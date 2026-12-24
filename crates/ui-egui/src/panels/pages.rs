@@ -4,7 +4,7 @@ use craft::behavior::GesturePhase;
 use craft::keymap::CommandRef;
 use craft::pages::ui::{PageThumbnails, ThumbnailEvent, moved_page};
 use craft::ui::contract::{Props, Show, ShowContainer};
-use craft::ui::display::Text;
+use craft::ui::display::{Divider, Text};
 use craft::ui::menu::{Menu, MenuItem, PanelRow};
 use craft::ui::style::DataColor;
 
@@ -99,6 +99,32 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
 
     if let Some(page) = target {
         let menu = Menu::context(tl!("Pages"), &output.response).show(ui, |ui, _| {
+            let keyed = |ui: &mut egui::Ui, label: &'static str, enabled: bool, chord: &str| {
+                let row = MenuItem::new(label).enabled(enabled);
+                let row = match crate::commands::chord_label(ui.ctx(), chord) {
+                    Some(chord) => row.shortcut(chord),
+                    None => row,
+                };
+                row.show(ui).ran
+            };
+            if keyed(ui, tl!("Cut"), editable, "edit.cut") {
+                view.pending_action = Some(crate::canvas::ViewAction::CopyPages { cut: true });
+            }
+            if keyed(ui, tl!("Copy"), true, "edit.copy") {
+                view.pending_action = Some(crate::canvas::ViewAction::CopyPages { cut: false });
+            }
+            if keyed(ui, tl!("Paste after"), editable, "edit.paste") {
+                view.pending_action = Some(crate::canvas::ViewAction::PastePages);
+            }
+            Divider::horizontal().show(ui);
+            for (command, label) in [("page.insert_blank", tl!("Insert blank page")), ("page.insert", tl!("Insert pages from a file…"))] {
+                if MenuItem::new(label).enabled(editable).show(ui).ran {
+                    result.command = Some(command);
+                }
+            }
+            if MenuItem::new(tl!("Replace pages…")).enabled(editable).show(ui).ran {
+                view.pending_action = Some(crate::canvas::ViewAction::ReplacePages);
+            }
             if MenuItem::new(tl!("Extract pages")).show(ui).ran {
                 view.pending_action = Some(crate::canvas::ViewAction::Extract);
             }
@@ -108,22 +134,20 @@ pub(super) fn body(app: &mut HaloPdfApp, ui: &mut egui::Ui) -> PanelResult {
                 }
                 view.pending_action = Some(crate::canvas::ViewAction::SplitBeforeSelected);
             }
-            if MenuItem::new(tl!("Replace pages…")).enabled(editable).show(ui).ran {
-                view.pending_action = Some(crate::canvas::ViewAction::ReplacePages);
-            }
-            if MenuItem::new(tl!("Cut")).enabled(editable).show(ui).ran {
-                view.pending_action = Some(crate::canvas::ViewAction::CopyPages { cut: true });
-            }
-            if MenuItem::new(tl!("Copy")).show(ui).ran {
-                view.pending_action = Some(crate::canvas::ViewAction::CopyPages { cut: false });
-            }
-            if MenuItem::new(tl!("Paste after")).enabled(editable).show(ui).ran {
-                view.pending_action = Some(crate::canvas::ViewAction::PastePages);
+            Divider::horizontal().show(ui);
+            let pages = view.target_pages();
+            for (degrees, label) in [(90, tl!("Rotate clockwise")), (-90, tl!("Rotate counterclockwise"))] {
+                if MenuItem::new(label).enabled(editable).show(ui).ran {
+                    result.edit = Some(halopdf_engine::Edit::RotatePages { pages: pages.clone(), degrees });
+                }
             }
             // Never every page: a document keeps at least one.
-            let some_left = view.target_pages().len() < count;
-            if MenuItem::new(tl!("Delete pages")).enabled(editable && some_left).show(ui).ran {
+            if MenuItem::new(tl!("Delete pages")).enabled(editable && pages.len() < count).show(ui).ran {
                 delete_pages(view, count, doc.edit_generation());
+            }
+            Divider::horizontal().show(ui);
+            if MenuItem::new(tl!("Page properties")).show(ui).ran {
+                result.command = Some("page.properties");
             }
         });
         if menu.output.closed.is_some() {

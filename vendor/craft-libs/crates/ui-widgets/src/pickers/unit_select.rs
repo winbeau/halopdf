@@ -91,6 +91,8 @@ pub struct UnitSelect<'a> {
     unit_event: EditEvents<UnitKind>,
     /// The number child's range alert of this pass, kept from `paint` to `finish`.
     out_of_range: Option<RangeAlert>,
+    /// The width of a content-sized unit select with room for both, kept from `measure` to `paint`.
+    whole: Option<f32>,
 }
 
 impl<'a> UnitSelect<'a> {
@@ -106,6 +108,7 @@ impl<'a> UnitSelect<'a> {
             number_enabled: None,
             unit_event: EditEvents::new(),
             out_of_range: None,
+            whole: None,
         }
         .label(label)
     }
@@ -159,7 +162,13 @@ impl Component for UnitSelect<'_> {
         let mut select = sized(Select::new(self.select_name(&group), Bind::<UnitKind>::given(Mixed::Mixed), self.units), cx.resolved);
         let number = cx.child("number", &mut number, Proposal::Ideal);
         let select = cx.child("unit", &mut select, Proposal::Ideal);
-        Vec2::new(number_width(cx.resolved, cx.style) + cx.gap() + select.x, number.y.max(select.y))
+        let field = number_width(cx.resolved, cx.style);
+        let rest = cx.gap() + select.x;
+        // In a column too narrow for both, a content-sized number gives way, down to a few digits, and the unit stays whole.
+        let room = cx.column_room().filter(|_| cx.resolved.sizing() == Some(Sizing::Content));
+        self.whole = room.map(|_| field + rest);
+        let width = (field + rest).min(room.unwrap_or(f32::INFINITY).max(field * LEAST_NUMBER + rest));
+        Vec2::new(width, number.y.max(select.y))
     }
 
     fn bind(&mut self) -> Option<BindMut<'_, Option<f64>>> {
@@ -171,7 +180,8 @@ impl Component for UnitSelect<'_> {
     /// is adopted as the component's own.
     fn paint(&mut self, ui: &mut PaintUi<'_>, cx: &Cx<'_, Self>) {
         let group = cx.label();
-        let (number_rect, select_rect) = arrange(cx.rect.size(), cx.style.metrics.gap, number_width(cx.resolved, cx.style));
+        let short = self.whole.map_or(0.0, |whole| (whole - cx.rect.width()).max(0.0));
+        let (number_rect, select_rect) = arrange(cx.rect.size(), cx.style.metrics.gap, number_width(cx.resolved, cx.style) - short);
         let flow = Flow::new(cx.rect, cx.flow.is_rtl());
         let place = |logical: Rect| flow.to_physical(logical.translate(cx.rect.min.to_vec2()));
         let kind = match self.unit.reborrow().get() {
@@ -192,6 +202,9 @@ impl Component for UnitSelect<'_> {
         UnitSelectOutput { edit: cx.edit_response(), unit: self.unit_event, out_of_range: self.out_of_range }
     }
 }
+
+/// The share of its width the number field keeps in a column too narrow for it.
+const LEAST_NUMBER: f32 = 0.6;
 
 /// The unit select's select, content-sized as the unit select is: as wide as its longest unit.
 fn sized<'s>(select: Select<'s, UnitKind>, resolved: &Resolved<'_>) -> Select<'s, UnitKind> {

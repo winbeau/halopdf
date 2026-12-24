@@ -1,6 +1,6 @@
 //! `runtime::install`: adds the runtime plugin once and sets the egui options the runtime owns.
 
-use crate::runtime::egui::{clipboard, input, plugin};
+use crate::runtime::egui::{clipboard, input, line_breaks, plugin};
 use crate::runtime::env::{self, SystemReader, system};
 use crate::runtime::pen::PenSource;
 use crate::runtime::{commands, frame, pen, windows};
@@ -219,6 +219,7 @@ pub fn install(ctx: &Context, spec: InstallSpec) -> Result<(), InstallError> {
     commands::install(ctx, spec.stories).map_err(InstallError::Commands)?;
     looks.store(ctx);
     input::clear_shortcuts(ctx);
+    line_breaks::install(ctx);
     input::set_wheel_modifiers(ctx, spec.wheel.zoom, spec.wheel.sideways);
     system::install(ctx, spec.system);
     pen::install(ctx, spec.pen);

@@ -58,6 +58,13 @@ fn file_with(dir: &Path, extension: &str) -> PathBuf {
     std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()).find(|p| p.extension().and_then(|x| x.to_str()) == Some(extension)).unwrap()
 }
 
+/// The metadata of the snapshot in `dir`; `None` when there is none that can be read.
+fn metadata(dir: &Path) -> Option<serde_json::Value> {
+    let files = std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path());
+    let path = files.into_iter().find(|p| p.extension().is_some_and(|x| x == "json"))?;
+    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+
 /// What the harness drives: the app's host services.
 struct Rig {
     files: Arc<ScriptedFiles>,
@@ -452,6 +459,8 @@ fn missing_or_corrupt_metadata_recovers_the_snapshot_without_an_original_path() 
         let mut h = harness_of(app);
         h.get_by_label("Recover").click();
         settle(&mut h, &rig, "recovery without valid metadata", |app| app.views.len() == 1);
+        // The metadata is replaced in the background.
+        settle(&mut h, &rig, "new metadata", |_| metadata(&dir).is_some());
         let app = h.state();
         let doc = app.session.get(app.views[0].id).unwrap();
         assert!(doc.dirty);
@@ -459,7 +468,7 @@ fn missing_or_corrupt_metadata_recovers_the_snapshot_without_an_original_path() 
         assert_eq!(doc.info.pages.len(), 2, "the edit survived missing metadata: {case}");
         assert_eq!(std::fs::read(&entry.path).unwrap(), saved, "{case}");
         // The damaged sidecar was replaced with metadata for the recovered snapshot.
-        let json: serde_json::Value = serde_json::from_slice(&std::fs::read(file_with(&dir, "json")).unwrap()).unwrap();
+        let json = metadata(&dir).unwrap();
         assert!(json.get("original").is_none_or(serde_json::Value::is_null), "{case}");
         assert!(json.get("name").is_some(), "{case}");
     }
@@ -481,12 +490,14 @@ fn an_encrypted_snapshot_without_metadata_still_requires_its_password() {
     assert!(h.state().views.is_empty());
     type_password(&mut h, "pw");
     settle(&mut h, &rig, "unlocked orphan recovery", |app| app.views.len() == 1);
+    // The metadata is written in the background.
+    settle(&mut h, &rig, "new metadata", |_| metadata(&dir).is_some());
     let app = h.state();
     let doc = app.session.get(app.views[0].id).unwrap();
     assert!(doc.dirty);
     assert_eq!(doc.path, None);
     assert_eq!(doc.info.pages.len(), 1);
     assert_eq!(std::fs::read(&entry.path).unwrap(), saved, "recovery must not rewrite encrypted bytes");
-    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(file_with(&dir, "json")).unwrap()).unwrap();
+    let json = metadata(&dir).unwrap();
     assert_eq!(json["protected"], true, "the replacement metadata records that the snapshot is encrypted");
 }

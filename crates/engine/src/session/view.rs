@@ -58,6 +58,18 @@ impl Session {
         format!("{who}at {time}, {date}")
     }
 
+    /// [`Self::stamp_by_line`] for a stamp in the language of `words`: "张三 2026年12月23日 14:14" in Chinese.
+    pub fn stamp_by_line_in(&self, words: halopdf_annot::StampWords, author: &str) -> String {
+        if words == halopdf_annot::StampWords::English {
+            return self.stamp_by_line(author);
+        }
+        let offset = self.local_offset();
+        let d = self.now().map(|t| halopdf_cos::pdf_date(t + offset)).unwrap_or_default();
+        let part = |a: usize, b: usize| d.get(a..b).and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+        let when = format!("{}年{}月{}日 {}:{:02}", part(2, 6), part(6, 8), part(8, 10), part(10, 12), part(12, 14));
+        format!("{} {when}", author.trim()).trim_start().to_owned()
+    }
+
     /// A custom stamp's text line (#1741): `template` with `{name}` (the author), `{date}`
     /// ("Oct 02, 2026") and `{time}` ("2:14 pm") filled in now, in local time, as the dynamic
     /// stamps' "By" line has them. Cut to [`MAX_STAMP_LINE`](crate::MAX_STAMP_LINE) characters.

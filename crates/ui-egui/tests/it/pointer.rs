@@ -1599,7 +1599,7 @@ fn with_prepare_a_right_click_beside_the_selected_field_opens_the_pages_menu() {
     let blank = at(&h, 60.0, 300.0);
     right_click(&mut h, blank);
     assert!(h.query_by_label("Duplicate…").is_none(), "no field menu on the empty page");
-    assert!(h.query_by_label("Marquee Zoom").is_some(), "the page's menu");
+    assert!(h.query_by_label("Take a snapshot").is_some(), "the page's menu");
     h.key_press(egui::Key::Escape);
     h.run_steps(3);
     right_click(&mut h, on_box);
@@ -1785,7 +1785,7 @@ fn a_right_click_between_the_pages_opens_the_page_menu_not_the_selected_comments
     assert!(!one.contains(gap) && !two.contains(gap), "between the pages: {one:?} {two:?}");
     right_click(&mut h, gap);
     assert_eq!(h.state().views[0].session.comments.primary(), None);
-    assert!(h.query_by_label("Rotate view counterclockwise").is_some(), "the page menu opens");
+    assert!(h.query_by_label("Take a snapshot").is_some(), "the page menu opens");
     assert!(h.query_by_label("Reply").is_none(), "not the comment's");
 }
 
