@@ -102,9 +102,9 @@ pub struct NavState {
     /// The fixed end of an extended selection.
     pub anchor: Option<usize>,
     /// Positions a page move covers.
-    pub(in crate) page: usize,
+    pub page: usize,
     /// Whether a move past an end continues at the other end.
-    pub(in crate) wrap: bool,
+    pub wrap: bool,
     /// `Cell`: the column of the lead cell.
     pub column: usize,
 }

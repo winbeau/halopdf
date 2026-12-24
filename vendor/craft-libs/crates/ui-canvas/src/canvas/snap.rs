@@ -28,7 +28,7 @@ pub struct Snap {
 #[non_exhaustive]
 pub struct GestureSnap {
     /// Whether the gesture reads the suspend key itself, so that key does not suspend snapping.
-    pub(in crate) reads_suspend_key: bool,
+    pub reads_suspend_key: bool,
     /// The kinds of target the gesture snaps to (an explicit Distort snaps its corners to guides only).
     pub kinds: craft_behavior::geometry::SnapKinds,
 }
@@ -148,13 +148,13 @@ impl std::fmt::Debug for Snap {
 /// Whether the modifiers held now turn snapping off: the `suspend` key ([`SnapSuspend::is_held`]; Control by default,
 /// Photoshop's rule) suspends it while held, unless the gesture reads that key itself (`gesture_reads_key`: off macOS
 /// Ctrl on a transform box corner distorts). Every snapped drag applies it, whatever its targets are.
-pub(in crate) fn snap_suspended(mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> bool {
+pub fn snap_suspended(mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> bool {
     suspend.is_held(mods, os) && !gesture_reads_key
 }
 
 /// How far, in document units under `view`, a dragged point still snaps to a target: [`SNAP_PX`] screen points, or
 /// `None` while [`snap_suspended`] holds.
-pub(in crate) fn snap_tolerance(view: &CanvasView, mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> Option<f64> {
+pub fn snap_tolerance(view: &CanvasView, mods: Mods, os: Platform, suspend: SnapSuspend, gesture_reads_key: bool) -> Option<f64> {
     (!snap_suspended(mods, os, suspend, gesture_reads_key)).then(|| view.doc_len(SNAP_PX as f32))
 }
 

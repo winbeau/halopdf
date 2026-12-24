@@ -246,19 +246,6 @@ impl GridCursor {
         self.next % self.columns.len().max(1)
     }
 
-    /// The cell last placed measured `size` after all: its column and row record that, and a `Content` column offers
-    /// the cells after it in this pass the wider width.
-    pub(in crate) fn widen(&mut self, size: Vec2) {
-        let Some(placed) = self.next.checked_sub(1) else { return };
-        let count = self.columns.len().max(1);
-        let (column, row) = (placed % count, placed / count);
-        self.measured.columns[column] = self.measured.columns[column].max(size.x);
-        self.measured.rows[row] = self.measured.rows[row].max(size.y);
-        if let (Some(ColumnWidth::Content), Some(width)) = (self.columns.get(column), self.widths.get_mut(column)) {
-            *width = width.max(size.x);
-        }
-    }
-
     /// What this pass measured.
     pub fn measured(&self) -> &GridMeasure {
         &self.measured

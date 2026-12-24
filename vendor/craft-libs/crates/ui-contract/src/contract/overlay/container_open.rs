@@ -75,11 +75,6 @@ pub(crate) fn set_opener_open(stage: &mut MemoryStage, opener: &Opener, open: bo
 pub struct Popup;
 
 impl Popup {
-    /// Opens the container hung from `opener` (a [`PopupHandle`] or the id of the opener's response).
-    pub fn open<C: Component>(opener: impl Into<Id>, cx: &mut Cx<'_, C>) {
-        Self::write(opener.into(), cx, Some(true));
-    }
-
     /// Closes the container hung from `opener`.
     pub fn close<C: Component>(opener: impl Into<Id>, cx: &mut Cx<'_, C>) {
         Self::write(opener.into(), cx, Some(false));

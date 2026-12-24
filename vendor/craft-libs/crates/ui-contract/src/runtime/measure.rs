@@ -165,7 +165,7 @@ pub fn effect(ctx: &Context, what: &'static str) -> bool {
 /// Takes the entries of the one-shot `queue` that `wanted` accepts. A measuring run takes none and leaves the queue
 /// whole, so the real run finds them. Every take of a one-shot queue that a body or a component's
 /// steps can reach goes through here.
-pub(in crate) fn take_queued<T>(ctx: &Context, queue: &mut Vec<T>, wanted: impl Fn(&T) -> bool) -> Vec<T> {
+pub fn take_queued<T>(ctx: &Context, queue: &mut Vec<T>, wanted: impl Fn(&T) -> bool) -> Vec<T> {
     if active(ctx) {
         return Vec::new();
     }
@@ -644,10 +644,4 @@ pub(crate) fn count_measure_ask(ctx: &Context, name: &'static str) {
         Some((_, count)) => *count += 1,
         None => log.asks.push((name, 1)),
     });
-}
-
-/// The leaf types that were asked to measure in the last pass, and how many times each.
-#[cfg(feature = "testing")]
-pub(in crate) fn last_pass_measure_asks(ctx: &Context) -> Vec<(&'static str, u32)> {
-    last_totals(ctx, |log| log.asks.clone(), Vec::new())
 }

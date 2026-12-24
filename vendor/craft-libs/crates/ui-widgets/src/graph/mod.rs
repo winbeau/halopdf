@@ -7,22 +7,15 @@
 mod kind;
 pub(crate) mod node;
 
-pub(in crate) use kind::NodeEvent; /*G15*/
-pub(in crate) use kind::NodeId; /*G15*/
-pub(in crate) use kind::NodeKind; /*G15*/
-pub(in crate) use kind::PortRef; /*G15*/
-pub(in crate) use kind::Wire; /*G15*/
-pub(in crate) use kind::WireDrag; /*G15*/
-pub(in crate) use node::Node; /*G16*/
-pub(in crate) use node::NodeOutput; /*G16*/
-pub(in crate) use node::NodeStyle; /*G16*/
+pub use kind::{NodeEvent, NodeId, NodeKind, PortRef, Wire, WireDrag};
+pub use node::Node;
 
 use crate::contract::{
     Bind, BindMut, Collection, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, PaintUi, PartsCx, Pointer as _, Role,
-    SelectMode, Sizing, Styled as _,
+    Styled as _,
 };
 use crate::primitives::{PaintShape, StrokeWidth};
-use crate::style::{ComponentStyle, Stateful, States, StyleColor, StyleCx, SurfaceKind};
+use crate::style::{ComponentStyle, Stateful, States, StyleColor, StyleCx};
 use craft_behavior::{CanvasTransform, FreeLayout, HitLevel, HitPriority, HitShape, ItemSource, Metrics, PartKey, Selection};
 use egui::{Pos2, Rect, Vec2};
 use node::port_center;
@@ -78,23 +71,6 @@ pub struct NodeGraph<'a, E: 'static = ()> {
 }
 
 impl<'a, E: 'static> NodeGraph<'a, E> {
-    /// A graph of the nodes at `positions` (their rects from the graph's top left, in document units) of the
-    /// `kinds`, joined by `wires`.
-    pub(in crate) fn new(positions: &'a [Rect], kinds: &'a [&'a dyn NodeKind<E>], wires: &'a [Wire]) -> Self {
-        let zoom = CanvasTransform::new(1.0, Vec2::ZERO);
-        let props = ContainerProps::new().surface(SurfaceKind::Sunken).arena(true).sizing(Sizing::Fill);
-        let items = CollectionProps::new().select(SelectMode::Multi);
-        NodeGraph { common: Common::new(), props, items, wires, kinds, positions, selection: None, zoom }
-    }
-
-    /// Shows the nodes zoomed and moved by `zoom`, so their inline controls keep working at any scale.
-    #[must_use]
-    pub(in crate) fn zoom(mut self, zoom: CanvasTransform) -> Self {
-        self.props = self.props.transform(zoom);
-        self.zoom = zoom;
-        self
-    }
-
     /// A port's position on screen: the node's place from the graph plus the kind's `port_offset`, through the
     /// zoom. The one function behind the wires' parts, their paint and the loose wire.
     fn port_point(&self, origin: Pos2, port: PortRef) -> Option<Pos2> {

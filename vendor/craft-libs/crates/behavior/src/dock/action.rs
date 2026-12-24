@@ -73,31 +73,31 @@ pub enum DockPlacement<P> {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(bound(deserialize = "P: serde::Deserialize<'de>"))]
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct Location<P> {
+pub struct Location<P> {
     /// The window rect when the panel was floating. Saved as `[x, y, width, height]`.
     #[serde(with = "crate::dock::rect_serde::option", default)]
-    pub(in crate) floating: Option<Rect>,
+    pub floating: Option<Rect>,
     /// The panel the placement is relative to.
     pub anchor: Option<P>,
     /// Where the panel sat relative to `anchor`.
     pub placement: DockPlacement<P>,
     /// The size of the split the panel's frame was in, when it had one.
-    pub(in crate) size: Option<SplitSize>,
+    pub size: Option<SplitSize>,
     /// Accordion state to restore if the destination is still an accordion.
-    pub(in crate) stack: Option<(bool, Option<f32>)>,
+    pub stack: Option<(bool, Option<f32>)>,
     /// A split's complete sibling subtree. This retains placement around a nested workspace,
     /// rather than accidentally inserting beside only its first leaf when restoring.
     #[serde(default)]
-    pub(in crate) sibling: Vec<P>,
+    pub sibling: Vec<P>,
     /// Group and column state when the panel was in a column, docked or floating. Applies when
     /// restoring creates a new group, column, dock or window for the panel.
     #[serde(default)]
-    pub(in crate) group: Option<GroupLocation>,
+    pub group: Option<GroupLocation>,
     /// The panels of its group that closed in the same batch of actions, itself included, in group order; empty
     /// when it closed alone. Reopening any of them brings back the others that are still hidden and were closed with
     /// it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(in crate) closed_with: Vec<P>,
+    pub closed_with: Vec<P>,
 }
 
 /// Groups, columns and floating windows are named by a panel they contain.
@@ -344,7 +344,7 @@ pub enum Action<P> {
 
 impl<P> Location<P> {
     /// A location relative to `anchor` by `placement`, with no recorded sizes or siblings.
-    #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn new(anchor: Option<P>, placement: DockPlacement<P>) -> Self {
+    pub fn new(anchor: Option<P>, placement: DockPlacement<P>) -> Self {
         Self { floating: None, anchor, placement, size: None, stack: None, sibling: Vec::new(), group: None, closed_with: Vec::new() }
     }
 }
@@ -376,7 +376,7 @@ impl<P> Action<P> {
     }
 
     /// Builds [`Action::OpenAt`].
-    pub(in crate) fn open_at(panel: P, anchor: P, placement: DockPlacement<P>) -> Self {
+    pub fn open_at(panel: P, anchor: P, placement: DockPlacement<P>) -> Self {
         Self::OpenAt { panel, anchor, placement }
     }
 

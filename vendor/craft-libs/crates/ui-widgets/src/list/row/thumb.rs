@@ -3,7 +3,6 @@
 #[cfg(doc)]
 use super::ListRow;
 use crate::contract::{Common, Component, Cx, DisabledLook, PaintUi, Role};
-use crate::list::words::ListWords;
 use crate::primitives::ContentPainterCx;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
@@ -50,9 +49,6 @@ pub enum ThumbSize {
 }
 
 impl ThumbSize {
-    /// Every setting a user picks from.
-    pub const ALL: [ThumbSize; 4] = [ThumbSize::None, ThumbSize::Small, ThumbSize::Medium, ThumbSize::Large];
-
     /// The side the setting takes from the small, medium and large sides; 0 for `None`.
     pub(crate) const fn pick(self, sides: [f32; 3]) -> f32 {
         match self {
@@ -60,16 +56,6 @@ impl ThumbSize {
             ThumbSize::Small => sides[0],
             ThumbSize::Medium => sides[1],
             ThumbSize::Large => sides[2],
-        }
-    }
-
-    /// The setting's name in the language of `words`.
-    pub fn label(self, words: &ListWords) -> Label {
-        match self {
-            ThumbSize::None => words.thumb_none.clone(),
-            ThumbSize::Small => words.thumb_small.clone(),
-            ThumbSize::Medium => words.thumb_medium.clone(),
-            ThumbSize::Large => words.thumb_large.clone(),
         }
     }
 }
@@ -107,7 +93,7 @@ impl ThumbTarget {
 /// them together (a frame and its content), where one set of brackets frames each run of adjacent targets. Built from
 /// one [`ThumbTarget`] or an array of them.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(in crate) struct ThumbTargets(Vec<ThumbTarget>);
+pub struct ThumbTargets(Vec<ThumbTarget>);
 
 impl ThumbTargets {
     /// Whether `target` is one of them.
@@ -129,13 +115,13 @@ impl<const N: usize> From<[ThumbTarget; N]> for ThumbTargets {
 }
 
 /// Paints into a thumbnail's rect through the content painter, which is clipped to it.
-pub(in crate) type ThumbPaint<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
+pub type ThumbPaint<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
 
 /// A thumbnail after the first: its painter and the link glyph before it.
 pub(in crate::list) struct Thumb<'a> {
-    pub(in crate) paint: Option<ThumbPaint<'a>>,
+    pub paint: Option<ThumbPaint<'a>>,
     /// The state of the link glyph before an extra thumbnail and its name, a whole pattern with `{row}`.
-    pub(in crate) link: Option<(bool, Label)>,
+    pub link: Option<(bool, Label)>,
 }
 
 /// The payload a thumbnail's drag session carries.

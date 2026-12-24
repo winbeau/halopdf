@@ -15,7 +15,6 @@ use egui::emath::GuiRounding as _;
 use egui::{Color32, ColorImage, Context, Rect, Vec2, pos2, vec2};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 /// What a thumbnail is asked at: the side in pixels, the screen's density and the part of the frame wanted.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,7 +23,7 @@ pub struct ThumbRequest {
     /// The longest side of the picture, in pixels: a multiple of 16.
     pub side: u32,
     /// Pixels per point of the screen it shows on.
-    pub(in crate) pixels_per_point: f32,
+    pub pixels_per_point: f32,
     /// The part of the frame to render, in fractions of the frame (0 to 1 on both axes), or the whole frame. `side`
     /// is then the longest side of that part: a page larger than the texture side on screen asks for the part in
     /// view and shows its detail. The region is part of the picture's revision, so each region has its own
@@ -99,15 +98,15 @@ pub trait ThumbSource<K> {
 #[non_exhaustive]
 pub struct ThumbnailOptions {
     /// The longest side any request is lowered to, rounded down to 16: 512; a page grid sets more.
-    pub(in crate) max_side: u32,
+    pub max_side: u32,
     /// Budgets of the texture store: `TextureStoreOptions::thumbnails`.
-    pub(in crate) store: TextureStoreOptions,
+    pub store: TextureStoreOptions,
     /// Lanes of the queue for `Later` renders; see `LoaderOptions::lanes`.
-    pub(in crate) lanes: usize,
+    pub lanes: usize,
     /// Where the lanes run; see `LoaderOptions::jobs`.
-    pub(in crate) jobs: Option<Arc<dyn Jobs>>,
+    pub jobs: Option<Arc<dyn Jobs>>,
     /// Renders on the UI thread per pass: 16.
-    pub(in crate) renders_per_pass: usize,
+    pub renders_per_pass: usize,
 }
 
 impl ThumbnailOptions {
@@ -129,27 +128,6 @@ impl ThumbnailOptions {
         self.store = store;
         self
     }
-
-    /// Lanes of the queue for `Later` renders.
-    #[must_use]
-    pub(in crate) fn lanes(mut self, lanes: usize) -> Self {
-        self.lanes = lanes;
-        self
-    }
-
-    /// Where the lanes run.
-    #[must_use]
-    pub(in crate) fn jobs(mut self, jobs: Arc<dyn Jobs>) -> Self {
-        self.jobs = Some(jobs);
-        self
-    }
-
-    /// Renders on the UI thread per pass.
-    #[must_use]
-    pub(in crate) fn renders_per_pass(mut self, renders: usize) -> Self {
-        self.renders_per_pass = renders;
-        self
-    }
 }
 
 impl Default for ThumbnailOptions {
@@ -161,7 +139,7 @@ impl Default for ThumbnailOptions {
 /// How [`Thumbnails::paint`] fits a picture into its cell.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum ThumbFit {
+pub enum ThumbFit {
     /// The whole picture, as large as fits, centred ([`fit_rect`]); the checkerboard is under the picture only, so
     /// the frame's empty sides stay the row's.
     #[default]
@@ -175,17 +153,17 @@ pub(in crate) enum ThumbFit {
 #[non_exhaustive]
 pub struct ThumbPaint {
     /// How the picture fits its box.
-    pub(in crate) fit: ThumbFit,
+    pub fit: ThumbFit,
     /// The transparency grid behind the picture (default on). Off for opaque pictures such as photos and pages.
     /// Ignored while `paper` is set.
-    pub(in crate) checker: bool,
+    pub checker: bool,
     /// The paper the picture sits on, when the document gives one: a fill under the picture's rect in place of the
     /// transparency grid (default none). It wins over `checker`; the two never paint together.
-    pub(in crate) paper: Option<DataColor>,
+    pub paper: Option<DataColor>,
     /// Multiplies the picture (default untinted): a dimmed row's faint thumbnail.
-    pub(in crate) tint: DataColor,
+    pub tint: DataColor,
     /// What a picture that is not ready, or failed, shows: a glyph or a caption (default `Glyph`).
-    pub(in crate) states: StateLook,
+    pub states: StateLook,
 }
 
 /// What a thumbnail that is not ready, or failed, shows.
@@ -208,14 +186,14 @@ impl Default for ThumbPaint {
 impl ThumbPaint {
     /// Sets how the picture fits its box.
     #[must_use]
-    pub(in crate) fn fit(mut self, fit: ThumbFit) -> Self {
+    pub fn fit(mut self, fit: ThumbFit) -> Self {
         self.fit = fit;
         self
     }
 
     /// Sets whether the transparency grid shows behind the picture.
     #[must_use]
-    pub(in crate) fn checker(mut self, checker: bool) -> Self {
+    pub fn checker(mut self, checker: bool) -> Self {
         self.checker = checker;
         self
     }
@@ -225,13 +203,6 @@ impl ThumbPaint {
     #[must_use]
     pub fn paper(mut self, paper: DataColor) -> Self {
         self.paper = Some(paper);
-        self
-    }
-
-    /// Sets the tint that multiplies the picture.
-    #[must_use]
-    pub(in crate) fn tint(mut self, tint: DataColor) -> Self {
-        self.tint = tint;
         self
     }
 
@@ -302,18 +273,12 @@ impl<K: TextureKey> Clone for Thumbnails<K> {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ const _: () = {
+const _: () = {
     const fn send_sync<T: Send + Sync + Clone + 'static>() {}
     send_sync::<Thumbnails<u64>>();
 };
 
 impl<K: TextureKey> Thumbnails<K> {
-    /// Seconds `key` has waited for its picture since its job was queued, `None` when no job of it waits
-    /// (`TextureLoader::waited`).
-    pub(in crate) fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
-        self.loader.waited(ctx, key)
-    }
-
     /// The thumbnails stored in `ctx` under `salt`, made with `options` the first time; the loader and its store
     /// live under the same salt.
     pub fn in_context(ctx: &Context, salt: impl std::hash::Hash + std::fmt::Debug, options: ThumbnailOptions) -> Self {
@@ -422,12 +387,6 @@ impl<K: TextureKey> Thumbnails<K> {
         }
     }
 
-    /// Stops the queue of `Later` renders and waits up to `timeout` for the running ones to end
-    /// (`TextureLoader::shutdown`); returns whether they have. For an app about to exit the process.
-    pub(in crate) fn shutdown(&self, timeout: Duration) -> bool {
-        self.loader.shutdown(timeout)
-    }
-
     /// Freezes the shown pictures while `hold`: no render starts and no job is queued; `state` returns the current
     /// picture of each key (as `Loading` when its revision moved on). Results of jobs already running still land.
     pub fn hold(&self, hold: bool) {
@@ -463,7 +422,7 @@ pub fn fit_rect(cell: Rect, picture: Vec2) -> Rect {
 /// side at least 1: texel `(tx, ty)` is `sample(x, y)` at the document pixel under the texel's centre, `x` and `y`
 /// counted from the frame's top left (the caller adds the frame's origin). `sample` returns sRGBA, unmultiplied. A
 /// frame smaller than the side is sampled nearest, larger ones point-sampled at texel centres.
-pub(in crate) fn thumb_image(frame: PixelSize, longest_side: u32, mut sample: impl FnMut(u32, u32) -> [u8; 4]) -> ColorImage {
+pub fn thumb_image(frame: PixelSize, longest_side: u32, mut sample: impl FnMut(u32, u32) -> [u8; 4]) -> ColorImage {
     let PixelSize { width, height, .. } = thumb_size(frame, longest_side);
     let (frame_width, frame_height) = (u64::from(frame.width.max(1)), u64::from(frame.height.max(1)));
     let mut pixels = Vec::with_capacity(width as usize * height as usize);
@@ -609,30 +568,6 @@ impl<K: std::hash::Hash + PartialEq + Clone + Send + 'static> FakeThumbSource<K>
     pub fn aspect(mut self, width: u32, height: u32) -> Self {
         self.aspect = PixelSize::new(width.max(1), height.max(1));
         self
-    }
-
-    /// These keys fail.
-    #[must_use]
-    pub(in crate) fn failing(mut self, keys: impl IntoIterator<Item = K>) -> Self {
-        self.failing.extend(keys);
-        self
-    }
-
-    /// These keys have no picture.
-    #[must_use]
-    pub fn blank(mut self, keys: impl IntoIterator<Item = K>) -> Self {
-        self.blank.extend(keys);
-        self
-    }
-
-    /// Every key's revision.
-    pub(in crate) fn set_revision(&mut self, revision: u64) {
-        self.revision = revision;
-    }
-
-    /// Moves every key's revision on by one.
-    pub(in crate) fn bump(&mut self) {
-        self.revision += 1;
     }
 }
 

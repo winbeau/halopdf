@@ -11,15 +11,9 @@ pub(crate) mod popover;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use calendar::Calendar; /*G65*/
-pub(in crate) use calendar::CalendarOutput; /*G65*/
-pub(in crate) use calendar::CalendarStyle; /*G65*/
-pub use calendar::CalendarView; /*G65*/
-pub(in crate) use calendar::local_month_grid; /*G65*/
-pub use calendar::month_grid; /*G65*/
-pub(in crate) use codec::DateCodec;
-pub use popover::CalendarPopover; /*G66*/
-pub(in crate) use popover::CalendarPopoverStyle; /*G66*/
+pub use calendar::{Calendar, CalendarView, month_grid};
+pub use codec::DateCodec;
+pub use popover::CalendarPopover;
 
 use super::words::PickerWords;
 use crate::buttons::IconButton;
@@ -146,7 +140,7 @@ impl PickedDate {
     }
 
     /// How much of a date the value names: year, month or day.
-    pub(in crate) fn precision(&self) -> DatePrecision {
+    pub fn precision(&self) -> DatePrecision {
         match (self.month, self.day) {
             (Some(_), Some(_)) => DatePrecision::Day,
             (Some(_), None) => DatePrecision::Month,
@@ -155,24 +149,24 @@ impl PickedDate {
     }
 
     /// The first day it covers, at day precision.
-    pub(in crate) fn first_day(&self) -> PickedDate {
+    pub fn first_day(&self) -> PickedDate {
         Self::day(self.year, self.month.unwrap_or(1), self.day.unwrap_or(1))
     }
 
     /// The last day it covers, at day precision.
-    pub(in crate) fn last_day(&self) -> PickedDate {
+    pub fn last_day(&self) -> PickedDate {
         let month = self.month.unwrap_or(12);
         Self::day(self.year, month, self.day.unwrap_or_else(|| CalendarDate::days_in_month(i64::from(self.year), month)))
     }
 
     /// The calendar date of its first day, for `craft_i18n::DateFormat::format`.
-    pub(in crate) fn calendar_date(&self) -> Option<CalendarDate> {
+    pub fn calendar_date(&self) -> Option<CalendarDate> {
         let first = self.first_day();
         CalendarDate::new(i64::from(first.year), first.month?, first.day?)
     }
 
     /// The day-precision value of `date`; `None` for a year outside the four digits.
-    pub(in crate) fn from_calendar_date(date: CalendarDate) -> Option<Self> {
+    pub fn from_calendar_date(date: CalendarDate) -> Option<Self> {
         let year = i32::try_from(date.year).ok().filter(|y| (0..=LAST_YEAR).contains(y))?;
         Some(Self::day(year, date.month, date.day))
     }
@@ -182,7 +176,7 @@ impl PickedDate {
     }
 
     /// Whether any day of it lies between `min` and `max`, each optional and inclusive.
-    pub(in crate) fn in_bounds(&self, min: Option<&PickedDate>, max: Option<&PickedDate>) -> bool {
+    pub fn in_bounds(&self, min: Option<&PickedDate>, max: Option<&PickedDate>) -> bool {
         min.is_none_or(|m| self.last_day().day_key() >= m.first_day().day_key())
             && max.is_none_or(|m| self.first_day().day_key() <= m.last_day().day_key())
     }
@@ -225,12 +219,6 @@ pub struct DatePicker<'a> {
 }
 
 impl<'a> DatePicker<'a> {
-    /// A date picker named `label` over `value`, at every precision.
-    pub(in crate) fn new(label: impl Into<Label>, value: Bind<'a, Option<PickedDate>>) -> Self {
-        DatePicker { common: Common::new(), value, precisions: &DatePrecision::ALL, min: None, max: None, today: None, first_weekday: None }
-            .label(label)
-    }
-
     fn offered(&self) -> &'a [DatePrecision] {
         offered(self.precisions)
     }

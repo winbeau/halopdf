@@ -4,7 +4,7 @@
 mod place;
 pub mod reading;
 
-pub(in crate) use reading::GuideReading;
+pub use reading::GuideReading;
 
 use super::words::CanvasControlWords;
 use crate::canvas::{
@@ -38,7 +38,7 @@ pub(super) const GUIDE: PartKey = PartKey::new("guide");
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "canvasGuides")]
 #[non_exhaustive]
-pub(in crate) enum GuideCommands {
+pub enum GuideCommands {
     /// Open the dialog that places a guide by its numbers.
     #[command(label = "New Guide…")]
     New,
@@ -402,16 +402,16 @@ impl<'a> Guides<'a> {
 #[non_exhaustive]
 pub struct GuidesOutput {
     /// The edit of the guide vector: a drag is one `Begin` to `Commit`; a nudge or a delete is a `Set`.
-    pub(in crate) edit: EditResponse<Vec<Guide>>,
+    pub edit: EditResponse<Vec<Guide>>,
     /// The selection the guides ask for: `Some(None)` deselects.
-    pub(in crate) select: Option<Option<GuideKey>>,
+    pub select: Option<Option<GuideKey>>,
     /// A guide released where it was pressed: its key, the modifiers held (Alt-click turns a guide) and the document
     /// point.
-    pub(in crate) clicked: Option<(GuideKey, Mods, Point)>,
+    pub clicked: Option<(GuideKey, Mods, Point)>,
     /// A guide pressed twice, for the guide dialog.
-    pub(in crate) double_clicked: Option<GuideKey>,
+    pub double_clicked: Option<GuideKey>,
     /// A guide clicked with the secondary button, for the app's guide menu, and where it was asked for the menu.
-    pub(in crate) context: Option<(GuideKey, Pos2)>,
+    pub context: Option<(GuideKey, Pos2)>,
 }
 
 impl Outcome for GuidesOutput {

@@ -9,16 +9,9 @@ use egui::{Context, Id};
 #[non_exhaustive]
 pub struct GuideReading {
     /// The axis the guide runs along.
-    pub(in crate) along: Axis,
+    pub along: Axis,
     /// The guide's position across that axis, in document units.
-    pub(in crate) position: f64,
-}
-
-impl GuideReading {
-    /// The reading of a guide running `along` at `position`.
-    pub(in crate) const fn new(along: Axis, position: f64) -> Self {
-        Self { along, position }
-    }
+    pub position: f64,
 }
 
 /// The guide a drag is moving or creating on the canvas `canvas`, read from the note the guides set on their running

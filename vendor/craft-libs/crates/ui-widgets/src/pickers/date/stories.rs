@@ -1,29 +1,18 @@
 //! Stories of `DatePicker` and `Calendar`.
 
-use super::{Calendar, CalendarPopover, CalendarView, DatePicker, DatePrecision, PickedDate};
+use super::{Calendar, CalendarPopover, CalendarView, DatePrecision, PickedDate};
 use crate::buttons::Button;
 use crate::contract::overlay::Anchor;
-use crate::contract::{Bind, Props as _, Show as _, ShowContainer as _, Validity, clicked};
+use crate::contract::{Bind, Show as _, ShowContainer as _, clicked};
 use crate::display::Text;
 use crate::layout_components::Stack;
-use crate::runtime::env::Message;
 use crate::testing::{Drive, Fixture, StoryData, StoryOutput, story};
-use craft_behavior::Mixed;
-use craft_theme::ControlSize;
 use egui::{Key, Modifiers, Ui};
 
 const TODAY: (i32, u8, u8) = (2026, 8, 14);
-const EARLIEST: (i32, u8, u8) = (2026, 8, 20);
 
 fn today() -> PickedDate {
     PickedDate::day(TODAY.0, TODAY.1, TODAY.2)
-}
-
-/// Focuses the field and opens the calendar with Alt+Down.
-fn open_calendar(fixture: &mut Fixture) {
-    fixture.key(Key::Tab, Modifiers::NONE);
-    fixture.key(Key::ArrowDown, Modifiers::ALT);
-    fixture.idle(4);
 }
 
 /// The button opens the calendar, which hangs from the date shown above it rather than from the button.

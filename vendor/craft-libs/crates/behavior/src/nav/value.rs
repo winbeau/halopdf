@@ -33,13 +33,13 @@ pub struct ValueSteps {
     /// The largest value.
     pub max: f64,
     /// One arrow press.
-    pub(in crate) small: f64,
+    pub small: f64,
     /// One Page key, or an arrow with the extend modifier.
     pub large: f64,
     /// An arrow with Alt.
-    pub(in crate) fine: f64,
+    pub fine: f64,
     /// One wheel notch.
-    pub(in crate) notch: f64,
+    pub notch: f64,
 }
 
 impl ValueSteps {

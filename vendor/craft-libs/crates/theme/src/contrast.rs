@@ -13,7 +13,7 @@ pub fn text_contrast_min(contrast: Contrast) -> f64 {
 }
 
 /// WCAG relative luminance, 0 (black) to 1 (white). Alpha is ignored.
-pub(in crate) fn relative_luminance(c: Rgba) -> f64 {
+pub fn relative_luminance(c: Rgba) -> f64 {
     let [r, g, b] = c.to_linear();
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }

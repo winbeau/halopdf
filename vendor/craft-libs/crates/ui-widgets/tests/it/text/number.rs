@@ -263,22 +263,6 @@ fn an_inside_glyph_label_scrubs_the_field_in_edit_too() {
     assert!(value.get().unwrap_or_default() > START, "a drag on the glyph in edit raised the value");
 }
 
-/// The one name of `named_field`'s values, tied to its presets row.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Metrics;
-
-impl craft_ui::text::NumberName for Metrics {
-    fn id(self) -> u32 {
-        METRICS_ROW
-    }
-
-    fn from_id(id: u32) -> Option<Self> {
-        (id == METRICS_ROW).then_some(Metrics)
-    }
-}
-
-const METRICS_ROW: u32 = 7;
-
 /// A value the binding's check calls an error stays: the commit goes through, the field reads invalid and its row shows
 /// the message.
 #[trial]

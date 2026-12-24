@@ -71,7 +71,7 @@ pub(super) fn tokens_for(ctx: &Context, inputs: &TokenInputs) -> Arc<UiTokens> {
 
 /// The tokens `inputs` resolve to.
 #[cfg(not(feature = "testing"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn resolved(inputs: &TokenInputs) -> Arc<UiTokens> {
+fn resolved(inputs: &TokenInputs) -> Arc<UiTokens> {
     resolve_inputs(inputs)
 }
 
@@ -79,7 +79,7 @@ pub(super) fn tokens_for(ctx: &Context, inputs: &TokenInputs) -> Arc<UiTokens> {
 /// the same few inputs, and each resolution derives every colour and hashes the whole set; the inputs are compared by
 /// value here, the sizes included.
 #[cfg(feature = "testing")]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn resolved(inputs: &TokenInputs) -> Arc<UiTokens> {
+fn resolved(inputs: &TokenInputs) -> Arc<UiTokens> {
     use std::cell::RefCell;
     /// The newest resolutions the thread keeps.
     const KEPT: usize = 32;
@@ -101,7 +101,7 @@ pub(super) fn tokens_for(ctx: &Context, inputs: &TokenInputs) -> Arc<UiTokens> {
     tokens
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn resolve_inputs(inputs: &TokenInputs) -> Arc<UiTokens> {
+fn resolve_inputs(inputs: &TokenInputs) -> Arc<UiTokens> {
     let appearance =
         Appearance { mode: inputs.mode, contrast: inputs.contrast, size: inputs.density, text_size: inputs.text_size, reduced_motion: false };
     let themes = builtins();
@@ -115,7 +115,7 @@ pub(super) fn tokens_for(ctx: &Context, inputs: &TokenInputs) -> Arc<UiTokens> {
 
 /// What the resolved root tokens depend on. The sizes are compared by identity, as `set_input` does.
 #[derive(Clone)]
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) struct TokenInputs {
+pub(crate) struct TokenInputs {
     pub(super) sizes: Arc<AppSizes>,
     pub(super) theme: ThemeId,
     pub(super) theme_def: Option<Arc<ThemeDef>>,

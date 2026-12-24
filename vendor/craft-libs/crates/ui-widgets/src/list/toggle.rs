@@ -68,26 +68,26 @@ enum CellName {
 #[non_exhaustive]
 pub struct ToggleCell {
     /// The column the cell belongs to.
-    pub(in crate) column: ColumnKey,
+    pub column: ColumnKey,
     /// How the cell draws.
-    pub(in crate) face: ToggleFace,
+    pub face: ToggleFace,
     /// The state it shows.
-    pub(in crate) state: ToggleState,
+    pub state: ToggleState,
     name: CellName,
     /// The tooltip, the same in every row.
-    pub(in crate) tooltip: Option<Label>,
+    pub tooltip: Option<Label>,
     /// A fill under the icon (a layer's label colour).
-    pub(in crate) fill: Option<DataColor>,
+    pub fill: Option<DataColor>,
     /// The off icon shows in every row, not only under the pointer. No effect on a check face.
-    pub(in crate) always_visible: bool,
+    pub always_visible: bool,
     /// The off icon never shows, also under the pointer: an off cell stays empty (a hidden layer's eye box). Wins
     /// over `always_visible`. No effect on a check face.
-    pub(in crate) empty_off: bool,
+    pub empty_off: bool,
     /// A screen reader announces a check box instead of a toggle button: for a setting the row carries rather than
     /// an action on the row.
-    pub(in crate) check_box: bool,
+    pub check_box: bool,
     /// A press on the row's own area shows on the cell: the row's click acts on what the cell shows.
-    pub(in crate) row_press: bool,
+    pub row_press: bool,
 }
 
 impl ToggleCell {
@@ -129,13 +129,6 @@ impl ToggleCell {
         cell
     }
 
-    /// The cell's name for a screen reader in place of its default: a whole pattern with `{row}` for the row's label.
-    #[must_use]
-    pub fn name(mut self, name: impl Into<Label>) -> Self {
-        self.name = CellName::Given(name.into());
-        self
-    }
-
     /// The name pattern the cell announces: the one given, else the list words' for its kind.
     pub(super) fn name_pattern<'a>(&'a self, words: &'a ListWords) -> &'a Label {
         match &self.name {
@@ -145,31 +138,10 @@ impl ToggleCell {
         }
     }
 
-    /// The tooltip of the cell.
-    #[must_use]
-    pub fn tooltip(mut self, tooltip: impl Into<Label>) -> Self {
-        self.tooltip = Some(tooltip.into());
-        self
-    }
-
-    /// Fills the cell under its icon.
-    #[must_use]
-    pub(in crate) fn fill(mut self, color: DataColor) -> Self {
-        self.fill = Some(color);
-        self
-    }
-
     /// The off icon shows in every row.
     #[must_use]
     pub fn always_visible(mut self) -> Self {
         self.always_visible = true;
-        self
-    }
-
-    /// The off icon never shows, also under the pointer: an off cell stays an empty box.
-    #[must_use]
-    pub(in crate) fn empty_off(mut self) -> Self {
-        self.empty_off = true;
         self
     }
 

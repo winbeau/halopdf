@@ -114,11 +114,6 @@ impl DialogFields {
         self.values.get(key)
     }
 
-    /// The value under `key`, mutably.
-    pub(in crate) fn get_mut(&mut self, key: &str) -> Option<&mut FieldValue> {
-        self.values.get_mut(key)
-    }
-
     /// Removes `key` and returns its value.
     pub fn remove(&mut self, key: &str) -> Option<FieldValue> {
         self.values.remove(key)
@@ -180,7 +175,7 @@ impl DialogFields {
     }
 
     /// `Point` as `[x, y]`, else `None`.
-    pub(in crate) fn point(&self, key: &str) -> Option<[f64; 2]> {
+    pub fn point(&self, key: &str) -> Option<[f64; 2]> {
         match self.values.get(key)? {
             FieldValue::Point(p) => Some(*p),
             _ => None,
@@ -217,39 +212,10 @@ impl DialogFields {
         self.values.iter().map(|(k, v)| (k.as_str(), v))
     }
 
-    /// The number of keys.
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    /// True when there are no keys.
-    pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
-    }
-
     /// Records the current values as the opening ones. Dialogs call it on open; a host that
     /// changes a value from outside the dialog (a script) does not move the snapshot.
-    pub(in crate) fn snapshot(&mut self) {
+    pub fn snapshot(&mut self) {
         self.opening = self.values.clone();
-    }
-
-    /// Restores the snapshot. Keys added since the snapshot are kept; keys removed since come
-    /// back. Returns whether anything changed.
-    pub fn reset(&mut self) -> bool {
-        let mut changed = false;
-        for (key, value) in &self.opening {
-            if self.values.get(key) != Some(value) {
-                self.values.insert(key.clone(), value.clone());
-                changed = true;
-            }
-        }
-        changed
-    }
-
-    /// Whether any value differs from the snapshot (Reset is enabled only then).
-    // new.
-    pub fn changed(&self) -> bool {
-        self.opening.iter().any(|(key, value)| self.values.get(key) != Some(value))
     }
 
     /// Keeps only the keys `allowed` names whose value passes `fits`: what a remembered map goes

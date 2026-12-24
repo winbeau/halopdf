@@ -2,15 +2,14 @@
 //! sentence about it, side by side (WordCraft's Insert SmartArt). Opening it settles in a frame or two.
 
 use craft_behavior::{Selection, keyed};
-use craft_ui::contract::{Bind, BodyCx, PaneEdge, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
+use craft_ui::contract::{Bind, SelectMode, Show as _, ShowCollection as _, ShowContainer as _};
 use craft_ui::display::{Picture, PictureSize, Text};
 use craft_ui::layout_components::{Row, Stack};
 use craft_ui::list::{List, ListRow, ThumbAspect, ThumbSize};
-use craft_ui::patterns::dock::{PaneArea, PaneContent, PaneSpec, PaneState};
 use craft_ui::patterns::form_dialogs::FormDialog;
 use craft_ui::testing::{Fixture, trial};
 use craft_ui::tile_grid::{Tile, TileGrid};
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::Rc;
 
 const CATEGORIES: [&str; 8] = ["All", "List", "Process", "Cycle", "Hierarchy", "Relationship", "Matrix", "Pyramid"];
@@ -70,21 +69,6 @@ fn opening(say: fn(&str) -> String) -> (Vec<usize>, Vec<String>) {
     }
     let warned = fixture.texts().iter().map(|t| t.text.clone()).filter(|t| t.contains("PERF WARNING")).collect();
     (passes, warned)
-}
-
-/// The app's one pane, docked at the right with a few rows of text.
-struct TextPane;
-
-impl PaneContent<u32> for TextPane {
-    fn spec(&self, _: &u32) -> PaneSpec {
-        PaneSpec::new("Text Pane", PaneState::docked(PaneEdge::End, 260.0), egui::vec2(260.0, 300.0))
-    }
-
-    fn body(&mut self, _: &u32, ui: &mut egui::Ui, _: &mut BodyCx<'_>) {
-        for line in ["First item", "Second item", "Third item"] {
-            Text::new(line).show(ui);
-        }
-    }
 }
 
 /// egui warns (and draws the warning) when three frames in a row each run a second pass: a layout that never settles.

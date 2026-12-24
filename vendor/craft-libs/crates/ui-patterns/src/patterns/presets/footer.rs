@@ -45,13 +45,13 @@ pub enum PresetFooterEvent<K> {
 /// What a [`PresetFooter`] reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PresetFooterOutput<K> {
+pub struct PresetFooterOutput<K> {
     /// The footer row's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// What was pressed or dropped this pass, in order.
-    pub(in crate) events: Vec<PresetFooterEvent<K>>,
+    pub events: Vec<PresetFooterEvent<K>>,
     /// The size slider's edit; `None` when the slider is off.
-    pub(in crate) zoom: Option<EditResponse<f64>>,
+    pub zoom: Option<EditResponse<f64>>,
 }
 
 impl<K> Outcome for PresetFooterOutput<K> {
@@ -97,15 +97,8 @@ impl<'a> PresetFooterOptions<'a> {
     }
 
     /// Whether the size slider is shown (default yes).
-    pub(in crate) fn slider(mut self, slider: bool) -> Self {
+    pub fn slider(mut self, slider: bool) -> Self {
         self.slider = slider;
-        self
-    }
-
-    /// The host's own controls before the slider (a "Current Tool Only" check box). The footer runs it each time its
-    /// region runs.
-    pub(in crate) fn leading(mut self, add: impl Fn(&mut Ui) + 'a) -> Self {
-        self.leading = Some(Arc::new(add));
         self
     }
 
@@ -122,7 +115,7 @@ impl<'a> PresetFooterOptions<'a> {
     }
 
     /// A host action before New Group, reported as [`PresetFooterEvent::Custom`] with its index.
-    pub(in crate) fn action(mut self, action: FooterAction) -> Self {
+    pub fn action(mut self, action: FooterAction) -> Self {
         self.actions.push(action);
         self
     }
@@ -140,7 +133,7 @@ impl<'a> PresetFooterOptions<'a> {
 #[must_use = "show the footer with `show`"]
 #[derive(crate::contract::Pattern)]
 #[pattern(probe(PresetFooter<'static, u32>))]
-pub(in crate) struct PresetFooter<'a, K> {
+pub struct PresetFooter<'a, K> {
     zoom: Bind<'a, f64>,
     range: TileZoom,
     count: Option<usize>,
@@ -150,12 +143,12 @@ pub(in crate) struct PresetFooter<'a, K> {
 
 impl<'a, K> PresetFooter<'a, K> {
     /// A footer whose slider edits the thumbnail zoom `zoom` (`PresetState::zoom`).
-    pub(in crate) fn new(zoom: Bind<'a, f64>) -> Self {
+    pub fn new(zoom: Bind<'a, f64>) -> Self {
         PresetFooter { zoom, range: TileZoom::Ladder, count: None, options: PresetFooterOptions::new(), keys: PhantomData }
     }
 
     /// How the slider steps and what it spans; use the browser's.
-    pub(in crate) fn range(mut self, range: TileZoom) -> Self {
+    pub fn range(mut self, range: TileZoom) -> Self {
         self.range = range;
         self
     }
@@ -167,7 +160,7 @@ impl<'a, K> PresetFooter<'a, K> {
     }
 
     /// The host's pieces and actions.
-    pub(in crate) fn options(mut self, options: PresetFooterOptions<'a>) -> Self {
+    pub fn options(mut self, options: PresetFooterOptions<'a>) -> Self {
         self.options = options;
         self
     }
@@ -175,7 +168,7 @@ impl<'a, K> PresetFooter<'a, K> {
 
 /// Which footer button an index of the shown actions is.
 #[derive(Clone, Copy)]
-#[allow(dead_code, unused_imports)]/*K*/ enum Slot {
+enum Slot {
     Custom(usize),
     NewGroup,
     New,

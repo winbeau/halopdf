@@ -7,7 +7,7 @@ use craft_ui::contract::{Bind, Show as _, ShowContainer as _};
 use craft_ui::pickers::{CalendarPopover, CalendarView, DatePrecision, PickedDate};
 use craft_ui::runtime::env::Env;
 use craft_ui::testing::Fixture;
-use egui::{Key, Modifiers, Ui};
+use egui::Ui;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

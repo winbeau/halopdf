@@ -41,13 +41,6 @@ pub struct Switch<'a> {
     value: Bind<'a, bool>,
 }
 
-impl<'a> Switch<'a> {
-    /// A switch of `value`.
-    pub fn new(value: Bind<'a, bool>) -> Self {
-        Switch { common: Common::new(), value }
-    }
-}
-
 impl Component for Switch<'_> {
     const ROLE: Role = Role::SWITCH;
     const PARTS: bool = false;
@@ -112,4 +105,3 @@ impl Component for Switch<'_> {
         cx.edit_response()
     }
 }
-

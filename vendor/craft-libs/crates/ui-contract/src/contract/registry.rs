@@ -13,20 +13,20 @@ use egui::{Rect, Response, Ui};
 use std::any::{Any, TypeId};
 
 /// Shows a leaf at a rect: the component, boxed. `None` when the box holds another type.
-pub(in crate) type LeafEntry = fn(&mut Ui, Rect, Box<dyn Any>) -> Option<Response>;
+pub type LeafEntry = fn(&mut Ui, Rect, Box<dyn Any>) -> Option<Response>;
 
 /// Shows a container at a rect with a body: the component, boxed.
-pub(in crate) type ContainerEntry = fn(&mut Ui, Rect, Box<dyn Any>, &mut dyn FnMut(&mut Ui, &mut BodyCx<'_>)) -> Option<Response>;
+pub type ContainerEntry = fn(&mut Ui, Rect, Box<dyn Any>, &mut dyn FnMut(&mut Ui, &mut BodyCx<'_>)) -> Option<Response>;
 
 /// Shows a collection's items: the component, boxed; the source, a `Box<dyn ItemSource<Key>>`; and the item
 /// closure, a `Box<ItemFn<'static, C>>`.
-pub(in crate) type CollectionEntry = fn(&mut Ui, Box<dyn Any>, &dyn Any, &mut dyn Any) -> Option<Response>;
+pub type CollectionEntry = fn(&mut Ui, Box<dyn Any>, &dyn Any, &mut dyn Any) -> Option<Response>;
 
 /// How the suite shows an instance of a registered type, per shape.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub(in crate) enum ShowEntry {
+pub enum ShowEntry {
     /// `show_at`.
     Leaf(LeafEntry),
     /// `show_at` with a body.
@@ -85,27 +85,27 @@ pub struct Probe {
     pub crate_name: &'static str,
     /// The crate target that declares the type, as `CARGO_CRATE_NAME` spells it: the package's library crate, or
     /// an integration binary.
-    pub(in crate) crate_target: &'static str,
+    pub crate_target: &'static str,
     /// The module path of the declaration.
-    pub(in crate) module: &'static str,
+    pub module: &'static str,
     /// The shape.
     pub shape: ShapeKind,
     /// The AccessKit role.
     pub role: Role,
     /// How input reaches the component.
-    pub(in crate) input: Input,
+    pub input: Input,
     /// The keys the focused component keeps.
-    pub(in crate) keys: KeyUse,
+    pub keys: KeyUse,
     /// How to show an instance.
-    pub(in crate) entry: ShowEntry,
+    pub entry: ShowEntry,
     /// A leaf the `Canvas` body shows.
     pub canvas_control: bool,
     /// The type's `SHOWS_LABEL`: whether it paints its label as visible text.
-    pub(in crate) shows_label: bool,
+    pub shows_label: bool,
     /// The type's `SINGLE_VALUE`: it edits one value and has no mixed state.
-    pub(in crate) single_value: bool,
+    pub single_value: bool,
     /// The type's `paint_outset`: how far it paints outside its rect by design.
-    pub(in crate) paint_outset: fn(&crate::style::UiTokens) -> f32,
+    pub paint_outset: fn(&crate::style::UiTokens) -> f32,
     /// The type declares `#[component(overlay)]`.
     pub overlay: bool,
     /// The shared cases the type is exempt from.
@@ -115,14 +115,14 @@ pub struct Probe {
     /// Makes an instance of the type, boxed, so `entry` can show a type that has no story: the type's
     /// `#[component(sample = ..)]`.
     #[cfg(feature = "testing")]
-    pub(in crate) sample: Option<fn() -> Box<dyn Any>>,
+    pub sample: Option<fn() -> Box<dyn Any>>,
     /// The story that shows `sample`; the suite runs its cases over it for a type with no story of its own.
     #[cfg(feature = "testing")]
-    pub(in crate) sample_story: Option<fn() -> crate::testing::Story>,
+    pub sample_story: Option<fn() -> crate::testing::Story>,
     /// Resolves the style of a boxed instance of the type under a style context; `None` for an instance of
     /// another type.
     #[cfg(feature = "testing")]
-    pub(in crate) looks: fn(&dyn Any, &crate::style::StyleCx<'_>) -> Option<crate::testing::style::StyleLooks>,
+    pub looks: fn(&dyn Any, &crate::style::StyleCx<'_>) -> Option<crate::testing::style::StyleLooks>,
     name: fn() -> &'static str,
     value: fn() -> bool,
 }
@@ -232,7 +232,7 @@ impl Probe {
 
     /// Whether the user can change the type's value: a type whose input is `Input::Display` shows its value and
     /// takes none, so it has no invalid state and no typed or dragged edit.
-    pub(in crate) fn takes_input(&self) -> bool {
+    pub fn takes_input(&self) -> bool {
         self.input != Input::Display
     }
 
@@ -279,15 +279,15 @@ impl PatternKind {
 #[non_exhaustive]
 pub struct PatternProbe {
     /// The package that declares the type, as `CARGO_PKG_NAME` spells it.
-    pub(in crate) crate_name: &'static str,
+    pub crate_name: &'static str,
     /// The crate target that declares the type, as `CARGO_CRATE_NAME` spells it.
-    pub(in crate) crate_target: &'static str,
+    pub crate_target: &'static str,
     /// The module path of the declaration.
-    pub(in crate) module: &'static str,
+    pub module: &'static str,
     /// The first sentence of the type's doc comment.
     pub purpose: &'static str,
     /// What the type is.
-    pub(in crate) kind: PatternKind,
+    pub kind: PatternKind,
     name: fn() -> &'static str,
 }
 
@@ -310,7 +310,7 @@ impl PatternProbe {
     }
 
     /// The type's name, with its type arguments.
-    pub(in crate) fn type_name(&self) -> &'static str {
+    pub fn type_name(&self) -> &'static str {
         (self.name)()
     }
 }
@@ -354,7 +354,7 @@ impl Registration {
     }
 
     /// The probe, for a component registration.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn probe(&self) -> Option<&Probe> {
+    pub fn probe(&self) -> Option<&Probe> {
         match self {
             Registration::Component(probe) => Some(probe),
             Registration::Pattern(_) => None,
@@ -362,7 +362,7 @@ impl Registration {
     }
 
     /// The probe, for a pattern registration.
-    pub(in crate) fn pattern_probe(&self) -> Option<&PatternProbe> {
+    pub fn pattern_probe(&self) -> Option<&PatternProbe> {
         match self {
             Registration::Pattern(probe) => Some(probe),
             Registration::Component(_) => None,
@@ -442,7 +442,7 @@ macro_rules! __register_pattern {
 #[doc(hidden)]
 #[macro_export]
 #[cfg(not(feature = "suite"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! __register_pattern {
+macro_rules! __register_pattern {
     ($ty:ty, $purpose:expr $(, $($probe:tt)+)?) => {};
 }
 
@@ -450,7 +450,7 @@ macro_rules! __register_pattern {
 #[doc(hidden)]
 #[macro_export]
 #[cfg(not(feature = "suite"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! __register_contract {
+macro_rules! __register_contract {
     (@suite $($item:item)*) => {};
     ($ty:ty, $shape:ident, $overlay:expr, [$(($case:expr, $reason:expr)),*], [$($sample:path)?], $purpose:expr) => {};
 }

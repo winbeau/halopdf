@@ -20,29 +20,29 @@ use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
 /// What the host reads for one layer.
 pub(crate) struct Layer<'a> {
     /// The id of the layer's open state: the popup's or the container's. Its egui layer id derives from it.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// The component whose memory stage holds the layer's bookkeeping: the opener or the container.
-    pub(in crate) owner: Id,
-    pub(in crate) overlay: &'a Overlay,
+    pub owner: Id,
+    pub overlay: &'a Overlay,
     /// The anchor in screen space.
-    pub(in crate) anchor: Rect,
+    pub anchor: Rect,
     /// The opener's env; the layer's body starts from its capture (`Env::capture`).
-    pub(in crate) env: &'a Env,
+    pub env: &'a Env,
     /// The layer is fading out.
-    pub(in crate) exiting: bool,
+    pub exiting: bool,
     /// The opacity the open and close motion gives.
-    pub(in crate) fade: f32,
+    pub fade: f32,
     /// The size the layer's content takes in this pass, as its container measured it before the layer shows. A
     /// toast or a tooltip, which has none, is placed by the size it took last pass.
-    pub(in crate) size: Option<egui::Vec2>,
+    pub size: Option<egui::Vec2>,
     /// The screen rect the layer is contained in (see [`region_for`]): placement, scrim, clip and input blocking stop at it.
-    pub(in crate) region: Option<Rect>,
+    pub region: Option<Rect>,
 }
 
 /// What the host reports.
 pub(crate) struct LayerOut {
     /// Why the layer asks to close, decided after its body ran.
-    pub(in crate) dismissed: Option<CloseReason>,
+    pub dismissed: Option<CloseReason>,
 }
 
 /// What a layer remembers while it is shown, in its owner's memory stage: gone when the layer hides, and fresh in the
@@ -529,6 +529,6 @@ pub(crate) fn host_window(ctx: &Context, layer: &Layer<'_>, rect: Rect) -> Layer
 
 /// Paints the ghost egui layer from runtime data: the drag preview and drop mark, and the painted cursor the cursor
 /// service settled on. The end hook calls it once per pass, popup or no popup.
-pub(in crate) fn paint_frame_layers(ctx: &Context) {
+pub fn paint_frame_layers(ctx: &Context) {
     crate::contract::ghost::paint(ctx);
 }

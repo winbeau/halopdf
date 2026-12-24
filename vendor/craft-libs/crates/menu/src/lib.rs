@@ -94,15 +94,11 @@
 //! from egui.
 #![warn(missing_docs)]
 
-pub(in crate) mod bar;
-pub(in crate) mod context;
-mod customize;
-mod documents;
+pub mod bar;
+pub mod context;
 mod driver;
-mod help;
 mod keymap;
 pub(crate) mod keytips;
-mod language;
 mod layout;
 mod modal;
 mod model;
@@ -114,81 +110,16 @@ pub mod mac;
 pub mod ribbon;
 pub mod shortcuts;
 
-pub(in crate) use bar::MenuBarOutput; /*G4*/
-pub use bar::MenuBarUi; /*G4*/
-pub use craft_keymap::Chord; /*G5*/
-pub use craft_keymap::CommandRef; /*G5*/
-pub(in crate) use customize::Customization;
-pub(in crate) use documents::DOCUMENT_COMMAND_PREFIX;
-pub use driver::Backend; /*G6*/
-pub use driver::ClipboardKeys; /*G6*/
-pub(in crate) use driver::CommandHook; /*G6*/
-#[allow(dead_code, unused_imports)]/*K*/ pub use driver::Dispatch; /*G6*/
-pub use driver::Event; /*G6*/
-pub use driver::Gate; /*G6*/
-pub use driver::NativeMenu; /*G6*/
-pub(in crate) use help::HelpCommand; /*G7*/
-pub(in crate) use help::HelpLabels; /*G7*/
-pub(in crate) use help::HelpLink; /*G7*/
-pub(in crate) use help::HelpMenu; /*G7*/
-pub use keymap::ItemState; /*G8*/
-pub(in crate) use keymap::apply_keymap; /*G8*/
-pub use keymap::apply_state; /*G8*/
-pub(in crate) use keytips::KeytipControl; /*G9*/
-pub(in crate) use keytips::Keytips; /*G9*/
-pub(in crate) use keytips::KeytipsOutput; /*G9*/
-pub(in crate) use language::LANGUAGE_COMMAND; /*G10*/
-pub(in crate) use language::LanguageChoice; /*G10*/
-pub(in crate) use language::LanguageLabels; /*G10*/
-pub(in crate) use language::LanguageMenu; /*G10*/
-pub(in crate) use language::LanguageRow; /*G10*/
-pub(in crate) use layout::Clash; /*G11*/
-pub use layout::Layout; /*G11*/
-pub use layout::LayoutOptions; /*G11*/
-pub use layout::Target; /*G11*/
-pub(in crate) use layout::desktop_layout; /*G11*/
-pub use layout::layout; /*G11*/
-pub use layout::mac_layout; /*G11*/
-pub(in crate) use layout::web_layout; /*G11*/
-pub(in crate) use modal::ModalRules; /*G12*/
-pub(in crate) use modal::NAVIGATION_COMMANDS; /*G12*/
-pub(in crate) use modal::PendingRule; /*G12*/
-pub use model::Alternate; /*G13*/
-pub use model::Builtin; /*G13*/
-pub use model::Document; /*G13*/
-pub use model::Item; /*G13*/
-pub use model::ItemKind; /*G13*/
-pub use model::ItemRole; /*G13*/
-pub use model::Menu; /*G13*/
-pub use model::MenuBar; /*G13*/
-pub use model::MenuRole; /*G13*/
-pub use model::Node; /*G13*/
-pub(in crate) use model::Platforms; /*G13*/
-pub use model::Row; /*G13*/
-pub(in crate) use model::Standard; /*G13*/
-pub use model::from_items; /*G13*/
-pub use model::structure_key; /*G13*/
-pub use model::tidy; /*G13*/
-pub use model::window_key; /*G13*/
-pub use ribbon::Gallery; /*G14*/
-pub use ribbon::GalleryFace; /*G14*/
-pub use ribbon::GalleryItem; /*G14*/
-pub(in crate) use ribbon::GalleryMore; /*G14*/
-pub(in crate) use ribbon::GalleryOutput; /*G14*/
-pub use ribbon::GroupLevel; /*G14*/
-pub use ribbon::GroupWidths; /*G14*/
-pub use ribbon::Ribbon; /*G14*/
-pub use ribbon::RibbonGroup; /*G14*/
-pub use ribbon::RibbonMenuRequest; /*G14*/
-pub(in crate) use ribbon::RibbonOutput; /*G14*/
-pub use ribbon::RibbonRow; /*G14*/
-pub use ribbon::RibbonTab; /*G14*/
-#[allow(dead_code, unused_imports)]/*K*/ pub use ribbon::plan; /*G14*/
-pub(in crate) use theme::THEME_COMMAND; /*G15*/
-pub use theme::ThemeChoice; /*G15*/
-pub(in crate) use theme::ThemeLabels; /*G15*/
-pub(in crate) use theme::ThemeMenu; /*G15*/
-pub(in crate) use theme::ThemeRow; /*G15*/
+pub use bar::MenuBarUi;
+pub use craft_keymap::{Chord, CommandRef};
+pub use driver::{Backend, ClipboardKeys, Dispatch, Event, Gate, NativeMenu};
+pub use keymap::{ItemState, apply_state};
+pub use layout::{Layout, LayoutOptions, Target, layout, mac_layout};
+pub use model::{
+    Alternate, Builtin, Document, Item, ItemKind, ItemRole, Menu, MenuBar, MenuRole, Node, Row, from_items, structure_key, tidy, window_key,
+};
+pub use ribbon::{Gallery, GalleryFace, GalleryItem, GroupLevel, GroupWidths, Ribbon, RibbonGroup, RibbonMenuRequest, RibbonRow, RibbonTab, plan};
+pub use theme::ThemeChoice;
 
 #[cfg(feature = "screen-testing")]
 /// The stories and words this crate registers, for the story tests.

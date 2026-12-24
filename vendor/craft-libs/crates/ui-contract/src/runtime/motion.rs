@@ -72,16 +72,10 @@ pub mod spec {
     pub const OPEN_RISE: MotionSpec = MotionSpec::new(Token::Open, MotionKind::Travel, Curve::Tween);
     /// An element moving within the screen.
     pub const MOVE: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Travel, Curve::Tween);
-    /// A text caret gliding to its new place.
-    pub(in crate) const CARET: MotionSpec = MotionSpec::new(Token::Caret, MotionKind::Travel, Curve::Tween);
-    /// A selection outline gliding to its new cells.
-    pub(in crate) const OUTLINE: MotionSpec = MotionSpec::new(Token::Outline, MotionKind::Travel, Curve::Tween);
     /// A target that moves every frame: zoom ease, remote cursors, autoscroll.
-    pub(in crate) const FOLLOW: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Travel, Curve::Follow);
-    /// A spinner, marching ants or a pulse.
-    pub(in crate) const LOOP: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Loop, Curve::Tween);
+    pub const FOLLOW: MotionSpec = MotionSpec::new(Token::Move, MotionKind::Travel, Curve::Follow);
     /// A text caret's blink.
-    pub(in crate) const BLINK: MotionSpec = MotionSpec::new(Token::Caret, MotionKind::Blink, Curve::Tween);
+    pub const BLINK: MotionSpec = MotionSpec::new(Token::Caret, MotionKind::Blink, Curve::Tween);
 }
 
 /// How long a blinking caret shows or hides its stroke, in seconds: the platform's usual caret rate.
@@ -144,7 +138,7 @@ const FOLLOW_TIME_CONSTANTS: f32 = 3.0;
 /// A running animation of one value. Evaluating it at the same time twice gives the same value, so a
 /// discarded pass repeats a frame exactly.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct Tween<T: Interpolate> {
+pub struct Tween<T: Interpolate> {
     from: T,
     to: T,
     /// The start of a tween; the last evaluation of a follow.
@@ -164,17 +158,17 @@ impl<T: Interpolate> Tween<T> {
     }
 
     /// The value it runs toward.
-    pub(in crate) fn target(&self) -> T {
+    pub fn target(&self) -> T {
         self.to
     }
 
     /// True once the shown value is the target.
-    pub(in crate) fn is_settled(&self) -> bool {
+    pub fn is_settled(&self) -> bool {
         self.shown == self.to
     }
 
     /// Runs toward `to` from the value shown now.
-    pub(in crate) fn retarget(&mut self, to: T, now: f64) {
+    pub fn retarget(&mut self, to: T, now: f64) {
         self.from = self.shown;
         self.to = to;
         self.started = now;

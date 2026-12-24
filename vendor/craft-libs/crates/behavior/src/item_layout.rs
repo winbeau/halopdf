@@ -6,7 +6,7 @@ use crate::nav::NavShape;
 use crate::scroll::ScrollPos;
 use emath::{Pos2, Rect, Vec2};
 use std::collections::BTreeMap;
-use std::ops::{Range, RangeInclusive};
+use std::ops::Range;
 
 /// Item geometry in content units. Offsets are `f64`, so a sheet of a million rows places its last row
 /// exactly. Every rect and point the trait takes or returns is `f32` and relative to the viewport's top-left,
@@ -142,13 +142,13 @@ pub struct LineIndex {
 
 impl LineIndex {
     /// `count` lines of `size` each (negative or NaN sizes count as `0.0`).
-    pub(in crate) fn uniform(size: f32, count: u32) -> Self {
+    pub fn uniform(size: f32, count: u32) -> Self {
         Self::from_sorted(size, count, std::iter::empty())
     }
 
     /// `custom`: the lines whose size isn't `default` (`0.0` for a hidden line); `count` lines in all (1,048,576
     /// rows and 16,384 columns in Excel). Lines at or past `count` are ignored.
-    pub(in crate) fn new(custom: &BTreeMap<u32, f32>, default: f32, count: u32) -> Self {
+    pub fn new(custom: &BTreeMap<u32, f32>, default: f32, count: u32) -> Self {
         Self::from_sorted(default, count, custom.iter().map(|(&line, &size)| (line, size)))
     }
 
@@ -317,7 +317,7 @@ impl LineIndex {
     }
 
     /// The sum of all sizes: where the line after the last would start.
-    pub(in crate) fn total(&self) -> f64 {
+    pub fn total(&self) -> f64 {
         self.start(self.count)
     }
 }
@@ -339,15 +339,15 @@ struct Sized {
 #[non_exhaustive]
 pub struct SpanLayout {
     /// Height of one row.
-    pub(in crate) row_h: f32,
+    pub row_h: f32,
     /// Number of rows.
-    pub(in crate) count: usize,
+    pub count: usize,
     /// Width of one row.
-    pub(in crate) width: f32,
+    pub width: f32,
     /// The columns with their widths, from the start edge.
-    pub(in crate) columns: Vec<(ColumnKey, f32)>,
+    pub columns: Vec<(ColumnKey, f32)>,
     /// Whether the rows form a tree: arrows expand, collapse and step to the parent.
-    pub(in crate) tree: bool,
+    pub tree: bool,
     rows: Option<Sized>,
 }
 
@@ -386,13 +386,6 @@ impl SpanLayout {
             Some(rows) if at < self.count => rows.lines.size(line_of(at)) as f32,
             _ => self.row_h,
         }
-    }
-
-    /// The columns with their widths, from the start edge.
-    #[must_use]
-    pub fn columns(mut self, columns: Vec<(ColumnKey, f32)>) -> Self {
-        ItemLayout::set_columns(&mut self, &columns);
-        self
     }
 
     /// Rows that expand and collapse.
@@ -505,15 +498,15 @@ fn column_under(widths: impl Iterator<Item = f32>, x: f64) -> Option<usize> {
 #[non_exhaustive]
 pub struct TileLayout {
     /// The size of one tile.
-    pub(in crate) tile: Vec2,
+    pub tile: Vec2,
     /// The space between tiles, on both axes.
-    pub(in crate) gap: f32,
+    pub gap: f32,
     /// Number of tiles.
     pub count: usize,
     /// The width the tiles wrap in.
-    pub(in crate) width: f32,
+    pub width: f32,
     /// A column count the user set, which replaces the count the width allows.
-    pub(in crate) fixed_columns: Option<usize>,
+    pub fixed_columns: Option<usize>,
 }
 
 impl TileLayout {
@@ -585,9 +578,6 @@ impl ItemLayout for TileLayout {
     }
 }
 
-/// The least and greatest zoom of a sheet (10 %…400 %).
-pub(in crate) const SHEET_ZOOM: RangeInclusive<f32> = 0.1..=4.0;
-
 /// Rows of a sheet: one position per row, each split into the sheet's columns, over one [`LineIndex`] for the rows
 /// and one for the columns. A row or column has its own size at 100 %, and a size of `0.0` hides it. The first
 /// rows and columns can stay in view while the others scroll, and everything is multiplied by the zoom
@@ -630,30 +620,6 @@ impl SheetLayout {
     pub fn frozen(mut self, count: usize) -> Self {
         self.frozen_columns = line_of(count);
         self
-    }
-
-    /// The first `count` rows stay in view while the others scroll. Hidden rows among them take no room.
-    #[must_use]
-    pub(in crate) fn frozen_rows(mut self, count: u32) -> Self {
-        self.frozen_rows = count;
-        self
-    }
-
-    /// Every row height and column width is multiplied by `zoom`, clamped to [`SHEET_ZOOM`].
-    #[must_use]
-    pub(in crate) fn zoom(mut self, zoom: f32) -> Self {
-        self.zoom = zoom.max(*SHEET_ZOOM.start()).min(*SHEET_ZOOM.end());
-        self
-    }
-
-    /// The row extents at 100 %.
-    pub fn rows(&self) -> &LineIndex {
-        &self.rows
-    }
-
-    /// The column extents at 100 %.
-    pub fn columns(&self) -> &LineIndex {
-        &self.columns
     }
 
     fn zoom_factor(&self) -> f64 {
@@ -815,7 +781,7 @@ impl ItemLayout for SheetLayout {
 #[non_exhaustive]
 pub struct FreeLayout {
     /// One rect per item, in content coordinates.
-    pub(in crate) rects: Vec<Rect>,
+    pub rects: Vec<Rect>,
 }
 
 impl FreeLayout {

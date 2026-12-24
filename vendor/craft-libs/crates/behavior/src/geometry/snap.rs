@@ -67,7 +67,7 @@ impl SnapKinds {
     }
 
     /// This set without `kind`.
-    pub(in crate) fn without(self, kind: SnapKind) -> Self {
+    pub fn without(self, kind: SnapKind) -> Self {
         SnapKinds(self.0 & !Self::bit(kind))
     }
 
@@ -91,18 +91,6 @@ impl SnapKind {
     }
 }
 
-impl SnapGesture {
-    /// A moving rectangle that was `at_press` when the gesture began.
-    pub const fn rect(at_press: Rect) -> Self {
-        SnapGesture::Rect { at_press }
-    }
-
-    /// Only the coordinate across the lines that run `along` snaps: x for `Axis::Y`.
-    pub(in crate) const fn axis(along: Axis) -> Self {
-        SnapGesture::Axis { along }
-    }
-}
-
 impl SnapTarget {
     /// A full-height line of `kind` running `along` an axis, at `position` across it: a line along `Axis::Y`
     /// snaps x, a line along `Axis::X` snaps y.
@@ -121,7 +109,7 @@ pub struct SnapTarget {
     /// The position along the snapped axis, document units.
     pub position: f64,
     /// What the target is.
-    pub(in crate) kind: SnapKind,
+    pub kind: SnapKind,
     /// The extent of the target along its line, for drawing a smart guide between the two
     /// objects; `None` for a full-height line (guides, grid).
     pub span: Option<(f64, f64)>,
@@ -149,15 +137,15 @@ pub struct SnapOptions {
     /// View › Snap (the master switch).
     pub on: bool,
     /// Snap To › Guides.
-    pub(in crate) guides: bool,
+    pub guides: bool,
     /// Snap To › Grid.
-    pub(in crate) grid: bool,
+    pub grid: bool,
     /// Snap To › Layers.
-    pub(in crate) layers: bool,
+    pub layers: bool,
     /// Snap To › Document Bounds.
-    pub(in crate) document_bounds: bool,
+    pub document_bounds: bool,
     /// Snap To › Selection.
-    pub(in crate) selection: bool,
+    pub selection: bool,
     /// View › Show › Smart Guides.
     pub smart_guides: bool,
     /// The key that suspends snapping.
@@ -208,27 +196,6 @@ impl SnapSuspend {
     }
 }
 
-/// How the host snaps a tool's pointer.
-#[derive(Clone, Copy, Debug, PartialEq)]
-#[non_exhaustive]
-pub(in crate) enum SnapGesture {
-    /// The pointer itself snaps (marquee corner, pen anchor, crop handle).
-    Point,
-    /// A rectangle moves with the pointer and its edges and centre snap: `at_press` is the
-    /// rectangle when the gesture began; the host snaps `at_press + (pointer - press)`.
-    #[non_exhaustive]
-    Rect {
-        /// The rectangle when the gesture began.
-        at_press: Rect,
-    },
-    /// Only one axis snaps (a guide being dragged).
-    #[non_exhaustive]
-    Axis {
-        /// The axis the dragged guide runs along; the coordinate across it snaps.
-        along: Axis,
-    },
-}
-
 /// The snap targets of one gesture.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SnapTargets {
@@ -270,7 +237,7 @@ impl SnapTargets {
     /// align their tops); without this, a spanned target catches only what overlaps its span (a layer's edge on its
     /// page).
     #[must_use]
-    pub(in crate) fn reach_past_spans(mut self) -> Self {
+    pub fn reach_past_spans(mut self) -> Self {
         self.past_spans = true;
         self
     }
@@ -283,7 +250,7 @@ impl SnapTargets {
     /// Add a rectangle's four edges as `edge` targets and its two centre lines as `center`
     /// targets, each spanning the rectangle: how the app adds each layer (`LayerEdge`, `LayerCenter`) and the
     /// selection (`Selection` for both) to the targets [`with_document`](Self::with_document) built.
-    pub(in crate) fn add_rect(&mut self, rect: Rect, edge: SnapKind, center: SnapKind) {
+    pub fn add_rect(&mut self, rect: Rect, edge: SnapKind, center: SnapKind) {
         let r = rect.abs();
         let (xs, ys) = ((r.y0, r.y1), (r.x0, r.x1));
         for (along, position, kind, span) in [
@@ -298,71 +265,21 @@ impl SnapTargets {
         }
     }
 
-    /// Guides as full-height targets, grid lines of `spacing` from `origin` over `bounds`, the
-    /// document bounds and centre: what every app has. Layers and the selection are added by
-    /// the app with [`add_rect`](Self::add_rect).
-    pub(in crate) fn with_document(
-        self,
-        options: &SnapOptions,
-        bounds: Rect,
-        guides: impl IntoIterator<Item = (Axis, f64)>,
-        grid: Option<(Point, Vec2)>,
-    ) -> Self {
-        if !options.on {
-            return self;
-        }
-        let mut this = self;
-        if options.guides {
-            for (along, position) in guides {
-                this.add(SnapTarget { along, position, kind: SnapKind::Guide, span: None });
-            }
-        }
-        if options.grid
-            && let Some((origin, step)) = grid
-        {
-            let lines = |origin: f64, step: f64, lo: f64, hi: f64| {
-                let first = ((lo - origin) / step).ceil() as i64;
-                let last = ((hi - origin) / step).floor() as i64;
-                (first..=last).map(move |k| origin + k as f64 * step)
-            };
-            let r = bounds.abs();
-            if step.x.is_finite() && step.x > 0.0 {
-                for position in lines(origin.x, step.x, r.x0, r.x1) {
-                    this.add(SnapTarget { along: Axis::Y, position, kind: SnapKind::Grid, span: None });
-                }
-            }
-            if step.y.is_finite() && step.y > 0.0 {
-                for position in lines(origin.y, step.y, r.y0, r.y1) {
-                    this.add(SnapTarget { along: Axis::X, position, kind: SnapKind::Grid, span: None });
-                }
-            }
-        }
-        if options.document_bounds {
-            this.add_rect(bounds, SnapKind::Bounds, SnapKind::Center);
-        }
-        this
-    }
-
     /// Only the targets `keep` accepts (Snap To with one kind off).
     pub fn filtered(&self, keep: impl Fn(SnapKind) -> bool) -> SnapTargets {
         SnapTargets { targets: self.targets.iter().copied().filter(|t| keep(t.kind)).collect(), past_spans: self.past_spans }
     }
 
-    /// Whether there is no target.
-    pub fn is_empty(&self) -> bool {
-        self.targets.is_empty()
-    }
-
     /// The nearest target of a kind in `kinds` among the lines that run `along` an axis, within `tolerance` of
     /// `value` across them; [`SnapTargets::nearest`] is this with [`SnapKinds::ALL`].
-    pub(in crate) fn nearest_of(&self, along: Axis, value: f64, tolerance: f64, kinds: SnapKinds) -> Option<SnapTarget> {
+    pub fn nearest_of(&self, along: Axis, value: f64, tolerance: f64, kinds: SnapKinds) -> Option<SnapTarget> {
         self.nearest_within(along, value, None, tolerance, kinds)
     }
 
     /// [`nearest_of`](Self::nearest_of) that also takes the query's extent `across` the other axis: a target with a
     /// span catches only a point or box overlapping that span there; without `across`, or for a target without a
     /// span, it is `nearest_of`.
-    pub(in crate) fn nearest_within(&self, along: Axis, value: f64, across: Option<(f64, f64)>, tolerance: f64, kinds: SnapKinds) -> Option<SnapTarget> {
+    pub fn nearest_within(&self, along: Axis, value: f64, across: Option<(f64, f64)>, tolerance: f64, kinds: SnapKinds) -> Option<SnapTarget> {
         let mut best: Option<(f64, SnapTarget)> = None;
         for target in self.targets.iter().filter(|t| t.along == along && kinds.contains(t.kind) && reaches(t, across, self.past_spans)) {
             let distance = (target.position - value).abs();
@@ -386,7 +303,7 @@ impl SnapTargets {
     }
 
     /// `point` snapped on each axis independently, with the lines to draw.
-    pub(in crate) fn snap_point(&self, point: Point, tolerance: f64) -> (Point, Vec<SnapLine>) {
+    pub fn snap_point(&self, point: Point, tolerance: f64) -> (Point, Vec<SnapLine>) {
         self.snap_point_of(point, tolerance, SnapKinds::ALL)
     }
 
@@ -410,7 +327,7 @@ impl SnapTargets {
 
     /// The offset that moves `rect` so its nearest edge or centre meets a target on each axis,
     /// with the lines to draw. Edges win over centres at equal distance.
-    pub(in crate) fn snap_rect(&self, rect: Rect, tolerance: f64) -> (Vec2, Vec<SnapLine>) {
+    pub fn snap_rect(&self, rect: Rect, tolerance: f64) -> (Vec2, Vec<SnapLine>) {
         self.snap_rect_of(rect, tolerance, SnapKinds::ALL)
     }
 
@@ -485,10 +402,4 @@ pub const fn coordinate_across(along: Axis, p: Point) -> f64 {
         Axis::X => p.y,
         Axis::Y => p.x,
     }
-}
-
-/// The bounding rectangle of `rects`, or `None` for none.
-// pc: crates/engine/src/snap.rs:278 `union`.
-pub(in crate) fn union(rects: impl IntoIterator<Item = Rect>) -> Option<Rect> {
-    rects.into_iter().reduce(|a, b| a.union(b))
 }

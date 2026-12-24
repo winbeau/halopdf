@@ -64,9 +64,9 @@ pub enum HidePanels<'a> {
 #[non_exhaustive]
 pub struct FloatSpace<P> {
     /// The rect the area drew in. A floated unit goes inside it, `inset` from its top-left corner.
-    pub(in crate) area: Rect,
+    pub area: Rect,
     /// Room between the area's top-left corner and a unit a command floats.
-    pub(in crate) inset: f32,
+    pub inset: f32,
     /// The height above a floated window's body (`DockSizes::window_chrome`): its title row, which a drop keeps under
     /// the pointer, and the band over it where floats show in the app window.
     pub chrome: f32,
@@ -107,11 +107,6 @@ impl<P: PartialEq> FloatSpace<P> {
         self
     }
 
-    /// Whether the area draws with `DockConfig::side_edge_zones`.
-    pub(in crate) fn side_edge_zones(&self) -> bool {
-        self.side_edge_zones
-    }
-
     /// Adds the size `panel` floats at alone, whatever size it had where it came from.
     #[must_use]
     pub fn with_panel_size(mut self, panel: P, size: Vec2) -> Self {
@@ -120,7 +115,7 @@ impl<P: PartialEq> FloatSpace<P> {
     }
 
     /// The float size of `panel` of its own, when it has one.
-    pub(in crate) fn panel(&self, panel: &P) -> Option<Vec2> {
+    pub fn panel(&self, panel: &P) -> Option<Vec2> {
         Self::find(&self.panels, panel)
     }
 
@@ -128,7 +123,7 @@ impl<P: PartialEq> FloatSpace<P> {
     /// the default. A window keeps its own size. A panel, group or column takes the source's width and its height
     /// with the window's chrome above it, at most the default height: the dock passes the height its content
     /// measures at in that room, so content that fills floats at the default height.
-    pub(in crate) fn size_of(&self, unit: &DragUnit<P>, source: Option<Vec2>) -> Vec2 {
+    pub fn size_of(&self, unit: &DragUnit<P>, source: Option<Vec2>) -> Vec2 {
         let own = match unit {
             DragUnit::Panel(panel) => self.panel(panel),
             _ => None,

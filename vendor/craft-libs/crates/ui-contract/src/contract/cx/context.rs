@@ -4,8 +4,8 @@ use super::parts::{PartKeys, Toggle};
 use super::pointer::Pointer;
 use super::scroll::ScrollMove;
 use crate::contract::{Component, Resolved, Validity, ValueOf};
+use crate::primitives::PaintRecord;
 use crate::primitives::sensing::PartResults;
-use crate::primitives::{PaintRecord, TextLayout};
 use crate::runtime::commands::{self, CommandRef, FireSource, ResolvedCommand};
 use crate::runtime::env::{Env, EnvView};
 use crate::runtime::focus::{self};
@@ -237,12 +237,6 @@ impl<C: Component> Cx<'_, C> {
         self.core.reset_part
     }
 
-    /// Lays document `text` out `text.wrap` wide: the call `ContentPainterCx::layout` and `MeasureCx::layout_doc`
-    /// make, so `update` finds a character at a point in the galley that `paint` draws.
-    pub fn layout_doc(&self, text: &crate::primitives::DocText<'_>) -> TextLayout {
-        text.layout(&self.core.ctx, &Env::of_root(&self.core.ctx).tokens, craft_i18n::Direction::Ltr)
-    }
-
     /// Asks the platform to open `url`, in a new tab where the platform has tabs and `new_tab` is set.
     pub fn open_url(&mut self, url: &str, new_tab: bool) {
         crate::runtime::egui::output::open_url(&self.core.ctx, url, new_tab);
@@ -418,9 +412,9 @@ impl<C: Component> StageAccess for Cx<'_, C> {
 /// the side label the child is the control of (`FieldLayout::Inside`).
 #[derive(Clone)]
 pub(crate) struct Under {
-    pub(in crate) enabled: bool,
-    pub(in crate) size: craft_theme::ControlSize,
-    pub(in crate) inside: Option<std::sync::Arc<crate::contract::InsideLabel>>,
+    pub enabled: bool,
+    pub size: craft_theme::ControlSize,
+    pub inside: Option<std::sync::Arc<crate::contract::InsideLabel>>,
 }
 
 impl Under {

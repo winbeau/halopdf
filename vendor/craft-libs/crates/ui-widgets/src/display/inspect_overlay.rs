@@ -10,17 +10,16 @@ use craft_theme::Opacity;
 use egui::{CornerRadius, Pos2, Rect, Response, Vec2};
 use std::sync::Arc;
 
-
 /// Which drawings an [`InspectOverlay`] shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, crate::contract::MemoProps, crate::contract::PlainData)]
 #[non_exhaustive]
-pub(in crate) struct InspectLayers {
+pub struct InspectLayers {
     /// Each element's box, its padding filled.
-    pub(in crate) padding: bool,
+    pub padding: bool,
     /// The hit areas; those under `size.control.sm` across are flagged.
-    pub(in crate) hits: bool,
+    pub hits: bool,
     /// The focus stops, numbered in Tab order.
-    pub(in crate) focus: bool,
+    pub focus: bool,
 }
 
 impl Default for InspectLayers {
@@ -45,7 +44,7 @@ pub struct InspectOverlayStyle {
     badge: StyleColor,
     badge_text: StyleColor,
     /// Hit areas under this size across are flagged.
-    pub(in crate) min_target: f32,
+    pub min_target: f32,
 }
 
 /// The inspector's drawing over an inspected region, shown at the region's rect with `show_at`. It draws the
@@ -73,13 +72,6 @@ pub struct InspectOverlay {
     /// Marks the element at this index of the record, the one the inspector's list points at.
     #[prop]
     pointed: Option<usize>,
-}
-
-impl InspectOverlay {
-    /// The drawing of `recorded`, every layer on.
-    pub(in crate) fn new(recorded: Arc<Recorded>) -> Self {
-        InspectOverlay { common: Common::new(), recorded, layers: InspectLayers::default(), pointed: None }
-    }
 }
 
 /// The band between `outer` and `content` as up to four rects.

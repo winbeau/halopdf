@@ -3,9 +3,8 @@
 use crate::runtime::egui::clipboard;
 use crate::runtime::keys;
 use crate::runtime::pending::Pending;
-use craft_platform::clipboard::{ClipboardError, ClipboardImage, Flavor, HTML, MATHML, RTF, Written};
+use craft_platform::clipboard::{ClipboardError, Flavor, HTML, MATHML, RTF, Written};
 use egui::{ColorImage, Context, Id};
-use std::path::PathBuf;
 use std::sync::Arc;
 
 /// One clipboard item.
@@ -33,11 +32,6 @@ pub enum ClipItem {
 }
 
 impl ClipItem {
-    /// An item of an app-defined type: `bytes` under the MIME type `mime`.
-    pub(in crate) fn custom(mime: impl Into<Arc<str>>, bytes: impl Into<Arc<[u8]>>) -> ClipItem {
-        ClipItem::Custom { mime: mime.into(), bytes: bytes.into() }
-    }
-
     /// The flavour the clipboard carries this item as; an image goes as straight-alpha `RGBA8`.
     fn flavor(&self) -> Result<Flavor, ClipboardError> {
         Ok(match self {
@@ -70,7 +64,7 @@ pub struct ClipContent {
 /// Why a paste has no content.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ClipError(pub(in crate) String);
+pub struct ClipError(pub String);
 
 /// The component's paste slot over the installed clipboard (the host's, else egui's). Every call goes to the
 /// clipboard installed in the context; the handle holds nothing else.
@@ -114,16 +108,6 @@ impl ClipboardHandle {
         clipboard::with(&self.ctx, |clipboard| clipboard.read_text())
     }
 
-    /// The clipboard's image as straight-alpha RGBA8 pixels; `ColorImage::from_rgba_unmultiplied` turns them back.
-    pub fn read_image(&self) -> Result<Option<ClipboardImage>, ClipboardError> {
-        clipboard::with(&self.ctx, |clipboard| clipboard.read_image())
-    }
-
-    /// The files the clipboard holds.
-    pub fn read_files(&self) -> Result<Option<Vec<PathBuf>>, ClipboardError> {
-        clipboard::with(&self.ctx, |clipboard| clipboard.read_files())
-    }
-
     /// Whether the clipboard holds one of `mimes`.
     pub fn has(&self, mimes: &[&str]) -> bool {
         clipboard::with(&self.ctx, |clipboard| clipboard.has(mimes))
@@ -132,11 +116,6 @@ impl ClipboardHandle {
     /// Whether the clipboard still holds what this app last offered.
     pub fn holds_ours(&self) -> bool {
         clipboard::with(&self.ctx, |clipboard| clipboard.holds_ours())
-    }
-
-    /// The MIME names of the formats on the clipboard.
-    pub fn formats(&self) -> Vec<String> {
-        clipboard::with(&self.ctx, |clipboard| clipboard.formats())
     }
 
     /// Whether a late paste offer arrived this frame; true in every pass of that frame.

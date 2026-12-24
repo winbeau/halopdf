@@ -14,7 +14,7 @@ const SAMPLE: (i32, u8, u8) = (2026, 12, 28);
 /// Empty text is no date.
 #[derive(Clone)]
 #[non_exhaustive]
-pub(in crate) struct DateCodec {
+pub struct DateCodec {
     dates: Arc<DateFormat>,
     precisions: Vec<DatePrecision>,
     min: Option<PickedDate>,
@@ -24,13 +24,13 @@ pub(in crate) struct DateCodec {
 
 impl DateCodec {
     /// A codec that writes with `dates` and reads values of `precisions`.
-    pub(in crate) fn new(dates: Arc<DateFormat>, precisions: &[DatePrecision]) -> Self {
+    pub fn new(dates: Arc<DateFormat>, precisions: &[DatePrecision]) -> Self {
         DateCodec { dates, precisions: precisions.to_vec(), min: None, max: None, mixed: false }
     }
 
     /// Values outside `min` and `max` are not dates of this codec: a value is inside when any of its days is.
     #[must_use]
-    pub(in crate) fn bounded(mut self, min: Option<PickedDate>, max: Option<PickedDate>) -> Self {
+    pub fn bounded(mut self, min: Option<PickedDate>, max: Option<PickedDate>) -> Self {
         self.min = min;
         self.max = max;
         self
@@ -38,7 +38,7 @@ impl DateCodec {
 
     /// The field shows no value (a mixed binding): empty text is not a date, so a draft cannot clear every target.
     #[must_use]
-    pub(in crate) fn mixed(mut self, mixed: bool) -> Self {
+    pub fn mixed(mut self, mixed: bool) -> Self {
         self.mixed = mixed;
         self
     }

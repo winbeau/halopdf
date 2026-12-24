@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A value kept in memory. `Clone` is required because egui's temp store clones on insert; large caches hold `Arc`s.
-#[allow(dead_code, unused_imports)]/*K*/ pub trait Slot: Clone + Default + Send + Sync + 'static {}
+pub trait Slot: Clone + Default + Send + Sync + 'static {}
 impl<T: Clone + Default + Send + Sync + 'static> Slot for T {}
 
 /// A slot that also lives in saved state.
@@ -42,16 +42,8 @@ impl SaveKey {
         SaveKey(Cow::Borrowed(key))
     }
 
-    /// A key `crate_prefix.name` built at run time, for slots kept per item, such as a window for each open
-    /// document. The format is `new`'s; a malformed key panics.
-    pub fn named(key: impl Into<Arc<str>>) -> Self {
-        let key: Arc<str> = key.into();
-        check(&key);
-        SaveKey(Cow::Owned(String::from(&*key)))
-    }
-
     /// The key's text.
-    pub(in crate) fn as_str(&self) -> &str {
+    pub fn as_str(&self) -> &str {
         &self.0
     }
 
@@ -504,12 +496,6 @@ impl MemoryStage {
         &self.ctx
     }
 
-    /// A stage whose entries belong to `base`.
-    #[doc(hidden)]
-    pub fn open(ctx: &Context, base: Id) -> Self {
-        Self::open_owned(ctx, base, base)
-    }
-
     /// A stage whose entries belong to `owner`: a popup body's stage belongs to the component that shows it.
     pub(crate) fn open_owned(ctx: &Context, base: Id, owner: Id) -> Self {
         let stage = Self::new(ctx, base, owner, false);
@@ -721,7 +707,7 @@ impl MemoryStage {
     /// for each slot and `Seen` mark it lacks. A slot the stage found in context data is recorded already; a stage
     /// owned by another component than its base records everything it wrote under that owner.
     #[doc(hidden)]
-    pub(in crate) fn write_back(self) {
+    pub fn write_back(self) {
         if self.peek_only {
             return;
         }

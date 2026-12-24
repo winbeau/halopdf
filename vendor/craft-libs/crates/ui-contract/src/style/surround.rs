@@ -9,7 +9,7 @@ use egui::Color32;
 #[non_exhaustive]
 pub struct SurroundLook {
     /// The surround's fill.
-    pub(in crate) fill: Color32,
+    pub fill: Color32,
     /// The pattern's colour; `None` draws no pattern.
     pub pattern: Option<Color32>,
 }

@@ -18,7 +18,7 @@ impl<'a, A> AppPaint<'a, A> {
     }
 
     /// The same painter lent for one run of a body that may run more than once per pass.
-    pub(in crate) fn reborrowed(&mut self) -> AppPaint<'_, A> {
+    pub fn reborrowed(&mut self) -> AppPaint<'_, A> {
         let paint = &mut self.0;
         AppPaint::new(move |painter, at| paint(painter, at))
     }

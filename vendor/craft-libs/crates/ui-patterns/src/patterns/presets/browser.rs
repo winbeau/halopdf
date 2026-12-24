@@ -10,7 +10,7 @@ mod reorder;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub(in crate) use reorder::PresetReorder;
+pub use reorder::PresetReorder;
 
 use super::event::{PresetEvent, PresetOutput};
 use super::footer::{PresetFooter, PresetFooterEvent, PresetFooterOptions};
@@ -48,7 +48,7 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
 #[command(prefix = "presetItem")]
 #[non_exhaustive]
-pub(in crate) enum PresetItemCommands {
+pub enum PresetItemCommands {
     /// Delete the preset.
     #[command(label = "Delete")]
     Delete,
@@ -132,11 +132,11 @@ fn app_move<K>(mv: ReorderMove<BrowserKey<K>>) -> Option<ReorderMove<K>> {
 type BrowserToolsFn<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
 
 /// The host's controls at the reading end of the toolbar, after the search field: a picker's buttons and menus.
-pub(in crate) struct BrowserTools<'a>(BrowserToolsFn<'a>);
+pub struct BrowserTools<'a>(BrowserToolsFn<'a>);
 
 impl<'a> BrowserTools<'a> {
     /// The controls that `show` adds.
-    pub(in crate) fn new(show: impl FnMut(&mut Ui) + 'a) -> Self {
+    pub fn new(show: impl FnMut(&mut Ui) + 'a) -> Self {
         BrowserTools(Box::new(show))
     }
 
@@ -284,15 +284,8 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + MemoProps + 'static> PresetBrowser
     /// Rows after the presets, below a divider, as a preset menu lists its commands ("Create preset", "Detach"). They
     /// are rows of the browser's collection in both views: the lead reaches them with Down from the last preset, and a
     /// click or Enter on one reports `PresetEvent::Action` with its index in `labels`.
-    pub(in crate) fn actions(mut self, labels: impl IntoIterator<Item = Label>) -> Self {
+    pub fn actions(mut self, labels: impl IntoIterator<Item = Label>) -> Self {
         self.actions = labels.into_iter().collect();
-        self
-    }
-
-    /// Rows added to the context menu after the standard ones; running one reports `PresetEvent::Menu` with the
-    /// entry's value.
-    pub(in crate) fn extra_items(mut self, items: impl IntoIterator<Item = Entry<String>>) -> Self {
-        self.extra_items = items.into_iter().collect();
         self
     }
 }
@@ -533,13 +526,6 @@ fn commit<K: Clone + Eq + Hash + Send + Sync + 'static>(cx: &mut BodyCx<'_>, sta
 }
 
 impl<K: Clone + Eq + Hash + Send + Sync + MemoProps + 'static> PresetBrowser<'_, K> {
-    /// Asks the browser with the id `browser` (the one given to `browser_id`, or the `scope_id` of the `Ui`
-    /// it is shown in) to start renaming the row `key` at its next pass, as the row menu's Rename does. A key the
-    /// browser lacks or may not rename is ignored; the request is taken once.
-    pub(in crate) fn request_rename(ctx: &egui::Context, browser: Id, key: &K) {
-        request_rename(ctx, rows_id(browser), &BrowserKey::Preset(key.clone()));
-    }
-
     /// Shows the browser across the available width and reports what the user did, in order.
     pub fn show(self, ui: &mut Ui) -> PresetOutput<K> {
         let PresetBrowser {

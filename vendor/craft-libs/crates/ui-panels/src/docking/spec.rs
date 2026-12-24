@@ -15,12 +15,12 @@ use egui::Vec2;
 #[non_exhaustive]
 pub struct DockHeights {
     /// The height the group gets when the column has room.
-    pub(in crate) default: f32,
+    pub default: f32,
     /// The height it gives way down to, so the group that fills the column keeps its `fill`.
-    pub(in crate) compact: f32,
+    pub compact: f32,
     /// The height it asks for when it is the column's last open group, which fills the column: groups at their
     /// default shrink towards `compact` before it gets less.
-    pub(in crate) fill: f32,
+    pub fill: f32,
 }
 
 impl DockHeights {
@@ -88,7 +88,7 @@ impl DockGrid {
     }
 
     /// The grid with its widths in points: a [`rail`](Self::rail) grid takes the rail widths of `sizes`.
-    pub(in crate) fn resolved(self, sizes: &DockSizes) -> Self {
+    pub fn resolved(self, sizes: &DockSizes) -> Self {
         match self.widths {
             GridWidths::Content { .. } => self,
             GridWidths::Rail => DockGrid::new(sizes.rail_first, sizes.rail_step, self.most),
@@ -106,7 +106,7 @@ impl DockGrid {
 
     /// Whether the widths are finite and positive and the grid has a column. A rail grid not yet
     /// [`resolved`](Self::resolved) is not.
-    pub(in crate) fn valid(self) -> bool {
+    pub fn valid(self) -> bool {
         let (first, step) = self.first_step();
         first.is_finite() && first > 0.0 && step.is_finite() && step > 0.0 && self.most > 0
     }
@@ -147,18 +147,18 @@ pub struct PanelSpec {
     /// The panel's name: its tab text, its menu rows' target and the accessible name of its handles.
     pub label: Label,
     /// The icon of the panel's iconic form and flyout cell.
-    pub(in crate) icon: Option<IconSpec<'static>>,
+    pub icon: Option<IconSpec<'static>>,
     /// Body size limits.
     pub limits: SizeLimits,
     /// How the panel's group sizes itself in a dock column until the user resizes it. `None` shares the column's
     /// free height with the column's last open group, which fills it, and with the other groups that have none.
-    pub(in crate) heights: Option<DockHeights>,
+    pub heights: Option<DockHeights>,
     /// The size the panel floats at: its width and the most height it takes. `None`: the size of the group it floats
     /// out of, else `FloatSpace`'s default size.
     pub float_size: Option<Vec2>,
     /// Whether the panel's floating window may be an OS window of its own. A panel that disallows it keeps its
     /// window in the main window.
-    pub(in crate) allow_native: bool,
+    pub allow_native: bool,
     /// What an OS window holding the panel is for. A window holding any `WindowKind::Document` panel is a document
     /// window; the rest are tool windows.
     pub window_kind: WindowKind,
@@ -245,29 +245,8 @@ impl PanelSpec {
 
     /// The heights the panel asks for in a dock column.
     #[must_use]
-    pub(in crate) fn heights(mut self, heights: DockHeights) -> Self {
+    pub fn heights(mut self, heights: DockHeights) -> Self {
         self.heights = Some(heights);
-        self
-    }
-
-    /// The size the panel floats at.
-    #[must_use]
-    pub(in crate) fn float_size(mut self, size: Vec2) -> Self {
-        self.float_size = Some(size);
-        self
-    }
-
-    /// Whether the floating window may be an OS window of its own.
-    #[must_use]
-    pub(in crate) fn allow_native(mut self, allow: bool) -> Self {
-        self.allow_native = allow;
-        self
-    }
-
-    /// What an OS window holding the panel is for.
-    #[must_use]
-    pub(in crate) fn window_kind(mut self, kind: WindowKind) -> Self {
-        self.window_kind = kind;
         self
     }
 

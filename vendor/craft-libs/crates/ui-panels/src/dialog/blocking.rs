@@ -1,24 +1,22 @@
 //! `BlockingOverlay` (16.5): a modal layer with no title, for work the window must not interrupt.
 
-use super::frame::{self, DialogOutput, FOOTER};
+use super::frame::{self, DialogOutput};
 use crate::contract::{
-    Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, HeaderRegion, Mount, Overlay, Pad, Pointer as _, Props as _, Role,
-    SaveKey, Show as _, ShowContainer as _,
+    Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, Pointer as _, Props as _, Role, Show as _, ShowContainer as _,
 };
 use crate::display::{Spinner, Text};
 use crate::layout_components::Row;
 use crate::runtime::env::Label;
-use crate::runtime::focus::{FocusPolicy, Initial};
-use crate::runtime::overlay::{Backdrop, CloseReason, Rank};
+use crate::runtime::overlay::CloseReason;
 use crate::sections::{DialogRole, FooterButton};
-use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
-use craft_behavior::{CancelRule, CursorIcon, CursorPriority, Metrics, Sense};
+use crate::style::{ComponentStyle, StyleCx};
+use craft_behavior::{CursorIcon, CursorPriority, Metrics, Sense};
 use egui::Ui;
 
 /// The style of a blocking overlay: the card's surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct BlockingOverlayStyle {
+pub struct BlockingOverlayStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -34,7 +32,7 @@ pub(in crate) struct BlockingOverlayStyle {
 ///   `false`. A Cancel button also shows the card and lets Escape close it.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub(in crate) struct BlockingOverlay<'a> {
+pub struct BlockingOverlay<'a> {
     #[common]
     common: Common,
     #[container]
@@ -49,79 +47,6 @@ pub(in crate) struct BlockingOverlay<'a> {
     message: Option<Label>,
     closed: Option<CloseReason>,
     picked: Option<usize>,
-}
-
-impl<'a> BlockingOverlay<'a> {
-    /// An overlay named `name`, with the wait cursor, no backdrop, no card and no cancel.
-    pub fn new(name: impl Into<Label>) -> Self {
-        let mut overlay = Overlay::modal();
-        overlay.rank = Rank::modal(Backdrop::None);
-        overlay.focus = FocusPolicy::DIALOG.initial(Initial::Keep).cancel(CancelRule::Ignore);
-        let props = ContainerProps::new().mount(Mount::Layer(overlay));
-        BlockingOverlay {
-            common: Common::new(),
-            props,
-            open: None,
-            cursor: CursorIcon::Wait,
-            cancel: None,
-            message: None,
-            closed: None,
-            picked: None,
-        }
-        .label(name)
-    }
-
-    fn with_overlay(mut self, change: impl FnOnce(&mut Overlay)) -> Self {
-        if let Mount::Layer(overlay) = &mut self.props.mount {
-            change(overlay);
-        }
-        self
-    }
-
-    /// Dims the window behind the overlay.
-    #[must_use]
-    pub fn scrim(self, on: bool) -> Self {
-        self.with_overlay(|overlay| overlay.rank = Rank::modal(if on { Backdrop::Scrim } else { Backdrop::None }))
-    }
-
-    /// A card on the dialog surface around the body.
-    #[must_use]
-    pub fn card(mut self, on: bool) -> Self {
-        self.props.surface = on.then_some(SurfaceKind::Dialog);
-        self.props.pad = if on { Pad::Roomy } else { Pad::None };
-        self
-    }
-
-    /// Whether Escape closes the overlay.
-    #[must_use]
-    pub(in crate) fn cancellable(self, on: bool) -> Self {
-        self.with_overlay(|overlay| overlay.focus = overlay.focus.cancel(if on { CancelRule::Close } else { CancelRule::Ignore }))
-    }
-
-    /// A spinner and `message` over the body, on the card; the message also names the overlay.
-    #[must_use]
-    pub(in crate) fn message(mut self, message: impl Into<Label>) -> Self {
-        let message = message.into();
-        self.props = self.props.header(HeaderRegion::new());
-        self.message = Some(message.clone());
-        self.card(true).label(message)
-    }
-
-    /// A footer with a Cancel button named `label`, on the card. A click closes the overlay as
-    /// `CloseReason::Requested`, Escape as `CloseReason::Escape`.
-    #[must_use]
-    pub fn cancel(mut self, label: impl Into<Label>) -> Self {
-        self.props = self.props.footer(FOOTER);
-        self.cancel = Some(label.into());
-        self.card(true).cancellable(true)
-    }
-
-    /// Saves the open state under `key`.
-    #[must_use]
-    pub(in crate) fn remember(mut self, key: SaveKey) -> Self {
-        self.props = self.props.save(key);
-        self
-    }
 }
 
 impl Component for BlockingOverlay<'_> {

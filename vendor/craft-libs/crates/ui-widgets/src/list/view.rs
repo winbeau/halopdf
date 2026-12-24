@@ -24,11 +24,11 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 #[derive(Clone, Debug, PartialEq)]
 pub struct DocumentRows {
     /// The font of the labels.
-    pub(in crate) font: FontRef,
+    pub font: FontRef,
     /// The size of the labels.
-    pub(in crate) size: f32,
+    pub size: f32,
     /// The alignment of the labels.
-    pub(in crate) align: HAlign,
+    pub align: HAlign,
 }
 
 impl DocumentRows {
@@ -180,13 +180,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> List<'a, K> {
     #[must_use]
     pub fn drag_payload<P: Send + Sync + 'static>(mut self, map: impl Fn(&ListDrag<K>) -> Option<P> + Send + Sync + 'static) -> Self {
         self.items = self.items.drag_payload(map);
-        self
-    }
-
-    /// Takes the drops of `kind` from drags that did not start in the list; kinds given earlier come first.
-    #[must_use]
-    pub(in crate) fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
-        self.drops.push(kind);
         self
     }
 

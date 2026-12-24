@@ -17,17 +17,17 @@ use egui::{Rect, Vec2, pos2};
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct FaceLook {
     /// The gap between icon and label.
-    pub(in crate) gap: f32,
+    pub gap: f32,
     /// The gap between a stacked face's icon and its label (`stacked_gap`).
-    pub(in crate) stacked_gap: f32,
+    pub stacked_gap: f32,
     /// The side of a stacked face's leading icon (`stacked_side`).
-    pub(in crate) stacked_icon: f32,
+    pub stacked_icon: f32,
     /// How far under a stacked face's leading icon the split button's parts meet.
-    pub(in crate) divide_gap: f32,
+    pub divide_gap: f32,
     /// Whether a stacked face lays its block out from its top (`stacked_lines`): in a ribbon.
-    pub(in crate) stacked_top: bool,
+    pub stacked_top: bool,
     /// The room of a trailing menu arrow where the ribbon sets one (`RibbonLook::arrow`); else the icon side.
-    pub(in crate) arrow: Option<f32>,
+    pub arrow: Option<f32>,
 }
 
 impl FaceLook {
@@ -101,24 +101,24 @@ pub enum Arrangement {
 #[derive(Clone, Copy)]
 pub(crate) struct FaceSpec<'a> {
     /// How the icon and label are laid out.
-    pub(in crate) arrangement: Arrangement,
-    pub(in crate) label: &'a str,
-    pub(in crate) role: Option<TypeRole>,
-    pub(in crate) lead: Option<&'a IconSpec<'a>>,
+    pub arrangement: Arrangement,
+    pub label: &'a str,
+    pub role: Option<TypeRole>,
+    pub lead: Option<&'a IconSpec<'a>>,
     /// A picture in the leading icon's place, as high as the leading icon and this many times as wide. The face
     /// reserves its box and paints nothing there: the button shows the picture in that box (`lead_rect`).
-    pub(in crate) picture: Option<ThumbAspect>,
-    pub(in crate) trail: Option<&'a IconSpec<'a>>,
+    pub picture: Option<ThumbAspect>,
+    pub trail: Option<&'a IconSpec<'a>>,
     /// A spinner takes the place of the leading icon, or of the label when there is no leading icon: the face keeps
     /// the slot empty and the button shows a `Spinner` there.
-    pub(in crate) loading: bool,
+    pub loading: bool,
     /// The character of `label` underlined as its mnemonic.
-    pub(in crate) mnemonic: Option<usize>,
+    pub mnemonic: Option<usize>,
     /// Where the icons and the label sit along the area when it is wider than they are.
-    pub(in crate) align: HAlign,
+    pub align: HAlign,
     /// Whether a stacked face shows its trailing icon beside its leading icon, at its reading end, rather than after
     /// its label: a large split button's arrow, separately clickable beside the icon.
-    pub(in crate) beside: bool,
+    pub beside: bool,
 }
 
 impl FaceSpec<'_> {
@@ -380,10 +380,10 @@ pub(super) fn on_surface(cx: &StyleCx<'_>, off: &VariantParts, on: &VariantParts
 
 /// The look of a button that shows only its icon: an icon button, or a toggle button that is `icon_only`.
 pub(crate) struct IconFace {
-    pub(in crate) surface: SurfaceLook,
-    pub(in crate) metrics: Metrics,
+    pub surface: SurfaceLook,
+    pub metrics: Metrics,
     /// The glyph at the side of the scope's glyph role, in the on look's text colour while on.
-    pub(in crate) glyph: IconLook,
+    pub glyph: IconLook,
 }
 
 /// The icon-only look of the instance's variant: a square of the control height with control corners, as a ghost

@@ -14,12 +14,12 @@ const ARROW_BASE: f32 = 6.0 / 13.0;
 const ARROW_TIP: f32 = 10.0 / 13.0;
 
 /// The auto-scroll mark painter.
-pub(in crate) struct AutoScrollMark;
+pub struct AutoScrollMark;
 
 impl AutoScrollMark {
     /// The mark centred on `anchor`: the ring, the dot, and an arrowhead above and below, all sized from the look's
     /// diameter.
-    pub(in crate) fn shapes(look: &AutoScrollMarkLook, anchor: Pos2) -> Vec<Shape> {
+    pub fn shapes(look: &AutoScrollMarkLook, anchor: Pos2) -> Vec<Shape> {
         let radius = look.diameter / 2.0;
         let ink = look.ink.egui();
         let mut shapes = vec![

@@ -19,13 +19,13 @@ const DIVIDER: PartKey = PartKey::new("divider");
 #[non_exhaustive]
 pub struct StackSection {
     /// The section shows its body.
-    pub(in crate) open: bool,
+    pub open: bool,
     /// The preferred body height; `None` shares the free height.
-    pub(in crate) height: Option<f32>,
+    pub height: Option<f32>,
     /// The least body height of the section's panel.
-    pub(in crate) min: f32,
+    pub min: f32,
     /// The most body height of the section's panel.
-    pub(in crate) max: f32,
+    pub max: f32,
 }
 
 impl StackSection {
@@ -107,7 +107,7 @@ pub struct StackSectionsStyle {
 #[non_exhaustive]
 pub struct StackSectionsOutput {
     /// The dividers' response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The sections whose body height the user changed this pass, each as its index among the sections with the new
     /// height.
     pub resized: Vec<(usize, f32)>,

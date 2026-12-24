@@ -27,7 +27,7 @@ pub struct DropVeilStyle {
 /// The style of the veil's card: a popup surface with the dialog padding around its text.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct VeilCardStyle {
+pub struct VeilCardStyle {
     #[style(surface)]
     surface: SurfaceLook,
     #[style(metrics)]
@@ -100,7 +100,7 @@ impl Component for VeilCard {
 #[non_exhaustive]
 pub struct DropVeilOutput {
     /// The veil's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The files dropped anywhere in the window in this pass.
     pub dropped: Option<OsFiles>,
 }
@@ -128,7 +128,7 @@ impl WholeWindow {
 
     /// Waits for the pointer so a more specific target can take the drop at that position.
     #[must_use]
-    pub(in crate) fn positional(mut self) -> Self {
+    pub fn positional(mut self) -> Self {
         self.positional = true;
         self
     }

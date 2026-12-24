@@ -83,8 +83,6 @@ impl Role {
     pub const GRID_CELL: Role = Role::Node(accesskit::Role::GridCell);
     /// A column header.
     pub const COLUMN_HEADER: Role = Role::Node(accesskit::Role::ColumnHeader);
-    /// A row header.
-    pub(in crate) const ROW_HEADER: Role = Role::Node(accesskit::Role::RowHeader);
     /// An image.
     pub const IMAGE: Role = Role::Node(accesskit::Role::Image);
     /// A tooltip.
@@ -101,8 +99,6 @@ impl Role {
     pub const CANVAS: Role = Role::Node(accesskit::Role::Canvas);
     /// An object drawn on a canvas: a node of a node graph.
     pub const GRAPHICS_OBJECT: Role = Role::Node(accesskit::Role::GraphicsObject);
-    /// A document: the readable page or text body of a reading view.
-    pub(in crate) const DOCUMENT: Role = Role::Node(accesskit::Role::Document);
     /// A paragraph of text.
     pub const PARAGRAPH: Role = Role::Node(accesskit::Role::Paragraph);
     /// One line of text, with its characters' places: only a text-run sub-node (`SubNode::text_run`) has it.

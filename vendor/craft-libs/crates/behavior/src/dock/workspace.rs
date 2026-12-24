@@ -77,7 +77,7 @@ impl<P> Default for Workspace<P> {
 impl<P> Workspace<P> {
     /// The format version written to files. Version 4 saves a floating window as one column; older floating
     /// windows load as columns (see [`Floating`](super::Floating)).
-    pub(in crate) const VERSION: u32 = 4;
+    pub const VERSION: u32 = 4;
 
     /// A workspace of `layout`, with no hidden panels.
     pub fn new(layout: Layout<P>) -> Self {
@@ -86,13 +86,8 @@ impl<P> Workspace<P> {
 
     /// A workspace of `layout` with the closed panels' places `hidden` and the floating panels' docked places
     /// `floated`, unchecked, as a saved one loads; [`validate`](Self::validate) checks it.
-    pub(in crate) fn from_parts(layout: Layout<P>, hidden: Vec<(P, Location<P>)>, floated: Vec<(P, Location<P>)>) -> Self {
+    pub fn from_parts(layout: Layout<P>, hidden: Vec<(P, Location<P>)>, floated: Vec<(P, Location<P>)>) -> Self {
         Self { version: Self::VERSION, layout, hidden, floated, generation: 0, revision: Tracked::default() }
-    }
-
-    /// The format version the workspace was read with.
-    pub(in crate) fn version(&self) -> u32 {
-        self.version
     }
 
     /// The current arrangement.
@@ -101,7 +96,7 @@ impl<P> Workspace<P> {
     }
 
     /// The closed panels, and panels the application does not register now, with where each one goes back.
-    pub(in crate) fn hidden(&self) -> &[(P, Location<P>)] {
+    pub fn hidden(&self) -> &[(P, Location<P>)] {
         &self.hidden
     }
 
@@ -136,7 +131,7 @@ impl<P> Workspace<P> {
     }
 
     /// Drops the closed-panel records of the panels `forget` names, so reopening them does not restore their place.
-    pub(in crate) fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
+    pub fn forget_hidden(&mut self, forget: impl Fn(&P) -> bool) {
         let before = self.hidden.len();
         self.hidden.retain(|(panel, _)| !forget(panel));
         if self.hidden.len() != before {
@@ -435,7 +430,7 @@ impl<P: Clone + Eq + Hash> Workspace<P> {
     /// ([`Permissions::docks_outside_columns`]) moves from a frame to a dock column. Pass the panels' own permissions, not
     /// [`Permissions::locked`] ones.
     /// `hidden` keeps at most [`MAX_PANELS`] entries, dropping the oldest unregistered ones first.
-    pub(in crate) fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
+    pub fn reconcile(&mut self, registered: impl Fn(&P) -> bool, permissions: impl Fn(&P) -> Permissions, default: &Workspace<P>) {
         let before = self.clone();
         self.reconcile_parts(registered, permissions, default);
         if *self != before {

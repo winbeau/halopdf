@@ -1,21 +1,12 @@
 //! `FullWindowCanvas`: the canvas region of a full-window dialog, and `RasterOverlay`, a further image drawn over it.
 
 use super::view::FullWindowView;
-use crate::canvas::{
-    Canvas, CanvasTool, HandTool, Momentary, NavigationOptions, PixelRect, RasterDisplay, RasterSource, ToolHost, ToolHostResponse, tool_pass,
-};
-use crate::contract::{Bind, NoValue, Outcome, Props as _, Show as _, ShowContainer as _};
-use crate::dialog::DialogWords;
-use crate::layout_components::Stack;
-use crate::primitives::{Checker, Revision};
-use crate::runtime::env::{Env, Label};
-use crate::runtime::measure;
-use crate::runtime::memory::{global, with_session};
+use crate::canvas::{CanvasTool, NavigationOptions, RasterSource};
+use crate::contract::{Bind, Outcome, Props as _, Show as _, ShowContainer as _};
+use crate::primitives::Checker;
 use craft_behavior::geometry::quad::Homography;
-use craft_behavior::kurbo::{Point, Rect as Rect64};
-use craft_behavior::{EditEvent, Mixed, PixelSize};
-use egui::{Color32, ColorImage, Rect, Response, Ui};
-use std::sync::Arc;
+use craft_behavior::kurbo::Rect as Rect64;
+use egui::{Color32, Rect, Ui};
 
 /// An image drawn over the canvas's image: the selection's ants, Content-Aware Fill's sampling tint, Liquify's freeze
 /// mask. The source covers the image's pixels as the image's own source does (one texel per pixel at factor 1); an
@@ -25,94 +16,6 @@ pub struct RasterOverlay<'a> {
     source: &'a dyn RasterSource,
     tint: Option<Color32>,
     mapping: Option<(Homography, u32, Option<Rect64>)>,
-}
-
-impl<'a> RasterOverlay<'a> {
-    /// An overlay of `source`.
-    pub(in crate) fn new(source: &'a dyn RasterSource) -> Self {
-        RasterOverlay { source, tint: None, mapping: None }
-    }
-
-    /// Multiplies the overlay's texels by `tint`: the user's sampling-area colour over a coverage mask.
-    #[must_use]
-    pub(in crate) fn tint(mut self, tint: Color32) -> Self {
-        self.tint = Some(tint);
-        self
-    }
-
-    /// Draws the overlay through `frame` (the unit square onto the document) on a `cells` by `cells` mesh, so a
-    /// perspective frame shows it foreshortened: Vanishing Point's paste on a plane. A cell whose centre lies
-    /// outside the frame's unit square is left out. The mesh goes through the same raster path as the overlay's
-    /// flat form.
-    #[must_use]
-    pub(in crate) fn mapped(mut self, frame: Homography, cells: u32) -> Self {
-        self.mapping = Some((frame, cells, self.mapping.and_then(|(_, _, placed)| placed)));
-        self
-    }
-
-    /// Where the overlay's image lies in the mapped frame's unit square (default: all of it), so the frame can be
-    /// the plane the image sits on. Only with [`mapped`](Self::mapped).
-    #[must_use]
-    pub fn placed(mut self, placed: Rect64) -> Self {
-        if let Some((_, _, at)) = self.mapping.as_mut() {
-            *at = Some(placed);
-        }
-        self
-    }
-}
-
-/// A source with its texels multiplied by a tint.
-struct Tinted<'a> {
-    source: &'a dyn RasterSource,
-    tint: Color32,
-}
-
-impl RasterSource for Tinted<'_> {
-    fn size(&self) -> PixelSize {
-        self.source.size()
-    }
-
-    fn revision(&self) -> Revision {
-        Revision::of(&(self.source.revision(), self.tint.to_array()))
-    }
-
-    fn damage(&self, _: Revision) -> Option<PixelRect> {
-        None
-    }
-
-    fn read(&self, region: PixelRect, factor: u32, out: &mut ColorImage) {
-        self.source.read(region, factor, out);
-        let times = |a: u8, b: u8| ((u16::from(a) * u16::from(b) + 127) / 255) as u8;
-        let tint = self.tint;
-        for texel in &mut out.pixels {
-            *texel = Color32::from_rgba_premultiplied(
-                times(texel.r(), tint.r()),
-                times(texel.g(), tint.g()),
-                times(texel.b(), tint.b()),
-                times(texel.a(), tint.a()),
-            );
-        }
-    }
-}
-
-/// What a full-window canvas reports.
-#[derive(Debug)]
-#[non_exhaustive]
-pub struct FullWindowCanvasOutput {
-    /// The canvas's response.
-    pub(in crate) response: Response,
-    /// The image point under the pointer, in image pixels, while it is over the canvas.
-    pub hover: Option<Point>,
-    /// What the tool host did: the gesture phase, the key the tool took and the cursor it asked for.
-    pub(in crate) tool: ToolHostResponse,
-}
-
-impl Outcome for FullWindowCanvasOutput {
-    type Value = NoValue;
-
-    fn response(&self) -> &Response {
-        &self.response
-    }
 }
 
 type ControlsFn<'a> = Box<dyn FnMut(&mut Ui, Rect) + 'a>;
@@ -165,126 +68,11 @@ impl<'a> FullWindowCanvas<'a> {
         }
     }
 
-    /// The user's transparency grid under the image; without one the image draws straight on the canvas.
-    pub(in crate) fn checkerboard(mut self, checker: Checker) -> Self {
-        self.checkerboard = Some(checker);
-        self
-    }
-
-    /// Draws `overlay` over the image, after the overlays added before it.
-    pub fn overlay(mut self, overlay: RasterOverlay<'a>) -> Self {
-        self.overlays.push(overlay);
-        self
-    }
-
-    /// The tool the canvas runs this pass.
-    pub(in crate) fn tool(mut self, tool: &'a mut dyn CanvasTool) -> Self {
-        self.tool = Some(tool);
-        self
-    }
-
     /// The user's navigation options (default: Photoshop's).
     pub fn navigation(mut self, options: NavigationOptions) -> Self {
         self.navigation = options;
         self
     }
-
-    /// Shows the workspace's canvas controls (guides, a crop, planes, pins) over the image and overlays. `show` gets
-    /// the canvas's body and the rect to show each control at (`show_at`).
-    pub fn controls(mut self, show: impl FnMut(&mut Ui, Rect) + 'a) -> Self {
-        self.controls = Some(Box::new(show));
-        self
-    }
-
-    /// Shows the canvas in the rest of `ui`.
-    pub fn show(self, ui: &mut Ui) -> FullWindowCanvasOutput {
-        let FullWindowCanvas { mut view, source, checkerboard, overlays, mut tool, navigation, mut controls } = self;
-        let ppp = ui.pixels_per_point();
-        let label: Label = Env::of(ui).words::<DialogWords>().full_window_canvas.clone();
-        let name: Arc<str> = Arc::from(label.as_str());
-        let size = source.size();
-        // The root container is the stage the view's binding is read and written in, so a kept binding holds the view.
-        let root = Stack::new().fill().show(ui, |ui, cx| {
-            let mut bind = view.reborrow();
-            let given = bind.read(cx).and_then(|held| held.same().copied()).unwrap_or_default();
-            // The canvas is shown at exactly this rect and has no padding, header or label, so it is the rect the body
-            // gets: the fit, the drawn image and the hover mapping share it. The root takes the room in the parent's
-            // flow; the canvas itself has no content size, so a content-sized column around it (a preview pane in a
-            // side column) sizes from its other content instead of taking the whole room the canvas is offered.
-            let rect = ui.available_rect_before_wrap();
-            let shown = given.settled(rect, size, ppp);
-            // What the tool host did; none in a measuring run, where it does not run.
-            let mut hosted = None;
-            let canvas = Canvas::new(label.clone()).view(shown.view()).document(shown.size()).navigation(navigation).outer_view_commands().show_at(
-                ui,
-                rect,
-                |ui, body| {
-                    if let Some(controls) = controls.as_mut() {
-                        controls(ui, body.rect);
-                    }
-                    // The tool runs after the controls, which take a press first, and before the image and overlays,
-                    // which show what it did with this pass's input. The body runs for the measuring pass and again
-                    // for the real one, so the tool is reborrowed on each run.
-                    if let Some(pass) = tool_pass(&body.env) {
-                        let key = global("craft-ui full-window canvas tools", pass.id);
-                        hosted = Some(with_session(&ui.ctx().clone(), key, |slot: &mut KeptTools| {
-                            let momentary = slot.momentary.get_or_insert_with(|| Momentary::new(navigation));
-                            momentary.set_options(navigation);
-                            let host = ToolHost::new().momentary(momentary);
-                            match tool.as_deref_mut() {
-                                Some(tool) => host.run(ui, &pass, tool),
-                                None => {
-                                    let hand = slot.hand.get_or_insert_with(|| HandTool::new(navigation));
-                                    hand.options = navigation;
-                                    host.run(ui, &pass, hand)
-                                }
-                            }
-                        }));
-                    }
-                    // The image and its overlays paint in the canvas's picture slot, under the controls and the tool.
-                    let mut image = RasterDisplay::new(label.clone(), source).outlined().picture();
-                    if let Some(checker) = checkerboard {
-                        image = image.checkerboard(checker);
-                    }
-                    image.show_at(ui, body.rect);
-                    for (n, overlay) in overlays.iter().enumerate() {
-                        let tinted = overlay.tint.map(|tint| Tinted { source: overlay.source, tint });
-                        let source: &dyn RasterSource = match &tinted {
-                            Some(tinted) => tinted,
-                            None => overlay.source,
-                        };
-                        let mut display = RasterDisplay::new(Label::Empty, source).id_salt(("overlay", n)).picture();
-                        if let Some((frame, cells, placed)) = overlay.mapping {
-                            display = display.mapped(frame, cells);
-                            if let Some(placed) = placed {
-                                display = display.placed(placed);
-                            }
-                        }
-                        display.show_at(ui, body.rect);
-                    }
-                },
-            );
-            let output = canvas.output;
-            let hosted: ToolHostResponse = hosted.unwrap_or_default();
-            // The host's view is the tool's, else the canvas's own (the wheel, a middle-button pan, the clamp).
-            let next = shown.took(hosted.view.or(output.view).unwrap_or_else(|| shown.view()));
-            if next != given && measure::effect(&ui.ctx().clone(), "full-window canvas view write") {
-                let event = EditEvent::set(Mixed::Same(given), next, name.clone(), None);
-                let _ = bind.write(cx, &event);
-            }
-            let hover = output.response.hover_pos().filter(|_| output.response.hovered()).map(|at| next.view().to_doc(at));
-            FullWindowCanvasOutput { response: output.response, hover, tool: hosted }
-        });
-        root.inner.unwrap_or_else(|| FullWindowCanvasOutput { response: root.output, hover: None, tool: ToolHostResponse::default() })
-    }
-}
-
-/// The tools the canvas keeps between passes: the momentary set, and the Hand a canvas without a tool navigates with.
-/// Each keeps the drag it began.
-#[derive(Clone, Default)]
-struct KeptTools {
-    momentary: Option<Momentary>,
-    hand: Option<HandTool>,
 }
 
 #[cfg(feature = "testing")]

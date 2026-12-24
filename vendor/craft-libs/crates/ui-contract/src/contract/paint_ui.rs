@@ -86,15 +86,6 @@ impl PaintUi<'_> {
         );
     }
 
-    /// The content-paint API for painting `part`: as [`draw`](Self::draw), and when the part was declared
-    /// [`inactive`](super::PartBuilder::inactive) its data colours use the theme's disabled fill.
-    pub(in crate) fn draw_part(&self, part: impl Into<PartRef>) -> Draw<'_> {
-        let part = part.into();
-        let inactive = self.results.get(&(part.key, part.index)).is_some_and(|result| result.inactive);
-        let draw = self.draw();
-        if inactive { draw.data(DataMode::Inactive) } else { draw }
-    }
-
     /// Runs `paint` with this `PaintUi` cut to `rect` (inside the clip already in force), as `Draw::clipped` does for a
     /// `Draw`: content painted whole over one pane of the component, such as a sheet's merged cell under a frozen row.
     /// The children shown inside take the cut too; the clip is restored afterwards.
@@ -148,11 +139,6 @@ impl PaintUi<'_> {
         let id = self.id.with(key);
         access::fold::request(self.ui.ctx(), id, self.id);
         self.child_with(id, rect, child, None, None)
-    }
-
-    /// Shows a child with rich tooltip content.
-    pub(in crate) fn child_with_tip<C: Show>(&mut self, key: impl Hash + Debug, rect: Rect, child: C, tip: impl FnOnce(&mut Ui)) -> C::Output {
-        self.child_with(self.id.with(key), rect, child, Some(Box::new(tip)), None)
     }
 
     /// Runs the label step (B2) for one leaf child at `rect`: the label's placement beside or above the child, the

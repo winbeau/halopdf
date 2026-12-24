@@ -17,7 +17,7 @@ use std::ops::Deref;
 #[doc(hidden)]
 pub struct Toggle {
     pub part: PartRef,
-    pub(in crate) decl: crate::contract::overlay::ToggleDecl,
+    pub decl: crate::contract::overlay::ToggleDecl,
     /// The popup's open state after step 9's toggles, which the part's sub-node reports as `expanded`.
     pub open: bool,
 }
@@ -72,23 +72,23 @@ pub(crate) type PartKeys = smallvec::SmallVec<[(PartKey, Option<u64>); 2]>;
 /// What a part declares beyond the sensing core's `PartDecl`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PartExtras {
-    pub(in crate) focusable: bool,
-    pub(in crate) focus_shape: Option<FocusShape>,
-    pub(in crate) drag_cursor: Option<CursorIcon>,
-    pub(in crate) tooltip: Option<Tooltip>,
-    pub(in crate) pointer_only: Option<&'static str>,
+    pub focusable: bool,
+    pub focus_shape: Option<FocusShape>,
+    pub drag_cursor: Option<CursorIcon>,
+    pub tooltip: Option<Tooltip>,
+    pub pointer_only: Option<&'static str>,
     /// The part senses a click but declares no AccessKit `Click`: a click would do nothing.
-    pub(in crate) no_access_click: bool,
-    pub(in crate) keyboard_via: Option<PartKey>,
-    pub(in crate) value: bool,
-    pub(in crate) own_reset: bool,
-    pub(in crate) state_layer: bool,
-    pub(in crate) selected: bool,
-    pub(in crate) default_stop: bool,
-    pub(in crate) nudges: bool,
-    pub(in crate) toggles: Option<crate::contract::overlay::ToggleDecl>,
+    pub no_access_click: bool,
+    pub keyboard_via: Option<PartKey>,
+    pub value: bool,
+    pub own_reset: bool,
+    pub state_layer: bool,
+    pub selected: bool,
+    pub default_stop: bool,
+    pub nudges: bool,
+    pub toggles: Option<crate::contract::overlay::ToggleDecl>,
     /// A header part at the end edge: its stop registers after the header's children.
-    pub(in crate) after_header: bool,
+    pub after_header: bool,
 }
 
 impl PartBuilder<'_> {
@@ -154,13 +154,6 @@ impl PartBuilder<'_> {
     /// on the first member. The last part declared `selected` wins.
     pub fn selected(self) -> Self {
         self.declared.selected = true;
-        self
-    }
-
-    /// The focused part takes the arrow keys, with any modifier, as nudges of its content (`Intents::take_nudge`),
-    /// wherever it sits: in a collection item too.
-    pub(in crate) fn nudges(self) -> Self {
-        self.declared.nudges = true;
         self
     }
 

@@ -422,9 +422,9 @@ struct Reported {
 #[non_exhaustive]
 pub struct ShrinkUnit {
     /// The width the unit takes where the row has room.
-    pub(in crate) ideal: f32,
+    pub ideal: f32,
     /// The least width the unit narrows to.
-    pub(in crate) least: f32,
+    pub least: f32,
 }
 
 impl ShrinkUnit {
@@ -611,12 +611,12 @@ pub(crate) fn report_least(ctx: &egui::Context, row: Id, body: Id, least: f32) {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ShrinkCap {
     /// The width the unit shows at most.
-    pub(in crate) width: f32,
+    pub width: f32,
     /// The unit dropped out of the row (`shrink_or_drop`): it shows nothing and takes no place.
-    pub(in crate) dropped: bool,
+    pub dropped: bool,
     /// The row gave the unit less than it asks for in no room, or dropped it: what the unit shows depends on the row's
     /// room. A unit the row did not narrow shows as in no room.
-    pub(in crate) narrowed: bool,
+    pub narrowed: bool,
 }
 
 /// What the shrink step of the row `row` gave its unit `leaf` in this pass's measuring run.
@@ -1245,17 +1245,17 @@ fn run_spread<R>(ui: &mut Ui, id: Id, gap: f32, rtl: bool, body: &mut dyn FnMut(
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct InFlow {
     /// Whether the child fills its cell's height in a `Grid` (declares `Sizing::Fill`).
-    pub(in crate) fill: bool,
+    pub fill: bool,
     /// How far below the child's top the centre of its first line lies: half a control's height, a container's
     /// first child's first line, a `Row` body's line. `None` for a child with no line of its own: a collection whose
     /// rows run along Y, or a container whose first child is one. The child is one line when that centre lies at
     /// half its height (`one_line`).
-    pub(in crate) first: Option<f32>,
+    pub first: Option<f32>,
     /// `first` is the line of the child's own unwrapped `Row` body, of the control of a labelled control's row, or of
     /// the first control of a container labelled above its body: the child sits on a row's line by it even when it is
     /// more than one line (a nested row with a child of two lines, a check box whose label has a detail line under it,
     /// a control or a field under its label).
-    pub(in crate) line: bool,
+    pub line: bool,
 }
 
 /// How far a one-line child's first-line centre may lie from half its height: half a pixel at the scales the box runs.

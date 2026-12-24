@@ -135,91 +135,33 @@
 
 pub mod chord;
 pub mod command;
-mod commands;
 pub mod editor;
 #[cfg(feature = "egui")]
 pub mod egui;
 pub mod import;
 pub mod keymap;
-pub(in crate) mod layout;
+pub mod layout;
 mod matcher;
 pub mod mnemonic;
 mod parity;
 pub mod profiles;
-pub(in crate) mod reserved;
+pub mod reserved;
 pub mod scope;
 
 pub use chord::foreign::Flavor;
-pub use chord::Chord; /*G2*/
-pub use chord::Key; /*G2*/
-pub(in crate) use chord::MAX_CHORD_TEXT; /*G2*/
-pub use chord::Mods; /*G2*/
-pub use chord::ParseError; /*G2*/
-pub use chord::Platform; /*G2*/
-pub use chord::Trigger; /*G2*/
-pub use command::CommandRef; /*G3*/
-pub(in crate) use command::MAX_KEY; /*G3*/
-pub(in crate) use commands::KeymapCommands;
-pub(in crate) use editor::DOUBLE_PRESS; /*G4*/
-pub(in crate) use editor::EditSession; /*G4*/
-pub(in crate) use editor::MAX_UNDO; /*G4*/
-pub(in crate) use editor::MAX_UNDO_BYTES; /*G4*/
-pub(in crate) use editor::Recorded; /*G4*/
-pub(in crate) use editor::Recorder; /*G4*/
-pub use import::ContextRule; /*G5*/
-pub use import::ForeignEntry; /*G5*/
-pub use import::ForeignKey; /*G5*/
-pub use import::ForeignSet; /*G5*/
-pub use import::ImportOptions; /*G5*/
-pub use import::ImportPlan; /*G5*/
-pub use import::ImportReport; /*G5*/
-pub(in crate) use import::NoneDefined; /*G5*/
-pub(in crate) use import::Start; /*G5*/
-#[allow(dead_code, unused_imports)]/*K*/ pub use import::plan; /*G5*/
-pub use keymap::AssignError; /*G6*/
-pub use keymap::Assigned; /*G6*/
-pub use keymap::Binding; /*G6*/
-pub use keymap::BindingError; /*G6*/
-pub use keymap::CommandDef; /*G6*/
-pub use keymap::CommandKind; /*G6*/
-pub(in crate) use keymap::Conflict; /*G6*/
-pub(in crate) use keymap::ConflictKind; /*G6*/
-pub(in crate) use keymap::DropReason; /*G6*/
-pub use keymap::Holder; /*G6*/
-pub use keymap::Keymap; /*G6*/
-pub(in crate) use keymap::Lookup; /*G6*/
-pub(in crate) use keymap::MAX_BINDING_TEXT; /*G6*/
-pub use keymap::MAX_BINDINGS; /*G6*/
-pub(in crate) use keymap::MAX_COMMANDS; /*G6*/
-pub(in crate) use keymap::MAX_CONFLICTS; /*G6*/
-pub use keymap::ModalRule; /*G6*/
-pub use keymap::Overrides; /*G6*/
-pub use keymap::Policy; /*G6*/
-pub(in crate) use keymap::Problem; /*G6*/
-pub use keymap::TypingRule; /*G6*/
-pub use keymap::text_editing_chords; /*G6*/
-pub(in crate) use layout::COMMON_SYMBOLS; /*G7*/
-pub use layout::KeyInput; /*G7*/
-pub use layout::Layout; /*G7*/
-pub(in crate) use layout::SYMBOL_TABLE; /*G7*/
-pub(in crate) use layout::SymbolLayout; /*G7*/
-pub use matcher::Hit; /*G8*/
-pub use matcher::Matcher; /*G8*/
-pub use matcher::Press; /*G8*/
+pub use chord::{Chord, Key, Mods, ParseError, Platform, Trigger};
+pub use command::CommandRef;
+pub use editor::{DOUBLE_PRESS, EditSession};
+pub use import::{ContextRule, ForeignEntry, ForeignKey, ForeignSet, ImportOptions, ImportPlan, ImportReport, plan};
+pub use keymap::{
+    AssignError, Assigned, Binding, BindingError, CommandDef, CommandKind, DropReason, Holder, Keymap, Lookup, MAX_BINDINGS, MAX_COMMANDS, ModalRule,
+    Overrides, Policy, Problem, TypingRule, text_editing_chords,
+};
+pub use layout::{KeyInput, Layout};
+pub use matcher::{Hit, Matcher, Press};
 pub use parity::ReturnGlyph;
-pub use profiles::Builtins; /*G9*/
-pub(in crate) use profiles::MAX_EXPORT_BYTES; /*G9*/
-pub(in crate) use profiles::MAX_SET_NAME; /*G9*/
-pub(in crate) use profiles::MAX_SETS; /*G9*/
-pub use profiles::ProfileError; /*G9*/
-pub use profiles::Profiles; /*G9*/
-pub(in crate) use profiles::SetProblem; /*G9*/
-pub use scope::Active; /*G10*/
-pub use scope::CommandScope; /*G10*/
-pub(in crate) use scope::MAX_SCOPE_NAME; /*G10*/
-pub use scope::Scope; /*G10*/
-pub(in crate) use scope::ScopeKind; /*G10*/
-pub use scope::Scopes; /*G10*/
+pub use profiles::{Builtins, ProfileError, Profiles};
+pub use scope::{Active, CommandScope, Scope, Scopes};
 
 #[cfg(test)]
 extern crate self as craft_keymap;

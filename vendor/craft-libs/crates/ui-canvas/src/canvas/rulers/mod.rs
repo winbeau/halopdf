@@ -6,12 +6,7 @@
 pub(crate) mod stories;
 mod ticks;
 
-pub use ticks::INCH_EIGHTHS; /*G59*/
-pub use ticks::INCH_SIXTEENTHS; /*G59*/
-pub use ticks::LABEL_STEP_MIN; /*G59*/
-pub(in crate) use ticks::RulerTick; /*G59*/
-pub use ticks::StepLadder; /*G59*/
-pub use ticks::TickRule; /*G59*/
+pub use ticks::{INCH_EIGHTHS, INCH_SIXTEENTHS, LABEL_STEP_MIN, RulerTick, StepLadder, TickRule};
 
 use super::words::CanvasWords;
 use super::{CanvasRulers, CanvasSpace, GuideDrag, RulerText, Snap, context_menu, readout};
@@ -52,7 +47,7 @@ const ZERO_ROUND: f64 = 1000.0;
 /// The part of the rulers a pointer is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum RulerPart {
+pub enum RulerPart {
     /// The top ruler, which measures the document's x axis.
     Horizontal,
     /// The left ruler, which measures the document's y axis.
@@ -79,53 +74,20 @@ impl RulerPart {
     }
 }
 
-/// The commands of the rulers. They are app commands: the app that owns the zero point and the unit choice handles a
-/// key bound to one. Reset Zero Point writes the same zero as the rulers' own reset (a double click on the corner, the
-/// units menu's row), which goes through the zero bind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, craft_ui_macros::CommandSet)]
-#[command(prefix = "canvasRulers")]
-#[non_exhaustive]
-pub(in crate) enum RulerCommands {
-    /// Put the zero point back at the document's origin.
-    #[command(label = "Reset Zero Point")]
-    ResetZero,
-    /// Measure the rulers in pixels.
-    #[command(label = "Pixels", kind = "radio", group = "rulerUnit")]
-    UnitPixels,
-    /// Measure the rulers in points.
-    #[command(label = "Points", kind = "radio", group = "rulerUnit")]
-    UnitPoints,
-    /// Measure the rulers in picas.
-    #[command(label = "Picas", kind = "radio", group = "rulerUnit")]
-    UnitPicas,
-    /// Measure the rulers in inches.
-    #[command(label = "Inches", kind = "radio", group = "rulerUnit")]
-    UnitInches,
-    /// Measure the rulers in centimetres.
-    #[command(label = "Centimetres", kind = "radio", group = "rulerUnit")]
-    UnitCentimetres,
-    /// Measure the rulers in millimetres.
-    #[command(label = "Millimetres", kind = "radio", group = "rulerUnit")]
-    UnitMillimetres,
-    /// Measure the rulers in percent.
-    #[command(label = "Percent", kind = "radio", group = "rulerUnit")]
-    UnitPercent,
-}
-
 /// The margin bands of the two strips, as document ranges along the x axis (the top strip) and the y axis (the left
 /// strip): a page view's margins, a text frame's insets.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct RulerMargins {
+pub struct RulerMargins {
     /// Along the x axis.
-    pub(in crate) horizontal: Vec<Range<f64>>,
+    pub horizontal: Vec<Range<f64>>,
     /// Along the y axis.
-    pub(in crate) vertical: Vec<Range<f64>>,
+    pub vertical: Vec<Range<f64>>,
 }
 
 impl RulerMargins {
     /// Margins `horizontal` along x and `vertical` along y. A reversed range is read the right way round.
-    pub(in crate) fn new(horizontal: impl IntoIterator<Item = Range<f64>>, vertical: impl IntoIterator<Item = Range<f64>>) -> Self {
+    pub fn new(horizontal: impl IntoIterator<Item = Range<f64>>, vertical: impl IntoIterator<Item = Range<f64>>) -> Self {
         RulerMargins { horizontal: horizontal.into_iter().collect(), vertical: vertical.into_iter().collect() }
     }
 }
@@ -258,7 +220,7 @@ impl<'a> Rulers<'a> {
     }
 
     /// The part of the canvas's rect `full` inside the strips: where the view lies.
-    pub(in crate) fn content_rect(cx: &StyleCx<'_>, full: Rect) -> Rect {
+    pub fn content_rect(cx: &StyleCx<'_>, full: Rect) -> Rect {
         Self::content_rect_of(full, thickness(cx.tokens))
     }
 
@@ -697,23 +659,16 @@ impl Rulers<'_> {
 pub struct RulersOutput {
     /// The zero point (document units): a corner drag's gesture, a nudge of the focused corner, or the reset to the
     /// document's origin (a double click on the corner, the menu's Reset Zero Point).
-    pub(in crate) zero: EditResponse<Point>,
+    pub zero: EditResponse<Point>,
     /// The guide a drag from a strip is placing in this pass. The app forwards it to the guides control; it ends
     /// with a `Commit` or a `Cancel`, and a position of `None` removes the guide.
-    pub(in crate) guide: Option<GuideDrag>,
+    pub guide: Option<GuideDrag>,
     /// A unit picked from the rulers' own menu ([`Rulers::units`]): the app keeps it as the ruler unit.
-    pub(in crate) unit_picked: Option<UnitKind>,
+    pub unit_picked: Option<UnitKind>,
     /// A strip or the corner was clicked with the secondary button, or the focused corner asked for its menu (the Menu
     /// key, Shift+F10).
-    pub(in crate) context: Option<RulerPart>,
+    pub context: Option<RulerPart>,
     content: Rect,
-}
-
-impl RulersOutput {
-    /// The part of the canvas's rect inside the strips: where the view lies.
-    pub fn content_rect(&self) -> Rect {
-        self.content
-    }
 }
 
 impl Deref for RulersOutput {

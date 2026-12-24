@@ -62,7 +62,7 @@ const ADWAITA_CLOSE: [(f32, f32); 2] = [(4.5, 4.5), (11.5, 11.5)];
 /// this is a physical side, not a reading direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum CaptionEnd {
+pub enum CaptionEnd {
     /// The left edge.
     Left,
     /// The right edge.
@@ -94,19 +94,19 @@ impl CaptionMetrics {
 /// Where one button lies in a bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct CaptionSlot {
+pub struct CaptionSlot {
     /// The button.
-    pub(in crate) caption: Caption,
+    pub caption: Caption,
     /// Its hit area, the full bar height.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// Set for the button nearest a window edge, whose hit area runs to that edge.
-    pub(in crate) end: Option<CaptionEnd>,
+    pub end: Option<CaptionEnd>,
 }
 
 /// The caption buttons of a window at both ends of its bar.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct CaptionPlan {
+pub struct CaptionPlan {
     family: CaptionFamily,
     left: Vec<Caption>,
     right: Vec<Caption>,
@@ -115,7 +115,7 @@ pub(in crate) struct CaptionPlan {
 impl CaptionPlan {
     /// The buttons of `captions` at the (left, right) ends, left to right. A right-to-left UI mirrors the Windows
     /// captions; the Linux desktops' layouts are the user's and stay as set.
-    pub(in crate) fn new(captions: &Captions, rtl: bool) -> Self {
+    pub fn new(captions: &Captions, rtl: bool) -> Self {
         let (mut left, mut right) = (captions.layout.left.clone(), captions.layout.right.clone());
         if rtl && captions.family == CaptionFamily::Windows {
             std::mem::swap(&mut left, &mut right);
@@ -126,22 +126,17 @@ impl CaptionPlan {
     }
 
     /// The buttons at the left end, left to right.
-    pub(in crate) fn left(&self) -> &[Caption] {
+    pub fn left(&self) -> &[Caption] {
         &self.left
     }
 
-    /// The buttons at the right end, left to right.
-    pub(in crate) fn right(&self) -> &[Caption] {
-        &self.right
-    }
-
     /// The width the buttons of the left end take, edge gap included.
-    pub(in crate) fn left_width(&self) -> f32 {
+    pub fn left_width(&self) -> f32 {
         Self::side_width(self.family, &self.left)
     }
 
     /// The width the buttons of the right end take, edge gap included.
-    pub(in crate) fn right_width(&self) -> f32 {
+    pub fn right_width(&self) -> f32 {
         Self::side_width(self.family, &self.right)
     }
 

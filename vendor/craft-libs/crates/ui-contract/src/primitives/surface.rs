@@ -13,7 +13,7 @@ pub struct Surface;
 impl Surface {
     /// The shapes of `style` over `rect`, snapped to the pixel grid: shadow, fill, edge. `fill` replaces the
     /// kind's fill (the state fill), so washes never stack. A bevel is whole physical pixels wide.
-    pub(in crate) fn shapes(
+    pub fn shapes(
         style: &SurfaceStyle,
         fill: Option<Color32>,
         rect: Rect,

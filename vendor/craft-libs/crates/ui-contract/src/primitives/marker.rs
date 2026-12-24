@@ -32,29 +32,6 @@ impl Marker {
         Marker { at, fill: None, size: MarkerSize::Regular, radius: None, selected: false }
     }
 
-    /// A disc of `color`; a translucent colour sits on the look's backing.
-    pub(in crate) const fn filled(at: Pos2, color: Color32) -> Self {
-        Marker { at, fill: Some(color), size: MarkerSize::Regular, radius: None, selected: false }
-    }
-
-    /// Drawn at `size`.
-    pub const fn size(mut self, size: MarkerSize) -> Self {
-        self.size = size;
-        self
-    }
-
-    /// Drawn at `radius` in place of its size's: a ring round a picked mark, such as a selected blur pin's ring.
-    pub(in crate) const fn radius(mut self, radius: f32) -> Self {
-        self.radius = Some(radius);
-        self
-    }
-
-    /// The ring in the look's selected colour while `selected`.
-    pub const fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
-        self
-    }
-
     /// The colour it marks, if filled.
     pub(crate) const fn fill(&self) -> Option<Color32> {
         self.fill
@@ -67,20 +44,15 @@ impl Marker {
     }
 
     /// The radius of a marker of `size`, out to the inner edge of its ring.
-    pub(in crate) fn size_radius(look: &MarkerLook, size: MarkerSize) -> f32 {
+    pub fn size_radius(look: &MarkerLook, size: MarkerSize) -> f32 {
         match size {
             MarkerSize::Regular => look.radius,
             MarkerSize::Large => look.large,
         }
     }
 
-    /// How far a marker of `size` reaches from its centre, halo included.
-    pub fn reach(look: &MarkerLook, size: MarkerSize) -> f32 {
-        Self::size_radius(look, size) + look.ring_width + look.halo_width
-    }
-
     /// The shapes, bottom first.
-    pub(in crate) fn shapes(&self, look: &MarkerLook) -> Vec<Shape> {
+    pub fn shapes(&self, look: &MarkerLook) -> Vec<Shape> {
         let radius = self.radius.unwrap_or_else(|| Self::size_radius(look, self.size));
         let mut shapes = Vec::with_capacity(4);
         if let Some(color) = self.fill {

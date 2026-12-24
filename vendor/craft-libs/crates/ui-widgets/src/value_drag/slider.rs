@@ -117,7 +117,7 @@ pub enum SliderThumb {
 
 impl<'a> Slider<'a> {
     /// The thumb: a drag on it moves the value.
-    pub(in crate) const THUMB: PartKey = PartKey::new("thumb");
+    pub const THUMB: PartKey = PartKey::new("thumb");
 
     /// A slider of `value` over `range`.
     pub fn new(value: Bind<'a, f64>, range: RangeInclusive<f64>) -> Self {
@@ -140,7 +140,7 @@ impl<'a> Slider<'a> {
 
     /// Values the thumb snaps to when a drag or a press brings it near, drawn as marks under the track. A mark outside
     /// the range is ignored. Keys and the wheel use the step only, so with a step the marks should lie on it.
-    pub(in crate) fn marks(mut self, marks: &[f64]) -> Self {
+    pub fn marks(mut self, marks: &[f64]) -> Self {
         self.marks.set(marks);
         self
     }
@@ -153,7 +153,7 @@ impl<'a> Slider<'a> {
 
     /// [`Slider::marks`] at the values, each with a caption centred under its mark and kept inside the slider. The
     /// slider is taller by one caption line. The captions are drawing only: assistive technology gets the value.
-    pub(in crate) fn marks_labelled<L: Into<Label>>(mut self, marks: impl IntoIterator<Item = (f64, L)>) -> Self {
+    pub fn marks_labelled<L: Into<Label>>(mut self, marks: impl IntoIterator<Item = (f64, L)>) -> Self {
         self.marks.set_labelled(marks);
         self
     }

@@ -3,7 +3,6 @@
 use crate::canvas::canvas_space;
 use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
 use crate::primitives::{PaintShape, StrokeWidth};
-use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
 use craft_behavior::kurbo::Point;
 use craft_behavior::{Input, Metrics};
@@ -31,13 +30,6 @@ pub struct SourceMarker {
     #[common]
     common: Common,
     at: Point,
-}
-
-impl SourceMarker {
-    /// A marker named `label` at the document point `at`.
-    pub(in crate) fn new(label: impl Into<Label>, at: Point) -> Self {
-        SourceMarker { common: Common::new(), at }.label(label)
-    }
 }
 
 impl Component for SourceMarker {

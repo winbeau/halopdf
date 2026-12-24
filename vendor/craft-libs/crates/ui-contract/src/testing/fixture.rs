@@ -12,7 +12,7 @@ use crate::runtime::egui::sizing::HELD_UPDATE_RERUN;
 use crate::runtime::env::{Direction, Overrides, RootEnv, Scale, with_env};
 use craft_behavior::{MotionMode, PartRef};
 use craft_host::target::Os;
-use craft_theme::{Contrast, Mode, Size, TextSize, ThemeId};
+use craft_theme::{Contrast, Mode, Size, TextSize};
 use egui::{Event, Id, Key, Modifiers, Pos2, Rect, Ui, Vec2};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -137,20 +137,20 @@ pub struct Fixture {
 /// (the second and later pass of a frame), where nothing may change.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct Impure {
+pub struct Impure {
     /// The pass of its frame, from 1.
-    pub(in crate) pass: usize,
+    pub pass: usize,
     /// Whether it happened in the measuring run (`true`) or in the real run of a rerun pass (`false`).
-    pub(in crate) measuring: bool,
+    pub measuring: bool,
     /// The story values that changed.
-    pub(in crate) changed: Vec<&'static str>,
+    pub changed: Vec<&'static str>,
     /// The effects (commands, announcements, toasts, requests) the measuring run skipped. Empty for a rerun pass.
-    pub(in crate) effects: Vec<&'static str>,
+    pub effects: Vec<&'static str>,
 }
 
 impl Fixture {
     /// A fixture that shows `show` in a room of 400 by 300 points.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(show: impl FnMut(&mut Ui) + 'static) -> Self {
+    pub fn new(show: impl FnMut(&mut Ui) + 'static) -> Self {
         Fixture {
             frames: Frames::new(),
             show: Box::new(show),
@@ -176,7 +176,7 @@ impl Fixture {
     }
 
     /// A fixture that shows `story` inside an env scope `scope` changes: disabled, read-only, or both.
-    pub(in crate) fn story_scoped(story: &Story, scope: fn(&mut Overrides)) -> Self {
+    pub fn story_scoped(story: &Story, scope: fn(&mut Overrides)) -> Self {
         Self::with_scope(story, Some(scope))
     }
 
@@ -238,13 +238,13 @@ impl Fixture {
     /// Runs every following pass of the story under the purity probe: a measuring run of the story before each real
     /// pass, and a comparison of the story's values around each rerun pass. [`Fixture::impure`] reports what it sees.
     /// Set before the first frame; a fixture that shows a closure has no story to probe.
-    pub(in crate) fn probe_purity(&mut self) -> &mut Self {
+    pub fn probe_purity(&mut self) -> &mut Self {
         self.probed.set(true);
         self
     }
 
     /// The impure passes the fixture has seen so far under [`Fixture::probe_purity`]; see [`Impure`].
-    pub(in crate) fn impure(&self) -> Vec<Impure> {
+    pub fn impure(&self) -> Vec<Impure> {
         self.impure.borrow().clone()
     }
 
@@ -252,11 +252,6 @@ impl Fixture {
         change(&mut self.root);
         self.frames.root(self.root.clone());
         self
-    }
-
-    /// The root values of every following frame, whole: the env an app's settings restore.
-    pub fn root(&mut self, root: RootEnv) -> &mut Self {
-        self.set_root(|held| *held = root)
     }
 
     /// The command input of every following pass, whole, as an app's `FrameInput.commands` gives it: the states and
@@ -271,18 +266,6 @@ impl Fixture {
     pub fn pixels_per_point(&mut self, pixels_per_point: f32) -> &mut Self {
         self.frames.pixels_per_point(pixels_per_point);
         self
-    }
-
-    /// Keeps what every following frame paints, for [`Fixture::take_paint`].
-    pub(in crate) fn record_paint(&mut self) -> &mut Self {
-        self.frames.record_paint();
-        self
-    }
-
-    /// What the frames painted since the last call, as a renderer takes it: the latest frame's shapes and every texture
-    /// change since. `None` unless [`Fixture::record_paint`] was called.
-    pub(in crate) fn take_paint(&mut self) -> Option<fixture::FullOutput> {
-        self.frames.take_paint()
     }
 
     /// Gives app-scope `command` this state in every following pass, as an app's `FrameInput.commands` does; a later
@@ -334,29 +317,19 @@ impl Fixture {
         })
     }
 
-    /// The theme: one of the built-ins (`craft.adwaita`) or one a test registered.
-    pub(in crate) fn theme_id(&mut self, theme: ThemeId) -> &mut Self {
-        self.set_root(|root| root.set_theme(theme))
-    }
-
     /// The motion mode.
     pub fn motion(&mut self, motion: MotionMode) -> &mut Self {
         self.set_root(|root| *root = std::mem::take(root).motion(motion))
     }
 
     /// The text-size step.
-    pub(in crate) fn text_size(&mut self, text_size: TextSize) -> &mut Self {
+    pub fn text_size(&mut self, text_size: TextSize) -> &mut Self {
         self.set_root(|root| root.text_size = text_size)
     }
 
     /// The density preset.
     pub fn density(&mut self, density: Size) -> &mut Self {
         self.set_root(|root| root.density = density)
-    }
-
-    /// The component set.
-    pub fn set(&mut self, set: craft_theme::ComponentSet) -> &mut Self {
-        self.root_value(set)
     }
 
     /// The interface scale.
@@ -418,13 +391,13 @@ impl Fixture {
     }
 
     /// The first part of the shown component that senses a drag.
-    pub(in crate) fn drag_part(&self) -> Option<PartRef> {
+    pub fn drag_part(&self) -> Option<PartRef> {
         crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::DRAG).into_iter().next()
     }
 
     /// The first part of the shown component that senses a click: what a click activates when the component has
     /// parts of its own.
-    pub(in crate) fn click_part(&self) -> Option<PartRef> {
+    pub fn click_part(&self) -> Option<PartRef> {
         crate::runtime::pointer::sensing_parts(self.ctx(), self.root_id()?, craft_behavior::Sense::CLICK).into_iter().next()
     }
 
@@ -443,18 +416,13 @@ impl Fixture {
         self.frames.copied()
     }
 
-    /// Every URL the fixture's frames asked to open, in order, each with whether it asked for a new tab.
-    pub(in crate) fn opened(&self) -> &[(String, bool)] {
-        self.frames.opened()
-    }
-
     /// The visual bounds of the shapes the latest frame painted.
     pub fn shape_bounds(&self) -> &[Rect] {
         self.frames.shape_bounds()
     }
 
     /// Half the stroke width of the shape behind each of `shape_bounds`.
-    pub(in crate) fn shape_overshoot(&self) -> &[f32] {
+    pub fn shape_overshoot(&self) -> &[f32] {
         self.frames.shape_overshoot()
     }
 
@@ -469,18 +437,13 @@ impl Fixture {
         self.frames.repaint_delay()
     }
 
-    /// The system cursor the latest frame's output asked for.
-    pub(in crate) fn cursor_icon(&self) -> egui::CursorIcon {
-        self.frames.cursor_icon()
-    }
-
     /// The IME output of the latest frame.
     pub fn ime(&self) -> Option<&fixture::ImeSeen> {
         self.frames.ime()
     }
 
     /// The area the latest pass allocated.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn shown(&self) -> Rect {
+    pub fn shown(&self) -> Rect {
         self.shown
     }
 
@@ -786,7 +749,7 @@ impl Fixture {
 
     /// Where the stops that only a press reaches sit (read-only text, selection parts), in stop order: the bounds of
     /// the egui widget that holds each one's focus.
-    pub(in crate) fn press_only_stops(&self) -> Vec<Rect> {
+    pub fn press_only_stops(&self) -> Vec<Rect> {
         let ctx = &self.frames.ctx;
         crate::runtime::focus::press_only_roots(ctx).into_iter().filter_map(|root| ctx.read_response(root).map(|response| response.rect)).collect()
     }
@@ -807,18 +770,5 @@ impl Fixture {
         let focused = self.tree.focused_key();
         let owner = crate::runtime::access::fold::owner_of(&self.frames.ctx, id);
         Some(owner.filter(|owner| NodeKey::of(*owner) == focused).unwrap_or(id))
-    }
-}
-
-impl Fixture {
-    /// `events` as one OS frame, followed by the frames an app runs for it: one for each step of input the one-press
-    /// rule held back, then the frame egui repaints for after the last frame that carried input (a release the press
-    /// machine reports a pass after its drag started lands there).
-    pub(in crate) fn frame_through(&mut self, events: Vec<Event>) -> &mut Self {
-        self.frame(events);
-        while crate::runtime::frame::holds_input(self.ctx(), egui::ViewportId::ROOT) {
-            self.frame(Vec::new());
-        }
-        self.frame(Vec::new())
     }
 }

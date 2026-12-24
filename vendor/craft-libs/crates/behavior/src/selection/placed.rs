@@ -15,12 +15,12 @@ pub struct PlacedSelection {
 
 impl PlacedSelection {
     /// The selected rows `spans`, every column of each.
-    pub(in crate) fn of_rows(spans: impl IntoIterator<Item = Range<usize>>) -> Self {
+    pub fn of_rows(spans: impl IntoIterator<Item = Range<usize>>) -> Self {
         PlacedSelection { ranges: spans.into_iter().filter(|span| !span.is_empty()).map(|span| (span, 0..u32::MAX)).collect(), removed: Vec::new() }
     }
 
     /// The ranges `ranges` (row positions, column positions) without the cells `removed`.
-    pub(in crate) fn of_cells(ranges: Vec<(Range<usize>, Range<u32>)>, mut removed: Vec<(usize, u32)>) -> Self {
+    pub fn of_cells(ranges: Vec<(Range<usize>, Range<u32>)>, mut removed: Vec<(usize, u32)>) -> Self {
         removed.sort_unstable();
         removed.dedup();
         PlacedSelection { ranges, removed }

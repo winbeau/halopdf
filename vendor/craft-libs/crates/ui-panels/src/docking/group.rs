@@ -102,11 +102,11 @@ pub(crate) fn grip_strip(tokens: &Tokens) -> f32 {
 #[non_exhaustive]
 pub struct GroupGripOutput {
     /// The grip's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The second press of a double click went down on the grip this pass.
-    pub(in crate) double_pressed: bool,
+    pub double_pressed: bool,
     /// A drag of the whole group started on the grip this pass.
-    pub(in crate) drag_started: bool,
+    pub drag_started: bool,
     /// Where the press that started that drag went down, in the grip's layer space; `None` without a drag start.
     pub drag_origin: Option<Pos2>,
 }
@@ -246,7 +246,7 @@ pub struct MenuRows<'a>(MenuRowsFn<'a>);
 
 impl<'a> MenuRows<'a> {
     /// Rows that `rows` builds each pass the menu shows.
-    pub(in crate) fn new(rows: impl FnMut() -> Vec<PanelRow> + 'a) -> Self {
+    pub fn new(rows: impl FnMut() -> Vec<PanelRow> + 'a) -> Self {
         MenuRows(Box::new(rows))
     }
 
@@ -257,11 +257,11 @@ impl<'a> MenuRows<'a> {
 
 /// The host's own items at the top of a group's menu, drawn while the menu is open: the ones no [`PanelRow`] can say,
 /// such as a sort order with its mark.
-pub(in crate) struct MenuItems<'a>(Box<dyn FnMut(&mut Ui) + 'a>);
+pub struct MenuItems<'a>(Box<dyn FnMut(&mut Ui) + 'a>);
 
 impl<'a> MenuItems<'a> {
     /// Items that `add` draws in the menu's body each pass the menu shows.
-    pub(in crate) fn new(add: impl FnMut(&mut Ui) + 'a) -> Self {
+    pub fn new(add: impl FnMut(&mut Ui) + 'a) -> Self {
         MenuItems(Box::new(add))
     }
 
@@ -293,11 +293,11 @@ impl HeaderLead {
 #[non_exhaustive]
 pub struct DockHeaderLook {
     /// The height of every group's header, a title row or a tab strip; 0 for the panel header's.
-    pub(in crate) height: u8,
+    pub height: u8,
     /// The side of a title row's square buttons; 0 for a small control's height.
-    pub(in crate) button: u8,
+    pub button: u8,
     /// The side of their icons; 0 for a small icon-only button's glyph.
-    pub(in crate) glyph: u8,
+    pub glyph: u8,
 }
 
 impl DockHeaderLook {
@@ -494,11 +494,11 @@ fn menu_body(ui: &mut Ui, items: Option<&mut MenuItems<'_>>, rows: &[PanelRow]) 
 }
 
 /// A closure that adds the host's items to a group's header, before the tab strip.
-pub(in crate) struct HeaderHook<'a>(HeaderHookFn<'a>);
+pub struct HeaderHook<'a>(HeaderHookFn<'a>);
 
 impl<'a> HeaderHook<'a> {
     /// A hook that runs `add` in the header's row, with the group's `BodyCx`.
-    pub(in crate) fn new(add: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
+    pub fn new(add: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
         HeaderHook(Box::new(add))
     }
 
@@ -519,7 +519,7 @@ pub struct DockGroupOutput {
     /// The panels whose close button or middle click closed their tab this pass.
     pub closed: Vec<PanelKey>,
     /// A context request on a tab (right click, the Menu key, Shift+F10): the group menu opened at the pointer.
-    pub(in crate) menu: Option<ContextMenuRequest<PanelKey>>,
+    pub menu: Option<ContextMenuRequest<PanelKey>>,
     /// The dock row of the group menu that ran this pass: a Move Panel To target. The menu's command rows fire their
     /// commands, which come back in `commands`.
     pub item: Option<GroupItem>,

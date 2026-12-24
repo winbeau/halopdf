@@ -3,8 +3,8 @@
 #![allow(clippy::panic, clippy::expect_used, reason = "trials assert by panicking")]
 
 use super::{
-    BlockingOverlay, ButtonPlace, Dialog, DialogHost, DialogResult, PromptChoice, RecoveredDocument, RecoveryAnswer, RecoveryDialog, StackDialog,
-    StandardPrompt, UnsavedChangesDialog,
+    ButtonPlace, Dialog, DialogHost, DialogResult, PromptChoice, RecoveredDocument, RecoveryAnswer, RecoveryDialog, StackDialog, StandardPrompt,
+    UnsavedChangesDialog,
 };
 use crate::buttons::Button;
 use crate::choice::Checkbox;
@@ -15,7 +15,6 @@ use crate::layout_components::Grid;
 use crate::layout_components::Row;
 use crate::runtime::overlay::CloseReason;
 use crate::sections::{DialogRole, FooterButton};
-use crate::testing::input::key_press;
 use crate::testing::relations::{aligned_left, apart_above, grows_with, inside, off_foot, same_column};
 use crate::testing::{Fixture, Frames, trial};
 use crate::text::TextField;

@@ -47,12 +47,12 @@ impl Area {
 #[non_exhaustive]
 pub struct DialogTab<'a> {
     /// The automation id (`menus`, `toolbar`).
-    pub(in crate) id: &'static str,
+    pub id: &'static str,
     /// The tab's label, translated by the app.
-    pub(in crate) label: String,
+    pub label: String,
     /// Draws the tab's body in the dialog's body; returns true when it changed something
     /// (the dialog then reports [`super::Outcome::Changed`]).
-    pub(in crate) body: Box<dyn FnMut(&mut egui::Ui) -> bool + 'a>,
+    pub body: Box<dyn FnMut(&mut egui::Ui) -> bool + 'a>,
 }
 
 impl<'a> DialogTab<'a> {
@@ -109,29 +109,29 @@ impl<'a> ShortcutsDialog<'a> {
 #[non_exhaustive]
 pub struct DialogSnapshot {
     /// The tab shown: `shortcuts` or an app tab's id.
-    pub(in crate) tab: String,
+    pub tab: String,
     /// The Show entry or Shortcuts For area.
-    pub(in crate) area: String,
+    pub area: String,
     /// The search text.
-    pub(in crate) query: String,
+    pub query: String,
     /// The command selected in the table, if any.
     pub selected: Option<CommandRef>,
     /// Commands whose bindings differ from the defaults, with their binding texts.
-    pub(in crate) overrides: Vec<(CommandRef, Vec<String>)>,
+    pub overrides: Vec<(CommandRef, Vec<String>)>,
     /// The conflict bar's chord and the commands holding it, while it shows.
-    pub(in crate) conflict: Option<(String, Vec<CommandRef>)>,
+    pub conflict: Option<(String, Vec<CommandRef>)>,
     /// Whether a chord is being recorded, and the command it is for.
-    pub(in crate) recording: Option<CommandRef>,
+    pub recording: Option<CommandRef>,
     /// The active set's name, with sets.
-    pub(in crate) set: Option<String>,
+    pub set: Option<String>,
     /// Whether there is an edit to undo.
-    pub(in crate) can_undo: bool,
+    pub can_undo: bool,
     /// The chord in the New Shortcut field, as canonical text, while there is one.
     pub pressed: Option<String>,
     /// The commands that hold the pressed chord now.
     pub holders: Vec<CommandRef>,
     /// The selected command's keys as canonical text, as `remove` names them.
-    pub(in crate) keys: Vec<String>,
+    pub keys: Vec<String>,
 }
 
 impl DialogState {

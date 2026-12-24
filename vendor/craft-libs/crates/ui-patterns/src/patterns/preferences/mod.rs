@@ -21,31 +21,9 @@ mod document;
 mod model;
 mod search;
 
-pub(in crate) use document::CustomSettings; /*G0*/
-pub(in crate) use document::PageInfo; /*G0*/
-pub(in crate) use document::RuleKind; /*G0*/
-pub(in crate) use document::SettingRule; /*G0*/
-pub(in crate) use document::SettingsDocument; /*G0*/
-pub(in crate) use document::SettingsDraft; /*G0*/
-pub(in crate) use document::StandardPage; /*G0*/
-pub(in crate) use document::setting_label; /*G0*/
-pub(in crate) use model::Closed; /*G1*/
-pub use model::GroupSpec; /*G1*/
-pub use model::PageSpec; /*G1*/
-pub use model::PrefValue; /*G1*/
-pub use model::PreferencesDraft; /*G1*/
-pub use model::PreferencesModel; /*G1*/
-pub(in crate) use model::PreferencesOutput; /*G1*/
-pub use model::RowKind; /*G1*/
-pub use model::RowSpec; /*G1*/
-pub(in crate) use search::Listed; /*G2*/
-pub(in crate) use search::list_pages; /*G2*/
-pub(in crate) use search::matches; /*G2*/
-pub(in crate) use search::row_matches; /*G2*/
-pub(in crate) use search::row_shown; /*G2*/
-pub(in crate) use search::shown_position; /*G2*/
-pub use words::PreferencesWords; /*G3*/
-pub(in crate) use words::SettingsDocumentWords; /*G3*/
+pub use document::SettingsDraft;
+pub use model::{GroupSpec, PageSpec, PrefValue, PreferencesDraft, PreferencesModel, RowKind, RowSpec};
+pub use words::PreferencesWords;
 
 // The page, the window around it and their rows.
 mod categories;
@@ -54,15 +32,6 @@ pub(crate) mod path_setting;
 mod rows;
 pub(crate) mod window;
 
-pub use page::PreferencesLayout; /*G4*/
-pub use page::PreferencesPage; /*G4*/
-pub(in crate) use page::PreferencesPageOutput; /*G4*/
+pub use page::{PreferencesLayout, PreferencesPage};
 
-pub(in crate) use path_setting::PathSetting; /*G5*/
-pub(in crate) use path_setting::PathSettingOutput; /*G5*/
-
-pub(in crate) use window::DEFAULT_SIZE; /*G6*/
-pub(in crate) use window::MIN_SIZE; /*G6*/
-pub use window::PreferencesMode; /*G6*/
-pub use window::PreferencesState; /*G6*/
-pub use window::PreferencesWindow; /*G6*/
+pub use window::{PreferencesMode, PreferencesState, PreferencesWindow};

@@ -53,23 +53,23 @@ pub struct StatusValues {
     /// Flattened and layered sizes in bytes.
     pub document_sizes: Option<(u64, u64)>,
     /// The colour profile name, shown as given.
-    pub(in crate) document_profile: Option<String>,
+    pub document_profile: Option<String>,
     /// The document's size in pixels, shown in the user's unit.
-    pub(in crate) document_dimensions: Option<PixelSize>,
+    pub document_dimensions: Option<PixelSize>,
     /// The document's resolution in pixels per inch, shown after its dimensions.
-    pub(in crate) document_resolution: Option<f64>,
+    pub document_resolution: Option<f64>,
     /// The measurement scale text, shown as given.
-    pub(in crate) measurement_scale: Option<String>,
+    pub measurement_scale: Option<String>,
     /// Used and available bytes.
-    pub(in crate) scratch_sizes: Option<(u64, u64)>,
+    pub scratch_sizes: Option<(u64, u64)>,
     /// 0 to 100.
-    pub(in crate) efficiency: Option<u8>,
+    pub efficiency: Option<u8>,
     /// How long the last operation took.
-    pub(in crate) timing: Option<Duration>,
+    pub timing: Option<Duration>,
     /// The active tool's command; the readout shows its label as the rail and the menus do.
-    pub(in crate) current_tool: Option<CommandRef>,
+    pub current_tool: Option<CommandRef>,
     /// The number of layers.
-    pub(in crate) layer_count: Option<usize>,
+    pub layer_count: Option<usize>,
 }
 
 impl StatusItem {
@@ -150,17 +150,17 @@ impl StatusItem {
 #[non_exhaustive]
 pub struct StatusReadoutOutput {
     /// The readout row's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The zoom field's response; `None` when the row did not run.
-    pub(in crate) zoom: Option<Response>,
+    pub zoom: Option<Response>,
     /// The view changes of this pass (a typed or scrubbed zoom about the view's centre), for a binding that does not
     /// write through.
     pub view: EditEvents<CanvasView>,
     /// The item chosen in the menu this pass; the host stores it.
-    pub(in crate) item: Option<StatusItem>,
+    pub item: Option<StatusItem>,
     /// The zoom field's cut entry of this pass ([`ZoomFieldOutput::invalid_zoom`](crate::text::ZoomFieldOutput)),
     /// for the app's alert.
-    pub(in crate) invalid_zoom: Option<InvalidZoom>,
+    pub invalid_zoom: Option<InvalidZoom>,
 }
 
 impl Outcome for StatusReadoutOutput {
@@ -194,14 +194,6 @@ impl<'a> StatusReadout<'a> {
     /// A readout of the zoom of `view` over a document of `document` units that shows `item` from `values`.
     pub fn new(view: Bind<'a, CanvasView>, document: Size, item: StatusItem, values: &'a StatusValues) -> Self {
         StatusReadout { view, document, item, values, tips: Vec::new() }
-    }
-
-    /// A tooltip for the info text while `item` is the one shown.
-    #[must_use]
-    pub fn tooltip(mut self, item: StatusItem, text: impl Into<Label>) -> Self {
-        self.tips.retain(|(shown, _)| *shown != item);
-        self.tips.push((item, text.into()));
-        self
     }
 
     /// Shows the readout in a row: the zoom field, which scrubs the zoom, the info text and the menu button.

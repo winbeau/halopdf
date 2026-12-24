@@ -54,16 +54,6 @@ impl<T> Mixed<T> {
     }
 }
 
-impl<T, const N: usize> Mixed<[Mixed<T>; N]> {
-    /// The per-part form of a composite value: a whole `Mixed` binding means every part differs.
-    pub fn parts(self) -> [Mixed<T>; N] {
-        match self {
-            Mixed::Same(parts) => parts,
-            Mixed::Mixed => std::array::from_fn(|_| Mixed::Mixed),
-        }
-    }
-}
-
 impl<T> From<T> for Mixed<T> {
     fn from(value: T) -> Self {
         Mixed::Same(value)
@@ -73,7 +63,7 @@ impl<T> From<T> for Mixed<T> {
 /// Names a gesture; ids grow in the order the gestures begin.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[non_exhaustive]
-pub struct GestureId(pub(in crate) u64);
+pub struct GestureId(pub u64);
 
 impl GestureId {
     /// The id numbered `n`.
@@ -418,19 +408,9 @@ impl<T> EditEvents<T> {
         self.0.is_empty()
     }
 
-    /// The number of events.
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
     /// The events in order.
     pub fn iter(&self) -> std::slice::Iter<'_, EditEvent<T>> {
         self.0.iter()
-    }
-
-    /// The latest event.
-    pub fn last(&self) -> Option<&EditEvent<T>> {
-        self.0.last()
     }
 
     /// The latest value the events carry: a proposal, a commit or a set.
@@ -441,16 +421,6 @@ impl<T> EditEvents<T> {
     /// The value the binding holds after the events: the latest carried value, or the value a cancel restores.
     pub fn landed(&self) -> Option<&T> {
         self.0.iter().rev().find_map(EditEvent::landed)
-    }
-
-    /// A gesture began.
-    pub(in crate) fn began(&self) -> bool {
-        self.0.iter().any(|event| matches!(event, EditEvent::Begin { .. }))
-    }
-
-    /// The `Commit`, `Cancel` or `Set` that ended an edit in this pass; the latest one.
-    pub(in crate) fn ended(&self) -> Option<&EditEvent<T>> {
-        self.0.iter().rev().find(|event| matches!(event, EditEvent::Commit { .. } | EditEvent::Cancel { .. } | EditEvent::Set { .. }))
     }
 
     /// Why a gesture was cancelled in this pass; the latest cancel.
@@ -464,11 +434,6 @@ impl<T> EditEvents<T> {
     /// Maps the carried values of every event.
     pub fn map<U>(self, f: impl Fn(T) -> U) -> EditEvents<U> {
         EditEvents(self.0.into_iter().map(|event| event.map(&f)).collect())
-    }
-
-    /// Maps the carried values of every event, dropping the events `f` has no value for.
-    pub(in crate) fn filter_map<U>(self, f: impl Fn(T) -> Option<U>) -> EditEvents<U> {
-        self.0.into_iter().filter_map(|event| event.filter_map(&f)).collect()
     }
 }
 
@@ -535,7 +500,7 @@ pub enum Preview<V> {
 
 impl<V> Preview<V> {
     /// The same change over the value `f` makes of the shown one.
-    #[allow(dead_code, unused_imports)]/*K*/ pub(in crate) fn map<W>(self, f: impl FnOnce(V) -> W) -> Preview<W> {
+    pub fn map<W>(self, f: impl FnOnce(V) -> W) -> Preview<W> {
         match self {
             Preview::Unchanged => Preview::Unchanged,
             Preview::Shows(value) => Preview::Shows(f(value)),

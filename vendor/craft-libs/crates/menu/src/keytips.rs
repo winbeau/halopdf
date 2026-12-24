@@ -1,7 +1,6 @@
 //! `Keytips`: the Alt and F10 key hints of a ribbon. Badges over its tabs and controls name the letters that pick a
 //! tab or run a command, so the whole ribbon is reachable from the keyboard without moving focus off the document.
 
-
 use std::sync::Arc;
 
 use craft_behavior::{Insets, Metrics, Sense};
@@ -14,7 +13,7 @@ use craft_ui::runtime::env::Label;
 use craft_ui::runtime::overlay::{self, OpenFilter};
 use craft_ui::runtime::{focus, inspect};
 use craft_ui::style::{ComponentStyle, StateSet, Stateful, StyleCx, SurfaceLook, TextLook, TypeRole, UiTokens};
-use egui::{Context, Id, Pos2, Rect, Response, Ui, Vec2};
+use egui::{Context, Id, Pos2, Rect, Response, Vec2};
 
 /// Escape ends the keytips while they show.
 const ESCAPE: Chord = Chord::plain(Key::Escape);
@@ -22,7 +21,7 @@ const ESCAPE: Chord = Chord::plain(Key::Escape);
 /// The look of the badges.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct KeytipsStyle {
+pub struct KeytipsStyle {
     /// The room around a badge's letters; its top is also a badge's inset from its control's corner.
     #[style(metrics)]
     metrics: Metrics,
@@ -131,7 +130,7 @@ struct Reported {
 /// the ribbon, in a `Ui` that covers it and any other recorded region.
 #[derive(craft_ui::contract::Component, craft_ui::contract::Props)]
 #[must_use = "show the keytips with `show`"]
-pub(in crate) struct Keytips<'a> {
+pub struct Keytips<'a> {
     #[common]
     common: Common,
     /// The ribbon's tabs, each with its name, its badge letters and the id of its access node (a ribbon reports them in
@@ -166,31 +165,6 @@ pub(in crate) struct Keytips<'a> {
 }
 
 impl<'a> Keytips<'a> {
-    /// Keytips that react to the keys when `enabled`. An app that shows an in-window menu bar passes `false`: that
-    /// bar takes Alt and F10.
-    pub(in crate) fn new(enabled: bool) -> Self {
-        let keytips = Keytips {
-            common: Common::new(),
-            tabs: &[],
-            controls: &[],
-            sequences: &[],
-            digits: &[],
-            reserved: &[],
-            places: &[],
-            state: State::default(),
-            badges: Vec::new(),
-            reported: Reported::default(),
-        };
-        craft_ui::contract::Props::enabled(keytips, enabled)
-    }
-
-    /// Shows the badges and reads the keys. Show it after the regions it places badges on, in a `Ui` that covers
-    /// them.
-    pub(in crate) fn show_over(self, ui: &mut Ui) -> KeytipsOutput {
-        let area = ui.clip_rect().intersect(ui.ctx().content_rect());
-        craft_ui::contract::Show::show_at(self, ui, area)
-    }
-
     /// The badges of the controls, in the order of `controls`; an empty badge shows nothing.
     fn control_badges(&self, cx: &Cx<'_, Self>) -> Vec<String> {
         let labels: Vec<(&str, Option<&str>)> = self.controls.iter().map(|control| (control.label, control.letters)).collect();
@@ -474,34 +448,27 @@ impl Component for Keytips<'_> {
 /// A control that gets a keytip.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct KeytipControl<'a> {
+pub struct KeytipControl<'a> {
     /// The control's command: its badge shows on the element of the records bound to it.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
     /// The text the badge letters come from.
-    pub(in crate) label: &'a str,
+    pub label: &'a str,
     /// The letters the app fixes for the badge, when it does.
-    pub(in crate) letters: Option<&'a str>,
-}
-
-impl<'a> KeytipControl<'a> {
-    /// A control firing `command`, its badge letters taken from `label` unless `letters` fixes them.
-    pub(in crate) const fn new(command: CommandRef, label: &'a str, letters: Option<&'a str>) -> Self {
-        KeytipControl { command, label, letters }
-    }
+    pub letters: Option<&'a str>,
 }
 
 /// What the keytips report for a pass. `tab` and `fired` come from the pass that received the key only.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct KeytipsOutput {
+pub struct KeytipsOutput {
     /// The tab the keys chose, by its badge as the app gave it.
-    pub(in crate) tab: Option<String>,
+    pub tab: Option<String>,
     /// The command the keys fired; it went through the command queue with `FireSource::Keytip`.
-    pub(in crate) fired: Option<CommandRef>,
+    pub fired: Option<CommandRef>,
     /// The badge or sequence letters typed so far, while they wait for the next one.
-    pub(in crate) pending: Option<String>,
+    pub pending: Option<String>,
     /// Whether the keytips are showing.
-    pub(in crate) active: bool,
+    pub active: bool,
     /// The component's response, which every component output carries.
     response: Response,
 }

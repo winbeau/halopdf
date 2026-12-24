@@ -3,27 +3,19 @@
 use super::full_window_parts::SideFooter;
 use crate::canvas::ViewCommands;
 use crate::contract::{
-    Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, EndRegion, FooterPlace, FooterRegion, HeaderRegion, Mount, Overlay, Pad,
-    Props as _, Role, SaveKey,
+    Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, EndRegion, FooterPlace, FooterRegion, Mount, Overlay, Pad, Props as _,
+    Role,
 };
-use crate::dialog::frame::{self, DialogOutput, FOOTER, FooterCx, FooterFn, FooterHooks};
+use crate::dialog::frame::{self, DialogOutput, FOOTER, FooterFn, FooterHooks};
 use crate::edit::outer::{self, OuterEnd};
-use crate::runtime::commands::{self, CommandScope, CommandSet as _};
-use crate::runtime::env::Label;
-use crate::runtime::focus::{EnterRule, FocusPolicy, Initial};
+use crate::runtime::commands::{self, CommandSet as _};
+use crate::runtime::focus::{EnterRule, FocusPolicy};
 use crate::runtime::overlay::CloseReason;
 use crate::runtime::windows::WindowSpec;
 use crate::sections::FooterButton;
-use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
+use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{Metrics, Sense};
 use egui::Ui;
-
-pub(in crate) use hosted::FullWindowWorkspace; /*G30*/
-pub(in crate) use hosted::HostedWorkspace; /*G30*/
-pub(in crate) use hosted::WorkspaceCx; /*G30*/
-pub(in crate) use hosted::WorkspacePass; /*G30*/
-
-mod hosted;
 
 /// The style of a full-window dialog: the surface comes from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
@@ -92,34 +84,6 @@ pub struct FullWindowDialog<'a> {
 }
 
 impl<'a> FullWindowDialog<'a> {
-    /// A dialog titled `title`, with no close action.
-    pub(in crate) fn new(title: impl Into<Label>) -> Self {
-        let props = ContainerProps::new()
-            .mount(Mount::FullWindow)
-            .surface(SurfaceKind::Panel)
-            .pad(Pad::None)
-            .header(HeaderRegion::new().rule(true).inset(Pad::Regular))
-            .focus(FocusPolicy::DIALOG.initial(Initial::Keep))
-            .command_scope(ViewCommands::SCOPE);
-        FullWindowDialog {
-            common: Common::new(),
-            props,
-            open: None,
-            footer: None,
-            guard: None,
-            settle: None,
-            on_pick: None,
-            buttons: Vec::new(),
-            sides: None,
-            side_footer: SideFooter::bottom(),
-            closable: false,
-            closed: None,
-            picked: None,
-            body_shown: false,
-        }
-        .label(title)
-    }
-
     /// Shows the dialog in its own OS window described by `spec`, resizable, opening at the saved placement; where
     /// viewports are unavailable it fills the main window. The dialog's focus policy moves into the fallback overlay.
     #[must_use]
@@ -138,14 +102,6 @@ impl<'a> FullWindowDialog<'a> {
         self
     }
 
-    /// What takes the keyboard focus when the dialog opens.
-    #[must_use]
-    pub(in crate) fn initial_focus(mut self, initial: Initial) -> Self {
-        let focus = self.focus_mut();
-        *focus = focus.initial(initial);
-        self
-    }
-
     /// The dialog's focus policy, wherever its mount keeps it: the fallback overlay's in its own window, else the
     /// container's. Every builder and the footer go through it, so the order of `own_window` and the others does not
     /// matter.
@@ -154,32 +110,6 @@ impl<'a> FullWindowDialog<'a> {
             Mount::Viewport { fallback, .. } => &mut fallback.focus,
             _ => &mut self.props.focus,
         }
-    }
-
-    /// The dialog's own command scope, a child of [`ViewCommands::SCOPE`]: the dialog is an instance of `scope` and still
-    /// of the view scope. Both scopes' chords act wherever the focus is inside the dialog, and the view commands still
-    /// reach the zoom bar; `scope`'s commands reach the dialog's body by `take_command` on its context.
-    #[must_use]
-    pub fn command_scope(mut self, scope: CommandScope) -> Self {
-        self.props = self.props.command_scope(scope);
-        self
-    }
-
-    /// Whether the dialog holds one outer gesture over its body's fields, from open to close: the app's `GestureHost`
-    /// keeps one undo step for the dialog, named by its title. OK commits it; Cancel, Escape, the close action and the
-    /// app closing the dialog take its edits back. The host folds every gesture it handles while the dialog is open
-    /// into the step, so it suits a modal dialog.
-    #[must_use]
-    pub(in crate) fn outer_gesture(mut self, on: bool) -> Self {
-        self.props = self.props.outer_edit(on);
-        self
-    }
-
-    /// Saves the open state under `key`.
-    #[must_use]
-    pub(in crate) fn remember(mut self, key: SaveKey) -> Self {
-        self.props = self.props.save(key);
-        self
     }
 
     /// The dialog buttons in the footer, in the platform's order for their roles. A click closes the dialog: `Cancel`
@@ -193,15 +123,6 @@ impl<'a> FullWindowDialog<'a> {
         self
     }
 
-    /// The footer's content: the closure fills a footer bar above the buttons, or alone.
-    #[must_use]
-    pub fn footer(mut self, content: impl FnMut(&mut Ui, &mut FooterCx<'_, '_, '_>) + 'a) -> Self {
-        let region = self.footer_region();
-        self.props = self.props.footer(region);
-        self.footer = Some(Box::new(content));
-        self
-    }
-
     /// The side columns: `content` fills the region at the end edge, as high as the dialog under the title row and
     /// as wide as what it shows, before the body takes the rest of the width. It shows the columns
     /// ([`FullWindowSide`](crate::dialog::FullWindowSide)) side by side in reading order, and the dialog's footer
@@ -210,13 +131,6 @@ impl<'a> FullWindowDialog<'a> {
     pub fn sides(mut self, content: impl FnMut(&mut Ui, &mut BodyCx<'_>) + 'a) -> Self {
         self.props = self.props.end(EndRegion::new().full_height(true).rule(true));
         self.sides = Some(Box::new(content));
-        self.place_footer()
-    }
-
-    /// Where the footer sits among the side columns, and its leading slot; a dialog without side columns ignores it.
-    #[must_use]
-    pub(in crate) fn side_footer(mut self, footer: SideFooter<'a>) -> Self {
-        self.side_footer = footer;
         self.place_footer()
     }
 

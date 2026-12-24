@@ -23,19 +23,13 @@ pub struct ScrollSpan {
     /// The extent the thumb covers.
     pub visible: Range<f64>,
     /// Whether the thumb ends change the visible length (zoom).
-    pub(in crate) resize_ends: bool,
+    pub resize_ends: bool,
 }
 
 impl ScrollSpan {
     /// A span whose thumb ends do not resize.
     pub const fn new(content: Range<f64>, visible: Range<f64>) -> ScrollSpan {
         ScrollSpan { content, visible, resize_ends: false }
-    }
-
-    /// Lets the thumb ends change the visible length.
-    pub(in crate) const fn resize_ends(mut self, on: bool) -> ScrollSpan {
-        self.resize_ends = on;
-        self
     }
 }
 

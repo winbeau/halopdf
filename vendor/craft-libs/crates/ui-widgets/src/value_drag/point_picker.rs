@@ -73,25 +73,25 @@ pub enum PointMark {
 }
 
 /// Whether two points are the same value to the caller: `PointPicker::same`.
-pub(in crate) struct SamePoint<'a>(SameFn<'a>);
+pub struct SamePoint<'a>(SameFn<'a>);
 
 type SameFn<'a> = Box<dyn Fn([f64; 2], [f64; 2]) -> bool + 'a>;
 
 impl<'a> SamePoint<'a> {
     /// The test that runs `same`.
-    pub(in crate) fn new(same: impl Fn([f64; 2], [f64; 2]) -> bool + 'a) -> Self {
+    pub fn new(same: impl Fn([f64; 2], [f64; 2]) -> bool + 'a) -> Self {
         SamePoint(Box::new(same))
     }
 }
 
 /// Paints the image under the point into the plot rect through the content painter: `PointPicker::backdrop`.
-pub(in crate) struct Backdrop<'a>(BackdropFn<'a>);
+pub struct Backdrop<'a>(BackdropFn<'a>);
 
 type BackdropFn<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
 
 impl<'a> Backdrop<'a> {
     /// The backdrop that runs `paint`.
-    pub(in crate) fn new(paint: impl FnOnce(&ContentPainterCx, Rect) + 'a) -> Self {
+    pub fn new(paint: impl FnOnce(&ContentPainterCx, Rect) + 'a) -> Self {
         Backdrop(Box::new(paint))
     }
 }
@@ -280,7 +280,7 @@ impl<'a> PointPicker<'a> {
     }
 
     /// The image fitted in `well`, else the well.
-    pub(in crate) fn plot(&self, well: Rect) -> Rect {
+    pub fn plot(&self, well: Rect) -> Rect {
         match self.aspect.filter(|aspect| aspect.is_finite() && *aspect > 0.0) {
             Some(aspect) => {
                 let width = well.width().min(well.height() * aspect);

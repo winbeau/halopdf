@@ -62,11 +62,11 @@ pub enum DropdownArrow {
 #[non_exhaustive]
 pub struct DisclosureGlyph {
     /// The turn, 0 closed to 1 open.
-    pub(in crate) open: f32,
+    pub open: f32,
     /// Which arrow it is.
-    pub(in crate) form: ArrowForm,
+    pub form: ArrowForm,
     /// The dropdown chevron's line width: a field's or picker's arrow is a fine line, a button's a firmer one.
-    pub(in crate) stroke: StrokeWidth,
+    pub stroke: StrokeWidth,
 }
 
 /// The arrow of a field or picker: the fine stroked chevron.
@@ -124,7 +124,7 @@ impl DisclosureGlyph {
     }
 
     /// The icon of a stepper: a chevron up over a chevron down, each half the stepper's own part.
-    pub(in crate) fn up_down() -> crate::primitives::IconSpec<'static> {
+    pub fn up_down() -> crate::primitives::IconSpec<'static> {
         crate::primitives::IconSpec::glyph(&UP_DOWN)
     }
 

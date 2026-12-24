@@ -65,10 +65,10 @@ pub enum Drive {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grip {
     /// The pressed part.
-    pub(in crate) part: PartRef,
+    pub part: PartRef,
     /// The drag's direction, in units of the travel (twice the slop): `vec2(1.0, 0.0)` moves the travel along x,
     /// `vec2(1.0, 1.0)` the travel along each axis.
-    pub(in crate) toward: Vec2,
+    pub toward: Vec2,
 }
 
 impl Grip {
@@ -96,21 +96,21 @@ pub struct Story {
     /// The story's name.
     pub name: &'static str,
     /// The required states it shows.
-    pub(in crate) covers: &'static [Required],
+    pub covers: &'static [Required],
     /// Shows the type.
-    pub(in crate) show: fn(&mut Ui, &mut StoryData) -> StoryOutput,
+    pub show: fn(&mut Ui, &mut StoryData) -> StoryOutput,
     /// How the runner changes the shown value.
     pub drive: Drive,
     /// The reason a disabled control shows (`disabled_text` of its tooltip), when the story gives its control one.
-    pub(in crate) disabled_text: Option<&'static str>,
+    pub disabled_text: Option<&'static str>,
     /// Sets this story's app-scope command states; runners apply the shown stories' functions in order to one
     /// `CommandStates` before the first frame and hold it as the app's.
-    pub(in crate) commands: Option<fn(&mut CommandStates)>,
+    pub commands: Option<fn(&mut CommandStates)>,
     /// The caption a viewer shows over the story; `None` for the title made of its name (`contract::story_title`).
-    pub(in crate) title: Option<&'static str>,
+    pub title: Option<&'static str>,
     /// The group a viewer shows the story in, with the other stories of the type that name it, as the cases of one
     /// old gallery story; `None` for a story that is its own group, under its caption.
-    pub(in crate) group: Option<&'static str>,
+    pub group: Option<&'static str>,
 }
 
 impl Story {
@@ -127,7 +127,7 @@ impl Story {
 
     /// The command states of `stories` shown together: each story's command function applied in order to empty
     /// states, so a later story's state for a command replaces an earlier one's. Runners call this before the first frame.
-    pub(in crate) fn command_states<'a>(stories: impl IntoIterator<Item = &'a Story>) -> CommandStates {
+    pub fn command_states<'a>(stories: impl IntoIterator<Item = &'a Story>) -> CommandStates {
         let mut states = CommandStates::new();
         for add in stories.into_iter().filter_map(|story| story.commands) {
             add(&mut states);
@@ -187,19 +187,19 @@ impl Story {
 #[non_exhaustive]
 pub struct StoryRegistration {
     /// The package that declares the story.
-    pub(in crate) crate_name: &'static str,
+    pub crate_name: &'static str,
     /// The crate target that declares it.
-    pub(in crate) crate_target: &'static str,
+    pub crate_target: &'static str,
     /// The registered name of the type the story shows.
     pub type_name: fn() -> &'static str,
     /// The registration of the type shown by this story.
-    pub(in crate) registration: fn() -> crate::contract::Registration,
+    pub registration: fn() -> crate::contract::Registration,
     /// The story.
     pub story: Story,
     /// The source file of the declaration.
-    pub(in crate) file: &'static str,
+    pub file: &'static str,
     /// The line of the declaration in `file`.
-    pub(in crate) line: u32,
+    pub line: u32,
 }
 
 impl StoryRegistration {
@@ -229,7 +229,7 @@ pub struct StoryData {
     pub values: HashMap<(&'static str, TypeId), Box<dyn Shown>>,
     /// What a story said about how a value is edited: a range or a list of choices.
     #[doc(hidden)]
-    pub(in crate) how: HashMap<(&'static str, TypeId), Edit>,
+    pub how: HashMap<(&'static str, TypeId), Edit>,
     /// What the story keeps about what happened in it ([`StoryData::note`]).
     notes: HashMap<(&'static str, TypeId), Box<dyn Any>>,
     /// The story's `disabled_text`.
@@ -245,12 +245,12 @@ pub struct StoryData {
 
 /// A story value as the Properties editor binds it ([`StoryData::__slot`]).
 #[doc(hidden)]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct Slot<'a> {
+pub struct Slot<'a> {
     pub value: &'a mut dyn Shown,
     pub how: Option<&'a Edit>,
-    pub(in crate) count: &'a std::cell::Cell<u64>,
-    pub(in crate) source: u64,
-    pub(in crate) offset: usize,
+    pub count: &'a std::cell::Cell<u64>,
+    pub source: u64,
+    pub offset: usize,
 }
 
 impl Slot<'_> {
@@ -501,12 +501,6 @@ impl StoryData {
         ((value_a, at_a), (value_b, at_b))
     }
 
-    /// Like [`StoryData::value_at`] for a number the Properties editor keeps inside `range`.
-    pub(in crate) fn ranged_at<T: Value>(&mut self, name: &'static str, init: T, range: RangeInclusive<f64>) -> (&mut T, ValueAt<'_>) {
-        self.how.entry((name, TypeId::of::<T>())).or_insert(Edit::Range(range));
-        self.value_at(name, init)
-    }
-
     /// Like [`StoryData::value_at`] for a value that is one of `options`, which the Properties editor offers by label.
     pub fn choice_at<T: Value>(&mut self, name: &'static str, init: T, options: &[(&'static str, T)]) -> (&mut T, ValueAt<'_>) {
         self.choice(name, init.clone(), options);
@@ -560,7 +554,7 @@ impl StoryData {
     }
 
     /// The names of the values that differ from `before`; a value added since counts as changed.
-    pub(in crate) fn changed_since(&self, before: &StorySnapshot) -> Vec<&'static str> {
+    pub fn changed_since(&self, before: &StorySnapshot) -> Vec<&'static str> {
         let mut names: Vec<_> = self
             .values
             .iter()
@@ -623,7 +617,7 @@ pub enum EditKind {
 
 impl EditKind {
     /// The kind of `event`.
-    pub(in crate) fn of<T>(event: &EditEvent<T>) -> Option<EditKind> {
+    pub fn of<T>(event: &EditEvent<T>) -> Option<EditKind> {
         Some(match event {
             EditEvent::Begin { .. } => EditKind::Begin,
             EditEvent::Update { .. } => EditKind::Update,
@@ -685,7 +679,7 @@ pub enum CollectionKind {
 
 impl CollectionKind {
     /// The kind of `event`, `None` for an edit event of a kind the runner does not know.
-    pub(in crate) fn of<K, E>(event: &CollectionEvent<K, E>) -> Option<CollectionKind> {
+    pub fn of<K, E>(event: &CollectionEvent<K, E>) -> Option<CollectionKind> {
         Some(match event {
             CollectionEvent::Selection(_) => CollectionKind::Selection,
             CollectionEvent::LeadMoved { .. } => CollectionKind::LeadMoved,
@@ -806,7 +800,7 @@ where
 
 /// A story value's place in its data, by its name and type, as the data keeps it: with the data's source it names the
 /// value in every pass (`BindKey::Tracked`), and a part of it by this plus the part's offset.
-#[allow(dead_code, unused_imports)]/*K*/ fn slot_offset(name: &str, ty: TypeId) -> usize {
+fn slot_offset(name: &str, ty: TypeId) -> usize {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     (name, ty).hash(&mut hasher);

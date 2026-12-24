@@ -23,7 +23,7 @@ pub trait Shift {
 }
 
 /// `value`, or `to` when the two lie within `within` of each other.
-pub(in crate) fn snap(value: f32, to: f32, within: f32) -> f32 {
+pub fn snap(value: f32, to: f32, within: f32) -> f32 {
     if (value - to).abs() <= within { to } else { value }
 }
 
@@ -31,11 +31,11 @@ pub(in crate) fn snap(value: f32, to: f32, within: f32) -> f32 {
 /// moves with it (`RecordShift::clip`). A clip with no area is `Rect::NOTHING`, however it came about: one clip passes
 /// nothing.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct Clip(Rect);
+pub struct Clip(Rect);
 
 impl Clip {
     /// The record's clip for the clip rect `clip`.
-    pub(in crate) fn new(clip: Rect) -> Self {
+    pub fn new(clip: Rect) -> Self {
         Clip(if clip.is_positive() { clip } else { Rect::NOTHING })
     }
 

@@ -470,7 +470,7 @@ impl Hasher for Feed<'_> {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ macro_rules! bytes {
+macro_rules! bytes {
     ($($t:ty),* $(,)?) => {
         $(impl MemoProps for $t {
             fn key(&self, key: &mut MemoKey) {
@@ -777,11 +777,6 @@ impl<F: Copy + 'static> Stateless<F> {
     pub const fn new(f: F) -> Stateless<F> {
         const { assert!(size_of::<F>() == 0, "a Stateless callback captures nothing: pass a fn item or a capture-free closure") };
         Stateless(f)
-    }
-
-    /// The callback.
-    pub(in crate) fn get(&self) -> F {
-        self.0
     }
 }
 

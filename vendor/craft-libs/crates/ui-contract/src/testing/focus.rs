@@ -5,15 +5,13 @@ use crate::runtime::egui::{fixture, focus as egui_focus};
 use crate::runtime::focus::{self, FocusPolicy};
 use crate::runtime::keys;
 use crate::runtime::pointer;
-use craft_behavior::focus::EscapeStep;
-use craft_behavior::{CancelRule, DocKey, HitLevel, HitPriority, PartRef, Sense, Shape};
+use craft_behavior::{DocKey, HitLevel, HitPriority, PartRef, Sense, Shape};
 use craft_keymap::Chord;
 use egui::{Context, Event, Id, Key, Modifiers, Pos2, Rect, Ui};
 use std::sync::Arc;
 
-pub use crate::runtime::focus::registration::Group; /*G121*/
-pub use crate::runtime::focus::registration::Stop; /*G121*/
-pub(in crate) use crate::runtime::keys::Intents;
+pub use crate::runtime::focus::registration::{Group, Stop};
+pub use crate::runtime::keys::Intents;
 
 /// Shows a focusable egui widget of `id`, as a component root's sensing core does, and returns its rect.
 pub fn widget(ui: &mut Ui, id: Id) -> Rect {
@@ -51,11 +49,6 @@ pub fn access_request(kind: AccessActionKind, target: Id) -> Event {
     fixture::access_request(kind, target)
 }
 
-/// An AccessKit `SetValue` request of `value` for the node of `target`.
-pub(in crate) fn set_value(target: Id, value: f64) -> Event {
-    fixture::access_set_value(target, value)
-}
-
 /// A globally unique id named by `name`.
 pub fn named_id(name: &str) -> Id {
     fixture::named_id(name)
@@ -76,11 +69,6 @@ pub fn push_scope(ctx: &Context, id: Id, policy: FocusPolicy, label: Option<Arc<
     focus::push_scope(ctx, id, policy, label);
 }
 
-/// Marks the stops registered from here on in the innermost open scope as its body's.
-pub(in crate) fn begin_body(ctx: &Context) {
-    focus::begin_body(ctx);
-}
-
 /// Closes the innermost open scope.
 pub fn pop_scope(ctx: &Context) {
     focus::pop_scope(ctx);
@@ -96,24 +84,9 @@ pub fn is_focused(ctx: &Context, id: Id) -> bool {
     focus::is_focused(ctx, id)
 }
 
-/// `is_focused` with focus visible.
-pub(in crate) fn focus_visible(ctx: &Context, id: Id) -> bool {
-    focus::focus_visible(ctx, id)
-}
-
-/// The part of `id` that is the focus stop, when one is.
-pub(in crate) fn active_part(ctx: &Context, id: Id) -> Option<PartRef> {
-    focus::active_part(ctx, id)
-}
-
 /// The text part that commits its draft in this pass because a press moved focus away from it.
 pub fn commit_now(ctx: &Context) -> Option<Id> {
     focus::commit_now(ctx)
-}
-
-/// The component the last focus request or Tab move asked the enclosing scroll owner to reveal.
-pub(in crate) fn take_reveal(ctx: &Context) -> Option<(Id, Option<PartRef>)> {
-    focus::take_reveal(ctx)
 }
 
 /// The intents routed to `id` this pass, with horizontal moves read in the component's direction.
@@ -129,11 +102,6 @@ pub fn settle(ctx: &Context, id: Option<Id>, intents: &Intents) {
 /// Takes an untaken `Submit` for the innermost scope with a default action.
 pub fn take_submit(ctx: &Context) -> bool {
     keys::take_submit(ctx)
-}
-
-/// What an untaken Escape does in a scope.
-pub(in crate) fn scope_escape(ctx: &Context, rule: CancelRule, press_captured: bool, scope_clearable: bool) -> Option<EscapeStep> {
-    keys::scope_escape(ctx, rule, press_captured, scope_clearable)
 }
 
 /// Whether the claimed chord arrived this pass for `id`, consuming it.
@@ -154,11 +122,6 @@ pub fn activated_member(ctx: &Context, root: Id) -> Option<Id> {
 /// Registers an AccessKit node so a request that targets it reaches `owner`.
 pub fn register_node(ctx: &Context, node: Id, owner: Id, part: Option<PartRef>, focusable: bool) {
     keys::register_node(ctx, node, owner, part, focusable);
-}
-
-/// The rect `id`'s context request of this pass opens at, when it made one.
-pub(in crate) fn context_request(ctx: &Context, id: Id) -> Option<Rect> {
-    keys::context_request(ctx, id)
 }
 
 /// The stops the running pass registered so far, in order: each stop's component and the roving group it is in.

@@ -153,9 +153,4 @@ impl GuideDrag {
     pub const fn new_guide(along: Axis, phase: GesturePhase, at: Option<f64>, mods: Mods) -> Self {
         Self { key: None, along, phase, at, mods }
     }
-
-    /// The existing guide `key`, running along `along`, dragged: in `phase`, at `at`, with `mods` held.
-    pub(in crate) const fn moving(key: GuideKey, along: Axis, phase: GesturePhase, at: Option<f64>, mods: Mods) -> Self {
-        Self { key: Some(key), along, phase, at, mods }
-    }
 }

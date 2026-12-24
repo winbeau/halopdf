@@ -36,4 +36,3 @@ fn made(options: &GuideLayoutOptions, targets: &[GuideRect], existing: &[Guide])
 fn positions(guides: &[Guide], along: Axis) -> Vec<f64> {
     guides.iter().filter(|guide| guide.along == along).map(|guide| guide.position).collect()
 }
-

@@ -43,17 +43,17 @@ const SCREEN_PPI: f64 = 72.0;
 #[non_exhaustive]
 pub struct ViewTarget {
     /// The document's size, in document units.
-    pub(in crate) document: Size,
+    pub document: Size,
     /// The artboard Fit Artboard on Screen shows (the active layer's board, else the last one), in document units.
-    pub(in crate) artboard: Option<Rect>,
+    pub artboard: Option<Rect>,
     /// The document's resolution in pixels per inch, for Print Size.
-    pub(in crate) ppi: Option<f64>,
+    pub ppi: Option<f64>,
     /// The screen resolution Print Size shows the document at, in pixels per inch (Preferences, Units & Rulers).
     /// Default: 72.
-    pub(in crate) screen_ppi: f64,
+    pub screen_ppi: f64,
     /// The highest device zoom Fit on Screen reaches (1 = 100 %). Default: 1, so a document window never opens a small
     /// document magnified; a full-window dialog magnifies a small image to fill its canvas.
-    pub(in crate) fit_ceiling: f64,
+    pub fit_ceiling: f64,
 }
 
 impl ViewTarget {
@@ -76,16 +76,9 @@ impl ViewTarget {
         self
     }
 
-    /// The screen resolution Print Size shows the document at.
-    #[must_use]
-    pub(in crate) fn screen_ppi(mut self, screen_ppi: f64) -> Self {
-        self.screen_ppi = screen_ppi;
-        self
-    }
-
     /// The highest device zoom Fit on Screen reaches.
     #[must_use]
-    pub(in crate) fn fit_ceiling(mut self, device: f64) -> Self {
+    pub fn fit_ceiling(mut self, device: f64) -> Self {
         self.fit_ceiling = device;
         self
     }
@@ -293,12 +286,6 @@ impl HandTool {
         self
     }
 
-    /// Ends a glide: the app's clamp of the view the tool set (Overscroll off) moved it, so the view hit a scroll
-    /// limit.
-    pub(in crate) fn stop_glide(&mut self) {
-        self.flick.stop();
-    }
-
     /// Whether a flick glides on.
     pub(crate) fn is_gliding(&self) -> bool {
         self.flick.gliding()
@@ -410,7 +397,7 @@ impl CanvasTool for HandTool {
 #[non_exhaustive]
 pub struct ZoomTool {
     /// Zoom out instead of in (the tool's zoom-out mode); a held Alt flips it on the selected tool.
-    pub(in crate) out: bool,
+    pub out: bool,
     /// Lent by the momentary set: the held keys chose the direction, Alt included, so Alt flips nothing.
     lent: bool,
     /// The navigation choices the tool reads.

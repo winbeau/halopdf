@@ -8,7 +8,7 @@
 pub mod kys;
 #[cfg(test)]
 mod kys_tests;
-pub(in crate) mod namematch;
+pub mod namematch;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -21,16 +21,16 @@ use crate::keymap::{Binding, CommandDef, CommandKind, Keymap, MAX_BINDINGS, Poli
 use crate::scope::Scope;
 
 /// Most entries of a set read; the rest are ignored and counted in [`ImportReport::truncated`].
-pub(in crate) const MAX_IMPORT_ENTRIES: usize = 20_000;
+pub const MAX_IMPORT_ENTRIES: usize = 20_000;
 /// Most keys read per entry.
-pub(in crate) const MAX_KEYS_PER_ENTRY: usize = 64;
+pub const MAX_KEYS_PER_ENTRY: usize = 64;
 /// Longest text field read, in chars; longer ones are cut.
-pub(in crate) const MAX_IMPORT_TEXT: usize = 1024;
+pub const MAX_IMPORT_TEXT: usize = 1024;
 /// Most path segments read per entry; the label (last segment) is always kept.
-pub(in crate) const MAX_PATH_SEGMENTS: usize = 32;
+pub const MAX_PATH_SEGMENTS: usize = 32;
 /// Most unmatched entries [`ImportOptions::suggest`] looks for commands for; the rest are counted
 /// in [`ImportReport::truncated`]. Entries without keys get no suggestion and do not count.
-pub(in crate) const MAX_SUGGESTIONS: usize = 200;
+pub const MAX_SUGGESTIONS: usize = 200;
 
 /// A shortcut set as an app's reader found it. Build it with [`ForeignSet::new`].
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -42,7 +42,7 @@ pub struct ForeignSet {
     pub entries: Vec<ForeignEntry>,
     /// Entries the reader dropped at its own limits; [`plan`] counts them in
     /// [`ImportReport::truncated`].
-    pub(in crate) truncated: usize,
+    pub truncated: usize,
 }
 
 /// One item of a foreign set.
@@ -50,15 +50,15 @@ pub struct ForeignSet {
 pub struct ForeignEntry {
     /// The top menu or product area as the source names it, without decoration such as a
     /// trailing " Menu".
-    pub(in crate) menu: Option<String>,
+    pub menu: Option<String>,
     /// Submenu segments and the item label; the label is last.
-    pub(in crate) path: Vec<String>,
+    pub path: Vec<String>,
     /// Empty when the source says the item has no shortcut.
-    pub(in crate) keys: Vec<ForeignKey>,
+    pub keys: Vec<ForeignKey>,
     /// The entry's line in the source file, when the reader gives one.
     pub line: Option<usize>,
     /// The item selects a tool.
-    pub(in crate) is_tool: bool,
+    pub is_tool: bool,
     /// The entry belongs to a panel menu: its leading path segments name the panel, not a
     /// submenu of [`ForeignEntry::menu`], which is usually `None`. Sources write such items as
     /// `Character: All Caps` (InDesign's Panel Menus area, the panel-menu areas of Illustrator and
@@ -66,11 +66,11 @@ pub struct ForeignEntry {
     /// catalog path that ends with its path, and its last segment alone when its first segment
     /// is a segment of some catalog path. Without keys, an entry matched only these ways
     /// changes nothing ([`ImportReport::matched_without_change`]).
-    pub(in crate) panel_menu: bool,
+    pub panel_menu: bool,
     /// The command id a set written by the suite names (`.kys` rows carry it). It is matched
     /// before the path, so such a set reads back exactly whatever the labels say; an id the
     /// keymap lacks falls back to the path.
-    pub(in crate) id: Option<String>,
+    pub id: Option<String>,
 }
 
 impl ForeignSet {
@@ -84,12 +84,6 @@ impl ForeignSet {
         self.name = Some(name.into());
         self
     }
-
-    /// Entries the reader dropped at its own limits ([`ForeignSet::truncated`]).
-    pub(in crate) fn with_truncated(mut self, truncated: usize) -> ForeignSet {
-        self.truncated = truncated;
-        self
-    }
 }
 
 impl ForeignEntry {
@@ -99,19 +93,13 @@ impl ForeignEntry {
     }
 
     /// Marks the entry as selecting a tool.
-    pub(in crate) fn tool(mut self) -> ForeignEntry {
+    pub fn tool(mut self) -> ForeignEntry {
         self.is_tool = true;
         self
     }
 
-    /// Marks the entry as an item of a panel menu ([`ForeignEntry::panel_menu`]).
-    pub(in crate) fn in_panel_menu(mut self) -> ForeignEntry {
-        self.panel_menu = true;
-        self
-    }
-
     /// Names the command by its id ([`ForeignEntry::id`]).
-    pub(in crate) fn with_id(mut self, id: impl Into<String>) -> ForeignEntry {
+    pub fn with_id(mut self, id: impl Into<String>) -> ForeignEntry {
         self.id = Some(id.into());
         self
     }
@@ -145,13 +133,13 @@ impl ForeignEntry {
 pub struct ForeignKey {
     /// The context the source gives (InDesign's `Default`, `Text`, …); `None` reads as a
     /// [`ContextRule::Home`] context.
-    pub(in crate) context: Option<String>,
+    pub context: Option<String>,
     /// The key text as written, for reports.
-    pub(in crate) text: String,
+    pub text: String,
     /// The key read as a trigger, or why it could not be.
-    pub(in crate) trigger: Result<Trigger, ForeignError>,
+    pub trigger: Result<Trigger, ForeignError>,
     /// What reading the text approximated, reported in [`ImportReport::approximated`].
-    pub(in crate) notes: Vec<ReadNote>,
+    pub notes: Vec<ReadNote>,
 }
 
 impl ForeignKey {
@@ -228,11 +216,11 @@ pub struct PlannedBinding {
     /// The binding to add.
     pub binding: Binding,
     /// The source's path of the entry, as the set names it.
-    pub(in crate) item: String,
+    pub item: String,
     /// The entry's line in the source file, when the reader gives one.
-    pub(in crate) line: Option<usize>,
+    pub line: Option<usize>,
     /// The entry's position in the set: a later entry takes a chord from an earlier one.
-    pub(in crate) order: usize,
+    pub order: usize,
 }
 
 /// What the set says about one command, over every entry matched to it.
@@ -250,7 +238,7 @@ pub struct Planned {
     pub bindings: Vec<PlannedBinding>,
     /// Every matched entry had no keys, so [`NoneDefined::Clear`] clears the command. One entry
     /// with keys, in any order, keeps an entry without keys from clearing them.
-    pub(in crate) none_defined: bool,
+    pub none_defined: bool,
 }
 
 /// The result of [`plan`]: what would change, and the report rows known before applying.
@@ -264,9 +252,9 @@ pub struct ImportPlan {
     /// In the order of their first entry.
     pub commands: Vec<Planned>,
     /// What the import starts from.
-    pub(in crate) start: Start,
+    pub start: Start,
     /// What an entry without keys does to its command.
-    pub(in crate) none_defined: NoneDefined,
+    pub none_defined: NoneDefined,
     /// `unmatched`, `unreadable`, `approximated`, `suggestions`, `matched_without_change` and the
     /// counts;
     /// [`ImportPlan::apply`] adds the rest.
@@ -277,19 +265,19 @@ pub struct ImportPlan {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub(in crate) struct Changed {
+pub struct Changed {
     /// The command.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
     /// The command's label, as the UI shows it.
-    pub(in crate) label: String,
+    pub label: String,
     /// The first entry matched to the command, and its line.
-    pub(in crate) item: String,
+    pub item: String,
     /// The entry's line in the source file, when the reader gives one.
-    pub(in crate) line: Option<usize>,
+    pub line: Option<usize>,
     /// The command's shortcuts before the import, as binding texts.
-    pub(in crate) from: Vec<String>,
+    pub from: Vec<String>,
     /// The command's shortcuts after the import, as binding texts.
-    pub(in crate) to: Vec<String>,
+    pub to: Vec<String>,
 }
 
 /// A binding taken from a command outside the set.
@@ -300,7 +288,7 @@ pub struct Cleared {
     /// The command that lost the binding.
     pub command: CommandRef,
     /// The command's label, as the UI shows it.
-    pub(in crate) label: String,
+    pub label: String,
     /// The binding that was taken, as binding text.
     pub shortcut: String,
 }
@@ -325,7 +313,7 @@ pub enum SkipReason {
 #[non_exhaustive]
 pub struct Skipped {
     /// The command.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
     /// The source's path of the entry, as the set names it.
     pub item: String,
     /// The entry's line in the source file, when the reader gives one.
@@ -350,7 +338,7 @@ pub struct Failed {
     /// The command that kept its bindings.
     pub command: CommandRef,
     /// The command's label, as the UI shows it.
-    pub(in crate) label: String,
+    pub label: String,
     /// Which change failed.
     pub change: FailedChange,
     /// The set's shortcuts for [`FailedChange::Bind`]; empty for [`FailedChange::Clear`].
@@ -422,7 +410,7 @@ pub struct MatchedWithoutChange {
     /// The command.
     pub command: CommandRef,
     /// The command's label, as the UI shows it.
-    pub(in crate) label: String,
+    pub label: String,
     /// The source's path of the entry, as the set names it.
     pub item: String,
     /// The entry's line in the source file, when the reader gives one.
@@ -482,7 +470,7 @@ pub struct ImportReport {
     /// Commands of the set whose bindings changed.
     pub imported: usize,
     /// Commands whose bindings changed.
-    pub(in crate) changed: Vec<Changed>,
+    pub changed: Vec<Changed>,
     /// Bindings taken from commands outside the set.
     pub conflicts_cleared: Vec<Cleared>,
     /// Keys of the set that were not bound.
@@ -512,7 +500,7 @@ pub struct ImportReport {
 /// The matching form of a label or menu name: lower case, no `…`, `...` or `&`, a colon read as
 /// a space (so the alias `Preferences: General…` matches the path `Preferences > General...`),
 /// single spaces.
-pub(in crate) fn normalize_label(s: &str) -> String {
+pub fn normalize_label(s: &str) -> String {
     let s = s.replace('…', "").replace("...", "").replace('&', "").replace(':', " ");
     s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
@@ -525,7 +513,7 @@ fn toggle_name(s: &str) -> String {
 }
 
 /// Matches `set` to the keymap's commands. Pure: the keymap is not changed.
-#[allow(dead_code, unused_imports)]/*K*/ pub fn plan(set: &ForeignSet, keymap: &Keymap, options: &ImportOptions) -> ImportPlan {
+pub fn plan(set: &ForeignSet, keymap: &Keymap, options: &ImportOptions) -> ImportPlan {
     let mut cut = 0usize;
     let mut report = ImportReport { set: set.name.as_deref().map(|n| cap_text(n, &mut cut)), ..ImportReport::default() };
     cut = cut.saturating_add(set.entries.len().saturating_sub(MAX_IMPORT_ENTRIES)).saturating_add(set.truncated);

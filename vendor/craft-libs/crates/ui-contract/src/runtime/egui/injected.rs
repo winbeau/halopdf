@@ -19,12 +19,11 @@ use craft_behavior::{PointerButton, PointerSample};
 use craft_keymap::{Key, Mods, Platform};
 use egui::{Context, Event, Id, Modifiers, Pos2, Vec2, ViewportId};
 
-use super::access::{Declared, NodeKey};
 use super::memory::Service;
 use super::{pass, repaint};
 
 /// One frame's events.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) type Frame = Vec<Event>;
+pub(crate) type Frame = Vec<Event>;
 
 /// The pointer moving to `pos`.
 pub(crate) fn pointer_moved(pos: Pos2) -> Event {
@@ -170,11 +169,11 @@ struct Step {
 /// Files an injected step hovers over a window, and whether the step after it drops them.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct InjectedFiles {
+pub struct InjectedFiles {
     /// The paths of the files.
-    pub(in crate) paths: Vec<std::path::PathBuf>,
+    pub paths: Vec<std::path::PathBuf>,
     /// Whether the files are dropped in the following injected step.
-    pub(in crate) dropped: bool,
+    pub dropped: bool,
 }
 
 impl From<Frame> for Step {
@@ -185,7 +184,7 @@ impl From<Frame> for Step {
 
 /// The steps of one request, written from what is held before it. A request names the modifiers held during it:
 /// they are announced with its first step when they differ from the held ones.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ struct Request {
+struct Request {
     held: Held,
     steps: Vec<Step>,
 }
@@ -248,18 +247,6 @@ pub(super) fn egui_modifiers(mods: Mods, platform: Platform) -> Modifiers {
     } else {
         Modifiers { alt: mods.alt, ctrl: mods.cmd, shift: mods.shift, mac_cmd: false, command: mods.cmd }
     }
-}
-
-/// What a button or key release names: one button, one key, or everything held (the modifiers too).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub(in crate) enum Released {
-    /// One pointer button.
-    Button(PointerButton),
-    /// One key.
-    Key(Key),
-    /// Every held button and key (also those held with no key event), and the held modifiers.
-    All,
 }
 
 /// A step handed to the input and waiting for its pass.
@@ -511,45 +498,6 @@ pub(crate) fn inject_wheel(ctx: &Context, viewport: ViewportId, at: Pos2, delta:
     });
 }
 
-/// Queues the release of what `released` names, at `at` (a move there first) or where the pointer is. Releasing
-/// everything lets the modifiers go too. Nothing held queues nothing. A non-finite `at` releases where the pointer is.
-pub(crate) fn inject_release(ctx: &Context, viewport: ViewportId, at: Option<Pos2>, released: Released) {
-    queue(ctx, viewport, |request| {
-        let mods = request.held.mods;
-        let buttons: Vec<egui::PointerButton> = match released {
-            Released::Button(button) => egui_button(button).into_iter().filter(|b| request.held.buttons.contains(b)).collect(),
-            Released::All => request.held.buttons.clone(),
-            Released::Key(_) => Vec::new(),
-        };
-        let keys: Vec<egui::Key> = match released {
-            Released::Key(key) => Some(key.to_egui()).into_iter().filter(|k| request.held.keys.contains(k)).collect(),
-            Released::All => request.held.keys.clone(),
-            Released::Button(_) => Vec::new(),
-        };
-        let at = at.and_then(finite).or(request.held.pos);
-        if let Some(at) = at
-            && !buttons.is_empty()
-        {
-            request.move_to(at, mods, None);
-        }
-        for pressed_button in buttons {
-            let pos = at.unwrap_or_default();
-            request.step(mods, [self::button(pos, pressed_button, false, mods)]);
-        }
-        for key in keys {
-            request.step(mods, [key_release(key, mods)]);
-        }
-        if released == Released::All {
-            for key in request.held.silent.clone() {
-                request.hold(Hold::Up(key));
-            }
-            if mods != Modifiers::NONE {
-                request.step(Modifiers::NONE, []);
-            }
-        }
-    });
-}
-
 /// One pointer step an automation client drives as a device would, with the modifiers held and, for a pen, its
 /// reading, which the step's pass reads in place of the tablet's.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -672,24 +620,6 @@ pub(crate) fn inject_text(ctx: &Context, viewport: ViewportId, text: &str) {
     });
 }
 
-/// Queues the hover of `paths` over `at` (a move there first; with no `at` the pointer stays) and, with `drop`, their
-/// drop in the following step. No path, or a non-finite `at`, queues nothing.
-pub(crate) fn inject_files(ctx: &Context, viewport: ViewportId, at: Option<Pos2>, paths: Vec<std::path::PathBuf>, drop: bool) {
-    if paths.is_empty() || at.is_some_and(|at| finite(at).is_none()) {
-        return;
-    }
-    queue(ctx, viewport, |request| {
-        let mods = request.held.mods;
-        if let Some(at) = at {
-            request.move_to(at, mods, None);
-        }
-        request.step(mods, []).files = Some(InjectedFiles { paths: paths.clone(), dropped: false });
-        if drop {
-            request.step(mods, []).files = Some(InjectedFiles { paths, dropped: true });
-        }
-    });
-}
-
 /// Gives `input` the files of a step through the input a window's file drag fills: hovered files, or dropped ones,
 /// which the window's drag session reads as from the OS.
 fn give_files(input: &mut egui::RawInput, files: &InjectedFiles) {
@@ -701,32 +631,6 @@ fn give_files(input: &mut egui::RawInput, files: &InjectedFiles) {
     } else {
         input.hovered_files = files.paths.iter().map(|path| egui::HoveredFile { path: Some(path.clone()), mime: String::new() }).collect();
     }
-}
-
-/// Queues one AccessKit action request on `node` as one step, behind earlier injected input: a click, a focus or a
-/// context menu request, the actions that carry no data. Any other action queues nothing.
-pub(crate) fn inject_access(ctx: &Context, viewport: ViewportId, node: NodeKey, action: Declared) {
-    if !matches!(action, Declared::Click | Declared::Focus | Declared::ContextMenu) {
-        return;
-    }
-    let request = accesskit::ActionRequest {
-        action: action.action(),
-        target_tree: accesskit::TreeId::ROOT,
-        target_node: accesskit::NodeId(node.raw()),
-        data: None,
-    };
-    queue(ctx, viewport, move |writing| {
-        let mods = writing.held.mods;
-        writing.step(mods, [Event::AccessKitActionRequest(request)]);
-    });
-}
-
-/// Queues one IME event (a preedit or a commit) with the held modifiers, behind earlier injected input.
-pub(crate) fn inject_ime(ctx: &Context, viewport: ViewportId, event: egui::ImeEvent) {
-    queue(ctx, viewport, move |request| {
-        let mods = request.held.mods;
-        request.step(mods, [Event::Ime(event)]);
-    });
 }
 
 /// Sets the Caps Lock state injected input holds in place of the platform's; `None` returns to the platform's.
@@ -790,32 +694,9 @@ pub(crate) fn cancel(ctx: &Context) -> bool {
     })
 }
 
-/// Ends the injection session of the context: drops every queue and step in flight ([`cancel`]), queues the release of
-/// everything held in each viewport where injected input holds a button, a key or a modifier, and returns Caps Lock to
-/// the platform's. The releases run on the viewports' next passes; `cancel` alone leaves the delivered steps' keys
-/// held.
-pub(crate) fn end(ctx: &Context) {
-    cancel(ctx);
-    let holding: Vec<ViewportId> = Service::<Injected>::run(ctx, |injected| {
-        injected.held.iter().filter(|(_, held)| held.holds() || held.mods != Modifiers::NONE).map(|(viewport, _)| *viewport).collect()
-    });
-    for viewport in holding {
-        inject_release(ctx, viewport, None, Released::All);
-    }
-    set_caps_lock(ctx, None);
-}
-
 /// Whether nothing is queued and no step awaits its pass or its rest: the application may answer its waiters.
 pub(crate) fn idle(ctx: &Context) -> bool {
     settled(ctx, None)
-}
-
-/// [`idle`] asked at the end of the running pass, after its UI: the step that pass carried counts as run, so the
-/// reply goes out with the pass that ran it and not one pass later. A pass egui will run again (`request_discard`)
-/// does not count: the pass that runs again draws what the step did. Outside a pass it is [`idle`].
-pub(crate) fn idle_at_pass_end(ctx: &Context) -> bool {
-    let ending = crate::runtime::frame::running(ctx).filter(|_| !ctx.will_discard()).map(|facts| facts.viewport);
-    settled(ctx, ending)
 }
 
 /// Settles the steps whose pass has run, `ending`'s running pass included, and says whether nothing is left.
@@ -827,25 +708,4 @@ fn settled(ctx: &Context, ending: Option<ViewportId>) -> bool {
         injected.settle(&passes);
         injected.lanes.is_empty()
     })
-}
-
-/// Whether a step was withdrawn since the last call.
-pub(crate) fn take_withdrawn(ctx: &Context) -> bool {
-    Service::<Injected>::run(ctx, |injected| std::mem::take(&mut injected.withdrawn))
-}
-
-/// The input of one hook call for `viewport` with no pass behind it: the events the hook appends. Stands in for
-/// the integration handing input to a pass it then skips.
-#[cfg(feature = "testing")]
-pub(in crate) fn hook_without_pass(ctx: &Context, viewport: ViewportId) -> Vec<Event> {
-    let mut input = egui::RawInput { viewport_id: viewport, ..egui::RawInput::default() };
-    input_hook(ctx, &mut input);
-    input.events
-}
-
-/// Moves the focus the end hook recorded for `viewport` to the component `id` with no pass, as the application does
-/// between handing input over and its pass.
-#[cfg(feature = "testing")]
-pub(in crate) fn move_focus_without_pass(ctx: &Context, viewport: ViewportId, id: Id) {
-    crate::runtime::focus::with_viewport(ctx, viewport, |state| state.record.focused = Some(id));
 }

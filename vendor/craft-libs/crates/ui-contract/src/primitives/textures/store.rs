@@ -53,13 +53,13 @@ impl Revision {
 #[non_exhaustive]
 pub struct TextureBudget {
     /// The texture bytes held, 4 per texel.
-    pub(in crate) max_bytes: usize,
+    pub max_bytes: usize,
     /// The entries held, pictures, empty and failed ones alike.
-    pub(in crate) max_entries: usize,
+    pub max_entries: usize,
     /// Uploads a loader makes per frame.
-    pub(in crate) uploads_per_pass: usize,
+    pub uploads_per_pass: usize,
     /// Bytes a loader uploads per frame.
-    pub(in crate) upload_bytes_per_pass: usize,
+    pub upload_bytes_per_pass: usize,
 }
 
 const MIB: usize = 1024 * 1024;
@@ -86,12 +86,12 @@ impl TextureBudget {
 #[non_exhaustive]
 pub struct TextureStoreOptions {
     /// The store's size limits.
-    pub(in crate) budget: TextureBudget,
+    pub budget: TextureBudget,
     /// The sampling of every texture: `TextureOptions::LINEAR` by default; the clipping overlay and pixel-exact
     /// previews use `TextureOptions::NEAREST`.
-    pub(in crate) filter: TextureOptions,
+    pub filter: TextureOptions,
     /// The largest side of a picture the store puts on shared pages; `None` gives every picture a texture of its own.
-    pub(in crate) packed: Option<u32>,
+    pub packed: Option<u32>,
 }
 
 impl TextureStoreOptions {
@@ -165,9 +165,9 @@ pub struct CachedTexture {
     /// The texture's size in texels (reduced when the image was past the device limit).
     pub size: PixelSize,
     /// The picture's top-left texel on its page; `[0, 0]` for an unpacked texture.
-    pub(in crate) origin: [u32; 2],
+    pub origin: [u32; 2],
     /// The size of the page texture the picture sits on; `size` for an unpacked texture.
-    pub(in crate) page: PixelSize,
+    pub page: PixelSize,
 }
 
 impl CachedTexture {
@@ -242,9 +242,9 @@ pub struct TextureStatistics {
     /// Texture bytes held.
     pub bytes: usize,
     /// Uploads this frame.
-    pub(in crate) uploads: usize,
+    pub uploads: usize,
     /// Bytes uploaded this frame.
-    pub(in crate) upload_bytes: usize,
+    pub upload_bytes: usize,
     /// Entries evicted since the store was made.
     pub evicted: usize,
 }
@@ -670,7 +670,7 @@ impl<K: TextureKey> TextureStore<K> {
     /// uploads and at most `upload_bytes_per_pass` bytes so far, counting `bytes`. The first upload of a frame is
     /// always allowed, so an image larger than the byte allowance still lands. A loader asks before each put and
     /// leaves the rest for later frames; `put` itself always uploads.
-    pub(in crate) fn allow_upload(&self, ctx: &Context, bytes: usize) -> bool {
+    pub fn allow_upload(&self, ctx: &Context, bytes: usize) -> bool {
         let frame = pass::root_frame_nr(ctx);
         self.with(ctx, |inner| {
             inner.roll_uploads(frame);
@@ -693,11 +693,6 @@ impl<K: TextureKey> TextureStore<K> {
                 evicted: inner.evicted,
             }
         })
-    }
-
-    /// The options the store was made with.
-    pub(in crate) fn options(&self) -> TextureStoreOptions {
-        self.options
     }
 }
 

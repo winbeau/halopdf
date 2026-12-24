@@ -17,12 +17,12 @@ use craft_xml::{Doctype, Event, Limits, Options};
 
 /// A set is a few tens of kilobytes; a larger file is not one and is not parsed.
 // pc: crates/engine/src/kys.rs:26 `MAX_BYTES`.
-pub(in crate) const MAX_BYTES: usize = 4 << 20;
+pub const MAX_BYTES: usize = 4 << 20;
 
 /// The attribute naming the suite's command id on the rows it writes.
 // pc: crates/engine/src/kys.rs:260 `PC_ID` ("pc-id"; read too, so PhotoCraft's own sets keep
 // matching exactly).
-pub(in crate) const ID_ATTRIBUTE: &str = "craft-id";
+pub const ID_ATTRIBUTE: &str = "craft-id";
 
 /// The attribute PhotoCraft wrote its command ids under; read like [`ID_ATTRIBUTE`].
 const PHOTOCRAFT_ID_ATTRIBUTE: &str = "pc-id";
@@ -91,7 +91,7 @@ fn attribute(attrs: &[(String, String)], name: &str) -> Option<String> {
 /// A file that is not well-formed, declares a document type or nests deeper than 512 elements
 /// is not a set; each entry carries the line its row starts on, for the import report.
 // pc: crates/engine/src/kys.rs:66 `parse`, :54 `filename_to_name`, :128 `to_ours`.
-pub(in crate) fn read(text: &str) -> Result<ForeignSet, KysError> {
+pub fn read(text: &str) -> Result<ForeignSet, KysError> {
     if text.len() > MAX_BYTES {
         return Err(KysError::TooLarge);
     }
@@ -218,7 +218,7 @@ fn escape(s: &str) -> String {
 /// macOS sets use (`Control+Opt+Shift+Cmd+G`), and [`ID_ATTRIBUTE`] on each row. Double presses
 /// and scoped bindings (which Photoshop can't express) are left out.
 // pc: crates/engine/src/kys.rs:296 `write`, :273 `photoshop_key`.
-pub(in crate) fn write(name: &str, keymap: &Keymap) -> String {
+pub fn write(name: &str, keymap: &Keymap) -> String {
     let name = escape(name.trim());
     let mut out = format!(
         "\u{feff}<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<{ROOT} version=\"4\" filename=\"$$$/FileName/Presets/KeyboardCustomization/{name}={name}\">\n"

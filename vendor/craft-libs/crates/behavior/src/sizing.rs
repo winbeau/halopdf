@@ -29,11 +29,11 @@ pub struct Metrics {
     /// The least size of the component.
     pub min_size: Vec2,
     /// The wrap width of text.
-    pub(in crate) max_width: Option<f32>,
+    pub max_width: Option<f32>,
     /// Space between content parts.
     pub gap: f32,
     /// The least text width before eliding.
-    pub(in crate) min_text: f32,
+    pub min_text: f32,
     /// The width the component takes where its room allows, though its content needs less: its ideal measure is at
     /// least this wide, up to the room it is offered, and its least measure is its content's.
     pub ideal_width: f32,
@@ -69,21 +69,9 @@ impl Metrics {
         self
     }
 
-    /// Sets the wrap width.
-    pub(in crate) const fn max_width(mut self, width: f32) -> Self {
-        self.max_width = Some(width);
-        self
-    }
-
     /// Sets the gap between content parts.
     pub const fn gap(mut self, gap: f32) -> Self {
         self.gap = gap;
-        self
-    }
-
-    /// Sets the least text width.
-    pub(in crate) const fn min_text(mut self, width: f32) -> Self {
-        self.min_text = width;
         self
     }
 

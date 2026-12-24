@@ -1,7 +1,6 @@
 //! The tick rule of a ruler: which values carry a tick and which of them are labelled.
 
 use crate::primitives::TickRank;
-use crate::runtime::env::UnitKind;
 use craft_behavior::RulerUnits;
 use std::ops::RangeInclusive;
 
@@ -32,11 +31,11 @@ const MAX_TICKS: i64 = 20_000;
 #[non_exhaustive]
 pub struct StepLadder {
     /// The units in a timecode second (the frame rate, rounded).
-    pub(in crate) base: i64,
+    pub base: i64,
     /// The least distance between labelled ticks, in points.
     pub label_gap: f32,
     /// The least distance between ticks, in points.
-    pub(in crate) tick_gap: f32,
+    pub tick_gap: f32,
 }
 
 impl StepLadder {
@@ -47,7 +46,7 @@ impl StepLadder {
 
     /// The tick stride and the label stride in units, `(tick, label)`, when one unit is `points_per_unit` points
     /// wide. Strides past `base` saturate, since rates are file data.
-    pub(in crate) fn steps(&self, points_per_unit: f64) -> (i64, i64) {
+    pub fn steps(&self, points_per_unit: f64) -> (i64, i64) {
         let base = self.base;
         let big = |k: i64| base.saturating_mul(k);
         let ladder =
@@ -80,13 +79,6 @@ pub enum TickRule<'a> {
     Steps(StepLadder),
 }
 
-impl TickRule<'static> {
-    /// The rule for a ruler counting `kind`: Word's sixteenths for inches, `Metric` otherwise.
-    pub(in crate) fn of_unit(kind: UnitKind) -> TickRule<'static> {
-        if kind == UnitKind::Inches { TickRule::Inches(&INCH_SIXTEENTHS) } else { TickRule::Metric }
-    }
-}
-
 /// One tick of `ticks`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
@@ -97,7 +89,7 @@ pub struct RulerTick {
     /// between two labelled ticks in a subdivision into an even count, [`TickRank::Minor`] otherwise.
     pub rank: TickRank,
     /// The labelled step in ruler units, which the label of a major tick is written for.
-    pub(in crate) step: f64,
+    pub step: f64,
 }
 
 /// The labelled inch step and its subdivisions at `points_per_inch` screen points per inch.

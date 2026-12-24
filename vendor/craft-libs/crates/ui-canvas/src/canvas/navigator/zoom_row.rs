@@ -17,12 +17,12 @@ use egui::{Response, Ui};
 #[non_exhaustive]
 pub struct NavigatorZoomRowOutput {
     /// The row's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass, for a binding that does not write through: a typed percent or a slider drag as
     /// its gesture.
     pub view: EditEvents<CanvasView>,
     /// The zoom field's refused entry of this pass, for the app's alert; `None` when the field took its input.
-    pub(in crate) invalid_zoom: Option<InvalidZoom>,
+    pub invalid_zoom: Option<InvalidZoom>,
 }
 
 impl Outcome for NavigatorZoomRowOutput {

@@ -106,7 +106,7 @@ enum Hang<'a> {
 /// Which bar a [`TaskBar`] is.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum TaskBarKind {
+pub enum TaskBarKind {
     /// The contextual task bar, hung below its anchor.
     #[default]
     Task,
@@ -133,9 +133,9 @@ pub enum TaskBarDismiss {
 #[non_exhaustive]
 pub struct TaskBarOutput {
     /// The bar's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// Hide bar was picked from the More menu.
-    pub(in crate) hide: bool,
+    pub hide: bool,
     /// The bar's rect on screen.
     pub rect: Rect,
     /// The bar closed: an outside press, Escape or its anchor going. The caller stops showing it.
@@ -397,7 +397,7 @@ fn settled(held: TaskBarPlace, shown: Rect, area: Rect, moved: Option<Rect>, pic
 /// The style of the task bar's layer: the surface comes from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct TaskBarLayerStyle {
+pub struct TaskBarLayerStyle {
     #[style(metrics)]
     metrics: Metrics,
 }

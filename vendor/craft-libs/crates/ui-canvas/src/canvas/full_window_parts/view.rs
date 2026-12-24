@@ -4,12 +4,8 @@
 use crate::canvas::{ViewCommands, ViewTarget};
 use craft_behavior::canvas::zoom;
 use craft_behavior::kurbo::{Point, Size};
-use craft_behavior::{CanvasView, PixelSize, ZoomLadder};
+use craft_behavior::{CanvasView, PixelSize};
 use egui::Rect;
-
-/// Zooms closer than this are the same zoom (a round trip through points per unit and back differs in the last
-/// bits).
-const SAME: f64 = 1e-9;
 
 /// The highest device zoom a fitted view reaches: a small image is magnified up to 400 % to fill the canvas.
 const FIT_MAX: f64 = 4.0;
@@ -45,11 +41,6 @@ impl FullWindowView {
         Self { fit: true, view: CanvasView::new(Rect::ZERO, Point::ZERO, 1.0), size: Size::ZERO, pixels_per_point: 1.0 }
     }
 
-    /// Whether the view fits the image: until the user zooms or pans, and after `ViewCommands::FitOnScreen`.
-    pub(in crate) fn is_fit(&self) -> bool {
-        self.fit
-    }
-
     /// The canvas view of the last settled pass.
     pub fn view(&self) -> CanvasView {
         self.view
@@ -63,12 +54,6 @@ impl FullWindowView {
     /// The device zoom on screen, 1 = 100 %.
     pub fn device_zoom(&self) -> f64 {
         zoom::device(&self.view, self.pixels_per_point)
-    }
-
-    /// The zoom on screen as a percentage (66.7 for 66.7 %), the fitted zoom while fitted: the title's and the zoom
-    /// bar's value.
-    pub(in crate) fn zoom_percent(&self) -> f64 {
-        self.device_zoom() * 100.0
     }
 
     /// The view on `rect` for an image of `size` pixels at `pixels_per_point`: fitted while [`is_fit`](Self::is_fit),
@@ -92,62 +77,6 @@ impl FullWindowView {
         if self.fit && self.size.width > 0.0 && self.size.height > 0.0 {
             let target = self.target();
             ViewCommands::FitOnScreen.apply(&mut self.view, &target, None, self.pixels_per_point);
-        }
-    }
-
-    /// The view after the canvas reported `next` this pass (a wheel zoom, a pan, a tool); a change of the zoom or the
-    /// centre ends the fit.
-    #[must_use]
-    pub(in crate) fn took(mut self, next: CanvasView) -> Self {
-        if next.zoom != self.view.zoom || next.center != self.view.center {
-            self.fit = false;
-        }
-        self.view = next;
-        self
-    }
-
-    /// Whether a zoom step in (`dir` > 0) or out would change the zoom.
-    pub(in crate) fn can_step(&self, dir: i32) -> bool {
-        let command = if dir > 0 { ViewCommands::ZoomIn } else { ViewCommands::ZoomOut };
-        command.available(&self.view, &self.target(), None, self.pixels_per_point)
-    }
-
-    /// Sets the device zoom (kept inside the ladder's range) about the view's centre and ends the fit. Returns whether
-    /// anything changed.
-    pub(in crate) fn set_device_zoom(&mut self, device: f64) -> bool {
-        let device = ZoomLadder::clamp(device, self.size);
-        let changed = self.fit || (device / self.device_zoom() - 1.0).abs() > SAME;
-        let center = self.view.rect.center();
-        zoom::about(&mut self.view, center, device, false, self.pixels_per_point);
-        self.fit = false;
-        changed
-    }
-
-    /// Applies a view command: the zoom commands (zoom in and out, fit on screen, 100 %), as
-    /// [`ViewCommands::apply`] runs them on the image. The rest (fill screen, the other zooms and the rotations) leave
-    /// the view as it is. Returns whether the view changed. Fit on screen refits on the rect and image size of the last
-    /// settled pass, so the zoom it reports is the fitted one at once.
-    pub fn apply(&mut self, command: ViewCommands) -> bool {
-        match command {
-            ViewCommands::ZoomIn | ViewCommands::ZoomOut => {
-                let target = self.target();
-                let changed = command.apply(&mut self.view, &target, None, self.pixels_per_point);
-                self.fit &= !changed;
-                changed
-            }
-            ViewCommands::FitOnScreen => {
-                let before = *self;
-                self.fit = true;
-                self.refit();
-                *self != before
-            }
-            ViewCommands::ActualPixels => {
-                let target = self.target();
-                let changed = command.apply(&mut self.view, &target, None, self.pixels_per_point) || self.fit;
-                self.fit = false;
-                changed
-            }
-            _ => false,
         }
     }
 }

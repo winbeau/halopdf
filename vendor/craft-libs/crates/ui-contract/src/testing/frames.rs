@@ -4,7 +4,7 @@ use crate::runtime::commands::CommandInput;
 use crate::runtime::egui::access::AccessTree;
 use crate::runtime::egui::{areas, fixture, plugin};
 use crate::runtime::env::RootEnv;
-use crate::runtime::frame::{FrameInput, announce, set_input};
+use crate::runtime::frame::{FrameInput, set_input};
 use craft_host::Host;
 use egui::{Context, Event, Ui, Vec2};
 use std::sync::Arc;
@@ -117,7 +117,7 @@ impl Frames {
         Self::on(fixture::bare_context())
     }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn on(ctx: Context) -> Self {
+    fn on(ctx: Context) -> Self {
         Frames {
             ctx,
             time: 0.0,
@@ -230,11 +230,6 @@ impl Frames {
         self.files.hovered = names.iter().map(|name| ((*name).to_owned(), String::new())).collect();
     }
 
-    /// Like `hover_files`, with the media type the OS reports for each file while it hovers.
-    pub(in crate) fn hover_typed_files(&mut self, files: &[(&str, &str)]) {
-        self.files.hovered = files.iter().map(|(name, mime)| ((*name).to_owned(), (*mime).to_owned())).collect();
-    }
-
     /// The hovering files leave the window without a drop.
     pub fn leave_files(&mut self) {
         self.files.hovered.clear();
@@ -271,11 +266,6 @@ impl Frames {
     /// Moves the clock on by `seconds` before the next frame.
     pub fn advance(&mut self, seconds: f64) {
         self.time += seconds;
-    }
-
-    /// Closes the child window `viewport`, as its user would: later frames no longer list it.
-    pub(in crate) fn close_viewport(&mut self, viewport: egui::ViewportId) {
-        fixture::close_viewport(&self.ctx, viewport);
     }
 
     /// `n` frames with no events.
@@ -365,12 +355,12 @@ impl Frames {
     }
 
     /// The visual bounds of the shapes the last frame painted.
-    pub(in crate) fn shape_bounds(&self) -> &[egui::Rect] {
+    pub fn shape_bounds(&self) -> &[egui::Rect] {
         &self.bounds
     }
 
     /// Half the stroke width of the shape behind each of `shape_bounds`.
-    pub(in crate) fn shape_overshoot(&self) -> &[f32] {
+    pub fn shape_overshoot(&self) -> &[f32] {
         &self.overshoot
     }
 
@@ -399,16 +389,6 @@ impl Frames {
     pub fn cursor_image(&self) -> Option<&egui::CustomCursorImage> {
         self.cursor_image.as_ref()
     }
-}
-
-/// Adds `text` to the next frame output's announcements, as the runtime's access service does.
-pub(in crate) fn announce_text(ctx: &Context, text: &str) {
-    announce(ctx, text.to_owned());
-}
-
-/// Shows an egui `Area` and runs `body` on its `Ui`.
-pub(in crate) fn show_area<R>(ctx: &Context, name: &'static str, body: impl FnOnce(&mut Ui) -> R) -> R {
-    areas::show_area(ctx, name, body)
 }
 
 /// The width of the widest layer above the background, 0 when there is none.

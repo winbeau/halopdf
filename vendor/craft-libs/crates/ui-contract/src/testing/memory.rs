@@ -1,8 +1,8 @@
 //! The memory services the trials check: a stage fixture that implements `Remember`, eviction, `forget` and
 //! the id derivations.
 
-use crate::runtime::egui::{child, memory as store};
-use crate::runtime::memory::{self, Facts, MemoryStage, SaveKey, StageAccess, register_owner, sealed};
+use crate::runtime::egui::child;
+use crate::runtime::memory::{self, MemoryStage, SaveKey, StageAccess, register_owner, sealed};
 use egui::{Context, Id, Ui};
 use std::fmt::Debug;
 use std::hash::Hash;
@@ -73,37 +73,12 @@ pub fn dispose_evicted(ctx: &Context) {
     memory::dispose_evicted(ctx);
 }
 
-/// Stores `value` in context data under `id`, as a slot's `Drop` may.
-pub(in crate) fn put<T: std::any::Any + Clone + Send + Sync>(ctx: &Context, id: Id, value: T) {
-    store::put(ctx, id, value);
-}
-
-/// The runtime sub-id of `base` for `tag`.
-pub(in crate) fn sub(base: Id, tag: impl Hash + Debug) -> Id {
-    memory::sub(base, tag)
-}
-
 /// The id of a runtime singleton named `name` under `scope`.
 pub fn global(name: &'static str, scope: impl Hash + Debug) -> Id {
     memory::global(name, scope)
 }
 
-/// Registers `fact` for the next pass of the running viewport.
-pub(in crate) fn register_fact<T: Clone + PartialEq + Debug + crate::runtime::Shift + Send + Sync + 'static>(ctx: &Context, fact: T) {
-    Facts::register(ctx, fact);
-}
-
-/// The facts the running viewport's previous pass registered.
-pub(in crate) fn facts_of_last_pass<T: Clone + Send + Sync + 'static>(ctx: &Context) -> Vec<T> {
-    Facts::of_last_pass(ctx)
-}
-
 /// Runs `f` on a child `Ui` of `ui`.
 pub fn scoped<R>(ui: &mut Ui, f: impl FnOnce(&mut Ui) -> R) -> R {
     child::scoped(ui, f)
-}
-
-/// Runs `f` on a child `Ui` of `ui` with its own id scope named by `salt`.
-pub(in crate) fn scoped_by<R>(ui: &mut Ui, salt: impl std::hash::Hash + std::fmt::Debug, f: impl FnOnce(&mut Ui) -> R) -> R {
-    crate::runtime::egui::memory::scoped_by(ui, salt, f)
 }

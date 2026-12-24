@@ -1,37 +1,17 @@
 //! `UndoList`: the actions that can be undone, newest first, as a listbox for a popup the app opens from its own
 //! drop-down arrow. Marking a row marks it and every newer one; picking a row undoes through it.
 
-use super::view_words::UndoWords;
 use super::{ListRow, RowEvent};
 use crate::contract::{
-    ActivateOn, Bind, BindMut, Collection, CollectionEvent, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, HoverLead,
-    Props as _, Role, RowState, SelectMode, Sizing,
+    Bind, BindMut, Collection, CollectionProps, CollectionResponse, Common, Component, ContainerProps, Cx, Props as _, Role, RowState,
 };
-use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{DisplayOrder, ItemSource, Metrics, RowAt, SelectionChange, SelectionModel, SpanLayout};
-use craft_i18n::Format;
-use std::borrow::Cow;
 
 /// The marked actions of an undo list: the row at `marked` and every newer one (a smaller position).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct UndoMark {
     marked: Option<usize>,
-}
-
-impl UndoMark {
-    /// A mark on the row at `position`, 0 being the newest action.
-    pub const fn at(position: usize) -> Self {
-        UndoMark { marked: Some(position) }
-    }
-
-    /// How many actions the mark covers: the marked row and every newer one.
-    pub(in crate) const fn actions(&self) -> usize {
-        match self.marked {
-            Some(position) => position + 1,
-            None => 0,
-        }
-    }
 }
 
 impl SelectionModel<usize> for UndoMark {
@@ -58,60 +38,6 @@ impl SelectionModel<usize> for UndoMark {
     }
 }
 
-/// The footer text of an undo list: "Undo 3 Actions" while rows are marked, `None` while none is (the footer is the
-/// Cancel row then).
-pub(in crate) fn footer_text(words: &UndoWords, format: &Format, mark: &UndoMark) -> Option<String> {
-    let actions = mark.actions() as u64;
-    (actions > 0).then(|| words.actions.text(actions, &format.integer(actions)))
-}
-
-/// The actions of the undo list as an item source: the label of each, newest first, keyed by position.
-#[derive(Clone, Copy, Debug)]
-pub(in crate) struct UndoRows<'a>(&'a [String]);
-
-impl<'a> UndoRows<'a> {
-    /// The actions labelled `labels`, the newest first.
-    pub(in crate) const fn new(labels: &'a [String]) -> Self {
-        UndoRows(labels)
-    }
-}
-
-impl DisplayOrder<usize> for UndoRows<'_> {
-    fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    fn key(&self, at: usize) -> usize {
-        at
-    }
-
-    fn index_of(&self, key: &usize) -> Option<usize> {
-        (*key < self.0.len()).then_some(*key)
-    }
-
-    fn text(&self, at: usize) -> Option<Cow<'_, str>> {
-        self.0.get(at).map(|label| Cow::Borrowed(label.as_str()))
-    }
-}
-
-impl ItemSource<usize> for UndoRows<'_> {}
-
-impl UndoRows<'_> {
-    /// The row of the action at `at`: an option of the listbox, marked by the list's selection.
-    pub fn row(&self, at: usize) -> ListRow<'static> {
-        ListRow::new(self.0[at].clone()).option()
-    }
-}
-
-/// How many actions an undo list asks the app to undo: through the row picked by a click or Enter, `None` while
-/// no row was picked. The app undoes that many and closes the popup.
-pub(in crate) fn undo_count(events: &[CollectionEvent<usize, RowEvent>]) -> Option<usize> {
-    events.iter().find_map(|event| match event {
-        CollectionEvent::Activate(position) => Some(position + 1),
-        _ => None,
-    })
-}
-
 /// The style of the undo list: it has no look of its own.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
@@ -133,19 +59,6 @@ pub struct UndoList<'a> {
     /// The mark the caller owns.
     #[prop]
     selection: Option<Bind<'a, UndoMark>>,
-}
-
-impl<'a> UndoList<'a> {
-    /// An undo list named `label`.
-    pub(in crate) fn new(label: impl Into<Label>) -> Self {
-        UndoList {
-            common: Common::new(),
-            props: ContainerProps::new().sizing(Sizing::Fill),
-            items: CollectionProps::new().select(SelectMode::Single).activate(ActivateOn::Click).hover_lead(HoverLead::LeadAndSelection),
-            selection: None,
-        }
-        .label(label)
-    }
 }
 
 impl Component for UndoList<'_> {

@@ -30,7 +30,7 @@ pub struct EnvKey(u64);
 
 impl EnvKey {
     /// The key of these inputs. `tokens` is `UiTokens::key` and `values` the hash of the style-affecting app values.
-    pub(in crate) fn new(tokens: u64, direction: Direction, scale: Scale, os: Os, active: bool, values: u64) -> Self {
+    pub fn new(tokens: u64, direction: Direction, scale: Scale, os: Os, active: bool, values: u64) -> Self {
         let mut hasher = std::collections::hash_map::DefaultHasher::new();
         tokens.hash(&mut hasher);
         direction.hash(&mut hasher);

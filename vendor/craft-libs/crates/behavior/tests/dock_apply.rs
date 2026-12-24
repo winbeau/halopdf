@@ -2,8 +2,8 @@
 
 use craft_behavior::Axis;
 use craft_behavior::dock::{
-    Action, Column, DockEdge, DockError, DockPlacement, DockSide, Floating, Group, Layout, NamedWorkspace, Node, PanelPlace, PanelState, Permissions,
-    SplitSize, Target, Workspace, WorkspaceChrome, WorkspaceKeeps, WorkspaceSet, node_at,
+    Action, Column, DockEdge, DockError, DockPlacement, DockSide, Floating, Group, Layout, Node, PanelPlace, PanelState, Permissions, SplitSize,
+    Target, Workspace, node_at,
 };
 use emath::{Rect, pos2, vec2};
 

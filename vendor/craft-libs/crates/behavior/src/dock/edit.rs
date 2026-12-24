@@ -64,7 +64,7 @@ pub(crate) fn leaves<P>(root: &Node<P>) -> Vec<(&Node<P>, Vec<bool>)> {
 }
 
 /// The panels of a tree in order, without recursion; at most [`MAX_PANELS`].
-pub(in crate) fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
+pub fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
     let mut panels = Vec::new();
     for (leaf, _) in leaves(root) {
         let room = MAX_PANELS.saturating_sub(panels.len());
@@ -76,15 +76,6 @@ pub(in crate) fn tree_panels<P>(root: &Node<P>) -> Vec<&P> {
         }
     }
     panels
-}
-
-/// The shown panel of a tree's first group.
-pub(in crate) fn first_active<P>(root: &Node<P>) -> Option<&P> {
-    match leaves(root).into_iter().next()?.0 {
-        Node::Tabs { panels, active } => panels.get(*active),
-        Node::Stack { entries } => entries.first().map(|e| &e.panel),
-        Node::Split { .. } | Node::Dock { .. } => None,
-    }
 }
 
 /// Put `new` on the `zone` side of the frame at `path`: the frame splits into two halves and
@@ -155,7 +146,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     }
 
     /// The place of `panel`, or `None` when it is absent.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn place(&self, panel: &P) -> Option<PanelPlace> {
+    pub fn place(&self, panel: &P) -> Option<PanelPlace> {
         for (w, window) in self.floating.iter().enumerate() {
             if let Some(g) = window.column.groups.iter().position(|group| group.panels.contains(panel)) {
                 return Some(PanelPlace::Floating { window: w, group: g });

@@ -60,9 +60,9 @@ pub struct Toast {
     /// The text of the card.
     pub message: Label,
     /// Seconds the card stays; `None` keeps it until it is dismissed.
-    pub(in crate) timeout: Option<f32>,
+    pub timeout: Option<f32>,
     /// How the announcement is made.
-    pub(in crate) politeness: Politeness,
+    pub politeness: Politeness,
     /// The tone the card reads in.
     pub tone: Tone,
     /// A title above the message.
@@ -168,13 +168,6 @@ pub fn set_progress(ctx: &Context, id: ToastId, fraction: f32, message: Option<L
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct ToastId(u64);
 
-impl ToastId {
-    /// The handle as a number, unique among the toasts of one queue: what a host reports to automation.
-    pub fn value(self) -> u64 {
-        self.0
-    }
-}
-
 /// A toast in the queue, as the host reads it.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
@@ -233,7 +226,7 @@ impl Queue {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
+fn record(ended: &mut Vec<(ToastId, ToastEnd)>, id: ToastId, end: ToastEnd) {
     ended.push((id, end));
     if ended.len() > ENDS_KEPT {
         ended.remove(0);
@@ -242,12 +235,12 @@ impl Queue {
 
 /// Posts `toast` to the window `window` of the running viewport. A body posts to its shell's window
 /// (`BodyCx::shell`); code outside any body posts to the app's window, `WindowKey::main()` for the first.
-#[allow(dead_code, unused_imports)]/*K*/ pub fn post(ctx: &Context, window: &WindowKey, toast: Toast) -> ToastId {
+pub fn post(ctx: &Context, window: &WindowKey, toast: Toast) -> ToastId {
     post_to(ctx, pass::current_viewport(ctx), window, toast)
 }
 
 /// Posts `toast` to the window `window` of `viewport`.
-pub(in crate) fn post_to(ctx: &Context, viewport: ViewportId, window: &WindowKey, toast: Toast) -> ToastId {
+pub fn post_to(ctx: &Context, viewport: ViewportId, window: &WindowKey, toast: Toast) -> ToastId {
     if !crate::runtime::measure::effect(ctx, "toast::post") {
         // No toast is numbered 0, so a later dismiss of this id removes nothing.
         return ToastId(0);
@@ -360,7 +353,7 @@ pub fn snapshot(ctx: &Context) -> Vec<(WindowKey, Card)> {
 
 /// The host shows `id` in this pass; `held` says the pointer or focus is on it. The first show announces it. A card
 /// whose hold ends gets its whole timeout again.
-pub(in crate) fn shown(ctx: &Context, id: ToastId, text: &str, held: bool) {
+pub fn shown(ctx: &Context, id: ToastId, text: &str, held: bool) {
     let announce = PerViewport::<Queue>::with(ctx, pass::current_viewport(ctx), |queue| {
         let live = queue.live().find(|live| live.card.id == id)?;
         // A kept card has no timer (`keep`), and keeps none. A second pass in the frame finds the hold already ended

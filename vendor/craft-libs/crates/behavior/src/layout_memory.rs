@@ -25,13 +25,13 @@ pub fn measured_change_asks_for_discard(recorded: Option<Vec2>, real: Vec2, chan
 #[non_exhaustive]
 pub struct SizeTween {
     /// The size at `start`.
-    pub(in crate) from: Vec2,
+    pub from: Vec2,
     /// The size at `start + duration` and after.
-    pub(in crate) to: Vec2,
+    pub to: Vec2,
     /// The clock reading, in seconds, when the tween began.
-    pub(in crate) start: f64,
+    pub start: f64,
     /// How long it runs, in seconds.
-    pub(in crate) duration: f64,
+    pub duration: f64,
 }
 
 impl SizeTween {

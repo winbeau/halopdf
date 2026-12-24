@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use egui::{Context, FontProvider};
 
-pub(in crate) fn system_font_provider(_locale: &str) -> Option<Arc<dyn FontProvider>> {
+pub fn system_font_provider(_locale: &str) -> Option<Arc<dyn FontProvider>> {
     None
 }
 

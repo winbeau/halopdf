@@ -309,7 +309,7 @@ where
 pub struct DockDropTarget<'a, P> {
     ctx: &'a Context,
     /// The dock whose spots resolve the pointer.
-    pub(in crate) dock: Id,
+    pub dock: Id,
     layout: &'a Layout<P>,
     permissions: &'a dyn Fn(&P) -> Permissions,
     /// The layout direction, which mirrors side marks.
@@ -473,7 +473,7 @@ pub(crate) fn started(env: &EnvView<'_>) -> Option<Arrangement> {
 /// Starts the drag of `unit`, whose shown panel is `active` and whose size where it starts is `source`. A group or a
 /// column shows `name` inside the region its drop would take ([`DragPreview::Named`]). A window moves itself, so its
 /// drag shows nothing and `name` is `None`.
-pub(in crate) fn start_group_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, source: Option<Vec2>, name: Option<Label>)
+pub fn start_group_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, source: Option<Vec2>, name: Option<Label>)
 where
     P: Clone + Send + Sync + 'static,
     C: Component,
@@ -486,7 +486,7 @@ where
 /// Starts the drag of `unit` out of a collapsed column, from its icons of size `strip`, whose shown panel is
 /// `active`: the region its drop would take shows `label`, and a float of the unit lands collapsed with its strip under
 /// the pointer ([`float_drop`]).
-pub(in crate) fn start_icon_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, strip: Vec2, label: Label)
+pub fn start_icon_drag<P, C>(cx: &mut Cx<'_, C>, unit: DragUnit<P>, active: PanelKey, strip: Vec2, label: Label)
 where
     P: Clone + Send + Sync + 'static,
     C: Component,

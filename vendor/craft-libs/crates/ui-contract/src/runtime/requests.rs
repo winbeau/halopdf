@@ -89,11 +89,11 @@ impl PathFilter {
 #[non_exhaustive]
 pub struct PathRequest {
     /// The key of the text parameter the path belongs to.
-    pub(in crate) key: String,
+    pub key: String,
     /// What the picker should offer.
     pub kind: PathKind,
     /// The file name a save dialog suggests; `None` for the dialog's default.
-    pub(in crate) file_name: Option<String>,
+    pub file_name: Option<String>,
     /// The types a file dialog offers; empty offers every file.
     pub filters: Vec<PathFilter>,
 }
@@ -102,11 +102,6 @@ impl PathRequest {
     /// A request for the path of `key`.
     pub fn new(key: impl Into<String>, kind: PathKind) -> Self {
         Self { key: key.into(), kind, file_name: None, filters: Vec::new() }
-    }
-
-    /// A request for a file to write under `key`, suggesting `file_name` and offering `filters`.
-    pub fn save(key: impl Into<String>, file_name: impl Into<String>, filters: impl IntoIterator<Item = PathFilter>) -> Self {
-        Self { key: key.into(), kind: PathKind::SaveFile, file_name: Some(file_name.into()), filters: filters.into_iter().collect() }
     }
 }
 

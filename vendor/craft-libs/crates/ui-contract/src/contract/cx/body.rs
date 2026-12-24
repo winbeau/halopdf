@@ -51,12 +51,6 @@ impl<'a> BodyCx<'a> {
         BodyCx { id, env, resolved, rect, memory, open, gate, gate_mixed, close: None, exiting: false, field_message, owner }
     }
 
-    /// Asks the platform to open `url`, in a new tab where the platform has tabs and `new_tab` is set: the opener
-    /// `Link` uses. The footer's closure gets this context too.
-    pub fn open_url(&mut self, url: &str, new_tab: bool) {
-        crate::runtime::egui::output::open_url(self.memory.ctx(), url, new_tab);
-    }
-
     /// The host file service's answer to the picker `ticket`, taken once. A measuring run gets none and leaves
     /// the answer in the service, so the real run of the body finds it.
     pub fn take_pick_answer(&self, ticket: craft_host::PickId) -> Option<craft_host::Picked> {
@@ -82,11 +76,6 @@ impl<'a> BodyCx<'a> {
     /// when the container has no label or no control reported one.
     pub fn field_message(&self) -> Option<(Message, craft_theme::variant::Tone)> {
         self.field_message.clone()
-    }
-
-    /// Whether the body is open.
-    pub(in crate) fn is_open(&self) -> bool {
-        *self.open
     }
 
     /// The open state: a title row's disclosure binds to it, and step 15 writes a change to its owner.
@@ -167,9 +156,9 @@ impl<'a> BodyCx<'a> {
 /// What a container's regions share in their `BodyCx`: whether its gate is mixed (the header's only), its field's
 /// message and the container that owns them.
 pub(crate) struct RegionShare<'a> {
-    pub(in crate) gate_mixed: bool,
+    pub gate_mixed: bool,
     pub field_message: Option<(Message, craft_theme::variant::Tone)>,
-    pub(in crate) owner: BodyOwner<'a>,
+    pub owner: BodyOwner<'a>,
 }
 
 /// What a container's body reads of its container: the style step 2 resolved for this pass, and the body gap.
@@ -203,12 +192,6 @@ impl<'a> BodyCx<'a> {
 }
 
 impl BodyCx<'_> {
-    /// The value this body derives from `key`: kept while `key` is unchanged, else built by `build`
-    /// ([`runtime::derived`](crate::runtime::derived::derived), under the body's id).
-    pub(in crate) fn derived<K: crate::contract::MemoProps, V: Send + Sync + 'static>(&self, key: &K, build: impl FnOnce() -> V) -> std::sync::Arc<V> {
-        crate::runtime::derived::derived(self.memory.ctx(), self.id, key, build)
-    }
-
     /// Takes the Escape of this pass that no component took: a field that clears on Escape passes it on once it
     /// is empty. `true` once per Escape; the enclosing scope (a dialog, a popover) then does not act on it.
     /// Components shown earlier in the body have run by the time the body asks.

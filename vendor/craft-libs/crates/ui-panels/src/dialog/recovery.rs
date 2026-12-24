@@ -18,15 +18,15 @@ use std::time::Duration;
 #[non_exhaustive]
 pub struct RecoveredDocument {
     /// The entry's key in the recovery folder; the app passes it back to recover or discard.
-    pub(in crate) key: String,
+    pub key: String,
     /// The document's name ("poster.psd", "Untitled-2").
-    pub(in crate) name: String,
+    pub name: String,
     /// How long before the app listed the recovery folder it was autosaved.
-    pub(in crate) age: Duration,
+    pub age: Duration,
     /// Why Recover is disabled now ("Stop recording first"), the tooltip of the disabled button; `None` enables it.
-    pub(in crate) blocked: Option<String>,
+    pub blocked: Option<String>,
     /// The copy is password-protected: the dialog says so, and Recover stays available (a flag apart from `blocked`).
-    pub(in crate) protected: bool,
+    pub protected: bool,
 }
 
 impl RecoveredDocument {
@@ -44,7 +44,7 @@ impl RecoveredDocument {
 
     /// Disables Recover for `reason`.
     #[must_use]
-    pub(in crate) fn blocked(mut self, reason: impl Into<String>) -> Self {
+    pub fn blocked(mut self, reason: impl Into<String>) -> Self {
         self.blocked = Some(reason.into());
         self
     }
@@ -77,12 +77,12 @@ pub struct RecoveryChoice {
 #[non_exhaustive]
 pub struct RecoveryOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// Discard or Recover, the pass a button or Enter answers; `None` when the dialog stays open or was dismissed
     /// (Escape, the close action): the copy stays and is offered again at the next launch.
-    pub(in crate) answer: Option<RecoveryChoice>,
+    pub answer: Option<RecoveryChoice>,
 }
 
 impl Outcome for RecoveryOutput {
@@ -119,11 +119,6 @@ impl RecoveryDialog {
     pub fn remaining(mut self, n: usize) -> Self {
         self.remaining = n;
         self
-    }
-
-    /// The document asked about; the app reads its key with the answer.
-    pub fn document(&self) -> &RecoveredDocument {
-        &self.document
     }
 }
 

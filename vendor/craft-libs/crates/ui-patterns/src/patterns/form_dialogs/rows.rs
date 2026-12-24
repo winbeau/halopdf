@@ -58,29 +58,29 @@ const SEED_START: u64 = 0x9E37_79B9_7F4A_7C15;
 #[non_exhaustive]
 pub struct ParamRowsOutput {
     /// The rows' group.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// A row changed the values this pass (each pass of a slider drag, a keystroke that parsed).
-    pub(in crate) changed: bool,
+    pub changed: bool,
     /// The values after the pass when they differ from the binding's (a row changed one or a default was filled in).
     /// A binding that writes through has them already; a given one applies them.
-    pub(in crate) values: Option<DialogFields>,
+    pub values: Option<DialogFields>,
     /// The colour parameter whose button was pressed this pass: the host opens its colour picker for the request and
     /// writes the answer into the request's key as a [`FieldValue::Color`].
-    pub(in crate) pick_color: Option<ColorRequest>,
+    pub pick_color: Option<ColorRequest>,
     /// The Browse button pressed this pass: the host picks a path and writes it into the request's key as a
     /// [`FieldValue::Text`].
-    pub(in crate) path: Option<PathRequest>,
+    pub path: Option<PathRequest>,
     /// The eyedropper toggle turned on this pass: the host answers with the colour the sampler picks for the request's
     /// key. While a toggle is on the rows arm the sampler for `ParamRows::canvas`; turning it off files nothing.
-    pub(in crate) eyedropper: Option<EyedropperRequest>,
+    pub eyedropper: Option<EyedropperRequest>,
     /// The folder a files row asked the host to list this pass; the host answers with `HostAnswer::Listing`.
     pub listing: Option<ListingRequest>,
     /// A typed value a row clamped to its range, in the pass it committed: the host shows the range alert.
-    pub(in crate) out_of_range: Option<RangeAlert>,
+    pub out_of_range: Option<RangeAlert>,
     /// The id a custom row's button asked the host to act on this pass (`CustomContext::request_action`).
-    pub(in crate) action: Option<String>,
+    pub action: Option<String>,
     /// The keys of the rows whose values an edit of this pass changed; defaults the pass fills in are no edit.
-    pub(in crate) edited: Vec<String>,
+    pub edited: Vec<String>,
 }
 
 impl ParamRowsOutput {
@@ -175,7 +175,7 @@ impl<'a> ParamRows<'a> {
 
     /// The rows of a [`document`](ParamRows::document) dialog stand on a card of the host's already: their sections are
     /// headings on it, with no cards of their own.
-    pub(in crate) fn on_card(mut self, on: bool) -> Self {
+    pub fn on_card(mut self, on: bool) -> Self {
         self.on_card = on;
         self
     }
@@ -190,21 +190,15 @@ impl<'a> ParamRows<'a> {
     /// How the range rows arrange their slider and number field: `Inline` (the default) puts them on one line beside
     /// the row's label; `Stacked` puts the label and the number field on one line and the slider across the width
     /// under them.
-    pub(in crate) fn sliders(mut self, layout: SliderFieldLayout) -> Self {
+    pub fn sliders(mut self, layout: SliderFieldLayout) -> Self {
         self.sliders = layout;
         self
     }
 
     /// The colours child pickers preview, by colour row key: each such row draws its colour for the pass in place of
     /// its value and writes nothing, so the values stay as they were when the picker closes.
-    pub(in crate) fn preview_colors(mut self, colors: &'a [(String, Srgba)]) -> Self {
+    pub fn preview_colors(mut self, colors: &'a [(String, Srgba)]) -> Self {
         self.preview_colors = colors;
-        self
-    }
-
-    /// The state of the Random button's sequence: each press reads it and writes the next.
-    pub(in crate) fn seed(mut self, seed: Bind<'a, u64>) -> Self {
-        self.seed = Some(seed);
         self
     }
 

@@ -47,11 +47,6 @@ impl PenSource {
         readings.current = sample;
     }
 
-    /// Sets whether the barrel button is down.
-    pub(in crate) fn set_barrel(&self, down: bool) {
-        self.lock().barrel = down;
-    }
-
     /// Takes the readings queued since the last drain, in order, with the last reading of the drain before. A pen
     /// reports pressure 0 while it hovers and as it lifts (X11, macOS), which is no contact: a batch that also holds a
     /// contact reading drops its pressure-0 readings, so a stroke's last moves keep the pressure the pen left with and
@@ -70,7 +65,7 @@ impl PenSource {
     }
 
     /// The latest reading, if the pen is on the tablet.
-    pub(in crate) fn current(&self) -> Option<PointerSample> {
+    pub fn current(&self) -> Option<PointerSample> {
         self.lock().current
     }
 
@@ -112,11 +107,11 @@ pub(crate) struct PenPass {
     /// The pen's reading for the pass as a whole (its press and release): the latest reading, or the pass's last
     /// contact reading when the pen lifted (or reads pressure 0) by the time the pass runs, as after a tap shorter than
     /// a pass; `None` once the pen left the tablet with no contact in the pass.
-    pub(in crate) current: Option<PointerSample>,
+    pub current: Option<PointerSample>,
     /// The barrel button is down.
-    pub(in crate) barrel: bool,
+    pub barrel: bool,
     /// The contact under way went down with the barrel button held.
-    pub(in crate) barrel_press: bool,
+    pub barrel_press: bool,
 }
 
 impl PenPass {

@@ -59,11 +59,11 @@ pub struct SplitOutput<T> {
     /// The main part's response.
     pub response: Response,
     /// Whether the arrow part was clicked this pass, which opens the menu and is no click of the main part.
-    pub(in crate) arrow_clicked: bool,
+    pub arrow_clicked: bool,
     /// The entry the user picked.
     pub chosen: Option<T>,
     /// The pointer's stay over the main part: hovered, entered, left and clicked under the pointer.
-    pub(in crate) hover: Hover,
+    pub hover: Hover,
 }
 
 impl<T: Value> Outcome for SplitOutput<T> {
@@ -91,7 +91,7 @@ pub enum SplitMenu<'a, T> {
 }
 
 /// The caller's drawing of a split button's menu.
-pub(in crate) type MenuBody<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
+pub type MenuBody<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
 
 /// A button whose end opens a menu. A press on the arrow part opens the menu below the button; a press on the main
 /// part runs the action and never opens it. The button is one Tab stop: Space and Enter run the action, Alt+Down and

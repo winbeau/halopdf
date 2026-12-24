@@ -88,7 +88,7 @@ pub enum NoticeEnd {
 #[non_exhaustive]
 pub struct NoticeCenterOutput {
     /// The pattern's response; it paints nothing.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The notices that ended since the last pass.
     pub ends: Vec<NoticeEnd>,
 }
@@ -194,11 +194,6 @@ impl NoticeCenter {
             }
         });
         Some(id)
-    }
-
-    /// Keeps notice `id` until it is closed, whatever the timeout (an error the user must read).
-    pub fn keep(&self, ctx: &Context, id: ToastId) {
-        toast::keep(ctx, id);
     }
 
     /// Sets how far the job of notice `id` has got, `fraction` between 0 and 1, and its message; the center keeps

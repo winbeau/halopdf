@@ -48,7 +48,7 @@ pub enum MomentaryTool {
 
 impl MomentaryTool {
     /// Whether the Zoom tool zooms out.
-    pub(in crate) const fn zooms_out(self) -> bool {
+    pub const fn zooms_out(self) -> bool {
         matches!(self, MomentaryTool::ZoomOut)
     }
 }
@@ -88,22 +88,6 @@ impl Momentary {
     /// press give Zoom In and Zoom Out with the same latch.
     pub fn hand_selected(&mut self, selected: bool) {
         self.hand_selected = selected;
-    }
-
-    /// The command whose key is down, if any: the signal an app reads to know the Hand key is held.
-    pub(in crate) fn held(&self) -> Option<MomentaryCommands> {
-        self.held
-    }
-
-    /// Follows a change of the navigation options.
-    pub(in crate) fn set_options(&mut self, options: NavigationOptions) {
-        self.hand.options = options;
-        self.zoom.options = options;
-    }
-
-    /// Ends a glide of the momentary Hand: the app's clamp of the view moved it, so the view hit a scroll limit.
-    pub(in crate) fn stop_glide(&mut self) {
-        self.hand.stop_glide();
     }
 
     /// Takes a fired momentary command: a press puts its tool in effect, a release ends it.

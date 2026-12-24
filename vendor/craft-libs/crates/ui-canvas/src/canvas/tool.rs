@@ -41,13 +41,13 @@ pub struct ToolPointer {
 
 impl ToolPointer {
     /// A mouse sample of `button` at `pos` and `time`, with no modifiers and no press.
-    pub(in crate) const fn new(pos: Pos2, button: PointerButton, time: f64) -> Self {
+    pub const fn new(pos: Pos2, button: PointerButton, time: f64) -> Self {
         ToolPointer { pos, mods: Mods::NONE, sample: PointerSample::new(1.0), button, clicks: 0, time }
     }
 
     /// The modifiers held.
     #[must_use]
-    pub(in crate) const fn mods(mut self, mods: Mods) -> Self {
+    pub const fn mods(mut self, mods: Mods) -> Self {
         self.mods = mods;
         self
     }
@@ -108,14 +108,8 @@ pub enum ToolKey {
 }
 
 impl ToolKey {
-    /// An arrow key: a unit direction on screen and the modifiers held; what the host passes for an arrow, built by
-    /// a test of a tool.
-    pub(in crate) fn nudge(direction: Vec2, mods: Mods) -> Self {
-        ToolKey::Nudge { direction, mods }
-    }
-
     /// Delete (`forward`) or Backspace.
-    pub(in crate) fn delete(forward: bool) -> Self {
+    pub fn delete(forward: bool) -> Self {
         ToolKey::Delete { forward }
     }
 }
@@ -123,9 +117,9 @@ impl ToolKey {
 /// How a view change eases to its target instead of jumping, as a zoom click does under Animated Zoom.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct ViewEase {
+pub struct ViewEase {
     /// A document point and the screen point it stays at while the change eases, for a zoom about the pointer.
-    pub(in crate) anchor: Option<(Point, Pos2)>,
+    pub anchor: Option<(Point, Pos2)>,
 }
 
 /// What a tool is to assistive technology this pass: one graphics object over the tool's drawing, with a child for
@@ -137,15 +131,15 @@ pub(in crate) struct ViewEase {
 #[non_exhaustive]
 pub struct ToolAccess {
     /// The object's name.
-    pub(in crate) name: String,
+    pub name: String,
     /// What the object is or does, beyond its name.
-    pub(in crate) description: Option<String>,
+    pub description: Option<String>,
     /// The object's current value, such as the live size a drag reads out (`120 x 80 px`).
-    pub(in crate) value: Option<String>,
+    pub value: Option<String>,
     /// The drawing's bounds in document units. `None` gives a node of no size at the canvas centre.
-    pub(in crate) bounds: Option<craft_behavior::kurbo::Rect>,
+    pub bounds: Option<craft_behavior::kurbo::Rect>,
     /// The points of the drawing the user can grab or reach, in reading order.
-    pub(in crate) anchors: Vec<ToolAnchor>,
+    pub anchors: Vec<ToolAnchor>,
 }
 
 impl ToolAccess {
@@ -174,13 +168,6 @@ impl ToolAccess {
         self.bounds = Some(bounds);
         self
     }
-
-    /// Adds an anchor after those already given.
-    #[must_use]
-    pub fn anchor(mut self, anchor: ToolAnchor) -> Self {
-        self.anchors.push(anchor);
-        self
-    }
 }
 
 /// A point of a tool's drawing for assistive technology (a pen's anchor point, a crop corner).
@@ -188,25 +175,11 @@ impl ToolAccess {
 #[non_exhaustive]
 pub struct ToolAnchor {
     /// The anchor's name.
-    pub(in crate) name: String,
+    pub name: String,
     /// Where it lies, in document units.
-    pub(in crate) at: Point,
+    pub at: Point,
     /// What the anchor adds to its name, such as its coordinates.
-    pub(in crate) description: Option<String>,
-}
-
-impl ToolAnchor {
-    /// An anchor named `name` at `at`.
-    pub(in crate) fn new(name: impl Into<String>, at: Point) -> Self {
-        ToolAnchor { name: name.into(), at, description: None }
-    }
-
-    /// The anchor's description.
-    #[must_use]
-    pub fn description(mut self, description: impl Into<String>) -> Self {
-        self.description = Some(description.into());
-        self
-    }
+    pub description: Option<String>,
 }
 
 /// What a tool asked the host for in a call; the host applies it after the call.
@@ -242,7 +215,7 @@ pub struct ToolContext<'a> {
     pub slop: f32,
     /// Whether Caps Lock is on now (a brush shows its precise cursor): the platform's toggle state, read once per
     /// pass, not a count of key presses.
-    pub(in crate) caps_lock: bool,
+    pub caps_lock: bool,
     space: Option<CanvasSpace>,
     gesture: Option<GestureId>,
     down: &'a [Key],
@@ -264,7 +237,7 @@ pub(crate) struct March {
 impl<'a> ToolContext<'a> {
     /// A context over the canvas `rect`, which shows its document through `space` (`None` for a canvas without a
     /// view), with no key held: the host builds one per call; a test of a tool builds its own.
-    pub(in crate) fn new(rect: Rect, space: Option<CanvasSpace>) -> Self {
+    pub fn new(rect: Rect, space: Option<CanvasSpace>) -> Self {
         ToolContext {
             pointer: None,
             mods: Mods::NONE,
@@ -286,21 +259,21 @@ impl<'a> ToolContext<'a> {
 
     /// The pointer's last sample.
     #[must_use]
-    pub(in crate) fn pointer(mut self, pointer: Option<ToolPointer>) -> Self {
+    pub fn pointer(mut self, pointer: Option<ToolPointer>) -> Self {
         self.pointer = pointer;
         self
     }
 
     /// The modifiers held now.
     #[must_use]
-    pub(in crate) fn mods(mut self, mods: Mods) -> Self {
+    pub fn mods(mut self, mods: Mods) -> Self {
         self.mods = mods;
         self
     }
 
     /// The pass time.
     #[must_use]
-    pub(in crate) fn time(mut self, time: f64) -> Self {
+    pub fn time(mut self, time: f64) -> Self {
         self.time = time;
         self
     }
@@ -314,14 +287,14 @@ impl<'a> ToolContext<'a> {
 
     /// The keys held now.
     #[must_use]
-    pub(in crate) fn down(mut self, down: &'a [Key]) -> Self {
+    pub fn down(mut self, down: &'a [Key]) -> Self {
         self.down = down;
         self
     }
 
     /// Whether Caps Lock is on now.
     #[must_use]
-    pub(in crate) fn caps_lock(mut self, on: bool) -> Self {
+    pub fn caps_lock(mut self, on: bool) -> Self {
         self.caps_lock = on;
         self
     }
@@ -333,7 +306,7 @@ impl<'a> ToolContext<'a> {
 
     /// The press arena's slop.
     #[must_use]
-    pub(in crate) fn slop(mut self, slop: f32) -> Self {
+    pub fn slop(mut self, slop: f32) -> Self {
         self.slop = slop;
         self
     }
@@ -356,14 +329,14 @@ impl<'a> ToolContext<'a> {
     /// The env of the pass, which [`units`](Self::units) and [`words`](Self::words) read; the host sets it. A test of
     /// a tool that formats values sets the env of its `Ui` (`Env::of`).
     #[must_use]
-    pub(in crate) fn env(mut self, env: &'a Env) -> Self {
+    pub fn env(mut self, env: &'a Env) -> Self {
         self.env = Some(env);
         self
     }
 
     /// The canvas's snapping, which [`snap`](Self::snap) applies; the host sets the one the canvas has.
     #[must_use]
-    pub(in crate) fn snapping(mut self, snap: &'a Snap) -> Self {
+    pub fn snapping(mut self, snap: &'a Snap) -> Self {
         self.snap = Some(snap);
         self
     }
@@ -387,7 +360,7 @@ impl<'a> ToolContext<'a> {
 
     /// [`set_view`](Self::set_view) for a change that eases to `view` ([`ZoomAnimation`](super::ZoomAnimation)),
     /// keeping `anchor` (a document point and the screen point it stays at) fixed on the way.
-    pub(in crate) fn ease_view(&mut self, view: CanvasView, anchor: Option<(Point, Pos2)>) {
+    pub fn ease_view(&mut self, view: CanvasView, anchor: Option<(Point, Pos2)>) {
         self.set_view(view);
         self.requests.ease = Some(ViewEase { anchor });
     }
@@ -416,15 +389,9 @@ impl<'a> ToolContext<'a> {
         Point::new(self.snap_along(Axis::Y, point.x), self.snap_along(Axis::X, point.y))
     }
 
-    /// [`snap`](Self::snap) to the targets of a kind in `kinds` only, with no lines: a click that selects at the point
-    /// leaves out the selection it replaces.
-    pub(in crate) fn snap_of(&self, point: Point, kinds: SnapKinds) -> Point {
-        self.snap.map_or(point, |snap| snap.point(point, self.mods, super::GestureSnap::default().kinds(kinds)).0)
-    }
-
     /// The coordinate `position` across a guide that would run along `along`, snapped as [`snap`](Self::snap) does:
     /// an x coordinate is across `Axis::Y`.
-    pub(in crate) fn snap_along(&self, along: Axis, position: f64) -> f64 {
+    pub fn snap_along(&self, along: Axis, position: f64) -> f64 {
         self.snap.map_or(position, |snap| snap.apply(along, position, self.mods))
     }
 
@@ -436,20 +403,15 @@ impl<'a> ToolContext<'a> {
 
     /// [`snap_rect`](Self::snap_rect) to the targets of a kind in `kinds` only: moving a selection leaves out the
     /// selection's own edges.
-    pub(in crate) fn snap_rect_of(&mut self, rect: kurbo::Rect, kinds: SnapKinds) -> kurbo::Vec2 {
+    pub fn snap_rect_of(&mut self, rect: kurbo::Rect, kinds: SnapKinds) -> kurbo::Vec2 {
         let Some(snap) = self.snap else { return kurbo::Vec2::ZERO };
         let (offset, lines) = snap.rect_of(rect, self.mods, kinds);
         self.requests.snapped.extend(lines);
         offset
     }
 
-    /// Adds the snap lines a canvas control the tool shows snapped this pass, handed to the host in the same pass.
-    pub(in crate) fn add_snapped(&mut self, lines: impl IntoIterator<Item = SnapLine>) {
-        self.requests.snapped.extend(lines);
-    }
-
     /// Sets the view for a pan (as [`set_view`](Self::set_view)); the host reports it as [`ViewPan`](super::ViewPan).
-    pub(in crate) fn pan_view(&mut self, view: CanvasView, scroll_all: bool) {
+    pub fn pan_view(&mut self, view: CanvasView, scroll_all: bool) {
         self.set_view(view);
         self.requests.pan = Some(scroll_all);
     }
@@ -478,16 +440,6 @@ impl<'a> ToolContext<'a> {
         match self.env {
             Some(env) => env.words::<L>(),
             None => fallback().1.set::<L>(),
-        }
-    }
-
-    /// The one reach source for tool handles and hit tests: how far from a handle, point or edge a press still takes
-    /// it, in screen points. The theme's `size.hit.target` for the pass; the default theme's for a context built
-    /// without an env.
-    pub fn reach(&self) -> f32 {
-        match self.env {
-            Some(env) => env.hit_reach(),
-            None => crate::runtime::frame::resolved_hit(&craft_theme::AppSizes::default()).target,
         }
     }
 
@@ -570,17 +522,17 @@ pub struct ToolClaims {
     /// The canvas's plain keys: every key without Ctrl or Cmd, with Shift or not, arrives as [`ToolKey::Kept`] and the
     /// app's single-key shortcuts leave it. Enter and Escape stay `Submit` and `Cancel`; the deletes are
     /// [`deletes`](Self::deletes).
-    pub(in crate) keyboard: bool,
+    pub keyboard: bool,
     /// The plain Delete and Backspace arrive as [`ToolKey::Delete`] (a path's selected anchor, an open outline's last
     /// point). With [`keyboard`](Self::keyboard) they are also claimed with Alt held: a polygonal lasso removes its
     /// last point while Alt holds the straight-segment switch. Shift, Cmd and Ctrl deletes stay the app's (Fill).
-    pub(in crate) deletes: bool,
+    pub deletes: bool,
     /// The arrows move something the tool holds (a ruler line, selected boards): the host declares Increment and
     /// Decrement on the tool's node and turns them into [`ToolKey::Nudge`], so a tool that claims the nudges
     /// describes what they move in [`CanvasTool::access`]. The arrows reach [`CanvasTool::key`] either way.
-    pub(in crate) nudges: bool,
+    pub nudges: bool,
     /// Single chords the tool takes while the rest of the keyboard stays the app's, delivered as [`ToolKey::Kept`].
-    pub(in crate) keys: &'static [Chord],
+    pub keys: &'static [Chord],
 }
 
 impl ToolClaims {
@@ -622,7 +574,7 @@ impl ToolClaims {
 #[non_exhaustive]
 pub struct ToolRegion {
     /// The corners in order, in document units.
-    pub(in crate) points: Vec<Point>,
+    pub points: Vec<Point>,
 }
 
 impl ToolRegion {
@@ -832,7 +784,7 @@ pub const fn tool_probe<T: CanvasTool + Pattern + 'static>(
 
 /// The tool of a canvas that has none: it takes no press and paints nothing, and its keyboard path is freehand.
 #[derive(Clone, Copy, Debug, Default)]
-pub(in crate) struct NoTool;
+pub struct NoTool;
 
 impl CanvasTool for NoTool {
     fn press(&mut self, _: &ToolPointer, _: &mut ToolContext<'_>) -> ToolAction {

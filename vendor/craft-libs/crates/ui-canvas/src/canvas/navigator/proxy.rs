@@ -17,7 +17,7 @@ const LEAST_INNER: f32 = 1.0;
 /// keeping its aspect: the rect the preview picture is drawn into.
 ///
 /// The space left after the inset is at least 1 by 1 point; an empty size counts as 1 by 1.
-pub(in crate) fn preview_rect(frame: Rect, size: Size, inset: f32) -> Rect {
+pub fn preview_rect(frame: Rect, size: Size, inset: f32) -> Rect {
     let room = frame.size() - vec2(2.0 * inset, 2.0 * inset);
     let (inner_x, inner_y) = (room.x.max(LEAST_INNER), room.y.max(LEAST_INNER));
     let (width, height) = (size.width.max(1.0) as f32, size.height.max(1.0) as f32);
@@ -32,7 +32,7 @@ pub(in crate) fn preview_rect(frame: Rect, size: Size, inset: f32) -> Rect {
 /// On an upright, unmirrored view this is the canvas rectangle's size over the zoom, divided by the pixel aspect
 /// horizontally, times the preview scale, centred on the preview point of `view.center`. On a rotated or flipped view
 /// it is the quad [`CanvasView::to_doc`] gives for the canvas corners, mapped the same way. The quad is not clipped.
-pub(in crate) fn proxy_quad(view: &CanvasView, size: Size, preview: Rect) -> [Pos2; 4] {
+pub fn proxy_quad(view: &CanvasView, size: Size, preview: Rect) -> [Pos2; 4] {
     let scale = preview_scale(preview, size);
     let screen = view.rect;
     [screen.left_top(), screen.right_top(), screen.right_bottom(), screen.left_bottom()].map(|corner| {
@@ -53,7 +53,7 @@ pub(in crate) fn proxy_quad(view: &CanvasView, size: Size, preview: Rect) -> [Po
 /// - Otherwise [`zoom::fit_rect`] with no margin: the whole clipped rectangle shows, with the view's pixel aspect and
 ///   rotation.
 /// - The centre becomes the clipped rectangle's centre.
-pub(in crate) fn zoom_to_document_rect(view: &mut CanvasView, doc_rect: DocRect, size: Size, pixels_per_point: f32) -> bool {
+pub fn zoom_to_document_rect(view: &mut CanvasView, doc_rect: DocRect, size: Size, pixels_per_point: f32) -> bool {
     let edges = [doc_rect.x0, doc_rect.y0, doc_rect.x1, doc_rect.y1];
     if !edges.iter().all(|edge| edge.is_finite()) {
         return false;
@@ -83,7 +83,7 @@ pub(in crate) fn zoom_to_document_rect(view: &mut CanvasView, doc_rect: DocRect,
 
 /// The document point under `at` in a preview drawn into `preview` for a document of `size`, clamped to the document
 /// `(0, 0)..=size`: the view centre a click or a drag at `at` asks for.
-pub(in crate) fn view_center_for(preview: Rect, size: Size, at: Pos2) -> Point {
+pub fn view_center_for(preview: Rect, size: Size, at: Pos2) -> Point {
     let scale = f64::from(preview_scale(preview, size));
     Point::new((f64::from(at.x - preview.min.x) / scale).clamp(0.0, size.width), (f64::from(at.y - preview.min.y) / scale).clamp(0.0, size.height))
 }

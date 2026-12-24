@@ -24,13 +24,13 @@ pub fn texture_factor(size: PixelSize, side: u32) -> u32 {
 /// fewer at the right and bottom edges), averaged in egui's premultiplied values, so a transparent edge stays
 /// clean. The result is `size.div_ceil(factor)`, at least 1 x 1. A whole factor keeps every reduced texel on whole
 /// source pixels, so a later region update maps onto it exactly (`TextureStore::put_region`).
-pub(in crate) fn fit_image(image: ColorImage, max_side: u32) -> ColorImage {
+pub fn fit_image(image: ColorImage, max_side: u32) -> ColorImage {
     let factor = texture_factor(texels(image.size), max_side);
     if factor == 1 { image } else { reduce_image(&image, factor) }
 }
 
 /// `image` box-averaged by the whole `factor`, in premultiplied values.
-pub(in crate) fn reduce_image(image: &ColorImage, factor: u32) -> ColorImage {
+pub fn reduce_image(image: &ColorImage, factor: u32) -> ColorImage {
     let f = factor.max(1) as usize;
     let [w, h] = image.size;
     let (rw, rh) = (w.div_ceil(f).max(1), h.div_ceil(f).max(1));

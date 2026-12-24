@@ -51,12 +51,12 @@ pub struct IconId(Cow<'static, str>);
 
 impl IconId {
     /// The icon named `name`.
-    #[allow(dead_code, unused_imports)]/*K*/ pub const fn new(name: &'static str) -> Self {
+    pub const fn new(name: &'static str) -> Self {
         IconId(Cow::Borrowed(name))
     }
 
     /// The name.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn name(&self) -> &str {
+    pub fn name(&self) -> &str {
         &self.0
     }
 }
@@ -353,11 +353,6 @@ pub enum CursorPriority {
     Drag,
     /// Hides the pointer over everything, links included, while a presentation runs.
     Hidden,
-}
-
-/// The winning request: the highest priority, the later request on a tie.
-pub(in crate) fn pick(requests: &[(Cursor, CursorPriority)]) -> Option<&Cursor> {
-    pick_index(requests).map(|at| &requests[at].0)
 }
 
 /// The index of the winning request ([`pick`]).

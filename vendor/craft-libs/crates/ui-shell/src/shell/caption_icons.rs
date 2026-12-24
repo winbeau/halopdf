@@ -48,7 +48,7 @@ impl CaptionIcon {
 pub type CaptionMask = Arc<[u8]>;
 
 /// Renders a glyph as a square coverage mask at a pixel side, or `None`.
-pub(in crate) type RenderIconFn = dyn Fn(CaptionIcon, u32) -> Option<CaptionMask> + Send + Sync;
+pub type RenderIconFn = dyn Fn(CaptionIcon, u32) -> Option<CaptionMask> + Send + Sync;
 
 /// The round buttons' glyphs from the desktop's icon theme (Linux: `window-*-symbolic`), drawn in the glyph colour
 /// as symbolic icons are. A glyph the theme lacks draws the family's own.
@@ -67,7 +67,7 @@ impl CaptionIcons {
     /// Icons of `theme` rendered by `render`. `generation` changes whenever `render` may answer differently (a
     /// reinstalled theme, a size that finished rendering); the textures made from it follow. Use 0 for icons that
     /// never change.
-    pub(in crate) fn new(theme: impl Into<String>, generation: u64, render: Arc<RenderIconFn>) -> Self {
+    pub fn new(theme: impl Into<String>, generation: u64, render: Arc<RenderIconFn>) -> Self {
         CaptionIcons { theme: theme.into(), generation, render }
     }
 
@@ -88,7 +88,7 @@ impl CaptionIcons {
     /// changes. A theme without the files still gives icons of its name (each mask `None`), so it is not searched
     /// again on the next call. Icons read again take the generation after `previous`'s, so they never key as the
     /// icons they replace.
-    pub(in crate) fn for_desktop(desktop: &Desktop, previous: Option<CaptionIcons>) -> Option<CaptionIcons> {
+    pub fn for_desktop(desktop: &Desktop, previous: Option<CaptionIcons>) -> Option<CaptionIcons> {
         let name = desktop.icon_theme.as_deref()?;
         let generation = previous.as_ref().map_or(0, |icons| icons.generation + 1);
         if let Some(previous) = previous.filter(|icons| icons.theme == name) {
@@ -104,7 +104,7 @@ impl CaptionIcons {
     }
 
     /// Changes whenever [`mask`](Self::mask) may answer differently.
-    pub(in crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.generation
     }
 

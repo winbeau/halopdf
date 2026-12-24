@@ -33,7 +33,7 @@ pub(super) enum Plan {
 
 /// The drive a story names, or the library's choice from the type's facts and the settled fixture's shape record
 /// (22.4 drivers).
-#[allow(dead_code, unused_imports)]/*K*/ pub(super) fn plan(story: &Story, probe: &Probe, fixture: &Fixture) -> Plan {
+pub(super) fn plan(story: &Story, probe: &Probe, fixture: &Fixture) -> Plan {
     match story.drive {
         Drive::Auto if probe.carries_value() && !probe.takes_input() => Plan::Never,
         Drive::Auto if matches!(probe.input, Input::Text | Input::Editor) => Plan::Type("sample", story.name),

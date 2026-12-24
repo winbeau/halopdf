@@ -45,7 +45,7 @@ pub enum PasteboardColor {
 
 impl PasteboardColor {
     /// The fill, or `None` for the theme's.
-    pub(in crate) fn fill(self) -> Option<DataColor> {
+    pub fn fill(self) -> Option<DataColor> {
         match self {
             PasteboardColor::Default => None,
             PasteboardColor::Black => Some(DataColor::new(Color32::from_gray(0))),
@@ -77,13 +77,13 @@ pub struct PageFrame {
     /// The page's rectangle in document space.
     pub rect: DocRect,
     /// Shown above the page's top-left corner (artboards, spreads); `None` shows nothing.
-    pub(in crate) name: Option<String>,
+    pub name: Option<String>,
     /// The page's own fill under the document (an artboard's background), or `None` for none.
-    pub(in crate) fill: Option<DataColor>,
+    pub fill: Option<DataColor>,
     /// An artboard's edge: `Some(true)` for the active board (an accent edge, its name in the normal text colour),
     /// `Some(false)` for another board (a faint dark edge, its name muted); `None` for a plain page, which only the
     /// border shows.
-    pub(in crate) active: Option<bool>,
+    pub active: Option<bool>,
 }
 
 impl PageFrame {
@@ -145,9 +145,9 @@ pub struct PasteboardStyle {
 #[non_exhaustive]
 pub struct PasteboardOutput {
     /// The pasteboard's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// A page name was clicked: the index of its frame. The app selects the artboard or page.
-    pub(in crate) name_clicked: Option<usize>,
+    pub name_clicked: Option<usize>,
     /// The secondary button was released on the canvas background outside every page and name (a press no canvas
     /// control claimed), at this document point, or the Menu key or Shift+F10 reached the focused canvas (at the
     /// view's centre): the app opens its pasteboard menu there.
@@ -238,7 +238,7 @@ impl<'a> Pasteboard<'a> {
     }
 
     /// The page under the document point `at`, if any; of overlapping pages the last one.
-    pub(in crate) fn page_at(pages: &[PageFrame], at: Point) -> Option<usize> {
+    pub fn page_at(pages: &[PageFrame], at: Point) -> Option<usize> {
         pages.iter().rposition(|page| page.rect.abs().contains(at))
     }
 }

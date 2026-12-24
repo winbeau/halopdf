@@ -22,40 +22,40 @@ pub(crate) struct LabelIn<'a> {
     /// The scope the controls register with; the container's own id, or a derived id for `labelled`.
     pub scope: Id,
     /// The component whose eviction takes the label scope's facts.
-    pub(in crate) owner: Id,
+    pub owner: Id,
     /// The node the label's node sits under in AccessKit: the composite's own id, when it has a node.
-    pub(in crate) parent: Option<Id>,
-    pub(in crate) row: Rect,
+    pub parent: Option<Id>,
+    pub row: Rect,
     /// The width the mount offers the row. A content-sized row is as wide as its content took, so the choice between
     /// beside and above reads the room, not the row.
-    pub(in crate) room: f32,
+    pub room: f32,
     /// The row sits in a column that takes its width from its content: a beside label never stacks for want of room,
     /// since the column is as wide as the label, the gap and the control need.
-    pub(in crate) content_row: bool,
+    pub content_row: bool,
     /// The row is a cell of an `egui::Grid` (`LeafLabel::egui_cell`): the row is as wide as its label and control need,
     /// so the label neither wraps nor stacks for want of room, and the row is that wide from its left edge in any
     /// direction.
-    pub(in crate) egui_cell: bool,
-    pub(in crate) text: &'a Label,
-    pub(in crate) side: &'a SideLabel,
+    pub egui_cell: bool,
+    pub text: &'a Label,
+    pub side: &'a SideLabel,
     /// The help line the container's footer shows; it joins the control's description with the label's detail.
-    pub(in crate) help: Option<&'a Label>,
-    pub(in crate) enabled: bool,
-    pub(in crate) size: craft_theme::ControlSize,
+    pub help: Option<&'a Label>,
+    pub enabled: bool,
+    pub size: craft_theme::ControlSize,
     /// The narrowest the control can be; a row too narrow for the label column, the gap and this stacks the label above.
     /// In an egui grid's cell (`egui_cell`), the width the control takes there: a leaf's ideal width.
-    pub(in crate) control_min: f32,
+    pub control_min: f32,
     /// The control is a leaf child shown in the flow with its label after it, not a field's body.
-    pub(in crate) leaf: bool,
+    pub leaf: bool,
     /// The row is a row of a vertical flow, not a member of a row's line (`in_column`): under a form's label column, a
     /// control with its label after it, a leaf's or a field's, starts in the control column.
-    pub(in crate) in_column: bool,
+    pub in_column: bool,
     /// The leaf child draws only its mark (`Component::LABELLED_AFTER`): the label is part of its hit target.
-    pub(in crate) claims: bool,
+    pub claims: bool,
     /// The container shows its control's validity message as its status line (`FooterRegion::status`).
-    pub(in crate) status: bool,
+    pub status: bool,
     /// The size of the content shown after the label's text, inside the label; zero without one.
-    pub(in crate) trailing: Vec2,
+    pub trailing: Vec2,
 }
 
 /// The label fact the scope records: the name's text, and the detail and the help line (resolved) as the control's
@@ -73,28 +73,28 @@ pub(crate) type ShowTrailing<'a> = Box<dyn FnOnce(&mut Ui, Rect) + 'a>;
 /// Content the leaf label step shows after the label's text, inside the label (`BodyCx::labelled_with`): its size
 /// and how to show it in the rect the step gives it.
 pub(crate) struct Trailing<'a> {
-    pub(in crate) size: Vec2,
-    pub(in crate) show: ShowTrailing<'a>,
+    pub size: Vec2,
+    pub show: ShowTrailing<'a>,
 }
 
 /// What the label step needs of one leaf child it labels (`PaintUi::labelled`, `BodyCx::labelled`).
 pub(crate) struct LeafLabel<'a> {
     /// The child's id; the label scope derives from it.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// The component whose eviction takes the label scope's facts.
-    pub(in crate) owner: Id,
+    pub owner: Id,
     /// The node the label's node sits under in AccessKit, when the caller has one.
-    pub(in crate) parent: Option<Id>,
+    pub parent: Option<Id>,
     /// The row the label and the child share.
-    pub(in crate) row: Rect,
+    pub row: Rect,
     /// The row is a cell of an `egui::Grid` (`Scoped::egui_cell`): egui places it from the cell's left edge in any
     /// direction, and gives the column the width it takes from the next frame. `row` then gives only the cell's left
     /// edge, top and height.
-    pub(in crate) egui_cell: bool,
-    pub(in crate) text: &'a Label,
-    pub(in crate) side: &'a SideLabel,
+    pub egui_cell: bool,
+    pub text: &'a Label,
+    pub side: &'a SideLabel,
     /// What the child inherits (`leaf_under`).
-    pub(in crate) under: &'a Under,
+    pub under: &'a Under,
 }
 
 /// What the label step hands its leaf child in every measure and run: the enabled state `under` gives with the
@@ -106,9 +106,9 @@ pub(crate) fn leaf_under<C: Show>(env: &Env, side: &SideLabel, child: &C, (enabl
 
 /// A leaf child's label step that has run: the rect left for the child and the scope the caller closes.
 pub(crate) struct LeafPlaced {
-    pub(in crate) control: Rect,
+    pub control: Rect,
     /// The label's rect; `Rect::NOTHING` for a hidden label.
-    pub(in crate) label: Rect,
+    pub label: Rect,
     scope: Id,
 }
 

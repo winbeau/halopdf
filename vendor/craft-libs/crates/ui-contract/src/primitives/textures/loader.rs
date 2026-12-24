@@ -20,13 +20,13 @@ pub use craft_host::queue::Priority;
 #[non_exhaustive]
 pub struct LoaderOptions {
     /// Settings of the loader's store.
-    pub(in crate) store: TextureStoreOptions,
+    pub store: TextureStoreOptions,
     /// Jobs running at once; 0 runs one job per frame on the UI thread (wasm32).
-    pub(in crate) lanes: usize,
+    pub lanes: usize,
     /// Where the lanes run. `None`: the installed host's `Jobs`, else the jobs the runtime was installed with (inline
     /// in tests and story trials), else `craft_host::default_jobs()` (threads on native targets, one job per frame on
     /// wasm32). Stories and tests pass a `ManualJobs` to finish one job at a time.
-    pub(in crate) jobs: Option<Arc<dyn Jobs>>,
+    pub jobs: Option<Arc<dyn Jobs>>,
 }
 
 impl LoaderOptions {
@@ -182,7 +182,7 @@ impl<K: TextureKey> Clone for TextureLoader<K> {
 impl<K: TextureKey> TextureLoader<K> {
     /// Seconds `key` has waited for its picture since its job was queued, by the pass clock; `None` when no job of
     /// the key is queued or running.
-    pub(in crate) fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
+    pub fn waited(&self, ctx: &Context, key: &K) -> Option<f64> {
         let now = pass::now(ctx);
         self.with(ctx, |pool| pool.asked.get(key).map(|asked| (now - asked.queued).max(0.0)))
     }
@@ -280,12 +280,6 @@ impl<K: TextureKey> TextureLoader<K> {
         }
         replay::note_unsettled(ctx);
         TextureState::Loading { stand_in, waited: None }
-    }
-
-    /// Stops the loader's queue: waiting jobs are dropped, running ones are cancelled, and the call waits up to
-    /// `timeout` for them to end. Returns whether every job has. For an app about to exit the process.
-    pub(in crate) fn shutdown(&self, timeout: std::time::Duration) -> bool {
-        self.queue.shutdown(timeout)
     }
 
     /// Runs `f` on the loader's state under the service lock. `f` runs no app code and makes no call that reaches

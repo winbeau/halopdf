@@ -13,7 +13,7 @@ use std::rc::Rc;
 
 /// The size of the document the fixture's canvas shows, in document units: what the zoom tools read from the canvas's
 /// space.
-pub(in crate) const DOCUMENT: Size = Size::new(1200.0, 900.0);
+pub const DOCUMENT: Size = Size::new(1200.0, 900.0);
 
 /// Where the Escape drag of [`ToolFixture::check`] starts, as a fraction of the canvas from its top left corner: away
 /// from the path of the first drag, which a tool may leave a hit part on.
@@ -155,12 +155,6 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
         self.canvas.get()
     }
 
-    /// Runs the host from the next frame on, or leaves it disabled (the app's tool is busy elsewhere).
-    pub fn enabled(&mut self, enabled: bool) -> &mut Self {
-        self.enabled.set(enabled);
-        self
-    }
-
     /// The gesture phases the host reported, one per pass that began, moved or ended a gesture, since the last
     /// [`ToolFixture::forget`].
     pub fn gestures(&self) -> Vec<GesturePhase> {
@@ -181,18 +175,6 @@ impl<T: CanvasTool + 'static> ToolFixture<T> {
     pub fn press_at(&mut self, at: Pos2) -> &mut Self {
         self.fixture.frame(vec![pointer::moved(at)]);
         self.fixture.frame(vec![pointer::press(at)]);
-        self
-    }
-
-    /// Hover at `at`, then press and release twice there in successive frames: the runtime's click count reads the
-    /// second press as 2, and the tool sees it as a press with `clicks` 2.
-    pub(in crate) fn double_press_at(&mut self, at: Pos2) -> &mut Self {
-        self.fixture.frame(vec![pointer::moved(at)]);
-        for _ in 0..2 {
-            self.fixture.frame(vec![pointer::press(at)]);
-            self.fixture.frame(vec![pointer::release(at)]);
-        }
-        self.fixture.frame(Vec::new());
         self
     }
 

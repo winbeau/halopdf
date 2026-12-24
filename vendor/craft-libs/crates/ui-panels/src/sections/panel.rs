@@ -39,7 +39,7 @@ pub struct PanelStyle {
 #[non_exhaustive]
 pub struct PanelOutput {
     /// The panel's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The header action part taken this pass. The panel runs Close and Menu itself; Float is the host's.
     pub action: Option<HeaderAction>,
     /// How the panel closed in this pass (`Requested` for the close action); `None` while it stays open.
@@ -176,21 +176,6 @@ impl<'a> Panel<'a> {
     #[doc(hidden)]
     pub fn set_menu_rows(&mut self, rows: MenuRows<'a>) {
         self.menu = Some(rows);
-    }
-
-    /// A panel a press picks: a press on its own surface, where no control inside takes it, is reported by
-    /// [`BodyCx::surface_pressed`] in the body, so a host can select the panel.
-    #[must_use]
-    pub(in crate) fn pickable(mut self) -> Self {
-        self.pickable = true;
-        self
-    }
-
-    /// A panel with a 1 px outline in the border line colour on its edge, over its header band and body.
-    #[must_use]
-    pub(in crate) fn framed(mut self) -> Self {
-        self.framed = true;
-        self
     }
 
     /// The footer's content: the closure fills a footer bar under the body. A bar of panel actions

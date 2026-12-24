@@ -144,7 +144,7 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Gallery<'a, K> {
     }
 
     /// No up, down and More buttons while every item shows at the level: nothing is left to step to.
-    pub(in crate) fn spare_buttons(mut self) -> Self {
+    pub fn spare_buttons(mut self) -> Self {
         self.spare_buttons = true;
         self
     }
@@ -248,16 +248,6 @@ fn blank_picture(aspect: ThumbAspect, size: ThumbSize) -> Picture<'static> {
 }
 
 impl<'a> GalleryFace<'a> {
-    /// An image from `Picture`'s store under `key`, made by `image` again when `revision` changes.
-    pub fn image(key: u64, revision: Revision, image: &'a dyn Fn() -> ColorImage) -> Self {
-        GalleryFace::Image { key, revision, image }
-    }
-
-    /// A thumbnail under `key`, rendered by `source` into `thumbnails`.
-    pub(in crate) fn rendered(key: u64, thumbnails: &'a Thumbnails<u64>, source: &'a dyn ThumbSource<u64>) -> Self {
-        GalleryFace::Rendered { key, thumbnails, source }
-    }
-
     /// The picture this face shows, `size` high and `aspect` times as wide. It is decoration: the tile that holds it
     /// carries the name.
     fn picture(&self, aspect: ThumbAspect, size: ThumbSize) -> Picture<'a> {
@@ -293,7 +283,7 @@ pub struct GalleryOutput<K> {
     /// The tile picked this pass.
     pub picked: Option<K>,
     /// A context menu was asked for on a tile: a secondary click, the Menu key or Shift+F10.
-    pub(in crate) menu: Option<ContextMenuRequest<K>>,
+    pub menu: Option<ContextMenuRequest<K>>,
     /// The gallery's response.
     // PLAN: S-L214 drops this field, but `Outcome` (the component output's bound) reads the response through it.
     pub response: Response,

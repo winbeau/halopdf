@@ -1,7 +1,7 @@
 //! `Checkbox`, `Switch`, `RadioGroup`, `Segmented` and `Rating`.
 
-pub(in crate) mod check;
-pub(in crate) mod radio;
+pub mod check;
+pub mod radio;
 pub(crate) mod rating;
 pub(crate) mod segmented;
 pub(crate) mod switch;
@@ -10,34 +10,14 @@ mod words;
 pub(crate) mod swatch;
 pub(crate) mod swatch_table;
 
-pub use check::Checkbox; /*G17*/
-pub(in crate) use check::CheckboxStyle; /*G17*/
-pub(in crate) use radio::GroupStyle; /*G18*/
-pub use radio::Radio; /*G18*/
-pub use radio::RadioGroup; /*G18*/
-pub(in crate) use radio::RadioKind; /*G18*/
-pub(in crate) use radio::RadioStyle; /*G18*/
-pub use rating::Rating; /*G19*/
-pub(in crate) use rating::RatingStyle; /*G19*/
-pub use segmented::Segmented; /*G20*/
-pub(in crate) use segmented::SegmentedStyle; /*G20*/
-pub(in crate) use switch::Switch; /*G21*/
-pub(in crate) use switch::SwitchStyle; /*G21*/
-pub(in crate) use words::ChoiceWords;
+pub use check::Checkbox;
+pub use radio::{Radio, RadioGroup};
+pub use rating::Rating;
+pub use segmented::Segmented;
+pub use words::ChoiceWords;
 
-pub use swatch::Swatch; /*G22*/
-pub use swatch::SwatchFace; /*G22*/
-pub(in crate) use swatch::SwatchFill; /*G22*/
-pub(in crate) use swatch::SwatchImage; /*G22*/
-pub(in crate) use swatch::SwatchMetrics; /*G22*/
-pub(in crate) use swatch::SwatchOutput; /*G22*/
-pub use swatch::SwatchShape; /*G22*/
-pub(in crate) use swatch::SwatchStyle; /*G22*/
-pub use swatch_table::SwatchArrangement; /*G23*/
-pub(in crate) use swatch_table::SwatchRows; /*G23*/
-pub use swatch_table::SwatchTable; /*G23*/
-pub(in crate) use swatch_table::SwatchTableOutput; /*G23*/
-pub(in crate) use swatch_table::SwatchTableStyle; /*G23*/
+pub use swatch::{Swatch, SwatchFace, SwatchMetrics, SwatchShape};
+pub use swatch_table::{SwatchArrangement, SwatchTable};
 
 /// The well of a check box, radio button or switch track with `radius` corners: the sunken surface, so a bevelled theme
 /// draws its bevel, filled with the off fill or the on accent. A flat theme draws the outline as its edge, in the failure

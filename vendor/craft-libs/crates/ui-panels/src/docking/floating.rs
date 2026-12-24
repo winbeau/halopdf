@@ -67,17 +67,17 @@ pub struct WindowColumn {
     pub edge: DockEdge,
     /// The height of the column under the title row when its content fixes it: a collapsed column's icons, or the
     /// tab strips of a column whose every group is minimized. `None` while the rect gives the height.
-    pub(in crate) held: Option<f32>,
+    pub held: Option<f32>,
     /// The width of the collapsed column; `None` while the column is expanded, and the rect gives the width.
     pub collapsed: Option<f32>,
     /// The least and most width the sides of a collapsed column's window resize it to
     /// ([`DockSizes::iconic_bounds`](super::DockSizes::iconic_bounds)); unbounded while the column is expanded.
-    pub(in crate) widths: (f32, f32),
+    pub widths: (f32, f32),
     /// The size of an expanded column whose content sets it (a column with steps) under the title row; `None` for a
     /// column the rect sizes.
     pub fitted: Option<Vec2>,
     /// What the double arrow does: collapse or expand the column unless [`arrow`](Self::arrow) says otherwise.
-    pub(in crate) arrow: ColumnArrow,
+    pub arrow: ColumnArrow,
 }
 
 impl WindowColumn {
@@ -156,7 +156,7 @@ impl WindowColumn {
 
     /// The edge of `bounds` nearer the strip of a collapsed column at `strip`, whose top is its window's, and the
     /// window rect of `size` that shows the strip at `strip` against that edge.
-    pub(in crate) fn around_strip(strip: Rect, size: Vec2, bounds: Rect, rtl: bool) -> (Rect, DockEdge) {
+    pub fn around_strip(strip: Rect, size: Vec2, bounds: Rect, rtl: bool) -> (Rect, DockEdge) {
         let edge = Self::nearer_edge(strip, bounds, rtl);
         let left = if at_left(edge, rtl) { strip.left() } else { strip.right() - size.x };
         (Rect::from_min_size(Pos2::new(left, strip.top()), size), edge)

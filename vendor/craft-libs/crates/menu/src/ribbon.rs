@@ -29,18 +29,10 @@ use craft_ui::style::{ComponentStyle, StyleCx};
 use craft_ui::tabs::{StripEnd, Tab, TabKind, TabRole, TabStrip, TabStripOutput};
 use egui::{Id, Pos2, Rect, Response, Ui, Vec2, vec2};
 
-pub use craft_ui::buttons::GroupLevel; /*G0*/
-pub use craft_ui::buttons::RibbonLook; /*G0*/
-pub use gallery::Gallery; /*G1*/
-pub use gallery::GalleryFace; /*G1*/
-pub use gallery::GalleryItem; /*G1*/
-pub use gallery::GalleryMore; /*G1*/
-pub(in crate) use gallery::GalleryOutput; /*G1*/
-pub use group::RibbonGroup; /*G2*/
-pub use group::SmallRows; /*G2*/
-pub use group::small_rows; /*G2*/
-pub use plan::GroupWidths; /*G3*/
-#[allow(dead_code, unused_imports)]/*K*/ pub use plan::plan; /*G3*/
+pub use craft_ui::buttons::{GroupLevel, RibbonLook};
+pub use gallery::{Gallery, GalleryFace, GalleryItem, GalleryMore};
+pub use group::{RibbonGroup, SmallRows, small_rows};
+pub use plan::{GroupWidths, plan};
 
 type ContextMenuBody<'a> = &'a mut dyn FnMut(&mut Ui, &RibbonMenuRequest, &mut BodyCx<'_>);
 
@@ -543,18 +535,18 @@ pub struct RibbonOutput<T> {
     /// The tab shown after this pass.
     pub shown: Option<T>,
     /// The tab the user picked this pass.
-    pub(in crate) picked: Option<T>,
+    pub picked: Option<T>,
     /// The tab clicked this pass, the one shown included, or activated from the keyboard: an app whose ribbon is
     /// collapsed opens it then.
     pub pressed: Option<T>,
     /// Each tab shown this pass with the id of its access node, which its element in
     /// [`controls`](RibbonOutput::controls) stands for (`Element::node`; a keytip's place); a tab in the overflow menu
     /// has none.
-    pub(in crate) tab_ids: Vec<(T, Id)>,
+    pub tab_ids: Vec<(T, Id)>,
     /// The inspected record of the strip and the row: each control's rect and command.
     pub controls: Option<Arc<inspect::Recorded>>,
     /// The tab row's rect this pass; `None` while no strip shows.
-    pub(in crate) tabs: Option<Rect>,
+    pub tabs: Option<Rect>,
 }
 
 /// A request for the ribbon's context menu, on a control, a tab or the row's background.
@@ -564,14 +556,7 @@ pub struct RibbonMenuRequest {
     /// The command of the control the request is for, when it has one; none on a tab or the row's background.
     pub command: Option<CommandRef>,
     /// Where the menu opens.
-    pub(in crate) at: Pos2,
-}
-
-impl RibbonMenuRequest {
-    /// A request for the menu of the control of `command`, if any, opening at `at`.
-    pub(in crate) const fn new(command: Option<CommandRef>, at: Pos2) -> Self {
-        RibbonMenuRequest { command, at }
-    }
+    pub at: Pos2,
 }
 
 /// The style of the row's regions: the slide distance and the edge chevrons' width.

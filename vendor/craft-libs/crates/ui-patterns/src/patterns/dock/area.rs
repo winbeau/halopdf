@@ -46,9 +46,9 @@ pub(crate) mod stories;
 /// A layout the dock cannot show: the workspace failed `Workspace::validate`. The area draws nothing for it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct InvalidGeometry {
+pub struct InvalidGeometry {
     /// Why the model refused the workspace.
-    pub(in crate) error: DockError,
+    pub error: DockError,
 }
 
 /// What a dock area reports in a pass: the actions it applied to the workspace and the events for the host.
@@ -65,28 +65,28 @@ pub struct DockAreaOutput<P> {
     /// after `actions`.
     pub requested: Vec<Action<P>>,
     /// Requests for host state and reports of where things ended up.
-    pub(in crate) events: Vec<DockEvent<P>>,
+    pub events: Vec<DockEvent<P>>,
     /// The shown panel of the group that holds key focus: focus is on the group or on a control inside it.
-    pub(in crate) focused: Option<P>,
+    pub focused: Option<P>,
     /// The panel whose tab the user clicked or picked this pass.
     pub picked: Option<P>,
     /// Why nothing was drawn, when the workspace is invalid.
-    pub(in crate) error: Option<InvalidGeometry>,
+    pub error: Option<InvalidGeometry>,
     /// The edits of the whole workspace this pass, in order: a split divider's size, a floating window's move, and the
     /// applied `actions` as one undo step. A workspace bound by reference takes them itself; a given one needs the host
     /// to apply them.
-    pub(in crate) edit: EditEvents<Arc<Workspace<P>>>,
+    pub edit: EditEvents<Arc<Workspace<P>>>,
     /// Where commands float a panel, group or column: the area's float bounds and the sizes of what it drew.
     pub float_space: Option<FloatSpace<P>>,
     /// Where each dock column was placed this pass, named by a panel of its first group, in the area's layer space.
     /// Hosts that anchor their own surfaces to a column read it.
     pub columns: Vec<(P, Rect)>,
     /// The OS windows the floating windows showed in this pass, each named by a panel of the window (the first).
-    pub(in crate) windows: Vec<(P, ViewportId)>,
+    pub windows: Vec<(P, ViewportId)>,
     /// The files dropped on the area's windows this pass, for the host to open.
     pub window_files: Vec<drag::OsFile>,
     /// The area's response.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl<P> Outcome for DockAreaOutput<P> {

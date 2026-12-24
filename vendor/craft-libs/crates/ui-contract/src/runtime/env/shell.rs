@@ -95,12 +95,6 @@ impl ShellRegions {
     pub fn new(body: Rect) -> Self {
         ShellRegions { body, slots: Vec::new() }
     }
-
-    /// The layout with the shown slot `key` at `rect`, after the slots already listed.
-    pub(in crate) fn with_slot(mut self, key: SlotKey, rect: Rect) -> Self {
-        self.slots.push((key, rect));
-        self
-    }
 }
 
 /// What the window skeleton shows on this pass, read only.
@@ -236,12 +230,6 @@ impl ShellCx {
         self
     }
 
-    /// Where floating frames may go: the body rect plus the area under bars that overlay the body.
-    pub(in crate) fn with_float_bounds(mut self, bounds: Rect) -> Self {
-        Arc::make_mut(&mut self.inner).float_bounds = bounds;
-        self
-    }
-
     /// The screen rect of the region this shell fills inside another window (`AppShell::embedded`). Modal layers opened
     /// in the shell are contained in it.
     pub fn with_region(mut self, region: Rect) -> Self {
@@ -268,11 +256,6 @@ impl ShellCx {
     /// The body mode of this pass.
     pub fn body_mode(&self) -> BodyMode {
         self.inner.mode
-    }
-
-    /// Is the slot with this key shown on this pass?
-    pub(in crate) fn slot_visible(&self, key: SlotKey) -> bool {
-        self.inner.regions.slots.iter().any(|(shown, _)| *shown == key)
     }
 
     /// Whether the panels are hidden while the tools and bars stay (Shift+Tab in normal mode).
@@ -344,7 +327,7 @@ impl ShellCx {
     }
 
     /// Is the edge reveal on for `edge`? False in normal mode and during the Tab reveal.
-    pub(in crate) fn edge_revealed(&self, edge: RevealEdge) -> bool {
+    pub fn edge_revealed(&self, edge: RevealEdge) -> bool {
         let inner = &*self.inner;
         inner.mode == BodyMode::Only && !inner.tab_reveal && inner.edges[edge.index()]
     }

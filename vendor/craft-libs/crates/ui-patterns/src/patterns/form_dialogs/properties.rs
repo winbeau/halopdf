@@ -43,13 +43,8 @@ impl PropertyRow {
         PropertyRow::Field(Box::new(param))
     }
 
-    /// An empty row between two groups of rows.
-    pub(in crate) fn space() -> Self {
-        PropertyRow::Space
-    }
-
     /// A heading.
-    pub(in crate) fn heading(label: impl Into<Label>) -> Self {
+    pub fn heading(label: impl Into<Label>) -> Self {
         PropertyRow::Heading(label.into())
     }
 }
@@ -59,13 +54,13 @@ impl PropertyRow {
 #[non_exhaustive]
 pub struct PropertiesTab {
     /// The tab's title.
-    pub(in crate) title: Label,
+    pub title: Label,
     /// The rows under it.
-    pub(in crate) rows: Vec<PropertyRow>,
+    pub rows: Vec<PropertyRow>,
     /// A note shown above the rows of a read-only tab.
-    pub(in crate) note: Option<Label>,
+    pub note: Option<Label>,
     /// Whether the rows show their values without controls.
-    pub(in crate) read_only: bool,
+    pub read_only: bool,
 }
 
 impl PropertiesTab {
@@ -106,15 +101,15 @@ fn params(rows: &[PropertyRow], prefix: &str) -> Vec<Param> {
 #[non_exhaustive]
 pub struct PropertiesOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The answer: at OK the edited values; empty when the dialog is read-only, whichever way it closed.
-    pub(in crate) result: Option<DialogFields>,
+    pub result: Option<DialogFields>,
     /// The rows' output of this pass; `None` when the dialog is closed.
-    pub(in crate) rows: Option<ParamRowsOutput>,
+    pub rows: Option<ParamRowsOutput>,
     /// The id of the extra footer button or custom row button pressed this pass (`PropertiesDialog::extra_buttons`).
-    pub(in crate) action: Option<String>,
+    pub action: Option<String>,
 }
 
 impl Outcome for PropertiesOutput {

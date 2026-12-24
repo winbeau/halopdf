@@ -10,13 +10,13 @@ use std::ops::Range;
 #[derive(Clone, Default)]
 pub(crate) struct Completions {
     /// The candidates shown; empty while the list is closed.
-    pub(in crate) items: Vec<Completion>,
+    pub items: Vec<Completion>,
     /// The list has candidates to show: the part holds Escape for the popup while this is set.
     pub open: bool,
     /// The popup was asked to open in the last pass.
     requested: bool,
     /// A candidate the list activated (Enter, Tab or a click), accepted by the next pass.
-    pub(in crate) picked: Option<usize>,
+    pub picked: Option<usize>,
     /// The bytes of `for_text` the candidates replace.
     range: Option<Range<usize>>,
     /// The draft the candidates were computed for.

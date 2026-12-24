@@ -17,21 +17,21 @@ const FADE_LENGTH: f32 = 20.0;
 /// How far a scroll view's content runs past each of its edges, in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct HiddenContent {
+pub struct HiddenContent {
     /// Past the left edge.
-    pub(in crate) left: f32,
+    pub left: f32,
     /// Past the right edge.
-    pub(in crate) right: f32,
+    pub right: f32,
     /// Past the top edge.
-    pub(in crate) top: f32,
+    pub top: f32,
     /// Past the bottom edge.
-    pub(in crate) bottom: f32,
+    pub bottom: f32,
 }
 
 impl HiddenContent {
     /// The content of `content` points past a view of `view` points scrolled by `offset`, with x counted from the
     /// reading start (the right edge when `rtl`). An axis whose content fits hides nothing.
-    pub(in crate) fn new(content: Vec2, view: Vec2, offset: Vec2, rtl: bool) -> Self {
+    pub fn new(content: Vec2, view: Vec2, offset: Vec2, rtl: bool) -> Self {
         let before = offset.max(Vec2::ZERO);
         let after = (content - view - offset).max(Vec2::ZERO);
         let (left, right) = if rtl { (after.x, before.x) } else { (before.x, after.x) };
@@ -45,7 +45,7 @@ const STRIP_ARROW: (f32, f32) = (0.75, 0.28125);
 impl ScrollBar {
     /// The filled arrow of a scroll strip, centred in `strip`: pointing up for the strip before the view (`back`),
     /// down for the one after it.
-    pub(in crate) fn strip_arrow(strip: Rect, back: bool, color: Color32) -> Shape {
+    pub fn strip_arrow(strip: Rect, back: bool, color: Color32) -> Shape {
         let (half, depth) = (strip.height() * STRIP_ARROW.0 / 2.0, strip.height() * STRIP_ARROW.1 / 2.0);
         let c = strip.center();
         let (tip, base) = if back { (c.y - depth, c.y + depth) } else { (c.y + depth, c.y - depth) };
@@ -67,7 +67,7 @@ impl ScrollBar {
 
     /// The fades over `view` at each edge past which content is hidden: `FADE_LENGTH` long, from `background` at the
     /// edge to clear inward, the more opaque the more is hidden, up to `FADE_STRENGTH` once a fade's length is.
-    pub(in crate) fn fades(view: Rect, hidden: HiddenContent, background: Color32) -> Vec<Shape> {
+    pub fn fades(view: Rect, hidden: HiddenContent, background: Color32) -> Vec<Shape> {
         let across = |hidden: f32, extent: f32, edge: fn(Rect, f32) -> Rect, direction: Direction| {
             let length = FADE_LENGTH.min(extent);
             (hidden > 0.0 && length > 0.0).then(|| {

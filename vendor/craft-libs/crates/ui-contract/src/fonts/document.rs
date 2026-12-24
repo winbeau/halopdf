@@ -38,7 +38,7 @@ use crate::runtime::{frame, replay};
 /// it, the faces drawn longest ago are taken out until the kept files are at most `1 / LOW_MARK_DIVISOR` of it, and
 /// egui's fonts are made again once to free what was taken out. The sum passes the ceiling only by the faces drawn in
 /// the last frame, which always stay, and by the faces that land in one pass.
-pub(in crate) const MAX_DOCUMENT_FACE_BYTES: usize = 512 << 20;
+pub const MAX_DOCUMENT_FACE_BYTES: usize = 512 << 20;
 
 /// Eviction takes the kept files down to the budget divided by this, so egui's fonts are made again once per half a
 /// budget of new faces, not for each face that lands past the budget.
@@ -54,10 +54,10 @@ pub struct FaceBytes {
     /// The face's index in the file.
     pub index: u32,
     /// The variation coordinates the face is drawn at.
-    pub(in crate) coords: Vec<([u8; 4], f32)>,
+    pub coords: Vec<([u8; 4], f32)>,
     /// The keys of the document faces that draw the characters this face has no glyph for, in order, before the
     /// interface family.
-    pub(in crate) chain: Vec<String>,
+    pub chain: Vec<String>,
 }
 
 impl FaceBytes {

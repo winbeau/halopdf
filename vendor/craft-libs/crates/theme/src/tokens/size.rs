@@ -1,7 +1,5 @@
 //! Shape, space, size and stroke tokens in logical pixels.
 
-use crate::theme::EdgeSeed;
-
 use crate::color::Rgba;
 
 /// Corner radii in logical pixels.
@@ -40,16 +38,6 @@ pub enum Edge {
         /// Line width in logical pixels.
         width: f32,
     },
-}
-
-impl Edge {
-    /// The seed this edge resolves from; a bevel drops its colours.
-    pub(in crate) fn seed(self) -> EdgeSeed {
-        match self {
-            Edge::Flat => EdgeSeed::Flat,
-            Edge::Bevel { width, .. } => EdgeSeed::Bevel { width },
-        }
-    }
 }
 
 /// The shape of the knob a value track's thumb is drawn as (a slider's, a range slider's).
@@ -119,7 +107,7 @@ pub struct ShapeTokens {
     /// How the thumbs of value tracks are drawn.
     pub knob: KnobShape,
     /// How colour wells that stand on their own are drawn.
-    pub(in crate) wells: WellShape,
+    pub wells: WellShape,
     /// The marks of the dock grips.
     pub grip: GripShape,
 }
@@ -395,7 +383,7 @@ pub struct HandleSizes {
     /// Standard handle: side or diameter.
     pub md: f32,
     /// The radius of the ring a pin's fixed rotation is set on.
-    pub(in crate) ring: f32,
+    pub ring: f32,
 }
 
 /// Pointer tolerances, in logical pixels.

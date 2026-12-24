@@ -56,7 +56,7 @@ const GHOST: PartKey = PartKey::new("ghost");
 #[non_exhaustive]
 pub struct TornOff<K> {
     /// The dragged tabs in display order.
-    pub(in crate) keys: Vec<K>,
+    pub keys: Vec<K>,
     /// The tab the pointer grabbed.
     pub grabbed: K,
     /// The pointer when the drag was released, in screen points.
@@ -487,18 +487,18 @@ struct Fading {
 }
 
 /// The role of the tab of a key: `TabStrip::roles`.
-pub(in crate) struct TabRoles<'a, K>(Box<dyn Fn(&K) -> TabRole + 'a>);
+pub struct TabRoles<'a, K>(Box<dyn Fn(&K) -> TabRole + 'a>);
 
 impl<'a, K> TabRoles<'a, K> {
     /// The roles `roles` gives.
-    pub(in crate) fn new(roles: impl Fn(&K) -> TabRole + 'a) -> Self {
+    pub fn new(roles: impl Fn(&K) -> TabRole + 'a) -> Self {
         TabRoles(Box::new(roles))
     }
 }
 
 impl<K> TabRoles<'_, K> {
     #[doc(hidden)]
-    pub(in crate) fn role(&self, key: &K) -> TabRole {
+    pub fn role(&self, key: &K) -> TabRole {
         (self.0)(key)
     }
 }

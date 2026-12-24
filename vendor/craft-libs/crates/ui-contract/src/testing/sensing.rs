@@ -7,8 +7,6 @@ use crate::runtime::egui::areas::{self, Forward};
 use crate::runtime::egui::{fixture, response};
 use crate::runtime::env::ArenaId;
 use crate::runtime::memory::sub;
-use crate::runtime::pointer;
-use craft_behavior::focus::{PressFocus, classify_press};
 use craft_behavior::{CanvasTransform, Cursor, CursorIcon, CursorPriority, HitLevel, HitPriority, PartKey, PressPhase, PressState, Sense};
 use egui::emath::TSTransform;
 use egui::{Context, Id, Pos2, Rect, Ui, Vec2};
@@ -41,24 +39,6 @@ impl ProbePart {
     /// Send a passed drag to the arena root.
     pub fn drag_to_root(mut self) -> Self {
         self.drag_to_root = true;
-        self
-    }
-
-    /// The part sits above the body members.
-    pub(in crate) fn over(mut self) -> Self {
-        self.over = true;
-        self
-    }
-
-    /// The cursor the part asks for while hovered.
-    pub fn cursor(mut self, icon: CursorIcon) -> Self {
-        self.cursor = Some(icon);
-        self
-    }
-
-    /// One of a repeated part.
-    pub fn at(mut self, index: u64) -> Self {
-        self.index = Some(index);
         self
     }
 
@@ -164,18 +144,6 @@ impl ProbeRoot {
         self
     }
 
-    /// A cursor the root requests while the pointer is over it, as a tool does.
-    pub(in crate) fn requests(mut self, cursor: impl Into<Cursor>, priority: CursorPriority) -> Self {
-        self.cursor = Some((cursor.into(), priority));
-        self
-    }
-
-    /// Turns the root disabled.
-    pub(in crate) fn disabled(mut self) -> Self {
-        self.enabled = false;
-        self
-    }
-
     /// The id of the root named `name`.
     pub fn id(name: &'static str) -> Id {
         id_of(name)
@@ -194,15 +162,15 @@ fn id_of(name: &'static str) -> Id {
 /// What one part read this pass.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct PartReport {
+pub struct PartReport {
     /// The part.
-    pub(in crate) key: PartKey,
+    pub key: PartKey,
     /// Its repeat.
-    pub(in crate) index: Option<u64>,
+    pub index: Option<u64>,
     /// Its press state.
-    pub(in crate) press: PressState,
+    pub press: PressState,
     /// The pointer is over it.
-    pub(in crate) hovered: bool,
+    pub hovered: bool,
 }
 
 /// What a member, or a root's own shape and parts, read this pass.
@@ -210,11 +178,11 @@ pub(in crate) struct PartReport {
 #[non_exhaustive]
 pub struct SenseReport {
     /// The component's id.
-    pub(in crate) id: Id,
+    pub id: Id,
     /// The press state of its own shape.
     pub press: PressState,
     /// Its parts.
-    pub(in crate) parts: Vec<PartReport>,
+    pub parts: Vec<PartReport>,
     /// A click activated the component's own shape or one of its parts.
     pub activated: bool,
     /// The `Response` reports a click.
@@ -246,9 +214,9 @@ pub struct RootReport {
     /// The member a click activated.
     pub activated_member: Option<Id>,
     /// The members, in show order.
-    pub(in crate) members: Vec<SenseReport>,
+    pub members: Vec<SenseReport>,
     /// The body layer's transform, for a transformed root.
-    pub(in crate) body: Option<TSTransform>,
+    pub body: Option<TSTransform>,
 }
 
 impl RootReport {
@@ -393,17 +361,4 @@ fn show_root(ui: &mut Ui, ctx: &Context, root: &ProbeRoot) -> RootReport {
 /// The widget id egui's hit test chose as the click target at the latest pointer position.
 pub fn egui_click_target(ctx: &Context) -> Option<Id> {
     fixture::click_target(ctx)
-}
-
-/// How the focus service classifies a press at `at`, from last pass's shape record and egui's hit test at the
-/// latest pointer position, so the pointer must have moved to `at` in a frame before; `None` when no shape under it
-/// takes it.
-pub(in crate) fn press_focus(ctx: &Context, at: Pos2) -> Option<PressFocus> {
-    let (click, drag) = crate::runtime::egui::input::hit_targets(ctx);
-    pointer::press_winner(ctx, at, pointer::PressTargets { click, drag }).map(|(winner, _)| classify_press(Some(winner.sense)))
-}
-
-/// Shows an egui area of `size` over everything else, as a popup does.
-pub(in crate) fn cover(ctx: &Context, size: Vec2) {
-    areas::show_cover(ctx, "probe_cover", |ui| fixture::allocate_blocker(ui, size));
 }

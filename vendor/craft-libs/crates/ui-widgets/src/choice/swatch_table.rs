@@ -18,7 +18,7 @@ pub(crate) mod stories;
 
 /// The entries of a colour table as an item source: keyed by index, named for type-ahead.
 #[derive(Clone, Copy, Debug)]
-pub(in crate) struct SwatchRows<'a> {
+pub struct SwatchRows<'a> {
     swatches: &'a [(Label, Srgba)],
     /// The name of the one cell after the entries, keyed `swatches.len()`.
     trailing: Option<&'a Label>,
@@ -26,13 +26,13 @@ pub(in crate) struct SwatchRows<'a> {
 
 impl<'a> SwatchRows<'a> {
     /// The entries of `swatches`.
-    pub(in crate) const fn new(swatches: &'a [(Label, Srgba)]) -> Self {
+    pub const fn new(swatches: &'a [(Label, Srgba)]) -> Self {
         SwatchRows { swatches, trailing: None }
     }
 
     /// The entries with one more cell named `label` after them, keyed `swatches.len()`.
     #[must_use]
-    pub(in crate) const fn trailing(mut self, label: &'a Label) -> Self {
+    pub const fn trailing(mut self, label: &'a Label) -> Self {
         self.trailing = Some(label);
         self
     }
@@ -67,11 +67,11 @@ impl ItemSource<usize> for SwatchRows<'_> {}
 #[must_use = "the host applies the selection and the open request"]
 pub struct SwatchTableOutput {
     /// The cells.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The entry a click, Space or a screen reader's click selected this pass: the lead of the selection it made.
     pub selected: Option<usize>,
     /// The selected entries after the pass, in selection order.
-    pub(in crate) chosen: Vec<usize>,
+    pub chosen: Vec<usize>,
     /// The entry a double click or Enter asked to edit this pass.
     pub open: Option<usize>,
     /// What this pass did to the preview of the cell under the pointer: `Shows` in the pass the pointer moves onto a

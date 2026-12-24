@@ -1,6 +1,5 @@
 //! `AltTextField`: an object's description for people who cannot see it, with a Mark as decorative check.
 
-
 use super::{FieldStyle, text_part};
 use crate::choice::Checkbox;
 use crate::contract::{
@@ -38,9 +37,9 @@ craft_ui::words! {
 #[non_exhaustive]
 pub struct AltText {
     /// The description; empty when none is set.
-    pub(in crate) text: Mixed<String>,
+    pub text: Mixed<String>,
     /// `true` when the object is decorative and needs no description.
-    pub(in crate) decorative: Mixed<bool>,
+    pub decorative: Mixed<bool>,
 }
 
 impl Default for AltText {
@@ -51,20 +50,13 @@ impl Default for AltText {
 
 impl AltText {
     /// A description of `text`, not decorative.
-    pub(in crate) fn new(text: impl Into<String>) -> Self {
+    pub fn new(text: impl Into<String>) -> Self {
         AltText { text: Mixed::Same(text.into()), decorative: Mixed::Same(false) }
     }
 
     /// The given parts, each shared or mixed.
     pub fn parts(text: Mixed<String>, decorative: Mixed<bool>) -> Self {
         AltText { text, decorative }
-    }
-
-    /// Whether the object is decorative.
-    #[must_use]
-    pub(in crate) fn decorative(mut self, decorative: bool) -> Self {
-        self.decorative = Mixed::Same(decorative);
-        self
     }
 
     /// Whether every object is decorative.

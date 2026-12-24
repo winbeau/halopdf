@@ -32,7 +32,6 @@ use std::ops::RangeInclusive;
 /// How far a thumb's width runs past the standard handle side, in small handle sides (the old levels thumb: 8 + 6 / 2).
 const THUMB_WIDTH_IN_SMALL_HANDLES: f32 = 0.5;
 
-
 /// The row-wide part: a press off the thumbs lands here.
 pub(crate) const ROW: PartKey = PartKey::new("row");
 
@@ -85,13 +84,6 @@ pub enum Order {
     },
 }
 
-impl Order {
-    /// Between thumbs `below` and `above`, `gap` apart.
-    pub(in crate) const fn between(below: Option<usize>, above: Option<usize>, gap: f64) -> Self {
-        Order::Between { below, above, gap }
-    }
-}
-
 /// What a thumb does when a move takes it into a thumb it is ordered with ([`Order::Between`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -119,7 +111,7 @@ pub enum OffThumbs {
 /// The ink of a [`ThumbSpan`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum SpanInk {
+pub enum SpanInk {
     /// The theme's faint text colour.
     Faint,
     /// The theme's muted text colour.
@@ -130,38 +122,24 @@ pub(in crate) enum SpanInk {
 /// full-strength part. In a wrapping row it runs forward from `from` round to `to`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct ThumbSpan {
+pub struct ThumbSpan {
     /// The thumb the span starts at.
-    pub(in crate) from: usize,
+    pub from: usize,
     /// The thumb the span ends at.
-    pub(in crate) to: usize,
+    pub to: usize,
     /// Its ink.
-    pub(in crate) ink: SpanInk,
-}
-
-impl ThumbSpan {
-    /// A span from thumb `from` to thumb `to` in `ink`.
-    pub(in crate) const fn new(from: usize, to: usize, ink: SpanInk) -> Self {
-        ThumbSpan { from, to, ink }
-    }
+    pub ink: SpanInk,
 }
 
 /// Where a thumb sits that a function of the row's values places (a levels gamma thumb, between the black and the
 /// white one). Both functions get the row's values as drawn.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub(in crate) struct Follow {
+pub struct Follow {
     /// The row value the thumb sits at, for its own value.
-    pub(in crate) at: fn(&[f64], f64) -> f64,
+    pub at: fn(&[f64], f64) -> f64,
     /// The thumb's own value that puts it at row value `x`, unsnapped.
-    pub(in crate) value_at: fn(&[f64], f64) -> f64,
-}
-
-impl Follow {
-    /// A thumb placed by `at` and set from a row position by `value_at`.
-    pub(in crate) const fn new(at: fn(&[f64], f64) -> f64, value_at: fn(&[f64], f64) -> f64) -> Self {
-        Follow { at, value_at }
-    }
+    pub value_at: fn(&[f64], f64) -> f64,
 }
 
 /// One thumb of a [`ThumbRow`].
@@ -182,7 +160,7 @@ pub struct Thumb {
 
 impl Thumb {
     /// The part key of a row's thumbs: thumb `i` is `Thumb::PART.at(i)`.
-    pub(in crate) const PART: PartKey = PartKey::new("thumb");
+    pub const PART: PartKey = PartKey::new("thumb");
 
     /// A thumb named `label`, free among the others, with the row's range and step. The label is the accessible
     /// name, a whole phrase the app translates; the row's own label comes before it.
@@ -201,43 +179,6 @@ impl Thumb {
         }
     }
 
-    /// The triangle's fill, a colour from data; the theme's knob colour by default.
-    #[must_use]
-    pub fn face(mut self, face: DataColor) -> Self {
-        self.face = Some(face);
-        self
-    }
-
-    /// How the value is kept among the others.
-    #[must_use]
-    pub(in crate) fn order(mut self, order: Order) -> Self {
-        self.order = order;
-        self
-    }
-
-    /// A value with its own `range` and `step`, which `follow` places on the row.
-    #[must_use]
-    pub(in crate) fn follows(mut self, range: &RangeInclusive<f64>, step: f64, follow: Follow) -> Self {
-        self.scale = Some(Scale::new(range, Some(step), SliderScale::Linear));
-        self.follow = Some(follow);
-        self
-    }
-
-    /// Where a mixed value, or one that is not a finite number, is drawn; the start of its range by default.
-    #[must_use]
-    pub(in crate) fn unset_at(mut self, value: f64) -> Self {
-        self.unset = Some(value);
-        self
-    }
-
-    /// The value a reset of this thumb restores: Reset while it is focused and a double click on it set this thumb
-    /// alone; a thumb without one resets the whole binding.
-    #[must_use]
-    pub fn reset(mut self, value: f64) -> Self {
-        self.reset = Some(value);
-        self
-    }
-
     /// The thumb is split into two halves and the next thumb of the row is its high half: this one is the low half,
     /// drawn as the left half of a triangle; the next one only brings its own face, range and order. The pair's
     /// values `[low, high]` sit in consecutive entries with `low <= high`.
@@ -252,22 +193,6 @@ impl Thumb {
         self.split = true;
         self
     }
-
-    /// Alt held on a drag of this thumb is reported in [`ThumbRowOutput::held`] and is not the fine scale: the thumb
-    /// moves at full rate (a levels black or white point, where Alt shows the clipped pixels).
-    #[must_use]
-    pub(in crate) fn alt_reports(mut self) -> Self {
-        self.alt_reports = true;
-        self
-    }
-
-    /// The value falls as the thumb moves toward the end (a levels gamma): arrows, Page keys, Home, End and the
-    /// wheel still move the thumb the way they point.
-    #[must_use]
-    pub(in crate) fn falling(mut self) -> Self {
-        self.falling = true;
-        self
-    }
 }
 
 /// The order of a wrapping row's thumbs round the period.
@@ -275,17 +200,9 @@ impl Thumb {
 #[non_exhaustive]
 pub struct Anchor {
     /// The thumb the others are measured from; it is free to turn.
-    pub(in crate) first: usize,
+    pub first: usize,
     /// The most the last thumb may be past the first, in the row's values.
-    pub(in crate) max_span: f64,
-}
-
-impl Anchor {
-    /// Thumbs keep their index order going round from thumb `first`, the last at most `max_span` past it. The span
-    /// is positive and less than the range.
-    pub(in crate) const fn new(first: usize, max_span: f64) -> Self {
-        Anchor { first, max_span }
-    }
+    pub max_span: f64,
 }
 
 /// What a key, the wheel, a screen-reader request or a tap did to a thumb.
@@ -306,9 +223,9 @@ pub enum ThumbOp {
 #[non_exhaustive]
 pub struct RowOp {
     /// The thumb's index in the row.
-    pub(in crate) thumb: usize,
+    pub thumb: usize,
     /// What happens to it.
-    pub(in crate) op: ThumbOp,
+    pub op: ThumbOp,
 }
 
 impl RowOp {
@@ -322,7 +239,7 @@ impl RowOp {
 /// and pointer change through these rules.
 #[derive(Clone, Copy, Debug)]
 #[non_exhaustive]
-pub(in crate) struct RowRules<'r, const N: usize> {
+pub struct RowRules<'r, const N: usize> {
     thumbs: &'r [Thumb; N],
     scale: Scale,
     /// The period values wrap at.
@@ -795,11 +712,11 @@ struct Held {
 /// The thumb a running drag moves and the modifiers held on it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct ThumbHold {
+pub struct ThumbHold {
     /// The thumb's index in the row.
-    pub(in crate) thumb: usize,
+    pub thumb: usize,
     /// The modifiers held in this pass.
-    pub(in crate) mods: Mods,
+    pub mods: Mods,
 }
 
 /// What a [`ThumbRow`] reports: the edit, and the thumb being dragged.
@@ -807,10 +724,10 @@ pub(in crate) struct ThumbHold {
 #[non_exhaustive]
 pub struct ThumbRowOutput<const N: usize> {
     /// The row's edit.
-    pub(in crate) edit: EditResponse<[Mixed<f64>; N]>,
+    pub edit: EditResponse<[Mixed<f64>; N]>,
     /// The drag in progress: its thumb and the modifiers held, so an editor can show what Alt means on a thumb that
     /// asked for [`Thumb::alt_reports`]. `None` when no drag runs.
-    pub(in crate) held: Option<ThumbHold>,
+    pub held: Option<ThumbHold>,
     /// The horizontal span the thumbs' centres travel along: the row's rect inset by half a thumb on each side. A
     /// thumb sits at one end of it at the range minimum and at the other at the maximum (the right end under a
     /// right-to-left flow). An editor places a plot or bar over it so the thumbs line up with what they edit.
@@ -921,7 +838,7 @@ impl<'a, const N: usize> ThumbRow<'a, N> {
     }
 
     /// What the values of this row may be.
-    pub(in crate) fn rules(&self) -> RowRules<'_, N> {
+    pub fn rules(&self) -> RowRules<'_, N> {
         let scale = Scale::new(&self.range, self.step, SliderScale::Linear);
         let wrap = (self.wrap || self.anchor.is_some()).then_some(scale.span()).filter(|period| *period > 0.0);
         let anchored = self.anchor.filter(|a| wrap.is_some() && a.first < N);

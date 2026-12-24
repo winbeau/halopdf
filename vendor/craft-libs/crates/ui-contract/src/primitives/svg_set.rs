@@ -26,15 +26,15 @@ pub struct AppIcons {
     /// The set's name, for the log line that refuses a clashing registration.
     pub name: &'static str,
     /// The documents' own stroke width, `None` when they are drawn as drawn.
-    pub(in crate) stroke_width: Option<f32>,
+    pub stroke_width: Option<f32>,
     /// Each icon's name and SVG document.
     pub icons: &'static [(&'static str, &'static [u8])],
     /// Each two-tone icon's name, the tone of its fill and the fill layer's document, drawn under the icon.
-    pub(in crate) fills: &'static [(&'static str, IconTone, &'static [u8])],
+    pub fills: &'static [(&'static str, IconTone, &'static [u8])],
     /// Each icon's name and the document drawn in its place under a dark theme.
-    pub(in crate) dark: &'static [(&'static str, &'static [u8])],
+    pub dark: &'static [(&'static str, &'static [u8])],
     /// Whether the documents are drawn in their own colours rather than tinted in the icon's ink.
-    pub(in crate) colour: bool,
+    pub colour: bool,
 }
 
 impl AppIcons {

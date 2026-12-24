@@ -135,17 +135,6 @@ impl From<StrokeWidth> for DataStrokeWidth {
     }
 }
 
-impl DataStrokeWidth {
-    /// The width with a document width multiplied by `scale` (a view's zoom); a theme width stays as the theme names
-    /// it.
-    pub(in crate) fn scaled(self, scale: f32) -> Self {
-        match self {
-            DataStrokeWidth::Data(DataWidth(points)) => DataStrokeWidth::Data(DataWidth(points * scale)),
-            named @ DataStrokeWidth::Named(_) => named,
-        }
-    }
-}
-
 impl From<DataWidth> for DataStrokeWidth {
     fn from(width: DataWidth) -> Self {
         DataStrokeWidth::Data(width)
@@ -179,11 +168,11 @@ impl From<DataColor> for StrokeColor {
 #[non_exhaustive]
 pub struct Dashes {
     /// The length of one dash.
-    pub(in crate) dash: f32,
+    pub dash: f32,
     /// The length of the gap after a dash.
-    pub(in crate) gap: f32,
+    pub gap: f32,
     /// How far along the pattern the path starts (animates marching ants).
-    pub(in crate) phase: f32,
+    pub phase: f32,
 }
 
 impl Dashes {
@@ -195,12 +184,6 @@ impl Dashes {
     /// Dashes of `length` with gaps of the same length, starting at the pattern's beginning.
     pub fn even(length: f32) -> Self {
         Dashes { dash: length, gap: length, phase: 0.0 }
-    }
-
-    /// The pattern advanced by `phase` points.
-    pub fn phase(mut self, phase: f32) -> Self {
-        self.phase = phase;
-        self
     }
 }
 
@@ -359,7 +342,7 @@ impl<'a> Draw<'a> {
 
     /// The baseline of a control's line of `role` whose centre line lies at `centre`: every text in the line sits on
     /// it, whatever its face or size (`text::line_baseline`).
-    pub(in crate) fn line_baseline(&self, centre: f32, role: TypeRole) -> f32 {
+    pub fn line_baseline(&self, centre: f32, role: TypeRole) -> f32 {
         super::text::line_baseline(self.painter.ctx(), &self.text_env(), role, centre)
     }
 
@@ -504,13 +487,8 @@ impl<'a> Draw<'a> {
         self.galley(square.center() - layout.size() / 2.0, &layout);
     }
 
-    /// Paints the auto-scroll mark of `look` at `anchor`.
-    pub(in crate) fn auto_scroll_mark(&self, look: &crate::style::AutoScrollMarkLook, anchor: Pos2) {
-        self.painter.extend(super::AutoScrollMark::shapes(look, anchor));
-    }
-
     /// Paints the reset mark of `look` centred on `center`: the dot while the value `differs`, else the ring.
-    pub(in crate) fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
+    pub fn reset_mark(&self, look: &crate::style::ResetMarkLook, center: Pos2, differs: bool) {
         self.painter.extend(super::ResetMark::shapes(look, center, differs));
     }
 
@@ -561,14 +539,9 @@ impl<'a> Draw<'a> {
         self.painter.extend(super::rule::Rule::shapes(look, from, to, self.painter.pixels_per_point()));
     }
 
-    /// Paints the line `look` from `from` to `to` as dots `gap` points apart (`Rule::dotted`): a dotted line.
-    pub(in crate) fn dotted_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32) {
-        self.painter.extend(super::rule::Rule::dotted(look, from, to, gap, self.painter.pixels_per_point()));
-    }
-
     /// Paints the line `look` from `from` to `to` as ticks `across` points long, `gap` points apart (`Rule::ticks`):
     /// a grip's row of marks.
-    pub(in crate) fn ticked_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32) {
+    pub fn ticked_rule_with(&self, look: &crate::style::RuleLook, from: Pos2, to: Pos2, gap: f32, across: f32) {
         self.painter.extend(super::rule::Rule::ticks(look, from, to, gap, across, self.painter.pixels_per_point()));
     }
 
@@ -677,7 +650,7 @@ impl<'a> Draw<'a> {
     /// Paints `checker` over `rect` with corners `radius`, a light cell at the rect's top left. It shows through data,
     /// so it paints as the data over it: at `Opacity::DISABLED` for a disabled component, and for an inactive part as
     /// the theme's disabled fill, as `data_fill` does.
-    pub(in crate) fn checker(&self, checker: &super::Checker, rect: Rect, radius: CornerRadius) {
+    pub fn checker(&self, checker: &super::Checker, rect: Rect, radius: CornerRadius) {
         data_checker(self.painter, self.env.tokens, self.data, checker, rect, radius);
     }
 

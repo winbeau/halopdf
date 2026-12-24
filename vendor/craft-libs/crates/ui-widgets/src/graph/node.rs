@@ -33,9 +33,9 @@ pub struct NodeStyle {
 #[non_exhaustive]
 pub struct NodeOutput<E = ()> {
     /// The node's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The event of this pass.
-    pub(in crate) event: Option<NodeEvent<E>>,
+    pub event: Option<NodeEvent<E>>,
 }
 
 impl<E> Outcome for NodeOutput<E> {

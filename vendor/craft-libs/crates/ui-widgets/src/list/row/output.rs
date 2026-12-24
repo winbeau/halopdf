@@ -75,14 +75,14 @@ pub struct RowOutput {
     /// The row's response.
     pub response: Response,
     /// What the row's parts reported this pass.
-    pub(in crate) event: Option<RowEvent>,
+    pub event: Option<RowEvent>,
     /// The disclosure of a group row was clicked: the state it asks for. The collection reports it as
     /// `CollectionEvent::Open`, as it does the keys.
-    pub(in crate) open: Option<OpenChange<()>>,
+    pub open: Option<OpenChange<()>>,
     /// The row's menu button was clicked: where the menu hangs, in the row's layer.
-    pub(in crate) menu: Option<Rect>,
+    pub menu: Option<Rect>,
     /// Where the label and detail are drawn, the full height of the row.
-    pub(in crate) label: Rect,
+    pub label: Rect,
 }
 
 impl Outcome for RowOutput {

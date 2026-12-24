@@ -5,9 +5,8 @@
 //! ended are the app's; this draws the line. The Ruler tool's line and protractor arm share its look.
 
 use crate::canvas::canvas_space;
-use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
+use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role};
 use crate::primitives::{PaintShape, StrokeWidth};
-use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
 use craft_behavior::kurbo::Point;
 use craft_behavior::{Input, Metrics};
@@ -43,13 +42,6 @@ pub struct StraightLinePreview {
     /// A filled disc in the line colour at `from`, twice the thick stroke wide: the brush end of the smoothing string.
     #[prop(flag)]
     dot: bool,
-}
-
-impl StraightLinePreview {
-    /// A line named `label` from `from` to `to` (document units).
-    pub(in crate) fn new(label: impl Into<Label>, from: Point, to: Point) -> Self {
-        StraightLinePreview { common: Common::new(), from, to, dot: false }.label(label)
-    }
 }
 
 impl Component for StraightLinePreview {

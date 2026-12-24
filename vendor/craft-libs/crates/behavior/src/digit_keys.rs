@@ -7,9 +7,9 @@
 #[non_exhaustive]
 pub struct DigitEntry {
     /// 0..=100.
-    pub(in crate) percent: f64,
+    pub percent: f64,
     /// The tool's second value (Flow, Fill) rather than its opacity.
-    pub(in crate) second: bool,
+    pub second: bool,
 }
 
 /// The number keys' state between presses: the first digit of a pair. The app keeps one.
@@ -20,7 +20,7 @@ pub struct DigitKeys {
 
 impl DigitKeys {
     /// Seconds within which a second digit makes an exact value.
-    pub(in crate) const TWO_DIGITS: f64 = 0.8;
+    pub const TWO_DIGITS: f64 = 0.8;
 
     /// One press of `digit` (0..=9) for the second value or not, at `now` seconds: 10 × the digit (0: 100) on its own,
     /// or the two-digit value when it follows a first digit for the same value in time. `None` for a digit over 9.

@@ -24,11 +24,6 @@ use crate::layout::Target;
 use crate::model::{MenuBar, MenuRole};
 use crate::palette::entries_of;
 
-/// Whether a menu of the bar is open; the app's single-key shortcuts wait while it is true.
-pub use craft_ui::menu::bar::is_focused; /*G19*/
-/// Whether a menu of the bar is open; the app's single-key shortcuts wait while it is true.
-pub use craft_ui::menu::bar::is_open; /*G19*/
-
 craft_ui::words! {
     /// The words of the in-window bar that the menu family does not hold.
     struct BarWords {

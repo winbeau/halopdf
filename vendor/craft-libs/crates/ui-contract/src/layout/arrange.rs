@@ -58,7 +58,7 @@ impl<'c> Placed<'c> {
 /// Places `children` by `layout` in the rest of `ui` and shows each once. The placement is logical; its output
 /// is mirrored through the env's direction when the layout mirrors, so no arrangement reads the direction.
 /// Returns the rect the placement took.
-#[allow(dead_code, unused_imports)]/*K*/ pub fn arrange(ui: &mut Ui, layout: &dyn Arrangement, children: &mut [Placed<'_>]) -> Rect {
+pub fn arrange(ui: &mut Ui, layout: &dyn Arrangement, children: &mut [Placed<'_>]) -> Rect {
     let rtl = Env::of(ui).direction.is_rtl();
     let room = ui.available_rect_before_wrap();
     let base = ui.scope_id();

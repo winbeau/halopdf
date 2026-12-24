@@ -20,7 +20,7 @@ pub enum Flavor {
 
 impl Flavor {
     /// Mac when any text names cmd, command, opt or option, or uses ⌘ or ⌥; Windows otherwise.
-    pub(in crate) fn detect<I, S>(texts: I) -> Flavor
+    pub fn detect<I, S>(texts: I) -> Flavor
     where
         I: IntoIterator<Item = S>,
         S: AsRef<str>,
@@ -121,7 +121,7 @@ const FOREIGN_KEYS: &[(&str, Key)] = &[
 /// Reads one shortcut as another application writes it: `Shift+Ctrl+S`, `Ctrl+Num 5`,
 /// `Page Down`, `⇧⌘S`, `Opt-Left`. `flavor` decides what `Ctrl` means. The notes say what was
 /// approximated.
-pub(in crate) fn read_foreign(text: &str, flavor: Flavor) -> Result<(Trigger, Vec<ReadNote>), ForeignError> {
+pub fn read_foreign(text: &str, flavor: Flavor) -> Result<(Trigger, Vec<ReadNote>), ForeignError> {
     if text.len() > MAX_CHORD_TEXT {
         return Err(ForeignError::TooLong);
     }

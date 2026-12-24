@@ -56,7 +56,7 @@ pub fn move_all_to(places: &[usize], insert: usize) -> usize {
 #[non_exhaustive]
 pub struct ItemMove {
     /// Toward the front (`]`).
-    pub(in crate) front: bool,
+    pub front: bool,
     /// All the way, not one place.
     pub all_the_way: bool,
 }
@@ -84,17 +84,17 @@ const GROUP_EDGE: f32 = 0.25;
 /// top level).
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct TreeGap {
+pub struct TreeGap {
     /// The insert position among the rows, as for `Gap::insert`.
-    pub(in crate) insert: usize,
+    pub insert: usize,
     /// The group row the items land in.
-    pub(in crate) parent: Option<usize>,
+    pub parent: Option<usize>,
     /// The line at the gap, at the depth the items land at, or `Into` the group row.
-    pub(in crate) mark: DropMark,
+    pub mark: DropMark,
 }
 
 /// The row that holds row `at`: the nearest row above it that is shallower. `None` for a root.
-pub(in crate) fn parent_of(outline: &dyn NavOutline, at: usize) -> Option<usize> {
+pub fn parent_of(outline: &dyn NavOutline, at: usize) -> Option<usize> {
     let depth = outline.depth(at);
     if depth == 0 { None } else { (0..at).rev().find(|&row| outline.depth(row) < depth) }
 }
@@ -109,7 +109,7 @@ fn holder_below(outline: &dyn NavOutline, above: usize, depth: usize) -> Option<
 /// has children takes the drop into itself over its middle; over its top or bottom, and over any other row's top or
 /// bottom half, the drop lands before or after the row at the row's depth. Below the last row of a group the pointer's
 /// indent picks the depth, between the row's own and the next row's.
-pub(in crate) fn tree_gap_at(outline: &dyn NavOutline, over: usize, row: Rect, rtl: bool, step: f32, at: Pos2) -> TreeGap {
+pub fn tree_gap_at(outline: &dyn NavOutline, over: usize, row: Rect, rtl: bool, step: f32, at: Pos2) -> TreeGap {
     let holds = outline.has_children(over);
     let depth = outline.depth(over);
     let edge = if holds { GROUP_EDGE } else { 0.5 };
@@ -143,7 +143,7 @@ pub struct KeyGap {
     /// The insert position among the rows, as for `Gap::insert`.
     pub insert: usize,
     /// The group row the items land in.
-    pub(in crate) parent: Option<usize>,
+    pub parent: Option<usize>,
 }
 
 /// Where a stacking key moves the items at `places` (display positions in order, none inside another) of an order of

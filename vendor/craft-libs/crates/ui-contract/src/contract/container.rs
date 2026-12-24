@@ -12,13 +12,10 @@ use crate::runtime::windows::WindowSpec;
 use crate::style::{GlyphRole, SurfaceKind};
 use craft_behavior::{CanvasTransform, Roving};
 use craft_theme::ControlSize;
-use craft_theme::variant::Tone;
 use egui::Rect;
 
-pub use crate::runtime::env::InBar; /*G43*/
-pub use crate::runtime::env::PaneEdge; /*G43*/
-pub use crate::runtime::env::ThemeScope; /*G43*/
-pub(in crate) use crate::style::BandFill;
+pub use crate::runtime::env::{InBar, PaneEdge, ThemeScope};
+pub use crate::style::BandFill;
 
 /// Where a container lives.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -86,9 +83,9 @@ pub struct ShellPane {
     /// The edge the pane sits on.
     pub edge: PaneEdge,
     /// The pane's size along its edge, if fixed: the height of a top or bottom pane, the width of a start or end pane.
-    pub(in crate) extent: Option<f32>,
+    pub extent: Option<f32>,
     /// The rect the caller laid the pane out in.
-    pub(in crate) at: Option<Rect>,
+    pub at: Option<Rect>,
     /// The pane at `at` is as large as its content along its edge.
     pub(crate) content_extent: bool,
 }
@@ -186,12 +183,12 @@ pub enum Sizing {
 
 impl Sizing {
     /// Whether the width follows the content: `Content` and `FillHeight`.
-    pub(in crate) const fn content_width(self) -> bool {
+    pub const fn content_width(self) -> bool {
         matches!(self, Sizing::Content | Sizing::FillHeight)
     }
 
     /// Whether the height is the available height: `Fill` and `FillHeight`.
-    pub(in crate) const fn fills_height(self) -> bool {
+    pub const fn fills_height(self) -> bool {
         matches!(self, Sizing::Fill | Sizing::FillHeight)
     }
 }
@@ -282,9 +279,9 @@ pub enum DragBand {
 #[non_exhaustive]
 pub struct HeaderParts {
     /// The width at the start edge.
-    pub(in crate) start: f32,
+    pub start: f32,
     /// The width at the end edge.
-    pub(in crate) end: f32,
+    pub end: f32,
 }
 
 impl HeaderParts {
@@ -336,19 +333,19 @@ pub struct HeaderRegion {
     pub band: DragBand,
     /// Whether a rule separates the header from the body, in a band of its own between them. An inline header has no
     /// rule.
-    pub(in crate) rule: bool,
+    pub rule: bool,
     /// Whether a rule runs across the container's width above the header, in a band of its own at the top edge.
-    pub(in crate) rule_above: bool,
+    pub rule_above: bool,
     /// Whether the header shares a line with the body: the header at its measured width, the body in the rest.
-    pub(in crate) inline: bool,
+    pub inline: bool,
     /// Whether the header has a trailing child region at its end edge, filled by `Container::controls`; the header
     /// itself fills the room it leaves.
-    pub(in crate) trailing: bool,
+    pub trailing: bool,
     /// What a band behind the header paints. The band spans the container's width and starts at its top edge
     /// whatever the body's padding, and has no rule.
-    pub(in crate) fill: Option<BandFill>,
+    pub fill: Option<BandFill>,
     /// The padding on the header's two sides: the header's own tier, independent of the body's.
-    pub(in crate) inset: Pad,
+    pub inset: Pad,
     /// The space between a stacked header and the body, none by default.
     pub gap: Option<Gap>,
 }
@@ -362,13 +359,6 @@ impl HeaderRegion {
     /// The surface of a band behind the header.
     pub const fn fill(mut self, kind: SurfaceKind) -> Self {
         self.fill = Some(BandFill::Surface(kind));
-        self
-    }
-
-    /// A band behind the header in `tone`'s tinted fill (a slicer's caption band); the header's title row takes the
-    /// tone's ink for that fill (`TitleRow::tone`).
-    pub(in crate) const fn tint(mut self, tone: Tone) -> Self {
-        self.fill = Some(BandFill::Tone(tone));
         self
     }
 
@@ -421,17 +411,17 @@ impl HeaderRegion {
 pub struct FooterRegion {
     /// Whether a rule separates the footer from the content beside it (the body, or the end region's content), in a
     /// band of its own.
-    pub(in crate) rule: bool,
+    pub rule: bool,
     /// Where the footer sits.
-    pub(in crate) place: FooterPlace,
+    pub place: FooterPlace,
     /// The space above the footer's content, inside the region; none by default.
     pub gap: Option<Gap>,
     /// The padding between the container's edges and the footer's content, at its two sides and under it: the
     /// footer's own tier, for a container whose body has no padding.
-    pub(in crate) inset: Pad,
+    pub inset: Pad,
     /// The footer shows the validity message of the control the container labels as its status line
     /// (`BodyCx::field_message`); a control under a container without one shows its message itself.
-    pub(in crate) status: bool,
+    pub status: bool,
 }
 
 impl FooterRegion {
@@ -493,7 +483,7 @@ pub enum FooterPlace {
 
 impl FooterPlace {
     /// Whether the footer sits in the end region.
-    pub(in crate) const fn in_end(self) -> bool {
+    pub const fn in_end(self) -> bool {
         matches!(self, FooterPlace::EndBottom | FooterPlace::EndTop)
     }
 }
@@ -505,12 +495,12 @@ impl FooterPlace {
 pub struct EndRegion {
     /// Whether the region takes the full height under the header, down to the container's bottom, beside the body and
     /// the footer, instead of the line's height. Its content then starts at the top, else it is centred on the line.
-    pub(in crate) full_height: bool,
+    pub full_height: bool,
     /// The gap between the body and the region.
-    pub(in crate) gap: Gap,
+    pub gap: Gap,
     /// Whether a rule separates the end region from the body, in a band of its own along the region's edge that
     /// faces it.
-    pub(in crate) rule: bool,
+    pub rule: bool,
 }
 
 impl EndRegion {
@@ -541,7 +531,7 @@ impl EndRegion {
 /// Which end of the content a scroll region stays at when the content grows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ScrollAnchor {
+pub enum ScrollAnchor {
     /// The start.
     #[default]
     Start,
@@ -578,7 +568,7 @@ impl Notch {
 /// The axes a body scrolls on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ScrollAxes {
+pub enum ScrollAxes {
     /// Along y.
     Vertical,
     /// Along x.
@@ -590,7 +580,7 @@ pub(in crate) enum ScrollAxes {
 /// How a scrolling body shows that its content overflows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ScrollIndicator {
+pub enum ScrollIndicator {
     /// A scroll bar over the view's end edge, and fades at the edges past which content is hidden.
     Bar,
     /// A strip with an arrow above the view and one below it while the content overflows along y, as a menu shows:
@@ -611,13 +601,13 @@ pub(in crate) enum ScrollIndicator {
 #[non_exhaustive]
 pub struct Scroll {
     /// The axes that scroll.
-    pub(in crate) axes: ScrollAxes,
+    pub axes: ScrollAxes,
     /// The end the region stays at when the content grows.
-    pub(in crate) anchor: ScrollAnchor,
+    pub anchor: ScrollAnchor,
     /// The distance of one wheel notch.
-    pub(in crate) notch: Notch,
+    pub notch: Notch,
     /// How the overflow shows.
-    pub(in crate) indicator: ScrollIndicator,
+    pub indicator: ScrollIndicator,
 }
 
 impl Scroll {
@@ -632,7 +622,7 @@ impl Scroll {
     }
 
     /// Whether the overflow along y shows as scroll strips.
-    pub(in crate) const fn has_strips(&self) -> bool {
+    pub const fn has_strips(&self) -> bool {
         matches!(self.indicator, ScrollIndicator::Strips) && self.vertical_on()
     }
 
@@ -644,7 +634,7 @@ impl Scroll {
     }
 
     /// Whether the overflow shows as an overlay bar.
-    pub(in crate) const fn has_overlay(&self) -> bool {
+    pub const fn has_overlay(&self) -> bool {
         matches!(self.indicator, ScrollIndicator::Overlay)
     }
 
@@ -655,7 +645,7 @@ impl Scroll {
     }
 
     /// Whether the bar stands in the container's padding, where it takes no room from the content.
-    pub(in crate) const fn beside_content(&self) -> bool {
+    pub const fn beside_content(&self) -> bool {
         matches!(self.indicator, ScrollIndicator::Overlay | ScrollIndicator::Padding)
     }
 
@@ -669,30 +659,13 @@ impl Scroll {
         Scroll::on(ScrollAxes::Horizontal)
     }
 
-    /// Scrolls along both axes.
-    pub(in crate) const fn both() -> Scroll {
-        Scroll::on(ScrollAxes::Both)
-    }
-
-    /// Stays at the end when the content grows.
-    pub(in crate) const fn anchored_end(mut self) -> Scroll {
-        self.anchor = ScrollAnchor::End;
-        self
-    }
-
-    /// The distance of one wheel notch.
-    pub(in crate) const fn notch(mut self, notch: Notch) -> Scroll {
-        self.notch = notch;
-        self
-    }
-
     /// Whether the x axis scrolls.
-    pub(in crate) const fn horizontal_on(&self) -> bool {
+    pub const fn horizontal_on(&self) -> bool {
         matches!(self.axes, ScrollAxes::Horizontal | ScrollAxes::Both)
     }
 
     /// Whether the y axis scrolls.
-    pub(in crate) const fn vertical_on(&self) -> bool {
+    pub const fn vertical_on(&self) -> bool {
         matches!(self.axes, ScrollAxes::Vertical | ScrollAxes::Both)
     }
 }
@@ -702,9 +675,9 @@ impl Scroll {
 #[non_exhaustive]
 pub struct Collapse {
     /// Whether the body starts open.
-    pub(in crate) initially_open: bool,
+    pub initially_open: bool,
     /// Whether opening and closing animate.
-    pub(in crate) animated: bool,
+    pub animated: bool,
 }
 
 impl Collapse {
@@ -716,12 +689,6 @@ impl Collapse {
     /// Whether the body starts open.
     pub const fn initially_open(mut self, on: bool) -> Self {
         self.initially_open = on;
-        self
-    }
-
-    /// Whether opening and closing animate.
-    pub(in crate) const fn animated(mut self, on: bool) -> Self {
-        self.animated = on;
         self
     }
 }
@@ -808,7 +775,7 @@ pub struct ContainerProps {
     /// most a child takes. Every child takes its content height, a child that fills or scrolls at most this height,
     /// as a scrolling list is as tall as its rows until they outgrow the room. A host that shows content of either
     /// kind at a definite room (a story in a gallery card) sets it.
-    pub(in crate) room_height: Option<f32>,
+    pub room_height: Option<f32>,
     /// How the body lays out its children.
     pub layout: BodyLayout,
     /// A header region.
@@ -821,9 +788,9 @@ pub struct ContainerProps {
     pub end: Option<EndRegion>,
     /// The help line the footer shows under the control column of a label-scoped container; its text joins the
     /// control's description.
-    pub(in crate) help: Option<Label>,
+    pub help: Option<Label>,
     /// The container's place in its set, reported on its node.
-    pub(in crate) position: Option<SetPosition>,
+    pub position: Option<SetPosition>,
     /// The focus scope of an `Inline`, `Pane` or `FullWindow` mount.
     pub focus: FocusPolicy,
     /// Collapse configuration; the initial state seeds the open slot.
@@ -831,62 +798,62 @@ pub struct ContainerProps {
     /// The spacing between the children of the body.
     pub body_gap: Gap,
     /// The least width of the content, from a size role; the content may be wider.
-    pub(in crate) least_width: Option<LeastWidth>,
+    pub least_width: Option<LeastWidth>,
     /// Whether a layer's content is as wide as its least width and never wider: its texts break their lines there, so
     /// the layer keeps its width whatever it shows (a dialog whose groups fold, a window that shows a page at a time).
-    pub(in crate) keeps_width: bool,
+    pub keeps_width: bool,
     /// The least height of an unwrapped `Row` body's line, in points: the line is at least this high, as if a child of
     /// more than one line this high stood in it, so the children that fill the line's height take at least it. Other
     /// layouts ignore it.
-    pub(in crate) least_height: Option<f32>,
+    pub least_height: Option<f32>,
     /// The line length of the body's paragraphs while the container takes its width from its content, from a size role.
-    pub(in crate) wrap_width: Option<WrapWidth>,
+    pub wrap_width: Option<WrapWidth>,
     /// A divider along the inner edge of a container mounted as an edge pane (`Mount::Pane` at an edge): the edge that
     /// faces the window's centre. Any other container draws nothing.
-    pub(in crate) edge_rule: bool,
+    pub edge_rule: bool,
     /// A scope size for the regions: header, body, end region and footer.
-    pub(in crate) child_size: Option<ControlSize>,
+    pub child_size: Option<ControlSize>,
     /// A scope glyph role for the regions: how the icon-only buttons in them show their glyph.
-    pub(in crate) child_glyphs: Option<GlyphRole>,
+    pub child_glyphs: Option<GlyphRole>,
     /// The container is an arena root.
-    pub(in crate) arena: bool,
+    pub arena: bool,
     /// The container is its body's scroll owner without a scroll region, as a canvas with a view of its own is: the
     /// page and end moves and the reveals its children leave go to it (`Focus::take_scroll_moves`,
     /// `Focus::take_reveal`). A container with a `scroll` region is one already. The body is clipped to its body
     /// region, the view, so what it shows never paints over the container's padding (a canvas's rulers).
     pub scroll_owner: bool,
     /// A collection that receives moves the focused control in this region leaves unused.
-    pub(in crate) fallback_collection: Option<egui::Id>,
+    pub fallback_collection: Option<egui::Id>,
     /// The container's value is a gate that disables its content while off.
     #[doc(hidden)]
-    pub(in crate) gates: bool,
+    pub gates: bool,
     /// The body is shown through this transform on its own egui layer.
-    pub(in crate) transform: Option<CanvasTransform>,
+    pub transform: Option<CanvasTransform>,
     /// Another theme definition, mode, contrast or density for the container itself (its surface, header, rules,
     /// scroll bars, pads and focus ring), everything it shows, and every layer opened from inside it.
-    pub(in crate) theme: Option<ThemeScope>,
+    pub theme: Option<ThemeScope>,
     /// The container is an instance of this command scope.
     pub command_scope: Option<CommandScope>,
     /// A live region.
-    pub(in crate) live: Option<Politeness>,
+    pub live: Option<Politeness>,
     /// A field label.
     pub label: Option<SideLabel>,
     /// The body's members are one roving stop.
     pub roving: Option<Roving>,
     /// Placement, size and open state saved across runs.
-    pub(in crate) save: Option<SaveKey>,
+    pub save: Option<SaveKey>,
     /// One outer gesture over the body's fields (`runtime::frame::OuterEdit`), from open to close. The dialog shells
     /// read it: the body's header opens the gesture, and the dialog's answer ends it.
     pub outer_edit: bool,
     /// The body holds one collection that owns the scroll: a layer's own body scroll is off.
-    pub(in crate) collection_body: bool,
+    pub collection_body: bool,
     /// The labelled rows of the body share the widest label as one column.
-    pub(in crate) label_column: bool,
+    pub label_column: bool,
     /// How the labelled rows under the container show their labels; `None` keeps the scheme of the scope.
-    pub(in crate) labels: Option<LabelScheme>,
+    pub labels: Option<LabelScheme>,
     /// The bracket an unwrapped `Row` placed from its start draws from its first child's labelled rows to the child
     /// after them; any other body draws none.
-    pub(in crate) bracket: Option<Bracket>,
+    pub bracket: Option<Bracket>,
     /// The component whose memory holds the container's shown memory and its layer's bookkeeping, when it is another:
     /// the body of a popup an `overlay` hook shows belongs to the component that shows it.
     pub(crate) owner: Option<egui::Id>,
@@ -1143,12 +1110,6 @@ impl ContainerProps {
     /// Makes the container an arena root.
     pub const fn arena(mut self, on: bool) -> Self {
         self.arena = on;
-        self
-    }
-
-    /// Makes the container its body's scroll owner with a view of its own (`ContainerProps::scroll_owner`).
-    pub(in crate) const fn scroll_owner(mut self, on: bool) -> Self {
-        self.scroll_owner = on;
         self
     }
 

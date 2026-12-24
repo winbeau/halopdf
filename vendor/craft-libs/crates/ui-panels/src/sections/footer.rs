@@ -135,14 +135,14 @@ impl FooterAction {
     /// Whether the action shows the host's state, as the on look: Button Mode while the panel is in it, Record
     /// while recording. A click is reported as usual; the host changes its state or ignores the click.
     #[must_use]
-    pub(in crate) fn pressed(mut self, on: bool) -> Self {
+    pub fn pressed(mut self, on: bool) -> Self {
         self.pressed = on;
         self
     }
 
     /// Tints the icon in the tone's status colour for an alert state (Record while recording is `Bad`).
     #[must_use]
-    pub(in crate) fn tone(mut self, tone: Tone) -> Self {
+    pub fn tone(mut self, tone: Tone) -> Self {
         self.tone = Some(tone);
         self
     }
@@ -166,13 +166,6 @@ impl FooterAction {
     #[must_use]
     pub fn takes_drops_disabled(mut self, on: bool) -> Self {
         self.takes_drops_disabled = on;
-        self
-    }
-
-    /// The hint [`FooterOutput::drop_hint`] reports while an accepted drag is over the action.
-    #[must_use]
-    pub(in crate) fn drop_hint(mut self, hint: impl Into<Label>) -> Self {
-        self.drop_hint = Some(hint.into());
         self
     }
 
@@ -211,7 +204,7 @@ impl FooterAction {
 /// A drop slot around one footer action: it takes the drags its predicate accepts over the action's rect.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct DropActionStyle {
+pub struct DropActionStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -219,13 +212,13 @@ pub(in crate) struct DropActionStyle {
 /// What a drop slot reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct DropActionOutput<P> {
+pub struct DropActionOutput<P> {
     /// The slot's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The payload dropped on the slot this pass.
-    pub(in crate) dropped: Option<P>,
+    pub dropped: Option<P>,
     /// Whether a drag the slot accepts is over it.
-    pub(in crate) over: bool,
+    pub over: bool,
 }
 
 impl<P> Outcome for DropActionOutput<P> {
@@ -251,7 +244,7 @@ impl EnvValue for Accepting {
 /// button disabled, so a disabled parent still disables both.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container, probe(DropAction<u8>))]
-pub(in crate) struct DropAction<P: Clone + Send + Sync + 'static> {
+pub struct DropAction<P: Clone + Send + Sync + 'static> {
     #[common]
     common: Common,
     #[container]
@@ -263,14 +256,14 @@ pub(in crate) struct DropAction<P: Clone + Send + Sync + 'static> {
 
 impl<P: Clone + Send + Sync + 'static> DropAction<P> {
     /// A slot that takes the payloads `accepts` takes.
-    pub(in crate) fn new(accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
+    pub fn new(accepts: impl Fn(&P) -> bool + Send + Sync + 'static) -> Self {
         let props = ContainerProps::new().pad(Pad::None).sizing(Sizing::Content);
         DropAction { common: Common::new(), props, accepts: Arc::new(accepts), over: false, dropped: None }
     }
 
     /// Whether a drag the enclosing slot accepts is over it: a body shows its child enabled then, as the slot takes
     /// the drop whatever the child's own state.
-    pub(in crate) fn accepting(ui: &Ui) -> bool {
+    pub fn accepting(ui: &Ui) -> bool {
         Env::of(ui).get::<Accepting>().0
     }
 }
@@ -339,7 +332,7 @@ pub struct FooterOutput {
     /// The drop an action took this pass.
     pub dropped: Option<FooterDrop>,
     /// The hint of the action an accepted drag is over, when it has one.
-    pub(in crate) drop_hint: Option<Label>,
+    pub drop_hint: Option<Label>,
     /// The response of each action, in the order given; a caller opens a menu from one with `Menu::opened_by`.
     pub responses: Vec<Response>,
     /// The modifiers held at the pick; none when nothing was picked.
@@ -458,7 +451,7 @@ impl FooterButton {
     /// and Linux, Alt with the letter also activates it while its dialog is the top modal, whatever has the focus. The
     /// button reports the letter as its `access_key`.
     #[must_use]
-    pub(in crate) const fn letter(mut self, letter: char) -> Self {
+    pub const fn letter(mut self, letter: char) -> Self {
         self.letter = Some(letter);
         self
     }
@@ -466,7 +459,7 @@ impl FooterButton {
     /// A modified chord that presses the button while its dialog is the top modal, whether or not a text part owns
     /// plain keys.
     #[must_use]
-    pub(in crate) fn chord(mut self, chord: Chord) -> Self {
+    pub fn chord(mut self, chord: Chord) -> Self {
         self.chord = Some(chord);
         self
     }
@@ -578,7 +571,7 @@ impl FooterBar {
     /// The members stand in a column at the top of the bar, each as wide as the widest: the buttons of a dialog whose
     /// footer stands beside the body. Buttons go `Accept`, `Alternate`, `Cancel`, then the others in the given order.
     #[must_use]
-    pub(in crate) fn column(mut self) -> Self {
+    pub fn column(mut self) -> Self {
         self.props = self.props.layout(BodyLayout::stack());
         self.column = true;
         self

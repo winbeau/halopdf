@@ -6,18 +6,6 @@ use egui::Ui;
 use egui::emath::TSTransform;
 use egui::{Color32, Context, Id, LayerId, Order, Painter, Pos2, Rect, Sense, Vec2};
 
-/// Shows an `egui::Area` named `name` and runs `body` on its `Ui`.
-#[cfg(feature = "testing")]
-pub(crate) fn show_area<R>(ctx: &Context, name: &'static str, body: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Area::new(crate::runtime::egui::memory::unique(name)).show(ctx, body).inner
-}
-
-/// Shows an interactable `egui::Area` at the screen's top left and runs `body` on its `Ui`.
-#[cfg(feature = "testing")]
-pub(crate) fn show_cover<R>(ctx: &Context, name: &'static str, body: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Area::new(crate::runtime::egui::memory::unique(name)).fixed_pos(Pos2::ZERO).interactable(true).show(ctx, body).inner
-}
-
 /// An egui layer: an `Area`, a panel or a transformed body.
 pub(crate) type Layer = LayerId;
 
@@ -153,22 +141,22 @@ pub(crate) fn body_layer(parent: LayerId, root: Id) -> LayerId {
 /// What a transformed body's forwarding widget carries: the root it stands for, the root's sense and interact rect, in
 /// screen space.
 pub(crate) struct Forward {
-    pub(in crate) root: Id,
-    pub(in crate) sense: egui::Sense,
-    pub(in crate) rect: Rect,
+    pub root: Id,
+    pub sense: egui::Sense,
+    pub rect: Rect,
 }
 
 /// A transformed body's layer: `layer` is shown through `transform`, a sublayer of `parent`, with its top left at
 /// `at` in its own space and clipped to `clip` in screen space.
 pub(crate) struct BodyLayer {
-    pub(in crate) parent: LayerId,
-    pub(in crate) layer: LayerId,
-    pub(in crate) transform: TSTransform,
-    pub(in crate) at: Pos2,
-    pub(in crate) clip: Rect,
+    pub parent: LayerId,
+    pub layer: LayerId,
+    pub transform: TSTransform,
+    pub at: Pos2,
+    pub clip: Rect,
     /// Registered on the layer first, so an allocating `Ui` on the layer cannot hide the root under egui's
     /// layer-cover rule.
-    pub(in crate) forward: Option<Forward>,
+    pub forward: Option<Forward>,
 }
 
 /// Shows a transformed body in its layer.
@@ -208,7 +196,7 @@ pub(crate) fn body_map(at: Pos2, scale: f32, offset: Vec2) -> LayerMap {
 }
 
 /// An egui layer, as the runtime's shape records name it.
-pub(in crate) type LayerKey = egui::LayerId;
+pub type LayerKey = egui::LayerId;
 
 /// How an overlay layer ranks among egui's orders, bottom to top: the one place the runtime chooses an `Order`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -233,23 +221,23 @@ impl Tier {
 
 /// What the overlay host asks of an `Area`.
 pub(crate) struct LayerSpec {
-    pub(in crate) id: Id,
-    pub(in crate) tier: Tier,
+    pub id: Id,
+    pub tier: Tier,
     /// The physical left-top of the layer.
-    pub(in crate) at: Pos2,
+    pub at: Pos2,
     /// Whether the layer takes input; a tooltip and the ghost layer never do.
-    pub(in crate) interactable: bool,
+    pub interactable: bool,
     /// The accessibility node the layer's content hangs under, created before the layer shows: egui attaches the
     /// layer's `Area`, and through it the content, below it.
-    pub(in crate) root: Option<Id>,
+    pub root: Option<Id>,
 }
 
 /// What `show_layer` reports.
 pub(crate) struct LayerShown {
     /// The layer's rect in screen space.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The layer's egui id, as `Context::layer_id_at` names it.
-    pub(in crate) layer: LayerId,
+    pub layer: LayerId,
 }
 
 /// Shows an overlay layer: an `Area` with its left-top pivot at `spec.at`, never egui's default pivot. The motion
@@ -333,12 +321,12 @@ fn show_again(ctx: &Context, area: &AreaRecord) {
 /// What [`show_cover_layer`] shows: the layer's id and tier, the `screen` it covers, its `scrim`, the `through` canvas
 /// left open, and whether it `absorbs` pointer hits.
 pub(crate) struct CoverLayer {
-    pub(in crate) id: Id,
-    pub(in crate) tier: Tier,
-    pub(in crate) screen: Rect,
-    pub(in crate) scrim: Color32,
-    pub(in crate) through: Option<Rect>,
-    pub(in crate) absorbs: bool,
+    pub id: Id,
+    pub tier: Tier,
+    pub screen: Rect,
+    pub scrim: Color32,
+    pub through: Option<Rect>,
+    pub absorbs: bool,
 }
 
 /// Shows a layer that covers `screen` and paints `scrim` on it. While `absorbs` it takes every pointer hit on it, so
@@ -459,52 +447,6 @@ pub(crate) fn ghost_painter(ctx: &Context) -> Painter {
 /// The pointer position of the running pass, in screen space.
 pub(crate) fn pointer_pos(ctx: &Context) -> Option<Pos2> {
     ctx.input(|input| input.pointer.latest_pos())
-}
-
-/// The layer order after `Context::set_layer_order`.
-#[cfg(feature = "testing")]
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub(in crate) struct LayerOrder {
-    /// The listed layer is the topmost of the layers shown.
-    pub(in crate) listed_on_top: bool,
-    /// The unlisted layers keep their relative order.
-    pub(in crate) unlisted_keep_order: bool,
-    /// A listed id that is no layer does not become one.
-    pub(in crate) unknown_ignored: bool,
-}
-
-/// Two frames over three areas; the second lists the first area and an unknown layer.
-#[cfg(feature = "testing")]
-pub(in crate) fn layer_order() -> LayerOrder {
-    let ctx = super::fixture::bare_context();
-    let ids =
-        [super::memory::unique("craft_ui.surface.la"), super::memory::unique("craft_ui.surface.lb"), super::memory::unique("craft_ui.surface.lc")];
-    let layers = ids.map(|id| LayerId::new(Order::Middle, id));
-    let ghost = LayerId::new(Order::Middle, super::memory::unique("craft_ui.surface.ghost"));
-    let frame = |time: f64, list: &[LayerId]| {
-        let mut output = ctx.run_ui(super::surface::raw(time, Vec::new()), |ui| {
-            let ctx = ui.ctx().clone();
-            for id in ids {
-                egui::Area::new(id).show(&ctx, |ui| {
-                    ui.label("layer");
-                });
-            }
-            if !list.is_empty() {
-                ctx.set_layer_order(list);
-            }
-        });
-        output.textures_delta.clear();
-        ctx.memory(|memory| memory.layer_ids().filter(|layer| layers.contains(layer) || *layer == ghost).collect::<Vec<_>>())
-    };
-    let before = frame(1.0, &[]);
-    let after = frame(2.0, &[layers[0], ghost]);
-    let rest = |order: &[LayerId]| order.iter().copied().filter(|layer| *layer != layers[0]).collect::<Vec<_>>();
-    LayerOrder {
-        listed_on_top: after.last() == Some(&layers[0]),
-        unlisted_keep_order: rest(&before) == rest(&after),
-        unknown_ignored: !after.contains(&ghost),
-    }
 }
 
 /// Gives a layer's area a size before its first pass, so egui runs no hidden sizing pass for it. That pass shows and

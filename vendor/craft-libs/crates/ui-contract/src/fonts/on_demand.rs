@@ -117,7 +117,7 @@ const MAX_FONT_BYTES: u64 = 128 << 20;
 /// face per file. Memory is bounded by `MAX_FONT_BYTES` per file and [`MAX_SCRIPT_READS`] files per script,
 /// so there is no blob budget to enforce. In a collection the face is chosen by character-map coverage, then by
 /// the Han region's family, and a face whose tables are malformed is skipped.
-pub(in crate) struct OnDemandFonts {
+pub struct OnDemandFonts {
     candidates: Arc<dyn FontCandidates>,
     han: Option<Han>,
     /// Scripts tried so far and how many files each has read. A script that ran out of
@@ -136,7 +136,7 @@ pub(in crate) struct OnDemandFonts {
 
 impl OnDemandFonts {
     /// A loader over `candidates`, with the Han preference of the effective locale.
-    pub(in crate) fn new(candidates: Arc<dyn FontCandidates>, han: Option<Han>) -> Self {
+    pub fn new(candidates: Arc<dyn FontCandidates>, han: Option<Han>) -> Self {
         OnDemandFonts { candidates, han, reads: Vec::new(), registered: Vec::new(), skip_pass: false, adding: false, waiting: false }
     }
 

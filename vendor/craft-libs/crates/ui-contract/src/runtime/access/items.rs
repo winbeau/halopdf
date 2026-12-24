@@ -9,15 +9,15 @@ use egui::{Context, Id, Rect};
 
 /// A header cell as step 16 reports it.
 pub(crate) struct HeaderCell<'a> {
-    pub(in crate) part: PartRef,
+    pub part: PartRef,
     pub name: &'a str,
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// Activating the cell sorts.
-    pub(in crate) clickable: bool,
+    pub clickable: bool,
     /// The cell holds the collection's keyboard focus.
-    pub(in crate) active: bool,
+    pub active: bool,
     /// The column is the sorted one: `true` when it sorts descending.
-    pub(in crate) sort: Option<bool>,
+    pub sort: Option<bool>,
 }
 
 /// The `ColumnHeader` sub-nodes of the collection `owner`. Every cell is a focus stop of the header's roving group.

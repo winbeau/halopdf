@@ -2,7 +2,6 @@
 //! selection band or an outline being drawn over the canvas, mapped from document geometry through the canvas's view.
 //! It takes no pointer and no key: the press, the drag and the modifier rules are the canvas tool's.
 
-
 use super::words::CanvasControlWords;
 use crate::canvas::{MARCH_SECONDS, MARCH_TICK, canvas_space, march_shift};
 use crate::contract::{Access, Animate as _, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role, WordSetCx as _};
@@ -19,7 +18,7 @@ const HALO_ALPHA: f32 = 0.55;
 /// How a marquee is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum MarqueeLook {
+pub enum MarqueeLook {
     /// Marching ants laid out in device pixels, for selections, marquee drags and zoom boxes.
     #[default]
     Ants,
@@ -36,7 +35,7 @@ pub(in crate) enum MarqueeLook {
 /// What a marquee outlines, in document units.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum MarqueeShape {
+pub enum MarqueeShape {
     /// A rectangle.
     Rect(Rect),
     /// The ellipse inscribed in a rectangle.
@@ -82,11 +81,11 @@ impl MarqueeShape {
 /// One run of an outline on the screen.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Run {
+pub struct Run {
     /// The vertices, in screen points.
-    pub(in crate) points: Vec<Pos2>,
+    pub points: Vec<Pos2>,
     /// Whether the last vertex joins the first.
-    pub(in crate) closed: bool,
+    pub closed: bool,
 }
 
 /// The style of a marquee.
@@ -127,36 +126,6 @@ pub struct Marquee {
 }
 
 impl Marquee {
-    /// A marquee named `label` over `shape`.
-    pub(in crate) fn new(label: impl Into<Label>, shape: MarqueeShape) -> Self {
-        Marquee { common: Common::new(), shape, look: MarqueeLook::Ants, value: None }.label(label)
-    }
-
-    /// A rectangle named `label`.
-    pub fn rect(label: impl Into<Label>, rect: Rect) -> Self {
-        Marquee::new(label, MarqueeShape::Rect(rect))
-    }
-
-    /// The ellipse inscribed in `rect`, named `label`.
-    pub(in crate) fn ellipse(label: impl Into<Label>, rect: Rect) -> Self {
-        Marquee::new(label, MarqueeShape::Ellipse(rect))
-    }
-
-    /// A closed polygon (an open path in the drawing look), named `label`.
-    pub(in crate) fn polygon(label: impl Into<Label>, points: impl IntoIterator<Item = Point>) -> Self {
-        Marquee::new(label, MarqueeShape::Polygon(points.into_iter().collect()))
-    }
-
-    /// An open path through `points`, named `label`.
-    pub(in crate) fn polyline(label: impl Into<Label>, points: impl IntoIterator<Item = Point>) -> Self {
-        Marquee::new(label, MarqueeShape::Polyline(points.into_iter().collect()))
-    }
-
-    /// Separate segments, such as a traced outline's edges, named `label`.
-    pub(in crate) fn segments(label: impl Into<Label>, segments: impl IntoIterator<Item = (Point, Point)>) -> Self {
-        Marquee::new(label, MarqueeShape::Segments(segments.into_iter().collect()))
-    }
-
     fn shape_name<'w>(&self, words: &'w CanvasControlWords) -> &'w Label {
         match self.shape {
             MarqueeShape::Rect(_) => &words.shape_rect,

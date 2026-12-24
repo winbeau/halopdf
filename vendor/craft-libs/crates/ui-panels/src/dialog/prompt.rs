@@ -105,7 +105,7 @@ pub(super) fn apply_to_all<'a>(prompt: Prompt<'a>, label: Label, remaining: usiz
 #[non_exhaustive]
 pub struct PromptOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the prompt closed in this pass; `None` while it stays open.
     pub closed: Option<CloseReason>,
     /// The index, in the order given to `answers`, of the answer given in this pass: the button clicked or lettered,
@@ -261,14 +261,14 @@ impl<'a> Prompt<'a> {
 
     /// A line under the message in the colour of `tone`, with the tone's icon.
     #[must_use]
-    pub(in crate) fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
+    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
         self.extras.tone = Some((tone, text.into()));
         self
     }
 
     /// A muted note after the paragraphs: secondary text.
     #[must_use]
-    pub(in crate) fn note(mut self, text: impl Into<Label>) -> Self {
+    pub fn note(mut self, text: impl Into<Label>) -> Self {
         self.extras.note = Some(text.into());
         self
     }
@@ -289,14 +289,14 @@ impl<'a> Prompt<'a> {
 
     /// A collapsible section under the message; `label` names its header ("Details").
     #[must_use]
-    pub(in crate) fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
+    pub fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
         self.extras.details = Some((label.into(), text.into()));
         self
     }
 
     /// The caller's content under the message and the extras: a "Don't show again" check box.
     #[must_use]
-    pub(in crate) fn extras(mut self, body: impl FnMut(&mut Ui) + 'a) -> Self {
+    pub fn extras(mut self, body: impl FnMut(&mut Ui) + 'a) -> Self {
         self.extras.below = Some(Box::new(body));
         self
     }

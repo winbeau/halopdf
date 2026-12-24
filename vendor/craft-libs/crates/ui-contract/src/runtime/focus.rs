@@ -23,21 +23,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-pub(in crate) use crate::runtime::keys::Intents;
-pub use craft_behavior::Letters; /*G64*/
-pub use craft_behavior::Roving; /*G64*/
-pub use policy::ActivateKeys; /*G65*/
-pub use policy::EditSet; /*G65*/
-pub(in crate) use policy::EndKey; /*G65*/
-pub use policy::EnterRule; /*G65*/
-pub use policy::FocusPolicy; /*G65*/
-pub use policy::FocusRequest; /*G65*/
-pub use policy::FocusTarget; /*G65*/
-pub use policy::Initial; /*G65*/
-pub use policy::KeepKeys; /*G65*/
-pub use policy::KeyUse; /*G65*/
-pub use policy::NudgeMods; /*G65*/
-pub use policy::TabReach; /*G65*/
+pub use craft_behavior::{Letters, Roving};
+pub use policy::{ActivateKeys, EditSet, EndKey, EnterRule, FocusPolicy, FocusRequest, FocusTarget, Initial, KeepKeys, KeyUse, NudgeMods, TabReach};
 
 /// The shape the focus ring takes around a part.
 #[derive(Clone, Debug, PartialEq)]
@@ -189,11 +176,11 @@ pub(crate) struct State {
     pub(super) tab_to_egui: bool,
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn viewport(ctx: &Context) -> ViewportId {
+fn viewport(ctx: &Context) -> ViewportId {
     crate::runtime::egui::pass::current_viewport(ctx)
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R {
+pub(crate) fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R {
     PerViewport::<State>::with(ctx, viewport(ctx), f)
 }
 
@@ -928,7 +915,7 @@ pub(crate) fn set_visible(ctx: &Context, viewport: ViewportId, visible: bool) {
 }
 
 /// What the input hook may read: the viewport's focus record from its last end hook.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn record(ctx: &Context, viewport: ViewportId) -> FocusedRecord {
+pub(crate) fn record(ctx: &Context, viewport: ViewportId) -> FocusedRecord {
     with_viewport(ctx, viewport, |state| state.record.clone())
 }
 
@@ -958,12 +945,6 @@ pub(crate) fn take_reveal_of(ctx: &Context, id: Id) -> Option<Option<PartRef>> {
 /// components `of` takes: each member of a roving group, whatever the platform's Tab setting.
 pub(crate) fn tab_order(ctx: &Context, of: impl Fn(Id) -> bool) -> Vec<StopKey> {
     with(ctx, |state| state.tab_order(|rec| of(rec.stop.id)))
-}
-
-/// The component the last `request` or Tab move asked the enclosing scroll owner to reveal.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "the component pipeline (F3) registers and reads it"))]
-pub(crate) fn take_reveal(ctx: &Context) -> Option<StopKey> {
-    with(ctx, |state| state.revealed.take())
 }
 
 /// The begin hook: applies a pending request and this pass's Tab and F6 moves, then classifies the press.

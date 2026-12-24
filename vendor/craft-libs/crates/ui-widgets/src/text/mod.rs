@@ -13,54 +13,17 @@ pub(crate) mod word_run;
 mod words;
 pub(crate) mod zoom_field;
 
-pub use adorn::Adornment; /*G86*/
-pub(in crate) use adorn::Placed; /*G86*/
-pub use adorn::place; /*G86*/
-pub use adorn::reserve; /*G86*/
-pub use alt_text::AltText; /*G87*/
-pub use alt_text::AltTextField; /*G87*/
-pub(in crate) use alt_text::AltTextFieldStyle; /*G87*/
-pub(in crate) use alt_text::AltTextWords; /*G87*/
-pub use chips::ChipCodec; /*G88*/
-pub use chips::ChipField; /*G88*/
-pub(in crate) use chips::ChipFieldOutput; /*G88*/
-pub(in crate) use chips::ChipFieldStyle; /*G88*/
-pub(in crate) use chips::ChipWords; /*G88*/
-pub(in crate) use chips::PartialChips; /*G88*/
-pub(in crate) use hex::HexCodec; /*G89*/
-pub use hex::HexField; /*G89*/
-pub use linked::LinkMode; /*G90*/
-pub use linked::LinkedFields; /*G90*/
-pub(in crate) use linked::LinkedFieldsStyle; /*G90*/
-pub(in crate) use linked::LinkedLayout; /*G90*/
-pub(in crate) use linked::LinkedOutput; /*G90*/
-pub use linked::LinkedWords; /*G90*/
-pub(in crate) use linked::follow_equal; /*G90*/
-pub(in crate) use linked::follow_ratio; /*G90*/
-pub use linked::link_toggle; /*G90*/
-pub(in crate) use number::NamedOr; /*G91*/
-pub use number::NumberField; /*G91*/
-pub use number::NumberName; /*G91*/
-pub(in crate) use number::NumberOutput; /*G91*/
-pub use number::NumberPick; /*G91*/
-pub(in crate) use number::NumberStepper; /*G91*/
-pub(in crate) use number::NumberStyle; /*G91*/
-pub(in crate) use number::NumberValue; /*G91*/
-pub use number::RangeAlert; /*G91*/
-pub use number::UnitPlacement; /*G91*/
-pub(in crate) use selectable_text::SelectableStyle; /*G92*/
-pub use selectable_text::SelectableText; /*G92*/
+pub use adorn::{Adornment, place, reserve};
+pub use alt_text::{AltText, AltTextField};
+pub use chips::{ChipCodec, ChipField};
+pub use hex::HexField;
+pub use linked::{LinkMode, LinkedFields, LinkedWords, link_toggle};
+pub use number::{NumberField, NumberName, NumberPick, RangeAlert, UnitPlacement};
+pub use selectable_text::SelectableText;
 pub use text_field::TextField;
-pub use word_run::RunWord; /*G93*/
-pub use word_run::WordRun; /*G93*/
-pub(in crate) use word_run::WordRunOutput; /*G93*/
-pub(in crate) use word_run::WordRunStyle; /*G93*/
-pub use word_run::WordState; /*G93*/
+pub use word_run::{RunWord, WordRun, WordState};
 pub use words::TextWords;
-pub use zoom_field::InvalidZoom; /*G94*/
-pub use zoom_field::ZoomField; /*G94*/
-pub(in crate) use zoom_field::ZoomFieldOutput; /*G94*/
-pub use zoom_field::ZoomScale; /*G94*/
+pub use zoom_field::{InvalidZoom, ZoomField, ZoomScale};
 
 use crate::contract::{Bind, EditResponse};
 use crate::primitives::TextKey;
@@ -113,14 +76,6 @@ impl FieldStyle {
         self
     }
 
-    /// The style of a field with no field length to widen it past its shortest width (`size.length.short`): a field
-    /// that keeps that width whatever it shows.
-    #[must_use]
-    pub(in crate) fn shortest(mut self) -> FieldStyle {
-        self.metrics = self.metrics.ideal_width(self.metrics.min_size.x);
-        self
-    }
-
     /// The style of a field held at the length `width` (a `size.length` token), whatever value it shows: a ribbon's
     /// font box at the small field length, as wide as a word processor's whichever family it shows. A row that lacks
     /// room still narrows it to `size.length.short`.
@@ -133,7 +88,7 @@ impl FieldStyle {
 
     /// The width of a field that holds `chars` characters: `chars` times the width of a `0` in the body face (CSS's
     /// `ch`), plus the field's padding on both sides. [`held_at`](Self::held_at) takes it as the field's length.
-    pub(in crate) fn chars_width(cx: &StyleCx<'_>, chars: u16) -> f32 {
+    pub fn chars_width(cx: &StyleCx<'_>, chars: u16) -> f32 {
         let digit = cx.text_width(crate::style::TypeRole::Body, "0");
         let digit = if digit.is_finite() && digit > 0.0 { digit } else { 0.0 };
         f32::from(chars) * digit + 2.0 * cx.control().pad_x

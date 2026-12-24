@@ -39,22 +39,22 @@ pub struct FlyoutButtonStyle {
 /// A rail button that is dragged and takes drops while the toolbar is edited.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct SlotEdit {
+pub struct SlotEdit {
     /// What dragging the button carries.
-    pub(in crate) drag: ToolDrag,
+    pub drag: ToolDrag,
     /// The slot the button stands for.
-    pub(in crate) slot: SlotId,
+    pub slot: SlotId,
     /// The slot's index among the host's slots.
-    pub(in crate) index: usize,
+    pub index: usize,
     /// How many tools the slot holds.
-    pub(in crate) tools: usize,
+    pub tools: usize,
     /// The rail has one column, so buttons are placed one under another.
-    pub(in crate) vertical: bool,
+    pub vertical: bool,
 }
 
 impl SlotEdit {
     /// The edit state of the button of `slot`, the `index`-th of the host's slots, which holds `tools` tools.
-    pub(in crate) fn new(slot: SlotId, index: usize, tools: usize, vertical: bool) -> Self {
+    pub fn new(slot: SlotId, index: usize, tools: usize, vertical: bool) -> Self {
         SlotEdit { drag: ToolDrag::rail(slot, 0), slot, index, tools, vertical }
     }
 }
@@ -71,9 +71,9 @@ pub struct FlyoutOutput<T> {
     /// The button was double clicked; the host decides what that means.
     pub double_clicked: bool,
     /// The flyout is open after this pass.
-    pub(in crate) opened: bool,
+    pub opened: bool,
     /// A drag dropped on the button while the toolbar is edited.
-    pub(in crate) dropped: Option<ToolDropped>,
+    pub dropped: Option<ToolDropped>,
 }
 
 impl<T: Value> Outcome for FlyoutOutput<T> {

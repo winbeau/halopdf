@@ -17,13 +17,13 @@ use egui::{Response, Ui};
 #[non_exhaustive]
 pub struct StatusMessage {
     /// The message.
-    pub(in crate) text: Label,
+    pub text: Label,
     /// The tone it reads in; `Neutral` reads faint.
-    pub(in crate) tone: Tone,
+    pub tone: Tone,
     /// The command a click on the message runs; the message then shows as a link.
-    pub(in crate) command: Option<CommandRef>,
+    pub command: Option<CommandRef>,
     /// The tooltip the message shows.
-    pub(in crate) tooltip: Option<Label>,
+    pub tooltip: Option<Label>,
 }
 
 impl StatusMessage {
@@ -118,7 +118,7 @@ impl StatusProgress {
 
     /// Shows the cancel button disabled, with `reason` as the tooltip that says why the task cannot be cancelled.
     #[must_use]
-    pub(in crate) fn cancel_refused(mut self, reason: impl Into<Label>) -> Self {
+    pub fn cancel_refused(mut self, reason: impl Into<Label>) -> Self {
         self.refused = Some(reason.into());
         self
     }

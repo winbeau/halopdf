@@ -149,7 +149,7 @@ impl InsideLabel {
     }
 
     /// A drag on the slot scrubs the control's value.
-    pub(in crate) fn scrubs(&self) -> bool {
+    pub fn scrubs(&self) -> bool {
         self.scrubs
     }
 }
@@ -170,28 +170,28 @@ pub(crate) fn inside(env: EnvView<'_>, side: &SideLabel, enabled: bool) -> Optio
 }
 
 /// The width of a caption's cell.
-pub(in crate) type CellWidth = ColumnWidth;
+pub type CellWidth = ColumnWidth;
 
 /// What `ContainerProps.label` holds: how the label is shown and what it does. The text is `Common.label`.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
 pub struct SideLabel {
     /// How the label is shown.
-    pub(in crate) kind: LabelKind,
+    pub kind: LabelKind,
     /// Where it sits.
     pub layout: FieldLayout,
     /// Whether it names or describes its control.
-    pub(in crate) role: FieldLabelRole,
+    pub role: FieldLabelRole,
     /// Dragging the label scrubs the control's value.
-    pub(in crate) scrub: bool,
+    pub scrub: bool,
     /// The label shows a dot at its end while the value differs from its reset value. Off unless a caller asks.
-    pub(in crate) reset_dot: bool,
+    pub reset_dot: bool,
     /// An icon before the text, as large as the control's icons.
-    pub(in crate) icon: Option<IconSpec<'static>>,
+    pub icon: Option<IconSpec<'static>>,
     /// A line after the text in the muted text colour. It joins the control's description, not its name.
-    pub(in crate) detail: Option<Label>,
+    pub detail: Option<Label>,
     /// The label's tooltip, in place of its text: a hint a short or glyph label has no room for.
-    pub(in crate) tooltip: Option<Tooltip>,
+    pub tooltip: Option<Tooltip>,
 }
 
 impl SideLabel {
@@ -232,13 +232,6 @@ impl SideLabel {
     #[must_use]
     pub const fn layout(mut self, layout: FieldLayout) -> Self {
         self.layout = layout;
-        self
-    }
-
-    /// Whether the label names or describes its control.
-    #[must_use]
-    pub(in crate) const fn role(mut self, role: FieldLabelRole) -> Self {
-        self.role = role;
         self
     }
 

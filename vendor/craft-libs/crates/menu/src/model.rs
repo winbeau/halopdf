@@ -23,25 +23,19 @@ pub struct MenuBar {
 #[non_exhaustive]
 pub struct Document {
     /// What choosing it runs (bring the document to the front).
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
     /// The document's name.
-    pub(in crate) label: String,
+    pub label: String,
     /// The document in front.
-    pub(in crate) active: bool,
+    pub active: bool,
     /// Open but not listed: a document the app keeps open in the background.
-    pub(in crate) hidden: bool,
+    pub hidden: bool,
 }
 
 impl Document {
     /// A listed document, not the one in front.
     pub fn new(command: impl Into<CommandRef>, label: impl Into<String>) -> Document {
         Document { command: command.into(), label: label.into(), active: false, hidden: false }
-    }
-
-    /// Keep the document open but not listed.
-    pub(in crate) fn hidden(mut self, hidden: bool) -> Document {
-        self.hidden = hidden;
-        self
     }
 
     /// Mark the document as the one in front.
@@ -93,32 +87,20 @@ pub enum MenuRole {
 pub struct Platforms(u8);
 
 impl Platforms {
-    /// No platform.
-    pub(in crate) const NONE: Platforms = Platforms(0);
     /// macOS.
-    pub(in crate) const MAC: Platforms = Platforms(1);
+    pub const MAC: Platforms = Platforms(1);
     /// Windows.
-    pub(in crate) const WINDOWS: Platforms = Platforms(1 << 1);
+    pub const WINDOWS: Platforms = Platforms(1 << 1);
     /// Linux.
-    pub(in crate) const LINUX: Platforms = Platforms(1 << 2);
+    pub const LINUX: Platforms = Platforms(1 << 2);
     /// A browser, on any operating system.
-    pub(in crate) const WEB: Platforms = Platforms(1 << 3);
+    pub const WEB: Platforms = Platforms(1 << 3);
     /// Every platform.
     pub const ALL: Platforms = Platforms(0b1111);
 
     /// Whether every platform in `other` is in `self`.
     pub const fn contains(self, other: Platforms) -> bool {
         self.0 & other.0 == other.0
-    }
-
-    /// `self` without the platforms in `other`: `Platforms::ALL.without(Platforms::WEB)`.
-    pub(in crate) const fn without(self, other: Platforms) -> Platforms {
-        Platforms(self.0 & !other.0)
-    }
-
-    /// Whether no platform is in the set.
-    pub const fn is_empty(self) -> bool {
-        self.0 == 0
     }
 }
 
@@ -190,22 +172,22 @@ pub struct Item {
     /// Plain, check or radio.
     pub kind: ItemKind,
     /// The fixed place a layout gives the item, if any.
-    pub(in crate) role: Option<ItemRole>,
+    pub role: Option<ItemRole>,
     /// The platforms the item is shown on.
-    pub(in crate) platforms: Platforms,
+    pub platforms: Platforms,
     /// The layout gave this item its shortcut (⌘Q on the app's Quit, ⌘, on Settings): the app's
     /// key handling doesn't know it, so a backend reports the key equivalent as a click.
     pub layout_shortcut: bool,
     /// A label colour for the row (document data, such as a user's menu colours). The in-window
     /// bar shades the row's background with it; the native macOS menu has no row colour and
     /// ignores it.
-    pub(in crate) tint: Option<Srgba>,
+    pub tint: Option<Srgba>,
     /// A hover tooltip. The in-window bar shows it after a delay and reports it as the row's
     /// accessible description; the native macOS menu ignores it (muda has no handle on the
     /// `NSMenuItem`'s tool tip).
-    pub(in crate) tooltip: Option<String>,
+    pub tooltip: Option<String>,
     /// The command the item runs instead while its modifiers are held as it is chosen.
-    pub(in crate) alternate: Option<Alternate>,
+    pub alternate: Option<Alternate>,
 }
 
 /// The command a row runs while `mods` are held as it is chosen (Alt on Merge Visible runs Stamp
@@ -214,9 +196,9 @@ pub struct Item {
 #[non_exhaustive]
 pub struct Alternate {
     /// The modifiers that select the alternate.
-    pub(in crate) mods: Mods,
+    pub mods: Mods,
     /// The command a pick runs while they are held.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
 }
 
 impl Alternate {
@@ -245,16 +227,6 @@ pub enum ItemKind {
     /// One choice of a group: the radio items next to each other between separators. Whether it
     /// is the selected one. macOS shows it as a check item.
     Radio(bool),
-}
-
-impl ItemKind {
-    /// The checked or selected state, `None` for a plain item.
-    pub(in crate) fn checked(self) -> Option<bool> {
-        match self {
-            ItemKind::Plain => None,
-            ItemKind::Check(on) | ItemKind::Radio(on) => Some(on),
-        }
-    }
 }
 
 /// Items the layouts put in fixed places. The app tags its own About, Settings, Quit, Appearance
@@ -413,30 +385,6 @@ impl Item {
         self.role = Some(role);
         self
     }
-
-    /// Set the label's English name ([`Item::english`] field).
-    pub fn english(mut self, english: impl Into<String>) -> Item {
-        self.english = Some(english.into());
-        self
-    }
-
-    /// Show the item only on `platforms`.
-    pub(in crate) fn platforms(mut self, platforms: Platforms) -> Item {
-        self.platforms = platforms;
-        self
-    }
-
-    /// Colour the row's background in the in-window bar.
-    pub(in crate) fn tint(mut self, color: impl Into<Srgba>) -> Item {
-        self.tint = Some(color.into());
-        self
-    }
-
-    /// Show `text` when the pointer rests on the row in the in-window bar.
-    pub fn tooltip(mut self, text: impl Into<String>) -> Item {
-        self.tooltip = Some(text.into());
-        self
-    }
 }
 
 impl From<Item> for Node {
@@ -446,24 +394,9 @@ impl From<Item> for Node {
 }
 
 impl Node {
-    /// An item AppKit provides and runs itself, with the label to show.
-    pub fn standard(kind: Standard, label: impl Into<String>) -> Node {
-        Node::Standard { kind, label: label.into() }
-    }
-
     /// An enabled submenu shown on every platform.
     pub fn submenu(label: impl Into<String>, children: Vec<Node>) -> Node {
         Node::Submenu { label: label.into(), english: None, children, role: None, platforms: Platforms::ALL, enabled: true }
-    }
-
-    /// Set the English name of an item's label or a submenu's title.
-    pub fn english(mut self, english: impl Into<String>) -> Node {
-        match &mut self {
-            Node::Item(it) => it.english = Some(english.into()),
-            Node::Submenu { english: e, .. } => *e = Some(english.into()),
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
     }
 
     /// Set whether an item can be chosen or a submenu opened:
@@ -476,31 +409,11 @@ impl Node {
         }
         self
     }
-
-    /// Give an item or a submenu a role: `Node::submenu("Theme", pages).role(ItemRole::Appearance)`.
-    pub(in crate) fn role(mut self, role: ItemRole) -> Node {
-        match &mut self {
-            Node::Item(it) => it.role = Some(role),
-            Node::Submenu { role: r, .. } => *r = Some(role),
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
-
-    /// Show an item or a submenu only on `platforms`.
-    pub(in crate) fn platforms(mut self, platforms: Platforms) -> Node {
-        match &mut self {
-            Node::Item(it) => it.platforms = platforms,
-            Node::Submenu { platforms: p, .. } => *p = platforms,
-            Node::Separator | Node::Standard { .. } => {}
-        }
-        self
-    }
 }
 
 impl Menu {
     /// A menu with no special role.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(title: impl Into<String>, children: Vec<Node>) -> Menu {
+    pub fn new(title: impl Into<String>, children: Vec<Node>) -> Menu {
         Menu { title: title.into(), english: None, role: MenuRole::Other, children }
     }
 
@@ -626,24 +539,24 @@ pub struct Row {
     /// The text shown.
     pub label: String,
     /// The label's English name, when `label` is a translation ([`Item::english`]).
-    pub(in crate) english: Option<String>,
+    pub english: Option<String>,
     /// The row's shortcut.
-    pub(in crate) shortcut: Option<Chord>,
+    pub shortcut: Option<Chord>,
     /// Whether the row can be chosen.
-    pub(in crate) enabled: bool,
+    pub enabled: bool,
     /// Plain, check or radio.
-    pub(in crate) kind: ItemKind,
+    pub kind: ItemKind,
     /// A label colour for the row.
-    pub(in crate) tint: Option<Srgba>,
+    pub tint: Option<Srgba>,
     /// A hover tooltip.
-    pub(in crate) tooltip: Option<String>,
+    pub tooltip: Option<String>,
     /// The command the row runs while the alternate's modifiers are held as it is chosen.
-    pub(in crate) alternate: Option<Alternate>,
+    pub alternate: Option<Alternate>,
 }
 
 impl Row {
     /// An enabled plain row for `command` labelled `label` in the menu at `path`.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new(path: &[&str], command: impl Into<CommandRef>, label: impl Into<String>) -> Row {
+    pub fn new(path: &[&str], command: impl Into<CommandRef>, label: impl Into<String>) -> Row {
         Row {
             path: path.iter().map(|s| (*s).to_owned()).collect(),
             command: command.into(),
@@ -661,36 +574,6 @@ impl Row {
     /// Set the label's English name.
     pub fn english(mut self, english: impl Into<String>) -> Row {
         self.english = Some(english.into());
-        self
-    }
-
-    /// Whether the row can be chosen.
-    pub fn enabled(mut self, on: bool) -> Row {
-        self.enabled = on;
-        self
-    }
-
-    /// Plain, check or radio.
-    pub fn kind(mut self, kind: ItemKind) -> Row {
-        self.kind = kind;
-        self
-    }
-
-    /// The row's label colour.
-    pub(in crate) fn tint(mut self, color: impl Into<Srgba>) -> Row {
-        self.tint = Some(color.into());
-        self
-    }
-
-    /// The row's hover tooltip.
-    pub fn tooltip(mut self, text: impl Into<String>) -> Row {
-        self.tooltip = Some(text.into());
-        self
-    }
-
-    /// The command the row runs while the alternate's modifiers are held as it is chosen.
-    pub(in crate) fn alternate(mut self, alternate: Alternate) -> Row {
-        self.alternate = Some(alternate);
         self
     }
 

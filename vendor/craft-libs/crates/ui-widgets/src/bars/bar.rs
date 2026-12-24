@@ -15,7 +15,6 @@ use crate::style::{ComponentStyle, GlyphRole, StyleCx, SurfaceKind};
 use craft_behavior::{IconId, Metrics, NavShape, Roving, Sense};
 use craft_theme::ControlSize;
 use egui::{Response, Ui};
-use std::num::NonZeroU8;
 
 /// The trailing group's content.
 type TrailingFn<'a> = Box<dyn FnMut(&mut Ui, &mut BodyCx<'_>) + 'a>;
@@ -37,7 +36,7 @@ pub enum BarKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
 #[command(prefix = "bar", scope = "bar")]
 #[non_exhaustive]
-pub(in crate) enum BarCommands {
+pub enum BarCommands {
     /// Accept the edit the options bar belongs to.
     #[command(label = "Commit", icon = "check", default = "Enter")]
     Commit,
@@ -61,9 +60,9 @@ pub struct BarOutput {
     /// The bar's response.
     pub response: Response,
     /// The commit button was clicked.
-    pub(in crate) committed: bool,
+    pub committed: bool,
     /// The cancel button was clicked.
-    pub(in crate) cancelled: bool,
+    pub cancelled: bool,
 }
 
 impl Outcome for BarOutput {
@@ -135,28 +134,11 @@ impl<'a> Bar<'a> {
         Bar { common: Common::new(), props, kind, commit_cancel: None, committed: false, cancelled: false, trailing: None }.label(label)
     }
 
-    /// Sets the number of rows the body holds.
-    #[must_use]
-    pub fn rows(mut self, rows: NonZeroU8) -> Self {
-        if rows.get() > 1 {
-            self.props = self.props.layout(BodyLayout::stack());
-        }
-        self
-    }
-
     /// Places the members of a bar of one row along it by `align` (`Start` by default): a transport bar centres its
     /// buttons in the room its end region leaves.
     #[must_use]
     pub fn align(mut self, align: RowAlign) -> Self {
         self.props.layout = self.props.layout.clone().align(align);
-        self
-    }
-
-    /// Makes each member its own Tab stop, in reading order, as media controls are; the arrows no longer move between
-    /// them.
-    #[must_use]
-    pub(in crate) fn tab_stops(mut self) -> Self {
-        self.props.roving = None;
         self
     }
 

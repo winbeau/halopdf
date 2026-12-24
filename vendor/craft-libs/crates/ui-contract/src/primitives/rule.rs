@@ -35,7 +35,7 @@ impl RectSide {
 
     /// The side of a pane at `edge` that faces the window's centre, mirrored for a start or end pane under
     /// right-to-left; none for the centre.
-    pub(in crate) const fn toward_centre(edge: crate::contract::PaneEdge, rtl: bool) -> Option<RectSide> {
+    pub const fn toward_centre(edge: crate::contract::PaneEdge, rtl: bool) -> Option<RectSide> {
         use crate::contract::PaneEdge;
         match edge {
             PaneEdge::Start => Some(RectSide::end(rtl)),

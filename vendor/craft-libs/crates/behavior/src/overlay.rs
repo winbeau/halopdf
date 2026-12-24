@@ -77,30 +77,30 @@ impl MinWidth {
 #[non_exhaustive]
 pub struct PlaceRequest {
     /// The anchor in screen space.
-    pub(in crate) anchor: Rect,
+    pub anchor: Rect,
     /// The content size.
-    pub(in crate) size: Vec2,
+    pub size: Vec2,
     /// The preferred side.
-    pub(in crate) side: Side,
+    pub side: Side,
     /// The alignment along the anchor's edge.
-    pub(in crate) align: Align,
+    pub align: Align,
     /// The reading direction.
-    pub(in crate) rtl: bool,
+    pub rtl: bool,
     /// The space between anchor and overlay.
-    pub(in crate) gap: f32,
+    pub gap: f32,
     /// The narrowest the overlay may be.
-    pub(in crate) min_width: MinWidth,
+    pub min_width: MinWidth,
     /// The room the overlay must stay inside: the viewport's safe rect.
-    pub(in crate) bounds: Rect,
+    pub bounds: Rect,
     /// The side the overlay had when it opened; it keeps that side while open instead of flipping.
-    pub(in crate) kept: Option<Side>,
+    pub kept: Option<Side>,
     /// Beside the anchor, the overlay lines up with the anchor's other end when it runs past the bounds from the
     /// aligned end and fits from the other, instead of sliding: a submenu of a low row opens upward.
-    pub(in crate) flips_across: bool,
+    pub flips_across: bool,
     /// Below or above the anchor, an overlay that fits on neither side but fits the bounds keeps its height and slides
     /// over the anchor from the preferred side; only one taller than the bounds is capped. For a context menu, whose
     /// anchor is a point or a row.
-    pub(in crate) covers_anchor: bool,
+    pub covers_anchor: bool,
 }
 
 impl PlaceRequest {
@@ -146,7 +146,7 @@ impl PlaceRequest {
     }
 
     /// Sets the gap.
-    pub(in crate) const fn gap(mut self, gap: f32) -> Self {
+    pub const fn gap(mut self, gap: f32) -> Self {
         self.gap = gap;
         self
     }

@@ -7,55 +7,20 @@ pub(crate) mod on_demand;
 pub(crate) mod script;
 pub(crate) mod system;
 
-pub use defaults::deflated_default_definitions; /*G125*/
-pub use defaults::emoji_icon_font; /*G125*/
-pub use defaults::noto_emoji; /*G125*/
-pub use document::FaceBytes; /*G126*/
-pub use document::FaceState; /*G126*/
-pub(in crate) use document::MAX_DOCUMENT_FACE_BYTES; /*G126*/
-pub use faces::FaceList; /*G127*/
-pub use faces::RegularWeight; /*G127*/
-pub use faces::set_weight; /*G127*/
-pub use on_demand::FontCandidates; /*G128*/
-pub use on_demand::MAX_SCRIPT_READS; /*G128*/
-pub use on_demand::NoCandidates; /*G128*/
-pub(in crate) use on_demand::OnDemandFonts; /*G128*/
-pub use on_demand::SystemCandidates; /*G128*/
-pub use on_demand::han_for_locale; /*G128*/
-pub use on_demand::on_demand_registered; /*G128*/
-pub(in crate) use system::system_font_provider;
-pub(in crate) use system::ui_face::SYSTEM_UI_OPTICAL_SIZE; /*G129*/
-pub(in crate) use system::ui_face::SYSTEM_UI_REGULAR; /*G129*/
-pub(in crate) use system::ui_face::SYSTEM_UI_SEMIBOLD; /*G129*/
-pub(in crate) use system::ui_face::SystemUiFace; /*G129*/
-pub(in crate) use system::ui_face::poll_system_ui_face; /*G129*/
-pub(in crate) use system::ui_face::system_ui_face; /*G129*/
+pub use defaults::{deflated_default_definitions, emoji_icon_font, noto_emoji};
+pub use document::{FaceBytes, FaceState};
+pub use faces::{FaceList, RegularWeight, set_weight};
+pub use on_demand::{FontCandidates, MAX_SCRIPT_READS, NoCandidates, SystemCandidates, han_for_locale, on_demand_registered};
+pub use system::system_font_provider;
 
-mod coverage;
 mod language;
 mod served;
 mod stack;
 
-pub(in crate) use coverage::Missing; /*G130*/
-pub(in crate) use coverage::Sample; /*G130*/
-pub(in crate) use coverage::assert_covers; /*G130*/
-pub(in crate) use coverage::assert_covers_with_system; /*G130*/
-pub(in crate) use coverage::missing_glyphs; /*G130*/
-pub use craft_fonts_build::EmbeddedFace; /*G131*/
-pub(in crate) use craft_fonts_build::ServedFace; /*G131*/
-pub use language::I18nScripts; /*G132*/
-pub(in crate) use language::LanguageScripts; /*G132*/
-pub use served::loader::FetchDone; /*G133*/
-pub use served::loader::FetchWake; /*G133*/
-pub use served::loader::FontFetcher; /*G133*/
-pub(in crate) use served::loading;
-pub use stack::CjkRows; /*G134*/
-pub use stack::Emoji; /*G134*/
-pub use stack::Family; /*G134*/
-pub use stack::SEMIBOLD; /*G134*/
-pub use stack::Stack; /*G134*/
-pub use stack::SystemFonts; /*G134*/
-pub use stack::UiFonts; /*G134*/
+pub use craft_fonts_build::EmbeddedFace;
+pub use language::I18nScripts;
+pub use served::loader::{FetchDone, FetchWake, FontFetcher};
+pub use stack::{CjkRows, Emoji, Family, SEMIBOLD, Stack, SystemFonts, UiFonts};
 pub(crate) use stack::{StackFacts, stack_facts};
 
 use crate::runtime::egui::fonts as egui_fonts;

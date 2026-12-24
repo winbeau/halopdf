@@ -1,10 +1,9 @@
 //! `DocumentWindow`: a document's window, a container in its own OS viewport.
 
-
 use crate::contract::overlay::OverlayFit;
 use crate::contract::{
     Bind, BindMut, BodyCx, Common, Component, Container, ContainerProps, Cx, DragBand, HeaderRegion, Mount, NoValue, Outcome, Overlay, Pad,
-    Props as _, Role, SaveKey, Show as _, Sizing, WordSetCx as _,
+    Props as _, Role, Show as _, Sizing, WordSetCx as _,
 };
 use crate::runtime::env::Label;
 use crate::runtime::memory::{Remember as _, sub};
@@ -15,7 +14,6 @@ use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
 use craft_behavior::placement::{capped, cascade, monitor_of};
 use craft_behavior::{Metrics, Monitor, Sense};
 use craft_host::target::WindowState;
-use craft_window::{WindowId, WindowList};
 use egui::{Rect, Response, Ui, Vec2, ViewportId};
 
 /// The style of a document window: the surface comes from the container.
@@ -34,16 +32,16 @@ pub struct DocumentWindowStyle {
 #[non_exhaustive]
 pub struct DocumentWindowOutput {
     /// The window's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the window was asked to close in this pass: its OS close button or the fallback layer's close action.
     /// Reported once for each request. The window stays until the app stops showing it.
-    pub(in crate) close_requested: Option<CloseReason>,
+    pub close_requested: Option<CloseReason>,
     /// The window has OS focus. False in the fallback layer, which has no window of its own.
-    pub(in crate) focused: bool,
+    pub focused: bool,
     /// The step of a cascade of windows (`size.window.cascade`): the `step` of [`DocumentWindow::cascaded`].
-    pub(in crate) cascade: f32,
+    pub cascade: f32,
     /// The window gained OS focus in this pass.
-    pub(in crate) focus_gained: bool,
+    pub focus_gained: bool,
     /// Whether the window took the size a zoom edit asked for in this pass (`Fits`: the host centres the document) or
     /// the work area capped it (`Capped`: the zoomed spot stays); `None` when nothing was asked or sent.
     pub wrapped: Option<Wrapped>,
@@ -148,25 +146,6 @@ impl<'a> DocumentWindow<'a> {
         DocumentWindow { common: Common::new(), props, open: Bind::given(true), activate: None, raise: false, closed: None }.label(title)
     }
 
-    /// Changes the layer the window falls back to, for the settings without a setter of their own: the smallest and
-    /// largest size (`Overlay::size_limits`), which the OS window takes as its limits.
-    #[must_use]
-    pub fn overlay(mut self, change: impl FnOnce(Overlay) -> Overlay) -> Self {
-        self.props = match std::mem::take(&mut self.props.mount) {
-            Mount::Viewport { fallback, spec } => self.props.mount(Mount::Viewport { fallback: change(fallback), spec }),
-            other => self.props.mount(other),
-        };
-        self
-    }
-
-    /// Where the window is, as its outer rect in desktop points. A saved placement comes first. The window is kept
-    /// at `rect` while the app shows it, so an app whose user moves the window keeps `rect` where the window went
-    /// (its [`WindowHost::facts`]); else the window goes back at the next pass.
-    #[must_use]
-    pub(in crate) fn first_placed(self, rect: Rect) -> Self {
-        self.overlay(|overlay| overlay.placed(rect))
-    }
-
     /// Stands the window at `level` among the windows, in place of an ordinary window's. With
     /// [`WindowLevel::Palette`] a document window stays above the app's main window while the app is active, as a
     /// floating document does in the references, drops below a blocking dialog in another window, and hides while the
@@ -183,35 +162,11 @@ impl<'a> DocumentWindow<'a> {
         self
     }
 
-    /// Whether the user can resize the window.
-    #[must_use]
-    pub(in crate) fn resizable(self, on: bool) -> Self {
-        self.overlay(|overlay| overlay.resizable(on))
-    }
-
-    /// Makes the window the active one of `windows` when it gains OS focus: the entry `id` the app opened for this
-    /// document. The Window menu's check mark follows.
-    #[must_use]
-    pub(in crate) fn in_list<T>(mut self, windows: &'a mut WindowList<T>, id: WindowId) -> Self {
-        self.activate = Some(Box::new(move || {
-            windows.focus(id);
-        }));
-        self
-    }
-
-    /// Saves the window's placement and size under `key`, so a reopened document sits where it was left. Build the key
-    /// of each document with [`SaveKey::named`].
-    #[must_use]
-    pub(in crate) fn remember(mut self, key: SaveKey) -> Self {
-        self.props = self.props.save(key);
-        self
-    }
-
     /// Where a window of `size` opens when it follows the window at `previous`: one cascade `step` down and across
     /// on the monitor showing most of `previous`; an axis on which that would leave the monitor starts again at the
     /// monitor's edge. `previous`, `size` and `step` are points of a window whose scale is `scale`. Without
     /// `monitors` the step is not bounded.
-    pub(in crate) fn cascade_in(previous: Rect, size: Vec2, monitors: &[Monitor], scale: f32, step: f32) -> Rect {
+    pub fn cascade_in(previous: Rect, size: Vec2, monitors: &[Monitor], scale: f32, step: f32) -> Rect {
         let previous_px = Rect::from_min_max(previous.min * scale, previous.max * scale);
         match monitor_of(monitors, previous_px) {
             Some(monitor) => cascade(previous, size, monitor.points_at(scale), step),

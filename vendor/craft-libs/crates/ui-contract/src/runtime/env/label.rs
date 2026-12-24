@@ -92,11 +92,11 @@ impl From<Label> for Cow<'static, str> {
 /// `Tone::Bad`; `effective_tone` is the one place that default is decided.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct Message {
+pub struct Message {
     /// The text.
     pub text: Label,
     /// The tone, when it is not the one the kind of validity implies.
-    pub(in crate) tone: Option<Tone>,
+    pub tone: Option<Tone>,
 }
 
 impl Message {
@@ -105,14 +105,8 @@ impl Message {
         Message { text: text.into(), tone: None }
     }
 
-    /// The message in `tone`.
-    pub(in crate) fn tone(mut self, tone: Tone) -> Self {
-        self.tone = Some(tone);
-        self
-    }
-
     /// The tone the message shows in: its own, else `Warn` when it belongs to a `Validity::Warn` (`warn`), else `Bad`.
-    pub(in crate) fn effective_tone(&self, warn: bool) -> Tone {
+    pub fn effective_tone(&self, warn: bool) -> Tone {
         self.tone.unwrap_or(if warn { Tone::Warn } else { Tone::Bad })
     }
 }

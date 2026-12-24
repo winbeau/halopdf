@@ -77,7 +77,7 @@ struct CompletedSweep {
 }
 
 #[derive(Default)]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ struct Record {
+struct Record {
     pass: u64,
     sweep: Option<Sweep>,
     path: Arc<Vec<Segment>>,
@@ -143,11 +143,11 @@ impl Record {
 }
 
 pub(crate) struct ToggleTarget {
-    pub(in crate) id: Id,
-    pub(in crate) layer: areas::Layer,
-    pub(in crate) visible: Rect,
-    pub(in crate) enabled: bool,
-    pub(in crate) press: PressPhase,
+    pub id: Id,
+    pub layer: areas::Layer,
+    pub visible: Rect,
+    pub enabled: bool,
+    pub press: PressPhase,
 }
 
 pub(crate) fn value(ctx: &Context, target: ToggleTarget, group: Id, on: Option<bool>) -> Option<bool> {

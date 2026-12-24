@@ -9,16 +9,16 @@ use std::collections::HashMap;
 
 /// A command a name can stand for.
 #[derive(Clone, Debug)]
-pub(in crate) struct Candidate {
+pub struct Candidate {
     /// A command id such as `select.all`; a `tool:` or `panel:` prefix is ignored.
-    pub(in crate) id: String,
+    pub id: String,
     /// Its labels: the English one, the one in the interface language, other names.
-    pub(in crate) labels: Vec<String>,
+    pub labels: Vec<String>,
 }
 
 /// What a name stands for, as far as [`propose`] can tell.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) enum Proposal {
+pub enum Proposal {
     /// The candidate at this index of the list, with its score (0 to 1).
     Match(usize, f64),
     /// The best candidates, best first, when none stands out.
@@ -26,16 +26,16 @@ pub(in crate) enum Proposal {
 }
 
 /// The lowest score [`Proposal::Match`] proposes.
-pub(in crate) const THRESHOLD: f64 = 0.6;
+pub const THRESHOLD: f64 = 0.6;
 /// How far the best score must lead the next one to be proposed.
-pub(in crate) const MARGIN: f64 = 0.1;
+pub const MARGIN: f64 = 0.1;
 /// The most candidates a [`Proposal::Choice`] lists.
-pub(in crate) const CHOICES: usize = 5;
+pub const CHOICES: usize = 5;
 /// The lowest score a [`Proposal::Choice`] lists.
-pub(in crate) const CHOICE_FLOOR: f64 = 0.3;
+pub const CHOICE_FLOOR: f64 = 0.3;
 /// How many characters of a name or label are compared; the rest is ignored, so a long name
 /// costs no more than this.
-pub(in crate) const MAX_NAME_CHARS: usize = 200;
+pub const MAX_NAME_CHARS: usize = 200;
 
 /// The first [`MAX_NAME_CHARS`] characters of `s`.
 fn head(s: &str) -> &str {
@@ -172,13 +172,13 @@ impl Prepared {
 /// digits compared without case; else the best of word overlap and character-pair similarity, the
 /// latter counted a little lower. Only the first [`MAX_NAME_CHARS`] characters of the name and
 /// of each label count.
-pub(in crate) fn score(name: &str, candidate: &Candidate) -> f64 {
+pub fn score(name: &str, candidate: &Candidate) -> f64 {
     Prepared::of(candidate).score(&Text::of(name))
 }
 
 /// The candidate `name` stands for, when one scores at least 0.6 and 0.1 ahead of every other; else
 /// the best five that score at least 0.3, to choose from.
-pub(in crate) fn propose(name: &str, candidates: &[Candidate]) -> Proposal {
+pub fn propose(name: &str, candidates: &[Candidate]) -> Proposal {
     Matcher::new(candidates).propose(name)
 }
 
@@ -197,7 +197,7 @@ pub struct Matcher {
 
 impl Matcher {
     /// Prepares `candidates` once for many [`Matcher::propose`] calls.
-    pub(in crate) fn new(candidates: &[Candidate]) -> Self {
+    pub fn new(candidates: &[Candidate]) -> Self {
         let prepared: Vec<Prepared> = candidates.iter().map(Prepared::of).collect();
         let (mut exact, mut by_word, mut by_pair) = (HashMap::new(), HashMap::new(), HashMap::new());
         fn add<K: std::hash::Hash + Eq>(map: &mut HashMap<K, Vec<usize>>, key: K, i: usize) {

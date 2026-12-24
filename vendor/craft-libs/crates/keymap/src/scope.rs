@@ -5,7 +5,7 @@ use std::fmt;
 use serde::{Deserialize, Deserializer, Serialize};
 
 /// Longest scope name, in bytes.
-pub(in crate) const MAX_SCOPE_NAME: usize = 64;
+pub const MAX_SCOPE_NAME: usize = 64;
 
 const APP: &str = "Application";
 
@@ -72,13 +72,8 @@ impl CommandScope {
         self.0
     }
 
-    /// Whether this is the application scope.
-    pub(in crate) fn is_app(self) -> bool {
-        self.0 == APP
-    }
-
     /// The matching [`Scope`], `None` when the name is not a valid scope name.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn scope(self) -> Option<Scope> {
+    pub fn scope(self) -> Option<Scope> {
         Scope::new(self.0)
     }
 }
@@ -124,10 +119,10 @@ pub struct Active<'a> {
 
 impl<'a> Active<'a> {
     /// No panel focused, no context, not typing.
-    pub(in crate) const NONE: Active<'static> = Active { panel: None, contexts: &[], typing: false };
+    pub const NONE: Active<'static> = Active { panel: None, contexts: &[], typing: false };
 
     /// Only `panel` focused: no context, not typing.
-    pub(in crate) const fn panel(panel: &'a str) -> Active<'a> {
+    pub const fn panel(panel: &'a str) -> Active<'a> {
         Active { panel: Some(panel), contexts: &[], typing: false }
     }
 }
@@ -156,7 +151,7 @@ impl Scopes {
 
     /// Two panels that show the same thing and share their shortcuts (EffectCraft's Timeline and
     /// Composition).
-    pub(in crate) fn with_share(mut self, a: &str, b: &str) -> Scopes {
+    pub fn with_share(mut self, a: &str, b: &str) -> Scopes {
         if !self.shares(a, b) {
             self.shares.push((a.to_string(), b.to_string()));
         }
@@ -165,7 +160,7 @@ impl Scopes {
 
     /// Whether another panel's shortcut still runs when nothing nearer claims the chord. On by
     /// default.
-    pub(in crate) fn with_panel_fallthrough(mut self, on: bool) -> Scopes {
+    pub fn with_panel_fallthrough(mut self, on: bool) -> Scopes {
         self.panel_fallthrough = on;
         self
     }
@@ -181,12 +176,12 @@ impl Scopes {
     }
 
     /// Whether panel fallthrough is on: see [`Scopes::with_panel_fallthrough`].
-    pub(in crate) fn panel_fallthrough(&self) -> bool {
+    pub fn panel_fallthrough(&self) -> bool {
         self.panel_fallthrough
     }
 
     /// Whether `scope` is the application or a registered panel, context or sharing panel.
-    pub(in crate) fn knows(&self, scope: &Scope) -> bool {
+    pub fn knows(&self, scope: &Scope) -> bool {
         let name = scope.as_str();
         scope.is_app()
             || self.panels.iter().any(|p| p == name)
@@ -210,32 +205,15 @@ impl Scopes {
     }
 
     /// Whether panels `a` and `b` (in either order) share their shortcuts.
-    pub(in crate) fn shares(&self, a: &str, b: &str) -> bool {
+    pub fn shares(&self, a: &str, b: &str) -> bool {
         self.shares.iter().any(|(x, y)| (x == a && y == b) || (x == b && y == a))
-    }
-
-    /// How strongly a binding in `scope` claims a chord: lower wins, `None` does not run. An active
-    /// context 0, the focused panel 1, a panel sharing with it 2, the application 3, any other
-    /// panel 4 with fallthrough on. An inactive context never runs.
-    // from effectcraft#1266 `scope_rank`
-    pub(in crate) fn rank(&self, scope: &Scope, active: &Active) -> Option<u8> {
-        let name = scope.as_str();
-        match self.kind_of(name) {
-            ScopeKind::Context => active.contexts.contains(&name).then_some(0),
-            ScopeKind::Application => Some(3),
-            ScopeKind::Panel => match active.panel {
-                Some(p) if p == name => Some(1),
-                Some(p) if self.shares(p, name) => Some(2),
-                _ => self.panel_fallthrough.then_some(4),
-            },
-        }
     }
 
     /// [`rank`](Self::rank) for a focus inside nested panels: `outer` lists the panels around the focused one,
     /// which claim a chord after it and before the panels that share with it. An active context 0, the
     /// focused panel 1, an enclosing panel 2, a panel sharing with the focused one 3, the application 4,
     /// any other panel 5 with fallthrough on.
-    pub(in crate) fn rank_nested(&self, scope: &Scope, active: &Active, outer: &[&str]) -> Option<u8> {
+    pub fn rank_nested(&self, scope: &Scope, active: &Active, outer: &[&str]) -> Option<u8> {
         let name = scope.as_str();
         match self.kind_of(name) {
             ScopeKind::Context => active.contexts.contains(&name).then_some(0),

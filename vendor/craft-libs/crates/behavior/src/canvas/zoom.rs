@@ -29,7 +29,7 @@ impl ZoomLadder {
     pub const MAX: f64 = 128.0;
 
     /// Zoom In / Zoom Out rungs (1 = 100 %).
-    pub(in crate) const STEPS: [f64; 33] = [
+    pub const STEPS: [f64; 33] = [
         0.001,
         0.002,
         0.003,

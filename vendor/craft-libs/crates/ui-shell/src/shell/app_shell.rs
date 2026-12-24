@@ -6,8 +6,7 @@ mod dialogs;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub(in crate) use self::dialogs::ShellDialogsCx; /*G0*/
-pub(in crate) use self::dialogs::WindowDialogs; /*G0*/
+pub use self::dialogs::WindowDialogs;
 use super::canvas_shell::slots as keys;
 use super::regions::{Claim, SlotSize, layout};
 use super::reveal::{Aim, Reveal, Tracking};
@@ -117,7 +116,7 @@ impl ShellRegion {
 
     /// The content of a shell shown inside a region of another window: it fills its room, answers the screen-mode
     /// commands of its own scope and never frames or resizes the OS window.
-    pub(in crate) fn embedded() -> Self {
+    pub fn embedded() -> Self {
         let props =
             ContainerProps::new().sizing(crate::contract::Sizing::Fill).surface(SurfaceKind::Background).command_scope(ScreenModeCommands::SCOPE);
         ShellRegion { common: Common::new(), props, shell: None, mode_set: None, senses_surface: false }
@@ -301,7 +300,7 @@ pub struct AppShellOutput {
     pub revealed: bool,
     /// The panels are hidden while the tools and bars stay (Shift+Tab). A body that hosts panels reads it with
     /// `ShellCx::panels_hidden`.
-    pub(in crate) panels_hidden: bool,
+    pub panels_hidden: bool,
     /// The screen mode after this pass.
     pub screen_mode: ScreenMode,
     /// Whether the drop-down slot ([`Slot::drops`]) shows after this pass. A host that binds `dropped` with
@@ -427,12 +426,6 @@ impl<'a, S> AppShell<'a, S> {
         }
     }
 
-    /// A window with no chrome (a torn-off document window): only a body, with the same window scope. Slots added to
-    /// it are not shown.
-    pub(in crate) fn bare(window: WindowKey) -> Self {
-        AppShell { bare: true, ..Self::new(window) }
-    }
-
     /// A shell shown inside a region of another window (a story cell, a preview). Its screen modes act inside its
     /// region: full screen hides and reveals its slots there and never asks the OS window for anything. `window` keys
     /// its state, its Tab toggle and its dialog host, so two embedded shells need two keys.
@@ -450,12 +443,6 @@ impl<'a, S> AppShell<'a, S> {
     pub fn title(mut self, slot: Slot, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
         self.title = Some(Placed { slot, edge: PaneEdge::Top, title: true, named: None, add: Box::new(add) });
         self
-    }
-
-    /// The title bar slot with the host's menu bar flag: `visible` shows it, and it reveals in body-only mode only when
-    /// it is on.
-    pub(in crate) fn title_bar_if(self, visible: bool, add: impl FnMut(&mut Ui, &mut BodyCx<'_>, &mut S) + 'a) -> Self {
-        self.title(Slot::new(keys::TITLE).visible(visible).reveal_if(visible), add)
     }
 
     /// The options bar, a top slot keyed `"options"` that reveals in body-only mode.

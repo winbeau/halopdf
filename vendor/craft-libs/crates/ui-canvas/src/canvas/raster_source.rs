@@ -52,7 +52,7 @@ impl PixelRect {
 
     /// The part inside both; empty when they do not overlap.
     #[must_use]
-    pub(in crate) fn intersect(&self, other: &PixelRect) -> PixelRect {
+    pub fn intersect(&self, other: &PixelRect) -> PixelRect {
         let r = PixelRect::new(self.x0.max(other.x0), self.y0.max(other.y0), self.x1.min(other.x1), self.y1.min(other.y1));
         if r.is_empty() { PixelRect::default() } else { r }
     }

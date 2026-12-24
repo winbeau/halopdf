@@ -13,21 +13,14 @@ type Replacement<K, S> = for<'a> fn(&StyleCx<'a>, K) -> S;
 
 /// The replacements an app asks for, collected before `runtime::install` freezes them.
 #[derive(Default)]
-pub(in crate) struct StyleReplacements {
+pub struct StyleReplacements {
     entries: Vec<(TypeId, &'static str, Arc<dyn Any + Send + Sync>)>,
 }
 
 impl StyleReplacements {
     /// No replacements.
-    pub(in crate) const fn new() -> Self {
+    pub const fn new() -> Self {
         StyleReplacements { entries: Vec::new() }
-    }
-
-    /// Replaces the style function of the component whose style key is `K`. Two replacements for one key are an
-    /// install error.
-    pub fn push<K: StyleKey, S: ComponentStyle>(&mut self, f: Replacement<K, S>) -> &mut Self {
-        self.entries.push((TypeId::of::<K>(), std::any::type_name::<K>(), Arc::new(f)));
-        self
     }
 
     /// The map `install` stores in context data.
@@ -45,7 +38,7 @@ impl StyleReplacements {
 /// Two replacements named one style key.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct DuplicateStyle(pub(in crate) &'static str);
+pub struct DuplicateStyle(pub &'static str);
 
 /// The frozen replacements of a context.
 #[derive(Default)]

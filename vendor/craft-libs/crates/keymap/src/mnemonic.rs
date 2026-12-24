@@ -14,7 +14,7 @@ pub fn marked(label: &str, folder: &Folder) -> (String, Option<char>) {
 }
 
 /// [`marked`] with the character index of the marked letter in the returned text.
-pub(in crate) fn marked_at(label: &str, folder: &Folder) -> (String, Option<(char, usize)>) {
+pub fn marked_at(label: &str, folder: &Folder) -> (String, Option<(char, usize)>) {
     let turkic = folder.turkic();
     let mut text = String::with_capacity(label.len());
     let mut mark = None;

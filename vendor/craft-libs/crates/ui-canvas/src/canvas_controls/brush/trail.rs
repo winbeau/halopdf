@@ -3,9 +3,8 @@
 use crate::canvas::canvas_space;
 use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
 use crate::primitives::{Revision, Serials, TextureState, TextureStore, TextureStoreOptions};
-use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
-use craft_behavior::kurbo::{Point, Rect};
+use craft_behavior::kurbo::Rect;
 use craft_behavior::{Input, Metrics};
 use egui::epaint::{Mesh, Vertex};
 use egui::{Color32, ColorImage, Response, Shape, pos2};
@@ -38,22 +37,6 @@ pub struct CoverageMask {
     id: u64,
 }
 
-/// The texel indices that `lo..hi` (document units, along one axis from `origin`) touch, clamped to `0..extent`.
-fn texel_span(lo: f64, hi: f64, origin: f64, scale: f64, extent: u32) -> Option<(u32, u32)> {
-    if lo.is_nan() || hi.is_nan() {
-        return None;
-    }
-    let top = f64::from(extent);
-    let first = ((lo - origin) / scale).floor().clamp(0.0, top);
-    let last = ((hi - origin) / scale).ceil().clamp(0.0, top);
-    (first < last).then_some((first as u32, last as u32))
-}
-
-/// A coverage in 0..=1 as a byte; a NaN is none.
-fn byte(coverage: f32) -> u8 {
-    (coverage.clamp(0.0, 1.0) * 255.0).round() as u8
-}
-
 impl CoverageMask {
     /// A mask over `bounds` with no side longer than `max_side` texels. Its texture's key comes from `serials`, which
     /// the masks of one owner share.
@@ -67,93 +50,6 @@ impl CoverageMask {
         let size = (extent(bounds.width()), extent(bounds.height()));
         let len = size.0 as usize * size.1 as usize;
         CoverageMask { bounds, scale, size, texels: vec![0; len], base: vec![0; len], dirty: None, revision: 0, id: serials.mint() }
-    }
-
-    /// Stamps the capsule from `from` to `to` (document units) of radius `radius`, keeping the larger coverage.
-    pub(in crate) fn stamp_capsule(&mut self, from: Point, to: Point, radius: f64) {
-        let finite = [from.x, from.y, to.x, to.y, radius].iter().all(|v| v.is_finite());
-        if !finite || radius < 0.0 {
-            return;
-        }
-        // Texel units from here on: texel (i, j) has its centre at (i + 0.5, j + 0.5).
-        let to_texels = |p: Point| ((p.x - self.bounds.x0) / self.scale, (p.y - self.bounds.y0) / self.scale);
-        let (a, b) = (to_texels(from), to_texels(to));
-        let r = radius / self.scale;
-        let reach = r + 1.0;
-        let Some((x0, x1)) = texel_span(a.0.min(b.0) - reach, a.0.max(b.0) + reach, 0.0, 1.0, self.size.0) else { return };
-        let Some((y0, y1)) = texel_span(a.1.min(b.1) - reach, a.1.max(b.1) + reach, 0.0, 1.0, self.size.1) else { return };
-        let along = (b.0 - a.0, b.1 - a.1);
-        let length_squared = along.0 * along.0 + along.1 * along.1;
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let (px, py) = (f64::from(x) + 0.5 - a.0, f64::from(y) + 0.5 - a.1);
-                let t = if length_squared > 0.0 { ((px * along.0 + py * along.1) / length_squared).clamp(0.0, 1.0) } else { 0.0 };
-                let distance = (px - along.0 * t).hypot(py - along.1 * t);
-                // One texel of smooth edge, centred on the radius.
-                let value = byte((r + 0.5 - distance) as f32);
-                let texel = &mut self.texels[y as usize * self.size.0 as usize + x as usize];
-                *texel = (*texel).max(value);
-            }
-        }
-        self.touch([x0, y0, x1, y1]);
-    }
-
-    /// Writes `max(coverage(point), base)` into the texels of `rect`; `coverage` is asked at document points.
-    pub(in crate) fn restamp(&mut self, rect: Rect, coverage: impl Fn(Point) -> f32) {
-        let rect = rect.abs();
-        let Some((x0, x1)) = texel_span(rect.x0, rect.x1, self.bounds.x0, self.scale, self.size.0) else { return };
-        let Some((y0, y1)) = texel_span(rect.y0, rect.y1, self.bounds.y0, self.scale, self.size.1) else { return };
-        for y in y0..y1 {
-            for x in x0..x1 {
-                let (left, top) = (self.bounds.x0 + f64::from(x) * self.scale, self.bounds.y0 + f64::from(y) * self.scale);
-                let mut sample = coverage(Point::new(left + self.scale / 2.0, top + self.scale / 2.0)).max(0.0);
-                // A texel wider than a document unit shows what any of its corners covers, so a thin stroke stays visible.
-                if self.scale > 1.0 {
-                    for corner in [(left, top), (left + self.scale, top), (left, top + self.scale), (left + self.scale, top + self.scale)] {
-                        sample = sample.max(coverage(Point::new(corner.0, corner.1)));
-                    }
-                }
-                let at = y as usize * self.size.0 as usize + x as usize;
-                self.texels[at] = byte(sample).max(self.base[at]);
-            }
-        }
-        self.touch([x0, y0, x1, y1]);
-    }
-
-    /// Starts a stroke: the coverage so far becomes the base `restamp` keeps.
-    pub(in crate) fn begin_stroke(&mut self) {
-        self.base.copy_from_slice(&self.texels);
-    }
-
-    /// The coverage at the document point `at`, 0 outside the mask.
-    pub(in crate) fn coverage_at(&self, at: Point) -> u8 {
-        let index = |value: f64, origin: f64, extent: u32| {
-            let texel = ((value - origin) / self.scale).floor();
-            (texel >= 0.0 && texel < f64::from(extent)).then_some(texel as usize)
-        };
-        match (index(at.x, self.bounds.x0, self.size.0), index(at.y, self.bounds.y0, self.size.1)) {
-            (Some(x), Some(y)) => self.texels[y * self.size.0 as usize + x],
-            _ => 0,
-        }
-    }
-
-    /// Document units per texel.
-    pub(in crate) fn scale(&self) -> f64 {
-        self.scale
-    }
-
-    /// The mask's size in texels, width then height.
-    pub fn size(&self) -> (u32, u32) {
-        self.size
-    }
-
-    /// Records a write to the texels `area` (`[x0, y0, x1, y1]`, end exclusive).
-    fn touch(&mut self, area: [u32; 4]) {
-        self.revision += 1;
-        self.dirty = Some(match self.dirty {
-            Some(held) => [held[0].min(area[0]), held[1].min(area[1]), held[2].max(area[2]), held[3].max(area[3])],
-            None => area,
-        });
     }
 
     /// The texels of `area` as a coverage image: white with alpha as coverage, so the quad's vertex colour tints it.
@@ -182,7 +78,7 @@ impl CoverageMask {
 /// What the trail shows its footprint as.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum TrailTone {
+pub enum TrailTone {
     /// The marquee's colour.
     #[default]
     Light,
@@ -218,13 +114,6 @@ pub struct StrokeTrail<'a> {
     /// What the footprint shows as.
     #[prop]
     tone: TrailTone,
-}
-
-impl<'a> StrokeTrail<'a> {
-    /// A trail named `label` over `mask`.
-    pub(in crate) fn new(label: impl Into<Label>, mask: &'a mut CoverageMask) -> Self {
-        StrokeTrail { common: Common::new(), mask, tone: TrailTone::Light }.label(label)
-    }
 }
 
 impl Component for StrokeTrail<'_> {

@@ -35,7 +35,7 @@ pub trait FontFetcher: Send + Sync {
 
 /// The context's loader.
 #[derive(Default)]
-#[allow(dead_code, unused_imports)]/*K*/ struct Slot(Option<Arc<Loader>>);
+struct Slot(Option<Arc<Loader>>);
 
 fn loader_of(ctx: &Context) -> Option<Arc<Loader>> {
     memory::with::<Slot, _>(ctx, |slot| slot.0.clone())
@@ -69,10 +69,6 @@ pub(in crate::fonts) fn install(ctx: &Context, mut stack: Stack, fetcher: Arc<dy
     for key in fetch {
         loader.fetch(key);
     }
-}
-
-pub(in crate::fonts) fn loading(ctx: &Context) -> bool {
-    loader_of(ctx).is_some_and(|loader| !loader.lock().ui_pending.is_empty())
 }
 
 /// The context's fetched files and the stack they go into. Also the provider asked for characters

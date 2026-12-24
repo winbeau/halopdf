@@ -29,8 +29,3 @@ pub fn readout(cx: &CxCore<'_>, at: Pos2, rows: &[(Label, String)]) {
 pub(super) fn shown(ctx: &Context) -> bool {
     Env::of_root(ctx).view().get::<ShowReadouts>().0
 }
-
-/// [`readout`] that the Show Transformation Values gate ([`ShowReadouts`]) never silences: brush size readouts.
-pub(in crate) fn hud(cx: &CxCore<'_>, at: Pos2, rows: &[(Label, String)]) {
-    ghost::readout(&cx.ctx, &cx.env, at, rows);
-}

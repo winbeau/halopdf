@@ -57,11 +57,11 @@ pub(crate) fn close_on_pick(ctx: &Context) {
 /// the rule lives once.
 pub(crate) struct RowInput {
     /// The pointer moved in this pass.
-    pub(in crate) moving: bool,
+    pub moving: bool,
     /// The pointer is over the row.
-    pub(in crate) hovered: bool,
+    pub hovered: bool,
     /// The row holds the focus.
-    pub(in crate) focused: bool,
+    pub focused: bool,
     keyboard: bool,
     gained: bool,
     started: bool,
@@ -139,7 +139,7 @@ pub struct MenuItemOutput {
     pub ran: bool,
     /// A submenu row asks for its submenu to open: the pointer rested on it, Forward (Right, mirrored under
     /// right-to-left) was pressed on it, or it was activated.
-    pub(in crate) opens_submenu: bool,
+    pub opens_submenu: bool,
     /// A submenu row's submenu is the open one of its level: show the `Menu` after the row.
     pub submenu_open: bool,
     /// The row is its level's active row: the pointer moved onto it, or the keyboard moved to it.
@@ -219,7 +219,7 @@ fn label_line(area: Rect, detail: f32) -> Rect {
 /// What a menu row shows as its shortcut.
 #[derive(Clone, Debug, Default, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum MenuShortcut {
+pub enum MenuShortcut {
     /// The bound command's chord; none for a row with no command.
     #[default]
     Command,
@@ -230,7 +230,7 @@ pub(in crate) enum MenuShortcut {
 }
 
 /// What paints a menu row's sample into its rect.
-pub(in crate) type MenuSamplePaint<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
+pub type MenuSamplePaint<'a> = Box<dyn FnOnce(&ContentPainterCx, Rect) + 'a>;
 
 /// A row of a menu: a label, an optional icon, a check or radio mark, shortcut text and a detail line under the label.
 /// A row bound to a command takes its label, shortcut, enabled and checked state from the command and fires it as a

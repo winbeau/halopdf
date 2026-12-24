@@ -574,7 +574,7 @@ impl ListRow<'_> {
 
 /// The indent steps of a tree row at `depth`: a leaf inside a group indents one more level, past its parent's
 /// disclosure column. A source that indents a row's sub-rows (`ItemSource::sub_row`) counts from it.
-pub(in crate) fn tree_steps(depth: usize, group: bool) -> usize {
+pub fn tree_steps(depth: usize, group: bool) -> usize {
     if depth > 0 && !group { depth + 1 } else { depth }
 }
 
@@ -640,7 +640,7 @@ pub struct RowPlacement {
     /// The trailing items, `None` for one that dropped out.
     pub items: Vec<Option<Rect>>,
     /// The disclosure column of a group row.
-    pub(in crate) disclosure: Option<Rect>,
+    pub disclosure: Option<Rect>,
     /// The label's least width under the fixed sizes.
     pub min_label: f32,
 }

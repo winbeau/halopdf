@@ -17,8 +17,8 @@ use egui::{Align, Id, Layout, Pos2, Rect, Ui, UiBuilder, Vec2};
 /// The slots of a container's own header parts at the edges of the header's line (`Container::header_parts`).
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct HeaderSlots {
-    pub(in crate) start: Option<Rect>,
-    pub(in crate) end: Option<Rect>,
+    pub start: Option<Rect>,
+    pub end: Option<Rect>,
 }
 
 /// Whether the footer sits in the end region: it asks to, and the container has one.

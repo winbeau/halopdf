@@ -44,7 +44,7 @@ pub enum ScreenModeSet {
 
 impl ScreenModeSet {
     /// The modes the set cycles through, in order.
-    pub(in crate) fn modes(self) -> &'static [ScreenMode] {
+    pub fn modes(self) -> &'static [ScreenMode] {
         match self {
             ScreenModeSet::Panels => &[ScreenMode::Standard, ScreenMode::FullScreenWithMenuBar, ScreenMode::FullScreen],
             ScreenModeSet::Document => &[ScreenMode::Standard, ScreenMode::FullScreenWithMenuBar, ScreenMode::Focus, ScreenMode::Immersive],
@@ -55,7 +55,7 @@ impl ScreenModeSet {
 impl ScreenMode {
     /// The surface around the body in this mode: `Some(Scrim)` for `Focus` only, `None` for every other mode.
     /// Immersive fills the room with the body's own canvas, so it paints nothing behind it.
-    pub(in crate) fn surround(self) -> Option<SurfaceKind> {
+    pub fn surround(self) -> Option<SurfaceKind> {
         (self == Self::Focus).then_some(SurfaceKind::Scrim)
     }
 
@@ -70,12 +70,12 @@ impl ScreenMode {
     }
 
     /// Whether the document tabs show.
-    pub(in crate) fn tabs_visible(self) -> bool {
+    pub fn tabs_visible(self) -> bool {
         self == Self::Standard
     }
 
     /// Whether the window is in OS full screen.
-    pub(in crate) fn is_full_screen(self) -> bool {
+    pub fn is_full_screen(self) -> bool {
         self != Self::Standard
     }
 
@@ -87,7 +87,7 @@ impl ScreenMode {
 
     /// The mode Shift+F selects: the one before this in `set`'s order, wrapping to the last. A mode outside the set
     /// steps to Standard.
-    pub(in crate) fn previous(self, set: ScreenModeSet) -> Self {
+    pub fn previous(self, set: ScreenModeSet) -> Self {
         self.step(set, set.modes().len().saturating_sub(1))
     }
 
@@ -106,7 +106,7 @@ impl ScreenMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, craft_ui_macros::CommandSet)]
 #[command(prefix = "screenMode", scope = "window")]
 #[non_exhaustive]
-pub(in crate) enum ScreenModeCommands {
+pub enum ScreenModeCommands {
     /// Everything shows.
     #[command(label = "Standard Screen Mode", kind = "radio", group = "screen_mode")]
     Standard,
@@ -131,17 +131,6 @@ pub(in crate) enum ScreenModeCommands {
 }
 
 impl ScreenModeCommands {
-    /// The command that selects `mode`.
-    pub(in crate) const fn of(mode: ScreenMode) -> Self {
-        match mode {
-            ScreenMode::Standard => ScreenModeCommands::Standard,
-            ScreenMode::FullScreenWithMenuBar => ScreenModeCommands::FullScreenWithMenuBar,
-            ScreenMode::FullScreen => ScreenModeCommands::FullScreen,
-            ScreenMode::Focus => ScreenModeCommands::Focus,
-            ScreenMode::Immersive => ScreenModeCommands::Immersive,
-        }
-    }
-
     /// The mode the command leaves a window in that is in `current`.
     pub fn apply(self, current: ScreenMode, set: ScreenModeSet) -> ScreenMode {
         match self {

@@ -111,7 +111,7 @@ struct Generations {
 
 impl crate::runtime::frame::Stored for Generations {}
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, f: impl FnOnce(&mut Generations) -> R) -> R {
+fn with<R>(ctx: &Context, f: impl FnOnce(&mut Generations) -> R) -> R {
     PerViewport::<Generations>::with(ctx, pass::current_viewport(ctx), f)
 }
 

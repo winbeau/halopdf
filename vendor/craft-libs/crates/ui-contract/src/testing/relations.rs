@@ -36,28 +36,18 @@ pub fn same_column(a: Rect, b: Rect) -> bool {
     aligned_left(a, b) && (a.width() - b.width()).abs() <= EPS
 }
 
-/// `a` and `b` share a horizontal centre.
-pub(in crate) fn centred_across(a: Rect, b: Rect) -> bool {
-    (a.center().x - b.center().x).abs() <= EPS
-}
-
-/// `a` and `b` share a vertical centre: they stand on one line.
-pub(in crate) fn on_one_line(a: Rect, b: Rect) -> bool {
-    (a.center().y - b.center().y).abs() <= EPS
-}
-
 /// `inner` lies within `outer`.
 pub fn inside(inner: Rect, outer: Rect) -> bool {
     inner.min.x >= outer.min.x - EPS && inner.min.y >= outer.min.y - EPS && inner.max.x <= outer.max.x + EPS && inner.max.y <= outer.max.y + EPS
 }
 
 /// `a` and `b` are equally tall.
-pub(in crate) fn same_height(a: Rect, b: Rect) -> bool {
+pub fn same_height(a: Rect, b: Rect) -> bool {
     (a.height() - b.height()).abs() <= EPS
 }
 
 /// `right_to_left` is `left_to_right` reflected across the vertical middle of `within`, with the same size and height.
-pub(in crate) fn mirrored(left_to_right: Rect, right_to_left: Rect, within: Rect) -> bool {
+pub fn mirrored(left_to_right: Rect, right_to_left: Rect, within: Rect) -> bool {
     let reflected_min = within.min.x + (within.max.x - left_to_right.max.x);
     (right_to_left.min.x - reflected_min).abs() <= EPS
         && (right_to_left.width() - left_to_right.width()).abs() <= EPS
@@ -68,9 +58,4 @@ pub(in crate) fn mirrored(left_to_right: Rect, right_to_left: Rect, within: Rect
 /// `grown` is at least `base` along one axis: a measure under a larger text size grows or stays.
 pub fn grows_with(base: f32, grown: f32) -> bool {
     grown >= base - EPS
-}
-
-/// `measured` equals the token value `token`.
-pub(in crate) fn equals_token(measured: f32, token: f32) -> bool {
-    (measured - token).abs() <= EPS
 }

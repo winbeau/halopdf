@@ -1,7 +1,6 @@
 //! `ChipField`: a list of text chips in lines, each removable, with a draft text part after the last chip, "+N more"
 //! where a line limit stops the list, and Clear All.
 
-
 use super::{FieldStyle, text_part};
 use crate::buttons::IconButton;
 use crate::contract::{
@@ -108,11 +107,11 @@ pub struct ChipFieldStyle {
 }
 
 /// Names the chips only some of the selection carries, by their text.
-pub(in crate) struct PartialChips<'a>(Box<dyn Fn(&str) -> bool + 'a>);
+pub struct PartialChips<'a>(Box<dyn Fn(&str) -> bool + 'a>);
 
 impl<'a> PartialChips<'a> {
     /// The chips `partial` holds true for are partial.
-    pub(in crate) fn new(partial: impl Fn(&str) -> bool + 'a) -> Self {
+    pub fn new(partial: impl Fn(&str) -> bool + 'a) -> Self {
         PartialChips(Box::new(partial))
     }
 }
@@ -283,7 +282,7 @@ impl Arranged {
 
 /// Measures the chips and flows them into `room` (`None`: one line). With a line limit, as many chips show as leave
 /// room for "+N more" in the last line, the draft's line counted.
-#[allow(dead_code, unused_imports)]/*K*/ fn arrange(cx: &MeasureCx<'_, ChipField<'_>>, field: &ChipField<'_>, chips: &[String], room: Option<f32>) -> Arranged {
+fn arrange(cx: &MeasureCx<'_, ChipField<'_>>, field: &ChipField<'_>, chips: &[String], room: Option<f32>) -> Arranged {
     let metrics = &cx.style.metrics;
     let sizes: Vec<Vec2> = chips.iter().enumerate().map(|(at, chip)| cx.child(("chip", at), &mut field.face(chip), Proposal::Ideal)).collect();
     let words = cx.words::<ChipWords>();

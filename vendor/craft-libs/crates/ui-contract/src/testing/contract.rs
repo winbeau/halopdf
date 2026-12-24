@@ -14,16 +14,6 @@ pub fn findings(ctx: &Context) -> Vec<Finding> {
     inspect::findings(ctx)
 }
 
-/// The canvas-control types that have shown on `ctx`.
-pub(in crate) fn canvas_controls(ctx: &Context) -> Vec<&'static str> {
-    inspect::canvas_controls(ctx)
-}
-
-/// The reveal request addressed to the scroll owner `owner`, once.
-pub(in crate) fn take_reveal(ctx: &Context, owner: Id) -> Option<egui::Rect> {
-    crate::contract::take_reveal(ctx, owner)
-}
-
 /// Queues a reveal of `rect` for the scroll owner `owner`, as a component that asked for it leaves it for the owner's
 /// next pass.
 pub fn queue_reveal(ctx: &Context, owner: Id, rect: egui::Rect) {
@@ -45,11 +35,6 @@ pub fn raw_widget(ui: &mut egui::Ui, rect: egui::Rect) {
     crate::runtime::egui::fixture::raw_widget(ui, rect);
 }
 
-/// Allocates a widget of `size` in `ui`.
-pub(in crate) fn allocate(ui: &mut egui::Ui, size: egui::Vec2) {
-    crate::runtime::egui::fixture::allocate_blocker(ui, size);
-}
-
 thread_local! {
     static PARTS_CHECK: std::cell::RefCell<Option<Vec<&'static str>>> = const { std::cell::RefCell::new(None) };
 }
@@ -68,7 +53,7 @@ pub fn check_parts_declarations(run: impl FnOnce()) -> Vec<&'static str> {
     PARTS_CHECK.with(|check| check.borrow_mut().take().unwrap_or_default())
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn checking_parts() -> bool {
+pub(crate) fn checking_parts() -> bool {
     PARTS_CHECK.with(|check| check.borrow().is_some())
 }
 

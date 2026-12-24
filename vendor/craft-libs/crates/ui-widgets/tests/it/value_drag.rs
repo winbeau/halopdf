@@ -3,7 +3,6 @@
 
 pub(crate) mod dials;
 
-
 use craft_behavior::{EditEvent, MotionMode};
 use craft_ui::contract::{Bind, Props as _, Show as _};
 use craft_ui::testing::pointer;
@@ -371,14 +370,6 @@ fn a_wheel_gesture_keeps_scrolling_the_panel_over_a_free_slider() {
     frames.idle(2, &mut show);
     assert_ne!(*value.borrow(), START, "a new gesture over the free slider steps it");
     assert_eq!(top.get(), top_before, "the panel stays");
-}
-
-/// The rings a frame paints inside `within`: outlines with no fill.
-fn rings(shapes: &[egui::Shape], within: Rect) -> usize {
-    shapes
-        .iter()
-        .filter(|shape| matches!(shape, egui::Shape::Rect(rect) if rect.fill.a() == 0 && rect.stroke.color.a() > 0 && within.expand(8.0).contains_rect(rect.rect)))
-        .count()
 }
 
 /// The filled rects a frame paints inside `within`.

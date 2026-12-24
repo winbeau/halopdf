@@ -16,7 +16,7 @@ use std::marker::PhantomData;
 use std::sync::{Arc, Mutex};
 
 /// The group kind of radios whose members stand for values of type `T`.
-pub(in crate) struct RadioKind<T>(PhantomData<fn() -> T>);
+pub struct RadioKind<T>(PhantomData<fn() -> T>);
 
 impl<T: Value + 'static> GroupKind for RadioKind<T> {
     type Member = T;

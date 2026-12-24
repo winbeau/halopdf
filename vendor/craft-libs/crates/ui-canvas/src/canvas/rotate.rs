@@ -9,17 +9,13 @@ use crate::contract::{
     Props as _, Role, WordSetCx as _,
 };
 use crate::primitives::{PaintShape, StrokeWidth};
-use crate::runtime::env::{Env, Label};
 use crate::runtime::focus::KeyUse;
 use crate::style::{ComponentStyle, StyleColor, StyleCx};
 use craft_behavior::geometry::crop::{normalized_angle, snap_angle};
 use craft_behavior::{CancelReason, CanvasView, CursorIcon, HitLevel, HitPriority, HitShape, Metrics, PartKey, PressPhase, Sense};
-use egui::{Align2, Pos2, Rect, Response, Ui, Vec2};
+use egui::{Pos2, Rect, Response, Vec2};
 
 pub(super) const RIM: PartKey = PartKey::new("rim");
-
-/// The compass shows while the view is turned by more than this many degrees.
-const VISIBLE_DEG: f64 = 0.05;
 
 /// Share of the compass' radius the needle reaches.
 const NEEDLE_REACH: f32 = 0.64;
@@ -42,9 +38,9 @@ pub struct RotateViewStyle {
 #[non_exhaustive]
 pub struct RotateViewOutput {
     /// The angle's edits and the compass' response.
-    pub(in crate) rotation: EditResponse<f64>,
+    pub rotation: EditResponse<f64>,
     /// A double click set the angle back to 0.
-    pub(in crate) reset: bool,
+    pub reset: bool,
 }
 
 impl Outcome for RotateViewOutput {
@@ -75,26 +71,7 @@ pub struct RotateView<'a> {
 
 impl<'a> RotateView<'a> {
     /// Degrees Shift snaps to.
-    pub(in crate) const SNAP_DEG: f64 = 15.0;
-
-    /// A compass named `label` over the view's `rotation`, in degrees clockwise. `flip_x` is the view's mirror, which
-    /// turns the dial the other way on screen.
-    pub(in crate) fn new(label: impl Into<Label>, rotation: Bind<'a, f64>, flip_x: bool) -> Self {
-        RotateView { common: Common::new(), rotation, flip_x, reset: false }.label(label)
-    }
-
-    /// Whether a view turned by `rotation` degrees shows the compass.
-    pub fn visible(rotation: f64) -> bool {
-        rotation.is_finite() && rotation.abs() > VISIBLE_DEG
-    }
-
-    /// The compass' rect in the top corner of `canvas` where the reading direction ends, a medium thumbnail side
-    /// across (`size.thumb.md`, as the old `compass_rect`), inset from the canvas edges by the stack gap.
-    pub(in crate) fn compass_rect(ui: &Ui, canvas: Rect) -> Rect {
-        let env = Env::of(ui);
-        let corner = if env.direction.is_rtl() { Align2::LEFT_TOP } else { Align2::RIGHT_TOP };
-        corner.align_size_within_rect(Vec2::splat(env.tokens.size.thumb.md), canvas.shrink(env.tokens.space.gap.stack))
-    }
+    pub const SNAP_DEG: f64 = 15.0;
 }
 
 /// The angle of the pointer about `center` in degrees clockwise from screen up; 0 at the center.
@@ -203,7 +180,7 @@ impl Component for RotateView<'_> {
 /// The Rotate View drag: the image turns about the view's centre following the pointer (clockwise increases the angle;
 /// mirrored in a flipped view so it stays under the pointer). Shift snaps to [`RotateView::SNAP_DEG`].
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct ViewTurn {
+pub struct ViewTurn {
     pivot: Pos2,
     start_pointer: f64,
     start_rotation: f64,
@@ -232,7 +209,7 @@ impl ViewTurn {
     /// The change of the view's rotation for a pointer turn of `delta` screen degrees (clockwise positive). A
     /// mirrored view turns the other way on screen for the same angle, so the sign flips to keep the image under the
     /// pointer.
-    pub(in crate) fn screen_delta(delta: f64, flip_x: bool) -> f64 {
+    pub fn screen_delta(delta: f64, flip_x: bool) -> f64 {
         let d = normalized_angle(delta);
         if flip_x { normalized_angle(-d) } else { d }
     }

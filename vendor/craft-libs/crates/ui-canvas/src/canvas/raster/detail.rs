@@ -70,7 +70,7 @@ impl DetailPlan {
 
     /// The plan for `view` over a base texture of `bounds`: the pixels of it the view shows, and the device zoom of
     /// its finer axis at `pixels_per_point`.
-    pub(in crate) fn in_view(view: &CanvasView, bounds: PixelRect, side: u32, pixels_per_point: f32) -> Option<DetailPlan> {
+    pub fn in_view(view: &CanvasView, bounds: PixelRect, side: u32, pixels_per_point: f32) -> Option<DetailPlan> {
         let device_zoom = view.zoom.max(view.zoom_x()) * f64::from(pixels_per_point);
         Self::of(bounds, side, device_zoom, visible_pixels(view, bounds))
     }
@@ -93,7 +93,7 @@ fn visible_pixels(view: &CanvasView, bounds: PixelRect) -> PixelRect {
 /// `region` grown outward to whole texels of `factor` pixels counted from `origin`, the document pixel where the
 /// texture starts. A base texture starts at `[0, 0]`; a detail region that fell back to the visible rect does not
 /// start at a multiple of `factor`, and a region update must land on whole texels of its own grid.
-pub(in crate) fn snap_to_texels(region: PixelRect, origin: [i32; 2], factor: u32) -> PixelRect {
+pub fn snap_to_texels(region: PixelRect, origin: [i32; 2], factor: u32) -> PixelRect {
     let f = i32::try_from(factor.max(1)).unwrap_or(i32::MAX);
     let [dx, dy] = origin;
     let down = |n: i32| n.div_euclid(f).saturating_mul(f);

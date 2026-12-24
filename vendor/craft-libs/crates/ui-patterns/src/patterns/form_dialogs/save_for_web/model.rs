@@ -1,37 +1,18 @@
 //! Save for Web's values: formats, palettes, dither, metadata, views, options, presets, variants, the result and animations.
 
-use super::panes::WebPane;
-use super::{Last, percent_of};
 #[cfg(doc)]
 use super::{SaveForWebDialog, four_up_variants};
-use crate::patterns::form_dialogs::host_requests::PreviewRequest;
-use crate::patterns::form_dialogs::{LinkedSize, MAX_DOCUMENT_SIDE, Resample, resize_from_scale};
+use crate::patterns::form_dialogs::Resample;
 use crate::runtime::env::Label;
-use crate::runtime::env::UnitKind;
-use crate::runtime::memory::SaveKey;
-use craft_behavior::{PixelSize, Selection, SelectionChange, SelectionModel};
-use egui::Context;
+use craft_behavior::PixelSize;
 use egui::load::SizedTexture;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
-
-/// Loads both sides in pixels without changing the unit shown in the fields.
-pub(super) fn set_pixels(link: &mut LinkedSize, size: PixelSize) {
-    let unit = link.unit();
-    let linked = link.is_linked();
-    link.set_unit(UnitKind::Pixels);
-    link.lock(false);
-    link.set_width(f64::from(size.width));
-    link.set_height(f64::from(size.height));
-    link.lock(linked);
-    link.set_unit(unit);
-}
 
 /// The formats of Save for Web.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum WebFormat {
+pub enum WebFormat {
     /// GIF, indexed colour.
     Gif,
     /// PNG with an indexed palette of at most 256 colours.
@@ -47,43 +28,10 @@ pub(in crate) enum WebFormat {
     Wbmp,
 }
 
-impl WebFormat {
-    /// Every format, in the order of the format list.
-    pub const ALL: [WebFormat; 6] = [WebFormat::Gif, WebFormat::Png8, WebFormat::Png24, WebFormat::Jpeg, WebFormat::WebP, WebFormat::Wbmp];
-
-    /// The extension of a file in this format, without the dot.
-    pub(in crate) fn extension(self) -> &'static str {
-        match self {
-            WebFormat::Gif => "gif",
-            WebFormat::Png8 | WebFormat::Png24 => "png",
-            WebFormat::Jpeg => "jpg",
-            WebFormat::WebP => "webp",
-            WebFormat::Wbmp => "wbmp",
-        }
-    }
-
-    /// The format list's entry.
-    pub fn name(self) -> &'static str {
-        match self {
-            WebFormat::Gif => "GIF",
-            WebFormat::Png8 => "PNG-8",
-            WebFormat::Png24 => "PNG-24",
-            WebFormat::Jpeg => "JPEG",
-            WebFormat::WebP => "WebP",
-            WebFormat::Wbmp => "WBMP",
-        }
-    }
-
-    /// Whether the format has a palette.
-    pub(in crate) fn indexed(self) -> bool {
-        matches!(self, WebFormat::Gif | WebFormat::Png8)
-    }
-}
-
 /// How an indexed format's palette is chosen.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum ColorTable {
+pub enum ColorTable {
     /// A palette weighted toward colours the eye notices.
     Perceptual,
     /// As Perceptual, favouring broad areas of colour and web-safe colours.
@@ -100,7 +48,7 @@ pub(in crate) enum ColorTable {
 /// How an indexed format spreads colour error.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum Dither {
+pub enum Dither {
     /// Nearest palette colour, no dither.
     None,
     /// Error diffusion; the amount sets its strength.
@@ -115,7 +63,7 @@ pub(in crate) enum Dither {
 /// What metadata goes into a web file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum WebMetadata {
+pub enum WebMetadata {
     /// No metadata.
     None,
     /// The copyright notice only.
@@ -130,7 +78,7 @@ pub(in crate) enum WebMetadata {
 /// The view tabs over the panes. 2-Up is the default; the last tab is remembered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum WebView {
+pub enum WebView {
     /// The document alone.
     Original,
     /// The current settings' encode alone.
@@ -142,73 +90,61 @@ pub(in crate) enum WebView {
     FourUp,
 }
 
-impl WebView {
-    /// The panes this view shows, in reading order.
-    pub(in crate) fn panes(self) -> &'static [WebPane] {
-        match self {
-            WebView::Original => &[WebPane::Original],
-            WebView::Optimized => &[WebPane::Encoded(0)],
-            WebView::TwoUp => &[WebPane::Original, WebPane::Encoded(0)],
-            WebView::FourUp => &[WebPane::Original, WebPane::Encoded(0), WebPane::Encoded(1), WebPane::Encoded(2)],
-        }
-    }
-}
-
 /// Save for Web's settings: the result, what is remembered, and what the app encodes each variant with.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) struct SaveForWebOptions {
+pub struct SaveForWebOptions {
     /// The file format.
-    pub(in crate) format: WebFormat,
+    pub format: WebFormat,
     /// 0 to 100 (JPEG, lossy WebP).
-    pub(in crate) quality: u8,
+    pub quality: u8,
     /// The palette method; used by indexed formats.
-    pub(in crate) color_table: ColorTable,
+    pub color_table: ColorTable,
     /// 2 to 256 (GIF, PNG-8).
-    pub(in crate) colors: u16,
+    pub colors: u16,
     /// How colour error is spread; used by indexed formats.
-    pub(in crate) dither: Dither,
+    pub dither: Dither,
     /// 0 to 100.
-    pub(in crate) dither_amount: u8,
+    pub dither_amount: u8,
     /// Keeps transparency where the format allows it; otherwise the matte fills it.
-    pub(in crate) transparency: bool,
+    pub transparency: bool,
     /// Writes an interlaced file (GIF, PNG).
-    pub(in crate) interlaced: bool,
+    pub interlaced: bool,
     /// 0 to 100.
-    pub(in crate) web_snap: u8,
+    pub web_snap: u8,
     /// Writes a progressive JPEG.
-    pub(in crate) progressive: bool,
+    pub progressive: bool,
     /// Optimizes the JPEG encoding for a smaller file.
-    pub(in crate) optimized: bool,
+    pub optimized: bool,
     /// Encodes WebP losslessly; the quality is then ignored.
-    pub(in crate) lossless: bool,
+    pub lossless: bool,
     /// Embeds the colour profile in the file.
-    pub(in crate) embed_profile: bool,
+    pub embed_profile: bool,
     /// The matte, red, green and blue.
-    pub(in crate) matte: [u8; 3],
+    pub matte: [u8; 3],
     /// Converts the colours to sRGB before encoding.
-    pub(in crate) convert_srgb: bool,
+    pub convert_srgb: bool,
     /// What metadata goes into the file.
-    pub(in crate) metadata: WebMetadata,
+    pub metadata: WebMetadata,
     /// The output size in percent of the document, 1 to 1000 with two decimals.
-    pub(in crate) percent: f64,
+    pub percent: f64,
     /// Exact output dimensions after editing either side, when those take precedence over percent.
     #[serde(default)]
-    pub(in crate) size: Option<PixelSize>,
+    pub size: Option<PixelSize>,
     /// Makes the other side follow the document's proportions when one side is edited.
     #[serde(default = "constrain_default")]
-    pub(in crate) constrain_proportions: bool,
+    pub constrain_proportions: bool,
     /// How the pixels are made when the size differs from the document's.
-    pub(in crate) resample: Resample,
+    pub resample: Resample,
     /// The palette colours the user edited, by index, as red, green and blue.
     #[serde(default)]
-    pub(in crate) palette_edits: BTreeMap<u16, [u8; 3]>,
+    pub palette_edits: BTreeMap<u16, [u8; 3]>,
     /// Which slices of the document the file holds.
     #[serde(default)]
-    pub(in crate) slices: WebSlices,
+    pub slices: WebSlices,
     /// Whether the export writes an HTML file beside the images.
     #[serde(default = "html_default")]
-    pub(in crate) html: bool,
+    pub html: bool,
 }
 
 fn constrain_default() -> bool {
@@ -223,7 +159,7 @@ fn html_default() -> bool {
 /// Which slices of the document Save for Web writes.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
-pub(in crate) enum WebSlices {
+pub enum WebSlices {
     /// The whole image as one file.
     #[default]
     All,
@@ -233,41 +169,14 @@ pub(in crate) enum WebSlices {
     Selected(Vec<u32>),
 }
 
-impl WebSlices {
-    /// The numbers of the selected slices; none unless the choice is `Selected`.
-    pub(super) fn selected(&self) -> &[u32] {
-        match self {
-            WebSlices::Selected(numbers) => numbers,
-            _ => &[],
-        }
-    }
-
-    /// A click on slice `number`: it becomes the one selected slice, or with `add` (Shift) it is added to the
-    /// selection or, when already selected, removed from it.
-    pub(super) fn select(&mut self, number: u32, add: bool) {
-        let items = self.selected().to_vec();
-        let last = items.last().copied();
-        let mut selection = Selection::new(items, last, last);
-        selection.apply(if add { SelectionChange::Toggle(number) } else { SelectionChange::Set(vec![number]) });
-        *self = WebSlices::Selected(selection.items);
-    }
-}
-
 /// A slice of the document: its number and its rectangle in document pixels.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct WebSlice {
+pub struct WebSlice {
     /// The slice's number.
-    pub(in crate) number: u32,
+    pub number: u32,
     /// The slice's rectangle in document pixels.
-    pub(in crate) rect: egui::Rect,
-}
-
-impl WebSlice {
-    /// The slice numbered `number` over `rect`.
-    pub(in crate) const fn new(number: u32, rect: egui::Rect) -> Self {
-        Self { number, rect }
-    }
+    pub rect: egui::Rect,
 }
 
 impl Default for SaveForWebOptions {
@@ -302,210 +211,43 @@ impl Default for SaveForWebOptions {
     }
 }
 
-impl SaveForWebOptions {
-    /// The output size of the current document, including percent-only settings from existing callers.
-    pub(super) fn output_size(&self, original: PixelSize) -> PixelSize {
-        self.size.or_else(|| resize_from_scale(original, self.percent).ok()).unwrap_or(original)
-    }
-
-    /// Keeps supplied exact dimensions within the same bounds as the width and height fields.
-    pub(super) fn clamp_exact_size(&mut self, original: PixelSize) {
-        let Some(size) = self.size else { return };
-        let clamp = |side: u32| side.clamp(1, MAX_DOCUMENT_SIDE as u32);
-        let clamped = PixelSize::new(clamp(size.width), clamp(size.height));
-        if clamped != size {
-            self.size = Some(clamped);
-            self.percent = percent_of(clamped, original);
-        }
-    }
-
-    pub(super) fn apply_size(&mut self, link: &mut LinkedSize) {
-        self.clamp_exact_size(link.original());
-        let size = self.output_size(link.original());
-        if size != link.pixels() {
-            set_pixels(link, size);
-        }
-        link.lock(self.constrain_proportions);
-    }
-
-    pub(super) fn set_exact_size(&mut self, link: &LinkedSize) {
-        self.size = Some(link.pixels());
-        self.percent = percent_of(link.pixels(), link.original());
-    }
-
-    pub(super) fn constrain(&mut self, link: &mut LinkedSize, constrain: bool) {
-        self.constrain_proportions = constrain;
-        link.lock(constrain);
-        if constrain {
-            let unit = link.unit();
-            link.set_unit(UnitKind::Pixels);
-            let width = f64::from(link.pixels().width);
-            link.set_width(width);
-            link.set_unit(unit);
-            self.set_exact_size(link);
-        }
-    }
-
-    /// Starts on the next document's full size with proportions linked.
-    pub(super) fn without_document_fields(&self) -> Self {
-        SaveForWebOptions {
-            percent: 100.0,
-            size: None,
-            constrain_proportions: true,
-            slices: WebSlices::default(),
-            palette_edits: BTreeMap::new(),
-            ..self.clone()
-        }
-    }
-
-    /// Whether the matte row shows: the matte fills the transparency of formats that cannot keep it.
-    pub(in crate) fn has_matte(&self) -> bool {
-        !matches!(self.format, WebFormat::Png24 | WebFormat::WebP) || !self.transparency
-    }
-
-    /// Whether the quality row shows.
-    pub(in crate) fn has_quality(&self) -> bool {
-        match self.format {
-            WebFormat::Jpeg => true,
-            WebFormat::WebP => !self.lossless,
-            _ => false,
-        }
-    }
-}
-
 /// A named set of options in the Preset list.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct WebPreset {
+pub struct WebPreset {
     /// The name in the list.
-    pub(in crate) name: String,
+    pub name: String,
     /// The options the preset sets.
-    pub(in crate) options: SaveForWebOptions,
-}
-
-impl WebPreset {
-    /// A preset named `name`.
-    pub(in crate) fn new(name: impl Into<String>, options: SaveForWebOptions) -> Self {
-        WebPreset { name: name.into(), options }
-    }
-
-    /// Whether the preset is what `current` shows apart from the size, the slices and the palette edits.
-    pub(in crate) fn is_set_in(&self, current: &SaveForWebOptions) -> bool {
-        let own = &self.options;
-        own == &SaveForWebOptions {
-            percent: own.percent,
-            size: own.size,
-            constrain_proportions: own.constrain_proportions,
-            slices: own.slices.clone(),
-            palette_edits: own.palette_edits.clone(),
-            ..current.clone()
-        }
-    }
+    pub options: SaveForWebOptions,
 }
 
 /// One encoded pane the app hands back for a variant the dialog asked for.
 #[derive(Clone, Debug)]
 #[non_exhaustive]
-pub(in crate) struct WebVariant {
+pub struct WebVariant {
     /// Which pane: 0 is the current settings, 1 and 2 the 4-Up variants.
-    pub(in crate) index: usize,
+    pub index: usize,
     /// The revision `WantedVariant::revision` gave; older answers are dropped.
-    pub(in crate) revision: u64,
+    pub revision: u64,
     /// The encoded picture, drawn at `size` in document pixels (a reduced proxy texture is drawn at the full size),
     /// or why the encode failed.
-    pub(in crate) picture: Result<SizedTexture, Label>,
+    pub picture: Result<SizedTexture, Label>,
     /// The encoded file size in bytes.
-    pub(in crate) bytes: u64,
+    pub bytes: u64,
     /// The palette size of an indexed format.
-    pub(in crate) colors: Option<u16>,
+    pub colors: Option<u16>,
     /// The texture is a reduced proxy (the long side is capped at 2048 px).
-    pub(in crate) proxy: bool,
+    pub proxy: bool,
     /// The palette the encode used, as red, green and blue, when it is an indexed format.
-    pub(in crate) palette: Option<Vec<[u8; 3]>>,
-}
-
-impl WebVariant {
-    /// The encoded pane `index` of `revision`, shown from `texture`.
-    pub(in crate) fn new(index: usize, revision: u64, texture: SizedTexture, bytes: u64) -> Self {
-        WebVariant { index, revision, picture: Ok(texture), bytes, colors: None, proxy: false, palette: None }
-    }
-
-    /// The pane `index` of `revision` whose encode failed with `message`.
-    pub(in crate) fn failed(index: usize, revision: u64, message: impl Into<Label>) -> Self {
-        WebVariant { index, revision, picture: Err(message.into()), bytes: 0, colors: None, proxy: false, palette: None }
-    }
-
-    /// The palette size of an indexed format.
-    #[must_use]
-    pub(in crate) fn colors(mut self, colors: u16) -> Self {
-        self.colors = Some(colors);
-        self
-    }
-
-    /// The palette the encode used.
-    #[must_use]
-    pub(in crate) fn palette(mut self, palette: Vec<[u8; 3]>) -> Self {
-        self.palette = Some(palette);
-        self
-    }
-
-    /// Marks the texture as a reduced proxy.
-    #[must_use]
-    pub(in crate) fn proxy(mut self, proxy: bool) -> Self {
-        self.proxy = proxy;
-        self
-    }
-}
-
-/// A pane the dialog wants encoded.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub(in crate) struct WantedVariant {
-    /// Which pane: 0 is the current settings, 1 and 2 the 4-Up variants.
-    pub(in crate) index: usize,
-    /// The options to encode with and the revision to answer with.
-    pub(in crate) request: PreviewRequest<SaveForWebOptions>,
-}
-
-/// What Save for Web returns.
-#[derive(Clone, Debug, PartialEq)]
-#[non_exhaustive]
-pub(in crate) struct SaveForWebResult {
-    /// The settings the user confirmed.
-    pub(in crate) options: SaveForWebOptions,
-    /// The file the user chose to write.
-    pub(in crate) path: PathBuf,
-    /// The output width in pixels.
-    pub(in crate) width: u32,
-    /// The output height in pixels.
-    pub(in crate) height: u32,
-    pub(super) remember: Option<(SaveKey, Last)>,
-}
-
-impl SaveForWebResult {
-    /// Stores the settings and the view for the next open of a dialog built with
-    /// [`SaveForWebDialog::remember`]. The app calls it after the file is written; without a remember key it does
-    /// nothing.
-    pub(in crate) fn remember(&self, ctx: &Context) {
-        if let Some((key, last)) = &self.remember {
-            crate::runtime::memory::set_saved_value(ctx, key, Some(last.clone()));
-        }
-    }
+    pub palette: Option<Vec<[u8; 3]>>,
 }
 
 /// An animation: the panes show one frame, and Play steps through them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct Animation {
+pub struct Animation {
     /// The number of frames; fewer than two shows no play row.
-    pub(in crate) frames: u32,
+    pub frames: u32,
     /// Frames per second; 30 when it is not positive.
-    pub(in crate) fps: f32,
-}
-
-impl Animation {
-    /// An animation of `frames` frames at `fps`.
-    pub(in crate) fn new(frames: u32, fps: f32) -> Self {
-        Animation { frames, fps }
-    }
+    pub fps: f32,
 }

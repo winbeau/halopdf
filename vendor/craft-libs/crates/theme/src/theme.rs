@@ -13,47 +13,47 @@ pub struct ThemeDef {
     /// Stable identity.
     pub id: ThemeId,
     /// Display name.
-    pub(in crate) name: String,
+    pub name: String,
     /// The author's revision of the theme; 1 for a new theme.
-    pub(in crate) version: u32,
+    pub version: u32,
     /// The colours every token derives from.
-    pub(in crate) seeds: Seeds,
+    pub seeds: Seeds,
     /// Per-mode seeds that replace the matching `seeds` fields in that mode.
-    pub(in crate) mode_seeds: ModeSeeds,
+    pub mode_seeds: ModeSeeds,
     /// Radius and edge of themes with their own shape (Classic, Breeze); `None` takes the Size
     /// preset's.
     pub shape: Option<ShapeSeed>,
     /// Which modes the theme has.
     pub variants: Variants,
     /// Fixed colours per mode, replacing derived ones.
-    pub(in crate) pins: ModePins,
+    pub pins: ModePins,
     /// Fixed colours used only with [`Contrast::High`], applied over `pins`.
-    pub(in crate) high_contrast: ModePins,
+    pub high_contrast: ModePins,
     /// Whether the theme is meant to have low contrast.
-    pub(in crate) contrast_intent: ContrastIntent,
+    pub contrast_intent: ContrastIntent,
     /// The icon pack the theme draws its icons from; `None` draws the suite's default set. Icons the pack lacks fall
     /// back to the default drawings.
     pub icon_pack: Option<IconPackId>,
     /// Per-app overrides, applied over the theme's own values when resolving for that app.
-    pub(in crate) apps: BTreeMap<AppId, AppOverrides>,
+    pub apps: BTreeMap<AppId, AppOverrides>,
 }
 
 /// What a theme changes for one app. The pins apply after the theme's pins and before its
 /// high-contrast pins, and the high-contrast pins after the theme's high-contrast pins.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(in crate) struct AppOverrides {
+pub struct AppOverrides {
     /// Fixed colours per mode.
-    pub(in crate) pins: ModePins,
+    pub pins: ModePins,
     /// Fixed colours per mode used only with [`Contrast::High`].
-    pub(in crate) high_contrast: ModePins,
+    pub high_contrast: ModePins,
     /// The app's own shape, in place of the theme's `shape` for that app (an app whose buttons are rounded
     /// rectangles under a theme of capsules). `None` keeps the theme's.
-    pub(in crate) shape: Option<ShapeSeed>,
+    pub shape: Option<ShapeSeed>,
 }
 
 impl ThemeDef {
     /// The seeds `mode` derives from: the theme's `seeds` with that mode's overrides applied.
-    pub(in crate) fn seeds_for(&self, mode: Mode) -> Seeds {
+    pub fn seeds_for(&self, mode: Mode) -> Seeds {
         let o = self.mode_seeds.get(mode);
         Seeds {
             neutral: o.neutral.unwrap_or(self.seeds.neutral),
@@ -70,24 +70,24 @@ impl ThemeDef {
 
 /// Seed colours. Each one becomes a 12-step ramp per mode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(in crate) struct Seeds {
+pub struct Seeds {
     /// The grey family and its tint.
-    pub(in crate) neutral: Rgba,
+    pub neutral: Rgba,
     /// The accent hue.
-    pub(in crate) accent: Rgba,
+    pub accent: Rgba,
     /// One hue per status.
-    pub(in crate) status: Status<Rgba>,
+    pub status: Status<Rgba>,
 }
 
 /// Seeds one mode replaces; a field left `None` keeps the theme's value.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(in crate) struct SeedOverrides {
+pub struct SeedOverrides {
     /// Replaces the neutral seed.
-    pub(in crate) neutral: Option<Rgba>,
+    pub neutral: Option<Rgba>,
     /// Replaces the accent seed.
-    pub(in crate) accent: Option<Rgba>,
+    pub accent: Option<Rgba>,
     /// Replaces individual status seeds.
-    pub(in crate) status: Status<Option<Rgba>>,
+    pub status: Status<Option<Rgba>>,
 }
 
 impl SeedOverrides {
@@ -99,16 +99,16 @@ impl SeedOverrides {
 
 /// Seed overrides for each mode.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(in crate) struct ModeSeeds {
+pub struct ModeSeeds {
     /// Used in light mode.
-    pub(in crate) light: SeedOverrides,
+    pub light: SeedOverrides,
     /// Used in dark mode.
-    pub(in crate) dark: SeedOverrides,
+    pub dark: SeedOverrides,
 }
 
 impl ModeSeeds {
     /// The overrides of `mode`.
-    pub(in crate) fn get(&self, mode: Mode) -> &SeedOverrides {
+    pub fn get(&self, mode: Mode) -> &SeedOverrides {
         match mode {
             Mode::Light => &self.light,
             Mode::Dark => &self.dark,
@@ -119,19 +119,19 @@ impl ModeSeeds {
 /// Fixed colours for some colour tokens, and references: tokens
 /// that take another token's final value (`"{accent.solid}"` in a theme file).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub(in crate) struct Pins {
+pub struct Pins {
     /// Tokens pinned to a colour.
-    pub(in crate) colors: BTreeMap<ColorToken, Rgba>,
+    pub colors: BTreeMap<ColorToken, Rgba>,
     /// Tokens pinned to the final value of another colour token, after
     /// derivation and the contrast pass, in the same theme, mode, contrast and size. Resolution
     /// replaces each with a colour pin. A reference to a token pinned in the theme reads the
     /// pinned value. A token in `colors` and `refs` of the same layer takes the reference.
-    pub(in crate) refs: BTreeMap<ColorToken, ColorToken>,
+    pub refs: BTreeMap<ColorToken, ColorToken>,
 }
 
 impl Pins {
     /// The pinned colour of `token`, if any. A reference is not a colour until resolution.
-    pub(in crate) fn get(&self, token: ColorToken) -> Option<Rgba> {
+    pub fn get(&self, token: ColorToken) -> Option<Rgba> {
         self.colors.get(&token).copied()
     }
 
@@ -149,16 +149,16 @@ impl FromIterator<(ColorToken, Rgba)> for Pins {
 
 /// Pins for each mode.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
-pub(in crate) struct ModePins {
+pub struct ModePins {
     /// Used in light mode.
-    pub(in crate) light: Pins,
+    pub light: Pins,
     /// Used in dark mode.
-    pub(in crate) dark: Pins,
+    pub dark: Pins,
 }
 
 impl ModePins {
     /// The pins of `mode`.
-    pub(in crate) fn get(&self, mode: Mode) -> &Pins {
+    pub fn get(&self, mode: Mode) -> &Pins {
         match mode {
             Mode::Light => &self.light,
             Mode::Dark => &self.dark,
@@ -169,7 +169,7 @@ impl ModePins {
 /// One set of pins in the order resolution applies them; a later layer wins.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
-pub(in crate) enum PinLayer {
+pub enum PinLayer {
     /// [`ThemeDef::pins`].
     Theme,
     /// The app's [`AppOverrides::pins`].
@@ -233,11 +233,11 @@ impl GripSeed {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct RadiusOffset {
     /// Added to `control`.
-    pub(in crate) control: f32,
+    pub control: f32,
     /// Added to `surface`.
-    pub(in crate) surface: f32,
+    pub surface: f32,
     /// Added to `window`.
-    pub(in crate) window: f32,
+    pub window: f32,
 }
 
 impl RadiusOffset {
@@ -289,7 +289,7 @@ pub enum Variants {
 
 impl Variants {
     /// The mode that is shown when `wanted` is asked for.
-    pub(in crate) fn mode_for(self, wanted: Mode) -> Mode {
+    pub fn mode_for(self, wanted: Mode) -> Mode {
         match self {
             Variants::Both => wanted,
             Variants::LightOnly => Mode::Light,
@@ -300,7 +300,7 @@ impl Variants {
 
 /// The contrast a theme is designed for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub(in crate) enum ContrastIntent {
+pub enum ContrastIntent {
     /// Meets the standard minimums except where pins say otherwise.
     #[default]
     Standard,
@@ -358,17 +358,17 @@ impl TextSize {
 /// don't, so Size and Text size stay independent. Scaled sizes round as every type size does
 /// (`values::TYPE_ROUNDING`).
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(in crate) struct TextSizeSteps {
+pub struct TextSizeSteps {
     /// Multipliers in [`TextSize::ALL`] order; the second is 1.0.
-    pub(in crate) factors: [f32; 4],
+    pub factors: [f32; 4],
 }
 
 impl TextSizeSteps {
     /// Photoshop's UI Font Size ladder relative to Small (12 pt): Tiny 10, Medium 14, Large 16.
-    pub(in crate) const PHOTOSHOP: TextSizeSteps = TextSizeSteps { factors: [10.0 / 12.0, 1.0, 14.0 / 12.0, 16.0 / 12.0] };
+    pub const PHOTOSHOP: TextSizeSteps = TextSizeSteps { factors: [10.0 / 12.0, 1.0, 14.0 / 12.0, 16.0 / 12.0] };
 
     /// The multiplier of one step.
-    pub(in crate) fn factor(self, size: TextSize) -> f32 {
+    pub fn factor(self, size: TextSize) -> f32 {
         match size {
             TextSize::Tiny => self.factors[0],
             TextSize::Small => self.factors[1],
@@ -395,11 +395,6 @@ pub enum InterfaceFont {
     /// The OS's own interface face (San Francisco, Segoe UI, the Linux desktop's), where the app
     /// can read it; elsewhere the suite's face.
     System,
-}
-
-impl InterfaceFont {
-    /// Every choice, default first.
-    pub const ALL: [InterfaceFont; 2] = [InterfaceFont::Suite, InterfaceFont::System];
 }
 
 /// The user's appearance choices, after "System" has been replaced by what the OS reports.

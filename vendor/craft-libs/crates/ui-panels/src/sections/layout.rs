@@ -32,16 +32,16 @@ pub struct SectionState {
     /// The section.
     pub key: SectionKey,
     /// Hidden from the sidebar.
-    pub(in crate) hidden: bool,
+    pub hidden: bool,
     /// Folded shut.
-    pub(in crate) folded: bool,
+    pub folded: bool,
     /// Kept above the sections that are not pinned.
-    pub(in crate) pinned: bool,
+    pub pinned: bool,
 }
 
 impl SectionState {
     /// A section that is shown, open and not pinned.
-    pub(in crate) fn new(key: SectionKey) -> Self {
+    pub fn new(key: SectionKey) -> Self {
         SectionState { key, hidden: false, folded: false, pinned: false }
     }
 }
@@ -93,16 +93,6 @@ pub enum SectionEvent {
 }
 
 impl SectionEvent {
-    /// `key` moved before `before` (`None`: to the end).
-    pub(in crate) fn moved(key: SectionKey, before: Option<SectionKey>) -> Self {
-        SectionEvent::Moved { key, before }
-    }
-
-    /// `key` folded (`folded`) or unfolded.
-    pub(in crate) fn folded(key: SectionKey, folded: bool) -> Self {
-        SectionEvent::Folded { key, folded }
-    }
-
     /// Back to the usual arrangement of `order`, the registered sections.
     pub fn reset(order: impl IntoIterator<Item = SectionKey>) -> Self {
         SectionEvent::Reset { order: order.into_iter().collect() }
@@ -122,12 +112,12 @@ pub struct SectionLayout(Vec<SectionState>);
 
 impl SectionLayout {
     /// The usual arrangement of `registered`: in that order, every section shown, open and not pinned.
-    pub(in crate) fn new(registered: impl IntoIterator<Item = SectionKey>) -> Self {
+    pub fn new(registered: impl IntoIterator<Item = SectionKey>) -> Self {
         Self::from_states(registered.into_iter().map(SectionState::new))
     }
 
     /// The layout these states describe: the first state of each key counts.
-    pub(in crate) fn from_states(states: impl IntoIterator<Item = SectionState>) -> Self {
+    pub fn from_states(states: impl IntoIterator<Item = SectionState>) -> Self {
         let mut all: Vec<SectionState> = Vec::new();
         for state in states {
             if !all.iter().any(|held| held.key == state.key) {
@@ -167,48 +157,27 @@ impl SectionLayout {
         self.0.iter().filter(|state| !state.hidden).map(|state| &state.key)
     }
 
-    /// Whether `key` is hidden.
-    pub(in crate) fn is_hidden(&self, key: &SectionKey) -> bool {
-        self.state(key).is_some_and(|state| state.hidden)
-    }
-
-    /// Whether `key` is folded.
-    pub(in crate) fn is_folded(&self, key: &SectionKey) -> bool {
-        self.state(key).is_some_and(|state| state.folded)
-    }
-
-    /// Whether `key` is pinned.
-    pub(in crate) fn is_pinned(&self, key: &SectionKey) -> bool {
-        self.state(key).is_some_and(|state| state.pinned)
-    }
-
     /// Hides or shows `key`.
-    pub(in crate) fn set_hidden(&mut self, key: &SectionKey, hidden: bool) -> bool {
+    pub fn set_hidden(&mut self, key: &SectionKey, hidden: bool) -> bool {
         self.change(key, |state| &mut state.hidden, hidden)
     }
 
     /// Folds or unfolds `key`.
-    pub(in crate) fn set_folded(&mut self, key: &SectionKey, folded: bool) -> bool {
+    pub fn set_folded(&mut self, key: &SectionKey, folded: bool) -> bool {
         self.change(key, |state| &mut state.folded, folded)
     }
 
     /// Pins `key` above the sections that are not pinned, or releases it.
-    pub(in crate) fn set_pinned(&mut self, key: &SectionKey, pinned: bool) -> bool {
+    pub fn set_pinned(&mut self, key: &SectionKey, pinned: bool) -> bool {
         let changed = self.change(key, |state| &mut state.pinned, pinned);
         self.normalise();
         changed
     }
 
-    /// Shows and unfolds `key` (a command that needs it in view).
-    pub fn reveal(&mut self, key: &SectionKey) -> bool {
-        let shown = self.set_hidden(key, false);
-        self.set_folded(key, false) || shown
-    }
-
     /// Moves `key` before `before` (`None`: to the end). A section never crosses between the pinned and the other
     /// sections. Returns false and changes nothing when the shown order would stay the same (a hidden section between
     /// them does not count).
-    pub(in crate) fn move_before(&mut self, key: &SectionKey, before: Option<&SectionKey>) -> bool {
+    pub fn move_before(&mut self, key: &SectionKey, before: Option<&SectionKey>) -> bool {
         if before == Some(key) {
             return false;
         }
@@ -224,43 +193,6 @@ impl SectionLayout {
             return false;
         }
         *self != was
-    }
-
-    /// Moves `key` so it is the `to`th shown section once it has moved (the index a stack's move reports).
-    pub fn move_to(&mut self, key: &SectionKey, to: usize) -> bool {
-        self.moved_to(key, to).is_some_and(|event| self.apply(&event))
-    }
-
-    /// Moves `key` one shown place earlier (`up`) or later, stepping over hidden sections so every move is visible;
-    /// with `to_end`, to the first or last shown place. Returns whether it moved.
-    pub(in crate) fn move_by(&mut self, key: &SectionKey, up: bool, to_end: bool) -> bool {
-        self.moved_by(key, up, to_end).is_some_and(|event| self.apply(&event))
-    }
-
-    /// The event that [`move_to`](Self::move_to) applies, or `None` when it would change nothing shown.
-    pub(in crate) fn moved_to(&self, key: &SectionKey, to: usize) -> Option<SectionEvent> {
-        let mut shown: Vec<SectionKey> = self.shown().cloned().collect();
-        let from = shown.iter().position(|held| held == key)?;
-        let moved = shown.remove(from);
-        let to = to.min(shown.len());
-        shown.insert(to, moved);
-        self.moved(key, shown.get(to + 1).cloned())
-    }
-
-    /// The event that [`move_by`](Self::move_by) applies, or `None` when it would change nothing shown.
-    pub(in crate) fn moved_by(&self, key: &SectionKey, up: bool, to_end: bool) -> Option<SectionEvent> {
-        let shown: Vec<SectionKey> = self.shown().cloned().collect();
-        let at = shown.iter().position(|held| held == key)?;
-        let before = if up {
-            Some(shown.get(if to_end { 0 } else { at.checked_sub(1)? })?.clone())
-        } else {
-            if at + 1 >= shown.len() {
-                return None;
-            }
-            // below the next one: above the one after it, or last
-            if to_end { None } else { shown.get(at + 2).cloned() }
-        };
-        self.moved(key, before)
     }
 
     /// Whether [`move_by`](Self::move_by) would move `key` (Move Up and Move Down are disabled at the ends).
@@ -290,21 +222,6 @@ impl SectionLayout {
             }
             SectionEvent::Button { .. } => false,
         }
-    }
-
-    /// Whether the layout is the usual arrangement of `registered`: in that order, every section shown, open and not
-    /// pinned.
-    pub(in crate) fn is_default(&self, registered: &[SectionKey]) -> bool {
-        *self == SectionLayout::new(registered.iter().cloned())
-    }
-
-    /// `Moved { key, before }` when it changes the shown order.
-    fn moved(&self, key: &SectionKey, before: Option<SectionKey>) -> Option<SectionEvent> {
-        self.clone().move_before(key, before.as_ref()).then(|| SectionEvent::Moved { key: key.clone(), before })
-    }
-
-    fn state(&self, key: &SectionKey) -> Option<&SectionState> {
-        self.0.iter().find(|state| state.key == *key)
     }
 
     /// Sets one flag of `key`; returns whether it changed.
@@ -355,10 +272,10 @@ mod lenient {
 
     /// One saved entry, before its id is looked up.
     pub(super) struct Entry {
-        pub(in crate) id: Option<String>,
-        pub(in crate) hidden: bool,
-        pub(in crate) folded: bool,
-        pub(in crate) pinned: bool,
+        pub id: Option<String>,
+        pub hidden: bool,
+        pub folded: bool,
+        pub pinned: bool,
     }
 
     /// A value that is a bool, a string or something else.

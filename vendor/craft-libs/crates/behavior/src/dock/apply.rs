@@ -14,7 +14,7 @@ use super::{
 
 impl<P: Clone + Eq + Hash> Layout<P> {
     /// [`Self::apply_with_permissions`] with default permissions.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn apply(&mut self, action: Action<P>) -> Result<Vec<P>, DockError> {
+    pub fn apply(&mut self, action: Action<P>) -> Result<Vec<P>, DockError> {
         self.apply_with_permissions(action, |_| Permissions::default())
     }
 
@@ -175,7 +175,7 @@ impl<P: Clone + Eq + Hash> Layout<P> {
     /// The panels a close action (`Close`, `CloseGroup`, `CloseWindow`, `CloseOthers`) would
     /// remove, in group order. Empty for other actions. The apply methods return the same
     /// list; this one answers before applying.
-    pub(in crate) fn closed_by(&self, action: &Action<P>) -> Result<Vec<P>, DockError> {
+    pub fn closed_by(&self, action: &Action<P>) -> Result<Vec<P>, DockError> {
         Ok(match action {
             Action::Close { panel } => vec![panel.clone()],
             Action::CloseGroup { panel } | Action::CloseWindow { panel } => self.members(panel, unit_of(action))?,

@@ -26,9 +26,9 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 /// The size the window opens at until the user resizes it, with the page list ([`PreferencesLayout::Paged`]).
-pub(in crate) const DEFAULT_SIZE: Vec2 = vec2(1040.0, 800.0);
+pub const DEFAULT_SIZE: Vec2 = vec2(1040.0, 800.0);
 /// The least size the window may be resized to.
-pub(in crate) const MIN_SIZE: Vec2 = vec2(560.0, 400.0);
+pub const MIN_SIZE: Vec2 = vec2(560.0, 400.0);
 /// When preferences changes are applied.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
@@ -48,14 +48,14 @@ pub struct PreferencesState {
     /// search is cleared.
     pub selected: String,
     /// The text in the search field. Empty lists every page.
-    pub(in crate) search: String,
+    pub search: String,
     /// The key of the setting a search led to, marked on its page until the next press
     /// ([`PreferencesLayout::Categories`]).
-    pub(in crate) marked: String,
+    pub marked: String,
     /// The setting the view last scrolled to for `marked`, so it is brought into view once.
-    pub(in crate) scrolled_to: String,
+    pub scrolled_to: String,
     /// The message of a failed Apply, shown in the footer until the next edit or Apply.
-    pub(in crate) error: Option<String>,
+    pub error: Option<String>,
 }
 
 /// The preferences window: a search field over a page list and the shown page, with OK, Cancel and Apply under them.

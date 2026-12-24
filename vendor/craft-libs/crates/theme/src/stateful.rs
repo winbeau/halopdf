@@ -55,7 +55,7 @@ pub struct FlagMask(pub Flags);
 
 impl FlagMask {
     /// A mask of `flags`.
-    pub(in crate) const fn new(flags: Flags) -> Self {
+    pub const fn new(flags: Flags) -> Self {
         FlagMask(flags)
     }
 }

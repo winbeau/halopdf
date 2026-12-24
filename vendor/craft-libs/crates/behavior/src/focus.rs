@@ -117,13 +117,13 @@ pub enum EscapeStep {
 #[non_exhaustive]
 pub struct EscapeFacts {
     /// A press is captured on any egui layer.
-    pub(in crate) press_captured: bool,
+    pub press_captured: bool,
     /// The focused component has an open draft, a gesture or its own open popup.
-    pub(in crate) component_undoable: bool,
+    pub component_undoable: bool,
     /// Focus is on a row's child.
-    pub(in crate) in_row_child: bool,
+    pub in_row_child: bool,
     /// The scope has content to clear.
-    pub(in crate) scope_clearable: bool,
+    pub scope_clearable: bool,
 }
 
 impl EscapeFacts {

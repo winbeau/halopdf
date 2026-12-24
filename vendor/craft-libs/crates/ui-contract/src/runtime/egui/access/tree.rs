@@ -1,7 +1,7 @@
 //! A finished AccessKit tree update, read by trials without naming AccessKit.
 
 use super::{NodeRole, node_key};
-use crate::runtime::access::{GridPlace, Numeric, Politeness, PopupKind, Role};
+use crate::runtime::access::{Numeric, Politeness, Role};
 use accesskit::{Action, Node, NodeId, TreeUpdate};
 use egui::Id;
 use std::collections::{HashMap, HashSet};
@@ -12,13 +12,8 @@ pub struct NodeKey(u64);
 
 impl NodeKey {
     /// The AccessKit node number.
-    pub(in crate) fn raw(self) -> u64 {
+    pub fn raw(self) -> u64 {
         self.0
-    }
-
-    /// The key of the node with AccessKit number `raw`.
-    pub(in crate) fn from_raw(raw: u64) -> NodeKey {
-        NodeKey(raw)
     }
 
     /// The key of the node of `id`.
@@ -140,19 +135,9 @@ impl AccessTree {
         self.node(id).is_some()
     }
 
-    /// The role of the node of `id`.
-    pub(in crate) fn role(&self, id: Id) -> Option<Role> {
-        self.node(id).map(|node| Role::Node(node.role()))
-    }
-
     /// The name of the node of `id`.
     pub fn name(&self, id: Id) -> Option<&str> {
         self.node(id)?.label()
-    }
-
-    /// The description of the node of `id`.
-    pub fn description(&self, id: Id) -> Option<&str> {
-        self.node(id)?.description()
     }
 
     /// The description of a node by key.
@@ -194,11 +179,6 @@ impl AccessTree {
         self.node(id).is_some_and(Node::is_disabled)
     }
 
-    /// Whether the node of `id` declares `action`.
-    pub(in crate) fn declares(&self, id: Id, action: Declared) -> bool {
-        self.node(id).is_some_and(|node| node.supports_action(action.action()))
-    }
-
     /// The nodes that name the node of `id`.
     pub fn labelled_by(&self, id: Id) -> Vec<NodeKey> {
         self.labelled_by_key(NodeKey::of(id))
@@ -220,49 +200,9 @@ impl AccessTree {
         Some((node.position_in_set()?, node.size_of_set()?))
     }
 
-    /// The row and column indexes and counts of a node by key.
-    pub(in crate) fn grid_of(&self, key: NodeKey) -> GridPlace {
-        self.lookup(NodeId(key.0)).map_or_else(GridPlace::default, |node| GridPlace {
-            row_index: node.row_index(),
-            row_count: node.row_count(),
-            column_index: node.column_index(),
-            column_count: node.column_count(),
-        })
-    }
-
-    /// The sort order a column header node by key shows: `true` descending.
-    pub(in crate) fn sort_of(&self, key: NodeKey) -> Option<bool> {
-        match self.lookup(NodeId(key.0))?.sort_direction()? {
-            accesskit::SortDirection::Descending => Some(true),
-            accesskit::SortDirection::Ascending => Some(false),
-            _ => None,
-        }
-    }
-
     /// Whether a column header node declares a sort direction: it sorts when activated, sorted now or not.
-    pub(in crate) fn declares_sort(&self, key: NodeKey) -> bool {
+    pub fn declares_sort(&self, key: NodeKey) -> bool {
         self.lookup(NodeId(key.0)).is_some_and(|node| node.sort_direction().is_some())
-    }
-
-    /// The expanded state of the node of `id`.
-    pub fn expanded(&self, id: Id) -> Option<bool> {
-        self.node(id)?.is_expanded()
-    }
-
-    /// The kind of popup the node of `id` opens.
-    pub(in crate) fn has_popup(&self, id: Id) -> Option<PopupKind> {
-        match self.node(id)?.has_popup()? {
-            accesskit::HasPopup::Menu => Some(PopupKind::Menu),
-            accesskit::HasPopup::Listbox => Some(PopupKind::Listbox),
-            accesskit::HasPopup::Tree => Some(PopupKind::Tree),
-            accesskit::HasPopup::Grid => Some(PopupKind::Grid),
-            accesskit::HasPopup::Dialog => Some(PopupKind::Dialog),
-        }
-    }
-
-    /// The nodes the node of `id` controls.
-    pub fn controls(&self, id: Id) -> Vec<NodeKey> {
-        self.node(id).map_or_else(Vec::new, |node| node.controls().iter().map(|key| NodeKey(key.0)).collect())
     }
 
     /// Whether the node of `key` is modal.
@@ -327,32 +267,6 @@ impl AccessTree {
         })
     }
 
-    /// The expanded state of a node by key.
-    pub(in crate) fn expanded_of(&self, key: NodeKey) -> Option<bool> {
-        self.lookup(NodeId(key.0))?.is_expanded()
-    }
-
-    /// The kind of popup the node of `key` opens.
-    pub(in crate) fn has_popup_of(&self, key: NodeKey) -> Option<PopupKind> {
-        match self.lookup(NodeId(key.0))?.has_popup()? {
-            accesskit::HasPopup::Menu => Some(PopupKind::Menu),
-            accesskit::HasPopup::Listbox => Some(PopupKind::Listbox),
-            accesskit::HasPopup::Tree => Some(PopupKind::Tree),
-            accesskit::HasPopup::Grid => Some(PopupKind::Grid),
-            accesskit::HasPopup::Dialog => Some(PopupKind::Dialog),
-        }
-    }
-
-    /// The access key of the node of `key`.
-    pub(in crate) fn access_key_of(&self, key: NodeKey) -> Option<char> {
-        self.lookup(NodeId(key.0))?.access_key()?.chars().next()
-    }
-
-    /// Whether the node of `key` is the current item of its set (the current page).
-    pub(in crate) fn current_of(&self, key: NodeKey) -> bool {
-        self.lookup(NodeId(key.0)).and_then(Node::aria_current).is_some_and(|current| current != accesskit::AriaCurrent::False)
-    }
-
     /// The level a node by key states: a heading's outline level, a list item's list level, a tree item's depth.
     pub fn level_of(&self, key: NodeKey) -> Option<usize> {
         self.lookup(NodeId(key.0))?.level()
@@ -383,12 +297,12 @@ impl AccessTree {
 
 impl AccessTree {
     /// The root node, when the frame made a tree.
-    pub(in crate) fn root_key(&self) -> Option<NodeKey> {
+    pub fn root_key(&self) -> Option<NodeKey> {
         self.update.tree.as_ref().map(|tree| NodeKey(tree.root.0))
     }
 
     /// The node AccessKit reports as focused.
-    pub(in crate) fn focused_key(&self) -> NodeKey {
+    pub fn focused_key(&self) -> NodeKey {
         NodeKey(self.update.focus.0)
     }
 
@@ -400,7 +314,7 @@ impl AccessTree {
     /// Whether the node is, or lies inside, a component whose horizontal axis keeps its left-to-right order
     /// (`Props::ltr_axis`): it or an ancestor declares left-to-right text direction on a node that is not a text run,
     /// which only that declaration does.
-    pub(in crate) fn in_ltr_axis(&self, key: NodeKey) -> bool {
+    pub fn in_ltr_axis(&self, key: NodeKey) -> bool {
         let mut at = Some(key);
         while let Some(node) = at {
             if self
@@ -424,7 +338,7 @@ impl AccessTree {
     }
 
     /// The number of nodes that assistive technology reports.
-    pub(in crate) fn node_count(&self) -> usize {
+    pub fn node_count(&self) -> usize {
         self.reported().count()
     }
 
@@ -445,7 +359,7 @@ impl AccessTree {
     }
 
     /// Whether a node by key is hidden from assistive technology.
-    pub(in crate) fn is_hidden(&self, key: NodeKey) -> bool {
+    pub fn is_hidden(&self, key: NodeKey) -> bool {
         self.lookup(NodeId(key.0)).is_some_and(|node| node.is_hidden())
     }
 

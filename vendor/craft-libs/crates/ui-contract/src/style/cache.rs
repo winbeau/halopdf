@@ -15,16 +15,16 @@ use std::sync::Arc;
 /// The variant a component takes for a requested one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) struct Accepted {
+pub struct Accepted {
     /// The variant the style is built for.
-    pub(in crate) variant: Variant,
+    pub variant: Variant,
     /// The requested variant was not accepted, so the default stands in.
-    pub(in crate) fell_back: bool,
+    pub fell_back: bool,
 }
 
 /// A component accepts its `VARIANTS` plus every custom variant built for its style key. Any other variant gives
 /// the default, the first of `VARIANTS`; a component with none takes every other request as the default look.
-pub(in crate) fn accepted_variant<K: StyleKey, S: ComponentStyle>(requested: Variant) -> Accepted {
+pub fn accepted_variant<K: StyleKey, S: ComponentStyle>(requested: Variant) -> Accepted {
     let custom = matches!(requested, Variant::Custom(custom) if custom.key_type() == TypeId::of::<K>());
     if custom || S::VARIANTS.contains(&requested) {
         return Accepted { variant: requested, fell_back: false };

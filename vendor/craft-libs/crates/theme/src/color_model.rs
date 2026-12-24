@@ -237,15 +237,3 @@ impl ColorModel for OklchModel {
 pub fn builtin_models() -> [&'static dyn ColorModel; 4] {
     [&HsbModel, &RgbModel, &LabModel, &OklchModel]
 }
-
-/// The values a picker shows for `color` in `model`: the `kept` values while they are of this
-/// model and still give the same 8-bit sRGB as `color`, otherwise the model's values for `color`.
-///
-/// Greys keep their hue, black keeps hue and saturation, and typed Lab or host-model values
-/// outside sRGB stay as typed, none of which sRGB alone can say (PhotoCraft's `Keep`).
-pub(in crate) fn kept_or_converted(model: &dyn ColorModel, color: Srgba, kept: Option<&ModelValues>) -> ModelValues {
-    match kept {
-        Some(k) if k.model == model.id() && model.to_srgb(&k.values).same_rgb8(color) => *k,
-        _ => model.from_srgb(color),
-    }
-}

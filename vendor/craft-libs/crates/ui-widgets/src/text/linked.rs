@@ -1,7 +1,6 @@
 //! `LinkedFields`: number fields joined by a link toggle that keeps their values in proportion (width and height) or
 //! equal (four sides).
 
-
 use super::NumberField;
 use crate::buttons::ToggleButton;
 use crate::contract::{
@@ -51,7 +50,7 @@ impl LinkMode {
 /// How the fields and the link are placed in the room offered.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum LinkedLayout {
+pub enum LinkedLayout {
     /// The fields in one row, the link after the first.
     #[default]
     Row,
@@ -95,9 +94,9 @@ type Parts<const N: usize> = [Mixed<Option<f64>>; N];
 #[non_exhaustive]
 pub struct LinkedOutput<const N: usize> {
     /// The edit of the values: every field's value after the link rule, one event per gesture.
-    pub(in crate) edit: EditResponse<Parts<N>>,
+    pub edit: EditResponse<Parts<N>>,
     /// The link toggle's edits.
-    pub(in crate) link: EditEvents<bool>,
+    pub link: EditEvents<bool>,
 }
 
 impl<const N: usize> Outcome for LinkedOutput<N> {
@@ -181,13 +180,6 @@ impl<'a, const N: usize> LinkedFields<'a, N> {
     #[must_use]
     pub fn captions(mut self, captions: [impl Into<Label>; N]) -> Self {
         self.captions = Some(captions.map(Into::into));
-        self
-    }
-
-    /// Every field's range.
-    #[must_use]
-    pub(in crate) fn range(mut self, range: RangeInclusive<f64>) -> Self {
-        self.ranges = Some(std::array::from_fn(|_| range.clone()));
         self
     }
 
@@ -337,7 +329,7 @@ impl<const N: usize> Component for LinkedFields<'_, N> {
 }
 
 /// The rects of the `n` fields and of the link in a room of `size`, in logical coordinates from its start edge and top.
-#[allow(dead_code, unused_imports)]/*K*/ fn arrange(layout: LinkedLayout, n: usize, size: Vec2, gap: f32) -> (Vec<Rect>, Rect) {
+fn arrange(layout: LinkedLayout, n: usize, size: Vec2, gap: f32) -> (Vec<Rect>, Rect) {
     let rect = |x: f32, y: f32, w: f32, h: f32| Rect::from_min_size(pos2(x, y), Vec2::new(w, h));
     let count = n.max(1) as f32;
     match layout {
@@ -419,7 +411,7 @@ fn follow<const N: usize>(
 /// The values after field `changed` became `new` under a ratio link: every value scaled by `new / values[changed]`,
 /// the factor lowered so no value leaves its range in `ranges`. An old value of zero scales nothing: only `changed`
 /// moves. A gesture passes the values at its start, so the ratio never drifts.
-pub(in crate) fn follow_ratio<const N: usize>(values: [f64; N], changed: usize, new: f64, ranges: &[RangeInclusive<f64>; N]) -> [f64; N] {
+pub fn follow_ratio<const N: usize>(values: [f64; N], changed: usize, new: f64, ranges: &[RangeInclusive<f64>; N]) -> [f64; N] {
     let old = values[changed];
     if old == 0.0 || !old.is_finite() || !new.is_finite() {
         let mut out = values;
@@ -443,6 +435,6 @@ pub(in crate) fn follow_ratio<const N: usize>(values: [f64; N], changed: usize, 
 }
 
 /// The values after field `changed` became `new` under an equal link: all `new`.
-pub(in crate) fn follow_equal<const N: usize>(values: [f64; N], _changed: usize, new: f64) -> [f64; N] {
+pub fn follow_equal<const N: usize>(values: [f64; N], _changed: usize, new: f64) -> [f64; N] {
     values.map(|_| new)
 }

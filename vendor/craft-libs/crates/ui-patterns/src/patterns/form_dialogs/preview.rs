@@ -114,7 +114,7 @@ pub struct PreviewView {
     pub range: RangeInclusive<f32>,
     /// A fitted view the user cannot change (a survey tile): the pane sizes from the room it is given with no minimum,
     /// takes no wheel zoom and ignores a double click, and the zoom steps leave the view as it is.
-    pub(in crate) fixed: bool,
+    pub fixed: bool,
 }
 
 impl PreviewView {
@@ -135,24 +135,24 @@ impl PreviewView {
 
     /// The same view with the zoom kept inside `range`.
     #[must_use]
-    pub(in crate) fn zoom_range(mut self, range: RangeInclusive<f32>) -> Self {
+    pub fn zoom_range(mut self, range: RangeInclusive<f32>) -> Self {
         self.range = range;
         self
     }
 
     /// Whether the zoom can go further in.
-    pub(in crate) fn can_zoom_in(&self) -> bool {
+    pub fn can_zoom_in(&self) -> bool {
         !self.fixed && PreviewPane::can_zoom_in_within(self.transform, &self.range)
     }
 
     /// Whether the zoom can go further out.
-    pub(in crate) fn can_zoom_out(&self) -> bool {
+    pub fn can_zoom_out(&self) -> bool {
         !self.fixed && PreviewPane::can_zoom_out_within(self.transform, &self.range)
     }
 
     /// The view one zoom level in, with the picture's centre kept in place; it no longer follows the well.
     #[must_use]
-    pub(in crate) fn zoomed_in(&self) -> Self {
+    pub fn zoomed_in(&self) -> Self {
         if self.fixed {
             return self.clone();
         }
@@ -161,7 +161,7 @@ impl PreviewView {
 
     /// The view one zoom level out, with the picture's centre kept in place; it no longer follows the well.
     #[must_use]
-    pub(in crate) fn zoomed_out(&self) -> Self {
+    pub fn zoomed_out(&self) -> Self {
         if self.fixed {
             return self.clone();
         }
@@ -171,7 +171,7 @@ impl PreviewView {
     /// The view at `scale`, kept inside the zoom range, with the picture's centre kept in place; it no longer follows
     /// the well.
     #[must_use]
-    pub(in crate) fn zoomed_to(&self, scale: f32) -> Self {
+    pub fn zoomed_to(&self, scale: f32) -> Self {
         if self.fixed {
             return self.clone();
         }
@@ -208,16 +208,16 @@ type PaneOverlayFn<'a> = Box<dyn FnOnce(&ContentPainterCx, CanvasTransform, Rect
 /// The host's drawing over a pane's picture: it gets the content painter, the transform the pane drew the picture with
 /// (the picture's centre is the canvas origin) and the picture's rect in the painter's coordinates. It runs after the
 /// picture and before the pending line or the failed message.
-pub(in crate) struct PaneOverlay<'a>(PaneOverlayFn<'a>);
+pub struct PaneOverlay<'a>(PaneOverlayFn<'a>);
 
 impl<'a> PaneOverlay<'a> {
     /// The overlay that runs `paint`.
-    pub(in crate) fn new(paint: impl FnOnce(&ContentPainterCx, CanvasTransform, Rect) + 'a) -> Self {
+    pub fn new(paint: impl FnOnce(&ContentPainterCx, CanvasTransform, Rect) + 'a) -> Self {
         PaneOverlay(Box::new(paint))
     }
 
     /// The drawing to run, for a caller that passes the overlay on.
-    pub(in crate) fn into_paint(self) -> PaneOverlayFn<'a> {
+    pub fn into_paint(self) -> PaneOverlayFn<'a> {
         self.0
     }
 }
@@ -227,17 +227,17 @@ impl<'a> PaneOverlay<'a> {
 #[non_exhaustive]
 pub struct PreviewOutput {
     /// The pane's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view after a pan, a zoom or a double click of this pass; `None` when the view did not change. A pane that
     /// is not `Ready` reports none.
     pub view: Option<PreviewView>,
     /// The view the pane drew this pass: the given view with its transform settled in the well, or the fit view
     /// while fitting. A caller that keeps the view adopts `view.unwrap_or(shown)`, so a zoom row steps from what is on
     /// screen.
-    pub(in crate) shown: PreviewView,
+    pub shown: PreviewView,
     /// The well took the second press of a double click this pass. The pane returns to fit on it; a caller may
     /// also act on it (open the picture larger, say).
-    pub(in crate) double_clicked: bool,
+    pub double_clicked: bool,
     /// The point of the picture a single click landed on this pass, in the picture's own units (its pixels when the
     /// texture's size is its pixel size) from its top-left corner; `None` when there was no click or it missed the
     /// picture. It is reported whether or not the click centres the view: an eyedropper or a locator reads it.
@@ -245,7 +245,7 @@ pub struct PreviewOutput {
     /// The point of the picture a primary press of a `fixed` view landed on this pass, in the same units as `clicked`:
     /// on the press and on each pass the held pointer moves, not when it ends as a click. `None` for a view that is not
     /// `fixed` (a drag pans there), off the picture, or in a pass that carries no press or move.
-    pub(in crate) pressed: Option<Pos2>,
+    pub pressed: Option<Pos2>,
 }
 
 impl Outcome for PreviewOutput {
@@ -342,51 +342,31 @@ impl PreviewPane<'_> {
         .label(label)
     }
 
-    /// The view at the next zoom level above the view's, with the picture's centre kept in place.
-    pub(in crate) fn zoom_in(view: CanvasTransform) -> CanvasTransform {
-        Self::zoom_in_within(view, &ZOOM_RANGE)
-    }
-
-    /// The view at the next zoom level below the view's, with the picture's centre kept in place.
-    pub(in crate) fn zoom_out(view: CanvasTransform) -> CanvasTransform {
-        Self::zoom_out_within(view, &ZOOM_RANGE)
-    }
-
-    /// Whether `view` can zoom further in.
-    pub(in crate) fn can_zoom_in(view: CanvasTransform) -> bool {
-        Self::can_zoom_in_within(view, &ZOOM_RANGE)
-    }
-
-    /// Whether `view` can zoom further out.
-    pub(in crate) fn can_zoom_out(view: CanvasTransform) -> bool {
-        Self::can_zoom_out_within(view, &ZOOM_RANGE)
-    }
-
     /// `zoom_in` with the zoom kept inside `range`: the levels are the base ones inside it and its two ends.
-    pub(in crate) fn zoom_in_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> CanvasTransform {
+    pub fn zoom_in_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> CanvasTransform {
         let next = Self::levels(range).into_iter().find(|level| *level > view.scale + ZOOM_EPSILON).unwrap_or(*range.end());
         Self::rescaled(view, next, range, Vec2::ZERO)
     }
 
     /// `zoom_out` with the zoom kept inside `range`.
-    pub(in crate) fn zoom_out_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> CanvasTransform {
+    pub fn zoom_out_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> CanvasTransform {
         let next = Self::levels(range).into_iter().rev().find(|level| *level < view.scale - ZOOM_EPSILON).unwrap_or(*range.start());
         Self::rescaled(view, next, range, Vec2::ZERO)
     }
 
     /// Whether `view` can zoom further in inside `range`.
-    pub(in crate) fn can_zoom_in_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> bool {
+    pub fn can_zoom_in_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> bool {
         view.scale < *range.end() - ZOOM_EPSILON
     }
 
     /// Whether `view` can zoom further out inside `range`.
-    pub(in crate) fn can_zoom_out_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> bool {
+    pub fn can_zoom_out_within(view: CanvasTransform, range: &RangeInclusive<f32>) -> bool {
         view.scale > *range.start() + ZOOM_EPSILON
     }
 
     /// The view that shows the whole picture of `picture` points in a well of `well` points, with its zoom kept
     /// inside `range`.
-    pub(in crate) fn fit_view(picture: Vec2, well: Vec2, range: &RangeInclusive<f32>) -> CanvasTransform {
+    pub fn fit_view(picture: Vec2, well: Vec2, range: &RangeInclusive<f32>) -> CanvasTransform {
         let scale = if picture.x > 0.0 && picture.y > 0.0 { (well.x / picture.x).min(well.y / picture.y) } else { 1.0 };
         CanvasTransform::new(scale.clamp(*range.start(), *range.end()), Vec2::ZERO)
     }
@@ -667,7 +647,7 @@ impl Component for PreviewPane<'_> {
 #[non_exhaustive]
 pub struct PreviewZoomOutput {
     /// The row's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view after a button of this pass, which no longer follows the well; `None` when none was pressed.
     pub view: Option<PreviewView>,
 }
@@ -772,7 +752,7 @@ impl PanePager {
     }
 
     /// [`caption`](PanePager::caption), as "Preview: page {p} of {n}" when `previewing`.
-    pub(in crate) fn caption_in(&self, env: &Env, previewing: bool) -> Label {
+    pub fn caption_in(&self, env: &Env, previewing: bool) -> Label {
         let words = env.words::<PreviewWords>();
         if self.count == 0 {
             return match self.unit {

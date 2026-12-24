@@ -2,7 +2,7 @@
 
 use super::opener::{Opening, Trigger, secondary_release_in};
 use crate::contract::cx::CxCore;
-use crate::contract::{BindMut, Component, Cx};
+use crate::contract::{Component, Cx};
 use crate::runtime::access::PopupShown;
 use crate::runtime::egui::areas::{self};
 use crate::runtime::frame;
@@ -10,7 +10,6 @@ use crate::runtime::memory::{MemoryStage, sub};
 use crate::runtime::overlay::{self, CloseReason};
 use crate::runtime::pass_state;
 use craft_behavior::Intent;
-use craft_behavior::{EditEvent, Mixed};
 use egui::{Context, Id, IdMap};
 
 /// An id and a name; `Copy`, never a snapshot of the open state.
@@ -39,25 +38,11 @@ impl PopupHandle {
     pub(super) fn registered(self, core: &CxCore<'_>) {
         register(&core.ctx, core.id, self.id);
     }
-
-    /// The popup's id: its open state's and its entry in the layer stack.
-    pub fn id(self) -> Id {
-        self.id
-    }
-
-    /// The name given to `cx.popup`.
-    pub fn name(self) -> &'static str {
-        self.name
-    }
 }
 
 /// The open slot of a popup, in its opener's memory stage: the one owner of the popup's open state.
 #[derive(Clone, Copy, Default)]
 struct OpenSlot(bool);
-
-/// The value a popup's open binding held after the last pass, to tell a change made outside from the popup's own.
-#[derive(Clone, Copy, Default)]
-struct BoundOpen(Option<bool>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum OpenOp {
@@ -287,37 +272,6 @@ impl PopupHandle {
         self.registered(cx.core);
         let began = cx.core.memory.shown::<OpenSlot>(self.id).0;
         open_now(cx.core.memory, self.id) != began
-    }
-
-    /// Binds the popup's open state to `open`: call it in `update`, after the toggles and closes the component
-    /// queues. A change of the bound value since the last pass opens or closes the popup through the open slot; an
-    /// open state that differs from the bound value is written to it. A value the bind refuses to take (a given one)
-    /// never forces the popup. Returns whether the popup is open in this pass.
-    pub(in crate) fn bind_open<C: Component>(self, cx: &mut Cx<'_, C>, mut open: BindMut<'_, bool>) -> bool {
-        self.registered(cx.core);
-        let began = cx.core.memory.shown::<OpenSlot>(self.id).0;
-        let seen = cx.core.memory.session::<BoundOpen>(sub(self.id, "bound")).0.unwrap_or(began);
-        let held = match open.read(cx) {
-            Some(Mixed::Same(held)) => Some(held),
-            _ => None,
-        };
-        if let Some(held) = held
-            && held != seen
-        {
-            queue(&cx.core.ctx, self.id, if held { OpenOp::Open } else { OpenOp::Close });
-        }
-        let now = open_now(cx.core.memory, self.id);
-        let mut seen = held;
-        if let Some(held) = held
-            && held != now
-        {
-            let label = cx.core.label_arc();
-            if open.write(cx, &EditEvent::set(Mixed::Same(held), now, label, None)) {
-                seen = Some(now);
-            }
-        }
-        cx.core.memory.session::<BoundOpen>(sub(self.id, "bound")).0 = seen;
-        now
     }
 
     /// Whether the popup is open in this pass: valid from step 8, with the changes queued so far applied.

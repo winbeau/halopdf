@@ -97,13 +97,6 @@ impl ZoomField {
         self
     }
 
-    /// Whether the field takes input; it is disabled anyway while there is no view.
-    #[must_use]
-    pub fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
-    }
-
     /// Tab applies what was typed and moves to the next control.
     #[must_use]
     pub fn tab_moves(mut self) -> Self {
@@ -177,7 +170,7 @@ impl ZoomField {
 #[non_exhaustive]
 pub struct ZoomFieldOutput {
     /// The field's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass.
     pub view: EditEvents<CanvasView>,
     /// The committed text held a second decimal separator, so the number before it applied, in the pass it

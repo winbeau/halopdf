@@ -223,7 +223,7 @@ impl ToolInput {
 #[non_exhaustive]
 pub struct ToolReadout {
     /// The pointer on screen.
-    pub(in crate) at: Pos2,
+    pub at: Pos2,
     /// The rows: a label and its value.
     pub rows: Vec<(Label, String)>,
 }
@@ -235,11 +235,11 @@ pub struct ToolReadout {
 pub struct ToolHostResponse {
     /// The gesture's phase, when one began, moved or ended this pass. A pass that began and ended a gesture reports
     /// the end.
-    pub(in crate) gesture: Option<GesturePhase>,
+    pub gesture: Option<GesturePhase>,
     /// The press the tool answered with [`ToolAction::Ignored`]: the app may use it.
-    pub(in crate) ignored_press: Option<ToolPointer>,
+    pub ignored_press: Option<ToolPointer>,
     /// The key the tool took this pass.
-    pub(in crate) took_key: Option<ToolKey>,
+    pub took_key: Option<ToolKey>,
     /// How far past the edge the pointer is, in screen points: past the canvas edge while a gesture of a tool that
     /// autoscrolls runs, or into the band inside the view's edge (`size.hit.edge`) while a tool that autoscrolls on
     /// hover hovers there.
@@ -280,13 +280,13 @@ pub struct ContextRequest {
     /// The momentary tool in effect at the press (a Space-held Hand).
     pub momentary: Option<MomentaryTool>,
     /// How the canvas menu was asked for: by the pointer or by a key.
-    pub(in crate) source: ContextSource,
+    pub source: ContextSource,
 }
 
 /// How the canvas menu was asked for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum ContextSource {
+pub enum ContextSource {
     /// The secondary button was released.
     Pointer,
     /// The Menu key, Shift+F10 or the accessibility context-menu action.
@@ -305,7 +305,7 @@ pub struct ViewPan {
 
 impl ViewPan {
     /// A pan of `delta` document units with the press's `scroll_all` choice.
-    pub(in crate) const fn new(delta: kurbo::Vec2, scroll_all: bool) -> Self {
+    pub const fn new(delta: kurbo::Vec2, scroll_all: bool) -> Self {
         ViewPan { delta, scroll_all }
     }
 }
@@ -769,11 +769,6 @@ impl<'m> ToolHost<'m> {
     pub fn controls_pressing(ctx: &Context, canvas: Id) -> bool {
         let viewport = with_session(ctx, state_id(canvas), |state: &mut HostState| state.viewport);
         crate::primitives::member_gesture_running(ctx, viewport, canvas)
-    }
-
-    /// The canvas space the host of `canvas` used in its last pass, `None` before its first.
-    pub(in crate) fn shown_space(ctx: &Context, canvas: Id) -> Option<CanvasSpace> {
-        with_session(ctx, state_id(canvas), |state: &mut HostState| state.space)
     }
 }
 

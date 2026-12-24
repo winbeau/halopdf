@@ -419,7 +419,7 @@ fn shown_of(shown: Option<&f64>) -> Mixed<f64> {
 
 /// The slider's and the number field's rects in a room of `size`, in logical coordinates from the start edge: the
 /// field at the end, the slider in the room before it.
-#[allow(dead_code, unused_imports)]/*K*/ fn arrange(size: Vec2, gap: f32, field_width: f32) -> (Rect, Rect) {
+fn arrange(size: Vec2, gap: f32, field_width: f32) -> (Rect, Rect) {
     let field = field_width.min(size.x);
     let track = (size.x - field - gap).max(0.0);
     let rect = |x: f32, width: f32| Rect::from_min_size(pos2(x, 0.0), Vec2::new(width, size.y));

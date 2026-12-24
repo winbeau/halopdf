@@ -2,44 +2,21 @@
 //! reuses the drag session, the drop mark and the list move event; the app applies and undoes the moves as it does a
 //! list's `Reorder`.
 
-use super::section::SectionOutput;
 use crate::contract::reorder::{self, Gap};
 use crate::contract::{
     Common, Component, Container, ContainerProps, Cx, DragPreview, DropMark, DropOperation, DropTarget, ListDrag, NoValue, Outcome, Pointer as _,
-    ReorderMove, Role, Sizing,
+    ReorderMove, Role,
 };
-use crate::runtime::access::SetPosition;
 use crate::runtime::env::Label;
 use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{Axis, EditEvent, Metrics, Mixed, Sense};
-use egui::{Pos2, Rect, Response, Ui};
+use egui::{Pos2, Rect, Response};
 use std::sync::{Arc, Mutex, PoisonError};
-
-
-/// What a section of a stack is told about its place: `Section::in_stack` reads it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[non_exhaustive]
-pub(in crate) struct StackSlot {
-    position: SetPosition,
-    salt: u64,
-}
-
-impl StackSlot {
-    /// The section's place in the stack, for the "n of m" it reports.
-    pub fn position(self) -> SetPosition {
-        self.position
-    }
-
-    /// The id salt that makes the section's id follow its key, so its state stays with it when it moves.
-    pub(in crate) fn salt(self) -> u64 {
-        self.salt
-    }
-}
 
 /// The style of a section stack: no surface or padding; the sections carry the look.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct SectionStackStyle {
+pub struct SectionStackStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -47,11 +24,11 @@ pub(in crate) struct SectionStackStyle {
 /// What a stack reports: its response and the moves of this pass, one per drop or stacking key.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct SectionStackOutput<K> {
+pub struct SectionStackOutput<K> {
     /// The stack's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The moves the user made, to apply to the app's order as a list's `CollectionEvent::Reorder` is.
-    pub(in crate) moves: Vec<EditEvent<ReorderMove<K>>>,
+    pub moves: Vec<EditEvent<ReorderMove<K>>>,
 }
 
 impl<K> Outcome for SectionStackOutput<K> {
@@ -82,7 +59,7 @@ type SeenRows<K> = Arc<Mutex<Vec<Seen<K>>>>;
 /// `rows()`.
 #[derive(crate::contract::Component)]
 #[component(container, probe(SectionStack<'static, u8>))]
-pub(in crate) struct SectionStack<'a, K: Clone + PartialEq + std::hash::Hash + Send + Sync + 'static> {
+pub struct SectionStack<'a, K: Clone + PartialEq + std::hash::Hash + Send + Sync + 'static> {
     #[common]
     common: Common,
     #[container]
@@ -92,42 +69,7 @@ pub(in crate) struct SectionStack<'a, K: Clone + PartialEq + std::hash::Hash + S
     moves: Vec<EditEvent<ReorderMove<K>>>,
 }
 
-/// The body of a stack: shows each section of the order and tells the stack where they are and what their headers did.
-pub(in crate) struct StackRows<'a, K> {
-    order: &'a [K],
-    seen: SeenRows<K>,
-}
-
-impl<K: Clone + std::hash::Hash> StackRows<'_, K> {
-    /// Shows the section of every key in order; `each` shows one as a `Section::in_stack(slot)`.
-    pub fn each(&self, ui: &mut Ui, mut each: impl FnMut(&mut Ui, &K, StackSlot) -> SectionOutput) {
-        let mut rows = Vec::with_capacity(self.order.len());
-        for (index, key) in self.order.iter().enumerate() {
-            let slot = StackSlot { position: SetPosition::new(index).of(self.order.len()), salt: slot_hash(key) };
-            let out = each(ui, key, slot);
-            rows.push(Seen { key: key.clone(), rect: out.response.rect, grabbed: out.grabbed, nudged: out.nudged });
-        }
-        *self.seen.lock().unwrap_or_else(PoisonError::into_inner) = rows;
-    }
-}
-
 impl<'a, K: Clone + PartialEq + std::hash::Hash + Send + Sync + 'static> SectionStack<'a, K> {
-    /// A stack of the sections for `order`.
-    pub(in crate) fn new(order: &'a [K]) -> Self {
-        SectionStack {
-            common: Common::new(),
-            props: ContainerProps::new().sizing(Sizing::FillWidth),
-            order,
-            seen: Arc::new(Mutex::new(Vec::new())),
-            moves: Vec::new(),
-        }
-    }
-
-    /// The body the stack shows: pass it the closure that shows each section.
-    pub fn rows(&self) -> StackRows<'a, K> {
-        StackRows { order: self.order, seen: Arc::clone(&self.seen) }
-    }
-
     /// Starts a drag from a grabbed header, takes a drop over the sections and turns a nudge into a move.
     fn drive(&mut self, seen: &[Seen<K>], cx: &mut Cx<'_, Self>) {
         let id = cx.core.id;
@@ -200,10 +142,3 @@ impl<K: Clone + PartialEq + std::hash::Hash + Send + Sync + 'static> Component f
 }
 
 impl<K: Clone + PartialEq + std::hash::Hash + Send + Sync + 'static> Container for SectionStack<'_, K> {}
-
-fn slot_hash<K: std::hash::Hash>(key: &K) -> u64 {
-    use std::hash::Hasher;
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    key.hash(&mut hasher);
-    hasher.finish()
-}

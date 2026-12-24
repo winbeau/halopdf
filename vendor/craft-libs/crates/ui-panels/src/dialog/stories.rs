@@ -1,7 +1,7 @@
 //! Stories of the dialog shells.
 
 use super::modal::ModalDragStrip;
-use super::{BlockingOverlay, ButtonPlace, Dialog, DialogFrame, DialogHost, StackDialog};
+use super::{ButtonPlace, Dialog, DialogFrame, DialogHost, StackDialog};
 use crate::buttons::Button;
 use crate::choice::Checkbox;
 use crate::contract::{Bind, FooterSlot, Props as _, Show as _, ShowContainer as _, clicked};
@@ -17,7 +17,7 @@ use egui::Ui;
 
 /// What the story dialogs hold: two check boxes whose values the story keeps between passes.
 #[doc(hidden)]
-pub(in crate) fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
+pub fn body(ui: &mut Ui, checks: &mut [bool; 2]) {
     let [snap, rulers] = checks;
     Checkbox::new(Bind::bound(snap)).label("Snap to grid").show(ui);
     Checkbox::new(Bind::bound(rulers)).label("Show rulers").show(ui);
@@ -86,7 +86,7 @@ fn opener<'d>(ui: &mut Ui, data: &'d mut StoryData, label: &'static str) -> &'d 
 /// The drive of the shells with a close action: the opener's click where there is one, then a click on the close
 /// action.
 #[doc(hidden)]
-pub(in crate) fn close_box(fixture: &mut Fixture) {
+pub fn close_box(fixture: &mut Fixture) {
     if let Some(open) = fixture.by_label(GRID_OPTIONS) {
         fixture.click(&open);
         fixture.settle();
@@ -270,17 +270,6 @@ fn dialog_frame_with_footer(ui: &mut Ui, data: &mut StoryData) -> StoryOutput {
     *data.value("checks", [true, false]) = checks;
     shown
 }
-
-/// The drive of the overlay story: the opener's click.
-#[doc(hidden)]
-pub(in crate) fn open_export(fixture: &mut Fixture) {
-    if let Some(open) = fixture.by_label(EXPORT) {
-        fixture.click(&open);
-    }
-}
-
-/// The opener of the overlay story.
-const EXPORT: &str = "Export…";
 
 #[story(ModalDragStrip, covers = [Default], drive = Drive::Never)]
 fn modal_drag_strip(ui: &mut Ui, _: &mut StoryData) -> StoryOutput {

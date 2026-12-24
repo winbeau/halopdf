@@ -11,10 +11,10 @@ use std::sync::Arc;
 
 /// Whether a drag of presets may drop at a place: the inputs, the drag, the preset under the pointer and the insert
 /// position.
-pub(in crate) type AcceptsFn<I, K> = fn(&I, &ListDrag<K>, Option<&K>, usize) -> bool;
+pub type AcceptsFn<I, K> = fn(&I, &ListDrag<K>, Option<&K>, usize) -> bool;
 
 /// The host's thumbnail painter: the inputs, the painter, the thumbnail's rect and the row.
-pub(in crate) type ThumbFn<I, K> = fn(&I, &ContentPainterCx, Rect, ThumbInfo<'_, K>);
+pub type ThumbFn<I, K> = fn(&I, &ContentPainterCx, Rect, ThumbInfo<'_, K>);
 
 /// The `fn`s of a [`PresetSource`]: how the rows are built from the inputs `I`, and what the host answers for a row.
 /// Each is a `fn`, which captures nothing, so the inputs are all a row can depend on.
@@ -39,42 +39,6 @@ impl<I, K> PresetFns<I, K> {
     /// Rows built by `rows`; every row may be renamed, deleted and moved, each preset paints its own `preview`.
     pub fn new(rows: fn(&I, &Env) -> Vec<PresetRow<K>>) -> Self {
         PresetFns { rows, can_rename: None, can_delete: None, can_move: None, accepts: None, thumb: None }
-    }
-
-    /// Which presets and groups may be renamed.
-    #[must_use]
-    pub fn can_rename(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_rename = Some(test);
-        self
-    }
-
-    /// Which presets and groups the row menu, the Delete key and the footer may delete.
-    #[must_use]
-    pub fn can_delete(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_delete = Some(test);
-        self
-    }
-
-    /// Which presets the row menu's Move to may move.
-    #[must_use]
-    pub fn can_move(mut self, test: fn(&I, &K) -> bool) -> Self {
-        self.can_move = Some(test);
-        self
-    }
-
-    /// Refuses the reorder landings for which the test is false: it gets the drag, the row under the pointer (none
-    /// over an empty browser) and the position before which the dragged rows would go.
-    #[must_use]
-    pub fn accepts(mut self, test: AcceptsFn<I, K>) -> Self {
-        self.accepts = Some(test);
-        self
-    }
-
-    /// Paints every preset's thumbnail (a swatch, a gradient ramp) in place of its row's own `preview`.
-    #[must_use]
-    pub fn thumb(mut self, paint: ThumbFn<I, K>) -> Self {
-        self.thumb = Some(paint);
-        self
     }
 
     /// Feeds the addresses of the `fn`s: two sources over equal inputs key apart when they build or answer
@@ -125,18 +89,13 @@ impl<'a, K: Clone + PartialEq + Send + Sync + 'static> PresetSource<'a, K> {
     }
 
     /// Whether the preset `key` may be moved to another group.
-    pub(in crate) fn can_move(&self, key: &K) -> bool {
+    pub fn can_move(&self, key: &K) -> bool {
         self.0.can_move(key)
     }
 
     /// Whether a reorder landing passes the host's test.
     pub fn accepts(&self, drag: &ListDrag<K>, over: Option<&K>, insert: usize) -> bool {
         self.0.accepts(drag, over, insert)
-    }
-
-    /// Whether the host paints thumbnails itself.
-    pub(in crate) fn paints_thumbs(&self) -> bool {
-        self.0.paints_thumbs()
     }
 
     /// Paints a thumbnail with the host's painter; `false` when it has none, and the row's `preview` paints.

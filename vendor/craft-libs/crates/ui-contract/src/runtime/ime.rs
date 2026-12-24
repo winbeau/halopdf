@@ -93,11 +93,6 @@ impl<'a> EditorSurrounding<'a> {
     pub const fn text(text: &'a str, cursor: usize, anchor: usize) -> Self {
         EditorSurrounding::Text { text, cursor, anchor }
     }
-
-    /// No text to report, at `revision` if the editor keeps one.
-    pub(in crate) const fn unavailable(revision: Option<u64>) -> Self {
-        EditorSurrounding::Unavailable { revision }
-    }
 }
 
 #[derive(Clone)]
@@ -167,7 +162,7 @@ impl Engine {
     }
 }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
+fn with<R>(ctx: &Context, viewport: ViewportId, f: impl FnOnce(&mut Engine) -> R) -> R {
     PerViewport::<Engine>::with(ctx, viewport, f)
 }
 

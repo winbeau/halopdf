@@ -1,9 +1,6 @@
 //! Stories of the notices family.
 
-use super::{
-    Notice, NoticeAction, NoticeCenter, NoticeIcon, NoticeLayout, PostedNotice, SaveResult, SettingsLoad, SettingsNoticeState, SettingsNotices,
-    ToastStack,
-};
+use super::{Notice, NoticeAction, NoticeCenter, NoticeIcon, NoticeLayout, PostedNotice, ToastStack};
 use crate::buttons::Button;
 use crate::contract::{Politeness, Show as _, clicked};
 use crate::display::{Shade, Text};

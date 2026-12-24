@@ -18,10 +18,10 @@ pub trait GroupKind: 'static {
 pub struct GroupState<M> {
     /// The group's pick this frame (step 9).
     #[doc(hidden)]
-    pub(in crate) selected: Option<M>,
+    pub selected: Option<M>,
     /// Each member's value, id and enabled state, in the order they registered.
     #[doc(hidden)]
-    pub(in crate) members: Vec<(M, Id, bool)>,
+    pub members: Vec<(M, Id, bool)>,
 }
 
 impl<M> Default for GroupState<M> {
@@ -76,11 +76,6 @@ impl<G: GroupKind> GroupHandle<G> {
             Some(_) => self.with(|state| state.members.push((member, id, enabled))),
             None => log::debug!("a {} member is shown outside any group", std::any::type_name::<G>()),
         }
-    }
-
-    /// The group's pick this frame.
-    pub fn selected(&self) -> Option<G::Member> {
-        self.with(|state| state.selected.clone())
     }
 
     /// Whether `value` is the group's pick.

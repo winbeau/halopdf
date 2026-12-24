@@ -16,10 +16,10 @@ pub(crate) mod stories;
 #[non_exhaustive]
 pub struct NavigatorPanelOutput {
     /// The panel's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The view changes of this pass, from the preview box or the zoom row's field and slider, in order. A preview
     /// zoom under Animated Zoom is the change to its target; the canvas eases to it.
-    pub(in crate) view: EditEvents<CanvasView>,
+    pub view: EditEvents<CanvasView>,
     /// The zoom field's refused entry of this pass, for the app's alert; `None` when the field took its input.
     pub invalid_zoom: Option<crate::text::InvalidZoom>,
 }

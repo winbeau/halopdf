@@ -22,19 +22,19 @@ craft_ui::words! {
 /// What a path row reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct PathRowOutput {
+pub struct PathRowOutput {
     /// The row's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The text field's edits of the path in this pass; a given value is applied by the caller.
-    pub(in crate) edit: EditEvents<String>,
+    pub edit: EditEvents<String>,
     /// Browse was pressed this pass: the host asks for a path by its own route and writes the answer into the value.
     /// With [`PathRow::pick`] the row has asked the host's file service itself.
-    pub(in crate) browse: bool,
+    pub browse: bool,
     /// With [`PathRow::pick`]: Browse filed this pick through the host's file service this pass.
-    pub(in crate) browsing: Option<PickId>,
+    pub browsing: Option<PickId>,
     /// With [`PathRow::pick`]: the path the host's file service answered, on the pass the answer arrived. The caller
     /// writes it into the value as a set.
-    pub(in crate) picked: Option<String>,
+    pub picked: Option<String>,
 }
 
 impl Outcome for PathRowOutput {
@@ -53,7 +53,7 @@ impl Outcome for PathRowOutput {
 /// the field, then Browse.
 #[must_use = "show the row with `show`"]
 #[derive(crate::contract::Pattern, crate::contract::Props)]
-pub(in crate) struct PathRow<'a> {
+pub struct PathRow<'a> {
     name: Label,
     value: Bind<'a, String>,
     /// The button's text; the words' "Browse…" without one.
@@ -76,7 +76,7 @@ struct Ticket(Option<PickId>);
 
 impl<'a> PathRow<'a> {
     /// A row over the path `value`, its field named `name`.
-    pub(in crate) fn new(name: impl Into<Label>, value: Bind<'a, String>) -> Self {
+    pub fn new(name: impl Into<Label>, value: Bind<'a, String>) -> Self {
         PathRow { name: name.into(), value, button: None, placeholder: None, pick: None, browse_reason: None }
     }
 

@@ -1,15 +1,9 @@
 //! The notices family: the settings notices and each window's toasts.
 
-use craft_theme::variant::Tone;
-use craft_ui::notices::{SaveResult, SettingsNoticeState, SettingsStatus};
 use craft_ui::runtime::env::WindowKey;
 use craft_ui::runtime::toast::{self, Toast};
 use craft_ui::shell::AppShell;
 use craft_ui::testing::{Fixture, trial};
-
-fn failed() -> SaveResult {
-    SaveResult::Failed("disk full".to_owned())
-}
 
 /// A shell shows its window's toasts once per pass although its body also runs for sizing; debug builds panic when
 /// the toast layer's presence stage opens twice in a pass.

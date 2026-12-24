@@ -5,41 +5,22 @@ mod clipboard;
 mod library;
 mod registry;
 
-pub use clipboard::ClipContent; /*G75*/
-pub(in crate) use clipboard::ClipError; /*G75*/
-pub use clipboard::ClipItem; /*G75*/
-pub use clipboard::ClipboardHandle; /*G75*/
+pub use clipboard::{ClipContent, ClipItem, ClipboardHandle};
 pub use craft_behavior::EditCommand;
-pub use craft_keymap::Binding; /*G76*/
-pub use craft_keymap::CommandDef; /*G76*/
-pub use craft_keymap::CommandKind; /*G76*/
-pub use craft_keymap::CommandRef; /*G76*/
-pub use craft_keymap::CommandScope; /*G76*/
-pub use craft_keymap::ModalRule; /*G76*/
-pub use craft_keymap::Platform; /*G76*/
-pub use craft_keymap::Scope; /*G76*/
-pub use craft_keymap::TypingRule; /*G76*/
-pub(in crate) use library::ChromeCommand;
+pub use craft_keymap::{Binding, CommandDef, CommandKind, CommandRef, CommandScope, ModalRule, Platform, Scope, TypingRule};
+pub use library::ChromeCommand;
 pub(crate) use library::WindowShortcut;
-pub use library::EditCommands; /*G77*/
-pub(in crate) use library::NavCommand; /*G77*/
-pub use library::WindowCommand; /*G77*/
+pub use library::{EditCommands, NavCommand, WindowCommand};
 pub use registry::CommandDefError;
 #[doc(hidden)]
-pub use registry::SetEntry; /*G78*/
-#[doc(hidden)]
-pub(in crate) use registry::sets; /*G78*/
+pub use registry::SetEntry;
 #[cfg(feature = "suite")]
 pub(crate) use registry::{StorySelection, configure_story_sets, with_story_sets};
 
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub(in crate) use board::clear_focus_vantage;
 #[doc(hidden)]
 pub use board::declare_child;
 #[doc(hidden)]
 pub use board::focus_within;
-pub(in crate) use board::keymap;
 #[doc(hidden)]
 pub use board::note_page_root;
 #[cfg(feature = "testing")]
@@ -52,17 +33,10 @@ pub(crate) use board::{
     window_shortcuts,
 };
 #[doc(hidden)]
-pub use board::bound_around; /*G79*/
-#[doc(hidden)]
-pub use board::keymap_generation; /*G79*/
-#[doc(hidden)]
-pub use board::take_around; /*G79*/
+pub use board::{bound_around, keymap_generation, take_around};
 #[cfg(feature = "testing")]
 #[doc(hidden)]
-pub use board::chord_text_builds; /*G80*/
-#[cfg(feature = "testing")]
-#[doc(hidden)]
-pub use board::keymap_builds; /*G80*/
+pub use board::{chord_text_builds, keymap_builds};
 pub(crate) use board::{fire_bound, fire_resolved, resolve_bound, resolve_scoped};
 pub(crate) use board::{keymap_built, queued_for};
 
@@ -139,7 +113,7 @@ impl AppCatalog {
 
     /// The app's version of the catalog. The board rebuilds the keymap when it differs from the last frame's, and never
     /// compares the definitions, so an app gives a new generation exactly when its rows change.
-    pub(in crate) fn generation(&self) -> u64 {
+    pub fn generation(&self) -> u64 {
         self.generation
     }
 
@@ -208,7 +182,7 @@ pub struct Fired {
     /// Tools of one group share the chord: the app picks the next one.
     pub cycle: bool,
     /// The chord pressed was a bound chord of the command with Alt added, and the command opted in.
-    pub(in crate) alt_variant: bool,
+    pub alt_variant: bool,
     /// The input time, in seconds of egui's input clock, of the event that fired it: for a key, when its press or
     /// release arrived, also when the runtime held the event back to a later frame; the pass time for the other
     /// sources. A key's hold is the time between its press and its release, however late a frame runs them.
@@ -225,7 +199,7 @@ pub struct Fired {
 impl Fired {
     /// `command` fired from `source` in `phase` at the input time `time`, for the app scope (no target), without a group
     /// cycle, the Alt variant or paste content.
-    pub(in crate) fn new(command: CommandRef, source: FireSource, phase: FirePhase, time: f64) -> Fired {
+    pub fn new(command: CommandRef, source: FireSource, phase: FirePhase, time: f64) -> Fired {
         Fired { command, target: None, source, phase, cycle: false, alt_variant: false, time, pasted: None, paste_at: None }
     }
 }
@@ -385,9 +359,9 @@ pub struct ResolvedCommand {
     /// The accessible description and second tooltip line.
     pub hint: Option<Arc<str>>,
     /// The hint is the whole tooltip of a control whose label shows whole ([`CommandState::hint_alone`]).
-    pub(in crate) hint_alone: bool,
+    pub hint_alone: bool,
     /// What the command is.
-    pub(in crate) kind: CommandKind,
+    pub kind: CommandKind,
     /// The command is an edit a focused component takes as its own (it has an `EditCommand` link): a control bound to
     /// it keeps the focus where it is on a press, so the edit reaches the focused component.
     pub edit: bool,
@@ -453,17 +427,6 @@ impl CommandStates {
             Some((_, held)) => *held = state,
             None => states.push((command, state)),
         }
-    }
-
-    /// Removes the state of `command`, which then resolves with its own label, enabled.
-    pub fn remove(&mut self, command: &CommandRef) -> Option<CommandState> {
-        let at = self.states.iter().position(|(held, _)| held == command)?;
-        Some(Arc::make_mut(&mut self.states).remove(at).1)
-    }
-
-    /// The state of `command`.
-    pub(in crate) fn get(&self, command: &CommandRef) -> Option<&CommandState> {
-        self.states.iter().find(|(held, _)| held == command).map(|(_, state)| state)
     }
 
     pub(crate) fn iter(&self) -> impl Iterator<Item = &(CommandRef, CommandState)> {

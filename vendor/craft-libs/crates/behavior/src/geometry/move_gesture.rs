@@ -41,9 +41,9 @@ use super::lock::{Directions, lock_direction};
 #[non_exhaustive]
 pub struct ConstrainStyle {
     /// Screen points an ⌥-drag travels before it copies.
-    pub(in crate) copy_reach: f64,
+    pub copy_reach: f64,
     /// Screen points a ⇧ stroke travels from its origin before its direction locks.
-    pub(in crate) stroke_lock: f64,
+    pub stroke_lock: f64,
 }
 
 impl ConstrainStyle {
@@ -63,15 +63,7 @@ pub struct MoveValue {
     /// [`copy_reach`](ConstrainStyle::copy_reach) screen points with ⌥ held at the press, and for
     /// the rest of the drag. The tool duplicates on the first value that carries it. ⌥ pressed
     /// after the press does nothing.
-    pub(in crate) copy: bool,
-}
-
-impl MoveValue {
-    /// Whether the drag changes anything: an offset or a copy. A press and release without
-    /// travel is unchanged and takes no undo step.
-    pub fn changed(&self) -> bool {
-        self.delta != Vec2::ZERO || self.copy
-    }
+    pub copy: bool,
 }
 
 /// A Move-tool drag in progress: the press, whether ⌥ was held at it, and the last locked
@@ -129,16 +121,8 @@ impl MoveGesture {
         self.value
     }
 
-    /// Whether the pointer, at a [`follow`](Self::follow), has been half a document unit or more from the press on
-    /// either axis (before the ⇧ lock), so a move of whole units has moved off its press. A press that never left is a
-    /// click, wherever its offset was snapped to; one that left stays a drag when it comes back. A tool whose gesture
-    /// takes every move from the press (`CanvasTool::takes_every_move`) decides its click by this alone.
-    pub(in crate) fn left_press(&self) -> bool {
-        self.left
-    }
-
     /// The direction ⇧ holds the offset to, as the last locked offset; `None` while the move is free.
-    pub(in crate) fn locked(&self) -> Option<Vec2> {
+    pub fn locked(&self) -> Option<Vec2> {
         self.locked
     }
 
@@ -202,11 +186,6 @@ impl StrokeLock {
             Some(dir) => origin + dir * (p - origin).dot(dir),
             None => origin,
         }
-    }
-
-    /// Whether a direction is locked.
-    pub(in crate) fn locked(&self) -> bool {
-        self.direction.is_some()
     }
 
     /// Forget the lock (the stroke ended).

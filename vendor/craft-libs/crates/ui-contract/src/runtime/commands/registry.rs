@@ -16,17 +16,17 @@ pub struct SetEntry {
     /// Returns the set's type name.
     pub name: fn() -> &'static str,
     /// The set's definitions.
-    pub(in crate) defs: fn() -> Result<Vec<CommandDef>, CommandDefError>,
+    pub defs: fn() -> Result<Vec<CommandDef>, CommandDefError>,
     /// The commands of the set without a default binding on a platform.
-    pub(in crate) no_default_on: fn() -> Vec<(&'static str, Platform)>,
+    pub no_default_on: fn() -> Vec<(&'static str, Platform)>,
     /// The commands of the set a focused component takes as an edit.
-    pub(in crate) edits: fn() -> Vec<(&'static str, EditCommand)>,
+    pub edits: fn() -> Vec<(&'static str, EditCommand)>,
     /// The momentary commands of the set whose held key makes a scope's keys work.
-    pub(in crate) holds: fn() -> Vec<(&'static str, CommandScope)>,
+    pub holds: fn() -> Vec<(&'static str, CommandScope)>,
     /// The set's scope when its keys are meant for typing (`CommandSet::TYPING`).
-    pub(in crate) typing: Option<CommandScope>,
+    pub typing: Option<CommandScope>,
     /// The defaults of one platform, which replace the command's other defaults there.
-    pub(in crate) platform_defaults: fn() -> Result<Vec<PlatformDefault>, CommandDefError>,
+    pub platform_defaults: fn() -> Result<Vec<PlatformDefault>, CommandDefError>,
 }
 
 impl SetEntry {
@@ -48,7 +48,7 @@ inventory::collect!(SetEntry);
 
 /// Every command set linked into the running binary, by type name.
 #[doc(hidden)]
-pub(in crate) fn sets() -> Vec<&'static SetEntry> {
+pub fn sets() -> Vec<&'static SetEntry> {
     let mut sets: Vec<_> = inventory::iter::<SetEntry>().collect();
     sets.sort_by_key(|entry| (entry.name)());
     sets
@@ -117,12 +117,12 @@ pub enum CommandDefError {
 
 impl CommandDefError {
     #[doc(hidden)]
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn binding(command: &'static str, error: BindingError) -> Self {
+    pub fn binding(command: &'static str, error: BindingError) -> Self {
         CommandDefError::Binding { command, error }
     }
 
     #[doc(hidden)]
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn scope(command: &'static str) -> Self {
+    pub fn scope(command: &'static str) -> Self {
         CommandDefError::Scope { command }
     }
 }
@@ -223,7 +223,7 @@ pub(crate) struct Registry {
 
 impl Registry {
     /// Loads every linked set; the stories' sets only with `stories`.
-    #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn load(stories: bool) -> Result<Registry, CommandDefError> {
+    pub(crate) fn load(stories: bool) -> Result<Registry, CommandDefError> {
         Self::load_selected(stories, &[])
     }
 
@@ -267,13 +267,13 @@ impl Registry {
         Ok(slot.get_or_init(|| registry).clone())
     }
 
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/     fn add(&mut self, def: CommandDef) -> Result<(), CommandDefError> {
+    fn add(&mut self, def: CommandDef) -> Result<(), CommandDefError> {
         index_id(&mut self.index, &def.command.id, self.defs.len())?;
         self.defs.push(def);
         Ok(())
     }
 
-    #[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn get(&self, id: &str) -> Option<&CommandDef> {
+    pub(crate) fn get(&self, id: &str) -> Option<&CommandDef> {
         self.index.get(id).map(|&i| &self.defs[i])
     }
 

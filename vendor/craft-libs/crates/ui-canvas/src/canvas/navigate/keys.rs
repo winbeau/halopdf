@@ -8,7 +8,7 @@ use egui::Vec2;
 /// What a page key does to the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum PageKey {
+pub enum PageKey {
     /// Scroll by this many screen points (positive: show what is below or to the right).
     Scroll(Vec2),
     /// Show the document's top-left corner (Home).
@@ -19,13 +19,13 @@ pub(in crate) enum PageKey {
 
 impl PageKey {
     /// Points a Shift + page key scrolls.
-    pub(in crate) const SMALL_STEP: f32 = 10.0;
+    pub const SMALL_STEP: f32 = 10.0;
 
     /// Photoshop's page keys for the move a focused canvas took: Page Up and Page Down scroll a canvas height up or
     /// down, Cmd/Ctrl turns them sideways (Page Up left, Page Down right), Shift makes the step
     /// [`SMALL_STEP`](Self::SMALL_STEP); Home and End show the corners. `None` for other moves, with Alt, or with
     /// Shift or Cmd on Home and End. `canvas` is the canvas size in points.
-    pub(in crate) fn of(step: NavMove, mods: MoveMods, canvas: Vec2) -> Option<PageKey> {
+    pub fn of(step: NavMove, mods: MoveMods, canvas: Vec2) -> Option<PageKey> {
         if mods.fine {
             return None;
         }

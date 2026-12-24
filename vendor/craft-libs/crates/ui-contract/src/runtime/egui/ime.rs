@@ -66,20 +66,20 @@ fn raw_of(event: &Event) -> Option<Option<Raw>> {
 }
 
 /// What the engine writes into `PlatformOutput.ime`.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) struct Output {
-    pub(in crate) owner: egui::Id,
-    pub(in crate) field: Rect,
-    pub(in crate) caret: Rect,
+pub(crate) struct Output {
+    pub owner: egui::Id,
+    pub field: Rect,
+    pub caret: Rect,
     /// Interrupt the OS composition and ask for a reset.
-    pub(in crate) interrupt: bool,
+    pub interrupt: bool,
     /// The context generation the tracker gave the owner: it changes when the owner, its epoch, its focus or its
     /// purpose changes, and stays for ordinary edits.
-    pub(in crate) generation: u64,
-    pub(in crate) password: bool,
+    pub generation: u64,
+    pub password: bool,
     /// The bounded committed text around the caret, or `Unavailable`.
-    pub(in crate) surrounding: egui::output::IMESurroundingText,
+    pub surrounding: egui::output::IMESurroundingText,
     /// Whether the input method made the change to `surrounding`, as the tracker proved it from the receipts.
-    pub(in crate) cause: egui::output::ImeChangeCause,
+    pub cause: egui::output::ImeChangeCause,
 }
 
 /// Writes the pass's IME output; egui reads it only when it is `Some` at the end of the pass. Returns the reset

@@ -23,17 +23,17 @@ pub enum ReorderKeys {
 #[non_exhaustive]
 pub struct KeyRole {
     /// A value control with a reset value and no text part: Delete resets it.
-    pub(in crate) resettable: bool,
+    pub resettable: bool,
     /// A collection: Space is its own intent (`Intent::Space`), which the item step turns into its `SpaceAction`.
     pub space: bool,
     /// A collection that selects several items: Ctrl+Space (Control on macOS) toggles the lead's pick.
-    pub(in crate) multi_select: bool,
+    pub multi_select: bool,
     /// The scheme whose keys move the selected items of a reorderable collection, `None` when it does not reorder.
-    pub(in crate) reorderable: Option<ReorderKeys>,
+    pub reorderable: Option<ReorderKeys>,
     /// The axis the collection's order is laid out along.
-    pub(in crate) reorder_axis: Axis,
+    pub reorder_axis: Axis,
     /// A collection with `CollectionProps.rename`.
-    pub(in crate) rename: bool,
+    pub rename: bool,
     /// `FocusPolicy.pages`: Ctrl+Tab switches pages.
     pub pages: bool,
     /// The component reads arrow nudges: arrows are not moves. One that deletes (a canvas control) takes only the
@@ -49,7 +49,7 @@ pub struct KeyRole {
     /// A value control: Alt with an arrow is a fine move.
     pub value: bool,
     /// The stop is a text part: Alt+Left and Alt+Right keep their word-move rows.
-    pub(in crate) text: bool,
+    pub text: bool,
     /// The component acts on the arrow moves routed to it: they are not shortcut candidates.
     pub moves: bool,
     /// The component acts on Delete and Backspace (text edits, deleting a selection): they reach it as
@@ -57,7 +57,7 @@ pub struct KeyRole {
     pub deletes: bool,
     /// A collection of rows stacked one per line (a list or tree, no cells): Shift with Left or Right is no move, so it
     /// stays a shortcut candidate (Photoshop's Show and Hide Effects in the Layers panel).
-    pub(in crate) stacked: bool,
+    pub stacked: bool,
     /// A collection that leaves its arrow keys to the component around it (`ItemKeys::Owner`): they are no moves
     /// of this role.
     pub owner_arrows: bool,

@@ -2,11 +2,9 @@
 //! the document grid of Preferences > Guides, Grid & Slices. Display only: it senses nothing, so the host's menu item
 //! carries the state. Show it before guides and frames.
 
-
 use crate::canvas::{CanvasSpace, GuideLine, canvas_space};
-use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Props as _, Role};
+use crate::contract::{Access, Common, Component, Cx, MeasureCx, PaintUi, Role};
 use crate::primitives::{GridInk, GridLook, GridStroke, grid_lines_with};
-use crate::runtime::env::Label;
 use crate::runtime::memory::Remember as _;
 use crate::style::{ComponentStyle, DataColor, StyleColor, StyleCx};
 use craft_behavior::kurbo::{Point, Rect, Vec2};
@@ -14,13 +12,7 @@ use craft_behavior::{CanvasView, Input, Metrics};
 use egui::{Color32, Response, Shape};
 use std::sync::Arc;
 
-pub use crate::primitives::GridAxis; /*G21*/
-pub use crate::primitives::GridCrowding; /*G21*/
-pub use crate::primitives::GridLines; /*G21*/
-pub use crate::primitives::MAX_LINES; /*G21*/
-
-/// The major step of a new grid, in document units.
-const DEFAULT_STEP: f64 = 100.0;
+pub use crate::primitives::{GridCrowding, GridLines};
 
 /// Most crossing squares the grid draws.
 const MAX_CROSSINGS: usize = 200_000;
@@ -28,7 +20,7 @@ const MAX_CROSSINGS: usize = 200_000;
 /// How the grid's lines are drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub(in crate) enum GridLine {
+pub enum GridLine {
     /// An unbroken line.
     #[default]
     Solid,
@@ -122,22 +114,6 @@ pub struct CanvasGrid {
 }
 
 impl CanvasGrid {
-    /// A grid named `label` with a major line every 100 document units on both axes and no minor lines.
-    pub(in crate) fn new(label: impl Into<Label>) -> Self {
-        CanvasGrid {
-            common: Common::new(),
-            spacing: (DEFAULT_STEP, DEFAULT_STEP).into(),
-            subdivisions: 1,
-            origin: Point::ZERO,
-            bounds: None,
-            color: None,
-            line: GridLine::Solid,
-            min_zoom: None,
-            crowding: GridCrowding::default(),
-        }
-        .label(label)
-    }
-
     /// The lines to draw in `space`: positions only, no painting.
     pub fn lines(&self, space: &CanvasSpace) -> GridLines {
         let view = &space.view;

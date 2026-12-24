@@ -28,7 +28,7 @@ fn a_repaint_from_a_job_thread_leaves_the_running_pass_s_records_alone() {
 }
 
 /// Records one frame's run of `run` in `frames`.
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn record(frames: &mut Frames, mut run: impl FnMut(&egui::Context)) -> replay::Record {
+fn record(frames: &mut Frames, mut run: impl FnMut(&egui::Context)) -> replay::Record {
     let mut record = None;
     frames.frame(Vec::new(), |ui| {
         let ctx = ui.ctx().clone();

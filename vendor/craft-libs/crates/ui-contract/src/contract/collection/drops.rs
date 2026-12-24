@@ -40,14 +40,6 @@ impl<K> DropAt<K> {
     pub const fn gap(key: Option<K>, insert: usize) -> Self {
         DropAt::Gap { key, insert }
     }
-
-    /// The item under the pointer.
-    pub fn key(&self) -> Option<&K> {
-        match self {
-            DropAt::Gap { key, .. } => key.as_ref(),
-            DropAt::Onto(key) => Some(key),
-        }
-    }
 }
 
 type Test<'a, K> = Rc<dyn Fn(&dyn Any, &DropAt<K>) -> bool + 'a>;

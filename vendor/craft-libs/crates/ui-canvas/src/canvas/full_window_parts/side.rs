@@ -2,13 +2,12 @@
 //! where the dialog's footer sits among the side columns.
 
 use crate::contract::{
-    BodyCx, Common, Component, Container, ContainerProps, Cx, FooterPlace, HeaderRegion, NoValue, Outcome, Pad, Props as _, Role, RowAlign, Scroll,
-    Show as _, ShowContainer as _, Sizing, WordSetCx as _, WrapWidth,
+    BodyCx, Common, Component, Container, ContainerProps, Cx, FooterPlace, NoValue, Outcome, Props as _, Role, RowAlign, Show as _,
+    ShowContainer as _, WordSetCx as _,
 };
 use crate::layout_components::Row;
-use crate::runtime::focus::FocusPolicy;
 use crate::sections::{HeaderStrength, TitleRow};
-use crate::style::{ComponentStyle, StyleCx, SurfaceKind};
+use crate::style::{ComponentStyle, StyleCx};
 use craft_behavior::{Metrics, Sense};
 use egui::{Response, Ui};
 
@@ -19,27 +18,15 @@ type LeadingFn<'a> = Box<dyn FnMut(&mut Ui) + 'a>;
 /// top (Filter Gallery), with an optional leading slot (a Reset icon button) at the reading start of the footer row.
 /// The buttons are the dialog's own (`FullWindowDialog::buttons`).
 #[must_use = "pass the footer to `FullWindowDialog::side_footer`"]
-pub(in crate) struct SideFooter<'a> {
+pub struct SideFooter<'a> {
     top: bool,
     leading: Option<LeadingFn<'a>>,
 }
 
 impl<'a> SideFooter<'a> {
     /// The footer at the bottom of the side columns, under their content.
-    pub(in crate) fn bottom() -> Self {
+    pub fn bottom() -> Self {
         SideFooter { top: false, leading: None }
-    }
-
-    /// The footer at the top of the side columns, above their content (Filter Gallery).
-    pub(in crate) fn top() -> Self {
-        SideFooter { top: true, leading: None }
-    }
-
-    /// Shows `add` at the reading start of the footer row, the buttons at its end: Select and Mask's and
-    /// Content-Aware Fill's Reset.
-    pub(in crate) fn leading(mut self, add: impl FnMut(&mut Ui) + 'a) -> Self {
-        self.leading = Some(Box::new(add));
-        self
     }
 
     /// Where the footer region sits.
@@ -70,7 +57,7 @@ impl Default for SideFooter<'_> {
 /// The style of a side column: the surface and padding come from the container.
 #[derive(Clone, Debug, Default, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct FullWindowSideStyle {
+pub struct FullWindowSideStyle {
     #[style(metrics)]
     metrics: Metrics,
 }
@@ -78,9 +65,9 @@ pub(in crate) struct FullWindowSideStyle {
 /// What a side column reports.
 #[derive(Debug)]
 #[non_exhaustive]
-pub(in crate) struct FullWindowSideOutput {
+pub struct FullWindowSideOutput {
     /// The column's response.
-    pub(in crate) response: Response,
+    pub response: Response,
 }
 
 impl Outcome for FullWindowSideOutput {
@@ -106,43 +93,13 @@ impl Outcome for FullWindowSideOutput {
 /// - **Keyboard and AccessKit.** A group named by the label, an F6 pane; Tab goes top to bottom.
 #[derive(crate::contract::Component, crate::contract::Props)]
 #[component(container)]
-pub(in crate) struct FullWindowSide {
+pub struct FullWindowSide {
     #[common]
     common: Common,
     #[container]
     props: ContainerProps,
     /// Whether the title row shows.
     titled: bool,
-}
-
-impl FullWindowSide {
-    /// A column named and titled `title`, with a scrolling body.
-    pub(in crate) fn new(title: impl Into<crate::runtime::env::Label>) -> Self {
-        let props = ContainerProps::new()
-            .surface(SurfaceKind::Panel)
-            .pad(Pad::Regular)
-            .sizing(Sizing::Content)
-            .wrap_width(WrapWidth::Dialog)
-            .header(HeaderRegion::new().rule(true))
-            .scroll(Scroll::vertical())
-            .focus(FocusPolicy::PANE);
-        FullWindowSide { common: Common::new(), props, titled: true }.label(title)
-    }
-
-    /// A column with no title row: the label names the column for assistive technology only.
-    #[must_use]
-    pub(in crate) fn headerless(mut self) -> Self {
-        self.titled = false;
-        self.props.header = None;
-        self
-    }
-
-    /// A column whose body does not scroll: a pane that bounds itself.
-    #[must_use]
-    pub(in crate) fn unscrolled(mut self) -> Self {
-        self.props.scroll = None;
-        self
-    }
 }
 
 impl Component for FullWindowSide {

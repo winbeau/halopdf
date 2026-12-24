@@ -21,23 +21,3 @@ pub fn range_bands(rect: Rect, width: f32, clip: Rect) -> Vec<Rect> {
     ];
     sides.into_iter().map(|side| side.intersect(clip)).filter(|side| side.is_finite() && side.width() > 0.0 && side.height() > 0.0).collect()
 }
-
-/// `area` without `hole`, as up to four rectangles that never overlap (a translucent fill cannot be cleared by
-/// painting over it): the strip above the hole, the strip below, then what is left on each side. A hole that misses
-/// the area, or is not finite, leaves the area whole; pieces with no size or with numbers that are not finite are
-/// dropped. This is the fill of a range selection with its active cell left clear.
-pub(in crate) fn rect_around(area: Rect, hole: Rect) -> Vec<Rect> {
-    // `intersect` takes the sane side of a NaN, so a broken hole is dropped first.
-    let hole = if hole.is_finite() { area.intersect(hole) } else { Rect::NOTHING };
-    let parts = if hole.is_positive() {
-        [
-            Rect::from_min_max(area.min, pos2(area.max.x, hole.min.y)),
-            Rect::from_min_max(pos2(area.min.x, hole.max.y), area.max),
-            Rect::from_min_max(pos2(area.min.x, hole.min.y), pos2(hole.min.x, hole.max.y)),
-            Rect::from_min_max(pos2(hole.max.x, hole.min.y), pos2(area.max.x, hole.max.y)),
-        ]
-    } else {
-        [area, Rect::NOTHING, Rect::NOTHING, Rect::NOTHING]
-    };
-    parts.into_iter().filter(|part| part.is_positive() && part.is_finite()).collect()
-}

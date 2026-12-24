@@ -9,7 +9,7 @@ use egui::{Color32, CornerRadius, Shadow, Stroke};
 /// What the band behind a header paints.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
-pub(in crate) enum BandFill {
+pub enum BandFill {
     /// A surface's fill.
     Surface(SurfaceKind),
     /// A tone's tinted fill (`Tone::soft_fill`).

@@ -8,7 +8,7 @@ use crate::display::Text;
 use crate::layout_components::Grid;
 use crate::runtime::commands::CommandScope;
 use crate::runtime::env::WindowKey;
-use crate::shell::{CanvasPanel, ScreenMode, ScreenModeSet, Slot};
+use crate::shell::{ScreenMode, ScreenModeSet, Slot};
 use crate::testing::{Drive, StoryData, StoryOutput, stage, story};
 use craft_behavior::ColumnWidth;
 use egui::Ui;

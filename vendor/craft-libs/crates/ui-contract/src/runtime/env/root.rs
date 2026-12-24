@@ -8,7 +8,7 @@ use craft_behavior::MotionMode;
 use craft_i18n::CalendarDate;
 use craft_i18n::Direction;
 use craft_theme::{
-    AppSizes, Appearance, ComponentSet, Contrast, ContrastChoice, Mode, ModeChoice, MotionChoice, Size, SystemAppearance, TextSize, ThemeDef, ThemeId,
+    AppSizes, Appearance, Contrast, ContrastChoice, Mode, ModeChoice, MotionChoice, Size, SystemAppearance, TextSize, ThemeDef, ThemeId,
 };
 use egui::Context;
 use std::sync::Arc;
@@ -20,27 +20,27 @@ pub struct RootEnv {
     /// The app's `sizes.json`.
     pub sizes: Arc<AppSizes>,
     /// The text-size step.
-    pub(in crate) text_size: TextSize,
+    pub text_size: TextSize,
     /// The layout direction.
-    pub(in crate) direction: Direction,
+    pub direction: Direction,
     /// The motion choice; `System` follows the OS where it reports a preference, else full motion.
     pub motion: MotionChoice,
     /// Light, dark, or the OS's mode.
-    pub(in crate) mode: ModeChoice,
+    pub mode: ModeChoice,
     /// Standard, high, or the OS's contrast.
-    pub(in crate) contrast: ContrastChoice,
+    pub contrast: ContrastChoice,
     /// The density preset.
-    pub(in crate) density: Size,
+    pub density: Size,
     /// The interface scale over the native pixels per point.
-    pub(in crate) scale: Scale,
+    pub scale: Scale,
     /// Whether Tab reaches every control.
-    pub(in crate) tab_all_controls: bool,
+    pub tab_all_controls: bool,
     /// Whether a bare Tab toggles the window's chrome in place of moving focus where the key stage's gate allows it.
     pub tab_toggles_chrome: bool,
     /// Which Tab stops a dialog's Tab order visits.
     pub dialog_tab: TabReach,
     /// Whether the canvas surround shows the theme's pattern.
-    pub(in crate) canvas_pattern: bool,
+    pub canvas_pattern: bool,
     /// The theme the tokens resolve from; an id no built-in theme has resolves to the suite default.
     /// Private with `theme_def`, so the two change together.
     pub(super) theme: ThemeId,
@@ -50,11 +50,11 @@ pub struct RootEnv {
     /// Root app values.
     pub values: AppValues,
     /// Today's date in the host's time zone; the runtime reads no wall clock.
-    pub(in crate) today: Option<CalendarDate>,
+    pub today: Option<CalendarDate>,
     /// This frame's wheel speed.
-    pub(in crate) wheel: WheelSpeed,
+    pub wheel: WheelSpeed,
     /// The code pages that decode Alt+numpad codes.
-    pub(in crate) alt_codes: AltCodePages,
+    pub alt_codes: AltCodePages,
 }
 
 impl Default for RootEnv {
@@ -135,11 +135,6 @@ impl RootEnv {
         self.theme_def = None;
     }
 
-    /// The theme the tokens resolve from.
-    pub(in crate) fn theme_id(&self) -> &ThemeId {
-        &self.theme
-    }
-
     /// Sets a library theme: `def` is the theme and its id the root's theme.
     pub fn library_theme(mut self, def: Arc<ThemeDef>) -> Self {
         self.theme = def.id.clone();
@@ -150,12 +145,12 @@ impl RootEnv {
     /// What the choices resolve to on `ctx`'s pass: the one place `System` is replaced by the OS's answer, as
     /// [`system_appearance`](super::system_appearance) reads it. A value the OS reports none for resolves to light,
     /// standard contrast and full motion.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn resolved(&self, ctx: &Context) -> ResolvedRoot {
+    pub fn resolved(&self, ctx: &Context) -> ResolvedRoot {
         self.resolved_for(super::system_appearance(ctx).appearance)
     }
 
     /// What the choices resolve to when the OS reports `system`.
-    pub(in crate) fn resolved_for(&self, system: SystemAppearance) -> ResolvedRoot {
+    pub fn resolved_for(&self, system: SystemAppearance) -> ResolvedRoot {
         let mode = match self.mode {
             ModeChoice::Light => Mode::Light,
             ModeChoice::Dark => Mode::Dark,
@@ -198,17 +193,6 @@ impl RootEnv {
         self
     }
 
-    /// Sets the component set (`Selection::set`): a root app value, so a container can set another for its subtree.
-    pub fn set(mut self, set: ComponentSet) -> Self {
-        self.values.set(set);
-        self
-    }
-
-    /// The component set the root's values carry.
-    pub(in crate) fn component_set(&self) -> ComponentSet {
-        self.values.get::<ComponentSet>()
-    }
-
     /// Sets today's date, as the host's clock and time zone give it.
     pub fn today(mut self, date: CalendarDate) -> Self {
         self.today = Some(date);
@@ -237,5 +221,5 @@ pub struct ResolvedRoot {
     /// Standard or high contrast.
     pub contrast: Contrast,
     /// The motion mode, before egui's animation time lowers it.
-    pub(in crate) motion: MotionMode,
+    pub motion: MotionMode,
 }

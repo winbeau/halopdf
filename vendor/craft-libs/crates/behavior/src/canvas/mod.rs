@@ -2,17 +2,12 @@
 
 use emath::{Pos2, Vec2};
 
-mod history;
 mod units;
 mod view;
 pub mod zoom;
 
-pub(in crate) use history::ViewHistory; /*G33*/
-pub(in crate) use history::ViewPlace; /*G33*/
-pub use units::RulerUnits; /*G34*/
-pub use units::Ticks; /*G34*/
-pub use view::CanvasView; /*G35*/
-pub use view::resize_cursor; /*G35*/
+pub use units::{RulerUnits, Ticks};
+pub use view::{CanvasView, resize_cursor};
 pub use zoom::ZoomLadder;
 
 /// A canvas body's mapping from canvas coordinates to its layer: `screen = canvas * scale + offset`.

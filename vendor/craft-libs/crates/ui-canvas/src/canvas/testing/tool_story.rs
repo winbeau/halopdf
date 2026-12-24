@@ -37,15 +37,8 @@ pub struct StoryButton {
 
 impl StoryButton {
     /// An enabled button labelled `label`.
-    pub(in crate) const fn new(label: &'static str) -> Self {
+    pub const fn new(label: &'static str) -> Self {
         StoryButton { label, enabled: true }
-    }
-
-    /// The same button, enabled only when `on`.
-    #[must_use]
-    pub const fn enabled(mut self, on: bool) -> Self {
-        self.enabled = on;
-        self
     }
 }
 
@@ -66,42 +59,11 @@ impl<'a> ToolStory<'a> {
         ToolStory { label, picture, view: StoryZoom::At(centre, 100.0), turn: (0.0, false, 1.0), play: None, buttons: &[] }
     }
 
-    /// The same canvas with the document point `centre` at its middle at `percent`
-    /// ([`story_view`](super::canvas_story::story_view)).
-    #[must_use]
-    pub fn view(mut self, centre: Point, percent: f64) -> Self {
-        self.view = StoryZoom::At(centre, percent);
-        self
-    }
-
-    /// The same canvas with the whole picture fitted to it, centred.
-    #[must_use]
-    pub(in crate) fn fit(mut self) -> Self {
-        self.view = StoryZoom::Fit;
-        self
-    }
-
-    /// The same canvas with its view turned `rotation` degrees clockwise, mirrored when `flip_x`, with the pixel
-    /// aspect `aspect`.
-    #[must_use]
-    pub(in crate) fn turned(mut self, rotation: f64, flip_x: bool, aspect: f64) -> Self {
-        self.turn = (rotation, flip_x, aspect);
-        self
-    }
-
     /// The same canvas with a Play button under it that sends `script` to the tool as a hand would, through
     /// [`ToolHost::inject`].
     #[must_use]
     pub fn play(mut self, script: ToolScript) -> Self {
         self.play = Some(script);
-        self
-    }
-
-    /// The same canvas with the story's own buttons in the row under it (an app's Apply, Undo); the one pressed
-    /// reaches `run` as [`ToolRun::pressed`].
-    #[must_use]
-    pub fn buttons(mut self, buttons: &'a [StoryButton]) -> Self {
-        self.buttons = buttons;
         self
     }
 
@@ -161,7 +123,7 @@ impl ToolScript {
 
     /// Adds moves from the script's last point through each point of `path`, in even steps, with `mods` held.
     #[must_use]
-    pub(in crate) fn moves(mut self, path: &[Point], mods: Mods) -> Self {
+    pub fn moves(mut self, path: &[Point], mods: Mods) -> Self {
         for &to in path {
             let Some(from) = self.last_point() else {
                 self.steps.push(ScriptStep::Move(to, mods));
@@ -179,12 +141,6 @@ impl ToolScript {
     pub fn release(mut self, at: Point, mods: Mods) -> Self {
         self.steps.push(ScriptStep::Up(at, mods));
         self
-    }
-
-    /// Adds a click at `at` with `mods` held.
-    #[must_use]
-    pub(in crate) fn click(self, at: Point, mods: Mods) -> Self {
-        self.press(PointerButton::Primary, at, mods).release(at, mods)
     }
 
     fn last_point(&self) -> Option<Point> {
@@ -219,11 +175,11 @@ pub struct ToolRun<'a, T, D, R> {
     pub document: &'a mut D,
     /// What the body returned in the drawing pass: the outputs of the document's canvas controls and what the tool
     /// reported.
-    pub(in crate) shown: Option<R>,
+    pub shown: Option<R>,
     /// The view the canvas showed.
-    pub(in crate) view: CanvasView,
+    pub view: CanvasView,
     /// The story button ([`ToolStory::buttons`]) pressed this pass.
-    pub(in crate) pressed: Option<&'static str>,
+    pub pressed: Option<&'static str>,
 }
 
 /// The tool host of a tool story's canvas body for one pass: the body runs its tool through it after the canvas

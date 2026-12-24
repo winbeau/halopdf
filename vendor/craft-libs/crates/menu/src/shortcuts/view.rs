@@ -108,7 +108,7 @@ fn middle(ui: &mut Ui, cx: &mut BodyCx<'_>, now: f64, env: &mut Env<'_>, state: 
 }
 
 /// The titles of a strip of tabs, keyed by position.
-pub(super) struct Titles<'a>(pub(in crate) &'a [String]);
+pub(super) struct Titles<'a>(pub &'a [String]);
 
 impl DisplayOrder<usize> for Titles<'_> {
     fn len(&self) -> usize {

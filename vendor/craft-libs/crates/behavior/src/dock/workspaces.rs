@@ -11,13 +11,13 @@ use super::{layout::Layout, workspace::Workspace};
 #[non_exhaustive]
 pub struct WorkspaceChrome {
     /// The menu bar shows.
-    pub(in crate) menu_bar: bool,
+    pub menu_bar: bool,
     /// The tool rail shows.
-    pub(in crate) tool_rail: bool,
+    pub tool_rail: bool,
     /// The options bar shows.
-    pub(in crate) options_bar: bool,
+    pub options_bar: bool,
     /// The status bar shows.
-    pub(in crate) status_bar: bool,
+    pub status_bar: bool,
 }
 
 impl Default for WorkspaceChrome {
@@ -36,12 +36,12 @@ pub struct NamedWorkspace<P> {
     /// What the menus and the switcher show.
     pub name: String,
     /// The panel layout.
-    pub(in crate) layout: Workspace<P>,
+    pub layout: Workspace<P>,
     /// Which bars show.
-    pub(in crate) chrome: WorkspaceChrome,
+    pub chrome: WorkspaceChrome,
     /// What it captured beside the panel layout.
     #[serde(flatten)]
-    pub(in crate) keeps: WorkspaceKeeps,
+    pub keeps: WorkspaceKeeps,
 }
 
 /// What a saved workspace captures beside the panel layout (the Capture boxes of New Workspace). The application
@@ -63,13 +63,6 @@ pub struct WorkspaceKeeps {
 impl WorkspaceKeeps {
     /// Captures nothing beside the layout.
     pub const NONE: WorkspaceKeeps = WorkspaceKeeps { shortcuts: false, menus: false, toolbar: false };
-    /// Captures shortcuts, menus and toolbar.
-    pub const ALL: WorkspaceKeeps = WorkspaceKeeps { shortcuts: true, menus: true, toolbar: true };
-
-    /// The keeps with shortcuts, menus and toolbar as given.
-    pub(in crate) const fn new(shortcuts: bool, menus: bool, toolbar: bool) -> Self {
-        WorkspaceKeeps { shortcuts, menus, toolbar }
-    }
 }
 
 /// The app's workspaces: built-ins first, saved ones after, one current. It is a settings
@@ -117,46 +110,9 @@ impl<P: Clone + Eq + Hash> WorkspaceSet<P> {
         Self { builtin, current, ..Self::default() }
     }
 
-    /// The current workspace, or `None` when `current` names none.
-    pub(in crate) fn current(&self) -> Option<&NamedWorkspace<P>> {
-        self.find(&self.current)
-    }
-
     /// The workspace with this id.
     pub fn find(&self, id: &str) -> Option<&NamedWorkspace<P>> {
         self.builtin.iter().chain(&self.saved).find(|w| w.id == id)
-    }
-
-    /// `base`, or `base-2`, `base-3`… when another workspace has the id.
-    fn free_id(&self, base: &str) -> String {
-        let taken = |id: &str| self.find(id).is_some();
-        if !taken(base) {
-            return base.to_string();
-        }
-        (2..).map(|n| format!("{base}-{n}")).find(|id| !taken(id)).unwrap_or_default()
-    }
-
-    /// The layout the current workspace shows: what it was left with, else its stored one.
-    pub(in crate) fn layout(&self) -> Option<&Workspace<P>> {
-        self.edited.get(&self.current).or_else(|| self.current().map(|w| &w.layout))
-    }
-
-    /// Switch to `id` and replace `live` with the layout it shows; the current workspace's live
-    /// layout is kept under its id first (Photoshop remembers the state of each workspace until
-    /// Reset). Selecting the current workspace changes nothing.
-    pub(in crate) fn select(&mut self, id: &str, live: &mut Workspace<P>) -> Result<(), WorkspaceError> {
-        if self.find(id).is_none() {
-            return Err(WorkspaceError::UnknownId);
-        }
-        if id == self.current {
-            return Ok(());
-        }
-        if self.find(&self.current).is_some() {
-            self.edited.insert(self.current.clone(), live.clone());
-        }
-        self.current = id.to_string();
-        live.replace(self.layout().cloned().unwrap_or_default());
-        Ok(())
     }
 
     /// Whether `name` can be saved: the trimmed name, and the id of the saved workspace it would replace (any case),
@@ -172,50 +128,6 @@ impl<P: Clone + Eq + Hash> WorkspaceSet<P> {
         }
         Ok((name, self.saved.iter().find(|w| same(&w.name)).map(|w| w.id.as_str())))
     }
-
-    /// Save `live` under `name`, capturing `keeps`, and make it current; [`check_name`](Self::check_name) refuses
-    /// the name or names the saved workspace it replaces.
-    pub fn save(&mut self, name: &str, live: Workspace<P>, chrome: WorkspaceChrome, keeps: WorkspaceKeeps) -> Result<String, WorkspaceError> {
-        let (name, existing) = self.check_name(name)?;
-        let existing = existing.map(str::to_owned);
-        let id = existing.clone().unwrap_or_else(|| self.free_id(&slug(name)));
-        let workspace = NamedWorkspace { id: id.clone(), name: name.to_string(), layout: live, chrome, keeps };
-        match self.saved.iter().position(|w| Some(&w.id) == existing.as_ref()) {
-            Some(i) => self.saved[i] = workspace,
-            None => self.saved.push(workspace),
-        }
-        self.edited.remove(&id);
-        self.current = id.clone();
-        Ok(id)
-    }
-
-    /// Delete a saved workspace; the current one can't be deleted (Photoshop greys it).
-    pub(in crate) fn delete(&mut self, id: &str) -> Result<(), WorkspaceError> {
-        let Some(i) = self.saved.iter().position(|w| w.id == id) else {
-            return Err(WorkspaceError::UnknownId);
-        };
-        if self.current == id {
-            return Err(WorkspaceError::CurrentCannotBeDeleted);
-        }
-        self.saved.remove(i);
-        self.edited.remove(id);
-        Ok(())
-    }
-
-    /// Reset the current workspace: drop what it was left with and replace `live` with its stored
-    /// layout (a built-in's code layout, or the layout it was saved with).
-    pub fn reset(&mut self, live: &mut Workspace<P>) -> Result<(), WorkspaceError> {
-        let stored = self.current().map(|w| w.layout.clone()).ok_or(WorkspaceError::UnknownId)?;
-        self.edited.remove(&self.current);
-        live.replace(stored);
-        Ok(())
-    }
-}
-
-/// Lower-case alphanumerics joined by single dashes; the name itself when it has none.
-fn slug(name: &str) -> String {
-    let words: Vec<String> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect();
-    if words.is_empty() { name.to_string() } else { words.join("-") }
 }
 
 /// Why a [`WorkspaceSet`] edit was refused.

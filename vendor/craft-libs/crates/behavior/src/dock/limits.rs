@@ -5,9 +5,9 @@ use emath::Rect;
 use super::split::SplitSize;
 
 /// Limits are checked before cloning or recursively modifying an application layout.
-pub(in crate) const MAX_DEPTH: usize = 64;
+pub const MAX_DEPTH: usize = 64;
 /// Most panels a layout may hold. Larger layouts fail with [`DockError::LimitExceeded`](super::DockError::LimitExceeded).
-pub(in crate) const MAX_PANELS: usize = 4096;
+pub const MAX_PANELS: usize = 4096;
 pub(super) const MAX_NODES: usize = MAX_PANELS * 2;
 const MAX_EXTENT: f32 = 1_000_000.0;
 

@@ -8,7 +8,7 @@ use egui::{Pos2, Rect};
 
 /// The width bounds of an expanded column: no narrower than `least` or the widest minimum of its panels, no wider
 /// than the narrowest maximum.
-pub(in crate) fn width_bounds(least: f32, limits: impl IntoIterator<Item = SizeLimits>) -> (f32, f32) {
+pub fn width_bounds(least: f32, limits: impl IntoIterator<Item = SizeLimits>) -> (f32, f32) {
     let (mut lo, mut hi) = (least, f32::INFINITY);
     for limit in limits {
         lo = lo.max(limit.min.x);
@@ -33,7 +33,7 @@ pub fn fit_widths(columns: &[(f32, Option<f32>)], room: f32) -> Vec<f32> {
 /// The cells of a dock's columns in the dock's `rect`, from its window edge `edge` inwards, each the dock's full
 /// height: the columns' natural widths ([`DockSizes::natural`]) fitted into the dock's width ([`fit_widths`]). `flow`
 /// is the flow of the area the dock is in, which mirrors the edges for right-to-left.
-pub(in crate) fn column_cells<P>(
+pub fn column_cells<P>(
     columns: &[Column<P>],
     rect: Rect,
     edge: DockEdge,
@@ -69,7 +69,7 @@ impl DockSizes {
 /// Column widths that add up to `total` as far as their bounds allow. Each entry is `(width, (lo, hi))`. The
 /// columns that can still move towards `total` scale by one factor; a column that reaches a bound stops there and
 /// the others take the rest, so a total past the bounds ends at their sum.
-pub(in crate) fn scale_widths(columns: &[(f32, (f32, f32))], total: f32) -> Vec<f32> {
+pub fn scale_widths(columns: &[(f32, (f32, f32))], total: f32) -> Vec<f32> {
     let bounds: Vec<(f32, f32)> = columns.iter().map(|&(_, (lo, hi))| (lo, hi.max(lo))).collect();
     let mut widths: Vec<f32> = columns.iter().zip(&bounds).map(|((width, _), (lo, hi))| width.clamp(*lo, *hi)).collect();
     // Every pass that misses the total pins at least one more column to a bound.
@@ -99,9 +99,9 @@ pub struct GroupSize {
     /// Only the strip shows.
     pub minimized: bool,
     /// The height the user set; `None` or not finite when the group was never resized.
-    pub(in crate) saved: Option<f32>,
+    pub saved: Option<f32>,
     /// The least height.
-    pub(in crate) min: f32,
+    pub min: f32,
     /// The heights the panels ask for, with the strip added to `fill` only when it is above 0, so 0 still means the
     /// group asks for no more than its minimum when it fills the column.
     pub content: Option<DockHeights>,
@@ -201,7 +201,7 @@ fn give_way(heights: &mut [f32], which: &[usize], floors: &[f32], extra: f32) {
 }
 
 /// The rects of groups `heights` high, stacked from the top of `area`.
-pub(in crate) fn stacked(area: Rect, heights: &[f32]) -> Vec<Rect> {
+pub fn stacked(area: Rect, heights: &[f32]) -> Vec<Rect> {
     let mut top = area.top();
     heights
         .iter()

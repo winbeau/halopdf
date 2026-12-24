@@ -119,13 +119,6 @@ impl<'a, K: Clone + Eq + Hash + Send + Sync + 'static> Table<'a, K> {
         self.header_fields.push((column, Some(Box::new(Hosting::new(field, output)))));
         self
     }
-
-    /// Takes the drops of `kind` from drags that did not start in the table; kinds given earlier come first.
-    #[must_use]
-    pub(in crate) fn takes_drop(mut self, kind: DropKind<'a, K>) -> Self {
-        self.drops.push(kind);
-        self
-    }
 }
 
 impl<K: Clone + Eq + Hash + Send + Sync + 'static> Component for Table<'_, K> {

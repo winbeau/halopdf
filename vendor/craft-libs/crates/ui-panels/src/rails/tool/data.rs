@@ -13,7 +13,7 @@ pub struct RailTool<T> {
     /// The host's identifier for the tool, reported when the tool is selected.
     pub id: T,
     /// The command the tool runs.
-    pub(in crate) command: CommandRef,
+    pub command: CommandRef,
 }
 
 impl<T> RailTool<T> {
@@ -32,7 +32,7 @@ pub struct ToolSlot<T> {
     /// The tools the slot's flyout lists. The button shows the current or last-used tool, else the first enabled one.
     pub tools: Vec<RailTool<T>>,
     /// The slot ends a group of tools: the rail leaves a gap after it.
-    pub(in crate) group_end: bool,
+    pub group_end: bool,
 }
 
 impl<T> ToolSlot<T> {
@@ -62,7 +62,7 @@ impl<T> Default for LastUsed<T> {
 
 impl<T: PartialEq> LastUsed<T> {
     /// The tool remembered for `slot`.
-    pub(in crate) fn get(&self, slot: SlotId) -> Option<&T> {
+    pub fn get(&self, slot: SlotId) -> Option<&T> {
         self.tools.iter().find(|(id, _)| *id == slot).map(|(_, tool)| tool)
     }
 
@@ -77,7 +77,7 @@ impl<T: PartialEq> LastUsed<T> {
 
 /// The slots with their tools that are not hidden, each with its index in `slots`. A slot keeps only its visible
 /// tools, so its flyout lists just those; a slot with none left is dropped.
-pub(in crate) fn visible_slots<'a, T: PartialEq>(slots: &'a [ToolSlot<T>], hidden: &[T]) -> Vec<(usize, Vec<&'a RailTool<T>>)> {
+pub fn visible_slots<'a, T: PartialEq>(slots: &'a [ToolSlot<T>], hidden: &[T]) -> Vec<(usize, Vec<&'a RailTool<T>>)> {
     slots
         .iter()
         .enumerate()
@@ -128,7 +128,7 @@ pub fn shown_tool<'a, T: PartialEq>(
 }
 
 /// `last_used` with the slot that holds `current` remembering it; `None` when nothing changes.
-pub(in crate) fn remembered<T: Clone + PartialEq>(slots: &[ToolSlot<T>], current: &T, last_used: &LastUsed<T>) -> Option<LastUsed<T>> {
+pub fn remembered<T: Clone + PartialEq>(slots: &[ToolSlot<T>], current: &T, last_used: &LastUsed<T>) -> Option<LastUsed<T>> {
     let mut next = last_used.clone();
     for slot in slots.iter().filter(|slot| slot.tools.iter().any(|tool| tool.id == *current)) {
         next.set(slot.id, current.clone());

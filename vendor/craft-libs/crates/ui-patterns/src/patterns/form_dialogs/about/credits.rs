@@ -9,7 +9,7 @@ use std::borrow::Cow;
 #[non_exhaustive]
 pub struct AboutLink {
     /// The link text.
-    pub(in crate) label: Label,
+    pub label: Label,
     /// The target URL, reported in the output for the app to open.
     pub url: String,
     /// An icon to show beside the link text.
@@ -35,11 +35,11 @@ impl AboutLink {
 #[non_exhaustive]
 pub struct AboutImage {
     /// The picture's accessible name.
-    pub(in crate) label: Label,
+    pub label: Label,
     /// The SVG source.
-    pub(in crate) svg: &'static [u8],
+    pub svg: &'static [u8],
     /// The SVG source that replaces `svg` when the theme mode is dark.
-    pub(in crate) dark: Option<&'static [u8]>,
+    pub dark: Option<&'static [u8]>,
 }
 
 impl AboutImage {
@@ -50,7 +50,7 @@ impl AboutImage {
 
     /// The SVG that replaces the picture when the theme mode is dark.
     #[must_use]
-    pub(in crate) fn dark(mut self, svg: &'static [u8]) -> Self {
+    pub fn dark(mut self, svg: &'static [u8]) -> Self {
         self.dark = Some(svg);
         self
     }
@@ -72,21 +72,21 @@ impl PartialEq for AboutImage {
 #[non_exhaustive]
 pub struct AboutInfo {
     /// The application's mark, centred above the blurb.
-    pub(in crate) mark: Option<AboutImage>,
+    pub mark: Option<AboutImage>,
     /// The suite's logo on the centred "Part of" line above the built-with line.
-    pub(in crate) part_of: Option<AboutImage>,
+    pub part_of: Option<AboutImage>,
     /// The application's name, in the dialog title.
-    pub(in crate) app_name: Label,
+    pub app_name: Label,
     /// One sentence about the application.
-    pub(in crate) blurb: Label,
+    pub blurb: Label,
     /// The long version, such as `0.42.1 (a1b2c3d, 2026-10-30)`.
-    pub(in crate) version: Label,
+    pub version: Label,
     /// The prominent button, such as "Join us on Discord".
-    pub(in crate) community: Option<AboutLink>,
+    pub community: Option<AboutLink>,
     /// The centred link row.
     pub links: Vec<AboutLink>,
     /// The faint last line naming what the application is built with.
-    pub(in crate) built_with: Label,
+    pub built_with: Label,
 }
 
 impl AboutInfo {
@@ -113,7 +113,7 @@ impl AboutInfo {
 
     /// The suite's logo on a centred "Part of" line above the built-with line.
     #[must_use]
-    pub(in crate) fn part_of(mut self, logo: AboutImage) -> Self {
+    pub fn part_of(mut self, logo: AboutImage) -> Self {
         self.part_of = Some(logo);
         self
     }
@@ -146,29 +146,29 @@ impl AboutInfo {
 #[non_exhaustive]
 pub struct Contributor {
     /// The login, shown as `@login` when no name is credited.
-    pub(in crate) login: Cow<'static, str>,
+    pub login: Cow<'static, str>,
     /// The name the contributor consented to show.
-    pub(in crate) display_name: Option<Cow<'static, str>>,
+    pub display_name: Option<Cow<'static, str>>,
     /// The real name the contributor consented to show.
-    pub(in crate) real_name: Option<Cow<'static, str>>,
+    pub real_name: Option<Cow<'static, str>>,
     /// The URL of the contributor's profile, which activating the row reports as the link.
-    pub(in crate) profile: Option<Cow<'static, str>>,
+    pub profile: Option<Cow<'static, str>>,
     /// Merged pull requests.
-    pub(in crate) prs: u64,
+    pub prs: u64,
     /// Commits.
-    pub(in crate) commits: u64,
+    pub commits: u64,
     /// Lines added.
-    pub(in crate) lines_added: u64,
+    pub lines_added: u64,
     /// Lines deleted.
-    pub(in crate) lines_deleted: u64,
+    pub lines_deleted: u64,
     /// Binary assets added.
-    pub(in crate) binary_added: u64,
+    pub binary_added: u64,
     /// Binary assets deleted.
-    pub(in crate) binary_deleted: u64,
+    pub binary_deleted: u64,
     /// ISO 8601 UTC time of the first commit; empty for someone credited only through a merged pull request.
-    pub(in crate) first_commit: Cow<'static, str>,
+    pub first_commit: Cow<'static, str>,
     /// ISO 8601 UTC time of the latest commit; empty for someone credited only through a merged pull request.
-    pub(in crate) last_commit: Cow<'static, str>,
+    pub last_commit: Cow<'static, str>,
 }
 
 impl Contributor {
@@ -244,7 +244,7 @@ impl Contributor {
     }
 
     /// Lines added minus lines deleted; negative when the contributor removed more than they added.
-    pub(in crate) fn lines_delta(&self) -> i128 {
+    pub fn lines_delta(&self) -> i128 {
         i128::from(self.lines_added) - i128::from(self.lines_deleted)
     }
 }
@@ -254,17 +254,17 @@ impl Contributor {
 #[non_exhaustive]
 pub struct ModelCredit {
     /// The company that makes the model.
-    pub(in crate) company: Cow<'static, str>,
+    pub company: Cow<'static, str>,
     /// The model's name.
-    pub(in crate) model: Cow<'static, str>,
+    pub model: Cow<'static, str>,
     /// The model's version.
-    pub(in crate) version: Cow<'static, str>,
+    pub version: Cow<'static, str>,
     /// Commits carrying the model's Co-Authored-By trailer.
-    pub(in crate) commits: u64,
+    pub commits: u64,
     /// Lines added in those commits.
-    pub(in crate) lines_added: u64,
+    pub lines_added: u64,
     /// Lines deleted in those commits.
-    pub(in crate) lines_deleted: u64,
+    pub lines_deleted: u64,
 }
 
 impl ModelCredit {
@@ -288,11 +288,11 @@ impl ModelCredit {
 #[non_exhaustive]
 pub struct Credits {
     /// Rows of the Contributors tab.
-    pub(in crate) contributors: Cow<'static, [Contributor]>,
+    pub contributors: Cow<'static, [Contributor]>,
     /// Rows of the Models tab.
-    pub(in crate) models: Cow<'static, [ModelCredit]>,
+    pub models: Cow<'static, [ModelCredit]>,
     /// Every commit, for the counts line and the models' share.
-    pub(in crate) total_commits: u64,
+    pub total_commits: u64,
 }
 
 impl Credits {
@@ -302,7 +302,7 @@ impl Credits {
     }
 
     /// Every commit, or the busiest model's count if the total trails it: the whole the models' shares are of.
-    pub(in crate) fn share_total(&self) -> u64 {
+    pub fn share_total(&self) -> u64 {
         self.total_commits.max(self.models.iter().map(|model| model.commits).max().unwrap_or(0))
     }
 }

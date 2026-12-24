@@ -11,7 +11,7 @@ use egui::emath::GuiRounding as _;
 use egui::{Color32, Painter, Rect, pos2, vec2};
 use std::any::Any;
 
-pub(in crate) use super::svg_set::IconSet;
+pub use super::svg_set::IconSet;
 use super::svg_set::IconTone;
 
 /// Whether a directional icon flips under right-to-left.
@@ -169,19 +169,13 @@ impl<'a> IconSpec<'a> {
         IconSpec { source: IconSource::Svg(id), ink: Ink::OnPanel, color: None, mirror: Mirror::Auto, badge: None }
     }
 
-    /// An icon whose glyph is the mark of the cursor `badge` (the plus or minus drawn at the cursor), painted by the
-    /// one cursor-badge painter.
-    pub fn mark(badge: craft_behavior::CursorBadge) -> IconSpec<'a> {
-        IconSpec { source: IconSource::Mark(badge), ink: Ink::OnPanel, color: None, mirror: Mirror::Auto, badge: None }
-    }
-
     /// An icon of `glyph` in the panel ink.
     pub fn glyph(glyph: &'a (dyn Glyph + 'static)) -> Self {
         IconSpec { source: IconSource::Glyph(glyph), ink: Ink::OnPanel, color: None, mirror: Mirror::Auto, badge: None }
     }
 
     /// A swatch of `color`, painted as [`Draw::swatch_well`](super::Draw::swatch_well) paints a well.
-    pub(in crate) fn swatch(color: Srgba) -> Self {
+    pub fn swatch(color: Srgba) -> Self {
         IconSpec { source: IconSource::Swatch(Some(color)), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
@@ -196,12 +190,6 @@ impl<'a> IconSpec<'a> {
     pub fn initial(name: &str) -> Self {
         let letter = name.trim_start().chars().next().map_or(' ', |first| first.to_uppercase().next().unwrap_or(first));
         IconSpec { source: IconSource::Initial(letter), ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
-    }
-
-    /// A filled circle in the panel ink, or in the colour [`color`](Self::color) or [`data_color`](Self::data_color)
-    /// sets (a status dot, a person's dot).
-    pub(in crate) fn disc() -> Self {
-        IconSpec { source: IconSource::Disc, ink: Ink::OnPanel, color: None, mirror: Mirror::Never, badge: None }
     }
 
     /// Sets the ink.
@@ -297,7 +285,7 @@ pub(crate) fn paint(painter: &Painter, tokens: &UiTokens, direction: Direction, 
 impl IconSet {
     /// The built-in set a theme's `icon_pack` names: `craft.` and the set's [`id`](IconSet::id), such as
     /// `craft.tabler`; `None` for any other id.
-    pub(in crate) fn of_pack(id: &IconPackId) -> Option<IconSet> {
+    pub fn of_pack(id: &IconPackId) -> Option<IconSet> {
         let name = id.as_str().strip_prefix(craft_theme::RESERVED_PREFIX)?;
         IconSet::ALL.into_iter().find(|set| set.id() == name)
     }

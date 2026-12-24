@@ -17,10 +17,10 @@ use serde_json::{Value, json};
 #[non_exhaustive]
 pub struct AlertOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the alert closed in this pass; `None` while it stays open. OK, Enter, Escape and the close action all
     /// close it.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
 }
 
 impl Outcome for AlertOutput {
@@ -58,15 +58,8 @@ impl<'a> Alert<'a> {
 
     /// A line under the message in the colour of `tone`, with the tone's icon.
     #[must_use]
-    pub(in crate) fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
+    pub fn tone(mut self, tone: Tone, text: impl Into<Label>) -> Self {
         self.tone = Some((tone, text.into()));
-        self
-    }
-
-    /// A collapsible section under the message; `label` names its header ("Details").
-    #[must_use]
-    pub(in crate) fn details(mut self, label: impl Into<Label>, text: impl Into<Label>) -> Self {
-        self.details = Some((label.into(), text.into()));
         self
     }
 

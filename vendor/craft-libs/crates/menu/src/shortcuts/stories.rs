@@ -14,7 +14,7 @@ use super::words::Say;
 use super::{DialogTab, Layout, Options, ShortcutsDialog};
 
 #[allow(clippy::panic, reason = "the story's own fixed chords are valid")]
-#[allow(dead_code, unused_imports)]/*K*/ fn binding(text: &str) -> Binding {
+fn binding(text: &str) -> Binding {
     Binding::parse(text).unwrap_or_else(|e| panic!("{text}: {e}"))
 }
 

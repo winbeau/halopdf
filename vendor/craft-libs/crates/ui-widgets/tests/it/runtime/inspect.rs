@@ -2,26 +2,15 @@
 //! reader shown before it gets the record of the same pass, and the inspector numbers every stop.
 
 use craft_ui::buttons::Button;
-use craft_ui::choice::{Checkbox, Radio, RadioGroup};
-use craft_ui::contract::{Bind, CommandSet, Props as _, Show as _, ShowContainer as _};
-use craft_ui::display::InspectOverlay;
+use craft_ui::contract::{CommandSet, Props as _, Show as _, ShowContainer as _};
 use craft_ui::layout_components::Stack;
 use craft_ui::runtime::commands::CommandRef;
 use craft_ui::runtime::inspect::{self, Recorded};
 use craft_ui::testing::{Fixture, trial};
-use egui::{Id, Rect};
+use egui::Id;
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
-
-/// What the latest real pass saw.
-struct Seen {
-    early: Option<Arc<Recorded>>,
-    recorded: Option<Arc<Recorded>>,
-    region: Rect,
-    other: Rect,
-}
 
 /// The commands the command trial's buttons are bound to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, CommandSet)]

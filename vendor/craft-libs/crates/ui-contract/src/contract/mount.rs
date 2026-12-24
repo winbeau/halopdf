@@ -20,9 +20,9 @@ use egui::{Id, Pos2, Rect, Ui, Vec2};
 
 /// The host a mount chose, and whether it shows the container fading out.
 pub(super) struct Mounted {
-    pub(in crate) host: Box<dyn Host>,
+    pub host: Box<dyn Host>,
     /// The container is closed and its layer is still fading: the body still shows, as it was.
-    pub(in crate) exiting: bool,
+    pub exiting: bool,
 }
 
 /// The host for `props.mount`. A layer-like mount of a closed container shows nothing once its exit fade ended.
@@ -133,8 +133,8 @@ pub(super) fn pane_extent_id(id: Id) -> Id {
 /// pointer gives it. The body step writes it; the pane host shows the gesture's extent while it runs.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) struct PaneGrip {
-    pub(in crate) began: Option<f32>,
-    pub(in crate) extent: Option<f32>,
+    pub began: Option<f32>,
+    pub extent: Option<f32>,
 }
 
 pub(super) fn pane_grip_id(id: Id) -> Id {

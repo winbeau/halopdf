@@ -49,7 +49,7 @@ impl Tone {
 
     /// The tone's name in lower case (`"neutral"`, `"accent"`, `"info"`, `"good"`, `"warn"`, `"bad"`): the word hosts
     /// read and write in automation and saved data.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Tone::Neutral => "neutral",
             Tone::Accent => "accent",
@@ -58,11 +58,6 @@ impl Tone {
             Tone::Warn => "warn",
             Tone::Bad => "bad",
         }
-    }
-
-    /// The tone [`name`](Self::name) gives `name`; `None` for any other word.
-    pub fn from_name(name: &str) -> Option<Tone> {
-        Tone::ALL.into_iter().find(|tone| tone.name() == name)
     }
 
     /// The tone's tinted fill: `accent.soft`, the status background, and the sunken surface for no status.
@@ -207,7 +202,7 @@ impl VariantLook {
     }
 
     /// Sets the colours of secondary glyphs.
-    pub(in crate) const fn muted(mut self, muted: States<Rgba>) -> Self {
+    pub const fn muted(mut self, muted: States<Rgba>) -> Self {
         self.muted = muted;
         self
     }
@@ -292,13 +287,8 @@ impl CustomVariant {
         CustomVariant { id, look, for_key: type_id_of::<K> }
     }
 
-    /// The id, `"crate.name"`.
-    pub const fn id(&self) -> &'static str {
-        self.id
-    }
-
     /// The look in `tokens`.
-    pub(in crate) fn look(&self, tokens: &Tokens) -> VariantLook {
+    pub fn look(&self, tokens: &Tokens) -> VariantLook {
         (self.look)(tokens)
     }
 

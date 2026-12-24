@@ -18,11 +18,11 @@ use std::sync::Arc;
 #[non_exhaustive]
 pub struct Finding {
     /// The rule's name.
-    pub(in crate) rule: &'static str,
+    pub rule: &'static str,
     /// The component's type.
-    pub(in crate) component: &'static str,
+    pub component: &'static str,
     /// What the finding is about, such as a part or an id.
-    pub(in crate) subject: String,
+    pub subject: String,
 }
 
 #[derive(Default)]
@@ -45,7 +45,7 @@ pub(crate) fn recording(ctx: &Context) -> bool {
 use crate::runtime::egui::fixture::driving as fixture_frame;
 
 #[cfg(not(feature = "testing"))]
-#[allow(dead_code, unused_imports)]/*K*/ #[allow(dead_code, unused_imports)]/*K*/ fn fixture_frame() -> bool {
+fn fixture_frame() -> bool {
     false
 }
 
@@ -96,12 +96,6 @@ pub(crate) fn canvas_control(ctx: &Context, type_name: &'static str) {
     });
 }
 
-/// The canvas-control types that have shown on the context.
-#[cfg_attr(not(feature = "testing"), expect(dead_code, reason = "read by trials and the debug inspector"))]
-pub(crate) fn canvas_controls(ctx: &Context) -> Vec<&'static str> {
-    pass_state::with::<Log, _>(ctx, |log| log.canvas_controls.clone())
-}
-
 /// What a node says, as step 16 reported it.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
@@ -111,13 +105,13 @@ pub struct Facts {
     /// The accessible name: its own, else the names of the nodes of the region that label it.
     pub name: Option<String>,
     /// The nodes that label it.
-    pub(in crate) labelled_by: Vec<Id>,
+    pub labelled_by: Vec<Id>,
     /// The value, as the component words it.
-    pub(in crate) value: Option<String>,
+    pub value: Option<String>,
     /// The actions the node declares, in words.
-    pub(in crate) actions: Vec<&'static str>,
+    pub actions: Vec<&'static str>,
     /// The node is disabled.
-    pub(in crate) disabled: bool,
+    pub disabled: bool,
     /// The node takes focus or a click.
     pub interactive: bool,
 }
@@ -159,9 +153,9 @@ impl Element {
 #[non_exhaustive]
 pub struct HitArea {
     /// The component the area belongs to.
-    pub(in crate) owner: Id,
+    pub owner: Id,
     /// The part, `None` for the component's own area.
-    pub(in crate) part: Option<PartRef>,
+    pub part: Option<PartRef>,
     /// The area at its least size across, in the points of the region's layer.
     pub rect: Rect,
 }
@@ -171,7 +165,7 @@ pub struct HitArea {
 #[non_exhaustive]
 pub struct Recorded {
     /// The region's layer, which the rects of its elements and hit areas are in.
-    pub(in crate) layer: areas::LayerKey,
+    pub layer: areas::LayerKey,
     /// The elements in tree order: a component before what it shows, its parts right after it.
     pub elements: Vec<Element>,
     /// The hit areas, in the tree order of their components, a component's from the top start.
@@ -250,7 +244,7 @@ const KEEP_PASSES: u64 = 4;
 ///
 /// A record that differs from the kept one, after something earlier in the pass read it, reruns the pass, so a
 /// reader shown before the region gets this pass's record.
-#[allow(dead_code, unused_imports)]/*K*/ pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
+pub fn record<R>(ui: &mut Ui, key: Id, body: impl FnOnce(&mut Ui) -> R) -> (R, Option<Arc<Recorded>>) {
     let ctx = ui.ctx().clone();
     if ui.is_sizing_pass() || measure::active(&ctx) {
         return (body(ui), None);

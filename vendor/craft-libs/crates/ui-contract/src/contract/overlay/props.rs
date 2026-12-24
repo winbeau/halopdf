@@ -31,18 +31,18 @@ pub enum Outside {
 #[non_exhaustive]
 pub struct Dismiss {
     /// A press outside.
-    pub(in crate) outside: Outside,
+    pub outside: Outside,
     /// Enter pressed inside and left untaken.
-    pub(in crate) enter: bool,
+    pub enter: bool,
     /// Focus moved out of the layer's scope.
-    pub(in crate) focus_left: bool,
+    pub focus_left: bool,
     /// A component inside was activated. An opener whose activation toggled its popup (a trigger, `Popup::toggle`) and
     /// a row that keeps the chain open (`Cx::keep_open`) do not count.
-    pub(in crate) on_activate: bool,
+    pub on_activate: bool,
     /// The anchor is no longer shown.
-    pub(in crate) anchor_gone: bool,
+    pub anchor_gone: bool,
     /// Seconds after opening.
-    pub(in crate) timeout: Option<f32>,
+    pub timeout: Option<f32>,
 }
 
 impl Dismiss {
@@ -74,12 +74,6 @@ impl Dismiss {
         self.on_activate = on;
         self
     }
-
-    /// Closes after `seconds`.
-    pub(in crate) const fn timeout(mut self, seconds: Option<f32>) -> Self {
-        self.timeout = seconds;
-        self
-    }
 }
 
 impl Default for Dismiss {
@@ -97,51 +91,51 @@ pub struct Overlay {
     /// How it sizes.
     pub fit: OverlayFit,
     /// The narrowest it may be.
-    pub(in crate) min_width: MinWidth,
+    pub min_width: MinWidth,
     /// Whether the user may move it.
-    pub(in crate) movable: bool,
+    pub movable: bool,
     /// How the user may resize it.
-    pub(in crate) resize: Resize,
+    pub resize: Resize,
     /// Its rank.
     pub rank: Rank,
     /// The layer's key class, for both popup forms.
-    pub(in crate) keys: OwnerClass,
+    pub keys: OwnerClass,
     /// Its focus scope.
     pub focus: FocusPolicy,
     /// Its dismissal rules.
     pub dismiss: Dismiss,
     /// Open and close motion.
-    pub(in crate) motion: MotionSpec,
+    pub motion: MotionSpec,
     /// The component that opens it when it is free-standing.
     pub opener: Option<Opener>,
     /// What the anchor tells assistive technology it opens.
-    pub(in crate) popup: PopupKind,
+    pub popup: PopupKind,
     /// The size an `OverlayFit::Resizable` layer has before the user resizes it; `None` sizes it from its content.
-    pub(in crate) size: Option<Vec2>,
+    pub size: Option<Vec2>,
     /// The least an `OverlayFit::Resizable` layer and the most a movable or resizable layer may be resized to.
     pub size_limits: SizeLimits,
     /// The rect the caller places the layer at, in the layer's parent space. The container reports the user's moves
     /// and resizes as `PlacementChange`s and keeps no placement of its own.
-    pub(in crate) placed: Option<Rect>,
+    pub placed: Option<Rect>,
     /// The position the caller places the layer's top left at, in the layer's parent space; its size comes from its
     /// content and size limits. Reported and owned like `placed`.
-    pub(in crate) placed_at: Option<Pos2>,
+    pub placed_at: Option<Pos2>,
     /// The rect the layer is kept inside: where it is placed, hung or floated, and through the user's moves and
     /// resizes. In the layer's parent space.
-    pub(in crate) bounds: Option<Rect>,
+    pub bounds: Option<Rect>,
     /// The layer's own opacity, below the open and close motion's.
-    pub(in crate) opacity: f32,
+    pub opacity: f32,
     /// Whether a container mounted as this layer scrolls its body vertically. Off for a layer whose body fills it and
     /// manages its own scrolling (a dock tree); a body that is one collection uses `collection_body` instead.
-    pub(in crate) body_scroll: bool,
+    pub body_scroll: bool,
     /// Whether the layer's move band moves the OS window the layer is shown in, in place of the layer: the chrome a
     /// modal puts over the part of a title bar it covers. The layer stays where it is placed.
-    pub(in crate) moves_window: bool,
+    pub moves_window: bool,
     /// Whether the app moves the OS window a viewport mount shows in from the move band, never the operating system's
     /// move loop: a press on the band reaches the container, which reports each step of the move (a dock window's
     /// title row, whose move docks the window). The window is opened knowing it, so its hit test never hands the band
     /// to the system. A layer is always moved by the app.
-    pub(in crate) moved_by_app: bool,
+    pub moved_by_app: bool,
     /// Set only by [`Overlay::full_window`].
     full_window: bool,
 }
@@ -272,7 +266,7 @@ impl Overlay {
     }
 
     /// Whether the layer was made by [`Overlay::full_window`]; the rank and backdrop are not read.
-    pub(in crate) fn is_full_window(&self) -> bool {
+    pub fn is_full_window(&self) -> bool {
         self.full_window
     }
 
@@ -435,12 +429,6 @@ impl Overlay {
         self
     }
 
-    /// Sets whether the move band moves the OS window the layer is shown in, in place of the layer.
-    pub(in crate) fn moves_window(mut self, on: bool) -> Overlay {
-        self.moves_window = on;
-        self
-    }
-
     /// The app moves the OS window from the move band ([`Overlay::moved_by_app`]).
     pub fn moved_by_app(mut self) -> Overlay {
         self.moved_by_app = true;
@@ -464,12 +452,6 @@ impl Overlay {
     /// Sets the dismissal rules.
     pub fn dismiss(mut self, dismiss: Dismiss) -> Overlay {
         self.dismiss = dismiss;
-        self
-    }
-
-    /// Sets the open and close motion.
-    pub(in crate) fn motion(mut self, motion: MotionSpec) -> Overlay {
-        self.motion = motion;
         self
     }
 

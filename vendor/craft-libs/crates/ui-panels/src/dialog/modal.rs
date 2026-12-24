@@ -158,7 +158,7 @@ impl<'a> Dialog<'a> {
     }
 
     /// A prompt titled `title`: a dialog that asks something. It opens in the middle, and its place is not remembered.
-    pub(in crate) fn prompt(title: impl Into<Label>) -> Self {
+    pub fn prompt(title: impl Into<Label>) -> Self {
         Dialog::new(title)
     }
 

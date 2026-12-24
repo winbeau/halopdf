@@ -76,50 +76,23 @@ pub enum PresetEvent<K> {
     },
 }
 
-impl<K> PresetEvent<K> {
-    /// A click on `key` with `mods` held.
-    pub(in crate) fn select(key: K, mods: Mods) -> Self {
-        PresetEvent::Select { key, mods }
-    }
-
-    /// A double click on `key` with `mods` held.
-    pub(in crate) fn activate(key: K, mods: Mods) -> Self {
-        PresetEvent::Activate { key, mods }
-    }
-
-    /// `key` renamed to `text`.
-    pub fn rename(key: K, text: impl Into<String>) -> Self {
-        PresetEvent::Rename { key, text: text.into() }
-    }
-
-    /// `key` moved to the end of `group`.
-    pub fn move_to(key: K, group: K) -> Self {
-        PresetEvent::MoveTo { key, group }
-    }
-
-    /// `key` dropped on the drop zone at `at` with `mods` held.
-    pub(in crate) fn drop_at(key: K, at: Pos2, mods: Mods) -> Self {
-        PresetEvent::DropAt { key, at, mods }
-    }
-}
-
 /// What `PresetBrowser::show` returns.
 #[derive(Debug)]
 #[non_exhaustive]
 #[must_use = "the host applies the browser's events"]
 pub struct PresetOutput<K> {
     /// The browser: its focus and its rect.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// What happened this frame, in order.
     pub events: Vec<PresetEvent<K>>,
     /// While a preset or group is dragged, its payload, so the host can draw its own drop highlight; `None`
     /// otherwise.
-    pub(in crate) drag: Option<ListDrag<K>>,
+    pub drag: Option<ListDrag<K>>,
 }
 
 impl<K> PresetOutput<K> {
     /// The output of a browser pass.
-    pub(in crate) fn new(response: Response, events: Vec<PresetEvent<K>>, drag: Option<ListDrag<K>>) -> Self {
+    pub fn new(response: Response, events: Vec<PresetEvent<K>>, drag: Option<ListDrag<K>>) -> Self {
         PresetOutput { response, events, drag }
     }
 }

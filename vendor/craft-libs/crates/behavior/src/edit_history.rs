@@ -70,11 +70,6 @@ impl<T: Value> EditHistory<T> {
         }
     }
 
-    /// A gesture is open: a caller that restores a draft waits for it to end.
-    pub(in crate) fn is_open(&self) -> bool {
-        self.open.is_some()
-    }
-
     fn push(&mut self, before: &Mixed<T>, after: &T, name: Arc<str>) {
         let before = before.same().unwrap_or(&self.settled).clone();
         self.settled = after.clone();
@@ -104,7 +99,7 @@ impl<T: Value> EditHistory<T> {
     /// Takes back the newest undo step without a redo entry, for an edit that was refused: `settled` returns to the
     /// value before the step, which is returned for the caller to apply, and the redo steps stay as they were. `None`
     /// when there is no step.
-    pub(in crate) fn take_back(&mut self) -> Option<T> {
+    pub fn take_back(&mut self) -> Option<T> {
         self.open = None;
         let entry = self.undo.pop()?;
         self.settled = entry.value.clone();
@@ -122,7 +117,7 @@ impl<T: Value> EditHistory<T> {
     }
 
     /// How many steps a redo can go forward.
-    pub(in crate) fn redo_len(&self) -> usize {
+    pub fn redo_len(&self) -> usize {
         self.redo.len()
     }
 }

@@ -8,14 +8,12 @@ use crate::contract::{
     Access, Bind, BindMut, Common, Component, Cx, Edit as _, EditResponse, Focus as _, Input, MeasureCx, Name, Numeric, PaintUi, PartsCx,
     Pointer as _, Remember as _, Role, Styled as _, WordSetCx as _,
 };
-use crate::runtime::env::Label;
 use crate::runtime::focus::{ActivateKeys, FocusShape, KeepKeys, KeyUse};
 use crate::style::{ComponentStyle, FocusLook, StyleCx, SurfaceStyle, TextLook, TrackLook};
 use craft_behavior::{Flow, HitLevel, HitPriority, Metrics, Mixed, PartKey, PressPhase, PressState, Sense};
 use craft_theme::Stateful;
 use egui::{Pos2, Rect, Vec2};
 use std::ops::RangeInclusive;
-
 
 /// The track both thumbs ride on.
 pub(crate) const TRACK: PartKey = PartKey::new("track");
@@ -108,42 +106,6 @@ pub struct RangeSlider<'a> {
 }
 
 impl<'a> RangeSlider<'a> {
-    /// A range slider of `value`, lower end first, over `range`. An end that is mixed shows a blank thumb at its end of
-    /// the range; a key, the wheel or a drag on one thumb gives that end a number and leaves the other as it was.
-    pub(in crate) fn new(value: Bind<'a, (Mixed<f64>, Mixed<f64>)>, range: RangeInclusive<f64>) -> Self {
-        RangeSlider {
-            common: Common::new(),
-            value,
-            range,
-            step: None,
-            scale: SliderScale::Linear,
-            fill: true,
-            marks: Marks::default(),
-            track_face: None,
-        }
-    }
-
-    /// Values a thumb snaps to when a drag brings it near, drawn as marks under the track; see [`Slider::marks`].
-    ///
-    /// [`Slider::marks`]: super::Slider::marks
-    pub(in crate) fn marks(mut self, marks: &[f64]) -> Self {
-        self.marks.set(marks);
-        self
-    }
-
-    /// `count + 1` evenly spaced ticks under the track, none for 0. The thumb does not snap to them.
-    pub(in crate) fn ticks(mut self, count: usize) -> Self {
-        self.marks.ticks = count;
-        self
-    }
-
-    /// [`RangeSlider::marks`] at the values, each with a caption centred under its mark. The slider is taller by one
-    /// caption line.
-    pub(in crate) fn marks_labelled<L: Into<Label>>(mut self, marks: impl IntoIterator<Item = (f64, L)>) -> Self {
-        self.marks.set_labelled(marks);
-        self
-    }
-
     fn track_scale(&self) -> Scale {
         Scale::new(&self.range, self.step, self.scale)
     }

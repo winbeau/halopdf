@@ -53,13 +53,6 @@ impl SelectableText {
         self
     }
 
-    /// Monospace text.
-    #[must_use]
-    pub(in crate) fn mono(mut self) -> Self {
-        self.mono = true;
-        self
-    }
-
     fn run(&self, role: TypeRole) -> TextRun<'_> {
         let span = if self.mono { Span::new(self.text.as_str()).mono() } else { Span::new(self.text.as_str()) };
         TextRun::spans(vec![span]).role(role).wrap(self.wrap)

@@ -5,7 +5,6 @@
 use std::fmt::Write as _;
 
 use craft_keymap::{Binding, Keymap, Scope};
-use egui::Ui;
 
 use super::rows::{AreaId, group};
 use super::words::Say;
@@ -50,7 +49,7 @@ fn groups(km: &Keymap, text: &Say) -> Vec<Group> {
 }
 
 /// Text for HTML element content and attribute values.
-pub(in crate) fn escape_html(s: &str) -> String {
+pub fn escape_html(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -78,12 +77,6 @@ th{font-weight:normal;text-align:start;width:60%}tr:nth-child(even){background:#
 kbd{font-family:inherit;border:1px solid #bbb;border-radius:3px;padding:0 .3em;margin-inline-end:.3em;white-space:nowrap}\
 @media print{body{margin:0}tr{break-inside:avoid}}";
 
-/// A standalone HTML page titled `title`, in the language and direction of `ui`. Chords are marked left to right so a right-to-left page
-/// keeps them as written.
-pub(in crate) fn html(km: &Keymap, ui: &Ui, title: &str) -> String {
-    html_in(km, &Say::of(ui), title)
-}
-
 pub(crate) fn html_in(km: &Keymap, text: &Say, title: &str) -> String {
     let dir = if text.rtl() { "rtl" } else { "ltr" };
     let title = escape_html(title);
@@ -102,11 +95,6 @@ pub(crate) fn html_in(km: &Keymap, text: &Say, title: &str) -> String {
     }
     s.push_str("</body>\n</html>\n");
     s
-}
-
-/// Plain text titled `title`, in the language of `ui`: a line per group, then `  label<TAB>shortcuts` per command.
-pub(in crate) fn text(km: &Keymap, ui: &Ui, title: &str) -> String {
-    text_in(km, &Say::of(ui), title)
 }
 
 pub(crate) fn text_in(km: &Keymap, text: &Say, title: &str) -> String {

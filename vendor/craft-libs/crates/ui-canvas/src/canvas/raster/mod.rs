@@ -18,8 +18,7 @@ mod detail;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub use detail::DetailPlan; /*G58*/
-pub(in crate) use detail::snap_to_texels; /*G58*/
+pub use detail::{DetailPlan, snap_to_texels};
 
 use super::{AppPaint, PixelRect, RasterSource, canvas_space};
 use crate::contract::{Access, Common, Component, Cx, NoValue, Outcome, PaintUi, Props as _, Role};
@@ -226,11 +225,11 @@ struct Held(HashMap<Level, Revision>);
 #[non_exhaustive]
 pub struct RasterDisplayOutput {
     /// The display's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// The pixels read from the source this pass (damage, a new detail region, the first pass).
-    pub(in crate) read: Option<PixelRect>,
+    pub read: Option<PixelRect>,
     /// The detail texture in use this pass, if any.
-    pub(in crate) detail: Option<DetailPlan>,
+    pub detail: Option<DetailPlan>,
 }
 
 impl Outcome for RasterDisplayOutput {

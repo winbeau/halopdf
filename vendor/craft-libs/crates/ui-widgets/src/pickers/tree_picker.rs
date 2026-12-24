@@ -4,7 +4,6 @@
 //! list: folders open and close with Left, Right, Enter and a click, and an item is picked with Enter or a click.
 //! Typing lists the items whose path holds every typed word instead of the tree.
 
-
 use super::SelectFace;
 use super::face::toggle_on_key;
 use super::search;
@@ -57,21 +56,6 @@ impl<K> TreeEntry<K> {
     #[must_use]
     pub fn within(mut self, parent: K) -> Self {
         self.parent = Some(parent);
-        self
-    }
-
-    /// The entry cannot be picked: it shows dimmed with `reason` as its tooltip.
-    #[must_use]
-    pub(in crate) fn blocked_by(mut self, reason: impl Into<Label>) -> Self {
-        self.enabled = false;
-        self.blocked = Some(reason.into());
-        self
-    }
-
-    /// An icon before the name.
-    #[must_use]
-    pub(in crate) fn with_icon(mut self, icon: impl Into<IconSpec<'static>>) -> Self {
-        self.icon = Some(icon.into());
         self
     }
 

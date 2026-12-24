@@ -38,7 +38,7 @@ impl<K> ReorderMove<K> {
 
     /// The items land in the group `parent`, `None` for the top level.
     #[must_use]
-    pub(in crate) fn in_group(mut self, parent: Option<K>) -> Self {
+    pub fn in_group(mut self, parent: Option<K>) -> Self {
         self.parent = parent;
         self
     }
@@ -97,7 +97,7 @@ pub struct ToggleEdit<K> {
     /// The new value.
     pub on: bool,
     /// The modifiers held at the press that flipped it (the first press of a sweep).
-    pub(in crate) mods: craft_keymap::Mods,
+    pub mods: craft_keymap::Mods,
 }
 
 /// A tree row opened or closed.
@@ -137,7 +137,7 @@ pub struct ContextMenuRequest<K> {
     pub at: Pos2,
     /// The column the press landed in (a toggle, a text or the label column); `None` from the keyboard and in a list
     /// without columns.
-    pub(in crate) column: Option<ColumnKey>,
+    pub column: Option<ColumnKey>,
     /// The part of the item under the pointer (a thumbnail); `None` on the item's own area and from the keyboard.
     pub part: Option<PartRef>,
 }

@@ -12,26 +12,22 @@ use crate::command::{CommandRef, MAX_KEY};
 use crate::scope::{Active, Scope, ScopeKind, Scopes};
 
 pub use overrides::Overrides;
-pub(in crate) use overrides::list as overrides_list;
+pub use overrides::list as overrides_list;
 
 /// Most commands a catalog or an [`Overrides`] holds.
-pub(in crate) const MAX_COMMANDS: usize = 4096;
+pub const MAX_COMMANDS: usize = 4096;
 /// Most bindings per command.
 pub const MAX_BINDINGS: usize = 16;
 /// Longest binding text, in bytes.
-pub(in crate) const MAX_BINDING_TEXT: usize = 128;
+pub const MAX_BINDING_TEXT: usize = 128;
 /// Most entries [`Keymap::conflicts`] returns.
-pub(in crate) const MAX_CONFLICTS: usize = 4096;
+pub const MAX_CONFLICTS: usize = 4096;
 
 mod binding;
 mod command;
 
-pub use binding::Binding; /*G0*/
-pub use binding::BindingError; /*G0*/
-pub use command::CommandDef; /*G1*/
-pub use command::CommandKind; /*G1*/
-pub use command::ModalRule; /*G1*/
-pub use command::TypingRule; /*G1*/
+pub use binding::{Binding, BindingError};
+pub use command::{CommandDef, CommandKind, ModalRule, TypingRule};
 
 mod editing;
 pub use editing::text_editing_chords;
@@ -39,7 +35,7 @@ pub use editing::text_editing_chords;
 /// What a key press runs.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) enum Lookup {
+pub enum Lookup {
     /// No binding matches.
     None,
     /// Run this command.
@@ -217,7 +213,7 @@ pub struct Conflict {
     /// How the two relate.
     pub kind: ConflictKind,
     /// Both bindings are defaults.
-    pub(in crate) in_defaults: bool,
+    pub in_defaults: bool,
 }
 
 /// A binding with its scope resolved.
@@ -317,14 +313,14 @@ impl Keymap {
 
     /// Chords that cannot be assigned or bound, e.g. [`reserved::system`](crate::reserved::system).
     /// Without this call the keymap reserves no chord.
-    pub(in crate) fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
+    pub fn with_reserved(mut self, chords: Vec<Chord>) -> Keymap {
         self.reserved = chords;
         self.reload();
         self
     }
 
     /// Loads `overrides` ([`Keymap::set_overrides`]).
-    pub(in crate) fn with_overrides(mut self, overrides: Overrides) -> Keymap {
+    pub fn with_overrides(mut self, overrides: Overrides) -> Keymap {
         self.set_overrides(overrides);
         self
     }
@@ -351,7 +347,7 @@ impl Keymap {
     }
 
     /// The rule for presses while a text field is being typed in.
-    pub(in crate) fn typing_rule(&self) -> TypingRule {
+    pub fn typing_rule(&self) -> TypingRule {
         self.typing
     }
 
@@ -383,23 +379,23 @@ impl Keymap {
 
     /// Whether bindings may use `scope`: the application, a scope registered in [`Scopes`], or a
     /// home or default scope of the catalog.
-    pub(in crate) fn knows_scope(&self, scope: &Scope) -> bool {
+    pub fn knows_scope(&self, scope: &Scope) -> bool {
         scope.is_app() || self.scopes.knows(scope) || self.catalog_scopes.contains(scope)
     }
 
     /// The command `chord` (pressed twice when `double`) runs with `active` focus.
-    pub(in crate) fn lookup(&self, chord: &Chord, double: bool, active: &Active) -> Lookup {
+    pub fn lookup(&self, chord: &Chord, double: bool, active: &Active) -> Lookup {
         self.lookup_nested(chord, double, active, &[])
     }
 
     /// [`lookup`](Self::lookup) with the panels around the focused one in `outer` ([`Scopes::rank_nested`]).
-    pub(in crate) fn lookup_nested(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str]) -> Lookup {
+    pub fn lookup_nested(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str]) -> Lookup {
         self.lookup_where(chord, double, active, outer, &|_| true)
     }
 
     /// [`lookup_nested`](Self::lookup_nested) among the commands `accept` takes: the bindings of a command it refuses
     /// (one disabled where the press lands) are passed over, so the chord's next binding, in an outer scope, runs.
-    pub(in crate) fn lookup_where(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str], accept: &dyn Fn(&CommandRef) -> bool) -> Lookup {
+    pub fn lookup_where(&self, chord: &Chord, double: bool, active: &Active, outer: &[&str], accept: &dyn Fn(&CommandRef) -> bool) -> Lookup {
         let command = |i: usize| self.catalog[i].command.clone();
         match self.winners(Trigger { chord: chord.effective(self.platform), double }, active, outer, accept) {
             Winners::None => Lookup::None,
@@ -456,7 +452,7 @@ impl Keymap {
     /// How many times the keymap worked out the chords it shows ([`shown_chord`](Self::shown_chord)): once when it is
     /// built and once per change to its bindings, never per call.
     #[doc(hidden)]
-    pub(in crate) fn shown_builds(&self) -> u64 {
+    pub fn shown_builds(&self) -> u64 {
         self.shown_builds
     }
 
@@ -525,7 +521,7 @@ impl Keymap {
     }
 
     /// Replaces all bindings of a command.
-    pub(in crate) fn set_bindings(&mut self, command: &CommandRef, bindings: Vec<Binding>, policy: Policy) -> Result<Assigned, AssignError> {
+    pub fn set_bindings(&mut self, command: &CommandRef, bindings: Vec<Binding>, policy: Policy) -> Result<Assigned, AssignError> {
         let i = self.find(command).ok_or(AssignError::UnknownCommand)?;
         if bindings.len() > MAX_BINDINGS {
             return Err(AssignError::TooMany);
@@ -549,7 +545,7 @@ impl Keymap {
 
     /// Leaves a command without shortcuts, in every scope. `false` for an unknown command, or when
     /// the overrides are full as for [`Keymap::remove`].
-    pub(in crate) fn clear(&mut self, command: &CommandRef) -> bool {
+    pub fn clear(&mut self, command: &CommandRef) -> bool {
         let Some(i) = self.find(command) else { return false };
         self.commit(vec![(i, Vec::new())]).is_ok()
     }
@@ -564,7 +560,7 @@ impl Keymap {
     }
 
     /// Every command gets its defaults; unknown entries go too.
-    pub(in crate) fn reset_all(&mut self) {
+    pub fn reset_all(&mut self) {
         self.overrides.clear();
         self.reload();
     }

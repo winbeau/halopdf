@@ -19,19 +19,15 @@ mod words;
 pub use access::Accessible;
 pub use body::BodyCx;
 pub(crate) use body::{BodyOwner, RegionShare};
-pub use context::Activation; /*G8*/
-pub use context::Cx; /*G8*/
-pub use context::CxCore; /*G8*/
+pub use context::{Activation, Cx, CxCore};
 pub(crate) use context::{RecordedText, Under, child_env};
 pub use edit::Edit;
 pub(crate) use edit::gesture_key;
 pub use focus::Focus;
-pub(in crate) use item::ItemCx; /*G9*/
-pub(in crate) use item::ItemOpener; /*G9*/
+pub use item::{ItemCx, ItemOpener};
 pub use measure::MeasureCx;
 pub(crate) use parts::{Decls, PartExtras, PartKeys, Toggle};
-pub use parts::PartBuilder; /*G10*/
-pub use parts::PartsCx; /*G10*/
+pub use parts::{PartBuilder, PartsCx};
 pub use pointer::Pointer;
 pub(crate) use pointer::write_cursor;
 #[doc(hidden)]

@@ -3,20 +3,19 @@
 use super::key::{EnvKey, Ink};
 use super::look::{DataColor, FocusLook, StyleColor, SurfaceKind, SurfaceLook, TrackLook};
 use super::paint::{
-    AutoScrollMarkLook, HandleLook, MarkerLook, ResetMarkLook, RuleKind, RuleLook, ScrollBarKind, ScrollBarLook, auto_scroll_mark_look, handle_look,
-    marker_look, reset_mark_look, rule_look, scroll_bar_look_of,
+    HandleLook, MarkerLook, ResetMarkLook, RuleKind, RuleLook, ScrollBarKind, ScrollBarLook, handle_look, marker_look, reset_mark_look, rule_look,
+    scroll_bar_look_of,
 };
 use super::surface::{SurfaceStyle, surface_style};
 use super::tokens::UiTokens;
 use crate::fonts::stack_facts;
 use crate::runtime::env::{AppValues, MotionPolicy, Scale, StyleValue};
 use crate::runtime::motion::{MotionSpec, Presence};
-use crate::runtime::pass_state;
 use craft_behavior::ControlMetrics;
 use craft_host::target::Os;
 use craft_i18n::Direction;
 use craft_theme::Stroke as StrokeStep;
-use craft_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Size, Stateful, States, TokenGroup, Variant, VariantLook, variant::Tone};
+use craft_theme::{BySize, Contrast, ControlSize, Flags, RadiusStep, Rgba, Stateful, States, TokenGroup, Variant, VariantLook, variant::Tone};
 use egui::{Color32, Context, CornerRadius, Id};
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
@@ -47,19 +46,19 @@ pub struct StyleCx<'a> {
     /// The resolved tokens of the scope.
     pub tokens: &'a UiTokens,
     /// The control size.
-    pub(in crate) size: ControlSize,
+    pub size: ControlSize,
     /// The variant, one the component accepts.
     pub variant: Variant,
     /// The layout direction.
     pub direction: Direction,
     /// The interface scale.
-    pub(in crate) scale: Scale,
+    pub scale: Scale,
     /// The operating system.
     pub os: Os,
     /// Whether the window is active, so selection and focus looks dim in an inactive window.
     pub active: bool,
     /// The key of everything above that the style cache depends on.
-    pub(in crate) key: EnvKey,
+    pub key: EnvKey,
     /// The glyph role of the scope; the key folds it in when it is not `Control`.
     glyphs: GlyphRole,
     /// The text colour of the part this component is shown as the face of.
@@ -129,11 +128,6 @@ impl<'a> StyleCx<'a> {
     /// The contrast setting of the scope, for a style that adds a cue at high contrast.
     pub fn contrast(&self) -> Contrast {
         self.tokens.contrast()
-    }
-
-    /// The density preset of the scope, for a style whose shape differs between presets.
-    pub(in crate) fn density(&self) -> Size {
-        self.tokens.density()
     }
 
     /// The component set of the scope, for a component that maps it to one of its named variants.
@@ -482,13 +476,8 @@ impl<'a> StyleCx<'a> {
         super::paint::state_layer_look(self.tokens)
     }
 
-    /// The look of the auto-scroll mark.
-    pub(in crate) fn auto_scroll_mark(&self) -> AutoScrollMarkLook {
-        auto_scroll_mark_look(self.tokens)
-    }
-
     /// The look of the reset mark.
-    pub(in crate) fn reset_mark(&self) -> ResetMarkLook {
+    pub fn reset_mark(&self) -> ResetMarkLook {
         reset_mark_look(self.tokens)
     }
 
@@ -512,30 +501,6 @@ impl<'a> StyleCx<'a> {
             edge: look.edge.map(states),
             radius: UiTokens::corner(px),
         }
-    }
-
-    /// The token group `G` for this token set: derived from the tokens with the theme's values under `G::PATH` laid
-    /// over it, built on the first read and cached by `(TypeId::of::<G>(), UiTokens::key)`.
-    pub(in crate) fn token_group<G: TokenGroup>(&self) -> G {
-        let cache_key = (TypeId::of::<G>(), self.tokens.key());
-        let hit = pass_state::with::<GroupCache, _>(self.ctx, |cache| cache.built.get(&cache_key).cloned());
-        if let Some(hit) = hit.and_then(|entry| entry.downcast::<G>().ok()) {
-            return (*hit).clone();
-        }
-        let clash = pass_state::with::<GroupCache, _>(self.ctx, |cache| {
-            let clash = cache.paths.iter().any(|(path, ty)| *path == G::PATH && *ty != TypeId::of::<G>());
-            if !clash && !cache.paths.iter().any(|(_, ty)| *ty == TypeId::of::<G>()) {
-                cache.paths.push((G::PATH, TypeId::of::<G>()));
-            }
-            clash
-        });
-        debug_assert!(!clash, "two token group types share the path {}", G::PATH);
-        let mut group = G::derive(self.tokens);
-        group.overlay(self.tokens.groups());
-        // The clone is app code, so it runs before the service lock is taken.
-        let shared: Arc<dyn Any + Send + Sync> = Arc::new(group.clone());
-        pass_state::with::<GroupCache, _>(self.ctx, |cache| cache.built.insert(cache_key, shared));
-        group
     }
 }
 

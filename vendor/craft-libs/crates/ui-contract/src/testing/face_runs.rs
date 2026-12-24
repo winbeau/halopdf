@@ -32,7 +32,7 @@ const LEADING: f32 = 1.5;
 /// The look of the card: its ink and the baseline rule.
 #[derive(Clone, Debug, PartialEq, ComponentStyle)]
 #[non_exhaustive]
-pub(in crate) struct FaceRunsStyle {
+pub struct FaceRunsStyle {
     #[style(metrics)]
     metrics: Metrics,
     ink: StyleColor,
@@ -47,14 +47,14 @@ pub(in crate) struct FaceRunsStyle {
     case = "text-size",
     reason = "The 4,000-point run is drawn at the font atlas's cap, which is in device pixels: at twice the scale the cap, and the card, are half as many points."
 ))]
-pub(in crate) struct FaceRuns {
+pub struct FaceRuns {
     #[common]
     common: Common,
 }
 
 impl FaceRuns {
     /// The card.
-    pub(in crate) fn new() -> Self {
+    pub fn new() -> Self {
         FaceRuns { common: Common::new() }
     }
 

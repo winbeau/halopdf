@@ -367,7 +367,7 @@ pub struct OpenDialog {
     /// The dialog it was opened from, for a child.
     pub parent: Option<DialogId>,
     /// [`StackDialog::key`].
-    pub(in crate) key: Option<String>,
+    pub key: Option<String>,
     /// [`StackDialog::json_fields`].
     pub fields: Option<Value>,
 }
@@ -395,7 +395,7 @@ impl DialogHost {
     }
 
     /// An empty host with no open or queued dialogs.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
@@ -407,7 +407,7 @@ impl DialogHost {
     /// Opens `dialog` on top. Its id goes on the stack now; the dialog shows from the next
     /// [`run`](DialogHost::run), open: a dialog of the same id that closed itself before starts open again, since the
     /// host forgets a removed dialog's open state (`overlay::end_stack_dialog`). Returns the id.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
+    pub fn open<D: StackDialog>(&mut self, dialog: D) -> DialogId {
         self.open_with_parent(Box::new(dialog), None)
     }
 
@@ -543,12 +543,6 @@ impl DialogHost {
         self.open.iter().find(|dialog| dialog.id() == id)?.held_state()
     }
 
-    /// The canvas of the most recently opened dialog that shows the document on one ([`StackDialog::canvas`]): where
-    /// the app's tool input in document points goes while it is open. `None` when no open dialog has one.
-    pub fn canvas(&self) -> Option<egui::Id> {
-        self.open.iter().rev().find_map(|dialog| dialog.canvas())
-    }
-
     /// [`confirm`](DialogHost::confirm) for the open dialog `id` names, whatever its type.
     pub fn confirm_by_id(&mut self, ctx: &Context, id: DialogId) -> bool {
         match self.position_by_id(id) {
@@ -575,18 +569,10 @@ impl DialogHost {
 
     /// Closes the open `D` with [`DialogResult::Cancel`] (and its children), as Esc would, and runs
     /// [`StackDialog::cancelled`] on each.
-    #[allow(dead_code, unused_imports)]/*K*/ pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
+    pub fn cancel<D: StackDialog>(&mut self, ctx: &Context) -> bool {
         match self.position::<D>() {
             Some(at) => self.cancel_at(ctx, at),
             None => false,
-        }
-    }
-
-    /// Passes a child picker's live colour to the open dialog `id` names ([`StackDialog::preview_color`]); does
-    /// nothing when no dialog has that id.
-    pub fn preview_color(&mut self, id: DialogId, key: &str, color: Option<craft_theme::Srgba>) {
-        if let Some(dialog) = self.open.iter_mut().find(|dialog| dialog.id() == id) {
-            dialog.preview_color(key, color);
         }
     }
 
@@ -643,12 +629,12 @@ impl DialogHost {
 
     /// The open dialog `id` ([`dialog_id`](super::dialog_id) of its key) as `Any`, for an app with
     /// many dialog types that looks the top one up by id and downcasts.
-    pub(in crate) fn get_dyn(&self, id: DialogId) -> Option<&dyn Any> {
+    pub fn get_dyn(&self, id: DialogId) -> Option<&dyn Any> {
         self.open.iter().find(|dialog| dialog.id() == id).map(|dialog| dialog.as_any())
     }
 
     /// [`get_dyn`](DialogHost::get_dyn), mutably.
-    pub(in crate) fn get_dyn_mut(&mut self, id: DialogId) -> Option<&mut dyn Any> {
+    pub fn get_dyn_mut(&mut self, id: DialogId) -> Option<&mut dyn Any> {
         self.open.iter_mut().find(|dialog| dialog.id() == id).map(|dialog| dialog.as_any_mut())
     }
 

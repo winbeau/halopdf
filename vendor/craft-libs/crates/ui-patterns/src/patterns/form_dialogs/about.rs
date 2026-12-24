@@ -6,15 +6,8 @@ mod credits;
 #[cfg(feature = "suite")]
 pub(crate) mod stories;
 
-pub(in crate) use contributors::CommitShare; /*G15*/
-pub(in crate) use contributors::ContributorSort; /*G15*/
-pub(in crate) use contributors::NameMode; /*G15*/
-pub use credits::AboutImage; /*G16*/
-pub use credits::AboutInfo; /*G16*/
-pub use credits::AboutLink; /*G16*/
-pub use credits::Contributor; /*G16*/
-pub use credits::Credits; /*G16*/
-pub use credits::ModelCredit; /*G16*/
+pub use contributors::{ContributorSort, NameMode};
+pub use credits::{AboutImage, AboutInfo, AboutLink, Contributor, Credits, ModelCredit};
 
 use crate::buttons::{Button, IconButton, Link};
 use crate::choice::Segmented;
@@ -221,9 +214,9 @@ impl ModelColumn {
 #[non_exhaustive]
 pub struct AboutOutput {
     /// The dialog's response.
-    pub(in crate) response: Response,
+    pub response: Response,
     /// How the dialog closed in this pass; `None` while it stays open.
-    pub(in crate) closed: Option<CloseReason>,
+    pub closed: Option<CloseReason>,
     /// The URL of the link, the community button or the contributor activated in this pass. The dialog never opens
     /// it: the app does.
     pub link: Option<String>,
@@ -666,7 +659,7 @@ impl HostedAbout {
 
     /// How the About tab lays out the info ([`AboutDialog::layout`]).
     #[must_use]
-    pub(in crate) fn layout(mut self, layout: AboutLayout) -> Self {
+    pub fn layout(mut self, layout: AboutLayout) -> Self {
         self.layout = layout;
         self
     }

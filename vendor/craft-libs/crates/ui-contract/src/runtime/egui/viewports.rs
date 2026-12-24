@@ -4,7 +4,7 @@ use craft_host::target::{Backend, WindowChrome};
 use egui::{Context, Pos2, Rect, Ui, UserAttentionType, Vec2, ViewportBuilder, ViewportCommand, ViewportId, ViewportInfo, WindowLevel};
 
 /// Whether the integration opens OS viewports: false where egui embeds them in the root (web, tests).
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) fn available(ctx: &Context) -> bool {
+pub(crate) fn available(ctx: &Context) -> bool {
     !ctx.embed_viewports()
 }
 
@@ -16,33 +16,33 @@ pub(crate) fn parent(ctx: &Context) -> ViewportId {
 /// How a viewport opens.
 pub(crate) struct Spec<'a> {
     /// The window title.
-    pub(in crate) title: &'a str,
+    pub title: &'a str,
     /// The inner size in points.
-    pub(in crate) size: Option<Vec2>,
+    pub size: Option<Vec2>,
     /// The outer position in desktop points.
-    pub(in crate) pos: Option<Pos2>,
+    pub pos: Option<Pos2>,
     /// Who draws the frame.
-    pub(in crate) chrome: WindowChrome,
+    pub chrome: WindowChrome,
     /// Whether the OS draws caption buttons (the traffic lights on macOS) where it draws a title bar.
-    pub(in crate) os_buttons: bool,
+    pub os_buttons: bool,
     /// The smallest inner size.
-    pub(in crate) min_size: Option<Vec2>,
+    pub min_size: Option<Vec2>,
     /// The largest inner size; `Vec2::INFINITY` lifts an earlier one.
-    pub(in crate) max_size: Option<Vec2>,
+    pub max_size: Option<Vec2>,
     /// The window level.
-    pub(in crate) level: WindowLevel,
+    pub level: WindowLevel,
     /// Whether the user can resize the window.
-    pub(in crate) resizable: bool,
+    pub resizable: bool,
     /// Whether the window has a taskbar or Dock entry.
-    pub(in crate) taskbar: bool,
+    pub taskbar: bool,
     /// Whether the window opens hidden; [`set_visible`] reveals it.
-    pub(in crate) hidden: bool,
+    pub hidden: bool,
     /// Whether the window takes OS focus when it opens.
-    pub(in crate) active: bool,
+    pub active: bool,
     /// Whether pointer input passes through the window.
-    pub(in crate) passes_pointer: bool,
+    pub passes_pointer: bool,
     /// The app id the OS window carries (dock icon, Wayland compositor rules); empty carries none.
-    pub(in crate) app_id: &'a str,
+    pub app_id: &'a str,
 }
 
 /// Opens (or keeps) the OS viewport `id` and runs `body` once for each pass the viewport gets in this call.
@@ -97,24 +97,24 @@ pub(crate) fn viewport_id(id: egui::Id) -> ViewportId {
 /// What a viewport reports about its window.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[doc(hidden)]
-pub(in crate) struct Facts {
+pub struct Facts {
     /// The window has OS focus; unknown counts as focused.
     pub focused: bool,
     /// The window reported that it has focus (unknown does not count).
-    pub(in crate) focus_reported: bool,
-    pub(in crate) minimized: bool,
-    pub(in crate) maximized: bool,
-    pub(in crate) fullscreen: bool,
+    pub focus_reported: bool,
+    pub minimized: bool,
+    pub maximized: bool,
+    pub fullscreen: bool,
     /// The inner rect in desktop points.
-    pub(in crate) inner: Option<Rect>,
+    pub inner: Option<Rect>,
     /// The outer rect in desktop points.
-    pub(in crate) outer: Option<Rect>,
+    pub outer: Option<Rect>,
     /// Physical pixels per point of the monitor, without interface zoom.
-    pub(in crate) native_scale: Option<f32>,
+    pub native_scale: Option<f32>,
     /// The window is drawn: false while minimized or fully covered, when only the app's logic runs.
-    pub(in crate) visible: bool,
+    pub visible: bool,
     /// The OS asked the window to close.
-    pub(in crate) close_requested: bool,
+    pub close_requested: bool,
 }
 
 /// The facts one `ViewportInfo` holds.
@@ -135,7 +135,7 @@ pub(crate) fn facts_of(info: &ViewportInfo) -> Facts {
 
 /// The running viewport's facts.
 #[doc(hidden)]
-pub(in crate) fn current(ctx: &Context) -> Facts {
+pub fn current(ctx: &Context) -> Facts {
     ctx.input(|input| facts_of(input.viewport()))
 }
 
@@ -219,21 +219,15 @@ pub(crate) fn resize_direction(edge: crate::runtime::windows::ResizeEdge) -> egu
     }
 }
 
-/// Runs and paints the next pass of `viewport` even while its window is hidden, for a screenshot or an automation
-/// client.
-pub(crate) fn paint_while_hidden(ctx: &Context, viewport: ViewportId) {
-    ctx.send_viewport_cmd_to(viewport, ViewportCommand::RequestPaintWhileHidden);
-}
-
 /// The pass number and movable flag the title bar of the running viewport last recorded.
 #[doc(hidden)]
-pub(in crate) fn movable_record(ctx: &Context) -> Option<(u64, bool)> {
+pub fn movable_record(ctx: &Context) -> Option<(u64, bool)> {
     super::memory::peek_clone::<(u64, bool)>(ctx, movable_id(ctx.viewport_id()))
 }
 
 /// The running viewport's pass number.
 #[doc(hidden)]
-pub(in crate) fn pass_number(ctx: &Context) -> u64 {
+pub fn pass_number(ctx: &Context) -> u64 {
     ctx.cumulative_pass_nr()
 }
 

@@ -39,8 +39,8 @@ pub(super) fn route_to_scroll_owner(core: &mut CxCore<'_>) {
 /// A request to bring something into view, read by the scroll owner that step 4 of its next pass names.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Reveal {
-    pub(in crate) owner: Id,
-    pub(in crate) to: RevealTo,
+    pub owner: Id,
+    pub to: RevealTo,
 }
 
 /// What a reveal brings into view.

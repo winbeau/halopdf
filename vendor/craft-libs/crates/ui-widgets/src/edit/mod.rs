@@ -21,7 +21,7 @@ pub struct StepName {
     /// The resolved label ("Opacity" for "Undo Opacity").
     pub label: Arc<str>,
     /// The component's document key.
-    pub(in crate) doc_key: Option<DocKey>,
+    pub doc_key: Option<DocKey>,
 }
 
 /// An undo history that can name where it stands, go back there, and fold what came after into one named step.

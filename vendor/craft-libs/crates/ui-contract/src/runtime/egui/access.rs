@@ -15,15 +15,13 @@ use std::collections::HashMap;
 
 use super::{memory, pass};
 
-pub(in crate) use accesskit::TreeUpdate;
+pub use accesskit::TreeUpdate;
 pub(crate) use node::{NodeAction, NodeSpec, Toggle, write_node};
 pub(crate) use patch::{write_label_patch, write_merge_patch, write_set_position, write_status};
 pub(crate) use text::{
     NodeEnd, RunLink, RunNode, TextNode, fold_widget, is_text_request, requested_selection, requested_value, write_run, write_selection, write_text,
 };
-pub use tree::AccessTree; /*G66*/
-pub use tree::Declared; /*G66*/
-pub use tree::NodeKey; /*G66*/
+pub use tree::{AccessTree, Declared, NodeKey};
 
 /// The rect `id`'s response had in the last finished pass, converted as the node's bounds are; `None` when absent,
 /// without area, or behind the open modal. The ids it answers are component and item widget ids; parts have none.
@@ -43,10 +41,6 @@ pub fn bounds(ctx: &Context, id: Id) -> Option<egui::Rect> {
 fn behind_modal(ctx: &Context, viewport: ViewportId, layer: egui::LayerId) -> bool {
     crate::runtime::commands::modal_root(ctx, viewport).is_some() && !ctx.memory(|memory| memory.is_above_modal_layer(layer))
 }
-
-/// The AccessKit id of a node, as a host test holds it.
-#[cfg(feature = "testing")]
-pub(in crate) type NodeId = accesskit::NodeId;
 
 /// Settles the AccessKit update's focus: when it is not among the update's nodes, focus goes to the tree root, or
 /// to egui's root node when the update carries no tree info but holds that node. A platform adapter rejects an
@@ -110,12 +104,6 @@ fn prune_settled(ctx: &Context, live: &[ViewportId]) {
 /// The settled update of `viewport`'s last pass; `None` while AccessKit is off or before the viewport has run.
 pub(crate) fn settled_tree(ctx: &Context, viewport: ViewportId) -> Option<accesskit::TreeUpdate> {
     memory::with::<Settled, _>(ctx, |settled| settled.trees.get(&viewport).cloned())
-}
-
-/// The AccessKit id of the node of `id`.
-#[cfg(feature = "testing")]
-pub(crate) fn node_id(id: Id) -> NodeId {
-    id.accesskit_id()
 }
 
 /// The AccessKit role of a node.
@@ -337,18 +325,6 @@ pub(crate) fn offer_context_menu(ctx: &Context, id: Id) {
 /// Whether `id` has a `Trigger::Context` opener recorded in this pass.
 pub(crate) fn offers_context_menu(ctx: &Context, id: Id) -> bool {
     with_emitted(ctx, |emitted| emitted.context.contains(&id))
-}
-
-/// Turns AccessKit output on, so every viewport's pass settles an update ([`settle_output`]) that automation reads
-/// ([`kept_tree`]).
-pub(crate) fn keep_trees(ctx: &Context) {
-    ctx.enable_accesskit();
-}
-
-/// The settled update of `viewport`'s last pass as a tree to walk; `None` before its first pass or while AccessKit is
-/// off.
-pub(crate) fn kept_tree(ctx: &Context, viewport: ViewportId) -> Option<AccessTree> {
-    settled_tree(ctx, viewport).map(AccessTree::new)
 }
 
 /// The tree update of a finished frame.

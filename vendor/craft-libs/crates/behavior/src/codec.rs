@@ -301,11 +301,6 @@ impl NumberCodec {
     pub fn decimals(&self) -> usize {
         self.decimals
     }
-
-    /// The reader the codec parses with.
-    pub(in crate) fn reader(&self) -> &Reader {
-        &self.reader
-    }
 }
 
 impl Default for NumberCodec {

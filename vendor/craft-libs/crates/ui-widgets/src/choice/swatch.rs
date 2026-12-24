@@ -33,13 +33,13 @@ const CLEAR: Srgba = Srgba { r: 0.0, g: 0.0, b: 0.0, a: 0.0 };
 /// The sizes of a swatch at a control size: what a composition that lays out wells reads.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
-pub(in crate) struct SwatchMetrics {
+pub struct SwatchMetrics {
     /// The side of a square well: the control height.
-    pub(in crate) side: f32,
+    pub side: f32,
     /// The side of a cell of a table of touching swatches.
-    pub(in crate) cell: f32,
+    pub cell: f32,
     /// The corners of a well: `shape.radius.sm`.
-    pub(in crate) radius: CornerRadius,
+    pub radius: CornerRadius,
 }
 
 impl SwatchMetrics {
@@ -126,7 +126,7 @@ pub enum SwatchFill {
 
 impl SwatchFill {
     /// The fill of a colour that may be "no colour": `None` is [`SwatchFill::None`].
-    pub(in crate) fn optional(color: Mixed<Option<Srgba>>) -> SwatchFill {
+    pub fn optional(color: Mixed<Option<Srgba>>) -> SwatchFill {
         match color {
             Mixed::Same(Some(color)) => SwatchFill::Color(Mixed::Same(color)),
             Mixed::Same(None) => SwatchFill::None,
@@ -158,7 +158,7 @@ pub struct SwatchImage {
 
 impl SwatchImage {
     /// The picture of `pixels`.
-    pub(in crate) fn new(pixels: ColorImage) -> Self {
+    pub fn new(pixels: ColorImage) -> Self {
         use std::hash::{Hash as _, Hasher as _};
         let mut hasher = std::hash::DefaultHasher::new();
         pixels.size.hash(&mut hasher);
@@ -198,7 +198,7 @@ pub struct SwatchOutput {
     pub clicked: bool,
     /// How the enabled swatch was activated: by key or click, with the modifiers held (Cmd or Ctrl-click and
     /// Alt-click reach the palette that owns the swatch).
-    pub(in crate) activation: Option<Activation>,
+    pub activation: Option<Activation>,
     /// The request for the host's colour picker, set on a click of a `picker` swatch; it has no colour while the swatch is `Mixed`.
     pub pick_color: Option<ColorRequest>,
 }
@@ -640,18 +640,6 @@ impl SwatchFace {
             Mixed::Mixed => Mixed::Mixed,
         };
         SwatchFace { color, selected: false }
-    }
-
-    /// The face of a colour that can be "no colour": `None` paints the sunken well with the diagonal.
-    pub(in crate) fn optional(color: impl Into<Mixed<Option<Srgba>>>) -> SwatchFace {
-        SwatchFace { color: color.into(), selected: false }
-    }
-
-    /// Whether the selected ring shows.
-    #[must_use]
-    pub const fn selected(mut self, selected: bool) -> Self {
-        self.selected = selected;
-        self
     }
 
     /// Paints the face filling `rect`.

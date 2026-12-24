@@ -13,9 +13,9 @@ pub struct NavigationOptions {
     /// tool press zooms continuously; the wheel and a pinch follow the input at once. On.
     pub animated_zoom: bool,
     /// General, Zoom Resizes Windows (also the Zoom tool's Resize Windows to Fit). Off.
-    pub(in crate) zoom_resizes_windows: bool,
+    pub zoom_resizes_windows: bool,
     /// General, Zoom Clicked Point to Center: a Zoom tool click centres the clicked point. Off.
-    pub(in crate) zoom_clicked_point_to_center: bool,
+    pub zoom_clicked_point_to_center: bool,
     /// Tools, Enable Flick Panning: a Hand drag released while moving glides on. On.
     pub flick_panning: bool,
     /// Tools, Overscroll: the view may scroll the document past the canvas edge. Off.

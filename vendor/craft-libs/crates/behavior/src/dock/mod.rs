@@ -13,9 +13,6 @@
 //! `Layout::shape` and [`Layout::same_arrangement`] (the structure without sizes), and the tree functions
 //! [`node_at`], [`first_active`] and [`tree_panels`]. Everything else in the editing files is private to the model.
 
-use crate::flow::Axis;
-use emath::{Pos2, Rect};
-
 mod action;
 mod edit;
 mod groups;
@@ -34,44 +31,19 @@ mod windows;
 mod workspace;
 mod workspaces;
 
-pub use action::Action; /*G44*/
-pub use action::DockPlacement; /*G44*/
-#[allow(dead_code, unused_imports)]/*K*/ pub use action::Location; /*G44*/
-pub(in crate) use edit::first_active; /*G45*/
-pub use edit::node_at; /*G45*/
-pub(in crate) use edit::tree_panels; /*G45*/
-pub use groups::Column; /*G46*/
-pub(in crate) use groups::ColumnLocation; /*G46*/
-pub use groups::DockEdge; /*G46*/
-pub use groups::Group; /*G46*/
-pub(in crate) use groups::GroupLocation; /*G46*/
-pub use groups::PanelPlace; /*G46*/
-pub use groups::PanelState; /*G46*/
-pub use groups::Target; /*G46*/
+pub use action::{Action, DockPlacement, Location};
+pub use edit::node_at;
+pub use groups::{Column, DockEdge, Group, PanelPlace, PanelState, Target};
 pub use layout::Layout;
-pub(in crate) use limits::MAX_DEPTH; /*G47*/
-pub(in crate) use limits::MAX_PANELS; /*G47*/
-pub use node::Floating; /*G48*/
-pub use node::Node; /*G48*/
-pub(in crate) use node::StackEntry; /*G48*/
-pub use policy::DockError; /*G49*/
-pub use policy::Permissions; /*G49*/
+pub use node::{Floating, Node};
+pub use policy::{DockError, Permissions};
 pub use split::SplitSize;
-pub use zones::SIDE_ZONE_DEPTH_SHARE; /*G50*/
-pub use zones::SIDE_ZONE_FRACTION; /*G50*/
-pub use zones::ZoneSize; /*G50*/
-pub use zones::zones; /*G50*/
+pub use zones::{SIDE_ZONE_DEPTH_SHARE, SIDE_ZONE_FRACTION, ZoneSize, zones};
 
-pub use arrange::Arrangement; /*G51*/
-pub use arrange::arrange_rects; /*G51*/
-pub(in crate) use windows::DocumentGroup; /*G52*/
-pub use windows::DocumentWindows; /*G52*/
+pub use arrange::{Arrangement, arrange_rects};
+pub use windows::DocumentWindows;
 pub use workspace::Workspace;
-pub use workspaces::NamedWorkspace; /*G53*/
-pub use workspaces::WorkspaceChrome; /*G53*/
-pub use workspaces::WorkspaceError; /*G53*/
-pub use workspaces::WorkspaceKeeps; /*G53*/
-pub use workspaces::WorkspaceSet; /*G53*/
+pub use workspaces::{NamedWorkspace, WorkspaceChrome, WorkspaceError, WorkspaceKeeps, WorkspaceSet};
 
 /// The side of a group a dropped panel docks on, in reading order: `Start` is the left half in a left-to-right
 /// window and the right half in a right-to-left one. Saved layouts and actions written with the physical names
@@ -91,27 +63,4 @@ pub enum DockSide {
     Bottom,
     /// Into the group's tabs.
     Center,
-}
-
-impl DockSide {
-    /// The axis the side splits along; `None` for `Center`.
-    pub(in crate) const fn axis(self) -> Option<Axis> {
-        match self {
-            DockSide::Start | DockSide::End => Some(Axis::X),
-            DockSide::Top | DockSide::Bottom => Some(Axis::Y),
-            DockSide::Center => None,
-        }
-    }
-
-    /// The part of `group` a panel docked on this side takes: the half on that side, or the whole group.
-    pub fn area(self, group: Rect) -> Rect {
-        let center = group.center();
-        match self {
-            DockSide::Start => Rect::from_min_max(group.min, Pos2::new(center.x, group.bottom())),
-            DockSide::End => Rect::from_min_max(Pos2::new(center.x, group.top()), group.max),
-            DockSide::Top => Rect::from_min_max(group.min, Pos2::new(group.right(), center.y)),
-            DockSide::Bottom => Rect::from_min_max(Pos2::new(group.left(), center.y), group.max),
-            DockSide::Center => group,
-        }
-    }
 }

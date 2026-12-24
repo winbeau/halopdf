@@ -11,30 +11,30 @@ use super::tokens::{Edge, FontSlot, RadiusSet, SizeTokens, SpaceTokens, StrokeTo
 
 /// The Size-dependent semantic values: sizes, spacing, default shape and type roles.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(in crate) struct Preset {
+pub struct Preset {
     /// Control, icon, bar and thumbnail sizes.
-    pub(in crate) size: SizeTokens,
+    pub size: SizeTokens,
     /// Gaps and padding.
-    pub(in crate) space: SpaceTokens,
+    pub space: SpaceTokens,
     /// Default corner radii.
-    pub(in crate) radius: RadiusSet,
+    pub radius: RadiusSet,
     /// Default edge.
-    pub(in crate) edge: Edge,
+    pub edge: Edge,
     /// Line widths and dashes.
-    pub(in crate) stroke: StrokeTokens,
+    pub stroke: StrokeTokens,
     /// Type roles.
-    pub(in crate) typography: TypeTokens,
+    pub typography: TypeTokens,
 }
 
 /// A size set: what a [`Size`] choice stands for.
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate) struct SizeSet {
+pub struct SizeSet {
     /// The set's id, such as `compact`.
-    pub(in crate) id: String,
+    pub id: String,
     /// Its display name.
-    pub(in crate) name: String,
+    pub name: String,
     /// The base values, at `base.*` in the file.
-    pub(in crate) base: Preset,
+    pub base: Preset,
 }
 
 static COMPACT: LazyLock<SizeSet> = LazyLock::new(|| builtin_set(include_str!("../sizes/compact.json")));
@@ -49,7 +49,7 @@ fn builtin_set(text: &str) -> SizeSet {
 }
 
 /// The built-in set a [`Size`] names.
-pub(in crate) fn builtin(size: Size) -> &'static SizeSet {
+pub fn builtin(size: Size) -> &'static SizeSet {
     match size {
         Size::Compact => &COMPACT,
         Size::Comfortable => &COMFORTABLE,
@@ -57,7 +57,7 @@ pub(in crate) fn builtin(size: Size) -> &'static SizeSet {
 }
 
 /// The JSON form of one value in a set.
-#[allow(dead_code, unused_imports)]/*K*/ pub(crate) enum Slot<'a> {
+pub(crate) enum Slot<'a> {
     /// A number.
     Num(&'a mut f32),
     /// A number or `"full"`.
@@ -70,10 +70,10 @@ pub(in crate) fn builtin(size: Size) -> &'static SizeSet {
 
 /// One value of a set: its path in the file, the range it must lie in, and where it is stored.
 pub(crate) struct Leaf<'a> {
-    pub(in crate) path: &'static str,
-    pub(in crate) lo: f32,
-    pub(in crate) hi: f32,
-    pub(in crate) slot: Slot<'a>,
+    pub path: &'static str,
+    pub lo: f32,
+    pub hi: f32,
+    pub slot: Slot<'a>,
 }
 
 /// The radius value of `"full"`.

@@ -3,4 +3,4 @@
 
 pub mod canvas_story;
 pub mod tool_fixture;
-pub(in crate) mod tool_story;
+pub mod tool_story;

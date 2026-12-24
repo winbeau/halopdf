@@ -35,7 +35,7 @@ use super::{CachedTexture, Revision, TextureKey, TextureStore};
 use egui::{Color32, ColorImage, Context, Rect, pos2};
 
 /// The most pixels a source image may have for [`Thumbnail::from_image`].
-pub(in crate) const MAX_SOURCE_PIXELS: usize = 16_777_216;
+pub const MAX_SOURCE_PIXELS: usize = 16_777_216;
 
 /// The most texels a composed image may have.
 pub const MAX_TEXELS: usize = 262_144;
@@ -104,11 +104,11 @@ impl Thumbnail {
 #[non_exhaustive]
 pub struct BackdropLayer<'a> {
     /// Where the layer lies.
-    pub(in crate) rect: Rect,
+    pub rect: Rect,
     /// The layer's reduced picture.
-    pub(in crate) thumbnail: Option<&'a Thumbnail>,
+    pub thumbnail: Option<&'a Thumbnail>,
     /// The colour of the layer without a thumbnail (opaque RGB).
-    pub(in crate) fallback: Color32,
+    pub fallback: Color32,
 }
 
 impl<'a> BackdropLayer<'a> {

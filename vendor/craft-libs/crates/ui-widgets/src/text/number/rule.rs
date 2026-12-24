@@ -10,11 +10,11 @@ use std::ops::RangeInclusive;
 
 /// The value one step from a value in a direction: the up arrow, the wheel and the Page keys of a field whose values
 /// lie on a ladder instead of a grid (`NumberField::stepper`). The direction is `1` up and `-1` down.
-pub(in crate) struct NumberStepper<'a>(Box<dyn Fn(f64, i32) -> f64 + 'a>);
+pub struct NumberStepper<'a>(Box<dyn Fn(f64, i32) -> f64 + 'a>);
 
 impl<'a> NumberStepper<'a> {
     /// The stepper that runs `next`.
-    pub(in crate) fn new(next: impl Fn(f64, i32) -> f64 + 'a) -> Self {
+    pub fn new(next: impl Fn(f64, i32) -> f64 + 'a) -> Self {
         NumberStepper(Box::new(next))
     }
 

@@ -38,7 +38,7 @@ pub enum SlotSize {
 
 impl SlotSize {
     /// The size in logical pixels under the tokens of `cx`.
-    pub(in crate) fn px(self, cx: &StyleCx<'_>) -> f32 {
+    pub fn px(self, cx: &StyleCx<'_>) -> f32 {
         self.resolve(cx.tokens)
     }
 
@@ -61,7 +61,7 @@ impl SlotSize {
 /// along its edge toward the body; the title slot's bar paints its own.
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
-#[allow(dead_code, unused_imports)]/*K*/ pub struct Slot {
+pub struct Slot {
     key: SlotKey,
     size: Option<SlotSize>,
     visible: bool,
@@ -98,7 +98,7 @@ impl Slot {
 
     /// [`reveal`](Self::reveal) when `reveal` is true. A title slot passes the host's menu bar flag, so it reveals only
     /// when the menu bar is on.
-    pub(in crate) fn reveal_if(mut self, reveal: bool) -> Self {
+    pub fn reveal_if(mut self, reveal: bool) -> Self {
         self.reveal = reveal;
         self
     }
@@ -119,12 +119,12 @@ impl Slot {
     }
 
     /// Whether the slot is the screen bar ([`screen_bar`](Self::screen_bar)).
-    pub(in crate) fn is_screen_bar(&self) -> bool {
+    pub fn is_screen_bar(&self) -> bool {
         self.screen_bar
     }
 
     /// Whether the slot is the drop-down slot of Focus ([`drops`](Self::drops)).
-    pub(in crate) fn drops_down(&self) -> bool {
+    pub fn drops_down(&self) -> bool {
         self.drops
     }
 
@@ -140,17 +140,17 @@ impl Slot {
     }
 
     /// The size set by [`size`](Self::size), if any.
-    pub(in crate) fn slot_size(&self) -> Option<SlotSize> {
+    pub fn slot_size(&self) -> Option<SlotSize> {
         self.size
     }
 
     /// The host's visibility flag for normal mode.
-    pub(in crate) fn is_visible(&self) -> bool {
+    pub fn is_visible(&self) -> bool {
         self.visible
     }
 
     /// Whether the slot shows during a reveal in body-only mode.
-    pub(in crate) fn reveals(&self) -> bool {
+    pub fn reveals(&self) -> bool {
         self.reveal
     }
 
@@ -164,10 +164,10 @@ impl Slot {
 /// instead of taking room from it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Claim {
-    pub(in crate) key: SlotKey,
-    pub(in crate) edge: PaneEdge,
-    pub(in crate) extent: f32,
-    pub(in crate) overlay: bool,
+    pub key: SlotKey,
+    pub edge: PaneEdge,
+    pub extent: f32,
+    pub overlay: bool,
 }
 
 /// Lays out `claims` in order around the body in `window`: a top claim from the top edge inward, a bottom claim from the
