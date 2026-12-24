@@ -388,11 +388,6 @@ pub fn animation_info(effect: &str, class: AnimClass) -> Option<&'static Animati
 }
 
 #[cfg(test)]
-mod option_label_tests {
-    use super::*;
-}
-
-#[cfg(test)]
 mod build_role_tests {
     use super::*;
     use text::TextBody;

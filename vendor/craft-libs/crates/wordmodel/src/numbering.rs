@@ -307,14 +307,6 @@ pub struct Counters {
     /// Per abstract list: whether each level has counted yet (a value of 0 can be a real count when a
     /// level starts at 0).
     flags: HashMap<u32, [LevelFlags; 9]>,
-    /// The last explicitly rendered label and template at each abstract-list level.
-    labels: HashMap<(u32, u8), CountedLabel>,
-}
-
-#[derive(Debug, Clone)]
-struct CountedLabel {
-    label: Option<String>,
-    levels: Vec<usize>,
 }
 
 /// Whether a level has counted yet, and the value its next item takes if a start override says so.
@@ -379,41 +371,14 @@ impl Counters {
             if restarts {
                 *deeper = 0;
                 *f = LevelFlags::default();
-                self.labels.remove(&(abs.id, d as u8));
             }
         }
         let vals = *st;
         let started = *fl;
         let numeric = def.format != NumFormat::Bullet;
         let label = if numeric { render_label(numbering, num, &def, &vals, &started) } else { def.text.clone() };
-        // A "none" level shows its literal text, but has no number of its own for a reference to
-        // show (#4985): it is kept as one that shows none.
-        let counted = if def.format == NumFormat::None {
-            CountedLabel { label: None, levels: Vec::new() }
-        } else {
-            CountedLabel { label: numeric.then(|| label.clone()), levels: template_levels(&def.text) }
-        };
-        self.labels.insert((abs.id, lv as u8), counted);
         Some((label, def))
     }
-}
-
-/// The zero-based levels a label template shows (`"%1.%2"` → `[0, 1]`, `"(%3)"` → `[2]`).
-pub fn template_levels(text: &str) -> Vec<usize> {
-    let mut out = Vec::new();
-    let mut chars = text.chars().take(MAX_LEVEL_TEXT).peekable();
-    while let Some(c) = chars.next() {
-        if c == '%'
-            && let Some(d) = chars.peek().and_then(|d| d.to_digit(10))
-        {
-            chars.next();
-            let k = (d as usize).saturating_sub(1).min(8);
-            if !out.contains(&k) {
-                out.push(k);
-            }
-        }
-    }
-    out
 }
 
 /// Render a list label without advancing counters, retaining the existing hostile-input caps.

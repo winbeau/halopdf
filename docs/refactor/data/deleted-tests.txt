@@ -1579,6 +1579,7 @@ vendor/craft-libs/crates/wordmodel::lib	locale_number::polish_numbers	an editing
 vendor/craft-libs/crates/wordmodel::lib	numbering::last_ancestor_label_keeps_the_instance_that_rendered_it	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone
 vendor/craft-libs/crates/wordmodel::lib	numbering::reference_labels_are_bounded_and_do_not_advance_counters	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone
 vendor/craft-libs/crates/wordmodel::lib	para::sentence_at_sentence_start	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone
+vendor/craft-libs/crates/wordmodel::lib	para::text_without_takes_ranges_in_any_order	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone
 vendor/craft-libs/crates/wordmodel::lib	para::words	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone
 vendor/craft-libs/crates/wordmodel::lib	resolve::raised_and_lowered_text_is_sized_to_the_half_point	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone
 vendor/craft-libs/crates/wordmodel::lib	section::columns_split	an editing, sorting, counting or drawing helper of the document model that HaloPDF never called is gone

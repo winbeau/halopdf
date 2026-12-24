@@ -1,7 +1,7 @@
 //! An archive open for reading: entry-count guard, duplicate names, budgeted entry reads.
 
 use std::borrow::Cow;
-use std::io::{Cursor, Read};
+use std::io::Cursor;
 use std::sync::Arc;
 
 use crate::preflight::{ReadError, read_entry};

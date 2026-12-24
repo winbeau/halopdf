@@ -112,8 +112,6 @@ pub enum TextMode {
     Plain,
     /// As shown on screen ([`Paragraph::shown_text`]).
     Shown,
-    /// Without tracked deletions ([`Paragraph::final_text`]).
-    Final,
 }
 
 pub fn text_of(bl: &Blocks, out: &mut String, depth: usize, mode: TextMode) {
@@ -126,7 +124,6 @@ pub fn text_of(bl: &Blocks, out: &mut String, depth: usize, mode: TextMode) {
                 out.push_str(&match mode {
                     TextMode::Plain => p.plain_text(),
                     TextMode::Shown => p.shown_text(),
-                    TextMode::Final => p.final_text(),
                 });
                 out.push('\n');
             }

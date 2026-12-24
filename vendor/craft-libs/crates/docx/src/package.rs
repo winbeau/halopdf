@@ -264,9 +264,9 @@ impl Package {
         self.opc.skipped()
     }
 
-    /// A package from parts already in memory (a Flat OPC file, a converted document), by part
-    /// name without the leading `/`.
-    pub fn from_parts(files: BTreeMap<String, Vec<u8>>) -> Package {
+    /// A package from parts already in memory, by part name without the leading `/`.
+    #[cfg(test)]
+    fn from_parts(files: BTreeMap<String, Vec<u8>>) -> Package {
         Package { opc: craft_opc::Package::from_parts(files), budget: Cell::new(xml::MAX_ELEMENTS_TOTAL), budget_cap: xml::MAX_ELEMENTS_TOTAL }
     }
 
