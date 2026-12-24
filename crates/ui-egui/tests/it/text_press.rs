@@ -68,7 +68,7 @@ fn a_drag_over_closed_text_selects_it() {
     drag(&mut h, from + vec2(4.0, 0.0), to);
     assert_eq!((selected(&h).as_str(), open(&h).as_deref()), ("Plain", Some(PLAIN)));
     // Another one, from its second row back up to its first.
-    let (from, to) = (at(&h, ROWS_AT, 3.05, 1.0), at(&h, ROWS_AT, 1.8, 0.0));
+    let (from, to) = (at(&h, ROWS_AT, 3.05, 1.0), at(&h, ROWS_AT, 2.0, 0.0));
     drag(&mut h, from, to);
     let (taken, whole) = (selected(&h).replace('\n', " "), ROWS.join(" "));
     assert!(taken.starts_with("first row") && taken.ends_with("so that") && whole.contains(&taken), "{taken:?}");
@@ -123,7 +123,12 @@ fn clicks_on_closed_text_go_where_they_are() {
     // A drag from the second click on goes by words.
     let mut h = harness();
     let (from, to) = (at(&h, MIXED_AT, 5.8, 0.0), at(&h, MIXED_AT, 3.6, 0.0));
-    clicks(&mut h, from, 1);
+    h.hover_at(from);
+    h.step();
+    h.drag_at(from);
+    h.step();
+    h.drop_at(from);
+    h.step();
     h.drag_at(from);
     h.step();
     assert_eq!(selected(&h), "文档");

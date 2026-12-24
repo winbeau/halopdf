@@ -496,6 +496,7 @@ pub(super) fn type3_font(
     let face = if hebrew { faces.first().copied() } else { fallback_face(&faces, &named, |face, ch| japanese_glyph_from(face, ch).is_ok()) }
         .ok_or_else(|| no_fallback_font(text))?;
     let others: &[&EmbeddedFace] = if hebrew { faces.get(1..).unwrap_or_default() } else { &[] };
+    let typeface = Typeface::as_heavy(face, hebrew, beside.bold);
     // Every outline is read before the document is touched, so a character that fails leaves it
     // as it was. Each font takes the next `per_font` characters; codes restart at 1 in each.
     let per_font = max_glyphs.clamp(1, MAX_TYPE3_GLYPHS);
@@ -517,11 +518,12 @@ pub(super) fn type3_font(
             drawn
         };
         let Some((path, width)) = drawn else { return Err(no_glyph_for(face, ch)) };
+        let path = if typeface.is_made_bold() && !is_variation_selector(ch) { made_bold(path) } else { path };
         let code = u8::try_from((i % per_font).saturating_add(1))
             .map_err(|_| EditError::Invalid("replacement text has too many unique characters".into()))?;
         glyphs.push(Type3Glyph { code, ch, path, width });
     }
-    Ok(write_type3_glyphs(doc, fonts_res, &Typeface::of(face, hebrew), glyphs, per_font))
+    Ok(write_type3_glyphs(doc, fonts_res, &typeface, glyphs, per_font))
 }
 
 /// What the fonts generated from a face say they are.
@@ -557,10 +559,27 @@ impl Typeface {
         self.made_bold
     }
 
+    /// Letters from `face` for text that is `bold`: a face that isn't is drawn with an outline that makes it so, as the letters
+    /// beside them are.
+    pub(crate) fn as_heavy(face: &EmbeddedFace, hebrew: bool, bold: bool) -> Self {
+        let own = Self::of(face, hebrew);
+        if !bold || is_heavy(face) {
+            return own;
+        }
+        Typeface { name: super::regions::weighted_name(&own.name, true), made_bold: true, ..own }
+    }
+
     /// The letters of the font `source` with an outline that makes them bold.
     pub(crate) fn made_bold(source: &str) -> Self {
         Typeface { family: "", name: super::regions::weighted_name(source, true), hebrew: false, latin: true, chosen: true, made_bold: true }
     }
+}
+
+/// Whether the letters of `face` are bold: by its style, or by its name where a face of one weight is made for headlines.
+fn is_heavy(face: &EmbeddedFace) -> bool {
+    ["Bold", "Black", "Heavy", "W6", "W7", "W8", "W9"].iter().any(|style| face.style.contains(style))
+        || (face.style == "Medium" && face.family.starts_with("STHeiti"))
+        || face.family.starts_with("FZXBS")
 }
 
 /// Write already validated outlines; callers can prepare every face before adding any objects.

@@ -688,6 +688,7 @@ impl HaloPdfApp {
                 self.leave_camera(i);
                 self.execute(ctx, command);
             }
+            Some(crate::canvas::ViewAction::Run(command)) => self.run_command(ctx, command),
             Some(crate::canvas::ViewAction::Replace { all }) => self.replace_found(ctx, i, all),
             None => {}
         }
@@ -1247,6 +1248,11 @@ fn content_page(edit: &Edit) -> Option<usize> {
         | Edit::DeleteContent { page, .. }
         | Edit::ReplaceImage { page, .. }
         | Edit::PasteObjects { page, .. } => Some(*page),
+        // Several paragraphs of a page that take a format.
+        Edit::Batch { edits, .. } => {
+            let page = content_page(edits.first()?)?;
+            edits.iter().all(|edit| content_page(edit) == Some(page)).then_some(page)
+        }
         _ => None,
     }
 }
@@ -1780,6 +1786,11 @@ mod content_page_tests {
         let moved = Edit::MoveObjects { page: 3, objects: vec![ObjectTarget { kind: ObjectKind::Text, index: 0 }], offset: [1.0, 0.0] };
         assert_eq!(content_page(&moved), Some(3));
         assert_eq!(content_page(&Edit::RotatePages { pages: vec![0], degrees: 90 }), None);
+        let several = |edits| Edit::Batch { label: "Format text".into(), edits };
+        let on = |page| Edit::EditTextBlock { page, block: 0, text: "x".into(), style: Default::default() };
+        assert_eq!(content_page(&several(vec![on(2), on(2)])), Some(2));
+        assert_eq!(content_page(&several(vec![on(2), on(3)])), None);
+        assert_eq!(content_page(&several(vec![on(2), Edit::RotatePages { pages: vec![2], degrees: 90 }])), None);
         assert_eq!(content_page(&Edit::SetInfo { key: "Title".into(), value: "x".into() }), None);
     }
 }

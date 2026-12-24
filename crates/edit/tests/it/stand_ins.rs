@@ -38,6 +38,30 @@ fn added(doc: &Document) -> Vec<String> {
     names
 }
 
+/// Letters a bold title's font hasn't got are as bold as the others, also from a face that has no bold: they came in its
+/// regular one. Those of a title that isn't bold stay as they are.
+#[test]
+fn letters_typed_into_a_bold_title_are_bold() {
+    if no_bundled_fonts() {
+        return;
+    }
+    for (font, name, bold) in [
+        ("AAAAAA+STSongti-SC-Bold", "LXGWWenKaiLite-Bold", true),
+        ("AAAAAA+SimHei,Bold", "LXGWWenKaiLite-Bold", true),
+        ("AAAAAA+STSongti-SC-Regular", "LXGWWenKaiLite-Regular", false),
+    ] {
+        for text in ["城市年报", "城年市"] {
+            let (_, fonts) = retitled(font, text);
+            assert_eq!(fonts, [name], "{font} {text}");
+            let mut doc = page(TITLE, &[(font, "城市")]);
+            rewrite_block(&mut doc, 0, 0, Some(text), &BlockStyle::default()).unwrap();
+            let lines = halopdf_edit::text_lines(&doc, 0).unwrap();
+            assert_eq!(lines.iter().map(|line| line.text.as_str()).collect::<String>().trim(), text);
+            assert!(lines.iter().all(|line| line.bold == bold), "{font} {text}: {:?}", lines.iter().map(|l| (&l.text, l.bold)).collect::<Vec<_>>());
+        }
+    }
+}
+
 fn no_bundled_fonts() -> bool {
     let none = halopdf_fonts::CRAFT_FONTS.is_empty();
     if none {

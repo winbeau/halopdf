@@ -858,6 +858,7 @@ paragraph	Alignment	对齐方式
 	{font} has none of these letters, so their font wasn't changed.	字体“{font}”里没有这些字，所以没有换字体。
 	Spacing and scale	间距和缩放
 	Fonts on this page	本页的字体
+	Common Chinese fonts	常用中文字体
 	Standard fonts	标准字体
 	Loading fonts…	正在读取字体…
 	Recently Used Fonts	最近使用的字体

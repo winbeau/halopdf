@@ -33,6 +33,8 @@ pub(crate) mod chosen;
 pub(crate) mod format;
 #[path = "format_text_ui/keys.rs"]
 pub(crate) mod keys;
+#[path = "format_text_ui/names.rs"]
+mod names;
 #[path = "format_text_ui/painter.rs"]
 pub(crate) mod painter;
 #[path = "format_text_ui/pane.rs"]
@@ -297,6 +299,15 @@ pub(crate) fn current(app: &HaloPdfApp) -> Option<Current> {
         let fonts = app.views.get(view).and_then(|v| app.session.get(v.id)).map(|d| d.text_editor_fonts(page)).unwrap_or_default();
         fonts.into_iter().filter(|f| choice_only || !f.choice_only).map(|f| (f.resource, f.face)).collect()
     };
+    let mut now = found(app, armed, page_fonts)?;
+    // They are looked for by the names the file has, and shown by those people know.
+    now.format.font = now.format.font.map(|name| names::family(app, name));
+    now.sources.iter_mut().for_each(|(_, face)| *face = names::face(app, std::mem::take(face)));
+    Some(now)
+}
+
+/// [`current`], its fonts by the names the file has for them.
+fn found(app: &HaloPdfApp, armed: bool, page_fonts: impl Fn(usize, usize, bool) -> Vec<(String, String)>) -> Option<Current> {
     let Some((view, id)) = app.active_ids() else {
         let target = Target::Armed(AddedText { font_resource: None, ..app.text_style.clone() });
         return armed.then(|| Current::of(0, target, Vec::new()));
@@ -468,7 +479,10 @@ pub(crate) fn values(target: &Target, format: &Format, sources: &[(String, Strin
         (Target::Paragraph(_) | Target::Several(_), Some(shown)) => {
             if shown == tl!("Keep source fonts") {
                 Some(FontPick::KeepSource)
-            } else if let Some((resource, _)) = sources.iter().find(|(_, face)| *face == shown) {
+            } else if let Some((resource, _)) = sources.iter().find(|(own, face)| {
+                // The row of a bold font says so, and the box leaves it to the button.
+                *face == shown || face.starts_with(&shown) && format.text.font.as_ref().is_some_and(|(resource, _)| resource == own)
+            }) {
                 Some(FontPick::Resource(resource.clone()))
             } else {
                 STANDARD.into_iter().find(|f| f.label() == shown).map(FontPick::Family)

@@ -1658,8 +1658,8 @@ fn a_drag_past_a_pages_edge_under_its_open_paragraph_is_the_next_pages() {
     mouse_click(&mut h, line);
     assert!(h.state().views[0].session.line_editor.is_some(), "the bottom line is open");
     // Beside page 2's own line, whose frame would take the press.
-    let below = egui::pos2(one.min.x + 98.0, two.min.y + 3.0);
-    mouse_drag(&mut h, below, egui::vec2(-70.0, 30.0));
+    let below = egui::pos2(one.min.x + 136.0, two.min.y + 3.0);
+    mouse_drag(&mut h, below, egui::vec2(-100.0, 30.0));
     // What the area selection took, Delete removes.
     h.key_press(egui::Key::Delete);
     h.run_steps(4);

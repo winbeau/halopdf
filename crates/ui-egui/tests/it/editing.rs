@@ -3797,7 +3797,12 @@ fn opening_a_paragraph_leaves_the_page_as_it_is() {
     h.drop_at(at);
     for frame in 0..8 {
         h.step();
-        let n = changed(&h.render().unwrap());
+        let now = h.render().unwrap();
+        if let Ok(dir) = std::env::var("DBG_SHOTS") {
+            before.save(format!("{dir}/before.png")).unwrap();
+            now.save(format!("{dir}/f{frame}.png")).unwrap();
+        }
+        let n = changed(&now);
         assert!(n < 20, "frame {frame} after the click changed {n} pixels of the paragraph");
     }
     assert_eq!(h.state().views[0].session.line_editor.as_ref().map(|e| e.text.as_str()), Some("White on a banner"));

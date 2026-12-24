@@ -540,9 +540,8 @@ impl FallbackBuilder {
                 Some(face) => face,
                 None => own()?,
             };
-            // Beside letters an outline makes bold: these take none from the page.
-            let typeface =
-                if source.thickened() && !face.style.contains("Bold") { Typeface::made_bold(&face_name(face)) } else { Typeface::of(face, false) };
+            // Beside letters an outline makes bold as well: these take none from the page.
+            let typeface = Typeface::as_heavy(face, false, source.bold || source.thickened());
             let index = self.group(Some(face), typeface, 1.0, false);
             self.names.insert(key, index);
             index

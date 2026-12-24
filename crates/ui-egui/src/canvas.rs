@@ -391,6 +391,8 @@ pub struct PageSession {
     pub(crate) format_keys: Vec<crate::format_text_ui::keys::FormatKey>,
     /// The page is to have the keyboard.
     pub(crate) wants_keys: bool,
+    /// A command whose key the page's tool was given.
+    pub(crate) run: Option<&'static str>,
     /// The text selected on the page, as Format text formats it, and what that was worked out from.
     pub(crate) chosen: Option<crate::format_text_ui::chosen::Choice>,
     pub(crate) kept: Option<crate::format_text_ui::chosen::Kept>,
@@ -501,6 +503,7 @@ impl PageSession {
             finish_when_read: Default::default(),
             format_keys: Vec::new(),
             wants_keys: false,
+            run: None,
             chosen: None,
             kept: None,
             read_letters: None,
@@ -572,6 +575,8 @@ pub enum ViewAction {
     CameraLevel,
     /// After Enhance page: leave the tool for this command (Crop pages, Organize pages).
     CameraNext(&'static str),
+    /// Run this command.
+    Run(&'static str),
     /// The find bar's Replace (the highlighted match) or Replace all.
     Replace {
         all: bool,
@@ -2002,7 +2007,8 @@ pub fn document_area_at(app: &mut HaloPdfApp, index: usize, rect: Rect, ui: &mut
     if presenting && ui.ctx().memory(|m| m.focused()).is_none() {
         focus::request(ui.ctx(), FocusTarget::Id(out.canvas.response.id));
     }
-    if let Some(action) = body_out.action.take() {
+    let run = view.session.run.take().map(ViewAction::Run);
+    if let Some(action) = body_out.action.take().or(run) {
         view.pending_action = Some(action);
     }
     match view.session.pending_page.take() {

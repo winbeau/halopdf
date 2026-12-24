@@ -1088,9 +1088,9 @@ pub(crate) fn paragraph_controls(
             .and_then(|(_, block)| blocks.get(block).zip(boxes.get(block).copied()).map(|(l, b)| (block, l, b)))
             .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
         // Over the letters a press is for them: the handles wait for the pointer at a side.
-        let pointer = ui.input(|i| i.pointer.latest_pos());
+        let (pointer, pressing) = ui.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down() || i.pointer.primary_released()));
         let framed = match framed {
-            Some((_, _, b)) if held.is_none() && !pointer.is_some_and(|at| press::at_side(b, at)) => {
+            Some((_, _, b)) if !(held.is_some() && pressing) && !pointer.is_some_and(|at| press::at_side(b, at)) => {
                 if session.line_editor.as_ref().is_none_or(|ed| ed.page != page) && !session.objects.holds(page) && !session.brush.on {
                     let line = [rect_path(doc_rect(&body.view, b))];
                     let _ = SelectionOutline::solid(tl!("Edit text & images").to_string(), &line).show_at(ui, xf.rect.intersect(geo.viewport));

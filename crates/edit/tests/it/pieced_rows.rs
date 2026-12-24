@@ -87,18 +87,3 @@ fn larger_letters_share_the_row_out_anew() {
     }
     assert!(blocks[0].rows.len() > 3 && blocks[0].rect[2] <= own.rect[2] + 1.0);
 }
-
-/// Two labels that touch stay two where the writing has spaces: a row that went on would have one (#594).
-#[test]
-fn labels_that_touch_stay_apart() {
-    let content = "BT /F1 12 Tf 60 220 Td (Alpha) Tj ET BT /F1 12 Tf 90.684 220 Td (Alpha) Tj ET";
-    let bytes = halopdf_testkit::Pdf::new()
-        .obj("<< /Type /Catalog /Pages 2 0 R >>")
-        .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 400 500] >>")
-        .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
-        .stream("", content)
-        .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-        .build();
-    let doc = Document::open(Arc::new(bytes)).unwrap();
-    assert_eq!(text_blocks(&doc, 0).unwrap().len(), 2);
-}

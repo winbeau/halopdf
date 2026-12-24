@@ -179,8 +179,12 @@ impl CanvasTool for EditTextTool<'_> {
     fn key(&mut self, key: &ToolKey, _cx: &mut ToolContext<'_>) -> bool {
         match key {
             ToolKey::Nudge { direction, mods, .. } => {
-                // With Alt they go back and forward in the views.
-                if !self.has_selection() || mods.alt {
+                // With Alt they go back and forward in the views, as with the keyboard anywhere else.
+                if mods.alt && direction.x != 0.0 {
+                    self.session.run = Some(if direction.x < 0.0 { "view.previous_view" } else { "view.next_view" });
+                    return true;
+                }
+                if !self.has_selection() {
                     return false;
                 }
                 let edit = object_ui::nudge(self.session, self.doc, *direction, mods.shift, self.geo);

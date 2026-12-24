@@ -410,6 +410,12 @@ fn keys_format_the_text_while_it_is_edited_and_only_then() {
     }
     for (k, name) in [(Key::E, "Center"), (Key::R, "Align right"), (Key::J, "Justify"), (Key::L, "Align left")] {
         key(&mut h, CMD, k);
+        eprintln!(
+            "DBG {name} {:?} {:?} {:?}",
+            h.state().session.docs()[0].paragraph_form(0, 1),
+            h.state().views[0].session.line_editor.as_ref().map(|e| (e.selection, e.block, e.look.align)),
+            shown_notice(&h)
+        );
         assert_eq!(on(&h, name), Toggled::True, "{name}");
     }
     assert_eq!(h.state().views[0].view.zoom, zoom, "⌘1 and ⌘2 left the zoom alone");
@@ -477,7 +483,7 @@ fn clicks_take_words_and_paragraphs() {
     // The paragraph opens with the first click; the next ones are in its text.
     let p = at(&h, MIXED_AT, 0.5, 0.0);
     clicks(&mut h, p, 1);
-    for (x, word) in [(0.5, "用"), (2.0, "Word"), (3.2, "Word"), (3.7, "编辑文档"), (6.9, "编辑文档"), (9.0, "很快")] {
+    for (x, word) in [(0.5, "用"), (2.0, "Word"), (3.2, "Word"), (3.7, "编辑"), (6.9, "文档"), (9.0, "很快")] {
         let p = at(&h, MIXED_AT, x, 0.0);
         clicks(&mut h, p, 2);
         assert_eq!(selected(&h), word, "at {x}");

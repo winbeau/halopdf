@@ -91,7 +91,7 @@ fn selected_text_takes_a_format_without_edit_text() {
 #[test]
 fn the_letters_dragged_over_are_those_that_change() {
     let mut h = selecting(harness());
-    let (from, to) = (at(&h, ROWS_AT, 2.3, 0.0), at(&h, ROWS_AT, 2.9, 1.0));
+    let (from, to) = (at(&h, ROWS_AT, 2.1, 0.0), at(&h, ROWS_AT, 2.9, 1.0));
     drag(&mut h, from, to);
     let taken = chosen(&h).unwrap().replace('\n', " ");
     assert!(taken.starts_with("first row") && taken.ends_with("so that"), "{taken:?}");
@@ -109,7 +109,7 @@ fn a_selection_over_paragraphs_takes_a_format_in_one_step() {
     let mut h = selecting(harness());
     let text = |h: &App| h.state().session.docs()[0].text_blocks(0).iter().map(|b| b.editor_text.replace('\n', " ")).collect::<Vec<_>>();
     let was = text(&h);
-    let (from, to) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.3, 0.0));
+    let (from, to) = (at(&h, PLAIN_AT, 2.8, 0.0), at(&h, ROWS_AT, 3.5, 0.0));
     drag(&mut h, from, to);
     let taken = chosen(&h).unwrap();
     assert!(taken.starts_with("words") && taken.contains("heavy") && taken.ends_with("first"), "{taken:?}");

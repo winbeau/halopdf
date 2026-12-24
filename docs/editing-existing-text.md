@@ -24,7 +24,20 @@ also be repaired in copied page fonts, only when every glyph the subset kept adv
 assumed Thai character does; `text_prepare` repairs it also for text that was never grouped,
 and the repair log records both preparation and map recovery.
 
-Click a text region in **Edit a PDF → Edit text and images**. One editor contains its
+Press on a text region in **Edit a PDF → Edit text and images**: it opens at once with the caret at the
+letter pressed, and a drag selects from there, as in Word (`crates/ui-egui/src/tools/edit_text_ui/press.rs`).
+With changes in another paragraph those are applied first, and the letters dragged over are selected in the
+one that opens. The frame around the letters is for the paragraph: a drag above or below them moves it, one at
+its sides sets its width, and a click selects its box, which Delete removes and the arrow keys move. On a page
+turned by a quarter the frame moves it on all four sides. Recognized words lie unseen over the picture that
+shows them: nothing moves them alone, by the frame, the keys or with other text, and the app says why; selected
+together with their picture they move with it.
+
+With the keyboard, Tab goes from paragraph to paragraph, on the page and on to the next ones, and each shows its
+frame; Enter opens it, Escape comes back to the frame, and from there Escape puts the tool down. Past the last
+paragraph Tab goes on to the rest of the window.
+
+One editor contains its
 source rows and mixed styles. Embedded TrueType and OpenType/CFF faces are used in memory;
 source font programs, colour, size and baseline anchors stay intact. A textless preview
 prevents a second copy underneath. The frame shows the live extent as text grows or shrinks.
@@ -62,6 +75,10 @@ but not the footer, in one step with the edit. It is refused, with the reason, o
 something reaches across the place (a frame, a table), where a column beside it would be torn, and where
 the page has no room at its end. What is drawn up against something that moves goes with it, so a table
 moves whole. Text that comes to lie over a picture, a rule or a fill is told as text over text is.
+
+macOS also writes a justified row of Chinese in many text objects, some of which begin right where the one
+before them ends. In writing without spaces such pieces are one row; two labels in other writing that touch
+stay two.
 
 A row put in below a paragraph is written after it, and all of its rows keep their operators. macOS writes
 a character whose glyph would read as a radical, and a tab, in a sequence of its own whose `/ActualText`
@@ -114,6 +131,9 @@ Mincho), or the Korean one (NanumGothic) for text with Hangul. Then comes the bu
 `әже`): that face needs no build input, so these work in every build, the web one included. After
 it come the other languages' faces, so Simplified Chinese that the Japanese faces lack (`欢`) is
 drawn by Noto Sans CJK SC or LXGW WenKai Lite.
+
+Letters that stand in are as heavy as the text: a face that has no bold is drawn with the outline that
+**Bold** gives other letters, in a font whose name says bold.
 
 A Latin, Greek or Cyrillic letter the paragraph's font lacks comes from, in this order: another part of
 the same font on the page; a complete program of it; the font itself if it is installed, which has to
@@ -227,6 +247,16 @@ SEPARATOR, U+0085 NEXT LINE, the vertical tab, the form feed and the information
 (U+001C to U+001E), alongside the carriage return and the newline. These move the text down a
 row rather than being looked up in a font, so a paste no longer fails because no face has an
 outline for them. Other white space is still written as one space.
+
+Text selected on the page with the Select tool takes a format as it is
+(`crates/ui-egui/src/panels/format_text_ui/chosen.rs`): the ribbon shows how it is set, and the first
+change opens its paragraph with the same letters selected. The glyphs of the page's text layer are found
+among the letters of its paragraphs by where they are and by the letters beside them
+(`crates/engine/src/selected_text.rs`). A selection over several paragraphs of a page changes all of them in one
+step and stays for the next change. The controls are off, and say why, for a selection over several pages, a
+column or parts of a table's rows, recognized words, text in grouped artwork, and a protected document. Three
+clicks with the Select tool take a paragraph. Two take a word: in Chinese and Japanese that is one of ICU4X's
+dictionary, or what `crates/edit/src/words.rs` puts together of characters it doesn't know.
 
 Select text within the editor before changing size, colour, font, underline or spacing to
 format that selection. Automation supports up to 1024 disjoint UTF-8 byte ranges with the

@@ -5,7 +5,7 @@
 
 use craft::behavior::{IconId, Mixed, Preview};
 #[cfg(not(target_arch = "wasm32"))]
-use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup};
+use craft::font_manager::picker::{FontPicker, FontPickerKind, FontPickerSettings, HostFontGroup, HostFontRow};
 use craft::text::ui::character::COLOR_KEY;
 use craft::theme::Srgba;
 use craft::ui::buttons::{IconButton, PopupMark, ToggleButton};
@@ -240,6 +240,8 @@ pub(crate) struct Fonts {
     scan: (usize, usize),
     /// The families picked before, the last one first.
     recent: Vec<String>,
+    /// The installed families Chinese is usually set in, each with its name in the interface.
+    usual: Vec<(String, String)>,
     /// The installed families.
     #[memo_props(covered_by = "scan", reason = "a scan makes a new catalogue, which nothing changes after")]
     catalog: std::sync::Arc<craft::font_catalog::Catalog>,
@@ -261,6 +263,7 @@ impl Fonts {
             scan: (0, 0),
             catalog: no_fonts().clone(),
             recent,
+            usual: app.installed_document_fonts(false).map(super::names::usual).unwrap_or_default(),
             sources,
         };
         fonts.list(app.installed_document_fonts(false).map(Self::listed));
@@ -404,6 +407,7 @@ impl Shown {
                 found: None,
                 scan: (0, 0),
                 recent: Vec::new(),
+                usual: Vec::new(),
                 catalog: no_fonts().clone(),
             },
         }
@@ -509,6 +513,10 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     font_list(ui, &shown.fonts, (&shown.family, shown.reason(FormatControl::Font)), true)
 }
 
+/// What the key of a family among the usual ones starts with, before the family.
+#[cfg(not(target_arch = "wasm32"))]
+const USUAL: &str = "family:";
+
 /// The font box with the list of `fonts`, on `family` (empty for several), off for `reason`. With `all` its list can also load
 /// fonts and go back to the text's own.
 #[cfg(not(target_arch = "wasm32"))]
@@ -516,6 +524,10 @@ pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Opt
     use craft::font_manager::picker::HostFontKind;
     let name = tl!("Font");
     let mut groups = font_rows(&fonts.sources, (fonts.keep_source, fonts.current.as_deref()), fonts.found);
+    if !fonts.usual.is_empty() {
+        let rows = fonts.usual.iter().map(|(family, name)| HostFontRow::face(format!("{USUAL}{family}"), name.clone(), None)).collect();
+        groups.insert(1.min(groups.len()), (Some(tl!("Common Chinese fonts")), rows));
+    }
     if !all {
         groups.iter_mut().for_each(|(_, rows)| rows.retain(|row| matches!(row.kind, HostFontKind::Face(_))));
         groups.retain(|(_, rows)| !rows.is_empty());
@@ -534,7 +546,10 @@ pub(crate) fn font_list(ui: &mut Ui, fonts: &Fonts, (family, reason): (&str, Opt
     // Off the ribbon the box has its name beside it, and is as wide as the row.
     let out = if all { gated(picker, name, reason) } else { off_for(picker.sizing(Sizing::FillWidth), name, reason) }.show(ui);
     match (out.host_picked, out.picked, out.preview) {
-        (Some(key), ..) => Some(Pick::HostFont(key)),
+        (Some(key), ..) => Some(match key.strip_prefix(USUAL) {
+            Some(family) => Pick::Family(family.to_owned(), None),
+            None => Pick::HostFont(key),
+        }),
         (None, Some(family), _) => Some(Pick::Family(family, out.picked_style)),
         (None, None, Preview::Shows(family)) => Some(Pick::Preview(Some(family))),
         (None, None, Preview::Ended) => Some(Pick::Preview(None)),
