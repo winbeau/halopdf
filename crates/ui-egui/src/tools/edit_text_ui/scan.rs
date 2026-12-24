@@ -88,6 +88,11 @@ pub(super) struct Placed {
 }
 
 impl Placed {
+    /// Whether the draft puts a part of the text past the edge of the page.
+    pub(super) fn leaves_page(&self) -> bool {
+        matches!(&self.picture, Picture::Letters(preview) if preview.layout.leaves_page())
+    }
+
     /// `draft` set in the scan's letters, or `None` when it can't be.
     pub(super) fn of(reading: &ScanText, draft: &str) -> Option<Arc<Placed>> {
         let set = reading.compose(draft)?;

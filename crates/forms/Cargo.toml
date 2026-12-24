@@ -14,7 +14,7 @@ halopdf-fonts = { workspace = true }
 halopdf-content = { workspace = true }
 halopdf-model = { workspace = true }
 # Reads the XML of a form's XFA, to take it out of the form without losing anything unsaid.
-craft-xml = { workspace = true }
+halopdf-xml = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]

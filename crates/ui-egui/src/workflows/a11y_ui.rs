@@ -27,9 +27,8 @@ use craft::ui::primitives::{IconSpec, has_icon};
 use craft::ui::sections::Section;
 use craft::ui::text::TextField;
 use egui::Ui;
-use halopdf_cos::ObjRef;
-use halopdf_engine::DocId;
 use halopdf_engine::a11y::{Category, Figure, Options, Report, Rule, Status};
+use halopdf_engine::{DocId, ObjRef};
 
 use crate::dialogs::cards::{card, cards};
 use crate::{HaloPdfApp, PropsTab, RightPanel};

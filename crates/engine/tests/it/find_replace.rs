@@ -36,3 +36,36 @@ fn replace_all_reports_a_page_whose_text_cannot_be_read() {
     assert_eq!((none.replaced, none.edit.is_some(), none.skipped.get(&Skip::Refused).copied()), (0, false, Some(1)), "{none:?}");
     assert!(none.refusals[0].starts_with("page 2:"), "{none:?}");
 }
+
+/// A replacement is written as the word it takes the place of, as in Word: in capitals, with a capital first, or as typed.
+/// Where the case is to match, always as typed.
+#[test]
+fn a_replacement_has_the_case_of_the_word_it_replaces() {
+    let replaced = |line: &str, query: Replace| {
+        let content = format!("BT /F1 12 Tf 40 700 Td ({line}) Tj ET");
+        let bytes = halopdf_testkit::Pdf::new()
+            .obj("<< /Type /Catalog /Pages 2 0 R >>")
+            .obj("<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 595 842] >>")
+            .obj("<< /Type /Page /Parent 2 0 R /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>")
+            .stream("", content.as_bytes())
+            .obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+            .build();
+        let mut s = Session::new();
+        let id = s.open("case.pdf", None, Arc::new(bytes), None).unwrap();
+        let plan = s.get(id).unwrap().plan_replace(&[0], &query, Which::All, None).unwrap();
+        s.apply(id, plan.edit.expect("something to replace")).unwrap();
+        s.get(id).unwrap().text_blocks(0)[0].editor_text.clone()
+    };
+    let query = |find: &str, with: &str| Replace { find: find.into(), with: with.into(), ..Default::default() };
+    assert_eq!(replaced("Format the FORMAT of a format, Formats", query("format", "layout")), "Layout the LAYOUT of a layout, Layouts");
+    // What was typed with capitals of its own keeps them.
+    assert_eq!(replaced("Phone and phone and PHONE", query("phone", "iPhone")), "IPhone and iPhone and IPHONE");
+    assert_eq!(replaced("Paris, paris", query("paris", "New York")), "New York, New York");
+    // One capital alone begins a word, and words of several letters are taken together.
+    assert_eq!(replaced("A cat, a cat", query("a", "the")), "The cthet, the cthet");
+    assert_eq!(replaced("The Old Way", query("the old way", "our new one")), "Our new one");
+    let exact = Replace { case_sensitive: true, ..query("Format", "layout") };
+    assert_eq!(replaced("Format and format", exact), "layout and format");
+    // Nothing to tell by.
+    assert_eq!(replaced("Room 12", query("12", "twelve")), "Room twelve");
+}

@@ -42,8 +42,21 @@ pub const TABLE: &[(&str, Class)] = &[
     ("cmap", Class::Standalone(0)),
     ("jbig2", Class::Standalone(0)),
     ("syntax", Class::Standalone(0)),
+    // What the office formats are made of (from craft-libs), used by PDF features that read XML or write packages too.
+    ("zip", Class::Standalone(0)),
+    ("xml", Class::Standalone(0)),
+    ("codepage", Class::Standalone(0)),
     // L1 object layer
     ("cos", Class::Standalone(1)),
+    // Office documents (from craft-libs), below the exports: each at the lowest layer its dependencies allow
+    ("opc", Class::Layer(1)),
+    ("math", Class::Layer(1)),
+    ("drawingml", Class::Layer(1)),
+    ("wordmodel", Class::Layer(2)),
+    ("pptx", Class::Layer(2)),
+    ("flow", Class::Layer(3)),
+    ("docx", Class::Layer(3)),
+    ("rtf", Class::Layer(3)),
     // L2 core model
     ("content", Class::Layer(2)),
     ("model", Class::Layer(2)),
@@ -109,6 +122,8 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("cmap", "postscript"),
     ("syntax", "jbig2"),
     ("render", "raster"),
+    // RTF is read into and written from the flow model, and `export` (L4) needs it a layer below itself.
+    ("rtf", "flow"),
     ("redact", "edit"),
     ("audit", "edit"),
     ("a11y", "preflight"),
@@ -118,6 +133,10 @@ pub const SIDEWAYS: &[(&str, &str)] = &[
     ("ui-egui", "ui-common"),
     ("ui-egui", "platform"),
 ];
+
+/// The workspace crates the interface may use outside its tests: all that reads or changes a document goes through `engine`.
+/// `render` is here for what a page is drawn with, `ocr` for its models.
+pub const UI_DEPS: &[&str] = &["engine", "fonts", "ocr", "platform", "render"];
 
 /// External crates that constitute a UI toolkit / windowing dependency (prefix match with `*`).
 pub const UI_CRATES: &[&str] = &["egui", "eframe", "winit", "egui_kittest", "craft-ui", "egui_extras", "egui_dock", "egui_tiles", "rfd", "wgpu*"];
@@ -174,6 +193,7 @@ pub enum Violation {
     StandaloneHasWorkspaceDep { krate: String, dep: String },
     TestkitAsNormalDep { krate: String, dep: String },
     UiBelowL7 { krate: String, dep: String, layer: u8 },
+    PastEngine { krate: String, dep: String },
 }
 
 impl std::fmt::Display for Violation {
@@ -189,6 +209,9 @@ impl std::fmt::Display for Violation {
             Violation::TestkitAsNormalDep { krate, dep } => write!(f, "{krate}: {dep} may only be a dev-dependency"),
             Violation::UiBelowL7 { krate, dep, layer } => {
                 write!(f, "{krate} (L{layer}) depends on UI crate `{dep}`; UI toolkits are only allowed in L7+")
+            }
+            Violation::PastEngine { krate, dep } => {
+                write!(f, "{krate}: {dep} is reached through halopdf-engine; only the tests may depend on it")
             }
         }
     }
@@ -208,6 +231,11 @@ fn check_workspace_dep(c: &Crate, class: Class, layer: u8, d: &Dep, out: &mut Ve
     }
     match dep_class {
         None => {}
+        Some(Class::Layer(_) | Class::Standalone(_))
+            if short_name(&c.name) == "ui-egui" && d.kind != DepKind::Dev && !UI_DEPS.contains(&short_name(&d.name)) =>
+        {
+            out.push(Violation::PastEngine { krate: c.name.clone(), dep: d.name.clone() });
+        }
         Some(Class::Testkit) if d.kind != DepKind::Dev && class != Class::Testkit => {
             out.push(Violation::TestkitAsNormalDep { krate: c.name.clone(), dep: d.name.clone() });
         }
@@ -335,6 +363,18 @@ mod tests {
         }
         assert!(check(&[c("halopdf-platform", &[("winit", Normal, false)])]).is_empty());
         assert!(check(&[c("halopdf-ui-egui", &[("craft-ui", Normal, false)])]).is_empty());
+    }
+
+    #[test]
+    fn the_interface_goes_through_the_engine() {
+        for (dep, kind, allowed) in
+            [("halopdf-cos", Normal, false), ("halopdf-edit", Normal, false), ("halopdf-cos", Dev, true), ("halopdf-render", Normal, true)]
+        {
+            let found = check(&[c("halopdf-ui-egui", &[(dep, kind, true)])]);
+            let expected = if allowed { vec![] } else { vec![Violation::PastEngine { krate: "halopdf-ui-egui".into(), dep: dep.into() }] };
+            assert_eq!(found, expected, "{dep}");
+        }
+        assert!(check(&[c("halopdf-engine", &[("halopdf-cos", Normal, true)])]).is_empty());
     }
 
     #[test]

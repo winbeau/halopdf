@@ -63,7 +63,7 @@ pub use blocks::{
 use blocks::{kept_words, paragraph_separator, row_break};
 pub use decor::Decor;
 pub use draft::{DraftRow, TextDraft, text_draft};
-pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
+pub use editor::{TextEditLayout, TextEditorFont, changed_layout, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{
     Beside, MAX_TYPE3_GLYPHS, Type3Glyph, Typeface, fallback_face, needs_type3, no_fallback_font, no_glyph_for, same_base_font, same_font,
@@ -96,7 +96,7 @@ use rewrite::{coincident_ops, rewrite_block_from};
 #[cfg(test)]
 pub(crate) use rewrite::{laid_out, replace_line_with_limit, rewrite_block_with_limit};
 pub(crate) use rewrite::{paragraph_marks, paragraph_ops, reveal_ops, selectable_blocks, show_starts, translate_blocks};
-use room::make_room;
+pub use room::{make_room, move_down, space_below};
 pub(crate) use scanned::PATCH_TAG;
 pub use scanned::{OcrWord, lay_scan_patch, ocr_words, replace_ocr_block, scanned_anchor};
 

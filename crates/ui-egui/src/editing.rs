@@ -1240,6 +1240,7 @@ fn content_page(edit: &Edit) -> Option<usize> {
         | Edit::EditTextBlock { page, .. }
         | Edit::PaintText { place: halopdf_engine::TextPlace { page, .. }, .. }
         | Edit::ClearTextFormat { place: halopdf_engine::TextPlace { page, .. } }
+        | Edit::MakeRoom { page, .. }
         | Edit::RedrawScannedText { page, .. }
         | Edit::EditPageImage { page, .. }
         | Edit::AddText { page, .. }

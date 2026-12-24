@@ -115,7 +115,7 @@ const CHINESE_FONTS: &[(&str, &[&str])] = &[
 /// nothing about the system's own there, so that it has only the few it brings along and leaves
 /// Chinese text blank. `home` is the user's folder; what is read is kept in `cache`.
 fn mac_fonts(home: &Path, cache: &Path) -> String {
-    let folder = |name: &str, path: &Path| format!("<{name}>{}</{name}>\n", craft_xml::esc(&path.to_string_lossy()));
+    let folder = |name: &str, path: &Path| format!("<{name}>{}</{name}>\n", halopdf_xml::esc(&path.to_string_lossy()));
     let mut conf = String::from("<?xml version=\"1.0\"?>\n<!DOCTYPE fontconfig SYSTEM \"fonts.dtd\">\n<fontconfig>\n");
     for fonts in [Path::new("/System/Library/Fonts"), Path::new("/Library/Fonts"), &home.join("Library/Fonts")] {
         conf.push_str(&folder("dir", fonts));
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn the_font_settings_are_xml_whatever_the_users_folder_is_called() {
         let conf = mac_fonts(Path::new("/Users/Jo & <Ann>"), Path::new("/tmp/cache"));
-        let root = craft_xml::parse(conf.as_bytes()).unwrap();
+        let root = halopdf_xml::parse(conf.as_bytes()).unwrap();
         let folders: Vec<_> = root.children("dir").map(|d| d.text().into_owned()).collect();
         assert_eq!(folders, ["/System/Library/Fonts", "/Library/Fonts", "/Users/Jo & <Ann>/Library/Fonts"]);
         assert!(root.children("match").count() > 30);

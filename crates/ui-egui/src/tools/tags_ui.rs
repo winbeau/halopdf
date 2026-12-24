@@ -13,9 +13,8 @@ use craft::ui::list::{List, ListRow};
 use craft::ui::notices::Notice;
 use craft::ui::text::TextField;
 use egui::Ui;
-use halopdf_cos::ObjRef;
 use halopdf_engine::a11y::{TagContentItem, TagInfo, TagPlacement, TagProperty};
-use halopdf_engine::{DocId, Edit};
+use halopdf_engine::{DocId, Edit, ObjRef};
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct State {

@@ -49,7 +49,7 @@ fn written_streams(doc: &Document) -> String {
     let mut out = String::new();
     for num in saved.object_numbers() {
         if let Object::Stream(s) = &*saved.get(ObjRef::new(num, 0)) {
-            out.push_str(&String::from_utf8_lossy(&craft_xml::to_utf8(&s.decoded().unwrap())));
+            out.push_str(&String::from_utf8_lossy(&halopdf_xml::to_utf8(&s.decoded().unwrap())));
         }
     }
     out

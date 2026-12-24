@@ -18,11 +18,12 @@ use craft::ui::runtime::requests::ColorRequest;
 use craft::ui::style::DataColor;
 use egui::Ui;
 
+use super::chosen::Chosen;
 pub(crate) use super::keys::FormatKey;
 use super::{
-    BaselinePosition, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, FormatControl, FormatTextChange, HaloPdfApp, LINE_SPACINGS,
-    LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, chosen, current, font_rows, next_size,
-    painter, preview, recolour, unsupported, values,
+    BaselinePosition, CHAR_SPACINGS, CharacterChange, Current, EditEvent, FontPick, Format, FormatControl, FormatTextChange, HaloPdfApp,
+    LINE_SPACINGS, LineSpacing, PARAGRAPH_SPACINGS, PanelAlign, ParagraphChange, SIZE_RANGE, SIZES, Target, Values, apply, chosen, current,
+    font_rows, next_size, painter, preview, recolour, unsupported, values,
 };
 
 /// The alignments of a paragraph.
@@ -162,6 +163,8 @@ pub(crate) fn run(app: &mut HaloPdfApp, ctx: &egui::Context, pick: Pick) {
             }
             return;
         }
+        // The size box says its value again when it is left.
+        (Pick::Size(picked), Some(size)) if (picked - size).abs() < 0.01 => return,
         (pick, _) => pick,
     };
     if pick == Pick::Color {
@@ -371,6 +374,19 @@ impl Shown {
         }
     }
 
+    /// What the bar beside the text selected on the page shows of it, `chosen`: whether it is bold, and its colour.
+    pub(crate) fn of_selection(ctx: &egui::Context, chosen: Option<&Chosen>) -> Self {
+        let keys = FormatKey::ALL.into_iter().filter_map(|key| Some((key, key.chord(ctx)?))).collect();
+        let target = match chosen {
+            Some(Chosen::Text(all)) if !all.is_empty() => super::selected_target(all),
+            Some(Chosen::Not(why)) => return Shown { keys, ..Self::off_for(Some(why)) },
+            _ => return Shown { keys, ..Self::off() },
+        };
+        let format = Format::of(&target, &[]);
+        let character = values(&target, &format, &[]).character;
+        Shown { keys, bold: character.faux_bold, color: character.color.map(Srgba::from), off: reasons(&target), ..Self::off() }
+    }
+
     /// Nothing to format: every control is off and says how to choose some text.
     pub(crate) fn off() -> Self {
         Self::off_for(None)
@@ -566,6 +582,12 @@ fn font_box(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
     let select = craft::ui::pickers::Select::new(name, Bind::given(family), &entries);
     let picked = gated(select, name, shown.reason(FormatControl::Font)).show(ui).events.committed().cloned();
     picked.map(|family| Pick::Family(family, None))
+}
+
+/// Bold and the text's colour, as the bar beside the text selected on the page begins with them.
+pub(crate) fn bar_buttons(ui: &mut Ui, shown: &Shown) -> Option<Pick> {
+    let bold = toggle(ui, shown, FormatControl::Bold, shown.bold, (tl!("Bold"), "fluent-text-bold", Some(FormatKey::Bold))).map(Pick::Bold);
+    bold.or(color_button(ui, shown))
 }
 
 /// Bold, italic, underline, strikethrough, subscript and superscript.

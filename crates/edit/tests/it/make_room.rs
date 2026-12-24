@@ -170,3 +170,12 @@ fn text_over_a_drawing_is_told() {
     assert!(!layout(head, "is over.").over_drawing, "it has room");
     assert!(!layout("0.9 g 20 200 360 170 re f 0 g\n", MORE).over_drawing, "a panel it stands on");
 }
+
+/// With nothing between it and the footer, a paragraph doesn't grow over that either.
+#[test]
+fn a_paragraph_does_not_grow_over_the_footer() {
+    let long = "and on, row after row of it, ".repeat(52);
+    let why = longer(&page(""), &long, true).map(|_| ()).unwrap_err();
+    assert!(why.contains("enough room"), "{why}");
+    assert!(longer(&page(""), MORE, true).is_ok());
+}

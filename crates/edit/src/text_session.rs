@@ -70,10 +70,10 @@ impl TextSession {
         // A change that turns out to have no room is refused after its fonts were added.
         let mut trial = doc.clone();
         if style.room {
-            let style = BlockStyle { room: false, ..style.clone() };
-            let [left, bottom, right, _] = self.source.rect;
-            let grown = self.layout(text.unwrap_or(&self.source.editor_text), &style)?.draft_rect.map_or(0.0, |r| bottom - r[1]);
-            make_room(&mut trial, self.page, bottom, grown, [left, right])?;
+            let owed = style.owed;
+            let style = BlockStyle { room: false, owed: 0.0, ..style.clone() };
+            let grown = self.layout(text.unwrap_or(&self.source.editor_text), &style)?.lower();
+            make_room(&mut trial, self.page, self.block, grown + owed, owed)?;
             let moved = TextSession::open(&trial, self.page, self.block)?;
             if moved.source.editor_text != self.source.editor_text {
                 return Err(EditError::Invalid("what is below the paragraph can't be moved by itself".into()));

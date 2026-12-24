@@ -599,7 +599,7 @@ pub(crate) fn refusal(text: &str) -> Option<String> {
 
 /// The engine's errors with a value in them, as catalog keys; the first that fits is taken, so one that says more stands
 /// before a shorter one it would fit. A test checks that the engine still words them so.
-const ENGINE_TEMPLATES: [&str; 110] = [
+const ENGINE_TEMPLATES: [&str; 111] = [
     "the full path would be over this system's limit of {a} characters: use a shorter name",
     "a file name can be at most {a} bytes",
     "{a} is a name Windows reserves for a device",
@@ -710,6 +710,7 @@ const ENGINE_TEMPLATES: [&str; 110] = [
     "page {a} has more content than can be printed",
     "text recognition failed: {a}",
     "invalid or too complex regex: {a}",
+    "the Mac could not read this HEIC picture ({a})",
 ];
 
 /// What the engine says went wrong, in the current language: looked up whole, or as one of [`ENGINE_TEMPLATES`] with what
@@ -738,7 +739,13 @@ pub(crate) fn engine_text(text: &str) -> String {
         let args: Vec<(&str, &str)> = ["a", "b", "c"].into_iter().zip(values.iter().map(String::as_str)).collect();
         Some(fmt(t(template), &args))
     });
-    filled.unwrap_or_else(|| text.to_owned())
+    // The name of a file, and what is wrong with it.
+    let named = || {
+        let (name, why) = text.split_once(": ")?;
+        let told = engine_text(why);
+        (told != why).then(|| fmt(t("{a}: {b}"), &[("a", name), ("b", &told)]))
+    };
+    filled.or_else(named).unwrap_or_else(|| text.to_owned())
 }
 
 /// A warning of the renderer's about a document as a whole, in the current language: a sentence looked up whole, or one of

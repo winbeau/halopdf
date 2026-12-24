@@ -10,9 +10,9 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::blocks::{BlockStyle, RangeStyle, TextBlock, text_blocks};
-use super::fallback::{same_base_font, strip_subset_tag, unique_font_name};
+use super::fallback::{MAX_TYPE3_GLYPHS, same_base_font, strip_subset_tag, unique_font_name};
 use super::regions::{Layout, existing_gap, group_blocks, is_centred, source_row_step};
-use super::rewrite::{LineEdit, rewrite_block};
+use super::rewrite::{LineEdit, rewrite_block, rewrite_block_from};
 use super::row_style::family_key;
 use super::{Dict, Document, EditError, Metrics, Object, TextLine, page_dict, text_lines};
 use crate::added::{AddedText, Align, Family};
@@ -616,12 +616,49 @@ pub fn paints(doc: &Document, place: Place<'_>, paint: &TextPaint) -> Result<(bo
     if place.draft != block.editor_text || !painted_style(&paragraph, block, place, &paint, &BlockStyle::default()).is_default() {
         return Ok((true, notes));
     }
+    if aligned_alone(place, &paint).is_some() && !block.invisible {
+        return Ok((true, notes));
+    }
     let own = paint.paragraph.filter(|_| place.is_whole() && !block.invisible).zip(set_out(doc, place.page, &paragraph));
     Ok((own.is_some_and(|(wanted, own)| !arrangement((wanted, paint.picked), own).is_default()), notes))
 }
 
+/// The alignment that was picked for the paragraphs that `place`, a part of those edited together, is in.
+fn aligned_alone(place: Place<'_>, paint: &TextPaint) -> Option<Align> {
+    paint.paragraph.filter(|_| paint.picked && !place.is_whole() && !place.range.is_empty())?.align
+}
+
+/// Aligns the paragraphs of `page` that letter `ahead` of it and the `count - 1` after that are in, between the sides of the box
+/// they are edited in. The others in it stay as they are. `None` when these can't be told apart from them.
+fn align_some(doc: &mut Document, page: usize, (ahead, count): (usize, usize), align: Align) -> Option<()> {
+    let lines = text_lines(doc, page).ok()?;
+    let blocks = group_blocks(&lines);
+    let mut before = 0;
+    let (block, skipped) = blocks.iter().find_map(|block| {
+        let (first, own) = (ahead.checked_sub(before), letters(&block.editor_text));
+        before += own;
+        first.filter(|first| *first < own).map(|first| (block, first))
+    })?;
+    let text = &block.editor_text;
+    let inked: Vec<usize> = text.char_indices().filter(|(_, c)| !c.is_whitespace()).map(|(at, _)| at).collect();
+    let (first, last) = (*inked.get(skipped)?, *inked.get((skipped + count).min(inked.len()).checked_sub(1)?)?);
+    let row = |at: usize| text.get(..at).map_or(0, |text| text.matches('\n').count());
+    let rows = row(block.paragraph_in(text, first).start)..=row(block.paragraph_in(text, last).end);
+    // Read alone, the rows are a paragraph of their own.
+    let own: Vec<TextLine> = block.rows.get(rows)?.iter().flatten().filter_map(|i| lines.get(*i)).cloned().collect();
+    let alone = group_blocks(&own);
+    let [one] = alone.as_slice() else { return None };
+    let [left, _, right, _] = block.rect;
+    let style = BlockStyle { align: Some(align), width: Some(right - left), offset: Some([left - one.rect[0], 0.0]), ..BlockStyle::default() };
+    let text = one.editor_text.clone();
+    let mut trial = doc.clone();
+    rewrite_block_from(&mut trial, page, own, 0, Some(&text), &style, MAX_TYPE3_GLYPHS).ok()?;
+    *doc = trial;
+    Some(())
+}
+
 /// Gives the letters at `place` the format `paint`, and their paragraph how it is set when all of it is painted and `paint`
-/// says so. `base` is what else the paragraph is written with ([`BlockStyle::cover`]).
+/// says so; an alignment that was picked for a part is for the paragraphs that part is in. `base` is what else the paragraph is written with ([`BlockStyle::cover`]).
 pub fn paint_text(doc: &mut Document, place: Place<'_>, paint: &TextPaint, base: &BlockStyle) -> Result<Reformatted, EditError> {
     let Place { page, block: at, draft, .. } = place;
     let paragraph = Paragraph::read(doc, page, at)?;
@@ -638,6 +675,15 @@ pub fn paint_text(doc: &mut Document, place: Place<'_>, paint: &TextPaint, base:
         take(&mut out, edit);
     } else if block.invisible {
         // Its letters would come out over the scan.
+        return Ok(out);
+    }
+    if let Some(align) = aligned_alone(place, &paint) {
+        let before = |at: usize| letters(draft.get(..at).unwrap_or_default());
+        let (from, to) = (before(place.range.start), before(place.range.end));
+        match align_some(doc, page, (ahead + from, to - from), align) {
+            Some(()) => out.changed = true,
+            None => note(&mut out.notes, FormatNote::ParagraphKept),
+        }
         return Ok(out);
     }
     match paint.paragraph.filter(|_| place.is_whole()).map(|wanted| arrange(doc, page, (ahead, count), (wanted, paint.picked))) {
