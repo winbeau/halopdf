@@ -47,6 +47,8 @@ fn the_bar_stands_over_the_selection_and_covers_none_of_it() {
     // Scrolled up under the top of the pages, the row has no room over it at last.
     h.set_option("zoom", "300").unwrap();
     h.run_steps(6);
+    let middle = h.state().views[0].viewport_rect().center();
+    h.hover_at(middle);
     let mut under = false;
     for _ in 0..200 {
         h.event(egui::Event::MouseWheel {
@@ -64,7 +66,7 @@ fn the_bar_stands_over_the_selection_and_covers_none_of_it() {
             break;
         }
     }
-    assert!(under, "it goes below in the end");
+    assert!(under, "it goes below in the end: {:?} {:?}", bar(&h), letters(&h, 6..=10));
 }
 
 /// Bold and the text's colour come first, as they are for the selected letters, and a press formats them.
