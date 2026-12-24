@@ -1233,11 +1233,6 @@ pub fn from_doc_with(doc: &Document, opts: FlowOpts) -> Flow {
     craft_wordmodel::kept::while_writing(doc, || flow_of(doc, opts))
 }
 
-/// `blocks` of `doc` (a header, footer or note) as flow blocks, keeping what `opts` asks for.
-pub fn part_flow(doc: &Document, blocks: &Blocks, opts: FlowOpts) -> Vec<FBlock> {
-    flow_blocks(doc, blocks, 0, opts)
-}
-
 fn flow_of(doc: &Document, tracked: FlowOpts) -> Flow {
     let c = &doc.core;
     Flow {

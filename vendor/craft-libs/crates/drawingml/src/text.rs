@@ -166,36 +166,6 @@ impl TextOverflow {
     }
 }
 
-impl BodyProps {
-    pub fn inherit(&mut self, p: &BodyProps) {
-        self.inset_l = self.inset_l.or(p.inset_l);
-        self.inset_t = self.inset_t.or(p.inset_t);
-        self.inset_r = self.inset_r.or(p.inset_r);
-        self.inset_b = self.inset_b.or(p.inset_b);
-        self.anchor = self.anchor.or(p.anchor);
-        self.anchor_ctr = self.anchor_ctr.or(p.anchor_ctr);
-        self.wrap = self.wrap.or(p.wrap);
-        self.autofit = self.autofit.or(p.autofit);
-        self.vert = self.vert.or(p.vert);
-        self.rot = self.rot.or(p.rot);
-        self.columns = self.columns.or(p.columns);
-        self.col_spacing = self.col_spacing.or(p.col_spacing);
-        if self.warp.is_none() {
-            self.warp.clone_from(&p.warp);
-            self.warp_adj.clone_from(&p.warp_adj);
-        }
-        self.rtl_col = self.rtl_col.or(p.rtl_col);
-        self.upright = self.upright.or(p.upright);
-        self.space_first_last = self.space_first_last.or(p.space_first_last);
-        self.compat_ln_spc = self.compat_ln_spc.or(p.compat_ln_spc);
-        self.vert_overflow = self.vert_overflow.or(p.vert_overflow);
-        self.horz_overflow = self.horz_overflow.or(p.horz_overflow);
-        if self.raw3d.is_none() {
-            self.raw3d.clone_from(&p.raw3d);
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Align {
@@ -308,91 +278,6 @@ pub struct ParaProps {
     pub hanging_punct: Option<bool>,
 }
 
-impl ParaProps {
-    pub fn inherit(&mut self, p: &ParaProps) {
-        self.align = self.align.or(p.align);
-        self.margin_left = self.margin_left.or(p.margin_left);
-        self.margin_right = self.margin_right.or(p.margin_right);
-        self.indent = self.indent.or(p.indent);
-        self.line_spacing = self.line_spacing.or(p.line_spacing);
-        self.space_before = self.space_before.or(p.space_before);
-        self.space_after = self.space_after.or(p.space_after);
-        if self.bullet.is_none() {
-            self.bullet.clone_from(&p.bullet);
-        }
-        if self.bullet_font_follow_text == Some(false) || self.bullet_font.is_some() {
-            self.bullet_font_follow_text = None;
-        }
-        if self.bullet_font.is_none() && self.bullet_font_follow_text.is_none() {
-            if p.bullet_font_follow_text == Some(true) {
-                self.bullet_font_follow_text = Some(true);
-            } else {
-                self.bullet_font.clone_from(&p.bullet_font);
-            }
-        }
-        if self.bullet_color_follow_text == Some(false) || self.bullet_color.is_some() {
-            self.bullet_color_follow_text = None;
-        }
-        if self.bullet_color.is_none() && self.bullet_color_follow_text.is_none() {
-            if p.bullet_color_follow_text == Some(true) {
-                self.bullet_color_follow_text = Some(true);
-            } else {
-                self.bullet_color.clone_from(&p.bullet_color);
-            }
-        }
-        if self.bullet_size_follow_text == Some(false) || self.bullet_size.is_some() || self.bullet_size_points.is_some() {
-            self.bullet_size_follow_text = None;
-        }
-        if self.bullet_size.is_none() && self.bullet_size_points.is_none() && self.bullet_size_follow_text.is_none() {
-            if p.bullet_size_points.is_some() {
-                self.bullet_size_points = p.bullet_size_points;
-            } else if p.bullet_size_follow_text == Some(true) {
-                self.bullet_size_follow_text = Some(true);
-            } else {
-                self.bullet_size = p.bullet_size;
-            }
-        }
-        if self.tabs.is_none() {
-            self.tabs.clone_from(&p.tabs);
-        }
-        self.default_tab = self.default_tab.or(p.default_tab);
-        self.rtl = self.rtl.or(p.rtl);
-        if self.font_align.is_none() {
-            self.font_align.clone_from(&p.font_align);
-        }
-        self.east_asian_line_break = self.east_asian_line_break.or(p.east_asian_line_break);
-        self.latin_line_break = self.latin_line_break.or(p.latin_line_break);
-        self.hanging_punct = self.hanging_punct.or(p.hanging_punct);
-    }
-}
-
-#[cfg(test)]
-mod bullet_size_tests {
-    use super::ParaProps;
-
-    #[test]
-    fn bullet_size_inheritance_keeps_percentage_and_points_as_one_mode() {
-        let parent = ParaProps { bullet_size_points: Some(12.0), ..Default::default() };
-        let mut child = ParaProps { bullet_size: Some(2.0), ..Default::default() };
-        child.inherit(&parent);
-        assert_eq!(child.bullet_size, Some(2.0));
-        assert_eq!(child.bullet_size_points, None);
-
-        let parent = ParaProps { bullet_size: Some(1.5), ..Default::default() };
-        let mut child = ParaProps { bullet_size_points: Some(14.0), ..Default::default() };
-        child.inherit(&parent);
-        assert_eq!(child.bullet_size, None);
-        assert_eq!(child.bullet_size_points, Some(14.0));
-
-        let parent = ParaProps { bullet_size_points: Some(12.0), ..Default::default() };
-        let mut child = ParaProps { bullet_size_follow_text: Some(true), ..Default::default() };
-        child.inherit(&parent);
-        assert_eq!(child.bullet_size, None);
-        assert_eq!(child.bullet_size_points, None);
-        assert_eq!(child.bullet_size_follow_text, Some(true));
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Caps {
@@ -435,19 +320,6 @@ pub enum Action {
         path: String,
     },
     PlayMedia,
-}
-
-/// Can a link from a (possibly untrusted) deck be opened outside it, by the slide show or by
-/// whoever opens an exported file? Only web pages and mail: `file:`, `javascript:`, relative paths
-/// and other schemes (OS protocol handlers, network shares) are not.
-pub fn safe_url(url: &str) -> bool {
-    let u = url.trim();
-    let Some((scheme, rest)) = u.split_once(':') else { return false };
-    match scheme.to_ascii_lowercase().as_str() {
-        "http" | "https" => rest.starts_with("//") && rest.len() > 2,
-        "mailto" => !rest.is_empty(),
-        _ => false,
-    }
 }
 
 fn custom_show_returns() -> bool {
@@ -529,44 +401,6 @@ where
     Option::<String>::deserialize(deserializer).map(|lang| lang.map(|value| value.chars().take(256).collect()))
 }
 
-impl RunProps {
-    pub fn inherit(&mut self, p: &RunProps) {
-        macro_rules! take {
-            ($($f:ident),*) => { $( if self.$f.is_none() { self.$f.clone_from(&p.$f); } )* };
-        }
-        take!(
-            font,
-            font_ea,
-            font_cs,
-            font_sym,
-            size,
-            bold,
-            italic,
-            underline,
-            underline_color,
-            strike,
-            baseline,
-            caps,
-            spacing,
-            kern,
-            fill,
-            outline,
-            highlight,
-            link,
-            hover,
-            lang,
-            alt_lang,
-            shadow,
-            inner_shadow,
-            glow,
-            reflection,
-            soft_edge,
-            no_proof,
-            normalize_height
-        );
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum RunKind {
@@ -608,9 +442,6 @@ impl Run {
     pub fn new(text: impl Into<String>) -> Self {
         Run { text: text.into(), props: RunProps::default(), kind: RunKind::Text }
     }
-    pub fn with(text: impl Into<String>, props: RunProps) -> Self {
-        Run { text: text.into(), props, kind: RunKind::Text }
-    }
     /// The characters this run contributes to the paragraph (a break is one `\u{b}`).
     pub fn content(&self) -> &str {
         match self.kind {
@@ -648,21 +479,6 @@ impl Paragraph {
     pub fn new(text: &str) -> Self {
         Paragraph { runs: if text.is_empty() { vec![] } else { vec![Run::new(text)] }, ..Default::default() }
     }
-    /// Leading tabs are the outline level (at most 8), the same rule as a typed indent.
-    /// Returns whether any tab was consumed.
-    pub fn promote_leading_tabs(&mut self) -> bool {
-        let Some(r) = self.runs.first_mut() else { return false };
-        if r.kind != RunKind::Text {
-            return false;
-        }
-        let tabs = r.text.chars().take_while(|c| *c == '\t').count();
-        if tabs == 0 {
-            return false;
-        }
-        r.text = r.text.trim_start_matches('\t').to_string();
-        self.level = tabs.min(8) as u8;
-        true
-    }
     pub fn text(&self) -> String {
         self.runs.iter().map(Run::content).collect()
     }
@@ -671,25 +487,6 @@ impl Paragraph {
     }
     pub fn is_empty(&self) -> bool {
         self.char_len() == 0
-    }
-    /// Merge adjacent text runs with identical properties.
-    pub fn normalize(&mut self) {
-        let mut out: Vec<Run> = Vec::with_capacity(self.runs.len());
-        for r in self.runs.drain(..) {
-            if r.kind == RunKind::Text && r.text.is_empty() {
-                continue;
-            }
-            if let Some(last) = out.last_mut()
-                && last.kind == RunKind::Text
-                && r.kind == RunKind::Text
-                && last.props == r.props
-            {
-                last.text.push_str(&r.text);
-                continue;
-            }
-            out.push(r);
-        }
-        self.runs = out;
     }
 }
 
@@ -753,17 +550,11 @@ impl TextBody {
     pub fn is_empty(&self) -> bool {
         self.paragraphs.iter().all(Paragraph::is_empty)
     }
-    /// Total characters, counting one separator between paragraphs.
-    pub fn char_len(&self) -> usize {
-        let n: usize = self.paragraphs.iter().map(Paragraph::char_len).sum();
-        n + self.paragraphs.len().saturating_sub(1)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::color::Rgba;
 
     /// `ListStyle` sits inline in every `TextBody`/`Shape`, which the pptx group reader holds on the
     /// stack once per nesting level. Keep it at `Vec` (24) + `Option<Box>` (8) bytes (the `defPPr`
@@ -774,60 +565,11 @@ mod tests {
     }
 
     #[test]
-    fn alternate_language_inherits_and_native_input_is_bounded() {
-        let mut child = RunProps::default();
-        child.inherit(&RunProps { lang: Some("en-US".into()), alt_lang: Some("fr-FR".into()), ..Default::default() });
-        assert_eq!(child.lang.as_deref(), Some("en-US"));
-        assert_eq!(child.alt_lang.as_deref(), Some("fr-FR"));
-
+    fn alternate_language_native_input_is_bounded() {
         let oversized = "x".repeat(300);
         let json = serde_json::json!({"altLang": oversized});
         let props: RunProps = serde_json::from_value(json).expect("run props");
         assert_eq!(props.alt_lang.as_deref().map(str::len), Some(256));
         assert_eq!(serde_json::from_value::<RunProps>(serde_json::json!({})).expect("old run props"), RunProps::default());
-    }
-
-    #[test]
-    fn explicit_bullet_follow_text_resets_block_inheritance() {
-        let parent = ParaProps {
-            bullet_font: Some("Inter".into()),
-            bullet_color: Some(ColorRef::rgb(Rgba::rgb(0, 0, 0))),
-            bullet_size: Some(2.0),
-            ..Default::default()
-        };
-        let mut child = ParaProps {
-            bullet_font_follow_text: Some(true),
-            bullet_color_follow_text: Some(true),
-            bullet_size_follow_text: Some(true),
-            ..Default::default()
-        };
-
-        child.inherit(&parent);
-
-        assert_eq!(child.bullet_font, None);
-        assert_eq!(child.bullet_color, None);
-        assert_eq!(child.bullet_size, None);
-
-        let mut inherited_reset = ParaProps::default();
-        inherited_reset.inherit(&ParaProps {
-            bullet_font_follow_text: Some(true),
-            bullet_color_follow_text: Some(true),
-            bullet_size_follow_text: Some(true),
-            ..Default::default()
-        });
-        assert_eq!(inherited_reset.bullet_font_follow_text, Some(true));
-        assert_eq!(inherited_reset.bullet_color_follow_text, Some(true));
-        assert_eq!(inherited_reset.bullet_size_follow_text, Some(true));
-
-        let mut explicit_false = ParaProps {
-            bullet_font_follow_text: Some(false),
-            bullet_color_follow_text: Some(false),
-            bullet_size_follow_text: Some(false),
-            ..Default::default()
-        };
-        explicit_false.inherit(&parent);
-        assert_eq!(explicit_false.bullet_font, parent.bullet_font);
-        assert_eq!(explicit_false.bullet_color, parent.bullet_color);
-        assert_eq!(explicit_false.bullet_size, parent.bullet_size);
     }
 }

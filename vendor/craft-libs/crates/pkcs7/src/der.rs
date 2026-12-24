@@ -338,11 +338,6 @@ impl Time {
         Some(t)
     }
 
-    /// As a PDF date in UTC (`D:YYYYMMDDHHmmSSZ`).
-    pub fn to_pdf(&self) -> String {
-        format!("D:{:04}{:02}{:02}{:02}{:02}{:02}Z", self.year, self.month, self.day, self.hour, self.minute, self.second)
-    }
-
     /// Seconds since 1970-01-01 (proleptic Gregorian).
     pub fn unix(&self) -> i64 {
         use chrono::Datelike;

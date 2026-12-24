@@ -253,6 +253,12 @@ impl Document {
         guard(|| halopdf_edit::paragraph_form(&editor.cos, page, block).ok()).ok().flatten()
     }
 
+    /// How each of the paragraphs `which` of `page` is set.
+    pub fn paragraph_forms(&self, page: usize, which: &[usize]) -> Vec<ParagraphForm> {
+        let forms = self.editor.as_ref().map(|editor| guard(|| halopdf_edit::paragraph_forms(&editor.cos, page, which).ok()));
+        forms.and_then(|forms| forms.ok().flatten()).unwrap_or_default()
+    }
+
     /// The format of added text `text` of `page`, to give to others.
     pub fn added_paint(&self, page: usize, text: &AddedText) -> Option<TextPaint> {
         let editor = self.editor.as_ref()?;

@@ -260,6 +260,26 @@ fn starts_list_item(row: &[usize], lines: &[TextLine]) -> bool {
     row.iter().filter_map(|i| lines.get(*i)).map(|l| l.text.trim_start()).find(|t| !t.is_empty()).is_some_and(opens_with_marker)
 }
 
+/// Whether the row `above` is a title or a heading of `below`, which is `gap` further down: all of it is much larger than that,
+/// and there is more space between them than rows of one paragraph have.
+fn heads(above: &[usize], below: &[usize], lines: &[TextLine], gap: f64) -> bool {
+    let sizes = |row: &[usize]| {
+        let inked = row.iter().filter_map(|i| lines.get(*i)).filter(|line| !line.text.trim().is_empty());
+        inked.map(|line| line.size).fold((f64::MAX, 0.0), |(least, most), size| (size.min(least), size.max(most)))
+    };
+    let ((least, most), (_, body)) = (sizes(above), sizes(below));
+    body > 0.0 && least < f64::MAX && least > 1.3 * body && gap > 1.7 * most
+}
+
+/// Whether `line` goes on in the middle of a row of Chinese or Japanese that `prev` begins. macOS writes a justified row in many
+/// text objects, each where the one before it ends; that writing has no spaces to tell that the row goes on.
+pub(super) fn run_on(prev: &TextLine, line: &TextLine) -> bool {
+    let (Some(before), Some(after)) = (prev.text.chars().next_back(), line.text.chars().next()) else { return false };
+    let level = (prev.frame_origin().1 - line.frame_origin().1).abs() < line.size * 0.01;
+    let unspaced = crate::linebreak::ideographic(before) || crate::linebreak::ideographic(after);
+    level && unspaced && !before.is_whitespace() && !after.is_whitespace()
+}
+
 fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
     let mut rows: Vec<Vec<usize>> = Vec::new();
     for (i, line) in lines.iter().enumerate() {
@@ -292,6 +312,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 && (prev.origin.bt_op == line.origin.bt_op
                     || line.goes_on
                     || gap > prev.size.min(line.size) * 0.01
+                    || run_on(prev, line)
                     || !same_style(prev, line)
                     || prev.text.ends_with(char::is_whitespace)
                     || line.text.starts_with(char::is_whitespace))
@@ -390,6 +411,7 @@ fn group_layout(lines: &[TextLine], mixed: bool) -> Vec<TextBlock> {
                 // as it fits the letters to the width they had: a hair, or more where the page had them spaced.
                 && (prev.origin.state.scale - first.origin.state.scale).abs() < if marked { 0.3 } else { 0.002 }
                 && (aligned || (marked && first.soft_break))
+                && (marked || !heads(prev_row, row, lines, gap))
                 // An edit sets rows as far apart as they were, also under letters it made larger.
                 && gap > first.size.min(prev.size) * if marked { 0.2 } else { 0.8 }
                 // A row that an edit wrapped goes on with the paragraph, however large its letters or the step to it.
@@ -496,7 +518,8 @@ fn decor_of(block: &TextBlock, lines: &[TextLine]) -> Vec<(std::ops::Range<usize
 }
 
 /// Where the paragraph's text wraps ([`TextBlock::wraps`]): after every row but one that ends early, with room left for the
-/// first word of the next, or before one that is indented. A row an edit made a little shorter still goes on.
+/// first word of the next and either much of it, more space below it than between the other rows, or a next one that is
+/// indented. A row an edit made a little shorter still goes on.
 /// [`break_gap`] is stricter, since a break it takes for a wrap is lost when the paragraph is laid out again.
 fn wraps_of(block: &TextBlock, lines: &[TextLine]) -> Vec<usize> {
     /// How much of the column a row leaves free that ends early.
@@ -508,18 +531,26 @@ fn wraps_of(block: &TextBlock, lines: &[TextLine]) -> Vec<usize> {
     }
     let width = |r: &[f64; 4]| r[2] - r[0];
     let column = boxes.iter().map(width).fold(0.0, f64::max);
+    let first_of = |r: usize| block.rows.get(r).and_then(|row| row.first()).and_then(|i| lines.get(*i));
+    // How far down each row is from the one above, where their letters are about as large.
+    let step = |r: usize| {
+        let (above, below) = (first_of(r)?, first_of(r + 1)?);
+        let alike = (above.size - below.size).abs() < 0.1 * above.size.max(below.size);
+        alike.then(|| above.frame_origin().1 - below.frame_origin().1)
+    };
+    let least = (0..rows.len()).filter_map(step).filter(|step| *step > 0.0).fold(f64::INFINITY, f64::min);
     let mut at = 0usize;
     let mut out = Vec::new();
     for (r, ((text, next), pair)) in rows.iter().zip(rows.iter().skip(1)).zip(boxes.windows(2)).enumerate() {
         at = at.saturating_add(text.len());
-        let first = block.rows.get(r + 1).and_then(|row| row.first()).and_then(|i| lines.get(*i));
-        if let ([own, below], Some(line)) = (pair, first) {
+        if let ([own, below], Some(line)) = (pair, first_of(r + 1)) {
             // As much of the next row's first word as may stand at the end of a row alone.
             let piece = next.split_whitespace().next().and_then(|word| crate::linebreak::pieces(word).first().map(|piece| piece.chars().count()));
             let need = width(below) * piece.unwrap_or(0) as f64 / next.trim().chars().count().max(1) as f64;
             let free = column - width(own);
             let centred = (own[0] + own[2] - below[0] - below[2]).abs() < line.size && (own[0] - below[0]).abs() > line.size;
-            let early = free > need + 0.25 * line.size && (free > EARLY * column || below[0] - own[0] > line.size);
+            let apart = step(r).is_some_and(|step| step > 1.25 * least);
+            let early = free > need + 0.25 * line.size && (free > EARLY * column || apart || below[0] - own[0] > line.size);
             if line.soft_break || centred || !early {
                 out.push(at);
             }

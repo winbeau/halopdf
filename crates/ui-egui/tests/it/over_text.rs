@@ -37,6 +37,9 @@ fn editing_title() -> Harness<'static, HaloPdfApp> {
     crate::support::input::click_at(&mut h, at, crate::support::input::Button::Primary);
     h.run_steps(3);
     assert_eq!(text(&h), "Centred title", "the title opens for typing");
+    // The click was in the middle of it.
+    h.key_press(egui::Key::End);
+    h.run_steps(1);
     h
 }
 

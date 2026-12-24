@@ -656,10 +656,6 @@ impl Pieces {
         self.ends.len()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.ends.is_empty()
-    }
-
     /// Parse the pieces as one stream.
     pub fn parse(&self) -> Parsed {
         parse_pieces(&self.data, &self.ends)

@@ -165,7 +165,7 @@ pub(crate) fn command_input(app: &mut HaloPdfApp, ctx: &egui::Context) -> Comman
     let text = crate::format_text_ui::has_text(app);
     for id in [TEXT_FONT, TEXT_PARAGRAPH] {
         let state = CommandState::new().enabled(text).hint_alone(true).title(crate::commands::control_label(id));
-        let why = tl!("Choose Edit text and click the text to format, or select added text");
+        let why = crate::format_text_ui::chosen::why_not(app).unwrap_or(tl!("Select the text to format first"));
         states.set(CommandRef::new(id), if text || gated { state } else { state.hint(why) });
     }
     // The rows of the panes' menus that only the catalog knows, in the language of the interface; always on.

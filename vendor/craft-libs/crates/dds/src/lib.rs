@@ -39,10 +39,6 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 mod bc;
-pub mod bptc;
-mod eac;
-mod packed;
-pub mod pixels;
 
 use std::borrow::Cow;
 use std::fmt;

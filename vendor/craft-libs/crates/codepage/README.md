@@ -12,8 +12,7 @@ Legacy 8-bit code pages, one table each, for every reader of old text in the Cra
   `encoding_rs` (`multibyte_encoding_name`).
 
 Everything is keyed by Windows code page number. Readers that name code pages another way map
-their names onto these: craft-dxf (`$DWGCODEPAGE` names such as `DOS850`), craft-mime (charset
-labels such as `IBM850`), craft-rtf (`\ansicpg`, `\fcharset`).
+their names onto these: craft-dxf (`$DWGCODEPAGE` names such as `DOS850`), craft-rtf (`\ansicpg`, `\fcharset`).
 
 ```rust
 use craft_codepage::{code_page_byte, dos_upper, windows_byte};

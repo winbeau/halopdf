@@ -403,14 +403,9 @@ impl HaloPdfApp {
                     raw
                 };
                 let bytes = Arc::new(standalone);
-                // The font just loaded is the one the user wants for the paragraph that is open (#2591): the page takes it in
-                // with the letters that are set in it, as one change.
-                if let Some((index, _)) = self.active_ids()
-                    && let Some(mut ed) = self.views.get(index).and_then(|v| v.session.line_editor.clone()).filter(|ed| ed.page == page)
-                {
-                    if self.give_font(&mut ed, bytes, &name) {
-                        self.format_open_text(ctx, index, ed);
-                    }
+                // The font just loaded is the one the user wants for the paragraph that is open, or the text selected (#2591):
+                // the page takes it in with the letters that are set in it, as one change.
+                if crate::format_text_ui::change::give_font_file(ctx, self, page, &bytes, &name) {
                     return;
                 }
                 if self.load_font_for_added_text(ctx, page, &bytes) {

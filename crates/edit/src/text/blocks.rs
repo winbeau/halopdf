@@ -199,6 +199,11 @@ pub(crate) fn kept_words<T: PartialEq>(old: &[T], new: &[T]) -> Option<Vec<Optio
     Some(kept)
 }
 
+/// For each letter of `old`, the index in `new` of the one it stays as; see [`kept_words`].
+pub fn kept_letters(old: &[char], new: &[char]) -> Option<Vec<Option<usize>>> {
+    kept_words(old, new)
+}
+
 /// Walk Myers' saved frontiers back from the end to the edit script.
 fn backtrack(trace: &[Vec<isize>], n: isize, m: isize, max: isize) -> Vec<Step> {
     let at = |v: &[isize], k: isize| usize::try_from(k + max + 1).ok().and_then(|i| v.get(i).copied()).unwrap_or(0);

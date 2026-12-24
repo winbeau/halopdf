@@ -10,11 +10,11 @@ files store EMU (12 700 per point).
 
 | Module | What | Markup |
 |---|---|---|
-| crate root | `emu_to_pt`, `pt_to_emu`, `Xfrm` (offset, extent, rotation, flips, as an affine), `group_child_affine` | `a:xfrm`, `a:chOff`, `a:chExt` |
+| crate root | `emu_to_pt`, `pt_to_emu`, `Xfrm` (offset, extent, rotation, flips, as an affine) | `a:xfrm`, `a:chOff`, `a:chExt` |
 | `color` | `Rgba`, `SchemeSlot` and `ColorScheme` (the twelve theme colours and their `bg1`/`tx1` aliases), `ColorTransform` with `apply`, the preset and system colour names | `a:srgbClr`, `a:schemeClr`, `a:prstClr`, `a:sysClr`, `a:lumMod`, `a:tint`, `a:alpha` … |
 | `preset` | `build(name, w, h, adjusts)`: the outline of a preset shape as fill and stroke sub-paths, its text rectangle, adjust handles and connection sites; `CATALOG` with labels, categories and default adjusts | `a:prstGeom` |
 | `custgeom` | `read_cust_geom` / `write_cust_geom` between `a:custGeom` and `CustomPath` (an `M L C Q Z` path string per sub-path), and `Guides`, the shape guide formula evaluator | `a:custGeom`, `a:gd` |
-| `warp` | `warp(name, adjusts, rect)`: the bands and guide curves of a preset text warp, and the mapping of laid-out lines onto them | `a:prstTxWarp` |
+| `warp` | the default adjusts of the preset text warps | `a:prstTxWarp` |
 
 ## The model
 
@@ -25,7 +25,7 @@ These modules hold types only; their readers and writers are not here yet.
 | `style` | `ColorRef` (a base colour plus transforms, resolved against a `ColorScheme`), `Fill`, `Gradient`, `PictureFill`, `Line`, `Effects`, `ShapeStyle` | `a:solidFill`, `a:gradFill`, `a:blipFill`, `a:pattFill`, `a:ln`, `a:effectLst`, `p:style` |
 | `text` | `TextBody`, `Paragraph`, `ParaProps`, `Run`, `RunProps`, `ListStyle`, hyperlinks and actions | `a:txBody`, `a:bodyPr`, `a:lstStyle`, `a:p`, `a:r` |
 | `table` | `Table`, `Row`, `Cell`, `TableStyleDef` and the built-in table styles | `a:tbl`, `a:tblStyleLst` |
-| `chart` | `Chart`, `Series`, axes, data labels, trendlines and error bars, with the values they compute | `c:chartSpace`, `cx:chartSpace` |
+| `chart` | `Chart`, `Series`, axes, data labels, trendlines and error bars | `c:chartSpace`, `cx:chartSpace` |
 | `numfmt` | `format(code, value, lang)`: number format codes as charts and cells use them | `c:numFmt` |
 | `diagram` | `Diagram`, `DiagramNode` | `dgm:dataModel` |
 
@@ -49,7 +49,7 @@ assert!(g.text_rect.width() < 200.0);
 `read_cust_geom` reads at most 1 000 paths per geometry, 100 000 commands per path and 5 000
 guides per list, keeps at most 10 000 guide values, and evaluates the guide lists once per
 coordinate space, for at most 16 spaces and 4 MiB of guide names. Every evaluated value is finite and within
-±1e15; a division by zero is 0. An arc that sweeps a full turn or more draws one turn. `preset::build` and
-`warp::warp` take any `f64` and return `None` or a finite outline. Each limit has a test.
+±1e15; a division by zero is 0. An arc that sweeps a full turn or more draws one turn. `preset::build`
+takes any `f64` and returns `None` or a finite outline. Each limit has a test.
 
 The types derive `serde` traits with the field names the apps' own document files already use.

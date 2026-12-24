@@ -414,11 +414,6 @@ pub fn import_report(bytes: &[u8], defaults: &dyn Defaults) -> Result<(Presentat
     import_report_with_chart_points(bytes, defaults, chart::MAX_PRESENTATION_CHART_POINTS)
 }
 
-/// [`import_checked`] with the presentation's chart point budget set (tests lower it).
-pub(crate) fn import_with_chart_points(bytes: &[u8], defaults: &dyn Defaults, chart_points_cap: usize) -> Result<(Presentation, Vec<String>), Error> {
-    import_report_with_chart_points(bytes, defaults, chart_points_cap).map(|(p, lost, _)| (p, lost))
-}
-
 /// [`import_report`] with the presentation's chart point budget set.
 fn import_report_with_chart_points(
     bytes: &[u8],

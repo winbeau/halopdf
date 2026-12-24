@@ -36,8 +36,6 @@ pub type ChunkImporter<'a> = &'a dyn Fn(&AltChunk) -> Option<Document>;
 /// How [`crate::read_with`] reads a package.
 #[derive(Clone, Copy, Default)]
 pub struct ReadOptions<'a> {
-    /// The password of an encrypted package.
-    pub password: Option<&'a str>,
     /// Imports `w:altChunk` content in formats other than WordprocessingML.
     pub chunks: Option<ChunkImporter<'a>>,
 }

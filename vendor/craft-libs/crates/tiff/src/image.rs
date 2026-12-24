@@ -92,16 +92,6 @@ impl ImageInfo {
         })
     }
 
-    /// Bits of the first sample.
-    pub fn bits(&self) -> u16 {
-        self.bits_per_sample[0]
-    }
-
-    /// Whether this IFD is a reduced-resolution image (NewSubfileType bit 0).
-    pub fn is_reduced(&self) -> bool {
-        self.new_subfile_type & 1 != 0
-    }
-
     /// Number of chunks across and down per plane.
     pub fn grid(&self) -> (u32, u32) {
         match self.layout {
@@ -127,19 +117,6 @@ impl ImageInfo {
         let per_plane = (across as usize).saturating_mul(down as usize);
         let planes = if self.planar == 2 { self.samples_per_pixel as usize } else { 1 };
         (self.offsets.len().min(per_plane.saturating_mul(planes)), across, per_plane)
-    }
-
-    fn declared_chunk_count(&self) -> usize {
-        self.chunk_grid().0
-    }
-
-    /// The one chunk when the image has exactly one, else `None` — and no descriptor vector beyond it. Preview
-    /// extraction only serves single-chunk images, so it asks here before serving a hostile multi-strip layout.
-    pub fn single_chunk(&self, data_len: u64) -> Option<Chunk> {
-        if self.declared_chunk_count() != 1 {
-            return None;
-        }
-        self.chunks(data_len).into_iter().next()
     }
 
     /// All chunks that have an offset. Missing byte counts are inferred as "to the next offset / end of data"

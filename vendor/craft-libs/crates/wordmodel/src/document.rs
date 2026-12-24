@@ -4,10 +4,10 @@ use super::error::{DocError, Result};
 use super::parts::{MAX_LINKED_BOXES, NoteSeparators, Part, PartKind, PermRange, TextBody, free_id};
 use super::position::{Path, Pos, StoryRef};
 use super::settings::{CoreProps, CustomProp, Settings};
-use super::text_walk::{TextMode, notes_and_boxes, story_word_count_of, text_of, walk};
+use super::text_walk::{TextMode, story_word_count_of, text_of, walk};
 use std::sync::Arc;
 
-use super::{BTreeMap, CharProps, Document, InlineObject, Paragraph, SectionProps, StyleSheet, Table, numbering, para, section};
+use super::{BTreeMap, CharProps, Document, InlineObject, Paragraph, SectionProps, StyleSheet, numbering, para, section};
 
 /// [`Document::media`] by content, so adding media is linear in the bytes added rather than a
 /// scan of every earlier image (CWE-407). Rebuilt whenever `media` changed size behind its back;
@@ -266,18 +266,6 @@ impl Document {
         }
     }
 
-    pub fn table(&self, s: StoryRef, path: &Path) -> Option<&Table> {
-        self.block(s, path)?.as_table()
-    }
-    pub fn table_mut(&mut self, s: StoryRef, path: &Path) -> Result<&mut Table> {
-        let i = path.last();
-        let bl = self.container_mut(s, path)?;
-        match bl.get_mut(i).map(Arc::make_mut) {
-            Some(Block::Table(t)) => Ok(t),
-            _ => Err(DocError::BadPath(path.to_string())),
-        }
-    }
-
     /// Paths of every paragraph in a story, in document order (tables descended, depth-limited).
     pub fn para_paths(&self, s: StoryRef) -> Vec<Path> {
         let mut out = Vec::new();
@@ -287,32 +275,10 @@ impl Document {
         out
     }
 
-    /// First and last positions of a story.
-    pub fn start_of(&self, s: StoryRef) -> Pos {
-        let path = self.para_paths(s).into_iter().next().unwrap_or_else(|| Path::top(0));
-        Pos { story: s, path, off: 0 }
-    }
     pub fn end_of(&self, s: StoryRef) -> Pos {
         let path = self.para_paths(s).pop().unwrap_or_else(|| Path::top(0));
         let off = self.para(s, &path).map(|p| p.len()).unwrap_or(0);
         Pos { story: s, path, off }
-    }
-
-    /// The position just after the shape that owns text box story `part` (body first, then the
-    /// other parts), for leaving the text box.
-    pub fn text_box_anchor(&self, part: u32) -> Option<Pos> {
-        let stories = std::iter::once(StoryRef::Body).chain(self.parts.keys().filter(|k| **k != part).map(|k| StoryRef::Part(*k)));
-        for story in stories {
-            for path in self.para_paths(story) {
-                let Some(p) = self.para(story, &path) else { continue };
-                for (off, o) in p.objects_with_offsets() {
-                    if o.text_boxes().contains(&part) {
-                        return Some(Pos { story, path, off: off + para::OBJ.len_utf8() });
-                    }
-                }
-            }
-        }
-        None
     }
 
     /// The next / previous paragraph path in document order.
@@ -320,11 +286,6 @@ impl Document {
         let all = self.para_paths(s);
         let i = all.binary_search(path).ok()?;
         all.get(i + 1).cloned()
-    }
-    pub fn prev_para(&self, s: StoryRef, path: &Path) -> Option<Path> {
-        let all = self.para_paths(s);
-        let i = all.binary_search(path).ok()?;
-        i.checked_sub(1).and_then(|j| all.get(j).cloned())
     }
 
     /// Clamp a position into the document (valid path, char boundary).
@@ -348,11 +309,6 @@ impl Document {
     /// Unicode equivalents ([`Paragraph::shown_text`]).
     pub fn shown_text(&self, s: StoryRef) -> String {
         self.story_text(s, TextMode::Shown)
-    }
-
-    /// [`Self::plain_text`] without tracked-deleted runs. A deleted paragraph mark still yields `\n`.
-    pub fn final_text(&self, s: StoryRef) -> String {
-        self.story_text(s, TextMode::Final)
     }
 
     fn story_text(&self, s: StoryRef, mode: TextMode) -> String {
@@ -425,18 +381,6 @@ impl Document {
         &mut self.last_section
     }
 
-    /// Remove the section break on the mark of top-level body paragraph `block`: its section
-    /// joins the following one ([`SectionProps::absorb`]). False when there is no break there.
-    pub fn remove_section_break(&mut self, block: usize) -> bool {
-        if !matches!(self.body.get(block).map(|b| &**b), Some(Block::Para(p)) if p.section.is_some()) {
-            return false;
-        }
-        let Some(Block::Para(p)) = self.body.get_mut(block).map(Arc::make_mut) else { return false };
-        let Some(before) = p.section.take() else { return false };
-        self.section_mut(block).absorb(&before);
-        true
-    }
-
     /// Allocate a new part id and insert the part. Part ids run out only past `u32::MAX` parts, more
     /// than memory holds; then nothing is added and the id is 0, which [`free_id`] never gives a part.
     pub fn add_part(&mut self, kind: PartKind, blocks: Blocks) -> u32 {
@@ -460,89 +404,11 @@ impl Document {
         self.story_word_count(StoryRef::Body)
     }
 
-    /// Word's default count: the body plus its text boxes, footnotes and endnotes.
-    pub fn word_count_including_notes(&self) -> usize {
-        self.counted_stories().iter().map(|s| self.story_word_count(*s)).sum()
-    }
-
     /// Word count of one story, including generated numbered-list labels.
     pub fn story_word_count(&self, s: StoryRef) -> usize {
         let Some(bl) = self.story(s) else { return 0 };
         let mut counters = numbering::Counters::default();
         story_word_count_of(bl, &self.numbering, &self.styles, &mut counters, 0)
-    }
-
-    /// The body, then the text boxes, footnotes and endnotes it shows (nested ones too), in
-    /// document order. Headers, footers, comments and stories nothing points at aren't included.
-    pub fn counted_stories(&self) -> Vec<StoryRef> {
-        self.reachable(vec![StoryRef::Body], &notes_and_boxes)
-    }
-
-    /// The stories a reader sees, in reading order: the body, then the headers and footers in
-    /// use, each followed by the notes and text boxes it shows. Hidden stories (a removed header,
-    /// a first-page or even-page header whose option is off, a linked text box's own text) and
-    /// comment text aren't included.
-    pub fn shown_stories(&self) -> Vec<StoryRef> {
-        let followers: std::collections::BTreeSet<u32> = self.text_box_chains().into_iter().flat_map(|c| c.into_iter().skip(1)).collect();
-        let follow = |o: &InlineObject| {
-            let mut v = notes_and_boxes(o);
-            v.retain(|(id, _)| !followers.contains(id));
-            v
-        };
-        let mut out = self.reachable(vec![StoryRef::Body], &follow);
-        let mut seen: std::collections::BTreeSet<StoryRef> = out.iter().copied().collect();
-        let mut roots = Vec::new();
-        let mut root_seen = std::collections::BTreeSet::new();
-        let (mut headers, mut footers) = (section::HeaderSet::default(), section::HeaderSet::default());
-        for (_, sec) in self.sections() {
-            // Unset versions are inherited from the previous section.
-            for (set, own) in [(&mut headers, &sec.headers), (&mut footers, &sec.footers)] {
-                set.default = own.default.or(set.default);
-                set.first = own.first.or(set.first);
-                set.even = own.even.or(set.even);
-                let first = set.first.filter(|_| sec.title_page);
-                let even = set.even.filter(|_| self.settings.even_odd_headers);
-                // By the first page each one shows on: page 1, then page 2 (even), then page 3.
-                let order = if sec.title_page { [first, even, set.default] } else { [set.default, even, None] };
-                for id in order.into_iter().flatten() {
-                    if self.parts.get(&id).is_some_and(|p| matches!(p.kind, PartKind::Header | PartKind::Footer)) && root_seen.insert(id) {
-                        roots.push(StoryRef::Part(id));
-                    }
-                }
-            }
-        }
-        for st in self.reachable(roots, &follow) {
-            if seen.insert(st) {
-                out.push(st);
-            }
-        }
-        out
-    }
-
-    /// Drop the text box stories no box shows any more (a deleted or cut box's text), nested
-    /// ones too. Undo snapshots and the clipboard keep their own copies. Free for a document
-    /// without text boxes; otherwise one pass over its paragraphs. Returns how many went.
-    pub fn prune_text_boxes(&mut self) -> usize {
-        if !self.parts.values().any(|p| p.kind == PartKind::TextBox) {
-            return 0;
-        }
-        let roots = std::iter::once(StoryRef::Body)
-            .chain(self.parts.iter().filter(|(_, p)| p.kind != PartKind::TextBox).map(|(id, _)| StoryRef::Part(*id)))
-            .collect();
-        let live = self.reachable(roots, &|o| o.text_boxes().into_iter().map(|id| (id, &[PartKind::TextBox][..])).collect());
-        let before = self.parts.len();
-        self.parts.retain(|id, p| p.kind != PartKind::TextBox || live.contains(&StoryRef::Part(*id)));
-        let gone = before - self.parts.len();
-        if gone > 0 {
-            // A link to a box that went ends the chain there (its id may be reused).
-            let ids: std::collections::BTreeSet<u32> = self.parts.keys().copied().collect();
-            for p in self.parts.values_mut() {
-                if p.body.next.is_some_and(|n| !ids.contains(&n)) {
-                    p.body.next = None;
-                }
-            }
-        }
-        gone
     }
 
     /// The chains of linked text boxes (Create Link), each in order from the box holding the
@@ -581,40 +447,6 @@ impl Document {
         out
     }
 
-    /// The chain (see [`Document::text_box_chains`]) text box `part` belongs to, if linked.
-    pub fn text_box_chain(&self, part: u32) -> Option<Vec<u32>> {
-        self.text_box_chains().into_iter().find(|c| c.contains(&part))
-    }
-
-    /// The size (width, height) of the shapes showing text boxes `ids`, in any story (a group
-    /// member's as the group stretches it).
-    pub fn text_box_sizes(&self, ids: &std::collections::BTreeSet<u32>) -> BTreeMap<u32, (f32, f32)> {
-        let mut out = BTreeMap::new();
-        let stories = std::iter::once(&self.body).chain(self.parts.values().map(|p| &p.blocks));
-        for blocks in stories {
-            for b in blocks {
-                crate::walk::each_para(b, 0, &mut |p| {
-                    for o in &p.objects {
-                        match o {
-                            InlineObject::Shape { story: Some(id), w, h, .. } if ids.contains(id) => {
-                                out.entry(*id).or_insert((*w, *h));
-                            }
-                            InlineObject::Group { w, h, .. } => {
-                                for (r, c) in o.group_rects(0.0, 0.0, *w, *h) {
-                                    if let Some(id) = c.text_box().filter(|id| ids.contains(id)) {
-                                        out.entry(id).or_insert((r[2], r[3]));
-                                    }
-                                }
-                            }
-                            _ => {}
-                        }
-                    }
-                });
-            }
-        }
-        out
-    }
-
     /// Every inline object in reading order: the body's, with each text box's objects where the
     /// box is (nested boxes too, within a [`BoxBudget`]).
     pub fn objects_in_reading_order(&self, f: &mut dyn FnMut(&InlineObject)) {
@@ -624,40 +456,6 @@ impl Document {
             }
             true
         });
-    }
-
-    /// Like [`Document::objects_in_reading_order`], with each object's paragraph and index;
-    /// `f` returns whether to go into the object's text box (false: the box is left out).
-    pub fn objects_in_reading_order_at(&self, f: &mut dyn FnMut(&Paragraph, usize) -> bool) {
-        self.walk_objects(&self.body, &mut BoxBudget::default(), f);
-    }
-
-    /// Like [`Document::objects_in_reading_order_at`], also giving the top-level body block each
-    /// object is in (for objects in text boxes, the block of the box's anchor).
-    pub fn objects_in_reading_order_by_block(&self, f: &mut dyn FnMut(usize, &Paragraph, usize) -> bool) {
-        let mut budget = BoxBudget::default();
-        for (i, b) in self.body.iter().enumerate() {
-            self.walk_objects(std::slice::from_ref(b), &mut budget, &mut |p, k| f(i, p, k));
-        }
-    }
-
-    /// The footnotes and endnotes referenced inside text box story `part` (nested boxes too), in
-    /// reading order.
-    pub fn notes_in_text_box(&self, part: u32) -> Vec<u32> {
-        let mut out = Vec::new();
-        let mut budget = BoxBudget::default();
-        if let Some(p) = self.parts.get(&part).filter(|p| p.kind == PartKind::TextBox)
-            && budget.enter(part)
-        {
-            self.walk_objects(&p.blocks, &mut budget, &mut |p, k| {
-                if let Some(InlineObject::NoteRef { id, .. }) = p.objects.get(k) {
-                    out.push(*id);
-                }
-                true
-            });
-            budget.leave();
-        }
-        out
     }
 
     fn walk_objects(&self, blocks: &[Arc<Block>], budget: &mut BoxBudget, f: &mut dyn FnMut(&Paragraph, usize) -> bool) {
@@ -678,29 +476,6 @@ impl Document {
                 }
             });
         }
-    }
-
-    /// `roots`, then every story their objects lead to (`follow`: an object's story id and the
-    /// part kinds that count), transitively, in the order found.
-    fn reachable(&self, roots: Vec<StoryRef>, follow: &dyn Fn(&InlineObject) -> Vec<(u32, &'static [PartKind])>) -> Vec<StoryRef> {
-        let mut out = roots;
-        let mut seen: std::collections::BTreeSet<StoryRef> = out.iter().copied().collect();
-        let mut i = 0;
-        while let Some(s) = out.get(i).copied() {
-            i += 1;
-            let mut found = Vec::new();
-            for b in self.story(s).into_iter().flatten() {
-                crate::walk::each_para(b, 0, &mut |p| {
-                    found.extend(p.objects.iter().flat_map(follow));
-                });
-            }
-            for (id, kinds) in found {
-                if self.parts.get(&id).is_some_and(|p| kinds.contains(&p.kind)) && seen.insert(StoryRef::Part(id)) {
-                    out.push(StoryRef::Part(id));
-                }
-            }
-        }
-        out
     }
 
     /// A drawing id no shape uses yet (for gluing a connector to a shape that has none).
@@ -820,18 +595,6 @@ impl Document {
                 k.follow(&before, &after);
             }
             k.story_fps.extend(refreshed);
-        }
-    }
-
-    /// Repair every paragraph's runs (see [`Paragraph::normalize`]); for models from untrusted
-    /// JSON, whose run lengths may overflow, fall short or split a character.
-    pub fn normalize_runs(&mut self) {
-        let mut stories: Vec<&mut Blocks> = vec![&mut self.body];
-        stories.extend(self.parts.values_mut().map(|p| &mut p.blocks));
-        for blocks in stories {
-            for b in blocks.iter_mut() {
-                crate::walk::each_para_mut(Arc::make_mut(b), 0, &mut Paragraph::normalize);
-            }
         }
     }
 

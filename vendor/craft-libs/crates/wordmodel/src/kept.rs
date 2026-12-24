@@ -106,9 +106,6 @@ impl Kept {
     pub fn get_mut(&mut self) -> Option<&mut KeptXml> {
         self.0.as_mut().map(Arc::make_mut)
     }
-    pub fn clear(&mut self) {
-        self.0 = None;
-    }
     /// After reading: each paragraph still marked pending (by its `rev`, which any change after
     /// the reader made it would have moved on) gets its markup under its fingerprint.
     pub fn seal(&mut self, paras: &mut dyn Iterator<Item = &Paragraph>) {
@@ -246,41 +243,12 @@ impl KeptXml {
             self.pending.insert(rev, xml);
         }
     }
-    /// Keep a named definition, within the budget.
-    pub fn keep_def(&mut self, key: String, xml: Arc<str>) {
-        if self.bytes.saturating_add(xml.len()) <= MAX_KEPT_BYTES && !self.defs.contains_key(&key) {
-            self.bytes += xml.len();
-            self.order.push(key.clone());
-            self.defs.insert(key, xml);
-        }
-    }
-    /// Keep a file kept definitions refer to, within the budget.
-    pub fn keep_file(&mut self, path: String, bytes: Vec<u8>) {
-        if self.bytes.saturating_add(bytes.len()) <= MAX_KEPT_BYTES && !self.files.contains_key(&path) {
-            self.bytes += bytes.len();
-            self.files.insert(path, Arc::new(bytes));
-        }
-    }
     /// Whether `doc`'s page setup is still as it was read.
     pub fn pages_as_read(&self, doc: &crate::Document) -> bool {
         let Some(fp) = self.pages_fp else { return false };
         let now = in_scope(doc, |sc| *sc.pages.get_or_insert_with(|| pages_fingerprint(doc))).unwrap_or_else(|| pages_fingerprint(doc));
         fp == now
     }
-    /// Whether `doc`'s style definitions are still as they were read.
-    pub fn styles_as_read(&self, doc: &crate::Document) -> bool {
-        self.styles_fp.is_some_and(|fp| fp == styles_fingerprint(doc))
-    }
-}
-
-/// What `doc`'s style definitions are: its styles, lists and default tab interval.
-pub fn styles_fingerprint(doc: &crate::Document) -> u64 {
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    match serde_json::to_vec(&(&doc.styles, &doc.numbering, doc.settings.default_tab)) {
-        Ok(v) => v.hash(&mut h),
-        Err(_) => u64::MAX.hash(&mut h),
-    }
-    h.finish()
 }
 
 /// What a block is, as the kept markup knows it: its paragraphs' fingerprints and
@@ -551,127 +519,6 @@ fn paras<'a>(bl: &'a crate::Blocks, depth: usize, out: &mut Vec<&'a Paragraph>) 
             }
             crate::Block::Table(_) => {}
         }
-    }
-}
-
-impl crate::Document {
-    /// After reading: the markup kept for paragraphs still as the reader made them is filed
-    /// under their fingerprints (see [`Kept::seal`]); the rest is dropped.
-    pub fn seal_kept(&mut self) {
-        // The body's tables kept, by their place among its tables; its indexes, by their run of
-        // top-level paragraphs.
-        if let Some(k) = self.kept.get_mut() {
-            let pending = std::mem::take(&mut k.pending_indexes);
-            for (i, b) in self.body.iter().enumerate() {
-                let Some(p) = b.as_para() else { continue };
-                let Some((n, xml)) = pending.get(&p.rev) else { continue };
-                let run: Option<Vec<&Paragraph>> = self.body.get(i..i + n).map(|r| r.iter().filter_map(|b| b.as_para()).collect());
-                if let Some(run) = run.filter(|r| r.len() == *n) {
-                    k.indexes.entry(fingerprint(p)).or_insert((*n, run_fingerprint(run.into_iter()), xml.clone()));
-                }
-            }
-            let pending = std::mem::take(&mut k.pending_tables);
-            let tables: Vec<&crate::Table> = self.body.iter().filter_map(|b| b.as_table()).collect();
-            for (n, xml) in pending {
-                if let Some(t) = tables.get(n) {
-                    k.tables.entry(table_fingerprint(t)).or_insert(xml);
-                }
-            }
-            // Wrappers, for tables that are the only one of their kind (a copy can't open a
-            // section twice).
-            let pending = std::mem::take(&mut k.pending_table_wraps);
-            if !pending.is_empty() {
-                let fps: Vec<u64> = tables.iter().map(|t| table_fingerprint(t)).collect();
-                for (n, w) in pending {
-                    if let Some(fp) = fps.get(n)
-                        && fps.iter().filter(|f| *f == fp).count() == 1
-                    {
-                        k.table_wraps.insert(*fp, w);
-                    }
-                }
-            }
-        }
-        // The text boxes' and shapes' stories as read, for paragraphs showing them.
-        if self.kept.get().is_some_and(|k| !k.pending.is_empty()) {
-            let fps: HashMap<u32, u64> = self
-                .parts
-                .iter()
-                .filter(|(_, p)| matches!(p.kind, crate::PartKind::TextBox | crate::PartKind::Footnote | crate::PartKind::Endnote))
-                .map(|(id, _)| (*id, story_fingerprint(self, *id)))
-                .collect();
-            if let Some(k) = self.kept.get_mut() {
-                k.story_fps = fps;
-            }
-        }
-        // The comments as read, for paragraphs holding them.
-        if self.kept.get().is_some_and(|k| !k.pending.is_empty()) && !self.comments.is_empty() {
-            let replies = replies(self);
-            let fps: HashMap<u32, u64> =
-                self.comments.iter().filter(|(_, c)| c.parent.is_none()).map(|(id, _)| (*id, family_fingerprint(self, *id, &replies).0)).collect();
-            if let Some(k) = self.kept.get_mut() {
-                k.comment_fps = fps;
-            }
-        }
-        if self.kept.get().is_none_or(|k| k.pending.is_empty() && k.pending_wraps.is_empty()) {
-            return;
-        }
-        let mut all = Vec::new();
-        paras(&self.body, 0, &mut all);
-        for p in self.parts.values() {
-            paras(&p.blocks, 0, &mut all);
-        }
-        let mut kept = std::mem::take(&mut self.kept);
-        // Groups, by fingerprint; a group with a paragraph that has twins (which a writer can't
-        // tell apart) isn't kept.
-        if let Some(k) = kept.get_mut()
-            && !k.pending_groups.is_empty()
-        {
-            let mut count: HashMap<u64, usize> = HashMap::new();
-            let fps: Vec<(u64, u64)> = all.iter().map(|p| (p.rev, fingerprint(p))).collect();
-            for (_, fp) in &fps {
-                *count.entry(*fp).or_default() += 1;
-            }
-            let pending = std::mem::take(&mut k.pending_groups);
-            let mut broken = std::collections::HashSet::new();
-            let mut members: Vec<(u64, u64, (u32, u32))> = Vec::new();
-            for (rev, fp) in &fps {
-                if let Some(g) = pending.get(rev) {
-                    if count.get(fp) != Some(&1) {
-                        broken.insert(g.0);
-                    }
-                    members.push((*rev, *fp, *g));
-                }
-            }
-            for (rev, fp, g) in members {
-                if broken.contains(&g.0) {
-                    k.pending.remove(&rev);
-                } else {
-                    k.groups.insert(fp, g);
-                }
-            }
-        }
-        // Wrappers, for paragraphs that are the only one of their kind.
-        if let Some(k) = kept.get_mut()
-            && !k.pending_wraps.is_empty()
-        {
-            let mut count: HashMap<u64, usize> = HashMap::new();
-            let fps: Vec<(u64, u64)> = all.iter().map(|p| (p.rev, fingerprint(p))).collect();
-            for (_, fp) in &fps {
-                *count.entry(*fp).or_default() += 1;
-            }
-            for (rev, fp) in fps {
-                if let Some(w) = k.pending_wraps.remove(&rev) {
-                    if count.get(&fp) == Some(&1) {
-                        k.wraps.insert(fp, w);
-                    } else {
-                        k.twin_wraps.insert((fp, rev), w);
-                    }
-                }
-            }
-            k.pending_wraps.clear();
-        }
-        kept.seal(&mut all.into_iter());
-        self.kept = kept;
     }
 }
 

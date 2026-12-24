@@ -1,7 +1,5 @@
 //! Portable standalone HTML document writer (no PDF layout, reading order, or export policy).
 
-pub use craft_mime::transfer::base64;
-
 /// Whether a character may appear in the output. XML 1.0 forbids the C0 controls other than tab,
 /// line feed and carriage return, and U+FFFE/U+FFFF.
 pub fn allowed(c: char) -> bool {
@@ -51,6 +49,22 @@ pub enum HtmlBlock<'a> {
     Table(HtmlTable<'a>),
     Image { mime: &'a str, bytes: &'a [u8] },
     PageBreak,
+}
+
+/// Base64 on one line (RFC 4648 section 4: `A-Za-z0-9+/`, padded with `=`).
+pub fn base64(data: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let symbol = |n: u32| char::from(ALPHABET.get((n & 63) as usize).copied().unwrap_or(b'A'));
+    let mut out = String::with_capacity(data.len().div_ceil(3).saturating_mul(4));
+    for group in data.chunks(3) {
+        let byte = |i: usize| u32::from(group.get(i).copied().unwrap_or(0));
+        let n = byte(0) << 16 | byte(1) << 8 | byte(2);
+        out.push(symbol(n >> 18));
+        out.push(symbol(n >> 12));
+        out.push(if group.len() > 1 { symbol(n >> 6) } else { '=' });
+        out.push(if group.len() > 2 { symbol(n) } else { '=' });
+    }
+    out
 }
 
 fn rgb_hex(rgb: [u8; 3]) -> Option<String> {
@@ -176,6 +190,16 @@ mod tests {
         assert!(out.contains("<p style=\"color:#008000\">Hello</p>"), "{out}");
         assert!(out.contains("<hr>\n"), "{out}");
         assert!(out.contains("<tr><td></td><td colspan=\"2\"><strong>Val</strong></td></tr>"), "{out}");
+    }
+
+    #[test]
+    fn base64_is_the_rfc_4648_vectors() {
+        for (plain, coded) in
+            [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foob", "Zm9vYg=="), ("fooba", "Zm9vYmE="), ("foobar", "Zm9vYmFy")]
+        {
+            assert_eq!(base64(plain.as_bytes()), coded);
+        }
+        assert_eq!(base64(&[0xfb, 0xff]), "+/8=");
     }
 
     #[test]

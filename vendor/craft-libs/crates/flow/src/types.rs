@@ -88,11 +88,6 @@ impl Dropped {
             ),
         }
     }
-
-    /// Whether this thread's import has logged this kind ([`dropped`]).
-    pub fn reported(self) -> bool {
-        REPORTED.with(|r| r.get() & (1u8 << (self as u8)) != 0)
-    }
 }
 
 /// Log that the importer left something of `kind` out: once per kind per imported document
@@ -415,28 +410,6 @@ pub fn ranged_anchors(blocks: &[FBlock]) -> std::collections::HashSet<String> {
     let (mut started, mut ranged) = Default::default();
     walk(blocks, 0, &mut started, &mut ranged);
     ranged
-}
-
-/// `blocks` with each table replaced by the blocks of its cells, row by row (nested tables too),
-/// for places that hold paragraphs only.
-pub fn flatten_tables(blocks: &[FBlock]) -> Vec<FBlock> {
-    let mut out = Vec::new();
-    let mut stack: Vec<std::slice::Iter<'_, FBlock>> = vec![blocks.iter()];
-    while let Some(top) = stack.last_mut() {
-        match top.next() {
-            Some(FBlock::Para(p)) => out.push(FBlock::Para(p.clone())),
-            Some(FBlock::Table(t)) => {
-                // Cells in reverse so they come off the stack in order.
-                for c in t.rows.iter().rev().flat_map(|r| r.iter().rev()) {
-                    stack.push(c.blocks.iter());
-                }
-            }
-            None => {
-                stack.pop();
-            }
-        }
-    }
-    out
 }
 
 /// A comment in a flow ([`Inline::Comment`]).
@@ -793,70 +766,6 @@ impl Para {
         }
         s
     }
-    /// [`Self::text`] as it reads on screen: text set in a symbol font (Symbol, Wingdings…) as
-    /// its Unicode equivalents ([`craft_wordmodel::symbol_fonts`]), for plain-text export.
-    pub fn shown_text(&self) -> String {
-        let mut s = String::new();
-        for i in &self.inlines {
-            match i {
-                Inline::Text(t, f) => match f.font.as_deref() {
-                    Some(font) if craft_wordmodel::symbol_fonts::is_symbol_font(font) => {
-                        s.push_str(&craft_wordmodel::symbol_fonts::map_text(font, t))
-                    }
-                    _ => s.push_str(t),
-                },
-                Inline::Field { instr, .. } if shows_nothing(instr) => {}
-                Inline::Equation { linear: t, .. }
-                | Inline::Ruby { base: t, .. }
-                | Inline::Field { result: t, .. }
-                | Inline::Control { text: t, .. } => s.push_str(t),
-                Inline::Image(_)
-                | Inline::Anchor(_)
-                | Inline::Figure(_)
-                | Inline::Chart(_)
-                | Inline::Note { .. }
-                | Inline::Comment { .. }
-                | Inline::CommentEnd(_)
-                | Inline::Shape { .. }
-                | Inline::Group { .. }
-                | Inline::FieldStart(_)
-                | Inline::FieldEnd
-                | Inline::AnchorEnd(_) => {}
-            }
-        }
-        s
-    }
-    pub fn is_empty(&self) -> bool {
-        self.inlines.iter().all(|i| matches!(i, Inline::Text(t, _) if t.is_empty()))
-    }
-
-    /// Remove whitespace at the very start and end of the paragraph's text.
-    pub fn trim(&mut self) {
-        const WS: &[char] = &[' ', '\t', '\r', '\n'];
-        self.trim_with(WS, WS);
-    }
-
-    /// Remove the characters in `start` from the start of the paragraph's text and those in
-    /// `end` from its end.
-    pub fn trim_with(&mut self, start: &[char], end: &[char]) {
-        // The leading spans that trim to nothing go in one `drain`: removing them one at a time
-        // shifted the rest each time, quadratic in a run of separately formatted line breaks.
-        let k = self.inlines.iter().take_while(|i| matches!(i, Inline::Text(t, _) if t.trim_start_matches(start).is_empty())).count();
-        self.inlines.drain(..k);
-        if let Some(Inline::Text(t, _)) = self.inlines.first_mut() {
-            let cut = t.len() - t.trim_start_matches(start).len();
-            t.replace_range(..cut, "");
-        }
-        while let Some(Inline::Text(t, _)) = self.inlines.last_mut() {
-            let n = t.trim_end_matches(end).len();
-            t.truncate(n);
-            if t.is_empty() {
-                self.inlines.pop();
-            } else {
-                break;
-            }
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -975,70 +884,6 @@ impl FTable {
     pub fn cols(&self) -> usize {
         self.rows.iter().map(|r| r.iter().map(|c| c.colspan.clamp(1, 63) as usize).sum::<usize>()).max().unwrap_or(0)
     }
-    /// Grid column widths from the cells that give one (after [`Self::insert_covered`], so a
-    /// cell's column counts those spanned from rows above), when every column has one.
-    pub fn widths_from_cells(&mut self) {
-        let mut widths = vec![None; self.cols()];
-        for row in &self.rows {
-            let mut g = 0;
-            for c in row {
-                if let (Some(w), Some(slot)) = (c.width, widths.get_mut(g)) {
-                    slot.get_or_insert(w);
-                }
-                g += c.colspan.clamp(1, 63) as usize;
-            }
-        }
-        self.widths = widths.into_iter().collect::<Option<Vec<f32>>>().unwrap_or_default();
-    }
-
-    /// After an importer that gives `rowspan` but no placeholder cells (HTML): insert covered
-    /// cells into the rows below each spanning cell.
-    pub fn insert_covered(&mut self) {
-        // Each spanning cell touches up to `rowspan - 1` rows below it; a table of many rows each
-        // carrying a large rowspan would otherwise be O(rows × rowspan) covered cells, each of
-        // which becomes a document cell downstream. Cap the total touched so a small file can't
-        // multiply into a huge table, whatever the rowspans claim.
-        const MAX_COVERED_WORK: usize = 1 << 17;
-        let mut work = 0usize;
-        let nrows = self.rows.len();
-        for r in 0..nrows {
-            let mut g = 0usize;
-            let mut ci = 0usize;
-            while let Some(c) = self.rows.get(r).and_then(|row| row.get(ci)) {
-                let (span, rs, vmerge_restart) = (c.colspan.clamp(1, 63) as usize, c.rowspan.clamp(1, 1000) as usize, c.vmerge_restart);
-                if rs > 1 {
-                    for k in 1..rs {
-                        work += 1;
-                        if work > MAX_COVERED_WORK {
-                            return;
-                        }
-                        let Some(row) = self.rows.get_mut(r + k) else { break };
-                        // Find the index in that row at grid column `g`.
-                        let mut x = 0usize;
-                        let mut at = row.len();
-                        for (i, cc) in row.iter().enumerate() {
-                            if x >= g {
-                                at = i;
-                                break;
-                            }
-                            x += cc.colspan.clamp(1, 63) as usize;
-                        }
-                        if at < row.len() && x == g && row[at].covered && (vmerge_restart || row[at].synthetic_covered) {
-                            // Row already has a matching explicit continuation (when this cell had
-                            // `mso-yfti-vmerge:restart`) or a synthetic placeholder from an earlier
-                            // row. Avoid adding a duplicate covered cell which would make the row ragged.
-                            continue;
-                        }
-                        if row.len() < 64 {
-                            row.insert(at, Cell { colspan: span as u32, covered: true, synthetic_covered: true, ..Default::default() });
-                        }
-                    }
-                }
-                g += span;
-                ci += 1;
-            }
-        }
-    }
 }
 
 /// A block of a flow. (Most are paragraphs: boxing them for the tables' sake would cost every
@@ -1078,22 +923,6 @@ pub fn equations_as_text(inlines: &[Inline]) -> std::borrow::Cow<'_, [Inline]> {
         match i {
             Inline::Equation { linear, .. } => p.push_text(linear, &Fmt::default()),
             Inline::Text(t, f) => p.push_text(t, f),
-            other => p.inlines.push(other.clone()),
-        }
-    }
-    std::borrow::Cow::Owned(p.inlines)
-}
-
-/// `inlines` with ruby as its base text, for formats that have no ruby markup: the base text (and
-/// everything around it) keeps its formatting, and the reading is left out.
-pub fn ruby_as_text(inlines: &[Inline]) -> std::borrow::Cow<'_, [Inline]> {
-    if !inlines.iter().any(|i| matches!(i, Inline::Ruby { .. })) {
-        return std::borrow::Cow::Borrowed(inlines);
-    }
-    let mut p = Para::default();
-    for i in inlines {
-        match i {
-            Inline::Ruby { base, fmt, .. } => p.push_text(base, fmt),
             other => p.inlines.push(other.clone()),
         }
     }

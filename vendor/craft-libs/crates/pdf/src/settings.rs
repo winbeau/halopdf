@@ -9,8 +9,8 @@
 pub mod checks;
 pub mod presets;
 
-pub use checks::{ColorMode, ProfileCatalog, ProfileKind, SettingsError, SettingsWarning};
-pub use presets::{PdfPreset, builtin_preset, builtin_presets, default_preset_name};
+pub use checks::{ColorMode, ProfileCatalog, SettingsError, SettingsWarning};
+pub use presets::{PdfPreset, builtin_presets, default_preset_name};
 
 /// A closed list of choices (a settings enum), for UIs that show it as a dropdown.
 pub trait Choice: Copy + 'static {
@@ -153,11 +153,6 @@ impl Compatibility {
     /// The version has PDF layers (optional content, PDF 1.5).
     pub fn has_layers(self) -> bool {
         matches!(self, Self::Pdf15 | Self::Pdf16 | Self::Pdf17 | Self::Pdf20)
-    }
-
-    /// The version has a page's `UserUnit` (PDF 1.6).
-    pub fn has_user_unit(self) -> bool {
-        matches!(self, Self::Pdf16 | Self::Pdf17 | Self::Pdf20)
     }
 }
 
@@ -451,13 +446,6 @@ impl Default for MarkSettings {
     }
 }
 
-impl MarkSettings {
-    /// Any mark is on.
-    pub fn any(&self) -> bool {
-        self.trim || self.registration || self.color_bars || self.page_info
-    }
-}
-
 /// Bleed (Marks and Bleeds section), in points.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -569,50 +557,9 @@ impl SecuritySettings {
     pub fn protected(&self) -> bool {
         !self.open_password.is_empty() || !self.permissions_password.is_empty()
     }
-
-    /// Some permission is withheld (only a permissions password applies them).
-    pub fn restricts(&self) -> bool {
-        self.printing != Printing::High || self.changes != Changes::Any || !self.copy || !self.screen_reader
-    }
-
-    /// The encryption dictionary's `P` entry: the permission bits (1-based bit numbers of the PDF
-    /// reference's user access permissions). Everything is allowed without a permissions password.
-    pub fn permission_bits(&self) -> i32 {
-        if self.permissions_password.is_empty() {
-            return !3;
-        }
-        let bit = |n: u32| 1u32 << (n - 1);
-        // Bits 1–2 are clear; the reserved bits 7–8 and 13–32 are set.
-        let mut p = 0xFFFF_F0C0u32;
-        p |= match self.printing {
-            Printing::None => 0,
-            Printing::Low => bit(3),
-            Printing::High => bit(3) | bit(12),
-        };
-        p |= match self.changes {
-            Changes::None => 0,
-            Changes::Pages => bit(11),
-            Changes::Forms => bit(9),
-            Changes::Comments => bit(6) | bit(9),
-            Changes::Any => bit(4) | bit(6) | bit(9) | bit(11),
-        };
-        if self.copy {
-            p |= bit(5);
-        }
-        // Content copied may always be read out by screen readers.
-        if self.copy || self.screen_reader {
-            p |= bit(10);
-        }
-        p as i32
-    }
 }
 
 impl PdfSettings {
-    /// Layers and sublayers are written as PDF layers: asked for, at a version that has them.
-    pub fn writes_layers(&self) -> bool {
-        self.create_layers && self.compatibility.has_layers()
-    }
-
     /// The file is PDF 1.3 (asked for, or a PDF/X-1a or PDF/X-3 file): it has no transparency (the
     /// app flattens it, see [`Self::flattener_preset`]), is written with the PDF 1.4 settings, and
     /// its header and metadata say 1.3.

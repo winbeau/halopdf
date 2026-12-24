@@ -20,8 +20,8 @@ let back = from_doc(&doc);
 assert!(matches!(&back.blocks[..], [FBlock::Para(p)] if p.kind == Kind::Heading(1) && p.text() == "Title"));
 ```
 
-Also here: picture sniffing and sizing (`sniff_image`, `image_px`, `make_img`), CSS colours
-(`parse_color`), base64 and `data:` URIs, list labels (`ListCounter`), and the one-warning-per-kind
+Also here: picture sniffing and sizing (`sniff_image`, `image_px`, `make_img`),
+list labels (`ListCounter`), and the one-warning-per-kind
 report of what an importer leaves out to stay within a limit (`Dropped`, `begin_import`,
 `dropped`).
 

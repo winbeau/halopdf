@@ -316,18 +316,6 @@ impl El {
     }
 }
 
-/// UTF-16 LE/BE text with a byte-order mark as UTF-8 (`None` without one). Lossy: an unpaired
-/// surrogate becomes U+FFFD and a trailing odd byte is dropped. The result is at most 1.5× the input.
-pub(crate) fn utf16_to_utf8(bytes: &[u8]) -> Option<String> {
-    let (rest, le) = match bytes.get(..2) {
-        Some([0xFF, 0xFE]) => (bytes.get(2..)?, true),
-        Some([0xFE, 0xFF]) => (bytes.get(2..)?, false),
-        _ => return None,
-    };
-    let units = rest.as_chunks::<2>().0.iter().map(|c| if le { u16::from_le_bytes(*c) } else { u16::from_be_bytes(*c) });
-    Some(char::decode_utf16(units).map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER)).collect())
-}
-
 /// Parse XML bytes into the root element.
 pub fn parse(bytes: &[u8]) -> Result<El, DocxError> {
     parse_ns(bytes, &[])
@@ -627,8 +615,6 @@ mod tests {
         {
             let _ = parse(b);
         }
-        assert_eq!(utf16_to_utf8(&[0xFF, 0xFE, b'a', 0, 0x00, 0xD8, b'b']).as_deref(), Some("a\u{FFFD}"));
-        assert_eq!(utf16_to_utf8(b"<a/>"), None);
     }
 
     #[test]

@@ -16,8 +16,7 @@ on no other Craft crate.
 - `Tiff::parse_with_status` returns the best-effort tree with a completeness flag for callers that must
   distinguish a clean absence from an IFD, entry, or pointer that could not be inspected.
 - `parse_ifd_at(data, offset, order, base, bigtiff, opts)` parses an IFD whose offsets are relative to an
-  arbitrary base; `makernote::parse_makernote` knows the header / byte-order / offset-base conventions of
-  Canon, Nikon (types 1 and 3), Sony, Fujifilm, Olympus (old and new), Panasonic and Pentax notes.
+  arbitrary base.
 - `image::ImageInfo` — width/height, bits, samples, compression, photometric, planar config, predictor,
   sample format and the strip or tile chunk list (`chunks()`, `chunk_bytes()`); missing byte counts are
   inferred.

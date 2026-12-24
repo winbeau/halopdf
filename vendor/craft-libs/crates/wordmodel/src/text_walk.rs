@@ -1,7 +1,6 @@
 use super::block::{Block, Blocks};
-use super::parts::PartKind;
 use super::position::Path;
-use super::{InlineObject, Numbering, numbering, para, section, styles};
+use super::{Numbering, numbering, para, section, styles};
 
 /// Words in `s`, as Word counts them: tokens separated by whitespace that contain at least one
 /// alphanumeric char, plus each Han ideograph and kana as a word of its own (Chinese and Japanese
@@ -35,28 +34,8 @@ fn is_cjk_word(c: char) -> bool {
     ) && c.is_alphanumeric()
 }
 
-/// Characters in `s`, as the Word Count dialog counts them ("Characters (with spaces)"):
-/// paragraph breaks aren't characters (#2797).
-pub fn count_chars(s: &str) -> usize {
-    s.chars().filter(|c| *c != '\n' && *c != '\r').count()
-}
-
-/// Characters in `s` ignoring every whitespace character, as the Word Count dialog counts them
-/// ("Characters (no spaces)"; #2797).
-pub fn count_chars_no_spaces(s: &str) -> usize {
-    s.chars().filter(|c| !c.is_whitespace()).count()
-}
-
 /// How deep in nested tables `Document::para_paths` goes: cells below this are skipped.
 pub const PARA_WALK_DEPTH: usize = 16;
-
-/// The note and text box stories an object shows, for `Document::reachable`.
-pub fn notes_and_boxes(o: &InlineObject) -> Vec<(u32, &'static [PartKind])> {
-    match o {
-        InlineObject::NoteRef { id, .. } => vec![(*id, &[PartKind::Footnote, PartKind::Endnote][..])],
-        o => o.text_boxes().into_iter().map(|id| (id, &[PartKind::TextBox][..])).collect(),
-    }
-}
 
 pub fn walk(bl: &Blocks, prefix: &mut Vec<u32>, out: &mut Vec<Path>, depth: usize) {
     if depth > PARA_WALK_DEPTH {
@@ -133,8 +112,6 @@ pub enum TextMode {
     Plain,
     /// As shown on screen ([`Paragraph::shown_text`]).
     Shown,
-    /// Without tracked deletions ([`Paragraph::final_text`]).
-    Final,
 }
 
 pub fn text_of(bl: &Blocks, out: &mut String, depth: usize, mode: TextMode) {
@@ -147,7 +124,6 @@ pub fn text_of(bl: &Blocks, out: &mut String, depth: usize, mode: TextMode) {
                 out.push_str(&match mode {
                     TextMode::Plain => p.plain_text(),
                     TextMode::Shown => p.shown_text(),
-                    TextMode::Final => p.final_text(),
                 });
                 out.push('\n');
             }

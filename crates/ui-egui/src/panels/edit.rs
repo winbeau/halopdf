@@ -397,8 +397,53 @@ impl HaloPdfApp {
 
     /// Apply the open paragraph's formatting as one change; the paragraph stays open.
     pub(crate) fn apply_line_format(&mut self, ctx: &egui::Context, index: usize, ed: crate::edit_text_ui::LineEditor) {
-        let edit = halopdf_engine::Edit::EditTextBlock { page: ed.page, block: ed.block, text: ed.text.clone(), style: ed.style() };
+        let edit = ed.format_edit();
         self.change_open_text(ctx, index, ed, edit);
+    }
+
+    /// Makes the edits of `paragraphs`, each of which has text selected on the page, all in one step. The selection stays, so
+    /// that the next change is for the same letters. Whether they were made.
+    pub(crate) fn format_several(
+        &mut self,
+        ctx: &egui::Context,
+        index: usize,
+        paragraphs: Vec<(crate::edit_text_ui::LineEditor, halopdf_engine::Edit)>,
+    ) -> bool {
+        use crate::format_text_ui::chosen;
+        let id = self.views[index].id;
+        let Some(doc) = self.session.get(id).filter(|_| !paragraphs.is_empty()) else { return false };
+        let (paragraphs, edits): (Vec<_>, Vec<_>) = paragraphs.into_iter().unzip();
+        let planned = doc.format_several(edits);
+        let ahead: Vec<usize> = paragraphs.iter().map(|ed| ed.letters_ahead(&doc.text_blocks(ed.page))).collect();
+        let kept = chosen::keep(&self.views[index].session);
+        let edit = match planned {
+            Ok(edit) => edit,
+            Err(e) => {
+                let label = halopdf_engine::Edit::Batch { label: halopdf_engine::FORMAT_SEVERAL.into(), edits: Vec::new() }.label();
+                self.refuse_edit(&label, &e);
+                return false;
+            }
+        };
+        if !self.apply_edit(ctx, edit) {
+            return false;
+        }
+        let Some(doc) = self.session.get(id) else { return true };
+        let page = paragraphs.first().map_or(0, |ed| ed.page);
+        let (blocks, lines) = (doc.text_blocks(page), std::sync::Arc::new(doc.text_lines(page)));
+        let mut now = Vec::with_capacity(paragraphs.len());
+        for (mut ed, ahead) in paragraphs.into_iter().zip(ahead) {
+            ed.applied();
+            if ed.take_up(&blocks, ahead, std::sync::Arc::clone(&lines)) {
+                now.push(ed);
+            }
+        }
+        let forms = doc.paragraph_forms(page, &now.iter().map(|ed| ed.block).collect::<Vec<_>>());
+        now.iter_mut().zip(forms).for_each(|(ed, form)| ed.set_as(form));
+        let session = &mut self.views[index].session;
+        if session.text.selection.is_none() && kept.is_some() {
+            (session.kept, session.chosen) = (kept, Some(chosen::Choice::after(doc.edit_generation(), now)));
+        }
+        true
     }
 
     /// Applies `edit`, which changes how the open paragraph `ed` looks; the paragraph stays open with the same letters
@@ -412,11 +457,16 @@ impl HaloPdfApp {
     ) -> bool {
         let id = self.views[index].id;
         let ahead = self.session.get(id).map_or(0, |doc| ed.letters_ahead(&doc.text_blocks(ed.page)));
+        // Text selected on the page isn't open yet: the first change opens it, unless it is refused.
+        let open = self.views[index].session.line_editor.is_some();
         let applied = self.apply_edit(ctx, edit);
+        if !open && !applied {
+            return false;
+        }
         if applied {
             ed.applied();
             if let Some(doc) = self.session.get(id)
-                && ed.take_up(&doc.text_blocks(ed.page), ahead, doc.text_lines(ed.page))
+                && ed.take_up(&doc.text_blocks(ed.page), ahead, std::sync::Arc::new(doc.text_lines(ed.page)))
             {
                 ed.set_as(doc.paragraph_form(ed.page, ed.block).unwrap_or_default());
                 // The page has the paragraph's text: its typing history restarts from it.
@@ -424,7 +474,17 @@ impl HaloPdfApp {
                 ed.history.restart(now);
             }
         }
-        self.views[index].session.line_editor = Some(ed);
+        self.open_as(index, ed);
         applied
+    }
+
+    /// Shows `ed` as the open paragraph, with Edit text in hand.
+    fn open_as(&mut self, index: usize, ed: crate::edit_text_ui::LineEditor) {
+        if self.quick_tool != crate::QuickTool::EditText {
+            self.quick_tool = crate::QuickTool::EditText;
+            self.left = crate::LeftPanel::Tool("edit");
+            self.views[index].clear_selection();
+        }
+        self.views[index].session.line_editor = Some(ed);
     }
 }

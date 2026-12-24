@@ -30,7 +30,7 @@ const TABS: [(&str, &str); 8] = [
     ("Convert", "convert"),
     ("View", "view"),
 ];
-const NO_TEXT: &str = "Choose Edit text and click the text to format, or select added text";
+const NO_TEXT: &str = "Select the text to format first";
 
 fn harness_at(size: egui::Vec2) -> App {
     harness_with(size, 0.25)

@@ -70,8 +70,13 @@ impl FontPreview {
 
 /// Text to show in another font.
 enum Text {
-    Paragraph(Box<LineEditor>),
-    Added { page: usize, index: usize, text: Box<AddedText> },
+    /// What is selected in paragraphs of one page.
+    Paragraphs(Vec<LineEditor>),
+    Added {
+        page: usize,
+        index: usize,
+        text: Box<AddedText>,
+    },
 }
 
 /// Previews `family` on the page, or ends the preview.
@@ -99,8 +104,9 @@ fn text(app: &HaloPdfApp) -> Option<(Text, usize, (bool, bool))> {
     match target {
         Target::Paragraph(ed) if !ed.over_scan() && !ed.at_caret() => {
             let page = ed.page;
-            Some((Text::Paragraph(ed), page, weight))
+            Some((Text::Paragraphs(vec![*ed]), page, weight))
         }
+        Target::Several(all) => all.first().map(|ed| ed.page).map(|page| (Text::Paragraphs(all), page, weight)),
         Target::Added { page, index, text } => Some((Text::Added { page, index, text: Box::new(text) }, page, weight)),
         _ => None,
     }
@@ -118,18 +124,19 @@ fn job(
     let mut preview = app.session.get(id)?.format_preview(page)?;
     Some(move || {
         let bytes = Arc::new(crate::files::read_face(&path, face).ok()?);
-        let edit = match text {
-            Text::Paragraph(mut ed) => {
-                ed.choose_font_file(bytes, "");
-                Edit::EditTextBlock { page: ed.page, block: ed.block, text: ed.text.clone(), style: ed.style() }
+        let edits = match text {
+            // The last first, which leaves those before it their numbers.
+            Text::Paragraphs(mut all) => {
+                all.iter_mut().for_each(|ed| ed.choose_font_file(bytes.clone(), ""));
+                all.iter().rev().map(LineEditor::format_edit).collect()
             }
             Text::Added { page, index, text } => {
                 let resource = preview.font_name(&bytes)?;
                 let text = AddedText { font_resource: Some(resource), bold: false, italic: false, ..*text };
-                Edit::UpdateContent { page, index, content: AddedContent::Text(text) }
+                vec![Edit::UpdateContent { page, index, content: AddedContent::Text(text) }]
             }
         };
-        preview.render(&[edit], scale).ok()
+        preview.render(&edits, scale).ok()
     })
 }
 

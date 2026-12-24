@@ -152,8 +152,6 @@ pub enum EncloseShape {
 }
 
 impl EncloseShape {
-    pub const ALL: [EncloseShape; 4] = [EncloseShape::Circle, EncloseShape::Square, EncloseShape::Triangle, EncloseShape::Diamond];
-
     /// The symbol in the field code.
     pub fn symbol(self) -> char {
         match self {
@@ -179,17 +177,6 @@ impl EncloseShape {
             _ => return None,
         })
     }
-    pub fn name(self) -> &'static str {
-        match self {
-            EncloseShape::Circle => "circle",
-            EncloseShape::Square => "square",
-            EncloseShape::Triangle => "triangle",
-            EncloseShape::Diamond => "diamond",
-        }
-    }
-    pub fn parse(s: &str) -> Option<EncloseShape> {
-        EncloseShape::ALL.into_iter().find(|k| k.name().eq_ignore_ascii_case(s.trim()))
-    }
 }
 
 /// Shrink the text to fit the shape, or enlarge the shape around the text.
@@ -198,22 +185,6 @@ pub enum EncloseStyle {
     #[default]
     Shrink,
     Enlarge,
-}
-
-impl EncloseStyle {
-    pub fn name(self) -> &'static str {
-        match self {
-            EncloseStyle::Shrink => "shrink",
-            EncloseStyle::Enlarge => "enlarge",
-        }
-    }
-    pub fn parse(s: &str) -> Option<EncloseStyle> {
-        match s.trim().to_ascii_lowercase().as_str() {
-            "shrink" => Some(EncloseStyle::Shrink),
-            "enlarge" => Some(EncloseStyle::Enlarge),
-            _ => None,
-        }
-    }
 }
 
 /// Enclosed characters: an `EQ \o` field with an enclosure symbol and the text.

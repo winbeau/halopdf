@@ -1,5 +1,6 @@
 //! The crate's integration tests, linked into one test binary.
 
+mod aligned_in_turn;
 mod bold_and_italic;
 mod cells;
 mod clipped_rows;
@@ -12,9 +13,11 @@ mod hairlines_form_inherits_width;
 mod hairlines_paths;
 mod hairlines_shared_form;
 mod hairlines_streams;
+mod headings;
 mod letters_stay;
 mod lines_along_text;
 mod make_room;
+mod pieced_rows;
 mod printer_marks_accented_label;
 mod printer_marks_bleed_reach;
 mod printer_marks_boxes;

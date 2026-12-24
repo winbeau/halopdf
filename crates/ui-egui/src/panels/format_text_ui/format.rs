@@ -24,7 +24,27 @@ pub(crate) struct Format {
     pub paragraph_spacing: f64,
 }
 
+/// A value that `a` and `b` share.
+fn same<T: PartialEq>(a: Option<T>, b: &Option<T>) -> Option<T> {
+    a.filter(|a| b.as_ref() == Some(a))
+}
+
 impl Format {
+    /// How the paragraph `ed` is set, with what is selected in it.
+    pub(super) fn of_paragraph(ed: &crate::edit_text_ui::LineEditor, sources: &[(String, String)]) -> Self {
+        Self::of(&Target::Paragraph(Box::new(ed.clone())), sources)
+    }
+
+    /// What it shares with `other`. How a paragraph is set stays its own: that is always shown as one value.
+    fn shared(self, other: Format) -> Self {
+        Format {
+            text: crate::edit_text_ui::shared(self.text, other.text),
+            font: same(self.font, &other.font),
+            family: same(self.family, &other.family),
+            ..self
+        }
+    }
+
     /// Whether all of the letters are bold, and italic.
     pub(crate) fn weight(&self) -> (bool, bool) {
         (self.text.bold == Some(true), self.text.italic == Some(true))
@@ -32,6 +52,11 @@ impl Format {
 
     /// How `target` is set. `sources` are the fonts of its page, by resource and face.
     pub(crate) fn of(target: &Target, sources: &[(String, String)]) -> Self {
+        if let Target::Several(all) = target
+            && let Some(format) = all.iter().map(|ed| Self::of_paragraph(ed, sources)).reduce(Self::shared)
+        {
+            return format;
+        }
         let look = target.look();
         let extras = target.extras();
         let paragraphs = target.paragraphs();
@@ -51,7 +76,7 @@ impl Format {
         };
         let (text, font, family) = match target {
             Target::Paragraph(ed) => ed.letters(sources),
-            Target::Draft(_) | Target::Added { .. } | Target::Armed(_) => {
+            Target::Several(_) | Target::Draft(_) | Target::Added { .. } | Target::Armed(_) => {
                 let face = |resource: &String| sources.iter().find(|(own, _)| own == resource).map(|(_, face)| face.clone());
                 let font = look.font_resource.as_ref().and_then(face).unwrap_or_else(|| look.family.label().to_string());
                 // A document font has its own style.

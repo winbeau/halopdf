@@ -1,4 +1,4 @@
-use super::{DocInfo, Edit, MAX_OUTLINES, PageGeometry, PageSession, PageXform, Pos2, Rect, user_box};
+use super::{DocInfo, Edit, MAX_OUTLINES, PageGeometry, PageSession, PageXform, Pos2, Rect, Stroke, user_box};
 use crate::canvas::page_parts::{Owner, PageLayer, PagePart, PagePress};
 use craft::behavior::geometry::{
     BoxAllow, BoxPart, BoxRules, BoxState, CropBox, CropGuide, ScaleRule, SnapKind, SnapOptions, SnapTarget, TransformMode,
@@ -797,6 +797,7 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         return None;
     }
     let page = press.page;
+    let xf = session.page_xform(page, geo);
     (session.lying, session.open_reread) = (None, None);
     // A click on a picture leaves the paragraph that is open, as one on the paper does: on a scan the picture is the page.
     // It does no more than that when there is text to apply.
@@ -809,13 +810,15 @@ pub(crate) fn picture_press(session: &mut PageSession, doc: &halopdf_engine::Doc
         }
     }
     let grouped = doc.page_images(page).get(index).is_some_and(|im| im.is_form) && session.pending_edit.is_none() && doc.grouped_text_at(page, index);
-    if grouped && let Some(xf) = session.page_xform(page, geo) {
+    if grouped && let Some(xf) = xf {
         let (x, y) = screen_to_user(&xf, &doc.info, page, start.origin);
         session.image_selection = None;
         session.grouped_text_click = Some((page, [x, y]));
+        // The caret goes where the click is, once the paragraph is there.
+        session.stroke = Some(Stroke::before_its_paragraph(page, xf.screen_to_view(start.origin)));
         return Some(Edit::PrepareText { page });
     }
-    let waiting = session.page_xform(page, geo).and_then(|xf| waiting_for_text(session, doc, page, &xf, start.origin));
+    let waiting = xf.and_then(|xf| waiting_for_text(session, doc, page, &xf, start.origin));
     session.image_selection = Some(ImageSelection { waiting, ..ImageSelection::at(page, index) });
     None
 }

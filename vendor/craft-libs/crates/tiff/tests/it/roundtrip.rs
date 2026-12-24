@@ -276,9 +276,6 @@ fn exercise(t: &Tiff, data: &[u8]) {
             let _ = e.value.as_str();
         }
     }
-    if let Some(e) = t.exif().and_then(|x| x.get(tags::MAKER_NOTE)) {
-        let _ = craft_tiff::makernote::parse_makernote(data, e.offset, e.count() as u64, t.order, "NIKON");
-    }
 }
 
 proptest! {

@@ -186,11 +186,6 @@ impl Raster {
     pub fn bytes(&self) -> &[u8] {
         bytemuck::cast_slice(&self.words)
     }
-    /// Consumes the raster and returns the pixels as one `u32` per pixel (the RGBA8 bytes in memory
-    /// order).
-    pub fn into_words(self) -> Vec<u32> {
-        self.words
-    }
 }
 
 /// Renders `page` into a newly allocated raster.

@@ -264,27 +264,6 @@ impl Highlight {
     pub fn from_ooxml(s: &str) -> Highlight {
         Highlight::ALL.iter().copied().find(|h| h.ooxml() == s).unwrap_or(Highlight::None)
     }
-    pub fn name(self) -> &'static str {
-        match self {
-            Highlight::None => "No Color",
-            Highlight::Yellow => "Yellow",
-            Highlight::BrightGreen => "Bright Green",
-            Highlight::Turquoise => "Turquoise",
-            Highlight::Pink => "Pink",
-            Highlight::Blue => "Blue",
-            Highlight::Red => "Red",
-            Highlight::DarkBlue => "Dark Blue",
-            Highlight::Teal => "Teal",
-            Highlight::Green => "Green",
-            Highlight::Violet => "Violet",
-            Highlight::DarkRed => "Dark Red",
-            Highlight::DarkYellow => "Dark Yellow",
-            Highlight::Gray50 => "Gray-50%",
-            Highlight::Gray25 => "Gray-25%",
-            Highlight::Black => "Black",
-            Highlight::White => "White",
-        }
-    }
 }
 
 /// The text size, in points, of a run whose size no style or default sets.
@@ -703,12 +682,6 @@ impl CharProps {
     /// ([`Self::sym_font`]), else the run's font.
     pub fn shown_font(&self) -> Option<&str> {
         self.sym_font.as_deref().filter(|f| !f.trim().is_empty()).or(self.font.as_deref())
-    }
-    /// The same formatting for text typed or painted next to a symbol: without the symbol's own
-    /// font.
-    pub fn without_symbol(mut self) -> CharProps {
-        self.sym_font = None;
-        self
     }
     /// Clear direct formatting but keep what isn't "formatting" (links, revisions, character style
     /// is cleared too, as Word's Clear Formatting does).
