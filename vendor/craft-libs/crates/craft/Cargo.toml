@@ -308,7 +308,6 @@ text-ukrainian = ["text", "craft-text/ukrainian"]
 theme-store = ["dep:craft-theme-store"]
 
 tiff = ["dep:craft-tiff"]
-tiff-plain-rgba16 = ["tiff", "craft-tiff/plain-rgba16"]
 
 tracked = ["dep:craft-tracked"]
 tracked-serde = ["tracked", "craft-tracked/serde"]

@@ -3,12 +3,9 @@
 //! - [`Tiff::parse`] reads classic TIFF and BigTIFF in both byte orders, following the IFD chain,
 //!   `SubIFDs`, and the Exif / GPS / Interoperability IFD pointers. All field types of TIFF 6.0,
 //!   the TIFF 6.0 supplement (`IFD`) and BigTIFF (`LONG8`, `SLONG8`, `IFD8`) are decoded.
-//! - [`parse_ifd_at`] parses a single IFD with an arbitrary offset base — the building block for
-//!   maker-note IFDs ([`makernote`]).
+//! - [`parse_ifd_at`] parses a single IFD with an arbitrary offset base.
 //! - [`image::ImageInfo`] describes the pixel layout of an IFD (strips or tiles, planar config,
 //!   compression, predictor) and enumerates its [`image::Chunk`]s.
-//! - [`ycbcr`] converts YCbCr samples to RGB (ReferenceBlackWhite, YCbCrCoefficients) and decodes
-//!   uncompressed and PackBits subsampled YCbCr images; [`packbits`] decompresses PackBits.
 //! - [`writer::TiffWriter`] writes IFD trees (with strips/tiles, `SubIFDs` and pointer IFDs) in
 //!   either byte order, classic or BigTIFF.
 //!
@@ -22,22 +19,12 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
-/// Bounded classic TIFF directory reader with lazy value access.
-pub mod classic;
-
 pub mod image;
-pub mod makernote;
-pub mod packbits;
-/// Plain, uncompressed classic TIFF writing for existing RGBA16 callers.
-#[cfg(feature = "plain-rgba16")]
-pub mod plain;
-pub mod probe;
 mod reader;
 pub mod tags;
 pub mod writer;
-pub mod ycbcr;
 
-pub use reader::{DirectoryEntries, EntrySpan, ParseOptions, decode as decode_value, directory_entries, entry_span, parse_ifd_at};
+pub use reader::{ParseOptions, parse_ifd_at};
 pub use writer::{IfdBuilder, ImageData, TiffWriter};
 
 use serde::{Deserialize, Serialize};
@@ -291,17 +278,6 @@ impl Value {
         }
     }
 
-    /// Value `i` as a signed integer (integer types only).
-    pub fn get_i64(&self, i: usize) -> Option<i64> {
-        match self {
-            Value::SByte(v) => v.get(i).map(|&x| x as i64),
-            Value::SShort(v) => v.get(i).map(|&x| x as i64),
-            Value::SLong(v) => v.get(i).map(|&x| x as i64),
-            Value::SLong8(v) => v.get(i).copied(),
-            _ => self.get_u64(i).and_then(|x| i64::try_from(x).ok()),
-        }
-    }
-
     /// All values as `f64` (missing/invalid entries skipped for rationals with zero denominators → 0).
     pub fn to_f64_vec(&self) -> Vec<f64> {
         (0..self.len_values()).map(|i| self.get_f64(i).unwrap_or(0.0)).collect()
@@ -360,15 +336,6 @@ pub struct Entry {
     pub offset: u64,
 }
 
-impl Entry {
-    pub fn field_type(&self) -> FieldType {
-        self.value.field_type()
-    }
-    pub fn count(&self) -> usize {
-        self.value.count()
-    }
-}
-
 /// An Image File Directory with its child IFDs already resolved.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Ifd {
@@ -406,14 +373,8 @@ impl Ifd {
     pub fn u16(&self, tag: u16) -> Option<u16> {
         self.value(tag)?.get_u64(0).map(|v| v.min(u16::MAX as u64) as u16)
     }
-    pub fn i64(&self, tag: u16) -> Option<i64> {
-        self.value(tag)?.get_i64(0)
-    }
     pub fn f64(&self, tag: u16) -> Option<f64> {
         self.value(tag)?.get_f64(0)
-    }
-    pub fn f64s(&self, tag: u16) -> Option<Vec<f64>> {
-        self.value(tag).map(|v| v.to_f64_vec())
     }
     pub fn u64s(&self, tag: u16) -> Option<Vec<u64>> {
         self.value(tag).map(|v| v.to_u64_vec())
@@ -421,9 +382,6 @@ impl Ifd {
     /// Text value (ASCII, or UTF-8 bytes).
     pub fn string(&self, tag: u16) -> Option<String> {
         self.value(tag)?.as_str().filter(|s| !s.is_empty())
-    }
-    pub fn bytes(&self, tag: u16) -> Option<&[u8]> {
-        self.value(tag)?.as_bytes()
     }
 
     /// This IFD and all descendants (sub-IFDs, Exif, GPS, Interop), depth-first, pre-order.
@@ -482,15 +440,5 @@ impl Tiff {
     }
     pub fn gps(&self) -> Option<&Ifd> {
         self.all_ifds().into_iter().find_map(|i| i.gps.as_deref())
-    }
-    /// First entry for `tag` in IFD0, then the Exif IFD, then any IFD.
-    pub fn find(&self, tag: u16) -> Option<&Entry> {
-        if let Some(e) = self.ifds.first().and_then(|i| i.get(tag)) {
-            return Some(e);
-        }
-        if let Some(e) = self.exif().and_then(|i| i.get(tag)) {
-            return Some(e);
-        }
-        self.all_ifds().into_iter().find_map(|i| i.get(tag))
     }
 }
