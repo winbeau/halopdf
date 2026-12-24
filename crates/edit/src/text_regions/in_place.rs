@@ -738,9 +738,9 @@ impl<'r> Rooms<'r> {
         let own = |i: usize| self.block.rows.get(r).is_some_and(|row| row.contains(&i));
         let others = ink_boxes(self.lines, &own);
         let cell = self.rules.around(ink);
-        let column = anchor(ink, size, cell, &others);
+        let column = anchor(ink, size, &self.rules, &others);
         if let Some((left, right)) = cell {
-            let pad = (start - left).min(right - end).clamp(0.3, 0.3 * size);
+            let pad = (start - left).min(right - end).clamp(0.3, 0.15 * size);
             return Some(Held { anchor: column.unwrap_or(Anchor::Left), start: left + pad, end: right - pad, tight: true });
         }
         // A row of a centred paragraph of several is no wider than the widest.

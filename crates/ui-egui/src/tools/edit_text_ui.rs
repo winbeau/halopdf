@@ -38,6 +38,7 @@ mod background;
 mod draft;
 mod image;
 mod layout;
+mod letters;
 mod scan;
 mod sideways;
 mod typing;
@@ -53,7 +54,8 @@ pub(crate) use layout::editor_font;
 #[cfg(test)]
 use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, line_shapes, look_of, source_look};
-use scan::Placed;
+use letters::Letters;
+use scan::{Picture, Placed};
 pub(crate) use sideways::{Lying, Reread};
 pub(crate) use typing::Look;
 use typing::{Dressed, Typing};
@@ -1190,7 +1192,8 @@ pub(crate) fn paragraph_controls(
             .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
-        if adding_text && let Some(block) = clicked {
+        // A click beside the first or the last letters is one on the text, not on its edge.
+        if let Some(block) = clicked {
             edit = edit.or_else(|| open_by_click(session, doc, page, block, geo));
         }
     }
@@ -1373,10 +1376,17 @@ struct ParagraphHost<'a> {
     origin: Pos2,
     galley: Option<Arc<egui::Galley>>,
     xf: PageXform,
-    /// What sets the draft of a phrase over a scan, whose positions are then the scan's letters'.
-    reading: Option<Arc<ScanText>>,
-    /// The draft set over the scan, set again once an edit has changed it; `Some(None)` when it can't be.
+    setter: Setter<'a>,
+    /// The draft set on the page, set again once an edit has changed it; `Some(None)` when it can't be.
     placed: Option<Option<Arc<Placed>>>,
+}
+
+/// What sets a draft on the page, whose characters are then where the page will have them.
+enum Setter<'a> {
+    /// Nothing does: they are where the editor lays them out.
+    Editor,
+    Scan(Arc<ScanText>),
+    Letters(&'a mut Letters, &'a halopdf_engine::Document),
 }
 
 /// The chars each row of `galley` holds, without its line break.
@@ -1414,10 +1424,17 @@ impl ParagraphHost<'_> {
         Arc::clone(self.galley.get_or_insert_with(|| editor_galley(ctx, ed, faces, &ed.text, scale, width)))
     }
 
-    /// The draft set over the scan. `None` leaves the positions to the galley.
+    /// The draft set on the page. `None` leaves the positions to the galley.
     fn placed(&mut self) -> Option<Arc<Placed>> {
-        let (reading, ed) = (self.reading.as_ref()?, &*self.ed);
-        self.placed.get_or_insert_with(|| Placed::of(reading, &ed.text)).clone()
+        if self.placed.is_none() {
+            let ed = &*self.ed;
+            self.placed = Some(match &mut self.setter {
+                Setter::Editor => None,
+                Setter::Scan(reading) => Placed::of(reading, &ed.text),
+                Setter::Letters(letters, doc) => letters.placed(doc, ed),
+            });
+        }
+        self.placed.clone().flatten()
     }
 
     /// A point of the page's view space in document units.
@@ -1425,7 +1442,7 @@ impl ParagraphHost<'_> {
         self.view.to_doc(self.xf.norm_to_screen(x / self.xf.pw, y / self.xf.ph))
     }
 
-    /// The line of the scan's row `row`, whose text is in `text`.
+    /// The line of the set draft's row `row`, whose text is in `text`.
     fn scan_line(&self, text: &str, row: &scan::ScanRow) -> HostLine {
         let line: String = text.chars().skip(row.chars.start).take(row.chars.len()).collect();
         let (left, right) = (row.x(0), row.x(row.cells.len()));
@@ -1644,6 +1661,9 @@ fn editor_session(
     let ed = session.line_editor.as_mut()?;
     // A phrase over a scan is redrawn in the scan: nothing goes over the page.
     let scan = session.text_background.scan.open(ed);
+    // Other text is drawn by the page too, over the page without the paragraph.
+    let (letters, drawn) = session.text_background.scan.letters.open(doc, ed, background_ready);
+    let letters = letters.filter(|_| drawn || !ed.has_changes());
     // Reproject the source box every frame. The page may have been zoomed, scrolled or rotated
     // while the format panel was open.
     ed.rect = xf.user_rect(info, ed.page, ed.source_rect);
@@ -1658,7 +1678,7 @@ fn editor_session(
     let cover = ed.has_changes() && !background_ready && !scan.redraws();
     let laid = ParagraphCover::new(doc, ed, scale, room, draft_rect, cover).show_at(ui, page_clip);
     let (faces, width) = (laid.faces, laid.width);
-    let live = scan.placed.as_ref().map_or(laid.live, |placed| xf.view_rect(placed.bounds()));
+    let live = scan.placed.as_ref().or(letters.as_ref()).map_or(laid.live, |placed| xf.view_rect(placed.bounds()));
     let frame = [rect_path(doc_rect(&body.view, live.expand(2.0)))];
     let _ = SelectionOutline::solid(tl!("Text editing line").to_string(), &frame).show_at(ui, page_clip);
     ed.overflow = laid.overflow && !scan.redraws();
@@ -1676,7 +1696,11 @@ fn editor_session(
     let redraws = scan.redraws();
     let over_text =
         scan.placed.as_ref().zip(ed.source.as_ref()).zip(info.pages.get(page)).map(|((placed, source), info)| placed.runs_over(info, source));
-    let (waiting, covers) = (scan.waiting, scan.covers);
+    let over_text = over_text.or_else(|| match &letters.as_ref()?.picture {
+        Picture::Letters(preview) => Some(preview.layout.over_text || ed.is_over_text(preview.layout.draft_rect)),
+        Picture::Scan(_) => None,
+    });
+    let (waiting, covers, by_page) = (scan.waiting, scan.covers, letters.is_some());
     let (output, galley) = {
         let mut host = ParagraphHost {
             ctx: &ctx,
@@ -1688,8 +1712,12 @@ fn editor_session(
             origin,
             galley: None,
             xf,
-            placed: scan.reading.is_some().then_some(scan.placed),
-            reading: scan.reading,
+            placed: if by_page { Some(letters) } else { scan.reading.is_some().then_some(scan.placed) },
+            setter: match scan.reading {
+                Some(reading) => Setter::Scan(reading),
+                None if by_page => Setter::Letters(&mut session.text_background.scan.letters, doc),
+                None => Setter::Editor,
+            },
         };
         if let Some(stroke) = session.brush.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
             let mut at = |pos: Pos2| host.hit(body.view.to_doc(pos)).0;
@@ -1705,11 +1733,12 @@ fn editor_session(
         let editor = TextEditor::new(tl!("Text editing line").to_string(), &mut host, Bind::bound(&mut selection)).esc_commits(false);
         let editor = if fresh { editor.request_focus(FocusRequest::Take) } else { editor };
         let output = crate::format_text_ui::keys::show_at(editor, ui, editor_rect, &mut session.format_keys);
-        if host.reading.is_some() {
-            let placed = host.placed();
+        let placed = matches!(host.setter, Setter::Scan(_)).then(|| host.placed());
+        let galley = host.galley();
+        if let Some(placed) = placed {
             session.text_background.scan.keep(&host.ed.text, placed);
         }
-        (output, host.galley())
+        (output, galley)
     };
     // What was picked at the caret is for what is typed there.
     if !output.changed && ed.selection.is_some_and(|was| was != selection) {
@@ -1731,6 +1760,11 @@ fn editor_session(
                 session.finish_when_read = Finish::No;
             }
         }
+    } else if by_page {
+        // The page was painted before the text changed.
+        if output.changed {
+            ctx.request_repaint();
+        }
     } else if ed.has_changes() {
         lined = line_shapes(ed, &galley);
         ParagraphText::new(origin, Arc::clone(&galley), text_color, lined.clone()).show_at(ui, page_clip);
@@ -1746,6 +1780,11 @@ fn editor_session(
     editor_notes(ui, live, geo.viewport, &notes.into_iter().flatten().collect::<Vec<_>>());
     if redraws {
         session.text_background.no_look();
+    } else if let Some(mut picture) = session.text_background.scan.letters.shape(&xf, ctx.pixels_per_point()).filter(|_| by_page && drawn) {
+        // Once applied, the picture stays until the page is drawn with it.
+        picture.translate(-origin.to_vec2());
+        let nothing = ctx.fonts_mut(|fonts| fonts.layout_no_wrap(String::new(), editor_font(&ed.look, 1.0), text_color));
+        session.text_background.remember(&xf, page, block, (nothing, vec![picture]), origin, text_color);
     } else {
         session.text_background.remember(&xf, page, block, (galley, lined), origin, text_color);
     }

@@ -207,7 +207,7 @@ pub(super) fn marks(ops: &[Op]) -> Vec<Mark> {
 
 /// Where each character of `s` starts and ends along its baseline (user space): from its glyphs, or, when its text is
 /// not what they say (`/ActualText`), from the boxes of its words, or else shared out evenly.
-fn cells(s: &Shown) -> Vec<(f64, f64)> {
+pub(super) fn cells(s: &Shown) -> Vec<(f64, f64)> {
     let count = s.text.chars().count();
     if s.cells.len() == count {
         let trm = s.tm.then(&s.state.ctm);

@@ -12,7 +12,7 @@ use super::{Item, LEAST_SPACE, Row, breaks, fit, word_gaps};
 const SHORT: f64 = 2.0;
 
 /// The narrowest letters are made to keep a row inside its cell.
-const NARROWEST: f64 = 0.75;
+const NARROWEST: f64 = 0.7;
 
 /// A row as it is to be.
 #[derive(Clone, Default)]

@@ -108,8 +108,14 @@ pub(crate) fn is_centred(block: &TextBlock, lines: &[TextLine], page_centre: f64
     let lefts: Vec<_> = block.rows.iter().filter_map(|r| row_rect(r, lines).map(|r| r[0])).collect();
     if block.rows.len() > 1 {
         let left_span = lefts.iter().copied().fold(f64::NEG_INFINITY, f64::max) - lefts.iter().copied().fold(f64::INFINITY, f64::min);
-        return left_span > size * 0.5
-            && block.rows.iter().all(|row| row_rect(row, lines).is_some_and(|r| ((r[0] + r[2]) / 2.0 - centre).abs() < size));
+        let apart = |row: &Vec<usize>| row_rect(row, lines).map_or(f64::INFINITY, |r| ((r[0] + r[2]) / 2.0 - centre).abs());
+        // A first row set in by two letters that ends a little early is about in the middle too.
+        let set_in = lefts.split_first().is_some_and(|(first, rest)| {
+            let edge = rest.iter().copied().fold(f64::INFINITY, f64::min);
+            (1.9..2.1).contains(&((first - edge) / size)) && rest.iter().all(|left| left - edge < 0.1 * size)
+        });
+        let most = if set_in { 0.05 } else { 1.0 } * size;
+        return left_span > size * 0.5 && block.rows.iter().all(|row| apart(row) < most);
     }
     lefts
         .first()

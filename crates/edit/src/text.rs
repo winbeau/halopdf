@@ -41,6 +41,7 @@ mod row_style;
 mod blocks;
 mod clips;
 mod decor;
+mod draft;
 mod editor;
 mod fallback;
 mod format;
@@ -60,6 +61,7 @@ pub use blocks::{
 };
 use blocks::{kept_words, paragraph_separator, row_break};
 pub use decor::Decor;
+pub use draft::{DraftRow, TextDraft, text_draft};
 pub use editor::{TextEditLayout, TextEditorFont, register_text_font, text_edit_layout, text_editor_fonts};
 use editor::{builtin_thai_choice, layout_draft};
 use fallback::{

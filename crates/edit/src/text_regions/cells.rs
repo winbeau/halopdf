@@ -33,34 +33,38 @@ impl Rules {
 }
 
 /// How the row in `ink`, of letters of `size`, is held: as the rows near it that end, start or have their middle where it does,
-/// though they are longer or shorter. `cell` is what [`Rules::around`] it are.
-pub(super) fn anchor(ink: [f64; 4], size: f64, cell: Option<(f64, f64)>, others: &[[f64; 4]]) -> Option<Anchor> {
+/// though they are longer or shorter. In a cell those are the ones between the same two `rules`.
+pub(super) fn anchor(ink: [f64; 4], size: f64, rules: &Rules, others: &[[f64; 4]]) -> Option<Anchor> {
     /// How many rows up and down still are of the same column.
     const NEAR: f64 = 12.0;
     /// A row this long isn't an entry of a column.
     const LONG: f64 = 12.0;
+    let cell = rules.around(ink);
     let (same, apart) = ((0.06 * size).max(0.35), 0.3 * size);
-    let middle = |r: &[f64; 4]| 0.5 * (r[0] + r[2]);
+    let (wide, high) = (|r: &[f64; 4]| r[2] - r[0], |r: &[f64; 4]| r[3] - r[1]);
     let level = |r: &[f64; 4]| r[1] < ink[3] - 0.3 * size && r[3] > ink[1] + 0.3 * size;
     let near = |r: &&[f64; 4]| (r[1] - ink[1]).abs() < NEAR * size && !level(r);
-    let in_cell = |r: &&[f64; 4]| cell.is_none_or(|(left, right)| left < middle(r) && middle(r) < right);
-    let long = cell.is_none() && ink[2] - ink[0] > LONG * size;
-    let (mut left, mut centre, mut right) = (0usize, 0usize, 0usize);
-    for r in others.iter().filter(near).filter(in_cell) {
-        let (from, to, mid) = ((r[0] - ink[0]).abs(), (r[2] - ink[2]).abs(), (middle(r) - middle(&ink)).abs());
-        left += usize::from(from < same && to > apart);
+    let column = |r: &&[f64; 4]| match (cell, cell.and_then(|_| rules.around(**r))) {
+        (Some(own), Some(other)) => (own.0 - other.0).abs() < 1.0 && (own.1 - other.1).abs() < 1.0,
+        (own, _) => own.is_none(),
+    };
+    let long = cell.is_none() && wide(&ink) > LONG * size;
+    let (mut left, mut right, mut centre) = (0usize, 0usize, 0usize);
+    for r in others.iter().filter(near).filter(column) {
+        let (from, to) = (ink[0] - r[0], r[2] - ink[2]);
+        let alike = high(r).min(high(&ink)) > 0.75 * high(r).max(high(&ink));
+        left += usize::from(from.abs() < same && to.abs() > apart);
         // A row that fills its column ends where the others do, also when it is set in.
-        right += usize::from(to < same && from > if long { 4.0 * size } else { apart });
-        centre += usize::from(mid < same && from > apart && to > apart);
+        right += usize::from(alike && to.abs() < same && from.abs() > if long { 4.0 * size } else { apart });
+        // One that is as far in on both sides as a long row is in the middle of a page; of short ones it takes two to tell.
+        let inside = from > 2.0 * size && to > 2.0 * size && wide(r) > LONG * size;
+        centre += if (from - to).abs() > 2.0 * same || from.abs() < apart { 0 } else { 1 + usize::from(inside) };
     }
-    if left + right + centre > 0 {
-        return Some(if left >= right && left >= centre {
-            Anchor::Left
-        } else if right >= centre {
-            Anchor::Right
-        } else {
-            Anchor::Middle
-        });
+    if left + right > 0 {
+        return Some(if right > left { Anchor::Right } else { Anchor::Left });
+    }
+    if centre > 1 {
+        return Some(Anchor::Middle);
     }
     let (start, end) = cell.map(|(left, right)| (ink[0] - left, right - ink[2]))?;
     Some(if (start - end).abs() < (0.1 * size).max(1.0) && start.min(end) > 0.4 * size {
@@ -92,22 +96,30 @@ mod tests {
 
     #[test]
     fn a_row_is_held_as_the_rows_of_its_column_are() {
+        let held = |ink: [f64; 4], others: &[[f64; 4]]| anchor(ink, 10.0, &Rules(Vec::new()), others);
         let numbers = [row(160.0, 40.0, 1.0), row(170.0, 30.0, 2.0)];
-        assert_eq!(anchor(row(165.0, 35.0, 3.0), 10.0, None, &numbers), Some(Anchor::Right));
+        assert_eq!(held(row(165.0, 35.0, 3.0), &numbers), Some(Anchor::Right));
         let names = [row(100.0, 40.0, 1.0), row(100.0, 70.0, 2.0)];
-        assert_eq!(anchor(row(100.0, 25.0, 3.0), 10.0, None, &names), Some(Anchor::Left));
+        assert_eq!(held(row(100.0, 25.0, 3.0), &names), Some(Anchor::Left));
         let titles = [row(90.0, 120.0, 1.0), row(120.0, 60.0, 2.0)];
-        assert_eq!(anchor(row(130.0, 40.0, 3.0), 10.0, None, &titles), Some(Anchor::Middle));
-        assert_eq!(anchor(row(130.0, 40.0, 30.0), 10.0, None, &titles), None, "too far from them");
+        assert_eq!(held(row(130.0, 40.0, 3.0), &titles), Some(Anchor::Middle));
+        assert_eq!(held(row(130.0, 40.0, 3.0), &titles[1..]), None, "one short row can have the same middle by chance");
+        assert_eq!(held(row(130.0, 40.0, 30.0), &titles), None, "too far from them");
         // The first row of a paragraph, set in, that fills it: it ends where the others do.
         let full = [row(100.0, 400.0, 1.0), row(100.0, 400.0, 2.0)];
-        assert_eq!(anchor(row(120.0, 380.0, 3.0), 10.0, None, &full), None);
-        assert_eq!(anchor(row(420.0, 80.0, 3.0), 10.0, None, &full), Some(Anchor::Right), "a date under a letter");
+        assert_eq!(held(row(120.0, 380.0, 3.0), &full), None);
+        assert_eq!(held(row(420.0, 80.0, 3.0), &full), Some(Anchor::Right), "a date under a letter");
+        assert_eq!(held(row(250.0, 100.0, 3.0), &full[..1]), Some(Anchor::Middle), "a title over a paragraph");
+        let heading = [420.0, 640.0, 500.0, 658.0];
+        assert_eq!(held(heading, &full), None, "letters of another size end there by chance");
     }
 
     #[test]
     fn alone_in_its_cell_a_row_is_held_by_the_room_beside_it() {
-        let held = |x: f64, wide: f64| anchor(row(x, wide, 1.0), 10.0, Some((100.0, 200.0)), &[]);
+        let rules = Rules(vec![(100.0, 0.0, 800.0), (200.0, 0.0, 800.0)]);
+        // A row outside the table has the same middle.
+        let outside = [row(20.0, 206.0, 2.0), row(33.0, 180.0, 3.0)];
+        let held = |x: f64, wide: f64| anchor(row(x, wide, 1.0), 10.0, &rules, &outside);
         assert_eq!(held(103.0, 40.0), Some(Anchor::Left));
         assert_eq!(held(157.0, 40.0), Some(Anchor::Right));
         assert_eq!(held(130.0, 40.0), Some(Anchor::Middle));

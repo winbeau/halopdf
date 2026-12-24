@@ -1417,7 +1417,7 @@ pub(crate) fn rewrite_block_from(
     let ruled = decor::wanted(&b, drafted, style);
     let crop = p.crop(doc);
     // Wider or narrower letters fill the rows again: a break that only goes on to the next one isn't part of the text.
-    let refills = text.is_some() && style.width.is_none() && changes_widths(style);
+    let refills = style.width.is_none() && text.is_some_and(|text| changes_widths(style) || text != b.editor_text);
     let running = layout.as_ref().filter(|_| refills).map(|layout| layout.running(&b, drafted));
     let mut text = paragraph_text(running.as_deref().or(text).unwrap_or(&b.text));
     // The characters to show, for choosing fonts: the breaks are moves, not glyphs.
