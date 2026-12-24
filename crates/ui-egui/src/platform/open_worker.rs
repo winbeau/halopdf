@@ -92,7 +92,7 @@ fn prepare(job: Job, cancel: &Cancel) -> ResultKind {
     match halopdf_engine::source_kind(&job.name, &bytes) {
         // The Mac takes a moment to read a photo of a phone. One it can't read is refused where it would become a PDF.
         Some(SourceKind::Image) => {
-            return ResultKind::Conversion(halopdf_engine::ready_picture(&job.name, bytes.as_ref().clone()).map_or(bytes, Arc::new));
+            return ResultKind::Conversion(halopdf_engine::plain_photo(&job.name, bytes.as_ref().clone()).map_or(bytes, Arc::new));
         }
         Some(SourceKind::Text) => return ResultKind::Conversion(bytes),
         Some(SourceKind::Office) => return ResultKind::Office(bytes),

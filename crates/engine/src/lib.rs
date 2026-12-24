@@ -184,7 +184,7 @@ use layers::{apply_layer_state, print_layer_states, print_preview_layers, set_de
 pub use open::{OpenContext, PreparedDocument};
 pub use page_damage::{DamageReport, DamagedPage, LostAnnotations, MissingPages, PageCheck, PageDamage, PagesMissing, Unread};
 pub use page_filter::{PageOrientation, PageParity, filter_pages};
-pub use pictures::{MarkFile, image_dimensions, ready_picture};
+pub use pictures::{MarkFile, image_dimensions, plain_photo, ready_picture};
 use pictures::{embed_image, fit_picture, mark_source, placed_picture};
 use protection::unrestricted;
 pub use protection::{Changes, Printing, Protection, SecuritySummary};

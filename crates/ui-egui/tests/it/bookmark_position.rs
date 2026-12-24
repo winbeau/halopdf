@@ -8,6 +8,8 @@ use halopdf_engine::Edit;
 use halopdf_render::DestView;
 use halopdf_ui_egui::HaloPdfApp;
 
+use crate::support::AppHarness as _;
+
 /// Three 300×400 pages, each with a line of Helvetica text at (40, 150), the first optionally
 /// turned by `rotate` (the others upright).
 fn fixture(rotate: u16) -> Vec<u8> {
@@ -64,7 +66,12 @@ fn harness(rotate: u16) -> Harness<'static, HaloPdfApp> {
 
 /// Make a bookmark with ⌘B, as the Bookmarks button does, and say what it goes to.
 fn new_bookmark(h: &mut Harness<'static, HaloPdfApp>) -> (Option<usize>, DestView) {
-    h.key_press_modifiers(Modifiers::COMMAND, Key::B);
+    // With text selected ⌘B is Bold: the menu's command makes the bookmark then.
+    if h.state().views[0].selected_text().is_some() {
+        assert!(h.execute("bookmark.add"));
+    } else {
+        h.key_press_modifiers(Modifiers::COMMAND, Key::B);
+    }
     h.run_steps(3);
     let id = h.state().views[0].id;
     let outline = &h.state().session.get(id).unwrap().info.outline;

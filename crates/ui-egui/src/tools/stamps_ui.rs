@@ -443,7 +443,7 @@ impl HaloPdfApp {
             return;
         }
         // A photo of a phone is kept as a JPEG, which is read at once and on any computer.
-        let bytes = match halopdf_engine::ready_picture(&file, bytes) {
+        let bytes = match halopdf_engine::plain_photo(&file, bytes) {
             Ok(bytes) => bytes,
             Err(e) => return self.notify_error(e),
         };

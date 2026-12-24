@@ -1537,7 +1537,7 @@ impl HaloPdfApp {
             return;
         }
         // Read once here: the preview draws it anew with every change of the dialog.
-        let bytes = match halopdf_engine::ready_picture(&name, bytes) {
+        let bytes = match halopdf_engine::plain_photo(&name, bytes) {
             Ok(bytes) => bytes,
             Err(e) => return self.notify_error(e),
         };
