@@ -66,6 +66,7 @@ craft-zip = { workspace = true, optional = true }
 craft-image-codecs = { workspace = true, optional = true }
 craft-dds = { workspace = true, optional = true }
 craft-xfdf = { workspace = true, optional = true }
+craft-browse = { workspace = true, optional = true }
 
 [features]
 ui = [
@@ -81,9 +82,7 @@ ui = [
     "craft-print?/ui",
     "craft-quit?/ui",
     "craft-review?/ui",
-
     "craft-text?/ui",
-
     "craft-window?/ui",
 ]
 screen-testing = [
@@ -94,14 +93,11 @@ screen-testing = [
     "craft-draw?/screen-testing",
     "craft-font-manager?/screen-testing",
     "craft-imaging?/screen-testing",
-
     "craft-menu?/screen-testing",
     "craft-pages?/screen-testing",
     "craft-print?/screen-testing",
     "craft-review?/screen-testing",
-
     "craft-text?/screen-testing",
-
 ]
 suite = [
     "screen-testing",
@@ -111,36 +107,34 @@ suite = [
     "craft-draw?/suite",
     "craft-font-manager?/suite",
     "craft-imaging?/suite",
-
     "craft-menu?/suite",
     "craft-pages?/suite",
     "craft-print?/suite",
     "craft-review?/suite",
-
     "craft-text?/suite",
-
 ]
-
 atomic = ["dep:craft-atomic"]
+
+browse = ["dep:craft-browse"]
 
 cms = ["dep:craft-cms"]
 
 codepage = ["dep:craft-codepage"]
 
-color-ui = ["dep:craft-color-ui", "keymap", "settings", "window", "platform"]
+color-ui = ["dep:craft-color-ui", "settings"]
 
 csv = ["dep:craft-csv"]
 
 dds = ["dep:craft-dds"]
 dds-parallel = ["dds", "craft-dds/parallel"]
 
-dialogs = ["dep:craft-dialogs"] # native only: rfd's folder picker and file paths
+dialogs = ["dep:craft-dialogs", "browse"] # native only: rfd's folder picker and file paths
 
 docpath = ["dep:craft-docpath"]
 
 docx = ["dep:craft-docx"]
 
-draw = ["dep:craft-draw", "keymap", "color-ui", "settings"]
+draw = ["dep:craft-draw", "keymap"]
 
 drawingml = ["dep:craft-drawingml"]
 
@@ -161,7 +155,7 @@ i18n-collate = ["craft-i18n/collate"]
 image-codecs = ["dep:craft-image-codecs"]
 image-codecs-corpus = ["image-codecs", "craft-image-codecs/corpus"]
 
-imaging = ["dep:craft-imaging", "color-ui", "keymap"]
+imaging = ["dep:craft-imaging"]
 
 jpeg = ["dep:craft-jpeg"]
 
@@ -179,7 +173,7 @@ metadata = ["dep:craft-metadata"]
 opc = ["dep:craft-opc"]
 opc-test-support = ["opc", "craft-opc/test-support"]
 
-pages = ["dep:craft-pages", "keymap", "text"]
+pages = ["dep:craft-pages", "keymap"]
 
 pdf = ["dep:craft-pdf"]
 pdf-content = ["pdf", "craft-pdf/content"]
@@ -210,7 +204,7 @@ print = ["dep:craft-print"]
 
 quit = ["dep:craft-quit"]
 
-review = ["dep:craft-review", "keymap", "pages"]
+review = ["dep:craft-review", "keymap"]
 
 rtf = ["dep:craft-rtf"]
 rtf-doc = ["rtf", "craft-rtf/doc"]

@@ -1146,6 +1146,7 @@ version = "0.1.0"
 dependencies = [
  "craft-atomic",
  "craft-behavior",
+ "craft-browse",
  "craft-color-ui",
  "craft-dialogs",
  "craft-docpath",

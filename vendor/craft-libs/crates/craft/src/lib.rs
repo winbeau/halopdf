@@ -9,6 +9,8 @@ compile_error!("`ui-system_fonts` is desktop-only: the system font index needs f
 #[cfg(feature = "atomic")]
 pub use craft_atomic as atomic;
 pub use craft_behavior as behavior;
+#[cfg(feature = "browse")]
+pub use craft_browse as browse;
 #[cfg(feature = "cms")]
 pub use craft_cms as cms;
 #[cfg(feature = "codepage")]
