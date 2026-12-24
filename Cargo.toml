@@ -175,7 +175,8 @@ debug = false
 opt-level = 2
 debug = false
 
-# So do the office crates: their tests read and write thousands of documents.
+# The office crates stay optimised as they were as dependencies. It matters little to their tests (10.6 s against 11.9 s
+# in all, 2026-12-24) and takes 130 s more processor time to build them.
 [profile.dev.package.halopdf-xml]
 opt-level = 2
 debug = false
