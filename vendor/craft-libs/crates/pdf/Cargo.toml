@@ -15,8 +15,8 @@ workspace = true
 # when one of them changes (craft-common-actions' select-platforms).
 [package.metadata.craft]
 reads = [
-    "crates/cms/profiles/craft-coated-fogra39.icc",
-    "crates/cms/profiles/photocraft-coated-cmyk.icc",
+    "../../crates/cms/profiles/craft-coated-fogra39.icc",
+    "../../crates/cms/profiles/photocraft-coated-cmyk.icc",
 ]
 
 [features]

@@ -30,7 +30,7 @@ craft-metadata = { workspace = true }
 hayro-jpeg2000 = { version = "=0.3.5", default-features = false, features = ["std", "simd"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-rayon = { workspace = true }
+rayon = "1"
 
 [dev-dependencies]
 proptest = { workspace = true }

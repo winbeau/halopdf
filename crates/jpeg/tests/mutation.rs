@@ -7,10 +7,10 @@ use craft_jpeg::{Limits, Samples, decode, frame};
 /// in a debug build; the small fuzz seeds (SOF9 with restarts, 12-bit SOF9, SOF10, 12-bit SOF1)
 /// take microseconds and get most of the cases.
 const INPUTS: [(&str, usize); 8] = [
-    ("tests/data/testorig.jpg", 12),
-    ("tests/data/testimgari.jpg", 12),
-    ("tests/data/testimgari-huffman.jpg", 12),
-    ("tests/data/testorig12.jpg", 12),
+    ("../../vendor/craft-libs/test-data/jpeg/testorig.jpg", 12),
+    ("../../vendor/craft-libs/test-data/jpeg/testimgari.jpg", 12),
+    ("../../vendor/craft-libs/test-data/jpeg/testimgari-huffman.jpg", 12),
+    ("../../vendor/craft-libs/test-data/jpeg/testorig12.jpg", 12),
     ("fuzz/corpus/decode/sof9-restart.jpg", 75),
     ("fuzz/corpus/decode/sof9-12bit.jpg", 75),
     ("fuzz/corpus/decode/sof10-progressive.jpg", 75),

@@ -1,5 +1,5 @@
 //! The Coated FOGRA39 built-in profile: accuracy against Fogra's FOGRA39 characterisation data
-//! (`tests/data/FOGRA39.txt`), conversions to sRGB against reference values, and its generator:
+//! (`vendor/craft-libs/test-data/cms/FOGRA39.txt`), conversions to sRGB against reference values, and its generator:
 //!
 //! ```sh
 //! CRAFT_CMS_REGEN_PROFILES=1 cargo test -p craft-cms --release -- integration::fogra39
@@ -15,7 +15,7 @@ use craft_cms::math::{self, delta_e2000};
 use craft_cms::synth::{self, CmykParams, Forward, GamutMapping};
 use craft_cms::{Builtin, Intent, Profile, Transform};
 
-const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/FOGRA39.txt");
+const DATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../vendor/craft-libs/test-data/cms/FOGRA39.txt");
 const PROFILE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/profiles/craft-coated-fogra39.icc");
 
 #[derive(Clone)]

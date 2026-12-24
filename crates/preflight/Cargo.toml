@@ -11,7 +11,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-craft-cms-v2 = { path = "../../vendor/craft-libs/crates/cms", package = "craft-cms", version = "0.1.0" }
+craft-cms = { workspace = true }
 halopdf-xml = { workspace = true }
 halopdf-content = { workspace = true }
 halopdf-cos = { workspace = true }

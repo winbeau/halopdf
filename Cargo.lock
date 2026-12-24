@@ -1170,7 +1170,7 @@ dependencies = [
 
 [[package]]
 name = "craft-atomic"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "rustix 1.1.6",
 ]
@@ -1202,9 +1202,10 @@ dependencies = [
 
 [[package]]
 name = "craft-cms"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "md-5 0.10.6",
+ "moxcms",
  "rayon",
 ]
 
@@ -1250,7 +1251,7 @@ dependencies = [
 
 [[package]]
 name = "craft-docpath"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "serde",
 ]
@@ -1341,7 +1342,7 @@ dependencies = [
 
 [[package]]
 name = "craft-image-codecs"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "craft-jpeg",
  "craft-metadata",
@@ -1352,7 +1353,9 @@ dependencies = [
  "image-webp",
  "jpeg-encoder",
  "png 0.18.1",
+ "proptest",
  "rayon",
+ "sha2 0.10.9",
  "thiserror 2.0.21",
  "tiff",
  "zune-core",
@@ -1371,9 +1374,12 @@ dependencies = [
 
 [[package]]
 name = "craft-jpeg"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
+ "jpeg-decoder",
+ "jpeg-encoder",
  "thiserror 2.0.21",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -1409,7 +1415,10 @@ dependencies = [
 
 [[package]]
 name = "craft-metadata"
-version = "0.1.0"
+version = "0.23.1"
+dependencies = [
+ "proptest",
+]
 
 [[package]]
 name = "craft-pages"
@@ -1449,7 +1458,7 @@ dependencies = [
 
 [[package]]
 name = "craft-pkcs7"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "aes",
  "aws-lc-rs",
@@ -1579,12 +1588,14 @@ dependencies = [
 
 [[package]]
 name = "craft-stream-codecs"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
  "fax",
  "halopdf-jbig2",
  "hayro-ccitt",
+ "proptest",
  "thiserror 2.0.21",
+ "weezl 0.2.1",
 ]
 
 [[package]]
@@ -1626,8 +1637,10 @@ dependencies = [
 
 [[package]]
 name = "craft-tiff"
-version = "0.1.0"
+version = "0.23.1"
 dependencies = [
+ "image",
+ "proptest",
  "serde",
  "thiserror 2.0.21",
 ]
@@ -4732,6 +4745,15 @@ checksum = "1c00acbd29eabad4a2392fa0e921c874934dbbf4194312ad20f04a0ed67a3cb3"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
+]
+
+[[package]]
+name = "jpeg-decoder"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00810f1d8b74be64b13dbf3db89ac67740615d6c891f0e7b6179326533011a07"
+dependencies = [
+ "rayon",
 ]
 
 [[package]]

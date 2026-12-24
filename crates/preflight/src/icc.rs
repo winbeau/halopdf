@@ -2,7 +2,7 @@
 //! Keep v2.1 rather than substituting the shared v4 built-in profile.
 
 pub fn srgb() -> Vec<u8> {
-    craft_cms_v2::builtin::srgb_v2()
+    craft_cms::builtin::srgb_v2()
 }
 
 #[cfg(test)]

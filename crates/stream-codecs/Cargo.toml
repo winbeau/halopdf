@@ -17,7 +17,7 @@ fax = "0.2.7"
 hayro-ccitt = { version = "0.3", default-features = false }
 # JBIG2 decoding within work and size limits: HaloPDF's own decoder, named by its path alone, so no registry crate
 # without those limits can stand in for it.
-halopdf-jbig2 = { path = "../../../../crates/jbig2" }
+halopdf-jbig2 = { path = "../jbig2" }
 thiserror = { workspace = true }
 
 [dev-dependencies]
