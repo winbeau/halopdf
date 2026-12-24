@@ -367,6 +367,8 @@ pub struct PageSession {
     /// prepared, so one click on grouped text starts editing it.
     pub(crate) grouped_text_click: Option<(usize, [f64; 2])>,
     pub line_editor: Option<crate::edit_text_ui::LineEditor>,
+    /// Edit text: the press on the letters of a closed paragraph, which opens with it.
+    pub(crate) stroke: Option<crate::edit_text_ui::Stroke>,
     /// The paragraph editor whose edit was just queued. It opens again with its typing if the
     /// edit fails, as a refused form field does.
     pub(crate) applied_editor: Option<crate::edit_text_ui::LineEditor>,
@@ -482,6 +484,7 @@ impl PageSession {
             marks_across_pages: None,
             edit_lines: HashMap::new(),
             grouped_text_click: None,
+            stroke: None,
             line_editor: None,
             applied_editor: None,
             pending_text_open: None,
@@ -1043,9 +1046,10 @@ fn page_parts_of(ui: &mut egui::Ui, body: &PageBody<'_>, session: &mut PageSessi
         }
         // A picture being cropped holds every press on its page: its paragraphs and added text take none there.
         let cropping = session.image_selection.as_ref().filter(|s| s.crop.is_some()).map(|s| s.page);
+        let pressed = ui.input(|i| i.pointer.press_origin().or(i.pointer.latest_pos()));
         for placed in body.pages.iter().filter(|placed| Some(placed.page) != cropping) {
             if cx.can_modify && matches!(cx.tool, QuickTool::EditText | QuickTool::AddText) {
-                parts.extend(crate::edit_text_ui::page_parts(session, cx.doc, placed.page, placed, geo, cx.tool == QuickTool::AddText));
+                parts.extend(crate::edit_text_ui::page_parts(session, cx.doc, placed, geo, cx.tool == QuickTool::AddText, pressed));
             }
         }
         for placed in body.pages.iter().filter(|placed| Some(placed.page) != cropping) {

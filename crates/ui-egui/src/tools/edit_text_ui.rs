@@ -57,7 +57,7 @@ use layout::{DARK_EDITOR_FILL, contrast, editor_fill, editor_job};
 use layout::{color32, editor_galley, line_shapes, look_of, source_look};
 use letters::Letters;
 use press::draw_move;
-pub(crate) use press::{page_parts, paragraph_press};
+pub(crate) use press::{Stroke, page_parts, paragraph_press};
 use scan::{Picture, Placed};
 pub(crate) use sideways::{Lying, Reread};
 pub(crate) use typing::Look;
@@ -859,18 +859,22 @@ fn look_of_line(l: &halopdf_engine::TextLine) -> halopdf_engine::AddedText {
     source_look(&l.base_font, l.size, l.color, l.bold, l.italic)
 }
 
-/// How far a closed paragraph's edge grabs either side of its line (screen pixels), along its whole
-/// height: wide enough to catch without aiming for the hairline (#2203). The width frame's edge band
-/// (`BoxRules::with_edge_band`) and the paragraph part's reach are both this wide, so the hover that
-/// shows the frame covers the band its press lands on.
+/// How far beyond a closed paragraph's box its frame is caught (screen pixels), along all of it: wide enough to catch without
+/// aiming for the hairline (#2203). The hover that shows the width frame reaches as far.
 const EDGE_REACH: f32 = 8.0;
+/// How far outside its box a paragraph's width frame stands, and how far either side of its line it is caught (screen
+/// pixels): up to the letters, and not over them, where a press is for their selection.
+const WIDTH_FRAME: (f32, f32) = (4.0, 6.25);
 /// How far outside an open paragraph's frame the pointer still means the frame (screen pixels):
 /// the frame's Move cursor shows, and a press there takes hold of the box (`object_ui`).
 pub(crate) const FRAME_REACH: f32 = 8.0;
 
+/// The room between a paragraph's letters and its box (screen pixels).
+const ROOM: f32 = 2.0;
+
 /// A paragraph's box on screen: its text rect (user space), with a little room around it.
 fn paragraph_box(xf: &PageXform, info: &DocInfo, page: usize, rect: [f64; 4]) -> Rect {
-    xf.user_rect(info, page, rect.map(|v| v as f32)).expand(2.0)
+    xf.user_rect(info, page, rect.map(|v| v as f32)).expand(ROOM)
 }
 
 /// The width handles need the page upright (or upside down): on a quarter-turned page the
@@ -1032,8 +1036,9 @@ pub(crate) fn paragraph_controls(
         let blocks = page_blocks(session, doc, page);
         let boxes: Vec<Rect> = blocks.iter().map(|l| paragraph_box(&xf, &doc.info, page, l.rect)).collect();
         open_waiting(session, doc, page, &blocks, &boxes, geo);
+        press::settle(session);
         outline_closed(ui, body, session, page, (&blocks, &boxes), xf.rect.intersect(geo.viewport));
-        draw_move(ui, body, session, page, (&blocks, &boxes), press);
+        draw_move(ui, body, session, doc, (page, &blocks), (press, geo));
         let held = blocks
             .iter()
             .enumerate()
@@ -1045,9 +1050,11 @@ pub(crate) fn paragraph_controls(
             .filter(|(_, l, _)| Lying::of(&doc.info, page, &blocks, &doc.text_lines(page), l, session.stacked.get(&page).copied()).is_none());
         let mut clicked = None;
         edit = edit.or_else(|| width_frame(ui, body, session, doc, page, framed, geo, &mut clicked));
-        // A click beside the first or the last letters is one on the text, not on its edge.
-        if let Some(block) = clicked {
-            edit = edit.or_else(|| open_by_click(session, doc, page, block, geo));
+        match clicked {
+            // A click beside the first or the last letters is one on the text, not on its edge.
+            Some((block, true)) => edit = edit.or_else(|| open_by_click(session, doc, page, block, geo)),
+            Some((block, false)) => crate::object_ui::select_box(session, doc, page, block),
+            None => {}
         }
     }
     let edit = edit.or_else(|| editor_session(ui, body, session, doc, geo)).or_else(|| sideways::ask(ui, body, session, doc, geo));
@@ -1084,7 +1091,10 @@ fn open_waiting(
         // The edit may have regrouped the page: open the paragraph that was clicked, wherever it
         // is now, and none if it was merged into another (#2516).
         match key.find(blocks, 0) {
-            Some(block) => open_editor(session, doc, page, block, geo),
+            Some(block) => {
+                open_editor(session, doc, page, block, geo);
+                press_is_on(session, page, block);
+            }
             None => session.pending_text_open = None,
         }
     }
@@ -1108,6 +1118,14 @@ fn open_waiting(
         && let Some(block) = boxes.iter().rposition(|b| b.contains(at))
     {
         open_editor(session, doc, page, block, geo);
+        press_is_on(session, page, block);
+    }
+}
+
+/// The press that waited for its paragraph has it: `block` of `page`.
+fn press_is_on(session: &mut PageSession, page: usize, block: usize) {
+    if let Some(stroke) = session.stroke.as_mut().filter(|stroke| stroke.page == page) {
+        stroke.block = block;
     }
 }
 
@@ -1136,7 +1154,8 @@ fn outline_closed(
 
 /// The width frame of `framed`, the paragraph under the pointer and its box: the left and right edge
 /// handles, no corners. The box keeps its own drag between passes, so nothing is held here. Its
-/// release rewraps the paragraph to the new width, moving it with its left side. Not while a
+/// release rewraps the paragraph to the new width, moving it with its left side. `clicked` is the paragraph a click on it was
+/// at, and whether that was on its box rather than beside it. Not while a
 /// paragraph is open on the page, nor while the objects selected together or added content being moved
 /// hold the page.
 #[allow(clippy::too_many_arguments)]
@@ -1148,7 +1167,7 @@ fn width_frame(
     page: usize,
     framed: Option<(usize, &halopdf_engine::TextBlock, Rect)>,
     geo: PageGeometry<'_>,
-    clicked: &mut Option<usize>,
+    clicked: &mut Option<(usize, bool)>,
 ) -> Option<Edit> {
     let info = &doc.info;
     let xf = session.page_xform(page, geo)?;
@@ -1156,7 +1175,9 @@ fn width_frame(
     if open_here || session.brush.on || !has_edges(info, page) || session.objects.holds(page) {
         return None;
     }
-    let (block, l, b) = framed?;
+    let (block, l, bounds) = framed?;
+    let (outside, reach) = WIDTH_FRAME;
+    let b = bounds.expand2(vec2(outside, 0.0));
     let start = doc_rect(&body.view, b);
     let state = BoxState::from_rect(start);
     // `TransformBox::text_frame`'s rules, showing the left and right handles only, each side grabbed
@@ -1165,16 +1186,16 @@ fn width_frame(
         .with_scale(ScaleRule::Free)
         .with_aspect_linked(false)
         .with_allow(BoxAllow::new(false, false, false).with_warp(false))
-        .with_min_side(4.0)
+        .with_min_side(4.0 + body.view.doc_len(2.0 * outside))
         .with_handles(BoxHandles::Sides)
-        .with_edge_band(EDGE_REACH);
+        .with_edge_band(reach);
     let output = TransformBox::text_frame(tl!("Width").to_string(), Bind::given(state), start)
         .id(width_frame_id(ui, page, block))
         .rules(rules)
         .round_handles(true)
         .show_at(ui, body.rect);
-    if output.clicked.is_some_and(|(_, point)| b.contains(body.view.to_screen(point))) {
-        *clicked = Some(block);
+    if let Some((_, point)) = output.clicked {
+        *clicked = Some((block, bounds.contains(body.view.to_screen(point))));
     }
     let after = output.edit.events.iter().find_map(|event| match event {
         EditEvent::Commit { after, .. } | EditEvent::Set { after, .. } => Some(*after),
@@ -1557,11 +1578,14 @@ fn editor_session(
                 None => Setter::Editor,
             },
         };
-        if let Some(stroke) = session.brush.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
-            let mut at = |pos: Pos2| host.hit(body.view.to_doc(pos)).0;
+        if let Some(stroke) = session.stroke.filter(|stroke| (stroke.page, stroke.block) == (page, block)) {
+            let mut at = |(x, y): (f32, f32)| host.hit(host.page_to_doc(x, y)).0;
             selection = TextSelection::new(at(stroke.from), at(stroke.to));
             if stroke.released {
-                (session.brush.stroke, session.brush.done) = (None, Some(painter::Painted::Text));
+                session.stroke = None;
+                if session.brush.on {
+                    session.brush.done = Some(painter::Painted::Text);
+                }
                 ctx.request_repaint();
             }
         }
@@ -1586,7 +1610,7 @@ fn editor_session(
     let on_offer =
         ed.offer.is_some_and(|card| ctx.input(|i| i.pointer.press_origin().or(i.pointer.interact_pos()).is_some_and(|at| card.contains(at))));
     let ended = output.ended.filter(|end| !((fresh || on_offer) && *end == EditorEnd::Commit));
-    let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, &output, ended) } else { ended };
+    let ended = if session.brush.on { brush_over(&ctx, &mut session.brush, session.stroke.is_some(), &output, ended) } else { ended };
     if session.brush.stop {
         ed.focus = true;
     }
@@ -1653,10 +1677,11 @@ fn editor_session(
 fn brush_over(
     ctx: &egui::Context,
     brush: &mut painter::Brush,
+    pressed_closed: bool,
     output: &craft::text::ui::editor::TextEditorOutput,
     ended: Option<EditorEnd>,
 ) -> Option<EditorEnd> {
-    brush.in_editor |= output.response.is_pointer_button_down_on() && brush.stroke.is_none();
+    brush.in_editor |= output.response.is_pointer_button_down_on() && !pressed_closed;
     if brush.in_editor && ctx.input(|i| i.pointer.primary_released()) {
         (brush.in_editor, brush.done) = (false, Some(painter::Painted::Text));
         ctx.request_repaint();

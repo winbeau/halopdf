@@ -9,12 +9,10 @@
 use std::ops::Range;
 
 use craft::text::ui::editor::{TextSelection, click_selection};
-use egui::Pos2;
 use halopdf_engine::{DocId, Edit, FormatNote, TextPaint, TextPlace};
 
 use super::{Current, Target, current};
 use crate::HaloPdfApp;
-use crate::canvas::PageSession;
 use crate::edit_text_ui::{LineEditor, char_range, selected_bytes};
 
 /// How soon after the first press of the button another one keeps the brush, in seconds: as long as egui takes two clicks for
@@ -43,25 +41,12 @@ pub(crate) struct Painter {
 pub(crate) struct Brush {
     /// It is in hand: text is painted, not moved or opened to type in.
     pub(crate) on: bool,
-    /// The press on closed text, whose paragraph opened with it.
-    pub(crate) stroke: Option<Stroke>,
     /// A press that began in the open text.
     pub(crate) in_editor: bool,
     /// What was painted over, to be done once the pass has shown the page.
     pub(crate) done: Option<Painted>,
     /// Escape was pressed in the text.
     pub(crate) stop: bool,
-}
-
-/// A press on closed text while the brush is in hand.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Stroke {
-    pub(crate) page: usize,
-    pub(crate) block: usize,
-    /// On screen.
-    pub(crate) from: Pos2,
-    pub(crate) to: Pos2,
-    pub(crate) released: bool,
 }
 
 /// What the brush was put on.
@@ -150,7 +135,7 @@ pub(crate) fn stop(app: &mut HaloPdfApp) {
         return;
     }
     for view in &mut app.views {
-        view.session.brush = Brush::default();
+        (view.session.brush, view.session.stroke) = (Brush::default(), None);
         if let Some(ed) = view.session.line_editor.as_mut() {
             ed.focus = true;
         }
@@ -311,24 +296,4 @@ pub(crate) fn note_text(note: FormatNote) -> &'static str {
         FormatNote::NoLinesOnAdded => tl!("Added text can't be underlined or struck through yet"),
         FormatNote::NearestFont => tl!("Added text can't use this font, so it has the standard font that is most like it."),
     }
-}
-
-/// A press on closed text while the brush is in hand: its paragraph opens at once, and the letters under the pointer are
-/// selected in it until the release ([`Brush::stroke`]).
-pub(crate) fn stroke_on(session: &mut PageSession, page: usize, block: usize, phase: &craft::behavior::PressPhase) -> bool {
-    use craft::behavior::PressPhase;
-    let (from, to, released) = match phase {
-        PressPhase::Down { start, .. } => (start.origin, start.origin, false),
-        PressPhase::Held { start, pos, .. } | PressPhase::DragStart { start, pos, .. } | PressPhase::Drag { start, pos, .. } => {
-            (start.origin, *pos, false)
-        }
-        PressPhase::Release { start, pos, .. } => (start.origin, *pos, true),
-        PressPhase::Cancel { .. } => {
-            session.brush.stroke = None;
-            return false;
-        }
-        _ => return false,
-    };
-    session.brush.stroke = Some(Stroke { page, block, from, to, released });
-    true
 }

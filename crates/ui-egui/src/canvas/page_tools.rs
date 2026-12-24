@@ -583,7 +583,7 @@ pub(crate) fn edit_text_press(
     if session.brush.on {
         // Format painter's brush paints text and leaves everything else alone.
         match press.owner {
-            Owner::Paragraph { .. } => return crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo),
+            Owner::Paragraph { .. } => return crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo, false),
             Owner::Added { index } if press.phase.is_click() => {
                 session.brush.done = Some(crate::format_text_ui::painter::Painted::Added(press.page, index));
             }
@@ -607,7 +607,7 @@ pub(crate) fn edit_text_press(
                 return match target.kind {
                     halopdf_engine::ObjectKind::Text => {
                         forwarded.owner = Owner::Paragraph { block: target.index };
-                        crate::tools::edit_text_ui::paragraph_press(session, doc, &forwarded, geo)
+                        crate::tools::edit_text_ui::paragraph_press(session, doc, &forwarded, geo, false)
                     }
                     halopdf_engine::ObjectKind::Image => {
                         forwarded.owner = Owner::Picture { index: target.index };
@@ -623,7 +623,7 @@ pub(crate) fn edit_text_press(
             crate::tools::object_ui::objects_press(session, doc, info, press, geo)
         }
         Owner::Frame { .. } => crate::tools::object_ui::objects_press(session, doc, info, press, geo),
-        Owner::Paragraph { .. } => crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo),
+        Owner::Paragraph { .. } => crate::tools::edit_text_ui::paragraph_press(session, doc, press, geo, tool == QuickTool::EditText),
         Owner::Added { .. } => {
             let edit_on_click = matches!(tool, QuickTool::AddText | QuickTool::EditText);
             crate::tools::content_ui::added_press(session, doc, pages, press, edit_on_click)
