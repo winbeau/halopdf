@@ -339,6 +339,24 @@ impl DecodeError {
     }
 }
 
+/// Result type for JBIG2 decoding operations.
+pub type Result<T> = core::result::Result<T, DecodeError>;
+
+macro_rules! bail {
+    ($err:expr) => {
+        return Err($err.into())
+    };
+}
+
+macro_rules! err {
+    ($err:expr) => {
+        Err($err.into())
+    };
+}
+
+pub(crate) use bail;
+pub(crate) use err;
+
 #[cfg(test)]
 mod pdfcraft_limit_tests {
     use super::*;
@@ -369,21 +387,3 @@ mod pdfcraft_limit_tests {
         }
     }
 }
-
-/// Result type for JBIG2 decoding operations.
-pub type Result<T> = core::result::Result<T, DecodeError>;
-
-macro_rules! bail {
-    ($err:expr) => {
-        return Err($err.into())
-    };
-}
-
-macro_rules! err {
-    ($err:expr) => {
-        Err($err.into())
-    };
-}
-
-pub(crate) use bail;
-pub(crate) use err;

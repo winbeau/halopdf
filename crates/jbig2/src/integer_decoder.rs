@@ -38,7 +38,6 @@ impl IntegerDecoder {
         let s = self.decode_bit(decoder, &mut prev);
 
         // `V` - Magnitude value, decoded according to Figure A.1 flowchart.
-        #[expect(clippy::same_functions_in_if_condition, reason = "each call mutates `prev`")]
         let v = if self.decode_bit(decoder, &mut prev) == 0 {
             // Figure A.1: "V = next 2 bits"
             self.decode_n_bits(decoder, &mut prev, 2)

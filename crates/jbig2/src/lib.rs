@@ -3,9 +3,6 @@
 //!
 //! Began as hayro-jbig2 0.3.0; `crates/raster/CHANGES.md` has its history.
 
-#![forbid(unsafe_code)]
-#![allow(missing_docs)]
-
 extern crate alloc;
 
 use alloc::vec::Vec;
@@ -598,7 +595,7 @@ impl PageState {
             return false;
         }
 
-        let page_default_is_zero = self.page_info.flags.default_pixel == 0;
+        let page_default_is_zero = self.page_info.default_pixel == 0;
 
         if region_default_pixel == page_default_is_zero {
             return false;
@@ -699,7 +696,7 @@ fn init_page(reader: &mut Reader<'_>, height_from_stripes: Option<u32>, page: &m
     // "Bit 2: Page default pixel value. This bit contains the initial value
     // for every pixel in the page, before any region segments are decoded
     // or drawn." (7.4.8.5)
-    bitmap.reinitialize(page_info.width, height, page_info.flags.default_pixel != 0)?;
+    bitmap.reinitialize(page_info.width, height, page_info.default_pixel != 0)?;
 
     page.reset(page_info);
 

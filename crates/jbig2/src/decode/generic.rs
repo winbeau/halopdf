@@ -182,14 +182,10 @@ pub(crate) fn decode_bitmap_mmr(bitmap: &mut Bitmap, data: &[u8]) -> Result<usiz
         fn push_pixel_chunk(&mut self, white: bool, chunk_count: u32) {
             const WORD_BYTES: usize = (WORD_BITS / 8) as usize;
             const BYTE_MASKS: [Word; WORD_BYTES] = {
-                #[allow(trivial_numeric_casts)]
                 let mut masks = [0 as Word; WORD_BYTES];
                 let mut i = 0;
                 while i < WORD_BYTES {
-                    #[allow(trivial_numeric_casts)]
-                    {
-                        masks[i] = (0xFF as Word) << ((WORD_BYTES - 1 - i) * 8);
-                    }
+                    masks[i] = (0xFF as Word) << ((WORD_BYTES - 1 - i) * 8);
                     i += 1;
                 }
                 masks
@@ -265,57 +261,71 @@ pub(crate) fn decode_bitmap_mmr(bitmap: &mut Bitmap, data: &[u8]) -> Result<usiz
     Ok(hayro_ccitt::decode(data, &mut decoder, &mut context).map_err(|_| RegionError::InvalidMmrData)?)
 }
 
-// I'm not sure why, but I was getting very weird codegen (with bad performance)
-// when attempting to do this via generics. Hence why we use a macro for that.
-macro_rules! decode_loop {
-    ($bitmap:expr, $decoder:expr, $contexts:expr, $ctx_gatherer:expr,
-     $tpgdon:expr, $sltp_context:expr, $gather:expr) => {{
-        let bitmap: &mut Bitmap = $bitmap;
-        let decoder: &mut ArithmeticDecoder<'_> = $decoder;
-        let contexts: &mut [ArithmeticDecoderContext] = $contexts;
-        let ctx_gatherer: &mut ContextGatherer<'_> = $ctx_gatherer;
-        let width = bitmap.width;
-        let height = bitmap.height;
+// One function for each way of gathering a context. A macro writes them: as one function generic over the way, the loop
+// compiled to slower code.
+macro_rules! decode_rows {
+    ($name:ident, $gather:ident) => {
+        /// Decode every row of `bitmap`, with the context `$gather` gives each pixel. `sltp_context` is the
+        /// context of the bit that says whether a row repeats the one above, when `TPGDON` is 1.
+        fn $name(
+            bitmap: &mut Bitmap,
+            decoder: &mut ArithmeticDecoder<'_>,
+            contexts: &mut [ArithmeticDecoderContext],
+            ctx_gatherer: &mut ContextGatherer<'_>,
+            sltp_context: Option<u16>,
+        ) {
+            let width = bitmap.width;
+            let height = bitmap.height;
 
-        // "1) Set: LTP = 0" (6.2.5.7)
-        let mut ltp = false;
+            // "1) Set: LTP = 0" (6.2.5.7)
+            let mut ltp = false;
 
-        // "3) Decode each row as follows:" (6.2.5.7)
-        for y in 0..height {
-            // "b) If TPGDON is 1, then decode a bit using the arithmetic entropy
-            // coder" (6.2.5.7)
-            if $tpgdon {
-                let sltp = decoder.read_bit(&mut contexts[$sltp_context as usize]);
-                // "Let SLTP be the value of this bit. Set: LTP = LTP XOR SLTP" (6.2.5.7)
-                ltp = ltp != (sltp != 0);
-            }
-
-            // "c) If LTP = 1 then set every pixel of the current row of GBREG equal
-            // to the corresponding pixel of the row immediately above." (6.2.5.7)
-            if ltp {
-                // If y == 0, pixels remain the same.
-                if y > 0 {
-                    let stride = bitmap.stride as usize;
-                    let src = (y as usize - 1) * stride;
-                    bitmap.data.copy_within(src..src + stride, y as usize * stride);
+            // "3) Decode each row as follows:" (6.2.5.7)
+            for y in 0..height {
+                // "b) If TPGDON is 1, then decode a bit using the arithmetic entropy
+                // coder" (6.2.5.7)
+                if let Some(context) = sltp_context {
+                    let sltp = decoder.read_bit(&mut contexts[context as usize]);
+                    // "Let SLTP be the value of this bit. Set: LTP = LTP XOR SLTP" (6.2.5.7)
+                    ltp = ltp != (sltp != 0);
                 }
-            } else {
-                // "d) If LTP = 0 then, from left to right, decode each pixel of the
-                // current row of GBREG." (6.2.5.7)
-                ctx_gatherer.start_row(bitmap, y);
 
-                for x in 0..width {
-                    ctx_gatherer.maybe_reload_buffers(bitmap, x);
-                    let context_bits = ($gather)(ctx_gatherer, bitmap, x) as usize;
-                    let pixel = decoder.read_bit(&mut contexts[context_bits]);
-                    let value = pixel as u8;
-                    bitmap.set_pixel(x, y, value);
-                    ctx_gatherer.update_current_row(x, value);
+                // "c) If LTP = 1 then set every pixel of the current row of GBREG equal
+                // to the corresponding pixel of the row immediately above." (6.2.5.7)
+                if ltp {
+                    // If y == 0, pixels remain the same.
+                    if y > 0 {
+                        let stride = bitmap.stride as usize;
+                        let src = (y as usize - 1) * stride;
+                        bitmap.data.copy_within(src..src + stride, y as usize * stride);
+                    }
+                } else {
+                    // "d) If LTP = 0 then, from left to right, decode each pixel of the
+                    // current row of GBREG." (6.2.5.7)
+                    ctx_gatherer.start_row(bitmap, y);
+
+                    for x in 0..width {
+                        ctx_gatherer.maybe_reload_buffers(bitmap, x);
+                        let context_bits = ctx_gatherer.$gather(bitmap, x) as usize;
+                        let pixel = decoder.read_bit(&mut contexts[context_bits]);
+                        let value = pixel as u8;
+                        bitmap.set_pixel(x, y, value);
+                        ctx_gatherer.update_current_row(x, value);
+                    }
                 }
             }
         }
-    }};
+    };
 }
+
+decode_rows!(decode_rows_template0_default, gather_template0_default);
+decode_rows!(decode_rows_template1_default, gather_template1_default);
+decode_rows!(decode_rows_template2_default, gather_template2_default);
+decode_rows!(decode_rows_template3_default, gather_template3_default);
+decode_rows!(decode_rows_template0_custom, gather_template0_custom);
+decode_rows!(decode_rows_template1_custom, gather_template1_custom);
+decode_rows!(decode_rows_template2_custom, gather_template2_custom);
+decode_rows!(decode_rows_template3_custom, gather_template3_custom);
 
 /// Decode a bitmap using arithmetic coding (6.2.5).
 pub(crate) fn decode_bitmap_arithmetic_coding(
@@ -327,45 +337,25 @@ pub(crate) fn decode_bitmap_arithmetic_coding(
     adaptive_template_pixels: &[AdaptiveTemplatePixel; 4],
 ) -> Result<()> {
     let mut ctx_gatherer = ContextGatherer::new(template, adaptive_template_pixels);
+    let gatherer = &mut ctx_gatherer;
 
     // See Figure 8 - 11.
-    let sltp_context: u16 = match template {
+    let sltp_context = tpgdon.then_some(match template {
         Template::Template0 => 0b1001101100100101,
         Template::Template1 => 0b0011110010101,
         Template::Template2 => 0b0011100101,
         Template::Template3 => 0b0110010101,
-    };
+    });
 
-    if ctx_gatherer.use_default_at {
-        match template {
-            Template::Template0 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template0_default)
-            }
-            Template::Template1 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template1_default)
-            }
-            Template::Template2 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template2_default)
-            }
-            Template::Template3 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template3_default)
-            }
-        }
-    } else {
-        match template {
-            Template::Template0 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template0_custom)
-            }
-            Template::Template1 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template1_custom)
-            }
-            Template::Template2 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template2_custom)
-            }
-            Template::Template3 => {
-                decode_loop!(bitmap, decoder, contexts, &mut ctx_gatherer, tpgdon, sltp_context, ContextGatherer::gather_template3_custom)
-            }
-        }
+    match (template, gatherer.use_default_at) {
+        (Template::Template0, true) => decode_rows_template0_default(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template1, true) => decode_rows_template1_default(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template2, true) => decode_rows_template2_default(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template3, true) => decode_rows_template3_default(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template0, false) => decode_rows_template0_custom(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template1, false) => decode_rows_template1_custom(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template2, false) => decode_rows_template2_custom(bitmap, decoder, contexts, gatherer, sltp_context),
+        (Template::Template3, false) => decode_rows_template3_custom(bitmap, decoder, contexts, gatherer, sltp_context),
     }
 
     Ok(())
@@ -629,7 +619,6 @@ impl<'a> ContextGatherer<'a> {
         debug_assert!(x >= self.cur_x && x < self.cur_x + WORD_BITS);
 
         let bit_pos = WORD_SHIFT - (x - self.cur_x);
-        #[allow(trivial_numeric_casts)]
         let mask = (1 as Word) << bit_pos;
         self.buf_cur = (self.buf_cur & !mask) | ((value as Word) << bit_pos);
     }

@@ -37,31 +37,24 @@ pub(crate) fn decode_into(
         bail!(RegionError::InvalidDimension);
     }
 
-    // PdfCraft patch: "GRREFERENCEDX 0, GRREFERENCEDY 0" (Table 35). The reference is another
-    // region, which a refinement refines where it is (their locations should be equal, 7.4.7.5),
-    // or the page restricted to the refinement's area (7.4.7.4, `Bitmap::area`). Offsetting it by
-    // the difference of the locations refused one past `i32::MAX` as an overflow, and read the
-    // page around a refinement of it.
-    let (reference_dx, reference_dy) = (0, 0);
-
     let mut decoder = ArithmeticDecoder::new(data);
     let num_context_bits = header.template.context_bits();
     ctx.contexts.clear();
     ctx.contexts.resize(1 << num_context_bits, ArithmeticDecoderContext::default());
 
-    decode_bitmap(
-        &mut decoder,
-        &mut ctx.contexts,
-        region,
-        reference,
-        reference_dx,
-        reference_dy,
-        header.template,
-        &header.adaptive_template_pixels,
-        header.tpgron,
-    )?;
-
-    Ok(())
+    // PdfCraft patch: "GRREFERENCEDX 0, GRREFERENCEDY 0" (Table 35). The reference is another
+    // region, which a refinement refines where it is (their locations should be equal, 7.4.7.5),
+    // or the page restricted to the refinement's area (7.4.7.4, `Bitmap::area`). Offsetting it by
+    // the difference of the locations refused one past `i32::MAX` as an overflow, and read the
+    // page around a refinement of it.
+    let refinement = Refinement {
+        reference_dx: 0,
+        reference_dy: 0,
+        template: header.template,
+        at_pixels: &header.adaptive_template_pixels,
+        tpgron: header.tpgron,
+    };
+    decode_bitmap(&mut decoder, &mut ctx.contexts, region, reference, &refinement)
 }
 
 /// Parsed generic refinement region segment header (7.4.7.1).
@@ -238,11 +231,7 @@ impl<'a> RefinementContextGatherer<'a> {
                 (b0 << 2) | (b1 << 1) | b2
             } else {
                 // Fast path: shift and mask 3 bits at once.
-                #[allow(trivial_numeric_casts)]
-                #[allow(clippy::unnecessary_cast)]
-                {
-                    ((buf >> (WORD_SHIFT - rbx - 1)) & 0b111) as u32
-                }
+                (buf >> (WORD_SHIFT - rbx - 1)) & 0b111
             }
         }
 
@@ -267,7 +256,6 @@ impl<'a> RefinementContextGatherer<'a> {
         let bx = x - self.reg_cur_x;
         debug_assert!(bx < WORD_BITS);
         let bit_pos = WORD_SHIFT - bx;
-        #[allow(trivial_numeric_casts)]
         let mask = (1 as Word) << bit_pos;
         self.reg_cur = (self.reg_cur & !mask) | ((value as Word) << bit_pos);
     }
@@ -329,21 +317,57 @@ impl<'a> RefinementContextGatherer<'a> {
     }
 }
 
+/// How a refinement is coded, besides its bitmaps (Table 6).
+pub(crate) struct Refinement<'a> {
+    pub(crate) reference_dx: i32,
+    pub(crate) reference_dy: i32,
+    pub(crate) template: RefinementTemplate,
+    pub(crate) at_pixels: &'a [AdaptiveTemplatePixel],
+    pub(crate) tpgron: bool,
+}
+
 /// Decode a refinement bitmap (6.3.5.6).
 pub(crate) fn decode_bitmap(
     decoder: &mut ArithmeticDecoder<'_>,
     contexts: &mut [ArithmeticDecoderContext],
     region: &mut Bitmap,
     reference: &Bitmap,
-    reference_dx: i32,
-    reference_dy: i32,
-    gr_template: RefinementTemplate,
-    adaptive_template_pixels: &[AdaptiveTemplatePixel],
-    tpgron: bool,
+    refinement: &Refinement<'_>,
 ) -> Result<()> {
-    macro_rules! refinement_decode_loop {
-        ($gatherer:expr, $tpgron:expr, $sltp_context:expr, $gather:expr) => {{
-            let gatherer: &mut RefinementContextGatherer<'_> = $gatherer;
+    let &Refinement { reference_dx, reference_dy, template, at_pixels, tpgron } = refinement;
+    let mut gatherer = RefinementContextGatherer::new(template, at_pixels, reference_dx, reference_dy);
+    let gatherer = &mut gatherer;
+
+    // Context for SLTP depends on template (Figures 14, 15).
+    let sltp_context = tpgron.then_some(match template {
+        RefinementTemplate::Template0 => 0b0000000010000,
+        RefinementTemplate::Template1 => 0b0000001000,
+    });
+
+    match template {
+        RefinementTemplate::Template0 if gatherer.use_default_at => {
+            decode_rows_template0_default(decoder, contexts, gatherer, region, reference, sltp_context)
+        }
+        RefinementTemplate::Template0 => decode_rows_template0_custom(decoder, contexts, gatherer, region, reference, sltp_context),
+        RefinementTemplate::Template1 => decode_rows_template1(decoder, contexts, gatherer, region, reference, sltp_context),
+    }
+
+    Ok(())
+}
+
+// One function for each way of gathering a context, as in `generic`.
+macro_rules! decode_rows {
+    ($name:ident, $gather:ident) => {
+        /// Decode every row of `region`, with the context `$gather` gives each pixel. `sltp_context` is the
+        /// context of the bit that says whether a row is typically predicted, when `TPGRON` is 1.
+        fn $name(
+            decoder: &mut ArithmeticDecoder<'_>,
+            contexts: &mut [ArithmeticDecoderContext],
+            gatherer: &mut RefinementContextGatherer<'_>,
+            region: &mut Bitmap,
+            reference: &Bitmap,
+            sltp_context: Option<u16>,
+        ) {
             let width = region.width;
             let height = region.height;
 
@@ -354,8 +378,8 @@ pub(crate) fn decode_bitmap(
             for y in 0..height {
                 // "b) If TPGRON is 1, then decode a bit using the arithmetic entropy
                 // coder" (6.3.5.6)
-                if $tpgron {
-                    let sltp = decoder.read_bit(&mut contexts[$sltp_context as usize]);
+                if let Some(context) = sltp_context {
+                    let sltp = decoder.read_bit(&mut contexts[context as usize]);
                     // "Let SLTP be the value of this bit. Set: LTP = LTP XOR SLTP"
                     ltp = ltp != (sltp != 0);
                 }
@@ -367,7 +391,7 @@ pub(crate) fn decode_bitmap(
                 if !ltp {
                     for x in 0..width {
                         gatherer.maybe_reload_buffers(region, reference, x);
-                        let context = ($gather)(gatherer, region, reference, x) as usize;
+                        let context = gatherer.$gather(region, reference, x) as usize;
                         let pixel = decoder.read_bit(&mut contexts[context]);
                         region.set_pixel(x, y, pixel as u8);
                         gatherer.update_current_row(x, pixel as u8);
@@ -379,7 +403,7 @@ pub(crate) fn decode_bitmap(
                     for x in 0..width {
                         gatherer.maybe_reload_buffers(region, reference, x);
 
-                        let context = ($gather)(gatherer, region, reference, x) as usize;
+                        let context = gatherer.$gather(region, reference, x) as usize;
 
                         // "i) Set TPGRPIX equal to 1 if:
                         //    - TPGRON is 1 AND;
@@ -406,26 +430,10 @@ pub(crate) fn decode_bitmap(
                     }
                 }
             }
-        }};
-    }
-
-    let mut gatherer = RefinementContextGatherer::new(gr_template, adaptive_template_pixels, reference_dx, reference_dy);
-
-    // Context for SLTP depends on template (Figures 14, 15).
-    let sltp_context: u16 = match gr_template {
-        RefinementTemplate::Template0 => 0b0000000010000,
-        RefinementTemplate::Template1 => 0b0000001000,
+        }
     };
-
-    match gr_template {
-        RefinementTemplate::Template0 if gatherer.use_default_at => {
-            refinement_decode_loop!(&mut gatherer, tpgron, sltp_context, RefinementContextGatherer::gather_template0_default)
-        }
-        RefinementTemplate::Template0 => {
-            refinement_decode_loop!(&mut gatherer, tpgron, sltp_context, RefinementContextGatherer::gather_template0_custom)
-        }
-        RefinementTemplate::Template1 => refinement_decode_loop!(&mut gatherer, tpgron, sltp_context, RefinementContextGatherer::gather_template1),
-    }
-
-    Ok(())
 }
+
+decode_rows!(decode_rows_template0_default, gather_template0_default);
+decode_rows!(decode_rows_template0_custom, gather_template0_custom);
+decode_rows!(decode_rows_template1, gather_template1);

@@ -5,12 +5,13 @@ use alloc::vec::Vec;
 
 use crate::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::bitmap::{BITMAP_WORDS, Bitmap, HUFFMAN_LINE_WORK, INTEGER_WORK, WORD_BITS, Word, decode_work};
+use crate::decode::generic;
 use crate::decode::generic::{decode_bitmap_mmr, parse_adaptive_template_pixels};
+use crate::decode::generic_refinement::{self, Refinement};
 use crate::decode::text::{
     DecodeContext, ReferenceCorner, TextRegionContexts, TextRegionFlags, TextRegionHeader, TextRegionHuffmanFlags, decode_with,
 };
 use crate::decode::{AdaptiveTemplatePixel, CombinationOperator, RefinementTemplate, RegionSegmentInfo, Template, parse_refinement_at_pixels};
-use crate::decode::{generic, generic_refinement};
 use crate::error::{DecodeError, HuffmanError, OverflowError, ParseError, Result, SymbolError, bail};
 use crate::huffman_table::{HuffmanTable, StandardHuffmanTables};
 use crate::integer_decoder::IntegerDecoder;
@@ -257,6 +258,14 @@ fn decode_refinement_bitmap(ctx: &mut SymbolDecodeContext<'_>, symbol_width: u32
     let reference_region = ctx.symbols.get(symbol_id).ok_or(SymbolError::OutOfRange)?;
     let mut region = Bitmap::new(symbol_width, ctx.height_class_height)?;
 
+    let refinement = Refinement {
+        reference_dx: refinement_x_offset,
+        reference_dy: refinement_y_offset,
+        template: ctx.header.flags.refinement_template,
+        at_pixels: &ctx.header.refinement_at_pixels,
+        tpgron: false,
+    };
+
     if use_huffman {
         let bitmap_size = ctx.standard_tables.table_a().decode(&mut ctx.h_ctx.reader)?.ok_or(HuffmanError::UnexpectedOob)? as usize;
         ctx.h_ctx.reader.align();
@@ -270,11 +279,7 @@ fn decode_refinement_bitmap(ctx: &mut SymbolDecodeContext<'_>, symbol_width: u32
             &mut ctx.a_ctx.refinement_region_contexts,
             &mut region,
             reference_region,
-            refinement_x_offset,
-            refinement_y_offset,
-            ctx.header.flags.refinement_template,
-            &ctx.header.refinement_at_pixels,
-            false,
+            &refinement,
         )?;
     } else {
         generic_refinement::decode_bitmap(
@@ -282,11 +287,7 @@ fn decode_refinement_bitmap(ctx: &mut SymbolDecodeContext<'_>, symbol_width: u32
             &mut ctx.a_ctx.refinement_region_contexts,
             &mut region,
             reference_region,
-            refinement_x_offset,
-            refinement_y_offset,
-            ctx.header.flags.refinement_template,
-            &ctx.header.refinement_at_pixels,
-            false,
+            &refinement,
         )?;
     }
 

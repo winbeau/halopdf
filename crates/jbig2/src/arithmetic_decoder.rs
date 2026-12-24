@@ -101,80 +101,6 @@ impl<'a> ArithmeticDecoder<'a> {
         }
     }
 
-    /// The `LPS_EXCHANGE` procedure from C.3.2.
-    #[inline(always)]
-    #[allow(unused, reason = "for reference")]
-    fn exchange_lps(&mut self, context: &mut ArithmeticDecoderContext, qe_entry: &QeData) -> u32 {
-        // Original code:
-        // let d;
-        //
-        // if self.a < qe_entry.qe {
-        //     self.a = qe_entry.qe;
-        //     d = context.mps;
-        //     context.index = qe_entry.nmps;
-        // } else {
-        //     self.a = qe_entry.qe;
-        //     d = 1 - context.mps;
-        //
-        //     if qe_entry.switch {
-        //         context.mps = 1 - context.mps;
-        //     }
-        //
-        //     context.index = qe_entry.nlps;
-        // }
-
-        // Branchless version, shows better performance.
-
-        let cond = (self.a < qe_entry.qe) as u32;
-        let inv_cond = 1 - cond;
-
-        self.a = qe_entry.qe;
-        // d = if cond { mps } else { 1 - mps }
-        let d = context.mps() ^ inv_cond;
-        // flip mps only when !cond && switch
-        context.xor_mps(inv_cond & (qe_entry.switch as u32));
-        // index = if cond { nmps } else { nlps }
-        let cond_u8 = cond as u8;
-        let inv_cond_u8 = inv_cond as u8;
-        context.set_index(cond_u8 * qe_entry.nmps + inv_cond_u8 * qe_entry.nlps);
-
-        d
-    }
-
-    /// The `MPS_EXCHANGE` procedure from C.3.2.
-    #[inline(always)]
-    #[allow(unused, reason = "for reference")]
-    fn exchange_mps(&mut self, context: &mut ArithmeticDecoderContext, qe_entry: &QeData) -> u32 {
-        // Original code:
-        //  let d;
-        //
-        //  if self.a < qe_entry.qe {
-        //      d = 1 - context.mps;
-        //
-        //      if qe_entry.switch {
-        //          context.mps = 1 - context.mps;
-        //      }
-        //
-        //      context.index = qe_entry.nlps;
-        //  } else {
-        //      d = context.mps;
-        //      context.index = qe_entry.nmps;
-        //  }
-
-        // Branchless version, shows better performance.
-        let cond = (self.a < qe_entry.qe) as u32;
-        let inv_cond = 1 - cond;
-        // d = if cond { 1 - mps } else { mps }
-        let d = context.mps() ^ cond;
-        // flip mps only when cond && switch
-        context.xor_mps(cond & (qe_entry.switch as u32));
-        // index = if cond { nlps } else { nmps }
-        let cond_u8 = cond as u8;
-        let inv_cond_u8 = inv_cond as u8;
-        context.set_index(cond_u8 * qe_entry.nlps + inv_cond_u8 * qe_entry.nmps);
-        d
-    }
-
     /// The DECODE procedure from C.3.2.
     ///
     /// We use the version from Annex G from <https://www.itu.int/rec/T-REC-T.88-201808-I>.
@@ -215,8 +141,8 @@ impl<'a> ArithmeticDecoder<'a> {
 
         // Unified branchless MPS_EXCHANGE / LPS_EXCHANGE.
         //
-        // Compare with exchange_mps and exchange_lps above — the only
-        // difference between them is that LPS flips the role of cond:
+        // With cond = A < Qe and inv = 1 - cond, the only difference between
+        // the two procedures of C.3.2 is that LPS flips the role of cond:
         //   exchange_mps: d = mps ^ cond,       flip when cond,      index = cond*nlps + inv*nmps
         //   exchange_lps: d = mps ^ inv_cond,   flip when inv_cond,  index = cond*nmps + inv*nlps
         //
@@ -230,7 +156,7 @@ impl<'a> ArithmeticDecoder<'a> {
         let lps_mask = is_lps.wrapping_neg(); // 0xFFFF_FFFF if LPS, 0 if MPS
         self.c -= (self.a << 16) & lps_mask;
 
-        // Same condition as in exchange_mps / exchange_lps.
+        // The condition both procedures begin with.
         let cond = (self.a < qe_entry.qe) as u32;
 
         // LPS: a = qe (no-op when MPS, a stays as a - qe).

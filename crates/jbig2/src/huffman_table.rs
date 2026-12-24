@@ -11,8 +11,9 @@ use crate::reader::Reader;
 
 include!("huffman_tables_generated.rs");
 
-/// Maximum number of nodes in an inline Huffman table.
-const INLINE_TABLE_SIZE: usize = 43;
+/// PdfCraft patch: the words a table is counted as holding besides its nodes, however few it has, so
+/// that a stream of many small tables reaches the limit on what a page may hold.
+const TABLE_WORDS: usize = 130;
 
 /// PdfCraft patch: the most lines a custom table may have. A line takes 2 bits of input at least
 /// and 8 bytes here, so a table reading 250 MiB behind nested Flate, a 1,297-byte PDF, was killed
@@ -24,25 +25,21 @@ const MAX_TABLE_LINES: usize = 1 << 16;
 pub(crate) struct HuffmanTable(Rc<InnerHuffmanTable>);
 
 impl HuffmanTable {
-    /// PdfCraft patch: the words this table holds. Every table takes the room of the inline
-    /// variant, however few nodes it has, and a dynamic one its nodes besides.
+    /// PdfCraft patch: the words this table is counted as holding.
     pub(crate) fn words(&self) -> usize {
         let nodes = match &*self.0 {
-            InnerHuffmanTable::Inline { .. } => 0,
-            InnerHuffmanTable::Dynamic { nodes } => nodes.len(),
+            InnerHuffmanTable::Standard(_) => 0,
+            InnerHuffmanTable::Custom(nodes) => nodes.len(),
         };
-        let bytes = nodes.saturating_mul(size_of::<HuffmanNode>());
-        bytes.saturating_add(size_of::<InnerHuffmanTable>()) / size_of::<u32>()
+        (nodes.saturating_mul(size_of::<HuffmanNode>()) / size_of::<u32>()).saturating_add(TABLE_WORDS)
     }
 
-    /// Create a new inline Huffman table from a fixed-size node array.
-    fn from_inline(nodes: [HuffmanNode; INLINE_TABLE_SIZE]) -> Self {
-        Self(Rc::new(InnerHuffmanTable::Inline { nodes }))
+    fn standard(nodes: &'static [HuffmanNode]) -> Self {
+        Self(Rc::new(InnerHuffmanTable::Standard(nodes)))
     }
 
-    /// Create a new dynamic Huffman table from a vector of nodes.
-    fn from_dynamic(nodes: Vec<HuffmanNode>) -> Self {
-        Self(Rc::new(InnerHuffmanTable::Dynamic { nodes }))
+    fn custom(nodes: Vec<HuffmanNode>) -> Self {
+        Self(Rc::new(InnerHuffmanTable::Custom(nodes)))
     }
 
     /// Decode a value from the bit reader using this Huffman table
@@ -51,8 +48,8 @@ impl HuffmanTable {
     /// Returns `Ok(None)` for out-of-band (OOB) values, `Ok(Some(value))` for decoded values.
     pub(crate) fn decode(&self, reader: &mut Reader<'_>) -> Result<Option<i32>> {
         let nodes: &[HuffmanNode] = match self.0.as_ref() {
-            InnerHuffmanTable::Inline { nodes } => nodes,
-            InnerHuffmanTable::Dynamic { nodes } => nodes,
+            InnerHuffmanTable::Standard(nodes) => nodes,
+            InnerHuffmanTable::Custom(nodes) => nodes,
         };
 
         HuffmanNode::decode_from(nodes, 0, reader)
@@ -134,14 +131,11 @@ impl HuffmanTable {
                 0, // root index
                 assigned_codes[i],
                 line.prefix_length,
-                line.range_low,
-                line.range_length,
-                line.is_lower,
-                line.is_out_of_band,
+                line,
             )?;
         }
 
-        Ok(Self::from_dynamic(nodes))
+        Ok(Self::custom(nodes))
     }
 
     /// Build a uniform Huffman table where all symbols have the same code length.
@@ -155,19 +149,10 @@ impl HuffmanTable {
     }
 
     /// Insert a code into the Huffman tree.
-    fn insert_code(
-        nodes: &mut Vec<HuffmanNode>,
-        node_index: u32,
-        code: u32,
-        prefix_length: u8,
-        range_low: i32,
-        range_length: u8,
-        is_lower: bool,
-        is_out_of_band: bool,
-    ) -> Result<()> {
+    fn insert_code(nodes: &mut Vec<HuffmanNode>, node_index: u32, code: u32, prefix_length: u8, line: &TableLine) -> Result<()> {
         if prefix_length == 0 {
             // We've consumed all bits, this should be a leaf.
-            nodes[node_index as usize] = HuffmanNode::new_leaf(range_low, range_length, is_lower, is_out_of_band);
+            nodes[node_index as usize] = HuffmanNode::new_leaf(line.range_low, line.range_length, line.is_lower, line.is_out_of_band);
             return Ok(());
         }
 
@@ -185,7 +170,7 @@ impl HuffmanTable {
             }
         };
 
-        Self::insert_code(nodes, child_index.get(), remaining_code, prefix_length - 1, range_low, range_length, is_lower, is_out_of_band)
+        Self::insert_code(nodes, child_index.get(), remaining_code, prefix_length - 1, line)
     }
 
     /// Read a custom Huffman table from the bitstream (B.2 "Decoding a code table").
@@ -311,8 +296,6 @@ enum HuffmanNode {
     Intermediate { zero: Option<NonZeroU32>, one: Option<NonZeroU32> },
     /// Leaf node.
     Leaf(LeafData),
-    /// Empty node (padding to fill fixed-size arrays in inline tables).
-    Empty,
 }
 
 impl HuffmanNode {
@@ -383,9 +366,6 @@ impl HuffmanNode {
 
                     return Ok(Some(value));
                 }
-                Self::Empty => {
-                    bail!(HuffmanError::InvalidCode);
-                }
             }
         }
     }
@@ -404,15 +384,13 @@ struct LeafData {
     is_out_of_band: bool,
 }
 
-/// The inner representation of a Huffman table.
-///
-/// This can be either an inline table (fixed-size array for standard tables)
-/// or a dynamic table (Vec for runtime-built custom tables).
+/// The nodes of a Huffman table.
 #[derive(Debug, Clone)]
-#[allow(clippy::large_enum_variant, reason = "Inline variant is expected to be large.")]
 enum InnerHuffmanTable {
-    Inline { nodes: [HuffmanNode; INLINE_TABLE_SIZE] },
-    Dynamic { nodes: Vec<HuffmanNode> },
+    /// One of the standard's own, compiled in.
+    Standard(&'static [HuffmanNode]),
+    /// One that the stream brings.
+    Custom(Vec<HuffmanNode>),
 }
 
 /// Standard Huffman tables (`TABLE_A` through `TABLE_O`), each built when first asked for.
@@ -438,76 +416,76 @@ pub(crate) struct StandardHuffmanTables {
 impl StandardHuffmanTables {
     /// Get Table B.1 (`TABLE_A`).
     pub(crate) fn table_a(&self) -> &HuffmanTable {
-        self.table_a.get_or_init(|| HuffmanTable::from_inline(TABLE_A))
+        self.table_a.get_or_init(|| HuffmanTable::standard(TABLE_A))
     }
 
     /// Get Table B.2 (`TABLE_B`).
     pub(crate) fn table_b(&self) -> &HuffmanTable {
-        self.table_b.get_or_init(|| HuffmanTable::from_inline(TABLE_B))
+        self.table_b.get_or_init(|| HuffmanTable::standard(TABLE_B))
     }
 
     /// Get Table B.3 (`TABLE_C`).
     pub(crate) fn table_c(&self) -> &HuffmanTable {
-        self.table_c.get_or_init(|| HuffmanTable::from_inline(TABLE_C))
+        self.table_c.get_or_init(|| HuffmanTable::standard(TABLE_C))
     }
 
     /// Get Table B.4 (`TABLE_D`).
     pub(crate) fn table_d(&self) -> &HuffmanTable {
-        self.table_d.get_or_init(|| HuffmanTable::from_inline(TABLE_D))
+        self.table_d.get_or_init(|| HuffmanTable::standard(TABLE_D))
     }
 
     /// Get Table B.5 (`TABLE_E`).
     pub(crate) fn table_e(&self) -> &HuffmanTable {
-        self.table_e.get_or_init(|| HuffmanTable::from_inline(TABLE_E))
+        self.table_e.get_or_init(|| HuffmanTable::standard(TABLE_E))
     }
 
     /// Get Table B.6 (`TABLE_F`).
     pub(crate) fn table_f(&self) -> &HuffmanTable {
-        self.table_f.get_or_init(|| HuffmanTable::from_inline(TABLE_F))
+        self.table_f.get_or_init(|| HuffmanTable::standard(TABLE_F))
     }
 
     /// Get Table B.7 (`TABLE_G`).
     pub(crate) fn table_g(&self) -> &HuffmanTable {
-        self.table_g.get_or_init(|| HuffmanTable::from_inline(TABLE_G))
+        self.table_g.get_or_init(|| HuffmanTable::standard(TABLE_G))
     }
 
     /// Get Table B.8 (`TABLE_H`).
     pub(crate) fn table_h(&self) -> &HuffmanTable {
-        self.table_h.get_or_init(|| HuffmanTable::from_inline(TABLE_H))
+        self.table_h.get_or_init(|| HuffmanTable::standard(TABLE_H))
     }
 
     /// Get Table B.9 (`TABLE_I`).
     pub(crate) fn table_i(&self) -> &HuffmanTable {
-        self.table_i.get_or_init(|| HuffmanTable::from_inline(TABLE_I))
+        self.table_i.get_or_init(|| HuffmanTable::standard(TABLE_I))
     }
 
     /// Get Table B.10 (`TABLE_J`).
     pub(crate) fn table_j(&self) -> &HuffmanTable {
-        self.table_j.get_or_init(|| HuffmanTable::from_inline(TABLE_J))
+        self.table_j.get_or_init(|| HuffmanTable::standard(TABLE_J))
     }
 
     /// Get Table B.11 (`TABLE_K`).
     pub(crate) fn table_k(&self) -> &HuffmanTable {
-        self.table_k.get_or_init(|| HuffmanTable::from_inline(TABLE_K))
+        self.table_k.get_or_init(|| HuffmanTable::standard(TABLE_K))
     }
 
     /// Get Table B.12 (`TABLE_L`).
     pub(crate) fn table_l(&self) -> &HuffmanTable {
-        self.table_l.get_or_init(|| HuffmanTable::from_inline(TABLE_L))
+        self.table_l.get_or_init(|| HuffmanTable::standard(TABLE_L))
     }
 
     /// Get Table B.13 (`TABLE_M`).
     pub(crate) fn table_m(&self) -> &HuffmanTable {
-        self.table_m.get_or_init(|| HuffmanTable::from_inline(TABLE_M))
+        self.table_m.get_or_init(|| HuffmanTable::standard(TABLE_M))
     }
 
     /// Get Table B.14 (`TABLE_N`).
     pub(crate) fn table_n(&self) -> &HuffmanTable {
-        self.table_n.get_or_init(|| HuffmanTable::from_inline(TABLE_N))
+        self.table_n.get_or_init(|| HuffmanTable::standard(TABLE_N))
     }
 
     /// Get Table B.15 (`TABLE_O`).
     pub(crate) fn table_o(&self) -> &HuffmanTable {
-        self.table_o.get_or_init(|| HuffmanTable::from_inline(TABLE_O))
+        self.table_o.get_or_init(|| HuffmanTable::standard(TABLE_O))
     }
 }

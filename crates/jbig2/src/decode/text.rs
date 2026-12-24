@@ -4,10 +4,11 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::iter;
 
+use super::RegionBitmap;
+use super::generic_refinement::{self, Refinement};
 use super::{
     AdaptiveTemplatePixel, CombinationOperator, RefinementTemplate, RegionSegmentInfo, parse_refinement_at_pixels, parse_region_segment_info,
 };
-use super::{RegionBitmap, generic_refinement};
 use crate::ScratchBuffers;
 use crate::arithmetic_decoder::{ArithmeticDecoder, ArithmeticDecoderContext};
 use crate::bitmap::{Bitmap, INTEGER_WORK, copy_work, decode_work};
@@ -348,15 +349,7 @@ impl<'a, 'b> DecodeContext<'a, 'b> {
     }
 
     /// Decode the refinement bitmap, steps 5) to 7) of 6.4.11.
-    fn decode_refinement_bitmap(
-        &mut self,
-        refined: &mut Bitmap,
-        reference_bitmap: &Bitmap,
-        reference_x_offset: i32,
-        reference_y_offset: i32,
-        refinement_template: RefinementTemplate,
-        refinement_at_pixels: &[AdaptiveTemplatePixel],
-    ) -> Result<()> {
+    fn decode_refinement_bitmap(&mut self, refined: &mut Bitmap, reference_bitmap: &Bitmap, refinement: &Refinement<'_>) -> Result<()> {
         match self {
             DecodeContext::Huffman { reader, tables, .. } => {
                 let refinement_data_size = tables.refinement_size.decode_no_oob(reader)? as u32;
@@ -365,32 +358,14 @@ impl<'a, 'b> DecodeContext<'a, 'b> {
                 let refinement_data = reader.read_bytes(refinement_data_size as usize).ok_or(ParseError::UnexpectedEof)?;
 
                 let mut decoder = ArithmeticDecoder::new(refinement_data);
-                let num_context_bits = refinement_template.context_bits();
+                let num_context_bits = refinement.template.context_bits();
                 let mut contexts = vec![ArithmeticDecoderContext::default(); 1 << num_context_bits];
 
-                generic_refinement::decode_bitmap(
-                    &mut decoder,
-                    &mut contexts,
-                    refined,
-                    reference_bitmap,
-                    reference_x_offset,
-                    reference_y_offset,
-                    refinement_template,
-                    refinement_at_pixels,
-                    false,
-                )
+                generic_refinement::decode_bitmap(&mut decoder, &mut contexts, refined, reference_bitmap, refinement)
             }
-            DecodeContext::Arithmetic { decoder, gr_contexts, .. } => generic_refinement::decode_bitmap(
-                decoder,
-                gr_contexts,
-                refined,
-                reference_bitmap,
-                reference_x_offset,
-                reference_y_offset,
-                refinement_template,
-                refinement_at_pixels,
-                false,
-            ),
+            DecodeContext::Arithmetic { decoder, gr_contexts, .. } => {
+                generic_refinement::decode_bitmap(decoder, gr_contexts, refined, reference_bitmap, refinement)
+            }
         }
     }
 }
@@ -437,14 +412,14 @@ fn decode_symbol_instance_bitmap(
 
     let mut refined_bitmap = Bitmap::new(refined_width, refined_height)?;
 
-    ctx.decode_refinement_bitmap(
-        &mut refined_bitmap,
-        reference_bitmap,
-        reference_x_offset,
-        reference_y_offset,
-        header.flags.refinement_template,
-        &header.refinement_at_pixels,
-    )?;
+    let refinement = Refinement {
+        reference_dx: reference_x_offset,
+        reference_dy: reference_y_offset,
+        template: header.flags.refinement_template,
+        at_pixels: &header.refinement_at_pixels,
+        tpgron: false,
+    };
+    ctx.decode_refinement_bitmap(&mut refined_bitmap, reference_bitmap, &refinement)?;
 
     Ok(SymbolBitmap::Owned(refined_bitmap))
 }
