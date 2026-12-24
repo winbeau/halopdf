@@ -6,8 +6,8 @@
 
 use std::sync::Arc;
 
-use crate::cos::object::{Dict, ObjRef, Object, PdfString, Stream};
-use crate::cos::{Bytes, CosError};
+use crate::object::{Dict, ObjRef, Object, PdfString, Stream};
+use crate::{Bytes, CosError};
 
 const MAX_DEPTH: usize = 128;
 /// Objects one top-level [`Lexer::object`] call may build. Real arrays (page trees, parent
@@ -693,7 +693,7 @@ mod tests {
     #[test]
     fn numbers_with_multibyte_garbage_do_not_panic() {
         // From `cargo xtask fuzz`: "2 0 obj\n.\u{2014}" (an em dash after a dot).
-        let doc = crate::cos::Document::open(std::sync::Arc::new("2 0 obj\n.\u{2014}\n".as_bytes().to_vec()));
+        let doc = crate::Document::open(std::sync::Arc::new("2 0 obj\n.\u{2014}\n".as_bytes().to_vec()));
         assert!(doc.is_err());
         for t in [".\u{2014}", "1.\u{e9}5", "-.\u{1F600}", "+.5\u{2014}"] {
             let _ = Lexer::new(t.as_bytes(), 0).object();

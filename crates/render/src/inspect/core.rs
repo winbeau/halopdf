@@ -32,10 +32,10 @@ pub fn inspect(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<DocInfo, O
             let (w, h) = page.render_dimensions();
             let c = page.intersected_crop_box();
             let rotation = match page.rotation() {
-                craft_pdf::syntax::page::Rotation::None => 0,
-                craft_pdf::syntax::page::Rotation::Horizontal => 90,
-                craft_pdf::syntax::page::Rotation::Flipped => 180,
-                craft_pdf::syntax::page::Rotation::FlippedHorizontal => 270,
+                halopdf_syntax::page::Rotation::None => 0,
+                halopdf_syntax::page::Rotation::Horizontal => 90,
+                halopdf_syntax::page::Rotation::Flipped => 180,
+                halopdf_syntax::page::Rotation::FlippedHorizontal => 270,
             };
             let crop = [c.x0 as f32, c.y0 as f32, c.x1 as f32, c.y1 as f32];
             // Degenerate boxes still get a usable placeholder size so layout never divides by zero.

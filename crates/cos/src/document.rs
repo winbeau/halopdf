@@ -9,9 +9,9 @@ use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use crate::cos::CosError;
-use crate::cos::object::{Dict, MAX_DECODED, MAX_JBIG2_GLOBALS, ObjRef, Object, Stream};
-use crate::cos::parser::{EndstreamIndex, Lexer, is_whitespace, parse_indirect, parse_indirect_shared};
+use crate::CosError;
+use crate::object::{Dict, MAX_DECODED, MAX_JBIG2_GLOBALS, ObjRef, Object, Stream};
+use crate::parser::{EndstreamIndex, Lexer, is_whitespace, parse_indirect, parse_indirect_shared};
 
 mod objects;
 mod open;
@@ -71,7 +71,7 @@ pub struct Document {
     header_offset: usize,
     version: String,
     /// The authenticated security handler of an encrypted document.
-    security: Option<Arc<crate::crypt::SecurityHandler>>,
+    security: Option<Arc<halopdf_crypt::SecurityHandler>>,
     /// Object number of the `/Encrypt` dictionary (never encrypted itself).
     encrypt_num: Option<u32>,
     /// What that dictionary and `/ID` refer to, which the key comes from, and so is as stored.
@@ -89,7 +89,7 @@ pub struct Document {
     /// [`Document::require_full_save_with_new_id`].
     new_id: bool,
     /// The handler and `/Encrypt` object number that saves use, when encryption changed.
-    out_security: Option<Arc<crate::crypt::SecurityHandler>>,
+    out_security: Option<Arc<halopdf_crypt::SecurityHandler>>,
     out_encrypt_num: Option<u32>,
 }
 

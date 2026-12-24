@@ -24,7 +24,6 @@ craft-0-1-0 = { package = "craft", path = "../../vendor/craft-libs/crates/craft"
 craft-font-catalog-0-1-0 = { package = "craft-font-catalog", path = "../../vendor/craft-libs/crates/font-catalog", default-features = false, features = ["default", "system"] }
 craft-host-0-1-0 = { package = "craft-host", path = "../../vendor/craft-libs/crates/host", default-features = false, features = ["ui"] }
 craft-i18n-0-1-0 = { package = "craft-i18n", path = "../../vendor/craft-libs/crates/i18n", default-features = false, features = ["collate"] }
-craft-pdf-0-1-0 = { package = "craft-pdf", path = "../../vendor/craft-libs/crates/pdf", default-features = false, features = ["content", "cos", "crypt", "default", "filters", "fonts", "interpret", "raster", "read"] }
 craft-platform-0-1-0 = { package = "craft-platform", path = "../../vendor/craft-libs/crates/platform", default-features = false, features = ["appearance", "clipboard", "clipboard-system", "default", "testing"] }
 craft-print-0-1-0 = { package = "craft-print", path = "../../vendor/craft-libs/crates/print", default-features = false, features = ["default", "ui"] }
 craft-ui-0-1-0 = { package = "craft-ui", path = "../../vendor/craft-libs/crates/ui", default-features = false, features = ["app", "default", "testing"] }
@@ -51,6 +50,7 @@ either-1-18-0 = { package = "either", version = "=1.18.0", default-features = fa
 epaint-0-37-0 = { package = "epaint", version = "=0.37.0", default-features = false, features = ["bytemuck", "default_fonts", "epaint_default_fonts", "monochrome_emoji_fonts", "serde"] }
 epaint_default_fonts-0-37-0 = { package = "epaint_default_fonts", version = "=0.37.0", default-features = false, features = ["default", "monochrome_emoji_fonts"] }
 errno-0-3-14 = { package = "errno", version = "=0.3.14", default-features = false, features = ["default", "std"] }
+fearless_simd-0-4-1 = { package = "fearless_simd", version = "=0.4.1", default-features = false, features = ["default", "std"] }
 flate2-1-1-10 = { package = "flate2", version = "=1.1.10", default-features = false, features = ["any_impl", "any_zlib", "default", "miniz_oxide", "runtime_detection", "rust_backend", "zlib-rs"] }
 font-types-0-12-7 = { package = "font-types", version = "=0.12.7", default-features = false, features = ["bytemuck", "serde", "std"] }
 getrandom-0-4-3 = { package = "getrandom", version = "=0.4.3", default-features = false, features = ["std", "sys_rng"] }
@@ -88,6 +88,7 @@ serde_json-1-0-154 = { package = "serde_json", version = "=1.0.154", default-fea
 serde_spanned-1-1-1 = { package = "serde_spanned", version = "=1.1.1", default-features = false, features = ["alloc", "default", "serde", "std"] }
 simd-adler32-0-3-10 = { package = "simd-adler32", version = "=0.3.10", default-features = false, features = ["const-generics", "default", "std"] }
 skrifa-0-44-0 = { package = "skrifa", version = "=0.44.0", default-features = false, features = ["autohint_shaping", "default", "std"] }
+skrifa-0-47-0 = { package = "skrifa", version = "=0.47.0", default-features = false, features = ["autohint_shaping", "default", "std"] }
 smallvec-1-16-2 = { package = "smallvec", version = "=1.16.2", default-features = false, features = ["const_generics", "const_new", "serde", "union"] }
 subtle-2-6-1 = { package = "subtle", version = "=2.6.1", default-features = false, features = ["const-generics", "i128"] }
 thiserror-2-0-21 = { package = "thiserror", version = "=2.0.21", default-features = false, features = ["default", "std"] }
@@ -99,6 +100,7 @@ toml_writer-1-1-2-spec-1-1-0 = { package = "toml_writer", version = "=1.1.2+spec
 tracing-0-1-44 = { package = "tracing", version = "=0.1.44", default-features = false, features = ["attributes", "default", "std", "tracing-attributes"] }
 tracing-core-0-1-36 = { package = "tracing-core", version = "=0.1.36", default-features = false, features = ["once_cell", "std"] }
 typenum-1-20-1 = { package = "typenum", version = "=1.20.1", default-features = false, features = ["const-generics"] }
+unicode-properties-0-1-4 = { package = "unicode-properties", version = "=0.1.4", default-features = false, features = ["default", "emoji", "general-category"] }
 url-2-5-9 = { package = "url", version = "=2.5.9", default-features = false, features = ["default", "std"] }
 uuid-1-26-1 = { package = "uuid", version = "=1.26.1", default-features = false, features = ["default", "serde", "std"] }
 winnow-1-0-4 = { package = "winnow", version = "=1.0.4", default-features = false, features = ["alloc", "ascii", "binary", "default", "parser", "std"] }

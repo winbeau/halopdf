@@ -147,9 +147,9 @@ impl Document {
     /// [`Self::scan_for`] counted as a read of `num` of its own: a spaced key it joins is noted
     /// under `num`, not under the object whose read called it.
     fn scan_for_noting(&self, num: u32) -> Option<(ObjRef, Object)> {
-        let outer = crate::cos::parser::swap_spaced_keys(0);
+        let outer = crate::parser::swap_spaced_keys(0);
         let found = self.scan_for(num);
-        if crate::cos::parser::swap_spaced_keys(outer) > 0 && found.is_some() {
+        if crate::parser::swap_spaced_keys(outer) > 0 && found.is_some() {
             self.note_spaced_key(num);
         }
         found
@@ -442,7 +442,7 @@ impl Document {
     /// reference (`/Predictor 7 0 R`) resolved; `/JBIG2Globals` stays a reference. A `/Crypt`
     /// entry, which no decoder reads ([`Stream::filters`] leaves it out), is null. `s` itself
     /// when none of those is indirect, or when the other filters are more than any decoder takes
-    /// ([`crate::filters::MAX_CHAIN`]). Only small values are copied, so a file can't have a
+    /// ([`halopdf_filters::MAX_CHAIN`]). Only small values are copied, so a file can't have a
     /// large object copied once for each key and filter.
     pub fn with_direct_parms<'s>(&self, s: &'s Stream) -> Cow<'s, Stream> {
         let Some(made) = self.direct_parms(s) else { return Cow::Borrowed(s) };
@@ -474,7 +474,7 @@ impl Document {
             Some(f) => vec![crypt(f)],
             None => Vec::new(),
         };
-        if filters.iter().filter(|c| !**c).count() > crate::filters::MAX_CHAIN {
+        if filters.iter().filter(|c| !**c).count() > halopdf_filters::MAX_CHAIN {
             return None;
         }
         let mut changed = matches!(p, Object::Ref(_));
@@ -522,9 +522,9 @@ impl Document {
     /// `/DecodeParms` (resolved; the dictionary of a lone filter, or its entry in an array), with the
     /// defaults of ISO 32000-2 Table 11 for what that leaves out. `None` for another image, and for
     /// one whose `/Filter` isn't a name or an array of names.
-    pub fn fax_params(&self, s: &Stream) -> Option<crate::filters::CcittParams> {
+    pub fn fax_params(&self, s: &Stream) -> Option<halopdf_filters::CcittParams> {
         let chain = s.readable_filters().ok()?;
-        if !matches!(chain.last(), Some((crate::filters::Filter::CcittFax, _))) {
+        if !matches!(chain.last(), Some((halopdf_filters::Filter::CcittFax, _))) {
             return None;
         }
         let parms = self.last_filter_parms(s);
@@ -533,8 +533,8 @@ impl Document {
             Some(Object::Bool(b)) => *b,
             _ => default,
         };
-        let d = crate::filters::CcittParams::default();
-        Some(crate::filters::CcittParams {
+        let d = halopdf_filters::CcittParams::default();
+        Some(halopdf_filters::CcittParams {
             k: int(b"K", d.k),
             columns: int(b"Columns", d.columns),
             rows: int(b"Rows", d.rows),
@@ -563,7 +563,7 @@ impl Document {
     }
 
     /// [`Document::decoded_image_spending`] with no limit on the work, for tests of what an image
-    /// decodes to: everything else decodes images through an [`ImageBudget`](crate::cos::ImageBudget).
+    /// decodes to: everything else decodes images through an [`ImageBudget`](crate::ImageBudget).
     #[cfg(test)]
     pub(crate) fn decoded_image(&self, s: &Stream) -> Result<Vec<u8>, CosError> {
         self.decoded_image_within(s, MAX_DECODED)
@@ -577,33 +577,33 @@ impl Document {
     }
 
     /// The samples of image `s`, decoded within `max` bytes ([`MAX_DECODED`] at most), spending from
-    /// `work`: see [`ImageBudget::decode`](crate::cos::ImageBudget::decode), the way in from outside this
+    /// `work`: see [`ImageBudget::decode`](crate::ImageBudget::decode), the way in from outside this
     /// crate, which says what this decodes and how.
     pub(crate) fn decoded_image_spending(&self, s: &Stream, max: usize, work: &mut u64) -> Result<Vec<u8>, CosError> {
         let max = max.min(MAX_DECODED);
         let s = &*self.with_direct_parms(s);
-        let filter = |e: crate::filters::FilterError| CosError::Filter(e.to_string());
+        let filter = |e: halopdf_filters::FilterError| CosError::Filter(e.to_string());
         let chain = s.readable_filters().map_err(filter)?;
         // The filters before the image codec, such as ASCII85Decode, are undone first.
-        let undo = |before: &[(crate::filters::Filter, crate::filters::Params)], work: &mut u64| match before {
+        let undo = |before: &[(halopdf_filters::Filter, halopdf_filters::Params)], work: &mut u64| match before {
             [] => Ok(Cow::Borrowed(&s.raw[..])),
-            _ => crate::filters::decode_tolerant_within(before, &s.raw, max, work).map(Cow::Owned).map_err(filter),
+            _ => halopdf_filters::decode_tolerant_within(before, &s.raw, max, work).map(Cow::Owned).map_err(filter),
         };
         // `/Width` and `/Height` are read as given directly, as every caller reads them first: one
         // given by reference has the image refused there, before it gets here.
         let height = s.dict.int(b"Height").and_then(|h| u32::try_from(h).ok());
-        if let Some(((crate::filters::Filter::Jbig2, _), before)) = chain.split_last() {
+        if let Some(((halopdf_filters::Filter::Jbig2, _), before)) = chain.split_last() {
             let (Some(columns), Some(height)) = (s.dict.int(b"Width").and_then(|w| u32::try_from(w).ok()), height) else {
                 return Err(CosError::Filter("a JBIG2 image's /Width or /Height isn't a size".into()));
             };
             // Nothing to read for what can't be decoded: the images of a file share its globals.
             let globals = if *work == 0 { None } else { self.jbig2_globals(s, work)? };
             let data = if *work == 0 { Cow::Borrowed(&[][..]) } else { undo(before, work)? };
-            return crate::filters::decode_jbig2_within(&data, globals.as_deref().map(Vec::as_slice), columns, height, max, work).map_err(filter);
+            return halopdf_filters::decode_jbig2_within(&data, globals.as_deref().map(Vec::as_slice), columns, height, max, work).map_err(filter);
         }
         let Some(p) = self.fax_params(s) else {
             // The last filter gives the image's rows: rows without the tags of the PNG predictor
-            // they declare are read as they are (`crate::filters::decode_image_tolerant_within`).
+            // they declare are read as they are (`halopdf_filters::decode_image_tolerant_within`).
             return match height {
                 Some(rows) => s.decoded_image_rows_spending(max, rows, work),
                 None => s.decoded_spending(max, work),
@@ -611,14 +611,14 @@ impl Document {
         };
         // As many rows as the image has: a /Rows below /Height would cut the picture short, and
         // rows past /Height aren't drawn.
-        let p = crate::filters::CcittParams { rows: 0, ..p };
+        let p = halopdf_filters::CcittParams { rows: 0, ..p };
         if s.dict.int(b"Width") != Some(p.columns) {
             return Err(CosError::Filter("a fax image's /Columns aren't its /Width".into()));
         }
         let stride = usize::try_from(p.columns).unwrap_or(usize::MAX).div_ceil(8).max(1);
         let rows = u32::try_from(max / stride).unwrap_or(u32::MAX).min(height.unwrap_or(0));
         let data = undo(chain.split_last().map_or(&[][..], |(_, before)| before), work)?;
-        crate::filters::decode_ccitt_within(&data, &p, rows, work).map_err(filter)
+        halopdf_filters::decode_ccitt_within(&data, &p, rows, work).map_err(filter)
     }
 
     /// What the `/JBIG2Globals` stream of JBIG2 image `s` (in its last filter's `/DecodeParms`)
@@ -688,18 +688,18 @@ impl Document {
         // cycles such as `6 0 obj << /Length 6 0 R >>`. Bound the nesting on every path.
         let _guard =
             LoadGuard::enter(num).ok_or_else(|| CosError::Syntax { offset: 0, detail: format!("reference cycle while loading object {num}") })?;
-        let _scope = crate::cos::security::FollowScope::enter();
+        let _scope = crate::security::FollowScope::enter();
         let edits_read = overlay_reads();
         // Counts every attempt `load` makes, so an object found only at a second offset is listed
         // if an abandoned copy had a spaced key: a rare false report, never a missed one.
-        let outer = crate::cos::parser::swap_spaced_keys(0);
+        let outer = crate::parser::swap_spaced_keys(0);
         let frame = ReadFrame::enter();
         let loaded = self.load(num, 0).map(Arc::new);
         let reads = frame.reads();
         drop(frame);
         // The notes are shared by clones, so a load that read this document's edits (an edited
         // object stream) is not noted, as it is not cached below.
-        if crate::cos::parser::swap_spaced_keys(outer) > 0 && loaded.is_ok() && overlay_reads() == edits_read {
+        if crate::parser::swap_spaced_keys(outer) > 0 && loaded.is_ok() && overlay_reads() == edits_read {
             self.note_spaced_key(num);
         }
         if let Err(e) = &loaded
@@ -827,7 +827,7 @@ impl Document {
 
     /// Opened with a tighter stream limit than editing uses ([`Document::open_with_stream_limit`]).
     pub(crate) fn stream_limited(&self) -> bool {
-        self.stream_limit < crate::cos::object::MAX_DECODED
+        self.stream_limit < crate::object::MAX_DECODED
     }
 
     pub(crate) fn object_reader(&self) -> ObjectReader {
@@ -900,8 +900,8 @@ impl Document {
         let first = usize::try_from(s.dict.int(b"First").unwrap_or(0).max(0)).ok();
         // Its parameters can be given by reference, and can sit in another object stream. A scan of
         // the file's object streams comes here without a read around it.
-        let _scope = crate::cos::security::FollowScope::enter();
-        let readable = crate::cos::security::following(Cow::Borrowed(s), || self.with_direct_parms(s));
+        let _scope = crate::security::FollowScope::enter();
+        let readable = crate::security::following(Cow::Borrowed(s), || self.with_direct_parms(s));
         #[cfg(test)]
         super::tests::OBJSTM_DECODES.with(|decodes| decodes.set(decodes.get() + 1));
         let data = readable.decoded_within(self.stream_limit)?;
@@ -1068,11 +1068,11 @@ impl Document {
     }
 
     /// Free what was added since the file was read and nothing refers to any more: the objects
-    /// [`SaveOptions::drop_unlinked`](crate::cos::SaveOptions::drop_unlinked) leaves out of an
+    /// [`SaveOptions::drop_unlinked`](crate::SaveOptions::drop_unlinked) leaves out of an
     /// incremental save, freed as it writes them (the generation stays). For a writer about to
     /// add an object that nothing refers to either, which that option would leave out too.
     pub fn free_unlinked_additions(&mut self) {
-        for num in crate::cos::writer::unlinked_additions(self) {
+        for num in crate::writer::unlinked_additions(self) {
             let generation = self.generation(num);
             self.overlay.insert(num, Slot::Freed(generation));
         }

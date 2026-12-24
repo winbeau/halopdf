@@ -1,4 +1,4 @@
-//! Bridging the COS object model and [`crate::crypt`]: reading `/Encrypt` dictionaries and
+//! Bridging the COS object model and [`halopdf_crypt`]: reading `/Encrypt` dictionaries and
 //! decrypting / encrypting the strings and streams of an object (§7.6.2).
 //!
 //! Not encrypted, per the spec: the `/Encrypt` dictionary itself, cross-reference streams, the
@@ -9,11 +9,11 @@
 
 use std::cell::Cell;
 
-use crate::crypt::{EncryptDict, Method, SecurityHandler, StreamKind};
-use crate::filters::MAX_CHAIN;
+use halopdf_crypt::{EncryptDict, Method, SecurityHandler, StreamKind};
+use halopdf_filters::MAX_CHAIN;
 
-use crate::cos::document::Held;
-use crate::cos::{Dict, Document, Object, PdfString, Stream};
+use crate::document::Held;
+use crate::{Dict, Document, Object, PdfString, Stream};
 
 /// How many references one read or write of an object may follow, with all that it loads on the
 /// way. How an object is treated can be given by reference, and what that loads can do the same: a

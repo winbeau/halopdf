@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::cos::{Dict, Document, Object, PdfString, Stream};
+use halopdf_cos::{Dict, Document, Object, PdfString, Stream};
 
 /// One mapped character/cluster in an embedded Type0 font.
 pub struct CidMapping<'a> {

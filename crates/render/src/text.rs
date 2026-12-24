@@ -8,12 +8,12 @@
 //! On top of the glyph list: line grouping (baseline clustering), word gaps, plain-text output,
 //! case-insensitive search and reading-order selection.
 
-use craft_pdf::interpret::font::Glyph;
-use craft_pdf::interpret::{
+use halopdf_interpret::font::Glyph;
+use halopdf_interpret::{
     BlendMode, ClipPath, Context, Device, GlyphDrawMode, Image, InterpreterCache, InterpreterSettings, InterpreterWarning, Paint, PathDrawMode,
     SoftMask, interpret_page,
 };
-use craft_pdf::syntax::Pdf;
+use halopdf_syntax::Pdf;
 use kurbo::{Affine, BezPath, Rect, Shape};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -766,7 +766,7 @@ const RUNNING_TEXT_RAG: f32 = 0.2;
 /// Lines a selection compares pairwise to tell a table from running text.
 const SIDE_BY_SIDE_LINES: usize = 256;
 
-use craft_pdf::interpret::TransformExt;
+use halopdf_interpret::TransformExt;
 
 mod device;
 mod layout;

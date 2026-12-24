@@ -34,13 +34,13 @@ craft-font-catalog = { path = "vendor/craft-libs/crates/font-catalog", version =
 # The craft-fonts manifest parser and `EmbeddedFace`, the face table the interface font stack takes; already in the
 # tree through craft-ui.
 craft-fonts-build = { path = "vendor/craft-libs/crates/fonts-build", version = "0.1.0" }
-craft-pdf = { path = "vendor/craft-libs/crates/pdf", version = "0.1.0", features = ["cos", "crypt", "filters", "fonts"] }
 # internal
 halopdf-docpath = { path = "crates/docpath", version = "0.23.1" }
 halopdf-jpeg = { path = "crates/jpeg", version = "0.23.1" }
 halopdf-tiff = { path = "crates/tiff", version = "0.23.1" }
 halopdf-metadata = { path = "crates/metadata", version = "0.23.1" }
 halopdf-image-codecs = { path = "crates/image-codecs", version = "0.23.1" }
+halopdf-stream-codecs = { path = "crates/stream-codecs", version = "0.23.1" }
 halopdf-cms = { path = "crates/cms", version = "0.23.1" }
 halopdf-pkcs7 = { path = "crates/pkcs7", version = "0.23.1" }
 halopdf-xml = { path = "crates/xml", version = "0.23.1" }

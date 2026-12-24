@@ -1,10 +1,11 @@
 //! Bounded, premultiplied RGBA8 raster output, with explicit viewport and background.
+//!
+//! [`Diagnostics`] holds the warnings the renderer gave, which is no certificate: it approximates what it doesn't support,
+//! and cached objects need not warn again. After [`Error::BackendPanic`] the document and the cache must be discarded.
 
-use crate::{
-    interpret::{InterpreterSettings, InterpreterWarning},
-    syntax::page::Page,
-};
+use halopdf_interpret::{InterpreterSettings, InterpreterWarning};
 pub use halopdf_raster::{ColorReplacement, RenderCache};
+use halopdf_syntax::page::Page;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{
     Arc,
@@ -66,22 +67,16 @@ impl Diagnostics {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("PDF page has an empty or non-finite crop box")]
-    #[allow(missing_docs)]
     InvalidPage,
     #[error("PDF raster scale or viewport offset is invalid")]
-    #[allow(missing_docs)]
     InvalidOptions,
     #[error("PDF raster exceeds the output size limit")]
-    #[allow(missing_docs)]
     OutputLimit,
     #[error("PDF raster buffer length does not match its dimensions")]
-    #[allow(missing_docs)]
     BufferLength,
     #[error("PDF raster buffer could not be allocated")]
-    #[allow(missing_docs)]
     Allocation,
     #[error("PDF rendering was cancelled")]
-    #[allow(missing_docs)]
     Cancelled,
     /// After this error callers must discard the document parser and render cache.
     #[error("PDF renderer failed internally")]

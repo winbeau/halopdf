@@ -14,9 +14,9 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::io::Write;
 use std::sync::Arc;
 
-use crate::cos::CosError;
-use crate::cos::document::{Document, ObjectReader, XrefEntry, held_bytes};
-use crate::cos::object::{Dict, ObjRef, Object, PdfString, Stream};
+use crate::CosError;
+use crate::document::{Document, ObjectReader, XrefEntry, held_bytes};
+use crate::object::{Dict, ObjRef, Object, PdfString, Stream};
 
 /// Serialize one object. Deterministic: same object → same bytes.
 pub fn serialize(o: &Object, out: &mut Vec<u8>) {
@@ -191,8 +191,8 @@ fn keyless_check(doc: &Document) -> Result<(), CosError> {
 }
 
 /// Whether `h` defines a crypt filter whose method it can't decrypt (ISO 32000-2 Table 25).
-fn defines_unsupported(h: &crate::crypt::SecurityHandler) -> bool {
-    h.dict().crypt_filters.iter().any(|(_, m)| *m == crate::crypt::Method::Unsupported)
+fn defines_unsupported(h: &halopdf_crypt::SecurityHandler) -> bool {
+    h.dict().crypt_filters.iter().any(|(_, m)| *m == halopdf_crypt::Method::Unsupported)
 }
 
 /// A stream encrypted with a method the handler can't decrypt is held as stored: it can keep its
@@ -206,12 +206,12 @@ fn unsupported_stream() -> CosError {
 
 /// The object as written: encrypted with its (output) number when the document is encrypted,
 /// except the `/Encrypt` dictionary itself (`source_num` is its number in the source document).
-/// `o` has the document's numbers in its references ([`crate::cos::security::transform`]).
+/// `o` has the document's numbers in its references ([`crate::security::transform`]).
 fn prepared<'a>(doc: &Document, source_num: u32, num: u32, generation: u16, o: &'a Object) -> Cow<'a, Object> {
     match doc.output_security() {
         (Some(h), encrypt_num) if Some(source_num) != encrypt_num && !doc.stored_as_is(source_num) => {
-            let pass = if doc.encryption_changed() { crate::cos::security::Pass::EncryptReplacing } else { crate::cos::security::Pass::Encrypt };
-            Cow::Owned(crate::cos::security::transform(doc, h, o, num, generation, pass))
+            let pass = if doc.encryption_changed() { crate::security::Pass::EncryptReplacing } else { crate::security::Pass::Encrypt };
+            Cow::Owned(crate::security::transform(doc, h, o, num, generation, pass))
         }
         _ => Cow::Borrowed(o),
     }
@@ -638,7 +638,7 @@ fn direct_id(doc: &Document, id: &Object) -> Object {
     }
     let entry = |s: &Object| match &*doc.resolve(s) {
         s @ Object::String(_) => s.clone(),
-        _ => Object::String(crate::cos::PdfString { bytes: Vec::new(), hex: true }),
+        _ => Object::String(crate::PdfString { bytes: Vec::new(), hex: true }),
     };
     let held = doc.resolve(id);
     Object::Array(held.as_array().into_iter().flatten().take(2).map(entry).collect())
@@ -1007,7 +1007,7 @@ mod tests {
     #[test]
     fn a_file_identifier_keeps_its_entries_in_their_places() {
         let doc = Document::new_empty();
-        let string = |bytes: &[u8]| Object::String(crate::cos::PdfString { bytes: bytes.to_vec(), hex: true });
+        let string = |bytes: &[u8]| Object::String(crate::PdfString { bytes: bytes.to_vec(), hex: true });
         let nowhere = Object::Ref(ObjRef::new(9_999, 0));
         assert_eq!(super::direct_id(&doc, &Object::Array(vec![nowhere, string(b"ab")])), Object::Array(vec![string(b""), string(b"ab")]));
     }
@@ -1067,7 +1067,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::cos::Lexer;
+    use crate::Lexer;
 
     fn roundtrip(o: &Object) -> Object {
         let mut out = Vec::new();
@@ -1129,7 +1129,7 @@ mod tests {
                     let rows = BTreeMap::from([(1, Row::InFile(offset, 32768)), (2, Row::Free(65535)), (4, Row::InStream(65536, index))]);
                     let mut bytes = Vec::new();
                     write_xref_stream(&mut bytes, 0, &mut trailer, rows, 5);
-                    let (_, object) = crate::cos::parser::parse_indirect(&bytes, 0, &|_| None).unwrap();
+                    let (_, object) = crate::parser::parse_indirect(&bytes, 0, &|_| None).unwrap();
                     let Object::Stream(stream) = object else { panic!("xref stream") };
                     let widths: Vec<_> = stream.dict.get(b"W").unwrap().as_array().unwrap().iter().map(|o| o.as_int().unwrap() as usize).collect();
                     assert_eq!(widths[0], 1);
@@ -1174,12 +1174,12 @@ mod tests {
         // its sign, exactly as before).
         assert_eq!(pdf_date(10_000_000_000_000), "D:3188570520174640Z");
         assert_eq!(pdf_date(-10_000_000_000_000), "D:-3149180813061320Z");
-        assert_eq!(crate::cos::civil_from_days(0), (1970, 1, 1));
-        assert_eq!(crate::cos::civil_from_days(-1), (1969, 12, 31));
-        assert_eq!(crate::cos::civil_from_days(11_016), (2000, 2, 29));
-        assert_eq!(crate::cos::civil_from_days(19_782), (2024, 2, 29));
-        assert_eq!(crate::cos::civil_from_days(i64::MAX), (25_252_734_927_768_524, 7, 27));
-        assert_eq!(crate::cos::civil_from_days(i64::MIN), (-25_252_734_927_764_585, 6, 7));
+        assert_eq!(crate::civil_from_days(0), (1970, 1, 1));
+        assert_eq!(crate::civil_from_days(-1), (1969, 12, 31));
+        assert_eq!(crate::civil_from_days(11_016), (2000, 2, 29));
+        assert_eq!(crate::civil_from_days(19_782), (2024, 2, 29));
+        assert_eq!(crate::civil_from_days(i64::MAX), (25_252_734_927_768_524, 7, 27));
+        assert_eq!(crate::civil_from_days(i64::MIN), (-25_252_734_927_764_585, 6, 7));
     }
 
     #[test]

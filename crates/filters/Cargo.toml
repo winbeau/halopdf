@@ -11,7 +11,10 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
-craft-pdf = { workspace = true }
+# With zlib-rs, the backend the chain's Flate prices (`FLATE_READ_WORK`) were measured on.
+flate2 = { workspace = true }
+halopdf-stream-codecs = { workspace = true }
+thiserror = { workspace = true }
 
 [dev-dependencies]
 proptest.workspace = true

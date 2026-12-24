@@ -5,7 +5,7 @@ use super::xref::{
     MAX_COMPACT_XREF_BYTES, MAX_COMPACT_XREF_ROWS, Revision, XrefEntry, XrefIndex, XrefRange, XrefRevisionSection, XrefSection, XrefSectionData,
 };
 use super::{Arc, BTreeMap, CosError, Dict, Document, HashMap, HashSet, Lexer, ObjRef, Object, is_whitespace, parse_indirect, parse_indirect_shared};
-use crate::cos::writer::collect_refs;
+use crate::writer::collect_refs;
 
 impl Document {
     #[allow(clippy::type_complexity)]

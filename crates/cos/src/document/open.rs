@@ -27,7 +27,7 @@ impl Document {
             objstms: Arc::default(),
             object_notes: Arc::default(),
             jbig2_globals: Arc::default(),
-            stream_limit: crate::cos::object::MAX_DECODED,
+            stream_limit: crate::object::MAX_DECODED,
             overlay: BTreeMap::new(),
             next_num: 1,
             header_offset: 0,
@@ -65,7 +65,7 @@ impl Document {
     /// Parse a document, authenticating encrypted ones with `password` (owner or user; `None`
     /// tries the empty password). Fails with `NeedsPassword` / `WrongPassword` as appropriate.
     pub fn open_with_password(data: Arc<Vec<u8>>, password: Option<&str>) -> Result<Self, CosError> {
-        Self::open_with_stream_limit(data, password, crate::cos::object::MAX_DECODED)
+        Self::open_with_stream_limit(data, password, crate::object::MAX_DECODED)
     }
 
     /// Open with a tighter decompression bound for object and cross-reference streams.
@@ -118,7 +118,7 @@ impl Document {
             objstms: Arc::default(),
             object_notes: Arc::default(),
             jbig2_globals: Arc::default(),
-            stream_limit: stream_limit.min(crate::cos::object::MAX_DECODED),
+            stream_limit: stream_limit.min(crate::object::MAX_DECODED),
             overlay: BTreeMap::new(),
             next_num: 1,
             header_offset,
@@ -186,7 +186,7 @@ impl Document {
         // Algorithm 13 (ISO 32000-2 §7.6.4.4.12) says byte 8 of /Perms "should" match
         // /EncryptMetadata: a should, so the file opens and the dictionary decides, as qpdf (which
         // warns), MuPDF and PDFium read it.
-        if doc.security.as_deref().is_some_and(crate::crypt::SecurityHandler::perms_metadata_mismatch) {
+        if doc.security.as_deref().is_some_and(halopdf_crypt::SecurityHandler::perms_metadata_mismatch) {
             Arc::make_mut(&mut doc.repair_log).push(PERMS_MISMATCH.into());
         }
         if Arc::make_mut(&mut doc.entries).remove_exhausted() {
@@ -235,15 +235,15 @@ impl Document {
             self.trailer.remove(b"Encrypt");
             return Ok(());
         };
-        let params = crate::cos::security::encrypt_dict(self, &dict);
+        let params = crate::security::encrypt_dict(self, &dict);
         let id0 = self.first_id();
         // Read here, while nothing is decrypted yet.
         let members = self.encryption_members(enc);
         let handler = match credentials {
-            Credentials::Password(password) => match crate::crypt::SecurityHandler::open(params.clone(), &id0, *password) {
+            Credentials::Password(password) => match halopdf_crypt::SecurityHandler::open(params.clone(), &id0, *password) {
                 Ok(handler) => Arc::new(handler),
                 // No password, or the empty one: what only the embedded files need isn't asked.
-                Err(crate::crypt::CryptError::WrongPassword) => match self.without_password(&dict, params) {
+                Err(halopdf_crypt::CryptError::WrongPassword) => match self.without_password(&dict, params) {
                     Some(handler) if password.is_none_or(str::is_empty) => Arc::new(handler),
                     _ if password.is_none() => return Err(CosError::NeedsPassword),
                     _ => return Err(CosError::WrongPassword),
@@ -253,7 +253,7 @@ impl Document {
             // The same encryption as the document whose key this is: that key opens it. A handler
             // without the key opens only what it would open by itself.
             Credentials::Handler { handler, id0: known } if *handler.dict() == params && *known == id0 => {
-                if !handler.has_key() && !crate::cos::security::efopen_only(self, &dict) {
+                if !handler.has_key() && !crate::security::efopen_only(self, &dict) {
                     return Err(CosError::NeedsPassword);
                 }
                 Arc::clone(handler)
@@ -271,10 +271,10 @@ impl Document {
     }
 
     /// The handler for a document opened without a password that only its embedded files need
-    /// (see [`crate::cos::security::efopen_only`]). Not a repair: ISO 32000-2 §7.6.6 has such a
+    /// (see [`crate::security::efopen_only`]). Not a repair: ISO 32000-2 §7.6.6 has such a
     /// document open so; [`Document::embedded_files_locked`] tells it.
-    fn without_password(&self, dict: &Dict, params: crate::crypt::EncryptDict) -> Option<crate::crypt::SecurityHandler> {
-        crate::cos::security::efopen_only(self, dict).then(|| crate::crypt::SecurityHandler::without_key(params)).flatten()
+    fn without_password(&self, dict: &Dict, params: halopdf_crypt::EncryptDict) -> Option<halopdf_crypt::SecurityHandler> {
+        crate::security::efopen_only(self, dict).then(|| halopdf_crypt::SecurityHandler::without_key(params)).flatten()
     }
 
     /// A document opened without the password its embedded files need takes either password
@@ -286,8 +286,8 @@ impl Document {
         if self.overlay_entries().any(|(_, _, o)| matches!(o.as_deref(), Some(Object::Stream(s)) if self.reads_as_stored(s))) {
             return Err(CosError::Security("an embedded file was edited before the password was given: save or undo that edit first".into()));
         }
-        let handler = crate::crypt::SecurityHandler::open(current.dict().clone(), &self.first_id(), Some(password)).map_err(|e| match e {
-            crate::crypt::CryptError::WrongPassword => CosError::WrongPassword,
+        let handler = halopdf_crypt::SecurityHandler::open(current.dict().clone(), &self.first_id(), Some(password)).map_err(|e| match e {
+            halopdf_crypt::CryptError::WrongPassword => CosError::WrongPassword,
             other => CosError::Security(other.to_string()),
         })?;
         self.security = Some(Arc::new(handler));
@@ -306,8 +306,8 @@ impl Document {
     /// Whether `s`, a stream of this document, holds encrypted data that reads as stored because the
     /// document opened without the password its embedded files need (see
     /// [`Document::embedded_files_locked`]). Such data isn't the file it encrypts.
-    pub fn reads_as_stored(&self, s: &crate::cos::Stream) -> bool {
-        self.security.as_deref().is_some_and(|h| crate::cos::security::stream_reads_as_stored(self, h, s))
+    pub fn reads_as_stored(&self, s: &crate::Stream) -> bool {
+        self.security.as_deref().is_some_and(|h| crate::security::stream_reads_as_stored(self, h, s))
     }
 
     /// The first file identifier, part of the encryption key (empty when there is none).
@@ -324,9 +324,9 @@ impl Document {
     /// under that number later, or a page's content a hostile `/Encrypt` names, is encrypted.
     fn encryption_members(&self, enc: &Object) -> HashSet<u32> {
         let mut pending = Vec::new();
-        crate::cos::writer::collect_refs(enc, &mut |r| pending.push(r));
+        crate::writer::collect_refs(enc, &mut |r| pending.push(r));
         if let Some(id) = self.trailer.get(b"ID") {
-            crate::cos::writer::collect_refs(id, &mut |r| pending.push(r));
+            crate::writer::collect_refs(id, &mut |r| pending.push(r));
         }
         let mut members = HashSet::new();
         while let Some(r) = pending.pop() {
@@ -338,7 +338,7 @@ impl Document {
                 continue;
             }
             members.insert(r.num);
-            crate::cos::writer::collect_refs(&held, &mut |x| pending.push(x));
+            crate::writer::collect_refs(&held, &mut |x| pending.push(x));
         }
         members
     }
@@ -359,11 +359,11 @@ impl Document {
         if !current.has_key() {
             return self.unlock_embedded_files(password);
         }
-        if current.auth() == crate::crypt::Auth::Owner {
+        if current.auth() == halopdf_crypt::Auth::Owner {
             return Ok(());
         }
         let owner = current.authenticate_owner(&self.first_id(), password).map_err(|e| match e {
-            crate::crypt::CryptError::WrongPassword => CosError::WrongPassword,
+            halopdf_crypt::CryptError::WrongPassword => CosError::WrongPassword,
             other => CosError::Security(other.to_string()),
         })?;
         self.security = Some(Arc::new(owner));
@@ -371,12 +371,12 @@ impl Document {
     }
 
     /// The security handler, when the document is encrypted.
-    pub fn security(&self) -> Option<&crate::crypt::SecurityHandler> {
+    pub fn security(&self) -> Option<&halopdf_crypt::SecurityHandler> {
         self.security.as_deref()
     }
 
     /// What the opening password allows (`None` for unencrypted documents: everything).
-    pub fn permissions(&self) -> Option<crate::crypt::Permissions> {
+    pub fn permissions(&self) -> Option<halopdf_crypt::Permissions> {
         self.security().map(|s| s.permissions())
     }
 
@@ -412,13 +412,13 @@ impl Document {
 
     /// The handler used to write: the new one after `set_encryption` / `remove_encryption`,
     /// otherwise the one the document was opened with.
-    pub(crate) fn output_security(&self) -> (Option<&crate::crypt::SecurityHandler>, Option<u32>) {
+    pub(crate) fn output_security(&self) -> (Option<&halopdf_crypt::SecurityHandler>, Option<u32>) {
         if self.encryption_changed { (self.out_security.as_deref(), self.out_encrypt_num) } else { (self.security.as_deref(), self.encrypt_num) }
     }
 
     /// The security the next save writes: protection applied with `set_encryption`, none after
     /// `remove_encryption`, otherwise the security the document was opened with.
-    pub fn output_handler(&self) -> Option<&crate::crypt::SecurityHandler> {
+    pub fn output_handler(&self) -> Option<&halopdf_crypt::SecurityHandler> {
         self.output_security().0
     }
 
@@ -427,32 +427,32 @@ impl Document {
     ///
     /// The legacy RC4 schemes are refused (RC4 is broken, `RFC 7465`): [`Self::set_encryption_legacy`]
     /// writes them for a file an old reader must open.
-    pub fn set_encryption(&mut self, params: &crate::crypt::NewEncryption) -> Result<(), CosError> {
+    pub fn set_encryption(&mut self, params: &halopdf_crypt::NewEncryption) -> Result<(), CosError> {
         self.set_encryption_with(params, false)
     }
 
     /// [`Self::set_encryption`] with the legacy RC4-40 and RC4-128 schemes allowed. Pass it only
     /// for a file that must stay readable by a reader without AES.
-    pub fn set_encryption_legacy(&mut self, params: &crate::crypt::NewEncryption) -> Result<(), CosError> {
+    pub fn set_encryption_legacy(&mut self, params: &halopdf_crypt::NewEncryption) -> Result<(), CosError> {
         self.set_encryption_with(params, true)
     }
 
-    fn set_encryption_with(&mut self, params: &crate::crypt::NewEncryption, legacy: bool) -> Result<(), CosError> {
+    fn set_encryption_with(&mut self, params: &halopdf_crypt::NewEncryption, legacy: bool) -> Result<(), CosError> {
         // The file identifier is part of the key; make sure it exists and keep it.
         let id = self.trailer.get(b"ID").map(|id| self.resolve(id));
         let id0 = match id.as_deref() {
             Some(Object::Array(a)) if a.len() == 2 => self.first_id(),
             _ => {
-                let id = crate::crypt::file_id(&params.seed);
-                let s = Object::String(crate::cos::PdfString { bytes: id.clone(), hex: true });
+                let id = halopdf_crypt::file_id(&params.seed);
+                let s = Object::String(crate::PdfString { bytes: id.clone(), hex: true });
                 self.trailer.set(b"ID".to_vec(), Object::Array(vec![s.clone(), s]));
                 id
             }
         };
-        let built = if legacy { crate::crypt::create_legacy(params, &id0) } else { crate::crypt::create(params, &id0) };
+        let built = if legacy { halopdf_crypt::create_legacy(params, &id0) } else { halopdf_crypt::create(params, &id0) };
         let h = built.map_err(|e| CosError::Security(e.to_string()))?;
         let d = h.dict();
-        let s = |b: &[u8]| Object::String(crate::cos::PdfString { bytes: b.to_vec(), hex: true });
+        let s = |b: &[u8]| Object::String(crate::PdfString { bytes: b.to_vec(), hex: true });
         let mut e = Dict::new();
         e.set(b"Filter".to_vec(), Object::name("Standard"));
         e.set(b"V".to_vec(), Object::Int(d.v));
@@ -510,7 +510,7 @@ impl Document {
     pub(super) fn decrypted(&self, id: ObjRef, o: Object) -> Object {
         match &self.security {
             Some(h) if Some(id.num) != self.encrypt_num && !self.encrypt_members.contains(&id.num) => {
-                crate::cos::security::transform(self, h, &o, id.num, id.generation, crate::cos::security::Pass::Decrypt)
+                crate::security::transform(self, h, &o, id.num, id.generation, crate::security::Pass::Decrypt)
             }
             _ => o,
         }

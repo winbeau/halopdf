@@ -1375,22 +1375,7 @@ dependencies = [
 name = "craft-pdf"
 version = "0.1.0"
 dependencies = [
- "aes",
- "bytemuck",
- "chrono",
- "flate2",
- "halopdf-interpret",
- "halopdf-raster",
- "halopdf-stream-codecs",
- "halopdf-syntax",
- "js-sys",
- "md-5 0.11.0",
  "serde",
- "sha2 0.11.1",
- "stringprep",
- "thiserror 2.0.21",
- "wasm-bindgen",
- "zeroize",
 ]
 
 [[package]]
@@ -3202,7 +3187,6 @@ dependencies = [
  "craft-font-catalog",
  "craft-host",
  "craft-i18n",
- "craft-pdf",
  "craft-platform",
  "craft-print",
  "craft-ui",
@@ -3229,6 +3213,7 @@ dependencies = [
  "epaint",
  "epaint_default_fonts",
  "errno",
+ "fearless_simd 0.4.1",
  "flate2",
  "font-types",
  "getrandom 0.4.3",
@@ -3268,6 +3253,7 @@ dependencies = [
  "serde_spanned",
  "simd-adler32",
  "skrifa 0.44.0",
+ "skrifa 0.47.0",
  "smallvec",
  "subtle",
  "syn 2.0.119",
@@ -3281,6 +3267,7 @@ dependencies = [
  "tracing",
  "tracing-core",
  "typenum",
+ "unicode-properties",
  "url",
  "uuid",
  "winnow",
@@ -3324,7 +3311,7 @@ version = "0.23.1"
 name = "halopdf-content"
 version = "0.23.1"
 dependencies = [
- "craft-pdf",
+ "halopdf-cos",
  "halopdf-syntax",
 ]
 
@@ -3332,14 +3319,17 @@ dependencies = [
 name = "halopdf-cos"
 version = "0.23.1"
 dependencies = [
- "craft-pdf",
+ "chrono",
  "halopdf-crypt",
  "halopdf-filters",
  "halopdf-oracle",
  "halopdf-syntax",
  "halopdf-testkit",
+ "js-sys",
  "proptest",
  "serde_json",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -3368,8 +3358,13 @@ dependencies = [
 name = "halopdf-crypt"
 version = "0.23.1"
 dependencies = [
- "craft-pdf",
+ "aes",
+ "md-5 0.11.0",
  "proptest",
+ "sha2 0.11.1",
+ "stringprep",
+ "thiserror 2.0.21",
+ "zeroize",
 ]
 
 [[package]]
@@ -3504,8 +3499,10 @@ dependencies = [
 name = "halopdf-filters"
 version = "0.23.1"
 dependencies = [
- "craft-pdf",
+ "flate2",
+ "halopdf-stream-codecs",
  "proptest",
+ "thiserror 2.0.21",
  "weezl 0.2.1",
 ]
 
@@ -3523,7 +3520,6 @@ name = "halopdf-fonts"
 version = "0.23.1"
 dependencies = [
  "craft-fonts-build",
- "craft-pdf",
  "halopdf-cos",
  "harfrust 0.12.0",
  "skrifa 0.44.0",
@@ -3835,12 +3831,12 @@ name = "halopdf-render"
 version = "0.23.1"
 dependencies = [
  "bytemuck",
- "craft-pdf",
  "flate2",
  "halopdf-content",
  "halopdf-cos",
  "halopdf-fonts",
  "halopdf-geom",
+ "halopdf-interpret",
  "halopdf-raster",
  "halopdf-syntax",
  "halopdf-testkit",

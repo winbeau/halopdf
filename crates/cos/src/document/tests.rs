@@ -1,6 +1,6 @@
 use super::*;
 
-/// What [`crate::cos::reachable_objects`] gives is what a full save keeps: not an object nothing refers to, nor one
+/// What [`crate::reachable_objects`] gives is what a full save keeps: not an object nothing refers to, nor one
 /// a reference only dangles at, and a ring of references ends.
 #[test]
 fn what_is_reachable_is_what_a_full_save_keeps() {
@@ -13,10 +13,10 @@ fn what_is_reachable_is_what_a_full_save_keeps() {
     doc.set(list, Object::Array(vec![Object::Ref(kept), Object::Ref(ring), Object::Ref(dangling)]));
     let orphan = doc.add(Object::Int(8));
     doc.update_dict(root, |d| d.set(b"Held".to_vec(), Object::Ref(list))).unwrap();
-    let found = crate::cos::reachable_objects(&doc).unwrap();
+    let found = crate::reachable_objects(&doc).unwrap();
     assert!([root, kept, list, ring].iter().all(|r| found.contains(&r.num)));
     assert!(!found.contains(&orphan.num) && !found.contains(&dangling.num));
-    let saved = Document::open(Arc::new(crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap())).unwrap();
+    let saved = Document::open(Arc::new(crate::write_full(&doc, &crate::SaveOptions::default()).unwrap())).unwrap();
     let holds = |n: i64| saved.scan_objects().any(|(_, o)| matches!(*o, Object::Int(v) if v == n));
     assert!(holds(7) && !holds(8));
 }
@@ -139,7 +139,7 @@ fn an_object_stream_with_parameters_by_reference_is_read() {
         rows.push(b.wrapping_sub(before));
         before = *b;
     }
-    let coded = crate::filters::encode_flate(&rows);
+    let coded = halopdf_filters::encode_flate(&rows);
     let mut out = b"%PDF-1.5\n".to_vec();
     let mut offs = [0usize; 7];
     let mut obj = |out: &mut Vec<u8>, n: usize, body: &[u8]| {
@@ -183,8 +183,8 @@ fn an_object_stream_with_parameters_by_reference_is_read() {
 fn the_key_length_comes_from_the_filter_in_use() {
     let doc = Document::new_empty();
     let length = |dict: &str| {
-        let (_, o) = crate::cos::parse_indirect(format!("1 0 obj {dict} endobj").as_bytes(), 0, &|_| None).unwrap();
-        crate::cos::security::encrypt_dict(&doc, o.as_dict().unwrap()).length_bits
+        let (_, o) = crate::parse_indirect(format!("1 0 obj {dict} endobj").as_bytes(), 0, &|_| None).unwrap();
+        crate::security::encrypt_dict(&doc, o.as_dict().unwrap()).length_bits
     };
     let v4 = |top: &str, filters: &str, stm: &str, str_: &str| {
         length(&format!("<< /Filter /Standard /V 4 /R 4 {top} /CF << {filters} >> /StmF /{stm} /StrF /{str_} >>"))
@@ -211,7 +211,7 @@ fn the_key_length_comes_from_the_filter_in_use() {
 /// Read as absent, `/StmF` or `/CFM` was `/Identity`, so a whole file's streams stayed ciphertext.
 #[test]
 fn encrypt_dictionary_entries_read_the_same_by_reference() {
-    let string = |s: &str| Object::String(crate::cos::PdfString::text(s));
+    let string = |s: &str| Object::String(crate::PdfString::text(s));
     let mut filter = Dict::new();
     filter.set(b"CFM".to_vec(), Object::name("V2"));
     filter.set(b"Length".to_vec(), Object::Int(5));
@@ -240,16 +240,16 @@ fn encrypt_dictionary_entries_read_the_same_by_reference() {
         d.set(key.as_bytes().to_vec(), value.clone());
     }
     let mut doc = Document::new_empty();
-    let direct = crate::cos::security::encrypt_dict(&doc, &d);
+    let direct = crate::security::encrypt_dict(&doc, &d);
     assert_eq!((direct.stm_f.as_slice(), direct.str_f.as_slice(), direct.ef_f.as_slice()), (&b"StdCF"[..], &b"Other"[..], &b"StdCF"[..]));
     assert_eq!(direct.length_bits, 40, "the filter's own length, in bytes");
     assert!(!direct.encrypt_metadata);
-    assert_eq!(direct.crypt_filters.iter().filter(|(_, m)| *m == crate::crypt::Method::Rc4).count(), 1);
+    assert_eq!(direct.crypt_filters.iter().filter(|(_, m)| *m == halopdf_crypt::Method::Rc4).count(), 1);
     for (key, value) in &entries {
         let mut one = d.clone();
         let r = doc.add(value.clone());
         one.set(key.as_bytes().to_vec(), Object::Ref(r));
-        assert_eq!(crate::cos::security::encrypt_dict(&doc, &one), direct, "/{key}");
+        assert_eq!(crate::security::encrypt_dict(&doc, &one), direct, "/{key}");
     }
     for key in ["CFM", "Length"] {
         let mut by_reference = filter.clone();
@@ -257,7 +257,7 @@ fn encrypt_dictionary_entries_read_the_same_by_reference() {
         by_reference.set(key.as_bytes().to_vec(), Object::Ref(r));
         let mut one = d.clone();
         one.set(b"CF".to_vec(), cf(by_reference));
-        assert_eq!(crate::cos::security::encrypt_dict(&doc, &one), direct, "/{key} in the filter");
+        assert_eq!(crate::security::encrypt_dict(&doc, &one), direct, "/{key} in the filter");
     }
 }
 
@@ -267,8 +267,8 @@ fn encrypt_dictionary_entries_read_the_same_by_reference() {
 #[test]
 fn decode_parms_given_by_reference_are_read_once_direct() {
     let rows = [1u8, 2, 3, 4, 5, 6, 7, 8];
-    let params = crate::filters::Params { predictor: 12, colors: 1, bits_per_component: 8, columns: 4, early_change: 1 };
-    let coded = crate::filters::encode(&crate::filters::Filter::Flate, &params, &rows).unwrap();
+    let params = halopdf_filters::Params { predictor: 12, colors: 1, bits_per_component: 8, columns: 4, early_change: 1 };
+    let coded = halopdf_filters::encode(&halopdf_filters::Filter::Flate, &params, &rows).unwrap();
     let mut parms = Dict::new();
     parms.set(b"Predictor".to_vec(), Object::Int(12));
     parms.set(b"Columns".to_vec(), Object::Int(4));
@@ -317,15 +317,15 @@ fn decode_parms_given_by_reference_are_read_once_direct() {
     let many = stream(1, Object::Array(vec![Object::Ref(r); 1000]));
     let made = doc.with_direct_parms(&many);
     assert_eq!(made.dict.get(b"DecodeParms").and_then(Object::as_array).map(Vec::len), Some(1));
-    let long = stream(crate::filters::MAX_CHAIN + 1, Object::Array(vec![Object::Ref(r); 9]));
+    let long = stream(halopdf_filters::MAX_CHAIN + 1, Object::Array(vec![Object::Ref(r); 9]));
     assert!(matches!(doc.with_direct_parms(&long), Cow::Borrowed(_)));
     // A chain as long as a decoder takes is resolved, and a `/Crypt` in it doesn't count, as
     // the decoders leave it out: ASCIIHex as often as the limit allows, then the predictor's
     // Flate, its parameters by reference.
     let hex = |b: &[u8]| b.iter().flat_map(|x| format!("{x:02X}").into_bytes()).chain(*b">").collect::<Vec<u8>>();
-    let wrapped = (1..crate::filters::MAX_CHAIN).fold(coded.clone(), |data, _| hex(&data));
+    let wrapped = (1..halopdf_filters::MAX_CHAIN).fold(coded.clone(), |data, _| hex(&data));
     for crypt in [false, true] {
-        let mut names = vec![Object::name("ASCIIHexDecode"); crate::filters::MAX_CHAIN - 1];
+        let mut names = vec![Object::name("ASCIIHexDecode"); halopdf_filters::MAX_CHAIN - 1];
         names.push(Object::name("FlateDecode"));
         if crypt {
             names.insert(0, Object::name("Crypt"));
@@ -348,7 +348,7 @@ fn decode_parms_given_by_reference_are_read_once_direct() {
 fn fax_images_decode_with_their_parameters() {
     // 10 × 3: the first five samples of each row white, the rest black.
     let bits = [0b1111_1000, 0, 0b1111_1000, 0, 0b1111_1000, 0];
-    let coded = crate::filters::encode_g4(&bits, 10, 3).unwrap();
+    let coded = halopdf_filters::encode_g4(&bits, 10, 3).unwrap();
     let mut doc = Document::new_empty();
     let mut parms = Dict::new();
     parms.set(b"K".to_vec(), Object::Int(-1));
@@ -409,7 +409,7 @@ fn fax_images_decode_with_their_parameters() {
     assert!(matches!(image(&doc, None, 10, 3), Err(CosError::Filter(_))), "the default 1728 /Columns");
     let mut plain = Dict::new();
     plain.set(b"Filter".to_vec(), Object::name("FlateDecode"));
-    assert_eq!(doc.decoded_image(&Stream::from_raw(plain, crate::filters::encode_flate(&bits))).unwrap(), bits);
+    assert_eq!(doc.decoded_image(&Stream::from_raw(plain, halopdf_filters::encode_flate(&bits))).unwrap(), bits);
 
     // Behind other filters, its parameters at its own place in the array (/Crypt counts).
     let behind = |filters: &[Object], parms: &[Object], data: Vec<u8>| {
@@ -422,7 +422,7 @@ fn fax_images_decode_with_their_parameters() {
     };
     let (fax, null, own) = (Object::name("CCITTFaxDecode"), Object::Null, Object::Dict(parms.clone()));
     let hex = coded.iter().map(|b| format!("{b:02x}")).chain([">".to_string()]).collect::<String>().into_bytes();
-    let flated = crate::filters::encode_flate(&coded);
+    let flated = halopdf_filters::encode_flate(&coded);
     let ahx = [Object::name("AHx"), fax.clone()];
     assert_eq!(behind(&ahx, &[null.clone(), Object::Ref(indirect)], hex.clone()).unwrap(), bits, "behind ASCIIHexDecode");
     assert_eq!(
@@ -444,12 +444,12 @@ fn fax_images_decode_with_their_parameters() {
 #[test]
 fn shared_jbig2_globals_are_read_once() {
     let bits = [0b1111_1000, 0, 0b1111_1000, 0, 0b1111_1000, 0];
-    let coded = crate::filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
+    let coded = halopdf_filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
     let mut doc = Document::new_empty();
     let mut d = Dict::new();
     d.set(b"Filter".to_vec(), Object::name("FlateDecode"));
     let skipped = [0, 0, 0, 0, 0x3E, 0, 0, 0, 0, 0, 4, 0, 0, 0, 1];
-    let globals = doc.add(Object::Stream(Stream::from_raw(d, crate::filters::encode_flate(&skipped))));
+    let globals = doc.add(Object::Stream(Stream::from_raw(d, halopdf_filters::encode_flate(&skipped))));
     let image = |doc: &mut Document| {
         let mut d = Dict::new();
         d.set(b"Width".to_vec(), Object::Int(10));
@@ -472,7 +472,7 @@ fn shared_jbig2_globals_are_read_once() {
     // number them anew).
     let root = doc.root().unwrap();
     doc.update_dict(root, |c| c.set(b"Images".to_vec(), Object::Array(vec![Object::Ref(a), Object::Ref(b)]))).unwrap();
-    let file = crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap();
+    let file = crate::write_full(&doc, &crate::SaveOptions::default()).unwrap();
     let mut doc = Document::open(Arc::new(file)).unwrap();
     let images = doc.get(doc.root().unwrap()).as_dict().unwrap().get(b"Images").unwrap().as_array().unwrap().clone();
     let (a, b) = (images[0].as_ref().unwrap(), images[1].as_ref().unwrap());
@@ -494,7 +494,7 @@ fn shared_jbig2_globals_are_read_once() {
 /// with neither is an error, not an image of no rows.
 #[test]
 fn a_jbig2_image_needs_its_size_given_directly() {
-    let coded = crate::filters::encode_jbig2_generic(&[0xFF, 0xFF], 8, 2).unwrap();
+    let coded = halopdf_filters::encode_jbig2_generic(&[0xFF, 0xFF], 8, 2).unwrap();
     let mut doc = Document::new_empty();
     let size = doc.add(Object::Int(2));
     let image = |width: Object, height: Object| {
@@ -514,7 +514,7 @@ fn a_jbig2_image_needs_its_size_given_directly() {
 #[test]
 fn kept_jbig2_globals_are_bounded_in_total() {
     let bits = [0b1111_1000, 0, 0b1111_1000, 0, 0b1111_1000, 0];
-    let coded = crate::filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
+    let coded = halopdf_filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
     let length = 22 * 1024 * 1024;
     let mut skipped = vec![0, 0, 0, 0, 0x3E, 0, 0];
     skipped.extend_from_slice(&u32::try_from(4 + length).unwrap().to_be_bytes());
@@ -525,7 +525,7 @@ fn kept_jbig2_globals_are_bounded_in_total() {
     for _ in 0..3 {
         let mut d = Dict::new();
         d.set(b"Filter".to_vec(), Object::name("FlateDecode"));
-        let globals = doc.add(Object::Stream(Stream::from_raw(d, crate::filters::encode_flate(&skipped))));
+        let globals = doc.add(Object::Stream(Stream::from_raw(d, halopdf_filters::encode_flate(&skipped))));
         let mut d = Dict::new();
         d.set(b"Width".to_vec(), Object::Int(10));
         d.set(b"Height".to_vec(), Object::Int(3));
@@ -537,7 +537,7 @@ fn kept_jbig2_globals_are_bounded_in_total() {
     }
     let root = doc.root().unwrap();
     doc.update_dict(root, |c| c.set(b"Images".to_vec(), Object::Array(images))).unwrap();
-    let doc = Document::open(Arc::new(crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap())).unwrap();
+    let doc = Document::open(Arc::new(crate::write_full(&doc, &crate::SaveOptions::default()).unwrap())).unwrap();
     let images = doc.get(doc.root().unwrap()).as_dict().unwrap().get(b"Images").unwrap().as_array().unwrap().clone();
     for image in &images {
         let Object::Stream(s) = &*doc.get(image.as_ref().unwrap()) else { panic!("not a stream") };
@@ -553,9 +553,9 @@ fn kept_jbig2_globals_are_bounded_in_total() {
 #[test]
 fn jbig2_globals_with_parameters_by_reference_are_read_afresh() {
     let bits = [0b1111_1000, 0, 0b1111_1000, 0, 0b1111_1000, 0];
-    let coded = crate::filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
+    let coded = halopdf_filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
     let skipped = [0, 0, 0, 0, 0x3E, 0, 0, 0, 0, 0, 4, 0, 0, 0, 1];
-    let params = crate::filters::Params { predictor: 12, colors: 1, bits_per_component: 8, columns: 15, early_change: 1 };
+    let params = halopdf_filters::Params { predictor: 12, colors: 1, bits_per_component: 8, columns: 15, early_change: 1 };
     let mut doc = Document::new_empty();
     let mut parms = Dict::new();
     parms.set(b"Predictor".to_vec(), Object::Int(12));
@@ -564,7 +564,7 @@ fn jbig2_globals_with_parameters_by_reference_are_read_afresh() {
     let mut d = Dict::new();
     d.set(b"Filter".to_vec(), Object::name("FlateDecode"));
     d.set(b"DecodeParms".to_vec(), Object::Ref(parms));
-    let predicted = crate::filters::encode(&crate::filters::Filter::Flate, &params, &skipped).unwrap();
+    let predicted = halopdf_filters::encode(&halopdf_filters::Filter::Flate, &params, &skipped).unwrap();
     let globals = doc.add(Object::Stream(Stream::from_raw(d, predicted)));
     let mut d = Dict::new();
     d.set(b"Width".to_vec(), Object::Int(10));
@@ -576,7 +576,7 @@ fn jbig2_globals_with_parameters_by_reference_are_read_afresh() {
     let image = doc.add(Object::Stream(Stream::from_raw(d, coded)));
     let root = doc.root().unwrap();
     doc.update_dict(root, |c| c.set(b"Image".to_vec(), Object::Ref(image))).unwrap();
-    let mut doc = Document::open(Arc::new(crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap())).unwrap();
+    let mut doc = Document::open(Arc::new(crate::write_full(&doc, &crate::SaveOptions::default()).unwrap())).unwrap();
     let image = doc.get(doc.root().unwrap()).as_dict().unwrap().reference(b"Image").unwrap();
     let stream = |doc: &Document| match &*doc.get(image) {
         Object::Stream(s) => s.clone(),
@@ -600,7 +600,7 @@ fn jbig2_globals_with_parameters_by_reference_are_read_afresh() {
 fn jbig2_images_decode_with_their_globals() {
     // 10 × 3: the first five samples of each row white, the rest black.
     let bits = [0b1111_1000, 0, 0b1111_1000, 0, 0b1111_1000, 0];
-    let coded = crate::filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
+    let coded = halopdf_filters::encode_jbig2_generic(&bits, 10, 3).unwrap();
     let hex = coded.iter().map(|b| format!("{b:02x}")).chain([">".to_string()]).collect::<String>().into_bytes();
     let mut doc = Document::new_empty();
     // An extension segment (ISO/IEC 14492 7.4.14), which a decoder skips, Flate-encoded; and data
@@ -608,7 +608,7 @@ fn jbig2_images_decode_with_their_globals() {
     let globals = |doc: &mut Document, data: &[u8]| {
         let mut d = Dict::new();
         d.set(b"Filter".to_vec(), Object::name("FlateDecode"));
-        let globals = doc.add(Object::Stream(Stream::from_raw(d, crate::filters::encode_flate(data))));
+        let globals = doc.add(Object::Stream(Stream::from_raw(d, halopdf_filters::encode_flate(data))));
         let mut parms = Dict::new();
         parms.set(b"JBIG2Globals".to_vec(), Object::Ref(globals));
         Object::Dict(parms)
@@ -653,8 +653,8 @@ fn jbig2_images_decode_with_their_globals() {
 fn a_missing_file_id_is_derived_from_the_encryption_seed() {
     let mut doc = Document::new_empty();
     let seed = [9u8; 32];
-    doc.set_encryption(&crate::crypt::NewEncryption {
-        algorithm: crate::crypt::Algorithm::Aes256,
+    doc.set_encryption(&halopdf_crypt::NewEncryption {
+        algorithm: halopdf_crypt::Algorithm::Aes256,
         user_password: "user",
         owner_password: "owner",
         permissions: -4,
@@ -663,13 +663,13 @@ fn a_missing_file_id_is_derived_from_the_encryption_seed() {
     })
     .unwrap();
     let id = doc.trailer().get(b"ID").and_then(|o| o.as_array()).and_then(|a| a.first()).and_then(|o| o.as_string()).map(|s| s.bytes.clone());
-    assert_eq!(id.as_deref(), Some(crate::crypt::file_id(&seed).as_slice()));
+    assert_eq!(id.as_deref(), Some(halopdf_crypt::file_id(&seed).as_slice()));
 
     let mut kept = Document::new_empty();
-    let fixed = Object::String(crate::cos::PdfString { bytes: b"0123456789abcdef".to_vec(), hex: true });
+    let fixed = Object::String(crate::PdfString { bytes: b"0123456789abcdef".to_vec(), hex: true });
     kept.trailer_mut().set(b"ID".to_vec(), Object::Array(vec![fixed.clone(), fixed]));
-    kept.set_encryption(&crate::crypt::NewEncryption {
-        algorithm: crate::crypt::Algorithm::Aes256,
+    kept.set_encryption(&halopdf_crypt::NewEncryption {
+        algorithm: halopdf_crypt::Algorithm::Aes256,
         user_password: "user",
         owner_password: "owner",
         permissions: -4,
@@ -789,15 +789,15 @@ fn compact_xref_tables_streams_and_revisions_match_the_materialized_reader() {
     assert_eq!(sparse_stream.object_numbers(), vec![1, 5, 6, 7]);
     assert_compact_matches_materialized(&sparse_stream);
 
-    let stream_bytes = crate::cos::write_full(&classic, &crate::cos::SaveOptions::default()).unwrap();
+    let stream_bytes = crate::write_full(&classic, &crate::SaveOptions::default()).unwrap();
     let stream = Document::open(Arc::new(stream_bytes)).unwrap();
     assert!(stream.revisions().last().is_some_and(|revision| revision.is_stream));
     assert_compact_matches_materialized(&stream);
 
     let mut edited = classic.clone();
-    edited.update_dict(ObjRef::new(1, 0), |dict| dict.set(b"Lang".to_vec(), Object::String(crate::cos::PdfString::literal("en")))).unwrap();
+    edited.update_dict(ObjRef::new(1, 0), |dict| dict.set(b"Lang".to_vec(), Object::String(crate::PdfString::literal("en")))).unwrap();
     edited.free(ObjRef::new(3, 0));
-    let incremental = crate::cos::write_incremental(&edited, &crate::cos::SaveOptions::default()).unwrap();
+    let incremental = crate::write_incremental(&edited, &crate::SaveOptions::default()).unwrap();
     let updated = Document::open(Arc::new(incremental)).unwrap();
     assert_eq!(updated.revisions().len(), 2);
     assert_compact_matches_materialized(&updated);
@@ -913,7 +913,7 @@ fn an_edited_object_stream_leaves_other_clones_members_alone() {
     dict.set(b"Type".to_vec(), Object::name("ObjStm"));
     dict.set(b"N".to_vec(), Object::Int(1));
     dict.set(b"First".to_vec(), Object::Int(4));
-    replaced.set(ObjRef::new(4, 0), crate::cos::Stream::from_raw(dict, b"3 0 << /Hidden (no) >>".to_vec()));
+    replaced.set(ObjRef::new(4, 0), crate::Stream::from_raw(dict, b"3 0 << /Hidden (no) >>".to_vec()));
     assert_eq!(text_of(&replaced, 3, b"Hidden").as_deref(), Some("no"));
     assert_eq!(text_of(&doc, 3, b"Hidden").as_deref(), Some("yes"), "the replacement reached another clone");
 }
@@ -927,7 +927,7 @@ fn a_replaced_object_stream_hides_the_members_read_before() {
         dict.set(b"Type".to_vec(), Object::name("ObjStm"));
         dict.set(b"N".to_vec(), Object::Int(1));
         dict.set(b"First".to_vec(), Object::Int(4));
-        crate::cos::Stream::from_raw(dict, b"3 0 << /Hidden (no) >>".to_vec())
+        crate::Stream::from_raw(dict, b"3 0 << /Hidden (no) >>".to_vec())
     };
     let file = Arc::new(object_stream_file("3 0 ", "<< /Hidden (yes) >>", 0));
     let doc = Document::open(file.clone()).unwrap();
@@ -1001,7 +1001,7 @@ fn predicted_object_stream() -> (Vec<u8>, Dict) {
         rows.push(b.wrapping_sub(before));
         before = *b;
     }
-    let coded = crate::filters::encode_flate(&rows);
+    let coded = halopdf_filters::encode_flate(&rows);
     let mut out = b"%PDF-1.5\n".to_vec();
     let mut offs = [0usize; 7];
     let mut obj = |out: &mut Vec<u8>, n: usize, body: &[u8]| {
@@ -1102,7 +1102,7 @@ fn an_edited_object_stream_forgets_its_members_failures() {
     dict.set(b"Type".to_vec(), Object::name("ObjStm"));
     dict.set(b"N".to_vec(), Object::Int(1));
     dict.set(b"First".to_vec(), Object::Int(4));
-    doc.set(ObjRef::new(4, 0), crate::cos::Stream::from_raw(dict, b"3 0 << /Hidden (fixed) >>".to_vec()));
+    doc.set(ObjRef::new(4, 0), crate::Stream::from_raw(dict, b"3 0 << /Hidden (fixed) >>".to_vec()));
     assert_eq!(text_of(&doc, 3, b"Hidden").as_deref(), Some("fixed"), "the cached failure outlived the edit");
     assert!(doc.try_get(3).is_ok());
     let mut doc = Document::open(file).unwrap();
@@ -1177,7 +1177,7 @@ fn a_reused_edited_length_leaves_other_clones_members_alone() {
     dict.set(b"Type".to_vec(), Object::name("ObjStm"));
     dict.set(b"N".to_vec(), Object::Int(1));
     dict.set(b"First".to_vec(), Object::Int(4));
-    edited.set(ObjRef::new(9, 0), crate::cos::Stream::from_raw(dict, format!("8 0 {cut}").into_bytes()));
+    edited.set(ObjRef::new(9, 0), crate::Stream::from_raw(dict, format!("8 0 {cut}").into_bytes()));
     assert!(matches!(&*edited.get(ObjRef::new(10, 0)), Object::Stream(s) if &s.raw[..] == b"PDATA"));
     assert_ne!(text_of(&edited, 3, b"Hidden").as_deref(), Some("cut endstream here"), "the edited length was not used");
     assert_eq!(text_of(&doc, 3, b"Hidden").as_deref(), Some("cut endstream here"), "the edited length reached another clone");
@@ -1462,7 +1462,7 @@ fn a_subsection_from_one_that_opens_with_the_free_list_head_is_read_from_zero() 
         assert_eq!(image.as_dict().and_then(|d| d.name(b"Subtype")), Some(&b"Image"[..]), "/Size {size} {junk:?}: {image:?}");
         assert_eq!(doc.xref_entry(0), Some(XrefEntry::Free { next_generation: 65535 }), "/Size {size} {junk:?}");
         assert!(doc.repair_log().iter().any(|l| l.contains("from 0")), "/Size {size} {junk:?}: {:?}", doc.repair_log());
-        let saved = Document::open(Arc::new(crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap())).unwrap();
+        let saved = Document::open(Arc::new(crate::write_full(&doc, &crate::SaveOptions::default()).unwrap())).unwrap();
         let image = first_page_image(&saved);
         assert!(matches!(&*image, Object::Stream(s) if &s.raw[..] == b"ABCDEFGHIJKL"), "/Size {size} {junk:?}: {image:?}");
     }
@@ -1654,7 +1654,7 @@ fn reads_classic_revision_and_edits_are_copy_on_write() {
     assert_eq!(doc.revisions().len(), 1);
     assert!(doc.repair_log().is_empty());
     let mut edited = doc.clone();
-    edited.update_dict(ObjRef::new(1, 0), |d| d.set(b"Lang".to_vec(), Object::String(crate::cos::PdfString::literal("en")))).unwrap();
+    edited.update_dict(ObjRef::new(1, 0), |d| d.set(b"Lang".to_vec(), Object::String(crate::PdfString::literal("en")))).unwrap();
     assert!(edited.is_modified() && !doc.is_modified(), "clone is an independent snapshot");
     assert!(doc.get(ObjRef::new(1, 0)).as_dict().unwrap().get(b"Lang").is_none());
 }
@@ -1735,7 +1735,7 @@ fn temporary_reader_keeps_file_views_and_evicts_data_of_its_own() {
     assert!(reader.document.cache.lock().unwrap().contains_key(&3), "a view costs nothing to keep");
     // Data of its own (decrypted streams, strings) counts: past the budget the cache is
     // cleared after the next read, including a failed one.
-    let owned = Object::Stream(crate::cos::Stream::from_raw(Dict::new(), vec![b'y'; ObjectReader::STREAM_BYTES + 1]));
+    let owned = Object::Stream(crate::Stream::from_raw(Dict::new(), vec![b'y'; ObjectReader::STREAM_BYTES + 1]));
     let size = held_bytes(&owned, &reader.document.data, 0);
     reader.document.cache.lock().unwrap().insert(3, Ok(Arc::new(owned)), size, Default::default());
     assert_eq!(*reader.get(ObjRef::new(99, 0)), Object::Null);
@@ -1749,11 +1749,11 @@ fn temporary_reader_and_full_save_do_not_fill_snapshot_caches() {
         .map(|i| {
             let mut value = vec![b'x'; 48 * 1024];
             value[..4].copy_from_slice(&(i as u32).to_le_bytes());
-            Object::Ref(source.add(Object::String(crate::cos::PdfString::literal(value))))
+            Object::Ref(source.add(Object::String(crate::PdfString::literal(value))))
         })
         .collect();
     source.update_dict(source.root().unwrap(), |d| d.set(b"Extension".to_vec(), Object::Array(objects))).unwrap();
-    let bytes = Arc::new(crate::cos::write_full(&source, &crate::cos::SaveOptions::default()).unwrap());
+    let bytes = Arc::new(crate::write_full(&source, &crate::SaveOptions::default()).unwrap());
     let doc = Document::open(bytes).unwrap();
     let root = doc.get(doc.root().unwrap());
     let references = root.as_dict().unwrap().get(b"Extension").unwrap().as_array().unwrap();
@@ -1778,7 +1778,7 @@ fn temporary_reader_and_full_save_do_not_fill_snapshot_caches() {
     drop(reader);
     assert_eq!(&held.unwrap().as_string().unwrap().bytes[..4], &0u32.to_le_bytes(), "owned results survive evictions");
     for object_streams in [false, true] {
-        let saved = crate::cos::write_full(&doc, &crate::cos::SaveOptions { object_streams, ..Default::default() }).unwrap();
+        let saved = crate::write_full(&doc, &crate::SaveOptions { object_streams, ..Default::default() }).unwrap();
         assert!(Document::open(Arc::new(saved)).unwrap().repair_log().is_empty());
         assert_eq!(doc.cache.lock().unwrap().len(), cached, "full saves must not fill the editor cache");
         assert_eq!(doc.objstms.lock().unwrap().len(), streams);
@@ -1800,25 +1800,25 @@ fn streams_without_length_share_one_endstream_search() {
     );
     file.extend_from_slice(format!("trailer\n<< /Root {} 0 R /Size {} >>\n%%EOF\n", n + 1, n + 3).as_bytes());
     let len = file.len();
-    crate::cos::parser::ENDSTREAM_SCAN.with(|c| c.set(0));
+    crate::parser::ENDSTREAM_SCAN.with(|c| c.set(0));
     let doc = Document::open(Arc::new(file)).unwrap();
     for k in [1, n / 2, n] {
         assert!(matches!(doc.try_get(k).as_deref(), Ok(Object::Stream(_))), "object {k}");
     }
-    let scanned = crate::cos::parser::ENDSTREAM_SCAN.with(|c| c.get());
+    let scanned = crate::parser::ENDSTREAM_SCAN.with(|c| c.get());
     assert!(scanned <= 4 * len, "{scanned} bytes searched in a {len}-byte file");
 }
 
 #[test]
 fn editor_cache_counts_deeply_nested_strings() {
-    let mut nested = Object::String(crate::cos::PdfString::literal(vec![b'x'; 1 << 20]));
+    let mut nested = Object::String(crate::PdfString::literal(vec![b'x'; 1 << 20]));
     for _ in 0..8 {
         nested = Object::Array(vec![nested]);
     }
     let mut source = Document::new_empty();
     let objects: Vec<_> = (0..48).map(|_| Object::Ref(source.add(nested.clone()))).collect();
     source.update_dict(source.root().unwrap(), |d| d.set(b"Extension".to_vec(), Object::Array(objects))).unwrap();
-    let bytes = Arc::new(crate::cos::write_full(&source, &crate::cos::SaveOptions::default()).unwrap());
+    let bytes = Arc::new(crate::write_full(&source, &crate::SaveOptions::default()).unwrap());
     let doc = Document::open(bytes).unwrap();
     let held = held_bytes(&nested, &doc.data, 0);
     assert!((1 << 20..(1 << 20) + 4096).contains(&held), "the string and a little tree: {held}");
@@ -1840,11 +1840,11 @@ fn editor_cache_stays_bounded() {
         .map(|i| {
             let mut value = vec![b'x'; 1024];
             value[..4].copy_from_slice(&(i as u32).to_le_bytes());
-            Object::Ref(source.add(Object::String(crate::cos::PdfString::literal(value))))
+            Object::Ref(source.add(Object::String(crate::PdfString::literal(value))))
         })
         .collect();
     source.update_dict(source.root().unwrap(), |d| d.set(b"Extension".to_vec(), Object::Array(objects))).unwrap();
-    let bytes = Arc::new(crate::cos::write_full(&source, &crate::cos::SaveOptions::default()).unwrap());
+    let bytes = Arc::new(crate::write_full(&source, &crate::SaveOptions::default()).unwrap());
     let doc = Document::open(bytes).unwrap();
     let root = doc.get(doc.root().unwrap());
     let references = root.as_dict().unwrap().get(b"Extension").unwrap().as_array().unwrap().clone();
@@ -1876,11 +1876,11 @@ fn editor_cache_byte_bound_fires() {
         .map(|i| {
             let mut value = vec![b'y'; 1024 * 1024];
             value[..4].copy_from_slice(&(i as u32).to_le_bytes());
-            Object::Ref(source.add(Object::String(crate::cos::PdfString::literal(value))))
+            Object::Ref(source.add(Object::String(crate::PdfString::literal(value))))
         })
         .collect();
     source.update_dict(source.root().unwrap(), |d| d.set(b"Extension".to_vec(), Object::Array(objects))).unwrap();
-    let bytes = Arc::new(crate::cos::write_full(&source, &crate::cos::SaveOptions::default()).unwrap());
+    let bytes = Arc::new(crate::write_full(&source, &crate::SaveOptions::default()).unwrap());
     let doc = Document::open(bytes).unwrap();
     let root = doc.get(doc.root().unwrap());
     let references = root.as_dict().unwrap().get(b"Extension").unwrap().as_array().unwrap().clone();
@@ -1903,23 +1903,21 @@ fn editor_cache_byte_bound_fires() {
 
 #[test]
 fn a_stream_limited_document_cannot_be_saved() {
-    let bytes = Arc::new(crate::cos::write_full(&Document::new_empty(), &crate::cos::SaveOptions::default()).unwrap());
+    let bytes = Arc::new(crate::write_full(&Document::new_empty(), &crate::SaveOptions::default()).unwrap());
     let doc = Document::open_with_stream_limit(bytes.clone(), None, 1 << 20).unwrap();
-    for saved in
-        [crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()), crate::cos::write_incremental(&doc, &crate::cos::SaveOptions::default())]
-    {
+    for saved in [crate::write_full(&doc, &crate::SaveOptions::default()), crate::write_incremental(&doc, &crate::SaveOptions::default())] {
         assert!(matches!(saved, Err(CosError::ReadOnlyLimit)), "{saved:?}");
     }
     let doc = Document::open(bytes).unwrap();
-    assert!(crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).is_ok());
+    assert!(crate::write_full(&doc, &crate::SaveOptions::default()).is_ok());
 }
 
 #[test]
 fn inspection_stream_limit_applies_before_loading_compressed_objects() {
     let mut doc = Document::new_empty();
-    let large = doc.add(Object::String(crate::cos::PdfString::literal(vec![b'x'; 4096])));
+    let large = doc.add(Object::String(crate::PdfString::literal(vec![b'x'; 4096])));
     doc.update_dict(doc.root().unwrap(), |catalog| catalog.set(b"Extension".to_vec(), Object::Ref(large))).unwrap();
-    let bytes = Arc::new(crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap());
+    let bytes = Arc::new(crate::write_full(&doc, &crate::SaveOptions::default()).unwrap());
     assert!(Document::open(bytes.clone()).is_ok());
     assert!(Document::open_with_stream_limit(bytes, None, 512).is_err());
 }
@@ -2105,8 +2103,8 @@ fn an_object_stream_member_does_not_read_its_neighbour() {
         assert!(matches!(read, Err(CosError::Syntax { .. })), "{own:?} before {neighbour:?} read as {read:?}");
         assert_eq!(doc.unreadable_objects().len(), 1, "{own:?}: {:?}", doc.unreadable_objects());
         // A full save writes what was read: nothing of the neighbour, which nothing refers to.
-        let opts = crate::cos::SaveOptions { object_streams: false, ..Default::default() };
-        let saved = crate::cos::write_full(&doc, &opts).unwrap();
+        let opts = crate::SaveOptions { object_streams: false, ..Default::default() };
+        let saved = crate::write_full(&doc, &opts).unwrap();
         assert!(find(&saved, b"neighbour", 0, saved.len()).is_none(), "{own:?}: {}", String::from_utf8_lossy(&saved));
     }
     // Values that end where the next begins, with no white space between: the offsets tell them apart.
@@ -2181,8 +2179,8 @@ fn revision_ends_split_incremental_updates() {
     let doc = Document::open(Arc::new(bytes.clone())).unwrap();
     assert_eq!(doc.revision_ends(), vec![first]);
     let mut edited = doc.clone();
-    edited.update_dict(ObjRef::new(1, 0), |d| d.set(b"Lang".to_vec(), Object::String(crate::cos::PdfString::literal("en")))).unwrap();
-    bytes = crate::cos::write_incremental(&edited, &crate::cos::SaveOptions::default()).unwrap();
+    edited.update_dict(ObjRef::new(1, 0), |d| d.set(b"Lang".to_vec(), Object::String(crate::PdfString::literal("en")))).unwrap();
+    bytes = crate::write_incremental(&edited, &crate::SaveOptions::default()).unwrap();
     let doc = Document::open(Arc::new(bytes.clone())).unwrap();
     let ends = doc.revision_ends();
     assert_eq!(ends.len(), 2, "{ends:?}");
@@ -2229,7 +2227,7 @@ fn an_object_stream_marked_as_compressed_is_found_by_its_header() {
     assert_eq!(doc.revisions().len(), 1, "the chain itself reads: {:?}", doc.repair_log());
     let outlines = doc.get(ObjRef::new(4, 0));
     assert_eq!(outlines.as_dict().and_then(|d| d.name(b"Type")), Some(&b"Outlines"[..]), "{outlines:?}");
-    let saved = crate::cos::write_full(&doc, &crate::cos::SaveOptions::default()).unwrap();
+    let saved = crate::write_full(&doc, &crate::SaveOptions::default()).unwrap();
     let back = Document::open(Arc::new(saved)).unwrap();
     let catalog = back.get(back.root().unwrap());
     let outlines = back.resolve(catalog.as_dict().unwrap().get(b"Outlines").unwrap());
@@ -2258,14 +2256,14 @@ fn a_freed_object_stream_is_not_found_by_its_header() {
 fn a_container_freed_in_a_saved_revision_is_not_found_by_its_header() {
     let mut edited = compressed_in_compressed_fixture();
     edited.free(ObjRef::new(3, 0));
-    let incremental = crate::cos::write_incremental(&edited, &crate::cos::SaveOptions::default()).unwrap();
+    let incremental = crate::write_incremental(&edited, &crate::SaveOptions::default()).unwrap();
     let reopened = Document::open(Arc::new(incremental)).unwrap();
     assert_eq!(reopened.revisions().len(), 2);
     assert!(matches!(reopened.xref_entry(3), Some(XrefEntry::Free { .. })));
     assert!(matches!(*reopened.get(ObjRef::new(4, 0)), Object::Null), "{:?}", reopened.get(ObjRef::new(4, 0)));
     for object_streams in [true, false] {
-        let opts = crate::cos::SaveOptions { object_streams, ..Default::default() };
-        let full = crate::cos::write_full(&reopened, &opts).unwrap();
+        let opts = crate::SaveOptions { object_streams, ..Default::default() };
+        let full = crate::write_full(&reopened, &opts).unwrap();
         let back = Document::open(Arc::new(full)).unwrap();
         let catalog = back.get(back.root().unwrap());
         let outlines = catalog.as_dict().unwrap().get(b"Outlines").map(|o| back.resolve(o));
@@ -2348,7 +2346,7 @@ fn reconstruction_takes_the_trailer_from_a_cross_reference_stream() {
         &["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [] /Count 0 >>", "<< /Title (Kept) /Creator (Me) >>"],
         "/Root 1 0 R /Info 3 0 R",
     );
-    let packed = crate::cos::write_full(&Document::open(Arc::new(table)).unwrap(), &crate::cos::SaveOptions::default()).unwrap();
+    let packed = crate::write_full(&Document::open(Arc::new(table)).unwrap(), &crate::SaveOptions::default()).unwrap();
     let text = String::from_utf8_lossy(&packed);
     assert!(text.contains("/XRef") && !text.contains("trailer"), "a cross-reference stream is the only trailer");
     let mut bytes = packed.clone();
@@ -2361,8 +2359,8 @@ fn reconstruction_takes_the_trailer_from_a_cross_reference_stream() {
     assert_eq!(field(&doc, b"Title"), b"Kept");
     assert!(doc.trailer().get(b"ID").is_some(), "and its /ID");
     let mut edited = doc.clone();
-    edited.update_dict(info, |d| d.set(b"Subject".to_vec(), Object::String(crate::cos::PdfString::literal("new")))).unwrap();
-    let saved = crate::cos::write_full(&edited, &crate::cos::SaveOptions::default()).unwrap();
+    edited.update_dict(info, |d| d.set(b"Subject".to_vec(), Object::String(crate::PdfString::literal("new")))).unwrap();
+    let saved = crate::write_full(&edited, &crate::SaveOptions::default()).unwrap();
     let back = Document::open(Arc::new(saved)).unwrap();
     assert!(back.repair_log().is_empty(), "{:?}", back.repair_log());
     let info = back.trailer().reference(b"Info").expect("the full save keeps /Info");
@@ -2403,7 +2401,7 @@ fn a_decompression_bomb_in_an_xref_stream_is_refused_and_the_file_reconstructed(
     // /W [1 1 1]: at 3 bytes a row that is more than 8,388,607 objects' worth, so it is not
     // decoded (in full: the limit applies while inflating) and the objects are found by
     // reconstruction instead.
-    let bomb = crate::filters::encode_flate(&crate::filters::encode_flate(&vec![0u8; 32 << 20]));
+    let bomb = halopdf_filters::encode_flate(&halopdf_filters::encode_flate(&vec![0u8; 32 << 20]));
     let mut bytes = b"%PDF-1.7\n".to_vec();
     let o1 = bytes.len();
     bytes.extend_from_slice(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
@@ -2438,7 +2436,7 @@ fn a_cross_reference_chain_past_the_total_cap_is_refused_and_the_file_reconstruc
         bytes.extend_from_slice(format!("{} 0 obj\n{body}\nendobj\n", offsets.len()).as_bytes());
     }
     // Objects 4 and 5: /W [1 0 0] rows of type 1 at offset 0, each a set-aside entry.
-    let bulk = crate::filters::encode_flate(&vec![1u8; BULK]);
+    let bulk = halopdf_filters::encode_flate(&vec![1u8; BULK]);
     let size = 16 + 2 * BULK;
     let mut prev = None;
     for (num, start) in [(4, 16 + BULK), (5, 16)] {
@@ -2716,21 +2714,21 @@ fn objects_a_clone_edited_do_not_use_up_its_unreadable_allowance() {
 fn a_restored_revision_keeps_what_the_saved_file_held_in_object_streams() {
     // The earlier revision: an empty document read back from a file whose catalog and pages
     // sit in an object stream.
-    let earlier = Document::open(Arc::new(crate::cos::write_full(&Document::new_empty(), &crate::cos::SaveOptions::default()).unwrap())).unwrap();
+    let earlier = Document::open(Arc::new(crate::write_full(&Document::new_empty(), &crate::SaveOptions::default()).unwrap())).unwrap();
     // The saved revision adds an object the catalog links to, so a full save numbers its objects
     // anew; an undo then returns to the earlier graph.
     let mut later = earlier.clone();
     let extra = later.add(Object::Int(7));
     let root = later.root().unwrap();
     later.update_dict(root, |c| c.set(b"Extra".to_vec(), Object::Ref(extra))).unwrap();
-    let saved = crate::cos::write_full(&later, &crate::cos::SaveOptions::default()).unwrap();
+    let saved = crate::write_full(&later, &crate::SaveOptions::default()).unwrap();
     let mut base = Document::open(Arc::new(saved)).unwrap();
     assert!(
         base.object_numbers().iter().any(|&n| matches!(base.xref_entry(n), Some(XrefEntry::InStream { .. }))),
         "the saved file holds objects in a stream"
     );
     base.overlay_changes_from(&earlier).unwrap();
-    let file = crate::cos::write_incremental(&base, &crate::cos::SaveOptions::default()).unwrap();
+    let file = crate::write_incremental(&base, &crate::SaveOptions::default()).unwrap();
     let reread = Document::open(Arc::new(file)).unwrap();
     let catalog = reread.get(reread.root().unwrap()).as_dict().unwrap().clone();
     assert!(catalog.get(b"Extra").is_none(), "the restored catalog");
@@ -2743,7 +2741,7 @@ fn a_restored_revision_keeps_what_the_saved_file_held_in_object_streams() {
 #[test]
 fn the_object_cache_keeps_its_total_as_objects_come_and_go() {
     let data = Arc::new(Vec::new());
-    let one = Arc::new(Object::String(crate::cos::PdfString::literal(vec![b'x'; 100])));
+    let one = Arc::new(Object::String(crate::PdfString::literal(vec![b'x'; 100])));
     let two = Arc::new(Object::Array(vec![Object::Int(1); 10]));
     let (a, b) = (held_bytes(&one, &data, 0), held_bytes(&two, &data, 0));
     let mut cache = super::state::ObjectCache::default();
@@ -2772,11 +2770,11 @@ fn the_editor_cache_charges_a_dictionary_for_the_values_it_holds() {
     bodies.extend((0..count).map(|_| dict.clone()));
     let bodies: Vec<&str> = bodies.iter().map(String::as_str).collect();
     let doc = Document::open(Arc::new(build(&bodies, "/Root 1 0 R"))).unwrap();
-    let one = doc.get(crate::cos::ObjRef::new(2, 0));
+    let one = doc.get(crate::ObjRef::new(2, 0));
     let held = held_bytes(&one, &doc.data, 0);
     assert!(held > 2000 * std::mem::size_of::<Object>(), "the parsed tree counts: {held} bytes");
     for i in 0..count {
-        drop(doc.get(crate::cos::ObjRef::new(i as u32 + 2, 0)));
+        drop(doc.get(crate::ObjRef::new(i as u32 + 2, 0)));
     }
     let cache = doc.cache.lock().unwrap();
     assert!(cache.owned() <= Document::EDITOR_CACHE_BYTES, "{} bytes held", cache.owned());
@@ -2804,7 +2802,7 @@ fn page_tree_pages(doc: &Document) -> Vec<Dict> {
 /// the repair log says why; a save rewrites it in full, with every page.
 #[test]
 fn an_update_without_prev_is_rebuilt_with_its_page_tree_and_a_repair_note() {
-    let doc = Document::open(Arc::new(crate::cos::testkit::update_without_prev(false))).expect("the unlinked file opens");
+    let doc = Document::open(Arc::new(halopdf_testkit::update_without_prev(false))).expect("the unlinked file opens");
     let pages = page_tree_pages(&doc);
     assert_eq!(pages.len(), 3);
     assert!(pages.first().is_some_and(|p| p.contains(b"Annots")), "the update's page wins: {pages:?}");
@@ -2813,7 +2811,7 @@ fn an_update_without_prev_is_rebuilt_with_its_page_tree_and_a_repair_note() {
     let catalog = doc.get(doc.root().expect("root"));
     assert!(catalog.as_dict().is_some_and(|c| c.contains(b"Lang")), "the update's catalog wins");
 
-    let saved = crate::cos::write_incremental(&doc, &crate::cos::SaveOptions::default()).expect("saves");
+    let saved = crate::write_incremental(&doc, &crate::SaveOptions::default()).expect("saves");
     let reopened = Document::open(Arc::new(saved)).expect("the saved file opens");
     let pages = page_tree_pages(&reopened);
     assert_eq!(page_widths(&pages), [Some(200), Some(300), Some(400)], "every page is saved, in order");
@@ -2823,7 +2821,7 @@ fn an_update_without_prev_is_rebuilt_with_its_page_tree_and_a_repair_note() {
     assert!(reopened.repair_log().is_empty(), "{:?}", reopened.repair_log());
 
     // The same file with `/Prev` reads through its chain, as before.
-    let linked = Document::open(Arc::new(crate::cos::testkit::update_without_prev(true))).expect("the linked file opens");
+    let linked = Document::open(Arc::new(halopdf_testkit::update_without_prev(true))).expect("the linked file opens");
     assert_eq!(page_tree_pages(&linked).len(), 3);
     assert!(!linked.reconstructed() && !linked.rebuilt_unlinked_update());
     assert_eq!(linked.revisions().len(), 2);
@@ -2834,7 +2832,7 @@ fn an_update_without_prev_is_rebuilt_with_its_page_tree_and_a_repair_note() {
 /// update, so the earlier revision is cut off just the same, and the file is rebuilt.
 #[test]
 fn a_hybrid_update_without_prev_is_rebuilt_too() {
-    let doc = Document::open(Arc::new(crate::cos::testkit::hybrid_update_without_prev(false))).expect("the unlinked file opens");
+    let doc = Document::open(Arc::new(halopdf_testkit::hybrid_update_without_prev(false))).expect("the unlinked file opens");
     let pages = page_tree_pages(&doc);
     assert_eq!(pages.len(), 3);
     assert!(pages.first().is_some_and(|p| p.contains(b"Annots")), "the update's page wins: {pages:?}");
@@ -2842,7 +2840,7 @@ fn a_hybrid_update_without_prev_is_rebuilt_too() {
     assert!(doc.repair_log().iter().any(|l| l.contains("no /Prev")), "{:?}", doc.repair_log());
     let catalog = doc.get(doc.root().expect("root"));
     assert!(catalog.as_dict().is_some_and(|c| c.contains(b"Lang")), "the update's catalog wins");
-    let linked = Document::open(Arc::new(crate::cos::testkit::hybrid_update_without_prev(true))).expect("the linked file opens");
+    let linked = Document::open(Arc::new(halopdf_testkit::hybrid_update_without_prev(true))).expect("the linked file opens");
     assert_eq!(page_tree_pages(&linked).len(), 3);
     assert!(!linked.rebuilt_unlinked_update() && linked.repair_log().is_empty(), "{:?}", linked.repair_log());
     assert_eq!(linked.revisions().len(), 2);

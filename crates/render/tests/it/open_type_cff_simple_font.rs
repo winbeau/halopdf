@@ -10,8 +10,8 @@ use halopdf_render::{PageRenderer, RenderConfig, RenderRequest};
 use std::sync::Arc;
 
 fn foxit_fixed() -> Vec<u8> {
-    use craft_pdf::interpret::InterpreterSettings;
-    use craft_pdf::interpret::font::{FontQuery, StandardFont};
+    use halopdf_interpret::InterpreterSettings;
+    use halopdf_interpret::font::{FontQuery, StandardFont};
     let (data, _) =
         (InterpreterSettings::default().font_resolver)(&FontQuery::Standard(StandardFont::Courier)).expect("bundled Courier stand-in font");
     (*data).as_ref().to_vec()

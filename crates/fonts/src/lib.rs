@@ -22,14 +22,12 @@ mod script;
 pub mod shaped_text;
 mod shaping;
 pub mod source_shaping;
+mod standard;
 pub use cjk::{CjkFace, CjkPlan, cjk_has, has_kana, is_hangul};
 pub use craft::{
     CRAFT_FONTS, EmbeddedFace, SHIPPORI_MINCHO, document_arabic_font, document_cjk_fonts_for_style, document_devanagari_font, document_hebrew_font,
     document_japanese_font, document_japanese_font_for_style, document_japanese_fonts_for_style, document_latin_fonts, document_thai_font,
     ui_arabic_fonts, ui_chinese_fonts, ui_cjk_fonts, ui_devanagari_fonts, ui_hebrew_fonts, ui_japanese_fonts, ui_telugu_fonts, ui_thai_fonts,
-};
-pub use craft_pdf::fonts::{
-    Std14, Std14Match, UnicodeCMap, encodings, first_non_win_ansi, fits_win_ansi, win_ansi, win_ansi_byte, win_ansi_char, win_ansi_encodable,
 };
 pub use plan::{MAX_PLAN_GLYPHS, MAX_TYPE3_GLYPHS, PlannedType3, TextPlan};
 pub use script::{
@@ -39,6 +37,9 @@ pub use script::{
 pub use shaping::{
     ShapedCluster, ShapedScript, arabic_glyph, arabic_has, face_glyph, hebrew_has, latin_has, shape_arabic, shape_hebrew, shape_latin, shape_thai,
     shaped_glyph, thai_has,
+};
+pub use standard::{
+    Std14, Std14Match, UnicodeCMap, encodings, first_non_win_ansi, fits_win_ansi, win_ansi, win_ansi_byte, win_ansi_char, win_ansi_encodable,
 };
 
 /// Advance of `s` in Helvetica at `size` points, using the exact standard-14 metrics.

@@ -1,7 +1,11 @@
-//! Bounded opening and native interpreter guards. App policy remains with callers.
-#[cfg(feature = "interpret")]
-use crate::interpret;
-use crate::syntax;
+//! Bounded opening of a PDF for reading and drawing, and a guarded interpreter. Policy stays with the callers.
+//!
+//! [`OpenOptions`] bounds the input and what an ordinary stream may expand to, also while cross-reference data, object
+//! streams and damaged files are read; pictures and page content that is read in portions have budgets of their own. These
+//! bound neither the reader's whole memory nor its time. A file that opens may still have lost objects to damage or to a
+//! limit. Cancellation is asked for during searches, scans and decoding, not inside a cipher or picture decoder.
+use halopdf_interpret as interpret;
+use halopdf_syntax as syntax;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -12,16 +16,12 @@ pub const MAX_INPUT_BYTES: usize = 512 * 1024 * 1024;
 #[derive(Debug, thiserror::Error)]
 pub enum OpenError {
     #[error("PDF exceeds the {limit}-byte input limit")]
-    #[allow(missing_docs)]
     InputLimit { limit: usize },
     #[error("PDF input could not be allocated")]
-    #[allow(missing_docs)]
     Allocation,
     #[error("PDF parser rejected the document: {0:?}")]
-    #[allow(missing_docs)]
     Load(syntax::LoadPdfError),
     #[error("PDF parser failed internally")]
-    #[allow(missing_docs)]
     BackendPanic,
 }
 
@@ -163,7 +163,6 @@ pub fn open_slice_with_options(bytes: &[u8], password: Option<&str>, options: &O
 /// A guarded page interpreter entry point for editable import and text devices.
 /// After an error the caller must discard the partially populated device and its cache.
 /// This catches native unwinding panics, not WASM aborts.
-#[cfg(feature = "interpret")]
 pub fn interpret_page<'a>(
     page: &'a syntax::page::Page<'a>,
     context: &mut interpret::Context<'a>,
@@ -176,6 +175,5 @@ pub fn interpret_page<'a>(
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ExecutionError {
     #[error("PDF page interpretation failed internally")]
-    #[allow(missing_docs)]
     BackendPanic,
 }

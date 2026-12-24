@@ -551,10 +551,9 @@ pub(crate) fn held_bytes(object: &Object, data: &Arc<Vec<u8>>, depth: usize) -> 
     }
     let node = std::mem::size_of::<Object>();
     // A key, its slot beside the value, and room in the index a large dictionary keeps.
-    let entry = |key: &[u8]| key.len().saturating_add(std::mem::size_of::<(crate::cos::Name, Object)>()).saturating_add(16);
-    let dict = |d: &crate::cos::Dict, start: usize| {
-        d.iter().fold(start, |n, (k, v)| n.saturating_add(entry(k)).saturating_add(held_bytes(v, data, depth + 1)))
-    };
+    let entry = |key: &[u8]| key.len().saturating_add(std::mem::size_of::<(crate::Name, Object)>()).saturating_add(16);
+    let dict =
+        |d: &crate::Dict, start: usize| d.iter().fold(start, |n, (k, v)| n.saturating_add(entry(k)).saturating_add(held_bytes(v, data, depth + 1)));
     match object {
         Object::String(s) => node.saturating_add(s.bytes.len()),
         Object::Name(n) => node.saturating_add(n.len()),
@@ -569,5 +568,5 @@ pub(crate) fn held_bytes(object: &Object, data: &Arc<Vec<u8>>, depth: usize) -> 
 /// that has the same encryption (an earlier revision of the same file).
 pub(super) enum Credentials<'a> {
     Password(Option<&'a str>),
-    Handler { handler: &'a Arc<crate::crypt::SecurityHandler>, id0: Vec<u8> },
+    Handler { handler: &'a Arc<halopdf_crypt::SecurityHandler>, id0: Vec<u8> },
 }

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use halopdf_cos::content::ops;
+use halopdf_content::ops;
 use halopdf_cos::{Dict, Document, ObjRef, Object, SaveOptions, Stream, write_full};
 use halopdf_image_codecs::{ChannelLayout, EncodeOptions, Format, Image};
 use halopdf_zip::{Compression, Writer};

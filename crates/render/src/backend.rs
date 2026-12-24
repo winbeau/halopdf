@@ -2,28 +2,28 @@
 
 use std::sync::Arc;
 
-use craft_pdf::syntax::{DecryptionError, LoadPdfError, Pdf};
+use halopdf_syntax::{DecryptionError, LoadPdfError, Pdf};
 
-use crate::OpenError;
+use crate::{OpenError, reader};
 
-fn open_options() -> craft_pdf::OpenOptions {
+fn open_options() -> reader::OpenOptions {
     // The existing viewer accepts an already-loaded input without a fixed byte cap.
     // File/link entry points keep their own policies; stream decoding remains bounded.
-    craft_pdf::OpenOptions { max_input_bytes: usize::MAX, ..Default::default() }
+    reader::OpenOptions { max_input_bytes: usize::MAX, ..Default::default() }
 }
 
 pub(crate) fn open(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Result<Pdf, OpenError> {
-    craft_pdf::open_with_options(bytes.clone(), password, &open_options()).map_err(|error| match error {
-        craft_pdf::OpenError::Load(LoadPdfError::Decryption(DecryptionError::PasswordProtected)) => {
+    reader::open_with_options(bytes.clone(), password, &open_options()).map_err(|error| match error {
+        reader::OpenError::Load(LoadPdfError::Decryption(DecryptionError::PasswordProtected)) => {
             if password.is_some() {
                 OpenError::WrongPassword
             } else {
                 OpenError::NeedsPassword
             }
         }
-        craft_pdf::OpenError::Load(LoadPdfError::Decryption(other)) => OpenError::Unsupported(format!("encryption not supported: {other:?}")),
-        craft_pdf::OpenError::Load(LoadPdfError::Invalid) => OpenError::Invalid(what_is_wrong(&bytes).into()),
-        craft_pdf::OpenError::BackendPanic => OpenError::Invalid("the parser crashed".into()),
+        reader::OpenError::Load(LoadPdfError::Decryption(other)) => OpenError::Unsupported(format!("encryption not supported: {other:?}")),
+        reader::OpenError::Load(LoadPdfError::Invalid) => OpenError::Invalid(what_is_wrong(&bytes).into()),
+        reader::OpenError::BackendPanic => OpenError::Invalid("the parser crashed".into()),
         other => OpenError::Invalid(other.to_string()),
     })
 }
@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn viewer_policy_does_not_inherit_the_small_importer_input_limit() {
         let size = (1usize << 30) + 1;
-        assert!(craft_pdf::check_input_size(size).is_err());
-        assert!(craft_pdf::check_input_size_with(size, &open_options()).is_ok());
+        assert!(reader::check_input_size(size).is_err());
+        assert!(reader::check_input_size_with(size, &open_options()).is_ok());
     }
 }
