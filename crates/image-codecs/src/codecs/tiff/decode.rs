@@ -59,7 +59,7 @@ fn open_page(bytes: &[u8], page: Option<usize>) -> Result<(File<'_>, Ifd, Option
     if camera_raw(bytes) {
         return Err(CodecError::unsupported(
             F,
-            "camera raw files (such as CR2, NEF, ARW or DNG) are not flat images; decode them with photocraft-raw",
+            "camera raw files (such as CR2, NEF, ARW or DNG) can't be read; export the photo as a JPEG, PNG or TIFF first",
         ));
     }
     let file = File::parse(bytes).ok_or_else(|| err("not a TIFF or BigTIFF header"))?;
