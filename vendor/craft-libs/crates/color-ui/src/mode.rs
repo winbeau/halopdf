@@ -100,11 +100,6 @@ impl AreaMode {
         }
     }
 
-    /// The mode with `key` ([`key`](AreaMode::key)); `None` for any other text.
-    pub fn from_key(key: &str) -> Option<AreaMode> {
-        AreaMode::ALL.into_iter().find(|mode| mode.key() == key)
-    }
-
     /// The area's accessible name, English, its two components across and down: the key a host
     /// translates ("Saturation and brightness").
     pub fn name(self) -> &'static str {
