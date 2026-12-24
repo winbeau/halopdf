@@ -1,7 +1,5 @@
 //! The build-script side: read `CRAFT_FONTS_DIR`, select faces, write the generated table.
 
-#[cfg(feature = "subset")]
-use std::collections::BTreeSet;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fmt::{self, Write as _};
@@ -70,7 +68,6 @@ pub struct Embed {
     dir: Option<PathBuf>,
     required: Option<bool>,
     ui: bool,
-    catalogs: Option<Vec<PathBuf>>,
     texts: Vec<PathBuf>,
     families: Option<Vec<String>>,
     elsewhere: Vec<String>,
@@ -88,9 +85,7 @@ struct Face {
     entry: ManifestEntry,
     path: PathBuf,
     index: u32,
-    /// An interface face to cut to the catalogs' characters before it is embedded.
-    cut: bool,
-    /// Hex SHA-256 of the file: the manifest's, or the cut's.
+    /// Hex SHA-256 of the file, from the manifest.
     sha256: String,
 }
 
@@ -125,33 +120,12 @@ impl Embed {
         self
     }
 
-    /// Embed faces for an app's interface: CJK faces only as the interface faces (`role` `ui` in
-    /// the manifest), cut to the characters of the catalogs given to `Embed::subset_to`. Other
-    /// CJK faces are dropped and the rest are kept. Without catalogs the interface faces are left
-    /// out too, with a `cargo::warning`, so a full CJK face is never embedded for the interface.
-    /// A manifest with no interface face is also a `cargo::warning` when that drops a CJK face.
-    /// Combines with [`Embed::scripts`], [`Embed::filter`] and [`Embed::serve`]; with
-    /// `CRAFT_FONTS_REQUIRED=1`, an interface face satisfies its script tags.
+    /// Embed faces for an app's interface: no face with a CJK script. The interface faces (`role` `ui` in the manifest)
+    /// are sources to cut to an app's own characters and are left out too, with a `cargo::warning`, so a full CJK face is
+    /// never embedded for the interface. A manifest with no interface face is also a `cargo::warning` when that drops a CJK
+    /// face. Combines with [`Embed::scripts`], [`Embed::filter`] and [`Embed::serve`].
     pub fn for_ui(mut self) -> Self {
         self.ui = true;
-        self
-    }
-
-    /// Cut the interface faces to the characters these translation catalogs use, and embed the
-    /// cut faces, written to `OUT_DIR`. Implies [`Embed::for_ui`]. An empty list counts as no
-    /// catalogs: the interface faces are left out, with a `cargo::warning`.
-    ///
-    /// The cut keeps the catalogs' characters from U+2E80 up (CJK and later blocks, without emoji,
-    /// variation selectors and tags), plus CJK punctuation (U+3000–303F), kana (U+3040–30FF,
-    /// U+31F0–31FF) and full-width forms (U+FF00–FFEF), with every layout feature. The same inputs
-    /// give the same bytes. TrueType and CFF faces both cut, with craft-font-subset.
-    ///
-    /// The catalogs are also checked as by [`Embed::check_text`]. Relative paths are under the
-    /// package directory; an unreadable catalog is a `cargo::warning`.
-    #[cfg(feature = "subset")]
-    pub fn subset_to<P: Into<PathBuf>>(mut self, catalogs: impl IntoIterator<Item = P>) -> Self {
-        self.ui = true;
-        self.catalogs.get_or_insert_default().extend(catalogs.into_iter().map(Into::into));
         self
     }
 
@@ -166,9 +140,7 @@ impl Embed {
     }
 
     /// Families the app embeds in another table, such as its interface faces next to its document
-    /// fonts: [`Embed::check_text`] and the catalog check count their characters as covered. Each
-    /// is read from the checkout whole, so for a face cut elsewhere this is exact only for the
-    /// catalogs it was cut to. A name the manifest lacks is a `cargo::warning`.
+    /// fonts: [`Embed::check_text`] counts their characters as covered. A name the manifest lacks is a `cargo::warning`.
     pub fn embedded_elsewhere(mut self, families: &[&str]) -> Self {
         self.elsewhere.extend(families.iter().map(|f| (*f).to_owned()));
         self
@@ -194,11 +166,9 @@ impl Embed {
     /// always published as `.txt` (`noto-sans-arabic/OFL.txt`; `LICENSE.html` becomes `LICENSE.txt`), so a
     /// supplier's name can't make the site serve a page. A face's `url` is `url_prefix`
     /// followed by that path, so `serve("web/fonts", "fonts/")` suits a page that serves
-    /// `web/fonts` as `fonts/`. An interface face cut by `Embed::subset_to` is served from its cut,
-    /// with the start of the cut's SHA-256 in the file name (`ui/NotoSansTCUI-Regular.<hash>.ttf`)
-    /// and the cut's own integrity value. A relative `dir` is under the package directory, where
+    /// `web/fonts` as `fonts/`. A relative `dir` is under the package directory, where
     /// Cargo runs build scripts. Files already there with the same bytes are left as they are;
-    /// files of faces no longer selected, and earlier cuts, are not removed.
+    /// files of faces no longer selected are not removed.
     pub fn serve(mut self, dir: impl Into<PathBuf>, url_prefix: &str) -> Self {
         self.serve = Some(Serve { dir: dir.into(), url_prefix: url_prefix.to_owned() });
         self
@@ -241,16 +211,8 @@ impl Embed {
             None => Err(Error::NotSet),
             Some(dir) => self.select(dir, cargo).and_then(|faces| if required { self.check_required(dir, faces) } else { Ok(faces) }),
         };
-        let mut selected = selected;
-        if let Ok(faces) = &mut selected {
-            // A face that can't be cut is a broken manifest line: an error even when not required.
-            if let Err(e) = self.cut(faces, out.parent().unwrap_or(Path::new(""))) {
-                write(&out, EMPTY_TABLE)?;
-                return Err(e);
-            }
-            if let Some(dir) = &dir {
-                self.check_coverage(faces, dir, cargo);
-            }
+        if let (Ok(faces), Some(dir)) = (&selected, &dir) {
+            self.check_coverage(faces, dir, cargo);
         }
         let selected = match (selected, &self.serve, &dir) {
             (Ok(faces), Some(serve), Some(dir)) => match serve.copy(dir, &faces, cargo) {
@@ -300,7 +262,6 @@ impl Embed {
             }
         }
         let has_ui = entries.iter().any(ManifestEntry::is_ui);
-        let no_catalogs = self.catalogs.as_ref().is_none_or(Vec::is_empty);
         let mut faces = Vec::new();
         let mut uncut = Vec::new();
         let mut dropped_cjk = false;
@@ -319,9 +280,7 @@ impl Embed {
                 dropped_cjk |= wanted && ui_dropped;
                 continue;
             }
-            let cut = self.ui && entry.is_ui();
-            // An empty list would cut the faces to kana and punctuation, so it counts as none.
-            if cut && no_catalogs {
+            if self.ui && entry.is_ui() {
                 uncut.push(format!("{} {}", entry.family, entry.style));
                 continue;
             }
@@ -347,13 +306,11 @@ impl Embed {
             }
             rerun_if_changed(cargo, &path)?;
             let (index, sha256) = (entry.index, entry.sha256.clone());
-            faces.push(Face { entry, path, index, cut, sha256 });
+            faces.push(Face { entry, path, index, sha256 });
         }
         if !uncut.is_empty() {
-            let why = if self.catalogs.is_some() { "Embed::subset_to was given no translation catalogs" } else { "no translation catalogs" };
             cargo.push(format!(
-                "cargo::warning=craft-fonts: not embedding the interface faces {}: {why}; pass the catalogs to \
-                 Embed::subset_to (feature `subset`) to embed them cut to the catalogs' characters",
+                "cargo::warning=craft-fonts: not embedding the interface faces {}: a full CJK face is too large for it",
                 uncut.join(", ")
             ));
         }
@@ -367,53 +324,9 @@ impl Embed {
         Ok(faces)
     }
 
-    /// Replace each interface face with its cut, written to `out_dir`.
-    #[cfg(feature = "subset")]
-    fn cut(&self, faces: &mut [Face], out_dir: &Path) -> Result<(), Error> {
-        let Some(catalogs) = &self.catalogs else { return Ok(()) };
-        // `select` leaves the faces to cut out when there are no catalogs.
-        if !faces.iter().any(|face| face.cut) {
-            return Ok(());
-        }
-        let mut chars = BTreeSet::new();
-        // An unreadable catalog adds nothing here; `check_coverage` reports it.
-        for text in catalogs.iter().filter_map(|path| std::fs::read_to_string(path).ok()) {
-            chars.extend(text.chars().filter(|&c| needs_glyph(c)).map(u32::from));
-        }
-        for (start, end) in UI_RANGES {
-            chars.extend((start..=end).map(u32::from));
-        }
-        let dir = out_dir.join("craft-fonts-ui");
-        std::fs::create_dir_all(&dir).map_err(|source| Error::Write { path: dir.clone(), source })?;
-        for face in faces.iter_mut().filter(|face| face.cut) {
-            let source = read_bounded(&face.path, MAX_FILE_BYTES).map_err(|source| Error::Read { path: face.path.clone(), source })?;
-            let bytes = craft_font_subset::cut_face(&source, face.index, &chars)
-                .map_err(|e| Error::Subset { path: face.path.clone(), reason: e.to_string() })?;
-            let name: String =
-                format!("{}-{}", face.entry.family, face.entry.style).chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
-            // A cut keeps its source's outline format, so it keeps its extension.
-            let extension = face.path.extension().and_then(|e| e.to_str()).unwrap_or("ttf");
-            let out = dir.join(format!("{name}.{extension}"));
-            // Rewriting identical bytes would make Cargo rebuild the crate that embeds them.
-            if std::fs::read(&out).ok().as_deref() != Some(&bytes[..]) {
-                std::fs::write(&out, &bytes).map_err(|source| Error::Write { path: out.clone(), source })?;
-            }
-            face.path = out;
-            face.index = 0;
-            face.sha256 = crate::sha256::hex(&bytes);
-        }
-        Ok(())
-    }
-
-    /// Without the subsetter there are no catalogs, so [`Embed::select`] left out every face to cut.
-    #[cfg(not(feature = "subset"))]
-    fn cut(&self, _faces: &mut [Face], _out_dir: &Path) -> Result<(), Error> {
-        Ok(())
-    }
-
-    /// The catalogs, then the other [`Embed::check_text`] files.
+    /// The [`Embed::check_text`] files, each once.
     fn checked_files(&self) -> Vec<&PathBuf> {
-        let mut files: Vec<&PathBuf> = self.catalogs.iter().flatten().collect();
+        let mut files: Vec<&PathBuf> = Vec::new();
         for text in &self.texts {
             if !files.contains(&text) {
                 files.push(text);
@@ -450,7 +363,7 @@ impl Embed {
         kept
     }
 
-    /// Warn about each catalog's and [`Embed::check_text`] file's characters that neither an
+    /// Warn about each [`Embed::check_text`] file's characters that neither an
     /// embedded face nor an [`Embed::embedded_elsewhere`] face covers.
     fn check_coverage(&self, faces: &[Face], dir: &Path, cargo: &mut Vec<String>) {
         let files = self.checked_files();
@@ -517,10 +430,6 @@ impl Embed {
 fn needs_glyph(c: char) -> bool {
     c >= '\u{2E80}' && !matches!(c, '\u{FE00}'..='\u{FE0F}' | '\u{FEFF}' | '\u{1F000}'..='\u{1FFFF}' | '\u{E0000}'..)
 }
-
-/// Kept in every cut, whatever the catalogs use: CJK punctuation, kana and full-width forms.
-#[cfg(feature = "subset")]
-const UI_RANGES: [(char, char); 4] = [('\u{3000}', '\u{303F}'), ('\u{3040}', '\u{30FF}'), ('\u{31F0}', '\u{31FF}'), ('\u{FF00}', '\u{FFEF}')];
 
 /// The environment a build script sees, separated out for tests.
 pub(crate) struct Env {
@@ -632,19 +541,8 @@ fn byte_string(bytes: &[u8]) -> String {
 }
 
 /// Where a face's file is served, under the served directory: its checkout path under `fonts/`.
-/// A cut adds the start of its SHA-256 before the extension (`ui/A.1234abcd5678ef90.ttf`), so a
-/// cut from changed catalogs gets a new URL instead of meeting a cached copy that fails its
-/// integrity check.
 fn served_file(face: &Face) -> String {
-    let file = served_path(&face.entry.file);
-    if !face.cut {
-        return file.to_owned();
-    }
-    let hash = face.sha256.get(..16).unwrap_or(&face.sha256);
-    match file.rsplit_once('.') {
-        Some((stem, extension)) if !extension.contains('/') => format!("{stem}.{hash}.{extension}"),
-        _ => format!("{file}.{hash}"),
-    }
+    served_path(&face.entry.file).to_owned()
 }
 
 /// Where a face's licence is served: beside its font, always as `.txt`, whatever the supplier named
@@ -760,13 +658,6 @@ pub enum Error {
     },
     /// `out_file` is relative and `OUT_DIR` is unset (not running as a build script).
     NoOutDir,
-    /// An interface face can't be cut.
-    Subset {
-        /// The face's file.
-        path: PathBuf,
-        /// Why cutting failed.
-        reason: String,
-    },
     /// [`Embed::documents`] names families the manifest lacks; `known` lists the manifest's.
     UnknownFamilies {
         /// The manifest.
@@ -813,7 +704,6 @@ impl fmt::Display for Error {
             }
             Self::Write { path, source } => write!(f, "cannot write {}: {source}", path.display()),
             Self::NoOutDir => write!(f, "OUT_DIR is not set: call craft-fonts-build from a build script, or pass an absolute out_file"),
-            Self::Subset { path, reason } => write!(f, "cannot subset {}: {reason}", path.display()),
             Self::UnknownFamilies { manifest, families, known } => write!(
                 f,
                 "{} has no family {}; Embed::documents names families as the manifest spells them: {}",
